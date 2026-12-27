@@ -100,7 +100,7 @@ bool ULiberaGpuEffectRuntime::ReadPoolSlotForTest(FIntVector& place)
 void ULiberaGpuEffectRuntime::ReadStepCountsForTest(uint32& given, uint32& recorded)
 {
     FlushRenderingCommands();
-    given = uint32(FrameIndex);
+    given = Births.frame();
     recorded = State ? State->StepsRecorded.load() : 0u;
 }
 

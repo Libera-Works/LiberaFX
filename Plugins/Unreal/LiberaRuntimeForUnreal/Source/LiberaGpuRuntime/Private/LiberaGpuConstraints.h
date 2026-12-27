@@ -14,10 +14,6 @@
 struct FLiberaGpuConstraints;
 struct FLiberaGpuTopology;
 
-// The particle-system-wide absolute spawn count after this frame's spawns. The ring cursor equals it modulo
-// capacity; when an outside path moved the cursor (verification frames), the count is realigned to it.
-uint32 LiberaGpuConstraintSpawnTotal(uint32 previousTotal, uint32 spawnStart, uint32 spawnCount, uint32 capacity);
-
 // The buffers every constraint pass binds: the transient Jacobi scratch (5 x capacity float4), the persistent Links
 // buffer (4 + 9 x capacity words, kept in `links` across steps) and stand-ins for the topology buffers outside Gather. The
 // Constraints share them: each uses them up before the next one.

@@ -24,6 +24,7 @@ struct FLiberaGpuFrame
     uint32 Frame = 0;
     // #213: particles born before this frame (mod 2^32); the shader makes each newborn's id and Seed from it.
     uint32 SpawnTotal = 0;
+    uint32 ConstraintSpawnTotal = 0; // gpu_work::constraintSpawnTotal after this step
     float Delta = 0;
     float Time = 0;
     // #109: the gpu-particle QualityTier constant, tier + 1 (0 = not provided, the shader reads High).
@@ -242,9 +243,8 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     bool bPooled = false;
     std::atomic<uint32> StepsRecorded{0}; // #296: simulation steps recorded (render thread); tests compare it with the steps given
     liberafx::gpu_batch::Fallback BatchFallback = liberafx::gpu_batch::Fallback::Disabled;
-    // #108, #469: the Constraints in the order they run (LiberaGpuConstraints.h) and the absolute spawn count it binds ids from.
+    // #108, #469: the Constraints in the order they run (LiberaGpuConstraints.h).
     TArray<FLiberaGpuConstraints> Constraints;
-    uint32 ConstraintSpawnTotal = 0;
     // #193: the solver's persistent Links buffer (4 + 9 x capacity words), filled before each Constraint.
     TRefCountPtr<FRDGPooledBuffer> ConstraintLinks;
     // Constructed once, never reassigned: the game thread closes it without reading ParticleResources.

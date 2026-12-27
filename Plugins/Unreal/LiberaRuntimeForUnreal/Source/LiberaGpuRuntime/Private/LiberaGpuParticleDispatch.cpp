@@ -300,9 +300,8 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
     // Solve writes the links it breaks after the particle events, when an Event Points set reads them.
     constraintBuffers.BreakEvents = eventCopies == liberafx::gpu_point_set::kLbLinkEventCopies
         ? uint32(Capacity) * liberafx::gpu_point_set::kLbEventCopies : 0u;
-    ConstraintSpawnTotal = LiberaGpuConstraintSpawnTotal(ConstraintSpawnTotal, frame.SpawnStart, frame.SpawnCount, uint32(Capacity));
-    for (auto& topology : Topologies) topology.Born = ConstraintSpawnTotal; // #479
-    const auto constraintStep = FLiberaGpuConstraintStep{particles, customData, uint32(Capacity), CustomFloatStride, ConstraintSpawnTotal,
+    for (auto& topology : Topologies) topology.Born = frame.ConstraintSpawnTotal; // #479
+    const auto constraintStep = FLiberaGpuConstraintStep{particles, customData, uint32(Capacity), CustomFloatStride, frame.ConstraintSpawnTotal,
         frame.SpawnCount, frame.Delta, *ProfileName};
     // The topologies between Constraint `constraint` and the one above it, built where the particles are now, then its links.
     const auto linkConstraint = [&](int32 constraint)

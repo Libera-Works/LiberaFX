@@ -1666,6 +1666,8 @@
         "Core/include/liberafx/engine/Gpu/LbGpuPool.h",
         "Core/Source/Gpu/LbGpuPool.cpp",
         "Core/include/liberafx/engine/Gpu/LbGpuStepOrder.h",
+        "Core/include/liberafx/engine/Gpu/LbGpuSpawnClock.h",
+        "Core/tests/Gpu/GpuSpawnClockTests.cpp",
         "Core/Source/Gpu/LbGpuStepOrder.cpp",
         "Core/tests/Gpu/GpuStepOrderTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Gpu/LbUnrealGpuStepOrder.cpp",
@@ -1730,7 +1732,7 @@
       "dependsOn": ["gpu-particles", "emit-patterns"],
       "tests": {
         "dotnet": ["--statistics"],
-        "ctest": ["liberafx_interop_gpu_payload_tests", "liberafx_gpu_batch_tests", "liberafx_gpu_pool_tests", "liberafx_gpu_step_order_tests", "liberafx_gpu_work_tests", "liberafx_interop_gpu_work_tests"],
+        "ctest": ["liberafx_interop_gpu_payload_tests", "liberafx_gpu_batch_tests", "liberafx_gpu_pool_tests", "liberafx_gpu_step_order_tests", "liberafx_gpu_spawn_clock_tests", "liberafx_gpu_work_tests", "liberafx_interop_gpu_work_tests"],
         "unreal": ["Libera.Runtime.GpuChildren.Batched", "Libera.Runtime.GpuChildren.ReleaseOnStop", "Libera.GPU.Compute.SpawnIndexAcrossWrap",
           "Libera.Runtime.GpuPoolScope.Equal", "Libera.Runtime.GpuPoolScope.ReleaseOnDestroy", "Libera.Runtime.GpuPoolScope.HoldEmptyPool", "Libera.Runtime.GpuOnlyInstances", "Libera.Runtime.GpuStages.Scene", "Libera.Runtime.GpuStages.Slot"],
         "godot": ["gpu_children_smoke", "gpu_birth_slots_smoke", "gpu_pool_scope_smoke", "gpu_live_instances_smoke"],

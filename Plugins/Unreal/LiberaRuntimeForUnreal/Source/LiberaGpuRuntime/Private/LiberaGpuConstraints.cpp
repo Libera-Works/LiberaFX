@@ -4,11 +4,6 @@
 #include "LiberaGpuTopology.h"
 #include "LiberaGpuWork.h"
 
-uint32 LiberaGpuConstraintSpawnTotal(uint32 previousTotal, uint32 spawnStart, uint32 spawnCount, uint32 capacity)
-{
-    return liberafx::gpu_work::constraintSpawnTotal(previousTotal, spawnStart, spawnCount, capacity);
-}
-
 FLiberaGpuConstraintBuffers CreateLiberaGpuConstraintBuffers(FRDGBuilder& graph, const TArray<FLiberaGpuConstraints>& constraints,
     TRefCountPtr<FRDGPooledBuffer>& links, uint32 capacity)
 {

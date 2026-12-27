@@ -234,6 +234,14 @@ children (16,384 slots, about 100 alive) cost in the draw, not in the simulation
 GPU by reading a system's particles back, which copied its slot range out of the pool chunk every frame and made the
 sparse pooled cases look slower than unbatched (1 child 2.61 against 1.36 ms); it now waits on a buffer of its own.
 
+### 8.5 Births of a step
+
+`gpu_spawn::SpawnClock` (`LbGpuSpawnClock.h`, #574) is the one rule for how many particles a GPU system gets in a step, and in which slots. Unreal uses it; Unity and Godot follow.
+
+- **Rate:** rate x seconds. The fraction stays for the next step, whether the rate is fixed or changes. CPU particles do the same.
+- **Over the capacity:** a step has at most as many births as the system has slots, those of the rate before those of a burst. The rest is lost, the fraction is not. Until #574 a fixed rate in Unreal and Godot lost the fraction too.
+- **Stopped by its quality tier:** slots, fraction, burst and the count that the Constraints read begin anew. The frame number and the births so far go on, so new particles get other random values than those before.
+
 ## 9. Godot: only the live instances are drawn (#295) — built
 
 A Godot GPU sprite or model draw is a MultiMesh of one instance per particle slot (× a composition's parts); dead slots

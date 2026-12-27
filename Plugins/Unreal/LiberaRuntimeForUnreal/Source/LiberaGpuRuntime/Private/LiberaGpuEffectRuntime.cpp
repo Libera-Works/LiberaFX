@@ -600,16 +600,13 @@ void ULiberaGpuEffectRuntime::QueueBurst(uint32 count)
 {
     check(IsInGameThread());
     if (!State) return;
-    const auto remaining = uint64(State->Capacity) > uint64(PendingBurst) ? uint64(State->Capacity) - uint64(PendingBurst) : 0ull;
-    const auto admitted = static_cast<uint32>(FMath::Min<uint64>(remaining, count));
-    if (admitted != 0) InvalidateParticleScope();
-    PendingBurst += admitted;
+    if (Births.addBurst(count, uint32(State->Capacity)) != 0) InvalidateParticleScope();
 }
 
 void ULiberaGpuEffectRuntime::ClearPendingBursts()
 {
-    if (PendingBurst != 0) InvalidateParticleScope();
-    PendingBurst = 0;
+    if (Births.burst() != 0) InvalidateParticleScope();
+    Births.clearBurst();
 }
 
 void ULiberaGpuEffectRuntime::InvalidateParticleScope()
@@ -990,9 +987,8 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
         bDrawsWater = State->Volume && Fluid3DConfiguration->Settings.model == 2;
         if (bDrawsWater) AddWater(extension);
     }
-    SpawnCursor = FrameIndex = SpawnTotal = 0;
-    Elapsed = SpawnRemainder = 0;
-    PendingBurst = 0;
+    Births.reset();
+    Elapsed = 0;
     PreviousEmitterTransform = FMatrix44f::Identity;
     bHasPreviousEmitterTransform = false; // #182
     LastError.Reset();
@@ -1085,9 +1081,8 @@ void ULiberaGpuEffectRuntime::Stop()
     State.Reset();
     PointSetInstalls.Reset();
     PointSetHandOffs.Reset();
-    SpawnCursor = FrameIndex = SpawnTotal = 0;
-    Elapsed = SpawnRemainder = 0;
-    PendingBurst = 0;
+    Births.reset();
+    Elapsed = 0;
     PreviousEmitterTransform = FMatrix44f::Identity;
     bHasPreviousEmitterTransform = false; // #182
     DrawTransform = AuthoredDrawTransform = UnconnectedDrawTransform();
@@ -1133,19 +1128,16 @@ bool ULiberaGpuEffectRuntime::HoldStopped(float deltaTime)
                     else AddClearUAVPass(graph, graph.CreateUAV(graph.RegisterExternalBuffer(resources->Particles)), 0u);
                     graph.Execute();
                 });
-            SpawnCursor = 0;
-            SpawnRemainder = 0;
-            PendingBurst = 0;
+            Births.stop();
         }
         else
         {
             const auto elapsed = Elapsed;
-            const auto frameIndex = FrameIndex;
-            const auto spawnTotal = SpawnTotal;
+            auto births = Births;
             if (bIsPlaying && !ResetEffect()) return false;
             Elapsed = elapsed;
-            FrameIndex = frameIndex;
-            SpawnTotal = spawnTotal;
+            births.stop();
+            Births = births;
         }
         bQualityStopped = true;
     }
@@ -1187,26 +1179,21 @@ void ULiberaGpuEffectRuntime::Tick(float deltaTime, float emissionDelta)
         return;
     }
     const auto emitting = FMath::Min(emissionDelta, deltaTime);
-    const auto amount = SpawnRemainder + (DynamicSpawnRate >= 0 ? DynamicSpawnRate : double(SpawnPerSecond)) * emitting;
-    if (!FMath::IsFinite(amount)) { LastError = TEXT("GPU spawn count overflow."); return; }
+    auto births = liberafx::gpu_spawn::SpawnStep{};
+    if (!Births.step(uint32(State->Capacity), DynamicSpawnRate >= 0 ? DynamicSpawnRate : double(SpawnPerSecond), emitting, births))
+    {
+        LastError = TEXT("GPU spawn count overflow.");
+        return;
+    }
     InvalidateParticleScope();
     Elapsed += deltaTime;
-    const auto bounded = DynamicSpawnRate >= 0 ? amount : FMath::Min(amount, double(State->Capacity));
-    const auto whole = FMath::FloorToDouble(bounded);
-    auto count = uint32(FMath::Min(whole, double(State->Capacity)));
-    SpawnRemainder = bounded - whole;
-    if (PendingBurst > 0)
-    {
-        const auto room = uint32(State->Capacity) > count ? uint32(State->Capacity) - count : 0u;
-        count += FMath::Min(room, PendingBurst);
-        PendingBurst = 0;
-    }
     FLiberaGpuFrame frame;
-    frame.SpawnStart = SpawnCursor;
-    frame.SpawnCount = count;
+    frame.SpawnStart = births.start;
+    frame.SpawnCount = births.count;
+    frame.ConstraintSpawnTotal = births.constraintTotal;
     frame.Seed = uint32(EmitterSeed);
-    frame.Frame = FrameIndex++;
-    frame.SpawnTotal = SpawnTotal;
+    frame.Frame = births.frame;
+    frame.SpawnTotal = births.bornBefore;
     frame.Delta = deltaTime;
     frame.Time = float(FMath::Min(Elapsed, double(MAX_flt)));
     frame.Position = position;
@@ -1235,8 +1222,6 @@ void ULiberaGpuEffectRuntime::Tick(float deltaTime, float emissionDelta)
     frame.Finish = Finish;
     frame.EventSpawnEnded = bEventSpawnEnded;
     frame.EventSpawnDrops = EventSpawnDrops;
-    SpawnCursor = (SpawnCursor + count) % uint32(State->Capacity);
-    SpawnTotal += count;
     auto state = State;
     if (GLiberaGpuBatchDepth > 0 && state->bPooled)
     {

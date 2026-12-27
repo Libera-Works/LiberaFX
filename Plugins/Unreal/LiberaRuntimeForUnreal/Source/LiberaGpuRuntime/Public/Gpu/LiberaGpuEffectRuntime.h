@@ -7,6 +7,7 @@
 #include <memory>
 #include "liberafx/engine/Math/LbCoordinateBasis.h"
 #include "liberafx/engine/Gpu/LbGpuPayload.h"
+#include "liberafx/engine/Gpu/LbGpuSpawnClock.h"
 #include "Render/LiberaRenderTargetPass.h"
 #include "LiberaGpuEffectRuntime.generated.h"
 
@@ -430,19 +431,14 @@ private:
     TSharedPtr<FStreamableHandle> LoadHandle;
     TWeakObjectPtr<AActor> Owner;
     uint64 LoadGeneration = 0;
-    uint32 SpawnCursor = 0;
-    uint32 FrameIndex = 0;
-    // #213: particles born so far (mod 2^32), for the particle Seeds (frame.SpawnTotal).
-    uint32 SpawnTotal = 0;
+    liberafx::gpu_spawn::SpawnClock Births; // #574: how many are born in each step, and in which slots
     double Elapsed = 0;
-    double SpawnRemainder = 0;
     double DynamicSpawnRate = -1;
     // #109: the live quality tier + 1 for the gpu-particle QualityTier constant (0 = not provided).
     uint32 QualityTier = 0;
     FVector2f Finish = FVector2f::ZeroVector;
     bool bEventSpawnEnded = false;
     TSharedPtr<std::atomic<uint64>, ESPMode::ThreadSafe> EventSpawnDrops;
-    uint32 PendingBurst = 0;
     int32 LastFieldPointCount = 0;
     int32 FieldPointDeliveries = 0;
     int32 FluidFieldDeliveries = 0;
