@@ -5,7 +5,6 @@
 #include <cstring>
 #include <limits>
 #include <unordered_map>
-#include <unordered_set>
 #include <utility>
 
 namespace liberafx::draw_batches {
@@ -70,6 +69,8 @@ struct DrawBatches::Impl final {
         double distance = 0;
         std::uint32_t member = 0, part = 0;
     };
+    // Of entries that are equal otherwise. (A stable sort would allocate memory in each run.)
+    static auto earlier(const Entry& a, const Entry& b) noexcept -> bool { return a.serial != b.serial ? a.serial < b.serial : a.member < b.member; }
     static constexpr auto kLbNone = static_cast<std::size_t>(-1);
     struct Group final {
         std::uint64_t key = 0;
@@ -96,10 +97,20 @@ struct DrawBatches::Impl final {
     std::vector<Entry> entries;
     std::vector<Group> groups;
     std::vector<std::uint32_t> places;
-    std::unordered_map<std::uint64_t, std::uint32_t> counts;
-    std::unordered_map<std::uint64_t, std::size_t> byKey;
+    std::vector<std::uint64_t> rests;
+    std::vector<std::pair<std::uint64_t, std::size_t>> byKey; // sorted
     std::unordered_multimap<std::uint64_t, std::size_t> byShape;
-    std::unordered_set<std::uint64_t> owners;
+    std::vector<std::uint64_t> owners; // sorted; made when a batch is left without a group
+
+    auto draws(std::uint64_t owner, const Member* members) -> bool
+    {
+        if (owners.empty())
+        {
+            for (auto index = std::size_t{}; index < entries.size(); ++index) owners.push_back(members[index].owner); // entries has lost those that draw themselves
+            std::sort(owners.begin(), owners.end());
+        }
+        return std::binary_search(owners.begin(), owners.end(), owner);
+    }
 
     static auto shapeOf(const Member& member, std::uint64_t rest) noexcept { return member.shape ? member.shape : rest; }
 
@@ -129,8 +140,8 @@ struct DrawBatches::Impl final {
             while (end < entries.size() && entries[end].key == entries[begin].key) ++end;
             const auto parts = split(members, begin, end);
             if (parts > 1)
-                std::stable_sort(entries.begin() + static_cast<std::ptrdiff_t>(begin), entries.begin() + static_cast<std::ptrdiff_t>(end),
-                    [](const Entry& a, const Entry& b) { return a.part < b.part; });
+                std::sort(entries.begin() + static_cast<std::ptrdiff_t>(begin), entries.begin() + static_cast<std::ptrdiff_t>(end),
+                    [](const Entry& a, const Entry& b) { return a.part != b.part ? a.part < b.part : earlier(a, b); });
             for (auto from = begin; from < end;)
             {
                 auto to = from + 1;
@@ -172,12 +183,13 @@ struct DrawBatches::Impl final {
         for (auto index = std::size_t{}; index < kept.size(); ++index)
         {
             kept[index].taken = false;
-            byKey.emplace(kept[index].key, index);
+            byKey.emplace_back(kept[index].key, index);
         }
+        std::sort(byKey.begin(), byKey.end());
         for (auto index = std::size_t{}; index < groups.size(); ++index)
         {
-            const auto found = byKey.find(groups[index].key);
-            if (found == byKey.end() || kept[found->second].taken || !fits(kept[found->second], groups[index], members)) continue;
+            const auto found = std::lower_bound(byKey.begin(), byKey.end(), std::pair{groups[index].key, std::size_t{}});
+            if (found == byKey.end() || found->first != groups[index].key || kept[found->second].taken || !fits(kept[found->second], groups[index], members)) continue;
             groups[index].kept = found->second;
             kept[found->second].taken = true;
         }
@@ -220,7 +232,7 @@ struct DrawBatches::Impl final {
             auto& batch = kept[index];
             if (batch.taken) continue;
             batch.key = 0;
-            if (entries.empty() || ++batch.unused > kLbSpareRuns || (batch.owner && !owners.count(batch.owner)))
+            if (entries.empty() || ++batch.unused > kLbSpareRuns || (batch.owner && !draws(batch.owner, members)))
             {
                 released.push_back(batch.id);
                 batch.id = 0;
@@ -240,7 +252,7 @@ struct DrawBatches::Impl final {
             entry->distance = distanceSquared(members[entry->member].anchor, camera);
             if (!std::isfinite(entry->distance)) entry->distance = -1;
         }
-        std::stable_sort(begin, end, [](const Entry& a, const Entry& b) { return a.distance > b.distance; });
+        std::sort(begin, end, [](const Entry& a, const Entry& b) { return a.distance != b.distance ? a.distance > b.distance : earlier(a, b); });
         out.id = batch.id;
         out.first = static_cast<std::uint32_t>(order.size());
         out.count = group.count;
@@ -292,13 +304,17 @@ DrawBatches::~DrawBatches() = default;
 auto DrawBatches::needsMaterial(const Member* members, std::size_t count, std::uint8_t* needed) -> std::size_t
 {
     auto& impl = *impl_;
-    impl.counts.clear();
+    impl.rests.clear();
     impl.entries.resize(count);
     for (auto index = std::size_t{}; index < count; ++index)
-        ++impl.counts[impl.entries[index].rest = restKey(members[index])];
+        impl.rests.push_back(impl.entries[index].rest = restKey(members[index]));
+    std::sort(impl.rests.begin(), impl.rests.end());
     auto result = std::size_t{};
     for (auto index = std::size_t{}; index < count; ++index)
-        result += needed[index] = impl.counts[impl.entries[index].rest] > 1 ? 1 : 0;
+    {
+        const auto same = std::equal_range(impl.rests.begin(), impl.rests.end(), impl.entries[index].rest);
+        result += needed[index] = same.second - same.first > 1 ? 1 : 0;
+    }
     return result;
 }
 
@@ -322,10 +338,9 @@ auto DrawBatches::group(const Member* members, std::size_t count, const Options&
         entry.key = mix(entry.rest, members[index].material);
         entry.key = entry.key ? entry.key : 1;
         entry.serial = members[index].serial;
-        if (members[index].owner) impl.owners.insert(members[index].owner);
     }
     std::sort(impl.entries.begin(), impl.entries.end(), [](const Impl::Entry& a, const Impl::Entry& b) {
-        return a.key != b.key ? a.key < b.key : a.serial != b.serial ? a.serial < b.serial : a.member < b.member;
+        return a.key != b.key ? a.key < b.key : Impl::earlier(a, b);
     });
     impl.findGroups(members, options);
     impl.assign(members);

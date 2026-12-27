@@ -1,6 +1,7 @@
 // #574 step 8: which draws of many effects are one, and in which order (LbDrawBatches.h), and the same through the C calls.
 #include "liberafx/engine/Renderer/LbDrawBatches.h"
 #include "liberafx/LiberaFX.h"
+#include "../CountingAllocator.h"
 #include "../TestCheck.h"
 
 #include <algorithm>
@@ -386,6 +387,32 @@ void manyDraws()
     libera_draw_batches_destroy(handle);
 }
 
+// #388: a frame like the last one takes no memory: draws of one batch, of batches in several places, and draws that are alone.
+void steadyRunsAllocateNothing()
+{
+    auto run = Run{};
+    auto members = std::vector<Member>{};
+    for (auto index = 0u; index < 900; ++index)
+    {
+        auto member = at(index + 1, index % 3 * 5000.0, index < 600 ? 1 : index);
+        member.owner = index + 1;
+        members.push_back(member);
+    }
+    auto needed = std::vector<std::uint8_t>(members.size());
+    auto taken = std::uint64_t{};
+    for (auto frame = 0; frame < 10; ++frame)
+    {
+        for (auto& member : members) member.anchor[0] = member.draw * 37 % (100 + frame); // another order in each frame
+        const auto before = liberafx::counting_allocator::allocations();
+        run.state.needsMaterial(members.data(), members.size(), needed.data());
+        const auto grouped = run.state.group(members.data(), members.size(), run.options);
+        if (frame > 1) taken += liberafx::counting_allocator::allocations() - before;
+        LIBERAFX_CHECK(grouped && run.state.batches().size() == 303);
+    }
+    std::printf("Allocations in eight runs like the last: %llu\n", static_cast<unsigned long long>(taken));
+    LIBERAFX_CHECK(taken == 0);
+}
+
 } // namespace
 
 int main()
@@ -401,6 +428,7 @@ int main()
     badValues();
     onlyTheMaterialsThatDecide();
     manyDraws();
+    steadyRunsAllocateNothing();
     std::puts("Draw batches passed.");
     return 0;
 }
