@@ -44,7 +44,7 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         private static extern NativeResult libera_frame_inputs_begin_frame(IntPtr inputs);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        private static extern NativeResult libera_frame_inputs_set_camera(IntPtr inputs, byte* view, ulong viewLength,
+        private static extern NativeResult libera_frame_inputs_set_camera_by_id(IntPtr inputs, ulong view,
             CameraSample* sample);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         private static extern NativeResult libera_frame_inputs_set_owner(IntPtr inputs, double* transform, ulong parent);
@@ -65,8 +65,10 @@ namespace LiberaFx.Unity
 
         private IntPtr handle;
         private readonly double[] lanes = new double[16];
-        // The views' names as UTF-8: every effect names its views in every frame (#388). Main thread only, like the samples.
-        private static readonly Dictionary<string, byte[]> viewNames = new Dictionary<string, byte[]>();
+        private static ulong gameView;
+
+        /// <summary>The number of the view "Game" (#593). Main thread only, like the samples.</summary>
+        internal static ulong GameView => gameView != 0 ? gameView : gameView = LiberaFxSharedNameList.Number("Game");
 
         public NativeFrameInputs()
         {
@@ -101,7 +103,7 @@ namespace LiberaFx.Unity
         /// orthographic, vertical FOV in radians or orthographic height, aspect, near). engineCut: the engine itself
         /// cut (for example another camera than last frame). invalid = no camera this frame.
         /// </summary>
-        public NativeResult SetCamera(string view, bool valid, UnityEngine.Matrix4x4 transform, double mode, double fovOrHeight,
+        public NativeResult SetCamera(ulong view, bool valid, UnityEngine.Matrix4x4 transform, double mode, double fovOrHeight,
             double aspect, double near, bool engineCut)
         {
             var sample = new CameraSample { structSize = (uint)sizeof(CameraSample), valid = valid ? 1u : 0u, engineCut = engineCut ? 1u : 0u };
@@ -115,9 +117,7 @@ namespace LiberaFx.Unity
                 sample.projection[2] = aspect;
                 sample.projection[3] = near;
             }
-            view = view ?? "Game";
-            if (!viewNames.TryGetValue(view, out var name)) viewNames[view] = name = Encoding.UTF8.GetBytes(view);
-            fixed (byte* bytes = name) return libera_frame_inputs_set_camera(handle, bytes, (ulong)name.Length, &sample);
+            return libera_frame_inputs_set_camera_by_id(handle, view, &sample);
         }
 
         public NativeResult SetOwner(UnityEngine.Matrix4x4 transform, ulong parentIdentity)

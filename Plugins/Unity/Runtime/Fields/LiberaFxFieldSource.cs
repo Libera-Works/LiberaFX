@@ -34,6 +34,7 @@ namespace LiberaFx.Unity
         private readonly List<bool> hasLast = new List<bool>();
         private readonly ulong[] ignored = new ulong[64];
         private int registeredCount;
+        private readonly LiberaFxSharedNameList tagNames = new LiberaFxSharedNameList();
 
         private static ulong nextId = 0x4c46530000000000ul;
         private ulong id;
@@ -97,7 +98,7 @@ namespace LiberaFx.Unity
                 }
                 native.strength = strength;
                 for (var k = 0; k < 4; ++k) native.channels[k] = channels[k];
-                LiberaFxSharedSimulation.SetExternalShape(Id + (ulong)entry, tags, native, ignored, ignoredCount);
+                LiberaFxSharedSimulation.SetExternalShape(Id + (ulong)entry, tagNames.ReadTags(tags), native, ignored, ignoredCount);
             }
             RemoveShapes(entries);
             registeredCount = entries;

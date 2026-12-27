@@ -332,61 +332,32 @@ namespace LiberaFx.Unity
                 }
             }
         }
-        // Tags as UTF-8 C strings (at most 64), freed after the call.
-        private static NativeResult WithTags(IReadOnlyList<string> tags, Func<IntPtr[], int, NativeResult> call)
-        {
-            var pointers = new IntPtr[Math.Max(1, Math.Min(64, tags?.Count ?? 0))];
-            var used = 0;
-            try
-            {
-                if (tags != null)
-                    foreach (var tag in tags)
-                    {
-                        if (string.IsNullOrEmpty(tag) || used == 64) continue;
-                        var bytes = Encoding.UTF8.GetBytes(tag);
-                        var memory = Marshal.AllocHGlobal(bytes.Length + 1);
-                        Marshal.Copy(bytes, 0, memory, bytes.Length);
-                        Marshal.WriteByte(memory, bytes.Length, 0);
-                        pointers[used++] = memory;
-                    }
-                return call(pointers, used);
-            }
-            finally { for (var i = 0; i < used; ++i) Marshal.FreeHGlobal(pointers[i]); }
-        }
         // W7a (Libera Field Source): a shape stays registered until removed. #100: effects whose hosts are
         // listed in ignored (at most 64) do not see it.
-        internal static bool SetExternalShape(ulong id, IReadOnlyList<string> tags, ExternalFieldShape shape, ulong[] ignored = null, int ignoredCount = 0)
+        internal static bool SetExternalShape(ulong id, LiberaFxSharedNameList tags, ExternalFieldShape shape, ulong[] ignored = null, int ignoredCount = 0)
         {
             var owner = Ensure();
             if (owner.world == 0) return false;
-            return WithTags(tags, (pointers, used) =>
-            {
-                fixed (IntPtr* data = pointers)
-                fixed (ulong* hosts = ignored)
-                    return PreparedNative.libera_effect_world_set_external_shape(owner.world, id, data, (uint)used, ref shape, ref owner.basis,
-                        ignoredCount > 0 ? hosts : null, (uint)ignoredCount);
-            }) == NativeResult.Ok;
+            fixed (ulong* data = tags.Numbers)
+            fixed (ulong* hosts = ignored)
+                return PreparedNative.libera_effect_world_set_external_shape_by_id(owner.world, id, data, (uint)tags.Count, ref shape, ref owner.basis,
+                    ignoredCount > 0 ? hosts : null, (uint)ignoredCount) == NativeResult.Ok;
         }
         internal static void RemoveExternalShape(ulong id)
         {
             if (instance && instance.world != 0) PreparedNative.libera_effect_world_remove_external_shape(instance.world, id);
         }
         // W7b (Libera Field Receiver): the published Fields of the last Libera frame.
-        internal static bool QueryFields(IReadOnlyList<string> tags, uint mode, uint combine, Vector3 position, out FieldQueryResult result)
+        internal static bool QueryFields(LiberaFxSharedNameList tags, uint mode, uint combine, Vector3 position, out FieldQueryResult result)
         {
             result = default;
             if (!instance || instance.world == 0) return false;
             var owner = instance;
-            var found = default(FieldQueryResult);
-            var status = WithTags(tags, (pointers, used) =>
-            {
-                double* p = stackalloc double[3];
-                p[0] = position.x; p[1] = position.y; p[2] = position.z;
-                fixed (IntPtr* data = pointers)
-                    return PreparedNative.libera_effect_world_query_fields(owner.world, data, (uint)used, mode, combine, p, ref owner.basis, out found);
-            });
-            result = found;
-            return status == NativeResult.Ok;
+            double* p = stackalloc double[3];
+            p[0] = position.x; p[1] = position.y; p[2] = position.z;
+            fixed (ulong* data = tags.Numbers)
+                return PreparedNative.libera_effect_world_query_fields_by_id(owner.world, data, (uint)tags.Count, mode, combine, p, ref owner.basis,
+                    out result) == NativeResult.Ok;
         }
         // #144 stage 5: the World Field origin F (Unity world, double). Effects exchange Field data relative to F; unset,
         // it is the first effect's origin at the first advance. Moving it clears the lingering wind.

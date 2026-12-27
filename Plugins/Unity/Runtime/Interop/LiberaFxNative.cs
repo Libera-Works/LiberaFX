@@ -377,23 +377,22 @@ namespace LiberaFx.Unity
                     return slotsAndLists.Length == count * 2 ? result : NativeResult.InvalidArgument;
                 }
 
+                // slot: a shared name (#593).
                 // 16 floats a knot (position, arrive and leave offsets, up, roll, scale), host space; null clears.
-                public NativeResult SetPointSetCurve(string slot, uint index, bool closed, float[] knots)
+                public NativeResult SetPointSetCurve(ulong slot, uint index, bool closed, float[] knots)
                 {
-                    if (slot == null || (knots != null && knots.Length % 16 != 0)) return NativeResult.InvalidArgument;
-                    fixed (byte* namePointer = LiberaFxPackageNames.Text(slot, stackalloc byte[LiberaFxPackageNames.TextRoom], Encoding.UTF8))
+                    if (knots != null && knots.Length % 16 != 0) return NativeResult.InvalidArgument;
                     fixed (float* knotPointer = knots)
-                        return Native.libera_spawnable_host_set_point_set_curve(Alive, namePointer, index, 0, closed ? 1u : 0u,
+                        return Native.libera_spawnable_host_set_point_set_curve_by_id(Alive, slot, index, 0, closed ? 1u : 0u,
                             knots == null || knots.Length == 0 ? null : knotPointer, knots == null ? 0u : (uint)(knots.Length / 16));
                 }
 
                 // 18 floats a point, like a mesh vertex, host space.
-                public NativeResult SetPointSetPoints(string slot, float[] vertices)
+                public NativeResult SetPointSetPoints(ulong slot, float[] vertices)
                 {
-                    if (slot == null || vertices == null || vertices.Length % 18 != 0) return NativeResult.InvalidArgument;
-                    fixed (byte* namePointer = LiberaFxPackageNames.Text(slot, stackalloc byte[LiberaFxPackageNames.TextRoom], Encoding.UTF8))
+                    if (vertices == null || vertices.Length % 18 != 0) return NativeResult.InvalidArgument;
                     fixed (float* vertexPointer = vertices)
-                        return Native.libera_spawnable_host_set_point_set_points(Alive, namePointer,
+                        return Native.libera_spawnable_host_set_point_set_points_by_id(Alive, slot,
                             vertices.Length == 0 ? null : vertexPointer, (uint)(vertices.Length / 18));
                 }
 
@@ -425,32 +424,26 @@ namespace LiberaFx.Unity
                     return NativeResult.Ok;
                 }
 
-                // 12 floats a point: a row-major 3x4 matrix, bone to owner, host space. slot: UTF-8 with a zero at the end, kept
-                // by the caller, because this runs every step. bones, rest: only when PointSetBoneTurns says so, else null; the
+                // 12 floats a point: a row-major 3x4 matrix, bone to owner, host space. slot: a shared name.
+                // bones, rest: only when PointSetBoneTurns says so, else null; the
                 // same matrices of the bone that each point hangs on, now and in the rest pose.
-                public NativeResult SetPointSetBonePose(byte[] slot, float[] matrices, float[] bones = null, float[] rest = null)
+                public NativeResult SetPointSetBonePose(ulong slot, float[] matrices, float[] bones = null, float[] rest = null)
                 {
                     if (bones != null && (matrices == null || bones.Length != matrices.Length) || rest != null && (matrices == null || rest.Length != matrices.Length))
                         return NativeResult.InvalidArgument;
-                    if (slot == null || slot.Length == 0 || slot[slot.Length - 1] != 0 || matrices == null || matrices.Length % 12 != 0)
+                    if (matrices == null || matrices.Length % 12 != 0)
                         return NativeResult.InvalidArgument;
-                    fixed (byte* namePointer = slot)
                     fixed (float* matrixPointer = matrices, bonePointer = bones, restPointer = rest)
-                        return Native.libera_spawnable_host_set_point_set_bone_pose(Alive, namePointer, matrixPointer, (uint)(matrices.Length / 12),
+                        return Native.libera_spawnable_host_set_point_set_bone_pose_by_id(Alive, slot, matrixPointer, (uint)(matrices.Length / 12),
                             bonePointer, restPointer);
                 }
 
                 // #165: does a Point Set of the slot read how far its bones have turned since the rest pose? Asked after SetPointSetBones.
-                public NativeResult PointSetBoneTurns(byte[] slot, out bool wanted)
+                public NativeResult PointSetBoneTurns(ulong slot, out bool wanted)
                 {
-                    wanted = false;
-                    if (slot == null || slot.Length == 0 || slot[slot.Length - 1] != 0) return NativeResult.InvalidArgument;
-                    fixed (byte* namePointer = slot)
-                    {
-                        var result = Native.libera_spawnable_host_point_set_bone_turns(Alive, namePointer, out var value);
-                        wanted = value != 0;
-                        return result;
-                    }
+                    var result = Native.libera_spawnable_host_point_set_bone_turns_by_id(Alive, slot, out var value);
+                    wanted = value != 0;
+                    return result;
                 }
 
                 private static string[] SplitNames(byte[] buffer)
@@ -533,20 +526,18 @@ namespace LiberaFx.Unity
                         return Native.libera_spawnable_host_set_point_set_mesh_morphs(Alive, namePointer, deltaPointer, vertexCount, morphCount);
                 }
 
-                public NativeResult SetPointSetMeshMorphWeights(string identity, float[] weights, uint morphCount)
+                public NativeResult SetPointSetMeshMorphWeights(ulong identity, float[] weights, uint morphCount)
                 {
-                    if (identity == null || weights == null) return NativeResult.InvalidArgument;
-                    fixed (byte* namePointer = LiberaFxPackageNames.Text(identity, stackalloc byte[LiberaFxPackageNames.TextRoom], Encoding.UTF8))
+                    if (weights == null) return NativeResult.InvalidArgument;
                     fixed (float* weightPointer = weights)
-                        return Native.libera_spawnable_host_set_point_set_mesh_morph_weights(Alive, namePointer, weightPointer, morphCount);
+                        return Native.libera_spawnable_host_set_point_set_mesh_morph_weights_by_id(Alive, identity, weightPointer, morphCount);
                 }
 
-                public NativeResult SetPointSetMeshPose(string identity, float[] matrices, uint boneCount)
+                public NativeResult SetPointSetMeshPose(ulong identity, float[] matrices, uint boneCount)
                 {
-                    if (identity == null || matrices == null) return NativeResult.InvalidArgument;
-                    fixed (byte* namePointer = LiberaFxPackageNames.Text(identity, stackalloc byte[LiberaFxPackageNames.TextRoom], Encoding.UTF8))
+                    if (matrices == null) return NativeResult.InvalidArgument;
                     fixed (float* matrixPointer = matrices)
-                        return Native.libera_spawnable_host_set_point_set_mesh_pose(Alive, namePointer, matrixPointer, boneCount);
+                        return Native.libera_spawnable_host_set_point_set_mesh_pose_by_id(Alive, identity, matrixPointer, boneCount);
                 }
 
                 // #102 Point Texture: the Engine Texture identities the Point Attributes read, and one texture's pixels

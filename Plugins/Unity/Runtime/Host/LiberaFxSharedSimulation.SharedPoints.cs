@@ -18,10 +18,10 @@ namespace LiberaFx.Unity
         private readonly HashSet<string> danglingNow = new HashSet<string>();
 
         // Unity world positions (the world's basis); values: count x attribute count x 4 floats. count 0 leaves the name.
-        internal static bool SetSharedPoints(ulong publisher, string name, IReadOnlyList<Vector3> points, IReadOnlyList<string> attributes, float[] values)
+        internal static bool SetSharedPoints(ulong publisher, ulong name, IReadOnlyList<Vector3> points, LiberaFxSharedNameList attributes, float[] values)
         {
-            if (string.IsNullOrEmpty(name) || points == null) return false;
-            var attributeCount = attributes?.Count ?? 0;
+            if (points == null) return false;
+            var attributeCount = attributes.Count;
             if ((values?.Length ?? 0) != points.Count * attributeCount * 4) return false;
             var owner = Ensure();
             if (owner.world == 0) return false;
@@ -34,18 +34,12 @@ namespace LiberaFx.Unity
                 positions[index * 3 + 2] = points[index].z;
                 ids[index] = (ulong)index;
             }
-            var text = Utf8(name);
-            return WithTags(attributes ?? Array.Empty<string>(), (pointers, used) =>
-            {
-                if (used != attributeCount) return NativeResult.InvalidArgument; // an empty attribute name
-                fixed (byte* nameBytes = text)
-                fixed (double* p = positions)
-                fixed (ulong* i = ids)
-                fixed (IntPtr* a = pointers)
-                fixed (float* v = values)
-                    return SharedPointsNative.libera_effect_world_set_shared_points(owner.world, publisher, nameBytes, p, i,
-                        (uint)points.Count, a, (uint)used, v, ref owner.basis);
-            }) == NativeResult.Ok;
+            fixed (double* p = positions)
+            fixed (ulong* i = ids)
+            fixed (ulong* a = attributes.Numbers)
+            fixed (float* v = values)
+                return SharedPointsNative.libera_effect_world_set_shared_points_by_id(owner.world, publisher, name, p, i,
+                    (uint)points.Count, a, (uint)attributeCount, v, ref owner.basis) == NativeResult.Ok;
         }
 
         internal static void RemoveSharedPointPublisher(ulong publisher)

@@ -11,12 +11,12 @@ namespace LiberaFx.Unity
         // perspective / 1 orthographic, vertical FOV in radians or orthographic height in metres, aspect, near)
         // and Cut. The Game view uses the base names; another view V appends ".V".
         // #139: Core decides cuts and writes the camera, Owner Matrix and discontinuity inputs (NativeFrameInputs); the
-        // component samples Unity. Another camera than last frame is the engine's own cut.
-        private readonly Dictionary<string, Camera> namedViews = new Dictionary<string, Camera>(StringComparer.Ordinal);
-        private readonly Dictionary<string, Vector3> lastViewPositions = new Dictionary<string, Vector3>(StringComparer.Ordinal);
-        private readonly Dictionary<string, Camera> lastViewCameras = new Dictionary<string, Camera>(StringComparer.Ordinal);
+        // component samples Unity. The views are known by the numbers of their names (#593). Another camera than last frame is the engine's own cut.
+        private readonly Dictionary<ulong, (string view, Camera camera)> namedViews = new Dictionary<ulong, (string view, Camera camera)>();
+        private readonly Dictionary<ulong, Vector3> lastViewPositions = new Dictionary<ulong, Vector3>();
+        private readonly Dictionary<ulong, Camera> lastViewCameras = new Dictionary<ulong, Camera>();
         private NativeFrameInputs frameInputs;
-        private string[] frameInputViews = Array.Empty<string>();
+        private readonly LiberaFxSharedNameList frameInputViews = new LiberaFxSharedNameList();
         private int frameInputsFrame = -1;
         // #394: the Game view's camera is looked for only when the package or a Camera bounds box (TryGetGameViewPosition) needs it.
         private bool gameCameraNeeded, gameViewAsked;
@@ -33,7 +33,8 @@ namespace LiberaFx.Unity
         public void SetCameraView(string view, Camera camera)
         {
             if (string.IsNullOrEmpty(view)) throw new ArgumentException("A view needs a name.", nameof(view));
-            if (camera) namedViews[view] = camera; else namedViews.Remove(view);
+            var name = LiberaFxSharedNameList.Number(view);
+            if (camera && name != 0) namedViews[name] = (view, camera); else namedViews.Remove(name);
             LiberaFxRenderViewFilter.RegisterMapper(this, isActiveAndEnabled); // #128: the mapped camera draws view
         }
 
@@ -44,7 +45,7 @@ namespace LiberaFx.Unity
         internal bool TryGetGameViewPosition(out Vector3 position)
         {
             gameViewAsked = true;
-            if (lastViewPositions.TryGetValue("Game", out position)) return true;
+            if (lastViewPositions.TryGetValue(NativeFrameInputs.GameView, out position)) return true;
             var camera = ResolveEffectCamera();
             position = camera != null ? camera.transform.position : default;
             return camera != null;
@@ -60,14 +61,15 @@ namespace LiberaFx.Unity
             frameInputsFrame = -1;
             lastViewPositions.Clear();
             lastViewCameras.Clear();
-            NativeInstance.Check(NativeFrameInputs.CameraViews(current, out frameInputViews));
+            NativeInstance.Check(NativeFrameInputs.CameraViews(current, out var views));
+            frameInputViews.Read(views);
             NativeInstance.Check(NativeFrameInputs.NeedsGameCamera(current, out gameCameraNeeded));
         }
 
         /// <summary>#128: every camera this effect maps to a view (SetCameraView), which draws it.</summary>
         internal void ForEachMappedView(Action<string, Camera> visit)
         {
-            foreach (var pair in namedViews) visit(pair.Key, pair.Value);
+            foreach (var pair in namedViews) visit(pair.Value.view, pair.Value.camera);
         }
 
         /// <summary>
@@ -84,10 +86,10 @@ namespace LiberaFx.Unity
             return game;
         }
 
-        private Camera ResolveView(string view)
+        private Camera ResolveView(ulong view)
         {
-            if (view == "Game") return FindEffectCamera();
-            return namedViews.TryGetValue(view, out var camera) && camera ? camera : null;
+            if (view == NativeFrameInputs.GameView) return FindEffectCamera();
+            return namedViews.TryGetValue(view, out var named) && named.camera ? named.camera : null;
         }
 
         // The camera of the Game view: the override, the game camera of the main screen that Unity names as the current one, else of all
@@ -148,16 +150,19 @@ namespace LiberaFx.Unity
                 frameInputsFrame = frame;
                 var result = frameInputs.Configure(CameraCutDistance, teleportDistance, detectReattach, detectCameraCut);
                 if (result == NativeResult.Ok) result = frameInputs.BeginFrame();
-                if (result == NativeResult.Ok && (gameCameraNeeded || gameViewAsked)) result = SampleView("Game");
-                foreach (var view in frameInputViews)
-                    if (result == NativeResult.Ok && view != "Game") result = SampleView(view);
+                if (result == NativeResult.Ok && (gameCameraNeeded || gameViewAsked)) result = SampleView(NativeFrameInputs.GameView);
+                for (var index = 0; index < frameInputViews.Count; ++index)
+                {
+                    var view = frameInputViews.Numbers[index];
+                    if (result == NativeResult.Ok && view != 0 && view != NativeFrameInputs.GameView) result = SampleView(view);
+                }
                 if (result == NativeResult.Ok) result = SampleOwner();
                 if (result != NativeResult.Ok) return result;
             }
             return frameInputs.Publish(current);
         }
 
-        private NativeResult SampleView(string view)
+        private NativeResult SampleView(ulong view)
         {
             var camera = ResolveView(view);
             var engineCut = camera && lastViewCameras.TryGetValue(view, out var previous) && previous != camera;

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text;
 
 namespace LiberaFx.Unity
@@ -34,6 +35,49 @@ namespace LiberaFx.Unity
         {
             fixed (byte* bytes = LiberaFxPackageNames.Text(text, stackalloc byte[LiberaFxPackageNames.TextRoom], Encoding.UTF8))
                 return Native.libera_name_id(bytes, (ulong)Encoding.UTF8.GetByteCount(text));
+        }
+    }
+
+    /// <summary>#593: the numbers of names that effects and the game share (World Field tags, Point Sets, slots, views) and that a
+    /// component has as text. The texts can change at any time, so each frame compares them; only a list that changed is registered
+    /// again.</summary>
+    internal sealed class LiberaFxSharedNameList
+    {
+        private readonly List<string> texts = new List<string>();
+        private bool read;
+
+        /// <summary>The numbers, Count of them.</summary>
+        internal ulong[] Numbers { get; private set; } = Array.Empty<ulong>();
+        internal int Count { get; private set; }
+
+        /// <summary>all: a number for every text, 0 for an empty one. Else the empty ones are left out, and there are at most `most`.</summary>
+        internal LiberaFxSharedNameList Read(IReadOnlyList<string> source, bool all = false, int most = int.MaxValue)
+        {
+            var count = source?.Count ?? 0;
+            var same = read && texts.Count == count;
+            for (var index = 0; same && index < count; ++index) same = texts[index] == source[index];
+            if (same) return this;
+            read = true;
+            texts.Clear();
+            Count = 0;
+            if (Numbers.Length < count) Numbers = new ulong[count];
+            for (var index = 0; index < count; ++index)
+            {
+                texts.Add(source[index]);
+                if (all || !string.IsNullOrEmpty(source[index]) && Count < most) Numbers[Count++] = Number(source[index]);
+            }
+            return this;
+        }
+
+        /// <summary>The tags of a World Field.</summary>
+        internal LiberaFxSharedNameList ReadTags(IReadOnlyList<string> tags) => Read(tags, most: 64);
+
+        /// <summary>Registers a name; 0 for no text, and for one that Core refuses. Takes a lock: not for every frame.</summary>
+        internal static unsafe ulong Number(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return 0;
+            fixed (byte* bytes = LiberaFxPackageNames.Text(text, stackalloc byte[LiberaFxPackageNames.TextRoom], Encoding.UTF8))
+                return Native.libera_shared_name(bytes, (ulong)Encoding.UTF8.GetByteCount(text));
         }
     }
 }

@@ -211,12 +211,12 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_uses_scene_depth(ulong host, out uint uses);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_effect_world_set_external_shape(ulong world, ulong id, IntPtr* tags, uint tagCount,
+        internal static extern NativeResult libera_effect_world_set_external_shape_by_id(ulong world, ulong id, ulong* tags, uint tagCount,
             ref ExternalFieldShape shape, ref CoordinateBasis basis, ulong* ignoredHosts, uint ignoredHostCount);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_effect_world_remove_external_shape(ulong world, ulong id);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_effect_world_query_fields(ulong world, IntPtr* tags, uint tagCount, uint mode, uint combine,
+        internal static extern NativeResult libera_effect_world_query_fields_by_id(ulong world, ulong* tags, uint tagCount, uint mode, uint combine,
             double* position, ref CoordinateBasis basis, out FieldQueryResult result);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_effect_world_physics_events(ulong world, ref CoordinateBasis basis, FieldPhysicsEvent* events,

@@ -31,13 +31,14 @@ namespace LiberaFx.Unity
         public float forceScale = 1;
         public LiberaFieldSample LastSample { get; private set; }
         private Rigidbody body;
+        private readonly LiberaFxSharedNameList tagNames = new LiberaFxSharedNameList();
 
         private void Awake() => body = GetComponent<Rigidbody>();
 
         // The published Fields at any position (what the last Libera frame published).
         public unsafe LiberaFieldSample QueryAt(Vector3 position)
         {
-            if (!LiberaFxSharedSimulation.QueryFields(tags, (uint)match, (uint)combine, position, out var result)) return default;
+            if (!LiberaFxSharedSimulation.QueryFields(tagNames.ReadTags(tags), (uint)match, (uint)combine, position, out var result)) return default;
             return new LiberaFieldSample
             {
                 influence = (float)result.influence, inside = result.inside != 0, distance = (float)result.distance, count = (int)result.count,

@@ -20,8 +20,8 @@ namespace LiberaFx.Unity
         private const string Library = "liberafx_native";
 #endif
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_effect_world_set_shared_points(ulong world, ulong publisher, byte* name,
-            double* positions, ulong* ids, uint count, IntPtr* attributeNames, uint attributeCount, float* values,
+        internal static extern NativeResult libera_effect_world_set_shared_points_by_id(ulong world, ulong publisher, ulong name,
+            double* positions, ulong* ids, uint count, ulong* attributes, uint attributeCount, float* values,
             ref CoordinateBasis basis);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_effect_world_remove_shared_point_publisher(ulong world, ulong publisher);

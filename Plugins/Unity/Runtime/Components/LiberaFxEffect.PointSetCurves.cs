@@ -28,9 +28,11 @@ namespace LiberaFx.Unity
         public List<PointSetSplineSlot> SplineSlots => splineSlots;
 
         private const int PointSetFloatsPerKnot = 16;
-        private readonly Dictionary<(string slot, uint index), float[]> sentSplineKnots = new Dictionary<(string slot, uint index), float[]>();
-        private readonly Dictionary<string, float[]> pointSetPoints = new Dictionary<string, float[]>();
-        private readonly HashSet<string> dirtyPointSetPoints = new HashSet<string>();
+        private readonly Dictionary<(ulong slot, uint index), float[]> sentSplineKnots = new Dictionary<(ulong slot, uint index), float[]>();
+        // By the number of the slot, a shared name (#593).
+        private readonly Dictionary<ulong, float[]> pointSetPoints = new Dictionary<ulong, float[]>();
+        private readonly HashSet<ulong> dirtyPointSetPoints = new HashSet<ulong>();
+        private readonly LiberaFxSharedNameList curveSlotNames = new LiberaFxSharedNameList();
         private string[] curveSlots = Array.Empty<string>();
         private uint[] curveSlotMaxima = Array.Empty<uint>();
 
@@ -51,8 +53,9 @@ namespace LiberaFx.Unity
                 vertices[offset + 9] = 1;  // sign
                 vertices[offset + 14] = color.r; vertices[offset + 15] = color.g; vertices[offset + 16] = color.b; vertices[offset + 17] = color.a;
             }
-            pointSetPoints[slot] = vertices;
-            dirtyPointSetPoints.Add(slot);
+            var name = LiberaFxSharedNameList.Number(slot);
+            pointSetPoints[name] = vertices;
+            dirtyPointSetPoints.Add(name);
         }
 
         private void ResetPointSetCurves()
@@ -66,6 +69,7 @@ namespace LiberaFx.Unity
             // Listed every step, as on Unreal: a template's CPU world (and its slots) exists only once it has spawned.
             var listed = current.GetPointSetCurveSlots(out curveSlots, out curveSlotMaxima);
             if (listed != NativeResult.Ok) return listed;
+            var numbers = curveSlotNames.Read(curveSlots, all: true).Numbers;
             for (var slot = 0; slot < curveSlots.Length; ++slot)
             {
                 var splines = SlotSplines(curveSlots[slot]);
@@ -73,11 +77,11 @@ namespace LiberaFx.Unity
                 {
                     var closed = false;
                     var knots = index < splines.Count ? splines[(int)index](out closed) : Array.Empty<float>();
-                    var key = (curveSlots[slot], index);
+                    var key = (numbers[slot], index);
                     if (sentSplineKnots.TryGetValue(key, out var sent) && sent.Length == knots.Length + 1 &&
                         sent[0] == (closed ? 1 : 0) && sent.AsSpan(1).SequenceEqual(knots))
                         continue;
-                    var result = current.SetPointSetCurve(curveSlots[slot], index, closed, knots.Length >= 2 * PointSetFloatsPerKnot ? knots : null);
+                    var result = current.SetPointSetCurve(numbers[slot], index, closed, knots.Length >= 2 * PointSetFloatsPerKnot ? knots : null);
                     if (result != NativeResult.Ok) return result;
                     var stored = new float[knots.Length + 1];
                     stored[0] = closed ? 1 : 0;

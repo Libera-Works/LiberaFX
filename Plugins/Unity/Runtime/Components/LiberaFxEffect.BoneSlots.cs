@@ -54,7 +54,7 @@ namespace LiberaFx.Unity
             public Matrix4x4[] rest;
             public float[] boneMatrices, restMatrices;
             public int lookAgain;
-            public byte[] name; // the slot in UTF-8 with a zero at the end
+            public ulong name; // the slot as a shared name (#593)
         }
         private readonly Dictionary<string, BoneSlotState> boneSlotStates = new Dictionary<string, BoneSlotState>();
 
@@ -93,7 +93,7 @@ namespace LiberaFx.Unity
                 if (entry == null || string.IsNullOrEmpty(entry.slot)) continue;
                 if (!own && (string.IsNullOrEmpty(entry.bones) || BoneSlotOf(boneSlots, entry.slot) != null)) continue;
                 if (!boneSlotStates.TryGetValue(entry.slot, out var state))
-                    boneSlotStates[entry.slot] = state = new BoneSlotState { name = System.Text.Encoding.UTF8.GetBytes(entry.slot + "\0") };
+                    boneSlotStates[entry.slot] = state = new BoneSlotState { name = LiberaFxSharedNameList.Number(entry.slot) };
                 if (!BoneSlotIsCurrent(entry, state))
                 {
                     var found = FindBoneSlot(current, entry, state);

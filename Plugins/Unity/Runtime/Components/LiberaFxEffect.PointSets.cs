@@ -16,7 +16,7 @@ namespace LiberaFx.Unity
         // #103 phase 5: a Skeletal Mesh Point Set and the Skinned Mesh Renderer whose pose it follows.
         private sealed class PointSetSkin
         {
-            public string identity;
+            public ulong identity; // a shared name (#593)
             public SkinnedMeshRenderer renderer;
             public float[] matrices;
             public float[] frameWeights = Array.Empty<float>(), morphWeights = Array.Empty<float>();
@@ -82,7 +82,7 @@ namespace LiberaFx.Unity
                         result = candidate.SetPointSetMeshMorphs(identity, use.morphs, (uint)(use.vertices.Length / PointSetFloatsPerVertex), (uint)morphCount);
                     if (result == NativeResult.Ok)
                     {
-                        var skin = new PointSetSkin { identity = identity, renderer = renderer, matrices = new float[use.boneCount * 12] };
+                        var skin = new PointSetSkin { identity = LiberaFxSharedNameList.Number(identity), renderer = renderer, matrices = new float[use.boneCount * 12] };
                         if (morphCount > 0) { skin.frameWeights = use.morphFrameWeights; skin.morphWeights = new float[morphCount]; }
                         pointSetSkins.Add(skin);
                         result = PublishPointSetPose(candidate, skin);

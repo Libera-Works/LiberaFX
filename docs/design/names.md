@@ -71,6 +71,6 @@ refuse two of them with one number. `sharedName(text)` (`LbSharedName.h`, C: `li
 `Alive` and `Game` are registered with the list itself, so no other text can have their numbers.
 
 A name in a property of a component is a text that anyone can change at any time. The component keeps a copy and the numbers, compares the copy in
-each frame, and registers again only what changed (`FLiberaSharedNameList` in Unreal). A Godot node registers it when the property is set.
+each frame, and registers again only what changed (`FLiberaSharedNameList` in Unreal, `LiberaFxSharedNameList` in Unity). A Godot node registers it when the property is set.
 
 Not built yet: the tags of GPU points and fluids as numbers in the engines, and the Render Views of Godot and Unity in their own draws. A camera's view list is already read to numbers in Core.

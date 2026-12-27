@@ -45,7 +45,9 @@ namespace LiberaFx.Unity
         private readonly List<Vector3> gathered = new List<Vector3>();
         private readonly List<string> names = new List<string>();
         private bool published;
-        private string publishedName;
+        private string readName;
+        private ulong nameNumber, publishedName; // sharedName as a shared name (#593)
+        private readonly LiberaFxSharedNameList attributeNames = new LiberaFxSharedNameList();
         private readonly HashSet<int> warnedPoints = new HashSet<int>();
 
         private static ulong nextId = 0x4c50000000000000ul;
@@ -89,7 +91,12 @@ namespace LiberaFx.Unity
                 Unpublish();
                 return false;
             }
-            if (published && publishedName != sharedName) Unpublish(); // a renamed source leaves its old name
+            if (readName != sharedName)
+            {
+                nameNumber = LiberaFxSharedNameList.Number(sharedName);
+                readName = sharedName;
+            }
+            if (published && publishedName != nameNumber) Unpublish(); // a renamed source leaves its old name
             gathered.Clear();
             gathered.AddRange(GetPublishedPoints());
             names.Clear();
@@ -117,9 +124,9 @@ namespace LiberaFx.Unity
             if (missing)
                 for (var index = 0; index < gathered.Count; ++index)
                     values[(index * names.Count + column) * 4] = index >= points.Count || points[index] ? 1 : 0;
-            var ok = LiberaFxSharedSimulation.SetSharedPoints(PublisherId, sharedName, gathered, names, values);
+            var ok = LiberaFxSharedSimulation.SetSharedPoints(PublisherId, nameNumber, gathered, attributeNames.Read(names), values);
             published = ok && gathered.Count > 0;
-            publishedName = sharedName;
+            publishedName = nameNumber;
             return ok;
         }
 

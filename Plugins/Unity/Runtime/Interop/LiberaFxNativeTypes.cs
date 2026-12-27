@@ -358,6 +358,8 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern ulong libera_name_id(byte* name, ulong length);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern ulong libera_shared_name(byte* name, ulong length);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_stop_with_signal_by_id(ulong host, ulong signal, out uint outcome);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_fire_game_signal_by_id(ulong host, ulong name);
@@ -418,31 +420,31 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_point_set_curve_slots(ulong host, byte* buffer, uint capacity, uint* maxima, uint maximaCapacity, out uint bytes, out uint count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_spawnable_host_set_point_set_curve(ulong host, byte* slot, uint index, uint type, uint closed, float* knots, uint count);
+        internal static extern NativeResult libera_spawnable_host_set_point_set_curve_by_id(ulong host, ulong slot, uint index, uint type, uint closed, float* knots, uint count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_point_set_point_slots(ulong host, byte* buffer, uint capacity, out uint bytes, out uint count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_point_set_bone_slots(ulong host, byte* buffer, uint capacity, out uint bytes, out uint count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_spawnable_host_set_point_set_points(ulong host, byte* slot, float* vertices, uint count);
+        internal static extern NativeResult libera_spawnable_host_set_point_set_points_by_id(ulong host, ulong slot, float* vertices, uint count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_set_point_set_bones(ulong host, byte* slot, byte* list, byte* names, uint namesBytes, uint* bones, out uint count, byte* message, uint messageCapacity);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_spawnable_host_set_point_set_bone_pose(ulong host, byte* slot, float* matrices, uint count, float* bones, float* rest);
+        internal static extern NativeResult libera_spawnable_host_set_point_set_bone_pose_by_id(ulong host, ulong slot, float* matrices, uint count, float* bones, float* rest);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_spawnable_host_point_set_bone_turns(ulong host, byte* slot, out uint wanted);
+        internal static extern NativeResult libera_spawnable_host_point_set_bone_turns_by_id(ulong host, ulong slot, out uint wanted);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_point_set_skinned_mesh_identities(ulong host, byte* buffer, uint capacity, out uint bytes, out uint count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_set_point_set_mesh_morphs(ulong host, byte* identity, float* deltas, uint vertexCount, uint morphCount);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_spawnable_host_set_point_set_mesh_morph_weights(ulong host, byte* identity, float* weights, uint morphCount);
+        internal static extern NativeResult libera_spawnable_host_set_point_set_mesh_morph_weights_by_id(ulong host, ulong identity, float* weights, uint morphCount);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_set_point_set_mesh_sections(ulong host, byte* identity, uint* first, uint sectionCount, byte* names, uint namesBytes);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_set_point_set_mesh_skin(ulong host, byte* identity, ushort* bones, float* weights, uint vertexCount, uint boneCount, byte* boneNames, uint boneNamesBytes);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_spawnable_host_set_point_set_mesh_pose(ulong host, byte* identity, float* matrices, uint boneCount);
+        internal static extern NativeResult libera_spawnable_host_set_point_set_mesh_pose_by_id(ulong host, ulong identity, float* matrices, uint boneCount);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_time_snapshot(ulong host, out EffectTimeSnapshot snapshot);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
