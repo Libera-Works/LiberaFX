@@ -4482,7 +4482,7 @@
           "Libera.Runtime.Scene.SpriteAtlasSampling",
           "Libera.Runtime.Rendering.CpuSpriteNativePrimitive",
           "Libera.Runtime.Private.CpuSpriteAlphaCandidate",
-          "Libera.GPU.CpuSprites.Parity", "Libera.Runtime.DrawBatching",
+          "Libera.GPU.CpuSprites.Parity", "Libera.Runtime.DrawBatching", "Libera.Runtime.KeptRenderData",
           "Libera.Runtime.EngineContent.SocketAttach",
           "Libera.Runtime.VisibilitySkip", "Libera.Runtime.VisibilityLateRender"
         ],

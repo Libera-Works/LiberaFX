@@ -486,11 +486,10 @@ bool FLiberaSpawnableRenderState::FImpl::DescribeCpuSprite(const liberafx::Spawn
         draw.sizeScale = system.DrawScale;
         draw.lengthScale = FMath::Max(LargestAxis(lanes), LargestAxis(draw.rows));
     }
-    // Its own row in a trace: these arrays go to the render thread with the frame, so each frame allocates them again.
+    // Its own row in a trace. #388: the arrays have the memory of an earlier frame and allocate only when the draw has more particles.
     TRACE_CPUPROFILER_EVENT_SCOPE(Libera_CpuSprite_Allocate);
-    out.Materials.Reset();
-    out.Extras.Reset();
-    out.MaterialBytes.Reset();
+    const auto words = count * static_cast<int32>(liberafx::gpu::gpuUploadWords(program.particleLayout));
+    out.StartArrays(words * sizeof(uint32));
     out.MaterialRows = 0;
     out.bValues = NeedsParticleValues(instance, system);
     draw.materialRandoms = !system.ProceduralMaterial.IsEmpty() && !out.bValues;
@@ -507,20 +506,20 @@ bool FLiberaSpawnableRenderState::FImpl::DescribeCpuSprite(const liberafx::Spawn
             out.MaterialRows = static_cast<int32>(particleMaterialRows(count));
             const auto bytes = static_cast<SIZE_T>(kLbParticleMaterialWidth) * out.MaterialRows * 16;
             const auto used = static_cast<SIZE_T>(count) * sizeof(LiberaParticleMaterialValues);
-            out.MaterialBytes = TUniquePtr<uint8[]>(new uint8[bytes]); // only the rows' tail past the particles is zeroed
-            FMemory::Memzero(out.MaterialBytes.Get() + used, bytes - used);
-            draw.materials = reinterpret_cast<LiberaParticleMaterialValues*>(out.MaterialBytes.Get());
+            out.MaterialBytes.SetNumUninitialized(static_cast<int32>(bytes), EAllowShrinking::No); // only the rows' tail past the particles is zeroed
+            FMemory::Memzero(out.MaterialBytes.GetData() + used, bytes - used);
+            draw.materials = reinterpret_cast<LiberaParticleMaterialValues*>(out.MaterialBytes.GetData());
         }
         else
         {
-            out.Materials.SetNumUninitialized(count);
-            out.Extras.SetNumUninitialized(count * extraCount);
+            out.Materials.SetNumUninitialized(count, EAllowShrinking::No);
+            out.Extras.SetNumUninitialized(count * extraCount, EAllowShrinking::No);
             draw.materials = out.Materials.GetData();
             draw.extras = out.Extras.GetData();
         }
     }
-    out.Particles.SetNumUninitialized(count * static_cast<int32>(liberafx::gpu::gpuUploadWords(program.particleLayout)));
-    out.Custom.SetNumUninitialized(count * static_cast<int32>(program.customStride));
+    out.Particles.SetNumUninitialized(words, EAllowShrinking::No);
+    out.Custom.SetNumUninitialized(count * static_cast<int32>(program.customStride), EAllowShrinking::No);
     draw.particles = out.Particles.GetData();
     draw.custom = out.Custom.GetData();
     return true;
@@ -551,28 +550,29 @@ bool FLiberaSpawnableRenderState::FImpl::PackCpuSprite(liberafx::SpawnableHost& 
     return false;
 }
 
-FPreparedCpuSprite FPreparedCpuSprite::Copy() const
+void FPreparedCpuSprite::StartArrays(SIZE_T particleBytes)
 {
-    auto copy = FPreparedCpuSprite{};
-    copy.Preparation = Preparation;
-    copy.Count = Count;
-    copy.LocalTime = LocalTime;
-    copy.Particles = Particles;
-    copy.Custom = Custom;
-    copy.Materials = Materials;
-    copy.Extras = Extras;
-    if (MaterialBytes)
-    {
-        const auto bytes = static_cast<SIZE_T>(liberafx::procedural::kLbParticleMaterialWidth) * MaterialRows * 16;
-        copy.MaterialBytes = TUniquePtr<uint8[]>(new uint8[bytes]);
-        FMemory::Memcpy(copy.MaterialBytes.Get(), MaterialBytes.Get(), bytes);
-    }
-    copy.MaterialRows = MaterialRows;
-    copy.bValues = bValues;
-    copy.bBounds = bBounds;
-    copy.Positions = Positions;
-    copy.Reach = Reach;
-    return copy;
+    // The arrays take turns with those of the kept frames. So when the draw has been much smaller for a while, the next few turns
+    // let the memory go, not only this one.
+    const auto wide = liberafx::KeptLists::wide(Particles.GetAllocatedSize(), particleBytes);
+    if (Kept.frame(wide)) GivingTurns = 4;
+    const auto give = GivingTurns > 0 && wide;
+    GivingTurns = FMath::Max(GivingTurns - 1, 0);
+    const auto start = [give](auto& array) { if (give) array.Empty(); else array.Reset(); }; // empty: growing copies nothing
+    start(Particles);
+    start(Custom);
+    start(Materials);
+    start(Extras);
+    start(MaterialBytes);
+}
+
+void FPreparedCpuSprite::GiveMaterials(FLiberaCpuSpriteBatchMember::FMaterialData& data)
+{
+    data.Count = Count;
+    Swap(data.Bytes, MaterialBytes);
+    Swap(data.Rows, Materials);
+    MaterialBytes.Reset();
+    Materials.Reset();
 }
 
 // #256: every CPU sprite draw of this effect that took the GPU sprite path at its last update and still has its
@@ -653,7 +653,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSpriteOnGpu(FInstance& instanc
     const auto perView = placementViews.IsSplit();
     if (perView && placementViews.Index > 0 && PerViewPacked && PerViewPacked->Count == count && PerViewPacked->bValues == values)
     {
-        own = PerViewPacked->Copy();
+        own = *PerViewPacked;
         packed = &own;
     }
     if (!packed)
@@ -674,7 +674,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSpriteOnGpu(FInstance& instanc
             return Fail(error.IsEmpty() ? FString(TEXT("CPU Sprite Render Graph input read failed.")) : error);
         packed = &own;
     }
-    if (perView && placementViews.Index == 0) PerViewPacked = packed->Copy();
+    if (perView && placementViews.Index == 0) PerViewPacked = *packed;
     // #265: a batched draw hands its particle values to the batch (one texture for every member) instead.
     // #262: the instance's own placement (its anchor and LOD scope), as a separate primitive would get.
     const auto placement = InstancePlacement(system.Placement, instance);
@@ -695,17 +695,11 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSpriteOnGpu(FInstance& instanc
     if (batching && values)
     {
         auto& member = *batch.BatchMember;
-        auto data = MakeShared<FLiberaCpuSpriteBatchMember::FMaterialData, ESPMode::ThreadSafe>();
-        data->Count = count;
-        if (packed->MaterialBytes)
-            data->Bytes = MoveTemp(packed->MaterialBytes);
-        else if (packed->Materials.Num() == count)
-        {
-            data->Rows = MoveTemp(packed->Materials);
-            member.Extras = MoveTemp(packed->Extras);
-        }
-        else
+        if (packed->MaterialBytes.IsEmpty() && packed->Materials.Num() != count)
             return Fail(TEXT("CPU Sprite material values are missing."));
+        if (packed->MaterialBytes.IsEmpty()) Swap(member.Extras, packed->Extras);
+        const auto data = batch.KeptValues.Take();
+        packed->GiveMaterials(*data);
         member.MaterialData = data;
     }
     else if (values)
@@ -713,18 +707,20 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSpriteOnGpu(FInstance& instanc
         // As on the CPU path: the particle values texture (row = particle index, channel 20) and the material random.
         TRACE_CPUPROFILER_EVENT_SCOPE(Libera_CpuSprite_MaterialValues);
         const auto extraCount = system.MaterialCustomSlots.Num() > 16 ? system.MaterialCustomSlots.Num() - 16 : 0;
-        if (packed->MaterialBytes)
+        if (!packed->MaterialBytes.IsEmpty())
         {
             batch.ParticleValues.Reset();
             batch.ExtraValues.Reset();
             batch.ExtraCount = 0;
-            if (!LiberaCpuParticleRendering::UploadParticleValueBytes(batch, packed->MaterialRows, MoveTemp(packed->MaterialBytes)))
+            const auto data = batch.KeptValues.Take();
+            packed->GiveMaterials(*data);
+            if (!LiberaCpuParticleRendering::UploadParticleValueBytes(batch, packed->MaterialRows, data))
                 return Fail(TEXT("Could not upload CPU Sprite material values."));
         }
         else
         {
-            batch.ParticleValues = MoveTemp(packed->Materials);
-            batch.ExtraValues = MoveTemp(packed->Extras);
+            Swap(batch.ParticleValues, packed->Materials);
+            Swap(batch.ExtraValues, packed->Extras);
             batch.ExtraCount = extraCount;
         }
         if (!packed->MaterialRows && !batch.ParticleValues.IsEmpty())
@@ -736,7 +732,8 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSpriteOnGpu(FInstance& instanc
         }
     }
     const LiberaHandoffTimings::FScope submitTiming(LiberaHandoffTimings::EStage::SpriteSubmit);
-    auto frame = MakeShared<FLiberaGpuCpuSpriteFrame, ESPMode::ThreadSafe>();
+    if (batch.BatchMember) batch.BatchMember->Frame.Reset(); // the last frame is free as soon as the render thread has read it
+    const auto frame = batch.KeptFrames.Take();
     const auto reachEstimate = packed->Reach;
     if (!MakeCpuGpuFrame(instance, system, count, *packed, context, view, projection, *frame))
         return Fail(TEXT("The CPU Sprite coordinate basis cannot convert effect space."));

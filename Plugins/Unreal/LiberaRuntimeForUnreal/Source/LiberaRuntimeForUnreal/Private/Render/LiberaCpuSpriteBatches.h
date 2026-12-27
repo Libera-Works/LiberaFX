@@ -8,6 +8,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "RHITypes.h"
 #include "UObject/StrongObjectPtr.h"
 #include "LiberaDrawPlacement.h"
 #include "liberafx/LiberaFX.h"
@@ -56,18 +57,19 @@ struct FLiberaCpuSpriteBatchMember
     // (the drawn slot) indexes the batch's particles, so each member reads its own rows.
     // The values are moved from the packed draw, never copied: MaterialBytes (prepared on the game's threads, rows
     // padded) or MaterialRows (packed here); Values() points at the first MaterialCount of either.
-    // Shared and never changed once set (a new one each frame), so the render thread reads it while the game thread
+    // Shared and not changed while somebody holds it (TLiberaKeptData), so the render thread reads it while the game thread
     // moves on.
     bool bProcedural = false;
     bool bValues = false; // #394: its program reads them; else there is no MaterialData and no values texture
     struct FMaterialData
     {
-        TUniquePtr<uint8[]> Bytes;
+        TArray<uint8> Bytes; // whole rows of the texture, or empty
         TArray<LiberaParticleMaterialValues> Rows;
         int32 Count = 0;
+        FUpdateTextureRegion2D Region{0, 0, 0, 0, 0, 0}; // of a separate draw's upload, which reads it later
         const LiberaParticleMaterialValues* Values() const
         {
-            return Bytes ? reinterpret_cast<const LiberaParticleMaterialValues*>(Bytes.Get()) : Rows.GetData();
+            return Bytes.IsEmpty() ? Rows.GetData() : reinterpret_cast<const LiberaParticleMaterialValues*>(Bytes.GetData());
         }
     };
     TSharedPtr<const FMaterialData, ESPMode::ThreadSafe> MaterialData;

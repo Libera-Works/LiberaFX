@@ -80,10 +80,20 @@ bool FLiberaSpawnableRenderState::FImpl::MakeCpuGpuFrame(const FInstance& instan
     int32 count, FPreparedCpuSprite& packed, const double context[16], const double view[16], const double projection[4],
     FLiberaGpuCpuSpriteFrame& frame) const
 {
+    {
+        // #388: the arrays that the render thread has read go back to the draw; everything else starts anew.
+        auto particles = MoveTemp(frame.Particles);
+        auto custom = MoveTemp(frame.Custom);
+        frame = FLiberaGpuCpuSpriteFrame{};
+        frame.Particles = MoveTemp(packed.Particles);
+        frame.Custom = MoveTemp(packed.Custom);
+        packed.Particles = MoveTemp(particles);
+        packed.Custom = MoveTemp(custom);
+        packed.Particles.Reset();
+        packed.Custom.Reset();
+    }
     frame.Count = count;
-    frame.Particles = MoveTemp(packed.Particles);
     frame.ParticleLayout = system.GpuProgram->particleLayout;
-    frame.Custom = MoveTemp(packed.Custom);
     // The CPU evaluator's view and draw context, and effect space to host (the basis) and the instance origin.
     double lanes[16];
     if (!LiberaCpuGpuFrames::EffectToHostLanes(Owner.EffectCoordinateBasis(), lanes)) return false;
@@ -144,17 +154,20 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModelOnGpu(FInstance& instance
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(Libera_CpuModel_Gpu);
     auto* host = Owner.RenderHost();
-    auto packed = FPreparedCpuSprite{};
+    if (!batch.ModelPacked) batch.ModelPacked = MakeShared<FPreparedCpuSprite>();
+    auto& packed = *batch.ModelPacked;
     auto error = FString{};
     const auto& views = LiberaDrawViews::Filter(); // #285: the first view's read serves the others
-    if (views.Index > 0 && PerViewPacked && PerViewPacked->Count == count) packed = PerViewPacked->Copy();
+    if (views.Index > 0 && PerViewPacked && PerViewPacked->Count == count) packed = *PerViewPacked;
     else if (!host || !PackCpuSprite(*host, instance, system, batch, count, context,
         instance.Procedural ? instance.Procedural->LocalTime() : 0.0f, packed, error))
         return Fail(error.IsEmpty() ? FString(TEXT("CPU model Render Graph input read failed.")) : error);
-    if (views.IsSplit() && views.Index == 0) PerViewPacked = packed.Copy();
+    if (views.IsSplit() && views.Index == 0) PerViewPacked = packed;
     // Graph-driven material inputs (an Engine Model's material pins): this instance's source values.
     if (!UpdateModelMaterialInputs(instance, system.ModelDraw, batch.ModelMaterials)) return false;
-    auto frame = MakeShared<FLiberaGpuCpuSpriteFrame, ESPMode::ThreadSafe>();
+    batch.ModelFrame.Reset();
+    if (batch.BatchMember) batch.BatchMember->Frame.Reset(); // the last frame is free as soon as the render thread has read it
+    const auto frame = batch.KeptFrames.Take();
     if (!MakeCpuGpuFrame(instance, system, count, packed, context, view, projection, *frame))
         return Fail(TEXT("The CPU model coordinate basis cannot convert effect space."));
     const auto mesh = batch.ModelMesh->GetBounds(); // a Procedural Model's mesh is the batch's, not the definition's

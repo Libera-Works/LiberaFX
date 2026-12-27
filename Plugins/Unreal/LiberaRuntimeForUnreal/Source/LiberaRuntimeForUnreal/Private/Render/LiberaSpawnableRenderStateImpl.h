@@ -13,6 +13,7 @@
 #include "LiberaDebugDrawScope.h"
 #include "LiberaRibbonRenderer.h"
 #include "LiberaCpuSpriteBatches.h"
+#include "LiberaKeptData.h"
 #include "LiberaProceduralScope.h"
 #include "LiberaProceduralMaterial.h"
 #include "LiberaProceduralGpu.h"
@@ -66,6 +67,7 @@
 #include "UObject/StrongObjectPtr.h"
 #include "UObject/Package.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
+#include "liberafx/engine/Host/LbKeptLists.h"
 #include "liberafx/engine/Host/LbSceneBindings.h"
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include <algorithm>
@@ -106,6 +108,8 @@ namespace LiberaCpuGpuFrames
 // The basis: effect space to host (no translation), row-major, as convertCoordinates gives it.
 bool EffectToHostLanes(const liberafx::CoordinateBasis& basis, double lanes[16]);
 }
+
+namespace LiberaSpawnableRender { struct FPreparedCpuSprite; }
 
 namespace LiberaCpuParticleRendering
 {
@@ -150,11 +154,15 @@ struct FBatch
     // #265: this draw's place in its world's draw batch (LiberaCpuSpriteBatches.h); while set, the batch draws it and
     // GpuSpritePrimitive is empty.
     TSharedPtr<FLiberaCpuSpriteBatchMember> BatchMember;
+    // #388: what this draw gives to the render thread, used again when that has read it.
+    TLiberaKeptData<FLiberaGpuCpuSpriteFrame> KeptFrames;
+    TLiberaKeptData<FLiberaCpuSpriteBatchMember::FMaterialData> KeptValues;
     // #285 stage 2: a CPU Model Renderer's route (LiberaSpawnableRenderCpuModelsGpu.cpp): instanced-gpu, instanced-cpu or
     // not-drawn (a material lacks the instanced-static-mesh usage); ModelFrame is the last frame the GPU chain drew
     // (inspection reads its instances back).
     FString ModelRoute;
     TSharedPtr<const FLiberaGpuCpuSpriteFrame, ESPMode::ThreadSafe> ModelFrame;
+    TSharedPtr<LiberaSpawnableRender::FPreparedCpuSprite> ModelPacked; // #388: its particles, with the memory they had in the last frame
     // #256: this draw took the GPU sprite path at its last update, so the shared effect world prepares its particles.
     bool bGpuSpritePrepared = false;
     // #256: the material and particle values texture the material parameters were last set to (set again only on change).
@@ -171,25 +179,25 @@ struct FBatch
 // #256: the GPU sprite path's particle values texture from bytes already laid out (prepared on any thread: rows of
 // kLbParticleMaterialWidth texels, zero past the particles). The material parameters are set only when the texture or
 // material changed. Game thread.
-inline bool UploadParticleValueBytes(FBatch& batch, int32 rows, TUniquePtr<uint8[]> bytes)
+inline bool UploadParticleValueBytes(FBatch& batch, int32 rows, const TSharedRef<FLiberaCpuSpriteBatchMember::FMaterialData, ESPMode::ThreadSafe>& data)
 {
     using namespace liberafx::procedural;
-    if (rows <= 0 || !bytes) return true;
     const auto byteCount = static_cast<SIZE_T>(kLbParticleMaterialWidth) * rows * 16;
+    if (rows <= 0 || static_cast<SIZE_T>(data->Bytes.Num()) < byteCount) return true;
     if (!batch.ParticleValuesTexture.IsValid() || batch.ParticleValuesTexture->GetSizeY() != rows)
     {
         auto* texture = UTexture2D::CreateTransient(kLbParticleMaterialWidth, rows, PF_A32B32G32R32F);
         if (!texture) return false;
         texture->SRGB = false; texture->Filter = TF_Nearest; texture->AddressX = texture->AddressY = TA_Clamp;
         auto& mip = texture->GetPlatformData()->Mips[0]; auto* pixels = mip.BulkData.Lock(LOCK_READ_WRITE);
-        FMemory::Memcpy(pixels, bytes.Get(), byteCount);
+        FMemory::Memcpy(pixels, data->Bytes.GetData(), byteCount);
         mip.BulkData.Unlock(); texture->UpdateResource(); batch.ParticleValuesTexture.Reset(texture);
     }
     else
     {
-        auto* region = new FUpdateTextureRegion2D(0, 0, 0, 0, kLbParticleMaterialWidth, rows);
-        batch.ParticleValuesTexture->UpdateTextureRegions(0, 1, region, kLbParticleMaterialWidth * 16, 16, bytes.Release(),
-            [](uint8* data, const FUpdateTextureRegion2D* regions) { delete[] data; delete regions; });
+        data->Region = FUpdateTextureRegion2D(0, 0, 0, 0, kLbParticleMaterialWidth, rows);
+        batch.ParticleValuesTexture->UpdateTextureRegions(0, 1, &data->Region, kLbParticleMaterialWidth * 16, 16, data->Bytes.GetData(),
+            [data](uint8*, const FUpdateTextureRegion2D*) {}); // holds the data until the render thread has read them
     }
     if (batch.BoundValuesMaterial != batch.Material.Get() || batch.BoundValuesTexture != batch.ParticleValuesTexture.Get())
     {
@@ -518,14 +526,18 @@ struct FPreparedCpuSprite
     TArray<LiberaParticleMaterialValues> Materials;
     TArray<float> Extras;
     // Procedural materials without extra custom data: the particle values texture's bytes (MaterialRows rows).
-    TUniquePtr<uint8[]> MaterialBytes;
+    TArray<uint8> MaterialBytes;
     int32 MaterialRows = 0;
     bool bValues = false; // #394: it has the material values its Procedural Material reads (NeedsParticleValues)
     bool bBounds = false; // Positions and Reach are this frame's (else the game thread computes them)
     liberafx::CpuSpriteGpuBox Positions;
     double Reach = -1;
     bool Finish(const liberafx::CpuSpritePrepareDraw& draw); // takes its results; false when it was not prepared
-    FPreparedCpuSprite Copy() const; // the arrays too (MaterialBytes makes the struct move-only)
+    // #388: the arrays keep their memory from frame to frame. What the render thread gets is swapped with what it gave back.
+    void StartArrays(SIZE_T particleBytes); // empty, with their memory (limits-and-costs.md, "Lists that stay from frame to frame")
+    liberafx::KeptLists Kept;
+    int32 GivingTurns = 0;
+    void GiveMaterials(FLiberaCpuSpriteBatchMember::FMaterialData& data);
 };
 
 struct FInstance

@@ -191,4 +191,36 @@ bool FLiberaCpuSpriteBatchTest::RunTest(const FString&)
     }
     return true;
 }
+
+// #388: a draw gives the render thread the same few frames again and again, and never one that somebody still reads.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaKeptRenderDataTest, "Libera.Runtime.KeptRenderData",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiberaKeptRenderDataTest::RunTest(const FString&)
+{
+    auto kept = TLiberaKeptData<FLiberaGpuCpuSpriteFrame>{};
+    auto reading = TArray<TSharedPtr<const FLiberaGpuCpuSpriteFrame, ESPMode::ThreadSafe>>{}; // the two last frames
+    auto memory = TSet<const uint32*>{};
+    auto readersKeepTheirs = true;
+    auto lastNew = -1; // the last step with memory not seen before
+    for (auto step = 0; step < 100; ++step)
+    {
+        const auto frame = kept.Take();
+        frame->Particles.SetNumUninitialized(4000 - step % 7, EAllowShrinking::No);
+        frame->Particles[0] = uint32(step);
+        auto known = false;
+        memory.Add(frame->Particles.GetData(), &known);
+        if (!known) lastNew = step;
+        reading.Add(frame);
+        if (reading.Num() > 2) reading.RemoveAt(0);
+        for (auto index = 0; index < reading.Num(); ++index)
+            readersKeepTheirs &= reading[index]->Particles[0] == uint32(step + 1 + index - reading.Num());
+    }
+    TestTrue(TEXT("A frame that is still read is not written"), readersKeepTheirs);
+    TestEqual(TEXT("Frames for two readers and one writer"), kept.Num(), 3);
+    // A frame first made for fewer particles than the most (4,000 at each seventh step) grows once, with room to spare.
+    AddInfo(FString::Printf(TEXT("%d pieces of memory, the last new one at step %d"), memory.Num(), lastNew));
+    TestTrue(TEXT("Each frame's memory grows at most once"), memory.Num() <= 6);
+    TestTrue(TEXT("After each frame has held the most, nothing is allocated"), lastNew < 21);
+    return !HasAnyErrors();
+}
 #endif

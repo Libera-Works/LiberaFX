@@ -185,6 +185,7 @@ What an effect fills anew in every frame keeps its memory, so an effect that sta
 | --- | --- |
 | Bindings of the World Fields: points, cells, lines, attractors, steps | the Field frame of the world, one place for each consumer (`world_field::Frame`) |
 | Point Sets of particles, events, topologies and GPU read-backs, and the points of a Constraint | two sets for each source, filled in turn (`SparePointSets`): readers keep the last one while the next is written |
+| Particles, custom values and material values that a CPU sprite or model draw gives to the GPU, in Unreal | the draw: two or three frames that take turns (`TLiberaKeptData`); one that the render thread still reads is never written |
 | Strips, neighbours and paths of the topology rules, the Custom rule too | the topology (`ribbon_topology::Scratch`) |
 | Pending writes of GPU sprites and models to the engine's scene, in Unreal | one pool for the process, as many as are pending at once (`FLiberaGpuInstanceWorkPool`) |
 

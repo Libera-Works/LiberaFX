@@ -459,9 +459,41 @@ Before and after the second step, traced on a shared machine (so only a hint): t
 preparation of 500 x 1,000 effects, and 3.3 instead of 5.5 ms with Signals. `Libera.Runtime.DrawBatching` checks that a material that
 stays the same is not written again, that values nobody reads are not made, and that the pictures of batched and separate draws are the same.
 
-**Tried and dropped:** arrays that are kept from frame to frame. A small program showed that new pages would cost 143 ms of summed
-thread time a frame against 54 ms with kept memory, close to the 145 ms that the trace shows. But the counter of the process shows
-almost no page fault in the steady state: the editor's allocator keeps the pages. (A packaged game has another allocator; not measured.)
+**Arrays that are kept from frame to frame (#388).** In the editor they had shown no gain: its allocator keeps the pages. A packaged
+game has another allocator, which gives large blocks back to Windows and takes them again. So the particles, custom values and material
+values of a CPU sprite or model draw now stay with the draw, in two or three frames that take turns (`TLiberaKeptData`,
+[limits-and-costs.md](limits-and-costs.md)). Core decides which draws are one without taking memory, too (`LbDrawBatches.h`).
+
+Memory trace of a packaged game, 500 effects x 1,000 particles, 6 cores, mean of 10 frames (counts, so a busy machine does not matter):
+
+| | Allocations a frame | MB a frame | Blocks of 60 KB and more |
+| --- | --- | --- | --- |
+| No effect | 4,540 | 3.0 | 25 |
+| New arrays in each frame | 8,008 | 98.8 | 1,464 |
+| Kept arrays | 5,456 | 5.9 | 53 |
+
+What is left above the empty scene is mostly the engine's tick of 500 components (about 500) and small objects of the render graph. A draw that fades between levels of detail or is drawn for
+each view alone still makes its own copies.
+
+Time on a quiet machine, the same packaged game (2026-12-27; both rounds, ms per frame). The fix is the one of §6: each lane of the
+advance is a task of its own.
+
+| | 6 cores: game thread | render thread | all threads | 16 cores: game thread | render thread | all threads |
+| --- | --- | --- | --- | --- | --- | --- |
+| Before | 26.9 / 27.3 | 6.4 / 6.5 | 77 / 77 | 21.5 / 20.9 | 9.3 / 9.6 | 171 / 171 |
+| The fix | 23.2 / 23.1 | 9.1 / 9.0 | 82 / 81 | 22.3 / 20.8 | 9.6 / 9.3 | 173 / 170 |
+| The fix and kept arrays | 16.0 / 16.1 | 8.9 / 8.9 | 64 / 64 | 14.5 / 14.2 | 10.4 / 10.4 | 140 / 139 |
+| Engine's own particles, the same fountain | 6.8 / 6.8 | 12.3 / 12.4 | 61 / 61 | 7.3 / 7.0 | 12.9 / 12.5 | 125 / 120 |
+
+The render thread pays for a part of it: 2.6 ms on 6 cores (the fix) and about 1 ms on 16 cores (the kept arrays). The fix changes nothing
+that can be seen on 16 cores, where its two rounds are 1.4 ms apart. With one particle for each effect the kept arrays change little
+(6 cores: 6.5 to 6.4 ms; the engine's own particles take 3.3 ms). The GPU time stays (6.2 ms, the engine's own particles 2.8 ms).
+
+Where the 2.6 ms come from (traces of the packaged game on 6 cores, before and with the fix): the render thread does not work more
+(3.4 and 3.8 ms a frame), it waits longer for tasks of its own render graph (3.2 and 6.1 ms). The engine counts that wait as render
+thread time. With the fix our lanes run on all five workers at that moment, and the small set-up tasks of the graph wait behind them.
+It does not make the frame longer as long as the game thread is the slower one: the render thread is idle for 19 ms of these 29.
+The 1 ms on 16 cores was not traced.
 
 ### 10b. Tried and not taken: one pass per world in Unreal (#394, E3)
 
