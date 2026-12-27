@@ -164,47 +164,13 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_fi
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_field_origin(
     LiberaSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instanceId, double outOrigin[3]);
 
-/* Grids a pass reads or writes (LIBERA_FLUID_FIELD_NONE = unused). */
+/* The grids of a fluid: the places of LiberaGpuWorkFluid2D/3D.fields (GpuWork.h). */
 enum {
     LIBERA_FLUID_FIELD_NONE = -1, LIBERA_FLUID_FIELD_VELOCITY = 0, LIBERA_FLUID_FIELD_VELOCITY_SCRATCH = 1,
     LIBERA_FLUID_FIELD_STATE = 2, /* Fluid 2D: the dye */
     LIBERA_FLUID_FIELD_STATE_SCRATCH = 3, LIBERA_FLUID_FIELD_DIVERGENCE = 4, LIBERA_FLUID_FIELD_PRESSURE = 5,
     LIBERA_FLUID_FIELD_PRESSURE_SCRATCH = 6, LIBERA_FLUID_FIELD_PUBLISHED = 7 /* Fluid 3D only */
 };
-/* Fluid 2D pass ids (the kernel each dispatch runs). */
-enum {
-    LIBERA_FLUID2D_PASS_CLEAR = 0, LIBERA_FLUID2D_PASS_ADVECT_VELOCITY = 1, LIBERA_FLUID2D_PASS_APPLY_FORCES = 2,
-    LIBERA_FLUID2D_PASS_DIVERGENCE = 3, LIBERA_FLUID2D_PASS_JACOBI = 4, LIBERA_FLUID2D_PASS_PROJECT_VELOCITY = 5,
-    LIBERA_FLUID2D_PASS_ADVECT_DYE = 6, LIBERA_FLUID2D_PASS_PUBLISH = 7, LIBERA_FLUID2D_PASS_RENDER_DYE = 8,
-    LIBERA_FLUID2D_PASS_INITIALIZE_WATER = 9, LIBERA_FLUID2D_PASS_SHALLOW_WATER = 10,
-    LIBERA_FLUID2D_PASS_RENDER_FIELDS = 11, LIBERA_FLUID2D_PASS_RENDER_COLOR = 12, LIBERA_FLUID2D_PASS_FIELD_GRID = 13,
-    LIBERA_FLUID2D_PASS_FIELD_GRID_GPU = 14, LIBERA_FLUID2D_PASS_FLOW_MAP = 15,
-    LIBERA_FLUID2D_PASS_MOVE_WATER = 16, LIBERA_FLUID2D_PASS_WATER_NORMAL = 17, LIBERA_FLUID2D_PASS_SHARPEN_WATER = 18
-};
-/* Fluid 3D pass ids (kernel indices; 10 is Collect, which engines dispatch themselves). */
-enum {
-    LIBERA_FLUID3D_PASS_CLEAR = 0, LIBERA_FLUID3D_PASS_INITIALIZE_WATER = 1, LIBERA_FLUID3D_PASS_ADVECT_VELOCITY = 2,
-    LIBERA_FLUID3D_PASS_APPLY_FORCES = 3, LIBERA_FLUID3D_PASS_DIVERGENCE = 4, LIBERA_FLUID3D_PASS_JACOBI = 5,
-    LIBERA_FLUID3D_PASS_PROJECT_VELOCITY = 6, LIBERA_FLUID3D_PASS_ADVECT_STATE = 7, LIBERA_FLUID3D_PASS_PUBLISH = 8,
-    LIBERA_FLUID3D_PASS_OUTPUT = 9, LIBERA_FLUID3D_PASS_FIELD_GRID = 11,
-    LIBERA_FLUID3D_PASS_FIELD_GRID_GPU = 12, LIBERA_FLUID3D_PASS_WATER_SIDES = 13, LIBERA_FLUID3D_PASS_MOVE_WATER = 14,
-    LIBERA_FLUID3D_PASS_WATER_NORMAL = 15, LIBERA_FLUID3D_PASS_SHARPEN_WATER = 16
-};
-
-typedef struct LiberaFluidDispatch {
-    uint32_t pass; /* LIBERA_FLUID2D_PASS_* or LIBERA_FLUID3D_PASS_* */
-    int32_t read0, read1, write0, write1; /* LIBERA_FLUID_FIELD_* */
-} LiberaFluidDispatch;
-
-/* One frame: substeps of stepDelta; discardedDelta is time the substep limit dropped. */
-typedef struct LIBERA_INTEROP_ALIGN(8) LiberaFluidFrame {
-    uint32_t structSize;
-    uint32_t substeps;
-    float stepDelta;
-    uint32_t reserved;
-    double discardedDelta;
-} LiberaFluidFrame;
-
 /* ---- Fluid 2D ---- */
 
 typedef struct LiberaFluid2DForceNode {
@@ -239,31 +205,8 @@ typedef struct LiberaFluid2DSettings {
     float fieldDepth; /* as a Field: how thick across its plane, in domain metres (0: any distance) */
 } LiberaFluid2DSettings;
 
-/* The Fluid 2D constant buffer (608 bytes). placement[0..2]: domain metres to effect rows, [3..4] effect axes to
-   domain axes (libera_fluid2d_set_domain_to_effect); worldFieldWordCount: the engine's World Field words. */
-typedef struct LiberaFluid2DUniforms {
-    float grid[4], domain[4], source[4], force[4], color[4], model[4], reaction[4];
-    float forceNodes[25][4];
-    float placement[5][4];
-    uint32_t worldFieldWordCount;
-    uint32_t padding[3];
-} LiberaFluid2DUniforms;
-
 /* INVALID_ARGUMENT when a setting is out of range. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid2d_validate(const LiberaFluid2DSettings* settings);
-/* The passes of one substep, in order. INSUFFICIENT_WORK (with *outCount) when capacity is too small. */
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid2d_plan(const LiberaFluid2DSettings* settings,
-    LiberaFluidDispatch* passes, uint32_t capacity, uint32_t* outCount);
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid2d_maximum_step(const LiberaFluid2DSettings* settings,
-    double* outStep);
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid2d_frame(const LiberaFluid2DSettings* settings,
-    double delta, LiberaFluidFrame* outFrame);
-/* The constants for one substep of stepDelta at time (identity domain placement). */
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid2d_uniforms(const LiberaFluid2DSettings* settings,
-    float stepDelta, double time, LiberaFluid2DUniforms* outUniforms);
-/* domainToEffect: column-major 4x4. INVALID_ARGUMENT for a singular matrix (the effect-to-domain rows are zeroed). */
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid2d_set_domain_to_effect(
-    LiberaFluid2DUniforms* uniforms, const double domainToEffect[16]);
 
 /* ---- Fluid 3D ---- */
 
@@ -304,11 +247,6 @@ typedef struct LiberaFluid3DSettings {
     float sourceSeconds; /* the source stops after this time of the simulation; 0: never */
 } LiberaFluid3DSettings;
 
-/* The Fluid 3D module constants (272 bytes): nine float4, then two column-major float4x4. */
-typedef struct LiberaFluid3DConstants {
-    float grid[4], domain[4], motion[4], source[4], sourceVelocity[4], model[4], reaction[4], color[4], time[4];
-    float domainToEffect[16], effectToDomain[16];
-} LiberaFluid3DConstants;
 /* The Fluid 3D force node buffer: four float4 per node (8). */
 typedef struct LiberaFluid3DNodes {
     float vectors[32][4];
@@ -317,25 +255,6 @@ typedef struct LiberaFluid3DNodes {
 enum { LIBERA_FLUID3D_MAXIMUM_CELLS = 1864135 /* the 256 MiB budget at 144 bytes a cell */ };
 
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_validate(const LiberaFluid3DSettings* settings);
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_plan(const LiberaFluid3DSettings* settings,
-    LiberaFluidDispatch* passes, uint32_t capacity, uint32_t* outCount);
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_maximum_step(const LiberaFluid3DSettings* settings,
-    double* outStep);
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_frame(const LiberaFluid3DSettings* settings,
-    double delta, LiberaFluidFrame* outFrame);
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_constants(const LiberaFluid3DSettings* settings,
-    float stepDelta, double time, LiberaFluid3DConstants* outConstants);
-/* #399 Spray of water (docs/design/fluid-spray.md): the constants of the SDK module Fluid3DSurfaceEvents for one frame, 128 bytes, and
-   the threads of its kernel (blocks of the grid). domainToEffect: column-major, domain metres to effect space. seconds: the time of all
-   steps of the frame, 0 clears the records. step: counts the frames with a step since the fluid started. */
-typedef struct LiberaFluid3DEventConstants {
-    float domainToEffect[16];
-    uint32_t cells[4];
-    float domain[4], color[4], rule[4];
-} LiberaFluid3DEventConstants;
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_events(const LiberaFluid3DSettings* settings, uint32_t set,
-    float amount, float fromSpeed, const float domainToEffect[16], double seconds, uint32_t instanceSeed, uint32_t step,
-    LiberaFluid3DEventConstants* outConstants, uint32_t outBlocks[3]);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_nodes(const LiberaFluid3DSettings* settings,
     LiberaFluid3DNodes* outNodes);
 

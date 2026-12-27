@@ -50,7 +50,7 @@ C ABI は、スポーナブルホスト、Game I/O、イベント、CPU パー�
 | `GlobalGameIo.h` | すべてのエフェクトに共通の値と Signal（[下の節](#global-game-io)） |
 | `Particles.h` | CPU パーティクルの数、読み出し、時間、イベント |
 | `PointSets.h` | Point Set の入力（メッシュ、スキン、モーフ、カーブ、点、テクスチャ）、共有の Point Set、GPU の Point Set |
-| `Fields.h` | World Field、外部の形状と Field の問い合わせ、GPU・Fluid・パーティクルの Field のソース、Fluid 2D / 3D のパスの計画、サブステップ、シェーダーの定数、Fluid Field の格子、Fluid のグリッドプール |
+| `Fields.h` | World Field、外部の形状と Field の問い合わせ、GPU・Fluid・パーティクルの Field のソース、Fluid 2D / 3D の設定、光、描画、Fluid Field の格子、Fluid のグリッドプール（ステップそのものは `GpuWork.h`） |
 | `Constraints.h` | GPU プログラムの Constraint のデータ |
 | `Collision.h` | CPU パーティクルが衝突するシーンの深度 |
 | `Renderer.h` | 描画。下のすべてを含みます（レンダラーごとに `liberafx/renderer/` の下の 1 ファイル。新しいレンダラーはそこに 1 ファイル足します） |
@@ -64,7 +64,7 @@ C ABI は、スポーナブルホスト、Game I/O、イベント、CPU パー�
 | `renderer/Decal.h` | CPU または GPU パーティクルの Render Graph の行から作るデカールの箱（`libera_decal_boxes`）。箱ごとにエンジンのデカールを 1 つ置きます |
 | `renderer/Project.h` | プロジェクト独自のレンダラー。種類が `LIBERA_DRAW_PROJECT` の描画の 1 フレーム分を、エンジンの軸と単位の配列で受け取ります（`libera_renderer_frame_*`）。ゲームのコードが名前で登録するレンダラーも、ここで扱います（`libera_renderers_register`、`libera_renderers_find`） |
 | `Gpu.h` | GPU のペイロード、バッチ、GPU パーティクルのレイアウト、GPU の純粋な演算 |
-| `GpuWork.h` | 1フレームの GPU の仕事を1つのリストにしたもの。バッファー、ディスパッチ、定数が入り、エンジン側の実行部分が記録する（今は Render Graph、パーティクルの並べ替え、スプライトとモデルのインスタンス、マテリアルのパラメーター、メタボール、2つのステップの間のパーティクル、描画の範囲の計測、ポイントセットのソース、拘束、フィールドのソース、リボンの帯） |
+| `GpuWork.h` | 1フレームの GPU の仕事を1つのリストにしたもの。バッファー、ディスパッチ、定数が入り、エンジン側の実行部分が記録する（今は Render Graph、パーティクルの並べ替え、スプライトとモデルのインスタンス、マテリアルのパラメーター、メタボール、2つのステップの間のパーティクル、描画の範囲の計測、ポイントセットのソース、拘束、フィールドのソース、リボンの帯、Fluid 2D / 3D のステップ全体：開始、サブステップ、しぶき、読み手のための格子、停止） |
 | `Vm.h` | スポーナブルホストより下のプログラム、インスタンス、ジェネレーター。ツール向けの Core 自身の値として、番号で選んだ VM の演算 1 つ（`libera_vm_operation_info`、`libera_vm_evaluate`）と、状態を持たない組み込みノード（`libera_builtin_node_evaluate`） |
 | `Math.h` | 座標の基底（`libera_coordinate_convert`）、作ったままの F-Curve の指定した時刻での値（`libera_curve_sample`）と、重み付きの区間をパッケージと同じ形に分けたキー（`libera_curve_expand_weighted`）、共通の乱数の規則（`libera_random_*`）、決定性の確認（`libera_math_determinism_check`）。ビルドのテストで一度呼んでください。Core の CPU の結果は、fast-math も融合積和（FMA）も使わないときだけ全プラットフォームでビット単位で一致します。一致しないときは、コンパイラのフラグが `Core/CMakeLists.txt` と違っています |
 | `CustomNodes.h` | 実行時のカスタムノード登録（`libera_custom_nodes_register`）。カスタムノード ABI v2：値は `float` で、ポートごとに型を持ちます（`LiberaVmType`：Float〜Float4、Int32、Matrix3x3/3x4/4x4。行列は行優先の 1 つの値）。入力は最大 16、出力は最大 8 で、`inputSlots` / `outputSlots` で位置を示します。省略可能な `functionBatch` は SoA の列を受け取ります。`time` は、そのカスタムノードを置いた場所で **時間** ノードが返す値です。パーティクルのステージの中でも、エフェクトまたは Spawnable インスタンスの秒数です（2026.12.583 まではパーティクルの年齢でした。年齢が要るときは **パーティクルの経過時間**（Particle Age）を入力につなぎます）。`lanes` と `parallelFor` と `parallelForUser`、または `workerThreads` で、単独で進めるホストにゲームのスレッドを渡します。粒の多い CPU パーティクルのシステムが Update に使います（[スレッド](#threads) を参照） |

@@ -55,7 +55,7 @@ one struct for C++ and C with `structSize`.
 
 ### 2.1 GPU work: one list, one executor
 
-*Core has:* the sort plan, the plan of a fluid substep (`LiberaFluidDispatch`), fluid constants, spawn threads (`gpu_batch::assignSpawnThreads`).
+*Core has:* the sort plan, the plan of a fluid substep (`makeFluid2DPlan`, `makeFluid3DPlan`), fluid constants, spawn threads (`gpu_batch::assignSpawnThreads`).
 
 *Proposed:* Core returns the GPU work of a frame as a list, and each plugin has **one** executor for all features.
 

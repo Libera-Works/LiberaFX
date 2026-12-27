@@ -3,7 +3,6 @@
 #include "liberafx/LiberaFX.h"
 #include "liberafx/engine/Fields/LbParticleField.h"
 #include "liberafx/engine/Fields/LbFluid3DDraw.h"
-#include "liberafx/engine/Fields/LbFluid3DEvents.h"
 #include "liberafx/engine/Fields/LbFluid3DLight.h"
 #include "liberafx/engine/Host/LbEffectMemory.h"
 #include "liberafx/engine/Fields/LbFluidField.h"
@@ -40,35 +39,6 @@ void fluid2d()
     native.pushedBy = 2;
     auto settings = mirror<LiberaFluid2DSettings>(native);
     require(libera_fluid2d_validate(&settings) == LIBERA_OK);
-    auto count = 0u;
-    require(libera_fluid2d_plan(&settings, nullptr, 0, &count) == LIBERA_INSUFFICIENT_WORK);
-    auto expected = gpu::Fluid2DPlan{};
-    require(gpu::makeFluid2DPlan(native, expected) && count == expected.count);
-    auto passes = std::vector<LiberaFluidDispatch>(count);
-    require(libera_fluid2d_plan(&settings, passes.data(), count, &count) == LIBERA_OK);
-    require(passes[0].pass == LIBERA_FLUID2D_PASS_ADVECT_VELOCITY && passes[0].read0 == LIBERA_FLUID_FIELD_VELOCITY &&
-        passes[0].write0 == LIBERA_FLUID_FIELD_VELOCITY_SCRATCH);
-    require(passes[count - 1].pass == LIBERA_FLUID2D_PASS_RENDER_COLOR);
-
-    auto frame = LiberaFluidFrame{};
-    frame.structSize = sizeof(frame);
-    require(libera_fluid2d_frame(&settings, 0.1, &frame) == LIBERA_OK);
-    auto expectedFrame = gpu::Fluid2DFrame{};
-    require(gpu::makeFluid2DFrame(native, 0.1, expectedFrame) && frame.substeps == expectedFrame.substeps &&
-        frame.stepDelta == expectedFrame.stepDelta && frame.discardedDelta == expectedFrame.discardedDelta);
-    auto step = 0.0;
-    require(libera_fluid2d_maximum_step(&settings, &step) == LIBERA_OK && step == gpu::maximumStableFluid2DStep(native));
-
-    auto uniforms = LiberaFluid2DUniforms{};
-    require(libera_fluid2d_uniforms(&settings, frame.stepDelta, 3.5, &uniforms) == LIBERA_OK);
-    const auto core = gpu::makeFluid2DUniforms(native, frame.stepDelta, 3.5);
-    require(std::memcmp(&uniforms, &core, sizeof(core)) == 0);
-    const double translate[16]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 2, 3, 4, 1}; // column-major
-    require(libera_fluid2d_set_domain_to_effect(&uniforms, translate) == LIBERA_OK && uniforms.placement[0][3] == 2 &&
-        uniforms.forceNodes[0][2] == 3);
-    const double singular[16]{};
-    require(libera_fluid2d_set_domain_to_effect(&uniforms, singular) == LIBERA_INVALID_ARGUMENT);
-
     auto grid = LiberaFluidFieldGrid{};
     grid.structSize = sizeof(grid);
     require(libera_fluid2d_field_grid(&settings, 0, &grid) == LIBERA_INVALID_ARGUMENT);
@@ -84,7 +54,7 @@ void fluid2d()
     require(libera_fluid2d_validate(&bad) == LIBERA_INVALID_ARGUMENT);
     bad = settings;
     bad.structSize = 8;
-    require(libera_fluid2d_plan(&bad, passes.data(), count, &count) == LIBERA_INVALID_ARGUMENT);
+    require(libera_fluid2d_validate(&bad) == LIBERA_INVALID_ARGUMENT);
 }
 
 void fluid3d()
@@ -95,31 +65,6 @@ void fluid3d()
     native.forces[1].inputA = 1;
     auto settings = mirror<LiberaFluid3DSettings>(native);
     require(libera_fluid3d_validate(&settings) == LIBERA_OK);
-    auto count = 0u;
-    LiberaFluidDispatch passes[144];
-    require(libera_fluid3d_plan(&settings, passes, 144, &count) == LIBERA_OK);
-    auto expected = gpu::Fluid3DPlan{};
-    require(gpu::makeFluid3DPlan(native, expected) && count == expected.count &&
-        std::memcmp(passes, expected.passes.data(), count * sizeof(LiberaFluidDispatch)) == 0);
-    auto frame = LiberaFluidFrame{};
-    frame.structSize = sizeof(frame);
-    require(libera_fluid3d_frame(&settings, 1.0 / 30, &frame) == LIBERA_OK && frame.substeps >= 1);
-    auto constants = LiberaFluid3DConstants{};
-    require(libera_fluid3d_constants(&settings, frame.stepDelta, 1, &constants) == LIBERA_OK);
-    const auto coreConstants = gpu::makeFluid3DConstants(native, frame.stepDelta, 1);
-    require(std::memcmp(&constants, &coreConstants, sizeof(constants)) == 0);
-    // #399: the constants of the spray, with one thread for each block of 4 cells.
-    auto events = LiberaFluid3DEventConstants{};
-    const float matrix[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 3, 4, 5, 1};
-    uint32_t blocks[3] = {};
-    require(libera_fluid3d_events(&settings, 2, 5000, 1.25f, matrix, 1.0 / 60, 7, 9, &events, blocks) == LIBERA_OK);
-    require(std::memcmp(events.domainToEffect, matrix, sizeof(matrix)) == 0 && events.rule[0] > 0);
-    require(events.cells[0] == native.width && events.cells[1] == native.height && events.cells[2] == native.depth);
-    const auto coreBlocks = gpu::fluid3DEventBlocks(native);
-    require(blocks[0] == coreBlocks[0] && blocks[1] == coreBlocks[1] && blocks[2] == coreBlocks[2] && blocks[0] > 0);
-    require(libera_fluid3d_events(&settings, 2, 5000, 1.25f, matrix, 0, 7, 9, &events, blocks) == LIBERA_OK && events.rule[0] == 0); // clears
-    require(libera_fluid3d_events(&settings, 2, 5000, 0, matrix, 1.0 / 60, 7, 9, &events, blocks) == LIBERA_INVALID_ARGUMENT); // From speed 0
-    require(libera_fluid3d_events(&settings, 2, 5000, 1.25f, nullptr, 0, 7, 9, &events, blocks) == LIBERA_INVALID_ARGUMENT);
     auto nodes = LiberaFluid3DNodes{};
     require(libera_fluid3d_nodes(&settings, &nodes) == LIBERA_OK);
     const auto coreNodes = gpu::makeFluid3DNodes(native);

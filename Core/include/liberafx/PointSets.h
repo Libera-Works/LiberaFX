@@ -202,7 +202,7 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuPointSetPublish {
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_point_set_publish(
     LiberaGpuPayloadHandle payload, uint32_t program, uint32_t index, LiberaGpuPointSetPublish* publish);
 /* #399 A Point Set that the water of Fluid 3D `fluid` fills (LiberaGpuFluidInfo.surfaceEventCount of them). publish: slots = the particle
-   records that the kernel of libera_fluid3d_events writes, one for a block of the grid; topology 0xffffffff, events 0 (the live
+   records that a list with LiberaGpuWorkFluid3DSpray (GpuWork.h) writes, one for a block of the grid; topology 0xffffffff, events 0 (the live
    records). amount: points a second from a square metre at full strength; fromSpeed: m/s. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_fluid3d_events(
     LiberaGpuPayloadHandle payload, uint32_t fluid, uint32_t index, LiberaGpuPointSetPublish* publish, float* amount, float* fromSpeed);

@@ -2,8 +2,12 @@
 // steady frame, and the errors. What a sort's list holds is checked in tests/Gpu/GpuWorkTests.cpp.
 #include "../TestCheck.h"
 #include "liberafx/LiberaFX.h"
+#include "liberafx/engine/Fields/LbFluid2D.h"
 #include "liberafx/engine/Fields/LbFluid3D.h"
+#include "liberafx/engine/Fields/LbFluid3DEvents.h"
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -30,6 +34,164 @@ auto externalsKnown(const LiberaGpuWorkList& list, uint32_t given) -> bool
     for (auto index = 0u; index < list.resourceCount; ++index)
         if (list.resources[index].external != LIBERA_GPU_WORK_UNBOUND && list.resources[index].external >= given) return false;
     return true;
+}
+
+template <class C, class Core>
+auto settingsOf(const Core& core) -> C
+{
+    auto out = C{};
+    out.structSize = sizeof out;
+    std::memcpy(&out.version, &core, sizeof core); // LbInteropFluid.cpp checks the layout
+    std::memset(out.reserved0, 0, sizeof out.reserved0); // padding in Core
+    return out;
+}
+
+// The passes of a step, in every round, with Core's constants for its time.
+template <class Plan, class Constants>
+void checkRounds(const LiberaGpuWorkList& list, const Plan& plan, uint32_t substeps, float stepDelta, std::size_t compared, Constants constantsAt)
+{
+    LIBERAFX_CHECK(list.repeatCount == 1 && list.repeats[0].rounds == substeps && list.repeats[0].count == plan.count);
+    auto time = 0.0;
+    for (auto round = 0u; round < substeps; ++round, time += stepDelta)
+    {
+        const auto expected = constantsAt(time);
+        for (auto index = 0u; index < plan.count; ++index)
+        {
+            const auto& dispatch = list.dispatches[list.repeats[0].first + index];
+            LIBERAFX_CHECK(dispatch.kernel == static_cast<uint32_t>(plan.passes[index].pass));
+            LIBERAFX_CHECK(std::memcmp(list.data + dispatch.constants + round * list.repeats[0].constantsStride, &expected, compared) == 0);
+        }
+    }
+}
+
+// The settings of a fluid, with its forces, give through C the passes, substeps and constants that Core plans, and what Core refuses is refused.
+void fluid3DAsCore(LiberaGpuWorkHandle work)
+{
+    namespace gpu = liberafx::gpu;
+    auto native = gpu::Fluid3DSettings{};
+    native.model = 2; // water
+    native.forceCount = 2;
+    native.forces[1].inputA = 1;
+    auto settings = settingsOf<LiberaFluid3DSettings>(native);
+    auto state = LiberaGpuWorkFluid3DState{};
+    const LiberaGpuWorkFluid3DSpray sprays[2] = {{2, 5000, 1.25f, 9}, {3, 5000, 0, 10}}; // the second: From speed 0, which nobody can use
+    auto fluid = LiberaGpuWorkFluid3D{};
+    fluid.structSize = sizeof fluid;
+    fluid.settings = &settings;
+    fluid.state = &state;
+    fluid.sprays = sprays;
+    fluid.sprayCount = 2;
+    fluid.seed = 7;
+    fluid.delta = 1.0 / 30;
+    for (auto axis = 0; axis < 4; ++axis) fluid.domainToEffect[axis * 5] = 1;
+    for (auto axis = 0; axis < 3; ++axis) fluid.domainToEffect[axis * 4 + 3] = 3.0f + axis;
+    const auto columns = std::array<float, 16>{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 3, 4, 5, 1};
+    for (auto field = 0u; field < 8; ++field) fluid.fields[field] = field;
+    fluid.nodes = 8;
+    fluid.worldFields = fluid.cells = fluid.volumeFields = fluid.volumeHeat = LIBERA_GPU_WORK_UNBOUND;
+    auto inputs = LiberaGpuWorkInputs{};
+    inputs.structSize = sizeof inputs;
+    inputs.fluid3DCount = 1;
+    inputs.fluid3Ds = &fluid;
+    auto list = LiberaGpuWorkList{};
+    list.structSize = sizeof list;
+
+    auto plan = gpu::Fluid3DPlan{};
+    auto frame = gpu::Fluid3DFrame{};
+    LIBERAFX_CHECK(gpu::makeFluid3DPlan(native, plan) && gpu::makeFluid3DFrame(native, fluid.delta, frame) && frame.substeps > 1);
+    LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && fluid.valid == 1);
+    LIBERAFX_CHECK(fluid.substeps == frame.substeps && state.discarded == frame.discardedDelta);
+    checkRounds(list, plan, frame.substeps, frame.stepDelta, sizeof(gpu::Fluid3DConstants), [&](double time) {
+        auto constants = gpu::makeFluid3DConstants(native, frame.stepDelta, time);
+        gpu::setFluid3DDomainToEffect(constants, columns);
+        return constants;
+    });
+
+    // #399: the spray, one thread for each block of cells. No time clears it. GpuWorkFluidTests.cpp compares every byte.
+    const auto checkSpray = [&](bool throws) {
+        const auto& spray = list.dispatches[list.dispatchCount - 1];
+        auto constants = gpu::Fluid3DEventConstants{};
+        LIBERAFX_CHECK(spray.module == LIBERA_GPU_WORK_MODULE_FLUID3D_SURFACE_EVENTS && spray.constantsSize == sizeof constants);
+        std::memcpy(&constants, list.data + spray.constants, sizeof constants);
+        LIBERAFX_CHECK(std::memcmp(&constants, columns.data(), sizeof columns) == 0 && (constants.rule[0] > 0) == throws);
+        LIBERAFX_CHECK(constants.cells[0] == native.width && constants.cells[1] == native.height && constants.cells[2] == native.depth);
+        const auto blocks = gpu::fluid3DEventBlocks(native);
+        for (auto axis = 0u; axis < 3; ++axis) LIBERAFX_CHECK(spray.groups[axis] == (blocks[axis] + 3) / 4 && blocks[axis] > 0);
+    };
+    LIBERAFX_CHECK(list.dispatchCount == list.repeats[0].first + plan.count + 1); // one spray, not two
+    checkSpray(true);
+    fluid.delta = 0;
+    LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && list.dispatchCount == 1);
+    checkSpray(false);
+
+    const auto refused = [&](const LiberaFluid3DSettings& bad) {
+        fluid.settings = &bad;
+        LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && fluid.valid == 0 && list.dispatchCount == 0 && list.resourceCount == 0);
+    };
+    fluid.delta = 0.03;
+    auto bad = settings;
+    bad.sourceEnabled = 2;
+    refused(bad);
+    bad = settings;
+    bad.structSize = 8;
+    refused(bad);
+}
+
+void fluid2DAsCore(LiberaGpuWorkHandle work)
+{
+    namespace gpu = liberafx::gpu;
+    auto native = gpu::Fluid2DSettings{};
+    native.forceCount = 1;
+    native.forces[0].kind = 1;
+    native.pushedBy = 2;
+    auto settings = settingsOf<LiberaFluid2DSettings>(native);
+    auto state = LiberaGpuWorkFluid2DState{};
+    auto fluid = LiberaGpuWorkFluid2D{};
+    fluid.structSize = sizeof fluid;
+    fluid.settings = &settings;
+    fluid.state = &state;
+    fluid.delta = 0.1;
+    for (auto axis = 0; axis < 4; ++axis) fluid.domainToEffect[axis * 5] = 1;
+    for (auto axis = 0; axis < 3; ++axis) fluid.domainToEffect[axis * 4 + 3] = 2.0f + axis;
+    for (auto field = 0u; field < 7; ++field) fluid.fields[field] = field;
+    fluid.dye = 7;
+    fluid.raw = 8;
+    fluid.color = 9;
+    fluid.worldFields = fluid.sourceMap = LIBERA_GPU_WORK_UNBOUND;
+    auto inputs = LiberaGpuWorkInputs{};
+    inputs.structSize = sizeof inputs;
+    inputs.fluid2DCount = 1;
+    inputs.fluid2Ds = &fluid;
+    auto list = LiberaGpuWorkList{};
+    list.structSize = sizeof list;
+
+    auto plan = gpu::Fluid2DPlan{};
+    auto frame = gpu::Fluid2DFrame{};
+    LIBERAFX_CHECK(gpu::makeFluid2DPlan(native, plan) && gpu::makeFluid2DFrame(native, fluid.delta, frame) && frame.substeps > 1);
+    LIBERAFX_CHECK(plan.passes[0].pass == gpu::Fluid2DPass::AdvectVelocity && plan.passes[plan.count - 1].pass == gpu::Fluid2DPass::RenderColor);
+    LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && fluid.valid == 1);
+    LIBERAFX_CHECK(fluid.substeps == frame.substeps && state.discarded == frame.discardedDelta);
+    checkRounds(list, plan, frame.substeps, frame.stepDelta, offsetof(gpu::Fluid2DUniforms, padding), [&](double time) {
+        auto constants = gpu::makeFluid2DUniforms(native, frame.stepDelta, time);
+        const double columns[16]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 2, 3, 4, 1};
+        LIBERAFX_CHECK(gpu::setFluid2DDomainToEffect(constants, columns) && constants.placement[0][3] == 2);
+        LIBERAFX_CHECK(constants.forceNodes[0][2] == 3); // the node of the Field that pushes it
+        return constants;
+    });
+
+    const auto refused = [&](const LiberaFluid2DSettings& bad) {
+        fluid.settings = &bad;
+        LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && fluid.valid == 0 && list.dispatchCount == 0 && list.resourceCount == 0);
+    };
+    auto bad = settings;
+    bad.width = 4;
+    refused(bad);
+    bad = settings;
+    bad.sourceEnabled = 2;
+    refused(bad);
+    bad = settings;
+    bad.structSize = 8;
+    refused(bad);
 }
 
 } // namespace
@@ -120,6 +282,8 @@ int main()
     LIBERAFX_CHECK(libera_gpu_work_create(nullptr) == LIBERA_INVALID_ARGUMENT);
     auto work = LiberaGpuWorkHandle{};
     LIBERAFX_CHECK(libera_gpu_work_create(&work) == LIBERA_OK && work != 0);
+    fluid3DAsCore(work);
+    fluid2DAsCore(work);
 
     // An exact sort, nothing to sort, and one by cells.
     LiberaGpuWorkSort sorts[3] = {sortOf(0, 200), sortOf(1, 1), sortOf(2, 1000)};

@@ -43,7 +43,7 @@ The audit below found 17 C++-only features. Each now has a C ABI with a native c
 | 7 | Live preview frames, cursor, dispatch, clock, invitation, live restart | `Live.h` |
 | 8 | Particle sprite animation | `Renderer.h` |
 | 9, 10 | Render View rules; World Field consumer matrix | `Renderer.h` |
-| 11–13 | Fluid 2D / 3D plan, frame, constants, Fluid Field grid; fluid grid pool; Particle Field grid | `Fields.h`, `Gpu.h` |
+| 11–13 | Fluid 2D / 3D step as a GPU work list; Fluid Field grid; fluid grid pool; Particle Field grid | `GpuWork.h`, `Fields.h`, `Gpu.h` |
 | 14, 15 | Execution debug hooks (all platforms); profiling hooks (standalone instances) | `Live.h` |
 | 16 | `profile::apply` onto the `_ex` options | `Package.h` |
 | 17 | GPU particle layout constants | `Gpu.h` |

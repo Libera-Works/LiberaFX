@@ -6,7 +6,6 @@
 #include "liberafx/engine/Fields/LbFluid3D.h"
 #include "liberafx/engine/Fields/LbFluid3DDraw.h"
 #include "liberafx/engine/Fields/LbFluidReadback.h"
-#include "liberafx/engine/Fields/LbFluid3DEvents.h"
 #include "liberafx/engine/Fields/LbFluid3DLight.h"
 #include "liberafx/engine/Fields/LbFluidField.h"
 #include "liberafx/engine/Fields/LbFluidGridPool.h"
@@ -44,39 +43,8 @@ static_assert(sizeof(LiberaFluid3DSceneLight) == sizeof(gpu::Fluid3DSceneLight))
 static_assert(offsetof(LiberaFluid3DLightPlan, version) == 4);
 static_assert(sizeof(LiberaFluid3DLightPlan) == sizeof(gpu::Fluid3DLightPlan) + 4);
 static_assert(offsetof(LiberaFluid3DLightPlan, draw) - 4 == offsetof(gpu::Fluid3DLightPlan, draw));
-static_assert(sizeof(LiberaFluid2DUniforms) == sizeof(gpu::Fluid2DUniforms));
-static_assert(offsetof(LiberaFluid2DUniforms, worldFieldWordCount) == offsetof(gpu::Fluid2DUniforms, worldFieldWordCount));
-static_assert(sizeof(LiberaFluid3DConstants) == sizeof(gpu::Fluid3DConstants));
 static_assert(sizeof(LiberaFluid3DNodes) == sizeof(gpu::Fluid3DNodes));
-static_assert(sizeof(LiberaFluidDispatch) == sizeof(gpu::Fluid2DDispatch));
-static_assert(sizeof(LiberaFluidDispatch) == sizeof(gpu::Fluid3DDispatch));
 static_assert(LIBERA_FLUID3D_MAXIMUM_CELLS == gpu::kLbFluid3DMaximumCells);
-static_assert(LIBERA_FLUID2D_PASS_FIELD_GRID == static_cast<int>(gpu::Fluid2DPass::FieldGrid));
-static_assert(LIBERA_FLUID3D_PASS_FIELD_GRID == static_cast<int>(gpu::Fluid3DPass::FieldGrid));
-static_assert(LIBERA_FLUID2D_PASS_FIELD_GRID_GPU == static_cast<int>(gpu::Fluid2DPass::FieldGridGpu));
-static_assert(LIBERA_FLUID2D_PASS_FLOW_MAP == static_cast<int>(gpu::Fluid2DPass::FlowMap));
-static_assert(LIBERA_FLUID3D_PASS_FIELD_GRID_GPU == static_cast<int>(gpu::Fluid3DPass::FieldGridGpu));
-static_assert(LIBERA_FLUID2D_PASS_SHARPEN_WATER == static_cast<int>(gpu::Fluid2DPass::SharpenWater));
-static_assert(LIBERA_FLUID3D_PASS_SHARPEN_WATER == static_cast<int>(gpu::Fluid3DPass::SharpenWater));
-
-template <class Plan>
-auto copyPlan(const Plan& plan, LiberaFluidDispatch* passes, uint32_t capacity, uint32_t* outCount) -> LiberaResult
-{
-    *outCount = plan.count;
-    if (capacity < plan.count || (plan.count && !passes)) return LIBERA_INSUFFICIENT_WORK;
-    std::memcpy(passes, plan.passes.data(), plan.count * sizeof(LiberaFluidDispatch));
-    return LIBERA_OK;
-}
-
-void writeFrame(const gpu::Fluid2DFrame& frame, LiberaFluidFrame& out)
-{
-    auto full = LiberaFluidFrame{};
-    full.structSize = sizeof(full);
-    full.substeps = frame.substeps;
-    full.stepDelta = frame.stepDelta;
-    full.discardedDelta = frame.discardedDelta;
-    out = full;
-}
 
 auto fieldLimit(std::uint32_t reader) noexcept -> const gpu::FluidFieldLimit*
 {
@@ -144,124 +112,12 @@ LiberaResult LIBERA_INTEROP_CALL libera_fluid2d_validate(const LiberaFluid2DSett
     return read(settings, s) && gpu::validFluid2DSettings(s) ? LIBERA_OK : LIBERA_INVALID_ARGUMENT;
 }
 
-LiberaResult LIBERA_INTEROP_CALL libera_fluid2d_plan(const LiberaFluid2DSettings* settings,
-    LiberaFluidDispatch* passes, uint32_t capacity, uint32_t* outCount)
-{
-    auto s = gpu::Fluid2DSettings{};
-    auto plan = gpu::Fluid2DPlan{};
-    if (!outCount || !read(settings, s) || !gpu::makeFluid2DPlan(s, plan)) return LIBERA_INVALID_ARGUMENT;
-    return copyPlan(plan, passes, capacity, outCount);
-}
-
-LiberaResult LIBERA_INTEROP_CALL libera_fluid2d_maximum_step(const LiberaFluid2DSettings* settings, double* outStep)
-{
-    auto s = gpu::Fluid2DSettings{};
-    if (!outStep || !read(settings, s) || !gpu::validFluid2DSettings(s)) return LIBERA_INVALID_ARGUMENT;
-    *outStep = gpu::maximumStableFluid2DStep(s);
-    return LIBERA_OK;
-}
-
-LiberaResult LIBERA_INTEROP_CALL libera_fluid2d_frame(const LiberaFluid2DSettings* settings, double delta,
-    LiberaFluidFrame* outFrame)
-{
-    auto s = gpu::Fluid2DSettings{};
-    auto frame = gpu::Fluid2DFrame{};
-    if (!outFrame || outFrame->structSize < sizeof(LiberaFluidFrame) || !read(settings, s) ||
-        !gpu::makeFluid2DFrame(s, delta, frame))
-        return LIBERA_INVALID_ARGUMENT;
-    writeFrame(frame, *outFrame);
-    return LIBERA_OK;
-}
-
-LiberaResult LIBERA_INTEROP_CALL libera_fluid2d_uniforms(const LiberaFluid2DSettings* settings, float stepDelta,
-    double time, LiberaFluid2DUniforms* outUniforms)
-{
-    auto s = gpu::Fluid2DSettings{};
-    if (!outUniforms || !read(settings, s) || !gpu::validFluid2DSettings(s) || !std::isfinite(stepDelta) ||
-        !std::isfinite(time))
-        return LIBERA_INVALID_ARGUMENT;
-    const auto uniforms = gpu::makeFluid2DUniforms(s, stepDelta, time);
-    std::memcpy(outUniforms, &uniforms, sizeof(uniforms));
-    return LIBERA_OK;
-}
-
-LiberaResult LIBERA_INTEROP_CALL libera_fluid2d_set_domain_to_effect(LiberaFluid2DUniforms* uniforms,
-    const double domainToEffect[16])
-{
-    if (!uniforms || !domainToEffect) return LIBERA_INVALID_ARGUMENT;
-    auto value = gpu::Fluid2DUniforms{};
-    std::memcpy(&value, uniforms, sizeof(value));
-    double matrix[16];
-    std::memcpy(matrix, domainToEffect, sizeof(matrix));
-    const auto ok = gpu::setFluid2DDomainToEffect(value, matrix);
-    std::memcpy(uniforms, &value, sizeof(value));
-    return ok ? LIBERA_OK : LIBERA_INVALID_ARGUMENT;
-}
-
 // ---- Fluid 3D ----
 
 LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_validate(const LiberaFluid3DSettings* settings)
 {
     auto s = gpu::Fluid3DSettings{};
     return read(settings, s) && gpu::validFluid3DSettings(s) ? LIBERA_OK : LIBERA_INVALID_ARGUMENT;
-}
-
-LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_plan(const LiberaFluid3DSettings* settings,
-    LiberaFluidDispatch* passes, uint32_t capacity, uint32_t* outCount)
-{
-    auto s = gpu::Fluid3DSettings{};
-    auto plan = gpu::Fluid3DPlan{};
-    if (!outCount || !read(settings, s) || !gpu::makeFluid3DPlan(s, plan)) return LIBERA_INVALID_ARGUMENT;
-    return copyPlan(plan, passes, capacity, outCount);
-}
-
-LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_maximum_step(const LiberaFluid3DSettings* settings, double* outStep)
-{
-    auto s = gpu::Fluid3DSettings{};
-    if (!outStep || !read(settings, s) || !gpu::validFluid3DSettings(s)) return LIBERA_INVALID_ARGUMENT;
-    *outStep = gpu::maximumStableFluid3DStep(s);
-    return LIBERA_OK;
-}
-
-LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_frame(const LiberaFluid3DSettings* settings, double delta,
-    LiberaFluidFrame* outFrame)
-{
-    auto s = gpu::Fluid3DSettings{};
-    auto frame = gpu::Fluid3DFrame{};
-    if (!outFrame || outFrame->structSize < sizeof(LiberaFluidFrame) || !read(settings, s) ||
-        !gpu::makeFluid3DFrame(s, delta, frame))
-        return LIBERA_INVALID_ARGUMENT;
-    writeFrame({frame.substeps, frame.stepDelta, frame.discardedDelta}, *outFrame);
-    return LIBERA_OK;
-}
-
-LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_constants(const LiberaFluid3DSettings* settings, float stepDelta,
-    double time, LiberaFluid3DConstants* outConstants)
-{
-    auto s = gpu::Fluid3DSettings{};
-    if (!outConstants || !read(settings, s) || !gpu::validFluid3DSettings(s) || !std::isfinite(stepDelta) ||
-        !std::isfinite(time))
-        return LIBERA_INVALID_ARGUMENT;
-    const auto constants = gpu::makeFluid3DConstants(s, stepDelta, time);
-    std::memcpy(outConstants, &constants, sizeof(constants));
-    return LIBERA_OK;
-}
-
-LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_events(const LiberaFluid3DSettings* settings, uint32_t set, float amount,
-    float fromSpeed, const float domainToEffect[16], double seconds, uint32_t instanceSeed, uint32_t step,
-    LiberaFluid3DEventConstants* outConstants, uint32_t outBlocks[3])
-{
-    auto s = gpu::Fluid3DSettings{};
-    if (!domainToEffect || !outConstants || !outBlocks || !read(settings, s)) return LIBERA_INVALID_ARGUMENT;
-    auto matrix = std::array<float, 16>{};
-    std::copy_n(domainToEffect, matrix.size(), matrix.begin());
-    auto constants = gpu::Fluid3DEventConstants{};
-    if (!gpu::makeFluid3DEvents(s, {set, amount, fromSpeed}, matrix, seconds, instanceSeed, step, constants)) return LIBERA_INVALID_ARGUMENT;
-    static_assert(sizeof(*outConstants) == sizeof(constants));
-    std::memcpy(outConstants, &constants, sizeof(constants));
-    const auto blocks = gpu::fluid3DEventBlocks(s);
-    std::copy(blocks.begin(), blocks.end(), outBlocks);
-    return LIBERA_OK;
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_nodes(const LiberaFluid3DSettings* settings,
