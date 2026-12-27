@@ -135,11 +135,6 @@ void releaseGpuPoolSlot(EmitterResources& resources)
     publish();
 }
 
-auto aloneInGpuPool(const EmitterResources& resources) noexcept -> bool
-{
-    return resources.poolPlace.chunk && pools().live(resources.poolPlace.place.pool) <= 1;
-}
-
 // Frees the chunks that have been empty for `hold` seconds.
 static void freeEmptyChunks(RenderingDevice& device, double hold)
 {

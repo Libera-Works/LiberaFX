@@ -2,8 +2,7 @@
 // package: LiberaFxGodotGpuPool.h) step together, one dispatch per kernel over a range of a chunk's slots, with each
 // instance's values (spawn range, seed, delta, time, quality tier, emitter rows, field rows) as data in the Instances
 // rows. The particles live in the chunk, so nothing is copied; rows of slots without a step this round stay zero and
-// the shader leaves those slots alone. Systems that cannot join (gpu_batch::Fallback, World Field data, a Fluid
-// 3D grid, not pooled) keep their own dispatches.
+// the shader leaves those slots alone. Core says which systems step together (gpu_batch::StepOrder).
 #pragma once
 #include "LiberaFxGodotGpuDetail.h"
 
@@ -17,10 +16,8 @@ struct GpuBatchPool
 {
     gpu_work::Builder builder;
     gpu_detail::GpuKeptBuffers work;
-    // The systems of the round, by slot, and what each of them does.
-    std::vector<std::pair<std::uint32_t, gpu_work::ParticleStepInput>> steps;
     std::vector<gpu_work::ParticleBatchMember> members;
-    std::uint64_t tag = 0; // the prepare call that last took it
+    std::uint64_t tag = 0; // the beginGpuBatches that last took it
 };
 
 // One dispatch per kernel over the chunk slots of the round's systems.
@@ -30,28 +27,20 @@ using GpuBatchRound = GpuBatchPool*;
 void setGpuBatching(bool enabled) noexcept;
 auto gpuBatching() noexcept -> bool;
 
-// Can this emitter step in its pool this frame?
-auto canJoinGpuBatch(const Emitter& emitter) noexcept -> bool;
+// Can this emitter's step be put off, to run with others of its pool (LiberaFxGodotGpuWorldBatch.h)?
+auto canPutOffGpuStep(const Emitter& emitter) noexcept -> bool;
 
-// One system that may join, with its step's clock.
-struct GpuBatchCandidate
+// The steps of several systems of one chunk, in the order of their slots. Outside a compute list.
+struct GpuBatchMember
 {
-    Emitter* emitter = nullptr;
-    double elapsed = 0, delta = 0, spawnPerSecond = 0;
+    const Emitter* emitter = nullptr;
+    const gpu_work::ParticleStepInput* input = nullptr; // with its field mappings
 };
-
-// The joining emitters of one player grouped by pool chunk (groups of 2 or more), their steps prepared (advancing their
-// spawn state) and their rows uploaded; `batched[i]` marks the emitters recorded here. Outside a compute list.
-auto prepareGpuBatches(godot::RenderingDevice& device, const GpuStepContext& context, std::vector<Emitter>& emitters,
-    double elapsed, double delta, double spawnPerSecond, std::vector<GpuBatchRound>& rounds, std::vector<bool>& batched) -> bool;
-// prepareGpuBatches over any systems (the world scope: every player's), groups of at least `minimum`; `batched[i]`
-// marks the candidates recorded here. Appends to `rounds`.
-auto prepareGpuBatchCandidates(godot::RenderingDevice& device, const GpuStepContext& context, const std::vector<GpuBatchCandidate>& candidates,
-    std::size_t minimum, std::vector<GpuBatchRound>& rounds, std::vector<bool>& batched) -> bool;
-// Inside the compute list: one spawn and one update dispatch per round.
-void recordGpuBatches(godot::RenderingDevice& device, const GpuStepContext& context, std::int64_t list, const std::vector<GpuBatchRound>& rounds);
-// A scratch's allocated bytes (registers, field and instance rows).
-auto gpuBatchScratchBytes(const GpuBatchPool& pool) -> std::uint64_t;
+// Core's list and its buffers; null: failed. A chunk takes another scratch for each batch since beginGpuBatches.
+void beginGpuBatches() noexcept;
+auto prepareGpuBatch(godot::RenderingDevice& device, const GpuStepContext& context, const std::vector<GpuBatchMember>& members) -> GpuBatchRound;
+// Inside the compute list: one spawn and one update dispatch.
+auto recordGpuBatch(godot::RenderingDevice& device, const GpuStepContext& context, std::int64_t list, GpuBatchRound round) -> bool;
 // Frees a scratch's buffers and bindings (render thread).
 void releaseGpuBatchScratch(godot::RenderingDevice& device, GpuBatchPool& pool);
 

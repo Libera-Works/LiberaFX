@@ -62,7 +62,6 @@ int main()
         twin.capacity = 512;
         const auto c = pools.take(twin), d = pools.take(small);
         LIBERAFX_CHECK(a.place.pool != b.place.pool && c.place.pool != a.place.pool && c.place.pool != b.place.pool && d.place.pool == a.place.pool);
-        LIBERAFX_CHECK(pools.live(a.place.pool) == 2 && pools.live(b.place.pool) == 1 && pools.live(99) == 0);
         LIBERAFX_CHECK(a.place.chunk != b.place.chunk && d.place.chunk == a.place.chunk && d.place.slot == 1);
 
         // The engine had no memory: nothing is left of the chunk.
@@ -79,7 +78,7 @@ int main()
         const auto old = pools.take(twin);
         LIBERAFX_CHECK(!old.newChunk && old.place.chunk == b.place.chunk);
         pools.drop(old);
-        LIBERAFX_CHECK(pools.live(old.place.pool) == 1 && pools.totals().chunks == 3 && pools.totals().allocations == before);
+        LIBERAFX_CHECK(pools.totals().chunks == 3 && pools.totals().allocations == before);
     }
     {
         // A large system gets no place that nobody asked for, and a chunk never needs more than one dispatch or too many bytes.

@@ -224,7 +224,7 @@ Found while reading. None of them was run. Each needs a look before it is called
 | A fixed spawn rate asks for more than the capacity | Core's rule: remainder is kept ([gpu-children.md](gpu-children.md) §8.5) | remainder is kept (`LiberaGpuParticleRuntime.cs`) | becomes 0 (`LiberaFxGodotGpuResources.cpp`) |
 | Remainder of the spawn rate | Core's, one `double` | one `float` for the fixed and one `double` for the changing rate | one `double` |
 | Stopped by its quality tier | Core's: reset | reset, event spawning too | reset |
-| Batches of GPU steps with simulation textures or World Fields | yes, with equal textures | no | yes, with equal textures |
+| Batches of GPU steps with simulation textures or World Fields | yes, with equal textures | yes, with equal textures (Core's order in all three) | yes, with equal textures |
 | Projection in the key of a sprite batch | 4 values | 2 values | 4 values |
 | Split of a sprite batch at 1 km | in the order of the serials | in the order of registering | in the order of the serials |
 | A material value that changes in every frame | the batch goes on with the new value | goes on, by its place | a new batch each frame |
@@ -306,7 +306,7 @@ GPU system and of the systems of one pool (`addParticleStep`, `addParticleBatch`
 and what the first one made is an external buffer of the second. A list may bind textures to read (`kLbTexture`), which the caller gives; the executor sets the linear, clamping sampler. Where a system's particles live is decided by
 `gpu_pool::ParticlePools` (`LbGpuPool.h`, for Unity `liberafx/GpuPool.h`; rules in [gpu-children.md](gpu-children.md) §8.3): `take` answers with pool, chunk and slot and says whether the engine has to make a chunk or to clear a slot; `release` gives a slot back;
 `trim` names the chunks whose buffers go. The engine keeps an array of buffers by chunk number. It allocates only when a chunk is made or goes.
-Which systems share a step, and in what order steps, copies and mixes run, is `gpu_batch::StepOrder` (`LbGpuStepOrder.h`, [gpu-children.md](gpu-children.md) §8.2); the plugin reports and runs. All three engines use the pools; the step order is used by Unreal, and still in the plugin in Unity and Godot.
+Which systems share a step, and in what order steps, copies and mixes run, is `gpu_batch::StepOrder` (`LbGpuStepOrder.h`, [gpu-children.md](gpu-children.md) §8.2); the plugin reports and runs. All three engines use both.
 
 **On lists in Unity and Godot:** the sort; the Render Graph, instances and material parameters of sprites and models, from the GPU and from the CPU, alone and in batches; the metaball surface; the mix of particles
 between two steps; the boxes of draws and ribbons; the reach of CPU instances; Point Set sources and their installs; the constraint solver; particles as sources of

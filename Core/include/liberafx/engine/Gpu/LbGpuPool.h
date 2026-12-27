@@ -60,8 +60,6 @@ public:
     LIBERA_RUNTIME_CORE_API auto trim(double now, double hold = kLbHoldSeconds) -> const std::vector<std::uint32_t>&;
     // Whether an empty chunk waits, so that trim has something to do sooner or later.
     auto waiting() const noexcept -> bool { return emptyChunks_ != 0; }
-    // The slots of a pool that are in use. A system that is alone has nobody to share a step with.
-    auto live(std::uint32_t pool) const noexcept -> std::uint32_t { return pool < pools_.size() ? pools_[pool].live : 0; }
     auto totals() const noexcept -> const Totals& { return totals_; }
 
 private:

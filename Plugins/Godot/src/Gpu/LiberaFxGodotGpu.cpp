@@ -304,6 +304,7 @@ auto PackageGpuRenderer::handleEvent(const SpawnableHostEvent& event, godot::Str
     auto matches = [&](const Emitter& emitter) {
         return emitter.instanceId == event.instanceId && emitter.containerId == containerId;
     };
+    settleGpuWorldBatch(impl_->waits); // the emitters move or go
     if (event.kind == SpawnableHostEventKind::Spawn) {
         if (impl_->fluids)
         {
@@ -657,9 +658,12 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
     // buffers (sprite-materials.md), then the published particle texture.
     // #250: the draws of the advance's last step are the ones shown; earlier steps' are overwritten, so they skip the mix.
     const auto drawnStep = fixedStep < 0 || static_cast<std::uint32_t>(fixedStep) + 1 == fixedInfo.stepsLastAdvance;
-    const auto present = [this, drawnStep, renderBlend, elapsed](RenderingDevice& device, String& error) -> Result {
-        for (auto& emitter : impl_->emitters)
+    // Of the systems that are put off, or of the others.
+    const auto present = [this, drawnStep, renderBlend, elapsed](RenderingDevice& device, bool putOff, String& error) -> Result {
+        for (auto index = std::size_t{}; index < impl_->emitters.size(); ++index)
         {
+            if (impl_->putOff[index] != putOff) continue;
+            auto& emitter = impl_->emitters[index];
             // #250: what the draw-side kernels read: the last two steps mixed, or the last step.
             if (drawnStep && !recordRenderBlend(device, impl_->blendPrograms, emitter, renderBlend))
                 return fail(error, "Could not mix the GPU particles between their last two steps", Result::NotReady);
@@ -741,7 +745,8 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         {
             // No simulation, but the instances still follow the current state and Draw Matrix: quads are
             // written by kernels, not read from the particle state by the material as billboards were.
-            return impl_->runOnRenderThread([&]() -> Result { return present(*impl_->device, error); }, error);
+            impl_->putOff.assign(impl_->emitters.size(), false);
+            return impl_->runOnRenderThread([&]() -> Result { return present(*impl_->device, false, error); }, error);
         }
     }
     for (auto& emitter : impl_->emitters) {
@@ -760,31 +765,15 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             emitter.finish = impl_->finish;
             if (!emitter.qualityStopped) emitter.stopCleared = false;
         }
-        // #274 / #278: the pooled systems step together over their chunk's slots. Stopped systems never join. In the world
-        // scope (the shared effect world's advance) they step across players (endGpuWorldBatch).
-        const auto acrossPlayers = gpuWorldBatchOpen() && !fixed;
-        if (acrossPlayers)
-        {
-            impl_->batchRounds.clear();
-            auto* impl = impl_.get();
-            const auto context = GpuWorldBatchContext{impl_->device, impl_->stepContext(), [impl](std::function<Result()> task) {
-                    auto ignored = String{};
-                    return impl->runOnRenderThread(std::move(task), ignored);
-                }};
-            addGpuWorldBatch(context, impl_->emitters, elapsed, delta, spawnPerSecond, impl_->batchedEmitters,
-                [this, elapsed, present]() -> Result {
-                    auto ignored = String{};
-                    return finishAdvanceOnRenderThread(elapsed, present, ignored);
-                });
-        }
-        else if (!prepareGpuBatches(device, impl_->stepContext(), impl_->emitters,
-                elapsed, delta, spawnPerSecond, impl_->batchRounds, impl_->batchedEmitters))
-            return fail(error, "Could not prepare the GPU template pools", Result::NotReady);
+        // #278: the pooled systems step together over their chunk's slots, in the shared effect world's advance across players. Their
+        // steps are put off (LiberaFxGodotGpuWorldBatch.h); the others are needed at once. Stopped systems do not step.
+        impl_->putOff.resize(impl_->emitters.size());
+        for (auto index = std::size_t{}; index < impl_->emitters.size(); ++index) impl_->putOff[index] = canPutOffGpuStep(impl_->emitters[index]);
         for (auto index = std::size_t{}; index < impl_->emitters.size(); ++index)
         {
             auto& resourceOwner = impl_->emitters[index].particleResources();
-            // #274: a system that steps in its template's pool reads its field rows from the pool's upload.
-            if (!impl_->batchedEmitters[index])
+            // #274: a step that is put off has a copy of its field rows.
+            if (!impl_->putOff[index])
             {
                 if (device.buffer_update(resourceOwner.fieldMappingStorage, 0, kLbFieldMappingBytes, resourceOwner.fieldMappingData) != OK)
                 {
@@ -836,36 +825,60 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         }
         if (capturePrevious)
             for (auto& emitter : impl_->emitters)
-                if (!emitter.qualityStopped && !captureRenderPrevious(device, emitter))
+                if (!emitter.qualityStopped && !canPutOffGpuStep(emitter) && !captureRenderPrevious(device, emitter))
                     return fail(error, "Could not copy the GPU particles before the last step", Result::NotReady);
-        // #278: in the world scope a player whose systems all step in the pools records nothing here; an empty compute
-        // list still cost a frame 0.05-0.1 ms (gpu-children, 1 effect x 4 children), so none is opened.
-        auto ownSteps = !acrossPlayers;
-        for (auto index = std::size_t{}; index < impl_->emitters.size() && !ownSteps; ++index)
-            ownSteps = !impl_->emitters[index].qualityStopped && !impl_->batchedEmitters[index];
-        if (!ownSteps) return Result::Ok; // the rest runs after the world's pools (endGpuWorldBatch)
-        auto list = device.compute_list_begin(); // a system with Constraints ends it and begins another (recordConstraintLinks)
-        if (list < 0) {
-            return fail(error, "Godot could not begin LGPK compute", Result::NotReady);
-        }
-        countGpuDispatch(1, 0, 0);
+        auto waiting = false, atOnce = false;
         const auto context = impl_->stepContext();
-        recordGpuBatches(device, context, list, impl_->batchRounds);
-        for (auto index = std::size_t{}; index < impl_->emitters.size(); ++index) {
+        for (auto index = std::size_t{}; index < impl_->emitters.size(); ++index)
+        {
             auto& emitter = impl_->emitters[index];
-            if (emitter.qualityStopped) continue; // #231: cleared above, not simulated
-            if (impl_->batchedEmitters[index]) continue; // #274: stepped in its template's pool
-            if (!recordParticleSimulation(device, list, context, emitter, elapsed, delta, spawnPerSecond, &impl_->constraintPrograms,
-                    &impl_->topologyPipelines))
+            if (!impl_->putOff[index])
             {
-                if (list >= 0) device.compute_list_end();
-                return fail(error, "Cannot record the GPU simulation",
-                    Result::NotReady);
+                atOnce = atOnce || !emitter.qualityStopped;
+                continue;
             }
+            waiting = true;
+            if (capturePrevious) addGpuWorldCopy(emitter);
+            auto step = GpuParticleStep{};
+            if (prepareParticleStep(emitter, elapsed, delta, spawnPerSecond, step)) addGpuWorldStep(emitter, stepInput(emitter, step));
         }
-        device.compute_list_end();
-        if (acrossPlayers) return Result::Ok; // the rest runs after the world's pools (endGpuWorldBatch)
-        return finishAdvanceOnRenderThread(elapsed, present, error);
+        // An empty compute list still cost a frame 0.05-0.1 ms (gpu-children, 1 effect x 4 children), so none is opened.
+        if (atOnce)
+        {
+            auto list = device.compute_list_begin(); // a system with Constraints ends it and begins another (recordConstraintLinks)
+            if (list < 0) return fail(error, "Godot could not begin LGPK compute", Result::NotReady);
+            countGpuDispatch(1, 0, 0);
+            for (auto index = std::size_t{}; index < impl_->emitters.size(); ++index)
+            {
+                auto& emitter = impl_->emitters[index];
+                if (emitter.qualityStopped || impl_->putOff[index]) continue; // #231: cleared above, not simulated
+                if (!recordParticleSimulation(device, list, context, emitter, elapsed, delta, spawnPerSecond, &impl_->constraintPrograms,
+                        &impl_->topologyPipelines))
+                {
+                    if (list >= 0) device.compute_list_end();
+                    return fail(error, "Cannot record the GPU simulation", Result::NotReady);
+                }
+            }
+            device.compute_list_end();
+        }
+        if (waiting)
+        {
+            auto* impl = impl_.get();
+            auto rest = std::function<Result()>{};
+            if (drawnStep) // the draws of an earlier fixed step are not shown
+                rest = [impl, present]() -> Result {
+                    auto ignored = String{};
+                    return present(*impl->device, true, ignored);
+                };
+            impl_->waits = addGpuWorldRest({impl_->device, context, [impl](std::function<Result()> task) {
+                    auto ignored = String{};
+                    return impl->runOnRenderThread(std::move(task), ignored);
+                }}, std::move(rest));
+            if (!gpuWorldBatchOpen())
+                if (const auto ran = runGpuWorldBatch(); ran != Result::Ok) return fail(error, "Could not step the GPU particles of the pools", ran);
+        }
+        const auto finished = finishAdvanceOnRenderThread(elapsed, error);
+        return finished == Result::Ok ? present(device, false, error) : finished;
     }, error);
     if (dispatchResult != Result::Ok)
     {
@@ -885,8 +898,7 @@ void PackageGpuRenderer::showLights(bool visible)
         if (placeGpuLights(emitter, *root, visible) != Result::Ok) UtilityFunctions::push_error("LIBERA FX: Godot could not make an engine light.");
 }
 
-auto PackageGpuRenderer::finishAdvanceOnRenderThread(double elapsed,
-    const std::function<Result(RenderingDevice&, String&)>& present, String& error) -> Result
+auto PackageGpuRenderer::finishAdvanceOnRenderThread(double elapsed, String& error) -> Result
 {
     auto& device = *impl_->device;
     for (auto& emitter : impl_->emitters)
@@ -908,7 +920,7 @@ auto PackageGpuRenderer::finishAdvanceOnRenderThread(double elapsed,
             return fail(error, "Could not gather GPU particles into Particle Fields", Result::NotReady);
         }
     }
-    return present(device, error);
+    return Result::Ok;
 }
 
 auto PackageGpuRenderer::advanceFrame(SpawnableHost& host, double effectTime, double effectDelta, String& error,

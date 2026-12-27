@@ -734,6 +734,23 @@ void countStepDispatches(const gpu_work::List& work) noexcept
         if (work.dispatches[index].kernel == 0) countGpuDispatch(0, 1, 0, work.dispatches[index].groups[0]);
 }
 
+auto recordParticleStep(RenderingDevice& device, std::int64_t& list, const GpuStepContext& context, Emitter& emitter,
+    const gpu_work::ParticleStepInput& input, gpu_work::ParticleStepPart part) -> bool
+{
+    auto& resources = emitter.particleResources();
+    static thread_local auto builder = gpu_work::Builder{};
+    builder.reset();
+    gpu_work::addParticleStep(builder, input, kLbStepBuffers, part);
+    const auto work = builder.view();
+    if (work.dispatchCount == 0) return true; // Spawn without births
+    const auto given = stepBuffers(resources, context);
+    auto unused = RID{};
+    resources.stepWork.sampler = context.sampler;
+    countStepDispatches(work);
+    return recordGpuWork(device, *context.programs, work, given.data(), static_cast<std::uint32_t>(given.size()), resources.stepWork,
+        gpu_work::kLbUnbound, unused, nullptr, list);
+}
+
 auto recordParticleSimulation(RenderingDevice& device, std::int64_t& list, const GpuStepContext& context, Emitter& emitter, double elapsed, double delta,
     double spawnPerSecond, const GpuWorkPrograms* constraints, const GpuTopologyPipelines* topologies) -> bool
 {
@@ -748,20 +765,7 @@ auto recordParticleSimulation(RenderingDevice& device, std::int64_t& list, const
         resources.eventsTaken = resources.eventsTaken || emitter.eventSpawnTake;
         emitter.eventSpawnTake = false;
     }
-    const auto given = stepBuffers(resources, context);
-    const auto record = [&](gpu_work::ParticleStepPart part)
-    {
-        static thread_local auto builder = gpu_work::Builder{};
-        builder.reset();
-        gpu_work::addParticleStep(builder, input, kLbStepBuffers, part);
-        const auto work = builder.view();
-        if (work.dispatchCount == 0) return true; // Spawn without births
-        auto unused = RID{};
-        resources.stepWork.sampler = context.sampler;
-        countStepDispatches(work);
-        return recordGpuWork(device, *context.programs, work, given.data(), static_cast<std::uint32_t>(given.size()), resources.stepWork,
-            gpu_work::kLbUnbound, unused, nullptr, list);
-    };
+    const auto record = [&](gpu_work::ParticleStepPart part) { return recordParticleStep(device, list, context, emitter, input, part); };
     if (!constraints || !constraints->ready() || !topologies || emitter.constraints.empty() || !resources.constraintSolver.ready())
         return record(gpu_work::ParticleStepPart::All);
 

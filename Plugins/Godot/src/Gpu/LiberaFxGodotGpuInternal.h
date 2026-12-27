@@ -284,6 +284,7 @@ struct EmitterResources {
         swap(particles, other.particles);
         swap(poolPlace, other.poolPlace);
         swap(particleBase, other.particleBase);
+        swap(stepList, other.stepList);
         swap(drawnCustom, other.drawnCustom);
         swap(previousParticles, other.previousParticles);
         swap(drawnParticles, other.drawnParticles);
@@ -369,6 +370,7 @@ struct EmitterResources {
     // 0), with drawnCustom, the slot's custom data copied beside it.
     GpuPoolPlace poolPlace;
     std::uint32_t particleBase = 0;
+    std::uint64_t stepList = 0; // the last compute list of the world scope that stepped it
     godot::RID drawnCustom;
     auto pooled() const -> bool { return poolPlace.chunk != nullptr; }
     auto drawBase() const -> std::uint32_t { return drawnParticles.is_valid() ? 0u : particleBase; }

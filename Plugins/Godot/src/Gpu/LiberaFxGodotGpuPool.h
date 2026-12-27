@@ -33,8 +33,6 @@ auto allocateGpuPoolSlot(godot::RenderingDevice& device, const Emitter& emitter,
     EmitterResources& resources) -> bool;
 // Gives the slot back: particles and customStorage are forgotten, not freed; an emptied chunk waits out the hold.
 void releaseGpuPoolSlot(EmitterResources& resources);
-// Whether no other system has a slot of its pool.
-auto aloneInGpuPool(const EmitterResources& resources) noexcept -> bool;
 // Zeroes the slot's particles (a quality-stopped system).
 auto clearGpuPoolSlot(godot::RenderingDevice& device, const Emitter& emitter) -> bool;
 

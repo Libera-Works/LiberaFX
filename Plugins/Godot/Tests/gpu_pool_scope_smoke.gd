@@ -44,6 +44,7 @@ func run() -> void:
 	profile.store_string("[limits]\nmaxActivePerTemplate = 64\nmemoryPerTemplateKiB = 262144\n")
 	profile.close()
 	await equality()
+	await fixed_steps()
 	await hold()
 	if OS.get_environment("LIBERAFX_SMOKE_TIMINGS") == "1":
 		for item in [["gpu-children.lfxp", 1], ["gpu-children.lfxp", 16], ["gpu-children-small.lfxp", 1],
@@ -81,12 +82,12 @@ func make_players(file: String, count: int) -> Array:
 	return players
 
 
-func frame(players: Array, mode: int) -> bool:
+func frame(players: Array, mode: int, seconds := 1.0 / 60.0) -> bool:
 	if mode == 1:
 		probe.call("_test_begin_gpu_world_batch")
 	var ok := true
 	for player in players:
-		if player._advance(1.0 / 60.0) != 0:
+		if player._advance(seconds) != 0:
 			ok = check(false, "advance: %s" % player.get_gpu_error()) and ok
 	if mode == 1:
 		ok = check(int(probe.call("_test_end_gpu_world_batch")) == 0, "world batch") and ok
@@ -160,6 +161,32 @@ func equality() -> void:
 			for index in states[0].size():
 				if not check(states[mode][index] == states[0][index], "%s, system %d: the same particles as unbatched" % [MODES[mode], index]):
 					break
+
+
+# #574: who shares a step is Core's answer (gpu_batch::StepOrder). Eight players with a fixed step of 60 Hz, two steps in each
+# frame of 1/30 s: every round is one batch, though each system copies its particles before its last step and mixes them after it.
+func fixed_steps() -> void:
+	var states := []
+	var dispatches := []
+	for mode in 2:
+		set_mode(mode)
+		var players := make_players("fixed-step.lfxp", 8)
+		probe.call("_test_gpu_dispatch_counts")
+		for index in 30:
+			if not frame(players, mode, 1.0 / 30.0):
+				break
+		dispatches.append(int(probe.call("_test_gpu_dispatch_counts").dispatches))
+		var state := []
+		for player in players:
+			var read: Dictionary = player.call("_test_read_gpu_particles", 0)
+			if check(int(read.result) == 0, "fixed steps, %s: the particles are read" % MODES[mode]):
+				state.append(read.state)
+		await free_players(players, mode)
+		state.sort()
+		states.append(state)
+	print("gpu_pool_scope_smoke: 8 effects with fixed steps, 30 frames of 2 steps: %d simulation dispatches unbatched, %d pooled" % dispatches)
+	check(dispatches[1] > 0 and dispatches[1] * 4 <= dispatches[0], "players with fixed steps share their steps")
+	check(states[0].size() == 8 and states[0] == states[1], "fixed steps: the same particles as unbatched")
 
 
 func timings(file: String, effects: int, mode: int) -> void:

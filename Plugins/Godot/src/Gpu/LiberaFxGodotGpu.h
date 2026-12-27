@@ -156,10 +156,8 @@ public:
 
 private:
     struct Impl;
-    // advance after the simulation's compute list (render thread): topologies, links, readbacks, then the presentation.
-    // #278 prototype B runs it after the world's pools (LiberaFxGodotGpuWorldBatch.h).
-    auto finishAdvanceOnRenderThread(double elapsed,
-        const std::function<Result(godot::RenderingDevice&, godot::String&)>& present, godot::String& error) -> Result;
+    // advance after the simulation's compute list (render thread): topologies, links, readbacks. No system that is put off has any.
+    auto finishAdvanceOnRenderThread(double elapsed, godot::String& error) -> Result;
     explicit PackageGpuRenderer(std::shared_ptr<Impl> impl) noexcept;
     std::shared_ptr<Impl> impl_;
 };

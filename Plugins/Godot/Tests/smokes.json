@@ -1985,6 +1985,10 @@
         {
           "from": "draw-order/gpu-children-sparse.lfxp",
           "to": "gpu-children-sparse.lfxp"
+        },
+        {
+          "from": "fixed-step/fixed-step.lfxp",
+          "to": "fixed-step.lfxp"
         }
       ],
       "repoFiles": [],
@@ -1996,7 +2000,7 @@
       "realTime": true,
       "args": [],
       "timeoutSeconds": 1800,
-      "$comment": "#278 the GPU children pool scope: 1 / 16 / 100 / 500 players of one package x 1 / 4 / 16 children, unbatched and pooled across players. By default only the checks: 16 x 4 children hold equal bytes both ways, and the emptied pool goes after its hold. --timings adds the timings; LIBERAFX_POOL_SCOPE_FILE limits them to one package.",
+      "$comment": "#278 the GPU children pool scope: 1 / 16 / 100 / 500 players of one package x 1 / 4 / 16 children, unbatched and pooled across players. By default only the checks: 16 x 4 children hold equal bytes both ways, players with fixed steps share their steps (#574), and the emptied pool goes after its hold. --timings adds the timings; LIBERAFX_POOL_SCOPE_FILE limits them to one package.",
       "timings": true
     },
     "lod_renderers_smoke": {

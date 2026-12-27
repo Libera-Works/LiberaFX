@@ -1,4 +1,5 @@
 #include "LiberaFxGodotGpuImpl.h"
+#include "LiberaFxGodotGpuWorldBatch.h"
 
 namespace liberafx::godot_adapter {
 
@@ -212,6 +213,7 @@ void PackageGpuRenderer::Impl::stop()
         return;
     }
     stopping = true;
+    gpu_runtime_detail::settleGpuWorldBatch(waits); // it draws and steps these emitters
     fluids.reset();
     volumes.reset();
     if (rootId != 0) {

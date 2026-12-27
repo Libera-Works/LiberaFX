@@ -186,7 +186,10 @@ auto stepBuffers(const EmitterResources& resources, const GpuStepContext& contex
 // Counts the Spawn and Update dispatches of a list (countGpuDispatch).
 void countStepDispatches(const gpu_work::List& work) noexcept;
 
-// Records Spawn and Update of one system.
+// Inside the open list: Spawn and Update of one system that has no births from events and no Constraints.
+auto recordParticleStep(RenderingDevice& device, std::int64_t& list, const GpuStepContext& context, Emitter& emitter,
+    const gpu_work::ParticleStepInput& input, gpu_work::ParticleStepPart part = gpu_work::ParticleStepPart::All) -> bool;
+// The next step of one system, with all of its passes.
 // constraints (#108, #469): with ready pipelines and the emitter's solver resources, Begin and the first links are recorded before
 // Update and the Constraints after it; their link topologies (topologies) end `list` and begin another (below 0 when that
 // failed). Null: no solver passes.
