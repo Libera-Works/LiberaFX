@@ -7,6 +7,7 @@
 
 #include "DataDrivenShaderPlatformInfo.h"
 #include "FXRenderingUtils.h"
+#include "GlobalRenderResources.h"
 #include "GlobalShader.h"
 #include "PostProcess/PostProcessInputs.h"
 #include "RenderGraphBuilder.h"
