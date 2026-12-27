@@ -135,38 +135,67 @@ TArrayView<FRDGBufferRef> AddLiberaGpuParticleWork(FRDGBuilder& graph, const ste
     return AddLiberaGpuWork(graph, list, inputs.Values, nullptr, profile);
 }
 
-auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, const FLiberaGpuFrame& frame,
-    const TSharedRef<FLiberaGpuParticleResources, ESPMode::ThreadSafe> resourceOwner) -> bool
+auto FLiberaGpuState::IsOpen(const FLiberaGpuParticleResources& resources) const -> bool
 {
-    if (resourceOwner->ScopeEpoch != ScopeEpoch ||
-        !liberafx::gpu::generationOpen(ScopeEpoch))
+    return resources.ScopeEpoch == ScopeEpoch && liberafx::gpu::generationOpen(ScopeEpoch) && liberafx::gpu::generationOpen(resources.Epoch);
+}
+
+auto FLiberaGpuState::BeginStep(const FLiberaGpuFrame& frame, const FLiberaGpuParticleResources& resources) -> bool
+{
+    if (!IsOpen(resources))
     {
-        return false; // Stop/reset revoked this scope, including queued dispatches.
-    }
-    if (!liberafx::gpu::generationOpen(resourceOwner->Epoch))
-    {
-        UE_LOG(LogTemp, Error, TEXT("Cannot simulate Libera GPU particles that are retired."));
+        if (resources.ScopeEpoch == ScopeEpoch && liberafx::gpu::generationOpen(ScopeEpoch))
+            UE_LOG(LogTemp, Error, TEXT("Cannot simulate Libera GPU particles that are retired."));
         return false;
     }
     // #109: Render Graphs of this state follow the tier of the frame being simulated.
     QualityTier = frame.QualityTier;
     Finish = frame.Finish;
     ScopeEpoch->invalidate();
-    resourceOwner->Epoch->invalidate();
-    if (!liberafx::gpu::generationOpen(ScopeEpoch) ||
-        !liberafx::gpu::generationOpen(resourceOwner->Epoch))
+    resources.Epoch->invalidate();
+    return IsOpen(resources); // Epoch exhaustion is terminal, never reopen admission.
+}
+
+auto FLiberaGpuState::NeedsPoolSlot() const -> bool
+{
+#if WITH_DEV_AUTOMATION_TESTS
+    if (!TestInitialParticles.IsEmpty()) return false;
+#endif
+    return bPooled && !ParticleResources->PoolSlot && !ParticleResources->Particles;
+}
+
+void FLiberaGpuState::TakePoolSlot(FRDGBuilder& graph)
+{
+    if (!NeedsPoolSlot()) return;
+    ParticleResources->PoolSlot = LiberaGpuAllocatePoolSlot(graph, uint32(Capacity), CustomFloatStride, MaximumRegisters, Kernels);
+    ParticleResources->PreviousParticles = nullptr; // #250: new particles have no previous step
+    ParticleResources->bBlended = false;
+}
+
+void FLiberaGpuState::BindPrograms(FRDGBuilder& graph)
+{
+    // Program packets are immutable scope inputs, not per-payload scratch.
+    // Binding another payload must not append duplicate program resources.
+    if (!Programs.IsEmpty()) return;
+    Programs.Reserve(Kernels.Num());
+    for (const auto& kernel : Kernels)
     {
-        return false; // Epoch exhaustion is terminal, never reopen admission.
+        auto program = CreateStructuredBuffer(graph, TEXT("LiberaGpu.Program"), 16,
+            kernel.Bytes.Num() / 16, kernel.Bytes.GetData(), kernel.Bytes.Num());
+        Programs.Add(graph.ConvertToExternalBuffer(program));
     }
+}
+
+auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, const FLiberaGpuFrame& frame,
+    const TSharedRef<FLiberaGpuParticleResources, ESPMode::ThreadSafe> resourceOwner) -> bool
+{
+    if (!BeginStep(frame, resourceOwner.Get())) return false; // Stop/reset revoked this scope, including queued dispatches.
     FRDGBuilder graph(commandList);
     FRDGBufferRef particles;
     FRDGBufferRef registers;
     FRDGBufferRef customData;
-    if (resourceOwner->PoolSlot || (bPooled && !resourceOwner->Particles
-#if WITH_DEV_AUTOMATION_TESTS
-        && TestInitialParticles.IsEmpty()
-#endif
-        && (resourceOwner->PoolSlot = LiberaGpuAllocatePoolSlot(graph, uint32(Capacity), CustomFloatStride, MaximumRegisters, Kernels))))
+    TakePoolSlot(graph);
+    if (resourceOwner->PoolSlot)
     {
         // #278: particles and custom data in the pool slot; registers stay the system's own scratch.
         particles = graph.RegisterExternalBuffer(resourceOwner->ParticleBuffer());
@@ -175,8 +204,6 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
         {
             registers = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, FMath::Max(1u, uint32(Capacity) * MaximumRegisters)), TEXT("LiberaGpu.Registers"));
             resourceOwner->Registers = graph.ConvertToExternalBuffer(registers);
-            resourceOwner->PreviousParticles = nullptr; // #250: new particles have no previous step
-            resourceOwner->bBlended = false;
         }
         else registers = graph.RegisterExternalBuffer(resourceOwner->Registers);
     }
@@ -220,18 +247,7 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
             registers = graph.RegisterExternalBuffer(resourceOwner->Registers);
         }
     }
-    // Program packets are immutable scope inputs, not per-payload scratch.
-    // Binding another payload must not append duplicate program resources.
-    if (Programs.IsEmpty())
-    {
-        Programs.Reserve(Kernels.Num());
-        for (const auto& kernel : Kernels)
-        {
-            auto program = CreateStructuredBuffer(graph, TEXT("LiberaGpu.Program"), 16,
-                kernel.Bytes.Num() / 16, kernel.Bytes.GetData(), kernel.Bytes.Num());
-            Programs.Add(graph.ConvertToExternalBuffer(program));
-        }
-    }
+    BindPrograms(graph);
     // W6-1: one upload of the World Field bindings for every kernel this frame (a zero word when none). #140: only the
     // words before the GPU Point Set regions are uploaded; the scope's sources install their snapshots there.
     auto worldFieldWords = 0u;
@@ -360,6 +376,7 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
         field->AddPasses(graph, particles, customData, Capacity, CustomFloatStride, *ProfileName);
     ++GLiberaGpuGraphs;
     graph.Execute();
+    resourceOwner->bStepped = true;
     ++StepsRecorded;
     return true; // Command recording only, NOT GPU completion.
 }

@@ -164,6 +164,7 @@ struct FLiberaGpuParticleResources
         return PoolSlot ? PoolSlot->Chunk->CustomData : CustomData;
     }
     auto ParticleBase() const -> uint32 { return PoolSlot ? PoolSlot->ParticleBase() : 0u; }
+    bool bStepped = false; // a step was recorded; a pooled system can have its slot before
     // #250 fixed-step render interpolation (render thread, LiberaGpuParticleBlend.cpp): the particles copied just before
     // the last step of an advance, and the mix of that copy and Particles the draw-side passes read while bBlended.
     TRefCountPtr<FRDGPooledBuffer> PreviousParticles, BlendedParticles;
@@ -237,8 +238,6 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     FString ProfileName;
     uint32 MaximumRegisters = 0;
     uint32 CustomFloatStride = 0;
-    // #274 (docs/design/gpu-children.md): the instances of one template (the same asset) with no fallback run their
-    // simulation steps in one dispatch per step (LiberaGpuDispatchBatches).
     // #278: the system keeps its particles in a pool slot (set when the effect loads; batching on and no fallback).
     bool bPooled = false;
     std::atomic<uint32> StepsRecorded{0}; // #296: simulation steps recorded (render thread); tests compare it with the steps given
@@ -363,6 +362,14 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     // One simulation step: every pass of it is in one RDG graph.
     auto DispatchParticles(FRHICommandListImmediate& commandList, const FLiberaGpuFrame& frame,
         const TSharedRef<FLiberaGpuParticleResources, ESPMode::ThreadSafe> resourceOwner) -> bool;
+    // Whether these resources still take a step: Stop and reset revoke the scope, and a replaced set is retired.
+    auto IsOpen(const FLiberaGpuParticleResources& resources) const -> bool;
+    // The first thing of a step: it changes the live scope. False when that is not open.
+    auto BeginStep(const FLiberaGpuFrame& frame, const FLiberaGpuParticleResources& resources) -> bool;
+    // #278: a pooled system has its slot before its first step; without one it steps on buffers of its own.
+    auto NeedsPoolSlot() const -> bool;
+    void TakePoolSlot(FRDGBuilder& graph);
+    void BindPrograms(FRDGBuilder& graph);
     // The step's 35 FieldMappings rows and the textures of the four slots (one system and every slot of a batch).
     void PrepareSimulationInputs(const FLiberaGpuFrame& frame, FVector4f* rows, FRHITexture** textures);
 
@@ -383,8 +390,7 @@ struct FLiberaGpuBatchEntry
 // (no open batch scope, or the state never joins one), so the caller enqueues it at once.
 bool LiberaGpuQueueBatchedRenderStep(const TSharedPtr<FLiberaGpuState, ESPMode::ThreadSafe>& state,
     FLiberaGpuBatchEntry::EKind kind, float alpha);
-// Render thread: the k-th steps of the systems of one pool chunk with two or more members run in one dispatch per kernel;
-// everything else dispatches as before, in order.
+// Render thread: runs the entries; Core's gpu_batch::StepOrder says which systems step together.
 void LiberaGpuDispatchBatches(FRHICommandListImmediate& commandList, const TArray<FLiberaGpuBatchEntry>& entries);
 
 // #388: lists that go from the game thread to the render thread. One comes back empty with its memory, so there are as many as frames

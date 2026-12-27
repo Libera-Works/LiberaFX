@@ -103,8 +103,7 @@ Instances rows (as Godot's single path pushes the same constants to both).
 | `disabled` | batching turned off by the host (comparison tests) |
 | `single` | only one live instance: nothing to batch (not a limit) |
 
-At run time a member also runs alone on its first frame (its buffers do not exist yet) and when its textures differ
-from the batch's (a scene-depth capture of its own).
+At run time, systems that show other textures (a scene-depth capture of their own) are another batch (§8.2).
 
 ## 6. Measurements
 
@@ -154,9 +153,8 @@ engines; a `ParticleBase` constant everywhere, no copies; one free list; memory 
 ### 8.1 Shape
 
 - Every batchable GPU system (Core `batchFallback` none) keeps no particle buffer of its own: its particles and custom
-  data live in slot `s` of the pool of its program (§3). The pool key is the program's content hash; on a hash match
-  the packets are compared byte for byte (and capacity, custom stride and register count must match), so a collision
-  never shares silently. Any effect or package that runs the same program shares the pool.
+  data live in slot `s` of the pool of its program (§3). Two programs are the same when their packets are, byte for byte,
+  and capacity, custom data and register count too. Any effect or package that runs the same program shares the pool.
 - **One addressing rule for every pass, all engines:** each kernel and material that reads particles gets a
   `ParticleBase` constant (the slot's first particle; custom data at `ParticleBase × customStride`); systems of their
   own pass 0. Shader SDK: GpuParticle 7, RenderGraph 6, Sort 2, Model/Sprite instances 3, Metaball 2, ParticleBlend 2
@@ -173,9 +171,19 @@ engines; a `ParticleBase` constant everywhere, no copies; one free list; memory 
 
 The shared effect world opens one batch scope around its completions (Unreal `LiberaSharedEffectWorld`, Godot
 `LiberaFxGodot::_process` / `advance_now`, Unity `LiberaFxSharedSimulation` and the preview world). Inside it every
-pooled system queues its step; the scope's end steps each chunk of a pool once per kernel. Out of a scope, or for a system that cannot join this frame (Unity: simulation textures or World
-Field data), a step dispatches alone at its slot's base. A second step of the same system in one scope (fixed step)
-runs the queued one first; #250 capture and blend keep their order.
+pooled system queues its step; the scope's end steps each chunk of a pool once per kernel. Out of a scope a step dispatches alone at its slot's base.
+
+**Who steps together** is Core's answer (`gpu_batch::StepOrder`, `LbGpuStepOrder.h`, #574). The engine reports in order what its systems do: steps, and what else touches their particles between steps (the #250 copy before
+a step and the mix after it). Core answers with runs, each one entry or one batch:
+
+- Only what can be put off is reported. A system whose step is needed at once, as with topologies or constraints, is stepped by the engine whenever it likes.
+- A step can join when its program has no fallback (§5) and the system has a slot. Nothing else is asked.
+- What one system does stays in its order. Systems do not wait for each other: the first steps of all systems are a round, each after what its system reported before it, then the second ones. So systems with fixed steps share them, also with systems that only step.
+- In a round, the steps in one chunk with the same textures are one batch, in the order of their slots. A batch has two systems or more; one alone takes the plain dispatch, which needs fewer uploads.
+- An engine that has to touch particles at once, or that gives a slot back, asks `waits` and runs first what was reported.
+
+Unreal uses it. A new system takes its slot before its first step, so it shares that one too. Unity and Godot still choose in their own code: Unity steps a system with simulation textures alone and runs what waits in a chunk
+at each copy and mix; Godot keeps players with fixed steps out of the world scope.
 
 ### 8.3 Pool storage
 

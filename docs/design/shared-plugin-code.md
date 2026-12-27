@@ -232,7 +232,8 @@ and Render Graph of sprites and models; the snapshot and copy of Point Sets; the
 GPU system and of the systems of one pool (`addParticleStep`, `addParticleBatch`): births, clears, rows of instances and groups. When Constraints stand between Spawn and Update, the step comes in two lists,
 and what the first one made is an external buffer of the second. A list may bind textures to read (`kLbTexture`), which the caller gives; the executor sets the linear, clamping sampler. Where a system's particles live is decided by
 `gpu_pool::ParticlePools` (`LbGpuPool.h`, rules in [gpu-children.md](gpu-children.md) §8.3): `take` answers with pool, chunk and slot and says whether the engine has to make a chunk or to clear a slot; `release` gives a slot back;
-`trim` names the chunks whose buffers go. The engine keeps an array of buffers by chunk number. It allocates only when a chunk is made or goes. The choice of who shares a step is still in the plugin.
+`trim` names the chunks whose buffers go. The engine keeps an array of buffers by chunk number. It allocates only when a chunk is made or goes.
+Which systems share a step, and in what order steps, copies and mixes run, is `gpu_batch::StepOrder` (`LbGpuStepOrder.h`, [gpu-children.md](gpu-children.md) §8.2); the plugin reports and runs. Both are used by Unreal; in Unity and Godot they are still in the plugin.
 
 **On lists in Unity and Godot:** the sort; the Render Graph, instances and material parameters of sprites and models, from the GPU and from the CPU, alone and in batches; the metaball surface; the mix of particles
 between two steps; the boxes of draws and ribbons; the reach of CPU instances; Point Set sources and their installs; the constraint solver; particles as sources of

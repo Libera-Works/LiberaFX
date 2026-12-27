@@ -12,7 +12,7 @@ using liberafx::gpu::kLbGpuParticleStrideBytes;
 void FLiberaGpuState::CaptureRenderPrevious(FRHICommandListImmediate& commandList)
 {
     const auto& resources = ParticleResources;
-    if (bFluid2D || Volume || Capacity <= 0 || !resources->ParticleBuffer()) return;
+    if (bFluid2D || Volume || Capacity <= 0 || !resources->bStepped) return; // nothing to mix with before the first step
     FRDGBuilder graph(commandList);
     const auto particles = graph.RegisterExternalBuffer(resources->ParticleBuffer());
     const auto previous = resources->PreviousParticles ? graph.RegisterExternalBuffer(resources->PreviousParticles)
