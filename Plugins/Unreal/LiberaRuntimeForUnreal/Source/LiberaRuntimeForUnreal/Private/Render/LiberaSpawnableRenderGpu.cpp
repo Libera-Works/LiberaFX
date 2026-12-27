@@ -631,10 +631,11 @@ bool FLiberaSpawnableRenderState::FImpl::IssueGpuFrame()
     }
     // #140: every GPU Point Set source's snapshot is recorded before any system of the frame steps.
     {
-        auto runtimes = TArray<ULiberaGpuEffectRuntime*>{};
+        static auto runtimes = TArray<ULiberaGpuEffectRuntime*>{}; // game thread; keeps its memory (#388)
         for (const auto& dispatch : PendingGpuDispatches)
             if (LiberaGpuFrameBoundary::NeedsSimulation(dispatch)) runtimes.Add(GpuScopes.FindChecked(dispatch.Key));
         ULiberaGpuEffectRuntime::RecordPointSetSnapshots(runtimes);
+        runtimes.Reset();
     }
     // #250: a fixed-step effect that interpolates draws its GPU particles between the step before the last and the last
     // step: the particles are copied just before the frame's last step and mixed by the clock's alpha after it.

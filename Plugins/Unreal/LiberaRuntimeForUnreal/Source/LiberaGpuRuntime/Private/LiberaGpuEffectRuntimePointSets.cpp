@@ -63,22 +63,55 @@ void ULiberaGpuEffectRuntime::SetPointSetScope(TConstArrayView<ULiberaGpuEffectR
             PointSetInstalls.Append(runtime->State->PointSetPublishes);
 }
 
+namespace
+{
+// The sources of one frame's snapshots, on their way from the game thread to the render thread. A list comes back empty with its
+// memory, so there are as many as frames under way (#388).
+struct FLiberaGpuSnapshotLists
+{
+    using FList = TArray<TSharedPtr<FLiberaGpuState, ESPMode::ThreadSafe>>;
+    FCriticalSection Lock;
+    TArray<FList> Free;
+
+    static FLiberaGpuSnapshotLists& Get()
+    {
+        static auto& lists = *new FLiberaGpuSnapshotLists; // never destroyed: a command may still give one back at exit
+        return lists;
+    }
+    FList Take()
+    {
+        FScopeLock lock(&Lock);
+        return Free.IsEmpty() ? FList{} : Free.Pop(EAllowShrinking::No);
+    }
+    void GiveBack(FList&& list)
+    {
+        list.Reset(); // outside the lock: it may drop the last owner of a state
+        FScopeLock lock(&Lock);
+        Free.Add(MoveTemp(list));
+    }
+};
+}
+
 void ULiberaGpuEffectRuntime::RecordPointSetSnapshots(TConstArrayView<ULiberaGpuEffectRuntime*> runtimes)
 {
     check(IsInGameThread());
-    auto states = TArray<TSharedPtr<FLiberaGpuState, ESPMode::ThreadSafe>>{};
+    const auto publishes = [](const ULiberaGpuEffectRuntime* runtime)
+    {
+        return runtime && runtime->bIsPlaying && runtime->State && !runtime->State->PointSetPublishes.IsEmpty() && !runtime->Fluid3DConfiguration;
+    };
+    if (!runtimes.ContainsByPredicate(publishes)) return;
+    auto states = FLiberaGpuSnapshotLists::Get().Take();
     for (const auto* runtime : runtimes)
-        if (runtime && runtime->bIsPlaying && runtime->State && !runtime->State->PointSetPublishes.IsEmpty())
-            if (!runtime->Fluid3DConfiguration) states.Add(runtime->State);
-    if (states.IsEmpty()) return;
+        if (publishes(runtime)) states.Add(runtime->State);
     // One render command ahead of the frame's simulation commands: every reader sees its sources' previous frame.
-    ENQUEUE_RENDER_COMMAND(LiberaGpuPointSetSnapshots)([states = MoveTemp(states)](FRHICommandListImmediate& commandList)
+    ENQUEUE_RENDER_COMMAND(LiberaGpuPointSetSnapshots)([states = MoveTemp(states)](FRHICommandListImmediate& commandList) mutable
     {
         static auto leases = TArray<FLiberaGpuParticleConsumerLease>{}; // render thread; empty between frames, keeps its memory (#388)
         FRDGBuilder graph(commandList);
         for (const auto& state : states) state->AddPointSetSnapshotPasses(graph, true, leases);
         graph.Execute();
         leases.Reset();
+        FLiberaGpuSnapshotLists::Get().GiveBack(MoveTemp(states));
     });
 }
 
