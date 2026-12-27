@@ -73,15 +73,16 @@ namespace LiberaFx.Unity
         bool submitted, retired;
 
         // Host/main-thread recording lease. Captures presentation ONCE and pins
-        // physical storage. Disposal closes CPU recording, never a GPU fence.
-        internal sealed class ConsumerLease : IDisposable
+        // physical storage. Disposal closes CPU recording, never a GPU fence. A struct, as every draw takes one for each camera (#388):
+        // keep it in one "using" and do not copy it, a copy would give the storage back twice.
+        internal struct ConsumerLease : IDisposable
         {
             LiberaGpuParticleResources owner;
-            internal LiberaGpuParticleResources Owner => owner ?? throw new ObjectDisposedException(nameof(ConsumerLease));
+            internal readonly LiberaGpuParticleResources Owner => owner ?? throw new ObjectDisposedException(nameof(ConsumerLease));
             internal readonly Presentation Draw;
             readonly LiberaGpuGenerationEpoch.Ticket ticket;
             readonly LiberaGpuGenerationEpoch.Ticket scopeTicket;
-            internal bool IsCurrent => owner != null && !owner.retired &&
+            internal readonly bool IsCurrent => owner != null && !owner.retired &&
                 ticket.IsCurrent && scopeTicket.IsCurrent;
             internal ConsumerLease(LiberaGpuParticleResources owner)
             {
