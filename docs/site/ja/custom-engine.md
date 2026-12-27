@@ -182,6 +182,7 @@ C ABI では `libera_spawnable_host_create(bytes, size, maxActivePerTemplate, me
   uint64_t speed = libera_name_id("Speed", 5);                                        /* 一度だけ */
   libera_spawnable_host_set_game_property_by_id(host, speed, &value, 1);              /* 毎フレーム */
   ```
+- **タグを番号で。** World Field のタグは、エフェクトとゲームが共有する名前です。`libera_shared_name` でタグの番号を一度だけ取り、`libera_effect_world_set_external_shape_by_id`、`libera_effect_world_query_fields_by_id`、`libera_spawnable_host_set_gpu_field_source_by_id`、`libera_spawnable_host_set_fluid_field_source_by_id` に渡します。2 つのタグが同じ番号になったときは、後のタグの番号が 0 になり、何にもつながりません。どの 2 つかは `libera_spawnable_host_point_set_message` でわかります。ごくまれなことです。片方の名前を変えてください。
 - **最初の advance。**最初の advance の前の Signal は `LIBERA_NOT_READY` です。
 - **状態。** `libera_spawnable_host_game_state` はビットを返します。非表示、凍結と、停止・終了中・終了済みのどれか 1 つです。すでに終わったエフェクトへの Stop と Finish は `LIBERA_OK` を返します。
 - **手動で進める。** 遠いエフェクトを間引くには、`libera_effect_world_advance` のほとんどのフレームで `LIBERA_FRAME_HOLD` を渡します。シミュレーションは動かず、Field はワールドに残ります。N フレームごとに `LIBERA_FRAME_ALL_STEPS` を渡し、たまった時間を `delta` に入れます。すべてのステップが動き、時間は捨てられません。ワールドなしなら `libera_spawnable_host_advance_by(host, seconds)` が同じことをします。1 回に渡せるのは 10 秒まで（`LIBERA_ADVANCE_BY_MAXIMUM_SECONDS`）です。25 秒前に始まったように再生するには、最初の advance の後に 3 回に分けて呼びます。
