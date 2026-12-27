@@ -193,6 +193,9 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_begin_fr
 /* view: UTF-8 name ("Game" for the default view), viewLength bytes. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_set_camera(
     LiberaFrameInputsHandle inputs, const uint8_t* view, uint64_t viewLength, const LiberaCameraSample* sample);
+/* #593: the same with the number of the view's name (libera_shared_name), without a lock. 0: nothing happens. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_set_camera_by_id(
+    LiberaFrameInputsHandle inputs, uint64_t view, const LiberaCameraSample* sample);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_set_owner(
     LiberaFrameInputsHandle inputs, const double transform[16], uint64_t parentIdentity);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_report_discontinuity(

@@ -69,7 +69,7 @@ inline Result publishLiberaCurrentCamera(SpawnableHost& host, godot::Camera3D* c
 {
     auto inputs = host::FrameInputs{};
     inputs.settings.cameraCutDistance = 0;
-    inputs.setCamera(host::kLbGameView, cameraSample(camera));
+    inputs.setCamera(host::kLbGameViewId, cameraSample(camera));
     return inputs.publish(host);
 }
 

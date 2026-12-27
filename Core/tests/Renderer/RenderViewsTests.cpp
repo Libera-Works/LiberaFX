@@ -41,6 +41,20 @@ int main()
     // Invalid tokens are ignored; a list with no valid name reads as untagged (Game).
     LIBERAFX_CHECK(cameraDraws("Game", "bad-name") && !cameraDraws("bad", "bad-name") && cameraDraws("UI", "bad-name,UI"));
 
+    // #593: by number it is the same rule for each list and scope above.
+    for (const auto* list : {"", "Minimap", "Game, Mirror", "Game;Mirror", " Game \t Mirror ", "Mirror", "bad-name", "bad-name,UI"})
+    {
+        const auto camera = cameraNames(list);
+        for (const auto* scope : {"", "Game", "Minimap", "Mirror", "mirror", "UI"})
+            LIBERAFX_CHECK(cameraDraws(scopeName(scope), {camera.data(), camera.size()}) == cameraDraws(scope, list));
+    }
+    // Two texts with one number (NameIdTests.cpp): no camera draws the second one, and a camera that names only it draws nothing.
+    LIBERAFX_CHECK(scopeName("gMPflVXtwGDXbIhP73TX") && !scopeName("LtHf1prlU1bCeYZEdqWf"));
+    const auto refused = cameraNames("LtHf1prlU1bCeYZEdqWf"), both = cameraNames("LtHf1prlU1bCeYZEdqWf Game");
+    LIBERAFX_CHECK(!cameraDraws(scopeName(""), {refused.data(), refused.size()}) && cameraDraws(scopeName(""), {both.data(), both.size()}));
+    LIBERAFX_CHECK(!cameraDraws(scopeName("LtHf1prlU1bCeYZEdqWf"), {refused.data(), refused.size()}) &&
+           !cameraDraws(scopeName("gMPflVXtwGDXbIhP73TX"), {refused.data(), refused.size()}));
+
     // Stereo centre of two eyes 6.4 cm apart, toed in slightly.
     const double up[3]{0, 1, 0};
     const double leftForward[3]{0.05, 0, 0.99874921777};

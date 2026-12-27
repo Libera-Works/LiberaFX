@@ -55,7 +55,7 @@ bool LiberaReadRenderCamera(const ULiberaSpawnableComponent& owner, FVector& loc
     }
     if (!view.IsNone() && view != FName(TEXT("Game")))
     {
-        const auto* found = owner.CameraViews.Find(view.ToString());
+        const auto* found = owner.CameraViews.Find(view);
         if (const UCameraComponent* mapped = found ? found->Get() : nullptr; IsValid(mapped)) return ReadCameraComponent(*mapped, location, rotation, projection);
         if (auto* tagged = LiberaRenderViewSetup::TaggedCamera(owner.GetWorld(), view))
         {

@@ -967,7 +967,8 @@ private:
     double timeSourceDelta(double processDelta);
     static void registerGameTagPlayer(uint64_t id);
     double cameraCutDistance_ = 10;
-    std::map<std::string, NodePath> cameraViews_;
+    struct CameraView { String name; NodePath camera; };
+    std::map<NameId, CameraView> cameraViews_; // by the shared name (#593)
     NodePath cameraPath_;
     double gpuSpawnPerSecond_ = 100.0;
     std::uint64_t playbackGeneration_ = 0;

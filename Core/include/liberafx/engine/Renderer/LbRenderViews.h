@@ -14,10 +14,12 @@
 //   both eyes see the same card, so the stereo depth of a sprite stays consistent); per-eye facing is an engine option.
 
 #include "liberafx/engine/Host/LbRuntimeResult.h"
+#include "liberafx/engine/Math/LbSharedName.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
+#include <vector>
 
 #ifndef LIBERA_RUNTIME_CORE_API
 #define LIBERA_RUNTIME_CORE_API
@@ -38,6 +40,20 @@ inline std::string_view effective(std::string_view scopeView) noexcept { return 
 // names separated by ',', ';' or white space; an empty list (or one with no valid name) means Game only. Invalid
 // tokens are ignored. Names compare case-sensitively.
 LIBERA_RUNTIME_CORE_API bool cameraDraws(std::string_view scopeView, std::string_view cameraViews) noexcept;
+
+// #593: the same rule with the numbers of shared names (LbSharedName.h), for the frames.
+// The Render View of a scope: empty reads Game. "No name" when the name is refused: no camera draws the scope.
+inline auto scopeName(std::string_view scopeView) noexcept -> NameId { return sharedName(effective(scopeView)); }
+// The valid names of a camera's view list. A refused name stays in it as "no name", so a camera that names only such a view does
+// not draw Game, as one without a name does.
+LIBERA_RUNTIME_CORE_API std::vector<NameId> cameraNames(std::string_view cameraViews);
+inline bool cameraDraws(NameId scope, SharedNames camera) noexcept
+{
+    if (camera.count == 0) return scope == NameId{kLbGame};
+    for (auto i = std::size_t{}; scope && i < camera.count; ++i)
+        if (camera.data[i] == scope) return true;
+    return false;
+}
 
 // How camera-facing parts face a stereo pair's two eye views.
 enum class StereoFacing : std::uint8_t {

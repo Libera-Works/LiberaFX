@@ -3,6 +3,7 @@
 #include "liberafx/LiberaFX.h"
 
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -102,6 +103,14 @@ void views()
     require(libera_render_view_camera_draws("Game", 4, "Minimap", 7, &draws) == LIBERA_OK && draws == 0);
     require(libera_render_view_camera_draws("Minimap", 7, "Game; Minimap", 13, &draws) == LIBERA_OK && draws == 1);
     require(libera_render_view_camera_draws("", 0, "a-b !", 5, &draws) == LIBERA_OK && draws == 1);
+
+    // #593: the same list as numbers.
+    std::uint64_t names[2]{};
+    auto count = 0u;
+    require(libera_render_view_camera_names("Game; Minimap", 13, names, 2, &count) == LIBERA_OK && count == 2 &&
+            names[0] == libera_shared_name("Game", 4) && names[1] == libera_shared_name("Minimap", 7));
+    require(libera_render_view_camera_names("Game; Minimap", 13, names, 1, &count) == LIBERA_INSUFFICIENT_WORK && count == 2);
+    require(libera_render_view_camera_names(nullptr, 0, names, 2, &count) == LIBERA_OK && count == 1 && names[0] == libera_name_id("Game", 4));
 
     // Two eyes 6 cm apart looking down +Z: the centre sits between them.
     double left[16]{1, 0, 0, -0.03, 0, 1, 0, 1.7, 0, 0, 1, 0, 0, 0, 0, 1};

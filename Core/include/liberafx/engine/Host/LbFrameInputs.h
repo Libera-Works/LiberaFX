@@ -10,6 +10,7 @@
 
 #include "liberafx/engine/Host/LbRuntimeResult.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
+#include "liberafx/engine/Math/LbSharedName.h"
 
 #include <array>
 #include <cstdint>
@@ -26,6 +27,7 @@ namespace liberafx::host {
 using HostTransform = std::array<double, 16>;
 
 inline constexpr const char* kLbGameView = "Game";
+inline constexpr auto kLbGameViewId = NameId{kLbGameView}; // LbSharedName.cpp registers it before any other name (#593)
 // The Core contract for QueueRejected (LiberaFX.h): drain events and advance again at the same time.
 inline constexpr int kLbQueueRejectedRetries = 16;
 
@@ -61,6 +63,7 @@ struct FrameInputPorts final {
     Result camerasResult = Result::Ok; // InvalidBinary: a reserved port has the wrong kind or width
     Result result = Result::Ok;        // the same with the discontinuity ports
     std::vector<std::string> views;    // Game first
+    std::vector<NameId> viewIds;       // the shared names of views (#593)
     std::vector<CameraPort> cameras;
     std::uint32_t flag = kLbNoPort;
     std::uint32_t kind = kLbNoPort;
@@ -91,7 +94,9 @@ public:
     void beginFrame();
     // Give the Game view in every frame in which needsGameCamera says so, even when cameraViews does not list it: its cuts are
     // owner discontinuities. A view not set this frame reads as no camera.
-    void setCamera(std::string_view view, const CameraSample& sample);
+    // #593: `view` is a shared name (LbSharedName.h); the call by text registers it, with a lock.
+    void setCamera(NameId view, const CameraSample& sample);
+    void setCamera(const char* view, const CameraSample& sample);
     // The owner's world transform (scale kept) and the identity of what it is attached to (0: nothing).
     void setOwner(const HostTransform& transform, std::uint64_t parentIdentity);
     // The game reported a discontinuity (kind >= 0; negative values are clamped to 0): the owner jumped from where
@@ -107,13 +112,13 @@ public:
     auto publish(SpawnableHost& host) -> Result;
 
     // What this frame decided (for adapters that mirror it, and tests).
-    auto cut(std::string_view view) const noexcept -> bool;
+    auto cut(NameId view) const noexcept -> bool;
     auto discontinuityPublished() const noexcept -> bool { return frameDiscontinuity_; }
     auto discontinuityKind() const noexcept -> std::int32_t { return report_.kind; }
 
 private:
     struct View final {
-        std::string name;
+        NameId name;
         CameraSample sample;
         bool sampled = false;     // set this frame
         bool hasLast = false;
@@ -127,7 +132,7 @@ private:
     };
     void decide(double unitsPerMetre);
     void queue(const HostTransform& previous, const HostTransform& next, std::int32_t kind);
-    auto view(std::string_view name) -> View&;
+    auto view(NameId name) -> View&;
 
     std::vector<View> views_;
     HostTransform owner_{};

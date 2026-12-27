@@ -996,6 +996,6 @@ void ULiberaSpawnableComponent::SetCameraView(const FString& View, UCameraCompon
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     // #94 named views: "Game" follows the player's camera; every other name is set here.
     if (View.IsEmpty()) return;
-    if (IsValid(Camera)) CameraViews.Add(View, Camera);
-    else CameraViews.Remove(View);
+    if (IsValid(Camera)) CameraViews.Add(FName(*View), Camera);
+    else CameraViews.Remove(FName(*View));
 }

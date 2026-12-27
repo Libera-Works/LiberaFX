@@ -800,19 +800,20 @@ Result LiberaFxEffect::updateCurrentCamera(SpawnableHost& host) const
     frameInputs_.settings.cameraCutDiscontinuity = detectCameraCut_;
     const auto& ports = host.frameInputPorts(); // #394: most effects read no camera
     if (ports.camerasResult != Result::Ok) return ports.camerasResult;
-    if (host::FrameInputs::needsGameCamera(host)) frameInputs_.setCamera(host::kLbGameView, cameraSample(gameCamera()));
-    for (const auto& view : ports.views) {
-        if (view == host::kLbGameView) continue;
+    if (host::FrameInputs::needsGameCamera(host)) frameInputs_.setCamera(host::kLbGameViewId, cameraSample(gameCamera()));
+    for (auto index = std::size_t{}; index < ports.viewIds.size(); ++index) {
+        const auto view = ports.viewIds[index];
+        if (view == host::kLbGameViewId) continue;
         auto* viewCamera = static_cast<Camera3D*>(nullptr);
         if (const auto found = cameraViews_.find(view); found != cameraViews_.end()) {
-            viewCamera = godot::Object::cast_to<Camera3D>(get_node_or_null(found->second));
+            viewCamera = godot::Object::cast_to<Camera3D>(get_node_or_null(found->second.camera));
         }
-        else viewCamera = LiberaFxViewPlace::cameraOf(String::utf8(view.c_str()), *this); // #125
+        else viewCamera = LiberaFxViewPlace::cameraOf(String::utf8(ports.views[index].c_str()), *this); // #125
         frameInputs_.setCamera(view, cameraSample(viewCamera));
     }
     // #128: a camera an effect maps to a view draws that view (its cull mask gets the view's layer).
-    for (const auto& [view, path] : cameraViews_)
-        render_views::map(String::utf8(view.c_str()), godot::Object::cast_to<Camera3D>(get_node_or_null(path)));
+    for (const auto& [id, view] : cameraViews_)
+        render_views::map(view.name, godot::Object::cast_to<Camera3D>(get_node_or_null(view.camera)));
     followBones();
     frameInputs_.setOwner(hostTransform(ownerHostTransform()), ownerParentIdentity());
     auto result = frameInputs_.publish(host);
@@ -885,10 +886,10 @@ void LiberaFxEffect::set_runtime_profile(const String& path)
 
 void LiberaFxEffect::set_camera_view(const String& view, const NodePath& camera)
 {
-    const auto name = std::string(view.utf8().get_data());
-    if (name.empty()) return;
+    const auto name = sharedName(view.utf8().get_data());
+    if (!name) return;
     if (camera.is_empty()) cameraViews_.erase(name);
-    else cameraViews_[name] = camera;
+    else cameraViews_[name] = {view, camera};
 }
 
 } // namespace liberafx::godot_adapter

@@ -17,6 +17,7 @@
 
 #include "liberafx/engine/Renderer/LbRenderViews.h"
 #include <string_view>
+#include <vector>
 
 DEFINE_LOG_CATEGORY_STATIC(LogLiberaRenderViews, Log, All);
 
@@ -36,6 +37,7 @@ struct FViewUse
     uint64 FirstFrame = 0;
     uint64 LastDrawnFrame = 0;
     bool bReported = false;
+    liberafx::NameId Name; // the shared name (#593)
 };
 
 TMap<FName, FViewUse>& Uses()
@@ -44,10 +46,14 @@ TMap<FName, FViewUse>& Uses()
     return uses;
 }
 
-void Append(FString& list, FName name)
+// The shared names in the text of a tag, read once for each tag (#593): with upper and lower case, which == of FName ignores.
+const std::vector<liberafx::NameId>& SharedNamesOf(FName tag)
 {
-    if (!list.IsEmpty()) list += TEXT(",");
-    list += name.ToString();
+    static TMap<TPair<FNameEntryId, int32>, std::vector<liberafx::NameId>> known;
+    const auto key = TPair<FNameEntryId, int32>(tag.GetDisplayIndex(), tag.GetNumber());
+    if (const auto* names = known.Find(key)) return *names;
+    const auto text = FTCHARToUTF8(*tag.ToString());
+    return known.Add(key, liberafx::render_views::cameraNames(std::string_view(text.Get(), text.Length())));
 }
 
 // The render target a scene capture renders into (the view family's RenderTarget when it captures), or null.
@@ -152,34 +158,38 @@ void ULiberaRenderViewsComponent::OnUnregister()
     Super::OnUnregister();
 }
 
-FString LiberaRenderViewSetup::NamesOf(const UWorld* world, const FSceneView& view)
+TArray<FName> LiberaRenderViewSetup::NamesOf(const UWorld* world, const FSceneView& view)
 {
-    auto list = FString{};
+    auto list = TArray<FName>{};
     const AActor* actor = nullptr;
     if (const auto* tag = TagOf(world, view, actor))
-        for (const auto& name : tag->Views) Append(list, name);
+        list = tag->Views;
     if (!actor) return list;
     // Cameras an effect maps to a view draw that view.
     for (TObjectIterator<ULiberaSpawnableComponent> it; it; ++it)
     {
         if (it->GetWorld() != world || !it->IsRegistered()) continue;
         for (const auto& [name, camera] : it->CameraViews)
-            if (camera && camera->GetOwner() == actor) Append(list, FName(*name));
+            if (camera && camera->GetOwner() == actor) list.Add(name);
     }
     return list;
 }
 
 void LiberaRenderViewSetup::Apply(const UWorld* world, FSceneView& view)
 {
-    const auto names = FTCHARToUTF8(*NamesOf(world, view));
-    const auto cameraViews = std::string_view(names.Get(), names.Length());
+    auto cameraViews = TArray<liberafx::NameId, TInlineAllocator<8>>{};
+    for (const auto tag : NamesOf(world, view))
+        for (const auto name : SharedNamesOf(tag)) cameraViews.Add(name);
     const auto frame = GFrameCounter;
     LiberaRenderViews::ForEachToken([&](FName name, FPrimitiveComponentId token)
     {
-        const auto scope = FTCHARToUTF8(*name.ToString());
         auto& use = Uses().FindOrAdd(name);
-        if (use.FirstFrame == 0) use.FirstFrame = frame;
-        if (liberafx::render_views::cameraDraws(std::string_view(scope.Get(), scope.Length()), cameraViews))
+        if (use.FirstFrame == 0)
+        {
+            use.FirstFrame = frame;
+            use.Name = liberafx::render_views::scopeName(TCHAR_TO_UTF8(*name.ToString()));
+        }
+        if (liberafx::render_views::cameraDraws(use.Name, {cameraViews.GetData(), static_cast<std::size_t>(cameraViews.Num())}))
         {
             use.LastDrawnFrame = frame;
             use.bReported = false;

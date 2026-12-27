@@ -33,6 +33,22 @@ void reject(double v[3], const double unit[3]) noexcept
     for (auto i = 0; i < 3; ++i) v[i] -= d * unit[i];
 }
 
+// Calls each(name) for the valid names of a camera's list until it says true. Whether it did.
+template <class Each> bool anyName(std::string_view cameraViews, Each&& each)
+{
+    auto start = std::size_t{};
+    while (start < cameraViews.size())
+    {
+        while (start < cameraViews.size() && separator(cameraViews[start])) ++start;
+        auto end = start;
+        while (end < cameraViews.size() && !separator(cameraViews[end])) ++end;
+        const auto name = cameraViews.substr(start, end - start);
+        if (validName(name) && each(name)) return true;
+        start = end;
+    }
+    return false;
+}
+
 } // namespace render_views_detail
 using namespace render_views_detail;
 
@@ -48,21 +64,20 @@ bool cameraDraws(std::string_view scopeView, std::string_view cameraViews) noexc
 {
     const auto wanted = effective(scopeView);
     auto anyValid = false;
-    std::size_t start = 0;
-    while (start < cameraViews.size())
-    {
-        while (start < cameraViews.size() && separator(cameraViews[start])) ++start;
-        auto end = start;
-        while (end < cameraViews.size() && !separator(cameraViews[end])) ++end;
-        const auto token = cameraViews.substr(start, end - start);
-        if (validName(token))
-        {
-            anyValid = true;
-            if (token == wanted) return true;
-        }
-        start = end;
-    }
-    return !anyValid && wanted == kLbGame;
+    return anyName(cameraViews, [&](std::string_view name) {
+        anyValid = true;
+        return name == wanted;
+    }) || (!anyValid && wanted == kLbGame);
+}
+
+std::vector<NameId> cameraNames(std::string_view cameraViews)
+{
+    auto names = std::vector<NameId>{};
+    anyName(cameraViews, [&](std::string_view name) {
+        names.push_back(sharedName(name));
+        return false;
+    });
+    return names;
 }
 
 Result stereoCentre(const double left[16], const double right[16], double out[16]) noexcept

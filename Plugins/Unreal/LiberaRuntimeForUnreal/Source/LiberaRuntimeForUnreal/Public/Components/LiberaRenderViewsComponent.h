@@ -37,8 +37,8 @@ namespace LiberaRenderViewSetup
     whose Render View the view's camera does not draw (LiberaRenderViewTokens.h), and logs once a Render View that no
     view of World drew for several seconds. */
 LIBERARUNTIMEFORUNREAL_API void Apply(const UWorld* World, FSceneView& View);
-/** The view names the view's camera draws, comma separated (empty = Game only). */
-LIBERARUNTIMEFORUNREAL_API FString NamesOf(const UWorld* World, const FSceneView& View);
+/** The view names the view's camera draws (empty = Game only). */
+LIBERARUNTIMEFORUNREAL_API TArray<FName> NamesOf(const UWorld* World, const FSceneView& View);
 /** A component that looks through View for scopes that draw View (not Game): a camera or scene capture of an actor
     tagged with it, else null. Used as the evaluation camera of such scopes. */
 LIBERARUNTIMEFORUNREAL_API USceneComponent* TaggedCamera(const UWorld* World, FName View);

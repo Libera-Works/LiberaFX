@@ -442,6 +442,11 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_view_valid_nam
    ignored) draws a scope whose Render View is scopeView (empty = Game). */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_view_camera_draws(const char* scopeView,
     uint64_t scopeViewLength, const char* cameraViews, uint64_t cameraViewsLength, uint32_t* outDraws);
+/* #593: the views that a camera draws, as numbers of shared names (libera_shared_name), for a camera whose view list changed:
+   Game alone when the list has no valid name. A scope is drawn when the number of its Render View (that of "Game" when it is
+   empty) is not 0 and is in the list. *count: how many; LIBERA_INSUFFICIENT_WORK with *count set when capacity is too small. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_view_camera_names(const char* cameraViews,
+    uint64_t cameraViewsLength, uint64_t* names, uint32_t capacity, uint32_t* count);
 /* The shared centre of a stereo pair's two Render View matrices (row-major, column vectors; columns Right, Up,
    Forward, Position): average position, normalized summed forward, orthonormal up / right. INVALID_ARGUMENT for
    opposite forwards, NON_FINITE for non-finite input. */

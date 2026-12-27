@@ -77,14 +77,21 @@ LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_set_camera(
 {
     if (!inputs) return LIBERA_INVALID_HANDLE;
     auto name = std::string_view{};
-    if (!sample || sample->structSize < sizeof(LiberaCameraSample) || !viewName(view, viewLength, name))
-        return LIBERA_INVALID_ARGUMENT;
+    if (!viewName(view, viewLength, name)) return LIBERA_INVALID_ARGUMENT;
+    return libera_frame_inputs_set_camera_by_id(inputs, liberafx::sharedName(name).value, sample);
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_set_camera_by_id(
+    LiberaFrameInputsHandle inputs, uint64_t view, const LiberaCameraSample* sample)
+{
+    if (!inputs) return LIBERA_INVALID_HANDLE;
+    if (!sample || sample->structSize < sizeof(LiberaCameraSample)) return LIBERA_INVALID_ARGUMENT;
     auto value = liberafx::host::CameraSample{};
     value.valid = sample->valid != 0;
     value.engineCut = sample->engineCut != 0;
     std::copy(sample->transform, sample->transform + 16, value.transform.begin());
     std::copy(sample->projection, sample->projection + 4, value.projection.begin());
-    inputs->inputs.setCamera(name, value);
+    inputs->inputs.setCamera(liberafx::NameId::of(view), value);
     return LIBERA_OK;
 }
 
@@ -181,7 +188,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_state(LiberaFrameInputsHand
     if (!inputs) return LIBERA_INVALID_HANDLE;
     auto name = std::string_view{};
     if (!viewName(view, viewLength, name)) return LIBERA_INVALID_ARGUMENT;
-    if (cut) *cut = inputs->inputs.cut(name) ? 1u : 0u;
+    if (cut) *cut = inputs->inputs.cut(liberafx::NameId{name}) ? 1u : 0u;
     if (discontinuity) *discontinuity = inputs->inputs.discontinuityPublished() ? 1u : 0u;
     if (discontinuityKind) *discontinuityKind = inputs->inputs.discontinuityKind();
     return LIBERA_OK;

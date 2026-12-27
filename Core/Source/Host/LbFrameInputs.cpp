@@ -96,6 +96,7 @@ auto FrameInputPorts::of(const SpawnablePackage& package) -> FrameInputPorts
     for (auto index = std::size_t{}; index < found.cameras.size(); ++index)
         found.cameras[index].view = static_cast<std::uint32_t>(
             std::find(found.views.begin(), found.views.end(), portViews[index]) - found.views.begin());
+    for (const auto& name : found.views) found.viewIds.push_back(sharedName(name));
     return found;
 }
 
@@ -110,7 +111,7 @@ auto FrameInputs::cameraViews(const SpawnableHost& host, std::vector<std::string
 auto FrameInputs::needsGameCamera(const SpawnableHost& host) -> bool
 {
     const auto& ports = host.frameInputPorts();
-    return (!ports.views.empty() && ports.views.front() == kLbGameView) || ports.flag != FrameInputPorts::kLbNoPort || ports.kind != FrameInputPorts::kLbNoPort ||
+    return (!ports.viewIds.empty() && ports.viewIds.front() == kLbGameViewId) || ports.flag != FrameInputPorts::kLbNoPort || ports.kind != FrameInputPorts::kLbNoPort ||
         ports.previous != FrameInputPorts::kLbNoPort || ports.next != FrameInputPorts::kLbNoPort;
 }
 
@@ -135,16 +136,22 @@ void FrameInputs::beginFrame()
     }
 }
 
-auto FrameInputs::view(std::string_view name) -> View&
+auto FrameInputs::view(NameId name) -> View&
 {
     for (auto& entry : views_)
         if (entry.name == name) return entry;
-    views_.push_back(View{std::string(name)});
+    views_.push_back(View{name});
     return views_.back();
 }
 
-void FrameInputs::setCamera(std::string_view name, const CameraSample& sample)
+void FrameInputs::setCamera(const char* name, const CameraSample& sample)
 {
+    if (name) setCamera(sharedName(name), sample);
+}
+
+void FrameInputs::setCamera(NameId name, const CameraSample& sample)
+{
+    if (!name) return; // a refused name is no view
     auto& entry = view(name);
     entry.sample = sample;
     entry.sampled = true;
@@ -168,7 +175,7 @@ void FrameInputs::reportDiscontinuity(const HostTransform& previous, const HostT
     queue(previous, next, std::max<std::int32_t>(0, kind));
 }
 
-auto FrameInputs::cut(std::string_view name) const noexcept -> bool
+auto FrameInputs::cut(NameId name) const noexcept -> bool
 {
     for (const auto& entry : views_)
         if (entry.name == name) return entry.cut;
@@ -212,7 +219,7 @@ void FrameInputs::decide(double unitsPerMetre)
         entry.cut = valid && (entry.sample.engineCut ||
             (settings.cameraCutDistance > 0 && entry.hasLast &&
                 distance(entry.sample.transform, entry.last) / unitsPerMetre > settings.cameraCutDistance));
-        if (entry.cut && entry.hasLast && settings.cameraCutDiscontinuity && entry.name == kLbGameView && primed_)
+        if (entry.cut && entry.hasLast && settings.cameraCutDiscontinuity && entry.name == kLbGameViewId && primed_)
             queue(entry.last, entry.sample.transform, static_cast<std::int32_t>(DiscontinuityKind::CameraCut));
         entry.hasLast = valid;
         if (valid) entry.last = entry.sample.transform;
@@ -237,7 +244,7 @@ auto FrameInputs::publish(SpawnableHost& host) -> Result
     {
         const View* entry = nullptr;
         for (const auto& candidate : views_)
-            if (candidate.sampled && candidate.name == ports.views[port.view]) entry = &candidate;
+            if (candidate.sampled && candidate.name == ports.viewIds[port.view]) entry = &candidate;
         const auto valid = entry && entry->sample.valid;
         auto result = Result::Ok;
         if (port.value == FrameInputPorts::CameraValue::Matrix)

@@ -66,7 +66,8 @@ refuse two of them with one number. `sharedName(text)` (`LbSharedName.h`, C: `li
 | --- | --- |
 | Tags of World Fields | `TagList` holds the number of each tag and of the tags that it lies under (`Wind.Gust` is also `Wind`), so a match is a search for a number. A shape, a query, GPU points and a fluid can be given by the numbers of their tags; while these stay the same, nothing is registered again. |
 | Point Sets: Shared Points and their attributes, slots of splines, points and bones, asset identities of meshes | `PointSetKey` is a name and what kind of set it has. An effect registers its names when its package is loaded. `SpawnableHost` and `EffectWorld` take the number in each call that is for every frame. |
+| Render Views and the views of cameras | `render_views::cameraNames` reads the view list of a camera once, when it changed; `cameraDraws` then looks for the number of a scope's view in it. `FrameInputs` has the cameras by number. A camera that names only a refused view draws nothing, not Game. |
 
 `Alive` and `Game` are registered with the list itself, so no other text can have their numbers.
 
-Not built yet: Render Views.
+Not built yet: the Render Views of Godot and Unity in their own draws. A camera's view list is already read to numbers in Core.

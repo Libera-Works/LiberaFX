@@ -49,7 +49,9 @@ int main(int argc, char** argv)
         sample.projection[1] = 1;
         sample.projection[2] = 1;
         require(libera_frame_inputs_begin_frame(inputs) == LIBERA_OK);
-        require(libera_frame_inputs_set_camera(inputs, nullptr, 0, &sample) == LIBERA_OK);
+        // #593: by text and by number it is the same view.
+        require((cameraX == 0 ? libera_frame_inputs_set_camera(inputs, nullptr, 0, &sample)
+                              : libera_frame_inputs_set_camera_by_id(inputs, libera_shared_name("Game", 4), &sample)) == LIBERA_OK);
         require(libera_frame_inputs_set_owner(inputs, owner, 1) == LIBERA_OK);
         require(libera_frame_inputs_publish(inputs, host) == LIBERA_OK);
     };

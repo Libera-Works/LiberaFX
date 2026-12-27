@@ -87,6 +87,8 @@ liberafx::Result ULiberaSpawnableComponent::PublishFrameInputs(liberafx::Spawnab
     {
         inputs.reset();
         FrameInputsHostGeneration = HostGeneration;
+        PackageViews.Reset();
+        for (const auto& name : host.frameInputPorts().views) PackageViews.Add(FName(UTF8_TO_TCHAR(name.c_str())));
     }
     inputs.settings.cameraCutDistance = CameraCutDistance;
     inputs.settings.teleportDistance = TeleportDistance;
@@ -98,14 +100,13 @@ liberafx::Result ULiberaSpawnableComponent::PublishFrameInputs(liberafx::Spawnab
         const auto& ports = host.frameInputPorts(); // #394: most effects read no camera
         if (ports.camerasResult != liberafx::Result::Ok) return ports.camerasResult;
         if (liberafx::host::FrameInputs::needsGameCamera(host))
-            inputs.setCamera(liberafx::host::kLbGameView, ToCoreCameraSample(SampleLiberaGameView(*this)));
-        for (const auto& name : ports.views)
+            inputs.setCamera(liberafx::host::kLbGameViewId, ToCoreCameraSample(SampleLiberaGameView(*this)));
+        for (auto index = std::size_t{}; index < ports.viewIds.size(); ++index)
         {
-            if (name == liberafx::host::kLbGameView) continue;
-            const auto view = FString(UTF8_TO_TCHAR(name.c_str()));
+            if (ports.viewIds[index] == liberafx::host::kLbGameViewId) continue;
             auto sample = FLiberaCameraViewSample{};
-            if (const auto* named = CameraViews.Find(view)) sample = SampleLiberaCameraComponent(named->Get());
-            inputs.setCamera(name, ToCoreCameraSample(sample));
+            if (const auto* named = CameraViews.Find(PackageViews[static_cast<int32>(index)])) sample = SampleLiberaCameraComponent(named->Get());
+            inputs.setCamera(ports.viewIds[index], ToCoreCameraSample(sample));
         }
     }
     // Owner Matrix: the owning actor's transform (#92). It is the only way an effect follows its actor; nothing

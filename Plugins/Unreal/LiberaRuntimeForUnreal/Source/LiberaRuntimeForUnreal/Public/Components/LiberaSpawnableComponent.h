@@ -430,7 +430,8 @@ public:
     void SetCameraView(const FString& View, UCameraComponent* Camera);
 
     UPROPERTY(Transient)
-    TMap<FString, TObjectPtr<UCameraComponent>> CameraViews;
+    TMap<FName, TObjectPtr<UCameraComponent>> CameraViews;
+    TArray<FName> PackageViews; // #593: the views whose cameras the package reads, once a host (PublishFrameInputs)
 
     /** #128 Owner Discontinuity: the owner's root got another attach parent or socket since the last frame -> Kind -1. */
     UPROPERTY(EditAnywhere, Category = "Libera|Owner Discontinuity")
