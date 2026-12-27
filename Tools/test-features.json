@@ -6034,7 +6034,9 @@
         "Plugins/Godot/Tests/package_preview_smoke.gd",
         "Plugins/Godot/Tests/godot_wss_editor_send_smoke.gd",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaPreviewMotionTests.cpp",
-        "Plugins/Godot/src/Live/LiberaFxGodotPreviewDiscovery.*",
+        "Plugins/Godot/src/Live/LiberaFxGodotPreviewConnection.*",
+        "Plugins/Godot/Tests/live_preview_trust_smoke.gd",
+        "Plugins/Godot/Tests/liberafx_test_preview_link.gd",
         "Plugins/Godot/Tests/liberafx_editor_preview_test.gd",
         "Tests/GodotEditorPreviewTests.cs",
         "Plugins/Unity/Editor/Tests/Live/LiberaFxPreviewDiscoveryVerification.cs",
@@ -6057,7 +6059,7 @@
           "Libera.Runtime.EditorConnection.PreviewWarmup",
           "Libera.Runtime.EditorTransport.Validation"
         ],
-        "godot": ["preview_pictures_smoke", "package_preview_smoke", "godot_wss_editor_send_smoke", "godot_editor_preview"],
+        "godot": ["preview_pictures_smoke", "package_preview_smoke", "live_preview_trust_smoke", "godot_wss_editor_send_smoke", "godot_editor_preview"],
         "unity": ["LiberaFx.Unity.Editor.LiberaFxWssPreviewVerification.Run", "LiberaFx.Unity.Editor.LiberaFxPreviewDiscoveryVerification.Run", "LiberaFx.Unity.Editor.LiberaFxScenePreviewVerification.Run"]
       },
       "smoke": {

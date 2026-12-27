@@ -382,8 +382,12 @@ func connect_desktop(invitation_json: String, public_pem: String) -> Error:
 Pass the current invitation and certificate through your temporary local
 connection UI/in-memory caller. Do not hardcode the invitation or persist it in
 the scene. Check the returned error and connect `preview_error` /
-`frame_rejected` for diagnostics. Keep `liberafx_package_preview.gd` beside the
+`frame_rejected` for diagnostics. Keep the other `liberafx_*.gd` files beside the
 connection script; the copy-ready folder does this already.
+
+A lost connection is tried again up to five times, with pauses from 1 to 16 seconds,
+always to the same editor and with all checks again. `connection_closed` comes when that
+is over. After Disconnect nothing connects by itself.
 
 After connecting, author/play in LIBERA FX and inspect the Godot viewport.
 Do not separately play, stop or advance the dedicated player while attached.

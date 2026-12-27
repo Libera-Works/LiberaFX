@@ -1,10 +1,8 @@
 extends RefCounted
-## Protocol-3 package receiver. The supplied player is exclusively reserved for preview.
+## What the live preview shows (#574): one player, reserved for it, and its copies. What the editor sends comes in through
+## liberafx_live_preview.gd, checked and in order by Core's live preview library.
 
 const ResourceAdapter := preload("liberafx_resource_adapter.gd")
-const HEADER_BYTES := 48
-const MAX_SIGNAL_BYTES := 65536
-const MAX_SIGNAL_REQUESTS := 32
 const STEP := 1.0 / 60.0
 const STEPS_PER_FRAME := 60
 const MAX_CATCHUP_MS := 8.0
@@ -12,8 +10,6 @@ const IDENTITY := [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0
 
 var _player: Node
 var _generation: int = -1
-var _sequence: int = -1
-var _signal_sequence: int = -1
 var _has_program := false
 var _package := PackedByteArray()
 var _time := 0.0
@@ -65,8 +61,6 @@ func close() -> void:
 	_player = null
 	_package = PackedByteArray()
 	_generation = -1
-	_sequence = -1
-	_signal_sequence = -1
 	_has_program = false
 	_time = 0.0
 	_target = 0.0
@@ -92,116 +86,32 @@ func _owns_player() -> bool:
 			and int(_player.call("get_playback_generation")) == _generation
 
 
-func _is_uuid(text: String) -> bool:
-	if text.length() != 36:
-		return false
-	for index in range(text.length()):
-		var character := text.substr(index, 1).to_lower()
-		if index in [8, 13, 18, 23]:
-			if character != "-":
-				return false
-		elif character not in "0123456789abcdef":
-			return false
-	return true
-
-
-func _parse_nonnegative_i64(text: String) -> int:
-	if text.is_empty() or text.length() > 19 or (text.length() > 1 and text.begins_with("0")):
-		return -1
-	for index in range(text.length()):
-		if text.substr(index, 1) not in "0123456789":
-			return -1
-	if text.length() == 19 and text > "9223372036854775807":
-		return -1
-	return text.to_int()
-
-
-## #263: the "statistics" message for the editor: the nonzero counters of the previewed effect (summed over the
-## player and its copies, cumulative) and the per-frame limit of valued signal firings; "" when nothing plays.
-## {"type":"statistics","programSequence":N,"counters":{id:u64},"limits":{"signalValuesPerFrame":u32}}
-## #376: with "groups":[{"id":uuid,"name":text,"rejected":u64,"limit":u64,"memory":bool}] while a Spawnable Group has
-## left new instances out.
-## #413: with "boxes":[{"node":uuid,"renderer":text,"camera":bool,"min":[x,y,z],"max":[x,y,z],"nearMin":[x,y,z],"nearMax":[x,y,z]}],
-## at most 64, once GPU sprites, models or ribbons were drawn: where, in metres in the space of the renderer's Bounds, since this
-## program came (LiberaFxEffect._get_draw_boxes). A copy of the player has entries of its own.
-## #445, #352: with "effects":[report], one for the player and each copy, once one stopped with an error or sent an Output Signal
-## (LiberaFxEffect._get_preview_report).
-func statistics_message(program_sequence: int) -> String:
-	var counters := {}
+## What the player and its copies report, for the editor (LiberaPreviewConnection reads it): their counters and Spawnable Group
+## limits (#263, #376), where their GPU renderers drew (#413) and their preview reports (#445, #352).
+func statistics() -> Dictionary:
+	var counters := []
+	var groups := []
+	var boxes := []
+	var reports := PackedStringArray()
 	var limit := 0
-	var groups := {}
-	var read := false
-	var players: Array[Node] = [_player]
-	players.append_array(_copies)
-	for player in players:
+	for player: Node in [_player] + _copies:
 		if not is_instance_valid(player):
 			continue
-		var statistics: Dictionary = player.call("get_statistics")
-		if statistics.is_empty():
-			continue
-		read = true
-		limit = maxi(limit, int(statistics.get("signal_values_per_frame", 0)))
-		var effect_counters: Dictionary = statistics.get("counters", {})
-		for id in effect_counters:
-			counters[id] = int(counters.get(id, 0)) + int(effect_counters[id]["value"])
-		for group: Dictionary in statistics.get("group_limits", []):
-			var key := "%s %s" % [group["id"], group["memory"]]
-			if groups.has(key):
-				groups[key]["rejected"] += group["rejected"]
-			elif groups.size() < 32:
-				groups[key] = group
-	var boxes := _boxes(players)
-	var effects := _reports(players)
-	if not read and boxes.is_empty() and effects.is_empty():
-		return ""
-	var ids := counters.keys()
-	ids.sort()
-	var parts := PackedStringArray()
-	for id in ids:
-		if int(counters[id]) != 0:
-			parts.append("\"%s\":%d" % [id, int(counters[id])])
-	var group_parts := PackedStringArray()
-	for group: Dictionary in groups.values():
-		group_parts.append("{\"id\":\"%s\",\"name\":%s,\"rejected\":%d,\"limit\":%d,\"memory\":%s}" % [
-				group["id"], JSON.stringify(group["name"]), group["rejected"], group["limit"], str(group["memory"])])
-	return "{\"type\":\"statistics\",\"programSequence\":%d,\"counters\":{%s},\"limits\":{\"signalValuesPerFrame\":%d}%s}" % [
-			program_sequence, ",".join(parts), limit,
-			("" if group_parts.is_empty() else ",\"groups\":[%s]" % ",".join(group_parts)) +
-			("" if boxes.is_empty() else ",\"boxes\":%s" % JSON.stringify(boxes)) +
-			("" if effects.is_empty() else ",\"effects\":[%s]" % ",".join(effects))]
-
-
-func _reports(players: Array[Node]) -> PackedStringArray:
-	var out := PackedStringArray()
-	for player in players:
-		if not is_instance_valid(player) or not player.has_method("_get_preview_report") or out.size() == 64:
-			continue
-		var report := str(player.call("_get_preview_report"))
-		if not report.is_empty() and report != '{"signals":[]}':
-			out.append(report)
-	return out
+		boxes.append_array(player.call("_get_draw_boxes"))
+		reports.append(str(player.call("_get_preview_report")))
+		var read: Dictionary = player.call("get_statistics")
+		if not read.is_empty():
+			counters.append(read["counters"])
+			groups.append_array(read["group_limits"])
+			limit = maxi(limit, int(read["signal_values_per_frame"]))
+	return {"playing": not counters.is_empty(), "signal_values_per_frame": limit, "counters": counters, "groups": groups,
+			"boxes": boxes, "reports": reports}
 
 
 # Measuring starts from nothing with every program, and goes on over its replays.
 func _measure(player: Node, measure: bool) -> void:
 	if is_instance_valid(player) and player.has_method("_set_measure_draw_boxes"):
 		player.call("_set_measure_draw_boxes", measure)
-
-
-func _boxes(players: Array[Node]) -> Array:
-	var out := []
-	for player in players:
-		if not is_instance_valid(player) or not player.has_method("_get_draw_boxes"):
-			continue
-		for box: Dictionary in player.call("_get_draw_boxes"):
-			if out.size() == 64:
-				return out
-			var item := {"node": box["node"], "renderer": box["renderer"], "camera": box["camera"]}
-			for corner: Array in [["min", "min"], ["max", "max"], ["nearMin", "near_min"], ["nearMax", "near_max"]]:
-				# Tenths of a millimetre: a message is sent when something changed.
-				item[corner[0]] = Array(box[corner[1]]).map(func(value: float) -> float: return snappedf(value, 0.0001))
-			out.append(item)
-	return out
 
 
 ## The preview copies (Random scatter), in instance order 1..N-1.
@@ -291,210 +201,129 @@ func _apply_quality() -> void:
 		_saved_quality = null
 
 
-func _fail(message: String, result: int = ERR_INVALID_DATA) -> Dictionary:
-	error = message
-	return {"result": result, "resync": false}
+## Replaces the effect and plays it to this time. "" when it did, else why it cannot.
+func accept_package(package: PackedByteArray, time: float) -> String:
+	error = _play(package)
+	if error.is_empty():
+		_set_target(time)
+	return error
 
 
-func consume(bytes: PackedByteArray) -> Dictionary:
-	if bytes.size() < HEADER_BYTES or bytes.slice(0, 4).get_string_from_ascii() != "LFXP" \
-			or bytes.decode_u16(4) != 1:
-		return _fail("Invalid preview frame.")
-	var kind := bytes.decode_u16(6)
-	var sequence := bytes.decode_u64(8)
-	var base := bytes.decode_u64(16)
-	var time := bytes.decode_double(24)
-	var rate := bytes.decode_double(32)
-	var flags := bytes.decode_u32(40)
-	var length := bytes.decode_u32(44)
-	if kind < 1 or kind > 5 or sequence < 0 or base < 0 or length != bytes.size() - HEADER_BYTES \
-			or not is_finite(time) or time < 0 \
-			or not is_finite(rate) or rate < 0 or (flags & ~3) != 0:
-		return _fail("Invalid or unsupported preview frame.")
-	if (kind == 1 and (base != 0 or length == 0)) \
-			or (kind == 2 and length != 0) \
-			or (kind == 3 and (base != 0 or length > 4096)) \
-			or (kind == 4 and (sequence != 0 or base != 0 or time != 0.0 or rate != 0.0 \
-					or flags != 0 or length == 0 or length > MAX_SIGNAL_BYTES)):
-		return _fail("Invalid preview frame payload.")
-	if kind == 4:
-		var control: Variant = JSON.parse_string(bytes.slice(HEADER_BYTES).get_string_from_utf8())
-		if control is Dictionary and control.get("type") == "preview_motion" and control.size() == 2:
-			var lanes: Variant = control.get("matrices")
-			if not lanes is Array or lanes.is_empty() or lanes.size() % 16 != 0 or lanes.size() > 16 * 64:
-				return _fail("Invalid preview motion matrices.")
-			for lane in lanes:
-				if not (lane is float or lane is int) or not is_finite(float(lane)) or abs(float(lane)) > 1000.0:
-					return _fail("Invalid preview motion matrices.")
-			var matrices: Array = []
-			for start in range(0, lanes.size(), 16):
-				var matrix: Array = []
-				for lane in range(16):
-					matrix.append(float(lanes[start + lane]))
-				if matrix[12] != 0.0 or matrix[13] != 0.0 or matrix[14] != 0.0 or matrix[15] != 1.0:
-					return _fail("Invalid preview motion matrices.")
-				matrices.append(matrix)
-			var recreate := matrices.size() != _matrices.size()
-			_matrices = matrices
-			if _has_program and _owns_player():
-				var result := _build_copies(ResourceAdapter.resolve_package_resources(_package)) if recreate \
-						else _place_instances()
-				if result != 0:
-					return _fail("Cannot move the preview effect.", result)
-			return {"result": 0, "resync": false}
-		if control is Dictionary and control.get("type") == "preview_quality" and control.size() == 2:
-			# #109 editor tier preview: -1 returns to the game's quality_tier_override.
-			var tier: Variant = control.get("tier")
-			if not (tier is float or tier is int) or float(tier) != floor(float(tier)) or int(tier) < -1 or int(tier) > 4:
-				return _fail("Invalid preview quality tier.")
-			# The editor sends the tier before a program, so the first spawns already see it.
-			_quality_tier = int(tier)
-			if _owns_player():
-				_apply_quality()
-			return {"result": 0, "resync": false}
-		if control is Dictionary and control.get("type") == "preview_lod_distance" and control.size() == 2:
-			# #146/#185 editor LOD preview: a fixed camera distance in metres for every camera, -1 = Auto.
-			var distance: Variant = control.get("distance")
-			if not (distance is float or distance is int) or is_nan(float(distance)) or is_inf(float(distance)) \
-					or (float(distance) < 0.0 and float(distance) != -1.0):
-				return _fail("Invalid preview LOD distance.")
-			_lod_distance = float(distance)
-			if _saved_lod_distance == null:
-				_saved_lod_distance = float(ClassDB.class_call_static("LiberaFxQuality", "get_lod_distance"))
-			ClassDB.class_call_static("LiberaFxQuality", "set_lod_distance",
-					_lod_distance if _lod_distance >= 0.0 else float(_saved_lod_distance))
-			return {"result": 0, "resync": false}
-		if control is Dictionary and control.get("type") == "preview_reset" and control.size() == 1:
-			_free_copies()
-			_matrices = [IDENTITY]
-			if _owns_player():
-				_player.call("stop")
-			_package = PackedByteArray()
-			_generation = -1
-			_sequence = -1
-			_signal_sequence = -1
-			_has_program = false
-			_time = 0.0
-			_target = 0.0
-			_frame_targets.clear()
-			_finished = false
-			_seeking = false
-			return {"result": 0, "resync": false, "reset": true}
-		return _consume_signals(bytes.slice(HEADER_BYTES))
-	if kind == 5:
-		if sequence <= 0 or sequence <= _sequence or not _has_program or not _owns_player():
-			return {"result": 0, "resync": sequence > 0 and sequence <= _sequence}
-		var delta: Variant = JSON.parse_string(bytes.slice(HEADER_BYTES).get_string_from_utf8())
-		if not delta is Dictionary or delta.get("type") != "parameter_delta" \
-				or typeof(delta.get("sequence")) != TYPE_INT or int(delta["sequence"]) != sequence:
-			return _fail("Parameter delta sequence does not match its preview frame.")
-		if int(_player.call("_apply_parameter_delta", bytes.slice(HEADER_BYTES))) != 0:
-			return {"result": 0, "resync": true}
-		for copy in _copies:
-			if int(copy.call("_apply_parameter_delta", bytes.slice(HEADER_BYTES))) != 0:
-				return {"result": 0, "resync": true}
-		for player: Node in [_player] + _copies:
-			_measure(player, true) # another value: what was drawn before no longer counts
-		# The dedicated preview player is paused between explicit editor ticks.
-		# Re-evaluate the current time and refresh render adapters without advancing.
-		if _advance(0.0) != 0:
-			return _fail("Godot could not refresh the paused parameter delta.", FAILED)
-		_sequence = sequence
-		return {"result": 0, "resync": false, "sequence": sequence}
-	if sequence < _sequence:
-		return {"result": 0, "resync": false}
-	if kind == 2 and (not _has_program or base != _sequence or sequence == _sequence):
-		return {"result": 0, "resync": true}
-	if kind == 3:
-		error = bytes.slice(HEADER_BYTES).get_string_from_utf8()
-		_sequence = sequence
-		return {"result": 0, "resync": false, "diagnostic": error}
-	if kind == 1:
-		var package := bytes.slice(HEADER_BYTES)
-		if package.size() < 24 or package.slice(0, 4).get_string_from_ascii() != "LFXP":
-			return _fail("Expected a compiled .lfxp package (LFXP signature).")
-		if _generation >= 0 and not _owns_player():
-			return _fail("Preview player was replaced externally.", ERR_BUSY)
-		if _generation < 0 and _player.call("is_playing"):
-			return _fail("Preview player is no longer idle.", ERR_BUSY)
-		# The package's res:// meshes, textures and materials: bindings change only on an idle player.
-		var resources := ResourceAdapter.resolve_package_resources(package)
-		if not resources.is_empty():
-			if _player.call("is_playing"):
-				_player.call("stop")
-			ResourceAdapter.bind_resources(_player, resources)
-		_apply_quality()
-		_measure(_player, true)
-		var result: int = _player.call("_play_package", package)
-		if result != 0:
-			return _fail("Godot rejected the preview package (result %d): %s" % [
-					result, str(_player.call("get_gpu_error"))], result)
-		_generation = int(_player.call("get_playback_generation"))
-		_player.set_process_internal(false)
-		_package = package
-		_time = 0.0
-		_frame_targets.clear()
-		_finished = false
-		_signal_sequence = -1
-		result = _build_copies(resources)
-		if result != 0:
-			return _fail("Initial package evaluation failed (result %d)." % result, result)
-		_has_program = true
-	_set_target(time)
-	_sequence = sequence
+func _play(package: PackedByteArray) -> String:
+	if package.size() < 24 or package.slice(0, 4).get_string_from_ascii() != "LFXP":
+		return "Expected a compiled .lfxp package (LFXP signature)."
+	if _generation >= 0 and not _owns_player():
+		return "Preview player was replaced externally."
+	if _generation < 0 and _player.call("is_playing"):
+		return "Preview player is no longer idle."
+	# The package's res:// meshes, textures and materials: bindings change only on an idle player.
+	var resources := ResourceAdapter.resolve_package_resources(package)
+	if not resources.is_empty():
+		if _player.call("is_playing"):
+			_player.call("stop")
+		ResourceAdapter.bind_resources(_player, resources)
+	_apply_quality()
+	_measure(_player, true)
+	var result: int = _player.call("_play_package", package)
+	if result != 0:
+		return "Godot rejected the preview package (result %d): %s" % [result, str(_player.call("get_gpu_error"))]
+	_generation = int(_player.call("get_playback_generation"))
+	_player.set_process_internal(false)
+	_package = package
+	_time = 0.0
+	_frame_targets.clear()
+	_finished = false
+	result = _build_copies(resources)
+	if result != 0:
+		return "Initial package evaluation failed (result %d)." % result
+	_has_program = true
+	return ""
+
+
+func set_time(time: float) -> void:
 	error = ""
-	return {"result": 0, "resync": false, "snapshot": kind == 1, "sequence": sequence}
+	_set_target(time)
 
 
-func _consume_signals(payload: PackedByteArray) -> Dictionary:
+## False when the whole package has to come instead.
+func apply_parameters(json: PackedByteArray) -> bool:
 	if not _has_program or not _owns_player():
-		return _fail("Editor Send arrived without an owned preview package.", ERR_BUSY)
-	var parsed: Variant = JSON.parse_string(payload.get_string_from_utf8())
-	if not parsed is Dictionary or parsed.size() != 5 \
-			or parsed.get("type") != "godot_preview_signals" \
-			or typeof(parsed.get("sequence")) != TYPE_STRING \
-			or typeof(parsed.get("timeSeconds")) not in [TYPE_INT, TYPE_FLOAT] \
-			or typeof(parsed.get("baseSequence")) != TYPE_STRING \
-			or not parsed.get("requests") is Array \
-			or parsed["requests"].is_empty() or parsed["requests"].size() > MAX_SIGNAL_REQUESTS:
-		return _fail("Invalid Editor Send request payload.")
-	var sequence := _parse_nonnegative_i64(parsed["sequence"])
-	var time: float = float(parsed["timeSeconds"])
-	var base := _parse_nonnegative_i64(parsed["baseSequence"])
-	if sequence < 0 or base < 0 or base > 9223372036854775807 - MAX_SIGNAL_REQUESTS:
-		return _fail("Invalid Editor Send request sequence.")
-	if sequence <= _sequence:
-		return {"result": 0, "resync": false}
-	if not is_finite(time) or time < 0:
-		return _fail("Invalid Editor Send request sequence.")
-	if _signal_sequence >= 0 and base != _signal_sequence:
-		return {"result": 0, "resync": true}
-	var requests: Array = parsed["requests"]
-	var expected := base
-	for request in requests:
-		if not request is Dictionary or typeof(request.get("sequence")) != TYPE_STRING \
-				or not request.has("nodeId") or typeof(request["nodeId"]) != TYPE_STRING \
-				or not _is_uuid(request["nodeId"]):
-			return _fail("Invalid Editor Send request entry.")
-		expected += 1
-		if _parse_nonnegative_i64(request["sequence"]) != expected:
-			return _fail("Editor Send request sequence is not contiguous.")
-	for request in requests:
-		var result: int = _player.call("_dispatch_signal", request["nodeId"])
+		return false
+	var players: Array[Node] = [_player]
+	players.append_array(_copies)
+	for player in players:
+		if int(player.call("_apply_parameter_delta", json)) != 0:
+			return false
+	for player in players:
+		_measure(player, true) # another value: what was drawn before no longer counts
+	# The player stands still between ticks: evaluated again at the time it is at.
+	return _advance(0.0) == 0
+
+
+## One matrix of 16 numbers for each instance to show. "" when it did, else why it cannot.
+func set_instances(lanes: PackedFloat64Array) -> String:
+	var matrices: Array = []
+	for start in range(0, lanes.size(), 16):
+		matrices.append(Array(lanes.slice(start, start + 16)))
+	var recreate := matrices.size() != _matrices.size()
+	_matrices = matrices
+	if _has_program and _owns_player():
+		var result := _build_copies(ResourceAdapter.resolve_package_resources(_package)) if recreate \
+				else _place_instances()
 		if result != 0:
-			return _fail("Godot rejected Editor Send signal %s (result %d)." % [
-					request["nodeId"], result], result)
+			return "Cannot move the preview effect."
+	return ""
+
+
+## #109: -1 returns to the game's quality_tier_override. It comes before a program, so the first spawns already see it.
+func set_quality(tier: int) -> void:
+	_quality_tier = tier
+	if _owns_player():
+		_apply_quality()
+
+
+## #146/#185: a fixed camera distance in metres for every camera, -1 = Auto.
+func set_lod_distance(distance: float) -> void:
+	_lod_distance = distance
+	if _saved_lod_distance == null:
+		_saved_lod_distance = float(ClassDB.class_call_static("LiberaFxQuality", "get_lod_distance"))
+	ClassDB.class_call_static("LiberaFxQuality", "set_lod_distance",
+			_lod_distance if _lod_distance >= 0.0 else float(_saved_lod_distance))
+
+
+## Editor Send: fires these Signal nodes in every instance. "" when it did, else why it cannot. time: -1 when the editor names none.
+func send_signals(nodes: PackedStringArray, time: float) -> String:
+	if not _has_program or not _owns_player():
+		return "Editor Send arrived without an owned preview package."
+	for node in nodes:
+		var result: int = _player.call("_dispatch_signal", node)
+		if result != 0:
+			return "Godot rejected Editor Send signal %s (result %d)." % [node, result]
 		for copy in _copies:
-			copy.call("_dispatch_signal", request["nodeId"])
-	var advance_result: int = _advance(0.0)
-	if advance_result != 0:
-		return _fail("Godot failed to evaluate an Editor Send signal (result %d)." % advance_result,
-				advance_result)
-	_signal_sequence = expected
-	_set_target(time)
-	# Control frames stand outside the frame sequence: the next Playback still builds on the last frame.
+			copy.call("_dispatch_signal", node)
+	var advanced := _advance(0.0)
+	if advanced != 0:
+		return "Godot failed to evaluate an Editor Send signal (result %d)." % advanced
+	if time >= 0.0:
+		_set_target(time)
 	error = ""
-	return {"result": 0, "resync": false, "signals": requests, "sequence": sequence}
+	return ""
+
+
+## The author opened another effect: nothing is shown until its package comes.
+func reset() -> void:
+	_free_copies()
+	_matrices = [IDENTITY]
+	if _owns_player():
+		_player.call("stop")
+	_package = PackedByteArray()
+	_generation = -1
+	_has_program = false
+	_time = 0.0
+	_target = 0.0
+	_frame_targets.clear()
+	_finished = false
+	_seeking = false
 
 
 func tick() -> int:

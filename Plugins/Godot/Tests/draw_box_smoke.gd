@@ -76,9 +76,7 @@ func run() -> void:
 		var size := vector(ribbon["max"]) - vector(ribbon["min"])
 		check(size.x > 0.5 and size.y > 0.5 and size.z > 0.5 and size.length() < 100, "ribbon: a box around the trails: %s to %s" % [ribbon["min"], ribbon["max"]])
 
-	var preview: Variant = load("res://liberafx_package_preview.gd").new()
-	preview.initialize(player)
-	var message: Variant = JSON.parse_string(str(preview.statistics_message(7)))
+	var message: Variant = JSON.parse_string(load("res://liberafx_test_preview_link.gd").statistics_message(player, 7))
 	check(message is Dictionary and message.get("boxes", []).any(func(item: Dictionary) -> bool:
 			return item["renderer"] == names["ribbon"]["renderer"] and item["node"] == names["ribbon"]["node"] and item.size() == 7),
 			"the preview's message carries the boxes: %s" % [message])

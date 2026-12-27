@@ -69,7 +69,7 @@ add_library(liberafx_godot SHARED
     src/Fields/LiberaFxGodotFieldNodes.cpp
     src/PointSets/LiberaFxGodotPointSource.cpp
     src/Package/LiberaFxGodotPackageDependencies.cpp
-    src/Live/LiberaFxGodotPreviewDiscovery.cpp
+    src/Live/LiberaFxGodotPreviewConnection.cpp
     src/Renderer/LiberaFxGodotRender.cpp
     src/Renderer/LiberaFxGodotRenderables.cpp
     src/Renderer/LiberaFxGodotCpuParticles.cpp
@@ -270,7 +270,7 @@ target_include_directories(liberafx_godot PRIVATE
     src/Renderer/Decal
     src/Renderer/Light
     src/Gpu)
-target_link_libraries(liberafx_godot PRIVATE godot::cpp LiberaRuntimeCore)
+target_link_libraries(liberafx_godot PRIVATE godot::cpp LiberaRuntimeCore liberafx_live_preview)
 target_compile_features(liberafx_godot PRIVATE cxx_std_17)
 if(NOT MSVC)
     # The same float rule as Core (Core/CMakeLists.txt): arm64 compilers fuse multiply and add unless told not to.

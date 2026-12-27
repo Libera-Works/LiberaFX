@@ -7,16 +7,24 @@ a running scene.
 Discovery (Windows): the LIBERA FX editor serves \\.\pipe\LiberaFX.Preview.<pid>
 to the same Windows user. The request line "liberafx_preview_connection" returns
 the invitation; "liberafx_preview_certificate" returns the public certificate PEM.
-LiberaPreviewDiscovery.discover("") lists the LIBERA FX editors found (server
-image LiberaFx.exe; a test may pass an override pipe name, which skips the image
-check) as [{pipe, invitation, certificate}].
+`find_editor(player)` of liberafx_live_preview.gd asks them (server image
+LiberaFx.exe; a test may pass a pipe name, which skips the image check) and
+connects when there is one. With several, `get_found_editors()` lists them as
+[{pipe, process_id}] for `select_editor(pipe)`. `status_text()` says what the
+connection does. These checks, the order of the messages and connecting again are
+Core's live preview library (docs/design/shared-plugin-code.md, 2.2).
 
 Use an idle, dedicated `LiberaFxEffect` in the running Godot scene. Configure
 its mesh, texture and material bindings before connecting. Add a Node with
 `liberafx_live_preview.gd`, and keep `liberafx_package_preview.gd`, `liberafx_preview_pictures.gd` and `liberafx_resource_adapter.gd` beside it.
-Call `connect_package_local(player, invitation_json, public_certificate_pem)`.
+Call `find_editor(player)`, or `connect_package_local(player, invitation_json, public_certificate_pem)`.
 The invitation and certificate come from the editor's Preview Connections
-window. Treat the invitation as a secret.
+window. Treat the invitation as a secret. Only that certificate is trusted: another
+one ends the TLS handshake, before the request with the access token is sent.
+
+A lost connection is tried again up to five times, with pauses from 1 to 16
+seconds, always to the same editor and with all checks again; `connection_closed`
+comes when that is over. After `disconnect_preview()` nothing connects by itself.
 
 The connection uses the existing local WSS protocol and certificate fingerprint.
 The host sends the compiled `.lfxp` package to peers advertising `godotPackagePreview`. Live Preview uses the package path; there is no standalone raw-bytecode preview mode. The player must expose

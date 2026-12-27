@@ -19,12 +19,13 @@ Godot editor's 3D viewport without running the game, with the same live features
   The certificate is public; the token stays only in the invitation, behind the same-user pipe.
 - The pipe server reads one request line (at most 64 bytes, ending in `\n`) and answers the matching one; anything
   else gets no answer, as before.
-- The GDExtension gets `LiberaPreviewDiscovery` (C++, Windows): enumerate `\\.\pipe\LiberaFX.Preview.*`, check the
+- Since #574 this is Core's live preview library (`liberafx/LivePreview.h`, shared-plugin-code.md §2.2); Godot reaches it
+  through `LiberaPreviewConnection`. As it was built first: the GDExtension gets `LiberaPreviewDiscovery` (C++, Windows): enumerate `\\.\pipe\LiberaFX.Preview.*`, check the
   server process (same user, `LiberaFx.exe`; a test override pipe name is accepted like Unreal's
   `-LiberaPreviewDiscoveryPipe=`), ask for the invitation and the certificate, validate the invitation with Core's
   parser and check that the certificate's SHA-256 equals the invitation fingerprint before returning it.
   Other platforms return no candidates; the manual paste path stays.
-- Discovery runs on a worker thread so the editor never blocks (2 s limit per pipe, as Unreal).
+- Discovery never blocks the editor (2 s limit per pipe, as Unreal): the library asks the pipes a little in each frame.
 
 ## 3. Running in the editor viewport
 

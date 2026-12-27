@@ -368,6 +368,18 @@
       "args": [],
       "timeoutSeconds": 180
     },
+    "live_preview_trust_smoke": {
+      "files": [],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": false,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 120,
+      "$comment": "#574: the live preview trusts the invited certificate only: another one gets no request and no token."
+    },
     "engine_mesh_preview_smoke": {
       "files": [],
       "repoFiles": [

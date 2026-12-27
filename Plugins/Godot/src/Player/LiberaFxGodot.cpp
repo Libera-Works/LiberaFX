@@ -18,7 +18,7 @@
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/project_settings.hpp>
 #include "LiberaFxGodotLiveGame.h"
-#include "LiberaFxGodotPreviewDiscovery.h"
+#include "LiberaFxGodotPreviewConnection.h"
 #include "LiberaFxGodotGpuFieldReadback.h"
 #include "LiberaFxGodotSceneDepth.h"
 #include "LiberaFxGodotPostProcess.h"
@@ -321,7 +321,7 @@ void initialize(godot::ModuleInitializationLevel level)
         fake_lights::registerClasses(); // #150
         registerGodotDebugPlayback();
         registerLiveGameClasses();
-        godot::ClassDB::register_class<LiberaPreviewDiscovery>(); // #237 one-button connect
+        godot::ClassDB::register_class<LiberaPreviewConnection>(); // #237, #574
         registerLibraryClasses(); // #215/#244 soft Point Set libraries (.lfxpts)
         // #88: Project Settings > Libera Fx > Runtime > Topology Backend (read when an effect starts playing).
         if (auto* settings = godot::ProjectSettings::get_singleton())

@@ -65,9 +65,7 @@ func run() -> void:
 	check(log.warnings.size() == 1 and log.warnings[0].contains("'Shot'") and log.warnings[0].contains("limit of %d live instances" % LIMIT)
 		and log.warnings[0].contains("max_active_per_template") and log.warnings[0].contains("maxActivePerTemplate"),
 		"one warning with the group, the limit and the setting: %s" % [log.warnings])
-	var preview: Variant = load("res://liberafx_package_preview.gd").new()
-	preview.initialize(player)
-	var message := str(preview.statistics_message(7))
+	var message: String = load("res://liberafx_test_preview_link.gd").statistics_message(player, 7)
 	check(message.contains(',"groups":[{"id":"%s","name":"Shot","rejected":8,"limit":%d,"memory":false}]' % [container, LIMIT])
 		and JSON.parse_string(message) != null, "the preview's message carries the group: " + message)
 

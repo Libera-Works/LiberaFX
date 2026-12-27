@@ -37,8 +37,8 @@ var _advanced: VBoxContainer
 var _invitation_edit: TextEdit
 var _pem_edit: TextEdit
 
-var _discovery_thread: Thread
 var _candidates: Array = []
+var _shown_state := -1
 var _preview_root: Node3D
 var _preview_player: Node
 var _preview_client: Node
@@ -91,7 +91,6 @@ func _exit_tree() -> void:
 	if file_dock != null and file_dock.files_moved.is_connected(_on_file_moved):
 		file_dock.files_moved.disconnect(_on_file_moved)
 	set_process(false)
-	_join_discovery()
 	_disconnect_preview()
 	_record_dialog.close()
 	if _dock != null:
@@ -245,7 +244,8 @@ func _build_dock() -> void:
 	var manual := Button.new()
 	manual.text = "Connect"
 	manual.pressed.connect(func() -> void:
-		_connect(_invitation_edit.text.strip_edges(), _pem_edit.text.strip_edges()))
+		_connect(func(client: Node, player: Node) -> Error:
+			return client.connect_package_local(player, _invitation_edit.text.strip_edges(), _pem_edit.text.strip_edges())))
 	paste_row.add_child(manual)
 
 
@@ -259,27 +259,21 @@ func discovery_override() -> String:
 
 
 func _discover() -> void:
-	if _discovery_thread != null:
-		return
-	if not ClassDB.class_exists(&"LiberaPreviewDiscovery"):
-		_status_label.text = "The LIBERA FX extension is not loaded."
-		return
-	_picker.visible = false
-	_candidates = []
-	_status_label.text = "Finding LIBERA FX on this PC..."
-	_connect_btn.disabled = true
-	var override := discovery_override()
-	_discovery_thread = Thread.new()
-	_discovery_thread.start(func() -> Dictionary:
-		var discovery: RefCounted = ClassDB.instantiate(&"LiberaPreviewDiscovery")
-		var found: Array = discovery.call("discover", override)
-		return {"candidates": found, "error": str(discovery.call("get_last_error"))})
+	_connect(func(client: Node, player: Node) -> Error: return client.find_editor(player, discovery_override()))
 
 
-func _join_discovery() -> void:
-	if _discovery_thread != null and _discovery_thread.is_started():
-		_discovery_thread.wait_to_finish()
-	_discovery_thread = null
+# What the connection does by itself: searching, a choice of several editors, connecting again. An error of the effect stays in
+# the label until then.
+func _show_status() -> void:
+	_shown_state = _preview_client.get_state()
+	_status_label.text = _preview_client.status_text()
+	_candidates = _preview_client.get_found_editors()
+	_picker.visible = not _candidates.is_empty()
+	if _picker.visible:
+		_picker.clear()
+		for candidate in _candidates:
+			_picker.add_item("LIBERA FX process %d" % candidate["process_id"])
+		_picker.select(-1)
 
 
 func _process(delta: float) -> void:
@@ -293,22 +287,8 @@ func _process(delta: float) -> void:
 		if _quiet_frames > 10:
 			_quiet_frames = 0
 			_import_effects_of_pictures()
-	if _discovery_thread != null and not _discovery_thread.is_alive():
-		var outcome: Dictionary = _discovery_thread.wait_to_finish()
-		_discovery_thread = null
-		_connect_btn.disabled = false
-		_candidates = outcome["candidates"]
-		if _candidates.size() == 1:
-			_connect_candidate(0)
-		elif _candidates.is_empty():
-			_status_label.text = str(outcome["error"])
-		else:
-			_picker.clear()
-			for candidate in _candidates:
-				_picker.add_item("LIBERA FX process " + str(candidate["pipe"]).trim_prefix("LiberaFX.Preview."))
-			_picker.select(-1)
-			_picker.visible = true
-			_status_label.text = "Several LIBERA FX editors found. Pick one."
+	if _preview_client != null and _preview_client.get_state() != _shown_state:
+		_show_status()
 	if _preview_root != null and is_instance_valid(_preview_root):
 		if _follow != null and is_instance_valid(_follow) and _follow.is_inside_tree():
 			_preview_root.global_transform = _follow.global_transform
@@ -317,23 +297,20 @@ func _process(delta: float) -> void:
 
 
 func _connect_candidate(index: int) -> void:
-	if index < 0 or index >= _candidates.size():
-		return
-	var candidate: Dictionary = _candidates[index]
-	_picker.visible = false
-	_connect(str(candidate["invitation"]), str(candidate["certificate"]))
+	if _preview_client != null and index >= 0 and index < _candidates.size():
+		_preview_client.select_editor(_candidates[index]["pipe"])
 
 
-## Builds the preview in the editor viewport and connects.
-func _connect(invitation: String, certificate: String) -> Error:
+## Builds the preview in the editor viewport; start (client, player) finds or connects the editor.
+func _connect(start: Callable) -> void:
 	_disconnect_preview()
 	if not ClassDB.class_exists(&"LiberaFxEffect"):
 		_status_label.text = "The LIBERA FX extension is not loaded."
-		return ERR_UNAVAILABLE
+		return
 	var viewport := EditorInterface.get_editor_viewport_3d(0)
 	if viewport == null:
 		_status_label.text = "Open a 3D scene to see the preview."
-		return ERR_UNAVAILABLE
+		return
 	_preview_root = Node3D.new()
 	_preview_root.name = "LiberaFxEditorPreview"
 	# Internal and ownerless: never saved, never in the Scene dock, kept across scene tabs.
@@ -350,14 +327,11 @@ func _connect(invitation: String, certificate: String) -> Error:
 	_preview_client.connect("connection_closed", _on_connection_closed)
 	_preview_client.connect("preview_error", _on_preview_error)
 	_preview_client.connect("package_preview_ready", _on_package_ready)
-	var err: Error = _preview_client.call("connect_package_local", _preview_player, invitation, certificate)
-	if err != OK:
-		_disconnect_preview()
-		_status_label.text = "Connection failed (%s)." % error_string(err)
-		return err
-	_status_label.text = "Connecting to LIBERA FX..."
+	if start.call(_preview_client, _preview_player) != OK:
+		_on_connection_closed()
+		return
 	_disconnect_btn.disabled = false
-	return OK
+	_show_status()
 
 
 func _on_placement_selected(_index: int) -> void:
@@ -386,6 +360,7 @@ func _disconnect_preview() -> void:
 	_preview_root = null
 	_preview_player = null
 	_preview_client = null
+	_picker.visible = false
 	if _disconnect_btn != null:
 		_disconnect_btn.disabled = true
 	if _status_label != null:
@@ -393,8 +368,9 @@ func _disconnect_preview() -> void:
 
 
 func _on_connection_closed() -> void:
+	var reason: String = _preview_client.status_text() # before the client goes
 	_disconnect_preview()
-	_status_label.text = "Connection closed."
+	_status_label.text = reason
 
 
 func _on_preview_error(message: String) -> void:
@@ -402,7 +378,7 @@ func _on_preview_error(message: String) -> void:
 
 
 func _on_package_ready(sequence: int) -> void:
-	_status_label.text = "Connected: previewing in the 3D viewport (package #%d)." % sequence
+	_show_status()
 	if _test != null:
 		_test.call("package_ready", sequence)
 

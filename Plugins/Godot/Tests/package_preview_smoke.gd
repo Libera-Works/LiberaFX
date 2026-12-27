@@ -16,8 +16,6 @@ func run() -> void:
 		return
 	root.add_child(player)
 	player.set_mesh_binding("/Engine/BasicShapes/Cube.Cube", BoxMesh.new())
-	var preview: Variant = load("res://liberafx_package_preview.gd").new()
-	preview.initialize(player)
 	var package := FileAccess.get_file_as_bytes("res://adapter.lfxp")
 	var identities: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://adapter.ids.json"))
 	if not check(identities is Dictionary and identities.has("rootSignalNodeId"),
@@ -31,67 +29,59 @@ func run() -> void:
 	if not check(LiberaFxQuality.get_tier() == 3, "The game's tier is kept"):
 		return
 	LiberaFxQuality.set_tier(-1)
+	const Link := preload("res://liberafx_test_preview_link.gd")
+	var link := Link.start(player)
+	var hello: Variant = JSON.parse_string(link.sent[0]) if link.sent.size() == 1 else null
+	if not check(hello is Dictionary and hello.get("type") == "hello" and hello.get("engine") == "Godot"
+			and hello.get("capabilities", []).has("godotPackagePreview") and hello.get("capabilities", []).has("previewPictures"),
+			"The hello: %s" % [link.sent]):
+		return
 	# #145: the editor's tier arrives before the program, so the first spawns already run at it.
 	var own_tier: int = player.get("quality_tier_override")
-	var quality := JSON.stringify({"type": "preview_quality", "tier": 0}).to_utf8_buffer()
-	if not check(preview.consume(control_frame(quality))["result"] == 0, "Quality before the program is kept"):
+	if not check(link.feed([Link.control({"type": "preview_quality", "tier": 0})]), "Quality before the program is kept"):
 		return
-	if not check(preview.consume(frame(1, 1, 0, 0.1, package))["result"] == 0 and preview.tick() == 0,
-			"Compiled preview package plays at the editor time"):
+	if not check(link.feed([Link.frame(1, 1, 0, 0.1, package)]) and link.sent.has('{"type":"package_preview_ack","programSequence":1}'),
+			"Compiled preview package plays at the editor time: %s %s" % [link.problems, link.sent]):
 		return
 	if not check(int(player.get("quality_tier_override")) == 0, "The program starts at the tier sent before it"):
 		return
 	# #146/#185 the editor's LOD distance: set while previewing, Auto with -1, the game's value back on close.
 	LiberaFxQuality.set_lod_distance(7.0)
-	var lod := JSON.stringify({"type": "preview_lod_distance", "distance": 35}).to_utf8_buffer()
-	if not check(preview.consume(control_frame(lod))["result"] == 0 and is_equal_approx(LiberaFxQuality.get_lod_distance(), 35.0),
-			"The editor's LOD distance applies"):
+	if not check(link.feed([Link.control({"type": "preview_lod_distance", "distance": 35})])
+			and is_equal_approx(LiberaFxQuality.get_lod_distance(), 35.0), "The editor's LOD distance applies"):
 		return
-	var bad_lod := JSON.stringify({"type": "preview_lod_distance", "distance": -5}).to_utf8_buffer()
-	if not check(preview.consume(control_frame(bad_lod))["result"] != 0, "A negative LOD distance other than -1 is refused"):
+	if not check(link.feed([Link.control({"type": "preview_lod_distance", "distance": -1})])
+			and is_equal_approx(LiberaFxQuality.get_lod_distance(), 7.0), "Auto gives the game's LOD distance back"):
 		return
-	var auto_lod := JSON.stringify({"type": "preview_lod_distance", "distance": -1}).to_utf8_buffer()
-	if not check(preview.consume(control_frame(auto_lod))["result"] == 0 and is_equal_approx(LiberaFxQuality.get_lod_distance(), 7.0),
-			"Auto gives the game's LOD distance back"):
-		return
-	preview.consume(control_frame(lod))
+	link.feed([Link.control({"type": "preview_lod_distance", "distance": 35})])
 	if not check(player.get_node_or_null("LiberaFxRootScope") != null, "Preview rendered the root scene"):
 		return
 	var mismatched_delta := JSON.stringify({"type": "parameter_delta", "sequence": 3, "updates": []}).to_utf8_buffer()
-	if not check(preview.consume(frame(5, 2, 1, 0.1, mismatched_delta))["result"] != 0,
-			"Parameter delta payload sequence must match its frame sequence"):
+	link.feed([Link.frame(5, 2, 0, 0.0, mismatched_delta)])
+	if not check(link.asked_for_package(), "A parameter delta with another sequence than its frame asks for the package"):
 		return
-	if not check(preview.consume(frame(2, 3, 2, 0.2))["resync"], "Missing delta requests resync"):
+	if not check(link.feed([Link.frame(1, 3, 0, 0.1, package)]), "The package comes again: %s" % [link.problems]):
 		return
 	var generation: int = player.get_playback_generation()
-	if not check(preview.consume(frame(2, 2, 1, 0.0))["result"] == 0 and preview.tick() == 0
-			and player.get_playback_generation() != generation, "Backward seek restarts the native package"):
+	if not check(link.feed([Link.frame(2, 4, 3, 0.0)]) and player.get_playback_generation() != generation,
+			"Backward seek restarts the native package"):
 		return
-	var signal_payload := JSON.stringify({"type": "godot_preview_signals", "sequence": "3",
-			"timeSeconds": 0.0, "baseSequence": "0",
-			"requests": [{"sequence": "1", "nodeId": identities["rootSignalNodeId"]}]}).to_utf8_buffer()
-	var send_result: Dictionary = preview.consume(control_frame(signal_payload))
-	if not check(send_result["result"] == 0 and preview.tick() == 0,
-			"Editor Send packet dispatches the authored root Signal through the Godot package player: %s" %
-			preview.error):
+	if not check(link.feed([Link.control({"type": "godot_preview_signals", "sequence": "5", "timeSeconds": 0.0, "baseSequence": "0",
+			"requests": [{"sequence": "1", "nodeId": identities["rootSignalNodeId"]}]})]) and link._signals_sent == 1,
+			"Editor Send packet dispatches the authored root Signal through the Godot package player: %s" % [link.problems]):
 		return
-	# #145: Editor Send is a control frame outside the frame sequence; playback still builds on frame 2.
-	var after_send: Dictionary = preview.consume(frame(2, 4, 2, 0.05))
-	if not check(after_send["result"] == 0 and not after_send["resync"] and preview.tick() == 0,
-			"Playback after Editor Send continues from the last frame: %s" % after_send):
+	# #145: Editor Send is a control frame outside the frame sequence; playback still builds on frame 4.
+	if not check(link.feed([Link.frame(2, 5, 4, 0.05)]) and not link.asked_for_package(),
+			"Playback after Editor Send continues from the last frame: %s" % [link.problems]):
 		return
 	# #179 preview motion: three owner matrices -> the player plus two copies of the same package at the same time,
 	# each placed by its own matrix (the second turned a quarter around Y).
 	var turned := [0.0, 0.0, 1.0, 2.0, 0.0, 1.0, 0.0, 0.5, -1.0, 0.0, 0.0, -3.0, 0.0, 0.0, 0.0, 1.0]
 	var moved := [1.0, 0.0, 0.0, -1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]
-	var lanes: Array = []
-	lanes.append_array(moved)
-	lanes.append_array(turned)
-	lanes.append_array(moved)
-	var motion := JSON.stringify({"type": "preview_motion", "matrices": lanes}).to_utf8_buffer()
-	if not check(preview.consume(control_frame(motion))["result"] == 0 and preview.tick() == 0,
-			"Preview motion with three instances is accepted: %s" % preview.error):
+	if not check(link.feed([Link.control({"type": "preview_motion", "matrices": moved + turned + moved})]),
+			"Preview motion with three instances is accepted: %s" % [link.problems]):
 		return
+	var preview: Variant = link._package_preview
 	var copies: Array = preview.get_copies()
 	if not check(copies.size() == 2 and same_time(copies, player),
 			"Two copies play the same package at the same time"):
@@ -103,25 +93,27 @@ func run() -> void:
 			and is_zero_approx(placed.basis.x.x) and is_equal_approx(absf(placed.basis.x.z), 1.0),
 			"Every instance gets its own matrix, rotation included: %s" % placed):
 		return
-	if not check(preview.consume(frame(2, 5, 4, 0.3))["result"] == 0 and preview.tick() == 0
-			and same_time(copies, player), "The copies follow the editor time"):
+	if not check(link.feed([Link.frame(2, 6, 5, 0.3)]) and same_time(copies, player), "The copies follow the editor time"):
 		return
 	# #250: two preview states that arrive in one engine frame (Game FPS 120) play as two frames of 1/120 s each,
 	# not one merged advance of 1/60 s.
 	var advances := int(player.get_statistics()["advance_count"])
-	if not check(preview.consume(frame(2, 6, 5, 0.3 + 1.0 / 120.0))["result"] == 0
-			and preview.consume(frame(2, 7, 6, 0.3 + 2.0 / 120.0))["result"] == 0 and preview.tick() == 0,
+	if not check(link.feed([Link.frame(2, 7, 6, 0.3 + 1.0 / 120.0), Link.frame(2, 8, 7, 0.3 + 2.0 / 120.0)]),
 			"Two preview states in one engine frame"):
 		return
 	advances = int(player.get_statistics()["advance_count"]) - advances
 	if not check(is_equal_approx(player.get_effect_time(), 0.3 + 2.0 / 120.0) and advances == 2,
 			"Each preview state is its own advance: %d to %f s" % [advances, player.get_effect_time()]):
 		return
-	lanes = moved.duplicate()
-	if not check(preview.consume(control_frame(JSON.stringify({"type": "preview_motion", "matrices": lanes}).to_utf8_buffer()))["result"] == 0
-			and preview.get_copies().is_empty(), "One matrix removes the copies"):
+	if not check(link.feed([Link.control({"type": "preview_motion", "matrices": moved})]) and preview.get_copies().is_empty(),
+			"One matrix removes the copies"):
 		return
-	preview.close()
+	link.feed([Link.frame(1, 9, 0, 0.0, "no package, but long enough for one".to_utf8_buffer())])
+	if not check(link.problems.size() == 1 and link.get_state() == Link.State.CONNECTED and player.is_playing(),
+			"A package that does not play is reported, and the last one goes on: %s" % [link.problems]):
+		return
+	link.disconnect_preview()
+	link.queue_free()
 	if not check(not player.is_playing(), "Preview detaches its package"):
 		return
 	if not check(int(player.get("quality_tier_override")) == own_tier, "Closing the preview gives the player its own tier back"):
@@ -153,8 +145,8 @@ func run() -> void:
 	root.add_child(bare)
 	var mapped_preview: Variant = load("res://liberafx_package_preview.gd").new()
 	mapped_preview.initialize(bare)
-	var mapped_result: Dictionary = mapped_preview.consume(frame(1, 1, 0, 0.1, mapped))
-	var mapped_ok: bool = swapped > 0 and mapped_result["result"] == 0 and mapped_preview.tick() == 0 			and bare.get_render_stats().get("cpu_multimesh_batches", 0) >= 1
+	var mapped_result: String = mapped_preview.accept_package(mapped, 0.1)
+	var mapped_ok: bool = swapped > 0 and mapped_result.is_empty() and mapped_preview.tick() == 0 			and bare.get_render_stats().get("cpu_multimesh_batches", 0) >= 1
 	mapped_preview.close()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(MESH_PATH))
 	if not check(mapped_ok, "The preview binds the package's res:// resources (%d swapped): %s" % [swapped, mapped_result]):
@@ -178,7 +170,7 @@ func preview_copies_share_world_fields() -> String:
 	var wind_preview: Variant = load("res://liberafx_package_preview.gd").new()
 	wind_preview.initialize(player)
 	var result := ""
-	if wind_preview.consume(frame(1, 1, 0, 0.1, bytes))["result"] != 0 or wind_preview.tick() != 0:
+	if not wind_preview.accept_package(bytes, 0.1).is_empty() or wind_preview.tick() != 0:
 		result = "one instance did not play: " + wind_preview.error
 	var alone := wind_y(player, leaf)
 	print("OBS: preview wind, one instance ", alone)
@@ -186,8 +178,7 @@ func preview_copies_share_world_fields() -> String:
 		result = "one instance reads %s, not its own 3" % alone
 	var apart := [1.0, 0.0, 0.0, -1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
 			1.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]
-	if result.is_empty() and (wind_preview.consume(control_frame(JSON.stringify(
-			{"type": "preview_motion", "matrices": apart}).to_utf8_buffer()))["result"] != 0 or wind_preview.tick() != 0):
+	if result.is_empty() and (not wind_preview.set_instances(PackedFloat64Array(apart)).is_empty() or wind_preview.tick() != 0):
 		result = "two instances were refused: " + wind_preview.error
 	if result.is_empty():
 		var copies: Array = wind_preview.get_copies()
@@ -214,12 +205,15 @@ func preview_restart_forgets_the_wind() -> String:
 	var preview: Variant = load("res://liberafx_package_preview.gd").new()
 	preview.initialize(player)
 	var result := ""
-	if preview.consume(frame(1, 1, 0, 0.1, bytes))["result"] != 0 or not play_to_target(preview):
+	if not preview.accept_package(bytes, 0.1).is_empty() or not play_to_target(preview):
 		result = "the first run did not play: " + preview.error
 	var first := wind_y(player, leaf)
-	if result.is_empty() and (preview.consume(frame(2, 2, 1, 0.0))["result"] != 0 or not play_to_target(preview)
-			or preview.consume(frame(2, 3, 2, 0.1))["result"] != 0 or not play_to_target(preview)):
-		result = "the second run did not play: " + preview.error
+	if result.is_empty():
+		preview.set_time(0.0)
+		var played := play_to_target(preview)
+		preview.set_time(0.1)
+		if not played or not play_to_target(preview):
+			result = "the second run did not play: " + preview.error
 	var second := wind_y(player, leaf)
 	print("OBS: preview wind with Linger, first run ", first, ", second run ", second)
 	if result.is_empty() and not first > 3.0:
@@ -248,31 +242,6 @@ func wind_y(player: Node, system: String) -> float:
 		if int(values[index]) == 1:
 			return values[index + 5]
 	return -1.0
-
-
-func frame(kind: int, sequence: int, baseline: int, time: float,
-		payload := PackedByteArray()) -> PackedByteArray:
-	var bytes := "LFXP".to_utf8_buffer()
-	bytes.resize(48)
-	bytes.encode_u16(4, 1)
-	bytes.encode_u16(6, kind)
-	bytes.encode_u64(8, sequence)
-	bytes.encode_u64(16, baseline)
-	bytes.encode_double(24, time)
-	bytes.encode_double(32, 1.0)
-	bytes.encode_u32(44, payload.size())
-	bytes.append_array(payload)
-	return bytes
-
-
-func control_frame(payload: PackedByteArray) -> PackedByteArray:
-	var bytes := "LFXP".to_utf8_buffer()
-	bytes.resize(48)
-	bytes.encode_u16(4, 1)
-	bytes.encode_u16(6, 4)
-	bytes.encode_u32(44, payload.size())
-	bytes.append_array(payload)
-	return bytes
 
 
 func same_time(copies: Array, player: Node) -> bool:

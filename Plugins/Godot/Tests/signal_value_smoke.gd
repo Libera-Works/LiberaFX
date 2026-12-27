@@ -8,7 +8,7 @@ extends SceneTree
 #   - an Instance Input Signal "kick" -> "kicked" answers with its own instance's value;
 #   - a valued signal fired without its value, or a plain one with a value, is refused (11, InvalidValueType);
 #   - #263: firings past the per-frame limit are dropped and counted, and the live preview's "statistics"
-#     message (liberafx_package_preview.gd statistics_message) carries the count and the limit. The platform
+#     message (liberafx_test_preview_link.gd statistics_message) carries the count and the limit. The platform
 #     profile sets the limit to 100, under the 128 output events a frame that "ping" -> "pong" fills first.
 var failures := 0
 var events: Array[RefCounted] = []
@@ -79,9 +79,8 @@ func run() -> void:
 			and values_of(kicked[1]) == PackedFloat64Array([8.0])
 			and kicked[0].instance_id == str(instances[0]) and kicked[1].instance_id == str(instances[1]),
 			"each instance answers with its own value")
-	var preview: Variant = load("res://liberafx_package_preview.gd").new()
-	preview.initialize(player)
-	var before := str(preview.statistics_message(7))
+	const Link := preload("res://liberafx_test_preview_link.gd")
+	var before := Link.statistics_message(player, 7)
 	check(before.begins_with('{"type":"statistics","programSequence":7,"counters":{') and not before.contains("signalValueRejects")
 		and before.contains(',"limits":{"signalValuesPerFrame":100},"effects":[{"signals":['), "statistics before any drop: " + before)
 	check(before.count('"count":2}') == 3 and before.count('"count":') == 3, "#352: pong, where and kicked were sent twice each: " + before)
@@ -90,7 +89,7 @@ func run() -> void:
 	for index in range(1000):
 		if player.send_signal("ping", PackedFloat64Array([1.0])) != 0:
 			rejected += 1
-	var statistics := str(preview.statistics_message(7))
+	var statistics := Link.statistics_message(player, 7)
 	check(rejected == 1000 - 100 and (statistics.contains('"signalValueRejects":%d,' % rejected)
 		or statistics.contains('"signalValueRejects":%d}' % rejected)), "statistics count the %d dropped firings: %s" % [rejected, statistics])
 	# #290: a handler forces the other instance; what that one has sent and not yet delivered goes with it.
@@ -110,16 +109,23 @@ func run() -> void:
 	player.stop()
 	# #445: an effect that divides by 0 after half a second stops, and the message names the node.
 	var wrong := FileAccess.get_file_as_string("res://PreviewFailure.node")
-	check(player._play_package(FileAccess.get_file_as_bytes("res://PreviewFailure.lfxp")) == 0, "PreviewFailure.lfxp plays")
-	check(not str(preview.statistics_message(8)).contains('"effects"'), "an effect without an error and Signals has no report")
-	var result := 0
-	for step in 60:
-		result = player._advance(1.0 / 60.0)
-		if result != 0:
+	var link := Link.start(player)
+	check(link.feed([Link.frame(1, 8, 0, 0.1, FileAccess.get_file_as_bytes("res://PreviewFailure.lfxp"))]) and link.statistics().is_empty(),
+			"PreviewFailure.lfxp plays, and an effect without an error and Signals has no report: %s %s" % [link.problems, link.statistics()])
+	link.feed([Link.frame(2, 9, 8, 1.0)])
+	for index in 60:
+		if not link.problems.is_empty():
 			break
-	var failed := str(preview.statistics_message(8))
-	check(result == 9 and failed.contains('"effects":[{"failure":{"result":9,"nodes":["%s"' % wrong), "the error names %s: %d %s" % [wrong, result, failed])
-	check(player._play_package(bytes) == 0 and not str(preview.statistics_message(9)).contains('"failure"'), "the next program does not repeat it")
+		link.feed([])
+	check(link.problems.size() == 1 and link.problems[0].contains("result 9") and link.get_state() == Link.State.CONNECTED
+			and link.statistics().contains('"effects":[{"failure":{"result":9,"nodes":["%s"' % wrong),
+			"the error names %s: %s %s" % [wrong, link.problems, link.statistics()])
+	link.feed([])
+	check(link.problems.is_empty() and link.sent.is_empty(), "and is said once: %s %s" % [link.problems, link.sent])
+	check(link.feed([Link.frame(1, 10, 0, 0.0, bytes)], 1.1) and link.statistics().contains('"programSequence":10')
+			and not link.statistics().contains('"failure"'), "the next program does not repeat it: %s" % [link.sent])
+	link.disconnect_preview()
+	link.queue_free()
 	player.queue_free()
 	if failures == 0:
 		print("PASS: signal values")
