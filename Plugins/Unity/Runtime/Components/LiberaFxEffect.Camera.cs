@@ -54,6 +54,7 @@ namespace LiberaFx.Unity
         // views the package uses.
         private void BindCurrentCamera(NativeSpawnableHost current)
         {
+            FindEffectCamera(); // #566: a camera that is on only while Play runs is remembered too
             frameInputs ??= new NativeFrameInputs();
             NativeInstance.Check(frameInputs.Reset());
             frameInputsFrame = -1;
@@ -69,17 +70,23 @@ namespace LiberaFx.Unity
             foreach (var pair in namedViews) visit(pair.Key, pair.Value);
         }
 
-        /// <summary>The last camera of the Game view: it may be off by now. Null when it is gone.</summary>
+        /// <summary>
+        /// The last camera of the Game view: it may be off by now. Null when it is gone. Kept on Play and by everyone who asks
+        /// FindEffectCamera, as an effect whose package reads no camera does not look for it in every frame (#394).
+        /// </summary>
         internal Camera LastEffectCamera { get; private set; }
+
+        /// <summary>ResolveEffectCamera, and remembers the camera as the last one (#566).</summary>
+        internal Camera FindEffectCamera()
+        {
+            var game = ResolveEffectCamera();
+            if (game) LastEffectCamera = game;
+            return game;
+        }
 
         private Camera ResolveView(string view)
         {
-            if (view == "Game")
-            {
-                var game = ResolveEffectCamera();
-                if (game) LastEffectCamera = game;
-                return game;
-            }
+            if (view == "Game") return FindEffectCamera();
             return namedViews.TryGetValue(view, out var camera) && camera ? camera : null;
         }
 

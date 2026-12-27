@@ -137,7 +137,7 @@ namespace LiberaFx.Unity
             if (viewDependent == 0) return CameraFor(view, Camera.main);
             var effect = owner ? owner.GetComponentInParent<LiberaFxEffect>(true) : null;
             if (!effect) return CameraFor(view, Camera.main);
-            var camera = effect.ResolveEffectCamera();
+            var camera = effect.FindEffectCamera();
             return CameraFor(view, camera || !once ? camera : effect.LastEffectCamera);
         }
 
