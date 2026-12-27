@@ -245,6 +245,20 @@ For the constraints, in this order:
 
 ## 3. Stage 2: one IR in the converter
 
+### 3.0 First step: a library of its own (decided 2026-12-27)
+
+The models of a graph, their reading, the IR, the optimiser and the writers become one library that knows no user interface. The editor and the command-line converter call it.
+Today both compile the same source files again. The library can be updated without a new version of the tool, so the design has to answer:
+
+| Promise | To be designed |
+| --- | --- |
+| An older editor calls a newer library | A small interface with a version of its own, and a clear message when the two do not fit |
+| The released runtime reads what it writes | The format versions that the caller names; the library writes those or refuses |
+| Faster, but the same picture and movement | The comparison of old and new output over all samples, before a library is published |
+| It can be undone | The version of the library in each exported file, and the way back to the one before |
+
+Open: how a new library reaches the user, how it is checked before it is loaded, and what it means for node packs (#325), which bring code of their own.
+
 ### 3.1 What fits
 
 The GPU side has nearly the right form: `KernelGraph`, a list of typed values without side effects. The CPU's `ProgramIr` also carries records of nodes, ports and
