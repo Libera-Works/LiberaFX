@@ -4411,6 +4411,12 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaCpuSpriteBatchTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaDrawBatchPixelTests.cpp",
         "docs/design/draw-batching.md",
+        "Core/include/liberafx/engine/Renderer/LbDrawBatches.h",
+        "Core/include/liberafx/renderer/DrawBatches.h",
+        "Core/Source/Renderer/LbDrawBatches.cpp",
+        "Core/Source/Interop/LbInteropDrawBatches.cpp",
+        "Core/tests/Renderer/DrawBatchesTests.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/LbUnrealDrawBatches.cpp",
         "docs/design/shared-materials.md",
         "docs/design/ribbon-materials.md",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaParticleSprite.ush",
@@ -4473,7 +4479,7 @@
       "ui": ["--sprite-editor"],
       "tests": {
         "dotnet": ["--particle-sprite", "--sprite-composition", "--sprite-editor"],
-        "ctest": ["liberafx_particle_sprite_tests"],
+        "ctest": ["liberafx_particle_sprite_tests", "liberafx_draw_batches_tests"],
         "unreal": [
           "Libera.GPU.Render.ParticleSpriteAnimation",
           "Libera.Render.LitSprites",

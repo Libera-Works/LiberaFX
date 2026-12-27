@@ -6,6 +6,7 @@
 
 #include "liberafx/renderer/RenderGraph.h"
 #include "liberafx/renderer/Draw.h"
+#include "liberafx/renderer/DrawBatches.h"
 #include "liberafx/renderer/Sprite.h"
 #include "liberafx/renderer/Procedural.h"
 #include "liberafx/renderer/VertexAnimation.h"

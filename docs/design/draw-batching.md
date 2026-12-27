@@ -109,6 +109,37 @@ sorts its own particles by its sort mode. A batch keeps that as far as one draw 
   when any member is seen, and the first version kept every off-screen effect building (more game-thread time with
   many particles, found by the scaling benchmark).
 
+### 5a. The choice is Core's (#574)
+
+`liberafx/engine/Renderer/LbDrawBatches.h` and, for C, `liberafx/renderer/DrawBatches.h` answer once for every engine which draws are
+one batch and in which order. The engine describes its draws in one array a frame and gets batches with a number that stays: its
+primitive, mesh and material belong to that number.
+
+| Rule | |
+|---|---|
+| What has to be equal | `chain`, `material`, `view`, order, group, priority, `variant`, the basis (3x3) and all four values of the projection |
+| 1 km | from the origin of the first draw of the batch, in the order of the serials |
+| Order | far to near by each draw's anchor, from the camera of the draw with the lowest serial; equally far: by serial |
+| A material value that changes in every frame | the batch goes over to a group with a draw of the same `shape`, so nothing is made again |
+| A batch that nobody uses | is hidden and waits for 120 calls, while its owner draws |
+| Values that are no numbers | the origin: alone. The anchor or the camera: drawn last. The box: none |
+
+**Equal numbers mean equal things.** Two materials with one number would be drawn as one. So a number is interned, or a hash whose
+collision the engine accepts:
+
+| | Unreal | Unity | Godot |
+|---|---|---|---|
+| Objects (mesh, shader, texture, camera, scenario) | address | number of the object | number of the object |
+| Name of a Render View | the engine's name hash, 32 bits | interned | 32 bits |
+| Values of a material | 64 bits over the values | the engine's CRC, 32 bits | 32 bits for each value, mixed to 64 |
+| Chain (Render Graph, sort, sprite values) | 64 bits | 64 bits | 64 bits |
+
+32 bits mix up one pair in 4 x 10^9, and only draws that agree in everything else.
+
+**Not decided yet:** Unity and Godot let a draw without a partner draw itself (a batch of one costs them more than a plain draw), Unreal
+makes a batch of one. Both ways are measured when all three engines ask Core; then one is the rule and the option goes, before the
+first release.
+
 ## 6. Per engine
 
 | Engine | Batch owner | What changes |
