@@ -36,9 +36,8 @@ struct Member final {
     godot::Ref<godot::ShaderMaterial> material;
     bool sharedMaterial = false; // #300: it takes nothing per draw, so the batch draws with it as it is
     std::shared_ptr<const gpu_detail::CpuSpriteGpuFrame> frame;
-    // The member's own instance origin (host, the sort anchor) and its effect-to-instance basis and translation.
+    // The member's own instance origin (host, the sort anchor) and its effect-to-instance translation (the basis: frame->instanceRows).
     godot::Vector3 anchor;
-    godot::Basis basis;
     std::array<double, 3> translation{};
     // How far the sprites reach past the position box (estimate, before the batch measures it; negative = unknown).
     double reachEstimate = -1;
@@ -58,7 +57,6 @@ struct Member final {
     bool procedural = false;
     godot::PackedByteArray extras;
     std::uint32_t extraCount = 0;
-    std::uint64_t key = 0;
     std::uint64_t serial = 0;
     // Shown: false while the budget hides the player (#233) or no camera's band draws it (#236); then not drawn.
     bool visible = true;
@@ -89,9 +87,6 @@ struct Collect final {
     const void* world;
     bool batching;
 };
-// The member's batch key, from its sprites, material, frame and sort. The flush works them out, only while the world has two or more drawing members;
-// parameters false leaves out the material's parameter values (the shader and priority only).
-void keys(Member& member, bool parameters);
 // Registers or refreshes member for the current collection. Main thread.
 void submit(const std::shared_ptr<Member>& member);
 // Marks member's batch to rebuild (its visibility changed outside a collection). Main thread.

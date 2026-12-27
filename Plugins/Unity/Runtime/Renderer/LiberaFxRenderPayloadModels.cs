@@ -203,6 +203,7 @@ namespace LiberaFx.Unity
         public string systemId;
         public byte[] systemIdBytes;
         public float drawScale;
+        public bool mayShareBatch; // #265: Core's answer (libera_render_description_draw_may_share_batch)
         // #168 Sprite / Model: the per-particle draw order (0 none, 1 view depth, 2 distance, 3 oldest, 4 youngest first).
         public uint sortMode;
         public uint viewDependent; // #285 why the draw depends on the camera (LIBERA_VIEW_DEPENDENT_* bits)

@@ -82,6 +82,8 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const liberafx::host::EffectP
     definition.RenderView = LiberaDrawPlacement::RenderView(Text(description.renderView));
     definition.RenderViewToken = LiberaRenderViews::Token(definition.RenderView);
     definition.Lod = LiberaLodViews::Register(&Owner, Owner.EffectCoordinateBasis().unitsPerMetre, description.levels);
+    auto gpu = std::shared_ptr<const liberafx::gpu_payload::ScopePayload>{}; // what is wrong with it, ReadGpu says
+    const auto gpuParticles = plan.gpu(scope, FeatureLevel, gpu, nullptr) == liberafx::Result::Ok && gpu && !gpu->programs.empty();
     using EKind = ELiberaPackageResourceKind;
     for (const auto& item : description.draws)
     {
@@ -173,6 +175,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const liberafx::host::EffectP
             : Fail(FString::Printf(TEXT("Unknown renderer kind %u."), static_cast<uint32>(item.kind))); // #302: never another kind
         if (!ok) return false;
         particles.ViewDependent = item.viewDependent;
+        particles.bMayShareBatch = draw::mayShareBatch(description, static_cast<std::size_t>(&item - description.draws.data()), gpuParticles);
         definition.CpuParticles.Add(MoveTemp(particles));
     }
     return true;

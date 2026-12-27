@@ -308,6 +308,10 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_le
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_levels_entry(
     LiberaRenderDescriptionHandle description, uint32_t index, int32_t* outEntry);
 enum { LIBERA_LOD_NO_LEVELS = -1 };
+/* #265: *outMay is 1 when the CPU sprites or models of this draw may be one with those of other effects (DrawBatches.h;
+   docs/design/draw-batching.md, 5a). gpuParticles: not 0 when the scope has a GPU system. The answer holds for every play. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_may_share_batch(
+    LiberaRenderDescriptionHandle description, uint32_t index, uint32_t gpuParticles, uint32_t* outMay);
 
 /* #571 which draws of an effect a view draws now (docs/design/quality-lod.md §3.4, §8.2; liberafx/engine/Renderer/LbLodViews.h): the bands, their
    hysteresis, the LOD transition window and LOD Fade, once for every engine. The table outlives its description. */

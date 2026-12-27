@@ -54,8 +54,9 @@ namespace LiberaFx.Unity
             internal bool measure;
             internal NativeCpuSpriteGpuBox positions;
             internal double estimate = -1;
-            internal ulong key, slot, materialKey;
             internal string materialDescription;
+            internal ulong id; // Core's number of the draw
+            internal Vector3 offset; // out (flush): its origin from the batch's, in effect space
             internal long serial;
             internal bool registered, shown = true;
             // In: it drew itself this frame (enrolled only: a flush counts it but no batch draws it).
@@ -78,8 +79,7 @@ namespace LiberaFx.Unity
             internal LiberaFxPreparedSpriteMaterial prepared;
             internal ComputeBuffer materialBuffer, slotsStandIn, rowsStandIn;
             internal Vector4[] materialData = Array.Empty<Vector4>();
-            internal ulong signature, slot;
-            internal int members;
+            internal int members; // 0: hidden, it waits for its next use
 
             public void Dispose()
             {
@@ -95,23 +95,14 @@ namespace LiberaFx.Unity
         }
 
         static readonly List<Member> members = new List<Member>();
-        static readonly Dictionary<ulong, Batch> batches = new Dictionary<ulong, Batch>();
-        static readonly Dictionary<ulong, List<Member>> groups = new Dictionary<ulong, List<Member>>();
-        static readonly Stack<List<Member>> spareLists = new Stack<List<Member>>();
-        static readonly List<ulong> stale = new List<ulong>();
-        static readonly HashSet<ulong> claimed = new HashSet<ulong>();
-        static readonly Dictionary<ulong, int> slotCounts = new Dictionary<ulong, int>();
-        static readonly Dictionary<ulong, ulong> assigned = new Dictionary<ulong, ulong>();
-        static readonly Dictionary<ulong, List<Vector3>> origins = new Dictionary<ulong, List<Vector3>>();
-        static readonly Stack<List<Vector3>> spareOrigins = new Stack<List<Vector3>>();
-        // Far to near from sortCamera, as the engine orders separate draws; ties keep submission order. One delegate
-        // (no capture), so a flush allocates nothing.
-        static Vector3 sortCamera;
-        static readonly Comparison<Member> farToNear = (a, b) =>
-        {
-            var order = (b.owner.position - sortCamera).sqrMagnitude.CompareTo((a.owner.position - sortCamera).sqrMagnitude);
-            return order != 0 ? order : a.serial.CompareTo(b.serial);
-        };
+        // #574: Core says which members are a batch, in which order, and which batches go on (NativeDrawBatches).
+        static readonly NativeDrawBatches choice = new NativeDrawBatches();
+        static readonly Dictionary<ulong, Batch> batches = new Dictionary<ulong, Batch>(); // by Core's number
+        static readonly List<Member> drawing = new List<Member>(), chosen = new List<Member>();
+        // The numbers of the names of Render Views (Core compares numbers).
+        static readonly Dictionary<string, ulong> viewNumbers = new Dictionary<string, ulong>(StringComparer.Ordinal);
+        static readonly List<ulong> failed = new List<ulong>();
+        static ulong lastId;
         static long serial;
         static bool dirty;
 
@@ -121,6 +112,7 @@ namespace LiberaFx.Unity
             foreach (var batch in batches.Values) batch.Dispose();
             batches.Clear();
             members.Clear();
+            choice.Clear();
             Collecting = false;
         }
 
@@ -145,47 +137,64 @@ namespace LiberaFx.Unity
             if (dirty) Flush();
         }
 
-        internal static ulong Mix(ulong hash, ulong value) => (hash ^ value) * 1099511628211UL;
+        static ulong Mix(ulong hash, ulong value) => (hash ^ value) * 1099511628211UL;
 
-        // The member's keys: slot (without the material's per-frame values) and key (everything).
-        /// <summary>Diagnostics: each registered member's keys.</summary>
+        /// <summary>Diagnostics: what tells each registered member apart.</summary>
         internal static string Describe()
         {
             var text = "";
             foreach (var member in members)
-                text += "member key=" + member.key.ToString("x") + " slot=" + member.slot.ToString("x") + " material=" +
-                    member.materialKey.ToString("x") + " " + member.materialDescription + " drawn=" + member.drawn +
-                    " chain=" + member.sprites.ChainKey.ToString("x") + " shader=" + (member.material ? member.material.shader.GetHashCode() : 0) +
+                text += "member material=" + (member.material ? MaterialKey(member).ToString("x") : "none") + " " + member.materialDescription +
+                    " drawn=" + member.drawn + " chain=" + member.sprites.ChainKey.ToString("x") +
+                    " shader=" + (member.material ? member.material.shader.GetHashCode() : 0) +
                     " layer=" + member.layer + " sort=" + member.sort.order + "/" + member.sort.group + "/" + member.sort.globalOrder + "/" +
-                    member.sort.framebuffer + "/" + member.sort.mode + "/" + (member.sort.renderView?.GetHashCode() ?? 0) +
+                    member.sort.framebuffer + "/" + member.sort.mode + "/" + member.sort.renderView +
                     " e2w=" + member.effectToWorld.ToString("R") + " proj=" + member.projection[0].ToString("R") + "," + member.projection[1].ToString("R") + "\n";
             return text;
         }
 
-        internal static void Key(Member member, ulong materialKey)
+        static ulong ViewNumber(string view)
         {
-            member.materialKey = materialKey;
-            var hash = member.sprites.ChainKey;
-            hash = Mix(hash, (ulong)(member.material ? member.material.shader.GetHashCode() : 0));
-            hash = Mix(hash, (ulong)member.layer);
-            hash = Mix(hash, (ulong)member.sort.order);
-            hash = Mix(hash, (ulong)member.sort.group);
-            hash = Mix(hash, (ulong)member.sort.globalOrder);
-            hash = Mix(hash, member.sort.framebuffer ? 1UL : 0UL);
-            hash = Mix(hash, (ulong)member.sort.mode);
-            hash = Mix(hash, (ulong)(member.sort.renderView?.GetHashCode() ?? 0));
-            hash = Mix(hash, member.procedural ? 1UL : 0UL);
-            hash = Mix(hash, member.viewGroup >= 0 && member.viewCamera ? (ulong)(uint)member.viewCamera.GetHashCode() + 1 : 0UL); // #307
-            // The effect-to-world basis (3x3), not its origin: members at other places move by their origin's offset in the
-            // batch (DrawBatch), as on Godot and Unreal.
-            for (var column = 0; column < 3; ++column)
-                for (var row = 0; row < 3; ++row)
-                    hash = Mix(hash, (ulong)BitConverter.SingleToInt32Bits(member.effectToWorld[row + column * 4]));
-            hash = Mix(hash, (ulong)BitConverter.DoubleToInt64Bits(member.projection[0]));
-            hash = Mix(hash, (ulong)BitConverter.DoubleToInt64Bits(member.projection[1]));
-            member.slot = hash == 0 ? 1 : hash;
-            hash = Mix(hash, materialKey);
-            member.key = hash == 0 ? 1 : hash;
+            view ??= "";
+            if (!viewNumbers.TryGetValue(view, out var number)) viewNumbers.Add(view, number = (ulong)viewNumbers.Count);
+            return number;
+        }
+
+        // The values of its material: slow to read. Unity's CRC has 32 bits, so two materials of one shader with other values are mixed
+        // up once in 4 * 10^9 pairs of draws that agree in everything else.
+        static ulong MaterialKey(Member member) => member.fragment != null
+            ? Mix(member.fragment.FragmentKey(), (ulong)(uint)member.material.GetHashCode()) : (ulong)(uint)member.material.ComputeCRC();
+
+        // All but the material's values. The hash codes of a shader and of a camera are the numbers of the objects.
+        static unsafe void Describe(Member member, ref NativeDrawBatchMember to)
+        {
+            to = default;
+            to.draw = member.id != 0 ? member.id : member.id = ++lastId;
+            to.serial = (ulong)member.serial;
+            var chain = Mix(member.sprites.ChainKey, (ulong)(uint)(member.material ? member.material.shader.GetHashCode() : 0));
+            to.chain = Mix(chain, (ulong)(uint)member.layer);
+            to.view = ViewNumber(member.sort.renderView) << 32 |
+                (member.viewGroup >= 0 && member.viewCamera ? (uint)member.viewCamera.GetHashCode() : 0u); // #307
+            to.order = member.sort.order;
+            to.group = member.sort.group;
+            to.priority = (int)member.sort.globalOrder;
+            to.variant = (member.sort.framebuffer ? 1u : 0u) | (member.procedural ? 2u : 0u) |
+                (member.viewGroup >= 0 && member.viewCamera ? 4u : 0u) | (uint)member.sort.mode << 3;
+            to.flags = member.drew ? NativeDrawBatches.MemberDrew : 0;
+            var matrix = member.effectToWorld;
+            for (var row = 0; row < 3; ++row)
+            {
+                for (var column = 0; column < 3; ++column) to.basis[row * 3 + column] = matrix[row, column];
+                to.origin[row] = matrix[row, 3];
+            }
+            for (var lane = 0; lane < 4; ++lane) to.projection[lane] = (float)member.projection[lane];
+            to.unitsPerMetre = LiberaFxDrawSort.UnitsPerMetre(matrix);
+            var anchor = member.owner.position;
+            for (var axis = 0; axis < 3; ++axis)
+            {
+                to.anchor[axis] = anchor[axis];
+                to.camera[axis] = member.camera[axis];
+            }
         }
 
         internal static void Submit(Member member)
@@ -219,143 +228,77 @@ namespace LiberaFx.Unity
         static bool Draws(Member member) => member.shown && member.count != 0 && member.owner &&
             member.owner.gameObject.activeInHierarchy && !LiberaFxSharedSimulation.HiddenByBudget(member.owner); // #233
 
-        static void Flush()
+        static void DropAll()
+        {
+            foreach (var batch in batches.Values) batch.Dispose();
+            batches.Clear();
+            choice.Clear();
+        }
+
+        static unsafe void Flush()
         {
             dirty = false;
-            foreach (var list in groups.Values)
-            {
-                list.Clear();
-                spareLists.Push(list);
-            }
-            groups.Clear();
-            // One drawing member has nothing to batch with: it draws itself and no key is worked out (a single effect
-            // pays only its enrolment). One that skipped its own draw this frame still gets a batch of one, once.
-            var drawing = 0;
-            Member only = null;
+            drawing.Clear();
             foreach (var member in members)
             {
                 member.drawn = false;
-                if (!Draws(member)) continue;
-                ++drawing;
-                only = member;
+                if (Draws(member)) drawing.Add(member);
             }
-            if (drawing < 2)
+            // One drawing member has nothing to batch with: it draws itself and Core is not asked (a single effect
+            // pays only its enrolment). One that skipped its own draw this frame still gets a batch of one, once.
+            if (drawing.Count < 2)
             {
-                if (only != null) only.alone = true;
-                if (only == null || only.drew)
+                if (drawing.Count == 1) drawing[0].alone = true;
+                if (drawing.Count == 0 || drawing[0].drew)
                 {
-                    foreach (var batch in batches.Values) batch.Dispose();
-                    batches.Clear();
+                    DropAll();
                     return;
                 }
             }
-            // Keys without the material's values first (its CRC or fragment key costs a walk over its properties); only
-            // members that share one with another member read them (two cards of one effect differ and never do).
-            slotCounts.Clear();
-            foreach (var member in members)
-            {
-                if (!Draws(member)) continue;
-                Key(member, 0);
-                slotCounts.TryGetValue(member.slot, out var seen);
-                slotCounts[member.slot] = seen + 1;
-            }
-            foreach (var member in members)
-            {
-                if (!Draws(member)) continue;
-                if (slotCounts[member.slot] > 1)
-                    Key(member, member.fragment != null ? Mix(member.fragment.FragmentKey(), (ulong)(uint)member.material.GetHashCode()) : (ulong)(uint)member.material.ComputeCRC());
-                // Precision (as #144): a batch holds members within 1 km of its first member's origin; members farther
-                // away start another batch of the same key.
-                Vector3 origin = member.effectToWorld.GetColumn(3);
-                var reach = 1000f * LiberaFxDrawSort.UnitsPerMetre(member.effectToWorld);
-                if (!origins.TryGetValue(member.key, out var anchors))
+            var described = choice.Members(drawing.Count);
+            for (var index = 0; index < drawing.Count; ++index) Describe(drawing[index], ref described[index]);
+            // The material's values (its CRC or fragment key costs a walk over its properties): only of members that they can keep apart.
+            var needed = choice.NeedMaterial(drawing.Count);
+            for (var index = 0; index < drawing.Count; ++index)
+                if (needed[index] != 0) described[index].material = MaterialKey(drawing[index]);
+            var result = choice.Group(drawing.Count, NativeDrawBatches.LoneDrawsItself); // a batch of one costs more than the plain draw
+            for (var index = 0; index < drawing.Count; ++index) drawing[index].alone = result.lone[index] != 0;
+            for (var index = 0u; index < result.releasedCount; ++index)
+                if (batches.Remove(result.released[index], out var gone)) gone.Dispose();
+            for (var index = 0u; index < result.hiddenCount; ++index)
+                if (batches.TryGetValue(result.hidden[index], out var waits))
                 {
-                    anchors = spareOrigins.Count > 0 ? spareOrigins.Pop() : new List<Vector3>();
-                    origins.Add(member.key, anchors);
+                    waits.members = 0;
+                    if (waits.submission != null) waits.submission.enabled = false;
                 }
-                var part = 0;
-                while (part < anchors.Count && (anchors[part] - origin).sqrMagnitude > reach * reach) ++part;
-                if (part == anchors.Count) anchors.Add(origin);
-                var groupKey = part == 0 ? member.key : Mix(member.key, (ulong)part);
-                if (!groups.TryGetValue(groupKey, out var list))
+            for (var place = 0u; place < result.batchCount; ++place)
+            {
+                ref var next = ref result.batches[place];
+                chosen.Clear();
+                for (var index = next.first; index < next.first + next.count; ++index)
                 {
-                    list = spareLists.Count > 0 ? spareLists.Pop() : new List<Member>();
-                    groups.Add(groupKey, list);
+                    var member = drawing[(int)result.order[index]];
+                    member.offset = new Vector3((float)result.offsets[index * 3], (float)result.offsets[index * 3 + 1], (float)result.offsets[index * 3 + 2]);
+                    chosen.Add(member);
                 }
-                list.Add(member);
-            }
-            foreach (var anchors in origins.Values)
-            {
-                anchors.Clear();
-                spareOrigins.Push(anchors);
-            }
-            origins.Clear();
-            // A group of one draws itself from the next frame on; the members that drew themselves this frame are only
-            // counted (they join the batch next frame).
-            stale.Clear();
-            foreach (var pair in groups)
-            {
-                var list = pair.Value;
-                var alone = list.Count == 1;
-                foreach (var member in list) member.alone = alone;
-                list.RemoveAll(member => member.drew);
-                if (list.Count == 0) stale.Add(pair.Key);
-            }
-            foreach (var key in stale)
-            {
-                spareLists.Push(groups[key]);
-                groups.Remove(key);
-            }
-            // Batches keep their resources by slot (a group whose key changed with the frame's time keeps its batch).
-            claimed.Clear();
-            assigned.Clear();
-            foreach (var pair in groups)
-            {
-                var slot = pair.Value[0].slot;
-                while (claimed.Contains(slot)) slot = Mix(slot, 7);
-                claimed.Add(slot);
-                assigned[pair.Key] = slot;
-            }
-            stale.Clear();
-            foreach (var pair in batches)
-                if (!claimed.Contains(pair.Key)) stale.Add(pair.Key);
-            foreach (var key in stale)
-            {
-                batches[key].Dispose();
-                batches.Remove(key);
-            }
-            foreach (var pair in groups)
-            {
-                var list = pair.Value;
-                // Far to near from the first member's camera, as the engine orders separate draws; ties keep submission order.
-                sortCamera = list[0].camera;
-                list.Sort(farToNear);
-                var signature = (ulong)list.Count;
-                foreach (var member in list) signature = Mix(Mix(signature, (ulong)member.GetHashCode()), (ulong)member.serial);
-                var slot = assigned[pair.Key];
-                if (!batches.TryGetValue(slot, out var batch))
+                if (!batches.TryGetValue(next.id, out var batch)) batches.Add(next.id, batch = new Batch());
+                if ((next.flags & NativeDrawBatches.BatchChanged) == 0 && batch.submission != null)
                 {
-                    batch = new Batch { slot = slot };
-                    batches.Add(slot, batch);
-                }
-                if (batch.signature == signature && batch.submission != null)
-                {
-                    foreach (var member in list) member.drawn = true;
+                    foreach (var member in chosen) member.drawn = true;
                     continue;
                 }
-                try
-                {
-                    Build(batch, list);
-                    batch.signature = signature;
-                }
+                try { Build(batch, chosen); }
                 catch (Exception exception) when (exception is InvalidOperationException || exception is NotSupportedException)
                 {
                     Debug.LogWarning("LiberaFX: a draw batch could not be built; its draws are drawn alone: " + exception.Message);
                     batch.Dispose();
-                    batches.Remove(slot);
-                    foreach (var member in list) member.drawn = false;
+                    batches.Remove(next.id);
+                    failed.Add(next.id); // told after the loop: what Group returned is good until the next call
+                    foreach (var member in chosen) member.drawn = false;
                 }
             }
+            foreach (var id in failed) choice.Failed(id);
+            failed.Clear();
         }
 
         static void Build(Batch batch, List<Member> list)
@@ -515,7 +458,7 @@ namespace LiberaFx.Unity
             batchCount = memberCount = 0;
             foreach (var batch in batches.Values)
             {
-                if (batch.submission == null || !batch.submission.enabled) continue;
+                if (batch.members == 0 || batch.submission == null || !batch.submission.enabled) continue;
                 ++batchCount;
                 memberCount += batch.members;
             }

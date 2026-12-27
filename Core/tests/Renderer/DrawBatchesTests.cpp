@@ -403,6 +403,8 @@ void steadyRunsAllocateNothing()
     for (auto frame = 0; frame < 10; ++frame)
     {
         for (auto& member : members) member.anchor[0] = member.draw * 37 % (100 + frame); // another order in each frame
+        if (frame % 2) // and in every second one another value of the materials
+            for (auto& member : members) member.material += 1000;
         const auto before = liberafx::counting_allocator::allocations();
         run.state.needsMaterial(members.data(), members.size(), needed.data());
         const auto grouped = run.state.group(members.data(), members.size(), run.options);

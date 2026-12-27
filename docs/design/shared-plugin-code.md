@@ -1,6 +1,6 @@
 # Shared plugin code (#574)
 
-Status: 2026-12-27. The order of the moves and the rule and limits of §5 and §6 are accepted. The trial of §3.1 succeeded, so the list is the way for all GPU work: the sort in Unreal is moved, the rest is not.
+Status: 2026-12-28. The order of the moves and the rule and limits of §5 and §6 are accepted. The trial of §3.1 succeeded, so the list is the way for all GPU work. What is moved, and what is left, is in §4.
 
 The same code is written in three plugins, so a feature costs three times the work, and an integration in an own engine is large.
 This page says what is written three times, what Core should take over, in which order, and what a person writes by hand afterwards.
@@ -122,9 +122,9 @@ connection is tried again. Godot uses it too, through `LiberaPreviewConnection`:
 
 *Core has:* the rule of a LOD transition and its tracker (`LbDrawLevels.h`), draw order keys, visibility.
 
-*Batches: Core's rule is there* (`LbDrawBatches.h`, C ABI `DrawBatches.h`; [draw-batching.md](draw-batching.md) §5a). The engines are moved to it one by one.
+*Batches: Core's rule is there* (`LbDrawBatches.h`, C ABI `DrawBatches.h`; [draw-batching.md](draw-batching.md) §5a). All three engines ask it, also which draws may join.
 
-*Proposed:* the table of culling (#571) gets two more columns, LOD answer and batch. In: for each draw its keys (chain, material values as one number from the engine, order, view, basis,
+*Later, not in batch 16:* the table of culling (#571) gets two more columns, LOD answer and batch. There is one rule already without them: all three engines ask Core's `LodViews` and `DrawBatches`. In: for each draw its keys (chain, material values as one number from the engine, order, view, basis,
 origin). Out: groups with their members in order.
 
 Read in all three batch files: the same key, the same groups, the same split at 1 km from the first member, the same rule that a single draw does not batch.
@@ -326,9 +326,7 @@ Found while reading. None of them was run. Each needs a look before it is called
 | Remainder of the spawn rate | Core's, one `double` | Core's; before #574 one `float` for the fixed and one `double` for the changing rate | Core's |
 | Stopped by its quality tier | Core's: reset | Core's, event spawning too | Core's |
 | Batches of GPU steps with simulation textures or World Fields | yes, with equal textures | yes, with equal textures (Core's order in all three) | yes, with equal textures |
-| Projection in the key of a sprite batch | 4 values | 2 values | 4 values |
-| Split of a sprite batch at 1 km | in the order of the serials | in the order of registering | in the order of the serials |
-| A material value that changes in every frame | the batch goes on with the new value | goes on, by its place | a new batch each frame |
+| Sprite batches: projection in the key, split at 1 km, a material value that changes in every frame, who may join | Core's ([draw-batching.md](draw-batching.md) §5a) | Core's | Core's |
 | Frame blend, sort resolution and sort box in the key of a sprite batch | in the key since #574; before, two draws that differ only there were one batch, with the settings of the first (no wrong picture was seen) | in the key | in the key |
 | Rule of a LOD transition | Core's | Core's (`libera_lod_*`, through `NativeLod`); before, it was written again in C# | Core's |
 | Active fluids | no limit found | no limit found | 16 (2D), 8 and 512 MiB (3D) |
@@ -458,13 +456,13 @@ Step 7 touches nothing of the others and can run beside them. Every step deletes
 
 | Part | Step | Who |
 | --- | ---: | --- |
-| CPU ribbons and material inputs in Core and Unreal (§2.8) | - | A |
-| One rule for a spawn rate over the capacity, and the other rows of §3 about the spawn rate | 5 | A, after the ribbons |
+| CPU ribbons and material inputs in Core and Unreal (§2.8) | - | in batch 16 |
+| One rule for a spawn rate over the capacity, and the other rows of §3 about the spawn rate | 5 | Core and Unreal in batch 16; Unity and Godot with B2 |
 | Live preview library (§2.2) | 7 | E |
 | Lights, blur and distortion as lists of raster passes | 6 | D, after the lights |
 | Unity and Godot: pools, order of the steps, CPU ribbons; then the vertices of a Procedural Model, then live instances in Godot with indirect groups | 5 | B2 |
 | One description of the sprite, model and decal rows (§2.6); then Unity's mirror, when the C ABI has settled | 10 | C2, after the fluids |
-| Sprite batches: the rows of §3 | 8 | open, what has landed is being checked |
+| Sprite batches: the rows of §3 | 8 | all three engines ask Core. The columns of the table of culling are not in batch 16 |
 | Playback object (§2.4): the table of events and expected states, the object in Core, then Godot | 9 | A |
 | Playback object: Unreal | 9 | A |
 | Playback object: Unity | 9 | B2 |

@@ -385,6 +385,7 @@ struct FCpuParticleDraw
     int8 TargetBlend = -1;
     // #130 / #133: the renderer's draw order and bounds.
     FLiberaDrawPlacement Placement;
+    bool bMayShareBatch = false; // #265: Core's answer (draw::mayShareBatch)
     // #285: draw::ViewDependence bits; NeedsViews below says whether each view needs its own render data.
     uint32 ViewDependent = 0;
     // Compiled Render Graph (mandatory for every CPU renderer).
@@ -821,7 +822,7 @@ struct FLiberaSpawnableRenderState::FImpl
     // #285 stage 2 (LiberaSpawnableRenderCpuModelsGpu.cpp): a CPU Model Renderer through the GPU chain, as instances.
     // #265: whether a CPU sprite or model joins the draw batches of its world, and handing it over
     // (LiberaSpawnableRenderDrawBatch.cpp; the caller sets mesh, materials and values of the member).
-    bool JoinsDrawBatch(const FInstance& instance, const FCpuParticleDraw& system, const FLiberaDrawPlacement& placement) const;
+    bool JoinsDrawBatch(const FCpuParticleDraw& system) const;
     void SubmitToDrawBatch(const FCpuParticleDraw& system, const TSharedRef<FLiberaCpuSpriteBatchMember>& member,
         const TSharedRef<const FLiberaGpuCpuSpriteFrame, ESPMode::ThreadSafe>& frame, const FLiberaDrawPlacement& placement,
         bool visible, double reachEstimate) const;

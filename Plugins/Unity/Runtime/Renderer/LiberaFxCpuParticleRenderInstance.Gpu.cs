@@ -189,20 +189,12 @@ namespace LiberaFx.Unity
         // #265: this draw's member of its batch (LiberaFxCpuSpriteBatches) while it batches.
         private LiberaFxCpuSpriteBatches.Member batchMember;
 
-        /// <summary>#265: set by the scope: it also draws ribbons or GPU particles, or another CPU card shares this card's
-        /// Sort Group (a draw stack keeps its own submissions: a batch per card would interleave overlapping stacks).</summary>
-        internal bool Stacked;
-
-        // Whether this frame's draw joins a batch: the shared simulation is collecting, and nothing views hide per effect
-        // (LOD entry) and it is not in a draw stack; a Position output carries the members' places. A card split per camera
+        // Whether this frame's draw joins a batch: Core says that it may and the shared simulation is collecting. On top of that a batch
+        // here has no values past the first 16 of a Procedural Material. A card split per camera
         // joins with each camera's copy (#307): 16 effects seen by two cameras are two batches, not 32 draws.
-        private bool BatchesOnGpu(bool procedural, int extraCount)
-        {
-            var sort = definition.sort;
-            return LiberaFxCpuSpriteBatches.Collecting && !Stacked && slotDraw == null && extraCount == 0 && sort.order == 0 &&
-                (sort.lod == null || sort.lodEntry < 0) &&
-                definition.cpuSpriteGpu.slots[0] >= 0 && (!procedural || spriteMaterial.procedural != null);
-        }
+        private bool BatchesOnGpu(bool procedural, int extraCount) =>
+            definition.mayShareBatch && LiberaFxCpuSpriteBatches.Collecting && slotDraw == null && extraCount == 0 &&
+            (!procedural || spriteMaterial.procedural != null);
 
         private static float Axes(Matrix4x4 matrix) => Mathf.Max(((Vector3)matrix.GetColumn(0)).magnitude,
             Mathf.Max(((Vector3)matrix.GetColumn(1)).magnitude, ((Vector3)matrix.GetColumn(2)).magnitude));

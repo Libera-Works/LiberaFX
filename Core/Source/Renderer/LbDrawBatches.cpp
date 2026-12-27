@@ -4,7 +4,6 @@
 #include <cmath>
 #include <cstring>
 #include <limits>
-#include <unordered_map>
 #include <utility>
 
 namespace liberafx::draw_batches {
@@ -99,7 +98,7 @@ struct DrawBatches::Impl final {
     std::vector<std::uint32_t> places;
     std::vector<std::uint64_t> rests;
     std::vector<std::pair<std::uint64_t, std::size_t>> byKey; // sorted
-    std::unordered_multimap<std::uint64_t, std::size_t> byShape;
+    std::vector<std::pair<std::uint64_t, std::size_t>> byShape; // sorted: the batches that no group has by its key
     std::vector<std::uint64_t> owners; // sorted; made when a batch is left without a group
 
     auto draws(std::uint64_t owner, const Member* members) -> bool
@@ -194,18 +193,19 @@ struct DrawBatches::Impl final {
             kept[found->second].taken = true;
         }
         for (auto index = std::size_t{}; index < kept.size(); ++index)
-            if (!kept[index].taken) byShape.emplace(kept[index].shape, index);
+            if (!kept[index].taken) byShape.emplace_back(kept[index].shape, index);
+        std::sort(byShape.begin(), byShape.end());
         const auto before = kept.size();
         for (auto& group : groups)
         {
             for (auto entry = group.first; !byShape.empty() && group.kept == kLbNone && entry < group.first + group.count; ++entry)
             {
-                const auto range = byShape.equal_range(shapeOf(members[entries[entry].member], entries[entry].rest));
-                for (auto spare = range.first; spare != range.second; ++spare)
+                const auto shape = shapeOf(members[entries[entry].member], entries[entry].rest);
+                for (auto spare = std::lower_bound(byShape.begin(), byShape.end(), std::pair{shape, std::size_t{}});
+                     spare != byShape.end() && spare->first == shape; ++spare)
                 {
-                    if (kept[spare->second].lone != group.lone) continue;
+                    if (kept[spare->second].taken || kept[spare->second].lone != group.lone) continue;
                     group.kept = spare->second;
-                    byShape.erase(spare);
                     break;
                 }
             }

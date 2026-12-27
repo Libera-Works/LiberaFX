@@ -254,18 +254,9 @@ auto PackageRenderRenderer::updateCpuSpriteOnGpu(SpawnableHost& host, const Spaw
 
 auto PackageRenderRenderer::batchesCpuSprite(const CpuParticleDraw& draw, const CpuParticleRenderInstance& renderable) const -> bool
 {
-    if (!cpu_sprite_batches::collecting() || scopeStacked_) return false;
-    if (renderable.fadeKey != 0 && renderable.cameraMask == 0) return false; // a copy per LOD Fade value; one per camera batches (#303)
-    if (draw.model) return false; // #285 stage 2: a model's GPU route writes its own MultiMesh (no sprite batch)
-    if (draw.sort.levels.table && draw.sort.levels.entry >= 0) return false; // views hide it per effect (#146/#185)
-    // Members move by their origin's offset through the Position output: a graph without one draws alone.
-    if (!draw.gpuProgram || !draw.gpuProgram->program || draw.gpuProgram->program->slots[0] < 0) return false;
-    // A card in a draw stack (#130: another CPU card of its scope in its Sort Group) keeps its own instance: a batch per
-    // card would interleave the stacks of overlapping effects.
-    if (scopeDraws_)
-        for (const auto& other : *scopeDraws_)
-            if (&other != &draw && other.sort.group == draw.sort.group && other.sort.framebuffer == draw.sort.framebuffer) return false;
-    return true;
+    // On top of Core's answer: models have no batches here yet (draw-batching.md §6), and the copy of a LOD Fade value that several
+    // cameras share is alone; one per camera batches (#303).
+    return draw.mayShareBatch && !draw.model && cpu_sprite_batches::collecting() && (renderable.fadeKey == 0 || renderable.cameraMask != 0);
 }
 
 auto PackageRenderRenderer::batchDrawsCpuSprite(const CpuParticleDraw& draw, const CpuParticleRenderInstance& renderable) const -> bool
@@ -287,7 +278,6 @@ auto PackageRenderRenderer::submitCpuSpriteBatchMember(SpawnableHost& host, cons
     member.material = renderable.spriteMaterial;
     member.sharedMaterial = renderable.materialShared;
     member.anchor = renderable.placed.origin;
-    member.basis = effectToInstance.basis;
     for (auto axis = 0; axis < 3; ++axis) member.translation[axis] = effectToInstance.origin[axis];
     member.reachEstimate = reachEstimate;
     member.fixedBox = false;

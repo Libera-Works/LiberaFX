@@ -678,7 +678,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSpriteOnGpu(FInstance& instanc
     // #265: a batched draw hands its particle values to the batch (one texture for every member) instead.
     // #262: the instance's own placement (its anchor and LOD scope), as a separate primitive would get.
     const auto placement = InstancePlacement(system.Placement, instance);
-    const auto batching = JoinsDrawBatch(instance, system, placement);
+    const auto batching = JoinsDrawBatch(system);
     // #285 stage 1: a sprite with its own quads under a Render Texture target goes to the slot pass, which runs the
     // chain itself (Engine Material sprites keep their primitive, drawn into the slot by #132).
     const auto slotQuads = !system.TargetSlot.IsNone() && !system.bCustomMaterial;

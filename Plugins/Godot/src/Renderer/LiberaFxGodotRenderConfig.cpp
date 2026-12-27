@@ -102,6 +102,8 @@ auto PackageRenderRenderer::readDraws(const host::EffectPlan& plan, std::size_t 
     const auto levels = lod_views::share(description.levels); // #146/#185: every draw's key names its quality / LOD entry
     auto draws = std::vector<Draw>{};
     auto particles = std::vector<CpuParticleDraw>{};
+    auto gpu = std::shared_ptr<const gpu_payload::ScopePayload>{}; // what is wrong with it, the GPU part says
+    const auto gpuParticles = plan.gpu(scope, featureLevel, gpu, nullptr) == Result::Ok && gpu && !gpu->programs.empty();
     for (const auto& described : description.draws)
     {
         auto result = Result::Ok;
@@ -151,6 +153,7 @@ auto PackageRenderRenderer::readDraws(const host::EffectPlan& plan, std::size_t 
             if (result == Result::Ok && !place(described, view, layer, particle.target, particle.sort, particle.bounds))
                 result = Result::InvalidBinary;
             particle.sort.levels = {levels, described.target.levels};
+            particle.mayShareBatch = draw::mayShareBatch(description, static_cast<std::size_t>(&described - description.draws.data()), gpuParticles);
         }
         // #302 a project's own renderer: nothing registers one in Godot yet, so its draw is left out, counted and named.
         else if (described.kind == draw::Kind::Project && described.project)

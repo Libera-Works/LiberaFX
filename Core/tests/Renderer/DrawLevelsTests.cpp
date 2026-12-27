@@ -213,6 +213,9 @@ int main()
     LIBERAFX_CHECK(libera_render_description_lod_default_tier(handle, nullptr) == LIBERA_INVALID_ARGUMENT);
     auto entry = std::int32_t{};
     LIBERAFX_CHECK(libera_render_description_draw_levels_entry(handle, 0, &entry) == LIBERA_OK && entry == 1);
+    auto may = std::uint32_t{9};
+    LIBERAFX_CHECK(libera_render_description_draw_may_share_batch(handle, 0, 0, &may) == LIBERA_OK && may == 0); // a draw with levels: never
+    LIBERAFX_CHECK(libera_render_description_draw_may_share_batch(handle, 99, 0, &may) == LIBERA_INVALID_ARGUMENT);
     // #571 the views through the C ABI: the entry draws in band 0 at High, nearer than 20 m.
     auto table = LiberaLodLevelsHandle{};
     auto views = LiberaLodViewsHandle{};

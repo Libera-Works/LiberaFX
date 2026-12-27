@@ -14,6 +14,7 @@ extends SceneTree
 #   share one batch; the picture also equals the one whose time is a material parameter, where they cannot batch;
 # - the picture with batching on equals the picture of the same particles with batching off (each effect alone:
 #   segment parity, far-to-near order);
+# - two fountains whose material changes in every frame stay one batch and show the values of now;
 # - once every particle of two bursts is dead no batch is left, though both effects still play;
 # - Compatibility (no RenderingDevice): nothing batches and the sprites still draw.
 const ATLAS := "/Game/LiberaTests/ParticleSpriteAtlas.ParticleSpriteAtlas"
@@ -110,6 +111,44 @@ func dead_particles() -> void:
 			check(int(batching.batches) == 1 and int(batching.members) == 2, "two bursts draw in one batch")
 		else:
 			check(int(batching.batches) == 0, "no batch is left once every particle is dead (%s)" % str(batching.batches))
+	for player in players:
+		player.stop()
+		player.get_parent().queue_free()
+	await process_frame
+
+
+# #574: two fountains of one age whose material gets another time in every frame. They stay one batch, and the batch shows the
+# time of now, not the one that it was made with.
+func changing_material() -> void:
+	var players: Array = []
+	for x in [-3.0, 3.0]:
+		var holder := Node3D.new()
+		holder.position = Vector3(x, 0, 0)
+		root.add_child(holder)
+		var player: Variant = ClassDB.instantiate("LiberaFxEffect")
+		holder.add_child(player)
+		if not load_fixture(player, "engine-fountain-time-1k"):
+			return
+		player.set_process_internal(false)
+		players.append(player)
+	players[0]._test_set_draw_batching(true)
+	players[0]._test_set_time_per_particle(false)
+	for step in range(80):
+		players[0]._advance_together([players[1]], 1.0 / 60.0)
+		await process_frame
+	var batching: Dictionary = players[0]._test_draw_batching()
+	check(int(batching.batches) == 1 and int(batching.members) == 2, "a material that changes in every frame: one batch (%s)" % batching)
+	var on := await picture()
+	players[0]._test_set_draw_batching(false)
+	players[0]._advance_together([players[1]], 0.0)
+	await process_frame
+	var off := await picture()
+	var difference := compare(on, off)
+	print("OBS a material that changes in every frame, on vs off: %s (lit %d)" % [difference, lit(off)])
+	check(lit(off) > 20, "the fountains draw")
+	check(int(difference.differing) * 1000 <= int(difference.samples), "the batch shows the values of now (%s)" % difference)
+	players[0]._test_set_draw_batching(true)
+	players[0]._test_set_time_per_particle(true)
 	for player in players:
 		player.stop()
 		player.get_parent().queue_free()
@@ -243,6 +282,7 @@ func run() -> void:
 	await process_frame
 	if not compatibility:
 		await dead_particles()
+		await changing_material()
 	if failures == 0:
 		print("PASS: draw batching (%s)" % ("Compatibility, nothing batches" if compatibility else "pictures match"))
 	quit(0 if failures == 0 else 1)

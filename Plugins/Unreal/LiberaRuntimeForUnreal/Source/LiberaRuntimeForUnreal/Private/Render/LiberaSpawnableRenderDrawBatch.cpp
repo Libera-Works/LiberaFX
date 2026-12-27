@@ -7,20 +7,11 @@
 #include "Render/LiberaDrawViews.h"
 #include "Render/LiberaInstanceParameters.h"
 
-bool FLiberaSpawnableRenderState::FImpl::JoinsDrawBatch(const FInstance& instance, const FCpuParticleDraw& system,
-    const FLiberaDrawPlacement& placement) const
+bool FLiberaSpawnableRenderState::FImpl::JoinsDrawBatch(const FCpuParticleDraw& system) const
 {
-    // A draw that views hide per effect (a LOD / LOD Fade token) or a render target slot stays on its own primitive.
-    if (!LiberaCpuSpriteBatches::Collecting() || placement.LodToken.IsValid() || placement.FadeToken.IsValid() ||
-        !placement.Slot.IsNone() || !system.TargetSlot.IsNone()) return false;
-    if (LiberaLodViews::CurrentVariant() != 0 && !LiberaDrawViews::Filter().IsSplit()) return false;
-    // A card in a draw stack (#130: other cards of the scope in its Sort Group) stays on its own primitive too: a batch
-    // per card would interleave the stacks of overlapping effects (one effect's second card over another's first).
-    if (!system.Placement.bSorted) return true;
-    if (system.Placement.Order != 0 || !instance.Definition->Ribbons.IsEmpty() || !instance.Definition->Gpu.IsEmpty()) return false;
-    for (const auto& other : instance.Definition->CpuParticles)
-        if (&other != &system && other.Placement.bSorted && other.Placement.Group == system.Placement.Group) return false;
-    return true;
+    // On top of Core's answer: the copy of a LOD Fade value that several views share is on its own primitive.
+    return system.bMayShareBatch && LiberaCpuSpriteBatches::Collecting() &&
+        (LiberaLodViews::CurrentVariant() == 0 || LiberaDrawViews::Filter().IsSplit());
 }
 
 void FLiberaSpawnableRenderState::FImpl::SubmitToDrawBatch(const FCpuParticleDraw& system,

@@ -735,6 +735,23 @@ auto detail::Reader::metaball(const json::Value& item, std::string_view where, M
     return true;
 }
 
+auto mayShareBatch(const RenderDescription& description, std::size_t draw, bool gpuParticles) noexcept -> bool
+{
+    if (draw >= description.draws.size() || gpuParticles) return false;
+    const auto& own = description.draws[draw];
+    if (own.kind != Kind::Sprite && own.kind != Kind::Model) return false;
+    if (own.target.kind != TargetKind::Framebuffer || own.target.levels >= 0 || own.target.order != 0) return false;
+    if (!own.gpuRenderGraph || !own.gpuRenderGraph->program || own.gpuRenderGraph->program->slots[0] < 0) return false;
+    for (const auto& other : description.draws)
+    {
+        if (&other == &own) continue;
+        if (other.kind == Kind::Ribbon) return false;
+        const auto particles = other.kind == Kind::Sprite || other.kind == Kind::Model || other.kind == Kind::Metaball || other.kind == Kind::Decal;
+        if (particles && other.target.kind == TargetKind::Framebuffer && other.target.group == own.target.group) return false;
+    }
+    return true;
+}
+
 auto describeRender(const std::uint8_t* json, std::size_t byteCount, RenderDescription& out, bool includePreview,
     DescribeError* error, std::uint32_t featureLevel, const json::Value* parsed) -> Result
 {

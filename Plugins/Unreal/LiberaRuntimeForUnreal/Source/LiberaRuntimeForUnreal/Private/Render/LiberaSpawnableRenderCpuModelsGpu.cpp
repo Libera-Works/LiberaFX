@@ -190,7 +190,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModelOnGpu(FInstance& instance
         return false;
     };
     if (system.ProceduralModel.IsEmpty() && batch.ModelMesh->GetNumLODs() == 1 && (system.SortMode == liberafx::ParticleSortMode::None || !translucent()) &&
-        JoinsDrawBatch(instance, system, placement))
+        JoinsDrawBatch(system))
     {
         if (!batch.BatchMember) batch.BatchMember = MakeShared<FLiberaCpuSpriteBatchMember>();
         auto& member = *batch.BatchMember;

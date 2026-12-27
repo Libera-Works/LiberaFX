@@ -240,7 +240,6 @@ auto PackageRenderRenderer::updateValues(SpawnableHost& host, double effectTime)
         {
             return Result::InvalidBinary;
         }
-        scopeStacked_ = !rootDraws_.empty() || gpu_ != nullptr; // #265: a draw stack keeps its own instances
         result = updateCpuParticles(host, {}, rootCpuParticles_, rootCpuRenderables_, *root_);
         if (result != Result::Ok)
         {
@@ -277,7 +276,6 @@ auto PackageRenderRenderer::updateValues(SpawnableHost& host, double effectTime)
         drawAnchor_ = scopeAnchor(host, child.containerId.data(), child.instanceId, sortAnchor_); // #262
         owner_ = rootOwner; // #262: a Fixed box sits at the instance's anchor (the owner's rotation and scale)
         owner_.transform.origin = drawAnchor_;
-        scopeStacked_ = !definition->draws.empty() || gpu_ != nullptr; // #265
         result = updateCpuParticles(host, scope, definition->cpuParticles,
             child.cpuRenderables, *child.node);
         if (result != Result::Ok)

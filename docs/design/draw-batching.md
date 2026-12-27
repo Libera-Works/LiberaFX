@@ -136,17 +136,45 @@ collision the engine accepts:
 
 32 bits mix up one pair in 4 x 10^9, and only draws that agree in everything else.
 
+All three engines ask Core since 2026-12-28.
+
+**Who may join** is `draw::mayShareBatch` (`LbDrawDescription.h`; for C `libera_render_description_draw_may_share_batch`). It is
+answered once, when the package is read. A CPU sprite or model may join when it
+
+- draws into the framebuffer, not into a render target slot;
+- has no quality or LOD entry;
+- has a Render Graph with a Position output, because that is what moves each effect to its place;
+- has Order 0, and its scope has no ribbon, no GPU particles and no other particle renderer in the same Sort Group. A Light Renderer
+  does not count: it draws nothing.
+
+Before, each plugin had conditions of its own. The strictest one is the rule now, with two exceptions: the stack belongs to the scope, and
+a Light Renderer is no part of it.
+
+| Difference before | Unreal | Unity | Godot |
+|---|---|---|---|
+| Order other than 0 | alone | alone | joined, now alone |
+| Render Graph without Position | joined, now alone | alone | alone |
+| GPU particles or a fluid elsewhere in the effect | joined | joined | alone, now joined |
+| A fluid in the same scope | joined | joined | alone, now joined |
+| A Light Renderer in the same Sort Group | joined | alone, now joined | alone, now joined |
+| Render target slot | alone | alone | not asked, now alone |
+
+The engine adds only what it knows by itself: whether a frame is being collected, whether several cameras share one copy of a LOD Fade
+value, and what it cannot draw in a batch (Unity: more than 16 values of a material; Unity and Godot: models).
+
 **Not decided yet:** Unity and Godot let a draw without a partner draw itself (a batch of one costs them more than a plain draw), Unreal
-makes a batch of one. Both ways are measured when all three engines ask Core; then one is the rule and the option goes, before the
-first release.
+makes a batch of one. It is decided with the one speed comparison before `main`; then one is the rule and the option goes. To switch it:
+the option of `group` (`Options::loneDrawsItself`, for C `LIBERA_DRAW_BATCHES_LONE_DRAWS_ITSELF`), given in `LiberaCpuSpriteBatches.cpp`
+(Unreal, off), `LiberaFxCpuSpriteBatches.cs` (Unity, `NativeDrawBatches.LoneDrawsItself`) and `LiberaFxGodotCpuSpriteBatches.cpp` (Godot).
+Unity and Godot also skip Core when fewer than two draws are there; for the comparison, that has to go too.
 
 ## 6. Per engine
 
 | Engine | Batch owner | What changes |
 |---|---|---|
 | Unreal | `LiberaCpuSpriteBatches` (one registry per `UWorld`, `Private/Render/LiberaCpuSpriteBatches.*`) | While the shared effect world completes its components (`FCollect`), each CPU sprite on the GPU path registers as a member (`FLiberaCpuSpriteBatchMember`, held by the draw's `FBatch`, released with it) instead of writing its own primitive. After the last completion, `Flush` asks Core which members are one (§5a) and builds one frame per batch (`BuildFrame`: segments and the members' frames as `Parts`, no particle copied on the game thread) and one `UpdatePrimitiveInstancesFromCompute`; the graph fills the batch's buffers straight from the parts when it uploads (`QueueBufferUpload` with a fill callback: one copy, as a separate draw's upload). A Procedural Material batch's particle values go the same way: each member's values (prepared on the game's threads, shared, and written again only when nobody reads them any more: `TLiberaKeptData`, #388) are copied by the render thread into the batch's locked values texture, which keeps headroom rows so a changing particle count does not re-create it. A batch whose members did not change is not rewritten. A material value that changes every frame gives a new key every frame: the batch with the old key is then taken over by the members it was made for (`Shape`: the same owner, mesh, master and placement, alone or shared), and only its values change. Effects whose values meet for a moment merge and split: a batch nobody draws with waits hidden (Core's rule, §5a). Making batches again every frame left a material instance and a texture per effect and frame to the garbage collector, tens of GB with 200 effects (#300). The primitive belongs to a member's component (re-made when that member leaves). `libera.Render.BatchDraws 0` turns batching off. |
-| Godot | `LiberaSharedEffectWorld` (`Render/LiberaFxGodotCpuSpriteBatches.*`) | While the world completes its players (`Collect`), each CPU sprite on the GPU chain registers as a `Member` (its own MultiMesh draws 0 instances). After the last completion, `flush` groups members by key (chain, material hash without the per-draw parameters, scenario, sort, the effect-to-instance basis and projection; 1 km parts) and builds one MultiMesh + compute chain per batch at the members' centroid: each member's origin offset from the first member's goes into its segment (effect space through the shared basis). A Procedural Material batch reads one values texture (part-major): nothing is packed on the main thread; each member's frame carries its own values array (shared, not copied), the render thread uploads each at its offset into one storage buffer and a small compute pass writes the buffer into the texture (`CpuSpriteGpu::reserveValues`, `recordValues`). The batch's material is a copy of the first member's with the per-draw parameters set by the batch. Compatibility (no RenderingDevice) batches nothing. A key with one member builds no batch: that member draws itself from the next frame (`Member::alone`; a batch of one costs more than the plain draw), and a new member draws itself for its first frame, only enrolled (`Member::drew`). Keys are worked out by the flush and only while two or more members draw. A world with one player does not collect at all (`Collect(world, false)`): the player draws exactly as with batching off and pays nothing; the flush runs only to drop a batch whose members left. Project setting `libera_fx/render/batch_draws`. |
-| Unity | `LiberaFxSharedSimulation` (`Runtime/Renderer/Sprite/LiberaFxCpuSpriteBatches.cs`) | Between `Begin` and `End` of the shared simulation's completions, each CPU sprite on the GPU chain registers as a `Member`. `End` groups members by key (chain, shader, material values, layer, sort, Render View, the effect-to-world basis (3x3, not the origin) and projection; 1 km parts) and draws each batch with one chain (`LiberaFxCpuSpriteGpu.DrawBatch`) and one `LiberaFxRenderSubmission` (indirect draw); each member's origin offset (in the first member's effect space) goes into its segment. A Procedural Material batch writes its members' values into one buffer. As on Godot, a key with one member builds no batch (`Member.alone`, `Member.drew`), and keys are worked out in `Flush` only while two or more members draw; the flush allocates nothing (pooled lists, one comparer). A simulation completing one effect does not collect (`Begin(false)`): the effect draws as with batching off, and `End` flushes only to drop a batch whose members left. A card built once per camera (#285) joins with each camera's copy, and the camera is in the key: effects seen by two cameras are two batches (#307; before, a second camera turned batching off). `LIBERAFX_BATCH_DRAWS=0` turns batching off. |
+| Godot | `LiberaSharedEffectWorld` (`Render/LiberaFxGodotCpuSpriteBatches.*`) | While the world completes its players (`Collect`), each CPU sprite on the GPU chain registers as a `Member` (its own MultiMesh draws 0 instances). After the last completion, `flush` asks Core which members are one (§5a; the material is a hash without the per-draw parameters) and builds one MultiMesh + compute chain per batch at the members' centroid: each member's origin offset from the first member's goes into its segment (effect space through the shared basis). A Procedural Material batch reads one values texture (part-major): nothing is packed on the main thread; each member's frame carries its own values array (shared, not copied), the render thread uploads each at its offset into one storage buffer and a small compute pass writes the buffer into the texture (`CpuSpriteGpu::reserveValues`, `recordValues`). The batch's material is a copy of the first member's with the per-draw parameters set by the batch. Compatibility (no RenderingDevice) batches nothing. A key with one member builds no batch: that member draws itself from the next frame (`Member::alone`; a batch of one costs more than the plain draw), and a new member draws itself for its first frame, only enrolled (`Member::drew`). Keys are worked out by the flush and only while two or more members draw. A world with one player does not collect at all (`Collect(world, false)`): the player draws exactly as with batching off and pays nothing; the flush runs only to drop a batch whose members left. Project setting `libera_fx/render/batch_draws`. |
+| Unity | `LiberaFxSharedSimulation` (`Runtime/Renderer/Sprite/LiberaFxCpuSpriteBatches.cs`) | Between `Begin` and `End` of the shared simulation's completions, each CPU sprite on the GPU chain registers as a `Member`. `End` asks Core which members are one (§5a) and draws each batch with one chain (`LiberaFxCpuSpriteGpu.DrawBatch`) and one `LiberaFxRenderSubmission` (indirect draw); each member's origin offset (in the first member's effect space) goes into its segment. A Procedural Material batch writes its members' values into one buffer. As on Godot, a key with one member builds no batch (`Member.alone`, `Member.drew`), and keys are worked out in `Flush` only while two or more members draw; the flush allocates nothing (pooled lists, one comparer). A simulation completing one effect does not collect (`Begin(false)`): the effect draws as with batching off, and `End` flushes only to drop a batch whose members left. A card built once per camera (#285) joins with each camera's copy, and the camera is in the key: effects seen by two cameras are two batches (#307; before, a second camera turned batching off). `LIBERAFX_BATCH_DRAWS=0` turns batching off. |
 
 Engine Material sprites with per-component material instances key on the instance's parent and parameter values, so
 two components with the same values batch; different values are different batches — never a silent visual change.
@@ -166,6 +194,7 @@ two components with the same values batch; different values are different batche
 | … a mesh with several LODs | not yet: one primitive has one LOD choice for all its instances. Needs the cells of #571. |
 | … a Procedural Model | not yet: each effect has its own mesh |
 | … translucent and sorted by depth | not yet: the particles of two overlapping effects would need one common order |
+| Model of CPU particles in Unity and Godot | not yet (open, a new feature): Core answers for them already; the engine needs a batch that draws a mesh |
 | CPU sprite on the CPU path, GPU models, GPU sprites, ribbons, decals | phases 2-3 |
 
 The goal is that every row says yes; until then the docs list them, so nobody learns "avoid renderer X".

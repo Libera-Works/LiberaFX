@@ -450,6 +450,13 @@ struct DescribeError final {
     return false;
 }
 
+// #265, #574 (docs/design/draw-batching.md §5a): whether the CPU sprites or models of this draw may be one with those of other effects.
+// Not a draw that views hide per effect (a tier or an LOD band), that goes into a render target slot, or whose Render Graph has no
+// position to move each effect by; and not one of a stack, which stays together: a draw with an Order, or beside a ribbon, GPU
+// particles or another particle renderer of its Sort Group in the same scope. (Lights are in no stack.) The answer holds for
+// every play; what the engine itself cannot draw in a batch, it leaves out on top. gpuParticles: the scope has a GPU system.
+LIBERA_RUNTIME_CORE_API auto mayShareBatch(const RenderDescription& description, std::size_t draw, bool gpuParticles) noexcept -> bool;
+
 // Reads a render configuration (UTF-8 JSON). previewOnly debug draws are kept only with includePreview. On failure
 // out is unchanged and error (when given) says why: InvalidBinary for malformed or out-of-range data,
 // UnsupportedBinary for a newer cpuParticleVersion / ribbon / debugVersion / proceduralVersion than this runtime

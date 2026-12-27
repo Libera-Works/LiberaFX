@@ -2,6 +2,7 @@
 // (with a fixture directory) every render configuration of every compiled package there.
 #include "../Procedural/ModelPacket.h"
 #include "../Procedural/PixelProgramBuilder.h"
+#include "liberafx/engine/Gpu/LbGpuPayload.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include "../../Source/Renderer/LbDrawDescriptionDetail.h"
@@ -698,6 +699,57 @@ void projectRules()
     std::puts("project renderer rules: ok");
 }
 
+// #265 which draws may be one with those of other effects (docs/design/draw-batching.md §5a).
+void batchRules()
+{
+    const auto card = [](Kind kind = Kind::Sprite) {
+        auto program = std::make_shared<gpu_payload::RenderProgram>();
+        for (auto& slot : program->slots) slot = -1;
+        program->slots[0] = 0;
+        auto draw = Draw{};
+        draw.kind = kind;
+        draw.gpuRenderGraph.emplace();
+        draw.gpuRenderGraph->program = std::move(program);
+        return draw;
+    };
+    const auto with = [&](auto&& change, bool gpuParticles = false) {
+        auto description = RenderDescription{};
+        description.draws.push_back(card());
+        change(description);
+        return mayShareBatch(description, 0, gpuParticles);
+    };
+    const auto beside = [&](Draw other) {
+        return with([&](RenderDescription& it) { it.draws.push_back(std::move(other)); });
+    };
+    require(with([](RenderDescription&) {}));
+    require(with([&](RenderDescription& it) { it.draws[0] = card(Kind::Model); }));
+    require(!mayShareBatch(RenderDescription{}, 0, false)); // no such draw
+    // The draw itself.
+    for (const auto kind : {Kind::Ribbon, Kind::Metaball, Kind::Decal, Kind::Light})
+        require(!with([&](RenderDescription& it) { it.draws[0] = card(kind); }));
+    require(!with([](RenderDescription& it) { it.draws[0].target.kind = TargetKind::RenderTexture; }));
+    require(!with([](RenderDescription& it) { it.draws[0].target.levels = 0; }));
+    require(!with([](RenderDescription& it) { it.draws[0].target.order = 1; }));
+    require(!with([](RenderDescription& it) { it.draws[0].gpuRenderGraph.reset(); }));
+    require(!with([](RenderDescription& it) {
+        auto noPosition = std::make_shared<gpu_payload::RenderProgram>(*it.draws[0].gpuRenderGraph->program);
+        noPosition->slots[0] = -1;
+        it.draws[0].gpuRenderGraph->program = std::move(noPosition);
+    }));
+    // What is beside it in the scope.
+    require(!with([](RenderDescription&) {}, true)); // GPU particles
+    require(!beside(card(Kind::Ribbon)));
+    for (const auto kind : {Kind::Sprite, Kind::Model, Kind::Metaball, Kind::Decal}) require(!beside(card(kind)));
+    require(beside(card(Kind::Light))); // is in no stack
+    auto other = card();
+    other.target.group += 1;
+    require(beside(other)); // another Sort Group
+    other = card();
+    other.target.kind = TargetKind::RenderTexture;
+    require(beside(other)); // another picture
+    std::puts("batch rules: ok");
+}
+
 // #150 what a Light Renderer may have, checked before its Render Graph (its lights: LightsTests.cpp).
 void lightRules()
 {
@@ -900,6 +952,7 @@ int main(int argc, char** argv)
     vertexAnimations();
     decalRules();
     projectRules();
+    batchRules();
     lightRules();
     softParticleRules();
     viewDependenceRules();

@@ -157,7 +157,7 @@ namespace LiberaFx.Unity
             if (LiberaFxGraphics.Missing) return LiberaFxPreparedScope.WithoutDraws(templateId, (int)payload.Info.containerCount);
             cannotPass.Clear();
             var generatedDrawBindings = GeneratedDrawBindings(payload);
-            ReadRender(renderBytes, describe, generatedDrawBindings, out var renderView, out var cpuParticles, out var unmerged, out var missingRenderers, out var renderNodes);
+            ReadRender(renderBytes, describe, generatedDrawBindings, payload.Info.programCount != 0, out var renderView, out var cpuParticles, out var unmerged, out var missingRenderers, out var renderNodes);
             var procedural = renderBytes == null || renderBytes.Length == 0 ? null
                 : LiberaFxProceduralDescription.Read(describe());
             LiberaFxTextureBinding.Apply(textureFiles, procedural);

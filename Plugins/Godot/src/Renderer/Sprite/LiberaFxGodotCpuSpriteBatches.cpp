@@ -3,6 +3,7 @@
 #include "LiberaFxGodotMaterialParameters.h"
 #include "LiberaFxGodotRenderServer.h"
 #include "liberafx/engine/Procedural/LbParticleMaterial.h"
+#include "liberafx/engine/Renderer/LbDrawBatches.h"
 
 #include <godot_cpp/classes/image.hpp>
 #include <godot_cpp/classes/image_texture.hpp>
@@ -27,13 +28,6 @@ namespace {
 auto mix(std::uint64_t hash, std::uint64_t value) -> std::uint64_t
 {
     hash ^= value + 0x9e3779b97f4a7c15ull + (hash << 6) + (hash >> 2);
-    return hash;
-}
-
-auto mixBytes(std::uint64_t hash, const void* data, std::size_t bytes) -> std::uint64_t
-{
-    const auto* p = static_cast<const std::uint8_t*>(data);
-    for (auto index = std::size_t{}; index < bytes; ++index) hash = (hash ^ p[index]) * 1099511628211ull;
     return hash;
 }
 
@@ -93,22 +87,27 @@ struct Batch final {
     OwnedRenderingRid multiMesh, instance;
     std::shared_ptr<gpu_detail::CpuSpriteGpu> sprites;
     godot::Ref<godot::ShaderMaterial> material, materialSource;
+    std::uint64_t materialValues = 0; // the materialHash that `material` was filled with
+    bool ownMaterial = false;         // a copy of its own, not the shared one
     gpu_detail::CpuSpriteGpu::Bound bound;
     godot::Ref<godot::ImageTexture> extras;
     std::uint32_t capacity = 0; // MultiMesh instances
-    std::uint64_t signature = 0;
     std::uint64_t owner = 0;
     std::uint64_t uploadBytes = 0;
-    std::int64_t members = 0;
+    std::int64_t members = 0; // 0: hidden, it waits for its next use
     godot::RID scenario;
     std::unique_ptr<material_parameters::Values> parameters; // #300
 };
 
 struct World final {
     std::vector<std::weak_ptr<Member>> members;
-    std::vector<std::shared_ptr<Member>> live; // flush scratch
-    std::unordered_map<std::uint64_t, std::uint32_t> counts; // flush scratch
-    std::map<std::uint64_t, std::unique_ptr<Batch>> batches;
+    // #574: Core says which members are a batch, in which order, and which batches go on (LbDrawBatches.h).
+    draw_batches::DrawBatches choice;
+    std::map<std::uint64_t, std::unique_ptr<Batch>> batches; // by Core's number
+    // Flush scratch: the members that draw, and what Core compares of them.
+    std::vector<std::shared_ptr<Member>> live;
+    std::vector<draw_batches::Member> described;
+    std::vector<std::uint8_t> needed;
     bool dirty = false;
 };
 
@@ -185,32 +184,43 @@ Collect::~Collect()
     if (batching || dirty(world)) flush(world);
 }
 
-void keys(Member& member, bool parameters)
+namespace {
+
+// What Core compares of a member, all but the material's parameter values (materialHash). A shader, a scenario and a chain are hashes
+// or numbers of 64 bits; Godot hashes a parameter's value and a view's name to 32 bits.
+auto describe(const Member& member) -> draw_batches::Member
 {
+    auto out = draw_batches::Member{};
+    out.draw = reinterpret_cast<std::uintptr_t>(&member);
+    out.serial = member.serial;
     auto hash = member.sprites ? member.sprites->chainHash() : 0;
-    auto material = std::uint64_t{};
-    if (parameters) material = materialHash(member.material);
-    else if (member.material.is_valid()) // the shader and priority only: what tells members apart without reading values
+    if (member.material.is_valid())
     {
         const auto shader = member.material->get_shader();
-        material = mix(shader.is_valid() ? shader->get_rid().get_id() : 0,
-            static_cast<std::uint64_t>(member.material->get_render_priority() + 1024));
+        hash = mix(hash, shader.is_valid() ? shader->get_rid().get_id() : 0);
+        hash = mix(hash, static_cast<std::uint64_t>(member.material->get_render_priority() + 1024));
     }
-    hash = mix(hash, (member.procedural ? 2u : 0u) | (std::uint64_t{member.extraCount} << 8));
     hash = mix(hash, member.scenario.get_id());
-    const std::int32_t order[]{member.sort.order, member.sort.group, member.sort.priority, member.sort.framebuffer ? 1 : 0,
-        static_cast<std::int32_t>(member.sort.viewLayer), static_cast<std::int32_t>(member.cameraMask)};
-    hash = mixBytes(hash, order, sizeof order);
-    hash = mix(hash, static_cast<std::uint64_t>(member.sort.view.hash()));
-    if (member.frame)
+    hash = mix(hash, static_cast<std::uint64_t>(static_cast<std::uint32_t>(member.sort.viewLayer)));
+    out.chain = hash;
+    out.view = mix(static_cast<std::uint64_t>(member.sort.view.hash()), member.cameraMask);
+    out.order = member.sort.order, out.group = member.sort.group, out.priority = member.sort.priority;
+    out.variant = (member.sort.framebuffer ? 1u : 0u) | (member.procedural ? 2u : 0u) | (member.extraCount << 2);
+    out.drew = member.drew;
+    for (auto row = 0; row < 3; ++row)
+        for (auto column = 0; column < 3; ++column) out.basis[row * 3 + column] = member.frame->instanceRows[static_cast<std::size_t>(row * 4 + column)];
+    std::copy_n(member.frame->projection.begin(), 4, out.projection);
+    out.unitsPerMetre = member.unitsPerMetre;
+    for (auto axis = 0; axis < 3; ++axis)
     {
-        // The coordinate basis (the effect-to-instance 3x3) and the batch-wide projection.
-        for (auto row = 0; row < 3; ++row) hash = mixBytes(hash, member.frame->instanceRows.data() + row * 4, 3 * sizeof(float));
-        hash = mixBytes(hash, member.frame->projection.data(), sizeof(float) * 4);
+        out.anchor[axis] = member.anchor[axis];
+        out.origin[axis] = static_cast<double>(member.anchor[axis]) + member.translation[static_cast<std::size_t>(axis)];
+        out.camera[axis] = member.camera[axis];
     }
-    const auto key = mix(hash, material);
-    member.key = key == 0 ? 1 : key;
+    return out;
 }
+
+} // namespace
 
 void submit(const std::shared_ptr<Member>& member)
 {
@@ -259,94 +269,65 @@ void flush(const void* worldKey)
         if (!member->visible || !member->shown || !member->frame || member->frame->count == 0 || !member->sprites) continue;
         live.push_back(std::move(member));
     }
-    // One drawing member has nothing to batch with: it draws itself, and no key is worked out (the common single
+    // One drawing member has nothing to batch with: it draws itself, and nothing is asked (the common single
     // effect pays only its enrolment).
     if (live.size() < 2)
     {
         for (auto& member : live) member->alone = true;
         if (live.empty() || live[0]->drew) // else it skipped its own draw this frame: a batch of one draws it, once
         {
+            world.choice.clear();
             world.batches.clear();
             live.clear();
             return;
         }
     }
-    // Keys without the material's parameter values first (reading them costs a call each); only members that share
-    // one with another member read them (two cards of one effect differ in their chains and never do).
-    auto& counts = world.counts;
-    counts.clear();
-    for (auto& member : live)
-    {
-        keys(*member, false);
-        ++counts[member->key];
-    }
-    std::map<std::uint64_t, std::vector<std::shared_ptr<Member>>> groups;
-    for (auto& member : live)
-    {
-        if (counts[member->key] > 1) keys(*member, true);
-        groups[member->key].push_back(member);
-    }
-    live.clear();
-    // Precision (as #144): a batch holds members within 1 km of its first member's origin; members farther away start
-    // another batch of the same key.
-    {
-        std::map<std::uint64_t, std::vector<std::shared_ptr<Member>>> split;
-        for (auto& [groupKey, members] : groups)
+    auto& described = world.described;
+    described.clear();
+    for (const auto& member : live) described.push_back(describe(*member));
+    // Reading a material's parameter values costs a call each: only for members that they can keep apart.
+    world.needed.resize(live.size());
+    world.choice.needsMaterial(described.data(), described.size(), world.needed.data());
+    for (auto index = std::size_t{}; index < live.size(); ++index)
+        if (world.needed[index]) described[index].material = materialHash(live[index]->material);
+    auto options = draw_batches::Options{};
+    options.loneDrawsItself = true; // a batch of one costs more than the plain draw
+    if (!world.choice.group(described.data(), described.size(), options)) return;
+    for (auto index = std::size_t{}; index < live.size(); ++index) live[index]->alone = world.choice.lone()[index] != 0;
+    for (const auto id : world.choice.released()) world.batches.erase(id);
+    for (const auto id : world.choice.hidden())
+        if (const auto waits = world.batches.find(id); waits != world.batches.end())
         {
-            std::sort(members.begin(), members.end(), [](const auto& a, const auto& b) { return a->serial < b->serial; });
-            std::vector<godot::Vector3> origins;
-            for (auto& member : members)
-            {
-                const auto reach = 1000.0 * std::max(1e-6, member->unitsPerMetre);
-                auto part = std::size_t{};
-                while (part < origins.size() && origins[part].distance_squared_to(member->anchor) > reach * reach) ++part;
-                if (part == origins.size()) origins.push_back(member->anchor);
-                split[part == 0 ? groupKey : mix(groupKey, part)].push_back(member);
-            }
+            waits->second->members = 0;
+            if (waits->second->instance.isValid()) server->instance_set_visible(waits->second->instance.get(), false);
         }
-        groups = std::move(split);
-    }
-    // A group of one draws itself from the next frame on (a batch of one costs more than the plain draw); the members
-    // that drew themselves this frame are only counted (they join the batch next frame).
-    for (auto it = groups.begin(); it != groups.end();)
+    const auto drop = [&world](std::uint64_t id) {
+        world.batches.erase(id);
+        world.choice.failed(id);
+    };
+    // Of the draw at this place in the order; read now if Core did not need it to tell draws apart.
+    const auto materialValues = [&](std::uint32_t at) {
+        const auto place = world.choice.order()[at];
+        return world.needed[place] ? described[place].material : materialHash(live[place]->material);
+    };
+    for (const auto& chosen : world.choice.batches())
     {
-        auto& members = it->second;
-        const auto alone = members.size() == 1;
-        for (auto& member : members) member->alone = alone;
-        members.erase(std::remove_if(members.begin(), members.end(), [](const auto& member) { return member->drew; }), members.end());
-        it = members.empty() ? groups.erase(it) : std::next(it);
-    }
-    for (auto it = world.batches.begin(); it != world.batches.end();)
-        it = groups.count(it->first) ? std::next(it) : world.batches.erase(it);
-    for (auto& [groupKey, members] : groups)
-    {
-        // Far to near from the first member's camera (by each member's own anchor), as the engine orders separate
-        // instances; ties keep the submission order. Blocks stay whole, so alpha members draw as they did apart.
-        const auto camera = members[0]->camera;
-        std::stable_sort(members.begin(), members.end(), [&camera](const auto& a, const auto& b) {
-            return a->anchor.distance_squared_to(camera) > b->anchor.distance_squared_to(camera);
-        });
-        auto signature = std::uint64_t{members.size()};
-        for (const auto& member : members)
-            signature = mix(mix(signature, reinterpret_cast<std::uintptr_t>(member.get())), member->serial);
-        auto& owned = world.batches[groupKey];
+        auto members = std::vector<std::shared_ptr<Member>>{};
+        members.reserve(chosen.count);
+        for (auto index = chosen.first; index < chosen.first + chosen.count; ++index) members.push_back(live[world.choice.order()[index]]);
+        auto& owned = world.batches[chosen.id];
         if (!owned) owned = std::make_unique<Batch>();
         auto& batch = *owned;
         const auto& first = *members[0];
-        if (batch.signature == signature && batch.instance.isValid())
+        if (!chosen.changed && batch.instance.isValid())
         {
             for (const auto& member : members) member->drawn = true;
             continue;
         }
         // The batch instance sits at the centroid of the members' anchors (its sort point); each member's particles move
         // by its effect origin's offset from the first member's (effect space, through the shared basis).
-        auto centroid = godot::Vector3{};
-        for (const auto& member : members) centroid += member->anchor;
-        centroid /= static_cast<godot::real_t>(members.size());
-        const auto inverse = first.basis.inverse();
-        const auto origin = [](const Member& member, std::size_t axis) {
-            return static_cast<double>(member.anchor[static_cast<int>(axis)]) + member.translation[axis];
-        };
+        const auto centroid = godot::Vector3(static_cast<godot::real_t>(chosen.anchor[0]), static_cast<godot::real_t>(chosen.anchor[1]),
+            static_cast<godot::real_t>(chosen.anchor[2]));
         auto frame = std::shared_ptr<gpu_detail::CpuSpriteGpuFrame>{};
         auto total = 0u;
         if (members.size() == 1)
@@ -367,12 +348,11 @@ void flush(const void* worldKey)
             frame->worldAxes = head.worldAxes;
             frame->members.reserve(members.size());
             frame->segments.reserve(members.size() * gpu_detail::kLbSegmentVectors * 4);
-            for (const auto& member : members)
+            for (auto place = std::size_t{}; place < members.size(); ++place)
             {
-                std::array<double, 3> host{}, offset{};
-                for (auto axis = 0u; axis < 3; ++axis) host[axis] = origin(*member, axis) - origin(first, axis);
-                for (auto row = 0; row < 3; ++row)
-                    offset[row] = inverse.rows[row][0] * host[0] + inverse.rows[row][1] * host[1] + inverse.rows[row][2] * host[2];
+                const auto& member = members[place];
+                auto offset = std::array<double, 3>{};
+                std::copy_n(world.choice.offsets().begin() + static_cast<std::ptrdiff_t>((chosen.first + place) * 3), 3, offset.begin());
                 gpu_detail::appendSegment(*member->frame, offset, frame->segments);
                 frame->members.push_back(member->frame);
                 total += member->frame->count;
@@ -412,7 +392,7 @@ void flush(const void* worldKey)
         if (!batch.sprites) batch.sprites = std::make_shared<gpu_detail::CpuSpriteGpu>(first.sprites->config());
         if (batch.sprites->reserve(total, error) != Result::Ok)
         {
-            world.batches.erase(groupKey);
+            drop(chosen.id);
             continue; // the members are not drawn by a batch: their renderers draw them alone next frame
         }
         const auto needed = std::max(total * parts, 1u);
@@ -445,27 +425,29 @@ void flush(const void* worldKey)
             {
                 batch.material = first.material;
                 batch.materialSource = first.material;
+                batch.ownMaterial = false;
                 batch.quad->set_material(batch.material);
             }
         }
-        else if (batch.materialSource != first.material || batch.material.is_null())
+        // The batch goes on when a value of the material changes, so its copy takes the values again: also from the same source.
+        else if (const auto values = materialValues(chosen.first);
+            !batch.ownMaterial || batch.materialSource != first.material || batch.materialValues != values)
         {
-            // A new material with the first member's shader and parameter values (every member's agree: the key).
-            batch.material.instantiate();
-            batch.material->set_shader(first.material->get_shader());
-            batch.material->set_render_priority(first.material->get_render_priority());
-            if (const auto shader = first.material->get_shader(); shader.is_valid())
+            const auto shader = first.material->get_shader();
+            if (!batch.ownMaterial || batch.material->get_shader() != shader)
             {
-                const auto uniforms = shader->get_shader_uniform_list();
-                for (auto index = 0; index < uniforms.size(); ++index)
-                {
-                    const auto name = godot::StringName(godot::Dictionary(uniforms[index]).get("name", godot::String{}));
-                    if (!perDraw(name)) batch.material->set_shader_parameter(name, first.material->get_shader_parameter(name));
-                }
+                batch.material.instantiate();
+                batch.material->set_shader(shader);
+                batch.ownMaterial = true;
+                batch.bound = {};
+                batch.quad->set_material(batch.material);
             }
+            batch.material->set_render_priority(first.material->get_render_priority());
+            if (shader.is_valid())
+                for (const auto& name : keyParameters(shader))
+                    if (!name.is_empty()) batch.material->set_shader_parameter(name, first.material->get_shader_parameter(name));
             batch.materialSource = first.material;
-            batch.bound = {};
-            batch.quad->set_material(batch.material);
+            batch.materialValues = values;
         }
         auto& gpu = *batch.sprites;
         if (first.procedural)
@@ -474,7 +456,7 @@ void flush(const void* worldKey)
             // array at its offset (CpuSpriteGpu::reserveValues): nothing is packed here.
             if (gpu.reserveValues(total * parts, error) != Result::Ok)
             {
-                world.batches.erase(groupKey);
+                drop(chosen.id);
                 continue;
             }
             frame->valueParts = parts;
@@ -519,7 +501,7 @@ void flush(const void* worldKey)
                     device ? static_cast<std::size_t>(device->limit_get(godot::RenderingDevice::LIMIT_MAX_TEXTURE_SIZE_2D)) : 16384u);
                 if (!layout)
                 {
-                    world.batches.erase(groupKey);
+                    drop(chosen.id);
                     continue;
                 }
                 auto extras = godot::PackedByteArray{};
@@ -537,7 +519,7 @@ void flush(const void* worldKey)
                 }
                 if (!complete)
                 {
-                    world.batches.erase(groupKey);
+                    drop(chosen.id);
                     continue;
                 }
                 const auto extraImage = godot::Image::create_from_data(static_cast<int>(layout.width), static_cast<int>(layout.height),
@@ -595,10 +577,10 @@ void flush(const void* worldKey)
         draw_order::applyInstance(batch.instance.get(), first.sort, first.unitsPerMetre, &centroid, first.tier);
         if (first.cameraMask != 0) server->instance_set_layer_mask(batch.instance.get(), first.cameraMask);
         server->instance_set_visible(batch.instance.get(), true);
-        batch.signature = signature;
         batch.owner = first.owner;
         batch.members = static_cast<std::int64_t>(members.size());
     }
+    live.clear();
 }
 
 auto dirty(const void* worldKey) -> bool
@@ -622,7 +604,7 @@ auto ownedStats(std::uint64_t owner) -> OwnedStats
     for (const auto& [worldKey, world] : registry().worlds)
         for (const auto& [batchKey, batch] : world.batches)
         {
-            if (!batch || batch->owner != owner || !batch->instance.isValid()) continue;
+            if (!batch || batch->owner != owner || batch->members == 0 || !batch->instance.isValid()) continue;
             ++out.draws;
             out.instances += batch->capacity;
             out.bytes += batch->uploadBytes;
@@ -638,7 +620,7 @@ void stats(const void* worldKey, std::int64_t& batches, std::int64_t& members)
     if (found == registry().worlds.end()) return;
     for (const auto& [batchKey, batch] : found->second.batches)
     {
-        if (!batch || !batch->instance.isValid()) continue;
+        if (!batch || batch->members == 0 || !batch->instance.isValid()) continue;
         ++batches;
         members += batch->members;
     }
@@ -657,7 +639,6 @@ auto describe(const void* worldKey) -> godot::Array
         auto entry = godot::Dictionary{};
         entry["chain"] = godot::String::num_uint64(member->sprites ? member->sprites->chainHash() : 0, 16);
         entry["material"] = godot::String::num_uint64(materialHash(member->material), 16);
-        entry["key"] = godot::String::num_uint64(member->key, 16);
         entry["drawn"] = member->drawn;
         entry["visible"] = member->visible && member->shown;
         auto differing = godot::PackedStringArray{};

@@ -4490,6 +4490,7 @@
         "Plugins/Godot/Tests/draw_batching_smoke.gd",
         "Plugins/Godot/Tests/draw_batching_timing_smoke.gd",
         "Plugins/Unity/Runtime/Renderer/Sprite/LiberaFxCpuSpriteBatches.cs",
+        "Plugins/Unity/Runtime/Interop/LiberaFxNativeDrawBatches.cs",
         "Plugins/Unity/Editor/Tests/Renderer/LiberaDrawBatchingVerification.cs",
         "Plugins/Unity/Runtime/Host/LiberaFxSharedSimulation.cs",
         "Plugins/Godot/src/Player/LiberaFxGodot.cpp",

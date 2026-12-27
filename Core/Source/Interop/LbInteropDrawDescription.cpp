@@ -501,3 +501,12 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_levels_entry(Lib
     *outEntry = description->description.draws[index].target.levels;
     return LIBERA_OK;
 }
+
+LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_may_share_batch(LiberaRenderDescriptionHandle description,
+    uint32_t index, uint32_t gpuParticles, uint32_t* outMay)
+{
+    if (!description) return LIBERA_INVALID_HANDLE;
+    if (!outMay || index >= description->description.draws.size()) return LIBERA_INVALID_ARGUMENT;
+    *outMay = liberafx::draw::mayShareBatch(description->description, index, gpuParticles != 0) ? 1u : 0u;
+    return LIBERA_OK;
+}

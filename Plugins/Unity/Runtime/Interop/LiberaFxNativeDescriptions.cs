@@ -454,6 +454,8 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern int libera_render_description_draw_levels_entry(IntPtr description, uint draw, out int entry);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern int libera_render_description_draw_may_share_batch(IntPtr description, uint draw, uint gpuParticles, out uint may);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern int libera_gpu_payload_draw_levels_entry(IntPtr payload, uint program, uint kind, uint index,
             out int entry);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -494,6 +496,7 @@ namespace LiberaFx.Unity
             Check<NativeDrawInput>(88); Check<NativeDrawResource>(16); Check<NativeRenderTargetSlot>(108); Check<NativeDrawRibbon>(296);
             Check<NativeDrawCpuSpriteGpu>(80); Check<NativeCpuSpriteGpuInput>(16); Check<NativeCpuSpriteGpuBox>(56);
             Check<NativeMaterialParameterBlock>(28); Check<NativeMaterialParameterPass>(64);
+            Check<NativeDrawBatchMember>(264); Check<NativeDrawBatchInput>(32); Check<NativeDrawBatch>(96); Check<NativeDrawBatchOutput>(72);
             layoutChecked = true;
         }
 
@@ -924,6 +927,14 @@ namespace LiberaFx.Unity
             NativeDescriptions.Require(NativeDescriptions.libera_render_description_draw_levels_entry(Handle, draw, out var entry),
                 "libera_render_description_draw_levels_entry");
             return entry;
+        }
+
+        /// <summary>#265: whether this draw may be one with the same draw of other effects. gpuParticles: the scope has a GPU system.</summary>
+        internal bool MayShareBatch(uint draw, bool gpuParticles)
+        {
+            NativeDescriptions.Require(NativeDescriptions.libera_render_description_draw_may_share_batch(Handle, draw, gpuParticles ? 1u : 0u, out var may),
+                "libera_render_description_draw_may_share_batch");
+            return may != 0;
         }
 
         /// <summary>#146/#185 the scope's quality / LOD table, or null when no draw is limited.</summary>

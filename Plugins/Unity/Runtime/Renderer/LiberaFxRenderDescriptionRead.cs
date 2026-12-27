@@ -121,7 +121,7 @@ namespace LiberaFx.Unity
         // #146/#185 the quality / LOD table of the scope being prepared (ReadRender, then ResolveGpuProgram).
         private LiberaFxLodLevels scopeLevels;
 
-        private unsafe void ReadRender(byte[] bytes, Func<NativeRenderDescription> describe, LiberaFxGeneratedRenderTexturePayload[] generated,
+        private unsafe void ReadRender(byte[] bytes, Func<NativeRenderDescription> describe, LiberaFxGeneratedRenderTexturePayload[] generated, bool gpuParticles,
             out string renderView, out LiberaFxPreparedCpuParticleRenderer[] cpuParticles, out string[] unmerged, out string[] missingRenderers, out List<LiberaFxRenderNodePayload> nodes)
         {
             renderView = LiberaFxRenderViewFilter.Game;
@@ -148,7 +148,11 @@ namespace LiberaFx.Unity
                 var own = generated.Where(binding => binding.nodeId == draw.nodeId).ToArray();
                 switch (draw.info.kind)
                 {
-                    case NativeDescriptions.DrawSprite: particles.Add(ResolveCpuSprite(description, draw)); break;
+                    case NativeDescriptions.DrawSprite:
+                        var sprite = ResolveCpuSprite(description, draw);
+                        sprite.mayShareBatch = description.MayShareBatch(index, gpuParticles);
+                        particles.Add(sprite);
+                        break;
                     case NativeDescriptions.DrawMetaball: particles.Add(ResolveCpuMetaball(description, draw, own)); break;
                     case NativeDescriptions.DrawModel:
                         var prepared = ResolveCpuModel(description, draw, own);
