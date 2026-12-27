@@ -21,16 +21,70 @@ namespace LiberaFx.Unity.Editor
     ""blend"": ""Add"", ""clear"": [ 0, 0, 0, 0 ], ""clearMode"": ""InUse"", ""depthTest"": false }
 ]";
 
+        const string ProjectJson = "{ \"version\": 1, \"renderTargetSlots\": " + SlotJson + ", \"sharedPointNames\": [] }";
+
+        // #589: JSON given to the game, or a damaged block, is refused with a message, and the slots stay.
+        static void Refusals(string pipeline)
+        {
+            var damaged = LiberaFxRenderTargetSlotList.Convert(ProjectJson);
+            Array.Resize(ref damaged, damaged.Length - 1);
+            foreach (var bytes in new[] { System.Text.Encoding.UTF8.GetBytes(ProjectJson), damaged })
+            {
+                var message = "";
+                try { LiberaFxRenderTargetSlots.SetSlotDefinitions(bytes); }
+                catch (InvalidOperationException error) { message = error.Message; }
+                Check(message.Length > 0 && LiberaFxRenderTargetSlots.Find("Keep") != null, pipeline + ": bytes that are no slot list are refused: " + message);
+            }
+        }
+
+        // #589: a project.lfxsettings in Resources is used without a call, follows its file, and goes with it. The slots of the test come back at the end.
+        static void ImportedList(string pipeline)
+        {
+            const string folder = "Assets/LiberaSlotList", file = folder + "/Resources/project.lfxsettings";
+            if (Resources.Load<LiberaFxGlobalsList>("project"))
+            {
+                Check(false, pipeline + ": the test project has a project.lfxsettings of its own.");
+                return;
+            }
+            System.IO.Directory.CreateDirectory(folder + "/Resources");
+            try
+            {
+                LiberaFxRenderTargetSlots.ResetSlotDefinitions();
+                Check(LiberaFxRenderTargetSlots.Find("Keep") == null, pipeline + ": without a file there is the default slot.");
+                Import(file, ProjectJson);
+                Check(LiberaFxRenderTargetSlots.Find("Keep") is { KeepWhileInUse: true, DepthTest: false, UsedChannels: 1 }, pipeline + ": the imported file gives the slots.");
+                Import(file, ProjectJson.Replace("Keep", "Kept"));
+                Check(LiberaFxRenderTargetSlots.Find("Keep") == null && LiberaFxRenderTargetSlots.Find("Kept") != null, pipeline + ": the slots follow the file.");
+                LiberaFxRenderTargetSlots.SetSlotDefinitions(LiberaFxRenderTargetSlotList.Convert(SlotJson));
+                Import(file, ProjectJson.Replace("Keep", "Other"));
+                Check(LiberaFxRenderTargetSlots.Find("Keep") != null, pipeline + ": a list of the game stays when the file changes.");
+                LiberaFxRenderTargetSlots.SetSlotDefinitions(Resources.Load<LiberaFxGlobalsList>("project"));
+                Check(LiberaFxRenderTargetSlots.Find("Other") != null, pipeline + ": the game can give the imported file.");
+            }
+            finally { UnityEditor.AssetDatabase.DeleteAsset(folder); }
+            LiberaFxRenderTargetSlots.ResetSlotDefinitions();
+            Check(LiberaFxRenderTargetSlots.GetSlotNames().Count == 1, pipeline + ": without the file there is the default slot again.");
+            LiberaFxRenderTargetSlots.SetSlotDefinitions(LiberaFxRenderTargetSlotList.Convert(ProjectJson));
+        }
+
+        static void Import(string file, string text)
+        {
+            System.IO.File.WriteAllText(file, text);
+            UnityEditor.AssetDatabase.ImportAsset(file, UnityEditor.ImportAssetOptions.ForceSynchronousImport | UnityEditor.ImportAssetOptions.ForceUpdate);
+        }
+
         static readonly List<ComputeBuffer> buffers = new List<ComputeBuffer>();
 
         static void SlotChecks(string pipeline)
         {
             // #574: a project that never changed its slots has no list in its file: the default slot.
-            LiberaFxRenderTargetSlots.SetSlotDefinitions("{ \"version\": 1, \"sharedPointNames\": [] }");
+            LiberaFxRenderTargetSlots.SetSlotDefinitions(LiberaFxRenderTargetSlotList.Convert("{ \"version\": 1, \"sharedPointNames\": [] }"));
             Check(LiberaFxRenderTargetSlots.GetSlotNames() is { Count: 1 } names && names[0] == "Distortion", pipeline + ": a project file without a slot list has the default slot.");
             // #216: the slots come as the editor's project.lfxsettings stores them (an object with renderTargetSlots).
-            LiberaFxRenderTargetSlots.SetSlotDefinitions("{ \"version\": 1, \"renderTargetSlots\": " + SlotJson + ", \"sharedPointNames\": [] }");
+            LiberaFxRenderTargetSlots.SetSlotDefinitions(LiberaFxRenderTargetSlotList.Convert(ProjectJson));
             Check(LiberaFxRenderTargetSlots.Find("Keep") != null, pipeline + ": project.lfxsettings sets the slot list.");
+            Refusals(pipeline);
+            ImportedList(pipeline);
             camera.transform.position = new Vector3(0, 0, -20);
             camera.orthographicSize = 8;
             var owner = new GameObject("Slot sprites");
@@ -100,7 +154,7 @@ namespace LiberaFx.Unity.Editor
                 Object.DestroyImmediate(occluder);
                 game.Release();
                 Object.DestroyImmediate(game);
-                LiberaFxRenderTargetSlots.SetSlotDefinitions(null);
+                LiberaFxRenderTargetSlots.ResetSlotDefinitions();
                 LiberaFxRenderTargetSlots.AutoCreateDefaultSlots = false;
                 LiberaFxRenderTargetSlots.AutoCreateDefaultSlots = true;
             }

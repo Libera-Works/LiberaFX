@@ -107,7 +107,7 @@ Open them with **File → Open**, or ask an AI client for
 The trail needs the Distortion slot's **Clear** set to **InUse**. A sample
 cannot change the project's slots, so do it yourself: in the editor
 **Settings** ▸ **Project** ▸ **Render Targets**, and in the engine the slot list it reads
-(Unreal **Slot Definitions**, Unity `SetSlotDefinitions`, Godot
+(Unreal **Slot Definitions**, Unity `project.lfxsettings` in `Resources`, Godot
 `set_slot_definitions`), with `"clearMode": "InUse"` on the Distortion slot.
 With the default **EveryFrame**, the slot is cleared every frame and only a
 faint haze follows the quad. See the warning about InUse
@@ -182,9 +182,15 @@ mistake, the engine's log names the slot and the wrong value.
 
 ### Slots in Unity
 
+Put the editor's `project.lfxsettings` into a folder named `Resources`, as for the
+globals. Its slots are then used without a call, also in a build:
+the import makes a small binary list of them, so the game reads no JSON.
+
 `LiberaFxRenderTargetSlots` holds the runtime API:
-`SetSlotDefinitions(json)` replaces the slot list (the text of the editor's
-`project.lfxsettings`, a `RenderTargets.json` or a slot array),
+`SetSlotDefinitions` takes a list that comes another way: an imported
+`project.lfxsettings` (from an AssetBundle, for example) or the bytes that
+`LiberaFxRenderTargetSlotList.Convert(json)` in the editor assembly or
+`LiberaFxConverter slots` makes. `ResetSlotDefinitions()` goes back to the project's list.
 `AutoCreateDefaultSlots` (on by default) binds every slot to a runtime-owned
 texture (RG16F up to two used channels, else RGBA16F),
 `RegisterRenderTargetFormat(slot, format, scale)` picks a format and

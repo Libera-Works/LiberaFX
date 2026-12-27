@@ -21,7 +21,7 @@ namespace LiberaFx.Unity.Editor
 
         static void MeshSlotChecks(string pipeline)
         {
-            LiberaFxRenderTargetSlots.SetSlotDefinitions(SlotJson);
+            LiberaFxRenderTargetSlots.SetSlotDefinitions(LiberaFxRenderTargetSlotList.Convert(SlotJson));
             camera.transform.position = new Vector3(0, 0, -20);
             camera.orthographicSize = 8;
             var owner = new GameObject("Slot meshes");
@@ -71,7 +71,7 @@ namespace LiberaFx.Unity.Editor
                 Object.DestroyImmediate(quad);
                 Object.DestroyImmediate(owner);
                 Object.DestroyImmediate(occluder);
-                LiberaFxRenderTargetSlots.SetSlotDefinitions(null);
+                LiberaFxRenderTargetSlots.ResetSlotDefinitions();
                 LiberaFxRenderTargetSlots.AutoCreateDefaultSlots = false;
                 LiberaFxRenderTargetSlots.AutoCreateDefaultSlots = true;
             }

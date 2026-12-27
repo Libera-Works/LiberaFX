@@ -92,7 +92,7 @@ AI クライアントにスタイル名を指定して `libera_create_particle_s
 
 残像を残すには、Distortion スロットの **クリア** を **InUse** にする必要があります。サンプルはプロジェクトの
 スロットを変えられないので、自分で設定してください。エディターでは **設定** ▸ **プロジェクト** ▸ **レンダーターゲット**、
-エンジンではそのエンジンが読むスロット一覧（Unreal の **Slot Definitions**、Unity の `SetSlotDefinitions`、
+エンジンではそのエンジンが読むスロット一覧（Unreal の **Slot Definitions**、Unity の `Resources` にある `project.lfxsettings`、
 Godot の `set_slot_definitions`）で、Distortion スロットに `"clearMode": "InUse"` を指定します。
 既定の **EveryFrame** のままだと毎フレームクリアされるので、四角形のあとには薄いゆらぎしか残りません。
 InUse の注意は[上の節](#fade-a-slot-over-time)を見てください。
@@ -157,7 +157,12 @@ InUse の注意は[上の節](#fade-a-slot-over-time)を見てください。
 
 ### Unity でのスロット {#slots-in-unity}
 
-実行時の API は `LiberaFxRenderTargetSlots` にあります。`SetSlotDefinitions(json)` はスロット一覧を置き換え（エディターの `project.lfxsettings` の中身、`RenderTargets.json`、スロットの配列のどれか）、
+エディターの `project.lfxsettings` を、グローバルと同じように `Resources` という名前のフォルダーに置いてください。
+ビルドしたゲームでも、呼び出しなしでそのスロットが使われます。インポートのときに小さなバイナリの一覧を作るので、ゲームは JSON を読みません。
+
+実行時の API は `LiberaFxRenderTargetSlots` にあります。`SetSlotDefinitions` は別の方法で渡す一覧を受け取ります。
+渡せるのは、インポートした `project.lfxsettings`（AssetBundle から読んだものなど）か、エディター側の `LiberaFxRenderTargetSlotList.Convert(json)` または `LiberaFxConverter slots` が作ったバイト列です。
+`ResetSlotDefinitions()` はプロジェクトの一覧に戻します。
 `AutoCreateDefaultSlots`（既定でオン）はすべてのスロットをランタイムが持つテクスチャに結び付けます
 （使うチャンネルが 2 つまでなら RG16F、それより多ければ RGBA16F）。`RegisterRenderTargetFormat(slot, format, scale)`
 はフォーマットと解像度の倍率を選び、`RegisterRenderTarget(slot, texture)` は毎フレーム スロットをあなたの

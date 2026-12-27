@@ -104,7 +104,7 @@ namespace LiberaFx.Unity
             var framebuffer = targetKind == NativeDescriptions.TargetFramebuffer;
             if (!framebuffer && LiberaFxRenderTargetSlots.Find(slot) == null)
                 throw new InvalidOperationException("This project has no render target slot '" + slot +
-                    "' (LiberaFxRenderTargetSlots.SetSlotDefinitions): define it as in the editor's project settings.");
+                    "' : define it in the editor's project settings, and have their project.lfxsettings in a Resources folder (or LiberaFxRenderTargetSlots.SetSlotDefinitions).");
             LiberaFxRenderTargetBlend? blend = framebuffer || slotBlend == 0 ? null : (LiberaFxRenderTargetBlend)(slotBlend - 1);
             var mode = !hasBounds ? LiberaFxBoundsMode.Engine : boundsMode == NativeDescriptions.BoundsFixed ? LiberaFxBoundsMode.Fixed
                 : boundsMode == NativeDescriptions.BoundsCamera ? LiberaFxBoundsMode.Camera : LiberaFxBoundsMode.Auto;

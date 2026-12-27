@@ -416,8 +416,14 @@ namespace LiberaFx.Unity
         // #574 the project's render target slots
         internal const int RenderTargetSlots = 8;
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern int libera_render_target_slots_read(byte* json, ulong byteCount, NativeRenderTargetSlot* slots, uint capacity,
+        internal static extern int libera_render_target_slots_view(byte* block, ulong byteCount, NativeRenderTargetSlot* slots, uint capacity,
             out uint count, byte* message, ulong messageCapacity);
+#if UNITY_EDITOR
+        internal const int RenderTargetSlotBlockBytes = 808;
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern int libera_render_target_slots_convert(byte* json, ulong byteCount, byte* block, uint capacity, out uint size,
+            byte* message, ulong messageCapacity);
+#endif
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern float libera_render_target_slot_scale(double scale);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
