@@ -19,16 +19,19 @@ namespace LiberaFx.Unity
         private static extern NativeResult libera_render_view_camera_draws(byte* scopeView, ulong scopeViewLength,
             byte* cameraViews, ulong cameraViewsLength, out uint draws);
 
+        private static byte[] nameBytes;
+
         internal static byte[] Utf8(string text) => string.IsNullOrEmpty(text) ? Array.Empty<byte>() : Encoding.UTF8.GetBytes(text);
 
         /// <summary>1 to 32 ASCII letters, digits or '_'.</summary>
         internal static bool ValidName(string name)
         {
             if (string.IsNullOrEmpty(name)) return false;
-            var bytes = Utf8(name);
-            fixed (byte* pointer = bytes)
+            LiberaFxReusedArrays.Grow(ref nameBytes, Encoding.UTF8.GetMaxByteCount(name.Length)); // asked in each frame (#388)
+            var length = Encoding.UTF8.GetBytes(name, 0, name.Length, nameBytes, 0);
+            fixed (byte* pointer = nameBytes)
             {
-                return libera_render_view_valid_name(pointer, (ulong)bytes.Length, out var valid) == NativeResult.Ok && valid != 0;
+                return libera_render_view_valid_name(pointer, (ulong)length, out var valid) == NativeResult.Ok && valid != 0;
             }
         }
 

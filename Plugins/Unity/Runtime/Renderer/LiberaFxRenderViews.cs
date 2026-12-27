@@ -51,10 +51,30 @@ namespace LiberaFx.Unity
 
         private static readonly List<LiberaFxRenderViews> tagged = new List<LiberaFxRenderViews>();
         private static readonly List<LiberaFxEffect> mappers = new List<LiberaFxEffect>();
-        // Per frame: the view names each camera draws (tags + mappings); null = untagged (Game only).
-        private static readonly Dictionary<Camera, List<string>> names = new Dictionary<Camera, List<string>>();
-        // The same lists as Core reads them (UTF-8 names separated by ','), and the UTF-8 of each scope view asked for.
-        private static readonly Dictionary<Camera, byte[]> lists = new Dictionary<Camera, byte[]>();
+        // The view names one camera draws (tags + mappings), read again each frame and kept, so that a frame without a change allocates nothing (#388).
+        private sealed class CameraViews
+        {
+            internal Camera camera;
+            internal bool isListed;
+            internal readonly List<string> names = new List<string>();
+            private readonly List<string> written = new List<string>();
+            internal byte[] bytes; // as Core reads them (UTF-8, separated by ','); null: no valid name, so untagged (Game only)
+
+            internal void Write()
+            {
+                var same = names.Count == written.Count;
+                for (var index = 0; same && index < names.Count; ++index) same = names[index] == written[index];
+                if (same) return;
+                written.Clear();
+                written.AddRange(names);
+                bytes = names.Count == 0 ? null : NativeRenderViews.Utf8(string.Join(",", names));
+            }
+        }
+
+        // This frame's cameras with a list, in the order in which CameraFor asks them, and the same by camera.
+        private static readonly List<CameraViews> listed = new List<CameraViews>();
+        private static readonly Dictionary<Camera, CameraViews> known = new Dictionary<Camera, CameraViews>();
+        // The UTF-8 of each scope view asked for.
         private static readonly Dictionary<string, byte[]> viewBytes = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         private static readonly Dictionary<string, (int first, int drawn, bool reported)> uses =
             new Dictionary<string, (int, int, bool)>(StringComparer.Ordinal);
@@ -65,8 +85,8 @@ namespace LiberaFx.Unity
         {
             tagged.Clear();
             mappers.Clear();
-            names.Clear();
-            lists.Clear();
+            listed.Clear();
+            known.Clear();
             viewBytes.Clear();
             uses.Clear();
             builtFrame = -1;
@@ -103,7 +123,7 @@ namespace LiberaFx.Unity
         {
             view = Effective(view);
             Build();
-            var list = camera && lists.TryGetValue(camera, out var found) ? found : null;
+            var list = camera && known.TryGetValue(camera, out var found) ? found.bytes : null;
             var draws = NativeRenderViews.CameraDraws(ViewBytes(view), list);
             Note(view, draws);
             return draws;
@@ -119,8 +139,8 @@ namespace LiberaFx.Unity
             if (view == Game) return fallback;
             Build();
             var bytes = ViewBytes(view);
-            foreach (var pair in lists)
-                if (pair.Key && pair.Key.isActiveAndEnabled && NativeRenderViews.CameraDraws(bytes, pair.Value)) return pair.Key;
+            foreach (var views in listed)
+                if (views.bytes != null && views.camera && views.camera.isActiveAndEnabled && NativeRenderViews.CameraDraws(bytes, views.bytes)) return views.camera;
             return fallback;
         }
 
@@ -151,8 +171,12 @@ namespace LiberaFx.Unity
         {
             if (builtFrame == Time.frameCount) return;
             builtFrame = Time.frameCount;
-            names.Clear();
-            lists.Clear();
+            foreach (var views in listed)
+            {
+                views.names.Clear();
+                views.isListed = false;
+            }
+            listed.Clear();
             for (var index = tagged.Count - 1; index >= 0; --index)
             {
                 var item = tagged[index];
@@ -174,18 +198,18 @@ namespace LiberaFx.Unity
                     if (!list.Contains(name)) list.Add(name);
                 });
             }
-            // A tag list with no valid name reads as untagged.
-            var empty = new List<Camera>();
-            foreach (var pair in names)
-                if (pair.Value.Count == 0) empty.Add(pair.Key);
-            foreach (var camera in empty) names.Remove(camera);
-            foreach (var pair in names) lists[pair.Key] = NativeRenderViews.Utf8(string.Join(",", pair.Value));
+            foreach (var views in listed) views.Write();
+            if (known.Count == listed.Count) return;
+            known.Clear(); // of cameras that are gone or have no list any more
+            foreach (var views in listed) known.Add(views.camera, views);
         }
 
         private static List<string> Names(Camera camera)
         {
-            if (!names.TryGetValue(camera, out var list)) names[camera] = list = new List<string>();
-            return list;
+            if (!known.TryGetValue(camera, out var views)) known[camera] = views = new CameraViews { camera = camera };
+            if (!views.isListed) listed.Add(views);
+            views.isListed = true;
+            return views.names;
         }
 
         internal static bool Valid(string name) => NativeRenderViews.ValidName(name);
