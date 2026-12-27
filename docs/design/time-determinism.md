@@ -220,12 +220,12 @@ spawn place in the Play frame and frame N shows N engine deltas of motion.
   visible position already moved by one frame and would make the first frame's delta differ between engines that
   have one (Godot's first `_process`) and those that do not.
 - **Engines.** Unreal (`ULiberaSpawnableComponent::Play`) and Unity (`LiberaFxEffect.Play`) already ran
-  the start step, and their GPU paths spawn a pending burst on a zero-delta dispatch (Unreal
-  `LiberaGpuFrameBoundary::NeedsSimulation`, Unity `LiberaFxRenderScope.Initialize`). Godot did not:
+  the start step, and their GPU paths spawned a pending burst on a zero-delta dispatch. Godot did not:
   `LiberaFxEffect::play` only armed playback and the GPU renderer skipped every zero-delta frame, so the
   burst appeared one `_process` later and had already moved. Now `play` ends with `advance(0)` and
-  `PackageGpuRenderer::advance` reads the burst triggers on a zero-delta frame (`readBurstInputs`) and dispatches
-  when one is pending. A second zero-delta advance at the same time births nothing (trigger counters).
+  `PackageGpuRenderer::advance` reads the burst triggers on a zero-delta frame (`readBurstInputs`).
+  Since #574 one rule holds in all three (gpu-children.md §8.5): the first step of a GPU system runs at time 0, and a later
+  zero-delta frame steps nothing, so a burst triggered in a pause waits until time moves, as it does for CPU particles.
 - **Skinned sources.** When a Skeletal Mesh Point Set source exists, Unreal and Unity run the start step in the
   first frame after the source published its pose, and that frame does not advance further. Godot reads the
   skinned pose from the scene inside every advance (`updateCurrentCamera` → `publishPointSetPoses`), the start step

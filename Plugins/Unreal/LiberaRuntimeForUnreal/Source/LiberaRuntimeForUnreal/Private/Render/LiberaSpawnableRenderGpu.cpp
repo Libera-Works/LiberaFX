@@ -636,11 +636,15 @@ bool FLiberaSpawnableRenderState::FImpl::IssueGpuFrame()
     {
         return false;
     }
+    const auto boundaryOnly = bGpuBoundaryOnlyStaged; // presents only
     // #140: every GPU Point Set source's snapshot is recorded before any system of the frame steps.
     {
         static auto runtimes = TArray<ULiberaGpuEffectRuntime*>{}; // game thread; keeps its memory (#388)
         for (const auto& dispatch : PendingGpuDispatches)
-            if (LiberaGpuFrameBoundary::NeedsSimulation(dispatch)) runtimes.Add(GpuScopes.FindChecked(dispatch.Key));
+        {
+            const auto runtime = GpuScopes.FindChecked(dispatch.Key);
+            if (!boundaryOnly && runtime->WantsStep(dispatch.Delta)) runtimes.Add(runtime); // else its events wait for its next step
+        }
         ULiberaGpuEffectRuntime::RecordPointSetSnapshots(runtimes);
         runtimes.Reset();
     }
@@ -683,7 +687,7 @@ bool FLiberaSpawnableRenderState::FImpl::IssueGpuFrame()
                 if (step.SpawnRate >= 0 && !runtime->SetDynamicSpawnRate(step.SpawnRate))
                     return Fail(runtime->LastError, ELiberaRuntimeResult::InvalidArgument);
                 if (renderBlend >= 0 && last) runtime->CaptureRenderPrevious(); // #250
-                if (step.Delta > 0 || step.Burst > 0) runtime->Tick(step.Delta, step.EmissionDelta);
+                if (runtime->WantsStep(step.Delta)) runtime->Tick(step.Delta, step.EmissionDelta);
                 if (last) runtime->SetRenderBlend(renderBlend);
                 continue;
             }
@@ -692,10 +696,7 @@ bool FLiberaSpawnableRenderState::FImpl::IssueGpuFrame()
             {
                 runtime->QueueBurst(dispatch.Burst);
             }
-            if (LiberaGpuFrameBoundary::NeedsSimulation(dispatch))
-            {
-                runtime->Tick(dispatch.Delta, dispatch.EmissionDelta);
-            }
+            if (!boundaryOnly && runtime->WantsStep(dispatch.Delta)) runtime->Tick(dispatch.Delta, dispatch.EmissionDelta); // in a pause the burst waits
             if (fixedStep) runtime->SetRenderBlend(renderBlend); // #250: a frame without a step mixes by the new alpha
         }
     }

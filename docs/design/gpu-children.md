@@ -240,6 +240,8 @@ sparse pooled cases look slower than unbatched (1 child 2.61 against 1.36 ms); i
 
 - **Rate:** rate x seconds. The fraction stays for the next step, whether the rate is fixed or changes. CPU particles do the same.
 - **Over the capacity:** a step has at most as many births as the system has slots, those of the rate before those of a burst. The rest is lost, the fraction is not. Until #574 a fixed rate in Unreal and Godot lost the fraction too.
+- **In a pause:** a step runs when time has moved, and the first one of a system always, also at time 0. Several bursts of one pause add up and are born together when time moves, up to the capacity. CPU
+  particles do the same; until #574 the GPU ones were born at once. Event Points and their snapshot wait too: a snapshot is only taken by a system that steps in the frame. Drawing goes on.
 - **Stopped by its quality tier:** slots, fraction, burst and the count that the Constraints read begin anew. The frame number and the births so far go on, so new particles get other random values than those before.
 
 ## 9. Godot: only the live instances are drawn (#295) — built

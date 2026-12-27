@@ -106,6 +106,8 @@ public:
     // emissionDelta (clamped to deltaTime) limits continuous births to the part
     // of the step before the owning scope's emission end.
     void Tick(float deltaTime, float emissionDelta);
+    // Whether a frame in which the time of the system moved by deltaTime has a step of it (particles: SpawnClock::runs).
+    bool WantsStep(float deltaTime) const;
     /// #274 (docs/design/gpu-children.md): between BeginGpuBatch and EndGpuBatch (game thread, nesting counted), the
     /// simulation steps of systems whose program allows it are collected instead of recorded one by one; EndGpuBatch
     /// records them in one render command, where the instances of one template run in one dispatch per kernel.

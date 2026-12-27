@@ -28,7 +28,7 @@ namespace LiberaFx.Unity
             }
         }
 
-        private void PublishGpuPointSets(NativeInstance.NativeSpawnableHostBase host)
+        private void PublishGpuPointSets(NativeInstance.NativeSpawnableHostBase host, double delta)
         {
             var scopeContainer = rootScope ? null : containerId;
             var scopeInstance = rootScope ? 0ul : instanceId;
@@ -50,6 +50,8 @@ namespace LiberaFx.Unity
                         throw new InvalidOperationException("Cannot hand a GPU Point Set to its CPU readers: " + result + ".");
                 }
                 if (stopped) continue;
+                // A frame without a step takes no snapshot: that would clear the events before a reader took them.
+                if (fixedSteps <= 0 && !gpu.WantsStep(delta)) continue;
                 gpu.SnapshotPointSets();
                 for (var index = 0; index < gpu.PointSetPublishCount; ++index)
                 {

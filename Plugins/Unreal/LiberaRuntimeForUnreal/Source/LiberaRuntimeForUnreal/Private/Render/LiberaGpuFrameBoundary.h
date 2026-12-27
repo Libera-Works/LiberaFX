@@ -17,11 +17,6 @@ inline bool CanIssue(const FLiberaScopedGpuDispatch& dispatch, bool boundaryOnly
         dispatch.Burst == 0 && !dispatch.bClearBursts);
 }
 
-inline bool NeedsSimulation(const FLiberaScopedGpuDispatch& dispatch)
-{
-    return dispatch.Delta > 0 || dispatch.Burst > 0;
-}
-
 struct FBurstPlan
 {
     double Counter = 0;

@@ -27,7 +27,7 @@ int main()
         LIBERAFX_CHECK(clock.frame() == 4);
     }
     {
-        // Over the capacity: 6.25 births for 4 slots. The fraction stays, so the fourth step after it has a birth more.
+        // Over the capacity: 6.25 births for 4 slots. The fraction stays, so the third step after it has a birth.
         auto clock = SpawnClock{};
         LIBERAFX_CHECK(clock.step(4, 6.25, 1, step) && step.count == 4);
         LIBERAFX_CHECK(clock.step(4, 0.25, 1, step) && step.count == 0);
@@ -58,6 +58,23 @@ int main()
         clock.addBurst(2, 4);
         clock.clearBurst();
         LIBERAFX_CHECK(clock.step(4, 0, 1, step) && step.count == 0);
+    }
+    {
+        // The first step runs at time 0. In a pause none does; what was triggered is born together when time moves, up to the capacity.
+        auto clock = SpawnClock{};
+        clock.addBurst(1, 4);
+        LIBERAFX_CHECK(clock.runs(0) && clock.step(4, 0, 0, step) && step.count == 1);
+        LIBERAFX_CHECK(!clock.runs(0) && clock.addBurst(2, 4) == 2 && !clock.runs(0) && clock.addBurst(1, 4) == 1);
+        LIBERAFX_CHECK(clock.runs(0.01) && clock.step(4, 0, 0.01, step) && step.count == 3 && clock.burst() == 0);
+        LIBERAFX_CHECK(clock.step(4, 0, 0.01, step) && step.count == 0); // not twice
+        clock.addBurst(3, 4);
+        LIBERAFX_CHECK(clock.addBurst(3, 4) == 1 && clock.step(4, 0, 0.01, step) && step.count == 4);
+        clock.stop();
+        LIBERAFX_CHECK(!clock.runs(0) && clock.runs(0.01));
+        clock.reset();
+        LIBERAFX_CHECK(clock.runs(0));
+        clock.stop(); // stopped before its first step
+        LIBERAFX_CHECK(!clock.runs(0));
     }
     {
         // Stopped by the quality tier: the ring, the fraction, the burst and the count of the Constraints begin anew; ids go on.

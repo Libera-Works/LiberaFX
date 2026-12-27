@@ -728,16 +728,16 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
     };
     if (delta == 0)
     {
-        // #224: a zero-delta step simulates nothing, but a burst triggered at this time (the start step's t = 0
-        // burst) is born now, as on Unreal and Unity: readBurstInputs only reads the trigger counters, and the full
-        // inputs below read the same counters again without counting a trigger twice.
-        auto burst = false;
+        // In a pause nothing steps, and a burst waits until time moves, as with CPU particles. Only a system that has not stepped
+        // yet does, so the burst at the start is born at time 0 (#224). readBurstInputs only reads the trigger counters, and the
+        // full inputs below read the same counters again without counting a trigger twice.
+        auto first = false;
         for (auto& emitter : impl_->emitters) {
             readBurstInputs(emitter, host);
             if (emitter.qualityStopped) emitter.pendingBurst = 0; // #231: dropped
-            burst = burst || emitter.pendingBurst > 0;
+            first = first || emitter.wantsStep(0);
         }
-        if (!burst && !stopping)
+        if (!first && !stopping)
         {
             // No simulation, but the instances still follow the current state and Draw Matrix: quads are
             // written by kernels, not read from the particle state by the material as billboards were.
@@ -812,6 +812,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             // #212: this frame's first step takes the installed Event Points. #290: none after Finish at the root; a
             // Spawnable instance is not ended by it.
             emitter.eventSpawnTake = !(impl_->finishRequested && emitter.instanceId == 0);
+            if (!emitter.qualityStopped && !emitter.wantsStep(delta)) continue; // its events wait for its next step
             if (resourceOwner.eventCopies != 0 &&
                 device.buffer_clear(resourceOwner.events, 0, emitter.capacity * resourceOwner.eventCopies * kLbParticleStride) != OK)
                 return fail(error, "Could not clear GPU Event Points", Result::NotReady);
@@ -831,6 +832,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             emitter.cursor = 0;
             emitter.constraintSpawnTotal = 0;
             emitter.stopCleared = true;
+            emitter.started = true; // when it runs again, it waits for time
         }
         if (capturePrevious)
             for (auto& emitter : impl_->emitters)

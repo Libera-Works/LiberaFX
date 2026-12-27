@@ -51,7 +51,7 @@ namespace LiberaFx.Unity.Editor
                 .Select(line => line.Trim().Split(' ')).Where(parts => parts.Length == 2).ToDictionary(parts => parts[0], parts => parts[1]);
             var bytes = File.ReadAllBytes(Path.Combine(directory, "fixed-step.lfxp"));
             bytes[28] = 0; // Root GPU particles need a manually ended root, as in LiberaSpawnTimingVerification.
-            var report = "";
+            var report = CheckPause(directory);
             var reference = Play(bytes, ids, 60, false);
             Require(Math.Abs(reference.Time - 1) < 1e-9, $"60 fps: effect time {reference.Time} is 1 s.");
             Require(reference.Cpu.Count == CpuParticles, $"60 fps: {CpuParticles} CPU particles ({reference.Cpu.Count}).");
@@ -115,7 +115,21 @@ namespace LiberaFx.Unity.Editor
         static LiberaGpuParticle[] Particles(ReadOnlySpan<byte> bytes)
             => MemoryMarshal.Cast<byte, LiberaGpuParticle>(bytes).ToArray();
 
-        static Result Play(byte[] bytes, Dictionary<string, string> ids, int fps, bool interpolate)
+        // #574 pause-burst.lfxp: bursts of a pause are born together when time moves, on the GPU as on the CPU; the first step runs at time 0.
+        static string CheckPause(string directory)
+        {
+            var ids = File.ReadAllLines(Path.Combine(directory, "pause-burst.txt"))
+                .Select(line => line.Trim().Split(' ')).Where(parts => parts.Length == 2).ToDictionary(parts => parts[0], parts => parts[1]);
+            var bytes = File.ReadAllBytes(Path.Combine(directory, "pause-burst.lfxp"));
+            bytes[28] = 0;
+            var counts = new List<string>();
+            Play(bytes, ids, 0, false, counts);
+            var played = string.Join(" ", counts);
+            Require(played == "2/2 2/2 2/2 2/2 2/2 8/8 8/8", "CPU/GPU particles: start, step, burst, pause, burst, step, step: " + played);
+            return "CPU/GPU particles with bursts in a pause: " + played + "\n";
+        }
+
+        static Result Play(byte[] bytes, Dictionary<string, string> ids, int fps, bool interpolate, List<string> pause = null)
         {
             var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(bytes);
@@ -134,6 +148,18 @@ namespace LiberaFx.Unity.Editor
                 Require(effect.Play() == NativeResult.Ok, "Play: " + effect.LastError);
                 // Frame times summed in float, as a game's frame deltas are.
                 var time = 0d;
+                if (pause != null)
+                    foreach (var (step, fire) in new[] { (0, false), (1, false), (1, true), (1, false), (1, true), (2, false), (3, false) })
+                    {
+                        if (fire) Require(effect.SendSignal("Go") == NativeResult.Ok, "Send Go: " + effect.LastError);
+                        Require(effect.AdvancePreview(step / 60.0) == NativeResult.Ok, "Advance: " + effect.LastError);
+                        Require(effect.InspectCpuParticleCount(new NativeSignal(ids["cpu"]).Id, out var living) == NativeResult.Ok, "Count the CPU particles.");
+                        var runtime = effect.GetComponentsInChildren<LiberaGpuParticleRuntime>().Single();
+                        var slots = new LiberaGpuParticle[runtime.Capacity];
+                        runtime.ReadbackForDiagnostics(slots);
+                        pause.Add($"{living}/{slots.Count(particle => particle.Alive)}");
+                    }
+                if (pause != null) return null;
                 for (var frame = 0; frame <= fps; ++frame)
                 {
                     time += frame < fps ? (float)(1.0 / fps) : (float)(1.0 / 240);

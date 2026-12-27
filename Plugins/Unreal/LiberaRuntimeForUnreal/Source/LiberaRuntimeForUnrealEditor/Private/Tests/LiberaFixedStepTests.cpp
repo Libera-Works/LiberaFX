@@ -42,8 +42,19 @@ struct FFixedStepRun
     float Blend = -1;
 };
 
+int32 CountAlive(const TArray<uint8> &particles)
+{
+    auto alive = 0;
+    for (auto slot = 0; slot < static_cast<int32>(liberafx::gpu::gpuParticleCount(particles.Num())); ++slot)
+        alive += liberafx::gpu::readGpuParticle(particles.GetData(), slot).alive;
+    return alive;
+}
+
+// #574 pause-burst.lfxp instead (fps 0): the living CPU and GPU particles after each frame of PlayPause.
+constexpr auto kLbPauseCapacity = 256;
+
 bool PlayFixedStep(FAutomationTestBase &test, const TArray<uint8> &bytes, const FGuid &cpuSystem, int32 fps, FFixedStepRun &out,
-    bool bInterpolate = false)
+    bool bInterpolate = false, FString *pause = nullptr)
 {
     auto *package = NewObject<ULiberaSpawnableAsset>();
     auto copy = bytes;
@@ -98,6 +109,26 @@ bool PlayFixedStep(FAutomationTestBase &test, const TArray<uint8> &bytes, const 
         effect->TickComponent(delta, LEVELTICK_All, &effect->PrimaryComponentTick);
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, delta);
     };
+    if (pause)
+    {
+        for (const auto &[delta, fire] : {TPair<float, bool>{0.0f, false}, {1.0f / 60, false}, {0.0f, true}, {0.0f, false}, {0.0f, true},
+                 {1.0f / 60, false}, {1.0f / 60, false}})
+        {
+            if (fire && !test.TestEqual(TEXT("Send Go"), effect->SendSignal(TEXT("Go")), ELiberaRuntimeResult::Ok)) return false;
+            tick(delta);
+            auto cpu = uint32{};
+            FString report;
+            if (!test.TestEqual(TEXT("Advance"), effect->LastResult, ELiberaRuntimeResult::Ok) ||
+                !test.TestEqual(TEXT("Count the CPU particles"), effect->ReadCpuParticleCount(cpuSystem, cpu), ELiberaRuntimeResult::Ok) ||
+                !test.TestTrue(TEXT("Read the GPU particles"), gpu->ReadParticlesForTest(kLbPauseCapacity, out.Gpu, report)))
+            {
+                test.AddInfo(effect->LastError + report);
+                return false;
+            }
+            *pause += FString::Printf(TEXT("%u/%d "), cpu, CountAlive(out.Gpu));
+        }
+        return true;
+    }
     for (auto frame = 0; frame < fps; ++frame) tick(1.0f / fps);
     tick(1.0f / 240);
     if (!test.TestEqual(FString::Printf(TEXT("%d fps: advance succeeded"), fps), effect->LastResult, ELiberaRuntimeResult::Ok))
@@ -156,6 +187,20 @@ bool FLiberaFixedStepTest::RunTest(const FString &)
         if (line.Split(TEXT(" "), &role, &id) && FGuid::Parse(id.TrimStartAndEnd(), guid)) ids.Add(role, guid);
     }
     if (!TestTrue(TEXT("fixed-step.txt names the CPU system"), ids.Contains(TEXT("cpu")))) return false;
+    // #574 bursts of a pause are born together when time moves, on the GPU as on the CPU; the first step runs at time 0.
+    {
+        TArray<uint8> paused;
+        TArray<FString> pausedLines;
+        FFixedStepRun run;
+        FGuid cpu;
+        FString counts;
+        if (!TestTrue(TEXT("Read pause-burst.lfxp"), FFileHelper::LoadFileToArray(paused, *FPaths::Combine(directory, TEXT("pause-burst.lfxp"))) &&
+                FFileHelper::LoadFileToStringArray(pausedLines, *FPaths::Combine(directory, TEXT("pause-burst.txt"))) && pausedLines.Num() > 0 &&
+                pausedLines[0].StartsWith(TEXT("cpu ")) && FGuid::Parse(pausedLines[0].Mid(4).TrimStartAndEnd(), cpu)) ||
+            !PlayFixedStep(*this, paused, cpu, 0, run, false, &counts))
+            return false;
+        TestEqual(TEXT("CPU/GPU particles: start, step, burst, pause, burst, step, step"), counts, FString(TEXT("2/2 2/2 2/2 2/2 2/2 8/8 8/8 ")));
+    }
     TMap<int32, FFixedStepRun> runs;
     for (const auto fps : {30, 60, 144})
         if (!PlayFixedStep(*this, bytes, ids[TEXT("cpu")], fps, runs.Add(fps))) return false;
@@ -163,12 +208,7 @@ bool FLiberaFixedStepTest::RunTest(const FString &)
     // 30 per second for 1 s plus the bursts of 5 and 3.
     TestEqual(TEXT("60 fps: the CPU system holds 38 particles"), reference.Cpu.Num(), 38);
     // The same particles live on the GPU (80-byte particles, alive flag at byte 68, as in SpawnTiming).
-    auto gpuAlive = 0;
-    for (auto slot = 0; slot < static_cast<int32>(liberafx::gpu::gpuParticleCount(reference.Gpu.Num())); ++slot)
-    {
-        gpuAlive += liberafx::gpu::readGpuParticle(reference.Gpu.GetData(), slot).alive;
-    }
-    TestEqual(TEXT("60 fps: the GPU system holds 38 particles"), gpuAlive, 38);
+    TestEqual(TEXT("60 fps: the GPU system holds 38 particles"), CountAlive(reference.Gpu), 38);
     for (const auto fps : {30, 144})
     {
         const auto &run = runs[fps];

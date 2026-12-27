@@ -4,6 +4,8 @@
 // what is left over. One rule for every engine:
 //   - a rate gives rate x seconds births a step; the fraction stays for the next step, whether the rate is fixed or changes;
 //   - a step has at most `capacity` births, those of the rate first. What is more is lost, the fraction is not;
+//   - a step runs when time has moved, and the first one of a system always, also at time 0. Bursts of a pause wait for the next step and
+//     are born together. CPU particles do the same, so a card behaves alike on both;
 //   - a system that its quality tier stops begins anew when it runs again, but its frame number and the count of its births go on, so
 //     that new particles get other random values than those before.
 
@@ -25,6 +27,7 @@ struct SpawnStep {
 class SpawnClock final {
     double fraction_ = 0;
     std::uint32_t cursor_ = 0, burst_ = 0, frame_ = 0, born_ = 0, constraintTotal_ = 0;
+    bool started_ = false;
 
 public:
     // Births at the next step beside those of the rate. Returns how many of them have room; the others are lost.
@@ -38,6 +41,10 @@ public:
     void clearBurst() noexcept { burst_ = 0; }
     // Steps so far.
     auto frame() const noexcept -> std::uint32_t { return frame_; }
+
+    // Whether the step of a frame in which the system's time moved by `moved` seconds runs. One that does not leaves everything that waits
+    // for it: the burst, Event Points and their snapshot. Drawing goes on.
+    auto runs(double moved) const noexcept -> bool { return moved > 0 || !started_; }
 
     // seconds: the part of the step in which the system emits. False, and nothing has moved, when capacity is 0 or the rate or
     // the seconds are negative or give no number.
@@ -55,6 +62,7 @@ public:
         cursor_ = static_cast<std::uint32_t>((std::uint64_t{cursor_} + count) % capacity);
         born_ += count;
         ++frame_;
+        started_ = true;
         return true;
     }
 
@@ -63,6 +71,7 @@ public:
     {
         fraction_ = 0;
         cursor_ = burst_ = constraintTotal_ = 0;
+        started_ = true; // when it runs again, it waits for time as CPU particles do
     }
     // The system starts again from its first step.
     void reset() noexcept { *this = {}; }

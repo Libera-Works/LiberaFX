@@ -31,13 +31,9 @@ bool FLiberaGpuFrameBoundaryTest::RunTest(const FString&)
         dispatch = FLiberaScopedGpuDispatch{};
         TestTrue(TEXT("The producer admits a pure presentation boundary"),
             LiberaGpuFrameBoundary::CanIssue(dispatch, true));
-        TestFalse(TEXT("A pure boundary never needs simulation"),
-            LiberaGpuFrameBoundary::NeedsSimulation(dispatch));
         dispatch.Delta = 0.1f;
         TestFalse(TEXT("A boundary rejects elapsed simulation"),
             LiberaGpuFrameBoundary::CanIssue(dispatch, true));
-        TestTrue(TEXT("Normal elapsed simulation remains enabled"),
-            LiberaGpuFrameBoundary::NeedsSimulation(dispatch));
         dispatch.Delta = 0;
         dispatch.EmissionDelta = 0.1f;
         TestFalse(TEXT("A boundary rejects elapsed emission"),
@@ -46,8 +42,8 @@ bool FLiberaGpuFrameBoundaryTest::RunTest(const FString&)
         dispatch.Burst = 1;
         TestFalse(TEXT("A boundary rejects zero-time burst simulation"),
             LiberaGpuFrameBoundary::CanIssue(dispatch, true));
-        TestTrue(TEXT("A normal zero-time burst still needs simulation"),
-            LiberaGpuFrameBoundary::NeedsSimulation(dispatch));
+        // #574: such a burst used to ask for a step of its own. Now it waits until time moves, as the bursts of CPU particles do
+        // (SpawnClock::runs, GpuSpawnClockTests.cpp): one card must not behave differently when its author switches CPU and GPU.
         TestTrue(TEXT("The normal issue path retains zero-time bursts"),
             LiberaGpuFrameBoundary::CanIssue(dispatch, false));
         dispatch.Burst = 0;

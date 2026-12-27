@@ -1145,9 +1145,16 @@ bool ULiberaGpuEffectRuntime::HoldStopped(float deltaTime)
     return true;
 }
 
+bool ULiberaGpuEffectRuntime::WantsStep(float deltaTime) const
+{
+    const auto particles = State && !State->bFluid2D && !State->Volume && !bQualityStopped;
+    return particles ? Births.runs(deltaTime) : deltaTime > 0;
+}
+
 void ULiberaGpuEffectRuntime::Tick(float deltaTime, float emissionDelta)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(LiberaGpu_SubmitFrame);
+    if (deltaTime == 0 && State && !State->bFluid2D && !State->Volume && !WantsStep(0)) return; // a pause
     bQualityStopped = false;
     if (!bIsPlaying || !State || !FMath::IsFinite(deltaTime) || deltaTime < 0 ||
         !FMath::IsFinite(emissionDelta) || emissionDelta < 0)

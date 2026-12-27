@@ -113,6 +113,13 @@ bool FLiberaGpuEventSpawnTest::RunTest(const FString &)
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
         ENQUEUE_RENDER_COMMAND(LiberaGpuEventSpawnFrameEnd)([](FRHICommandListImmediate& commands) { commands.SubmitAndBlockUntilGPUIdle(); });
         LiberaTestFrame::End();
+        // #574: a pause of two frames after each step loses no birth: the events wait for the step that takes them.
+        for (auto still = 0; still < 2; ++still)
+        {
+            effect->TickComponent(0, LEVELTICK_All, &effect->PrimaryComponentTick);
+            FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 0);
+            LiberaTestFrame::End();
+        }
     }
     if (!TestTrue(FString::Printf(TEXT("No error (%s)"), *effect->LastError), effect->LastError.IsEmpty()))
     {

@@ -23,7 +23,7 @@ namespace LiberaFx.Unity.Editor
         const int Rockets = 8, PerEvent = 24, Frames = 90;
         static LiberaFxEffect effect;
         static string rocketsId, sparksId;
-        static int startFrame;
+        static float startTime;
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "gpu-event-spawn-verification.txt");
 
         static LiberaGpuEventSpawnVerification() => EditorApplication.playModeStateChanged += Changed;
@@ -70,7 +70,7 @@ namespace LiberaFx.Unity.Editor
                 Require(effect.ConfigureForSession(asset, bindings) == NativeResult.Ok, "Configure: " + effect.LastError);
                 owner.SetActive(true);
                 Require(effect.Play() == NativeResult.Ok, "Play: " + effect.LastError);
-                startFrame = Time.frameCount;
+                startTime = Time.time;
                 EditorApplication.update += Check;
             }
             catch (Exception error) { Finish(error); }
@@ -88,7 +88,9 @@ namespace LiberaFx.Unity.Editor
         {
             try
             {
-                if (Time.frameCount - startFrame < Frames) return;
+                // #574: two of three frames are a pause, which loses no birth: the events wait for the step that takes them.
+                Time.timeScale = Time.frameCount % 3 == 0 ? 1 : 0;
+                if (Time.time - startTime < Frames / 60f) return;
                 EditorApplication.update -= Check;
                 File.WriteAllText(ResultPath, Verify() + "PASS: Unity GPU event spawn matches the CPU event spawn\n");
                 Finish(null);
@@ -134,6 +136,7 @@ namespace LiberaFx.Unity.Editor
         static void Finish(Exception error)
         {
             Time.captureFramerate = 0;
+            Time.timeScale = 1;
             SessionState.EraseBool(Key);
             if (error != null) File.WriteAllText(ResultPath, "FAIL: " + error + "\n");
             EditorApplication.isPlaying = false;

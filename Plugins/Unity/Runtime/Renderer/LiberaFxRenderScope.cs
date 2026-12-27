@@ -287,12 +287,10 @@ namespace LiberaFx.Unity
             }
             else
             {
+                // The first step of a system runs at time 0; in a pause its burst waits.
                 foreach (var gpu in gpuPrograms)
-                {
-                    var burst = ConsumeBurst(gpu);
-                    if (gpu && gpu.IsRunning && burst != 0 && !HoldStopped(host, gpu, 0f))
-                        gpu.StepSpawnable(0f, Vector3.zero, extraBurst: burst);
-                }
+                    if (gpu && gpu.IsRunning && gpu.WantsStep(0) && !HoldStopped(host, gpu, 0f))
+                        gpu.StepSpawnable(0f, Vector3.zero, extraBurst: ConsumeBurst(gpu));
             }
             previousLocalTime = localTime;
         }
@@ -351,12 +349,10 @@ namespace LiberaFx.Unity
             }
             else
             {
+                // The first step of a system runs at time 0; in a pause its burst waits.
                 foreach (var gpu in gpuPrograms)
-                {
-                    var burst = ConsumeBurst(gpu);
-                    if (gpu && gpu.IsRunning && burst != 0 && !HoldStopped(host, gpu, 0f))
-                        gpu.StepSpawnable(0f, Vector3.zero, extraBurst: burst);
-                }
+                    if (gpu && gpu.IsRunning && gpu.WantsStep(0) && !HoldStopped(host, gpu, 0f))
+                        gpu.StepSpawnable(0f, Vector3.zero, extraBurst: ConsumeBurst(gpu));
             }
             previousLocalTime = localTime;
             BlendFixed(host, stepSeconds);
@@ -462,7 +458,7 @@ namespace LiberaFx.Unity
                     }
                     ReadTopologySurfaces(host);
                     // #140: GPU Point Set sources: snapshot, install into every reader, read back for CPU readers.
-                    PublishGpuPointSets(host);
+                    PublishGpuPointSets(host, LocalTime(effectTime) - previousLocalTime);
                 }
             }
             // Domain to world: the coordinate basis and O times the Draw Matrix (identity when unconnected). A scope
@@ -646,7 +642,7 @@ namespace LiberaFx.Unity
             gpuBurstCounters[gpu] = total;
             var perTrigger = double.IsFinite(burstVal.X) && burstVal.X > 0 ? Math.Floor(burstVal.X) : 0d;
             var add = (uint)Math.Min((double)gpu.Capacity, deltaTriggers * perTrigger);
-            if (add > 0) gpuPendingBursts[gpu] = (gpuPendingBursts.TryGetValue(gpu, out var cur) ? cur : 0u) + add;
+            if (add > 0) gpuPendingBursts[gpu] = Math.Min((uint)gpu.Capacity, (gpuPendingBursts.TryGetValue(gpu, out var cur) ? cur : 0u) + add);
         }
 
         private uint ConsumeBurst(LiberaGpuParticleRuntime gpu)

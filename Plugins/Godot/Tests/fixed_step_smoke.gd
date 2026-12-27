@@ -42,6 +42,8 @@ func run() -> void:
 	root.add_child(camera)
 	camera.position = Vector3(0, 0, 5)
 	camera.make_current()
+	if not check_pause():
+		return
 	var runs := {}
 	for fps in [30, 60, 144]:
 		var run_result: Variant = play(bytes, ids["cpu"], fps, false)
@@ -72,6 +74,43 @@ func run() -> void:
 		return
 	print("PASS: Godot fixed step gives the same CPU and GPU particles at 30, 60 and 144 fps; interpolation draws between steps")
 	quit(0)
+
+
+# #574 pause-burst.lfxp: bursts of a pause are born together when time moves, on the GPU as on the CPU; the first step
+# runs at time 0.
+func check_pause() -> bool:
+	var bytes := FileAccess.get_file_as_bytes("res://pause-burst.lfxp")
+	var cpu_id := FileAccess.get_file_as_string("res://pause-burst.txt").get_slice("\n", 0).strip_edges().trim_prefix("cpu ")
+	if not check(not bytes.is_empty() and not cpu_id.is_empty(), "pause-burst.lfxp exists"):
+		return false
+	bytes[28] = 0
+	var holder := Node3D.new()
+	root.add_child(holder)
+	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
+	holder.add_child(player)
+	if not check(player._play_package(bytes) == 0, "play pause-burst: %s" % player.get_gpu_error()):
+		return false
+	player.set_process_internal(false)
+	var played := []
+	for frame: Array in [[0.0, false], [1.0 / 60, false], [0.0, true], [0.0, false], [0.0, true], [1.0 / 60, false], [1.0 / 60, false]]:
+		if frame[1] and not check(player.send_signal("Go") == 0, "send Go"):
+			return false
+		if not check(player._advance(frame[0]) == 0, "pause-burst: %s" % player.get_gpu_error()):
+			return false
+		var gpu: Dictionary = player.call("_test_read_gpu_particles", 0)
+		if not check(gpu.get("result", -1) == 0, "pause-burst: GPU particle readback: %s" % str(gpu.get("error", ""))):
+			return false
+		var state: PackedByteArray = gpu["state"].to_byte_array()
+		var alive := 0
+		for index in GpuParticles.count(state):
+			if GpuParticles.alive(state, index):
+				alive += 1
+		var cpu: PackedFloat64Array = player.call("_test_read_cpu_particles", cpu_id)
+		played.append("%d/%d" % [cpu.size() / 10, alive])
+	player.stop()
+	holder.queue_free()
+	return check(" ".join(played) == "2/2 2/2 2/2 2/2 2/2 8/8 8/8",
+			"CPU/GPU particles: start, step, burst, pause, burst, step, step: %s" % " ".join(played))
 
 
 # 1 s of frames at fps, then a quarter step more (the frame deltas do not add up to exactly 1 s; the extra time, less

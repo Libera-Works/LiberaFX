@@ -50,6 +50,10 @@ func matches(file: String) -> bool:
 		return false
 	for frame in 90:
 		await process_frame
+		# #574: a pause of two frames after each step loses no birth: the events wait for the step that takes them.
+		for still in 2:
+			if not check(player._advance(0.0) == 0, "Pause: " + player.get_gpu_error()):
+				return false
 	var sparks: Dictionary = {}
 	for index in 4:
 		var state: Dictionary = player.call("_test_read_gpu_particles", index)

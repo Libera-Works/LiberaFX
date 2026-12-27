@@ -35,9 +35,70 @@ internal static class BurstSignalTests
         }
         foreach (var gpu in new[] { false, true })
             if (Both(gpu) is { } problem) wrong.Add(problem);
+        if (Pause(library) is { } paused) wrong.Add(paused);
         if (OldNode(library) is { } accepted) wrong.Add(accepted);
         if (wrong.Count != 0) throw new InvalidOperationException(string.Join("\n", wrong));
         Console.WriteLine("Burst Signals passed.");
+    }
+
+    // ---- A burst while the time stands still (#574, docs/design/gpu-children.md §8.5) ----
+    // A CPU and a GPU system with the same emission: PauseStart particles at time 0, and PauseBurst for each "Go" of the game. What is
+    // triggered in a pause is born when time moves, all of it together. The engines play pause-burst.lfxp in their fixed step checks
+    // (Libera.Runtime.FixedStep, LiberaFixedStepVerification, fixed_step_smoke); here the CPU system plays, which is their reference.
+    internal const int PauseStart = 2, PauseBurst = 3;
+
+    internal static void WritePause(string directory)
+    {
+        var graph = PauseGraph();
+        File.WriteAllBytes(Path.Combine(directory, "pause-burst.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
+        File.WriteAllLines(Path.Combine(directory, "pause-burst.txt"),
+            new[] { "cpu", "gpu" }.Select(role => $"{role} {graph.Nodes.Single(node => node.Name == role).Id:D}"));
+    }
+
+    private static GraphSnapshot PauseGraph()
+    {
+        var game = Node("InputSignal", Parameter("name", "string", "Go"));
+        var both = Node("Sequence", Parameter("outputs", "int", 2));
+        GraphNodeSnapshot[] systems = [Emitting(Cpu(1000, 0)), Emitting(Gpu(1000, 0))];
+        return (new GraphSnapshot([game, both, .. systems],
+        [
+            new(game.Id, both.Id, "signal", "then"), new(both.Id, systems[0].Id, Pin(systems[0].Id), "then_0"),
+            new(both.Id, systems[1].Id, Pin(systems[1].Id), "then_1")
+        ]) with { AutoDestroyWhenIdle = false }).Alike();
+
+        static string Pin(Guid system) => ParticleEmission.PortId(ParticleEmission.DerivedId(system, "burstSignal"));
+        static GraphNodeSnapshot Emitting(GraphNodeSnapshot system) => system with
+        {
+            ChildGraph = system.ChildGraph! with
+            {
+                Nodes = [ParticleEmission.Create(system.Id, 0, PauseStart, PauseBurst, true),
+                    .. system.ChildGraph.Nodes.Where(node => !ParticleEmission.IsStage(node.Kind))]
+            }
+        };
+    }
+
+    private static string? Pause(string library)
+    {
+        var graph = PauseGraph();
+        using var session = new EditorNativeHostSession(SpawnableGroupPackage.Compile(graph), library);
+        var go = graph.Nodes.Single(node => node.Kind == Node("InputSignal").Kind).Id;
+        var counts = new List<ulong>();
+        void Advance(double time, double delta, bool fire = false)
+        {
+            if (fire) session.SendSignal(go);
+            session.Advance(time, delta);
+            counts.Add((ulong)session.ReadStatistics().CpuParticles);
+        }
+        Advance(0, 0); // the first step, at time 0
+        Advance(1 / 60.0, 1 / 60.0);
+        Advance(1 / 60.0, 0, true);
+        Advance(1 / 60.0, 0);
+        Advance(1 / 60.0, 0, true);
+        Advance(2 / 60.0, 1 / 60.0);
+        Advance(3 / 60.0, 1 / 60.0);
+        var (played, expected) = (string.Join(" ", counts), "2 2 2 2 2 8 8");
+        Console.WriteLine($"CPU, two bursts in a pause: {played}");
+        return played == expected ? null : $"CPU, two bursts in a pause: {played} and not {expected}";
     }
 
     private static GraphSnapshot Graph(bool gpu, From from, int count, bool wired, bool oldPins, int instances)

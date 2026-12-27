@@ -1405,6 +1405,14 @@
         {
           "from": "fixed-step/fixed-step.txt",
           "to": "fixed-step.txt"
+        },
+        {
+          "from": "fixed-step/pause-burst.lfxp",
+          "to": "pause-burst.lfxp"
+        },
+        {
+          "from": "fixed-step/pause-burst.txt",
+          "to": "pause-burst.txt"
         }
       ],
       "repoFiles": [],

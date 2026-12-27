@@ -665,7 +665,7 @@ auto prepareParticleStep(Emitter& emitter, double elapsed, double delta, double 
 {
     const auto localTime = std::max(0.0, elapsed - emitter.startTime);
     const auto localDelta = std::min(delta, localTime);
-    if (localDelta == 0 && emitter.pendingBurst == 0)
+    if (!emitter.wantsStep(localDelta)) // a burst waits
     {
         return false;
     }
@@ -686,6 +686,7 @@ auto prepareParticleStep(Emitter& emitter, double elapsed, double delta, double 
     out.spawnTotal = emitter.spawnTotal;
     out.delta = static_cast<float>(localDelta);
     out.time = static_cast<float>(localTime);
+    emitter.started = true;
     ++emitter.frame;
     emitter.spawnTotal += count;
     emitter.cursor = (emitter.cursor + count) % emitter.capacity;

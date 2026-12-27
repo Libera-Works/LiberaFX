@@ -425,6 +425,9 @@ struct EmitterFrame {
     bool emissionOpen = true;
     double lastBurstCounter = 0.0;
     std::uint32_t pendingBurst = 0;
+    bool started = false;
+    // Whether the step of a frame in which the system's time moved by `moved` seconds runs (Core's rule, gpu_spawn::SpawnClock::runs).
+    auto wantsStep(double moved) const noexcept -> bool { return moved > 0 || (!started && !qualityStopped); }
     std::uint32_t cursor = 0;
     std::uint32_t frame = 0;
     // #213: particles born so far (mod 2^32); the shader makes each newborn's id and Seed from it (SpawnTotal).

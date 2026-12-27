@@ -78,6 +78,7 @@ namespace LiberaFx.Unity
         // row so D3D12 (which skips draws with unbound SRVs) draws like D3D11.
         ComputeBuffer rowsStandIn;
         uint cursor, frame;
+        bool started;
         // #213: particles born so far (mod 2^32); the shader makes each newborn's id and Seed from it.
         uint spawnTotal;
         float elapsed, spawnFraction;
@@ -238,6 +239,7 @@ namespace LiberaFx.Unity
             effectToWorld = drawRows = Matrix4x4.identity;
             drawTransformConnected = false;
             billboardSizeScale = 1;
+            started = false;
             cursor = frame = spawnTotal = 0; elapsed = spawnFraction = 0; dynamicSpawnFraction = 0; dynamicSpawnRate = -1;
             RuntimeExecuted = false; DispatchCount = DrawCount = 0;
             billboardSubmission = new LiberaGpuBillboardSubmission(transform, DrawBillboards, () => drawSort.renderView, this);
@@ -394,6 +396,10 @@ namespace LiberaFx.Unity
             worldFieldWordCount = block;
         }
 
+        /// <summary>Whether the step of a frame in which the system's time moved by `delta` seconds runs: when time has moved, and the
+        /// first one always. In a pause everything that waits for a step stays (Core's rule, SpawnClock::runs).</summary>
+        internal bool WantsStep(double delta) => delta > 0 || !started;
+
         public void StepSpawnable(float effectLocalDelta, Vector3 emitterPosition, Camera camera = null, uint extraBurst = 0,
             float? emissionDelta = null)
         {
@@ -416,6 +422,7 @@ namespace LiberaFx.Unity
             var whole = Math.Floor(amount);
             var count = (uint)Math.Min(whole + extraBurst, program.capacity);
             resources.InvalidateScope();
+            started = true;
             if (dynamicSpawnRate >= 0) dynamicSpawnFraction = amount - whole;
             else spawnFraction = (float)(amount - whole);
             StepCircular(effectLocalDelta, cursor, count, emitterPosition, camera);
@@ -695,6 +702,7 @@ namespace LiberaFx.Unity
                 spawnFraction = 0;
                 dynamicSpawnFraction = 0;
                 QualityStopped = true;
+                started = true; // when it runs again, it waits for time
             }
             elapsed += delta;
         }
@@ -708,6 +716,7 @@ namespace LiberaFx.Unity
             billboardSubmission?.Clear();
             constraintSpawnTotal = 0;
             ResetEventSpawn(); // #212
+            started = false;
             cursor = frame = spawnTotal = 0; elapsed = spawnFraction = 0; dynamicSpawnFraction = 0; dynamicSpawnRate = -1; RuntimeExecuted = false; DispatchCount = DrawCount = 0;
             blendPreviousValid = false; // #250: nothing left to mix with
             ResetEmitterDelta(); // #182: the next step reads an identity delta
