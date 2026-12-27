@@ -17,7 +17,7 @@ struct SortConstants {
     std::uint32_t pass[4];
     float camera[2][4];
 };
-static_assert(sizeof(SortConstants) == 80 && offsetof(SortConstants, info) == 16);
+static_assert(sizeof(SortConstants) == 5 * 16 && offsetof(SortConstants, info) == 16); // five vectors of the shader
 
 template <typename T>
 auto append(std::vector<std::uint8_t>& data, const T* values, std::size_t bytes) -> std::uint32_t
