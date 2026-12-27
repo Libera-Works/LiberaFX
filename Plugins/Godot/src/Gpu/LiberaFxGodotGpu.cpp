@@ -726,7 +726,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
                     return fail(error, "Could not build the GPU metaball surface", Result::NotReady);
                 }
             }
-            if (!recordParticleSort(device, impl_->sortPipelines, emitter))
+            if (!recordParticleSort(device, impl_->sortPrograms, emitter))
             {
                 return fail(error, "Could not sort the GPU particles", Result::NotReady);
             }

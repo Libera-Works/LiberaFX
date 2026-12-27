@@ -345,38 +345,20 @@ void CpuSpriteGpu::State::record(const RID& multiMesh, const RID& mirrorMultiMes
     }
     // #168 the renderer's Sort Mode over this frame's particles (#226 Cells / Buckets over its Fixed box).
     auto sortedFrame = false;
-    if (sort.size != 0 && count > 1 &&
-        createSortUniforms(*device, pipelines->sort, particles, outputs, sort.order, sort, sort.uniforms))
+    if (sort.size != 0 && count > 1)
     {
-        const auto& view = frame.renderRows;
-        const float camera[6]{view[3], view[7], view[11], view[2], view[6], view[10]};
-        auto digits = 0u;
-        if (sort.digitCount > 0)
-        {
-            double cameraToWorld[16];
-            for (auto index = 0; index < 16; ++index) cameraToWorld[index] = view[index];
-            auto plan = GpuParticleSortPlan{};
-            const auto settings = ParticleSortSettings{static_cast<ParticleSortMode>(config.sortMode),
-                static_cast<ParticleSortMethod>(config.sortMethod), config.sortResolution};
-            if (particleSortPlan(settings, cameraToWorld, config.sortCenter.data(), config.sortExtent.data(), plan) ==
-                    Result::Ok && plan.digits == sort.digitCount)
-            {
-                auto words = PackedByteArray{};
-                words.resize(528 * 4);
-                words.fill(0);
-                auto* bytes = words.ptrw();
-                const std::uint32_t header[4]{plan.method, plan.digits, plan.cellsPerAxis, plan.mode};
-                std::memcpy(bytes, header, 16);
-                std::memcpy(bytes + 16, plan.boxMin, 12);
-                std::memcpy(bytes + 28, plan.invCell, 12);
-                std::memcpy(bytes + 40, &plan.keyMin, 4);
-                std::memcpy(bytes + 44, &plan.keyScale, 4);
-                std::memcpy(bytes + 64, plan.cellRanks, sizeof plan.cellRanks);
-                if (device->buffer_update(sort.plan, 0, static_cast<std::uint32_t>(words.size()), words) == OK) digits = plan.digits;
-            }
-        }
-        sortedFrame = recordSortPasses(*device, pipelines->sort, sort.uniforms, count, program.stride,
-            static_cast<std::uint32_t>(std::max(program.slots[0], 0)), config.sortMode, sortTableSize(count), camera, digits, 0, layout);
+        auto input = gpu_work::SortInput{};
+        input.count = count;
+        input.particleLayout = layout;
+        input.outputStride = program.stride;
+        input.positionSlot = static_cast<std::uint32_t>(std::max(program.slots[0], 0));
+        input.mode = config.sortMode;
+        input.method = config.sortMethod;
+        input.resolution = config.sortResolution;
+        input.hasBox = config.sortBox;
+        std::copy_n(config.sortCenter.data(), 3, input.boxCenter);
+        std::copy_n(config.sortExtent.data(), 3, input.boxExtent);
+        sortedFrame = sort.record(*device, pipelines->sort, particles, outputs, input, frame.renderRows.data());
     }
     if (config.model)
     {

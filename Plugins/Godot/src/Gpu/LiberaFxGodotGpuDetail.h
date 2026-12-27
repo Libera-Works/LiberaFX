@@ -229,10 +229,10 @@ auto recordParticleSimulation(RenderingDevice& device, std::int64_t& list, Emitt
 // compute list (the parameters are a uniform buffer updated just before). No-op without a graph.
 auto recordRenderGraph(RenderingDevice& device, const RID& pipeline, const Emitter& emitter) -> bool;
 // #168 the draw order (LiberaFxGodotGpuSort.cpp): its buffers at emitter setup, and per frame after the Render Graph
-// the Keys and Step passes when the renderer has a Sort Mode.
+// the sort of Core's list (#574) when the renderer has a Sort Mode.
 auto setupParticleSort(RenderingDevice& device, Emitter& emitter, String& error) -> Result;
 void releaseParticleSort(RenderingDevice& device, gpu_detail::GpuParticleSortResources& sort);
-auto recordParticleSort(RenderingDevice& device, const gpu_detail::GpuParticleSortPipelines& pipelines, Emitter& emitter) -> bool;
+auto recordParticleSort(RenderingDevice& device, const gpu_detail::GpuWorkPrograms& programs, Emitter& emitter) -> bool;
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
 // Verification: the production sort passes on a local RenderingDevice over one case of the shared fixture
 // (gpu-particle-sort.json); order gets the slots in draw order. particles: kLbParticleStride bytes per slot.

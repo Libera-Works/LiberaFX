@@ -53,7 +53,8 @@
           "modulePath": "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuParticleSortModule.generated.cpp" },
         "unity": { "path": "Runtime/Resources/LiberaGpuParticleSort.compute",
           "modulePath": "Runtime/Gpu/Modules/LiberaGpuParticleSortModule.generated.cs" },
-        "godot": { "path": "src/Gpu/Shaders/LiberaGpuParticleSort.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuParticleSort" }
+        "godot": { "path": "src/Gpu/Shaders/LiberaGpuParticleSort.h",
+          "modulePath": "src/Gpu/Modules/LiberaGpuParticleSortModule.generated.cpp", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuParticleSort" }
       }
     }
   }

@@ -95,7 +95,7 @@ public sealed record ShaderProfileBackend
 /// <summary>
 /// Where a backend writes a profile, relative to its plugin root. ModulePath (compute): the source file with what
 /// the engine's executor of work lists (#574) must know of the module: for Unreal the parameter struct, the shader classes and their tables, for
-/// Unity the names. Without it none is written.
+/// Unity the names, for Godot the text of each kernel. Without it none is written.
 /// </summary>
 public sealed record ShaderProfileOutput(string Path, string? Guard = null, string? CppNamespace = null, string? CppSymbol = null,
     string? ShaderName = null, string? ModulePath = null)

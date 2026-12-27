@@ -1481,7 +1481,8 @@
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuParticleSort.h",
       "sources": [
-        "src/Gpu/Shaders/LiberaGpuParticleSort.cpp"
+        "src/Gpu/Shaders/LiberaGpuParticleSort.cpp",
+        "src/Gpu/Modules/LiberaGpuParticleSortModule.generated.cpp"
       ],
       "bindings": [
         {

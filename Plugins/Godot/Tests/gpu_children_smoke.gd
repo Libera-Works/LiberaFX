@@ -88,15 +88,15 @@ func player_call_batching(enabled: bool) -> void:
 	probe.free()
 
 
-func make_player(file: String) -> Variant:
+func make_player(file: String, most := 64) -> Variant:
 	var bytes := FileAccess.get_file_as_bytes(file if file.is_absolute_path() else "res://" + file)
 	if not check(not bytes.is_empty(), file + " is staged"):
 		return null
 	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	root.add_child(player)
-	# 64 children of one template (the defaults hold 32 and 4 MiB a template).
+	# most children of one template (the defaults hold 32 and 4 MiB a template).
 	var profile := FileAccess.open("user://gpu_children_smoke.lfxprofile", FileAccess.WRITE)
-	profile.store_string("[limits]\nmaxActivePerTemplate = 64\nmemoryPerTemplateKiB = 262144\n")
+	profile.store_string("[limits]\nmaxActivePerTemplate = %d\nmemoryPerTemplateKiB = 262144\n" % most)
 	profile.close()
 	player.runtime_profile = "user://gpu_children_smoke.lfxprofile"
 	var result: int = player._play_package(bytes)
@@ -153,10 +153,13 @@ func live_timings(cases: String) -> void:
 	if modes.is_empty():
 		modes = PackedStringArray(["full", "spawn"])
 	var warmup := maxi(int(OS.get_environment("LIBERAFX_GPU_LIVE_WARMUP")), WARMUP)
+	var frames := int(OS.get_environment("LIBERAFX_GPU_LIVE_FRAMES")) # of a round
+	if frames == 0:
+		frames = LIVE_FRAMES
 	for item in cases.split(";", false):
 		var file: String = item.get_slice("=", 0)
 		var count := int(item.get_slice("=", 1))
-		var player: Variant = make_player(file)
+		var player: Variant = make_player(file, maxi(64, count))
 		if player == null:
 			return
 		var children := 0
@@ -179,7 +182,7 @@ func live_timings(cases: String) -> void:
 			player.call("_test_span_times")
 			var times := PackedInt64Array()
 			var last := Time.get_ticks_usec()
-			for frame in LIVE_FRAMES:
+			for frame in frames:
 				await process_frame
 				var now := Time.get_ticks_usec()
 				times.append(now - last)
@@ -189,8 +192,8 @@ func live_timings(cases: String) -> void:
 			check(int(counts.groups) > 0, file + " simulates on the GPU")
 			times.sort()
 			print("GPU-LIVE|%s|%d|%s|%d|%.4f|%.1f|%.4f" % [file.get_file().get_basename(), count, mode, round,
-				times[LIVE_FRAMES / 2] / 1000.0, float(counts.groups) / LIVE_FRAMES,
-				(float(spans.process) + float(spans.queue) + float(spans.world) + float(spans.complete)) / LIVE_FRAMES])
+				times[frames / 2] / 1000.0, float(counts.groups) / frames,
+				(float(spans.process) + float(spans.queue) + float(spans.world) + float(spans.complete)) / frames])
 		check(player.get_gpu_error().is_empty(), "%s: %s" % [file, player.get_gpu_error()])
 		set_live_only(true)
 		player.queue_free()

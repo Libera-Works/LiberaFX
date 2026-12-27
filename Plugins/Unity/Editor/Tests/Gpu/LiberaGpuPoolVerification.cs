@@ -175,12 +175,13 @@ namespace LiberaFx.Unity.Editor
         // submitted (without the wait for the GPU)): the simulation alone, then, with LIBERAFX_GPU_LIVE_DRAWN=1, ("-drawn" after the
         // package's name) with one 512 x 512 view of the effect a frame. LIBERAFX_GPU_LIVE_MODES: spawn = the shipped way (Spawn over
         // its range), full = every slot, apart = the shipped way but one system after the other, without shared stages (#336).
-        // LIBERAFX_GPU_LIVE_WARMUP: frames until the population is steady.
+        // LIBERAFX_GPU_LIVE_WARMUP: frames until the population is steady. LIBERAFX_GPU_LIVE_FRAMES: of a round (240).
         static void LiveTimings(string cases)
         {
             var modes = (Environment.GetEnvironmentVariable("LIBERAFX_GPU_LIVE_MODES") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries);
             if (modes.Length == 0) modes = new[] { "full", "spawn" };
             int.TryParse(Environment.GetEnvironmentVariable("LIBERAFX_GPU_LIVE_WARMUP"), out var warmup);
+            if (!int.TryParse(Environment.GetEnvironmentVariable("LIBERAFX_GPU_LIVE_FRAMES"), out var frames)) frames = 240;
             var views = Environment.GetEnvironmentVariable("LIBERAFX_GPU_LIVE_DRAWN") == "1" ? new[] { false, true } : new[] { false };
             foreach (var item in cases.Split(';', StringSplitOptions.RemoveEmptyEntries))
             {
@@ -218,7 +219,7 @@ namespace LiberaFx.Unity.Editor
                                 LiberaGpuDrawStages.Enabled = mode != "apart";
                                 for (var settle = 0; settle < 10; ++settle) Step();
                                 var groups = LiberaGpuPool.SimulationGroups;
-                                var (times, submits) = (new double[240], new double[240]);
+                                var (times, submits) = (new double[frames], new double[frames]);
                                 for (var count = 0; count < times.Length; ++count)
                                 {
                                     var watch = System.Diagnostics.Stopwatch.StartNew();
@@ -230,7 +231,7 @@ namespace LiberaFx.Unity.Editor
                                 Array.Sort(submits);
                                 groups = LiberaGpuPool.SimulationGroups - groups;
                                 Require(groups > 0, name + " simulates on the GPU.");
-                                Debug.Log(FormattableString.Invariant($"GPU-LIVE|{name}{(drawn ? "-drawn" : "")}|{children}|{mode}|{round}|{times[120]:F4}|{groups / 240.0:F1}|{submits[120]:F4}"));
+                                Debug.Log(FormattableString.Invariant($"GPU-LIVE|{name}{(drawn ? "-drawn" : "")}|{children}|{mode}|{round}|{times[frames / 2]:F4}|{groups / (double)frames:F1}|{submits[frames / 2]:F4}"));
                             }
                         }
                     }

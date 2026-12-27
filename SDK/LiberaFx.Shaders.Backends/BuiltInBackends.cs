@@ -199,16 +199,22 @@ public sealed class GodotShaderBackend : BuiltInShaderBackend
         var text = new StringBuilder().Append(context.Banner(module)).Append('\n');
         text.Append("#include \"").Append(System.IO.Path.GetFileName(output.Path)).Append("\"\n");
         text.Append("namespace ").Append(cppNamespace).Append(" {\n");
+        var symbols = new List<string>();
         foreach (var (name, content) in sources)
         {
             // Header constants carry the kLb prefix so they never collide with engine or game names.
             var constant = "kLb" + char.ToUpperInvariant(name[0]) + name[1..];
+            symbols.Add(constant);
             header.Append("extern const char* const ").Append(constant).Append(";\n");
             Raw(text, constant, content);
         }
         header.Append("}\n");
         text.Append("}\n");
-        return new(output.Path, header.ToString(), bindings) { Sources = [new(sourcePath, text.ToString())] };
+        return new(output.Path, header.ToString(), bindings) 
+        {
+            Sources = [new(sourcePath, text.ToString()),
+                .. output.ModulePath is { } path && profile == ShaderProfiles.Compute ? [new ShaderSourceFile(path, GodotShaderModule.Write(module, output, symbols, context))] : Array.Empty<ShaderSourceFile>()]
+        };
     }
 
     /// <summary>The GLSL of one compute kernel, as RenderingDevice gets it.</summary>

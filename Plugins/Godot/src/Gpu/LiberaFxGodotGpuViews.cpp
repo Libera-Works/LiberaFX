@@ -309,7 +309,7 @@ auto PackageGpuRenderer::Impl::recordViewVariants(godot::RenderingDevice& device
         swapPresentation(resources, variant);
         // #285 a per-camera group sorts for its own camera (the sort reads the view rows).
         ok = (!perCamera || recordRenderGraph(device, renderPipeline, emitter) &&
-                recordParticleSort(device, sortPipelines, emitter)) &&
+                recordParticleSort(device, sortPrograms, emitter)) &&
             recordModelInstances(device, modelShader, modelPipeline, emitter) &&
             recordSpriteInstances(device, spriteShader, spritePipeline, channelShader, channelPipeline, emitter);
         swapPresentation(resources, variant);

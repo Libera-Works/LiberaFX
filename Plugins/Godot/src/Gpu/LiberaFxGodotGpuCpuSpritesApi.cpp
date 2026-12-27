@@ -65,7 +65,7 @@ void prewarmCpuDrawPrograms(const host::EffectPlan& plan, bool batchDraws)
         if (textures && !createProceduralTextureProgram(*pipelines.device, error)) made = Result::NotReady;
         if (made == Result::Ok && chain) made = pipelines.create(error);
         if (made == Result::Ok && models) made = pipelines.createModel(error);
-        if (made == Result::Ok && sorts) made = pipelines.sort.create(*pipelines.device, error);
+        if (made == Result::Ok && sorts) made = pipelines.sort.create(*pipelines.device, gpu_work::Module::ParticleSort, error);
         if (made == Result::Ok && batches) made = pipelines.createBatch(error);
         if (made == Result::Ok && values) made = pipelines.createValues(error);
         if (made == Result::Ok && parameters) made = prepareParameterPrograms(*pipelines.device, worldPorts, error);

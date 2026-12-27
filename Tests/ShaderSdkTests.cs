@@ -123,7 +123,8 @@ internal static partial class ShaderSdkTests
             include.Output.Content.Contains("vec3 LiberaExposureCompensation(vec3 light, float exposure, float compensation)", StringComparison.Ordinal) &&
             include.Output.Content.TrimEnd().EndsWith("#endif", StringComparison.Ordinal), "The Godot exposure helper is a guarded include.");
         Require(shaders.Where(item => item.Backend.Id == "godot" && item != include && item != screen).All(item =>
-                item.Output.Sources.Count == 1 && item.Output.Sources[0].Path == item.Output.Path[..^2] + ".cpp" &&
+                item.Output.Sources[0].Path == item.Output.Path[..^2] + ".cpp" &&
+                item.Output.Sources.Skip(1).All(source => source.Path.EndsWith("Module.generated.cpp", StringComparison.Ordinal)) &&
                 !item.Output.Content.Contains("R\"LFX(", StringComparison.Ordinal) &&
                 Regex.Matches(item.Output.Content, @"^extern const char\* const kLb\w+;$", RegexOptions.Multiline).Count ==
                     Regex.Matches(item.Output.Sources[0].Content, @"^const char\* const kLb\w+ =$", RegexOptions.Multiline).Count &&
@@ -148,6 +149,10 @@ internal static partial class ShaderSdkTests
             Work("unity").Contains("new LiberaGpuModule.Constant(\"_Camera\", true, 48, 32, true)", StringComparison.Ordinal) &&
             Work("unreal").Contains("LiberaGpuParticleSortCamera), 48, 32}", StringComparison.Ordinal) && Work("unreal").Contains("made.ConstantsSize = 80;", StringComparison.Ordinal),
             "The module files of the sort name its constants at their offsets.");
+        var godotSort = shaders.Single(item => item.Module.Id == "gpu-particle-sort" && item.Backend.Id == "godot");
+        Require(godotSort.Output.Sources is [_, var table] && table.Content.Contains("made{kernels, 7, 6, 80}", StringComparison.Ordinal) &&
+            Regex.Matches(table.Content, @"::kLbGpuParticleSort(\w+)\}").Select(match => match.Groups[1].Value).SequenceEqual(godotSort.Module.Kernels.Select(kernel => kernel.Name)),
+            "Godot's module file of the sort has the text of every kernel, in the module's order.");
         Require(Compatibility(root) == ShaderSdk.ShaderAbi, "SDK/compatibility.json records the same shader ABI.");
 
         var stale = ShaderGenerator.Write(root, shaders, verify: true);

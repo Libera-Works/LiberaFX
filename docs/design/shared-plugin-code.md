@@ -248,7 +248,7 @@ Godot keep a set for each renderer: made at the size first asked for, made again
 **Unity.** Dispatches at once (`ComputeShader.Dispatch`), in the callback before a camera draws, where they were before. A `CommandBuffer` would record each small dispatch and play it back in the same call. That is the same place in the built-in pipeline and in URP, so there is one way. All systems of a camera
 (#336) share one native call and one list. Buffers are bound when a kernel gets other ones, a constant is set when it differs from the dispatch before. The package's shader itself is used, not a copy for each system.
 
-**Godot.** One compute list on the `RenderingDevice` for each work list. Constants up to 128 bytes are push constants, larger ones a uniform buffer, as the shader SDK declares them. A barrier follows each dispatch whose results the
+**Godot.** One compute list on the `RenderingDevice` for each work list. Constants up to 128 bytes are push constants, larger ones will be a uniform buffer, as the shader SDK declares them, with the first module that needs it. A barrier follows each dispatch whose results the
 next step reads, so one after each step. A uniform set is kept while its buffers are the same. **Compatibility** has no compute device: no list is asked for, nothing changes there.
 
 ## 4. Order

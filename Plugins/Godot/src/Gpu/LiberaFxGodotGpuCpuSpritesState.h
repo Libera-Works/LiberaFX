@@ -27,20 +27,6 @@
 #include <utility>
 
 namespace liberafx::godot_adapter {
-namespace gpu_runtime_detail {
-// LiberaFxGodotGpuSort.cpp
-auto sortTableSize(std::uint32_t capacity) -> std::uint32_t;
-auto zeroBuffer(RenderingDevice& device, std::uint32_t words) -> RID;
-auto createMethodBuffers(RenderingDevice& device, GpuParticleSortResources& sort, std::uint32_t capacity) -> bool;
-auto createSortUniforms(RenderingDevice& device, const GpuParticleSortPipelines& pipelines, const RID& particles,
-    const RID& outputs, const RID& order, const GpuParticleSortResources& method,
-    std::array<RID, GpuParticleSortPipelines::Count>& uniforms) -> bool;
-auto recordSortPasses(RenderingDevice& device, const GpuParticleSortPipelines& pipelines,
-    const std::array<RID, GpuParticleSortPipelines::Count>& uniforms, std::uint32_t capacity, std::uint32_t stride,
-    std::uint32_t positionOffset, std::uint32_t mode, std::uint32_t size, const float camera[6], std::uint32_t digits,
-    std::uint32_t particleBase = 0, std::uint32_t particleLayout = 0) -> bool;
-} // namespace gpu_runtime_detail
-
 namespace gpu_detail {
 using namespace godot;
 using namespace gpu_runtime_detail;
@@ -90,7 +76,7 @@ struct Pipelines final {
     RID modelShader, modelPipeline, mirrorShader, mirrorPipeline; // #285 stage 2, created with the first model
     RID reachShader, reachPipeline; // #310: gpu-instance-reach
     RID reachWorldShader, reachWorldPipeline; // #375: its MeasureWorld, the first time a draw passes World Offset
-    GpuParticleSortPipelines sort;
+    GpuWorkPrograms sort;
 
     auto createValues(String& error) -> Result
     {
@@ -209,9 +195,10 @@ struct CpuSpriteGpu::State final {
         boundBuffer = RID{};
         boundMirror = RID{};
         reachBuffer = RID{};
-        for (auto& set : sort.uniforms) freeRid(*device, set, true);
-        for (auto* rid : {&particles, &custom, &registers, &outputs, &spriteCustom, &channels, &sort.order, &sort.drawnSlots,
-                 &sort.slotImage, &sort.plan, &sort.digits, &sort.counts})
+        sort.buffers.release(*device);
+        sort.order = RID{};
+        for (auto* rid : {&particles, &custom, &registers, &outputs, &spriteCustom, &channels, &sort.drawnSlots,
+                 &sort.slotImage})
             freeRid(*device, *rid);
         capacity = 0;
     }
@@ -329,7 +316,7 @@ struct CpuSpriteGpu::State final {
         if (config.model)
             if (const auto created = pipelines->createModel(error); created != Result::Ok) return created;
         if (sorted() && !pipelines->sort.ready())
-            if (const auto created = pipelines->sort.create(*device, error); created != Result::Ok) return created;
+            if (const auto created = pipelines->sort.create(*device, gpu_work::Module::ParticleSort, error); created != Result::Ok) return created;
         const auto& program = *config.program->program;
         if (!packet.is_valid())
         {
@@ -369,15 +356,11 @@ struct CpuSpriteGpu::State final {
         outputs = storage(*device, std::uint64_t{size} * std::max(1u, program.stride) * 4);
         spriteCustom = storage(*device, std::uint64_t{instances} * kLbInstanceBytes);
         channels = texture(*device, RenderingDevice::DATA_FORMAT_R32G32B32A32_SFLOAT, sprites::kLbInstancesPerRow * 4u, rows);
-        sort.size = sorted() ? sortTableSize(size) : 0u;
-        sort.digitCount = sorted() && config.sortBox ? particleSortDigits({static_cast<ParticleSortMode>(config.sortMode),
-            static_cast<ParticleSortMethod>(config.sortMethod), config.sortResolution}) : 0u;
-        sort.order = zeroBuffer(*device, std::max(1u, sort.size) * 2);
         sort.drawnSlots = storage(*device, std::uint64_t{instances} * 4);
         sort.slotImage = texture(*device, RenderingDevice::DATA_FORMAT_R32_SFLOAT, sprites::kLbInstancesPerRow, rows);
         if (!particles.is_valid() || !custom.is_valid() || !registers.is_valid() || !outputs.is_valid() ||
-            !spriteCustom.is_valid() || !channels.is_valid() || !sort.order.is_valid() || !sort.drawnSlots.is_valid() ||
-            !sort.slotImage.is_valid() || !segmentOf.is_valid() || !createMethodBuffers(*device, sort, size))
+            !spriteCustom.is_valid() || !channels.is_valid() || !sort.drawnSlots.is_valid() ||
+            !sort.slotImage.is_valid() || !segmentOf.is_valid() || !sort.prepare(*device, sorted(), size))
             return fail(error, "Could not allocate the CPU sprite GPU buffers", Result::InsufficientWork);
         // gpu-render-graph@4: 0 Particles, 1 CustomData, 2 Instructions, 3 Registers, 4 Outputs, 5 Parameters.
         auto bindings = TypedArray<RDUniform>{};

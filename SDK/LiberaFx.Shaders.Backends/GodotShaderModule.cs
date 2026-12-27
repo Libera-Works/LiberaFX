@@ -1,0 +1,33 @@
+using System.Text;
+
+namespace LiberaFx.Shaders.Backends;
+
+/// <summary>
+/// The C++ side of a Godot compute module for the executor of work lists (LiberaFxGodotGpuWork.cpp, #574,
+/// docs/design/shared-plugin-code.md): the text of each kernel, in the module's order. Buffers are bound by their number.
+/// </summary>
+internal static class GodotShaderModule
+{
+    public static string Write(ShaderModule module, ShaderProfileOutput output, IEnumerable<string> symbols, ShaderEmitContext context)
+    {
+        foreach (var resource in module.Resources)
+            if (resource.Kind is not (ShaderResourceKind.Buffer or ShaderResourceKind.RwBuffer))
+                throw new InvalidDataException($"Shader module '{module.Id}': modulePath knows buffers only, not {resource.Kind} '{resource.Name}'.");
+        var size = GlslDialect.ConstantBlockSize(module);
+        if (size > GlslDialect.PushConstantLimit)
+            throw new InvalidDataException($"Shader module '{module.Id}': modulePath knows push constants only, and {size} bytes are too many.");
+        if (size != ShaderModuleLayout.Of(module).Size)
+            throw new InvalidDataException($"Shader module '{module.Id}': its constants do not lie as in a work list.");
+        var name = module.Prefix.StartsWith("Libera", StringComparison.Ordinal) ? module.Prefix["Libera".Length..] : module.Prefix;
+        var text = new StringBuilder().Append(context.Banner(module)).Append('\n');
+        text.Append("#include \"../LiberaFxGodotGpuWork.h\"\n");
+        text.Append($"#include \"../Shaders/{Path.GetFileName(output.Path)}\"\n");
+        text.Append("namespace liberafx::godot_adapter::gpu_detail {\n");
+        text.Append($"auto {char.ToLowerInvariant(name[0])}{name[1..]}Module() -> const GpuWorkModule&\n{{\n");
+        text.Append("    static const GpuWorkKernel kernels[]{\n");
+        foreach (var (kernel, symbol) in module.Kernels.Zip(symbols))
+            text.Append($"        {{\"LiberaFX {module.Id} {kernel.Name}\", {output.CppNamespace}::{symbol}}},\n");
+        text.Append($"    }};\n    static const GpuWorkModule made{{kernels, {module.Kernels.Count}, {module.Resources.Count}, {size}}};\n");
+        return text.Append("    return made;\n}\n}\n").ToString();
+    }
+}
