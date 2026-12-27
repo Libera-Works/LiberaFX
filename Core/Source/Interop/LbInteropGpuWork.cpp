@@ -11,7 +11,6 @@
 #include <new>
 #include <type_traits>
 #include <unordered_map>
-#include <vector>
 
 // The map lock guards the lookup of a handle only; a maker itself is used from one thread at a time.
 namespace interop_gpu_work_detail {
@@ -37,6 +36,11 @@ static_assert(sizeof(LiberaGpuWorkRepeat) == sizeof(work::Repeat) && LIBERA_SAME
 static_assert(sizeof(LiberaGpuWorkReadback) == sizeof(work::Readback) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkReadback, work::Readback, after) && LIBERA_SAME_FIELD(LiberaGpuWorkReadback, work::Readback, resource) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkReadback, work::Readback, bytes) && LIBERA_SAME_FIELD(LiberaGpuWorkReadback, work::Readback, tag));
+static_assert(sizeof(LiberaGpuWorkLinks) == sizeof(work::ConstraintGather) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkLinks, work::ConstraintGather, points) && LIBERA_SAME_FIELD(LiberaGpuWorkLinks, work::ConstraintGather, segments) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkLinks, work::ConstraintGather, counters) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkLinks, work::ConstraintGather, segmentCapacity) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkLinks, work::ConstraintGather, pointCapacity) && LIBERA_SAME_FIELD(LiberaGpuWorkLinks, work::ConstraintGather, bend));
 #undef LIBERA_SAME_FIELD
 static_assert(LIBERA_GPU_WORK_UNBOUND == work::kLbUnbound);
 static_assert(LIBERA_GPU_WORK_MODULE_PARTICLE_SORT == static_cast<int>(work::Module::ParticleSort) &&
@@ -305,16 +309,8 @@ void addConstraint(work::Builder& builder, const LiberaGpuWorkConstraint& item)
     builder.owner = item.owner;
     if (item.pass == LIBERA_GPU_WORK_CONSTRAINT_BEGIN) work::addConstraintBegin(builder, settings, step, buffers);
     else if (item.pass == LIBERA_GPU_WORK_CONSTRAINT_SOLVE) work::addConstraintSolve(builder, settings, step, buffers);
-    else
-    {
-        auto gathers = std::vector<work::ConstraintGather>(item.topologyCount);
-        for (auto index = 0u; index < item.topologyCount; ++index)
-        {
-            const auto& from = item.topologies[index];
-            gathers[index] = {from.points, from.segments, from.counters, from.segmentCapacity, from.pointCapacity, from.bend};
-        }
-        work::addConstraintLinks(builder, settings, step, buffers, gathers.data(), item.topologyCount);
-    }
+    else // the records are the C++ ones, so nothing is copied and a frame allocates nothing (#388)
+        work::addConstraintLinks(builder, settings, step, buffers, reinterpret_cast<const work::ConstraintGather*>(item.topologies), item.topologyCount);
 }
 
 void addGather(work::Builder& builder, LiberaGpuWorkFieldGather& item)

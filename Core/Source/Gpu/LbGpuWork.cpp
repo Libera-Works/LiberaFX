@@ -269,6 +269,9 @@ auto addRenderGraph(Builder& builder, const RenderGraphInput& input, const Rende
     const auto custom = buffers.customData != kLbUnbound ? given(builder, buffers.customData, module, 1) : zeros(builder, 4, module, 1);
     const auto program = given(builder, buffers.program, module, 2);
     const auto registers = made(builder, 4, input.count * registerCount, module, 3); // #225: words
+    // Not cleared, and no reader can meet an old row, whether it looks at Alive or not (the parameters, the reach of a World Offset): the kernel
+    // writes the row of every particle below count, zeros for a dead one (GpuRenderGraphEval.lsl, also in a batch) and every float for a living
+    // one (gpu::payload refuses a program that leaves one out).
     const auto outputs = made(builder, 4, input.count * input.outputStride, module, 4);
     if (buffers.segments != kLbUnbound)
     {
