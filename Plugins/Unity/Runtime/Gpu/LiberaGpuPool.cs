@@ -10,10 +10,10 @@ namespace LiberaFx.Unity
     // Slot s of a chunk holds particles [s × Capacity, (s + 1) × Capacity); every pass that reads them adds the
     // ParticleBase constant (_ParticleBase, _LiberaParticleBase in the sprite materials).
     //
-    // Inside a world scope (LiberaFxSharedSimulation's completions: BeginScope / EndScope) the systems' steps are queued
-    // and each chunk with queued steps runs once per kernel for all its slots (gpu-particle Instances mode: 8 rows a slot,
-    // a zero row leaves a slot alone). Out of a scope, or for a system that cannot join (simulation textures, World Field
-    // data), a step dispatches alone at its slot's base.
+    // Inside a world scope (LiberaFxSharedSimulation's completions: BeginScope / EndScope) what the systems do is put off: their
+    // steps, and with a fixed step the copy before and the mix after them. At the end of the scope, or before anything else
+    // touches the particles of one of them, all of it runs in the order that Core gives (gpu_batch::StepOrder): the steps of a
+    // chunk that show the same textures as one batch, once per kernel. A system that is needed at once steps at its slot.
     //
     // Trim frees the chunks that were empty for the hold time. At the end (LiberaGpuRetirement.Ended) an empty one goes at once.
     // Main thread only.
@@ -25,7 +25,6 @@ namespace LiberaFx.Unity
             internal readonly ComputeShader simulate; // shared, not owned
             internal readonly ComputeBuffer[] instructions = new ComputeBuffer[2];
             internal int chunks;
-            internal int stepping; // its systems that have not retired
             internal Pool(LiberaGpuProgram program, int registerCount, ComputeShader simulate)
             {
                 capacity = program.Metadata.capacity;
@@ -52,7 +51,7 @@ namespace LiberaFx.Unity
             internal readonly ComputeBuffer particles, custom;
             internal ComputeBuffer registers; // for the whole chunk, made at the first batch
             internal readonly LiberaGpuKeptBuffers work = new LiberaGpuKeptBuffers(); // the rows of its batches
-            internal readonly List<Step> queued = new List<Step>();
+            internal long list; // the last list with a batch of it
             internal Chunk(Pool pool, int poolIndex, int slots)
             {
                 this.pool = pool;
@@ -77,7 +76,8 @@ namespace LiberaFx.Unity
             internal readonly Chunk chunk;
             internal readonly NativeGpuPoolSlot place;
             internal readonly int index;
-            internal bool queued, retiring;
+            internal int waiting; // how many entries of its system are put off
+            internal long list, blend; // the last list with something of it, and with its mix
             internal Slot(Chunk chunk, in NativeGpuPoolSlot place)
             {
                 this.chunk = chunk;
@@ -87,20 +87,32 @@ namespace LiberaFx.Unity
             internal int ParticleBase => index * chunk.pool.capacity;
         }
 
-        // One queued step, and the 35 Field Mapping rows of its system.
-        internal struct Step
+        enum Work { Step, Copy, Blend }
+
+        // One entry of the plan, in the order of the report. Its place in rows and shown: its index times their number for a system.
+        struct Entry
         {
             internal Slot slot;
+            internal LiberaGpuParticleRuntime runtime;
+            internal Work work;
+            internal double blend;
             internal NativeGpuWorkStepValues values;
-            internal Vector4[] mappings;
         }
+
+        const int Rows = LiberaGpuParticleRuntime.FieldMappingRowCount, Textures = LiberaGpuParticleRuntime.MaxTextureSlots;
+        static Entry[] entries = new Entry[16];
+        static NativeGpuStepEntry[] reported = new NativeGpuStepEntry[16];
+        static Vector4[] rows = new Vector4[16 * Rows];
+        static Texture[] shown = new Texture[16 * Textures];
+        static int count;
+        static long list = 1; // the one that is being asked for
+        static readonly List<Entry> after = new List<Entry>(); // what is copied for the draws once it has run
 
         static ulong core; // Core's pools; 0: not made
         // By Core's numbers; null: a number that is free.
         static readonly List<Pool> pools = new List<Pool>();
         static readonly List<Chunk> chunks = new List<Chunk>();
         static readonly List<ComputeShader> simulations = new List<ComputeShader>(); // Core tells them apart by their index
-        static readonly List<Chunk> pending = new List<Chunk>();
         static int depth;
         static bool waiting;
         /// <summary>Whether an emptied chunk waits out its hold.</summary>
@@ -152,7 +164,6 @@ namespace LiberaFx.Unity
                 Put(chunks, place.chunk, chunk);
                 ++chunk.pool.chunks;
             }
-            ++chunk.pool.stepping;
             return new Slot(chunk, place);
         }
 
@@ -219,8 +230,7 @@ namespace LiberaFx.Unity
         // Gives the slot back (the system's storage retired); an emptied chunk waits out the hold.
         internal static void Free(Slot slot)
         {
-            if (slot.queued) Flush(slot.chunk);
-            Retiring(slot);
+            if (slot.waiting != 0) FlushAll();
             if (NativeGpuWork.libera_gpu_pools_give_back(core, slot.place, Now) != NativeResult.Ok) return; // it was free
             waiting = Read().waiting;
             if (LiberaGpuRetirement.Ended) Trim(true);
@@ -252,18 +262,6 @@ namespace LiberaFx.Unity
             core = 0;
         }
 
-        // The only stepping system of its pool steps alone at its slot (as a group of one in a player does, #274): a round
-        // of one cost its uploads for nothing (1 effect x 1 child was 0.03-0.05 ms slower). Retired systems whose slots
-        // wait out the GPU step no more, so they do not count.
-        internal static bool Alone(Slot slot) => slot.chunk.pool.stepping <= 1;
-
-        internal static void Retiring(Slot slot)
-        {
-            if (slot.retiring) return;
-            slot.retiring = true;
-            --slot.chunk.pool.stepping;
-        }
-
         internal static void BeginScope() => depth++;
 
         internal static void EndScope()
@@ -274,48 +272,116 @@ namespace LiberaFx.Unity
             Trim();
         }
 
+        /// <summary>A step, for later. rows: the Field Mapping rows, and textures: what the slots show now; both are copied.</summary>
+        internal static void AddStep(LiberaGpuParticleRuntime runtime, Slot slot, in NativeGpuWorkStepValues values, Vector4[] mappings, Texture[] textures)
+        {
+            var at = Add(new Entry { slot = slot, runtime = runtime, work = Work.Step, values = values });
+            Array.Copy(mappings, 0, rows, at * Rows, Rows);
+            for (var index = 0; index < Textures; ++index)
+            {
+                var texture = textures[index] ? textures[index] : Texture2D.blackTexture;
+                shown[at * Textures + index] = texture;
+                reported[at].textures[index] = (uint)texture.GetHashCode(); // the object identity; GetInstanceID is an error on Unity 7.0
+            }
+        }
+
+        /// <summary>#250: the particles as they are now become the previous step.</summary>
+        internal static void AddCopy(LiberaGpuParticleRuntime runtime, Slot slot) => Add(new Entry { slot = slot, runtime = runtime, work = Work.Copy });
+
+        /// <summary>#250: the drawn particles, mixed by blend, or a copy of the last step with 1.</summary>
+        internal static void AddBlend(LiberaGpuParticleRuntime runtime, Slot slot, double blend) =>
+            Add(new Entry { slot = slot, runtime = runtime, work = Work.Blend, blend = blend });
+
+        static int Add(in Entry entry)
+        {
+            if (count == entries.Length)
+            {
+                Array.Resize(ref entries, count * 2);
+                Array.Resize(ref reported, count * 2);
+                Array.Resize(ref rows, count * 2 * Rows);
+                Array.Resize(ref shown, count * 2 * Textures);
+            }
+            var place = entry.slot.place;
+            entries[count] = entry;
+            // A slot has one system, so the two numbers of the slot are its number.
+            reported[count] = new NativeGpuStepEntry
+            {
+                system = (ulong)place.chunk << 32 | place.slot, step = entry.work == Work.Step ? 1u : 0u, pool = place.pool, chunk = place.chunk, slot = place.slot
+            };
+            ++entry.slot.waiting;
+            return count++;
+        }
+
+        /// <summary>Runs everything that was put off, before something touches the particles of a system that has slot.waiting.</summary>
         internal static void FlushAll()
         {
-            if (pending.Count == 0) return;
+            if (count == 0) return;
             LiberaGpuWork.Clear(); // an exception may have left some
-            while (pending.Count > 0)
+            after.Clear();
+            ++list;
+            try
             {
-                var chunk = pending[pending.Count - 1];
-                if (!LiberaGpuWork.Takes(chunk.pool.simulate)) LiberaGpuWork.Run();
-                AddSteps(chunk);
+                fixed (NativeGpuStepEntry* first = reported)
+                {
+                    Require(NativeGpuWork.libera_gpu_pools_plan_steps(core, first, (uint)count, out var runs, out var runCount, out var order));
+                    for (var run = runs; run < runs + runCount; ++run)
+                        if (run->batch != 0) AddBatch(order + run->first, (int)run->count);
+                        else RunAlone((int)order[run->first]);
+                }
+                RunList();
             }
+            finally
+            {
+                for (var index = 0; index < count; ++index) entries[index].slot.waiting = 0;
+                Array.Clear(entries, 0, count); // no references to what is gone
+                Array.Clear(shown, 0, count * Textures);
+                count = 0;
+                after.Clear();
+            }
+        }
+
+        static void RunList()
+        {
             LiberaGpuWork.Run();
+            foreach (var entry in after) entry.runtime.CopyDrawn(entry.blend);
+            after.Clear();
+            ++list;
         }
 
-        internal static void Queue(Step step)
+        // One list holds a system, and a chunk, once: a second step of it reads what the first one wrote.
+        static void RunAlone(int index)
         {
-            var chunk = step.slot.chunk;
-            if (step.slot.queued) Flush(chunk); // a second step of one system this scope: the first runs first
-            if (chunk.queued.Count == 0) pending.Add(chunk);
-            chunk.queued.Add(step);
-            step.slot.queued = true;
+            ref var entry = ref entries[index];
+            var slot = entry.slot;
+            switch (entry.work)
+            {
+                case Work.Copy:
+                    if (slot.list == list) RunList();
+                    entry.runtime.CopyPrevious();
+                    return;
+                case Work.Step:
+                    if (slot.list == list || !LiberaGpuWork.Takes(slot.chunk.pool.simulate)) RunList();
+                    entry.runtime.AddWaitingStep(entry.values, rows, index * Rows, shown, index * Textures, slot.waiting > 1);
+                    break;
+                default: // a list has the mixes after the steps
+                    if (slot.blend == list) RunList();
+                    if (entry.runtime.AddDrawn(entry.blend)) after.Add(entry);
+                    slot.blend = list;
+                    break;
+            }
+            slot.list = list;
         }
 
-        // Runs a chunk's queued steps now. While a list is asked for they join it: steps come before the work of a camera.
-        internal static void Flush(Chunk chunk)
+        // Both kernels once over the slots of a chunk (Core addParticleBatch), which come in ascending order.
+        static void AddBatch(uint* order, int members)
         {
-            var alone = LiberaGpuWork.Empty;
-            AddSteps(chunk);
-            if (alone) LiberaGpuWork.Run();
-        }
-
-        // Both kernels once over the queued slots of a chunk (Core addParticleBatch).
-        static void AddSteps(Chunk chunk)
-        {
-            pending.Remove(chunk);
-            var queued = chunk.queued;
-            if (queued.Count == 0) return;
+            var chunk = entries[order[0]].slot.chunk;
             var pool = chunk.pool;
+            var used = chunk.list == list || !LiberaGpuWork.Takes(pool.simulate);
+            for (var index = 0; index < members && !used; ++index) used = entries[order[index]].slot.list == list;
+            if (used) RunList();
+            chunk.list = list;
             chunk.registers ??= new ComputeBuffer(Math.Max(1, chunk.slots * pool.capacity * Math.Max(1, pool.registerCount)), 4);
-            // By slot, as Core wants them. They mostly are already.
-            for (var index = 1; index < queued.Count; ++index)
-                for (var at = index; at > 0 && queued[at - 1].slot.index > queued[at].slot.index; --at)
-                    (queued[at - 1], queued[at]) = (queued[at], queued[at - 1]);
             ref var batch = ref LiberaGpuWork.AddStepBatch(chunk.work, pool.simulate);
             batch.capacity = (uint)pool.capacity;
             batch.registerWords = (uint)pool.registerCount;
@@ -328,16 +394,15 @@ namespace LiberaFx.Unity
             batch.buffers.spawnState = LiberaGpuWork.Give(LiberaGpuWork.NoSpawnState);
             batch.buffers.spawnProgram = LiberaGpuWork.Give(pool.instructions[0]);
             batch.buffers.updateProgram = LiberaGpuWork.Give(pool.instructions[1]);
-            var black = LiberaGpuWork.Give(Texture2D.blackTexture);
-            for (var texture = 0; texture < 4; ++texture) batch.buffers.textures[texture] = black;
+            for (var texture = 0; texture < Textures; ++texture) batch.buffers.textures[texture] = LiberaGpuWork.Give(shown[order[0] * Textures + texture]);
             var spawns = false;
-            foreach (var step in queued)
+            for (var index = 0; index < members; ++index)
             {
-                LiberaGpuWork.AddStepMember(step.slot.index, step.values, step.mappings);
-                step.slot.queued = false;
-                spawns |= step.values.spawnCount != 0;
+                ref var entry = ref entries[order[index]];
+                LiberaGpuWork.AddStepMember(entry.slot.index, entry.values, rows, (int)order[index] * Rows);
+                entry.slot.list = list;
+                spawns |= entry.values.spawnCount != 0;
             }
-            queued.Clear();
             PoolDispatches += spawns ? 2 : 1;
         }
 

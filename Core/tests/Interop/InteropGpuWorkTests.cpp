@@ -46,6 +46,29 @@ static void pools()
     LIBERAFX_CHECK(libera_gpu_pools_take(handle, &program, &first) == LIBERA_OK && first.newChunk == 1 && first.slot == 0 && first.slots > 1);
     LIBERAFX_CHECK(libera_gpu_pools_take(handle, &program, &second) == LIBERA_OK && second.newChunk == 0 && second.slot == 1 &&
         second.chunk == first.chunk && second.slots == first.slots);
+    {
+        // One system copies, steps and mixes, the other one only steps, and a third has nobody.
+        const auto entry = [](std::uint64_t system, bool step, const LiberaGpuPoolSlot& at) {
+            return LiberaGpuStepEntry{system, {7, 7, 7, 7}, step ? 1u : 0u, 0, at.pool, at.chunk, at.slot, 0};
+        };
+        LiberaGpuStepEntry entries[] = {entry(5, false, second), entry(5, true, second), entry(5, false, second), entry(6, true, first), entry(8, true, second)};
+        entries[4].textures[1] = 9;
+        const LiberaGpuStepRun* runs = nullptr;
+        const std::uint32_t* order = nullptr;
+        auto runCount = 0u;
+        LIBERAFX_CHECK(libera_gpu_pools_plan_steps(handle, entries, 5, &runs, &runCount, &order) == LIBERA_OK && runCount == 4);
+        auto batches = 0u;
+        for (auto index = 0u; index < runCount; ++index)
+        {
+            if (!runs[index].batch) continue;
+            ++batches;
+            LIBERAFX_CHECK(runs[index].count == 2 && order[runs[index].first] == 3 && order[runs[index].first + 1] == 1); // by slot
+        }
+        LIBERAFX_CHECK(batches == 1 && order[runs[0].first] == 0 && order[runs[3].first] == 2); // the copy before the batch, the mix after it
+        entries[0].fallback = 99;
+        LIBERAFX_CHECK(libera_gpu_pools_plan_steps(handle, entries, 5, &runs, &runCount, &order) == LIBERA_INVALID_ARGUMENT && runCount == 0);
+        LIBERAFX_CHECK(libera_gpu_pools_plan_steps(handle, nullptr, 0, &runs, &runCount, &order) == LIBERA_OK && runCount == 0);
+    }
     packets.data = changed;
     LIBERAFX_CHECK(libera_gpu_pools_take(handle, &program, &other) == LIBERA_OK && other.pool != first.pool && other.chunk != first.chunk);
     auto totals = LiberaGpuPoolTotals{sizeof(LiberaGpuPoolTotals)};

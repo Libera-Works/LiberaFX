@@ -389,7 +389,7 @@ namespace LiberaFx.Unity
         }
 
         /// <summary>One system of the batch asked for last, in ascending order of the slots.</summary>
-        internal static void AddStepMember(int slot, in NativeGpuWorkStepValues values, Vector4[] mappings)
+        internal static void AddStepMember(int slot, in NativeGpuWorkStepValues values, Vector4[] mappings, int firstRow)
         {
             const int rows = LiberaGpuParticleRuntime.FieldMappingRowCount;
             var at = stepMemberCount;
@@ -398,7 +398,7 @@ namespace LiberaFx.Unity
             if (stepMappings.Length < stepMembers.Length * rows) Array.Resize(ref stepMappings, stepMembers.Length * rows);
             stepValues[at] = values;
             stepValues[at].structSize = (uint)sizeof(NativeGpuWorkStepValues);
-            Array.Copy(mappings, 0, stepMappings, at * rows, rows);
+            Array.Copy(mappings, firstRow, stepMappings, at * rows, rows);
             ++stepBatches[stepBatchCount - 1].memberCount;
         }
 

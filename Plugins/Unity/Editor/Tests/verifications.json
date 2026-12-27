@@ -1221,10 +1221,12 @@
       "group": true,
       "loop": true,
       "env": {
-        "LIBERAFX_DRAW_ORDER_FIXTURES": "{fixtures}/draw-order"
+        "LIBERAFX_DRAW_ORDER_FIXTURES": "{fixtures}/draw-order",
+        "LIBERAFX_UNITY_FIXED_STEP_FIXTURES": "{fixtures}/fixed-step",
+        "LIBERAFX_UNITY_SCENE_DEPTH_FIXTURES": "{fixtures}/sd"
       },
       "timeoutSeconds": 600,
-      "$comment": "#278 shared GPU pools: 16 effects x 4 GPU children hold the same particle bytes unbatched and pooled, pooled with fewer simulation dispatches; one effect made and destroyed every editor update for 2 s creates no chunk once settled, and the emptied pool goes after the 2 s hold."
+      "$comment": "#278 shared GPU pools: 16 effects x 4 GPU children hold the same particle bytes unbatched and pooled, pooled with fewer simulation dispatches; effects with fixed steps, and effects that read the scene depth, share their steps (#574); one effect made and destroyed every editor update for 2 s creates no chunk once settled, and the emptied pool goes after the 2 s hold."
     },
     "LiberaFx.Unity.Editor.LiberaGpuEndOfGameVerification.Run": {
       "group": true,

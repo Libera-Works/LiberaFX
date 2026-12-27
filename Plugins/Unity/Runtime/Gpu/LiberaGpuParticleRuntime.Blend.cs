@@ -32,11 +32,11 @@ namespace LiberaFx.Unity
         int DrawBase(LiberaGpuParticleResources state) => blendDrawn != null ? 0 : state.ParticleBase;
         ComputeBuffer DrawCustom(LiberaGpuParticleResources state) => blendDrawn != null && blendCustom != null ? blendCustom : state.custom;
 
-        // #278: a pooled system's queued step runs before anything reads or writes its particles.
+        // #278: what a pooled system has put off runs before anything reads or writes its particles.
         void FlushPooledStep(LiberaGpuParticleResources state)
         {
             var slot = state?.poolSlot;
-            if (slot != null && slot.queued) LiberaGpuPool.Flush(slot.chunk);
+            if (slot != null && slot.waiting != 0) LiberaGpuPool.FlushAll();
         }
 
         /// <summary>#277: a fixed-step effect, whose BlendRender follows its steps each frame: its ribbons are built there.</summary>
@@ -47,8 +47,12 @@ namespace LiberaFx.Unity
         {
             if (!running || resources == null) return;
             EnsureBlend();
-            FlushPooledStep(resources);
-            Copy(resources.particles, blendPrevious, resources.ParticleBase);
+            if (PutsOff(resources)) LiberaGpuPool.AddCopy(this, resources.poolSlot);
+            else
+            {
+                FlushPooledStep(resources);
+                CopyPrevious();
+            }
             blendPreviousValid = true;
         }
 
@@ -57,17 +61,22 @@ namespace LiberaFx.Unity
         {
             if (!running || resources == null) return;
             EnsureBlend();
-            FlushPooledStep(resources);
-            if (!(blend >= 0 && blend < 1) || !blendPreviousValid) Copy(resources.particles, blendDrawn, resources.ParticleBase);
-            else
+            if (!(blend >= 0 && blend < 1) || !blendPreviousValid) blend = 1;
+            if (PutsOff(resources))
             {
-                LiberaGpuWork.Clear(); // an exception may have left some
-                LiberaGpuWork.AddBlend(blendWork, resources.particles, resources.ParticleBase, blendPrevious, blendDrawn, program.capacity, (float)blend);
-                LiberaGpuWork.Run();
+                LiberaGpuPool.AddBlend(this, resources.poolSlot, blend);
+                return; // such a system has no ribbons
             }
-            CopyCustom(resources);
+            FlushPooledStep(resources);
+            LiberaGpuWork.Clear(); // an exception may have left some
+            AddDrawn(blend);
+            LiberaGpuWork.Run();
+            CopyDrawn(blend);
             if (!QualityStopped) BuildTopologies(resources, elapsed, null, LiberaGpuTopologyStage.Frame);
         }
+
+        void AddBlend(float blend) =>
+            LiberaGpuWork.AddBlend(blendWork, resources.particles, resources.ParticleBase, blendPrevious, blendDrawn, program.capacity, blend);
 
         // An exact copy, word for word (Graphics.CopyBuffer takes GraphicsBuffers, the particles are ComputeBuffers):
         // CopyParticles of LiberaParticlePayloadCopy.compute, in passes of at most 65535 groups.

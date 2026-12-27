@@ -230,7 +230,7 @@ namespace LiberaFx.Unity
             upload.SetPixelData(depth, 0);
             upload.Apply(false);
             Graphics.Blit(upload, texture);
-            Object.Destroy(upload);
+            if (Application.isPlaying) Object.Destroy(upload); else Object.DestroyImmediate(upload);
             worldToView = worldToViewForward;
             p00 = projectionX;
             p11 = projectionY;

@@ -1,7 +1,7 @@
 #ifndef LIBERAFX_GPU_POOL_H
 #define LIBERAFX_GPU_POOL_H
 
-/* LIBERA FX C interface: where the particles of GPU systems live (docs/design/gpu-children.md 8.3). Systems of the same program share a
+/* LIBERA FX C interface: where the particles of GPU systems live, and which systems step together (docs/design/gpu-children.md 8.2, 8.3). Systems of the same program share a
    pool, a list of chunks: buffers that never move and never grow. Core decides chunk, slot, growth, hold time and release. The engine
    makes, clears and frees the buffers of a chunk. */
 
@@ -50,6 +50,22 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuPoolTotals {
     uint64_t allocations;              /* chunks made since the start */
 } LiberaGpuPoolTotals;
 
+/* What one system does with its particles in this frame: a step, or what reads or writes them between steps (a copy before a step, a mix after
+   it). Report only what can be put off until the plan runs; a system whose step is needed at once is not reported at all. */
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuStepEntry {
+    uint64_t system;                   /* any number that only this system has */
+    uint64_t textures[4];              /* numbers of what its four texture slots show now; a batch binds one set of them */
+    uint32_t step;                     /* 1: a step, 0: something else */
+    uint32_t fallback;                 /* LIBERA_GPU_BATCH_FALLBACK_*; other than none it steps alone */
+    uint32_t pool, chunk, slot;        /* its place; chunk NONE: it steps alone */
+    uint32_t reserved;
+} LiberaGpuStepEntry;
+
+typedef struct LiberaGpuStepRun {
+    uint32_t first, count;             /* of outOrder */
+    uint32_t batch;                    /* 1: steps of several systems of one chunk, by slot; 0: count is 1 */
+} LiberaGpuStepRun;
+
 /* Use one handle from one thread at a time. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_pools_create(LiberaGpuPoolsHandle* outPools);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_pools_release(LiberaGpuPoolsHandle pools);
@@ -64,6 +80,10 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_pools_give_back(L
    again. The array is valid until the next call with this handle. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_pools_trim(LiberaGpuPoolsHandle pools, double now, double hold,
     const uint32_t** outChunks, uint32_t* outCount);
+/* Who steps together, and in what order (docs/design/gpu-children.md 8.2). entries: in the order in which it happens. outOrder: the indices of
+   the entries, in the order to run them. Both arrays are valid until the next plan of this handle. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_pools_plan_steps(LiberaGpuPoolsHandle pools, const LiberaGpuStepEntry* entries,
+    uint32_t count, const LiberaGpuStepRun** outRuns, uint32_t* outRunCount, const uint32_t** outOrder);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_pools_totals(LiberaGpuPoolsHandle pools, LiberaGpuPoolTotals* outTotals);
 
 #pragma pack(pop)

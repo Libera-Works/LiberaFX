@@ -487,7 +487,7 @@ namespace LiberaFx.Unity
         {
             state.BeginMutation();
             state.MarkSubmitted();
-            if (QueuePooledStep(state, values)) return;
+            if (PutOffStep(state, values)) return;
             FlushPooledStep(state);
             UploadFieldMappings();
             var constraints = constraintPasses;
@@ -510,7 +510,10 @@ namespace LiberaFx.Unity
             if (spawnState != null) ReadDrops(values.takeEvents != 0);
         }
 
-        unsafe void AddStep(LiberaGpuParticleResources state, in NativeGpuWorkStepValues values, NativeGpuWorkStepPart part)
+        void AddStep(LiberaGpuParticleResources state, in NativeGpuWorkStepValues values, NativeGpuWorkStepPart part) =>
+            AddStep(state, values, part, stepTextures, 0);
+
+        unsafe void AddStep(LiberaGpuParticleResources state, in NativeGpuWorkStepValues values, NativeGpuWorkStepPart part, Texture[] textures, int firstTexture)
         {
             ref var step = ref LiberaGpuWork.AddStep(work, simulate, part);
             var size = step.values.structSize;
@@ -523,8 +526,11 @@ namespace LiberaFx.Unity
             buffers.worldFields = LiberaGpuWork.Give(worldFieldWordCount != 0 ? worldFieldData : LiberaGpuWork.NoWorldFields);
             buffers.spawnProgram = LiberaGpuWork.Give(instructions[0]);
             buffers.updateProgram = LiberaGpuWork.Give(instructions[1]);
-            for (var slot = 0; slot < stepTextures.Length; ++slot)
-                buffers.textures[slot] = LiberaGpuWork.Give(stepTextures[slot] ? stepTextures[slot] : Texture2D.blackTexture);
+            for (var slot = 0; slot < MaxTextureSlots; ++slot)
+            {
+                var texture = textures[firstTexture + slot];
+                buffers.textures[slot] = LiberaGpuWork.Give(texture ? texture : Texture2D.blackTexture);
+            }
             buffers.events = LiberaGpuWork.Give(EventsBinding);
             buffers.spawnState = LiberaGpuWork.Give(spawnState ?? LiberaGpuWork.NoSpawnState);
             buffers.fieldMappings = LiberaGpuWork.Give(mappingBuffer);
@@ -769,6 +775,7 @@ namespace LiberaFx.Unity
         public void Dispose() => Release();
         void Release()
         {
+            FlushPooledStep(resources); // it needs the buffers that go here
             ReleaseVisibility();
             running = false;
             billboardSubmission?.Dispose();

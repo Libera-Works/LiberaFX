@@ -426,6 +426,20 @@ namespace LiberaFx.Unity
         public ulong pools, chunks, slots, usedSlots, bytes, usedBytes, allocations;
     }
 
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe struct NativeGpuStepEntry
+    {
+        public ulong system;
+        public fixed ulong textures[4];
+        public uint step, fallback, pool, chunk, slot, reserved;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct NativeGpuStepRun
+    {
+        public uint first, count, batch;
+    }
+
     internal static unsafe class NativeGpuWork
     {
 #if UNITY_IOS && !UNITY_EDITOR
@@ -462,6 +476,9 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_gpu_pools_trim(ulong pools, double now, double hold, out uint* chunks, out uint count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_gpu_pools_plan_steps(ulong pools, NativeGpuStepEntry* entries, uint count, out NativeGpuStepRun* runs,
+            out uint runCount, out uint* order);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_gpu_pools_totals(ulong pools, ref NativeGpuPoolTotals totals);
 
         /// <summary>All four rows of value.</summary>
@@ -493,7 +510,7 @@ namespace LiberaFx.Unity
                 sizeof(NativeGpuWorkStepBatch) != 88 || sizeof(NativeGpuWorkFluid3D) != 208 || sizeof(NativeGpuWorkFluid3DState) != 32 ||
                 sizeof(NativeGpuWorkFluid3DSpray) != 16 || sizeof(NativeGpuWorkFluid2D) != 184 || sizeof(NativeGpuWorkFluid2DState) != 24 ||
                 sizeof(NativeGpuPoolPacket) != 16 || sizeof(NativeGpuPoolProgram) != 32 || sizeof(NativeGpuPoolSlot) != 20 ||
-                sizeof(NativeGpuPoolTotals) != 64)
+                sizeof(NativeGpuPoolTotals) != 64 || sizeof(NativeGpuStepEntry) != 64 || sizeof(NativeGpuStepRun) != 12)
                 throw new InvalidOperationException("The layout of the GPU work lists differs from liberafx/GpuWork.h or GpuPool.h.");
         }
     }

@@ -48,6 +48,7 @@ namespace LiberaFx.Unity.Editor
                 Load(Path.Combine(directory, "gpu-children-small.lfxp"));
                 Equality();
                 LiveOnlyEquality(directory);
+                SharedSteps(directory);
                 // Measure lock only: ms per frame (steady state, the GPU waited for each frame), unbatched against pooled.
                 if (Environment.GetEnvironmentVariable("LIBERAFX_POOL_SCOPE_TIMINGS") == "1") Timings(directory);
                 // The hold runs over editor updates: retired systems give their slots back a couple of updates later.
@@ -108,9 +109,58 @@ namespace LiberaFx.Unity.Editor
             Load(Path.Combine(directory, "gpu-children-small.lfxp")); // the hold plays it
         }
 
+        // #574: who shares a step is Core's answer (gpu_batch::StepOrder). Eight effects with a fixed step of 60 Hz, two steps in each frame of
+        // 1/30 s: every round is one batch, though each system copies its particles before its last step and mixes them after it. And eight that
+        // read the same scene depth: the picture is bound for the whole batch.
+        static void SharedSteps(string directory)
+        {
+            const int shared = 8;
+            void Compare(string name, int frames, double seconds)
+            {
+                var alone = Play(false, out var aloneDispatches, out _, frames, shared, 0, seconds);
+                var pooled = Play(true, out var pooledDispatches, out _, frames, shared, 0, seconds);
+                report += $"{name}, {shared} effects, {frames} frames: {aloneDispatches} simulation dispatches unbatched, {pooledDispatches} pooled\n";
+                Require(alone.Count == shared && pooled.Count == shared, $"{name}: {shared} systems read ({alone.Count}, {pooled.Count}).");
+                for (var i = 0; i < shared; ++i)
+                    Require(alone[i].SequenceEqual(pooled[i]), $"{name}: system {i} holds the same particle bytes as unbatched.");
+                Require(pooledDispatches > 0 && pooledDispatches * 4 <= aloneDispatches, name + ": the effects share their steps.");
+            }
+
+            Object.DestroyImmediate(asset);
+            Object.DestroyImmediate(bindings);
+            Load(Path.Combine(Fixtures("LIBERAFX_UNITY_FIXED_STEP_FIXTURES"), "fixed-step.lfxp"));
+            Compare("Fixed steps", 30, 1.0 / 30);
+            Object.DestroyImmediate(asset);
+            Object.DestroyImmediate(bindings);
+            Load(Path.Combine(Fixtures("LIBERAFX_UNITY_SCENE_DEPTH_FIXTURES"), "gpu-scene-depth.lfxp"), true);
+            // The plane z = 0 from (0, 0, 5) looking toward -z, as in LiberaSceneDepthVerification; first with the ground far below it.
+            const int size = 64;
+            var worldToView = new Matrix4x4(new Vector4(1, 0, 0, 0), new Vector4(0, 1, 0, 0), new Vector4(0, 0, -1, 0), new Vector4(0, 0, 5, 1));
+            void Ground(float depth) => LiberaFxSceneDepth.SetForTest(Enumerable.Repeat(depth, size * size).ToArray(), size, size, worldToView, 1, 1);
+            try
+            {
+                Ground(1000);
+                var free = Play(true, out _, out _, 90, 1, 0);
+                Ground(5);
+                Compare("Scene depth", 90, 1.0 / 60);
+                Require(!Play(true, out _, out _, 90, 1, 0)[0].SequenceEqual(free[0]), "Scene depth: the particles meet the ground.");
+            }
+            finally { LiberaFxSceneDepth.Release(); }
+            Object.DestroyImmediate(asset);
+            Object.DestroyImmediate(bindings);
+            Load(Path.Combine(directory, "gpu-children-small.lfxp")); // the hold plays it
+        }
+
+        static string Fixtures(string variable)
+        {
+            var directory = Environment.GetEnvironmentVariable(variable);
+            Require(Path.IsPathRooted(directory ?? "") && Directory.Exists(directory), "Set " + variable + ".");
+            return directory;
+        }
+
         // Every GPU system's particle bytes after the run, sorted (the order of systems is not part of the result).
         static List<byte[]> Play(bool pooled, out long dispatches, out LiberaGpuPool.Totals totals, int frames = Frames,
-            int effectCount = Effects)
+            int effectCount = Effects, int childCount = Children, double frameSeconds = 1.0 / 60)
         {
             LiberaGpuPool.Enabled = pooled;
             var owners = new List<GameObject>();
@@ -134,7 +184,7 @@ namespace LiberaFx.Unity.Editor
                 var before = LiberaGpuPool.SimulationDispatches;
                 void Frame()
                 {
-                    time += 1.0 / 60;
+                    time += frameSeconds;
                     LiberaGpuPool.BeginScope();
                     try
                     {
@@ -143,7 +193,7 @@ namespace LiberaFx.Unity.Editor
                     }
                     finally { LiberaGpuPool.EndScope(); }
                 }
-                for (var child = 0; child < Children; ++child)
+                for (var child = 0; child < childCount; ++child)
                 {
                     foreach (var effect in effects)
                         Require(effect.SendSignal("Child", effect.transform.position + new Vector3(child * 2, 0, 0)) == NativeResult.Ok,
@@ -451,9 +501,10 @@ namespace LiberaFx.Unity.Editor
         }
 
         // The package and a Unity GPU binding for each of its GPU programs (the manifest's node ids).
-        static void Load(string path)
+        static void Load(string path, bool endByHand = false)
         {
             var bytes = File.ReadAllBytes(path);
+            if (endByHand) bytes[28] = 0; // GPU particles at the root need a root that ends by hand
             asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(bytes);
             bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();

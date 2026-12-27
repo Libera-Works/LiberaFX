@@ -166,7 +166,6 @@ namespace LiberaFx.Unity
             if (retired) return;
             retired = true;
             epoch.Close();
-            if (poolSlot != null) LiberaGpuPool.Retiring(poolSlot); // no longer steps; its slot waits out the GPU
             TryRetire();
         }
 

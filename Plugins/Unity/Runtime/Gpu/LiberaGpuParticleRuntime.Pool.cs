@@ -3,28 +3,45 @@ using UnityEngine;
 
 namespace LiberaFx.Unity
 {
-    // #278 (docs/design/gpu-children.md §8): a pooled system (LiberaGpuPool.cs) steps with the other systems of its pool
-    // chunk inside a world scope: its step is queued with its own values (the Instances rows) and runs when the chunk is
-    // flushed, at the scope's end or before anything reads or writes its particles.
+    // #278 (docs/design/gpu-children.md §8): a pooled system (LiberaGpuPool.cs) does not step at once inside a world scope. Its
+    // step, and with a fixed step the copy before and the mix after it, are put off with their own values, and run at the end of
+    // the scope or before anything reads or writes its particles.
     public sealed partial class LiberaGpuParticleRuntime
     {
         static Vector4[] defaultFieldMappings;
 
-        bool QueuePooledStep(LiberaGpuParticleResources state, in NativeGpuWorkStepValues values)
+        // Decals evaluate their Render Graph right after the step.
+        bool PutsOff(LiberaGpuParticleResources state) => state.poolSlot != null && LiberaGpuPool.InScope && decalProjectors == null;
+
+        bool PutOffStep(LiberaGpuParticleResources state, in NativeGpuWorkStepValues values)
         {
-            var slot = state.poolSlot;
-            if (slot == null || !LiberaGpuPool.InScope || program.resources.Length != 0 || worldFieldWordCount != 0 ||
-                constraintPasses != null || spawnState != null || events != null || LiberaGpuPool.Alone(slot))
-                return false;
-            UploadFieldMappings(); // refreshes the rows (the system's own copy is not read by the batch)
-            LiberaGpuPool.Queue(new LiberaGpuPool.Step
-            {
-                slot = slot,
-                values = values,
-                mappings = fieldMappings ?? (defaultFieldMappings ??= NewFieldMappings()),
-            });
+            if (!PutsOff(state)) return false;
+            UploadFieldMappings(); // refreshes the rows, and the system's own copy for a step that is alone
+            LiberaGpuPool.AddStep(this, state.poolSlot, values, fieldMappings ?? (defaultFieldMappings ??= NewFieldMappings()), stepTextures);
             DispatchCount += 2;
             return true;
+        }
+
+        // For LiberaGpuPool, once the time has come. more: other entries of this system wait too, and the system's own rows are those of the last one.
+        internal void AddWaitingStep(in NativeGpuWorkStepValues values, Vector4[] rows, int firstRow, Texture[] textures, int firstTexture, bool more)
+        {
+            if (more) mappingBuffer.SetData(rows, firstRow, 0, FieldMappingRowCount);
+            AddStep(resources, values, NativeGpuWorkStepPart.All, textures, firstTexture);
+        }
+
+        internal void CopyPrevious() => Copy(resources.particles, blendPrevious, resources.ParticleBase);
+
+        // The mix joins the list; true: CopyDrawn has to follow when the list has run.
+        internal bool AddDrawn(double blend)
+        {
+            if (blend < 1) AddBlend((float)blend);
+            return blend >= 1 || program.customFloatStride != 0;
+        }
+
+        internal void CopyDrawn(double blend)
+        {
+            if (blend >= 1) Copy(resources.particles, blendDrawn, resources.ParticleBase);
+            CopyCustom(resources);
         }
 
         // Every particle dead (the slot's range of a pooled system); custom data is left, as for a system of its own.
