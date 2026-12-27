@@ -94,7 +94,9 @@ namespace LiberaFx.Unity
             fixed (byte* source = bytes)
                 result = PreparedNative.libera_prepared_cache_acquire_compatible(instance.preparedCache, source,
                     (ulong)bytes.Length, ref settings, out value);
-            if (result == NativeResult.Ok) host = new NativeSpawnableHost(value, ReturnedToPreparedPool);
+            if (result != NativeResult.Ok) return result;
+            host = new NativeSpawnableHost(value, ReturnedToPreparedPool);
+            host.UseNamesOf(bytes);
             return result;
         }
         /// <summary>#153 the prepared playback pools (all packages): hosts playing and idle, growth, refused acquires and

@@ -28,7 +28,7 @@ namespace LiberaFx.Unity
         public List<PointSetSplineSlot> SplineSlots => splineSlots;
 
         private const int PointSetFloatsPerKnot = 16;
-        private readonly Dictionary<string, float[]> sentSplineKnots = new Dictionary<string, float[]>();
+        private readonly Dictionary<(string slot, uint index), float[]> sentSplineKnots = new Dictionary<(string slot, uint index), float[]>();
         private readonly Dictionary<string, float[]> pointSetPoints = new Dictionary<string, float[]>();
         private readonly HashSet<string> dirtyPointSetPoints = new HashSet<string>();
         private string[] curveSlots = Array.Empty<string>();
@@ -73,7 +73,7 @@ namespace LiberaFx.Unity
                 {
                     var closed = false;
                     var knots = index < splines.Count ? splines[(int)index](out closed) : Array.Empty<float>();
-                    var key = curveSlots[slot] + "#" + index;
+                    var key = (curveSlots[slot], index);
                     if (sentSplineKnots.TryGetValue(key, out var sent) && sent.Length == knots.Length + 1 &&
                         sent[0] == (closed ? 1 : 0) && sent.AsSpan(1).SequenceEqual(knots))
                         continue;

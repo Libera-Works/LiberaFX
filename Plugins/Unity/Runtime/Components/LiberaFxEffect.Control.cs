@@ -60,8 +60,9 @@ namespace LiberaFx.Unity
                     }
                     else
                     {
-                        cancelledBatchScopes.Add(ScopeKey(containerId, instanceId));
-                        ReleaseChildScope(ScopeKey(containerId, instanceId));
+                        var scopeKey = new LiberaFxScopeKey(containerId, instanceId);
+                        cancelledBatchScopes.Add(scopeKey);
+                        ReleaseChildScope(scopeKey);
                     }
                 }
                 if (host != current) return NativeResult.Ok;

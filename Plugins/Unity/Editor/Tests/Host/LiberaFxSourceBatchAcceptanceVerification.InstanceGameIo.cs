@@ -209,11 +209,38 @@ namespace LiberaFx.Unity.Editor
                 VerifyProperty(spawned[1], secondGeneration, "result", new[] { secondSpeed });
                 VerifyProperty(spawned[1], secondGeneration, "matrixResult", secondMatrix);
 
+                VerifyNoAllocations();
                 Require(component.Stop() == NativeResult.Ok, "Instance Game I/O cleanup Stop failed.");
                 File.WriteAllText(resultPath,
                     "PASS: compiler fixture sibling targets; scoped speed/result and 16-lane matrix/matrixResult; targeted ping/pong\n");
                 Debug.Log("PASS source-batch instance Game I/O acceptance (" +
                     (advanceInPlayMode ? "Play Mode" : "Edit Mode") + ").");
+
+                // #593: a call by name and the key of an instance allocate nothing.
+                void VerifyNoAllocations()
+                {
+                    var speed = new[] { secondSpeed };
+                    var instance = spawned[1].InstanceId;
+                    Require(new LiberaFxTemplateKey(container).Equals(new LiberaFxTemplateKey(templateId)) &&
+                        new LiberaFxTemplateKey(container).ToString() == templateId.ToString("D"), "A template's key is not its id.");
+                    var scopes = new Dictionary<LiberaFxScopeKey, int>
+                    {
+                        { new LiberaFxScopeKey(container, spawned[0].InstanceId), 1 }, { new LiberaFxScopeKey(container, instance), 2 }
+                    };
+                    var ok = true;
+                    Action calls = () =>
+                    {
+                        for (var index = 0; index < 20; ++index)
+                        {
+                            ok &= component.SetInstanceProperty(secondGeneration, container, instance, "speed", speed) == NativeResult.Ok;
+                            ok &= scopes.TryGetValue(new LiberaFxScopeKey(container, instance), out var found) && found == 2;
+                            ok &= !scopes.ContainsKey(new LiberaFxScopeKey(container, ulong.MaxValue));
+                        }
+                    };
+                    calls();
+                    var allocations = LiberaManagedAllocations.Count(calls);
+                    Require(ok && allocations == 0, "20 calls by name and keys of instances: " + allocations + " allocations.");
+                }
 
                 void VerifyProperty(SpawnableHostEvent target, ulong generation, string name, double[] expected)
                 {

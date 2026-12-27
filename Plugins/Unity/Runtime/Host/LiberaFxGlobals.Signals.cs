@@ -67,8 +67,30 @@ namespace LiberaFx.Unity
         {
             var text = stackalloc byte[256];
             var result = NativeGlobals.libera_global_io_describe(globals, id, out kind, out type, out _, text, 256, out var length);
-            name = result == NativeResult.Ok ? Encoding.UTF8.GetString(text, (int)length) : "";
+            name = result == NativeResult.Ok ? NameOf(id, new ReadOnlySpan<byte>(text, (int)length)) : "";
             return result == NativeResult.Ok || result == NativeResult.InsufficientWork;
+        }
+
+        // #593: a global's id and name as the game gets them, made once and again when Core has another name for it.
+        private sealed class Known { public LiberaFxGlobalId Id; public byte[] Utf8; public string Name; }
+        private static readonly Dictionary<(ulong, ulong), Known> knownGlobals = new Dictionary<(ulong, ulong), Known>();
+
+        private static Known KnownOf(byte* id)
+        {
+            var key = (((ulong*)id)[0], ((ulong*)id)[1]);
+            if (!knownGlobals.TryGetValue(key, out var found)) knownGlobals.Add(key, found = new Known { Id = LiberaFxGlobalId.From(id) });
+            return found;
+        }
+
+        private static string NameOf(byte* id, ReadOnlySpan<byte> utf8)
+        {
+            var found = KnownOf(id);
+            if (found.Name == null || !utf8.SequenceEqual(found.Utf8))
+            {
+                found.Utf8 = utf8.ToArray();
+                found.Name = Encoding.UTF8.GetString(utf8);
+            }
+            return found.Name;
         }
 
         // Before the effect's first step. That step is made alone, before the world's next advance: the effect has the store
@@ -148,7 +170,7 @@ namespace LiberaFx.Unity
                     var item = new LiberaFxGameIoEvent(noContainer, 0, uint.MaxValue, LiberaFxEffect.OutputSignalKind, (byte)signal.width,
                         type == NativeGlobals.TypeColor, values, name, position, default)
                     {
-                        Effect = effect ? effect : null, GlobalId = LiberaFxGlobalId.From(signal.id), Global = signal, FromGlobals = globals,
+                        Effect = effect ? effect : null, GlobalId = KnownOf(signal.id).Id, Global = signal, FromGlobals = globals,
                         EffectId = signal.effectId, InstanceNumber = signal.instanceNumber
                     };
                     try { Call(item); }
@@ -181,7 +203,7 @@ namespace LiberaFx.Unity
             var numbers = stackalloc double[16];
             uint width;
             NativeResult result;
-            fixed (byte* text = Encoding.UTF8.GetBytes(name + "\0"))
+            fixed (byte* text = LiberaFxPackageNames.Text(name, stackalloc byte[LiberaFxPackageNames.TextRoom], Encoding.UTF8))
                 result = NativeGlobals.libera_global_io_signal_property(globals, ref signal, text, numbers, out width);
             if (result != NativeResult.Ok) return result;
             values = new double[Math.Min(width, 16u)];

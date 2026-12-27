@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using UnityEngine;
 
 namespace LiberaFx.Unity
@@ -128,10 +127,10 @@ namespace LiberaFx.Unity
         }
         private readonly LiberaFxRenderStatisticsCounter renderStatistics =
             new LiberaFxRenderStatisticsCounter();
-        private readonly Dictionary<string, LiberaFxPreparedScope> templateDefinitions =
-            new Dictionary<string, LiberaFxPreparedScope>(StringComparer.Ordinal);
-        private readonly Dictionary<string, LiberaFxRenderScope> instanceScopes =
-            new Dictionary<string, LiberaFxRenderScope>(StringComparer.Ordinal);
+        private readonly Dictionary<LiberaFxTemplateKey, LiberaFxPreparedScope> templateDefinitions =
+            new Dictionary<LiberaFxTemplateKey, LiberaFxPreparedScope>();
+        private readonly Dictionary<LiberaFxScopeKey, LiberaFxRenderScope> instanceScopes =
+            new Dictionary<LiberaFxScopeKey, LiberaFxRenderScope>();
         private double elapsed;
         private double realElapsed;
         private bool rootFinished;
@@ -206,7 +205,7 @@ namespace LiberaFx.Unity
         // Only retain cancellations while nested event batches can still hold
         // already-popped notices. Never accumulate every retired ID forever.
         private int eventDrainDepth;
-        private readonly HashSet<string> cancelledBatchScopes = new HashSet<string>(StringComparer.Ordinal);
+        private readonly HashSet<LiberaFxScopeKey> cancelledBatchScopes = new HashSet<LiberaFxScopeKey>();
 
         public event Action<SpawnableHostEvent> HostEventReceived;
         /// <summary>An Output Signal of the effect or of one of its instances. It comes with a completed frame of the effect,
@@ -884,21 +883,22 @@ namespace LiberaFx.Unity
                     "GPU particles or a fluid at the effect root have no known longest lifetime, so the effect cannot end " +
                     "automatically when idle. Give them one, or turn that setting off and call Finish or Stop.");
 
-            var templates = new Dictionary<string, LiberaFxPreparedScope>(StringComparer.Ordinal);
+            var templates = new Dictionary<LiberaFxTemplateKey, LiberaFxPreparedScope>();
             for (ulong index = 0; index < count; ++index)
             {
-                if (candidate.GetTemplateId(index, out var idBytes) != NativeResult.Ok ||
-                    !TryGuidFromBigEndian(idBytes, out var templateId))
+                if (candidate.GetTemplateId(index, out var idBytes) != NativeResult.Ok || idBytes == null || idBytes.Length != 16)
                     throw new InvalidOperationException("Could not read a valid native template identity.");
+                var templateKey = new LiberaFxTemplateKey(idBytes);
+                var templateId = templateKey.ToString();
                 var templateRenderResult = candidate.GetTemplatePayload(idBytes,
                     SpawnableTemplatePayloadKind.RenderConfiguration, out var templateRender);
                 if (templateRenderResult != NativeResult.Ok)
                     throw new InvalidOperationException("Could not read template payload for " + templateId + ".");
                 var prepared = bindings.Prepare(templateId, templateRender, candidate, 1 + (uint)index);
                 prepared.procedural?.Open(candidate);
-                if (templates.ContainsKey(templateId))
+                if (templates.ContainsKey(templateKey))
                     throw new InvalidOperationException("Duplicate native template identity " + templateId + ".");
-                templates.Add(templateId, prepared);
+                templates.Add(templateKey, prepared);
             }
             LiberaFxGraphics.WarnOfEmptyValues(candidate, package, this);
             return new PlaybackPlan { bindings = bindings, root = root, templates = templates };
@@ -909,39 +909,6 @@ namespace LiberaFx.Unity
             if (result != NativeResult.Ok)
                 throw new InvalidOperationException("Native render/GPU metadata access failed: " + result + ".");
             return payload ?? Array.Empty<byte>();
-        }
-
-        private static string ScopeKey(byte[] containerId, ulong instanceId) =>
-            GuidFromBigEndian(containerId) + ":" + instanceId.ToString(CultureInfo.InvariantCulture);
-
-        private static string GuidFromBigEndian(byte[] bytes)
-        {
-            if (!TryGuidFromBigEndian(bytes, out var value))
-                throw new InvalidOperationException("Native container GUID must contain exactly 16 bytes.");
-            return value;
-        }
-
-        private static bool TryGuidFromBigEndian(byte[] bytes, out string value)
-        {
-            value = null;
-            if (bytes == null || bytes.Length != 16) return false;
-            value = bytes[0].ToString("x2", CultureInfo.InvariantCulture) +
-                bytes[1].ToString("x2", CultureInfo.InvariantCulture) +
-                bytes[2].ToString("x2", CultureInfo.InvariantCulture) +
-                bytes[3].ToString("x2", CultureInfo.InvariantCulture) + "-" +
-                bytes[4].ToString("x2", CultureInfo.InvariantCulture) +
-                bytes[5].ToString("x2", CultureInfo.InvariantCulture) + "-" +
-                bytes[6].ToString("x2", CultureInfo.InvariantCulture) +
-                bytes[7].ToString("x2", CultureInfo.InvariantCulture) + "-" +
-                bytes[8].ToString("x2", CultureInfo.InvariantCulture) +
-                bytes[9].ToString("x2", CultureInfo.InvariantCulture) + "-" +
-                bytes[10].ToString("x2", CultureInfo.InvariantCulture) +
-                bytes[11].ToString("x2", CultureInfo.InvariantCulture) +
-                bytes[12].ToString("x2", CultureInfo.InvariantCulture) +
-                bytes[13].ToString("x2", CultureInfo.InvariantCulture) +
-                bytes[14].ToString("x2", CultureInfo.InvariantCulture) +
-                bytes[15].ToString("x2", CultureInfo.InvariantCulture);
-            return true;
         }
 
         private void OnDisable()
@@ -973,7 +940,7 @@ namespace LiberaFx.Unity
         {
             public LiberaFxUnityBindingLookup bindings;
             public LiberaFxPreparedScope root;
-            public Dictionary<string, LiberaFxPreparedScope> templates;
+            public Dictionary<LiberaFxTemplateKey, LiberaFxPreparedScope> templates;
         }
     }
 }

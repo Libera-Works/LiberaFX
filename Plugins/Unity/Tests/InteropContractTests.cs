@@ -22,6 +22,7 @@ namespace LiberaFx.Unity.Tests
             Run();
 #if NET8_0
             VerifyInstanceGameIo(Required("LIBERAFX_INSTANCE_GAMEIO_FIXTURES"));
+            VerifyNames(Required("LIBERAFX_UNITY_GAMEIO_FIXTURE"), Required("LIBERAFX_INSTANCE_GAMEIO_FIXTURES"));
             VerifyPreparedWorld(Required("LIBERAFX_EFFECT_WORLD_FIXTURE"));
 #endif
             Console.WriteLine("LiberaFx POD layout, P/Invoke and allocation contracts passed.");
@@ -66,6 +67,62 @@ namespace LiberaFx.Unity.Tests
                 using (recycled) Assert(recycled.Advance(0, 0) == NativeResult.Ok);
             }
             Console.WriteLine("Managed prepared-host pooling and shared-frame P/Invoke passed.");
+        }
+
+        // #593: a call by name allocates nothing, and the hosts of one package share the texts of its events.
+        private static void VerifyNames(string fixture, string directory)
+        {
+            Span<byte> room = stackalloc byte[LiberaFxPackageNames.TextRoom];
+            foreach (var text in new[] { "", "Speed", "\u8272 \ud83c\udf86", "a\0b", new string('\u8272', 133), new string('x', 399), new string('x', 400), new string('x', 5000) })
+                Assert(LiberaFxPackageNames.Text(text, room, Encoding.UTF8).Slice(0, Encoding.UTF8.GetByteCount(text) + 1)
+                    .SequenceEqual(Encoding.UTF8.GetBytes(text + "\0")));
+
+            var package = File.ReadAllBytes(fixture);
+            var number = new[] { 3d };
+            using (var host = new NativeSpawnableHost(package))
+            using (var other = new NativeSpawnableHost(package))
+            {
+                Assert(host.Advance(0, 0) == NativeResult.Ok);
+                Assert(Allocated(() => Assert(host.SetGameProperty("position", number) == NativeResult.Ok)) == 0);
+                Assert(Allocated(() => Assert(host.FireGameSignal("spawn") == NativeResult.Ok)) == 0);
+                Assert(Allocated(() => Assert(host.FireGameSignal("no such name") == NativeResult.NodeNotFound)) == 0);
+                Assert(Allocated(() => Assert(host.ClearGameProperty("position") == NativeResult.Ok)) == 0);
+                Assert(host.GetGameIoPortName(2, out var first) == NativeResult.Ok && other.GetGameIoPortName(2, out var second) == NativeResult.Ok &&
+                    first == "echo" && ReferenceEquals(first, second));
+                Assert(Allocated(() => Assert(other.GetGameIoPortName(1, out var spawn) == NativeResult.Ok && spawn == "spawn")) == 0);
+            }
+
+            var container = File.ReadAllBytes(Path.Combine(directory, "InstanceGameIo.container"));
+            using (var host = new NativeSpawnableHost(File.ReadAllBytes(Path.Combine(directory, "InstanceGameIo.lfxp"))))
+            {
+                Assert(host.Advance(0, 0) == NativeResult.Ok && host.FireGameSignal("spawn") == NativeResult.Ok);
+                Assert(host.PopEvent(out var spawned) == NativeResult.Ok && spawned != null);
+                var instance = spawned.InstanceId;
+                Assert(host.GetInstanceTarget(container, instance, out var generation) == NativeResult.Ok);
+                Assert(Allocated(() => Assert(host.SetInstanceProperty(generation, container, instance, "speed", number) == NativeResult.Ok)) == 0);
+                Assert(Pong() == "pong" && ReferenceEquals(Pong(), Pong()));
+
+                string Pong()
+                {
+                    Assert(host.FireInstanceSignal(generation, container, instance, "ping") == NativeResult.Ok);
+                    Assert(host.PopGameIoEvent(out var sent) == NativeResult.Ok && sent != null);
+                    return sent.Name;
+                }
+            }
+        }
+
+        // The bytes of 50 calls after the first ones; throws when it does not see a known allocation.
+        private static long Allocated(Action call)
+        {
+            static long Bytes(Action measured)
+            {
+                for (var index = 0; index < 50; ++index) measured();
+                var before = GC.GetAllocatedBytesForCurrentThread();
+                for (var index = 0; index < 50; ++index) measured();
+                return GC.GetAllocatedBytesForCurrentThread() - before;
+            }
+            Assert(Bytes(() => GC.KeepAlive(new byte[64])) >= 50 * 64);
+            return Bytes(call);
         }
 
         private static void VerifyInstanceGameIo(string directory)

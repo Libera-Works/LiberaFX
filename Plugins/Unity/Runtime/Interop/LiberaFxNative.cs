@@ -27,7 +27,9 @@ namespace LiberaFx.Unity
                     handle = preparedHandle;
                     returnedToPool = returned;
                 }
-                private readonly Dictionary<uint, string> gameIoPortNames = new Dictionary<uint, string>();
+                private LiberaFxPackageNames names = new LiberaFxPackageNames();
+                /// <summary>#593: for a host that was made without the bytes: it shares the texts of this package.</summary>
+                internal void UseNamesOf(byte[] package) => names = LiberaFxPackageNames.Of(package);
                 // Every host option (libera_spawnable_host_create_ex), e.g. the topology backend (#88).
                 internal NativeSpawnableHostBase(byte[] compiledPackage, SpawnableHostOptions options)
                 {
@@ -35,6 +37,7 @@ namespace LiberaFx.Unity
                     NativeAbi.ValidateLayout();
                     if (Native.libera_abi_version() != 1) throw new NotSupportedException("LiberaFx ABI version mismatch.");
                     options.structSize = (uint)Marshal.SizeOf<SpawnableHostOptions>();
+                    UseNamesOf(compiledPackage);
                     fixed (byte* bytes = compiledPackage)
                     {
                         NativeInstance.Check(PreparedNative.libera_spawnable_host_create_ex(bytes,
@@ -48,6 +51,7 @@ namespace LiberaFx.Unity
                     if (compiledPackage == null) throw new ArgumentNullException(nameof(compiledPackage));
                     NativeAbi.ValidateLayout();
                     if (Native.libera_abi_version() != 1) throw new NotSupportedException("LiberaFx ABI version mismatch.");
+                    UseNamesOf(compiledPackage);
                     fixed (byte* bytes = compiledPackage)
                     {
                         NativeInstance.Check(Native.libera_spawnable_host_create(bytes,
@@ -190,8 +194,7 @@ namespace LiberaFx.Unity
                 public NativeResult FireGameSignal(string name)
                 {
                     if (name == null) return NativeResult.InvalidArgument;
-                    var bytes = System.Text.Encoding.UTF8.GetBytes(name + "\0");
-                    fixed (byte* pointer = bytes)
+                    fixed (byte* pointer = LiberaFxPackageNames.Text(name, stackalloc byte[LiberaFxPackageNames.TextRoom], Encoding.UTF8))
                         return Native.libera_spawnable_host_fire_game_signal(Alive, pointer);
                 }
 
@@ -200,8 +203,7 @@ namespace LiberaFx.Unity
                 public NativeResult FireGameSignal(string name, double[] values, SpatialValueKind? kind = null)
                 {
                     if (name == null || values == null) return NativeResult.InvalidArgument;
-                    var bytes = System.Text.Encoding.UTF8.GetBytes(name + "\0");
-                    fixed (byte* pointer = bytes)
+                    fixed (byte* pointer = LiberaFxPackageNames.Text(name, stackalloc byte[LiberaFxPackageNames.TextRoom], Encoding.UTF8))
                     fixed (double* lanes = values)
                         return Native.libera_spawnable_host_fire_game_signal_value(Alive, pointer,
                             kind.HasValue ? (uint)kind.Value : SignalValueNumeric, lanes, (uint)values.Length);
@@ -212,8 +214,7 @@ namespace LiberaFx.Unity
                 public NativeResult SetGameProperty(string name, double[] values)
                 {
                     if (name == null || values == null) return NativeResult.InvalidArgument;
-                    var bytes = System.Text.Encoding.UTF8.GetBytes(name + "\0");
-                    fixed (byte* pointer = bytes)
+                    fixed (byte* pointer = LiberaFxPackageNames.Text(name, stackalloc byte[LiberaFxPackageNames.TextRoom], Encoding.UTF8))
                     fixed (double* lanes = values)
                         return Native.libera_spawnable_host_set_game_property(Alive, pointer, lanes, (uint)values.Length);
                 }
@@ -223,11 +224,10 @@ namespace LiberaFx.Unity
                 {
                     values = null;
                     if (name == null) return NativeResult.InvalidArgument;
-                    var bytes = System.Text.Encoding.UTF8.GetBytes(name + "\0");
                     var lanes = stackalloc double[16];
                     uint width;
                     NativeResult result;
-                    fixed (byte* pointer = bytes)
+                    fixed (byte* pointer = LiberaFxPackageNames.Text(name, stackalloc byte[LiberaFxPackageNames.TextRoom], Encoding.UTF8))
                         result = Native.libera_spawnable_host_get_game_property(Alive, pointer, lanes, out width);
                     if (result != NativeResult.Ok) return result;
                     values = new double[Math.Min(width, 16u)];
@@ -239,8 +239,7 @@ namespace LiberaFx.Unity
                 public NativeResult SetStartGameProperty(string name, double[] values)
                 {
                     if (name == null) return NativeResult.InvalidArgument;
-                    var bytes = System.Text.Encoding.UTF8.GetBytes(name + "\0");
-                    fixed (byte* pointer = bytes)
+                    fixed (byte* pointer = LiberaFxPackageNames.Text(name, stackalloc byte[LiberaFxPackageNames.TextRoom], Encoding.UTF8))
                     fixed (double* lanes = values)
                         return Native.libera_spawnable_host_set_start_game_property(Alive, pointer, lanes, (uint)(values?.Length ?? 0));
                 }
@@ -249,8 +248,7 @@ namespace LiberaFx.Unity
                 public NativeResult ClearGameProperty(string name)
                 {
                     if (name == null) return NativeResult.InvalidArgument;
-                    var bytes = System.Text.Encoding.UTF8.GetBytes(name + "\0");
-                    fixed (byte* pointer = bytes)
+                    fixed (byte* pointer = LiberaFxPackageNames.Text(name, stackalloc byte[LiberaFxPackageNames.TextRoom], Encoding.UTF8))
                         return Native.libera_spawnable_host_clear_game_property(Alive, pointer);
                 }
 
@@ -305,12 +303,30 @@ namespace LiberaFx.Unity
                 public NativeResult GetPointSetSkinnedMeshIdentities(out string[] identities) => ReadIdentities(true, out identities);
 
                 // #105 Engine Spline slots (with the most splines each) and External Points slots.
+                // Asked every step (#593): the same arrays come back while Core says the same.
+                private byte[] curveSlotText = Array.Empty<byte>();
+                private string[] curveSlots = Array.Empty<string>();
+                private uint[] curveSlotMaxima = Array.Empty<uint>();
                 public NativeResult GetPointSetCurveSlots(out string[] slots, out uint[] maxima)
                 {
                     slots = Array.Empty<string>();
                     maxima = Array.Empty<uint>();
                     var result = Native.libera_spawnable_host_point_set_curve_slots(Alive, null, 0, null, 0, out var bytes, out var count);
                     if (result == NativeResult.Ok || result != NativeResult.InsufficientWork) return result;
+                    if (bytes == curveSlotText.Length && bytes <= 1024 && count == curveSlots.Length && count <= 64)
+                    {
+                        var text = stackalloc byte[(int)bytes];
+                        var numbers = stackalloc uint[(int)count];
+                        result = Native.libera_spawnable_host_point_set_curve_slots(Alive, text, bytes, numbers, count, out bytes, out count);
+                        if (result != NativeResult.Ok) return result;
+                        if (new ReadOnlySpan<byte>(text, curveSlotText.Length).SequenceEqual(curveSlotText) &&
+                            new ReadOnlySpan<uint>(numbers, curveSlotMaxima.Length).SequenceEqual(curveSlotMaxima))
+                        {
+                            slots = curveSlots;
+                            maxima = curveSlotMaxima;
+                            return result;
+                        }
+                    }
                     var buffer = new byte[bytes];
                     var most = new uint[count];
                     fixed (byte* pointer = buffer)
@@ -319,7 +335,11 @@ namespace LiberaFx.Unity
                     if (result != NativeResult.Ok) return result;
                     slots = SplitNames(buffer);
                     maxima = most;
-                    return slots.Length == maxima.Length ? result : NativeResult.InvalidArgument;
+                    if (slots.Length != maxima.Length) return NativeResult.InvalidArgument;
+                    curveSlotText = buffer;
+                    curveSlots = slots;
+                    curveSlotMaxima = maxima;
+                    return result;
                 }
 
                 public NativeResult GetPointSetPointSlots(out string[] slots)
@@ -351,8 +371,7 @@ namespace LiberaFx.Unity
                 public NativeResult SetPointSetCurve(string slot, uint index, bool closed, float[] knots)
                 {
                     if (slot == null || (knots != null && knots.Length % 16 != 0)) return NativeResult.InvalidArgument;
-                    var name = System.Text.Encoding.UTF8.GetBytes(slot + " ");
-                    fixed (byte* namePointer = name)
+                    fixed (byte* namePointer = LiberaFxPackageNames.Text(slot, stackalloc byte[LiberaFxPackageNames.TextRoom], Encoding.UTF8))
                     fixed (float* knotPointer = knots)
                         return Native.libera_spawnable_host_set_point_set_curve(Alive, namePointer, index, 0, closed ? 1u : 0u,
                             knots == null || knots.Length == 0 ? null : knotPointer, knots == null ? 0u : (uint)(knots.Length / 16));
@@ -362,8 +381,7 @@ namespace LiberaFx.Unity
                 public NativeResult SetPointSetPoints(string slot, float[] vertices)
                 {
                     if (slot == null || vertices == null || vertices.Length % 18 != 0) return NativeResult.InvalidArgument;
-                    var name = System.Text.Encoding.UTF8.GetBytes(slot + " ");
-                    fixed (byte* namePointer = name)
+                    fixed (byte* namePointer = LiberaFxPackageNames.Text(slot, stackalloc byte[LiberaFxPackageNames.TextRoom], Encoding.UTF8))
                     fixed (float* vertexPointer = vertices)
                         return Native.libera_spawnable_host_set_point_set_points(Alive, namePointer,
                             vertices.Length == 0 ? null : vertexPointer, (uint)(vertices.Length / 18));
@@ -508,8 +526,7 @@ namespace LiberaFx.Unity
                 public NativeResult SetPointSetMeshMorphWeights(string identity, float[] weights, uint morphCount)
                 {
                     if (identity == null || weights == null) return NativeResult.InvalidArgument;
-                    var name = System.Text.Encoding.UTF8.GetBytes(identity + "\0");
-                    fixed (byte* namePointer = name)
+                    fixed (byte* namePointer = LiberaFxPackageNames.Text(identity, stackalloc byte[LiberaFxPackageNames.TextRoom], Encoding.UTF8))
                     fixed (float* weightPointer = weights)
                         return Native.libera_spawnable_host_set_point_set_mesh_morph_weights(Alive, namePointer, weightPointer, morphCount);
                 }
@@ -517,8 +534,7 @@ namespace LiberaFx.Unity
                 public NativeResult SetPointSetMeshPose(string identity, float[] matrices, uint boneCount)
                 {
                     if (identity == null || matrices == null) return NativeResult.InvalidArgument;
-                    var name = System.Text.Encoding.UTF8.GetBytes(identity + "\0");
-                    fixed (byte* namePointer = name)
+                    fixed (byte* namePointer = LiberaFxPackageNames.Text(identity, stackalloc byte[LiberaFxPackageNames.TextRoom], Encoding.UTF8))
                     fixed (float* matrixPointer = matrices)
                         return Native.libera_spawnable_host_set_point_set_mesh_pose(Alive, namePointer, matrixPointer, boneCount);
                 }
@@ -600,8 +616,7 @@ namespace LiberaFx.Unity
                 public NativeResult SetGameSpatialProperty(string name, SpatialValueKind kind, double[] values)
                 {
                     if (name == null || values == null) return NativeResult.InvalidArgument;
-                    var bytes = System.Text.Encoding.UTF8.GetBytes(name + "\0");
-                    fixed (byte* pointer = bytes)
+                    fixed (byte* pointer = LiberaFxPackageNames.Text(name, stackalloc byte[LiberaFxPackageNames.TextRoom], Encoding.UTF8))
                     fixed (double* lanes = values)
                         return Native.libera_spawnable_host_set_game_spatial_property(Alive, pointer, (uint)kind, lanes, (uint)values.Length);
                 }
@@ -619,9 +634,8 @@ namespace LiberaFx.Unity
                 {
                     if (container == null || container.Length != 16 || name == null ||
                         name.IndexOf('\0') >= 0 || values == null) return NativeResult.InvalidArgument;
-                    var utf8 = StrictUtf8.GetBytes(name + "\0");
                     fixed (byte* id = container)
-                    fixed (byte* key = utf8)
+                    fixed (byte* key = LiberaFxPackageNames.Text(name, stackalloc byte[LiberaFxPackageNames.TextRoom], StrictUtf8))
                     fixed (double* lanes = values)
                         return Native.libera_spawnable_host_set_instance_property(
                             Alive, generation, id, instance, key, lanes, (uint)values.Length);
@@ -633,12 +647,11 @@ namespace LiberaFx.Unity
                     values = null;
                     if (container == null || container.Length != 16 || name == null ||
                         name.IndexOf('\0') >= 0) return NativeResult.InvalidArgument;
-                    var utf8 = StrictUtf8.GetBytes(name + "\0");
                     var lanes = new double[16];
                     NativeResult result;
                     uint width;
                     fixed (byte* id = container)
-                    fixed (byte* key = utf8)
+                    fixed (byte* key = LiberaFxPackageNames.Text(name, stackalloc byte[LiberaFxPackageNames.TextRoom], StrictUtf8))
                     fixed (double* output = lanes)
                         result = Native.libera_spawnable_host_get_instance_property(
                             Alive, generation, id, instance, key, output, out width);
@@ -653,9 +666,8 @@ namespace LiberaFx.Unity
                 {
                     if (container == null || container.Length != 16 || name == null ||
                         name.IndexOf('\0') >= 0) return NativeResult.InvalidArgument;
-                    var utf8 = StrictUtf8.GetBytes(name + "\0");
                     fixed (byte* id = container)
-                    fixed (byte* key = utf8)
+                    fixed (byte* key = LiberaFxPackageNames.Text(name, stackalloc byte[LiberaFxPackageNames.TextRoom], StrictUtf8))
                         return Native.libera_spawnable_host_fire_instance_signal(Alive, generation, id, instance, key);
                 }
 
@@ -665,9 +677,8 @@ namespace LiberaFx.Unity
                 {
                     if (container == null || container.Length != 16 || name == null || values == null ||
                         name.IndexOf('\0') >= 0) return NativeResult.InvalidArgument;
-                    var utf8 = StrictUtf8.GetBytes(name + "\0");
                     fixed (byte* id = container)
-                    fixed (byte* key = utf8)
+                    fixed (byte* key = LiberaFxPackageNames.Text(name, stackalloc byte[LiberaFxPackageNames.TextRoom], StrictUtf8))
                     fixed (double* lanes = values)
                         return Native.libera_spawnable_host_fire_instance_signal_value(Alive, generation, id, instance, key,
                             kind.HasValue ? (uint)kind.Value : SignalValueNumeric, lanes, (uint)values.Length);
@@ -677,17 +688,19 @@ namespace LiberaFx.Unity
                 {
                     name = null;
                     if (container == null || container.Length != 16) return NativeResult.InvalidArgument;
+                    var current = Alive;
+                    if (names.InstancePort(container, index, out name)) return NativeResult.Ok;
                     fixed (byte* id = container)
                     {
                         var result = Native.libera_spawnable_host_copy_instance_game_io_port_name(
-                            Alive, id, index, null, 0, out var length);
+                            current, id, index, null, 0, out var length);
                         if (result != NativeResult.Ok) return result;
                         if (length > 128) return NativeResult.InvalidBinary;
                         var bytes = new byte[(int)length];
                         fixed (byte* destination = bytes)
                             result = Native.libera_spawnable_host_copy_instance_game_io_port_name(
-                                Alive, id, index, destination, length, out length);
-                        if (result == NativeResult.Ok) name = StrictUtf8.GetString(bytes);
+                                current, id, index, destination, length, out length);
+                        if (result == NativeResult.Ok) names.AddInstancePort(container, index, name = StrictUtf8.GetString(bytes));
                         return result;
                     }
                 }
@@ -1019,11 +1032,10 @@ namespace LiberaFx.Unity
                         result = GetInstanceGameIoPortName(container, item.PortIndex, out portName);
                         if (result != NativeResult.Ok) { value = null; return result; }
                     }
-                    else if (!gameIoPortNames.TryGetValue(item.PortIndex, out portName))
+                    else
                     {
                         result = GetGameIoPortName(item.PortIndex, out portName);
                         if (result != NativeResult.Ok) { value = null; return result; }
-                        gameIoPortNames.Add(item.PortIndex, portName);
                     }
                     var lanes = new double[16];
                     double* valuesSource = item.Values;
@@ -1040,12 +1052,11 @@ namespace LiberaFx.Unity
                 {
                     values = null;
                     if (name == null) return NativeResult.InvalidArgument;
-                    var bytes = System.Text.Encoding.UTF8.GetBytes(name + "\0");
                     var lanes = stackalloc double[16];
                     uint width;
                     NativeResult result;
                     fixed (NativeGameIoEvent* source = &item)
-                    fixed (byte* pointer = bytes)
+                    fixed (byte* pointer = LiberaFxPackageNames.Text(name, stackalloc byte[LiberaFxPackageNames.TextRoom], Encoding.UTF8))
                         result = Native.libera_spawnable_host_game_io_event_property(Alive, source, pointer, lanes, out width);
                     if (result != NativeResult.Ok) return result;
                     values = new double[Math.Min(width, 16u)];
@@ -1083,8 +1094,8 @@ namespace LiberaFx.Unity
 
                 public NativeResult GetGameIoPortName(uint index, out string name)
                 {
-                    name = null;
                     var current = Alive;
+                    if (names.Port(index, out name)) return NativeResult.Ok;
                     var result = Native.libera_spawnable_host_copy_game_io_port_name(
                         current, index, null, 0, out var byteCount);
                     if (result != NativeResult.Ok) return result;
@@ -1096,6 +1107,7 @@ namespace LiberaFx.Unity
                     if (result != NativeResult.Ok) return result;
                     try { name = StrictUtf8.GetString(bytes); }
                     catch (DecoderFallbackException) { return NativeResult.InvalidBinary; }
+                    names.AddPort(index, name);
                     return NativeResult.Ok;
                 }
 

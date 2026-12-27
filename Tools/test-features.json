@@ -1177,6 +1177,7 @@
         "docs/design/instance-game-io.md",
         "Editor/Models/Graph/GameIoSchema.cs",
         "Editor/Models/Graph/NameId.cs", "Tests/NameIdTests.cs", "Core/include/liberafx/engine/Math/LbNameId.h", "Core/tests/Math/NameIdTests.cpp", "docs/design/names.md",
+        "Plugins/Unity/Runtime/Interop/LiberaFxPackageNames.cs", "Plugins/Unity/Runtime/Components/LiberaFxScopeKey.cs",
         "Editor/Models/Graph/InnerGameIoLowering.cs",
         "Tests/InitialValueTests.cs",
         "Core/Source/Package/LbPackageGameIo.cpp",

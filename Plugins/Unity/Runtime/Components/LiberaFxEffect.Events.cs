@@ -75,7 +75,7 @@ namespace LiberaFx.Unity
                 {
                     if (host != current || effectForced) return;
                     // A handler forced this instance: that takes back what it has sent, as in Core's own queue.
-                    if (cancelledBatchScopes.Count != 0 && cancelledBatchScopes.Contains(ScopeKey(item.ContainerId, item.InstanceId))) continue;
+                    if (cancelledBatchScopes.Count != 0 && cancelledBatchScopes.Contains(new LiberaFxScopeKey(item.ContainerId, item.InstanceId))) continue;
                     item.Reader = current;
                     item.Effect = this;
                     item.EffectId = item.Native.EffectId;
@@ -107,7 +107,7 @@ namespace LiberaFx.Unity
 
         private void ProcessHostEventBatch(NativeSpawnableHost current, List<SpawnableHostEvent> events)
         {
-            var terminalScopes = new HashSet<string>(StringComparer.Ordinal);
+            HashSet<LiberaFxScopeKey> terminalScopes = null; // only a batch in which an instance ends has them
             var wholeEffectTerminated = false;
             try
             {
@@ -115,7 +115,7 @@ namespace LiberaFx.Unity
                     if (item.Kind == ForceTerminatedEvent && IsWholeEffect(item))
                         wholeEffectTerminated = true;
                     else if (item.Kind == StopEvent || item.Kind == DestroyEvent || item.Kind == ForceTerminatedEvent)
-                        terminalScopes.Add(ScopeKey(item.ContainerId, item.InstanceId));
+                        (terminalScopes ??= new HashSet<LiberaFxScopeKey>()).Add(new LiberaFxScopeKey(item.ContainerId, item.InstanceId));
             }
             catch (Exception error)
             {
@@ -128,12 +128,12 @@ namespace LiberaFx.Unity
             {
                 if (host != current) return;
                 if (item.Kind != ForceTerminatedEvent &&
-                    (effectForced || cancelledBatchScopes.Contains(ScopeKey(item.ContainerId, item.InstanceId))))
+                    (effectForced || cancelledBatchScopes.Contains(new LiberaFxScopeKey(item.ContainerId, item.InstanceId))))
                     continue;
                 try
                 {
                     var skipSpawn = item.Kind == SpawnEvent &&
-                        (wholeEffectTerminated || terminalScopes.Contains(ScopeKey(item.ContainerId, item.InstanceId)));
+                        (wholeEffectTerminated || terminalScopes != null && terminalScopes.Contains(new LiberaFxScopeKey(item.ContainerId, item.InstanceId)));
                     ProcessHostEvent(current, item, skipSpawn);
                 }
                 catch (Exception error)
@@ -152,11 +152,8 @@ namespace LiberaFx.Unity
         private LiberaFxRenderScope FindLiveScope(string container, ulong instance)
         {
             if (container == null) return rootRenderScope;
-            var template = Guid.Parse(container);
-            foreach (var scope in instanceScopes.Values)
-                if (scope.InstanceId == instance && Guid.TryParse(GuidFromBigEndian(scope.ContainerIdBytes), out var id) && id == template)
-                    return scope;
-            return null;
+            var key = new LiberaFxScopeKey(new LiberaFxTemplateKey(Guid.Parse(container)), instance);
+            return instanceScopes.TryGetValue(key, out var scope) ? scope : null;
         }
 
         private void ProcessHostEvent(NativeSpawnableHost current, SpawnableHostEvent item, bool skipSpawn)
@@ -168,11 +165,11 @@ namespace LiberaFx.Unity
                 return;
             }
             if (item.Kind == SignalEvent) return;
-            var scopeKey = ScopeKey(item.ContainerId, item.InstanceId);
+            var scopeKey = new LiberaFxScopeKey(item.ContainerId, item.InstanceId);
             if (item.Kind == SpawnEvent)
             {
                 if (skipSpawn) return;
-                var templateId = GuidFromBigEndian(item.ContainerId);
+                var templateId = new LiberaFxTemplateKey(item.ContainerId);
                 if (!templateDefinitions.TryGetValue(templateId, out var definition))
                     throw new InvalidOperationException("Spawn event references unknown template " + templateId + ".");
                 // The events are read after the advance: a native child that ended in it can be finalized before its
@@ -347,7 +344,7 @@ namespace LiberaFx.Unity
             foreach (var child in children) child.Dispose();
         }
 
-        private void ReleaseChildScope(string key)
+        private void ReleaseChildScope(LiberaFxScopeKey key)
         {
             if (!instanceScopes.TryGetValue(key, out var scope)) return;
             instanceScopes.Remove(key);
