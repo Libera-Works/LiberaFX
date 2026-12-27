@@ -22,7 +22,7 @@ uint32 FLiberaGpuState::EventCopies() const
 }
 
 void FLiberaGpuState::AddPointSetSnapshotPasses(FRDGBuilder& graph, bool readBack,
-    TArray<TSharedPtr<const FLiberaGpuParticleConsumerLease, ESPMode::ThreadSafe>>& leases)
+    TArray<FLiberaGpuParticleConsumerLease>& leases)
 {
     // #399: a fluid makes its sets itself, after its steps.
     if (PointSetPublishes.IsEmpty() || Volume) return;
@@ -34,7 +34,7 @@ void FLiberaGpuState::AddPointSetSnapshotPasses(FRDGBuilder& graph, bool readBac
     {
         particles = graph.RegisterExternalBuffer(consumer->Owner->Particles);
         if (consumer->Owner->Events) events = graph.RegisterExternalBuffer(consumer->Owner->Events);
-        leases.Add(consumer);
+        leases.Add(*consumer);
     }
     for (const auto& publish : PointSetPublishes)
     {
@@ -74,10 +74,11 @@ void ULiberaGpuEffectRuntime::RecordPointSetSnapshots(TConstArrayView<ULiberaGpu
     // One render command ahead of the frame's simulation commands: every reader sees its sources' previous frame.
     ENQUEUE_RENDER_COMMAND(LiberaGpuPointSetSnapshots)([states = MoveTemp(states)](FRHICommandListImmediate& commandList)
     {
-        auto leases = TArray<TSharedPtr<const FLiberaGpuParticleConsumerLease, ESPMode::ThreadSafe>>{};
+        static auto leases = TArray<FLiberaGpuParticleConsumerLease>{}; // render thread; empty between frames, keeps its memory (#388)
         FRDGBuilder graph(commandList);
         for (const auto& state : states) state->AddPointSetSnapshotPasses(graph, true, leases);
         graph.Execute();
+        leases.Reset();
     });
 }
 

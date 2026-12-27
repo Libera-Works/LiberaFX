@@ -6,6 +6,7 @@
 #include "LiberaGpuSceneDepth.h"
 #include "LiberaGpuPointSetPublish.h"
 #include "LiberaGpuPool.h"
+#include "Misc/Optional.h"
 #include "liberafx/engine/Gpu/LbGpuBatch.h"
 
 inline uint32 ComponentPacketWord(const TArray<uint8>& bytes, int32 offset)
@@ -267,12 +268,13 @@ struct FLiberaGpuParticleConsumerLease final
         return Ticket.isCurrent() && ScopeTicket.origin == Owner->ScopeEpoch && ScopeTicket.isCurrent();
     }
     auto CanSubmit() const -> bool;
-    // Every draw and read-back of the particles begins here; null once the scope or the buffers are closed.
+    // Every draw and read-back of the particles begins here; unset once the scope or the buffers are closed. A value of the
+    // caller, not an object on the heap: every drawn system takes one or more in a frame (#388).
     static auto Acquire(TSharedRef<FLiberaGpuParticleResources, ESPMode::ThreadSafe> owner)
-        -> TSharedPtr<const FLiberaGpuParticleConsumerLease, ESPMode::ThreadSafe>
+        -> TOptional<FLiberaGpuParticleConsumerLease>
     {
-        const auto lease = MakeShared<FLiberaGpuParticleConsumerLease, ESPMode::ThreadSafe>(owner);
-        if (!lease->CanSubmit()) return nullptr;
+        auto lease = TOptional<FLiberaGpuParticleConsumerLease>(InPlace, owner);
+        if (!lease->CanSubmit()) lease.Reset();
         return lease;
     }
 };
@@ -328,7 +330,7 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     // #140 render thread: records every publish's snapshot from the particles of the last step and the topologies it
     // built; the particle lease is kept in `leases` until the graph executes.
     void AddPointSetSnapshotPasses(FRDGBuilder& graph, bool readBack,
-        TArray<TSharedPtr<const FLiberaGpuParticleConsumerLease, ESPMode::ThreadSafe>>& leases);
+        TArray<FLiberaGpuParticleConsumerLease>& leases);
     // Fluid 3D (docs/design/fluid-3d.md); null for particles and Fluid 2D.
     TUniquePtr<FLiberaGpuFluid3D> Volume;
     bool bCanonicalSimulation = false;

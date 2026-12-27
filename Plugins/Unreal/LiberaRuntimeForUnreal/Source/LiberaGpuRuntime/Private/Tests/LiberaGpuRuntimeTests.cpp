@@ -152,11 +152,14 @@ bool FLiberaGpuScopeLifetimeTest::RunTest(const FString& parameters)
     const auto scope = state->ScopeEpoch;
     auto root = TSharedPtr<FLiberaGpuParticleResources, ESPMode::ThreadSafe>(state->ParticleResources);
     auto rootLease = FLiberaGpuParticleConsumerLease::Acquire(root.ToSharedRef());
-    if (!TestTrue(TEXT("A live scope admits an initial lease"), rootLease.IsValid())) return false;
+    if (!TestTrue(TEXT("A live scope admits an initial lease"), rootLease.IsSet())) return false;
+    // #388: every drawn system takes one in a frame, so it lies in the caller's variable and not on the heap.
+    const auto offset = reinterpret_cast<const uint8*>(&rootLease.GetValue()) - reinterpret_cast<const uint8*>(&rootLease);
+    TestTrue(TEXT("A lease is no object on the heap"), offset >= 0 && offset < int64(sizeof(rootLease)));
     const auto rootWeak = TWeakPtr<FLiberaGpuParticleResources, ESPMode::ThreadSafe>(root);
     root->RetirePhysical();
     TestFalse(TEXT("Retiring a physical owner revokes its own lease"), rootLease->IsCurrent());
-    TestFalse(TEXT("Retired buffers refuse a new lease"), FLiberaGpuParticleConsumerLease::Acquire(root.ToSharedRef()).IsValid());
+    TestFalse(TEXT("Retired buffers refuse a new lease"), FLiberaGpuParticleConsumerLease::Acquire(root.ToSharedRef()).IsSet());
     TestTrue(TEXT("Retiring buffers does not close the scope"), liberafx::gpu::generationOpen(scope));
     rootLease.Reset();
     root.Reset();
@@ -176,7 +179,7 @@ bool FLiberaGpuScopeLifetimeTest::RunTest(const FString& parameters)
     TestTrue(TEXT("Scope close revokes leases but does not close a physical epoch"),
         freshLease && !freshLease->IsCurrent() && liberafx::gpu::captureGeneration(fresh->Epoch).isCurrent());
     TestFalse(TEXT("Closed scope refuses new draw/readback acquisition"),
-        FLiberaGpuParticleConsumerLease::Acquire(fresh).IsValid());
+        FLiberaGpuParticleConsumerLease::Acquire(fresh).IsSet());
     scope->invalidate();
     TestEqual(TEXT("Closed scope cannot be reopened by normal mutation"), scope->value(), std::uint64_t{0});
 
