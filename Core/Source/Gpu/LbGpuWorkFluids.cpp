@@ -147,7 +147,8 @@ auto addFluid3DStep(Builder& builder, Fluid3DWork& work, const gpu::Fluid3DSetti
     }
     recorder.nodes = given(builder, input.nodes, Module::Fluid3D, Nodes);
     const auto pushed = input.worldFields != kLbUnbound && input.worldFieldWords != 0;
-    if (pushed) recorder.world = given(builder, input.worldFields, Module::Fluid3D, WorldFields);
+    // ApplyForces has the words in its code, also when nothing pushes: a word of the list then.
+    recorder.world = pushed ? given(builder, input.worldFields, Module::Fluid3D, WorldFields) : zeros(builder, 4, Module::Fluid3D, WorldFields);
 
     auto placed = gpu::Fluid3DConstants{};
     const auto volume = gpu::setFluid3DDomainToEffect(placed, domainToEffect);

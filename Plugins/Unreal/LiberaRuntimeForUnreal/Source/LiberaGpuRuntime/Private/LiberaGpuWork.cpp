@@ -2,6 +2,7 @@
 #include "LiberaGpuStages.h"
 #include "PipelineStateCache.h"
 #include "RenderGraphUtils.h"
+#include "RHIGPUReadback.h"
 #include "ShaderParameterStruct.h"
 
 namespace
@@ -32,6 +33,9 @@ const FLiberaGpuModule& ModuleOf(uint32 index)
     case liberafx::gpu_work::Module::ParticleBlend: return LiberaGpuParticleBlendModule();
     case liberafx::gpu_work::Module::Reach: return LiberaGpuReachModule();
     case liberafx::gpu_work::Module::Particles: return LiberaGpuModule();
+    case liberafx::gpu_work::Module::Fluid3D: return LiberaFluid3DModule();
+    case liberafx::gpu_work::Module::Fluid3DSurfaceEvents: return LiberaFluid3DSurfaceEventsModule();
+    case liberafx::gpu_work::Module::Fluid3DVolumeTexture: return LiberaFluid3DTextureModule();
     default: check(index == uint32(liberafx::gpu_work::Module::ParticleSort)); return LiberaGpuParticleSortModule();
     }
 }
@@ -96,24 +100,36 @@ void DispatchLiberaGpuWork(FRHIComputeCommandList& commands, const TShaderRef<FS
     UnsetShaderUAVs(commands, shader, compute);
 }
 
+void WarmLiberaGpuModule(FRHICommandListImmediate& commands, const FLiberaGpuModule& module)
+{
+    const auto* shaders = GetGlobalShaderMap(GMaxRHIFeatureLevel);
+    for (const auto& kernel : module.Kernels)
+    {
+        const auto shader = shaders->GetShader(kernel.Type);
+        if (shader.IsValid()) PipelineStateCache::GetAndOrCreateComputePipelineState(commands, shader.GetComputeShader(), false);
+    }
+}
+
 TArrayView<FRDGBufferRef> AddLiberaGpuWork(FRDGBuilder& graph, const liberafx::gpu_work::List& list,
-    TConstArrayView<FLiberaGpuWorkInput> inputs, FLiberaGpuStages* stages, const TCHAR* profile, ERHIFeatureLevel::Type featureLevel)
+    TConstArrayView<FLiberaGpuWorkInput> inputs, FLiberaGpuStages* stages, const TCHAR* profile, ERHIFeatureLevel::Type featureLevel,
+    TConstArrayView<FRHIGPUBufferReadback*> readbacks)
 {
     auto clears = false; // they count without a dispatch, too
     for (auto index = 0u; index < list.resourceCount; ++index) clears |= list.resources[index].clear != 0;
     if (list.dispatchCount == 0 && !clears) return {};
     // Core and this executor are built together, so a list it cannot record is a mistake in the code.
-    checkf(list.repeatCount == 0 && list.readbackCount == 0, TEXT("LIBERA FX: this executor of GPU work lists has no repeats and no read-backs."));
+    checkf(!stages || (list.repeatCount == 0 && list.readbackCount == 0), TEXT("LIBERA FX: a GPU work list whose dispatches run in stages has repeats or read-backs."));
     for (auto index = 0u; index < list.resourceCount; ++index)
     {
         const auto& resource = list.resources[index];
         const auto* input = resource.external != liberafx::gpu_work::kLbUnbound ? &inputs[int32(resource.external)] : nullptr;
-        checkf(resource.kind == 0 ? resource.clear == 0 || !input || input->Buffer : resource.kind == liberafx::gpu_work::kLbTexture && input && input->Texture,
+        checkf(resource.kind == 0 ? resource.clear == 0 || !input || input->Buffer : resource.kind == liberafx::gpu_work::kLbTexture && resource.clear == 0 && input && (input->Texture || input->Image),
             TEXT("LIBERA FX: a GPU work list has a resource that this executor does not know, or clears a buffer that was given as a view."));
     }
     const auto* shaders = GetGlobalShaderMap(featureLevel);
     auto buffers = FLiberaGpuWorkBuffers(graph, list, inputs);
-    for (auto index = 0u; index < list.dispatchCount; ++index)
+    // further: of a Repeat's later rounds, where their constants lie behind those of the first.
+    const auto record = [&](uint32 index, uint32 further)
     {
         const auto& dispatch = list.dispatches[index];
         checkf(dispatch.indirect == liberafx::gpu_work::kLbUnbound, TEXT("LIBERA FX: this executor of GPU work lists has no indirect dispatch."));
@@ -129,9 +145,10 @@ TArrayView<FRDGBufferRef> AddLiberaGpuWork(FRDGBuilder& graph, const liberafx::g
             if (binding.Kind == FLiberaGpuModule::EKind::Sampler) parameter = TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
             else if (resource == liberafx::gpu_work::kLbUnbound) continue;
             else if (binding.Kind == FLiberaGpuModule::EKind::Texture) parameter = inputs[int32(list.resources[resource].external)].Texture;
+            else if (binding.Kind == FLiberaGpuModule::EKind::Image) parameter = inputs[int32(list.resources[resource].external)].Image;
             else parameter = buffers.View(resource, binding.bWrite);
         }
-        const auto* constants = list.data + dispatch.constants;
+        const auto* constants = list.data + dispatch.constants + further;
         for (const auto& copy : module.Copies) FMemory::Memcpy(parameters + copy.To, constants + copy.From, copy.Size);
         const auto shader = shaders->GetShader(module.Kernels[int32(dispatch.kernel)].Type);
         const auto groups = FIntVector(int32(dispatch.groups[0]), int32(dispatch.groups[1]), int32(dispatch.groups[2]));
@@ -139,7 +156,7 @@ TArrayView<FRDGBufferRef> AddLiberaGpuWork(FRDGBuilder& graph, const liberafx::g
         if (stages)
         {
             stages->AddWork(ELiberaGpuStage(dispatch.stage), int32(dispatch.step), module, shader, parameters, groups);
-            continue;
+            return;
         }
         const auto* name = module.Kernels[int32(dispatch.kernel)].Name;
         graph.AddPass(profile ? RDG_EVENT_NAME("%s.%s", profile, name) : FRDGEventName(1, name), module.Parameters, parameters, ERDGPassFlags::Compute,
@@ -148,7 +165,28 @@ TArrayView<FRDGBufferRef> AddLiberaGpuWork(FRDGBuilder& graph, const liberafx::g
                 DispatchLiberaGpuWork(commands, shader, metadata, parameters, groups);
             });
         LiberaGpuCountLonePass();
+    };
+    auto copied = 0u, repeated = 0u; // both arrays are in the order of the dispatches
+    const auto copy = [&](uint32 done)
+    {
+        for (; copied < list.readbackCount && list.readbacks[copied].after == done; ++copied)
+        {
+            const auto& item = list.readbacks[copied];
+            const auto buffer = buffers.Buffers[int32(item.resource)];
+            AddEnqueueCopyPass(graph, readbacks[int32(item.tag)], buffer, item.bytes ? item.bytes : uint32(buffer->Desc.GetSize()));
+        }
+    };
+    for (auto index = 0u; index < list.dispatchCount;)
+    {
+        copy(index);
+        auto once = liberafx::gpu_work::Repeat{index, 1, 1, 0};
+        if (repeated < list.repeatCount && list.repeats[repeated].first == index) once = list.repeats[repeated++];
+        for (auto round = 0u; round < once.rounds; ++round)
+            for (auto at = 0u; at < once.count; ++at) record(index + at, round * once.constantsStride);
+        index += once.count;
     }
+    copy(list.dispatchCount);
+    checkf(copied == list.readbackCount && repeated == list.repeatCount, TEXT("LIBERA FX: a repeat or a read-back of a GPU work list has no place in its order."));
     return buffers.Buffers;
 }
 

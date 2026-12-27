@@ -342,6 +342,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "Shaders/Private/LiberaFluid3DSurfaceEvents.usf",
+      "sources": [
+        "Source/LiberaGpuRuntime/Private/Modules/LiberaFluid3DSurfaceEventsModule.generated.cpp"
+      ],
       "bindings": [
         {
           "name": "Published",
@@ -503,6 +506,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "Shaders/Private/LiberaFluid3DVolumeTexture.usf",
+      "sources": [
+        "Source/LiberaGpuRuntime/Private/Modules/LiberaFluid3DVolumeTextureModule.generated.cpp"
+      ],
       "bindings": [
         {
           "name": "Published",
@@ -619,6 +625,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "Shaders/Private/LiberaFluid3D.usf",
+      "sources": [
+        "Source/LiberaGpuRuntime/Private/Modules/LiberaFluid3DModule.generated.cpp"
+      ],
       "bindings": [
         {
           "name": "Read0",

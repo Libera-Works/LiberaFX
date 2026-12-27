@@ -1,8 +1,10 @@
 // Fluid 3D simulation, Collect and volume draw (docs/design/fluid-3d.md).
 #include "LiberaGpuFluid3D.h"
 #include "LiberaGpuState.h"
+#include "LiberaGpuWork.h"
 #include "SystemTextures.h"
 #include "liberafx/engine/Fields/LbFluid3DDraw.h"
+#include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
 
 // #128: engine-wide GPU time for "stat gpu" (per effect GPU time is not measured: limit gpu-time-per-effect).
 DECLARE_GPU_STAT_NAMED(LiberaFxGpuFluid3D, TEXT("LiberaFX GPU Fluid 3D"));
@@ -12,8 +14,7 @@ void FLiberaGpuFluid3D::Dispatch(FRHICommandListImmediate& commandList, double d
 {
     using namespace liberafx::gpu;
     auto frame = Fluid3DFrame{};
-    auto plan = Fluid3DPlan{};
-    if (!makeFluid3DFrame(Settings, delta, frame) || !makeFluid3DPlan(Settings, plan)) return;
+    if (!makeFluid3DFrame(Settings, delta, frame)) return;
     if (!HasPublished() || !Fields[0])
     {
         // #123: the grids come from the pool (an idle set after Prewarm or a previous play).
@@ -30,195 +31,121 @@ void FLiberaGpuFluid3D::Dispatch(FRHICommandListImmediate& commandList, double d
         }
         Fields = Grid->Grid.Fields;
     }
-    DiscardedDelta += frame.discardedDelta;
     FRDGBuilder graph(commandList);
-    AddPasses(graph, frame, plan, worldFieldWords, readback, profileName, fluidField);
+    AddPasses(graph, frame, delta, worldFieldWords, readback, profileName, fluidField);
     graph.Execute();
 }
 
-void FLiberaGpuFluid3D::AddPasses(FRDGBuilder& graph, const liberafx::gpu::Fluid3DFrame& frame, const liberafx::gpu::Fluid3DPlan& plan,
+void FLiberaGpuFluid3D::Stop(FRHICommandListImmediate& commandList)
+{
+    // Core's list for a stop clears the records of the spray. Here they live for one graph, and the publishers keep the points.
+    const auto sprayed = Work.sprayed != 0;
+    Work = {};
+    if (!sprayed) return;
+    FRDGBuilder graph(commandList);
+    for (const auto& spray : Sprays) spray.Publish->Forget(graph);
+    graph.Execute();
+}
+
+void FLiberaGpuFluid3D::AddPasses(FRDGBuilder& graph, const liberafx::gpu::Fluid3DFrame& frame, double delta,
     const TArray<uint32>* worldFieldWords, FLiberaGpuFieldReadback* readback, const TCHAR* profileName,
     FLiberaGpuFluidFieldReadback* fluidField)
 {
     using namespace liberafx::gpu;
+    using namespace liberafx::gpu_work;
     RDG_EVENT_SCOPE_STAT(graph, LiberaFxGpuFluid3D, "LiberaFluid3D");
-    // The first step after Play: the pooled grids are cleared (a reused set holds the last play).
-    const auto first = !Started;
-    Started = true;
-    auto fields = TArray<FRDGBufferRef>{};
-    fields.SetNum(kLbFluid3DFieldCount);
+    const auto cellSlot = readback && readback->Source.IsSource() ? readback->BeginStep() : -1;
+    if (fluidField) fluidField->TakeArrived();
+    const auto steps = Work.started == 0 || frame.substeps != 0;   // else what the readers have stays
+    const auto sprays = frame.substeps != 0 || Work.sprayed != 0;  // also a frame that only clears the last one
+    if (!steps && !sprays) return;
+
+    enum ETag { CellsTag, GridTag, Tags };
+    FRHIGPUBufferReadback* readbacks[Tags] = {};
+    auto inputs = TArray<FLiberaGpuWorkInput, TInlineAllocator<24>>{};
+    const auto give = [&](const FLiberaGpuWorkInput& input) { return uint32(inputs.Add(input)); };
+    auto step = Fluid3DStep{};
+    step.delta = delta;
+    auto matrix = std::array<double, 16>{};
+    for (auto row = 0; row < 4; ++row)
+        for (auto column = 0; column < 4; ++column) matrix[row * 4 + column] = step.domainToEffect[row * 4 + column] = DomainToEffect.M[row][column];
+    FRDGBufferRef fields[kLbFluid3DFieldCount];
     for (auto index = 0; index < kLbFluid3DFieldCount; ++index)
     {
         fields[index] = graph.RegisterExternalBuffer(Fields[index]);
-        if (first) AddClearUAVPass(graph, graph.CreateUAV(fields[index]), 0u);
+        step.fields[index] = give({fields[index]});
     }
-    if (!Nodes)
+    const auto scratch = fields[int32(Fluid3DField::Divergence)]; // holds the grids after the steps
+    if (steps)
     {
-        const auto nodes = makeFluid3DNodes(Settings);
-        Nodes = graph.ConvertToExternalBuffer(CreateStructuredBuffer(graph, TEXT("LiberaFluid3D.Nodes"),
-            sizeof(FVector4f), uint32(nodes.size()), nodes.data(), uint32(sizeof(nodes))));
-    }
-    const auto nodes = graph.RegisterExternalBuffer(Nodes);
-    auto words = 0u;
-    const auto world = AddLiberaGpuWorldFieldWords(graph, worldFieldWords, 0, Settings.inLoop != 0, TEXT("LiberaFluid3D.WorldFields"), words);
-    if (fluidField) fluidField->BeginGrid(graph);
-    static const FVector4f zero(0, 0, 0, 0);
-    // Unused bindings: every generated kernel declares all module resources.
-    const auto noRead = CreateStructuredBuffer(graph, TEXT("LiberaFluid3D.NoRead"), sizeof(FVector4f), 1, &zero, sizeof(zero));
-    const auto noWrite0 = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(sizeof(FVector4f), 1), TEXT("LiberaFluid3D.NoWrite0"));
-    const auto noWrite1 = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(sizeof(FVector4f), 1), TEXT("LiberaFluid3D.NoWrite1"));
-    const auto noCells = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, 1), TEXT("LiberaFluid3D.NoCells"));
-    const auto groups = FIntVector(FMath::DivideAndRoundUp(Settings.width, 4u),
-        FMath::DivideAndRoundUp(Settings.height, 4u), FMath::DivideAndRoundUp(Settings.depth, 4u));
-    auto placed = Fluid3DConstants{};
-    auto effectToDomain = FMatrix44f{};
-    auto collectThreshold = 0.f;
-    {
-        auto columns = std::array<float, 16>{};
-        for (auto row = 0; row < 4; ++row)
-            for (auto column = 0; column < 4; ++column) columns[column * 4 + row] = DomainToEffect.M[row][column];
-        const auto volume = setFluid3DDomainToEffect(placed, columns);
-        collectThreshold = volume ? Settings.publishThreshold : MAX_flt;
-        for (auto row = 0; row < 4; ++row)
-            for (auto column = 0; column < 4; ++column) effectToDomain.M[row][column] = placed.effectToDomain[column * 4 + row];
-    }
-    const auto field = [&](Fluid3DField value) { return value == Fluid3DField::None ? FRDGBufferRef{} : fields[int32(value)]; };
-    const auto parametersFor = [&](const Fluid3DDispatch& dispatch, const Fluid3DConstants& constants)
-    {
-        auto* parameters = graph.AllocParameters<FLiberaFluid3DParameters>();
-        const auto read0 = field(dispatch.read0), read1 = field(dispatch.read1);
-        const auto write0 = field(dispatch.write0), write1 = field(dispatch.write1);
-        parameters->LiberaFluid3DRead0 = graph.CreateSRV(read0 ? read0 : noRead);
-        parameters->LiberaFluid3DRead1 = graph.CreateSRV(read1 ? read1 : noRead);
-        parameters->LiberaFluid3DWrite0 = graph.CreateUAV(write0 ? write0 : noWrite0);
-        parameters->LiberaFluid3DWrite1 = graph.CreateUAV(write1 ? write1 : noWrite1);
-        parameters->LiberaFluid3DNodes = graph.CreateSRV(nodes);
-        parameters->LiberaFluid3DCells = graph.CreateUAV(noCells);
-        parameters->LiberaFluid3DWorldFieldData = graph.CreateSRV(world);
-        parameters->LiberaFluid3DWorldFieldWordCount = words;
-        parameters->LiberaFluid3DGrid = LiberaFluid3DVector(constants.grid);
-        parameters->LiberaFluid3DDomain = LiberaFluid3DVector(constants.domain);
-        parameters->LiberaFluid3DMotion = LiberaFluid3DVector(constants.motion);
-        parameters->LiberaFluid3DSource = LiberaFluid3DVector(constants.source);
-        parameters->LiberaFluid3DSourceVelocity = LiberaFluid3DVector(constants.sourceVelocity);
-        parameters->LiberaFluid3DModel = LiberaFluid3DVector(constants.model);
-        parameters->LiberaFluid3DReaction = LiberaFluid3DVector(constants.reaction);
-        parameters->LiberaFluid3DColor = LiberaFluid3DVector(constants.color);
-        parameters->LiberaFluid3DTime = LiberaFluid3DVector(constants.time);
-        parameters->LiberaFluid3DDomainToEffect = DomainToEffect.GetTransposed();
-        parameters->LiberaFluid3DEffectToDomain = effectToDomain.GetTransposed();
-        parameters->LiberaFluid3DSlotCount = readback ? uint32(readback->Source.Slots) : 0u;
-        parameters->LiberaFluid3DCell = readback ? readback->Source.Cell : 1.0f;
-        parameters->LiberaFluid3DThreshold = collectThreshold;
-        return parameters;
-    };
-    const auto add = [&](const Fluid3DDispatch& dispatch, const Fluid3DConstants& constants)
-    {
-        auto* parameters = parametersFor(dispatch, constants);
-        switch (dispatch.pass)
+        if (!Nodes)
         {
-        case Fluid3DPass::Clear: AddLiberaFluid3DKernel<FLiberaFluid3DClearCS>(graph, parameters, groups, TEXT("Clear")); break;
-        case Fluid3DPass::InitializeWater: AddLiberaFluid3DKernel<FLiberaFluid3DInitializeWaterCS>(graph, parameters, groups, TEXT("InitializeWater")); break;
-        case Fluid3DPass::AdvectVelocity: AddLiberaFluid3DKernel<FLiberaFluid3DAdvectVelocityCS>(graph, parameters, groups, TEXT("AdvectVelocity")); break;
-        case Fluid3DPass::ApplyForces: AddLiberaFluid3DKernel<FLiberaFluid3DApplyForcesCS>(graph, parameters, groups, TEXT("ApplyForces")); break;
-        case Fluid3DPass::Divergence: AddLiberaFluid3DKernel<FLiberaFluid3DDivergenceCS>(graph, parameters, groups, TEXT("Divergence")); break;
-        case Fluid3DPass::Jacobi: AddLiberaFluid3DKernel<FLiberaFluid3DJacobiCS>(graph, parameters, groups, TEXT("Jacobi")); break;
-        case Fluid3DPass::ProjectVelocity: AddLiberaFluid3DKernel<FLiberaFluid3DProjectVelocityCS>(graph, parameters, groups, TEXT("ProjectVelocity")); break;
-        case Fluid3DPass::AdvectState: AddLiberaFluid3DKernel<FLiberaFluid3DAdvectStateCS>(graph, parameters, groups, TEXT("AdvectState")); break;
-        case Fluid3DPass::WaterSides: AddLiberaFluid3DKernel<FLiberaFluid3DWaterSidesCS>(graph, parameters, groups, TEXT("WaterSides")); break;
-        case Fluid3DPass::MoveWater: AddLiberaFluid3DKernel<FLiberaFluid3DMoveWaterCS>(graph, parameters, groups, TEXT("MoveWater")); break;
-        case Fluid3DPass::WaterNormal: AddLiberaFluid3DKernel<FLiberaFluid3DWaterNormalCS>(graph, parameters, groups, TEXT("WaterNormal")); break;
-        case Fluid3DPass::SharpenWater: AddLiberaFluid3DKernel<FLiberaFluid3DSharpenWaterCS>(graph, parameters, groups, TEXT("SharpenWater")); break;
-        case Fluid3DPass::Publish: AddLiberaFluid3DKernel<FLiberaFluid3DPublishCS>(graph, parameters, groups, TEXT("Publish")); break;
-        case Fluid3DPass::Output: AddLiberaFluid3DKernel<FLiberaFluid3DOutputCS>(graph, parameters, groups, TEXT("Output")); break;
+            const auto nodes = makeFluid3DNodes(Settings);
+            Nodes = graph.ConvertToExternalBuffer(CreateStructuredBuffer(graph, TEXT("LiberaFluid3D.Nodes"),
+                sizeof(FVector4f), uint32(nodes.size()), nodes.data(), uint32(sizeof(nodes))));
         }
-    };
-    if (first)
-    {
-        const auto constants = makeFluid3DConstants(Settings, 0, Time);
-        if (Settings.model == 2)
-            add({Fluid3DPass::InitializeWater, Fluid3DField::None, Fluid3DField::None, Fluid3DField::State}, constants);
-        add({Fluid3DPass::Output, Fluid3DField::Velocity, Fluid3DField::State, Fluid3DField::Published}, constants);
-    }
-    for (auto substep = uint32{0}; substep < frame.substeps; ++substep)
-    {
-        const auto constants = makeFluid3DConstants(Settings, frame.stepDelta, Time);
-        Time += frame.stepDelta;
-        for (auto index = uint32{0}; index < plan.count; ++index) add(plan.passes[index], constants);
-    }
-    SurfaceEvents.AddPasses(graph, Settings, DomainToEffect, fields[int32(Fluid3DField::Published)],
-        double(frame.stepDelta) * frame.substeps, profileName);
-    // W6-3 for volumes: dense cells become World Field points while a Field takes the tags.
-    if (readback && readback->Source.IsSource())
-    {
-        const auto free = readback->BeginStep();
-        if (free >= 0)
+        step.nodes = give({graph.RegisterExternalBuffer(Nodes)});
+        if (worldFieldWords && !worldFieldWords->IsEmpty())
+            step.worldFields = give({AddLiberaGpuWorldFieldWords(graph, worldFieldWords, 0, Settings.inLoop != 0, TEXT("LiberaFluid3D.WorldFields"),
+                step.worldFieldWords)});
+        // W6-3 for volumes: dense cells become World Field points while a Field takes the tags.
+        if (cellSlot >= 0)
         {
-            const auto table = readback->ClearedCells(graph);
-            auto* parameters = parametersFor({Fluid3DPass::Output, Fluid3DField::Published}, makeFluid3DConstants(Settings, 0, Time));
-            parameters->LiberaFluid3DCells = graph.CreateUAV(table);
-            AddLiberaFluid3DKernel<FLiberaFluid3DCollectCS>(graph, parameters, groups, TEXT("Collect"));
-            readback->Enqueue(graph, free, table);
+            step.cells = give({readback->CellTable(graph)});
+            step.cellSlots = uint32(readback->Source.Slots);
+            step.cellSize = readback->Source.Cell;
+            step.cellsTag = CellsTag;
+            readbacks[CellsTag] = readback->Take(cellSlot);
+        }
+        // Fluid Field (field-kinds.md §7.1): the coarse grids for its readers.
+        if (fluidField)
+        {
+            fluidField->BeginGrid(graph);
+            if (const auto slot = fluidField->Copies.begin(fluidField->GridReaders(), matrix); slot >= 0)
+            {
+                step.cpuGrid = 1;
+                step.cpuGridTag = GridTag;
+                readbacks[GridTag] = fluidField->Take(slot);
+            }
+            step.gpuGrid = fluidField->ReadByGpu() ? 1 : 0;
+        }
+        if (VolumeSource.Kind == FLiberaFluid3DVolumeSource::EKind::Simulation)
+        {
+            step.volumeFields = give({nullptr, nullptr, nullptr, graph.CreateUAV(VolumeTexture(graph, VolumeSource.SimulationFields, TEXT("LiberaFluid3D.VolumeFields")))});
+            step.volumeHeat = give({nullptr, nullptr, nullptr, graph.CreateUAV(VolumeTexture(graph, VolumeSource.SimulationHeat, TEXT("LiberaFluid3D.VolumeHeat")))});
         }
     }
-    // Fluid Field (field-kinds.md §7.1): the coarse grid into the Divergence scratch, for its readers.
-    // That of the CPU first: its copy is queued before the GPU's is written over it.
-    if (fluidField)
-    {
-        fluidField->TakeArrived();
-        const auto constants = makeFluid3DConstants(Settings, 0, Time);
-        const auto cells = fields[int32(Fluid3DField::Divergence)];
-        // One thread for each cell of the coarse grid, not of the fluid's.
-        const auto groupsOf = [](uint32 x, uint32 y, uint32 z)
+    auto wanted = TArray<Fluid3DSpray, TInlineAllocator<4>>{};
+    auto records = TArray<FRDGBufferRef, TInlineAllocator<4>>{};
+    if (sprays)
+        for (const auto& spray : Sprays)
         {
-            return FIntVector(FMath::DivideAndRoundUp(x, 4u), FMath::DivideAndRoundUp(y, 4u), FMath::DivideAndRoundUp(z, 4u));
-        };
-        const auto& grid = fluidField->Source;
-        auto matrix = std::array<double, 16>{};
-        for (auto row = 0; row < 4; ++row)
-            for (auto column = 0; column < 4; ++column) matrix[row * 4 + column] = DomainToEffect.M[row][column];
-        if (const auto slot = fluidField->Copies.begin(fluidField->GridReaders(), matrix); slot >= 0)
-        {
-            AddLiberaFluid3DKernel<FLiberaFluid3DFieldGridCS>(graph, parametersFor(kLbFluid3DFieldGridDispatch, constants),
-                groupsOf(grid.Dims.X, grid.Dims.Y, grid.Dims.Z), TEXT("FieldGrid"));
-            fluidField->Enqueue(graph, slot, cells);
+            records.Add(graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(kLbGpuParticleRowBytes, fluid3DEventPoints(Settings) * kLbGpuParticleRows),
+                TEXT("LiberaFluid3D.SurfaceEvents")));
+            wanted.Add({spray.Events, give({records.Last()})});
         }
-        if (fluidField->ReadByGpu())
-        {
-            AddLiberaFluid3DKernel<FLiberaFluid3DFieldGridGpuCS>(graph, parametersFor(kLbFluid3DFieldGridGpuDispatch, constants),
-                groupsOf(grid.GpuDims[0], grid.GpuDims[1], grid.GpuDims[2]), TEXT("FieldGridGpu"));
-            fluidField->GridMade(graph, cells, matrix);
-        }
-    }
-    if (VolumeSource.Kind == FLiberaFluid3DVolumeSource::EKind::Simulation)
-        AddVolumeTextureCopy(graph, fields[int32(Fluid3DField::Published)]);
+    step.seed = Seed;
+    step.sprays = wanted.GetData();
+    step.sprayCount = uint32(wanted.Num());
+
+    static auto builder = Builder{}; // render thread; keeps its memory
+    builder.reset();
+    const auto result = addFluid3DStep(builder, Work, Settings, step);
+    AddLiberaGpuWork(graph, builder.view(), inputs, nullptr, nullptr, GMaxRHIFeatureLevel, readbacks);
+    for (auto index = 0; index < records.Num(); ++index) Sprays[index].Publish->AddSnapshotPasses(graph, records[index], nullptr, profileName, false);
+    if (!result.recorded) return;
+    if (step.gpuGrid) fluidField->GridMade(graph, scratch, matrix);
     Light.MadeFrom = 0;
-    for (auto index = 0; index < kLbFluid3DFieldCount; ++index)
-        Fields[index] = graph.ConvertToExternalBuffer(fields[index]);
 }
 
-void FLiberaGpuFluid3D::AddVolumeTextureCopy(FRDGBuilder& graph, FRDGBufferRef published)
+FRDGTextureRef FLiberaGpuFluid3D::VolumeTexture(FRDGBuilder& graph, TRefCountPtr<IPooledRenderTarget>& kept, const TCHAR* name) const
 {
     const auto size = FIntVector(int32(Settings.width), int32(Settings.height), int32(Settings.depth));
-    const auto texture = [&](TRefCountPtr<IPooledRenderTarget>& external, const TCHAR* name)
-    {
-        if (external.IsValid() && external->GetDesc().GetSize() == size) return graph.RegisterExternalTexture(external);
-        auto created = graph.CreateTexture(FRDGTextureDesc::Create3D(size, PF_FloatRGBA, FClearValueBinding::Black,
-            TexCreate_ShaderResource | TexCreate_UAV), name);
-        external = graph.ConvertToExternalTexture(created);
-        return created;
-    };
-    const auto fieldsTexture = texture(VolumeSource.SimulationFields, TEXT("LiberaFluid3D.VolumeFields"));
-    const auto heatTexture = texture(VolumeSource.SimulationHeat, TEXT("LiberaFluid3D.VolumeHeat"));
-    auto* parameters = graph.AllocParameters<FLiberaFluid3DTextureCopyCS::FParameters>();
-    parameters->LiberaFluid3DTexturePublished = graph.CreateSRV(published);
-    parameters->LiberaFluid3DTextureFields = graph.CreateUAV(fieldsTexture);
-    parameters->LiberaFluid3DTextureHeat = graph.CreateUAV(heatTexture);
-    parameters->LiberaFluid3DTextureGrid = FUintVector4(Settings.width, Settings.height, Settings.depth, 0);
-    FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LiberaFluid3D.VolumeTextureCopy"),
-        TShaderMapRef<FLiberaFluid3DTextureCopyCS>(GetGlobalShaderMap(GMaxRHIFeatureLevel)), parameters,
-        FIntVector(FMath::DivideAndRoundUp(Settings.width, 4u), FMath::DivideAndRoundUp(Settings.height, 4u),
-            FMath::DivideAndRoundUp(Settings.depth, 4u)));
+    if (kept.IsValid() && kept->GetDesc().GetSize() == size) return graph.RegisterExternalTexture(kept);
+    const auto created = graph.CreateTexture(FRDGTextureDesc::Create3D(size, PF_FloatRGBA, FClearValueBinding::Black,
+        TexCreate_ShaderResource | TexCreate_UAV), name);
+    kept = graph.ConvertToExternalTexture(created);
+    return created;
 }
 
 void FLiberaFluid3DVolumeSource::Resolve(FRDGBuilder& graph, FRDGTextureRef& fields, FRDGTextureRef& heat) const

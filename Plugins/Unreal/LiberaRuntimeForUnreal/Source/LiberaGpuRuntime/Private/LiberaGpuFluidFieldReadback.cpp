@@ -102,8 +102,13 @@ void FLiberaGpuFluidFieldReadback::TakeArrived()
 
 void FLiberaGpuFluidFieldReadback::Enqueue(FRDGBuilder& graph, int32 slot, FRDGBufferRef grid)
 {
+    AddEnqueueCopyPass(graph, Take(slot), grid, Bytes());
+}
+
+FRHIGPUBufferReadback* FLiberaGpuFluidFieldReadback::Take(int32 slot)
+{
     if (!Readbacks[slot]) Readbacks[slot] = MakeUnique<FRHIGPUBufferReadback>(TEXT("LiberaGpu.FluidFieldReadback"));
-    AddEnqueueCopyPass(graph, Readbacks[slot].Get(), grid, Bytes());
+    return Readbacks[slot].Get();
 }
 
 bool FLiberaGpuFluidFieldReadback::Consume(TArray<float>& cells, std::array<double, 16>& domainToEffect, int32& latency)

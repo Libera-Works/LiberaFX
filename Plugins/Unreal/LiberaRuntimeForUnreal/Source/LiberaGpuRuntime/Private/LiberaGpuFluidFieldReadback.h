@@ -52,6 +52,8 @@ struct FLiberaGpuFluidFieldReadback
     void TakeArrived();
     // Queues the copy of the reduced grid into a slot of Copies.begin().
     void Enqueue(FRDGBuilder& graph, int32 slot, FRDGBufferRef grid);
+    // The read-back of that slot, for a copy that the caller queues now.
+    FRHIGPUBufferReadback* Take(int32 slot);
     // Game thread: the newest grid, once.
     bool Consume(TArray<float>& cells, std::array<double, 16>& domainToEffect, int32& latency);
 };

@@ -119,7 +119,7 @@ double ULiberaGpuEffectRuntime::ReadFluidTimeForTest()
 {
     if (!State || (!State->Volume && !FluidConfiguration)) return -1;
     FlushRenderingCommands();
-    return State->Volume ? State->Volume->Time : State->FluidSimulationTime;
+    return State->Volume ? State->Volume->Work.time : State->FluidSimulationTime;
 }
 
 void ULiberaGpuEffectRuntime::ReadFluidFieldStateForTest(uint32& readers, int32& grids, int32& pending)

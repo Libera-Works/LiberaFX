@@ -27,6 +27,7 @@ internal static class UnrealShaderModule
     {
         ShaderResourceKind.Texture2D => ", FLiberaGpuModule::EKind::Texture",
         ShaderResourceKind.Sampler => ", FLiberaGpuModule::EKind::Sampler",
+        ShaderResourceKind.RwTexture2D or ShaderResourceKind.RwTexture3D => ", FLiberaGpuModule::EKind::Image",
         _ => ""
     };
 
@@ -47,7 +48,9 @@ internal static class UnrealShaderModule
                 ShaderResourceKind.RwBuffer => $"    SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<{resource.ElementType}>, {prefix}{resource.Name})\n",
                 ShaderResourceKind.Texture2D => $"    SHADER_PARAMETER_TEXTURE(Texture2D, {prefix}{resource.Name})\n",
                 ShaderResourceKind.Sampler => $"    SHADER_PARAMETER_SAMPLER(SamplerState, {prefix}{resource.Name})\n",
-                _ => throw new InvalidDataException($"Shader module '{module.Id}': modulePath knows buffers, 2D textures to read and samplers, not {resource.Kind} '{resource.Name}'.")
+                ShaderResourceKind.RwTexture2D => $"    SHADER_PARAMETER_RDG_TEXTURE_UAV(RWTexture2D<float4>, {prefix}{resource.Name})\n",
+                ShaderResourceKind.RwTexture3D => $"    SHADER_PARAMETER_RDG_TEXTURE_UAV(RWTexture3D<float4>, {prefix}{resource.Name})\n",
+                _ => throw new InvalidDataException($"Shader module '{module.Id}': modulePath knows buffers, 2D textures to read, textures to write and samplers, not {resource.Kind} '{resource.Name}'.")
             });
         var copies = new StringBuilder();
         var (constants, size) = ShaderModuleLayout.Of(module);

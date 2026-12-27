@@ -849,12 +849,12 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
         state->Volume->DomainToEffect = configuration.DomainToEffect();
         state->Volume->bVisible = configuration.bVisible;
         state->Volume->Light.Scene = configuration.SceneLight;
-        state->Volume->SurfaceEvents.Seed = configuration.Seed;
+        state->Volume->Seed = configuration.Seed;
         for (const auto& events : configuration.SurfaceEvents)
         {
             const auto publish = MakeShared<FLiberaGpuPointSetPublish, ESPMode::ThreadSafe>(events.Publish);
             state->PointSetPublishes.Add(publish);
-            state->Volume->SurfaceEvents.Sets.Add({{events.Publish.Set, events.Amount, events.FromSpeed}, publish});
+            state->Volume->Sprays.Add({{events.Publish.Set, events.Amount, events.FromSpeed}, publish});
         }
         if (configuration.FieldSource.IsSource())
         {

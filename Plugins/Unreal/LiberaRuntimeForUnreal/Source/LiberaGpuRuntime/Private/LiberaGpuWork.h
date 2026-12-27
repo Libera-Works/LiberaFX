@@ -7,12 +7,13 @@
 #include "liberafx/engine/Gpu/LbGpuWork.h"
 
 class FLiberaGpuStages;
+class FRHIGPUBufferReadback;
 
 // One shader module as the executor needs it.
 struct FLiberaGpuModule
 {
     struct FCopy { uint16 To, From, Size; };    // constants of a list -> the parameter struct
-    enum class EKind : uint8 { Buffer, Texture, Sampler }; // a sampler is linear and clamps; a list has kLbUnbound for it
+    enum class EKind : uint8 { Buffer, Texture, Sampler, Image }; // a sampler is linear and clamps; a list has kLbUnbound for it. Image: written
     struct FBinding { uint16 Offset; bool bWrite; const TCHAR* Name; EKind Kind = EKind::Buffer; };
     struct FKernel { FShaderType* Type; const TCHAR* Name; }; // Name: a literal, graph passes keep the pointer
     const FShaderParametersMetadata* Parameters = nullptr;
@@ -62,19 +63,28 @@ const FLiberaGpuModule& LiberaGpuMetaballModule();
 const FLiberaGpuModule& LiberaGpuParticleBlendModule();
 const FLiberaGpuModule& LiberaGpuReachModule();
 const FLiberaGpuModule& LiberaGpuModule();
+const FLiberaGpuModule& LiberaFluid3DModule();
+const FLiberaGpuModule& LiberaFluid3DSurfaceEventsModule();
+const FLiberaGpuModule& LiberaFluid3DTextureModule();
 
 // A buffer that the caller gives, in the order of Resource::external. View: a view it has already, else null. Texture: for a texture to read.
+// Image: for a texture to write.
 struct FLiberaGpuWorkInput
 {
     FRDGBufferRef Buffer = nullptr;
     FRDGBufferSRVRef View = nullptr;
     FRHITexture* Texture = nullptr;
+    FRDGTextureUAVRef Image = nullptr;
 };
 
 // Records the list and returns its buffers by resource index, in the memory of the graph. Render thread. profile: goes before the names of its passes.
+// readbacks: by the tag of a read-back; each of them is free. A list with stages has neither read-backs nor repeats.
 TArrayView<FRDGBufferRef> AddLiberaGpuWork(FRDGBuilder& graph, const liberafx::gpu_work::List& list,
     TConstArrayView<FLiberaGpuWorkInput> inputs, FLiberaGpuStages* stages, const TCHAR* profile = nullptr,
-    ERHIFeatureLevel::Type featureLevel = GMaxRHIFeatureLevel);
+    ERHIFeatureLevel::Type featureLevel = GMaxRHIFeatureLevel, TConstArrayView<FRHIGPUBufferReadback*> readbacks = {});
+
+// Makes the pipelines of all kernels of a module before the first list needs them.
+void WarmLiberaGpuModule(FRHICommandListImmediate& commands, const FLiberaGpuModule& module);
 
 // Records a dispatch whose parameters the caller has filled. Used by the stages too.
 void DispatchLiberaGpuWork(FRHIComputeCommandList& commands, const TShaderRef<FShader>& shader, const FShaderParametersMetadata* metadata,

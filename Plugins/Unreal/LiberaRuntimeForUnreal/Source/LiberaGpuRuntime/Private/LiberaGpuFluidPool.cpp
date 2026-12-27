@@ -3,6 +3,7 @@
 #include "LiberaGpuFluidGrids.h"
 #include "LiberaGpuFluid3D.h"
 #include "LiberaGpuShaders.h"
+#include "LiberaGpuWork.h"
 #include "PipelineStateCache.h"
 #include "RenderGraphUtils.h"
 #include "RenderingThread.h"
@@ -96,23 +97,8 @@ void WarmFluidPipelines(FRHICommandListImmediate& commandList, bool fluid2D, boo
     }
     if (fluid3D)
     {
-        WarmComputePipeline<FLiberaFluid3DClearCS>(commandList);
-        WarmComputePipeline<FLiberaFluid3DInitializeWaterCS>(commandList);
-        WarmComputePipeline<FLiberaFluid3DAdvectVelocityCS>(commandList);
-        WarmComputePipeline<FLiberaFluid3DApplyForcesCS>(commandList);
-        WarmComputePipeline<FLiberaFluid3DDivergenceCS>(commandList);
-        WarmComputePipeline<FLiberaFluid3DJacobiCS>(commandList);
-        WarmComputePipeline<FLiberaFluid3DProjectVelocityCS>(commandList);
-        WarmComputePipeline<FLiberaFluid3DAdvectStateCS>(commandList);
-        WarmComputePipeline<FLiberaFluid3DPublishCS>(commandList);
-        WarmComputePipeline<FLiberaFluid3DOutputCS>(commandList);
-        WarmComputePipeline<FLiberaFluid3DCollectCS>(commandList);
-        WarmComputePipeline<FLiberaFluid3DFieldGridCS>(commandList);
-        WarmComputePipeline<FLiberaFluid3DFieldGridGpuCS>(commandList);
-        WarmComputePipeline<FLiberaFluid3DWaterSidesCS>(commandList);
-        WarmComputePipeline<FLiberaFluid3DMoveWaterCS>(commandList);
-        WarmComputePipeline<FLiberaFluid3DWaterNormalCS>(commandList);
-        WarmComputePipeline<FLiberaFluid3DSharpenWaterCS>(commandList);
+        WarmLiberaGpuModule(commandList, LiberaFluid3DModule());
+        WarmLiberaGpuModule(commandList, LiberaFluid3DTextureModule());
     }
 }
 }

@@ -60,7 +60,7 @@ void FLiberaGpuFieldReadback::Forget()
     bFresh = false;
 }
 
-FRDGBufferRef FLiberaGpuFieldReadback::ClearedCells(FRDGBuilder& graph)
+FRDGBufferRef FLiberaGpuFieldReadback::CellTable(FRDGBuilder& graph)
 {
     FRDGBufferRef cells = Cells && Cells->Desc.NumElements == Words() ? graph.RegisterExternalBuffer(Cells) : nullptr;
     if (!cells)
@@ -68,6 +68,12 @@ FRDGBufferRef FLiberaGpuFieldReadback::ClearedCells(FRDGBuilder& graph)
         cells = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, Words()), TEXT("LiberaGpu.FieldCells"));
         Cells = graph.ConvertToExternalBuffer(cells);
     }
+    return cells;
+}
+
+FRDGBufferRef FLiberaGpuFieldReadback::ClearedCells(FRDGBuilder& graph)
+{
+    const auto cells = CellTable(graph);
     AddClearUAVPass(graph, graph.CreateUAV(cells), 0u);
     return cells;
 }

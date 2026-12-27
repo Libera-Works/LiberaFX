@@ -44,15 +44,21 @@ struct FLiberaGpuFieldReadback
     // Render thread: the source begins anew; nothing that it had before comes back.
     void Forget();
 
-    // The cleared cell table a reduce kernel fills this step.
+    // The cell table that a reduce kernel fills this step, and the same cleared.
+    FRDGBufferRef CellTable(FRDGBuilder& graph);
     FRDGBufferRef ClearedCells(FRDGBuilder& graph);
 
     // Queues the asynchronous copy of the filled table into ring slot `free`.
     void Enqueue(FRDGBuilder& graph, int32 free, FRDGBufferRef cells)
     {
-        AddEnqueueCopyPass(graph, Readbacks[free].Get(), cells, Words() * 4);
+        AddEnqueueCopyPass(graph, Take(free), cells, Words() * 4);
+    }
+    // The read-back of ring slot `free`, for a copy that the caller queues now.
+    FRHIGPUBufferReadback* Take(int32 free)
+    {
         Enqueued[free] = Step;
         bPending[free] = true;
+        return Readbacks[free].Get();
     }
 
     // Render thread, during a simulation step after the interpreter wrote `particles`.

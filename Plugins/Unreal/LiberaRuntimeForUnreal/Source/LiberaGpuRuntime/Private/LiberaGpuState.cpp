@@ -86,12 +86,7 @@ void FLiberaGpuState::RestartFluid(FRHICommandListImmediate& commands)
     bFluidStarted = false;
     FluidSimulationTime = 0;
     FluidServed = 0;
-    if (Volume)
-    {
-        Volume->Started = false;
-        Volume->Time = 0;
-        Volume->SurfaceEvents.Stop(commands);
-    }
+    if (Volume) Volume->Stop(commands);
     if (FluidField) FluidField->ForgetGrid();
     if (FieldReadback) FieldReadback->Forget(); // the points of a Fluid 3D
 }

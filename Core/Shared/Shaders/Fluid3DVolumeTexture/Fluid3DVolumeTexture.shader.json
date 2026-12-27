@@ -30,7 +30,8 @@
   "profiles": {
     "compute": {
       "outputs": {
-        "unreal": { "path": "Shaders/Private/LiberaFluid3DVolumeTexture.usf" },
+        "unreal": { "path": "Shaders/Private/LiberaFluid3DVolumeTexture.usf",
+          "modulePath": "Source/LiberaGpuRuntime/Private/Modules/LiberaFluid3DVolumeTextureModule.generated.cpp" },
         "unity": { "path": "Runtime/Resources/LiberaFluid3DVolumeTexture.compute" },
         "godot": { "path": "src/Fields/LiberaFluid3DVolumeTextureShader.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "fluid3DVolumeTexture" }
       }

@@ -1,6 +1,6 @@
 # Fluids as lists of GPU work (#574, step 4)
 
-Status: 2026-12-27. Request 1 is built: Core makes the list of a Fluid 3D (`LbGpuWorkFluids.h`). No engine uses it yet, and their executors refuse its Repeats, read-backs, textures and external clears. This continues [shared-plugin-code.md](shared-plugin-code.md) §2.1 and §4; the list and its executors are those of the sort (`LbGpuWork.h`, `GpuWork.h`).
+Status: 2026-12-28. Requests 1 and 2 are built: Core makes the list of a Fluid 3D (`LbGpuWorkFluids.h`), and Unreal steps its Fluid 3D from it. The executors of Unity and Godot still refuse Repeats, read-backs and textures to write. This continues [shared-plugin-code.md](shared-plugin-code.md) §2.1 and §4; the list and its executors are those of the sort (`LbGpuWork.h`, `GpuWork.h`).
 
 ## 1. What each plugin writes today
 
@@ -50,14 +50,14 @@ Fields, volume textures, nodes, World Field words and read-back buffers live lon
 | Texture | `kind` of an external resource: 0 a buffer, 1 a texture | volume textures; 2D: output, source map |
 | Several modules in one list | exists already: each dispatch names its module | fluid, volume texture, spray |
 
-- **Unbound bindings:** `kLbUnbound` as for the sort. The executor of Unity and Godot binds a stand-in, one for each size of element, shared by all lists; the four stand-ins of every fluid go away.
+- **Unbound bindings:** `kLbUnbound` as for the sort: what the code of the kernel does not name. ApplyForces names the words of the Fields, so without a pushing Field the list has a word of its own for it. The executor of Unity and Godot binds a stand-in, one for each size of element, shared by all lists; the four stand-ins of every fluid go away.
 - **Each dispatch has a step of its own.** Every pass reads what the one before wrote, and an executor sets a barrier only where the step changes.
 - **What the executors do not have yet** (read on 2026-12-27, before they landed):
   - Godot keeps one binding set for each shader. A fluid runs the same kernel with several bindings in one list, so the key has to be the shader and its buffers. It comes with the instances of sprites.
   - Godot passes constants as a push constant, 128 bytes at most. The fluids have 288 (3D) and 608 bytes (2D). The uniform buffer comes with the instances of sprites too. It cannot be written inside a compute list, so a Repeat is one
     compute list for each round, as today.
   - Unity has no matrix constants and no textures. No executor clears an external resource.
-  - Unreal binds structured buffers only (executor and generated module), returns at once from a list without dispatches, and can be given an external buffer as a view only, which cannot be cleared: that is refused.
+  - Unreal had buffers and textures to read. Since request 2 it has Repeat (a graph pass for each round), read-backs (`FRHIGPUBufferReadback`, by the tag) and textures to write (the caller gives the view).
 - **Refuse, do not ignore.** From the moment a field exists, an executor that does not support it refuses the list with a message. Unreal also refuses Repeat and Read-back in a list whose dispatches are recorded later with those of other systems.
 - **Numbers:** the modules of the fluids begin at 32. Their dispatches have the stage None. Smaller numbers belong to the lists of particles and renderers.
 - **Shared stages:** fluids do not share passes with other systems today, and they do not begin to with this step. The number of graph passes stays the same.
@@ -74,8 +74,10 @@ Fields, volume textures, nodes, World Field words and read-back buffers live lon
 | 4 | Godot, 3D | the same |
 | 5 | 2D, one request for each engine | the same |
 
-Proof for each engine, old code against new code: the bytes of the Published field after 1, 30 and 120 frames are the same for smoke, fire and water, also with a push from a Field; the number of passes is the same; one read-back arrives
-after the same number of frames; GPU and CPU time with 1, 8 and 32 fluids, in turn, in a quiet window. **Stop rule** as in §3.1 of the plan: worse GPU time, or CPU time worse by more than the noise, stops the step.
+Proof for each engine: the same picture as before, with the tests of the fluids (smoke, fire, water, a push from a Field, spray, both grids, off and on), and no new allocation in a frame. **No timing for each step** (user,
+2026-12-27, request 1450): the code moves to Core even when it costs speed at first. This replaces the stop rule on GPU and CPU time that stood here.
+
+What changes on purpose: a frame without a step (delta 0) of a fluid that has started records nothing but the clearing of the last spray. Unreal wrote the grids, the cells and the volume textures again before, from the same fields.
 
 ## 5. Open
 
