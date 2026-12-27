@@ -4,7 +4,7 @@
 #include "liberafx/engine/PointSets/LbSharedPointSets.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "liberafx/engine/Host/LbThreads.h"
-#include "liberafx/engine/Math/LbNameId.h"
+#include "liberafx/engine/Math/LbSharedName.h"
 
 namespace liberafx
 {
@@ -158,6 +158,9 @@ class LIBERA_RUNTIME_CORE_API EffectWorld final
     // collects them. Tags use the hierarchical Libera tag form.
     Result setExternalShape(std::uint64_t id, const char *const *tags, std::size_t tagCount, const ExternalFieldShape &shape,
                             const CoordinateBasis &basis) noexcept;
+    // #593: the same with the numbers of the tags (sharedName), for a call of every frame. InvalidArgument for a number that
+    // no text was registered for.
+    Result setExternalShape(std::uint64_t id, SharedNames tags, const ExternalFieldShape &shape, const CoordinateBasis &basis) noexcept;
     Result removeExternalShape(std::uint64_t id) noexcept;
     // #175: copies the image; the next advances use it until it is replaced. width or height 0 clears it. Each side
     // at most kLbMaxSceneDepthSide; depth values finite and >= 0.
@@ -173,6 +176,8 @@ class LIBERA_RUNTIME_CORE_API EffectWorld final
     // mode 0 any tag, 1 all tags, 2 none; combine 0 add, 1 max, 2 min.
     Result queryFields(const char *const *tags, std::size_t tagCount, std::uint8_t mode, std::uint8_t combine,
                        const double position[3], const CoordinateBasis &basis, FieldQueryResult &out) const noexcept;
+    Result queryFields(SharedNames tags, std::uint8_t mode, std::uint8_t combine, const double position[3],
+                       const CoordinateBasis &basis, FieldQueryResult &out) const noexcept;
     std::size_t physicsEvents(FieldPhysicsEvent *out, std::size_t capacity, const CoordinateBasis &basis) const noexcept;
     // #201 Shared Point Sets (docs/design/shared-point-sets.md). Owner thread, between advances; the next advance hands
     // every effect that reads `name` the points of all its publishers. positions: count x 3 in host coordinates (basis);

@@ -125,7 +125,7 @@ private:
 };
 
 // Tags: u32 count (<= 64), then UTF-8 blobs (1..256 bytes) in [A-Za-z0-9_.].
-static auto readTags(Reader& reader, std::vector<std::string>& tags) -> bool
+static auto readTags(Reader& reader, world_field::TagList& tags) -> bool
 {
     auto count = std::uint32_t{};
     if (!reader.u32(count) || count > 64) return false;
@@ -136,7 +136,7 @@ static auto readTags(Reader& reader, std::vector<std::string>& tags) -> bool
         if (!reader.blob(bytes) || bytes.empty() || bytes.size() > 256) return false;
         for (auto c : bytes)
             if (!((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '.')) return false;
-        tags.emplace_back(bytes.begin(), bytes.end());
+        tags.add({reinterpret_cast<const char*>(bytes.data()), bytes.size()});
     }
     return true;
 }
@@ -163,7 +163,7 @@ static auto readGather(Reader& reader, world_field::Definition& field) -> bool
     std::uint32_t dims[3];
     if (!particle_field::gridDims(field.extent.data(), field.cell, dims) || field.cell < 1e-3 || field.cell > 1e3) return false;
     if (field.gatherSource == world_field::GatherSource::Cpu)
-        return field.queryTags.size() == 1 && world_field::tagMatches(field.queryTags[0], world_field::kLbInternalTag) &&
+        return field.queryTags.size() == 1 && field.queryTags.internalOnly() &&
             field.publishTags.empty();
     return field.queryTags.empty() && field.publishTags.empty();
 }

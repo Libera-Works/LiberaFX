@@ -187,7 +187,10 @@ void CpuParticleWorld::Impl::tellTooLargeToLinger()
         auto text = std::ostringstream{};
         text << "The Primitive Field with";
         for (std::size_t index = 0; index < field.publishTags.size(); ++index)
-            text << (index == 0 ? " the tag " : ", ") << field.publishTags[index];
+        {
+            const auto* tag = sharedText(field.publishTags[index]);
+            text << (index == 0 ? " the tag " : ", ") << (tag ? tag : "");
+        }
         text << (field.publishTags.empty() ? " Radius " : " and Radius ") << field.radius
              << " is too large to linger, so its wind ends with it. A Field that reaches at most 15 m to every side always lingers. "
                 "Make Radius, Growth, Half size or the scale of the owner smaller, or set Linger to 0.";

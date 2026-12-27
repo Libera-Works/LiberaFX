@@ -13,7 +13,7 @@ namespace wf = liberafx::world_field;
 
 namespace {
 
-const std::vector<std::string> kTags{"Ki"};
+const wf::TagList kTags{"Ki"};
 
 bool near(double a, double b) { return std::abs(a - b) < 1e-6; }
 

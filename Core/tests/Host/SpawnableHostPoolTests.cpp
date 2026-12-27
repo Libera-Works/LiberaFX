@@ -296,7 +296,7 @@ void fixture(const char* path,bool batching) {
 static void fieldFrameRecycling()
 {
     using namespace liberafx;
-    const auto tags=std::vector<std::string>{"wind"};
+    const auto tags=liberafx::world_field::TagList{"wind"};
     auto points=std::vector<double>(3*64,1.0); auto ids=std::vector<std::uint64_t>(64,7); auto colors=std::vector<std::uint32_t>(64,0x80FF00FFu);
     // Built outside the counted region: with MSVC iterator debugging (Debug builds) constructing even an empty vector
     // allocates its debug proxy, so a `{}` argument would count as the frame's allocation.

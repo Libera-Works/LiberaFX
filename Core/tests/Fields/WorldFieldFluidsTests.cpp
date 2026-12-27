@@ -29,7 +29,7 @@ float asFloat(std::uint32_t u)
 
 // A 2 x 1 x 1 grid over a 2 m x 1 m x 1 m box at domain [0, 2] x [0, 1] x [0, 1]: velocity x 1 then 3, density 0.5 then 2,
 // temperature 0 then 300.
-std::shared_ptr<wf::Fluid> fluid(const wf::Matrix &domainToWorld, std::vector<std::string> tags, std::uintptr_t instance, std::uint32_t *readers)
+std::shared_ptr<wf::Fluid> fluid(const wf::Matrix &domainToWorld, wf::TagList tags, std::uintptr_t instance, std::uint32_t *readers)
 {
     auto out = std::make_shared<wf::Fluid>();
     const double boxMin[3] = {0, 0, 0}, boxSize[3] = {2, 1, 1};
@@ -42,7 +42,7 @@ std::shared_ptr<wf::Fluid> fluid(const wf::Matrix &domainToWorld, std::vector<st
     return out;
 }
 
-wf::Definition collect(std::vector<std::string> query)
+wf::Definition collect(wf::TagList query)
 {
     auto definition = wf::Definition{};
     definition.kind = wf::Kind::CollectFluids;
@@ -318,7 +318,7 @@ void sharing()
 // gets the one of the scope that owns the row, by how many scopes up that is.
 void rows()
 {
-    const auto tag = wf::kLbInternalTag + ".fluid.a";
+    const auto tag = std::string{wf::kLbInternalTag} + ".fluid.a";
     auto readers = std::array<std::uint32_t, 4>{};
     const auto scoped = [&](std::uintptr_t instance, std::uint64_t scope, double velocity, std::uint32_t &reader) {
         auto item = fluid(wf::kLbIdentity, {tag}, instance, &reader);

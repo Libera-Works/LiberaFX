@@ -231,12 +231,12 @@ liberafx::CoordinateBasis basisOf(const LiberaCoordinateBasis &basis)
 }
 } // namespace interop_effect_world_detail
 using namespace interop_effect_world_detail;
-int32_t LIBERA_INTEROP_CALL libera_effect_world_set_external_shape(LiberaEffectWorldHandle handle, uint64_t id,
-                                                                 const char *const *tags, uint32_t tagCount,
-                                                                 const LiberaExternalFieldShape *shape,
-                                                                 const LiberaCoordinateBasis *basis,
-                                                                 const LiberaSpawnableHostHandle *ignoredHosts,
-                                                                 uint32_t ignoredHostCount)
+template <typename Place> // place: (world, shape, basis)
+static int32_t setExternalShape(LiberaEffectWorldHandle handle, const Place &place,
+                                const LiberaExternalFieldShape *shape,
+                                const LiberaCoordinateBasis *basis,
+                                const LiberaSpawnableHostHandle *ignoredHosts,
+                                uint32_t ignoredHostCount)
 {
     if (!shape || !basis || shape->reserved || ignoredHostCount > liberafx::kLbMaxIgnoredEffects ||
         (ignoredHostCount && !ignoredHosts))
@@ -266,8 +266,28 @@ int32_t LIBERA_INTEROP_CALL libera_effect_world_set_external_shape(LiberaEffectW
             }
             native.ignoredEffects = ignored;
             native.ignoredEffectCount = ignoredHostCount;
-            return toLiberaResult(owner->world->setExternalShape(id, tags, tagCount, native, basisOf(*basis)));
+            return toLiberaResult(place(*owner->world, native, basisOf(*basis)));
         });
+}
+int32_t LIBERA_INTEROP_CALL libera_effect_world_set_external_shape(
+    LiberaEffectWorldHandle handle, uint64_t id, const char *const *tags, uint32_t tagCount, const LiberaExternalFieldShape *shape,
+    const LiberaCoordinateBasis *basis, const LiberaSpawnableHostHandle *ignoredHosts, uint32_t ignoredHostCount)
+{
+    return setExternalShape(
+        handle, [&](liberafx::EffectWorld &world, const liberafx::ExternalFieldShape &native, const liberafx::CoordinateBasis &from)
+        { return world.setExternalShape(id, tags, tagCount, native, from); },
+        shape, basis, ignoredHosts, ignoredHostCount);
+}
+int32_t LIBERA_INTEROP_CALL libera_effect_world_set_external_shape_by_id(
+    LiberaEffectWorldHandle handle, uint64_t id, const uint64_t *tags, uint32_t tagCount, const LiberaExternalFieldShape *shape,
+    const LiberaCoordinateBasis *basis, const LiberaSpawnableHostHandle *ignoredHosts, uint32_t ignoredHostCount)
+{
+    auto numbers = NameNumbers{};
+    if (!numbers.read(tags, tagCount)) return LIBERA_INVALID_ARGUMENT;
+    return setExternalShape(
+        handle, [&](liberafx::EffectWorld &world, const liberafx::ExternalFieldShape &native, const liberafx::CoordinateBasis &from)
+        { return world.setExternalShape(id, numbers.names(), native, from); },
+        shape, basis, ignoredHosts, ignoredHostCount);
 }
 int32_t LIBERA_INTEROP_CALL libera_effect_world_set_scene_depth(LiberaEffectWorldHandle handle,
                                                               const LiberaSceneDepthImage *image,
@@ -422,10 +442,9 @@ int32_t LIBERA_INTEROP_CALL libera_effect_world_get_field_origin(LiberaEffectWor
         });
 }
 
-int32_t LIBERA_INTEROP_CALL libera_effect_world_query_fields(LiberaEffectWorldHandle handle, const char *const *tags,
-                                                           uint32_t tagCount, uint32_t mode, uint32_t combine,
-                                                           const double position[3], const LiberaCoordinateBasis *basis,
-                                                           LiberaFieldQueryResult *result)
+template <typename Query> // query: (world, basis, sample)
+static int32_t queryFields(LiberaEffectWorldHandle handle, const Query &query, uint32_t mode, uint32_t combine,
+                           const double position[3], const LiberaCoordinateBasis *basis, LiberaFieldQueryResult *result)
 {
     if (!position || !basis || !result || mode > 2 || combine > 2) return LIBERA_INVALID_ARGUMENT;
     *result = {};
@@ -435,8 +454,7 @@ int32_t LIBERA_INTEROP_CALL libera_effect_world_query_fields(LiberaEffectWorldHa
             auto *owner = static_cast<NativeEffectWorld *>(nullptr);
             if (const auto status = ownedWorld(handle, owner); status != LIBERA_OK) return status;
             auto sample = liberafx::FieldQueryResult{};
-            const auto status = owner->world->queryFields(tags, tagCount, static_cast<std::uint8_t>(mode),
-                                                          static_cast<std::uint8_t>(combine), position, basisOf(*basis), sample);
+            const auto status = query(*owner->world, basisOf(*basis), sample);
             if (status != liberafx::Result::Ok) return toLiberaResult(status);
             *result = {sample.influence, sample.inside, sample.distance, sample.count,
                        {sample.direction[0], sample.direction[1], sample.direction[2]},
@@ -444,6 +462,26 @@ int32_t LIBERA_INTEROP_CALL libera_effect_world_query_fields(LiberaEffectWorldHa
                        {sample.force[0], sample.force[1], sample.force[2]}};
             return LIBERA_OK;
         });
+}
+int32_t LIBERA_INTEROP_CALL libera_effect_world_query_fields(
+    LiberaEffectWorldHandle handle, const char *const *tags, uint32_t tagCount, uint32_t mode, uint32_t combine, const double position[3],
+    const LiberaCoordinateBasis *basis, LiberaFieldQueryResult *result)
+{
+    return queryFields(
+        handle, [&](const liberafx::EffectWorld &world, const liberafx::CoordinateBasis &from, liberafx::FieldQueryResult &sample)
+        { return world.queryFields(tags, tagCount, static_cast<std::uint8_t>(mode), static_cast<std::uint8_t>(combine), position, from, sample); },
+        mode, combine, position, basis, result);
+}
+int32_t LIBERA_INTEROP_CALL libera_effect_world_query_fields_by_id(
+    LiberaEffectWorldHandle handle, const uint64_t *tags, uint32_t tagCount, uint32_t mode, uint32_t combine, const double position[3],
+    const LiberaCoordinateBasis *basis, LiberaFieldQueryResult *result)
+{
+    auto numbers = NameNumbers{};
+    if (!numbers.read(tags, tagCount)) return LIBERA_INVALID_ARGUMENT;
+    return queryFields(
+        handle, [&](const liberafx::EffectWorld &world, const liberafx::CoordinateBasis &from, liberafx::FieldQueryResult &sample)
+        { return world.queryFields(numbers.names(), static_cast<std::uint8_t>(mode), static_cast<std::uint8_t>(combine), position, from, sample); },
+        mode, combine, position, basis, result);
 }
 int32_t LIBERA_INTEROP_CALL libera_effect_world_physics_events(LiberaEffectWorldHandle handle, const LiberaCoordinateBasis *basis,
                                                              LiberaFieldPhysicsEvent *events, uint32_t capacity,

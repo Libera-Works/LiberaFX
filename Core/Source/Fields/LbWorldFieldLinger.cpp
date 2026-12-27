@@ -14,7 +14,7 @@ namespace liberafx::world_field
 using detail::lingerLookup;
 using detail::sampleAttractors;
 
-std::uint32_t LingerGrid::intern(const std::vector<std::string> &tags)
+std::uint32_t LingerGrid::intern(const TagList &tags)
 {
     for (std::size_t i = 0; i < tagSets_.size(); ++i)
         if (tagSets_[i] == tags) return static_cast<std::uint32_t>(i);
@@ -235,7 +235,7 @@ void LingerGrid::mergeAdded()
     added_.clear();
 }
 
-bool LingerGrid::deposit(const Attractor &attractor, const std::vector<std::string> &tags, double dt)
+bool LingerGrid::deposit(const Attractor &attractor, const TagList &tags, double dt)
 {
     if (!(dt > 0) || !(attractor.linger > 0)) return true;
     const auto alpha = 1.0 - liberafx::math::deterministic::exp(-dt / 0.1);
@@ -281,7 +281,7 @@ bool LingerGrid::deposit(const Attractor &attractor, const std::vector<std::stri
     return true;
 }
 
-void LingerGrid::block(QueryMode mode, const std::vector<std::string> &query, const double at[3], Binding &binding) const
+void LingerGrid::block(QueryMode mode, const TagList &query, const double at[3], Binding &binding) const
 {
     auto few = std::array<char, 64>{}; // an effect world has a few sets of tags: no memory for them
     auto many = std::vector<char>(tagSets_.size() > few.size() ? tagSets_.size() : 0, 0);
@@ -342,7 +342,7 @@ void LingerGrid::block(QueryMode mode, const std::vector<std::string> &query, co
     }
 }
 
-void LingerGrid::sample(QueryMode mode, const std::vector<std::string> &query, const double p[3], double out[3]) const
+void LingerGrid::sample(QueryMode mode, const TagList &query, const double p[3], double out[3]) const
 {
     auto binding = Binding{};
     block(mode, query, p, binding);

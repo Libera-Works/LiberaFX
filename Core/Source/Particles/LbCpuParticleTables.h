@@ -3,6 +3,7 @@
 // two stages with their bindings and callbacks, the batch plans, and what a thread needs while it runs them. It is made
 // once for a group (its descriptor world, LbSpawnableHostInternal.h) and shared by the worlds of all instances; a System
 // holds only what differs between instances. Nothing here but `works` changes after System::buildTables.
+#include "../Fields/LbTagList.h"
 #include "LbCpuParticleBatchPlan.h"
 #include "liberafx/engine/Host/LbStatistics.h"
 #include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
@@ -268,7 +269,7 @@ struct SystemTables final {
     const System* owner = nullptr; // the system that counts these bytes
     ProgramTraits traits;
     // World Field (#82 W2): effective tags (effect + system).
-    std::vector<std::string> tags;
+    world_field::TagList tags;
     std::vector<std::uint32_t> fieldRows; // the rows that its World Field nodes read (world_field::kLbNoField: any row)
     // #92: the rows of the Draw Matrix, when connected; and those of the Emitter Matrix.
     bool hasDrawRows = false;

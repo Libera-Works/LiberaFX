@@ -16,17 +16,9 @@
 
 namespace liberafx::world_field
 {
-bool tagMatches(const std::string &tag, const std::string &query) noexcept
+bool queryMatches(QueryMode mode, const TagList &query, const TagList &tags) noexcept
 {
-    if (tag.size() == query.size()) return tag == query;
-    return tag.size() > query.size() && tag[query.size()] == '.' && tag.compare(0, query.size(), query) == 0;
-}
-
-bool queryMatches(QueryMode mode, const std::vector<std::string> &query, const std::vector<std::string> &tags) noexcept
-{
-    auto has = [&](const std::string &q) {
-        return std::any_of(tags.begin(), tags.end(), [&](const std::string &tag) { return tagMatches(tag, q); });
-    };
+    const auto has = [&](NameId tag) { return tags.under(tag); };
     switch (mode)
     {
     case QueryMode::Any: return std::any_of(query.begin(), query.end(), has);
@@ -157,7 +149,7 @@ SourceSet &Frame::nextSourceSlot()
     return sources_[sourceCount_++];
 }
 
-void Frame::addSource(EffectId instance, std::uintptr_t system, const std::vector<std::string> &tags,
+void Frame::addSource(EffectId instance, std::uintptr_t system, const TagList &tags,
                       std::vector<double> &&worldPoints, std::vector<std::uint64_t> &&ids, bool *collected,
                       std::vector<std::uint32_t> &&colors)
 {
@@ -172,7 +164,7 @@ void Frame::addSource(EffectId instance, std::uintptr_t system, const std::vecto
     source.colors = std::move(colors);
 }
 
-void Frame::addSourceCopy(EffectId instance, std::uintptr_t system, const std::vector<std::string> &tags,
+void Frame::addSourceCopy(EffectId instance, std::uintptr_t system, const TagList &tags,
                           const std::vector<double> &worldPoints, const std::vector<std::uint64_t> &ids,
                           const std::vector<std::uint32_t> &colors, bool *collected)
 {
@@ -193,7 +185,7 @@ void Frame::addSourceCopy(EffectId instance, std::uintptr_t system, const std::v
     }
 }
 
-SourceSet &Frame::beginSource(EffectId instance, std::uintptr_t system, const std::vector<std::string> &tags,
+SourceSet &Frame::beginSource(EffectId instance, std::uintptr_t system, const TagList &tags,
                               bool *collected)
 {
     auto &source = nextSourceSlot();
@@ -302,7 +294,7 @@ void Frame::addAttractor(EffectId instance, const Definition &definition, const 
     physics_.push_back(event);
 }
 
-void Frame::addExternal(const std::vector<std::string> &tags, const External &shape)
+void Frame::addExternal(const TagList &tags, const External &shape)
 {
     externals_.push_back(shape);
     externals_.back().tags = &tags;
@@ -487,7 +479,7 @@ static bool collects(const Definition &definition, const SourceSet &source, Effe
 {
     if (definition.excludeSelf && source.instance == instance) return false;
     if (definition.selfOnly && source.instance != instance) return false;
-    if (!definition.selfOnly && detail::internalOnly(*source.tags)) return false;
+    if (!definition.selfOnly && source.tags->internalOnly()) return false;
     if (!queryMatches(definition.mode, definition.queryTags, *source.tags)) return false;
     if (source.collected) *source.collected = true;
     return true;
@@ -900,7 +892,7 @@ void Frame::settle(LingerGrid *grid, double dt)
             attractor.tooLargeToLinger->push_back(attractor.row);
 }
 
-Sample Frame::query(QueryMode mode, const std::vector<std::string> &tags, Combine combine, const double worldPosition[3]) const
+Sample Frame::query(QueryMode mode, const TagList &tags, Combine combine, const double worldPosition[3]) const
 {
     auto matched = std::vector<Attractor>{};
     for (const auto &attractor : attractors_)

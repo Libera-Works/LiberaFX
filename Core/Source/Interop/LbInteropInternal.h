@@ -1,6 +1,7 @@
 #pragma once
 
 #include "liberafx/engine/Host/LbEffectPlan.h"
+#include "liberafx/engine/Math/LbSharedName.h"
 #include "liberafx/LiberaFX.h"
 #include "liberafx/engine/Live/LbSpawnableDebugJob.h"
 #if defined(_WIN32)
@@ -231,4 +232,17 @@ auto guardedSpawnable(LiberaSpawnableHostHandle handle, Function function,
   });
 }
 
+// #593: the numbers of shared names that a call gives.
+struct NameNumbers final
+{
+    std::array<liberafx::NameId, 64> ids;
+    std::size_t count = 0;
+    auto read(const uint64_t* numbers, uint32_t size) noexcept -> bool
+    {
+        if (size > ids.size() || (size && !numbers)) return false;
+        for (count = 0; count < size; ++count) ids[count] = liberafx::NameId::of(numbers[count]);
+        return true;
+    }
+    auto names() const noexcept -> liberafx::SharedNames { return {ids.data(), count}; }
+};
 } // namespace liberafx::interop_detail

@@ -156,7 +156,7 @@ float asFloat(std::uint32_t u)
     return f;
 }
 
-const std::vector<std::string> kTags{"_libera.derived.d0"};
+const wf::TagList kTags{"_libera.derived.d0"};
 
 wf::Definition ribbon(bool velocity)
 {

@@ -330,6 +330,12 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_apply_ga
    effect, is the same for every effect, engine and run, and stays right when a package is loaded again. Not for a file: a
    later version may calculate it in another way. name: UTF-8 of length bytes without a NUL; 0 for no text ("no name"). */
 LIBERA_INTEROP_API uint64_t LIBERA_INTEROP_CALL libera_name_id(const char* name, uint64_t length);
+/* The number of a name that effects and the game share: a World Field tag, a Point Set or one of its attributes, a slot, a
+   Render View. The same number as libera_name_id, and the name is registered: when another text already has the number, this
+   one is refused. It gets 0, so it connects to nothing, and the messages of the hosts
+   (libera_spawnable_host_point_set_message) tell both once. Any thread. It takes a lock: once for each name, or when it
+   changed, not in every frame. The library keeps the text until it is unloaded. */
+LIBERA_INTEROP_API uint64_t LIBERA_INTEROP_CALL libera_shared_name(const char* name, uint64_t length);
 /* The calls above by number. Each does what the one by name does, which makes the number and calls this one. 0 or a number
    that the effect has no port for: as an unknown name (LIBERA_NODE_NOT_FOUND; the Stop kills). */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_game_property_by_id(

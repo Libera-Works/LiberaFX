@@ -48,5 +48,22 @@ A game that calls an effect in every frame gets the number of the name once, and
 - **Godot:** `LiberaFxEffect.name_id("Speed")` gives an `int`, and the methods that take it end in `_id`, because GDScript has no overloads.
   A log message can show only the number.
 
-Not built yet: numbers for names that several effects share (Point Sets, slots of bones, targets, tags). They need their own rule for two names
-with one number.
+## Names that several effects share
+
+The tags of World Fields are given by effects, by components and by the game. They meet only while the game runs, so the converter cannot
+refuse two of them with one number. `sharedName(text)` (`LbSharedName.h`, C: `libera_shared_name`) registers such a name:
+
+- **The number is always the hash.** The list behind it only checks; it never gives out a number. So a number that a game calculates itself is
+  right, and it does not matter who registers first, or whether two modules have a list each.
+- **The second text with a number is refused.** It gets 0, "no name", and connects to nothing, like an empty name. The log tells both texts once,
+  through the messages of any effect that plays. To give it another number would depend on the order, and the game's own number would still reach the
+  first name.
+- **It takes a lock.** Register a name when it is loaded or changed, and keep the number for the frames. The list keeps each text until the
+  library is unloaded, as an engine's own type for names does. So do not make names without end, such as one with a number in it for every
+  instance.
+
+| Names | What has numbers |
+| --- | --- |
+| Tags of World Fields | `TagList` holds the number of each tag and of the tags that it lies under (`Wind.Gust` is also `Wind`), so a match is a search for a number. A shape, a query, GPU points and a fluid can be given by the numbers of their tags; while these stay the same, nothing is registered again. |
+
+Not built yet: Point Sets, slots of bones and Render Views.

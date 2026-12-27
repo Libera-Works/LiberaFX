@@ -85,6 +85,7 @@ add_library(liberafx_runtime STATIC
     Source/Math/LbTypedMath.cpp
     Source/Math/LbTypedRotation.cpp
     Source/Vm/LbVmReference.cpp
+    Source/Math/LbSharedName.cpp
     Source/Math/LbMathDeterminism.cpp
     Source/Math/LbCoordinateBasis.cpp
     Source/Fields/LbField.cpp

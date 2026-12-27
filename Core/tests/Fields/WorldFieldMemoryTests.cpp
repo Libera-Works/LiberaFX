@@ -12,7 +12,7 @@ namespace wf = liberafx::world_field;
 
 namespace {
 
-const std::vector<std::string> kTags{"Libera.Debris"};
+const wf::TagList kTags{"Libera.Debris"};
 
 wf::Definition field()
 {
@@ -190,7 +190,7 @@ void collected()
 {
     auto f = wf::Frame{};
     bool gpu = true, other = true;
-    const std::vector<std::string> otherTags{"Libera.Other"};
+    const wf::TagList otherTags{"Libera.Other"};
     f.addSource(2, 1, kTags, {1, 0, 0}, {7}, &gpu);
     f.addSource(2, 2, otherTags, {}, {}, &other);
     gpu = other = false;

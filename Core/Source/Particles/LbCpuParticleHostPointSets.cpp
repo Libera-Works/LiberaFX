@@ -24,7 +24,7 @@ std::vector<std::string> SpawnableHost::pointSetMeshIdentities() const
 
 bool SpawnableHost::nextPointSetMessage(std::string& text, std::size_t most)
 {
-    return impl_->pointSetMessages.next(text, most);
+    return nextNameClash(text, most) || impl_->pointSetMessages.next(text, most);
 }
 
 std::vector<std::string> SpawnableHost::pointSetTextureIdentities() const

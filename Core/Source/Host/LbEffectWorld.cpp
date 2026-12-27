@@ -47,7 +47,7 @@ struct EffectWorld::Impl final
     // W7a: shapes the engine registered, in world space (canonical).
     struct ExternalEntry final
     {
-        std::vector<std::string> tags;
+        world_field::TagList tags;
         std::vector<std::uintptr_t> ignored; // #100: effect instances (host addresses) that never see it
         world_field::External shape;
     };
@@ -517,17 +517,24 @@ namespace liberafx
 {
 namespace effect_world_detail
 {
-bool readTags(const char *const *tags, std::size_t count, std::vector<std::string> &out)
+// The numbers of the tags of a call by text.
+struct TagNumbers final
 {
-    if (count > 64 || (count && !tags)) return false;
-    out.clear();
-    for (std::size_t i = 0; i < count; ++i)
+    std::array<NameId, 64> ids;
+    std::size_t count = 0;
+    bool read(const char *const *tags, std::size_t size) noexcept
     {
-        if (!tags[i] || !*tags[i]) return false;
-        out.emplace_back(tags[i]);
+        if (size > ids.size() || (size && !tags)) return false;
+        for (count = 0; count < size; ++count)
+        {
+            if (!tags[count] || !*tags[count]) return false;
+            ids[count] = sharedName(tags[count]);
+        }
+        return true;
     }
-    return true;
-}
+    SharedNames names() const noexcept { return {ids.data(), count}; }
+};
+bool validTags(SharedNames tags) noexcept { return tags.count <= 64 && (!tags.count || tags.data); }
 bool toCanonical(const CoordinateBasis &basis, SpatialValueKind kind, const double in[3], double out[3]) noexcept
 {
     return convertCoordinates(basis, kind, false, in, 3, out) == Result::Ok && std::isfinite(out[0]) && std::isfinite(out[1]) &&
@@ -591,11 +598,22 @@ Result EffectWorld::setSceneDepth(const SceneDepthImage &image, const Coordinate
 Result EffectWorld::setExternalShape(std::uint64_t id, const char *const *tags, std::size_t tagCount, const ExternalFieldShape &shape,
                                      const CoordinateBasis &basis) noexcept
 {
+    auto numbers = TagNumbers{};
+    if (!numbers.read(tags, tagCount)) return Result::InvalidArgument;
+    return setExternalShape(id, numbers.names(), shape, basis);
+}
+
+Result EffectWorld::setExternalShape(std::uint64_t id, SharedNames tags, const ExternalFieldShape &shape,
+                                     const CoordinateBasis &basis) noexcept
+{
     try
     {
         if (!validCoordinateBasis(basis) || shape.type > 2) return Result::InvalidArgument;
         auto entry = Impl::ExternalEntry{};
-        if (!readTags(tags, tagCount, entry.tags)) return Result::InvalidArgument;
+        if (!validTags(tags)) return Result::InvalidArgument;
+        const auto known = impl_->externals.find(id);
+        const auto sameTags = known != impl_->externals.end() && known->second.tags.same(tags);
+        if (!sameTags && !entry.tags.set(tags)) return Result::InvalidArgument;
         auto &out = entry.shape;
         out.type = static_cast<world_field::ExternalType>(shape.type);
         if (!toCanonical(basis, SpatialValueKind::Position, shape.center, out.center.data()) ||
@@ -628,6 +646,7 @@ Result EffectWorld::setExternalShape(std::uint64_t id, const char *const *tags, 
         }
         // std::map nodes keep their address, so the shape can point at its entry's ignored list.
         auto &stored = impl_->externals[id];
+        if (sameTags) entry.tags = std::move(stored.tags);
         stored = std::move(entry);
         stored.shape.ignored = &stored.ignored;
         return Result::Ok;
@@ -670,14 +689,23 @@ Result EffectWorld::queryFields(const char *const *tags, std::size_t tagCount, s
                                 const double position[3], const CoordinateBasis &basis, FieldQueryResult &out) const noexcept
 {
     out = {};
+    auto numbers = TagNumbers{};
+    if (!numbers.read(tags, tagCount)) return Result::InvalidArgument;
+    return queryFields(numbers.names(), mode, combine, position, basis, out);
+}
+
+Result EffectWorld::queryFields(SharedNames tags, std::uint8_t mode, std::uint8_t combine, const double position[3],
+                                const CoordinateBasis &basis, FieldQueryResult &out) const noexcept
+{
+    out = {};
     try
     {
-        auto query = std::vector<std::string>{};
         double p[3];
-        if (!position || mode > 2 || combine > 2 || !validCoordinateBasis(basis) || !readTags(tags, tagCount, query) ||
+        if (!position || mode > 2 || combine > 2 || !validCoordinateBasis(basis) || !validTags(tags) ||
             !toCanonical(basis, SpatialValueKind::Position, position, p))
             return Result::InvalidArgument;
         for (auto axis = 0; axis < 3; ++axis) p[axis] -= impl_->fieldOrigin[axis];
+        const auto query = world_field::TagList::query(tags);
         auto sample = impl_->fieldFrame.query(static_cast<world_field::QueryMode>(mode), query,
                                               static_cast<world_field::Combine>(combine), p);
         for (auto axis = 0; axis < 3; ++axis) sample.nearest[axis] += impl_->fieldOrigin[axis];

@@ -17,6 +17,7 @@
 #include "liberafx/engine/Host/LbJobScheduler.h"
 #include "liberafx/engine/Host/LbThreads.h"
 #include "liberafx/engine/Math/LbNameId.h"
+#include "liberafx/engine/Math/LbSharedName.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -317,6 +318,9 @@ public:
     // advance captures them like a tagged CPU system. tagCount == 0 removes the source.
     Result setGpuFieldSource(std::uint32_t source, const char* const* tags, std::size_t tagCount,
         const double* points, const std::uint64_t* ids, std::size_t count);
+    // #593: the same with the numbers of the tags (sharedName), for a call of every frame. InvalidArgument for a number that
+    // no text was registered for.
+    Result setGpuFieldSource(std::uint32_t source, SharedNames tags, const double* points, const std::uint64_t* ids, std::size_t count);
     // Whether a Collect Libera Particles Field took GPU source `source` in the last advance.
     // Engines reduce and read back only while this is true (and once to find out).
     [[nodiscard]] bool gpuFieldSourceCollected(std::uint32_t source) const noexcept;
@@ -332,6 +336,9 @@ public:
     Result setFluidFieldSource(std::uint32_t source, const char* const* tags, std::size_t tagCount,
         const double* domainToEffect, const double* boxMin, const double* boxSize, const std::uint32_t* dims,
         const float* cells);
+    // #593: with the numbers of the tags, as above.
+    Result setFluidFieldSource(std::uint32_t source, SharedNames tags, const double* domainToEffect, const double* boxMin,
+        const double* boxSize, const std::uint32_t* dims, const float* cells);
     // Who read fluid source `source` through a Collect Libera Fluids Field in the last advance: gpu::kLbFluidReadByCpu and
     // kLbFluidReadByGpu (LbFluidField.h), 0 for nobody. Engines reduce it only while somebody does, and read it back only
     // for the CPU.

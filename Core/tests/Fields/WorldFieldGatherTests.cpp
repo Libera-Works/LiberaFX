@@ -111,7 +111,7 @@ void gridHelpers()
 // Points at x = -1 moving +x at 3 m/s and x = +1 moving -x at 1 m/s, in the CPU source with the Field's tag.
 void addSources(wf::Frame &frame, std::uintptr_t instance, bool *collected)
 {
-    static const std::vector<std::string> tags = {kTag};
+    static const wf::TagList tags = {kTag};
     auto points = std::vector<double>{}, values = std::vector<double>{};
     auto ids = std::vector<std::uint64_t>{};
     for (auto i = 0; i < 40; ++i)
@@ -149,7 +149,7 @@ void cpuVelocity()
 void cpuDensityPushesAway()
 {
     auto frame = wf::Frame{};
-    static const std::vector<std::string> tags = {kTag};
+    static const wf::TagList tags = {kTag};
     auto points = std::vector<double>{};
     auto ids = std::vector<std::uint64_t>{};
     for (auto i = 0; i < 50; ++i) { points.insert(points.end(), {0.0, 0.0, 0.0}); ids.push_back(i + 1); }
@@ -167,7 +167,7 @@ void cpuDensityPushesAway()
 void limitAndCache()
 {
     auto frame = wf::Frame{};
-    static const std::vector<std::string> tags = {kTag};
+    static const wf::TagList tags = {kTag};
     auto points = std::vector<double>{};
     auto ids = std::vector<std::uint64_t>{};
     for (std::uint64_t i = 0; i < pf::kLbMaxParticles + 10; ++i) { points.insert(points.end(), {0.0, 0.0, 0.0}); ids.push_back(i); }

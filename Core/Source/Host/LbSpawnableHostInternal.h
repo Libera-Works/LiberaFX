@@ -727,7 +727,7 @@ struct SpawnableHost::Impl final {
   // GPU and hands the representative points (effect space) back a few frames late.
   struct GpuFieldSource {
     std::uint32_t source = 0;
-    std::vector<std::string> tags;
+    world_field::TagList tags;
     std::vector<double> points;
     std::vector<std::uint64_t> ids;
     std::array<double, 16> drawMatrix{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}; // simulation -> effect world

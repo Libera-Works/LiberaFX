@@ -18,8 +18,8 @@ namespace wf = liberafx::world_field;
 namespace {
 auto gAllocations = std::size_t{};
 
-const auto kTags = std::vector<std::string>{"Libera.Debris"};
-const auto kWind = std::vector<std::string>{"Libera.Wind"};
+const auto kTags = wf::TagList{"Libera.Debris"};
+const auto kWind = wf::TagList{"Libera.Wind"};
 
 struct Sources final
 {

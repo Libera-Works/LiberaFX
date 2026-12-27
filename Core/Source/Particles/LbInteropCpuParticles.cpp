@@ -640,6 +640,18 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_gpu_field_source(
             reinterpret_cast<const std::uint64_t*>(ids), count));
     });
 }
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_gpu_field_source_by_id(
+    LiberaSpawnableHostHandle host, uint32_t source, const uint64_t* tags, uint32_t tagCount,
+    const double* points, const uint64_t* ids, uint32_t count)
+{
+    auto numbers = NameNumbers{};
+    if (!numbers.read(tags, tagCount)) return LIBERA_INVALID_ARGUMENT;
+    return guardedSpawnable(host, [&]() -> LiberaResult
+    {
+        return toLiberaResult(findSpawnableHost(host)->setGpuFieldSource(source, numbers.names(), points,
+            reinterpret_cast<const std::uint64_t*>(ids), count));
+    });
+}
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_gpu_field_source_collected(
     LiberaSpawnableHostHandle host, uint32_t source, uint32_t* collected)
 {
@@ -659,6 +671,19 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_fluid_field_source(
     return guardedSpawnable(host, [&]() -> LiberaResult
     {
         return toLiberaResult(findSpawnableHost(host)->setFluidFieldSource(source, tags, tagCount, domainToEffect,
+            boxMin, boxSize, dims, cells));
+    });
+}
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_fluid_field_source_by_id(
+    LiberaSpawnableHostHandle host, uint32_t source, const uint64_t* tags, uint32_t tagCount,
+    const double* domainToEffect, const double* boxMin, const double* boxSize, const uint32_t* dims,
+    const float* cells)
+{
+    auto numbers = NameNumbers{};
+    if (!numbers.read(tags, tagCount)) return LIBERA_INVALID_ARGUMENT;
+    return guardedSpawnable(host, [&]() -> LiberaResult
+    {
+        return toLiberaResult(findSpawnableHost(host)->setFluidFieldSource(source, numbers.names(), domainToEffect,
             boxMin, boxSize, dims, cells));
     });
 }

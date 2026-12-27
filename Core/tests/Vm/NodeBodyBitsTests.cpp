@@ -90,7 +90,7 @@ struct Scene final
 {
     std::vector<std::string> names;
     std::vector<wf::Definition> definitions;
-    std::vector<std::string> tags{"a"};
+    wf::TagList tags{"a"};
     std::vector<wf::Memory> memory;
     wf::Frame frame;
     const wf::View *view = nullptr;

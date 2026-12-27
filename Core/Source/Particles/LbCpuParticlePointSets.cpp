@@ -58,7 +58,7 @@ auto readTopology(const std::uint8_t*& cursor, std::size_t& left, LiberaRibbonTo
 }
 
 // World Field tags (the CPU package's tag rule): u32 count <= 64, then u32-length names of [A-Za-z0-9_.].
-auto readTags(const std::uint8_t*& cursor, std::size_t& left, std::vector<std::string>& tags) -> bool {
+auto readTags(const std::uint8_t*& cursor, std::size_t& left, world_field::TagList& tags) -> bool {
     auto count = std::uint32_t{};
     if (!readU32(cursor, left, count) || count > 64) return false;
     for (auto index = 0u; index < count; ++index) {
@@ -68,7 +68,7 @@ auto readTags(const std::uint8_t*& cursor, std::size_t& left, std::vector<std::s
             const auto c = cursor[i];
             if (!((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '.')) return false;
         }
-        tags.emplace_back(reinterpret_cast<const char*>(cursor), length);
+        tags.add({reinterpret_cast<const char*>(cursor), length});
         cursor += length;
         left -= length;
     }

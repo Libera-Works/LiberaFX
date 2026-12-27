@@ -307,6 +307,10 @@ uint64_t LIBERA_INTEROP_CALL libera_name_id(const char *name, uint64_t length) {
   return name ? liberafx::NameId(std::string_view(name, static_cast<std::size_t>(length))).value : 0;
 }
 
+uint64_t LIBERA_INTEROP_CALL libera_shared_name(const char *name, uint64_t length) {
+  return name ? liberafx::sharedName(std::string_view(name, static_cast<std::size_t>(length))).value : 0;
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fire_game_signal_by_id(
     LiberaSpawnableHostHandle host, uint64_t nameId) {
   return guardedSpawnable(

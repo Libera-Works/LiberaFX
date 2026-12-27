@@ -138,25 +138,47 @@ void SpawnableHost::captureWorldFields(world_field::Frame &frame, bool keepColle
   }
 }
 
+namespace spawnable_host_api_detail {
+// The numbers of the tags of a call by text.
+struct TagNumbers final {
+  std::array<NameId, 64> ids;
+  std::size_t count = 0;
+  bool read(const char *const *tags, std::size_t size) noexcept {
+    if (size > ids.size() || (size && !tags)) return false;
+    for (count = 0; count < size; ++count) {
+      if (!tags[count]) return false;
+      ids[count] = sharedName(tags[count]);
+    }
+    return true;
+  }
+  SharedNames names() const noexcept { return {ids.data(), count}; }
+};
+} // namespace spawnable_host_api_detail
+
 auto SpawnableHost::setFluidFieldSource(std::uint32_t source, const char *const *tags, std::size_t tagCount,
+                                        const double *domainToEffect, const double *boxMin, const double *boxSize,
+                                        const std::uint32_t *dims, const float *cells) -> Result {
+  auto numbers = spawnable_host_api_detail::TagNumbers{};
+  if (!numbers.read(tags, tagCount)) return Result::InvalidArgument;
+  return setFluidFieldSource(source, numbers.names(), domainToEffect, boxMin, boxSize, dims, cells);
+}
+
+auto SpawnableHost::setFluidFieldSource(std::uint32_t source, SharedNames tags,
                                         const double *domainToEffect, const double *boxMin, const double *boxSize,
                                         const std::uint32_t *dims, const float *cells) -> Result {
   auto &host = *impl_;
   if (host.operationActive) return Result::Busy;
   auto found = std::find_if(host.fluidFieldSources.begin(), host.fluidFieldSources.end(),
                             [&](const auto &item) { return item->source == source; });
-  if (tagCount == 0) {
+  if (tags.count == 0) {
     if (found != host.fluidFieldSources.end()) host.fluidFieldSources.erase(found);
     return Result::Ok;
   }
-  if (!tags || tagCount > 64 || !domainToEffect || !boxMin || !boxSize || !dims) return Result::InvalidArgument;
+  if (!tags.data || tags.count > 64 || !domainToEffect || !boxMin || !boxSize || !dims) return Result::InvalidArgument;
   try {
     auto fluid = std::make_shared<world_field::Fluid>();
-    for (std::size_t i = 0; i < tagCount; ++i) {
-      if (!tags[i]) return Result::InvalidArgument;
-      fluid->tags.emplace_back(tags[i]);
-    }
-    std::sort(fluid->tags.begin(), fluid->tags.end());
+    if (found != host.fluidFieldSources.end()) fluid->tags = (*found)->fluid->tags;
+    if (!fluid->tags.set(tags)) return Result::InvalidArgument;
     auto matrix = world_field::Matrix{};
     std::copy(domainToEffect, domainToEffect + 16, matrix.begin());
     if (!world_field::detail::makeFluid(matrix, boxMin, boxSize, dims, cells, *fluid)) return Result::InvalidArgument;
@@ -203,30 +225,34 @@ auto SpawnableHost::setFluidGrid(std::uint32_t source, const std::uint32_t *dims
 
 auto SpawnableHost::setGpuFieldSource(std::uint32_t source, const char *const *tags, std::size_t tagCount,
                                       const double *points, const std::uint64_t *ids, std::size_t count) -> Result {
+  auto numbers = spawnable_host_api_detail::TagNumbers{};
+  if (!numbers.read(tags, tagCount)) return Result::InvalidArgument;
+  return setGpuFieldSource(source, numbers.names(), points, ids, count);
+}
+
+auto SpawnableHost::setGpuFieldSource(std::uint32_t source, SharedNames tags, const double *points,
+                                      const std::uint64_t *ids, std::size_t count) -> Result {
   auto &host = *impl_;
   if (host.operationActive) return Result::Busy;
-  if ((tagCount && !tags) || (count && (!points || !ids)) || tagCount > 64 || count > (1u << 20)) return Result::InvalidArgument;
+  if ((tags.count && !tags.data) || (count && (!points || !ids)) || tags.count > 64 || count > (1u << 20)) return Result::InvalidArgument;
   for (std::size_t i = 0; i < count * 3; ++i)
     if (!std::isfinite(points[i])) return Result::InvalidArgument;
   auto found = std::find_if(host.gpuFieldSources.begin(), host.gpuFieldSources.end(),
                             [&](const auto &item) { return item->source == source; });
-  if (tagCount == 0) {
+  if (tags.count == 0) {
     if (found != host.gpuFieldSources.end()) host.gpuFieldSources.erase(found);
     return Result::Ok;
   }
   try {
+    auto list = world_field::TagList{};
+    if ((found == host.gpuFieldSources.end() || !(*found)->tags.same(tags)) && !list.set(tags)) return Result::InvalidArgument;
     if (found == host.gpuFieldSources.end()) {
       host.gpuFieldSources.push_back(std::make_unique<Impl::GpuFieldSource>());
       found = std::prev(host.gpuFieldSources.end());
       (*found)->source = source;
     }
     auto &entry = **found;
-    entry.tags.clear();
-    for (std::size_t i = 0; i < tagCount; ++i) {
-      if (!tags[i]) return Result::InvalidArgument;
-      entry.tags.emplace_back(tags[i]);
-    }
-    std::sort(entry.tags.begin(), entry.tags.end());
+    if (!list.empty()) entry.tags = std::move(list);
     entry.points.assign(points, points + count * 3);
     entry.ids.assign(ids, ids + count);
   } catch (const std::bad_alloc &) {

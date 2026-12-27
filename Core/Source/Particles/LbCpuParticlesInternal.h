@@ -410,7 +410,7 @@ struct PointSetSource final {
     std::string meshIdentity;
     std::uint64_t meshRevision = ~std::uint64_t{};
     // Tagged sets publish their points into the World Field (effect world, ids = index + 1).
-    std::vector<std::string> tags;
+    world_field::TagList tags;
     // Point Set Weight: every rebuilt set is weighted (engine meshes through a copy of the shared mesh).
     bool weighted = false;
     point_set::Weighting weighting;

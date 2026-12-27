@@ -1,4 +1,5 @@
 #pragma once
+#include "liberafx/engine/Host/LbMessageQueue.h"
 #include "liberafx/engine/PointSets/LbBonePoints.h"
 #include "liberafx/engine/PointSets/LbSharedPointSets.h"
 #include "liberafx/engine/Math/LbSeeds.h"
@@ -49,28 +50,7 @@ struct PointSetMeshes final {
 };
 // What the Point Sets of a host tell its author (#192), each text once a build; and its Fields that are too large to linger,
 // each once. Worlds add from any thread.
-class PointSetMessages final {
-public:
-    void add(std::string text) {
-        const auto lock = std::lock_guard(mutex_);
-        waiting_.push_back(std::move(text));
-        any_.store(true, std::memory_order_release);
-    }
-    // The next text; false when there is none. It stays when it is longer than `most`.
-    auto next(std::string& text, std::size_t most = std::numeric_limits<std::size_t>::max()) -> bool {
-        if (!any_.load(std::memory_order_acquire)) return false;
-        const auto lock = std::lock_guard(mutex_);
-        if (waiting_.empty()) return false;
-        text = waiting_.front();
-        if (text.size() <= most) waiting_.erase(waiting_.begin());
-        any_.store(!waiting_.empty(), std::memory_order_release);
-        return true;
-    }
-private:
-    std::mutex mutex_;
-    std::vector<std::string> waiting_;
-    std::atomic<bool> any_{false};
-};
+using PointSetMessages = MessageQueue;
 inline std::string pointSetCurveKey(const std::string& slot, std::uint32_t index)
 {
     return std::string("" "curve") + slot + "" + std::to_string(index);

@@ -116,11 +116,6 @@ bool makeFluid(const Matrix &domainToWorld, const double boxMin[3], const double
     return true;
 }
 
-bool internalOnly(const std::vector<std::string> &tags) noexcept
-{
-    return !tags.empty() && std::all_of(tags.begin(), tags.end(), [](const std::string &tag) { return tagMatches(tag, kLbInternalTag); });
-}
-
 void bindFluids(const Definition &definition, const std::vector<std::shared_ptr<const Fluid>> &fluids, EffectId instance,
                 const std::vector<std::uint64_t> *scopes, Binding &binding)
 {
@@ -132,7 +127,7 @@ void bindFluids(const Definition &definition, const std::vector<std::shared_ptr<
     for (const auto &fluid : fluids)
     {
         if (definition.excludeSelf && fluid->instance == instance) continue;
-        if (definition.selfOnly ? fluid->instance != instance || fluid->scope != scope : internalOnly(fluid->tags)) continue;
+        if (definition.selfOnly ? fluid->instance != instance || fluid->scope != scope : fluid->tags.internalOnly()) continue;
         if (!queryMatches(definition.mode, definition.queryTags, fluid->tags)) continue;
         if (binding.fluids.size() >= limit)
         {

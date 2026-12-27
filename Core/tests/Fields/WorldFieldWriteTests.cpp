@@ -11,8 +11,8 @@ namespace wf = liberafx::world_field;
 
 namespace
 {
-const std::vector<std::string> kWind{"Libera.Wind"};
-const std::vector<std::string> kHand{"Libera.Hand"};
+const wf::TagList kWind{"Libera.Wind"};
+const wf::TagList kHand{"Libera.Hand"};
 
 bool near(double a, double b, double tolerance = 1e-9) { return std::abs(a - b) <= tolerance; }
 
@@ -33,7 +33,7 @@ wf::Definition publish()
     return definition;
 }
 
-wf::Definition reader(wf::Kind kind, const std::vector<std::string> &tags)
+wf::Definition reader(wf::Kind kind, const wf::TagList &tags)
 {
     auto definition = wf::Definition{};
     definition.kind = kind;
@@ -181,7 +181,7 @@ void externals()
     auto other = sphere;
     other.center = {-50, 0, 0};
     // The frame keeps a pointer to the tags (as EffectWorld does), so they must outlive it: not a temporary.
-    const auto rock = std::vector<std::string>{"Libera.Rock"};
+    const auto rock = wf::TagList{"Libera.Rock"};
     frame.addExternal(rock, other);
     auto definitions = std::vector<wf::Definition>{reader(wf::Kind::CollectExternal, kHand)};
     auto world = wf::kLbIdentity;
@@ -314,7 +314,7 @@ void linger()
     s = frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, at);
     LIBERAFX_CHECK(s.force[0] > 0.3 && s.force[0] < first * 0.5); // half a second later: faded (e^-1) and spread out
     // Other tags do not feel it; readers see it in their binding (and the GPU block).
-    LIBERAFX_CHECK(frame.query(wf::QueryMode::Any, std::vector<std::string>{"Libera.Fire"}, wf::Combine::Add, at).force[0] == 0);
+    LIBERAFX_CHECK(frame.query(wf::QueryMode::Any, wf::TagList{"Libera.Fire"}, wf::Combine::Add, at).force[0] == 0);
     auto definitions = std::vector<wf::Definition>{reader(wf::Kind::CollectFields, kWind)};
     const auto *view = frame.bind(&frame, 1, definitions, wf::kLbIdentity);
     const auto read = wf::sample(*view, 0, at);

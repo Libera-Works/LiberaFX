@@ -17,8 +17,8 @@ namespace wf = liberafx::world_field;
 
 namespace
 {
-const auto kWind = std::vector<std::string>{"Libera.Wind"};
-const auto kFire = std::vector<std::string>{"Libera.Fire"};
+const auto kWind = wf::TagList{"Libera.Wind"};
+const auto kFire = wf::TagList{"Libera.Fire"};
 
 bool sameBits(const std::vector<float> &a, const std::vector<float> &b)
 {
@@ -87,11 +87,11 @@ struct PlainWind final
     }
 
     // The block a reader of these tag sets gets, in the layout of LingerGrid::block.
-    void compare(const wf::LingerGrid &grid, const std::vector<std::string> &query, const std::vector<int> &tags) const
+    void compare(const wf::LingerGrid &grid, const wf::TagList &query, const std::vector<int> &tags) const
     {
         for (const auto x : {-1000.0, -12.5, 0.0, 9.25, 1000.0}) compare(grid, query, tags, x);
     }
-    void compare(const wf::LingerGrid &grid, const std::vector<std::string> &query, const std::vector<int> &tags, double at) const
+    void compare(const wf::LingerGrid &grid, const wf::TagList &query, const std::vector<int> &tags, double at) const
     {
         auto binding = wf::Binding{};
         const double reader[3] = {at, 0, 0};
@@ -261,7 +261,7 @@ void windAroundTheReader()
 void windOfAnotherGrid()
 {
     constexpr auto dt = 1.0 / 60;
-    const auto blown = [&](const std::vector<std::string> &tags, double x) {
+    const auto blown = [&](const wf::TagList &tags, double x) {
         auto blast = wf::Definition{};
         blast.kind = wf::Kind::PublishAttractor;
         blast.publishTags = tags;

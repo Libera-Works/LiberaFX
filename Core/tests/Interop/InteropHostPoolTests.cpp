@@ -222,7 +222,12 @@ void reuseFixtures(const std::string& root)
         const char* tags[]={"Ki.Spark"};
         const double points[]={0.5,0,0, -0.5,0.25,0};
         const std::uint64_t ids[]={1,2};
-        check(libera_spawnable_host_set_gpu_field_source(host,7,tags,1,points,ids,2));
+        // #593: by text and by number it is the same source; the later call counts.
+        const std::uint64_t numbers[]={libera_shared_name(tags[0],std::strlen(tags[0]))};
+        check(libera_spawnable_host_set_gpu_field_source(host,7,tags,1,points,ids,1));
+        check(libera_spawnable_host_set_gpu_field_source_by_id(host,7,numbers,1,points,ids,2));
+        const std::uint64_t unknown[]={libera_name_id("Nobody.Registered.This",22)};
+        require(libera_spawnable_host_set_gpu_field_source_by_id(host,7,unknown,1,points,ids,2)==LIBERA_INVALID_ARGUMENT,"A number without a name is a tag.");
         const double drawMatrix[16]={1,0,0,0.5, 0,1,0,0, 0,0,1,0, 0,0,0,1};
         check(libera_spawnable_host_set_gpu_field_source_draw_matrix(host,7,drawMatrix));
         check(libera_spawnable_host_set_owner_matrix(host,ownerMatrix));
@@ -235,7 +240,9 @@ void reuseFixtures(const std::string& root)
         auto cells=std::vector<float>(8*4);
         for (auto cell=0u;cell<8;++cell) { cells[cell*4]=3; cells[cell*4+1]=1; cells[cell*4+3]=liberafx::gpu::packFluidCell({1,0}); }
         const double domainToEffect[16]={1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
-        check(libera_spawnable_host_set_fluid_field_source(host,8,tags,1,domainToEffect,box,size,dims,cells.data()));
+        const std::uint64_t numbers[]={libera_shared_name(tags[0],std::strlen(tags[0]))};
+        check(libera_spawnable_host_set_fluid_field_source(host,8,tags,1,domainToEffect,box,size,dims,nullptr));
+        check(libera_spawnable_host_set_fluid_field_source_by_id(host,8,numbers,1,domainToEffect,box,size,dims,cells.data()));
         check(libera_spawnable_host_set_owner_matrix(host,ownerMatrix));
     });
     // Post process values: the previous user's Owner Matrix must not move the distance falloff.

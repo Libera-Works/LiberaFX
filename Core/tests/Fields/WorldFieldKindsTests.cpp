@@ -249,8 +249,8 @@ void simulations()
 
 void selfOnlySources()
 {
-    static const std::vector<std::string> hidden{"_libera.derived.Lines"};
-    static const std::vector<std::string> query{"Libera.Other"};
+    static const wf::TagList hidden{"_libera.derived.Lines"};
+    static const wf::TagList query{"Libera.Other"};
     auto frame = wf::Frame{};
     frame.addSource(1, 10, hidden, {0, 0, 0, 1, 0, 0}, {1, 2});
     auto self = wf::Definition{};

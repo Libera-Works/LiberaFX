@@ -1,4 +1,5 @@
 #pragma once
+#include "LbTagList.h"
 #include "liberafx/engine/Host/LbKeptLists.h"
 #include "../Collision/LbSceneDepthCollide.h"
 #include "liberafx/engine/Fields/LbField.h"
@@ -116,10 +117,6 @@ enum class CompositeBy : std::uint8_t
 };
 
 inline constexpr std::uint32_t kLbNoField = 0xffffffffu;
-// Tags under this one belong to Derived Fields (their hidden Point Sets and particle systems): only a
-// selfOnly Collect Libera Particles of the same instance reads such a source. Authors cannot type it.
-inline const std::string kLbInternalTag{"_libera"};
-
 // One reading of a Composite Field: result = op(result, sample of b), at what weight answers (Blend) when
 // weight is a Field, else at blend. b and weight are never Composite (the compiler flattens chains through A).
 // Carry: blend is its seconds, and the bind sets phase, how far it is through them (0..1), and turn, how often it
@@ -224,7 +221,7 @@ struct Definition final
 {
     Kind kind = Kind::CollectParticles;
     QueryMode mode = QueryMode::Any;
-    std::vector<std::string> publishTags, queryTags;
+    TagList publishTags, queryTags;
     double radius = 1, strength = 1;
     bool excludeSelf = true;
     Shape shape = Shape::Points;
@@ -314,8 +311,7 @@ double timeScale(const Definition &definition, double time) noexcept;
 // Its reach at effect time `time`: radius + growth * (time - delay), never below 0.
 double reachAt(const Definition &definition, double time) noexcept;
 
-bool tagMatches(const std::string &tag, const std::string &query) noexcept;
-bool queryMatches(QueryMode mode, const std::vector<std::string> &query, const std::vector<std::string> &tags) noexcept;
+bool queryMatches(QueryMode mode, const TagList &query, const TagList &tags) noexcept;
 void transformPoint(const Matrix &matrix, const double in[3], double out[3]) noexcept;
 // left x right (affine, row 3 kept (0, 0, 0, 1)), in double.
 Matrix multiply(const Matrix &left, const Matrix &right) noexcept;
@@ -327,7 +323,7 @@ struct SourceSet final
 {
     EffectId instance;
     std::uintptr_t system = 0; // identifies the particle system within the instance
-    const std::vector<std::string> *tags = nullptr;
+    const TagList *tags = nullptr;
     std::vector<double> points;
     std::vector<std::uint64_t> ids; // one per point
     // #103 carried colour: RGBA8 (packColor) per point; empty means white.
@@ -358,7 +354,7 @@ inline constexpr std::uint32_t kLbNoFieldRow = 0xFFFFFFFFu;
 struct Attractor final
 {
     EffectId instance;
-    const std::vector<std::string> *tags = nullptr;
+    const TagList *tags = nullptr;
     std::array<double, 3> position{};
     double radius = 1, strength = 1;
     PublishShape shape = PublishShape::Sphere;
@@ -384,7 +380,7 @@ struct Attractor final
 struct Fluid final
 {
     EffectId instance;
-    std::vector<std::string> tags;
+    TagList tags;
     Matrix worldToGrid = kLbIdentity; // world position -> continuous grid coordinates (0..dims)
     std::array<std::int64_t, 3> dims{};
     std::vector<float> cells;
@@ -402,7 +398,7 @@ inline constexpr std::uint32_t kLbMaxFluidsPerField = 8;
 // shape; ignored lists the effect instances (host addresses) that never collect it.
 struct External final
 {
-    const std::vector<std::string> *tags = nullptr;
+    const TagList *tags = nullptr;
     const std::vector<std::uintptr_t> *ignored = nullptr;
     ExternalType type = ExternalType::Sphere;
     std::array<double, 3> center{}, extent{}, velocity{};
@@ -667,12 +663,12 @@ class LingerGrid final
     // Steers the cells within a published Field's reach toward its push within about
     // 0.1 s (at most kMaxDeposit cells per Field); a held cell does not fade, so a
     // steady Field leaves its push. False: the Field covers more cells than that and leaves nothing.
-    bool deposit(const Attractor &attractor, const std::vector<std::string> &tags, double dt);
+    bool deposit(const Attractor &attractor, const TagList &tags, double dt);
     // The summed lingering push of the cells whose tags match, as a dense block. When it cannot hold them all, it is cut out
     // around at, the world position of the reader.
-    void block(QueryMode mode, const std::vector<std::string> &query, const double at[3], Binding &binding) const;
+    void block(QueryMode mode, const TagList &query, const double at[3], Binding &binding) const;
     // Trilinear lookup of the matching cells' push at a world position.
-    void sample(QueryMode mode, const std::vector<std::string> &query, const double p[3], double out[3]) const;
+    void sample(QueryMode mode, const TagList &query, const double p[3], double out[3]) const;
     static constexpr std::size_t kMaxDeposit = 32768, kMaxBlock = 65536;
 
   private:
@@ -705,9 +701,9 @@ class LingerGrid final
     };
     Row &rowAt(const Key &key);
     void mergeAdded();
-    std::uint32_t intern(const std::vector<std::string> &tags);
+    std::uint32_t intern(const TagList &tags);
     double cell_ = 1;
-    std::vector<std::vector<std::string>> tagSets_;
+    std::vector<TagList> tagSets_;
     std::vector<Row> rows_, next_; // sorted by key; next_ is the step's output and deposit's merge buffer
     std::vector<Row> added_;       // rows a deposit makes, in key order
     std::vector<Share> shares_;
@@ -754,26 +750,26 @@ class Frame final
     // clear() keeps it.
     void setOrigin(const std::array<double, 3> &origin) noexcept { origin_ = origin; }
     const std::array<double, 3> &origin() const noexcept { return origin_; }
-    void addSource(EffectId instance, std::uintptr_t system, const std::vector<std::string> &tags,
+    void addSource(EffectId instance, std::uintptr_t system, const TagList &tags,
                    std::vector<double> &&worldPoints, std::vector<std::uint64_t> &&ids, bool *collected = nullptr,
                    std::vector<std::uint32_t> &&colors = {});
     // The same source, copied into storage recycled from earlier frames' sources (clear() keeps their buffers).
     // A caller that fills its own reserved scratch and passes it here does not allocate once the frame has held
     // as many sources and points before. colors: one per point, or empty for white.
-    void addSourceCopy(EffectId instance, std::uintptr_t system, const std::vector<std::string> &tags,
+    void addSourceCopy(EffectId instance, std::uintptr_t system, const TagList &tags,
                        const std::vector<double> &worldPoints, const std::vector<std::uint64_t> &ids,
                        const std::vector<std::uint32_t> &colors, bool *collected = nullptr);
     // #153: a source the caller fills in place: a recycled slot with empty points, ids and colours (their buffers
     // kept from earlier frames), so no per-world staging copy is needed. Fill colours one per point, or leave them
     // empty for white. The reference stays valid until the next source is added or the frame is cleared.
-    SourceSet &beginSource(EffectId instance, std::uintptr_t system, const std::vector<std::string> &tags,
+    SourceSet &beginSource(EffectId instance, std::uintptr_t system, const TagList &tags,
                            bool *collected = nullptr);
     // A published Field at effect time `time`; nothing when its time shape is over.
     // firstBurst: this is the frame a Burst with physics sends its one impulse. row: its row in the effect's Field table.
     void addAttractor(EffectId instance, const Definition &definition, const Matrix &world, double time = 0,
                       bool firstBurst = false, std::uint32_t row = kLbNoFieldRow, std::vector<std::uint32_t> *tooLargeToLinger = nullptr);
     // Keeps a pointer to tags: they must outlive this frame (EffectWorld passes its registered entries).
-    void addExternal(const std::vector<std::string> &tags, const External &shape);
+    void addExternal(const TagList &tags, const External &shape);
     // A tagged engine fluid (§7.1), already in world space.
     void addFluid(std::shared_ptr<const Fluid> fluid);
     // Particle Field (§10.6): values for Field table row `field` of the source added last; a GPU-gathered grid.
@@ -792,7 +788,7 @@ class Frame final
     std::size_t sourceCount() const noexcept { return sourceCount_; }
     // W7b: published Fields matching the tags, read at a world position (engine
     // queries between frames; Libera Field Receiver). World space.
-    Sample query(QueryMode mode, const std::vector<std::string> &tags, Combine combine, const double worldPosition[3]) const;
+    Sample query(QueryMode mode, const TagList &tags, Combine combine, const double worldPosition[3]) const;
     const std::vector<PhysicsEvent> &physicsEvents() const noexcept { return physics_; }
     // #175: the engine's scene depth in this frame's Field space (owned by the EffectWorld; null = none). clear()
     // keeps it.
@@ -845,7 +841,7 @@ class Frame final
     std::vector<PhysicsEvent> physics_;
     SimulationScratch simulationScratch_; // binds run one after another
     // Published tags are copied: the engine may query after an instance is gone.
-    std::deque<std::vector<std::string>> tagStore_; // the first tagCount_ are of this frame, the others keep their memory
+    std::deque<TagList> tagStore_; // the first tagCount_ are of this frame, the others keep their memory
     std::size_t tagCount_ = 0;
     std::uint32_t fewTags_ = 0; // frames in a row in which at most a quarter was used
     LingerGrid *linger_ = nullptr;

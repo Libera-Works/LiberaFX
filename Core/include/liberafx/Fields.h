@@ -41,6 +41,23 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_set_exte
     LiberaEffectWorldHandle world, uint64_t id, const char* const* tags, uint32_t tagCount,
     const LiberaExternalFieldShape* shape, const LiberaCoordinateBasis* basis,
     const LiberaSpawnableHostHandle* ignoredHosts, uint32_t ignoredHostCount);
+/* The calls with tags of this header by number, for a call of every frame: tags holds tagCount numbers of libera_shared_name.
+   Each does what the one by text does. INVALID_ARGUMENT for a number that no name was registered for; a query finds
+   nothing for it. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_set_external_shape_by_id(
+    LiberaEffectWorldHandle world, uint64_t id, const uint64_t* tags, uint32_t tagCount,
+    const LiberaExternalFieldShape* shape, const LiberaCoordinateBasis* basis,
+    const LiberaSpawnableHostHandle* ignoredHosts, uint32_t ignoredHostCount);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_query_fields_by_id(
+    LiberaEffectWorldHandle world, const uint64_t* tags, uint32_t tagCount, uint32_t mode, uint32_t combine,
+    const double position[3], const LiberaCoordinateBasis* basis, LiberaFieldQueryResult* result);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_gpu_field_source_by_id(
+    LiberaSpawnableHostHandle host, uint32_t source, const uint64_t* tags, uint32_t tagCount,
+    const double* points, const uint64_t* ids, uint32_t count);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_fluid_field_source_by_id(
+    LiberaSpawnableHostHandle host, uint32_t source, const uint64_t* tags, uint32_t tagCount,
+    const double* domainToEffect, const double* boxMin, const double* boxSize, const uint32_t* dims,
+    const float* cells);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_remove_external_shape(
     LiberaEffectWorldHandle world, uint64_t id);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_query_fields(

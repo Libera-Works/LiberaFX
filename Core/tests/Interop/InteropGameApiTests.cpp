@@ -341,6 +341,10 @@ void byNumber(const Bytes &bytes, const Bytes &listener)
 {
     require(libera_name_id(nullptr, 0) == 0 && libera_name_id("", 0) == 0 && libera_name_id("targets", 6) == idOf("target"),
             "No text is no name, and the length counts.");
+    // Two texts with one number (NameIdTests.cpp): the first one has it, the other one is no name.
+    require(libera_shared_name("target", 6) == idOf("target") && libera_shared_name(nullptr, 0) == 0 &&
+                libera_shared_name("8yn0iYCKYHlIj4-BwPqk", 20) == idOf("GReLUrM4wMqfg9yzV3KQ") && libera_shared_name("GReLUrM4wMqfg9yzV3KQ", 20) == 0,
+            "A shared name has the number of its text, and only one text has a number.");
     const double owner[12]{1, 0, 0, 10, 0, 1, 0, 20, 0, 0, 1, 30};
     const double target[3]{11, 22, 33};
     auto named = Host(bytes), numbered = Host(bytes);
@@ -668,6 +672,11 @@ auto wind(LiberaEffectWorldHandle world, const double (&position)[3]) -> LiberaF
     const auto basis = LiberaCoordinateBasis{1, 2, 3, 1};
     auto out = LiberaFieldQueryResult{};
     check(libera_effect_world_query_fields(world, tags, 1, 0, 0, position, &basis, &out), "query");
+    // #593: the same by number.
+    const std::uint64_t numbers[] = {libera_shared_name(tags[0], std::strlen(tags[0]))};
+    auto byNumber = LiberaFieldQueryResult{};
+    check(libera_effect_world_query_fields_by_id(world, numbers, 1, 0, 0, position, &basis, &byNumber), "query by number");
+    require(std::memcmp(&byNumber, &out, sizeof(out)) == 0, "A query by number does not find what the one by text finds.");
     return out;
 }
 auto strength(const LiberaFieldQueryResult &wind) -> double
