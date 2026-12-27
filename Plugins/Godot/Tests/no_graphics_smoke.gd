@@ -13,7 +13,7 @@ const ROWS := [
 	["StartSignalOver", 0, "", null, 5, "1:born 1:Finished"],
 	["ElementHits", 4, "HitFire", Vector3(1, 0, 0), 40, ""], # its hit is made of sprites
 	# A life ends here exactly between two steps: Unity's frame time is a float, and there it ends at 120.
-	["finish-cpu-rockets", 30, "finish", null, 150, "31:Ending 121:Finished"],
+	["finish-cpu-rockets", 30, "finish", null, 150, "31:Ending 120:Finished"],
 	# GPU particles and a fluid: only they do not run. The effect waits for them by time.
 	["finish-auto", 0, "", null, 40, "1:Ending 32:finished 32:Finished"],
 	["finish-gpu-rockets-auto", 0, "", null, 250, "1:Ending 245:Finished"],
