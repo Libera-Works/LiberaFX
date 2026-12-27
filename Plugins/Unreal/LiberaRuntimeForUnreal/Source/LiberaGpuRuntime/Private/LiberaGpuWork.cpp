@@ -20,6 +20,7 @@ const FLiberaGpuModule& ModuleOf(uint32 index)
     case liberafx::gpu_work::Module::PointSetInstall: return LiberaGpuPointSetInstallModule();
     case liberafx::gpu_work::Module::DrawBox: return LiberaGpuDrawBoxModule();
     case liberafx::gpu_work::Module::StripBox: return LiberaGpuStripBoxModule();
+    case liberafx::gpu_work::Module::Constraint: return LiberaGpuConstraintModule();
     default: check(index == uint32(liberafx::gpu_work::Module::ParticleSort)); return LiberaGpuParticleSortModule();
     }
 }

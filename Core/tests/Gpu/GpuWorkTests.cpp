@@ -297,6 +297,64 @@ int main()
     LIBERAFX_CHECK(word(list, list.dispatches[0], 0) == 64 && word(list, list.dispatches[0], 1) == 0x3f000000u);
     builder.reset();
     LIBERAFX_CHECK(work::addDrawBox(builder, {}, 0) == work::kLbUnbound && work::addStripBox(builder, {}, {}) == work::kLbUnbound);
+
+    // A Constraint of 2 substeps and 3 iterations with shapes: 6 Solve passes that read them, then Finish, which does not.
+    auto settings = work::ConstraintSettings{};
+    settings.iterations = 3;
+    settings.substeps = 2;
+    settings.idOffset = 21;
+    settings.compliance = 0.25f;
+    settings.shapeCount = 1;
+    auto step = work::ConstraintStep{};
+    step.capacity = 100;
+    step.customStride = 40;
+    step.spawnTotal = 57;
+    step.spawnCount = 7;
+    step.constraint = 1;
+    step.breakEvents = 200;
+    step.deltaTime = 0.5f;
+    auto kept = work::ConstraintBuffers{0, 1, 2, 3, 4, 5, 6, 7};
+    const auto number = [&](const work::Dispatch& dispatch, std::uint32_t index) {
+        auto value = 0.0f;
+        std::memcpy(&value, list.data + dispatch.constants + index * 4, 4);
+        return value;
+    };
+    const auto external = [&](const work::Dispatch& dispatch, std::uint32_t slot) { return list.resources[list.bindings[dispatch.bindings + slot]].external; };
+    builder.reset();
+    work::addConstraintSolve(builder, settings, step, kept);
+    list = builder.view();
+    LIBERAFX_CHECK(list.dispatchCount == 7);
+    for (auto at = 0u; at < 7; ++at)
+    {
+        const auto& dispatch = list.dispatches[at];
+        LIBERAFX_CHECK(dispatch.kernel == (at < 6 ? 1u : 2u) && dispatch.step == at && dispatch.groups[0] == 2 && dispatch.constantsSize == 128);
+        LIBERAFX_CHECK(word(list, dispatch, 10) == at && external(dispatch, 4) == (at < 6 ? 7u : 4u) && external(dispatch, 7) == 6);
+        LIBERAFX_CHECK(word(list, dispatch, 0) == 100 && word(list, dispatch, 1) == 57 && word(list, dispatch, 2) == 40 && word(list, dispatch, 3) == 21);
+        LIBERAFX_CHECK(word(list, dispatch, 8) == work::kLbUnbound && word(list, dispatch, 11) == 3 && word(list, dispatch, 12) == 2);
+        LIBERAFX_CHECK(number(dispatch, 16) == 0.5f && number(dispatch, 17) == 0.25f && number(dispatch, 18) == 0.25f && number(dispatch, 22) == 1.5f);
+        LIBERAFX_CHECK(word(list, dispatch, 23) == 1 && word(list, dispatch, 26) == 200 && word(list, dispatch, 27) == 51 && word(list, dispatch, 28) == 1);
+    }
+    // Its links: Reset, one Gather for each topology with that topology's buffers, Link. No time passes in them.
+    const work::ConstraintGather gathers[] = {{8, 9, 10, 640, 700, 0}, {11, 12, 13, 1, 2, 1}};
+    builder.reset();
+    work::addConstraintLinks(builder, settings, step, kept, gathers, 2);
+    list = builder.view();
+    LIBERAFX_CHECK(list.dispatchCount == 4 && list.dispatches[0].kernel == 3 && list.dispatches[1].kernel == 4 && list.dispatches[2].kernel == 4 &&
+        list.dispatches[3].kernel == 5);
+    LIBERAFX_CHECK(external(list.dispatches[1], 4) == 8 && external(list.dispatches[2], 6) == 13 && external(list.dispatches[3], 4) == 4);
+    LIBERAFX_CHECK(list.dispatches[1].groups[0] == 10 && list.dispatches[2].groups[0] == 1 && list.dispatches[3].groups[0] == 2);
+    LIBERAFX_CHECK(word(list, list.dispatches[1], 14) == 640 && word(list, list.dispatches[1], 15) == 700 && word(list, list.dispatches[2], 13) == 1);
+    LIBERAFX_CHECK(word(list, list.dispatches[3], 13) == 0 && word(list, list.dispatches[3], 14) == 0 && number(list.dispatches[3], 16) == 0);
+    builder.reset();
+    work::addConstraintBegin(builder, settings, step, kept);
+    LIBERAFX_CHECK(builder.view().dispatchCount == 1 && builder.view().dispatches[0].kernel == 0);
+    step.customStride = 0;
+    builder.reset();
+    work::addConstraintBegin(builder, settings, step, kept);
+    work::addConstraintLinks(builder, settings, step, kept, gathers, 2);
+    work::addConstraintSolve(builder, settings, step, kept);
+    LIBERAFX_CHECK(builder.view().dispatchCount == 0);
+    LIBERAFX_CHECK(work::constraintSpawnTotal(10, 10, 5, 100) == 15 && work::constraintSpawnTotal(10, 20, 5, 100) == 25 && work::constraintSpawnTotal(9, 0, 1, 0) == 9);
     std::puts("GPU work lists: ok");
     return 0;
 }

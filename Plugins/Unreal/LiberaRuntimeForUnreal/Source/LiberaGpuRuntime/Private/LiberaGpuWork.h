@@ -49,6 +49,7 @@ const FLiberaGpuModule& LiberaGpuPointSetTopologyModule();
 const FLiberaGpuModule& LiberaGpuPointSetInstallModule();
 const FLiberaGpuModule& LiberaGpuDrawBoxModule();
 const FLiberaGpuModule& LiberaGpuStripBoxModule();
+const FLiberaGpuModule& LiberaGpuConstraintModule();
 
 // A buffer that the caller gives, in the order of Resource::external. View: a view it has already, else null.
 struct FLiberaGpuWorkInput

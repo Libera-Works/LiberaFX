@@ -737,6 +737,9 @@
       "moduleVersion": 4,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuConstraint.usf",
+      "sources": [
+        "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuConstraintModule.generated.cpp"
+      ],
       "bindings": [
         {
           "name": "Particles",

@@ -271,7 +271,6 @@ struct FLiberaGpuConstraints
     UPROPERTY() float CollideFriction = 0;
     // Constraint Shapes, two a shape: center and kind (0 Plane, 1 Sphere, 2 Box; + 4 inside), then the size.
     UPROPERTY() TArray<FVector4f> Shapes;
-    uint32 Passes() const { return Iterations * Substeps; }
 };
 
 // Fluid Field (docs/design/field-kinds.md §7.1): a tagged Fluid 2D / 3D's coarse grid for Collect Libera

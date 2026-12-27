@@ -22,7 +22,7 @@ namespace liberafx::gpu_work {
 // The shader modules (Core/Shared/Shaders) whose kernels a list may name.
 enum class Module : std::uint32_t { ParticleSort = 0, InstanceParameters = 1, SpriteInstances = 2, ModelInstances = 3, RenderGraph = 4, RenderGraphBatch = 5,
     PointSetParticles = 6, PointSetTopology = 7, PointSetInstall = 8,
-    DrawBox = 9, StripBox = 10 };
+    DrawBox = 9, StripBox = 10, Constraint = 11 };
 
 // The dispatches of one stage and step never read what another of them writes, so an executor may record those of several systems together (#336).
 // None: work that is never shared.
@@ -205,5 +205,52 @@ struct StripBoxBuffers { std::uint32_t points = 0, segments = 0, counters = 0; }
 // Return the resource with host::kLbDrawnBoxWords words to read back, or kLbUnbound when there is nothing to measure. instances: an external buffer.
 LIBERA_RUNTIME_CORE_API auto addDrawBox(Builder& builder, const DrawBoxInput& input, std::uint32_t instances) -> std::uint32_t;
 LIBERA_RUNTIME_CORE_API auto addStripBox(Builder& builder, const StripBoxInput& input, const StripBoxBuffers& buffers) -> std::uint32_t;
+
+// ---- The constraint solver of a system's particles (#108, #193, #469; GpuConstraint.lsl) ----
+// In a step, between the interpreter's passes: Spawn, Begin, the links of the first Constraint, Update, the first Constraint, then for each
+// further one its links and the Constraint. The topologies of a Constraint are built before its links.
+
+struct ConstraintSettings { // of one Constraint, from the package
+    std::uint32_t structSize = sizeof(ConstraintSettings);
+    std::uint32_t iterations = 0, substeps = 0;
+    std::uint32_t idOffset = 0, prevOffset = 0, restOffset = 0, invMassOffset = 0, linkOffset = 0; // words of the custom data
+    std::uint32_t restScaleOffset = kLbUnbound, tensionOffset = kLbUnbound;
+    std::uint32_t shapeCount = 0;
+    float compliance = 0, bendCompliance = 0, damping = 0, breakStretch = 0, collideRadius = 0, collideFriction = 0;
+};
+struct ConstraintStep {
+    std::uint32_t structSize = sizeof(ConstraintStep);
+    std::uint32_t capacity = 0, customStride = 0;  // either 0: nothing runs
+    std::uint32_t spawnTotal = 0, spawnCount = 0;  // constraintSpawnTotal after this step's spawns, and how many they are
+    std::uint32_t constraint = 0;                  // its place among those of the system
+    std::uint32_t breakEvents = 0;                 // the first broken link copy in events; 0: nobody reads them
+    float deltaTime = 0;
+};
+// The external buffers, by index. positions: 5 float4 a particle, for this step only. links: constraintLinkWords, kept, zeros at first.
+// noPoints (one float4) and noWords (two words) are zeros, for the kernels that read no topology.
+struct ConstraintBuffers {
+    std::uint32_t particles = 0, customData = 0, positions = 0, links = 0, noPoints = 0, noWords = 0, events = 0;
+    std::uint32_t shapes = kLbUnbound;
+};
+// A built topology whose segments are links of the Constraint.
+struct ConstraintGather {
+    std::uint32_t points = 0, segments = 0, counters = 0; // external buffers
+    std::uint32_t segmentCapacity = 0, pointCapacity = 0;
+    std::uint32_t bend = 0;                               // 1: Bend links, 0: Stretch links
+};
+
+inline constexpr auto constraintLinkWords(std::uint32_t capacity) noexcept -> std::uint32_t { return 4 + 9 * capacity; }
+
+// The absolute spawn count of the system after a step's spawns. The ring cursor equals it modulo capacity; when something else moved the
+// cursor, the count is aligned to it again.
+LIBERA_RUNTIME_CORE_API auto constraintSpawnTotal(std::uint32_t previousTotal, std::uint32_t spawnStart, std::uint32_t spawnCount,
+    std::uint32_t capacity) noexcept -> std::uint32_t;
+
+LIBERA_RUNTIME_CORE_API void addConstraintBegin(Builder& builder, const ConstraintSettings& settings, const ConstraintStep& step,
+    const ConstraintBuffers& buffers);
+LIBERA_RUNTIME_CORE_API void addConstraintLinks(Builder& builder, const ConstraintSettings& settings, const ConstraintStep& step,
+    const ConstraintBuffers& buffers, const ConstraintGather* gathers, std::uint32_t gatherCount);
+LIBERA_RUNTIME_CORE_API void addConstraintSolve(Builder& builder, const ConstraintSettings& settings, const ConstraintStep& step,
+    const ConstraintBuffers& buffers);
 
 } // namespace liberafx::gpu_work
