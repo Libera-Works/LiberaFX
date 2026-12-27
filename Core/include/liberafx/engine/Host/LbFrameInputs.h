@@ -51,9 +51,10 @@ struct FrameInputSettings final {
 // #394: the reserved ports of a package, found once when its host is made: most effects read none of them, and the
 // others need no look at every name in every frame. The names are those of the host's package.
 struct FrameInputPorts final {
+    static constexpr std::uint32_t kLbNoPort = 0xffffffffu; // else the index in the package's gameIoPorts (#593)
     enum class CameraValue : std::uint8_t { Matrix, Projection, Valid, Cut };
     struct CameraPort final {
-        const char* name = nullptr;
+        std::uint32_t port = kLbNoPort;
         std::uint32_t view = 0; // in views
         CameraValue value = CameraValue::Matrix;
     };
@@ -61,10 +62,10 @@ struct FrameInputPorts final {
     Result result = Result::Ok;        // the same with the discontinuity ports
     std::vector<std::string> views;    // Game first
     std::vector<CameraPort> cameras;
-    const char* flag = nullptr;
-    const char* kind = nullptr;
-    const char* previous = nullptr;
-    const char* next = nullptr;
+    std::uint32_t flag = kLbNoPort;
+    std::uint32_t kind = kLbNoPort;
+    std::uint32_t previous = kLbNoPort;
+    std::uint32_t next = kLbNoPort;
     bool owner = false; // an Owner Matrix port, or post process values measured from the owner
 
     LIBERA_RUNTIME_CORE_API static auto of(const SpawnablePackage& package) -> FrameInputPorts;

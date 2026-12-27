@@ -91,6 +91,8 @@ public:
     Result resetBindings() noexcept;
     // Accepted from the creation on. A World value set before the origin is known moves with it (setOrigin).
     Result setProperty(const char* name, const double* values, std::size_t width) noexcept;
+    // #593: the same for the port at an index of the list that this was created with.
+    Result setProperty(std::size_t port, const double* values, std::size_t width) noexcept;
     // #290: an Input Property's value that holds now, or an Output Property's of the last completed evaluation (NotReady
     // before the start); World values are absolute. A name belongs to one port only.
     Result property(const char* name, double values[16], std::uint8_t& width) const noexcept;

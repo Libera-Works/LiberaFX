@@ -584,6 +584,11 @@ auto SpawnableHost::setGamePropertyImpl(const char *name, const double *values,
                        : Result::NotReady;
 }
 
+auto SpawnableHost::setGamePropertyAt(std::uint32_t port, const double *values, std::size_t width) -> Result {
+  if (impl_->rootScope.forced || !impl_->gameIo) return Result::NotReady;
+  return impl_->gameIo->setProperty(port, values, width);
+}
+
 auto SpawnableHost::gameProperty(const char *name, double values[16], std::uint8_t &width) const -> Result {
   if (!values) return Result::InvalidArgument;
   if (impl_->rootScope.stopped || !impl_->gameIo) return Result::NotReady;

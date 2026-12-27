@@ -252,6 +252,7 @@ void recorded(const SpawnablePackage& package)
 void ports()
 {
     using Value = FrameInputPorts::CameraValue;
+    constexpr auto none = FrameInputPorts::kLbNoPort;
     auto package = SpawnablePackage{};
     auto add = [&](const char* name, std::uint32_t width, NamedIoKind kind = NamedIoKind::InputProperty) {
         auto port = SpawnablePackageGameIoPort{};
@@ -261,7 +262,7 @@ void ports()
         package.gameIoPorts.push_back(port);
     };
     auto found = FrameInputPorts::of(package);
-    require(found.result == Result::Ok && found.views.empty() && found.cameras.empty() && !found.owner && !found.flag);
+    require(found.result == Result::Ok && found.views.empty() && found.cameras.empty() && !found.owner && found.flag == none);
     add("Speed", 1);
     add("__LFX_CAMERA_CUT.Minimap", 1);
     add("__LFX_CAMERA", 16);
@@ -280,8 +281,8 @@ void ports()
         require(found.cameras[1].view == 0 && found.cameras[1].value == Value::Matrix);
         require(found.cameras[2].view == 1 && found.cameras[2].value == Value::Projection);
         require(found.cameras[3].view == 0 && found.cameras[3].value == Value::Valid);
-        require(found.cameras[0].name == package.gameIoPorts[1].name.c_str());
-        require(found.flag && found.next && !found.kind && !found.previous);
+        require(found.cameras[0].port == 1 && found.cameras[1].port == 2 && found.cameras[2].port == 3 && found.cameras[3].port == 4);
+        require(found.flag == 5 && found.next == 6 && found.kind == none && found.previous == none);
     };
     check("Minimap");
     for (auto& port : package.gameIoPorts)

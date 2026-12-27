@@ -139,8 +139,17 @@ auto NamedIo::setProperty(const char* name, const double* values, std::size_t wi
     }
     auto port = impl_->find(name, NamedIoKind::InputProperty);
     if (!port) return Result::NodeNotFound;
-    const auto result = impl_->writeProperty(*port, values, width);
-    port->fromGame = port->fromGame || result == Result::Ok;
+    return setProperty(static_cast<std::size_t>(port - impl_->ports.data()), values, width);
+}
+
+auto NamedIo::setProperty(std::size_t index, const double* values, std::size_t width) noexcept -> Result
+{
+    if (impl_->executing) return Result::Busy;
+    if (index >= impl_->ports.size()) return Result::NodeNotFound;
+    auto& port = impl_->ports[index];
+    if (port.kind != NamedIoKind::InputProperty || port.signalValue) return Result::NodeNotFound;
+    const auto result = impl_->writeProperty(port, values, width);
+    port.fromGame = port.fromGame || result == Result::Ok;
     return result;
 }
 

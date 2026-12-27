@@ -44,7 +44,7 @@ struct SpawnableCostTiming
 };
 namespace world_field { class Frame; class LingerGrid; }
 
-namespace host { struct ParameterDeltaUpdate; struct FrameInputPorts; }
+namespace host { struct ParameterDeltaUpdate; struct FrameInputPorts; class FrameInputs; }
 
 // SpawnableHost::finish without a time limit.
 inline constexpr double kLbFinishWithoutTime = -1;
@@ -704,6 +704,7 @@ public:
 private:
     friend class SpawnableHostPool;
     friend class host::EffectPlan;
+    friend class host::FrameInputs;
     friend class EffectWorld;
     friend struct GlobalGameIoReader;
     friend class StateSignals;
@@ -740,6 +741,8 @@ private:
     Result dispatchSignalImpl(const std::uint8_t nodeId[16]);
     Result notifyEndRequestImpl(const SpawnableScope& scope, const std::uint8_t nodeId[16]);
     Result setGamePropertyImpl(const char* name, const double* values, std::size_t width);
+    // #593: the Input Property at an index in the package's gameIoPorts.
+    Result setGamePropertyAt(std::uint32_t port, const double* values, std::size_t width);
     // name null: the Input Signal at index port, whose value was checked (#290, a global one).
     Result fireGameSignalImpl(const char* name, const double* values, std::size_t width, std::size_t port = 0);
     Result setHostQualityImpl(const HostQualitySnapshot& snapshot);
