@@ -25,7 +25,7 @@ namespace liberafx::gpu_work {
 enum class Module : std::uint32_t { ParticleSort = 0, InstanceParameters = 1, SpriteInstances = 2, ModelInstances = 3, RenderGraph = 4, RenderGraphBatch = 5,
     PointSetParticles = 6, PointSetTopology = 7, PointSetInstall = 8,
     DrawBox = 9, StripBox = 10, Constraint = 11, FieldReduce = 12, FieldGather = 13,
-    Topology = 14, TopologyCustom = 15, TopologyInterpolate = 16, TopologyRender = 17, TopologySurface = 18 };
+    Topology = 14, TopologyCustom = 15, TopologyInterpolate = 16, TopologyRender = 17, TopologySurface = 18, Metaball = 19 };
 
 // The dispatches of one stage and step never read what another of them writes, so an executor may record those of several systems together (#336).
 // None: work that is never shared.
@@ -360,5 +360,20 @@ struct TopologySurfaceInput {
 struct SurfaceResources { std::uint32_t vertices = kLbUnbound, drawArgs = kLbUnbound; }; // 64 bytes a vertex; four words
 LIBERA_RUNTIME_CORE_API auto addTopologySurface(Builder& builder, const TopologySurfaceInput& input, std::uint32_t points, std::uint32_t segments,
     std::uint32_t counters) -> SurfaceResources;
+
+// ---- The fused surface of particles (GpuMetaball.lsl) ----
+
+struct MetaballInput {
+    std::uint32_t structSize = sizeof(MetaballInput);
+    std::uint32_t count = 0;                    // particles; 0: nothing runs
+    std::uint32_t particleBase = 0;             // #278: the first in the pool
+    std::uint32_t outputStride = 0, positionSlot = 0, rightSlot = 0, upSlot = 0, colorSlot = 0; // of the Render Graph's outputs
+    std::uint32_t maxGridResolution = 0;        // taken as 8 to 96
+    std::uint32_t maxVertices = 0;
+    float isoLevel = 0, voxelSize = 0;
+    float rows[3][4] = {};                      // effect to host
+};
+struct MetaballBuffers { std::uint32_t particles = 0, outputs = 0, triangleTable = 0; }; // external; metaball::TriTable
+LIBERA_RUNTIME_CORE_API auto addMetaballs(Builder& builder, const MetaballInput& input, const MetaballBuffers& buffers) -> SurfaceResources;
 
 } // namespace liberafx::gpu_work

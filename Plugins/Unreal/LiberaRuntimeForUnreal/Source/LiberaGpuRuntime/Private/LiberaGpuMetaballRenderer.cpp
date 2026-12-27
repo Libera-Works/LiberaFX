@@ -8,55 +8,13 @@
 //      the indexed indirect arguments, which FLiberaGpuMetaballSurface::Draw submits with the material.
 #include "LiberaGpuState.h"
 #include "LiberaGpuSurfaceState.h"
+#include "LiberaGpuWork.h"
 #include "LocalVertexFactory.h"
 #include "PrimitiveSceneProxy.h"
 #include "PrimitiveUniformShaderParametersBuilder.h"
 #include "RawIndexBuffer.h"
 #include "SceneManagement.h"
 #include "liberafx/engine/Renderer/LbMetaballMesher.h"
-
-BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuMetaballParameters, )
-    // Generated from Core/Shared/Shaders/GpuMetaball (gpu-metaball). Every kernel binds the whole set.
-    SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaGpuMetaballParticles)
-    SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float>, LiberaGpuMetaballOutputs)
-    SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<int>, LiberaGpuMetaballTriTable)
-    SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuMetaballBounds)
-    SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuMetaballGrid)
-    SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuMetaballDrawArgs)
-    SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<LiberaMetaballVertex>, LiberaGpuMetaballVertices)
-    SHADER_PARAMETER(uint32, LiberaGpuMetaballCapacity)
-    SHADER_PARAMETER(uint32, LiberaGpuMetaballParticleBase) // #278: the system's first particle in its pool
-    SHADER_PARAMETER(uint32, LiberaGpuMetaballOutputStride)
-    SHADER_PARAMETER(FUintVector4, LiberaGpuMetaballSlots)
-    SHADER_PARAMETER(float, LiberaGpuMetaballIsoLevel)
-    SHADER_PARAMETER(float, LiberaGpuMetaballVoxelSize)
-    SHADER_PARAMETER(uint32, LiberaGpuMetaballMaxGridResolution)
-    SHADER_PARAMETER(uint32, LiberaGpuMetaballMaxVertices)
-    SHADER_PARAMETER_ARRAY(FVector4f, LiberaGpuMetaballRows, [3])
-END_SHADER_PARAMETER_STRUCT()
-
-#define LIBERA_GPU_METABALL_KERNEL(ClassName, Entry) \
-    class ClassName : public FGlobalShader \
-    { \
-    public: \
-        using FParameters = FLiberaGpuMetaballParameters; \
-        DECLARE_GLOBAL_SHADER(ClassName); \
-        SHADER_USE_PARAMETER_STRUCT(ClassName, FGlobalShader); \
-        static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters) \
-        { \
-            return IsFeatureLevelSupported(parameters.Platform, ERHIFeatureLevel::SM5); \
-        } \
-    }; \
-    IMPLEMENT_GLOBAL_SHADER(ClassName, "/LiberaGpu/Private/LiberaGpuMetaball.usf", Entry, SF_Compute)
-
-LIBERA_GPU_METABALL_KERNEL(FLiberaGpuMetaballClearCS, "Clear");
-LIBERA_GPU_METABALL_KERNEL(FLiberaGpuMetaballReduceBoundsCS, "ReduceBounds");
-LIBERA_GPU_METABALL_KERNEL(FLiberaGpuMetaballFinalizeBoundsCS, "FinalizeBounds");
-LIBERA_GPU_METABALL_KERNEL(FLiberaGpuMetaballClearGridCS, "ClearGrid");
-LIBERA_GPU_METABALL_KERNEL(FLiberaGpuMetaballSplatCS, "Splat");
-LIBERA_GPU_METABALL_KERNEL(FLiberaGpuMetaballMarchCS, "March");
-LIBERA_GPU_METABALL_KERNEL(FLiberaGpuMetaballFinalizeDrawCS, "FinalizeDraw");
-#undef LIBERA_GPU_METABALL_KERNEL
 
 IMPLEMENT_GLOBAL_SHADER(FLiberaGpuMetaballVertexWriterCS, "/LiberaGpu/Private/LiberaGpuMetaballVertexWriter.usf", "WriteVertices", SF_Compute);
 
@@ -199,7 +157,6 @@ bool ULiberaGpuEffectRuntime::WriteMetaballSurface(const TSharedPtr<FLiberaGpuMe
         if (!consumer || !consumer->Owner->ParticleBuffer()) return;
         const auto featureLevel = GMaxRHIFeatureLevel;
         const auto maxVertices = target->MaxVertices;
-        const auto resolution = uint32(FMath::Clamp(step->MetaballMaxGridResolution, 8, 96));
         FRDGBuilder graph(commandList);
         {
             RDG_EVENT_SCOPE(graph, "LiberaGpu.Metaball");
@@ -226,53 +183,27 @@ bool ULiberaGpuEffectRuntime::WriteMetaballSurface(const TSharedPtr<FLiberaGpuMe
                 particleBase);
             if (outputs)
             {
-                const auto bounds = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(sizeof(uint32), 16), TEXT("LiberaGpu.MetaballBounds"));
-                const auto grid = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(sizeof(uint32),
-                    resolution * resolution * resolution * 5u), TEXT("LiberaGpu.MetaballGrid"));
-                const auto drawArgs = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(sizeof(uint32), 4), TEXT("LiberaGpu.MetaballDrawArgs"));
-                const auto vertices = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(64, maxVertices), TEXT("LiberaGpu.MetaballVertices"));
-                const auto outputsView = graph.CreateSRV(outputs);
-                const auto triTableView = graph.CreateSRV(triTable);
-                const auto boundsView = graph.CreateUAV(bounds);
-                const auto gridView = graph.CreateUAV(grid);
-                const auto drawArgsView = graph.CreateUAV(drawArgs);
-                const auto verticesView = graph.CreateUAV(vertices);
-                const auto& host = render.EffectToHost;
-                const auto addKernel = [&](auto shader, FRDGEventName&& name, FIntVector groups)
-                {
-                    auto* parameters = graph.AllocParameters<FLiberaGpuMetaballParameters>();
-                    parameters->LiberaGpuMetaballParticles = particles;
-                    parameters->LiberaGpuMetaballOutputs = outputsView;
-                    parameters->LiberaGpuMetaballTriTable = triTableView;
-                    parameters->LiberaGpuMetaballBounds = boundsView;
-                    parameters->LiberaGpuMetaballGrid = gridView;
-                    parameters->LiberaGpuMetaballDrawArgs = drawArgsView;
-                    parameters->LiberaGpuMetaballVertices = verticesView;
-                    parameters->LiberaGpuMetaballCapacity = uint32(count);
-                    parameters->LiberaGpuMetaballParticleBase = particleBase;
-                    parameters->LiberaGpuMetaballOutputStride = uint32(step->RenderStride);
-                    parameters->LiberaGpuMetaballSlots = FUintVector4(step->RenderPositionSlot, step->RenderRightSlot,
-                        step->RenderUpSlot, step->RenderColorSlot);
-                    parameters->LiberaGpuMetaballIsoLevel = step->MetaballIsoLevel;
-                    parameters->LiberaGpuMetaballVoxelSize = step->MetaballVoxelSize;
-                    parameters->LiberaGpuMetaballMaxGridResolution = resolution;
-                    parameters->LiberaGpuMetaballMaxVertices = maxVertices;
-                    for (auto row = 0; row < 3; ++row)
-                        parameters->LiberaGpuMetaballRows[row] = FVector4f(host.M[row][0], host.M[row][1], host.M[row][2], host.M[row][3]);
-                    FComputeShaderUtils::AddPass(graph, MoveTemp(name), shader, parameters, groups);
-                };
-                const auto particleGroups = FIntVector(FMath::DivideAndRoundUp(count, 64), 1, 1);
-                const auto cells = int32(FMath::DivideAndRoundUp(resolution - 1u, 4u));
-                addKernel(TShaderMapRef<FLiberaGpuMetaballClearCS>(shaderMap), RDG_EVENT_NAME("LiberaGpu.Metaball.Clear"), FIntVector(1, 1, 1));
-                addKernel(TShaderMapRef<FLiberaGpuMetaballReduceBoundsCS>(shaderMap), RDG_EVENT_NAME("LiberaGpu.Metaball.ReduceBounds"), particleGroups);
-                addKernel(TShaderMapRef<FLiberaGpuMetaballFinalizeBoundsCS>(shaderMap), RDG_EVENT_NAME("LiberaGpu.Metaball.FinalizeBounds"), FIntVector(1, 1, 1));
-                addKernel(TShaderMapRef<FLiberaGpuMetaballClearGridCS>(shaderMap), RDG_EVENT_NAME("LiberaGpu.Metaball.ClearGrid"),
-                    FIntVector(int32(FMath::DivideAndRoundUp(resolution * resolution * resolution, 64u)), 1, 1)); // one thread a cell
-                addKernel(TShaderMapRef<FLiberaGpuMetaballSplatCS>(shaderMap), RDG_EVENT_NAME("LiberaGpu.Metaball.Splat"), particleGroups);
-                addKernel(TShaderMapRef<FLiberaGpuMetaballMarchCS>(shaderMap), RDG_EVENT_NAME("LiberaGpu.Metaball.March"), FIntVector(cells, cells, cells));
-                addKernel(TShaderMapRef<FLiberaGpuMetaballFinalizeDrawCS>(shaderMap), RDG_EVENT_NAME("LiberaGpu.Metaball.FinalizeDraw"), FIntVector(1, 1, 1));
-                surfaceVertices = vertices;
-                surfaceArgs = drawArgs;
+                auto input = liberafx::gpu_work::MetaballInput{};
+                input.count = uint32(count);
+                input.particleBase = particleBase;
+                input.outputStride = uint32(step->RenderStride);
+                input.positionSlot = uint32(step->RenderPositionSlot);
+                input.rightSlot = uint32(step->RenderRightSlot);
+                input.upSlot = uint32(step->RenderUpSlot);
+                input.colorSlot = uint32(step->RenderColorSlot);
+                input.maxGridResolution = uint32(FMath::Max(step->MetaballMaxGridResolution, 0));
+                input.maxVertices = maxVertices;
+                input.isoLevel = step->MetaballIsoLevel;
+                input.voxelSize = step->MetaballVoxelSize;
+                for (auto row = 0; row < 3; ++row)
+                    for (auto lane = 0; lane < 4; ++lane) input.rows[row][lane] = render.EffectToHost.M[row][lane];
+                static auto builder = liberafx::gpu_work::Builder{}; // render thread; keeps its memory
+                builder.reset();
+                const auto surface = liberafx::gpu_work::addMetaballs(builder, input, {0, 1, 2});
+                const auto buffers = AddLiberaGpuWork(graph, builder.view(), {{nullptr, particles}, {outputs, nullptr}, {triTable, nullptr}}, nullptr,
+                    nullptr, featureLevel);
+                surfaceVertices = buffers[surface.vertices];
+                surfaceArgs = buffers[surface.drawArgs];
             }
             AddLiberaGpuSurfaceWritePasses(graph, *target, surfaceVertices, surfaceArgs, shaderMap, TEXT("Metaball"));
         }

@@ -537,6 +537,29 @@ int main()
         LIBERAFX_CHECK(list.bindings[expand.bindings + 3] == triangles.drawArgs && number(expand, 12) == 12 && number(expand, 19) == 1 && number(expand, 21) == 1);
         LIBERAFX_CHECK(word(list, expand, 25) == 2 && word(list, expand, 27) == 77 && number(expand, 28) == 3 && word(list, expand, 29) == 600);
     }
+    {
+        auto balls = work::MetaballInput{};
+        balls.count = 100;
+        balls.particleBase = 7;
+        balls.outputStride = 12;
+        balls.colorSlot = 9;
+        balls.maxGridResolution = 200;
+        balls.maxVertices = 300;
+        balls.isoLevel = 0.5f;
+        balls.rows[2][3] = 4;
+        builder.reset();
+        const auto surface = work::addMetaballs(builder, balls, {0, 1, 2});
+        list = builder.view();
+        LIBERAFX_CHECK(list.dispatchCount == 7 && list.resources[surface.vertices].count == 300 && list.resources[surface.drawArgs].count == 4);
+        const auto& march = list.dispatches[5];
+        LIBERAFX_CHECK(march.kernel == 5 && march.groups[0] == 24 && march.groups[1] == 24 && march.groups[2] == 24);
+        LIBERAFX_CHECK(list.dispatches[1].groups[0] == 2 && list.dispatches[3].groups[0] == 96 * 96 * 96 / 64 && list.dispatches[6].groups[2] == 1);
+        LIBERAFX_CHECK(word(list, march, 1) == 12 && word(list, march, 2) == 7 && word(list, march, 7) == 9 && number(march, 8) == 0.5f);
+        LIBERAFX_CHECK(word(list, march, 10) == 96 && word(list, march, 11) == 300 && number(march, 23) == 4);
+        balls.count = 0;
+        builder.reset();
+        LIBERAFX_CHECK(work::addMetaballs(builder, balls, {0, 1, 2}).vertices == work::kLbUnbound && builder.view().dispatchCount == 0);
+    }
     std::puts("GPU work lists: ok");
     return 0;
 }
