@@ -86,6 +86,8 @@ void Builder::reset() noexcept
     bindings.clear();
     dispatches.clear();
     data.clear();
+    repeats.clear();
+    readbacks.clear();
     owner = 0;
 }
 
@@ -100,6 +102,10 @@ auto Builder::view() const noexcept -> List
     list.bindings = bindings.data();
     list.dispatches = dispatches.data();
     list.data = data.data();
+    list.repeatCount = static_cast<std::uint32_t>(repeats.size());
+    list.readbackCount = static_cast<std::uint32_t>(readbacks.size());
+    list.repeats = repeats.data();
+    list.readbacks = readbacks.data();
     return list;
 }
 

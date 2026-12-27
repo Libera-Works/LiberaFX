@@ -99,8 +99,13 @@ TArrayView<FRDGBufferRef> AddLiberaGpuWork(FRDGBuilder& graph, const liberafx::g
 {
     if (list.dispatchCount == 0) return {};
     // Core and this executor are built together, so a list it cannot record is a mistake in the code.
+    checkf(list.repeatCount == 0 && list.readbackCount == 0, TEXT("LIBERA FX: this executor of GPU work lists has no repeats and no read-backs."));
     for (auto index = 0u; index < list.resourceCount; ++index)
-        checkf(list.resources[index].kind == 0, TEXT("LIBERA FX: a GPU work list has a resource that this executor does not know."));
+    {
+        const auto& resource = list.resources[index];
+        checkf(resource.kind == 0 && (resource.clear == 0 || resource.external == liberafx::gpu_work::kLbUnbound),
+            TEXT("LIBERA FX: a GPU work list has a resource that this executor does not know, or clears one that is not its own."));
+    }
     const auto* shaders = GetGlobalShaderMap(featureLevel);
     auto buffers = FLiberaGpuWorkBuffers(graph, list, inputs);
     for (auto index = 0u; index < list.dispatchCount; ++index)

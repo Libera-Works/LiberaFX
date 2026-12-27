@@ -105,6 +105,8 @@ auto recordGpuWork(RenderingDevice& device, const GpuWorkPrograms& programs, con
     std::uint32_t givenCount, GpuKeptBuffers& kept, std::uint32_t result, RID& resultBuffer) -> bool
 {
     if (work.dispatchCount == 0 || !programs.ready()) return false;
+    if (work.repeatCount != 0) return refuse("a repeat");
+    if (work.readbackCount != 0) return refuse("a read-back");
     const auto& module = moduleOf(static_cast<gpu_work::Module>(work.dispatches[0].module));
     // All buffers first: one that grows takes its sets along, and contents cannot be uploaded inside a compute list.
     auto& buffers = kept.listBuffers; // reused: a RID is not a plain number here, each copy and comparison is a call into the engine
@@ -114,6 +116,7 @@ auto recordGpuWork(RenderingDevice& device, const GpuWorkPrograms& programs, con
         const auto& resource = work.resources[index];
         const auto own = resource.external == gpu_work::kLbUnbound;
         if (resource.kind != 0) return refuse("a resource that this executor does not know");
+        if (!own && resource.clear != 0) return refuse("the clearing of a buffer that is not its own");
         if (!own && resource.external >= givenCount) return false;
         buffers.push_back(own ? kept.get(device, resource.module, resource.slot, resource.stride, resource.count) : given[resource.external]);
         if (!buffers.back().is_valid()) return false;

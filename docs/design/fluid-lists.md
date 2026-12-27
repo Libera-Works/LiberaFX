@@ -1,0 +1,86 @@
+# Fluids as lists of GPU work (#574, step 4)
+
+Status: 2026-12-27. Request 1 is built: Core makes the list of a Fluid 3D (`LbGpuWorkFluids.h`). No engine uses it yet, and their executors refuse its Repeats, read-backs, textures and external clears. This continues [shared-plugin-code.md](shared-plugin-code.md) §2.1 and §4; the list and its executors are those of the sort (`LbGpuWork.h`, `GpuWork.h`).
+
+## 1. What each plugin writes today
+
+The plan of a substep, the constants, the length and number of substeps, the draw constants and the bookkeeping of read-backs are Core's. The code of all three plugins was read, 2D and 3D. Still written in each plugin:
+
+- the first start: clear 8 fields, fill the water, write the first picture;
+- the loop over the substeps with the clock of the simulation;
+- which field goes to which binding, and a stand-in for each binding that a kernel does not read;
+- the order after the substeps: volume textures, spray, coarse grid for the CPU, its copy, coarse grid for the GPU, cells for a Field;
+- what a stop does: the next step starts anew, spray is cleared, read-backs are dropped.
+
+The order after the substeps differs. Unreal makes spray, cells, coarse grids, volume textures; Unity volume textures, spray, coarse grids, cells; Godot volume textures, coarse grids, cells, spray. No reader depends on it, except this: the copy for the CPU comes before the GPU's grid, because both are made in the Divergence field.
+
+What 2D has besides:
+
+- three output textures instead of volume textures, written by the plan's own passes (color, raw fields, straight color): which one is bound depends on the pass;
+- the Flow Map: a source texture with a sampler, and a plan that runs only while a reader is not served yet (`fluid2DStandsStill`, `updateFluidServed`: Core's; Unity has a copy of these lines). In Unreal and Unity a picture that is still
+  loading does not count as served;
+- the first picture: Unity renders it for every model, Unreal and Godot only for water, the others get cleared textures;
+- Unity turns the rows of the Flow Map around with one constant (`Reaction`), because its textures begin at the bottom.
+
+Not part of a step, and it stays outside: the light grid of lit smoke. It depends on the sun, so it is also made without a step. Its plan is Core's already.
+
+## 2. What Core gives
+
+One state for each fluid, and one call a frame:
+
+- `Fluid3DWork`: started, clock, frames with a step, dropped time. The plugin keeps it and does not look inside.
+- `addFluid3DStep(builder, work, input)`: adds everything of the frame. Input: settings, delta, the matrices of the box, the indexes of the external resources, and what is wanted (volume textures, spray sets, CPU grid with
+  its read-back slot, GPU grid, cells).
+- `addFluid3DStop(builder, work, ...)`: what a stop has to clear.
+- The plugin gets back the number of substeps and whether anything was recorded. A delta of 0 gives an empty list for a fluid that has started, but clears the spray of the last frame.
+
+Fields, volume textures, nodes, World Field words and read-back buffers live longer than a list, so the plugin makes them and passes them in. The pool of the grids stays as it is (step 5 decides about pools).
+
+- **Where it is called:** Unreal and Godot keep the clock and the read-back slots on the render thread and make the list there, in the same task that records it. Unity makes it on the main thread.
+- **Before the list,** the plugin uploads the World Field words, keeps the GPU grid of the frame before (`FluidGridShare`) and copies the grids of other fluids behind the words. After it, it announces the new GPU grid. These copies stay in the plugin.
+- **Spray:** the list holds the kernel that makes the points. The Point Set publish after it (Count, Scan, Write) is the one of all Point Sets and gets a list with them.
+
+## 3. What the list and its executors learn
+
+| New | Form | Why |
+| --- | --- | --- |
+| Clear | `clear` of a resource, also of an external one: 0 before the first dispatch. The word is in the list already, for the buffers that a list makes | first start, cells of a Field, spray of a stopped fluid. Each is written only after that, so it needs no item in the order |
+| Repeat | an array at the end of the list: first dispatch, number, rounds, bytes between the constants of two rounds; not nested | a frame has up to 64 substeps of up to 144 passes: 9,216 items become 144. The constants differ only in the clock |
+| Read-back | an array at the end of the list: how many dispatches come before it, resource, bytes, tag; never inside a Repeat | the CPU's grid is copied before the GPU's is written over it |
+| Texture | `kind` of an external resource: 0 a buffer, 1 a texture | volume textures; 2D: output, source map |
+| Several modules in one list | exists already: each dispatch names its module | fluid, volume texture, spray |
+
+- **Unbound bindings:** `kLbUnbound` as for the sort. The executor of Unity and Godot binds a stand-in, one for each size of element, shared by all lists; the four stand-ins of every fluid go away.
+- **Each dispatch has a step of its own.** Every pass reads what the one before wrote, and an executor sets a barrier only where the step changes.
+- **What the executors do not have yet** (read on 2026-12-27, before they landed):
+  - Godot keeps one binding set for each shader. A fluid runs the same kernel with several bindings in one list, so the key has to be the shader and its buffers. It comes with the instances of sprites.
+  - Godot passes constants as a push constant, 128 bytes at most. The fluids have 288 (3D) and 608 bytes (2D). The uniform buffer comes with the instances of sprites too. It cannot be written inside a compute list, so a Repeat is one
+    compute list for each round, as today.
+  - Unity has no matrix constants and no textures. No executor clears an external resource.
+  - Unreal binds structured buffers only (executor and generated module), returns at once from a list without dispatches, and can be given an external buffer as a view only, which cannot be cleared: that is refused.
+- **Refuse, do not ignore.** From the moment a field exists, an executor that does not support it refuses the list with a message. Unreal also refuses Repeat and Read-back in a list whose dispatches are recorded later with those of other systems.
+- **Numbers:** the modules of the fluids begin at 32. Their dispatches have the stage None. Smaller numbers belong to the lists of particles and renderers.
+- **Shared stages:** fluids do not share passes with other systems today, and they do not begin to with this step. The number of graph passes stays the same.
+- **Matrices:** as the module's constants lie in memory, columns first. Core turns the matrix of the engine once, on the way in.
+- **Capability:** a plugin says which kinds of item it knows. Without textures it gets no volume copy; the fluid then is not started, with one message.
+
+## 4. Requests
+
+| Nr | What | Proof |
+| ---: | --- | --- |
+| 1 | Core: `addFluid3DStep`, `addFluid3DStop`, Clear, Repeat, Read-back. A test writes the list out as an executor runs it and compares every pass, buffer, group and constant with Core's plan. It does not run the kernels: the pictures of requests 2 to 4 show those | native tests |
+| 2 | Unreal: 3D through the list, texture and read-back items; the old code goes | see below |
+| 3 | Unity, 3D | the same |
+| 4 | Godot, 3D | the same |
+| 5 | 2D, one request for each engine | the same |
+
+Proof for each engine, old code against new code: the bytes of the Published field after 1, 30 and 120 frames are the same for smoke, fire and water, also with a push from a Field; the number of passes is the same; one read-back arrives
+after the same number of frames; GPU and CPU time with 1, 8 and 32 fluids, in turn, in a quiet window. **Stop rule** as in §3.1 of the plan: worse GPU time, or CPU time worse by more than the noise, stops the step.
+
+## 5. Open
+
+- Unity's executor runs its command buffer at once, so a list that is made in the fluid's step runs before the particles that read it. The sort makes its list later, before a camera draws. So a fluid makes a list of its own, and the cost of
+  one more command buffer for each fluid has to be measured in request 3; one list for all fluids of a scope is the way out.
+- The first picture of 2D smoke, fire and Flow Maps: whether Unity's rendered one and the cleared one of the others have the same texels. To be looked at first in request 5.
+- Order of request 1 and `GpuWork.h`: its resource record has no size of its own, so `clear` and `kind` go into it before it lands, with the sort in Unity. The list has one: Repeat and Read-back go to its end with request 1. An executor refuses
+  what it does not know.

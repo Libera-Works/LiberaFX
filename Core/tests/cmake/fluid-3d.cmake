@@ -39,5 +39,9 @@ add_executable(liberafx_fluid3d_events_tests tests/Gpu/Fluid3DEventsTests.cpp)
 target_include_directories(liberafx_fluid3d_events_tests PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated/fluid3d-reference")
 target_link_libraries(liberafx_fluid3d_events_tests PRIVATE liberafx_runtime Threads::Threads)
 add_test(NAME liberafx_fluid3d_events_tests COMMAND liberafx_fluid3d_events_tests)
+# #574 the frame of a fluid as a work list, against the plan.
+add_executable(liberafx_gpu_work_fluid_tests tests/Gpu/GpuWorkFluidTests.cpp)
+target_link_libraries(liberafx_gpu_work_fluid_tests PRIVATE liberafx_runtime)
+add_test(NAME liberafx_gpu_work_fluid_tests COMMAND liberafx_gpu_work_fluid_tests)
 # #255: these read compiler fixtures (native-fixture-ctest).
 liberafx_fixture_tests(liberafx_fluid3d_contract_fixture_tests)

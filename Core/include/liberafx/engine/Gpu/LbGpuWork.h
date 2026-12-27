@@ -25,13 +25,15 @@ namespace liberafx::gpu_work {
 enum class Module : std::uint32_t { ParticleSort = 0, InstanceParameters = 1, SpriteInstances = 2, ModelInstances = 3, RenderGraph = 4, RenderGraphBatch = 5,
     PointSetParticles = 6, PointSetTopology = 7, PointSetInstall = 8,
     DrawBox = 9, StripBox = 10, Constraint = 11, FieldReduce = 12, FieldGather = 13,
-    Topology = 14, TopologyCustom = 15, TopologyInterpolate = 16, TopologyRender = 17, TopologySurface = 18, Metaball = 19, ParticleBlend = 20, Reach = 21 };
+    Topology = 14, TopologyCustom = 15, TopologyInterpolate = 16, TopologyRender = 17, TopologySurface = 18, Metaball = 19, ParticleBlend = 20, Reach = 21,
+    Fluid3D = 32, Fluid3DSurfaceEvents = 33, Fluid3DVolumeTexture = 34 };
 
 // The dispatches of one stage and step never read what another of them writes, so an executor may record those of several systems together (#336).
 // None: work that is never shared.
 enum class Stage : std::uint32_t { RenderGraph = 0, Sort = 1, SpriteInstances = 2, ModelInstances = 3, InstanceParameters = 4, None = 5 };
 
 inline constexpr std::uint32_t kLbUnbound = 0xffffffffu; // a binding that the kernel does not read
+inline constexpr std::uint32_t kLbTexture = 1;           // Resource::kind
 
 // A structured buffer: one the executor was given (external is its index), or one that lives for this list.
 struct Resource {
@@ -39,9 +41,9 @@ struct Resource {
     std::uint32_t stride = 0, count = 0;
     std::uint32_t module = 0, slot = 0;       // the module and its resource that it is made for: its debug name
     std::uint32_t dataOffset = 0, dataSize = 0; // its first contents, in List::data; size 0: none
-    std::uint32_t clear = 0;                  // 1: starts as zeros
+    std::uint32_t clear = 0;                  // 1: starts as zeros, an external one too
     std::uint32_t owner = 0;                  // Builder::owner when it was added: a list has one buffer of its own for each owner, module and slot
-    std::uint32_t kind = 0;                   // 0: a buffer. 1 is kept for a texture. An executor refuses what it does not know
+    std::uint32_t kind = 0;                   // 0: a buffer; kLbTexture: an external texture. An executor refuses what it does not know
 };
 
 struct Dispatch {
@@ -55,6 +57,20 @@ struct Dispatch {
     std::uint32_t indirect = kLbUnbound, indirectOffset = 0;
 };
 
+// Dispatches that run several times, one round after the other: round r reads its constants r * constantsStride bytes further. Every round
+// reads what the one before wrote. Not nested.
+struct Repeat {
+    std::uint32_t first = 0, count = 0; // dispatches
+    std::uint32_t rounds = 0, constantsStride = 0;
+};
+
+// A copy for the CPU, taken when `after` dispatches of the list have run (a Repeat is over by then). An executor may not reorder around it.
+struct Readback {
+    std::uint32_t after = 0, resource = 0;
+    std::uint32_t bytes = 0; // from its start; 0: the whole buffer
+    std::uint32_t tag = 0;   // the caller's: which of its read-backs
+};
+
 struct List {
     std::uint32_t structSize = sizeof(List);
     std::uint32_t resourceCount = 0, bindingCount = 0, dispatchCount = 0;
@@ -63,6 +79,10 @@ struct List {
     const std::uint32_t* bindings = nullptr;
     const Dispatch* dispatches = nullptr;
     const std::uint8_t* data = nullptr;
+    // An executor that does not know these refuses a list that has any.
+    std::uint32_t repeatCount = 0, readbackCount = 0;
+    const Repeat* repeats = nullptr;
+    const Readback* readbacks = nullptr;
 };
 
 // Keeps its memory between lists.
@@ -71,6 +91,8 @@ struct Builder final {
     std::vector<std::uint32_t> bindings;
     std::vector<Dispatch> dispatches;
     std::vector<std::uint8_t> data;
+    std::vector<Repeat> repeats;
+    std::vector<Readback> readbacks;
     std::uint32_t owner = 0; // of the resources added from now on: a renderer and camera, so that an executor can keep their buffers
 
     LIBERA_RUNTIME_CORE_API void reset() noexcept;
