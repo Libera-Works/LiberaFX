@@ -25,7 +25,7 @@ namespace liberafx::gpu_work {
 enum class Module : std::uint32_t { ParticleSort = 0, InstanceParameters = 1, SpriteInstances = 2, ModelInstances = 3, RenderGraph = 4, RenderGraphBatch = 5,
     PointSetParticles = 6, PointSetTopology = 7, PointSetInstall = 8,
     DrawBox = 9, StripBox = 10, Constraint = 11, FieldReduce = 12, FieldGather = 13,
-    Topology = 14, TopologyCustom = 15, TopologyInterpolate = 16, TopologyRender = 17, TopologySurface = 18, Metaball = 19 };
+    Topology = 14, TopologyCustom = 15, TopologyInterpolate = 16, TopologyRender = 17, TopologySurface = 18, Metaball = 19, ParticleBlend = 20 };
 
 // The dispatches of one stage and step never read what another of them writes, so an executor may record those of several systems together (#336).
 // None: work that is never shared.
@@ -375,5 +375,16 @@ struct MetaballInput {
 };
 struct MetaballBuffers { std::uint32_t particles = 0, outputs = 0, triangleTable = 0; }; // external; metaball::TriTable
 LIBERA_RUNTIME_CORE_API auto addMetaballs(Builder& builder, const MetaballInput& input, const MetaballBuffers& buffers) -> SurfaceResources;
+
+// ---- Particles between two steps (#250; GpuParticleBlend.lsl) ----
+
+struct ParticleBlendInput {
+    std::uint32_t structSize = sizeof(ParticleBlendInput);
+    std::uint32_t capacity = 0, particleBase = 0; // #278: the system's first particle in its pool
+    float alpha = 0;                              // FixedStepInfo::alpha; more than 1 counts as 1
+};
+// particles: after the last step; previous: before it, from its own particle 0 as drawn. All external, a particle's stride.
+LIBERA_RUNTIME_CORE_API void addParticleBlend(Builder& builder, const ParticleBlendInput& input, std::uint32_t particles, std::uint32_t previous,
+    std::uint32_t drawn);
 
 } // namespace liberafx::gpu_work

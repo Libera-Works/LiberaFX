@@ -62,6 +62,13 @@ auto instancesHead(const InstancesInput& input) noexcept -> InstancesHead
     return {input.count, input.outputStride, input.particleBase, input.particleLayout, {input.position, input.right, input.up, 0}, {0, input.color, 0, 0}};
 }
 
+struct ParticleBlendConstants {
+    std::uint32_t capacity;
+    float alpha;
+    std::uint32_t particleBase, padding;
+};
+static_assert(sizeof(ParticleBlendConstants) == 16);
+
 } // namespace gpu_work_detail
 
 using namespace gpu_work_detail;
@@ -287,6 +294,15 @@ void addModelInstances(Builder& builder, const InstancesInput& input, const Inst
     const auto particles = given(builder, buffers.particles, module, 0), outputs = given(builder, buffers.outputs, module, 1);
     const auto rows = given(builder, buffers.instances, module, 2), order = given(builder, buffers.order, module, 3);
     addStep(builder, module, 0, Stage::ModelInstances, {particles, outputs, rows, order}, constants, input.count);
+}
+
+void addParticleBlend(Builder& builder, const ParticleBlendInput& input, std::uint32_t particles, std::uint32_t previous, std::uint32_t drawn)
+{
+    if (input.capacity == 0) return;
+    constexpr auto module = Module::ParticleBlend;
+    const auto now = given(builder, particles, module, 0), before = given(builder, previous, module, 1), mixed = given(builder, drawn, module, 2);
+    addStep(builder, module, 0, Stage::None, {now, before, mixed},
+        ParticleBlendConstants{input.capacity, input.alpha < 1.0f ? input.alpha : 1.0f, input.particleBase, 0}, input.capacity);
 }
 
 } // namespace liberafx::gpu_work

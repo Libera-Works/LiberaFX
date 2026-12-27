@@ -1367,6 +1367,9 @@
       "moduleVersion": 2,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuParticleBlend.usf",
+      "sources": [
+        "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuParticleBlendModule.generated.cpp"
+      ],
       "bindings": [
         {
           "name": "Particles",

@@ -560,6 +560,18 @@ int main()
         builder.reset();
         LIBERAFX_CHECK(work::addMetaballs(builder, balls, {0, 1, 2}).vertices == work::kLbUnbound && builder.view().dispatchCount == 0);
     }
+    {
+        auto blend = work::ParticleBlendInput{};
+        blend.capacity = 65;
+        blend.particleBase = 640;
+        blend.alpha = 1.5f;
+        builder.reset();
+        work::addParticleBlend(builder, blend, 0, 1, 2);
+        list = builder.view();
+        const auto& mix = list.dispatches[0];
+        LIBERAFX_CHECK(list.dispatchCount == 1 && mix.groups[0] == 2 && list.resources[list.bindings[mix.bindings + 2]].external == 2);
+        LIBERAFX_CHECK(word(list, mix, 0) == 65 && number(mix, 1) == 1 && word(list, mix, 2) == 640);
+    }
     std::puts("GPU work lists: ok");
     return 0;
 }

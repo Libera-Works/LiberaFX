@@ -5,28 +5,9 @@
 // simulation, Fields and Point Sets keep reading Particles; ribbons take what joins what from Particles and show the drawn
 // ones (#277, ELiberaGpuTopologyStage).
 #include "LiberaGpuState.h"
+#include "LiberaGpuWork.h"
 
 using liberafx::gpu::kLbGpuParticleStrideBytes;
-
-class FLiberaGpuParticleBlendCS : public FGlobalShader
-{
-    DECLARE_GLOBAL_SHADER(FLiberaGpuParticleBlendCS);
-    SHADER_USE_PARAMETER_STRUCT(FLiberaGpuParticleBlendCS, FGlobalShader);
-    BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
-        // Generated from Core/Shared/Shaders/GpuParticleBlend (gpu-particle-blend).
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaGpuParticleBlendParticles)
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaGpuParticleBlendPrevious)
-        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint4>, LiberaGpuParticleBlendDrawn)
-        SHADER_PARAMETER(uint32, LiberaGpuParticleBlendCapacity)
-        SHADER_PARAMETER(uint32, LiberaGpuParticleBlendParticleBase) // #278: the system's first particle in its pool
-        SHADER_PARAMETER(float, LiberaGpuParticleBlendAlpha)
-    END_SHADER_PARAMETER_STRUCT()
-    static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters)
-    {
-        return IsFeatureLevelSupported(parameters.Platform, ERHIFeatureLevel::SM5);
-    }
-};
-IMPLEMENT_GLOBAL_SHADER(FLiberaGpuParticleBlendCS, "/LiberaGpu/Private/LiberaGpuParticleBlend.usf", "Blend", SF_Compute);
 
 void FLiberaGpuState::CaptureRenderPrevious(FRHICommandListImmediate& commandList)
 {
@@ -82,16 +63,15 @@ void FLiberaGpuState::MixParticles(FRHICommandListImmediate& commandList, float 
     FRDGBuilder graph(commandList);
     const auto drawn = resources->BlendedParticles ? graph.RegisterExternalBuffer(resources->BlendedParticles)
         : graph.CreateBuffer(LiberaGpuParticlesDesc(uint32(Capacity)), TEXT("LiberaGpu.BlendedParticles"));
-    auto* parameters = graph.AllocParameters<FLiberaGpuParticleBlendCS::FParameters>();
-    parameters->LiberaGpuParticleBlendParticles = graph.CreateSRV(graph.RegisterExternalBuffer(resources->ParticleBuffer()));
-    parameters->LiberaGpuParticleBlendParticleBase = resources->ParticleBase(); // #278
-    parameters->LiberaGpuParticleBlendPrevious = graph.CreateSRV(graph.RegisterExternalBuffer(resources->PreviousParticles));
-    parameters->LiberaGpuParticleBlendDrawn = graph.CreateUAV(drawn);
-    parameters->LiberaGpuParticleBlendCapacity = uint32(Capacity);
-    parameters->LiberaGpuParticleBlendAlpha = FMath::Min(alpha, 1.0f);
-    FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("%s.ParticleBlend", *ProfileName),
-        TShaderMapRef<FLiberaGpuParticleBlendCS>(GetGlobalShaderMap(GMaxRHIFeatureLevel)), parameters,
-        FIntVector(FMath::DivideAndRoundUp(Capacity, 64), 1, 1));
+    auto input = liberafx::gpu_work::ParticleBlendInput{};
+    input.capacity = uint32(Capacity);
+    input.particleBase = resources->ParticleBase(); // #278
+    input.alpha = alpha;
+    static auto builder = liberafx::gpu_work::Builder{}; // render thread; keeps its memory
+    builder.reset();
+    liberafx::gpu_work::addParticleBlend(builder, input, 0, 1, 2);
+    AddLiberaGpuWork(graph, builder.view(), {{graph.RegisterExternalBuffer(resources->ParticleBuffer()), nullptr},
+        {graph.RegisterExternalBuffer(resources->PreviousParticles), nullptr}, {drawn, nullptr}}, nullptr, *ProfileName);
     resources->BlendedParticles = graph.ConvertToExternalBuffer(drawn);
     if (resources->PoolSlot) // #278: the slot's custom data beside the mix, so the draws read both at base 0
     {
