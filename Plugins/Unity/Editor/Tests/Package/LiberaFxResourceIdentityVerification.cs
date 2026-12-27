@@ -791,7 +791,8 @@ namespace LiberaFx.Unity.Editor
                 }
             };
             var renderBytes = Encoding.UTF8.GetBytes(JsonUtility.ToJson(payload));
-            var prepare = lookupType.GetMethod("Prepare", InstanceFields);
+            var prepare = lookupType.GetMethod("Prepare", InstanceFields, null,
+                new[] { typeof(string), typeof(byte[]), typeof(byte[]), typeof(byte[]), typeof(bool) }, null);
             Require(prepare != null, "Runtime binding lookup Prepare method was not found.");
             var prepared = prepare.Invoke(lookup,
                 new object[] { "root", renderBytes, Array.Empty<byte>(), Array.Empty<byte>(), true });
