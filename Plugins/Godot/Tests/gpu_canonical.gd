@@ -164,8 +164,8 @@ func dispatch(packet_name: String, cases: Array) -> PackedByteArray:
 		mappings.encode_float((22 + row) * 16 + row * 4, 1.0)
 	var registers := maxi(1, packet.decode_u32(16)) * cases.size() * 4  # #225: register words
 	# gpu-particle bindings: 0 Particles, 1 CustomData, 2 Registers, 3 Instructions, 4 WorldFieldData,
-	# 5 Events (#175), 6 Trace, 7 FieldMappings, 8 Instances (#274), 9..12 FlowMap0..3 (sampler + texture),
-	# 13 SpawnState (#212).
+	# 5 Events (#175), 6 FieldMappings, 7 Instances (#274), 8..11 FlowMap0..3 (sampler + texture),
+	# 12 SpawnState (#212).
 	var buffers: Array[RID] = [
 		device.storage_buffer_create(data.size(), data),
 		device.storage_buffer_create(16, zero.slice(0, 16)),
@@ -173,7 +173,6 @@ func dispatch(packet_name: String, cases: Array) -> PackedByteArray:
 		device.storage_buffer_create(packet.size(), packet),
 		device.storage_buffer_create(32, zero.slice(0, 32)),
 		device.storage_buffer_create(GpuParticles.STRIDE, zero.slice(0, GpuParticles.STRIDE)),
-		device.storage_buffer_create(32, zero.slice(0, 32)),
 		device.storage_buffer_create(mappings.size(), mappings),
 		device.storage_buffer_create(mappings.size(), mappings)] # Instances: not read by one system
 	var format := RDTextureFormat.new()

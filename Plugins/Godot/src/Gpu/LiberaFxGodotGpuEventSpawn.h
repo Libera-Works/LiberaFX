@@ -1,5 +1,5 @@
 // #212 indirect GPU spawn (docs/design/gpu-event-spawn.md): K children per event of a GPU Event Points set, decided on
-// the GPU. SpawnState (binding 13, 16 words, Core LbGpuEventSpawn.h) keeps the emitter's ring; PrepareSpawn (1 thread)
+// the GPU. SpawnState (binding 12, 16 words, Core LbGpuEventSpawn.h) keeps the emitter's ring; PrepareSpawn (1 thread)
 // decides each step's range before the Spawn packet, which then reads it (SpawnCount 0xffffffff).
 #pragma once
 #include "LiberaFxGodotGpuDetail.h"

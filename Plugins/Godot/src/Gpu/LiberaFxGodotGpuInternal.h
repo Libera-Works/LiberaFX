@@ -341,7 +341,7 @@ struct EmitterResources {
     // links, #193), else one zeroed copy.
     godot::RID events;
     std::uint32_t eventCopies = 0;
-    // #212 (binding 13): SpawnState, 16 words; a zeroed stand-in without an event spawn. PrepareSpawn's uniform set.
+    // #212 (binding 12): SpawnState, 16 words; a zeroed stand-in without an event spawn. PrepareSpawn's uniform set.
     godot::RID spawnState, prepareSpawnUniforms;
     std::shared_ptr<GpuEventSpawnDrops> eventSpawnDrops; // #399 reads spawnState's dropped children back
     bool eventsTaken = false; // a step took events since the last read
