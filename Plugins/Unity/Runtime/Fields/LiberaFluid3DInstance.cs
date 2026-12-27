@@ -214,7 +214,7 @@ namespace LiberaFx.Unity
             ThrowSpray((double)stepDelta * LastSubsteps);
             // Fluid Field: once per frame while a Field collects the tags, the coarse grid into the Divergence
             // scratch (rewritten by the next step's Divergence pass), for its readers.
-            if (FluidField != null && FluidField.ForCpu(domainToEffect))
+            if (FluidField != null && FluidField.ForCpu())
             {
                 Reduce(NativeFluid.Pass3DFieldGrid, FluidField.Grid);
                 FluidField.Download(fields[NativeFluid.FieldDivergence]);
@@ -222,7 +222,7 @@ namespace LiberaFx.Unity
             if (FluidField != null && FluidField.ForGpu)
             {
                 Reduce(NativeFluid.Pass3DFieldGridGpu, FluidField.Grid.gpu);
-                FluidField.Made(fields[NativeFluid.FieldDivergence], domainToEffect);
+                FluidField.Made(fields[NativeFluid.FieldDivergence]);
             }
             // W6-3: once per frame while a Field collects the tags, dense cells into the table, then its download.
             if (FieldReadback != null && FieldReadback.Begin(out var table))

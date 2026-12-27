@@ -134,7 +134,7 @@ func fluids() -> void:
 		"the fourth does not fit, and the message names the effect, what it wanted and the limit: " + why)
 
 
-# #394: a hundred shots show one model. It is there once, so it counts once against the 256 MiB of an effect, and not at
+# #394: a hundred shots show one model. It is there once, so it counts once against the 256 MiB of models that Godot gives an effect, and not at
 # all when the last shot ended; two rounds.
 func shared_model() -> void:
 	const SHOTS := 100

@@ -15,7 +15,7 @@ namespace LiberaFx.Unity
         {
             internal LiberaFluidFieldGrid grid;
             internal ComputeBuffer now, before;
-            internal double[] nowMatrix, beforeMatrix;
+            internal double[] nowMatrix = new double[16], beforeMatrix = new double[16];
             internal bool nowMade, beforeMade, keep;
             internal int frame;
         }
@@ -55,7 +55,7 @@ namespace LiberaFx.Unity
                 Copy().SetBuffer(keepKernel, CellsId, entry.now);
                 copy.SetBuffer(keepKernel, KeptId, entry.before);
                 Dispatch(keepKernel, 0, entry.grid.CellCount);
-                entry.beforeMatrix = entry.nowMatrix;
+                (entry.beforeMatrix, entry.nowMatrix) = (entry.nowMatrix, entry.beforeMatrix); // Made writes the new one
             }
             entry.nowMade = false;
         }
@@ -67,7 +67,7 @@ namespace LiberaFx.Unity
             if (!entries.TryGetValue(id, out var entry)) entries[id] = entry = new Entry();
             entry.grid = grid;
             entry.now = cells;
-            entry.nowMatrix = domainToEffect;
+            Array.Copy(domainToEffect, entry.nowMatrix, 16);
             entry.nowMade = true;
             entry.frame = Time.frameCount;
         }

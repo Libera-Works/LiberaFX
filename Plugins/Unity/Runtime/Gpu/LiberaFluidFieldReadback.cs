@@ -32,8 +32,6 @@ namespace LiberaFx.Unity
     /// </summary>
     internal sealed unsafe class LiberaFluidFieldReadback : IDisposable
     {
-        static readonly double[] Identity = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 };
-
         IntPtr readback;
         int slot = -1; // to fill in this frame
         readonly double[] matrix = new double[16];
@@ -54,7 +52,7 @@ namespace LiberaFx.Unity
         /// <summary>Grids made on the GPU (tests).</summary>
         internal int GridsMade { get; private set; }
         /// <summary>The fluid's current domain -> effect (row-major), for a still grid.</summary>
-        internal double[] Placement { get; private set; } = Identity;
+        internal double[] Placement { get; } = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 };
         /// <summary>The grids that arrived, and the speed of the newest one's fastest cell (tests).</summary>
         internal int Deliveries => Counts(out _);
         internal float LastMaxSpeed { get { Counts(out var fastest); return fastest; } }
@@ -66,25 +64,29 @@ namespace LiberaFx.Unity
                 ? (int)deliveries : 0;
         }
 
-        internal void Place(Matrix4x4 domainToEffect) => Placement = RowMajor(domainToEffect);
+        internal void Place(Matrix4x4 domainToEffect)
+        {
+            for (var row = 0; row < 4; ++row)
+                for (var column = 0; column < 4; ++column) Placement[row * 4 + column] = domainToEffect[row, column];
+        }
 
         /// <summary>Before the fluid steps, which overwrites its scratch.</summary>
         internal void BeginStep() => LiberaFluidGrids.BeginStep(GridId);
 
         /// <summary>Once per frame after the steps: whether to make the grid of the CPU (FieldGrid, then Download) and that
         /// of the GPU (FieldGridGpu, then Made). Both go into the same scratch, so the CPU's is first.</summary>
-        internal bool ForCpu(Matrix4x4 domainToEffect)
+        internal bool ForCpu()
         {
             if (readback == IntPtr.Zero) return false;
-            fixed (double* placed = RowMajor(domainToEffect))
+            fixed (double* placed = Placement)
                 NativeFluid.Require(NativeFluid.libera_fluid_readback_begin(readback, Readers, placed, out slot), "libera_fluid_readback_begin");
             return slot >= 0;
         }
         internal bool ForGpu => readback != IntPtr.Zero && (Readers & NativeInstance.NativeSpawnableHostBase.FluidReadByGpu) != 0;
 
-        internal void Made(ComputeBuffer grid, Matrix4x4 domainToEffect)
+        internal void Made(ComputeBuffer grid)
         {
-            LiberaFluidGrids.Made(GridId, grid, Grid.gpu, RowMajor(domainToEffect));
+            LiberaFluidGrids.Made(GridId, grid, Grid.gpu, Placement);
             ++GridsMade;
         }
 
@@ -127,14 +129,6 @@ namespace LiberaFx.Unity
                     "libera_fluid_readback_consume");
                 return fresh != 0;
             }
-        }
-
-        internal static double[] RowMajor(Matrix4x4 m)
-        {
-            var lanes = new double[16];
-            for (var row = 0; row < 4; ++row)
-                for (var column = 0; column < 4; ++column) lanes[row * 4 + column] = m[row, column];
-            return lanes;
         }
 
         /// <summary>The fluid is switched off: its readers find no grid until it steps again, on the GPU or on the CPU.</summary>

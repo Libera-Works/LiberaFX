@@ -15,7 +15,7 @@ public:
     SHADER_USE_PARAMETER_STRUCT(FLiberaFluid3DSurfaceEventsCS, FGlobalShader);
     BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaFluid3DSurfaceEventsPublished)
-        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<LiberaParticle>, LiberaFluid3DSurfaceEventsRecords)
+        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint4>, LiberaFluid3DSurfaceEventsRecords)
         SHADER_PARAMETER(FMatrix44f, LiberaFluid3DSurfaceEventsDomainToEffect)
         SHADER_PARAMETER(FUintVector4, LiberaFluid3DSurfaceEventsCells)
         SHADER_PARAMETER(FVector4f, LiberaFluid3DSurfaceEventsDomain)

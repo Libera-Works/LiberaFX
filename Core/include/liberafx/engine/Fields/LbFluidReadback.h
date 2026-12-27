@@ -85,12 +85,15 @@ public:
         fresh_ = false;
     }
 
-    // The newest grid with its placement, once. latency: the frames that it took.
-    auto consume(std::vector<float> &cells, std::array<double, 16> &domainToEffect, int &latency) -> bool
+    // The newest grid with its placement, once: take(values, count) copies it to where the caller keeps it, and calls nothing here.
+    // latency: the frames that it took.
+    template <typename Take>
+    auto consume(Take &&take, std::array<double, 16> &domainToEffect, int &latency) -> bool
     {
         const auto guard = std::lock_guard<std::mutex>(lock_);
-        if (!std::exchange(fresh_, false)) return false;
-        cells = cells_;
+        if (!fresh_) return false;
+        take(static_cast<const float *>(cells_.data()), cells_.size());
+        fresh_ = false;
         domainToEffect = domainToEffect_;
         latency = latency_;
         return true;

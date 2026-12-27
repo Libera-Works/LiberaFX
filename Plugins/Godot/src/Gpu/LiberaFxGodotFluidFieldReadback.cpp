@@ -137,18 +137,18 @@ auto FluidFieldHandOff::handOff(SpawnableHost& host, const std::vector<FluidFiel
         const auto readers = registered && !item.stopped ? host.fluidFieldSourceReaders(item.id) : 0u;
         const auto collected = (readers & liberafx::gpu::kLbFluidReadByCpu) != 0;
         item.readback->readers.store(readers);
-        auto cells = std::vector<float>{};
         auto matrix = std::array<double, 16>{};
         auto latency = 0;
-        const auto fresh = item.readback->copies.consume(cells, matrix, latency);
-        const auto flowing = fresh && collected && cells.size() == static_cast<std::size_t>(config.grid.cellCount()) * 4;
+        const auto fresh = item.readback->copies.consume(
+            [&](const float* values, std::size_t size) { cells_.assign(values, values + size); }, matrix, latency);
+        const auto flowing = fresh && collected && cells_.size() == static_cast<std::size_t>(config.grid.cellCount()) * 4;
         // Grids arrive a few frames late; once nobody collects, the source goes still again.
         if (registered && !flowing && (collected || flowing_.count(item.id) == 0)) continue;
         if (!flowing) matrix = item.readback->placement;
         auto tags = std::vector<const char*>{};
         for (const auto& tag : config.tags) tags.push_back(tag.c_str());
         if (host.setFluidFieldSource(item.id, tags.data(), tags.size(), matrix.data(), config.grid.boxMin, config.grid.boxSize,
-                config.grid.dims, flowing ? cells.data() : nullptr) != Result::Ok)
+                config.grid.dims, flowing ? cells_.data() : nullptr) != Result::Ok)
         {
             error = "Cannot hand a fluid to the World Field";
             return Result::NotReady;

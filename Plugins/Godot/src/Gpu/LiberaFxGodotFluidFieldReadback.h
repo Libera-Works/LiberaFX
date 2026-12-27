@@ -123,6 +123,7 @@ public:
 
 private:
     std::unordered_set<std::uint32_t> registered_, flowing_;
+    std::vector<float> cells_; // the grid that is handed over; kept for its memory
 };
 
 } // namespace liberafx::godot_adapter::gpu_detail

@@ -16,7 +16,7 @@ bool FLiberaSpawnableRenderState::FImpl::PublishFluidField(const FInstance& inst
     const auto readers = registered && !stopped ? Owner.GetFluidFieldSourceReaders(source) : 0u;
     const auto collected = (readers & liberafx::gpu::kLbFluidReadByCpu) != 0;
     gpu.SetFluidFieldReaders(readers);
-    auto cells = TArray<float>{};
+    auto& cells = FluidFieldCells;
     auto domainToEffect = std::array<double, 16>{};
     auto latency = int32{};
     const auto fresh = gpu.ConsumeFluidField(cells, domainToEffect, latency);

@@ -90,7 +90,7 @@ namespace LiberaFx.Unity.Editor
             }
         }
 
-        // #394: a hundred shots show one model. It is there once, so it counts once against the 128 MiB of an effect; two rounds.
+        // #394: a hundred shots show one model. It is there once, so it counts once against the 128 MiB of models that Unity gives an effect; two rounds.
         private static void VerifySharedModel()
         {
             const int shots = 100;

@@ -368,11 +368,10 @@ LiberaResult LIBERA_INTEROP_CALL libera_fluid_readback_consume(LiberaFluidReadba
     if (!readback) return LIBERA_INVALID_HANDLE;
     if (!cells || count < readback->cells || !domainToEffect || !fresh) return LIBERA_INVALID_ARGUMENT;
     try {
-        auto newest = std::vector<float>{};
         auto matrix = std::array<double, 16>{};
         auto latency = 0;
-        *fresh = readback->readback.consume(newest, matrix, latency) ? 1u : 0u;
-        std::copy(newest.begin(), newest.end(), cells);
+        *fresh = readback->readback.consume([&](const float* values, std::size_t size) { std::copy_n(values, size, cells); },
+            matrix, latency) ? 1u : 0u;
         if (*fresh != 0) std::copy(matrix.begin(), matrix.end(), domainToEffect);
         return LIBERA_OK;
     } catch (const std::bad_alloc&) {

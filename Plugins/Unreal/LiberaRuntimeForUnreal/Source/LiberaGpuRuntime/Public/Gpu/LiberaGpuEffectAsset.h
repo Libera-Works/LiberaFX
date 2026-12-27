@@ -289,8 +289,9 @@ struct FLiberaGpuFluidField
     bool IsSource() const { return Factor > 0 && !Tags.IsEmpty(); }
     int32 CellCount() const { return Dims.X * Dims.Y * Dims.Z; }
 };
-// Core's fluid grid (liberafx::gpu_payload::FluidField: tags, then the grid when they are set) as the runtime keeps it.
+// Core's spray of a Fluid 3D as the runtime keeps it.
 LIBERAGPURUNTIME_API TArray<FLiberaGpuFluidSurfaceEvents> LiberaGpuFluidSurfaceEventsFrom(const std::vector<liberafx::gpu_payload::SurfaceEvents>& events);
+// Core's fluid grid (liberafx::gpu_payload::FluidField: tags, then the grid when they are set) as the runtime keeps it.
 LIBERAGPURUNTIME_API FLiberaGpuFluidField LiberaGpuFluidFieldFrom(const liberafx::gpu_payload::FluidField& field);
 // Core's Field source (GPU particles and Fluid 3D) as the runtime keeps it; absent: not a source.
 LIBERAGPURUNTIME_API FLiberaGpuFieldSource LiberaGpuFieldSourceFrom(const std::optional<liberafx::gpu_payload::FieldSource>& source);

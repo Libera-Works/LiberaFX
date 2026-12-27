@@ -56,6 +56,7 @@ namespace LiberaFx.Unity
         readonly LiberaGpuPointSetPublishPayload payload;
         readonly ComputeShader publish, install;
         readonly int countKernel, scanKernel, writeKernel, installKernel;
+        readonly int[] kernels; // of publish
         GraphicsBuffer region, scratch;
         int pending, run; // run: the times it was stopped
         uint[] newest = Array.Empty<uint>();
@@ -75,6 +76,7 @@ namespace LiberaFx.Unity
             countKernel = publish.FindKernel("Count");
             scanKernel = publish.FindKernel("Scan");
             writeKernel = publish.FindKernel("Write");
+            kernels = new[] { countKernel, scanKernel, writeKernel };
             installKernel = install.FindKernel("Install");
             region = new GraphicsBuffer(GraphicsBuffer.Target.Structured, (int)payload.regionWords, 4);
             region.SetData(new uint[payload.regionWords]);
@@ -100,7 +102,7 @@ namespace LiberaFx.Unity
             if (disposed || particles == null || LiberaGpuLayout.ParticleCount(particles) < payload.slots) return;
             var chunks = Chunks(payload.slots);
             publish.SetInts(SourceId, (int)payload.slots, (int)payload.points, chunks, (int)payload.events);
-            foreach (var kernel in new[] { countKernel, scanKernel, writeKernel })
+            foreach (var kernel in kernels)
             {
                 publish.SetBuffer(kernel, ParticlesId, particles);
                 publish.SetBuffer(kernel, RegionId, region);
@@ -116,7 +118,7 @@ namespace LiberaFx.Unity
                 topology.SegmentCapacity < payload.slots) return;
             var chunks = Chunks(payload.slots);
             publish.SetInts(SourceId, (int)payload.slots, (int)payload.points, (int)payload.primitives, chunks);
-            foreach (var kernel in new[] { countKernel, scanKernel, writeKernel })
+            foreach (var kernel in kernels)
             {
                 publish.SetBuffer(kernel, PointsId, topology.PointsBuffer);
                 publish.SetBuffer(kernel, SegmentsId, topology.SegmentsBuffer);

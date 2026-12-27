@@ -108,8 +108,9 @@ void FLiberaGpuFluidFieldReadback::Enqueue(FRDGBuilder& graph, int32 slot, FRDGB
 
 bool FLiberaGpuFluidFieldReadback::Consume(TArray<float>& cells, std::array<double, 16>& domainToEffect, int32& latency)
 {
-    auto newest = std::vector<float>{};
-    if (!Copies.consume(newest, domainToEffect, latency)) return false;
-    cells = TArray<float>(newest.data(), int32(newest.size()));
-    return true;
+    return Copies.consume([&](const float* values, std::size_t size)
+    {
+        cells.Reset(); // keeps its memory
+        cells.Append(values, int32(size));
+    }, domainToEffect, latency);
 }
