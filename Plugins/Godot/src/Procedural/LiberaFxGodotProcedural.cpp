@@ -49,20 +49,17 @@ struct Definition
     std::map<std::string, ResourceDefinition> resources;
 };
 // The procedural resources of a scope's render configuration, keyed by id text (sprites::idText).
-static auto prepare(const SpawnablePackage& package, const std::vector<std::uint8_t>& bytes, std::uint32_t level, const Bindings& bindings, Definition& output) -> Result
+static auto prepare(const host::EffectPlan& plan, std::size_t scope, std::uint32_t level, const Bindings& bindings, Definition& output) -> Result
 {
-    if (bytes.empty())
-    {
-        return Result::Ok;
-    }
-    auto description = draw::RenderDescription{};
+    const auto& package = plan.package();
+    auto shared = std::shared_ptr<const draw::RenderDescription>{};
     auto error = draw::DescribeError{};
-    if (const auto read = draw::describeRender(bytes.data(), bytes.size(), description, false, &error, level); read != Result::Ok)
+    if (const auto read = plan.render(scope, level, shared, &error, false); read != Result::Ok)
     {
         UtilityFunctions::push_error(String("LiberaFX procedural resources: ") + String::utf8(error.message.c_str()));
         return read;
     }
-    for (const auto& resource : description.procedural)
+    for (const auto& resource : shared->procedural)
     {
         auto item = ResourceDefinition{};
         item.native = resource.definition;
@@ -348,17 +345,19 @@ auto ProceduralPackageRenderer::Impl::create(const Definition& definition, const
 
 ProceduralPackageRenderer::ProceduralPackageRenderer() : impl_(std::make_unique<Impl>()) {}
 ProceduralPackageRenderer::~ProceduralPackageRenderer() = default;
-auto ProceduralPackageRenderer::prepare(const SpawnablePackage& package, const Bindings& textures) -> Result
+auto ProceduralPackageRenderer::prepare(const host::EffectPlan& plan, const Bindings& textures) -> Result
 {
+    const auto& package = plan.package();
     const auto level = featureLevel(package); // #391
-    auto result = procedural_godot::prepare(package, package.rootRenderConfiguration, level, textures, impl_->rootDefinition);
+    auto result = procedural_godot::prepare(plan, 0, level, textures, impl_->rootDefinition);
     if (result != Result::Ok)
     {
         return result;
     }
+    auto scope = std::size_t{};
     for (const auto& item : package.templates)
     {
-        auto definition = Definition{}; result = procedural_godot::prepare(package, item.renderConfiguration, level, textures, definition);
+        auto definition = Definition{}; result = procedural_godot::prepare(plan, ++scope, level, textures, definition);
         if (result != Result::Ok)
         {
             return result;

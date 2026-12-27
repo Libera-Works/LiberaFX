@@ -176,6 +176,7 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
     auto plan = std::shared_ptr<const liberafx::host::EffectPlan>{}; // #394
     auto result = liberafx::host::processEffectPlans().get(played.bytes, played.count, plan);
     if (result != Result::Ok) return refused(result, "The package cannot be read");
+    holdPlan(plan);
     const auto& package = plan->package();
     // #215/#244: an effect with soft Point Set libraries starts once the libraries its slots name are loaded
     // (play() binds the package's soft_libraries; _play_package bytes are played as given).
@@ -203,7 +204,7 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
     candidate->assetOverride = played.assetOverride;
     auto views = std::optional<draw_order::ScopedViews>{};
     views.emplace(placeView_); // #125
-    result = PackageGpuRenderer::create(package, textureBindings_, candidate->gpu, gpuError_,
+    result = PackageGpuRenderer::create(*plan, textureBindings_, candidate->gpu, gpuError_,
         [this](const draw::Model& model, godot::Ref<godot::Mesh>& mesh, godot::Ref<godot::Material>& material, std::vector<GpuModelInput>& inputs) {
             return PackageRenderRenderer::prepareModelMesh(model, meshBindings_, textureBindings_, materialBindings_, mesh,
                 material, inputs);
@@ -212,7 +213,7 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
             return PackageRenderRenderer::prepareSpriteMaterial(renderer, textureBindings_, materialBindings_, choice);
         }, String(get_name()).utf8().get_data());
     if (result == Result::Ok) {
-        result = PackageRenderRenderer::create(package, meshBindings_, textureBindings_, materialBindings_,
+        result = PackageRenderRenderer::create(*plan, meshBindings_, textureBindings_, materialBindings_,
             candidate->renderer, gpuError_, candidate->gpu.get());
     }
     if (result != Result::Ok) return refused(result, "What the effect draws cannot be prepared: is a mesh, texture or material of the package not bound?");
@@ -245,7 +246,8 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
         if (result == Result::Ok) { candidate->packageHost.reset(ordinary.release()); }
     }
     if (result != Result::Ok) return refused(result, result == Result::UnsupportedBinary
-        ? "The effect was exported by another version of LIBERA FX. Export it again" : "The effect cannot be made from its package");
+        ? "The effect was exported by another version of LIBERA FX. Export it again" : result == Result::InvalidBinary
+        ? "The effect cannot be made from its package. If another version of LIBERA FX exported it, export it again" : "The effect cannot be made from its package");
     warnOfEmptyValues(*candidate->packageHost, package_.is_valid() ? package_->get_path() : String{}, get_name());
     if (result == Result::Ok) result = candidate->packageHost->setCoordinateBasis(coordinateBasis_);
     if (result == Result::Ok) result = reportRenderer(*candidate->packageHost, package_.is_valid() ? package_->get_path() : String{}, get_name());

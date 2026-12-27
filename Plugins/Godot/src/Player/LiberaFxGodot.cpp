@@ -306,6 +306,7 @@ void initialize(godot::ModuleInitializationLevel level)
         registerFluid3DClasses();
         fluid_pool::registerClasses();
         godot::ClassDB::register_internal_class<LiberaSharedEffectWorld>();
+        godot::ClassDB::register_internal_class<LiberaFxHeldPlan>(); // #394
         godot::ClassDB::register_class<LiberaFxGameIoEvent>(); // before the signals that carry it
         godot::ClassDB::register_class<LiberaFxEffect>();
         LiberaFxGlobals::initialize(); // #290

@@ -182,6 +182,8 @@ auto toHostOptions(const LiberaSpawnableHostOptions *configuration, liberafx::Sp
 auto findInstance(LiberaInstance handle) -> NativeInstance *;
 auto findSpawnableHost(LiberaSpawnableHostHandle handle)
     -> liberafx::SpawnableHost *;
+// #394: what was read once from the package of a host.
+auto hostPlan(LiberaSpawnableHostHandle handle, std::shared_ptr<const liberafx::host::EffectPlan> &out) noexcept -> LiberaResult;
 auto ownedSpawnableHost(LiberaSpawnableHostHandle handle,
                         liberafx::SpawnableHost *&out) -> LiberaResult;
 auto readSpawnableScope(std::uint32_t kind, const std::uint8_t *container,

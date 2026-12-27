@@ -438,12 +438,18 @@ namespace LiberaFx.Unity
             // #141: warm what the next Play will create (the transferred package while the editor sent one), with its soft
             // library slots bound (#244).
             var played = LiberaFxAssetOverride.PlayedPackage(package.PackageBytes);
+            package.HoldPlan(played, false); // #394: Play finds it
+            var bound = false;
             try
             {
-                if (LiberaFxPackage.ReadInfo(played).SoftLibraryCount != 0 && (played = package.BindSoftLibraries(played, out _)) == null)
-                    return NativeResult.NotReady;
+                if (LiberaFxPackage.ReadInfo(played).SoftLibraryCount != 0)
+                {
+                    if ((played = package.BindSoftLibraries(played, out _)) == null) return NativeResult.NotReady;
+                    package.HoldPlan(played, bound = true);
+                }
             }
             catch (InvalidOperationException) { return NativeResult.InvalidBinary; } // Play says why
+            if (!LiberaFxGraphics.Missing) package.ReadPlanAhead(bound);
             UseRuntimeProfile();
             return LiberaFxSharedSimulation.Prewarm(played, PreparedOptions);
         }
@@ -686,6 +692,7 @@ namespace LiberaFx.Unity
             NativeSpawnableHost candidate = null;
             // #141: a new host plays the asset's transferred package if the editor sent one (development builds).
             var packageBytes = LiberaFxAssetOverride.PlayedPackage(package.PackageBytes, out var overridden);
+            package.HoldPlan(packageBytes, false); // #394
             // #215/#244: soft Point Set library slots: the package is played bound to the asset's Soft Libraries (lazy entries
             // are loaded here; a loaded library asset registers itself). An unbound slot is named and the effect waits
             // (Loading); a library that does not fit is a failure.
@@ -700,6 +707,7 @@ namespace LiberaFx.Unity
                 packageBytes = bound;
                 if (MissingLibraries(packageBytes) != 0)
                     return FailStart(NativeResult.NotReady, package.name + ": a bound soft Point Set library did not register.");
+                package.HoldPlan(packageBytes, true);
             }
             try
             {
@@ -813,7 +821,8 @@ namespace LiberaFx.Unity
                     error is ArgumentException ? NativeResult.InvalidArgument :
                     error is InvalidOperationException && error.Message.StartsWith("LiberaFx:", StringComparison.Ordinal)
                         ? NativeResult.InvalidBinary : NativeResult.InvalidArgument;
-                return FailPlayback(result, "Could not start LiberaFx effect: " + error, candidate);
+                return FailPlayback(result, "Could not start LiberaFx effect: " + (result == NativeResult.InvalidBinary
+                    ? "if another version of LIBERA FX exported its package, export it again. " : "") + error, candidate);
             }
         }
 
@@ -864,14 +873,10 @@ namespace LiberaFx.Unity
             var renderResult = candidate.GetRootPayload(
                 SpawnableTemplatePayloadKind.RenderConfiguration, out var render);
             var rootRender = GetPayload(renderResult, render);
-            var containersResult = candidate.GetRootPayload(
-                SpawnableTemplatePayloadKind.GpuContainers, out var containers);
-            var rootContainers = GetPayload(containersResult, containers);
             var countResult = candidate.GetTemplateCount(out var count);
             if (countResult != NativeResult.Ok || count > MaximumTemplates)
                 throw new InvalidOperationException("Native template count is invalid or exceeds " + MaximumTemplates + ".");
-            var rootPrograms = GetGpuProgramsPayload(candidate, null);
-            var root = bindings.Prepare("root", rootRender, rootContainers, rootPrograms, true);
+            var root = bindings.Prepare("root", rootRender, candidate, 0);
             root.procedural?.Open(candidate);
             if (packageInfo.AutoDestroyWhenIdle && !packageInfo.RootEmissionKeepAlive &&
                 !packageInfo.RootGpuLifetimeKnown && root.gpuContainerCount != 0) // #290
@@ -887,12 +892,9 @@ namespace LiberaFx.Unity
                     throw new InvalidOperationException("Could not read a valid native template identity.");
                 var templateRenderResult = candidate.GetTemplatePayload(idBytes,
                     SpawnableTemplatePayloadKind.RenderConfiguration, out var templateRender);
-                var templateContainersResult = candidate.GetTemplatePayload(idBytes,
-                    SpawnableTemplatePayloadKind.GpuContainers, out var templateContainers);
-                if (templateRenderResult != NativeResult.Ok || templateContainersResult != NativeResult.Ok)
+                if (templateRenderResult != NativeResult.Ok)
                     throw new InvalidOperationException("Could not read template payload for " + templateId + ".");
-                var gpuPrograms = GetGpuProgramsPayload(candidate, idBytes);
-                var prepared = bindings.Prepare(templateId, templateRender, templateContainers, gpuPrograms);
+                var prepared = bindings.Prepare(templateId, templateRender, candidate, 1 + (uint)index);
                 prepared.procedural?.Open(candidate);
                 if (templates.ContainsKey(templateId))
                     throw new InvalidOperationException("Duplicate native template identity " + templateId + ".");
@@ -900,18 +902,6 @@ namespace LiberaFx.Unity
             }
             LiberaFxGraphics.WarnOfEmptyValues(candidate, package, this);
             return new PlaybackPlan { bindings = bindings, root = root, templates = templates };
-        }
-
-        private static byte[] GetGpuProgramsPayload(NativeSpawnableHost candidate, byte[] templateId)
-        {
-            byte[] payload;
-            var result = templateId == null
-                ? candidate.GetRootPayload(SpawnableTemplatePayloadKind.GpuPrograms, out payload)
-                : candidate.GetTemplatePayload(templateId, SpawnableTemplatePayloadKind.GpuPrograms, out payload);
-            if (result == NativeResult.Ok) return payload ?? Array.Empty<byte>();
-            // No program manifest: Core rejects the scope later if it has GPU containers.
-            if (result is NativeResult.InvalidArgument or NativeResult.NotReady) return Array.Empty<byte>();
-            throw new InvalidOperationException("Could not read executable GPU payload: " + result + ".");
         }
 
         private static byte[] GetPayload(NativeResult result, byte[] payload)

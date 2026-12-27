@@ -71,23 +71,23 @@ auto PackageGpuRenderer::Impl::createPrograms(bool fixedStep, String& error) -> 
     return result;
 }
 
-void PackageGpuRenderer::prewarmPrograms(const SpawnablePackage& package, const Textures& textureBindings)
+void PackageGpuRenderer::prewarmPrograms(const host::EffectPlan& plan, const Textures& textureBindings)
 {
+    const auto& package = plan.package();
     auto* server = RenderingServer::get_singleton();
     if (!Thread::is_main_thread() || !server || !server->get_rendering_device()) return;
     auto impl = std::make_shared<Impl>();
     auto error = String{};
     const auto level = featureLevel(package); // #391
-    const auto read = [&](const auto& scope, const auto& containers, const auto& programs) {
+    for (auto scope = std::size_t{}; scope < plan.scopes(); ++scope)
+    {
         auto config = GpuScopeConfig{};
         // A scope that cannot be read (an unbound texture, say) is left to play, which reports it.
-        if (readGpuScope(containers, programs, scope, level, textureBindings, config, error) != Result::Ok || config.emitters.empty()) return;
+        if (readGpuScope(plan, scope, level, textureBindings, config, error) != Result::Ok || config.emitters.empty()) continue;
         auto definition = EmitterTemplate{};
         definition.emitters = std::move(config.emitters);
         impl->templates.push_back(std::move(definition));
-    };
-    read(package.rootRenderConfiguration, package.rootGpuContainersJson, package.rootGpuProgramsJson);
-    for (const auto& entry : package.templates) read(entry.renderConfiguration, entry.gpuContainersJson, entry.gpuProgramsJson);
+    }
     if (impl->templates.empty()) return;
     const auto result = impl->runOnRenderThread([&]() -> Result {
         impl->device = server->get_rendering_device();

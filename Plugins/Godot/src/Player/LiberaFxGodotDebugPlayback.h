@@ -214,13 +214,13 @@ public:
             if (result != Result::Ok) {
                 return code(result);
             }
-            auto& package = candidate->package->runtime().package();
+            const auto& plan = *candidate->package->runtime().plan();
             // #162: the debug playback uses Godot's axes and units like LiberaFxEffect (Core's default is Unity's).
             result = candidate->package->runtime().setCoordinateBasis(CoordinateBasis::godot());
             if (result != Result::Ok) {
                 return code(result);
             }
-            result = PackageGpuRenderer::create(package, textureBindings_,
+            result = PackageGpuRenderer::create(plan, textureBindings_,
                 candidate->gpu, gpuError_,
                 [this](const draw::Model& model, godot::Ref<godot::Mesh>& mesh, godot::Ref<godot::Material>& material, std::vector<GpuModelInput>& inputs) {
                     return PackageRenderRenderer::prepareModelMesh(model, meshBindings_, textureBindings_, materialBindings_, mesh,
@@ -230,7 +230,7 @@ public:
                     return PackageRenderRenderer::prepareSpriteMaterial(renderer, textureBindings_, materialBindings_, choice);
                 });
             if (result == Result::Ok) {
-                result = PackageRenderRenderer::create(package, meshBindings_,
+                result = PackageRenderRenderer::create(plan, meshBindings_,
                     textureBindings_, materialBindings_, candidate->renderer, gpuError_);
             }
             if (result == Result::Ok) {

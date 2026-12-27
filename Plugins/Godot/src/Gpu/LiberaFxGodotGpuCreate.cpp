@@ -11,10 +11,11 @@
 
 namespace liberafx::godot_adapter {
 
-auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures& textureBindings,
+auto PackageGpuRenderer::create(const host::EffectPlan& plan, const Textures& textureBindings,
     std::unique_ptr<PackageGpuRenderer>& out, godot::String& error, const ModelResolver& resolveModel,
     const SpriteMaterialResolver& resolveSpriteMaterial, const std::string& effectName) -> Result
 {
+    const auto& package = plan.package();
     auto unreadParameters = godot::PackedStringArray{}; // #300
     // Each GPU Model Renderer's model, with its material overrides, from the player's bindings.
     const auto resolveModels = [&](std::vector<EmitterConfig>& configs) -> Result
@@ -113,7 +114,7 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
     auto impl = std::make_shared<Impl>();
     auto root = GpuScopeConfig{};
     const auto level = featureLevel(package); // #391
-    auto result = readGpuScope(package.rootGpuContainersJson, package.rootGpuProgramsJson, package.rootRenderConfiguration, level,
+    auto result = readGpuScope(plan, 0, level,
         textureBindings, root, error);
     const auto addPacks = [&](const std::vector<gpu_payload::NodePackUse>& packs) {
         for (const auto& pack : packs)
@@ -139,11 +140,12 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
         return fail(error, "GPU particles or a fluid at the effect root have no known longest lifetime, so the effect cannot end automatically when idle: give them one, or turn that setting off and call finish or stop",
             Result::UnsupportedBinary);
     }
+    auto scopeIndex = std::size_t{};
     for (const auto& entry : package.templates) {
         auto definition = EmitterTemplate{};
         definition.containerId = entry.containerId;
         auto scope = GpuScopeConfig{};
-        result = readGpuScope(entry.gpuContainersJson, entry.gpuProgramsJson, entry.renderConfiguration, level, textureBindings, scope, error);
+        result = readGpuScope(plan, ++scopeIndex, level, textureBindings, scope, error);
         addPacks(scope.nodePacks);
         definition.emitters = std::move(scope.emitters);
         definition.fluids = std::move(scope.fluids);

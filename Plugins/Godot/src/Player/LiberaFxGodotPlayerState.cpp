@@ -280,6 +280,17 @@ Result LiberaFxEffect::packageBytes(PackedByteArray& out)
     return Result::InvalidArgument;
 }
 
+void LiberaFxEffect::holdPlan(const std::shared_ptr<const liberafx::host::EffectPlan>& plan)
+{
+    if (!package_.is_valid()) return;
+    const auto before = Ref<LiberaFxHeldPlan>(package_->get("plan"));
+    if (before.is_valid() && before->plan == plan) return;
+    auto held = Ref<LiberaFxHeldPlan>{};
+    held.instantiate();
+    held->plan = plan;
+    package_->set("plan", held); // a resource without the property leaves it
+}
+
 void LiberaFxEffect::waitForLibraries()
 {
     if (state_ != STATE_LOADING)
@@ -368,15 +379,17 @@ int LiberaFxEffect::prewarmBytes(const PackedByteArray& bytes, int capacity, int
     }
     prepared.setThreads(godotThreads()); // #259: preparation, growth and freeing on the WorkerThreadPool
     const auto result = prepared.prepare(played.bytes, played.count, options);
-    if (result == Result::Ok && !withoutPicture())
+    if ((result == Result::Ok || result == Result::UnsupportedBinary) && !withoutPicture()) // one that no pool can keep starts from the plan too
     {
         // #304: the first play also makes the compute programs of the effect's GPU particles, and of its CPU sprites and
         // models (drawn through the GPU chain) and Procedural Textures; make them here, while the game loads.
-        auto package = SpawnablePackage{};
-        if (liberafx::loadSpawnablePackage(played.bytes, played.count, package) == Result::Ok)
+        auto plan = std::shared_ptr<const liberafx::host::EffectPlan>{}; // #394
+        if (liberafx::host::processEffectPlans().get(played.bytes, played.count, plan) == Result::Ok)
         {
-            PackageGpuRenderer::prewarmPrograms(package, textureBindings_);
-            gpu_detail::prewarmCpuDrawPrograms(package, cpu_sprite_batches::enabled());
+            holdPlan(plan);
+            plan->readAhead(featureLevel(plan->package()), false);
+            PackageGpuRenderer::prewarmPrograms(*plan, textureBindings_);
+            gpu_detail::prewarmCpuDrawPrograms(*plan, cpu_sprite_batches::enabled());
         }
     }
     return code(result);

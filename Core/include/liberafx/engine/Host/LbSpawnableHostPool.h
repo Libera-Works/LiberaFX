@@ -67,6 +67,8 @@ class LIBERA_RUNTIME_CORE_API SpawnableHostPool final {
 public:
     static Result create(const SpawnablePackage& package, const SpawnableHostPoolOptions& options,
         std::unique_ptr<SpawnableHostPool>& out) noexcept;
+    static Result create(std::shared_ptr<const host::EffectPlan> plan, const SpawnableHostPoolOptions& options,
+        std::unique_ptr<SpawnableHostPool>& out) noexcept;
     ~SpawnableHostPool();
     SpawnableHostPool(const SpawnableHostPool&) = delete;
     SpawnableHostPool& operator=(const SpawnableHostPool&) = delete;

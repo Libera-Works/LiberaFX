@@ -10,6 +10,7 @@
 // moves members with a mirrored placement (negative determinant) to the mirrored MultiMesh, as the CPU path does.
 #pragma once
 
+#include "liberafx/engine/Host/LbEffectPlan.h"
 #include "liberafx/engine/Renderer/LbCpuSpriteGpu.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
 #include "liberafx/engine/Host/LbRuntimeResult.h"
@@ -41,7 +42,7 @@ void setCpuSpritesOnGpu(bool enabled);
 // #304: makes the compute programs (shared by every player) the package's CPU sprites and models draw with, so their first
 // draw does not compile: those of the chain, the sort and the model kernels when used, a batch's when batchDraws, and the
 // one that fills Procedural Textures. Main thread; nothing happens without a RenderingDevice.
-void prewarmCpuDrawPrograms(const SpawnablePackage& package, bool batchDraws);
+void prewarmCpuDrawPrograms(const host::EffectPlan& plan, bool batchDraws);
 
 // What a CPU sprite draw needs on the GPU, fixed for its lifetime.
 struct CpuSpriteGpuConfig final {

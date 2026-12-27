@@ -53,7 +53,7 @@ auto PackageRenderRenderer::showsFluid(const CpuParticleDraw& draw) -> bool
     return !draw.generatedTextures.empty() || !draw.modelDraw.generatedTextures.empty();
 }
 
-auto PackageRenderRenderer::create(const SpawnablePackage& package,
+auto PackageRenderRenderer::create(const host::EffectPlan& plan,
     const MeshBindings& meshBindings, const TextureBindings& textureBindings,
     const MaterialBindings& materialBindings,
     std::unique_ptr<PackageRenderRenderer>& out, godot::String& error, PackageGpuRenderer* gpu) -> Result
@@ -61,6 +61,7 @@ auto PackageRenderRenderer::create(const SpawnablePackage& package,
     if (out) {
         return Result::Busy;
     }
+    const auto& package = plan.package();
     // Without a RenderingDevice no fluid runs, so what shows a fluid's texture is not drawn.
     // A Procedural Material that reads only the flow (#488) stays: without a fluid nothing moves it.
     auto candidate = std::unique_ptr<PackageRenderRenderer>(
@@ -84,14 +85,14 @@ auto PackageRenderRenderer::create(const SpawnablePackage& package,
         out = std::move(candidate);
         return Result::Ok;
     }
-    const auto proceduralResult = candidate->procedural_->prepare(package, textureBindings);
+    const auto proceduralResult = candidate->procedural_->prepare(plan, textureBindings);
     if (proceduralResult != Result::Ok)
     {
         return proceduralResult;
     }
     auto rootMissing = MissingRenderers{candidate->missingRenderers_};
     const auto level = featureLevel(package); // #391
-    auto result = readDraws(package.rootRenderConfiguration, level, meshBindings,
+    auto result = readDraws(plan, 0, level, meshBindings,
         textureBindings, materialBindings, candidate->rootDraws_,
         candidate->rootCpuParticles_, gpu ? &gpu->drawBindings({}) : nullptr, candidate->rootRenderView_, candidate->unmerged_, rootMissing, error); // #128
     if (result != Result::Ok) {
@@ -101,12 +102,13 @@ auto PackageRenderRenderer::create(const SpawnablePackage& package,
     leaveOut(candidate->rootCpuParticles_, {});
     candidate->rootMissingRenderers_ = rootMissing.draws;
     candidate->templates_.reserve(package.templates.size());
+    auto scope = std::size_t{};
     for (const auto& item : package.templates) {
         auto definition = TemplateDraws{};
         definition.containerId = item.containerId;
         auto view = godot::String{};
         auto missing = MissingRenderers{candidate->missingRenderers_};
-        result = readDraws(item.renderConfiguration, level, meshBindings, textureBindings,
+        result = readDraws(plan, ++scope, level, meshBindings, textureBindings,
             materialBindings, definition.draws, definition.cpuParticles,
             gpu ? &gpu->drawBindings(item.containerId) : nullptr, view, candidate->unmerged_, missing, error);
         if (result != Result::Ok) {

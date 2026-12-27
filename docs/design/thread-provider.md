@@ -223,8 +223,15 @@ engine component of the effect shares it.
   other bytes never gets the old plan.
 - **Any thread.** Packages load side by side. When two threads load the same one, both get the plan of the first. A text is read by
   the first that asks for it, under the plan's lock.
-- **It goes with its last user.** The list of plans owns none of them. In Unreal the asset holds the plan that it was played with
-  until its bytes change; a player in Godot and a host of the C interface (Unity) hold it while they live.
+- **It goes with its last user.** The list of plans owns none of them. The asset of an effect holds the plan that it was
+  played with, until its bytes change or it goes: the asset in Unreal and Unity (`libera_effect_plan_hold`), the package resource in
+  Godot (`plan`).
+- **All that an engine reads from a package at a start comes from it**: the draws, the GPU programs and the procedural resources of a
+  scope. Unity asks with the host and the scope (`libera_spawnable_host_render_description`, `libera_spawnable_host_gpu_payload`).
+- **`Prewarm` reads it all.** `EffectPlan::readAhead` (`libera_effect_plan_read_ahead`, any thread) reads what a start will ask for,
+  and the asset holds it. Until 2026-12-27 `Prewarm` made the hosts only, so the first start after it read every text on the game thread.
+- **A render configuration is parsed once** for its three readings (host, draws, GPU programs); the parsed tree goes when all three
+  have had it. Before, a first start parsed it three to four times.
 - A text that cannot be read is not kept: the next start says the same error again. When the project's own GPU operators change, the
   programs are read again.
 
@@ -237,11 +244,55 @@ Measured in the editor program of Unreal, on a PC that was not quiet, call of th
 | 20 starts, prepared hosts | 9.0 | 4.0 |
 | 20 starts, new components | 11.5 | 7.9 |
 
-**Still open:** the first start of an effect reads everything. In Godot and Unity an effect that plays alone now and then is read each
-time, because no asset holds the plan. Their draws still read the render configuration at each start.
+Measured in Godot, on a PC that was not quiet, call of `play()` in ms (median of 20 starts, two rounds). Before: the plan held only
+while the effect plays, and the draws read at each start.
+
+| | One after the other | 20 in one frame |
+| --- | --- | --- |
+| LightningStrikeToon | 41.9 and 39.4, now 7.9 and 10.1 | 48.2 and 27.2, now 3.6 and 4.2 |
+| LightningStrike | 13.4 and 13.2, now 3.3 and 4.2 | 9.9 and 9.8, now 2.6 and 3.9 |
+| GpuPointSetBand | 4.0 and 3.7, now 2.1 and 3.8 | 3.2 and 3.1, now 2.5 and 3.0 |
+
+The same in the editor of Unity (play mode, call of `Play()`). Before: the start read the texts each time.
+
+| | One after the other | 20 in one frame |
+| --- | --- | --- |
+| LightningStrikeToon | 42.2 and 43.3, now 12.6 and 13.3 | 35.1 and 39.1, now 9.9 and 12.3 |
+| LightningStrike | 19.4 and 19.8, now 10.0 and 10.3 | 14.6 and 16.8, now 6.6 and 7.0 |
+| GpuPointSetBand | 4.5 and 4.7, now 3.1 and 2.9 | 4.2 and 4.4, now 2.7 and 2.5 |
+
+**The first start** of LightningStrikeToon (851 KiB, of which 802 KiB are one render configuration), in the editor of Unity, another
+effect played before it, PC not quiet, two runs each, ms:
+
+| | Without `Prewarm` | After `Prewarm` | `Prewarm` itself |
+| --- | --- | --- | --- |
+| Before the plan | 53 and 84 | 71 and 47 | 20 and 14 |
+| With the plan, not read ahead | 48 and 49 | 49 and 44 | 13 and 11 |
+| Read ahead by `Prewarm` | 50 and 53 | 13 and 14 | 38 and 37 |
+| The text parsed once | 32 and 25 | 44 and 22 (the 44 had a stop of 38 ms outside of our reading) | 13 and 20 |
+
+An earlier measurement said that the first start in Unity had become slower with the plan (117 to 133 ms); it did not show again.
+
+Where the first start without `Prewarm` goes now, of 25 to 32 ms: about 14 to 16 reading the package (parsing the text alone is about 9),
+9 to 10 making Unity's objects, the rest the host and the first step. Later starts take 13 to 18, nearly all of it Unity's objects.
+GpuPointSetBand is different: 28 to 44 ms after `Prewarm`, 3 to 5 later. Its texts take 2 ms; the rest is the first use of its compute
+shaders and buffers, which `Prewarm` does not make ready in Unity.
+
+The first start in Godot, three runs each, and in the editor program of Unreal (a fountain, two runs), ms:
+
+| | Without `Prewarm` | After `Prewarm` | Later starts |
+| --- | --- | --- | --- |
+| Godot, LightningStrikeToon | 14 to 16 | 4.7 to 4.8 | 6 to 11 |
+| Godot, LightningStrike | 7 to 8 | 2.4 to 3.1 | 1.4 to 2.5 |
+| Godot, GpuPointSetBand | 99 to 128 | 54 to 59 (first use of its compute shaders) | 0.8 to 1.7 |
+| Unreal, fountain | 0.9 and 1.7 | 0.6 and 0.7 | 0.7 to 0.9 |
+
+**Still open:** a game should parse no text at all (#589): the exporter writes what the readings give. That saves the parsing and
+most of the reading.
 
 Tests: `liberafx_effect_plan_tests`, and `plans()` in `liberafx_spawnable_package_tests` (same bytes, changed bytes, eight threads at
-once, the end of the last user), which needs compiled packages.
+once, the end of the last user), which needs compiled packages. `liberafx_interop_gpu_payload_tests` compares what a host gives with
+what the text itself gives, for each scope of the compiled packages.
 
 ## 9. Progress (2026-12-16, branch feat/251-threads)
 

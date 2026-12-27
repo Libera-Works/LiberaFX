@@ -3,7 +3,10 @@ class_name LiberaFxPackage
 extends Resource
 ## Imported compiled LIBERA FX package (.lfxp).
 
-@export var package_bytes: PackedByteArray = PackedByteArray()
+@export var package_bytes: PackedByteArray = PackedByteArray():
+	set(value):
+		package_bytes = value
+		plan = null
 @export var source_file: String = ""
 @export var auto_resolved_resources: Dictionary = {}
 @export var resource_overrides: Dictionary = {}
@@ -16,6 +19,8 @@ extends Resource
 @export var texture_assets: Dictionary = {}
 ## Why bound_package_bytes() returned nothing (the slot's library name, id and output).
 var bind_error := ""
+## #394: what was read from the package for its last play; the player sets it. Held here, the next play does not read it again.
+var plan: RefCounted = null
 
 
 ## #290: the soft library slot nobody has bound yet, by name, or "". An effect waits for it (LiberaFxEffect.STATE_LOADING).

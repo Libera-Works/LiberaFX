@@ -628,7 +628,8 @@ struct GpuScopeConfig {
     std::vector<gpu_payload::NodePackUse> nodePacks; // #326
 };
 // featureLevel: godot_adapter::featureLevel of the package.
-auto readGpuScope(const Bytes& containers, const Bytes& manifest, const Bytes& renderConfig, std::uint32_t featureLevel, const Textures& textures,
+// scope: 0 the effect, 1 + i its templates[i]. Core reads it once for all plays of the effect (#394).
+auto readGpuScope(const host::EffectPlan& plan, std::size_t scope, std::uint32_t featureLevel, const Textures& textures,
     GpuScopeConfig& out, godot::String& error) -> Result;
 
 } // namespace liberafx::godot_adapter::gpu_detail

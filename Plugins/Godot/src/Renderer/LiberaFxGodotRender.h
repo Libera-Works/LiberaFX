@@ -12,6 +12,7 @@
 #include "LiberaFxGodotRenderTargetLayers.h"
 #include "LiberaFxGodotSprites.h"
 #include "LiberaFxGodotCpuSpriteBatches.h"
+#include "liberafx/engine/Host/LbEffectPlan.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
 #include "liberafx/engine/Renderer/LbLights.h"
 #include "liberafx/engine/Renderer/LbMetaballMemory.h"
@@ -78,7 +79,7 @@ using MaterialBindings = std::unordered_map<std::string, godot::Ref<godot::Mater
 // CPU package renderer. Engine assets are supplied explicitly by the Godot caller.
 class PackageRenderRenderer final {
 public:
-    static auto create(const SpawnablePackage& package, const MeshBindings& meshBindings,
+    static auto create(const host::EffectPlan& plan, const MeshBindings& meshBindings,
                        const TextureBindings& textureBindings, const MaterialBindings& materialBindings,
                        std::unique_ptr<PackageRenderRenderer>& out, godot::String& error, PackageGpuRenderer* gpu = nullptr) -> Result;
     ~PackageRenderRenderer();
@@ -348,9 +349,9 @@ private:
 
     static auto showsFluid(const Draw& draw) -> bool; // a texture that a fluid of the effect makes
     static auto showsFluid(const CpuParticleDraw& draw) -> bool;
-    // #139: a scope's render configuration through Core's draw::describeRender (LiberaFxGodotRenderConfig.cpp): its
+    // #139: a scope's render configuration (0: the effect, 1 + i: templates[i]) as Core describes it (LiberaFxGodotRenderConfig.cpp): its
     // Ribbon renderers, CPU particle renderers and Render View, with Godot's resources resolved.
-    static auto readDraws(const std::vector<std::uint8_t>& bytes, std::uint32_t featureLevel,
+    static auto readDraws(const host::EffectPlan& plan, std::size_t scope, std::uint32_t featureLevel,
                           const MeshBindings& meshBindings,
                           const TextureBindings& textureBindings,
                           const MaterialBindings& materialBindings,

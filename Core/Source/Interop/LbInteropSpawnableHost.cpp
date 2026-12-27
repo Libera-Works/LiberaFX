@@ -8,6 +8,10 @@
 #include "liberafx/engine/Host/LbProjectNodes.h"
 #include "liberafx/engine/Procedural/LbVertexAnimation.h"
 
+struct LiberaEffectPlan final {
+  std::shared_ptr<const liberafx::host::EffectPlan> plan; // #394
+};
+
 using namespace liberafx::interop_detail;
 
 static auto createSpawnableHostWith(const uint8_t *bytes, uint64_t byteCount,
@@ -827,6 +831,39 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_next_event(
     *hasEvent = 1;
     return LIBERA_OK;
   });
+}
+
+auto liberafx::interop_detail::hostPlan(LiberaSpawnableHostHandle handle, std::shared_ptr<const liberafx::host::EffectPlan> &out) noexcept -> LiberaResult {
+  return guardedSpawnable(handle, [&]() -> LiberaResult {
+    const auto native = findSpawnableHost(handle);
+    if (!native) return LIBERA_INVALID_HANDLE;
+    out = native->plan();
+    return LIBERA_OK;
+  });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_effect_plan_hold(const uint8_t *bytes, uint64_t byteCount, LiberaEffectPlanHandle *outPlan) {
+  if (!outPlan) return LIBERA_INVALID_ARGUMENT;
+  *outPlan = nullptr;
+  if (!bytes || byteCount == 0 || byteCount > SIZE_MAX) return LIBERA_INVALID_ARGUMENT;
+  try {
+    auto plan = std::shared_ptr<const liberafx::host::EffectPlan>{};
+    const auto result = liberafx::host::processEffectPlans().get(bytes, static_cast<std::size_t>(byteCount), plan);
+    if (result != liberafx::Result::Ok) return toLiberaResult(result);
+    *outPlan = new LiberaEffectPlan{std::move(plan)};
+    return LIBERA_OK;
+  } catch (...) {
+    return LIBERA_OUT_OF_MEMORY;
+  }
+}
+
+void LIBERA_INTEROP_CALL libera_effect_plan_release(LiberaEffectPlanHandle plan) { delete plan; }
+
+LiberaResult LIBERA_INTEROP_CALL libera_effect_plan_read_ahead(LiberaEffectPlanHandle plan, uint32_t featureLevel, uint32_t includePreview) {
+  if (!plan) return LIBERA_INVALID_HANDLE;
+  if (featureLevel > liberafx::levels::kLbMaxFeatureLevel) return LIBERA_INVALID_ARGUMENT;
+  plan->plan->readAhead(featureLevel, includePreview != 0);
+  return LIBERA_OK;
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_deliveries(

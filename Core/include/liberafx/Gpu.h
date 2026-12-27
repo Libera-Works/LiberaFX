@@ -418,6 +418,10 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_read(
     const uint8_t* containers, uint64_t containerBytes, const uint8_t* programs, uint64_t programBytes,
     const uint8_t* renderConfiguration, uint64_t renderConfigurationBytes, uint32_t featureLevel, LiberaGpuPayloadHandle* outPayload,
     char* message, uint64_t messageCapacity);
+/* #394: the same for a scope of the package that a host plays, as libera_spawnable_host_render_description. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_gpu_payload(
+    LiberaSpawnableHostHandle host, uint32_t scope, uint32_t featureLevel, LiberaGpuPayloadHandle* outPayload,
+    char* message, uint64_t messageCapacity);
 /* Reads one GPU program delivery on its own (a programs[i].delivery object or a standalone .lfxgpu bundle;
    gpu_payload::readGpuProgram): the payload holds that program only, without containers, fluids or bindings. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_read_program(

@@ -81,7 +81,7 @@ auto place(const draw::Draw& described, const godot::String& view, bool layer, r
 
 } // namespace
 
-auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes, std::uint32_t featureLevel,
+auto PackageRenderRenderer::readDraws(const host::EffectPlan& plan, std::size_t scope, std::uint32_t featureLevel,
     const MeshBindings& meshBindings, const TextureBindings& textureBindings,
     const MaterialBindings& materialBindings, std::vector<Draw>& out, std::vector<CpuParticleDraw>& cpuParticles,
     const std::vector<GeneratedGpuDrawTexture>* generated, godot::String& renderView,
@@ -90,16 +90,14 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes, st
     out.clear();
     cpuParticles.clear();
     renderView = "Game";
-    if (bytes.empty()) {
-        return Result::Ok;
-    }
-    auto description = draw::RenderDescription{};
+    auto shared = std::shared_ptr<const draw::RenderDescription>{};
     auto error = draw::DescribeError{};
-    if (const auto read = draw::describeRender(bytes.data(), bytes.size(), description, false, &error, featureLevel); read != Result::Ok)
+    if (const auto read = plan.render(scope, featureLevel, shared, &error, false); read != Result::Ok)
     {
         godot::UtilityFunctions::push_error(godot::String("LiberaFX render configuration: ") + text(error.message));
         return read;
     }
+    const auto& description = *shared;
     const auto view = draw_order::renderView(description.renderView); // #128: every draw's key carries the scope's view
     const auto levels = lod_views::share(description.levels); // #146/#185: every draw's key names its quality / LOD entry
     auto draws = std::vector<Draw>{};

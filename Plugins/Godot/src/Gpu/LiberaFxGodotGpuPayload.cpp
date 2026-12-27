@@ -287,17 +287,16 @@ auto emitter(const payload::Program& program, const Textures& textures, const St
 
 } // namespace
 
-auto readGpuScope(const Bytes& containers, const Bytes& manifest, const Bytes& renderConfig, std::uint32_t featureLevel, const Textures& textures,
+auto readGpuScope(const host::EffectPlan& plan, std::size_t index, std::uint32_t featureLevel, const Textures& textures,
     GpuScopeConfig& out, String& error) -> Result
 {
     out = GpuScopeConfig{};
-    auto scope = payload::ScopePayload{};
+    auto shared = std::shared_ptr<const payload::ScopePayload>{};
     auto failure = draw::DescribeError{};
-    const auto json = payload::ScopeJson{containers.data(), containers.size(), manifest.data(), manifest.size(),
-        renderConfig.data(), renderConfig.size(), featureLevel};
     project_shader::current(); // #326: the project's operators are known before a package names them
-    if (const auto read = payload::readGpuPayload(json, scope, &failure); read != Result::Ok)
+    if (const auto read = plan.gpu(index, featureLevel, shared, &failure); read != Result::Ok)
         return fail(error, String::utf8(failure.message.c_str()), read);
+    const auto& scope = *shared;
     // #128: the scope's Render View; a name Godot cannot use draws into Game (logged once).
     const auto view = draw_order::renderView(scope.renderView);
     const auto levels = lod_views::share(scope.levels); // #146/#185

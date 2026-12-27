@@ -243,6 +243,11 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaDrawResource {
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_describe(
     const uint8_t* json, uint64_t byteCount, uint32_t includePreview, uint32_t featureLevel, LiberaRenderDescriptionHandle* outDescription,
     char* message, uint64_t messageCapacity);
+/* #394: the same for a scope of the package that a host plays (0: the effect itself, 1 + i: its template i), without reading the text
+   again for each play. The description stays valid after the host. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_render_description(
+    LiberaSpawnableHostHandle host, uint32_t scope, uint32_t includePreview, uint32_t featureLevel,
+    LiberaRenderDescriptionHandle* outDescription, char* message, uint64_t messageCapacity);
 LIBERA_INTEROP_API void LIBERA_INTEROP_CALL libera_render_description_destroy(LiberaRenderDescriptionHandle description);
 
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_info(

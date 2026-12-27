@@ -404,6 +404,41 @@ void nodePack(LiberaGpuPayloadHandle handle, const char* running, const char* no
     require(libera_gpu_payload_node_pack_notice(handle, 0, 0, nullptr, line, sizeof(line), &size) == LIBERA_INVALID_ARGUMENT);
 }
 
+// #394: a scope's render configuration from the host is what the text itself gives, with and without the preview's draws.
+void planned(LiberaSpawnableHostHandle host, std::uint32_t scope, const std::vector<std::uint8_t>& render)
+{
+    char message[512];
+    for (auto preview = 0u; preview < 2 && !render.empty() && render.front() == '{'; ++preview)
+    {
+        auto text = LiberaRenderDescriptionHandle{}, shared = text;
+        const auto result = libera_render_describe(render.data(), render.size(), preview, 0, &text, message, sizeof(message));
+        require(libera_spawnable_host_render_description(host, scope, preview, 0, &shared, message, sizeof(message)) == result);
+        if (result != LIBERA_OK) continue;
+        auto one = LiberaRenderDescriptionInfo{}, other = one;
+        one.structSize = other.structSize = sizeof(one);
+        require(libera_render_description_info(text, &one) == LIBERA_OK && libera_render_description_info(shared, &other) == LIBERA_OK);
+        require(one.drawCount == other.drawCount);
+        libera_render_description_destroy(text);
+        libera_render_description_destroy(shared);
+    }
+}
+
+void planArguments()
+{
+    char message[64];
+    const std::uint8_t noPackage[4]{1, 2, 3, 4};
+    auto plan = LiberaEffectPlanHandle{};
+    require(libera_effect_plan_hold(nullptr, 0, &plan) != LIBERA_OK && !plan);
+    require(libera_effect_plan_hold(noPackage, sizeof(noPackage), &plan) != LIBERA_OK && !plan);
+    require(libera_effect_plan_hold(noPackage, sizeof(noPackage), nullptr) == LIBERA_INVALID_ARGUMENT);
+    libera_effect_plan_release(nullptr);
+    auto payload = LiberaGpuPayloadHandle{};
+    require(libera_spawnable_host_gpu_payload(LiberaSpawnableHostHandle{}, 0, 0, &payload, message, sizeof(message)) != LIBERA_OK && !payload);
+    auto description = LiberaRenderDescriptionHandle{};
+    require(libera_spawnable_host_render_description(LiberaSpawnableHostHandle{}, 0, 0, 0, &description, message, sizeof(message)) != LIBERA_OK &&
+        !description);
+}
+
 auto corpus(const std::filesystem::path& directory) -> int
 {
     if (!std::filesystem::is_directory(directory))
@@ -422,6 +457,9 @@ auto corpus(const std::filesystem::path& directory) -> int
         if (libera_package_read_info(bytes.data(), bytes.size(), &package) != LIBERA_OK) continue;
         auto host = LiberaSpawnableHostHandle{};
         if (libera_spawnable_host_create(bytes.data(), bytes.size(), 8, 4 * 1024 * 1024, 128, 10000, &host) != LIBERA_OK) continue;
+        // #394: the plan of the bytes, as an engine's asset holds it.
+        auto plan = LiberaEffectPlanHandle{};
+        require(libera_effect_plan_hold(bytes.data(), bytes.size(), &plan) == LIBERA_OK && plan);
         auto templates = std::uint64_t{};
         require(libera_spawnable_host_template_count(host, &templates) == LIBERA_OK);
         for (auto index = std::uint64_t{}; index <= templates; ++index)
@@ -444,6 +482,8 @@ auto corpus(const std::filesystem::path& directory) -> int
             const auto containers = copy(LIBERA_SPAWNABLE_GPU_CONTAINERS);
             const auto manifest = copy(LIBERA_SPAWNABLE_GPU_PROGRAMS);
             const auto render = copy(LIBERA_SPAWNABLE_RENDER_CONFIGURATION);
+            const auto scope = index == templates ? 0u : 1u + static_cast<std::uint32_t>(index);
+            planned(host, scope, render);
             if (containers.empty() && manifest.empty()) continue;
             if ((!manifest.empty() && manifest.front() != '{') || (!render.empty() && render.front() != '{')) continue; // placeholders
             auto handle = LiberaGpuPayloadHandle{};
@@ -485,11 +525,28 @@ auto corpus(const std::filesystem::path& directory) -> int
                 std::fprintf(stderr, "%s: %s\n", entry.path().string().c_str(), message);
                 std::abort();
             }
-            programs += static_cast<int>(walk(handle));
-            ++scopes;
+            const auto read = walk(handle);
             libera_gpu_payload_destroy(handle);
+            for (auto time = 0; time < (sample ? 0 : 2); ++time) // #394: the same from the host, read once for all plays
+            {
+                require(libera_spawnable_host_gpu_payload(host, scope, 0, &handle, message, sizeof(message)) == LIBERA_OK && handle);
+                require(walk(handle) == read);
+                libera_gpu_payload_destroy(handle);
+            }
+            programs += static_cast<int>(read);
+            ++scopes;
         }
+        // A description outlives its host and its plan.
+        auto description = LiberaRenderDescriptionHandle{};
+        char message[512];
+        const auto kept = libera_spawnable_host_render_description(host, 0, 1, 0, &description, message, sizeof(message)) == LIBERA_OK;
         require(libera_spawnable_host_release(host) == LIBERA_OK);
+        libera_effect_plan_release(plan);
+        if (!kept) continue;
+        auto info = LiberaRenderDescriptionInfo{};
+        info.structSize = sizeof(info);
+        require(libera_render_description_info(description, &info) == LIBERA_OK);
+        libera_render_description_destroy(description);
     }
     std::printf("C ABI: %d GPU scopes, %d programs read\n", scopes, programs);
     require(scopes > 0 && programs > 0);
@@ -503,5 +560,6 @@ int main(int argc, char** argv)
     crafted();
     program();
     projectOperators();
+    planArguments();
     return argc >= 2 ? corpus(argv[1]) : 0;
 }

@@ -24,6 +24,7 @@ namespace liberafx::json { class Value; }
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <functional>
 #include <limits>
 #include <memory>
 #include <new>
@@ -498,7 +499,9 @@ struct SpawnableHost::Impl final {
     BudgetSettings budget;
     std::vector<std::string> gameTags;
   };
-  static auto readFacts(const SpawnablePackage &package) -> std::shared_ptr<const RenderFacts>;
+  // tree(scope): the render configuration of a scope, null when it has none that can be read.
+  static auto readFacts(const SpawnablePackage &package, const std::function<std::shared_ptr<const json::Value>(std::size_t)> &tree)
+      -> std::shared_ptr<const RenderFacts>;
   auto useFacts(const RenderFacts &facts) -> Result;
   void resetGameState() noexcept;
   struct SignalInputContext final {

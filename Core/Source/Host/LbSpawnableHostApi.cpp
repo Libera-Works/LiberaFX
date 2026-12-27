@@ -592,6 +592,8 @@ auto SpawnableHost::scopeAge(const SpawnableScope &scope, double &seconds) const
   return Result::Ok;
 }
 
+auto SpawnableHost::plan() const noexcept -> const std::shared_ptr<const host::EffectPlan> & { return impl_->plan; }
+
 auto SpawnableHost::deliveries() const noexcept -> std::uint32_t {
   const auto &host = *impl_;
   auto marks = std::uint32_t{};

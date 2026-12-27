@@ -1,4 +1,5 @@
 #pragma once
+#include "liberafx/engine/Host/LbEffectPlan.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "liberafx/engine/Procedural/LbProceduralAdapter.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
@@ -29,7 +30,7 @@ public:
     // Whether the material shows the dye of a fluid: without the fluid there is nothing to draw. A template's container, or empty for the root.
     auto showsDye(const draw::Id& container, const std::string& resourceId) const -> bool;
     void prepareNothing(const SpawnablePackage& package); // #390: every template, without resources
-    auto prepare(const SpawnablePackage& package,
+    auto prepare(const host::EffectPlan& plan,
         const std::unordered_map<std::string, godot::Ref<godot::Texture2D>>& textures) -> Result;
     // `basis` is the player's coordinate basis: Procedural Models are converted into it, axes and units (#162).
     auto attach(godot::Node3D& owner, const CoordinateBasis& basis) -> Result;

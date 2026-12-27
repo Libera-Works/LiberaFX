@@ -349,11 +349,12 @@ auto read(Reader& reader, const ScopeJson& json, ScopePayload& scope) -> bool
     if (programs.size() + fluids2D.size() + fluids3D.size() != scope.containers.size())
         return reader.fail("GPU programs", "the programs do not match the container snapshots");
 
-    auto render = json::Value{};
+    auto own = json::Value{};
+    const auto& render = json.render ? *json.render : own;
     auto bindings = Bindings{};
-    if (json.renderConfigurationBytes != 0)
+    if (json.render || json.renderConfigurationBytes != 0)
     {
-        if (!parse(reader, json.renderConfiguration, json.renderConfigurationBytes, "render configuration", render)) return false;
+        if (!json.render && !parse(reader, json.renderConfiguration, json.renderConfigurationBytes, "render configuration", own)) return false;
         if (!render.isObject()) return reader.fail("render configuration", "expected an object");
         if (render.has("renderView"))
         {

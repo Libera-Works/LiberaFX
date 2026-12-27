@@ -1,4 +1,5 @@
 #include "liberafx/engine/Host/LbPreparedPlayback.h"
+#include "liberafx/engine/Host/LbEffectPlan.h"
 #include <algorithm>
 #include <limits>
 #include <thread>
@@ -112,14 +113,14 @@ Result PreparedPlaybackCache::prepare(const std::uint8_t *bytes, std::size_t siz
     }
     try
     {
-        auto package = SpawnablePackage{};
-        auto result = loadSpawnablePackage(bytes, size, package);
+        auto plan = std::shared_ptr<const EffectPlan>{}; // #394: the one that Play finds
+        auto result = processEffectPlans().get(bytes, size, plan);
         if (result != Result::Ok)
         {
             return result;
         }
         auto pool = std::unique_ptr<SpawnableHostPool>{};
-        result = SpawnableHostPool::create(package, options, pool);
+        result = SpawnableHostPool::create(std::move(plan), options, pool);
         if (result != Result::Ok)
         {
             return result;

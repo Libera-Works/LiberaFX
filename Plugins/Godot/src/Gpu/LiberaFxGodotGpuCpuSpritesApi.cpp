@@ -23,16 +23,17 @@ auto runAndWait(std::function<Result()> task, String& error) -> Result
 }
 } // namespace
 
-void prewarmCpuDrawPrograms(const SpawnablePackage& package, bool batchDraws)
+void prewarmCpuDrawPrograms(const host::EffectPlan& plan, bool batchDraws)
 {
     auto* server = RenderingServer::get_singleton();
     if (!server || !server->get_rendering_device()) return;
     auto chain = false, textures = false, models = false, sorts = false, batches = false, values = false, parameters = false, worldPorts = false, worldOffset = false;
-    const auto level = featureLevel(package); // #391
-    const auto read = [&](const std::vector<std::uint8_t>& configuration) {
-        auto description = draw::RenderDescription{};
+    const auto level = featureLevel(plan.package()); // #391
+    const auto read = [&](std::size_t scope) {
+        auto shared = std::shared_ptr<const draw::RenderDescription>{};
         // A configuration that cannot be read is left to play, which reports it.
-        if (configuration.empty() || draw::describeRender(configuration.data(), configuration.size(), description, false, nullptr, level) != Result::Ok) return;
+        if (plan.render(scope, level, shared, nullptr, false) != Result::Ok) return;
+        const auto& description = *shared;
         textures |= std::any_of(description.procedural.begin(), description.procedural.end(),
             [](const auto& resource) { return resource.kind == draw::ProceduralKind::Texture; });
         if (!cpuSpritesOnGpu()) return;
@@ -53,8 +54,7 @@ void prewarmCpuDrawPrograms(const SpawnablePackage& package, bool batchDraws)
             values |= described.proceduralMaterial.has_value();
         }
     };
-    read(package.rootRenderConfiguration);
-    for (const auto& entry : package.templates) read(entry.renderConfiguration);
+    for (auto scope = std::size_t{}; scope < plan.scopes(); ++scope) read(scope);
     if (!chain && !textures) return;
     auto error = String{};
     const auto result = runAndWait([&]() -> Result {

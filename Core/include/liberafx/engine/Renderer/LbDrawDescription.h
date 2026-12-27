@@ -28,6 +28,7 @@
 #endif
 
 namespace liberafx::gpu_payload { struct RenderProgram; }
+namespace liberafx::json { class Value; }
 
 namespace liberafx::draw {
 
@@ -457,7 +458,9 @@ struct DescribeError final {
 // configuration does not hold (or one of another kind; only Model renderers take a Procedural Model).
 // #391 featureLevel: the level of the renderer in use (SpawnableHost::featureLevel); the draws and procedural resources that are off
 // at it are not in the description. 0 describes everything.
+// #394 parsed: the text as a tree, when the caller has it already; then the text is not read.
 LIBERA_RUNTIME_CORE_API auto describeRender(const std::uint8_t* json, std::size_t byteCount, RenderDescription& out,
-    bool includePreview = false, DescribeError* error = nullptr, std::uint32_t featureLevel = levels::kLbNoFeatureLevel) -> Result;
+    bool includePreview = false, DescribeError* error = nullptr, std::uint32_t featureLevel = levels::kLbNoFeatureLevel,
+    const json::Value* parsed = nullptr) -> Result;
 
 } // namespace liberafx::draw

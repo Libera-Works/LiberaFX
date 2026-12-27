@@ -346,6 +346,8 @@ auto ULiberaSpawnableComponent::CreateHost() -> ELiberaRuntimeResult
     }
     if (result == liberafx::Result::UnsupportedBinary)
         LastError = Package->GetName() + TEXT(": the effect was exported by another version of LIBERA FX. Export it again.");
+    if (result == liberafx::Result::InvalidBinary)
+        LastError = Package->GetName() + TEXT(": the effect cannot be made from its package (InvalidBinary). If another version of LIBERA FX exported it, export it again.");
     if (result == liberafx::Result::Ok) result = host->setCoordinateBasis(coordinates);
     if (result == liberafx::Result::Ok) result = LiberaReportRenderer(*host, GetWorld(), *Package); // #391
     if (result == liberafx::Result::Ok) result = host->setTimeScale(TimeScale);
@@ -772,16 +774,23 @@ ELiberaRuntimeResult ULiberaSpawnableComponent::Prewarm()
     options.registryCount = projectNodes.Num();
     const auto played=LiberaPlayedPackage(*Package); // #141: warm what the next Play will create
     auto bytes = played.Bytes;
-    auto package = liberafx::SpawnablePackage{};
+    auto plan = std::shared_ptr<const liberafx::host::EffectPlan>{}; // #394: Play finds it
+    if (const auto read = liberafx::host::processEffectPlans().get(bytes.GetData(), bytes.Num(), plan); read != liberafx::Result::Ok)
+        return ToLiberaResult(read);
+    const auto ownPlan = plan;
     auto bound = TArray<uint8>{};
     // #244: what Play creates is the package with its soft library slots bound.
-    if (liberafx::loadSpawnablePackage(bytes.GetData(), bytes.Num(), package) == liberafx::Result::Ok && !package.softLibraries.empty())
+    if (!plan->package().softLibraries.empty())
     {
         auto load = TArray<FSoftObjectPath>{};
         auto error = FString{};
-        if (LiberaBindSoftLibraries(*Package, bytes, package, bound, load, error) != ELiberaRuntimeResult::Ok) return ELiberaRuntimeResult::NotReady;
+        if (LiberaBindSoftLibraries(*Package, bytes, plan->package(), bound, load, error) != ELiberaRuntimeResult::Ok) return ELiberaRuntimeResult::NotReady;
         bytes = bound;
+        if (const auto read = liberafx::host::processEffectPlans().get(bytes.GetData(), bytes.Num(), plan); read != liberafx::Result::Ok)
+            return ToLiberaResult(read);
     }
+    Package->HoldPlans(ownPlan, plan == ownPlan ? nullptr : plan);
+    if (!LiberaWithoutGraphics()) plan->readAhead(plan->featureLevel(LiberaRendererId(GetWorld())), true);
     return ToLiberaResult(LiberaSharedEffects::Prepare(GetWorld(),bytes.GetData(),bytes.Num(),options));
 }
 

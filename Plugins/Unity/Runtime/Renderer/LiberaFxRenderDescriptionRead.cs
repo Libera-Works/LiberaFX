@@ -121,7 +121,7 @@ namespace LiberaFx.Unity
         // #146/#185 the quality / LOD table of the scope being prepared (ReadRender, then ResolveGpuProgram).
         private LiberaFxLodLevels scopeLevels;
 
-        private unsafe void ReadRender(byte[] bytes, LiberaFxGeneratedRenderTexturePayload[] generated,
+        private unsafe void ReadRender(byte[] bytes, Func<NativeRenderDescription> describe, LiberaFxGeneratedRenderTexturePayload[] generated,
             out string renderView, out LiberaFxPreparedCpuParticleRenderer[] cpuParticles, out string[] unmerged, out string[] missingRenderers, out List<LiberaFxRenderNodePayload> nodes)
         {
             renderView = LiberaFxRenderViewFilter.Game;
@@ -131,7 +131,7 @@ namespace LiberaFx.Unity
             nodes = new List<LiberaFxRenderNodePayload>();
             scopeLevels = null;
             if (bytes == null || bytes.Length == 0) return;
-            using var description = NativeRenderDescription.Describe(bytes, true);
+            using var description = describe();
             // #128: the Render View the scope's renderers draw into; every renderer's sort carries it.
             renderView = LiberaFxDrawSort.ReadRenderView(description.RenderView());
             // #146/#185: the scope's quality / LOD table; every renderer's sort names its entry (GPU programs too).

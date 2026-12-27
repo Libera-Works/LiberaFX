@@ -139,17 +139,27 @@ namespace LiberaFx.Unity
         /// <summary>
         /// One package scope (#139): Core reads its GPU JSON (libera_gpu_payload_read: containers, programs, fluids and
         /// the render configuration's GPU bindings) and its draws (libera_render_describe) once, with every
-        /// engine-neutral rule applied; Unity resolves the identity strings into its assets and creates nothing yet.
+        /// engine-neutral rule applied, for all plays of the effect (#394: host and its scope, 0 the effect, 1 + i template i);
+        /// Unity resolves the identity strings into its assets and creates nothing yet. renderBytes: kept for its lights and ribbons.
         /// </summary>
-        public LiberaFxPreparedScope Prepare(string templateId, byte[] renderBytes,
-            byte[] gpuContainerBytes, byte[] gpuProgramBytes, bool isRoot = false)
+        public LiberaFxPreparedScope Prepare(string templateId, byte[] renderBytes, NativeSpawnableHost host, uint scope) =>
+            Prepare(templateId, renderBytes, host.GpuPayload(scope), () => host.RenderDescription(scope, true));
+
+        /// <summary>The same of texts that no host plays.</summary>
+        public LiberaFxPreparedScope Prepare(string templateId, byte[] renderBytes, byte[] gpuContainerBytes, byte[] gpuProgramBytes, bool isRoot = false) =>
+            Prepare(templateId, renderBytes, NativeGpuPayload.Read(gpuContainerBytes, gpuProgramBytes, renderBytes),
+                () => NativeRenderDescription.Describe(renderBytes, true));
+
+        // describe: with the preview's draws; asked only when there is a render configuration.
+        private LiberaFxPreparedScope Prepare(string templateId, byte[] renderBytes, NativeGpuPayload read, Func<NativeRenderDescription> describe)
         {
-            using var payload = NativeGpuPayload.Read(gpuContainerBytes, gpuProgramBytes, renderBytes);
+            using var payload = read;
             if (LiberaFxGraphics.Missing) return LiberaFxPreparedScope.WithoutDraws(templateId, (int)payload.Info.containerCount);
             cannotPass.Clear();
             var generatedDrawBindings = GeneratedDrawBindings(payload);
-            ReadRender(renderBytes, generatedDrawBindings, out var renderView, out var cpuParticles, out var unmerged, out var missingRenderers, out var renderNodes);
-            var procedural = LiberaFxProceduralDescription.Read(renderBytes);
+            ReadRender(renderBytes, describe, generatedDrawBindings, out var renderView, out var cpuParticles, out var unmerged, out var missingRenderers, out var renderNodes);
+            var procedural = renderBytes == null || renderBytes.Length == 0 ? null
+                : LiberaFxProceduralDescription.Read(describe());
             LiberaFxTextureBinding.Apply(textureFiles, procedural);
             var info = payload.Info;
             if (info.fluid2DCount != 0) LiberaFluid2DInstance.ValidateAssets();

@@ -3,6 +3,7 @@
 #include <functional>
 #include <godot_cpp/classes/mesh.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
+#include "liberafx/engine/Host/LbEffectPlan.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "liberafx/engine/Gpu/LbGpuPayload.h"
 #include "LiberaFxGodotSprites.h"
@@ -58,13 +59,13 @@ public:
     // resolveSpriteMaterial reads a GPU Sprite Renderer's material against the player's bindings
     // (without it only built-in and procedural sprite materials resolve).
     using SpriteMaterialResolver = std::function<Result(const sprites::MaterialSource& renderer, sprites::MaterialChoice& choice)>;
-    static auto create(const SpawnablePackage& package,
+    static auto create(const host::EffectPlan& plan,
         const std::unordered_map<std::string, godot::Ref<godot::Texture2D>>& textureBindings,
         std::unique_ptr<PackageGpuRenderer>& out, godot::String& error, const ModelResolver& resolveModel = {},
         const SpriteMaterialResolver& resolveSpriteMaterial = {}, const std::string& effectName = {}) -> Result;
     // #304: makes the compute programs (shared by every player) that create() of this package will need, without its
     // buffers, so its first play does not compile. Main thread; nothing happens without a RenderingDevice or GPU particles.
-    static void prewarmPrograms(const SpawnablePackage& package,
+    static void prewarmPrograms(const host::EffectPlan& plan,
         const std::unordered_map<std::string, godot::Ref<godot::Texture2D>>& textureBindings);
     ~PackageGpuRenderer();
     PackageGpuRenderer(const PackageGpuRenderer&) = delete;

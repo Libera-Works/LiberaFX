@@ -736,7 +736,7 @@ auto detail::Reader::metaball(const json::Value& item, std::string_view where, M
 }
 
 auto describeRender(const std::uint8_t* json, std::size_t byteCount, RenderDescription& out, bool includePreview,
-    DescribeError* error, std::uint32_t featureLevel) -> Result
+    DescribeError* error, std::uint32_t featureLevel, const json::Value* parsed) -> Result
 {
     auto reader = Reader{};
     reader.featureLevel = featureLevel;
@@ -749,9 +749,10 @@ auto describeRender(const std::uint8_t* json, std::size_t byteCount, RenderDescr
     };
     try
     {
-        auto root = json::Value{};
+        auto own = json::Value{};
+        const auto& root = parsed ? *parsed : own;
         auto parseError = json::ParseError{};
-        if (!json || !json::parse(std::string_view(reinterpret_cast<const char*>(json), byteCount), root, &parseError))
+        if (!parsed && (!json || !json::parse(std::string_view(reinterpret_cast<const char*>(json), byteCount), own, &parseError)))
             return finish(reader.fail("render configuration", std::string("not JSON: ") +
                 (parseError.message ? parseError.message : "no bytes") + " at byte " + std::to_string(parseError.offset)));
         if (!root.isObject() || root["type"].string() != "render_config")

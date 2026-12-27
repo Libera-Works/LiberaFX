@@ -484,6 +484,8 @@ public:
     // What waits for the game (#394): kLbDelivery bits, 0 = popEvent, popGameIoEvent and handOverGlobalSignals would do nothing.
     // Engines visit an effect after an advance only when it has one. Reads no queue; between advances, or on the lane of the host.
     std::uint32_t deliveries() const noexcept;
+    // #394: what was read once from the package of this host, shared by all plays of the effect. Never null.
+    const std::shared_ptr<const host::EffectPlan> &plan() const noexcept;
     bool popEvent(SpawnableHostEvent& out) noexcept;
     bool popGameIoEvent(NamedIoEvent& out) noexcept;
     // An Output Property as it was when the event's Signal was sent (docs/design/game-api.md §8): the effect's, or for an

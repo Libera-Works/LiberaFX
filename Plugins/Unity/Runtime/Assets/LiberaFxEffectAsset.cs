@@ -86,8 +86,52 @@ namespace LiberaFx.Unity
         [NonSerialized] private readonly System.Collections.Generic.HashSet<string> told = new System.Collections.Generic.HashSet<string>();
         internal bool TellOnce(string text) => told.Add(text);
 
+        // #394: what Core read from the package for its last play, held so that the next one does not read it again: the package itself, and
+        // the one with its soft Point Set libraries. Core finds it by all the bytes, so another package never gets an old one.
+        [NonSerialized] private readonly IntPtr[] plans = new IntPtr[2];
+        [NonSerialized] private readonly byte[][] planBytes = new byte[2][];
+        [NonSerialized] private readonly bool[] planRead = new bool[2]; // ReadPlanAhead
+
+        internal unsafe void HoldPlan(byte[] bytes, bool bound)
+        {
+            var place = bound ? 1 : 0;
+            if (ReferenceEquals(planBytes[place], bytes)) return;
+            var plan = IntPtr.Zero;
+            fixed (byte* data = bytes)
+                if (NativeDescriptions.libera_effect_plan_hold(data, (ulong)(bytes?.LongLength ?? 0), out plan) != NativeDescriptions.Ok) plan = IntPtr.Zero;
+            ReleasePlan(place); // after the new one: the same bytes keep their plan
+            plans[place] = plan;
+            planBytes[place] = bytes;
+        }
+
+        /// <summary>#394: what a start asks Core for, read while the game loads. Once for a held plan.</summary>
+        internal void ReadPlanAhead(bool bound)
+        {
+            var place = bound ? 1 : 0;
+            if (planRead[place] || plans[place] == IntPtr.Zero) return;
+            planRead[place] = true;
+            // As LiberaFxUnityBindingLookup.Prepare asks.
+            NativeDescriptions.libera_effect_plan_read_ahead(plans[place], 0, 1);
+        }
+
+        private void ReleasePlan(int place)
+        {
+            planRead[place] = false;
+            if (plans[place] != IntPtr.Zero) NativeDescriptions.libera_effect_plan_release(plans[place]);
+            plans[place] = IntPtr.Zero;
+            planBytes[place] = null;
+        }
+
+        private void OnDisable()
+        {
+            ReleasePlan(0);
+            ReleasePlan(1);
+        }
+
         public void SetPackageBytes(byte[] bytes)
         {
+            ReleasePlan(0);
+            ReleasePlan(1);
             packageBytes = bytes;
             told.Clear();
         }

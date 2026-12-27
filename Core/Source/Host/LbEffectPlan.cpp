@@ -5,6 +5,7 @@
 #include "liberafx/engine/Package/LbJson.h"
 #include <algorithm>
 #include <cstring>
+#include <functional>
 #include <mutex>
 
 namespace liberafx
@@ -21,18 +22,19 @@ template <class T> struct Reading final
 {
     std::size_t scope = 0;
     std::uint32_t featureLevel = 0;
+    bool preview = false;
     std::shared_ptr<const gpu_payload::detail::ProjectOperators> operators;
     std::shared_ptr<const T> value;
 };
 
 template <class T, class Read>
-auto readOnce(std::mutex &mutex, std::vector<Reading<T>> &readings, std::size_t scope, std::uint32_t featureLevel,
+auto readOnce(std::mutex &mutex, std::vector<Reading<T>> &readings, std::size_t scope, std::uint32_t featureLevel, bool preview,
     std::shared_ptr<const T> &out, Read &&read) -> Result
 {
     auto operators = gpu_payload::detail::projectOperators();
     const auto lock = std::lock_guard<std::mutex>(mutex);
     const auto place = std::find_if(readings.begin(), readings.end(),
-        [&](const auto &item) { return item.scope == scope && item.featureLevel == featureLevel; });
+        [&](const auto &item) { return item.scope == scope && item.featureLevel == featureLevel && item.preview == preview; });
     if (place != readings.end() && place->operators == operators)
     {
         out = place->value;
@@ -41,26 +43,29 @@ auto readOnce(std::mutex &mutex, std::vector<Reading<T>> &readings, std::size_t 
     auto value = std::make_shared<T>();
     if (const auto result = read(*value); result != Result::Ok) return result;
     out = std::move(value);
-    if (place != readings.end()) *place = {scope, featureLevel, std::move(operators), out};
-    else readings.push_back({scope, featureLevel, std::move(operators), out});
+    if (place != readings.end()) *place = {scope, featureLevel, preview, std::move(operators), out};
+    else readings.push_back({scope, featureLevel, preview, std::move(operators), out});
     return Result::Ok;
 }
 } // namespace effect_plan_detail
 
-auto SpawnableHost::Impl::readFacts(const SpawnablePackage &package) -> std::shared_ptr<const RenderFacts>
+auto SpawnableHost::Impl::readFacts(const SpawnablePackage &package,
+    const std::function<std::shared_ptr<const json::Value>(std::size_t)> &tree) -> std::shared_ptr<const RenderFacts>
 {
     auto facts = std::make_shared<RenderFacts>();
     facts->scopes.resize(1 + package.templates.size());
-    auto root = json::Value{};
-    const auto rootRead = effect_plan_detail::parsed(package.rootRenderConfiguration, root);
+    const auto rootTree = tree(0);
+    const auto none = json::Value{};
+    const auto &root = rootTree ? *rootTree : none;
+    const auto rootRead = rootTree != nullptr;
     const auto read = [&]() -> Result {
         if (rootRead)
             if (const auto result = readScopeFacts(root, *facts, facts->scopes[0]); result != Result::Ok) return result;
         for (auto index = std::size_t{}; index < package.templates.size(); ++index)
         {
-            auto scope = json::Value{};
-            if (!effect_plan_detail::parsed(package.templates[index].renderConfiguration, scope)) continue;
-            if (const auto result = readScopeFacts(scope, *facts, facts->scopes[1 + index]); result != Result::Ok) return result;
+            const auto scope = tree(1 + index);
+            if (!scope) continue;
+            if (const auto result = readScopeFacts(*scope, *facts, facts->scopes[1 + index]); result != Result::Ok) return result;
         }
         if (!rootRead || !root.isObject()) return Result::Ok;
         // #146: the project's default tier, applied until the game provides one.
@@ -127,6 +132,34 @@ struct EffectPlan::Impl final
     std::shared_ptr<const void> hostFacts;
     std::vector<effect_plan_detail::Reading<draw::RenderDescription>> renders;
     std::vector<effect_plan_detail::Reading<gpu_payload::ScopePayload>> gpus;
+
+    // The render configuration of a scope is a text that three readings need, and parsing it is most of their time. It is parsed
+    // once and goes when all three have had it. Under the mutex.
+    enum Use : unsigned { Facts = 1, Render = 2, Gpu = 4, All = 7 };
+    struct Tree final
+    {
+        std::shared_ptr<const json::Value> value;
+        unsigned used = 0;
+    };
+    std::vector<Tree> trees;
+
+    auto tree(std::size_t scope, Use use) -> std::shared_ptr<const json::Value>
+    {
+        if (trees.empty()) trees.resize(1 + package->templates.size());
+        auto &kept = trees[scope];
+        auto value = kept.value;
+        if (!value)
+        {
+            auto read = std::make_shared<json::Value>();
+            if (!effect_plan_detail::parsed(scope ? package->templates[scope - 1].renderConfiguration : package->rootRenderConfiguration, *read))
+                return nullptr; // the reading itself says why
+            value = std::move(read);
+        }
+        const auto before = kept.used;
+        kept.used |= use;
+        kept.value = before != All && kept.used != All ? value : nullptr;
+        return value;
+    }
 };
 
 EffectPlan::EffectPlan(SpawnablePackage package) : EffectPlan(std::make_shared<const SpawnablePackage>(std::move(package))) {}
@@ -142,7 +175,8 @@ std::size_t EffectPlan::scopes() const noexcept { return 1 + impl_->package->tem
 std::shared_ptr<const void> EffectPlan::hostFacts() const
 {
     const auto lock = std::lock_guard<std::mutex>(impl_->mutex);
-    if (!impl_->hostFacts) impl_->hostFacts = SpawnableHost::Impl::readFacts(*impl_->package);
+    if (!impl_->hostFacts) impl_->hostFacts = SpawnableHost::Impl::readFacts(*impl_->package,
+        [this](std::size_t scope) { return impl_->tree(scope, Impl::Facts); });
     return impl_->hostFacts;
 }
 
@@ -160,7 +194,7 @@ std::vector<std::array<std::uint8_t, 16>> EffectPlan::systemsOff(std::string_vie
 }
 
 Result EffectPlan::render(std::size_t scope, std::uint32_t featureLevel, std::shared_ptr<const draw::RenderDescription> &out,
-    draw::DescribeError *error) const noexcept
+    draw::DescribeError *error, bool includePreview) const noexcept
 {
     out.reset();
     if (error) *error = {};
@@ -168,9 +202,11 @@ Result EffectPlan::render(std::size_t scope, std::uint32_t featureLevel, std::sh
     const auto &text = scope ? impl_->package->templates[scope - 1].renderConfiguration : impl_->package->rootRenderConfiguration;
     try
     {
-        return effect_plan_detail::readOnce(impl_->mutex, impl_->renders, scope, featureLevel, out,
+        return effect_plan_detail::readOnce(impl_->mutex, impl_->renders, scope, featureLevel, includePreview, out,
             [&](draw::RenderDescription &value) {
-                return text.empty() ? Result::Ok : draw::describeRender(text.data(), text.size(), value, true, error, featureLevel);
+                if (text.empty()) return Result::Ok;
+                const auto tree = impl_->tree(scope, Impl::Render);
+                return draw::describeRender(text.data(), text.size(), value, includePreview, error, featureLevel, tree.get());
             });
     }
     catch (...) { return Result::InsufficientWork; }
@@ -188,14 +224,28 @@ Result EffectPlan::gpu(std::size_t scope, std::uint32_t featureLevel, std::share
     const auto &render = scope ? package.templates[scope - 1].renderConfiguration : package.rootRenderConfiguration;
     try
     {
-        return effect_plan_detail::readOnce(impl_->mutex, impl_->gpus, scope, featureLevel, out,
+        return effect_plan_detail::readOnce(impl_->mutex, impl_->gpus, scope, featureLevel, false, out,
             [&](::liberafx::gpu_payload::ScopePayload &value) {
+                const auto tree = impl_->tree(scope, Impl::Gpu);
                 const auto json = ::liberafx::gpu_payload::ScopeJson{containers.data(), containers.size(), programs.data(), programs.size(),
-                    render.data(), render.size(), featureLevel};
+                    render.data(), render.size(), featureLevel, tree.get()};
                 return ::liberafx::gpu_payload::readGpuPayload(json, value, error);
             });
     }
     catch (...) { return Result::InsufficientWork; }
+}
+
+void EffectPlan::readAhead(std::uint32_t featureLevel, bool includePreview) const noexcept
+{
+    try { (void)hostFacts(); }
+    catch (...) {} // the host reads them again
+    auto description = std::shared_ptr<const draw::RenderDescription>{};
+    auto payload = std::shared_ptr<const gpu_payload::ScopePayload>{};
+    for (auto scope = std::size_t{}; scope < scopes(); ++scope)
+    {
+        (void)render(scope, featureLevel, description, nullptr, includePreview);
+        (void)gpu(scope, featureLevel, payload);
+    }
 }
 
 struct EffectPlans::Impl final

@@ -1,5 +1,6 @@
 // #139 GPU payloads through the C ABI (liberafx/Gpu.h).
 #if defined(LIBERA_INTEROP_BUILD)
+#include "LbInteropInternal.h"
 #include "LbInteropMaterialParameters.h"
 #include "liberafx/LiberaFX.h"
 #include "liberafx/engine/Gpu/LbGpuPayload.h"
@@ -7,13 +8,16 @@
 
 #include <algorithm>
 #include <cstring>
+#include <memory>
 #include <new>
 #include <string>
 #include <type_traits>
 #include <vector>
 
 struct LiberaGpuPayload final {
-    liberafx::gpu_payload::ScopePayload payload;
+    std::shared_ptr<const liberafx::gpu_payload::ScopePayload> shared; // #394: perhaps the one of the effect's plan
+    const liberafx::gpu_payload::ScopePayload& payload;
+    explicit LiberaGpuPayload(std::shared_ptr<const liberafx::gpu_payload::ScopePayload> value) : shared(std::move(value)), payload(*shared) {}
 };
 
 namespace interop_gpu_payload_detail {
@@ -238,16 +242,23 @@ void writeMessage(const std::string& text, char* message, uint64_t capacity)
     message[length] = '\0';
 }
 
-// Hands out a read payload, or deletes it and writes the reason.
-auto finishRead(liberafx::Result result, const liberafx::draw::DescribeError& error, LiberaGpuPayload* handle,
-    LiberaGpuPayloadHandle* outPayload, char* message, uint64_t messageCapacity) -> LiberaResult
+// read(out, error): hands out what it read, or writes the reason.
+template <class Read>
+auto handOut(LiberaGpuPayloadHandle* outPayload, char* message, uint64_t messageCapacity, Read&& read) noexcept -> LiberaResult
 {
-    if (result == liberafx::Result::Ok)
+    auto error = liberafx::draw::DescribeError{};
+    auto result = liberafx::Result::InsufficientWork;
+    try
     {
-        *outPayload = handle;
-        return LIBERA_OK;
+        auto shared = std::shared_ptr<const ScopePayload>{};
+        result = read(shared, error);
+        if (result == liberafx::Result::Ok)
+        {
+            *outPayload = new LiberaGpuPayload{std::move(shared)};
+            return LIBERA_OK;
+        }
     }
-    delete handle;
+    catch (...) { return LIBERA_OUT_OF_MEMORY; }
     writeMessage(error.message, message, messageCapacity);
     return static_cast<LiberaResult>(result);
 }
@@ -265,13 +276,27 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_read(const uint8_t* containe
         containerBytes > SIZE_MAX || programBytes > SIZE_MAX || renderConfigurationBytes > SIZE_MAX ||
         featureLevel > liberafx::levels::kLbMaxFeatureLevel)
         return LIBERA_INVALID_ARGUMENT;
-    auto* handle = new (std::nothrow) LiberaGpuPayload{};
-    if (!handle) return LIBERA_OUT_OF_MEMORY;
-    auto json = ScopeJson{containers, static_cast<std::size_t>(containerBytes), programs, static_cast<std::size_t>(programBytes),
+    const auto json = ScopeJson{containers, static_cast<std::size_t>(containerBytes), programs, static_cast<std::size_t>(programBytes),
         renderConfiguration, static_cast<std::size_t>(renderConfigurationBytes), featureLevel};
-    auto error = liberafx::draw::DescribeError{};
-    const auto result = readGpuPayload(json, handle->payload, &error);
-    return finishRead(result, error, handle, outPayload, message, messageCapacity);
+    return handOut(outPayload, message, messageCapacity, [&](auto& shared, auto& error) {
+        auto payload = std::make_shared<ScopePayload>();
+        const auto result = readGpuPayload(json, *payload, &error);
+        shared = std::move(payload);
+        return result;
+    });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_gpu_payload(LiberaSpawnableHostHandle host, uint32_t scope, uint32_t featureLevel,
+    LiberaGpuPayloadHandle* outPayload, char* message, uint64_t messageCapacity)
+{
+    if (!outPayload) return LIBERA_INVALID_ARGUMENT;
+    *outPayload = nullptr;
+    if (message && messageCapacity) message[0] = '\0';
+    if (featureLevel > liberafx::levels::kLbMaxFeatureLevel) return LIBERA_INVALID_ARGUMENT;
+    auto plan = std::shared_ptr<const liberafx::host::EffectPlan>{};
+    if (const auto found = liberafx::interop_detail::hostPlan(host, plan); found != LIBERA_OK) return found;
+    return handOut(outPayload, message, messageCapacity,
+        [&](auto& shared, auto& error) { return plan->gpu(scope, featureLevel, shared, &error); });
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_read_program(const uint8_t* delivery, uint64_t deliveryBytes,
@@ -281,20 +306,13 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_read_program(const uint8_t* 
     *outPayload = nullptr;
     if (message && messageCapacity) message[0] = '\0';
     if (!delivery || deliveryBytes == 0 || deliveryBytes > SIZE_MAX) return LIBERA_INVALID_ARGUMENT;
-    auto* handle = new (std::nothrow) LiberaGpuPayload{};
-    if (!handle) return LIBERA_OUT_OF_MEMORY;
-    auto error = liberafx::draw::DescribeError{};
-    auto result = liberafx::Result::InvalidArgument;
-    try
-    {
-        handle->payload.programs.emplace_back();
-        result = readGpuProgram(delivery, static_cast<std::size_t>(deliveryBytes), handle->payload.programs.back(), &error);
-    }
-    catch (...)
-    {
-        error.message = "GPU payload: out of memory";
-    }
-    return finishRead(result, error, handle, outPayload, message, messageCapacity);
+    return handOut(outPayload, message, messageCapacity, [&](auto& shared, auto& error) {
+        auto payload = std::make_shared<ScopePayload>();
+        payload->programs.emplace_back();
+        const auto result = readGpuProgram(delivery, static_cast<std::size_t>(deliveryBytes), payload->programs.back(), &error);
+        shared = std::move(payload);
+        return result;
+    });
 }
 
 void LIBERA_INTEROP_CALL libera_gpu_payload_destroy(LiberaGpuPayloadHandle payload)

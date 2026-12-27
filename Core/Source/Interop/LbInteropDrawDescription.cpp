@@ -2,6 +2,7 @@
 #if defined(LIBERA_INTEROP_BUILD)
 #include "LbInteropMaterialParameters.h"
 #include "LbInteropDrawDescriptionInternal.h"
+#include "LbInteropInternal.h"
 #include "liberafx/engine/Gpu/LbGpuPayload.h"
 
 #include <algorithm>
@@ -72,6 +73,32 @@ auto textures(const Draw& draw, std::uint32_t list) -> const std::vector<Texture
     if (list == LIBERA_DRAW_LIST_MODEL_TEXTURES && draw.model) return &draw.model->textures;
     return nullptr;
 }
+
+// read(out, error): hands out what it read, or writes the reason.
+template <class Read>
+auto describe(LiberaRenderDescriptionHandle* outDescription, char* message, uint64_t messageCapacity, Read&& read) noexcept -> LiberaResult
+{
+    auto error = DescribeError{};
+    auto result = liberafx::Result::InsufficientWork;
+    try
+    {
+        auto shared = std::shared_ptr<const RenderDescription>{};
+        result = read(shared, error);
+        if (result == liberafx::Result::Ok)
+        {
+            *outDescription = new LiberaRenderDescription{std::move(shared)};
+            return LIBERA_OK;
+        }
+    }
+    catch (...) { return LIBERA_OUT_OF_MEMORY; }
+    if (message && messageCapacity)
+    {
+        const auto length = std::min<std::size_t>(error.message.size(), static_cast<std::size_t>(messageCapacity - 1));
+        std::memcpy(message, error.message.data(), length);
+        message[length] = '\0';
+    }
+    return static_cast<LiberaResult>(result);
+}
 } // namespace interop_draw_description_detail
 using namespace interop_draw_description_detail;
 
@@ -82,24 +109,25 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_describe(const uint8_t* json, uin
     *outDescription = nullptr;
     if (message && messageCapacity) message[0] = '\0';
     if (!json || byteCount > SIZE_MAX || featureLevel > liberafx::levels::kLbMaxFeatureLevel) return LIBERA_INVALID_ARGUMENT;
-    auto* handle = new (std::nothrow) LiberaRenderDescription{};
-    if (!handle) return LIBERA_OUT_OF_MEMORY;
-    auto error = DescribeError{};
-    const auto result = describeRender(json, static_cast<std::size_t>(byteCount), handle->description,
-        includePreview != 0, &error, featureLevel);
-    if (result != liberafx::Result::Ok)
-    {
-        delete handle;
-        if (message && messageCapacity)
-        {
-            const auto length = std::min<std::size_t>(error.message.size(), static_cast<std::size_t>(messageCapacity - 1));
-            std::memcpy(message, error.message.data(), length);
-            message[length] = '\0';
-        }
-        return static_cast<LiberaResult>(result);
-    }
-    *outDescription = handle;
-    return LIBERA_OK;
+    return describe(outDescription, message, messageCapacity, [&](auto& shared, auto& error) {
+        auto description = std::make_shared<RenderDescription>();
+        const auto result = describeRender(json, static_cast<std::size_t>(byteCount), *description, includePreview != 0, &error, featureLevel);
+        shared = std::move(description);
+        return result;
+    });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_render_description(LiberaSpawnableHostHandle host, uint32_t scope,
+    uint32_t includePreview, uint32_t featureLevel, LiberaRenderDescriptionHandle* outDescription, char* message, uint64_t messageCapacity)
+{
+    if (!outDescription) return LIBERA_INVALID_ARGUMENT;
+    *outDescription = nullptr;
+    if (message && messageCapacity) message[0] = '\0';
+    if (featureLevel > liberafx::levels::kLbMaxFeatureLevel) return LIBERA_INVALID_ARGUMENT;
+    auto plan = std::shared_ptr<const liberafx::host::EffectPlan>{};
+    if (const auto found = liberafx::interop_detail::hostPlan(host, plan); found != LIBERA_OK) return found;
+    return describe(outDescription, message, messageCapacity,
+        [&](auto& shared, auto& error) { return plan->render(scope, featureLevel, shared, &error, includePreview != 0); });
 }
 
 void LIBERA_INTEROP_CALL libera_render_description_destroy(LiberaRenderDescriptionHandle description)

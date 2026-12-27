@@ -474,7 +474,14 @@ Result SpawnableHostPool::create(const SpawnablePackage& package, const Spawnabl
     std::unique_ptr<SpawnableHostPool>& out) noexcept
 {
     out.reset();
-    if (!options.capacity || options.capacity>kLbMaxPreparedHosts || options.maximumCapacity>kLbMaxPreparedHosts ||
+    try { return create(std::make_shared<const host::EffectPlan>(package),options,out); }
+    catch (...) { return Result::InsufficientWork; }
+}
+Result SpawnableHostPool::create(std::shared_ptr<const host::EffectPlan> plan, const SpawnableHostPoolOptions& options,
+    std::unique_ptr<SpawnableHostPool>& out) noexcept
+{
+    out.reset();
+    if (!plan || !options.capacity || options.capacity>kLbMaxPreparedHosts || options.maximumCapacity>kLbMaxPreparedHosts ||
         options.growthChunk>kLbMaxPreparedHosts || !options.preparationWorkers || options.preparationWorkers>16)
         return Result::InvalidArgument;
     if (options.registryCount && !options.registry)
@@ -483,7 +490,7 @@ Result SpawnableHostPool::create(const SpawnablePackage& package, const Spawnabl
     }
     try {
         auto impl=std::make_unique<Impl>();
-        impl->plan=std::make_shared<const host::EffectPlan>(package);
+        impl->plan=std::move(plan);
         impl->options=options;
         if (options.registryCount) impl->registry.assign(options.registry,options.registry+options.registryCount);
         impl->options.registry=nullptr; impl->options.registryCount=0;

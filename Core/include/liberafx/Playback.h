@@ -339,6 +339,17 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_copy_t
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_copy_root_payload(
     LiberaSpawnableHostHandle host, uint32_t kind, uint8_t* destination,
     uint64_t capacity, uint64_t* outByteCount);
+/* #394: what was read from a package is shared by all plays of the effect that are alive. Hold it with the engine's asset, so that an
+   effect that plays now and then is not read at each start. The same bytes give what others hold already; hold again when the bytes
+   have changed, and release the old one. Any thread. */
+typedef struct LiberaEffectPlan* LiberaEffectPlanHandle;
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_plan_hold(
+    const uint8_t* bytes, uint64_t byteCount, LiberaEffectPlanHandle* outPlan);
+LIBERA_INTEROP_API void LIBERA_INTEROP_CALL libera_effect_plan_release(LiberaEffectPlanHandle plan);
+/* Reads the draws (with or without those of the editor's preview) and the GPU programs now, while the game loads, so that the first
+   start finds them. What cannot be read is left to the start, which says why. Any thread. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_plan_read_ahead(
+    LiberaEffectPlanHandle plan, uint32_t featureLevel, uint32_t includePreview);
 /* #351: a Vertex Animation of the host's package by its key (libera_render_description_procedural_identity). NODE_NOT_FOUND: the
    package has none. It stays valid after the host; free it with libera_vertex_animation_release (Renderer.h). */
 struct LiberaVertexAnimation;

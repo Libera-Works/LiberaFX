@@ -212,10 +212,15 @@ namespace LiberaFx.Unity
         internal static LiberaFxProceduralDescription Read(byte[] renderBytes)
         {
             if (renderBytes == null || renderBytes.Length == 0) return null;
-            LiberaProceduralNative.ValidateLayout();
-            var description = NativeRenderDescription.Describe(renderBytes, false);
+            return Read(NativeRenderDescription.Describe(renderBytes, false));
+        }
+
+        /// <summary>The same of a description, which it takes over.</summary>
+        internal static LiberaFxProceduralDescription Read(NativeRenderDescription description)
+        {
             try
             {
+                LiberaProceduralNative.ValidateLayout();
                 LiberaProceduralNative.Check(LiberaProceduralNative.libera_render_description_procedural_count(description.Handle,
                     out var count), "description");
                 if (count == 0)

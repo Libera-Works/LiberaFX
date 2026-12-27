@@ -23,6 +23,7 @@
 #include "LiberaFxGodotSceneDepth.h"
 #include <godot_cpp/classes/node.hpp>
 #include <godot_cpp/classes/object.hpp>
+#include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/classes/thread.hpp>
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/viewport.hpp>
@@ -182,6 +183,18 @@ public:
     // #290: the effects of this world read and send to this store from the next advance on.
     bool use_globals(const std::shared_ptr<GlobalGameIo>& globals);
     void _process(double delta) override;
+};
+
+// #394: what was read from a package, held by its resource (liberafx_package.gd, `plan`): it goes with the resource, or when the
+// resource gets other bytes.
+class LiberaFxHeldPlan final : public godot::RefCounted {
+    GDCLASS(LiberaFxHeldPlan, godot::RefCounted)
+
+public:
+    std::shared_ptr<const liberafx::host::EffectPlan> plan;
+
+protected:
+    static void _bind_methods() {}
 };
 
 // #290 (docs/design/game-api.md): the one object of an effect. It is a Node3D: its transform is the Owner Matrix, and
@@ -785,6 +798,7 @@ private:
     // Decided by the play() that starts the effect and kept while it loads; empty: the effect's own number.
     void chooseSeed(const PackedByteArray& packageBytes, bool inGame);
     int startBytes(const PackedByteArray& packageBytes);
+    void holdPlan(const std::shared_ptr<const liberafx::host::EffectPlan>& plan);
     std::optional<std::uint32_t> playSeed_;
     std::optional<std::uint32_t> playTrulyRandom_; // the number of the truly random source, when the effect or a system asks for it
     bool paused_ = false;

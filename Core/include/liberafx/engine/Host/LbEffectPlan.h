@@ -40,13 +40,16 @@ public:
     // featureLevelOf and systemsOffAt of the package.
     std::uint8_t featureLevel(std::string_view renderer) const;
     std::vector<std::array<std::uint8_t, 16>> systemsOff(std::string_view kind, std::uint8_t featureLevel) const;
-    // describeRender of a scope's render configuration (preview draws included) and readGpuPayload of a scope at a Feature
+    // describeRender of a scope's render configuration (with or without its preview draws) and readGpuPayload of a scope at a Feature
     // Level. Read at the first call, the same object after it; any thread. A scope without the text gives an empty
     // description. A failure is not kept: out is null and error (when given) says why.
     Result render(std::size_t scope, std::uint32_t featureLevel, std::shared_ptr<const draw::RenderDescription> &out,
-                  draw::DescribeError *error = nullptr) const noexcept;
+                  draw::DescribeError *error = nullptr, bool includePreview = true) const noexcept;
     Result gpu(std::size_t scope, std::uint32_t featureLevel, std::shared_ptr<const gpu_payload::ScopePayload> &out,
                draw::DescribeError *error = nullptr) const noexcept;
+    // Reads all of it for every scope now, while a game loads, so that the first start finds them. What cannot be read is left to the
+    // start, which says why.
+    void readAhead(std::uint32_t featureLevel, bool includePreview) const noexcept;
 };
 
 // Finds the plan of an effect that somebody uses, by the bytes of its package: a package that changed has other bytes and so

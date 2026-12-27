@@ -421,6 +421,18 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern float libera_render_target_slot_scale(double scale);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern int libera_spawnable_host_render_description(ulong host, uint scope, uint includePreview, uint featureLevel,
+            out IntPtr description, byte* message, ulong messageCapacity);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern int libera_spawnable_host_gpu_payload(ulong host, uint scope, uint featureLevel, out IntPtr payload,
+            byte* message, ulong messageCapacity);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern int libera_effect_plan_hold(byte* bytes, ulong byteCount, out IntPtr plan);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern void libera_effect_plan_release(IntPtr plan);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern int libera_effect_plan_read_ahead(IntPtr plan, uint featureLevel, uint includePreview);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern int libera_material_parameter_constants(NativeMaterialParameterPass* pass, NativeMaterialParameterBlock* blocks,
             uint blockCount, NativeMaterialParameterConstants* constants);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -602,6 +614,20 @@ namespace LiberaFx.Unity
             fixed (byte* r = renderConfiguration)
                 result = NativeDescriptions.libera_gpu_payload_read(c, (ulong)containers.Length, p, (ulong)programs.Length, r,
                     (ulong)renderConfiguration.Length, featureLevel, out handle, message, 1024);
+            if (result != NativeDescriptions.Ok || handle == IntPtr.Zero)
+                throw new InvalidOperationException("GPU payload rejected by Core (" + result + "): " + NativeDescriptions.Message(message));
+            return new NativeGpuPayload(handle);
+        }
+
+        /// <summary>#394: the same for a scope of the package that the host plays (0: the effect, 1 + i: template i); Core reads it once for
+        /// all plays of the effect.</summary>
+        internal static NativeGpuPayload Of(ulong host, uint scope, uint featureLevel = 0)
+        {
+            NativeDescriptions.ValidateLayout();
+            _ = LiberaFxProjectShaders.Current;
+            var message = stackalloc byte[1024];
+            message[0] = 0;
+            var result = NativeDescriptions.libera_spawnable_host_gpu_payload(host, scope, featureLevel, out var handle, message, 1024);
             if (result != NativeDescriptions.Ok || handle == IntPtr.Zero)
                 throw new InvalidOperationException("GPU payload rejected by Core (" + result + "): " + NativeDescriptions.Message(message));
             return new NativeGpuPayload(handle);
@@ -863,6 +889,21 @@ namespace LiberaFx.Unity
             return new NativeRenderDescription(handle);
         }
 
+        /// <summary>#394: the same for a scope of the package that the host plays (0: the effect, 1 + i: template i); Core reads it once for
+        /// all plays of the effect.</summary>
+        internal static NativeRenderDescription Of(ulong host, uint scope, bool includePreview, uint featureLevel = 0)
+        {
+            NativeDescriptions.ValidateLayout();
+            var message = stackalloc byte[1024];
+            message[0] = 0;
+            var result = NativeDescriptions.libera_spawnable_host_render_description(host, scope, includePreview ? 1u : 0u, featureLevel,
+                out var handle, message, 1024);
+            if (result != NativeDescriptions.Ok || handle == IntPtr.Zero)
+                throw new InvalidOperationException("Render configuration rejected by Core (" + result + "): " +
+                    NativeDescriptions.Message(message));
+            return new NativeRenderDescription(handle);
+        }
+
         internal IntPtr Handle => handle != IntPtr.Zero ? handle : throw new ObjectDisposedException(nameof(NativeRenderDescription));
 
         internal string RenderView()
@@ -944,6 +985,17 @@ namespace LiberaFx.Unity
             if (handle == IntPtr.Zero) return;
             NativeDescriptions.libera_render_description_destroy(handle);
             handle = IntPtr.Zero;
+        }
+    }
+
+    public sealed unsafe partial class NativeInstance
+    {
+        public partial class NativeSpawnableHostBase
+        {
+            // #394: a scope of the package it plays (0: the effect, 1 + i: template i), read once for all plays of the effect.
+            internal NativeRenderDescription RenderDescription(uint scope, bool includePreview) =>
+                NativeRenderDescription.Of(handle, scope, includePreview);
+            internal NativeGpuPayload GpuPayload(uint scope) => NativeGpuPayload.Of(handle, scope);
         }
     }
 }
