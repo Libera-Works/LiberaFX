@@ -234,6 +234,8 @@ inline void useTopologyView(GpuTopologyRenderFrame& frame, const std::array<floa
 // Ribbon Render Graphs (#128, LiberaFxGodotGpuRenderGraphs.cpp; Core validates the packet): allocates one draw's packet, and evaluates
 // the points (the draw's or a camera's copy of them) after the build, before the image.
 auto setupTopologyRender(godot::RenderingDevice& device, const GpuTopologyDraw& draw, GpuTopologyResources& topology, godot::String& error) -> Result;
+// At setup: the registers and output rows of its passes for one copy of the points. False: no memory.
+auto reserveTopologyRender(godot::RenderingDevice& device, const GpuTopologyResources& topology, GpuKeptBuffers& work) -> bool;
 auto recordTopologyRender(godot::RenderingDevice& device, const GpuTopologyPipelines& pipelines, const GpuTopologyRenderFrame& frame,
     const GpuTopologyResources& topology, const godot::RID& points, GpuKeptBuffers& work) -> bool;
 

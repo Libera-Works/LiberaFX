@@ -66,7 +66,15 @@ auto setupTopologyRender(RenderingDevice& device, const GpuTopologyDraw& draw, G
     topology.renderRegisters = draw.renderRegisters;
     topology.renderStride = draw.renderStride;
     topology.renderProgram = device.storage_buffer_create(static_cast<std::uint32_t>(draw.renderPacket.size()), draw.renderPacket);
-    return topology.renderProgram.is_valid() ? Result::Ok : fail(error, "Could not allocate GPU ribbon Render Graph buffers", Result::InsufficientWork);
+    return topology.renderProgram.is_valid() && reserveTopologyRender(device, topology, topology.work) ? Result::Ok : fail(error, "Could not allocate GPU ribbon Render Graph buffers", Result::InsufficientWork);
+}
+
+auto reserveTopologyRender(RenderingDevice& device, const GpuTopologyResources& topology, GpuKeptBuffers& work) -> bool
+{
+    constexpr auto module = static_cast<std::uint32_t>(gpu_work::Module::TopologyRender);
+    constexpr auto registers = 3u, outputs = 4u; // GpuTopologyRender.shader.json
+    return work.get(device, module, registers, 4, topology.pointCapacity * topology.renderRegisters).is_valid() &&
+        work.get(device, module, outputs, 4, topology.pointCapacity * topology.renderStride).is_valid();
 }
 
 auto recordTopologyRender(RenderingDevice& device, const GpuTopologyPipelines& pipelines, const GpuTopologyRenderFrame& frame,

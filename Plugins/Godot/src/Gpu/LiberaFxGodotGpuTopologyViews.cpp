@@ -160,7 +160,7 @@ auto prepareTopologyViewVariants(RenderingDevice& device, const GpuTopologyPipel
         auto view = Ref<RDTextureView>{};
         view.instantiate();
         variant.output = format.is_valid() ? device.texture_create(format, view) : RID{};
-        if (!variant.points.is_valid() || !variant.output.is_valid()) return false;
+        if (!variant.points.is_valid() || !variant.output.is_valid() || !reserveTopologyRender(device, topology, variant.work)) return false;
         auto publish = TypedArray<RDUniform>{};
         publish.append(gpu_runtime_detail::storageUniform(0, variant.points));
         publish.append(gpu_runtime_detail::storageUniform(1, topology.segments));

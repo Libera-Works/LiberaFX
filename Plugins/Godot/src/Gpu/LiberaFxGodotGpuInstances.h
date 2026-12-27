@@ -30,6 +30,8 @@ struct GpuGraphBuffers {
     std::uint64_t outputBytes = 0; // of the whole buffer
     godot::RID segments, segmentOf;
 };
+// At setup: the registers of recordGraph for so many particles, one buffer for the single graph and the batch. False: no memory, or more than a list takes.
+auto reserveGraph(godot::RenderingDevice& device, GpuKeptBuffers& kept, std::uint32_t count, std::uint32_t registers) -> bool;
 auto recordGraph(godot::RenderingDevice& device, const GpuWorkPrograms& programs, const gpu_work::RenderGraphInput& input, const GpuGraphBuffers& buffers,
     GpuKeptBuffers& kept) -> bool;
 

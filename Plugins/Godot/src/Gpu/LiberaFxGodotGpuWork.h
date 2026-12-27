@@ -63,7 +63,8 @@ struct GpuWorkPrograms {
 // The buffers that lists make for one renderer, and the uniform sets of its kernels. They are kept from list to list; a buffer grows.
 class GpuKeptBuffers final {
 public:
-    // The buffer of this name, with at least count entries. A new one is zeroed. Not valid: no memory.
+    // The buffer of this name, with at least count entries. Not valid: no memory. A new one holds anything: every list writes a buffer before it
+    // reads it, brings contents, or asks for a clear (Resource::clear). Large ones are asked for at setup, not in the first recorded frame.
     auto get(godot::RenderingDevice& device, std::uint32_t module, std::uint32_t slot, std::uint32_t stride, std::uint32_t count) -> godot::RID;
     // Use this buffer for a name instead of making one: it stays the caller's. Before each list that uses it.
     void lend(std::uint32_t module, std::uint32_t slot, std::uint64_t bytes, const godot::RID& buffer);

@@ -4,6 +4,7 @@
 #include "LiberaFxGodotGpuCpuSprites.h"
 #include "LiberaFxGodotShaderCache.h"
 #include "LiberaFxGodotGpuDetail.h"
+#include "LiberaFxGodotGpuInstances.h"
 #include "LiberaFxGodotGpuSort.h"
 #include "LiberaFxGodotGpuBatchUploads.h"
 #include "LiberaFxGodotGpuMaterialParameters.h"
@@ -350,7 +351,8 @@ struct CpuSpriteGpu::State final {
         sort.slotImage = texture(*device, RenderingDevice::DATA_FORMAT_R32_SFLOAT, sprites::kLbInstancesPerRow, rows);
         if (!particles.is_valid() || !custom.is_valid() || !outputs.is_valid() ||
             !spriteCustom.is_valid() || !channels.is_valid() || !sort.drawnSlots.is_valid() ||
-            !sort.slotImage.is_valid() || !segmentOf.is_valid() || !sort.prepare(*device, sorted(), size))
+            !sort.slotImage.is_valid() || !segmentOf.is_valid() || !sort.prepare(*device, sorted(), size) ||
+            !reserveGraph(*device, graphWork, size, program.registers))
             return fail(error, "Could not allocate the CPU sprite GPU buffers", Result::InsufficientWork);
         auto channelBindings = TypedArray<RDUniform>{};
         channelBindings.append(storageUniform(0, spriteCustom));

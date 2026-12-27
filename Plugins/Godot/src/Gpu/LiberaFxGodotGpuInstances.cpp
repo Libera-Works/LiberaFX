@@ -9,7 +9,7 @@ using namespace godot;
 
 namespace {
 constexpr auto kLbChannelsSlot = 4u, kLbDrawnSlotsSlot = 6u; // GpuSpriteInstances.shader.json: Channels, DrawnSlots
-constexpr auto kLbRowsSlot = 4u; // GpuRenderGraph.shader.json and GpuRenderGraphBatch.shader.json: Outputs
+constexpr auto kLbRegistersSlot = 3u, kLbRowsSlot = 4u; // GpuRenderGraph.shader.json and GpuRenderGraphBatch.shader.json: Registers, Outputs
 }
 
 void spriteInstanceRows(gpu_work::InstancesInput& input, const float* effectToHost)
@@ -37,6 +37,15 @@ auto recordInstances(RenderingDevice& device, const GpuWorkPrograms& programs, g
     const RID given[]{buffers.particles, buffers.outputs, buffers.order, buffers.instances, buffers.timeline, buffers.groups};
     auto unused = RID{};
     return recordGpuWork(device, programs, builder.view(), given, 6, kept, gpu_work::kLbUnbound, unused, open);
+}
+
+auto reserveGraph(RenderingDevice& device, GpuKeptBuffers& kept, std::uint32_t count, std::uint32_t registers) -> bool
+{
+    const auto words = std::uint64_t{count} * registers;
+    if (words > 256ull * 1024 * 1024) return false; // as addRenderGraph
+    const auto buffer = kept.get(device, static_cast<std::uint32_t>(gpu_work::Module::RenderGraph), kLbRegistersSlot, 4, static_cast<std::uint32_t>(words));
+    kept.lend(static_cast<std::uint32_t>(gpu_work::Module::RenderGraphBatch), kLbRegistersSlot, words * 4, buffer);
+    return buffer.is_valid();
 }
 
 auto recordGraph(RenderingDevice& device, const GpuWorkPrograms& programs, const gpu_work::RenderGraphInput& input, const GpuGraphBuffers& buffers,

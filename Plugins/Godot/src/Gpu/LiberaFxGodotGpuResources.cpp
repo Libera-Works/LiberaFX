@@ -4,6 +4,7 @@
 #include "LiberaFxGodotSceneDepth.h"
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotGpuEventSpawn.h"
+#include "LiberaFxGodotGpuInstances.h"
 #include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
 #include "liberafx/engine/PointSets/LbPointSet.h"
 #include "liberafx/engine/Gpu/LbGpuBatch.h"
@@ -437,7 +438,7 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
         }
         kernel.packet.clear();
     }
-    // Render Graph: packet and output rows; the rest is the work list's (#574). Fixtures without a sprite
+    // Render Graph: packet, registers and output rows; the list's passes use them (#574). Fixtures without a sprite
     // Render Graph keep a one-float output row that publication ignores.
     const auto renderRegisterCount = packetRegisters(emitter.renderPacket);
     const auto renderBytes = std::uint64_t{emitter.capacity} * std::max(1u, emitter.renderStride) * 4;
@@ -450,7 +451,8 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
         }
         resourceOwner.renderStorage = device.storage_buffer_create(static_cast<std::uint32_t>(emitter.renderPacket.size()),
             emitter.renderPacket);
-        if (!resourceOwner.renderStorage.is_valid())
+        if (!resourceOwner.renderStorage.is_valid() ||
+            !gpu_detail::reserveGraph(device, resourceOwner.graphWork, emitter.capacity, renderRegisterCount))
         {
             return fail(error, "Could not allocate GPU Render Graph storage", Result::InsufficientWork);
         }

@@ -87,10 +87,7 @@ auto GpuKeptBuffers::get(RenderingDevice& device, std::uint32_t module, std::uin
         bytes = larger;
     }
     if (bytes > 0xffffffffu) return RID{};
-    auto zero = PackedByteArray{};
-    if (zero.resize(static_cast<std::int64_t>(bytes)) != OK) return RID{};
-    zero.fill(0);
-    const auto made = device.storage_buffer_create(static_cast<std::uint32_t>(bytes), zero);
+    const auto made = device.storage_buffer_create(static_cast<std::uint32_t>(bytes));
     if (!made.is_valid()) return RID{};
     if (found == kept.end())
         kept.push_back({module, slot, bytes, made, false});
