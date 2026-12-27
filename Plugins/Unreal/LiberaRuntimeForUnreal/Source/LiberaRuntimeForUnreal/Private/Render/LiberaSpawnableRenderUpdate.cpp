@@ -144,106 +144,60 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
             if (materialFades) LiberaLodViews::MarkFades(lod, lodEntry);
             // #487: one that is only out of view keeps its last strip, as the other cards do. A slot draws whatever is in it.
             const auto off = BudgetHidden() || !LiberaLodViews::Builds(lod, lodEntry);
-            const auto builds = ShouldBuildDraw(*instance, planeDef.nodeId, 8u | (uint32(planeIndex) << 8), plane->LastDrawnTime(),
+            const auto seen = ShouldBuildDraw(*instance, planeDef.nodeId, 8u | (uint32(planeIndex) << 8), plane->LastDrawnTime(),
                 !planeDef.placement.Slot.IsNone() || !plane->HasStrip(), lodEntry);
-            plane->SetBuildMesh(builds, !off);
-            const auto views = builds && planeDef.placement.Slot.IsNone() &&
+            const auto views = seen && planeDef.placement.Slot.IsNone() &&
                     NeedsViews(instance->Definition->Ribbons[planeIndex].ViewDependent)
                 ? LiberaDrawViews::Of(Owner, planeDef.placement.ViewToken, lod, lodEntry) : TArray<LiberaDrawViews::FView>{};
-            const auto perView = views.Num() > 1;
             // The effect's camera override, the player camera or the editor viewport (or the view being built), with its
             // projection (#124).
-            auto hasCamera = true;
-            const auto readCamera = [&](FLiberaRibbonCamera& out) -> bool
+            const auto readCamera = [&]() -> FLiberaRibbonCamera
             {
+                auto out = FLiberaRibbonCamera{};
+                auto location = FVector::ZeroVector;
                 auto rotation = FQuat::Identity;
-                auto hostProjection = LiberaDefaultHostProjection();
-                hasCamera = ReadRenderCamera(out.Location, rotation, hostProjection, instance->Definition->RenderView);
-                if (!hasCamera) return true;
-                out.Forward = rotation.GetForwardVector();
-                const double lens[4]{hostProjection.X, hostProjection.Y, hostProjection.Z, hostProjection.W};
-                return liberafx::renderProjectionFromHost(Owner.EffectCoordinateBasis(), lens, out.Projection) ==
-                    liberafx::Result::Ok || Fail(TEXT("Invalid ribbon camera projection."));
+                auto lens = LiberaDefaultHostProjection();
+                out.present = ReadRenderCamera(location, rotation, lens, instance->Definition->RenderView);
+                const auto forward = rotation.GetForwardVector();
+                for (auto lane = 0; lane < 3; ++lane)
+                {
+                    out.position[lane] = location[lane];
+                    out.forward[lane] = forward[lane];
+                }
+                for (auto lane = 0; lane < 4; ++lane) out.projection[lane] = lens[lane];
+                return out;
             };
             auto ribbonCamera = FLiberaRibbonCamera{};
             {
                 const LiberaDrawViews::FScopedView view(views, 0);
-                if (!readCamera(ribbonCamera)) return false;
+                ribbonCamera = readCamera();
             }
-            // #422: one that faces the camera builds no strip while there is none. Its Trail history and topology go on.
-            if (!hasCamera && planeDef.native.options.facing == 1) plane->SetBuildMesh(false);
+            const auto build = liberafx::ribbon_adapter::stripBuild(planeDef.native, {off, ribbonCamera.present, !seen});
+            const auto groups = liberafx::ribbon_adapter::stripGroups(build, static_cast<uint32>(views.Num()), materialFades,
+                materialFades ? static_cast<uint32>(LiberaLodViews::FadeVariants(lod, lodEntry)) : 1u);
+            plane->SetBuild(build);
             if (instance->Procedural && !planeDef.proceduralMaterial.IsEmpty())
                 instance->Procedural->BindMaterial(planeDef.proceduralMaterial, plane->Material());
             else if (instance->Procedural && !planeDef.proceduralTexture.IsEmpty())
                 if (auto* procedural = instance->Procedural->GetResourceTexture(planeDef.proceduralTexture))
                     plane->SetTexture(procedural, FName(TEXT("Texture")));
             plane->Finish = finish;
-            if (!plane->Update(time - instance->Started, transform, ribbonCamera,
-                [this, &instance](const uint8* source, double* output, uint8& width) -> LiberaResult
-                {
-                    auto id = std::array<uint8, 16>{};
-                    std::copy_n(source, id.size(), id.begin());
-                    auto value = FVector4{};
-                    auto count = int32{};
-                    const auto result = instance->Container.IsValid()
-                        ? Owner.ReadChildValue(instance->Container, instance->Id, Guid(id), value, count)
-                        : Owner.ReadRootValue(Guid(id), value, count);
-                    if (result != ELiberaRuntimeResult::Ok)
-                    {
-                        return static_cast<LiberaResult>(result);
-                    }
-                    if (count < 1 || count > 4 || !Finite(value))
-                    {
-                        return LIBERA_INVALID_VALUE_TYPE;
-                    }
-                    width = static_cast<uint8>(count);
-                    for (auto lane = 0; lane < count; ++lane)
-                    {
-                        output[lane] = value[lane];
-                    }
-                    return LIBERA_OK;
-                }, instance->RibbonHistory, error,
-                [this, &instance, &plane](uint32 first, LiberaCpuParticleSnapshot* output, uint32 capacity, uint32& written) -> LiberaResult
-                {
-                    // W3-2: the live particles of the draw's CPU particle system, in the draw's scope.
-                    static_assert(sizeof(LiberaCpuParticleSnapshot) == sizeof(liberafx::CpuParticleSnapshot));
-                    auto count = SIZE_T{};
-                    const auto scopeId = instance->Container.IsValid() ? instance->Id : 0;
-                    auto* snapshots = reinterpret_cast<liberafx::CpuParticleSnapshot*>(output);
-                    // W4: a Field topology reads what the Field captured instead of a system.
-                    const auto result = plane->Field() >= 0
-                        ? Owner.ReadCpuFieldBatch(instance->Container, scopeId, plane->Field(), first, snapshots, capacity, count)
-                        : Owner.ReadCpuParticleBatch(instance->Container, scopeId, plane->ParticleSystem(), first, snapshots, nullptr, capacity, count);
-                    written = static_cast<uint32>(count);
-                    return static_cast<LiberaResult>(result);
-                },
-                [this, &instance, &planeDef](uint32 first, float* output, uint32 capacity, uint32& written) -> LiberaResult
-                {
-                    return static_cast<LiberaResult>(Owner.ReadRibbonParticleValues(instance->Container,
-                        instance->Container.IsValid() ? instance->Id : 0, planeDef.native, first, output, capacity, written));
-                },
-                [this, &instance, &plane, &planeDef](std::vector<uint64_t>& pairs) -> LiberaResult
-                {
-                    const auto scopeId = instance->Container.IsValid() ? instance->Id : 0;
-                    return static_cast<LiberaResult>(Owner.ReadCpuBrokenLinks(instance->Container, scopeId, plane->ParticleSystem(), plane->Field(),
-                        planeDef.native.tear, pairs));
-                },
-                [this, &instance, &planeDef](std::shared_ptr<const liberafx::point_set::SurfaceEdges>& edges) -> LiberaResult
-                {
-                    return static_cast<LiberaResult>(Owner.ReadSurfaceEdges(instance->Container, instance->Container.IsValid() ? instance->Id : 0,
-                        planeDef.native.surface, edges));
-                }))
+            auto scope = liberafx::SpawnableScope{};
+            auto readable = ELiberaRuntimeResult::Ok;
+            const auto* host = Owner.GetHostToRead(instance->Container, instance->Container.IsValid() ? instance->Id : 0, scope, readable);
+            if (!host)
+                return Fail(FString::Printf(TEXT("Ribbon cannot read its effect: %d."), static_cast<int32>(readable)));
+            if (!plane->Update(Owner, *host, scope, time - instance->Started, transform, ribbonCamera, instance->RibbonHistory, error))
             {
                 return Fail(error);
             }
-            const auto groups = perView ? views.Num() : builds && materialFades ? LiberaLodViews::FadeVariants(lod, lodEntry) : 1;
-            if (!plane->UpdateGroups(Owner, transform, groups, perView, [&](int32 index, FLiberaRibbonGroup& group) -> bool
+            if (!plane->UpdateGroups(Owner, transform, static_cast<int32>(groups.count), groups.perView, [&](int32 index, FLiberaRibbonGroup& group) -> bool
                 {
                     const LiberaDrawViews::FScopedView view(views, index);
                     const LiberaLodViews::FScopedVariant variant(index);
                     group.Views = LiberaDrawViews::Filter();
-                    if (perView && index > 0 && !readCamera(group.Camera)) return false;
-                    if (!perView) group.FadeToken = LiberaLodViews::FadeToken(lod, lodEntry, index);
+                    if (groups.perView && index > 0) group.Camera = readCamera();
+                    if (!groups.perView) group.FadeToken = LiberaLodViews::FadeToken(lod, lodEntry, index);
                     if (materialFades)
                     {
                         double fade[4];
@@ -462,7 +416,10 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                     const auto set = gpu->Effect->GetTopologyDraws()[topology].SurfaceSet;
                     if (set < 0) continue;
                     auto edges = std::shared_ptr<const liberafx::point_set::SurfaceEdges>{};
-                    if (Owner.ReadSurfaceEdges(instance->Container, instance->Container.IsValid() ? instance->Id : 0, set, edges) != ELiberaRuntimeResult::Ok ||
+                    auto scope = liberafx::SpawnableScope{};
+                    auto readable = ELiberaRuntimeResult::Ok;
+                    const auto* host = Owner.GetHostToRead(instance->Container, instance->Container.IsValid() ? instance->Id : 0, scope, readable);
+                    if (!host || host->cpuSurfaceEdges(scope, static_cast<std::size_t>(set), edges) != liberafx::Result::Ok ||
                         !gpu->SetTopologySurface(topology, edges))
                         return Fail(TEXT("The surface of a GPU ribbon could not be read."));
                 }

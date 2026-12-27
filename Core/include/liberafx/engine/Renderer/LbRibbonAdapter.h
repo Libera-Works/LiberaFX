@@ -44,6 +44,7 @@ class Geometry final {
     std::vector<std::uint32_t> stripFlags_;      // #186: each topology strip's flags with the Loop applied
     TopologyComputeRun computeRun_;              // #88: the engine's executor (empty: no compute)
     TopologyStatus topologyStatus_;
+    std::uint32_t toldFallback_ = LIBERA_TOPOLOGY_FALLBACK_NONE; // takeFallback
     std::vector<std::uint64_t> brokenLinks_, builtBroken_; // #193: the source's broken links now, and as last built
     std::vector<LiberaCpuParticleSnapshot> builtInput_; // #183: the Point Set points the topology was built from
     std::shared_ptr<const point_set::SurfaceEdges> surface_; // #479: what the topology has
@@ -760,6 +761,13 @@ public:
     void setTopologyBackend(std::uint32_t backend) noexcept { topologyStatus_.backend = backend; }
     void setTopologyCompute(TopologyComputeRun run) { computeRun_ = std::move(run); }
     auto topologyStatus() const noexcept -> const TopologyStatus& { return topologyStatus_; }
+    // Why a compute-only topology now runs on the CPU, once for each new reason (libera_topology_fallback_name); else
+    // LIBERA_TOPOLOGY_FALLBACK_NONE. For the engine's log.
+    auto takeFallback() noexcept -> std::uint32_t
+    {
+        const auto fallback = topologyStatus_.fallback;
+        return fallback == std::exchange(toldFallback_, fallback) ? std::uint32_t{LIBERA_TOPOLOGY_FALLBACK_NONE} : fallback;
+    }
     // Seek, reuse or a restarted system.
     void reset()
     {

@@ -339,46 +339,39 @@ inline auto validate(const Definition& definition) -> bool
     return true;
 }
 
+// #574: the value of a renderer's input, of the geometry or a material parameter, for every renderer: width lanes from the
+// source's lane component when a source is given, and what output held (the defaults) in the lanes behind them. A value that
+// a float cannot hold is NON_FINITE, a source that is too narrow INVALID_BINARY. read(source, double[4], width).
+template <class ReadSource>
+auto readInputValue(const std::uint8_t* source, std::uint32_t component, std::uint32_t width, const ReadSource& read,
+                    std::array<double, 4>& output) -> LiberaResult
+{
+    if (width > 4) return LIBERA_INVALID_BINARY;
+    if (source)
+    {
+        auto values = std::array<double, 4>{};
+        auto given = std::uint8_t{};
+        const auto result = read(source, values.data(), given);
+        if (result != LIBERA_OK) return result;
+        if (given > 4 || component > 4 || component + width > given) return LIBERA_INVALID_BINARY;
+        std::copy_n(values.begin() + component, width, output.begin());
+    }
+    return std::all_of(output.begin(), output.begin() + width, finiteFloat) ? LIBERA_OK : LIBERA_NON_FINITE;
+}
+
+inline auto readInput(const Input& item, const Read& read, std::array<double, 4>& output) -> LiberaResult
+{
+    if (item.connected && !read) return LIBERA_INVALID_ARGUMENT;
+    output = item.defaults;
+    return readInputValue(item.connected ? item.source.data() : nullptr, item.component, item.width,
+        [&](const std::uint8_t*, double* values, std::uint8_t& width) { return read(item.source, values, width); }, output);
+}
+
 inline auto readInput(const Definition& definition, const char* name, const Read& read,
                       std::array<double, 4>& output) -> LiberaResult
 {
     const auto* item = input(definition, name);
-    if (!item)
-    {
-        return LIBERA_INVALID_BINARY;
-    }
-    output = item->defaults;
-    if (item->connected)
-    {
-        auto values = std::array<double, 4>{};
-        auto width = std::uint8_t{};
-        if (!read)
-        {
-            return LIBERA_INVALID_ARGUMENT;
-        }
-        const auto result = read(item->source, values.data(), width);
-        if (result != LIBERA_OK)
-        {
-            return result;
-        }
-        if (width > 4 || item->component + item->width > width)
-        {
-            return LIBERA_INVALID_BINARY;
-        }
-        output = {};
-        for (auto lane = 0u; lane < item->width; ++lane)
-        {
-            output[lane] = values[item->component + lane];
-        }
-    }
-    for (auto lane = 0u; lane < item->width; ++lane)
-    {
-        if (!finiteFloat(output[lane]))
-        {
-            return LIBERA_NON_FINITE;
-        }
-    }
-    return LIBERA_OK;
+    return item ? readInput(*item, read, output) : LIBERA_INVALID_BINARY;
 }
 
 // The distance between two strip points (#149 Render Particle Age along a ribbon).

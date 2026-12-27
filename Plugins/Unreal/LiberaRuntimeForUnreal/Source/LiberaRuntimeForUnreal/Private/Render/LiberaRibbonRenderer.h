@@ -5,13 +5,14 @@
 #include "DynamicMeshBuilder.h"
 #include "RenderCommandFence.h"
 #include "UObject/StrongObjectPtr.h"
-#include "liberafx/engine/Renderer/LbRibbonAdapter.h"
+#include "liberafx/engine/Renderer/LbRibbonStrip.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
 #include "liberafx/engine/Host/LbHostSignalContext.h"
 #include "LiberaDrawPlacement.h"
 #include "Gpu/LiberaGpuTopologyCompute.h"
 #include "LiberaMaterialValues.h"
 
+namespace liberafx { class SpawnableHost; struct SpawnableScope; }
 class AActor;
 class UTexture;
 class UMaterialInterface;
@@ -21,17 +22,8 @@ class FLiberaNativeRibbonPrimitive;
 struct FLiberaNativePrimitiveSortInfo;
 
 using FLiberaRibbonHistoryScope = liberafx::ribbon_adapter::HistoryScope;
-using FLiberaRibbonRead = TFunction<LiberaResult(const uint8*, double*, uint8&)>;
+using FLiberaRibbonCamera = liberafx::ribbon_adapter::HostCamera;
 
-// The camera a ribbon is drawn for (#124): location and unit forward in host world, and the Render View projection in
-// effect space (liberafx::renderProjectionFromHost) that the ribbon's Render Graph reads.
-struct FLiberaRibbonCamera
-{
-    FVector Location = FVector::ZeroVector;
-    FVector Forward = FVector::ForwardVector;
-    double Projection[4]{liberafx::kLbDefaultRenderProjection[0], liberafx::kLbDefaultRenderProjection[1],
-        liberafx::kLbDefaultRenderProjection[2], liberafx::kLbDefaultRenderProjection[3]};
-};
 // One group of views a ribbon has a primitive for (FLiberaRibbonRenderer::UpdateGroups).
 struct FLiberaRibbonGroup
 {
@@ -40,17 +32,6 @@ struct FLiberaRibbonGroup
     FPrimitiveComponentId FadeToken; // else: which LOD Fade group
     FVector3f Fade = FVector3f::ZeroVector; // LiberaMaterialLodFade::Stored
 };
-// Reads live particles of the draw's CPU particle system in its own scope (W3-2 particle source).
-using FLiberaRibbonParticleRead = TFunction<LiberaResult(uint32 first, LiberaCpuParticleSnapshot* output, uint32 capacity, uint32& written)>;
-
-// #341: the rows of particle values its Procedural Material reads, in the same order (liberafx::ribbon_adapter::ReadParticleValues).
-using FLiberaRibbonValueRead = TFunction<LiberaResult(uint32 first, float* output, uint32 capacity, uint32& written)>;
-
-// #193: the links a Constraint broke in the draw's particles or Point Set, two point ids a link; the ribbon tears there.
-namespace liberafx::point_set { struct SurfaceEdges; }
-using FLiberaRibbonBrokenRead = TFunction<LiberaResult(std::vector<uint64_t>& pairs)>;
-/** #479: the edges of the surface that the rule Surface Edges draws; null while the surface is not there. */
-using FLiberaRibbonSurfaceRead = TFunction<LiberaResult(std::shared_ptr<const liberafx::point_set::SurfaceEdges>& edges)>;
 
 struct FLiberaRibbonMaterialInput
 {
@@ -86,33 +67,28 @@ public:
         TUniquePtr<FLiberaRibbonRenderer>& output, FString& error);
     ~FLiberaRibbonRenderer();
 
-    // Callback reads a root or a particular child VM; history is shared only
-    // within that same root/child instance scope and reset on reuse/seek.
-    // camera: the drawing camera in host world (#124: camera-facing strips turn along -Forward when orthographic).
-    bool Update(double time, const FTransform& worldTransform, const FLiberaRibbonCamera& camera,
-        const FLiberaRibbonRead& read,
-        FLiberaRibbonHistoryScope& history, FString& error,
-        const FLiberaRibbonParticleRead& readParticles = FLiberaRibbonParticleRead(),
-        const FLiberaRibbonValueRead& readValues = FLiberaRibbonValueRead(),
-        const FLiberaRibbonBrokenRead& readBrokenLinks = FLiberaRibbonBrokenRead(),
-        const FLiberaRibbonSurfaceRead& readSurface = FLiberaRibbonSurfaceRead());
+    // One update from the host that plays the draw's scope (ribbon_adapter::updateFromHost). history is shared only within that
+    // scope and reset on reuse or seek. camera: the drawing camera in host world.
+    bool Update(const ULiberaSpawnableComponent& owner, const liberafx::SpawnableHost& host, const liberafx::SpawnableScope& scope,
+        double time, const FTransform& worldTransform, const FLiberaRibbonCamera& camera, FLiberaRibbonHistoryScope& history,
+        FString& error);
     // Its own material instance; a Procedural Material's program is bound to it every update (FLiberaProceduralScope).
     UMaterialInstanceDynamic* Material() const { return materialInstance_.Get(); }
     bool UsesParticles() const { return definition_.native.particles; }
-    // W4: >= 0 when the draw reads what a Field captured (index in the effect's Field table).
-    int32 Field() const { return definition_.native.field; }
-    FGuid ParticleSystem() const;
     void ResetTopology() { geometry_.reset(); }
     liberafx::EffectFinishState Finish; // #290: what Finish State in its Render Graph reads at the next Update
     // #88: where the last update built the topology (tests and diagnostics).
     const liberafx::ribbon_adapter::TopologyStatus& TopologyStatus() const { return geometry_.topologyStatus(); }
     const liberafx::ribbon_adapter::Geometry& Geometry() const { return geometry_; }
     void SetOwnerPresentation(const FTransform& worldTransform, bool visible);
-    // Whether its material reads LOD Fade (quality-lod.md §8.2.9). #254: SetBuildMesh(false) keeps Trail history and the
-    // topology running but builds no strip.
+    // Whether its material reads LOD Fade (quality-lod.md §8.2.9).
     bool ReadsLodFade() const;
-    // keepLast (#487): what is drawn stays the strip built last, with its bounds, so that a view can find it again; else nothing is drawn.
-    void SetBuildMesh(bool build, bool keepLast = false) { geometry_.setBuildMesh(build); keepLast_ = !build && keepLast; }
+    // What the next Update does with the strip.
+    void SetBuild(liberafx::ribbon_adapter::StripBuild build)
+    {
+        geometry_.setBuildMesh(build == liberafx::ribbon_adapter::StripBuild::Build);
+        keepLast_ = build == liberafx::ribbon_adapter::StripBuild::KeepLast;
+    }
     // For the visibility skip (LiberaSpawnableRenderVisibility.cpp): whether there is a strip to see, and when a view last drew it.
     bool HasStrip() const { return hasStrip_; }
     float LastDrawnTime() const;
@@ -136,12 +112,10 @@ private:
     };
 
     explicit FLiberaRibbonRenderer(const FLiberaRibbonDefinition& definition);
-    bool NativeCamera(const FTransform& worldTransform, const FLiberaRibbonCamera& view, liberafx::ribbon_adapter::Camera& out,
-        FString& error) const;
+    bool NativeCamera(const ULiberaSpawnableComponent& owner, const FTransform& worldTransform, const FLiberaRibbonCamera& view,
+        liberafx::ribbon_adapter::Camera& out, FString& error) const;
     static bool Upload(FLiberaNativeRibbonPrimitive& primitive, FGeometryUploadBuffer (&buffers)[2], int32& next,
-        const LiberaSpriteVertex* vertices, const uint32* indices, LiberaRibbonCounts counts, const FTransform& worldTransform,
-        FString& error, const liberafx::ribbon_adapter::MaterialRows& rows, int32 firstRow,
-        const std::vector<float>& surfaceNormals);
+        const liberafx::ribbon_adapter::Strip& strip, const FTransform& worldTransform, FString& error, int32 firstRow);
     // #341: the value rows of every view's strip, one after the other, in the textures its material reads.
     struct FValues
     {
@@ -168,7 +142,6 @@ private:
     FLiberaRibbonDefinition definition_;
     liberafx::ribbon_adapter::Geometry geometry_;
     TUniquePtr<FLiberaGpuTopologyCompute> topologyCompute_; // #88 ComputeOnly with compute available
-    uint32 lastTopologyFallback_ = LIBERA_TOPOLOGY_FALLBACK_NONE;
     TStrongObjectPtr<UMaterialInstanceDynamic> materialInstance_;
     FGeometryUploadBuffer geometryUploadBuffers_[2];
     int32 nextGeometryUploadBuffer_ = 0;

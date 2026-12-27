@@ -2,7 +2,6 @@
 #include "Transport/LiberaSharedEffectWorld.h"
 #include "LiberaSpawnableComponent.h"
 #include "LiberaSpawnableComponentPrivate.h"
-#include "liberafx/engine/Renderer/LbRibbonParticleValues.h"
 
 auto ULiberaSpawnableComponent::ReadCpuParticleCount(FGuid systemId, uint32& count) const
     -> ELiberaRuntimeResult
@@ -246,45 +245,22 @@ auto ULiberaSpawnableComponent::ReadCpuFieldBatch(FGuid containerId, int64 insta
     return ToLiberaResult(NativeHost->cpuFieldRead(scope,static_cast<std::size_t>(field),first,snapshots,nullptr,capacity,written));
 }
 
-auto ULiberaSpawnableComponent::ReadCpuBrokenLinks(FGuid containerId, int64 instanceId, FGuid systemId, int32 field,
-    uint32 constraints, std::vector<uint64_t>& pairs) const -> ELiberaRuntimeResult
+auto ULiberaSpawnableComponent::GetHostToRead(FGuid containerId, int64 instanceId, liberafx::SpawnableScope& scope,
+    ELiberaRuntimeResult& result) const -> const liberafx::SpawnableHost*
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    check(IsInGameThread()); pairs.clear();
-    if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
-    if (!NativeHost) return ELiberaRuntimeResult::NotReady;
-    if (instanceId<0 || containerId.IsValid()!=(instanceId>0)) return ELiberaRuntimeResult::InvalidArgument;
-    auto scope=liberafx::SpawnableScope{};
-    if (containerId.IsValid()) { scope.kind=liberafx::SpawnableScopeKind::Instance; LiberaNodeIdBytes(containerId,scope.containerId); scope.instanceId=instanceId; }
-    uint8 system[16];
-    LiberaNodeIdBytes(systemId,system);
-    return ToLiberaResult(NativeHost->cpuBrokenLinks(scope,system,field,constraints,pairs));
-}
-
-auto ULiberaSpawnableComponent::ReadSurfaceEdges(FGuid containerId, int64 instanceId, int32 index,
-    std::shared_ptr<const liberafx::point_set::SurfaceEdges>& edges) const -> ELiberaRuntimeResult
-{
-    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    check(IsInGameThread()); edges.reset();
-    if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
-    if (!NativeHost) return ELiberaRuntimeResult::NotReady;
-    if (index<0 || instanceId<0 || containerId.IsValid()!=(instanceId>0)) return ELiberaRuntimeResult::InvalidArgument;
-    auto scope=liberafx::SpawnableScope{};
-    if (containerId.IsValid()) { scope.kind=liberafx::SpawnableScopeKind::Instance; LiberaNodeIdBytes(containerId,scope.containerId); scope.instanceId=instanceId; }
-    return ToLiberaResult(NativeHost->cpuSurfaceEdges(scope,static_cast<std::size_t>(index),edges));
-}
-
-auto ULiberaSpawnableComponent::ReadRibbonParticleValues(FGuid containerId, int64 instanceId,
-    const liberafx::ribbon_adapter::Definition& ribbon, uint32 first, float* rows, uint32 capacity, uint32& written) const -> ELiberaRuntimeResult
-{
-    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    check(IsInGameThread()); written = 0;
-    if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
-    if (!NativeHost) return ELiberaRuntimeResult::NotReady;
-    if (instanceId < 0 || containerId.IsValid() != (instanceId > 0)) return ELiberaRuntimeResult::InvalidArgument;
-    auto scope = liberafx::SpawnableScope{};
-    if (containerId.IsValid()) { scope.kind = liberafx::SpawnableScopeKind::Instance; LiberaNodeIdBytes(containerId, scope.containerId); scope.instanceId = instanceId; }
-    return ToLiberaResult(liberafx::ribbon_adapter::readRibbonParticleValues(*NativeHost, scope, ribbon, first, rows, capacity, written));
+    check(IsInGameThread());
+    scope = {};
+    result = DebugJobPending() ? ELiberaRuntimeResult::Busy : !NativeHost ? ELiberaRuntimeResult::NotReady
+        : instanceId < 0 || containerId.IsValid() != (instanceId > 0) ? ELiberaRuntimeResult::InvalidArgument : ELiberaRuntimeResult::Ok;
+    if (result != ELiberaRuntimeResult::Ok) return nullptr;
+    if (containerId.IsValid())
+    {
+        scope.kind = liberafx::SpawnableScopeKind::Instance;
+        LiberaNodeIdBytes(containerId, scope.containerId);
+        scope.instanceId = static_cast<liberafx::GeneratorInstanceId>(instanceId);
+    }
+    return NativeHost.Get();
 }
 
 auto ULiberaSpawnableComponent::ReadPointSet(FGuid containerId, int64 instanceId, SIZE_T index,

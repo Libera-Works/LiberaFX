@@ -3,7 +3,7 @@
 #include "LbInteropInternal.h"
 #include "LbInteropDrawDescriptionInternal.h"
 #include "liberafx/LiberaFX.h"
-#include "liberafx/engine/Renderer/LbRibbonParticleValues.h"
+#include "liberafx/engine/Renderer/LbRibbonHostUpdate.h"
 
 #include <algorithm>
 #include <array>
@@ -56,12 +56,7 @@ auto cameraOf(const LiberaRibbonCamera& camera) -> ribbon_adapter::Camera
 // The value reader the adapters share: a node's output in the scope.
 auto valueReader(SpawnableHost& host, const SpawnableScope& scope) -> ribbon_adapter::Read
 {
-    return [&host, &scope](const ribbon_adapter::Id& source, double* values, std::uint8_t& width) -> LiberaResult {
-        const auto result = scope.kind == SpawnableScopeKind::Instance
-            ? host.childValue(scope.containerId, scope.instanceId, source.data(), values, width)
-            : host.rootValue(source.data(), values, width);
-        return toLiberaResult(result);
-    };
+    return ribbon_adapter::hostRead(host, scope);
 }
 
 } // namespace interop_adapters_detail
@@ -134,42 +129,10 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_update(LiberaRibbonAdapte
     if (!readScope(scope, readFrom)) return LIBERA_INVALID_ARGUMENT;
     return guardedSpawnable(host, [&]() -> LiberaResult {
         auto& native = *findSpawnableHost(host);
-        const auto view = cameraOf(*camera);
-        const auto& definition = adapter->definition;
-        const auto readParticles = definition.particles
-            ? liberafx::ribbon_adapter::ReadParticles([&](std::uint32_t first, LiberaCpuParticleSnapshot* output,
-                  std::uint32_t capacity, std::uint32_t& written) -> LiberaResult {
-                  static_assert(sizeof(LiberaCpuParticleSnapshot) == sizeof(liberafx::CpuParticleSnapshot));
-                  auto* snapshots = reinterpret_cast<liberafx::CpuParticleSnapshot*>(output);
-                  auto count = std::size_t{};
-                  const auto result = definition.field >= 0
-                      ? native.cpuFieldRead(readFrom, static_cast<std::size_t>(definition.field), first, snapshots,
-                            nullptr, capacity, count)
-                      : native.cpuParticleRead(readFrom, definition.source.data(), first, snapshots, nullptr, capacity,
-                            count);
-                  written = static_cast<std::uint32_t>(count);
-                  return toLiberaResult(result);
-              })
-            : liberafx::ribbon_adapter::ReadParticles{};
-        const auto readValues = definition.valueFloats()
-            ? liberafx::ribbon_adapter::ReadParticleValues([&](std::uint32_t first, float* output, std::uint32_t capacity,
-                  std::uint32_t& written) -> LiberaResult {
-                  return toLiberaResult(liberafx::ribbon_adapter::readRibbonParticleValues(native, readFrom, definition, first,
-                      output, capacity, written));
-              })
-            : liberafx::ribbon_adapter::ReadParticleValues{};
-        const auto readBrokenLinks = [&](std::vector<std::uint64_t>& pairs) -> LiberaResult {
-            return toLiberaResult(native.cpuBrokenLinks(readFrom, definition.source.data(), definition.field, definition.tear, pairs));
-        };
-        const auto readSurface = [&](std::shared_ptr<const liberafx::point_set::SurfaceEdges>& edges) -> LiberaResult {
-            return toLiberaResult(native.cpuSurfaceEdges(readFrom, static_cast<std::size_t>(definition.surface), edges));
-        };
         adapter->geometry.setMaterialRows(adapter->particleValues);
-        adapter->geometry.setQuality(native.hostQuality());
-        adapter->geometry.setTopologyBackend(static_cast<std::uint32_t>(native.topologyBackend()));
         adapter->history.beginUpdate();
-        return adapter->geometry.update(definition, adapter->history, valueReader(native, readFrom), time, view,
-            readParticles, readValues, readBrokenLinks, readSurface);
+        return liberafx::ribbon_adapter::updateFromHost(adapter->geometry, adapter->definition, adapter->history, native, readFrom,
+            native.hostQuality(), time, cameraOf(*camera));
     });
 }
 

@@ -861,6 +861,8 @@ struct FLiberaSpawnableRenderState::FImpl
     bool ModelBoxPlace(const FInstance& instance, int32 index, FLiberaGpuDrawBoxPlace& out) const;
     void PlaceStripBoxes(const FInstance& instance);
     // A model's Material pin inputs wired to graph values: this instance's source values, every frame.
+    // #574: a wired material input's value in the scope (ribbon_adapter::readInputValue, the rule of every renderer) into its material.
+    bool ApplyMaterialInput(const FInstance& instance, const FInput& input, UMaterialInstanceDynamic& material, const TCHAR* what);
     bool UpdateModelMaterialInputs(const FInstance& instance, const FDraw& draw,
         const TArray<TStrongObjectPtr<UMaterialInterface>>& materials);
     bool UpdateCpuModel(FInstance& instance, const FCpuParticleDraw& system,

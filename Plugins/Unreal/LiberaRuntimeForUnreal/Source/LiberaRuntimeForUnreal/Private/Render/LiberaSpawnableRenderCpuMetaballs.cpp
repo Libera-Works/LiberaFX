@@ -202,18 +202,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuMetaball(FInstance& instance, 
         for (const auto& input : system.SpriteMaterial.Inputs)
         {
             if (!input.bMaterial || !input.Source.IsValid()) continue;
-            auto value = input.Defaults;
-            auto source = FVector4{};
-            auto width = int32{};
-            const auto read = instance.Container.IsValid()
-                ? Owner.ReadChildValue(instance.Container, instance.Id, input.Source, source, width)
-                : Owner.ReadRootValue(input.Source, source, width);
-            if (read != ELiberaRuntimeResult::Ok || input.Component + input.Width > width)
-                return Fail(TEXT("A CPU metaball cannot read its material input's source value."));
-            for (auto lane = 0; lane < input.Width; ++lane) value[lane] = source[input.Component + lane];
-            if (!Finite(value)) return Fail(TEXT("A CPU metaball material input is not finite."));
-            if (input.Kind == TEXT("scalar")) material->SetScalarParameterValueByInfo(input.Parameter, value.X);
-            else material->SetVectorParameterValueByInfo(input.Parameter, FLinearColor(value.X, value.Y, value.Z, value.W));
+            if (!ApplyMaterialInput(instance, input, *material, TEXT("CPU metaball"))) return false;
         }
         // A Procedural Material: the scope's pixel program for this frame.
         if (!system.ProceduralMaterial.IsEmpty() && instance.Procedural)

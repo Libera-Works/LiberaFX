@@ -9,6 +9,9 @@
 #include "Render/LiberaCameraProjection.h"
 #include "LiberaProceduralMaterial.h"
 #include "LiberaProceduralScope.h"
+#include "Transport/LiberaNativeState.h"
+#include "liberafx/engine/Renderer/LbRibbonAdapterDefinition.h"
+#include <array>
 
 bool FLiberaSpawnableRenderState::FImpl::ReadCpuModel(const liberafx::draw::Draw& description,
     const FDefinition& definition, FCpuParticleDraw& draw)
@@ -174,6 +177,37 @@ bool FLiberaSpawnableRenderState::FImpl::MakeModelMaterials(const FDraw& draw,
     return true;
 }
 
+bool FLiberaSpawnableRenderState::FImpl::ApplyMaterialInput(const FInstance& instance, const FInput& input,
+    UMaterialInstanceDynamic& material, const TCHAR* what)
+{
+    auto values = std::array<double, 4>{input.Defaults.X, input.Defaults.Y, input.Defaults.Z, input.Defaults.W};
+    uint8 sourceId[16]{};
+    LiberaNodeIdBytes(input.Source, sourceId);
+    const auto result = liberafx::ribbon_adapter::readInputValue(sourceId, static_cast<uint32>(input.Component),
+        static_cast<uint32>(input.Width), [this, &instance, &input](const uint8*, double* out, uint8& width) -> LiberaResult
+        {
+            auto source = FVector4{};
+            auto count = int32{};
+            const auto read = instance.Container.IsValid()
+                ? Owner.ReadChildValue(instance.Container, instance.Id, input.Source, source, count)
+                : Owner.ReadRootValue(input.Source, source, count);
+            width = static_cast<uint8>(count);
+            for (auto lane = 0; lane < 4; ++lane) out[lane] = source[lane];
+            return static_cast<LiberaResult>(read);
+        }, values);
+    if (result != LIBERA_OK)
+    {
+        return Fail(result == LIBERA_NON_FINITE ? FString::Printf(TEXT("A %s material input is not finite."), what)
+            : FString::Printf(TEXT("A %s cannot read its material input's source value."), what));
+    }
+    if (input.Kind == TEXT("scalar"))
+        material.SetScalarParameterValueByInfo(input.Parameter, static_cast<float>(values[0]));
+    else
+        material.SetVectorParameterValueByInfo(input.Parameter, FLinearColor(static_cast<float>(values[0]), static_cast<float>(values[1]),
+            static_cast<float>(values[2]), static_cast<float>(values[3])));
+    return true;
+}
+
 bool FLiberaSpawnableRenderState::FImpl::UpdateModelMaterialInputs(const FInstance& instance, const FDraw& draw,
     const TArray<TStrongObjectPtr<UMaterialInterface>>& materials)
 {
@@ -188,32 +222,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateModelMaterialInputs(const FInstan
         {
             continue;
         }
-        auto value = input.Defaults;
-        auto source = FVector4{};
-        auto width = int32{};
-        const auto read = instance.Container.IsValid()
-            ? Owner.ReadChildValue(instance.Container, instance.Id, input.Source, source, width)
-            : Owner.ReadRootValue(input.Source, source, width);
-        if (read != ELiberaRuntimeResult::Ok || input.Component + input.Width > width)
-        {
-            return Fail(TEXT("A model cannot read its material input's source value."));
-        }
-        for (auto lane = 0; lane < input.Width; ++lane)
-        {
-            value[lane] = source[input.Component + lane];
-        }
-        if (!Finite(value))
-        {
-            return Fail(TEXT("A model material input is not finite."));
-        }
-        if (input.Kind == TEXT("scalar"))
-        {
-            material->SetScalarParameterValueByInfo(input.Parameter, value.X);
-        }
-        else
-        {
-            material->SetVectorParameterValueByInfo(input.Parameter, FLinearColor(value.X, value.Y, value.Z, value.W));
-        }
+        if (!ApplyMaterialInput(instance, input, *material, TEXT("model"))) return false;
     }
     return true;
 }

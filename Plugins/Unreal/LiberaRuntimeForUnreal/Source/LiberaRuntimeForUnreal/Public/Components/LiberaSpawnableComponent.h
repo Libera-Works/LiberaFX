@@ -750,16 +750,10 @@ public:
     ELiberaRuntimeResult ReadFieldOrigin(FGuid containerId, int64 instanceId, double (&origin)[3]) const;
     ELiberaRuntimeResult ReadCpuFieldBatch(FGuid containerId, int64 instanceId, int32 field,
         SIZE_T first, liberafx::CpuParticleSnapshot* snapshots, SIZE_T capacity, SIZE_T& written) const;
-    // #341: the rows of particle values a CPU ribbon's Procedural Material and Render Graph read (ribbon_adapter::readRibbonParticleValues).
-    ELiberaRuntimeResult ReadRibbonParticleValues(FGuid containerId, int64 instanceId, const liberafx::ribbon_adapter::Definition& ribbon,
-        uint32 first, float* rows, uint32 capacity, uint32& written) const;
-    // #193: the links the Constraints of a CPU system (field -1; which: a ribbon definition's `tear`) or the one of a Point
-    // Set (its field source) broke: two ids a link.
-    ELiberaRuntimeResult ReadCpuBrokenLinks(FGuid containerId, int64 instanceId, FGuid systemId, int32 field,
-        uint32 constraints, std::vector<uint64_t>& pairs) const;
-    // #479: the edges of the scope's Point Set `index`, which the ribbon topology Surface Edges follows.
-    ELiberaRuntimeResult ReadSurfaceEdges(FGuid containerId, int64 instanceId, int32 index,
-        std::shared_ptr<const liberafx::point_set::SurfaceEdges>& edges) const;
+    // #574: the host and the scope for Core code that reads the playing effect itself (a CPU ribbon: LbRibbonHostUpdate.h), on the game
+    // thread; null with the reason in result.
+    const liberafx::SpawnableHost* GetHostToRead(FGuid containerId, int64 instanceId, liberafx::SpawnableScope& scope,
+        ELiberaRuntimeResult& result) const;
     // #192: Point Set `index` of the scope as it is now (effect space; the copy shares its data), for a Procedural Model;
     // NotReady while it has no points.
     ELiberaRuntimeResult ReadPointSet(FGuid containerId, int64 instanceId, SIZE_T index, liberafx::point_set::PointSet& set) const;

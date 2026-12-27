@@ -139,7 +139,27 @@ Gone, from the plugins and from Core (decided 2026-12-26; step 2 of §4 is done)
 | Fake lights; the passes stay as they are until step 6 of §4 | #150 |
 | Fluids: constants of the draw, read-back of the coarse grid; the order of the frame waits for the trial | #574 |
 | Boxes and culling | #571 |
+| Strips of CPU ribbons: §2.8. Core and Unreal first; Unity and Godot still do the same steps in their own code | #574 |
+| Value of a wired material input (`ribbon_adapter::readInputValue`): CPU ribbons, models and metaballs of Unreal | #574 |
 | Vertices of a Procedural Model for the engine: axes, units, pivot, winding, tangent sign, box. Unreal first; Godot and Unity still do the same steps in their own code | #394 |
+
+### 2.8 Strips of CPU ribbons
+
+Core made the points, the topology and the strips before. What the three plugins still decided and computed is one place now, `LbRibbonStrip.h` and `LbRibbonHostUpdate.h`:
+
+| Part | Core | The plugin gives |
+| --- | --- | --- |
+| Camera in the ribbon's space | `cameraFromHost` | its camera, or that there is none, and the axes and the origin of the space |
+| Whether a strip is built, the last one stays or nothing is drawn | `stripBuild` | off, camera, unseen |
+| Groups of views with an instance of their own | `stripGroups` | the number of views and of LOD Fade values |
+| Everything that an update reads: values, particles, their values, broken links, surface edges | `updateFromHost`, also behind `libera_ribbon_adapter_update` | the host, the scope and the quality |
+| Whether the topology runs on compute; the one message when it does not | `wantsTopologyCompute`, `Geometry::takeFallback` | the executor, its log |
+| Vertices: frame, exact and clamped colour, row of the values, box | `readStrip` | its vertex format |
+
+Two rules hold for every engine: a ribbon that faces the camera draws nothing while there is no camera, also when it was out of view before; and without a camera its Render Graph reads a camera at zero that looks along -Z.
+Unreal read the direction -X of the host there until #574.
+
+*Stays:* mesh or primitive, materials and textures, finding the cameras, upload. Unreal keeps its two textures of value rows, which it shares with sprites. One table of rows for Unity and Godot comes with their part.
 
 ## 3. Where the plugins differ today
 
@@ -156,7 +176,7 @@ Found while reading. None of them was run. Each needs a look before it is called
 | Split of a sprite batch at 1 km | in the order of the serials | in the order of registering | in the order of the serials |
 | A material value that changes in every frame | the batch goes on with the new value | goes on, by its place | a new batch each frame |
 | Frame blend, sort resolution and sort box in the key of a sprite batch | in the key since #574; before, two draws that differ only there were one batch, with the settings of the first (no wrong picture was seen) | in the key | in the key |
-| Rule of a LOD transition | Core's | written again in C# (`LiberaFxLodViews.cs`) | Core's |
+| Rule of a LOD transition | Core's | Core's (`libera_lod_*`, through `NativeLod`); before, it was written again in C# | Core's |
 | Active fluids | no limit found | no limit found | 16 (2D), 8 and 512 MiB (3D) |
 | Longest answer of the editor when it is found | 4096 bytes | 4096 bytes | 8192 bytes; an answer without a certificate is refused |
 
@@ -279,6 +299,19 @@ next step reads, so one after each step, and one where the module changes: each 
 | 10 | Unity's mirror generated | 0 / 2,800 / 0 | low | no |
 
 Step 7 touches nothing of the others and can run beside them. Every step deletes the old code in all three plugins when it lands.
+
+**What is left, and who does it in batch 16** (2026-12-28; the letters are the agents of the batch).
+
+| Part | Step | Who |
+| --- | ---: | --- |
+| CPU ribbons and material inputs in Core and Unreal (§2.8) | - | A |
+| One rule for a spawn rate over the capacity, and the other rows of §3 about the spawn rate | 5 | A, after the ribbons |
+| Live preview library (§2.2) | 7 | E |
+| Lights, blur and distortion as lists of raster passes | 6 | D, after the lights |
+| Unity and Godot: pools, order of the steps, CPU ribbons; then the vertices of a Procedural Model, then live instances in Godot with indirect groups | 5 | B2 |
+| One description of the sprite, model and decal rows (§2.6); then Unity's mirror, when the C ABI has settled | 10 | C2, after the fluids |
+| Sprite batches: the rows of §3 | 8 | open, what has landed is being checked |
+| Playback object (§2.4), last, because it touches everything. First the table of events and expected states that all three engines play, against the code of today | 9 | open |
 
 **Together about 10,000 / 11,000 / 13,000 lines, a fifth to a quarter of each plugin.** A plugin stays large, because components, materials and hand-over to the scene are real engine work.
 The larger gain is later: a new compute feature is a shader and Core code, and nothing in a plugin.
