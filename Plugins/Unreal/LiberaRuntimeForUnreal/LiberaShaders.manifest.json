@@ -989,6 +989,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuFieldGather.usf",
+      "sources": [
+        "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuFieldGatherModule.generated.cpp"
+      ],
       "bindings": [
         {
           "name": "Particles",
@@ -1047,6 +1050,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuFieldReduce.usf",
+      "sources": [
+        "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuFieldReduceModule.generated.cpp"
+      ],
       "bindings": [
         {
           "name": "Particles",

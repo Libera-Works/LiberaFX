@@ -15,44 +15,6 @@
 // order), then queues an asynchronous copy of the grid (never a synchronous readback). A ring of three readbacks is
 // polled on later steps; a finished one is the grid the game thread hands to the native host.
 
-class FLiberaGpuFieldGatherClearCS final : public FGlobalShader
-{
-public:
-    DECLARE_GLOBAL_SHADER(FLiberaGpuFieldGatherClearCS);
-    SHADER_USE_PARAMETER_STRUCT(FLiberaGpuFieldGatherClearCS, FGlobalShader);
-    BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
-        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuFieldGatherCells)
-        SHADER_PARAMETER(FUintVector4, LiberaGpuFieldGatherDims)
-    END_SHADER_PARAMETER_STRUCT()
-    static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters)
-    {
-        return IsFeatureLevelSupported(parameters.Platform, ERHIFeatureLevel::SM5);
-    }
-};
-
-class FLiberaGpuFieldGatherCS final : public FGlobalShader
-{
-public:
-    DECLARE_GLOBAL_SHADER(FLiberaGpuFieldGatherCS);
-    SHADER_USE_PARAMETER_STRUCT(FLiberaGpuFieldGatherCS, FGlobalShader);
-    BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaGpuFieldGatherParticles)
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaGpuFieldGatherCustomData)
-        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuFieldGatherCells)
-        SHADER_PARAMETER(FVector4f, LiberaGpuFieldGatherGridRow0)
-        SHADER_PARAMETER(FVector4f, LiberaGpuFieldGatherGridRow1)
-        SHADER_PARAMETER(FVector4f, LiberaGpuFieldGatherGridRow2)
-        SHADER_PARAMETER(FUintVector4, LiberaGpuFieldGatherDims)
-        SHADER_PARAMETER(FUintVector4, LiberaGpuFieldGatherSource)
-        SHADER_PARAMETER(FUintVector4, LiberaGpuFieldGatherLayout)
-        SHADER_PARAMETER(FVector4f, LiberaGpuFieldGatherScale)
-    END_SHADER_PARAMETER_STRUCT()
-    static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters)
-    {
-        return IsFeatureLevelSupported(parameters.Platform, ERHIFeatureLevel::SM5);
-    }
-};
-
 struct FLiberaGpuParticleFieldReadback
 {
     static constexpr int32 Ring = 3;

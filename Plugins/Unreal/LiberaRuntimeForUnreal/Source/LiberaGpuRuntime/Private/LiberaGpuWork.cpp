@@ -21,6 +21,8 @@ const FLiberaGpuModule& ModuleOf(uint32 index)
     case liberafx::gpu_work::Module::DrawBox: return LiberaGpuDrawBoxModule();
     case liberafx::gpu_work::Module::StripBox: return LiberaGpuStripBoxModule();
     case liberafx::gpu_work::Module::Constraint: return LiberaGpuConstraintModule();
+    case liberafx::gpu_work::Module::FieldReduce: return LiberaGpuFieldReduceModule();
+    case liberafx::gpu_work::Module::FieldGather: return LiberaGpuFieldGatherModule();
     default: check(index == uint32(liberafx::gpu_work::Module::ParticleSort)); return LiberaGpuParticleSortModule();
     }
 }

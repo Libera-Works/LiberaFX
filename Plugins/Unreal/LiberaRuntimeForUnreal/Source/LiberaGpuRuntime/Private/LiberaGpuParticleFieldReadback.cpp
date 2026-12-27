@@ -1,6 +1,7 @@
 // Particle Field (#120): the GPU gather of a program's particleFields entries (Core reads them) + async readback.
 #include "LiberaGpuParticleFieldReadback.h"
 #include "LiberaGpuEffectAsset.h"
+#include "LiberaGpuWork.h"
 #include "liberafx/engine/Fields/LbParticleField.h"
 #include "RenderGraphUtils.h"
 
@@ -68,29 +69,20 @@ void FLiberaGpuParticleFieldReadback::AddPasses(FRDGBuilder& graph, FRDGBufferRe
     if (!Readbacks[free]) Readbacks[free] = MakeUnique<FRHIGPUBufferReadback>(TEXT("LiberaGpu.ParticleFieldReadback"));
 
     RDG_EVENT_SCOPE(graph, "LiberaGpu.ParticleField");
-    const auto shaders = GetGlobalShaderMap(GMaxRHIFeatureLevel);
-    const auto dims = FUintVector4(uint32(Gather.Dims.X), uint32(Gather.Dims.Y), uint32(Gather.Dims.Z), uint32(Gather.CellCount()));
-    auto cells = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, Words()), TEXT("LiberaGpu.ParticleFieldCells"));
-    auto clear = graph.AllocParameters<FLiberaGpuFieldGatherClearCS::FParameters>();
-    clear->LiberaGpuFieldGatherCells = graph.CreateUAV(cells);
-    clear->LiberaGpuFieldGatherDims = dims;
-    FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("%s.ParticleFieldClear", profileName),
-        TShaderMapRef<FLiberaGpuFieldGatherClearCS>(shaders), clear, FIntVector(FMath::DivideAndRoundUp(Words(), 64u), 1, 1));
-
-    const auto slots = FMath::Min(uint32(capacity), MaxParticles);
-    auto parameters = graph.AllocParameters<FLiberaGpuFieldGatherCS::FParameters>();
-    parameters->LiberaGpuFieldGatherParticles = graph.CreateSRV(particles);
-    parameters->LiberaGpuFieldGatherCustomData = graph.CreateSRV(customData);
-    parameters->LiberaGpuFieldGatherCells = graph.CreateUAV(cells);
-    parameters->LiberaGpuFieldGatherGridRow0 = FVector4f(rows[0], rows[1], rows[2], rows[3]);
-    parameters->LiberaGpuFieldGatherGridRow1 = FVector4f(rows[4], rows[5], rows[6], rows[7]);
-    parameters->LiberaGpuFieldGatherGridRow2 = FVector4f(rows[8], rows[9], rows[10], rows[11]);
-    parameters->LiberaGpuFieldGatherDims = dims;
-    parameters->LiberaGpuFieldGatherSource = FUintVector4(slots, uint32(Gather.Channel), 0, 0);
-    parameters->LiberaGpuFieldGatherLayout = FUintVector4(customStride, uint32(Gather.CustomOffset), uint32(Gather.CustomWidth), 0);
-    parameters->LiberaGpuFieldGatherScale = FVector4f(float(Gather.Cell), 0, 0, 0);
-    FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("%s.ParticleFieldGather", profileName),
-        TShaderMapRef<FLiberaGpuFieldGatherCS>(shaders), parameters, FIntVector(FMath::DivideAndRoundUp(slots, 64u), 1, 1));
+    auto input = liberafx::gpu_work::FieldGatherInput{};
+    input.particles = FMath::Min(uint32(capacity), MaxParticles);
+    input.words = Words();
+    input.channel = uint32(Gather.Channel);
+    input.customStride = customStride;
+    input.customOffset = uint32(Gather.CustomOffset);
+    input.customWidth = uint32(Gather.CustomWidth);
+    for (int32 axis = 0; axis < 3; ++axis) input.dims[axis] = uint32(Gather.Dims[axis]);
+    input.cell = float(Gather.Cell);
+    FMemory::Memcpy(input.gridRows, rows, sizeof(rows));
+    static auto builder = liberafx::gpu_work::Builder{}; // render thread; keeps its memory
+    builder.reset();
+    const auto grid = liberafx::gpu_work::addFieldGather(builder, input, 0, 1);
+    const auto cells = AddLiberaGpuWork(graph, builder.view(), {{particles, nullptr}, {customData, nullptr}}, nullptr, profileName)[grid];
 
     AddEnqueueCopyPass(graph, Readbacks[free].Get(), cells, bytes);
     Enqueued[free] = Step;

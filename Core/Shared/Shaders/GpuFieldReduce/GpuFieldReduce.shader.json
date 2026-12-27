@@ -26,7 +26,8 @@
   "profiles": {
     "compute": {
       "outputs": {
-        "unreal": { "path": "Shaders/Private/LiberaGpuFieldReduce.usf" },
+        "unreal": { "path": "Shaders/Private/LiberaGpuFieldReduce.usf",
+          "modulePath": "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuFieldReduceModule.generated.cpp" },
         "unity": { "path": "Runtime/Resources/LiberaGpuFieldReduce.compute" },
         "godot": { "path": "src/Gpu/Shaders/LiberaGpuFieldReduce.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuFieldReduce" }
       }

@@ -22,7 +22,7 @@ namespace liberafx::gpu_work {
 // The shader modules (Core/Shared/Shaders) whose kernels a list may name.
 enum class Module : std::uint32_t { ParticleSort = 0, InstanceParameters = 1, SpriteInstances = 2, ModelInstances = 3, RenderGraph = 4, RenderGraphBatch = 5,
     PointSetParticles = 6, PointSetTopology = 7, PointSetInstall = 8,
-    DrawBox = 9, StripBox = 10, Constraint = 11 };
+    DrawBox = 9, StripBox = 10, Constraint = 11, FieldReduce = 12, FieldGather = 13 };
 
 // The dispatches of one stage and step never read what another of them writes, so an executor may record those of several systems together (#336).
 // None: work that is never shared.
@@ -252,5 +252,29 @@ LIBERA_RUNTIME_CORE_API void addConstraintLinks(Builder& builder, const Constrai
     const ConstraintBuffers& buffers, const ConstraintGather* gathers, std::uint32_t gatherCount);
 LIBERA_RUNTIME_CORE_API void addConstraintSolve(Builder& builder, const ConstraintSettings& settings, const ConstraintStep& step,
     const ConstraintBuffers& buffers);
+
+// ---- GPU particles as sources of Fields (GpuFieldReduce.lsl, GpuFieldGather.lsl) ----
+
+struct FieldReduceInput {
+    std::uint32_t structSize = sizeof(FieldReduceInput);
+    std::uint32_t capacity = 0; // particles; 0: nothing runs
+    std::uint32_t slots = 0;    // of the table
+    float cell = 0;             // metres
+};
+struct FieldGatherInput {
+    std::uint32_t structSize = sizeof(FieldGatherInput);
+    std::uint32_t particles = 0; // 0: nothing runs
+    std::uint32_t words = 0;     // of the grid
+    std::uint32_t channel = 0, customStride = 0, customOffset = 0, customWidth = 0;
+    std::uint32_t dims[3] = {};
+    float cell = 0;              // metres
+    float gridRows[3][4] = {};   // world to grid
+};
+
+// World Field: the particles' coarse cells in a table that is all zero before.
+LIBERA_RUNTIME_CORE_API void addFieldReduce(Builder& builder, const FieldReduceInput& input, std::uint32_t particles, std::uint32_t cells);
+// Particle Field: returns the grid, a new buffer.
+LIBERA_RUNTIME_CORE_API auto addFieldGather(Builder& builder, const FieldGatherInput& input, std::uint32_t particles, std::uint32_t customData)
+    -> std::uint32_t;
 
 } // namespace liberafx::gpu_work

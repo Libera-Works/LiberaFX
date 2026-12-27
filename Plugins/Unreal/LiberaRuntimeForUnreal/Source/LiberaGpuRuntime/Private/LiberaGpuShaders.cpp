@@ -50,9 +50,6 @@ IMPLEMENT_GLOBAL_SHADER(FLiberaGpuTopologyRenderEvaluateCS, "/LiberaGpu/Private/
 IMPLEMENT_GLOBAL_SHADER(FLiberaGpuTopologyRenderFrameCS, "/LiberaGpu/Private/LiberaGpuTopologyRender.usf", "Frame", SF_Compute);
 IMPLEMENT_GLOBAL_SHADER(FLiberaGpuTopologyDrawVS, "/LiberaGpu/Private/LiberaGpuTopologyDraw.usf", "TopologyVS", SF_Vertex);
 IMPLEMENT_GLOBAL_SHADER(FLiberaGpuTopologyDrawPS, "/LiberaGpu/Private/LiberaGpuTopologyDraw.usf", "TopologyPS", SF_Pixel);
-IMPLEMENT_GLOBAL_SHADER(FLiberaGpuFieldReduceCS, "/LiberaGpu/Private/LiberaGpuFieldReduce.usf", "Reduce", SF_Compute);
-IMPLEMENT_GLOBAL_SHADER(FLiberaGpuFieldGatherClearCS, "/LiberaGpu/Private/LiberaGpuFieldGather.usf", "Clear", SF_Compute);
-IMPLEMENT_GLOBAL_SHADER(FLiberaGpuFieldGatherCS, "/LiberaGpu/Private/LiberaGpuFieldGather.usf", "Gather", SF_Compute);
 IMPLEMENT_GLOBAL_SHADER(FLiberaFluid3DClearCS, "/LiberaGpu/Private/LiberaFluid3D.usf", "Clear", SF_Compute);
 IMPLEMENT_GLOBAL_SHADER(FLiberaFluid3DInitializeWaterCS, "/LiberaGpu/Private/LiberaFluid3D.usf", "InitializeWater", SF_Compute);
 IMPLEMENT_GLOBAL_SHADER(FLiberaFluid3DAdvectVelocityCS, "/LiberaGpu/Private/LiberaFluid3D.usf", "AdvectVelocity", SF_Compute);

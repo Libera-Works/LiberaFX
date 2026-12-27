@@ -1,6 +1,7 @@
 // GPU World Field readback (W6-3).
 #include "LiberaGpuFieldReadback.h"
 #include "LiberaGpuState.h"
+#include "LiberaGpuWork.h"
 
 void FLiberaGpuFieldReadback::Decode(const uint32* words, int32 latency)
 {
@@ -77,14 +78,13 @@ void FLiberaGpuFieldReadback::AddPasses(FRHICommandListImmediate&, FRDGBuilder& 
     if (free < 0 || capacity <= 0 || !particles) return;
     RDG_EVENT_SCOPE(graph, "LiberaGpu.FieldReduce");
     auto cells = ClearedCells(graph);
-    auto parameters = graph.AllocParameters<FLiberaGpuFieldReduceCS::FParameters>();
-    parameters->LiberaGpuFieldReduceParticles = graph.CreateSRV(particles);
-    parameters->LiberaGpuFieldReduceCells = graph.CreateUAV(cells);
-    parameters->LiberaGpuFieldReduceCapacity = uint32(capacity);
-    parameters->LiberaGpuFieldReduceSlotCount = uint32(Source.Slots);
-    parameters->LiberaGpuFieldReduceCell = Source.Cell;
-    FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("%s.FieldReduce", profileName),
-        TShaderMapRef<FLiberaGpuFieldReduceCS>(GetGlobalShaderMap(GMaxRHIFeatureLevel)), parameters,
-        FIntVector(FMath::DivideAndRoundUp(capacity, 64), 1, 1));
+    auto input = liberafx::gpu_work::FieldReduceInput{};
+    input.capacity = uint32(capacity);
+    input.slots = uint32(Source.Slots);
+    input.cell = Source.Cell;
+    static auto builder = liberafx::gpu_work::Builder{}; // render thread; keeps its memory
+    builder.reset();
+    liberafx::gpu_work::addFieldReduce(builder, input, 0, 1);
+    AddLiberaGpuWork(graph, builder.view(), {{particles, nullptr}, {cells, nullptr}}, nullptr, profileName);
     Enqueue(graph, free, cells);
 }

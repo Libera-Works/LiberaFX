@@ -11,24 +11,6 @@
 // polled on later steps; a finished one becomes the representative points (one per
 // occupied cell at its particles' mean) that the game thread hands to the native host.
 
-class FLiberaGpuFieldReduceCS final : public FGlobalShader
-{
-public:
-    DECLARE_GLOBAL_SHADER(FLiberaGpuFieldReduceCS);
-    SHADER_USE_PARAMETER_STRUCT(FLiberaGpuFieldReduceCS, FGlobalShader);
-    BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaGpuFieldReduceParticles)
-        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuFieldReduceCells)
-        SHADER_PARAMETER(uint32, LiberaGpuFieldReduceCapacity)
-        SHADER_PARAMETER(uint32, LiberaGpuFieldReduceSlotCount)
-        SHADER_PARAMETER(float, LiberaGpuFieldReduceCell)
-    END_SHADER_PARAMETER_STRUCT()
-    static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters)
-    {
-        return IsFeatureLevelSupported(parameters.Platform, ERHIFeatureLevel::SM5);
-    }
-};
-
 struct FLiberaGpuFieldReadback
 {
     static constexpr int32 HeaderWords = 4, SlotWords = 5, Ring = 3;

@@ -355,6 +355,37 @@ int main()
     work::addConstraintSolve(builder, settings, step, kept);
     LIBERAFX_CHECK(builder.view().dispatchCount == 0);
     LIBERAFX_CHECK(work::constraintSpawnTotal(10, 10, 5, 100) == 15 && work::constraintSpawnTotal(10, 20, 5, 100) == 25 && work::constraintSpawnTotal(9, 0, 1, 0) == 9);
+
+    // Fields: a table of cells the caller keeps; a grid that the list makes, cleared and then gathered into with the same constants.
+    builder.reset();
+    work::addFieldReduce(builder, {sizeof(work::FieldReduceInput), 100, 512, 0.5f}, 0, 1);
+    list = builder.view();
+    LIBERAFX_CHECK(list.dispatchCount == 1 && list.dispatches[0].groups[0] == 2 && word(list, list.dispatches[0], 0) == 100 &&
+        word(list, list.dispatches[0], 1) == 512 && number(list.dispatches[0], 2) == 0.5f && external(list.dispatches[0], 1) == 1);
+    auto gather = work::FieldGatherInput{};
+    gather.particles = 65;
+    gather.words = 129;
+    gather.channel = 2;
+    gather.customStride = 9;
+    gather.customOffset = 4;
+    gather.customWidth = 3;
+    gather.dims[0] = 2;
+    gather.dims[1] = 3;
+    gather.dims[2] = 5;
+    gather.cell = 0.25f;
+    gather.gridRows[2][3] = 7;
+    builder.reset();
+    const auto grid = work::addFieldGather(builder, gather, 0, 1);
+    list = builder.view();
+    LIBERAFX_CHECK(list.dispatchCount == 2 && list.resources[grid].count == 129 && list.resources[grid].stride == 4);
+    for (auto at = 0u; at < 2; ++at)
+    {
+        const auto& dispatch = list.dispatches[at];
+        LIBERAFX_CHECK(dispatch.kernel == at && dispatch.step == at && dispatch.groups[0] == 3 - at && list.bindings[dispatch.bindings + 2] == grid);
+        LIBERAFX_CHECK(number(dispatch, 11) == 7 && word(list, dispatch, 12) == 2 && word(list, dispatch, 15) == 30 && word(list, dispatch, 16) == 65);
+        LIBERAFX_CHECK(word(list, dispatch, 17) == 2 && word(list, dispatch, 20) == 9 && word(list, dispatch, 21) == 4 && word(list, dispatch, 22) == 3);
+        LIBERAFX_CHECK(number(dispatch, 24) == 0.25f);
+    }
     std::puts("GPU work lists: ok");
     return 0;
 }
