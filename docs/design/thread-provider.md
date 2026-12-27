@@ -461,6 +461,29 @@ The rounds differ by up to 2.1 ms, and the build with a tick for each effect alw
 slower; it shows no gain that would pay for a second way to be updated. The time is in the work done for each effect, not in the
 engine's tasks around it. Try it again only when that work has become much smaller.
 
+### 10c. Tried and not taken: a thread packs the sprites of the effect it has just advanced (#394, step 2)
+
+After the advance, a second round of threads packs the particles of all effects for the GPU. In the trial the thread that had advanced an
+effect packed its particles too, while they were still in its cache. Core ran a hook after each effect, and the game thread took the
+data when the effect had not changed since.
+
+500 fountains with 1,000 live particles each, packaged game on a quiet machine, 2026-12-27, ms per frame (round 1 / round 2, in opposite order).
+Both columns have one task for each lane:
+
+| | Cores | Second round | Packed by the same thread |
+| --- | --- | --- | --- |
+| Game thread | 6 | 23.8 / 23.8 | 23.5 / 23.5 |
+| Render thread | 6 | 9.2 / 9.2 | 13.8 / 13.7 |
+| Game thread | 16 | 22.4 / 22.8 | 22.0 / 21.2 |
+| Processor time, all threads | 16 | 176 / 177 | 150 / 149 |
+
+The particles in the cache do save processor time on 16 cores. The game thread gains almost nothing, because it already helps in the second
+round and only waits in the trial. For that the render thread gets slower on 6 cores, and there is a second way to prepare a draw, with its rules for
+effects that the game changes meanwhile. Before the lanes of the advance had a task each, the trial cost 5 ms on 6 cores: both rounds then ran on two
+threads.
+
+The code is on the branch `perf/394-lane-sprites`.
+
 ## 11. Godot: compute shaders compiled once per process (#268, as built)
 
 Every `shader_compile_spirv_from_source` in the Godot integration goes through `cachedSpirv`
