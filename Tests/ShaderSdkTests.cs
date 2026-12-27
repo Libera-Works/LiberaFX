@@ -141,7 +141,7 @@ internal static partial class ShaderSdkTests
             "Unreal's compute modules for work lists have one generated .cpp with every kernel, and the manifest lists it.");
         var second = shaders.Where(item => item.Output.Sources.Any(source => source.Path.EndsWith(".compute", StringComparison.Ordinal))).ToArray();
         Require(second.Length == 1 && second[0].Module.Id == "gpu-particle" && second[0].Backend.Id == "unity" &&
-            second[0].Output.Sources.Single() is { Path: "Runtime/Resources/LiberaGpuParticleD3D12.compute" } dxc && dxc.Content == "#pragma use_dxc\n" + second[0].Output.Content,
+            second[0].Output.Sources is [{ Path: "Runtime/Resources/LiberaGpuParticleD3D12.compute" } dxc, { Path: "Runtime/Gpu/Modules/LiberaGpuParticleModule.generated.cs" }] && dxc.Content == "#pragma use_dxc\n" + second[0].Output.Content,
             "Only Unity's GPU particle shader is written a second time, with the same text for the DXC compiler (#577).");
         // The executors of work lists find a constant at the same place in both engines.
         string Work(string backend) => shaders.Single(item => item.Module.Id == "gpu-particle-sort" && item.Backend.Id == backend).Output.Sources.Single().Content;
