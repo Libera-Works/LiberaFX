@@ -121,7 +121,7 @@ void AddLiberaGpuTopologyBuildPasses(FRDGBuilder& graph, FLiberaGpuTopology& top
         pointRows = joined;
     }
     auto buffers = liberafx::gpu_work::TopologyBuffers{0, 1, 2, 3, 4, 5, 6, 7};
-    auto given = TArray<FLiberaGpuWorkInput, TInlineAllocator<16>>{};
+    auto given = TArray<FLiberaGpuWorkInput, TInlineAllocator<16, FRDGArrayAllocator>>{};
     const auto give = [&](FRDGBufferRef buffer) { return uint32(given.Add({buffer, nullptr})); };
     for (const auto buffer : {particles, drawn, pointRows, history, meta, points, segments, counters}) give(buffer);
     if (sizes.ranks != 0 && (step || (topology.CustomRanks && topology.CustomOutputs)))

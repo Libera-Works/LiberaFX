@@ -65,8 +65,8 @@ struct FLiberaGpuWorkInput
     FRDGBufferSRVRef View = nullptr;
 };
 
-// Records the list and returns its buffers by resource index. Render thread. profile: goes before the names of its passes.
-TArray<FRDGBufferRef, TInlineAllocator<8>> AddLiberaGpuWork(FRDGBuilder& graph, const liberafx::gpu_work::List& list,
+// Records the list and returns its buffers by resource index, in the memory of the graph. Render thread. profile: goes before the names of its passes.
+TArrayView<FRDGBufferRef> AddLiberaGpuWork(FRDGBuilder& graph, const liberafx::gpu_work::List& list,
     TConstArrayView<FLiberaGpuWorkInput> inputs, FLiberaGpuStages* stages, const TCHAR* profile = nullptr,
     ERHIFeatureLevel::Type featureLevel = GMaxRHIFeatureLevel);
 

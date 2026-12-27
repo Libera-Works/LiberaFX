@@ -10,7 +10,7 @@ void FLiberaGpuStages::Flush(FRDGBuilder& graph)
 {
     static const TCHAR* const kLbNames[] = {TEXT("RenderGraph"), TEXT("Sort"), TEXT("SpriteInstances"), TEXT("ModelInstances"),
         TEXT("InstanceParameters")};
-    for (auto& stage : Stages) stage.Value->AddPasses(graph, kLbNames[stage.Key >> 16]);
+    for (auto& stage : Stages) AddPasses(graph, stage.Value, kLbNames[stage.Key >> 16]);
     Stages.Reset();
     if (Systems > 1) LiberaGpuCountStages(uint64(Systems));
     Systems = 0;

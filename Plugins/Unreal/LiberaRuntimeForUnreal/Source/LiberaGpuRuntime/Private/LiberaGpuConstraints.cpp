@@ -40,7 +40,7 @@ struct FLiberaGpuConstraintWork
     liberafx::gpu_work::ConstraintSettings Settings;
     liberafx::gpu_work::ConstraintStep Step;
     liberafx::gpu_work::ConstraintBuffers Buffers;
-    TArray<FLiberaGpuWorkInput, TInlineAllocator<16>> Given;
+    TArray<FLiberaGpuWorkInput, TInlineAllocator<16, FRDGArrayAllocator>> Given;
 
     FLiberaGpuConstraintWork(const FLiberaGpuConstraints& c, int32 index, const FLiberaGpuConstraintBuffers& buffers, const FLiberaGpuConstraintStep& step)
     {
@@ -105,7 +105,7 @@ void AddLiberaGpuConstraintLinkPasses(FRDGBuilder& graph, const TArray<FLiberaGp
 {
     RDG_EVENT_SCOPE(graph, "LiberaGpu.ConstraintLinks");
     auto work = FLiberaGpuConstraintWork(constraints[index], index, buffers, step);
-    auto gathers = TArray<liberafx::gpu_work::ConstraintGather, TInlineAllocator<4>>{};
+    auto gathers = TArray<liberafx::gpu_work::ConstraintGather, TInlineAllocator<4, FRDGArrayAllocator>>{};
     for (const auto& topology : topologies)
     {
         if (topology.Draw.Links == 0 || int32(topology.Draw.Constraint) != index || !topology.bBuilt ||

@@ -38,29 +38,30 @@ struct FLiberaGpuWorkBuffers
     FRDGBuilder& Graph;
     const liberafx::gpu_work::List& List;
     TConstArrayView<FLiberaGpuWorkInput> Inputs;
-    TArray<FRDGBufferRef, TInlineAllocator<8>> Buffers;
-    TArray<FRDGBufferSRVRef, TInlineAllocator<8>> Reads;
-    TArray<FRDGBufferUAVRef, TInlineAllocator<8>> Writes;
+    TArrayView<FRDGBufferRef> Buffers; // these three in the memory of the graph (#388)
+    TArrayView<FRDGBufferSRVRef> Reads;
+    TArrayView<FRDGBufferUAVRef> Writes;
 
     FLiberaGpuWorkBuffers(FRDGBuilder& graph, const liberafx::gpu_work::List& list, TConstArrayView<FLiberaGpuWorkInput> inputs)
-        : Graph(graph), List(list), Inputs(inputs)
+        : Graph(graph), List(list), Inputs(inputs), Buffers(graph.AllocPODArrayView<FRDGBufferRef>(list.resourceCount)),
+          Reads(graph.AllocPODArrayView<FRDGBufferSRVRef>(list.resourceCount)), Writes(graph.AllocPODArrayView<FRDGBufferUAVRef>(list.resourceCount))
     {
-        Reads.SetNumZeroed(int32(list.resourceCount));
-        Writes.SetNumZeroed(int32(list.resourceCount));
+        for (auto& view : Reads) view = nullptr;
+        for (auto& view : Writes) view = nullptr;
         for (auto index = 0u; index < list.resourceCount; ++index)
         {
             const auto& resource = list.resources[index];
             if (resource.external != liberafx::gpu_work::kLbUnbound)
             {
                 const auto& input = inputs[int32(resource.external)];
-                Buffers.Add(input.Buffer);
+                Buffers[int32(index)] = input.Buffer;
                 Reads[int32(index)] = input.View;
                 continue;
             }
             const auto* name = ModuleOf(resource.module).Bindings[int32(resource.slot)].Name;
-            Buffers.Add(resource.dataSize
+            Buffers[int32(index)] = resource.dataSize
                 ? CreateStructuredBuffer(graph, name, resource.stride, resource.count, list.data + resource.dataOffset, resource.dataSize)
-                : graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(resource.stride, resource.count), name));
+                : graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(resource.stride, resource.count), name);
             if (resource.clear) AddClearUAVPass(graph, static_cast<FRDGBufferUAVRef>(View(index, true)), 0u);
         }
     }
@@ -90,7 +91,7 @@ void DispatchLiberaGpuWork(FRHIComputeCommandList& commands, const TShaderRef<FS
     UnsetShaderUAVs(commands, shader, compute);
 }
 
-TArray<FRDGBufferRef, TInlineAllocator<8>> AddLiberaGpuWork(FRDGBuilder& graph, const liberafx::gpu_work::List& list,
+TArrayView<FRDGBufferRef> AddLiberaGpuWork(FRDGBuilder& graph, const liberafx::gpu_work::List& list,
     TConstArrayView<FLiberaGpuWorkInput> inputs, FLiberaGpuStages* stages, const TCHAR* profile, ERHIFeatureLevel::Type featureLevel)
 {
     if (list.dispatchCount == 0) return {};
@@ -132,62 +133,42 @@ TArray<FRDGBufferRef, TInlineAllocator<8>> AddLiberaGpuWork(FRDGBuilder& graph, 
             });
         LiberaGpuCountLonePass();
     }
-    return MoveTemp(buffers.Buffers);
+    return buffers.Buffers;
 }
 
 // ---- Stages of several systems (LiberaGpuStages.h) ----
 
-namespace
+void FLiberaGpuStages::AddPasses(FRDGBuilder& graph, const FStage& stage, const TCHAR* name)
 {
-struct FLiberaGpuWorkStage final : FLiberaGpuStage
-{
-    struct FDispatch
+    const auto& module = *stage.Module;
+    const auto size = module.Stage->GetSize();
+    for (auto first = 0; first < stage.Dispatches.Num(); first += kLbStagePassDispatches)
     {
-        TShaderRef<FShader> Shader;
-        const uint8* Parameters = nullptr;
-        FIntVector Groups;
-    };
-    const FLiberaGpuModule* Module = nullptr;
-    TArray<FDispatch> Dispatches;
-
-    void AddPasses(FRDGBuilder& graph, const TCHAR* name) override
-    {
-        const auto size = Module->Stage->GetSize();
-        for (auto first = 0; first < Dispatches.Num(); first += kLbStagePassDispatches)
+        const auto count = FMath::Min(kLbStagePassDispatches, stage.Dispatches.Num() - first);
+        auto* pass = static_cast<uint8*>(graph.Alloc(size, SHADER_PARAMETER_STRUCT_ALIGNMENT));
+        FMemory::Memzero(pass, size);
+        auto runs = TArray<FDispatch, TInlineAllocator<kLbStagePassDispatches>>{};
+        for (auto index = 0; index < count; ++index)
         {
-            const auto count = FMath::Min(kLbStagePassDispatches, Dispatches.Num() - first);
-            auto* pass = static_cast<uint8*>(graph.Alloc(size, SHADER_PARAMETER_STRUCT_ALIGNMENT));
-            FMemory::Memzero(pass, size);
-            auto runs = TArray<FDispatch, TInlineAllocator<kLbStagePassDispatches>>{};
-            for (auto index = 0; index < count; ++index)
-            {
-                FMemory::Memcpy(pass + index * int32(Module->Stride), Dispatches[first + index].Parameters, Module->Stride);
-                runs.Add(Dispatches[first + index]);
-            }
-            graph.AddPass(RDG_EVENT_NAME("LiberaGpu.Stage.%s x%d", name, count), Module->Stage, pass, ERDGPassFlags::Compute,
-                [module = Module, pass, runs = MoveTemp(runs)](FRDGAsyncTask, FRHIComputeCommandList& commands)
-                {
-                    for (auto index = 0; index < runs.Num(); ++index)
-                        DispatchLiberaGpuWork(commands, runs[index].Shader, module->Parameters, pass + index * int32(module->Stride), runs[index].Groups);
-                });
-            LiberaGpuCountStagePass(uint64(count));
+            const auto& run = stage.Dispatches[first + index];
+            FMemory::Memcpy(pass + index * int32(module.Stride), run.Parameters, module.Stride);
+            runs.Add(run);
         }
-        Dispatches.Reset();
+        graph.AddPass(RDG_EVENT_NAME("LiberaGpu.Stage.%s x%d", name, count), module.Stage, pass, ERDGPassFlags::Compute,
+            [&module, pass, runs = MoveTemp(runs)](FRDGAsyncTask, FRHIComputeCommandList& commands)
+            {
+                for (auto index = 0; index < runs.Num(); ++index)
+                    DispatchLiberaGpuWork(commands, runs[index].Shader, module.Parameters, pass + index * int32(module.Stride), runs[index].Groups);
+            });
+        LiberaGpuCountStagePass(uint64(count));
     }
-};
 }
 
 void FLiberaGpuStages::AddWork(ELiberaGpuStage stage, int32 step, const FLiberaGpuModule& module, const TShaderRef<FShader>& shader,
     const uint8* parameters, const FIntVector& groups)
 {
-    auto& slot = Stages.FindOrAdd(uint32(stage) << 16 | uint32(step));
-    if (!slot)
-    {
-        auto made = MakeUnique<FLiberaGpuWorkStage>();
-        made->Module = &module;
-        slot = MoveTemp(made);
-    }
-    auto& work = *static_cast<FLiberaGpuWorkStage*>(slot.Get());
+    auto& work = Stages.FindOrAdd(uint32(stage) << 16 | uint32(step));
+    if (!work.Module) work.Module = &module;
     check(work.Module == &module); // one kind of parameters for a stage
     work.Dispatches.Add({shader, parameters, groups});
 }
