@@ -232,12 +232,13 @@ and Render Graph of sprites and models; the snapshot and copy of Point Sets; the
 frames (§2.5) are gone from its middle.
 
 **On lists in Unity and Godot:** the sort; the Render Graph, instances and material parameters of sprites and models, from the GPU and from the CPU, alone and in batches; the metaball surface; the mix of particles
-between two steps; the boxes of draws and ribbons; the reach of CPU instances. A clear of a few words is an upload in Unity, which refuses a larger one; read-backs stay with the plugins.
+between two steps; the boxes of draws and ribbons; the reach of CPU instances; Point Set sources and their installs; the constraint solver; particles as sources of
+World Fields and Particle Fields. In Godot the solver runs inside the compute list of the step: the executor takes an open list and refuses one that brings contents. A clear of a few words is an upload in Unity, which refuses a larger one; read-backs stay with the plugins.
 
 ### 3.4 The list in C, in Unity and in Godot
 
 **C ABI** (`liberafx/GpuWork.h`, open to change until the release candidate). One maker (`libera_gpu_work_create`) and one call a frame or camera, `libera_gpu_work_make`: in go the
-arrays of everything the engine asks for (`LiberaGpuWorkInputs`: the Render Graphs, the sorts, the instances of sprites and models, their material parameters, metaballs, blends, boxes and reaches), out comes one list for all of them.
+arrays of everything the engine asks for (`LiberaGpuWorkInputs`: the Render Graphs, the sorts, the instances of sprites and models, their material parameters, metaballs, blends, boxes and reaches, and of a step the Point Set sources, constraint passes and Field sources), out comes one list for all of them.
 A sort, instances and parameters name the graph whose rows they read (`LIBERA_GPU_WORK_ROWS_OF`), instances and parameters their sort by its index; without one the slots are drawn as they are. A later feature is one more array in the inputs. The maker keeps its
 memory, so a frame like the one before allocates nothing, in Core and in C#.
 

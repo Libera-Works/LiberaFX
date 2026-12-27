@@ -27,12 +27,9 @@ namespace LiberaFx.Unity
     {
         internal const int HeaderWords = 4, SlotWords = 5, Slots = 1024, Ring = 3;
         internal const int Words = HeaderWords + Slots * SlotWords;
-        static readonly int ParticlesId = Shader.PropertyToID("_Particles"), CellsId = Shader.PropertyToID("_Cells"),
-            CapacityId = Shader.PropertyToID("_Capacity"), SlotCountId = Shader.PropertyToID("_SlotCount"), CellId = Shader.PropertyToID("_Cell");
         static readonly uint[] Zero = new uint[Words];
 
-        readonly ComputeShader reduce;
-        readonly int kernel;
+        readonly LiberaGpuKeptBuffers work; // null: no reduction. The lists make none for it
         readonly float cell;
         GraphicsBuffer cells;
         int pending, step;
@@ -47,11 +44,7 @@ namespace LiberaFx.Unity
         {
             if (!SystemInfo.supportsAsyncGPUReadback) throw new InvalidOperationException("GPU Field sources need AsyncGPUReadback.");
             cell = (float)source.cell;
-            if (!reduction) return;
-            var shader = Resources.Load<ComputeShader>("LiberaGpuFieldReduce");
-            if (!shader) throw new InvalidOperationException("The GPU Field reduction shader (LiberaGpuFieldReduce) is unavailable.");
-            reduce = LiberaComputeClone.Of(shader);
-            kernel = reduce.FindKernel("Reduce");
+            if (reduction) work = new LiberaGpuKeptBuffers();
         }
 
         internal float Cell => cell;
@@ -86,14 +79,11 @@ namespace LiberaFx.Unity
         /// <summary>After the interpreter wrote this step's particles.</summary>
         internal void Step(ComputeBuffer particles, int capacity)
         {
-            if (particles == null || capacity <= 0 || reduce == null) { ++step; return; }
+            if (particles == null || capacity <= 0 || work == null) { ++step; return; }
             if (!Begin(out _)) return;
-            reduce.SetBuffer(kernel, ParticlesId, particles);
-            reduce.SetBuffer(kernel, CellsId, cells);
-            reduce.SetInt(CapacityId, capacity);
-            reduce.SetInt(SlotCountId, Slots);
-            reduce.SetFloat(CellId, cell);
-            reduce.Dispatch(kernel, (capacity + 63) / 64, 1, 1);
+            LiberaGpuWork.Clear(); // an exception may have left some
+            LiberaGpuWork.AddReduce(work, particles, cells, capacity, Slots, cell);
+            LiberaGpuWork.Run();
             Finish();
         }
 
@@ -145,11 +135,7 @@ namespace LiberaFx.Unity
             disposed = true;
             cells?.Release();
             cells = null;
-            if (reduce)
-            {
-                if (Application.isPlaying) UnityEngine.Object.Destroy(reduce);
-                else UnityEngine.Object.DestroyImmediate(reduce);
-            }
+            work?.Dispose();
         }
     }
 }

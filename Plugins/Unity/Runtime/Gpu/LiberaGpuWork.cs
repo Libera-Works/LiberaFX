@@ -34,7 +34,7 @@ namespace LiberaFx.Unity
         /// <summary>Metaballs: 64 bytes a vertex, and four words with the number of vertices first.</summary>
         internal ComputeBuffer Vertices { get; set; }
         internal ComputeBuffer DrawArgs { get; set; }
-        /// <summary>What AddBox or AddReach measured, to read back.</summary>
+        /// <summary>What AddBox or AddReach measured, or the grid of AddGather, to read back.</summary>
         internal ComputeBuffer Words { get; set; }
         // While work is asked for: its number, and the numbers of its Render Graph and its sort.
         internal uint owner, graph, sort;
@@ -84,6 +84,12 @@ namespace LiberaFx.Unity
         static NativeGpuWorkMetaballs[] metaballs = new NativeGpuWorkMetaballs[4];
         static NativeGpuWorkBox[] boxes = new NativeGpuWorkBox[4];
         static NativeGpuWorkReach[] reaches = new NativeGpuWorkReach[4];
+        static NativeGpuWorkPointSet[] pointSets = new NativeGpuWorkPointSet[4];
+        static NativeGpuWorkInstall[] installs = new NativeGpuWorkInstall[4];
+        static NativeGpuWorkConstraint[] constraints = new NativeGpuWorkConstraint[4];
+        static NativeGpuWorkLinks[] links = new NativeGpuWorkLinks[4]; // of all constraints, one after the other
+        static NativeGpuWorkFieldReduce[] reduces = new NativeGpuWorkFieldReduce[4];
+        static NativeGpuWorkFieldGather[] gathers = new NativeGpuWorkFieldGather[4];
         static readonly uint[] zeros = new uint[64];
         static NativeMaterialParameterBlock[] blocks = new NativeMaterialParameterBlock[64]; // of all parameters, one after the other
         static LiberaGpuKeptBuffers[] owners = new LiberaGpuKeptBuffers[16];
@@ -102,7 +108,7 @@ namespace LiberaFx.Unity
         static AnyBuffer[] given = new AnyBuffer[64], buffers = new AnyBuffer[64];
         static uint[] values;
         static int graphCount, sortCount, instancesCount, parametersCount, blockCount, ownerCount, givenCount, blendCount, metaballsCount, boxCount,
-            reachCount;
+            reachCount, pointSetCount, installCount, constraintCount, linkCount, reduceCount, gatherCount;
         static ulong maker;
 
         /// <summary>Tests: lists run and their dispatches since the start.</summary>
@@ -275,6 +281,89 @@ namespace LiberaFx.Unity
             return ref item;
         }
 
+        /// <summary>Asks for a Point Set source: slots particles, or copies of an events buffer, into its region.</summary>
+        internal static void AddPointSet(LiberaGpuKeptBuffers kept, LiberaGpuPointSetPublishPayload publish, ComputeBuffer particles, GraphicsBuffer region,
+            GraphicsBuffer scratch)
+        {
+            ref var item = ref NextPointSet(kept, publish, region, scratch);
+            item.particles = Give(particles);
+        }
+
+        /// <summary>The same from the points and segments that a topology built.</summary>
+        internal static void AddPointSet(LiberaGpuKeptBuffers kept, LiberaGpuPointSetPublishPayload publish, GraphicsBuffer points, GraphicsBuffer segments,
+            GraphicsBuffer counters, GraphicsBuffer region, GraphicsBuffer scratch)
+        {
+            ref var item = ref NextPointSet(kept, publish, region, scratch);
+            item.points = Give(points);
+            item.segments = Give(segments);
+            item.counters = Give(counters);
+        }
+
+        static ref NativeGpuWorkPointSet NextPointSet(LiberaGpuKeptBuffers kept, LiberaGpuPointSetPublishPayload publish, GraphicsBuffer region,
+            GraphicsBuffer scratch)
+        {
+            ref var item = ref Next(ref pointSets, ref pointSetCount);
+            item = new NativeGpuWorkPointSet
+            {
+                structSize = (uint)sizeof(NativeGpuWorkPointSet), owner = Owner(kept), particles = NativeGpuWork.Unbound, region = Give(region),
+                scratch = Give(scratch), slots = publish.slots, pointCapacity = publish.points, primitiveCapacity = publish.primitives, events = publish.events
+            };
+            return ref item;
+        }
+
+        /// <summary>Asks for the copy of a source's region into a reader's World Field data.</summary>
+        internal static void AddInstall(LiberaGpuKeptBuffers kept, LiberaGpuPointSetPublishPayload publish, GraphicsBuffer region, ComputeBuffer worldFields)
+        {
+            Next(ref installs, ref installCount) = new NativeGpuWorkInstall
+            {
+                structSize = (uint)sizeof(NativeGpuWorkInstall), owner = Owner(kept), region = Give(region), worldFields = Give(worldFields),
+                set = publish.set, regionWords = publish.regionWords
+            };
+        }
+
+        /// <summary>Asks for one pass of a Constraint. The caller fills the rest of the record, with Give for its buffers; its links follow with
+        /// AddLinks.</summary>
+        internal static ref NativeGpuWorkConstraint AddConstraint(LiberaGpuKeptBuffers kept, NativeGpuWorkConstraintPass pass)
+        {
+            ref var item = ref Next(ref constraints, ref constraintCount);
+            item = new NativeGpuWorkConstraint { structSize = (uint)sizeof(NativeGpuWorkConstraint), owner = Owner(kept), pass = pass, shapes = NativeGpuWork.Unbound };
+            return ref item;
+        }
+
+        /// <summary>The segments of a built topology as links of the Constraint asked for last.</summary>
+        internal static void AddLinks(GraphicsBuffer points, GraphicsBuffer segments, GraphicsBuffer counters, uint capacity, bool bend)
+        {
+            Next(ref links, ref linkCount) = new NativeGpuWorkLinks
+            {
+                points = Give(points), segments = Give(segments), counters = Give(counters), segmentCapacity = capacity, pointCapacity = capacity,
+                bend = bend ? 1u : 0u
+            };
+            ++constraints[constraintCount - 1].topologyCount;
+        }
+
+        /// <summary>Asks for the coarse cells of count particles in a table that is all zero.</summary>
+        internal static void AddReduce(LiberaGpuKeptBuffers kept, ComputeBuffer particles, GraphicsBuffer cells, int count, int slots, float cell)
+        {
+            Next(ref reduces, ref reduceCount) = new NativeGpuWorkFieldReduce
+            {
+                structSize = (uint)sizeof(NativeGpuWorkFieldReduce), owner = Owner(kept), particles = Give(particles), cells = Give(cells), count = (uint)count,
+                slots = (uint)slots, cell = cell
+            };
+        }
+
+        /// <summary>Asks for the grid of a Particle Field; custom null: there is none. The caller fills the rest of the record. kept.Words has the result
+        /// afterwards.</summary>
+        internal static ref NativeGpuWorkFieldGather AddGather(LiberaGpuKeptBuffers kept, ComputeBuffer particles, ComputeBuffer custom)
+        {
+            ref var item = ref Next(ref gathers, ref gatherCount);
+            item = new NativeGpuWorkFieldGather
+            {
+                structSize = (uint)sizeof(NativeGpuWorkFieldGather), owner = Owner(kept), particles = Give(particles),
+                customData = custom != null ? Give(custom) : NativeGpuWork.Unbound
+            };
+            return ref item;
+        }
+
         /// <summary>Forgets what was asked for and has not run.</summary>
         internal static void Clear()
         {
@@ -282,11 +371,13 @@ namespace LiberaFx.Unity
             Array.Clear(given, 0, givenCount);
             graphCount = sortCount = instancesCount = parametersCount = blockCount = ownerCount = givenCount = 0;
             blendCount = metaballsCount = boxCount = reachCount = 0;
+            pointSetCount = installCount = constraintCount = linkCount = reduceCount = gatherCount = 0;
         }
 
         internal static void Run()
         {
-            if (graphCount + sortCount + instancesCount + parametersCount + blendCount + metaballsCount + boxCount + reachCount == 0) return;
+            if (graphCount + sortCount + instancesCount + parametersCount + blendCount + metaballsCount + boxCount + reachCount +
+                pointSetCount + installCount + constraintCount + reduceCount + gatherCount == 0) return;
             try
             {
                 if (maker == 0)
@@ -308,7 +399,19 @@ namespace LiberaFx.Unity
                 fixed (NativeGpuWorkMetaballs* firstMetaballs = metaballs)
                 fixed (NativeGpuWorkBox* firstBox = boxes)
                 fixed (NativeGpuWorkReach* firstReach = reaches)
+                fixed (NativeGpuWorkPointSet* firstPointSet = pointSets)
+                fixed (NativeGpuWorkInstall* firstInstall = installs)
+                fixed (NativeGpuWorkConstraint* firstConstraint = constraints)
+                fixed (NativeGpuWorkLinks* link = links)
+                fixed (NativeGpuWorkFieldReduce* firstReduce = reduces)
+                fixed (NativeGpuWorkFieldGather* firstGather = gathers)
                 {
+                    var nextLink = link;
+                    for (var index = 0; index < constraintCount; ++index)
+                    {
+                        firstConstraint[index].topologies = nextLink;
+                        nextLink += firstConstraint[index].topologyCount;
+                    }
                     var next = block;
                     for (var index = 0; index < parametersCount; ++index)
                     {
@@ -321,7 +424,10 @@ namespace LiberaFx.Unity
                         instancesCount = (uint)instancesCount, instances = firstInstances, parametersCount = (uint)parametersCount, parameters = firstParameters,
                         graphCount = (uint)graphCount, graphs = firstGraph, blendCount = (uint)blendCount, blends = firstBlend,
                         metaballsCount = (uint)metaballsCount, metaballs = firstMetaballs, boxCount = (uint)boxCount, boxes = firstBox,
-                        reachCount = (uint)reachCount, reaches = firstReach
+                        reachCount = (uint)reachCount, reaches = firstReach,
+                        pointSetCount = (uint)pointSetCount, pointSets = firstPointSet, installCount = (uint)installCount, installs = firstInstall,
+                        constraintCount = (uint)constraintCount, constraints = firstConstraint, reduceCount = (uint)reduceCount, reduces = firstReduce,
+                        gatherCount = (uint)gatherCount, gathers = firstGather
                     };
                     var list = new NativeGpuWorkList { structSize = (uint)sizeof(NativeGpuWorkList) };
                     Require(NativeGpuWork.libera_gpu_work_make(maker, &inputs, &list));
@@ -345,6 +451,7 @@ namespace LiberaFx.Unity
                     }
                     for (var index = 0; index < boxCount; ++index) owners[firstBox[index].owner].Words = Result(firstBox[index].words);
                     for (var index = 0; index < reachCount; ++index) owners[firstReach[index].owner].Words = Result(firstReach[index].words);
+                    for (var index = 0; index < gatherCount; ++index) owners[firstGather[index].owner].Words = Result(firstGather[index].cells);
                 }
             }
             finally

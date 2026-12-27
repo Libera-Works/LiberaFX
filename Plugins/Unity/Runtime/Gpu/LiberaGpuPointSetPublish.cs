@@ -47,16 +47,8 @@ namespace LiberaFx.Unity
     internal sealed class LiberaGpuPointSetPublish : IDisposable
     {
         internal const int Ring = 3;
-        static readonly int ParticlesId = Shader.PropertyToID("_Particles"), PointsId = Shader.PropertyToID("_Points"),
-            SegmentsId = Shader.PropertyToID("_Segments"), CountersId = Shader.PropertyToID("_Counters"),
-            RegionId = Shader.PropertyToID("_Region"), ScratchId = Shader.PropertyToID("_Scratch"),
-            SourceId = Shader.PropertyToID("_Source"), WorldFieldId = Shader.PropertyToID("_WorldField"),
-            InstallId = Shader.PropertyToID("_Install");
-
         readonly LiberaGpuPointSetPublishPayload payload;
-        readonly ComputeShader publish, install;
-        readonly int countKernel, scanKernel, writeKernel, installKernel;
-        readonly int[] kernels; // of publish
+        readonly LiberaGpuKeptBuffers work = new LiberaGpuKeptBuffers(); // the lists make none for it
         GraphicsBuffer region, scratch;
         int pending, run; // run: the times it was stopped
         uint[] newest = Array.Empty<uint>();
@@ -67,17 +59,6 @@ namespace LiberaFx.Unity
             this.payload = payload ?? throw new ArgumentNullException(nameof(payload));
             if (payload.regionWords == 0 || payload.scratchWords == 0 || payload.slots == 0)
                 throw new InvalidOperationException("A GPU Point Set publish has an empty region.");
-            var publishSource = Resources.Load<ComputeShader>(payload.IsTopology ? "LiberaGpuPointSetTopology" : "LiberaGpuPointSetParticles");
-            var installSource = Resources.Load<ComputeShader>("LiberaGpuPointSetInstall");
-            if (!publishSource || !installSource)
-                throw new InvalidOperationException("The GPU Point Set shaders (LiberaGpuPointSet*) are unavailable.");
-            publish = LiberaComputeClone.Of(publishSource);
-            install = LiberaComputeClone.Of(installSource);
-            countKernel = publish.FindKernel("Count");
-            scanKernel = publish.FindKernel("Scan");
-            writeKernel = publish.FindKernel("Write");
-            kernels = new[] { countKernel, scanKernel, writeKernel };
-            installKernel = install.FindKernel("Install");
             region = new GraphicsBuffer(GraphicsBuffer.Target.Structured, (int)payload.regionWords, 4);
             region.SetData(new uint[payload.regionWords]);
             scratch = new GraphicsBuffer(GraphicsBuffer.Target.Structured, (int)payload.scratchWords, 4);
@@ -93,48 +74,30 @@ namespace LiberaFx.Unity
         internal int HandOffs { get; private set; }
         internal NativeResult LastHandOff { get; private set; } = NativeResult.Ok;
 
-        static int Chunks(uint elements) => (int)((elements + 63) / 64);
-
         /// <summary>GpuPointSetParticles over the system's particle buffer (80-byte particles, slots of them), or for Event
-        /// Points over its Events buffer (2 x capacity copies).</summary>
-        internal void SnapshotParticles(ComputeBuffer particles)
+        /// Points over its Events buffer (2 x capacity copies). It runs with the next LiberaGpuWork.Run.</summary>
+        internal void AddParticles(ComputeBuffer particles)
         {
             if (disposed || particles == null || LiberaGpuLayout.ParticleCount(particles) < payload.slots) return;
-            var chunks = Chunks(payload.slots);
-            publish.SetInts(SourceId, (int)payload.slots, (int)payload.points, chunks, (int)payload.events);
-            foreach (var kernel in kernels)
-            {
-                publish.SetBuffer(kernel, ParticlesId, particles);
-                publish.SetBuffer(kernel, RegionId, region);
-                publish.SetBuffer(kernel, ScratchId, scratch);
-            }
-            Dispatch(chunks);
+            LiberaGpuWork.AddPointSet(work, payload, particles, region, scratch);
+            snapshotted = true;
         }
 
-        /// <summary>GpuPointSetTopology over the points, segments and counters the topology built last step.</summary>
-        internal void SnapshotTopology(LiberaGpuTopology topology)
+        /// <summary>The same at once.</summary>
+        internal void SnapshotParticles(ComputeBuffer particles)
+        {
+            LiberaGpuWork.Clear(); // an exception may have left some
+            AddParticles(particles);
+            LiberaGpuWork.Run();
+        }
+
+        /// <summary>GpuPointSetTopology over the points, segments and counters the topology built last step. It runs with the next
+        /// LiberaGpuWork.Run.</summary>
+        internal void AddTopology(LiberaGpuTopology topology)
         {
             if (disposed || topology == null || !topology.Built || topology.PointCapacity < payload.slots ||
                 topology.SegmentCapacity < payload.slots) return;
-            var chunks = Chunks(payload.slots);
-            publish.SetInts(SourceId, (int)payload.slots, (int)payload.points, (int)payload.primitives, chunks);
-            foreach (var kernel in kernels)
-            {
-                publish.SetBuffer(kernel, PointsId, topology.PointsBuffer);
-                publish.SetBuffer(kernel, SegmentsId, topology.SegmentsBuffer);
-                publish.SetBuffer(kernel, CountersId, topology.CountersBuffer);
-                publish.SetBuffer(kernel, RegionId, region);
-                publish.SetBuffer(kernel, ScratchId, scratch);
-            }
-            Dispatch(chunks);
-        }
-
-        void Dispatch(int chunks)
-        {
-            var groups = Math.Max(1, (chunks + 63) / 64);
-            publish.Dispatch(countKernel, groups, 1, 1);
-            publish.Dispatch(scanKernel, 1, 1, 1);
-            publish.Dispatch(writeKernel, groups, 1, 1);
+            LiberaGpuWork.AddPointSet(work, payload, topology.PointsBuffer, topology.SegmentsBuffer, topology.CountersBuffer, region, scratch);
             snapshotted = true;
         }
 
@@ -142,10 +105,9 @@ namespace LiberaFx.Unity
         internal void Install(ComputeBuffer worldField)
         {
             if (disposed || !snapshotted || worldField == null) return;
-            install.SetBuffer(installKernel, RegionId, region);
-            install.SetBuffer(installKernel, WorldFieldId, worldField);
-            install.SetInts(InstallId, (int)payload.set, (int)payload.regionWords, 0, 0);
-            install.Dispatch(installKernel, ((int)payload.regionWords + 63) / 64, 1, 1);
+            LiberaGpuWork.Clear();
+            LiberaGpuWork.AddInstall(work, payload, region, worldField);
+            LiberaGpuWork.Run();
         }
 
         /// <summary>After this frame's snapshot, while a CPU reader reads the set: an async copy, unless the ring is full.</summary>
@@ -205,14 +167,7 @@ namespace LiberaFx.Unity
             region?.Release();
             scratch?.Release();
             region = scratch = null;
-            if (publish) DestroyOwned(publish);
-            if (install) DestroyOwned(install);
-        }
-
-        static void DestroyOwned(UnityEngine.Object value)
-        {
-            if (Application.isPlaying) UnityEngine.Object.Destroy(value);
-            else UnityEngine.Object.DestroyImmediate(value);
+            work.Dispose();
         }
     }
 }

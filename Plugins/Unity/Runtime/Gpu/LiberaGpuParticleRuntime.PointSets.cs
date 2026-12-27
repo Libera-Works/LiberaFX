@@ -59,15 +59,17 @@ namespace LiberaFx.Unity
         internal void SnapshotPointSets()
         {
             if (pointSetPublishes.Length == 0 || !IsConfigured || resources == null) return;
+            LiberaGpuWork.Clear(); // an exception may have left some
             foreach (var publish in pointSetPublishes)
             {
-                if (publish.Payload.IsTopology) publish.SnapshotTopology(topologies[(int)publish.Payload.topology]);
+                if (publish.Payload.IsTopology) publish.AddTopology(topologies[(int)publish.Payload.topology]);
                 else
                 {
                     resources.MarkSubmitted();
-                    publish.SnapshotParticles(publish.Payload.EventKinds != 0 ? events : resources.particles);
+                    publish.AddParticles(publish.Payload.EventKinds != 0 ? events : resources.particles);
                 }
             }
+            LiberaGpuWork.Run();
             ClearEvents(); // #175: the snapshots read what the last frame recorded; this frame's steps start from no events.
         }
 

@@ -87,8 +87,14 @@ namespace LiberaFx.Unity
             All[3] = Model;
             All[4] = Render;
             All[5] = RenderBatch;
+            All[6] = PointSetParticles;
+            All[7] = PointSetTopology;
+            All[8] = PointSetInstall;
             All[9] = DrawBox;
             All[10] = StripBox;
+            All[11] = Constraint;
+            All[12] = FieldReduce;
+            All[13] = FieldGather;
             All[19] = Metaball;
             All[20] = ParticleBlend;
             All[21] = Reach;

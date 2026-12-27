@@ -745,6 +745,9 @@
       "moduleVersion": 4,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuConstraint.compute",
+      "sources": [
+        "Runtime/Gpu/Modules/LiberaGpuConstraintModule.generated.cs"
+      ],
       "bindings": [
         {
           "name": "Particles",
@@ -994,6 +997,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuFieldGather.compute",
+      "sources": [
+        "Runtime/Gpu/Modules/LiberaGpuFieldGatherModule.generated.cs"
+      ],
       "bindings": [
         {
           "name": "Particles",
@@ -1052,6 +1058,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuFieldReduce.compute",
+      "sources": [
+        "Runtime/Gpu/Modules/LiberaGpuFieldReduceModule.generated.cs"
+      ],
       "bindings": [
         {
           "name": "Particles",
@@ -1633,6 +1642,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuPointSetInstall.compute",
+      "sources": [
+        "Runtime/Gpu/Modules/LiberaGpuPointSetInstallModule.generated.cs"
+      ],
       "bindings": [
         {
           "name": "Region",
@@ -1656,6 +1668,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuPointSetParticles.compute",
+      "sources": [
+        "Runtime/Gpu/Modules/LiberaGpuPointSetParticlesModule.generated.cs"
+      ],
       "bindings": [
         {
           "name": "Particles",
@@ -1684,6 +1699,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuPointSetTopology.compute",
+      "sources": [
+        "Runtime/Gpu/Modules/LiberaGpuPointSetTopologyModule.generated.cs"
+      ],
       "bindings": [
         {
           "name": "Points",

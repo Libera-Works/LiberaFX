@@ -43,38 +43,18 @@ namespace LiberaFx.Unity
     // Link) for one GPU Particle runtime, with the Jacobi scratch (_Positions: 5 x capacity float4) and the gathered
     // links (_Links), which its Constraints share: each uses them up before the next one. Per simulation step:
     //   Spawn -> Begin (Pass 0) -> the links of Constraint 0 -> Update -> Constraint 0 -> the links of Constraint 1 -> Constraint 1 ...
-    //   links: the link topologies built here (LiberaGpuParticleRuntime.Constraints.cs) -> Reset -> Gather (each draw of this Constraint) -> Link
-    //   Constraint: Solve x (substeps x iterations), Pass 0, 1, ... -> Finish (Pass = passes).
-    // All dispatches are immediate, so the constants are set before each Dispatch.
+    // The link topologies are built here (LiberaGpuParticleRuntime.Constraints.cs); what the solver runs comes from Core (#574, addConstraint...).
     internal sealed class LiberaGpuConstraintPasses : IDisposable
     {
-        static readonly int ParticlesId = Shader.PropertyToID("_Particles"), CustomDataId = Shader.PropertyToID("_CustomData"),
-            PositionsId = Shader.PropertyToID("_Positions"), LinksId = Shader.PropertyToID("_Links"),
-            TopologyPointsId = Shader.PropertyToID("_TopologyPoints"), TopologySegmentsId = Shader.PropertyToID("_TopologySegments"),
-            TopologyCountersId = Shader.PropertyToID("_TopologyCounters"), CapacityId = Shader.PropertyToID("_Capacity"),
-            SpawnTotalId = Shader.PropertyToID("_SpawnTotal"), CustomStrideId = Shader.PropertyToID("_CustomStride"),
-            IdOffsetId = Shader.PropertyToID("_IdOffset"), PrevOffsetId = Shader.PropertyToID("_PrevOffset"),
-            RestOffsetId = Shader.PropertyToID("_RestOffset"), InvMassOffsetId = Shader.PropertyToID("_InvMassOffset"),
-            LinkOffsetId = Shader.PropertyToID("_LinkOffset"), RestScaleOffsetId = Shader.PropertyToID("_RestScaleOffset"),
-            TensionOffsetId = Shader.PropertyToID("_TensionOffset"), PassId = Shader.PropertyToID("_Pass"),
-            LinkClassId = Shader.PropertyToID("_LinkClass"), SegmentCapacityId = Shader.PropertyToID("_SegmentCapacity"),
-            PointCapacityId = Shader.PropertyToID("_PointCapacity"),
-            DeltaTimeId = Shader.PropertyToID("_DeltaTime"), SubstepTimeId = Shader.PropertyToID("_SubstepTime"),
-            ComplianceId = Shader.PropertyToID("_Compliance"), BendComplianceId = Shader.PropertyToID("_BendCompliance"),
-            DampingId = Shader.PropertyToID("_Damping"), BreakStretchId = Shader.PropertyToID("_BreakStretch"),
-            RelaxationId = Shader.PropertyToID("_Relaxation"), IterationsId = Shader.PropertyToID("_Iterations"),
-            SubstepsId = Shader.PropertyToID("_Substeps"), ShapeCountId = Shader.PropertyToID("_ShapeCount"),
-            EventsId = Shader.PropertyToID("_Events"), BreakEventsId = Shader.PropertyToID("_BreakEvents"),
-            FirstNewId = Shader.PropertyToID("_FirstNew"), FurtherId = Shader.PropertyToID("_Further"),
-            CollideRadiusId = Shader.PropertyToID("_CollideRadius"), CollideFrictionId = Shader.PropertyToID("_CollideFriction");
-
         readonly LiberaGpuConstraintMetadata[] constraints;
-        readonly int groups;
-        readonly ComputeShader shader;
-        readonly int begin, solve, finish, reset, gather, link;
-        readonly int[] kernels;
+        readonly LiberaGpuKeptBuffers work = new LiberaGpuKeptBuffers(); // the lists make none for it
         readonly ComputeBuffer positions, links, emptyPoints, emptyWords;
-        readonly ComputeBuffer[] shapes; // the Constraint Shapes of each one, null without any: TopologyPoints of the Solve kernel
+        readonly ComputeBuffer[] shapes; // the Constraint Shapes of each one, null without any
+        // The step that Begin was given.
+        readonly int capacity, customStride;
+        ComputeBuffer particles, custom, events;
+        int breakEvents;
+        uint spawnTotal, spawnCount;
         float deltaTime;
         bool disposed;
 
@@ -84,21 +64,10 @@ namespace LiberaFx.Unity
             if (capacity <= 0 || customStride <= 0) throw new ArgumentException("GPU constraints need particles and custom words.");
             this.constraints = constraints;
             shapes = new ComputeBuffer[constraints.Length];
-            groups = (capacity + 63) / 64;
-            var source = Resources.Load<ComputeShader>("LiberaGpuConstraint");
-            if (source == null || !source.HasKernel("Begin") || !source.HasKernel("Solve") || !source.HasKernel("Finish") ||
-                !source.HasKernel("Reset") || !source.HasKernel("Gather") || !source.HasKernel("Link"))
-                throw new InvalidOperationException("The GPU constraint shader (Resources/LiberaGpuConstraint.compute) is missing.");
+            this.capacity = capacity;
+            this.customStride = customStride;
             try
             {
-                shader = LiberaComputeClone.Of(source);
-                begin = shader.FindKernel("Begin");
-                solve = shader.FindKernel("Solve");
-                finish = shader.FindKernel("Finish");
-                reset = shader.FindKernel("Reset");
-                gather = shader.FindKernel("Gather");
-                link = shader.FindKernel("Link");
-                kernels = new[] { begin, solve, finish, reset, gather, link };
                 positions = new ComputeBuffer(checked(Math.Max(LiberaGpuConstraintMetadata.ScratchFloat4 * capacity, LiberaGpuConstraintMetadata.ScratchFloat4)), 16);
                 var linkWords = checked(LiberaGpuConstraintMetadata.LinkHeaderWords + LiberaGpuConstraintMetadata.LinkWordsPerParticle * capacity);
                 links = new ComputeBuffer(linkWords, 4);
@@ -107,30 +76,12 @@ namespace LiberaFx.Unity
                 emptyPoints.SetData(new Vector4[1]);
                 emptyWords = new ComputeBuffer(2, 4);
                 emptyWords.SetData(new uint[2]);
-                foreach (var kernel in kernels)
-                {
-                    shader.SetBuffer(kernel, PositionsId, positions);
-                    shader.SetBuffer(kernel, LinksId, links);
-                    shader.SetBuffer(kernel, TopologyPointsId, emptyPoints);
-                    shader.SetBuffer(kernel, TopologySegmentsId, emptyWords);
-                    shader.SetBuffer(kernel, TopologyCountersId, emptyWords);
-                }
                 for (var index = 0; index < constraints.Length; ++index)
                 {
                     if (constraints[index].shapes.Length == 0) continue;
                     shapes[index] = new ComputeBuffer(constraints[index].shapes.Length, 16);
                     shapes[index].SetData(constraints[index].shapes);
                 }
-                // Constants that never change for this program: the words of the particle are the same for every Constraint.
-                var particle = constraints[0];
-                shader.SetInt(CapacityId, capacity);
-                shader.SetInt(CustomStrideId, customStride);
-                shader.SetInt(IdOffsetId, particle.idOffset);
-                shader.SetInt(PrevOffsetId, particle.prevOffset);
-                shader.SetInt(InvMassOffsetId, particle.invMassOffset);
-                shader.SetInt(RestScaleOffsetId, unchecked((int)particle.restScaleOffset));
-                shader.SetInt(TensionOffsetId, unchecked((int)particle.tensionOffset));
-                shader.SetFloat(RelaxationId, 1.5f); // GpuConstraints.Relaxation
             }
             catch
             {
@@ -147,79 +98,77 @@ namespace LiberaFx.Unity
         internal void Begin(ComputeBuffer particles, ComputeBuffer custom, ComputeBuffer events, int breakEvents, uint spawnTotal, uint spawnCount, float deltaTime)
         {
             if (disposed) throw new ObjectDisposedException(nameof(LiberaGpuConstraintPasses));
-            // No per-step allocations: the interpreter's steps are allocation-free.
-            foreach (var kernel in kernels)
-            {
-                shader.SetBuffer(kernel, ParticlesId, particles);
-                shader.SetBuffer(kernel, CustomDataId, custom);
-                shader.SetBuffer(kernel, EventsId, events);
-            }
+            this.particles = particles;
+            this.custom = custom;
+            this.events = events;
+            this.breakEvents = breakEvents;
+            this.spawnTotal = spawnTotal;
+            this.spawnCount = spawnCount;
             this.deltaTime = deltaTime;
-            shader.SetInt(SpawnTotalId, unchecked((int)spawnTotal));
-            shader.SetInt(FirstNewId, unchecked((int)(spawnTotal - spawnCount + 1)));
-            shader.SetFloat(DeltaTimeId, deltaTime);
-            shader.SetInt(BreakEventsId, breakEvents);
-            shader.SetInt(PassId, 0);
-            Select(0);
-            shader.Dispatch(begin, groups, 1, 1);
+            LiberaGpuWork.Clear(); // an exception may have left some
+            Add(0, NativeGpuWorkConstraintPass.Begin);
+            LiberaGpuWork.Run();
         }
 
-        // The settings and link words of one Constraint.
-        void Select(int constraint)
+        // No per-step allocations: the interpreter's steps are allocation-free.
+        void Add(int constraint, NativeGpuWorkConstraintPass pass)
         {
             var settings = constraints[constraint];
-            shader.SetInt(LinkOffsetId, settings.linkOffset);
-            shader.SetInt(RestOffsetId, settings.restOffset);
-            shader.SetFloat(SubstepTimeId, settings.substeps > 0 ? deltaTime / settings.substeps : deltaTime);
-            shader.SetFloat(ComplianceId, settings.compliance);
-            shader.SetFloat(BendComplianceId, settings.bendCompliance);
-            shader.SetFloat(DampingId, settings.damping);
-            shader.SetFloat(BreakStretchId, settings.breakStretch);
-            shader.SetInt(IterationsId, settings.iterations);
-            shader.SetInt(SubstepsId, settings.substeps);
-            shader.SetInt(ShapeCountId, settings.shapes.Length / 2);
-            shader.SetFloat(CollideRadiusId, settings.collideRadius);
-            shader.SetFloat(CollideFrictionId, settings.collideFriction);
-            shader.SetInt(FurtherId, constraint);
+            ref var item = ref LiberaGpuWork.AddConstraint(work, pass);
+            item.constraint = (uint)constraint;
+            item.particles = LiberaGpuWork.Give(particles);
+            item.customData = LiberaGpuWork.Give(custom);
+            item.positions = LiberaGpuWork.Give(positions);
+            item.links = LiberaGpuWork.Give(links);
+            item.noPoints = LiberaGpuWork.Give(emptyPoints);
+            item.noWords = LiberaGpuWork.Give(emptyWords);
+            item.events = LiberaGpuWork.Give(events);
+            if (shapes[constraint] != null) item.shapes = LiberaGpuWork.Give(shapes[constraint]);
+            item.capacity = (uint)capacity;
+            item.customStride = (uint)customStride;
+            item.spawnTotal = spawnTotal;
+            item.spawnCount = spawnCount;
+            item.breakEvents = (uint)breakEvents;
+            item.deltaTime = deltaTime;
+            item.iterations = (uint)settings.iterations;
+            item.substeps = (uint)settings.substeps;
+            item.idOffset = (uint)settings.idOffset;
+            item.prevOffset = (uint)settings.prevOffset;
+            item.restOffset = (uint)settings.restOffset;
+            item.invMassOffset = (uint)settings.invMassOffset;
+            item.linkOffset = (uint)settings.linkOffset;
+            item.restScaleOffset = settings.restScaleOffset;
+            item.tensionOffset = settings.tensionOffset;
+            item.shapeCount = (uint)settings.shapes.Length / 2;
+            item.compliance = settings.compliance;
+            item.bendCompliance = settings.bendCompliance;
+            item.damping = settings.damping;
+            item.breakStretch = settings.breakStretch;
+            item.collideRadius = settings.collideRadius;
+            item.collideFriction = settings.collideFriction;
         }
 
         // After Update, and after the links of a further Constraint: Solve x passes, then Finish.
         internal void Solve(int constraint)
         {
-            var passes = constraints[constraint].Passes;
-            if (passes <= 0) return;
-            Select(constraint);
-            shader.SetBuffer(solve, TopologyPointsId, shapes[constraint] ?? emptyPoints);
-            for (var pass = 0; pass < passes; ++pass)
-            {
-                shader.SetInt(PassId, pass);
-                shader.Dispatch(solve, groups, 1, 1);
-            }
-            shader.SetInt(PassId, passes);
-            shader.Dispatch(finish, groups, 1, 1);
+            LiberaGpuWork.Clear();
+            Add(constraint, NativeGpuWorkConstraintPass.Solve);
+            LiberaGpuWork.Run();
         }
 
         // Just before Update (the first Constraint) or before its own Solve, once its topologies are built: Reset, Gather each of its
         // link topologies (one thread a segment), Link.
         internal void Link(int constraint, IReadOnlyList<LiberaGpuTopology> topologies)
         {
-            Select(constraint);
-            shader.SetInt(PassId, 0);
-            shader.Dispatch(reset, groups, 1, 1);
+            LiberaGpuWork.Clear();
+            Add(constraint, NativeGpuWorkConstraintPass.Links);
             for (var index = 0; index < topologies.Count; ++index)
             {
                 var topology = topologies[index];
                 if (topology.Links == 0 || topology.Constraint != constraint || !topology.Built || topology.PointsBuffer == null) continue;
-                var capacity = topology.PointCapacity;
-                shader.SetBuffer(gather, TopologyPointsId, topology.PointsBuffer);
-                shader.SetBuffer(gather, TopologySegmentsId, topology.SegmentsBuffer);
-                shader.SetBuffer(gather, TopologyCountersId, topology.CountersBuffer);
-                shader.SetInt(LinkClassId, topology.Links == 2 ? 1 : 0);
-                shader.SetInt(SegmentCapacityId, (int)capacity);
-                shader.SetInt(PointCapacityId, (int)capacity);
-                shader.Dispatch(gather, (int)Math.Max((capacity + 63) / 64, 1u), 1, 1);
+                LiberaGpuWork.AddLinks(topology.PointsBuffer, topology.SegmentsBuffer, topology.CountersBuffer, topology.PointCapacity, topology.Links == 2);
             }
-            shader.Dispatch(link, groups, 1, 1);
+            LiberaGpuWork.Run();
         }
 
         public void Dispose()
@@ -231,11 +180,7 @@ namespace LiberaFx.Unity
             emptyPoints?.Release();
             emptyWords?.Release();
             foreach (var buffer in shapes) buffer?.Release();
-            if (shader != null)
-            {
-                if (Application.isPlaying) UnityEngine.Object.Destroy(shader);
-                else UnityEngine.Object.DestroyImmediate(shader);
-            }
+            work.Dispose();
         }
     }
 }

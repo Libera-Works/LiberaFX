@@ -162,6 +162,57 @@ namespace LiberaFx.Unity
         public uint words;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct NativeGpuWorkPointSet
+    {
+        public uint structSize, owner, particles, points, segments, counters, region, scratch, slots, pointCapacity, primitiveCapacity, events;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct NativeGpuWorkInstall
+    {
+        public uint structSize, owner, region, worldFields, set, regionWords;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct NativeGpuWorkLinks
+    {
+        public uint points, segments, counters, segmentCapacity, pointCapacity, bend;
+    }
+
+    internal enum NativeGpuWorkConstraintPass : uint { Begin = 0, Links = 1, Solve = 2 }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe struct NativeGpuWorkConstraint
+    {
+        public uint structSize, owner;
+        public NativeGpuWorkConstraintPass pass;
+        public uint constraint, particles, customData, positions, links, noPoints, noWords, events, shapes, capacity, customStride, spawnTotal, spawnCount,
+            breakEvents;
+        public float deltaTime;
+        public uint iterations, substeps, idOffset, prevOffset, restOffset, invMassOffset, linkOffset, restScaleOffset, tensionOffset, shapeCount;
+        public float compliance, bendCompliance, damping, breakStretch, collideRadius, collideFriction;
+        public uint topologyCount, spare;
+        public NativeGpuWorkLinks* topologies;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct NativeGpuWorkFieldReduce
+    {
+        public uint structSize, owner, particles, cells, count, slots;
+        public float cell;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal unsafe struct NativeGpuWorkFieldGather
+    {
+        public uint structSize, owner, particles, customData, count, channel, customStride, customOffset, customWidth;
+        public fixed uint dims[3];
+        public float cell;
+        public fixed float gridRows[12]; // simulation to grid
+        public uint cells;
+    }
+
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe struct NativeGpuWorkInputs
     {
@@ -176,8 +227,15 @@ namespace LiberaFx.Unity
         public uint metaballsCount, boxCount;
         public NativeGpuWorkMetaballs* metaballs;
         public NativeGpuWorkBox* boxes;
-        public uint reachCount;
+        public uint reachCount, pointSetCount;
         public NativeGpuWorkReach* reaches;
+        public NativeGpuWorkPointSet* pointSets;
+        public uint installCount, constraintCount;
+        public NativeGpuWorkInstall* installs;
+        public NativeGpuWorkConstraint* constraints;
+        public uint reduceCount, gatherCount;
+        public NativeGpuWorkFieldReduce* reduces;
+        public NativeGpuWorkFieldGather* gathers;
     }
 
     internal static unsafe class NativeGpuWork
@@ -207,10 +265,12 @@ namespace LiberaFx.Unity
         internal static void ValidateLayout()
         {
             if (sizeof(NativeGpuWorkResource) != 40 || sizeof(NativeGpuWorkDispatch) != 48 || sizeof(NativeGpuWorkList) != 80 ||
-                sizeof(NativeGpuWorkSort) != 176 || sizeof(NativeGpuWorkInputs) != 104 || sizeof(NativeGpuWorkGraph) != 220 ||
+                sizeof(NativeGpuWorkSort) != 176 || sizeof(NativeGpuWorkInputs) != 160 || sizeof(NativeGpuWorkGraph) != 220 ||
                 sizeof(NativeGpuWorkInstances) != 204 || sizeof(NativeGpuWorkParameters) != 104 || sizeof(NativeGpuWorkRepeat) != 16 ||
                 sizeof(NativeGpuWorkReadback) != 16 || sizeof(NativeGpuWorkBlend) != 32 || sizeof(NativeGpuWorkMetaballs) != 120 ||
-                sizeof(NativeGpuWorkBox) != 108 || sizeof(NativeGpuWorkReach) != 88)
+                sizeof(NativeGpuWorkBox) != 108 || sizeof(NativeGpuWorkReach) != 88 ||
+                sizeof(NativeGpuWorkPointSet) != 48 || sizeof(NativeGpuWorkInstall) != 24 || sizeof(NativeGpuWorkLinks) != 24 ||
+                sizeof(NativeGpuWorkConstraint) != 152 || sizeof(NativeGpuWorkFieldReduce) != 28 || sizeof(NativeGpuWorkFieldGather) != 104)
                 throw new InvalidOperationException("The layout of the GPU work lists differs from liberafx/GpuWork.h.");
         }
     }

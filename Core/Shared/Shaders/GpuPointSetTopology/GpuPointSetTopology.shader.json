@@ -36,7 +36,8 @@
       "outputs": {
         "unreal": { "path": "Shaders/Private/LiberaGpuPointSetTopology.usf",
           "modulePath": "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuPointSetTopologyModule.generated.cpp" },
-        "unity": { "path": "Runtime/Resources/LiberaGpuPointSetTopology.compute" },
+        "unity": { "path": "Runtime/Resources/LiberaGpuPointSetTopology.compute",
+          "modulePath": "Runtime/Gpu/Modules/LiberaGpuPointSetTopologyModule.generated.cs" },
         "godot": { "path": "src/Gpu/Shaders/LiberaGpuPointSetTopology.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuPointSetTopology" }
       }
     }

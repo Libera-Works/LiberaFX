@@ -245,6 +245,84 @@ int main()
     inputs.metaballsCount = inputs.blendCount = inputs.graphCount = 0;
     sorts[0].outputs = 1;
 
+    // What belongs to a step of the particles, before everything else: two point sets, an install, a Constraint's three passes, both Field sources.
+    LiberaGpuWorkPointSet sets[2] = {};
+    for (auto& set : sets)
+    {
+        set.structSize = sizeof set;
+        set.region = 4;
+        set.scratch = 5;
+        set.slots = 5000;
+        set.pointCapacity = 300;
+        set.primitiveCapacity = 299;
+        set.events = 7;
+    }
+    sets[1].particles = LIBERA_GPU_WORK_UNBOUND;
+    sets[1].points = 1;
+    const auto install = LiberaGpuWorkInstall{sizeof(LiberaGpuWorkInstall), 0, 4, 6, 3, 130};
+    const LiberaGpuWorkLinks links[2] = {{10, 11, 12, 640, 65, 0}, {13, 14, 15, 64, 65, 1}};
+    LiberaGpuWorkConstraint passes[3] = {};
+    for (auto index = 0u; index < 3; ++index)
+    {
+        auto& pass = passes[index];
+        pass.structSize = sizeof pass;
+        pass.pass = index;
+        pass.constraint = 2;
+        pass.shapes = LIBERA_GPU_WORK_UNBOUND;
+        pass.capacity = 200;
+        pass.customStride = 12;
+        pass.spawnTotal = 250;
+        pass.spawnCount = 10;
+        pass.iterations = 3;
+        pass.substeps = 2;
+        pass.linkOffset = 9;
+        pass.damping = 0.5f;
+        pass.deltaTime = 1;
+    }
+    passes[1].topologyCount = 2;
+    passes[1].topologies = links;
+    const auto reduce = LiberaGpuWorkFieldReduce{sizeof(LiberaGpuWorkFieldReduce), 0, 1, 2, 200, 1024, 0.5f};
+    auto gather = LiberaGpuWorkFieldGather{};
+    gather.structSize = sizeof gather;
+    gather.customData = LIBERA_GPU_WORK_UNBOUND;
+    gather.count = 200;
+    gather.channel = 1;
+    gather.dims[0] = gather.dims[1] = gather.dims[2] = 8;
+    gather.cell = 0.25f;
+    gather.gridRows[7] = 3;
+    inputs.pointSetCount = 2;
+    inputs.pointSets = sets;
+    inputs.installCount = inputs.reduceCount = inputs.gatherCount = 1;
+    inputs.installs = &install;
+    inputs.constraintCount = 3;
+    inputs.constraints = passes;
+    inputs.reduces = &reduce;
+    inputs.gathers = &gather;
+    inputs.sortCount = 0;
+    LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && list.dispatchCount == 3 + 3 + 1 + 1 + 4 + 7 + 1 + 2);
+    LIBERAFX_CHECK(list.dispatches[0].module == LIBERA_GPU_WORK_MODULE_POINT_SET_PARTICLES && word(list.dispatches[0], 3) == 7 && list.dispatches[0].groups[0] == 2);
+    LIBERAFX_CHECK(list.dispatches[3].module == LIBERA_GPU_WORK_MODULE_POINT_SET_TOPOLOGY && word(list.dispatches[3], 2) == 299);
+    LIBERAFX_CHECK(list.dispatches[6].module == LIBERA_GPU_WORK_MODULE_POINT_SET_INSTALL && word(list.dispatches[6], 0) == 3 && word(list.dispatches[6], 1) == 130);
+    const auto* solver = list.dispatches + 7;
+    LIBERAFX_CHECK(solver[0].module == LIBERA_GPU_WORK_MODULE_CONSTRAINT && solver[0].kernel == 0 && word(solver[0], 1) == 250 && word(solver[0], 7) == 9 &&
+        word(solver[0], 27) == 241 && word(solver[0], 28) == 2);
+    LIBERAFX_CHECK(solver[1].kernel == 3 && solver[2].kernel == 4 && solver[2].groups[0] == 10 && solver[3].groups[0] == 1 && word(solver[3], 13) == 1 && solver[4].kernel == 5);
+    LIBERAFX_CHECK(list.resources[list.bindings[solver[3].bindings + 5]].external == 14 && solver[10].kernel == 1 && word(solver[10], 10) == 5 && solver[11].kernel == 2);
+    LIBERAFX_CHECK(list.dispatches[19].module == LIBERA_GPU_WORK_MODULE_FIELD_REDUCE && word(list.dispatches[19], 1) == 1024);
+    LIBERAFX_CHECK(list.dispatches[20].module == LIBERA_GPU_WORK_MODULE_FIELD_GATHER && list.resources[gather.cells].count == 2048 && list.bindings[list.dispatches[21].bindings + 2] == gather.cells);
+    passes[1].topologies = nullptr;
+    LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT && list.dispatchCount == 0);
+    passes[1].topologies = links;
+    passes[2].pass = 3;
+    LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
+    passes[2].pass = 2;
+    gather.channel = 2;
+    LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
+    gather.channel = 1;
+    gather.dims[1] = 65;
+    LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
+    inputs.pointSetCount = inputs.installCount = inputs.constraintCount = inputs.reduceCount = inputs.gatherCount = 0;
+
     // Nothing asked for, and errors: an empty list.
     inputs.sortCount = 0;
     LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && list.dispatchCount == 0 && list.resourceCount == 0);

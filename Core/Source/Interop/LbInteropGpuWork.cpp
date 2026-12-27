@@ -11,6 +11,7 @@
 #include <new>
 #include <type_traits>
 #include <unordered_map>
+#include <vector>
 
 // The map lock guards the lookup of a handle only; a maker itself is used from one thread at a time.
 namespace interop_gpu_work_detail {
@@ -44,6 +45,12 @@ static_assert(LIBERA_GPU_WORK_MODULE_PARTICLE_SORT == static_cast<int>(work::Mod
     LIBERA_GPU_WORK_MODULE_MODEL_INSTANCES == static_cast<int>(work::Module::ModelInstances) &&
     LIBERA_GPU_WORK_MODULE_RENDER_GRAPH == static_cast<int>(work::Module::RenderGraph) &&
     LIBERA_GPU_WORK_MODULE_RENDER_GRAPH_BATCH == static_cast<int>(work::Module::RenderGraphBatch) &&
+    LIBERA_GPU_WORK_MODULE_POINT_SET_PARTICLES == static_cast<int>(work::Module::PointSetParticles) &&
+    LIBERA_GPU_WORK_MODULE_POINT_SET_TOPOLOGY == static_cast<int>(work::Module::PointSetTopology) &&
+    LIBERA_GPU_WORK_MODULE_POINT_SET_INSTALL == static_cast<int>(work::Module::PointSetInstall) &&
+    LIBERA_GPU_WORK_MODULE_CONSTRAINT == static_cast<int>(work::Module::Constraint) &&
+    LIBERA_GPU_WORK_MODULE_FIELD_REDUCE == static_cast<int>(work::Module::FieldReduce) &&
+    LIBERA_GPU_WORK_MODULE_FIELD_GATHER == static_cast<int>(work::Module::FieldGather) &&
     LIBERA_GPU_WORK_MODULE_DRAW_BOX == static_cast<int>(work::Module::DrawBox) &&
     LIBERA_GPU_WORK_MODULE_STRIP_BOX == static_cast<int>(work::Module::StripBox) &&
     LIBERA_GPU_WORK_MODULE_METABALL == static_cast<int>(work::Module::Metaball) &&
@@ -242,6 +249,110 @@ void addReach(work::Builder& builder, const LiberaGpuWorkInputs& inputs, LiberaG
         item.outputs == LIBERA_GPU_WORK_UNBOUND ? work::kLbUnbound : rowsOf(inputs, item.outputs));
 }
 
+void addPointSet(work::Builder& builder, const LiberaGpuWorkPointSet& item)
+{
+    builder.owner = item.owner;
+    if (item.particles != LIBERA_GPU_WORK_UNBOUND)
+    {
+        auto input = work::PointSetParticlesInput{};
+        input.slots = item.slots;
+        input.points = item.pointCapacity;
+        input.events = item.events;
+        work::addPointSetParticles(builder, input, {item.particles, item.region, item.scratch});
+        return;
+    }
+    auto input = work::PointSetTopologyInput{};
+    input.slots = item.slots;
+    input.points = item.pointCapacity;
+    input.primitives = item.primitiveCapacity;
+    work::addPointSetTopology(builder, input, {item.points, item.segments, item.counters, item.region, item.scratch});
+}
+
+void addConstraint(work::Builder& builder, const LiberaGpuWorkConstraint& item)
+{
+    auto settings = work::ConstraintSettings{};
+    settings.iterations = item.iterations;
+    settings.substeps = item.substeps;
+    settings.idOffset = item.idOffset;
+    settings.prevOffset = item.prevOffset;
+    settings.restOffset = item.restOffset;
+    settings.invMassOffset = item.invMassOffset;
+    settings.linkOffset = item.linkOffset;
+    settings.restScaleOffset = item.restScaleOffset;
+    settings.tensionOffset = item.tensionOffset;
+    settings.shapeCount = item.shapeCount;
+    settings.compliance = item.compliance;
+    settings.bendCompliance = item.bendCompliance;
+    settings.damping = item.damping;
+    settings.breakStretch = item.breakStretch;
+    settings.collideRadius = item.collideRadius;
+    settings.collideFriction = item.collideFriction;
+    auto step = work::ConstraintStep{};
+    step.capacity = item.capacity;
+    step.customStride = item.customStride;
+    step.spawnTotal = item.spawnTotal;
+    step.spawnCount = item.spawnCount;
+    step.constraint = item.constraint;
+    step.breakEvents = item.breakEvents;
+    step.deltaTime = item.deltaTime;
+    const auto buffers = work::ConstraintBuffers{item.particles, item.customData, item.positions, item.links, item.noPoints, item.noWords,
+        item.events, item.shapes};
+    builder.owner = item.owner;
+    if (item.pass == LIBERA_GPU_WORK_CONSTRAINT_BEGIN) work::addConstraintBegin(builder, settings, step, buffers);
+    else if (item.pass == LIBERA_GPU_WORK_CONSTRAINT_SOLVE) work::addConstraintSolve(builder, settings, step, buffers);
+    else
+    {
+        auto gathers = std::vector<work::ConstraintGather>(item.topologyCount);
+        for (auto index = 0u; index < item.topologyCount; ++index)
+        {
+            const auto& from = item.topologies[index];
+            gathers[index] = {from.points, from.segments, from.counters, from.segmentCapacity, from.pointCapacity, from.bend};
+        }
+        work::addConstraintLinks(builder, settings, step, buffers, gathers.data(), item.topologyCount);
+    }
+}
+
+void addGather(work::Builder& builder, LiberaGpuWorkFieldGather& item)
+{
+    auto input = work::FieldGatherInput{};
+    input.particles = item.count;
+    input.words = item.dims[0] * item.dims[1] * item.dims[2] * 4;
+    input.channel = item.channel;
+    input.customStride = item.customStride;
+    input.customOffset = item.customOffset;
+    input.customWidth = item.customWidth;
+    std::copy_n(item.dims, 3, input.dims);
+    input.cell = item.cell;
+    static_assert(sizeof input.gridRows == sizeof item.gridRows);
+    std::memcpy(input.gridRows, item.gridRows, sizeof input.gridRows);
+    builder.owner = item.owner;
+    item.cells = work::addFieldGather(builder, input, item.particles, item.customData);
+}
+
+// What belongs to a step of the particles.
+void addStep(work::Builder& builder, const LiberaGpuWorkInputs& inputs)
+{
+    for (auto index = 0u; index < inputs.pointSetCount; ++index) addPointSet(builder, inputs.pointSets[index]);
+    for (auto index = 0u; index < inputs.installCount; ++index)
+    {
+        const auto& item = inputs.installs[index];
+        builder.owner = item.owner;
+        work::addPointSetInstall(builder, item.set, item.regionWords, item.region, item.worldFields);
+    }
+    for (auto index = 0u; index < inputs.constraintCount; ++index) addConstraint(builder, inputs.constraints[index]);
+    for (auto index = 0u; index < inputs.reduceCount; ++index)
+    {
+        const auto& item = inputs.reduces[index];
+        auto input = work::FieldReduceInput{};
+        input.capacity = item.count;
+        input.slots = item.slots;
+        input.cell = item.cell;
+        builder.owner = item.owner;
+        work::addFieldReduce(builder, input, item.particles, item.cells);
+    }
+    for (auto index = 0u; index < inputs.gatherCount; ++index) addGather(builder, inputs.gathers[index]);
+}
+
 // A list of records of the right size.
 template <typename Item>
 bool sized(const Item* items, std::uint32_t count)
@@ -249,6 +360,26 @@ bool sized(const Item* items, std::uint32_t count)
     if (count != 0 && !items) return false;
     for (auto index = 0u; index < count; ++index)
         if (items[index].structSize != sizeof(Item)) return false;
+    return true;
+}
+
+bool stepReadable(const LiberaGpuWorkInputs& inputs)
+{
+    if (!sized(inputs.pointSets, inputs.pointSetCount) || !sized(inputs.installs, inputs.installCount) ||
+        !sized(inputs.constraints, inputs.constraintCount) || !sized(inputs.reduces, inputs.reduceCount) || !sized(inputs.gathers, inputs.gatherCount))
+        return false;
+    for (auto index = 0u; index < inputs.constraintCount; ++index)
+    {
+        const auto& item = inputs.constraints[index];
+        if (item.pass > LIBERA_GPU_WORK_CONSTRAINT_SOLVE || (item.topologyCount != 0 && !item.topologies)) return false;
+    }
+    for (auto index = 0u; index < inputs.gatherCount; ++index)
+    {
+        const auto& item = inputs.gathers[index];
+        if (item.channel > 2 || (item.channel == 2 && item.customData == LIBERA_GPU_WORK_UNBOUND)) return false;
+        for (const auto cells : item.dims)
+            if (cells == 0 || cells > 64) return false; // field-kinds.md: the most on an axis
+    }
     return true;
 }
 
@@ -316,7 +447,8 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_make(LiberaGpuWorkHandle handle
     outList->structSize = sizeof(LiberaGpuWorkList);
     if (!inputs || inputs->structSize != sizeof(LiberaGpuWorkInputs)) return LIBERA_INVALID_ARGUMENT;
     if (!sized(inputs->sorts, inputs->sortCount) || !sized(inputs->graphs, inputs->graphCount) || !sized(inputs->blends, inputs->blendCount) ||
-        !sized(inputs->metaballs, inputs->metaballsCount) || !sized(inputs->boxes, inputs->boxCount) || !sized(inputs->reaches, inputs->reachCount))
+        !sized(inputs->metaballs, inputs->metaballsCount) || !sized(inputs->boxes, inputs->boxCount) || !sized(inputs->reaches, inputs->reachCount) ||
+        !stepReadable(*inputs))
         return LIBERA_INVALID_ARGUMENT;
     if (!readable(*inputs, inputs->instances, inputs->instancesCount) || !readable(*inputs, inputs->parameters, inputs->parametersCount))
         return LIBERA_INVALID_ARGUMENT;
@@ -334,6 +466,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_make(LiberaGpuWorkHandle handle
     builder->reset();
     try
     {
+        addStep(*builder, *inputs);
         for (auto index = 0u; index < inputs->blendCount; ++index) addBlend(*builder, inputs->blends[index]);
         for (auto index = 0u; index < inputs->graphCount; ++index) addGraph(*builder, inputs->graphs[index]);
         if (!rowsKnown(*inputs, true)) return LIBERA_INVALID_ARGUMENT;

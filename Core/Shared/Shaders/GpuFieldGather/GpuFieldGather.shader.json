@@ -43,7 +43,8 @@
       "outputs": {
         "unreal": { "path": "Shaders/Private/LiberaGpuFieldGather.usf",
           "modulePath": "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuFieldGatherModule.generated.cpp" },
-        "unity": { "path": "Runtime/Resources/LiberaGpuFieldGather.compute" },
+        "unity": { "path": "Runtime/Resources/LiberaGpuFieldGather.compute",
+          "modulePath": "Runtime/Gpu/Modules/LiberaGpuFieldGatherModule.generated.cs" },
         "godot": { "path": "src/Gpu/Shaders/LiberaGpuFieldGather.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuFieldGather" }
       }
     }

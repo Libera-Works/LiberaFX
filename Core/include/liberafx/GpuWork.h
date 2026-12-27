@@ -25,7 +25,10 @@ enum {
     LIBERA_GPU_WORK_MODULE_PARTICLE_SORT = 0, LIBERA_GPU_WORK_MODULE_INSTANCE_PARAMETERS = 1,
     LIBERA_GPU_WORK_MODULE_SPRITE_INSTANCES = 2, LIBERA_GPU_WORK_MODULE_MODEL_INSTANCES = 3,
     LIBERA_GPU_WORK_MODULE_RENDER_GRAPH = 4, LIBERA_GPU_WORK_MODULE_RENDER_GRAPH_BATCH = 5,
+    LIBERA_GPU_WORK_MODULE_POINT_SET_PARTICLES = 6, LIBERA_GPU_WORK_MODULE_POINT_SET_TOPOLOGY = 7,
+    LIBERA_GPU_WORK_MODULE_POINT_SET_INSTALL = 8,
     LIBERA_GPU_WORK_MODULE_DRAW_BOX = 9, LIBERA_GPU_WORK_MODULE_STRIP_BOX = 10,
+    LIBERA_GPU_WORK_MODULE_CONSTRAINT = 11, LIBERA_GPU_WORK_MODULE_FIELD_REDUCE = 12, LIBERA_GPU_WORK_MODULE_FIELD_GATHER = 13,
     LIBERA_GPU_WORK_MODULE_METABALL = 19, LIBERA_GPU_WORK_MODULE_PARTICLE_BLEND = 20, LIBERA_GPU_WORK_MODULE_REACH = 21
 };
 
@@ -213,7 +216,85 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkReach {
                                           second has the bits of the longest offset. UNBOUND: count is 0 */
 } LiberaGpuWorkReach;
 
-/* Everything that the engine asks for in one call. Zero the record first, so that parts added later stay empty. */
+/* A Point Set source of the GPU (#140): the particles, or the points and segments of a topology, written into the source's region. region and
+   scratch are zeros at first, live as long as the source and have LiberaGpuPointSetPublish.regionWords and scratchWords. */
+typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkPointSet {
+    uint32_t structSize;
+    uint32_t owner;
+    uint32_t particles;                /* external: the particles, or the copies of an events buffer; UNBOUND: the topology in the next three */
+    uint32_t points, segments, counters; /* external, a topology */
+    uint32_t region, scratch;          /* external */
+    uint32_t slots;                    /* of the publish, as the next three: what the kernels walk */
+    uint32_t pointCapacity, primitiveCapacity;
+    uint32_t events;                   /* particles */
+} LiberaGpuWorkPointSet;
+
+/* Copies the region of a source into the World Field data of a reader. They come after all point sets. */
+typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkInstall {
+    uint32_t structSize;
+    uint32_t owner;
+    uint32_t region, worldFields;      /* external */
+    uint32_t set;                      /* its index in the scope's table */
+    uint32_t regionWords;
+} LiberaGpuWorkInstall;
+
+/* A built topology whose segments are links of a Constraint. */
+typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkLinks {
+    uint32_t points, segments, counters; /* external */
+    uint32_t segmentCapacity, pointCapacity;
+    uint32_t bend;                     /* 1: Bend links, 0: Stretch links */
+} LiberaGpuWorkLinks;
+
+enum { LIBERA_GPU_WORK_CONSTRAINT_BEGIN = 0, LIBERA_GPU_WORK_CONSTRAINT_LINKS = 1, LIBERA_GPU_WORK_CONSTRAINT_SOLVE = 2 };
+
+/* One pass of the constraint solver (#108, #193, #469). In a step: Spawn, Begin, the Links of the first Constraint, Update, its Solve, then
+   Links and Solve of each further one. The topologies of a Constraint are built before its Links. They run in the order they are given. */
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkConstraint {
+    uint32_t structSize;
+    uint32_t owner;
+    uint32_t pass;                     /* LIBERA_GPU_WORK_CONSTRAINT_... */
+    uint32_t constraint;               /* its place among those of the system */
+    /* External. positions: five float4 a particle, for the step only. links: 4 + 9 * capacity words, kept, zeros at first. noPoints (one
+       float4) and noWords (two words) are zeros. shapes: two float4 for each Constraint Shape, or UNBOUND. */
+    uint32_t particles, customData, positions, links, noPoints, noWords, events, shapes;
+    uint32_t capacity, customStride;   /* words of custom data a particle */
+    uint32_t spawnTotal, spawnCount;   /* the particles born since the start, with this step's, and how many those are */
+    uint32_t breakEvents;              /* the first copy in events for the links that break; 0: nobody reads them */
+    float deltaTime;
+    /* Of LiberaGpuConstraints. */
+    uint32_t iterations, substeps;
+    uint32_t idOffset, prevOffset, restOffset, invMassOffset, linkOffset, restScaleOffset, tensionOffset;
+    uint32_t shapeCount;
+    float compliance, bendCompliance, damping, breakStretch, collideRadius, collideFriction;
+    uint32_t topologyCount, spare;     /* Links */
+    const LiberaGpuWorkLinks* topologies;
+} LiberaGpuWorkConstraint;
+
+/* GPU particles as a source of a World Field (#82): their coarse cells. cells is all zero before. */
+typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkFieldReduce {
+    uint32_t structSize;
+    uint32_t owner;
+    uint32_t particles, cells;         /* external */
+    uint32_t count;                    /* particles */
+    uint32_t slots;                    /* of the table: cells has 4 + 5 * slots words */
+    float cell;                        /* metres */
+} LiberaGpuWorkFieldReduce;
+
+/* GPU particles gathered into the grid of a Particle Field (#120). */
+typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkFieldGather {
+    uint32_t structSize;
+    uint32_t owner;
+    uint32_t particles, customData;    /* external; customData UNBOUND: none, and channel is not 2 */
+    uint32_t count;                    /* particles */
+    uint32_t channel, customStride, customOffset, customWidth; /* 0 density, 1 velocity, 2 the custom attribute in the next three */
+    uint32_t dims[3];
+    float cell;                        /* metres */
+    float gridRows[12];                /* 3 x 4 row-major: simulation to grid */
+    uint32_t cells;                    /* out: the resource with four words a cell to read back; UNBOUND: no particles */
+} LiberaGpuWorkFieldGather;
+
+/* Everything that the engine asks for in one call. The first five kinds belong to a step of the particles and come first in the list, in this order:
+   point sets, installs, constraints, reduces, gathers. Zero the record first, so that parts added later stay empty. */
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkInputs {
     uint32_t structSize;
     uint32_t sortCount;
@@ -227,8 +308,15 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkInputs {
     uint32_t metaballsCount, boxCount;
     LiberaGpuWorkMetaballs* metaballs;
     LiberaGpuWorkBox* boxes;
-    uint32_t reachCount;
+    uint32_t reachCount, pointSetCount;
     LiberaGpuWorkReach* reaches;
+    const LiberaGpuWorkPointSet* pointSets;
+    uint32_t installCount, constraintCount;
+    const LiberaGpuWorkInstall* installs;
+    const LiberaGpuWorkConstraint* constraints;
+    uint32_t reduceCount, gatherCount;
+    const LiberaGpuWorkFieldReduce* reduces;
+    LiberaGpuWorkFieldGather* gathers;
 } LiberaGpuWorkInputs;
 
 /* A maker of lists. It keeps its memory, so a frame like the one before allocates nothing. Use one handle from one thread at a time. */

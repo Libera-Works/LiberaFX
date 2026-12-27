@@ -30,20 +30,11 @@ namespace LiberaFx.Unity
     internal sealed class LiberaGpuParticleFieldGather : IDisposable
     {
         internal const int MaxParticles = 65536, MaxAxisCells = 64, MaxCells = 32768, WordsPerCell = 4, Ring = 3;
-        static readonly int ParticlesId = Shader.PropertyToID("_Particles"), CustomDataId = Shader.PropertyToID("_CustomData"),
-            CellsId = Shader.PropertyToID("_Cells"), GridRow0Id = Shader.PropertyToID("_GridRow0"),
-            GridRow1Id = Shader.PropertyToID("_GridRow1"), GridRow2Id = Shader.PropertyToID("_GridRow2"),
-            DimsId = Shader.PropertyToID("_Dims"), SourceId = Shader.PropertyToID("_Source"), LayoutId = Shader.PropertyToID("_Layout"),
-            ScaleId = Shader.PropertyToID("_Scale");
-
-        readonly ComputeShader gather;
-        readonly int clearKernel, gatherKernel;
+        readonly LiberaGpuKeptBuffers work = new LiberaGpuKeptBuffers();
         readonly LiberaGpuParticleFieldPayload payload;
         readonly uint[] dims;
         readonly int words;
         readonly Vector4[] rows = { new Vector4(1, 0, 0, 0), new Vector4(0, 1, 0, 0), new Vector4(0, 0, 1, 0) };
-        GraphicsBuffer cells;
-        ComputeBuffer noCustom; // channels 0 and 1 never read CustomData, but it must be bound
         int pending, run; // run: the times it was stopped
         uint[] newest = Array.Empty<uint>();
         bool fresh, disposed;
@@ -51,14 +42,9 @@ namespace LiberaFx.Unity
         internal LiberaGpuParticleFieldGather(LiberaGpuParticleFieldPayload payload)
         {
             if (!SystemInfo.supportsAsyncGPUReadback) throw new InvalidOperationException("GPU Particle Fields need AsyncGPUReadback.");
-            var shader = Resources.Load<ComputeShader>("LiberaGpuFieldGather");
-            if (!shader) throw new InvalidOperationException("The GPU Particle Field shader (LiberaGpuFieldGather) is unavailable.");
             this.payload = payload;
             dims = new[] { (uint)payload.dims[0], (uint)payload.dims[1], (uint)payload.dims[2] };
             words = payload.CellCount * WordsPerCell;
-            gather = LiberaComputeClone.Of(shader);
-            clearKernel = gather.FindKernel("Clear");
-            gatherKernel = gather.FindKernel("Gather");
             SetGridFromSimulation(Matrix4x4.identity);
         }
 
@@ -92,29 +78,28 @@ namespace LiberaFx.Unity
         }
 
         /// <summary>After the interpreter wrote this step's particles: clear, gather, download asynchronously.</summary>
-        internal void Step(ComputeBuffer particles, ComputeBuffer custom, int capacity, int customStride)
+        internal unsafe void Step(ComputeBuffer particles, ComputeBuffer custom, int capacity, int customStride)
         {
             if (!Enabled || disposed || particles == null || capacity <= 0 || pending >= Ring) return; // never wait
             if (payload.channel == 2 && (custom == null || customStride <= 0)) return;
-            cells ??= new GraphicsBuffer(GraphicsBuffer.Target.Structured, words, 4);
             var count = Math.Min(capacity, MaxParticles);
-            gather.SetBuffer(clearKernel, CellsId, cells);
-            gather.SetInts(DimsId, (int)dims[0], (int)dims[1], (int)dims[2], payload.CellCount);
-            gather.Dispatch(clearKernel, (words + 63) / 64, 1, 1);
-            gather.SetBuffer(gatherKernel, ParticlesId, particles);
-            if (custom == null) noCustom ??= new ComputeBuffer(1, 4);
-            gather.SetBuffer(gatherKernel, CustomDataId, custom ?? noCustom);
-            gather.SetBuffer(gatherKernel, CellsId, cells);
-            gather.SetVector(GridRow0Id, rows[0]);
-            gather.SetVector(GridRow1Id, rows[1]);
-            gather.SetVector(GridRow2Id, rows[2]);
-            gather.SetInts(SourceId, count, payload.channel, 0, 0);
-            gather.SetInts(LayoutId, Math.Max(customStride, 0), payload.customOffset, payload.customWidth, 0);
-            gather.SetVector(ScaleId, new Vector4((float)payload.cell, 0, 0, 0));
-            gather.Dispatch(gatherKernel, (count + 63) / 64, 1, 1);
+            LiberaGpuWork.Clear(); // an exception may have left some
+            ref var item = ref LiberaGpuWork.AddGather(work, particles, custom);
+            item.count = (uint)count;
+            item.channel = (uint)payload.channel;
+            item.customStride = (uint)Math.Max(customStride, 0);
+            item.customOffset = (uint)payload.customOffset;
+            item.customWidth = (uint)payload.customWidth;
+            for (var axis = 0; axis < 3; ++axis)
+            {
+                item.dims[axis] = dims[axis];
+                for (var lane = 0; lane < 4; ++lane) item.gridRows[axis * 4 + lane] = rows[axis][lane];
+            }
+            item.cell = (float)payload.cell;
+            LiberaGpuWork.Run();
             ++pending;
             var asked = run;
-            AsyncGPUReadback.Request(cells, request => Received(request, asked));
+            AsyncGPUReadback.Request(work.Words, words * 4, 0, request => Received(request, asked));
         }
 
         void Received(AsyncGPUReadbackRequest request, int asked)
@@ -151,15 +136,7 @@ namespace LiberaFx.Unity
         public void Dispose()
         {
             disposed = true;
-            cells?.Release();
-            cells = null;
-            noCustom?.Release();
-            noCustom = null;
-            if (gather)
-            {
-                if (Application.isPlaying) UnityEngine.Object.Destroy(gather);
-                else UnityEngine.Object.DestroyImmediate(gather);
-            }
+            work.Dispose();
         }
     }
 }

@@ -112,7 +112,8 @@
       "outputs": {
         "unreal": { "path": "Shaders/Private/LiberaGpuConstraint.usf",
           "modulePath": "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuConstraintModule.generated.cpp" },
-        "unity": { "path": "Runtime/Resources/LiberaGpuConstraint.compute" },
+        "unity": { "path": "Runtime/Resources/LiberaGpuConstraint.compute",
+          "modulePath": "Runtime/Gpu/Modules/LiberaGpuConstraintModule.generated.cs" },
         "godot": { "path": "src/Gpu/Shaders/LiberaGpuConstraint.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuConstraint" }
       }
     }
