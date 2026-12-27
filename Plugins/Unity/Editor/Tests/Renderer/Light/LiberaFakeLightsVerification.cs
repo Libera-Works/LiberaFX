@@ -287,8 +287,7 @@ namespace LiberaFx.Unity.Editor
             Action advance = () => result = effect.AdvancePreview(time);
             var empty = 0;
             var wrong = "";
-            // #388: GPU sprites are not covered here. per-view-gpu.lfxp still takes memory for each picture; add it when that is repaired.
-            foreach (var file in new[] { null, "lights-fake.lfxp", "lights.lfxp", "lights-gpu-fake.lfxp", "lights-gpu.lfxp", "per-view-gpu-decal.lfxp" })
+            foreach (var file in new[] { null, "per-view-gpu.lfxp", "lights-fake.lfxp", "lights.lfxp", "lights-gpu-fake.lfxp", "lights-gpu.lfxp", "per-view-gpu-decal.lfxp" })
             {
                 if (file != null) Play(file, true);
                 time = 0;
