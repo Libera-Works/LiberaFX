@@ -45,6 +45,12 @@ def copy(job: dict) -> str:
     return f"with the lock of {job['copy']}" if job.get('copy') else 'with an older copy of the lock'
 
 
+def one_line(words: str) -> str:
+    """A command may hold a whole script; the status gives each job one line, and not a very long one."""
+    words = ' '.join(words.split())
+    return words if len(words) <= 300 else words[:300] + ' ...'
+
+
 def show_status(engine: str) -> None:
     for name in [engine] if engine else engine_lock.NAMES:
         slots = engine_lock.slot_count(name)
@@ -59,7 +65,7 @@ def show_status(engine: str) -> None:
         for place, job in enumerate(engine_lock.waiting(name), 1):
             print(f"  waits for '{name}', place {place}: process {job['pid']}: {job.get('purpose')} (waiting since {job.get('started')}; {copy(job)})")
     for pid, words in engine_lock.without_ticket():
-        print(f'  in no queue, so probably waiting with a copy of before the tickets: process {pid}: {words}')
+        print(f'  in no queue, so probably waiting with a copy of before the tickets: process {pid}: {one_line(words)}')
 
 
 def built(folders: list[Path]) -> dict[Path, tuple[int, int]]:

@@ -279,15 +279,18 @@ with locks.held('unreal-build', 'old'), locks.held('compile', 'old'): print(sort
     old = folder / 'old/Invoke-WithEngineLock.py'
     old.parent.mkdir()
     old.write_text('import time; time.sleep(600)', encoding='utf-8')
-    waiter = subprocess.Popen([sys.executable, str(old), '--engine', 'godot', '--', 'secret'], **processes.hidden_window())
+    waiter = subprocess.Popen([sys.executable, str(old), '--engine', 'godot', '--purpose', 'a script\nof two lines ' + 'x' * 500, '--', 'secret'], **processes.hidden_window())
     try:
         lines, until = [], time.monotonic() + 30   # a process that has just begun may not be seen yet (#594)
         while not lines and time.monotonic() < until:
-            lines = [line for line in invoke('--status').stdout.splitlines() if str(old) in line]
+            text = invoke('--status').stdout.splitlines()
+            lines = [line for line in text if str(old) in line]
     finally:
         waiter.kill()
         waiter.wait()
     check(len(lines) == 1 and 'in no queue' in lines[0] and f'process {waiter.pid}: ' in lines[0] and 'secret' not in lines[0], f'--status names a waiter without a ticket: {lines}')
+    check('a script of two lines x' in lines[0] and lines[0].endswith(' ...') and not any(line.startswith('of two lines') for line in text),
+          f'in one line, cut when it is long: {text}')
 
 
 def main() -> int:
