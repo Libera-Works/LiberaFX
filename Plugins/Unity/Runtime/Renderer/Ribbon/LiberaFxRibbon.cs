@@ -9,13 +9,13 @@ namespace LiberaFx.Unity
     // A Ribbon renderer as Core describes it (libera_render_description_draw_ribbon). Core builds its strip
     // (libera_ribbon_adapter_*, liberafx/Renderer.h): list, history, particle and Field topologies, the Render
     // Graph and the Draw Matrices. Unity keeps the facing (a camera-facing ribbon is not drawn while there is no camera)
-    // and where to make the adapters from: the scope's render configuration and the draw's index in Core's description.
+    // and where to make the adapters from: Core's description of the scope, kept so that an instance reads no JSON, and the draw's index in it.
     internal sealed class LiberaFxRibbonDescription
     {
         internal uint facing;
         internal uint uvMode; // LIBERA_RIBBON_UV_*
         internal uint viewDependent; // #285 LIBERA_VIEW_DEPENDENT_* bits; 0: one strip for every camera
-        internal byte[] renderConfiguration;
+        internal NativeRenderDescription scope;
         internal uint draw;
     }
 
@@ -101,7 +101,7 @@ namespace LiberaFx.Unity
             string[] materialParameterPropertyNames = null)
         {
             var ribbon = node?.ribbon;
-            if (ribbon == null || ribbon.renderConfiguration == null || node.kind != "ribbon" || string.IsNullOrWhiteSpace(node.assetPath) ||
+            if (ribbon == null || ribbon.scope == null || node.kind != "ribbon" || string.IsNullOrWhiteSpace(node.assetPath) ||
                 !texture || (!material && !useProceduralShader) || (node.materials != null && node.materials.Length > 1))
             {
                 throw new InvalidOperationException("Invalid Ribbon draw, texture, or material binding.");
@@ -186,12 +186,10 @@ namespace LiberaFx.Unity
             Material createdMaterial = null;
             try
             {
-                using (var description = NativeRenderDescription.Describe(definition.description.renderConfiguration, true))
-                {
-                    var result = NativeRibbonAdapter.libera_ribbon_adapter_create(description.Handle, definition.description.draw, out adapter);
-                    if (result != NativeResult.Ok || adapter == IntPtr.Zero)
-                        throw new InvalidOperationException("Core could not create the Ribbon adapter: " + result);
-                }
+                var result = NativeRibbonAdapter.libera_ribbon_adapter_create(definition.description.scope.Handle, definition.description.draw, out adapter);
+                GC.KeepAlive(definition);
+                if (result != NativeResult.Ok || adapter == IntPtr.Zero)
+                    throw new InvalidOperationException("Core could not create the Ribbon adapter: " + result);
                 NativeInstance.Check(NativeRibbonValues.libera_ribbon_adapter_set_surface_normals(adapter, 1)); // any material may read them
                 createdMesh = new Mesh { name = "Ribbon", indexFormat = IndexFormat.UInt32 };
                 createdMesh.MarkDynamic();

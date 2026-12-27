@@ -319,7 +319,7 @@ namespace LiberaFx.Unity.Editor
                     nodeId = nodeId,
                     kind = "ribbon",
                     assetPath = "/verification/vertex-color",
-                    ribbon = new LiberaFxRibbonDescription { facing = 0, renderConfiguration = System.Text.Encoding.UTF8.GetBytes(render), draw = 0 },
+                    ribbon = new LiberaFxRibbonDescription { facing = 0, scope = NativeRenderDescription.Describe(System.Text.Encoding.UTF8.GetBytes(render), true), draw = 0 },
                     inputs = new[]
                     {
                         Input("position0", new[] { -0.7, 0.0, 0.0 }),

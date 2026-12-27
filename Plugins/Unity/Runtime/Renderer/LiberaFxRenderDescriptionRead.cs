@@ -160,7 +160,10 @@ namespace LiberaFx.Unity
                         particles.Add(prepared);
                         break;
                     case NativeDescriptions.DrawDecal: particles.Add(ResolveCpuDecal(description, draw, own)); break;
-                    case NativeDescriptions.DrawRibbon: nodes.Add(RibbonNode(description, draw, own, bytes)); break;
+                    case NativeDescriptions.DrawRibbon:
+                        nodes.Add(RibbonNode(description, draw, own));
+                        kept = true;
+                        break;
                     case NativeDescriptions.DrawDebugText:
                     case NativeDescriptions.DrawDebugModel: nodes.Add(DebugNode(description, draw)); break;
                     // #302: nothing registers a project's renderer in Unity yet, so its draw is left out, counted and named.
@@ -339,7 +342,7 @@ namespace LiberaFx.Unity
         }
 
         private unsafe LiberaFxRenderNodePayload RibbonNode(NativeRenderDescription description, DescribedDraw draw,
-            LiberaFxGeneratedRenderTexturePayload[] generated, byte[] renderConfiguration)
+            LiberaFxGeneratedRenderTexturePayload[] generated)
         {
             var native = new NativeDrawRibbon { structSize = (uint)sizeof(NativeDrawRibbon) };
             NativeDescriptions.Require(NativeDescriptions.libera_render_description_draw_ribbon(description.Handle, draw.index, ref native),
@@ -357,7 +360,7 @@ namespace LiberaFx.Unity
                 // Core builds the strip (libera_ribbon_adapter_create from this description and draw index).
                 ribbon = new LiberaFxRibbonDescription
                 {
-                    facing = native.facing, uvMode = native.uvMode, viewDependent = info.viewDependent, renderConfiguration = renderConfiguration, draw = draw.index
+                    facing = native.facing, uvMode = native.uvMode, viewDependent = info.viewDependent, scope = description, draw = draw.index
                 }
             };
         }
