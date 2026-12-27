@@ -82,7 +82,8 @@
           "modulePath": "Source/LiberaGpuRuntime/Private/Modules/LiberaFluid2DModule.generated.cpp" },
         "unity": { "path": "Runtime/Resources/LiberaFluid2D.compute",
           "modulePath": "Runtime/Gpu/Modules/LiberaFluid2DModule.generated.cs" },
-        "godot": { "path": "src/Fields/LiberaFluid2DShaderSource.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "fluid2D" }
+        "godot": { "path": "src/Fields/LiberaFluid2DShaderSource.h",
+          "modulePath": "src/Gpu/Modules/LiberaFluid2DModule.generated.cpp", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "fluid2D" }
       }
     }
   }

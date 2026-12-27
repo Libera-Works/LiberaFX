@@ -3,6 +3,8 @@
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotShaderCache.h"
 
+#include <godot_cpp/classes/rd_texture_format.hpp>
+#include <godot_cpp/classes/rd_texture_view.hpp>
 #include <godot_cpp/variant/packed_byte_array.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 
@@ -26,7 +28,7 @@ auto refuse(const char* what) -> bool
 auto moduleOf(std::uint32_t module) -> const GpuWorkModule*
 {
     static const auto modules = [] {
-        auto known = std::array<const GpuWorkModule*, static_cast<std::size_t>(gpu_work::Module::Fluid3DVolumeTexture) + 1>{};
+        auto known = std::array<const GpuWorkModule*, static_cast<std::size_t>(gpu_work::Module::Fluid2D) + 1>{};
         const auto add = [&](gpu_work::Module name, const GpuWorkModule& value) { known[static_cast<std::size_t>(name)] = &value; };
         add(gpu_work::Module::ParticleSort, gpuParticleSortModule());
         add(gpu_work::Module::InstanceParameters, gpuParametersModule());
@@ -54,6 +56,7 @@ auto moduleOf(std::uint32_t module) -> const GpuWorkModule*
         add(gpu_work::Module::Fluid3D, fluid3DModule());
         add(gpu_work::Module::Fluid3DSurfaceEvents, fluid3DSurfaceEventsModule());
         add(gpu_work::Module::Fluid3DVolumeTexture, fluid3DTextureModule());
+        add(gpu_work::Module::Fluid2D, fluidModule());
         return known;
     }();
     return module < modules.size() ? modules[module] : nullptr;
@@ -149,8 +152,25 @@ auto GpuKeptBuffers::constants(RenderingDevice& device, std::uint32_t module, st
 auto GpuKeptBuffers::uniforms(RenderingDevice& device, const RID& shader, std::vector<RID>& buffers, const RID& parameters,
     const GpuWorkSlot* slots) -> RID
 {
+    // Two textures: Godot refuses one that a set reads and writes.
+    const auto texture = [&](RID& made, std::int64_t usage) {
+        if (made.is_valid()) return made;
+        auto format = Ref<RDTextureFormat>{};
+        format.instantiate();
+        format->set_format(RenderingDevice::DATA_FORMAT_R16G16B16A16_SFLOAT);
+        format->set_usage_bits(usage);
+        auto view = Ref<RDTextureView>{};
+        view.instantiate();
+        made = device.texture_create(format, view);
+        return made;
+    };
     for (auto slot = std::size_t{}; slot < buffers.size(); ++slot)
-        if ((!slots || slots[slot] == GpuWorkSlot::Buffer) && !buffers[slot].is_valid()) buffers[slot] = get(device, kLbStandInModule, 0, 16, 1);
+    {
+        const auto kind = slots ? slots[slot] : GpuWorkSlot::Buffer;
+        if (kind == GpuWorkSlot::Sampler || buffers[slot].is_valid()) continue;
+        buffers[slot] = kind == GpuWorkSlot::Texture ? texture(noTexture, RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT)
+            : kind == GpuWorkSlot::Image ? texture(noImage, RenderingDevice::TEXTURE_USAGE_STORAGE_BIT) : get(device, kLbStandInModule, 0, 16, 1);
+    }
     const auto found = std::find_if(sets.begin(), sets.end(),
         [&](const Set& item) { return item.shader == shader && item.parameters == parameters && item.buffers == buffers; });
     if (found != sets.end() && device.uniform_set_is_valid(found->set)) return found->set;
@@ -196,6 +216,11 @@ void GpuKeptBuffers::release(RenderingDevice& device)
     for (auto& item : kept)
         if (!item.lent) device.free_rid(item.buffer);
     for (auto& item : uniformBuffers) device.free_rid(item.buffer);
+    for (auto* item : {&noTexture, &noImage})
+    {
+        if (item->is_valid()) device.free_rid(*item);
+        *item = RID{};
+    }
     sets.clear();
     kept.clear();
     uniformBuffers.clear();

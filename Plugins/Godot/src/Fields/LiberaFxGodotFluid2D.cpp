@@ -51,7 +51,6 @@ void fragment() {
 
 struct FluidState final {
     Fluid2DProgram program;
-    Fluid2DPlan plan{};
     FluidResources resources;
     Ref<Texture2DRD> texture;
     Ref<Texture2DRD> fieldTexture;
@@ -191,12 +190,9 @@ struct PackageFluid2DRenderer::Impl {
             return error(detail, String::utf8(refusal.c_str()), Result::InsufficientWork);
         auto state = std::make_unique<FluidState>();
         state->program = program;
-        if (!liberafx::gpu::makeFluid2DPlan(program.settings, state->plan)) {
-            return error(detail, "Invalid Fluid2D settings or dispatch plan", Result::InvalidArgument);
-        }
         auto map = RID{};
         if (const auto uploaded = mapOf(program, map, detail); uploaded != Result::Ok) return uploaded;
-        const auto result = bridge->allocate(program.settings, state->plan, state->resources, detail, map);
+        const auto result = bridge->allocate(program.settings, state->resources, detail, map);
         if (result == kLbFluid2DDroppedByPool) {
             if (!reportedDrop) {
                 UtilityFunctions::push_warning("LIBERA FX: a Fluid 2D domain was dropped: ", detail,
@@ -635,15 +631,11 @@ auto PackageFluid2DRenderer::advance(SpawnableHost& host, double elapsed, double
         }
         const auto localTime = std::max(0.0, elapsed - state->program.startTime);
         const auto localDelta = std::min(delta, localTime);
-        Fluid2DFrame frame{};
-        if (!liberafx::gpu::makeFluid2DFrame(state->program.settings, localDelta, frame)) {
-            return error(detail, "Godot rejected a Fluid2D frame delta", Result::InvalidArgument);
-        }
-        if (frame.substeps == 0) {
+        if (localDelta <= 0) {
             continue;
         }
         if (state->program.settings.pushedBy < 0 && !state->resources.fluidField) {
-            impl_->bridge->dispatch(state->resources, state->program.settings, state->plan, frame);
+            impl_->bridge->step(state->resources, state->program.settings, localDelta);
             continue;
         }
         // Pushed by (docs/design/fluid-fields.md section 6): this scope's World Fields as of this frame's advance,
@@ -660,15 +652,6 @@ auto PackageFluid2DRenderer::advance(SpawnableHost& host, double elapsed, double
         const auto fields = state->program.settings.pushedBy >= 0 ? host.worldFieldGpuData(scope, words, wordCount)
             : Result::InvalidHandle;
         if (fields == Result::Ok && wordCount != 0) {
-            // #191: the buffer starts at the first frame's size and grows; no frame is dropped.
-            if (wordCount > std::numeric_limits<std::uint32_t>::max()) {
-                return error(detail, "The World Fields of a fluid exceed Godot's buffer limit", Result::InsufficientWork);
-            }
-            const auto reserved = impl_->bridge->reserveWorldFields(state->resources, state->plan,
-                static_cast<std::uint32_t>(liberafx::world_field_pack::blockWords(words, wordCount)), detail);
-            if (reserved != Result::Ok) {
-                return reserved;
-            }
             if (bytes.resize(static_cast<std::int64_t>(wordCount * 4)) != OK) {
                 return error(detail, "Could not stage the Fluid2D World Fields", Result::InsufficientWork);
             }
@@ -681,7 +664,7 @@ auto PackageFluid2DRenderer::advance(SpawnableHost& host, double elapsed, double
         if (state->resources.fluidField) {
             state->resources.fluidField->frame.store(state->resources.frame);
         }
-        impl_->bridge->dispatch(state->resources, state->program.settings, state->plan, frame, bytes, columns);
+        impl_->bridge->step(state->resources, state->program.settings, localDelta, bytes, columns);
     }
     synchronizePresentation();
     return Result::Ok;
@@ -775,7 +758,7 @@ auto PackageFluid2DRenderer::fluidFieldSources() const -> std::vector<gpu_detail
 void PackageFluid2DRenderer::testFluidTimes(Array& out) const
 {
     if (auto* server = RenderingServer::get_singleton()) server->force_sync();
-    for (const auto& state : impl_->active) out.append(*state->resources.simulationTime);
+    for (const auto& state : impl_->active) out.append(state->resources.simulation->work.time);
 }
 
 void PackageFluid2DRenderer::testFluidFields(Array& out) const
@@ -820,7 +803,7 @@ auto PackageFluid2DRenderer::testReadFields(Dictionary& fields, String& detail) 
         static_cast<std::int64_t>(state.program.settings.pressureIterations);
     // #191: the newest frame's World Field words and the buffer holding them (none without pushing Fields).
     fields["world_field_words"] = static_cast<std::int64_t>(state.resources.worldFieldWords);
-    fields["world_field_capacity"] = static_cast<std::int64_t>(state.resources.worldFieldCapacity);
+    fields["world_field_capacity"] = static_cast<std::int64_t>(state.resources.simulation->worldFields.capacity);
     for (auto index = std::size_t{}; index < kLbFieldCount; ++index) {
         auto values = PackedFloat32Array{};
         const auto floatCount = rawFields[index].size() / static_cast<std::int64_t>(sizeof(float));
@@ -864,20 +847,7 @@ auto PackageFluid2DRenderer::testSetPressureIterations(std::uint32_t iterations,
         return error(detail, "Fluid2D test pressure iteration count is invalid",
             Result::InvalidArgument);
     }
-    auto& state = *impl_->active.front();
-    auto settings = state.program.settings;
-    settings.pressureIterations = iterations;
-    auto plan = Fluid2DPlan{};
-    if (!liberafx::gpu::makeFluid2DPlan(settings, plan)) {
-        return error(detail, "Could not create the Fluid2D test pressure plan",
-            Result::InvalidArgument);
-    }
-    const auto result = impl_->bridge->testRebuildUniformSets(state.resources, plan, detail);
-    if (result != Result::Ok) {
-        return result;
-    }
-    state.program.settings = settings;
-    state.plan = plan;
+    impl_->active.front()->program.settings.pressureIterations = iterations;
     return Result::Ok;
 }
 

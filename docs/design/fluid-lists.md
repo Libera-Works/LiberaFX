@@ -1,6 +1,6 @@
 # Fluids as lists of GPU work (#574, step 4)
 
-Status: 2026-12-28. Requests 1 to 6 are built: Core makes the lists of a Fluid 3D and of a Fluid 2D (`LbGpuWorkFluids.h`), Unreal and Unity (`GpuWork.h`, `LiberaGpuWorkFluid3D`, `LiberaGpuWorkFluid2D`) step both from them, Godot its Fluid 3D. This continues [shared-plugin-code.md](shared-plugin-code.md) §2.1 and §4; the list and its executors are those of the sort (`LbGpuWork.h`, `GpuWork.h`).
+Status: 2026-12-28. Requests 1 to 7 are built: Core makes the lists of a Fluid 3D and of a Fluid 2D (`LbGpuWorkFluids.h`), and Unreal, Unity (`GpuWork.h`, `LiberaGpuWorkFluid3D`, `LiberaGpuWorkFluid2D`) and Godot step both from them. This continues [shared-plugin-code.md](shared-plugin-code.md) §2.1 and §4; the list and its executors are those of the sort (`LbGpuWork.h`, `GpuWork.h`).
 
 ## 1. What each plugin writes today
 

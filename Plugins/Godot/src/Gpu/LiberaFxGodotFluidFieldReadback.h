@@ -85,30 +85,6 @@ struct FluidWorldFields {
 auto queueFluidFieldReadback(godot::RenderingDevice& device, const std::shared_ptr<FluidFieldReadbackState>& state,
     const godot::RID& grid, int slot) -> bool;
 
-// Render thread, once per frame after the steps: the grids that somebody reads. forCpu and forGpu dispatch the fluid's
-// FieldGrid and FieldGridGpu for a grid and say whether they could; both write `cells`, so the CPU's download is queued
-// before the GPU's grid is written over it. Returns the readers (kLbFluidReadBy...) whose grid is on its way.
-template <typename ForCpu, typename ForGpu>
-auto reduceFluidField(godot::RenderingDevice& device, const std::shared_ptr<FluidFieldReadbackState>& state, const godot::RID& cells,
-    const std::array<double, 16>& domainToEffect, ForCpu forCpu, ForGpu forGpu) -> std::uint32_t
-{
-    auto served = 0u;
-    if (const auto slot = state->copies.begin(state->readers.load(), domainToEffect); slot >= 0)
-    {
-        if (forCpu(state->config.grid))
-        {
-            if (queueFluidFieldReadback(device, state, cells, slot)) served |= liberafx::gpu::kLbFluidReadByCpu;
-        }
-        else state->copies.abandon(slot);
-    }
-    if ((state->readers.load() & liberafx::gpu::kLbFluidReadByGpu) != 0 && forGpu(state->config.gpuGrid))
-    {
-        fluidGridMade(*state, cells, domainToEffect);
-        served |= liberafx::gpu::kLbFluidReadByGpu;
-    }
-    return served;
-}
-
 // Column-major domain -> effect (as the fluids pass it to their kernels) to row-major.
 template <typename T>
 auto rowMajor(const std::array<T, 16>& columns) -> std::array<double, 16>

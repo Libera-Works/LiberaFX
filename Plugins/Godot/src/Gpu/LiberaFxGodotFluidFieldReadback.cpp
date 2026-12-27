@@ -148,7 +148,7 @@ auto queueFluidFieldReadback(RenderingDevice& device, const std::shared_ptr<Flui
     const auto valid = state && slot >= 0 && slot < static_cast<int>(liberafx::gpu::kLbFluidReadbackSlots);
     const auto queued = valid && grid.is_valid() && device.buffer_get_data_async(grid,
         Callable(memnew(FluidFieldCallable(state, slot))), 0, state->config.grid.cellCount() * 16u) == OK;
-    if (!queued && valid) state->copies.abandon(slot);
+    if (!queued && valid) state->copies.arrived(slot, nullptr, 0); // lost: a Flow Map is made again
     return queued;
 }
 

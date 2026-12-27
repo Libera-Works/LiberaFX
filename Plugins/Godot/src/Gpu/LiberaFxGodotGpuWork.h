@@ -59,6 +59,7 @@ auto gpuParticleModule() -> const GpuWorkModule&;
 auto fluid3DModule() -> const GpuWorkModule&;
 auto fluid3DSurfaceEventsModule() -> const GpuWorkModule&;
 auto fluid3DTextureModule() -> const GpuWorkModule&;
+auto fluidModule() -> const GpuWorkModule&;
 
 // The compute programs of one module, shared by every player and owned by sharedCompute: never free them here.
 struct GpuWorkPrograms {
@@ -82,7 +83,8 @@ public:
     // Constants that are too many for push constants; number: which of the different ones in the list. Uploaded when they changed. Not inside a
     // compute list.
     auto constants(godot::RenderingDevice& device, std::uint32_t module, std::uint32_t number, const std::uint8_t* values, std::uint32_t bytes) -> godot::RID;
-    // The set of a kernel; parameters: its uniform buffer, if it has one. A buffer that is not valid is one the kernel does not read; Godot wants one all the same.
+    // The set of a kernel; parameters: its uniform buffer, if it has one. A buffer or texture that is not valid is one the kernel does not read;
+    // Godot wants one all the same.
     auto uniforms(godot::RenderingDevice& device, const godot::RID& shader, std::vector<godot::RID>& buffers, const godot::RID& parameters = {},
         const GpuWorkSlot* slots = nullptr) -> godot::RID;
     auto bytes() const -> std::uint64_t; // of the buffers it made
@@ -113,6 +115,7 @@ private:
     };
     std::vector<Buffer> kept;
     std::vector<Constants> uniformBuffers;
+    godot::RID noTexture, noImage; // for bindings that a kernel does not read
     std::vector<Set> sets;
 };
 

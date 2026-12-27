@@ -159,7 +159,8 @@
       "profile": "compute",
       "path": "src/Fields/LiberaFluid2DShaderSource.h",
       "sources": [
-        "src/Fields/LiberaFluid2DShaderSource.cpp"
+        "src/Fields/LiberaFluid2DShaderSource.cpp",
+        "src/Gpu/Modules/LiberaFluid2DModule.generated.cpp"
       ],
       "bindings": [
         {
