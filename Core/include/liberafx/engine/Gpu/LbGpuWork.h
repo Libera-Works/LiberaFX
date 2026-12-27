@@ -17,12 +17,15 @@
 
 namespace liberafx::draw { struct MaterialParameterPass; } // Renderer/LbDrawDescription.h
 
+struct LiberaTopologyComputeFrame;
+
 namespace liberafx::gpu_work {
 
 // The shader modules (Core/Shared/Shaders) whose kernels a list may name.
 enum class Module : std::uint32_t { ParticleSort = 0, InstanceParameters = 1, SpriteInstances = 2, ModelInstances = 3, RenderGraph = 4, RenderGraphBatch = 5,
     PointSetParticles = 6, PointSetTopology = 7, PointSetInstall = 8,
-    DrawBox = 9, StripBox = 10, Constraint = 11, FieldReduce = 12, FieldGather = 13 };
+    DrawBox = 9, StripBox = 10, Constraint = 11, FieldReduce = 12, FieldGather = 13,
+    Topology = 14, TopologyCustom = 15, TopologyInterpolate = 16 };
 
 // The dispatches of one stage and step never read what another of them writes, so an executor may record those of several systems together (#336).
 // None: work that is never shared.
@@ -276,5 +279,57 @@ LIBERA_RUNTIME_CORE_API void addFieldReduce(Builder& builder, const FieldReduceI
 // Particle Field: returns the grid, a new buffer.
 LIBERA_RUNTIME_CORE_API auto addFieldGather(Builder& builder, const FieldGatherInput& input, std::uint32_t particles, std::uint32_t customData)
     -> std::uint32_t;
+
+// ---- The strips between particles (#82, #277, #409; GpuTopology.lsl, GpuTopologyCustom.lsl, GpuTopologyInterpolate.lsl) ----
+
+inline constexpr std::uint32_t kLbTopologyInputs = 32;
+
+// All: a step of an effect without a fixed step. With one, Step after each step (which particles join) and Frame once per drawn frame
+// (points and arguments, from the drawn particles).
+enum class TopologyStage : std::uint32_t { All = 0, Step = 1, Frame = 2 };
+
+struct CustomTopologyInput { // rule 7
+    const std::uint8_t* packet = nullptr; // the rule graph's program
+    std::uint32_t packetSize = 0, outputStride = 0, linkTo = 0, width = 0, color = 0, wrap = 0;
+    std::uint32_t inputCount = 0;         // at most kLbTopologyInputs of them count
+    const float* inputs = nullptr;        // four each
+};
+// The settings of gpu::TopologyDraw with the values of this step.
+struct TopologyInput {
+    std::uint32_t structSize = sizeof(TopologyInput);
+    TopologyStage stage = TopologyStage::All;
+    std::uint32_t capacity = 0;      // particles; 0: nothing runs
+    std::uint32_t builtCapacity = 0; // gpu::TopologyDraw::builtCapacity
+    std::uint32_t reset = 0;         // 1: History and Meta are new
+    std::uint32_t rule = 0, metric = 0, falloff = 0, aggregate = 0, passes = 0, includeSelf = 0, links = 0;
+    std::uint32_t trailPoints = 0, maxNeighbors = 0, subdivisions = 1, curve = 0, crossRibbon = 0, loop = 0, valueRows = 0, uvMode = 0;
+    float time = 0, maxAge = 0, minDistance = 0, maxSegment = 0, maxLength = 0, tailWidth = 0, tailAlpha = 0, width = 0;
+    float radius = 0, maxDistance = 0, blendWeight = 0, filterLength = 0;
+    float uv[4] = {}, tint[4] = {}, center[3] = {};
+    float pointRows[3][4] = {};      // simulation space to effect world (#92)
+    CustomTopologyInput custom;
+};
+// How many elements the buffers have; 0: the topology has no such buffer. Points and history: float4. Meta: uint4. The rest: words.
+struct TopologySizes {
+    std::uint32_t history = 0, meta = 0, points = 0, segments = 0, counters = 0;
+    std::uint32_t drawnPoints = 0, drawnSegments = 0, drawnCounters = 0, starts = 0; // subdivisions > 1: what is drawn, made of the ones above
+    std::uint32_t ranks = 0, outputs = 0;                                            // rule 7: zeros before a step, kept for its frames
+};
+// External buffers. Before a step the counters are all zero; before a frame only the first two.
+struct TopologyBuffers {
+    std::uint32_t particles = 0, drawn = 0; // drawn: the particles that the points show
+    std::uint32_t pointRows = 0;            // the three rows, the surface's row (#479) and the surface
+    std::uint32_t history = 0, meta = 0, points = 0, segments = 0, counters = 0;
+    std::uint32_t drawnPoints = kLbUnbound, drawnSegments = kLbUnbound, drawnCounters = kLbUnbound, starts = kLbUnbound;
+    std::uint32_t ranks = kLbUnbound, outputs = kLbUnbound;
+};
+
+LIBERA_RUNTIME_CORE_API auto topologySizes(const TopologyInput& input) noexcept -> TopologySizes;
+// The registers a particle that the rule graph needs; 0: no rule graph, or one that needs too much memory and does not run.
+LIBERA_RUNTIME_CORE_API auto customTopologyRegisters(const TopologyInput& input) noexcept -> std::uint32_t;
+// The draw arguments are then in words 4 to 7 of the counters that are drawn.
+LIBERA_RUNTIME_CORE_API void addTopology(Builder& builder, const TopologyInput& input, const TopologyBuffers& buffers);
+// The same kernels for a CPU ribbon (#88), as its frame lists them.
+LIBERA_RUNTIME_CORE_API void addTopologyFrame(Builder& builder, const LiberaTopologyComputeFrame& frame, const TopologyBuffers& buffers);
 
 } // namespace liberafx::gpu_work

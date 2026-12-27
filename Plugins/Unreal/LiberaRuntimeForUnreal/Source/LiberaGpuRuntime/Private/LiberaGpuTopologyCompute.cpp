@@ -1,6 +1,6 @@
 // #88: a CPU particle topology frame on the GPU topology kernels (docs/design/topology-backend.md).
 #include "Gpu/LiberaGpuTopologyCompute.h"
-#include "LiberaGpuTopology.h"
+#include "LiberaGpuWork.h"
 #include "RenderGraphUtils.h"
 #include "RHIGPUReadback.h"
 
@@ -77,7 +77,6 @@ LiberaResult FLiberaGpuTopologyCompute::Run(const LiberaTopologyComputeFrame& Fr
     state->bOk = false;
     ENQUEUE_RENDER_COMMAND(LiberaGpuTopologyCompute)([state, copy](FRHICommandListImmediate& commandList)
     {
-        const auto& k = copy->Constants;
         FRDGBuilder graph(commandList);
         const auto persistent = [&](TRefCountPtr<FRDGPooledBuffer>& stored, uint32 count, const TCHAR* name)
         {
@@ -102,60 +101,16 @@ LiberaResult FLiberaGpuTopologyCompute::Run(const LiberaTopologyComputeFrame& Fr
         AddClearUAVPass(graph, graph.CreateUAV(counters), 0u);
         auto pointRows = CreateStructuredBuffer(graph, TEXT("LiberaGpu.TopologyComputePointRows"), sizeof(FVector4f), 3,
             copy->PointRows, sizeof(copy->PointRows));
-        auto shaderMap = GetGlobalShaderMap(GMaxRHIFeatureLevel);
-        const auto groups = FIntVector(FMath::Max(1, FMath::DivideAndRoundUp(int32(k.capacity), int32(LIBERA_TOPOLOGY_COMPUTE_THREADS))), 1, 1);
-        for (const auto& dispatch : copy->Dispatches)
-        {
-            for (uint32 repeat = 0; repeat < dispatch.repeat; ++repeat)
-            {
-                auto* parameters = graph.AllocParameters<FLiberaGpuTopologyBuildParameters>();
-                parameters->LiberaGpuTopologyParticles = graph.CreateSRV(particles);
-                parameters->LiberaGpuTopologyDrawn = graph.CreateSRV(particles); // #277: the points show the same particles
-                parameters->LiberaGpuTopologyPointRows = graph.CreateSRV(pointRows);
-                parameters->LiberaGpuTopologyHistory = graph.CreateUAV(history);
-                parameters->LiberaGpuTopologyMeta = graph.CreateUAV(meta);
-                parameters->LiberaGpuTopologyPoints = graph.CreateUAV(points);
-                parameters->LiberaGpuTopologySegments = graph.CreateUAV(segments);
-                parameters->LiberaGpuTopologyCounters = graph.CreateUAV(counters);
-                parameters->LiberaGpuTopologyCapacity = k.capacity;
-                parameters->LiberaGpuTopologyRule = dispatch.rule;
-                parameters->LiberaGpuTopologyTrailPoints = k.trailPoints;
-                parameters->LiberaGpuTopologyPointCapacity = k.pointCapacity;
-                parameters->LiberaGpuTopologySegmentCapacity = k.segmentCapacity;
-                parameters->LiberaGpuTopologyPlanes = k.planes;
-                parameters->LiberaGpuTopologyUvMode = k.uvMode;
-                parameters->LiberaGpuTopologyReset = k.reset;
-                parameters->LiberaGpuTopologyTime = k.time;
-                parameters->LiberaGpuTopologyMaxAge = k.maxAge;
-                parameters->LiberaGpuTopologyMinDistance = k.minDistance;
-                parameters->LiberaGpuTopologyMaxSegment = k.maxSegment;
-                parameters->LiberaGpuTopologyTailWidth = k.tailWidth;
-                parameters->LiberaGpuTopologyTailAlpha = k.tailAlpha;
-                parameters->LiberaGpuTopologyWidthScale = k.widthScale;
-                parameters->LiberaGpuTopologyUv = FVector4f(k.uv[0], k.uv[1], k.uv[2], k.uv[3]);
-                parameters->LiberaGpuTopologyTint = FVector4f(k.tint[0], k.tint[1], k.tint[2], k.tint[3]);
-                parameters->LiberaGpuTopologyCenter = FVector4f(k.center[0], k.center[1], k.center[2], k.center[3]);
-                parameters->LiberaGpuTopologyNeighbors = FVector4f(k.neighbors[0], k.neighbors[1], k.neighbors[2], k.neighbors[3]);
-                switch (dispatch.kernel)
-                {
-                case LIBERA_TOPOLOGY_KERNEL_TRAIL:
-                    FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LiberaTopologyCompute.Trail"), TShaderMapRef<FLiberaGpuTopologyTrailCS>(shaderMap), parameters, groups);
-                    break;
-                case LIBERA_TOPOLOGY_KERNEL_NEIGHBORS:
-                    FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LiberaTopologyCompute.Neighbors"), TShaderMapRef<FLiberaGpuTopologyNeighborsCS>(shaderMap), parameters, groups);
-                    break;
-                case LIBERA_TOPOLOGY_KERNEL_SEED:
-                    FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LiberaTopologyCompute.Seed"), TShaderMapRef<FLiberaGpuTopologySeedCS>(shaderMap), parameters, groups);
-                    break;
-                case LIBERA_TOPOLOGY_KERNEL_RELAX:
-                    FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LiberaTopologyCompute.Relax"), TShaderMapRef<FLiberaGpuTopologyRelaxCS>(shaderMap), parameters, groups);
-                    break;
-                default:
-                    FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LiberaTopologyCompute.Build"), TShaderMapRef<FLiberaGpuTopologyBuildCS>(shaderMap), parameters, groups);
-                    break;
-                }
-            }
-        }
+        auto frame = LiberaTopologyComputeFrame{};
+        frame.constants = copy->Constants;
+        frame.dispatches = copy->Dispatches.GetData();
+        frame.dispatchCount = uint32(copy->Dispatches.Num());
+        static auto builder = liberafx::gpu_work::Builder{}; // render thread; keeps its memory
+        builder.reset();
+        // #277: the points show the same particles.
+        liberafx::gpu_work::addTopologyFrame(builder, frame, {0, 0, 1, 2, 3, 4, 5, 6});
+        AddLiberaGpuWork(graph, builder.view(), {{particles, nullptr}, {pointRows, nullptr}, {history, nullptr}, {meta, nullptr}, {points, nullptr},
+            {segments, nullptr}, {counters, nullptr}}, nullptr, TEXT("LiberaTopologyCompute"));
         FRHIGPUBufferReadback counterReadback(TEXT("LiberaGpu.TopologyComputeCounters"));
         FRHIGPUBufferReadback pointReadback(TEXT("LiberaGpu.TopologyComputePointsReadback"));
         AddEnqueueCopyPass(graph, &counterReadback, counters, 4);

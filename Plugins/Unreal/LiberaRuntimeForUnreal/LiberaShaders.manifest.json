@@ -2127,6 +2127,9 @@
       "moduleVersion": 3,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuTopologyCustom.usf",
+      "sources": [
+        "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuTopologyCustomModule.generated.cpp"
+      ],
       "bindings": [
         {
           "name": "Particles",
@@ -2338,6 +2341,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuTopologyInterpolate.usf",
+      "sources": [
+        "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuTopologyInterpolateModule.generated.cpp"
+      ],
       "bindings": [
         {
           "name": "BuiltPoints",
@@ -2572,6 +2578,9 @@
       "moduleVersion": 3,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuTopologyBuild.usf",
+      "sources": [
+        "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuTopologyModule.generated.cpp"
+      ],
       "bindings": [
         {
           "name": "Particles",

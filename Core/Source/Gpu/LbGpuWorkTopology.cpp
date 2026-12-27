@@ -1,0 +1,196 @@
+// The strips between GPU particles as work lists (#82, #277, #409, #574; GpuTopology.lsl, GpuTopologyCustom.lsl, GpuTopologyInterpolate.lsl).
+#include "LbGpuWorkBuild.h"
+#include "liberafx/renderer/Ribbon.h"
+
+namespace liberafx::gpu_work {
+namespace gpu_work_detail {
+
+enum TopologyKernel : std::uint32_t { TrailKernel, NeighborsKernel, SeedKernel, RelaxKernel, BuildKernel, ArgsKernel };
+static_assert(TrailKernel == std::uint32_t{LIBERA_TOPOLOGY_KERNEL_TRAIL} && NeighborsKernel == std::uint32_t{LIBERA_TOPOLOGY_KERNEL_NEIGHBORS} &&
+    SeedKernel == std::uint32_t{LIBERA_TOPOLOGY_KERNEL_SEED} && RelaxKernel == std::uint32_t{LIBERA_TOPOLOGY_KERNEL_RELAX} &&
+    BuildKernel == std::uint32_t{LIBERA_TOPOLOGY_KERNEL_BUILD});
+
+// GpuTopology.shader.json has the constants of a CPU ribbon's frame.
+using TopologyConstants = LiberaTopologyComputeConstants;
+static_assert(sizeof(TopologyConstants) == 128 && offsetof(TopologyConstants, uv) == 64);
+
+struct CustomTopologyConstants {
+    std::uint32_t capacity, pointCapacity, segmentCapacity, outputStride;
+    std::uint32_t layout[4];
+    std::uint32_t uvMode, inputCount;
+    float widthScale, filterLength;
+    float time, padding[3];
+    float uv[4], tint[4];
+    float inputs[kLbTopologyInputs][4];
+    float pointRows[3][4];
+};
+static_assert(offsetof(CustomTopologyConstants, uv) == 64 && offsetof(CustomTopologyConstants, inputs) == 96);
+
+struct InterpolateConstants {
+    std::uint32_t builtCapacity, pointCapacity, pieces, curve, planes, valueRows;
+    float filterLength;
+    std::uint32_t padding;
+};
+static_assert(sizeof(InterpolateConstants) == 32);
+
+enum : std::uint32_t { TrailRule = 1, SpatialRule = 3, ShortestPathRule = 4, PropagationRule = 5, CustomRule = 7 };
+
+// The Rule constant: rule, metric, falloff, aggregate, include self, identify, passes and this relax pass.
+auto packedRule(const TopologyInput& input, std::uint32_t pass) noexcept -> std::uint32_t
+{
+    return input.rule | input.metric << 8 | input.falloff << 10 | input.aggregate << 12 | (input.includeSelf ? 1u : 0u) << 14 |
+        (input.links ? 1u : 0u) << 15 | (input.passes & 255u) << 16 | (pass & 255u) << 24;
+}
+
+auto neighbourRule(std::uint32_t rule) noexcept -> bool { return rule >= SpatialRule && rule <= PropagationRule; }
+
+auto planesOf(const TopologyInput& input) noexcept -> std::uint32_t { return input.crossRibbon ? 2u : 1u; }
+
+void addCustom(Builder& builder, const TopologyInput& input, const TopologyBuffers& buffers)
+{
+    constexpr auto module = Module::TopologyCustom;
+    const auto registers = customTopologyRegisters(input);
+    const auto step = input.stage != TopologyStage::Frame;
+    if (registers == 0 || buffers.ranks == kLbUnbound || buffers.outputs == kLbUnbound) return;
+    const auto& custom = input.custom;
+    auto constants = CustomTopologyConstants{input.capacity, input.builtCapacity, input.builtCapacity, custom.outputStride,
+        // bit 0 wrap, bit 1 identify (#193: lane y of each point's third vector = its source slot), bits 2-3 the value rows (#341)
+        {custom.linkTo, custom.width, custom.color, (custom.wrap ? 1u : 0u) | (input.links ? 2u : 0u) | input.valueRows << 2},
+        input.uvMode, std::min(custom.inputCount, kLbTopologyInputs), input.width, input.filterLength, input.time, {}, {}, {}, {}, {}};
+    std::memcpy(constants.uv, input.uv, sizeof constants.uv);
+    std::memcpy(constants.tint, input.tint, sizeof constants.tint);
+    std::memcpy(constants.pointRows, input.pointRows, sizeof constants.pointRows);
+    if (constants.inputCount) std::memcpy(constants.inputs, custom.inputs, constants.inputCount * sizeof constants.inputs[0]);
+    const auto particles = given(builder, buffers.particles, module, 0), program = made(builder, 16, custom.packetSize / 16, module, 1);
+    builder.resources[program].dataOffset = append(builder.data, custom.packet, custom.packetSize);
+    builder.resources[program].dataSize = custom.packetSize;
+    // Build reads no registers: a frame binds none.
+    const auto values = step ? made(builder, 4, input.capacity * registers, module, 2) : kLbUnbound;
+    const auto ranks = given(builder, buffers.ranks, module, 3), outputs = given(builder, buffers.outputs, module, 4);
+    const auto points = given(builder, buffers.points, module, 5), segments = given(builder, buffers.segments, module, 6);
+    const auto counters = given(builder, buffers.counters, module, 7), drawn = given(builder, buffers.drawn, module, 8);
+    const auto bound = bind(builder, {particles, program, values, ranks, outputs, points, segments, counters, drawn});
+    const auto data = append(builder.data, &constants, sizeof constants);
+    const auto pass = [&](std::uint32_t kernel) {
+        addDispatch(builder, module, kernel, Stage::None, kernel, bound, data, sizeof constants, groupsFor(input.capacity));
+    };
+    if (step)
+    {
+        pass(0); // Rank
+        pass(1); // Evaluate
+    }
+    if (input.stage != TopologyStage::Step) pass(2); // Build
+}
+
+void addInterpolate(Builder& builder, const TopologyInput& input, const TopologyBuffers& buffers)
+{
+    constexpr auto module = Module::TopologyInterpolate;
+    const auto constants = InterpolateConstants{input.builtCapacity, input.builtCapacity * input.subdivisions, input.subdivisions, input.curve,
+        planesOf(input), input.valueRows, input.filterLength, 0};
+    const auto builtPoints = given(builder, buffers.points, module, 0), builtSegments = given(builder, buffers.segments, module, 1);
+    const auto builtCounters = given(builder, buffers.counters, module, 2), points = given(builder, buffers.drawnPoints, module, 3);
+    const auto segments = given(builder, buffers.drawnSegments, module, 4), counters = given(builder, buffers.drawnCounters, module, 5);
+    const auto bound = bind(builder, {builtPoints, builtSegments, builtCounters, points, segments, counters, given(builder, buffers.starts, module, 6)});
+    const auto data = append(builder.data, &constants, sizeof constants);
+    for (auto kernel = 0u; kernel < 4; ++kernel) // Begin, Place, Fill, Sides
+        addDispatch(builder, module, kernel, Stage::None, kernel, bound, data, sizeof constants, kernel ? groupsFor(input.builtCapacity) : 1);
+}
+
+// The passes of GpuTopology.lsl: they share their bindings, and differ in the kernel and the Rule constant.
+struct TopologyPasses {
+    static constexpr auto module = Module::Topology;
+    Builder& builder;
+    TopologyConstants constants;
+    std::uint32_t bound, step = 0;
+
+    TopologyPasses(Builder& to, const TopologyConstants& values, const TopologyBuffers& buffers) : builder(to), constants(values)
+    {
+        const std::uint32_t externals[8] = {buffers.particles, buffers.history, buffers.meta, buffers.points, buffers.segments, buffers.counters,
+            buffers.pointRows, buffers.drawn};
+        std::uint32_t slots[8];
+        for (auto slot = 0u; slot < 8; ++slot) slots[slot] = given(builder, externals[slot], module, slot);
+        bound = static_cast<std::uint32_t>(builder.bindings.size());
+        builder.bindings.insert(builder.bindings.end(), slots, slots + 8);
+    }
+
+    void add(std::uint32_t kernel, std::uint32_t rule)
+    {
+        constants.rule = rule;
+        addDispatch(builder, module, kernel, Stage::None, step++, bound, append(builder.data, &constants, sizeof constants), sizeof constants,
+            kernel == ArgsKernel ? 1 : groupsFor(constants.capacity));
+    }
+};
+
+} // namespace gpu_work_detail
+
+using namespace gpu_work_detail;
+
+auto topologySizes(const TopologyInput& input) noexcept -> TopologySizes
+{
+    const auto trail = input.rule == TrailRule, neighbours = neighbourRule(input.rule);
+    const auto vectors = 3 + input.valueRows;
+    auto sizes = TopologySizes{};
+    // Trail: 3 vectors for each of a slot's points, then their value rows (#341). Neighbour rules: 16 vectors of slots and 2 colours.
+    sizes.history = trail ? input.capacity * input.trailPoints * vectors : neighbours ? input.capacity * 18 : 1;
+    sizes.meta = trail || neighbours ? input.capacity : 1;
+    sizes.points = input.builtCapacity * vectors;
+    sizes.segments = input.builtCapacity;
+    // Shortest Path has the distance that each slot reached behind the 16 shared ones.
+    sizes.counters = neighbours ? 16 + input.capacity : 8;
+    if (input.subdivisions > 1)
+    {
+        sizes.drawnPoints = sizes.points * input.subdivisions;
+        sizes.drawnSegments = sizes.segments * input.subdivisions;
+        sizes.drawnCounters = 8;
+        sizes.starts = input.builtCapacity;
+    }
+    if (customTopologyRegisters(input))
+    {
+        sizes.ranks = 2 * input.capacity + 1;
+        sizes.outputs = input.capacity * input.custom.outputStride;
+    }
+    return sizes;
+}
+
+auto customTopologyRegisters(const TopologyInput& input) noexcept -> std::uint32_t
+{
+    if (input.rule != CustomRule || input.custom.packetSize < 64) return 0;
+    auto registers = std::uint32_t{};
+    std::memcpy(&registers, input.custom.packet + 16, sizeof registers);
+    constexpr auto kLbMostBytes = std::uint64_t{1024} * 1024 * 1024;
+    return std::uint64_t{input.capacity} * registers * 4 > kLbMostBytes ? 0 : registers;
+}
+
+void addTopology(Builder& builder, const TopologyInput& input, const TopologyBuffers& buffers)
+{
+    if (input.capacity == 0) return;
+    const auto trail = input.rule == TrailRule, neighbours = neighbourRule(input.rule);
+    const auto step = input.stage != TopologyStage::Frame;
+    auto constants = TopologyConstants{input.capacity, 0, trail ? input.trailPoints : neighbours ? input.maxNeighbors : 1, input.builtCapacity,
+        input.builtCapacity, planesOf(input) | (input.loop ? 256u : 0u) | input.valueRows << 9, input.uvMode, input.reset, input.time, input.maxAge,
+        input.minDistance, input.maxSegment, input.tailWidth, input.tailAlpha, input.width, 0, {}, {},
+        {input.center[0], input.center[1], input.center[2], input.maxLength}, {input.radius, input.maxDistance, input.blendWeight, input.filterLength}};
+    std::memcpy(constants.uv, input.uv, sizeof constants.uv);
+    std::memcpy(constants.tint, input.tint, sizeof constants.tint);
+    if (input.rule == CustomRule) addCustom(builder, input, buffers);
+    auto passes = TopologyPasses(builder, constants, buffers);
+    const auto rule = packedRule(input, 0);
+    if (step && trail) passes.add(TrailKernel, rule);
+    if (step && neighbours) passes.add(NeighborsKernel, rule);
+    if (step && input.rule == ShortestPathRule) passes.add(SeedKernel, rule);
+    if (step && (input.rule == ShortestPathRule || input.rule == PropagationRule))
+        for (auto pass = 0u; pass < input.passes; ++pass) passes.add(RelaxKernel, packedRule(input, pass));
+    if (input.stage == TopologyStage::Step) return; // the frame builds and draws
+    if (input.rule != CustomRule) passes.add(BuildKernel, rule);
+    if (input.subdivisions > 1) addInterpolate(builder, input, buffers);
+    else passes.add(ArgsKernel, rule);
+}
+
+void addTopologyFrame(Builder& builder, const LiberaTopologyComputeFrame& frame, const TopologyBuffers& buffers)
+{
+    auto passes = TopologyPasses(builder, frame.constants, buffers);
+    for (auto index = 0u; index < frame.dispatchCount; ++index)
+        for (auto repeat = 0u; repeat < frame.dispatches[index].repeat; ++repeat) passes.add(frame.dispatches[index].kernel, frame.dispatches[index].rule);
+}
+
+} // namespace liberafx::gpu_work

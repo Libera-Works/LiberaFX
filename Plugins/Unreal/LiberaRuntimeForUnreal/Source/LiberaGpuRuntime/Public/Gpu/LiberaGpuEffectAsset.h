@@ -379,9 +379,6 @@ struct FLiberaGpuTopologyDraw
     // #181: the triangles' vertex capacity of a surface (TopologyDraw::surfaceVertices).
     UPROPERTY() uint32 SurfaceVertices = 0;
     uint32 Planes() const { return bCrossRibbon ? 2u : 1u; }
-    // The Build / Args Planes constant: bit 8 the Loop (#186, GpuTopology.lsl), bits 9-10 the value rows (#341).
-    uint32 BuildPlanes() const { return Planes() | (bLoop ? 256u : 0u) | ValueRows << 9; }
-    bool Neighbours() const { return Rule >= 3 && Rule <= 5; }
     bool Custom() const { return Rule == 7; }
     // Worst-case built points: a trail's history plus its head, two per radial line or path link,
     // two per neighbour pair (at most capacity x neighbours), one per chain point; a Loop (#186) adds a seam point per
@@ -395,12 +392,6 @@ struct FLiberaGpuTopologyDraw
     uint32 PointCapacity(int32 capacity) const { return BuiltCapacity(capacity) * Subdivisions; }
     // The CurvePieces constant of the draw and of the Render Graph: only Catmull-Rom swings (TopologyDraw::curvePieces).
     uint32 CurvePieces() const { return Curve == 0 ? Subdivisions : 1u; }
-    // The shader's Rule constant: rule, metric, falloff, aggregate, include self, passes and this relax pass (GpuTopology.lsl).
-    uint32 PackedRule(uint32 pass) const
-    {
-        return Rule | Metric << 8 | Falloff << 10 | Aggregate << 12 | (bIncludeSelf ? 1u : 0u) << 14 | (Links != 0 ? 1u : 0u) << 15 |
-            (Passes & 255u) << 16 | (pass & 255u) << 24;
-    }
 };
 
 UCLASS(BlueprintType)

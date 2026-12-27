@@ -41,7 +41,8 @@
   "profiles": {
     "compute": {
       "outputs": {
-        "unreal": { "path": "Shaders/Private/LiberaGpuTopologyInterpolate.usf" },
+        "unreal": { "path": "Shaders/Private/LiberaGpuTopologyInterpolate.usf",
+          "modulePath": "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuTopologyInterpolateModule.generated.cpp" },
         "unity": { "path": "Runtime/Resources/LiberaGpuTopologyInterpolate.compute" },
         "godot": { "path": "src/Gpu/Shaders/LiberaGpuTopologyInterpolate.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuTopologyInterpolate" }
       }
