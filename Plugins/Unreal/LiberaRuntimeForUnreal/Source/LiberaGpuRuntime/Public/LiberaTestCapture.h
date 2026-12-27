@@ -78,7 +78,8 @@ namespace LiberaTestCapture
         Write(name, width, MoveTemp(colors));
     }
 
-    // Unreal's colour grading makes bright, saturated colours deeper unless these two are off (docs/design/visual-checks.md). A
+    // Unreal's colour grading makes bright, saturated colours deeper unless these two are off (docs/design/visual-checks.md), and a
+    // project with local exposure (new projects have it) lifts what is dark and lowers what is bright by up to a fifth. A
     // Final Color capture whose colours are compared with Unity and Godot, or stand beside them in a film, calls this.
     inline void UngradedColours(USceneCaptureComponent2D& capture)
     {
@@ -88,6 +89,7 @@ namespace LiberaTestCapture
         post.ExpandGamut = 0;
         post.bOverride_BlueCorrection = true;
         post.BlueCorrection = 0;
+        capture.ShowFlags.SetLocalExposure(false);
     }
 
     // The pixels just read from this render target (ReadPixels / ReadFloat16Pixels / ReadLinearColorPixels).
