@@ -14,5 +14,5 @@ frame 60 t=1.0000 scopes=1 active=300 13e3ab4a=300
 frame 70 t=1.1667 scopes=1 active=350 13e3ab4a=350
 frame 80 t=1.3333 scopes=1 active=400 13e3ab4a=400
 frame 90 t=1.5000 scopes=1 active=450 13e3ab4a=450
-frame 100 t=1.6667 scopes=1 active=485 13e3ab4a=485
-frame 110 t=1.8333 scopes=1 active=485 13e3ab4a=485
+frame 100 t=1.6667 scopes=1 active=480 13e3ab4a=480
+frame 110 t=1.8333 scopes=1 active=480 13e3ab4a=480
