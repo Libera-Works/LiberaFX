@@ -177,6 +177,9 @@ Everything a batch makes lives in **`G:\libera_agent_test_work_space\b<N>\`** (s
   1. Work that goes on moves to the next batch: commit it, then `git worktree move <old> G:/libera_agent_test_work_space/b<N+1>/wt<n>`. Nothing uncommitted and no unlanded commit without a branch may be left.
   2. Make sure that no program still runs from it.
   3. Remove the junctions first (`os.rmdir` on the link, never a recursive delete through it: an Unreal project's plugin folder is a link into a worktree), then `git worktree remove` each worktree, then the folder, then `git worktree prune` and the merged branches.
+- **A worktree goes as soon as its work has landed** (user, 2026-12-27), not only with the batch's folder: 111 worktrees had gathered and the drive was nearly full.
+  Look first: every commit is in the batch branch, nothing uncommitted, nobody works or tests in it, no links inside, no pictures, films or
+  measurements to keep. Then `git worktree remove` without `--force`. Branches stay until the batch is on `main`; a detached head gets a branch `keep/<name>`.
 - The user allows deleting inside the test workspace without asking (2026-12-20). This does not cover any other folder.
 
 ## 2. The agent brief
