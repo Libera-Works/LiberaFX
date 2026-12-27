@@ -442,6 +442,25 @@ stays the same is not written again, that values nobody reads are not made, and 
 thread time a frame against 54 ms with kept memory, close to the 145 ms that the trace shows. But the counter of the process shows
 almost no page fault in the steady state: the editor's allocator keeps the pages. (A packaged game has another allocator; not measured.)
 
+### 10b. Tried and not taken: one pass per world in Unreal (#394, E3)
+
+The engine updates each component through a task of its own: 500 tasks a frame for 500 effects. One tick function per world that
+visits the effects in a loop was built, with the order of the visits in Core, and its tests passed. It is not in the product, because a
+packaged game got no faster.
+
+500 fountains, packaged game on a quiet machine, 2026-12-27, two rounds, game thread in ms per frame (round 1 / round 2):
+
+| Live particles in each effect | Cores | A tick for each effect | One pass per world | Engine's own particles |
+| --- | --- | --- | --- | --- |
+| 1 | 16 | 6.2 / 6.7 | 6.0 / 6.8 | 4.4 to 4.8 |
+| 1 | 6 | 7.5 / 7.2 | 9.6 / 7.3 | 3.2 to 4.2 |
+| 1,000 | 16 | 19.6 / 21.5 | 20.6 / 21.5 | 6.6 to 7.0 |
+| 1,000 | 6 | 25.4 / 27.5 | 28.4 / 28.1 | 6.5 to 7.2 |
+
+The rounds differ by up to 2.1 ms, and the build with a tick for each effect always ran first. So the table does not show that the pass is
+slower; it shows no gain that would pay for a second way to be updated. The time is in the work done for each effect, not in the
+engine's tasks around it. Try it again only when that work has become much smaller.
+
 ## 11. Godot: compute shaders compiled once per process (#268, as built)
 
 Every `shader_compile_spirv_from_source` in the Godot integration goes through `cachedSpirv`
