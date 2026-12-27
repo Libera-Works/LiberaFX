@@ -252,7 +252,8 @@ void LiberaFxGlobals::deliverGlobals()
         constexpr std::uint8_t none[16]{};
         item->assign({LiberaFxEffect::nameText(entry.name.c_str()), "output_signal", LiberaFxEffect::uuidString(none), "0",
             static_cast<std::int64_t>(NamedIoKind::OutputSignal), values, signal.type == kLbColor,
-            godot::Vector3(static_cast<godot::real_t>(place[0]), static_cast<godot::real_t>(place[1]), static_cast<godot::real_t>(place[2]))});
+            godot::Vector3(static_cast<godot::real_t>(place[0]), static_cast<godot::real_t>(place[1]), static_cast<godot::real_t>(place[2])),
+            static_cast<std::int64_t>(NameId(entry.name.c_str()).value)});
         item->setPlay(signal.effect, signal.instance);
         item->setGlobal(signal.sender, ++lastDelivery_, LiberaFxEffect::uuidString(signal.id.data()));
         auto handlers = std::vector<godot::Callable>{}; // what a handler binds or unbinds counts from the next event

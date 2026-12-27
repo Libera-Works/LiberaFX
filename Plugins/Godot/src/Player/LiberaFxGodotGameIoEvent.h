@@ -22,6 +22,7 @@ public:
         godot::PackedFloat64Array values;
         bool isColor = false;
         godot::Vector3 position;
+        std::int64_t nameId = 0;
     };
     void assign(Data data) { data_ = std::move(data); }
     void setSource(std::uint64_t effect, std::uint64_t delivery, std::uint32_t properties)
@@ -51,6 +52,7 @@ public:
     std::int64_t get_effect_id() const { return play_; }          // #352: one Play of an effect
     std::int64_t get_instance_number() const { return instance_; } // over all groups of the effect; 0: the effect itself
     godot::String get_global_id() const { return globalId_; } // empty: a Signal or property of the effect alone
+    std::int64_t get_name_id() const { return data_.nameId; } // #593: LiberaFxEffect.name_id of the name
     std::int64_t get_kind() const { return data_.kind; }
     godot::String get_kind_name() const { return data_.kindName; }
     godot::PackedFloat64Array get_values() const { return data_.values; }

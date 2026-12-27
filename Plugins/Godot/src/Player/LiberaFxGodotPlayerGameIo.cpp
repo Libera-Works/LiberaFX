@@ -71,15 +71,14 @@ void LiberaFxEffect::set_place_size(const godot::Vector2& metres)
     if (playback_ && playback_->packageHost) applyPlaceSize(*playback_->packageHost);
 }
 
-godot::Variant LiberaFxEffect::get_property(const String& name) const
+godot::Variant LiberaFxEffect::getProperty(const GameName& name) const
 {
     const auto* host = wrongThread("get_property") ? nullptr : valueHost();
     if (!host) return {};
-    const auto utf8Name = name.utf8();
     auto values = std::array<double, 16>{};
     auto width = std::uint8_t{};
-    if (host->gameProperty(utf8Name.get_data(), values.data(), width) != Result::Ok) return {};
-    const auto* port = host->gameValuePort(utf8Name.get_data());
+    if (host->gameProperty(name.id, values.data(), width) != Result::Ok) return {};
+    const auto* port = host->gameValuePort(name.id);
     return propertyVariant(values, width, port && port->isColor, port && port->isWorld, coordinateBasis_);
 }
 
@@ -104,23 +103,22 @@ godot::Variant LiberaFxEffect::propertyVariant(std::array<double, 16> values, st
     }
 }
 
-int LiberaFxEffect::send_signal(const String& name, const godot::Variant& value)
+int LiberaFxEffect::sendSignal(const GameName& name, const godot::Variant& value)
 {
     if (wrongThread("send_signal")) return code(Result::Busy);
     if (!playback_ || !playback_->packageHost) return code(Result::NotReady);
     if (dispatchingScriptAction_) return code(Result::Busy);
     auto& host = *playback_->packageHost;
-    const auto utf8Name = name.utf8();
-    if (value.get_type() == godot::Variant::NIL) return code(host.fireGameSignal(utf8Name.get_data()));
+    if (value.get_type() == godot::Variant::NIL) return code(host.fireGameSignal(name.id));
     auto given = GameValue{};
     if (!readGameValue(value, given)) return code(Result::InvalidValueType);
-    const auto kind = spatialKindOf(host.gameValuePort(utf8Name.get_data()));
+    const auto kind = spatialKindOf(host.gameValuePort(name.id));
     return code(given.spatial && kind
-        ? host.fireGameSpatialSignal(utf8Name.get_data(), *kind, given.lanes.data(), given.width)
-        : host.fireGameSignal(utf8Name.get_data(), given.lanes.data(), given.width));
+        ? host.fireGameSpatialSignal(name.id, *kind, given.lanes.data(), given.width)
+        : host.fireGameSignal(name.id, given.lanes.data(), given.width));
 }
 
-int LiberaFxEffect::send_signal_spatial(const String& name, int kind, const PackedFloat64Array& values)
+int LiberaFxEffect::sendSignalSpatial(const GameName& name, int kind, const PackedFloat64Array& values)
 {
     if (wrongThread("send_signal_spatial")) return code(Result::Busy);
     if (!playback_ || !playback_->packageHost) return code(Result::NotReady);
@@ -128,7 +126,7 @@ int LiberaFxEffect::send_signal_spatial(const String& name, int kind, const Pack
     if (kind < 0 || !hostSpatialKind(static_cast<SpatialValueKind>(kind))) return code(Result::InvalidArgument);
     auto given = GameValue{};
     if (!readGameValue(values, given)) return code(Result::InvalidValueType);
-    return code(playback_->packageHost->fireGameSpatialSignal(name.utf8().get_data(), static_cast<SpatialValueKind>(kind),
+    return code(playback_->packageHost->fireGameSpatialSignal(name.id, static_cast<SpatialValueKind>(kind),
         given.lanes.data(), given.width));
 }
 
@@ -138,15 +136,15 @@ std::int64_t LiberaFxEffect::get_instance_target(const String& containerId, std:
     return instanceTarget(containerId, instanceId, target) ? static_cast<std::int64_t>(target.hostGeneration) : 0;
 }
 
-PackedFloat64Array LiberaFxEffect::get_instance_property(const String& containerId, std::int64_t instanceId,
-    const String& name) const
+PackedFloat64Array LiberaFxEffect::getInstanceProperty(const String& containerId, std::int64_t instanceId,
+    const GameName& name) const
 {
     auto out = PackedFloat64Array{};
     auto target = SpawnableDebugTarget{};
     auto values = std::array<double, 16>{};
     auto width = std::uint8_t{};
     if (!instanceTarget(containerId, instanceId, target) ||
-        playback_->packageHost->instanceProperty(target, name.utf8().get_data(), values.data(), width) != Result::Ok) return out;
+        playback_->packageHost->instanceProperty(target, name.id, values.data(), width) != Result::Ok) return out;
     out.resize(width);
     for (auto lane = 0u; lane < width; ++lane) out.set(lane, values[lane]);
     return out;
@@ -200,7 +198,7 @@ int LiberaFxEffect::force_terminate_child(const String& containerId, std::int64_
     return code(result);
 }
 
-int LiberaFxEffect::fire_instance_signal(const String& containerId, std::int64_t instanceId, const String& name)
+int LiberaFxEffect::fireInstanceSignal(const String& containerId, std::int64_t instanceId, const GameName& name)
 {
     if (wrongThread("fire_instance_signal")) return code(Result::Busy);
     if (!playback_ || !playback_->packageHost) return code(Result::NotReady);
@@ -214,12 +212,11 @@ int LiberaFxEffect::fire_instance_signal(const String& containerId, std::int64_t
     auto target = SpawnableDebugTarget{};
     const auto found = playback_->packageHost->debugTarget(scope, target);
     if (found != Result::Ok) return code(found);
-    auto utf8Name = name.utf8();
-    return code(playback_->packageHost->fireInstanceSignal(target, utf8Name.get_data()));
+    return code(playback_->packageHost->fireInstanceSignal(target, name.id));
 }
 
-int LiberaFxEffect::fire_instance_signal_value(const String& containerId, std::int64_t instanceId,
-    const String& name, const PackedFloat64Array& values, int kind)
+int LiberaFxEffect::fireInstanceSignalValue(const String& containerId, std::int64_t instanceId,
+    const GameName& name, const PackedFloat64Array& values, int kind)
 {
     if (wrongThread("fire_instance_signal_value")) return code(Result::Busy);
     if (!playback_ || !playback_->packageHost) return code(Result::NotReady);
@@ -237,8 +234,7 @@ int LiberaFxEffect::fire_instance_signal_value(const String& containerId, std::i
     if (found != Result::Ok) return code(found);
     auto lanes = std::array<double, 16>{};
     for (auto i = 0; i < values.size(); i++) lanes[i] = values[i];
-    auto utf8Name = name.utf8();
-    return code(playback_->packageHost->fireInstanceSignal(target, utf8Name.get_data(), lanes.data(),
+    return code(playback_->packageHost->fireInstanceSignal(target, name.id, lanes.data(),
         static_cast<std::size_t>(values.size()), kind));
 }
 
@@ -369,6 +365,7 @@ bool LiberaFxEffect::deliverGameIoEvents()
         const auto& host = *playback_->packageHost;
         const auto& ports = host.package().gameIoPorts;
         auto portName = String{};
+        auto portId = NameId{};
         auto scoped = event.identity.instanceId != 0;
         for (auto index = 0u; index < 16; ++index) {
             scoped = scoped || event.identity.containerId[index] != 0;
@@ -381,11 +378,13 @@ bool LiberaFxEffect::deliverGameIoEvents()
                 continue;
             }
             portName = nameText(scopedName);
+            portId = scopedName;
         } else {
             if (event.portIndex >= ports.size()) {
                 continue;
             }
             portName = nameText(ports[event.portIndex].name.c_str());
+            portId = ports[event.portIndex].name.c_str();
         }
         auto values = PackedFloat64Array{};
         values.resize(event.width);
@@ -401,7 +400,8 @@ bool LiberaFxEffect::deliverGameIoEvents()
         }
         auto item = Ref<LiberaFxGameIoEvent>(memnew(LiberaFxGameIoEvent));
         item->assign({portName, ioKindName(static_cast<std::uint8_t>(event.kind)), uuidString(event.identity.containerId),
-            String::num_uint64(event.identity.instanceId), static_cast<std::int64_t>(event.kind), values, event.isColor, position});
+            String::num_uint64(event.identity.instanceId), static_cast<std::int64_t>(event.kind), values, event.isColor, position,
+            static_cast<std::int64_t>(portId.value)});
         const auto isSignal = event.kind == NamedIoKind::OutputSignal;
         beginEvent(host, **item, event);
         const auto delivery = currentDelivery_;

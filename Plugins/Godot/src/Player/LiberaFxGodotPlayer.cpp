@@ -579,8 +579,8 @@ PackedFloat64Array LiberaFxEffect::read_value(const String& nodeId)
     return values;
 }
 
-int LiberaFxEffect::set_instance_property(const String& containerId, std::int64_t instanceId,
-    const String& name, const PackedFloat64Array& values)
+int LiberaFxEffect::setInstanceProperty(const String& containerId, std::int64_t instanceId,
+    const GameName& name, const PackedFloat64Array& values)
 {
     if (wrongThread("set_instance_property")) return code(Result::Busy);
     if (!playback_ || !playback_->packageHost) return code(Result::NotReady);
@@ -593,11 +593,10 @@ int LiberaFxEffect::set_instance_property(const String& containerId, std::int64_
     auto target = SpawnableDebugTarget{};
     const auto found = playback_->packageHost->debugTarget(scope, target);
     if (found != Result::Ok) return code(found);
-    auto utf8Name = name.utf8();
     auto lanes = std::vector<double>{};
     lanes.reserve(static_cast<std::size_t>(values.size()));
     for (auto index = 0; index < values.size(); ++index) lanes.push_back(values[index]);
-    return code(playback_->packageHost->setInstanceProperty(target, utf8Name.get_data(), lanes.data(), lanes.size()));
+    return code(playback_->packageHost->setInstanceProperty(target, name.id, lanes.data(), lanes.size()));
 }
 
 int LiberaFxEffect::set_node_parameter(const String& containerId, const String& nodeId,

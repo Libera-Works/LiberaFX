@@ -54,6 +54,14 @@ func run() -> void:
 	check(player._advance(1.0 / 60.0) == OK, "advance after the values")
 	each_has_its_own(player, container, instances, speeds, matrices)
 
+	# #593: the same by number.
+	var speed: int = player.name_id("speed")
+	check(player.set_instance_property_id(container, instances[0], speed, PackedFloat64Array([3.5])) == OK
+		and player.get_instance_property_id(container, instances[0], speed) == player.get_instance_property(container, instances[0], "speed"), "by number")
+	check(player.set_instance_property_id(container, instances[0], speed, speeds[0]) == OK, "and back")
+	check(player.set_instance_property_id(container, instances[0], 0, speeds[0]) == player.set_instance_property(container, instances[0], "", speeds[0]), "no name")
+	check(player.fire_instance_signal_id(container, instances[0], player.name_id("nothing")) == player.fire_instance_signal(container, instances[0], "nothing"), "no such Signal")
+
 	var gone: int = instances.max() + 100
 	check(player.set_instance_property(container, gone, "speed", speeds[0]) != OK, "no such instance")
 	check(player.set_instance_property(container, instances[0], "nothing", speeds[0]) != OK, "no such property")

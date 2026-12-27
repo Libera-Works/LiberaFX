@@ -150,6 +150,7 @@ void LiberaFxGameIoEvent::_bind_methods()
     using godot::Variant;
     ClassDB::bind_method(godot::D_METHOD("get_property", "name"), &LiberaFxGameIoEvent::get_property);
     ClassDB::bind_method(godot::D_METHOD("get_name"), &LiberaFxGameIoEvent::get_name);
+    ClassDB::bind_method(godot::D_METHOD("get_name_id"), &LiberaFxGameIoEvent::get_name_id);
     ClassDB::bind_method(godot::D_METHOD("get_effect"), &LiberaFxGameIoEvent::get_effect);
     ClassDB::bind_method(godot::D_METHOD("get_global_id"), &LiberaFxGameIoEvent::get_global_id);
     ClassDB::bind_method(godot::D_METHOD("get_effect_id"), &LiberaFxGameIoEvent::get_effect_id);
@@ -163,6 +164,7 @@ void LiberaFxGameIoEvent::_bind_methods()
     // Object has a get_instance_id of its own: the getter has another name, the property the one of the event.
     ClassDB::bind_method(godot::D_METHOD("get_instance_id_text"), &LiberaFxGameIoEvent::get_instance_id_text);
     ADD_PROPERTY(PropertyInfo(Variant::STRING, "name"), "", "get_name");
+    ADD_PROPERTY(PropertyInfo(Variant::INT, "name_id"), "", "get_name_id");
     ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "effect", godot::PROPERTY_HINT_NODE_TYPE, "LiberaFxEffect",
         godot::PROPERTY_USAGE_NONE, "LiberaFxEffect"), "", "get_effect");
     ADD_PROPERTY(PropertyInfo(Variant::STRING, "global_id"), "", "get_global_id");
@@ -222,25 +224,35 @@ void LiberaFxEffect::_bind_methods()
     godot::ClassDB::bind_method(godot::D_METHOD("_clear_lingering_wind"), &LiberaFxEffect::clear_lingering_wind);
     godot::ClassDB::bind_method(godot::D_METHOD("prewarm", "capacity", "workers"), &LiberaFxEffect::prewarm, DEFVAL(16), DEFVAL(4));
     godot::ClassDB::bind_method(godot::D_METHOD("stop", "signal"), &LiberaFxEffect::stop, DEFVAL(String()));
+    godot::ClassDB::bind_method(godot::D_METHOD("stop_id", "signal_id"), &LiberaFxEffect::stop_id);
     godot::ClassDB::bind_method(godot::D_METHOD("is_playing"), &LiberaFxEffect::is_playing);
     godot::ClassDB::bind_method(godot::D_METHOD("is_playing_asset_override"), &LiberaFxEffect::is_playing_asset_override);
     godot::ClassDB::bind_method(godot::D_METHOD("_read_value", "node_id"), &LiberaFxEffect::read_value);
     godot::ClassDB::bind_method(godot::D_METHOD("get_game_io_ports"), &LiberaFxEffect::get_game_io_ports);
     godot::ClassDB::bind_method(godot::D_METHOD("set_property", "name", "value"), &LiberaFxEffect::set_property);
+    godot::ClassDB::bind_method(godot::D_METHOD("set_property_id", "id", "value"), &LiberaFxEffect::set_property_id);
     godot::ClassDB::bind_method(godot::D_METHOD("get_property", "name"), &LiberaFxEffect::get_property);
+    godot::ClassDB::bind_method(godot::D_METHOD("get_property_id", "id"), &LiberaFxEffect::get_property_id);
     godot::ClassDB::bind_method(godot::D_METHOD("clear_property", "name"), &LiberaFxEffect::clear_property);
+    godot::ClassDB::bind_method(godot::D_METHOD("clear_property_id", "id"), &LiberaFxEffect::clear_property_id);
     godot::ClassDB::bind_method(godot::D_METHOD("clear_properties"), &LiberaFxEffect::clear_properties);
     godot::ClassDB::bind_method(godot::D_METHOD("set_initial_property", "name", "value"), &LiberaFxEffect::set_initial_property);
     godot::ClassDB::bind_method(godot::D_METHOD("clear_initial_property", "name"), &LiberaFxEffect::clear_initial_property);
     godot::ClassDB::bind_method(godot::D_METHOD("send_signal", "name", "value"), &LiberaFxEffect::send_signal, DEFVAL(godot::Variant()));
+    godot::ClassDB::bind_method(godot::D_METHOD("send_signal_id", "id", "value"), &LiberaFxEffect::send_signal_id, DEFVAL(godot::Variant()));
     godot::ClassDB::bind_method(godot::D_METHOD("send_signal_spatial", "name", "kind", "values"), &LiberaFxEffect::send_signal_spatial);
+    godot::ClassDB::bind_method(godot::D_METHOD("send_signal_spatial_id", "id", "kind", "values"), &LiberaFxEffect::send_signal_spatial_id);
     godot::ClassDB::bind_method(godot::D_METHOD("finish", "seconds"), &LiberaFxEffect::finish, DEFVAL(-1.0));
     godot::ClassDB::bind_method(godot::D_METHOD("force_terminate_child", "container_id", "instance_id"), &LiberaFxEffect::force_terminate_child);
     godot::ClassDB::bind_method(godot::D_METHOD("get_instance_target", "container_id", "instance_id"), &LiberaFxEffect::get_instance_target);
     godot::ClassDB::bind_method(godot::D_METHOD("set_instance_property", "container_id", "instance_id", "name", "values"), &LiberaFxEffect::set_instance_property);
+    godot::ClassDB::bind_method(godot::D_METHOD("set_instance_property_id", "container_id", "instance_id", "id", "values"), &LiberaFxEffect::set_instance_property_id);
     godot::ClassDB::bind_method(godot::D_METHOD("get_instance_property", "container_id", "instance_id", "name"), &LiberaFxEffect::get_instance_property);
+    godot::ClassDB::bind_method(godot::D_METHOD("get_instance_property_id", "container_id", "instance_id", "id"), &LiberaFxEffect::get_instance_property_id);
     godot::ClassDB::bind_method(godot::D_METHOD("fire_instance_signal", "container_id", "instance_id", "name"), &LiberaFxEffect::fire_instance_signal);
+    godot::ClassDB::bind_method(godot::D_METHOD("fire_instance_signal_id", "container_id", "instance_id", "id"), &LiberaFxEffect::fire_instance_signal_id);
     godot::ClassDB::bind_method(godot::D_METHOD("fire_instance_signal_value", "container_id", "instance_id", "name", "values", "kind"), &LiberaFxEffect::fire_instance_signal_value, DEFVAL(-1));
+    godot::ClassDB::bind_method(godot::D_METHOD("fire_instance_signal_value_id", "container_id", "instance_id", "id", "values", "kind"), &LiberaFxEffect::fire_instance_signal_value_id, DEFVAL(-1));
     godot::ClassDB::bind_method(godot::D_METHOD("bind_script_action", "signal_name", "handler", "result_property"),
         &LiberaFxEffect::bind_script_action, String{});
     godot::ClassDB::bind_method(godot::D_METHOD("unbind_script_action", "signal_name"),
@@ -254,6 +266,7 @@ void LiberaFxEffect::_bind_methods()
     godot::ClassDB::bind_method(godot::D_METHOD("get_effect_origin"), &LiberaFxEffect::get_effect_origin);
     godot::ClassDB::bind_method(godot::D_METHOD("set_effect_origin", "world_position"), &LiberaFxEffect::set_effect_origin);
     godot::ClassDB::bind_method(godot::D_METHOD("clear_effect_origin"), &LiberaFxEffect::clear_effect_origin);
+    godot::ClassDB::bind_static_method("LiberaFxEffect", godot::D_METHOD("name_id", "name"), &LiberaFxEffect::name_id);
     godot::ClassDB::bind_static_method("LiberaFxEffect", godot::D_METHOD("math_determinism_check"),
         &LiberaFxEffect::math_determinism_check);
     godot::ClassDB::bind_static_method("LiberaFxEffect", godot::D_METHOD("check_package_dependencies", "package_bytes"),
@@ -293,6 +306,7 @@ void LiberaFxEffect::_bind_methods()
     godot::ClassDB::bind_method(godot::D_METHOD("set_coordinate_basis", "axis_x", "axis_y", "axis_z", "units_per_metre"), &LiberaFxEffect::set_coordinate_basis);
     godot::ClassDB::bind_method(godot::D_METHOD("convert_coordinates", "values", "kind", "to_host"), &LiberaFxEffect::convert_coordinates);
     godot::ClassDB::bind_method(godot::D_METHOD("set_property_spatial", "name", "kind", "values"), &LiberaFxEffect::set_property_spatial);
+    godot::ClassDB::bind_method(godot::D_METHOD("set_property_spatial_id", "id", "kind", "values"), &LiberaFxEffect::set_property_spatial_id);
     godot::ClassDB::bind_method(godot::D_METHOD("set_mesh_binding", "asset_identity", "mesh"), &LiberaFxEffect::set_mesh_binding);
     godot::ClassDB::bind_method(godot::D_METHOD("set_point_set_splines", "slot", "paths"), &LiberaFxEffect::set_point_set_splines);
     godot::ClassDB::bind_method(godot::D_METHOD("set_point_set_points", "slot", "positions", "colors"), &LiberaFxEffect::set_point_set_points,

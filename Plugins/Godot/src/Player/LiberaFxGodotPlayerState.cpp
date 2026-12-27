@@ -142,15 +142,15 @@ int LiberaFxEffect::restart()
     return play();
 }
 
-int LiberaFxEffect::stop(const String& signal)
+int LiberaFxEffect::stopWith(const GameName& signal)
 {
     if (wrongThread("stop")) return code(Result::Busy);
-    if (!signal.is_empty() && state_ == STATE_FINISHED) return code(Result::Ok); // nobody is there to take it; the last values stay
-    if (!signal.is_empty() && playback_ && playback_->packageHost) {
+    if (signal.id && state_ == STATE_FINISHED) return code(Result::Ok); // nobody is there to take it; the last values stay
+    if (signal.id && playback_ && playback_->packageHost) {
         if (playback_->packageHost->rootFinished()) return code(Result::Ok); // Finished with the next advance
         if (dispatchingScriptAction_) return code(Result::Busy);
         auto outcome = StopOutcome::Killed;
-        const auto result = playback_->packageHost->stopWithSignal(signal.utf8().get_data(), outcome);
+        const auto result = playback_->packageHost->stopWithSignal(signal.id, outcome);
         if (result != Result::Ok) return code(result);
         if (outcome != StopOutcome::Killed) return code(Result::Ok); // the effect ends by itself
     }

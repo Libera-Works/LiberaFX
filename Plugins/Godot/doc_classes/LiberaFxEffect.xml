@@ -89,6 +89,13 @@
 				Gives an Input Property the value it started with again: that of this node ([method set_initial_property]) or else the package's Initial value.
 			</description>
 		</method>
+		<method name="clear_property_id">
+			<return type="int" />
+			<param index="0" name="id" type="int" />
+			<description>
+				[method clear_property] with the number of the name from [method name_id].
+			</description>
+		</method>
 		<method name="clear_seed">
 			<return type="void" />
 			<description>
@@ -134,6 +141,15 @@
 				Sends a Signal to one instance of a Spawnable Group.
 			</description>
 		</method>
+		<method name="fire_instance_signal_id">
+			<return type="int" />
+			<param index="0" name="container_id" type="String" />
+			<param index="1" name="instance_id" type="int" />
+			<param index="2" name="id" type="int" />
+			<description>
+				[method fire_instance_signal] with the number of the name from [method name_id].
+			</description>
+		</method>
 		<method name="fire_instance_signal_value">
 			<return type="int" />
 			<param index="0" name="container_id" type="String" />
@@ -143,6 +159,17 @@
 			<param index="4" name="kind" type="int" default="-1" />
 			<description>
 				Sends a Signal with a value to one instance. [param kind] -1 keeps the numbers as they are; the others are those of [method send_signal_spatial].
+			</description>
+		</method>
+		<method name="fire_instance_signal_value_id">
+			<return type="int" />
+			<param index="0" name="container_id" type="String" />
+			<param index="1" name="instance_id" type="int" />
+			<param index="2" name="id" type="int" />
+			<param index="3" name="values" type="PackedFloat64Array" />
+			<param index="4" name="kind" type="int" default="-1" />
+			<description>
+				[method fire_instance_signal_value] with the number of the name from [method name_id].
 			</description>
 		</method>
 		<method name="force_terminate_child">
@@ -198,6 +225,15 @@
 				A property of one instance of a Spawnable Group, in effect space. Empty when there is none.
 			</description>
 		</method>
+		<method name="get_instance_property_id" qualifiers="const">
+			<return type="PackedFloat64Array" />
+			<param index="0" name="container_id" type="String" />
+			<param index="1" name="instance_id" type="int" />
+			<param index="2" name="id" type="int" />
+			<description>
+				[method get_instance_property] with the number of the name from [method name_id].
+			</description>
+		</method>
 		<method name="get_instance_seed" qualifiers="const">
 			<return type="int" />
 			<description>
@@ -235,6 +271,13 @@
 			<param index="0" name="name" type="String" />
 			<description>
 				The value of an Input Property, or of an Output Property after the last step, in the types and coordinates of [method set_property]. [code]null[/code] when the effect has no such property or has not played.
+			</description>
+		</method>
+		<method name="get_property_id" qualifiers="const">
+			<return type="Variant" />
+			<param index="0" name="id" type="int" />
+			<description>
+				[method get_property] with the number of the name from [method name_id].
 			</description>
 		</method>
 		<method name="get_render_blend" qualifiers="const">
@@ -285,6 +328,19 @@
 				Whether this build calculates the same bits as every other platform.
 			</description>
 		</method>
+		<method name="name_id" qualifiers="static">
+			<return type="int" />
+			<param index="0" name="name" type="String" />
+			<description>
+				The number of a name, for the methods that end in [code]_id[/code]. A call with a text calculates the number each time: when you call in every frame, get it once and keep it. It needs no effect, and it is the same for every effect. An empty name is [code]0[/code]. Do not save the number, save the text.
+				[codeblock]
+				var speed := LiberaFxEffect.name_id("Speed")  # once
+
+				func _process(_delta: float) -> void:
+					$Trail.set_property_id(speed, velocity.length())  # every frame
+				[/codeblock]
+			</description>
+		</method>
 		<method name="play">
 			<return type="int" />
 			<description>
@@ -329,6 +385,14 @@
 				Sends the Input Signal [param name], with [param value] when it carries one (see [method set_property] for the types). What the effect answers arrives through [signal signal_received] with the next step. Not to be confused with [method Object.emit_signal].
 			</description>
 		</method>
+		<method name="send_signal_id">
+			<return type="int" />
+			<param index="0" name="id" type="int" />
+			<param index="1" name="value" type="Variant" default="null" />
+			<description>
+				[method send_signal] with the number of the name from [method name_id].
+			</description>
+		</method>
 		<method name="send_signal_spatial">
 			<return type="int" />
 			<param index="0" name="name" type="String" />
@@ -336,6 +400,15 @@
 			<param index="2" name="values" type="PackedFloat64Array" />
 			<description>
 				Sends a Signal whose [param values] are in Godot coordinates of the given [param kind]: 0 position, 1 vector, 2 direction, 3 normal, 4 angular vector, 5 transform (16 numbers, row by row), 7 rotation (a quaternion, 4 numbers), 8 length (1 to 4 numbers).
+			</description>
+		</method>
+		<method name="send_signal_spatial_id">
+			<return type="int" />
+			<param index="0" name="id" type="int" />
+			<param index="1" name="kind" type="int" />
+			<param index="2" name="values" type="PackedFloat64Array" />
+			<description>
+				[method send_signal_spatial] with the number of the name from [method name_id].
 			</description>
 		</method>
 		<method name="set_bone_slot">
@@ -388,6 +461,16 @@
 			<param index="3" name="values" type="PackedFloat64Array" />
 			<description>
 				Sets a property of one instance of a Spawnable Group, in effect space.
+			</description>
+		</method>
+		<method name="set_instance_property_id">
+			<return type="int" />
+			<param index="0" name="container_id" type="String" />
+			<param index="1" name="instance_id" type="int" />
+			<param index="2" name="id" type="int" />
+			<param index="3" name="values" type="PackedFloat64Array" />
+			<description>
+				[method set_instance_property] with the number of the name from [method name_id].
 			</description>
 		</method>
 		<method name="set_material_binding">
@@ -445,6 +528,14 @@
 				Sets the Input Property [param name]. The playing effect reads it in its next step; one that does not play yet starts with it. The value stays over [method stop], [method restart] and [method play] until [method clear_property]; it is not saved with the scene. [param value] is a bool, a number, a [Vector2], [Vector3], [Vector4], [Color] or [Transform3D], or an array of numbers. A [Vector3] for a World Position and a [Transform3D] for a Matrix are places in the Godot world; everything else, and every array of numbers, is in effect space.
 			</description>
 		</method>
+		<method name="set_property_id">
+			<return type="int" />
+			<param index="0" name="id" type="int" />
+			<param index="1" name="value" type="Variant" />
+			<description>
+				[method set_property] with the number of the name from [method name_id].
+			</description>
+		</method>
 		<method name="set_property_spatial">
 			<return type="int" />
 			<param index="0" name="name" type="String" />
@@ -452,6 +543,15 @@
 			<param index="2" name="values" type="PackedFloat64Array" />
 			<description>
 				Sets a property whose [param values] are in Godot coordinates of the given [param kind], as in [method send_signal_spatial].
+			</description>
+		</method>
+		<method name="set_property_spatial_id">
+			<return type="int" />
+			<param index="0" name="id" type="int" />
+			<param index="1" name="kind" type="int" />
+			<param index="2" name="values" type="PackedFloat64Array" />
+			<description>
+				[method set_property_spatial] with the number of the name from [method name_id].
 			</description>
 		</method>
 		<method name="set_texture_binding">
@@ -467,6 +567,13 @@
 			<param index="0" name="signal" type="String" default="&quot;&quot;" />
 			<description>
 				Stops at once: nothing of the effect is left, and its On Destroy does not fire. With [param signal], an effect that has an Input Signal of that name gets it instead and ends by itself; any other effect is stopped, and a finished one stays [constant STATE_FINISHED]. Stopping a stopped effect is fine.
+			</description>
+		</method>
+		<method name="stop_id">
+			<return type="int" />
+			<param index="0" name="signal_id" type="int" />
+			<description>
+				[method stop] with the number of the name from [method name_id].
 			</description>
 		</method>
 		<method name="trim_prepared_pools">

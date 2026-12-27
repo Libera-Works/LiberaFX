@@ -264,7 +264,8 @@ public:
     int play();
     int restart();
     // At once, everything goes; with a Signal an effect that listens to it gets it and ends by itself (#289).
-    int stop(const String& signal = String());
+    int stop(const String& signal = String()) { return stopWith(signal); }
+    int stop_id(std::int64_t signalId) { return stopWith(GameName::of(signalId)); }
     // The soft end: emission stops, Owner Destroy reaches the live instances, and once everything has ended On Destroy
     // fires and the effect is finished. seconds (effect time): the latest end from now, 0 = now; negative = no limit.
     int finish(double seconds = -1.0);
@@ -296,7 +297,8 @@ public:
     void publishOwnerState() const;
     int set_coordinate_basis(int axisX, int axisY, int axisZ, double unitsPerMetre);
     PackedFloat64Array convert_coordinates(const PackedFloat64Array& values, int kind, bool toHost) const;
-    int set_property_spatial(const String& name, int kind, const PackedFloat64Array& values);
+    int set_property_spatial(const String& name, int kind, const PackedFloat64Array& values) { return setPropertySpatial(name, kind, values); }
+    int set_property_spatial_id(std::int64_t id, int kind, const PackedFloat64Array& values) { return setPropertySpatial(GameName::of(id), kind, values); }
     // Previews and tests (_play_package, _advance, _advance_together): package bytes without a LiberaFxPackage. Replaces
     // what plays; bytes that cannot play leave it playing.
     int play_package(const PackedByteArray& packageBytes);
@@ -450,30 +452,65 @@ public:
     // #290: value is a bool, a number, a Vector2/3/4, a Color, a Transform3D or an array of numbers. What the port
     // declares decides: a Vector3 for a World Position is a Godot position and a Transform3D for a Matrix a Godot
     // transform, converted once; everything else, and every array of numbers, is in effect space.
-    int set_property(const String& name, const godot::Variant& value);
+    // #593: the number of a name for the methods that end in _id. A game gets it once; the calls by name make it each time.
+    static std::int64_t name_id(const String& name) { return static_cast<std::int64_t>(GameName(name).id.value); }
+    int set_property(const String& name, const godot::Variant& value) { return setProperty(name, value); }
+    int set_property_id(std::int64_t id, const godot::Variant& value) { return setProperty(GameName::of(id), value); }
     // An Input Property's value that holds now, or an Output Property's of the last step (null when there is none).
-    godot::Variant get_property(const String& name) const;
-    int clear_property(const String& name);
+    godot::Variant get_property(const String& name) const { return getProperty(name); }
+    godot::Variant get_property_id(std::int64_t id) const { return getProperty(GameName::of(id)); }
+    int clear_property(const String& name) { return clearProperty(name); }
+    int clear_property_id(std::int64_t id) { return clearProperty(GameName::of(id)); }
     int clear_properties();
     // A Signal, with its value when it carries one (#196, docs/design/signal-values.md).
-    int send_signal(const String& name, const godot::Variant& value = godot::Variant());
+    int send_signal(const String& name, const godot::Variant& value = godot::Variant()) { return sendSignal(name, value); }
+    int send_signal_id(std::int64_t id, const godot::Variant& value = godot::Variant()) { return sendSignal(GameName::of(id), value); }
     // values in Godot coordinates of the given kind (0 position .. 5 transform).
-    int send_signal_spatial(const String& name, int kind, const PackedFloat64Array& values);
+    int send_signal_spatial(const String& name, int kind, const PackedFloat64Array& values) { return sendSignalSpatial(name, kind, values); }
+    int send_signal_spatial_id(std::int64_t id, int kind, const PackedFloat64Array& values) { return sendSignalSpatial(GameName::of(id), kind, values); }
 
     int force_terminate_child(const String& containerId, std::int64_t instanceId);
 
-    int set_instance_property(const String& containerId, std::int64_t instanceId,
-        const String& name, const PackedFloat64Array& values);
+    int set_instance_property(const String& containerId, std::int64_t instanceId, const String& name, const PackedFloat64Array& values)
+    {
+        return setInstanceProperty(containerId, instanceId, name, values);
+    }
+    int set_instance_property_id(const String& containerId, std::int64_t instanceId, std::int64_t id, const PackedFloat64Array& values)
+    {
+        return setInstanceProperty(containerId, instanceId, GameName::of(id), values);
+    }
 
     // The generation of a live child instance (it changes with every play), 0 when it does not live.
     std::int64_t get_instance_target(const String& containerId, std::int64_t instanceId) const;
     // In effect space, as set_instance_property takes them; empty when there is none.
-    PackedFloat64Array get_instance_property(const String& containerId, std::int64_t instanceId, const String& name) const;
+    PackedFloat64Array get_instance_property(const String& containerId, std::int64_t instanceId, const String& name) const
+    {
+        return getInstanceProperty(containerId, instanceId, name);
+    }
+    PackedFloat64Array get_instance_property_id(const String& containerId, std::int64_t instanceId, std::int64_t id) const
+    {
+        return getInstanceProperty(containerId, instanceId, GameName::of(id));
+    }
 
-    int fire_instance_signal(const String& containerId, std::int64_t instanceId, const String& name);
+    int fire_instance_signal(const String& containerId, std::int64_t instanceId, const String& name)
+    {
+        return fireInstanceSignal(containerId, instanceId, name);
+    }
+    int fire_instance_signal_id(const String& containerId, std::int64_t instanceId, std::int64_t id)
+    {
+        return fireInstanceSignal(containerId, instanceId, GameName::of(id));
+    }
     // #196: kind -1 keeps the values as they are; 0-5 converts Godot coordinates (position .. transform).
     int fire_instance_signal_value(const String& containerId, std::int64_t instanceId, const String& name,
-        const PackedFloat64Array& values, int kind);
+        const PackedFloat64Array& values, int kind)
+    {
+        return fireInstanceSignalValue(containerId, instanceId, name, values, kind);
+    }
+    int fire_instance_signal_value_id(const String& containerId, std::int64_t instanceId, std::int64_t id,
+        const PackedFloat64Array& values, int kind)
+    {
+        return fireInstanceSignalValue(containerId, instanceId, GameName::of(id), values, kind);
+    }
 
     bool bind_script_action(const String& signalName, const godot::Callable& handler, const String& resultProperty);
 
@@ -893,13 +930,26 @@ private:
     // #424: this node's values by name, as they were given, and the ports of the package they belong to.
     // LiberaFxGodotPlayerGameValues.cpp
     struct KeptValue final {
-        String name;
+        GameName name;
         GameValue value;
         int kind = -1;             // of set_property_spatial
         std::uint64_t toldOf = 0; // the package that cannot take it, once the console says so
     };
     std::vector<KeptValue> gameValues_;
-    int keepGameValue(const String& name, const GameValue& value, int kind);
+    int keepGameValue(const GameName& name, const GameValue& value, int kind);
+    // #593: behind the calls by name and those by number.
+    int stopWith(const GameName& signal);
+    int setProperty(const GameName& name, const godot::Variant& value);
+    int setPropertySpatial(const GameName& name, int kind, const PackedFloat64Array& values);
+    godot::Variant getProperty(const GameName& name) const;
+    int clearProperty(const GameName& name);
+    int sendSignal(const GameName& name, const godot::Variant& value);
+    int sendSignalSpatial(const GameName& name, int kind, const PackedFloat64Array& values);
+    int setInstanceProperty(const String& containerId, std::int64_t instanceId, const GameName& name, const PackedFloat64Array& values);
+    PackedFloat64Array getInstanceProperty(const String& containerId, std::int64_t instanceId, const GameName& name) const;
+    int fireInstanceSignal(const String& containerId, std::int64_t instanceId, const GameName& name);
+    int fireInstanceSignalValue(const String& containerId, std::int64_t instanceId, const GameName& name,
+        const PackedFloat64Array& values, int kind);
     int refuseProperty(Result result, const String& problem) const;
     bool giveScriptResult(const String& name, const godot::Variant& result);
     void applyGameValues(SpawnableHost& host, const std::uint8_t* package, std::size_t count);

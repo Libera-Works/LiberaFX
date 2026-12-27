@@ -162,11 +162,20 @@ const FLiberaName Speed{TEXT("Speed")};  // once: a member of your class
 Effect->SetPropertyFloat(Speed, Body->GetVelocity().Size());  // every frame
 ```
 
+```gdscript
+# Godot
+var speed := LiberaFxEffect.name_id("Speed")      # once
+func _process(_delta: float) -> void:
+    fx.set_property_id(speed, velocity.length())  # every frame
+```
+
 In an Unreal Blueprint, make a variable of type **Libera Name**, type the name as its default value, and connect it to **Set Property Float (Name)** or **Send Signal (Name)**. Each **Set Property** and **Send Signal** node has such a second node. **Make Libera Name** makes a name from a text. Use it once, not in every frame.
+
+In Godot the methods with a number end in `_id`.
 
 * You can do this with the calls that set, read and clear a property, send a Signal and stop with a Signal, for an effect and for [one spawned instance](#talk-to-one-spawned-instance).
 * The number needs no effect. It is the same for every effect, and it stays right when a package is loaded again.
-* An event has the number too: in Unity compare `e.NameId == Hit`, in Unreal C++ `Event.NameId == Hit.GetId()`.
+* An event has the number too: in Unity compare `e.NameId == Hit`, in Unreal C++ `Event.NameId == Hit.GetId()`, in Godot `event.name_id == hit`.
 * A number that the effect has no property or Signal for gives *NodeNotFound*, as an unknown name does. An empty name is the same.
 * Do not save the number in a file. Save the text.
 

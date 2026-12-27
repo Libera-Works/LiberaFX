@@ -162,11 +162,20 @@ const FLiberaName Speed{TEXT("Speed")};  // 一度だけ：クラスのメンバ
 Effect->SetPropertyFloat(Speed, Body->GetVelocity().Size());  // 毎フレーム
 ```
 
+```gdscript
+# Godot
+var speed := LiberaFxEffect.name_id("Speed")      # 一度だけ
+func _process(_delta: float) -> void:
+    fx.set_property_id(speed, velocity.length())  # 毎フレーム
+```
+
 Unreal のブループリントでは、**Libera Name** 型の変数を作り、既定値に名前を入力して、**Set Property Float (Name)** や **Send Signal (Name)** につなぎます。**Set Property** と **Send Signal** のどのノードにも、この 2 つ目のノードがあります。文字から名前を作るのは **Make Libera Name** です。毎フレームではなく、一度だけ使ってください。
+
+Godot では、番号を受け取るメソッドの名前は `_id` で終わります。
 
 * 使えるのは、プロパティの設定・読み取り・クリア、Signal の送信、Signal での停止です。エフェクトにも、[生成された 1 つのインスタンス](#talk-to-one-spawned-instance)にも使えます。
 * 番号を取るのにエフェクトは要りません。どのエフェクトでも同じ番号で、パッケージを読み込み直しても変わりません。
-* イベントにも番号があります。Unity では `e.NameId == Hit`、Unreal の C++ では `Event.NameId == Hit.GetId()` と比べます。
+* イベントにも番号があります。Unity では `e.NameId == Hit`、Unreal の C++ では `Event.NameId == Hit.GetId()`、Godot では `event.name_id == hit` と比べます。
 * エフェクトにないプロパティや Signal の番号は、知らない名前と同じく *NodeNotFound* になります。空の名前も同じです。
 * 番号はファイルに保存しないでください。保存するのは文字です。
 

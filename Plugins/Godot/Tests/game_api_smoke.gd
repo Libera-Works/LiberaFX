@@ -36,6 +36,7 @@ func run() -> void:
 		check(ClassDB.class_has_integer_constant("LiberaFxEffect", name), "the constant " + name)
 	play_and_pause()
 	names()
+	names_by_number()
 	places()
 	many_events()
 	forces_a_group()
@@ -114,6 +115,47 @@ func names() -> void:
 	step(effect, 1)
 	check(signals.size() == 2, "but with the next one: %d" % signals.size())
 	effect.free()
+
+
+# #593: the number of a name does what its text does. The same rows as Unity's NamesByNumber and Unreal's TakesNames.
+func names_by_number() -> void:
+	var type: Object = ClassDB.instantiate("LiberaFxEffect")
+	var place: int = type.name_id("position")
+	var trigger: int = type.name_id("trigger")
+	var finished: int = type.name_id("finished")
+	var unknown: int = type.name_id("no such")
+	check(place != 0 and place == type.name_id("position") and place != type.name_id("Position") and type.name_id("") == 0, "a name and its number")
+	check(type.name_id("a") == hex_id("af63dc4c", "8601ec8c"), "the number is the one of the other engines: %d" % type.name_id("a"))
+	type.free()
+	var effect: Variant = effect_of("RootGameIo")
+	check(effect.set_property_id(place, Vector3(1, 2, 3)) == 0 and effect.set_property_id(unknown, 1.0) != 0, "before play")
+	check(effect.set_property_id(0, 1.0) == effect.set_property("", 1.0), "no name before play is an empty text")
+	signals.clear()
+	effect.signal_received.connect(func(event: RefCounted) -> void: signals.append(event))
+	if not play(effect):
+		return
+	step(effect, 1)
+	check(effect.get_property("position") == Vector3(1, 2, 3), "the value waited: %s" % [effect.get_property("position")])
+	check(effect.set_property_id(place, Vector3(4, 5, 6)) == 0 and effect.get_property_id(place) == Vector3(4, 5, 6), "set and read by number")
+	check(effect.set_property("position", Vector3(7, 8, 9)) == 0 and effect.clear_property_id(place) == 0
+		and effect.get_property("position") != Vector3(7, 8, 9), "the text and the number are one property")
+	for none: int in [0, unknown]:
+		var text := "" if none == 0 else "no such"
+		check(effect.set_property_id(none, 1.0) == effect.set_property(text, 1.0) and effect.set_property_id(none, 1.0) != 0
+			and effect.clear_property_id(none) == effect.clear_property(text) and effect.send_signal_id(none) == effect.send_signal(text)
+			and effect.send_signal_id(none) != 0 and effect.get_property_id(none) == null, "no such name: '%s'" % text)
+	check(effect.set_property_spatial_id(place, 0, PackedFloat64Array([1, 2, 3])) == 0
+		and effect.get_property("position") == effect.get_property_id(place), "with a kind")
+	check(effect.send_signal_id(trigger) == 0, "send by number")
+	step(effect, 1)
+	check(signals.size() == 1 and signals[0].name_id == finished and signals[0].name == "finished", "the event has the name and its number")
+	check(effect.stop_id(trigger) == 0 and effect.is_playing(), "stop with a Signal by number leaves the end to the effect")
+	check(effect.stop_id(0) == 0 and not effect.is_playing(), "no name stops at once")
+	effect.free()
+
+
+func hex_id(high: String, low: String) -> int:
+	return (high.hex_to_int() << 32) | low.hex_to_int()
 
 
 # A place comes back as it was set, whatever the effect's origin is: the owner's place, or that of set_effect_origin.
