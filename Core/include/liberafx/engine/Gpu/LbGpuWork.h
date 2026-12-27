@@ -21,7 +21,8 @@ namespace liberafx::gpu_work {
 
 // The shader modules (Core/Shared/Shaders) whose kernels a list may name.
 enum class Module : std::uint32_t { ParticleSort = 0, InstanceParameters = 1, SpriteInstances = 2, ModelInstances = 3, RenderGraph = 4, RenderGraphBatch = 5,
-    PointSetParticles = 6, PointSetTopology = 7, PointSetInstall = 8 };
+    PointSetParticles = 6, PointSetTopology = 7, PointSetInstall = 8,
+    DrawBox = 9, StripBox = 10 };
 
 // The dispatches of one stage and step never read what another of them writes, so an executor may record those of several systems together (#336).
 // None: work that is never shared.
@@ -183,5 +184,26 @@ LIBERA_RUNTIME_CORE_API void addPointSetTopology(Builder& builder, const PointSe
 // Copies a source's region into the World Field data of a reader. set: its index in the scope's table.
 LIBERA_RUNTIME_CORE_API void addPointSetInstall(Builder& builder, std::uint32_t set, std::uint32_t regionWords, std::uint32_t region,
     std::uint32_t worldFields);
+
+// ---- The box that a draw really covers (GpuDrawBox.lsl, GpuStripBox.lsl; host::decodeDrawnBox reads it) ----
+
+struct DrawBoxInput {
+    std::uint32_t structSize = sizeof(DrawBoxInput);
+    std::uint32_t instances = 0;
+    float meshCentre[3] = {}, meshExtent[3] = {}; // of the drawn shape, in the space of the instance rows
+    float toBox[3][4] = {};                       // rows: from the instances' space to the box's
+};
+struct StripBoxInput {
+    std::uint32_t structSize = sizeof(StripBoxInput);
+    std::uint32_t segments = 0;                   // that the topology's buffers hold
+    float halfWidth = 0;                          // of a strip of width 1, in the box's space
+    float toBox[3][4] = {};                       // rows: from the points' space to the box's
+};
+// The external buffers, by index.
+struct StripBoxBuffers { std::uint32_t points = 0, segments = 0, counters = 0; };
+
+// Return the resource with host::kLbDrawnBoxWords words to read back, or kLbUnbound when there is nothing to measure. instances: an external buffer.
+LIBERA_RUNTIME_CORE_API auto addDrawBox(Builder& builder, const DrawBoxInput& input, std::uint32_t instances) -> std::uint32_t;
+LIBERA_RUNTIME_CORE_API auto addStripBox(Builder& builder, const StripBoxInput& input, const StripBoxBuffers& buffers) -> std::uint32_t;
 
 } // namespace liberafx::gpu_work

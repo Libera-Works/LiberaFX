@@ -267,6 +267,36 @@ int main()
     work::addPointSetInstall(builder, 7, 130, 0, 1);
     list = builder.view();
     LIBERAFX_CHECK(list.dispatchCount == 1 && list.bindingCount == 2 && source({7, 130, 0, 0}) && list.dispatches[0].groups[0] == 3);
+
+    // The box of a draw: six words that start as zeros, and the constants behind each other as in *.shader.json.
+    const auto last = [&](std::size_t bytes) {
+        auto value = 0.0f;
+        std::memcpy(&value, list.data + list.dispatches[0].constants + bytes - 4, 4);
+        return list.dispatches[0].constantsSize == bytes ? value : -1.0f;
+    };
+    auto instances = work::DrawBoxInput{};
+    instances.instances = 65;
+    instances.meshExtent[2] = 3;
+    instances.toBox[2][3] = 11;
+    builder.reset();
+    auto box = work::addDrawBox(builder, instances, 0);
+    list = builder.view();
+    LIBERAFX_CHECK(list.dispatchCount == 1 && list.bindingCount == 2 && list.bindings[1] == box && list.dispatches[0].groups[0] == 2);
+    LIBERAFX_CHECK(list.resources[box].count == 6 && list.resources[box].clear == 1 && word(list, list.dispatches[0], 0) == 65 && last(96) == 11);
+    auto extent = 0.0f;
+    std::memcpy(&extent, list.data + list.dispatches[0].constants + 40, 4);
+    LIBERAFX_CHECK(extent == 3);
+    auto strips = work::StripBoxInput{};
+    strips.segments = 64;
+    strips.halfWidth = 0.5f;
+    strips.toBox[2][3] = 12;
+    builder.reset();
+    box = work::addStripBox(builder, strips, {0, 1, 2});
+    list = builder.view();
+    LIBERAFX_CHECK(list.bindingCount == 4 && list.bindings[3] == box && list.dispatches[0].groups[0] == 1 && last(64) == 12);
+    LIBERAFX_CHECK(word(list, list.dispatches[0], 0) == 64 && word(list, list.dispatches[0], 1) == 0x3f000000u);
+    builder.reset();
+    LIBERAFX_CHECK(work::addDrawBox(builder, {}, 0) == work::kLbUnbound && work::addStripBox(builder, {}, {}) == work::kLbUnbound);
     std::puts("GPU work lists: ok");
     return 0;
 }

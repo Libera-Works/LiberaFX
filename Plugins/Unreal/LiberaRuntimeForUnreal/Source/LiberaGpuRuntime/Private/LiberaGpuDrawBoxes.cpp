@@ -2,54 +2,11 @@
 #include "LiberaGpuDrawBoxPass.h"
 #include "LiberaGpuAsyncReadback.h"
 #include "LiberaGpuTopology.h"
-#include "GlobalShader.h"
+#include "LiberaGpuWork.h"
 #include "Misc/ScopeLock.h"
-#include "RenderGraphUtils.h"
 #include "RenderingThread.h"
-#include "ShaderParameterStruct.h"
 
 static constexpr uint32 kLbDrawBoxBytes = liberafx::host::kLbDrawnBoxWords * sizeof(uint32);
-
-class FLiberaGpuDrawBoxCS : public FGlobalShader
-{
-    DECLARE_GLOBAL_SHADER(FLiberaGpuDrawBoxCS);
-    SHADER_USE_PARAMETER_STRUCT(FLiberaGpuDrawBoxCS, FGlobalShader);
-    BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
-        // Generated from Core/Shared/Shaders/GpuDrawBox (gpu-draw-box).
-        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float4>, LiberaGpuDrawBoxInstances)
-        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuDrawBoxBox)
-        SHADER_PARAMETER(uint32, LiberaGpuDrawBoxInstanceCount)
-        SHADER_PARAMETER(FVector4f, LiberaGpuDrawBoxMeshCentre)
-        SHADER_PARAMETER(FVector4f, LiberaGpuDrawBoxMeshExtent)
-        SHADER_PARAMETER_ARRAY(FVector4f, LiberaGpuDrawBoxToBox, [3])
-    END_SHADER_PARAMETER_STRUCT()
-    static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters)
-    {
-        return IsFeatureLevelSupported(parameters.Platform, ERHIFeatureLevel::SM5);
-    }
-};
-IMPLEMENT_GLOBAL_SHADER(FLiberaGpuDrawBoxCS, "/LiberaGpu/Private/LiberaGpuDrawBox.usf", "Measure", SF_Compute);
-
-class FLiberaGpuStripBoxCS : public FGlobalShader
-{
-    DECLARE_GLOBAL_SHADER(FLiberaGpuStripBoxCS);
-    SHADER_USE_PARAMETER_STRUCT(FLiberaGpuStripBoxCS, FGlobalShader);
-    BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
-        // Generated from Core/Shared/Shaders/GpuStripBox (gpu-strip-box).
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaGpuStripBoxPoints)
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaGpuStripBoxSegments)
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaGpuStripBoxCounters)
-        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuStripBoxBox)
-        SHADER_PARAMETER(uint32, LiberaGpuStripBoxSegmentCapacity)
-        SHADER_PARAMETER(float, LiberaGpuStripBoxHalfWidth)
-        SHADER_PARAMETER_ARRAY(FVector4f, LiberaGpuStripBoxToBox, [3])
-    END_SHADER_PARAMETER_STRUCT()
-    static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters)
-    {
-        return IsFeatureLevelSupported(parameters.Platform, ERHIFeatureLevel::SM5);
-    }
-};
-IMPLEMENT_GLOBAL_SHADER(FLiberaGpuStripBoxCS, "/LiberaGpu/Private/LiberaGpuStripBox.usf", "Measure", SF_Compute);
 
 struct FLiberaGpuDrawBoxLog::FDownload
 {
@@ -123,68 +80,56 @@ void FLiberaGpuDrawBoxLog::Download(FRDGBuilder& graph, FRDGBufferRef words, con
 }
 
 // The kernels' rows (column vectors) of a row-vector matrix.
-static void PutRows(const FMatrix& matrix, TStaticArray<FVector4f, 3>& rows)
+static void PutRows(const FMatrix& matrix, float (&rows)[3][4])
 {
     for (auto row = 0; row < 3; ++row)
-        rows[row] = FVector4f(FVector4(matrix.M[0][row], matrix.M[1][row], matrix.M[2][row], matrix.M[3][row]));
+        for (auto column = 0; column < 4; ++column) rows[row][column] = float(matrix.M[column][row]);
 }
 
-// The box's words, all 0; null when a download of this draw is on its way.
-static FRDGBufferRef Begin(FRDGBuilder& graph, const FLiberaGpuDrawBoxPlace& place, const void* draw)
+// Whether to measure: not while a download of this draw is on its way.
+static bool Wanted(const FLiberaGpuDrawBoxPlace& place, const void* draw)
 {
-    if (!place.Log) return nullptr;
+    if (!place.Log) return false;
     place.Log->Poll();
-    if (place.Log->IsPending(draw, place.Key.Renderer)) return nullptr;
-    const auto words = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(sizeof(uint32), liberafx::host::kLbDrawnBoxWords),
-        TEXT("LiberaGpu.DrawBox"));
-    AddClearUAVPass(graph, graph.CreateUAV(words), 0u);
-    return words;
+    return !place.Log->IsPending(draw, place.Key.Renderer);
 }
 
 void AddLiberaGpuDrawBoxPass(FRDGBuilder& graph, const FLiberaGpuDrawBoxPlace& place, const void* draw, FRDGBufferRef instances,
     int32 count, const FVector& hostOrigin)
 {
-    if (!instances || count <= 0) return;
-    const auto words = Begin(graph, place, draw);
-    if (!words) return;
-    auto rows = TStaticArray<FVector4f, 3>{};
-    PutRows(FTranslationMatrix(hostOrigin) * place.WorldToBox, rows);
-    auto* pass = graph.AllocParameters<FLiberaGpuDrawBoxCS::FParameters>();
-    pass->LiberaGpuDrawBoxInstances = graph.CreateUAV(instances);
-    pass->LiberaGpuDrawBoxBox = graph.CreateUAV(words);
-    pass->LiberaGpuDrawBoxInstanceCount = uint32(count);
-    pass->LiberaGpuDrawBoxMeshCentre = FVector4f(FVector3f(place.MeshCentre), 0);
-    pass->LiberaGpuDrawBoxMeshExtent = FVector4f(FVector3f(place.MeshExtent), 0);
-    for (auto row = 0; row < 3; ++row) pass->LiberaGpuDrawBoxToBox[row] = rows[row];
-    FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LiberaGpu.DrawBox"),
-        TShaderMapRef<FLiberaGpuDrawBoxCS>(GetGlobalShaderMap(GMaxRHIFeatureLevel)), pass,
-        FComputeShaderUtils::GetGroupCount(count, 64));
-    place.Log->Download(graph, words, draw, place.Key, place.Eye);
+    if (!instances || count <= 0 || !Wanted(place, draw)) return;
+    auto input = liberafx::gpu_work::DrawBoxInput{};
+    input.instances = uint32(count);
+    for (auto axis = 0; axis < 3; ++axis)
+    {
+        input.meshCentre[axis] = float(place.MeshCentre[axis]);
+        input.meshExtent[axis] = float(place.MeshExtent[axis]);
+    }
+    PutRows(FTranslationMatrix(hostOrigin) * place.WorldToBox, input.toBox);
+    static auto builder = liberafx::gpu_work::Builder{}; // render thread; keeps its memory
+    builder.reset();
+    const auto box = liberafx::gpu_work::addDrawBox(builder, input, 0);
+    const FLiberaGpuWorkInput given[]{{instances, nullptr}};
+    place.Log->Download(graph, AddLiberaGpuWork(graph, builder.view(), given, nullptr)[int32(box)], draw, place.Key, place.Eye);
 }
 
 void AddLiberaGpuStripBoxPass(FRDGBuilder& graph, const FLiberaGpuTopology& topology, FRDGBufferRef points,
     const FLiberaGpuRenderView& render)
 {
-    if (!topology.Box || !points) return;
+    if (!topology.Box || !points || !Wanted(*topology.Box, &topology)) return;
     const auto& place = *topology.Box;
-    const auto words = Begin(graph, place, &topology);
-    if (!words) return;
     const auto world = FTranslationMatrix(render.HostOrigin) * place.WorldToBox;
-    auto rows = TStaticArray<FVector4f, 3>{};
-    PutRows(FMatrix(LiberaGpuTopologySimToHost(render).GetTransposed()) * world, rows);
     // As wide as the draw makes it (LiberaGpuTopologyDrawWidthToHost).
     const auto size = FVector(world.M[0][0], world.M[0][1], world.M[0][2]).Size();
-    const auto segments = topology.PointCapacity();
-    auto* pass = graph.AllocParameters<FLiberaGpuStripBoxCS::FParameters>();
-    pass->LiberaGpuStripBoxPoints = graph.CreateSRV(points);
-    pass->LiberaGpuStripBoxSegments = graph.CreateSRV(graph.RegisterExternalBuffer(topology.Segments));
-    pass->LiberaGpuStripBoxCounters = graph.CreateSRV(graph.RegisterExternalBuffer(topology.Counters));
-    pass->LiberaGpuStripBoxBox = graph.CreateUAV(words);
-    pass->LiberaGpuStripBoxSegmentCapacity = segments;
-    pass->LiberaGpuStripBoxHalfWidth = float(0.5 * FMath::Abs(topology.Draw.SizeScale * render.UnitsPerMetre) * size);
-    for (auto row = 0; row < 3; ++row) pass->LiberaGpuStripBoxToBox[row] = rows[row];
-    FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LiberaGpu.StripBox"),
-        TShaderMapRef<FLiberaGpuStripBoxCS>(GetGlobalShaderMap(GMaxRHIFeatureLevel)), pass,
-        FComputeShaderUtils::GetGroupCount(int32(segments), 64));
-    place.Log->Download(graph, words, &topology, place.Key, place.Eye);
+    auto input = liberafx::gpu_work::StripBoxInput{};
+    input.segments = topology.PointCapacity();
+    input.halfWidth = float(0.5 * FMath::Abs(topology.Draw.SizeScale * render.UnitsPerMetre) * size);
+    PutRows(FMatrix(LiberaGpuTopologySimToHost(render).GetTransposed()) * world, input.toBox);
+    static auto builder = liberafx::gpu_work::Builder{}; // render thread; keeps its memory
+    builder.reset();
+    const auto box = liberafx::gpu_work::addStripBox(builder, input, {0, 1, 2});
+    if (box == liberafx::gpu_work::kLbUnbound) return;
+    const FLiberaGpuWorkInput given[]{{points, nullptr}, {graph.RegisterExternalBuffer(topology.Segments), nullptr},
+        {graph.RegisterExternalBuffer(topology.Counters), nullptr}};
+    place.Log->Download(graph, AddLiberaGpuWork(graph, builder.view(), given, nullptr)[int32(box)], &topology, place.Key, place.Eye);
 }

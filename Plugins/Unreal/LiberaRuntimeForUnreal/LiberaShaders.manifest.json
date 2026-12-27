@@ -945,6 +945,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuDrawBox.usf",
+      "sources": [
+        "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuDrawBoxModule.generated.cpp"
+      ],
       "bindings": [
         {
           "name": "Instances",
@@ -2069,6 +2072,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuStripBox.usf",
+      "sources": [
+        "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuStripBoxModule.generated.cpp"
+      ],
       "bindings": [
         {
           "name": "Points",

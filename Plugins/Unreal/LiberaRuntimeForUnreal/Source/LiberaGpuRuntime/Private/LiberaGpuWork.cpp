@@ -18,6 +18,8 @@ const FLiberaGpuModule& ModuleOf(uint32 index)
     case liberafx::gpu_work::Module::PointSetParticles: return LiberaGpuPointSetParticlesModule();
     case liberafx::gpu_work::Module::PointSetTopology: return LiberaGpuPointSetTopologyModule();
     case liberafx::gpu_work::Module::PointSetInstall: return LiberaGpuPointSetInstallModule();
+    case liberafx::gpu_work::Module::DrawBox: return LiberaGpuDrawBoxModule();
+    case liberafx::gpu_work::Module::StripBox: return LiberaGpuStripBoxModule();
     default: check(index == uint32(liberafx::gpu_work::Module::ParticleSort)); return LiberaGpuParticleSortModule();
     }
 }
@@ -51,7 +53,7 @@ struct FLiberaGpuWorkBuffers
             Buffers.Add(resource.dataSize
                 ? CreateStructuredBuffer(graph, name, resource.stride, resource.count, list.data + resource.dataOffset, resource.dataSize)
                 : graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(resource.stride, resource.count), name));
-            if (resource.clear) AddClearUAVFloatPass(graph, static_cast<FRDGBufferUAVRef>(View(index, true)), 0.0f);
+            if (resource.clear) AddClearUAVPass(graph, static_cast<FRDGBufferUAVRef>(View(index, true)), 0u);
         }
     }
 

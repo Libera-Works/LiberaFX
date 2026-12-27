@@ -28,7 +28,8 @@
   "profiles": {
     "compute": {
       "outputs": {
-        "unreal": { "path": "Shaders/Private/LiberaGpuDrawBox.usf" },
+        "unreal": { "path": "Shaders/Private/LiberaGpuDrawBox.usf",
+          "modulePath": "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuDrawBoxModule.generated.cpp" },
         "unity": { "path": "Runtime/Resources/LiberaGpuDrawBox.compute" },
         "godot": { "path": "src/Gpu/Shaders/LiberaGpuDrawBox.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuDrawBox" }
       }
