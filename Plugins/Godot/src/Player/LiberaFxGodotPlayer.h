@@ -149,16 +149,17 @@ public:
     // An effect whose node left the tree: it is asked at the end of this frame whether it is back.
     void left_tree(LiberaFxEffect& player);
     void _exit_tree() override;
-    bool set_external_shape(uint64_t id, const godot::PackedStringArray& tags, const ExternalFieldShape& shape);
+    // The tags, names and attributes here are shared names (sharedName, #593).
+    bool set_external_shape(uint64_t id, SharedNames tags, const ExternalFieldShape& shape);
     void remove_external_shape(uint64_t id);
-    bool query_fields(const godot::PackedStringArray& tags, int mode, int combine, const godot::Vector3& position, FieldQueryResult& out) const;
+    bool query_fields(SharedNames tags, int mode, int combine, const godot::Vector3& position, FieldQueryResult& out) const;
     const std::vector<FieldPhysicsEvent>& last_physics_events() const { return physics_; }
     // Tests (#175): from the next advance on, this image instead of the readback (width 0 ends it).
     void set_scene_depth_for_test(const CpuSceneDepthImage& image);
     // #201 Shared Point Sets (shared-point-sets.md §8): Godot positions and the world's basis; values: count x
     // attribute count x 4 floats. An empty point list leaves the name.
-    bool set_shared_points(uint64_t publisher, const std::string& name, const std::vector<double>& positions,
-                           const std::vector<std::string>& attributes, const std::vector<float>& values);
+    bool set_shared_points(uint64_t publisher, NameId name, const std::vector<double>& positions,
+                           const std::vector<NameId>& attributes, const std::vector<float>& values);
     void remove_shared_point_publisher(uint64_t publisher);
     bool shared_point_stats(const std::string& name, shared_points::NameStats& out) const;
     // #203 stage C: names effects read at the last advance that nothing publishes.
@@ -700,15 +701,16 @@ private:
     Result supplyPointSetTextures(SpawnableHost& host) const;
     // #103 phase 5: each Skeletal Mesh Point Set's pose, before every advance (from updateCurrentCamera).
     Result publishPointSetPoses(SpawnableHost& host) const;
-    struct PointSetSkin { std::string identity; godot::ObjectID instance; std::uint32_t boneCount = 0, morphCount = 0; };
+    struct PointSetSkin { NameId identity; godot::ObjectID instance; std::uint32_t boneCount = 0, morphCount = 0; };
     mutable std::vector<PointSetSkin> pointSetSkins_;
     // #105 Engine Splines (Path3D per slot; default: Path3D siblings and parent) and External Points, sent before
     // every advance when they change (LiberaFxGodotPlayerPointSetCurves.cpp).
     Result publishPointSetCurves(SpawnableHost& host) const;
-    std::map<std::string, std::vector<godot::ObjectID>> splineBindings_;
-    struct PointSetPointsSlot { std::vector<float> vertices; bool dirty = true; };
-    mutable std::map<std::string, PointSetPointsSlot> pointSetPoints_;
-    mutable std::map<std::string, std::vector<std::vector<float>>> sentSplineKnots_; // by slot, one entry a spline; empty: nothing sent
+    std::map<NameId, std::vector<godot::ObjectID>> splineBindings_; // slots are shared names (#593)
+    // The text is the one that set_point_set_points got: a script may give the points in every frame.
+    struct PointSetPointsSlot { String text; NameId slot; std::vector<float> vertices; bool dirty = true; };
+    mutable std::vector<PointSetPointsSlot> pointSetPoints_;
+    mutable std::map<NameId, std::vector<std::vector<float>>> sentSplineKnots_; // by slot, one entry a spline; empty: nothing sent
     // #165 bones and sockets in External Points slots (LiberaFxGodotPlayerBoneSlots.cpp), before every advance.
     Result publishBoneSlots(SpawnableHost& host) const;
     struct BoneSlotState {
@@ -724,12 +726,12 @@ private:
         std::string saidNoSkeleton;
         bool found = false;
     };
-    mutable std::map<std::string, BoneSlotState> boneSlotStates_;
+    mutable std::map<NameId, BoneSlotState> boneSlotStates_;
     mutable std::map<std::string, std::string> packageBoneSlots_; // the lists the effect brings, read once a host
     mutable bool packageBoneSlotsRead_ = false;
     Dictionary boneSlots_;
     // #593: the slots of this node and of the effect as they were last read, until boneSlots_ says something else.
-    struct BoneSlotEntry { std::string slot, bones, skeletonPath; godot::NodePath skeleton; };
+    struct BoneSlotEntry { NameId id; std::string slot, bones, skeletonPath; godot::NodePath skeleton; };
     mutable std::vector<BoneSlotEntry> boneSlotEntries_;
     mutable Dictionary boneSlotsRead_;
     mutable bool boneSlotEntriesRead_ = false;

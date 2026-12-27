@@ -16,17 +16,15 @@ using godot::PackedVector3Array;
 using godot::String;
 using godot::Vector3;
 
-bool LiberaSharedEffectWorld::set_shared_points(uint64_t publisher, const std::string& name, const std::vector<double>& positions,
-                                                const std::vector<std::string>& attributes, const std::vector<float>& values)
+bool LiberaSharedEffectWorld::set_shared_points(uint64_t publisher, NameId name, const std::vector<double>& positions,
+                                                const std::vector<NameId>& attributes, const std::vector<float>& values)
 {
     if (!world_ && EffectWorld::create(worldOptions(), world_) != Result::Ok) return false;
     const auto count = positions.size() / 3;
     if (positions.size() != count * 3 || values.size() != count * attributes.size() * 4) return false;
     auto ids = std::vector<std::uint64_t>(count);
     for (auto i = std::size_t{}; i < count; ++i) ids[i] = i;
-    auto pointers = std::vector<const char*>{};
-    for (const auto& attribute : attributes) pointers.push_back(attribute.c_str());
-    return world_->setSharedPoints(publisher, name.c_str(), positions.data(), ids.data(), count, pointers.data(), pointers.size(),
+    return world_->setSharedPoints(publisher, name, positions.data(), ids.data(), count, {attributes.data(), attributes.size()},
                                    values.data(), basis_) == Result::Ok;
 }
 
@@ -79,10 +77,11 @@ class LiberaPointSource final : public godot::Node3D {
     GDCLASS(LiberaPointSource, godot::Node3D)
     String sharedName_;
     bool enabled_ = true, includeChildren_ = false, published_ = false;
-    std::string publishedName_;
+    NameId sharedId_, publishedName_; // shared names (#593)
     godot::TypedArray<godot::NodePath> points_;
     PackedVector3Array localPoints_, worldPoints_;
     PackedStringArray attributeNames_;
+    std::vector<NameId> attributeIds_;
     std::vector<std::vector<godot::Vector4>> attributeValues_;
     std::vector<String> warnedPoints_;
 
@@ -136,7 +135,7 @@ protected:
     }
 
 public:
-    void set_shared_name(const String& value) { sharedName_ = value; }
+    void set_shared_name(const String& value) { sharedName_ = value; sharedId_ = sharedName(value.utf8().get_data()); }
     String get_shared_name() const { return sharedName_; }
     void set_enabled(bool value) { enabled_ = value; }
     bool get_enabled() const { return enabled_; }
@@ -156,6 +155,7 @@ public:
         auto index = attributeNames_.find(name);
         if (index < 0) {
             attributeNames_.push_back(name);
+            attributeIds_.push_back(sharedName(name.utf8().get_data()));
             attributeValues_.emplace_back();
             index = attributeNames_.size() - 1;
         }
@@ -194,14 +194,13 @@ public:
             unpublish();
             return false;
         }
-        const auto name = std::string(sharedName_.utf8().get_data());
-        if (published_ && publishedName_ != name) unpublish(); // a renamed source leaves its old name
+        if (published_ && publishedName_ != sharedId_) unpublish(); // a renamed source leaves its old name
         const auto points = get_published_points();
         auto positions = std::vector<double>{};
         for (auto i = int64_t{}; i < points.size(); ++i) positions.insert(positions.end(), {points[i].x, points[i].y, points[i].z});
-        auto names = std::vector<std::string>{};
-        for (auto i = int64_t{}; i < attributeNames_.size(); ++i) names.emplace_back(attributeNames_[i].utf8().get_data());
-        if (std::find(names.begin(), names.end(), "Alive") != names.end()) return false; // reserved
+        constexpr auto aliveName = NameId{shared_points::kLbSharedAliveAttribute};
+        auto names = attributeIds_;
+        if (std::find(names.begin(), names.end(), aliveName) != names.end()) return false; // reserved
         // #374: a node that is missing keeps its place in the list with Alive 0, so the points after it do not move up.
         auto alive = std::vector<float>(static_cast<std::size_t>(points.size()), 1.0f);
         auto missing = false;
@@ -216,7 +215,7 @@ public:
                 " is not a Node3D in the tree. Its point keeps its place with Alive 0.");
         }
         const auto given = names.size();
-        if (missing) names.emplace_back("Alive");
+        if (missing) names.push_back(aliveName);
         auto values = std::vector<float>(static_cast<std::size_t>(points.size()) * names.size() * 4);
         for (auto column = std::size_t{}; column < given; ++column)
             for (auto point = std::size_t{}; point < static_cast<std::size_t>(points.size()) && point < attributeValues_[column].size(); ++point)
@@ -224,9 +223,9 @@ public:
                     values[(point * names.size() + column) * 4 + lane] = static_cast<float>(attributeValues_[column][point][lane]);
         if (missing)
             for (auto point = std::size_t{}; point < alive.size(); ++point) values[(point * names.size() + given) * 4] = alive[point];
-        const auto ok = shared->set_shared_points(publisher(), name, positions, names, values);
+        const auto ok = shared->set_shared_points(publisher(), sharedId_, positions, names, values);
         published_ = ok && !points.is_empty();
-        publishedName_ = name;
+        publishedName_ = sharedId_;
         return ok;
     }
 

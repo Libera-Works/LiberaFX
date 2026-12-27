@@ -148,11 +148,12 @@ Result LiberaFxEffect::publishBoneSlots(SpawnableHost& host) const
         boneSlotEntriesRead_ = false;
         auto& entries = boneSlotEntries_;
         entries.clear();
-        auto kept = std::set<std::string>{};
+        auto kept = std::set<NameId>{};
         const auto slots = boneSlots_.keys();
         for (auto index = 0; index < slots.size(); ++index) {
-            auto entry = BoneSlotEntry{boneSlotText(slots[index]), {}, {}, {}};
-            if (entry.slot.empty() || !kept.insert(entry.slot).second) continue;
+            auto entry = BoneSlotEntry{{}, boneSlotText(slots[index]), {}, {}, {}};
+            entry.id = sharedName(entry.slot);
+            if (!entry.id || !kept.insert(entry.id).second) continue;
             const auto value = boneSlots_[slots[index]];
             if (value.get_type() == godot::Variant::DICTIONARY) {
                 const auto from = Dictionary(value);
@@ -164,11 +165,11 @@ Result LiberaFxEffect::publishBoneSlots(SpawnableHost& host) const
             entries.push_back(std::move(entry));
         }
         for (const auto& [slot, list] : packageBoneSlots_)
-            if (!list.empty() && kept.insert(slot).second) entries.push_back({slot, list, {}, {}});
+            if (const auto id = sharedName(slot); id && !list.empty() && kept.insert(id).second) entries.push_back({id, slot, list, {}, {}});
         // A slot that left the node is empty from now on.
         for (auto state = boneSlotStates_.begin(); state != boneSlotStates_.end();) {
             if (kept.count(state->first)) { ++state; continue; }
-            if (const auto result = host.setPointSetBones(state->first.c_str(), "", nullptr, 0, bones, message); result != Result::Ok) return result;
+            if (const auto result = host.setPointSetBones(sharedText(state->first), "", nullptr, 0, bones, message); result != Result::Ok) return result;
             state = boneSlotStates_.erase(state);
         }
         boneSlotsRead_ = boneSlots_.duplicate(true);
@@ -178,8 +179,8 @@ Result LiberaFxEffect::publishBoneSlots(SpawnableHost& host) const
     const auto toOwner = get_global_transform().affine_inverse();
     const auto parent = get_parent() ? godot::ObjectID(get_parent()->get_instance_id()) : godot::ObjectID();
     auto matrices = std::vector<float>{}, turned = std::vector<float>{}, rests = std::vector<float>{};
-    for (const auto& [slot, list, pathText, path] : boneSlotEntries_) {
-        auto& state = boneSlotStates_[slot];
+    for (const auto& [id, slot, list, pathText, path] : boneSlotEntries_) {
+        auto& state = boneSlotStates_[id];
         auto* skeleton = godot::Object::cast_to<godot::Skeleton3D>(godot::ObjectDB::get_instance(state.skeleton));
         auto current = state.found && state.bones == list && state.skeletonPath == pathText && state.parent == parent &&
             (state.lookAgain == 0 || --state.lookAgain > 0) &&
@@ -233,7 +234,7 @@ Result LiberaFxEffect::publishBoneSlots(SpawnableHost& host) const
                 state.points.push_back(bone == bone_points::kLbMissingBone ? BoneSlotState::Point{} : points[bone]);
             }
             state.rests.clear();
-            if (skeleton && host.pointSetBoneTurns(slot.c_str()))
+            if (skeleton && host.pointSetBoneTurns(id))
                 for (const auto& point : state.points) {
                     auto& rest = state.rests.emplace_back();
                     const auto* node = godot::Object::cast_to<godot::Node3D>(godot::ObjectDB::get_instance(point.node));
@@ -268,7 +269,7 @@ Result LiberaFxEffect::publishBoneSlots(SpawnableHost& host) const
             else std::copy_n(&matrices[point * 12], 12, &turned[point * 12]);
             putBoneSlotMatrix(fromSkeleton * rest.pose, &rests[point * 12]);
         }
-        if (const auto result = host.setPointSetBonePose(slot.c_str(), matrices.data(), static_cast<std::uint32_t>(state.points.size()),
+        if (const auto result = host.setPointSetBonePose(id, matrices.data(), static_cast<std::uint32_t>(state.points.size()),
                 turns ? turned.data() : nullptr, turns ? rests.data() : nullptr);
             result != Result::Ok)
             return result;

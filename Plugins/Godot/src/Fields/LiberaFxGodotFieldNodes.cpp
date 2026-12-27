@@ -20,27 +20,20 @@ using godot::Vector3;
 using godot::Variant;
 
 namespace {
-// Tags as UTF-8 C strings (at most 64) for the native calls.
-struct TagList final {
-    std::vector<std::string> storage;
-    std::vector<const char*> pointers;
-    explicit TagList(const PackedStringArray& tags)
-    {
-        for (auto i = int64_t{}; i < tags.size() && storage.size() < 64; ++i) {
-            const auto text = tags[i].utf8();
-            if (text.length() > 0) storage.emplace_back(text.get_data());
-        }
-        for (const auto& tag : storage) pointers.push_back(tag.c_str());
-    }
-};
+// Tags as shared names (at most 64), when a node gets them (#593).
+std::vector<NameId> tagNames(const PackedStringArray& tags)
+{
+    auto names = std::vector<NameId>{};
+    for (auto i = int64_t{}; i < tags.size() && names.size() < 64; ++i)
+        if (!tags[i].is_empty()) names.push_back(sharedName(tags[i].utf8().get_data()));
+    return names;
+}
 Vector3 vector(const double value[3]) { return Vector3(float(value[0]), float(value[1]), float(value[2])); }
 }
 
-bool LiberaSharedEffectWorld::set_external_shape(uint64_t id, const PackedStringArray& tags, const ExternalFieldShape& shape)
+bool LiberaSharedEffectWorld::set_external_shape(uint64_t id, SharedNames tags, const ExternalFieldShape& shape)
 {
-    if (!world_) return false;
-    const auto list = TagList(tags);
-    return world_->setExternalShape(id, list.pointers.data(), list.pointers.size(), shape, basis_) == Result::Ok;
+    return world_ && world_->setExternalShape(id, tags, shape, basis_) == Result::Ok;
 }
 
 void LiberaSharedEffectWorld::remove_external_shape(uint64_t id)
@@ -48,14 +41,13 @@ void LiberaSharedEffectWorld::remove_external_shape(uint64_t id)
     if (world_) world_->removeExternalShape(id);
 }
 
-bool LiberaSharedEffectWorld::query_fields(const PackedStringArray& tags, int mode, int combine, const Vector3& position,
+bool LiberaSharedEffectWorld::query_fields(SharedNames tags, int mode, int combine, const Vector3& position,
                                            FieldQueryResult& out) const
 {
     out = {};
     if (!world_ || mode < 0 || mode > 2 || combine < 0 || combine > 2) return false;
-    const auto list = TagList(tags);
     const double p[3] = {position.x, position.y, position.z};
-    return world_->queryFields(list.pointers.data(), list.pointers.size(), static_cast<uint8_t>(mode), static_cast<uint8_t>(combine), p,
+    return world_->queryFields(tags, static_cast<uint8_t>(mode), static_cast<uint8_t>(combine), p,
                                basis_, out) == Result::Ok;
 }
 
@@ -103,6 +95,7 @@ void LiberaSharedEffectWorld::applyPhysicsEvents()
 class LiberaFieldSource final : public godot::Node3D {
     GDCLASS(LiberaFieldSource, godot::Node3D)
     PackedStringArray tags_;
+    std::vector<NameId> tagNames_;
     int shape_ = 0; // 0 sphere, 1 capsule (along local Y, like CapsuleShape3D), 2 box
     double radius_ = 0.5, height_ = 2;
     Vector3 boxSize_ = Vector3(1, 1, 1);
@@ -189,7 +182,7 @@ protected:
     }
 
 public:
-    void set_tags(const PackedStringArray& value) { tags_ = value; }
+    void set_tags(const PackedStringArray& value) { tags_ = value; tagNames_ = tagNames(value); }
     PackedStringArray get_tags() const { return tags_; }
     void set_shape(int value) { shape_ = std::clamp(value, 0, 2); }
     int get_shape() const { return shape_; }
@@ -276,7 +269,7 @@ public:
             for (auto k = 0; k < 4; ++k) native.channels[k] = channels_[k];
             native.ignoredEffects = ignored.data();
             native.ignoredEffectCount = ignored.size();
-            shared->set_external_shape(id(entry), tags_, native);
+            shared->set_external_shape(id(entry), {tagNames_.data(), tagNames_.size()}, native);
         }
         removeShapes(shared, entries);
         registered_ = entries;
@@ -287,6 +280,7 @@ public:
 class LiberaFieldReceiver final : public godot::Node3D {
     GDCLASS(LiberaFieldReceiver, godot::Node3D)
     PackedStringArray tags_;
+    std::vector<NameId> tagNames_;
     int match_ = 0, combine_ = 0;
     double forceScale_ = 1;
     Dictionary last_;
@@ -320,7 +314,7 @@ protected:
     }
 
 public:
-    void set_tags(const PackedStringArray& value) { tags_ = value; }
+    void set_tags(const PackedStringArray& value) { tags_ = value; tagNames_ = tagNames(value); }
     PackedStringArray get_tags() const { return tags_; }
     void set_match(int value) { match_ = std::clamp(value, 0, 2); }
     int get_match() const { return match_; }
@@ -335,7 +329,7 @@ public:
     {
         auto result = FieldQueryResult{};
         auto* shared = LiberaSharedEffectWorld::of(*this);
-        if (shared) shared->query_fields(tags_, match_, combine_, position, result);
+        if (shared) shared->query_fields({tagNames_.data(), tagNames_.size()}, match_, combine_, position, result);
         Dictionary sample;
         sample["influence"] = result.influence;
         sample["inside"] = result.inside != 0;

@@ -71,11 +71,11 @@ Result LiberaFxEffect::publishPointSetPoses(SpawnableHost& host) const
             morphWeights.assign(skin.morphCount, 0.0f);
             for (auto shape = 0u; shape < skin.morphCount; ++shape)
                 morphWeights[shape] = instance->get_blend_shape_value(static_cast<int32_t>(shape));
-            if (const auto result = host.setPointSetMeshMorphWeights(skin.identity.c_str(), morphWeights.data(), skin.morphCount); result != Result::Ok)
+            if (const auto result = host.setPointSetMeshMorphWeights(skin.identity, morphWeights.data(), skin.morphCount); result != Result::Ok)
                 return result;
         }
         if (!instance || !instance->is_inside_tree() || !skinMatrices(*instance, skin.boneCount, matrices)) continue; // keep the last pose
-        if (const auto result = host.setPointSetMeshPose(skin.identity.c_str(), matrices.data(), skin.boneCount); result != Result::Ok)
+        if (const auto result = host.setPointSetMeshPose(skin.identity, matrices.data(), skin.boneCount); result != Result::Ok)
             return result;
     }
     if (const auto result = publishPointSetCurves(host); result != Result::Ok) return result;
@@ -87,7 +87,7 @@ Result LiberaFxEffect::supplyPointSetMeshes(SpawnableHost& host) const
     pointSetSkins_.clear();
     // A new host has no splines or points: send them all at the first advance.
     sentSplineKnots_.clear();
-    for (auto& [slot, points] : pointSetPoints_) points.dirty = true;
+    for (auto& points : pointSetPoints_) points.dirty = true;
     boneSlotStates_.clear(); // #165
     packageBoneSlots_.clear();
     packageBoneSlotsRead_ = false;
@@ -232,7 +232,7 @@ Result LiberaFxEffect::supplyPointSetMeshes(SpawnableHost& host) const
         result = host.setPointSetMeshSkin(identity.c_str(), bones.data(), weights.data(), static_cast<std::uint32_t>(vertices.size()), boneCount,
                                           names.data(), static_cast<std::uint32_t>(names.size()));
         if (result != Result::Ok) return result;
-        pointSetSkins_.push_back(PointSetSkin{identity, godot::ObjectID(instance->get_instance_id()), boneCount, morphCount});
+        pointSetSkins_.push_back(PointSetSkin{sharedName(identity), godot::ObjectID(instance->get_instance_id()), boneCount, morphCount});
     }
     return supplyPointSetTextures(host);
 }

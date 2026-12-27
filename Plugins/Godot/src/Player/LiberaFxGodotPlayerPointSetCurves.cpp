@@ -49,7 +49,9 @@ std::vector<float> pathKnots(const godot::Path3D& path, const godot::Transform3D
 
 void LiberaFxEffect::set_point_set_splines(const String& slot, const godot::Array& paths)
 {
-    auto& bound = splineBindings_[std::string(slot.utf8().get_data())];
+    const auto name = sharedName(slot.utf8().get_data());
+    if (!name) return;
+    auto& bound = splineBindings_[name];
     bound.clear();
     for (auto index = 0; index < paths.size(); ++index)
         if (auto* path = godot::Object::cast_to<godot::Path3D>(paths[index].operator godot::Object*())) bound.push_back(godot::ObjectID(path->get_instance_id()));
@@ -59,7 +61,9 @@ void LiberaFxEffect::set_point_set_points(const String& slot, const godot::Packe
 {
     // World positions to owner space; normal +Y, tangent +X, color per point (white without).
     const auto toOwner = ownerTransform(*this).affine_inverse();
-    auto& entry = pointSetPoints_[std::string(slot.utf8().get_data())];
+    auto found = std::find_if(pointSetPoints_.begin(), pointSetPoints_.end(), [&](const PointSetPointsSlot& item) { return item.text == slot; });
+    if (found == pointSetPoints_.end()) found = pointSetPoints_.insert(found, {slot, sharedName(slot.utf8().get_data()), {}, true});
+    auto& entry = *found;
     entry.vertices.assign(static_cast<std::size_t>(positions.size()) * kFloatsPerVertex, 0.0f);
     for (auto index = 0; index < positions.size(); ++index) {
         auto* vertex = entry.vertices.data() + static_cast<std::size_t>(index) * kFloatsPerVertex;
@@ -94,10 +98,10 @@ Result LiberaFxEffect::publishPointSetCurves(SpawnableHost& host) const
         }
         for (const auto& slot : slots) {
             auto paths = std::vector<const godot::Path3D*>{};
-            if (const auto bound = splineBindings_.find(slot.name); bound != splineBindings_.end()) {
+            if (const auto bound = splineBindings_.find(slot.id); bound != splineBindings_.end()) {
                 for (const auto id : bound->second) paths.push_back(godot::Object::cast_to<godot::Path3D>(godot::ObjectDB::get_instance(id)));
             } else paths = defaults;
-            auto& sent = sentSplineKnots_[slot.name];
+            auto& sent = sentSplineKnots_[slot.id];
             if (sent.size() < slot.count) sent.resize(slot.count);
             for (auto index = 0u; index < slot.count; ++index) {
                 auto closed = false;
@@ -105,16 +109,16 @@ Result LiberaFxEffect::publishPointSetCurves(SpawnableHost& host) const
                 const auto count = static_cast<std::uint32_t>(knots.size() / kFloatsPerKnot);
                 knots.push_back(closed ? 1.0f : 0.0f);
                 if (sent[index] == knots) continue; // what was sent is never empty: the closed flag is its last number
-                const auto result = host.setPointSetCurve(slot.name.c_str(), index, 0, closed, count ? knots.data() : nullptr, count);
+                const auto result = host.setPointSetCurve(slot.id, index, 0, closed, count ? knots.data() : nullptr, count);
                 if (result != Result::Ok) return result;
                 sent[index] = std::move(knots);
             }
         }
     }
-    for (auto& [slot, points] : pointSetPoints_) {
+    for (auto& points : pointSetPoints_) {
         if (!points.dirty) continue;
         const auto count = static_cast<std::uint32_t>(points.vertices.size() / kFloatsPerVertex);
-        const auto result = host.setPointSetPoints(slot.c_str(),
+        const auto result = host.setPointSetPoints(points.slot,
             count ? reinterpret_cast<const LiberaProceduralModelVertex*>(points.vertices.data()) : nullptr, count);
         if (result != Result::Ok) return result;
         points.dirty = false;
