@@ -746,7 +746,8 @@
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuConstraint.h",
       "sources": [
-        "src/Gpu/Shaders/LiberaGpuConstraint.cpp"
+        "src/Gpu/Shaders/LiberaGpuConstraint.cpp",
+        "src/Gpu/Modules/LiberaGpuConstraintModule.generated.cpp"
       ],
       "bindings": [
         {
@@ -999,7 +1000,8 @@
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuFieldGather.h",
       "sources": [
-        "src/Gpu/Shaders/LiberaGpuFieldGather.cpp"
+        "src/Gpu/Shaders/LiberaGpuFieldGather.cpp",
+        "src/Gpu/Modules/LiberaGpuFieldGatherModule.generated.cpp"
       ],
       "bindings": [
         {
@@ -1060,7 +1062,8 @@
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuFieldReduce.h",
       "sources": [
-        "src/Gpu/Shaders/LiberaGpuFieldReduce.cpp"
+        "src/Gpu/Shaders/LiberaGpuFieldReduce.cpp",
+        "src/Gpu/Modules/LiberaGpuFieldReduceModule.generated.cpp"
       ],
       "bindings": [
         {
@@ -1706,7 +1709,8 @@
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuPointSetInstall.h",
       "sources": [
-        "src/Gpu/Shaders/LiberaGpuPointSetInstall.cpp"
+        "src/Gpu/Shaders/LiberaGpuPointSetInstall.cpp",
+        "src/Gpu/Modules/LiberaGpuPointSetInstallModule.generated.cpp"
       ],
       "bindings": [
         {
@@ -1732,7 +1736,8 @@
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuPointSetParticles.h",
       "sources": [
-        "src/Gpu/Shaders/LiberaGpuPointSetParticles.cpp"
+        "src/Gpu/Shaders/LiberaGpuPointSetParticles.cpp",
+        "src/Gpu/Modules/LiberaGpuPointSetParticlesModule.generated.cpp"
       ],
       "bindings": [
         {
@@ -1763,7 +1768,8 @@
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuPointSetTopology.h",
       "sources": [
-        "src/Gpu/Shaders/LiberaGpuPointSetTopology.cpp"
+        "src/Gpu/Shaders/LiberaGpuPointSetTopology.cpp",
+        "src/Gpu/Modules/LiberaGpuPointSetTopologyModule.generated.cpp"
       ],
       "bindings": [
         {

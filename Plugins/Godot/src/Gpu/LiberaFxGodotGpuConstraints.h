@@ -13,6 +13,7 @@
 // LiberaGpuConstraints.cpp.
 #pragma once
 
+#include "LiberaFxGodotGpuWork.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 
 #include <godot_cpp/classes/rendering_device.hpp>
@@ -44,61 +45,44 @@ struct GpuConstraintConfig {
     auto passes() const -> std::uint32_t { return iterations * substeps; }
 };
 
-// The particle-system-wide absolute spawn count after this step's spawns. The ring cursor equals it modulo
-// capacity; when an outside path moved the cursor (verification frames), the count is realigned to it.
-auto gpuConstraintSpawnTotal(std::uint32_t previousTotal, std::uint32_t spawnStart, std::uint32_t spawnCount,
-    std::uint32_t capacity) -> std::uint32_t;
-
-// The shared compute pipelines: Begin, Solve, Finish, Reset, Gather, Link.
-struct GpuConstraintPipelines {
-    enum Kernel : std::uint32_t { Begin, Solve, Finish, Reset, Gather, Link, Count };
-    std::array<godot::RID, Count> shaders{}, pipelines{};
-
-    auto ready() const -> bool { return pipelines[Link].is_valid(); }
-    auto create(godot::RenderingDevice& device, godot::String& error) -> Result;
-};
-
 // One emitter's solver resources: the Positions scratch (5 x capacity float4; contents need no init), the persistent
-// Links buffer (4 + 9 x capacity words, cleared at setup), stand-ins for the topology buffers, one uniform set per
-// kernel (0 Particles, 1 CustomData, 2 Positions, 3 Links, 4-6 the topology's Points, Segments, Counters, 7 Events) and the
-// Gather sets of the link topology draws (by draw index; made on first use). Its Constraints share them: each uses the buffers up
-// before the next one. shapes and solves: by Constraint, its Constraint Shapes (invalid without any) and the Solve set, which reads
-// them in the place of the topology's Points. events: the system's (or its one-copy stand-in, not
-// owned here); breakEvents: the first broken link copy in it, 0 when nobody reads broken links. Freed by releaseConstraints only.
+// Links buffer (4 + 9 x capacity words, cleared at setup) and stand-ins for the topology buffers. Its Constraints share them: each uses
+// the buffers up before the next one. shapes: by Constraint, its Constraint Shapes (invalid without any). particles, customData: the
+// emitter's. events: the system's (or its one-copy stand-in, not owned here); breakEvents: the first broken link copy in it, 0 when
+// nobody reads broken links. kept: the sets of the passes. Freed by releaseConstraints only.
 struct GpuConstraintResources {
-    godot::RID positions, links, emptyPoints, emptyWords, events;
+    godot::RID particles, customData, positions, links, emptyPoints, emptyWords, events;
     std::uint32_t breakEvents = 0;
-    std::array<godot::RID, GpuConstraintPipelines::Count> uniforms{};
-    std::vector<godot::RID> shapes, solves, gathers;
+    std::vector<godot::RID> shapes;
+    GpuKeptBuffers kept;
 
-    auto ready() const -> bool { return uniforms[GpuConstraintPipelines::Link].is_valid(); }
+    auto ready() const -> bool { return emptyWords.is_valid(); }
 };
 
-// The step's kernel constants (the gpu-constraint push constant block, 128 bytes). spawnTotal: the absolute count after
+// A step. spawnTotal: the absolute count after
 // the step's spawnCount spawns.
 struct GpuConstraintStep {
     std::uint32_t capacity = 0, customStride = 0, spawnTotal = 0, spawnCount = 0;
     float deltaTime = 0;
 };
 
-auto setupConstraints(godot::RenderingDevice& device, const GpuConstraintPipelines& pipelines, const godot::RID& particles,
+auto setupConstraints(godot::RenderingDevice& device, const GpuWorkPrograms& programs, const godot::RID& particles,
     const godot::RID& customData, const godot::RID& events, std::uint32_t eventCopies, std::uint32_t capacity,
     const std::vector<GpuConstraintConfig>& constraints, GpuConstraintResources& out, godot::String& error) -> Result;
-// Begin, between the Spawn and Update interpreter dispatches of an open compute list. Leaves the Begin
-// pipeline bound: the caller rebinds the interpreter pipeline.
-void recordConstraintBegin(godot::RenderingDevice& device, std::int64_t list, const GpuConstraintPipelines& pipelines,
-    const std::vector<GpuConstraintConfig>& constraints, const GpuConstraintResources& resources, const GpuConstraintStep& step);
-// Solve x passes and Finish of Constraint `index`, each followed by a barrier: the first one after the Update interpreter dispatch,
-// a further one after its links.
-void recordConstraintSolve(godot::RenderingDevice& device, std::int64_t list, const GpuConstraintPipelines& pipelines,
-    const std::vector<GpuConstraintConfig>& constraints, std::size_t index, const GpuConstraintResources& resources,
-    const GpuConstraintStep& step);
+// Begin, between the Spawn and Update interpreter dispatches of an open compute list. Leaves its own pipeline bound: the caller rebinds
+// the interpreter's.
+auto recordConstraintBegin(godot::RenderingDevice& device, std::int64_t list, const GpuWorkPrograms& programs,
+    const std::vector<GpuConstraintConfig>& constraints, GpuConstraintResources& resources, const GpuConstraintStep& step) -> bool;
+// Solve x passes and Finish of Constraint `index`: the first one after the Update interpreter dispatch, a further one after its links.
+auto recordConstraintSolve(godot::RenderingDevice& device, std::int64_t list, const GpuWorkPrograms& programs,
+    const std::vector<GpuConstraintConfig>& constraints, std::size_t index, GpuConstraintResources& resources,
+    const GpuConstraintStep& step) -> bool;
 // The links of Constraint `index`: builds the link topologies of its group, which needs the compute list closed (`list` ends and
 // begins again, only when the group has any; below 0 on failure), then Reset, Gather (its own link topology draws) and Link.
-auto recordConstraintLinks(godot::RenderingDevice& device, std::int64_t& list, const GpuConstraintPipelines& pipelines,
+auto recordConstraintLinks(godot::RenderingDevice& device, std::int64_t& list, const GpuWorkPrograms& programs,
     const GpuTopologyPipelines& topologyPipelines, const std::vector<GpuConstraintConfig>& constraints, std::size_t index,
-    GpuConstraintResources& resources, const GpuConstraintStep& step, float time, const godot::RID& particles,
-    const godot::RID& customData, const std::vector<GpuTopologyDraw>& draws, std::vector<GpuTopologyResources>& topologies) -> bool;
+    GpuConstraintResources& resources, const GpuConstraintStep& step, float time, const std::vector<GpuTopologyDraw>& draws,
+    std::vector<GpuTopologyResources>& topologies) -> bool;
 // Frees the device objects (render thread). Uniform sets go first, while they are still valid.
 void releaseConstraints(godot::RenderingDevice& device, GpuConstraintResources& resources);
 

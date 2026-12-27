@@ -38,6 +38,12 @@ auto gpuStripBoxModule() -> const GpuWorkModule&;
 auto gpuMetaballModule() -> const GpuWorkModule&;
 auto gpuParticleBlendModule() -> const GpuWorkModule&;
 auto gpuReachModule() -> const GpuWorkModule&;
+auto gpuPointSetParticlesModule() -> const GpuWorkModule&;
+auto gpuPointSetTopologyModule() -> const GpuWorkModule&;
+auto gpuPointSetInstallModule() -> const GpuWorkModule&;
+auto gpuConstraintModule() -> const GpuWorkModule&;
+auto gpuFieldReduceModule() -> const GpuWorkModule&;
+auto gpuFieldGatherModule() -> const GpuWorkModule&;
 
 // The compute programs of one module, shared by every player and owned by sharedCompute: never free them here.
 struct GpuWorkPrograms {
@@ -88,9 +94,10 @@ private:
 };
 
 // Records a list whose dispatches are all of one module, in one compute list. given: the external buffers. result: a resource of the list,
-// whose buffer comes back in resultBuffer. open: the compute list stays open for passes of the caller, who ends it.
+// whose buffer comes back in resultBuffer. open: the compute list stays open for passes of the caller, who ends it. into: a compute list that is
+// open already; it stays open, with a barrier before and after. A list with contents or clears is refused there: Godot has none inside one.
 auto recordGpuWork(godot::RenderingDevice& device, const GpuWorkPrograms& programs, const gpu_work::List& list, const godot::RID* given,
     std::uint32_t givenCount, GpuKeptBuffers& kept, std::uint32_t result, godot::RID& resultBuffer,
-    std::int64_t* open = nullptr) -> bool;
+    std::int64_t* open = nullptr, std::int64_t into = -1) -> bool;
 
 } // namespace liberafx::godot_adapter::gpu_detail

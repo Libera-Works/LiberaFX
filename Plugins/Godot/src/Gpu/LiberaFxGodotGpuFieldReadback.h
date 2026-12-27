@@ -8,6 +8,7 @@
 // to the native host a few frames late.
 #pragma once
 
+#include "LiberaFxGodotGpuWork.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 
 #include <godot_cpp/classes/rendering_device.hpp>
@@ -39,7 +40,8 @@ struct GpuFieldReadbackState {
     float cell = 0.5f;
     std::atomic<bool> enabled{false}; // main thread: a Field collected these tags in the last advance
     // Render thread (record) and download callbacks, under lock.
-    godot::RID cells, uniforms;
+    godot::RID cells, particles; // particles: the emitter's
+    GpuKeptBuffers kept; // the set of the reduction
     std::array<bool, Ring> pending{};
     std::array<bool, Ring> forgotten{}; // in flight, and of a source that has begun anew since
     std::array<std::uint32_t, Ring> enqueued{};
@@ -58,12 +60,6 @@ struct GpuFieldReadbackState {
     auto consume(std::vector<double>& outPoints, std::vector<std::uint64_t>& outIds, int& latency) -> bool;
 };
 
-// The shared reduce pipeline (GpuFieldReduce).
-struct GpuFieldReducePipeline {
-    godot::RID shader, pipeline;
-    auto create(godot::RenderingDevice& device, godot::String& error) -> Result;
-};
-
 // Render thread: the cell table, without a reduction (Fluid 3D's Collect fills it).
 auto createFieldReadback(godot::RenderingDevice& device, const GpuFieldSourceConfig& config,
     std::shared_ptr<GpuFieldReadbackState>& out, godot::String& error) -> Result;
@@ -73,13 +69,13 @@ auto beginFieldReadback(GpuFieldReadbackState& state) -> int;
 // Render thread, after the table was cleared and filled: queue its download into the slot.
 auto queueFieldReadback(godot::RenderingDevice& device, const std::shared_ptr<GpuFieldReadbackState>& state, int slot) -> bool;
 
-// Render thread: the cell table and its uniform set against the emitter's particle buffer.
-auto setupFieldReadback(godot::RenderingDevice& device, const GpuFieldReducePipeline& pipeline, const godot::RID& particles,
+// Render thread: the cell table for the emitter's particle buffer.
+auto setupFieldReadback(godot::RenderingDevice& device, const GpuWorkPrograms& programs, const godot::RID& particles,
     const GpuFieldSourceConfig& config, std::shared_ptr<GpuFieldReadbackState>& out, godot::String& error) -> Result;
 
 // Render thread, once per simulation step after the interpreter wrote the particles: reduces and
 // queues a download when enabled and a ring slot is free.
-auto recordFieldReadback(godot::RenderingDevice& device, const GpuFieldReducePipeline& pipeline, std::uint32_t capacity,
+auto recordFieldReadback(godot::RenderingDevice& device, const GpuWorkPrograms& programs, std::uint32_t capacity,
     const std::shared_ptr<GpuFieldReadbackState>& state) -> bool;
 
 // Render thread, when the source begins anew: nothing that it had before comes back.

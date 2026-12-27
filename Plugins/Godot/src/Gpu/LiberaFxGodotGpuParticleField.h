@@ -7,6 +7,7 @@
 // hands the newest grid to the native host (SpawnableHost::setParticleFieldSource), 2-3 frames late.
 #pragma once
 
+#include "LiberaFxGodotGpuWork.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 
 #include <godot_cpp/classes/rendering_device.hpp>
@@ -45,7 +46,8 @@ struct GpuParticleGatherState {
     std::array<double, 3> origin{};
     bool originKnown = false; // main thread
     // Render thread (record) and download callbacks, under lock.
-    godot::RID cells, uniforms;
+    godot::RID particles, customData; // the emitter's
+    GpuKeptBuffers kept; // the grid
     std::array<bool, Ring> pending{}, forgotten{}; // forgotten: in flight, and of particles that were switched off since
     std::mutex lock;
     std::vector<std::uint32_t> grid;
@@ -61,20 +63,14 @@ struct GpuParticleGatherState {
     void forget();
 };
 
-// The shared gather pipeline (GpuFieldGather's Gather kernel; the grid is cleared with buffer_clear).
-struct GpuFieldGatherPipeline {
-    godot::RID shader, pipeline;
-    auto create(godot::RenderingDevice& device, godot::String& error) -> Result;
-};
-
-// Render thread: one grid and its uniform set per Particle Field against the emitter's buffers.
-auto setupParticleFields(godot::RenderingDevice& device, const GpuFieldGatherPipeline& pipeline, const godot::RID& particles,
+// Render thread: one state per Particle Field for the emitter's buffers.
+auto setupParticleFields(godot::RenderingDevice& device, const GpuWorkPrograms& programs, const godot::RID& particles,
     const godot::RID& custom, const std::vector<GpuParticleFieldConfig>& configs,
     std::vector<std::shared_ptr<GpuParticleGatherState>>& out, godot::String& error) -> Result;
 
 // Render thread, once per simulation step after the interpreter wrote the particles: gathers and queues
 // a download for every enabled Field with a free ring slot. drawRows = the system's Draw Matrix (row-major).
-auto recordParticleFields(godot::RenderingDevice& device, const GpuFieldGatherPipeline& pipeline, std::uint32_t capacity,
+auto recordParticleFields(godot::RenderingDevice& device, const GpuWorkPrograms& programs, std::uint32_t capacity,
     std::uint32_t customFloatStride, const float* drawRows, const std::vector<std::shared_ptr<GpuParticleGatherState>>& states) -> bool;
 
 void releaseParticleFields(godot::RenderingDevice& device, std::vector<std::shared_ptr<GpuParticleGatherState>>& states);

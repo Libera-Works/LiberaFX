@@ -351,14 +351,14 @@ auto PackageGpuRenderer::handleEvent(const SpawnableHostEvent& event, godot::Str
                         topologies = setupMetaball(*impl_->device, impl_->metaballPipelines,
                             emitter.metaballMaxGridResolution, emitter.metaballSurface, error);
                     if (topologies == Result::Ok && !emitter.constraints.empty())
-                        topologies = setupConstraints(*impl_->device, impl_->constraintPipelines, emitter.particles,
+                        topologies = setupConstraints(*impl_->device, impl_->constraintPrograms, emitter.particles,
                             emitter.customStorage, emitter.events, emitter.eventCopies, emitter.capacity, emitter.constraints,
                             emitter.constraintSolver, error);
                     if (topologies == Result::Ok)
-                        topologies = setupFieldReadback(*impl_->device, impl_->fieldReducePipeline,
+                        topologies = setupFieldReadback(*impl_->device, impl_->fieldReducePrograms,
                             emitter.particles, emitter.fieldSource, emitter.fieldReadback, error);
                     if (topologies == Result::Ok)
-                        topologies = setupParticleFields(*impl_->device, impl_->fieldGatherPipeline,
+                        topologies = setupParticleFields(*impl_->device, impl_->fieldGatherPrograms,
                             emitter.particles, emitter.customStorage, emitter.particleFields, emitter.particleGathers, error);
                     return topologies != Result::Ok ? topologies : setupPointSetPublishes(*impl_->device, impl_->pointSetPipelines, emitter, error);
                 }, error);
@@ -849,7 +849,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             if (emitter.qualityStopped) continue; // #231: cleared above, not simulated
             if (impl_->batchedEmitters[index]) continue; // #274: stepped in its template's pool
             if (!recordParticleSimulation(device, list, emitter, resourceOwner, impl_->parameters, elapsed, delta, spawnPerSecond,
-                    &impl_->constraintPipelines, &impl_->topologyPipelines, impl_->pipeline, &impl_->eventSpawnPipeline))
+                    &impl_->constraintPrograms, &impl_->topologyPipelines, impl_->pipeline, &impl_->eventSpawnPipeline))
             {
                 if (list >= 0) device.compute_list_end();
                 return fail(error, "Cannot record the GPU simulation: its Constraint links failed",
@@ -882,11 +882,11 @@ auto PackageGpuRenderer::finishAdvanceOnRenderThread(double elapsed,
         {
             return fail(error, "Could not build GPU topologies", Result::NotReady);
         }
-        if (emitter.fieldReadback && !recordFieldReadback(device, impl_->fieldReducePipeline, emitter.capacity, emitter.fieldReadback))
+        if (emitter.fieldReadback && !recordFieldReadback(device, impl_->fieldReducePrograms, emitter.capacity, emitter.fieldReadback))
         {
             return fail(error, "Could not reduce GPU particles for World Fields", Result::NotReady);
         }
-        if (!emitter.particleGathers.empty() && !recordParticleFields(device, impl_->fieldGatherPipeline, emitter.capacity,
+        if (!emitter.particleGathers.empty() && !recordParticleFields(device, impl_->fieldGatherPrograms, emitter.capacity,
                 emitter.customFloatStride, emitter.renderRows.data() + 16, emitter.particleGathers))
         {
             return fail(error, "Could not gather GPU particles into Particle Fields", Result::NotReady);

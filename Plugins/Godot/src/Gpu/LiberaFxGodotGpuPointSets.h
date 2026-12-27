@@ -8,6 +8,7 @@
 // waits); the main thread hands the newest region to SpawnableHost::setGpuPointSet before the next advance.
 #pragma once
 
+#include "LiberaFxGodotGpuWork.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 
 #include <godot_cpp/classes/rendering_device.hpp>
@@ -44,13 +45,8 @@ struct GpuPointSetSnapshot {
 
     GpuPointSetPublishConfig config;
     godot::RID region, scratch;
-    std::array<godot::RID, 3> uniforms{}; // Count, Scan, Write
-    // One uniform set per reader World Field buffer (rebuilt when the reader's buffer grows); unused ones are freed.
-    struct Install {
-        godot::RID worldFields, uniforms;
-        bool used = false;
-    };
-    std::vector<Install> installs;
+    std::array<godot::RID, 3> sources{}; // the particles or an events buffer; or the topology's points, segments and counters
+    GpuKeptBuffers kept; // the sets of the three passes
     std::atomic<bool> readBack{false}; // main thread: a CPU reader reads the set
     std::array<bool, Ring> pending{}, forgotten{}; // forgotten: in flight, and of a source that was switched off since
     std::mutex lock;
@@ -78,11 +74,11 @@ struct GpuFluidPointSet {
     std::uint64_t instanceId = 0;
 };
 
-// The shared pipelines: particles Count / Scan / Write, topology Count / Scan / Write and Install.
+// The shared programs, and the sets of the installs: one for each source and reader. A set goes when either's buffer is freed.
 struct GpuPointSetPipelines {
-    static constexpr std::uint32_t count = 7, install = 6;
-    std::array<godot::RID, count> shaders{}, pipelines{};
-    auto ready() const -> bool { return pipelines[install].is_valid(); }
+    GpuWorkPrograms particles, topology, install;
+    GpuKeptBuffers installs;
+    auto ready() const -> bool { return install.ready(); }
     auto create(godot::RenderingDevice& device, godot::String& error) -> Result;
 };
 
@@ -90,13 +86,13 @@ struct GpuPointSetPipelines {
 auto preparePointSetPipelines(godot::RenderingDevice& device, GpuPointSetPipelines& pipelines,
     const std::vector<Emitter>& emitters, const std::vector<EmitterTemplate>& templates, godot::String& error) -> Result;
 
-// Render thread, after setupTopologies: a zeroed snapshot and its uniform sets per publish of the emitter.
+// Render thread, after setupTopologies: a zeroed snapshot per publish of the emitter.
 auto setupPointSetPublishes(godot::RenderingDevice& device, const GpuPointSetPipelines& pipelines, Emitter& emitter,
     godot::String& error) -> Result;
 
 // Render thread, between the World Field uploads and the simulation: every snapshot (queueing a download where a CPU
 // reader wants one), then every install. `fluids`: the waters' sets; one that was released is left out.
-auto recordPointSetPublishes(godot::RenderingDevice& device, const GpuPointSetPipelines& pipelines,
+auto recordPointSetPublishes(godot::RenderingDevice& device, GpuPointSetPipelines& pipelines,
     std::vector<Emitter>& emitters, const std::vector<GpuFluidPointSet*>& fluids) -> bool;
 void releaseFluidPointSet(godot::RenderingDevice& device, GpuFluidPointSet& fluid);
 

@@ -30,7 +30,8 @@
           "modulePath": "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuFieldReduceModule.generated.cpp" },
         "unity": { "path": "Runtime/Resources/LiberaGpuFieldReduce.compute",
           "modulePath": "Runtime/Gpu/Modules/LiberaGpuFieldReduceModule.generated.cs" },
-        "godot": { "path": "src/Gpu/Shaders/LiberaGpuFieldReduce.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuFieldReduce" }
+        "godot": { "path": "src/Gpu/Shaders/LiberaGpuFieldReduce.h",
+          "modulePath": "src/Gpu/Modules/LiberaGpuFieldReduceModule.generated.cpp", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuFieldReduce" }
       }
     }
   }

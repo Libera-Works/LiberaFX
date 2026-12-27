@@ -40,7 +40,8 @@
           "modulePath": "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuPointSetParticlesModule.generated.cpp" },
         "unity": { "path": "Runtime/Resources/LiberaGpuPointSetParticles.compute",
           "modulePath": "Runtime/Gpu/Modules/LiberaGpuPointSetParticlesModule.generated.cs" },
-        "godot": { "path": "src/Gpu/Shaders/LiberaGpuPointSetParticles.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuPointSetParticles" }
+        "godot": { "path": "src/Gpu/Shaders/LiberaGpuPointSetParticles.h",
+          "modulePath": "src/Gpu/Modules/LiberaGpuPointSetParticlesModule.generated.cpp", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuPointSetParticles" }
       }
     }
   }

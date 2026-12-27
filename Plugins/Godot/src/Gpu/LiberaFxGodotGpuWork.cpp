@@ -34,6 +34,12 @@ auto moduleOf(std::uint32_t module) -> const GpuWorkModule*
         add(gpu_work::Module::ModelInstances, gpuModelModule());
         add(gpu_work::Module::RenderGraph, gpuRenderModule());
         add(gpu_work::Module::RenderGraphBatch, gpuRenderBatchModule());
+        add(gpu_work::Module::PointSetParticles, gpuPointSetParticlesModule());
+        add(gpu_work::Module::PointSetTopology, gpuPointSetTopologyModule());
+        add(gpu_work::Module::PointSetInstall, gpuPointSetInstallModule());
+        add(gpu_work::Module::Constraint, gpuConstraintModule());
+        add(gpu_work::Module::FieldReduce, gpuFieldReduceModule());
+        add(gpu_work::Module::FieldGather, gpuFieldGatherModule());
         add(gpu_work::Module::DrawBox, gpuDrawBoxModule());
         add(gpu_work::Module::StripBox, gpuStripBoxModule());
         add(gpu_work::Module::Metaball, gpuMetaballModule());
@@ -169,7 +175,7 @@ void GpuKeptBuffers::release(RenderingDevice& device)
 }
 
 auto recordGpuWork(RenderingDevice& device, const GpuWorkPrograms& programs, const gpu_work::List& work, const RID* given,
-    std::uint32_t givenCount, GpuKeptBuffers& kept, std::uint32_t result, RID& resultBuffer, std::int64_t* open) -> bool
+    std::uint32_t givenCount, GpuKeptBuffers& kept, std::uint32_t result, RID& resultBuffer, std::int64_t* open, std::int64_t into) -> bool
 {
     if (work.repeatCount != 0 || work.readbackCount != 0) return refuse("a repeat or a read-back");
     if (work.dispatchCount == 0 || !programs.ready()) return false;
@@ -184,6 +190,7 @@ auto recordGpuWork(RenderingDevice& device, const GpuWorkPrograms& programs, con
         const auto& resource = work.resources[index];
         const auto own = resource.external == gpu_work::kLbUnbound;
         if (resource.kind != 0 || (!own && resource.clear != 0)) return refuse("a resource that this executor does not know");
+        if (into >= 0 && (resource.clear != 0 || resource.dataSize != 0)) return refuse("contents of a buffer inside a compute list");
         if (!own && resource.external >= givenCount) return false;
         buffers.push_back(own ? kept.get(device, resource.module, resource.slot, resource.stride, resource.count) : given[resource.external]);
         if (!buffers.back().is_valid()) return false;
@@ -228,8 +235,9 @@ auto recordGpuWork(RenderingDevice& device, const GpuWorkPrograms& programs, con
     auto& push = kept.push;
     if (pushes && push.size() != module.declaredSize && push.resize(module.declaredSize) != OK) return false;
     auto* pushed = pushes ? push.ptrw() : nullptr; // once: this too is a call into the engine
-    const auto list = device.compute_list_begin();
+    const auto list = into >= 0 ? into : device.compute_list_begin();
     if (list < 0) return false;
+    if (into >= 0) device.compute_list_add_barrier(list);
     for (auto index = 0u, run = 0u; index < work.dispatchCount; ++index)
     {
         const auto& dispatch = work.dispatches[index];
@@ -246,7 +254,8 @@ auto recordGpuWork(RenderingDevice& device, const GpuWorkPrograms& programs, con
         if (dispatch.indirect != gpu_work::kLbUnbound) device.compute_list_dispatch_indirect(list, buffers[dispatch.indirect], dispatch.indirectOffset);
         else device.compute_list_dispatch(list, dispatch.groups[0], dispatch.groups[1], dispatch.groups[2]);
     }
-    if (open) *open = list;
+    if (into >= 0) device.compute_list_add_barrier(list);
+    else if (open) *open = list;
     else device.compute_list_end();
     if (result != gpu_work::kLbUnbound) resultBuffer = buffers[result];
     return true;

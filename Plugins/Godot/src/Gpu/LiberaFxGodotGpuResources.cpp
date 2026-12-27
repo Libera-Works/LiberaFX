@@ -745,14 +745,14 @@ auto prepareParticleStep(Emitter& emitter, double elapsed, double delta, double 
     ++emitter.frame;
     emitter.spawnTotal += count;
     emitter.cursor = (emitter.cursor + count) % emitter.capacity;
-    emitter.constraintSpawnTotal = gpuConstraintSpawnTotal(emitter.constraintSpawnTotal, out.spawnStart, count, emitter.capacity);
+    emitter.constraintSpawnTotal = gpu_work::constraintSpawnTotal(emitter.constraintSpawnTotal, out.spawnStart, count, emitter.capacity);
     for (auto& topology : emitter.particleResources().topologies) topology.born = emitter.constraintSpawnTotal; // #479
     return true;
 }
 
 auto recordParticleSimulation(RenderingDevice& device, std::int64_t& list, Emitter& emitter,
     EmitterResources& resourceOwner, PackedByteArray& uniforms, double elapsed, double delta,
-    double spawnPerSecond, const GpuConstraintPipelines* constraints,
+    double spawnPerSecond, const GpuWorkPrograms* constraints,
     const GpuTopologyPipelines* topologies, const RID& interpreterPipeline, const GpuEventSpawnPipeline* eventSpawnPipeline) -> bool
 {
     auto step = GpuParticleStep{};
@@ -785,8 +785,7 @@ auto recordParticleSimulation(RenderingDevice& device, std::int64_t& list, Emitt
     const auto linkConstraint = [&](std::size_t constraint)
     {
         return recordConstraintLinks(device, list, *constraints, *topologies, emitter.constraints, constraint, resourceOwner.constraintSolver,
-            constraintStep, static_cast<float>(elapsed), resourceOwner.particles, resourceOwner.customStorage, emitter.topologyDraws,
-            resourceOwner.topologies);
+            constraintStep, static_cast<float>(elapsed), emitter.topologyDraws, resourceOwner.topologies);
     };
     for (auto i = 0u; i < 16; ++i)
     {
@@ -814,8 +813,9 @@ auto recordParticleSimulation(RenderingDevice& device, std::int64_t& list, Emitt
     {
         // #108: Begin binds this step's spawns to their spawn ids and stores the step-start positions; the first Constraint's
         // links are made there, where new particles stand at their birth (#469).
-        recordConstraintBegin(device, list, *constraints, emitter.constraints, resourceOwner.constraintSolver, constraintStep);
-        if (!linkConstraint(0)) return false;
+        if (!recordConstraintBegin(device, list, *constraints, emitter.constraints, resourceOwner.constraintSolver, constraintStep) ||
+            !linkConstraint(0))
+            return false;
         device.compute_list_bind_compute_pipeline(list, interpreterPipeline);
     }
     device.compute_list_bind_uniform_set(list, resourceOwner.kernelResources[1].uniforms, 0);
@@ -828,8 +828,9 @@ auto recordParticleSimulation(RenderingDevice& device, std::int64_t& list, Emitt
         // Each Constraint, a further one behind its links, so every later pass sees the constrained particles.
         for (auto constraint = std::size_t{}; constraint < emitter.constraints.size(); ++constraint)
         {
-            if (constraint > 0 && !linkConstraint(constraint)) return false;
-            recordConstraintSolve(device, list, *constraints, emitter.constraints, constraint, resourceOwner.constraintSolver, constraintStep);
+            if ((constraint > 0 && !linkConstraint(constraint)) ||
+                !recordConstraintSolve(device, list, *constraints, emitter.constraints, constraint, resourceOwner.constraintSolver, constraintStep))
+                return false;
         }
         device.compute_list_bind_compute_pipeline(list, interpreterPipeline);
     }

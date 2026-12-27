@@ -1,12 +1,8 @@
 // Particle Field in Godot (#120). See LiberaFxGodotGpuParticleField.h.
 #include "LiberaFxGodotGpuParticleField.h"
-#include "LiberaFxGodotShaderCache.h"
 #include "LiberaFxGodotGpuDetail.h"
-#include "Shaders/LiberaGpuFieldGather.h"
 #include "liberafx/engine/Fields/LbParticleField.h"
 
-#include <godot_cpp/classes/rd_shader_source.hpp>
-#include <godot_cpp/classes/rd_shader_spirv.hpp>
 #include <godot_cpp/variant/callable_custom.hpp>
 
 #include <cmath>
@@ -18,7 +14,6 @@ namespace liberafx::godot_adapter::gpu_detail {
 using namespace godot;
 
 namespace {
-constexpr auto gatherPushBytes = 112u; // GridRow0..2, Dims, Source, Layout, Scale (the reflected std430 size)
 
 // One ring slot's download callback; owns only a weak state, so a late download after release is dropped.
 class GatherCallable final : public CallableCustom {
@@ -87,49 +82,25 @@ auto GpuParticleGatherState::consume(std::vector<std::uint32_t>& out) -> bool
     return true;
 }
 
-auto GpuFieldGatherPipeline::create(RenderingDevice& device, String& error) -> Result
-{
-    return liberafx::godot_adapter::sharedCompute(device, liberafx::gpu::shaders::kLbGpuFieldGatherGather, "LiberaFX Particle Field gather", shader, pipeline, error)
-        ? Result::Ok : Result::NotReady;
-}
-
-auto setupParticleFields(RenderingDevice& device, const GpuFieldGatherPipeline& pipeline, const RID& particles, const RID& custom,
+auto setupParticleFields(RenderingDevice& device, const GpuWorkPrograms& programs, const RID& particles, const RID& custom,
     const std::vector<GpuParticleFieldConfig>& configs, std::vector<std::shared_ptr<GpuParticleGatherState>>& out, String& error) -> Result
 {
     out.clear();
     if (configs.empty()) return Result::Ok;
-    if (!pipeline.pipeline.is_valid() || !particles.is_valid() || !custom.is_valid())
+    if (!programs.ready() || !particles.is_valid() || !custom.is_valid())
         return fail(error, "The Particle Field gather is not ready", Result::NotReady);
     for (const auto& config : configs)
     {
         auto state = std::make_shared<GpuParticleGatherState>();
         state->config = config;
-        const auto bytes = state->words() * 4u;
-        auto zero = PackedByteArray{};
-        zero.resize(bytes);
-        zero.fill(0);
-        state->cells = device.storage_buffer_create(bytes, zero);
-        if (!state->cells.is_valid())
-        {
-            releaseParticleFields(device, out);
-            return fail(error, "Could not allocate a Particle Field grid", Result::InsufficientWork);
-        }
-        auto bindings = TypedArray<RDUniform>{};
-        bindings.append(gpu_runtime_detail::storageUniform(0, particles));
-        bindings.append(gpu_runtime_detail::storageUniform(1, custom));
-        bindings.append(gpu_runtime_detail::storageUniform(2, state->cells));
-        state->uniforms = device.uniform_set_create(bindings, pipeline.shader, 0);
-        out.push_back(state);
-        if (!state->uniforms.is_valid())
-        {
-            releaseParticleFields(device, out);
-            return fail(error, "Could not bind the Particle Field gather", Result::NotReady);
-        }
+        state->particles = particles;
+        state->customData = custom;
+        out.push_back(std::move(state));
     }
     return Result::Ok;
 }
 
-auto recordParticleFields(RenderingDevice& device, const GpuFieldGatherPipeline& pipeline, std::uint32_t capacity,
+auto recordParticleFields(RenderingDevice& device, const GpuWorkPrograms& programs, std::uint32_t capacity,
     std::uint32_t customFloatStride, const float* drawRows, const std::vector<std::shared_ptr<GpuParticleGatherState>>& states) -> bool
 {
     double draw[16]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
@@ -163,28 +134,23 @@ auto recordParticleFields(RenderingDevice& device, const GpuFieldGatherPipeline&
             state.pending[slot] = false;
             return false;
         };
-        auto push = PackedByteArray{};
-        push.resize(gatherPushBytes);
-        push.fill(0);
-        auto* bytes = push.ptrw();
-        for (auto index = 0; index < 12; ++index) putFloat(bytes + index * 4, rows[index]);
-        const std::uint32_t words[12] = {config.dims[0], config.dims[1], config.dims[2], config.cellCount(),
-            particles, config.channel, 0, 0, customFloatStride, config.customOffset, config.customWidth, 0};
-        for (auto index = 0; index < 12; ++index) putWord(bytes + 48 + index * 4, words[index]);
-        putFloat(bytes + 96, static_cast<float>(config.cell));
-        const auto size = state.words() * 4u;
-        if (device.buffer_clear(state.cells, 0, size) != OK) return abandon();
-        if (particles > 0)
-        {
-            const auto list = device.compute_list_begin();
-            if (list < 0) return abandon();
-            device.compute_list_bind_compute_pipeline(list, pipeline.pipeline);
-            device.compute_list_bind_uniform_set(list, state.uniforms, 0);
-            device.compute_list_set_push_constant(list, push, gatherPushBytes);
-            device.compute_list_dispatch(list, (particles + 63u) / 64u, 1, 1);
-            device.compute_list_end();
-        }
-        if (device.buffer_get_data_async(state.cells, Callable(memnew(GatherCallable(shared, static_cast<std::uint32_t>(slot)))), 0, size) != OK)
+        static thread_local auto builder = gpu_work::Builder{};
+        builder.reset();
+        auto input = gpu_work::FieldGatherInput{};
+        input.particles = particles;
+        input.words = state.words();
+        input.channel = config.channel;
+        input.customStride = customFloatStride;
+        input.customOffset = config.customOffset;
+        input.customWidth = config.customWidth;
+        std::copy(config.dims.begin(), config.dims.end(), input.dims);
+        input.cell = static_cast<float>(config.cell);
+        std::memcpy(input.gridRows, rows, sizeof input.gridRows);
+        const auto grid = gpu_work::addFieldGather(builder, input, 0, 1);
+        const RID given[]{state.particles, state.customData};
+        auto cells = RID{};
+        if (!recordGpuWork(device, programs, builder.view(), given, 2, state.kept, grid, cells) ||
+            device.buffer_get_data_async(cells, Callable(memnew(GatherCallable(shared, static_cast<std::uint32_t>(slot)))), 0, state.words() * 4u) != OK)
             return abandon();
     }
     return true;
@@ -195,10 +161,7 @@ void releaseParticleFields(RenderingDevice& device, std::vector<std::shared_ptr<
     for (auto& state : states)
     {
         if (!state) continue;
-        // Godot frees a uniform set with any resource it references: free only a live set.
-        if (state->uniforms.is_valid() && device.uniform_set_is_valid(state->uniforms)) device.free_rid(state->uniforms);
-        if (state->cells.is_valid()) device.free_rid(state->cells);
-        state->uniforms = state->cells = RID{};
+        state->kept.release(device);
     }
     states.clear(); // pending downloads find no state and are dropped
 }

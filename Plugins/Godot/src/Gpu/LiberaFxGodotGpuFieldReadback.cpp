@@ -1,11 +1,7 @@
 // GPU World Field readback in Godot (#82 W8-5). See LiberaFxGodotGpuFieldReadback.h.
 #include "LiberaFxGodotGpuFieldReadback.h"
-#include "LiberaFxGodotShaderCache.h"
 #include "LiberaFxGodotGpuDetail.h"
-#include "Shaders/LiberaGpuFieldReduce.h"
 
-#include <godot_cpp/classes/rd_shader_source.hpp>
-#include <godot_cpp/classes/rd_shader_spirv.hpp>
 #include <godot_cpp/variant/callable_custom.hpp>
 
 #include <cstring>
@@ -14,10 +10,6 @@
 namespace liberafx::godot_adapter::gpu_detail {
 
 using namespace godot;
-
-namespace {
-constexpr auto reducePushBytes = 12u; // Capacity, SlotCount, Cell (the reflected std430 size)
-}
 
 void GpuFieldReadbackState::received(std::uint32_t slot, const std::uint32_t* words, std::size_t count)
 {
@@ -100,12 +92,6 @@ private:
 };
 }
 
-auto GpuFieldReducePipeline::create(RenderingDevice& device, String& error) -> Result
-{
-    return liberafx::godot_adapter::sharedCompute(device, liberafx::gpu::shaders::kLbGpuFieldReduce, "LiberaFX GPU Field reduction", shader, pipeline, error)
-        ? Result::Ok : Result::NotReady;
-}
-
 auto createFieldReadback(RenderingDevice& device, const GpuFieldSourceConfig& config,
     std::shared_ptr<GpuFieldReadbackState>& out, String& error) -> Result
 {
@@ -148,53 +134,42 @@ auto queueFieldReadback(RenderingDevice& device, const std::shared_ptr<GpuFieldR
     return queued;
 }
 
-auto setupFieldReadback(RenderingDevice& device, const GpuFieldReducePipeline& pipeline, const RID& particles,
+auto setupFieldReadback(RenderingDevice& device, const GpuWorkPrograms& programs, const RID& particles,
     const GpuFieldSourceConfig& config, std::shared_ptr<GpuFieldReadbackState>& out, String& error) -> Result
 {
     if (config.tags.empty()) return Result::Ok;
-    if (!pipeline.pipeline.is_valid() || !particles.is_valid())
+    if (!programs.ready() || !particles.is_valid())
         return fail(error, "The GPU Field reduction is not ready", Result::NotReady);
     auto state = std::shared_ptr<GpuFieldReadbackState>{};
     const auto created = createFieldReadback(device, config, state, error);
     if (created != Result::Ok) return created;
-    auto bindings = TypedArray<RDUniform>{};
-    bindings.append(gpu_runtime_detail::storageUniform(0, particles));
-    bindings.append(gpu_runtime_detail::storageUniform(1, state->cells));
-    state->uniforms = device.uniform_set_create(bindings, pipeline.shader, 0);
-    if (!state->uniforms.is_valid())
-    {
-        device.free_rid(state->cells);
-        return fail(error, "Could not bind the GPU Field reduction", Result::NotReady);
-    }
+    state->particles = particles;
     out = std::move(state);
     return Result::Ok;
 }
 
-auto recordFieldReadback(RenderingDevice& device, const GpuFieldReducePipeline& pipeline, std::uint32_t capacity,
+auto recordFieldReadback(RenderingDevice& device, const GpuWorkPrograms& programs, std::uint32_t capacity,
     const std::shared_ptr<GpuFieldReadbackState>& shared) -> bool
 {
     auto& state = *shared;
     const auto free = beginFieldReadback(state);
     if (free < 0) return true;
-    auto push = PackedByteArray{};
-    push.resize(reducePushBytes);
-    push.fill(0);
-    putWord(push.ptrw(), capacity);
-    putWord(push.ptrw() + 4, GpuFieldReadbackState::Slots);
-    putFloat(push.ptrw() + 8, state.cell);
     const auto abandon = [&]() {
         std::lock_guard<std::mutex> guard(state.lock);
         state.pending[free] = false;
         return false;
     };
     if (device.buffer_clear(state.cells, 0, GpuFieldReadbackState::Words * 4) != OK) return abandon();
-    const auto list = device.compute_list_begin();
-    if (list < 0) return abandon();
-    device.compute_list_bind_compute_pipeline(list, pipeline.pipeline);
-    device.compute_list_bind_uniform_set(list, state.uniforms, 0);
-    device.compute_list_set_push_constant(list, push, reducePushBytes);
-    device.compute_list_dispatch(list, (capacity + 63u) / 64u, 1, 1);
-    device.compute_list_end();
+    static thread_local auto builder = gpu_work::Builder{};
+    builder.reset();
+    auto input = gpu_work::FieldReduceInput{};
+    input.capacity = capacity;
+    input.slots = GpuFieldReadbackState::Slots;
+    input.cell = state.cell;
+    gpu_work::addFieldReduce(builder, input, 0, 1);
+    const RID given[]{state.particles, state.cells};
+    auto unused = RID{};
+    if (!recordGpuWork(device, programs, builder.view(), given, 2, state.kept, gpu_work::kLbUnbound, unused)) return abandon();
     return queueFieldReadback(device, shared, free);
 }
 
@@ -208,10 +183,9 @@ void forgetFieldReadback(GpuFieldReadbackState& state)
 void releaseFieldReadback(RenderingDevice& device, std::shared_ptr<GpuFieldReadbackState>& state)
 {
     if (!state) return;
-    // Godot frees a uniform set with any resource it references: free only a live set.
-    if (state->uniforms.is_valid() && device.uniform_set_is_valid(state->uniforms)) device.free_rid(state->uniforms);
+    state->kept.release(device);
     if (state->cells.is_valid()) device.free_rid(state->cells);
-    state->uniforms = state->cells = RID{};
+    state->cells = RID{};
     state.reset(); // pending downloads find no state and are dropped
 }
 

@@ -31,14 +31,14 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
     godot::RID channelShader, channelPipeline; // The sprite channels' copy into their data texture.
     GpuTopologyPipelines topologyPipelines; // Created only when a program has topology draws.
     GpuMetaballPipelines metaballPipelines; // Created only when a program has a GPU Metaball Renderer.
-    GpuConstraintPipelines constraintPipelines; // Created only when a program has GPU constraints (#108).
+    GpuWorkPrograms constraintPrograms; // Created only when a program has GPU constraints (#108).
     GpuWorkPrograms sortPrograms; // Created only when a renderer has a Sort Mode (#168).
     GpuLivePipelines livePipelines; // Created only when a renderer draws sprites or models (#295).
-    GpuFieldReducePipeline fieldReducePipeline; // Created only when a program is a World Field source.
+    GpuWorkPrograms fieldReducePrograms; // Created only when a program is a World Field source.
     // Main thread: GPU Field sources handed to the host, and those that currently have points.
     std::unordered_set<std::uint32_t> fieldSources, fieldSourcesWithPoints;
     FluidFieldHandOff fluidFieldHandOff; // Fluid Field sources (field-kinds.md §7.1)
-    GpuFieldGatherPipeline fieldGatherPipeline; // Created only when a program feeds a Particle Field (#120).
+    GpuWorkPrograms fieldGatherPrograms; // Created only when a program feeds a Particle Field (#120).
     ParticleFieldHandOff particleFieldHandOff; // Main thread: GPU Particle Field sources (#120)
     GpuPointSetPipelines pointSetPipelines; // Created only when a program publishes a Point Set (#140).
     GpuEventSpawnPipeline eventSpawnPipeline; // Created only when a program spawns per GPU event (#212).

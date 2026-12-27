@@ -26,7 +26,8 @@
           "modulePath": "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuPointSetInstallModule.generated.cpp" },
         "unity": { "path": "Runtime/Resources/LiberaGpuPointSetInstall.compute",
           "modulePath": "Runtime/Gpu/Modules/LiberaGpuPointSetInstallModule.generated.cs" },
-        "godot": { "path": "src/Gpu/Shaders/LiberaGpuPointSetInstall.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuPointSetInstall" }
+        "godot": { "path": "src/Gpu/Shaders/LiberaGpuPointSetInstall.h",
+          "modulePath": "src/Gpu/Modules/LiberaGpuPointSetInstallModule.generated.cpp", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuPointSetInstall" }
       }
     }
   }

@@ -1,14 +1,8 @@
 // GPU particles and GPU topologies as Point Set sources in Godot (#140). See LiberaFxGodotGpuPointSets.h.
 #include "LiberaFxGodotGpuPointSets.h"
-#include "LiberaFxGodotShaderCache.h"
 #include "LiberaFxGodotGpuDetail.h"
-#include "Shaders/LiberaGpuPointSetInstall.h"
-#include "Shaders/LiberaGpuPointSetParticles.h"
-#include "Shaders/LiberaGpuPointSetTopology.h"
 #include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
 
-#include <godot_cpp/classes/rd_shader_source.hpp>
-#include <godot_cpp/classes/rd_shader_spirv.hpp>
 #include <godot_cpp/variant/callable_custom.hpp>
 
 #include <algorithm>
@@ -20,9 +14,6 @@ namespace liberafx::godot_adapter::gpu_detail {
 using namespace godot;
 
 namespace {
-
-constexpr auto kLbPointSetPushBytes = 16u; // uint4 Source / Install
-enum PointSetKernel : std::uint32_t { ParticleCount, ParticleScan, ParticleWrite, TopologyCount, TopologyScan, TopologyWrite, Install };
 
 // One ring slot's download callback; owns only a weak snapshot, so a late download after release is dropped.
 class RegionCallable final : public CallableCustom {
@@ -63,20 +54,6 @@ auto zeroBuffer(RenderingDevice& device, std::uint64_t words) -> RID
     return device.storage_buffer_create(static_cast<std::uint32_t>(zero.size()), zero);
 }
 
-auto push(std::uint32_t x, std::uint32_t y, std::uint32_t z, std::uint32_t w) -> PackedByteArray
-{
-    auto bytes = PackedByteArray{};
-    bytes.resize(kLbPointSetPushBytes);
-    const std::uint32_t words[4] = {x, y, z, w};
-    std::memcpy(bytes.ptrw(), words, sizeof(words));
-    return bytes;
-}
-
-auto groups(std::uint32_t threads) -> std::uint32_t
-{
-    return std::max(1u, (threads + 63u) / 64u);
-}
-
 auto scopeOf(const Emitter& emitter) -> SpawnableScope
 {
     auto scope = SpawnableScope{};
@@ -89,69 +66,19 @@ auto scopeOf(const Emitter& emitter) -> SpawnableScope
     return scope;
 }
 
-void freeSet(RenderingDevice& device, RID& set)
-{
-    // Godot frees a uniform set with any resource it references: free only a live set.
-    if (set.is_valid() && device.uniform_set_is_valid(set)) device.free_rid(set);
-    set = RID{};
-}
-
-auto install(RenderingDevice& device, const GpuPointSetPipelines& pipelines, std::int64_t list, GpuPointSetSnapshot& snapshot,
-    const RID& worldFields) -> bool
-{
-    auto found = std::find_if(snapshot.installs.begin(), snapshot.installs.end(),
-        [&](const auto& item) { return item.worldFields == worldFields; });
-    if (found != snapshot.installs.end() && !device.uniform_set_is_valid(found->uniforms))
-    {
-        snapshot.installs.erase(found);
-        found = snapshot.installs.end();
-    }
-    if (found == snapshot.installs.end())
-    {
-        auto bindings = TypedArray<RDUniform>{};
-        bindings.append(gpu_runtime_detail::storageUniform(0, snapshot.region));
-        bindings.append(gpu_runtime_detail::storageUniform(1, worldFields));
-        const auto uniforms = device.uniform_set_create(bindings, pipelines.shaders[Install], 0);
-        if (!uniforms.is_valid()) return false;
-        snapshot.installs.push_back({worldFields, uniforms, false});
-        found = snapshot.installs.end() - 1;
-    }
-    found->used = true;
-    device.compute_list_bind_compute_pipeline(list, pipelines.pipelines[Install]);
-    device.compute_list_bind_uniform_set(list, found->uniforms, 0);
-    device.compute_list_set_push_constant(list, push(snapshot.config.set, snapshot.config.regionWords, 0, 0), kLbPointSetPushBytes);
-    device.compute_list_dispatch(list, groups(snapshot.config.regionWords), 1, 1);
-    return true;
-}
-
-// The buffers and the three sets of a publish whose source `bindings(kernel)` binds. Null: they could not be made.
-template <typename Bindings>
-auto createSnapshot(RenderingDevice& device, const GpuPointSetPipelines& pipelines, const GpuPointSetPublishConfig& config,
-    std::uint32_t first, const Bindings& bindings) -> std::shared_ptr<GpuPointSetSnapshot>
+// The buffers of a publish of `sources`. Null: they could not be made.
+auto createSnapshot(RenderingDevice& device, const GpuPointSetPublishConfig& config, const std::array<RID, 3>& sources)
+    -> std::shared_ptr<GpuPointSetSnapshot>
 {
     auto snapshot = std::make_shared<GpuPointSetSnapshot>();
     snapshot->config = config;
+    snapshot->sources = sources;
     snapshot->region = zeroBuffer(device, config.regionWords);
     snapshot->scratch = zeroBuffer(device, config.scratchWords);
-    auto made = snapshot->region.is_valid() && snapshot->scratch.is_valid();
-    for (auto kernel = 0u; made && kernel < 3u; ++kernel)
-    {
-        snapshot->uniforms[kernel] = device.uniform_set_create(bindings(*snapshot), pipelines.shaders[first + kernel], 0);
-        made = snapshot->uniforms[kernel].is_valid();
-    }
-    if (made) return snapshot;
+    if (snapshot->region.is_valid() && snapshot->scratch.is_valid()) return snapshot;
     auto failed = std::vector<std::shared_ptr<GpuPointSetSnapshot>>{snapshot};
     releasePointSetPublishes(device, failed);
     return nullptr;
-}
-
-auto particleBindings(const RID& particles, const GpuPointSetSnapshot& snapshot) -> TypedArray<RDUniform>
-{
-    auto bindings = TypedArray<RDUniform>{};
-    bindings.append(gpu_runtime_detail::storageUniform(0, particles));
-    bindings.append(gpu_runtime_detail::storageUniform(1, snapshot.region));
-    bindings.append(gpu_runtime_detail::storageUniform(2, snapshot.scratch));
-    return bindings;
 }
 
 } // namespace
@@ -199,17 +126,10 @@ auto clearPointSetPublishes(RenderingDevice& device, Emitter& emitter) -> bool
 
 auto GpuPointSetPipelines::create(RenderingDevice& device, String& error) -> Result
 {
-    using namespace liberafx::gpu::shaders;
-    const char* sources[count] = {kLbGpuPointSetParticlesCount, kLbGpuPointSetParticlesScan, kLbGpuPointSetParticlesWrite,
-        kLbGpuPointSetTopologyCount, kLbGpuPointSetTopologyScan, kLbGpuPointSetTopologyWrite, kLbGpuPointSetInstall};
-    const char* names[count] = {"GPU Point Set particles Count", "GPU Point Set particles Scan", "GPU Point Set particles Write",
-        "GPU Point Set topology Count", "GPU Point Set topology Scan", "GPU Point Set topology Write", "GPU Point Set Install"};
-    for (auto index = 0u; index < count; ++index)
-    {
-        if (!liberafx::godot_adapter::sharedCompute(device, sources[index], String("LiberaFX ") + names[index], shaders[index], pipelines[index], error))
-            return Result::NotReady;
-    }
-    return Result::Ok;
+    auto result = particles.create(device, gpu_work::Module::PointSetParticles, error);
+    if (result == Result::Ok) result = topology.create(device, gpu_work::Module::PointSetTopology, error);
+    if (result == Result::Ok) result = install.create(device, gpu_work::Module::PointSetInstall, error);
+    return result;
 }
 
 auto preparePointSetPipelines(RenderingDevice& device, GpuPointSetPipelines& pipelines, const std::vector<Emitter>& emitters,
@@ -243,16 +163,9 @@ auto setupPointSetPublishes(RenderingDevice& device, const GpuPointSetPipelines&
         if (config.slots != slots || config.regionWords != gpu_point_set::regionWords(config.points, config.primitives, gpu_point_set::publishColumns(config.events)) ||
             config.scratchWords != gpu_point_set::scratchWords(slots, topology ? slots : 0u))
             return fail(error, "A GPU Point Set's sizes do not match its source", Result::InvalidBinary);
-        auto snapshot = createSnapshot(device, pipelines, config, topology ? TopologyCount : ParticleCount, [&](const GpuPointSetSnapshot& made) {
-            if (!topology) return particleBindings(gpu_point_set::eventKinds(config.events) != 0 ? emitter.events : emitter.particles, made);
-            auto bindings = TypedArray<RDUniform>{};
-            bindings.append(gpu_runtime_detail::storageUniform(0, topology->points));
-            bindings.append(gpu_runtime_detail::storageUniform(1, topology->segments));
-            bindings.append(gpu_runtime_detail::storageUniform(2, topology->counters));
-            bindings.append(gpu_runtime_detail::storageUniform(3, made.region));
-            bindings.append(gpu_runtime_detail::storageUniform(4, made.scratch));
-            return bindings;
-        });
+        const auto sources = topology ? std::array<RID, 3>{topology->points, topology->segments, topology->counters}
+                                      : std::array<RID, 3>{gpu_point_set::eventKinds(config.events) != 0 ? emitter.events : emitter.particles, RID{}, RID{}};
+        auto snapshot = createSnapshot(device, config, sources);
         if (!snapshot)
         {
             releasePointSetPublishes(device, out);
@@ -266,27 +179,29 @@ auto setupPointSetPublishes(RenderingDevice& device, const GpuPointSetPipelines&
 auto recordPointSetSnapshot(RenderingDevice& device, const GpuPointSetPipelines& pipelines, GpuPointSetSnapshot& snapshot) -> bool
 {
     const auto& config = snapshot.config;
-    const auto particles = config.particles();
-    const auto chunks = gpu_point_set::chunks(config.slots);
-    const auto constants = particles ? push(config.slots, config.points, chunks, config.events)
-                                     : push(config.slots, config.points, config.primitives, chunks);
-    const auto first = particles ? ParticleCount : TopologyCount;
-    const auto list = device.compute_list_begin();
-    if (list < 0) return false;
-    for (auto kernel = 0u; kernel < 3u; ++kernel)
+    static thread_local auto builder = gpu_work::Builder{};
+    builder.reset();
+    auto unused = RID{};
+    if (config.particles())
     {
-        device.compute_list_bind_compute_pipeline(list, pipelines.pipelines[first + kernel]);
-        device.compute_list_bind_uniform_set(list, snapshot.uniforms[kernel], 0);
-        device.compute_list_set_push_constant(list, constants, kLbPointSetPushBytes);
-        // Count and Write: one thread a chunk of 64 slots; Scan: one thread.
-        device.compute_list_dispatch(list, kernel == 1u ? 1u : groups(chunks), 1, 1);
-        if (kernel < 2u) device.compute_list_add_barrier(list);
+        auto input = gpu_work::PointSetParticlesInput{};
+        input.slots = config.slots;
+        input.points = config.points;
+        input.events = config.events;
+        gpu_work::addPointSetParticles(builder, input, {0, 1, 2});
+        const RID given[]{snapshot.sources[0], snapshot.region, snapshot.scratch};
+        return recordGpuWork(device, pipelines.particles, builder.view(), given, 3, snapshot.kept, gpu_work::kLbUnbound, unused);
     }
-    device.compute_list_end();
-    return true;
+    auto input = gpu_work::PointSetTopologyInput{};
+    input.slots = config.slots;
+    input.points = config.points;
+    input.primitives = config.primitives;
+    gpu_work::addPointSetTopology(builder, input, {0, 1, 2, 3, 4});
+    const RID given[]{snapshot.sources[0], snapshot.sources[1], snapshot.sources[2], snapshot.region, snapshot.scratch};
+    return recordGpuWork(device, pipelines.topology, builder.view(), given, 5, snapshot.kept, gpu_work::kLbUnbound, unused);
 }
 
-auto recordPointSetPublishes(RenderingDevice& device, const GpuPointSetPipelines& pipelines, std::vector<Emitter>& emitters,
+auto recordPointSetPublishes(RenderingDevice& device, GpuPointSetPipelines& pipelines, std::vector<Emitter>& emitters,
     const std::vector<GpuFluidPointSet*>& fluids) -> bool
 {
     auto any = false;
@@ -296,8 +211,7 @@ auto recordPointSetPublishes(RenderingDevice& device, const GpuPointSetPipelines
         if (!fluid->snapshot)
         {
             if (!pipelines.ready()) return false;
-            fluid->snapshot = createSnapshot(device, pipelines, fluid->config, ParticleCount,
-                [&](const GpuPointSetSnapshot& made) { return particleBindings(fluid->records, made); });
+            fluid->snapshot = createSnapshot(device, fluid->config, {fluid->records, RID{}, RID{}});
         }
         if (!fluid->snapshot || !recordPointSetSnapshot(device, pipelines, *fluid->snapshot)) return false;
         any = true;
@@ -339,37 +253,32 @@ auto recordPointSetPublishes(RenderingDevice& device, const GpuPointSetPipelines
     }
     if (!any) return true;
     // Installs: every GPU system of the source's scope instance that has World Field data (it may be the source itself).
-    const auto list = device.compute_list_begin();
-    if (list < 0) return false;
-    auto ok = true;
-    const auto installAll = [&](GpuPointSetSnapshot& snapshot, const auto& source) {
-        for (auto& item : snapshot.installs) item.used = false;
-        for (auto& reader : emitters)
+    static thread_local auto builder = gpu_work::Builder{};
+    static thread_local auto given = std::vector<RID>{};
+    builder.reset();
+    given.clear();
+    const auto installAll = [&](const GpuPointSetSnapshot& snapshot, const auto& source) {
+        const auto region = static_cast<std::uint32_t>(given.size());
+        given.push_back(snapshot.region);
+        for (const auto& reader : emitters)
         {
             const auto& resources = reader.particleResources();
             if (reader.instanceId != source.instanceId || reader.containerId != source.containerId ||
                 resources.worldFieldWords == 0 || !resources.worldFields.is_valid())
                 continue;
-            ok = ok && install(device, pipelines, list, snapshot, resources.worldFields);
+            gpu_work::addPointSetInstall(builder, snapshot.config.set, snapshot.config.regionWords, region, static_cast<std::uint32_t>(given.size()));
+            given.push_back(resources.worldFields);
         }
-    };
-    const auto dropUnused = [&](GpuPointSetSnapshot& snapshot) {
-        auto& installs = snapshot.installs;
-        for (auto& item : installs)
-            if (!item.used) freeSet(device, item.uniforms);
-        installs.erase(std::remove_if(installs.begin(), installs.end(), [](const auto& item) { return !item.uniforms.is_valid(); }),
-            installs.end());
     };
     for (auto& source : emitters)
         for (const auto& shared : source.particleResources().pointSetSnapshots) installAll(*shared, source);
     for (const auto* fluid : fluids)
         if (fluid->snapshot) installAll(*fluid->snapshot, *fluid);
-    device.compute_list_end();
-    for (auto& source : emitters)
-        for (const auto& shared : source.particleResources().pointSetSnapshots) dropUnused(*shared);
-    for (const auto* fluid : fluids)
-        if (fluid->snapshot) dropUnused(*fluid->snapshot);
-    return ok;
+    const auto list = builder.view();
+    if (list.dispatchCount == 0) return true; // nobody on the GPU reads them
+    auto unused = RID{};
+    return recordGpuWork(device, pipelines.install, list, given.data(), static_cast<std::uint32_t>(given.size()), pipelines.installs, gpu_work::kLbUnbound,
+        unused);
 }
 
 void releaseFluidPointSet(RenderingDevice& device, GpuFluidPointSet& fluid)
@@ -388,9 +297,7 @@ void releasePointSetPublishes(RenderingDevice& device, std::vector<std::shared_p
     for (auto& snapshot : snapshots)
     {
         if (!snapshot) continue;
-        for (auto& item : snapshot->installs) freeSet(device, item.uniforms);
-        snapshot->installs.clear();
-        for (auto& uniforms : snapshot->uniforms) freeSet(device, uniforms);
+        snapshot->kept.release(device);
         for (auto* resource : {&snapshot->region, &snapshot->scratch})
         {
             if (resource->is_valid()) device.free_rid(*resource);

@@ -183,7 +183,7 @@ auto prepareParticleStep(Emitter& emitter, double elapsed, double delta, double 
 // rebound after them. Null: no solver passes.
 auto recordParticleSimulation(RenderingDevice& device, std::int64_t& list, Emitter& emitter,
     EmitterResources& resourceOwner, PackedByteArray& uniforms, double elapsed, double delta,
-    double spawnPerSecond, const GpuConstraintPipelines* constraints = nullptr, const GpuTopologyPipelines* topologies = nullptr, const RID& interpreterPipeline = RID{},
+    double spawnPerSecond, const GpuWorkPrograms* constraints = nullptr, const GpuTopologyPipelines* topologies = nullptr, const RID& interpreterPipeline = RID{},
     const GpuEventSpawnPipeline* eventSpawnPipeline = nullptr) -> bool;
 
 // Evaluates the sprite's Render Graph for every live particle into the output rows, in its own
