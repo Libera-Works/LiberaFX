@@ -44,7 +44,8 @@ public static partial class DrawOrderTests
     /// "-curl": the Curl Turbulence sample's Update, the live ones spread over the whole ring (GpuLiveCurl), or with "-curlarc" side by
     /// side; "-math": an Update of operations that run lane by lane (GpuLiveMath); gpu-program-&lt;small|middle|large&gt;-&lt;slots&gt; (#395); and gpu-live-named.lfxp: the GPU logo morph
     /// (many named attributes) with every slot alive for the whole run; "gpu-live-ribbon-...": FixedStepRibbonTimings (#277); "gpu-constraint-ropes-...": GpuConstraintTests (#469);
-    /// gpu-live-model-&lt;still|moving&gt;.lfxp: 16 balls of 1,089 vertices, a Procedural Model or a Vertex Animation (#351).</summary>
+    /// gpu-live-model-&lt;still|moving&gt;.lfxp: 16 balls of 1,089 vertices, a Procedural Model or a Vertex Animation (#351);
+    /// gpu-live-256-100-parameters.lfxp: sprites with material parameters (#574).</summary>
     public static void WriteGpuLiveTimingFixtures(string directory)
     {
         Directory.CreateDirectory(directory);
@@ -72,6 +73,11 @@ public static partial class DrawOrderTests
             MorphFixtures.GpuLogoMorph(burst: 16384, capacity: 16384, lifetime: 1000))));
         foreach (var moving in (bool[])[false, true])
             WriteGpuChildrenFixture(directory, $"gpu-live-model-{(moving ? "moving" : "still")}.lfxp", 16, 8, model: gpu => VertexAnimationTests.Ball(gpu, moving));
+        MaterialParameterFixtures.With(MaterialParameterFixtures.Project, () =>
+        {
+            WriteGpuChildrenFixture(directory, "gpu-live-256-100-parameters.lfxp", 256, 128, model: MaterialParameterFixtures.GpuSprites);
+            return true;
+        });
         TopologyLayerTests.WriteFixedStepRibbonTimings(directory);
         GpuConstraintTests.WriteTimingFixtures(directory);
     }

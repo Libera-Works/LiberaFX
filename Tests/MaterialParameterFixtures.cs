@@ -139,6 +139,16 @@ internal static partial class MaterialParameterFixtures
         return RibbonTestGraphs.Direct(new GraphSnapshot(nodes, edges) { AutoDestroyWhenIdle = false });
     }
 
+    /// <summary>A GPU emitter whose sprites have the Engine Material with both of the project's parameters, for timings.</summary>
+    internal static GraphSnapshot GpuSprites(GraphNodeSnapshot gpu)
+    {
+        (gpu, var pin) = GpuRenderGraph.RendererPin(gpu);
+        gpu = Changed(gpu, GpuRenderGraph.IsRenderer, node => Parameterized(node, "studio.params/Glow, studio.params/Rim"));
+        var material = Node("EngineMaterial", Parameter("materialSchema", "string",
+            RenderNodeSchema.EncodeMaterials([new EngineMaterial(0, MaterialPath, "M_Parameters", [])])));
+        return new([gpu, material], [new(material.Id, gpu.Id, pin, "value")]);
+    }
+
     private static readonly string[] Shapes = ["cpu-shape", "direct-shape", "gpu-shape"];
 
     /// <summary>A Procedural Model that is a box of one metre around its pivot, like the engines' cube.</summary>

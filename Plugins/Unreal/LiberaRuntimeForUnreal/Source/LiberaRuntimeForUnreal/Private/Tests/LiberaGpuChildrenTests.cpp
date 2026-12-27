@@ -20,6 +20,7 @@
 #include "HAL/PlatformTime.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableComponent.h"
+#include "Materials/Material.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -85,6 +86,8 @@ bool FLiberaGpuChildrenTest::RunTest(const FString&)
         effect->bAutoPlay = false;
         effect->Package = package;
         effect->EffectCameraOverride = camera;
+        // gpu-live-256-100-parameters.lfxp names a material that only the parameter tests make.
+        effect->AssetBindings.Add({TEXT("/Game/LiberaTests/M_Parameters"), UMaterial::GetDefaultMaterial(MD_Surface)});
         effect->MaxActivePerTemplate = FMath::Max(64, liveChildren); // 64 children of one template
         effect->MemoryBudgetBytesPerTemplate = FMath::Max(1, liveChildren / 64) * 256ll * 1024 * 1024;
         actor->AddInstanceComponent(effect);
