@@ -160,31 +160,14 @@ auto prepareTopologyViewVariants(RenderingDevice& device, const GpuTopologyPipel
         auto view = Ref<RDTextureView>{};
         view.instantiate();
         variant.output = format.is_valid() ? device.texture_create(format, view) : RID{};
-        // Its own Render Graph registers and outputs: the device may run its passes beside the ribbon's own.
-        variant.renderRegisters = device.storage_buffer_create(
-            static_cast<std::uint32_t>(std::uint64_t{topology.pointCapacity} * draw.renderRegisters * 4u));
-        variant.renderOutputs = device.storage_buffer_create(static_cast<std::uint32_t>(std::uint64_t{topology.pointCapacity} * draw.renderStride * 4u));
-        if (!variant.points.is_valid() || !variant.output.is_valid() || !variant.renderRegisters.is_valid() ||
-            !variant.renderOutputs.is_valid())
-            return false;
+        if (!variant.points.is_valid() || !variant.output.is_valid()) return false;
         auto publish = TypedArray<RDUniform>{};
         publish.append(gpu_runtime_detail::storageUniform(0, variant.points));
         publish.append(gpu_runtime_detail::storageUniform(1, topology.segments));
         publish.append(gpu_runtime_detail::storageUniform(2, topology.counters));
         publish.append(gpu_runtime_detail::imageUniform(3, variant.output));
-        variant.publish = device.uniform_set_create(publish, pipelines.shaders[GpuTopologyPipelines::publish], 0);
-        for (auto kernel = 0u; kernel < variant.renderUniforms.size(); ++kernel)
-        {
-            auto bindings = TypedArray<RDUniform>{};
-            for (const auto& [binding, resource] : std::initializer_list<std::pair<std::int32_t, RID>>{{0, variant.points},
-                     {1, topology.counters}, {2, topology.renderProgram}, {3, variant.renderRegisters},
-                     {4, variant.renderOutputs}})
-                bindings.append(gpu_runtime_detail::storageUniform(binding, resource));
-            variant.renderUniforms[kernel] = device.uniform_set_create(bindings, pipelines.renderShaders[kernel], 0);
-        }
+        variant.publish = device.uniform_set_create(publish, pipelines.publishShader, 0);
         if (!variant.publish.is_valid()) return false;
-        for (const auto& uniforms : variant.renderUniforms)
-            if (!uniforms.is_valid()) return false;
         if (variant.texture.is_valid()) variant.texture->set_texture_rd_rid(variant.output);
     }
     return true;
@@ -194,8 +177,6 @@ auto recordTopologyViewVariants(RenderingDevice& device, const GpuTopologyPipeli
     const GpuTopologyRenderFrame& frame, GpuTopologyResources& topology, const PackedByteArray& publishPush,
     std::uint32_t publishPushBytes) -> bool
 {
-    const auto ownUniforms = topology.renderUniforms;
-    auto ok = true;
     auto view = frame;
     for (auto index = std::size_t{}; index < topology.viewVariants.size(); ++index)
     {
@@ -203,18 +184,17 @@ auto recordTopologyViewVariants(RenderingDevice& device, const GpuTopologyPipeli
         // #285: a copy per camera reads its camera's rows (group index + 1).
         if (index + 1 < topology.viewGroupRows.size()) useTopologyView(view, topology.viewGroupRows[index + 1]);
         if (!variant.publish.is_valid()) continue;
+        // With registers and output rows of its own: the device may run its passes beside the ribbon's own.
+        if (!recordTopologyRender(device, pipelines, view, topology, variant.points, variant.work)) return false;
         const auto list = device.compute_list_begin();
-        if (list < 0) { ok = false; break; }
-        topology.renderUniforms = variant.renderUniforms;
-        recordTopologyRender(device, list, pipelines, view, topology);
-        device.compute_list_bind_compute_pipeline(list, pipelines.pipelines[GpuTopologyPipelines::publish]);
+        if (list < 0) return false;
+        device.compute_list_bind_compute_pipeline(list, pipelines.publishPipeline);
         device.compute_list_bind_uniform_set(list, variant.publish, 0);
         device.compute_list_set_push_constant(list, publishPush, publishPushBytes);
         device.compute_list_dispatch(list, (topology.texels + 63u) / 64u, 1, 1);
         device.compute_list_end();
     }
-    topology.renderUniforms = ownUniforms;
-    return ok;
+    return true;
 }
 
 static void freeVariant(RenderingDevice& device, GpuTopologyViewVariant& variant)
@@ -226,8 +206,8 @@ static void freeVariant(RenderingDevice& device, GpuTopologyViewVariant& variant
         uniforms = RID{};
     };
     freeSet(variant.publish);
-    for (auto& uniforms : variant.renderUniforms) freeSet(uniforms);
-    for (auto* resource : {&variant.output, &variant.points, &variant.renderRegisters, &variant.renderOutputs})
+    variant.work.release(device);
+    for (auto* resource : {&variant.output, &variant.points})
     {
         if (resource->is_valid()) device.free_rid(*resource);
         *resource = RID{};

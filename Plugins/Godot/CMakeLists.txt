@@ -150,8 +150,6 @@ add_library(liberafx_godot SHARED
     src/Gpu/LiberaFxGodotGpuWords.cpp
     src/Gpu/LiberaFxGodotGpuTopology.cpp
     src/Gpu/LiberaFxGodotGpuTopologyViews.cpp
-    src/Gpu/LiberaFxGodotGpuTopologyCustom.cpp
-    src/Gpu/LiberaFxGodotGpuTopologyInterpolate.cpp
     src/Gpu/LiberaFxGodotGpuTopologySurface.cpp
     src/Gpu/LiberaFxGodotGpuRenderGraphs.cpp
     src/Gpu/LiberaFxGodotGpuFrameInputs.cpp

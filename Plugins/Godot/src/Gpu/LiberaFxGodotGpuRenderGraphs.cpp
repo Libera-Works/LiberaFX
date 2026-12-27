@@ -1,11 +1,10 @@
 // GPU Render Graph passes: the particles' (sprite, model and metaball renderers; gpu-render-graph) and a GPU ribbon's
-// (#128; gpu-topology-render: Evaluate runs the Ribbon renderer's packet once per built strip point, Frame keeps the
+// (#128, #574; a list of Core, addTopologyRender: Evaluate runs the Ribbon renderer's packet once per built strip point, Frame keeps the
 // Normal-twisted sides of each strip continuous and writes the points back before Args and Publish).
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotGpuInstances.h"
 #include "LiberaFxGodotShaderCache.h"
 #include "LiberaFxGodotGpuTopology.h"
-#include "Shaders/LiberaGpuTopologyRender.h"
 
 #include <algorithm>
 #include <cmath>
@@ -47,14 +46,6 @@ namespace gpu_detail {
 
 using namespace godot;
 
-namespace {
-
-// gpu-topology-render push constants (std430): PointCapacity, OutputStride, Time, QualityTier, ViewRows[4] at 16,
-// ViewProjection at 80, FinishTime and FinishProgress at 96 (#290), CurvePieces at 104 (#409). Godot requires the exact reflected size.
-constexpr auto renderPushBytes = 108u;
-
-} // namespace
-
 auto topologyRenderFrame(const Emitter& emitter) -> GpuTopologyRenderFrame
 {
     auto frame = GpuTopologyRenderFrame{};
@@ -66,86 +57,39 @@ auto topologyRenderFrame(const Emitter& emitter) -> GpuTopologyRenderFrame
     return frame;
 }
 
-auto createTopologyRenderPipelines(RenderingDevice& device, GpuTopologyPipelines& pipelines, String& error) -> Result
+auto setupTopologyRender(RenderingDevice& device, const GpuTopologyDraw& draw, GpuTopologyResources& topology, String& error) -> Result
 {
-    using namespace liberafx::gpu::shaders;
-    const char* sources[] = {kLbGpuTopologyRenderMeasure, kLbGpuTopologyRenderEvaluate, kLbGpuTopologyRenderFrame};
-    const char* names[] = {"LiberaFX GPU topology Render Measure", "LiberaFX GPU topology Render Evaluate", "LiberaFX GPU topology Render Frame"};
-    for (auto index = 0u; index < pipelines.renderShaders.size(); ++index)
-    {
-        if (!liberafx::godot_adapter::sharedCompute(device, sources[index], names[index], pipelines.renderShaders[index], pipelines.renderPipelines[index], error))
-            return Result::NotReady;
-    }
-    return Result::Ok;
-}
-
-auto setupTopologyRender(RenderingDevice& device, const GpuTopologyPipelines& pipelines, const GpuTopologyDraw& draw,
-    GpuTopologyResources& topology, String& error) -> Result
-{
-    const auto registerBytes = std::uint64_t{topology.pointCapacity} * draw.renderRegisters * 4u; // #225: register words
-    topology.renderStride = draw.renderStride;
-    const auto outputBytes = std::uint64_t{topology.pointCapacity} * draw.renderStride * 4u;
-    if (draw.renderRegisters == 0 || registerBytes > 512ull * 1024 * 1024 || outputBytes > 512ull * 1024 * 1024)
+    constexpr auto most = std::uint64_t{512} * 1024 * 1024;
+    if (draw.renderRegisters == 0 || std::uint64_t{topology.pointCapacity} * draw.renderRegisters * 4u > most || // #225: register words
+        std::uint64_t{topology.pointCapacity} * draw.renderStride * 4u > most)
         return fail(error, "GPU ribbon Render Graph register budget exceeded", Result::InsufficientWork);
+    topology.renderRegisters = draw.renderRegisters;
+    topology.renderStride = draw.renderStride;
     topology.renderProgram = device.storage_buffer_create(static_cast<std::uint32_t>(draw.renderPacket.size()), draw.renderPacket);
-    topology.renderRegisters = device.storage_buffer_create(static_cast<std::uint32_t>(registerBytes));
-    auto zero = PackedByteArray{};
-    if (zero.resize(static_cast<std::int64_t>(outputBytes)) != OK) return fail(error, "Could not stage GPU ribbon outputs", Result::InsufficientWork);
-    zero.fill(0);
-    topology.renderOutputs = device.storage_buffer_create(static_cast<std::uint32_t>(outputBytes), zero);
-    if (!topology.renderProgram.is_valid() || !topology.renderRegisters.is_valid() || !topology.renderOutputs.is_valid())
-        return fail(error, "Could not allocate GPU ribbon Render Graph buffers", Result::InsufficientWork);
-    for (auto kernel = 0u; kernel < pipelines.renderShaders.size(); ++kernel)
-    {
-        auto bindings = TypedArray<RDUniform>{};
-        for (const auto& [binding, resource] : std::initializer_list<std::pair<std::int32_t, RID>>{{0, topology.points},
-                 {1, topology.counters}, {2, topology.renderProgram}, {3, topology.renderRegisters}, {4, topology.renderOutputs}})
-            bindings.append(gpu_runtime_detail::storageUniform(binding, resource));
-        topology.renderUniforms[kernel] = device.uniform_set_create(bindings, pipelines.renderShaders[kernel], 0);
-        if (!topology.renderUniforms[kernel].is_valid())
-            return fail(error, "Could not bind GPU ribbon Render Graph buffers", Result::NotReady);
-    }
-    return Result::Ok;
+    return topology.renderProgram.is_valid() ? Result::Ok : fail(error, "Could not allocate GPU ribbon Render Graph buffers", Result::InsufficientWork);
 }
 
-void recordTopologyRender(RenderingDevice& device, std::int64_t list, const GpuTopologyPipelines& pipelines,
-    const GpuTopologyRenderFrame& frame, const GpuTopologyResources& topology)
+auto recordTopologyRender(RenderingDevice& device, const GpuTopologyPipelines& pipelines, const GpuTopologyRenderFrame& frame,
+    const GpuTopologyResources& topology, const RID& points, GpuKeptBuffers& work) -> bool
 {
-    auto push = PackedByteArray{};
-    if (push.resize(renderPushBytes) != OK) return;
-    push.fill(0);
-    auto* bytes = push.ptrw();
-    putWord(bytes, topology.pointCapacity);
-    putWord(bytes + 4, topology.renderStride);
-    putFloat(bytes + 8, frame.time);
-    putWord(bytes + 12, frame.qualityTier);
-    for (auto lane = 0u; lane < 16u; ++lane) putFloat(bytes + 16 + lane * 4, frame.viewRows[lane]);
-    for (auto lane = 0u; lane < 4u; ++lane) putFloat(bytes + 80 + lane * 4, frame.projection[lane]);
-    for (auto lane = 0u; lane < 2u; ++lane) putFloat(bytes + 96 + lane * 4, frame.finish[lane]);
-    putWord(bytes + 104, topology.curvePieces);
-    for (auto kernel = 0u; kernel < pipelines.renderShaders.size(); ++kernel)
-    {
-        device.compute_list_bind_compute_pipeline(list, pipelines.renderPipelines[kernel]);
-        device.compute_list_bind_uniform_set(list, topology.renderUniforms[kernel], 0);
-        device.compute_list_set_push_constant(list, push, renderPushBytes);
-        device.compute_list_dispatch(list, (topology.pointCapacity + 63u) / 64u, 1, 1);
-        device.compute_list_add_barrier(list);
-    }
-}
-
-void releaseTopologyRender(RenderingDevice& device, GpuTopologyResources& topology)
-{
-    // Godot frees a uniform set with any resource it references: free only live sets.
-    for (auto& uniforms : topology.renderUniforms)
-    {
-        if (uniforms.is_valid() && device.uniform_set_is_valid(uniforms)) device.free_rid(uniforms);
-        uniforms = RID{};
-    }
-    for (auto* resource : {&topology.renderProgram, &topology.renderRegisters, &topology.renderOutputs})
-    {
-        if (resource->is_valid()) device.free_rid(*resource);
-        *resource = RID{};
-    }
+    auto input = gpu_work::TopologyRenderInput{};
+    input.pointCapacity = topology.pointCapacity;
+    input.outputStride = topology.renderStride;
+    input.program = 2;
+    input.registers = topology.renderRegisters;
+    input.qualityTier = frame.qualityTier;
+    input.curvePieces = topology.curvePieces;
+    input.time = frame.time;
+    input.finishTime = frame.finish[0];
+    input.finishProgress = frame.finish[1];
+    std::copy(frame.viewRows.begin(), frame.viewRows.end(), &input.view[0][0]);
+    std::copy(frame.projection.begin(), frame.projection.end(), input.projection);
+    static thread_local auto builder = gpu_work::Builder{};
+    builder.reset();
+    gpu_work::addTopologyRender(builder, input, 0, 1);
+    const RID given[]{points, topology.counters, topology.renderProgram};
+    auto unused = RID{};
+    return recordGpuWork(device, pipelines.programs, builder.view(), given, 3, work, gpu_work::kLbUnbound, unused);
 }
 
 } // namespace gpu_detail

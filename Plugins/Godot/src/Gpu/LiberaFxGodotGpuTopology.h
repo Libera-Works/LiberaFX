@@ -1,8 +1,7 @@
 // GPU particles as Topology sources in Godot (#82 W8-4), as Unreal's LiberaGpuTopology and Unity's
 // LiberaGpuTopology: the program's Ribbon renderers of its particles (GpuProgramDelivery.topologyDraws).
-// After each simulation step the generated GpuTopology kernels (Trail, Neighbors, Seed, Relax,
-// Build, Args) build the strips' points and segments on the GPU; a Ribbon renderer with its own Render
-// Graph (#128) then runs GpuTopologyRender (Measure, Evaluate, Frame) on the built points before Args;
+// After each simulation step a list of Core (#574, addTopology) builds the strips' points and segments on the GPU; a Ribbon
+// renderer with its own Render Graph (#128) then evaluates it on the built points (addTopologyRender);
 // GpuTopologyPublish copies them into an RGBA32F image
 // that a spatial material (the shared GpuTopologyStrip math) draws. The CPU reads nothing back.
 #pragma once
@@ -109,8 +108,6 @@ struct GpuTopologyDraw {
     auto valuesMaterial() const -> bool { return materialChoice.kind == sprites::MaterialKind::Procedural; }
     auto rendered() const -> bool { return !renderPacket.is_empty(); }
     auto planes() const -> std::uint32_t { return crossRibbon ? 2u : 1u; }
-    // The Build / Args Planes constant: bit 8 the Loop (#186), bits 9-10 the value rows (#341, GpuTopology.lsl).
-    auto buildPlanes() const -> std::uint32_t { return planes() | (loop ? 256u : 0u) | valueRows << 9u; }
     auto neighbours() const -> bool { return rule >= 3 && rule <= 5; }
     // The CurvePieces constant of the draw and of the Render Graph: only Catmull-Rom swings (gpu::TopologyDraw::curvePieces).
     auto curvePieces() const -> std::uint32_t { return curve == 0 ? subdivisions : 1u; }
@@ -125,12 +122,6 @@ struct GpuTopologyDraw {
     }
     // Worst-case drawn and published points: with Interpolate subdivisions times as many.
     auto pointCapacity(std::uint32_t capacity) const -> std::uint32_t { return builtCapacity(capacity) * subdivisions; }
-    // The shader's Rule constant: rule, metric, falloff, aggregate, include self, passes and this relax pass (GpuTopology.lsl).
-    auto packedRule(std::uint32_t pass) const -> std::uint32_t
-    {
-        return rule | metric << 8 | falloff << 10 | aggregate << 12 | (includeSelf ? 1u : 0u) << 14 |
-            (links != 0 ? 1u : 0u) << 15 | (passes & 255u) << 16 | (pass & 255u) << 24;
-    }
 };
 
 // #285 (camera-views.md, "Per-view evaluation"): one further camera's copy of a ribbon whose Render Graph reads the
@@ -139,8 +130,8 @@ struct GpuTopologyDraw {
 struct GpuTopologyViewVariant {
     // #341: a copy for cameras that see another LOD Fade: it shows the ribbon's own image and has no device objects.
     bool shared = false;
-    godot::RID points, output, publish, renderRegisters, renderOutputs;
-    std::array<godot::RID, 3> renderUniforms{};
+    godot::RID points, output, publish;
+    GpuKeptBuffers work; // the registers and output rows of its Render Graph
     godot::Ref<godot::Texture2DRD> texture;
     godot::Ref<godot::ShaderMaterial> material;
     godot::Ref<godot::MultiMesh> multiMesh;
@@ -150,27 +141,24 @@ struct GpuTopologyViewVariant {
 // The device objects of one built topology; released by releaseTopologies, never by the destructor.
 struct GpuTopologyResources {
     godot::RID history, meta, points, segments, counters, output;
-    std::array<godot::RID, 7> uniforms{}; // Trail, Neighbors, Seed, Relax, Build, Args, Publish
-    // What the build writes: the set above, or with Interpolate (#409) one of its own that the drawn set is made of
-    // (LiberaFxGodotGpuTopologyInterpolate.cpp): the same layout, capacity points; starts: where each strip begins there.
+    godot::RID publish; // the set of the kernel that writes the image
+    // What the lists make (#574): the registers of a Custom Topology and of the Render Graph, and its output rows.
+    GpuKeptBuffers work;
+    // What the build writes: the set above, or with Interpolate (#409) one of its own that the drawn set is made of:
+    // the same layout, capacity points; starts: where each strip begins there.
     struct Built { godot::RID points, segments, counters; std::uint32_t capacity = 0; } built;
     godot::RID starts;
-    std::array<godot::RID, 4> interpolateUniforms{}; // Begin, Place, Fill, Sides
     std::uint32_t counterWords = 8; // of built.counters
     godot::Ref<godot::Texture2DRD> texture;
     godot::Ref<godot::ShaderMaterial> material;
     godot::Ref<godot::MultiMesh> multiMesh;
     std::uint64_t visualId = 0;
-    // Custom Topology: the packet, registers, ranks, outputs, parameters and the Rank / Evaluate / Build sets.
-    godot::RID customProgram, customRegisters, customRanks, customOutputs, customParameters;
-    std::array<godot::RID, 3> customUniforms{};
-    // #128 Render Graph: the packet, registers (#225: points x register words), output rows (points x renderStride floats) and the
-    // Measure / Evaluate / Frame sets.
-    godot::RID renderProgram, renderRegisters, renderOutputs;
-    std::array<godot::RID, 3> renderUniforms{};
-    std::uint32_t renderStride = 0; // GpuTopologyDraw::renderStride
+    // Custom Topology: the packet, and what its kernels keep from a step to its frames.
+    godot::RID customProgram, customRanks, customOutputs;
+    godot::RID renderProgram; // #128 Render Graph: the packet
     std::uint32_t pointCapacity = 0, width = 1, texels = 0;
     std::uint32_t curvePieces = 1; // GpuTopologyDraw::curvePieces
+    std::uint32_t renderRegisters = 0, renderStride = 0; // as in GpuTopologyDraw
     // Three float4 a point, then the value rows (#341), rounded up to whole points: what the points buffer holds.
     std::uint32_t pointTriples = 0;
     auto pointBytes() const -> std::uint64_t { return std::uint64_t{48} * pointTriples; }
@@ -179,7 +167,7 @@ struct GpuTopologyResources {
     float widthScale = 1.0f;
     bool reset = true;
     // #92: rows 0..2 of simulation space -> effect world (the Ribbon renderer's Draw Matrix x the system's),
-    // uploaded to the PointRows buffer (binding 6) before each build; topologies live in effect world.
+    // uploaded to the PointRows buffer before each build; topologies live in effect world.
     godot::RID pointRows;
     // #479 Surface Edges: behind the rows, the corners' count with `born`, the particles born up to this step, and the surface
     // (point_set::packSurface), uploaded when it changes. sources: the particles the kernels read and show.
@@ -191,7 +179,7 @@ struct GpuTopologyResources {
     std::array<float, 12> pointsToEffect{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
     // #181: a surface draw's triangles (GpuTopologySurface Expand) and the image its material reads, as a metaball's.
     GpuMetaballResources surface;
-    godot::RID surfaceUniforms, surfacePublish;
+    godot::RID surfacePublish;
     // Host rows (relative to the sort anchor) and the camera in them, set each frame before the expansion.
     std::array<float, 12> surfaceRows{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
     std::array<float, 4> surfaceCamera{0, 0, 0, 1};
@@ -217,42 +205,14 @@ struct GpuTopologyResources {
 // publish-only topologies are simulation data and run All after each step.
 enum class TopologyStage { All, Step, Frame };
 
-// The shared compute pipelines: Trail, Neighbors, Seed, Relax, Build, Args (GpuTopology) and Publish (GpuTopologyPublish).
+// The shared compute pipelines: Core's modules (#574), and what publishes into Godot's images.
 struct GpuTopologyPipelines {
-    static constexpr auto count = 7u, publish = 6u;
-    std::array<godot::RID, count> shaders{}, pipelines{};
-    // Custom Topology: Rank, Evaluate and Build (GpuTopologyCustom).
-    std::array<godot::RID, 3> customShaders{}, customPipelines{};
-    // #128 ribbon Render Graphs: Measure, Evaluate and Frame (GpuTopologyRender).
-    std::array<godot::RID, 3> renderShaders{}, renderPipelines{};
-    // #409 Interpolate: Begin, Place, Fill and Sides (GpuTopologyInterpolate).
-    std::array<godot::RID, 4> interpolateShaders{}, interpolatePipelines{};
-    // #181 surfaces: Expand (GpuTopologySurface) and the surface publish glue.
-    std::array<godot::RID, 2> surfaceShaders{}, surfacePipelines{};
+    std::array<GpuWorkPrograms, 5> programs; // Topology, TopologyCustom, TopologyInterpolate, TopologyRender, TopologySurface
+    godot::RID publishShader, publishPipeline, surfacePublishShader, surfacePublishPipeline;
 
-    auto ready() const -> bool { return pipelines[publish].is_valid(); }
+    auto ready() const -> bool { return surfacePublishPipeline.is_valid(); }
     auto create(godot::RenderingDevice& device, godot::String& error) -> Result;
 };
-
-// Custom Topology: compiles its pipelines, allocates one draw's buffers, records its passes (in place
-// of Build), and frees them (LiberaFxGodotGpuTopologyCustom.cpp).
-auto createCustomPipelines(godot::RenderingDevice& device, GpuTopologyPipelines& pipelines, godot::String& error) -> Result;
-auto setupCustom(godot::RenderingDevice& device, const GpuTopologyPipelines& pipelines, const godot::RID& particles,
-    const godot::RID& drawn, std::uint32_t capacity, const GpuTopologyDraw& draw, GpuTopologyResources& topology, godot::String& error) -> Result;
-auto updateCustom(godot::RenderingDevice& device, std::uint32_t capacity, float time, const GpuTopologyDraw& draw,
-    GpuTopologyResources& topology, bool step) -> bool;
-void recordCustom(godot::RenderingDevice& device, std::int64_t list, const GpuTopologyPipelines& pipelines,
-    std::uint32_t capacity, const GpuTopologyResources& topology, TopologyStage stage);
-void releaseCustom(godot::RenderingDevice& device, GpuTopologyResources& topology);
-
-// #409 Interpolate: compiles its pipelines, binds one draw's built and drawn sets, records its passes (after the build, before
-// the Render Graph; they write the draw's arguments too) and frees them (LiberaFxGodotGpuTopologyInterpolate.cpp).
-auto createInterpolatePipelines(godot::RenderingDevice& device, GpuTopologyPipelines& pipelines, godot::String& error) -> Result;
-auto setupInterpolate(godot::RenderingDevice& device, const GpuTopologyPipelines& pipelines, GpuTopologyResources& topology,
-    godot::String& error) -> Result;
-void recordInterpolate(godot::RenderingDevice& device, std::int64_t list, const GpuTopologyPipelines& pipelines,
-    const GpuTopologyDraw& draw, const GpuTopologyResources& topology);
-void releaseInterpolate(godot::RenderingDevice& device, GpuTopologyResources& topology);
 
 // The frame a ribbon Render Graph sees (#128), as the GPU sprite Render Graph's: the effect time, the quality tier
 // constant (tier + 1, 0 = not provided), the view rows in effect world (render uniforms 13-16) and the projection (23).
@@ -271,36 +231,32 @@ inline void useTopologyView(GpuTopologyRenderFrame& frame, const std::array<floa
     std::copy_n(view.begin() + 16, 4, frame.projection.begin());
 }
 
-// Ribbon Render Graphs (#128, LiberaFxGodotGpuRenderGraphs.cpp; Core validates the packet): compiles the pipelines,
-// allocates one draw's buffers, records Evaluate + Frame (after the build, before Args) and frees them.
-auto createTopologyRenderPipelines(godot::RenderingDevice& device, GpuTopologyPipelines& pipelines, godot::String& error) -> Result;
-auto setupTopologyRender(godot::RenderingDevice& device, const GpuTopologyPipelines& pipelines, const GpuTopologyDraw& draw,
-    GpuTopologyResources& topology, godot::String& error) -> Result;
-void recordTopologyRender(godot::RenderingDevice& device, std::int64_t list, const GpuTopologyPipelines& pipelines,
-    const GpuTopologyRenderFrame& frame, const GpuTopologyResources& topology);
-void releaseTopologyRender(godot::RenderingDevice& device, GpuTopologyResources& topology);
+// Ribbon Render Graphs (#128, LiberaFxGodotGpuRenderGraphs.cpp; Core validates the packet): allocates one draw's packet, and evaluates
+// the points (the draw's or a camera's copy of them) after the build, before the image.
+auto setupTopologyRender(godot::RenderingDevice& device, const GpuTopologyDraw& draw, GpuTopologyResources& topology, godot::String& error) -> Result;
+auto recordTopologyRender(godot::RenderingDevice& device, const GpuTopologyPipelines& pipelines, const GpuTopologyRenderFrame& frame,
+    const GpuTopologyResources& topology, const godot::RID& points, GpuKeptBuffers& work) -> bool;
 
-// #181 GPU ribbons with an Engine Material (LiberaFxGodotGpuTopologySurface.cpp): compiles Expand and the publish glue,
+// #181 GPU ribbons with an Engine Material (LiberaFxGodotGpuTopologySurface.cpp):
 // allocates one surface draw's triangles and image, records Expand + publish (after the topology build, each presented
 // frame, with the camera in surfaceCamera), attaches the surface node with the material and frees the device objects.
-auto createSurfacePipelines(godot::RenderingDevice& device, GpuTopologyPipelines& pipelines, godot::String& error) -> Result;
 auto setupTopologySurface(godot::RenderingDevice& device, const GpuTopologyPipelines& pipelines, const GpuTopologyDraw& draw,
     GpuTopologyResources& topology, godot::String& error) -> Result;
 auto recordTopologySurfaces(godot::RenderingDevice& device, const GpuTopologyPipelines& pipelines,
-    const std::vector<GpuTopologyDraw>& draws, const std::vector<GpuTopologyResources>& resources) -> bool;
+    const std::vector<GpuTopologyDraw>& draws, std::vector<GpuTopologyResources>& resources) -> bool;
 auto attachTopologySurface(godot::Node3D& root, const GpuTopologyDraw& draw, GpuTopologyResources& topology) -> std::uint64_t;
 void releaseTopologySurface(godot::RenderingDevice& device, GpuTopologyResources& topology);
 // The surfaces' host rows (effect world -> host, relative to the sort anchor) and the camera's effect-space view rows.
 void setTopologySurfaceView(std::vector<GpuTopologyResources>& resources, const std::array<float, 12>& hostRows,
     const float* viewRows, bool orthographic);
 
-// Allocates every draw's buffers, image and uniform sets against the emitter's particle buffer. drawn: the particles its
+// Allocates every draw's buffers and image for the emitter's particle buffer. drawn: the particles its
 // drawn ribbons show (Emitter::drawParticles; the particles themselves without a fixed step).
 auto setupTopologies(godot::RenderingDevice& device, const GpuTopologyPipelines& pipelines, const godot::RID& particles,
     const godot::RID& drawn, std::uint32_t capacity, const std::vector<GpuTopologyDraw>& draws, std::vector<GpuTopologyResources>& out,
     godot::String& error) -> Result;
 
-// Records Trail / Neighbors / Seed / Relax (by rule), Build, the ribbon Render Graph (#128), Args and Publish after the
+// Records the topology (a list of Core, #574), the ribbon Render Graph (#128) and Publish after the
 // simulation wrote this step's particles; stage: the part of it (TopologyStage). linkGroup: the link topologies that are built behind
 // that many Constraints, inside the step (#469, recordConstraintLinks); -1: all the other topologies.
 auto recordTopologies(godot::RenderingDevice& device, const GpuTopologyPipelines& pipelines, std::uint32_t capacity,

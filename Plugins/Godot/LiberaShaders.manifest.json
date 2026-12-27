@@ -2123,7 +2123,8 @@
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuTopologyCustom.h",
       "sources": [
-        "src/Gpu/Shaders/LiberaGpuTopologyCustom.cpp"
+        "src/Gpu/Shaders/LiberaGpuTopologyCustom.cpp",
+        "src/Gpu/Modules/LiberaGpuTopologyCustomModule.generated.cpp"
       ],
       "bindings": [
         {
@@ -2345,7 +2346,8 @@
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuTopologyInterpolate.h",
       "sources": [
-        "src/Gpu/Shaders/LiberaGpuTopologyInterpolate.cpp"
+        "src/Gpu/Shaders/LiberaGpuTopologyInterpolate.cpp",
+        "src/Gpu/Modules/LiberaGpuTopologyInterpolateModule.generated.cpp"
       ],
       "bindings": [
         {
@@ -2477,7 +2479,8 @@
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuTopologyRender.h",
       "sources": [
-        "src/Gpu/Shaders/LiberaGpuTopologyRender.cpp"
+        "src/Gpu/Shaders/LiberaGpuTopologyRender.cpp",
+        "src/Gpu/Modules/LiberaGpuTopologyRenderModule.generated.cpp"
       ],
       "bindings": [
         {
@@ -2568,7 +2571,8 @@
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuTopologySurface.h",
       "sources": [
-        "src/Gpu/Shaders/LiberaGpuTopologySurface.cpp"
+        "src/Gpu/Shaders/LiberaGpuTopologySurface.cpp",
+        "src/Gpu/Modules/LiberaGpuTopologySurfaceModule.generated.cpp"
       ],
       "bindings": [
         {
@@ -2649,7 +2653,8 @@
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuTopology.h",
       "sources": [
-        "src/Gpu/Shaders/LiberaGpuTopology.cpp"
+        "src/Gpu/Shaders/LiberaGpuTopology.cpp",
+        "src/Gpu/Modules/LiberaGpuTopologyModule.generated.cpp"
       ],
       "bindings": [
         {

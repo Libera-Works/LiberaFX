@@ -4,7 +4,6 @@
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotRenderTargetLayers.h"
 #include "LiberaFxGodotRibbonMaterial.h"
-#include "Shaders/LiberaGpuTopology.h"
 #include "Shaders/LiberaGpuTopologyPublish.h"
 #include "Shaders/LiberaGpuTopologyStrip.h"
 
@@ -24,9 +23,7 @@ using namespace godot;
 
 namespace {
 
-constexpr auto topologyPushBytes = 128u; // Godot's push constant limit: the GpuTopology constants fill it exactly
 constexpr auto publishPushBytes = 16u;
-enum TopologyKernel : std::uint32_t { Trail, Neighbors, Seed, Relax, Build, Args, Publish };
 constexpr auto maxImageWidth = 4096u;
 // One mesh holds this many quads; the MultiMesh instance picks the chunk (no per-vertex buffers).
 constexpr auto chunkQuads = 1024u;
@@ -67,6 +64,11 @@ void putFloats(std::uint8_t* bytes, std::initializer_list<float> values)
     }
 }
 
+// The buffers that a topology's list names, in the order of `given`.
+enum Given : std::uint32_t { Particles, Drawn, PointRows, History, Meta, Points, Segments, Counters, DrawnPoints, DrawnSegments, DrawnCounters, Starts, Ranks,
+    Outputs, CustomProgram, GivenCount };
+constexpr auto kLbMostRegisterBytes = std::uint64_t{512} * 1024 * 1024;
+
 // Built once per process; released when the extension unloads.
 std::array<Ref<Shader>, 2> whiteTopologyShaders; // the second one for a slot that adds
 std::array<Ref<Shader>, 8 * surface::kLbBlends> topologyProgramShaders;
@@ -105,51 +107,82 @@ void releaseTopologyShaders()
 
 auto GpuTopologyPipelines::create(RenderingDevice& device, String& error) -> Result
 {
-    using namespace liberafx::gpu::shaders;
-    const char* sources[] = {kLbGpuTopologyTrail, kLbGpuTopologyNeighbors, kLbGpuTopologySeed, kLbGpuTopologyRelax, kLbGpuTopologyBuild,
-        kLbGpuTopologyArgs, kLbGpuTopologyPublish};
-    const char* names[] = {"LiberaFX GPU topology Trail", "LiberaFX GPU topology Neighbors", "LiberaFX GPU topology Seed",
-        "LiberaFX GPU topology Relax", "LiberaFX GPU topology Build", "LiberaFX GPU topology Args", "LiberaFX GPU topology Publish"};
-    for (auto index = 0u; index < count; ++index)
-    {
-        const auto result = compile(device, sources[index], names[index], shaders[index], pipelines[index], error);
-        if (result != Result::Ok) return result;
-    }
-    auto result = createCustomPipelines(device, *this, error);
-    if (result == Result::Ok) result = createInterpolatePipelines(device, *this, error);
-    if (result == Result::Ok) result = createTopologyRenderPipelines(device, *this, error);
-    return result != Result::Ok ? result : createSurfacePipelines(device, *this, error);
+    if (ready()) return Result::Ok;
+    constexpr gpu_work::Module modules[]{gpu_work::Module::Topology, gpu_work::Module::TopologyCustom, gpu_work::Module::TopologyInterpolate,
+        gpu_work::Module::TopologyRender, gpu_work::Module::TopologySurface};
+    for (auto index = std::size_t{}; index < programs.size(); ++index)
+        if (const auto made = programs[index].create(device, modules[index], error); made != Result::Ok) return made;
+    if (const auto made = compile(device, liberafx::gpu::shaders::kLbGpuTopologyPublish, "LiberaFX GPU topology Publish", publishShader, publishPipeline, error);
+        made != Result::Ok)
+        return made;
+    return compile(device, kLbGpuSurfacePublishSource, "LiberaFX GPU ribbon surface publish", surfacePublishShader, surfacePublishPipeline, error);
 }
 
-namespace gpu_topology_detail {
-void bindTopologyBuild(RenderingDevice& device, const GpuTopologyPipelines& pipelines, GpuTopologyResources& topology)
-{
-    for (auto kernel = 0u; kernel < GpuTopologyPipelines::publish; ++kernel)
-    {
-        auto bindings = TypedArray<RDUniform>{};
-        for (const auto& [binding, resource] : std::initializer_list<std::pair<std::int32_t, RID>>{{0, topology.sources[0]},
-                 {1, topology.history}, {2, topology.meta}, {3, topology.built.points}, {4, topology.built.segments}, {5, topology.built.counters},
-                 {6, topology.pointRows}, {7, topology.sources[1]}})
-            bindings.append(gpu_runtime_detail::storageUniform(binding, resource));
-        topology.uniforms[kernel] = device.uniform_set_create(bindings, pipelines.shaders[kernel], 0);
-    }
-}
-
+namespace {
 // #479: PointRows with another surface behind its rows.
-auto replaceSurface(RenderingDevice& device, const GpuTopologyPipelines& pipelines, GpuTopologyResources& topology) -> bool
+auto replaceSurface(RenderingDevice& device, GpuTopologyResources& topology) -> bool
 {
-    for (auto kernel = 0u; kernel < GpuTopologyPipelines::publish; ++kernel)
-        if (topology.uniforms[kernel].is_valid() && device.uniform_set_is_valid(topology.uniforms[kernel])) device.free_rid(topology.uniforms[kernel]);
-    if (topology.pointRows.is_valid()) device.free_rid(topology.pointRows);
+    if (topology.pointRows.is_valid()) device.free_rid(topology.pointRows); // and the sets that name it
     const auto bytes = static_cast<std::uint32_t>(topology.cornerRows.size());
     topology.pointRows = buffer(device, 64u + std::uint64_t{bytes});
     if (!topology.pointRows.is_valid()) return false;
     if (bytes != 0 && device.buffer_update(topology.pointRows, 64, bytes, topology.cornerRows) != OK) return false;
-    bindTopologyBuild(device, pipelines, topology);
     topology.surfaceStale = false;
-    return topology.uniforms[Build].is_valid();
+    return true;
 }
+
+// The draw's settings and the values of this step.
+auto topologyInput(const GpuTopologyDraw& draw, const GpuTopologyResources& topology, std::uint32_t capacity, float time, TopologyStage stage) -> gpu_work::TopologyInput
+{
+    auto input = gpu_work::TopologyInput{};
+    input.stage = stage == TopologyStage::All ? gpu_work::TopologyStage::All : stage == TopologyStage::Step ? gpu_work::TopologyStage::Step : gpu_work::TopologyStage::Frame;
+    input.capacity = capacity;
+    input.builtCapacity = draw.builtCapacity(capacity);
+    input.reset = topology.reset ? 1u : 0u;
+    input.rule = draw.rule;
+    input.metric = draw.metric;
+    input.falloff = draw.falloff;
+    input.aggregate = draw.aggregate;
+    input.passes = draw.passes;
+    input.includeSelf = draw.includeSelf;
+    input.trailPoints = draw.trailPoints;
+    input.maxNeighbors = draw.maxNeighbors;
+    input.subdivisions = draw.subdivisions;
+    input.curve = draw.curve;
+    input.crossRibbon = draw.crossRibbon;
+    input.loop = draw.loop;
+    input.valueRows = draw.valueRows;
+    input.uvMode = draw.uvMode;
+    input.maxAge = draw.maxAge;
+    input.minDistance = draw.minDistance;
+    input.maxSegment = draw.maxSegment;
+    input.maxLength = draw.maxLength;
+    input.tailWidth = draw.tailWidth;
+    input.tailAlpha = draw.tailAlpha;
+    input.width = draw.width;
+    input.radius = draw.radius;
+    input.maxDistance = draw.maxDistance;
+    input.blendWeight = draw.blendWeight;
+    input.filterLength = draw.filterLength;
+    input.links = draw.links;
+    input.time = time;
+    std::copy(draw.uv.begin(), draw.uv.end(), input.uv);
+    std::copy(draw.tint.begin(), draw.tint.end(), input.tint);
+    std::copy(draw.center.begin(), draw.center.end(), input.center);
+    std::copy(topology.pointsToEffect.begin(), topology.pointsToEffect.end(), &input.pointRows[0][0]);
+    if (!draw.custom()) return input;
+    input.custom.program = CustomProgram;
+    input.custom.registers = draw.customRegisters;
+    input.custom.outputStride = draw.customStride;
+    input.custom.linkTo = draw.customLinkTo;
+    input.custom.width = draw.customWidth;
+    input.custom.color = draw.customColor;
+    input.custom.wrap = draw.customWrap;
+    input.custom.inputCount = static_cast<std::uint32_t>(draw.customInputs.size());
+    input.custom.inputs = draw.customInputs.empty() ? nullptr : draw.customInputs.front().data();
+    return input;
 }
+} // namespace
 
 auto setupTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipelines, const RID& particles,
     const RID& drawn, std::uint32_t capacity, const std::vector<GpuTopologyDraw>& draws, std::vector<GpuTopologyResources>& out,
@@ -168,10 +201,11 @@ auto setupTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipeli
     {
         const auto& draw = draws[index];
         auto& topology = out[index];
-        const auto trail = draw.rule == 1;
-        const auto neighbours = draw.neighbours();
         const auto& shown = draw.publishOnly ? particles : drawn; // #277: published points are the last step's
         const auto interpolate = draw.subdivisions > 1u; // #409
+        if (draw.custom() && (draw.customRegisters == 0 || std::uint64_t{capacity} * draw.customRegisters * 4u > kLbMostRegisterBytes)) // #225: register words
+            return fail(error, "GPU Custom Topology register budget exceeded", Result::InsufficientWork);
+        const auto sizes = gpu_work::topologySizes(topologyInput(draw, topology, capacity, 0.0f, TopologyStage::All));
         topology.pointCapacity = draw.pointCapacity(capacity);
         topology.curvePieces = draw.curvePieces();
         topology.pointTriples = topology.pointCapacity + (topology.pointCapacity * draw.valueRows + 2u) / 3u;
@@ -179,21 +213,26 @@ auto setupTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipeli
         topology.width = std::min(topology.texels, maxImageWidth);
         const auto height = (topology.texels + topology.width - 1u) / topology.width;
         if (height > maxSize) return fail(error, "GPU topology points exceed this device's texture limits", Result::InsufficientWork);
-        // Trail: TrailPoints x 3 vectors (and the value rows, #341) per slot. Neighbour rules: 16 vectors of neighbour slots and 2 colours.
-        topology.history = buffer(device, std::uint64_t{16} * (trail ? std::uint64_t{capacity} * draw.trailPoints * (3u + draw.valueRows) :
-            neighbours ? std::uint64_t{capacity} * 18u : 1u));
-        topology.meta = buffer(device, std::uint64_t{16} * (trail || neighbours ? capacity : 1u));
+        topology.history = buffer(device, std::uint64_t{16} * sizes.history);
+        topology.meta = buffer(device, std::uint64_t{16} * sizes.meta);
         topology.points = buffer(device, topology.pointBytes());
         topology.segments = buffer(device, std::uint64_t{4} * topology.pointCapacity);
-        // Neighbour rules add the per-slot reached distances (Shortest Path) after 16 shared counters.
-        topology.counterWords = neighbours ? 16u + capacity : 8u;
-        topology.counters = buffer(device, std::uint64_t{interpolate ? 8u : topology.counterWords} * 4u);
+        topology.counterWords = sizes.counters;
+        topology.counters = buffer(device, std::uint64_t{4} * (interpolate ? sizes.drawnCounters : sizes.counters));
         topology.built = {topology.points, topology.segments, topology.counters, topology.pointCapacity};
         if (interpolate)
         {
-            const auto built = draw.builtCapacity(capacity);
-            topology.built = {buffer(device, std::uint64_t{16} * built * (3u + draw.valueRows)), buffer(device, std::uint64_t{4} * built),
-                buffer(device, std::uint64_t{topology.counterWords} * 4u), built};
+            topology.built = {buffer(device, std::uint64_t{16} * sizes.points), buffer(device, std::uint64_t{4} * sizes.segments),
+                buffer(device, std::uint64_t{4} * sizes.counters), draw.builtCapacity(capacity)};
+            topology.starts = buffer(device, std::uint64_t{4} * sizes.starts);
+        }
+        if (draw.custom())
+        {
+            topology.customProgram = device.storage_buffer_create(static_cast<std::uint32_t>(draw.customPacket.size()), draw.customPacket);
+            topology.customRanks = buffer(device, std::uint64_t{4} * sizes.ranks);
+            topology.customOutputs = buffer(device, std::uint64_t{4} * sizes.outputs);
+            if (!topology.customProgram.is_valid() || !topology.customRanks.is_valid() || !topology.customOutputs.is_valid())
+                return fail(error, "Could not allocate GPU Custom Topology buffers", Result::InsufficientWork);
         }
         topology.pointRows = buffer(device, 48u);
         auto format = Ref<RDTextureFormat>{};
@@ -212,31 +251,19 @@ auto setupTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipeli
         if (!topology.history.is_valid() || !topology.meta.is_valid() || !topology.points.is_valid() ||
             !topology.segments.is_valid() || !topology.counters.is_valid() || !topology.output.is_valid() ||
             !topology.pointRows.is_valid() || !topology.built.points.is_valid() || !topology.built.segments.is_valid() ||
-            !topology.built.counters.is_valid())
+            !topology.built.counters.is_valid() || (interpolate && !topology.starts.is_valid()))
             return fail(error, "Could not allocate GPU topology buffers", Result::InsufficientWork);
-        if (interpolate)
-        {
-            const auto result = setupInterpolate(device, pipelines, topology, error);
-            if (result != Result::Ok) return result;
-        }
         topology.sources = {particles, shown};
-        gpu_topology_detail::bindTopologyBuild(device, pipelines, topology);
         auto publish = TypedArray<RDUniform>{};
         publish.append(gpu_runtime_detail::storageUniform(0, topology.points));
         publish.append(gpu_runtime_detail::storageUniform(1, topology.segments));
         publish.append(gpu_runtime_detail::storageUniform(2, topology.counters));
         publish.append(gpu_runtime_detail::imageUniform(3, topology.output));
-        topology.uniforms[Publish] = device.uniform_set_create(publish, pipelines.shaders[Publish], 0);
-        for (const auto& uniforms : topology.uniforms)
-            if (!uniforms.is_valid()) return fail(error, "Could not bind GPU topology buffers", Result::NotReady);
-        if (draw.custom())
-        {
-            const auto result = setupCustom(device, pipelines, particles, shown, capacity, draw, topology, error);
-            if (result != Result::Ok) return result;
-        }
+        topology.publish = device.uniform_set_create(publish, pipelines.publishShader, 0);
+        if (!topology.publish.is_valid()) return fail(error, "Could not bind GPU topology buffers", Result::NotReady);
         if (draw.rendered())
         {
-            const auto result = setupTopologyRender(device, pipelines, draw, topology, error);
+            const auto result = setupTopologyRender(device, draw, topology, error);
             if (result != Result::Ok) return result;
         }
         if (draw.surface() && !draw.publishOnly)
@@ -255,9 +282,9 @@ auto recordTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipel
 {
     if (resources.empty()) return true;
     if (resources.size() != draws.size() || !pipelines.ready()) return false;
-    auto push = PackedByteArray{};
+    static thread_local auto builder = gpu_work::Builder{};
     auto publishPush = PackedByteArray{};
-    if (push.resize(topologyPushBytes) != OK || publishPush.resize(publishPushBytes) != OK) return false;
+    if (publishPush.resize(publishPushBytes) != OK) return false;
     for (auto index = std::size_t{}; index < draws.size(); ++index)
     {
         const auto& draw = draws[index];
@@ -279,78 +306,65 @@ auto recordTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipel
         for (auto lane = 0u; lane < 12u; ++lane) putFloat(rows.ptrw() + lane * 4u, topology.pointsToEffect[lane]);
         if (draw.surfaceSet >= 0)
         {
-            if (topology.surfaceStale && !gpu_topology_detail::replaceSurface(device, pipelines, topology)) return false;
+            if (topology.surfaceStale && !replaceSurface(device, topology)) return false;
             if (!topology.surfaceEdges || rows.resize(64) != OK) return false;
             putFloats(rows.ptrw() + 48, {static_cast<float>(topology.surfaceEdges->points), static_cast<float>(topology.born >> 16u),
                 static_cast<float>(topology.born & 0xffffu), 0.0f});
         }
         if (device.buffer_update(topology.pointRows, 0, static_cast<std::uint32_t>(rows.size()), rows) != OK) return false;
-        if (draw.custom() && !updateCustom(device, capacity, time, draw, topology, step)) return false;
-        push.fill(0);
-        auto* bytes = push.ptrw();
-        const auto trail = draw.rule == 1;
-        const auto neighbours = draw.neighbours();
-        putWords(bytes, {capacity, draw.packedRule(0), trail ? draw.trailPoints : neighbours ? draw.maxNeighbors : 1u,
-            topology.built.capacity, topology.built.capacity, draw.buildPlanes(), draw.uvMode, topology.reset ? 1u : 0u});
-        putFloats(bytes + 32, {time, draw.maxAge, draw.minDistance, draw.maxSegment, draw.tailWidth, draw.tailAlpha,
-            draw.width});
-        putFloats(bytes + 64, {draw.uv[0], draw.uv[1], draw.uv[2], draw.uv[3]});
-        putFloats(bytes + 80, {draw.tint[0], draw.tint[1], draw.tint[2], draw.tint[3], draw.center[0], draw.center[1], draw.center[2], draw.maxLength,
-            draw.radius, draw.maxDistance, draw.blendWeight, draw.filterLength});
+        // The ranks stay for the frames that build again between two steps (#277).
+        if (draw.custom() && step && device.buffer_clear(topology.customRanks, 0, (2u * capacity + 1u) * 4u) != OK) return false;
         publishPush.fill(0);
         putWords(publishPush.ptrw(), {topology.width, topology.texels, topology.pointTriples, topology.pointCapacity});
-        if (build && !prepareTopologyViewVariants(device, pipelines, draw, topology)) return false;
-        const auto views = build && !skipped && draw.rendered() && !topology.viewVariants.empty();
-        auto list = device.compute_list_begin();
-        if (list < 0) return false;
-        const auto groups = (capacity + 63u) / 64u;
-        const auto dispatch = [&](TopologyKernel kernel, std::uint32_t pass)
+        const auto several = draw.subdivisions > 1u;
+        const auto unbound = gpu_work::kLbUnbound;
+        auto buffers = gpu_work::TopologyBuffers{};
+        buffers.particles = Particles;
+        buffers.drawn = Drawn;
+        buffers.pointRows = PointRows;
+        buffers.history = History;
+        buffers.meta = Meta;
+        buffers.points = Points;
+        buffers.segments = Segments;
+        buffers.counters = Counters;
+        buffers.drawnPoints = several ? DrawnPoints : unbound;
+        buffers.drawnSegments = several ? DrawnSegments : unbound;
+        buffers.drawnCounters = several ? DrawnCounters : unbound;
+        buffers.starts = several ? Starts : unbound;
+        buffers.ranks = draw.custom() ? Ranks : unbound;
+        buffers.outputs = draw.custom() ? Outputs : unbound;
+        const RID given[GivenCount]{topology.sources[0], topology.sources[1], topology.pointRows, topology.history, topology.meta, topology.built.points,
+            topology.built.segments, topology.built.counters, topology.points, topology.segments, topology.counters, topology.starts, topology.customRanks,
+            topology.customOutputs, topology.customProgram};
+        builder.reset();
+        gpu_work::addTopology(builder, topologyInput(draw, topology, capacity, time, stage), buffers);
+        const auto work = builder.view();
+        auto unused = RID{};
+        // A rule without passes in the step (a chain's) has an empty list.
+        if (work.dispatchCount != 0 && !recordGpuWork(device, pipelines.programs, work, given, GivenCount, topology.work, unbound, unused)) return false;
+        if (step) topology.reset = false;
+        if (!build) continue;
+        // #285: each further camera's copy starts from the built points and is evaluated and published before the ribbon's own Render Graph
+        // rewrites them.
+        if (!prepareTopologyViewVariants(device, pipelines, draw, topology)) return false;
+        if (!skipped && draw.rendered() && !topology.viewVariants.empty())
         {
-            gpu_detail::putWord(push.ptrw() + 4, draw.packedRule(pass));
-            device.compute_list_bind_compute_pipeline(list, pipelines.pipelines[kernel]);
-            device.compute_list_bind_uniform_set(list, topology.uniforms[kernel], 0);
-            device.compute_list_set_push_constant(list, push, topologyPushBytes);
-            device.compute_list_dispatch(list, kernel == Args ? 1u : groups, 1, 1);
-            device.compute_list_add_barrier(list);
-        };
-        if (step)
-        {
-            if (trail) dispatch(Trail, 0);
-            if (neighbours) dispatch(Neighbors, 0);
-            if (draw.rule == 4) dispatch(Seed, 0);
-            if (draw.rule == 4 || draw.rule == 5)
-                for (auto relax = 0u; relax < draw.passes; ++relax) dispatch(Relax, relax);
-            topology.reset = false;
-        }
-        if (draw.custom()) recordCustom(device, list, pipelines, capacity, topology, stage);
-        if (!build)
-        {
-            device.compute_list_end();
-            continue;
-        }
-        if (!draw.custom()) dispatch(Build, 0);
-        if (draw.subdivisions > 1u) recordInterpolate(device, list, pipelines, draw, topology);
-        if (views) // #285: each further camera's copy starts from the built points and is evaluated and published
-                   // (each in a list of its own) before the ribbon's own Render Graph rewrites them
-        {
-            device.compute_list_end();
             for (auto& variant : topology.viewVariants)
                 if (!variant.shared && device.buffer_copy(topology.points, variant.points, 0, 0, topology.pointBytes()) != OK)
                     return false;
             if (!recordTopologyViewVariants(device, pipelines, own, topology, publishPush, publishPushBytes)) return false;
-            list = device.compute_list_begin();
-            if (list < 0) return false;
         }
-        // #128: the Ribbon renderer's Render Graph rewrites the built points before the arguments and the image.
-        if (draw.rendered() && !(skipped && topology.renderSkipped)) recordTopologyRender(device, list, pipelines, own, topology);
-        if (!skipped && draw.subdivisions <= 1u) dispatch(Args, 0); // else Interpolate wrote them
-        if (!draw.publishOnly && !skipped) // #140: a publish-only topology is never drawn, so its image is never read
-        {
-            device.compute_list_bind_compute_pipeline(list, pipelines.pipelines[Publish]);
-            device.compute_list_bind_uniform_set(list, topology.uniforms[Publish], 0);
-            device.compute_list_set_push_constant(list, publishPush, publishPushBytes);
-            device.compute_list_dispatch(list, (topology.texels + 63u) / 64u, 1, 1);
-        }
+        // #128: the Ribbon renderer's Render Graph rewrites the built points before the image.
+        if (draw.rendered() && !(skipped && topology.renderSkipped) &&
+            !recordTopologyRender(device, pipelines, own, topology, topology.points, topology.work))
+            return false;
+        if (draw.publishOnly || skipped) continue; // #140: a publish-only topology is never drawn, so its image is never read
+        const auto list = device.compute_list_begin();
+        if (list < 0) return false;
+        device.compute_list_bind_compute_pipeline(list, pipelines.publishPipeline);
+        device.compute_list_bind_uniform_set(list, topology.publish, 0);
+        device.compute_list_set_push_constant(list, publishPush, publishPushBytes);
+        device.compute_list_dispatch(list, (topology.texels + 63u) / 64u, 1, 1);
         device.compute_list_end();
     }
     return true;
@@ -462,19 +476,20 @@ void releaseTopologies(RenderingDevice& device, std::vector<GpuTopologyResources
 {
     for (auto& topology : resources)
     {
-        releaseCustom(device, topology);
-        releaseInterpolate(device, topology);
         releaseTopologyViewVariants(device, topology, true);
-        releaseTopologyRender(device, topology);
         releaseTopologySurface(device, topology);
+        topology.work.release(device);
         // Godot frees a uniform set with any resource it references: free only live sets.
-        for (auto& uniforms : topology.uniforms)
-        {
-            if (uniforms.is_valid() && device.uniform_set_is_valid(uniforms)) device.free_rid(uniforms);
-            uniforms = RID{};
-        }
+        if (topology.publish.is_valid() && device.uniform_set_is_valid(topology.publish)) device.free_rid(topology.publish);
+        topology.publish = RID{};
+        // Without Interpolate the built set is the drawn one.
+        if (topology.built.points != topology.points)
+            for (const auto& resource : {topology.built.points, topology.built.segments, topology.built.counters})
+                if (resource.is_valid()) device.free_rid(resource);
+        topology.built = {};
         for (auto* resource : {&topology.history, &topology.meta, &topology.points, &topology.segments, &topology.counters,
-                 &topology.output, &topology.pointRows})
+                 &topology.output, &topology.pointRows, &topology.starts, &topology.customProgram, &topology.customRanks, &topology.customOutputs,
+                 &topology.renderProgram})
         {
             if (resource->is_valid()) device.free_rid(*resource);
             *resource = RID{};
