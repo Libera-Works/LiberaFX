@@ -21,9 +21,43 @@ struct FLiberaGpuCpuSpriteResources
 FLiberaGpuCpuSprites::FLiberaGpuCpuSprites() = default;
 FLiberaGpuCpuSprites::~FLiberaGpuCpuSprites() = default;
 
+namespace
+{
+// All that decides what the chain writes: draws with one number are drawn by one chain.
+uint64 HashChain(const FLiberaGpuFlowStep& step)
+{
+    uint64 hash = 14695981039346656037ull;
+    const auto mix = [&hash](const void* data, SIZE_T bytes) {
+        const auto* p = static_cast<const uint8*>(data);
+        for (SIZE_T index = 0; index < bytes; ++index) hash = (hash ^ p[index]) * 1099511628211ull;
+    };
+    const auto array = [&mix](const auto& values) {
+        const auto count = values.Num();
+        mix(&count, sizeof count);
+        mix(values.GetData(), count * sizeof(*values.GetData()));
+    };
+    array(step.RenderPacket);
+    array(step.SpriteValues);
+    array(step.ParameterOffsets);
+    array(step.ParameterValues);
+    const int32 values[]{step.RenderStride, int32(step.ParticleLayout), step.bModel ? 1 : 0, step.bFrameBlend ? 1 : 0, step.bSpriteAnimation ? 1 : 0,
+        step.SpritePartCount, step.RenderPositionSlot, step.RenderRightSlot, step.RenderUpSlot, step.RenderZAxisSlot, step.RenderScaleSlot,
+        step.RenderSizeSlot, step.RenderColorSlot, step.SortMode, step.SortMethod, step.SortResolution, step.bSortBox ? 1 : 0,
+        step.ParameterFirstChannel};
+    mix(values, sizeof values);
+    if (step.bSortBox)
+    {
+        mix(&step.SortBoxCenter, sizeof step.SortBoxCenter);
+        mix(&step.SortBoxExtent, sizeof step.SortBoxExtent);
+    }
+    return hash == 0 ? 1 : hash;
+}
+}
+
 bool FLiberaGpuCpuSprites::Configure(const liberafx::draw::Draw& draw)
 {
     Step.Reset();
+    Chain = 0;
     Resources.Reset();
     Bounds.Reset();
     if (!draw.gpuRenderGraph || !draw.gpuRenderGraph->program) return false;
@@ -69,6 +103,7 @@ bool FLiberaGpuCpuSprites::Configure(const liberafx::draw::Draw& draw)
         for (const auto value : draw.spriteAnimation->values) step->SpriteValues.Add(static_cast<float>(value));
     }
     Step = step;
+    Chain = HashChain(*step);
     Resources = MakeShared<FLiberaGpuCpuSpriteResources, ESPMode::ThreadSafe>();
     Bounds = MakeShared<FLiberaGpuCpuSpriteBounds, ESPMode::ThreadSafe>();
     return true;
@@ -394,31 +429,6 @@ bool LiberaGpuCpuSpriteSegment(const FLiberaGpuCpuSpriteFrame& member, const FVe
     segments.Add(FVector4f(float(effect.X), float(effect.Y), float(effect.Z), member.SizeScale));
     segments.Add(FVector4f(FMath::AsFloat(member.QualityTier), member.Finish.X, member.Finish.Y, member.Time));
     return true;
-}
-
-bool FLiberaGpuCpuSprites::SameChain(const FLiberaGpuCpuSprites& other) const
-{
-    if (!Step || !other.Step) return false;
-    if (Step == other.Step) return true;
-    const auto& a = *Step;
-    const auto& b = *other.Step;
-    return a.RenderPacket == b.RenderPacket && a.RenderStride == b.RenderStride && a.RenderPositionSlot == b.RenderPositionSlot &&
-        a.SortMode == b.SortMode && a.SortMethod == b.SortMethod && a.SortResolution == b.SortResolution &&
-        a.bSortBox == b.bSortBox && a.SortBoxCenter == b.SortBoxCenter && a.SortBoxExtent == b.SortBoxExtent &&
-        a.bSpriteAnimation == b.bSpriteAnimation && a.SpritePartCount == b.SpritePartCount && a.SpriteValues == b.SpriteValues &&
-        a.ParameterFirstChannel == b.ParameterFirstChannel && a.ParameterOffsets == b.ParameterOffsets &&
-        a.ParameterValues == b.ParameterValues;
-}
-
-uint32 FLiberaGpuCpuSprites::ChainHash() const
-{
-    if (!Step) return 0;
-    auto hash = FCrc::MemCrc32(Step->RenderPacket.GetData(), Step->RenderPacket.Num());
-    hash = FCrc::MemCrc32(Step->SpriteValues.GetData(), Step->SpriteValues.Num() * sizeof(float), hash);
-    hash = FCrc::MemCrc32(Step->ParameterOffsets.GetData(), Step->ParameterOffsets.Num() * sizeof(int32), hash);
-    hash = FCrc::MemCrc32(Step->ParameterValues.GetData(), Step->ParameterValues.Num() * sizeof(float), hash);
-    const int32 values[]{Step->RenderStride, Step->SortMode, Step->SortMethod, Step->SpritePartCount, Step->ParameterFirstChannel};
-    return FCrc::MemCrc32(values, sizeof values, hash);
 }
 
 bool FLiberaGpuCpuSprites::ReachMargin(double estimate, double& margin) const

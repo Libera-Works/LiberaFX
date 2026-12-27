@@ -41,7 +41,8 @@ struct FLiberaCpuSpriteBatchMember
     bool bModel = false;
     TArray<TStrongObjectPtr<UMaterialInterface>> ModelMaterials;
     FLiberaDrawPlacement Placement;
-    uint64 Key = 0;
+    // What Core compares of it (LiberaCpuSpriteBatches::MakeKeys; liberafx/engine/Renderer/LbDrawBatches.h).
+    uint64 Chain = 0, View = 0, MaterialValues = 0, Shape = 0;
     // Host world: the draw's true box (measured + placement; IsValid false = unknown, the batch covers the world) and
     // its anchor (the sort point a separate primitive would use).
     FBox Box = FBox(ForceInit);
@@ -93,8 +94,8 @@ struct FCollect
     ~FCollect();
     UWorld* World;
 };
-// The batch key of a member (Frame, Sprites, Mesh, Material and Placement set).
-uint64 Key(const FLiberaCpuSpriteBatchMember& member);
+// Sets the member's keys (Owner, Frame, Sprites, Mesh, Material and Placement set).
+void MakeKeys(FLiberaCpuSpriteBatchMember& member);
 // Registers or refreshes member for the current collection (Serial advances). Game thread.
 void Submit(const TSharedRef<FLiberaCpuSpriteBatchMember>& member);
 // The instance capacity of a compute-written sprite primitive for needed instances, one rule for a draw's own primitive

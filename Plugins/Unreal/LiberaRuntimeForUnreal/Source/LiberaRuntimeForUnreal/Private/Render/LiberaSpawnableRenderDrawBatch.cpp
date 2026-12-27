@@ -54,7 +54,7 @@ void FLiberaSpawnableRenderState::FImpl::SubmitToDrawBatch(const FCpuParticleDra
     member.Frame = frame;
     {
         TRACE_CPUPROFILER_EVENT_SCOPE(Libera_CpuSprite_BatchKey);
-        member.Key = LiberaCpuSpriteBatches::Key(member);
+        LiberaCpuSpriteBatches::MakeKeys(member);
     }
     LiberaCpuSpriteBatches::Submit(shared);
 }

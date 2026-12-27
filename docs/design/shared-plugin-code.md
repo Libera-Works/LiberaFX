@@ -155,7 +155,7 @@ Found while reading. None of them was run. Each needs a look before it is called
 | Projection in the key of a sprite batch | 4 values | 2 values | 4 values |
 | Split of a sprite batch at 1 km | in the order of the serials | in the order of registering | in the order of the serials |
 | A material value that changes in every frame | the batch goes on with the new value | goes on, by its place | a new batch each frame |
-| Frame blend, sort resolution and sort box in the key of a sprite batch | not in the key: two draws that differ only there were one batch, with the settings of the first (no wrong picture was seen) | in the key | in the key |
+| Frame blend, sort resolution and sort box in the key of a sprite batch | in the key since #574; before, two draws that differ only there were one batch, with the settings of the first (no wrong picture was seen) | in the key | in the key |
 | Rule of a LOD transition | Core's | written again in C# (`LiberaFxLodViews.cs`) | Core's |
 | Active fluids | no limit found | no limit found | 16 (2D), 8 and 512 MiB (3D) |
 | Longest answer of the editor when it is found | 4096 bytes | 4096 bytes | 8192 bytes; an answer without a certificate is refused |

@@ -15,6 +15,7 @@
 #include "Engine/Texture2D.h"
 #include "TextureResource.h"
 #include "liberafx/engine/Procedural/LbParticleMaterial.h"
+#include "liberafx/engine/Renderer/LbDrawBatches.h"
 #include <limits>
 
 static TAutoConsoleVariable<int32> CVarLiberaBatchDraws(TEXT("libera.Render.BatchDraws"), 1,
@@ -131,7 +132,6 @@ void CopyValues(const UMaterialInstanceDynamic& from, UMaterialInstanceDynamic& 
 }
 
 int64 PrimitivesCreated = 0; // PrimitivesMade
-constexpr int32 kLbSpareFlushes = 120; // about two seconds
 
 struct FDrawBatch
 {
@@ -140,10 +140,8 @@ struct FDrawBatch
     TWeakObjectPtr<ULiberaSpawnableComponent> PrimitiveOwner;
     TStrongObjectPtr<UMaterialInstanceDynamic> Material;
     TSharedPtr<FLiberaGpuCpuSprites, ESPMode::ThreadSafe> Sprites;
-    uint64 Signature = 0;
-    uint64 Shape = 0; // Shape() of the member the primitive was made for
-    int32 Unused = 0; // flushes since it was drawn (FWorldBatches::Spare)
-    int32 Members = 0;
+    int32 Members = 0; // 0: not drawn now, kept for a while
+    uint64 MaterialValues = 0; // the member key's, as its own material instance has them
     // One member draws exactly as its own primitive would (its placement, its measured box); several share the union.
     bool bSingle = true;
     // A Procedural Material batch: its own material instance (the first member's parameters) and values texture.
@@ -155,8 +153,9 @@ struct FDrawBatch
 struct FWorldBatches
 {
     TArray<TWeakPtr<FLiberaCpuSpriteBatchMember>> Members;
-    TMap<uint64, TUniquePtr<FDrawBatch>> Batches;
-    TMap<uint64, TUniquePtr<FDrawBatch>> Spare; // by shape: not drawn now, kept for a while
+    // #574: Core says which members are a batch, in which order, and which batches go on (LbDrawBatches.h).
+    TUniquePtr<liberafx::draw_batches::DrawBatches> Choice = MakeUnique<liberafx::draw_batches::DrawBatches>();
+    TMap<uint64, TUniquePtr<FDrawBatch>> Batches; // by Core's number
     bool bDirty = false;
 };
 
@@ -206,8 +205,8 @@ FVector CameraOf(const FLiberaGpuCpuSpriteFrame& frame)
 }
 
 // What a batch's primitive is made of, for the member it is made for: a batch with this shape can draw the member whatever its
-// material values are now. single: it draws the member alone, which decides its placement. (An Engine Material is drawn with the member's own instance, so it is part of the shape.)
-uint64 Shape(const FLiberaCpuSpriteBatchMember& member, bool single)
+// material values are now. (An Engine Material is drawn with the member's own instance, so it is part of the shape.)
+uint64 Shape(const FLiberaCpuSpriteBatchMember& member)
 {
     const auto* material = member.Material.Get();
     const auto* drawn = member.bProcedural && material ? static_cast<const UObject*>(material->Parent.Get()) : material;
@@ -215,9 +214,9 @@ uint64 Shape(const FLiberaCpuSpriteBatchMember& member, bool single)
     for (const void* part : {static_cast<const void*>(drawn), static_cast<const void*>(member.Mesh.Get()),
              static_cast<const void*>(member.Placement.Anchor.Get())}) hash = Mix(hash, uint64(reinterpret_cast<UPTRINT>(part)));
     hash = ModelHash(hash, member, false);
-    hash = Mix(hash, uint64(member.Sprites ? member.Sprites->ChainHash() : 0));
+    hash = Mix(hash, member.Sprites ? member.Sprites->ChainHash() : 0);
     const auto& placement = member.Placement;
-    const int32 numbers[]{single ? 1 : 0, (member.bProcedural ? 1 : 0) | (member.bValues ? 2 : 0), int32(member.ExtraCount), member.ExtraFloats, placement.bSorted ? 1 : 0,
+    const int32 numbers[]{(member.bProcedural ? 1 : 0) | (member.bValues ? 2 : 0), int32(member.ExtraCount), member.ExtraFloats, placement.bSorted ? 1 : 0,
         placement.Order, placement.Group, placement.Priority, int32(placement.BoundsMode), placement.LodEntry, int32(placement.Views.Index)};
     hash = MixBytes(hash, numbers, sizeof numbers);
     hash = MixBytes(hash, &placement.Padding, sizeof placement.Padding);
@@ -227,6 +226,36 @@ uint64 Shape(const FLiberaCpuSpriteBatchMember& member, bool single)
     for (const auto token : {placement.ViewToken, placement.LodToken, placement.FadeToken}) hash = Mix(hash, token.PrimIDValue);
     for (const auto key : placement.Views.Keys) hash = Mix(hash, key);
     return hash;
+}
+
+liberafx::draw_batches::Member Describe(const FLiberaCpuSpriteBatchMember& member)
+{
+    auto out = liberafx::draw_batches::Member{};
+    out.draw = uint64(reinterpret_cast<UPTRINT>(&member));
+    out.serial = member.Serial;
+    out.chain = member.Chain;
+    out.material = member.MaterialValues;
+    out.view = member.View;
+    out.shape = member.Shape;
+    out.owner = uint64(reinterpret_cast<UPTRINT>(member.Owner.Get()));
+    out.order = member.Placement.Order, out.group = member.Placement.Group, out.priority = member.Placement.Priority;
+    out.variant = (member.Placement.bSorted ? 1u : 0u) | (member.bProcedural ? 2u : 0u) | (member.bValues ? 4u : 0u) | (member.ExtraCount << 3);
+    const auto& frame = *member.Frame;
+    const auto camera = CameraOf(frame);
+    auto length = 0.0; // of the first row of the basis: engine units in a metre
+    for (auto axis = 0; axis < 3; ++axis)
+    {
+        for (auto column = 0; column < 3; ++column) out.basis[axis * 3 + column] = frame.EffectToHost.M[axis][column];
+        length += double(frame.EffectToHost.M[0][axis]) * frame.EffectToHost.M[0][axis];
+        out.origin[axis] = frame.HostOrigin[axis];
+        out.anchor[axis] = member.Anchor[axis];
+        out.camera[axis] = camera[axis];
+        if (member.Box.IsValid) out.boxMin[axis] = member.Box.Min[axis], out.boxMax[axis] = member.Box.Max[axis];
+    }
+    out.unitsPerMetre = FMath::Sqrt(length);
+    for (auto lane = 0; lane < 4; ++lane) out.projection[lane] = frame.Projection[lane];
+    out.boxed = member.Box.IsValid != 0;
+    return out;
 }
 
 void Release(FDrawBatch& batch)
@@ -260,32 +289,25 @@ FCollect::~FCollect()
     if (World) Flush(World);
 }
 
-uint64 Key(const FLiberaCpuSpriteBatchMember& member)
+void MakeKeys(FLiberaCpuSpriteBatchMember& member)
 {
-    auto hash = uint64(member.Sprites ? member.Sprites->ChainHash() : 0);
+    auto hash = member.Sprites ? member.Sprites->ChainHash() : 0;
     hash = Mix(hash, uint64(reinterpret_cast<UPTRINT>(member.Mesh.Get())));
-    hash = Mix(hash, MaterialHash(member.Material.Get()));
-    hash = ModelHash(hash, member, true);
-    hash = Mix(hash, (member.bProcedural ? 2u : 0u) | (member.bValues ? 4u : 0u) | (uint64(member.ExtraCount) << 8));
-    const auto& placement = member.Placement;
-    const int32 order[]{placement.bSorted ? 1 : 0, placement.Order, placement.Group, placement.Priority};
-    hash = MixBytes(hash, order, sizeof order);
-    hash = Mix(hash, GetTypeHash(placement.View));
-    hash = Mix(hash, placement.ViewToken.PrimIDValue);
-    // #285: copies built per view batch with the same view's copies of other effects.
-    hash = Mix(hash, uint64(placement.Views.Index));
-    for (const auto key : placement.Views.Keys) hash = Mix(hash, key);
     if (member.Frame)
     {
-        // The coordinate basis (rows 0-2) and the batch-wide values: the projection and whether the material reads
-        // the particle index.
-        for (auto row = 0; row < 3; ++row) hash = MixBytes(hash, member.Frame->EffectToHost.M[row], 4 * sizeof(float));
-        hash = MixBytes(hash, &member.Frame->Projection, sizeof(FVector4f));
         hash = Mix(hash, member.Frame->bParticleIndex ? 1 : 0);
         hash = MixBytes(hash, &member.Frame->MeshCentre, sizeof(FVector));
         hash = MixBytes(hash, &member.Frame->MeshExtent, sizeof(FVector));
     }
-    return hash == 0 ? 1 : hash;
+    member.Chain = hash;
+    const auto& placement = member.Placement;
+    hash = Mix(GetTypeHash(placement.View), placement.ViewToken.PrimIDValue);
+    // #285: copies built per view batch with the same view's copies of other effects.
+    hash = Mix(hash, uint64(placement.Views.Index));
+    for (const auto key : placement.Views.Keys) hash = Mix(hash, key);
+    member.View = hash;
+    member.MaterialValues = ModelHash(MaterialHash(member.Material.Get()), member, true);
+    member.Shape = Shape(member);
 }
 
 void Submit(const TSharedRef<FLiberaCpuSpriteBatchMember>& member)
@@ -393,8 +415,11 @@ void Flush(UWorld* world)
     auto* batches = Registry().Worlds.Find(world);
     if (!batches) return;
     batches->bDirty = false;
-    // The live members by key, in submission order.
-    TMap<uint64, TArray<TSharedPtr<FLiberaCpuSpriteBatchMember>>> groups;
+    // The live members that draw something now, and what Core compares of them.
+    TArray<TSharedPtr<FLiberaCpuSpriteBatchMember>> drawn;
+    TArray<liberafx::draw_batches::Member> described;
+    drawn.Reserve(batches->Members.Num());
+    described.Reserve(batches->Members.Num());
     for (auto index = batches->Members.Num() - 1; index >= 0; --index)
     {
         const auto member = batches->Members[index].Pin();
@@ -415,120 +440,46 @@ void Flush(UWorld* world)
         }
         if (!member->bVisible || !member->Owner.IsValid() || !member->Frame || !member->Sprites || member->Frame->Count <= 0)
             continue;
-        groups.FindOrAdd(member->Key).Add(member);
+        described.Add(Describe(*member));
+        drawn.Add(member);
     }
-    // Precision (as #144): a batch holds members within 1 km of its first member's origin, so a position relative to
-    // the batch origin keeps float precision however many effects batch; members farther away start another batch of
-    // the same key. (Distance, not a fixed world grid: a grid would split effects either side of a cell line.)
-    {
-        TMap<uint64, TArray<TSharedPtr<FLiberaCpuSpriteBatchMember>>> split;
-        for (auto& [key, members] : groups)
-        {
-            members.Sort([](const TSharedPtr<FLiberaCpuSpriteBatchMember>& a, const TSharedPtr<FLiberaCpuSpriteBatchMember>& b)
-            {
-                return a->Serial < b->Serial;
-            });
-            TArray<FVector> origins;
-            for (const auto& member : members)
-            {
-                const auto& row = member->Frame->EffectToHost.M[0];
-                const auto reach = 1000.0 * FMath::Max(1e-6, FMath::Sqrt(double(row[0]) * row[0] + double(row[1]) * row[1] + double(row[2]) * row[2]));
-                auto part = 0;
-                while (part < origins.Num() && FVector::DistSquared(origins[part], member->Frame->HostOrigin) > reach * reach) ++part;
-                if (part == origins.Num()) origins.Add(member->Frame->HostOrigin);
-                split.FindOrAdd(part == 0 ? key : Mix(key, uint64(part))).Add(member);
-            }
-        }
-        groups = MoveTemp(split);
-    }
-    // #300: a material value that changes every frame gives a new key every frame, and effects whose values meet for a moment merge
-    // and split. The batches are kept and taken over, not made again: new ones all the time (primitive, and a Procedural
+    // Batches are kept and taken over when values change, not made again (#300): new ones all the time (primitive, and a Procedural
     // Material's instance and values texture, which wait for the garbage collector) used up the memory of the machine.
-    const auto fits = [](const FDrawBatch& batch, const TArray<TSharedPtr<FLiberaCpuSpriteBatchMember>>& members)
-    {
-        return !batch.Primitive || (batch.bSingle == (members.Num() == 1) && members.ContainsByPredicate(
-            [&batch](const TSharedPtr<FLiberaCpuSpriteBatchMember>& member) { return member->Owner == batch.PrimitiveOwner; }));
-    };
-    for (auto it = batches->Batches.CreateIterator(); it; ++it)
-    {
-        const auto* members = groups.Find(it.Key());
-        if (members && it.Value() && fits(*it.Value(), *members)) continue;
-        if (it.Value() && it.Value()->Primitive)
+    auto& choice = *batches->Choice;
+    if (!choice.group(described.GetData(), std::size_t(described.Num()), {})) return;
+    for (const auto id : choice.released()) batches->Batches.Remove(id);
+    for (const auto id : choice.hidden())
+        if (const auto* found = batches->Batches.Find(id); found && *found)
         {
-            const auto shape = it.Value()->Shape;
-            it.Value()->Unused = 0;
-            batches->Spare.Add(shape, MoveTemp(it.Value()));
+            (*found)->Members = 0;
+            if ((*found)->Primitive) (*found)->Primitive->SetVisible(false);
         }
-        it.RemoveCurrent();
-    }
-    if (!batches->Spare.IsEmpty())
+    for (const auto& chosen : choice.batches())
     {
-        TSet<const ULiberaSpawnableComponent*> owners;
-        for (const auto& [key, members] : groups)
-        {
-            for (const auto& member : members) owners.Add(member->Owner.Get());
-            if (batches->Batches.Contains(key)) continue;
-            for (const auto& member : members)
-            {
-                auto taken = TUniquePtr<FDrawBatch>{};
-                if (!batches->Spare.RemoveAndCopyValue(Shape(*member, members.Num() == 1), taken)) continue;
-                taken->Signature = 0;
-                if (member->bProcedural && taken->Values.Material)
-                {
-                    CopyValues(*member->Material, *taken->Values.Material);
-                    taken->Values.BoundValuesMaterial = nullptr; // binds its own values again
-                }
-                batches->Batches.Add(key, MoveTemp(taken));
-                break;
-            }
-        }
-        // The others wait, hidden, while their owner draws; at most two for a member (alone and shared).
-        for (auto it = batches->Spare.CreateIterator(); it; ++it)
-        {
-            auto& batch = *it.Value();
-            if (!owners.Contains(batch.PrimitiveOwner.Get()) || ++batch.Unused > kLbSpareFlushes) it.RemoveCurrent();
-            else if (batch.Unused == 1) batch.Primitive->SetVisible(false);
-        }
-    }
-    for (auto& [key, members] : groups)
-    {
-        // Far to near from the first member's camera (by each member's own anchor), as the engine orders separate
-        // primitives; ties keep the serial order. Blocks stay whole, so alpha members draw as they did apart.
-        members.Sort([](const TSharedPtr<FLiberaCpuSpriteBatchMember>& a, const TSharedPtr<FLiberaCpuSpriteBatchMember>& b)
-        {
-            return a->Serial < b->Serial;
-        });
-        const auto camera = CameraOf(*members[0]->Frame);
-        members.StableSort([&camera](const TSharedPtr<FLiberaCpuSpriteBatchMember>& a, const TSharedPtr<FLiberaCpuSpriteBatchMember>& b)
-        {
-            return FVector::DistSquared(a->Anchor, camera) > FVector::DistSquared(b->Anchor, camera);
-        });
-        auto signature = uint64(members.Num());
-        for (const auto& member : members)
-            signature = Mix(Mix(signature, uint64(reinterpret_cast<UPTRINT>(member.Get()))), member->Serial);
-        auto& slot = batches->Batches.FindOrAdd(key);
+        TArray<TSharedPtr<FLiberaCpuSpriteBatchMember>> members;
+        members.Reserve(int32(chosen.count));
+        for (auto index = chosen.first; index < chosen.first + chosen.count; ++index) members.Add(drawn[int32(choice.order()[index])]);
+        auto& slot = batches->Batches.FindOrAdd(chosen.id);
         if (!slot) slot = MakeUnique<FDrawBatch>();
         auto& batch = *slot;
         const auto& first = *members[0];
-        if (batch.Signature == signature && batch.Primitive)
+        if (!chosen.changed && batch.Primitive)
         {
             for (const auto& member : members) member->DrawnBy = batch.Primitive.Get();
             continue;
         }
-        batch.Signature = signature;
         batch.Members = members.Num();
+        if (first.bProcedural && batch.Values.Material && batch.MaterialValues != first.MaterialValues)
+        {
+            CopyValues(*first.Material, *batch.Values.Material);
+            batch.Values.BoundValuesMaterial = nullptr; // binds its own values again
+            batch.MaterialValues = first.MaterialValues;
+        }
         // One member draws its own frame; several draw one batch frame (FLiberaGpuCpuSpriteFrame::Segments).
         auto frame = ConstCastSharedRef<FLiberaGpuCpuSpriteFrame>(first.Frame.ToSharedRef());
-        auto box = FBox(ForceInit);
-        auto boxKnown = true;
-        auto anchor = FVector::ZeroVector;
-        for (const auto& member : members)
-        {
-            boxKnown &= member->Box.IsValid != 0;
-            if (member->Box.IsValid) box += member->Box;
-            anchor += member->Anchor;
-        }
-        anchor /= double(members.Num());
+        const auto boxKnown = chosen.boxed;
+        const auto box = FBox(FVector(chosen.boxMin[0], chosen.boxMin[1], chosen.boxMin[2]), FVector(chosen.boxMax[0], chosen.boxMax[1], chosen.boxMax[2]));
+        const auto anchor = FVector(chosen.anchor[0], chosen.anchor[1], chosen.anchor[2]);
         if (members.Num() > 1)
         {
             auto parts = TArray<TSharedPtr<const FLiberaGpuCpuSpriteFrame, ESPMode::ThreadSafe>>{};
@@ -556,6 +507,7 @@ void Flush(UWorld* world)
                 own->CopyParameterOverrides(first.Material.Get());
                 batch.Values = LiberaCpuParticleRendering::FBatch{};
                 batch.Values.Material.Reset(own);
+                batch.MaterialValues = first.MaterialValues;
                 Release(batch);
             }
             auto& values = batch.Values;
@@ -657,7 +609,6 @@ void Flush(UWorld* world)
             if (!owner || !created->CreateForCompute(*owner, first.Mesh.Get(), overrides, capacity, first.ExtraFloats))
                 continue;
             batch.Primitive = MoveTemp(created);
-            batch.Shape = Shape(first, single);
             ++PrimitivesCreated;
             batch.Capacity = capacity;
             batch.PrimitiveOwner = owner;
@@ -691,7 +642,7 @@ void AddOwnedStats(const ULiberaSpawnableComponent* owner, int32& primitives, in
         if (key.Get() != owner->GetWorld()) continue;
         for (const auto& [batchKey, batch] : value.Batches)
         {
-            if (!batch || !batch->Primitive || batch->PrimitiveOwner.Get() != owner) continue;
+            if (!batch || !batch->Primitive || batch->PrimitiveOwner.Get() != owner || batch->Members == 0) continue;
             ++primitives;
             capacity += batch->Primitive->GetAllocatedInstanceCapacity();
             bytes += batch->Primitive->SubmittedBytes;
@@ -710,7 +661,7 @@ void Stats(const UWorld* world, int32& batches, int32& members)
         if (key.Get() != world) continue;
         for (const auto& [batchKey, batch] : value.Batches)
         {
-            if (!batch || !batch->Primitive) continue;
+            if (!batch || !batch->Primitive || batch->Members == 0) continue;
             ++batches;
             members += batch->Members;
         }

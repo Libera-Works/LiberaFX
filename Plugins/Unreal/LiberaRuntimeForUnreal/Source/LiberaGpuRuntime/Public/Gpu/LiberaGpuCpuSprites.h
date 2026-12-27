@@ -99,13 +99,12 @@ public:
     // units): measured from the downloads, else estimate (liberafx::cpuSpriteGpuSizeReach; negative when there is
     // none); false without either.
     bool ReachMargin(double estimate, double& margin) const;
-    // #265: whether two configured writers run the same chain (same Render Graph packet, sort and sprite timeline), so
-    // their draws can share one batch.
-    bool SameChain(const FLiberaGpuCpuSprites& other) const;
-    // #265: a hash of the chain SameChain compares (0 when not configured).
-    uint32 ChainHash() const;
+    // #265: a hash of all that the chain does (Render Graph packet, sort, sprite timeline, parameters): draws with the same
+    // one can share one batch. Made when it is configured; 0 before.
+    uint64 ChainHash() const { return Chain; }
 
 private:
+    uint64 Chain = 0;
     TSharedPtr<const FLiberaGpuFlowStep, ESPMode::ThreadSafe> Step;
     TSharedPtr<FLiberaGpuCpuSpriteResources, ESPMode::ThreadSafe> Resources;
     TSharedPtr<FLiberaGpuCpuSpriteBounds, ESPMode::ThreadSafe> Bounds;

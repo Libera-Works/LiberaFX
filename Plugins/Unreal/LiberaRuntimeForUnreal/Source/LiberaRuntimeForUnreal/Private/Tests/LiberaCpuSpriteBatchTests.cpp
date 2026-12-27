@@ -88,6 +88,28 @@ bool FLiberaCpuSpriteBatchTest::RunTest(const FString&)
         {{1, 0, 0, -2, 0, 0, 1, -9, 0, 1, 0, 0, 0, 0, 0, 1}, {0.5, 0, 0, 1, 0, 0.5, 0, 0, 0, 0, 0.5, -0.5, 0, 0, 0, 1},
             FVector(119.5, -40.25, 16), 0.7f, 5},
     };
+    // #574: the number that lets draws share a batch is the same for the same chain, and another one for each setting of it.
+    {
+        const auto number = [](const liberafx::draw::Draw& draw) {
+            auto sprites = FLiberaGpuCpuSprites{};
+            return sprites.Configure(draw) ? sprites.ChainHash() : 0;
+        };
+        auto numbers = TSet<uint64>{};
+        const auto add = [&](auto change) {
+            auto draw = *found;
+            change(draw);
+            numbers.Add(number(draw));
+        };
+        TestTrue(TEXT("The same chain has the same number"), number(*found) != 0 && number(*found) == number(*found));
+        add([](auto&) {});
+        add([](auto& draw) { draw.frameBlend = !draw.frameBlend; });
+        add([](auto& draw) { draw.sortMode = liberafx::ParticleSortMode::Distance; });
+        add([](auto& draw) { draw.sortMethod = static_cast<decltype(draw.sortMethod)>(1); });
+        add([](auto& draw) { draw.sortResolution += 1; });
+        add([](auto& draw) { draw.bounds.mode = liberafx::draw::BoundsMode::Fixed; draw.bounds.extent[0] = 7; });
+        add([](auto& draw) { draw.bounds.mode = liberafx::draw::BoundsMode::Fixed; draw.bounds.extent[0] = 8; });
+        TestEqual(TEXT("Each setting of the chain has a number of its own"), numbers.Num(), 7);
+    }
     for (const auto sorted : {false, true})
     {
         auto draw = *found;
