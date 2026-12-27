@@ -86,7 +86,7 @@ auto addFluid2DStep(Builder& builder, Fluid2DWork& work, const gpu::Fluid2DSetti
     for (auto index = std::uint32_t{}; index < kLbFluid2DFields; ++index)
     {
         recorder.fields[index] = given(builder, input.fields[index], Module::Fluid2D, Fluid2DSlot::Write0);
-        builder.resources[recorder.fields[index]].clear = first ? 1 : 0; // a pooled grid holds what the last fluid left
+        if (first) clear(builder, recorder.fields[index], 16, settings.width * settings.height); // a pooled grid holds what the last fluid left
     }
     recorder.dye = recorder.texture(input.dye, Fluid2DSlot::Output);
     recorder.raw = recorder.texture(input.raw, Fluid2DSlot::Output);

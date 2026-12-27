@@ -35,7 +35,8 @@ enum {
     LIBERA_GPU_WORK_MODULE_METABALL = 19, LIBERA_GPU_WORK_MODULE_PARTICLE_BLEND = 20, LIBERA_GPU_WORK_MODULE_REACH = 21,
     LIBERA_GPU_WORK_MODULE_PARTICLES = 22,
     /* The fluids. */
-    LIBERA_GPU_WORK_MODULE_FLUID3D = 32, LIBERA_GPU_WORK_MODULE_FLUID3D_SURFACE_EVENTS = 33, LIBERA_GPU_WORK_MODULE_FLUID3D_VOLUME_TEXTURE = 34
+    LIBERA_GPU_WORK_MODULE_FLUID3D = 32, LIBERA_GPU_WORK_MODULE_FLUID3D_SURFACE_EVENTS = 33, LIBERA_GPU_WORK_MODULE_FLUID3D_VOLUME_TEXTURE = 34,
+    LIBERA_GPU_WORK_MODULE_FLUID2D = 35
 };
 
 /* A structured buffer. external is the index of a buffer the engine has, or UNBOUND: then the executor makes it. What it held before
@@ -432,8 +433,6 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkFieldGather {
     uint32_t cells;                    /* out: the resource with four words a cell to read back; UNBOUND: no particles */
 } LiberaGpuWorkFieldGather;
 
-/* Everything that the engine asks for in one call. The kinds that belong to a step of the particles come first in the list, in this order:
-   point sets, installs, events clears, steps, step batches, topologies, topology renders, constraints, reduces, gathers. Zero the record first, so that parts added later stay empty. */
 /* The memory of a Fluid 3D between frames. The engine keeps it and does not write into it; all zero: a fluid that has not started. */
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkFluid3DState {
     uint32_t started;
@@ -479,6 +478,36 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkFluid3D {
     uint32_t substeps;                 /* out */
 } LiberaGpuWorkFluid3D;
 
+/* The memory of a Fluid 2D between frames. The engine keeps it; all zero: a fluid that has not started, and so is one that begins anew. */
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkFluid2DState {
+    uint32_t started;
+    uint32_t served;                   /* a Flow Map: the readers that have its grid */
+    double time;                       /* of the simulation, seconds */
+    double discarded;                  /* time that was longer than the steps of a frame may take, in all */
+} LiberaGpuWorkFluid2DState;
+
+/* The frame of a Fluid 2D, as LiberaGpuWorkFluid3D. */
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkFluid2D {
+    uint32_t structSize;
+    uint32_t owner;
+    const LiberaFluid2DSettings* settings;
+    LiberaGpuWorkFluid2DState* state;
+    double delta;                      /* 0 starts a fluid that has not started, and else adds nothing */
+    float domainToEffect[16];          /* row-major, for column vectors */
+    uint32_t fields[7];                /* by LIBERA_FLUID_FIELD_* */
+    uint32_t dye, raw, color;          /* textures to write: rgba16f premultiplied; rgba32f velocity, density, temperature; rgba16f straight */
+    uint32_t worldFields, worldFieldWords; /* of the Fields that push it, with the grids behind them */
+    uint32_t sourceMap;                /* the texture of a Flow Map */
+    uint32_t sourceMapWhole;           /* 0: some of it comes in later, so its readers are not served yet */
+    uint32_t sourceMapFromBottom;      /* 1: the first row of the texture is the last of the picture */
+    uint32_t cpuGrid, cpuGridTag;      /* 1: the coarse grid for the CPU, which is read back */
+    uint32_t gpuGrid;                  /* 1: the coarse grid for the GPU; the Divergence field holds it after the list */
+    uint32_t valid, recorded, substeps; /* out, as LiberaGpuWorkFluid3D */
+    uint32_t reserved;
+} LiberaGpuWorkFluid2D;
+
+/* Everything that the engine asks for in one call. The kinds that belong to a step of the particles come first in the list, in this order:
+   point sets, installs, events clears, steps, step batches, topologies, topology renders, constraints, reduces, gathers. Zero the record first, so that parts added later stay empty. */
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkInputs {
     uint32_t structSize;
     uint32_t sortCount;
@@ -511,13 +540,19 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkInputs {
     const LiberaGpuWorkStep* steps;
     uint32_t stepBatchCount;
     const LiberaGpuWorkStepBatch* stepBatches;
-    uint32_t fluid3DCount;
+    uint32_t fluid3DCount, fluid2DCount;
     LiberaGpuWorkFluid3D* fluid3Ds;
+    LiberaGpuWorkFluid2D* fluid2Ds;
 } LiberaGpuWorkInputs;
 
 /* Of the record only what decides the sizes is read: no buffers and no values of the step. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_topology_sizes(const LiberaGpuWorkTopology* topology,
     LiberaGpuWorkTopologySizes* outSizes);
+
+/* Before a frame of a Fluid 2D takes a read-back or keeps a grid for it. *outNeeds 0: a Flow Map stands still, and every reader has its grid; the
+   frame needs no step. readers: now (LIBERA_FLUID_READ_BY_*); lost: 1: a read-back for the CPU did not arrive. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_fluid2d_needs_step(const LiberaFluid2DSettings* settings,
+    LiberaGpuWorkFluid2DState* state, uint32_t readers, uint32_t lost, uint32_t* outNeeds);
 
 /* A maker of lists. It keeps its memory, so a frame like the one before allocates nothing. Use one handle from one thread at a time. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_create(LiberaGpuWorkHandle* outWork);

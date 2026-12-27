@@ -37,6 +37,7 @@ const Struct kStructs[] = {
     SAME_NAME(GpuWorkFieldGather), SAME_NAME(GpuWorkTopology), SAME_NAME(GpuWorkTopologySizes), SAME_NAME(GpuWorkTopologyRender),
     SAME_NAME(GpuWorkTopologySurface), SAME_NAME(GpuWorkEventsClear), SAME_NAME(GpuWorkStepBuffers), SAME_NAME(GpuWorkStepValues),
     SAME_NAME(GpuWorkStep), SAME_NAME(GpuWorkStepMember), SAME_NAME(GpuWorkStepBatch), SAME_NAME(GpuWorkFluid3D), SAME_NAME(GpuWorkFluid3DState), SAME_NAME(GpuWorkFluid3DSpray),
+    SAME_NAME(GpuWorkFluid2D), SAME_NAME(GpuWorkFluid2DState),
     SAME_NAME(GpuWorkGraph), SAME_NAME(GpuWorkInstances), SAME_NAME(GpuWorkParameters), SAME_NAME(GpuWorkRepeat), SAME_NAME(GpuWorkReadback),
     SAME_NAME(GpuGeneratedDrawBinding), SAME_NAME(GpuAncestorProducer),
     SAME_NAME(RenderDescriptionInfo), SAME_NAME(DrawInfo), SAME_NAME(DrawInput), SAME_NAME(DrawResource), SAME_NAME(RenderTargetSlot), SAME_NAME(DrawRibbon),

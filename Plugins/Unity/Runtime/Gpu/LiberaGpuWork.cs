@@ -103,6 +103,7 @@ namespace LiberaFx.Unity
         static NativeGpuWorkStep[] steps = new NativeGpuWorkStep[4];
         static NativeGpuWorkStepBatch[] stepBatches = new NativeGpuWorkStepBatch[4];
         static NativeGpuWorkFluid3D[] fluid3Ds = new NativeGpuWorkFluid3D[2];
+        static NativeGpuWorkFluid2D[] fluid2Ds = new NativeGpuWorkFluid2D[2];
         // Of all batches, one after the other: their members, and what each of these does.
         static NativeGpuWorkStepMember[] stepMembers = new NativeGpuWorkStepMember[32];
         static NativeGpuWorkStepValues[] stepValues = new NativeGpuWorkStepValues[32];
@@ -130,7 +131,7 @@ namespace LiberaFx.Unity
         static int graphCount, sortCount, instancesCount, parametersCount, blockCount, ownerCount, givenCount, blendCount, metaballsCount, boxCount,
             reachCount, pointSetCount, installCount, constraintCount, linkCount, reduceCount, gatherCount,
             topologyCount, topologyInputCount, topologyRenderCount, topologySurfaceCount, eventsClearCount, stepCount, stepBatchCount, stepMemberCount,
-            fluid3DCount;
+            fluid3DCount, fluid2DCount;
         static ulong maker;
 
         /// <summary>Tests: lists run and their dispatches since the start.</summary>
@@ -422,6 +423,17 @@ namespace LiberaFx.Unity
             return ref item;
         }
 
+        /// <summary>The same for a Fluid 2D.</summary>
+        internal static ref NativeGpuWorkFluid2D AddFluid2D(LiberaGpuKeptBuffers kept)
+        {
+            ref var item = ref Next(ref fluid2Ds, ref fluid2DCount);
+            item = new NativeGpuWorkFluid2D
+            {
+                structSize = (uint)sizeof(NativeGpuWorkFluid2D), owner = Owner(kept), worldFields = NativeGpuWork.Unbound, sourceMap = NativeGpuWork.Unbound
+            };
+            return ref item;
+        }
+
         /// <summary>Asks for one pass of a Constraint. The caller fills the rest of the record, with Give for its buffers; its links follow with
         /// AddLinks.</summary>
         internal static ref NativeGpuWorkConstraint AddConstraint(LiberaGpuKeptBuffers kept, NativeGpuWorkConstraintPass pass)
@@ -525,14 +537,14 @@ namespace LiberaFx.Unity
             blendCount = metaballsCount = boxCount = reachCount = 0;
             pointSetCount = installCount = constraintCount = linkCount = reduceCount = gatherCount = 0;
             topologyCount = topologyInputCount = topologyRenderCount = topologySurfaceCount = 0;
-            eventsClearCount = stepCount = stepBatchCount = stepMemberCount = fluid3DCount = 0;
+            eventsClearCount = stepCount = stepBatchCount = stepMemberCount = fluid3DCount = fluid2DCount = 0;
             simulation = null;
         }
 
         /// <summary>Nothing is asked for.</summary>
         internal static bool Empty => graphCount + sortCount + instancesCount + parametersCount + blendCount + metaballsCount + boxCount + reachCount +
             pointSetCount + installCount + constraintCount + reduceCount + gatherCount + topologyCount + topologyRenderCount + topologySurfaceCount +
-            eventsClearCount + stepCount + stepBatchCount + fluid3DCount == 0;
+            eventsClearCount + stepCount + stepBatchCount + fluid3DCount + fluid2DCount == 0;
 
         // The maker of the lists and the stand-ins, until the end.
         static void Start()
@@ -584,6 +596,7 @@ namespace LiberaFx.Unity
                 fixed (NativeGpuWorkStepValues* firstValues = stepValues)
                 fixed (Vector4* firstMapping = stepMappings)
                 fixed (NativeGpuWorkFluid3D* firstFluid3D = fluid3Ds)
+                fixed (NativeGpuWorkFluid2D* firstFluid2D = fluid2Ds)
                 {
                     for (var index = 0; index < stepMemberCount; ++index)
                     {
@@ -628,7 +641,7 @@ namespace LiberaFx.Unity
                         topologySurfaceCount = (uint)topologySurfaceCount, topologySurfaces = firstTopologySurface,
                         eventsClearCount = (uint)eventsClearCount, eventsClears = firstEventsClear, stepCount = (uint)stepCount, steps = firstStep,
                         stepBatchCount = (uint)stepBatchCount, stepBatches = firstStepBatch,
-                        fluid3DCount = (uint)fluid3DCount, fluid3Ds = firstFluid3D
+                        fluid3DCount = (uint)fluid3DCount, fluid3Ds = firstFluid3D, fluid2DCount = (uint)fluid2DCount, fluid2Ds = firstFluid2D
                     };
                     var list = new NativeGpuWorkList { structSize = (uint)sizeof(NativeGpuWorkList) };
                     Require(NativeGpuWork.libera_gpu_work_make(maker, &inputs, &list));

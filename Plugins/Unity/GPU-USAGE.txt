@@ -35,12 +35,10 @@ component, in root and spawned scopes. No additional component, renderer or
 per-fluid GameObject is required. A current GPU manifest may contain particle
 `programs` and optional `fluidPrograms`; particle programs retain their existing
 explicit Unity bindings. The fluid renderer must be builtin:fluid-alpha.
-The package includes the fixed LiberaFluid2D.compute, its .meta, the
-LiberaFluid2DResources asset, and LiberaFluid2DDraw shader. Keep these together:
-the Resources asset explicitly references the shipped compute asset for player
-builds. No shader source from a fluid package is compiled or executed.
+The package includes the fixed LiberaFluid2D.compute and LiberaFluid2DDraw
+shaders in Runtime/Resources, so player builds have them. No shader source from a fluid package is compiled or executed.
 
-Each live scope owns separate compute buffers, compute-shader instance, output
+Each live scope owns separate compute buffers, output
 RGBA16Float texture and draw resources. The simulation requires compute support
 and RGBA16Float load/store. Unsupported hardware and missing assets fail
 preflight. The output is premultiplied and drawn as a local XY quad with

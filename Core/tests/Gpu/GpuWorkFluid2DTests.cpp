@@ -133,6 +133,8 @@ void frames()
         LIBERAFX_CHECK(result.valid == 1 && result.recorded == 1 && result.substeps == frame.substeps && list.readbackCount == 0);
         for (auto index = 0u; index < list.resourceCount; ++index)
             LIBERAFX_CHECK(list.resources[index].clear == (index < work::kLbFluid2DFields ? 1u : 0u));
+        for (auto index = 0u; index < work::kLbFluid2DFields; ++index)
+            LIBERAFX_CHECK(list.resources[index].stride == 16 && list.resources[index].count == s.width * s.height);
         auto runs = runsOf(list);
         const auto water = model == 1 || model == 2;
         auto at = std::size_t{};

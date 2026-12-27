@@ -150,7 +150,10 @@
       "module": "fluid-2d",
       "moduleVersion": 1,
       "profile": "compute",
-      "path": "Runtime/Fields/LiberaFluid2D.compute",
+      "path": "Runtime/Resources/LiberaFluid2D.compute",
+      "sources": [
+        "Runtime/Gpu/Modules/LiberaFluid2DModule.generated.cs"
+      ],
       "bindings": [
         {
           "name": "Read0",

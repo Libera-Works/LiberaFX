@@ -505,6 +505,43 @@ int main()
         LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
         inputs.fluid3DCount = 0;
     }
+    // A Fluid 2D: the same way.
+    {
+        const auto native = liberafx::gpu::Fluid2DSettings{};
+        auto settings = LiberaFluid2DSettings{};
+        settings.structSize = sizeof settings;
+        std::memcpy(&settings.version, &native, sizeof native); // LbInteropFluid.cpp checks the layout
+        std::memset(settings.reserved0, 0, sizeof settings.reserved0); // padding in Core
+        LIBERAFX_CHECK(libera_fluid2d_validate(&settings) == LIBERA_OK);
+        auto state = LiberaGpuWorkFluid2DState{};
+        auto needs = uint32_t{};
+        LIBERAFX_CHECK(libera_gpu_work_fluid2d_needs_step(&settings, &state, 0, 0, &needs) == LIBERA_OK && needs == 1);
+        LIBERAFX_CHECK(libera_gpu_work_fluid2d_needs_step(&settings, nullptr, 0, 0, &needs) == LIBERA_INVALID_ARGUMENT);
+        auto fluid = LiberaGpuWorkFluid2D{};
+        fluid.structSize = sizeof fluid;
+        fluid.owner = 5;
+        fluid.settings = &settings;
+        fluid.state = &state;
+        fluid.delta = 0.03;
+        for (auto axis = 0; axis < 4; ++axis) fluid.domainToEffect[axis * 5] = 1;
+        for (auto field = 0u; field < 7; ++field) fluid.fields[field] = field;
+        fluid.dye = 7;
+        fluid.raw = 8;
+        fluid.color = 9;
+        fluid.worldFields = fluid.sourceMap = LIBERA_GPU_WORK_UNBOUND;
+        fluid.cpuGrid = fluid.gpuGrid = 1;
+        fluid.cpuGridTag = 23;
+        inputs.fluid2DCount = 1;
+        inputs.fluid2Ds = &fluid;
+        LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && fluid.valid == 1 && fluid.recorded == 1 && fluid.substeps > 1);
+        LIBERAFX_CHECK(state.started == 1 && state.time > 0 && list.resources[0].owner == 5 && list.resources[0].clear == 1);
+        LIBERAFX_CHECK(list.repeatCount == 1 && list.repeats[0].rounds == fluid.substeps && list.repeats[0].constantsStride == 608);
+        LIBERAFX_CHECK(list.readbackCount == 1 && list.readbacks[0].tag == 23);
+        LIBERAFX_CHECK(list.dispatches[0].module == LIBERA_GPU_WORK_MODULE_FLUID2D && list.resources[7].external == 7 && list.resources[7].kind == 1);
+        fluid.state = nullptr;
+        LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
+        inputs.fluid2DCount = 0;
+    }
 
     // Nothing asked for, and errors: an empty list.
     inputs.sortCount = 0;

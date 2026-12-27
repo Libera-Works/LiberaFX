@@ -5,45 +5,25 @@ using UnityEngine.Experimental.Rendering;
 namespace LiberaFx.Unity
 {
     // One instance per authored GPU container per effect scope. No GameObject
-    // or engine component is allocated for a fluid. Core validates the settings, plans each substep's passes, splits a
-    // frame into substeps and writes the constant buffer (Fields.h); Unity dispatches the kernels.
+    // or engine component is allocated for a fluid. Core validates the settings and makes the work of a frame as one list
+    // (docs/design/fluid-lists.md, GpuWork.h LiberaGpuWorkFluid2D), and LiberaGpuWork runs it.
     internal sealed unsafe class LiberaFluid2DInstance : IDisposable
     {
-        // The kernels in LIBERA_FLUID2D_PASS_* order.
-        private static readonly string[] Names =
-        {
-            "Clear", "AdvectVelocity", "ApplyForces",
-            "Divergence", "Jacobi", "ProjectVelocity",
-            "AdvectDye", "Publish", "RenderDye",
-            "InitializeWater", "ShallowWater", "RenderFields", "RenderColor", "FieldGrid", "FieldGridGpu", "FlowMap",
-            "MoveWater", "WaterNormal", "SharpenWater"
-        };
-        private static readonly int GridId = Shader.PropertyToID("_Grid"), DomainId = Shader.PropertyToID("_Domain"),
-            SourceId = Shader.PropertyToID("_Source"), ForceId = Shader.PropertyToID("_Force"), ColorId = Shader.PropertyToID("_Color"),
-            ModelVectorId = Shader.PropertyToID("_Model"), ReactionId = Shader.PropertyToID("_Reaction"),
-            ForceNodesId = Shader.PropertyToID("_ForceNodes"), PlacementId = Shader.PropertyToID("_Placement"),
-            WorldFieldWordCountId = Shader.PropertyToID("_WorldFieldWordCount");
         private readonly LiberaFluid2DSettings settings;
-        private readonly NativeFluidDispatch[] plan;
         private readonly float sizeScale;
         private readonly Transform owner;
         private readonly byte[][] drawRows;
-        private readonly int[] kernels = new int[Names.Length];
-        private readonly Vector4[] forceUniforms = new Vector4[25];
-        private readonly Vector4[] placementUniforms = new Vector4[5];
-        private readonly double[] domainColumns = new double[16];
-        // A Flow Map (model 4): its texture, and the readers whose grid was made from all of it.
+        private readonly LiberaGpuKeptBuffers work;
+        private NativeGpuWorkFluid2DState state;
+        // A Flow Map (model 4): its texture.
         private readonly Texture sourceMap;
-        private uint served;
         private bool askedForWhole;
-        private ComputeBuffer worldFieldData, worldFieldStandIn;
+        private ComputeBuffer worldFieldData;
         private int worldFieldWords;
         private readonly LiberaFluidGridReader fluidGrids;
         private Matrix4x4 effectToWorld = Matrix4x4.identity, domainToEffect = Matrix4x4.identity;
-        private double simulationTime;
         private readonly LiberaFxRenderStatisticsCounter memoryCounter;
         private long reservedBytes;
-        private ComputeShader compute;
         private ComputeBuffer[] buffers;
         private LiberaFluidGrid grid;
         private LiberaFluidGridKey gridKey;
@@ -73,18 +53,9 @@ namespace LiberaFx.Unity
             if (!SystemInfo.IsFormatSupported(GraphicsFormat.R32G32B32A32_SFloat, FormatUsage.LoadStore) ||
                 !SystemInfo.IsFormatSupported(GraphicsFormat.R32G32B32A32_SFloat, FormatUsage.Sample))
                 throw new NotSupportedException("Fluid2D requires sampled RGBA32Float field storage.");
-            var assets = Resources.Load<LiberaFluid2DResources>("LiberaFluid2DResources");
             var draw = Resources.Load<Shader>("LiberaFluid2DDraw");
-            if (!assets || !assets.compute || !draw || !draw.isSupported)
-                throw new InvalidOperationException("The trusted Fluid2D compute or draw asset is missing or unsupported.");
-            foreach (var name in Names)
-            {
-                var kernel = assets.compute.FindKernel(name);
-                assets.compute.GetKernelThreadGroupSizes(kernel, out var x, out var y, out var z);
-                if (x != 8 || y != 8 || z != 1)
-                    throw new InvalidOperationException("Fluid2D compute thread group mismatch: " + name);
-            }
-            return assets.compute;
+            if (!draw || !draw.isSupported) throw new InvalidOperationException("The trusted Fluid2D draw asset is missing or unsupported.");
+            return LiberaGpuModules.Fluid.Load();
         }
 
         internal LiberaFluid2DInstance(Transform owner, LiberaFxPreparedFluidProgram prepared,
@@ -101,7 +72,7 @@ namespace LiberaFx.Unity
             drawRows = prepared.drawMatrixRowNodeBytes;
             var native = settings.Native();
             NativeFluid.Require(NativeFluid.libera_fluid2d_validate(ref native), "libera_fluid2d_validate");
-            plan = NativeFluid.Plan(native);
+            work = new LiberaGpuKeptBuffers { readBack = _ => FluidField.Taken() };
             if (prepared.fluidField != null) FluidField = new LiberaFluidFieldReadback(prepared.fluidField);
             PlaceDomain();
             memoryCounter = statistics;
@@ -110,13 +81,9 @@ namespace LiberaFx.Unity
                 var bytes = (long)settings.width * settings.height * 144;
                 memoryCounter?.ReserveFluid(bytes);
                 reservedBytes = memoryCounter == null ? 0 : bytes;
-                compute = LiberaComputeClone.Of(ValidateAssets());
-                compute.hideFlags = HideFlags.DontSave;
-                for (var i = 0; i < Names.Length; i++) kernels[i] = compute.FindKernel(Names[i]);
-                worldFieldStandIn = new ComputeBuffer(1, 4);
-                worldFieldStandIn.SetData(new uint[1]);
+                ValidateAssets();
                 // #123: the grids and outputs come from the fluid pool (reused when a stopped fluid of this size
-                // returned them or Prewarm made them); Reset clears the grids and renders every output.
+                // returned them or Prewarm made them); the first list clears the grids and renders every output.
                 gridKey = new LiberaFluidGridKey(LiberaFluidGridKind.Fluid2D, settings.width, settings.height);
                 grid = LiberaFxFluidPool.Acquire(gridKey);
                 buffers = grid.buffers;
@@ -139,15 +106,15 @@ namespace LiberaFx.Unity
                 mesh.RecalculateBounds();
                 if (settings.ModelId == 2) BuildShallowSurface(mesh);
                 material = new Material(Resources.Load<Shader>("LiberaFluid2DDraw")) { hideFlags = HideFlags.DontSave };
-                var state = new LiberaFxDrawPropertyState(2);
-                state.SetTexture(Shader.PropertyToID("_MainTex"), output);
-                state.SetTexture(Shader.PropertyToID("_LiberaFluidFields"), fieldOutput);
+                var look = new LiberaFxDrawPropertyState(2);
+                look.SetTexture(Shader.PropertyToID("_MainTex"), output);
+                look.SetTexture(Shader.PropertyToID("_LiberaFluidFields"), fieldOutput);
                 material.SetFloat("_LiberaFluidModel", settings.ModelId);
                 material.SetFloat("_LiberaFluidInitialDepth", settings.initialWaterDepth);
                 material.SetFloat("_LiberaFluidIgnition", settings.ignitionTemperature);
                 material.SetFloat("_ExposureCompensation", settings.exposureCompensation);
                 material.SetVector("_LiberaFluidFields_TexelSize", new Vector4(1f / settings.width, 1f / settings.height, settings.width, settings.height));
-                submission = new LiberaFxRenderSubmission(state, statistics) { owner = owner };
+                submission = new LiberaFxRenderSubmission(look, statistics) { owner = owner };
                 submission.Configure(mesh, material, 0, owner.gameObject.layer, statistics);
                 Reset();
             }
@@ -157,16 +124,9 @@ namespace LiberaFx.Unity
         internal void Reset()
         {
             if (disposed) throw new ObjectDisposedException(nameof(LiberaFluid2DInstance));
-            simulationTime = 0;
-            served = 0;
-            Uniforms(0);
             // Zeroed grids (water fills its depth), then every output rendered once.
-            for (var i = 0; i < 7; i++) Dispatch(NativeFluid.Pass2DClear, -1, -1, i, -1);
-            if (settings.ModelId == 1 || settings.ModelId == 2)
-                Dispatch(NativeFluid.Pass2DInitializeWater, -1, -1, NativeFluid.FieldState, -1);
-            Dispatch(NativeFluid.Pass2DRenderDye, NativeFluid.FieldState, -1, -1, -1);
-            Dispatch(NativeFluid.Pass2DRenderFields, NativeFluid.FieldVelocity, NativeFluid.FieldState, -1, -1);
-            Dispatch(NativeFluid.Pass2DRenderColor, NativeFluid.FieldState, -1, -1, -1);
+            state = default;
+            Run(0);
             LastSubsteps = 0;
             DiscardedDelta = 0;
         }
@@ -185,50 +145,76 @@ namespace LiberaFx.Unity
         }
 
         internal bool Stopped { get; private set; }
-        internal double SimulationTime => simulationTime; // tests
+        internal double SimulationTime => state.time; // tests
 
         internal void Step(double delta)
         {
             if (disposed) throw new ObjectDisposedException(nameof(LiberaFluid2DInstance));
             if (double.IsNaN(delta) || double.IsInfinity(delta) || delta < 0)
                 throw new ArgumentOutOfRangeException(nameof(delta));
-            var frame = new NativeFluidFrame { structSize = (uint)sizeof(NativeFluidFrame) };
-            var settingsCopy = settings.Native(); // read each time: settings stay live
-            NativeFluid.Require(NativeFluid.libera_fluid2d_frame(ref settingsCopy, delta, ref frame), "libera_fluid2d_frame");
-            LastSubsteps = (int)frame.substeps;
-            DiscardedDelta = frame.discardedDelta;
-            if (LastSubsteps == 0) return;
+            LastSubsteps = 0;
+            DiscardedDelta = 0;
+            if (delta == 0) return;
             // A Flow Map stands still: it is made once for each of its readers. One that went away and comes back is served again.
-            if (FluidField != null)
+            var native = settings.Native();
+            fixed (NativeGpuWorkFluid2DState* kept = &state)
             {
-                served &= FluidField.Readers;
-                if (FluidField.TakeLost()) served &= ~NativeInstance.NativeSpawnableHostBase.FluidReadByCpu;
+                uint needed;
+                NativeFluid.Require(NativeGpuWork.libera_gpu_work_fluid2d_needs_step(&native, kept, FluidField?.Readers ?? 0,
+                    FluidField != null && FluidField.TakeLost() ? 1u : 0u, &needed), "libera_gpu_work_fluid2d_needs_step");
+                if (needed == 0) return;
             }
-            if (settings.ModelId == 4 && ((FluidField?.Readers ?? 0) & ~served) == 0) return;
             if (worldFieldWords > 0) fluidGrids.Place(worldFieldData);
             FluidField?.BeginStep();
-            for (var step = 0; step < LastSubsteps; step++)
+            Run(delta);
+        }
+
+        // delta 0: a fluid that has not started shows how it begins.
+        private void Run(double delta)
+        {
+            LiberaGpuWork.Clear(); // an exception may have left some
+            var native = settings.Native(); // read each time: settings stay live
+            var discarded = state.discarded;
+            var toGpu = delta > 0 && FluidField != null && FluidField.ForGpu;
+            ref var item = ref LiberaGpuWork.AddFluid2D(work);
+            fixed (NativeGpuWorkFluid2DState* kept = &state)
             {
-                Uniforms(frame.stepDelta);
-                simulationTime += frame.stepDelta;
-                foreach (var pass in plan) Dispatch(pass.pass, pass.read0, pass.read1, pass.write0, pass.write1);
+                item.settings = &native;
+                item.state = kept;
+                item.delta = delta;
+                fixed (float* rows = item.domainToEffect) NativeGpuWork.Matrix(rows, domainToEffect);
+                for (var index = 0; index < 7; ++index) item.fields[index] = LiberaGpuWork.Give(buffers[index]);
+                item.dye = LiberaGpuWork.Give(output);
+                item.raw = LiberaGpuWork.Give(fieldOutput);
+                item.color = LiberaGpuWork.Give(colorOutput);
+                if (worldFieldWords > 0)
+                {
+                    item.worldFields = LiberaGpuWork.Give(worldFieldData);
+                    item.worldFieldWords = (uint)worldFieldWords;
+                }
+                if (settings.ModelId == 4)
+                {
+                    item.sourceMap = LiberaGpuWork.Give(sourceMap);
+                    item.sourceMapWhole = delta > 0 && SourceMapIsWhole() ? 1u : 0u;
+                    item.sourceMapFromBottom = 1; // Unity's textures start at the bottom, a Flow Map at the first row of the picture
+                }
+                // Fluid Field: once per frame while a Field collects the tags, the coarse grids for its readers.
+                item.cpuGrid = delta > 0 && FluidField != null && FluidField.ForCpu() ? 1u : 0u;
+                item.gpuGrid = toGpu ? 1u : 0u;
+                try
+                {
+                    LiberaGpuWork.Run();
+                    if (item.valid == 0) throw new InvalidOperationException("Core cannot step this Fluid 2D: its settings or its placement are not usable.");
+                }
+                catch
+                {
+                    FluidField?.GiveBack();
+                    throw;
+                }
             }
-            // Fluid Field: once per frame while a Field collects the tags, the coarse grid into the Divergence
-            // scratch (rewritten by the next step's Divergence pass), for its readers.
-            if (FluidField == null) return;
-            var whole = SourceMapIsWhole();
-            if (FluidField.ForCpu())
-            {
-                if (whole) served |= NativeInstance.NativeSpawnableHostBase.FluidReadByCpu;
-                Reduce(NativeFluid.Pass2DFieldGrid, FluidField.Grid);
-                FluidField.Download(buffers[NativeFluid.FieldDivergence]);
-            }
-            if (FluidField.ForGpu)
-            {
-                if (whole) served |= NativeInstance.NativeSpawnableHostBase.FluidReadByGpu;
-                Reduce(NativeFluid.Pass2DFieldGridGpu, FluidField.Grid.gpu);
-                FluidField.Made(buffers[NativeFluid.FieldDivergence]);
-            }
+            LastSubsteps = (int)item.substeps;
+            DiscardedDelta = state.discarded - discarded;
+            if (toGpu) FluidField.Made(buffers[NativeFluid.FieldDivergence]);
         }
 
         // Unity streams a texture in for the renderers that draw it. Nothing draws a Flow Map, so it asks by itself.
@@ -242,39 +228,8 @@ namespace LiberaFx.Unity
             return whole;
         }
 
-        private void Reduce(uint pass, LiberaFluidFieldGrid grid) =>
-            Dispatch(pass, NativeFluid.FieldVelocity, NativeFluid.FieldState, NativeFluid.FieldDivergence, -1,
-                (int)(grid.dims[0] + 7) / 8, (int)(grid.dims[1] + 7) / 8);
-
-        // Core's constant buffer for one substep at the current simulation time, with this frame's domain placement.
-        private void Uniforms(float delta)
-        {
-            var settingsCopy = settings.Native(); // read each time: settings stay live
-            NativeFluid.Require(NativeFluid.libera_fluid2d_uniforms(ref settingsCopy, delta, simulationTime, out var uniforms),
-                "libera_fluid2d_uniforms");
-            // A singular placement zeroes the effect-to-domain rows (no Field pushes it then).
-            fixed (double* columns = domainColumns) NativeFluid.libera_fluid2d_set_domain_to_effect(ref uniforms, columns);
-            var v = uniforms.vectors;
-            compute.SetVector(GridId, Vector(v, 0));
-            compute.SetVector(DomainId, Vector(v, 1));
-            compute.SetVector(SourceId, Vector(v, 2));
-            compute.SetVector(ForceId, Vector(v, 3));
-            compute.SetVector(ColorId, Vector(v, 4));
-            compute.SetVector(ModelVectorId, Vector(v, 5));
-            // Unity's textures start at the bottom, a Flow Map at the first row of the picture.
-            compute.SetVector(ReactionId, settings.ModelId == 4 ? new Vector4(1, 0, 0, 0) : Vector(v, 6));
-            for (var index = 0; index < forceUniforms.Length; index++) forceUniforms[index] = Vector(v, 7 + index);
-            for (var index = 0; index < placementUniforms.Length; index++) placementUniforms[index] = Vector(v, 32 + index);
-            compute.SetVectorArray(ForceNodesId, forceUniforms);
-            compute.SetVectorArray(PlacementId, placementUniforms);
-            compute.SetInt(WorldFieldWordCountId, worldFieldWords);
-        }
-
-        private static Vector4 Vector(float* vectors, int index) =>
-            new Vector4(vectors[index * 4], vectors[index * 4 + 1], vectors[index * 4 + 2], vectors[index * 4 + 3]);
-
         /// <summary>The World Fields (W6-1) of this frame for the Field that pushes the fluid: words packed by the native host
-        /// for this scope (world_field::pack). Zero words binds the empty stand-in.</summary>
+        /// for this scope (world_field::pack).</summary>
         internal void SetWorldFieldData(uint[] words, int count)
         {
             if (disposed || !UsesWorldFields) return;
@@ -297,24 +252,10 @@ namespace LiberaFx.Unity
             domain.SetColumn(1, settings.ModelId == 2 ? new Vector4(0, 0, sizeScale, 0) : new Vector4(0, sizeScale, 0, 0));
             domain.SetColumn(2, settings.ModelId == 2 ? new Vector4(0, sizeScale, 0, 0) : new Vector4(0, 0, sizeScale, 0));
             domainToEffect = effectToWorld.inverse * sourceToWorld * domain;
+            // Without a volume it is simulated on, but no Field pushes it. Core wants numbers.
+            for (var index = 0; index < 16; ++index)
+                if (float.IsNaN(domainToEffect[index]) || float.IsInfinity(domainToEffect[index])) domainToEffect = Matrix4x4.zero;
             FluidField?.Place(domainToEffect);
-            // Column-major, as libera_fluid2d_set_domain_to_effect reads it (the next substep's constants).
-            for (var index = 0; index < 16; index++) domainColumns[index] = domainToEffect[index % 4, index / 4];
-        }
-
-        private void Dispatch(uint pass, int read0, int read1, int write0, int write1, int groupsX = 0, int groupsY = 0)
-        {
-            var kernel = kernels[pass];
-            if (read0 >= 0) compute.SetBuffer(kernel, "_Read0", buffers[read0]);
-            if (read1 >= 0) compute.SetBuffer(kernel, "_Read1", buffers[read1]);
-            if (write0 >= 0) compute.SetBuffer(kernel, "_Write0", buffers[write0]);
-            if (write1 >= 0) compute.SetBuffer(kernel, "_Write1", buffers[write1]);
-            compute.SetBuffer(kernel, "_WorldFieldData", worldFieldWords > 0 ? worldFieldData : worldFieldStandIn);
-            if (pass == NativeFluid.Pass2DFlowMap) compute.SetTexture(kernel, "_SourceMap", sourceMap);
-            if (pass == NativeFluid.Pass2DRenderDye) compute.SetTexture(kernel, "_Output", output);
-            if (pass == NativeFluid.Pass2DRenderFields) compute.SetTexture(kernel, "_Output", fieldOutput);
-            if (pass == NativeFluid.Pass2DRenderColor) compute.SetTexture(kernel, "_Output", colorOutput);
-            compute.Dispatch(kernel, groupsX > 0 ? groupsX : (settings.width + 7) / 8, groupsY > 0 ? groupsY : (settings.height + 7) / 8, 1);
         }
 
         // placement: the fluid domain to Unity world (the coordinate basis times the Draw Matrix, identity when
@@ -376,19 +317,19 @@ namespace LiberaFx.Unity
             submission?.Dispose();
             submission = null;
             var oldBuffers = buffers; var oldOutput = output; var oldFieldOutput = fieldOutput; var oldColorOutput = colorOutput; var oldMesh = mesh;
-            var oldMaterial = material; var oldCompute = compute;
+            var oldMaterial = material;
             var oldGrid = grid; var key = gridKey;
             grid = null;
-            var oldWorld = worldFieldData; var oldStandIn = worldFieldStandIn;
-            worldFieldData = null; worldFieldStandIn = null;
-            buffers = null; output = null; fieldOutput = null; colorOutput = null; mesh = null; material = null; compute = null;
+            var oldWorld = worldFieldData;
+            worldFieldData = null;
+            work?.Dispose();
+            buffers = null; output = null; fieldOutput = null; colorOutput = null; mesh = null; material = null;
             var retiredBytes = reservedBytes;
             reservedBytes = 0;
             oldWorld?.Release();
-            oldStandIn?.Release();
             // Pooled grids go back to the pool (after the GPU is done with them), never released here.
             if (oldGrid != null) { oldBuffers = null; oldOutput = oldFieldOutput = oldColorOutput = null; }
-            if (oldGrid == null && oldBuffers == null && !oldOutput && !oldFieldOutput && !oldColorOutput && !oldMesh && !oldMaterial && !oldCompute)
+            if (oldGrid == null && oldBuffers == null && !oldOutput && !oldFieldOutput && !oldColorOutput && !oldMesh && !oldMaterial)
             {
                 memoryCounter?.ReleaseFluid(retiredBytes);
                 return;
@@ -401,7 +342,6 @@ namespace LiberaFx.Unity
                 if (oldColorOutput) { oldColorOutput.Release(); DestroyOwned(oldColorOutput); }
                 if (oldMesh) DestroyOwned(oldMesh);
                 if (oldMaterial) DestroyOwned(oldMaterial);
-                if (oldCompute) DestroyOwned(oldCompute);
                 LiberaFxFluidPool.Release(key, oldGrid);
                 memoryCounter?.ReleaseFluid(retiredBytes);
             });

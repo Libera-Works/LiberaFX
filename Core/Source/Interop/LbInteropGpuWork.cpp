@@ -88,10 +88,16 @@ static_assert(sizeof(LiberaGpuWorkFluid3DSpray) == sizeof(work::Fluid3DSpray) &&
     offsetof(LiberaGpuWorkFluid3DSpray, amount) == offsetof(work::Fluid3DSpray, events) + offsetof(liberafx::gpu::Fluid3DEvents, amount) &&
     offsetof(LiberaGpuWorkFluid3DSpray, fromSpeed) == offsetof(work::Fluid3DSpray, events) + offsetof(liberafx::gpu::Fluid3DEvents, fromSpeed) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkFluid3DSpray, work::Fluid3DSpray, records));
+static_assert(sizeof(LiberaGpuWorkFluid2DState) == sizeof(work::Fluid2DWork) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkFluid2DState, work::Fluid2DWork, started) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkFluid2DState, work::Fluid2DWork, served) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkFluid2DState, work::Fluid2DWork, time) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkFluid2DState, work::Fluid2DWork, discarded));
 #undef LIBERA_SAME_FIELD
 static_assert(LIBERA_GPU_WORK_MODULE_FLUID3D == static_cast<int>(work::Module::Fluid3D) &&
     LIBERA_GPU_WORK_MODULE_FLUID3D_SURFACE_EVENTS == static_cast<int>(work::Module::Fluid3DSurfaceEvents) &&
-    LIBERA_GPU_WORK_MODULE_FLUID3D_VOLUME_TEXTURE == static_cast<int>(work::Module::Fluid3DVolumeTexture));
+    LIBERA_GPU_WORK_MODULE_FLUID3D_VOLUME_TEXTURE == static_cast<int>(work::Module::Fluid3DVolumeTexture) &&
+    LIBERA_GPU_WORK_MODULE_FLUID2D == static_cast<int>(work::Module::Fluid2D));
 static_assert(LIBERA_GPU_WORK_UNBOUND == work::kLbUnbound);
 static_assert(LIBERA_GPU_WORK_MODULE_PARTICLE_SORT == static_cast<int>(work::Module::ParticleSort) &&
     LIBERA_GPU_WORK_MODULE_INSTANCE_PARAMETERS == static_cast<int>(work::Module::InstanceParameters) &&
@@ -706,9 +712,42 @@ void addFluid3D(work::Builder& builder, LiberaGpuWorkFluid3D& item)
     std::memcpy(item.state, &state, sizeof state);
 }
 
+void addFluid2D(work::Builder& builder, LiberaGpuWorkFluid2D& item)
+{
+    auto settings = liberafx::gpu::Fluid2DSettings{};
+    item.valid = item.recorded = item.substeps = 0;
+    if (!interop_fluid_detail::read(item.settings, settings)) return;
+    auto input = work::Fluid2DStep{};
+    input.delta = item.delta;
+    std::copy(item.domainToEffect, item.domainToEffect + 16, input.domainToEffect);
+    static_assert(sizeof item.fields == sizeof input.fields);
+    std::copy(item.fields, item.fields + 7, input.fields);
+    input.dye = item.dye;
+    input.raw = item.raw;
+    input.color = item.color;
+    input.worldFields = item.worldFields;
+    input.worldFieldWords = item.worldFieldWords;
+    input.sourceMap = item.sourceMap;
+    input.sourceMapWhole = item.sourceMapWhole;
+    input.sourceMapFromBottom = item.sourceMapFromBottom;
+    input.cpuGrid = item.cpuGrid;
+    input.cpuGridTag = item.cpuGridTag;
+    input.gpuGrid = item.gpuGrid;
+    auto state = work::Fluid2DWork{};
+    std::memcpy(&state, item.state, sizeof state);
+    builder.owner = item.owner;
+    const auto made = work::addFluid2DStep(builder, state, settings, input);
+    item.valid = made.valid;
+    item.recorded = made.recorded;
+    item.substeps = made.substeps;
+    std::memcpy(item.state, &state, sizeof state);
+}
+
 bool fluidsReadable(const LiberaGpuWorkInputs& inputs)
 {
-    if (!sized(inputs.fluid3Ds, inputs.fluid3DCount)) return false;
+    if (!sized(inputs.fluid3Ds, inputs.fluid3DCount) || !sized(inputs.fluid2Ds, inputs.fluid2DCount)) return false;
+    for (auto index = 0u; index < inputs.fluid2DCount; ++index)
+        if (!inputs.fluid2Ds[index].settings || !inputs.fluid2Ds[index].state) return false;
     for (auto index = 0u; index < inputs.fluid3DCount; ++index)
     {
         const auto& item = inputs.fluid3Ds[index];
@@ -729,6 +768,18 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_topology_sizes(const LiberaGpuW
     const auto sizes = work::topologySizes(topologyInput(*topology));
     *outSizes = {sizeof(LiberaGpuWorkTopologySizes), sizes.history, sizes.meta, sizes.points, sizes.segments, sizes.counters, sizes.drawnPoints,
         sizes.drawnSegments, sizes.drawnCounters, sizes.starts, sizes.ranks, sizes.outputs};
+    return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_fluid2d_needs_step(const LiberaFluid2DSettings* settings, LiberaGpuWorkFluid2DState* state,
+    uint32_t readers, uint32_t lost, uint32_t* outNeeds)
+{
+    auto known = liberafx::gpu::Fluid2DSettings{};
+    if (!state || !outNeeds || !interop_fluid_detail::read(settings, known)) return LIBERA_INVALID_ARGUMENT;
+    auto memory = work::Fluid2DWork{};
+    std::memcpy(&memory, state, sizeof memory);
+    *outNeeds = work::fluid2DNeedsStep(memory, known, readers, lost != 0) ? 1 : 0;
+    std::memcpy(state, &memory, sizeof memory);
     return LIBERA_OK;
 }
 
@@ -781,6 +832,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_make(LiberaGpuWorkHandle handle
     try
     {
         for (auto index = 0u; index < inputs->fluid3DCount; ++index) addFluid3D(*builder, inputs->fluid3Ds[index]);
+        for (auto index = 0u; index < inputs->fluid2DCount; ++index) addFluid2D(*builder, inputs->fluid2Ds[index]);
         addStep(*builder, *inputs);
         for (auto index = 0u; index < inputs->blendCount; ++index) addBlend(*builder, inputs->blends[index]);
         for (auto index = 0u; index < inputs->graphCount; ++index) addGraph(*builder, inputs->graphs[index]);
