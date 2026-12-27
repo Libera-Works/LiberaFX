@@ -33,6 +33,8 @@ namespace LiberaFx.Unity
         private Material defaultMaterial;
         private LiberaFxDecalColors colors; // null: the material takes no colour
         private readonly List<Component> projectors = new List<Component>();
+        // What a frame writes, per projector: a delegate allocates nothing, PropertyInfo.SetValue does at each call (#388).
+        private readonly List<(Action<Vector3> size, Action<float> fade)> setters = new List<(Action<Vector3>, Action<float>)>();
         // Per projector: the coloured copy it draws with (null while white), its colour, and whether the copy is that colour
         // or the nearest one (LiberaFxDecalColors.Limit).
         private readonly List<LiberaFxDecalColors.Entry> tinted = new List<LiberaFxDecalColors.Entry>();
@@ -122,15 +124,10 @@ namespace LiberaFx.Unity
                 return;
             var projector = Projector(shown);
             projector.transform.SetPositionAndRotation(center, Quaternion.LookRotation(-depth, length));
-            sizeProperty?.SetValue(projector, new Vector3(width.magnitude, length.magnitude, depth.magnitude));
-            fadeProperty?.SetValue(projector, Mathf.Clamp01(alpha));
+            var (size, fade) = setters[shown];
+            size?.Invoke(new Vector3(width.magnitude, length.magnitude, depth.magnitude));
+            fade?.Invoke(Mathf.Clamp01(alpha));
             Tint(shown, projector, color);
-            // Angle fade: none at 180 degrees, else fading over the last tenth before Max angle.
-            if (maxAngle < 180)
-            {
-                startAngleProperty?.SetValue(projector, maxAngle * 0.9f);
-                endAngleProperty?.SetValue(projector, maxAngle);
-            }
             projector.gameObject.SetActive(true);
             ++shown;
         }
@@ -167,16 +164,10 @@ namespace LiberaFx.Unity
             }
         }
 
-        // The box of one Render Graph row (offsets of position, xAxis, yAxis, zAxis, size and color), effect world to Unity.
-        internal void AddRow(Func<int, float> value, int positionSlot, int xSlot, int ySlot, int zSlot, int sizeSlot, int colorSlot,
-            Matrix4x4 effectToWorld)
-        {
-            Vector3 Read(int slot) => new Vector3(value(slot), value(slot + 1), value(slot + 2));
-            var size = Read(sizeSlot);
-            Add(effectToWorld.MultiplyPoint3x4(Read(positionSlot)), effectToWorld.MultiplyVector(Read(xSlot) * size.x),
-                effectToWorld.MultiplyVector(Read(ySlot) * size.y), effectToWorld.MultiplyVector(Read(zSlot) * size.z),
-                new Color(value(colorSlot), value(colorSlot + 1), value(colorSlot + 2), value(colorSlot + 3)));
-        }
+        // The box of one Render Graph row, effect world to Unity.
+        internal void AddRow(Vector3 position, Vector3 x, Vector3 y, Vector3 z, Vector3 size, Color color, in Matrix4x4 effectToWorld) =>
+            Add(effectToWorld.MultiplyPoint3x4(position), effectToWorld.MultiplyVector(x * size.x), effectToWorld.MultiplyVector(y * size.y),
+                effectToWorld.MultiplyVector(z * size.z), color);
 
         // Tests: the material the decal at index draws with.
         internal Material DecalMaterial(int index) => materialProperty?.GetValue(projectors[index]) as Material;
@@ -218,13 +209,23 @@ namespace LiberaFx.Unity
                 pivotProperty?.SetValue(projector, Vector3.zero);
                 var decalMaterial = SourceMaterial;
                 if (decalMaterial) materialProperty?.SetValue(projector, decalMaterial);
+                // Angle fade: none at 180 degrees, else fading over the last tenth before Max angle.
+                if (maxAngle < 180)
+                {
+                    startAngleProperty?.SetValue(projector, maxAngle * 0.9f);
+                    endAngleProperty?.SetValue(projector, maxAngle);
+                }
                 projectors.Add(projector);
+                setters.Add((Setter<Vector3>(sizeProperty, projector), Setter<float>(fadeProperty, projector)));
                 tinted.Add(null);
                 tints.Add(Color.white);
                 nearest.Add(false);
             }
             return projectors[index];
         }
+
+        private static Action<T> Setter<T>(PropertyInfo property, Component projector) =>
+            property == null ? null : (Action<T>)property.GetSetMethod().CreateDelegate(typeof(Action<T>), projector);
 
         public void Dispose()
         {
@@ -237,6 +238,7 @@ namespace LiberaFx.Unity
                 else UnityEngine.Object.DestroyImmediate(projector.gameObject);
             }
             projectors.Clear();
+            setters.Clear();
             foreach (var entry in tinted) colors?.Release(entry);
             colors?.Close();
             colors = null;

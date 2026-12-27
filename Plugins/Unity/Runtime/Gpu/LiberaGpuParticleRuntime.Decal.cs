@@ -15,6 +15,7 @@ namespace LiberaFx.Unity
         LiberaFxDecalProjectors decalProjectors;
         float[] decalRows = Array.Empty<float>();
         int decalPending;
+        Action<AsyncGPUReadbackRequest> decalReceived; // kept: a method name in its place makes a new object each time
         bool decalFresh;
 
         internal int ActiveDecals => decalProjectors?.ActiveDecals ?? 0;
@@ -53,7 +54,7 @@ namespace LiberaFx.Unity
             if (decalPending >= DecalReadbackRing || !SystemInfo.supportsAsyncGPUReadback) return; // never wait
             ++decalPending;
             ++DecalReadbacks;
-            AsyncGPUReadback.Request(work.Rows, DecalReceived);
+            AsyncGPUReadback.Request(work.Rows, decalReceived ??= DecalReceived);
         }
 
         void DecalReceived(AsyncGPUReadbackRequest request)
@@ -78,13 +79,13 @@ namespace LiberaFx.Unity
             // #146/#185: decals are scene objects, not per camera: placed while some camera's band draws them.
             if (LiberaFxDecalProjectors.Available && LiberaFxLodViews.DrawnAnywhere(drawSort, transform))
                 for (var row = 0; row + stride <= rows.Length; row += stride)
-                {
-                    var at = row;
-                    decalProjectors.AddRow(slot => rows[at + slot], slots[0], slots[1], slots[2], slots[3], slots[4], slots[5],
+                    decalProjectors.AddRow(Lanes(rows, row + slots[0]), Lanes(rows, row + slots[1]), Lanes(rows, row + slots[2]), Lanes(rows, row + slots[3]),
+                        Lanes(rows, row + slots[4]), new Color(rows[row + slots[5]], rows[row + slots[5] + 1], rows[row + slots[5] + 2], rows[row + slots[5] + 3]),
                         effectToWorld);
-                }
             decalProjectors.End();
         }
+
+        static Vector3 Lanes(float[] rows, int at) => new Vector3(rows[at], rows[at + 1], rows[at + 2]);
 
         // Tests: waits for the readbacks in flight, then places the newest rows.
         internal void FlushDecalsForVerification()

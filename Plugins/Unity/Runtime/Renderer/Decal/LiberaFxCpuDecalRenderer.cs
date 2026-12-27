@@ -85,12 +85,16 @@ namespace LiberaFx.Unity
                 {
                     if (renderParticles[index].id == 0) continue; // not a live particle
                     var row = index * stride;
-                    projectors.AddRow(slot => (float)renderOutputs[row + slot], positionSlot, xSlot, ySlot, zSlot, sizeSlot,
-                        colorSlot, effectToWorld);
+                    var color = row + colorSlot;
+                    projectors.AddRow(Lanes(row + positionSlot), Lanes(row + xSlot), Lanes(row + ySlot), Lanes(row + zSlot), Lanes(row + sizeSlot),
+                        new Color((float)renderOutputs[color], (float)renderOutputs[color + 1], (float)renderOutputs[color + 2], (float)renderOutputs[color + 3]),
+                        effectToWorld);
                 }
             }
             projectors.End();
         }
+
+        private Vector3 Lanes(int at) => new Vector3((float)renderOutputs[at], (float)renderOutputs[at + 1], (float)renderOutputs[at + 2]);
 
         public void Dispose()
         {
