@@ -8,6 +8,7 @@
 #include "LiberaSpawnableRenderStateImpl.h"
 #include "liberafx/engine/Math/LbCoordinateBasis.h"
 #include "HAL/IConsoleManager.h"
+#include "MaterialShared.h"
 #include "Materials/Material.h"
 #include "Misc/App.h"
 #if WITH_EDITOR
