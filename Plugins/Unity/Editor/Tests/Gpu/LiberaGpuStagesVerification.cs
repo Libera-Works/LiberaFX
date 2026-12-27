@@ -14,7 +14,7 @@ namespace LiberaFx.Unity.Editor
     /// stages (every Render Graph, then every sort, then every instance dispatch). One scene of overlapping systems (60 small ones,
     /// sorted ones, a camera-dependent sprite, models, a LOD Fade) is drawn by two cameras with and without the stages from the same
     /// particles, also after one effect stopped and started again: the pictures must be the same, bit for bit. One system alone and
-    /// a camera that sees nothing use no stages. Then the same for the systems of one Render Texture slot (its texture). Set
+    /// a camera that sees nothing use no stages. An exception while a camera renders, which Unity only logs, fails it. Then the same for the systems of one Render Texture slot (its texture). Set
     /// LIBERAFX_DRAW_ORDER_FIXTURES=DIR and LIBERAFX_RENDER_TARGET_FIXTURE_DIR=DIR. Exits the Editor (0 = pass).
     /// </summary>
     public static class LiberaGpuStagesVerification
@@ -28,17 +28,25 @@ namespace LiberaFx.Unity.Editor
         static readonly List<LiberaFxEffect> effects = new();
         static Mesh cube;
         static Material modelMaterial;
+        static string logged; // the first exception that Unity caught in a callback of a camera
+        static int loggedCount;
 
         public static void Run()
         {
             var report = "";
             Exception error = null;
+            logged = null;
+            loggedCount = 0;
+            Application.logMessageReceived += OnLog;
             try
             {
                 report = Compare();
                 report += CompareSlot();
             }
             catch (Exception caught) { error = caught; }
+            Application.logMessageReceived -= OnLog;
+            if (loggedCount != 0) // first: a picture without the systems that threw may be wrong for that reason
+                error = new InvalidOperationException($"{loggedCount} exceptions while the cameras rendered, the first: {logged}", error);
             LiberaGpuDrawStages.Enabled = true;
             foreach (var effect in effects)
                 if (effect) Release(effect);
@@ -47,6 +55,12 @@ namespace LiberaFx.Unity.Editor
             if (error != null) Debug.LogError("GPU stages verification FAILED: " + error);
             else Debug.Log(report + "PASS: Unity GPU systems look the same with their stages shared");
             LiberaVerification.End(error == null ? 0 : 1);
+        }
+
+        static void OnLog(string text, string stack, LogType type)
+        {
+            if (type != LogType.Exception) return;
+            if (loggedCount++ == 0) logged = text + "\n" + stack;
         }
 
         static string Compare()
