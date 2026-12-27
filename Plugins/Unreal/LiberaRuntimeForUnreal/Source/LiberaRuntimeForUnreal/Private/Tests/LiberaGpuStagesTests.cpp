@@ -18,6 +18,7 @@
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
 #include "Render/LiberaRenderTargets.h"
+#include "RenderGraphBuilder.h"
 #include "RenderingThread.h"
 #include "ShaderCompiler.h"
 #include "TextureResource.h"
@@ -132,9 +133,11 @@ bool FLiberaGpuStagesTest::RunTest(const FString&)
                 for (auto* view : views)
                 {
                     view->CaptureScene();
-                    // How many writes are pending at once depends on whether the first view's are done when the second one takes its own.
-                    // The calm run counts them, so there they always are.
-                    if (calm) FlushRenderingCommands();
+                    // The calm run counts the writes, so there the ones of a view are back before anything takes the next ones. The render
+                    // graph that ran them holds them until the engine's delete task, on another thread, is done with it.
+                    if (!calm) continue;
+                    ENQUEUE_RENDER_COMMAND(LiberaTestWritesBack)([](FRHICommandListImmediate&) { FRDGBuilder::WaitForAsyncDeleteTask(); });
+                    FlushRenderingCommands();
                 }
                 LiberaTestFrame::End();
                 if (GShaderCompilingManager && GShaderCompilingManager->IsCompiling())
