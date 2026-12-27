@@ -183,6 +183,36 @@ void vertices()
     LIBERAFX_CHECK(readStrip(stripOf(mesh), 0, box, write) == StripError::None && box.maximum[1] == 0);
 }
 
+// An engine that draws without normals gets the same vertices without frames.
+void unframed()
+{
+    const LiberaSpriteVertex vertices[2] = {{1, 2, 3, 0, 0, 1, 1, 1, 1}, {1, 5, 3, 0, 1, 1, 1, 1, 1}};
+    auto strip = Strip{};
+    strip.vertices = vertices;
+    strip.counts.vertices = 2;
+    auto box = StripBox{};
+    auto seen = 0u;
+    LIBERAFX_CHECK(readStrip(strip, 0, box, [&](std::uint32_t, const StripVertex& vertex) {
+        seen += vertex.normal[2] == 1 && vertex.tangent[0] == 1 && vertex.tangent[1] == 0 && vertex.position[0] == 1 ? 1 : 0;
+    }) == StripError::None);
+    LIBERAFX_CHECK(seen == 2 && box.minimum[1] == 2 && box.maximum[1] == 5);
+}
+
+void valueRows()
+{
+    auto rows = ribbon_adapter::MaterialRows{};
+    LIBERAFX_CHECK(ribbon_adapter::valueRowTexels(rows) == 6);
+    rows.extraCount = 5;
+    rows.values.resize(2);
+    rows.values[1].standard[2] = 7;
+    for (auto index = 0; index < 10; ++index) rows.extra.push_back(static_cast<float>(index));
+    LIBERAFX_CHECK(ribbon_adapter::valueRowTexels(rows) == 8);
+    auto table = std::vector<float>(2 * 8 * 4, -1.0f);
+    ribbon_adapter::packValueRows(rows, table.data());
+    LIBERAFX_CHECK(table[24] == 0 && table[28] == 4 && table[29] == 0 && table[31] == 0);
+    LIBERAFX_CHECK(table[32 + 2] == 7 && table[32 + 24] == 5 && table[32 + 28] == 9 && table[32 + 31] == 0);
+}
+
 void inputs()
 {
     const std::uint8_t source[16] = {1};
@@ -219,6 +249,8 @@ int main()
     cameras();
     builds();
     vertices();
+    unframed();
+    valueRows();
     inputs();
     return 0;
 }

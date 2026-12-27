@@ -1,6 +1,7 @@
 #pragma once
 
-#include "liberafx/engine/Renderer/LbRibbonAdapter.h"
+#include "liberafx/engine/Renderer/LbRibbonHostUpdate.h"
+#include "liberafx/engine/Renderer/LbRibbonStrip.h"
 #include "LiberaFxGodotRenderServer.h"
 #include "LiberaFxGodotBounds.h"
 #include "LiberaFxGodotDrawOrder.h"
@@ -103,13 +104,21 @@ private:
     // #285 per-camera evaluation (camera-views.md) and #254 (LiberaFxGodotRibbonViews.cpp). beginViews: before the strip is
     // built, whether any camera draws it (else only its Trail history and topology run) and how many groups of cameras get
     // an instance of their own (1 = every camera shares it); updateViewVariants: after it, the further groups' instances.
-    auto beginViews(std::uint32_t mask) -> int;
+    auto beginViews(std::uint32_t mask) -> ribbon_adapter::StripGroups;
+    // The strip as Core finishes it (ribbon_adapter::readStrip); normals only for a material that reads them.
+    template <class Mesh> auto finishedStrip(const Mesh& mesh) const -> ribbon_adapter::Strip
+    {
+        auto strip = ribbon_adapter::stripOf(mesh);
+        if (!withNormals_) strip.normals = nullptr;
+        return strip;
+    }
+    auto stripArrays(const ribbon_adapter::Geometry::Mesh& data, std::uint32_t firstRow, godot::Array& arrays, godot::String& error) const -> bool;
     auto perCamera() const -> bool { return viewDependent_ != 0 && sortKey_.framebuffer; }
     // The camera in the scope's space (an orthographic camera faces strips along back, #124); false with error.
     auto ribbonCamera(const SpawnableHost& host, const godot::Transform3D& scopeTransform, godot::Camera3D* camera,
         ribbon_adapter::Camera& out, godot::String& error) const -> bool;
     auto updateViewVariants(godot::Node3D& scope, const SpawnableHost& host, const godot::Transform3D& scopeTransform,
-        int groups, godot::String& error) -> bool;
+        const ribbon_adapter::StripGroups& groups, godot::String& error) -> bool;
     void hideViewVariants(std::size_t keep);
     struct ViewVariant final {
         godot::Ref<godot::ArrayMesh> mesh; // null: it shows the ribbon's own (a group that differs only by LOD Fade)
@@ -128,7 +137,6 @@ private:
     void configureTopology(const SpawnableHost& host);
     bool topologyConfigured_ = false;
     std::unique_ptr<TopologyCompute> topologyCompute_;
-    std::uint32_t lastTopologyFallback_ = LIBERA_TOPOLOGY_FALLBACK_NONE;
     OwnedRenderingRid instance_;
     godot::Ref<godot::ArrayMesh> mesh_;
     // #223 the built-in ribbon material: unshaded, its texture times the exact (HDR) colour it reads from CUSTOM0.

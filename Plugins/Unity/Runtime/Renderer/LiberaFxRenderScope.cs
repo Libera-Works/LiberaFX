@@ -536,26 +536,9 @@ namespace LiberaFx.Unity
         private void ReadDrivenModelInputs(NativeInstance.NativeSpawnableHostBase host, LiberaGpuParticleRuntime gpu)
         {
             if (host == null) return;
+            var scope = NativeRibbonAdapter.Scope(rootScope, containerId, instanceId);
             for (var index = 0; index < gpu.DrivenModelInputCount; ++index)
-            {
-                var input = gpu.DrivenModelInput(index);
-                var result = rootScope ? host.ReadRootValue(input.sourceNodeBytes, out var value)
-                    : host.ReadChildValue(containerId, instanceId, input.sourceNodeBytes, out value);
-                if (result != NativeResult.Ok)
-                    throw new InvalidOperationException("A GPU model cannot read its material input's source value: " + result);
-                if (value.ComponentCount > 4 || input.sourceComponent + input.width > value.ComponentCount)
-                    throw new InvalidOperationException("GPU model material input selects lanes beyond its source value.");
-                var lanes = new[] { value.X, value.Y, value.Z, value.W };
-                var driven = Vector4.zero;
-                for (var lane = 0; lane < input.width; ++lane)
-                {
-                    var number = lanes[input.sourceComponent + lane];
-                    if (!double.IsFinite(number) || Math.Abs(number) > float.MaxValue)
-                        throw new InvalidOperationException("GPU model material input is not a finite float.");
-                    driven[lane] = (float)number;
-                }
-                gpu.SetDrivenModelInput(index, driven);
-            }
+                gpu.SetDrivenModelInput(index, NativeRibbonAdapter.ReadInput(host, ref scope, gpu.DrivenModelInput(index)));
         }
 
         private int fixedSteps;

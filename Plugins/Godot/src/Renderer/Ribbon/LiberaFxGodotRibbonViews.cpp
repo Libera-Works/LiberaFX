@@ -22,12 +22,11 @@ namespace liberafx::godot_adapter {
 //     builds the first camera's strip, Geometry::buildView each further one from the same points;
 //   - a ribbon whose material reads LOD Fade (quality-lod.md §8.2.9) has one per value its cameras see, while they differ:
 //     the same mesh, with each group's value on its instance.
-auto RibbonRenderer::beginViews(std::uint32_t mask) -> int
+auto RibbonRenderer::beginViews(std::uint32_t mask) -> ribbon_adapter::StripGroups
 {
     const auto key = static_cast<std::uint64_t>(instance_.get().get_id());
     buildsMesh_ = mask != 0;
-    geometry_.setBuildMesh(buildsMesh_);
-    if (!buildsMesh_) return 1;
+    if (!buildsMesh_) return {};
     if (perCamera())
     {
         const auto groups = lod_views::splitsByCamera(key, sortKey_.viewLayer);
@@ -40,45 +39,42 @@ auto RibbonRenderer::beginViews(std::uint32_t mask) -> int
             if (own != 0) godot::RenderingServer::get_singleton()->instance_set_layer_mask(instance_.get(), own);
             cameraSplit_ = groups > 1;
         }
-        return groups;
+        return ribbon_adapter::stripGroups(ribbon_adapter::StripBuild::Build, static_cast<std::uint32_t>(std::max(groups, 1)), false, 1);
     }
-    return materialFades_ && mask != draw_order::kLbUnmanagedMask ? lod_views::viewVariants(key) : 1;
+    const auto fades = materialFades_ && mask != draw_order::kLbUnmanagedMask;
+    return ribbon_adapter::stripGroups(ribbon_adapter::StripBuild::Build, 1, fades,
+        fades ? static_cast<std::uint32_t>(std::max(lod_views::viewVariants(key), 1)) : 1u);
 }
 
 auto RibbonRenderer::ribbonCamera(const SpawnableHost& host, const godot::Transform3D& scopeTransform, godot::Camera3D* camera,
     ribbon_adapter::Camera& out, godot::String& error) const -> bool
 {
-    auto hostLens = defaultHostProjection();
-    const auto facing = definition_.options.facing == 1;
-    const auto determinant = scopeTransform.basis.determinant();
-    const auto invertible = std::isfinite(determinant) && std::abs(determinant) >= 1e-12;
-    if (facing && !invertible)
+    // #144 stage 5: with a scope placed relative to the anchor, its origin in the world is the sum of both, in double.
+    const auto& placed = hasScopeRelative_ ? scopeRelative_ : scopeTransform;
+    auto view = ribbon_adapter::HostCamera{};
+    auto space = ribbon_adapter::HostSpace{};
+    for (auto lane = 0; lane < 3; ++lane)
     {
-        error = "Ribbon camera transform is singular.";
-        return false;
+        for (auto axis = 0; axis < 3; ++axis) space.axes[axis][lane] = placed.basis.get_column(axis)[lane];
+        space.origin[lane] = double(placed.origin[lane]) + (hasScopeRelative_ ? double(sortAnchor_[lane]) : 0.0);
     }
-    if (camera && invertible)
+    if (camera)
     {
-        // #144 stage 5: the scope's frame relative to the anchor; the camera is taken relative to the anchor too.
-        const auto inverse = hasScopeRelative_ ? scopeRelative_.affine_inverse() : scopeTransform.affine_inverse();
-        auto cameraTransform = camera->get_global_transform();
-        if (hasScopeRelative_) cameraTransform.origin -= sortAnchor_;
-        const auto localCamera = inverse.xform(cameraTransform.origin);
-        // Godot cameras look down -z: the camera's +z points toward the viewer.
-        const auto back = inverse.basis.xform(cameraTransform.basis.get_column(2)).normalized();
+        const auto transform = camera->get_global_transform();
+        const auto back = transform.basis.get_column(2); // Godot cameras look down -z
+        auto lens = std::array<double, 4>{};
+        hostProjection(camera, lens);
+        view.present = true;
         for (auto lane = 0; lane < 3; ++lane)
         {
-            out.position[lane] = static_cast<float>(localCamera[lane]);
-            if (back.length_squared() > 0.5f) out.back[lane] = static_cast<float>(back[lane]);
+            view.position[lane] = transform.origin[lane];
+            view.forward[lane] = -back[lane];
         }
+        std::copy(lens.begin(), lens.end(), view.projection);
     }
-    if (camera) hostProjection(camera, hostLens);
-    if (liberafx::renderProjectionFromHost(host.coordinateBasis(), hostLens.data(), out.projection) != Result::Ok)
-    {
-        error = "Ribbon camera projection is invalid.";
-        return false;
-    }
-    return true;
+    const auto result = ribbon_adapter::cameraFromHost(view, space, host.coordinateBasis(), definition_.options.facing == 1, out);
+    error = ribbon_adapter::cameraErrorText(result);
+    return result == ribbon_adapter::CameraError::None;
 }
 
 void RibbonRenderer::hideViewVariants(std::size_t keep)
@@ -88,70 +84,63 @@ void RibbonRenderer::hideViewVariants(std::size_t keep)
 
 // A strip as mesh arrays (these meshes are rebuilt every frame while the ribbon splits).
 // firstRow: where the strip's value rows start in the ribbon's table (#341).
-static auto stripArrays(const ribbon_adapter::Geometry::Mesh& data, const godot::Vector3& shift, std::uint32_t firstRow) -> godot::Array
+auto RibbonRenderer::stripArrays(const ribbon_adapter::Geometry::Mesh& data, std::uint32_t firstRow, godot::Array& arrays,
+    godot::String& error) const -> bool
 {
-    const auto vertexCount = static_cast<std::int64_t>(data.counts.vertices);
+    const auto strip = finishedStrip(data);
+    const auto count = static_cast<std::int64_t>(strip.counts.vertices);
     auto positions = godot::PackedVector3Array{};
     auto uvs = godot::PackedVector2Array{};
+    auto segments = godot::PackedVector2Array{};
     auto colors = godot::PackedColorArray{};
-    auto custom = godot::PackedFloat32Array{};
+    auto exact = godot::PackedFloat32Array{};
+    auto normals = godot::PackedFloat32Array{};
     auto indices = godot::PackedInt32Array{};
-    positions.resize(vertexCount);
-    uvs.resize(vertexCount);
-    colors.resize(vertexCount);
-    custom.resize(vertexCount * 4);
-    indices.resize(data.counts.indices);
+    positions.resize(count);
+    uvs.resize(count);
+    colors.resize(count);
+    exact.resize(count * 4);
+    if (valued()) segments.resize(count);
+    if (withNormals_) normals.resize(count * 3);
+    indices.resize(strip.counts.indices);
     auto* position = positions.ptrw();
     auto* uv = uvs.ptrw();
+    auto* segment = segments.ptrw();
     auto* color = colors.ptrw();
-    auto* exact = custom.ptrw();
-    for (auto vertex = std::int64_t{}; vertex < vertexCount; ++vertex)
+    auto* custom = exact.ptrw();
+    auto* normal = normals.ptrw();
+    auto box = ribbon_adapter::StripBox{};
+    const auto written = ribbon_adapter::readStrip(strip, firstRow, box, [&](std::uint32_t index, const ribbon_adapter::StripVertex& from) {
+        position[index] = godot::Vector3(from.position[0], from.position[1], from.position[2]) + sortShift_;
+        uv[index] = godot::Vector2(from.uv[0], from.uv[1]);
+        color[index] = godot::Color(from.color[0], from.color[1], from.color[2], from.color[3]);
+        std::copy_n(from.color, 4, custom + std::size_t{index} * 4);
+        if (valued()) segment[index] = godot::Vector2(from.segment[0], from.segment[1]);
+        if (withNormals_) std::copy_n(from.normal, 3, normal + std::size_t{index} * 3);
+    });
+    if (written != ribbon_adapter::StripError::None)
     {
-        const auto& v = data.vertices[static_cast<std::size_t>(vertex)];
-        position[vertex] = godot::Vector3(v.x, v.y, v.z) + shift;
-        uv[vertex] = godot::Vector2(v.u, v.v);
-        color[vertex] = godot::Color(v.r, v.g, v.b, v.a);
-        exact[vertex * 4] = v.r;
-        exact[vertex * 4 + 1] = v.g;
-        exact[vertex * 4 + 2] = v.b;
-        exact[vertex * 4 + 3] = v.a;
+        error = ribbon_adapter::stripErrorText(written);
+        return false;
     }
     auto* index = indices.ptrw();
-    for (auto i = std::uint32_t{}; i < data.counts.indices; ++i) index[i] = static_cast<std::int32_t>(data.indices[godotCorner(i)]);
-    auto arrays = godot::Array{};
+    for (auto i = std::uint32_t{}; i < strip.counts.indices; ++i) index[i] = static_cast<std::int32_t>(strip.indices[godotCorner(i)]);
     arrays.resize(godot::Mesh::ARRAY_MAX);
     arrays[godot::Mesh::ARRAY_VERTEX] = positions;
     arrays[godot::Mesh::ARRAY_TEX_UV] = uvs;
-    if (!data.normals.empty())
-    {
-        auto normals = godot::PackedFloat32Array{};
-        normals.resize(vertexCount * 3);
-        std::copy_n(data.normals.data(), vertexCount * 3, normals.ptrw());
-        arrays[godot::Mesh::ARRAY_CUSTOM1] = normals;
-    }
-    if (data.material.rows.size() >= data.counts.vertices * std::size_t{2} && !data.material.rows.empty())
-    {
-        auto segments = godot::PackedVector2Array{};
-        segments.resize(vertexCount);
-        auto* segment = segments.ptrw();
-        for (auto vertex = std::int64_t{}; vertex < vertexCount; ++vertex)
-        {
-            const auto* row = data.material.rows.data() + vertex * 2;
-            segment[vertex] = godot::Vector2(row[0] + static_cast<float>(firstRow), row[1]);
-        }
-        arrays[godot::Mesh::ARRAY_TEX_UV2] = segments;
-    }
+    if (valued()) arrays[godot::Mesh::ARRAY_TEX_UV2] = segments;
+    if (withNormals_) arrays[godot::Mesh::ARRAY_CUSTOM1] = normals;
     arrays[godot::Mesh::ARRAY_COLOR] = colors;
-    arrays[godot::Mesh::ARRAY_CUSTOM0] = custom;
+    arrays[godot::Mesh::ARRAY_CUSTOM0] = exact;
     arrays[godot::Mesh::ARRAY_INDEX] = indices;
-    return arrays;
+    return true;
 }
 
 auto RibbonRenderer::updateViewVariants(godot::Node3D& scope, const SpawnableHost& host,
-    const godot::Transform3D& scopeTransform, int groups, godot::String& error) -> bool
+    const godot::Transform3D& scopeTransform, const ribbon_adapter::StripGroups& groups, godot::String& error) -> bool
 {
     const auto key = static_cast<std::uint64_t>(instance_.get().get_id());
-    const auto wanted = static_cast<std::size_t>(groups > 1 ? groups - 1 : 0);
+    const auto wanted = std::size_t{groups.count - 1};
     hideViewVariants(wanted);
     if (materialFades_)
     {
@@ -171,7 +160,7 @@ auto RibbonRenderer::updateViewVariants(godot::Node3D& scope, const SpawnableHos
         if (viewVariants_.size() <= index)
         {
             auto variant = std::make_unique<ViewVariant>();
-            if (perCamera()) variant->mesh.instantiate();
+            if (groups.perView) variant->mesh.instantiate();
             variant->instance = OwnedRenderingRid(server->instance_create());
             if (!variant->instance.isValid()) {
                 error = "Godot could not create a Ribbon instance for a further camera.";
@@ -187,18 +176,20 @@ auto RibbonRenderer::updateViewVariants(godot::Node3D& scope, const SpawnableHos
         {
             auto* own = godot::Object::cast_to<godot::Camera3D>(godot::ObjectDB::get_instance(lod_views::variantCamera(key)));
             auto view = ribbon_adapter::Camera{};
+            auto arrays = godot::Array{};
             variant.mesh->clear_surfaces();
             if (!own || !ribbonCamera(host, scopeTransform, own, view, error) ||
-                geometry_.buildView(view, variant.data) != LIBERA_OK || variant.data.counts.indices == 0)
+                geometry_.buildView(view, variant.data) != LIBERA_OK || variant.data.counts.indices == 0 ||
+                !stripArrays(variant.data, valued() ? values_.add(variant.data.material) : 0u, arrays, error))
             {
                 error = godot::String();
                 variant.data.counts = {};
                 server->instance_set_visible(variant.instance.get(), false);
                 continue;
             }
-            variant.mesh->add_surface_from_arrays(godot::Mesh::PRIMITIVE_TRIANGLES, stripArrays(variant.data, sortShift_, valued() ? values_.add(variant.data.material) : 0u), {},
+            variant.mesh->add_surface_from_arrays(godot::Mesh::PRIMITIVE_TRIANGLES, arrays, {},
                 godot::Dictionary{},
-                ribbon_material::customFormat(!variant.data.normals.empty()));
+                ribbon_material::customFormat(withNormals_));
             variant.mesh->surface_set_material(0, material);
             variant.mesh->set_custom_aabb(mesh_->get_custom_aabb());
         }

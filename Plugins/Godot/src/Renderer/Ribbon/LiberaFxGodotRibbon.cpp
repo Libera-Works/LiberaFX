@@ -4,7 +4,6 @@
 #include "LiberaFxGodotLodFadeMaterial.h"
 #include "LiberaFxGodotWorld.h"
 #include "LiberaFxGodotCameraProjection.h"
-#include "liberafx/engine/Renderer/LbRibbonParticleValues.h"
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/shader.hpp>
 #include <godot_cpp/classes/thread.hpp>
@@ -233,33 +232,30 @@ auto RibbonRenderer::updateSurface(godot::AABB& bounds, godot::String& error) ->
         error = "Ribbon dynamic mesh surface is unavailable.";
         return false;
     }
-    const auto counts = geometry_.counts();
+    const auto strip = finishedStrip(geometry_);
+    const auto& counts = strip.counts;
     auto* vertexData = vertexBytes_.ptrw();
     auto* attributeData = attributeBytes_.ptrw();
     auto* indexData = indexBytes_.ptrw();
-    const auto& material = geometry_.materialRows();
-    const auto* segments = valued() && material.rows.size() >= std::size_t{counts.vertices} * 2 ? material.rows.data() : nullptr;
-    const auto* normals = withNormals_ && geometry_.surfaceNormals().size() >= std::size_t{counts.vertices} * 3 ? geometry_.surfaceNormals().data() : nullptr;
-    const auto packColor = [](float value) { return static_cast<std::uint8_t>(std::clamp(value, 0.0f, 1.0f) * 255.0f); };
-    auto minimum = godot::Vector3{}, maximum = godot::Vector3{};
-    for (auto index = 0u; index < counts.vertices; ++index) {
-        const auto& v = geometry_.vertices()[index];
-        const auto vertex = godot::Vector3(v.x, v.y, v.z) + sortShift_;
-        minimum = index == 0 ? vertex : minimum.min(vertex);
-        maximum = index == 0 ? vertex : maximum.max(vertex);
-        std::memcpy(vertexData + static_cast<std::size_t>(index) * vertexStride_ + vertexOffset_, &vertex, sizeof(vertex));
+    auto box = ribbon_adapter::StripBox{};
+    const auto written = ribbon_adapter::readStrip(strip, 0, box, [&](std::uint32_t index, const ribbon_adapter::StripVertex& from) {
+        const auto position = godot::Vector3(from.position[0], from.position[1], from.position[2]) + sortShift_;
+        std::memcpy(vertexData + static_cast<std::size_t>(index) * vertexStride_ + vertexOffset_, &position, sizeof(position));
         auto* attributes = attributeData + static_cast<std::size_t>(index) * attributeStride_;
-        const float uv[2] = {v.u, v.v}, exact[4] = {v.r, v.g, v.b, v.a};
-        std::memcpy(attributes + uvOffset_, uv, sizeof(uv));
-        if (segments) std::memcpy(attributes + segmentOffset_, segments + std::size_t{index} * 2, sizeof(uv));
-        else if (valued()) std::memset(attributes + segmentOffset_, 0, sizeof(uv));
-        for (auto lane = 0u; lane < 4u; ++lane) attributes[colorOffset_ + lane] = packColor(exact[lane]);
-        std::memcpy(attributes + customOffset_, exact, sizeof(exact));
-        if (normals) std::memcpy(attributes + normalOffset_, normals + std::size_t{index} * 3, 3 * sizeof(float));
+        std::memcpy(attributes + uvOffset_, from.uv, sizeof(from.uv));
+        if (valued()) std::memcpy(attributes + segmentOffset_, from.segment, sizeof(from.segment));
+        for (auto lane = 0u; lane < 4u; ++lane) attributes[colorOffset_ + lane] = static_cast<std::uint8_t>(from.clamped[lane] * 255.0f);
+        std::memcpy(attributes + customOffset_, from.color, sizeof(from.color));
+        if (withNormals_) std::memcpy(attributes + normalOffset_, from.normal, sizeof(from.normal));
+    });
+    if (written != ribbon_adapter::StripError::None) {
+        error = ribbon_adapter::stripErrorText(written);
+        return false;
     }
-    bounds = godot::AABB(minimum, maximum - minimum);
+    const auto minimum = godot::Vector3(box.minimum[0], box.minimum[1], box.minimum[2]) + sortShift_;
+    bounds = godot::AABB(minimum, godot::Vector3(box.maximum[0], box.maximum[1], box.maximum[2]) + sortShift_ - minimum);
     for (auto index = 0u; index < counts.indices; ++index) {
-        const auto meshIndex = geometry_.indices()[godotCorner(index)];
+        const auto meshIndex = strip.indices[godotCorner(index)];
         const auto compactIndex = static_cast<std::uint16_t>(meshIndex);
         auto* target = indexData + static_cast<std::size_t>(index) * indexStride_;
         if (indexStride_ == 2) std::memcpy(target, &compactIndex, sizeof(compactIndex));
@@ -365,8 +361,7 @@ void RibbonRenderer::synchronize(godot::Node3D& scope, bool enabled, bool exitin
 void RibbonRenderer::configureTopology(const SpawnableHost& host)
 {
     topologyConfigured_ = true;
-    if (!definition_.particles || host.topologyBackend() != TopologyBackend::ComputeOnly) return;
-    geometry_.setTopologyBackend(LIBERA_TOPOLOGY_BACKEND_COMPUTE_ONLY);
+    if (!ribbon_adapter::wantsTopologyCompute(host.topologyBackend(), definition_)) return;
     auto compute = std::make_unique<TopologyCompute>();
     if (!compute->available()) return; // Compatibility renderer: the CPU, reported as NoCompute
     auto* executor = compute.get();
@@ -438,80 +433,31 @@ auto RibbonRenderer::update(godot::Node3D& scope, SpawnableHost& host, const std
         if (const auto id = lod_views::variantCamera(static_cast<std::uint64_t>(instance_.get().get_id())))
             if (auto* own = godot::Object::cast_to<godot::Camera3D>(godot::ObjectDB::get_instance(id))) camera = own;
     }
-    // #422: a ribbon that faces the camera builds no strip while there is none. Its Trail history and topology go on.
-    if (definition_.options.facing == 1 && !camera)
-    {
-        buildsMesh_ = false;
-        geometry_.setBuildMesh(false);
-    }
-    const auto built = gate(cullBounds(), placed_, hasGeometry_, !buildsMesh_);
-    if (buildsMesh_ && !built) geometry_.setBuildMesh(false);
+    auto request = ribbon_adapter::StripRequest{!buildsMesh_, camera != nullptr, false};
+    buildsMesh_ = ribbon_adapter::stripBuild(definition_, request) != ribbon_adapter::StripBuild::Nothing;
+    request.unseen = !gate(cullBounds(), placed_, hasGeometry_, !buildsMesh_);
+    const auto build = ribbon_adapter::stripBuild(definition_, request);
+    geometry_.setBuildMesh(build == ribbon_adapter::StripBuild::Build);
     auto ribbonView = ribbon_adapter::Camera{};
     if (!ribbonCamera(host, scopeTransform, camera, ribbonView, error)) return false;
-    const auto read = [&host, container, instance](const ribbon_adapter::Id& source,
-        double* values, std::uint8_t& width) -> LiberaResult {
-        const auto result = container ? host.childValue(container, instance, source.data(), values, width)
-                                      : host.rootValue(source.data(), values, width);
-        if (result == Result::ArithmeticOverflow)
-        {
-            return LIBERA_ARITHMETIC_OVERFLOW;
-        }
-        return static_cast<LiberaResult>(result);
-    };
     auto readScope = SpawnableScope{};
     if (container) {
         readScope.kind = SpawnableScopeKind::Instance;
         std::memcpy(readScope.containerId, container, sizeof(readScope.containerId));
         readScope.instanceId = instance;
     }
-    // W3-2 / W4: live particles of the draw's CPU particle system, or what its Field captured.
-    const auto readParticles = definition_.particles
-        ? ribbon_adapter::ReadParticles([this, &host, &readScope](std::uint32_t first, LiberaCpuParticleSnapshot* output,
-              std::uint32_t capacity, std::uint32_t& written) -> LiberaResult {
-              static_assert(sizeof(LiberaCpuParticleSnapshot) == sizeof(CpuParticleSnapshot));
-              auto* snapshots = reinterpret_cast<CpuParticleSnapshot*>(output);
-              auto count = std::size_t{};
-              const auto result = definition_.field >= 0
-                  ? host.cpuFieldRead(readScope, static_cast<std::size_t>(definition_.field), first, snapshots, nullptr,
-                        capacity, count)
-                  : host.cpuParticleRead(readScope, definition_.source.data(), first, snapshots, nullptr, capacity, count);
-              written = static_cast<std::uint32_t>(count);
-              return static_cast<LiberaResult>(result);
-          })
-        : ribbon_adapter::ReadParticles{};
-    // #193: the links a Constraint broke in those particles or that Point Set; the ribbon tears there.
-    const auto readBrokenLinks = [this, &host, &readScope](std::vector<std::uint64_t>& pairs) -> LiberaResult {
-        return static_cast<LiberaResult>(host.cpuBrokenLinks(readScope, definition_.source.data(), definition_.field, definition_.tear, pairs));
-    };
-    // #479 Surface Edges: the edges of the Point Set that the topology's lines follow.
-    const auto readSurface = [this, &host, &readScope](std::shared_ptr<const point_set::SurfaceEdges>& edges) -> LiberaResult {
-        return static_cast<LiberaResult>(host.cpuSurfaceEdges(readScope, static_cast<std::size_t>(definition_.surface), edges));
-    };
-    const auto readValues = definition_.valueFloats() != 0 // the material's (#341) and the Render Graph's (#494)
-        ? ribbon_adapter::ReadParticleValues([this, &host, &readScope](std::uint32_t first, float* output, std::uint32_t capacity,
-              std::uint32_t& written) -> LiberaResult {
-              return static_cast<LiberaResult>(ribbon_adapter::readRibbonParticleValues(host, readScope, definition_, first, output, capacity, written));
-          })
-        : ribbon_adapter::ReadParticleValues{};
-    // #109: Scalability in the ribbon's Render Graph follows the player's quality_tier_override (High when not set).
-    geometry_.setQuality(host.hostQuality());
     if (!topologyConfigured_) configureTopology(host);
-    const auto result = geometry_.update(definition_, history, read, time, ribbonView, readParticles, readValues, readBrokenLinks,
-        readSurface);
+    const auto result = ribbon_adapter::updateFromHost(geometry_, definition_, history, host, readScope, host.hostQuality(), time, ribbonView);
     // #88: say once when a ComputeOnly topology runs on the CPU, and why.
-    if (const auto fallback = geometry_.topologyStatus().fallback; fallback != lastTopologyFallback_)
-    {
-        lastTopologyFallback_ = fallback;
-        if (fallback != LIBERA_TOPOLOGY_FALLBACK_NONE)
-            godot::UtilityFunctions::push_warning(godot::String("Libera Ribbon renderer: ComputeOnly topology runs on the CPU (") +
-                libera_topology_fallback_name(fallback) + ").");
-    }
+    if (const auto fallback = geometry_.takeFallback(); fallback != LIBERA_TOPOLOGY_FALLBACK_NONE)
+        godot::UtilityFunctions::push_warning(godot::String("Libera Ribbon renderer: ComputeOnly topology runs on the CPU (") +
+            libera_topology_fallback_name(fallback) + ").");
     if (result != LIBERA_OK)
     {
         error = godot::String("Ribbon native evaluation failed: ") + godot::String::num_int64(result);
         return false;
     }
-    if (buildsMesh_ && !built) return true; // unseen: the last strip stays, so that Godot and the gate find it again
+    if (build == ribbon_adapter::StripBuild::KeepLast) return true; // unseen: the last strip stays, so that Godot and the gate find it again
     const auto counts = geometry_.counts();
     if (definition_.particles && (counts.vertices > maxVertices_ || counts.indices > maxIndices_))
         reserve(std::max(counts.vertices, maxVertices_ * 2), std::max(counts.indices, maxIndices_ * 2));

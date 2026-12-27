@@ -17,8 +17,6 @@ namespace LiberaFx.Unity
         internal static extern NativeResult libera_ribbon_adapter_build_view(IntPtr adapter, uint slot, ref NativeRibbonCamera camera,
             out SpriteVertex* vertices, out uint* indices, out LiberaFxRibbonCounts counts);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_ribbon_adapter_set_build_mesh(IntPtr adapter, byte build);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_ribbon_adapter_build_pending(IntPtr adapter, ulong host, ref NativeAdapterScope scope,
             ref NativeRibbonCamera camera);
     }
@@ -48,7 +46,6 @@ namespace LiberaFx.Unity
             // (DrawnAnywhere): a ribbon with no strip submits nothing, so it would never be seen again.
             var builds = slot || LiberaFxLodViews.Builds(sort, parent);
             BuildsMesh = builds;
-            NativeInstance.Check(NativeRibbonViews.libera_ribbon_adapter_set_build_mesh(adapter, builds ? (byte)1 : (byte)0));
             if (!builds || slot || definition.description.viewDependent == 0) return 1;
             var views = LiberaFxLodViews.CameraGroups(sort, parent);
             if (views <= NativeRibbonViews.MaxFurtherViews + 1) return views;
@@ -57,6 +54,15 @@ namespace LiberaFx.Unity
                     " cameras draw a ribbon that depends on the camera; the further ones do not show it.", parent);
             notedViewLimit = true;
             return NativeRibbonViews.MaxFurtherViews + 1;
+        }
+
+        /// <summary>Core's rule for this update's strip, told to the adapter (#422: a ribbon that faces the camera has none without one).</summary>
+        private LiberaFxRibbonBuild Decide(Camera camera, bool unseen)
+        {
+            NativeInstance.Check(NativeRibbonAdapter.libera_ribbon_adapter_decide_strip(adapter, BuildsMesh ? (byte)0 : (byte)1,
+                camera ? (byte)1 : (byte)0, unseen ? (byte)1 : (byte)0, out var build));
+            BuildsMesh = build != LiberaFxRibbonBuild.Nothing;
+            return build;
         }
 
         /// <summary>The camera that view (an index below BeginViews' result) is built for.</summary>
@@ -97,19 +103,19 @@ namespace LiberaFx.Unity
                 var (target, shown) = furtherViews[view - 1];
                 var camera = RibbonCamera(ViewCamera(view, views), effectToWorld);
                 var built = NativeRibbonViews.libera_ribbon_adapter_build_view(adapter, (uint)(view - 1), ref camera,
-                    out var nativeVertices, out var nativeIndices, out var counts);
-                if (built != NativeResult.Ok || counts.vertices == 0 || counts.indices == 0)
+                    out _, out _, out _);
+                var count = built == NativeResult.Ok ? Fill(target, (uint)(view - 1)) : 0;
+                if (count == 0)
                 {
                     shown.enabled = false;
                     continue;
                 }
-                Fill(target, nativeVertices, nativeIndices, counts, (uint)(view - 1));
                 shown.layer = parent.gameObject.layer;
                 shown.SetMatrix(effectToWorld);
                 shown.effectToWorld = effectToWorld;
                 shown.viewGroup = view;
                 shown.enabled = true;
-                statistics?.GeometryUpload((int)counts.vertices);
+                statistics?.GeometryUpload(count);
             }
         }
 
@@ -180,19 +186,19 @@ namespace LiberaFx.Unity
             var effectToWorld = host.EffectToHostMatrix();
             var views = BeginViews();
             var viewCamera = ViewCamera(0, views);
-            if (!BuildsMesh || (definition.description.facing == 1 && !viewCamera)) return;
+            if (Decide(viewCamera, false) == LiberaFxRibbonBuild.Nothing) return;
             var from = RibbonCamera(viewCamera, effectToWorld);
             if (again)
             {
                 // The strip is there; this view gets it as a further camera does (libera_ribbon_adapter_build_view).
                 const uint slot = NativeRibbonViews.MaxFurtherViews - 1;
                 NativeInstance.Check(NativeRibbonViews.libera_ribbon_adapter_build_view(adapter, slot, ref from,
-                    out var nativeVertices, out var nativeIndices, out var counts));
-                Show(views, effectToWorld, nativeVertices, nativeIndices, counts, slot);
+                    out _, out _, out _));
+                Show(views, effectToWorld, slot);
             }
             else
             {
-                var scope = AdapterScope(root, container, instance);
+                var scope = NativeRibbonAdapter.Scope(root, container, instance);
                 NativeInstance.Check(NativeRibbonViews.libera_ribbon_adapter_build_pending(adapter, host.RuntimeHandle, ref scope, ref from));
                 Show(views, effectToWorld);
             }

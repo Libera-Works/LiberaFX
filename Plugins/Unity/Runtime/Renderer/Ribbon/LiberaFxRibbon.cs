@@ -44,6 +44,38 @@ namespace LiberaFx.Unity
         public fixed double projection[4];
     }
 
+    // LiberaRibbonHostCamera: the camera as Unity has it, and the ribbon's space in Unity's world.
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe struct NativeRibbonHostCamera
+    {
+        public uint structSize, present;
+        public fixed double axes[9];
+        public fixed double origin[3];
+        public fixed double position[3];
+        public fixed double forward[3];
+        public fixed double projection[4];
+    }
+
+    // LiberaRibbonStripInfo.
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct NativeRibbonStripInfo
+    {
+        public uint structSize, vertices, indices, valueRows, valueRowTexels;
+    }
+
+    // LiberaRibbonStripTarget: where Core writes a finished strip.
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe struct NativeRibbonStripTarget
+    {
+        internal const uint NoPart = 0xffffffffu; // LIBERA_RIBBON_NO_PART
+        public uint structSize, vertexStride;
+        public void* vertices;
+        public uint position, normal, tangent, color, uv, firstValueRow;
+        public float* segments;
+        public float* valueRows;
+        public uint* indices;
+    }
+
     internal static unsafe class NativeRibbonAdapter
     {
 #if UNITY_IOS && !UNITY_EDITOR
@@ -61,15 +93,54 @@ namespace LiberaFx.Unity
         internal static extern NativeResult libera_ribbon_adapter_update(IntPtr adapter, ulong host, ref NativeAdapterScope scope,
             double time, ref NativeRibbonCamera camera);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_ribbon_adapter_geometry(IntPtr adapter, out SpriteVertex* vertices,
-            out uint* indices, out LiberaFxRibbonCounts counts);
+        internal static extern NativeResult libera_ribbon_adapter_camera(IntPtr adapter, ref NativeRibbonHostCamera camera,
+            ref NativeRibbonCamera result);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_ribbon_adapter_decide_strip(IntPtr adapter, byte off, byte camera, byte unseen,
+            out LiberaFxRibbonBuild build);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_ribbon_adapter_strip_info(IntPtr adapter, uint slot, ref NativeRibbonStripInfo info);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_ribbon_adapter_write_strip(IntPtr adapter, uint slot, ref NativeRibbonStripTarget target,
+            float* box);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_render_input_read(ulong host, ref NativeAdapterScope scope, byte[] source,
+            uint component, uint width, double* values);
+
+        /// <summary>
+        /// The value of a renderer's wired input, or its default (Core's rule for every renderer); the lanes behind its width are 0.
+        /// </summary>
+        internal static Vector4 ReadInput(NativeInstance.NativeSpawnableHostBase host, ref NativeAdapterScope scope,
+            LiberaFxRenderInputPayload input)
+        {
+            var lanes = stackalloc double[4];
+            for (var lane = 0; lane < 4; ++lane)
+                lanes[lane] = lane < input.width && input.defaults != null && lane < input.defaults.Length ? input.defaults[lane] : 0;
+            var result = libera_render_input_read(host.RuntimeHandle, ref scope, input.sourceNodeBytes, (uint)input.sourceComponent,
+                (uint)input.width, lanes);
+            if (result != NativeResult.Ok) throw new InvalidOperationException("A material input's source value could not be read: " + result);
+            return new Vector4((float)lanes[0], (float)lanes[1], (float)lanes[2], (float)lanes[3]);
+        }
+
+        internal static NativeAdapterScope Scope(bool root, byte[] container, ulong instance)
+        {
+            var scope = new NativeAdapterScope { kind = root ? 0u : 1u, instance = root ? 0 : instance };
+            if (root) return scope;
+            if (container == null || container.Length != 16) throw new InvalidOperationException("The scope's container is invalid.");
+            for (var index = 0; index < 16; index++) scope.container[index] = container[index];
+            return scope;
+        }
 
         static NativeRibbonAdapter()
         {
-            if (sizeof(NativeAdapterScope) != 32 || sizeof(NativeRibbonCamera) != 64 || sizeof(SpriteVertex) != 36)
+            if (sizeof(NativeAdapterScope) != 32 || sizeof(NativeRibbonCamera) != 64 ||
+                sizeof(NativeRibbonHostCamera) != 184 || sizeof(NativeRibbonStripInfo) != 20 || sizeof(NativeRibbonStripTarget) != 64)
                 throw new InvalidOperationException("The ribbon adapter structs are not the C layout.");
         }
     }
+
+    /// <summary>What an update does with the strip (LIBERA_RIBBON_STRIP_*).</summary>
+    internal enum LiberaFxRibbonBuild : uint { Build, KeepLast, Nothing }
 
     /// <summary>Immutable definition produced before any GameObject is created.</summary>
     internal sealed class LiberaFxPreparedRibbon
@@ -156,7 +227,6 @@ namespace LiberaFx.Unity
         // #88: the host's topology backend, read on the first update; ComputeOnly runs on topologyCompute when it can.
         private bool topologyConfigured;
         private LiberaFxTopologyCompute topologyCompute;
-        private uint lastTopologyFallback;
         private Material ownedMaterial;
         // #341: the Procedural Material the strip's pixels run, and the particle values when it reads them.
         private readonly LiberaFxProceduralResource look;
@@ -281,10 +351,11 @@ namespace LiberaFx.Unity
             {
                 throw new InvalidOperationException("Invalid Ribbon renderer state or time.");
             }
+            var scope = NativeRibbonAdapter.Scope(root, container, instance);
             for (var index = 0; index < definition.materialInputs.Length; index++)
             {
                 var matInput = definition.materialInputs[index];
-                var matValue = ReadInput(host, root, container, instance, matInput);
+                var matValue = NativeRibbonAdapter.ReadInput(host, ref scope, matInput);
                 if (matInput.width == 1)
                 {
                     propertyState.SetFloat(materialParameterPropertyIds[index], matValue.x);
@@ -300,23 +371,16 @@ namespace LiberaFx.Unity
             var effectToWorld = host.EffectToHostMatrix();
             var views = BeginViews(); // #285 / #254
             var viewCamera = ViewCamera(0, views);
-            // #422: a ribbon that faces the camera builds no strip while there is none. Its Trail history and topology go on.
-            if (definition.description.facing == 1 && !viewCamera)
-            {
-                BuildsMesh = false;
-                NativeInstance.Check(NativeRibbonViews.libera_ribbon_adapter_set_build_mesh(adapter, 0));
-            }
+            Decide(viewCamera, false);
             // #487: no camera saw the last strip: the Trail history and the topology go on, the strip and its box stay as they are.
             var seen = TakeSeen();
             var unseen = false;
             if (!BuildsMesh) visibility?.MarkOff(visibilityKey, "cpuRibbon", NodeId);
             else if (visibility != null && !visibility.Build(visibilityKey, seen, skipUnseen, "cpuRibbon", NodeId))
             {
-                unseen = true;
-                NativeInstance.Check(NativeRibbonViews.libera_ribbon_adapter_set_build_mesh(adapter, 0));
+                unseen = Decide(viewCamera, true) == LiberaFxRibbonBuild.KeepLast;
             }
             var camera = RibbonCamera(viewCamera, effectToWorld);
-            var scope = AdapterScope(root, container, instance);
             if (!topologyConfigured) ConfigureTopology(host);
             var updated = NativeRibbonAdapter.libera_ribbon_adapter_update(adapter, host.RuntimeHandle, ref scope, time, ref camera);
             if (updated != NativeResult.Ok)
@@ -324,14 +388,10 @@ namespace LiberaFx.Unity
                 throw new InvalidOperationException("Ribbon geometry failed: " + updated);
             }
             // #88: say once when a ComputeOnly topology runs on the CPU, and why.
-            var status = TopologyStatus;
-            if (status.fallback != lastTopologyFallback)
-            {
-                lastTopologyFallback = status.fallback;
-                if (status.fallback != 0)
-                    Debug.LogWarning("LIBERA FX Ribbon renderer: ComputeOnly topology runs on the CPU (" +
-                        NativeTopologyCompute.FallbackName(status.fallback) + ").", parent);
-            }
+            NativeInstance.Check(NativeTopologyCompute.libera_ribbon_adapter_take_fallback(adapter, out var fallback));
+            if (fallback != 0)
+                Debug.LogWarning("LIBERA FX Ribbon renderer: ComputeOnly topology runs on the CPU (" +
+                    NativeTopologyCompute.FallbackName(fallback) + ").", parent);
             if (unseen)
             {
                 MoveUnseen(effectToWorld);
@@ -341,74 +401,47 @@ namespace LiberaFx.Unity
             Show(views, effectToWorld);
         }
 
-        private static NativeAdapterScope AdapterScope(bool root, byte[] container, ulong instance)
-        {
-            var scope = new NativeAdapterScope { kind = root ? 0u : 1u, instance = root ? 0 : instance };
-            if (root) return scope;
-            if (container == null || container.Length != 16) throw new InvalidOperationException("Ribbon scope container is invalid.");
-            for (var index = 0; index < 16; index++) scope.container[index] = container[index];
-            return scope;
-        }
-
-        /// <summary>The strip that the adapter has just built, for the cameras that draw it.</summary>
-        private void Show(int views, Matrix4x4 effectToWorld)
-        {
-            var read = NativeRibbonAdapter.libera_ribbon_adapter_geometry(adapter, out var nativeVertices, out var nativeIndices, out var counts);
-            if (read != NativeResult.Ok)
-            {
-                throw new InvalidOperationException("Ribbon geometry could not be read: " + read);
-            }
-            Show(views, effectToWorld, nativeVertices, nativeIndices, counts, NativeRibbonValues.OwnStrip);
-        }
-
-        private void Show(int views, Matrix4x4 effectToWorld, SpriteVertex* nativeVertices, uint* nativeIndices, LiberaFxRibbonCounts counts, uint strip)
+        /// <summary>The strip that the adapter has built in this slot, for the cameras that draw it.</summary>
+        private void Show(int views, Matrix4x4 effectToWorld, uint strip = NativeRibbonValues.OwnStrip)
         {
             values?.Begin();
-            if (counts.vertices == 0 || counts.indices == 0)
+            var count = Fill(mesh, strip);
+            if (count == 0)
             {
                 shownVertices = 0;
                 submission.enabled = false;
                 EndViews(1, effectToWorld);
                 return;
             }
-            Fill(mesh, nativeVertices, nativeIndices, counts, strip);
             submission.layer = parent.gameObject.layer;
             submission.SetMatrix(effectToWorld);
             submission.effectToWorld = effectToWorld;
             submission.enabled = true;
-            statistics?.GeometryUpload((int)counts.vertices);
+            statistics?.GeometryUpload(count);
             EndViews(views, effectToWorld);
             values?.Upload(propertyState);
         }
 
         /// <summary>
-        /// The camera in effect world: position, back (toward the viewer) and the effect-space projection (#124: an
-        /// orthographic projection faces every point along back).
+        /// The camera in effect world, by Core's rule (#124: an orthographic projection faces every point along back; #144 stage 5: the
+        /// position relative to O in double).
         /// </summary>
         private NativeRibbonCamera RibbonCamera(Camera viewCamera, Matrix4x4 effectToWorld)
         {
-            var determinant = effectToWorld.determinant;
-            var invertible = !float.IsNaN(determinant) && !float.IsInfinity(determinant) && Math.Abs(determinant) >= 1e-12f;
-            if (definition.description.facing == 1 && !invertible)
-                throw new InvalidOperationException("Ribbon camera transform is singular.");
-            var camera = new NativeRibbonCamera { structSize = (uint)sizeof(NativeRibbonCamera) };
-            camera.back[2] = 1;
-            if (viewCamera && invertible)
-            {
-                var inverse = effectToWorld.inverse;
-                // #144 stage 5: relative to O first (exact for nearby floats), then the basis.
-                var position = inverse.MultiplyVector(viewCamera.transform.position - (Vector3)effectToWorld.GetColumn(3));
-                var back = inverse.MultiplyVector(-viewCamera.transform.forward).normalized;
-                if (definition.description.facing == 1 && !(back.sqrMagnitude > 0.5f))
-                    throw new InvalidOperationException("Ribbon camera direction is invalid.");
-                for (var lane = 0; lane < 3; lane++)
-                {
-                    camera.position[lane] = Checked(position[lane]);
-                    if (back.sqrMagnitude > 0.5f) camera.back[lane] = back[lane];
-                }
-            }
+            var host = new NativeRibbonHostCamera { structSize = (uint)sizeof(NativeRibbonHostCamera), present = viewCamera ? 1u : 0u };
+            var (position, forward) = viewCamera ? (viewCamera.transform.position, viewCamera.transform.forward) : default;
             LiberaGpuParticleRuntime.RenderProjection(viewCamera, effectToWorld, projection);
-            for (var lane = 0; lane < 4; lane++) camera.projection[lane] = projection[lane];
+            for (var lane = 0; lane < 3; lane++)
+            {
+                for (var axis = 0; axis < 3; axis++) host.axes[axis * 3 + lane] = effectToWorld[lane, axis];
+                (host.origin[lane], host.position[lane], host.forward[lane]) = (effectToWorld[lane, 3], position[lane], forward[lane]);
+            }
+            for (var lane = 0; lane < 4; lane++) host.projection[lane] = projection[lane];
+            var camera = new NativeRibbonCamera { structSize = (uint)sizeof(NativeRibbonCamera) };
+            var result = NativeRibbonAdapter.libera_ribbon_adapter_camera(adapter, ref host, ref camera);
+            if (result != NativeResult.Ok)
+                throw new InvalidOperationException(result == NativeResult.InvalidArgument ? "Ribbon camera transform is singular."
+                    : "Ribbon camera is invalid.");
             return camera;
         }
 
@@ -431,27 +464,37 @@ namespace LiberaFx.Unity
         private const MeshUpdateFlags UploadFlags = MeshUpdateFlags.DontValidateIndices | MeshUpdateFlags.DontRecalculateBounds |
             MeshUpdateFlags.DontNotifyMeshUsers;
 
-        // #487: each vertex is converted once and each array handed over once.
-        private void Fill(Mesh target, SpriteVertex* nativeVertices, uint* nativeIndices, LiberaFxRibbonCounts counts, uint strip)
+        // #487: Core writes each vertex once, as the mesh stores it, and each array is handed over once. Returns the vertices; 0: no strip.
+        private int Fill(Mesh target, uint strip)
         {
-            var (vertexCount, indexCount) = ((int)counts.vertices, (int)counts.indices);
+            var info = new NativeRibbonStripInfo { structSize = (uint)sizeof(NativeRibbonStripInfo) };
+            NativeInstance.Check(NativeRibbonAdapter.libera_ribbon_adapter_strip_info(adapter, strip, ref info));
+            var (vertexCount, indexCount) = ((int)info.vertices, (int)info.indices);
+            if (vertexCount == 0 || indexCount == 0) return 0;
             if (vertices.Length < vertexCount) Array.Resize(ref vertices, Math.Max(vertexCount, vertices.Length * 2));
             if (indices.Length < indexCount) Array.Resize(ref indices, Math.Max(indexCount, indices.Length * 2));
-            // #501: Core's, as the other engines have them. Unity's own would show the pieces of a strip whose quads share no vertices.
-            NativeInstance.Check(NativeRibbonValues.libera_ribbon_adapter_surface_normals(adapter, strip, out var normals, out var normalCount));
-            if (normalCount != counts.vertices) throw new InvalidOperationException("Ribbon normals do not match the strip.");
-            fixed (StripVertex* to = vertices)
-                for (var index = 0; index < vertexCount; index++)
+            // #341: a ribbon of no particles has no rows: every value is 0.
+            var valued = values != null && info.valueRows != 0;
+            var firstRow = valued ? values.Add(info) : 0;
+            if (valued && segments.Length < vertexCount) Array.Resize(ref segments, Math.Max(vertexCount, segments.Length * 2));
+            var box = stackalloc float[6];
+            fixed (StripVertex* vertexData = vertices)
+            fixed (uint* indexData = indices)
+            fixed (Vector2* segmentData = segments)
+            fixed (Vector4* rowData = valued ? values.Rows : null)
+            {
+                var to = new NativeRibbonStripTarget
                 {
-                    ref readonly var v = ref nativeVertices[index];
-                    to[index].position = new Vector3(v.X, v.Y, v.Z);
-                    to[index].normal = normals[index];
-                    to[index].color = new Color(v.R, v.G, v.B, v.A);
-                    to[index].uv = new Vector2(v.U, v.V);
-                }
-            fixed (uint* to = indices) Buffer.MemoryCopy(nativeIndices, to, indices.LongLength * sizeof(uint), indexCount * (long)sizeof(uint));
+                    structSize = (uint)sizeof(NativeRibbonStripTarget), vertexStride = (uint)sizeof(StripVertex), vertices = vertexData,
+                    position = 0, normal = 12, color = 24, uv = 40, tangent = NativeRibbonStripTarget.NoPart, // StripVertex
+                    firstValueRow = (uint)firstRow, segments = valued ? (float*)segmentData : null,
+                    valueRows = valued ? (float*)(rowData + firstRow * (int)info.valueRowTexels) : null, indices = indexData
+                };
+                NativeInstance.Check(NativeRibbonAdapter.libera_ribbon_adapter_write_strip(adapter, strip, ref to, box));
+            }
             shownVertices = vertexCount;
-            var valued = values != null && ReadSegments(strip, counts);
+            var bounds = new Bounds();
+            bounds.SetMinMax(new Vector3(box[0], box[1], box[2]), new Vector3(box[3], box[4], box[5]));
             target.Clear();
             target.SetVertexBufferParams(vertexCount, valued ? ValueLayout : Layout);
             target.SetVertexBufferData(vertices, 0, 0, vertexCount, 0, UploadFlags);
@@ -459,30 +502,16 @@ namespace LiberaFx.Unity
             target.SetIndexBufferParams(indexCount, IndexFormat.UInt32);
             target.SetIndexBufferData(indices, 0, 0, indexCount, UploadFlags);
             target.subMeshCount = 1;
-            target.SetSubMesh(0, new SubMeshDescriptor(0, indexCount) { vertexCount = vertexCount }, UploadFlags);
-            target.RecalculateBounds();
-        }
-
-        // #341: the rows of the strip just built into the table, and where each of its vertices reads them.
-        private bool ReadSegments(uint strip, LiberaFxRibbonCounts counts)
-        {
-            var native = new NativeRibbonParticleValues { structSize = (uint)sizeof(NativeRibbonParticleValues) };
-            NativeInstance.Check(NativeRibbonValues.libera_ribbon_adapter_particle_values(adapter, strip, ref native));
-            if (native.rowCount == 0) return false; // a ribbon of no particles: every value is 0
-            if (native.vertexCount != counts.vertices) throw new InvalidOperationException("Ribbon particle values do not match the strip.");
-            var first = values.Add(native);
-            if (segments.Length < native.vertexCount) Array.Resize(ref segments, Math.Max((int)native.vertexCount, segments.Length * 2));
-            for (var index = 0; index < native.vertexCount; index++)
-                segments[index] = new Vector2(first + native.vertexRows[2 * index], native.vertexRows[2 * index + 1]);
-            return true;
+            target.SetSubMesh(0, new SubMeshDescriptor(0, indexCount) { vertexCount = vertexCount, bounds = bounds }, UploadFlags);
+            target.bounds = bounds;
+            return vertexCount;
         }
 
         private void ConfigureTopology(NativeInstance.NativeSpawnableHostBase host)
         {
             topologyConfigured = true;
-            if (NativeTopologyCompute.libera_spawnable_host_topology_backend(host.RuntimeHandle, out var backend) != NativeResult.Ok ||
-                backend != (uint)LiberaFxTopologyBackend.ComputeOnly)
-                return;
+            NativeInstance.Check(NativeTopologyCompute.libera_ribbon_adapter_wants_topology_compute(adapter, host.RuntimeHandle, out var wants));
+            if (wants == 0) return;
             topologyCompute = LiberaFxTopologyCompute.TryCreate();
             if (topologyCompute == null) return; // no compute shaders: the CPU, reported as NoCompute
             var executor = topologyCompute.Executor;
@@ -510,58 +539,6 @@ namespace LiberaFx.Unity
                 output.Add(uv.x); output.Add(uv.y);
                 output.Add(color.r); output.Add(color.g); output.Add(color.b); output.Add(color.a);
             }
-        }
-
-        private static Vector4 ReadInput(NativeInstance.NativeSpawnableHostBase host, bool root, byte[] container,
-            ulong instance, LiberaFxRenderInputPayload input)
-        {
-            if (string.IsNullOrEmpty(input.sourceNodeId))
-            {
-                var defaults = input.defaults;
-                return new Vector4(
-                    input.width > 0 ? Checked(defaults[0]) : 0,
-                    input.width > 1 ? Checked(defaults[1]) : 0,
-                    input.width > 2 ? Checked(defaults[2]) : 0,
-                    input.width > 3 ? Checked(defaults[3]) : 0);
-            }
-            var result = root ? host.ReadRootValue(input.sourceNodeBytes, out var value)
-                : host.ReadChildValue(container, instance, input.sourceNodeBytes, out value);
-            if (result != NativeResult.Ok || value.ComponentCount > 4 ||
-                input.sourceComponent + input.width > value.ComponentCount)
-            {
-                throw new InvalidOperationException("Ribbon source read failed: " + result);
-            }
-            return new Vector4(
-                input.width > 0 ? Checked(Component(value, input.sourceComponent)) : 0,
-                input.width > 1 ? Checked(Component(value, input.sourceComponent + 1)) : 0,
-                input.width > 2 ? Checked(Component(value, input.sourceComponent + 2)) : 0,
-                input.width > 3 ? Checked(Component(value, input.sourceComponent + 3)) : 0);
-        }
-
-        private static double Component(NativeValue value, int component)
-        {
-            if (component == 0)
-            {
-                return value.X;
-            }
-            if (component == 1)
-            {
-                return value.Y;
-            }
-            if (component == 2)
-            {
-                return value.Z;
-            }
-            return value.W;
-        }
-
-        private static float Checked(double value)
-        {
-            if (double.IsNaN(value) || double.IsInfinity(value) || Math.Abs(value) > float.MaxValue)
-            {
-                throw new InvalidOperationException("Ribbon value cannot be represented as a float.");
-            }
-            return (float)value;
         }
 
         public void Dispose()

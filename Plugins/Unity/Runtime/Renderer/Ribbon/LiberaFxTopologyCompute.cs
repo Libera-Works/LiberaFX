@@ -74,6 +74,10 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_ribbon_adapter_topology_status(IntPtr adapter, ref LiberaFxTopologyStatus status);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_ribbon_adapter_wants_topology_compute(IntPtr adapter, ulong host, out uint wants);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_ribbon_adapter_take_fallback(IntPtr adapter, out uint fallback);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_topology_backend(ulong host, out uint backend);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern IntPtr libera_topology_fallback_name(uint fallback);

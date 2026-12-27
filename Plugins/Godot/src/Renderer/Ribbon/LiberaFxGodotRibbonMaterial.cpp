@@ -16,7 +16,6 @@ std::array<godot::Ref<godot::Shader>, 16 * surface::kLbBlends> cpuShaders;
 
 constexpr auto tableWidth = 1024u;
 constexpr auto texelBytes = 16u;
-constexpr auto fixedTexels = static_cast<std::uint32_t>(sizeof(LiberaParticleMaterialValues) / texelBytes); // standard, colour, custom0-3
 
 // Before the pixel program: the rows, and the Custom floats past 16 (a CPU ribbon's) it reads through
 // LIBERA_PARTICLE_CUSTOM_READ. particle.index is the segment's first row, particle.view.w the place along the segment.
@@ -131,23 +130,13 @@ void releaseShaders()
 
 auto ValueTable::add(const ribbon_adapter::MaterialRows& rows) -> std::uint32_t
 {
-    stride_ = fixedTexels + (rows.extraCount + 3u) / 4u; // the same for every view
+    stride_ = ribbon_adapter::valueRowTexels(rows); // the same for every view
     const auto first = rows_;
-    const auto count = static_cast<std::uint32_t>(rows.values.size());
-    rows_ += count;
+    rows_ += static_cast<std::uint32_t>(rows.values.size());
     const auto lines = static_cast<std::int64_t>((std::uint64_t{rows_} * stride_ + tableWidth - 1u) / tableWidth);
     const auto lineBytes = static_cast<std::int64_t>(tableWidth * texelBytes);
     if (texels_.size() < lines * lineBytes) texels_.resize(std::max(lines * lineBytes, texels_.size() * 2));
-    auto* out = texels_.ptrw() + static_cast<std::size_t>(first) * stride_ * texelBytes;
-    const auto extraBytes = (stride_ - fixedTexels) * texelBytes;
-    for (auto row = 0u; row < count; ++row, out += stride_ * texelBytes)
-    {
-        std::memcpy(out, &rows.values[row], sizeof(LiberaParticleMaterialValues));
-        if (extraBytes == 0) continue;
-        std::memset(out + sizeof(LiberaParticleMaterialValues), 0, extraBytes);
-        std::memcpy(out + sizeof(LiberaParticleMaterialValues), rows.extra.data() + static_cast<std::size_t>(row) * rows.extraCount,
-            rows.extraCount * sizeof(float));
-    }
+    ribbon_adapter::packValueRows(rows, reinterpret_cast<float*>(texels_.ptrw() + static_cast<std::size_t>(first) * stride_ * texelBytes));
     return first;
 }
 

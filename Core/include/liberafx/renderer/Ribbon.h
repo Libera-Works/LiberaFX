@@ -496,6 +496,74 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_set_su
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_surface_normals(
     LiberaRibbonAdapterHandle adapter, uint32_t slot, const float** outNormals, uint32_t* outVertexCount);
 
+/* #574 (docs/design/shared-plugin-code.md 2.8): the rest of the way to the engine's buffers, one rule for every engine.
+   A frame: decide_strip, camera, update, strip_info, write_strip; for each further view build_view, strip_info, write_strip. */
+
+/* The camera a strip is drawn for, as the engine has it, and where the ribbon's space stands in the engine's world. */
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaRibbonHostCamera {
+    uint32_t structSize;
+    uint32_t present;         /* 0: there is no camera, position, forward and projection are not read */
+    double axes[9];           /* the ribbon's X, Y and Z axis in the engine's world, with their scale */
+    double origin[3];         /* it is subtracted from the camera's position in double, so both may be far from zero */
+    double position[3];
+    double forward[3];        /* the direction the camera looks along */
+    double projection[4];     /* effect space, as in LiberaRibbonCamera */
+} LiberaRibbonHostCamera;
+/* INVALID_ARGUMENT: the ribbon faces the camera and its space has no volume. NON_FINITE: the camera or its projection. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_camera(LiberaRibbonAdapterHandle adapter,
+    const LiberaRibbonHostCamera* camera, LiberaRibbonCamera* outCamera);
+
+/* What the next update does with the strip; the Trail history and the topology go on in every case. off: no view draws the ribbon.
+   camera: there is one. unseen: no view saw the last strip. Takes the place of set_build_mesh. */
+#define LIBERA_RIBBON_STRIP_BUILD 0u     /* a new strip */
+#define LIBERA_RIBBON_STRIP_KEEP_LAST 1u /* the engine leaves the last strip and its box, so that a view can find them again */
+#define LIBERA_RIBBON_STRIP_NOTHING 2u   /* nothing is drawn */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_decide_strip(LiberaRibbonAdapterHandle adapter,
+    uint8_t off, uint8_t camera, uint8_t unseen, uint32_t* outBuild);
+
+/* slot: LIBERA_RIBBON_OWN_STRIP or that of build_view. */
+typedef struct LiberaRibbonStripInfo {
+    uint32_t structSize;
+    uint32_t vertices, indices;
+    uint32_t valueRows;       /* 0: the strip has no particle values (set_particle_values) */
+    uint32_t valueRowTexels;  /* float4 of a row, the same for every slot */
+} LiberaRibbonStripInfo;
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_strip_info(LiberaRibbonAdapterHandle adapter,
+    uint32_t slot, LiberaRibbonStripInfo* outInfo);
+
+/* Where a strip goes. An offset is in bytes from the start of a vertex; LIBERA_RIBBON_NO_PART: the vertices do not have it. */
+#define LIBERA_RIBBON_NO_PART 0xFFFFFFFFu
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaRibbonStripTarget {
+    uint32_t structSize;
+    uint32_t vertexStride;    /* bytes */
+    void* vertices;
+    uint32_t position;        /* float3 */
+    uint32_t normal, tangent; /* float3 of length 1, set_surface_normals 1; tangent = normal x (left to right) */
+    uint32_t color;           /* float4, may be brighter than 1 */
+    uint32_t uv;              /* float2 */
+    uint32_t firstValueRow;   /* where the strip's value rows start in the engine's table */
+    float* segments;          /* two floats a vertex, the row in the table and the place along the segment; may be NULL */
+    float* valueRows;         /* info.valueRows * info.valueRowTexels float4: the standard values, the colour, Custom; may be NULL */
+    uint32_t* indices;        /* may be NULL */
+} LiberaRibbonStripTarget;
+/* outBox: the smallest and the largest position (six floats). INVALID_BINARY: normals are wanted and the strip was built without them.
+   NON_FINITE: a colour. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_write_strip(LiberaRibbonAdapterHandle adapter,
+    uint32_t slot, const LiberaRibbonStripTarget* target, float* outBox);
+
+/* Whether the ribbon's topology runs on the engine's compute executor in this host: 1 or 0. Then set_topology_compute before the first update. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_wants_topology_compute(
+    LiberaRibbonAdapterHandle adapter, LiberaSpawnableHostHandle host, uint32_t* outWants);
+/* Why a compute-only topology now runs on the CPU, once for each new reason; else LIBERA_TOPOLOGY_FALLBACK_NONE. For the engine's log. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_take_fallback(LiberaRibbonAdapterHandle adapter,
+    uint32_t* outFallback);
+
+/* The value of a wired input of a renderer, of any kind: width lanes from the source's lane `component`. outValues holds the defaults
+   before; the lanes behind width stay. source: 16 bytes, or NULL: only checks the defaults. NON_FINITE: a float cannot hold a lane.
+   INVALID_BINARY: the source is too narrow. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_input_read(LiberaSpawnableHostHandle host,
+    const LiberaAdapterScope* scope, const uint8_t* source, uint32_t component, uint32_t width, double* outValues);
+
 /* #88 Topology backend (docs/design/topology-backend.md). A particle (or Field) topology follows the host's
    LiberaSpawnableHostOptions::topologyBackend. With ComputeOnly the adapter runs the topology through the engine's
    executor (set it once after create; NULL removes it). Without an executor, or when compute cannot give the same

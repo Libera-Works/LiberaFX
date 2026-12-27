@@ -4,6 +4,7 @@
 #include "LbInteropDrawDescriptionInternal.h"
 #include "liberafx/LiberaFX.h"
 #include "liberafx/engine/Renderer/LbRibbonHostUpdate.h"
+#include "liberafx/engine/Renderer/LbRibbonStrip.h"
 
 #include <algorithm>
 #include <array>
@@ -83,6 +84,13 @@ auto procedural(LiberaRenderDescriptionHandle description, uint32_t index) -> co
 {
     return description && index < description->description.procedural.size()
         ? &description->description.procedural[index] : nullptr;
+}
+
+// The strip of the last update, or that of a further view.
+auto stripIn(const LiberaRibbonAdapter& adapter, std::uint32_t slot) -> liberafx::ribbon_adapter::Strip
+{
+    return slot == LIBERA_RIBBON_OWN_STRIP ? liberafx::ribbon_adapter::stripOf(adapter.geometry)
+        : liberafx::ribbon_adapter::stripOf(adapter.views[slot]);
 }
 
 } // namespace interop_adapters_c_detail
@@ -235,6 +243,140 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_surface_normals(LiberaRib
     *outNormals = normals.empty() ? nullptr : normals.data();
     *outVertexCount = normals.empty() ? 0u : count;
     return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_camera(LiberaRibbonAdapterHandle adapter, const LiberaRibbonHostCamera* camera,
+    LiberaRibbonCamera* outCamera)
+{
+    if (!adapter) return LIBERA_INVALID_HANDLE;
+    if (!camera || camera->structSize < sizeof(LiberaRibbonHostCamera) || !outCamera || outCamera->structSize < sizeof(LiberaRibbonCamera))
+        return LIBERA_INVALID_ARGUMENT;
+    auto host = liberafx::ribbon_adapter::HostCamera{};
+    auto space = liberafx::ribbon_adapter::HostSpace{};
+    host.present = camera->present != 0;
+    std::copy_n(camera->position, 3, host.position);
+    std::copy_n(camera->forward, 3, host.forward);
+    std::copy_n(camera->projection, 4, host.projection);
+    std::copy_n(camera->axes, 9, &space.axes[0][0]);
+    std::copy_n(camera->origin, 3, space.origin);
+    auto view = liberafx::ribbon_adapter::Camera{};
+    // The projection is in effect space already: a basis of one unit a metre leaves it.
+    const auto error = liberafx::ribbon_adapter::cameraFromHost(host, space, liberafx::CoordinateBasis{},
+        adapter->definition.options.facing == 1, view);
+    if (error != liberafx::ribbon_adapter::CameraError::None)
+        return error == liberafx::ribbon_adapter::CameraError::Singular ? LIBERA_INVALID_ARGUMENT : LIBERA_NON_FINITE;
+    std::copy_n(view.position, 3, outCamera->position);
+    std::copy_n(view.back, 3, outCamera->back);
+    std::copy_n(view.projection, 4, outCamera->projection);
+    return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_decide_strip(LiberaRibbonAdapterHandle adapter, uint8_t off, uint8_t camera,
+    uint8_t unseen, uint32_t* outBuild)
+{
+    using Build = liberafx::ribbon_adapter::StripBuild;
+    static_assert(static_cast<std::uint32_t>(Build::Build) == LIBERA_RIBBON_STRIP_BUILD &&
+        static_cast<std::uint32_t>(Build::KeepLast) == LIBERA_RIBBON_STRIP_KEEP_LAST &&
+        static_cast<std::uint32_t>(Build::Nothing) == LIBERA_RIBBON_STRIP_NOTHING);
+    if (!adapter) return LIBERA_INVALID_HANDLE;
+    if (adapter->owner != std::this_thread::get_id()) return LIBERA_BUSY;
+    if (!outBuild) return LIBERA_INVALID_ARGUMENT;
+    const auto build = liberafx::ribbon_adapter::stripBuild(adapter->definition, {off != 0, camera != 0, unseen != 0});
+    adapter->geometry.setBuildMesh(build == Build::Build);
+    *outBuild = static_cast<std::uint32_t>(build);
+    return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_strip_info(LiberaRibbonAdapterHandle adapter, uint32_t slot,
+    LiberaRibbonStripInfo* outInfo)
+{
+    if (!adapter) return LIBERA_INVALID_HANDLE;
+    if (!outInfo || outInfo->structSize < sizeof(LiberaRibbonStripInfo) || (slot != LIBERA_RIBBON_OWN_STRIP && slot >= adapter->views.size()))
+        return LIBERA_INVALID_ARGUMENT;
+    const auto strip = stripIn(*adapter, slot);
+    outInfo->vertices = strip.counts.vertices;
+    outInfo->indices = strip.counts.indices;
+    outInfo->valueRows = static_cast<std::uint32_t>(strip.material->values.size());
+    outInfo->valueRowTexels = liberafx::ribbon_adapter::valueRowTexels(*strip.material);
+    return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_write_strip(LiberaRibbonAdapterHandle adapter, uint32_t slot,
+    const LiberaRibbonStripTarget* target, float* outBox)
+{
+    if (!adapter) return LIBERA_INVALID_HANDLE;
+    if (!target || target->structSize < sizeof(LiberaRibbonStripTarget) || !outBox ||
+        (slot != LIBERA_RIBBON_OWN_STRIP && slot >= adapter->views.size()))
+        return LIBERA_INVALID_ARGUMENT;
+    auto strip = stripIn(*adapter, slot);
+    if (strip.counts.vertices != 0 && !target->vertices) return LIBERA_INVALID_ARGUMENT;
+    const auto fits = [target](std::uint32_t offset, std::size_t size) {
+        return offset == LIBERA_RIBBON_NO_PART || offset + size <= target->vertexStride;
+    };
+    if (!fits(target->position, 12) || !fits(target->normal, 12) || !fits(target->tangent, 12) || !fits(target->color, 16) || !fits(target->uv, 8))
+        return LIBERA_INVALID_ARGUMENT;
+    if (target->normal == LIBERA_RIBBON_NO_PART && target->tangent == LIBERA_RIBBON_NO_PART) strip.normals = nullptr;
+    const auto put = [](std::uint8_t* vertex, std::uint32_t offset, const auto& values) {
+        if (offset != LIBERA_RIBBON_NO_PART) std::memcpy(vertex + offset, values, sizeof(values));
+    };
+    auto box = liberafx::ribbon_adapter::StripBox{};
+    const auto error = liberafx::ribbon_adapter::readStrip(strip, target->firstValueRow, box,
+        [target, &put](std::uint32_t index, const liberafx::ribbon_adapter::StripVertex& from) {
+            auto* vertex = static_cast<std::uint8_t*>(target->vertices) + std::size_t{index} * target->vertexStride;
+            put(vertex, target->position, from.position);
+            put(vertex, target->normal, from.normal);
+            put(vertex, target->tangent, from.tangent);
+            put(vertex, target->color, from.color);
+            put(vertex, target->uv, from.uv);
+            if (target->segments) std::copy_n(from.segment, 2, target->segments + std::size_t{index} * 2);
+        });
+    if (error != liberafx::ribbon_adapter::StripError::None)
+        return error == liberafx::ribbon_adapter::StripError::Normals ? LIBERA_INVALID_BINARY : LIBERA_NON_FINITE;
+    if (target->valueRows) liberafx::ribbon_adapter::packValueRows(*strip.material, target->valueRows);
+    if (target->indices) std::copy_n(strip.indices, strip.counts.indices, target->indices);
+    std::copy_n(box.minimum, 3, outBox);
+    std::copy_n(box.maximum, 3, outBox + 3);
+    return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_wants_topology_compute(LiberaRibbonAdapterHandle adapter,
+    LiberaSpawnableHostHandle host, uint32_t* outWants)
+{
+    if (!adapter) return LIBERA_INVALID_HANDLE;
+    if (!outWants) return LIBERA_INVALID_ARGUMENT;
+    *outWants = 0;
+    return guardedSpawnable(host, [&]() -> LiberaResult {
+        *outWants = liberafx::ribbon_adapter::wantsTopologyCompute(findSpawnableHost(host)->topologyBackend(), adapter->definition) ? 1u : 0u;
+        return LIBERA_OK;
+    });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_take_fallback(LiberaRibbonAdapterHandle adapter, uint32_t* outFallback)
+{
+    if (!adapter) return LIBERA_INVALID_HANDLE;
+    if (adapter->owner != std::this_thread::get_id()) return LIBERA_BUSY;
+    if (!outFallback) return LIBERA_INVALID_ARGUMENT;
+    *outFallback = adapter->geometry.takeFallback();
+    return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_render_input_read(LiberaSpawnableHostHandle host, const LiberaAdapterScope* scope, const uint8_t* source,
+    uint32_t component, uint32_t width, double* outValues)
+{
+    auto readFrom = liberafx::SpawnableScope{};
+    if (!outValues || !readScope(scope, readFrom)) return LIBERA_INVALID_ARGUMENT;
+    return guardedSpawnable(host, [&]() -> LiberaResult {
+        const auto& native = *findSpawnableHost(host);
+        auto values = std::array<double, 4>{};
+        std::copy_n(outValues, 4, values.begin());
+        const auto result = liberafx::ribbon_adapter::readInputValue(source, component, width,
+            [&](const std::uint8_t* node, double* lanes, std::uint8_t& given) {
+                return liberafx::ribbon_adapter::hostResult(readFrom.kind == liberafx::SpawnableScopeKind::Instance
+                    ? native.childValue(readFrom.containerId, readFrom.instanceId, node, lanes, given) : native.rootValue(node, lanes, given));
+            }, values);
+        if (result == LIBERA_OK) std::copy(values.begin(), values.end(), outValues);
+        return result;
+    });
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_set_topology_compute(LiberaRibbonAdapterHandle adapter,

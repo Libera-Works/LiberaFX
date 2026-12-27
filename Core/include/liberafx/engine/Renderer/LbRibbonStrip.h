@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 
 namespace liberafx::ribbon_adapter {
 
@@ -133,7 +134,7 @@ struct Strip {
     const LiberaSpriteVertex* vertices = nullptr;
     const std::uint32_t* indices = nullptr;
     LiberaRibbonCounts counts{};
-    const std::vector<float>* normals = nullptr;
+    const std::vector<float>* normals = nullptr; // none: the engine wants no frames, and every normal is 0, 0, 1, every tangent 1, 0, 0
     const MaterialRows* material = nullptr;
 };
 inline auto stripOf(const Geometry& geometry) -> Strip
@@ -188,21 +189,43 @@ inline auto stripErrorText(StripError error) noexcept -> const char*
         : error == StripError::Colors ? "Ribbon vertex colors must be finite." : "";
 }
 
+// The value rows of a strip (#341) as the shaders read them: float4 texels, the LiberaParticleMaterialValues and then the further Custom
+// floats, filled up with 0. The rows of all views' strips stand one after the other in one table; the stride is the same for all.
+inline auto valueRowTexels(const MaterialRows& rows) noexcept -> std::uint32_t
+{
+    return static_cast<std::uint32_t>(sizeof(LiberaParticleMaterialValues) / (4 * sizeof(float))) + (rows.extraCount + 3) / 4;
+}
+
+// out has room for rows.values.size() * valueRowTexels(rows) texels.
+inline void packValueRows(const MaterialRows& rows, float* out) noexcept
+{
+    constexpr auto fixedFloats = sizeof(LiberaParticleMaterialValues) / sizeof(float);
+    const auto stride = std::size_t{valueRowTexels(rows)} * 4;
+    for (auto row = std::size_t{}; row < rows.values.size(); ++row, out += stride)
+    {
+        std::memcpy(out, &rows.values[row], sizeof(LiberaParticleMaterialValues));
+        std::copy_n(rows.extra.data() + row * rows.extraCount, rows.extraCount, out + fixedFloats);
+        std::fill(out + fixedFloats + rows.extraCount, out + stride, 0.0f);
+    }
+}
+
 // Gives write(index, StripVertex) every vertex in order, and the box of them all (zero for an empty strip). firstRow: where the
-// strip's value rows start in the engine's table. Needs the surface normals (Geometry::setSurfaceNormals). Allocates nothing.
+// strip's value rows start in the engine's table. For frames the geometry needs its surface normals (Geometry::setSurfaceNormals).
+// Allocates nothing.
 template <class Write>
 auto readStrip(const Strip& strip, std::uint32_t firstRow, StripBox& box, Write&& write) -> StripError
 {
     box = {};
     const auto count = strip.counts.vertices;
-    if (count % 2 != 0 || (count && (!strip.normals || strip.normals->size() < std::size_t{count} * 3))) return StripError::Normals;
+    if (count % 2 != 0 || (count && strip.normals && strip.normals->size() < std::size_t{count} * 3)) return StripError::Normals;
     const auto* segments = strip.material && !strip.material->rows.empty() && strip.material->rows.size() >= std::size_t{count} * 2
         ? strip.material->rows.data() : nullptr;
     auto out = StripVertex{};
+    out.normal[2] = out.tangent[0] = 1;
     for (auto index = 0u; index < count; ++index)
     {
         const auto& vertex = strip.vertices[index];
-        if (index % 2 == 0)
+        if (strip.normals && index % 2 == 0)
             ribbon_strip_detail::frame(strip.normals->data() + std::size_t{index} * 3, vertex, strip.vertices[index + 1], out);
         const float position[3] = {vertex.x, vertex.y, vertex.z}, color[4] = {vertex.r, vertex.g, vertex.b, vertex.a};
         for (auto lane = 0; lane < 3; ++lane)

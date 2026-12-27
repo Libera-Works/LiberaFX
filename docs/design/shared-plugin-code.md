@@ -240,8 +240,8 @@ Gone, from the plugins and from Core (decided 2026-12-26; step 2 of §4 is done)
 | Fake lights; the passes stay as they are until step 6 of §4 | #150 |
 | Fluids: constants of the draw, read-back of the coarse grid; the order of the frame waits for the trial | #574 |
 | Boxes and culling | #571 |
-| Strips of CPU ribbons: §2.8. Core and Unreal first; Unity and Godot still do the same steps in their own code | #574 |
-| Value of a wired material input (`ribbon_adapter::readInputValue`): CPU ribbons, models and metaballs of Unreal | #574 |
+| Strips of CPU ribbons: §2.8, all three plugins | #574 |
+| Value of a wired material input (`ribbon_adapter::readInputValue`): CPU ribbons, models and metaballs of Unreal; in Unity (`libera_render_input_read`) ribbons, CPU and GPU models; in Godot ribbons | #574 |
 | Vertices of a Procedural Model for the engine: axes, units, pivot, winding, tangent sign, box. Unreal first; Godot and Unity still do the same steps in their own code | #394 |
 
 ### 2.8 Strips of CPU ribbons
@@ -256,11 +256,15 @@ Core made the points, the topology and the strips before. What the three plugins
 | Everything that an update reads: values, particles, their values, broken links, surface edges | `updateFromHost`, also behind `libera_ribbon_adapter_update` | the host, the scope and the quality |
 | Whether the topology runs on compute; the one message when it does not | `wantsTopologyCompute`, `Geometry::takeFallback` | the executor, its log |
 | Vertices: frame, exact and clamped colour, row of the values, box | `readStrip` | its vertex format |
+| Value rows of the particles as float4 | `valueRowTexels`, `packValueRows` | its buffer or texture |
 
 Two rules hold for every engine: a ribbon that faces the camera draws nothing while there is no camera, also when it was out of view before; and without a camera its Render Graph reads a camera at zero that looks along -Z.
 Unreal read the direction -X of the host there until #574.
 
-*Stays:* mesh or primitive, materials and textures, finding the cameras, upload. Unreal keeps its two textures of value rows, which it shares with sprites. One table of rows for Unity and Godot comes with their part.
+Unity asks through the C interface: `libera_ribbon_adapter_camera`, `_decide_strip`, `_strip_info`, `_write_strip` (straight into the vertices of the mesh, by stride and offsets), `_wants_topology_compute` and `_take_fallback`. An own engine in C can use the same functions.
+A strip without surface normals has the normal 0, 0, 1 and no frame is computed: Godot asks for normals only when the material reads them.
+
+*Stays:* mesh or primitive, materials and textures, finding the cameras, upload. Unreal keeps its two textures of value rows, which it shares with sprites. Unity (buffer) and Godot (texture) keep the memory of their table of rows.
 
 ### 2.9 The rows of an instance, and the box of a decal
 

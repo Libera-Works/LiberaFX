@@ -285,21 +285,12 @@ namespace LiberaFx.Unity
         private void ReadDrivenInputs(NativeInstance.NativeSpawnableHostBase host, byte[] containerId, ulong instanceId)
         {
             if (drivenInputs.Length != model.inputs.Length) drivenInputs = new Vector4[model.inputs.Length];
+            var scope = NativeRibbonAdapter.Scope(containerId == null, containerId, instanceId);
             for (var input = 0; input < model.inputs.Length; ++input)
             {
                 var item = model.inputs[input];
                 if (item.materialParameter == null || item.sourceNodeBytes == null) continue;
-                var result = containerId == null
-                    ? host.ReadRootValue(item.sourceNodeBytes, out var value)
-                    : host.ReadChildValue(containerId, instanceId, item.sourceNodeBytes, out value);
-                if (result != NativeResult.Ok)
-                    throw new InvalidOperationException("A CPU model cannot read its material input's source value: " + result);
-                if (value.ComponentCount > 4 || item.sourceComponent + item.width > value.ComponentCount)
-                    throw new InvalidOperationException("CPU model material input selects lanes beyond its source value.");
-                var lanes = new[] { value.X, value.Y, value.Z, value.W };
-                var driven = Vector4.zero;
-                for (var lane = 0; lane < item.width; ++lane) driven[lane] = ToFloat(lanes[item.sourceComponent + lane]);
-                drivenInputs[input] = driven;
+                drivenInputs[input] = NativeRibbonAdapter.ReadInput(host, ref scope, item);
             }
         }
 

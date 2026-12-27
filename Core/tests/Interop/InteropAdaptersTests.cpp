@@ -1,6 +1,7 @@
 // #139: ribbon and procedural adapters through the C ABI (liberafx/Renderer.h).
 #include "liberafx/LiberaFX.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -364,6 +365,66 @@ void ribbonViews(const char* path)
             require(toEye > 0.5);
         }
     }
+    // #574: the same strip straight into an engine's vertices, its camera and what an update does with the strip.
+    auto stripInfo = LiberaRibbonStripInfo{};
+    require(libera_ribbon_adapter_strip_info(adapter, LIBERA_RIBBON_OWN_STRIP, &stripInfo) == LIBERA_INVALID_ARGUMENT);
+    stripInfo.structSize = sizeof(stripInfo);
+    require(libera_ribbon_adapter_strip_info(adapter, LIBERA_RIBBON_OWN_STRIP, &stripInfo) == LIBERA_OK);
+    require(stripInfo.vertices == counts.vertices && stripInfo.indices == counts.indices && stripInfo.valueRows == 0 && stripInfo.valueRowTexels == 6);
+    struct EngineVertex { float uv[2], normal[3], position[3], color[4]; };
+    auto written = std::vector<EngineVertex>(stripInfo.vertices);
+    auto writtenIndices = std::vector<uint32_t>(stripInfo.indices);
+    auto segments = std::vector<float>(stripInfo.vertices * 2, -1.0f);
+    auto target = LiberaRibbonStripTarget{};
+    target.structSize = sizeof(target);
+    target.vertexStride = sizeof(EngineVertex);
+    target.vertices = written.data();
+    target.position = offsetof(EngineVertex, position);
+    target.normal = offsetof(EngineVertex, normal);
+    target.tangent = LIBERA_RIBBON_NO_PART;
+    target.color = offsetof(EngineVertex, color);
+    target.uv = offsetof(EngineVertex, uv);
+    target.segments = segments.data();
+    target.indices = writtenIndices.data();
+    float box[6]{};
+    require(libera_ribbon_adapter_write_strip(adapter, LIBERA_RIBBON_OWN_STRIP, &target, box) == LIBERA_OK);
+    require(libera_ribbon_adapter_geometry(adapter, &vertices, &indices, &counts) == LIBERA_OK);
+    for (auto index = 0u; index < stripInfo.vertices; ++index)
+    {
+        require(written[index].position[0] == vertices[index].x && written[index].position[2] == vertices[index].z);
+        require(written[index].uv[1] == vertices[index].v && written[index].color[0] == vertices[index].r && segments[index * 2] == 0);
+        require(box[1] <= vertices[index].y && box[4] >= vertices[index].y);
+    }
+    require(std::equal(writtenIndices.begin(), writtenIndices.end(), indices));
+    target.color = sizeof(EngineVertex);
+    require(libera_ribbon_adapter_write_strip(adapter, LIBERA_RIBBON_OWN_STRIP, &target, box) == LIBERA_INVALID_ARGUMENT);
+    auto hostCamera = LiberaRibbonHostCamera{};
+    hostCamera.structSize = sizeof(hostCamera);
+    hostCamera.present = 1;
+    hostCamera.axes[0] = hostCamera.axes[4] = hostCamera.axes[8] = 2;
+    hostCamera.origin[0] = 100;
+    hostCamera.position[0] = 104;
+    hostCamera.forward[1] = 1;
+    hostCamera.projection[1] = hostCamera.projection[2] = 1;
+    hostCamera.projection[3] = 0.1;
+    auto placed = LiberaRibbonCamera{};
+    placed.structSize = sizeof(placed);
+    require(libera_ribbon_adapter_camera(adapter, &hostCamera, &placed) == LIBERA_OK);
+    require(placed.position[0] == 2 && placed.position[1] == 0 && placed.back[1] == -1 && placed.projection[1] == 1);
+    hostCamera.axes[8] = 0;
+    require(libera_ribbon_adapter_camera(adapter, &hostCamera, &placed) == LIBERA_INVALID_ARGUMENT); // it faces the camera
+    auto build = 9u;
+    require(libera_ribbon_adapter_decide_strip(adapter, 0, 0, 0, &build) == LIBERA_OK && build == LIBERA_RIBBON_STRIP_NOTHING);
+    require(libera_ribbon_adapter_decide_strip(adapter, 0, 1, 1, &build) == LIBERA_OK && build == LIBERA_RIBBON_STRIP_KEEP_LAST);
+    require(libera_ribbon_adapter_decide_strip(adapter, 0, 1, 0, &build) == LIBERA_OK && build == LIBERA_RIBBON_STRIP_BUILD);
+    auto wants = 9u;
+    require(libera_ribbon_adapter_wants_topology_compute(adapter, host, &wants) == LIBERA_OK && wants == 0);
+    require(libera_ribbon_adapter_take_fallback(adapter, &wants) == LIBERA_OK && wants == LIBERA_TOPOLOGY_FALLBACK_NONE);
+    double lanes[4] = {1, 2, 3, 4};
+    require(libera_render_input_read(host, nullptr, nullptr, 0, 4, lanes) == LIBERA_OK && lanes[3] == 4);
+    lanes[1] = 1e300;
+    require(libera_render_input_read(host, nullptr, nullptr, 0, 4, lanes) == LIBERA_NON_FINITE);
+    require(libera_render_input_read(host, nullptr, nullptr, 0, 1, lanes) == LIBERA_OK);
     require(libera_ribbon_adapter_set_surface_normals(adapter, 0) == LIBERA_OK);
     step();
     require(libera_ribbon_adapter_surface_normals(adapter, LIBERA_RIBBON_OWN_STRIP, &normals, &normalCount) == LIBERA_OK && normalCount == 0);

@@ -4,16 +4,6 @@ using UnityEngine;
 
 namespace LiberaFx.Unity
 {
-    // LiberaRibbonParticleValues (liberafx/Renderer.h).
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal unsafe struct NativeRibbonParticleValues
-    {
-        public uint structSize, rowCount, extraCount, vertexCount;
-        public NativeCpuParticleMaterialValues* values;
-        public float* extra;
-        public float* vertexRows;
-    }
-
     internal static unsafe class NativeRibbonValues
     {
 #if UNITY_IOS && !UNITY_EDITOR
@@ -25,13 +15,7 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_ribbon_adapter_set_particle_values(IntPtr adapter, byte enabled);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_ribbon_adapter_particle_values(IntPtr adapter, uint slot,
-            ref NativeRibbonParticleValues values);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_ribbon_adapter_set_surface_normals(IntPtr adapter, byte enabled);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_ribbon_adapter_surface_normals(IntPtr adapter, uint slot, out Vector3* normals,
-            out uint vertexCount);
     }
 
     // #341 (docs/design/ribbon-materials.md): what LiberaProcedural.shader needs of a ribbon besides its strip
@@ -55,7 +39,7 @@ namespace LiberaFx.Unity
     }
 
     /// <summary>The value rows of a CPU ribbon: those of every view's strip, one after the other, in one buffer.</summary>
-    internal sealed unsafe class LiberaFxRibbonValueTable : IDisposable
+    internal sealed class LiberaFxRibbonValueTable : IDisposable
     {
         private const int Fixed = 6; // float4 of a NativeCpuParticleMaterialValues; the Custom floats past 16 follow
         private Vector4[] rows = new Vector4[16 * Fixed];
@@ -64,22 +48,15 @@ namespace LiberaFx.Unity
 
         internal void Begin() => count = 0;
 
-        /// <summary>Adds the strip's rows; returns the row its vertices' rows count from.</summary>
-        internal int Add(in NativeRibbonParticleValues values)
+        internal Vector4[] Rows => rows;
+
+        /// <summary>Makes room for the strip's rows, which Core writes (write_strip); returns the row its vertices' rows count from.</summary>
+        internal int Add(in NativeRibbonStripInfo info)
         {
-            stride = Fixed + ((int)values.extraCount + 3) / 4; // the same for every view
+            stride = (int)info.valueRowTexels; // the same for every view
             var first = count;
-            count += (int)values.rowCount;
+            count += (int)info.valueRows;
             if (rows.Length < count * stride) Array.Resize(ref rows, Math.Max(count * stride, rows.Length * 2));
-            fixed (Vector4* target = rows)
-                for (var row = 0; row < values.rowCount; ++row)
-                {
-                    var to = target + (first + row) * stride;
-                    *(NativeCpuParticleMaterialValues*)to = values.values[row];
-                    var extra = (float*)(to + Fixed);
-                    for (var lane = 0; lane < (stride - Fixed) * 4; ++lane)
-                        extra[lane] = lane < values.extraCount ? values.extra[row * values.extraCount + lane] : 0;
-                }
             return first;
         }
 
