@@ -15,6 +15,9 @@ const FLiberaGpuModule& ModuleOf(uint32 index)
     case liberafx::gpu_work::Module::ModelInstances: return LiberaGpuModelModule();
     case liberafx::gpu_work::Module::RenderGraph: return LiberaGpuRenderModule();
     case liberafx::gpu_work::Module::RenderGraphBatch: return LiberaGpuRenderBatchModule();
+    case liberafx::gpu_work::Module::PointSetParticles: return LiberaGpuPointSetParticlesModule();
+    case liberafx::gpu_work::Module::PointSetTopology: return LiberaGpuPointSetTopologyModule();
+    case liberafx::gpu_work::Module::PointSetInstall: return LiberaGpuPointSetInstallModule();
     default: check(index == uint32(liberafx::gpu_work::Module::ParticleSort)); return LiberaGpuParticleSortModule();
     }
 }

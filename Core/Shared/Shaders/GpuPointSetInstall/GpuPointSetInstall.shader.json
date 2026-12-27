@@ -22,7 +22,8 @@
   "profiles": {
     "compute": {
       "outputs": {
-        "unreal": { "path": "Shaders/Private/LiberaGpuPointSetInstall.usf" },
+        "unreal": { "path": "Shaders/Private/LiberaGpuPointSetInstall.usf",
+          "modulePath": "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuPointSetInstallModule.generated.cpp" },
         "unity": { "path": "Runtime/Resources/LiberaGpuPointSetInstall.compute" },
         "godot": { "path": "src/Gpu/Shaders/LiberaGpuPointSetInstall.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuPointSetInstall" }
       }

@@ -36,7 +36,8 @@
   "profiles": {
     "compute": {
       "outputs": {
-        "unreal": { "path": "Shaders/Private/LiberaGpuPointSetParticles.usf" },
+        "unreal": { "path": "Shaders/Private/LiberaGpuPointSetParticles.usf",
+          "modulePath": "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuPointSetParticlesModule.generated.cpp" },
         "unity": { "path": "Runtime/Resources/LiberaGpuPointSetParticles.compute" },
         "godot": { "path": "src/Gpu/Shaders/LiberaGpuPointSetParticles.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuPointSetParticles" }
       }

@@ -1615,6 +1615,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuPointSetInstall.usf",
+      "sources": [
+        "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuPointSetInstallModule.generated.cpp"
+      ],
       "bindings": [
         {
           "name": "Region",
@@ -1638,6 +1641,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuPointSetParticles.usf",
+      "sources": [
+        "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuPointSetParticlesModule.generated.cpp"
+      ],
       "bindings": [
         {
           "name": "Particles",
@@ -1666,6 +1672,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuPointSetTopology.usf",
+      "sources": [
+        "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuPointSetTopologyModule.generated.cpp"
+      ],
       "bindings": [
         {
           "name": "Points",

@@ -1,11 +1,10 @@
-#include "liberafx/engine/Gpu/LbGpuWork.h"
+#include "LbGpuWorkBuild.h"
 
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
 
 #include <algorithm>
 #include <cstddef>
 #include <cstring>
-#include <initializer_list>
 
 namespace liberafx::gpu_work {
 namespace gpu_work_detail {
@@ -57,70 +56,6 @@ struct RenderGraphBatchConstants {
     std::uint32_t positionSlot, particleLayout, end[2];
 };
 static_assert(sizeof(RenderGraphConstants) == 192 && sizeof(RenderGraphBatchConstants) == 48);
-
-template <typename T>
-auto append(std::vector<std::uint8_t>& data, const T* values, std::size_t bytes) -> std::uint32_t
-{
-    const auto offset = data.size();
-    data.resize(offset + bytes);
-    std::memcpy(data.data() + offset, values, bytes);
-    return static_cast<std::uint32_t>(offset);
-}
-
-auto resource(Builder& builder, const Resource& value) -> std::uint32_t
-{
-    builder.resources.push_back(value);
-    builder.resources.back().owner = builder.owner;
-    return static_cast<std::uint32_t>(builder.resources.size() - 1);
-}
-
-auto groupsFor(std::uint32_t threads) noexcept -> std::uint32_t { return (std::max(threads, 1u) + 63u) / 64u; }
-
-auto given(Builder& builder, std::uint32_t external, Module module, std::uint32_t slot) -> std::uint32_t
-{
-    auto value = Resource{};
-    value.external = external;
-    value.module = static_cast<std::uint32_t>(module);
-    value.slot = slot;
-    return resource(builder, value);
-}
-
-auto made(Builder& builder, std::uint32_t stride, std::uint32_t count, Module module, std::uint32_t slot) -> std::uint32_t
-{
-    auto value = Resource{};
-    value.stride = stride;
-    value.count = count;
-    value.module = static_cast<std::uint32_t>(module);
-    value.slot = slot;
-    return resource(builder, value);
-}
-
-// A buffer of one element, all zero, for a binding the caller has nothing for.
-auto zeros(Builder& builder, std::uint32_t stride, Module module, std::uint32_t slot) -> std::uint32_t
-{
-    const float zero[4] = {};
-    const auto index = made(builder, stride, 1, module, slot);
-    builder.resources[index].dataOffset = append(builder.data, zero, stride);
-    builder.resources[index].dataSize = stride;
-    return index;
-}
-
-// The one dispatch of a step whose kernels run 64 threads a group, one thread an instance.
-template <typename Constants>
-void addStep(Builder& builder, Module module, std::uint32_t kernel, Stage stage, std::initializer_list<std::uint32_t> bindings,
-    const Constants& constants, std::uint32_t instances)
-{
-    auto item = Dispatch{};
-    item.module = static_cast<std::uint32_t>(module);
-    item.kernel = kernel;
-    item.stage = static_cast<std::uint32_t>(stage);
-    item.bindings = static_cast<std::uint32_t>(builder.bindings.size());
-    builder.bindings.insert(builder.bindings.end(), bindings);
-    item.constants = append(builder.data, &constants, sizeof constants);
-    item.constantsSize = sizeof constants;
-    item.groups[0] = groupsFor(instances);
-    builder.dispatches.push_back(item);
-}
 
 auto instancesHead(const InstancesInput& input) noexcept -> InstancesHead
 {

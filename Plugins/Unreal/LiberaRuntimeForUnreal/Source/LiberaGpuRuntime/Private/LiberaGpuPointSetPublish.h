@@ -1,10 +1,8 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "LiberaGpuEffectAsset.h"
-#include "GlobalShader.h"
 #include "RenderGraphBuilder.h"
 #include "RHIGPUReadback.h"
-#include "ShaderParameterStruct.h"
 #include <atomic>
 
 // GPU particles and GPU topologies as Point Set sources (#140, docs/design/gpu-point-set-sources.md). The shaders are
@@ -16,49 +14,6 @@
 // data copies the region of every source of its scope into its LiberaGpu.WorldFields buffer before it steps (the kernel
 // finds the set's block itself and does nothing when the reader has none). Readback: only while a CPU reader reads the
 // set, an asynchronous copy of the region (ring of 3, a busy ring skips the frame) that the game thread hands to Core.
-
-#define LIBERA_GPU_POINT_SET_KERNEL(ClassName, Parameters) \
-class ClassName final : public FGlobalShader \
-{ \
-public: \
-    DECLARE_GLOBAL_SHADER(ClassName); \
-    SHADER_USE_PARAMETER_STRUCT(ClassName, FGlobalShader); \
-    using FParameters = Parameters; \
-    static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters) \
-    { \
-        return IsFeatureLevelSupported(parameters.Platform, ERHIFeatureLevel::SM5); \
-    } \
-};
-
-BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuPointSetParticlesParameters, )
-    SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaGpuPointSetParticlesParticles)
-    SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuPointSetParticlesRegion)
-    SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuPointSetParticlesScratch)
-    SHADER_PARAMETER(FUintVector4, LiberaGpuPointSetParticlesSource)
-END_SHADER_PARAMETER_STRUCT()
-LIBERA_GPU_POINT_SET_KERNEL(FLiberaGpuPointSetParticlesCountCS, FLiberaGpuPointSetParticlesParameters)
-LIBERA_GPU_POINT_SET_KERNEL(FLiberaGpuPointSetParticlesScanCS, FLiberaGpuPointSetParticlesParameters)
-LIBERA_GPU_POINT_SET_KERNEL(FLiberaGpuPointSetParticlesWriteCS, FLiberaGpuPointSetParticlesParameters)
-
-BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuPointSetTopologyParameters, )
-    SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaGpuPointSetTopologyPoints)
-    SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaGpuPointSetTopologySegments)
-    SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaGpuPointSetTopologyCounters)
-    SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuPointSetTopologyRegion)
-    SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuPointSetTopologyScratch)
-    SHADER_PARAMETER(FUintVector4, LiberaGpuPointSetTopologySource)
-END_SHADER_PARAMETER_STRUCT()
-LIBERA_GPU_POINT_SET_KERNEL(FLiberaGpuPointSetTopologyCountCS, FLiberaGpuPointSetTopologyParameters)
-LIBERA_GPU_POINT_SET_KERNEL(FLiberaGpuPointSetTopologyScanCS, FLiberaGpuPointSetTopologyParameters)
-LIBERA_GPU_POINT_SET_KERNEL(FLiberaGpuPointSetTopologyWriteCS, FLiberaGpuPointSetTopologyParameters)
-
-BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuPointSetInstallParameters, )
-    SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaGpuPointSetInstallRegion)
-    SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuPointSetInstallWorldField)
-    SHADER_PARAMETER(FUintVector4, LiberaGpuPointSetInstallInstall)
-END_SHADER_PARAMETER_STRUCT()
-LIBERA_GPU_POINT_SET_KERNEL(FLiberaGpuPointSetInstallCS, FLiberaGpuPointSetInstallParameters)
-#undef LIBERA_GPU_POINT_SET_KERNEL
 
 struct FLiberaGpuTopology;
 

@@ -239,6 +239,34 @@ int main()
     LIBERAFX_CHECK(work::addRenderGraph(builder, graph, {0, 1}) == work::kLbUnbound);
     packet[18] = 255; // too many registers
     LIBERAFX_CHECK(work::addRenderGraph(builder, graph, {0, 1}) == work::kLbUnbound && builder.view().resourceCount == 0);
+
+    // Point Sets: Count, Scan, Write, one after another, with Source as the shaders read it. The regions: gpu-point-set tests.
+    const auto source = [&](std::vector<std::uint32_t> expected) {
+        return list.dispatches[0].constantsSize == 16 && std::memcmp(list.data + list.dispatches[0].constants, expected.data(), 16) == 0;
+    };
+    auto fromParticles = work::PointSetParticlesInput{};
+    fromParticles.slots = 8200; // 129 chunks
+    fromParticles.points = 8000;
+    fromParticles.events = 3;
+    builder.reset();
+    work::addPointSetParticles(builder, fromParticles, {2, 1, 0});
+    list = builder.view();
+    LIBERAFX_CHECK(list.dispatchCount == 3 && list.bindingCount == 3 && source({8200, 8000, 129, 3}));
+    LIBERAFX_CHECK(list.resources[list.bindings[0]].external == 2 && list.resources[list.bindings[2]].external == 0);
+    for (auto at = 0u; at < 3; ++at)
+        LIBERAFX_CHECK(list.dispatches[at].kernel == at && list.dispatches[at].step == at && list.dispatches[at].groups[0] == (at == 1 ? 1u : 3u));
+    auto fromTopology = work::PointSetTopologyInput{};
+    fromTopology.slots = 100;
+    fromTopology.points = 90;
+    fromTopology.primitives = 80;
+    builder.reset();
+    work::addPointSetTopology(builder, fromTopology, {0, 1, 2, 3, 4});
+    list = builder.view();
+    LIBERAFX_CHECK(list.dispatchCount == 3 && list.bindingCount == 5 && source({100, 90, 80, 2}) && list.dispatches[2].groups[0] == 1);
+    builder.reset();
+    work::addPointSetInstall(builder, 7, 130, 0, 1);
+    list = builder.view();
+    LIBERAFX_CHECK(list.dispatchCount == 1 && list.bindingCount == 2 && source({7, 130, 0, 0}) && list.dispatches[0].groups[0] == 3);
     std::puts("GPU work lists: ok");
     return 0;
 }

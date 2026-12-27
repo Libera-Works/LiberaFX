@@ -20,10 +20,12 @@ namespace liberafx::draw { struct MaterialParameterPass; } // Renderer/LbDrawDes
 namespace liberafx::gpu_work {
 
 // The shader modules (Core/Shared/Shaders) whose kernels a list may name.
-enum class Module : std::uint32_t { ParticleSort = 0, InstanceParameters = 1, SpriteInstances = 2, ModelInstances = 3, RenderGraph = 4, RenderGraphBatch = 5 };
+enum class Module : std::uint32_t { ParticleSort = 0, InstanceParameters = 1, SpriteInstances = 2, ModelInstances = 3, RenderGraph = 4, RenderGraphBatch = 5,
+    PointSetParticles = 6, PointSetTopology = 7, PointSetInstall = 8 };
 
 // The dispatches of one stage and step never read what another of them writes, so an executor may record those of several systems together (#336).
-enum class Stage : std::uint32_t { RenderGraph = 0, Sort = 1, SpriteInstances = 2, ModelInstances = 3, InstanceParameters = 4 };
+// None: work that is never shared.
+enum class Stage : std::uint32_t { RenderGraph = 0, Sort = 1, SpriteInstances = 2, ModelInstances = 3, InstanceParameters = 4, None = 5 };
 
 inline constexpr std::uint32_t kLbUnbound = 0xffffffffu; // a binding that the kernel does not read
 
@@ -157,5 +159,29 @@ struct SpriteResources { std::uint32_t channels = kLbUnbound, drawnSlots = kLbUn
 
 LIBERA_RUNTIME_CORE_API auto addSpriteInstances(Builder& builder, const InstancesInput& input, const InstanceBuffers& buffers) -> SpriteResources;
 LIBERA_RUNTIME_CORE_API void addModelInstances(Builder& builder, const InstancesInput& input, const InstanceBuffers& buffers);
+
+// ---- GPU Point Set sources (#140; GpuPointSetParticles.lsl, GpuPointSetTopology.lsl, GpuPointSetInstall.lsl) ----
+// The region and the scratch of a source are the caller's and live as long as it: gpu_point_set::regionWords, scratchWords.
+
+struct PointSetParticlesInput {
+    std::uint32_t structSize = sizeof(PointSetParticlesInput);
+    std::uint32_t slots = 0;                  // of the particles, or of the copies of an events buffer
+    std::uint32_t points = 0, events = 0;     // of the publish
+};
+struct PointSetTopologyInput {
+    std::uint32_t structSize = sizeof(PointSetTopologyInput);
+    std::uint32_t slots = 0;                  // the points that the topology's buffers hold
+    std::uint32_t points = 0, primitives = 0; // of the publish
+};
+
+// The external buffers, by index.
+struct PointSetParticlesBuffers { std::uint32_t particles = 0, region = 0, scratch = 0; };
+struct PointSetTopologyBuffers { std::uint32_t points = 0, segments = 0, counters = 0, region = 0, scratch = 0; };
+
+LIBERA_RUNTIME_CORE_API void addPointSetParticles(Builder& builder, const PointSetParticlesInput& input, const PointSetParticlesBuffers& buffers);
+LIBERA_RUNTIME_CORE_API void addPointSetTopology(Builder& builder, const PointSetTopologyInput& input, const PointSetTopologyBuffers& buffers);
+// Copies a source's region into the World Field data of a reader. set: its index in the scope's table.
+LIBERA_RUNTIME_CORE_API void addPointSetInstall(Builder& builder, std::uint32_t set, std::uint32_t regionWords, std::uint32_t region,
+    std::uint32_t worldFields);
 
 } // namespace liberafx::gpu_work
