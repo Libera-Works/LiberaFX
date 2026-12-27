@@ -1988,6 +1988,7 @@
           "Libera.Runtime.ThreadProvider",
           "Libera.Runtime.ThreadLanes",
           "Libera.Runtime.EarlyAdvance",
+          "Libera.Runtime.QueueAfterRestart",
           "Libera.Runtime.SharedSimulation",
           "Libera.Runtime.BigEffect"
         ],

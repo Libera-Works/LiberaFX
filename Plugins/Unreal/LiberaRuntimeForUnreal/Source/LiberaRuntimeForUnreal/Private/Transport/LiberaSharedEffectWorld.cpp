@@ -806,7 +806,9 @@ bool Queue(ULiberaSpawnableComponent &component, liberafx::SpawnableHost &host, 
     }
     for (const auto &entry : state.Pending)
     {
-        if (entry.Host == &host)
+        // #592: a play that stopped before the world advanced it is still here, and the next one may get its host, or another
+        // host at the same place in memory. Only the same play has its frame already.
+        if (entry.Host == &host && entry.Generation == generation && entry.Component.Get() == &component)
         {
             return false;
         }

@@ -94,4 +94,49 @@ bool FLiberaEarlyAdvanceTest::RunTest(const FString&)
     }
     return !HasAnyErrors();
 }
+
+// #592: an effect that stops after it queued its frame leaves it in the world's queue until the world advances. The next play gets
+// the same host from the pool. Its first frame waits for the world too: it once advanced at once, so an effect was a step ahead or
+// not, by where its host was in memory.
+// Fixture: finish-cpu-rockets.lfxp, as above.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaQueueAfterRestartTest, "Libera.Runtime.QueueAfterRestart",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLiberaQueueAfterRestartTest::RunTest(const FString&)
+{
+    FString directory;
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaFinishFixtures="), directory)) return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaFinishFixtures"));
+    TArray<uint8> bytes;
+    if (!TestTrue(TEXT("Read finish-cpu-rockets.lfxp"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, TEXT("finish-cpu-rockets.lfxp"))))) return false;
+    auto* package = NewObject<ULiberaSpawnableAsset>();
+    if (!TestEqual(TEXT("Accept the package"), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return false;
+    auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(false)
+        .CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false);
+    auto* world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
+    GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
+    auto* actor = world->SpawnActor<AActor>();
+    auto* effect = NewObject<ULiberaEffectComponent>(actor);
+    effect->SetAutoActivate(false);
+    effect->Package = package;
+    effect->PreparedHostCapacity = 1; // every play has the same host
+    actor->SetRootComponent(effect);
+    effect->RegisterComponent();
+    constexpr auto kLbDelta = 0.02f;
+    for (auto play = 0; play < 4; ++play)
+    {
+        const auto name = [&](const TCHAR* what) { return FString::Printf(TEXT("Play %d: %s"), play, what); };
+        effect->Stop(); // its host goes back to the pool
+        if (!TestEqual(name(TEXT("starts")), effect->Restart(), ELiberaRuntimeResult::Ok)) break;
+        effect->TickComponent(kLbDelta, LEVELTICK_All, nullptr);
+        TestEqual(name(TEXT("its first frame waits for the world")), static_cast<double>(effect->GetEffectTime()), 0.0);
+        if (play < 2) continue; // stopped with its frame in the queue
+        FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, kLbDelta);
+        TestEqual(name(TEXT("the world advances it once")), static_cast<double>(effect->GetEffectTime()), static_cast<double>(kLbDelta), 1e-6);
+    }
+    effect->Stop();
+    world->DestroyWorld(false);
+    GEngine->DestroyWorldContext(world);
+    FlushRenderingCommands();
+    return !HasAnyErrors();
+}
 #endif
