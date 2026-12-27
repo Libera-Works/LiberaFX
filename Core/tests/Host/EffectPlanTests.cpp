@@ -62,7 +62,11 @@ void hosts()
     auto threads = std::vector<std::thread>{};
     auto results = std::vector<Result>(shared.size(), Result::NotReady);
     for (auto i = std::size_t{}; i < shared.size(); ++i)
-        threads.emplace_back([&, i] { results[i] = SpawnableHost::create(plan, {}, nullptr, 0, shared[i]); });
+    {
+        const auto start = [&, i] { results[i] = SpawnableHost::create(plan, {}, nullptr, 0, shared[i]); };
+        if (std::thread::hardware_concurrency() > 1) threads.emplace_back(start);
+        else start(); // the web build has no threads
+    }
     for (auto &thread : threads) thread.join();
     auto alone = std::unique_ptr<SpawnableHost>{};
     LIBERAFX_CHECK(SpawnableHost::create(package(text), {}, alone) == Result::Ok);
