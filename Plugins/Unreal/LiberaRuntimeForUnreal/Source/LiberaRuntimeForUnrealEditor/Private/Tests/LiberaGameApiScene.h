@@ -65,6 +65,8 @@ struct FGameScene
     }
 };
 
+// LiberaGameApiNameTests.cpp
+void TakesNames(FGameScene& scene, ULiberaSpawnableAsset* asset);
 // LiberaGameApiSignalTests.cpp
 void BindsSignals(FGameScene& scene, ULiberaSpawnableAsset* asset);
 void HearsParticles(FGameScene& scene, ULiberaSpawnableAsset* asset);

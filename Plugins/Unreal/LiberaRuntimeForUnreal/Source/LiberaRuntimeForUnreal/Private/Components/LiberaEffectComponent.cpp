@@ -233,7 +233,7 @@ auto ULiberaEffectComponent::SetPaused(bool bPause) -> ELiberaRuntimeResult
     return LastResult = ELiberaRuntimeResult::Ok;
 }
 
-auto ULiberaEffectComponent::Stop(const FString& SignalName) -> ELiberaRuntimeResult
+auto ULiberaEffectComponent::Stop(FLiberaNameRef SignalName) -> ELiberaRuntimeResult
 {
     LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     if (bStopping) return LastResult = ELiberaRuntimeResult::Busy;

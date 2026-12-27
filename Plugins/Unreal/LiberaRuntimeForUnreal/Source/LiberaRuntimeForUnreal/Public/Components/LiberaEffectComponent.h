@@ -340,34 +340,34 @@ public:
 
     /** #290 sends an Input Signal that has no value to the effect; it runs now. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
-    ELiberaRuntimeResult SendSignal(const FString& name);
+    ELiberaRuntimeResult SendSignal(const FString& name) { return SendSignal(FLiberaNameRef(name)); }
 
     /** #196 fires an Input Signal that carries a value: 1, 2, 3, 4 or 16 values as they are (effect space, colours,
         numbers). Two firings in one frame each keep their own value. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
-    ELiberaRuntimeResult SendSignalValues(const FString& name, const TArray<double>& values);
+    ELiberaRuntimeResult SendSignalValues(const FString& name, const TArray<double>& values) { return SendSignalValues(FLiberaNameRef(name), values); }
 
     /** #196 fires a Float signal. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
-    ELiberaRuntimeResult SendSignalFloat(const FString& name, double value);
+    ELiberaRuntimeResult SendSignalFloat(const FString& name, double value) { return SendSignalFloat(FLiberaNameRef(name), value); }
 
     /** #196 fires a Color signal. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
-    ELiberaRuntimeResult SendSignalColor(const FString& name, FLinearColor color);
+    ELiberaRuntimeResult SendSignalColor(const FString& name, FLinearColor color) { return SendSignalColor(FLiberaNameRef(name), color); }
 
     /** #196 fires a Vector3 or World Position signal with a world location (cm): the effect reads metres, Y up. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
-    ELiberaRuntimeResult SendSignalLocation(const FString& name, FVector location);
+    ELiberaRuntimeResult SendSignalLocation(const FString& name, FVector location) { return SendSignalLocation(FLiberaNameRef(name), location); }
 
     /** #196 fires a Matrix signal with a transform, converted like the Owner Matrix. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
-    ELiberaRuntimeResult SendSignalTransform(const FString& name, const FTransform& transform);
+    ELiberaRuntimeResult SendSignalTransform(const FString& name, const FTransform& transform) { return SendSignalTransform(FLiberaNameRef(name), transform); }
 
     /** #196 fires a signal with a value in Unreal coordinates (cm, Z up), converted like SetPropertySpatial:
         3 values for Position, Vector and Direction; 16 (row-major) for Transform; 4 for Rotation; 1 to 4 for Length. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
     ELiberaRuntimeResult SendSignalSpatial(const FString& name, ELiberaSpatialValueKind kind,
-        const TArray<double>& values);
+        const TArray<double>& values) { return SendSignalSpatial(FLiberaNameRef(name), kind, values); }
 
     /** #290 calls the handler for each Output Signal of this name, of the effect or of an instance of its Spawnable Groups,
         before On Signal. It stays bound over Stop and Restart; the same handler twice is bound once. While the effect plays, a
@@ -384,45 +384,45 @@ public:
         its next step; one that does not play yet starts with it. The value stays over Stop, Restart and Play until Clear
         Property. It is not saved with the component. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
-    ELiberaRuntimeResult SetPropertyValues(const FString& name, const TArray<double>& values);
+    ELiberaRuntimeResult SetPropertyValues(const FString& name, const TArray<double>& values) { return SetPropertyValues(FLiberaNameRef(name), values); }
 
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
-    ELiberaRuntimeResult SetPropertyFloat(const FString& name, double value);
+    ELiberaRuntimeResult SetPropertyFloat(const FString& name, double value) { return SetPropertyFloat(FLiberaNameRef(name), value); }
 
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
-    ELiberaRuntimeResult SetPropertyBool(const FString& name, bool value);
+    ELiberaRuntimeResult SetPropertyBool(const FString& name, bool value) { return SetPropertyBool(FLiberaNameRef(name), value); }
 
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
-    ELiberaRuntimeResult SetPropertyColor(const FString& name, FLinearColor color);
+    ELiberaRuntimeResult SetPropertyColor(const FString& name, FLinearColor color) { return SetPropertyColor(FLiberaNameRef(name), color); }
 
     /** #290 reads a property by its name. An Input Property: the value that holds now, the game's or the effect's own. An
         Output Property: that of the last completed step. NotReady when nothing plays, NodeNotFound without such a name,
         InvalidValueType when it has another width than the type asked for. Values are in effect space. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
-    ELiberaRuntimeResult GetPropertyValues(const FString& name, TArray<double>& values) const;
+    ELiberaRuntimeResult GetPropertyValues(const FString& name, TArray<double>& values) const { return GetPropertyValues(FLiberaNameRef(name), values); }
 
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
-    ELiberaRuntimeResult GetPropertyFloat(const FString& name, double& value) const;
+    ELiberaRuntimeResult GetPropertyFloat(const FString& name, double& value) const { return GetPropertyFloat(FLiberaNameRef(name), value); }
 
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
-    ELiberaRuntimeResult GetPropertyBool(const FString& name, bool& value) const;
+    ELiberaRuntimeResult GetPropertyBool(const FString& name, bool& value) const { return GetPropertyBool(FLiberaNameRef(name), value); }
 
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
-    ELiberaRuntimeResult GetPropertyColor(const FString& name, FLinearColor& color) const;
+    ELiberaRuntimeResult GetPropertyColor(const FString& name, FLinearColor& color) const { return GetPropertyColor(FLiberaNameRef(name), color); }
 
     /** #290 a position as an Unreal world location (cm), as SetPropertyLocation takes it: the effect's origin is not added.
         A position relative to it, which the effect gives out as a Vector3, needs GetPropertyValues and EffectLocationToWorld. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
-    ELiberaRuntimeResult GetPropertyLocation(const FString& name, FVector& location) const;
+    ELiberaRuntimeResult GetPropertyLocation(const FString& name, FVector& location) const { return GetPropertyLocation(FLiberaNameRef(name), location); }
 
     /** #290 a matrix as an Unreal world transform, as SetPropertyTransform takes it: the effect's origin is not added. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
-    ELiberaRuntimeResult GetPropertyTransform(const FString& name, FTransform& transform) const;
+    ELiberaRuntimeResult GetPropertyTransform(const FString& name, FTransform& transform) const { return GetPropertyTransform(FLiberaNameRef(name), transform); }
 
     /** #290 from the next step an Input Property has the value it started with again (Initial Properties, else the package's), as if
         the game had never set it. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
-    ELiberaRuntimeResult ClearProperty(const FString& name);
+    ELiberaRuntimeResult ClearProperty(const FString& name) { return ClearProperty(FLiberaNameRef(name)); }
 
     /** #290 clears every property that the game set, for example when an actor goes back to a pool of the game. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
@@ -437,15 +437,15 @@ public:
         1 to 4 for Length. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
     ELiberaRuntimeResult SetPropertySpatial(const FString& name, ELiberaSpatialValueKind kind,
-        const TArray<double>& values);
+        const TArray<double>& values) { return SetPropertySpatial(FLiberaNameRef(name), kind, values); }
 
     /** #162 a world location (cm) as a Position: the effect reads metres, Y up. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
-    ELiberaRuntimeResult SetPropertyLocation(const FString& name, FVector location);
+    ELiberaRuntimeResult SetPropertyLocation(const FString& name, FVector location) { return SetPropertyLocation(FLiberaNameRef(name), location); }
 
     /** #162 a transform as a Transform: converted like the Owner Matrix. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
-    ELiberaRuntimeResult SetPropertyTransform(const FString& name, const FTransform& transform);
+    ELiberaRuntimeResult SetPropertyTransform(const FString& name, const FTransform& transform) { return SetPropertyTransform(FLiberaNameRef(name), transform); }
 
     /** #162 an Output Property's values (effect space: metres, Y up, relative to the effect's origin; not a World
         Position's, which are absolute: GetPropertyLocation) in Unreal world
@@ -467,24 +467,60 @@ public:
 
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Instance Game I/O")
     ELiberaRuntimeResult SetInstanceProperty(int64 generation, FGuid containerId, int64 instanceId,
-        const FString& name, const TArray<double>& values);
+        const FString& name, const TArray<double>& values) { return SetInstanceProperty(generation, containerId, instanceId, FLiberaNameRef(name), values); }
 
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Instance Game I/O")
     ELiberaRuntimeResult GetInstanceProperty(int64 generation, FGuid containerId, int64 instanceId,
-        const FString& name, TArray<double>& values);
+        const FString& name, TArray<double>& values) { return GetInstanceProperty(generation, containerId, instanceId, FLiberaNameRef(name), values); }
 
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Instance Game I/O")
-    ELiberaRuntimeResult FireInstanceSignal(int64 generation, FGuid containerId, int64 instanceId, const FString& name);
+    ELiberaRuntimeResult FireInstanceSignal(int64 generation, FGuid containerId, int64 instanceId, const FString& name) { return FireInstanceSignal(generation, containerId, instanceId, FLiberaNameRef(name)); }
 
     /** #196 an Instance Input Signal with a value, as it is (effect space, colours, numbers). */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Instance Game I/O")
     ELiberaRuntimeResult FireInstanceSignalWithValues(int64 generation, FGuid containerId, int64 instanceId,
-        const FString& name, const TArray<double>& values);
+        const FString& name, const TArray<double>& values) { return FireInstanceSignalWithValues(generation, containerId, instanceId, FLiberaNameRef(name), values); }
 
     /** #196 an Instance Input Signal with a value in Unreal coordinates, converted like SendSignalSpatial. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Instance Game I/O")
     ELiberaRuntimeResult FireInstanceSpatialSignal(int64 generation, FGuid containerId, int64 instanceId,
-        const FString& name, ELiberaSpatialValueKind kind, const TArray<double>& values);
+        const FString& name, ELiberaSpatialValueKind kind, const TArray<double>& values) { return FireInstanceSpatialSignal(generation, containerId, instanceId, FLiberaNameRef(name), kind, values); }
+
+    // #593, C++: the same calls with a FLiberaName, whose number was made before (docs/design/names.md). The calls with a text
+    // end here too. The arrays may be any numbers in a row.
+    ELiberaRuntimeResult SendSignal(FLiberaNameRef name);
+    ELiberaRuntimeResult SendSignalValues(FLiberaNameRef name, TConstArrayView<double> values);
+    ELiberaRuntimeResult SendSignalFloat(FLiberaNameRef name, double value);
+    ELiberaRuntimeResult SendSignalColor(FLiberaNameRef name, FLinearColor color);
+    ELiberaRuntimeResult SendSignalLocation(FLiberaNameRef name, FVector location);
+    ELiberaRuntimeResult SendSignalTransform(FLiberaNameRef name, const FTransform& transform);
+    ELiberaRuntimeResult SendSignalSpatial(FLiberaNameRef name, ELiberaSpatialValueKind kind,
+        TConstArrayView<double> values);
+    ELiberaRuntimeResult SetPropertyValues(FLiberaNameRef name, TConstArrayView<double> values);
+    ELiberaRuntimeResult SetPropertyFloat(FLiberaNameRef name, double value);
+    ELiberaRuntimeResult SetPropertyBool(FLiberaNameRef name, bool value);
+    ELiberaRuntimeResult SetPropertyColor(FLiberaNameRef name, FLinearColor color);
+    ELiberaRuntimeResult GetPropertyValues(FLiberaNameRef name, TArray<double>& values) const;
+    ELiberaRuntimeResult GetPropertyFloat(FLiberaNameRef name, double& value) const;
+    ELiberaRuntimeResult GetPropertyBool(FLiberaNameRef name, bool& value) const;
+    ELiberaRuntimeResult GetPropertyColor(FLiberaNameRef name, FLinearColor& color) const;
+    ELiberaRuntimeResult GetPropertyLocation(FLiberaNameRef name, FVector& location) const;
+    ELiberaRuntimeResult GetPropertyTransform(FLiberaNameRef name, FTransform& transform) const;
+    ELiberaRuntimeResult ClearProperty(FLiberaNameRef name);
+    ELiberaRuntimeResult SetPropertySpatial(FLiberaNameRef name, ELiberaSpatialValueKind kind,
+        TConstArrayView<double> values);
+    ELiberaRuntimeResult SetPropertyLocation(FLiberaNameRef name, FVector location);
+    ELiberaRuntimeResult SetPropertyTransform(FLiberaNameRef name, const FTransform& transform);
+    ELiberaRuntimeResult SetInstanceProperty(int64 generation, FGuid containerId, int64 instanceId,
+        FLiberaNameRef name, TConstArrayView<double> values);
+    ELiberaRuntimeResult GetInstanceProperty(int64 generation, FGuid containerId, int64 instanceId,
+        FLiberaNameRef name, TArray<double>& values);
+    ELiberaRuntimeResult FireInstanceSignal(int64 generation, FGuid containerId, int64 instanceId, FLiberaNameRef name);
+    ELiberaRuntimeResult FireInstanceSignalWithValues(int64 generation, FGuid containerId, int64 instanceId,
+        FLiberaNameRef name, TConstArrayView<double> values);
+    ELiberaRuntimeResult FireInstanceSpatialSignal(int64 generation, FGuid containerId, int64 instanceId,
+        FLiberaNameRef name, ELiberaSpatialValueKind kind, TConstArrayView<double> values);
+    ELiberaRuntimeResult Stop(FLiberaNameRef SignalName);
 
     // #250, C++ only: draws a playing fixed-step effect between its steps (the default) or at its last step.
     ELiberaRuntimeResult SetRenderInterpolation(bool bOn);
@@ -544,7 +580,7 @@ public:
     /** #290 at once, without Owner Destroy or On Destroy: nothing is left, GPU buffers too. With the name of an Input
         Signal the effect gets that Signal once and ends itself; an effect without such a Signal is stopped at once. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
-    ELiberaRuntimeResult Stop(const FString& SignalName = TEXT(""));
+    ELiberaRuntimeResult Stop(const FString& SignalName = TEXT("")) { return Stop(FLiberaNameRef(SignalName)); }
 
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Debugger")
     ELiberaRuntimeResult AttachExecutionDebugger(const FString& invitation);
@@ -610,12 +646,9 @@ private:
     void CheckSignalBindings() const;
     struct FSignalBinding
     {
-        FString Name;
+        FLiberaName Name;
         FLiberaSignalHandler Handler;
-        bool Is(const FString& name, const FLiberaSignalHandler& handler) const
-        {
-            return Handler == handler && Name.Equals(name, ESearchCase::CaseSensitive);
-        }
+        bool Is(uint64 id, const FLiberaSignalHandler& handler) const { return Handler == handler && Name.GetId() == id; }
     };
     TArray<FSignalBinding> SignalBindings;
     UPROPERTY(Transient)
@@ -624,9 +657,9 @@ private:
     TObjectPtr<ULiberaGpuEffectRuntime> GpuPlayback;
     // LiberaEffectGameValues.cpp
     bool TakesProperties() const;
-    ELiberaRuntimeResult CheckGameValue(const FString& Name, const TArray<double>& Values, const TOptional<ELiberaSpatialValueKind>& Kind,
+    ELiberaRuntimeResult CheckGameValue(FLiberaNameRef Name, TConstArrayView<double> Values, const TOptional<ELiberaSpatialValueKind>& Kind,
         FString& Problem) const;
-    ELiberaRuntimeResult KeepGameValue(const FString& Name, const TArray<double>& Values, TOptional<ELiberaSpatialValueKind> Kind);
+    ELiberaRuntimeResult KeepGameValue(FLiberaNameRef Name, TConstArrayView<double> Values, TOptional<ELiberaSpatialValueKind> Kind);
     ELiberaRuntimeResult RefuseProperty(ELiberaRuntimeResult Result, const FString& Problem);
     TSharedRef<TArray<FLiberaGameValue>> GameValues = MakeShared<TArray<FLiberaGameValue>>();
 

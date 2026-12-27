@@ -10,32 +10,32 @@
 
 #include <vector>
 
-auto ULiberaEffectComponent::SetPropertyFloat(const FString& name, double value) -> ELiberaRuntimeResult
+auto ULiberaEffectComponent::SetPropertyFloat(FLiberaNameRef name, double value) -> ELiberaRuntimeResult
 {
     LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
-    return SetPropertyValues(name, {value});
+    return KeepGameValue(name, {value}, {});
 }
 
-auto ULiberaEffectComponent::SetPropertyBool(const FString& name, bool value) -> ELiberaRuntimeResult
+auto ULiberaEffectComponent::SetPropertyBool(FLiberaNameRef name, bool value) -> ELiberaRuntimeResult
 {
     LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
-    return SetPropertyValues(name, {value ? 1.0 : 0.0});
+    return KeepGameValue(name, {value ? 1.0 : 0.0}, {});
 }
 
-auto ULiberaEffectComponent::SetPropertyColor(const FString& name, FLinearColor color) -> ELiberaRuntimeResult
+auto ULiberaEffectComponent::SetPropertyColor(FLiberaNameRef name, FLinearColor color) -> ELiberaRuntimeResult
 {
     LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
-    return SetPropertyValues(name, {color.R, color.G, color.B, color.A});
+    return KeepGameValue(name, {color.R, color.G, color.B, color.A}, {});
 }
 
-auto ULiberaEffectComponent::GetPropertyValues(const FString& name, TArray<double>& values) const -> ELiberaRuntimeResult
+auto ULiberaEffectComponent::GetPropertyValues(FLiberaNameRef name, TArray<double>& values) const -> ELiberaRuntimeResult
 {
     LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     values.Reset();
     return Package && PackagePlayback ? PackagePlayback->GetPropertyValues(name, values) : ELiberaRuntimeResult::NotReady;
 }
 
-auto ULiberaEffectComponent::GetPropertyFloat(const FString& name, double& value) const -> ELiberaRuntimeResult
+auto ULiberaEffectComponent::GetPropertyFloat(FLiberaNameRef name, double& value) const -> ELiberaRuntimeResult
 {
     value = 0;
     LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
@@ -47,7 +47,7 @@ auto ULiberaEffectComponent::GetPropertyFloat(const FString& name, double& value
     return result;
 }
 
-auto ULiberaEffectComponent::GetPropertyBool(const FString& name, bool& value) const -> ELiberaRuntimeResult
+auto ULiberaEffectComponent::GetPropertyBool(FLiberaNameRef name, bool& value) const -> ELiberaRuntimeResult
 {
     value = false;
     LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
@@ -57,7 +57,7 @@ auto ULiberaEffectComponent::GetPropertyBool(const FString& name, bool& value) c
     return result;
 }
 
-auto ULiberaEffectComponent::GetPropertyColor(const FString& name, FLinearColor& color) const -> ELiberaRuntimeResult
+auto ULiberaEffectComponent::GetPropertyColor(FLiberaNameRef name, FLinearColor& color) const -> ELiberaRuntimeResult
 {
     color = FLinearColor::Transparent;
     LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
@@ -80,7 +80,7 @@ static auto LiberaPropertyToWorld(const ULiberaSpawnableComponent& playback, lib
         nullptr, values.GetData()) == liberafx::Result::Ok ? ELiberaRuntimeResult::Ok : ELiberaRuntimeResult::InvalidArgument;
 }
 
-auto ULiberaEffectComponent::GetPropertyLocation(const FString& name, FVector& location) const -> ELiberaRuntimeResult
+auto ULiberaEffectComponent::GetPropertyLocation(FLiberaNameRef name, FVector& location) const -> ELiberaRuntimeResult
 {
     location = FVector::ZeroVector;
     LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
@@ -93,7 +93,7 @@ auto ULiberaEffectComponent::GetPropertyLocation(const FString& name, FVector& l
     return result;
 }
 
-auto ULiberaEffectComponent::GetPropertyTransform(const FString& name, FTransform& transform) const -> ELiberaRuntimeResult
+auto ULiberaEffectComponent::GetPropertyTransform(FLiberaNameRef name, FTransform& transform) const -> ELiberaRuntimeResult
 {
     transform = FTransform::Identity;
     LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
@@ -352,22 +352,22 @@ auto ULiberaEffectComponent::SetOwnerMatrix(const TArray<double>& values) -> ELi
     if (PackagePlayback == playback) SyncPackageState(); \
     return LastResult = result
 
-auto ULiberaEffectComponent::SendSignalValues(const FString& name, const TArray<double>& values)
+auto ULiberaEffectComponent::SendSignalValues(FLiberaNameRef name, TConstArrayView<double> values)
     -> ELiberaRuntimeResult { LIBERA_FORWARD_SIGNAL(SendSignalValues(name, values)); }
-auto ULiberaEffectComponent::SendSignalFloat(const FString& name, double value)
+auto ULiberaEffectComponent::SendSignalFloat(FLiberaNameRef name, double value)
     -> ELiberaRuntimeResult { LIBERA_FORWARD_SIGNAL(SendSignalFloat(name, value)); }
-auto ULiberaEffectComponent::SendSignalColor(const FString& name, FLinearColor color)
+auto ULiberaEffectComponent::SendSignalColor(FLiberaNameRef name, FLinearColor color)
     -> ELiberaRuntimeResult { LIBERA_FORWARD_SIGNAL(SendSignalColor(name, color)); }
-auto ULiberaEffectComponent::SendSignalLocation(const FString& name, FVector location)
+auto ULiberaEffectComponent::SendSignalLocation(FLiberaNameRef name, FVector location)
     -> ELiberaRuntimeResult { LIBERA_FORWARD_SIGNAL(SendSignalLocation(name, location)); }
-auto ULiberaEffectComponent::SendSignalTransform(const FString& name, const FTransform& transform)
+auto ULiberaEffectComponent::SendSignalTransform(FLiberaNameRef name, const FTransform& transform)
     -> ELiberaRuntimeResult { LIBERA_FORWARD_SIGNAL(SendSignalTransform(name, transform)); }
-auto ULiberaEffectComponent::SendSignalSpatial(const FString& name, ELiberaSpatialValueKind kind,
-    const TArray<double>& values) -> ELiberaRuntimeResult { LIBERA_FORWARD_SIGNAL(SendSignalSpatial(name, kind, values)); }
+auto ULiberaEffectComponent::SendSignalSpatial(FLiberaNameRef name, ELiberaSpatialValueKind kind,
+    TConstArrayView<double> values) -> ELiberaRuntimeResult { LIBERA_FORWARD_SIGNAL(SendSignalSpatial(name, kind, values)); }
 auto ULiberaEffectComponent::FireInstanceSignalWithValues(int64 generation, FGuid containerId, int64 instanceId,
-    const FString& name, const TArray<double>& values) -> ELiberaRuntimeResult
+    FLiberaNameRef name, TConstArrayView<double> values) -> ELiberaRuntimeResult
 { LIBERA_FORWARD_SIGNAL(FireInstanceSignalWithValues(generation, containerId, instanceId, name, values)); }
 auto ULiberaEffectComponent::FireInstanceSpatialSignal(int64 generation, FGuid containerId, int64 instanceId,
-    const FString& name, ELiberaSpatialValueKind kind, const TArray<double>& values) -> ELiberaRuntimeResult
+    FLiberaNameRef name, ELiberaSpatialValueKind kind, TConstArrayView<double> values) -> ELiberaRuntimeResult
 { LIBERA_FORWARD_SIGNAL(FireInstanceSpatialSignal(generation, containerId, instanceId, name, kind, values)); }
 #undef LIBERA_FORWARD_SIGNAL

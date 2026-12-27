@@ -9,8 +9,10 @@
 #include "LiberaSpawnableComponentPrivate.h"
 #include "Transport/LiberaNativeState.h"
 #include "liberafx/engine/Math/LbCoordinateBasis.h"
+#include "liberafx/engine/Math/LbNameId.h"
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
 
+#include <string_view>
 #include <vector>
 
 namespace LiberaGameValuesDetail
@@ -31,26 +33,25 @@ static std::vector<liberafx::PackageGameIoPort> Ports(const ULiberaSpawnableAsse
     return ports;
 }
 
-static ELiberaRuntimeResult Fits(const std::vector<liberafx::PackageGameIoPort>& ports, const FString& name, int32 width, FString& problem)
+static ELiberaRuntimeResult Fits(const std::vector<liberafx::PackageGameIoPort>& ports, FLiberaNameRef name, int32 width, FString& problem)
 {
-    const auto utf8 = FTCHARToUTF8(*name);
     for (const auto& port : ports)
-        if (!port.signalValue && port.kind == static_cast<std::uint8_t>(ELiberaGameIoEventKind::InputProperty) && port.name == utf8.Get())
+        if (!port.signalValue && port.kind == static_cast<std::uint8_t>(ELiberaGameIoEventKind::InputProperty) && liberafx::NameId(std::string_view(port.name)) == liberafx::NameId::of(name.Id))
         {
-            problem = FString::Printf(TEXT("The Input Property %s is a %s, and the value is a %s."), *name,
+            problem = FString::Printf(TEXT("The Input Property %s is a %s, and the value is a %s."), name.Text,
                 *TypeName(port.width, port.isBool, port.isColor), *TypeName(width, false, false));
             return port.width == width ? ELiberaRuntimeResult::Ok : ELiberaRuntimeResult::InvalidValueType;
         }
-    problem = FString::Printf(TEXT("The effect has no Input Property %s."), *name);
+    problem = FString::Printf(TEXT("The effect has no Input Property %s."), name.Text);
     return ELiberaRuntimeResult::NodeNotFound;
 }
 
 static liberafx::Result Give(liberafx::SpawnableHost& host, const FLiberaGameValue& value)
 {
-    const auto name = FTCHARToUTF8(*value.Name);
+    const auto name = liberafx::NameId::of(value.Name.GetId());
     const auto count = static_cast<std::size_t>(value.Values.Num());
-    return value.Kind ? host.setGameSpatialProperty(name.Get(), static_cast<liberafx::SpatialValueKind>(*value.Kind), value.Values.GetData(), count)
-        : host.setGameProperty(name.Get(), value.Values.GetData(), count);
+    return value.Kind ? host.setGameSpatialProperty(name, static_cast<liberafx::SpatialValueKind>(*value.Kind), value.Values.GetData(), count)
+        : host.setGameProperty(name, value.Values.GetData(), count);
 }
 }
 
@@ -62,7 +63,7 @@ bool ULiberaEffectComponent::TakesProperties() const
 }
 
 // Without a package the value waits for one.
-auto ULiberaEffectComponent::CheckGameValue(const FString& Name, const TArray<double>& Values,
+auto ULiberaEffectComponent::CheckGameValue(FLiberaNameRef Name, TConstArrayView<double> Values,
     const TOptional<ELiberaSpatialValueKind>& Kind, FString& Problem) const -> ELiberaRuntimeResult
 {
     const auto width = Values.Num();
@@ -88,7 +89,7 @@ auto ULiberaEffectComponent::RefuseProperty(ELiberaRuntimeResult Result, const F
     return Result;
 }
 
-auto ULiberaEffectComponent::KeepGameValue(const FString& Name, const TArray<double>& Values, TOptional<ELiberaSpatialValueKind> Kind)
+auto ULiberaEffectComponent::KeepGameValue(FLiberaNameRef Name, TConstArrayView<double> Values, TOptional<ELiberaSpatialValueKind> Kind)
     -> ELiberaRuntimeResult
 {
     if (TakesProperties())
@@ -102,47 +103,48 @@ auto ULiberaEffectComponent::KeepGameValue(const FString& Name, const TArray<dou
         if (const auto result = CheckGameValue(Name, Values, Kind, problem); result != ELiberaRuntimeResult::Ok)
             return RefuseProperty(result, problem);
     }
-    auto* item = GameValues->FindByPredicate([&](const auto& entry) { return entry.Name.Equals(Name, ESearchCase::CaseSensitive); });
+    auto* item = GameValues->FindByPredicate([&](const auto& entry) { return entry.Name.GetId() == Name.Id; });
     if (!item)
     {
         item = &GameValues->AddDefaulted_GetRef();
-        item->Name = Name;
+        item->Name = FLiberaName(Name.Text);
     }
-    item->Values = Values;
+    item->Values.Reset();
+    item->Values.Append(Values.GetData(), Values.Num());
     item->Kind = Kind;
     item->ToldOf = {};
     return LastResult = ELiberaRuntimeResult::Ok;
 }
 
-auto ULiberaEffectComponent::SetPropertyValues(const FString& name, const TArray<double>& values) -> ELiberaRuntimeResult
+auto ULiberaEffectComponent::SetPropertyValues(FLiberaNameRef name, TConstArrayView<double> values) -> ELiberaRuntimeResult
 {
     LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     return KeepGameValue(name, values, {});
 }
 
-auto ULiberaEffectComponent::SetPropertySpatial(const FString& name, ELiberaSpatialValueKind kind, const TArray<double>& values)
+auto ULiberaEffectComponent::SetPropertySpatial(FLiberaNameRef name, ELiberaSpatialValueKind kind, TConstArrayView<double> values)
     -> ELiberaRuntimeResult
 {
     LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     return KeepGameValue(name, values, kind);
 }
 
-auto ULiberaEffectComponent::SetPropertyLocation(const FString& name, FVector location) -> ELiberaRuntimeResult
+auto ULiberaEffectComponent::SetPropertyLocation(FLiberaNameRef name, FVector location) -> ELiberaRuntimeResult
 {
     LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     return KeepGameValue(name, {location.X, location.Y, location.Z}, ELiberaSpatialValueKind::Position);
 }
 
-auto ULiberaEffectComponent::SetPropertyTransform(const FString& name, const FTransform& transform) -> ELiberaRuntimeResult
+auto ULiberaEffectComponent::SetPropertyTransform(FLiberaNameRef name, const FTransform& transform) -> ELiberaRuntimeResult
 {
     LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     return KeepGameValue(name, ULiberaSpawnableComponent::TransformValues(transform), ELiberaSpatialValueKind::Transform);
 }
 
-auto ULiberaEffectComponent::ClearProperty(const FString& name) -> ELiberaRuntimeResult
+auto ULiberaEffectComponent::ClearProperty(FLiberaNameRef name) -> ELiberaRuntimeResult
 {
     LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
-    const auto removed = GameValues->RemoveAll([&](const auto& entry) { return entry.Name.Equals(name, ESearchCase::CaseSensitive); });
+    const auto removed = GameValues->RemoveAll([&](const auto& entry) { return entry.Name.GetId() == name.Id; });
     if (TakesProperties()) return LastResult = PackagePlayback->ClearProperty(name);
     if (removed != 0) return LastResult = ELiberaRuntimeResult::Ok;
     auto problem = FString{};
@@ -172,7 +174,7 @@ void ULiberaSpawnableComponent::ApplyGameValues(liberafx::SpawnableHost& host)
         {
             const auto result = LiberaGameValuesDetail::Give(host, item);
             if (result == liberafx::Result::Ok) continue;
-            problem = FString::Printf(TEXT("Setting the property %s failed: %s."), *item.Name,
+            problem = FString::Printf(TEXT("Setting the property %s failed: %s."), *item.Name.GetText(),
                 *StaticEnum<ELiberaRuntimeResult>()->GetNameStringByValue(static_cast<int64>(ToLiberaResult(result))));
         }
         if (item.ToldOf == FObjectKey(Package)) continue;

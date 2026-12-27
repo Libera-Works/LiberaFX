@@ -75,9 +75,10 @@ auto ULiberaEffectComponent::BindSignal(const FString& Name, const FLiberaSignal
         UE_LOG(LogTemp, Warning, TEXT("LIBERA FX: %s has no Output Signal '%s'. It has: %s."), *Package->GetName(), *Name, *names);
         return LastResult = ELiberaRuntimeResult::NodeNotFound;
     }
+    const auto id = FLiberaName::IdOf(*Name);
     SignalBindings.RemoveAll([](const auto& item) { return !item.Handler.IsBound(); }); // of objects that are gone
-    if (!SignalBindings.ContainsByPredicate([&](const auto& item) { return item.Is(Name, Handler); }))
-        SignalBindings.Add({Name, Handler});
+    if (!SignalBindings.ContainsByPredicate([&](const auto& item) { return item.Is(id, Handler); }))
+        SignalBindings.Add({FLiberaName(Name), Handler});
     return LastResult = ELiberaRuntimeResult::Ok;
 }
 
@@ -85,7 +86,8 @@ auto ULiberaEffectComponent::UnbindSignal(const FString& Name, const FLiberaSign
 {
     LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     if (Name.IsEmpty()) return LastResult = ELiberaRuntimeResult::InvalidArgument;
-    const auto removed = SignalBindings.RemoveAll([&](const auto& item) { return item.Is(Name, Handler); });
+    const auto id = FLiberaName::IdOf(*Name);
+    const auto removed = SignalBindings.RemoveAll([&](const auto& item) { return item.Is(id, Handler); });
     return LastResult = removed ? ELiberaRuntimeResult::Ok : ELiberaRuntimeResult::NodeNotFound;
 }
 
@@ -94,7 +96,7 @@ void ULiberaEffectComponent::CallSignalBindings(const FLiberaGameIoEvent& event)
     // What a handler binds or unbinds counts from the next event.
     auto handlers = TArray<FLiberaSignalHandler, TInlineAllocator<4>>{};
     for (const auto& item : SignalBindings)
-        if (item.Name.Equals(event.Name, ESearchCase::CaseSensitive)) handlers.Add(item.Handler);
+        if (item.Name.GetId() == event.NameId) handlers.Add(item.Handler);
     for (const auto& handler : handlers)
     {
         if (!IsValid(this)) return; // a handler destroyed the effect
@@ -106,9 +108,9 @@ void ULiberaEffectComponent::CheckSignalBindings() const
 {
     auto names = FString{};
     for (const auto& item : SignalBindings)
-        if (PackagePlayback && Package && !PackagePlayback->HasOutputSignal(item.Name, names))
+        if (PackagePlayback && Package && !PackagePlayback->HasOutputSignal(item.Name.GetText(), names))
             UE_LOG(LogTemp, Warning, TEXT("LIBERA FX: a handler is bound to the Signal '%s', which %s does not have. It has: %s."),
-                *item.Name, *Package->GetName(), *names);
+                *item.Name.GetText(), *Package->GetName(), *names);
 }
 
 auto ULiberaGameIoEventLibrary::GetPropertyValues(const FLiberaGameIoEvent& Event, const FString& Name, TArray<double>& Values)

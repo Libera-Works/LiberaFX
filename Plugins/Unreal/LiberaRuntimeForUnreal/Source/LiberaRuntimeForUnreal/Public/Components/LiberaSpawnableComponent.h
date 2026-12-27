@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "Components/SceneComponent.h"
+#include "LiberaName.h"
 #include "LiberaRuntimeTypes.h"
 #include "LiberaTopologySettings.h"
 #include "UObject/ObjectKey.h"
@@ -15,11 +16,21 @@
 
 namespace liberafx { namespace post_process { struct Entry; struct ModuleEntry; } }
 namespace liberafx { enum class Result : std::uint8_t; enum class FieldSourceKind : std::uint8_t; class SpawnableHost; struct SpawnableHostOptions; enum class StatisticsCounter : std::uint32_t; class SpawnableHostPool; struct SpawnableScope; struct CpuParticleSnapshot; struct CpuParticleTiming; struct CoordinateBasis; struct EffectFinishState; struct SpawnablePackage; struct PackageGameIoPort; struct RenderParticle; namespace point_set { class PointSet; struct SurfaceEdges; } namespace host { struct ParameterDeltaUpdate; class FrameInputs; } namespace ribbon_adapter { struct Definition; } }
+// #593: a name for this component's calls: a text or a FLiberaName. (Those of ULiberaEffectComponent have the text as an overload,
+// for Blueprint.)
+struct FLiberaAnyName : FLiberaNameRef
+{
+    FLiberaAnyName() = default;
+    FLiberaAnyName(const FLiberaNameRef& name) : FLiberaNameRef(name) {}
+    FLiberaAnyName(const FLiberaName& name) : FLiberaNameRef(name) {}
+    FLiberaAnyName(const FString& text) : FLiberaNameRef(text) {}
+    FLiberaAnyName(const TCHAR* text) { Text = text; Id = FLiberaName::IdOf(text); }
+};
 // #290 (docs/design/game-api.md §11): what the game gave an Input Property of an effect component. The component and its playback
 // share the list.
 struct FLiberaGameValue
 {
-    FString Name;
+    FLiberaName Name;
     TArray<double> Values;
     TOptional<ELiberaSpatialValueKind> Kind; // in Unreal's world: converted when it is given to a play
     FObjectKey ToldOf;                       // the package that cannot take it, once the log says so
@@ -575,48 +586,48 @@ public:
 
     // At once, without natural Destroy or an End phase. With the name of an Input Signal the effect gets that Signal once and
     // ends itself; one that has no such Signal is stopped at once.
-    ELiberaRuntimeResult Stop(const FString& SignalName = FString());
+    ELiberaRuntimeResult Stop(FLiberaAnyName SignalName = {});
 
     ELiberaRuntimeResult DispatchSignal(FGuid nodeId);
 
-    ELiberaRuntimeResult SendSignal(const FString& name);
+    ELiberaRuntimeResult SendSignal(FLiberaAnyName name);
 
     /** #196 fires an Input Signal that carries a value: 1, 2, 3, 4 or 16 values as they are (effect space, colours,
         numbers). Two firings in one frame each keep their own value. */
-    ELiberaRuntimeResult SendSignalValues(const FString& name, const TArray<double>& values);
+    ELiberaRuntimeResult SendSignalValues(FLiberaAnyName name, TConstArrayView<double> values);
 
     /** #196 fires a Float signal. */
-    ELiberaRuntimeResult SendSignalFloat(const FString& name, double value);
+    ELiberaRuntimeResult SendSignalFloat(FLiberaAnyName name, double value);
 
     /** #196 fires a Color signal. */
-    ELiberaRuntimeResult SendSignalColor(const FString& name, FLinearColor color);
+    ELiberaRuntimeResult SendSignalColor(FLiberaAnyName name, FLinearColor color);
 
     /** #196 fires a Vector3 or World Position signal with a world location (cm): the effect reads metres, Y up. */
-    ELiberaRuntimeResult SendSignalLocation(const FString& name, FVector location);
+    ELiberaRuntimeResult SendSignalLocation(FLiberaAnyName name, FVector location);
 
     /** #196 fires a Matrix signal with a transform, converted like the Owner Matrix. */
-    ELiberaRuntimeResult SendSignalTransform(const FString& name, const FTransform& transform);
+    ELiberaRuntimeResult SendSignalTransform(FLiberaAnyName name, const FTransform& transform);
 
     /** #196 fires a signal with a value in Unreal coordinates (cm, Z up), converted like SetPropertySpatial:
         3 values for Position, Vector and Direction; 16 (row-major) for Transform; 4 for Rotation; 1 to 4 for Length. */
-    ELiberaRuntimeResult SendSignalSpatial(const FString& name, ELiberaSpatialValueKind kind,
-        const TArray<double>& values);
+    ELiberaRuntimeResult SendSignalSpatial(FLiberaAnyName name, ELiberaSpatialValueKind kind,
+        TConstArrayView<double> values);
 
-    ELiberaRuntimeResult SetPropertyValues(const FString& name, const TArray<double>& values);
+    ELiberaRuntimeResult SetPropertyValues(FLiberaAnyName name, TConstArrayView<double> values);
 
-    ELiberaRuntimeResult SetPropertyBool(const FString& name, bool value);
+    ELiberaRuntimeResult SetPropertyBool(FLiberaAnyName name, bool value);
 
     /** #162 a Game I/O value in Unreal space (cm, Z up), converted into the effect's space (metres, Y up) with this
         component's coordinate basis, like the Owner Matrix. SetPropertyValues passes values unchanged. Values: 3 for
         Position, Vector and Direction; 16 (row-major) for Transform; 4 for Rotation; 1 to 4 for Length. */
-    ELiberaRuntimeResult SetPropertySpatial(const FString& name, ELiberaSpatialValueKind kind,
-        const TArray<double>& values);
+    ELiberaRuntimeResult SetPropertySpatial(FLiberaAnyName name, ELiberaSpatialValueKind kind,
+        TConstArrayView<double> values);
 
     /** #162 a world location (cm) as a Position (World Position, Spawn Input positions): converted to metres, Y up. */
-    ELiberaRuntimeResult SetPropertyLocation(const FString& name, FVector location);
+    ELiberaRuntimeResult SetPropertyLocation(FLiberaAnyName name, FVector location);
 
     /** #162 a transform (location, rotation, scale) as a Transform (Spawn Input matrices): converted like Owner Matrix. */
-    ELiberaRuntimeResult SetPropertyTransform(const FString& name, const FTransform& transform);
+    ELiberaRuntimeResult SetPropertyTransform(FLiberaAnyName name, const FTransform& transform);
 
     /** #162 the other way: a value the effect hands out (an Output Property's values, ReadRootValue) is in effect space
         (metres, Y up, relative to the effect's origin). This gives it in Unreal world coordinates (cm, Z up) with this
@@ -632,20 +643,20 @@ public:
     ELiberaRuntimeResult GetInstanceTarget(FGuid containerId, int64 instanceId, int64& generation);
 
     ELiberaRuntimeResult SetInstanceProperty(int64 generation, FGuid containerId, int64 instanceId,
-        const FString& name, const TArray<double>& values);
+        FLiberaAnyName name, TConstArrayView<double> values);
 
     ELiberaRuntimeResult GetInstanceProperty(int64 generation, FGuid containerId, int64 instanceId,
-        const FString& name, TArray<double>& values);
+        FLiberaAnyName name, TArray<double>& values);
 
-    ELiberaRuntimeResult FireInstanceSignal(int64 generation, FGuid containerId, int64 instanceId, const FString& name);
+    ELiberaRuntimeResult FireInstanceSignal(int64 generation, FGuid containerId, int64 instanceId, FLiberaAnyName name);
 
     /** #196 an Instance Input Signal with a value, as it is (effect space, colours, numbers). */
     ELiberaRuntimeResult FireInstanceSignalWithValues(int64 generation, FGuid containerId, int64 instanceId,
-        const FString& name, const TArray<double>& values);
+        FLiberaAnyName name, TConstArrayView<double> values);
 
     /** #196 an Instance Input Signal with a value in Unreal coordinates, converted like SendSignalSpatial. */
     ELiberaRuntimeResult FireInstanceSpatialSignal(int64 generation, FGuid containerId, int64 instanceId,
-        const FString& name, ELiberaSpatialValueKind kind, const TArray<double>& values);
+        FLiberaAnyName name, ELiberaSpatialValueKind kind, TConstArrayView<double> values);
 
     ELiberaRuntimeResult SetOwnerMatrix(const TArray<double>& values);
 
@@ -823,8 +834,8 @@ public:
     // Signals of that arrive in the next frame.
     bool NeedsIdleTick() const { return bLoading || (bRootFinished && bGameIoWaiting); }
     // #290: an Input or Output Property by name, in effect space (SpawnableHost::gameProperty), and back to the package's value.
-    ELiberaRuntimeResult GetPropertyValues(const FString& name, TArray<double>& values) const;
-    ELiberaRuntimeResult ClearProperty(const FString& name);
+    ELiberaRuntimeResult GetPropertyValues(FLiberaAnyName name, TArray<double>& values) const;
+    ELiberaRuntimeResult ClearProperty(FLiberaAnyName name);
 
 #if WITH_EDITORONLY_DATA
     UPROPERTY(EditInstanceOnly, Transient, NonTransactional, Category = "Libera Runtime|Debugger")
@@ -852,9 +863,9 @@ protected:
 
 private:
     // #196: kind -1 passes the values as they are; otherwise a liberafx::SpatialValueKind.
-    ELiberaRuntimeResult SendValuedSignal(const FString& name, const TArray<double>& values, int32 kind);
+    ELiberaRuntimeResult SendValuedSignal(FLiberaAnyName name, TConstArrayView<double> values, int32 kind);
     ELiberaRuntimeResult FireInstanceSignalValue(int64 generation, FGuid containerId, int64 instanceId,
-        const FString& name, const TArray<double>& values, int32 kind);
+        FLiberaAnyName name, TConstArrayView<double> values, int32 kind);
     // #144 stage 5: SetEffectOrigin, applied when a host is created (before the owner can fix O).
     bool bHasEffectOriginOverride = false;
     FVector EffectOriginOverride = FVector::ZeroVector;

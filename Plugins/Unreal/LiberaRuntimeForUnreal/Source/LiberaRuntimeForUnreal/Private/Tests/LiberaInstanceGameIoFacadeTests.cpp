@@ -217,6 +217,20 @@ bool FLiberaInstanceGameIoFacadeTest::RunTest(const FString&)
         TestEqual(TEXT("Sibling value remains isolated"), secondAfter[lane], secondBefore[lane]);
     }
 
+    // #593: the same by number.
+    const auto inputByNumber = FLiberaName(inputName);
+    requested[0] += 1;
+    auto byNumber = TArray<double>{};
+    TestTrue(TEXT("Set and read an instance's property by number"),
+        component->SetInstanceProperty(firstGeneration, containerId, firstId, inputByNumber, requested) == ELiberaRuntimeResult::Ok &&
+        component->GetInstanceProperty(firstGeneration, containerId, firstId, inputByNumber, byNumber) == ELiberaRuntimeResult::Ok &&
+        component->GetInstanceProperty(firstGeneration, containerId, firstId, inputName, firstAfter) == ELiberaRuntimeResult::Ok &&
+        byNumber == firstAfter);
+    TestEqual(TEXT("Dispatch child signal by number"),
+        component->FireInstanceSignal(firstGeneration, containerId, firstId, FLiberaName(signalName)), ELiberaRuntimeResult::Ok);
+    TestEqual(TEXT("No name is an empty text"), component->FireInstanceSignal(firstGeneration, containerId, firstId, FLiberaName{}),
+        component->FireInstanceSignal(firstGeneration, containerId, firstId, FString{}));
+
     TestEqual(TEXT("Dispatch child signal through the public facade"),
         component->FireInstanceSignal(firstGeneration, containerId, firstId, signalName),
         ELiberaRuntimeResult::Ok);

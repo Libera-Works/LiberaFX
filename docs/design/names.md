@@ -43,7 +43,8 @@ A game that calls an effect in every frame gets the number of the name once, and
 - **Unity:** `LiberaFxName`, a readonly struct with the text and the number, for a static field. No implicit conversion from a string: it would
   hide the calculation in every call.
 - **Unreal:** `FLiberaName`, a struct for C++ and Blueprint. It calculates the number when the text is set or loaded, and saves only the text.
-  C++ has overloads. Blueprint has nodes for Set Property and Send Signal only, to keep the list of nodes short.
+  C++ has overloads. Blueprint has nodes for Set Property and Send Signal only, to keep the list of nodes short. The nodes take the name by
+  reference, so a variable has to be connected: a text typed into a pin would be made into a number in each call.
 - **Godot:** `LiberaFxEffect.name_id("Speed")` gives an `int`, and the methods that take it end in `_id`, because GDScript has no overloads.
   A log message can show only the number.
 

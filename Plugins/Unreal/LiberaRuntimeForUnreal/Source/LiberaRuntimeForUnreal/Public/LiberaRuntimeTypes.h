@@ -247,6 +247,9 @@ struct FLiberaGameIoEvent
     UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
     FString Name;
 
+    // #593, C++: the number of Name; compare it with FLiberaName::GetId() in place of the text.
+    uint64 NameId = 0;
+
     UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
     ELiberaGameIoEventKind Kind = ELiberaGameIoEventKind::InputProperty;
 

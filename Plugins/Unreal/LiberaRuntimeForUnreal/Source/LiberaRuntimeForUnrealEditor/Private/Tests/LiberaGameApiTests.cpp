@@ -478,6 +478,7 @@ bool FLiberaGameApiTest::RunTest(const FString&)
     PausesInFlight(scene, asset);
     Threads(scene, asset);
     Names(scene, asset);
+    TakesNames(scene, asset);
     if (auto* places = scene.Read(FPaths::Combine(FPaths::GetPath(gameIo), TEXT("Places.lfxp")))) Places(scene, places);
     Stops(scene, asset);
     Finishes(scene, rockets, launch);

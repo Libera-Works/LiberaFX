@@ -7,6 +7,7 @@
 #include "LiberaEditorAssetAdapter.h"
 #include "LiberaEffectComponentDetails.h"
 #include "LiberaGlobalPicker.h"
+#include "LiberaNameDetails.h"
 #include "LiberaSourceProjectDetails.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableAssetDetails.h"
@@ -52,6 +53,8 @@ public:
             FOnGetDetailCustomizationInstance::CreateStatic(&FLiberaEffectComponentDetails::MakeInstance));
         propertyEditor.RegisterCustomPropertyTypeLayout("LiberaGlobalId", // #290
             FOnGetPropertyTypeCustomizationInstance::CreateStatic(&FLiberaGlobalIdDetails::MakeInstance));
+        propertyEditor.RegisterCustomPropertyTypeLayout("LiberaName", // #593
+            FOnGetPropertyTypeCustomizationInstance::CreateStatic(&FLiberaNameDetails::MakeInstance));
         globalPins = MakeShared<FLiberaGlobalPinFactory>();
         FEdGraphUtilities::RegisterVisualPinFactory(globalPins);
         propertyEditor.NotifyCustomizationModuleChanged();
@@ -83,6 +86,7 @@ public:
             propertyEditor->UnregisterCustomClassLayout("LiberaSpawnableAsset");
             propertyEditor->UnregisterCustomClassLayout("LiberaEffectComponent");
             propertyEditor->UnregisterCustomPropertyTypeLayout("LiberaGlobalId");
+            propertyEditor->UnregisterCustomPropertyTypeLayout("LiberaName");
             propertyEditor->NotifyCustomizationModuleChanged();
         }
     }

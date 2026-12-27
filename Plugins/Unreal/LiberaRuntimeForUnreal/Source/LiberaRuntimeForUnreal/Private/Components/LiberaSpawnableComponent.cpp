@@ -899,6 +899,7 @@ void ULiberaSpawnableComponent::DrainEvents(bool withGameIo)
             gameIoEvent.Name = UTF8_TO_TCHAR(ports[ioEvent.portIndex].name.c_str());
         else
             invalidPortIndex = true;
+        gameIoEvent.NameId = FLiberaName::IdOf(*gameIoEvent.Name);
         gameIoEvents.Add(MoveTemp(gameIoEvent));
     }
     for (const auto& hostEvent : hostEvents)

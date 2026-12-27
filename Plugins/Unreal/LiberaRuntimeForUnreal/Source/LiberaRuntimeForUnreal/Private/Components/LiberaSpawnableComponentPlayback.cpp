@@ -187,7 +187,7 @@ auto ULiberaSpawnableComponent::Fail(ELiberaRuntimeResult result) -> ELiberaRunt
     return Report(result);
 }
 
-auto ULiberaSpawnableComponent::Stop(const FString& SignalName) -> ELiberaRuntimeResult
+auto ULiberaSpawnableComponent::Stop(FLiberaAnyName SignalName) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
@@ -200,7 +200,7 @@ auto ULiberaSpawnableComponent::Stop(const FString& SignalName) -> ELiberaRuntim
         if (DebugState) return ELiberaRuntimeResult::Busy; // as every Signal that has a value
         const auto generation = HostGeneration;
         auto outcome = liberafx::StopOutcome::Killed;
-        const auto result = NativeHost->stopWithSignal(FTCHARToUTF8(*SignalName).Get(), outcome);
+        const auto result = NativeHost->stopWithSignal(liberafx::NameId::of(SignalName.Id), outcome);
         if (result != liberafx::Result::Ok) return Report(ToLiberaResult(result));
         if (outcome != liberafx::StopOutcome::Killed)
         {
@@ -235,7 +235,7 @@ auto ULiberaSpawnableComponent::Stop(const FString& SignalName) -> ELiberaRuntim
     return LastResult = ELiberaRuntimeResult::Ok;
 }
 
-auto ULiberaSpawnableComponent::GetPropertyValues(const FString& name, TArray<double>& values) const -> ELiberaRuntimeResult
+auto ULiberaSpawnableComponent::GetPropertyValues(FLiberaAnyName name, TArray<double>& values) const -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
@@ -244,16 +244,16 @@ auto ULiberaSpawnableComponent::GetPropertyValues(const FString& name, TArray<do
     if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
     double lanes[16]{};
     auto width = std::uint8_t{};
-    const auto result = NativeHost->gameProperty(FTCHARToUTF8(*name).Get(), lanes, width);
+    const auto result = NativeHost->gameProperty(liberafx::NameId::of(name.Id), lanes, width);
     if (result == liberafx::Result::Ok) values.Append(lanes, width);
     return ToLiberaResult(result);
 }
 
-auto ULiberaSpawnableComponent::ClearProperty(const FString& name) -> ELiberaRuntimeResult
+auto ULiberaSpawnableComponent::ClearProperty(FLiberaAnyName name) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     if (!NativeHost) return Report(ELiberaRuntimeResult::NotReady);
     if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
-    return Report(ToLiberaResult(NativeHost->clearGameProperty(FTCHARToUTF8(*name).Get())));
+    return Report(ToLiberaResult(NativeHost->clearGameProperty(liberafx::NameId::of(name.Id))));
 }

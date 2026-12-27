@@ -5,6 +5,7 @@
 #include "LiberaNativeRenderPrimitives.h"
 #include "LiberaDrawViews.h"
 #include "LiberaMaterialLodFade.h"
+#include "LiberaSpawnableComponent.h"
 #include "Render/LiberaRenderViewTokens.h"
 #include "PrimitiveSceneInfo.h"
 #include "PrimitiveSceneProxyDesc.h"

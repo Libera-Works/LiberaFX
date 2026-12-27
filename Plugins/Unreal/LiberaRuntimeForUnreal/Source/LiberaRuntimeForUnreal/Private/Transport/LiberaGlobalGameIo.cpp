@@ -377,6 +377,7 @@ void ULiberaGlobals::DeliverGlobals()
         event.GlobalId = FLiberaGlobalId(LiberaGlobalsDetail::EngineId(signal.id));
         if (auto entry = liberafx::GlobalEntry{}; store->describe(signal.id, entry) == liberafx::Result::Ok)
             event.Name = UTF8_TO_TCHAR(entry.name.c_str());
+        event.NameId = FLiberaName::IdOf(*event.Name);
         event.bIsColor = signal.type == 4;
         event.Values.Append(signal.values, signal.width);
         event.EffectId = static_cast<int64>(signal.effect);

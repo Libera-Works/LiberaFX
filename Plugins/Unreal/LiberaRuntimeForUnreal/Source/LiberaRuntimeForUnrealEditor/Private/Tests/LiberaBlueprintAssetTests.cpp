@@ -10,8 +10,10 @@
 #include "HAL/FileManager.h"
 #include "K2Node_CallFunction.h"
 #include "K2Node_FunctionEntry.h"
+#include "K2Node_VariableGet.h"
 #include "Kismet2/BlueprintEditorUtils.h"
 #include "Kismet2/KismetEditorUtilities.h"
+#include "LiberaName.h"
 #include "LiberaSpawnableAsset.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
@@ -30,7 +32,7 @@
 // further: an Actor Blueprint whose function FireHit(Effect) calls Send Signal Location ("hit", (100, 200, 300)
 // cm) on its Effect input is built with the editor's graph API, compiled, saved under /Game/LiberaTests, unloaded,
 // loaded from the file (the editor compiles the loaded graph) and run on an actor of its class. With the #196 fixture
-// (SignalValueGameIo.lfxp, -LiberaSignalValueFixture) the firing spawns one instance whose value is (2, 3, 1) m.
+// (SignalValueGameIo.lfxp, -LiberaSignalValueFixture) each firing spawns one instance whose value is (2, 3, 1) m.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaBlueprintAssetTest, "Libera.Runtime.EngineContent.BlueprintAsset",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -83,6 +85,30 @@ bool FLiberaBlueprintAssetTest::RunTest(const FString&)
             schema->TryCreateConnection(entry->FindPin(TEXT("Effect")), call->FindPin(UEdGraphSchema_K2::PN_Self)));
         schema->TrySetDefaultValue(*name, TEXT("hit"));
         schema->TrySetDefaultValue(*location, TEXT("100,200,300"));
+        // #593: then the same Signal through a variable of type Libera Name; the file has its text alone.
+        auto nameType = FEdGraphPinType{};
+        nameType.PinCategory = UEdGraphSchema_K2::PC_Struct;
+        nameType.PinSubCategoryObject = FLiberaName::StaticStruct();
+        TestTrue(TEXT("Add the variable"), FBlueprintEditorUtils::AddMemberVariable(blueprint, TEXT("Hit"), nameType, TEXT("(Text=\"hit\")")));
+        auto* variable = NewObject<UK2Node_VariableGet>(graph);
+        variable->VariableReference.SetSelfMember(TEXT("Hit"));
+        graph->AddNode(variable, false, false);
+        variable->CreateNewGuid();
+        variable->PostPlacedNewNode();
+        variable->AllocateDefaultPins();
+        auto* byName = NewObject<UK2Node_CallFunction>(graph);
+        byName->SetFromFunction(ULiberaNameLibrary::StaticClass()->FindFunctionByName(TEXT("SendSignalLocationByName")));
+        graph->AddNode(byName, false, false);
+        byName->CreateNewGuid();
+        byName->PostPlacedNewNode();
+        byName->AllocateDefaultPins();
+        auto* hit = variable->FindPin(TEXT("Hit"));
+        auto* byNameLocation = byName->FindPin(TEXT("Location"));
+        if (!TestTrue(TEXT("The second call has its pins"), hit && byNameLocation && byName->GetExecPin())) return false;
+        TestTrue(TEXT("Wire the second call"), schema->TryCreateConnection(call->GetThenPin(), byName->GetExecPin()) &&
+            schema->TryCreateConnection(entry->FindPin(TEXT("Effect")), byName->FindPin(TEXT("Effect"))) &&
+            schema->TryCreateConnection(hit, byName->FindPin(TEXT("Name"))));
+        schema->TrySetDefaultValue(*byNameLocation, TEXT("100,200,300"));
         FKismetEditorUtilities::CompileBlueprint(blueprint);
         if (!TestTrue(TEXT("The Blueprint compiles"), blueprint->Status == BS_UpToDate || blueprint->Status == BS_UpToDateWithWarnings))
             return false;
@@ -152,10 +178,11 @@ bool FLiberaBlueprintAssetTest::RunTest(const FString&)
             instances.Add(instanceId);
         }
     }
-    if (TestEqual(TEXT("The loaded Blueprint's FireHit spawned one instance"), instances.Num(), 1))
+    TestEqual(TEXT("The loaded Blueprint's FireHit spawned one instance by text and one by name"), instances.Num(), 2);
+    for (auto index = 0; index < instances.Num(); ++index)
     {
         TArray<double> values;
-        TestEqual(TEXT("Read the spawned instance's value"), component->GetInstanceProperty(generations[0], containerId, instances[0],
+        TestEqual(TEXT("Read the spawned instance's value"), component->GetInstanceProperty(generations[index], containerId, instances[index],
             TEXT("at"), values), ELiberaRuntimeResult::Ok);
         // Unreal (100, 200, 300) cm is effect (2, 3, 1) m.
         TestTrue(TEXT("The instance has the graph's location in effect metres"), values.Num() == 3 &&

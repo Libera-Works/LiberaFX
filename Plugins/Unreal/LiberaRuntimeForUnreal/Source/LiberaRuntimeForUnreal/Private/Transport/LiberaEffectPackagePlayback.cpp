@@ -296,7 +296,7 @@ auto ULiberaEffectComponent::DispatchNodeSignal(FGuid nodeId) -> ELiberaRuntimeR
     return LastResult = result;
 }
 
-auto ULiberaEffectComponent::SendSignal(const FString& name) -> ELiberaRuntimeResult
+auto ULiberaEffectComponent::SendSignal(FLiberaNameRef name) -> ELiberaRuntimeResult
 {
     LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady;
@@ -315,7 +315,7 @@ auto ULiberaEffectComponent::GetInstanceTarget(FGuid containerId, int64 instance
 }
 
 auto ULiberaEffectComponent::SetInstanceProperty(int64 generation, FGuid containerId, int64 instanceId,
-    const FString& name, const TArray<double>& values) -> ELiberaRuntimeResult
+    FLiberaNameRef name, TConstArrayView<double> values) -> ELiberaRuntimeResult
 {
     LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     return Package && PackagePlayback ? PackagePlayback->SetInstanceProperty(generation, containerId, instanceId, name, values)
@@ -323,7 +323,7 @@ auto ULiberaEffectComponent::SetInstanceProperty(int64 generation, FGuid contain
 }
 
 auto ULiberaEffectComponent::GetInstanceProperty(int64 generation, FGuid containerId, int64 instanceId,
-    const FString& name, TArray<double>& values) -> ELiberaRuntimeResult
+    FLiberaNameRef name, TArray<double>& values) -> ELiberaRuntimeResult
 {
     LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     values.Reset();
@@ -332,7 +332,7 @@ auto ULiberaEffectComponent::GetInstanceProperty(int64 generation, FGuid contain
 }
 
 auto ULiberaEffectComponent::FireInstanceSignal(int64 generation, FGuid containerId, int64 instanceId,
-    const FString& name) -> ELiberaRuntimeResult
+    FLiberaNameRef name) -> ELiberaRuntimeResult
 {
     LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     if (!Package || !PackagePlayback) return ELiberaRuntimeResult::NotReady;
