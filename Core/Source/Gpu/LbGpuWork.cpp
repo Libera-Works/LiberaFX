@@ -69,6 +69,13 @@ struct ParticleBlendConstants {
 };
 static_assert(sizeof(ParticleBlendConstants) == 16);
 
+struct ReachConstants {
+    std::uint32_t count, outputStride, offsetSlot;
+    float units;
+    float boxMin[4], boxMax[4], meshCentre[4], meshExtent[4];
+};
+static_assert(sizeof(ReachConstants) == 5 * 16);
+
 } // namespace gpu_work_detail
 
 using namespace gpu_work_detail;
@@ -303,6 +310,34 @@ void addParticleBlend(Builder& builder, const ParticleBlendInput& input, std::ui
     const auto now = given(builder, particles, module, 0), before = given(builder, previous, module, 1), mixed = given(builder, drawn, module, 2);
     addStep(builder, module, 0, Stage::None, {now, before, mixed},
         ParticleBlendConstants{input.capacity, input.alpha < 1.0f ? input.alpha : 1.0f, input.particleBase, 0}, input.capacity);
+}
+
+auto addReach(Builder& builder, const ReachInput& input, std::uint32_t instances, std::uint32_t outputs) -> std::uint32_t
+{
+    if (input.instances == 0) return kLbUnbound;
+    constexpr auto module = Module::Reach;
+    auto constants = ReachConstants{input.instances, input.outputStride, input.offsetSlot, input.unitsPerMetre, {}, {}, {}, {}};
+    std::memcpy(constants.boxMin, input.boxMin, sizeof input.boxMin);
+    std::memcpy(constants.boxMax, input.boxMax, sizeof input.boxMax);
+    std::memcpy(constants.meshCentre, input.meshCentre, sizeof input.meshCentre);
+    std::memcpy(constants.meshExtent, input.meshExtent, sizeof input.meshExtent);
+    const auto rows = given(builder, instances, module, 0), reach = made(builder, 4, 2, module, 1);
+    builder.resources[reach].clear = 1;
+    addStep(builder, module, 0, Stage::None, {rows, reach, kLbUnbound}, constants, input.instances);
+    if (outputs == kLbUnbound || input.particles == 0) return reach;
+    constants.count = input.particles;
+    addStep(builder, module, 1, Stage::None, {rows, reach, given(builder, outputs, module, 2)}, constants, input.particles);
+    return reach;
+}
+
+auto reachOf(const std::uint32_t words[2]) noexcept -> double
+{
+    // First: 0, or the bits of the reach + 1. Second: the bits of the longest World Offset.
+    if (words[0] == 0) return -1;
+    const std::uint32_t bits[2] = {words[0] - 1, words[1]};
+    float values[2];
+    std::memcpy(values, bits, sizeof values);
+    return static_cast<double>(values[0]) + values[1];
 }
 
 } // namespace liberafx::gpu_work

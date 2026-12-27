@@ -572,6 +572,26 @@ int main()
         LIBERAFX_CHECK(list.dispatchCount == 1 && mix.groups[0] == 2 && list.resources[list.bindings[mix.bindings + 2]].external == 2);
         LIBERAFX_CHECK(word(list, mix, 0) == 65 && number(mix, 1) == 1 && word(list, mix, 2) == 640);
     }
+    {
+        auto far = work::ReachInput{};
+        far.instances = 200;
+        far.particles = 50;
+        far.outputStride = 14;
+        far.boxMax[2] = 3;
+        far.meshExtent[0] = 5;
+        builder.reset();
+        LIBERAFX_CHECK(work::addReach(builder, far, 0, work::kLbUnbound) != work::kLbUnbound && builder.view().dispatchCount == 1);
+        builder.reset();
+        const auto reach = work::addReach(builder, far, 0, 1);
+        list = builder.view();
+        const auto& measure = list.dispatches[0];
+        const auto& world = list.dispatches[1];
+        LIBERAFX_CHECK(list.dispatchCount == 2 && list.resources[reach].count == 2 && list.resources[reach].clear == 1 && world.kernel == 1);
+        LIBERAFX_CHECK(measure.groups[0] == 4 && word(list, measure, 0) == 200 && number(measure, 10) == 3 && number(measure, 16) == 5);
+        LIBERAFX_CHECK(world.groups[0] == 1 && word(list, world, 0) == 50 && word(list, world, 1) == 14);
+        const std::uint32_t none[2] = {}, some[2] = {0x40000001u, 0x3f800000u}; // 2 and 1
+        LIBERAFX_CHECK(work::reachOf(none) == -1 && work::reachOf(some) == 3);
+    }
     std::puts("GPU work lists: ok");
     return 0;
 }

@@ -1147,6 +1147,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuInstanceReach.usf",
+      "sources": [
+        "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuInstanceReachModule.generated.cpp"
+      ],
       "bindings": [
         {
           "name": "Instances",

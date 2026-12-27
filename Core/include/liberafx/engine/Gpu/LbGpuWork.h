@@ -25,7 +25,7 @@ namespace liberafx::gpu_work {
 enum class Module : std::uint32_t { ParticleSort = 0, InstanceParameters = 1, SpriteInstances = 2, ModelInstances = 3, RenderGraph = 4, RenderGraphBatch = 5,
     PointSetParticles = 6, PointSetTopology = 7, PointSetInstall = 8,
     DrawBox = 9, StripBox = 10, Constraint = 11, FieldReduce = 12, FieldGather = 13,
-    Topology = 14, TopologyCustom = 15, TopologyInterpolate = 16, TopologyRender = 17, TopologySurface = 18, Metaball = 19, ParticleBlend = 20 };
+    Topology = 14, TopologyCustom = 15, TopologyInterpolate = 16, TopologyRender = 17, TopologySurface = 18, Metaball = 19, ParticleBlend = 20, Reach = 21 };
 
 // The dispatches of one stage and step never read what another of them writes, so an executor may record those of several systems together (#336).
 // None: work that is never shared.
@@ -386,5 +386,20 @@ struct ParticleBlendInput {
 // particles: after the last step; previous: before it, from its own particle 0 as drawn. All external, a particle's stride.
 LIBERA_RUNTIME_CORE_API void addParticleBlend(Builder& builder, const ParticleBlendInput& input, std::uint32_t particles, std::uint32_t previous,
     std::uint32_t drawn);
+
+// ---- How far instances reach out of the box of their positions (GpuInstanceReach.lsl) ----
+
+struct ReachInput {
+    std::uint32_t structSize = sizeof(ReachInput);
+    std::uint32_t instances = 0;                             // 0: nothing runs
+    std::uint32_t particles = 0, outputStride = 0, offsetSlot = 0; // of the outputs, for World Offset (#375)
+    float unitsPerMetre = 1;
+    float boxMin[3] = {}, boxMax[3] = {};                    // of the positions, in the instances' space
+    float meshCentre[3] = {}, meshExtent[3] = {};
+};
+// instances: external, 4 float4 each. outputs: external, or kLbUnbound for a draw without World Offset. Gives the two words to read back.
+LIBERA_RUNTIME_CORE_API auto addReach(Builder& builder, const ReachInput& input, std::uint32_t instances, std::uint32_t outputs) -> std::uint32_t;
+// Of the words read back: the reach in host units, or -1 when no instance was drawn.
+LIBERA_RUNTIME_CORE_API auto reachOf(const std::uint32_t words[2]) noexcept -> double;
 
 } // namespace liberafx::gpu_work
