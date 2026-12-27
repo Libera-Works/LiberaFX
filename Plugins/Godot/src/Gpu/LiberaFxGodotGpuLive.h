@@ -1,10 +1,11 @@
 // #295 Godot draws only the live instances of a GPU Sprite / Model renderer (docs/design/gpu-children.md §9). Its
 // MultiMesh is allocated with Godot's indirect commands; each present the generated gpu-live-instances kernels write a
-// draw order with the live slots first and their count, the instance kernels run over the live rows (indirect
+// draw order with the live slots first and their count (Core's list, gpu_work::addLiveInstances), the instance kernels run over the live rows (indirect
 // dispatch), and the count is copied into the MultiMesh's command buffer. All on the GPU: no readback, never a frame
 // late. A draw that cannot use it (decideLive) keeps one instance per slot, dead ones as all-zero rows.
 #pragma once
 
+#include "LiberaFxGodotGpuWork.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 
 #include <godot_cpp/classes/mesh.hpp>
@@ -13,20 +14,11 @@
 #include <godot_cpp/variant/rid.hpp>
 #include <godot_cpp/variant/string.hpp>
 
-#include <array>
 #include <cstdint>
 
 namespace liberafx::godot_adapter::gpu_detail {
 
 struct Emitter;
-
-struct GpuLivePipelines {
-    enum Kernel : std::uint32_t { Mark, Blocks, Finish, Compact, Count };
-    std::array<godot::RID, Count> shaders{}, pipelines{};
-
-    auto ready() const -> bool { return pipelines[Compact].is_valid(); }
-    auto create(godot::RenderingDevice& device, godot::String& error) -> Result;
-};
 
 // One emitter's live draw. The buffers come with the first present (render thread); every camera group's copy
 // (GpuFadeVariant) draws the same particles, so they share these and each gets the count in its own command buffer.
@@ -39,8 +31,7 @@ struct GpuLiveResources {
     // #295 the sprite material reads the particle_state texture (a Procedural Material, or an Engine Material that declares
     // it); without a reader the copy of every slot into it is skipped.
     bool readsState = false;
-    godot::RID live, order, counts;
-    std::array<godot::RID, GpuLivePipelines::Count> uniforms{};
+    godot::RID order, counts;
 };
 
 // Fewer instances than this draw one per slot: the counting passes cost more than the dead vertices they save.
@@ -49,7 +40,7 @@ inline constexpr std::uint32_t kLbLiveMinimumInstances = 1024;
 // mesh's vertices) that is worth a warning. A million vertices is a fraction of a millisecond on a desktop GPU; below it
 // the dead slots cannot be what makes a scene slow, and the statistics still count the draw.
 inline constexpr std::uint64_t kLbLodWarningVertices = 1'000'000;
-inline constexpr std::uint32_t kLbLiveInstanceGroups = 0, kLbLiveChannelGroups = 12, kLbLiveInstances = 28; // Counts, bytes
+using gpu_work::kLbLiveInstanceGroups, gpu_work::kLbLiveChannelGroups, gpu_work::kLbLiveInstances;
 
 // Main thread: gives a MultiMesh its zeroed instance buffer, with indirect commands when the emitter draws live.
 void allocateInstances(const GpuLiveResources& live, godot::MultiMesh& multiMesh);
@@ -62,7 +53,7 @@ void publishInstanceCount(Emitter& emitter);
 auto readsParticleState(const Emitter& emitter, const godot::Ref<godot::ShaderMaterial>& material) -> bool;
 
 // Render thread, once per present before the instance kernels: the order and the counts.
-auto recordLiveOrder(godot::RenderingDevice& device, const GpuLivePipelines& pipelines, Emitter& emitter) -> bool;
+auto recordLiveOrder(godot::RenderingDevice& device, const GpuWorkPrograms& programs, Emitter& emitter) -> bool;
 // The instance kernels' dispatch inside a compute list: the live rows, or groups without the live draw.
 void dispatchInstances(godot::RenderingDevice& device, std::int64_t list, const GpuLiveResources& live, std::uint32_t offset,
     std::uint32_t groups);

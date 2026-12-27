@@ -598,6 +598,31 @@ int main()
         LIBERAFX_CHECK(word(list, mix, 0) == 65 && number(mix, 1) == 1 && word(list, mix, 2) == 640);
     }
     {
+        // #295: 5000 slots are 157 words, in two blocks; a sorted draw needs no order of its own.
+        auto drawnLive = work::LiveInstancesInput{};
+        drawnLive.capacity = 5000;
+        drawnLive.particleBase = 640;
+        drawnLive.parts = 0;
+        builder.reset();
+        work::addLiveInstances(builder, drawnLive, {0, 1, 2});
+        list = builder.view();
+        LIBERAFX_CHECK(list.dispatchCount == 4 && list.bindingCount == 4 && list.dispatches[0].groups[0] == 3 && list.dispatches[1].groups[0] == 1);
+        LIBERAFX_CHECK(list.dispatches[1].kernel == 1 && list.dispatches[2].kernel == 2 && list.dispatches[3].kernel == 3);
+        LIBERAFX_CHECK(list.dispatches[2].step == list.dispatches[3].step && list.dispatches[1].step != list.dispatches[2].step);
+        LIBERAFX_CHECK(word(list, list.dispatches[3], 0) == 5000 && word(list, list.dispatches[3], 1) == 640 && word(list, list.dispatches[3], 2) == 1);
+        LIBERAFX_CHECK(list.resources[list.bindings[1]].count == 159 && list.resources[list.bindings[3]].external == 2);
+        drawnLive.capacity = 4096;
+        drawnLive.sorted = 1;
+        builder.reset();
+        work::addLiveInstances(builder, drawnLive, {0, 1, 2});
+        list = builder.view();
+        LIBERAFX_CHECK(list.dispatchCount == 2 && list.dispatches[1].kernel == 2 && list.dispatches[0].groups[0] == 2);
+        drawnLive.capacity = 0;
+        builder.reset();
+        work::addLiveInstances(builder, drawnLive, {0, 1, 2});
+        LIBERAFX_CHECK(builder.view().dispatchCount == 0);
+    }
+    {
         auto far = work::ReachInput{};
         far.instances = 200;
         far.particles = 50;

@@ -1,7 +1,5 @@
 // #295 live instances of GPU Sprite / Model renderers (LiberaFxGodotGpuLive.h, docs/design/gpu-children.md §9).
 #include "LiberaFxGodotGpuDetail.h"
-#include "LiberaFxGodotShaderCache.h"
-#include "Shaders/LiberaGpuLiveInstances.h"
 
 #include <godot_cpp/variant/callable_custom.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
@@ -98,20 +96,6 @@ void releaseLiveMeshes()
     watchedMeshes.clear();
 }
 
-auto GpuLivePipelines::create(RenderingDevice& device, String& error) -> Result
-{
-    if (ready()) return Result::Ok;
-    using namespace liberafx::gpu::shaders;
-    const char* sources[] = {kLbGpuLiveInstancesMark, kLbGpuLiveInstancesBlocks, kLbGpuLiveInstancesFinish, kLbGpuLiveInstancesCompact};
-    const char* names[] = {"GPU live instances Mark", "GPU live instances Blocks", "GPU live instances Finish", "GPU live instances Compact"};
-    for (auto index = 0u; index < Count; ++index)
-    {
-        if (!liberafx::godot_adapter::sharedCompute(device, sources[index], String("LiberaFX ") + names[index], shaders[index], pipelines[index], error))
-            return Result::NotReady;
-    }
-    return Result::Ok;
-}
-
 // The kernels write a MultiMesh's own buffer: a transform of three rows, then the custom data, which is the colour.
 static_assert(gpu::kLbInstanceTransform0 == 0 && gpu::kLbInstanceTransform2 == 2 && gpu::kLbInstanceColor == 3 && gpu::kLbInstanceRowCount == 4);
 
@@ -185,60 +169,34 @@ void publishInstanceCount(Emitter& emitter)
     live.meshRevision = revision;
 }
 
-auto recordLiveOrder(RenderingDevice& device, const GpuLivePipelines& pipelines, Emitter& emitter) -> bool
+auto recordLiveOrder(RenderingDevice& device, const GpuWorkPrograms& programs, Emitter& emitter) -> bool
 {
     auto& resources = emitter.particleResources();
     auto& live = resources.live;
     if (!live.enabled) return true;
-    if (!pipelines.ready()) return false;
+    if (!programs.ready()) return false;
     const auto sorted = resources.particleSort.size != 0;
-    const auto words = (emitter.capacity + 31) / 32;
-    const auto blocks = (words + 127) / 128;
-    if (!live.uniforms.back().is_valid())
+    if (!live.counts.is_valid())
     {
+        constexpr auto bytes = gpu_work::kLbLiveCountWords * 4;
         auto zero = PackedByteArray{};
-        zero.resize(32);
+        zero.resize(bytes);
         zero.fill(0);
-        live.live = device.storage_buffer_create((words + blocks) * 4);
-        if (!sorted) live.order = device.storage_buffer_create(emitter.capacity * 8);
-        live.counts = device.storage_buffer_create(32, zero, RenderingDevice::STORAGE_BUFFER_USAGE_DISPATCH_INDIRECT);
-        if (!live.live.is_valid() || !live.counts.is_valid() || (!sorted && !live.order.is_valid())) return false;
-        for (auto kernel = 0u; kernel < GpuLivePipelines::Count; ++kernel)
-        {
-            auto bindings = TypedArray<RDUniform>{};
-            bindings.append(storageUniform(0, resources.drawParticles()));
-            bindings.append(storageUniform(1, live.live));
-            bindings.append(storageUniform(2, sorted ? resources.particleSort.order : live.order));
-            bindings.append(storageUniform(3, live.counts));
-            live.uniforms[kernel] = device.uniform_set_create(bindings, pipelines.shaders[kernel], 0);
-            if (!live.uniforms[kernel].is_valid()) return false;
-        }
+        live.counts = device.storage_buffer_create(bytes, zero, RenderingDevice::STORAGE_BUFFER_USAGE_DISPATCH_INDIRECT);
     }
-    auto push = PackedByteArray{};
-    if (push.resize(16) != OK) return false;
-    push.fill(0);
-    putWord(push.ptrw(), emitter.capacity);
-    putWord(push.ptrw() + 4, resources.drawBase());
-    putWord(push.ptrw() + 8, std::max(1u, spriteParts(emitter)));
-    const auto list = device.compute_list_begin();
-    if (list < 0) return false;
-    const auto run = [&](GpuLivePipelines::Kernel kernel, std::uint32_t threads) {
-        device.compute_list_bind_compute_pipeline(list, pipelines.pipelines[kernel]);
-        device.compute_list_bind_uniform_set(list, live.uniforms[kernel], 0);
-        device.compute_list_set_push_constant(list, push, 16);
-        device.compute_list_dispatch(list, (threads + 63) / 64, 1, 1);
-    };
-    run(GpuLivePipelines::Mark, words);
-    device.compute_list_add_barrier(list);
-    if (blocks > 1)
-    {
-        run(GpuLivePipelines::Blocks, blocks);
-        device.compute_list_add_barrier(list);
-    }
-    run(GpuLivePipelines::Finish, 1);
-    if (!sorted) run(GpuLivePipelines::Compact, words); // reads what Finish reads and writes another buffer
-    device.compute_list_end();
-    return true;
+    if (!sorted && !live.order.is_valid()) live.order = device.storage_buffer_create(emitter.capacity * 8);
+    if (!live.counts.is_valid() || (!sorted && !live.order.is_valid())) return false;
+    static thread_local auto builder = gpu_work::Builder{};
+    builder.reset();
+    auto input = gpu_work::LiveInstancesInput{};
+    input.capacity = emitter.capacity;
+    input.particleBase = resources.drawBase();
+    input.parts = spriteParts(emitter);
+    input.sorted = sorted ? 1u : 0u;
+    gpu_work::addLiveInstances(builder, input, {0, 1, 2});
+    const RID given[]{resources.drawParticles(), sorted ? resources.particleSort.order : live.order, live.counts};
+    auto unused = RID{};
+    return recordGpuWork(device, programs, builder.view(), given, 3, resources.graphWork, gpu_work::kLbUnbound, unused);
 }
 
 void dispatchInstances(RenderingDevice& device, std::int64_t list, const GpuLiveResources& live, std::uint32_t offset,
@@ -263,12 +221,7 @@ auto recordLiveCommands(RenderingDevice& device, Emitter& emitter) -> bool
 
 void releaseLive(RenderingDevice& device, GpuLiveResources& live)
 {
-    for (auto& set : live.uniforms)
-    {
-        if (set.is_valid() && device.uniform_set_is_valid(set)) device.free_rid(set);
-        set = RID{};
-    }
-    for (auto* resource : {&live.live, &live.order, &live.counts})
+    for (auto* resource : {&live.order, &live.counts})
     {
         if (resource->is_valid()) device.free_rid(*resource);
         *resource = RID{};

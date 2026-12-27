@@ -1293,7 +1293,8 @@
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuLiveInstances.h",
       "sources": [
-        "src/Gpu/Shaders/LiberaGpuLiveInstances.cpp"
+        "src/Gpu/Shaders/LiberaGpuLiveInstances.cpp",
+        "src/Gpu/Modules/LiberaGpuLiveInstancesModule.generated.cpp"
       ],
       "bindings": [
         {

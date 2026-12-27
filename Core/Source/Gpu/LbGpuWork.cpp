@@ -76,6 +76,11 @@ struct ParticleBlendConstants {
 };
 static_assert(sizeof(ParticleBlendConstants) == 16);
 
+struct LiveInstancesConstants {
+    std::uint32_t capacity, particleBase, parts, padding;
+};
+static_assert(sizeof(LiveInstancesConstants) == 16);
+
 struct ReachConstants {
     std::uint32_t count, outputStride, offsetSlot;
     float units;
@@ -326,6 +331,25 @@ void addParticleBlend(Builder& builder, const ParticleBlendInput& input, std::ui
     const auto now = given(builder, particles, module, 0), before = given(builder, previous, module, 1), mixed = given(builder, drawn, module, 2);
     addStep(builder, module, 0, Stage::None, {now, before, mixed},
         ParticleBlendConstants{input.capacity, input.alpha < 1.0f ? input.alpha : 1.0f, input.particleBase, 0}, input.capacity);
+}
+
+void addLiveInstances(Builder& builder, const LiveInstancesInput& input, const LiveInstancesBuffers& buffers)
+{
+    if (input.capacity == 0) return;
+    constexpr auto module = Module::LiveInstances;
+    enum : std::uint32_t { Mark, Blocks, Finish, Compact };
+    const auto words = (input.capacity + 31) / 32, blocks = (words + 127) / 128;
+    const auto particles = given(builder, buffers.particles, module, 0), live = made(builder, 4, words + blocks, module, 1);
+    const auto bound = bind(builder, {particles, live, given(builder, buffers.order, module, 2), given(builder, buffers.counts, module, 3)});
+    const auto constants = LiveInstancesConstants{input.capacity, input.particleBase, std::max(input.parts, 1u), 0};
+    const auto values = append(builder.data, &constants, sizeof constants);
+    const auto add = [&](std::uint32_t kernel, std::uint32_t step, std::uint32_t groups) {
+        addDispatch(builder, module, kernel, Stage::None, step, bound, values, sizeof constants, groups);
+    };
+    add(Mark, 0, groupsFor(words));
+    if (blocks > 1) add(Blocks, 1, groupsFor(blocks));
+    add(Finish, 2, 1);
+    if (input.sorted == 0) add(Compact, 2, groupsFor(words)); // reads what Finish reads and writes another buffer
 }
 
 auto addReach(Builder& builder, const ReachInput& input, std::uint32_t instances, std::uint32_t outputs) -> std::uint32_t

@@ -708,7 +708,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             {
                 return fail(error, "Could not sort the GPU particles", Result::NotReady);
             }
-            if (!recordLiveOrder(device, impl_->livePipelines, emitter)) // #295
+            if (!recordLiveOrder(device, impl_->livePrograms, emitter)) // #295
                 return fail(error, "Could not count the live GPU instances", Result::NotReady);
             if (!recordModelInstances(device, impl_->modelPrograms, emitter))
             {

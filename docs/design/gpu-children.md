@@ -255,7 +255,8 @@ every texel and the GPU ran every vertex.
 
 1. The MultiMesh is allocated with Godot's indirect commands (`RenderingServer.multimesh_allocate_data(…,
    use_indirect = true)`, Godot 4.4 and later; the minimum is 4.8). `LiberaFxGodotGpuLive.*`.
-2. Each present, after the Render Graph and the sort, the Shader SDK module `gpu-live-instances` (Godot only) reads
+2. Each present, after the Render Graph and the sort, the Shader SDK module `gpu-live-instances` (Godot only; the passes are
+   Core's, `gpu_work::addLiveInstances`) reads
    which particles are alive this frame:
    - **Mark**: one bit per slot, 32 slots a word. **Blocks**: the live count of every 128 words (only over 4,096 slots).
    - **Finish**: the live count, the instance count (× parts) and the group counts of the next two dispatches.

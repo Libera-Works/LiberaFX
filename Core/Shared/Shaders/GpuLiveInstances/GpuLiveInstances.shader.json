@@ -37,7 +37,8 @@
   "profiles": {
     "compute": {
       "outputs": {
-        "godot": { "path": "src/Gpu/Shaders/LiberaGpuLiveInstances.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuLiveInstances" }
+        "godot": { "path": "src/Gpu/Shaders/LiberaGpuLiveInstances.h",
+          "modulePath": "src/Gpu/Modules/LiberaGpuLiveInstancesModule.generated.cpp", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuLiveInstances" }
       }
     }
   }

@@ -32,7 +32,7 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
     GpuMetaballPipelines metaballPipelines; // Created only when a program has a GPU Metaball Renderer.
     GpuWorkPrograms constraintPrograms; // Created only when a program has GPU constraints (#108).
     GpuWorkPrograms sortPrograms; // Created only when a renderer has a Sort Mode (#168).
-    GpuLivePipelines livePipelines; // Created only when a renderer draws sprites or models (#295).
+    GpuWorkPrograms livePrograms; // Created only when a renderer draws sprites or models (#295).
     GpuWorkPrograms fieldReducePrograms; // Created only when a program is a World Field source.
     // Main thread: GPU Field sources handed to the host, and those that currently have points.
     std::unordered_set<std::uint32_t> fieldSources, fieldSourcesWithPoints;

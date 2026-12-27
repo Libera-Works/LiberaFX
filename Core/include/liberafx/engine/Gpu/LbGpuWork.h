@@ -25,7 +25,7 @@ namespace liberafx::gpu_work {
 enum class Module : std::uint32_t { ParticleSort = 0, InstanceParameters = 1, SpriteInstances = 2, ModelInstances = 3, RenderGraph = 4, RenderGraphBatch = 5,
     PointSetParticles = 6, PointSetTopology = 7, PointSetInstall = 8,
     DrawBox = 9, StripBox = 10, Constraint = 11, FieldReduce = 12, FieldGather = 13,
-    Topology = 14, TopologyCustom = 15, TopologyInterpolate = 16, TopologyRender = 17, TopologySurface = 18, Metaball = 19, ParticleBlend = 20, Reach = 21, Particles = 22,
+    Topology = 14, TopologyCustom = 15, TopologyInterpolate = 16, TopologyRender = 17, TopologySurface = 18, Metaball = 19, ParticleBlend = 20, Reach = 21, Particles = 22, LiveInstances = 23,
     Fluid3D = 32, Fluid3DSurfaceEvents = 33, Fluid3DVolumeTexture = 34, Fluid2D = 35 };
 
 // The dispatches of one stage and step never read what another of them writes, so an executor may record those of several systems together (#336).
@@ -197,6 +197,27 @@ LIBERA_RUNTIME_CORE_API auto addSpriteInstances(Builder& builder, const Instance
     const IndirectGroups& indirect = {}) -> SpriteResources;
 LIBERA_RUNTIME_CORE_API void addModelInstances(Builder& builder, const InstancesInput& input, const InstanceBuffers& buffers,
     const IndirectGroups& indirect = {});
+
+// ---- Only the live instances of a draw (#295; GpuLiveInstances.lsl) ----
+// For an engine that draws one instance for each slot otherwise and can take the number of instances from a buffer. The counts are the
+// caller's, kept from frame to frame and zeros at first: the instance passes also cover the rows of the last time, so that a row past the
+// live ones is always zero.
+
+inline constexpr std::uint32_t kLbLiveCountWords = 8;
+// Bytes in the counts: group counts for the instances (64 threads) and for four texels of each (64 threads), then the number of instances.
+inline constexpr std::uint32_t kLbLiveInstanceGroups = 0, kLbLiveChannelGroups = 12, kLbLiveInstances = 28;
+
+struct LiveInstancesInput {
+    std::uint32_t structSize = sizeof(LiveInstancesInput);
+    std::uint32_t capacity = 0, particleBase = 0; // as in SortInput
+    std::uint32_t parts = 1;                      // instances for each particle
+    std::uint32_t sorted = 0;                     // 1: the order is that of a sort, which has the live slots first already
+};
+// The external buffers, by index. order: (0, slot) by rank, written when the draw is not sorted.
+struct LiveInstancesBuffers { std::uint32_t particles = 0, order = 0, counts = 0; };
+
+// Adds the passes. IndirectGroups{counts, kLbLiveInstanceGroups} is then for the instances and the material parameters.
+LIBERA_RUNTIME_CORE_API void addLiveInstances(Builder& builder, const LiveInstancesInput& input, const LiveInstancesBuffers& buffers);
 
 // ---- GPU Point Set sources (#140; GpuPointSetParticles.lsl, GpuPointSetTopology.lsl, GpuPointSetInstall.lsl) ----
 // The region and the scratch of a source are the caller's and live as long as it: gpu_point_set::regionWords, scratchWords.

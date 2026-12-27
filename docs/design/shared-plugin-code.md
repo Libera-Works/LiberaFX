@@ -389,7 +389,7 @@ command that is not in this table adds it here first. "Used today" is a search t
 | 5 | Constraints | clear; the same repeated group as the fluids | clear |
 | 6 | Lights, blur, distortion | a second kind of list: passes with our own shaders, render target slots, a texture of the scene as an input | in the plugins' raster code |
 
-Live instances in Godot (`LiberaFxGodotGpuLive`) need indirect groups as well. The read-back *call* stays in the plugin; Core says what is read, and what the words mean.
+Live instances in Godot (`LiberaFxGodotGpuLive`) are a list too (`addLiveInstances`); the instances and the material parameters take its counts as indirect groups. The read-back *call* stays in the plugin; Core says what is read, and what the words mean.
 
 **On lists in Unreal** (`LbGpuWork.h` and `Core/Source/Gpu/LbGpuWork*.cpp`; the plugin keeps the buffers that live between frames): the sort; the material parameters, instances
 and Render Graph of sprites and models; the snapshot and copy of Point Sets; the boxes of draws; the Constraints; the gathers of Fields; the strips between particles with the Render Graph and the surface of ribbons; the metaball surface; the mix of particles between two steps; the reach of instances that is read back for bounds. The step of one
