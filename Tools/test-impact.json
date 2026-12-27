@@ -545,7 +545,8 @@
     {
       "name": "Generated Shader SDK outputs inside an engine (drift check)",
       "globs": [
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/**", "Plugins/*/**/LiberaShaders.manifest.json*",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/**", "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/Modules/*.generated.cpp",
+        "Plugins/*/**/LiberaShaders.manifest.json*",
         "Plugins/Unity/**/*.compute", "Plugins/Unity/**/*.shader", "Plugins/Unity/**/*.hlsl",
         "Plugins/Godot/shaders/**/*.gdshaderinc", "Plugins/Godot/src/Gpu/Shaders/**", "Plugins/Godot/src/**/Libera*Shad*.h",
         "Plugins/Godot/src/**/Libera*Shad*.cpp", "Plugins/Godot/src/Fields/LiberaWaterFade.*"

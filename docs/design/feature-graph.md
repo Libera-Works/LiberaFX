@@ -1085,7 +1085,7 @@ GPU particle compiler (LiberaFx.Converter.Gpu), GPU editor workspace, program de
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--statistics` (smoke) |
-| Native | ctest | `liberafx_interop_gpu_payload_tests`, `liberafx_gpu_batch_tests` |
+| Native | ctest | `liberafx_interop_gpu_payload_tests`, `liberafx_gpu_batch_tests`, `liberafx_gpu_work_tests` |
 | Engine | Unreal | `Libera.Runtime.GpuChildren.Batched` (smoke), `Libera.Runtime.GpuChildren.ReleaseOnStop`, `Libera.GPU.Compute.SpawnIndexAcrossWrap`, `Libera.Runtime.GpuPoolScope.Equal` (smoke), `Libera.Runtime.GpuPoolScope.ReleaseOnDestroy`, `Libera.Runtime.GpuPoolScope.HoldEmptyPool`, `Libera.Runtime.GpuOnlyInstances`, `Libera.Runtime.GpuStages.Scene`, `Libera.Runtime.GpuStages.Slot` |
 | Engine | Godot | `gpu_children_smoke`, `gpu_pool_scope_smoke`, `gpu_live_instances_smoke` |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaGpuPoolVerification.Run`, `LiberaFx.Unity.Editor.LiberaGpuEndOfGameVerification.Run`, `LiberaFx.Unity.Editor.LiberaGpuStagesVerification.Run` |
