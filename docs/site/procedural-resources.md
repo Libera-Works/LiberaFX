@@ -716,6 +716,11 @@ Procedural Texture defaults to 256×256; its size is a power of two from 16 to
 | 4,096 | 128 MiB |
 | 8,192 | 512 MiB |
 
+These textures are not compressed, because the graphics card draws them while the effect plays: 8 bytes a pixel, which
+also keeps colors brighter than 1 and values below 0. To save memory, use your engine to compress a texture that never changes:
+the import makes [a texture asset](engine-integration.md#texture-assets) of it, and the next import keeps the asset's
+settings. BC7, for example, needs an eighth of the memory, but keeps only values from 0 to 1.
+
 A texture that moves or has a wired pin needs this memory once for each playing effect. A texture that never
 changes is shared. A device can have a lower limit. The engine then does not draw what uses the texture, and its log
 names both sizes; the texture never gets smaller by itself. The same happens in Unreal and Unity when the graphics
