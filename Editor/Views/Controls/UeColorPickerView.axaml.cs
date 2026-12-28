@@ -1,3 +1,4 @@
+using LiberaFx.ViewModels.Graph;
 using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -296,5 +297,5 @@ public partial class UeColorPickerView : UserControl
     }
 
     private static string Format(double value) =>
-        Math.Round(value, 4).ToString("0.####", CultureInfo.CurrentCulture);
+        NumberText.Show(value, 4, CultureInfo.CurrentCulture);
 }

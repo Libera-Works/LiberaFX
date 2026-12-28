@@ -38,6 +38,6 @@
         ]
       }
     },
-    { "id": "set", "name": "Set index", "type": "float", "defaultValue": -1, "hidden": true }
+    { "id": "set", "name": "Set index", "type": "float", "whole": true, "defaultValue": -1, "hidden": true }
   ]
 }

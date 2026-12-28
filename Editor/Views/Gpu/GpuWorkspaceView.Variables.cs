@@ -82,7 +82,7 @@ public partial class GpuWorkspaceView
                 initial.Children.Add(check);
                 continue;
             }
-            var box = new TextBox { Text = NumberText.Show(node.Value[index], CultureInfo.InvariantCulture), IsEnabled = enabled };
+            var box = new TextBox { Text = NumberText.Show(node.Value[index], CultureInfo.InvariantCulture, whole: node.Type is GpuType.Int or GpuType.UInt), IsEnabled = enabled };
             OnCommit(box, () =>
             {
                 if (NumberText.Read(box.Text, node.Value[index], CultureInfo.InvariantCulture, out var number) && float.IsFinite((float)number) && number != node.Value[index])

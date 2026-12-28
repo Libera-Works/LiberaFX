@@ -116,7 +116,7 @@ public sealed class ParticleTopologyEditorView : UserControl
         var label = text.Get("Particle.RibbonWidth");
         _panel.Children.Add(new TextBlock { Text = label });
         AutomationProperties.SetName(_width, label);
-        _width.Text = (draft?.Width ?? 1).ToString("G", CultureInfo.CurrentCulture);
+        _width.Text = NumberText.Show(draft?.Width ?? 1, CultureInfo.CurrentCulture);
         _panel.Children.Add(_width);
         AddHelp("RibbonWidthHelp", "Particle.RibbonWidthHelp");
         AutomationProperties.SetHelpText(_width, text.Get("Particle.RibbonWidthHelp"));

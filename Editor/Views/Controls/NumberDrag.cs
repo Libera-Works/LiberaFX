@@ -2,11 +2,13 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using LiberaFx.ViewModels.Graph;
 
 namespace LiberaFx.Views.Controls;
 
@@ -102,8 +104,26 @@ public sealed class NumberDrag
         if (!control.IsSet(AutomationProperties.HelpTextProperty)) control.Bind(AutomationProperties.HelpTextProperty, Help());
         Listen(control, () => BoxOf(control) is { } box ? (control, box) : null);
         control.PointerEntered += (_, _) => ShowCursor(control);
-        control.GotFocus += (_, _) => ShowCursor(control);
-        control.LostFocus += (_, _) => ShowCursor(control);
+        string? shown = null;
+        control.GotFocus += (_, _) =>
+        {
+            ShowCursor(control);
+            shown = (control as TextBox)?.Text;
+        };
+        control.LostFocus += (_, _) =>
+        {
+            ShowCursor(control);
+            if (control is TextBox box && shown is { } before && before.Contains(CultureOf(box).NumberFormat.NumberDecimalSeparator, StringComparison.Ordinal))
+                Dispatcher.UIThread.Post(() => ShowPoint(box));
+        };
+    }
+
+    // The value was already 1 and somebody typed "1": the binding sees no change, and the box would keep the text without its point (#598).
+    // Only where the box had one: frames and seeds have none.
+    private static void ShowPoint(TextBox box)
+    {
+        if (!box.IsKeyboardFocusWithin && BindingOperations.GetBindingExpressionBase(box, TextBox.TextProperty) is not null && box.Text is { } text && NumberText.WithPoint(text, CultureOf(box)) != text)
+            box.SetCurrentValue(TextBox.TextProperty, NumberText.WithPoint(text, CultureOf(box)));
     }
 
     private static TextBox? BoxOf(Control control) =>
@@ -266,7 +286,10 @@ public sealed class NumberDrag
         }
     }
 
-    private string TextOf(decimal value) => value.ToString("0.############################", CultureOf(_host));
+    // With a point where the box has one: 2.0 for a number with a fraction, 2 for a whole one (#598).
+    private string TextOf(decimal value) => value == _old && _oldText is { } old ? old
+        : value.ToString(_whole || decimal.Truncate(_old) == _old && _oldText?.Contains(CultureOf(_host).NumberFormat.NumberDecimalSeparator, StringComparison.Ordinal) != true
+            ? "0.############################" : "0.0###########################", CultureOf(_host));
 
     private void Show(decimal value)
     {

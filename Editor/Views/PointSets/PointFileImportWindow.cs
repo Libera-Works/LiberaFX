@@ -24,7 +24,7 @@ public sealed class PointFileImportWindow : Window
     private readonly TextBlock _name = new() { FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _axes = new() { TextWrapping = TextWrapping.Wrap };
     private readonly ComboBox _up = Choice("PointFileUp"), _front = Choice("PointFileFront"), _origin = Choice("PointFileOrigin"), _from = Choice("PointFilePointsFrom");
-    private readonly NumericUpDown _unit = Number("PointFileUnit", .000000001m, 1000000000m, "0.#########"), _most = Number("PointFileMost", 1, PointFiles.MaxPoints, "0"),
+    private readonly NumericUpDown _unit = Number("PointFileUnit", .000000001m, 1000000000m, "0.0########"), _most = Number("PointFileMost", 1, PointFiles.MaxPoints, "0"),
         _count = Number("PointFileCount", 1, PointFiles.MaxPoints, "0"), _seed = Number("PointFileSeed", int.MinValue, int.MaxValue, "0");
     private readonly CheckBox _mirror = new() { Name = "PointFileMirror", VerticalAlignment = VerticalAlignment.Center };
     private readonly CheckBox _copy = new() { Name = "PointFileCopy" };

@@ -1,3 +1,4 @@
+using LiberaFx.ViewModels.Graph;
 using System.Globalization;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -77,8 +78,8 @@ public sealed class CurveKeysEditor : StackPanel
         try
         {
             var key = _canvas.SelectedKey;
-            _time.Text = key?.Time.ToString("0.###", CultureInfo.InvariantCulture) ?? "0";
-            _value.Text = key?.Value.ToString("0.###", CultureInfo.InvariantCulture) ?? "0";
+            _time.Text = NumberText.Show(key?.Time ?? 0, 3, CultureInfo.InvariantCulture);
+            _value.Text = NumberText.Show(key?.Value ?? 0, 3, CultureInfo.InvariantCulture);
             _interpolation.SelectedIndex = key is null ? 0 : Math.Clamp(key.Interpolation, 0, 2);
         }
         finally { _showing = false; }

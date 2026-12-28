@@ -1,3 +1,4 @@
+using LiberaFx.ViewModels.Graph;
 using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -99,5 +100,5 @@ public sealed class LineStripsView : StackPanel
         ShowValue(); // a number that cannot be used goes back
     }
 
-    private static string Text(float value) => value.ToString("0.####", CultureInfo.InvariantCulture);
+    private static string Text(float value) => NumberText.Show(value, 4, CultureInfo.InvariantCulture);
 }

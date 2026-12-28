@@ -104,6 +104,7 @@
       "name": "Index",
       "displayNameKey": "PointSet.Index",
       "type": "float",
+      "whole": true,
       "defaultValue": -1
     },
     {

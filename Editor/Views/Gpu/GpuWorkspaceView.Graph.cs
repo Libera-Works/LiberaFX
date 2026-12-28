@@ -142,7 +142,7 @@ public partial class GpuWorkspaceView : UserControl
                             : (inputDef.DefaultValue.Count > 0 ? inputDef.DefaultValue[0] : 0d);
                         var box = new TextBox
                         {
-                            Text = NumberText.Show(initialVal, CultureInfo.InvariantCulture),
+                            Text = NumberText.Show(initialVal, CultureInfo.InvariantCulture, whole: inputDef.DefaultType is GpuType.Int or GpuType.UInt),
                             Width = 52,
                             FontSize = 10,
                             MinHeight = 20,
@@ -214,7 +214,7 @@ public partial class GpuWorkspaceView : UserControl
                     {
                         var box = new TextBox
                         {
-                            Text = NumberText.Show(n.Value.Count > 0 ? n.Value[0] : 0d, CultureInfo.InvariantCulture),
+                            Text = NumberText.Show(n.Value.Count > 0 ? n.Value[0] : 0d, CultureInfo.InvariantCulture, whole: n.Type is GpuType.Int or GpuType.UInt),
                             FontSize = 11,
                             MinHeight = 22,
                             Margin = new Thickness(8, 0, 8, 4)

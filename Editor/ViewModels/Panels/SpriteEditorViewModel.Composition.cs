@@ -1,3 +1,4 @@
+using LiberaFx.ViewModels.Graph;
 using System.ComponentModel;
 using System.Globalization;
 using System.Collections.ObjectModel;
@@ -174,19 +175,19 @@ public sealed partial class SpriteEditorViewModel
 
     public void MoveSelectedPart(double x, double y)
     {
-        PositionX = x.ToString("G8", CultureInfo.InvariantCulture);
-        PositionY = y.ToString("G8", CultureInfo.InvariantCulture);
+        PositionX = NumberText.WithPoint(x.ToString("G8", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
+        PositionY = NumberText.WithPoint(y.ToString("G8", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
         SetTransformKey();
     }
 
     private void RefreshPoseFields()
     {
         var pose = SelectedPart?.PoseAt(Playhead) ?? new SpritePose(0, 0, 0, 1, 1);
-        PositionX = pose.X.ToString("G8", CultureInfo.InvariantCulture);
-        PositionY = pose.Y.ToString("G8", CultureInfo.InvariantCulture);
-        Rotation = pose.RotationDegrees.ToString("G8", CultureInfo.InvariantCulture);
-        ScaleX = pose.ScaleX.ToString("G8", CultureInfo.InvariantCulture);
-        ScaleY = pose.ScaleY.ToString("G8", CultureInfo.InvariantCulture);
+        PositionX = NumberText.WithPoint(pose.X.ToString("G8", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
+        PositionY = NumberText.WithPoint(pose.Y.ToString("G8", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
+        Rotation = NumberText.WithPoint(pose.RotationDegrees.ToString("G8", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
+        ScaleX = NumberText.WithPoint(pose.ScaleX.ToString("G8", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
+        ScaleY = NumberText.WithPoint(pose.ScaleY.ToString("G8", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
     }
 
     private static bool Number(string value, out double result) =>
@@ -200,7 +201,7 @@ public sealed partial class SpriteEditorViewModel
         foreach (var cell in data.Cells) Cells.Add(cell);
         Frames.Clear();
         foreach (var frame in data.Frames) Frames.Add(frame);
-        _sequenceFps = data.Fps.ToString("R", CultureInfo.InvariantCulture);
+        _sequenceFps = NumberText.Show(data.Fps, CultureInfo.InvariantCulture);
         _rangeStart = data.StartFrame.ToString(CultureInfo.InvariantCulture);
         _rangeEnd = data.EndFrame.ToString(CultureInfo.InvariantCulture);
         _loop = data.Loop;
@@ -295,7 +296,7 @@ public sealed partial class SpriteEditorViewModel
     private void RefreshDurationField()
     {
         if (_selectedSequenceFrame is { } frame)
-            _durationMilliseconds = DurationToMilliseconds(frame.DurationFrames).ToString("G8", CultureInfo.InvariantCulture);
+            _durationMilliseconds = NumberText.WithPoint(DurationToMilliseconds(frame.DurationFrames).ToString("G8", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
         OnPropertyChanged(nameof(DurationMilliseconds));
     }
     private static int ParseInt(string value, int fallback) =>

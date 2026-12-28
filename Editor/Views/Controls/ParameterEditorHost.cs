@@ -585,7 +585,7 @@ public sealed class ParameterEditorHost : ContentControl
             if (dragging)
             {
                 changed = true;
-                box.SetCurrentValue(TextBox.TextProperty, slider.Value.ToString("G15", CultureInfo.CurrentCulture));
+                box.SetCurrentValue(TextBox.TextProperty, parameter.TextFor(slider.Value));
             }
             else parameter.NumericValue = slider.Value;
         };

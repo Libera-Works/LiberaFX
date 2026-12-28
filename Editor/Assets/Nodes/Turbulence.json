@@ -72,6 +72,7 @@
       "name": "Seed",
       "displayNameKey": "Noise.Seed",
       "type": "float",
+      "whole": true,
       "defaultValue": 0
     },
     {
@@ -79,6 +80,7 @@
       "name": "Octaves",
       "displayNameKey": "Noise.Octaves",
       "type": "float",
+      "whole": true,
       "defaultValue": 3
     },
     {

@@ -41,7 +41,7 @@ public sealed partial class SpriteEditorViewModel
                 ClearParts();
                 foreach (var part in composition.Tracks) AttachPart(new SpritePartViewModel(part));
                 SelectedPart = Parts.FirstOrDefault();
-                SequenceFps = composition.Fps.ToString("R", CultureInfo.InvariantCulture);
+                SequenceFps = NumberText.Show(composition.Fps, CultureInfo.InvariantCulture);
                 Loop = composition.Loop;
                 SetSourceSizeMismatch(SourceBitmap is { } bitmap &&
                     (bitmap.PixelSize.Width != composition.TextureWidth || bitmap.PixelSize.Height != composition.TextureHeight),

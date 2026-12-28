@@ -133,14 +133,14 @@ public partial class GpuWorkspaceView
         plane.Click += (_, _) => Run(() => vm.Edit(new() { Action = "fluid-output", AutomaticPlane = plane.IsChecked }));
         NodeInspector.Children.Add(plane);
         NodeInspector.Children.Add(new TextBlock { Text = text.Get("Fluid.AutomaticPlaneHint"), TextWrapping = TextWrapping.Wrap });
-        Add("Width", settings.Width, (s, v) => s with { Width = Integer(v) });
-        Add("Height", settings.Height, (s, v) => s with { Height = Integer(v) });
+        Add("Width", settings.Width, (s, v) => s with { Width = Integer(v) }, whole: true);
+        Add("Height", settings.Height, (s, v) => s with { Height = Integer(v) }, whole: true);
         Add("DomainWidth", settings.DomainWidth, (s, v) => s with { DomainWidth = (float)v });
         Add("DomainHeight", settings.DomainHeight, (s, v) => s with { DomainHeight = (float)v });
         if (settings.Model != Fluid2DModel.ShallowWater)
-            Add("PressureIterations", settings.PressureIterations, (s, v) => s with { PressureIterations = Integer(v) });
+            Add("PressureIterations", settings.PressureIterations, (s, v) => s with { PressureIterations = Integer(v) }, whole: true);
         Add("MaximumStep", settings.MaximumStep, (s, v) => s with { MaximumStep = (float)v });
-        Add("MaximumSubsteps", settings.MaximumSubsteps, (s, v) => s with { MaximumSubsteps = Integer(v) });
+        Add("MaximumSubsteps", settings.MaximumSubsteps, (s, v) => s with { MaximumSubsteps = Integer(v) }, whole: true);
         Add("VelocityDissipation", settings.VelocityDissipation, (s, v) => s with { VelocityDissipation = (float)v });
         if (settings.Model is Fluid2DModel.Smoke or Fluid2DModel.Combustion)
             Add("DensityDissipation", settings.DensityDissipation, (s, v) => s with { DensityDissipation = (float)v });
@@ -195,23 +195,22 @@ public partial class GpuWorkspaceView
         BuildFluidPushedBy();
         BuildFluidDrawConsumers(vm);
 
-        void Add(string id, double value, Func<Fluid2DSettings, double, Fluid2DSettings> update) =>
+        void Add(string id, double value, Func<Fluid2DSettings, double, Fluid2DSettings> update, bool whole = false) =>
             AddNumber(id, value, number => vm.Edit(new()
             {
                 Action = "fluid-settings", Fluid2D = update(vm.State.Fluid2D!, number)
-            }), compactFloat: true);
+            }), whole);
 
-        void AddNumber(string id, double value, Action<double> update, bool compactFloat = false)
+        void AddNumber(string id, double value, Action<double> update, bool whole = false)
         {
             NodeInspector.Children.Add(new TextBlock { Text = text.Get("Fluid." + id) });
             var input = new TextBox
             {
-                Name = "Fluid" + id, Text = compactFloat ? ((float)value).ToString("R", CultureInfo.InvariantCulture)
-                    : value.ToString("R", CultureInfo.InvariantCulture),
+                Name = "Fluid" + id, Text = NumberText.Show(value, CultureInfo.InvariantCulture, whole),
                 IsEnabled = !vm.Graph.IsReadOnly
             };
             var row = new Grid { ColumnDefinitions = new("*,Auto"), ColumnSpacing = 4 };
-            Controls.NumberDrag.Enable(input);
+            Controls.NumberDrag.Enable(input, whole);
             row.Children.Add(input);
             var apply = Button(text.Get("Fluid.Apply"), () => update(double.Parse(input.Text ?? "",
                 NumberStyles.Float, CultureInfo.InvariantCulture)));
@@ -259,7 +258,7 @@ public partial class GpuWorkspaceView
                 if (node.Kind is not (Fluid2DForceKind.Noise or Fluid2DForceKind.CurlNoise) && id is not ("X" or "Y" or "Strength")) continue;
                 if (node.Kind is not (Fluid2DForceKind.Acceleration or Fluid2DForceKind.Smoothstep) && id is "X" or "Y") continue;
                 panel.Children.Add(new TextBlock { Text = text.Get("Fluid.Force." + id) });
-                var input = new TextBox { Text = NumberText.Show(value, CultureInfo.InvariantCulture), IsEnabled = !vm.Graph.IsReadOnly };
+                var input = new TextBox { Text = NumberText.Show(value, CultureInfo.InvariantCulture, whole: id is "Seed" or "Octaves"), IsEnabled = !vm.Graph.IsReadOnly };
                 Controls.NumberDrag.Enable(input, whole: id is "Seed" or "Octaves");
                 inputs[id] = input; panel.Children.Add(input);
             }

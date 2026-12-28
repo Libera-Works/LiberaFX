@@ -190,7 +190,7 @@ public partial class GpuWorkspaceView : UserControl
             {
                 var box = new TextBox
                 {
-                    Text = NumberText.Show(i < values.Count ? values[i] : 0d, CultureInfo.InvariantCulture),
+                    Text = NumberText.Show(i < values.Count ? values[i] : 0d, CultureInfo.InvariantCulture, whole: gpuType is GpuType.Int or GpuType.UInt),
                     HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch
                 };
                 box.LostFocus += (_, _) => onCommit();
@@ -228,7 +228,7 @@ public partial class GpuWorkspaceView : UserControl
             {
                 var box = new TextBox
                 {
-                    Text = NumberText.Show(tier < n.Value.Count ? n.Value[tier] : 0d, CultureInfo.InvariantCulture),
+                    Text = NumberText.Show(tier < n.Value.Count ? n.Value[tier] : 0d, CultureInfo.InvariantCulture, whole: n.Type is GpuType.Int or GpuType.UInt),
                     IsEnabled = !vm.Graph.IsReadOnly
                 };
                 tierBoxes.Add(NumberDrag.Enable(box));
@@ -303,7 +303,7 @@ public partial class GpuWorkspaceView : UserControl
         };
         var collideFactorBox = new NumericUpDown
         {
-            Name = "CollideSizeFactor", Value = (decimal)(n.RadiusFromSize ?? 1), Minimum = 0, Maximum = 1000, Increment = 0.1m,
+            Name = "CollideSizeFactor", Value = (decimal)(n.RadiusFromSize ?? 1), Minimum = 0, Maximum = 1000, Increment = 0.1m, FormatString = "0.0###",
             IsEnabled = !vm.Graph.IsReadOnly
         };
         void AddCollideRadius()
@@ -355,7 +355,7 @@ public partial class GpuWorkspaceView : UserControl
         var pointSetStreamBox = new NumericUpDown { Minimum = 0, Maximum = 1000, Increment = 1, FormatString = "0",
             Value = (decimal)(n.Value.Count == 1 && pointSetPick <= 1 ? n.Value[0] : 0), IsEnabled = !vm.Graph.IsReadOnly };
         // A sweep's seconds (#105 curve picks).
-        var pointSetDurationBox = new NumericUpDown { Minimum = 0.01m, Maximum = 100000, Increment = 0.1m, FormatString = "0.###",
+        var pointSetDurationBox = new NumericUpDown { Minimum = 0.01m, Maximum = 100000, Increment = 0.1m, FormatString = "0.0##",
             Value = (decimal)(n.Value.Count == 1 && pointSetPick == 3 ? n.Value[0] : 1), IsEnabled = !vm.Graph.IsReadOnly };
         if (n.Op is GpuOp.PointSetSample or GpuOp.PointSetCount)
         {

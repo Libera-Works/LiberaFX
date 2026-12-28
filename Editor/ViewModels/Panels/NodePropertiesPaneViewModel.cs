@@ -63,11 +63,11 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
     public bool CanEditRootWarmup => ShowRootEffectSettings && !_graph.IsReadOnly;
     public string RootWarmupTime
     {
-        get => _graph.WarmupTime.ToString("0.###", CultureInfo.InvariantCulture);
+        get => NumberText.Show(_graph.WarmupTime, 3, CultureInfo.InvariantCulture);
         set
         {
             if (!CanEditRootWarmup) return;
-            if (!double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed))
+            if (!NumberText.Read(value, _graph.WarmupTime, 3, CultureInfo.InvariantCulture, out var parsed))
             {
                 _graph.ReportStatus("Warmup time must be a valid number (0..600).");
                 OnPropertyChanged(nameof(RootWarmupTime));
@@ -119,11 +119,11 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
     public bool HasSpawnableWarmup => ShowSpawnableWarmupSettings && !_node!.IsEffectNode && _node.ChildGraph?.WarmupTime > 0;
     public string SpawnableWarmupTime
     {
-        get => (_node?.ChildGraph?.WarmupTime ?? 0).ToString("0.###", CultureInfo.InvariantCulture);
+        get => NumberText.Show(_node?.ChildGraph?.WarmupTime ?? 0, 3, CultureInfo.InvariantCulture);
         set
         {
             if (!CanEditSpawnableWarmup || _node is not { } node) return;
-            if (!double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed))
+            if (!NumberText.Read(value, node.ChildGraph?.WarmupTime ?? 0, 3, CultureInfo.InvariantCulture, out var parsed))
             {
                 _graph.ReportStatus("Warmup time must be a valid number (0..600).");
                 OnPropertyChanged(nameof(SpawnableWarmupTime));

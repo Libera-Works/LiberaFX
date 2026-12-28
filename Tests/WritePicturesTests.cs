@@ -186,7 +186,7 @@ internal static class WritePicturesTests
                 ProceduralPictures.Write(recipe is null ? texture : Texture(recipe), with, folder, true).Pictures.DescriptionFile;
             var editor = main.SpriteEditorPane!.Editor;
             Require(main.OpenPicturesInSpriteEditor(Write(settings)) == PictureTrack.New, "The first opening makes a new track.");
-            Require(editor.Cells.Count == 4 && editor.Frames.Count == 3 && editor.SequenceFps == "10" && editor.SourceBitmap?.PixelSize.Width == 64 &&
+            Require(editor.Cells.Count == 4 && editor.Frames.Count == 3 && editor.SequenceFps == "10.0" && editor.SourceBitmap?.PixelSize.Width == 64 &&
                 editor.Frames.Select(frame => editor.Cells.ToList().FindIndex(cell => cell.Id == frame.CellId)).SequenceEqual([0, 1, 2]), "The pictures lie on the track in order.");
             Require(editor.Catalog.SelectedAsset is null && !editor.CanApply && editor.Status.Contains("choose it as the texture", StringComparison.Ordinal), "The user chooses the texture: " + editor.Status);
             Require(editor.SelectInitialAsset(peer, new("res://fx/Spark_2x2.png", "Spark_2x2", "texture", "Godot")) && editor.CanApply, "Chosen.");

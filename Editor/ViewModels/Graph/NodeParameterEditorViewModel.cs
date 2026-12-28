@@ -362,7 +362,7 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
     {
         get => Type switch
         {
-            "float" => NumberText.Show(Value.GetDouble(), CultureInfo.CurrentCulture),
+            "float" => NumberText.Show(Value.GetDouble(), CultureInfo.CurrentCulture, _definition.Whole),
             "int" => Value.GetInt32().ToString(CultureInfo.CurrentCulture),
             "string" => Value.GetString() ?? string.Empty,
             _ => JsonValue
@@ -381,6 +381,9 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
                 Reject("Messages.EnterValidNumber");
         }
     }
+
+    /// <summary>The text that <see cref="ValueText"/> has for this number.</summary>
+    public string TextFor(double value) => Type == "int" ? value.ToString("0", CultureInfo.CurrentCulture) : NumberText.Show(value, CultureInfo.CurrentCulture, _definition.Whole);
 
     public bool BoolValue
     {

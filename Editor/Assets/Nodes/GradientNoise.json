@@ -58,6 +58,7 @@
       "name": "Seed",
       "displayNameKey": "Noise.Seed",
       "type": "float",
+      "whole": true,
       "defaultValue": 0
     }
   ]

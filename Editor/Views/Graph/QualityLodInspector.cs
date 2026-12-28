@@ -88,7 +88,7 @@ public sealed class QualityLodInspector : UserControl
         _panel.Children.Add(add);
 
         // Hysteresis (percent of a band border, the whole effect).
-        var hysteresis = NumberBox("LodHysteresis", (levels.Hysteresis * 100).ToString("0.#", CultureInfo.InvariantCulture), 64, editable);
+        var hysteresis = NumberBox("LodHysteresis", NumberText.Show(levels.Hysteresis * 100, 1, CultureInfo.InvariantCulture), 64, editable);
         Controls.NumberDrag.SetMaximum(hysteresis, DrawLevels.MaximumHysteresis * 100);
         ToolTip.SetTip(hysteresis, text.Get("QualityLod.HysteresisTip"));
         Commit(hysteresis, value =>
@@ -102,7 +102,7 @@ public sealed class QualityLodInspector : UserControl
         _panel.Children.Add(Labeled(text.Get("QualityLod.Hysteresis"), hysteresisRow));
         // #249: the transition window (seconds, the whole effect) for draws whose material reads LOD Fade; empty = the
         // project's value (Settings ▸ Project ▸ Quality and LOD), shown beside the box.
-        var transition = NumberBox("LodTransition", levels.Transition?.ToString("0.##", CultureInfo.InvariantCulture) ?? "", 64, editable);
+        var transition = NumberBox("LodTransition", levels.Transition is { } blend ? NumberText.Show(blend, 2, CultureInfo.InvariantCulture) : "", 64, editable);
         Controls.NumberDrag.SetMaximum(transition, DrawLevels.MaximumTransition);
         ToolTip.SetTip(transition, text.Get("QualityLod.TransitionTip"));
         Commit(transition, value =>
@@ -152,7 +152,7 @@ public sealed class QualityLodInspector : UserControl
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         row.Children.Add(new TextBlock { Text = text.Get("QualityLod.LodName", band), MinWidth = 52, VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeight.SemiBold });
         row.Children.Add(new TextBlock { Text = Distance(band == 0 ? 0 : bands.Bands[band - 1]) + " –", VerticalAlignment = VerticalAlignment.Center });
-        var distance = NumberBox($"LodDistance_{tier}_{band}", Distance(bands.Bands[band]), 72, editable && bands.Preset is null);
+        var distance = NumberBox($"LodDistance_{tier}_{band}", NumberText.Show(bands.Bands[band], 3, CultureInfo.InvariantCulture), 72, editable && bands.Preset is null);
         ToolTip.SetTip(distance, text.Get(bands.Preset is null ? "QualityLod.DistanceTip" : "QualityLod.PresetDistanceTip"));
         AutomationProperties.SetName(distance, text.Get("QualityLod.LodName", band));
         Commit(distance, value =>

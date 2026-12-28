@@ -44,6 +44,7 @@
       "id": "value",
       "name": "Count",
       "type": "float",
+      "whole": true,
       "defaultValue": 0
     }
   ]

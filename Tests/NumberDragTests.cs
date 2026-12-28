@@ -43,6 +43,7 @@ internal static class NumberDragTests
             Parameters();
             Cards();
             Tails();
+            Points();
             CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
             Comma();
         }
@@ -147,7 +148,7 @@ internal static class NumberDragTests
             Require(sets.SequenceEqual(["1.2"]), "a drag sets the value once.");
             Require(!box.IsKeyboardFocusWithin, "a drag does not start an edit.");
             mouse.Drag(box, -20);
-            Equal(box.Text, "1", "The way back.");
+            Equal(box.Text, "1.0", "The way back, with the point that the box has.");
             mouse.Drag(box, 5, KeyModifiers.Shift);
             Equal(box.Text, "1.5", "Shift is 10 times as fast.");
             mouse.Drag(box, -5, KeyModifiers.Control);
@@ -156,7 +157,7 @@ internal static class NumberDragTests
             mouse.Press(box);
             mouse.Move(3);
             mouse.Move(500);
-            Equal(box.Text, "2", "The maximum holds.");
+            Equal(box.Text, "2.0", "The maximum holds.");
             mouse.Move(-1);
             Require(box.Text != "2", "from the limit the way back starts at once.");
             Require(NumberDrag.IsDragging(box) && sets.Count == 0, "nothing is set before the end.");
@@ -299,8 +300,8 @@ internal static class NumberDragTests
     // #457: a box shows what a 32-bit float can carry, and reading it back does not change what is stored.
     private static void Tails()
     {
-        foreach (var (stored, shown) in new[] { (0.45 - 0.78, "-0.33"), (0.4499999999999996, "0.45"), (0.1, "0.1"), ((double)0.1f, "0.1"), (0, "0"),
-            (1.0 / 3, "0.33333334"), (100000000, "100000000"), (1e-7, "1E-07"), (1e300, "1E+300"), (1e-300, "1E-300"), (2, "2") })
+        foreach (var (stored, shown) in new[] { (0.45 - 0.78, "-0.33"), (0.4499999999999996, "0.45"), (0.1, "0.1"), ((double)0.1f, "0.1"), (0, "0.0"),
+            (1.0 / 3, "0.33333334"), (100000000, "100000000.0"), (-3, "-3.0"), (1e-7, "1E-07"), (1e300, "1E+300"), (1e-300, "1E-300"), (2, "2.0") })
         {
             var text = NumberText.Show(stored, CultureInfo.InvariantCulture);
             Equal(text, shown, $"the text of {stored:R}.");
@@ -339,6 +340,71 @@ internal static class NumberDragTests
         var vectorEditor = new NodeParameterEditorViewModel(vectorGraph, vectorNode, vector) { Y = "5" };
         Equal(vectorEditor.X, "-0.33", "a part of a vector.");
         Require(vectorNode.GetParameterValue(vector).EnumerateArray().Select(item => item.GetDouble()).SequenceEqual([tail, 5, 3]), "the other parts keep all digits.");
+    }
+
+    // #598: a number with a fraction shows its point, a whole number does not. Only the text: the value and the undo steps stay.
+    private static void Points()
+    {
+        Equal(NumberText.Show(-0.0, CultureInfo.InvariantCulture), "0.0", "a zero has no sign.");
+        Equal(NumberText.Show(3, CultureInfo.InvariantCulture, whole: true), "3", "a float that means a whole number.");
+        Equal(NumberText.Show(2, CultureInfo.GetCultureInfo("de-DE")), "2,0", "the point of the language.");
+        Equal(NumberText.Show(12.34567, 3, CultureInfo.InvariantCulture), "12.346", "three digits behind the point.");
+        Equal(NumberText.Show(12, 3, CultureInfo.InvariantCulture), "12.0", "and at least one.");
+        Require(NumberText.Read("12.346", 12.34567, 3, CultureInfo.InvariantCulture, out var kept) && kept == 12.34567, "digits that are not shown are kept.");
+
+        var history = new UndoRedoManager();
+        var graph = new GraphWorkspaceViewModel(history);
+        GraphNodeViewModel Add(string kind) => graph.CreateNode(GraphNodeDefinition.All.Single(item => item.TypeName == kind).Kind, 60, 60);
+        NodeParameterEditorViewModel Editor(GraphNodeViewModel node, string id) => new(graph, node, node.Definition.Parameters.Single(item => item.Id == id));
+        var fbm = Add("Fbm");
+        Equal(Editor(fbm, "seed").ValueText, "0", "a seed is whole, though its pin is a Float.");
+        Equal(Editor(fbm, "octaves").ValueText, "3", "octaves are whole.");
+        Equal(Editor(fbm, "position").DisplayValue, "(0.0, 0.0, 0.0)", "every part of a vector.");
+        var whole = GraphNodeDefinition.All.First(item => item.Parameters.Any(parameter => parameter is { Type: "int", Hidden: false }) && Try(item.Kind) is not null);
+        var count = whole.Parameters.First(parameter => parameter is { Type: "int", Hidden: false });
+        Require(!Editor(Try(whole.Kind)!, count.Id).ValueText.Contains('.'), $"{whole.TypeName}.{count.Id} is an int and has no point.");
+        GraphNodeViewModel? Try(GraphNodeKind kind)
+        {
+            try { return graph.CreateNode(kind, 60, 60); }
+            catch (InvalidOperationException) { return null; } // not in this graph
+        }
+
+        var node = graph.CreateNode(GraphNodeKind.Float, 60, 60);
+        var number = node.Definition.Parameters.First(item => item.Type == "float");
+        foreach (var compact in new[] { false, true })
+        {
+            graph.SetParameter(node, number.Id, JsonSerializer.SerializeToElement(1));
+            var stored = node.GetParameterValue(number).GetRawText();
+            var before = graph.CreateSnapshot();
+            var changes = 0;
+            void Count(object? sender, EventArgs e) => changes++;
+            var host = new ParameterEditorHost { DataContext = Editor(node, number.Id), Compact = compact, Width = 500 };
+            var other = new TextBox();
+            With(new StackPanel { Children = { host, other } }, (_, _) =>
+            {
+                var box = host.GetVisualDescendants().OfType<TextBox>().Single();
+                history.StateChanged += Count;
+                void Leave(string? typed = null)
+                {
+                    box.Focus();
+                    Dispatcher.UIThread.RunJobs();
+                    Require(box.IsKeyboardFocusWithin, "the box has the keyboard.");
+                    if (typed is not null) box.Text = typed;
+                    other.Focus();
+                    Dispatcher.UIThread.RunJobs();
+                }
+                Equal(box.Text, "1.0", "a stored 1 has its point.");
+                Leave();
+                Require(changes == 0 && node.GetParameterValue(number).GetRawText() == stored, $"leaving the box is no edit: {changes} steps, {node.GetParameterValue(number).GetRawText()}.");
+                Leave("1");
+                Require(changes == 0, "typing the same number without its point is no edit.");
+                Equal(box.Text, "1.0", "and the point is back.");
+                Leave("4");
+                Require(node.GetParameterValue(number).GetDouble() == 4 && changes > 0, "a number typed without a point is taken.");
+                Equal(box.Text, "4.0", "and shows its point.");
+                history.StateChanged -= Count;
+            });
+        }
     }
 
     private static void Cards()

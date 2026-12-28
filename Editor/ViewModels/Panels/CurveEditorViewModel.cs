@@ -738,7 +738,7 @@ public sealed class CurveEditorViewModel : Tool, IDisposable
         return groups;
     }
 
-    private static string Format(double? value) => value?.ToString("G8", CultureInfo.CurrentCulture) ?? "";
+    private static string Format(double? value) => value is { } number ? NumberText.WithPoint(number.ToString("G8", CultureInfo.CurrentCulture), CultureInfo.CurrentCulture) : "";
 }
 
 public sealed record CurveDisplay(GraphNodeViewModel Node, FCurveSnapshot Curve, IBrush Brush);

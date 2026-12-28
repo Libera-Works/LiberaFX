@@ -31,7 +31,7 @@ public sealed partial class SpriteEditorViewModel : ObservableObject, IDisposabl
     private SpriteAnimationFrame? _selectedSequenceFrame;
     private string _cellName = string.Empty;
     private string _cellX = "0", _cellY = "0", _cellWidth = "1", _cellHeight = "1";
-    private string _sequenceFps = "12", _rangeStart = "0", _rangeEnd = "0";
+    private string _sequenceFps = "12.0", _rangeStart = "0", _rangeEnd = "0";
     private string _durationMilliseconds = "83.333333";
     private bool _loop = true;
     private double _elapsedSeconds;
@@ -49,7 +49,7 @@ public sealed partial class SpriteEditorViewModel : ObservableObject, IDisposabl
     private SpriteCompositionData? _loadedComposition;
     private SpritePartViewModel? _selectedPart;
     private readonly ObservableCollection<SpriteAnimationFrame> _emptyFrames = [];
-    private string _keyTime = "0", _positionX = "0", _positionY = "0", _rotation = "0", _scaleX = "1", _scaleY = "1";
+    private string _keyTime = "0", _positionX = "0.0", _positionY = "0.0", _rotation = "0.0", _scaleX = "1.0", _scaleY = "1.0";
     private double _playhead, _playbackStart;
 
     public EngineAssetsWindowViewModel Catalog { get; }
@@ -196,7 +196,7 @@ public sealed partial class SpriteEditorViewModel : ObservableObject, IDisposabl
                     _frame = index.ToString(CultureInfo.InvariantCulture);
                     OnPropertyChanged(nameof(Frame));
                 }
-                _durationMilliseconds = DurationToMilliseconds(value.DurationFrames).ToString("G8", CultureInfo.InvariantCulture);
+                _durationMilliseconds = NumberText.WithPoint(DurationToMilliseconds(value.DurationFrames).ToString("G8", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
                 OnPropertyChanged(nameof(DurationMilliseconds));
             }
             RefreshPreview();

@@ -52,7 +52,7 @@ public sealed partial class EngineAssetsWindowViewModel : ObservableObject, IDis
     private string _tags = string.Empty;
     private string _columns = "1";
     private string _rows = "1";
-    private string _fps = "12";
+    private string _fps = "12.0";
     private int _offset;
     private int _total;
     private AssetPeerOption? _selectedPeer;

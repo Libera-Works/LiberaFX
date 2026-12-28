@@ -61,6 +61,7 @@
       "name": "Choose",
       "displayNameKey": "ValueLogic.Port.Choose",
       "type": "float",
+      "whole": true,
       "defaultValue": 0
     },
     {

@@ -1,3 +1,4 @@
+using LiberaFx.ViewModels.Graph;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
@@ -146,7 +147,7 @@ internal sealed class PointSetSheetCanvas : Control
     }
 
     public string CellText(int row, PointSetColumn column, int lane) =>
-        _table is null ? "" : _table.Values(_domain, row, column)[lane].ToString("R", CultureInfo.InvariantCulture);
+        _table is null ? "" : NumberText.Show(_table.Values(_domain, row, column)[lane], CultureInfo.InvariantCulture, whole: column.Type.StartsWith("UInt", StringComparison.Ordinal));
 
     public void Show(IPointSetSheetSource? table, PointSetDomain domain)
     {

@@ -97,6 +97,7 @@
       "name": "Burst count",
       "displayNameKey": "Cpu.Port.BurstCount",
       "type": "float",
+      "whole": true,
       "defaultValue": 0,
       "hidden": true
     },

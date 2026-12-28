@@ -12,12 +12,13 @@ Apply these rules whenever creating or modifying any Avalonia view, control, ins
 Match `Editor/Views/EditorChrome.axaml` across both XAML and C# code-behind views:
 
 - **Inputs (`TextBox`, `ComboBox`, `NumericUpDown`)**:
-  - `MinHeight = 26` (prefer `Height = 26` for single-line inputs in inspector grids), `Padding = new Thickness(6, 3)`, `VerticalContentAlignment = VerticalAlignment.Center`.
+  - The height is one shared value, `InputSize.Height` (`Editor/Models/Appearance/InputSize.Height.cs`; in XAML `{DynamicResource EditorInputHeight}`), and the padding another, `{DynamicResource EditorInputPadding}`, which puts the digits in the middle for the font of the settings. Never write the number. It is a `MinHeight`, never a `Height`: a larger font makes the box grow. `EditorChrome.axaml` already gives both to every `TextBox`, `ComboBox`, `NumericUpDown` and `CheckBox` (#598; test `--input-height`).
+  - A number that may have a fraction takes its text from `NumberText.Show`: it always has a point (`1.0`). A whole number has none.
   - Use `NumericUpDown { ShowButtonSpinner = false }` when compact horizontal width is needed (e.g., preview time scrubbers), or replace with a compact `TextBox` when spinner buttons add unnecessary height/width.
   - Set `TextControlThemeMinWidth = 0.0` (already in `EditorChrome.axaml` / `ParameterEditorHost`) when placing multiple compact numeric fields side-by-side (e.g., `Vector2`/`Vector3`/`Vector4`) so inputs do not clip at narrow widths.
 - **Buttons**:
-  - Standard action buttons: `Classes.Add("editor-action")`, `MinHeight = 26`, `Padding = new Thickness(10, 3)`.
-  - Toolbar/header icon buttons (`IconButton`): uniform `24x24` or `26x26` (`Width`, `Height`, `MinWidth`, `MinHeight`, `Padding = new Thickness(0)`). Never mix different heights in the same header or toolbar row.
+  - Standard action buttons: `Classes.Add("editor-action")`; the class gives the height of an input. No padding above and below: it makes the button taller than the box beside it.
+  - Toolbar/header icon buttons (`IconButton`): uniform `24x24`, or `InputSize.Height` beside an input (`Width`, `Height`, `MinWidth`, `MinHeight`, `Padding = new Thickness(0)`). Never mix different heights in the same header or toolbar row.
   - Use `VerticalAlignment = VerticalAlignment.Center` on every control in horizontal rows so checkboxes, buttons, and inputs share the same vertical center.
 
 ## 2. Inspector Layout & Hierarchy
@@ -26,7 +27,7 @@ Match `Editor/Views/EditorChrome.axaml` across both XAML and C# code-behind view
 - **Property rows**:
   - Use a `Grid` (`ColumnDefinitions = "120,*"` or `"124,*,Auto"`, `ColumnSpacing = 8`–`14`) with `HorizontalAlignment = Stretch` on the editor control—never a horizontal `StackPanel` with arbitrary `MinWidth`, which causes jagged right edges.
   - Label `TextBlock`: `VerticalAlignment = VerticalAlignment.Center`, `TextTrimming = TextTrimming.CharacterEllipsis`.
-- **Top-level Name row**: Align its label/input column widths with the parameter table below (`124,*,Auto`, `ColumnSpacing = 14`, `26px` input height, `24x24` lock icon button).
+- **Top-level Name row**: Align its label/input column widths with the parameter table below (`124,*,Auto`, `ColumnSpacing = 14`, input height and lock button of `InputSize.Height`).
 - **Sub-parameter / Category indentation**: Indent grouped sub-pins/child parameters slightly (e.g. `Margin = new Thickness(10, 0, 0, 0)`) under their category header (`Renderer`, `Discontinuity`, `If/False`, etc.).
 - **Number formatting**: Truncate long floating-point displays on compact node pins with ellipsis (`...`) while keeping full precision in the resizable Inspector.
 

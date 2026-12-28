@@ -91,15 +91,15 @@ public partial class GpuWorkspaceView
         };
         NodeInspector.Children.Add(model);
         NodeInspector.Children.Add(new TextBlock { Text = text.Get("Fluid3D.ModelHint"), TextWrapping = TextWrapping.Wrap });
-        Add("Width", settings.Width, (s, v) => s with { Width = Integer(v) });
-        Add("Height", settings.Height, (s, v) => s with { Height = Integer(v) });
-        Add("Depth", settings.Depth, (s, v) => s with { Depth = Integer(v) });
+        Add("Width", settings.Width, (s, v) => s with { Width = Integer(v) }, whole: true);
+        Add("Height", settings.Height, (s, v) => s with { Height = Integer(v) }, whole: true);
+        Add("Depth", settings.Depth, (s, v) => s with { Depth = Integer(v) }, whole: true);
         Add("DomainWidth", settings.DomainWidth, (s, v) => s with { DomainWidth = (float)v });
         Add("DomainHeight", settings.DomainHeight, (s, v) => s with { DomainHeight = (float)v });
         Add("DomainDepth", settings.DomainDepth, (s, v) => s with { DomainDepth = (float)v });
-        Add("PressureIterations", settings.PressureIterations, (s, v) => s with { PressureIterations = Integer(v) });
+        Add("PressureIterations", settings.PressureIterations, (s, v) => s with { PressureIterations = Integer(v) }, whole: true);
         Add("MaximumStep", settings.MaximumStep, (s, v) => s with { MaximumStep = (float)v });
-        Add("MaximumSubsteps", settings.MaximumSubsteps, (s, v) => s with { MaximumSubsteps = Integer(v) });
+        Add("MaximumSubsteps", settings.MaximumSubsteps, (s, v) => s with { MaximumSubsteps = Integer(v) }, whole: true);
         Add("VelocityDissipation", settings.VelocityDissipation, (s, v) => s with { VelocityDissipation = (float)v });
         if (settings.Model != Fluid3DModel.Water)
         {
@@ -142,7 +142,7 @@ public partial class GpuWorkspaceView
         Add("ColorB", settings.ColorB, (s, v) => s with { ColorB = (float)v });
         Add("ColorA", settings.ColorA, (s, v) => s with { ColorA = (float)v });
         Add("Absorption", settings.Absorption, (s, v) => s with { Absorption = (float)v });
-        Add("MarchSteps", settings.MarchSteps, (s, v) => s with { MarchSteps = Integer(v) });
+        Add("MarchSteps", settings.MarchSteps, (s, v) => s with { MarchSteps = Integer(v) }, whole: true);
         if (settings.Model == Fluid3DModel.Combustion) Add("Emission", settings.Emission, (s, v) => s with { Emission = (float)v });
         if (settings.Model == Fluid3DModel.Water) Add("Foam", settings.Foam, (s, v) => s with { Foam = (float)v });
         if (settings.Model != Fluid3DModel.Water) BuildFluid3DLight(vm);
@@ -154,15 +154,15 @@ public partial class GpuWorkspaceView
         BuildFluidPushedBy();
         BindingsPanel.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Fluid3D.PublishHint"), TextWrapping = TextWrapping.Wrap, Margin = new(0, 8, 0, 0) });
 
-        void Add(string id, double value, Func<Fluid3DSettings, double, Fluid3DSettings> update)
+        void Add(string id, double value, Func<Fluid3DSettings, double, Fluid3DSettings> update, bool whole = false)
         {
             NodeInspector.Children.Add(new TextBlock { Text = text.Get("Fluid3D." + id) });
             var input = new TextBox
             {
-                Name = "Fluid3D" + id, Text = ((float)value).ToString("R", CultureInfo.InvariantCulture), IsEnabled = !vm.Graph.IsReadOnly
+                Name = "Fluid3D" + id, Text = NumberText.Show(value, CultureInfo.InvariantCulture, whole), IsEnabled = !vm.Graph.IsReadOnly
             };
             var row = new Grid { ColumnDefinitions = new("*,Auto"), ColumnSpacing = 4 };
-            Controls.NumberDrag.Enable(input);
+            Controls.NumberDrag.Enable(input, whole);
             row.Children.Add(input);
             var apply = Button(text.Get("Fluid.Apply"), () => Edit(update(vm.State.Fluid3D!,
                 double.Parse(input.Text ?? "", NumberStyles.Float, CultureInfo.InvariantCulture))));
@@ -217,7 +217,7 @@ public partial class GpuWorkspaceView
                 if (node.Kind != Fluid2DForceKind.Acceleration && id == "Z") continue;
                 if (node.Kind is not (Fluid2DForceKind.Acceleration or Fluid2DForceKind.Smoothstep) && id is "X" or "Y") continue;
                 panel.Children.Add(new TextBlock { Text = text.Get("Fluid.Force." + id) });
-                var input = new TextBox { Text = NumberText.Show(value, CultureInfo.InvariantCulture), IsEnabled = !vm.Graph.IsReadOnly };
+                var input = new TextBox { Text = NumberText.Show(value, CultureInfo.InvariantCulture, whole: id is "Seed" or "Octaves"), IsEnabled = !vm.Graph.IsReadOnly };
                 Controls.NumberDrag.Enable(input, whole: id is "Seed" or "Octaves");
                 inputs[id] = input;
                 panel.Children.Add(input);

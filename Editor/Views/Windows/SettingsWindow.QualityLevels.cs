@@ -1,3 +1,4 @@
+using LiberaFx.ViewModels.Graph;
 using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
@@ -43,7 +44,7 @@ public partial class SettingsWindow
             QualityTierRows.Children.Add(row);
         }
         // #249: the project's LOD transition window (effects without their own use it).
-        ProjectLodTransition.Text = profile.Settings.EffectiveLodTransition.ToString("0.##", CultureInfo.InvariantCulture);
+        ProjectLodTransition.Text = NumberText.Show(profile.Settings.EffectiveLodTransition, 2, CultureInfo.InvariantCulture);
         _lodPresetRows.Clear();
         LodPresetRows.Children.Clear();
         foreach (var preset in profile.Settings.EffectiveLodPresets) AddLodPresetRow(preset);
@@ -59,7 +60,7 @@ public partial class SettingsWindow
         var name = new TextBox { Text = preset.Name, Width = 160 };
         var bands = new TextBox
         {
-            Text = string.Join(", ", preset.Bands.Select(band => band.ToString("0.###", CultureInfo.InvariantCulture))),
+            Text = string.Join(", ", preset.Bands.Select(band => NumberText.Show(band, 3, CultureInfo.InvariantCulture))),
             Width = 220
         };
         Localize(name, TextBox.PlaceholderTextProperty, "QualityLod.Settings.PresetName");

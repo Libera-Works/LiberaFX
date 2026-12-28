@@ -160,7 +160,7 @@ public static partial class QualityLodTests
             picker.SelectedIndex = 1;
             Pump(window);
             Require(graph.QualityLodLevels().Tiers[1].Preset == PresetId, "Choosing a preset stores it for the tier.");
-            Require(view.Inspector.GetLogicalDescendants().OfType<TextBox>().Single(box => box.Name == "LodDistance_1_1") is { IsEnabled: false, Text: "60" },
+            Require(view.Inspector.GetLogicalDescendants().OfType<TextBox>().Single(box => box.Name == "LodDistance_1_1") is { IsEnabled: false, Text: "60.0" },
                 "A preset's distances show read-only.");
             graph.SetQualityLodPage(false);
             Pump(window);

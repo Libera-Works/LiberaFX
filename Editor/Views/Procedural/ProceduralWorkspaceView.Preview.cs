@@ -33,7 +33,7 @@ public sealed partial class ProceduralWorkspaceView
     private readonly CompiledPictureCosts _costs = new();
     private readonly PictureCostViewModel _pictureCost;
     private readonly TextBlock _texturePreviewStatus = new() { FontSize = 11, TextWrapping = TextWrapping.Wrap };
-    private readonly NumericUpDown _texturePreviewTime = new() { Minimum = 0, Maximum = 1_000_000, Value = 0, Increment = .1m, ShowButtonSpinner = false, Width = 68, VerticalAlignment = VerticalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center };
+    private readonly NumericUpDown _texturePreviewTime = new() { Minimum = 0, Maximum = 1_000_000, Value = 0, Increment = .1m, FormatString = "0.0##", ShowButtonSpinner = false, Width = 68, VerticalAlignment = VerticalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center };
     private readonly IconButton _texturePreviewPlay = new() { Icon = Models.Appearance.EditorIcon.Play, Width = InputSize.Height, Height = InputSize.Height, MinWidth = InputSize.Height, MinHeight = InputSize.Height, Padding = new Thickness(0), VerticalAlignment = VerticalAlignment.Center };
     private readonly DispatcherTimer _texturePreviewTimer = new() { Interval = TimeSpan.FromMilliseconds(100) };
     private readonly Stopwatch _texturePreviewClock = new();

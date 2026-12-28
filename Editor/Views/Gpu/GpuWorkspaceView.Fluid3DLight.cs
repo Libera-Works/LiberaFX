@@ -1,3 +1,4 @@
+using LiberaFx.ViewModels.Graph;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
@@ -87,7 +88,7 @@ public partial class GpuWorkspaceView
             Label(id);
             var input = new TextBox
             {
-                Name = "Fluid3D" + id, Text = value.ToString("R", CultureInfo.InvariantCulture), IsEnabled = !vm.Graph.IsReadOnly
+                Name = "Fluid3D" + id, Text = NumberText.Show(value, CultureInfo.InvariantCulture), IsEnabled = !vm.Graph.IsReadOnly
             };
             var row = new Grid { ColumnDefinitions = new("*,Auto"), ColumnSpacing = 4 };
             NumberDrag.Enable(input);

@@ -1,3 +1,4 @@
+using LiberaFx.ViewModels.Graph;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Globalization;
@@ -127,7 +128,7 @@ public sealed partial class EngineAssetsWindowViewModel
             Tags = string.Join(", ", metadata.NormalizedTags);
             Columns = metadata.AtlasColumns.ToString(CultureInfo.InvariantCulture);
             Rows = metadata.AtlasRows.ToString(CultureInfo.InvariantCulture);
-            Fps = metadata.FramesPerSecond.ToString("G", CultureInfo.InvariantCulture);
+            Fps = NumberText.Show(metadata.FramesPerSecond, CultureInfo.InvariantCulture);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or
                                            ArgumentException)

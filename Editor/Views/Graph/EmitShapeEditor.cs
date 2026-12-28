@@ -219,7 +219,7 @@ internal sealed class EmitShapeEditor : StackPanel
 
     private TextBox Field(string id, string label, float value, bool editable, Action<float> set)
     {
-        var text = value.ToString("0.#####", CultureInfo.InvariantCulture);
+        var text = NumberText.Show(value, 5, CultureInfo.InvariantCulture);
         var box = new TextBox { Text = text, Tag = text, MinWidth = 0, IsReadOnly = !editable };
         AutomationProperties.SetName(box, label);
         AutomationProperties.SetAutomationId(box, id);

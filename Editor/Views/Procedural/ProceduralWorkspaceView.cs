@@ -609,7 +609,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
     }
     private void Number(Panel parent, string label, float value, Action<float> set, Control? side = null, (int Least, int Most)? whole = null)
     {
-        var box = new TextBox { Text = value.ToString(CultureInfo.InvariantCulture), HorizontalAlignment = HorizontalAlignment.Stretch };
+        var box = new TextBox { Text = NumberText.Show(value, CultureInfo.InvariantCulture, whole is not null), HorizontalAlignment = HorizontalAlignment.Stretch };
         var committed = value;
         void Commit(bool live)
         {

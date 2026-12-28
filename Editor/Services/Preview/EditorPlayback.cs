@@ -1,4 +1,5 @@
-﻿using System.Diagnostics;
+﻿using LiberaFx.ViewModels.Graph;
+using System.Diagnostics;
 using LiberaFx.Models.Graph;
 using System.Globalization;
 using Avalonia.Threading;
@@ -94,7 +95,7 @@ public sealed partial class EditorPlayback : ObservableObject, IDisposable
     /// <summary>The LOD distance field: empty or "Auto" = Auto, else metres.</summary>
     public string LodDistanceText
     {
-        get => _lodDistance < 0 ? LocalizationService.Shared.Get("Timeline.LodAuto") : _lodDistance.ToString("0.##", CultureInfo.CurrentCulture);
+        get => _lodDistance < 0 ? LocalizationService.Shared.Get("Timeline.LodAuto") : NumberText.Show(_lodDistance, 2, CultureInfo.CurrentCulture);
         set
         {
             var text = value?.Trim() ?? "";
@@ -122,7 +123,7 @@ public sealed partial class EditorPlayback : ObservableObject, IDisposable
     }
     public string TimeScaleText
     {
-        get => TimeScale.ToString("G", CultureInfo.CurrentCulture);
+        get => NumberText.Show(TimeScale, CultureInfo.CurrentCulture);
         set { if (double.TryParse(value, NumberStyles.Float, CultureInfo.CurrentCulture, out var ratio)) TimeScale = ratio; }
     }
 
@@ -145,7 +146,7 @@ public sealed partial class EditorPlayback : ObservableObject, IDisposable
     }
     public string PreviewFrameRateText
     {
-        get => PreviewFrameRate == 0 ? "" : PreviewFrameRate.ToString("G", CultureInfo.CurrentCulture);
+        get => PreviewFrameRate == 0 ? "" : NumberText.Show(PreviewFrameRate, CultureInfo.CurrentCulture);
         set
         {
             if (string.IsNullOrWhiteSpace(value)) PreviewFrameRate = 0;
@@ -292,7 +293,7 @@ public sealed partial class EditorPlayback : ObservableObject, IDisposable
         return false;
     }
 
-    public string FormatTime(double timeSeconds) => Number(DisplayUnits(timeSeconds));
+    public string FormatTime(double timeSeconds) => _showSeconds ? Number(timeSeconds) : DisplayUnits(timeSeconds).ToString("0.###", CultureInfo.CurrentCulture); // frames are counted
 
     public EditorPlayback()
     {
@@ -505,6 +506,6 @@ public sealed partial class EditorPlayback : ObservableObject, IDisposable
     }
 
     private void SetStatus(string? key) { _statusKey = key; OnPropertyChanged(nameof(Status)); }
-    private static string Number(double number) => number.ToString("0.###", CultureInfo.CurrentCulture);
+    private static string Number(double number) => NumberText.Show(number, 3, CultureInfo.CurrentCulture);
     public void Dispose() { _timer.Stop(); _timer.Tick -= OnTick; }
 }

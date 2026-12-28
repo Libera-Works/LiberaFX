@@ -55,7 +55,7 @@ internal static class DockLayoutTests
             var firstValue = inspectors[0].Parameters.Single(parameter => parameter.Id == "value");
             var secondValue = inspectors[1].Parameters.Single(parameter => parameter.Id == "value");
             firstValue.ValueText = "12";
-            Check(firstValue.ValueText == "12" && secondValue.ValueText != "12",
+            Check(firstValue.ValueText == "12.0" && secondValue.ValueText != "12.0",
                 "A locked inspector edited the active selection instead of its own node.");
             graph.SelectNode(first);
             graph.DeleteSelectedNodeCommand.Execute(null);

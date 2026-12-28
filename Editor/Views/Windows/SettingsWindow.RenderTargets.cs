@@ -1,3 +1,4 @@
+using LiberaFx.ViewModels.Graph;
 using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
@@ -87,7 +88,7 @@ public partial class SettingsWindow
             _name.Text = slot.Name;
             _blend.SelectedItem = slot.Blend;
             _depthTest.IsChecked = slot.DepthTest;
-            _clear.Text = string.Join(", ", slot.Clear.Select(value => value.ToString(CultureInfo.InvariantCulture)));
+            _clear.Text = string.Join(", ", slot.Clear.Select(value => NumberText.Show(value, CultureInfo.InvariantCulture)));
             _clearMode.SelectedItem = slot.ClearMode;
             // A label is always in front of its field, or above its column, and every slot has the same columns.
             var settings = new Grid { ColumnDefinitions = new("110,Auto"), ColumnSpacing = 8, RowSpacing = 4, Margin = new Avalonia.Thickness(0, 0, 20, 8) };

@@ -166,12 +166,12 @@ public sealed partial class LayerFlowView
             if (next != ProceduralResourceSchema.ShapeNames[recipe.Shape]) Choose(graph, node, ShapeCards.WithShape(recipe, next));
         };
         var segments = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,*"), ColumnSpacing = 3 };
-        segments.Children.Add(Controls.NumberDrag.Enable(Field(node, "SegmentsU", Format(recipe.SegmentsU), editable,
+        segments.Children.Add(Controls.NumberDrag.Enable(Field(node, "SegmentsU", recipe.SegmentsU.ToString(CultureInfo.InvariantCulture), editable,
             value => Save(graph, node, recipe with { SegmentsU = Whole(value, 256) }), text.Get("Procedural.SegmentsU")), whole: true, 1, 256));
         var times = new TextBlock { Text = "×", VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(times, 1);
         segments.Children.Add(times);
-        var rows = Field(node, "SegmentsV", Format(recipe.SegmentsV), editable && !ShapeCards.IsEven(ProceduralResourceSchema.ShapeNames[recipe.Shape]),
+        var rows = Field(node, "SegmentsV", recipe.SegmentsV.ToString(CultureInfo.InvariantCulture), editable && !ShapeCards.IsEven(ProceduralResourceSchema.ShapeNames[recipe.Shape]),
             value => Save(graph, node, recipe with { SegmentsV = Whole(value, 128) }), text.Get("Procedural.SegmentsV"));
         Controls.NumberDrag.Enable(rows, whole: true, 1, 128);
         Grid.SetColumn(rows, 2);
@@ -289,7 +289,7 @@ public sealed partial class LayerFlowView
         graph.RunAuthoringAction(() => Save(graph, node, recipe));
 
     internal static string FieldId(GraphNodeViewModel node, string field) => $"Shape.{field}.{node.Id:N}";
-    private static string Format(double value) => value.ToString("0.#####", CultureInfo.InvariantCulture);
+    private static string Format(double value) => NumberText.Show(value, 5, CultureInfo.InvariantCulture);
 
     private static float Number(string text) => float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) && float.IsFinite(value) && value >= 0
         ? value : throw new ArgumentException(LocalizationService.Shared.Get("Procedural.Invalid"));

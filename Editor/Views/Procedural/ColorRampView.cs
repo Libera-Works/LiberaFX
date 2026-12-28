@@ -1,3 +1,4 @@
+using LiberaFx.ViewModels.Graph;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
@@ -92,7 +93,7 @@ public sealed class ColorRampView : StackPanel
         finally { _showing = false; }
     }
 
-    private static string Shown(double number) => number.ToString("0.###", CultureInfo.InvariantCulture);
+    private static string Shown(double number) => NumberText.Show(number, 3, CultureInfo.InvariantCulture);
 
     private void ApplyPosition()
     {

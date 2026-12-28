@@ -170,7 +170,7 @@ internal static class PreviewMotionTests
 
         var count = raised.Count;
         playback.ApplyDocumentMotion(new PreviewMotion { Kind = PreviewMotionKind.Circle, Radius = 3 });
-        Require(raised.Count == count && playback.IsOrbitMotion && playback.MotionRadiusText == 3.ToString(),
+        Require(raised.Count == count && playback.IsOrbitMotion && playback.MotionRadiusText == 3.ToString("0.0"),
             "A document motion applies without reporting a user edit.");
         playback.ApplyDocumentMotion(null);
         Require(playback.Motion == 0, "A document without a motion is Stationary.");

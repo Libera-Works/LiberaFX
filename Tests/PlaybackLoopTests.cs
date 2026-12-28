@@ -44,7 +44,7 @@ internal static class PlaybackLoopTests
         using var playback = new EditorPlayback();
         playback.Loop = true;
         playback.PreviewFrameRateText = "30";
-        Require(playback.PreviewFrameRate == 30 && playback.PreviewFrameRateText == "30", "Game FPS 30 is kept.");
+        Require(playback.PreviewFrameRate == 30 && playback.PreviewFrameRateText == "30.0", "Game FPS 30 is kept.");
         playback.PreviewFrameRateText = "500";
         Require(playback.PreviewFrameRate == 30, "A game FPS over 240 is refused.");
         playback.Play();

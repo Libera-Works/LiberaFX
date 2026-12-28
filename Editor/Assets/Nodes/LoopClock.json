@@ -27,7 +27,7 @@
   ],
   "parameters": [
     { "id": "length", "name": "Interval", "type": "float", "defaultValue": 1 },
-    { "id": "count", "name": "Count", "type": "float", "defaultValue": 0 },
-    { "id": "bounded", "name": "Limit count (0/1)", "type": "float", "defaultValue": 0 }
+    { "id": "count", "name": "Count", "type": "float", "whole": true, "defaultValue": 0 },
+    { "id": "bounded", "name": "Limit count (0/1)", "type": "float", "whole": true, "defaultValue": 0 }
   ]
 }

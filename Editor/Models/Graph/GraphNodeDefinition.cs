@@ -858,7 +858,7 @@ public sealed record GraphNodeDefinition(
                 parameter.DefaultValue.Clone())
             {
                 Editor = editor, EnabledWhen = Condition(parameter.EnabledWhen), DisplayNameKey = parameter.DisplayNameKey,
-                Hidden = parameter.Hidden, Advanced = parameter.Advanced
+                Hidden = parameter.Hidden, Advanced = parameter.Advanced, Whole = parameter.Whole
             });
         }
         List<DynamicPinGroupDefinition>? dynamicPins = null;
@@ -1123,6 +1123,7 @@ public sealed record GraphNodeDefinition(
 
     private sealed class NodeParameterFile
     {
+        public bool Whole { get; set; }
         public bool Hidden { get; set; }
         public bool Advanced { get; set; }
         public string? Id { get; set; }
