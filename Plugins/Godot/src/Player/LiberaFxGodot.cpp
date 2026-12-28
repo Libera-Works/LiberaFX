@@ -174,6 +174,7 @@ int LiberaSharedEffectWorld::run(StageItem* items, std::size_t count, bool byFra
         for (auto index = std::size_t{}; index < count; ++index) {
             auto* effect = LiberaFxEffect::of(items[index].user);
             if (!effect || effect->playing() != items[index].host) continue;
+            if (items[index].host->stopped()) continue; // over since the last frame (a Force, a tag): it takes no inputs, and the advance ends the play
             if (const auto input = effect->updateCurrentCamera(*items[index].host); input != Result::Ok) {
                 refuse(*effect, effect->failPlayer(input));
                 continue;
