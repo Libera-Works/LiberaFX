@@ -28,7 +28,9 @@ namespace LiberaFx.Unity.Editor
             var previous = Environment.GetEnvironmentVariable("LIBERAFX_PREVIEW_DISCOVERY_PIPE");
             using (var stop = new CancellationTokenSource())
             {
-                var server = Task.Run(() => Serve(name, invitation + "\n", stop.Token));
+                // The pipe is there before anyone looks for it, as with an editor that runs. A search does not wait for one that comes later.
+                var pipe = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+                var server = Task.Run(() => Serve(pipe, invitation + "\n", stop.Token));
                 try
                 {
                     Environment.SetEnvironmentVariable("LIBERAFX_PREVIEW_DISCOVERY_PIPE", name);
@@ -87,9 +89,9 @@ namespace LiberaFx.Unity.Editor
         }
 
         // Answers the invitation request line, as the LIBERA FX editor's PreviewDiscoveryPipe does.
-        private static async Task Serve(string name, string reply, CancellationToken cancellation)
+        private static async Task Serve(NamedPipeServerStream pipe, string reply, CancellationToken cancellation)
         {
-            using (var pipe = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous))
+            using (pipe)
             {
                 while (!cancellation.IsCancellationRequested)
                 {
