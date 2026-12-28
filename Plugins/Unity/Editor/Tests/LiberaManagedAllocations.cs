@@ -32,13 +32,17 @@ namespace LiberaFx.Unity.Editor
             recorder.enabled = false;
             recorder.FilterToCurrentThread();
             recorder.enabled = true;
-            try { action(); }
+            try
+            {
+                action();
+                recorder.enabled = false;
+                return recorder.sampleBlockCount; // while the filter stands: without it an allocation of another thread is in it now and then
+            }
             finally
             {
                 recorder.enabled = false;
                 recorder.CollectFromAllThreads();
             }
-            return recorder.sampleBlockCount;
         }
 
         /// <summary>The bytes of whole frames, all threads of the Editor: compare two ways of the same scene, never with 0.</summary>
