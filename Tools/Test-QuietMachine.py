@@ -203,11 +203,12 @@ def main() -> int:
     work = Path(tempfile.mkdtemp(prefix='quiet-', dir=paths.scratch_root())).resolve()
     for name in [name for name in os.environ if name.startswith(('LIBERAFX_ENGINE_LOCK_OWNER', 'LIBERAFX_MEASURE_'))]:
         del os.environ[name]
-    os.environ |= {'LIBERAFX_LOCK_DIR': str(work / 'locks'), 'LIBERAFX_MEASURE_PROGRAMS': 'fakeengine', 'LIBERAFX_MEASURE_SAMPLE_SECONDS': '0.5',
+    name = f'FakeEngine{os.getpid()}'   # its own: the same check may run in another worktree at this moment
+    os.environ |= {'LIBERAFX_LOCK_DIR': str(work / 'locks'), 'LIBERAFX_MEASURE_PROGRAMS': name.lower(), 'LIBERAFX_MEASURE_SAMPLE_SECONDS': '0.5',
                    'PYTHONHOME': sys.base_prefix}
     (work / 'locks').mkdir()
     try:
-        engine, server = program(work, 'FakeEngine'), program(work, 'zenserver')
+        engine, server = program(work, name), program(work, 'zenserver')
         strays(engine, work)
         disturbed(engine, work)
         compilers(engine)
