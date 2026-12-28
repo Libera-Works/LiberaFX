@@ -11,6 +11,16 @@ const ENDS := ["ended", "stopped", "failed"]
 const TYPES := ["gone", "hidden", "shown", "paused", "resumed"]
 const REASONS := ["", ":ended", ":stopped", ":owner", ":failed", ":off"]
 
+# Processes after the effects, which ask for their frame then, and before the frame of all of them, which is the last thing of _process.
+class Late extends Node:
+	var made := Callable()
+	func _process(_delta: float) -> void:
+		if made.is_valid():
+			var now := made
+			made = Callable()
+			now.call()
+
+var late := Late.new()
 var failures := 0
 var cases: Array[Dictionary] = []
 var both: Array = [null, null] # the effect of the case and the one beside it
@@ -29,6 +39,8 @@ func _initialize() -> void:
 func run() -> void:
 	if read_table(FileAccess.get_file_as_string("res://playback-table.txt")):
 		Engine.get_singleton("LiberaFxGlobals").state_signal.connect(hear_state)
+		late.process_priority = 1000
+		root.add_child(late)
 		await process_frame # so that the first case has whole frames too
 		await process_frame
 		var played := 0
@@ -62,6 +74,13 @@ func play(item: Dictionary) -> void:
 				now += 1
 				await process_frame
 				remember()
+		elif parts[0] == "late":
+			now += 1
+			var answer := [false]
+			late.made = func() -> void: answer[0] = make(step.made.trim_prefix("late:"))
+			await process_frame
+			remember()
+			refused = answer[0]
 		else:
 			refused = make(step.made)
 			if not heard.is_empty():
@@ -198,7 +217,7 @@ func read_line(line: String, number: int) -> bool:
 	var words := line.split(" ", false)
 	if words[0] == "case":
 		cases.append({"name": words[1], "package": words[2], "handler": [], "steps": [], "differs": {}, "absent": false} if words.size() == 3 else {})
-		return words.size() == 3 and words[2] in ["loop", "short", "brief", "pair", "none"]
+		return words.size() == 3 and words[2] in ["loop", "short", "brief", "pair", "forced", "none"]
 	if cases.is_empty():
 		return false
 	var item := cases[-1]
@@ -224,7 +243,7 @@ func read_line(line: String, number: int) -> bool:
 			var field := words[3].get_slice("=", 0)
 			if words[1] == ENGINE:
 				item.differs["%d %s" % [int(words[2]), field]] = line.substr(equals + 1, why - equals - 1).strip_edges()
-			return field in ["state", "time", "cpu", "call", "events"] and words[1] in ["core", "unreal", "unreal/shared", "unity", "unity/shared", ENGINE] and \
+			return field in ["state", "time", "cpu", "call", "events"] and words[1] in ["core", "unreal", "unity", ENGINE] and \
 				int(words[2]) >= 1 and int(words[2]) <= item.steps.size()
 		"absent":
 			item.absent = item.absent or words[1] == ENGINE
@@ -233,6 +252,8 @@ func read_line(line: String, number: int) -> bool:
 
 
 func known(call: String) -> bool:
+	if call.begins_with("late:"):
+		return not call.contains("frame") and not call.trim_prefix("late:").begins_with("late:") and known(call.trim_prefix("late:"))
 	var parts := call.trim_prefix("b.").split(":")
 	if parts.size() == 2:
 		return parts[0] == "stop" or parts[0] == "assign" or parts[0] == "frame" and int(parts[1]) > 0

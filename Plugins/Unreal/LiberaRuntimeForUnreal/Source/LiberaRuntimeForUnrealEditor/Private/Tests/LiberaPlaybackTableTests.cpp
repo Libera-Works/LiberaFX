@@ -20,8 +20,8 @@ using namespace LiberaGameApiTest;
 
 const TCHAR* const kLbTable = TEXT("playback-table.txt");
 const TArray<FString> kLbFields{TEXT("state"), TEXT("time"), TEXT("cpu"), TEXT("call"), TEXT("events")};
-const TArray<FString> kLbPackages{TEXT("loop"), TEXT("short"), TEXT("brief"), TEXT("pair"), TEXT("none")};
-const TArray<FString> kLbEngines{TEXT("core"), TEXT("unreal"), TEXT("unity"), TEXT("unity/shared"), TEXT("godot")};
+const TArray<FString> kLbPackages{TEXT("loop"), TEXT("short"), TEXT("brief"), TEXT("pair"), TEXT("forced"), TEXT("none")};
+const TArray<FString> kLbEngines{TEXT("core"), TEXT("unreal"), TEXT("unity"), TEXT("godot")};
 const TArray<FString> kLbStates{TEXT("idle"), TEXT("loading"), TEXT("playing"), TEXT("ending"), TEXT("finished"), TEXT("failed"), TEXT("deleted")};
 const TArray<FString> kLbCalls{TEXT("start"), TEXT("stop"), TEXT("finish"), TEXT("restart"), TEXT("pause"), TEXT("resume"), TEXT("signal"),
     TEXT("prewarm"), TEXT("break"), TEXT("delete")};
@@ -49,6 +49,7 @@ static TArray<FString> Words(const FString& text)
 
 static bool IsCall(const FString& text)
 {
+    if (text.StartsWith(TEXT("late:"))) return !text.Mid(5).Contains(TEXT("frame")) && !text.Mid(5).StartsWith(TEXT("late:")) && IsCall(text.Mid(5));
     TArray<FString> parts;
     (text.StartsWith(TEXT("b.")) ? text.Mid(2) : text).ParseIntoArray(parts, TEXT(":"), false);
     if (parts.Num() == 2)
@@ -215,11 +216,13 @@ struct FPlayer
         return result != kLbOk;
     }
 
-    void Frame()
+    // late: a call of the game after the effects have asked for the frame. Returns whether the engine refused it.
+    bool Frame(const FString& late = FString())
     {
         for (const auto& effect : Both)
             if (effect.IsValid() && effect->IsRegistered() && effect->IsComponentTickEnabled())
                 effect->TickComponent(static_cast<float>(kLbStep), LEVELTICK_All, &effect->PrimaryComponentTick);
+        const auto refused = !late.IsEmpty() && Make(late);
         World->bInTick = bTask;
         FWorldDelegates::OnWorldPostActorTick.Broadcast(World, LEVELTICK_All, static_cast<float>(kLbStep));
         World->bInTick = false;
@@ -227,6 +230,7 @@ struct FPlayer
         FWorldDelegates::OnWorldTickEnd.Broadcast(World, LEVELTICK_All, static_cast<float>(kLbStep));
         FlushRenderingCommands();
         Remember();
+        return refused;
     }
 
     void Play(const FCase& item)
@@ -248,6 +252,11 @@ struct FPlayer
                     ++Now;
                     Frame();
                 }
+            else if (step.Call.StartsWith(TEXT("late:")))
+            {
+                ++Now;
+                refused = Frame(step.Call.Mid(5));
+            }
             else
             {
                 refused = Make(step.Call);
@@ -317,7 +326,7 @@ bool FLiberaPlaybackTableTest::RunTest(const FString&)
         instance->RemoveFromRoot();
     };
     auto files = FGameScene{*this};
-    for (const auto* name : {TEXT("loop"), TEXT("short"), TEXT("brief"), TEXT("pair")})
+    for (const auto* name : {TEXT("loop"), TEXT("short"), TEXT("brief"), TEXT("pair"), TEXT("forced")})
     {
         auto* asset = files.Read(FPaths::Combine(directory, FString::Printf(TEXT("playback-%s.lfxp"), name)));
         if (!asset) return false;

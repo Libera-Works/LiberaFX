@@ -14,7 +14,7 @@ internal static class PlaybackTableTests
     internal const double Frame = 1 / 60.0;
     private const double Short = 5.5 / 60; // the particles of "short" are dead in frame 6
     private static readonly string[] Engines = ["core", "unreal", "unity", "godot"];
-    private static readonly string[] Packages = ["loop", "short", "brief", "pair", "none"];
+    private static readonly string[] Packages = ["loop", "short", "brief", "pair", "forced", "none"];
     private static readonly string[] States = ["idle", "loading", "playing", "ending", "finished", "failed", "deleted"];
     private static readonly string[] Fields = ["state", "time", "cpu", "call", "events"];
 
@@ -32,7 +32,7 @@ internal static class PlaybackTableTests
 
     internal static void Write(string directory)
     {
-        foreach (var (name, graph) in new[] { ("loop", Loop()), ("short", Lives()), ("brief", Brief()), ("pair", Pair()) })
+        foreach (var (name, graph) in new[] { ("loop", Loop()), ("short", Lives()), ("brief", Brief()), ("pair", Pair()), ("forced", Forced()) })
         {
             GraphValidator.ValidateDocument(graph);
             File.WriteAllBytes(Path.Combine(directory, $"playback-{name}.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
@@ -55,7 +55,7 @@ internal static class PlaybackTableTests
 
     internal static byte[] Package(string name) => SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(name switch
     {
-        "loop" => Loop(), "short" => Lives(), "pair" => Pair(), _ => Brief()
+        "loop" => Loop(), "short" => Lives(), "pair" => Pair(), "forced" => Forced(), _ => Brief()
     }));
 
     // The same rules as the readers of the engines: a word that nobody knows is an error with its line.
@@ -114,6 +114,7 @@ internal static class PlaybackTableTests
         static bool Number(string word, string name, out int value) { value = -1; return word == name + "-" || word.StartsWith(name) && int.TryParse(word[name.Length..], out value) && value >= 0; }
         static bool IsCall(string word)
         {
+            if (word.StartsWith("late:")) return !word[5..].Contains("frame") && !word[5..].StartsWith("late:") && IsCall(word[5..]);
             var parts = (word.StartsWith("b.") ? word[2..] : word).Split(':');
             return parts.Length == 1 && parts[0] is "start" or "stop" or "finish" or "restart" or "pause" or "resume" or "signal" or "prewarm" or "break" or "delete" ||
                 parts.Length == 2 && (parts[0] == "frame" && int.TryParse(parts[1], out var count) && count > 0 || parts[0] == "stop" && parts[1] != "" ||
@@ -126,7 +127,7 @@ internal static class PlaybackTableTests
     {
         const string good = "case a loop\ndo start | playing time=0 cpu=2 |\n";
         Read(good);
-        foreach (var bad in new[] { "case a lop\n", "do start | playing time=0 cpu=2 |\n", good + "do strat | playing time=0 cpu=2 |\n", good + "do start | plays time=0 cpu=2 |\n",
+        foreach (var bad in new[] { "case a lop\n", "do start | playing time=0 cpu=2 |\n", good + "do late:strat | playing time=0 cpu=2 |\n", good + "do late:frame:1 | playing time=0 cpu=2 |\n", good + "do strat | playing time=0 cpu=2 |\n", good + "do start | plays time=0 cpu=2 |\n",
             good + "do start | playing cpu=2 time=0 |\n", good + "do start | playing time=0 cpu=2 | signal:bron#1@0(playing)\n", good + "do start | playing time=0 cpu=2 | signal:born\n", good + "differs unity 2 cpu=3 : no such line\n",
             good + "differs unity 1 gpu=3 : no such field\n", good + "differs unity 1 cpu=3\n", good + "absent uniyt : a typing error\n", good + "door\n" })
         {
@@ -167,6 +168,14 @@ internal static class PlaybackTableTests
         var (born, heard) = (Signal("born"), Signal("heard"));
         return (new GraphSnapshot([start, both, born, heard], [new(start.Id, both.Id, "signal", "then"),
             new(both.Id, born.Id, "signal", "then_0"), new(both.Id, heard.Id, "signal", "then_1")]) with { AutoDestroyWhenIdle = false }).Alike();
+    }
+
+    // The game's "Go" forces the whole effect, inside the call: over between two frames.
+    private static GraphSnapshot Forced()
+    {
+        var (start, born, go, force) = (Node("OnStart"), Signal("born"), Node("InputSignal", Parameter("name", "string", "Go")), Node("ForceEffect"));
+        return (new GraphSnapshot([start, born, go, force], [new(start.Id, born.Id, "signal", "then"), new(go.Id, force.Id, "signal", "then")])
+            with { AutoDestroyWhenIdle = false }).Alike();
     }
 
     private static GraphSnapshot Brief()

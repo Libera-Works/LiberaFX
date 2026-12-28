@@ -78,6 +78,7 @@ internal sealed partial class PlaybackStage : IDisposable
 
     private bool Call(string text)
     {
+        if (text.StartsWith("late:")) return Frame(text[5..]);
         var component = _components[text.StartsWith("b.") ? 1 : 0];
         var parts = (text.StartsWith("b.") ? text[2..] : text).Split(':');
         var player = component.Player;
@@ -121,7 +122,8 @@ internal sealed partial class PlaybackStage : IDisposable
         return result == Ok;
     }
 
-    private unsafe void Frame()
+    // late: a call of the game after the effects have asked for the frame. Returns whether it was taken.
+    private unsafe bool Frame(string? late = null)
     {
         ++_frame;
         foreach (var component in _components)
@@ -131,6 +133,7 @@ internal sealed partial class PlaybackStage : IDisposable
             _ = libera_stage_add(_stage, _world, new StageAdd { Player = component.Player, Delta = PlaybackTableTests.Frame, Speed = component.Speed });
             if (States[before.State] is "playing" or "ending" && before.Paused == 0) component.Speed = 1;
         }
+        var taken = late == null || Call(late);
         Check(libera_stage_begin_frame(_stage, _world, PlaybackTableTests.Frame, out var items, out var count));
         Check(libera_stage_advance(_stage));
         for (var index = 0u; index < count; ++index) Check(items[index].Result);
@@ -149,6 +152,7 @@ internal sealed partial class PlaybackStage : IDisposable
                 Check(libera_player_release(component.Player));
                 component.Player = 0;
             }
+        return taken;
     }
 
     private void Tell(in PlayerEvent item)

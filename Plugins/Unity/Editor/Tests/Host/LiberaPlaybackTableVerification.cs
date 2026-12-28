@@ -20,8 +20,8 @@ namespace LiberaFx.Unity.Editor
     public static class LiberaPlaybackTableVerification
     {
         const string Key = "LiberaPlaybackTableVerification.Active", Engine = "unity", Table = "playback-table.txt";
-        static readonly string[] engines = { "core", "unreal", "unreal/shared", "unity", "godot" }, fields = { "state", "time", "cpu", "call", "events" };
-        static readonly string[] packages = { "loop", "short", "brief", "pair", "none" };
+        static readonly string[] engines = { "core", "unreal", "unity", "godot" }, fields = { "state", "time", "cpu", "call", "events" };
+        static readonly string[] packages = { "loop", "short", "brief", "pair", "forced", "none" };
         static readonly string[] states = { "idle", "loading", "playing", "ending", "finished", "failed", "deleted" };
 
         sealed class Step
