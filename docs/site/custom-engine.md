@@ -46,6 +46,7 @@ The C ABI covers the spawnable host, Game I/O, events, CPU particle readback, Po
 | `Base.h` | the export and calling macros, handles, result codes (`LIBERA_OK` …), values (`LiberaValue`) and `libera_abi_version` |
 | `Package.h` | reading packages, bundles and libraries (`libera_package_read_info` …), asset overrides (`libera_asset_override_*`) and platform profiles (`.lfxprofile`, `libera_runtime_profile_*`) |
 | `Playback.h` | the spawnable host and its pool, effect worlds, time, quality, fixed steps, finishing, events, templates, budgets; the prepared playback cache (`libera_prepared_cache_*`, including compatible acquires), effect world options with your engine's job system (`libera_effect_world_create_ex`, stats) and every host option (`LiberaSpawnableHostOptions`, `libera_spawnable_host_create_ex`); applying a platform profile to a host or world |
+| `Player.h` | the playback of a running game: start, stop, restart, finish, pause and errors, the frame of all effects, and the order of the events ([below](#playback)) |
 | `GameIo.h` | Game I/O properties and signals, frame inputs (`libera_frame_inputs_*`) and game tags |
 | `GlobalGameIo.h` | the values and Signals all effects share ([below](#global-game-io)) |
 | `Particles.h` | CPU particle counts, reads, timings and events |
@@ -74,17 +75,65 @@ The C ABI covers the spawnable host, Game I/O, events, CPU particle readback, Po
 
 ## Step 1: build Core
 
+There are three ways. In none of them do you set a definition.
+
+| Way | Choose it when | You link |
+| --- | --- | --- |
+| [The DLL](#build-dll) | your host is a managed or scripting language, or you want to replace Core without building your engine | `liberafx_native` |
+| [Static, with CMake](#build-static) | your engine is built with CMake | `liberafx_static` |
+| [The sources in your project](#build-sources) | your engine has a build system of its own, for example a Visual Studio solution | nothing: Core is a part of your module |
+
+### The DLL {#build-dll}
+
 ```sh
-cmake -S Core -B build -DLIBERAFX_BUILD_INTEROP=ON -DLIBERAFX_BUILD_TESTS=ON
+cmake -S Core -B build
+cmake --build build --config Release --target liberafx_native
+```
+
+Include path `Core/include`. On Windows, link `build/Release/liberafx_native.lib` and put `liberafx_native.dll` beside your program. It has the C interface only.
+
+### Static, with CMake {#build-static}
+
+```cmake
+set(LIBERAFX_BUILD_INTEROP OFF)   # leaves out the DLL
+add_subdirectory(<path>/Core liberafx)
+target_link_libraries(my_engine PRIVATE liberafx_static)
+```
+
+Your project needs the languages C and CXX. `liberafx_static` holds all of Core: the C++ classes and the C interface.
+
+### The sources in your project {#build-sources}
+
+Add every `.cpp` file below `Core/Source`, except `Gpu/LbInteropGpuReference.cpp`: it needs a file that CMake makes, and has one function for tools (`libera_gpu_pure_operation`). Then set:
+
+| | Visual Studio | GCC, Clang |
+| --- | --- | --- |
+| Include path | `Core/include` | `Core/include` |
+| Language | `/std:c++17` or later, `/EHsc`, `/utf-8` | `-std=c++17` or later |
+| Floating point | `/fp:precise`, the default | `-ffp-contract=off -fno-fast-math` |
+| Link | `advapi32.lib` | threads |
+
+With fast floating point, effects would look different on different computers. In Visual Studio, `/fp:fast` stops the build with a message.
+
+When your own **shared** module contains Core and has to export its C functions, define `LIBERA_INTEROP_API` as your export macro for the whole module. The Unreal plugin does this. `LIBERA_INTEROP_BUILD` is only for building `liberafx_native`.
+
+### Check the build
+
+```c
+#include <liberafx/LiberaFX.h>
+#include <stdio.h>
+int main(void) { printf("%u\n", (unsigned)libera_abi_version()); return 0; }
+```
+
+If this links and prints a number, the way you chose works. On a new compiler or platform, run Core's own tests next. They need no engine:
+
+```sh
+cmake -S Core -B build -DLIBERAFX_BUILD_TESTS=ON
 cmake --build build --config Release
 ctest --test-dir build -C Release
 ```
 
-- `liberafx_runtime` (alias `LiberaRuntimeCore`) is a **static** library: C++17, threads, position-independent, hidden visibility. Link it into your engine module for the C++ API.
-- `liberafx_native` is the **shared** library with the C ABI (`LIBERAFX_BUILD_INTEROP`, on by default). It is built from Core sources only; no engine's files are compiled into it.
-- Options: `LIBERAFX_PROJECT_NODE_SOURCES` (your project's C++ nodes), `LIBERAFX_BUILD_TESTS`, `LIBERAFX_BUILD_BENCHMARKS`, `LIBERAFX_MATH_FORCE_SCALAR` (no SIMD, for unusual targets), `LIBERAFX_CXX_STANDARD` (`17`, the floor, or `20`: builds Core and its tests as C++20, as the Unreal plugin compiles it).
-- If your engine does not use CMake, compile the sources the CMake lists name (`Core/CMakeLists.txt` and the `*.cmake` files it includes) in your own build. The Unreal plugin does this with one wrapper `.cpp` per Core file; any build system that compiles those files with C++17 or later works.
-- Run the native tests (`Core/tests`) on every new compiler and platform before anything else. They need no engine.
+Other options for CMake: `LIBERAFX_PROJECT_NODE_SOURCES` (your project's C++ nodes), `LIBERAFX_BUILD_BENCHMARKS`, `LIBERAFX_MATH_FORCE_SCALAR` (no SIMD, for unusual targets) and `LIBERAFX_CXX_STANDARD` (`17`, or `20` to build Core as C++20).
 
 ## Step 2: register the engine in the editor {#engine-definition}
 
@@ -148,6 +197,34 @@ host->advance(0.0, 0.0);                 // the first frame starts the root at t
 With the C ABI the same is `libera_spawnable_host_create(bytes, size, maxActivePerTemplate, memoryBudgetBytes, eventCapacity, instructionBudget, &host)` and `libera_spawnable_host_advance(host, time, delta)`.
 
 The memory budget is per Spawnable template (4 MiB by default). It pays for the instance slots, usually 1 to 3 KiB each (the effect's values plus its inputs). Slots are added as instances need them, as many again as there are (1, 2, 4, 8, ...), so the memory in use can be up to twice what the live instances need; the budget and `maxActivePerTemplate` still cap it. The event queues start small and grow as needed, so `eventCapacity` takes no memory by itself: it is the number of unread events at which `advance` asks the game to read them. A spawn past either limit is left out and counted, and the effect goes on: `libera_spawnable_host_counters` has the counts, `libera_spawnable_host_instance_limit_report` the group that left out the most, and `libera_spawnable_host_copy_group_name` its name with its owners ("Rocket / Burst").
+
+### Many effects: let Core keep the plays {#playback}
+
+A game has many components that play effects. For them, use the **stage** and the **player** of `liberafx/Player.h`. Core then decides what Start, Stop, Restart, Finish, Pause and an error do, advances all effects together, and tells the game what happened, always in the same order. The Unreal, Unity and Godot plugins work this way.
+
+| | How many | What it is |
+| --- | --- | --- |
+| Stage (`LiberaStageHandle`) | one for each running game | the frame of all effects, and the list of events |
+| Player (`LiberaPlayerHandle`) | one for each component | the state of its play: idle, loading, playing, ending, finished or failed |
+
+**Start.** `libera_player_play` says whether a new play needs a host. If it does, create the host, set the seed, the quality and the Input Properties, and give it to `libera_player_begin`. The player owns the host from then on, so do not release it. If the package does not load, call `libera_player_fail`. To restart, call `libera_player_stop` first.
+
+**The frame.** Make these calls in every frame of the game, also when nothing plays or the game is paused:
+
+| | Call | What you do |
+| ---: | --- | --- |
+| 1 | `libera_stage_add` | once for each component, with its seconds and its speed. Core leaves out a component that does not play or is paused |
+| 2 | `libera_stage_begin_frame` | write the inputs of each player that it returns: owner, cameras, poses |
+| 3 | `libera_stage_advance` | nothing. You may call it on another thread |
+| 4 | `libera_stage_scopes` | make and remove what you draw for Spawnable instances, then draw |
+| 5 | `libera_stage_next_event`, until there is none | call the game's handlers. A handler may start, stop and release effects |
+| 6 | `libera_stage_end_frame` | nothing. Call it also when a handler threw an exception |
+
+A player tells you of instances, Signals, properties, errors and the end only after `libera_player_set_heard`. For Gone, Hidden, Shown, Paused and Resumed, give the stage a [store for them](#state-signals).
+
+`Core/examples/MinimalAdapter/PlaybackAdapter.c` is a whole small game in this form, with two components that start, pause, restart and finish. The tests build it as `liberafx_playback_adapter <package.lfxp>`.
+
+You can still advance hosts yourself, as described next. Then your adapter decides all of this alone.
 
 ### The frame loop
 

@@ -46,6 +46,7 @@ C ABI は、スポーナブルホスト、Game I/O、イベント、CPU パー�
 | `Base.h` | 公開と呼び出し規約のマクロ、ハンドル、結果コード（`LIBERA_OK` など）、値（`LiberaValue`）、`libera_abi_version` |
 | `Package.h` | パッケージ、バンドル、ライブラリの読み込み（`libera_package_read_info` など）、アセットの差し替え（`libera_asset_override_*`）、プラットフォームのプロファイル（`.lfxprofile`、`libera_runtime_profile_*`） |
 | `Playback.h` | スポーナブルホストとそのプール、Effect World、時間、品質、固定ステップ、終了、イベント、テンプレート、予算。準備済み再生のキャッシュ（`libera_prepared_cache_*`。互換のホストの取得も含む）、エンジンのジョブシステムを使う Effect World のオプション（`libera_effect_world_create_ex`、統計）、ホストのすべてのオプション（`LiberaSpawnableHostOptions`、`libera_spawnable_host_create_ex`）。プラットフォームのプロファイルをホストや World に適用する関数 |
+| `Player.h` | 動いているゲームの再生：開始、停止、やり直し、終了、一時停止、エラー、全エフェクトのフレーム、知らせの順番（[下記](#playback)） |
 | `GameIo.h` | Game I/O のプロパティとシグナル、フレームの入力（`libera_frame_inputs_*`）、ゲームタグ |
 | `GlobalGameIo.h` | すべてのエフェクトに共通の値と Signal（[下の節](#global-game-io)） |
 | `Particles.h` | CPU パーティクルの数、読み出し、時間、イベント |
@@ -74,17 +75,65 @@ C ABI は、スポーナブルホスト、Game I/O、イベント、CPU パー�
 
 ## ステップ 1：Core をビルドする
 
+方法は 3 つあります。どれを選んでも、定義（define）の設定は要りません。
+
+| 方法 | 向いている場合 | リンクするもの |
+| --- | --- | --- |
+| [DLL](#build-dll) | C# やスクリプト言語から使う。または、エンジンをビルドし直さずに Core だけを入れ替えたい | `liberafx_native` |
+| [静的リンク（CMake）](#build-static) | エンジンを CMake でビルドしている | `liberafx_static` |
+| [ソースを自分のプロジェクトに入れる](#build-sources) | Visual Studio のソリューションなど、独自のビルドを使っている | なし。Core が自分のモジュールの一部になります |
+
+### DLL {#build-dll}
+
 ```sh
-cmake -S Core -B build -DLIBERAFX_BUILD_INTEROP=ON -DLIBERAFX_BUILD_TESTS=ON
+cmake -S Core -B build
+cmake --build build --config Release --target liberafx_native
+```
+
+インクルードパスは `Core/include` です。Windows では `build/Release/liberafx_native.lib` をリンクし、`liberafx_native.dll` をプログラムの隣に置きます。DLL から使えるのは C のインターフェースだけです。
+
+### 静的リンク（CMake） {#build-static}
+
+```cmake
+set(LIBERAFX_BUILD_INTEROP OFF)   # DLL を作らない
+add_subdirectory(<path>/Core liberafx)
+target_link_libraries(my_engine PRIVATE liberafx_static)
+```
+
+プロジェクトの言語には C と CXX の両方が必要です。`liberafx_static` には、C++ のクラスと C のインターフェースを含む Core のすべてが入っています。
+
+### ソースを自分のプロジェクトに入れる {#build-sources}
+
+`Core/Source` 以下の `.cpp` を、`Gpu/LbInteropGpuReference.cpp` を除いてすべて追加します。除く 1 つは、CMake が作るファイルを必要とし、中身はツール向けの関数 1 つ（`libera_gpu_pure_operation`）だけです。そのうえで、次のように設定します。
+
+| | Visual Studio | GCC、Clang |
+| --- | --- | --- |
+| インクルードパス | `Core/include` | `Core/include` |
+| 言語 | `/std:c++17` 以上、`/EHsc`、`/utf-8` | `-std=c++17` 以上 |
+| 浮動小数点 | `/fp:precise`（既定値） | `-ffp-contract=off -fno-fast-math` |
+| リンク | `advapi32.lib` | スレッド |
+
+浮動小数点を高速モードにすると、コンピューターによってエフェクトの見た目が変わってしまいます。Visual Studio で `/fp:fast` にすると、メッセージを出してビルドが止まります。
+
+Core を含む自分の **共有** モジュールから C の関数を公開したいときは、モジュール全体で `LIBERA_INTEROP_API` を自分のエクスポート用マクロとして定義します。Unreal のプラグインもこの方法です。`LIBERA_INTEROP_BUILD` は `liberafx_native` をビルドするときだけに使います。
+
+### ビルドを確かめる
+
+```c
+#include <liberafx/LiberaFX.h>
+#include <stdio.h>
+int main(void) { printf("%u\n", (unsigned)libera_abi_version()); return 0; }
+```
+
+これがリンクできて数字が出れば、選んだ方法で使えています。新しいコンパイラーやプラットフォームでは、続けて Core のテストも動かしてください。エンジンは要りません。
+
+```sh
+cmake -S Core -B build -DLIBERAFX_BUILD_TESTS=ON
 cmake --build build --config Release
 ctest --test-dir build -C Release
 ```
 
-- `liberafx_runtime`（別名 `LiberaRuntimeCore`）は **静的** ライブラリです。C++17、スレッド、位置独立コード、シンボル非公開。C++ API を使うなら、エンジンのモジュールにリンクします。
-- `liberafx_native` は C ABI を持つ **共有** ライブラリです（`LIBERAFX_BUILD_INTEROP`、既定で ON）。Core のソースだけからビルドし、特定のエンジンのファイルは含みません。
-- オプション：`LIBERAFX_PROJECT_NODE_SOURCES`（プロジェクトの C++ ノード）、`LIBERAFX_BUILD_TESTS`、`LIBERAFX_BUILD_BENCHMARKS`、`LIBERAFX_MATH_FORCE_SCALAR`（SIMD なし。特殊なターゲット向け）、`LIBERAFX_CXX_STANDARD`（下限の `17` か `20`。`20` は Unreal のプラグインと同じく Core とテストを C++20 でビルドします）。
-- エンジンが CMake を使わないときは、CMake のリスト（`Core/CMakeLists.txt` と、そこから読み込む `*.cmake`）にあるソースを自分のビルドでコンパイルします。Unreal のプラグインは Core のファイル 1 つにつきラッパーの `.cpp` を 1 つ置いてこれをしています。C++17 以上でそれらのファイルをコンパイルできるビルドシステムなら何でもかまいません。
-- 新しいコンパイラーやプラットフォームでは、まずネイティブテスト（`Core/tests`）を流してください。エンジンは要りません。
+CMake のそのほかのオプション：`LIBERAFX_PROJECT_NODE_SOURCES`（プロジェクトの C++ ノード）、`LIBERAFX_BUILD_BENCHMARKS`、`LIBERAFX_MATH_FORCE_SCALAR`（SIMD を使わない。特殊なターゲット向け）、`LIBERAFX_CXX_STANDARD`（`17`、または Core を C++20 でビルドする `20`）。
 
 ## ステップ 2：エディターにエンジンを登録する {#engine-definition}
 
@@ -154,6 +203,34 @@ host->advance(0.0, 0.0);                 // 最初のフレームで、ルート
 C ABI では `libera_spawnable_host_create(bytes, size, maxActivePerTemplate, memoryBudgetBytes, eventCapacity, instructionBudget, &host)` と `libera_spawnable_host_advance(host, time, delta)` です。
 
 メモリの上限は Spawnable のテンプレートごとです（既定 4 MiB）。この上限はインスタンスの枠に使います。枠 1 つはふつう 1〜3 KiB です（エフェクトの値と入力の分）。枠は必要になったときに今ある数と同じだけ増えます（1、2、4、8…）。そのため、使うメモリは再生中のインスタンスに必要な量の最大 2 倍になることがありますが、メモリの上限と `maxActivePerTemplate` は超えません。イベントキューは小さく始まり、必要に応じて増えます。`eventCapacity` 自体はメモリを使いません。読まれていないイベントがこの数になると、`advance` がゲームに読むよう求めます。どちらの上限でも、超えた Spawn は作られずに数えられ、エフェクトは続きます。数は `libera_spawnable_host_counters`、いちばん多く作られなかったグループは `libera_spawnable_host_instance_limit_report`、その名前（持ち主も含めて "Rocket / Burst"）は `libera_spawnable_host_copy_group_name` で読めます。
+
+### たくさんのエフェクト：再生の管理を Core に任せる {#playback}
+
+ゲームには、エフェクトを再生するコンポーネントがたくさんあります。そのときは `liberafx/Player.h` の **ステージ** と **プレイヤー** を使います。開始、停止、やり直し、終了、一時停止、エラーのときに何が起きるかは Core が決めます。すべてのエフェクトをまとめて進め、起きたことをいつも同じ順番でゲームに知らせます。Unreal、Unity、Godot のプラグインもこの方法で動いています。
+
+| | 数 | 役割 |
+| --- | --- | --- |
+| ステージ（`LiberaStageHandle`） | 動いているゲームに 1 つ | 全エフェクトのフレームと、できごとの一覧 |
+| プレイヤー（`LiberaPlayerHandle`） | コンポーネントに 1 つ | 再生の状態。待機、読み込み中、再生中、終了中、終了、失敗 |
+
+**開始。** `libera_player_play` が、新しい再生にホストが要るかどうかを返します。要るときは、ホストを作り、シード、品質、Input Property を設定して、`libera_player_begin` に渡します。渡したホストはプレイヤーのものになるので、自分では解放しません。パッケージを読み込めないときは `libera_player_fail` を呼びます。やり直すときは、先に `libera_player_stop` を呼びます。
+
+**フレーム。** 何も再生していないときも、ゲームが一時停止しているときも、毎フレーム次の順に呼びます。
+
+| | 呼ぶもの | すること |
+| ---: | --- | --- |
+| 1 | `libera_stage_add` | コンポーネントごとに 1 回、進める秒数と速さを渡す。再生していないものと一時停止中のものは Core が外す |
+| 2 | `libera_stage_begin_frame` | 返ってきたプレイヤーごとに、持ち主の位置、カメラ、ポーズなどの入力を書く |
+| 3 | `libera_stage_advance` | なし。別のスレッドで呼んでもよい |
+| 4 | `libera_stage_scopes` | Spawnable のインスタンスのために描くものを作ったり消したりしてから、描く |
+| 5 | `libera_stage_next_event` を、なくなるまで | ゲームのハンドラーを呼ぶ。ハンドラーの中でエフェクトを開始、停止、解放してもよい |
+| 6 | `libera_stage_end_frame` | なし。ハンドラーが例外を投げたときも呼ぶ |
+
+インスタンス、Signal、プロパティ、エラー、終了の知らせは、`libera_player_set_heard` で指定したものだけが届きます。Gone、Hidden、Shown、Paused、Resumed を受け取るには、[専用のストア](#state-signals)をステージに渡します。
+
+`Core/examples/MinimalAdapter/PlaybackAdapter.c` は、この形で書いた小さなゲームです。2 つのコンポーネントが、開始、一時停止、やり直し、終了をします。テストと一緒に `liberafx_playback_adapter <package.lfxp>` としてビルドされます。
+
+次に説明するように、ホストを自分で進めることもできます。その場合、ここに書いたことはすべてアダプター側で決めます。
 
 ### フレームの流れ
 
