@@ -6104,6 +6104,7 @@
           "Libera.Editor.PreviewMaterialReady",
           "Libera.Runtime.EditorConnection.PreviewMotionInstances",
           "Libera.Runtime.EditorConnection.PreviewMotionWorldFields",
+          "Libera.Runtime.EditorConnection.PreviewAfterFailure",
           "Libera.Runtime.EditorConnection.PreviewWarmup",
           "Libera.Runtime.EditorTransport.Validation"
         ],

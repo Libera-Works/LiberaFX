@@ -285,4 +285,67 @@ bool FLiberaPreviewWarmupTest::RunTest(const FString&)
     connection->DisconnectFromEditor();
     return true;
 }
+
+// An effect that fails while it is previewed (PreviewFailure.lfxp divides by 0 after half a second): the error is told once, and the
+// next program plays without it. The same for an effect that fails in its first step.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaPreviewAfterFailureTest, "Libera.Runtime.EditorConnection.PreviewAfterFailure",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLiberaPreviewAfterFailureTest::RunTest(const FString&)
+{
+    using namespace LiberaPreviewMotionTest;
+    auto fixture = FString{};
+    auto good = TArray<uint8>{}, failing = TArray<uint8>{}, failingStart = TArray<uint8>{};
+    if (!TestTrue(TEXT("The packages beside -LiberaSignalValueFixture="), FParse::Value(FCommandLine::Get(), TEXT("LiberaSignalValueFixture="), fixture) &&
+            FFileHelper::LoadFileToArray(good, *fixture) &&
+            FFileHelper::LoadFileToArray(failing, *FPaths::Combine(FPaths::GetPath(fixture), TEXT("PreviewFailure.lfxp"))) &&
+            FFileHelper::LoadFileToArray(failingStart, *FPaths::Combine(FPaths::GetPath(fixture), TEXT("PreviewFailureAtStart.lfxp")))))
+        return false;
+    auto* world = UWorld::CreateWorld(EWorldType::EditorPreview, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num);
+    if (!TestNotNull(TEXT("Isolated preview world"), world)) return false;
+    GEngine->CreateNewWorldContext(EWorldType::EditorPreview).SetCurrentWorld(world);
+    ON_SCOPE_EXIT
+    {
+        world->DestroyWorld(false);
+        GEngine->DestroyWorldContext(world);
+    };
+    auto* actor = world->SpawnActor<AActor>();
+    auto* effect = NewObject<ULiberaEffectComponent>(actor);
+    actor->SetRootComponent(effect);
+    effect->bAutoPlay = false;
+    effect->RegisterComponent();
+    auto* connection = NewObject<ULiberaEditorConnectionComponent>(actor);
+    connection->Target = effect;
+    actor->AddInstanceComponent(connection);
+    connection->RegisterComponent();
+    if (!TestTrue(TEXT("Socket-less preview starts"), connection->BeginPreviewForTest())) return false;
+    constexpr uint32 kLbPlaying = 1;
+    const auto tick = [&](int32 count) { for (auto index = 0; index < count; ++index) connection->TickComponent(0, LEVELTICK_All, nullptr); };
+
+    TestTrue(TEXT("The failing program is taken"), connection->ApplyMessageForTest(Frame(1, 8, 0, 0.0, kLbPlaying, failing)));
+    tick(1);
+    TestTrue(TEXT("And its time"), connection->ApplyMessageForTest(Frame(2, 9, 8, 1.0, kLbPlaying, {})));
+    for (auto index = 0; index < 60 && connection->LastResult == ELiberaRuntimeResult::Ok; ++index) tick(1);
+    TestEqual(TEXT("The preview tells the error"), connection->LastResult, ELiberaRuntimeResult::DivideByZero);
+    TestTrue(TEXT("The connection stays"), connection->IsActive());
+    connection->LastResult = ELiberaRuntimeResult::Ok;
+    tick(3);
+    TestEqual(TEXT("The error is told once"), connection->LastResult, ELiberaRuntimeResult::Ok);
+
+    const auto plays = [&](const TCHAR* what, uint64 sequence)
+    {
+        TestTrue(what, connection->ApplyMessageForTest(Frame(1, sequence, 0, 0.2, kLbPlaying, good)));
+        tick(8);
+        TestEqual(what, connection->LastResult, ELiberaRuntimeResult::Ok);
+        TestTrue(FString::Printf(TEXT("%s: state %d, %.4f s, %s"), what, static_cast<int32>(effect->GetState()), effect->GetEffectTime(), *effect->LastError),
+            effect->IsPlaying() && FMath::IsNearlyEqual(effect->GetEffectTime(), 0.2, 1e-4));
+    };
+    plays(TEXT("The next program plays"), 10);
+    static_cast<void>(connection->ApplyMessageForTest(Frame(1, 11, 0, 0.0, kLbPlaying, failingStart)));
+    tick(1);
+    TestTrue(TEXT("A program that fails in its first step is refused"), connection->LastResult != ELiberaRuntimeResult::Ok);
+    plays(TEXT("The program after it plays"), 12);
+    connection->DisconnectFromEditor();
+    return true;
+}
 #endif
