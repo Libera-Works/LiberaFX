@@ -47,7 +47,7 @@ Do this before the update: this version does not take over the undo steps of old
 ### 2. Make a copy, then open your projects
 
 - **Copy your projects first.** A project of 2026.12.583 opens, but without its old undo steps, and the editor says so. The next save removes them from the file.
-- **Nodes that no longer exist are not converted.** They show as unknown nodes, and the effect does not export until you replace them. This version has no conversion script. From now on LIBERA FX can [convert a project when it opens](../authoring.md#open-a-project-from-an-earlier-version) and keep the original beside it, but there are no conversion steps for the nodes in this table:
+- **Nodes that no longer exist are not converted.** They show as unknown nodes, and the effect does not export until you replace them. This version has no conversion script, and saving keeps no copy of the old file ([Open a project from an earlier version](../authoring.md#open-a-project-from-an-earlier-version)). What to use instead:
 
 | Gone | Use instead |
 | --- | --- |
