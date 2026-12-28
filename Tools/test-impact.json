@@ -496,6 +496,21 @@
       "suites": ["fixtures-regen"]
     },
     {
+      "name": "The conversion of files of older versions",
+      "globs": ["Conversion/**"],
+      "suites": ["dotnet-smoke", "fixtures-regen"]
+    },
+    {
+      "name": "The table of the playback object, which .NET and the three engines play",
+      "globs": ["Tests/playback-table.txt"],
+      "suites": ["dotnet-smoke", "unreal", "godot", "unity"]
+    },
+    {
+      "name": "The writer of the C# declarations of the C interface",
+      "globs": ["Tools/Write-CSharpDeclarations.py", "Tools/Test-CSharpDeclarations.py"],
+      "suites": ["generated-code", "unity-compile", "unity-interop"]
+    },
+    {
       "name": "GPU contract tests",
       "globs": ["Converter/Gpu.Tests/**"],
       "suites": ["gpu-core"]
@@ -726,7 +741,7 @@
     },
     {
       "name": "Notes, agent procedures and other tools (no automated check)",
-      "globs": ["Tools/Stress-UnrealReadbacks.py", "Tools/Benchmarks/measure-gpu-live.py", "Tools/Benchmarks/Unity/**",
+      "globs": ["Tools/Stress-UnrealReadbacks.py", "Tools/Benchmarks/measure-gpu-live.py", "Tools/Benchmarks/Unity/**", "Tools/Benchmarks/Godot/**", "Tools/Benchmarks/Unreal/**", "Tools/Benchmarks/summarize-unreal-scaling.py",
         ".agents/**", "AGENTS.md", "CLAUDE.md", ".gitignore", ".gitattributes", "LICENSE", "docs/design/gpu-editor.md",
         "Core/*.md", "Core/*.txt", "Core/Source/**/*.md", "Core/include/**/*.md", "Plugins/**/*.txt", "Plugins/**/*.md", "Converter/**/*.txt", "Converter/**/*.md", "Editor/Assets/**/*.txt", "Editor/Assets/**/*.md",
         "Tools/Generate-ProjectIcon.py"
