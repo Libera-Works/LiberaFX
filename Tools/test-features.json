@@ -7092,6 +7092,9 @@
         "Tests/PickedMaterialParameterTests.cs",
         "Tests/AssetPickEndToEndTests.cs",
         "Plugins/Godot/Tests/asset_pick_play_smoke.gd",
+        "Plugins/Godot/Tests/identity_protocol_smoke.gd",
+        "Tests/GodotIdentityTests.cs",
+        "Tests/Fixtures/ResourceIdentity/godot-identity.json",
         "Tests/EngineCoordinateTests.cs",
         "Tests/ResourceIdentity*Tests.cs",
         "Tests/AssetReferenceTests.cs",
@@ -7110,7 +7113,7 @@
       "ui": ["--resource-workspace", "--resource-lists", "--asset-references"],
       "tests": {
         "dotnet": ["--engine-resources", "--resource-identity", "--asset-references", "--resource-workspace", "--resource-lists", "--asset-render", "--missing-assets", "--asset-pick"],
-        "godot": ["asset_pick_play_smoke"],
+        "godot": ["asset_pick_play_smoke", "identity_protocol_smoke"],
         "unreal": [
           "Libera.Editor.Resources.Identity",
           "Libera.Editor.Resources.SourceProjectPath",

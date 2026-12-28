@@ -20,9 +20,6 @@ internal static class PickedMaterialParameterTests
         ("Godot", "res://rock.tres", "res://glow.tres", "res://other.tres", "godot.shader-parameter.v1")
     ];
 
-    // The engines whose registered parameters a package can carry.
-    private static readonly string[] Registers = ["Unreal", "Unity"];
-
     public static void Run()
     {
         foreach (var item in Engines)
@@ -39,11 +36,10 @@ internal static class PickedMaterialParameterTests
 
             var locator = JsonSerializer.Serialize(new { name = "registered", association = 2, index = -1 });
             var right = Registered(picked, project, new(item.Format, locator));
-            if (Registers.Contains(item.Engine))
-                foreach (var (path, compile) in Paths(item.Engine, project))
-                    // Unity gets the LIBERA name; its binding asset has the property.
-                    Require(Names(compile(right)).Contains(item.Engine == "Unity" ? "scalar:Glow strength" : "scalar:registered"),
-                        $"{item.Engine}, {path}: the registered parameter was not used.");
+            foreach (var (path, compile) in Paths(item.Engine, project))
+                // Unity gets the LIBERA name; its binding asset has the property.
+                Require(Names(compile(right)).Contains(item.Engine == "Unity" ? "scalar:Glow strength" : "scalar:registered"),
+                    $"{item.Engine}, {path}: the registered parameter was not used.");
 
             var document = right.ResourceIdentities!;
             var other = new ResourceDefinition(Guid.NewGuid(), "material", "Other", [document.Resources.Single(entry => entry.Kind == "material").Parameters![0]]);

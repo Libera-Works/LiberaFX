@@ -400,6 +400,26 @@
       "args": [],
       "timeoutSeconds": 180
     },
+    "identity_protocol_smoke": {
+      "files": [],
+      "repoFiles": [
+        {
+          "from": "Plugins/Godot/liberafx_resource_adapter.gd",
+          "to": "liberafx_resource_adapter.gd"
+        },
+        {
+          "from": "Tests/Fixtures/ResourceIdentity/godot-identity.json",
+          "to": "godot-identity.json"
+        }
+      ],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180
+    },
     "field_glue_smoke": {
       "files": [
         {

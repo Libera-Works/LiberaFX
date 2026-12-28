@@ -1,0 +1,409 @@
+{
+ "$comment": "What the editor sends to a Godot project and what Godot answers (#608). Tests/GodotIdentityTests.cs builds the requests with the editor and reads the replies; identity_protocol_smoke.gd answers them in Godot.",
+ "projectId": "2b1f6c0a-7d34-4e58-9a61-0c5d8e7f1a23",
+ "requestId": "7a1d3c52-9f0e-4b8a-a1c2-3d4e5f607182",
+ "steps": [
+  {
+   "name": "new project",
+   "request": {
+    "type": "resource_identity_project",
+    "requestId": "7a1d3c52-9f0e-4b8a-a1c2-3d4e5f607182",
+    "operation": "status"
+   },
+   "reply": {
+    "type": "resource_identity_result",
+    "requestId": "7a1d3c52-9f0e-4b8a-a1c2-3d4e5f607182",
+    "operation": "status",
+    "status": "Unregistered",
+    "projectState": "Unregistered",
+    "project": {
+     "engine": "Godot",
+     "projectId": ""
+    },
+    "actualKind": "",
+    "detail": "",
+    "parameters": []
+   }
+  },
+  {
+   "name": "registered",
+   "request": {
+    "type": "resource_identity_project",
+    "requestId": "7a1d3c52-9f0e-4b8a-a1c2-3d4e5f607182",
+    "operation": "initialize"
+   },
+   "reply": {
+    "type": "resource_identity_result",
+    "requestId": "7a1d3c52-9f0e-4b8a-a1c2-3d4e5f607182",
+    "operation": "initialize",
+    "status": "Ready",
+    "projectState": "Ready",
+    "project": {
+     "engine": "Godot",
+     "projectId": "2b1f6c0a-7d34-4e58-9a61-0c5d8e7f1a23"
+    },
+    "actualKind": "",
+    "detail": "",
+    "parameters": []
+   }
+  },
+  {
+   "name": "registered twice",
+   "request": {
+    "type": "resource_identity_project",
+    "requestId": "7a1d3c52-9f0e-4b8a-a1c2-3d4e5f607182",
+    "operation": "initialize"
+   },
+   "reply": {
+    "type": "resource_identity_result",
+    "requestId": "7a1d3c52-9f0e-4b8a-a1c2-3d4e5f607182",
+    "operation": "initialize",
+    "status": "QueryFailure",
+    "projectState": "Ready",
+    "project": {
+     "engine": "Godot",
+     "projectId": "2b1f6c0a-7d34-4e58-9a61-0c5d8e7f1a23"
+    },
+    "actualKind": "",
+    "detail": "Project identity already exists.",
+    "parameters": []
+   }
+  },
+  {
+   "name": "nothing to keep",
+   "request": {
+    "type": "resource_identity_project",
+    "requestId": "7a1d3c52-9f0e-4b8a-a1c2-3d4e5f607182",
+    "operation": "keep"
+   },
+   "reply": {
+    "type": "resource_identity_result",
+    "requestId": "7a1d3c52-9f0e-4b8a-a1c2-3d4e5f607182",
+    "operation": "keep",
+    "status": "QueryFailure",
+    "projectState": "Ready",
+    "project": {
+     "engine": "Godot",
+     "projectId": "2b1f6c0a-7d34-4e58-9a61-0c5d8e7f1a23"
+    },
+    "actualKind": "",
+    "detail": "Project identity is not awaiting a clone-policy decision.",
+    "parameters": []
+   }
+  },
+  {
+   "name": "material",
+   "request": {
+    "type": "resource_identity_probe",
+    "requestId": "7a1d3c52-9f0e-4b8a-a1c2-3d4e5f607182",
+    "projectId": "2b1f6c0a-7d34-4e58-9a61-0c5d8e7f1a23",
+    "binding": {
+     "format": "godot.res-path.v1",
+     "value": "res://identity_protocol_material.tres"
+    }
+   },
+   "reply": {
+    "type": "resource_identity_result",
+    "requestId": "7a1d3c52-9f0e-4b8a-a1c2-3d4e5f607182",
+    "operation": "probe",
+    "status": "Resolved",
+    "projectState": "Ready",
+    "project": {
+     "engine": "Godot",
+     "projectId": "2b1f6c0a-7d34-4e58-9a61-0c5d8e7f1a23"
+    },
+    "actualKind": "material",
+    "detail": "",
+    "parameters": []
+   }
+  },
+  {
+   "name": "no such asset",
+   "request": {
+    "type": "resource_identity_probe",
+    "requestId": "7a1d3c52-9f0e-4b8a-a1c2-3d4e5f607182",
+    "projectId": "2b1f6c0a-7d34-4e58-9a61-0c5d8e7f1a23",
+    "binding": {
+     "format": "godot.res-path.v1",
+     "value": "res://no_such_asset.tres"
+    }
+   },
+   "reply": {
+    "type": "resource_identity_result",
+    "requestId": "7a1d3c52-9f0e-4b8a-a1c2-3d4e5f607182",
+    "operation": "probe",
+    "status": "Missing",
+    "projectState": "Ready",
+    "project": {
+     "engine": "Godot",
+     "projectId": "2b1f6c0a-7d34-4e58-9a61-0c5d8e7f1a23"
+    },
+    "actualKind": "",
+    "detail": "Godot resource not found: res://no_such_asset.tres",
+    "parameters": []
+   }
+  },
+  {
+   "name": "scalar parameter",
+   "request": {
+    "type": "resource_identity_probe",
+    "requestId": "7a1d3c52-9f0e-4b8a-a1c2-3d4e5f607182",
+    "projectId": "2b1f6c0a-7d34-4e58-9a61-0c5d8e7f1a23",
+    "resourceBinding": {
+     "format": "godot.res-path.v1",
+     "value": "res://identity_protocol_material.tres"
+    },
+    "parameterBinding": {
+     "format": "godot.shader-parameter.v1",
+     "value": "{\"name\":\"strength\",\"association\":2,\"index\":-1}"
+    }
+   },
+   "reply": {
+    "type": "resource_identity_result",
+    "requestId": "7a1d3c52-9f0e-4b8a-a1c2-3d4e5f607182",
+    "operation": "probe",
+    "status": "Resolved",
+    "projectState": "Ready",
+    "project": {
+     "engine": "Godot",
+     "projectId": "2b1f6c0a-7d34-4e58-9a61-0c5d8e7f1a23"
+    },
+    "actualKind": "scalar",
+    "detail": "",
+    "parameters": []
+   }
+  },
+  {
+   "name": "vector parameter",
+   "request": {
+    "type": "resource_identity_probe",
+    "requestId": "7a1d3c52-9f0e-4b8a-a1c2-3d4e5f607182",
+    "projectId": "2b1f6c0a-7d34-4e58-9a61-0c5d8e7f1a23",
+    "resourceBinding": {
+     "format": "godot.res-path.v1",
+     "value": "res://identity_protocol_material.tres"
+    },
+    "parameterBinding": {
+     "format": "godot.shader-parameter.v1",
+     "value": "{\"name\":\"tint\",\"association\":2,\"index\":-1}"
+    }
+   },
+   "reply": {
+    "type": "resource_identity_result",
+    "requestId": "7a1d3c52-9f0e-4b8a-a1c2-3d4e5f607182",
+    "operation": "probe",
+    "status": "Resolved",
+    "projectState": "Ready",
+    "project": {
+     "engine": "Godot",
+     "projectId": "2b1f6c0a-7d34-4e58-9a61-0c5d8e7f1a23"
+    },
+    "actualKind": "vector",
+    "detail": "",
+    "parameters": []
+   }
+  },
+  {
+   "name": "whole number parameter",
+   "request": {
+    "type": "resource_identity_probe",
+    "requestId": "7a1d3c52-9f0e-4b8a-a1c2-3d4e5f607182",
+    "projectId": "2b1f6c0a-7d34-4e58-9a61-0c5d8e7f1a23",
+    "resourceBinding": {
+     "format": "godot.res-path.v1",
+     "value": "res://identity_protocol_material.tres"
+    },
+    "parameterBinding": {
+     "format": "godot.shader-parameter.v1",
+     "value": "{\"name\":\"steps\",\"association\":2,\"index\":-1}"
+    }
+   },
+   "reply": {
+    "type": "resource_identity_result",
+    "requestId": "7a1d3c52-9f0e-4b8a-a1c2-3d4e5f607182",
+    "operation": "probe",
+    "status": "TypeMismatch",
+    "projectState": "Ready",
+    "project": {
+     "engine": "Godot",
+     "projectId": "2b1f6c0a-7d34-4e58-9a61-0c5d8e7f1a23"
+    },
+    "actualKind": "",
+    "detail": "The shader parameter type is unsupported.",
+    "parameters": []
+   }
+  },
+  {
+   "name": "no such parameter",
+   "request": {
+    "type": "resource_identity_probe",
+    "requestId": "7a1d3c52-9f0e-4b8a-a1c2-3d4e5f607182",
+    "projectId": "2b1f6c0a-7d34-4e58-9a61-0c5d8e7f1a23",
+    "resourceBinding": {
+     "format": "godot.res-path.v1",
+     "value": "res://identity_protocol_material.tres"
+    },
+    "parameterBinding": {
+     "format": "godot.shader-parameter.v1",
+     "value": "{\"name\":\"gone\",\"association\":2,\"index\":-1}"
+    }
+   },
+   "reply": {
+    "type": "resource_identity_result",
+    "requestId": "7a1d3c52-9f0e-4b8a-a1c2-3d4e5f607182",
+    "operation": "probe",
+    "status": "Missing",
+    "projectState": "Ready",
+    "project": {
+     "engine": "Godot",
+     "projectId": "2b1f6c0a-7d34-4e58-9a61-0c5d8e7f1a23"
+    },
+    "actualKind": "",
+    "detail": "The registered shader parameter no longer exists.",
+    "parameters": []
+   }
+  },
+  {
+   "name": "schema",
+   "request": {
+    "type": "resource_identity_schema",
+    "requestId": "7a1d3c52-9f0e-4b8a-a1c2-3d4e5f607182",
+    "projectId": "2b1f6c0a-7d34-4e58-9a61-0c5d8e7f1a23",
+    "resourceBinding": {
+     "format": "godot.res-path.v1",
+     "value": "res://identity_protocol_material.tres"
+    }
+   },
+   "reply": {
+    "type": "resource_identity_result",
+    "requestId": "7a1d3c52-9f0e-4b8a-a1c2-3d4e5f607182",
+    "operation": "schema",
+    "status": "Resolved",
+    "projectState": "Ready",
+    "project": {
+     "engine": "Godot",
+     "projectId": "2b1f6c0a-7d34-4e58-9a61-0c5d8e7f1a23"
+    },
+    "actualKind": "material",
+    "detail": "",
+    "parameters": [
+     {
+      "name": "strength",
+      "kind": "scalar",
+      "association": 2,
+      "index": -1,
+      "defaultValueJson": "0.5",
+      "minimumJson": "0.0",
+      "maximumJson": "2.0"
+     },
+     {
+      "name": "tint",
+      "kind": "vector",
+      "association": 2,
+      "index": -1,
+      "defaultValueJson": "[0.25,0.5,0.75,1.0]"
+     },
+     {
+      "name": "picture",
+      "kind": "texture",
+      "association": 2,
+      "index": -1,
+      "defaultValueJson": "null"
+     }
+    ]
+   }
+  },
+  {
+   "name": "clone",
+   "request": {
+    "type": "resource_identity_project",
+    "requestId": "7a1d3c52-9f0e-4b8a-a1c2-3d4e5f607182",
+    "operation": "status"
+   },
+   "reply": {
+    "type": "resource_identity_result",
+    "requestId": "7a1d3c52-9f0e-4b8a-a1c2-3d4e5f607182",
+    "operation": "status",
+    "status": "CloneDecisionRequired",
+    "projectState": "CloneDecisionRequired",
+    "project": {
+     "engine": "Godot",
+     "projectId": "2b1f6c0a-7d34-4e58-9a61-0c5d8e7f1a23"
+    },
+    "actualKind": "",
+    "detail": "",
+    "parameters": []
+   }
+  },
+  {
+   "name": "asset of a clone",
+   "request": {
+    "type": "resource_identity_probe",
+    "requestId": "7a1d3c52-9f0e-4b8a-a1c2-3d4e5f607182",
+    "projectId": "2b1f6c0a-7d34-4e58-9a61-0c5d8e7f1a23",
+    "binding": {
+     "format": "godot.res-path.v1",
+     "value": "res://identity_protocol_material.tres"
+    }
+   },
+   "reply": {
+    "type": "resource_identity_result",
+    "requestId": "7a1d3c52-9f0e-4b8a-a1c2-3d4e5f607182",
+    "operation": "probe",
+    "status": "Offline",
+    "projectState": "CloneDecisionRequired",
+    "project": {
+     "engine": "Godot",
+     "projectId": "2b1f6c0a-7d34-4e58-9a61-0c5d8e7f1a23"
+    },
+    "actualKind": "",
+    "detail": "Selected Godot project identity is not ready in this editor.",
+    "parameters": []
+   }
+  },
+  {
+   "name": "clone kept",
+   "request": {
+    "type": "resource_identity_project",
+    "requestId": "7a1d3c52-9f0e-4b8a-a1c2-3d4e5f607182",
+    "operation": "keep"
+   },
+   "reply": {
+    "type": "resource_identity_result",
+    "requestId": "7a1d3c52-9f0e-4b8a-a1c2-3d4e5f607182",
+    "operation": "keep",
+    "status": "Ready",
+    "projectState": "Ready",
+    "project": {
+     "engine": "Godot",
+     "projectId": "2b1f6c0a-7d34-4e58-9a61-0c5d8e7f1a23"
+    },
+    "actualKind": "",
+    "detail": "",
+    "parameters": []
+   }
+  },
+  {
+   "name": "forked",
+   "request": {
+    "type": "resource_identity_project",
+    "requestId": "7a1d3c52-9f0e-4b8a-a1c2-3d4e5f607182",
+    "operation": "fork"
+   },
+   "reply": {
+    "type": "resource_identity_result",
+    "requestId": "7a1d3c52-9f0e-4b8a-a1c2-3d4e5f607182",
+    "operation": "fork",
+    "status": "Ready",
+    "projectState": "Ready",
+    "project": {
+     "engine": "Godot",
+     "projectId": "2b1f6c0a-7d34-4e58-9a61-0c5d8e7f1a23"
+    },
+    "actualKind": "",
+    "detail": "",
+    "parameters": []
+   }
+  }
+ ]
+}

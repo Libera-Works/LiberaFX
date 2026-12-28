@@ -30,6 +30,7 @@ public static class EngineResourceTests
         PackagesPerEngine();
         ParameterOfItsMaterial();
         PickedMaterialParameterTests.Run();
+        GodotIdentityTests.Run();
         Console.WriteLine("Engine resource tests passed.");
     }
 

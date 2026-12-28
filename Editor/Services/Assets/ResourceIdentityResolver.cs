@@ -258,7 +258,8 @@ public sealed class ResourceIdentityRenderContext : IRenderResourceBindingContex
         var binding = Require(resolver.ResolveParameter(use.ResourceId, use.ParameterId, kind), nodeId, pinId);
         if (resolver.Project.Engine == "Unreal" && binding.Format != "unreal.material-parameter.v1" ||
             resolver.Project.Engine == "Unity" && binding.Format != "unity.shader-property.v1" ||
-            resolver.Project.Engine is not ("Unreal" or "Unity"))
+            resolver.Project.Engine == "Godot" && binding.Format != "godot.shader-parameter.v1" ||
+            resolver.Project.Engine is not ("Unreal" or "Unity" or "Godot"))
             throw new InvalidDataException($"Material parameter {use.ParameterId}: unsupported render binding format '{binding.Format}'.");
         try
         {

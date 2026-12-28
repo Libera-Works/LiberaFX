@@ -63,8 +63,9 @@ identity/resource/schema requests are routed by its authenticated editor connect
 Unity stores its project GUID in LiberaFxUnityResourceProjectIdentity and its clone decision in
 an ignored Library marker. Unreal stores its GUID in Config/LiberaFxResourceIdentity.ini and its
 clone decision in Saved. Existing Game config identities remain readable when the new file is
-absent. Keep the project config with the project, but do not distribute the local marker with a
-clone. Missing local markers are CloneDecisionRequired, never implicitly adopted. The Unity
+absent. Godot stores its GUID in project.godot (liberafx/resource_identity/project_id) and its clone
+decision in the .godot folder. Keep the project config with the project, but do not distribute
+the local marker with a clone. Missing local markers are CloneDecisionRequired, never implicitly adopted. The Unity
 Editor menu and the adapter request operations provide explicit initialize/keep/fork actions.
 ResourceIdentitySnapshotProbe loads explicit caller-supplied query assertions for exactly
 one project. A snapshot is not a live engine lookup; unknown entries are query failures,
@@ -77,7 +78,8 @@ unreal.material-parameter.v1 (JSON name/association/index). Unity delivery accep
 unity.asset-guid-local-id.v1 values formatted as <asset-guid>:<local-file-id> and
 unity.shader-property.v1 (the explicitly bound authored shader property name, with
 association/index fields retained in the render schema). Godot delivery accepts
-godot.res-path.v1 (validated res:// paths). Unsupported formats fail rather
+godot.res-path.v1 (validated res:// paths) and godot.shader-parameter.v1 (the name of a float,
+vec4 or sampler2D uniform of a ShaderMaterial, association 2 and index -1). Unsupported formats fail rather
 than being emitted as paths. Nested Group and Spawnable render contexts carry their ordered
 instance scope. Unselected legacy values remain unchanged and are NOT portable. Unity
 delivery populates the Unity runtime binding asset only when requested from the Resource

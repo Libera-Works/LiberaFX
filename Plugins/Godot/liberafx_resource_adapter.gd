@@ -3,6 +3,8 @@ extends RefCounted
 
 const PROJECT_ID_SETTING := "liberafx/resource_identity/project_id"
 const MAX_SCAN_ASSETS := 1024
+const ASSET_FORMAT := "godot.res-path.v1"
+const PARAMETER_FORMAT := "godot.shader-parameter.v1"
 
 
 static func process_request(request_json: String) -> String:
@@ -29,8 +31,6 @@ static func process_request(request_json: String) -> String:
 			return _handle_probe(req, req_id)
 		"resource_identity_schema":
 			return _handle_schema(req, req_id)
-		"resource_identity_parameter_probe":
-			return _handle_parameter_probe(req, req_id)
 		_:
 			return JSON.stringify({"type": "asset_result", "requestId": req_id, "operation": "invalid", "error": "Unsupported request type."})
 
@@ -270,98 +270,152 @@ static func _handle_thumbnail(req: Dictionary, req_id: String) -> String:
 	})
 
 
+# ---- The project's identity: operations and states as in Unity and Unreal (docs/resource-identity.txt) ----
+
+# The project's ID is saved in project.godot, and this copy of the project repeats it in a file beside Godot's cache. A project
+# without that file may be a clone, and the user decides (keep or fork). Returns [state, id].
+static func _project_state() -> Array:
+	var id := str(ProjectSettings.get_setting(PROJECT_ID_SETTING, "")).to_lower()
+	if not _is_uuid(id):
+		return ["Unregistered", ""]
+	if not FileAccess.file_exists(_marker_path()):
+		return ["CloneDecisionRequired", id]
+	var file := FileAccess.open(_marker_path(), FileAccess.READ)
+	if file == null:
+		return ["QueryFailure", id]
+	return ["Ready" if file.get_as_text().strip_edges().to_lower() == id else "CloneDecisionRequired", id]
+
+
+static func _marker_path() -> String:
+	var hidden := bool(ProjectSettings.get_setting("application/config/use_hidden_project_data_directory", true))
+	return "res://%s/liberafx_project_identity.marker" % (".godot" if hidden else "godot")
+
+
+static func _is_uuid(text: String) -> bool:
+	var pattern := RegEx.create_from_string("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+	return pattern.search(text) != null and text != "00000000-0000-0000-0000-000000000000"
+
+
+# "" or why the ID could not be saved; then the project has the ID it had.
+static func _save_new_id() -> String:
+	var before: Variant = ProjectSettings.get_setting(PROJECT_ID_SETTING, null)
+	var id := _generate_project_uuid()
+	ProjectSettings.set_setting(PROJECT_ID_SETTING, id)
+	if ProjectSettings.save() != OK:
+		ProjectSettings.set_setting(PROJECT_ID_SETTING, before)
+		return "Could not save the project identity in project.godot."
+	return _write_marker(id)
+
+
+static func _write_marker(id: String) -> String:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_marker_path().get_base_dir()))
+	var file := FileAccess.open(_marker_path(), FileAccess.WRITE)
+	if file == null or not file.store_string(id):
+		return "Could not write the local project marker."
+	return ""
+
+
 static func _handle_project(req: Dictionary, req_id: String) -> String:
 	var operation := str(req.get("operation", "status"))
-	if operation == "register":
-		if str(ProjectSettings.get_setting(PROJECT_ID_SETTING, "")).is_empty():
-			ProjectSettings.set_setting(PROJECT_ID_SETTING, _generate_project_uuid())
-			ProjectSettings.save()
-	elif operation == "clear":
-		ProjectSettings.set_setting(PROJECT_ID_SETTING, "")
-		ProjectSettings.save()
-	var pid := str(ProjectSettings.get_setting(PROJECT_ID_SETTING, ""))
-	var state := "Unregistered" if pid.is_empty() else "Registered"
+	var before := _project_state()
+	var detail := ""
+	match operation:
+		"status":
+			pass
+		"initialize":
+			detail = _save_new_id() if before[0] == "Unregistered" else "Project identity already exists."
+		"keep":
+			detail = _write_marker(before[1]) if before[0] == "CloneDecisionRequired" \
+					else "Project identity is not awaiting a clone-policy decision."
+		"fork":
+			detail = _save_new_id() if before[0] != "Unregistered" else "Project identity is missing."
+		_:
+			detail = "Unsupported project identity operation."
+	return _identity_reply(req_id, operation, str(_project_state()[0]) if detail.is_empty() else "QueryFailure", "", detail)
+
+
+# One asset, or with a parameterBinding one parameter of a material.
+static func _handle_probe(req: Dictionary, req_id: String) -> String:
+	var parameter: Variant = req.get("parameterBinding")
+	var found := _find_asset(req, "resourceBinding" if parameter is Dictionary else "binding")
+	if found[0] != "Resolved" or not parameter is Dictionary:
+		return _identity_reply(req_id, "probe", found[0], found[1], found[2])
+	var value: Variant = JSON.parse_string(str(parameter.get("value", "")))
+	if parameter.get("format") != PARAMETER_FORMAT or not value is Dictionary or str(value.get("name", "")).is_empty() \
+			or value.get("association") != 2.0 or value.get("index") != -1.0:
+		return _identity_reply(req_id, "probe", "QueryFailure", "", "Malformed or unsupported Godot shader parameter binding.")
+	if not found[3] is ShaderMaterial or found[3].shader == null:
+		return _identity_reply(req_id, "probe", "TypeMismatch", "", "The registered resource is not a Godot ShaderMaterial.")
+	for uniform in found[3].shader.get_shader_uniform_list():
+		if str(uniform["name"]) == str(value["name"]):
+			var kind := _uniform_kind(uniform)
+			return _identity_reply(req_id, "probe", "TypeMismatch" if kind.is_empty() else "Resolved", kind,
+					"The shader parameter type is unsupported." if kind.is_empty() else "")
+	return _identity_reply(req_id, "probe", "Missing", "", "The registered shader parameter no longer exists.")
+
+
+static func _handle_schema(req: Dictionary, req_id: String) -> String:
+	var found := _find_asset(req, "resourceBinding")
+	if found[0] != "Resolved":
+		return _identity_reply(req_id, "schema", found[0], found[1], found[2])
+	if not found[3] is ShaderMaterial or found[3].shader == null:
+		return _identity_reply(req_id, "schema", "TypeMismatch", found[1], "Godot material schema requires a ShaderMaterial.")
+	var shader: Shader = found[3].shader
+	var parameters: Array = []
+	for uniform in shader.get_shader_uniform_list():
+		var kind := _uniform_kind(uniform)
+		if kind.is_empty() or parameters.size() >= 256:
+			continue
+		var value: Variant = RenderingServer.shader_get_parameter_default(shader.get_rid(), uniform["name"])
+		var parameter := {"name": str(uniform["name"]), "kind": kind, "association": 2, "index": -1, "defaultValueJson": "null"}
+		if kind == "scalar":
+			parameter["defaultValueJson"] = JSON.stringify(float(value) if value is float else 0.0)
+			if int(uniform["hint"]) == PROPERTY_HINT_RANGE:
+				var limits := str(uniform["hint_string"]).split(",")
+				parameter["minimumJson"] = JSON.stringify(limits[0].to_float())
+				parameter["maximumJson"] = JSON.stringify(limits[1].to_float())
+		elif kind == "vector":
+			var lanes := [0.0, 0.0, 0.0, 0.0]
+			if value is Color or value is Vector4:
+				lanes = [value[0], value[1], value[2], value[3]]
+			parameter["defaultValueJson"] = JSON.stringify(lanes)
+		parameters.append(parameter)
+	return _identity_reply(req_id, "schema", "Resolved", "material", "", parameters)
+
+
+# [status, kind, detail, resource] of a binding of the project that the request names.
+static func _find_asset(req: Dictionary, field: String) -> Array:
+	var state := _project_state()
+	if state[0] != "Ready" or state[1] != str(req.get("projectId", "")).to_lower():
+		return ["Offline", "", "Selected Godot project identity is not ready in this editor.", null]
+	var binding: Variant = req.get(field)
+	var path := str(binding.get("value", "")) if binding is Dictionary else ""
+	if not binding is Dictionary or binding.get("format") != ASSET_FORMAT or not path.begins_with("res://"):
+		return ["QueryFailure", "", "Unsupported or malformed Godot asset binding.", null]
+	if not ResourceLoader.exists(path):
+		return ["Missing", "", "Godot resource not found: " + path, null]
+	var resource := ResourceLoader.load(path)
+	if resource == null:
+		return ["QueryFailure", "", "Godot could not load: " + path, null]
+	var kind := _classify_resource(resource)
+	if kind.is_empty():
+		return ["TypeMismatch", "", "Unsupported Godot resource type.", null]
+	return ["Resolved", kind, "", resource]
+
+
+static func _identity_reply(req_id: String, operation: String, status: String, actual_kind: String, detail: String,
+		parameters: Array = []) -> String:
+	var state := _project_state()
 	return JSON.stringify({
 		"type": "resource_identity_result",
 		"requestId": req_id,
 		"operation": operation,
-		"status": state,
-		"projectState": state,
-		"project": {"engine": "Godot", "projectId": pid},
-		"detail": ""
-	})
-
-
-static func _handle_probe(req: Dictionary, req_id: String) -> String:
-	var pid := str(ProjectSettings.get_setting(PROJECT_ID_SETTING, ""))
-	var binding: Dictionary = req.get("binding", {})
-	var value := str(binding.get("value", ""))
-	if pid.is_empty() or pid != str(req.get("projectId", "")):
-		return _probe_reply(req_id, "probe", pid, "Offline", "", "Godot project identity is unregistered or mismatched.")
-	if not value.begins_with("res://") or not ResourceLoader.exists(value):
-		return _probe_reply(req_id, "probe", pid, "Missing", "", "Godot resource not found: " + value)
-	var res := ResourceLoader.load(value)
-	var kind := _classify_resource(res)
-	if kind.is_empty():
-		return _probe_reply(req_id, "probe", pid, "TypeMismatch", "", "Unsupported Godot resource type.")
-	return _probe_reply(req_id, "probe", pid, "Resolved", kind, "")
-
-
-static func _handle_schema(req: Dictionary, req_id: String) -> String:
-	var pid := str(ProjectSettings.get_setting(PROJECT_ID_SETTING, ""))
-	var binding: Dictionary = req.get("resourceBinding", {})
-	var value := str(binding.get("value", ""))
-	if pid.is_empty() or pid != str(req.get("projectId", "")):
-		return _probe_reply(req_id, "schema", pid, "Offline", "", "Godot project identity is unregistered or mismatched.")
-	var res := ResourceLoader.load(value) if value.begins_with("res://") and ResourceLoader.exists(value) else null
-	if not res is ShaderMaterial:
-		return _probe_reply(req_id, "schema", pid, "TypeMismatch", "", "Godot material schema requires a ShaderMaterial.")
-	var mat := res as ShaderMaterial
-	var params: Array = []
-	if mat.shader != null:
-		for prop in mat.shader.get_shader_uniform_list():
-			var name := str(prop.get("name", ""))
-			if not name.is_empty():
-				params.append({"name": name, "kind": _uniform_kind(int(prop.get("type", 0)))})
-	return JSON.stringify({
-		"type": "resource_identity_result",
-		"requestId": req_id,
-		"operation": "schema",
-		"status": "Resolved",
-		"actualKind": "material",
-		"project": {"engine": "Godot", "projectId": pid},
-		"schemaJson": JSON.stringify({"parameters": params}),
-		"detail": ""
-	})
-
-
-static func _handle_parameter_probe(req: Dictionary, req_id: String) -> String:
-	var pid := str(ProjectSettings.get_setting(PROJECT_ID_SETTING, ""))
-	var res_binding: Dictionary = req.get("resourceBinding", {})
-	var param_binding: Dictionary = req.get("parameterBinding", {})
-	var res_path := str(res_binding.get("value", ""))
-	var res := ResourceLoader.load(res_path) if res_path.begins_with("res://") and ResourceLoader.exists(res_path) else null
-	if not res is ShaderMaterial:
-		return _probe_reply(req_id, "parameterProbe", pid, "Missing", "", "Target ShaderMaterial not found.")
-	var mat := res as ShaderMaterial
-	var p_parsed: Variant = JSON.parse_string(str(param_binding.get("value", "{}")))
-	var param_name := str(p_parsed.get("name", "")) if p_parsed is Dictionary else ""
-	if mat.shader != null:
-		for prop in mat.shader.get_shader_uniform_list():
-			if str(prop.get("name", "")) == param_name:
-				return _probe_reply(req_id, "parameterProbe", pid, "Resolved", _uniform_kind(int(prop.get("type", 0))), "")
-	return _probe_reply(req_id, "parameterProbe", pid, "Missing", "", "Shader uniform not found: " + param_name)
-
-
-static func _probe_reply(req_id: String, op: String, pid: String, status: String, actual_kind: String, detail: String) -> String:
-	return JSON.stringify({
-		"type": "resource_identity_result",
-		"requestId": req_id,
-		"operation": op,
 		"status": status,
+		"projectState": state[0],
+		"project": {"engine": "Godot", "projectId": state[1]},
 		"actualKind": actual_kind,
-		"project": {"engine": "Godot", "projectId": pid},
-		"detail": detail
+		"detail": detail,
+		"parameters": parameters
 	})
 
 
@@ -404,14 +458,16 @@ static func _build_material_slot(slot_idx: int, mat: Material) -> Dictionary:
 	}
 
 
-static func _uniform_kind(t: int) -> String:
-	match t:
-		TYPE_FLOAT, TYPE_INT:
+# The uniforms that a model draw can set (LiberaFxGodotRenderConfig.cpp); "" for the others.
+static func _uniform_kind(uniform: Dictionary) -> String:
+	match int(uniform["type"]):
+		TYPE_FLOAT:
 			return "scalar"
-		TYPE_VECTOR4, TYPE_COLOR, TYPE_VECTOR3, TYPE_VECTOR2:
+		TYPE_VECTOR4, TYPE_COLOR:
 			return "vector"
-		_:
-			return "texture"
+		TYPE_OBJECT:
+			return "texture" if str(uniform["hint_string"]).get_slice(",", 0) == "Texture2D" else ""
+	return ""
 
 
 static func _generate_project_uuid() -> String:

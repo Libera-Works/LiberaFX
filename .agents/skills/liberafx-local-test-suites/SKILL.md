@@ -219,6 +219,7 @@ The full pass takes tens of minutes. During development, run only the suites a c
   - First import (#243): Godot 4.4.1 to 4.8 crash while quitting the first headless import of a project with no `.godot` when it loads the GDExtension mid-run. The runner and `GodotEditorPreviewTests` write `.godot/extension_list.cfg` (`res://addons/liberafx/liberafx.gdextension`) before that import; keep doing that in any new Godot runner. A crash exits at once with 0xC0000005 (crash dialogs are off), not a timeout.
   - Rendering driver (#304): since Godot 4.6 new projects use Direct3D 12 on Windows (Godot's `ProjectSettings` docs, `rendering/rendering_device/driver.windows`), while older projects and our test project stay on Vulkan; a smoke's `"d3d12": ["forward_plus"]` in `smokes.json` runs it on Direct3D 12 as well (`SKIP {gpu:d3d12}` where it is missing), and `--rendering-driver d3d12` runs every windowed Forward+ / Mobile smoke on it.
   - A new smoke needs an entry in `smokes.json` (fixture files from the regen output, renderers, `window`, env) and a line in `Tools/test-features.json`.
+  - Every `.json` directly in `Tests/Fixtures` is read as a node definition (`PolymorphicMathTests`). Any other fixture goes in a subfolder, for example `Tests/Fixtures/ResourceIdentity`.
 - **Staging by hand.** Stage a project that contains the GDExtension. Copy the smokes from `Plugins/Godot/Tests/*.gd` fresh each time, because staged copies go stale.
 - **Running.**
   - Use the console Godot executable: `--rendering-method mobile --path <project> --script res://<smoke>.gd`.
