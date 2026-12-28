@@ -226,6 +226,7 @@ func _play(package: PackedByteArray) -> String:
 	_measure(_player, true)
 	var result: int = _player.call("_play_package", package)
 	if result != 0:
+		_follow_end()
 		return "Godot rejected the preview package (result %d): %s" % [result, str(_player.call("get_gpu_error"))]
 	_generation = int(_player.call("get_playback_generation"))
 	_player.set_process_internal(false)
@@ -335,6 +336,7 @@ func tick() -> int:
 	if _target + 0.000000001 < _time:
 		var result: int = _player.call("_play_package", _package)
 		if result != 0:
+			_follow_end()
 			error = "Could not restart preview package (result %d)." % result
 			return result
 		_generation = int(_player.call("get_playback_generation"))
@@ -389,8 +391,13 @@ func _advance(delta: float) -> int:
 	if result == 0 and _player.call("is_playing") and not _owns_player():
 		error = "Preview player was replaced during evaluation."
 		return ERR_BUSY
-	if result == 0 and not _player.call("is_playing"):
-		# Natural completion increments the native generation.
+	_follow_end()
+	return result
+
+
+# An end increments the native generation, whether the effect is over or stopped with an error (#574). The player is still
+# this preview's.
+func _follow_end() -> void:
+	if _generation >= 0 and not _player.call("is_playing"):
 		_generation = int(_player.call("get_playback_generation"))
 		_finished = true
-	return result

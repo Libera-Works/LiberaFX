@@ -19,14 +19,21 @@ internal static class PreviewReportTests
         Console.WriteLine("Preview report passed.");
     }
 
-    /// <summary>For the engines: an effect that stops with DivideByZero after half a second, and the id of the node that does it.</summary>
+    /// <summary>For the engines: an effect that stops with DivideByZero after half a second, and the id of the node that does it; and one
+    /// that does so in its first step.</summary>
     public static void WriteFailing(string folder)
     {
-        var (nodes, edges, wrong) = Dividing(0.5);
+        File.WriteAllText(Path.Combine(folder, "PreviewFailure.node"), WriteFailing(folder, "PreviewFailure.lfxp", 0.5).ToString("D"));
+        WriteFailing(folder, "PreviewFailureAtStart.lfxp", 0);
+    }
+
+    private static Guid WriteFailing(string folder, string file, double seconds)
+    {
+        var (nodes, edges, wrong) = Dividing(seconds);
         var output = Node("OutputProperty", Text("name", "Value"));
         var package = SpawnableGroupPackage.Compile(new GraphSnapshot([.. nodes, output], [.. edges, new(wrong.Id, output.Id, "value")]) { AutoDestroyWhenIdle = false });
-        File.WriteAllBytes(Path.Combine(folder, "PreviewFailure.lfxp"), SpawnableGroupPackageBinary.Serialize(package));
-        File.WriteAllText(Path.Combine(folder, "PreviewFailure.node"), wrong.Id.ToString("D"));
+        File.WriteAllBytes(Path.Combine(folder, file), SpawnableGroupPackageBinary.Serialize(package));
+        return wrong.Id;
     }
 
     private static void Failures(string library)

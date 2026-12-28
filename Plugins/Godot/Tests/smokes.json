@@ -91,6 +91,10 @@
           "to": "PreviewFailure.lfxp"
         },
         {
+          "from": "gameio/PreviewFailureAtStart.lfxp",
+          "to": "PreviewFailureAtStart.lfxp"
+        },
+        {
           "from": "gameio/PreviewFailure.node",
           "to": "PreviewFailure.node"
         }

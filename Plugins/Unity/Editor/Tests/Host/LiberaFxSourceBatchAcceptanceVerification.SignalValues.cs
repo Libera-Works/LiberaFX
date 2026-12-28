@@ -62,6 +62,31 @@ namespace LiberaFx.Unity.Editor
             }
         }
 
+        // The live preview of such an effect: its error is told once, and the next program plays without it. The same for an effect
+        // that fails in its first step.
+        private static void VerifyPreviewAfterFailure(string folder, byte[] good)
+        {
+            byte[] Program(ulong sequence, byte[] package) => LiberaFxWssPreviewVerification.Program(sequence, package);
+            using (var link = new LiberaFxTestPreviewLink())
+            {
+                bool Report() => link.Sent.Exists(text => text.StartsWith("{\"type\":\"statistics\"", StringComparison.Ordinal) && text.Contains("\"failure\""));
+                Require(link.Feed(Program(8, File.ReadAllBytes(Path.Combine(folder, "PreviewFailure.lfxp")))), "The preview must play the failing package: " + link.Preview.Error);
+                link.Feed(LiberaFxWssPreviewVerification.Playback(9, 8, 1));
+                for (var update = 0; update < 60 && link.Preview.Error == null; ++update) link.Feed();
+                var error = link.Preview.Error;
+                Require(error != null && Report(), "The preview must tell the error: " + error + " " + string.Join("\n", link.Sent));
+                for (var update = 0; update < 3; ++update)
+                {
+                    link.Feed();
+                    Require(link.Preview.Error == error && !Report(), "The error is told once: " + link.Preview.Error + " " + string.Join("\n", link.Sent));
+                }
+                Require(link.Feed(Program(10, good)) && link.Preview.Instance(0).IsPlaying && !Report(), "The next program plays without the error: " + link.Preview.Error);
+                link.Feed(Program(11, File.ReadAllBytes(Path.Combine(folder, "PreviewFailureAtStart.lfxp"))));
+                Require(link.Preview.Error != null, "A package that fails in its first step is refused.");
+                Require(link.Feed(Program(12, good)) && link.Preview.Instance(0).IsPlaying && !Report(), "The program after it plays: " + link.Preview.Error);
+            }
+        }
+
         private static void VerifySignalValues(string resultFile)
         {
             var fixture = Environment.GetEnvironmentVariable("LIBERAFX_SIGNAL_VALUE_FIXTURE");
@@ -150,6 +175,7 @@ namespace LiberaFx.Unity.Editor
 
                 Require(component.Stop() == NativeResult.Ok, "Signal value cleanup Stop failed.");
                 VerifyPreviewFailure(Path.GetDirectoryName(fixture));
+                VerifyPreviewAfterFailure(Path.GetDirectoryName(fixture), File.ReadAllBytes(fixture));
                 File.WriteAllText(Path.Combine(ProjectRoot, resultFile),
                     "PASS: two valued firings per frame; pong values; per-instance where/kicked values; validation; preview statistics\n");
                 Debug.Log("PASS source-batch signal value acceptance.");

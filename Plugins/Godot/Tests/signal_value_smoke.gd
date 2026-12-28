@@ -124,6 +124,12 @@ func run() -> void:
 	check(link.problems.is_empty() and link.sent.is_empty(), "and is said once: %s %s" % [link.problems, link.sent])
 	check(link.feed([Link.frame(1, 10, 0, 0.0, bytes)], 1.1) and link.statistics().contains('"programSequence":10')
 			and not link.statistics().contains('"failure"'), "the next program does not repeat it: %s" % [link.sent])
+	# An effect that fails in its first step is refused; the preview keeps its player, and the next program plays.
+	link.feed([Link.frame(1, 11, 0, 0.0, FileAccess.get_file_as_bytes("res://PreviewFailureAtStart.lfxp"))], 1.1)
+	check(link.problems.size() == 1 and link.problems[0].contains("result 9"), "the failing start is told: %s" % [link.problems])
+	link.feed([])
+	check(link.problems.is_empty(), "the failing start is said once: %s" % [link.problems])
+	check(link.feed([Link.frame(1, 12, 0, 0.0, bytes)], 1.1) and player.is_playing(), "the program after it plays: %s" % [link.problems])
 	link.disconnect_preview()
 	link.queue_free()
 	player.queue_free()
