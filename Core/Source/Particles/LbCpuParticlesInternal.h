@@ -32,7 +32,7 @@
 namespace liberafx::cpu_particle_detail {
 // #153: shared, read-only bytecode (internProgramBytes in LbCpuParticlePackage.cpp).
 std::shared_ptr<const std::vector<std::uint8_t>> internProgramBytes(const std::uint8_t* bytes, std::size_t count);
-struct Stage final {
+struct ParticleStage final {
     // Whether this instance runs the stage's plan: not when it has none, nor after a value error until the next life.
     bool batched = false;
     // #151: what the last step did, and how many particles it ran since the scope started (CpuStagePath, statistics).
@@ -674,7 +674,7 @@ struct System final : ProgramTraits {
     void recordBatchEvent(const EventPoint& event) noexcept;
     // The links the Constraint Solver broke in this step, by id pair (kLbEventBroken).
     void recordBrokenLinks() noexcept;
-    Stage stages[2];
+    ParticleStage stages[2];
     // #384: the programs, plans and VMs, shared by the worlds of a group, and the columns and VMs this step uses
     // (bindWork, bindVm; null without a plan).
     std::shared_ptr<SystemTables> tables;

@@ -4,7 +4,7 @@
 
 // Who one Play of an effect is, and what the game is told about it (#352, docs/design/sound.md §2; LbStateSignals.cpp).
 namespace liberafx::spawnable_host_detail {
-struct PlayState final {
+struct PlayRecord final {
     struct GoneInstance final {
         std::uint64_t scopeTag = 0;
         GoneReason reason{};

@@ -12,7 +12,7 @@
 #include "liberafx/engine/Host/LbFrameInputs.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "LbRunningList.h"
-#include "LbPlayState.h"
+#include "LbPlayRecord.h"
 #include "LbScopeRecord.h"
 #include "LbTicks.h"
 #include "liberafx/engine/Vm/LbVfxRuntime.h"
@@ -468,7 +468,7 @@ struct SpawnableHost::Impl final {
   std::vector<std::string> packageGameTags, gameTags;
   bool gameHidden = false, gameFrozen = false;
   // LbStateSignals.cpp (#352).
-  spawnable_host_detail::PlayState play;
+  spawnable_host_detail::PlayRecord play;
   GoneReason instanceEnd = GoneReason::Ended; // of the instances that leave now
   struct InstanceEnd final { // another reason for a while
     Impl &host;

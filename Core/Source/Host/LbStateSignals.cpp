@@ -9,7 +9,7 @@
 namespace liberafx {
 namespace spawnable_host_detail {
 
-auto PlayState::nextId() noexcept -> std::uint64_t
+auto PlayRecord::nextId() noexcept -> std::uint64_t
 {
     static auto last = std::atomic<std::uint64_t>{0}; // hosts are also prepared on other threads
     return last.fetch_add(1, std::memory_order_relaxed) + 1;

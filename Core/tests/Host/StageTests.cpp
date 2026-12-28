@@ -446,9 +446,14 @@ void twoGames()
     const auto on = [](Game& game) {
         LIBERAFX_CHECK(game.world->claimOwnerThread() == Result::Ok && game.stage->advance() == Result::Ok);
     };
+#if !defined(__EMSCRIPTEN__) || defined(__EMSCRIPTEN_PTHREADS__) // the build for the web cannot start a thread
     auto one = std::thread([&] { on(first); }), two = std::thread([&] { on(second); });
     one.join();
     two.join();
+#else
+    on(first);
+    on(second);
+#endif
     LIBERAFX_CHECK(first.world->claimOwnerThread() == Result::Ok && second.world->claimOwnerThread() == Result::Ok);
     first.takeScopes();
     second.takeScopes();

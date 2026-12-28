@@ -1197,7 +1197,7 @@
         "Core/include/liberafx/StateSignals.h",
         "Core/include/liberafx/engine/Host/LbStateSignals.h",
         "Core/Source/Host/LbStateSignals.cpp",
-        "Core/Source/Host/LbPlayState.h",
+        "Core/Source/Host/LbPlayRecord.h",
         "Core/Source/Interop/LbInteropStateSignals.cpp",
         "Core/tests/Host/StateSignalTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealStateSignals.cpp",
