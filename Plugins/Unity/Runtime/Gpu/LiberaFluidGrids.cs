@@ -40,7 +40,7 @@ namespace LiberaFx.Unity
 
         static void Dispatch(int kernel, int word, int cells)
         {
-            copy.SetInts(CopyId, word, cells, 0, 0);
+            LiberaFxReusedArrays.SetFour(copy, CopyId, word, cells, 0, 0);
             copy.Dispatch(kernel, (cells + 63) / 64, 1, 1);
         }
 

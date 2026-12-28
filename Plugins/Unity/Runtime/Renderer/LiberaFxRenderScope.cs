@@ -872,14 +872,17 @@ namespace LiberaFx.Unity
         }
 
         // FNV-1a over the scope's container, instance id and the program's node id.
+        // Asked for in every frame and always the same, so it is worked out once.
+        private readonly Dictionary<string, uint> fieldSourceIds = new Dictionary<string, uint>();
         private uint FieldSourceId(string nodeId)
         {
+            if (fieldSourceIds.TryGetValue(nodeId, out var known)) return known;
             var hash = 2166136261u;
             void Mix(byte value) => hash = (hash ^ value) * 16777619u;
             foreach (var value in rootScope ? new byte[16] : containerId) Mix(value);
             foreach (var value in BitConverter.GetBytes(rootScope ? 0ul : instanceId)) Mix(value);
             foreach (var value in Guid.Parse(nodeId).ToByteArray()) Mix(value);
-            return hash;
+            return fieldSourceIds[nodeId] = hash;
         }
 
         public void Dispose()
