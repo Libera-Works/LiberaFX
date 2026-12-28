@@ -7,6 +7,7 @@ refuses, showed first when a release was packaged. Two ways:
   and brought into a project that stays between runs, writing only files whose content changed. Then one call of the build tool
   builds the three targets that BuildPlugin builds, incrementally.
 - clean (before a release): the release's own script builds from nothing, in a scratch folder.
+- single files (before a merge to main): as warm, in a project of its own, with SINGLE_FILES.
 
 Both need a short place: the work folder of Select-Tests is too deep for them. So the caller gives one, and the logs go elsewhere."""
 import filecmp
@@ -30,6 +31,9 @@ OUTPUT = ('Binaries', 'Intermediate')
 # The longest path a build of the plugin makes below the project's folder, rounded up (165 in 5.9: the dependency
 # file of a module's compiled source in Plugins/<plugin>/Intermediate/Build/...). Over 259 characters in all, the compiler cannot write it.
 LONGEST_BELOW = 200
+# Each file alone. The build tool joins many files into one and gives them a header compiled in advance, so a file that forgot an include
+# compiles until another file moves: batch 16 was red for a header that nobody had touched.
+SINGLE_FILES = ('-DisableUnity', '-NoPCH', '-IncludeHeaders')
 # The build tool starts one compiler for each core and looks only at the free RAM. 16 of them took 28 GB of commit within a second on
 # 2026-12-23, and the CI's Unreal editor beside them was stopped. 8 leave room for it. A fixed number: the build tool plans everything
 # anew when its arguments change.
@@ -37,10 +41,10 @@ COMPILERS = min(8, max(1, (os.cpu_count() or 2) // 2))
 _TELLING = re.compile(r'\b(fatal )?error\b|Result: Failed|\bBUILD FAILED\b|\[\d+ characters\]', re.IGNORECASE)
 
 
-def default_place() -> Path:
+def default_place(single_files: bool = False) -> Path:
     """Short, one for each checkout, and the same in every run: the warm project (4 GB) stays there."""
-    key = folder_key(paths.REPOSITORY, 6)
-    return paths.workspace_or_temp(f'us-{key}', f'lfxus-{key}')
+    name = f"{'uf' if single_files else 'us'}-{folder_key(paths.REPOSITORY, 6)}"
+    return paths.workspace_or_temp(name, f'lfx{name}')
 
 
 def bring_up_to_date(staged: Path, plugin: Path) -> int:
@@ -115,7 +119,7 @@ def check_shipping(plugin: Path) -> None:
         raise PackagingFailed('The development game has no live preview, or this check does not find it.')
 
 
-def build_warm(engine: Engine, place: Path, output: Path) -> None:
+def build_warm(engine: Engine, place: Path, output: Path, options: tuple[str, ...] = ()) -> None:
     """In place: p (the project) and s (the staging, deleted at the end). In output: the logs."""
     project, staging = place / 'p', place / 's'
     if processes.WINDOWS and len(str(project)) + LONGEST_BELOW > 259:
@@ -134,7 +138,7 @@ def build_warm(engine: Engine, place: Path, output: Path) -> None:
             targets = [f'-Target={name} {unreal_platform()} {configuration} -Project="{host}" -plugin="{plugin / (PLUGIN + ".uplugin")}" -nohotreload'
                        for name, configuration in TARGETS]
             started = time.monotonic()
-            _run(unreal_build.with_own_log([str(engine.build_tool), *targets, '-WaitMutex', f'-MaxParallelActions={COMPILERS}'], output / 'build-tool/Log.txt'), output / 'build.log', f'The shipped plugin does not build for Unreal {engine.version}')
+            _run(unreal_build.with_own_log([str(engine.build_tool), *targets, *options, '-WaitMutex', f'-MaxParallelActions={COMPILERS}'], output / 'build-tool/Log.txt'), output / 'build.log', f'The shipped plugin does not build for Unreal {engine.version}')
             check_shipping(plugin)
             print(f'Built in {time.monotonic() - started:.0f}s, without the staging and the wait for the lock')
     finally:

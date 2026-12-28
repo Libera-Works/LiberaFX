@@ -35,6 +35,9 @@ copy of the plugin: --unreal58-project) and unity-7 (Unity 7.0: --unity7-exe, --
 (4.8 is the minimum since #285). Each runs whenever its everyday suite is selected, with the same tests. Naming Unreal58 or
 Unity7 in --engines adds that one alone.
 
+--before-main adds the suites that are too slow for every run ("beforeMain" in test-impact.json: unreal-single-files), whatever
+changed. The last run of a batch and the pre-release run (--all-engine-versions has it too) need them; no changed file selects them.
+
 Machine-local defaults (#282) come from local-test-paths.json, outside every checkout so all worktrees share it
 (LIBERAFX_LOCAL_TEST_PATHS, else the one in the test workspace). Its keys are GodotExe, UnityExe, Unity7Exe, UnrealProject,
 Unreal58Project, ... for --godot-exe and so on, and GodotCppDir, which becomes GODOT_CPP_DIR for the Godot builds unless that is
@@ -89,7 +92,7 @@ def read_options() -> tuple[argparse.Namespace, list[str]]:
     for name in ('--paths', '--only-suite', '--engines'):
         parser.add_argument(name, nargs='+')
     parser.add_argument('--tests', nargs='+', type=test_list)
-    for name in ('--all', '--check', '--no-uncommitted', '--include-engines', '--all-engine-versions', '--run', '--show-commands',
+    for name in ('--all', '--check', '--no-uncommitted', '--include-engines', '--all-engine-versions', '--before-main', '--run', '--show-commands',
                  '--serial-engines', '--no-captures', '--fresh-work-root', '--skip-setup'):
         parser.add_argument(name, action='store_true')
     for name in ('--selection-json', '--work-root', '--fixtures', '--map-path', '--features-path', *MACHINE_OPTIONS):
@@ -242,6 +245,7 @@ def main() -> int:
     try:
         selection = Selection(paths.REPOSITORY, impact, graph, Request(
             base=options.base, head=options.head, everything=options.all, engines=tuple(engines), only_suites=only,
+            before_main=options.before_main or options.all_engine_versions,
             uncommitted=not options.no_uncommitted and options.head == 'HEAD',   # they belong to the checkout, not to --head
             paths=names(options.paths) or None, named=test_names.read_test_names(options.tests) if options.tests else None))
         if options.selection_json:

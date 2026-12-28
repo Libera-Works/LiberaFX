@@ -333,6 +333,16 @@
         { "run": ["{python}", "Tools/Build-UnrealShippedPlugin.py", "--clean", "--engine-root", "{ueEngineRoot}", "{ueFiveEightRoot}", "--output", "{work}/ue-ship"] }
       ]
     },
+    "unreal-single-files": {
+      "parallel": true,
+      "tier": "L3",
+      "engine": "Unreal",
+      "beforeMain": true,
+      "title": "The shipped Unreal plugin with each file compiled alone, for the three targets of unreal-ship: finds a missing include (only before a merge to main: --before-main)",
+      "steps": [
+        { "run": ["{python}", "Tools/Build-UnrealShippedPlugin.py", "--single-files", "--engine-root", "{ueEngineRoot}", "--output", "{work}/ue-single"] }
+      ]
+    },
     "unreal-5.8": {
       "parallel": true,
       "tier": "L3",

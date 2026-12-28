@@ -396,7 +396,7 @@ def _copy_logs(ci: Ci, step: Path, since: float) -> None:
     if (progress := ci.work / PROGRESS).is_file():
         shutil.copy2(progress, step)
     for source, target in (('logs', 'logs'), ('dotnet-results', 'dotnet'), ('godot/logs', 'godot'), ('unity/logs', 'unity'), ('ue-out', 'unreal'),
-                           ('ue-ship', 'unreal-ship'), ('unity-compile', 'unity-compile'), ('fixtures/_logs', 'fixtures')):
+                           ('ue-ship', 'unreal-ship'), ('ue-single', 'unreal-single-files'), ('unity-compile', 'unity-compile'), ('fixtures/_logs', 'fixtures')):
         folder = ci.work / source
         # unity-compile has a folder for each Unity version and build, with the compiler's command lines (.rsp).
         for file in folder.rglob('*') if source == 'unity-compile' else folder.iterdir() if folder.is_dir() else ():

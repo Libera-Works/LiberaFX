@@ -221,6 +221,7 @@ class Request:
     paths: list[str] | None = None
     named: test_names.Named | None = None
     engines: tuple[str, ...] = ('Unreal', 'Godot', 'Unity')
+    before_main: bool = False
     only_suites: list[str] = dataclasses.field(default_factory=list)
 
 
@@ -317,6 +318,12 @@ class Selection:
             if leader in self.reasons and follower in self.impact.suites:
                 for why, items in self.reasons[leader].items():
                     self._add_reason(follower, why, *items)
+        # Too slow for every run: only the run before a merge to main has them, or who names them.
+        for suite in (name for name, about in self.impact.suites.items() if about.get('beforeMain')):
+            if self.request.before_main:
+                self._add_reason(suite, '--before-main')
+            elif not self.request.named:
+                self.reasons.pop(suite, None)
 
     def _select_suites_of(self, path: str) -> None:
         rules = [(name, suites) for name, globs, exclude, suites in self.impact.rules if globs.match(path) and not exclude.match(path)]

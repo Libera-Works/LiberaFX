@@ -85,6 +85,11 @@ def commands_and_failures(folder: Path) -> None:
         check('-MaxParallelActions=' in text, f'The build may take all the memory: {text}')
         check('--dry-run' in commands[0] and '--engine-version 5.9' in ' '.join(commands[0]), f'The staging is called as {commands[0]}.')
         check(not (output / 's').exists() and (output / f'p/Plugins/{PLUGIN}/a.cpp').exists(), 'The staging stays, or the project does not.')
+        check('-DisableUnity' not in text, 'The everyday build compiles each file alone.')
+        single = lambda *where: unreal_ship_build.build_warm(*where, unreal_ship_build.SINGLE_FILES)
+        said = build(single)
+        check(said == '' and all(option in commands[-1] for option in unreal_ship_build.SINGLE_FILES), f'Single files: {said} {commands[-1]}')
+        check(unreal_ship_build.default_place(True) != unreal_ship_build.default_place(), 'Both ways build in one project: each would compile everything again.')
         programs['build'] = 'print("x.cpp(3): error C2065: it is not declared"); raise SystemExit(6)'
         said = build()
         check('error C2065' in said and 'exit 6' in said and str(folder / 'logs/build.log') in said, f'A failed build says: {said}')

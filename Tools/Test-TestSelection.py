@@ -168,7 +168,15 @@ def selected(registered: set[str], labelled: set[str]) -> None:
         check('unreal-ship' in selection(path).selected, f'{path} does not select unreal-ship.')
     # A path no rule knows selects everything; notes select nothing.
     unknown = selection('some/new.thing')
-    check(set(impact.suites) - others == set(unknown.selected) and unknown.unmapped and not unknown.scope,
+    # Slow ones run before a merge to main, or by name; no changed path selects them.
+    slow = {suite for suite, about in impact.suites.items() if about.get('beforeMain')}
+    check(slow == {'unreal-single-files'}, f'The suites that run only before a merge to main are {slow}.')
+    check(not slow & {*everything.selected, *unknown.selected, *Selection(paths.REPOSITORY, impact, graph, Request(everything=True)).selected},
+          'A changed path or --all selects a suite that runs only before a merge to main.')
+    check(slow <= set(selection('AGENTS.md', before_main=True).selected), '--before-main leaves out its own suites.')
+    named = Request(named=test_names.read_test_names(['suite:unreal-single-files']))
+    check(slow <= set(Selection(paths.REPOSITORY, impact, graph, named).selected), 'The CI cannot name the suite unreal-single-files.')
+    check(set(impact.suites) - others - slow == set(unknown.selected) and unknown.unmapped and not unknown.scope,
           f'An unmapped path selects {unknown.selected} with only {unknown.scope}.')
     check(not selection('AGENTS.md').selected, 'A change to the notes selects a suite.')
 
