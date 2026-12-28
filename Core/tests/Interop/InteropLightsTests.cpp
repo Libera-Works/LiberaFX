@@ -78,14 +78,14 @@ int main(int argc, char** argv)
     const double toCamera[12]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
     auto fake = LiberaLight{{1, 2, 4}, {1, 0, 0}, 3};
     float laid[8]{};
-    LIBERAFX_CHECK(libera_fake_light_rows(&fake, 1, toCamera, 10, laid, 0, 1) == 1 && laid[2] == 4 && laid[4] == 100);
+    LIBERAFX_CHECK(libera_fake_light_rows(&fake, 1, toCamera, 10, laid, 0, 1) == 1 && laid[2] == 4 && laid[4] == 100 && laid[7] == 2);
     LIBERAFX_CHECK(libera_fake_light_rows(&fake, 1, toCamera, 10, laid, 1, 1) == 1); // full
     fake.position[2] = -3;
     LIBERAFX_CHECK(libera_fake_light_rows(&fake, 1, toCamera, 10, laid, 0, 1) == 0);
     const char* line = nullptr;
     LIBERAFX_CHECK(libera_fake_light_room(5, 7, &line) == 12 && !line);
     LIBERAFX_CHECK(libera_fake_light_room(5, 70000, &line) == LIBERA_MAX_CAMERA_LIGHTS && line);
-    auto seen = LiberaFakeLightView{sizeof(LiberaFakeLightView), 100, 50, 2, {1, 2}, {0, 0}, {0, 1}, 1};
+    auto seen = LiberaFakeLightView{sizeof(LiberaFakeLightView), 100, 50, 2, {1, 2}, {0, 0}, {0, 1}};
     float constants[20]{};
     LIBERAFX_CHECK(libera_fake_light_constants(&seen, constants) == LIBERA_OK && constants[0] == 100 && constants[5] == 50 && constants[9] == 1);
     LIBERAFX_CHECK(libera_fake_light_constants(nullptr, constants) == LIBERA_INVALID_ARGUMENT);

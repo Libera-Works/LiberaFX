@@ -76,7 +76,8 @@ internal static class LightsFixture
             Name = "Lights", ChildGraph = child with { Nodes = [.. child.Nodes.Select(node => LightRenderer.Is(node.Kind) ? Card(node, type, maximum) : node)] }
         };
         particle = lights.Id;
-        return new GraphSnapshot([lights], []) { AutoDestroyWhenIdle = false }.Alike();
+        var owner = FinishFixtures.Node("OwnerMatrix"); // it stands where its owner stands, like the CPU one
+        return new GraphSnapshot([owner, lights], [new(owner.Id, lights.Id, "emitterMatrix", "value")]) { AutoDestroyWhenIdle = false }.Alike();
     }
 
     private static GraphNodeSnapshot Card(GraphNodeSnapshot card, string type, int maximum)

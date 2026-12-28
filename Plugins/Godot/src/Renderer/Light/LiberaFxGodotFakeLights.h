@@ -72,7 +72,6 @@ struct CameraList final {
         float unitsPerMetre = 1;
     };
     std::vector<Gpu> gpu;
-    float unitsPerMetre = 1;
     bool limit = false; // lights were left out
 
     auto empty() const -> bool { return rows.empty() && gpu.empty(); }

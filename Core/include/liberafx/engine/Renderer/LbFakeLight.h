@@ -26,6 +26,8 @@ LIBERA_RUNTIME_CORE_API auto fakeLightStep(double resolution, std::uint32_t widt
     -> std::uint32_t;
 
 inline constexpr std::uint32_t kLbFakeLightVertices = 240;  // of one light's ball (FakeLight.lsl, LightVertexMain)
+// Nearer than this, in metres, a light is not brighter. Each light brings its own in host units: effects may differ in their units.
+inline constexpr double kLbFakeLightNearest = 0.2;
 inline constexpr std::uint32_t kLbFakeLightRowFloats = 8;   // of one light (FakeLight.shader.json, Lights)
 inline constexpr std::uint32_t kLbMaxCameraLights = 65536;  // of all cards that one camera sees: 2 MB
 
@@ -60,7 +62,6 @@ struct FakeLightView final {
     bool engineNormals = false;
     float pictureLight = 1;              // what the picture stores for 1.0 of light
     float clipUp = 1;                    // -1: clip y points up while uv y points down
-    double unitsPerMetre = 1;
 };
 
 struct FakeLightConstants final { // FakeLight.shader.json, constants

@@ -570,8 +570,8 @@ vec4 LightPixelMain(LightVaryings varyings)
     vec3 place = LiberaFakeLightPlace(LiberaFakeLightChosen(small));
     if (length(light.xyz - place) >= light.w) ;
     vec3 normal = LiberaFakeLightReadNormal(small);
-    float arrives = LiberaFakeLightArrives(light.xyz, light.w, place, normal, pc.Options.w);
-    return vec4(_Lights[varyings.which * 2u + 1u].xyz * arrives, 0.0);
+    vec4 color = _Lights[varyings.which * 2u + 1u]; // w: its smallest distance
+    return vec4(color.xyz * LiberaFakeLightArrives(light.xyz, light.w, place, normal, color.w), 0.0);
 }
 
 ResolveVaryings ResolveVertexMain(uint vertexId)
@@ -1210,8 +1210,8 @@ vec4 LightPixelMain(LightVaryings varyings)
     vec3 place = LiberaFakeLightPlace(LiberaFakeLightChosen(small));
     if (length(light.xyz - place) >= light.w) discard;
     vec3 normal = LiberaFakeLightReadNormal(small);
-    float arrives = LiberaFakeLightArrives(light.xyz, light.w, place, normal, pc.Options.w);
-    return vec4(_Lights[varyings.which * 2u + 1u].xyz * arrives, 0.0);
+    vec4 color = _Lights[varyings.which * 2u + 1u]; // w: its smallest distance
+    return vec4(color.xyz * LiberaFakeLightArrives(light.xyz, light.w, place, normal, color.w), 0.0);
 }
 
 ResolveVaryings ResolveVertexMain(uint vertexId)
@@ -1852,8 +1852,8 @@ vec4 LightPixelMain(LightVaryings varyings)
     vec3 place = LiberaFakeLightPlace(LiberaFakeLightChosen(small));
     if (length(light.xyz - place) >= light.w) ;
     vec3 normal = LiberaFakeLightReadNormal(small);
-    float arrives = LiberaFakeLightArrives(light.xyz, light.w, place, normal, pc.Options.w);
-    return vec4(_Lights[varyings.which * 2u + 1u].xyz * arrives, 0.0);
+    vec4 color = _Lights[varyings.which * 2u + 1u]; // w: its smallest distance
+    return vec4(color.xyz * LiberaFakeLightArrives(light.xyz, light.w, place, normal, color.w), 0.0);
 }
 
 ResolveVaryings ResolveVertexMain(uint vertexId)
@@ -2492,8 +2492,8 @@ vec4 LightPixelMain(LightVaryings varyings)
     vec3 place = LiberaFakeLightPlace(LiberaFakeLightChosen(small));
     if (length(light.xyz - place) >= light.w) discard;
     vec3 normal = LiberaFakeLightReadNormal(small);
-    float arrives = LiberaFakeLightArrives(light.xyz, light.w, place, normal, pc.Options.w);
-    return vec4(_Lights[varyings.which * 2u + 1u].xyz * arrives, 0.0);
+    vec4 color = _Lights[varyings.which * 2u + 1u]; // w: its smallest distance
+    return vec4(color.xyz * LiberaFakeLightArrives(light.xyz, light.w, place, normal, color.w), 0.0);
 }
 
 ResolveVaryings ResolveVertexMain(uint vertexId)
@@ -3134,8 +3134,8 @@ vec4 LightPixelMain(LightVaryings varyings)
     vec3 place = LiberaFakeLightPlace(LiberaFakeLightChosen(small));
     if (length(light.xyz - place) >= light.w) ;
     vec3 normal = LiberaFakeLightReadNormal(small);
-    float arrives = LiberaFakeLightArrives(light.xyz, light.w, place, normal, pc.Options.w);
-    return vec4(_Lights[varyings.which * 2u + 1u].xyz * arrives, 0.0);
+    vec4 color = _Lights[varyings.which * 2u + 1u]; // w: its smallest distance
+    return vec4(color.xyz * LiberaFakeLightArrives(light.xyz, light.w, place, normal, color.w), 0.0);
 }
 
 ResolveVaryings ResolveVertexMain(uint vertexId)
@@ -3774,8 +3774,8 @@ vec4 LightPixelMain(LightVaryings varyings)
     vec3 place = LiberaFakeLightPlace(LiberaFakeLightChosen(small));
     if (length(light.xyz - place) >= light.w) discard;
     vec3 normal = LiberaFakeLightReadNormal(small);
-    float arrives = LiberaFakeLightArrives(light.xyz, light.w, place, normal, pc.Options.w);
-    return vec4(_Lights[varyings.which * 2u + 1u].xyz * arrives, 0.0);
+    vec4 color = _Lights[varyings.which * 2u + 1u]; // w: its smallest distance
+    return vec4(color.xyz * LiberaFakeLightArrives(light.xyz, light.w, place, normal, color.w), 0.0);
 }
 
 ResolveVaryings ResolveVertexMain(uint vertexId)
@@ -4416,8 +4416,8 @@ vec4 LightPixelMain(LightVaryings varyings)
     vec3 place = LiberaFakeLightPlace(LiberaFakeLightChosen(small));
     if (length(light.xyz - place) >= light.w) ;
     vec3 normal = LiberaFakeLightReadNormal(small);
-    float arrives = LiberaFakeLightArrives(light.xyz, light.w, place, normal, pc.Options.w);
-    return vec4(_Lights[varyings.which * 2u + 1u].xyz * arrives, 0.0);
+    vec4 color = _Lights[varyings.which * 2u + 1u]; // w: its smallest distance
+    return vec4(color.xyz * LiberaFakeLightArrives(light.xyz, light.w, place, normal, color.w), 0.0);
 }
 
 ResolveVaryings ResolveVertexMain(uint vertexId)
@@ -5056,8 +5056,8 @@ vec4 LightPixelMain(LightVaryings varyings)
     vec3 place = LiberaFakeLightPlace(LiberaFakeLightChosen(small));
     if (length(light.xyz - place) >= light.w) discard;
     vec3 normal = LiberaFakeLightReadNormal(small);
-    float arrives = LiberaFakeLightArrives(light.xyz, light.w, place, normal, pc.Options.w);
-    return vec4(_Lights[varyings.which * 2u + 1u].xyz * arrives, 0.0);
+    vec4 color = _Lights[varyings.which * 2u + 1u]; // w: its smallest distance
+    return vec4(color.xyz * LiberaFakeLightArrives(light.xyz, light.w, place, normal, color.w), 0.0);
 }
 
 ResolveVaryings ResolveVertexMain(uint vertexId)

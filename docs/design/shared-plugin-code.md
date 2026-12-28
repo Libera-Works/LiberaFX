@@ -461,7 +461,7 @@ ResolveNear and ResolveFar are for an engine that can read only a resolved depth
 | Numbers | Core | C |
 | --- | --- | --- |
 | n, from the size of the picture | `draw::fakeLightStep` | `libera_fake_light_step` |
-| `Lights`: two float4 a light, in camera space, lights behind the camera left out | `draw::addFakeLights` | `libera_fake_light_rows` |
+| `Lights`: two float4 a light, in camera space, lights behind the camera left out; the units per metre belong to each light, not to the pass | `draw::addFakeLights` | `libera_fake_light_rows` |
 | How many lights the buffer holds | `draw::fakeLightRoom` | `libera_fake_light_room` |
 | Lights of GPU particles behind them, and the arguments of the draws: Light at byte 16, every pass with 3 vertices at byte 32 | `gpu_work::addLightRows` | `LiberaGpuWorkLights` in `libera_gpu_work_make` |
 | The constants, the same for all passes | `draw::fakeLightConstants` | `libera_fake_light_constants` |

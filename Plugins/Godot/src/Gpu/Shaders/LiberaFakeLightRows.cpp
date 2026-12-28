@@ -91,7 +91,7 @@ void CollectMain(uvec3 id)
     uint index = rows.w + atomicAdd(_Counts[0u],1u);
     if (index >= rows.z) return;
     _Lights[index * 2u]=vec4(place, radius);
-    _Lights[index * 2u + 1u]=vec4(color, 0.0);
+    _Lights[index * 2u + 1u]=vec4(color, pc.Scale.z);
 }
 
 void FinishMain(uvec3 id)
@@ -202,7 +202,7 @@ void CollectMain(uvec3 id)
     uint index = rows.w + atomicAdd(_Counts[0u],1u);
     if (index >= rows.z) return;
     _Lights[index * 2u]=vec4(place, radius);
-    _Lights[index * 2u + 1u]=vec4(color, 0.0);
+    _Lights[index * 2u + 1u]=vec4(color, pc.Scale.z);
 }
 
 void FinishMain(uvec3 id)

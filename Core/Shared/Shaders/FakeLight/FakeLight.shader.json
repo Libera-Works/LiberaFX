@@ -11,7 +11,8 @@
   //            sample: where two surfaces meet, the depth test gives each sample the light of its own one. The second draws edges only.
   // Light and Resolve write alpha 0, so premultiplied blending adds the colour and keeps the alpha that is there.
   // Space: the camera's, x right, y up, z forward, in host units: the same in every engine.
-  //   Lights: 2 float4 per light: place and radius; colour (what a white matte surface at one HOST UNIT returns) and 0.
+  //   Lights: 2 float4 per light: place and radius; colour (what a white matte surface at one HOST UNIT returns) and
+  //   the distance below which the light gets no brighter.
   // Not declared here: a multisampled depth. The Godot glue rewrites the declaration and the reads of SceneDepth for it.
   "schemaVersion": 1,
   "id": "fake-light",
@@ -40,7 +41,7 @@
     { "name": "DepthRead", "type": "float4" },
     // x 1 = SceneNormal holds the engine's normals (0..1, camera space with z towards the camera), 0 = from the depth;
     // y what the picture stores for 1.0 of light; z -1 = clip y points up while uv y points down, 1 = both down;
-    // w the smallest distance to a light that counts, in host units.
+    // w not used.
     { "name": "Options", "type": "float4" }
   ],
   "passes": [

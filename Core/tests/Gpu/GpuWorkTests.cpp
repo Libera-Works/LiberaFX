@@ -793,7 +793,8 @@ int main()
         const auto& first = list.dispatches[0];
         LIBERAFX_CHECK(number(first, 11) == 7 && word(list, first, 13) == 3 && word(list, first, 14) == 7 && word(list, first, 15) == 8);
         LIBERAFX_CHECK(word(list, first, 16) == 65 && word(list, first, 17) == 9 && word(list, first, 18) == 78 && word(list, first, 19) == 3);
-        LIBERAFX_CHECK(number(first, 20) == 100 && number(first, 21) == 10000);
+        LIBERAFX_CHECK(number(first, 20) == 100 && number(first, 21) == 10000 && number(first, 22) == 20);
+        LIBERAFX_CHECK(number(list.dispatches[1], 20) == 1 && number(list.dispatches[1], 22) == 0.2f); // each card its own units
         LIBERAFX_CHECK(word(list, list.dispatches[2], 18) == 78 && word(list, list.dispatches[2], 19) == 3);
         lights.cardCount = 0;
         builder.reset();

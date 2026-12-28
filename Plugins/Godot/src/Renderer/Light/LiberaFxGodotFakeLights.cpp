@@ -227,7 +227,6 @@ void collect(std::uint64_t camera, const Transform3D& transform, CameraList& out
         const auto inner = std::lock_guard(set->mutex);
         if (std::none_of(set->cameras.begin(), set->cameras.end(), [&](const auto& shown) { return shown.camera == camera; })) continue;
         const auto unit = set->unitsPerMetre;
-        out.unitsPerMetre = unit;
         if (set->rows.outputs.is_valid())
         {
             out.gpu.push_back({set->rows, unit});

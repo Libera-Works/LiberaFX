@@ -181,7 +181,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_fake_light_constants(const LiberaFakeLig
         return LIBERA_INVALID_ARGUMENT;
     auto from = liberafx::draw::FakeLightView{view->width, view->height, view->step, view->orthographic != 0, {view->scale[0], view->scale[1]},
         {view->shift[0], view->shift[1]}, view->flipped != 0, {view->depth[0], view->depth[1]}, {view->first[0], view->first[1]},
-        view->engineNormals != 0, view->pictureLight, view->clipUp, view->unitsPerMetre};
+        view->engineNormals != 0, view->pictureLight, view->clipUp};
     const auto made = liberafx::draw::fakeLightConstants(from);
     std::memcpy(constants, &made, sizeof(made));
     return LIBERA_OK;

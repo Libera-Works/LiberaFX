@@ -36,7 +36,6 @@ namespace LiberaFx.Unity
             internal GraphicsBuffer buffer, counts;
             internal uint step; // n of its last picture, 0: none
             internal int idle;
-            internal float unitsPerMetre;
             internal Matrix4x4 toCamera; // Unity's
         }
 
@@ -136,7 +135,6 @@ namespace LiberaFx.Unity
                 if (set.count == 0 || !set.owner || !set.owner.gameObject.activeInHierarchy) continue;
                 if (!Sees(camera, set.owner.gameObject, set.sort)) continue;
                 view ??= views[camera] = new View();
-                view.unitsPerMetre = set.unitsPerMetre;
                 LiberaFxReusedArrays.Grow(ref view.rows, (view.count + set.count) * 2);
                 fixed (Vector4* rows = view.rows)
                 fixed (NativeLight* lights = set.lights)
@@ -146,7 +144,6 @@ namespace LiberaFx.Unity
             {
                 if (!rows.runtime || !rows.runtime.isActiveAndEnabled || !Sees(camera, rows.runtime.gameObject, rows.sort) || !rows.runtime.LightsReach(camera)) continue;
                 view ??= views[camera] = new View();
-                view.unitsPerMetre = rows.runtime.LightUnits;
                 view.gpu.Add(rows);
             }
             if (view == null) return null;
@@ -223,7 +220,7 @@ namespace LiberaFx.Unity
             }
             var seen = new NativeFakeLightView
             {
-                structSize = (uint)sizeof(NativeFakeLightView), width = (uint)width, height = (uint)height, step = view.step, unitsPerMetre = view.unitsPerMetre,
+                structSize = (uint)sizeof(NativeFakeLightView), width = (uint)width, height = (uint)height, step = view.step,
                 orthographic = flat ? 1u : 0u, pictureLight = 1, clipUp = SystemInfo.graphicsUVStartsAtTop ? -1 : 1
             };
             seen.scale[0] = p.m00;

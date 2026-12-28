@@ -606,6 +606,11 @@ struct FInstance
     TMap<FGuid, double> GpuBurstCounters;
     ~FInstance()
     {
+        // All engine lights leave the scene before the first one waits for the render thread.
+        for (auto& batch : CpuDraws)
+            if (batch.Light.Engine) batch.Light.Engine->Remove();
+        for (auto& lights : GpuLights)
+            if (lights.Value && lights.Value->Engine) lights.Value->Engine->Remove();
         if (Retained) Procedural->Release(*Retained);
         for (auto& runtime : Gpu)
         {

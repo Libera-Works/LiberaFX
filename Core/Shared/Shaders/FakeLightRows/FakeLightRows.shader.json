@@ -25,7 +25,8 @@
     { "name": "Slots", "type": "uint4" },
     // x particles, y floats a row, z how many lights Lights holds, w how many of them the CPU wrote.
     { "name": "Rows", "type": "uint4" },
-    // x host units in a metre of the rows; y the colour's factor: that of a light at one host unit.
+    // x host units in a metre of the rows; y the colour's factor: that of a light at one host unit;
+    // z the distance in host units below which a light gets no brighter.
     { "name": "Scale", "type": "float4" }
   ],
   "kernels": [

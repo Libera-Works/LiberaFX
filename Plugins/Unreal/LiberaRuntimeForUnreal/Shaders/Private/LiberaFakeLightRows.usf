@@ -35,7 +35,7 @@ void CollectMain(uint3 id)
     uint index = rows.w + LiberaAtomicAdd_LiberaFakeLightRowsCounts(0u,1u);
     if (index >= rows.z) return;
     LiberaFakeLightRowsLights[index * 2u]=float4(place, radius);
-    LiberaFakeLightRowsLights[index * 2u + 1u]=float4(color, 0.0);
+    LiberaFakeLightRowsLights[index * 2u + 1u]=float4(color, LiberaFakeLightRowsScale.z);
 }
 
 void FinishMain(uint3 id)

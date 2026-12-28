@@ -50,7 +50,8 @@ auto fakeLightRow(const Light& light, const std::array<double, 12>& toCamera, do
     if (!(place[2] > -light.radius)) return false;
     const auto strength = static_cast<float>(unitsPerMetre * unitsPerMetre); // of a light at one host unit
     row = {static_cast<float>(place[0]), static_cast<float>(place[1]), static_cast<float>(place[2]), light.radius,
-        light.color[0] * strength, light.color[1] * strength, light.color[2] * strength, 0.0f};
+        light.color[0] * strength, light.color[1] * strength, light.color[2] * strength,
+        static_cast<float>(kLbFakeLightNearest * unitsPerMetre)};
     return true;
 }
 
@@ -99,7 +100,7 @@ auto fakeLightConstants(const FakeLightView& view) noexcept -> FakeLightConstant
     out.depthRead = view.orthographic ? std::array<float, 4>{number(1 / view.depth[1]), number(-view.depth[0]), 1, 0}
                                       : std::array<float, 4>{number(view.depth[1]), number(sky), 0, 0};
     out.depthRead[3] = number(view.first[1]);
-    out.options = {view.engineNormals ? 1.0f : 0.0f, view.pictureLight, view.clipUp, number(0.2 * view.unitsPerMetre)};
+    out.options = {view.engineNormals ? 1.0f : 0.0f, view.pictureLight, view.clipUp, 0};
     return out;
 }
 

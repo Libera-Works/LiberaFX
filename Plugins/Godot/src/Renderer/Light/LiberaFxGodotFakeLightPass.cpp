@@ -388,7 +388,6 @@ struct Pass final {
             seen.depth = {flat ? p[3].z : -p[2].z, flat ? -p[2].z : p[3].z};
             seen.engineNormals = engineNormal.is_valid();
             seen.pictureLight = colourTargetLight(rd, picture);
-            seen.unitsPerMetre = list.unitsPerMetre;
             const auto c = draw::fakeLightConstants(seen);
             const auto normalSource = engineNormal.is_valid() ? engineNormal : picture; // not read then
             if (!draw(rd, Copy, false, copy, picture, {{Picture, picture}}, c, 3, false, indirect) ||

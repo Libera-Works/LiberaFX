@@ -43,7 +43,8 @@
 // of one colour. Every 16th pixel of the floor is compared with the formula of docs/design/light-renderer.md (sections 3 and 7.2), from above
 // without perspective and at a slant with it, for each size of the sum, inside a light, with a near plane that cuts one, under another pre-exposure
 // and in split screen. A view that sees no light has no pass. With the Forward renderer also with MSAA, where the edge of a lit
-// bar must be as smooth as without the light. The same lights from GPU particles (lights-gpu-fake.lfxp), alone and with those of the CPU.
+// bar must be as smooth as without the light. The same lights from GPU particles (lights-gpu-fake.lfxp), alone and with those of the CPU, and two effects with
+// different units in one view.
 // Then engine lights (lights.lfxp, lights-gpu.lfxp) on a matte floor. -LiberaVisualCheckFixtures=<dir>.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaFakeLightTest, "Libera.Runtime.FakeLights",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -138,10 +139,16 @@ double FormatStep(EPixelFormat format, double value, int32 channel)
     return format == PF_FloatR11G11B10 && value > 0 ? FMath::Pow(2., FMath::FloorToDouble(FMath::Log2(value))) / (channel == 2 ? 32 : 64) : 0;
 }
 
-// Core's falloff and the wrap of a quarter, in metres; 0 on a surface that the light does not reach.
-double LightAt(const FVector& light, const FVector& place, const FVector& normal)
+struct FLamp
 {
-    const auto way = (light - place) / Metre;
+    FVector At;
+    double Metre = LiberaFakeLightTest::Metre; // Unreal units in a metre of its effect
+};
+
+// Core's falloff and the wrap of a quarter, in metres of the effect; 0 on a surface that the light does not reach.
+double LightAt(const FLamp& light, const FVector& place, const FVector& normal)
+{
+    const auto way = (light.At - place) / light.Metre;
     const auto d = way.Size();
     if (d >= 3) return 0;
     const auto edge = 1 - FMath::Pow(d / 3, 4);
@@ -273,7 +280,7 @@ bool FLiberaFakeLightTest::RunTest(const FString&)
             LiberaTestFrame::EndAndWaitForGpu();
         }
     };
-    const auto play = [&](const TCHAR* file)
+    const auto play = [&](const TCHAR* file, double units = Metre, const FVector& place = FVector::ZeroVector)
     {
         TArray<uint8> bytes;
         if (!TestTrue(FString::Printf(TEXT("Read %s"), file), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, file)))) return false;
@@ -283,9 +290,11 @@ bool FLiberaFakeLightTest::RunTest(const FString&)
         root = NewObject<USceneComponent>(actor);
         actor->SetRootComponent(root);
         root->RegisterComponent();
+        root->SetWorldLocation(place);
         effect = NewObject<ULiberaEffectComponent>(actor);
         effect->bAutoPlay = false;
         effect->Package = asset;
+        effect->HostUnitsPerMetre = units;
         actor->AddInstanceComponent(effect);
         effect->RegisterComponent();
         const auto played = effect->Play();
@@ -303,13 +312,20 @@ bool FLiberaFakeLightTest::RunTest(const FString&)
     };
     if (!play(TEXT("lights-fake.lfxp"))) return false;
 
-    // The effect's own space is x right, y up in metres.
-    const auto at = [&](double x, double y, double z) { return effect->EffectLocationToWorld(FVector(x, y, z)); };
+    // The first effect's own space, x right, y up in metres; the later effects may stand elsewhere.
+    const auto own = [&](double x, double y, double z) { return effect->EffectLocationToWorld(FVector(x, y, z)); };
+    const auto zero = own(0, 0, 0), alongX = own(1, 0, 0) - zero, alongY = own(0, 1, 0) - zero, alongZ = own(0, 0, 1) - zero;
+    const auto at = [=](double x, double y, double z) { return zero + alongX * x + alongY * y + alongZ * z; };
     const auto up = (at(0, 1, 0) - at(0, 0, 0)).GetSafeNormal();
     const auto ahead = (at(0, 0, 1) - at(0, 0, 0)).GetSafeNormal();
     const auto turned = FRotationMatrix::MakeFromXZ(at(1, 0, 0) - at(0, 0, 0), up).Rotator();
     FVector lights[5];
-    for (auto index = 0; index < 5; ++index) lights[index] = at(index - 3, 0, 0);
+    TArray<FLamp> lamps;
+    for (auto index = 0; index < 5; ++index)
+    {
+        lights[index] = at(index - 3, 0, 0);
+        lamps.Add({lights[index]});
+    }
     const auto grey = FLinearColor(.315f, .28f, .245f);
     auto* floor = Box(*world, at(0, -1.05, 0), turned, FVector(40, 40, .1), grey);
 
@@ -338,7 +354,7 @@ bool FLiberaFakeLightTest::RunTest(const FString&)
                 if ((place - at(0, -1, 0)).Size() > 19 * Metre) continue;
                 const auto before = dark[y * Size + x], after = seen[y * Size + x];
                 auto arrives = 0.;
-                for (const auto& light : lights) arrives += 2 * effects * LightAt(light, place, up);
+                for (const auto& light : lamps) arrives += 2 * effects * LightAt(light, place, up);
                 const auto top = FMath::Max3(before.R, before.G, before.B); // GetMax takes the alpha too
                 const auto weight = .4 / (top + .004) * (.2 + .8 * top / (top + .006)) * arrives;
                 for (auto channel = 0; channel < 3; ++channel)
@@ -462,6 +478,43 @@ bool FLiberaFakeLightTest::RunTest(const FString&)
     effect = cpuEffect;
     end();
     counted(TEXT("the effects are gone"), both, 0);
+
+    // Two effects whose metre has 100 and 500 units, each in turn from CPU and from GPU particles. Both stand nearer to the floor than the distance
+    // below which their own lights get no brighter (20 and 100 units), so the distance of the other one would show, whichever card comes last.
+    // The sum has the size of the picture here: so near to a light the brightness changes by a tenth per centimetre, and the smaller sum that is
+    // automatic for this picture is 3 % off between its pixels.
+    ULiberaQualityLibrary::SetFakeLightResolution(1);
+    struct FPlaced
+    {
+        double Units;
+        FVector Place;
+    };
+    const FPlaced small{100, at(0, -.9, -2)}, large{500, at(10, -.5, 2.5)};
+    for (const auto largeOnGpu : {true, false})
+    {
+        const auto& onCpu = largeOnGpu ? small : large;
+        const auto& onGpu = largeOnGpu ? large : small;
+        lamps.Reset();
+        const auto shine = [&](const FPlaced& placed)
+        {
+            for (auto index = 0; index < 5; ++index) lamps.Add({placed.Place + alongX.GetSafeNormal() * ((index - 3) * placed.Units), placed.Units});
+        };
+        if (!play(TEXT("lights-fake.lfxp"), onCpu.Units, onCpu.Place)) return false;
+        shine(onCpu);
+        cpuActor = actor;
+        cpuEffect = effect;
+        if (!play(TEXT("lights-gpu-fake.lfxp"), onGpu.Units, onGpu.Place)) return false;
+        if (gpuPlays) shine(onGpu);
+        const auto name = FString::Printf(TEXT("two units, %.0f on the GPU"), onGpu.Units);
+        const auto seen = counted(name, MakeArrayView(&above, 1), gpuPlays ? kGpuPasses : kPasses);
+        if (seen.Num() == 1 && none.Num() == 2) lit(seen[0], none[0], above, name);
+        end();
+        actor = cpuActor;
+        effect = cpuEffect;
+        end();
+    }
+    counted(TEXT("the effects with two units are gone"), both, 0);
+    ULiberaQualityLibrary::SetFakeLightResolution(0);
 
     // lights.lfxp asks for engine lights, three at once: the particles with the lowest ids, at x = -3, -2 and -1. The matte floor shows its
     // colour times Core's falloff. lights-gpu.lfxp has the same from GPU particles, a few frames later.

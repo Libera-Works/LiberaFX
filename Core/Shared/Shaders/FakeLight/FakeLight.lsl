@@ -125,8 +125,8 @@ float4 LightPixelMain(LightVaryings varyings)
     float3 place = LiberaFakeLightPlace(LiberaFakeLightChosen(small));
     if (length(light.xyz - place) >= light.w) LIBERA_DISCARD;
     float3 normal = LiberaFakeLightReadNormal(small);
-    float arrives = LiberaFakeLightArrives(light.xyz, light.w, place, normal, LIBERA_CONST(Options).w);
-    return float4(LIBERA_LOAD(Lights, varyings.which * 2u + 1u).xyz * arrives, 0.0);
+    float4 color = LIBERA_LOAD(Lights, varyings.which * 2u + 1u); // w: its smallest distance
+    return float4(color.xyz * LiberaFakeLightArrives(light.xyz, light.w, place, normal, color.w), 0.0);
 }
 
 ResolveVaryings ResolveVertexMain(uint vertexId)

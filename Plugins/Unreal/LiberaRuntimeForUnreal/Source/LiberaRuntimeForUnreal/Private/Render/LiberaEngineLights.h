@@ -30,6 +30,8 @@ public:
 
     /** Game thread. An empty list: no lights, and the renderer is not asked for any. */
     void Show(const std::vector<liberafx::draw::Light>& lights);
+    /** Out of the scene, for good. The destructor waits until the scene is done with it, so whoever ends several calls this for all of them first. */
+    void Remove();
     int32 Num() const { return Count; }
 
 private:
@@ -42,6 +44,8 @@ private:
     FCustomPrimitiveData CustomPrimitiveData;
     FSceneInterface* Scene = nullptr;
     FLiberaEngineLightsProxy* Proxy = nullptr; // the scene's
+    FRenderCommandFence RemovalFence;
+    bool bRemoved = false;
     int32 Count = 0;
     TSharedRef<TLiberaReturnedLists<FLiberaEngineLightList>, ESPMode::ThreadSafe> Lists;
 };

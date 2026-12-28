@@ -72,15 +72,20 @@ FLiberaEngineLights::FLiberaEngineLights(ULiberaSpawnableComponent& owner)
 {
 }
 
-FLiberaEngineLights::~FLiberaEngineLights()
+void FLiberaEngineLights::Remove()
 {
     check(IsInGameThread());
-    if (!Scene) return;
+    if (!Scene || bRemoved) return;
+    bRemoved = true;
     Scene->RemovePrimitive(&SceneDesc);
     Scene->ReleasePrimitive(&SceneDesc);
-    auto fence = FRenderCommandFence{}; // the scene reads SceneDesc until then
-    fence.BeginFence();
-    fence.Wait();
+    RemovalFence.BeginFence();
+}
+
+FLiberaEngineLights::~FLiberaEngineLights()
+{
+    Remove();
+    if (bRemoved) RemovalFence.Wait(); // the scene reads SceneDesc until then
 }
 
 bool FLiberaEngineLights::Create(const FBox& bounds)
@@ -125,7 +130,7 @@ bool FLiberaEngineLights::Create(const FBox& bounds)
 
 void FLiberaEngineLights::Show(const std::vector<liberafx::draw::Light>& lights)
 {
-    check(IsInGameThread());
+    check(IsInGameThread() && !bRemoved);
     if (lights.empty() && Count == 0) return;
     auto shown = Lists->Take();
     auto& entries = shown.Entries;

@@ -158,7 +158,7 @@ void AddFakeLightPass(FRDGBuilder& graph, const TCHAR* name, const FGlobalShader
 }
 
 // The lights that the view sees, 2 float4 each (FakeLight.shader.json), in its own space: x right, y up, z forward.
-void CollectFakeLights(const FSceneView& view, const FMatrix& toView, std::vector<float>& rows, bool& limit, double& units,
+void CollectFakeLights(const FSceneView& view, const FMatrix& toView, std::vector<float>& rows, bool& limit,
     FRDGBuilder& graph, TArray<FSeenRows>& seen)
 {
     auto lanes = std::array<double, 12>{};
@@ -173,11 +173,10 @@ void CollectFakeLights(const FSceneView& view, const FMatrix& toView, std::vecto
             if (set.Box.IsValid && !view.ViewFrustum.IntersectBox(set.Box.GetCenter(), set.Box.GetExtent())) continue;
             auto source = FSeenRows{};
             if (!set.Rows->Rows(graph, set.RowView, set.KeptRows, source.Rows) || !source.Rows.Outputs) continue;
-            source.Units = units = set.UnitsPerMetre;
+            source.Units = set.UnitsPerMetre;
             seen.Add(source);
             continue;
         }
-        units = set.UnitsPerMetre;
         liberafx::draw::addFakeLights(set.Lights.data(), set.Lights.size(), lanes, set.UnitsPerMetre, rows, limit);
     }
 }
@@ -254,10 +253,9 @@ void DrawFakeLights(FPostOpaqueRenderParameters& scene)
     auto& rows = GLiberaFakeLightRows;
     rows.clear();
     auto limit = false;
-    auto units = 100.0;
     auto& gpu = GLiberaFakeLightSeenRows;
     gpu.Reset();
-    CollectFakeLights(view, scene.ViewMatrix, rows, limit, units, graph, gpu);
+    CollectFakeLights(view, scene.ViewMatrix, rows, limit, graph, gpu);
     const auto n = static_cast<int32>(NextStep(view, size, !rows.empty() || !gpu.IsEmpty()));
     if (n == 0) return;
 
@@ -300,7 +298,6 @@ void DrawFakeLights(FPostOpaqueRenderParameters& scene)
     seen.first = {static_cast<uint32>(rect.Min.X), static_cast<uint32>(rect.Min.Y)};
     seen.pictureLight = LiberaSceneColourLight(view);
     seen.clipUp = -1;
-    seen.unitsPerMetre = units;
     const auto constants = liberafx::draw::fakeLightConstants(seen);
     const auto lane = [](const std::array<float, 4>& value) { return FVector4f(value[0], value[1], value[2], value[3]); };
     auto common = FLiberaFakeLightParameters{};

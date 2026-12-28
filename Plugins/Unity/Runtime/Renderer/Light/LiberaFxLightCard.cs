@@ -66,7 +66,6 @@ namespace LiberaFx.Unity
     {
         public uint structSize, width, height, step;
         public fixed double scale[2], shift[2], depth[2];
-        public double unitsPerMetre;
         public fixed uint first[2];
         public uint orthographic, flipped, engineNormals;
         public float pictureLight, clipUp;
@@ -100,7 +99,7 @@ namespace LiberaFx.Unity
 
         static NativeLights()
         {
-            if (sizeof(NativeLight) != 72 || sizeof(NativeFakeLightView) != 104 || IntPtr.Size == 8 && sizeof(NativeRendererView) != 32 ||
+            if (sizeof(NativeLight) != 72 || sizeof(NativeFakeLightView) != 96 || IntPtr.Size == 8 && sizeof(NativeRendererView) != 32 ||
                 IntPtr.Size == 8 && sizeof(NativeLightRows) != 152 || IntPtr.Size == 8 && sizeof(NativeLightCardInput) != 48 ||
                 IntPtr.Size == 8 && sizeof(NativeLightCardOutput) != 40 || sizeof(NativeAdapterScope) != 32)
                 throw new InvalidOperationException("The light structs are not the C layout.");

@@ -1,5 +1,6 @@
 // The particles of GPU Light Renderers as fake lights, as work lists (docs/design/light-renderer.md section 6, #574; FakeLightRows.lsl).
 #include "LbGpuWorkBuild.h"
+#include "liberafx/engine/Renderer/LbFakeLight.h"
 
 namespace liberafx::gpu_work {
 namespace gpu_work_detail {
@@ -8,7 +9,7 @@ struct LightRowsConstants {
     float toCamera[3][4];
     std::uint32_t slots[4];
     std::uint32_t count, outputStride, room, cpuLights;
-    float unitsPerMetre, colorScale, padding[2];
+    float unitsPerMetre, colorScale, nearest, padding;
 };
 static_assert(sizeof(LightRowsConstants) == 96);
 
@@ -39,6 +40,7 @@ void addLightRows(Builder& builder, const LightRowsInput& input, std::uint32_t l
         constants.outputStride = card.outputStride;
         constants.unitsPerMetre = card.unitsPerMetre;
         constants.colorScale = card.unitsPerMetre * card.unitsPerMetre; // that of a light at one host unit
+        constants.nearest = static_cast<float>(draw::kLbFakeLightNearest * card.unitsPerMetre);
         const auto bound = bind(builder, {given(builder, card.outputs, module, 0), rows, number});
         addDispatch(builder, module, 0, Stage::None, step++, bound, append(builder.data, &constants, sizeof constants), sizeof constants, groupsFor(card.count));
     }

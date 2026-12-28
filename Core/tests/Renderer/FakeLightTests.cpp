@@ -61,8 +61,11 @@ void rows()
     auto limit = false;
     draw::addFakeLights(lights, 4, toCamera, 100, rows, limit);
     LIBERAFX_CHECK(rows.size() == 16 && !limit);
-    LIBERAFX_CHECK(rows[0] == 2 && rows[1] == 1 && rows[2] == 5 && rows[3] == 3 && rows[4] == 10000 && rows[5] == 5000 && rows[7] == 0);
+    LIBERAFX_CHECK(rows[0] == 2 && rows[1] == 1 && rows[2] == 5 && rows[3] == 3 && rows[4] == 10000 && rows[5] == 5000 && rows[7] == 20);
     LIBERAFX_CHECK(rows[10] == -2.5f);
+    draw::addFakeLights(lights, 1, toCamera, 1, rows, limit); // of an effect with other units: the light brings its own nearest distance
+    LIBERAFX_CHECK(rows.size() == 24 && rows[7] == 20 && rows[23] == 0.2f);
+    rows.resize(16);
     const auto many = std::vector<draw::Light>(draw::kLbMaxCameraLights, at(12, 0));
     draw::addFakeLights(many.data(), many.size() - 2, toCamera, 1, rows, limit);
     LIBERAFX_CHECK(rows.size() == std::size_t{draw::kLbMaxCameraLights} * 8 && !limit);
@@ -95,9 +98,8 @@ void constants()
                 const auto first = reversed ? far : near, last = reversed ? near : far; // the distances of depth 0 and 1
                 if (orthographic) view.depth = {first / (first - last), 1 / (last - first)};
                 else view.depth = {last / (last - first), -first * last / (last - first)};
-                view.unitsPerMetre = 100;
                 const auto made = draw::fakeLightConstants(view);
-                LIBERAFX_CHECK(made.screen[0] == 1919 && made.sum[0] == 2 && made.sum[1] == 960 && made.sum[2] == 540 && made.options[3] == 20);
+                LIBERAFX_CHECK(made.screen[0] == 1919 && made.sum[0] == 2 && made.sum[1] == 960 && made.sum[2] == 540);
                 const double x = 1.5, y = -0.7, distance = 7;
                 const auto divide = orthographic ? 1.0 : distance;
                 const auto u = (view.scale[0] * x / divide + view.shift[0] + 1) / 2;

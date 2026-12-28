@@ -23,7 +23,7 @@ void CollectMain(uint3 id)
     uint index = rows.w + LIBERA_ATOMIC_ADD(Counts, 0u, 1u);
     if (index >= rows.z) return;
     LIBERA_STORE(Lights, index * 2u, float4(place, radius));
-    LIBERA_STORE(Lights, index * 2u + 1u, float4(color, 0.0));
+    LIBERA_STORE(Lights, index * 2u + 1u, float4(color, LIBERA_CONST(Scale).z));
 }
 
 void FinishMain(uint3 id)

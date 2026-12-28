@@ -102,7 +102,6 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaFakeLightView {
     uint32_t step;             /* libera_fake_light_step */
     double scale[2], shift[2]; /* place in the picture, -1 to 1: scale * xy / distance + shift; orthographic: without the distance */
     double depth[2];           /* depth as it is stored: x + y / distance; orthographic: x + y * distance */
-    double unitsPerMetre;
     uint32_t first[2];         /* the first pixel of the view in the depth */
     uint32_t orthographic;
     uint32_t flipped;          /* 1: the picture's rows count against that y */
