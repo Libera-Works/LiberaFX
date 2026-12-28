@@ -176,6 +176,7 @@ libera_stage_add(stage, world, &add)    /* player, delta, time scale */
 libera_stage_begin_frame(stage, world, worldDelta, &items, &count)   /* or begin_step: these players only, by hand */
 libera_stage_advance(stage)
 libera_stage_scopes(stage, player, &changes, &count)      /* player, slot, began or ended */
+libera_stage_gather(stage, player)      /* on hold: what its debugger's own step has brought */
 libera_stage_next_event(stage, &event, &hasEvent)         /* event_property, event_property_by_id, event_message */
 libera_stage_end_frame(stage)
 ```
@@ -193,6 +194,9 @@ The arrays belong to Core and hold until the next call of the stage. The propert
   or released its own effect, or when an error has ended the play, after which the player has no host. An error has no sender.
 - *`libera_stage_set_globals`* gives the globals later: a game may make its store only for the first effect that uses a global. Call it before the `begin` of that effect.
 - *`libera_stage_find_player`* gives the player of an effect ID, or 0 when that play is over. An engine needs no list of its own for "who sent this global Signal".
+- *A debugger* holds the host of its effect and steps it with jobs of its own. The engine calls `hold(1)`, and after each job `gather`: Core takes out the events with their Output Properties, so the queue cannot fill up, moves the clock, and tells
+  them with the next list. A step that ended the effect ends the play there. Then `scopes` of that player, and the engine draws. An error of the job goes to `player_fail`. `hold(0)` comes when no job runs any more; the play goes on from the time that
+  the host has reached. The world does not take part: its Fields do not age, and no other effect misses a global Signal.
 - *A second `advance`* of the same frame or step returns NOT_READY.
 - *The seed* is chosen by the engine, and stays there: it needs the package and the game's own random state, and a player gets neither. The rule is the same in all three [code], and its numbers are Core's (`GameSeed`):
   - Unreal: `ChooseSeed` in `Restart`, and after loading when the package is another one by then. The component's own Seed, else the package's setting: Shared from the GameInstance, 0 without one, or Truly Random.

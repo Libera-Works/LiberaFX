@@ -219,8 +219,18 @@ auto Player::dropEvents() noexcept -> Result
 auto Player::hold(bool on) noexcept -> Result
 {
     if (!stage_->impl_->takesCalls()) return Result::Busy;
+    if (held_ && !on) followHost();
     held_ = on;
     return Result::Ok;
+}
+
+// The host has advanced without the stage.
+void Player::followHost() noexcept
+{
+    if (!host()) return;
+    const auto time = host_->timeSnapshot();
+    if (time.realTime > elapsed_) elapsed_ = time.realTime;
+    effectTime_ = time.effectTime;
 }
 
 } // namespace liberafx

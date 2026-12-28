@@ -16,6 +16,7 @@ internal sealed partial class PlaybackStage
     {
         PropertiesOfAnEvent();
         PropertiesWithAFullQueue();
+        OnHold();
         Ownership();
         HostOfAnEvent();
         ForcedInTheOldPlay();
@@ -165,6 +166,50 @@ internal sealed partial class PlaybackStage
             }
             game.Rest();
         }
+    }
+
+    // A debugger steps the host by itself: each Signal has the Output Property of its step, also after the next one.
+    private static void OnHold()
+    {
+        using var game = new Game();
+        var host = game.Start(Pair());
+        game.Advance();
+        game.Rest();
+        Check(libera_player_hold(game.Player, 1));
+        for (var step = 1; step <= 3; ++step)
+        {
+            Check(libera_spawnable_host_set_game_property(host, "Level", [step], 1));
+            Check(libera_spawnable_host_advance(host, (2 * step) * PlaybackTableTests.Frame, PlaybackTableTests.Frame));
+            Check(libera_spawnable_host_fire_game_signal(host, "Go"));
+            Check(libera_spawnable_host_advance(host, (2 * step + 1) * PlaybackTableTests.Frame, PlaybackTableTests.Frame));
+            Check(libera_stage_gather(game.Stage, game.Player));
+        }
+        game.Advance();
+        for (var step = 1; step <= 3; ++step)
+            for (var card = 0; card < 2; ++card)
+            {
+                game.Signal();
+                Require(game.Property("Shown") == step, $"the value of step {step} on hold: {game.Property("Shown")}");
+            }
+        game.Rest();
+        var steps = 7;
+        if (OperatingSystem.IsWindows()) // a job of the debugger is over when it is polled; it needs no server
+        {
+            Check(libera_spawnable_debug_generation(host, out var generation));
+            Check(libera_spawnable_debug_attach(host, generation, null, 0, "f93a36aa89c24cfab43ade125cbfd2e8"));
+            Check(libera_spawnable_debug_submit(host, 0, ++steps * PlaybackTableTests.Frame, PlaybackTableTests.Frame, null, 0, null, null));
+            Require(libera_stage_gather(game.Stage, game.Player) == Busy && libera_player_hold(game.Player, 0) == Busy, "the job still has the host");
+            var result = NotReady;
+            Require(SpinWait.SpinUntil(() => libera_spawnable_debug_poll(host, out result) == Ok, 4000) && result == Ok, "the job ends");
+            Check(libera_stage_gather(game.Stage, game.Player));
+            Check(libera_spawnable_debug_detach(host));
+        }
+        Check(libera_player_hold(game.Player, 0));
+        Require(libera_stage_gather(game.Stage, game.Player) == NotReady, "nothing holds it any more");
+        game.Advance();
+        game.Rest();
+        Check(libera_player_state(game.Player, ref _state));
+        Require(_state is { State: 2, Host: not 0 } && Math.Abs(_state.RealTime - (steps + 1) * PlaybackTableTests.Frame) < 1e-9, $"it goes on from the time of its host: {_state.RealTime}");
     }
 
     private static void Ownership()
@@ -383,6 +428,14 @@ internal sealed partial class PlaybackStage
     [DllImport(Library)] private static extern int libera_stage_event_property(ulong stage, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, [Out] double[] values, out uint width);
     [DllImport(Library)] private static extern int libera_stage_event_property_by_id(ulong stage, ulong name, [Out] double[] values, out uint width);
     [DllImport(Library)] private static extern unsafe int libera_stage_begin_step(ulong stage, ulong world, ulong* players, uint playerCount, double delta, uint flags, out StageItem* items, out uint count);
+    [DllImport(Library)] private static extern int libera_spawnable_debug_generation(ulong host, out ulong generation);
+    [DllImport(Library)] private static extern int libera_spawnable_debug_attach(ulong host, ulong generation, byte[]? container, ulong instance, [MarshalAs(UnmanagedType.LPUTF8Str)] string invitation);
+    [DllImport(Library)] private static extern int libera_spawnable_debug_submit(ulong host, byte operation, double time, double delta, byte[]? container, ulong instance, byte[]? node, [MarshalAs(UnmanagedType.LPUTF8Str)] string? name);
+    [DllImport(Library)] private static extern int libera_spawnable_debug_poll(ulong host, out int result);
+    [DllImport(Library)] private static extern int libera_spawnable_debug_detach(ulong host);
+    [DllImport(Library)] private static extern int libera_player_hold(ulong player, uint on);
+    [DllImport(Library)] private static extern int libera_stage_gather(ulong stage, ulong player);
+    [DllImport(Library)] private static extern int libera_spawnable_host_advance(ulong host, double time, double delta);
     [DllImport(Library)] private static extern int libera_stage_scopes(ulong stage, ulong player, out nint scopes, out uint count);
     [DllImport(Library)] private static extern int libera_spawnable_host_force_terminate(ulong host, uint kind, byte[] container, ulong instance);
     [DllImport(Library)] private static extern int libera_spawnable_host_fire_game_signal_value(ulong host, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, uint kind, double[] values, uint width);

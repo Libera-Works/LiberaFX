@@ -105,6 +105,18 @@ auto withPlayer(LiberaPlayerHandle handle, Function function) noexcept -> Libera
     });
 }
 
+// Does a job of libera_spawnable_debug_submit have the host of this player? Until it is polled, the host is the worker's.
+auto debugJobRuns(const liberafx::Player& player) noexcept -> bool
+{
+#if defined(_WIN32)
+    const auto found = player.host() ? spawnableHosts.find(player.host()->sender()) : spawnableHosts.end();
+    return found != spawnableHosts.end() && found->second.debug && found->second.debug->job.pending();
+#else
+    (void)player;
+    return false;
+#endif
+}
+
 auto toResult(int32_t result) noexcept -> liberafx::Result
 {
     return result == LIBERA_ARITHMETIC_OVERFLOW ? liberafx::Result::ArithmeticOverflow
@@ -300,7 +312,9 @@ LiberaResult LIBERA_INTEROP_CALL libera_player_drop_events(LiberaPlayerHandle pl
 
 LiberaResult LIBERA_INTEROP_CALL libera_player_hold(LiberaPlayerHandle player, uint32_t on)
 {
-    return withPlayer(player, [&](NativePlayer& native) { return toLiberaResult(native.player->hold(on != 0)); });
+    return withPlayer(player, [&](NativePlayer& native) -> LiberaResult {
+        return !on && debugJobRuns(*native.player) ? LIBERA_BUSY : toLiberaResult(native.player->hold(on != 0));
+    });
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_player_state(LiberaPlayerHandle player, LiberaPlayerState* outState)
@@ -395,6 +409,15 @@ LiberaResult LIBERA_INTEROP_CALL libera_stage_advance(LiberaStageHandle stage)
             native.items[index].result = toLiberaResult(native.advancing[index].result);
         return LIBERA_OK;
     }, true);
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_stage_gather(LiberaStageHandle stage, LiberaPlayerHandle player)
+{
+    return withStage(stage, [&](NativeStage& native) -> LiberaResult {
+        const auto found = players().find(player);
+        if (found == players().end()) return LIBERA_INVALID_HANDLE;
+        return debugJobRuns(*found->second.player) ? LIBERA_BUSY : toLiberaResult(native.stage->gather(*found->second.player));
+    });
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_stage_scopes(LiberaStageHandle stage, LiberaPlayerHandle player,

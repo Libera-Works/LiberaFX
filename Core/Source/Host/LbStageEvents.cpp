@@ -111,6 +111,31 @@ void Stage::Impl::keepWaitingProperties()
     if (current) currentSignal = signals[currentPayload];
 }
 
+auto Stage::gather(Player& player) noexcept -> Result
+{
+    auto& stage = *impl_;
+    if (!stage.takesCalls()) return Result::Busy;
+    if (player.stage_.get() != this) return Result::InvalidArgument;
+    if (!player.held_ || !player.host()) return Result::NotReady;
+    auto& host = *player.host();
+    if (host.impl_->operationActive) return Result::Busy;
+    try
+    {
+        const auto from = stage.signals.size();
+        stage.gather(player, host, player.play_);
+        stage.keepProperties(from, host); // its next step may come before they are told
+        (void)host.handOverGlobalSignals();
+        if (host.rootFinished()) stage.heldEnds.push_back(player.id_);
+    }
+    catch (...)
+    {
+        return Result::InsufficientWork;
+    }
+    player.followHost();
+    if (host.stopped()) player.closePlay(PlayState::Finished, FinishReason::Stopped, Result::Ok, true);
+    return Result::Ok;
+}
+
 void Stage::Impl::collectStates()
 {
     if (!options.signals) return;
@@ -182,15 +207,17 @@ void Stage::Impl::collectEnds(bool late)
 // The plays of this frame that are over, once their Signals are told.
 void Stage::Impl::closeEnded(bool withGlobals) noexcept
 {
-    for (const auto& item : items)
-    {
-        auto* player = item.player;
-        if (!player || player->play_ != item.play || player->host() != item.host || !item.host->rootFinished()) continue;
-        if (withGlobals) (void)item.host->handOverGlobalSignals(); // #290: what a handler made it send at the very end
+    const auto over = [&](Player& player) {
+        if (withGlobals) (void)player.host()->handOverGlobalSignals(); // #290: what a handler made it send at the very end
         const auto later = std::exchange(inEnd, false);
-        player->closePlay(PlayState::Finished, FinishReason::Ended, Result::Ok, false);
+        player.closePlay(PlayState::Finished, FinishReason::Ended, Result::Ok, false);
         inEnd = later;
-    }
+    };
+    for (const auto& item : items)
+        if (item.player && item.player->play_ == item.play && item.player->host() == item.host && item.host->rootFinished()) over(*item.player);
+    for (const auto id : heldEnds)
+        if (auto* player = find(id); player && player->host() && player->host()->rootFinished()) over(*player);
+    heldEnds.clear();
 }
 
 auto Stage::Impl::give(const Record& record, StageEvent& out) -> bool

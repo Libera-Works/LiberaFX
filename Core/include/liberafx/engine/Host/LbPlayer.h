@@ -57,7 +57,8 @@ public:
     Result setPaused(bool paused) noexcept;
     // The game has marked the object for deletion: nothing more is told about it but its Gone, which comes when it is destroyed.
     Result dropEvents() noexcept;
-    // A debugger holds the host on a thread of its own: the player stays out of the frames.
+    // A debugger holds the host on a thread of its own: the player stays out of the frames, and Stage::gather takes out what its steps
+    // bring. false: no step may still be running; the play goes on from the time that the host has reached.
     Result hold(bool on) noexcept;
 
     PlayState state() const noexcept;
@@ -80,6 +81,7 @@ private:
     void failPlay(Result why, const char* message) noexcept;
     void closePlay(PlayState next, FinishReason reason, Result why, bool drop) noexcept;
     void releaseHost(GoneReason reason) noexcept;
+    void followHost() noexcept;
 
     std::shared_ptr<Stage> stage_;
     std::shared_ptr<SpawnableHost> host_;

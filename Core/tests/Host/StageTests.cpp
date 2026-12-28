@@ -321,6 +321,45 @@ void brokenFrames()
     LIBERAFX_CHECK(game.stage->endFrame() == Result::Ok);
 }
 
+// A debugger steps the host itself.
+void held()
+{
+    auto game = Game{2};
+    LIBERAFX_CHECK(game.start(0) == Result::Ok && game.start(1) == Result::Ok);
+    same(game.frame(), "a1.spawn b1.spawn", "both play");
+    LIBERAFX_CHECK(game[0].hold(true) == Result::Ok);
+    LIBERAFX_CHECK(game[0].host()->advance(4 * kLbFrame, 3 * kLbFrame) == Result::Ok);
+    LIBERAFX_CHECK(game[0].hold(false) == Result::Ok && game[0].realTime() == 4 * kLbFrame);
+    game.frame();
+    LIBERAFX_CHECK(game[0].state() != PlayState::Failed && game[0].host()->timeSnapshot().realTime == 5 * kLbFrame);
+
+    // What its steps bring is taken out and told with the next frame, and no world advances for it.
+    LIBERAFX_CHECK(game.stage->gather(game[0]) == Result::NotReady);
+    LIBERAFX_CHECK(game[0].stop() == Result::Ok && game[1].stop() == Result::Ok);
+    same(game.frame(), "a1.gone a1.stopped b1.gone b1.stopped", "both stopped");
+    LIBERAFX_CHECK(game[0].hold(true) == Result::Ok && game.stage->gather(game[0]) == Result::NotReady);
+    LIBERAFX_CHECK(game.start(0) == Result::Ok && game.start(1) == Result::Ok);
+    auto& host = *game[0].host();
+    const auto step = [&](double seconds) { return host.advance(host.timeSnapshot().realTime + seconds, seconds); };
+    LIBERAFX_CHECK(step(kLbFrame) == Result::Ok && game.stage->gather(game[0]) == Result::Ok && !host.deliveries());
+    LIBERAFX_CHECK(game[0].realTime() == kLbFrame && game[1].realTime() == 0);
+    game.takeScopes(&game[0]);
+    LIBERAFX_CHECK(game.drawn.size() == 1);
+    same(game.frame(), "a2.spawn b2.spawn", "with the next frame, first");
+    LIBERAFX_CHECK(game[0].realTime() == kLbFrame && game[1].realTime() == kLbFrame);
+
+    // Inside a handler, and the step ends the effect: all of it is told by the list that is told now.
+    auto stepped = false;
+    game.handler = [&](const StageEvent&, const std::string& name) {
+        if (name != "b2.stop" || std::exchange(stepped, true)) return;
+        LIBERAFX_CHECK(host.finish(0) == Result::Ok && step(kLbFrame) == Result::Ok && game.stage->gather(game[0]) == Result::Ok);
+        LIBERAFX_CHECK(game[0].state() == PlayState::Ending);
+    };
+    LIBERAFX_CHECK(game[1].finish(0) == Result::Ok);
+    same(game.frame(), "b2.stop a2.stop a2.gone a2.ended b2.gone b2.ended", "in a handler");
+    LIBERAFX_CHECK(stepped && game[0].state() == PlayState::Finished && game[0].hold(false) == Result::Ok);
+}
+
 // The render scopes: slots are used again, and what began and ended at once is not told.
 void scopes()
 {
@@ -471,6 +510,7 @@ int main()
     order();
     handlers();
     brokenFrames();
+    held();
     scopes();
     fullness();
     twoGames();

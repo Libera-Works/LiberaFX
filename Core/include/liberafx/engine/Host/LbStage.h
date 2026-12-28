@@ -117,6 +117,13 @@ public:
     bool nextEvent(StageEvent& out) noexcept;
     // An Output Property of the event that nextEvent gave last, by its name; as SpawnableHost::eventProperty.
     Result eventProperty(NameId name, double values[16], std::uint8_t& width, EventPropertyPort* port = nullptr) const noexcept;
+    // For a player on hold, after the engine or its debugger has stepped the host itself: takes out what the host has to tell, with its
+    // Output Properties, and moves the clock of the player. It is told by the next list of events, before the instances and Signals of
+    // that frame; from a handler, by the list that is told now. An effect that this step has ended is over, and its end is told, with
+    // that list too. No time passes in a world. Then ask for the scopes of the player. No step of the
+    // host may still be running, and none begins inside a handler: the Signals that wait there still read the host. NotReady: not on
+    // hold, or nothing plays. Busy: the stage advances.
+    Result gather(Player& player) noexcept;
     Result endFrame() noexcept;
     // The world is about to go. An open frame of it ends; what is not told comes with the next frame of any world.
     Result forgetWorld(const EffectWorld& world) noexcept;

@@ -156,7 +156,8 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_player_finish(LiberaP
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_player_set_paused(LiberaPlayerHandle player, uint32_t paused);
 /* The game has marked the object for deletion: nothing more is told of it but its Gone, after libera_player_release. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_player_drop_events(LiberaPlayerHandle player);
-/* 1: a debugger holds the host; the player stays out of the frames until 0. */
+/* 1: a debugger holds the host and steps it by itself; the player stays out of the frames until 0, and libera_stage_gather takes out
+   what those steps bring. 0: the play goes on from the time that the host has reached; BUSY while a debug job runs. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_player_hold(LiberaPlayerHandle player, uint32_t on);
 /* Set structSize. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_player_state(LiberaPlayerHandle player, LiberaPlayerState* outState);
@@ -180,6 +181,13 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_stage_begin_step(Libe
 /* On any thread that owns the world (libera_effect_world_claim_owner_thread). Other calls of the library wait meanwhile.
    Not OK: the world took none of the players, and no play has changed. Once for each begin_frame or begin_step; NOT_READY: again. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_stage_advance(LiberaStageHandle stage);
+/* For a player on hold, after each step that its debugger has made: takes out what the host has to tell, with the Output Properties of
+   its Signals, and moves the clock of the player. It is told by the next list of events, before the Signals of that frame; from a
+   handler, by the list that is told now. An effect that this step has ended is over, and its end is told, with that list too. No time
+   passes in a world. Then ask for the scopes of the player. An error of the step is yours to say: libera_player_fail, after this call.
+   Do not begin such a step inside a handler: the Signals that wait there still read the host.
+   NOT_READY: not on hold, or nothing plays. BUSY: the stage advances, or a debug job still runs (libera_spawnable_debug_poll). */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_stage_gather(LiberaStageHandle stage, LiberaPlayerHandle player);
 /* The Spawnable instances that began and ended since the last call, in this order; one that did both is left out. player: also
    what a call of the game has ended just now (a Force); else 0. They belong to the library until the next call of the stage. When
    a play is over, all its scopes are, without a word here. */
