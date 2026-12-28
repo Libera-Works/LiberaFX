@@ -210,6 +210,24 @@ bool FLiberaGameTagTest::RunTest(const FString&)
     TestTrue(TEXT("Stop stops a paused effect"), stopped.Matched == 1 && stopped.Killed == 1 && !paused->GetNativeHostForFields());
     paused->Stop();
     for (auto* effect : all) effect->Stop();
+
+    // #574: a Stop whose Signal ends a paused effect inside the call. It does not tick while paused, and its next frame tells the end.
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaFixedStepFixtures="), folder))
+        return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaFixedStepFixtures"));
+    auto* forced = load(TEXT("playback-forced.lfxp"));
+    auto* ending = forced ? spawn(forced, {TEXT("Forced")}) : nullptr;
+    if (!ending) return false;
+    all = {ending};
+    frames(1);
+    TestEqual(TEXT("Pause"), ending->SetPaused(true), ELiberaRuntimeResult::Ok);
+    TestFalse(TEXT("A paused effect does not tick"), ending->IsComponentTickEnabled());
+    stopped = ULiberaGameTagsLibrary::StopEffectsByGameTags(world, {TEXT("Forced")}, TEXT("Go"), false, none);
+    TestTrue(TEXT("Stop signals the paused effect"), stopped.Matched == 1 && stopped.Signalled == 1 && stopped.Killed == 0);
+    TestTrue(TEXT("The Signal has ended it: it ticks once more"),
+        ending->GetState() == ELiberaEffectState::Ending && ending->IsComponentTickEnabled());
+    if (ending->IsComponentTickEnabled()) ending->TickComponent(1.0f / 60, LEVELTICK_All, &ending->PrimaryComponentTick);
+    FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
+    TestTrue(TEXT("The next frame tells the end"), ending->GetState() == ELiberaEffectState::Finished && !ending->IsComponentTickEnabled());
     return true;
 }
 // #289 a really paused game world (a pauser set on the World Settings; the world's own Tick runs the tick functions

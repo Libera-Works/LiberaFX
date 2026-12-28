@@ -159,7 +159,8 @@ a Light Renderer is no part of it.
 | Render target slot | alone | alone | not asked, now alone |
 
 A render target slot is alone because that was the strictest, not because it must be: later, slots may batch per slot in all three
-engines, with the slot in the key (#394).
+engines, with the slot in the key (#394). Until 2026-12-28 Godot batched the draws into one slot. Effects that draw into a slot cost one
+draw each there since then; the order of the picture does not ask for it.
 
 The engine adds only what it knows by itself: whether a frame is being collected, whether several cameras share one copy of a LOD Fade
 value, and what it cannot draw in a batch (Unity: more than 16 values of a material; Unity and Godot: models).
