@@ -389,7 +389,7 @@ struct Pass final {
             seen.engineNormals = engineNormal.is_valid();
             seen.pictureLight = colourTargetLight(rd, picture);
             const auto c = draw::fakeLightConstants(seen);
-            const auto normalSource = engineNormal.is_valid() ? engineNormal : picture; // not read then
+            const auto normalSource = engineNormal.is_valid() ? engineNormal : copy; // not read then, and never a target of the passes that name it
             if (!draw(rd, Copy, false, copy, picture, {{Picture, picture}}, c, 3, false, indirect) ||
                 !draw(rd, Normals, manySamples, normals, picture, {{SceneDepth, depth}, {SceneNormal, normalSource}}, c, 3, false, indirect) ||
                 !draw(rd, Light, manySamples, sum, picture, {{SceneDepth, depth}, {SmallNormal, normals}}, c, cpuLights * draw::kLbFakeLightVertices, true, indirect) ||

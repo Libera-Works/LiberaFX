@@ -24,11 +24,20 @@ class NoteLog:
 	extends Logger
 	var lock := Mutex.new()
 	var notes: Array[String] = []
+	var refused := {}
 
 	func _log_message(message: String, _error: bool) -> void:
 		if message.contains("fake light"):
 			lock.lock()
 			notes.append(message)
+			lock.unlock()
+
+	# What Godot itself refuses, such as a texture that a pass reads and draws into: the picture may be right all the same.
+	func _log_error(_function: String, file: String, line: int, code: String, rationale: String, _editor_notify: bool,
+			error_type: int, _backtraces: Array[ScriptBacktrace]) -> void:
+		if error_type == ERROR_TYPE_ERROR and file.begins_with("servers/rendering"):
+			lock.lock()
+			refused["%s (%s:%d)" % [rationale if rationale else code, file, line]] = true
 			lock.unlock()
 
 
@@ -102,6 +111,7 @@ func run() -> void:
 	await gpu(effect, dark, quality)
 	# The program ends while the light is on.
 	OS.remove_logger(log)
+	check(log.refused.is_empty(), "Godot refuses nothing that the lights draw: %s" % [log.refused.keys()])
 	quality.free()
 	if failures == 0:
 		print("PASS: fake lights light the floor as the formula says, in every size of the sum")
