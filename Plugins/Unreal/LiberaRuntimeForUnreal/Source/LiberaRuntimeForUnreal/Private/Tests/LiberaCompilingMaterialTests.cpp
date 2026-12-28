@@ -564,7 +564,10 @@ bool FLiberaPostProcessReadyTest::RunTest(const FString&)
         GShaderCompilingManager->FinishAllCompilation();
     }
     const auto bare = pixels;
-    if (!TestTrue(TEXT("The cube is grey"), bare[128 * 256 + 128].R > 60 && bare[128 * 256 + 128].R == bare[128 * 256 + 128].G)) return false;
+    // The engine's dither makes one channel a step darker in one picture of eight: 217, 218, 218.
+    const auto middle = bare[128 * 256 + 128];
+    const auto isGrey = FMath::Max3(middle.R, middle.G, middle.B) - FMath::Min3(middle.R, middle.G, middle.B) <= 2;
+    if (!TestTrue(*FString::Printf(TEXT("The cube is grey (%s)"), *middle.ToString()), middle.R > 60 && isGrey)) return false;
     const auto look = [&](int32& changed, int32& wrong)
     {
         changed = wrong = 0;
