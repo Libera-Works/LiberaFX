@@ -80,7 +80,7 @@ internal static class EditorAppearanceAudit
                         }
                     }
                 VerifyEditingSurfaces(main, directory);
-                foreach (var scheme in new[] { "LiberaDark", "LiberaLight", "Dracula", "SolarizedLight" })
+                foreach (var scheme in new[] { ThemeSettingsService.SmokyQuartz, ThemeSettingsService.Moonstone, "Dracula", "SolarizedLight" })
                 {
                     main.SelectedColorScheme = scheme;
                     if (main.SelectedColorScheme != scheme) throw new InvalidOperationException(main.AppearanceStatus);
@@ -188,8 +188,8 @@ internal static class EditorAppearanceAudit
                 throw new InvalidOperationException("The F-Curve time-unit control did not return to the first unit.");
             }
 
-            foreach (var (scheme, language, width, dpi) in new[] { ("LiberaDark", "en", 900, 96),
-                         ("CyberTeal", "en", 900, 96), ("LiberaLight", "ja", 560, 144), ("LiberaDark", "en", 900, 96) })
+            foreach (var (scheme, language, width, dpi) in new[] { (ThemeSettingsService.SmokyQuartz, "en", 900, 96),
+                         ("CyberTeal", "en", 900, 96), (ThemeSettingsService.Moonstone, "ja", 560, 144), (ThemeSettingsService.SmokyQuartz, "en", 900, 96) })
             {
                 window.Width = width;
                 localization.SelectedLanguage = localization.Languages.Single(item => item.Id == language);

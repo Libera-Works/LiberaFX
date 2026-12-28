@@ -141,7 +141,7 @@ internal static partial class ReferencePictureTests
         {
             var theme = new ThemeSettingsService();
             var (before, language) = (theme.Current, LocalizationService.Shared.SelectedLanguage);
-            foreach (var scheme in new[] { "LiberaDark", "LiberaLight" })
+            foreach (var scheme in new[] { ThemeSettingsService.SmokyQuartz, ThemeSettingsService.Moonstone })
                 foreach (var id in new[] { "en", "ja" })
                 {
                     theme.Apply(before with { ColorScheme = scheme });

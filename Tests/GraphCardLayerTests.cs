@@ -298,7 +298,7 @@ internal static class GraphCardLayerTests
 
         var themes = new ThemeSettingsService();
         var theme = themes.Current;
-        try { Check("another theme and font size", _ => themes.Apply(theme with { ColorScheme = theme.ColorScheme == "LiberaLight" ? "LiberaDark" : "LiberaLight", FontSize = 18 })); }
+        try { Check("another theme and font size", _ => themes.Apply(theme with { ColorScheme = theme.ColorScheme == ThemeSettingsService.Moonstone ? ThemeSettingsService.SmokyQuartz : ThemeSettingsService.Moonstone, FontSize = 18 })); }
         finally { themes.Apply(theme); }
 
         var precision = MathPrecision.Current;

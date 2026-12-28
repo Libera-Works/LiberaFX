@@ -38,6 +38,12 @@ public sealed class ThemeSettingsService
     private readonly string _legacySettingsPath = Path.Combine(
         AppDataDirectory.Root, "EffectTool", "settings.json");
 
+    /// <summary>The editor's own schemes (#599). The first is the one of who never picked another.</summary>
+    public const string SmokyQuartz = "LiberaFX - Smoky Quartz", Amethyst = "LiberaFX - Amethyst", Moonstone = "LiberaFX - Moonstone";
+    private static readonly Dictionary<string, string> BuiltInFiles = new() { [SmokyQuartz] = "SmokyQuartz", [Amethyst] = "Amethyst", [Moonstone] = "Moonstone", ["System"] = "System" };
+    // What two of them were called before, in a settings file and in a folder of an older editor.
+    private static readonly Dictionary<string, string> FormerNames = new(StringComparer.Ordinal) { ["LiberaDark"] = Amethyst, ["LiberaLight"] = Moonstone };
+
     public ThemeSettings Current { get; private set; }
     public IReadOnlyList<string> ColorSchemes { get; }
     private readonly List<string> _warnings = [];
@@ -60,10 +66,11 @@ public sealed class ThemeSettingsService
         ColorSchemes = _schemes.Keys
             .OrderBy(name => name switch
             {
-                "LiberaDark" => 0,
-                "LiberaLight" => 1,
-                "System" => 2,
-                _ => 3
+                SmokyQuartz => 0,
+                Amethyst => 1,
+                Moonstone => 2,
+                "System" => 3,
+                _ => 4
             })
             .ThenBy(name => name, StringComparer.OrdinalIgnoreCase)
             .ToArray();
@@ -91,6 +98,7 @@ public sealed class ThemeSettingsService
                 {
                     var scheme = JsonSerializer.Deserialize<SchemeFile>(File.ReadAllText(path), SerializerOptions);
                     ValidateScheme(scheme);
+                    if (FormerNames.ContainsKey(scheme!.Name!)) continue; // left by an older editor in the same folder
                     if (!_schemes.TryAdd(scheme!.Name!, scheme))
                     {
                         Trace.TraceWarning("Duplicate color scheme: {0}", path);
@@ -105,10 +113,10 @@ public sealed class ThemeSettingsService
             }
         }
 
-        foreach (var builtin in new[] { "LiberaDark", "LiberaLight", "System" })
+        foreach (var (builtin, file) in BuiltInFiles)
         {
             if (_schemes.ContainsKey(builtin)) continue;
-            using var stream = AssetLoader.Open(new Uri($"avares://LiberaFx/Assets/ColorSchemes/{builtin}.json"));
+            using var stream = AssetLoader.Open(new Uri($"avares://LiberaFx/Assets/ColorSchemes/{file}.json"));
             var fallback = JsonSerializer.Deserialize<SchemeFile>(stream, SerializerOptions);
             ValidateScheme(fallback);
             _schemes.Add(builtin, fallback!);
@@ -130,6 +138,7 @@ public sealed class ThemeSettingsService
                 ParseColor(color);
         }
 
+        foreach (var color in scheme.Controls?.All ?? []) ParseColor(color);
         foreach (var key in EditorColorKeys)
             ParseColor(scheme.EditorColors.GetValueOrDefault(key));
         foreach (var accent in Enum.GetNames<AccentPalette>().Where(name => name != nameof(AccentPalette.SchemeDefault)))
@@ -146,7 +155,14 @@ public sealed class ThemeSettingsService
             var path = File.Exists(_settingsPath) ? _settingsPath : _legacySettingsPath;
             if (File.Exists(path))
             {
-                var settings = JsonSerializer.Deserialize<ThemeSettings>(File.ReadAllText(path), SerializerOptions);
+                var saved = File.ReadAllText(path);
+                var settings = JsonSerializer.Deserialize<ThemeSettings>(saved, SerializerOptions);
+                using var file = JsonDocument.Parse(saved);
+                if (settings is not null && !file.RootElement.TryGetProperty(RevisionKey, out _))
+                {
+                    settings = Renew(settings);
+                    if (_schemes.ContainsKey(settings.ColorScheme)) TrySave(settings);
+                }
                 if (settings is not null && _schemes.ContainsKey(settings.ColorScheme) &&
                     Enum.IsDefined(settings.AccentPalette))
                 {
@@ -163,8 +179,27 @@ public sealed class ThemeSettingsService
         {
             Trace.TraceWarning("Could not load appearance settings: {0}", ex.Message);
         }
-        var defaultScheme = _schemes.ContainsKey("LiberaDark") ? "LiberaDark" : "System";
-        return new ThemeSettings(defaultScheme, AccentPalette.SchemeDefault);
+        return new ThemeSettings(SmokyQuartz, AccentPalette.SchemeDefault);
+    }
+
+    private const string RevisionKey = "Revision";
+    private const int Revision = 2;
+    private const double FormerDefaultFontSize = 14;
+
+    /// <summary>
+    /// The settings of an editor before #599. The file is there only when somebody changed something in the appearance, so its scheme stays,
+    /// under the new name. A font size of 14 was the default, not a choice: it becomes the default of now.
+    /// </summary>
+    private static ThemeSettings Renew(ThemeSettings old) => old with
+    {
+        ColorScheme = FormerNames.GetValueOrDefault(old.ColorScheme ?? "", old.ColorScheme ?? ""),
+        FontSize = old.FontSize == FormerDefaultFontSize ? ThemeSettings.DefaultFontSize : old.FontSize
+    };
+
+    private void TrySave(ThemeSettings settings)
+    {
+        try { Save(settings); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Trace.TraceWarning("Could not renew appearance settings: {0}", ex.Message); }
     }
 
     private void Save(ThemeSettings settings)
@@ -172,7 +207,9 @@ public sealed class ThemeSettingsService
         var directory = Path.GetDirectoryName(_settingsPath)
             ?? throw new InvalidOperationException("The settings directory could not be resolved.");
         Directory.CreateDirectory(directory);
-        File.WriteAllText(_settingsPath, JsonSerializer.Serialize(settings, SerializerOptions));
+        var file = JsonSerializer.SerializeToNode(settings, SerializerOptions)!.AsObject();
+        file[RevisionKey] = Revision;
+        File.WriteAllText(_settingsPath, file.ToJsonString(SerializerOptions));
     }
 
     private void ValidateSettings(ThemeSettings settings)
@@ -213,6 +250,17 @@ public sealed class ThemeSettingsService
             : scheme.AccentColors![settings.AccentPalette.ToString()];
         if (accent is null) resources.Remove("SystemAccentColor");
         else resources["SystemAccentColor"] = ParseColor(accent);
+        // The theme writes text on a dark or light ground, a selected tab for one, in lighter and darker tones of the accent. Without these they are the blue of the system.
+        for (var step = 1; step <= 3; step++)
+        {
+            foreach (var (tone, toward) in new[] { ("Light", Colors.White), ("Dark", Colors.Black) })
+            {
+                var key = $"SystemAccentColor{tone}{step}";
+                if (accent is null) resources.Remove(key);
+                else resources[key] = Mix(ParseColor(accent), toward, step * .15);
+            }
+        }
+        ApplyControls(resources, settings.AccentPalette == AccentPalette.SchemeDefault || accent is null ? scheme.Controls : scheme.Controls?.With(ParseColor(accent), ParseColor(scheme.Palette!.Foreground)));
 
         foreach (var key in EditorColorKeys)
         {
@@ -226,10 +274,66 @@ public sealed class ThemeSettingsService
         FadedTextBrush.Color = scheme.Palette?.Foreground is { } normal ? ParseColor(normal)
             : application.ActualThemeVariant == ThemeVariant.Light ? Colors.Black : Colors.White;
         resources["EffectFadedOpacity"] = scheme.Palette is { } colors
-            ? FadedOpacity(ParseColor(colors.Region), ParseColor(colors.Surface), ParseColor(colors.Foreground), EditorBrushes["NodeNotDrawn"].Color) : LeastFade;
+            ? FadedOpacity(ParseColor(scheme.Controls?.GraphCanvas ?? colors.Region), ParseColor(colors.Surface), ParseColor(colors.Foreground), EditorBrushes["NodeNotDrawn"].Color) : LeastFade;
         ApplyFonts(resources, settings);
         EditorColorsChanged?.Invoke(this, EventArgs.Empty);
     }
+
+    private static Color Mix(Color from, Color to, double part)
+    {
+        byte Part(byte a, byte b) => (byte)Math.Round(a + (b - a) * part);
+        return Color.FromRgb(Part(from.R, to.R), Part(from.G, to.G), Part(from.B, to.B));
+    }
+
+    // The colours of the inputs, the buttons, the graph's ground and the line between two rows. A scheme without them has the theme's.
+    private static void ApplyControls(Avalonia.Controls.IResourceDictionary resources, Controls? controls)
+    {
+        void Set(string? color, params string[] keys)
+        {
+            foreach (var key in keys)
+            {
+                if (color is null) resources.Remove(key);
+                else resources[key] = new SolidColorBrush(ParseColor(color));
+            }
+        }
+        Set(controls?.InputFill, "TextControlBackground", "TextControlBackgroundPointerOver", "TextControlBackgroundFocused", "ComboBoxBackground", "ComboBoxBackgroundPointerOver",
+            "CheckBoxCheckBackgroundFillUnchecked", "CheckBoxCheckBackgroundFillUncheckedPointerOver");
+        Set(controls?.InputBorder, "TextControlBorderBrush", "ComboBoxBorderBrush", "CheckBoxCheckBackgroundStrokeUnchecked");
+        Set(controls?.InputBorderHover, "TextControlBorderBrushPointerOver", "ComboBoxBorderBrushPointerOver", "CheckBoxCheckBackgroundStrokeUncheckedPointerOver");
+        Set(controls?.ButtonFill, "ButtonBackground", "RepeatButtonBackground", "ToggleButtonBackground");
+        Set(controls?.GraphCanvas, "EditorGraphCanvasBrush");
+        Set(controls?.RowLine, "EditorRowLineBrush");
+        Set(controls?.InputHint, "TextControlPlaceholderForeground", "TextControlPlaceholderForegroundPointerOver", "TextControlPlaceholderForegroundFocused");
+        if (controls?.InputHint is null) resources.Remove("EditorInputHintOpacity"); else resources["EditorInputHintOpacity"] = 1d;
+        // What is active, on or selected. The lighter tone is the one under the pointer, the darker one the pressed one.
+        void Tones(string? color, string[] keys, string[] over, string[] pressed)
+        {
+            Set(color, keys);
+            Set(color is null ? null : Mix(ParseColor(color), Colors.White, .12).ToString(), over);
+            Set(color is null ? null : Mix(ParseColor(color), Colors.Black, .15).ToString(), pressed);
+        }
+        Tones(controls?.CheckedFill,
+            ["ToggleButtonBackgroundChecked", "CheckBoxCheckBackgroundFillChecked", "CheckBoxCheckBackgroundFillIndeterminate", "RadioButtonOuterEllipseCheckedFill", "ToggleSwitchFillOn"],
+            ["ToggleButtonBackgroundCheckedPointerOver", "CheckBoxCheckBackgroundFillCheckedPointerOver", "CheckBoxCheckBackgroundFillIndeterminatePointerOver", "RadioButtonOuterEllipseCheckedFillPointerOver", "ToggleSwitchFillOnPointerOver"],
+            ["ToggleButtonBackgroundCheckedPressed", "CheckBoxCheckBackgroundFillCheckedPressed", "CheckBoxCheckBackgroundFillIndeterminatePressed", "RadioButtonOuterEllipseCheckedFillPressed", "ToggleSwitchFillOnPressed"]);
+        // The fill alone is near the grey around it: the line says that a button is on.
+        Set(controls?.CheckedBorder, "ToggleButtonBorderBrushChecked", "ToggleButtonBorderBrushCheckedPointerOver", "ToggleButtonBorderBrushCheckedPressed", "RadioButtonOuterEllipseCheckedStroke", "ToggleSwitchStrokeOn");
+        Tones(controls?.SelectedRow,
+            ["SystemControlHighlightListAccentLowBrush", "ComboBoxItemBackgroundSelected", "TreeViewItemBackgroundSelected"],
+            ["SystemControlHighlightListAccentMediumBrush", "ComboBoxItemBackgroundSelectedPointerOver", "TreeViewItemBackgroundSelectedPointerOver"],
+            ["SystemControlHighlightListAccentHighBrush", "ComboBoxItemBackgroundSelectedPressed", "TreeViewItemBackgroundSelectedPressed"]);
+        Set(controls?.TitleText, "EditorToolTitleForegroundBrush");
+        Set(controls?.ActiveTitleText, "DockApplicationAccentForegroundBrush");
+        if (controls is { ActiveTitle: { } title, ActiveTitleLine: { } line }) resources["DockSurfaceHeaderActiveBrush"] = Lined(ParseColor(title), ParseColor(line));
+        else resources.Remove("DockSurfaceHeaderActiveBrush");
+    }
+
+    // A ground with a line of 2 px at its top: no part of a view for it, and nothing moves.
+    private static LinearGradientBrush Lined(Color ground, Color line) => new()
+    {
+        StartPoint = new(0, 0, Avalonia.RelativeUnit.Absolute), EndPoint = new(0, 2, Avalonia.RelativeUnit.Absolute),
+        GradientStops = { new(line, 0), new(line, 1), new(ground, 1) }
+    };
 
     internal static Color TextOn(Color background, Color? own) => own is { } color && Contrast(color, background) >= 4.5 ? color
         : Contrast(Colors.White, background) >= Contrast(Colors.Black, background) ? Colors.White : Colors.Black;
@@ -308,8 +412,47 @@ public sealed class ThemeSettingsService
         public string? Name { get; set; }
         public string? Variant { get; set; }
         public Palette? Palette { get; set; }
+        public Controls? Controls { get; set; }
         public Dictionary<string, string>? EditorColors { get; set; }
         public Dictionary<string, string>? AccentColors { get; set; }
+    }
+
+    private sealed class Controls
+    {
+        public string? InputFill { get; set; }
+        public string? InputBorder { get; set; }
+        public string? InputBorderHover { get; set; }
+        public string? ButtonFill { get; set; }
+        public string? GraphCanvas { get; set; }
+        public string? RowLine { get; set; }
+        public string? InputHint { get; set; }
+        public string? ActiveTitle { get; set; }
+        public string? ActiveTitleLine { get; set; }
+        public string? ActiveTitleText { get; set; }
+        public string? TitleText { get; set; }
+        public string? CheckedFill { get; set; }
+        public string? CheckedBorder { get; set; }
+        public string? SelectedRow { get; set; }
+
+        /// <summary>The same with another accent: what is active, on or selected has its colour, as dark as in the scheme or darker, so that the text on it can be read.</summary>
+        public Controls With(Color accent, Color text)
+        {
+            string? Darker(string? own, double part)
+            {
+                if (own is null) return null;
+                var color = Mix(accent, Colors.Black, part);
+                while (Contrast(text, color) < 4.5 && part < .9) color = Mix(accent, Colors.Black, part += .04);
+                return color.ToString();
+            }
+            var other = (Controls)MemberwiseClone();
+            other.ActiveTitleLine = ActiveTitleLine is null ? null : accent.ToString();
+            other.CheckedBorder = CheckedBorder is null ? null : accent.ToString();
+            other.CheckedFill = Darker(CheckedFill, .32);
+            other.SelectedRow = Darker(SelectedRow, .44);
+            return other;
+        }
+
+        [JsonIgnore] public IEnumerable<string> All => new[] { InputFill, InputBorder, InputBorderHover, ButtonFill, GraphCanvas, RowLine, InputHint, ActiveTitle, ActiveTitleLine, ActiveTitleText, TitleText, CheckedFill, CheckedBorder, SelectedRow }.OfType<string>();
     }
 
     private sealed class Palette

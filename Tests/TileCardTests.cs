@@ -355,7 +355,7 @@ internal static class TileCardTests
             bitmap.Save(Path.Combine(directory, name + ".png"), PngBitmapEncoderOptions.Default);
         }
         var appearance = new ThemeSettingsService();
-        appearance.Apply(appearance.Current with { ColorScheme = "LiberaDark" });
+        appearance.Apply(appearance.Current with { ColorScheme = ThemeSettingsService.SmokyQuartz });
         var text = LocalizationService.Shared;
         var (language, nodeLanguage) = (text.SelectedLanguage, text.SelectedNodeLanguage);
         try

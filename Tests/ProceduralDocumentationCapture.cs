@@ -16,7 +16,7 @@ using LiberaFx.Views.Windows;
 /// <summary>
 /// Pages screenshots of the Procedural Model Flow workspace (docs/site/images/editor/procedural-model-flow-*.png), of one
 /// Procedural Material as Stack and as Nodes (procedural-material-stack-*.png, procedural-material-nodes-*.png) and of a
-/// model with branches (procedural-model-nodes-*.png), in English and Japanese, LiberaDark. Run with an isolated
+/// model with branches (procedural-model-nodes-*.png), in English and Japanese, in the default scheme. Run with an isolated
 /// LIBERAFX_DATA_ROOT.
 /// </summary>
 internal static class ProceduralDocumentationCapture
@@ -27,7 +27,7 @@ internal static class ProceduralDocumentationCapture
             throw new ArgumentException("Supply an absolute, new documentation capture directory.");
         Directory.CreateDirectory(directory);
         var appearance = new ThemeSettingsService();
-        appearance.Apply(appearance.Current with { ColorScheme = "LiberaDark" });
+        appearance.Apply(appearance.Current with { ColorScheme = ThemeSettingsService.SmokyQuartz });
         var text = LocalizationService.Shared;
         var originalLanguage = text.SelectedLanguage;
         var originalNodeLanguage = text.SelectedNodeLanguage;
@@ -81,7 +81,7 @@ internal static class ProceduralDocumentationCapture
     // #114: a soft glow with noise in it. Its Invert, Multiply and Saturate are one Calculation button in the stack.
     private static void CaptureMaterial(string directory, string language)
     {
-        var main = new MainViewModel { SelectedColorScheme = "LiberaDark" };
+        var main = new MainViewModel { SelectedColorScheme = ThemeSettingsService.SmokyQuartz };
         var window = new MainWindow { Width = 1500, Height = 1310, DataContext = main, ShowActivated = false };
         window.Show();
         try

@@ -25,7 +25,7 @@ internal static class GpuDocumentationCapture
             throw new ArgumentException("Supply an absolute, new documentation capture directory.");
         Directory.CreateDirectory(directory);
         var appearance = new ThemeSettingsService();
-        appearance.Apply(appearance.Current with { ColorScheme = "LiberaDark" });
+        appearance.Apply(appearance.Current with { ColorScheme = ThemeSettingsService.SmokyQuartz });
         var text = LocalizationService.Shared;
         var originalLanguage = text.SelectedLanguage;
         var originalNodeLanguage = text.SelectedNodeLanguage;

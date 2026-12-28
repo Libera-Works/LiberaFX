@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "name": "LiberaDark",
+  "name": "LiberaFX - Amethyst",
   "variant": "Dark",
   "palette": {
     "region": "#151821",
@@ -9,6 +9,14 @@
     "mutedForeground": "#9FA6BE",
     "border": "#2F3547",
     "accent": "#8A7CFF"
+  },
+  "controls": {
+    "inputFill": "#0D0F15",
+    "inputBorder": "#6B7390",
+    "inputBorderHover": "#8790AE",
+    "buttonFill": "#2A3042",
+    "graphCanvas": "#151821",
+    "rowLine": "#0D0F15"
   },
   "editorColors": {
     "GraphMinorGrid": "#1B1F2B",

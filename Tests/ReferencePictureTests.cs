@@ -349,7 +349,7 @@ internal static partial class ReferencePictureTests
             if (output is null) return;
             Directory.CreateDirectory(output);
             var (before, language, nodeLanguage) = (theme.Current, LocalizationService.Shared.SelectedLanguage, LocalizationService.Shared.SelectedNodeLanguage);
-            foreach (var scheme in new[] { "LiberaDark", "LiberaLight" })
+            foreach (var scheme in new[] { ThemeSettingsService.SmokyQuartz, ThemeSettingsService.Moonstone })
                 foreach (var id in new[] { "en", "ja" })
                 {
                     theme.Apply(before with { ColorScheme = scheme });

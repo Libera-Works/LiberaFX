@@ -46,11 +46,11 @@ internal static class PictureNodeControlTests
             if (captureDirectory is not null)
             {
                 var appearance = new ThemeSettingsService();
-                foreach (var (language, scheme) in new[] { ("en", "LiberaDark"), ("ja", "LiberaDark"), ("en", "LiberaLight") })
+                foreach (var (language, scheme) in new[] { ("en", ThemeSettingsService.SmokyQuartz), ("ja", ThemeSettingsService.SmokyQuartz), ("en", ThemeSettingsService.Moonstone) })
                 {
                     appearance.Apply(appearance.Current with { ColorScheme = scheme });
                     text.SelectedLanguage = text.Languages.Single(item => item.Id == language);
-                    Capture(captureDirectory, scheme == "LiberaLight" ? language + "-light" : language);
+                    Capture(captureDirectory, scheme == ThemeSettingsService.Moonstone ? language + "-light" : language);
                 }
             }
         }

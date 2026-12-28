@@ -17,12 +17,15 @@
             <x:Double x:Key="EditorCaptionFontSize">11</x:Double>
             <x:Double x:Key="EditorSmallFontSize">10</x:Double>
             <x:Double x:Key="EditorTinyFontSize">10</x:Double>
+            <!-- The hint in an empty input: a scheme with a colour for it has it whole. -->
+            <x:Double x:Key="EditorInputHintOpacity">0.5</x:Double>
             <x:Double x:Key="EditorCommentFontSize">13</x:Double>
             <!-- An entry of a menu, with the padding of a list row. -->
             <Thickness x:Key="MenuFlyoutItemThemePadding">8,4</Thickness>
             <Thickness x:Key="MenuFlyoutItemThemePaddingNarrow">8,4</Thickness>
             <!-- The scheme may give these two, the ground of the graph and the line between two rows, itself. -->
             <SolidColorBrush x:Key="EditorGraphCanvasBrush" Color="{DynamicResource SystemRegionColor}" />
+            <SolidColorBrush x:Key="EditorToolTitleForegroundBrush" Color="{DynamicResource SystemBaseHighColor}" />
             <SolidColorBrush x:Key="EditorRowLineBrush" Color="{DynamicResource SystemBaseMediumLowColor}" Opacity="0.35" />
             <SolidColorBrush x:Key="EditorChromeDividerBrush"
                              Color="{DynamicResource SystemBaseMediumLowColor}" Opacity="0.55" />
@@ -262,6 +265,17 @@
         <Setter Property="Padding" Value="5,0" />
     </Style>
 
+    <!-- With :empty, because the template of the theme goes before a style without a state. -->
+    <Style Selector="TextBox:empty /template/ TextBlock#PART_Placeholder">
+        <Setter Property="Opacity" Value="{DynamicResource EditorInputHintOpacity}" />
+    </Style>
+    <!-- The title bar of a tool window that is not active. -->
+    <Style Selector="dock|ToolChromeControl:not(:active) /template/ TextBlock#PART_Title">
+        <Setter Property="Foreground" Value="{DynamicResource EditorToolTitleForegroundBrush}" />
+    </Style>
+    <Style Selector="dock|ToolChromeControl:not(:active) /template/ Path">
+        <Setter Property="Fill" Value="{DynamicResource EditorToolTitleForegroundBrush}" />
+    </Style>
     <Style Selector="Border.dock-compass-item">
         <Setter Property="Width" Value="44" />
         <Setter Property="Height" Value="44" />

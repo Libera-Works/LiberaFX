@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "name": "LiberaLight",
+  "name": "LiberaFX - Moonstone",
   "variant": "Light",
   "palette": {
     "region": "#F4F5F8",
@@ -9,6 +9,14 @@
     "mutedForeground": "#5A6275",
     "border": "#C8CEDB",
     "accent": "#6254E8"
+  },
+  "controls": {
+    "inputFill": "#FFFFFF",
+    "inputBorder": "#7D8598",
+    "inputBorderHover": "#5F677A",
+    "buttonFill": "#DCE0EA",
+    "graphCanvas": "#F4F5F8",
+    "rowLine": "#DADEE8"
   },
   "editorColors": {
     "GraphMinorGrid": "#EAECEF",

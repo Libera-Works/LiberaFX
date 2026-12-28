@@ -30,6 +30,9 @@
                              Color="{DynamicResource SystemAccentColor}" Opacity="0.26" />
             <SolidColorBrush x:Key="DockApplicationAccentBrushHigh"
                              Color="{DynamicResource SystemAccentColor}" Opacity="0.38" />
+            <!-- The text of the selected tab: the docking theme has a fixed blue there. -->
+            <SolidColorBrush x:Key="DockTabSelectedForegroundBrush"
+                             Color="{DynamicResource SystemAccentColor}" />
             <SolidColorBrush x:Key="DockApplicationAccentBrushIndicator"
                              Color="{DynamicResource SystemAccentColor}" />
         </ResourceDictionary>

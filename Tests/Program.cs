@@ -1720,6 +1720,14 @@ internal static class Program
             ParameterRowTests.Run();
             return;
         }
+        if (args is ["--color-schemes"])
+        {
+            if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT")))
+                throw new ArgumentException("Set isolated LIBERAFX_DATA_ROOT for the color scheme regression.");
+            AppBuilder.Configure<App>().UsePlatformDetect().SetupWithoutStarting();
+            ColorSchemeTests.Run();
+            return;
+        }
         if (args is ["--input-height"])
         {
             if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT")))

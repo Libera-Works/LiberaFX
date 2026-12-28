@@ -179,7 +179,7 @@
                     </ContextMenu>
                 </Grid.ContextMenu>
                 <Border x:Name="GraphBackground"
-                        Background="{DynamicResource EffectWindowBackgroundBrush}"
+                        Background="{DynamicResource EditorGraphCanvasBrush}"
                         PointerPressed="OnBackgroundPointerPressed"
                         PointerMoved="OnBackgroundPointerMoved"
                         PointerReleased="OnBackgroundPointerReleased"

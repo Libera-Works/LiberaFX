@@ -301,7 +301,7 @@ internal static class NoiseCardTests
             File.WriteAllBytes(Path.Combine(directory, $"preset-{id}.png"), ProceduralPictureFile.ToPng(ProceduralPictureFile.Tile(NoiseKindPictures.Render(
                 NoisePresets.Apply(new ProceduralRecipe { Operations = [Noise(2)], OutputRegister = 1 }, 0, id), 192))));
         var appearance = new ThemeSettingsService();
-        appearance.Apply(appearance.Current with { ColorScheme = "LiberaDark" });
+        appearance.Apply(appearance.Current with { ColorScheme = ThemeSettingsService.SmokyQuartz });
         var text = LocalizationService.Shared;
         var (language, nodeLanguage) = (text.SelectedLanguage, text.SelectedNodeLanguage);
         try

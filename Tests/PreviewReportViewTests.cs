@@ -19,7 +19,7 @@ internal static class PreviewReportViewTests
     public static void Run(string? pictures)
     {
         _ = new ThemeSettingsService();
-        var main = new MainViewModel { SelectedColorScheme = "LiberaDark" };
+        var main = new MainViewModel { SelectedColorScheme = ThemeSettingsService.SmokyQuartz };
         var window = new MainWindow { Width = 1440, Height = 900, DataContext = main, ShowActivated = false };
         window.Show();
         try

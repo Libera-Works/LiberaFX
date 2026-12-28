@@ -18,7 +18,7 @@ using LiberaFx.Views.Windows;
 /// <summary>
 /// Editor screenshots for the documentation site (docs/site/images/editor): the main window with a new
 /// document and with the Fireworks sample, the docked tools, the work panes, startup and every Settings
-/// page, in English and Japanese, LiberaDark. Run with an isolated LIBERAFX_DATA_ROOT; nothing else is read.
+/// page, in English and Japanese, in the default scheme. Run with an isolated LIBERAFX_DATA_ROOT; nothing else is read.
 /// </summary>
 internal static class EditorDocumentationCapture
 {
@@ -35,7 +35,7 @@ internal static class EditorDocumentationCapture
         var originalNodeLanguage = text.SelectedNodeLanguage;
         var main = new MainViewModel();
         using var crashDrafts = new CrashDraftStore();
-        main.SelectedColorScheme = "LiberaDark";
+        main.SelectedColorScheme = ThemeSettingsService.SmokyQuartz;
         // High enough that the Field cards of a new document are whole.
         var window = new MainWindow { Width = 1440, Height = 960, DataContext = main };
         window.Show();

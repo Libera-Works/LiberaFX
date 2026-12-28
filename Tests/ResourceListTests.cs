@@ -33,7 +33,7 @@ public static class ResourceListTests
     public static void Run(string? pictures = null)
     {
         if (pictures is not null) Directory.CreateDirectory(pictures);
-        new MainViewModel().SelectedColorScheme = "LiberaDark";
+        new MainViewModel().SelectedColorScheme = ThemeSettingsService.SmokyQuartz;
         VerifySizeAndSetting();
         VerifyMoreRowsThanCache();
         var colours = Enumerable.Range(0, 24).Select(index => Picture(index)).ToArray();
