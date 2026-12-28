@@ -9,6 +9,7 @@
 #include "LiberaProceduralGpu.h"
 #include "LiberaProceduralScope.h"
 #include "Render/LiberaRenderTargets.h"
+#include "liberafx/engine/Gpu/LbInstanceLayout.generated.h"
 
 namespace
 {
@@ -66,9 +67,9 @@ void FLiberaSpawnableRenderState::FImpl::SubmitCpuSpriteTarget(FInstance& instan
     }
     auto sprites = FLiberaRenderTargetSprites{};
     sprites.Origin = origin;
-    sprites.CustomStride = 5;
-    sprites.Instances.Reserve(count * 4);
-    sprites.Custom.Reserve(count * 5);
+    sprites.CustomStride = liberafx::gpu::kLbSpriteChannelsRowCount + 1; // and the index of the material
+    sprites.Instances.Reserve(count * liberafx::gpu::kLbInstanceRowCount);
+    sprites.Custom.Reserve(count * sprites.CustomStride);
     for (auto index = 0; index < count; ++index)
     {
         // Host affine rows of the unit quad (row-vector FMatrix: rows are the axes, the fourth the centre).
@@ -79,7 +80,7 @@ void FLiberaSpawnableRenderState::FImpl::SubmitCpuSpriteTarget(FInstance& instan
         const auto& color = batch.Colors[index];
         sprites.Instances.Emplace(color.R, color.G, color.B, color.A);
         const auto* channels = batch.SpriteChannels.GetData() + index * SpriteChannelStride;
-        for (auto texel = 0; texel < 4; ++texel)
+        for (auto texel = 0; texel < int32(liberafx::gpu::kLbSpriteChannelsRowCount); ++texel)
             sprites.Custom.Emplace(channels[texel * 4], channels[texel * 4 + 1], channels[texel * 4 + 2], channels[texel * 4 + 3]);
         sprites.Custom.Emplace(channels[16], 0.0f, 0.0f, 0.0f);
     }

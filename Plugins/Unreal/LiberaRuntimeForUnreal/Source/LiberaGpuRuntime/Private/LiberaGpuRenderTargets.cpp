@@ -19,6 +19,7 @@
 #include "ShaderParameterStruct.h"
 #include "SystemTextures.h"
 #include "TextureResource.h"
+#include "liberafx/engine/Gpu/LbInstanceLayout.generated.h"
 
 BEGIN_SHADER_PARAMETER_STRUCT(FLiberaRenderTargetSpriteParameters, )
     // Generated from Core/Shared/Shaders/RenderTargetSprite (render-target-sprite).
@@ -124,7 +125,7 @@ FRDGTextureRef AddLiberaRenderTargetSlotPasses(FRDGBuilder& Graph, const FSceneV
     struct FDraw
     {
         FRDGBufferRef Instances = nullptr, Custom = nullptr;
-        uint32 Count = 0, CustomStride = 4, Capacity = 0;
+        uint32 Count = 0, CustomStride = liberafx::gpu::kLbSpriteChannelsRowCount, Capacity = 0;
         FVector Origin = FVector::ZeroVector;
         const FLiberaRenderTargetSprites* Sprites = nullptr;
         const FLiberaRenderTargetMeshes* Meshes = nullptr;

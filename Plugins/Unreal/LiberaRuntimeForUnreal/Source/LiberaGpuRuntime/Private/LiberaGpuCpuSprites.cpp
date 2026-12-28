@@ -8,6 +8,7 @@
 #include "RenderGraphUtils.h"
 #include "RHIGPUReadback.h"
 #include "liberafx/engine/Renderer/LbCpuSpriteGpu.h"
+#include "liberafx/engine/Gpu/LbInstanceLayout.generated.h"
 #include "liberafx/engine/Gpu/LbGpuPayload.h"
 
 #include <atomic>
@@ -328,7 +329,7 @@ FLiberaRenderTargetGpuSource FLiberaGpuCpuSprites::RenderTargetSource(
         output.Instances = instances;
         output.Custom = channels;
         output.Count = uint32(count);
-        output.CustomStride = 4;
+        output.CustomStride = liberafx::gpu::kLbSpriteChannelsRowCount;
         output.Capacity = uint32(frame->Count); // part-major: instance i draws particle i % Count
         output.Origin = frame->HostOrigin;
         return true;

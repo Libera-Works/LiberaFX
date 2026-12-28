@@ -8,6 +8,7 @@
 #include "/Engine/Private/Common.ush"
 #include "/Engine/Private/ComputeShaderUtils.ush"
 #include "/Engine/Private/GPUScene/GPUSceneWriter.ush"
+#include "/LiberaGpu/Private/LiberaInstanceLayout.generated.ush"
 
 uint LiberaPrimitiveId;
 uint LiberaInstanceCount;
@@ -79,10 +80,10 @@ void WriteInstances(const uint3 GroupId : SV_GroupID, const uint GroupIndex : SV
     }
     const FPrimitiveSceneData PrimitiveData = GetPrimitiveData(LiberaPrimitiveId);
     const uint InstanceId = PrimitiveData.InstanceSceneDataOffset + LocalInstanceId;
-    const float4 Row0 = LiberaInstances[LocalInstanceId * 4u];
-    const float4 Row1 = LiberaInstances[LocalInstanceId * 4u + 1u];
-    const float4 Row2 = LiberaInstances[LocalInstanceId * 4u + 2u];
-    const float4 Color = LiberaInstances[LocalInstanceId * 4u + 3u];
+    const float4 Row0 = LiberaInstances[LocalInstanceId * LiberaInstance_ROWS + LiberaInstance_Transform0];
+    const float4 Row1 = LiberaInstances[LocalInstanceId * LiberaInstance_ROWS + LiberaInstance_Transform1];
+    const float4 Row2 = LiberaInstances[LocalInstanceId * LiberaInstance_ROWS + LiberaInstance_Transform2];
+    const float4 Color = LiberaInstances[LocalInstanceId * LiberaInstance_ROWS + LiberaInstance_Color];
     // All-zero rows: a dead or invalid particle slot.
     if (all(Row0.xyz == 0) && all(Row1.xyz == 0) && all(Row2.xyz == 0))
     {

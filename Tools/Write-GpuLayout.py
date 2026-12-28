@@ -29,7 +29,8 @@ NATIVE_TESTS = "Core/tests/Gpu/GpuLayoutShader.generated.h"
 INSTANCE_CPP = "Core/include/liberafx/engine/Gpu/LbInstanceLayout.generated.h"
 INSTANCE_LSL = "Core/Shared/Shaders/GpuShared/InstanceLayout.generated.lsl"
 INSTANCE_UNITY = "Plugins/Unity/Runtime/LiberaInstanceLayout.generated.hlsl"
-TARGETS = [CPP, LSL, CSHARP, UNITY, UNITY_SHADER, UNREAL_SHADER, GODOT_SHADER, GODOT_TESTS, NATIVE_TESTS, INSTANCE_CPP, INSTANCE_LSL, INSTANCE_UNITY]
+INSTANCE_UNREAL = "Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaInstanceLayout.generated.ush"
+TARGETS = [CPP, LSL, CSHARP, UNITY, UNITY_SHADER, UNREAL_SHADER, GODOT_SHADER, GODOT_TESTS, NATIVE_TESTS, INSTANCE_CPP, INSTANCE_LSL, INSTANCE_UNITY, INSTANCE_UNREAL]
 BANNER = "Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT."
 
 ROW_LANES = 4
@@ -574,6 +575,7 @@ def outputs() -> dict[str, str]:
         INSTANCE_CPP: render_instance_cpp(),
         INSTANCE_LSL: render_instance_lsl(),
         INSTANCE_UNITY: render_instance_hlsl(),
+        INSTANCE_UNREAL: render_instance_hlsl(),
     }
 
 

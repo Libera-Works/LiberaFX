@@ -17,6 +17,7 @@
 #include "RenderGraphBlackboard.h"
 #include "SceneInterface.h"
 #include "Templates/RefCounting.h"
+#include "liberafx/engine/Gpu/LbInstanceLayout.generated.h"
 #include "liberafx/engine/Host/LbKeptLists.h"
 
 #include <atomic>
@@ -149,7 +150,7 @@ void AddLiberaGpuInstanceSceneWrite(FRDGBuilder& graph, const FGPUSceneWriteDele
     write->LiberaPayloadDataFlags = params.PackedInstanceSceneDataFlags;
     write->LiberaInstances = graph.CreateSRV(instances);
     write->LiberaExtra = graph.CreateSRV(extra ? extra : instances);
-    write->LiberaExtraVectors = extra ? 4u : 0u;
+    write->LiberaExtraVectors = extra ? liberafx::gpu::kLbSpriteChannelsRowCount : 0u;
     const auto hasWords = words.Vectors > 0 && words.Slots && words.Particles;
     const auto noSlots = [&graph]
     {
@@ -410,7 +411,7 @@ FLiberaGpuBuiltInstances BuildLiberaGpuInstances(FRDGBuilder& graph, const FLibe
     built.State = state;
     built.Step = step;
     built.Count = count * parts;
-    built.Instances = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, uint32(built.Count) * 4u),
+    built.Instances = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(liberafx::gpu::kLbDrawnRowBytes, uint32(built.Count) * liberafx::gpu::kLbInstanceRowCount),
         sprite ? TEXT("LiberaGpu.SpriteInstances") : TEXT("LiberaGpu.ModelInstances"));
     FVector4f rows[6];
     LiberaGpuInstanceRows(render, sprite, rows);
@@ -577,7 +578,7 @@ FLiberaRenderTargetGpuSource ULiberaGpuEffectRuntime::GetRenderTargetSpriteSourc
             for (auto* buffer : {instances, output.Custom}) stages->AddResult(buffer);
         output.Instances = instances;
         output.Count = uint32(count * parts);
-        output.CustomStride = 4;
+        output.CustomStride = liberafx::gpu::kLbSpriteChannelsRowCount;
         output.Capacity = uint32(count);
         output.Origin = state->HostOrigin;
         return true;
