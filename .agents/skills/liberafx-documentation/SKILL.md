@@ -7,7 +7,7 @@ description: Write or review LIBERA FX user documentation, versioned GitHub Page
 
 ## Choose the destination
 
-- Keep the root README a short English landing page: logo, one-line message, a real LiberaDark editor screenshot with the graph prominent, and essential links. Put product explanations and operating instructions on the documentation site.
+- Keep the root README a short English landing page: logo, one-line message, a real editor screenshot in the default colour scheme with the graph prominent, and essential links. Put product explanations and operating instructions on the documentation site.
 - Draft documentation in `docs/`. Start with `docs/README.md` and the relevant topic. Keep the existing language of the target document unless the user requests a translation.
 - For a tutorial, lead with what the reader will make, then list prerequisites, exact steps using the visible UI labels, and what success looks like. Use a bundled sample rather than requiring users to edit a working project.
 - Organize public navigation as: start, then the seven domains in this order: **Particle, Attribute, Field, Topology, Constraint, Procedural, Renderer**; then coming from another tool, create, integrate, reference, help. The first page shows the domains as one card each ("Domains", directly after Getting Started) with small links to their pages (`doc-card-links`), in the same order as the navigation. Fluid belongs to Field; the page of Renderer is `draw.md` (#468, user, 2026-12-24).
@@ -58,7 +58,7 @@ cannot finish, explicitly report it as pending.
 
 ## Capture real screens
 
-- Follow `docs/documentation-capture.md`. Use an existing editor build unless the user has authorized a build, and use an isolated absolute `LIBERAFX_DATA_ROOT`. Use LiberaDark, record the language, and frame the graph so it is readable at page width.
+- Follow `docs/documentation-capture.md`. Use an existing editor build unless the user has authorized a build, and use an isolated absolute `LIBERAFX_DATA_ROOT`. Use the default colour scheme (LiberaFX - Smoky Quartz), record the language, and frame the graph so it is readable at page width.
 - Regenerate the editor screenshots headlessly with `python Tools/Update-DocumentationScreenshots.py` (or with the test binary directly into a scratch folder, run from the repository root with a fresh, empty `LIBERAFX_DATA_ROOT`; a reused data root keeps an earlier theme):
   - `--editor-documentation <newdir>`: new document root cards, the CpuFountain workspace and Effect Graph, the overview screens of samples (root cards and Draw Stack of ReferenceExplosion, Local Field screen of FieldParentExplosion, Target cards of DistortionShockwave), the docked tools, the work panes, startup, search, crash reports and every Settings page, as `<name>-en.png` and `<name>-ja.png`.
   - `--cpu-particle-documentation`, `--gpu-documentation`, `--ribbon-documentation`, `--point-set-documentation`, `--fluid-2d-documentation`, `--procedural-documentation <newdir>`: the feature pages' graph shots (or `--all-documentation <newdir>` for all eight suites); `--noise-documentation`: the pictures of `noises.md`.
