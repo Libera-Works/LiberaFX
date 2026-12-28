@@ -3,6 +3,10 @@ using UnityEngine.Rendering;
 using UnityEngine.Rendering.RenderGraphModule;
 using UnityEngine.Rendering.Universal;
 
+// Nothing in a game names this assembly, unless a renderer has the feature of LiberaFxPostProcessFeature: its passes register themselves
+// (RuntimeInitializeOnLoadMethod). Without this line Unity's linker leaves such an assembly out of a built game.
+[assembly: UnityEngine.Scripting.AlwaysLinkAssembly]
+
 namespace LiberaFx.Unity.Universal
 {
     // #284: URP multiplies a camera's finished light by the Post Exposure of its Color Adjustments. Materials that take the
