@@ -25,7 +25,7 @@ internal sealed partial class PlaybackStage : IDisposable
     private readonly Dictionary<ulong, Component> _effects = []; // of an object that is gone the event has only the ID
     private readonly List<string> _events = [];
     private int _frame;
-    private bool _telling, _handled;
+    private bool _handled;
 
     private PlaybackStage(PlaybackTableTests.Case item)
     {
@@ -135,7 +135,6 @@ internal sealed partial class PlaybackStage : IDisposable
         Check(libera_stage_advance(_stage));
         for (var index = 0u; index < count; ++index) Check(items[index].Result);
         // Here an engine sets up what it draws.
-        _telling = true;
         while (true)
         {
             var item = new PlayerEvent { Size = 560 };
@@ -143,7 +142,6 @@ internal sealed partial class PlaybackStage : IDisposable
             if (has == 0) break;
             Tell(item);
         }
-        _telling = false;
         Check(libera_stage_end_frame(_stage));
         foreach (var component in _components)
             if (component is { Deleted: true, Player: not 0 })
