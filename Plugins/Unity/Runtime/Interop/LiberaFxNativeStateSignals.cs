@@ -35,13 +35,6 @@ namespace LiberaFx.Unity
         SwitchedOff = 5
     }
 
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal struct NativeStateSignal
-    {
-        internal uint structSize, type, reason, reserved;
-        internal ulong effectId, instanceNumber;
-    }
-
     // liberafx/StateSignals.h
     internal static class NativeStateSignals
     {
@@ -57,20 +50,6 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_state_signals_set_heard(ulong signals, uint heard);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_state_signals_collect(ulong signals);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_state_signals_next_state(ulong signals, ref NativeStateSignal signal, out uint has);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_state_signals_next_gone(ulong signals, ref NativeStateSignal signal, out uint has);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_state_signals_find(ulong signals, ulong effectId, out ulong host);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_effect_id(ulong host, out ulong id);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_spawnable_host_set_state_signals(ulong host, ulong signals);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_spawnable_host_set_owner_state(ulong host, uint ownerHidden, uint paused);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_spawnable_host_end_play(ulong host, uint reason);
     }
 }

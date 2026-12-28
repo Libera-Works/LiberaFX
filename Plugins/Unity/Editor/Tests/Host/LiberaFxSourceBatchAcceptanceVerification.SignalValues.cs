@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using UnityEditor;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -29,13 +28,7 @@ namespace LiberaFx.Unity.Editor
         }
 
         // One frame of the component in Edit Mode, 1/60 s after the one before.
-        private static void NextFrame(LiberaFxEffect component)
-        {
-            var type = typeof(LiberaFxEffect);
-            var elapsed = type.GetField("realElapsed", BindingFlags.Instance | BindingFlags.NonPublic);
-            elapsed.SetValue(component, (double)elapsed.GetValue(component) + 1d / 60);
-            type.GetMethod("LateUpdate", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(component, null);
-        }
+        private static void NextFrame(LiberaFxEffect component) => component.StepAlone(1d / 60);
 
         private static int Occurrences(string text, string part) => (text.Length - text.Replace(part, "").Length) / part.Length;
 
@@ -100,6 +93,7 @@ namespace LiberaFx.Unity.Editor
                 Require(component.SendSignal("hit", new Vector3(1, 2, 3)) == NativeResult.Ok &&
                     component.SendSignal("hit", new Vector3(4, 5, 6)) == NativeResult.Ok,
                     "Two valued hits in one frame were rejected.");
+                NextFrame(component);
                 var spawned = hostEvents.Where(item => item.Kind == 1 && item.ContainerId.SequenceEqual(container))
                     .Select(item => item.InstanceId).ToArray();
                 Require(spawned.Length == 2, "Each valued hit must spawn one instance.");

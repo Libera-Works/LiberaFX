@@ -19,20 +19,18 @@ namespace LiberaFx.Unity
         /// the effect itself.</summary>
         public ulong InstanceNumber { get; internal set; }
 
-        internal NativeGlobalSignal Global; // of a global Signal, and
-        internal ulong FromGlobals;         // its store while the handlers of this event run
-        internal NativeInstance.NativeSpawnableHostBase Reader; // while the handlers of this event run
+        internal LiberaFxStage Stage;    // that tells it, and
+        internal ulong Delivery;         // which of its events this is: only that one can be asked
+        internal CoordinateBasis Basis;
 
         /// <summary>#290: an Output Property of the effect as it was in the step that sent this Signal, as the numbers the effect
         /// has. For a Signal from inside a Spawnable Group: of the instance that sent it. Only inside the handler, also after
-        /// Stop there; false after it, after a Restart, for the event of a property, for an unknown name and another type.</summary>
+        /// Stop or Restart there; false after it, for the event of a property, for an unknown name and another type.</summary>
         public bool TryGetProperty(string name, out double[] values)
         {
             values = null;
-            if (FromGlobals != 0)
-                return UnityInstanceSession.OnMainThread && LiberaFxGlobals.GetEventProperty(FromGlobals, Global, name, out values) == NativeResult.Ok;
-            return Reader != null && Reader.HandleOrZero != 0 && UnityInstanceSession.OnMainThread &&
-                Reader.GetEventProperty(Native, name, out values) == NativeResult.Ok;
+            return Stage != null && UnityInstanceSession.OnMainThread && Stage.Delivery == Delivery &&
+                Stage.EventProperty(name, out values) == NativeResult.Ok;
         }
 
         public bool TryGetProperty(string name, out float value)
@@ -79,7 +77,7 @@ namespace LiberaFx.Unity
         {
             world = null;
             if (!TryGetNumbers(name, width, out var values)) return false;
-            try { world = (FromGlobals != 0 ? LiberaFxGlobals.Basis : Reader.CoordinateBasis).Convert(kind, true, values); }
+            try { world = Basis.Convert(kind, true, values); }
             catch (ArgumentException) { return false; }
             return true;
         }

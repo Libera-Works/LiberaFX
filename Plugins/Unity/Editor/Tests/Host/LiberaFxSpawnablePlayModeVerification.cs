@@ -197,30 +197,11 @@ namespace LiberaFx.Unity.Editor
                 VerifyRejectedPreflight("does not exist on Material binding 'builtin:unlit-color'");
                 proof.Add("Missing Unity shader-property target rejected before native OnStart: PASS");
                 SetMaterialPropertyMappings("Color", "_Color");
-                component.Error += (error, message) => throw new InvalidOperationException("Runtime error: " + error + ": " + message);
                 Application.logMessageReceived += OnLog;
                 target.SetActive(true);
                 startUnityTime = Time.timeAsDouble;
-                Require(events.Count == 1 && events[0].Kind == 1 && events[0].Time == 0,
-                    "Automatic OnEnable did not spawn Launch at zero.");
-                VerifySignalEventForwarding();
-                VerifyVisibleRenderers();
-                proof.Add("Spawn submitted Unity meshes using borrowed shared assets: PASS");
-                Require(component.GetTemplateCount(out var templates) == NativeResult.Ok && templates == 2 &&
-                    component.GetTemplateId(0, out var templateId) == NativeResult.Ok &&
-                    component.GetTemplatePayload(templateId, SpawnableTemplatePayloadKind.RenderConfiguration,
-                        out var render) == NativeResult.Ok && render.Length > 0 &&
-                    System.Text.Encoding.UTF8.GetString(render).Contains("\"name\":\"Color\"", StringComparison.Ordinal) &&
-                    component.GetTemplatePayload(events[0].ContainerId, SpawnableTemplatePayloadKind.GpuContainers,
-                        out var gpu) == NativeResult.Ok && System.Text.Encoding.UTF8.GetString(gpu) == "[]",
-                    "The running component did not preserve the authored material parameter name or expose payloads.");
-                proof.Add("Template identities and owned render/GPU payload access through the component: PASS");
-                Require(component.GetRootPayload(SpawnableTemplatePayloadKind.RenderConfiguration,
-                    out var rootRender) == NativeResult.Ok && rootRender.Length > 0 &&
-                    component.GetRootPayload(SpawnableTemplatePayloadKind.GpuContainers,
-                    out var rootGpu) == NativeResult.Ok && System.Text.Encoding.UTF8.GetString(rootGpu) == "[]",
-                    "The running component did not expose root payloads.");
-                proof.Add("LFXP v2 root render/GPU payload access through the component: PASS");
+                Require(events.Count == 0 && component.State == LiberaFxEffectState.Playing, "Automatic OnEnable did not play, or an event came inside it.");
+                phase = 10;
                 deadline = EditorApplication.timeSinceStartup + 60;
                 EditorApplication.update += Tick;
             }
@@ -236,6 +217,30 @@ namespace LiberaFx.Unity.Editor
                 if (Time.frameCount < afterFrame) return;
                 switch (phase)
                 {
+                    case 10: // its first frame, and the ends of the refused plays before it, are told
+                        if (events.Count == 0) return;
+                        component.Error += (error, message) => throw new InvalidOperationException("Runtime error: " + error + ": " + message);
+                        Require(events.Count == 1 && events[0].Kind == 1 && events[0].Time == 0,
+                            "Automatic OnEnable did not spawn Launch at zero.");
+                        VerifyVisibleRenderers();
+                        proof.Add("Spawn submitted Unity meshes using borrowed shared assets: PASS");
+                        Require(component.GetTemplateCount(out var templates) == NativeResult.Ok && templates == 2 &&
+                            component.GetTemplateId(0, out var templateId) == NativeResult.Ok &&
+                            component.GetTemplatePayload(templateId, SpawnableTemplatePayloadKind.RenderConfiguration,
+                                out var render) == NativeResult.Ok && render.Length > 0 &&
+                            System.Text.Encoding.UTF8.GetString(render).Contains("\"name\":\"Color\"", StringComparison.Ordinal) &&
+                            component.GetTemplatePayload(events[0].ContainerId, SpawnableTemplatePayloadKind.GpuContainers,
+                                out var gpu) == NativeResult.Ok && System.Text.Encoding.UTF8.GetString(gpu) == "[]",
+                            "The running component did not preserve the authored material parameter name or expose payloads.");
+                        proof.Add("Template identities and owned render/GPU payload access through the component: PASS");
+                        Require(component.GetRootPayload(SpawnableTemplatePayloadKind.RenderConfiguration,
+                            out var rootRender) == NativeResult.Ok && rootRender.Length > 0 &&
+                            component.GetRootPayload(SpawnableTemplatePayloadKind.GpuContainers,
+                            out var rootGpu) == NativeResult.Ok && System.Text.Encoding.UTF8.GetString(rootGpu) == "[]",
+                            "The running component did not expose root payloads.");
+                        proof.Add("LFXP v2 root render/GPU payload access through the component: PASS");
+                        phase = 0;
+                        break;
                     case 0:
                         Require(Math.Abs(component.EffectTime - (Time.timeAsDouble - startUnityTime) * 0.5) <= 0.25,
                             "Effect time did not advance at half Unity's game-time rate.");
@@ -313,33 +318,32 @@ namespace LiberaFx.Unity.Editor
                         ClearEvents();
                         Require(component.Play() == NativeResult.Ok, "Restart after Stop failed.");
                         component.enabled = false;
-                        VerifyInterrupted();
                         stoppedAt = component.EffectTime;
                         Next(5, 3);
                         break;
                     case 5:
-                        Require(events.Count == 2 && component.EffectTime == stoppedAt,
-                            "Disabled component kept updating.");
+                        Require(events.Count == 0 && component.EffectTime == stoppedAt,
+                            "Disabled component kept updating or told something.");
                         ClearEvents();
                         component.enabled = true;
-                        Require(events.Count == 1 && events[0].Kind == 1 && component.EffectTime == 0,
+                        Require(events.Count == 0 && component.IsPlaying && component.EffectTime == 0,
                             "Automatic OnEnable did not restart from zero.");
                         proof.Add("Automatic OnDisable cleanup and OnEnable restart: PASS");
                         Next(6, 1);
                         break;
                     case 6:
                         Require(component.Restart() == NativeResult.Ok, "Explicit restart failed.");
-                        Require(events.Count == 3 && events[1].Kind == 2 && events[2].Kind == 1 &&
-                            events[2].Time == 0 && component.EffectTime == 0,
-                            "Restart did not interrupt the old instance and spawn a new one at zero.");
-                        Require(component.Play() == NativeResult.Ok && events.Count == 3,
-                            "Play on a playing effect started it again.");
+                        Require(events.Count == 1 && events[0].Kind == 1 && component.EffectTime == 0, "Restart did not start at zero, or told something inside the call.");
+                        Require(component.Play() == NativeResult.Ok && component.EffectTime == 0, "Play on a playing effect started it again.");
+                        Next(9, 1);
+                        break;
+                    case 9:
+                        Require(events.Count == 2 && events[1].Kind == 1 && events[1].Time == 0, "Restart did not spawn a new instance at zero.");
                         UnityEngine.Object.Destroy(target);
                         Next(7, 3);
                         break;
                     case 7:
-                        Require(target == null && events.Count == 4 && events[3].Kind == 2 &&
-                            !events.Any(item => item.Kind == 3), "Destroy did not clean up without natural Destroy.");
+                        Require(target == null && events.Count == 2, "The destroyed object told something.");
                         proof.Add("Restart, Play that leaves a playing effect alone and actual object destruction: PASS");
                         Finish(null);
                         break;
@@ -367,44 +371,7 @@ namespace LiberaFx.Unity.Editor
 
         private static void VerifyInterrupted()
         {
-            Require(events.Count == 2 && events[0].Kind == 1 && events[1].Kind == 2 &&
-                events[0].InstanceId == events[1].InstanceId &&
-                events[0].ContainerId.SequenceEqual(events[1].ContainerId),
-                "Interruption must emit Spawn/Stop, not natural Destroy.");
-        }
-
-        private static void VerifySignalEventForwarding()
-        {
-            var spawn = events[0];
-            var spawnFrame = eventFrames[0];
-            var scopeCount = component.ActiveRenderScopeCount;
-            var instanceId = spawn.InstanceId + 0x10000;
-            var signalNodeId = Enumerable.Range(1, 16).Select(value => (byte)value).ToArray();
-            var constructor = typeof(SpawnableHostEvent).GetConstructor(
-                BindingFlags.Instance | BindingFlags.NonPublic, null,
-                new[] { typeof(uint), typeof(byte[]), typeof(ulong), typeof(double), typeof(ulong), typeof(byte[]), typeof(ulong) },
-                null);
-            Require(constructor != null, "Could not create the synthetic native Signal event for regression testing.");
-            var signal = (SpawnableHostEvent)constructor.Invoke(new object[]
-            {
-                4u, spawn.ContainerId, instanceId, 0.125, 0xABCDEFUL, signalNodeId, 0UL
-            });
-            var host = typeof(LiberaFxEffect)
-                .GetField("host", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(component);
-            var batchHandler = typeof(LiberaFxEffect).GetMethod(
-                "ProcessHostEventBatch", BindingFlags.Instance | BindingFlags.NonPublic);
-            Require(host != null && batchHandler != null,
-                "Could not access the event batch pipeline for the Signal regression.");
-            batchHandler.Invoke(component, new object[] { host, new List<SpawnableHostEvent> { signal } });
-            Require(events.Count == 2 && ReferenceEquals(events[1], signal) &&
-                events[1].Kind == 4 && events[1].ContainerId.SequenceEqual(spawn.ContainerId) &&
-                events[1].InstanceId == instanceId && events[1].SignalNodeId.SequenceEqual(signalNodeId) &&
-                component.ActiveRenderScopeCount == scopeCount && component.LastError == null,
-                "Signal events must be forwarded with their container/instance identity without changing render scopes.");
-            ClearEvents();
-            events.Add(spawn);
-            eventFrames.Add(spawnFrame);
-            proof.Add("Signal event kind 4 forwarded with container/instance/node identity and no scope mutation: PASS");
+            Require(events.Count == 1 && events[0].Kind == 1, "The end of the whole effect says it for its instances: no Stop or Destroy of theirs.");
         }
 
         private static bool HasSameFrameSpawnAndTerminalEvent()

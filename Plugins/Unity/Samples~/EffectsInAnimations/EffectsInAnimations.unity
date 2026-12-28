@@ -408,7 +408,6 @@ MonoBehaviour:
   usePreparedHosts: 1
   preparedHostCapacity: 16
   preparationWorkers: 4
-  useSharedSimulation: 1
   skipUnseenDraws: 1
 --- !u!4 &604097611
 Transform:
@@ -499,7 +498,6 @@ MonoBehaviour:
   usePreparedHosts: 1
   preparedHostCapacity: 16
   preparationWorkers: 4
-  useSharedSimulation: 1
   skipUnseenDraws: 1
 --- !u!1 &1244352788
 GameObject:
@@ -575,7 +573,6 @@ MonoBehaviour:
   usePreparedHosts: 1
   preparedHostCapacity: 16
   preparationWorkers: 4
-  useSharedSimulation: 1
   skipUnseenDraws: 1
 --- !u!1 &1291834434
 GameObject:
@@ -838,7 +835,6 @@ MonoBehaviour:
   usePreparedHosts: 1
   preparedHostCapacity: 16
   preparationWorkers: 4
-  useSharedSimulation: 1
   skipUnseenDraws: 1
 --- !u!1 &1625471685
 GameObject:
@@ -914,7 +910,6 @@ MonoBehaviour:
   usePreparedHosts: 1
   preparedHostCapacity: 16
   preparationWorkers: 4
-  useSharedSimulation: 1
   skipUnseenDraws: 1
 --- !u!1001 &1666412370
 PrefabInstance:

@@ -250,10 +250,9 @@ namespace LiberaFx.Unity.Editor
         static IEnumerator<object> OverAtOnce()
         {
             var package = File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(Fixture("LIBERAFX_UNITY_GAME_API_FIXTURE")), "StartSignalOver.lfxp"));
-            foreach (var (shared, finish) in new[] { (false, false), (true, false), (false, true), (true, true) })
+            foreach (var finish in new[] { false, true })
             {
                 Place(package);
-                Set(effect, "useSharedSimulation", shared);
                 var heard = 0;
                 var inside = LiberaFxEffectState.Idle;
                 effect.SignalReceived += _ => { ++heard; inside = effect.State; };
@@ -274,19 +273,15 @@ namespace LiberaFx.Unity.Editor
             }
         }
 
-        // Another script pauses the effect after its LateUpdate queued a frame for the shared simulation: that frame is dropped.
+        // Another script pauses the effect after its LateUpdate has put it into the frame: that frame leaves it out.
         static IEnumerator<object> PausesQueued()
         {
             Place(gameIo);
-            Set(effect, "useSharedSimulation", true);
             Play();
             for (var frame = 0; frame < 2; ++frame) yield return null;
             var time = effect.EffectTime;
-            const BindingFlags any = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static;
-            typeof(LiberaFxEffect).GetMethod("LateUpdate", any).Invoke(effect, null);
-            var world = typeof(LiberaFxEffect).Assembly.GetType(typeof(LiberaFxEffect).Namespace + ".LiberaFxSharedSimulation", true);
-            var queued = (int)world.GetField("count", any).GetValue(world.GetField("instance", any).GetValue(null));
-            Require(queued == 1 && effect.EffectTime == time, "The frame waits in the queue: " + queued + ", " + effect.EffectTime);
+            typeof(LiberaFxEffect).GetMethod("LateUpdate", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(effect, null);
+            Require(effect.EffectTime == time, "Nothing moves before the frame of all effects: " + effect.EffectTime);
             Require(Ok(effect.Pause()), "Pause meanwhile: " + effect.LastError);
             yield return null;
             Require(effect.IsPaused && effect.EffectTime == time, "The pause drops it: from " + time + " to " + effect.EffectTime);
@@ -460,11 +455,15 @@ namespace LiberaFx.Unity.Editor
         static IEnumerator<object> Fails()
         {
             Place(null);
-            Require(effect.Play() == NativeResult.NotReady && !string.IsNullOrEmpty(effect.LastError) && errors.Count == 1, "Without a package Play says why.");
+            Require(effect.Play() == NativeResult.NotReady && !string.IsNullOrEmpty(effect.LastError) && errors.Count == 0, "Without a package Play says why, and no handler runs inside the call.");
             Is(LiberaFxEffectState.Failed, "Without a package");
             Require(effect.GetGameIoPorts().Count == 0, "It has no Signals and properties.");
+            yield return null;
+            Require(errors.Count == 1 && errors[0] == effect.LastError, "The Error event comes with the frame: " + string.Join(" | ", errors));
             effect.Package = Asset(gameIo.Take(gameIo.Length / 2).ToArray());
-            Require(!Ok(effect.Play()) && errors.Count == 2 && errors[1] == effect.LastError, "A broken package: the Error event has the message.");
+            Require(!Ok(effect.Play()), "A broken package.");
+            yield return null;
+            Require(errors.Count == 2 && errors[1] == effect.LastError, "A broken package: the Error event has the message.");
             Is(LiberaFxEffectState.Failed, "A broken package");
             Require(Ok(effect.Stop()), "Stop of a failed effect.");
             Is(LiberaFxEffectState.Idle, "After it");
@@ -496,11 +495,10 @@ namespace LiberaFx.Unity.Editor
                 "Played again by the Error handler: " + replayed + ", " + effect.State + ", " + effect.EffectTime);
         }
 
-        // An effect in the shared simulation, the default, warns about instances left out too (#376).
+        // An effect warns about instances left out (#376).
         static IEnumerator<object> CountsLeftOut()
         {
             Place(File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(Fixture("LIBERAFX_UNITY_GAME_API_FIXTURE")), "InstanceLimit.lfxp")));
-            Set(effect, "useSharedSimulation", true);
             Set(effect, "m_MaxActivePerTemplate", 2);
             var warnings = new List<string>();
             Application.LogCallback log = (message, _, type) => { if (type == LogType.Warning && message.Contains("'Shot'")) warnings.Add(message); };
@@ -510,7 +508,6 @@ namespace LiberaFx.Unity.Editor
             for (var shot = 0; shot < 4; ++shot) Require(Ok(effect.SendSignal("fire")), "Fire: " + effect.LastError);
             for (var frame = 0; frame < 3; ++frame) yield return null;
             Application.logMessageReceived -= log;
-            Require(effect.LastSimulationBatchSize > 0, "The effect advanced in the shared simulation.");
             Require(warnings.Count == 1 && warnings[0].Contains("Max Active Per Template"), "One warning names the group and the setting: " + string.Join(" ", warnings));
         }
 
@@ -553,8 +550,10 @@ namespace LiberaFx.Unity.Editor
 
             // A reference to an asset that is gone can never load: Failed at once, no wait.
             AssetDatabase.DeleteAsset(LibraryFolder);
-            Require(!Ok(effect.Play()) && errors.Count == 1 && errors[0].Contains("cannot be loaded"), "A broken library reference: " + effect.LastError);
+            Require(!Ok(effect.Play()) && effect.LastError.Contains("cannot be loaded"), "A broken library reference: " + effect.LastError);
             Is(LiberaFxEffectState.Failed, "After it");
+            yield return null;
+            Require(errors.Count == 1 && errors[0].Contains("cannot be loaded"), "The Error event says it too: " + string.Join(" | ", errors));
 
             // Another effect, given while this one waits, plays with its own seed and not with the one that this one waited with.
             var shared = (byte[])bytes.Clone();
@@ -589,7 +588,6 @@ namespace LiberaFx.Unity.Editor
             owner.SetActive(false);
             effect = owner.AddComponent<LiberaFxEffect>();
             Set(effect, "playOnEnable", false);
-            Set(effect, "useSharedSimulation", false); // every frame is done when the script goes on
             effect.Package = bytes == null ? null : Asset(bytes);
             effect.SignalReceived += signals.Add;
             effect.Error += (_, message) => errors.Add(message);

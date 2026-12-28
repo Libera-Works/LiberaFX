@@ -181,7 +181,7 @@ namespace LiberaFx.Unity.Editor
                                 ", templateCount=" + count + ", state=" + component.State +
                                 ", scopes=" + component.ActiveRenderScopeCount + ", LastError=" + component.LastError);
                         }
-                        if (runtimes.Length == 0) return;
+                        if (runtimes.Length == 0 || hostEvents.Count == 0) return; // the event comes with the frame
                         Require(hostEvents.Any(item => item.Kind == 1),
                             "Finite GPU fixture did not create its GPU Spawnable from OnStart.");
                         var runtime = runtimes[0];

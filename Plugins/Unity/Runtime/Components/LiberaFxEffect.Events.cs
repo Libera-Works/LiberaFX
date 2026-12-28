@@ -6,215 +6,125 @@ namespace LiberaFx.Unity
 {
     public sealed partial class LiberaFxEffect
     {
-        // FinishFrame sets it: what a handler caused in an effect's last frame has no further advance to come with.
-        private bool lastGameIoWaits;
-
-        /// <summary>Reads Core's events. #290: Output Signals and changed Output Properties reach the game after an advance, never
-        /// inside one of the game's own calls. Until then they stay in Core's queue: an event's Output Properties can be read
-        /// only up to the first advance after it was popped.</summary>
-        private void DrainEvents(NativeSpawnableHost current, bool afterAdvance = false)
+        // #290: a Signal or a changed Output Property, after the frame that sent it.
+        internal void TellGameIo(in NativePlayerEvent told, LiberaFxStage from)
         {
-            if (!current.HasDeliveries)
+            if (told.kind == NativePlayer.Property && PropertyChanged == null) return;
+            var sender = host;
+            if (sender == null || sender.HandleOrZero != told.host)
             {
-                if (eventDrainDepth == 0) cancelledBatchScopes.Clear();
+                sender = new NativeSpawnableHost(told.host); // of a play that a handler has ended
+                sender.GiveToPlayer();
+            }
+            // Nobody listens: only a script action of the effect itself that is not bound has something to say.
+            if (told.kind == NativePlayer.Signal && SignalReceived == null && (signalBindings == null || signalBindings.Count == 0) &&
+                (told.gameIo.InstanceId != 0 || sender.GetEventPort(told.gameIo, out var port) == NativeResult.Ok && !IsScriptAction(port.Text))) return;
+            var result = sender.MakeEvent(told.gameIo, out var item);
+            if (result != NativeResult.Ok)
+            {
+                Report(result, "Native Game I/O event read failed: " + result + ".");
                 return;
             }
-            ++eventDrainDepth;
-            try
-            {
-                DrainEventBatch(current);
-                if (afterAdvance) DeliverGameIo(current);
-            }
-            finally
-            {
-                if (--eventDrainDepth == 0) cancelledBatchScopes.Clear();
-            }
+            item.Effect = this;
+            item.EffectId = told.effectId;
+            item.InstanceNumber = told.instanceNumber;
+            item.Stage = from;
+            item.Delivery = from.Delivery;
+            item.Basis = sender.CoordinateBasis;
+            InvokeScriptAction(item);
+            if (!this) return;
+            InvokeSignalBindings(item);
+            InvokeGameIoEvent(item);
         }
 
-        private void DrainEventBatch(NativeSpawnableHost current)
+        internal void TellInstance(in NativePlayerEvent told)
         {
-            List<SpawnableHostEvent> events = null; // most frames have none; not shared, as handlers can come back here
-            while (host == current)
-            {
-                var result = current.PopEvent(out var item);
-                if (result != NativeResult.Ok)
-                {
-                    FailPlayback(result, "Native lifecycle event read failed: " + result + ".", current);
-                    return;
-                }
-                if (item == null) break;
-                (events ??= new List<SpawnableHostEvent>()).Add(item);
-            }
-            if (events != null) ProcessHostEventBatch(current, events);
+            if (HostEventReceived != null) InvokeHostEvent(NativeInstance.NativeSpawnableHostBase.MakeEvent(told.lifecycle));
         }
 
-        // The batch is complete before the first handler runs: what a handler causes comes after the next advance.
-        private void DeliverGameIo(NativeSpawnableHost current)
-        {
-            List<LiberaFxGameIoEvent> batch = null;
-            while (host == current && !effectForced)
-            {
-                var result = current.PopGameIoEvent(out var ioEvent);
-                if (result != NativeResult.Ok)
-                {
-                    FailPlayback(result, "Native Game I/O event read failed: " + result + ".", current);
-                    return;
-                }
-                if (ioEvent == null) break;
-                (batch ??= new List<LiberaFxGameIoEvent>()).Add(ioEvent);
-            }
-            if (batch == null) return;
-            if (inGame) LiberaFxGlobals.DeliverStates(); // #352: that it is hidden or paused comes before its Signals
-            if (host != current) return;
-            var outer = deliveringHost;
-            deliveringHost = current;
-            ++deliveryDepth;
-            try
-            {
-                foreach (var item in batch)
-                {
-                    if (host != current || effectForced) return;
-                    // A handler forced this instance: that takes back what it has sent, as in Core's own queue.
-                    if (cancelledBatchScopes.Count != 0 && cancelledBatchScopes.Contains(new LiberaFxScopeKey(item.ContainerId, item.InstanceId))) continue;
-                    item.Reader = current;
-                    item.Effect = this;
-                    item.EffectId = item.Native.EffectId;
-                    item.InstanceNumber = item.Native.InstanceNumber;
-                    try
-                    {
-                        InvokeScriptAction(item, current);
-                        if (host != current || effectForced) return;
-                        InvokeSignalBindings(item);
-                        InvokeGameIoEvent(item);
-                    }
-                    finally { item.Reader = null; }
-                }
-            }
-            finally
-            {
-                deliveringHost = outer;
-                if (--deliveryDepth == 0) DropHeldHost();
-            }
-        }
-
-        private void DeliverAfterFinish(NativeSpawnableHost current)
-        {
-            if (!lastGameIoWaits) return;
-            lastGameIoWaits = false;
-            LiberaFxGlobals.HandOver(current);
-            DrainEvents(current, true);
-        }
-
-        private void ProcessHostEventBatch(NativeSpawnableHost current, List<SpawnableHostEvent> events)
-        {
-            HashSet<LiberaFxScopeKey> terminalScopes = null; // only a batch in which an instance ends has them
-            var wholeEffectTerminated = false;
-            try
-            {
-                foreach (var item in events)
-                    if (item.Kind == ForceTerminatedEvent && IsWholeEffect(item))
-                        wholeEffectTerminated = true;
-                    else if (item.Kind == StopEvent || item.Kind == DestroyEvent || item.Kind == ForceTerminatedEvent)
-                        (terminalScopes ??= new HashSet<LiberaFxScopeKey>()).Add(new LiberaFxScopeKey(item.ContainerId, item.InstanceId));
-            }
-            catch (Exception error)
-            {
-                FailPlayback(NativeResult.InternalError,
-                    "Could not identify a native render scope: " + error.Message, current);
-                return;
-            }
-
-            foreach (var item in events)
-            {
-                if (host != current) return;
-                if (item.Kind != ForceTerminatedEvent &&
-                    (effectForced || cancelledBatchScopes.Contains(new LiberaFxScopeKey(item.ContainerId, item.InstanceId))))
-                    continue;
-                try
-                {
-                    var skipSpawn = item.Kind == SpawnEvent &&
-                        (wholeEffectTerminated || terminalScopes != null && terminalScopes.Contains(new LiberaFxScopeKey(item.ContainerId, item.InstanceId)));
-                    ProcessHostEvent(current, item, skipSpawn);
-                }
-                catch (Exception error)
-                {
-                    FailPlayback(NativeResult.InternalError,
-                        "Could not create or retire render scope: " + error.Message, current);
-                    return;
-                }
-                if (host != current) return;
-                InvokeHostEvent(item);
-                if (host != current) return;
-            }
-        }
+        // What the engine's part found wrong says more than Core's name of the result.
+        internal void TellError(in NativePlayerEvent told, string message) =>
+            InvokeError(told.result, told.play == PlayState.play && !string.IsNullOrEmpty(LastError) ? LastError : message);
 
         // Local Field: a live scope by template (null = the root) and instance id.
         private LiberaFxRenderScope FindLiveScope(string container, ulong instance)
         {
             if (container == null) return rootRenderScope;
-            var key = new LiberaFxScopeKey(new LiberaFxTemplateKey(Guid.Parse(container)), instance);
-            return instanceScopes.TryGetValue(key, out var scope) ? scope : null;
+            var template = new LiberaFxTemplateKey(Guid.Parse(container));
+            foreach (var scope in instanceScopes)
+                if (scope != null && scope.InstanceId == instance && new LiberaFxTemplateKey(scope.ContainerIdBytes).Equals(template)) return scope;
+            return null;
         }
 
-        private void ProcessHostEvent(NativeSpawnableHost current, SpawnableHostEvent item, bool skipSpawn)
+        private int InstanceScopeCount
         {
-            if (item.Kind == ForceTerminatedEvent && IsWholeEffect(item))
+            get
             {
-                effectForced = rootFinished = true;
-                ReleaseAllScopes(); // includes every GPU owner
-                return;
+                var count = 0;
+                foreach (var scope in instanceScopes) if (scope != null) ++count;
+                return count;
             }
-            if (item.Kind == SignalEvent) return;
-            var scopeKey = new LiberaFxScopeKey(item.ContainerId, item.InstanceId);
-            if (item.Kind == SpawnEvent)
+        }
+
+        // An instance began or ended, in the order in which they did. late: the game has called something since the list was made.
+        internal void ScopeChanged(in NativeStageScope change, bool late)
+        {
+            var current = host;
+            if (current == null || rootFinished || PlayState.play != change.play) return;
+            var slot = (int)change.slot;
+            try
             {
-                if (skipSpawn) return;
-                var templateId = new LiberaFxTemplateKey(item.ContainerId);
-                if (!templateDefinitions.TryGetValue(templateId, out var definition))
-                    throw new InvalidOperationException("Spawn event references unknown template " + templateId + ".");
-                // The events are read after the advance: a native child that ended in it can be finalized before its
-                // Spawn is read here.
-                // InvalidHandle means the scope is gone; NodeNotFound and other
-                // errors remain visible when Initialize reads the actual binding.
-                foreach (var gpu in definition.gpuPrograms)
-                {
-                    if (gpu.spawnRateNodeBytes == null) continue;
-                    var state = current.ReadChildValue(item.ContainerId, item.InstanceId,
-                        gpu.spawnRateNodeBytes, out _);
-                    if (state == NativeResult.InvalidHandle) return;
-                    if (state != NativeResult.Ok)
-                        throw new InvalidOperationException("GPU spawn rate source could not be read: " + state + ".");
-                }
-                if (instanceScopes.ContainsKey(scopeKey))
-                    throw new InvalidOperationException("Duplicate active Spawn event for instance " + item.InstanceId + ".");
-                var scope = LiberaFxRenderScope.CreatePending(transform, definition, false,
-                    item.ContainerId, item.InstanceId, item.Time, item.Seed, suppressPreviewDebugDraw,
-                    renderStatistics, current.CoordinateBasis, item.ParentInstanceId, FindLiveScope, current);
-                try
-                {
-                    scope.QualityTier = GpuQualityTier();
-                    scope.Initialize(current, elapsed);
-                    instanceScopes.Add(scopeKey, scope);
-                    CountMissingRenderers(current, definition); // #302
-                }
-                catch
+                if (slot < instanceScopes.Count) ReleaseScope(slot);
+                if (change.began == 0) return;
+                var scope = MakeScope(current, NativeInstance.NativeSpawnableHostBase.MakeEvent(change.lifecycle), late);
+                if (scope == null) return;
+                if (host != current)
                 {
                     scope.Dispose();
-                    throw;
+                    return;
                 }
+                while (instanceScopes.Count <= slot) instanceScopes.Add(null);
+                instanceScopes[slot] = scope;
             }
-            else if (item.Kind == StopEvent || item.Kind == DestroyEvent || item.Kind == ForceTerminatedEvent)
+            catch (Exception error)
             {
-                // Stop values may already be finalized; release without reading them.
-                // Destroy is a natural completion notification, not a synthetic Stop.
-                if (item.Kind == ForceTerminatedEvent) cancelledBatchScopes.Add(scopeKey);
-                ReleaseChildScope(scopeKey);
+                if (host == current) FailPlayback(NativeResult.InternalError, "Could not create or retire render scope: " + error.Message);
             }
-            else throw new InvalidOperationException("Unknown native lifecycle event kind " + item.Kind + ".");
         }
 
-        private static bool IsWholeEffect(SpawnableHostEvent item) =>
-            IsWholeEffect(item.ContainerId, item.InstanceId);
+        private LiberaFxRenderScope MakeScope(NativeSpawnableHost current, SpawnableHostEvent item, bool late)
+        {
+            var templateId = new LiberaFxTemplateKey(item.ContainerId);
+            if (!templateDefinitions.TryGetValue(templateId, out var definition))
+                throw new InvalidOperationException("Spawn event references unknown template " + templateId + ".");
+            if (late && current.ReadScopeEmissionEnd(item.ContainerId, item.InstanceId, out _) == NativeResult.InvalidHandle) return null; // gone since
+            // InvalidHandle means the scope is gone; NodeNotFound and other
+            // errors remain visible when Initialize reads the actual binding.
+            foreach (var gpu in definition.gpuPrograms)
+            {
+                if (gpu.spawnRateNodeBytes == null) continue;
+                var state = current.ReadChildValue(item.ContainerId, item.InstanceId,
+                    gpu.spawnRateNodeBytes, out _);
+                if (state == NativeResult.InvalidHandle) return null;
+                if (state != NativeResult.Ok)
+                    throw new InvalidOperationException("GPU spawn rate source could not be read: " + state + ".");
+            }
+            var scope = LiberaFxRenderScope.CreatePending(transform, definition, false,
+                item.ContainerId, item.InstanceId, item.Time, item.Seed, suppressPreviewDebugDraw,
+                renderStatistics, current.CoordinateBasis, item.ParentInstanceId, FindLiveScope, current);
+            try
+            {
+                scope.QualityTier = GpuQualityTier();
+                scope.Initialize(current, EffectTime);
+                CountMissingRenderers(current, definition); // #302
+                return scope;
+            }
+            catch
+            {
+                scope.Dispose();
+                throw;
+            }
+        }
 
         private static bool IsWholeEffect(byte[] containerId, ulong instanceId)
         {
@@ -232,7 +142,7 @@ namespace LiberaFx.Unity
             return true;
         }
 
-        private void UpdateRenderScopes(NativeSpawnableHost current)
+        private void UpdateRenderScopes(NativeSpawnableHost current, double time)
         {
             var tier = GpuQualityTier();
             if (rootRenderScope != null)
@@ -240,30 +150,16 @@ namespace LiberaFx.Unity
                 rootRenderScope.QualityTier = tier;
                 rootRenderScope.SetVisibility(drawVisibility, skipUnseenDraws);
             }
-            rootRenderScope?.Update(current, elapsed);
-            if (host != current) return;
-            if (instanceScopes.Count == 0) return;
-            // An update may start or end instances, so it goes through a copy; the list is kept for the next frame (#388).
-            var scopes = updatedScopes ?? new List<LiberaFxRenderScope>();
-            updatedScopes = null;
-            foreach (var pair in instanceScopes) scopes.Add(pair.Value);
-            try
+            rootRenderScope?.Update(current, time);
+            for (var slot = 0; host == current && slot < instanceScopes.Count; ++slot)
             {
-                foreach (var scope in scopes)
-                {
-                    if (host != current) return;
-                    scope.QualityTier = tier;
-                    scope.SetVisibility(drawVisibility, skipUnseenDraws);
-                    scope.Update(current, elapsed);
-                }
-            }
-            finally
-            {
-                scopes.Clear();
-                updatedScopes = scopes;
+                var scope = instanceScopes[slot];
+                if (scope == null) continue;
+                scope.QualityTier = tier;
+                scope.SetVisibility(drawVisibility, skipUnseenDraws);
+                scope.Update(current, time);
             }
         }
-        private List<LiberaFxRenderScope> updatedScopes;
 
         // #109: the tier GPU Scalability reads, as the CPU nodes read it: a Known tier, otherwise -1 (High).
         private int GpuQualityTier()
@@ -273,56 +169,33 @@ namespace LiberaFx.Unity
             return host?.QualityTier() ?? -1; // #146: the project's default tier baked into the package, else High
         }
 
-        private NativeResult FailPlayback(NativeResult result, string message,
-            NativeInstance.NativeSpawnableHostBase candidate)
+        // The play cannot begin or go on. The Error event comes with the frame, and then the end.
+        private unsafe NativeResult FailPlayback(NativeResult result, string message, NativeSpawnableHost candidate = null)
         {
             LastError = message;
-            failed = true;
+            candidate ??= host;
             KeepPreviewReport(candidate, result);
-            ClosePlay(LiberaFxFinishReason.Failed);
-            if (candidate != null)
-            {
-                if (candidate == host && debugging)
-                {
-                    candidate.DetachDebugger();
-                    debugging = debugPending = false;
-                }
-                LiberaFxGlobals.EndPlay(candidate, LiberaFxGoneReason.Failed); // #352
-                for (var attempt = 0; attempt < 16; ++attempt)
-                {
-                    var stop = candidate.Stop();
-                    if (stop != NativeResult.QueueRejected) break;
-                }
-            }
-            if (host == candidate) host = null;
-            LiberaFxGlobals.Leave(candidate);
-            ReleaseAllScopes();
-            candidate?.Dispose();
-            ReleaseDefinitions();
-            rootFinished = false;
-            effectForced = false;
-            elapsed = 0;
+            LeaveDebugger();
+            fixed (byte* text = LiberaFxPackageNames.Text(message, default, System.Text.Encoding.UTF8))
+                NativePlayer.libera_player_fail(player, result, text);
+            waitingForLibraries = false;
+            DropPlayback();
+            if (candidate != null && !candidate.IsLent) candidate.Dispose();
             Debug.LogError("LiberaFx playback failed: " + message, this);
-            InvokeError(result, message);
             return result;
         }
 
-        private void ReleasePlayback(NativeInstance.NativeSpawnableHostBase current)
+        // What the engine made for the play. Core has its host.
+        private void DropPlayback()
         {
-            if (host == current)
-            {
-                host = null;
-                debugging = debugPending = false;
-                LiberaFxGameTags.Forget(this); // #289
-            }
+            LeaveDebugger();
+            if (host != null) LiberaFxGameTags.Forget(this); // #289
+            host = null;
+            pauseAfterDebug = null;
+            pausedInDebug = false;
+            rootFinished = effectForced = false;
             ReleaseAllScopes();
             ReleaseDefinitions();
-            KeepPreviewReport(current, NativeResult.Ok);
-            ClosePlay(EndReason);
-            ReleaseHost(current);
-            elapsed = 0;
-            rootFinished = false;
-            effectForced = false;
         }
 
         // #439: what Core described and copied for this play is native memory. The scopes that read it are gone.
@@ -337,18 +210,16 @@ namespace LiberaFx.Unity
         private void ReleaseAllScopes()
         {
             var root = rootRenderScope;
-            var children = new List<LiberaFxRenderScope>(instanceScopes.Values);
             rootRenderScope = null;
-            instanceScopes.Clear();
             root?.Dispose();
-            foreach (var child in children) child.Dispose();
+            for (var slot = 0; slot < instanceScopes.Count; ++slot) ReleaseScope(slot);
         }
 
-        private void ReleaseChildScope(LiberaFxScopeKey key)
+        private void ReleaseScope(int slot)
         {
-            if (!instanceScopes.TryGetValue(key, out var scope)) return;
-            instanceScopes.Remove(key);
-            scope.Dispose();
+            var scope = instanceScopes[slot];
+            instanceScopes[slot] = null;
+            scope?.Dispose();
         }
 
         private NativeResult Report(NativeResult result, string message)

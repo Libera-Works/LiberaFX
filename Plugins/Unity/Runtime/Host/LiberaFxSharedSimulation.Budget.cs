@@ -65,7 +65,7 @@ namespace LiberaFx.Unity
             budgetHidden.Clear();
             foreach (var member in budgetMembers)
             {
-                var host = member ? member.BudgetHost : null;
+                var host = member ? member.PlayingHost : null;
                 if (host == null) { budgetGone.Add(member); continue; }
                 BudgetReport report;
                 try
@@ -104,11 +104,12 @@ namespace LiberaFx.Unity
                 BudgetNative.libera_effect_world_set_views(world, views, (uint)count);
         }
 
-        private void AfterBudgetAdvance(int valid)
+        // stage: null when nothing advanced.
+        private void AfterBudgetAdvance(LiberaFxStage stage)
         {
-            if (budgetProfile != 0)
-                for (var i = 0; i < valid; ++i)
-                    if (ready[i].component && ready[i].host != null) budgetMembers.Add(ready[i].component);
+            if (budgetProfile != 0 && stage != null)
+                for (var i = 0; i < stage.ItemCount; ++i)
+                    if (stage.ItemEffect(i) is { } effect && effect.PlayingHost != null) budgetMembers.Add(effect);
             budgetHiddenFrame = -1; // the decision changed: read again
         }
     }

@@ -13,10 +13,9 @@ namespace LiberaFx.Unity.Editor
 
         static byte[] ShortEffect() => File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(Fixture("LIBERAFX_UNITY_GAME_API_FIXTURE")), "StartSignalOver.lfxp"));
 
-        static void PlaceHeard(byte[] bytes, bool shared = false)
+        static void PlaceHeard(byte[] bytes)
         {
             Place(bytes);
-            Set(effect, "useSharedSimulation", shared);
             ends.Clear();
             var heard = effect;
             heard.SignalReceived += _ => ends.Add("signal");
@@ -47,21 +46,19 @@ namespace LiberaFx.Unity.Editor
             for (var frame = 0; frame < 3; ++frame) yield return null;
             Heard("Restart ends the play before it, and the new one goes on", "Stopped Playing");
 
-            foreach (var shared in new[] { false, true })
-            {
-                PlaceHeard(ShortEffect(), shared);
-                Play();
-                for (var frame = 0; frame < 4; ++frame) yield return null;
-                Heard("It ran out: after its Signal, once", "signal", "Ended Finished");
-                Require(Ok(effect.Stop()), "Stop of a finished effect.");
-                yield return null;
-                Heard("It has told its end", "signal", "Ended Finished");
-            }
+            PlaceHeard(ShortEffect());
+            Play();
+            for (var frame = 0; frame < 4; ++frame) yield return null;
+            Heard("It ran out: after its Signal, once", "signal", "Ended Finished");
+            Require(Ok(effect.Stop()), "Stop of a finished effect.");
+            yield return null;
+            Heard("It has told its end", "signal", "Ended Finished");
 
             PlaceHeard(null);
-            Require(!Ok(effect.Play()) && errors.Count == 1, "Nothing to play.");
+            Require(!Ok(effect.Play()) && errors.Count == 0, "Nothing to play.");
             Heard("A failed start, not inside the call");
             yield return null;
+            Require(errors.Count == 1, "Its Error event: " + errors.Count);
             Heard("A failed start", "Failed Failed");
             PlaceHeard(gameIo);
             Play();
@@ -86,20 +83,17 @@ namespace LiberaFx.Unity.Editor
         // The handler destroys its own object and that of the effect beside it, or plays again.
         static IEnumerator<object> EndsInAHandler()
         {
-            foreach (var shared in new[] { false, true })
-            {
-                PlaceHeard(ShortEffect(), shared);
-                var first = effect;
-                var second = Object.Instantiate(first.gameObject).GetComponent<LiberaFxEffect>();
-                second.Finished += _ => ends.Add("second");
-                first.Finished += _ => { Object.DestroyImmediate(first.gameObject); Object.DestroyImmediate(second.gameObject); };
-                first.Finished += _ => ends.Add("after it is destroyed");
-                Play();
-                Require(Ok(second.Play()), "Play the second.");
-                for (var frame = 0; frame < 4; ++frame) yield return null;
-                Heard("Destroyed in the handler", "signal", "Ended Finished");
-                Require(!first && !second, "Both objects are gone.");
-            }
+            PlaceHeard(ShortEffect());
+            var first = effect;
+            var second = Object.Instantiate(first.gameObject).GetComponent<LiberaFxEffect>();
+            second.Finished += _ => ends.Add("second");
+            first.Finished += _ => { Object.DestroyImmediate(first.gameObject); Object.DestroyImmediate(second.gameObject); };
+            first.Finished += _ => ends.Add("after it is destroyed");
+            Play();
+            Require(Ok(second.Play()), "Play the second.");
+            for (var frame = 0; frame < 4; ++frame) yield return null;
+            Heard("Destroyed in the handler", "signal", "Ended Finished");
+            Require(!first && !second, "Both objects are gone.");
 
             PlaceHeard(ShortEffect());
             var again = 0;

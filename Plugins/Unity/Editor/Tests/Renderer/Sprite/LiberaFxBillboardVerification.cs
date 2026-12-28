@@ -84,15 +84,9 @@ namespace LiberaFx.Unity.Editor
                 component.SkipUnseenDraws = capturePixels;
                 owner.SetActive(true);
                 Require(component.Play() == NativeResult.Ok, "Package playback failed.");
-                var update = typeof(LiberaFxEffect).GetMethod("LateUpdate", flags);
                 foreach (var frame in expected.frames)
                 {
-                    if (frame.timeSeconds > 0)
-                    {
-                        typeof(LiberaFxEffect).GetField("realElapsed", flags)
-                            .SetValue(component, frame.timeSeconds - Time.deltaTime);
-                        update.Invoke(component, null);
-                    }
+                    if (frame.timeSeconds > 0) LiberaEffectFrames.To(component, frame.timeSeconds);
                     Require(component.ActiveRenderScopeCount == 1, "The root scope must remain alive without LifeTime.");
                     foreach (var pose in frame.nodes)
                     {

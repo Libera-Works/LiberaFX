@@ -541,7 +541,7 @@ namespace LiberaFx.Unity.Editor
                 Require(naturalEnd && !component.TryGetFluidOutput(nodeId, childId, out _),
                     "Authored child lifetime did not naturally retire the fluid.");
                 childId = 0;
-                Require(component.Restart() == NativeResult.Ok && childId != 0 &&
+                Require(component.Restart() == NativeResult.Ok && LiberaEffectFrames.Now(component) == NativeResult.Ok && childId != 0 &&
                     component.TryGetFluidOutput(nodeId, childId, out _), "Nested restart did not spawn a new fluid.");
                 Require(component.Stop() == NativeResult.Ok && !component.TryGetFluidOutput(nodeId, childId, out _),
                     "Nested Stop did not release its fluid scope.");

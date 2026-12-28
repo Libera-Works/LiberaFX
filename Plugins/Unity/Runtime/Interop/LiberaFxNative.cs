@@ -27,6 +27,15 @@ namespace LiberaFx.Unity
                     handle = preparedHandle;
                     returnedToPool = returned;
                 }
+                private bool lent; // Core's player has it: it is not ours to release
+                /// <summary>#574: Core's player owns the host from now on. It can be called until Core gives the host back; from then on
+                /// each call answers InvalidHandle.</summary>
+                internal bool IsLent => lent;
+                internal void GiveToPlayer()
+                {
+                    lent = true;
+                    GC.SuppressFinalize(this);
+                }
                 private LiberaFxPackageNames names = new LiberaFxPackageNames();
                 /// <summary>#593: for a host that was made without the bytes: it shares the texts of this package.</summary>
                 internal void UseNamesOf(byte[] package) => names = LiberaFxPackageNames.Of(package);
@@ -1028,63 +1037,53 @@ namespace LiberaFx.Unity
                     var result = Native.libera_spawnable_host_next_event(Alive, out var item, out var has);
                     if (result != NativeResult.Ok) { value = null; return result; }
                     if (has == 0) { value = null; return NativeResult.Ok; }
+                    value = MakeEvent(item);
+                    return NativeResult.Ok;
+                }
+
+                internal static SpawnableHostEvent MakeEvent(in NativeSpawnableHostEvent item)
+                {
                     var container = new byte[16];
                     var signalNode = new byte[16];
-                    byte* containerSource = item.ContainerId;
-                    fixed (byte* destination = container)
-                        Buffer.MemoryCopy(containerSource, destination, 16, 16);
-                    byte* signalSource = item.SignalNodeId;
-                    fixed (byte* destination = signalNode)
-                        Buffer.MemoryCopy(signalSource, destination, 16, 16);
-                    value = new SpawnableHostEvent(item.Kind, container, item.InstanceId,
+                    fixed (byte* source = item.ContainerId)
+                        new ReadOnlySpan<byte>(source, 16).CopyTo(container);
+                    fixed (byte* source = item.SignalNodeId)
+                        new ReadOnlySpan<byte>(source, 16).CopyTo(signalNode);
+                    return new SpawnableHostEvent(item.Kind, container, item.InstanceId,
                         item.Time, item.Seed, signalNode, item.ParentInstanceId);
-                    return NativeResult.Ok;
                 }
 
                 public NativeResult PopGameIoEvent(out LiberaFxGameIoEvent value)
                 {
                     var result = Native.libera_spawnable_host_next_game_io_event(Alive, out var item, out var has);
-                    if (result != NativeResult.Ok) { value = null; return result; }
-                    if (has == 0) { value = null; return NativeResult.Ok; }
+                    if (result != NativeResult.Ok || has == 0) { value = null; return result; }
+                    return MakeEvent(item, out value);
+                }
+
+                /// <summary>The name of the port of an event.</summary>
+                internal NativeResult GetEventPort(in NativeGameIoEvent item, out LiberaFxName name)
+                {
+                    if (item.InstanceId == 0) return GetGameIoPort(item.PortIndex, out name);
                     var container = new byte[16];
-                    byte* containerSource = item.ContainerId;
-                    fixed (byte* destination = container)
-                        Buffer.MemoryCopy(containerSource, destination, 16, 16);
-                    LiberaFxName portName;
-                    if (item.InstanceId != 0)
-                    {
-                        result = GetInstanceGameIoPort(container, item.PortIndex, out portName);
-                        if (result != NativeResult.Ok) { value = null; return result; }
-                    }
-                    else
-                    {
-                        result = GetGameIoPort(item.PortIndex, out portName);
-                        if (result != NativeResult.Ok) { value = null; return result; }
-                    }
+                    fixed (byte* source = item.ContainerId)
+                        new ReadOnlySpan<byte>(source, 16).CopyTo(container);
+                    return GetInstanceGameIoPort(container, item.PortIndex, out name);
+                }
+
+                internal NativeResult MakeEvent(in NativeGameIoEvent item, out LiberaFxGameIoEvent value)
+                {
+                    value = null;
+                    var result = GetEventPort(item, out var portName);
+                    if (result != NativeResult.Ok) return result;
+                    var container = new byte[16];
+                    fixed (byte* source = item.ContainerId)
+                        new ReadOnlySpan<byte>(source, 16).CopyTo(container);
                     var lanes = new double[16];
-                    double* valuesSource = item.Values;
-                    fixed (double* destination = lanes)
-                        Buffer.MemoryCopy(valuesSource, destination, 16 * sizeof(double), 16 * sizeof(double));
+                    fixed (double* source = item.Values)
+                        new ReadOnlySpan<double>(source, 16).CopyTo(lanes);
                     value = new LiberaFxGameIoEvent(container, item.InstanceId, item.PortIndex,
                         item.Kind, item.Width, item.IsColor != 0, lanes, portName,
                         CoordinateBasis.Convert(SpatialValueKind.Position, true, new[] { item.Position[0], item.Position[1], item.Position[2] }), item);
-                    return NativeResult.Ok;
-                }
-
-                /// <summary>#290: an Output Property as it was in the step that sent the event's Output Signal.</summary>
-                internal NativeResult GetEventProperty(in NativeGameIoEvent item, string name, out double[] values)
-                {
-                    values = null;
-                    if (name == null) return NativeResult.InvalidArgument;
-                    var lanes = stackalloc double[16];
-                    uint width;
-                    NativeResult result;
-                    fixed (NativeGameIoEvent* source = &item)
-                    fixed (byte* pointer = LiberaFxPackageNames.Text(name, stackalloc byte[LiberaFxPackageNames.TextRoom], Encoding.UTF8))
-                        result = Native.libera_spawnable_host_game_io_event_property(Alive, source, pointer, lanes, out width);
-                    if (result != NativeResult.Ok) return result;
-                    values = new double[Math.Min(width, 16u)];
-                    for (var index = 0; index < values.Length; ++index) values[index] = lanes[index];
                     return result;
                 }
 
@@ -1213,6 +1212,7 @@ namespace LiberaFx.Unity
 
                 public void Dispose()
                 {
+                    if (handle != 0 && lent) handle = 0;
                     if (handle != 0) {
                         NativeInstance.Check(Native.libera_spawnable_host_release(handle)); handle = 0;
                         var returned = returnedToPool; returnedToPool = null; returned?.Invoke();

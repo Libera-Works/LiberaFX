@@ -140,6 +140,7 @@ namespace LiberaFx.Unity.Editor
                     // #300: and one of the effects whose material reads their own local time, whatever their ages.
                     Check(batches == 3, "three batches (" + batches + " batches)");
                     Check(members == 10, "every draw in a batch (" + members + " members)");
+                    CheckShaderTag();
                     CheckAllocations("batched");
                     on = Capture();
                     LiberaFxCpuSpriteBatches.Enabled = false;
@@ -166,8 +167,8 @@ namespace LiberaFx.Unity.Editor
             catch (Exception error) { Finish(error); }
         }
 
-        // #388: the frame of all effects (inputs, the shared advance, their draws) once more, with the time stopped: what it still
-        // allocates is of the world (a few objects), never of each effect or draw.
+        // #388: the frame of all effects (inputs, the shared advance, their draws) once more, with the time stopped: it
+        // allocates nothing, neither for the world nor for an effect or a batch.
         static void CheckAllocations(string how)
         {
             var frameOf = new List<Action>();
@@ -185,7 +186,40 @@ namespace LiberaFx.Unity.Editor
             }
             LiberaFxCpuSpriteBatches.Diagnostics = true;
             report += "allocations of a frame of " + effects + " effects, " + how + ": " + least + "\n";
-            Check(effects == 10 && least < effects, "no allocation for each effect, " + how + " (" + least + " objects for " + effects + " effects)");
+            Check(effects == 10 && least == 0, "a frame allocates nothing, " + how + " (" + least + " objects for " + effects + " effects)");
+        }
+
+        // A submission is configured every frame and keeps what the shader says of instancing: until its material gets another
+        // shader, or it gets another material.
+        static void CheckShaderTag()
+        {
+            static Material Tagged(string disableBatching) => new Material(ShaderUtil.CreateShaderAsset(
+                "Shader \"Hidden/LiberaFx/Tests/Batching" + disableBatching + "\" { SubShader { Tags { \"DisableBatching\" = \"" + disableBatching + "\" } Pass { } } }"))
+                { enableInstancing = true, renderQueue = 2000 };
+            var allows = Tagged("False");
+            var refuses = Tagged("True");
+            var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var submission = new LiberaFxRenderSubmission(new LiberaFxDrawPropertyState(0)) { enabled = true };
+            try
+            {
+                bool Instances(Material material)
+                {
+                    submission.Configure(cube.GetComponent<MeshFilter>().sharedMesh, material, 0, 0);
+                    submission.SetMatrix(Matrix4x4.identity);
+                    return submission.SupportsInstancing();
+                }
+                Check(Instances(allows) && Instances(allows), "a shader that allows instancing is drawn with it");
+                Check(!Instances(refuses), "another material: its shader refuses");
+                Check(Instances(allows), "the first material again");
+                allows.shader = refuses.shader;
+                (allows.enableInstancing, allows.renderQueue) = (true, 2000);
+                Check(!Instances(allows), "the same material with another shader, which refuses");
+            }
+            finally
+            {
+                submission.Dispose();
+                foreach (var each in new Object[] { cube, allows.shader, allows, refuses }) Object.DestroyImmediate(each);
+            }
         }
 
         static Action LateUpdateOf(MonoBehaviour target) => (Action)Delegate.CreateDelegate(typeof(Action), target,

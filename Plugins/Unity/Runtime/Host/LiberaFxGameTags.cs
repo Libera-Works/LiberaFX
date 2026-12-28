@@ -69,10 +69,6 @@ namespace LiberaFx.Unity
         internal static NativeResult StopOne(NativeSpawnableHost host, LiberaFxName name, out uint outcome) =>
             LiberaFx.Unity.Native.libera_spawnable_host_stop_with_signal_by_id(host.RuntimeHandle, name.Id, out outcome);
 
-        /// <summary>The LIBERA_GAME_STATE_* flags of an effect, 0 while they cannot be read.</summary>
-        internal static uint GameState(NativeSpawnableHost host) =>
-            Native.libera_spawnable_host_game_state(host.RuntimeHandle, out var flags) == NativeResult.Ok ? flags : 0;
-
         private enum Operation : uint { Hide = 0, HideAndFreeze = 1, Show = 2, Stop = 3 }
 
         private static readonly HashSet<LiberaFxEffect> playing = new HashSet<LiberaFxEffect>();

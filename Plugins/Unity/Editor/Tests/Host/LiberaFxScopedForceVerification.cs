@@ -95,10 +95,10 @@ namespace LiberaFx.Unity.Editor
                 var events = new List<SpawnableHostEvent>();
                 component.HostEventReceived += events.Add;
                 owner.SetActive(true);
-                Require(component.Play() == NativeResult.Ok, "Initial playback failed.");
+                Require(component.Play() == NativeResult.Ok && LiberaEffectFrames.Now(component) == NativeResult.Ok, "Initial playback failed.");
                 events.Clear();
                 Require(component.NotifyEndRequest(rootSpawnSignalGuid) == NativeResult.Ok &&
-                    component.NotifyEndRequest(rootSpawnSignalGuid) == NativeResult.Ok,
+                    component.NotifyEndRequest(rootSpawnSignalGuid) == NativeResult.Ok && LiberaEffectFrames.Now(component) == NativeResult.Ok,
                     "Root EndRequest did not execute both user signal arrivals.");
                 var spawns = events.Where(item => item.EventKind == SpawnableHostEventKind.Spawn).ToArray();
                 Require(spawns.Length == 2 && spawns[0].ContainerId.SequenceEqual(spawns[1].ContainerId),
@@ -123,21 +123,18 @@ namespace LiberaFx.Unity.Editor
                     "Force did not retire exactly the affected scope.");
                 Require(gpu.All(item => !item || (!item.IsRunning && !item.IsConfigured)),
                     "Forced GPU work remained running/configured.");
-                Require(events.Count == 1 && events[0].EventKind == SpawnableHostEventKind.ForceTerminated &&
-                    events[0].InstanceId == first.InstanceId &&
+                Require(LiberaEffectFrames.Now(component) == NativeResult.Ok && events.Count == 1 &&
+                    events[0].EventKind == SpawnableHostEventKind.ForceTerminated && events[0].InstanceId == first.InstanceId &&
                     events[0].ContainerId.SequenceEqual(first.ContainerId),
                     "Force was not forwarded once with the exact identity (or synthesized Destroy).");
                 Require(component.ForceTerminateChild(first.ContainerId, first.InstanceId) == NativeResult.Ok &&
-                    events.Count == 1, "Duplicate force replayed a notification.");
+                    LiberaEffectFrames.Now(component) == NativeResult.Ok && events.Count == 1, "Duplicate force replayed a notification.");
                 events.Clear();
                 Require(component.ForceTerminate() == NativeResult.Ok && component.IsForceTerminated &&
-                    component.State == LiberaFxEffectState.Finished && component.ActiveRenderScopeCount == 0,
-                    "Whole-effect force retained root/child render scopes.");
-                Require(events.Count == 1 && events[0].EventKind == SpawnableHostEventKind.ForceTerminated &&
-                    events[0].InstanceId == 0 && events[0].ContainerId.All(value => value == 0),
-                    "Whole-effect kind 5 invalidation identity was not forwarded.");
-                Require(component.ForceTerminate() == NativeResult.Ok && events.Count == 1,
-                    "Whole-effect duplicate replayed an event.");
+                    component.ActiveRenderScopeCount == 0, "Whole-effect force retained root/child render scopes.");
+                Require(LiberaEffectFrames.Now(component) == NativeResult.Ok && component.State == LiberaFxEffectState.Finished && events.Count == 0,
+                    "The frame after a whole-effect force ends the play, and its instances say nothing of their own.");
+                Require(component.ForceTerminate() == NativeResult.Ok, "A second whole-effect force.");
                 Require(component.Play() == NativeResult.Ok && !component.IsForceTerminated,
                     "Restart after force failed.");
                 var reentrantForce = NativeResult.NotReady;
@@ -148,7 +145,7 @@ namespace LiberaFx.Unity.Editor
                 };
                 component.HostEventReceived += forceOnSpawn;
                 Require(component.NotifyEndRequest(rootSpawnSignalGuid) == NativeResult.Ok &&
-                    reentrantForce == NativeResult.Ok && component.ActiveRenderScopeCount == 0,
+                    LiberaEffectFrames.Now(component) == NativeResult.Ok && reentrantForce == NativeResult.Ok && component.ActiveRenderScopeCount == 0,
                     "Force from an event callback retained/resurrected a stale render scope.");
                 component.HostEventReceived -= forceOnSpawn;
                 Require(component.Stop() == NativeResult.Ok, "Cleanup Stop failed after restart.");

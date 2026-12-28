@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -124,6 +123,8 @@ namespace LiberaFx.Unity.Editor
                 for (var index = 0; index < 2; ++index)
                     Require(component.SendSignal("spawn") == NativeResult.Ok,
                         "Could not fire root InputSignal 'spawn'.");
+                if (advanceInPlayMode) { yield return null; yield return null; }
+                else NextFrame(component);
                 var spawned = hostEvents.Where(item => item.Kind == 1 &&
                     item.ContainerId.SequenceEqual(container)).ToArray();
                 Require(spawned.Length == 2 && spawned[0].InstanceId != 0 &&
@@ -171,14 +172,7 @@ namespace LiberaFx.Unity.Editor
                 }
                 else
                 {
-                    var lateUpdate = typeof(LiberaFxEffect).GetMethod("LateUpdate",
-                        BindingFlags.Instance | BindingFlags.NonPublic);
-                    var elapsed = typeof(LiberaFxEffect).GetField("realElapsed",
-                        BindingFlags.Instance | BindingFlags.NonPublic);
-                    Require(lateUpdate != null && elapsed != null,
-                        "Could not locate the component's Unity frame-advance hook.");
-                    elapsed.SetValue(component, 1d - (double)Time.deltaTime);
-                    lateUpdate.Invoke(component, null);
+                    LiberaEffectFrames.To(component, 1);
                 }
                 Require(string.IsNullOrEmpty(component.LastError),
                     "Advancing the instance package failed: " + component.LastError);
@@ -216,17 +210,14 @@ namespace LiberaFx.Unity.Editor
                 Debug.Log("PASS source-batch instance Game I/O acceptance (" +
                     (advanceInPlayMode ? "Play Mode" : "Edit Mode") + ").");
 
-                // #593: a call by name and the key of an instance allocate nothing.
+                // #593: a call by name and the key of a template allocate nothing.
                 void VerifyNoAllocations()
                 {
                     var speed = new[] { secondSpeed };
                     var instance = spawned[1].InstanceId;
                     Require(new LiberaFxTemplateKey(container).Equals(new LiberaFxTemplateKey(templateId)) &&
                         new LiberaFxTemplateKey(container).ToString() == templateId.ToString("D"), "A template's key is not its id.");
-                    var scopes = new Dictionary<LiberaFxScopeKey, int>
-                    {
-                        { new LiberaFxScopeKey(container, spawned[0].InstanceId), 1 }, { new LiberaFxScopeKey(container, instance), 2 }
-                    };
+                    var templates = new Dictionary<LiberaFxTemplateKey, int> { { new LiberaFxTemplateKey(container), 2 } };
                     var ok = true;
                     var kept = new LiberaFxName("speed");
                     Action calls = () =>
@@ -235,13 +226,12 @@ namespace LiberaFx.Unity.Editor
                         {
                             ok &= component.SetInstanceProperty(secondGeneration, container, instance, "speed", speed) == NativeResult.Ok;
                             ok &= component.SetInstanceProperty(secondGeneration, container, instance, kept, speed) == NativeResult.Ok;
-                            ok &= scopes.TryGetValue(new LiberaFxScopeKey(container, instance), out var found) && found == 2;
-                            ok &= !scopes.ContainsKey(new LiberaFxScopeKey(container, ulong.MaxValue));
+                            ok &= templates.TryGetValue(new LiberaFxTemplateKey(container), out var found) && found == 2;
                         }
                     };
                     calls();
                     var allocations = LiberaManagedAllocations.Count(calls);
-                    Require(ok && allocations == 0, "20 calls by name and keys of instances: " + allocations + " allocations.");
+                    Require(ok && allocations == 0, "20 calls by name and keys of templates: " + allocations + " allocations.");
                 }
 
                 void VerifyProperty(SpawnableHostEvent target, ulong generation, string name, double[] expected)

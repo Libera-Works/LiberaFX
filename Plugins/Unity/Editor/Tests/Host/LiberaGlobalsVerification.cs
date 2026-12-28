@@ -29,7 +29,6 @@ namespace LiberaFx.Unity.Editor
         static readonly List<string> warnings = new List<string>();
         static byte[] package, without, trulyRandomSystem;
         static string list;
-        static bool shared, seeded;
         static IEnumerator<object> script;
         static int lastFrame;
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "globals-verification.txt");
@@ -92,17 +91,13 @@ namespace LiberaFx.Unity.Editor
             var first = OnlyWhenUsed();
             while (first.MoveNext()) yield return null;
             Require(Ok(LiberaFxGlobals.SetList(list)) && LiberaFxGlobals.SetList("{ no") == NativeResult.InvalidArgument, "The list, and what is not one.");
-            foreach (var each in new[] { false, true })
+            foreach (var part in new[] { EveryType(), RotationAndLength(), Handlers(), SeveralEffects(), FramesWithoutEffects(), ResumeInDebugger(), StateSignals(), Scenes(), Threads(), Seeds() })
             {
-                shared = each;
-                foreach (var part in new[] { EveryType(), RotationAndLength(), Handlers(), SeveralEffects(), FramesWithoutEffects(), ResumeInDebugger(), StateSignals(), Scenes(), Threads(), Seeds() })
-                {
-                    while (part.MoveNext()) yield return null;
-                    foreach (var (id, handler) in bound) LiberaFxGlobals.UnbindSignal(id, handler);
-                    bound.Clear();
-                    foreach (var effect in effects) if (effect) Object.DestroyImmediate(effect.gameObject);
-                    effects.Clear();
-                }
+                while (part.MoveNext()) yield return null;
+                foreach (var (id, handler) in bound) LiberaFxGlobals.UnbindSignal(id, handler);
+                bound.Clear();
+                foreach (var effect in effects) if (effect) Object.DestroyImmediate(effect.gameObject);
+                effects.Clear();
             }
             Require(warnings.Count(text => text.Contains("has another type")) == 1 && warnings.Count(text => text.Contains("no global Input Property")) == 1,
                 "Each wrong id and type is said once: " + string.Join(" | ", warnings));
@@ -258,7 +253,7 @@ namespace LiberaFx.Unity.Editor
             LiberaFxGlobals.SendSignal(Hit, 2f);
             yield return null;
             NoErrors();
-            Require(senders.Count == 2 && senders[0] && !senders[1], "The Signal of an effect that a handler destroyed is heard, without an effect: " + senders.Count);
+            Require(senders.Count == 1 && senders[0], "The Signal of an effect that a handler destroyed is not heard: " + senders.Count);
             done = withEffect = 0;
             Require(Ok(senders[0].Finish()), "Finish.");
             for (var frame = 0; frame < 3; ++frame) yield return null;
@@ -293,7 +288,6 @@ namespace LiberaFx.Unity.Editor
         // must not touch it, and what the game sent in the pause still passes by unheard.
         static IEnumerator<object> ResumeInDebugger()
         {
-            if (shared) yield break; // the debugger plays one effect on its own
             var booms = new List<double>();
             Bind(Boom, item => booms.Add(item.Values[0]));
             var effect = Place(package);
@@ -338,7 +332,7 @@ namespace LiberaFx.Unity.Editor
             Place(package);
             yield return null;
             var old = SceneManager.GetActiveScene();
-            SceneManager.SetActiveScene(SceneManager.CreateScene("Globals " + shared));
+            SceneManager.SetActiveScene(SceneManager.CreateScene("Globals"));
             var gone = SceneManager.UnloadSceneAsync(old);
             while (!gone.isDone) yield return null;
             Place(package);
@@ -386,8 +380,7 @@ namespace LiberaFx.Unity.Editor
             }
             var asks = WithFlags(0x80, 2);
             var trulyRandom = WithFlags(0, 1);
-            if (!seeded) Require(Place(asks).InstanceSeed == 0x916461b9, "A game that sets no seed starts from a fixed one: " + LiberaFxRandom.State);
-            seeded = true;
+            Require(Place(asks).InstanceSeed == 0x916461b9, "A game that sets no seed starts from a fixed one: " + LiberaFxRandom.State);
             LiberaFxRandom.SetGameSeed(5);
             var fire = Place(asks);
             Require(fire.InstanceSeed == 0xe6b4526e, "The first: " + fire.InstanceSeed);
@@ -485,7 +478,6 @@ namespace LiberaFx.Unity.Editor
             owner.SetActive(false);
             var effect = owner.AddComponent<LiberaFxEffect>();
             Set(effect, "playOnEnable", false);
-            Set(effect, "useSharedSimulation", shared);
             effect.Package = asset;
             owner.SetActive(true);
             effects.Add(effect);

@@ -113,7 +113,6 @@ namespace LiberaFx.Unity.Editor
             owner.SetActive(false);
             row.effect = owner.AddComponent<LiberaFxEffect>();
             Set(row.effect, "playOnEnable", false);
-            Set(row.effect, "useSharedSimulation", false); // every frame is done when this script looks
             var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.name = row.file;
             asset.SetPackageBytes(Bytes(row.file));

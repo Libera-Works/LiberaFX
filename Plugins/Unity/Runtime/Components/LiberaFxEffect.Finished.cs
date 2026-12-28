@@ -23,14 +23,12 @@ namespace LiberaFx.Unity
         Destroy = 2
     }
 
-    // #290 (docs/design/game-api.md §10): the end of a play. LiberaFxGlobals tells it at the end of the effects' frame, never from
+    // #290 (docs/design/game-api.md §10): the end of a play, as Core tells it at the end of the effects' frame, never from
     // inside a call or an advance, so a handler may destroy the object.
     public sealed partial class LiberaFxEffect
     {
         [SerializeField, Tooltip("#290: what happens to this GameObject when the effect is over: nothing, Disable (switched off, to be used again) or Destroy. Not when the effect plays again by then.")]
         private LiberaFxWhenFinished whenFinished;
-        private uint playNumber;
-        private bool playOpen; // Play was called in the game, and its end is not on its way yet
 
         /// <summary>What happens to the GameObject when the effect is over. Nothing, unless you choose it.</summary>
         public LiberaFxWhenFinished WhenFinished { get => whenFinished; set => whenFinished = value; }
@@ -40,26 +38,9 @@ namespace LiberaFx.Unity
         /// the play that it ends. An object that is destroyed or switched off sends nothing.</summary>
         public event Action<LiberaFxFinishReason> Finished;
 
-        private void OpenPlay()
+        internal void TellFinished(in NativePlayerEvent told)
         {
-            ClosePlay(LiberaFxFinishReason.Stopped); // it waited for a library
-            if (!Application.isPlaying || manualPreviewTime) return;
-            playOpen = true;
-            ++playNumber;
-        }
-
-        // Stopped after it had run out: it ended.
-        private LiberaFxFinishReason EndReason => rootFinished && !effectForced ? LiberaFxFinishReason.Ended : LiberaFxFinishReason.Stopped;
-
-        private void ClosePlay(LiberaFxFinishReason reason)
-        {
-            if (!playOpen) return;
-            playOpen = false;
-            LiberaFxGlobals.QueueEnd(this, playNumber, reason);
-        }
-
-        internal void TellEnd(uint play, LiberaFxFinishReason reason)
-        {
+            var reason = (LiberaFxFinishReason)told.reason;
             var handlers = Finished;
             if (handlers != null)
                 foreach (Action<LiberaFxFinishReason> handler in handlers.GetInvocationList())
@@ -68,7 +49,7 @@ namespace LiberaFx.Unity
                     try { handler(reason); }
                     catch (Exception error) { Debug.LogException(error, this); }
                 }
-            if (!this || play != playNumber) return; // it plays again
+            if (!this || PlayState.play != told.play) return; // it plays again, or was switched off
             if (whenFinished == LiberaFxWhenFinished.Disable) gameObject.SetActive(false);
             else if (whenFinished == LiberaFxWhenFinished.Destroy) Destroy(gameObject);
         }

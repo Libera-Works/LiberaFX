@@ -58,7 +58,6 @@ namespace LiberaFx.Unity
             EndStates(); // #352
             SignalReceived = null;
             bindings.Clear();
-            players.Clear();
             hasBasis = basisWarned = false;
         }
 
@@ -82,7 +81,8 @@ namespace LiberaFx.Unity
             return made;
         }
 
-        internal static bool HasStore { get { lock (gate) return store != 0; } }
+        internal static bool HasStore => StoreInUse != 0;
+        internal static ulong StoreInUse { get { lock (gate) return store; } }
 
         /// <summary>The project's list in place of the one in Resources: the text of a project.lfxsettings. For a game that brings
         /// it another way. Values that were set stay. InvalidArgument: it is not a valid list; nothing changes.</summary>

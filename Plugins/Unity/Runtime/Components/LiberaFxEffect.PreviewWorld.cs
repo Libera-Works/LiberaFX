@@ -5,49 +5,13 @@ namespace LiberaFx.Unity
 {
     public sealed partial class LiberaFxEffect
     {
-        // #179 one step of a manual preview instance inside a LiberaFxPreviewWorld frame. Shared: the instance publishes
-        // its frame inputs and joins the world's frame (time, delta). Alone: it cannot share (a debugger is attached),
-        // so it advances on its own. Done: nothing to step, or the step failed (result).
-        internal enum PreviewStep { Done, Shared, Alone }
-
-        internal PreviewStep BeginPreviewStep(double time, out double delta, out NativeResult result)
+        internal LiberaFxStage Stage => stage;
+        internal bool CanStep => manualPreviewTime && host != null && !debugging;
+        internal NativeResult LastResult => PlayState.lastResult;
+        internal ulong PrepareStep()
         {
-            UnityInstanceSession.RequireMainThread();
-            delta = 0;
-            result = NativeResult.Ok;
-            if (scriptActionDepth != 0) { result = NativeResult.Busy; return PreviewStep.Done; }
-            if (!manualPreviewTime || host == null || debugging)
-            {
-                result = NativeResult.NotReady;
-                return PreviewStep.Done;
-            }
-            if (double.IsNaN(time) || double.IsInfinity(time) || time < realElapsed)
-            {
-                result = NativeResult.InvalidArgument;
-                return PreviewStep.Done;
-            }
-            if (rootFinished) DeliverAfterFinish(host); // a handler may have started the effect again
-            else if (time != realElapsed) return ShareStep(time, out delta, out result);
-            return PreviewStep.Done;
-        }
-
-        private PreviewStep ShareStep(double time, out double delta, out NativeResult result)
-        {
-            delta = 0;
-            result = NativeResult.Ok;
-            if (!SharedFrameIsCurrent(host) ||
-                PreparedNative.libera_spawnable_host_execution_capabilities(host.RuntimeHandle, out var capabilities) != NativeResult.Ok ||
-                (capabilities & 1) == 0)
-                return PreviewStep.Alone;
-            if (!PublishFrameInputs(host)) { result = NativeResult.NotReady; return PreviewStep.Done; }
-            result = PublishQuality(host);
-            if (result != NativeResult.Ok)
-            {
-                FailPlayback(result, "Publishing host quality failed: " + result + ".", host);
-                return PreviewStep.Done;
-            }
-            delta = time - realElapsed;
-            return PreviewStep.Shared;
+            UpdateHeard();
+            return player;
         }
 
         // #370: a Timeline outside Play Mode moves the effect with AdvancePreview, on the scene's own component.
@@ -60,14 +24,13 @@ namespace LiberaFx.Unity
             manualPreviewTime = false;
         }
 
-        internal NativeSpawnableHost PreviewHost => host;
-        /// <summary>#261: the host the budget reads the hidden state of (null while none plays).</summary>
-        internal NativeSpawnableHost BudgetHost => host;
+        /// <summary>The host that plays or has finished; null when none does.</summary>
+        internal NativeSpawnableHost PlayingHost => host;
         // #289 (LiberaFxGameTags): the playing host (null once the effect has finished), and the release after a Stop that killed it.
         internal NativeSpawnableHost GameTagHost => rootFinished || effectForced ? null : host;
         internal void ReleaseStoppedPlayback(NativeSpawnableHost stopped)
         {
-            if (host == stopped) ReleasePlayback(stopped);
+            if (host == stopped) StopPlayback();
         }
     }
 
@@ -76,86 +39,63 @@ namespace LiberaFx.Unity
     // scene is not the game: it has its own world, so play mode effects and the preview never mix.
     internal sealed unsafe class LiberaFxPreviewWorld : IDisposable
     {
-        private const int MaximumEffects = 64;
+        /// <summary>Core adds up the steps: a time that differs by less than this is reached.</summary>
+        internal const double SameTime = 1e-9;
+        private readonly uint maximumEffects;
         private ulong world;
-        private readonly SharedEffectFrame[] frames = new SharedEffectFrame[MaximumEffects];
-        private readonly LiberaFxEffect[] shared = new LiberaFxEffect[MaximumEffects];
-        private readonly NativeSpawnableHost[] hosts = new NativeSpawnableHost[MaximumEffects];
-        private readonly List<LiberaFxEffect> alone = new List<LiberaFxEffect>();
-        private readonly List<double> aloneTimes = new List<double>();
+        private readonly List<LiberaFxEffect> behind = new List<LiberaFxEffect>();
+        private ulong[] players = new ulong[1];
+
+        internal LiberaFxPreviewWorld(uint maximumEffects = 64) => this.maximumEffects = maximumEffects;
 
         /// <summary>Advances every instance that is behind <paramref name="target"/> by at most <paramref name="step"/>
-        /// seconds, all in one world frame. False when nothing was behind.</summary>
+        /// seconds, those that are at the same time in one world frame. False when nothing was behind.</summary>
         internal bool Step(IReadOnlyList<LiberaFxEffect> instances, double target, double step, out NativeResult result)
         {
             result = NativeResult.Ok;
-            var count = 0;
-            alone.Clear();
-            aloneTimes.Clear();
+            behind.Clear();
             foreach (var instance in instances)
             {
-                if (!instance || instance.State == LiberaFxEffectState.Finished || instance.SteppedSeconds >= target) continue;
-                var time = Math.Min(target, instance.SteppedSeconds + step);
-                switch (instance.BeginPreviewStep(time, out var delta, out var begun))
-                {
-                    case LiberaFxEffect.PreviewStep.Shared when count < MaximumEffects:
-                        shared[count] = instance;
-                        hosts[count] = instance.PreviewHost;
-                        frames[count++] = new SharedEffectFrame { host = instance.PreviewHost.RuntimeHandle, time = time, delta = delta };
-                        break;
-                    case LiberaFxEffect.PreviewStep.Done:
-                        if (begun != NativeResult.Ok) { result = begun; Clear(count); return true; }
-                        break;
-                    default:
-                        alone.Add(instance);
-                        aloneTimes.Add(time);
-                        break;
-                }
+                if (!instance || instance.State == LiberaFxEffectState.Finished || instance.SteppedSeconds >= target - SameTime) continue;
+                behind.Add(instance);
             }
-            if (count == 0 && alone.Count == 0) return false;
-            if (count > 0)
+            if (behind.Count == 0) return false;
+            while (behind.Count != 0 && result == NativeResult.Ok)
             {
-                if (world == 0)
+                var delta = Math.Min(target - behind[0].SteppedSeconds, step);
+                var count = 0;
+                var left = 0;
+                if (players.Length < behind.Count) players = new ulong[behind.Count];
+                foreach (var instance in behind)
                 {
-                    result = PreparedNative.libera_effect_world_create(MaximumEffects, LiberaFxWorkerThreads.Handle, out world);
-                    if (result != NativeResult.Ok) { world = 0; Clear(count); return true; }
+                    if (!instance.CanStep) { result = NativeResult.NotReady; return true; }
+                    if (Math.Abs(Math.Min(target - instance.SteppedSeconds, step) - delta) < SameTime) players[count++] = instance.PrepareStep();
+                    else behind[left++] = instance;
                 }
-                NativeResult status;
-                var worldDelta = 0d;
-                for (var index = 0; index < count; ++index) worldDelta = Math.Max(worldDelta, frames[index].delta);
-                fixed (SharedEffectFrame* data = frames)
-                    status = PreparedNative.libera_effect_world_advance(world, data, (uint)count, worldDelta);
-                LiberaGpuPool.BeginScope(); // #278: one GPU pool scope around the completions
-                try
-                {
-                    for (var i = 0; i < count; ++i)
-                    {
-                        var instance = shared[i];
-                        var host = hosts[i];
-                        if (!instance || !instance.SharedFrameIsCurrent(host)) continue;
-                        var frame = frames[i];
-                        // Preflight errors execute nothing: each instance advances on its own then.
-                        instance.CompleteSharedFrame(host, frame.time, frame.delta,
-                            status == NativeResult.Ok ? frame.result : host.Advance(frame.time, frame.delta), count);
-                    }
-                }
-                finally { LiberaGpuPool.EndScope(); }
-                Clear(count);
-            }
-            for (var i = 0; i < alone.Count; ++i)
-            {
-                var advanced = alone[i].AdvancePreview(aloneTimes[i]);
-                if (advanced != NativeResult.Ok && result == NativeResult.Ok) result = advanced;
+                behind.RemoveRange(left, behind.Count - left);
+                result = Step(LiberaFxStage.Preview, count, delta);
             }
             foreach (var instance in instances)
                 if (instance && !string.IsNullOrEmpty(instance.LastError) && result == NativeResult.Ok) result = NativeResult.NotReady;
             return true;
         }
 
-        private void Clear(int count)
+        internal NativeResult Step(LiberaFxEffect effect, double delta)
         {
-            Array.Clear(shared, 0, count);
-            Array.Clear(hosts, 0, count);
+            players[0] = effect.PrepareStep();
+            if (effect.Player == 0) return NativeResult.NotReady;
+            var result = Step(effect.Stage, 1, delta);
+            return result == NativeResult.Ok && effect && effect.State == LiberaFxEffectState.Failed ? effect.LastResult : result;
+        }
+
+        private NativeResult Step(LiberaFxStage stage, int count, double delta)
+        {
+            if (world == 0)
+            {
+                var made = PreparedNative.libera_effect_world_create(maximumEffects, LiberaFxWorkerThreads.Handle, out world);
+                if (made != NativeResult.Ok) { world = 0; return made; }
+            }
+            fixed (ulong* chosen = players) return stage.Step(world, chosen, (uint)count, delta);
         }
 
         public void Dispose()

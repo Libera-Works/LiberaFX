@@ -40,9 +40,8 @@ namespace LiberaFx.Unity
         public NativeResult SendSignal(LiberaFxName name)
         {
             if (RefuseSignal(out var refused)) return refused;
-            var current = host;
             if (debugging) return SubmitDebug(2, name: name.Text);
-            return SignalSent(current, current.FireGameSignal(name));
+            return SignalSent(host.FireGameSignal(name));
         }
 
         /// <summary>#196 a Signal that carries a value: 1, 2, 3, 4 or 16 numbers as they are (effect space, colours, scalars).
@@ -80,22 +79,18 @@ namespace LiberaFx.Unity
         {
             if (RefuseSignal(out var refused)) return refused;
             if (debugging) return NativeResult.Busy;
-            var current = host;
-            return SignalSent(current, current.FireGameSignal(name, values, kind));
+            return SignalSent(host.FireGameSignal(name, values, kind));
         }
 
         private bool RefuseSignal(out NativeResult result)
         {
-            result = WrongThread(nameof(SendSignal)) || scriptActionDepth != 0 ? NativeResult.Busy :
+            result = WrongThread(nameof(SendSignal)) ? NativeResult.Busy :
                 host == null || rootFinished || effectForced ? NativeResult.NotReady : NativeResult.Ok;
             return result != NativeResult.Ok;
         }
 
-        private NativeResult SignalSent(NativeSpawnableHost current, NativeResult result)
-        {
-            DrainEvents(current);
-            return host != current || result == NativeResult.Ok ? NativeResult.Ok : Report(result, "Signal failed: " + result + ".");
-        }
+        private NativeResult SignalSent(NativeResult result) =>
+            result == NativeResult.Ok ? result : Report(result, "Signal failed: " + result + ".");
 
         // ---- Properties ----
 

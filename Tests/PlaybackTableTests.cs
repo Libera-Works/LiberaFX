@@ -13,7 +13,7 @@ internal static class PlaybackTableTests
     private const string Table = "playback-table.txt";
     internal const double Frame = 1 / 60.0;
     private const double Short = 5.5 / 60; // the particles of "short" are dead in frame 6
-    private static readonly string[] Engines = ["core", "unreal", "unreal/shared", "unity", "unity/shared", "godot"];
+    private static readonly string[] Engines = ["core", "unreal", "unreal/shared", "unity", "godot"];
     private static readonly string[] Packages = ["loop", "short", "brief", "pair", "none"];
     private static readonly string[] States = ["idle", "loading", "playing", "ending", "finished", "failed", "deleted"];
     private static readonly string[] Fields = ["state", "time", "cpu", "call", "events"];

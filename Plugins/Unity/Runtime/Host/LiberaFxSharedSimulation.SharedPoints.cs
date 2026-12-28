@@ -81,6 +81,7 @@ namespace LiberaFx.Unity
         private void ReportDanglingReads()
         {
             if (++advances % DanglingEvery != 0) return;
+            if (danglingSince.Count == 0 && (SharedPointsNative.libera_effect_world_dangling_shared_reads(world, out var dangling) != NativeResult.Ok || dangling == 0)) return;
             danglingNow.Clear();
             foreach (var name in DanglingSharedReads())
             {

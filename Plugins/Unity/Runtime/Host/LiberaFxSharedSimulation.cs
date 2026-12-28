@@ -15,22 +15,12 @@ namespace LiberaFx.Unity
         // #109: the platform profile's maxEffects (at the profile's default tier), capped at the reserved 1024.
         private static uint ProfiledMaximumEffects => (uint)Math.Min((ulong)MaximumEffects, LiberaFxRuntimeProfile.Limit(
             LiberaFxRuntimeProfile.MaxEffects, LiberaFxRuntimeProfile.Tier(default), (ulong)MaximumEffects));
-        private struct Pending
-        {
-            internal LiberaFxEffect component;
-            internal NativeSpawnableHost host;
-            internal double time, delta;
-        }
         private static LiberaFxSharedSimulation instance;
         // Core's prepared playback cache: keyed by the package bytes and host options; acquired hosts keep their pool.
         private ulong preparedCache;
         private static readonly Action ReturnedToPreparedPool = () => { };
-        private readonly Pending[] pending = new Pending[MaximumEffects], ready = new Pending[MaximumEffects];
-        private readonly SharedEffectFrame[] frames = new SharedEffectFrame[MaximumEffects];
-        private int count;
         private ulong world, globals;
-        private bool running;
-        private bool windLeft; // #562: an effect advanced, or its lingering wind is still there
+        private double largestDelta = -1; // of the effects that advance in this frame; negative: none
         // World Field glue: the effects' host coordinates. #162: the first effect that joins the world sets it (Adopt,
         // before its first frame), so Field Sources and queries never use a default basis; each tick then takes it
         // from the first host that advances.
@@ -46,9 +36,11 @@ namespace LiberaFx.Unity
         private bool sceneDepthSet;
         private LiberaFxSceneDepth.CpuImage sceneDepthTest;
         private bool sceneDepthTestDirty;
-        private void Awake()
+        private void Awake() => MakeWorld();
+        private void MakeWorld()
         {
             NativeInstance.Check(PreparedNative.libera_effect_world_create(ProfiledMaximumEffects, LiberaFxWorkerThreads.Handle, out world));
+            if (globals != 0) NativeInstance.Check(NativeGlobals.libera_effect_world_set_global_io(world, globals));
         }
         private static LiberaFxSharedSimulation Ensure()
         {
@@ -143,20 +135,15 @@ namespace LiberaFx.Unity
         }
         /// <summary>The basis the shared world converts Fields, queries and physics events with (tests).</summary>
         internal static CoordinateBasis WorldBasis => instance ? instance.basis : CoordinateBasis.Unity;
-        internal static bool Queue(LiberaFxEffect component, NativeSpawnableHost host, double time, double delta)
+        /// <summary>The effect advances with this frame by delta seconds of its own time.</summary>
+        internal static NativeResult Add(LiberaFxEffect component, LiberaFxStage stage, double delta, double timeScale)
         {
             var owner = Ensure();
-            Adopt(host.CoordinateBasis);
-            if (owner.running || owner.count == MaximumEffects) return false;
-            if (owner.world == 0)
-            {
-                NativeInstance.Check(PreparedNative.libera_effect_world_create(ProfiledMaximumEffects, LiberaFxWorkerThreads.Handle, out owner.world));
-                if (owner.globals != 0) NativeInstance.Check(NativeGlobals.libera_effect_world_set_global_io(owner.world, owner.globals));
-            }
-            for (var i = 0; i < owner.count; ++i)
-                if (ReferenceEquals(owner.pending[i].host, host)) return false;
-            owner.pending[owner.count++] = new Pending { component = component, host = host, time = time, delta = delta };
-            return true;
+            if (stage != LiberaFxStage.GameInUse) return NativeResult.NotReady; // of a game that is over
+            if (owner.world == 0) owner.MakeWorld();
+            var result = stage.Add(owner.world, component, delta, timeScale);
+            if (result == NativeResult.Ok) owner.largestDelta = Math.Max(owner.largestDelta, delta);
+            return result;
         }
         internal static void KeepAlive() => Ensure();
         /// <summary>#290: the world's effects read and send to this store from the next advance on.</summary>
@@ -169,83 +156,54 @@ namespace LiberaFx.Unity
         }
         private void LateUpdate()
         {
-            AdvanceQueued();
-            LiberaFxGlobals.Deliver(); // also what effects sent that advanced on their own, or that are gone
-        }
-        private void AdvanceQueued()
-        {
             // #153: automatic shrinking of grown pools (off unless the profile sets preparedPoolIdleTrimSeconds).
             if (preparedCache != 0) PreparedNative.libera_prepared_cache_update(preparedCache);
             LiberaGpuPool.Trim(); // #278: emptied GPU pool chunks go after their hold
-            if (count == 0)
+            LiberaFxGlobals.Listen();
+            // #562: the wind that effects left ages without them.
+            var worldDelta = largestDelta >= 0 ? largestDelta : Time.deltaTime;
+            largestDelta = -1;
+            var stage = LiberaFxStage.GameInUse;
+            if (stage != null)
             {
-                LiberaFxCpuSpriteBatches.FlushIfDirty(); // #265: a batched draw that left still changes its batch
-                // #290: an effect that starts later does not hear what the game sent in this frame.
-                if (world != 0 && globals != 0) NativeGlobals.libera_effect_world_skip_global_signals(world);
-                // #562: the wind that effects left ages without them; no call once it is gone.
-                if (world != 0 && windLeft)
-                    windLeft = PreparedNative.libera_effect_world_pass_time(world, Time.deltaTime, out var left) != NativeResult.Ok || left != 0;
-                return;
+                if (world == 0) MakeWorld(); // also a play that could not begin tells its end
+                var result = stage.Frame(world, worldDelta, this);
+                if (result != NativeResult.Ok) Debug.LogError("LIBERA FX: the effects did not advance: " + result);
             }
-            var valid = 0;
-            for (var i = 0; i < count; ++i)
+            LiberaFxCpuSpriteBatches.FlushIfDirty(); // #265: a batched draw that left, also by a handler, still changes its batch
+        }
+        // The effects of the frame are the items of the stage.
+        internal void BeforeAdvance(LiberaFxStage stage)
+        {
+            var first = true;
+            for (var index = 0; index < stage.ItemCount; ++index)
             {
-                var next = pending[i]; pending[i] = default;
-                // Paused after it was queued: this frame has not run, so the pause drops it.
-                if (!next.component || next.component.IsPaused || !next.component.SharedFrameIsCurrent(next.host)) continue;
-                if (valid == 0) { basis = next.host.CoordinateBasis; hasBasis = true; }
-                else if (!mixedBasisWarned && !basis.Equals(next.host.CoordinateBasis))
+                var host = stage.ItemEffect(index)?.PlayingHost;
+                if (host == null) continue;
+                if (first)
+                {
+                    basis = host.CoordinateBasis;
+                    hasBasis = true;
+                    first = false;
+                }
+                else if (!mixedBasisWarned && !basis.Equals(host.CoordinateBasis))
                 {
                     // #162: Fields, queries and physics events of the world use the first effect's basis.
                     mixedBasisWarned = true;
                     Debug.LogWarning("LIBERA FX: effects with different coordinate bases share one world; its Fields and " +
                         "physics use the first effect's. Give them the same basis.");
                 }
-                ready[valid] = next;
-                frames[valid++] = new SharedEffectFrame { host = next.host.RuntimeHandle, time = next.time, delta = next.delta };
             }
-            count = 0;
-            running = true;
-            try
-            {
-                UpdateSceneDepth(valid);
-                BeforeBudgetAdvance(); // #233
-                NativeResult status;
-                var worldDelta = 0d; // #290: the largest delta, until the frame's own delta is passed here.
-                for (var index = 0; index < valid; ++index) worldDelta = Math.Max(worldDelta, frames[index].delta);
-                fixed (SharedEffectFrame* data = frames)
-                    status = PreparedNative.libera_effect_world_advance(world, data, (uint)valid, worldDelta);
-                windLeft = true;
-                LastPhysicsEventCount = 0;
-                AfterBudgetAdvance(status == NativeResult.Ok ? valid : 0); // #233
-                if (status == NativeResult.Ok)
-                {
-                    ApplyPhysicsEvents();
-                    ReportDanglingReads(); // #203 stage C
-                }
-                // Preflight errors execute nothing; fall back per instance on the
-                // owner thread. A failed instance never suppresses other effects.
-                // #265: the CPU sprites the completions draw join batches, built once after them (End).
-                LiberaFxCpuSpriteBatches.Begin(valid > 1);
-                try
-                {
-                // #278: one GPU pool scope around the completions: each pool chunk steps once per kernel for all.
-                LiberaGpuPool.BeginScope();
-                try
-                {
-                    for (var i = 0; i < valid; ++i)
-                    {
-                        var next = ready[i]; ready[i] = default;
-                        if (!next.component || !next.component.SharedFrameIsCurrent(next.host)) continue;
-                        next.component.CompleteSharedFrame(next.host, next.time, next.delta,
-                            status == NativeResult.Ok ? frames[i].result : next.host.Advance(next.time, next.delta), valid);
-                    }
-                }
-                finally { LiberaGpuPool.EndScope(); }
-                }
-                finally { LiberaFxCpuSpriteBatches.End(); }
-            }
-            finally { running = false; }
+            UpdateSceneDepth(stage);
+            BeforeBudgetAdvance(); // #233
+        }
+        internal void AfterAdvance(LiberaFxStage stage, NativeResult result)
+        {
+            LastPhysicsEventCount = 0;
+            AfterBudgetAdvance(result == NativeResult.Ok ? stage : null); // #233
+            if (result != NativeResult.Ok) return;
+            ApplyPhysicsEvents();
+            ReportDanglingReads(); // #203 stage C
         }
         /// <summary>#175 tests: CPU particles in the shared world collide with this linear depth image (Unity units
         /// along the view, row 0 at the top) instead of the camera's; camera: 16 doubles, row-major, columns Right,
@@ -259,7 +217,7 @@ namespace LiberaFx.Unity
         }
         // #175: CPU particles that Collide with the scene depth get the newest small copy of the camera's depth (or
         // the test image); the image is cleared when no effect reads it any more.
-        private void UpdateSceneDepth(int valid)
+        private void UpdateSceneDepth(LiberaFxStage stage)
         {
             if (sceneDepthTest != null || sceneDepthTestDirty)
             {
@@ -271,10 +229,11 @@ namespace LiberaFx.Unity
             if (LiberaFxGraphics.Missing) return; // no camera has a depth
             var uses = false;
             LiberaFxEffect reader = null;
-            for (var i = 0; i < valid && !uses; ++i)
+            for (var i = 0; i < stage.ItemCount && !uses; ++i)
             {
-                reader = ready[i].component;
-                uses = PreparedNative.libera_spawnable_host_uses_scene_depth(frames[i].host, out var flag) == NativeResult.Ok && flag != 0;
+                reader = stage.ItemEffect(i);
+                uses = reader?.PlayingHost is { } host &&
+                    PreparedNative.libera_spawnable_host_uses_scene_depth(host.RuntimeHandle, out var flag) == NativeResult.Ok && flag != 0;
             }
             LiberaFxSceneDepth.CpuWanted = uses;
             if (!uses)

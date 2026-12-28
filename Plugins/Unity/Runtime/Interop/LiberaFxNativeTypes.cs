@@ -606,8 +606,6 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_next_game_io_event(ulong host, out NativeGameIoEvent value, out uint hasEvent);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_spawnable_host_game_io_event_property(ulong host, NativeGameIoEvent* item, byte* name, double* values, out uint width);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_copy_output_signal_names(ulong host, byte* destination, ulong capacity, out ulong count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_copy_no_graphics_warning(ulong host, byte* destination, ulong capacity, out ulong count);

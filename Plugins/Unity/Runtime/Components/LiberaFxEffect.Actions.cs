@@ -11,7 +11,6 @@ namespace LiberaFx.Unity
         private static readonly UTF8Encoding ScriptPortEncoding = new UTF8Encoding(false, true);
         private readonly Dictionary<string, (Func<LiberaFxGameIoEvent, double[]> Handler, string ResultProperty)> scriptActions =
             new Dictionary<string, (Func<LiberaFxGameIoEvent, double[]>, string)>(StringComparer.Ordinal);
-        private int scriptActionDepth;
 
         /// <summary>Binds a root action signal to a main-thread handler on this component.</summary>
         public bool BindScriptAction(string signalName, Func<LiberaFxGameIoEvent, double[]> handler, string resultProperty = null)
@@ -59,7 +58,7 @@ namespace LiberaFx.Unity
             }
         }
 
-        private void InvokeScriptAction(LiberaFxGameIoEvent item, NativeSpawnableHost current)
+        private void InvokeScriptAction(LiberaFxGameIoEvent item)
         {
             if (item.Kind != OutputSignalKind || !IsWholeEffect(item.ContainerId, item.InstanceId) ||
                 !IsScriptAction(item.Name))
@@ -71,15 +70,17 @@ namespace LiberaFx.Unity
                 Debug.LogWarning("No LIBERA FX script action is bound to " + item.Name + ".", this);
                 return;
             }
-            ++scriptActionDepth;
-            LiberaFxGameIoEvent request = null;
+            var current = host;
             try
             {
-                request = new LiberaFxGameIoEvent((byte[])item.ContainerId.Clone(), item.InstanceId, item.PortIndex,
+                var request = new LiberaFxGameIoEvent((byte[])item.ContainerId.Clone(), item.InstanceId, item.PortIndex,
                     item.Kind, item.Width, item.IsColor, (double[])item.Values.Clone(), item.NameId,
-                    (double[])item.Position.Clone(), item.Native) { Reader = current, EffectId = item.EffectId, InstanceNumber = item.InstanceNumber };
+                    (double[])item.Position.Clone(), item.Native) {
+                    Effect = this, EffectId = item.EffectId, InstanceNumber = item.InstanceNumber,
+                    Stage = item.Stage, Delivery = item.Delivery, Basis = item.Basis
+                };
                 var values = action.Handler(request);
-                if (host != current || effectForced || string.IsNullOrEmpty(action.ResultProperty))
+                if (current == null || host != current || rootFinished || string.IsNullOrEmpty(action.ResultProperty))
                 {
                     return;
                 }
@@ -93,11 +94,6 @@ namespace LiberaFx.Unity
             catch (Exception error)
             {
                 Debug.LogException(error, this);
-            }
-            finally
-            {
-                --scriptActionDepth;
-                if (request != null) request.Reader = null;
             }
         }
     }

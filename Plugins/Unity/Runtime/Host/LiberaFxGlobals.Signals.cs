@@ -10,13 +10,12 @@ namespace LiberaFx.Unity
     {
         private static readonly Dictionary<LiberaFxGlobalId, List<Action<LiberaFxGameIoEvent>>> bindings =
             new Dictionary<LiberaFxGlobalId, List<Action<LiberaFxGameIoEvent>>>();
-        private static readonly Dictionary<ulong, LiberaFxEffect> players = new Dictionary<ulong, LiberaFxEffect>(); // by their host
         private static readonly byte[] noContainer = new byte[16];
         private static CoordinateBasis effectBasis; // of the first effect with a global (#162)
-        private static bool hasBasis, basisWarned, delivering;
+        private static bool hasBasis, basisWarned;
 
         /// <summary>Every global Signal an effect sends, once in each frame, after the effects have had their own events. The
-        /// event's TryGetProperty reads the Output Properties of the effect that sent it, also when that effect is gone.</summary>
+        /// event's TryGetProperty reads the Output Properties of the effect that sent it, also when it was stopped since. What a destroyed effect has sent is not told.</summary>
         public static event Action<LiberaFxGameIoEvent> SignalReceived;
 
         /// <summary>Calls the handler for each global Signal with this id, before <see cref="SignalReceived"/>. It stays bound over
@@ -93,12 +92,10 @@ namespace LiberaFx.Unity
             return found.Name;
         }
 
-        // Before the effect's first step. That step is made alone, before the world's next advance: the effect has the store
-        // itself until then.
-        internal static void Join(LiberaFxEffect effect, NativeInstance.NativeSpawnableHostBase host)
+        // Before the effect's first step.
+        internal static void Join(LiberaFxEffect effect, NativeInstance.NativeSpawnableHostBase host, LiberaFxStage stage)
         {
-            var handle = host.RuntimeHandle;
-            if (NativeGlobals.libera_spawnable_host_uses_global_io(handle, out var uses) != NativeResult.Ok || uses == 0) return;
+            if (NativeGlobals.libera_spawnable_host_uses_global_io(host.RuntimeHandle, out var uses) != NativeResult.Ok || uses == 0) return;
             var globals = Store();
             if (globals == 0) return;
             var basis = host.CoordinateBasis;
@@ -114,70 +111,34 @@ namespace LiberaFx.Unity
                 Debug.LogWarning("LIBERA FX: effects with different coordinate bases share the game's globals; places and transforms are " +
                     "converted with the first effect's. Give them the same basis.", effect);
             }
-            players[handle] = effect;
-            NativeInstance.Check(NativeGlobals.libera_spawnable_host_set_global_io(handle, globals));
             LiberaFxSharedSimulation.UseGlobals(globals);
-            if (NativeGlobals.libera_spawnable_host_global_io_mismatches(handle, out var mismatches) == NativeResult.Ok && mismatches != 0)
+            stage.SetGlobals(globals);
+        }
+
+        // Known when the effect has the globals, which its start gives it.
+        internal static void WarnOfMismatches(LiberaFxEffect effect, NativeInstance.NativeSpawnableHostBase host)
+        {
+            if (NativeGlobals.libera_spawnable_host_global_io_mismatches(host.RuntimeHandle, out var mismatches) == NativeResult.Ok && mismatches != 0)
                 Debug.LogWarning("LIBERA FX: " + effect.name + " was exported when " + mismatches + " of its globals had another type. They keep " +
                     "their initial values and hear nothing. Export the effect again.", effect);
         }
 
-        internal static void Leave(NativeInstance.NativeSpawnableHostBase host)
+        internal static void TellSignal(in NativePlayerEvent told, LiberaFxEffect effect, LiberaFxStage stage)
         {
-            if (players.Count != 0 && host != null && host.HandleOrZero != 0) players.Remove(host.HandleOrZero);
-        }
-
-        internal static void HandOver(NativeInstance.NativeSpawnableHostBase host)
-        {
-            if (players.ContainsKey(host.RuntimeHandle)) NativeGlobals.libera_spawnable_host_hand_over_global_signals(host.RuntimeHandle);
-        }
-
-        // The end of a pause: an effect that advances on its own does not hear what was sent meanwhile.
-        internal static void Resumed(NativeInstance.NativeSpawnableHostBase host)
-        {
-            if (players.Count != 0 && host != null && host.HandleOrZero != 0 && players.ContainsKey(host.HandleOrZero))
-                NativeGlobals.libera_spawnable_host_skip_global_signals(host.HandleOrZero);
-        }
-
-        // At the end of the effects' frame. One at a time: those that wait keep their Output Properties.
-        internal static void Deliver()
-        {
-            if (delivering || telling) return; // in a handler: the delivery around it goes on with the rest
-            DeliverStates(); // #352
-            DeliverGlobals();
-            DeliverGone();
-            DeliverEnds(); // #290: last, as a handler may destroy any effect
-        }
-
-        private static void DeliverGlobals()
-        {
-            ulong globals;
-            lock (gate) globals = store;
-            if (globals == 0) return;
-            delivering = true;
-            try
+            var globals = StoreInUse;
+            if (globals == 0 || SignalReceived == null && bindings.Count == 0) return;
+            var signal = told.global;
+            Describe(globals, signal.id, out _, out var type, out var name);
+            var values = new double[16];
+            for (var index = 0; index < 16; ++index) values[index] = signal.values[index];
+            var position = new[] { signal.position[0], signal.position[1], signal.position[2] };
+            if (hasBasis) position = effectBasis.Convert(SpatialValueKind.Position, true, position);
+            Call(new LiberaFxGameIoEvent(noContainer, 0, uint.MaxValue, LiberaFxEffect.OutputSignalKind, (byte)signal.width,
+                type == NativeGlobals.TypeColor, values, new LiberaFxName(name), position, default)
             {
-                while (running)
-                {
-                    var signal = new NativeGlobalSignal { structSize = (uint)sizeof(NativeGlobalSignal) };
-                    if (NativeGlobals.libera_global_io_next_signal(globals, ref signal, out var has) != NativeResult.Ok || has == 0) return;
-                    Describe(globals, signal.id, out _, out var type, out var name);
-                    var values = new double[16];
-                    for (var index = 0; index < 16; ++index) values[index] = signal.values[index];
-                    var position = new[] { signal.position[0], signal.position[1], signal.position[2] };
-                    if (hasBasis) position = effectBasis.Convert(SpatialValueKind.Position, true, position);
-                    players.TryGetValue(signal.host, out var effect);
-                    var item = new LiberaFxGameIoEvent(noContainer, 0, uint.MaxValue, LiberaFxEffect.OutputSignalKind, (byte)signal.width,
-                        type == NativeGlobals.TypeColor, values, new LiberaFxName(name), position, default)
-                    {
-                        Effect = effect ? effect : null, GlobalId = KnownOf(signal.id).Id, Global = signal, FromGlobals = globals,
-                        EffectId = signal.effectId, InstanceNumber = signal.instanceNumber
-                    };
-                    try { Call(item); }
-                    finally { item.FromGlobals = 0; }
-                }
-            }
-            finally { delivering = false; }
+                Effect = effect, GlobalId = KnownOf(signal.id).Id, EffectId = signal.effectId, InstanceNumber = signal.instanceNumber,
+                Stage = stage, Delivery = stage.Delivery, Basis = Basis
+            });
         }
 
         private static void Call(LiberaFxGameIoEvent item)
@@ -194,21 +155,6 @@ namespace LiberaFx.Unity
         {
             try { handler(item); }
             catch (Exception error) { Debug.LogException(error, handler.Target as UnityEngine.Object); }
-        }
-
-        internal static NativeResult GetEventProperty(ulong globals, NativeGlobalSignal signal, string name, out double[] values)
-        {
-            values = null;
-            if (name == null) return NativeResult.InvalidArgument;
-            var numbers = stackalloc double[16];
-            uint width;
-            NativeResult result;
-            fixed (byte* text = LiberaFxPackageNames.Text(name, stackalloc byte[LiberaFxPackageNames.TextRoom], Encoding.UTF8))
-                result = NativeGlobals.libera_global_io_signal_property(globals, ref signal, text, numbers, out width);
-            if (result != NativeResult.Ok) return result;
-            values = new double[Math.Min(width, 16u)];
-            for (var index = 0; index < values.Length; ++index) values[index] = numbers[index];
-            return result;
         }
 
         internal static CoordinateBasis Basis => hasBasis ? effectBasis : CoordinateBasis.Unity;

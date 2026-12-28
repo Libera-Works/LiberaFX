@@ -8,8 +8,8 @@
 #   do <call> | <state> time=<frames> cpu=<particles> [refused] | <events since the line before>     "-" for time or cpu: not compared
 #   differs <engine> <line> <field>=<value> : <why>     line: the number of the do line in the case; field: state, time, cpu, call, events
 #   absent <engine> : <why>
-# Engines: core unreal unity godot. Unity and Unreal play the table twice, without and with the shared simulation, which games use. A line
-# for unity/shared or unreal/shared holds for the second pass only; every line of the engine itself holds for both. Godot always shares.
+# Engines: core unreal unity godot. Unreal plays the table twice, without and with the shared simulation, which games use. A line for
+# unreal/shared holds for the second pass only; every line of the engine itself holds for both.
 #
 # Calls: start stop stop:<signal> finish restart pause resume signal prewarm break assign:<package> frame:<n>. "b." before a call or an
 # event is the second effect of the case, of the same package. Events inside the call stand before "/".
@@ -44,16 +44,12 @@ do stop      | idle time=0 cpu=0 |
 do frame:2   | idle time=0 cpu=0 |
 do start     | playing time=0 cpu=2 |
 do frame:1   | playing time=1 cpu=2 | signal:born#2@10(playing)
-differs unity 4 events=gone:ended#1@6(finished) : finished comes one frame after the end of the effect (#1)
-differs unity 5 events=finished:ended#1@7(finished) : finished comes one frame after the end of the effect (#1)
 
 case brief brief
 do start     | playing time=0 cpu=0 |
 do frame:1   | finished time=1 cpu=0 | signal:born#1@1(ending) gone:ended#1@1(finished) finished:ended#1@1(finished)
 do frame:1   | finished time=1 cpu=0 |
 do frame:1   | finished time=1 cpu=0 |
-differs unity 2 events=signal:born#1@1(ending) gone:ended#1@1(finished) : finished comes one frame after the end of the effect (#1)
-differs unity 3 events=finished:ended#1@2(finished) : finished comes one frame after the end of the effect (#1)
 
 case finish short
 do start     | playing time=0 cpu=2 |
@@ -92,7 +88,6 @@ do finish    | ending+paused time=1 cpu=2 |
 do frame:2   | ending+paused time=1 cpu=2 | paused#1@2(ending+paused)
 do resume    | ending time=1 cpu=2 |
 do frame:9   | finished time=6 cpu=0 | resumed#1@4(ending) gone:ended#1@8(finished) finished:ended#1@8(finished)
-differs unity 7 events=resumed#1@4(ending) gone:ended#1@8(finished) finished:ended#1@9(finished) : finished comes one frame after the end of the effect (#1)
 
 case nothing-plays loop
 do signal    | idle time=0 cpu=0 refused |
@@ -114,7 +109,6 @@ do frame:9   | finished time=6 cpu=0 | signal:born#1@1(playing) gone:ended#1@6(f
 do signal    | finished time=6 cpu=0 refused |
 do finish    | finished time=6 cpu=0 |
 do frame:1   | finished time=6 cpu=0 |
-differs unity 2 events=signal:born#1@1(playing) gone:ended#1@6(finished) finished:ended#1@7(finished) : finished comes one frame after the end of the effect (#1)
 
 case restart loop
 do start     | playing time=0 cpu=2 |
@@ -122,7 +116,6 @@ do frame:2   | playing time=2 cpu=2 | signal:born#1@1(playing)
 do restart   | playing time=0 cpu=2 |
 do frame:1   | playing time=1 cpu=2 | gone:stopped#1@3(playing) finished:stopped#1@3(playing) signal:born#2@3(playing)
 do frame:1   | playing time=2 cpu=2 |
-differs unity 4 events=signal:born#2@3(playing) gone:stopped#1@3(playing) finished:stopped#1@3(playing) : the end of the old play comes after the Signals of the new one (A2)
 differs godot 4 events=signal:born#2@3(playing) gone:stopped#1@3(playing) finished:stopped#1@3(playing) : the end of the old play comes after the Signals of the new one (A2)
 
 case stop-with-a-signal loop
@@ -147,16 +140,12 @@ do restart   | playing time=0 cpu=2 |
 do frame:1   | playing time=1 cpu=2 | gone:stopped#1@2(playing) finished:stopped#1@2(playing) signal:born#2@2(playing)
 do frame:1   | playing time=2 cpu=2 |
 do frame:6   | finished time=6 cpu=0 | gone:ended#2@7(finished) finished:ended#2@7(finished)
-differs unity 6 events=signal:born#2@2(playing) gone:stopped#1@2(playing) finished:stopped#1@2(playing) : the end of the old play comes after the Signals of the new one (A2)
 differs godot 6 events=signal:born#2@2(playing) gone:stopped#1@2(playing) finished:stopped#1@2(playing) : the end of the old play comes after the Signals of the new one (A2)
-differs unity 8 events=gone:ended#2@7(finished) finished:ended#2@8(finished) : finished comes one frame after the end of the effect (#1)
 
 case nothing-to-play none
 do start     | failed time=0 cpu=0 refused |
 do frame:1   | failed time=0 cpu=0 | error#1@1(failed) finished:failed#1@1(failed)
 do frame:2   | failed time=0 cpu=0 |
-differs unity 1 events=error#1@0(failed) / : the error comes inside the call, not with the frame (#4)
-differs unity 2 events=finished:failed#1@1(failed) : the error comes inside the call, not with the frame (#4)
 
 case an-error loop
 do start     | playing time=0 cpu=2 |
@@ -166,10 +155,8 @@ do frame:1   | failed time=2 cpu=0 | error#1@3(failed) gone:failed#1@3(failed) f
 do frame:1   | failed time=2 cpu=0 |
 do start     | playing time=0 cpu=2 |
 do frame:1   | playing time=1 cpu=2 | signal:born#2@5(playing)
-differs unity 4 time=0 : the time goes back to 0 after an error (#3)
 differs godot 4 time=0 : the time goes back to 0 after an error (#3)
 differs godot 4 events=gone:failed#1@3(failed) error#1@3(failed) finished:failed#1@3(failed) : the error comes after Gone (B1)
-differs unity 5 time=0 : the time goes back to 0 after an error (#3)
 differs godot 5 time=0 : the time goes back to 0 after an error (#3)
 
 case start-in-finished short
@@ -180,24 +167,13 @@ do frame:1   | playing time=0 cpu=2 | gone:ended#1@6(finished) finished:ended#1@
 do frame:1   | playing time=1 cpu=2 | signal:born#2@7(playing)
 do frame:1   | playing time=2 cpu=2 |
 do frame:1   | playing time=3 cpu=2 |
-differs unity 3 state=finished : finished comes one frame after the end of the effect (#1)
-differs unity 3 time=6 : finished comes one frame after the end of the effect (#1)
-differs unity 3 cpu=0 : finished comes one frame after the end of the effect (#1)
-differs unity 3 events=gone:ended#1@6(finished) : finished comes one frame after the end of the effect (#1)
-differs unity 4 time=0 : finished comes one frame after the end of the effect (#1)
-differs unity 4 events=finished:ended#1@7(finished) call:ok : finished comes one frame after the end of the effect (#1)
-differs unity 5 time=1 : finished comes one frame after the end of the effect (#1)
-differs unity 5 events=signal:born#2@8(playing) : finished comes one frame after the end of the effect (#1)
-differs unity 6 time=2 : finished comes one frame after the end of the effect (#1)
 
 case stop-in-signal loop
 on signal stop
 do start     | playing time=0 cpu=2 |
 do frame:1   | idle time=0 cpu=0 | signal:born#1@1(playing) call:ok gone:stopped#1@1(idle) finished:stopped#1@1(idle)
 do frame:1   | idle time=0 cpu=0 |
-differs unity 2 events=signal:born#1@1(playing) call:ok finished:stopped#1@1(idle) : Gone comes one frame after a stop in a handler (A1)
 differs godot 2 events=signal:born#1@1(playing) call:ok finished:stopped#1@1(idle) : Gone comes one frame after a stop in a handler (A1)
-differs unity 3 events=gone:stopped#1@2(idle) : Gone comes one frame after a stop in a handler (A1)
 differs godot 3 events=gone:stopped#1@2(idle) : Gone comes one frame after a stop in a handler (A1)
 
 case restart-in-signal loop
@@ -206,9 +182,7 @@ do start     | playing time=0 cpu=2 |
 do frame:1   | playing time=0 cpu=2 | signal:born#1@1(playing) call:ok gone:stopped#1@1(playing) finished:stopped#1@1(playing)
 do frame:1   | playing time=1 cpu=2 | signal:born#2@2(playing)
 do frame:1   | playing time=2 cpu=2 |
-differs unity 2 events=signal:born#1@1(playing) call:ok finished:stopped#1@1(playing) : Gone comes one frame after a stop in a handler (A1)
 differs godot 2 events=signal:born#1@1(playing) call:ok finished:stopped#1@1(playing) : Gone comes one frame after a stop in a handler (A1)
-differs unity 3 events=signal:born#2@2(playing) gone:stopped#1@2(playing) : Gone comes one frame after a stop in a handler (A1)
 differs godot 3 events=signal:born#2@2(playing) gone:stopped#1@2(playing) : Gone comes one frame after a stop in a handler (A1)
 
 case start-in-error loop
@@ -228,9 +202,7 @@ do b.start   | playing time=0 cpu=2 |
 do frame:1   | playing time=1 cpu=2 | signal:born#1@1(playing) call:ok b.gone:stopped#1@1(idle) b.finished:stopped#1@1(idle)
 do frame:1   | playing time=2 cpu=2 |
 do frame:1   | playing time=3 cpu=2 |
-differs unity 3 events=signal:born#1@1(playing) call:ok b.finished:stopped#1@1(idle) : Gone comes one frame after a stop in a handler (A1)
 differs godot 3 events=signal:born#1@1(playing) call:ok b.finished:stopped#1@1(idle) : Gone comes one frame after a stop in a handler (A1)
-differs unity 4 events=b.gone:stopped#1@2(idle) : Gone comes one frame after a stop in a handler (A1)
 differs godot 4 events=b.gone:stopped#1@2(idle) : Gone comes one frame after a stop in a handler (A1)
 
 case two-the-first-starts-the-second loop
@@ -239,10 +211,6 @@ do start     | playing time=0 cpu=2 |
 do frame:1   | playing time=1 cpu=2 | signal:born#1@1(playing) call:ok
 do frame:1   | playing time=2 cpu=2 | b.signal:born#1@2(playing)
 do frame:1   | playing time=3 cpu=2 |
-differs unity 2 events=signal:born#1@1(playing) call:ok b.signal:born#1@1(playing) : without the shared simulation the second advances in this frame still (B4)
-differs unity/shared 2 events=signal:born#1@1(playing) call:ok : with the shared simulation as it should be
-differs unity 3 events= : without the shared simulation the second advances in this frame still (B4)
-differs unity/shared 3 events=b.signal:born#1@2(playing) : with the shared simulation as it should be
 
 case two-the-first-deletes-the-second loop
 on signal b.delete
@@ -268,21 +236,12 @@ do frame:5   | playing time=5 cpu=2 | signal:born#1@1(playing)
 do frame:1   | playing time=0 cpu=2 | gone:ended#1@6(finished) finished:ended#1@6(finished) call:ok
 do frame:1   | playing time=1 cpu=2 | signal:born#2@7(playing)
 do frame:1   | playing time=2 cpu=2 |
-differs unity 3 state=finished : finished comes one frame after the end of the effect (#1)
-differs unity 3 time=6 : finished comes one frame after the end of the effect (#1)
-differs unity 3 cpu=0 : finished comes one frame after the end of the effect (#1)
-differs unity 3 events=gone:ended#1@6(finished) : finished comes one frame after the end of the effect (#1)
-differs unity 4 time=0 : finished comes one frame after the end of the effect (#1)
-differs unity 4 events=finished:ended#1@7(finished) call:ok : finished comes one frame after the end of the effect (#1)
-differs unity 5 time=1 : finished comes one frame after the end of the effect (#1)
-differs unity 5 events=signal:born#2@8(playing) : finished comes one frame after the end of the effect (#1)
 
 case finish-in-signal short
 on signal finish
 do start     | playing time=0 cpu=2 |
 do frame:1   | ending time=1 cpu=2 | signal:born#1@1(playing) call:ok
 do frame:7   | finished time=6 cpu=0 | gone:ended#1@6(finished) finished:ended#1@6(finished)
-differs unity 3 events=gone:ended#1@6(finished) finished:ended#1@7(finished) : finished comes one frame after the end of the effect (#1)
 
 case signal-in-signal loop
 on signal signal
@@ -301,7 +260,6 @@ do start     | playing time=0 cpu=2 |
 do restart   | playing time=0 cpu=2 |
 do frame:1   | playing time=1 cpu=2 | gone:stopped#1@1(playing) finished:stopped#1@1(playing) signal:born#2@1(playing)
 do frame:1   | playing time=2 cpu=2 |
-differs unity 3 events=signal:born#2@1(playing) gone:stopped#1@1(playing) finished:stopped#1@1(playing) : the end of the old play comes after the Signals of the new one (A2)
 differs godot 3 events=signal:born#2@1(playing) gone:stopped#1@1(playing) finished:stopped#1@1(playing) : the end of the old play comes after the Signals of the new one (A2)
 
 case signal-and-stop loop
@@ -321,9 +279,7 @@ on signal stop
 do start     | playing time=0 cpu=0 |
 do frame:1   | idle time=0 cpu=0 | signal:born#1@1(playing) call:ok gone:stopped#1@1(idle) finished:stopped#1@1(idle)
 do frame:1   | idle time=0 cpu=0 |
-differs unity 2 events=signal:born#1@1(playing) call:ok finished:stopped#1@1(idle) : Gone comes one frame after a stop in a handler (A1)
 differs godot 2 events=signal:born#1@1(playing) call:ok finished:stopped#1@1(idle) : Gone comes one frame after a stop in a handler (A1)
-differs unity 3 events=gone:stopped#1@2(idle) : Gone comes one frame after a stop in a handler (A1)
 differs godot 3 events=gone:stopped#1@2(idle) : Gone comes one frame after a stop in a handler (A1)
 
 case pair-restart-in-the-first pair
@@ -332,9 +288,7 @@ do start     | playing time=0 cpu=0 |
 do frame:1   | playing time=0 cpu=0 | signal:born#1@1(playing) call:ok gone:stopped#1@1(playing) finished:stopped#1@1(playing)
 do frame:1   | playing time=1 cpu=0 | signal:born#2@2(playing) signal:heard#2@2(playing)
 do frame:1   | playing time=2 cpu=0 |
-differs unity 2 events=signal:born#1@1(playing) call:ok finished:stopped#1@1(playing) : Gone comes one frame after a stop in a handler (A1)
 differs godot 2 events=signal:born#1@1(playing) call:ok finished:stopped#1@1(playing) : Gone comes one frame after a stop in a handler (A1)
-differs unity 3 events=signal:born#2@2(playing) signal:heard#2@2(playing) gone:stopped#1@2(playing) : Gone comes one frame after a stop in a handler (A1)
 differs godot 3 events=signal:born#2@2(playing) signal:heard#2@2(playing) gone:stopped#1@2(playing) : Gone comes one frame after a stop in a handler (A1)
 
 case pair-delete-in-the-first pair
@@ -351,11 +305,7 @@ do b.start   | playing time=0 cpu=2 |
 do frame:1   | playing time=1 cpu=2 | signal:born#1@1(playing) call:ok b.gone:stopped#1@1(playing) b.finished:stopped#1@1(playing)
 do frame:1   | playing time=2 cpu=2 | b.signal:born#2@2(playing)
 do frame:1   | playing time=3 cpu=2 |
-differs unity 3 events=signal:born#1@1(playing) call:ok b.signal:born#2@1(playing) b.finished:stopped#1@1(playing) : without the shared simulation the second advances in this frame still, and Gone comes one frame later (B4, A1)
-differs unity/shared 3 events=signal:born#1@1(playing) call:ok b.finished:stopped#1@1(playing) : Gone comes one frame after a stop in a handler (A1)
 differs godot 3 events=signal:born#1@1(playing) call:ok b.finished:stopped#1@1(playing) : Gone comes one frame after a stop in a handler (A1)
-differs unity 4 events=b.gone:stopped#1@2(playing) : without the shared simulation the second advances in this frame still, and Gone comes one frame later (B4, A1)
-differs unity/shared 4 events=b.signal:born#2@2(playing) b.gone:stopped#1@2(playing) : Gone comes one frame after a stop in a handler (A1)
 differs godot 4 events=b.signal:born#2@2(playing) b.gone:stopped#1@2(playing) : Gone comes one frame after a stop in a handler (A1)
 
 case two-the-second-stops-the-first loop
@@ -365,9 +315,7 @@ do b.start   | playing time=0 cpu=2 |
 do frame:1   | idle time=0 cpu=0 | signal:born#1@1(playing) b.signal:born#1@1(playing) call:ok gone:stopped#1@1(idle) finished:stopped#1@1(idle)
 do frame:1   | idle time=0 cpu=0 |
 do frame:1   | idle time=0 cpu=0 |
-differs unity 3 events=signal:born#1@1(playing) b.signal:born#1@1(playing) call:ok finished:stopped#1@1(idle) : Gone comes one frame after a stop in a handler (A1)
 differs godot 3 events=signal:born#1@1(playing) b.signal:born#1@1(playing) call:ok finished:stopped#1@1(idle) : Gone comes one frame after a stop in a handler (A1)
-differs unity 4 events=gone:stopped#1@2(idle) : Gone comes one frame after a stop in a handler (A1)
 differs godot 4 events=gone:stopped#1@2(idle) : Gone comes one frame after a stop in a handler (A1)
 
 case two-the-second-restarts-the-first loop
@@ -377,9 +325,7 @@ do b.start   | playing time=0 cpu=2 |
 do frame:1   | playing time=0 cpu=2 | signal:born#1@1(playing) b.signal:born#1@1(playing) call:ok gone:stopped#1@1(playing) finished:stopped#1@1(playing)
 do frame:1   | playing time=1 cpu=2 | signal:born#2@2(playing)
 do frame:1   | playing time=2 cpu=2 |
-differs unity 3 events=signal:born#1@1(playing) b.signal:born#1@1(playing) call:ok finished:stopped#1@1(playing) : Gone comes one frame after a stop in a handler (A1)
 differs godot 3 events=signal:born#1@1(playing) b.signal:born#1@1(playing) call:ok finished:stopped#1@1(playing) : Gone comes one frame after a stop in a handler (A1)
-differs unity 4 events=signal:born#2@2(playing) gone:stopped#1@2(playing) : Gone comes one frame after a stop in a handler (A1)
 differs godot 4 events=signal:born#2@2(playing) gone:stopped#1@2(playing) : Gone comes one frame after a stop in a handler (A1)
 
 case two-the-second-deletes-the-first loop

@@ -84,7 +84,7 @@ namespace LiberaFx.Unity.Editor
                 scoped.HostEventReceived += events.Add;
                 foreach (var target in objects) target.SetActive(true);
                 Require(outputs.Count == 0, "A preview-only time-zero key leaked into runtime export.");
-                Require(events.Count(item => item.Kind == 1) == 1, "Runtime time-zero key did not spawn once.");
+                Require(events.Count == 0 && scoped.ActiveRenderScopeCount == 2, "Runtime time-zero key did not spawn once, or its event came inside Play.");
                 deadline = EditorApplication.timeSinceStartup + 90;
                 EditorApplication.update += Tick;
             }
@@ -135,7 +135,7 @@ namespace LiberaFx.Unity.Editor
                     Require(root.SendSignal("trigger") == NativeResult.Ok && outputs.Count == 1,
                         "Timeline scheduling replaced the named game-input entry, or its answer came inside the call."); // #290
                     events.Clear();
-                    Require(scoped.Play() == NativeResult.Ok && events.Count(item => item.Kind == 1) == 1,
+                    Require(scoped.Play() == NativeResult.Ok && scoped.ActiveRenderScopeCount == 2,
                         "Restart did not include the time-zero runtime key.");
                     Require(scoped.Stop() == NativeResult.Ok, "Stop failed.");
                     stoppedEvents = events.Count;

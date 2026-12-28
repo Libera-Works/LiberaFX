@@ -118,8 +118,8 @@ remain stable so retirement/reuse preserves observable order and particle IDs.
 
 ## Unity
 
-`LiberaFxEffect` exposes `usePreparedHosts`, `preparedHostCapacity`,
-`preparationWorkers` and `useSharedSimulation` in its inspector. Assigned scene
+`LiberaFxEffect` exposes `usePreparedHosts`, `preparedHostCapacity` and
+`preparationWorkers` in its inspector. Assigned scene
 effects are prepared in `Awake`, once per package content/options combination.
 For dynamically configured effects, call `Prewarm()` during loading. It prepares
 hosts only: no shader is compiled, so the first show on a PC still stops for the
@@ -132,10 +132,11 @@ Trim (`TrimPreparedPools`, `LiberaFxPreparedPools.Trim`, `trim_prepared_pools`) 
 when the profile sets `preparedPoolIdleTrimSeconds`, after that many quiet seconds.
 `NativePreparedHostPool` stays at its given capacity.
 
-Normal game playback publishes inputs in component `LateUpdate` and queues work.
-The shared manager, at execution order 32000, executes the gathered frame and
-publishes render updates afterwards. Manual preview timing and debugging keep
-their dedicated paths. Keep the effect component's script execution order ahead
+A component's `LateUpdate` only puts its effect into the frame. The shared
+manager, at execution order 32000, plays the frame of all effects: their inputs,
+one advance, their draws, and then the handlers of the game
+([playback object](design/playback-object.md)). Every effect takes part. Previews
+of the editor and debugging step apart from it. Keep the effect component's script execution order ahead
 of this manager if overriding execution orders in the project.
 
 Direct native consumers can use `NativePreparedHostPool.Create`, `Acquire` and

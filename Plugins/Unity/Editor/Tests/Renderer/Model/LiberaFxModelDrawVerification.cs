@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -195,16 +194,12 @@ namespace LiberaFx.Unity.Editor
         private static void SampleAnimation(LiberaFxEffect component, ILiberaFxDrawInspection draw,
             Action<int> capture = null)
         {
-            var flags = BindingFlags.Instance | BindingFlags.NonPublic;
-            var elapsed = typeof(LiberaFxEffect).GetField("realElapsed", flags);
-            var update = typeof(LiberaFxEffect).GetMethod("LateUpdate", flags);
             // #135: without a capture nothing renders between the samples, so the card would count as unseen and keep
             // its time-0 material values; the reloaded scene reads them with the skip off.
             component.SkipUnseenDraws = capture != null;
             foreach (var time in new[] { 0, 1, 2, 4 })
             {
-                elapsed.SetValue(component, time - (double)Time.deltaTime);
-                update.Invoke(component, null);
+                LiberaEffectFrames.To(component, time);
                 Require(string.IsNullOrEmpty(component.LastError) && Math.Abs(component.EffectTime - time) < 1e-8 &&
                     component.InspectDrawNodes().SingleOrDefault() == draw && draw.Submissions.Single().enabled,
                     "Forward animation must retain its model renderer: " + component.LastError);

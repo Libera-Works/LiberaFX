@@ -240,7 +240,7 @@ is not part of this step; the state is no longer mirrored, both read the player.
 | ---: | --- | --- |
 | 1 | Core: player and stage with their tests, and the C interface. No engine uses it. **Done 2026-12-28** | Core plays **all** 40 cases of the table through the C interface; the target events are its expectation (`--playback-table`, `liberafx_stage_tests`) |
 | 2 | Godot | its table; the pictures and tests of playback |
-| 3 | Unity | the same, both passes |
+| 3 | Unity. **Written 2026-12-28** | its table, played once; the pictures and tests of playback (`LiberaPlaybackFrameVerification`) |
 | 4 | Unreal | the same, both passes, and the ship build |
 
 Godot first: it shares always, draws before it tells, and has `finished` in the right frame, so it changes least, and it calls Core without the C interface. Unity second, because it is the proof of the C interface before the release
@@ -260,6 +260,18 @@ candidate. Unreal last: the advance on a task and the two components make it the
 | Godot | `LiberaSharedEffectWorld::_process` and `advance_now` (`LiberaFxGodot.cpp`), `complete_shared` and `process` (`LiberaFxGodotPlayer.cpp`), `PlayerState`, `PlayerFinished`, `StateSignals`, `PlayerGameIo` | uses the C++ classes. A node that leaves the tree and comes back in the frame goes on (`left_tree`). `runStartStep` goes: the start step is the player's. The camera and the bones are read in step 3, not in the node's own process. A deleted node: `is_queued_for_deletion` before each event |
 | Unity | `LiberaFxSharedSimulation.AdvanceQueued`, `LiberaFxEffect.cs` (`LateUpdate`, `CompleteSharedFrame`, `AdvanceFrame`, `FinishFrame`), `.State`, `.Finished`, `.Events`, `LiberaFxGlobals.States` | uses the C interface only; the structures of the mirror are checked by `UnityStructSizesTests`. `LiberaFxCpuSpriteBatches.Begin` and `LiberaGpuPool.BeginScope` stay around the drawing alone. Remove the switch and its Inspector row; the preview world (`.PreviewWorld`) has a stage of its own |
 | Unreal | `LiberaSharedEffectWorld.cpp` (`Gather`, `Start`, `Finish`, `Complete`), `LiberaSpawnableComponent.cpp` (`TickComponent`, `CompleteSharedFrame`, `DrainEvents`, `ReleaseHost`), `...Playback`, `LiberaEffectFinished`, `LiberaStateSignals`, `LiberaEffectComponent.cpp` | `begin_frame` and the inputs on the game thread, `advance` on the task, the rest in `Finish`. Every call waits for the task first (§4 b). Two components read one player; `ClosePlayIfOver` goes. The game may be paused: `OnWorldTickEnd` then makes the frame without effects. Game code must compile without the editor; `suite:unreal-ship` |
+
+**Learned with Unity.**
+
+- *One stage for the game, one for the editor's previews.* The stage of previews has no globals and tells no State Signals. An effect that a preview or a test steps alone has a world of its own, so it meets no Field of another effect.
+- *The end of the game* (Play Mode is left) retires the stage: nobody hears anything more, and it is released with its last player.
+- *The stage gives numbers, not objects.* `user` is a slot of an array; the player's handle beside it says whether the slot still has the same effect.
+- *The log is game code too.* An effect that fails while the frame is drawn writes to Unity's log, and a listener of the log may destroy the next effect. The test uses this way.
+- *The world is made by the first frame,* also when all that waits is the error of a play that could not begin.
+- *`Destroy` switches the object off inside the call.* When a handler destroys an effect, the stage drops its events at once and releases its player after the frame, so its Gone comes with the next frame as in the other engines.
+- *What is heard* is set when the player is made, not with its first frame: a play that cannot begin has no frame, and its error would be lost.
+- *`HostEventReceived`* comes with the frame and not inside Play. When the whole effect ends, its instances say nothing of their own.
+- *A debugger* holds the player while it is attached. When its worker is back: `libera_stage_gather`, the scopes, the drawing. The game hears of the step with the next frame. Every way a play ends lets the player go again, or its next play would stand still. Core does not check that no step begins inside a handler, so Unity answers `Busy` there.
 
 **In the table.** The `do` lines hold the targets, and each engine has `differs` lines for what it does until its own step. When an engine has moved, it has none left. What changes for games, with the cases that show it:
 

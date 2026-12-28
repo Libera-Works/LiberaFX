@@ -4,13 +4,10 @@ using UnityEngine;
 
 namespace LiberaFx.Unity
 {
-    // One handler for one Signal of this effect (docs/design/game-api.md §9.1), and how long an event's properties can be read.
+    // One handler for one Signal of this effect (docs/design/game-api.md §9.1).
     public sealed partial class LiberaFxEffect
     {
         private Dictionary<LiberaFxName, List<Action<LiberaFxGameIoEvent>>> signalBindings; // null until the first
-        private int deliveryDepth;
-        private NativeInstance.NativeSpawnableHostBase deliveringHost; // its events are with handlers now
-        private NativeInstance.NativeSpawnableHostBase heldHost;       // released by a handler: its events are still read
 
         /// <summary>Calls the handler for each Output Signal of this name, of the effect or of an instance of its Spawnable
         /// Groups, before <see cref="SignalReceived"/>. It stays bound over Stop and Restart. Binding the same handler twice is Ok
@@ -77,24 +74,6 @@ namespace LiberaFx.Unity
             if (Array.IndexOf(all, name) >= 0) return true;
             names = all.Length == 0 ? "none" : string.Join(", ", all);
             return false;
-        }
-
-        // While its events are with handlers, a host that is let go stays readable: Stop in a handler, then a getter.
-        private void ReleaseHost(NativeInstance.NativeSpawnableHostBase current)
-        {
-            if (current == null) return;
-            LiberaFxGlobals.Leave(current);
-            LiberaFxGlobals.EndPlay(current, LiberaFxGoneReason.Stopped); // #352: unless it is told already
-            if (current == deliveringHost) heldHost = current;
-            else current.Dispose();
-        }
-
-        // Also before a new start: an event of the play before has nothing to read then.
-        private void DropHeldHost()
-        {
-            var held = heldHost;
-            heldHost = null;
-            held?.Dispose();
         }
     }
 }

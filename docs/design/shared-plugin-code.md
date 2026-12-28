@@ -200,7 +200,7 @@ repaired before the playback object, except a crash or a lost event.
   order in which they began to play. A play that a handler starts advances first in the next frame, whichever effect started it. The same with
   and without the shared simulation.
 
-What Unity and Godot do today, from the table [run 2026-12-28; Unreal follows]:
+What Unity and Godot did before the playback object, from the table [run 2026-12-28; Unreal follows]. Unity plays with it now and has no `differs` line left:
 
 | | Unity | Godot | Target |
 | --- | --- | --- | --- |
@@ -217,8 +217,15 @@ What Unity and Godot do today, from the table [run 2026-12-28; Unreal follows]:
 | An error while it plays | the error, Gone, `finished` | Gone, the error, `finished` | B1 |
 | The answer to a call in a handler of a Signal, an error or the end | Ok | Ok | Ok (#7; handlers of script actions are not in the table) |
 
-Without the shared simulation, Unity tells the Signals of one effect before the next one advances. B4 takes that away. It is the only thing
-in the table that the switch changes in Unity; Unreal follows.
+Without the shared simulation, Unity told the Signals of one effect before the next one advances. B4 took that away, and the switch is gone.
+
+**For the release notes when it lands, Unity:** the setting Shared Simulation is gone. Every effect now shares World Fields and points, and
+counts in the budget. An effect that must not feel a wind reads no Field, or reads one with another tag. `Finished` comes in the frame in
+which the effect ends, one earlier than before. The `Error` event of a play that cannot begin comes with the next frame, not inside `Play`;
+the answer of `Play` and `LastError` say it at once. `HostEventReceived` comes with the frame too, and when an effect is stopped its
+instances are not told one by one. A script action may restart its effect and send Signals.
+With the runtime debugger attached, Signals and end requests that a handler sends to that effect answer `Busy`.
+A shader with the tag `DisableBatching` is no longer drawn with instancing in the cases in which Unity spells the value of the tag `true`.
 
 **For the release notes when it lands:** after an error the effect time stays at the last value; it is 0 in Unity and Godot today. The page
 [Signals and lifecycle](../site/signals-and-lifecycle.md) then says in English and Japanese that nothing of a play comes after `finished`, and

@@ -6,11 +6,11 @@ namespace LiberaFx.Unity
 {
     public sealed partial class LiberaFxEffect
     {
-        // Limits and costs (#128, docs/design/limits-and-costs.md). Each advance runs under the "LiberaFX.Advance"
+        // Limits and costs (#128, docs/design/limits-and-costs.md). The advance of all effects of a frame runs under the "LiberaFX.Advance"
         // profiler marker. After it the component reports the render data builds skipped as not visible, warns once per
         // counter with the limit behind it, and Statistics returns the host's numbers. GPU programs run on
         // their LiberaGpuParticleRuntime (Capacity there); GPU time is not measured per effect (limit gpu-time-per-effect).
-        private static readonly ProfilerMarker AdvanceMarker = new ProfilerMarker("LiberaFX.Advance");
+        internal static readonly ProfilerMarker AdvanceMarker = new ProfilerMarker("LiberaFX.Advance");
         private ushort reportedDrops;
         private ulong reportedVisibilitySkips;
         /// <summary>#399: what the GPU systems of this effect read back since the last report.</summary>
@@ -23,7 +23,7 @@ namespace LiberaFx.Unity
             var total = new LiberaFxTopologyStatus { structSize = 32 };
             vertices?.Clear();
             rootRenderScope?.CollectTopologyRibbons(vertices ?? new List<float>(), ref total);
-            foreach (var scope in instanceScopes.Values) scope.CollectTopologyRibbons(vertices ?? new List<float>(), ref total);
+            foreach (var scope in instanceScopes) scope?.CollectTopologyRibbons(vertices ?? new List<float>(), ref total);
             return total;
         }
 

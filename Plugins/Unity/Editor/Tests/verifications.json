@@ -391,6 +391,22 @@
       "draws": true,
       "timeoutSeconds": 600
     },
+    "LiberaFx.Unity.Editor.LiberaPlaybackTableVerification.Run": {
+      "env": {
+        "LIBERAFX_UNITY_FIXED_STEP_FIXTURES": "{fixtures}/fixed-step"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "$comment": "#574 the table of calls and what an effect does then, the same in every engine (Tests/playback-table.txt)."
+    },
+    "LiberaFx.Unity.Editor.LiberaPlaybackFrameVerification.Run": {
+      "env": {
+        "LIBERAFX_UNITY_FIXTURES": "{fixtures}"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "$comment": "#574 the game's code inside a frame: its handlers come before the picture, end the world, step by hand, destroy effects while others are drawn; a frame allocates nothing."
+    },
     "LiberaFx.Unity.Editor.LiberaGlobalPickerVerification.Run": {
       "group": true,
       "env": {},

@@ -46,6 +46,7 @@ namespace LiberaFx.Unity.Editor
                     SpawnableHostEvent child = default;
                     component.HostEventReceived += item => { if (item.EventKind == SpawnableHostEventKind.Spawn) child = item; };
                     Check(component.Play());
+                    Check(LiberaEffectFrames.Now(component));
                     Require(child != null && child.InstanceId != 0, "Authored OnStart did not spawn a child.");
                     Check(component.GetDebuggerGeneration(out var generation));
                     var connect = pipe.WaitForConnectionAsync(deadline.Token);
@@ -162,10 +163,8 @@ namespace LiberaFx.Unity.Editor
                 owner.SetActive(true);
                 Check(component.Play());
                 var flags = BindingFlags.Instance | BindingFlags.NonPublic;
-                var elapsed = typeof(LiberaFxEffect).GetField("realElapsed", flags);
                 var update = typeof(LiberaFxEffect).GetMethod("LateUpdate", flags);
-                elapsed.SetValue(component, -(double)Time.deltaTime);
-                update.Invoke(component, null);
+                Check(LiberaEffectFrames.Now(component));
 
                 var draw = System.Linq.Enumerable.Single(component.InspectDrawNodes());
                 var renderer = System.Linq.Enumerable.Single(draw.Submissions);
@@ -193,9 +192,8 @@ namespace LiberaFx.Unity.Editor
                     Require(Exchange(pipe, hash, 4, deadline.Token)[5] == 0, "Could not arm root Pause.");
 
                     // Queue a frame in the second phase: it must not replace the last red frame.
-                    elapsed.SetValue(component, 1.5 - Time.deltaTime);
                     var clock = Stopwatch.StartNew();
-                    update.Invoke(component, null);
+                    component.UpdateDebugger(1.5);
                     Require(clock.Elapsed < TimeSpan.FromSeconds(1), "The tick that queued root Advance blocked.");
                     byte[] frame;
                     do

@@ -133,7 +133,7 @@ namespace LiberaFx.Unity.Editor
             Is(LiberaFxEffectState.Idle, "Stopped in a handler");
             Require(seen.SequenceEqual(new[] { 4f, 4f }), "After Stop the event still has its values, and the Signal that waited is dropped: " + string.Join(", ", seen));
 
-            // Restart in the handler: the event belongs to the play before.
+            // Restart in the handler: the event belongs to the play before, and keeps its values until the handler returns.
             effect.UnbindSignal("Pong", Stops);
             effect.UnbindSignal("Pong", Reads);
             seen.Clear();
@@ -146,7 +146,7 @@ namespace LiberaFx.Unity.Editor
             Play();
             effect.SendSignal("Ping");
             yield return null;
-            Require(Ok(restarted) && effect.IsPlaying && seen.SequenceEqual(new[] { -1f }), "After Restart the event has nothing to read: " + restarted + " " + string.Join(", ", seen));
+            Require(Ok(restarted) && effect.IsPlaying && seen.Count == 1 && seen[0] >= 0, "After Restart the event still has its values: " + restarted + " " + string.Join(", ", seen));
             yield return null;
         }
 

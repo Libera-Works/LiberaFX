@@ -7,11 +7,6 @@ namespace LiberaFx.Unity
     [DisallowMultipleComponent]
     public sealed partial class LiberaFxEffect : MonoBehaviour
     {
-        private const uint SpawnEvent = 1;
-        private const uint StopEvent = 2;
-        private const uint DestroyEvent = 3;
-        private const uint SignalEvent = 4;
-        private const uint ForceTerminatedEvent = 5;
         private const int MaximumTemplates = 512;
 
         [SerializeField] private LiberaFxEffectAsset package;
@@ -63,7 +58,6 @@ namespace LiberaFx.Unity
         // #153: hosts prepared while loading; the pool grows in chunks of this size up to the profile's preparedHostPool.
         [SerializeField, Min(1)] private int preparedHostCapacity = 16;
         [SerializeField, Range(1, 16)] private int preparationWorkers = 4;
-        [SerializeField] private bool useSharedSimulation = true;
         [SerializeField, Tooltip("#135: skip building render data of renderer cards no camera saw for 2 frames (the simulation keeps running). Off = always build (debugging).")]
         private bool skipUnseenDraws = true;
         // #109/#145: the editor's tier preview for this component only (the editor's preview effect); -1 = the game's tier
@@ -115,30 +109,29 @@ namespace LiberaFx.Unity
         internal List<LiberaFluid2DInstance> GroupFluidsForDiagnostics()
         {
             var fluids = new List<LiberaFluid2DInstance>();
-            foreach (var scope in instanceScopes.Values) fluids.AddRange(scope.FluidsForDiagnostics);
+            foreach (var scope in instanceScopes)
+                if (scope != null) fluids.AddRange(scope.FluidsForDiagnostics);
             return fluids;
         }
         // Verification: the Fluid 3D volumes of all living Spawnable Groups.
         internal List<LiberaFluid3DInstance> GroupVolumesForDiagnostics()
         {
             var volumes = new List<LiberaFluid3DInstance>();
-            foreach (var scope in instanceScopes.Values) volumes.AddRange(scope.VolumesForDiagnostics);
+            foreach (var scope in instanceScopes)
+                if (scope != null) volumes.AddRange(scope.VolumesForDiagnostics);
             return volumes;
         }
         private readonly LiberaFxRenderStatisticsCounter renderStatistics =
             new LiberaFxRenderStatisticsCounter();
         private readonly Dictionary<LiberaFxTemplateKey, LiberaFxPreparedScope> templateDefinitions =
             new Dictionary<LiberaFxTemplateKey, LiberaFxPreparedScope>();
-        private readonly Dictionary<LiberaFxScopeKey, LiberaFxRenderScope> instanceScopes =
-            new Dictionary<LiberaFxScopeKey, LiberaFxRenderScope>();
-        private double elapsed;
-        private double realElapsed;
-        private bool rootFinished;
+        private readonly List<LiberaFxRenderScope> instanceScopes = new List<LiberaFxRenderScope>(); // by the slot Core gives; null: free
+        private bool rootFinished; // seen by a frame: nothing of it is drawn any more
         private bool effectForced;
         private LiberaFxEffectAsset playedPackage; // of the host; Package can be another one already
         private int ownerThreadId;
-        private bool debugging, debugPending, debugAdvance;
-        private bool skipSignalsAfterDebug; // resumed while the worker had the host
+        private bool debugging, debugPending, debugAdvance, pausedInDebug;
+        private bool? pauseAfterDebug; // asked for while the worker had the host
         private double debugTime, debugDelta;
         private int debugRetries;
         public event Action<NativeResult> DebugCommandCompleted;
@@ -154,16 +147,18 @@ namespace LiberaFx.Unity
         public NativeResult AttachExecutionDebugger(ulong generation, byte[] container, ulong instance, string invitation)
         {
             if (host == null) return NativeResult.NotReady;
-            if (ownerThreadId != System.Threading.Thread.CurrentThread.ManagedThreadId || eventDrainDepth != 0 ||
-                debugging)
+            if (ownerThreadId != System.Threading.Thread.CurrentThread.ManagedThreadId || debugging)
                 return NativeResult.Busy;
             if (Application.platform != RuntimePlatform.WindowsEditor && Application.platform != RuntimePlatform.WindowsPlayer)
                 return NativeResult.UnsupportedBinary;
             try
             {
-                var result = host.AttachDebugger(generation, container, instance, invitation);
+                var result = NativePlayer.libera_player_hold(player, 1); // it does not advance before it is back
+                if (result != NativeResult.Ok) return result;
+                result = host.AttachDebugger(generation, container, instance, invitation);
                 debugging = result == NativeResult.Ok;
-                skipSignalsAfterDebug = false;
+                if (!debugging) NativePlayer.libera_player_hold(player, 0);
+                pauseAfterDebug = null;
                 return result;
             }
             catch (EntryPointNotFoundException) { return NativeResult.UnsupportedBinary; }
@@ -174,58 +169,62 @@ namespace LiberaFx.Unity
             if (!debugging || host == null) return NativeResult.Ok;
             if (ownerThreadId != System.Threading.Thread.CurrentThread.ManagedThreadId)
                 return NativeResult.Busy;
-            var current = host;
-            var result = current.DetachDebugger();
+            var result = host.DetachDebugger();
             if (result != NativeResult.Ok) return result;
-            if (debugPending && debugAdvance)
-            {
-                realElapsed = debugTime;
-                if (current.GetTimeSnapshot(out var clock) == NativeResult.Ok) elapsed = clock.effectTime;
-            }
             debugging = debugPending = false;
-            SkipSignalsAfterDebug(current);
-            if (eventDrainDepth == 0) DrainEvents(current);
+            stage.Gather(player);
+            NativePlayer.libera_player_hold(player, 0); // the play goes on from where the debugger has brought it
+            PauseAfterDebug();
+            stage.ApplyScopes(player);
             return NativeResult.Ok;
         }
 
-        private void SkipSignalsAfterDebug(NativeSpawnableHost current)
+        // The play is over. The player is free for the next one.
+        private void LeaveDebugger()
         {
-            if (skipSignalsAfterDebug) LiberaFxGlobals.Resumed(current);
-            skipSignalsAfterDebug = false;
+            if (!debugging) return;
+            host?.DetachDebugger();
+            debugging = debugPending = false;
+            NativePlayer.libera_player_hold(player, 0);
+        }
+
+        private void PauseAfterDebug()
+        {
+            if (pauseAfterDebug is not { } on) return;
+            pauseAfterDebug = null;
+            if (!on && pausedInDebug) NativePlayer.libera_player_set_paused(player, 1); // paused and resumed meanwhile: those Signals pass by
+            pausedInDebug = false;
+            NativePlayer.libera_player_set_paused(player, on ? 1u : 0u);
         }
 
         private NativeResult SubmitDebug(byte operation, string node = null, string name = null,
             byte[] container = null, ulong instance = 0, double time = 0)
         {
-            if (debugPending || eventDrainDepth != 0) return NativeResult.Busy;
+            if (debugPending || stage.IsTelling) return NativeResult.Busy; // in a handler: the Signals that wait still read the host
             var result = host.SubmitDebugger(operation, time, container: container, instance: instance, node: node, name: name);
             if (result == NativeResult.Ok) { debugPending = true; debugAdvance = false; }
             return result;
         }
-        // Only retain cancellations while nested event batches can still hold
-        // already-popped notices. Never accumulate every retired ID forever.
-        private int eventDrainDepth;
-        private readonly HashSet<LiberaFxScopeKey> cancelledBatchScopes = new HashSet<LiberaFxScopeKey>();
-
+        /// <summary>An instance of a Spawnable Group has begun or ended. It comes with a completed frame of the effect, before its Signals.</summary>
         public event Action<SpawnableHostEvent> HostEventReceived;
         /// <summary>An Output Signal of the effect or of one of its instances. It comes with a completed frame of the effect,
         /// never inside the game's own call: the answer to a SendSignal with the next one. A Stop drops what still waits.</summary>
         public event Action<LiberaFxGameIoEvent> SignalReceived;
         /// <summary>An Output Property changed.</summary>
         public event Action<LiberaFxGameIoEvent> PropertyChanged;
-        /// <summary>The result and what it says (also <see cref="LastError"/>).</summary>
+        /// <summary>The result and what it says (also <see cref="LastError"/>). That an effect could not play or go on comes with the
+        /// next frame, before Finished; what a call could not do comes inside that call.</summary>
         public event Action<NativeResult, string> Error;
 
         /// <summary>Tests: a force termination ended the whole effect.</summary>
         internal bool IsForceTerminated => effectForced;
         /// <summary>#141: this playback plays its asset's transferred package (development builds).</summary>
         public bool IsPlayingAssetOverride { get; private set; }
-        private bool paused;
-        /// <summary>Seconds of effect time since the start (Time Scale applied).</summary>
-        public double EffectTime => elapsed;
+        /// <summary>Seconds of effect time since the start (Time Scale applied). It stays after the end and after an error; 0 after Stop.</summary>
+        public double EffectTime => PlayState.effectTime;
         /// <summary>The seconds this play has been stepped by: without Time Scale and Effect Warmup, and not cut into the steps of a
         /// Fixed Step effect. What moves an effect to a time (a preview, a Timeline) counts in these.</summary>
-        internal double SteppedSeconds => realElapsed;
+        internal double SteppedSeconds => PlayState.realTime;
         public double TimeScale
         {
             get => timeScale;
@@ -267,7 +266,7 @@ namespace LiberaFx.Unity
         public uint InstanceSeed => host != null && host.InstanceSeed(out var used) == NativeResult.Ok ? used
             : waitingForLibraries ? playSeed ?? 0 : overrideSeed ? seed : 0;
         public string LastError { get; private set; }
-        public int ActiveRenderScopeCount => (rootRenderScope == null ? 0 : 1) + instanceScopes.Count;
+        public int ActiveRenderScopeCount => (rootRenderScope == null ? 0 : 1) + InstanceScopeCount;
 
         /// <summary>Returns the effect-owned fluid texture; valid only until the scope stops.</summary>
         public bool TryGetFluidOutput(string nodeId, ulong instanceId, out RenderTexture texture)
@@ -275,8 +274,8 @@ namespace LiberaFx.Unity
             texture = null;
             if (!LiberaFxUnityBindingLookup.TryCanonicalGuid(nodeId, out var canonical)) return false;
             if (instanceId == 0) return rootRenderScope != null && rootRenderScope.TryGetFluidOutput(canonical, out texture);
-            foreach (var scope in instanceScopes.Values)
-                if (scope.ScopeInstanceId == instanceId && scope.TryGetFluidOutput(canonical, out texture)) return true;
+            foreach (var scope in instanceScopes)
+                if (scope != null && scope.ScopeInstanceId == instanceId && scope.TryGetFluidOutput(canonical, out texture)) return true;
             return false;
         }
 
@@ -286,8 +285,8 @@ namespace LiberaFx.Unity
             texture = null;
             if (!LiberaFxUnityBindingLookup.TryCanonicalGuid(nodeId, out var canonical)) return false;
             if (instanceId == 0) return rootRenderScope != null && rootRenderScope.TryGetFluidOutput(canonical, out texture, true);
-            foreach (var scope in instanceScopes.Values)
-                if (scope.ScopeInstanceId == instanceId && scope.TryGetFluidOutput(canonical, out texture, true)) return true;
+            foreach (var scope in instanceScopes)
+                if (scope != null && scope.ScopeInstanceId == instanceId && scope.TryGetFluidOutput(canonical, out texture, true)) return true;
             return false;
         }
 
@@ -297,8 +296,8 @@ namespace LiberaFx.Unity
             stats = default;
             if (!LiberaFxUnityBindingLookup.TryCanonicalGuid(nodeId, out var canonical)) return false;
             if (instanceId == 0) return rootRenderScope != null && rootRenderScope.TryGetFluidStats(canonical, out stats);
-            foreach (var scope in instanceScopes.Values)
-                if (scope.ScopeInstanceId == instanceId && scope.TryGetFluidStats(canonical, out stats)) return true;
+            foreach (var scope in instanceScopes)
+                if (scope != null && scope.ScopeInstanceId == instanceId && scope.TryGetFluidStats(canonical, out stats)) return true;
             return false;
         }
         public LiberaFxRenderStatistics RenderStatistics => renderStatistics.value;
@@ -314,9 +313,9 @@ namespace LiberaFx.Unity
         internal bool HasRenderScope(ulong instanceId)
         {
             if (instanceId == 0) return rootRenderScope != null;
-            foreach (var scope in instanceScopes.Values)
+            foreach (var scope in instanceScopes)
             {
-                if (scope.ScopeInstanceId == instanceId) return true;
+                if (scope != null && scope.ScopeInstanceId == instanceId) return true;
             }
             return false;
         }
@@ -330,8 +329,9 @@ namespace LiberaFx.Unity
                     yield return node;
                 }
             }
-            foreach (var scope in instanceScopes.Values)
+            foreach (var scope in instanceScopes)
             {
+                if (scope == null) continue;
                 foreach (var node in scope.DrawNodes)
                 {
                     yield return node;
@@ -373,9 +373,9 @@ namespace LiberaFx.Unity
             {
                 return rootRenderScope.TryGetRenderMatrix(nodeId, out matrix);
             }
-            foreach (var scope in instanceScopes.Values)
+            foreach (var scope in instanceScopes)
             {
-                if (scope.ScopeInstanceId == instanceId && scope.TryGetRenderMatrix(nodeId, out matrix))
+                if (scope != null && scope.ScopeInstanceId == instanceId && scope.TryGetRenderMatrix(nodeId, out matrix))
                 {
                     return true;
                 }
@@ -458,56 +458,56 @@ namespace LiberaFx.Unity
         }
 
         // The default Unity Animator has completed its pose evaluation before
-        // LateUpdate. Copy Source matrices here before queueing worker evaluation.
+        // LateUpdate. The stage copies Source matrices after every LateUpdate, before the advance.
         private void LateUpdate()
         {
-            var current = host;
-            if (current == null) StartWhenLibrariesAreBound();
-            else if (rootFinished)
-            {
-                DeliverAfterFinish(current); // a handler may have started the effect again
-                if (host == current) ClosePlay(EndReason);
-                return;
-            }
-            if (current == null || rootFinished || manualPreviewTime || paused) return;
-            if (debugging) { UpdateDebugger(current); return; }
-            ReportMissingController();
+            if (manualPreviewTime) return;
+            if (waitingForLibraries) { StartWhenLibrariesAreBound(); return; }
+            if (host == null || rootFinished && !effectForced) return;
             var frameDelta = (double)(useUnscaledTime ? Time.unscaledDeltaTime : Time.deltaTime); // #289 time source
-            var rate = (double)timeScale;
-            if (double.IsNaN(rate) || double.IsInfinity(rate) || rate < 0)
-            {
-                FailPlayback(NativeResult.InvalidArgument, "Time Scale must be finite and nonnegative.", current);
-                return;
-            }
-
-            var scaleResult = current.SetTimeScale(rate);
-            if (scaleResult != NativeResult.Ok) { FailPlayback(scaleResult, "Updating Time Scale failed.", current); return; }
-            if (useSharedSimulation && Application.isPlaying &&
-                PreparedNative.libera_spawnable_host_execution_capabilities(current.RuntimeHandle, out var capabilities) == NativeResult.Ok && (capabilities & 1) != 0)
-            {
-                if (!PublishFrameInputs(current)) return;
-                var quality = PublishQuality(current);
-                if (quality != NativeResult.Ok) { FailPlayback(quality, "Publishing host quality failed.", current); return; }
-                if (LiberaFxSharedSimulation.Queue(this, current, realElapsed + frameDelta, frameDelta)) return;
-            }
-            AdvanceFrame(current, realElapsed + frameDelta, frameDelta);
+            UpdateHeard();
+            if (debugging) { UpdateDebugger(frameDelta); return; }
+            ReportMissingController();
+            if (!inGame) StepAlone(frameDelta);
+            // Core refuses what does not advance now: paused, or in this frame already.
+            else if (LiberaFxSharedSimulation.Add(this, stage, frameDelta, timeScale) == NativeResult.InvalidArgument) EndedByCore();
         }
 
-        internal bool SharedFrameIsCurrent(NativeSpawnableHost current) =>
-            isActiveAndEnabled && ReferenceEquals(host, current) && !rootFinished && !effectForced && !debugging;
-
-        internal void CompleteSharedFrame(NativeSpawnableHost current, double time, double delta, NativeResult result, int batchSize)
+        // Before the advance; an error of the engine's part ends the play.
+        internal void WriteInputs(in NativeStageItem item)
         {
-            if (!SharedFrameIsCurrent(current)) return;
+            var current = host;
+            if (current == null || current.HandleOrZero != item.host) return;
+            // Ended as a whole since the last frame (a Force, a Stop by game tag): it takes nothing more, and this frame ends the play.
+            if (current.IsRootFinished(out var over) == NativeResult.Ok && over) return;
+            if (!PublishFrameInputs(current)) return;
+            var quality = PublishQuality(current);
+            if (quality != NativeResult.Ok) FailPlayback(quality, "Publishing host quality failed: " + quality + ".");
+        }
+
+        // After the advance. A call of the game can have stopped or restarted the effect since the frame began.
+        internal void CompleteFrame(in NativeStageItem item, int batchSize)
+        {
+            var current = host;
+            if (current == null || current.HandleOrZero != item.host) return;
             LastSimulationBatchSize = batchSize;
-            realElapsed = time;
-            if (current.GetTimeSnapshot(out var clock) == NativeResult.Ok) elapsed = clock.effectTime;
             ReportStatistics(current); // #128
-            DrainEvents(current, true);
-            if (!SharedFrameIsCurrent(current)) return;
-            if (result == NativeResult.QueueRejected) { AdvanceFrame(current, time, delta); return; }
-            if (result != NativeResult.Ok) { FailPlayback(result, "Shared simulation failed: " + result, current); return; }
-            FinishFrame(current);
+            var state = PlayState;
+            if (state.host != item.host) { EndedByCore(); return; }
+            if (item.result != NativeResult.Ok) return; // somebody else holds the host: it goes on with the next frame
+            effectForced = state.state == (uint)LiberaFxEffectState.Finished; // a Force from its graph; else the end comes after the events
+            DrawFrame(current, state.effectTime);
+        }
+
+        // Core found that it cannot go on: the error and the end are told with the frame.
+        private void EndedByCore()
+        {
+            var state = PlayState;
+            if (state.state != (uint)LiberaFxEffectState.Failed) { DropPlayback(); return; }
+            LastError = NativePlayer.LastError(player);
+            KeepPreviewReport(host, state.lastResult);
+            DropPlayback();
+            Debug.LogError("LiberaFx playback failed: " + LastError, this);
         }
 
         public NativeResult RefreshPreview()
@@ -515,89 +515,46 @@ namespace LiberaFx.Unity
             UnityInstanceSession.RequireMainThread();
             if (!manualPreviewTime || host == null || debugging)
                 return NativeResult.NotReady;
-            if (scriptActionDepth != 0) return NativeResult.Busy;
-            return FinishFrame(host);
+            return DrawFrame(host, EffectTime);
         }
 
         public NativeResult AdvancePreview(double time)
         {
             UnityInstanceSession.RequireMainThread();
-            if (scriptActionDepth != 0)
-            {
-                return NativeResult.Busy;
-            }
             if (!manualPreviewTime || host == null || debugging)
             {
                 return NativeResult.NotReady;
             }
-            if (double.IsNaN(time) || double.IsInfinity(time) || time < realElapsed)
+            var delta = time - SteppedSeconds;
+            if (double.IsNaN(delta) || double.IsInfinity(delta) || delta < -LiberaFxPreviewWorld.SameTime)
             {
                 return NativeResult.InvalidArgument;
             }
-            if (rootFinished)
-            {
-                DeliverAfterFinish(host); // a handler may have started the effect again
-                return NativeResult.Ok;
-            }
-            if (time == realElapsed) return NativeResult.Ok;
-            return AdvanceFrame(host, time, time - realElapsed);
+            return delta < LiberaFxPreviewWorld.SameTime || State == LiberaFxEffectState.Finished ? NativeResult.Ok : StepAlone(delta);
         }
 
-        private NativeResult AdvanceFrame(NativeSpawnableHost current, double time, double frameDelta)
-        {
-            if (!PublishFrameInputs(current))
-            {
-                return NativeResult.NotReady;
-            }
-            realElapsed = time;
-            var qualityResult = PublishQuality(current);
-            if (qualityResult != NativeResult.Ok)
-            {
-                FailPlayback(qualityResult, "Publishing host quality failed: " + qualityResult + ".", current);
-                return qualityResult;
-            }
-            var result = NativeResult.QueueRejected;
-            for (var attempt = 0; attempt < 16; ++attempt)
-            {
-                using (AdvanceMarker.Auto()) result = current.Advance(realElapsed, frameDelta);
-                ReportStatistics(current); // #128
-                var clockResult = current.GetTimeSnapshot(out var clock);
-                if (clockResult == NativeResult.Ok) elapsed = clock.effectTime;
-                DrainEvents(current, true);
-                if (host != current || effectForced)
-                {
-                    return result;
-                }
-                if (result != NativeResult.QueueRejected)
-                {
-                    break;
-                }
-            }
-            if (result != NativeResult.Ok)
-            {
-                FailPlayback(result, "Native Spawnable advance failed: " + result + ".", current);
-                return result;
-            }
+        // In a world of its own: no Field of another effect is there.
+        private LiberaFxPreviewWorld ownWorld;
+        internal NativeResult StepAlone(double delta) => (ownWorld ??= new LiberaFxPreviewWorld(1)).Step(this, delta);
 
-            FinishFrame(current);
-            return NativeResult.Ok;
-        }
-
-        private void UpdateDebugger(NativeSpawnableHost current)
+        // A worker plays the frame, which can stand in it for minutes: this looks whether it is back, or gives it the next one.
+        internal void UpdateDebugger(double delta)
         {
+            var current = host;
             if (debugPending)
             {
                 var poll = current.PollDebugger(out var result);
                 if (poll == NativeResult.Busy) return;
                 debugPending = false;
-                SkipSignalsAfterDebug(current);
                 if (poll != NativeResult.Ok) result = poll;
-                DrainEvents(current, debugAdvance);
-                if (host != current || !debugging || effectForced) return;
+                stage.Gather(player);
+                PauseAfterDebug();
+                stage.ApplyScopes(player);
+                if (host != current || !debugging) return;
                 if (!debugAdvance)
                 {
                     DebugCommandCompleted?.Invoke(result);
-                    if (host == current && !debugPending) FinishFrame(current);
+                    if (host == current && !debugPending) DrawDebugged(current);
                     return;
                 }
                 if (result == NativeResult.QueueRejected && ++debugRetries < 16)
@@ -607,19 +564,20 @@ namespace LiberaFx.Unity
                 }
                 if (result != NativeResult.Ok)
                 {
-                    FailPlayback(result, "Debug Advance failed: " + result, current);
+                    FailPlayback(result, "Debug Advance failed: " + result);
                     return;
                 }
-                realElapsed = debugTime;
-                if (current.GetTimeSnapshot(out var clock) == NativeResult.Ok) elapsed = clock.effectTime;
-                FinishFrame(current);
+                ReportStatistics(current);
+                DrawDebugged(current);
                 return;
             }
-            debugDelta = Time.deltaTime;
-            debugTime = realElapsed + debugDelta;
+            if (IsPaused) return;
+            if (current.GetTimeSnapshot(out var clock) != NativeResult.Ok) return;
+            debugDelta = delta;
+            debugTime = clock.realTime + debugDelta;
             if (timeScale < 0 || double.IsNaN(debugTime) || double.IsInfinity(debugTime))
             {
-                FailPlayback(NativeResult.InvalidArgument, "Invalid debugger playback time.", current);
+                FailPlayback(NativeResult.InvalidArgument, "Invalid debugger playback time.");
                 return;
             }
             if (!PublishFrameInputs(current)) return;
@@ -627,30 +585,35 @@ namespace LiberaFx.Unity
             if (status == NativeResult.Ok) status = PublishQuality(current);
             if (status == NativeResult.Ok) status = current.SubmitDebugger(0, debugTime, debugDelta);
             if (status == NativeResult.Ok) { debugPending = debugAdvance = true; debugRetries = 0; }
-            else FailPlayback(status, "Could not queue debug Advance: " + status, current);
+            else FailPlayback(status, "Could not queue debug Advance: " + status);
         }
 
-        private NativeResult FinishFrame(NativeSpawnableHost current)
+        private void DrawDebugged(NativeSpawnableHost current)
+        {
+            if (current.GetTimeSnapshot(out var clock) == NativeResult.Ok) DrawFrame(current, clock.effectTime);
+            if (host == current && rootFinished) DetachExecutionDebugger(); // the next frame tells the end
+        }
+
+        private NativeResult DrawFrame(NativeSpawnableHost current, double time)
         {
             try
             {
                 var result = current.IsRootFinished(out var finished);
                 if (result != NativeResult.Ok)
                     throw new InvalidOperationException("Native root completion query failed: " + result);
-                if (host != current) return NativeResult.NotReady;
-                if (finished)
+                if (finished || effectForced)
                 {
-                    rootFinished = lastGameIoWaits = true;
+                    rootFinished = true;
                     ReleaseAllScopes();
                     return NativeResult.Ok;
                 }
-                UpdateRenderScopes(current);
-                return NativeResult.Ok;
+                UpdateRenderScopes(current, time);
+                return host == current ? NativeResult.Ok : NativeResult.NotReady;
             }
             catch (Exception error)
             {
-                FailPlayback(NativeResult.InternalError, "Unity render update failed: " + error.Message, current);
-                return NativeResult.InternalError;
+                // What was drawn can have called the game, which stopped or destroyed the effect.
+                return host == current ? FailPlayback(NativeResult.InternalError, "Unity render update failed: " + error.Message) : NativeResult.NotReady;
             }
         }
 
@@ -663,13 +626,13 @@ namespace LiberaFx.Unity
             var inputResult = PublishCameraAndOwner(current);
             if (inputResult != NativeResult.Ok)
             {
-                FailPlayback(inputResult, "Publishing camera views, Owner Matrix and discontinuities failed: " + inputResult + ".", current);
+                FailPlayback(inputResult, "Publishing camera views, Owner Matrix and discontinuities failed: " + inputResult + ".");
                 return false;
             }
             var poseResult = PublishPointSetPoses(current);
             if (poseResult != NativeResult.Ok)
             {
-                FailPlayback(poseResult, "Publishing Skeletal Mesh poses failed: " + poseResult + ".", current);
+                FailPlayback(poseResult, "Publishing Skeletal Mesh poses failed: " + poseResult + ".");
                 return false;
             }
             return true;
@@ -681,13 +644,13 @@ namespace LiberaFx.Unity
             catch (InvalidOperationException) { return 0; } // the host reports the invalid package
         }
 
-        // The start behind Play and Restart (LiberaFxEffect.State.cs): no host plays when it is called.
+        // The start behind Play and Restart (LiberaFxEffect.State.cs): Core's player is Loading when it is called.
         private NativeResult StartPlayback()
         {
             keptReport = null;
             var package = StartPackage;
             if (!package || package.PackageBytes == null || package.PackageBytes.Length == 0)
-                return FailStart(NativeResult.NotReady, "Assign a nonempty LiberaFx package.");
+                return FailPlayback(NativeResult.NotReady, "Assign a nonempty LiberaFx package.");
             NativeSpawnableHost candidate = null;
             // #141: a new host plays the asset's transferred package if the editor sent one (development builds).
             var packageBytes = LiberaFxAssetOverride.PlayedPackage(package.PackageBytes, out var overridden);
@@ -697,15 +660,15 @@ namespace LiberaFx.Unity
             // (Loading); a library that does not fit is a failure.
             uint slots;
             try { slots = LiberaFxPackage.ReadInfo(packageBytes).SoftLibraryCount; }
-            catch (InvalidOperationException error) { return FailStart(NativeResult.InvalidBinary, package.name + ": " + error.Message); }
+            catch (InvalidOperationException error) { return FailPlayback(NativeResult.InvalidBinary, package.name + ": " + error.Message); }
             if (slots != 0)
             {
                 var bound = package.BindSoftLibraries(packageBytes, out var problem, out var unbound);
                 if (unbound) return WaitForLibraries(slots, problem);
-                if (bound == null) return FailStart(NativeResult.InvalidArgument, problem);
+                if (bound == null) return FailPlayback(NativeResult.InvalidArgument, problem);
                 packageBytes = bound;
                 if (MissingLibraries(packageBytes) != 0)
-                    return FailStart(NativeResult.NotReady, package.name + ": a bound soft Point Set library did not register.");
+                    return FailPlayback(NativeResult.NotReady, package.name + ": a bound soft Point Set library did not register.");
                 package.HoldPlan(packageBytes, true);
             }
             try
@@ -713,9 +676,9 @@ namespace LiberaFx.Unity
                 UseRuntimeProfile();
                 var acquired = usePreparedHosts && Application.isPlaying && !manualPreviewTime
                     ? LiberaFxSharedSimulation.Acquire(packageBytes, PreparedOptions, out candidate) : NativeResult.NotReady;
-                if (acquired == NativeResult.InsufficientWork) return FailStart(acquired, "Prepared host pool is full; increase its loading-time capacity.");
+                if (acquired == NativeResult.InsufficientWork) return FailPlayback(acquired, "Prepared host pool is full; increase its loading-time capacity.");
                 if (acquired != NativeResult.Ok && acquired != NativeResult.NotReady && acquired != NativeResult.UnsupportedBinary)
-                    return FailStart(acquired, "Prepared host acquisition failed.");
+                    return FailPlayback(acquired, "Prepared host acquisition failed.");
                 var profileTier = LiberaFxRuntimeProfile.Tier(ReadHostQuality());
                 if (candidate == null) candidate = new NativeSpawnableHost(packageBytes,
                     MaxActiveInUse, MemoryBudgetInUse,
@@ -733,7 +696,7 @@ namespace LiberaFx.Unity
                 ApplyRenderInterpolation(candidate); // #250
                 NativeInstance.Check(candidate.InstanceSeed(out var rootSeed));
                 // #162: the shared world converts Fields with its effects' basis from the start, not after the first tick.
-                if (useSharedSimulation && Application.isPlaying) LiberaFxSharedSimulation.Adopt(coordinateBasis);
+                if (inGame) LiberaFxSharedSimulation.Adopt(coordinateBasis);
                 if (effectOriginOverride is { } origin)
                 {
                     // #144 stage 5: before any owner is published, so it fixes O. NotReady: the effect reads no
@@ -746,29 +709,17 @@ namespace LiberaFx.Unity
                 SupplyPointSetMeshes(candidate);
                 var plan = Preflight(candidate, packageBytes, overridden);
 
-                DropHeldHost();
                 host = candidate;
                 playedPackage = package;
                 CheckSignalBindings(candidate);
-                inGame = Application.isPlaying && !manualPreviewTime;
-                if (inGame)
-                {
-                    LiberaFxGlobals.Join(this, candidate);
-                    LiberaFxGlobals.JoinStates(this, candidate); // #352
-                }
+                if (inGame) LiberaFxGlobals.Join(this, candidate, stage);
                 LiberaFxGameTags.Register(this); // #289
                 IsPlayingAssetOverride = overridden;
                 ownerThreadId = System.Threading.Thread.CurrentThread.ManagedThreadId;
-                elapsed = 0;
-                realElapsed = 0;
-                rootFinished = false;
-                effectForced = false;
                 LastSimulationBatchSize = 0;
                 renderStatistics.Reset();
                 renderStatistics.owner = this;
-                cancelledBatchScopes.Clear();
                 LastError = null;
-                ReleaseDefinitions();
                 foreach (var pair in plan.templates) templateDefinitions.Add(pair.Key, pair.Value);
                 SetUnmerged(plan); // #300
                 SetMissingRenderers(plan); // #302
@@ -786,33 +737,21 @@ namespace LiberaFx.Unity
                 NativeInstance.Check(PublishPointSetPoses(current));
                 NativeInstance.Check(PublishQuality(current));
                 ApplyFeatureLevel(current); // a prepared host may know its renderer already
-                var result = NativeResult.QueueRejected;
-                for (var attempt = 0; attempt < 16; ++attempt)
-                {
-                    result = current.Advance(0, 0);
-                    if (result == NativeResult.Ok)
-                    {
-                        // A reentrant batch may already hold a retired target's
-                        // notice, so an idempotent native force need not emit a new
-                        // kind 5. Retire that adapter snapshot immediately as well.
-                        rootRenderScope.QualityTier = GpuQualityTier();
-                        WatchFixedStepInputs(current);
-                        rootRenderScope.Initialize(current, 0);
-                        frameInputsFrame = -1; // #449: an animation can still move the owner before the first step of this frame
-                        DrainEvents(current); // #290: the start step's Output Signals come with the next advance, not inside Play
-                        break;
-                    }
-                    DrainEvents(current);
-                    if (host != current) break;
-                    if (effectForced) return NativeResult.Ok;
-                    if (result != NativeResult.QueueRejected) break;
-                }
-                // A handler stopped the effect or started it again: Play did what it was asked. Failed has told its error.
-                if (host != current) return host == null && failed ? NativeResult.InternalError : NativeResult.Ok;
+                UpdateHeard();
+                // The start step, at effect time 0. What it sends comes with the next frame, not inside Play.
+                var result = NativePlayer.libera_player_begin(player, current.RuntimeHandle);
+                if (result == NativeResult.InvalidHandle) throw new InvalidOperationException("The effect is gone.");
+                current.GiveToPlayer();
                 if (result != NativeResult.Ok)
                     return FailPlayback(result, result == NativeResult.UnsupportedBinary ? "The effect was exported by another version of LIBERA FX. Export it again."
-                        : "Native Spawnable initialization failed: " + result + ".", current);
-                return NativeResult.Ok;
+                        : "Native Spawnable initialization failed: " + result + ".");
+                if (inGame) LiberaFxGlobals.WarnOfMismatches(this, current);
+                rootRenderScope.QualityTier = GpuQualityTier();
+                WatchFixedStepInputs(current);
+                rootRenderScope.Initialize(current, 0);
+                frameInputsFrame = -1; // #449: an animation can still move the owner before the first step of this frame
+                stage.ApplyScopes(player);
+                return host == current || State != LiberaFxEffectState.Failed ? NativeResult.Ok : NativeResult.InternalError; // or the game has stopped it
             }
             catch (Exception error)
             {
@@ -823,42 +762,6 @@ namespace LiberaFx.Unity
                 return FailPlayback(result, "Could not start LiberaFx effect: " + (result == NativeResult.InvalidBinary
                     ? "if another version of LIBERA FX exported its package, export it again. " : "") + error, candidate);
             }
-        }
-
-        private NativeResult StopPlayback()
-        {
-            paused = false;
-            var current = host;
-            if (current == null)
-            {
-                ReleaseAllScopes();
-                return NativeResult.Ok;
-            }
-            if (debugging)
-            {
-                var detached = DetachExecutionDebugger();
-                if (detached != NativeResult.Ok || host != current) return detached;
-            }
-            if (effectForced)
-            {
-                ReleasePlayback(current);
-                return NativeResult.Ok;
-            }
-            var result = NativeResult.QueueRejected;
-            for (var attempt = 0; result == NativeResult.QueueRejected && attempt < 16; ++attempt)
-            {
-                result = current.Stop();
-                DrainEvents(current);
-                if (host != current) return NativeResult.Ok;
-            }
-            if (result != NativeResult.Ok)
-            {
-                var failure = Report(result, "Native Spawnable Stop failed: " + result + ".");
-                ReleasePlayback(current);
-                return failure;
-            }
-            ReleasePlayback(current);
-            return NativeResult.Ok;
         }
 
         private PlaybackPlan Preflight(NativeSpawnableHost candidate, byte[] packageBytes, bool overridden)
@@ -914,24 +817,15 @@ namespace LiberaFx.Unity
         private void OnDisable()
         {
             LiberaFxRenderViewFilter.RegisterMapper(this, false);
-            waitingForLibraries = false;
-            playOpen = false; // #290: nobody is told
-            LiberaFxGlobals.EndPlay(host, LiberaFxGoneReason.OwnerGone); // #352
-            StopPlayback(); // a failed effect stays Failed
+            ReleasePlayer(); // a failed effect stays Failed
         }
 
         private void OnDestroy()
         {
-            var current = host;
-            host = null;
-            playOpen = false;
-            debugging = debugPending = false;
-            ReleaseAllScopes();
-            ReleaseDefinitions();
+            ReleasePlayer();
             drawVisibility.Dispose();
-            LiberaFxGlobals.EndPlay(current, LiberaFxGoneReason.OwnerGone);
-            current?.Dispose();
-            DropHeldHost();
+            ownWorld?.Dispose();
+            ownWorld = null;
             frameInputs?.Dispose();
             frameInputs = null;
         }

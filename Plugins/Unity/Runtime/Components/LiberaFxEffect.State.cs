@@ -23,9 +23,11 @@ namespace LiberaFx.Unity
     // #290: what the game asks of an effect and what it answers: state, play, pause, stop. Doing what is already done is Ok.
     public sealed partial class LiberaFxEffect
     {
-        private const uint GameStateEnding = 16, GameStateFinished = 32; // LIBERA_GAME_STATE_*
-        private bool failed;
+        private LiberaFxStage stage;
+        private ulong player; // Core's: its state, its plays and its host (docs/design/playback-object.md); from the first Play until the object is switched off
+        private uint playerNumber, heard;
         private bool inGame; // not a preview of the editor
+        private bool failedWhenOff; // switched off after an error: it stays Failed
         // Play was called, but a soft library the package declares is not bound yet (Loading without a host).
         private bool waitingForLibraries;
         private uint waitedSlots;
@@ -42,34 +44,37 @@ namespace LiberaFx.Unity
         {
             get
             {
-                var current = host;
-                if (current == null)
-                    return waitingForLibraries ? LiberaFxEffectState.Loading : failed ? LiberaFxEffectState.Failed : LiberaFxEffectState.Idle;
-                if (rootFinished || effectForced) return LiberaFxEffectState.Finished;
-                // Over in Core but not seen by a frame yet: still Ending, its last picture is up.
-                return (LiberaFxGameTags.GameState(current) & (GameStateEnding | GameStateFinished)) != 0
-                    ? LiberaFxEffectState.Ending : LiberaFxEffectState.Playing;
+                var state = PlayState.state;
+                return player == 0 && failedWhenOff ? LiberaFxEffectState.Failed : (LiberaFxEffectState)state;
+            }
+        }
+
+        internal ulong Player => player;
+
+        private NativePlayerState PlayState
+        {
+            get
+            {
+                var state = new NativePlayerState { structSize = 64 };
+                return player != 0 && NativePlayer.libera_player_state(player, ref state) == NativeResult.Ok ? state : default;
             }
         }
 
         /// <summary>Playing or Ending, paused or not.</summary>
         public bool IsPlaying => State is LiberaFxEffectState.Playing or LiberaFxEffectState.Ending;
 
-        public bool IsPaused => paused && CanPause;
+        public bool IsPaused => pauseAfterDebug ?? PlayState.paused != 0;
 
         /// <summary>#352: the ID of what plays now, as in its Signals and in <see cref="LiberaFxGlobals.StateSignal"/>. Each play has
         /// a new one. 0 when nothing plays.</summary>
-        public ulong EffectId => host != null && !rootFinished && !effectForced ? LiberaFxGlobals.EffectId(host) : 0;
-
-        // What only the engine knows. A component has no state "hidden" of its own here: see GameHidden for what the game hides.
-        internal void PublishOwnerState()
+        public ulong EffectId
         {
-            if (host != null && host.HandleOrZero != 0)
-                NativeStateSignals.libera_spawnable_host_set_owner_state(host.HandleOrZero, 0, IsPaused ? 1u : 0u);
+            get
+            {
+                var state = PlayState;
+                return state.state is (uint)LiberaFxEffectState.Playing or (uint)LiberaFxEffectState.Ending ? state.effectId : 0;
+            }
         }
-
-        // While waiting for a library too: the effect then starts paused.
-        private bool CanPause => host != null ? !rootFinished && !effectForced : waitingForLibraries;
 
         /// <summary>Loading because of an unbound soft library, which only the game or the author can bind.</summary>
         internal bool WaitsForLibraries => waitingForLibraries;
@@ -78,8 +83,7 @@ namespace LiberaFx.Unity
         public NativeResult Play()
         {
             if (WrongThread(nameof(Play))) return NativeResult.Busy;
-            if (host != null && !rootFinished && !effectForced) return Resume();
-            return StartAnew(null, waitingForLibraries && package == waitedPackage); // it waits with the seed it has
+            return StartAnew(null);
         }
 
         /// <summary>Stops what plays and plays from 0.</summary>
@@ -87,28 +91,74 @@ namespace LiberaFx.Unity
 
         /// <summary>#370: plays this effect once in place of <see cref="Package"/>, also when it waits for a library first.
         /// Null plays the component's own.</summary>
-        internal NativeResult RestartWith(LiberaFxEffectAsset clip) =>
-            WrongThread(nameof(Restart)) ? NativeResult.Busy : StartAnew(clip, false);
-
-        private NativeResult StartAnew(LiberaFxEffectAsset clip, bool keepSeed)
+        internal NativeResult RestartWith(LiberaFxEffectAsset clip)
         {
-            paused = false;
-            if (host != null)
+            if (WrongThread(nameof(Restart))) return NativeResult.Busy;
+            var stopped = StopPlayback();
+            return stopped == NativeResult.Ok ? StartAnew(clip) : stopped;
+        }
+
+        private NativeResult StartAnew(LiberaFxEffectAsset clip)
+        {
+            var result = HavePlayer();
+            var needsHost = 0u;
+            if (result == NativeResult.Ok) result = NativePlayer.libera_player_play(player, out needsHost);
+            if (result != NativeResult.Ok) return result;
+            pauseAfterDebug = null;
+            if (needsHost == 0)
             {
-                var stopped = StopPlayback();
-                if (stopped != NativeResult.Ok) return stopped;
-                if (host != null)
-                    return Report(NativeResult.Busy, "A reentrant callback started another playback; refusing to replace it.");
+                // What plays goes on. One that waits for a library looks again, with the seed it has.
+                if (!waitingForLibraries) return result;
+                waitingForLibraries = false;
+                clipPackage = clip;
+                if (package != waitedPackage) ChooseSeed();
+                return StartPlayback();
             }
-            failed = false;
-            waitingForLibraries = false;
+            DropPlayback(); // of the last play, which was over
             clipPackage = clip;
-            if (!keepSeed)
-            {
-                OpenPlay();
-                ChooseSeed();
-            }
+            ChooseSeed();
             return StartPlayback();
+        }
+
+        // Of the running game, or of the previews.
+        private NativeResult HavePlayer()
+        {
+            var game = Application.isPlaying && !manualPreviewTime;
+            if (player != 0 && (game != inGame || !stage.IsUsable)) ReleasePlayer();
+            failedWhenOff = false;
+            if (player != 0) return NativeResult.Ok;
+            inGame = game;
+            stage = game ? LiberaFxStage.Game : LiberaFxStage.Preview;
+            heard = 0;
+            if (game) LiberaFxSharedSimulation.KeepAlive(); // its frame tells the end, also of a play that cannot begin
+            var made = stage.CreatePlayer(this, out player, out playerNumber);
+            if (made == NativeResult.Ok) UpdateHeard(); // a play that cannot begin has no frame of its own before its error is told
+            return made;
+        }
+
+        // The object is switched off or destroyed: Gone is told, and nothing else.
+        private void ReleasePlayer()
+        {
+            if (player == 0) return;
+            var failed = State == LiberaFxEffectState.Failed;
+            LeaveDebugger();
+            KeepPreviewReport(host, NativeResult.Ok);
+            var (old, number) = (player, playerNumber);
+            player = 0;
+            waitingForLibraries = false;
+            DropPlayback();
+            failedWhenOff = failed;
+            stage.ReleasePlayer(old, number);
+        }
+
+        // Whom the game listens to; the rest is not made. A Signal can be a script action that nobody has bound, which is said.
+        private void UpdateHeard()
+        {
+            var kinds = 1u << (int)NativePlayer.Signal | 1u << (int)NativePlayer.Error;
+            if (inGame) kinds |= 1u << (int)NativePlayer.Finished;
+            if (PropertyChanged != null) kinds |= 1u << (int)NativePlayer.Property;
+            if (HostEventReceived != null) kinds |= 1u << (int)NativePlayer.Instance;
+            if (kinds != heard && NativePlayer.libera_player_set_heard(player, kinds) == NativeResult.Ok) heard = kinds;
         }
 
         // #416 (docs/design/game-seed.md §4): the order of the Play calls decides who gets which seed, not how long each one loads.
@@ -132,17 +182,22 @@ namespace LiberaFx.Unity
         public NativeResult Pause()
         {
             if (WrongThread(nameof(Pause))) return NativeResult.Busy;
-            if (CanPause) paused = true;
-            return NativeResult.Ok;
+            return SetPaused(true);
         }
 
         public NativeResult Resume()
         {
             if (WrongThread(nameof(Resume))) return NativeResult.Busy;
+            return SetPaused(false);
+        }
+
+        private NativeResult SetPaused(bool on)
+        {
+            if (player == 0) return NativeResult.Ok;
             // The worker of the debugger has the host: UpdateDebugger does it when the job is back.
-            if (IsPaused && debugPending) skipSignalsAfterDebug = true;
-            else if (IsPaused) LiberaFxGlobals.Resumed(host);
-            paused = false;
+            if (!debugPending) return NativePlayer.libera_player_set_paused(player, on ? 1u : 0u);
+            pauseAfterDebug = on;
+            pausedInDebug |= on;
             return NativeResult.Ok;
         }
 
@@ -150,35 +205,44 @@ namespace LiberaFx.Unity
         public NativeResult Stop()
         {
             if (WrongThread(nameof(Stop))) return NativeResult.Busy;
-            failed = false;
+            return StopPlayback();
+        }
+
+        private unsafe NativeResult StopPlayback()
+        {
+            if (debugging)
+            {
+                var detached = DetachExecutionDebugger();
+                if (detached != NativeResult.Ok) return detached;
+            }
             waitingForLibraries = false;
-            var stopped = StopPlayback();
-            if (host == null) ClosePlay(LiberaFxFinishReason.Stopped); // it waited for a library
-            return stopped;
+            failedWhenOff = false;
+            if (player == 0) return NativeResult.Ok;
+            KeepPreviewReport(host, NativeResult.Ok);
+            var result = NativePlayer.libera_player_stop(player, null);
+            DropPlayback();
+            return result;
         }
 
         /// <summary>Sends the effect's Input Signal of this name once and lets the effect end itself. An effect without
         /// such a Signal, or an empty name, stops at once. A finished one stays Finished: nobody is there to take it.</summary>
         public NativeResult Stop(string signal) => Stop(new LiberaFxName(signal));
 
-        public NativeResult Stop(LiberaFxName signal)
+        public unsafe NativeResult Stop(LiberaFxName signal)
         {
             if (WrongThread(nameof(Stop))) return NativeResult.Busy;
-            var current = host;
-            if (signal == default || current == null) return Stop();
-            if (rootFinished || effectForced) return NativeResult.Ok;
-            var result = LiberaFxGameTags.StopOne(current, signal, out var outcome);
+            if (signal == default || host == null) return Stop();
+            if (debugPending) return NativeResult.Busy;
+            NativeResult result;
+            fixed (byte* text = LiberaFxPackageNames.Text(signal.Text, stackalloc byte[LiberaFxPackageNames.TextRoom], System.Text.Encoding.UTF8))
+                result = NativePlayer.libera_player_stop(player, text);
             if (result != NativeResult.Ok) return Report(result, "Stop with the Signal '" + signal + "' failed: " + result + ".");
-            DrainEvents(current);
-            if (outcome == 0 && host == current) ReleasePlayback(current);
+            if (PlayState.host == 0)
+            {
+                KeepPreviewReport(host, NativeResult.Ok);
+                DropPlayback();
+            }
             return NativeResult.Ok;
-        }
-
-        private NativeResult FailStart(NativeResult result, string message)
-        {
-            failed = true;
-            ClosePlay(LiberaFxFinishReason.Failed); // before the Error event, whose handler may play it again
-            return Report(result, message);
         }
 
         private NativeResult WaitForLibraries(uint slots, string message)

@@ -10,7 +10,7 @@ namespace LiberaFx.Unity
             UnityInstanceSession.RequireMainThread();
             suppressPreviewDebugDraw = true;
             rootRenderScope?.ClearPreviewDebugDraw();
-            foreach (var scope in instanceScopes.Values) scope.ClearPreviewDebugDraw();
+            foreach (var scope in instanceScopes) scope?.ClearPreviewDebugDraw();
         }
     }
 }

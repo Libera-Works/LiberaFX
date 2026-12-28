@@ -94,7 +94,7 @@ namespace LiberaFx.Unity.Editor
                     Check(false, name + ": no CPU sprite draws through the GPU sprite chain.");
                     return;
                 }
-                var host = component.PreviewHost;
+                var host = component.PlayingHost;
                 // Both paths draw the particles as they are now: the playback's own last draw can be a frame or two
                 // older than the simulation it stepped to, and the CPU path below draws the current state.
                 UnityEngine.Rendering.AsyncGPUReadback.WaitAllRequests(); // so this update measures the reach (#307)

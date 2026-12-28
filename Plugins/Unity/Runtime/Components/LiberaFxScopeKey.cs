@@ -38,23 +38,4 @@ namespace LiberaFx.Unity
                 digits.Substring(16, 4) + "-" + digits.Substring(20);
         }
     }
-
-    /// <summary>#593: which instance of which template: the key of a render scope. Making and finding one allocates nothing.</summary>
-    internal readonly struct LiberaFxScopeKey : IEquatable<LiberaFxScopeKey>
-    {
-        private readonly LiberaFxTemplateKey template;
-        private readonly ulong instance;
-
-        internal LiberaFxScopeKey(LiberaFxTemplateKey template, ulong instance)
-        {
-            this.template = template;
-            this.instance = instance;
-        }
-
-        internal LiberaFxScopeKey(byte[] template, ulong instance) : this(new LiberaFxTemplateKey(template), instance) { }
-
-        public bool Equals(LiberaFxScopeKey other) => instance == other.instance && template.Equals(other.template);
-        public override bool Equals(object other) => other is LiberaFxScopeKey key && Equals(key);
-        public override int GetHashCode() => HashCode.Combine(template, instance);
-    }
 }

@@ -165,7 +165,7 @@ ENDCG } } }";
                 if (!Check(models.Count > 0, name + ": no CPU model renderer")) return;
                 var renderer = models[0];
                 var model = renderer.Model;
-                var host = played.component.PreviewHost;
+                var host = played.component.PlayingHost;
                 UnityEngine.Rendering.AsyncGPUReadback.WaitAllRequests(); // so this update measures the reach (#307)
                 renderer.Update(host, null, 0);
                 if (!Check(model.Route == "expanded", name + ": the model stays on the CPU path (" + model.CpuReason + ")")) return;
@@ -228,7 +228,7 @@ ENDCG } } }";
             try
             {
                 Require(played.component.AdvancePreview(0.01) == NativeResult.Ok, name + ": advance failed: " + played.component.LastError);
-                var host = played.component.PreviewHost;
+                var host = played.component.PlayingHost;
                 foreach (var renderer in Models(played.component))
                 {
                     renderer.Update(host, null, 0);

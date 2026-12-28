@@ -57,6 +57,7 @@ const Struct kStructs[] = {
     SAME_NAME(InstanceOptions), SAME_NAME(PreparedCacheStats), SAME_NAME(ParticleSpriteAnimationInfo),
     SAME_NAME(DecalRows), SAME_NAME(DecalBox),
     SAME_NAME(VertexAnimationInfo), SAME_NAME(VertexAnimationTexture), SAME_NAME(Light), SAME_NAME(RendererView),
+    SAME_NAME(PlayerState), SAME_NAME(StageOptions), SAME_NAME(StageAdd), SAME_NAME(StageItem), SAME_NAME(StageScope), SAME_NAME(PlayerEvent),
     SAME_NAME(LightRows), SAME_NAME(LightCardInput), SAME_NAME(LightCardOutput), SAME_NAME(FakeLightView),
     {"AtlasFrame", sizeof(LiberaAtlasFrame)},
     {"SpriteVertex", sizeof(LiberaSpriteVertex)},

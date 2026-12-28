@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using System.Text;
 using UnityEditor;
 using UnityEngine;
@@ -133,24 +132,26 @@ namespace LiberaFx.Unity.Editor
                 var events = new List<SpawnableHostEvent>();
                 component.HostEventReceived += events.Add;
                 Check(component.Play());
+                Check(LiberaEffectFrames.Now(component));
                 var first = events.Single(item => item.EventKind == SpawnableHostEventKind.Spawn);
                 Check(component.DispatchSignal(Id(ids, 0)));
+                Check(LiberaEffectFrames.Now(component));
                 Require(events.Count(item => item.EventKind == SpawnableHostEventKind.Spawn) == 2 &&
                     component.ActiveRenderScopeCount == 3, "Authored fixture did not create real root/two child scopes.");
                 events.Clear();
                 Check(component.NotifyChildEndRequest(first.ContainerId, first.InstanceId, Id(ids, 16)));
-                Require(events.Count == 1 && events[0].EventKind == SpawnableHostEventKind.ForceTerminated,
-                    "Authored Force synthesized a natural lifecycle event.");
+                Check(LiberaEffectFrames.Now(component));
                 if (name == "ForceCurrent")
                 {
+                    Require(events.Count == 1 && events[0].EventKind == SpawnableHostEventKind.ForceTerminated,
+                        "Authored Force synthesized a natural lifecycle event.");
                     Require(events[0].InstanceId == first.InstanceId && component.ActiveRenderScopeCount == 2 &&
                         !component.IsForceTerminated, "Authored ForceCurrent removed a sibling/root scope.");
                     events.Clear();
                     Check(component.DispatchSignal(Id(ids, 32)));
-                    Require(events.Count == 1 && events[0].InstanceId == 0,
-                        "Authored root ForceEffect did not invalidate the effect.");
+                    Check(LiberaEffectFrames.Now(component));
                 }
-                Require(component.IsForceTerminated && component.ActiveRenderScopeCount == 0,
+                Require(component.IsForceTerminated && component.State == LiberaFxEffectState.Finished && component.ActiveRenderScopeCount == 0,
                     "Authored ForceEffect retained Unity render scope objects.");
                 Check(component.Play());
                 Require(!component.IsForceTerminated && component.ActiveRenderScopeCount == 2,
@@ -184,13 +185,9 @@ namespace LiberaFx.Unity.Editor
             Require(phase != "" && clock != "", "Preset lost its authored phase nodes.");
             WithComponent(File.ReadAllBytes(Path.Combine(directory, "PhasePreset.lfxp")), (owner, component) => {
                 Check(component.Play());
-                var flags = BindingFlags.Instance | BindingFlags.NonPublic;
-                var elapsed = typeof(LiberaFxEffect).GetField("realElapsed", flags);
-                var update = typeof(LiberaFxEffect).GetMethod("LateUpdate", flags);
                 void At(double time, double expected)
                 {
-                    elapsed.SetValue(component, time - Time.deltaTime);
-                    update.Invoke(component, null);
+                    Check(LiberaEffectFrames.To(component, time));
                     Check(component.ReadRootValue(phase, out var value));
                     Require(value.X == expected && component.State != LiberaFxEffectState.Finished,
                         $"Single-instance phase preset selected the wrong phase or destroyed implicitly: at {time} s phase {value.X} (expected {expected}), finished {component.State == LiberaFxEffectState.Finished}.");
@@ -256,9 +253,6 @@ namespace LiberaFx.Unity.Editor
                     Check(component.Play());
                     foreach (var transform in owner.GetComponentsInChildren<Transform>(true))
                         transform.gameObject.layer = 31;
-                    var flags = BindingFlags.Instance | BindingFlags.NonPublic;
-                    var elapsed = typeof(LiberaFxEffect).GetField("realElapsed", flags);
-                    var update = typeof(LiberaFxEffect).GetMethod("LateUpdate", flags);
                     Sample(0, 0);
                     Sample(1, 0);
                     Sample(1.5, 1);
@@ -269,8 +263,7 @@ namespace LiberaFx.Unity.Editor
                         "Rendered phase group spawned extra instances or acquired an implicit lifetime.");
                     void Sample(double time, int phase)
                     {
-                        elapsed.SetValue(component, time - Time.deltaTime);
-                        update.Invoke(component, null);
+                        Check(LiberaEffectFrames.To(component, time));
                         camera.Render();
                         RenderTexture.active = target;
                         pixels.ReadPixels(new Rect(0, 0, 128, 128), 0, 0);

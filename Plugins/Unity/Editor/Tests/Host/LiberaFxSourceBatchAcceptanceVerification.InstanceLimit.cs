@@ -63,21 +63,21 @@ namespace LiberaFx.Unity.Editor
                 void Fire()
                 {
                     for (var shot = 0; shot < shots; ++shot)
-                        Require(component.PreviewHost.FireGameSignal("fire") == NativeResult.Ok, "A shot was refused.");
+                        Require(component.PlayingHost.FireGameSignal("fire") == NativeResult.Ok, "A shot was refused.");
                 }
                 // So many shots do make the host refuse. It may refuse only once until events are read, so this is asked
                 // apart from the frame below, which must meet a refusal of its own.
                 Fire();
-                Require(component.PreviewHost.Advance(delta, 0) == NativeResult.QueueRejected,
+                Require(component.PlayingHost.Advance(delta, 0) == NativeResult.QueueRejected,
                     "The host must refuse to advance while the events wait.");
                 Require(component.AdvancePreview(2 * delta) == NativeResult.Ok, "The first shots stopped the effect: " + component.LastError);
                 Fire();
                 var result = component.AdvancePreview(3 * delta);
                 var alive = Enumerable.Range(1, 64)
                     .Count(id => component.GetInstanceTarget(container, (ulong)id, out _) == NativeResult.Ok);
-                Require(result == NativeResult.Ok && component.PreviewHost != null, "The effect must play on, got " + result + ": " + component.LastError);
+                Require(result == NativeResult.Ok && component.PlayingHost != null, "The effect must play on, got " + result + ": " + component.LastError);
                 Require(alive == 2 * shots, "Every shot must spawn, got " + alive);
-                Require(component.PreviewHost.GetTimeSnapshot(out var clock) == NativeResult.Ok &&
+                Require(component.PlayingHost.GetTimeSnapshot(out var clock) == NativeResult.Ok &&
                     Math.Abs(clock.realTime - 3 * delta) < 1e-9 && Math.Abs(component.EffectTime - 3 * delta) < 1e-9,
                     "The time must move by the whole frame: " + clock.realTime);
             }

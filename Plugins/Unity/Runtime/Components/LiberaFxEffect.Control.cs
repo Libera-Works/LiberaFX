@@ -18,14 +18,11 @@ namespace LiberaFx.Unity
         public NativeResult Finish(float seconds)
         {
             if (WrongThread(nameof(Finish))) return NativeResult.Busy;
-            var current = host;
-            if (current == null) return waitingForLibraries ? Stop() : NativeResult.Ok; // nothing to end
-            if (rootFinished || effectForced) return NativeResult.Ok;
+            if (waitingForLibraries) return Stop();
+            if (host == null) return NativeResult.Ok; // nothing to end
             if (debugging) return SubmitDebug(3, time: seconds);
-            var result = current.Finish(seconds);
-            DrainEvents(current);
-            return host != current ? NativeResult.Ok :
-                result == NativeResult.Ok ? result : Report(result, "Finish failed: " + result + ".");
+            var result = NativePlayer.libera_player_finish(player, seconds);
+            return result == NativeResult.Ok ? result : Report(result, "Finish failed: " + result + ".");
         }
 
         // Tests of Core's force termination of a whole effect; for the game it is Stop. What takes node ids below is for the
@@ -46,30 +43,19 @@ namespace LiberaFx.Unity
             if (debugPending) return NativeResult.Busy;
             if (ownerThreadId != System.Threading.Thread.CurrentThread.ManagedThreadId) return NativeResult.Busy;
             var wholeEffect = containerId == null;
-            var result = NativeResult.QueueRejected;
-            for (var attempt = 0; attempt < 16; ++attempt)
+            var result = wholeEffect ? current.ForceTerminate() : current.ForceTerminateChild(containerId, instanceId);
+            if (result == NativeResult.QueueRejected)
             {
-                result = wholeEffect ? current.ForceTerminate() :
-                    current.ForceTerminateChild(containerId, instanceId);
-                if (result == NativeResult.Ok)
-                {
-                    if (wholeEffect)
-                    {
-                        effectForced = rootFinished = true;
-                        ReleaseAllScopes();
-                    }
-                    else
-                    {
-                        var scopeKey = new LiberaFxScopeKey(containerId, instanceId);
-                        cancelledBatchScopes.Add(scopeKey);
-                        ReleaseChildScope(scopeKey);
-                    }
-                }
-                if (host != current) return NativeResult.Ok;
-                DrainEvents(current); // handles cleanup before forwarding kind 5
-                if (host != current) return NativeResult.Ok;
-                if (result != NativeResult.QueueRejected) break;
+                stage.ApplyScopes(player); // takes the waiting events out
+                result = wholeEffect ? current.ForceTerminate() : current.ForceTerminateChild(containerId, instanceId);
             }
+            if (host != current) return NativeResult.Ok;
+            if (result == NativeResult.Ok && wholeEffect)
+            {
+                effectForced = rootFinished = true; // the next frame ends the play
+                ReleaseAllScopes();
+            }
+            stage.ApplyScopes(player);
             return result == NativeResult.Ok ? result : Report(result, "Force termination failed: " + result + ".");
         }
 
@@ -81,8 +67,7 @@ namespace LiberaFx.Unity
             if (debugging) return SubmitDebug(4, node: nodeGuid);
             if (ownerThreadId != System.Threading.Thread.CurrentThread.ManagedThreadId) return NativeResult.Busy;
             var result = current.NotifyEndRequest(nodeGuid);
-            DrainEvents(current);
-            return host != current || result == NativeResult.Ok ? NativeResult.Ok :
+            return result == NativeResult.Ok ? result :
                 Report(result, "End request notification failed: " + result + ".");
         }
 
@@ -93,8 +78,7 @@ namespace LiberaFx.Unity
             if (debugging) return SubmitDebug(4, node: nodeGuid, container: containerId, instance: instanceId);
             if (ownerThreadId != System.Threading.Thread.CurrentThread.ManagedThreadId) return NativeResult.Busy;
             var result = current.NotifyChildEndRequest(containerId, instanceId, nodeGuid);
-            DrainEvents(current);
-            return host != current || result == NativeResult.Ok ? NativeResult.Ok :
+            return result == NativeResult.Ok ? result :
                 Report(result, "Child End request notification failed: " + result + ".");
         }
 
@@ -104,9 +88,7 @@ namespace LiberaFx.Unity
             if (current == null) return NativeResult.NotReady;
             if (debugging) return SubmitDebug(1, node: nodeGuid);
             var result = current.DispatchSignal(nodeGuid);
-            DrainEvents(current);
-            return host != current ? NativeResult.Ok :
-                result == NativeResult.Ok ? result : Report(result, "Signal dispatch failed: " + result + ".");
+            return result == NativeResult.Ok ? result : Report(result, "Signal dispatch failed: " + result + ".");
         }
 
         internal NativeResult SetNodeParameter(string containerGuid, string nodeGuid,
@@ -279,9 +261,7 @@ namespace LiberaFx.Unity
             var current = host;
             if (current == null) return NativeResult.NotReady;
             if (debugging) return NativeResult.Busy;
-            var result = current.FireInstanceSignal(generation, container, instance, name);
-            DrainEvents(current);
-            return host != current ? NativeResult.Ok : result;
+            return current.FireInstanceSignal(generation, container, instance, name);
         }
 
         /// <summary>#196 an Instance Input Signal with a value; kind null keeps the values as they are, otherwise they
@@ -292,9 +272,7 @@ namespace LiberaFx.Unity
             var current = host;
             if (current == null) return NativeResult.NotReady;
             if (debugging) return NativeResult.Busy;
-            var result = current.FireInstanceSignal(generation, container, instance, name, values, kind);
-            DrainEvents(current);
-            return host != current ? NativeResult.Ok : result;
+            return current.FireInstanceSignal(generation, container, instance, name, values, kind);
         }
 
         public NativeResult FireInstanceSignal(ulong generation, byte[] container, ulong instance, string name,
