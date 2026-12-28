@@ -1249,6 +1249,7 @@ internal static class Program
         {
             InitializeIsolatedUi();
             GraphCardLayerTests.Run();
+            CardCornersTests.Run();
             return;
         }
         if (args is ["--graph-reroute"])

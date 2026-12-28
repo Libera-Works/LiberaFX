@@ -14,5 +14,6 @@ public static class CardFrame
     public static readonly CornerRadius HeaderRadius = Top(Radius);
     public static readonly CornerRadius CommentHeaderRadius = Top(CommentRadius);
 
-    private static CornerRadius Top(CornerRadius outer) => new(outer.TopLeft - Border.Left, outer.TopRight - Border.Right, 0, 0);
+    // A Border has its radius in the middle of its line.
+    private static CornerRadius Top(CornerRadius outer) => new(outer.TopLeft - Border.Left / 2, outer.TopRight - Border.Right / 2, 0, 0);
 }
