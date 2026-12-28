@@ -3249,6 +3249,10 @@
           "to": "DistortionShockwave.lfxp"
         },
         {
+          "from": "samples/ShockwaveInPicture.lfxp",
+          "to": "ShockwaveInPicture.lfxp"
+        },
+        {
           "from": "particle-sprite/cpu-composition.lfxp",
           "to": "cpu-composition.lfxp"
         },

@@ -27,8 +27,7 @@ of one draw call different:
 - the material choice and its parameter values (engine material + inputs, procedural material id, soft-particle
   settings, blend),
 - the view group (#249/#258: one batch per LOD Fade view group; group 0 = every view),
-- the draw-order key (#130: sort order value and sort group) and the render target slot (#112; slot draws batch per
-  slot),
+- the draw-order key (#130: sort order value and sort group); a draw into a render target slot (#112) is in no batch (§5a),
 - the effect coordinate basis.
 
 Not in the key (each effect keeps its own value as **segment data**, read per particle inside the batch): the Draw
