@@ -22,7 +22,7 @@ internal static class ParticleSamplesTests
         foreach (var volume in new[] { false, true })
             File.WriteAllBytes(Path.Combine(output, (volume ? ParticleSamples.RockingTankName : ParticleSamples.RockingWaterName) + ".lfxp"),
                 SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ParticleSamples.RockingWater(volume))));
-        // Godot's draw_batching_smoke: a burst that draws into the picture, so it may be one draw with another (draw::mayShareBatch).
+        // The batch tests of the three engines: a burst that draws into the picture, so it may be one draw with another (draw::mayShareBatch).
         File.WriteAllBytes(Path.Combine(output, "ShockwaveInPicture.lfxp"),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(IntoPicture(ParticleSamples.Create("DistortionShockwave")))));
         // The figure of the animation samples, with the table of what happens when.
@@ -36,14 +36,14 @@ internal static class ParticleSamplesTests
         File.WriteAllBytes(Path.Combine(output, "StillSmoke.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(Unpushed(windy))));
     }
 
-    // Every renderer draws into the framebuffer instead of its render target slot.
+    // Every renderer draws into the framebuffer (the empty name) instead of its render target slot.
     private static GraphSnapshot IntoPicture(GraphSnapshot graph) => graph with
     {
         Nodes = [.. graph.Nodes.Select(node => node with
         {
             ChildGraph = node.ChildGraph is { } child ? IntoPicture(child) : null,
             Parameters = node.Parameters is null ? null : [.. node.Parameters.Select(parameter => parameter.Id == RenderTargets.ParameterId
-                ? parameter with { Value = JsonSerializer.SerializeToElement(RenderTargets.Framebuffer) } : parameter)]
+                ? parameter with { Value = JsonSerializer.SerializeToElement("") } : parameter)]
         })]
     };
 
