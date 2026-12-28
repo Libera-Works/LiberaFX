@@ -199,6 +199,7 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count, double world
             impl.instances.push_back(host);
             host->linkEffectWorld(this);
             if (impl.globals && GlobalGameIoReader::hasGlobals(*host)) impl.globals->join(*host);
+            else if (auto *ports = host->globalPorts()) ports->apart = false;
         }
         catch (...)
         {
@@ -886,10 +887,19 @@ Result EffectWorld::setGlobalGameIo(std::shared_ptr<GlobalGameIo> globals) noexc
     try
     {
         impl.globals.reset();
+        // One that a debugger holds has a reader of its own, of the store that goes.
+        for (auto *host : impl.instances)
+            if (auto *ports = host->globalPorts(); ports && ports->apart) ports->own.reset();
         if (!globals) return Result::Ok;
         auto next = std::make_unique<GlobalGameIoReader>();
         next->attach(std::move(globals));
-        for (auto *host : impl.instances) next->join(*host);
+        for (auto *host : impl.instances)
+        {
+            const auto *ports = host->globalPorts();
+            const auto apart = ports && ports->apart;
+            next->join(*host);
+            if (apart) next->lend(*host);
+        }
         impl.globals = std::move(next);
         return Result::Ok;
     }
@@ -921,6 +931,8 @@ const GlobalGameIo *EffectWorld::globalGameIo() const noexcept
 {
     return impl_->globals ? impl_->globals->store.get() : nullptr;
 }
+
+GlobalGameIoReader *EffectWorld::globalReader() const noexcept { return impl_->globals.get(); }
 
 void EffectWorld::skipGlobalSignals() noexcept
 {

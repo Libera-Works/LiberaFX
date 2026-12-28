@@ -19,10 +19,12 @@ Player::~Player()
     stage_->impl_->forget(*this);
 }
 
+auto Player::over() const noexcept -> bool { return host() && (host_->rootFinished() || host_->stopped()); }
+
 auto Player::state() const noexcept -> PlayState
 {
     if (state_ != PlayState::Playing) return state_;
-    return host_->rootEnding() || host_->rootFinished() ? PlayState::Ending : PlayState::Playing;
+    return host_->rootEnding() || over() ? PlayState::Ending : PlayState::Playing;
 }
 
 auto Player::effectTime() const noexcept -> double
@@ -178,7 +180,7 @@ auto Player::stop(NameId signal) noexcept -> Result
     if (signal && state_ == PlayState::Finished) return Result::Ok; // nobody is there to take it; the last values stay
     if (signal && state_ == PlayState::Playing)
     {
-        if (host_->rootFinished()) return Result::Ok; // Finished with this frame or the next
+        if (over()) return Result::Ok; // Finished with this frame or the next
         auto outcome = StopOutcome::Killed;
         const auto result = host_->stopWithSignal(signal, outcome);
         if (result != Result::Ok) return result;
@@ -219,6 +221,8 @@ auto Player::dropEvents() noexcept -> Result
 auto Player::hold(bool on) noexcept -> Result
 {
     if (!stage_->impl_->takesCalls()) return Result::Busy;
+    if (auto* playing = host())
+        if (const auto result = playing->holdGlobals(on); result != Result::Ok) return result;
     if (held_ && !on) followHost();
     held_ = on;
     return Result::Ok;

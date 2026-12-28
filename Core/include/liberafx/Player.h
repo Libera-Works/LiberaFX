@@ -157,7 +157,8 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_player_set_paused(Lib
 /* The game has marked the object for deletion: nothing more is told of it but its Gone, after libera_player_release. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_player_drop_events(LiberaPlayerHandle player);
 /* 1: a debugger holds the host and steps it by itself; the player stays out of the frames until 0, and libera_stage_gather takes out
-   what those steps bring. 0: the play goes on from the time that the host has reached; BUSY while a debug job runs. */
+   what those steps bring. The steps take the values and Signals of the Global Game I/O. 0: the play goes on from the time that the
+   host has reached; it hears no Signal twice. BUSY while the host is in an advance or a debug job runs. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_player_hold(LiberaPlayerHandle player, uint32_t on);
 /* Set structSize. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_player_state(LiberaPlayerHandle player, LiberaPlayerState* outState);

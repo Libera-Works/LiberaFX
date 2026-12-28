@@ -94,6 +94,7 @@ private:
     std::uint32_t play_ = 0, heard_ = 0;
     Result lastResult_ = Result::Ok;
     PlayState state_ = PlayState::Idle; // Ending is only in the answer
+    bool over() const noexcept; // its effect has ended, or a Force or a tag has stopped it
     bool paused_ = false, open_ = false, held_ = false, leaving_ = false, added_ = false;
     bool itemBefore_ = false; // it has another place before that
 };

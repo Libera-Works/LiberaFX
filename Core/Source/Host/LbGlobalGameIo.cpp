@@ -217,7 +217,8 @@ auto GlobalGameIo::Impl::fire(const GlobalId& id, const SpatialValueKind* kind, 
     const auto lock = std::lock_guard<std::mutex>(mutex);
     auto* slot = find(id, GlobalKind::InputSignal);
     if (!slot) return Result::NodeNotFound;
-    auto fired = Fired{static_cast<std::uint32_t>(slot - slots.data()), slot->type, static_cast<std::uint8_t>(width), {}, kind ? std::optional(*kind) : std::nullopt};
+    auto fired = Fired{static_cast<std::uint32_t>(slot - slots.data()), slot->type, static_cast<std::uint8_t>(width), {}, kind ? std::optional(*kind) : std::nullopt,
+                       revision.load(std::memory_order_relaxed) + 1};
     if (const auto result = toEffect(*slot, kind, values, width, fired.values); result != Result::Ok) return result;
     try
     {

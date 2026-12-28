@@ -41,6 +41,7 @@ struct Fired final {
     std::uint8_t type = kLbGlobalNoType, width = 0; // the slot's when the game fired it
     std::array<double, 16> values{};
     std::optional<SpatialValueKind> spatial; // as Slot::spatial
+    std::uint64_t revision = 0;              // of the store, when it was fired
 };
 
 // The Output Properties that came with the events of one advance (signal_properties::Store has the effect's own).
@@ -128,6 +129,7 @@ struct GlobalGameIoReader final {
         std::vector<Binding> bindings;
         // Signals it could not hear yet: its events wait to be read, or it got too many values in one frame.
         std::vector<global_game_io_detail::Fired> held;
+        std::uint64_t heard = 0; // Signals up to this revision of the store are not for it: another reader gave it those
     };
     struct Value final {
         std::uint64_t revision = 0;
@@ -155,6 +157,9 @@ struct GlobalGameIoReader final {
     void join(SpawnableHost& host); // a host without globals is ignored
     // Back to its package's values. movesOn: another reader of this store takes it, so it stays the sender of its Signals.
     void leave(SpawnableHost& host, bool movesOn = false) noexcept;
+    // A debugger advances a host of this reader's world from now on: it gets a reader of its own, with what it has not heard
+    // yet. join takes it back.
+    void lend(SpawnableHost& host);
     void flush(SpawnableHost& host); // what it sent since the last advance goes to the store now
     // Before an advance: sorted, the hosts that take part, by address. Values first, then the Signals in call order.
     // frames and resting: null, or by frame whether its host rests in this advance and takes nothing.
@@ -203,6 +208,7 @@ struct NamedIo::GlobalImpl final : NamedIo::Impl {
     std::uint64_t sender = 0;
     std::uint32_t mismatches = 0;            // ports whose type is not the store's
     std::unique_ptr<GlobalGameIoReader> own; // of a host that advances on its own
+    bool apart = false;                      // a debugger advances it, not its world
 
     explicit GlobalImpl(Instance& value) : Impl(value) { global = true; }
     void discard() noexcept;

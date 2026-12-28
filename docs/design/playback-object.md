@@ -200,6 +200,8 @@ The arrays belong to Core and hold until the next call of the stage. The propert
 - *A debugger* holds the host of its effect and steps it with jobs of its own. The engine calls `hold(1)`, and after each job `gather`: Core takes out the events with their Output Properties, so the queue cannot fill up, moves the clock, and tells
   them with the next list. A step that ended the effect ends the play there. Then `scopes` of that player, and the engine draws. An error of the job goes to `player_fail`. `hold(0)` comes when no job runs any more; the play goes on from the time that
   the host has reached. The world does not take part: its Fields do not age, and no other effect misses a global Signal.
+  The host takes the Global Game I/O with its own steps, also when it has played with its world before: first the Signals that it had not heard yet. After `hold(0)` the world gives it those that no step has heard, none twice. Signals that came while
+  it was held and that no step heard before the world's last frame pass by, as in a pause.
 - *A second `advance`* of the same frame or step returns NOT_READY.
 - *The seed* is chosen by the engine, and stays there: it needs the package and the game's own random state, and a player gets neither. The rule is the same in all three [code], and its numbers are Core's (`GameSeed`):
   - Unreal: `ChooseSeed` in `Restart`, and after loading when the package is another one by then. The component's own Seed, else the package's setting: Shared from the GameInstance, 0 without one, or Truly Random.
@@ -212,7 +214,8 @@ The arrays belong to Core and hold until the next call of the stage. The propert
 - *A Signal keeps its Output Properties* until its handler has returned, also when the host has gone on: a handler that steps by hand, a frame that a handler broke, a full queue. Only then something is copied. Those of a global Signal hold until
   the next advance of its world, as before.
 - *There is no event for global Output Properties*; globals of that kind do not exist.
-- *A Force of the whole effect* (a tag, its graph) ends in the state Finished with the reason Stopped, as in Unity today.
+- *A Force of the whole effect* (a tag, its graph) ends in the state Finished with the reason Stopped, as in Unity today. That holds inside a step and between two frames, also on hold, paused, or before a step by hand: it is never an error, and
+  its instances are not told one by one.
 - *Nothing is static*: two games in one process (Play In Editor with a server) are two stages. The guard of §4 b holds for the whole stage: while one of its worlds advances, every call returns Busy.
 - *`add` takes a struct*, so that an array form can come later without a second kind of call.
 C# asks for the state only when the game does, and otherwise reads it from the items of the frame. No memory is taken in a frame once the lists have grown (#388).

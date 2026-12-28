@@ -21,6 +21,7 @@ internal sealed partial class PlaybackStage
         HostOfAnEvent();
         ForcedInTheOldPlay();
         GlobalSignals();
+        GlobalsOnHold();
         LastSignals();
         LastSignalsOfTwo();
         WrongCalls();
@@ -378,6 +379,92 @@ internal sealed partial class PlaybackStage
         }
         finally { GlobalGameIo.Current = before; }
     }
+    private const uint Plain = ~0u; // LIBERA_SIGNAL_VALUE_NUMERIC
+    // The debugger of the tool steps an effect that has played with the game: it hears the project with its own steps.
+    private static void GlobalsOnHold()
+    {
+        var before = GlobalGameIo.Current;
+        try
+        {
+            var strike = new GlobalGameIoEntry(Guid.Parse("41b2c3d4-e5f6-4789-8abc-def012345678"), "Strike", GlobalGameIo.InputSignal);
+            var wind = new GlobalGameIoEntry(Guid.Parse("51b2c3d4-e5f6-4789-8abc-def012345678"), "Wind", GlobalGameIo.InputProperty, "Float", GlobalGameIo.Value(0, [1]));
+            GlobalGameIo.Current = [strike, wind];
+            var (hit, own) = (GlobalGameIoTests.Global("InputSignal", strike), Node("OutputSignal", ("name", "Own")));
+            var (level, shown) = (GlobalGameIoTests.Global("InputProperty", wind), Node("OutputProperty", ("name", "Shown"), ("valueType", 0)));
+            var package = Compile(new([hit, own, level, shown], [Then(hit, own), new(level.Id, shown.Id, "value", "value")]) { AutoDestroyWhenIdle = false });
+            Check(libera_global_io_create(out var globals));
+            void Strike(int times = 1) { while (times-- > 0) Check(libera_global_io_fire_signal(globals, strike.Id.ToByteArray(true), Plain, null, 0)); }
+            void Blow(double value) => Check(libera_global_io_set_property(globals, wind.Id.ToByteArray(true), Plain, [value], 1));
+            // The Signals that the game is told, by the value of Wind that each shows.
+            static string Heard(Game game)
+            {
+                var values = new List<string>();
+                while (game.Next() is { } item)
+                    if (item.Kind == 2) values.Add($"{game.Property("Shown")}");
+                Check(libera_stage_end_frame(game.Stage));
+                return string.Join(" ", values);
+            }
+            static string Frame(Game game) { game.Advance(); return Heard(game); }
+            foreach (var played in new[] { true, false }) // a frame before the debugger comes, or none
+                using (var game = new Game(globals))
+                {
+                    var host = game.Start(package);
+                    Blow(1); // the store knows it from its first effect
+                    var time = 0.0;
+                    if (played)
+                    {
+                        Strike();
+                        Require(Frame(game) == "1", "with the game");
+                        time = PlaybackTableTests.Frame;
+                        Strike();
+                    }
+                    void Step()
+                    {
+                        time += PlaybackTableTests.Frame;
+                        Check(libera_spawnable_host_advance(host, time, PlaybackTableTests.Frame));
+                        Check(libera_stage_gather(game.Stage, game.Player));
+                    }
+                    void Is(string expected, string what)
+                    {
+                        var heard = Frame(game);
+                        Require(heard == expected, $"{what}, {(played ? "after a frame" : "before the first frame")}: '{heard}'");
+                    }
+                    Check(libera_player_hold(game.Player, 1));
+                    Check(libera_player_hold(game.Player, 1)); // twice is once
+                    Step();
+                    Is(played ? "1" : "", "what it had not heard yet comes with the first step");
+                    Blow(2);
+                    Strike(2);
+                    Step();
+                    Strike();
+                    Step();
+                    Is("2 2 2", "the project with its own steps");
+                    Step();
+                    Is("", "each Signal once");
+                    // Heard by a step, and the world has it still: not again. After the last step: with the world.
+                    Blow(3);
+                    Strike();
+                    Step();
+                    Strike();
+                    Check(libera_player_hold(game.Player, 0));
+                    Blow(4);
+                    Strike();
+                    Is("3 4 4", "with the game again");
+                    Strike();
+                    Is("4", "a frame later");
+                    // Held and never stepped: nothing is lost, and a value that is taken back is the project's.
+                    Strike();
+                    Check(libera_player_hold(game.Player, 1));
+                    Strike();
+                    Check(libera_player_hold(game.Player, 0));
+                    Check(libera_global_io_clear_property(globals, wind.Id.ToByteArray(true)));
+                    Is("1 1", "held for a moment");
+                    Check(libera_player_hold(game.Player, 1)); // and it can go while it is held
+                }
+            Check(libera_global_io_release(globals));
+        }
+        finally { GlobalGameIo.Current = before; }
+    }
     private static PlayerState _state = new() { Size = 64 };
 
     private static void Told(Game game, string what, params uint[] wanted)
@@ -532,6 +619,9 @@ internal sealed partial class PlaybackStage
     [DllImport(Library)] private static extern int libera_effect_world_set_global_io(ulong world, ulong globals);
     [DllImport(Library)] private static extern int libera_global_io_create(out ulong globals);
     [DllImport(Library)] private static extern int libera_global_io_release(ulong globals);
+    [DllImport(Library)] private static extern int libera_global_io_fire_signal(ulong globals, byte[] id, uint spatial, double[]? values, uint width);
+    [DllImport(Library)] private static extern int libera_global_io_set_property(ulong globals, byte[] id, uint spatial, double[] values, uint width);
+    [DllImport(Library)] private static extern int libera_global_io_clear_property(ulong globals, byte[] id);
     [DllImport(Library)] private static extern int libera_stage_set_globals(ulong stage, ulong globals);
     [DllImport(Library)] private static extern int libera_stage_find_player(ulong stage, ulong effect, out ulong player);
     [DllImport(Library)] private static extern int libera_player_last_error(ulong player, [Out] byte[] text, ulong capacity, out ulong length);

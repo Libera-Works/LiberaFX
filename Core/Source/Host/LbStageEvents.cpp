@@ -208,9 +208,9 @@ void Stage::Impl::collectEnds(bool late)
 template<class Over> void Stage::Impl::eachEnded(const Over& over)
 {
     for (const auto& item : items)
-        if (item.player && item.player->play_ == item.play && item.player->host() == item.host && item.host->rootFinished()) over(*item.player);
+        if (item.player && item.player->play_ == item.play && item.player->host() == item.host && item.player->over()) over(*item.player);
     for (const auto id : heldEnds)
-        if (auto* player = find(id); player && player->host() && player->host()->rootFinished()) over(*player);
+        if (auto* player = find(id); player && player->over()) over(*player);
 }
 
 // What a handler has made an effect send before it ended it in the same frame. Once for each play: a handler of these Signals
@@ -218,6 +218,15 @@ template<class Over> void Stage::Impl::eachEnded(const Over& over)
 auto Stage::Impl::gatherLast() -> bool
 {
     eachEnded([&](Player& player) {
+        if (player.host()->stopped()) // a handler forced the whole effect: as between two frames
+        {
+            if (!player.open_) return;
+            gather(player, *player.host(), player.play_); // for its scopes; the game is not told of what is dropped
+            const auto later = std::exchange(inEnd, false);
+            player.closePlay(PlayState::Finished, FinishReason::Stopped, Result::Ok, true);
+            inEnd = later;
+            return;
+        }
         if (player.lastRound_ == player.play_ || !(player.host()->deliveries() & (kLbDeliveryEvents | kLbDeliveryGameIo))) return;
         player.lastRound_ = player.play_;
         gather(player, *player.host(), player.play_);
@@ -232,6 +241,13 @@ auto Stage::Impl::gatherLast() -> bool
 void Stage::Impl::closeEnded(bool withGlobals) noexcept
 {
     eachEnded([&](Player& player) {
+        if (player.host()->stopped())
+        {
+            if (!player.open_) return;
+            try { endsLeft.push_back(player.id_); } // too late for this frame: gatherLast of the next one ends it
+            catch (...) { player.closePlay(PlayState::Finished, FinishReason::Stopped, Result::Ok, true); }
+            return;
+        }
         if (withGlobals) (void)player.host()->handOverGlobalSignals(); // #290: what a handler made it send at the very end
         else if (player.endWaited_ != player.play_ && !player.leaving_ && (player.host()->deliveries() & (kLbDeliveryGameIo | kLbDeliveryGlobals)))
         {

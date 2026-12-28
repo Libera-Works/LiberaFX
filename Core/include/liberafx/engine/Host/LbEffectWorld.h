@@ -8,6 +8,7 @@
 
 namespace liberafx
 {
+struct GlobalGameIoReader;
 // #251 (thread-provider.md §6a): the order the parallel phase takes effects in. Results never depend on it.
 enum class EffectSchedule : std::uint8_t
 {
@@ -149,6 +150,7 @@ class LIBERA_RUNTIME_CORE_API EffectWorld final
     std::size_t instanceCount() const noexcept;
     // SpawnableHost use only: a host that is released or destroyed leaves the world.
     void forgetInstance(SpawnableHost *host) noexcept;
+    GlobalGameIoReader *globalReader() const noexcept; // null: the world has no Global Game I/O
     // #256 async advance: the calling thread becomes the owner (Busy during an advance). An engine that advances on a
     // task claims the world on the task before advance and back on its game thread before it touches the world again;
     // the engine orders the two (the task's start and its wait). Hosts that do not support worker execution run their

@@ -99,6 +99,7 @@ void NamedIo::GlobalImpl::reset() noexcept
 {
     discard();
     own.reset();
+    apart = false;
     sent = nullptr;
     reader = nullptr;
     sender = 0;
@@ -184,6 +185,26 @@ auto SpawnableHost::setGlobalGameIo(std::shared_ptr<GlobalGameIo> globals) noexc
     }
 }
 
+auto SpawnableHost::holdGlobals(bool on) noexcept -> Result
+{
+    if (impl_->operationActive) return Result::Busy;
+    auto* ports = globalPorts();
+    if (!ports || ports->apart == on) return Result::Ok;
+    auto* world = impl_->effectWorld ? impl_->effectWorld->globalReader() : nullptr;
+    try
+    {
+        if (world && on) world->lend(*this);
+        else if (world) world->join(*this);
+        // Before its first world it has its own reader already; that world ends `apart` when it takes the host.
+        else if (on || impl_->effectWorld) ports->apart = on;
+        return Result::Ok;
+    }
+    catch (...)
+    {
+        return Result::InsufficientWork;
+    }
+}
+
 auto SpawnableHost::advanceWithGlobals(double at, double delta) -> Result
 {
     auto* self = this;
@@ -243,14 +264,22 @@ void GlobalGameIoReader::join(SpawnableHost& host)
 {
     auto* ports = host.globalPorts();
     if (!ports) return;
-    if (ports->own && ports->own->store == store)
-    {
-        ports->own->flush(host);
-        ports->own->leave(host, true);
-    }
-    ports->own.reset(); // the world's from now on
     links_.reserve(links_.size() + 1);
     auto link = Link{};
+    if (ports->own && ports->own->store == store)
+    {
+        auto& own = *ports->own;
+        own.flush(host);
+        if (ports->apart && !own.links_.empty())
+        {
+            // What its steps heard waits for this world too. What no step heard before the world's last frame passes by, as in a pause.
+            link.heard = std::max(own.links_.front().heard, own.taken_);
+            link.held = own.links_.front().held;
+        }
+        own.leave(host, true);
+    }
+    ports->own.reset(); // the world's from now on
+    ports->apart = false;
     link.host = &host;
     link.bindings.resize(host.impl_->packageData.globals.size());
     for (auto index = std::size_t{}; index < link.bindings.size(); ++index)
@@ -258,8 +287,35 @@ void GlobalGameIoReader::join(SpawnableHost& host)
     bind(link, false);
     ports->sent = &sent_;
     ports->reader = this;
+    if (!link.held.empty()) held_.fetch_add(1, std::memory_order_relaxed);
     links_.push_back(std::move(link));
     ++behind_;
+}
+
+void GlobalGameIoReader::lend(SpawnableHost& host)
+{
+    const auto found = std::find_if(links_.begin(), links_.end(), [&](const Link& link) { return link.host == &host; });
+    if (found == links_.end()) return;
+    auto own = std::make_unique<GlobalGameIoReader>();
+    own->attach(store);
+    const auto heard = found->heard;
+    auto held = found->held;
+    {
+        const auto lock = std::lock_guard<std::mutex>(store->impl_->mutex);
+        own->inbox.clear();
+        for (auto index = std::size_t{}; index < inbox.size(); ++index)
+            if (const auto& signal = inbox[(oldest + index) % inbox.size()]; signal.revision > heard) own->inbox.push_back(signal);
+    }
+    flush(host);
+    leave(host, true);
+    own->join(host);
+    auto& link = own->links_.front();
+    link.heard = heard;
+    link.held = std::move(held);
+    if (!link.held.empty()) own->held_.fetch_add(1, std::memory_order_relaxed);
+    auto* ports = host.globalPorts();
+    ports->own = std::move(own);
+    ports->apart = true;
 }
 
 // Finds the slots of a host's globals. A global that is not in the list gets a slot with the package's type.
@@ -452,6 +508,7 @@ void GlobalGameIoReader::fire(Link& link, bool fresh) noexcept
     if (fresh)
         for (const auto& signal : signals_)
         {
+            if (signal.revision <= link.heard) continue;
             if (link.held.empty() && deliver(signal)) continue;
             try
             {

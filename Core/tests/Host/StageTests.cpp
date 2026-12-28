@@ -413,6 +413,122 @@ void held()
     LIBERAFX_CHECK(stepped && game[0].state() == PlayState::Finished && game[0].hold(false) == Result::Ok);
 }
 
+// Over as a whole between two frames, by a Force or by a Stop with a tag: stopped, whatever comes next, and never an error.
+void killedBetweenFrames()
+{
+    const auto force = [](SpawnableHost& host) { return host.forceTerminate(SpawnableScope{}); };
+    const auto stop = [](SpawnableHost& host) {
+        auto outcome = StopOutcome{};
+        return host.stopWithSignal(NameId{}, outcome);
+    };
+    for (const auto& kill : std::vector<std::function<Result(SpawnableHost&)>>{force, stop})
+    {
+        const auto run = [&](const char* what, std::size_t maximumEffects, const std::function<std::string(Game&, const std::function<void()>&)>& next) {
+            auto game = Game{2, maximumEffects};
+            LIBERAFX_CHECK(game.start(0) == Result::Ok && game.start(1) == Result::Ok);
+            same(game.frame(), "a1.spawn b1.spawn", what);
+            const auto told = next(game, [&] { LIBERAFX_CHECK(kill(*game[0].host()) == Result::Ok && game[0].state() == PlayState::Ending); });
+            same(told, "a1.gone a1.stopped", what);
+            LIBERAFX_CHECK(game[0].state() == PlayState::Finished && game[0].lastResult() == Result::Ok && game[1].state() == PlayState::Playing);
+            game.takeScopes(); // by a handler: after the frame has been drawn
+            LIBERAFX_CHECK(game.drawn.size() == 1 && game[0].stop() == Result::Ok && game.start(0) == Result::Ok);
+            game[1].setPaused(false);
+            same(game.frame(), "a2.spawn", what);
+        };
+        run("then a frame", 16, [&](Game& game, const auto& now) { now(); return game.frame(); });
+        run("without time", 16, [&](Game& game, const auto& now) { now(); return game.frame(0); });
+        run("more effects than the world takes", 1, [&](Game& game, const auto& now) { now(); return game.frame(); });
+        run("it asked for the frame already", 16, [&](Game& game, const auto& now) {
+            game.add();
+            now();
+            return game.frame();
+        });
+        run("with another time scale and all steps", 16, [&](Game& game, const auto& now) {
+            now();
+            LIBERAFX_CHECK(game.stage->add(*game.world, game[0], {kLbFrame, 0.5, kLbFrameAllSteps, 0}) == Result::Ok);
+            return game.frame();
+        });
+        run("paused before", 16, [&](Game& game, const auto& now) {
+            LIBERAFX_CHECK(game[0].setPaused(true) == Result::Ok);
+            same(game.frame(), "a1.paused", "paused");
+            now();
+            return game.frame();
+        });
+        run("Finish and Stop after it", 16, [&](Game& game, const auto& now) {
+            now();
+            LIBERAFX_CHECK(game[0].finish(0) == Result::Ok && game[0].finish(-1) == Result::Ok && game[0].stop(sharedName("Other")) == Result::Ok);
+            return game.frame();
+        });
+        run("a step by hand", 16, [&](Game& game, const auto& now) {
+            now();
+            auto* items = static_cast<StageItem*>(nullptr);
+            auto count = std::size_t{};
+            Player* one[]{&game[0]};
+            LIBERAFX_CHECK(game.stage->beginStep(*game.world, one, 1, kLbFrame, 0, items, count) == Result::Ok);
+            game.advance();
+            const auto told = game.tell();
+            LIBERAFX_CHECK(game.stage->endFrame() == Result::Ok);
+            return told;
+        });
+        run("on hold", 16, [&](Game& game, const auto& now) {
+            LIBERAFX_CHECK(game[0].hold(true) == Result::Ok);
+            now();
+            LIBERAFX_CHECK(game.stage->gather(game[0]) == Result::Ok);
+            LIBERAFX_CHECK(game[0].state() == PlayState::Finished && game[0].hold(false) == Result::Ok);
+            return game.frame();
+        });
+        run("on hold for a moment", 16, [&](Game& game, const auto& now) {
+            LIBERAFX_CHECK(game[0].hold(true) == Result::Ok);
+            now();
+            LIBERAFX_CHECK(game[0].hold(false) == Result::Ok);
+            return game.frame();
+        });
+        run("in the handler of another one", 16, [&](Game& game, const auto& now) {
+            game.handler = [&](const StageEvent&, const std::string& name) { if (name == "b1.paused") now(); };
+            LIBERAFX_CHECK(game[1].setPaused(true) == Result::Ok);
+            const auto told = game.frame();
+            game.handler = nullptr;
+            LIBERAFX_CHECK(told.rfind("b1.paused ", 0) == 0 && game[1].setPaused(false) == Result::Ok);
+            same(game.frame(), "b1.resumed", "and on");
+            return told.substr(10);
+        });
+        run("in its own handler", 16, [&](Game& game, const auto& now) {
+            LIBERAFX_CHECK(game[0].setPaused(true) == Result::Ok);
+            game.handler = [&](const StageEvent&, const std::string& name) { if (name == "a1.resumed") now(); };
+            same(game.frame(), "a1.paused", "paused");
+            LIBERAFX_CHECK(game[0].setPaused(false) == Result::Ok);
+            const auto told = game.frame();
+            game.handler = nullptr;
+            LIBERAFX_CHECK(told.rfind("a1.resumed ", 0) == 0);
+            return told.substr(11);
+        });
+        run("in its own handler, paused", 16, [&](Game& game, const auto& now) { // a paused effect is in no frame: with the next one
+            LIBERAFX_CHECK(game[0].setPaused(true) == Result::Ok);
+            game.handler = [&](const StageEvent&, const std::string& name) { if (name == "a1.paused") now(); };
+            same(game.frame(), "a1.paused", "paused");
+            game.handler = nullptr;
+            return game.frame();
+        });
+        run("in the last handler of a frame that is not told to its end", 16, [&](Game& game, const auto& now) {
+            LIBERAFX_CHECK(game[1].setPaused(true) == Result::Ok);
+            game.add();
+            auto* items = static_cast<StageItem*>(nullptr);
+            auto count = std::size_t{};
+            LIBERAFX_CHECK(game.stage->beginFrame(*game.world, kLbFrame, items, count) == Result::Ok);
+            game.advance();
+            same(game.tell(1), "b1.paused", "one event");
+            now();
+            LIBERAFX_CHECK(game.stage->endFrame() == Result::Ok);
+            LIBERAFX_CHECK(game.stage->beginFrame(*game.world, kLbFrame, items, count) == Result::Ok && count == 0);
+            game.advance(); // nobody asked for this frame
+            const auto told = game.tell();
+            LIBERAFX_CHECK(game.stage->endFrame() == Result::Ok && game[1].setPaused(false) == Result::Ok);
+            same(game.frame(), "b1.resumed", "and on");
+            return told;
+        });
+    }
+}
+
 // The render scopes: slots are used again, and what began and ended at once is not told.
 void scopes()
 {
@@ -571,6 +687,7 @@ int main()
     playerOutlivesItsWorld();
     whileDrawing();
     held();
+    killedBetweenFrames();
     scopes();
     fullness();
     twoGames();

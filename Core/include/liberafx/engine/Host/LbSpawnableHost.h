@@ -727,9 +727,12 @@ private:
     friend struct GlobalGameIoReader;
     friend class StateSignals;
     friend class Stage;
+    friend class Player;
     NamedIo::GlobalImpl* globalPorts() const noexcept;
     bool hasWaitingGlobalSignals() const noexcept;
     Result advanceWithGlobals(double at, double delta);
+    // A debugger advances it from now on, and not its world: it hears the global Signals and values with its own steps.
+    Result holdGlobals(bool on) noexcept;
     // #289: the world that advanced this host (it keeps the hosts for game-tag operations); the host leaves it when it is
     // released to a pool or destroyed.
     void linkEffectWorld(EffectWorld* world) noexcept;

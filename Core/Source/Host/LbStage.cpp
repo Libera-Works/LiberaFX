@@ -51,7 +51,7 @@ auto Stage::add(EffectWorld& world, Player& player, const StageAdd& add) noexcep
     if (!stage.takesCalls()) return Result::Busy;
     if (player.stage_.get() != this) return Result::InvalidArgument;
     auto* host = player.host();
-    if (!host || player.held_ || player.added_ || (player.paused_ && !host->rootFinished())) return Result::NotReady;
+    if (!host || player.held_ || player.added_ || (player.paused_ && !player.over())) return Result::NotReady;
     if (!std::isfinite(add.delta) || add.delta < 0 || !std::isfinite(add.timeScale) || add.timeScale < 0 ||
         !std::isfinite(player.elapsed_ + add.delta))
         return player.fail(Result::InvalidArgument, "The time of the frame or the time scale is not a number from 0 on");
@@ -143,7 +143,7 @@ auto Stage::beginFrame(EffectWorld& world, double worldDelta, StageItem*& items,
             continue;
         }
         player->added_ = false;
-        if (!player->host() || player->held_ || (player->paused_ && !player->host()->rootFinished())) continue; // the game has stopped it since
+        if (!player->host() || player->held_ || (player->paused_ && !player->over())) continue; // the game has stopped it since
         const auto holds = player->paused_ || added.values.flags == kLbFrameHold; // paused and over: only its end is told
         const auto delta = holds ? 0 : added.values.delta;
         stage.items.push_back({player, player->user_, player->host(), player->elapsed_ + delta, delta, Result::NotReady, player->play_,
@@ -274,6 +274,13 @@ auto Stage::Impl::settle(StageItem& item, Result result) -> Result
     }
     gather(player, host, item.play);
     if (result == Result::Busy) return result; // held by somebody else: it goes on with the next frame
+    // A Force of the whole effect or a Stop with a tag, before this step or in it: over, and what waited is dropped.
+    if (host.stopped() && (result == Result::Ok || result == Result::NotReady))
+    {
+        if (result == Result::Ok) player.elapsed_ = item.time;
+        player.closePlay(PlayState::Finished, FinishReason::Stopped, Result::Ok, true);
+        return Result::Ok;
+    }
     if (result != Result::Ok)
     {
         player.failPlay(result, nullptr);
@@ -281,8 +288,6 @@ auto Stage::Impl::settle(StageItem& item, Result result) -> Result
     }
     player.elapsed_ = item.time;
     player.effectTime_ = host.timeSnapshot().effectTime;
-    // A Force of the whole effect, from its graph or a tag: over, and what waited is dropped.
-    if (host.stopped()) player.closePlay(PlayState::Finished, FinishReason::Stopped, Result::Ok, true);
     return result;
 }
 
