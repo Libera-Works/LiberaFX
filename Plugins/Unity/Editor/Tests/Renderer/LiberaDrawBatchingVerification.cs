@@ -16,7 +16,8 @@ namespace LiberaFx.Unity.Editor
     /// the batch uploads) and compositions (default material, atlas flipbook, parts) play in play mode (fixed 60 fps
     /// game time). Checks: the shared simulation draws batches holding every fountain and composition; the picture with
     /// batching on equals the picture of the same particles with batching off (time stopped: each effect alone), and the
-    /// batches return when it is switched on again. Fixtures: LIBERAFX_DRAW_BATCHING_FIXTURES = the regen-fixtures.py root.
+    /// batches return when it is switched on again. Then two bursts share a batch, and none is left once every particle is dead,
+    /// though both effects still play. Fixtures: LIBERAFX_DRAW_BATCHING_FIXTURES = the regen-fixtures.py root.
     /// Run LiberaFx.Unity.Editor.LiberaDrawBatchingVerification.Run in a dedicated project (no -quit); it exits the Editor.
     /// </summary>
     [InitializeOnLoad]
@@ -103,6 +104,10 @@ namespace LiberaFx.Unity.Editor
         static readonly (int frame, Vector3 position)[] timeEffects =
             { (1, new Vector3(-9, 0, 2)), (25, new Vector3(-8, 4, -4)), (50, new Vector3(9, 0, 2)) };
 
+        // Two bursts that draw into the picture: one particle of about 1.2 s each.
+        const string BurstFixture = "samples/ShockwaveInPicture.lfxp";
+        const int BurstsStart = 92;
+
         static void Add(string root, string file, Vector3 position, float turn)
         {
             var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
@@ -161,6 +166,31 @@ namespace LiberaFx.Unity.Editor
                     LiberaFxCpuSpriteBatches.Counts(out var batches, out _);
                     Check(batches == 3, "the batches return (" + batches + ")");
                     Compare("on again", on, Capture());
+                    foreach (var owner in objects) if (owner && owner != camera.gameObject) Object.Destroy(owner);
+                    objects.RemoveAll(owner => owner != camera.gameObject);
+                    Time.timeScale = 1;
+                    return;
+                }
+                if (frame == BurstsStart)
+                {
+                    LiberaFxCpuSpriteBatches.Counts(out var batches, out _);
+                    Check(batches == 0, "no batch without effects (" + batches + ")");
+                    foreach (var x in new[] { -2f, 2f })
+                        Add(Environment.GetEnvironmentVariable("LIBERAFX_DRAW_BATCHING_FIXTURES"), BurstFixture, new Vector3(x, 0, 0), 0);
+                    return;
+                }
+                if (frame == BurstsStart + 30 || frame == BurstsStart + 119)
+                {
+                    LiberaFxCpuSpriteBatches.Counts(out var batches, out var members);
+                    report += "bursts, frame " + (frame - BurstsStart) + ": batches=" + batches + " members=" + members + "\n";
+                    foreach (var owner in objects)
+                        if (owner.TryGetComponent<LiberaFxEffect>(out var effect)) Check(effect.IsPlaying, "the bursts still play");
+                    if (frame == BurstsStart + 30)
+                    {
+                        Check(batches == 1 && members == 2, "two bursts draw in one batch (" + batches + " batches, " + members + " members)");
+                        return;
+                    }
+                    Check(batches == 0, "no batch is left once every particle is dead (" + batches + ")");
                     Finish(null);
                 }
             }

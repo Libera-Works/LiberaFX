@@ -34,12 +34,15 @@
 // #300: comparison/engine-fountain-time-1k.lfxp, whose Procedural Material's colour is half the effect's local time,
 // started four frames apart (one stopped and played again): one batch all the same, each member with its own time; the
 // picture also equals the one whose time is a material parameter (libera.Render.TimePerParticle 0), which then splits.
+// samples/ShockwaveInPicture.lfxp, a burst of one particle: two share a batch, and once every particle is dead no batch is left,
+// though both effects still play.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaDrawBatchPixelTest, "Libera.Runtime.DrawBatching",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 namespace
 {
 bool LiberaDrawBatchPixels(FAutomationTestBase& test, const FString& path, bool readsTime = false);
+void LiberaDrawBatchDeadParticles(FAutomationTestBase& test, const FString& path);
 }
 
 bool FLiberaDrawBatchPixelTest::RunTest(const FString&)
@@ -58,6 +61,7 @@ bool FLiberaDrawBatchPixelTest::RunTest(const FString&)
     LiberaDrawBatchPixels(*this, FPaths::Combine(directory, TEXT(".."), TEXT("direct-sprite.lfxp")));
     LiberaDrawBatchPixels(*this, FPaths::Combine(directory, TEXT(".."), TEXT("samples"), TEXT("CpuFountain.lfxp")));
     LiberaDrawBatchPixels(*this, FPaths::Combine(directory, TEXT(".."), TEXT("comparison"), TEXT("engine-fountain-time-1k.lfxp")), true);
+    LiberaDrawBatchDeadParticles(*this, FPaths::Combine(directory, TEXT(".."), TEXT("samples"), TEXT("ShockwaveInPicture.lfxp")));
     return !HasAnyErrors();
 }
 
@@ -335,6 +339,74 @@ bool LiberaDrawBatchPixels(FAutomationTestBase& test, const FString& path, bool 
         test.TestTrue(*FString::Printf(TEXT("%s, %s: batched and separate draws look the same"), *name, state), wrong == 0);
     }
     return true;
+}
+
+void LiberaDrawBatchDeadParticles(FAutomationTestBase& test, const FString& path)
+{
+    TArray<uint8> bytes;
+    if (!test.TestTrue(TEXT("Read the burst"), FFileHelper::LoadFileToArray(bytes, *path))) return;
+    auto* package = NewObject<ULiberaSpawnableAsset>();
+    if (!test.TestEqual(TEXT("Accept the burst"), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return;
+    auto* batching = IConsoleManager::Get().FindConsoleVariable(TEXT("libera.Render.BatchDraws"));
+    if (!test.TestNotNull(TEXT("libera.Render.BatchDraws"), batching)) return;
+    const auto previous = batching->GetInt();
+    ON_SCOPE_EXIT { batching->Set(previous, ECVF_SetByCode); };
+    batching->Set(1, ECVF_SetByCode);
+
+    auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(false)
+        .CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false);
+    auto* world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
+    if (!test.TestNotNull(TEXT("World of the bursts"), world)) return;
+    GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
+    ON_SCOPE_EXIT
+    {
+        world->DestroyWorld(false);
+        GEngine->DestroyWorldContext(world);
+    };
+    auto* cameraActor = world->SpawnActor<AActor>();
+    auto* camera = NewObject<UCameraComponent>(cameraActor);
+    cameraActor->SetRootComponent(camera);
+    camera->RegisterComponent();
+    camera->SetWorldLocationAndRotation(FVector(-900, 0, 0), FRotator::ZeroRotator);
+    TArray<ULiberaSpawnableComponent*> effects;
+    for (const auto side : {-200.0, 200.0})
+    {
+        auto* actor = world->SpawnActor<AActor>();
+        auto* root = NewObject<USceneComponent>(actor);
+        actor->SetRootComponent(root);
+        root->RegisterComponent();
+        actor->SetActorLocation(FVector(0, side, 0));
+        auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
+        effect->bAutoPlay = false;
+        effect->Package = package;
+        effect->EffectCameraOverride = camera;
+        actor->AddInstanceComponent(effect);
+        effect->RegisterComponent();
+        if (!test.TestEqual(*(TEXT("Play a burst: ") + effect->LastError), effect->Play(), ELiberaRuntimeResult::Ok)) return;
+        effects.Add(effect);
+    }
+    ON_SCOPE_EXIT { for (auto* effect : effects) effect->Stop(); };
+
+    for (auto frame = 1; frame <= 119; ++frame)
+    {
+        world->TimeSeconds += 1.0 / 60;
+        for (auto* effect : effects)
+        {
+            effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
+            effect->UpdateOwnerPresentation();
+        }
+        FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
+        world->SendAllEndOfFrameUpdates();
+        FlushRenderingCommands();
+        if (frame != 30 && frame != 119) continue;
+        auto batches = 0, members = 0;
+        LiberaCpuSpriteBatches::Stats(world, batches, members);
+        test.AddInfo(FString::Printf(TEXT("bursts, frame %d: %d batches draw %d effect draws"), frame, batches, members));
+        for (const auto* effect : effects) test.TestTrue(TEXT("The bursts still play"), !effect->IsOver());
+        test.TestEqual(frame == 30 ? TEXT("Two bursts draw in one batch") : TEXT("No batch is left once every particle is dead"),
+            batches, frame == 30 ? 1 : 0);
+        test.TestEqual(TEXT("Members of the bursts' batches"), members, frame == 30 ? 2 : 0);
+    }
 }
 }
 #endif
