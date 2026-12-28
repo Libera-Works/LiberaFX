@@ -1,6 +1,6 @@
 # Transform product order
 
-`Transform` keeps its saved identity, Position/Rotation/Scale pins and Matrix output.
+`Transform` keeps its saved identity, its pins (Parent, Position, Rotation, Scale) and its Matrix output.
 The Order inspector Enum selects **matrix multiplication order**, not application order:
 `TRS = T * R * S` applies Scale, then Rotation, then Translation.
 All six permutations are supported; stable values are TRS=0, TSR=1, RTS=2,

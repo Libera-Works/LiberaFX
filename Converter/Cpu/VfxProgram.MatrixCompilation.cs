@@ -47,7 +47,7 @@ public sealed partial class VfxProgram
 
     /// <summary>
     /// #144: a typed matrix node (GraphTypedMatrixLowering kept it) as one table operation. Every input slot is the
-    /// declared input port index and carries its default (identity for an unconnected matrix).
+    /// index of the input (GraphNodeDefinition.SlotInputs) and carries its default (identity for an unconnected matrix).
     /// </summary>
     private static VfxTableInstruction CompileMatrixNode(GraphNodeSnapshot node, GraphNodeDefinition definition, string domain,
         Func<string, int, (int Source, int Port)> input)
@@ -55,7 +55,7 @@ public sealed partial class VfxProgram
         var type = MatrixVmType(domain);
         var suffix = type switch { VmType.Matrix3x3 => "M33", VmType.Matrix4x4 => "M44", _ => "M34" };
         VmOp Op(string name) => Enum.Parse<VmOp>(name);
-        var ports = (definition.InputPorts ?? []).Select(port => port.Id).ToList();
+        var ports = definition.SlotInputs.Select(port => port.Id).ToList();
         var outputs = new List<VfxTableOutput>();
         var inputs = new List<VfxTableInput>();
 

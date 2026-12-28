@@ -554,6 +554,12 @@ public sealed record GraphNodeDefinition(
     public IReadOnlyList<GraphConversionDefinition> Conversions { get; init; } = [];
     public string KindDomain => Services.Gpu.GpuParticleEditorService.IsGpu(Kind) ? "GpuParticle" : "Cpu";
 
+    /// <summary>
+    /// The inputs in the order of their slots in a package and in a parameter change. It is the declared order, but not in Transform: its Parent
+    /// went to the top of the card (#599), and a package keeps the slots it had.
+    /// </summary>
+    internal IEnumerable<GraphInputPortDefinition> SlotInputs => Kind.Value == "Transform" ? (InputPorts ?? []).OrderBy(port => port.Id == "parent") : InputPorts ?? [];
+
     public GraphPortCategory GetInputPortCategory(string? portId) =>
         InputPorts?.FirstOrDefault(port => port.Id == portId)?.Category ?? PortCategory;
 

@@ -129,7 +129,7 @@ public sealed partial class GraphWorkspaceViewModel
         sourcePortId = NamedOutput(source, sourcePortId);
         if (!CanConnectNodes(source, target, out error, targetPortId, sourcePortId, replaceExisting, allowAutoConversion, takeType))
             return false;
-        targetPortId = NamedInput(target, targetPortId);
+        targetPortId = NamedInput(source, sourcePortId, target, targetPortId);
         if ((allowAutoConversion || takeType) && TypeFromWire(CurrentScene(), source, sourcePortId, target, targetPortId, replaceExisting) is { } taken)
         {
             ConnectWithType(source, target, targetPortId, taken, replaceExisting);
@@ -185,7 +185,7 @@ public sealed partial class GraphWorkspaceViewModel
         string? targetPortId = null, string? sourcePortId = null, bool replaceExisting = false,
         bool allowAutoConversion = false, bool takeType = false)
     {
-        error = WireProblem(CurrentScene(), source, target, NamedInput(target, targetPortId), NamedOutput(source, sourcePortId), replaceExisting, allowAutoConversion, takeType);
+        error = WireProblem(CurrentScene(), source, target, NamedInput(source, NamedOutput(source, sourcePortId), target, targetPortId), NamedOutput(source, sourcePortId), replaceExisting, allowAutoConversion, takeType);
         return error is null;
     }
 
@@ -202,7 +202,15 @@ public sealed partial class GraphWorkspaceViewModel
     private static string? NamedOutput(GraphNodeViewModel source, string? port) =>
         port ?? (source.BaseDefinition.Kind.Value == "InstanceAge" ? "value" : GraphPortMessages.OnlyOutput(source.Definition));
 
-    private static string? NamedInput(GraphNodeViewModel target, string? port) => port ?? target.Definition.InputPorts?.FirstOrDefault()?.Id;
+    /// <summary>Without a name the first input, or, when it cannot take the value, the first one of its type: a vector goes to Position of a Transform, whose first pin is Parent.</summary>
+    internal static string? NamedInput(GraphNodeViewModel source, string? sourcePort, GraphNodeViewModel target, string? port)
+    {
+        if (port is not null || target.Definition.InputPorts?.FirstOrDefault() is not { } first) return port;
+        if (target.IsPolymorphic || source.IsAnyReroute || source.Definition.GetOutputPortType(sourcePort) is not { } type) return first.Id;
+        string? TypeOf(GraphInputPortDefinition input) => target.Definition.GetInputPortType(input.Id);
+        return TypeOf(first) == type || GraphMatrixTypes.IsMatrix(TypeOf(first)) == GraphMatrixTypes.IsMatrix(type) ? first.Id
+            : target.Definition.InputPorts.FirstOrDefault(input => TypeOf(input) == type)?.Id ?? first.Id;
+    }
 
     /// <summary>The one rule for a new wire, of a single wire and of every wire of a plan: why it is refused, or null.</summary>
     private string? WireProblem(WireScene scene, GraphNodeViewModel source, GraphNodeViewModel target, string? targetPortId, string? sourcePortId,

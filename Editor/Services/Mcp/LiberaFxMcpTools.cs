@@ -449,7 +449,7 @@ public sealed partial class LiberaFxMcpTools
         ActiveGraphProvider activeGraph,
         [Description("Source node ID.")] string sourceId,
         [Description("Target node ID.")] string targetId,
-        [Description("Optional input port ID; defaults to the first input.")] string? targetPortId = null,
+        [Description("Optional input port ID; defaults to the first input, or, when only one of it and the value is a matrix, to the first input of that type.")] string? targetPortId = null,
         [Description("Output port ID. Needed when the node has more than one output (for example BreakVector4.w); the only output is taken by itself.")] string? sourcePortId = null) =>
         await ChatMcpExecution.InvokeAsync(() =>
         {
@@ -459,7 +459,7 @@ public sealed partial class LiberaFxMcpTools
             if (!graph.TryConnectNodes(source, target, out var error, targetPortId, sourcePortId, takeType: true))
             {
                 var taken = error == GraphWorkspaceViewModel.InputTaken ? graph.Connections.FirstOrDefault(edge => edge.Target == target &&
-                    edge.TargetPortId == (targetPortId ?? target.Definition.InputPorts?.FirstOrDefault()?.Id)) : null;
+                    edge.TargetPortId == GraphWorkspaceViewModel.NamedInput(source, sourcePortId, target, targetPortId)) : null;
                 throw new McpException(GraphPortMessages.Explain(error ?? "The connection could not be created.", source, sourcePortId, target, targetPortId,
                     taken is null ? null : $"'{taken.Source.Name}' ({taken.Source.Id}) {GraphPortMessages.Port(taken.SourcePortId)}; remove that wire first (libera_graph_disconnect_nodes)"));
             }

@@ -2069,7 +2069,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 `Transform` — Build a local matrix from position, rotation and scale. Optional Parent produces Parent × Local (rightmost acts first); disconnected leaves Local unchanged.
 
-- **Inputs:** Position `position`: `FloatX3`, Rotation `rotation`: `FloatX3`, Scale `scale`: `FloatX3`, Parent `parent`: `Matrix3x4`
+- **Inputs:** Parent `parent`: `Matrix3x4`, Position `position`: `FloatX3`, Rotation `rotation`: `FloatX3`, Scale `scale`: `FloatX3`
 - **Outputs:** Matrix `value`: `Matrix3x4`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Attribute, Local Field, particle's Constraint, Motion graph of the preview
 - **Also found by:** `Make Transform`, `TRS`, `SRT`, `Position Rotation Scale`

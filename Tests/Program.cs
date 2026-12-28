@@ -1704,6 +1704,14 @@ internal static class Program
             ListRowTests.Run();
             return;
         }
+        if (args is ["--transform-inputs"])
+        {
+            if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT")))
+                throw new ArgumentException("Set isolated LIBERAFX_DATA_ROOT for the Transform input regression.");
+            AppBuilder.Configure<App>().UsePlatformDetect().SetupWithoutStarting();
+            TransformInputTests.Run();
+            return;
+        }
         if (args is ["--parameter-rows"])
         {
             if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT")))

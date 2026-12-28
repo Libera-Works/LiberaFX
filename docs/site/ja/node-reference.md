@@ -2069,7 +2069,7 @@ title: 標準ノード図鑑
 
 `Transform` — 位置・回転・スケールからローカル行列を作ります。親を接続すると親 × ローカル（右から作用）、未接続ならローカルのままです。
 
-- **入力:** Position `position`: `FloatX3`, Rotation `rotation`: `FloatX3`, Scale `scale`: `FloatX3`, 親 `parent`: `Matrix3x4`
+- **入力:** 親 `parent`: `Matrix3x4`, Position `position`: `FloatX3`, Rotation `rotation`: `FloatX3`, Scale `scale`: `FloatX3`
 - **出力:** Matrix `value`: `Matrix3x4`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Attribute、Local Field、パーティクルの Constraint、プレビューの動きのグラフ
 - **検索でも見つかる語:** `Make Transform`, `TRS`, `SRT`, `Position Rotation Scale`

@@ -72,7 +72,7 @@ public sealed partial class GraphWorkspaceViewModel
                     "Each connection must reference node keys in the same graph plan.",
                     nameof(plan));
             }
-            wires.Add((new(from, NamedOutput(from, specification.SourcePortId), to, NamedInput(to, specification.TargetPortId)), specification));
+            wires.Add((new(from, NamedOutput(from, specification.SourcePortId), to, NamedInput(from, NamedOutput(from, specification.SourcePortId), to, specification.TargetPortId)), specification));
         }
         var plannedNodes = nodesByKey.Values.Select(PlannedSnapshot).ToArray();
         var types = GraphPolymorphism.Resolve(new GraphSnapshot(plannedNodes, wires.Select(item =>

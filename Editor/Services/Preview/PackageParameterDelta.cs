@@ -246,7 +246,7 @@ internal static class PackageParameterDelta
                 "ProceduralModel")
             return false;
 
-        var parameterPorts = (definition.InputPorts ?? [])
+        var parameterPorts = definition.SlotInputs
             .Where(p => definition.GetInputPortCategory(p.Id) != GraphPortCategory.Signal)
             .ToArray();
         var portIndex = Array.FindIndex(parameterPorts, p => p.Id == parameterId);
