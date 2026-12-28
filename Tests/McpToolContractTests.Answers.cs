@@ -70,6 +70,9 @@ internal static partial class McpToolContractTests
         await client.CallAsync("libera_graph_apply_plan", new { nodes = new object[] { new { key = "r", kind = "CpuParticleRibbonRenderer", name = "Trail", parameters = new { width = 0.7 } } }, connections = Array.Empty<object>(), layout = "flow" });
         await client.CallAsync("libera_graph_up", new { });
         await Stay("A plan with values inside the particle");
+        var named = (await Call("libera_graph_create_node", new { kind = "Float", name = "Size", parameters = new { value = 2 } })).GetProperty("id").GetString();
+        await Stay("A new node with values");
+        await client.CallAsync("libera_graph_delete_node", new { nodeId = named });
         var group = await Create("GraphGroup");
         var number = await Create("Float");
         await client.CallAsync("libera_graph_move_into_group", new { nodeIds = new[] { number }, groupId = group });
@@ -83,6 +86,22 @@ internal static partial class McpToolContractTests
         async Task<string> Graph() => Plain(await Call("libera_graph_read", new { childGraphs = true }));
         var old = (await Call("libera_graph_create_node", new { kind = "Float" })).GetProperty("id").GetString()!;
         var before = await Graph();
+
+        // #600: one node with its name and values is one undo step; a wrong value creates nothing.
+        await Refused(client, "libera_graph_create_node", new { kind = "FloatX3", name = "Speed", parameters = new { value = "fast", speed = 1 } },
+            "Nothing was changed.", "'Speed', parameter 'value'", "has no parameter 'speed'. Its parameters: value");
+        await Refused(client, "libera_graph_create_node", new { kind = "Float", name = " " }, "Node names must not be empty.");
+        Require(await Graph() == before, "A refused node is not created.");
+        var named = await Call("libera_graph_create_node", new { kind = "FloatX3", name = "Speed", parameters = new { value = new[] { 1, 2, 3 } }, x = 40, y = 900 });
+        Require(named.GetProperty("name").GetString() == "Speed" && named.GetProperty("x").GetDouble() == 40 && Plain(named.GetProperty("parameters")).Contains("[1,2,3]", StringComparison.Ordinal),
+            "A new node has its name, place and values: " + Plain(named));
+        await client.CallAsync("libera_graph_undo", new { });
+        Require(await Graph() == before, "One undo takes the named node back.");
+        var filled = await Call("libera_graph_create_node", new { kind = "CpuParticle", name = "Sparks" });
+        Require(filled.GetProperty("name").GetString() == "Sparks" && filled.GetProperty("childGraph").GetProperty("nodes").GetArrayLength() > 0, "A named particle has its graphs.");
+        await client.CallAsync("libera_graph_undo", new { });
+        Require(await Graph() == before, "One undo takes the named particle back.");
+
         object Plan(object outputs, object x, object value) => new
         {
             nodes = new object[]

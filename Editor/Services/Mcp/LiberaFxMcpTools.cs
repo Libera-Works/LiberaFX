@@ -201,14 +201,16 @@ public sealed partial class LiberaFxMcpTools
     }
 
     [McpServerTool(Name = "libera_graph_create_node", Destructive = false, OpenWorld = false)]
-    [Description("Create one node: kind, and x, y if you want a place; without them it stands to the right of the others. It takes no name and no values: libera_graph_rename_node and libera_graph_set_parameter set them, or libera_graph_apply_plan makes nodes with names, values and wires in one edit. A childGraph with short=true lists only ID, kind and name of what is inside: libera_graph_enter opens it. A type that is not usable in the active graph is refused with the reason; libera_graph_list_node_types lists the usable ones.")]
+    [Description("Create one node: kind, and if you want name, parameters (parameter ID to JSON value), x and y; without a place it stands to the right of the others. One undo step; a wrong value creates nothing. For several nodes with wires use libera_graph_apply_plan. A childGraph with short=true lists only ID, kind and name of what is inside: libera_graph_enter opens it. A type that is not usable in the active graph is refused with the reason; libera_graph_list_node_types lists the usable ones.")]
     public static async Task<string> CreateNode(
         ActiveGraphProvider activeGraph,
         [Description("Copy the exact kind field from libera_graph_list_node_types (either a name like Float or a UUID). The qualifiedName is also accepted; typeName alone is not a general identifier.")] string kind,
         [Description("Optional horizontal position.")] double? x = null,
         [Description("Optional vertical position.")] double? y = null,
         [Description("Override the family default; false creates an explicitly typed legacy node.")] bool? isPolymorphic = null,
-        [Description("flow (default), compact, or manual.")] string layout = "flow") =>
+        [Description("flow (default), compact, or manual.")] string layout = "flow",
+        [Description("Default: the name of the type.")] string? name = null,
+        [Description("Values by parameter ID.")] IReadOnlyDictionary<string, JsonElement>? parameters = null) =>
         await ChatMcpExecution.InvokeAsync(() =>
         {
             ValidatePosition(x, y);
@@ -222,8 +224,10 @@ public sealed partial class LiberaFxMcpTools
                 y = graph.Nodes.Select(node => node.Y).DefaultIfEmpty(80).Min();
             }
             var parsed = ParseKind(kind, graph);
-            var node = graph.CreateNode(parsed, x, y, isPolymorphic ?? GraphPolymorphism.TryFamily(parsed, out _));
-            return SerializeNode(graph, node.Id);
+            var polymorphic = isPolymorphic ?? GraphPolymorphism.TryFamily(parsed, out _);
+            if (name is null && parameters is not { Count: > 0 }) return SerializeNode(graph, graph.CreateNode(parsed, x, y, polymorphic).Id);
+            try { return SerializeNode(graph, graph.CreateNodeWithValues(parsed, x, y, polymorphic, name, parameters)); }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or InvalidDataException) { throw new McpException(ex.Message); }
         });
 
     [McpServerTool(Name = "libera_graph_compile_spawnable", ReadOnly = true, OpenWorld = false)]
@@ -744,7 +748,7 @@ public sealed partial class LiberaFxMcpTools
         });
 
     [McpServerTool(Name = "libera_graph_apply_plan", Destructive = false, OpenWorld = false)]
-    [Description("Add nodes with their values and wires, and change values of existing nodes, in one undoable edit: all of it, or nothing when one value or wire is wrong. layout='flow' places the nodes; the default manual needs x/y. From about 15 nodes on divide the graph into blocks, one task each (a plan of 40 nodes or more needs them). Existing nodes never move, and connections join only nodes of this plan. Returns the added nodes with key and new ID. In the help: layouts, and how blocks are drawn.")]
+    [Description("Add nodes with their values and wires, and change values of existing nodes, in one undoable edit: all of it, or nothing when one value or wire is wrong. layout='flow' places the nodes; the default manual needs x/y. From about 15 nodes on divide the graph into blocks, one task each (a plan of 40 nodes or more needs them). Existing nodes never move. connections join nodes of this plan by their keys (sourceKey, targetKey), not by IDs; [] when there are none. Returns the added nodes with key and new ID. In the help: layouts, and how blocks are drawn.")]
     [McpToolHelp("All or nothing: nodes, values, wires and changes are one undoable edit, and a plan with a wrong value or wire changes nothing; the answer names every wrong value. layout='flow' uses dependency order, node dimensions and ports without viewport wrapping; omit x/y for automatic positions. Explicit x/y pairs are fixed. compact is an explicit four-column alternative. Default manual requires x/y and preserves existing behavior. Existing nodes never move; connection keys refer only to this plan. Divide every graph of about 15 nodes or more into blocks, one task each: a block becomes a comment frame with a title and a text around its nodes, blocks stand from top to bottom in the given order, and values between blocks become Named Reroutes by themselves. A plan of 40 nodes or more without blocks is refused. The answer has the added nodes with the key of the plan and their new IDs, the changed nodes and the wires of the added ones; libera_graph_read reads the whole graph.")]
     public static async Task<string> ApplyGraphPlan(
         ActiveGraphProvider activeGraph,
@@ -817,7 +821,7 @@ public sealed partial class LiberaFxMcpTools
         }
         catch (KeyNotFoundException)
         {
-            throw new McpException($"Graph node '{id}' was not found.");
+            throw new McpException($"Graph node '{id}' was not found in the open graph; libera_graph_status names the graph that is open.");
         }
     }
 

@@ -104,10 +104,10 @@ When an effect "does not move with the actor", check this wiring first.
 
 - For several nodes or values, prefer `libera_graph_apply_plan`: one undoable edit. New nodes take their values in
   `parameters`; `changes` (`[{nodeId, parameters}]`) sets values of nodes that are there already. Its connections
-  reach only nodes of the same plan; `libera_graph_connect_nodes` reaches the others.
-- One node, `libera_graph_create_node`: `{"kind": "OwnerMatrix", "x": 0, "y": 200}`
-- One wire, `libera_graph_connect_nodes`: `{"sourceId": "<id>", "sourcePortId": "value", "targetId": "<id>",
-  "targetPortId": "emitterMatrix"}`
+  join only its own nodes, by key: `{"sourceKey": "a", "targetKey": "b", "targetPortId": "x"}`.
+- One node, `libera_graph_create_node`: `{"kind": "Float", "name": "Row size", "parameters": {"value": 2}}`
+- One wire between any nodes, `libera_graph_connect_nodes`: `{"sourceId": "<id>", "sourcePortId": "value",
+  "targetId": "<id>", "targetPortId": "emitterMatrix"}`
 - **Always divide a graph into blocks** from about 15 nodes on: read
   [graph-editing](references/graph-editing.md#blocks) before you build one.
 - `libera_graph_enter` / `libera_graph_up` change the active editing level (groups, Spawnable Groups and layer
@@ -115,8 +115,8 @@ When an effect "does not move with the actor", check this wiring first.
 - Parameter values are JSON values, never JSON in a string.
 - A node's outputs are distinct pins; never replace one by selecting a component.
 - Insert visible conversion nodes when port types differ; only a scalar into a polymorphic node needs none.
-- Preserve unrelated nodes, connections, names, values and document tabs. Name nodes readably in explanations; UUIDs
-  are tool identifiers. Do not delete and reconstruct an existing graph to implement a small change.
+- Preserve unrelated nodes, connections, names, values and document tabs. In explanations use node names, not UUIDs.
+  Do not delete and rebuild an existing graph for a small change.
 - Inspect the result after each meaningful edit; stop on validation errors.
 - `libera_graph_undo` and `libera_graph_redo` step through the editor's history, including edits made at another
   graph level. Before undoing, check `libera_graph_status` and the latest edit: never undo an intervening user

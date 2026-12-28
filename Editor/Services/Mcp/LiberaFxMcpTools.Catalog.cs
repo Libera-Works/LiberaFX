@@ -16,7 +16,7 @@ namespace LiberaFx.Services.Mcp;
 public sealed partial class LiberaFxMcpTools
 {
     [McpServerTool(Name = "libera_graph_particle_capabilities", ReadOnly = true, OpenWorld = false)]
-    [Description("Explain how particle lines (topologies) and Constraints are authored now: the Topology Graph of each CPU/GPU Particle, the World Topology graph, its node kinds and how ◆ names are drawn, and the Constraints of each CPU/GPU Particle. trailChain describes the legacy per-particle Trail/Chain draft parameter, which has no authoring, compilation or playback path.")]
+    [Description("General rules, without arguments, not about one particle: how particle lines (topologies) and Constraints are made, in the Topology Graph of a CPU/GPU Particle and in the World Topology graph, the node kinds and how ◆ names are drawn. trailChain is the old Trail/Chain draft parameter, which does not compile.")]
     public static string ParticleCapabilities() =>
         JsonSerializer.Serialize(new
         {

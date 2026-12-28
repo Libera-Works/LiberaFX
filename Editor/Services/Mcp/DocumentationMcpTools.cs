@@ -79,7 +79,7 @@ public sealed class DocumentationMcpTools
     public static string Read(
         [Description("Page name from libera_docs_list, such as 'point-sets' or 'releases/2026.12.369'.")] string page,
         [Description("en or ja.")] string language = "en",
-        [Description("Optional section heading (or part of it); empty reads the whole page.")] string section = "")
+        [Description("Optional section heading (or part of it) as the page shows it, not the #anchor of a link; empty reads the whole page.")] string section = "")
     {
         var name = page.Trim();
         if (name.EndsWith(".md", StringComparison.OrdinalIgnoreCase)) name = name[..^3]; // as a link names it

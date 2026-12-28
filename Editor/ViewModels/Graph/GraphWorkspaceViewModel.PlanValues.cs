@@ -43,6 +43,21 @@ public sealed partial class GraphWorkspaceViewModel
         return CreateCurrentSnapshot();
     }
 
+    /// <summary>#600: one new node with a name and values, as one undo step; like a plan, a wrong value changes nothing.</summary>
+    public Guid CreateNodeWithValues(GraphNodeKind kind, double? x, double? y, bool isPolymorphic, string? name, IReadOnlyDictionary<string, JsonElement>? values)
+    {
+        if (IsReadOnly) throw new InvalidOperationException("This graph is read-only.");
+        if (name is not null && string.IsNullOrWhiteSpace(name)) throw new ArgumentException("Node names must not be empty.");
+        var before = CreateSnapshot();
+        var copy = CopyForPlan(before);
+        var node = copy.CreateNode(kind, x, y, isPolymorphic);
+        if (name is not null) copy.RenameNode(node, name);
+        var refused = (values ?? new Dictionary<string, JsonElement>()).Select(value => copy.Refuses(new(node.Id, $"'{node.Name}'", value.Key, value.Value))).OfType<string>().ToArray();
+        if (refused.Length > 0) throw new ArgumentException("Nothing was changed. " + string.Join(" ", refused));
+        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, copy._document.CreateSnapshot(), $"Add {node.Definition.Name} node"));
+        return node.Id;
+    }
+
     private sealed record Assignment(Guid Node, string Name, string Parameter, JsonElement Value);
 
     private GraphWorkspaceViewModel CopyForPlan(GraphSnapshot document)

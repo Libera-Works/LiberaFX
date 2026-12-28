@@ -5,8 +5,9 @@
 - **Every renderer has a Render Graph** that decides position, facing, size and color per particle (context nodes
   Render View, Render Particle, Render Particle Custom, Render Context, and one Render Output). A new sprite starts
   with `Facing (Camera) → Roll Axes (particle Rotation)`; a new model with `Orient Axes (Draw Matrix × particle
-  Orientation)`. There is no fallback without one. Render Graphs accept value nodes only: no Signals, Game I/O,
-  lifecycle or simulation nodes, because drawing never changes simulation state.
+  Orientation)`. There is no fallback without one. The inputs of a new Render Output are wired already: use
+  `libera_graph_disconnect_nodes` before you connect something of your own. Render Graphs accept value nodes only: no
+  Signals, Game I/O, lifecycle or simulation nodes, because drawing never changes simulation state.
 
 ## Orientation
 
