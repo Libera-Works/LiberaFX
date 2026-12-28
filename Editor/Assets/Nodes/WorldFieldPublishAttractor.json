@@ -77,14 +77,14 @@
     },
     {
       "id": "shell",
-      "name": "Shell (metres; 0 = the whole reach)",
+      "name": "Shell (m)", "hint": "0 = the whole reach",
       "type": "float",
       "defaultValue": 0,
       "displayNameKey": "Field.Param.Shell"
     },
     {
       "id": "growth",
-      "name": "Growth (metres a second)",
+      "name": "Growth (m/s)",
       "type": "float",
       "defaultValue": 0,
       "displayNameKey": "Field.Param.Growth"
@@ -145,7 +145,7 @@
     },
     {
       "id": "linger",
-      "name": "Linger (seconds in the air after it passes; 0 off)",
+      "name": "Linger (seconds)", "hint": "in the air after it passes; 0 off",
       "type": "float",
       "defaultValue": 0,
       "displayNameKey": "Field.Param.Linger"

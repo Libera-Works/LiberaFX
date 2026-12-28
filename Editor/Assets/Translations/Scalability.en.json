@@ -9,5 +9,6 @@
   "Scalability.Cinematic": "Cinematic",
   "Scalability.TierNode": "Quality Tier",
   "Scalability.TierHelp": "The current quality tier as a number: 0 Low, 1 Medium, 2 High, 3 Ultra, 4 Cinematic. High (2) until the game provides a tier.",
-  "Scalability.TierValue": "Tier (0 Low to 4 Cinematic)"
+  "Scalability.TierValue": "Tier",
+  "Scalability.TierValue.Hint": "0 Low to 4 Cinematic"
 }

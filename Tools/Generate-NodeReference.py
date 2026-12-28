@@ -160,6 +160,15 @@ def label(definition, strings):
     return strings.get(definition.get("displayNameKey"), definition["name"])
 
 
+def value_label(definition, strings):
+    """The name of a pin or a value, with the type or the range that the editor shows in the tooltip."""
+    name = label(definition, strings)
+    hint = strings.get(f"{definition.get('displayNameKey')}.Hint", definition.get("hint"))
+    if not hint:
+        return name
+    return f"{name}（{hint}）" if re.search("[\u3000-\u9fff]", name + hint) else f"{name} ({hint})"
+
+
 def note(node, strings, language):
     if node.get("descriptionKey") in strings:
         return strings[node["descriptionKey"]]
@@ -213,7 +222,7 @@ def ports(node, field, strings, japanese):
             return ("定義上の既定ピン" if japanese else "Implicit definition port") + f": {code(node['portType'])}"
     else:
         entries.extend(
-            f"{label(port, strings)} {code(port['id'])}: {code(port.get('portType', node['portType']))}"
+            f"{value_label(port, strings)} {code(port['id'])}: {code(port.get('portType', node['portType']))}"
             for port in declared
         )
     for group in dynamic:
@@ -254,7 +263,7 @@ def parameters(node, strings, enums, japanese):
             # The stored names stand beside the shown ones: automation writes them.
             editor = parameter.get("editor") or {}
             choices = " / ".join(f"{label(value, strings)} {code(value['value'])}" for value in editor["choices"]) if editor.get("kind") == "pictures" else None
-        line = f"- {label(parameter, strings)} {code(parameter['id'])} ({code(kind)}): {default_text}"
+        line = f"- {value_label(parameter, strings)} {code(parameter['id'])} ({code(kind)}): {default_text}"
         if choices:
             line += f" — {'選択肢' if japanese else 'Options'}: {choices}"
         items.append(line)

@@ -871,11 +871,11 @@ title: 標準ノード図鑑
 
 `Ease` — 0〜1の進行度に対して easings.net 準拠のイージング補間を適用します。種別 Speeds は、始まりと終わりの速さを自分で決めるカーブです。0 は止まった状態、1 は Linear と同じ速さです。前の動きの終わりと次の動きの始まりを同じ速さにすると、なめらかにつながります。
 
-- **入力:** 進行度 (0〜1) `t`: `Float`, 始まりの速さ `startSpeed`: `Float`, 終わりの速さ `endSpeed`: `Float`
+- **入力:** 進行度（0〜1） `t`: `Float`, 始まりの速さ `startSpeed`: `Float`, 終わりの速さ `endSpeed`: `Float`
 - **出力:** 値 `value`: `Float`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
-  - 進行度 (0〜1) `t` (`float`): `0.0`
+  - 進行度（0〜1） `t` (`float`): `0.0`
   - イージング種別 `type` (`EasingType`): Linear (0) — 選択肢: Linear / InSine / OutSine / InOutSine / InQuad / OutQuad / InOutQuad / InCubic / OutCubic / InOutCubic / InQuart / OutQuart / InOutQuart / InQuint / OutQuint / InOutQuint / InExpo / OutExpo / InOutExpo / InCirc / OutCirc / InOutCirc / InBack / OutBack / InOutBack / InElastic / OutElastic / InOutElastic / InBounce / OutBounce / InOutBounce / Speeds
   - 始まりの速さ `startSpeed` (`float`): `0.0`
   - 終わりの速さ `endSpeed` (`float`): `0.0`
@@ -1727,7 +1727,7 @@ title: 標準ノード図鑑
 - **出力:** 定義上の既定ピン: `FloatX2`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
-  - チャンネル (x, y, z, w) `channels` (`string`): `"xy"`
+  - チャンネル（x, y, z, w） `channels` (`string`): `"xy"`
 
 <span id="node-maskvector3"></span>
 ##### Vector3 マスク
@@ -1738,7 +1738,7 @@ title: 標準ノード図鑑
 - **出力:** 定義上の既定ピン: `FloatX3`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
-  - チャンネル (x, y, z, w) `channels` (`string`): `"xyz"`
+  - チャンネル（x, y, z, w） `channels` (`string`): `"xyz"`
 
 <span id="node-maskvector4"></span>
 ##### Vector4 マスク
@@ -1749,7 +1749,7 @@ title: 標準ノード図鑑
 - **出力:** 定義上の既定ピン: `FloatX4`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
-  - チャンネル (x, y, z, w) `channels` (`string`): `"xyzw"`
+  - チャンネル（x, y, z, w） `channels` (`string`): `"xyzw"`
 
 <span id="node-scalartovector2"></span>
 ##### スカラーから Vector2
@@ -1972,7 +1972,7 @@ title: 標準ノード図鑑
 `DecomposeTransform` — 変換行列から位置・回転・スケールを取り出します。
 
 - **入力:** Matrix `matrix`: `Matrix`
-- **出力:** Position `position`: `FloatX3`, Rotation (degrees: X roll, Y pitch, Z yaw) `rotation`: `FloatX3`, Scale (reflection sign on X) `scale`: `FloatX3`, Valid (1=TRS, 0=failure; outputs zero) `valid`: `Float`, Rotation (Quaternion XYZW) `quaternion`: `FloatX4`
+- **出力:** Position `position`: `FloatX3`, Rotation (degrees) (X roll, Y pitch, Z yaw) `rotation`: `FloatX3`, Scale (reflection sign on X) `scale`: `FloatX3`, Valid (1=TRS, 0=failure; outputs zero) `valid`: `Float`, Rotation (quaternion) (XYZW) `quaternion`: `FloatX4`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 
 <span id="node-extracttrmatrix"></span>
@@ -2002,7 +2002,7 @@ title: 標準ノード図鑑
 - **出力:** Row 0 `row0`: `FloatX4`, Row 1 `row1`: `FloatX4`, Row 2 `row2`: `FloatX4`, Row 3 `row3`: `FloatX4`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
-  - 行列の型 (未接続のとき) `type` (`MatrixType`): 3x4 (1) — 選択肢: 3x3 / 3x4 / 4x4
+  - 行列の型（未接続のとき） `type` (`MatrixType`): 3x4 (1) — 選択肢: 3x3 / 3x4 / 4x4
 
 <span id="node-matrixcompose"></span>
 #### 行列を作成
@@ -2075,7 +2075,7 @@ title: 標準ノード図鑑
 - **検索でも見つかる語:** `Make Transform`, `TRS`, `SRT`, `Position Rotation Scale`
 - **設定と既定値:**
   - 位置 `position` (`vector3`): `[0, 0, 0]`
-  - 回転 (度数: X ロール・Y ピッチ・Z ヨー) `rotation` (`vector3`): `[0, 0, 0]`
+  - 回転（度）（X ロール・Y ピッチ・Z ヨー） `rotation` (`vector3`): `[0, 0, 0]`
   - スケール `scale` (`vector3`): `[1, 1, 1]`
   - 合成順（行列の積・右から作用） `order` (`TransformOrder`): TRS (0) — 選択肢: TRS / TSR / RTS / RST / STR / SRT
 
@@ -2180,7 +2180,7 @@ title: 標準ノード図鑑
 - **出力:** Quaternion XYZW `value`: `FloatX4`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
-  - クォータニオン (XYZW) `q` (`vector4`): `[0, 0, 0, 1]`
+  - クォータニオン（XYZW） `q` (`vector4`): `[0, 0, 0, 1]`
 
 <span id="node-quaternionconstant"></span>
 #### クォータニオン
@@ -2191,7 +2191,7 @@ title: 標準ノード図鑑
 - **出力:** 定義上の既定ピン: `FloatX4`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
-  - クォータニオン (XYZW) `value` (`vector4`): `[0, 0, 0, 1]`
+  - クォータニオン（XYZW） `value` (`vector4`): `[0, 0, 0, 1]`
 
 <span id="node-quaternionfromeuler"></span>
 #### オイラー角からクォータニオン
@@ -2222,7 +2222,7 @@ title: 標準ノード図鑑
 - **出力:** Quaternion XYZW `value`: `FloatX4`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
-  - クォータニオン (XYZW) `q` (`vector4`): `[0, 0, 0, 1]`
+  - クォータニオン（XYZW） `q` (`vector4`): `[0, 0, 0, 1]`
 
 <span id="node-quaternionmultiply"></span>
 #### クォータニオン乗算
@@ -2245,7 +2245,7 @@ title: 標準ノード図鑑
 - **出力:** Quaternion XYZW `value`: `FloatX4`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
-  - クォータニオン (XYZW) `q` (`vector4`): `[0, 0, 0, 1]`
+  - クォータニオン（XYZW） `q` (`vector4`): `[0, 0, 0, 1]`
 
 <span id="node-quaternionrotatevector"></span>
 #### クォータニオンでベクトル回転
@@ -2256,7 +2256,7 @@ title: 標準ノード図鑑
 - **出力:** Rotated Vector `value`: `FloatX3`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
-  - クォータニオン (XYZW) `q` (`vector4`): `[0, 0, 0, 1]`
+  - クォータニオン（XYZW） `q` (`vector4`): `[0, 0, 0, 1]`
   - ベクトル `vector` (`vector3`): `[1, 0, 0]`
 
 <span id="node-quaternionslerp"></span>
@@ -2268,8 +2268,8 @@ title: 標準ノード図鑑
 - **出力:** Quaternion XYZW `value`: `FloatX4`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
-  - 開始 (XYZW) `a` (`vector4`): `[0, 0, 0, 1]`
-  - 終了 (XYZW) `b` (`vector4`): `[0, 0, 0, 1]`
+  - 開始（XYZW） `a` (`vector4`): `[0, 0, 0, 1]`
+  - 終了（XYZW） `b` (`vector4`): `[0, 0, 0, 1]`
   - T (0..1) `t` (`float`): `0.5`
 
 <span id="node-quaterniontoeuler"></span>
@@ -2281,7 +2281,7 @@ title: 標準ノード図鑑
 - **出力:** Roll Pitch Yaw (degrees) `value`: `FloatX3`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
-  - クォータニオン (XYZW) `q` (`vector4`): `[0, 0, 0, 1]`
+  - クォータニオン（XYZW） `q` (`vector4`): `[0, 0, 0, 1]`
 
 <span id="node-quaterniontomatrix"></span>
 #### クォータニオンを行列に
@@ -2292,7 +2292,7 @@ title: 標準ノード図鑑
 - **出力:** Matrix 3x3 `value`: `Matrix3x3`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
-  - クォータニオン (XYZW) `q` (`vector4`): `[0, 0, 0, 1]`
+  - クォータニオン（XYZW） `q` (`vector4`): `[0, 0, 0, 1]`
 
 ### 乱数 {#family-group-random}
 
@@ -2817,10 +2817,10 @@ title: 標準ノード図鑑
   - 繰り返し長 `repeatLength` (`float`): `1`
   - 先端の長さ `headLength` (`float`): `1`
   - 末端の長さ `tailLength` (`float`): `1`
-  - 先端の比率 (0-1) `headRatio` (`float`): `0.25`
-  - 末端の比率 (0-1) `tailRatio` (`float`): `0.25`
-  - 先端の U 終端 (3 スライス) `headU` (`float`): `0.25`
-  - 末端の U 幅 (3 スライス) `tailU` (`float`): `0.25`
+  - 先端の比率（0〜1） `headRatio` (`float`): `0.25`
+  - 末端の比率（0〜1） `tailRatio` (`float`): `0.25`
+  - 先端の U 終端（3 スライス） `headU` (`float`): `0.25`
+  - 末端の U 幅（3 スライス） `tailU` (`float`): `0.25`
 
 <span id="node-cpuparticlespritedraw"></span>
 #### CPU Sprite Renderer
@@ -2909,10 +2909,10 @@ title: 標準ノード図鑑
   - 繰り返し長 `repeatLength` (`float`): `1`
   - 先端の長さ `headLength` (`float`): `1`
   - 末端の長さ `tailLength` (`float`): `1`
-  - 先端の比率 (0-1) `headRatio` (`float`): `0.25`
-  - 末端の比率 (0-1) `tailRatio` (`float`): `0.25`
-  - 先端の U 終端 (3 スライス) `headU` (`float`): `0.25`
-  - 末端の U 幅 (3 スライス) `tailU` (`float`): `0.25`
+  - 先端の比率（0〜1） `headRatio` (`float`): `0.25`
+  - 末端の比率（0〜1） `tailRatio` (`float`): `0.25`
+  - 先端の U 終端（3 スライス） `headU` (`float`): `0.25`
+  - 末端の U 幅（3 スライス） `tailU` (`float`): `0.25`
 
 <span id="node-vertexanimation"></span>
 #### 頂点アニメーション
@@ -3712,8 +3712,8 @@ title: 標準ノード図鑑
   - V 軸（0 X、1 Y、2 Z） `axisV` (`int`): `2`
   - ワールド最小（U, V） `worldMinimum` (`vector2`): `[-1, -1]`
   - ワールド最大（U, V） `worldMaximum` (`vector2`): `[1, 1]`
-  - スケール（最大で m/s） `scale` (`float`): `1`
-  - 一辺のセル数（8～256） `cells` (`int`): `128`
+  - スケール（m/s）（最大のとき） `scale` (`float`): `1`
+  - 一辺のセル数（8〜256） `cells` (`int`): `128`
   - 焼き込み元の World Field `bakeField` (`string`): `""`
   - 焼き込む時刻（秒） `bakeTime` (`float`): `0`
   - 焼き込む平面の高さ `bakeHeight` (`float`): `0`
@@ -3747,7 +3747,7 @@ title: 標準ノード図鑑
   - Pushed by `pushedBy` (`string`): `""`
   - World Field に書き込む `fieldWrite` (`bool`): `false`
   - Field の強さ `fieldStrength` (`float`): `1`
-  - Field 読み戻しのセル `fieldCell` (`float`): `0.5`
+  - Field 読み戻しのセル（タグ付きの流体） `fieldCell` (`float`): `0.5`
   - Fluid workspace `gpuState` (`gpuState`): `{}`
 
 <span id="node-gpuparticle"></span>
@@ -3766,7 +3766,7 @@ title: 標準ノード図鑑
   - 年齢が止まる所（× 寿命） `ageStopsAt` (`float`): `1`
   - ソース名 `sourceName` (`string`): `""`
   - World Field に書き込む `fieldWrite` (`bool`): `false`
-  - Field 読み戻しのセル `fieldCell` (`float`): `0.5`
+  - Field 読み戻しのセル（タグ付きの流体） `fieldCell` (`float`): `0.5`
   - GPU workspace `gpuState` (`gpuState`): `{}`
 
 <span id="node-gpuparticledecalrenderer"></span>
@@ -4092,7 +4092,7 @@ title: 標準ノード図鑑
   - 粒子の上限 `maxSources` (`int`): `4096`
   - 入ったものを覚える `memory` (`bool`): `false`
   - 中心（Offset） `offset` (`vector3`): `[0, 0, 0]`
-  - 忘れるまで（外に出てからの秒数） `forget` (`float`): `0.5`
+  - 忘れるまで（秒）（外に出てから） `forget` (`float`): `0.5`
 
 <span id="node-worldfieldcomposite"></span>
 #### Composite Field
@@ -4196,7 +4196,7 @@ title: 標準ノード図鑑
   - Offset `offset` (`vector3`): `[0, 0, 0]`
   - 形状 `coreShape` (`WorldFieldShape`): 点 (0) — 選択肢: 点 / 箱 / カプセル
   - 半分の大きさ `extent` (`vector3`): `[0.5, 0.5, 0.5]`
-  - Shell（m） `shell` (`float`): `0`
+  - Shell（m）（0 = 届く範囲のすべて） `shell` (`float`): `0`
   - Growth（m/秒） `growth` (`float`): `0`
   - 遅延（秒） `delay` (`float`): `0`
   - 押し方 `forceMode` (`WorldFieldPush`): 引き寄せ (0) — 選択肢: 引き寄せ / 風 / 渦
@@ -4204,7 +4204,7 @@ title: 標準ノード図鑑
   - 時間 `timeShape` (`WorldFieldTime`): ずっと (0) — 選択肢: ずっと / 一瞬 / 弱まる
   - Duration（秒） `duration` (`float`): `1`
   - エンジンの物理も押す `physics` (`bool`): `false`
-  - Linger（秒） `linger` (`float`): `0`
+  - Linger（秒）（通りすぎた後に空中に残る時間。0 で無効） `linger` (`float`): `0`
 
 <span id="node-worldfieldscenedepth"></span>
 #### Scene Depth
@@ -4273,7 +4273,7 @@ title: 標準ノード図鑑
   - Offset `offset` (`vector3`): `[0, 0, 0]`
   - 半分の大きさ `extent` (`vector3`): `[4, 4, 4]`
   - セルの大きさ（m） `cell` (`float`): `0.5`
-  - 減衰（秒、0 で残る） `decay` (`float`): `1`
+  - 減衰（秒）（0 で残る） `decay` (`float`): `1`
   - 拡散（0〜1） `diffusion` (`float`): `0.1`
   - 強さ `strength` (`float`): `1`
   - 焼き込みを再生 `playBaked` (`bool`): `false`
@@ -4382,7 +4382,7 @@ title: 標準ノード図鑑
 - **使える場所:** Point Attributes
 - **設定と既定値:**
   - 周波数（1 m あたり） `frequency` (`float`): `1`
-  - Octaves（1〜8） `octaves` (`int`): `3`
+  - オクターブ数（1〜8） `octaves` (`int`): `3`
   - シード `seed` (`int`): `0`
 
 <span id="node-pointsetpoint"></span>
@@ -4391,7 +4391,7 @@ title: 標準ノード図鑑
 `PointSetPoint` — Point Attributes のグラフが今計算している点です。Position、Normal、Color、UV0（U、V）、Index、点の数 Count、Fraction ＝ Index ÷ (Count − 1) が取れます。Point Attributes カードの中でだけ使えます。
 
 - **入力:** なし
-- **出力:** 位置 `position`: `FloatX3`, 法線 `normal`: `FloatX3`, 色 `color`: `Color`, U `u`: `Float`, V `v`: `Float`, 番号 `index`: `Float`, Count `count`: `Float`, Fraction（Index ÷ (Count − 1)） `fraction`: `Float`
+- **出力:** 位置 `position`: `FloatX3`, 法線 `normal`: `FloatX3`, 色 `color`: `Color`, U `u`: `Float`, V `v`: `Float`, 番号 `index`: `Float`, Count `count`: `Float`, Fraction (Index ÷ (Count − 1)) `fraction`: `Float`
 - **使える場所:** Point Attributes
 
 <span id="node-pointsettexture"></span>
@@ -5436,7 +5436,7 @@ title: 標準ノード図鑑
 - **使える場所:** Procedural Texture、Procedural Material
 - **検索でも見つかる語:** `Swizzle`
 - **設定と既定値:**
-  - チャンネル (x, y, z, w) `channels` (`string`): `"xyzw"`
+  - チャンネル（x, y, z, w） `channels` (`string`): `"xyzw"`
 
 <span id="node-imagemax"></span>
 #### 最大
@@ -5511,7 +5511,7 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - 強さ `strength` (`float`): `2`
   - サンプル幅 `step` (`float`): `0.005`
-  - Y反転 (0 / 1) `flipY` (`float`): `0`
+  - Y反転（0 か 1） `flipY` (`float`): `0`
 
 <span id="node-imageoutput"></span>
 #### 出力
@@ -6042,7 +6042,7 @@ title: 標準ノード図鑑
 - **出力:** 定義上の既定ピン: `Topology`
 - **使える場所:** Topology
 - **設定と既定値:**
-  - これより離れたら切る `maxSegment` (`float`): `0`
+  - これより離れたら切る（0 で切らない） `maxSegment` (`float`): `0`
   - 尾の幅 `tailWidth` (`float`): `1`
   - 尾の不透明度 `tailAlpha` (`float`): `1`
 
@@ -6222,7 +6222,7 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - トレイルの点の数 `points` (`int`): `32`
   - 長さ（秒） `maxAge` (`float`): `0.5`
-  - 長さ（距離。0 で無効） `maxLength` (`float`): `0`
+  - 長さ（距離）（0 で無効） `maxLength` (`float`): `0`
   - 尾の幅 `tailWidth` (`float`): `0`
   - 尾の不透明度 `tailAlpha` (`float`): `0`
   - 点の間隔 `minDistance` (`float`): `0`

@@ -24,7 +24,7 @@ public sealed partial class GraphNodeViewModel
             IReadOnlyList<GraphInputPortDefinition> ports = Definition.InputPorts ?? [];
             if (ports.Any(port => port.DisplayNameKey is not null))
                 ports = ports.Select(port => port with
-                    { Name = LocalizationService.Shared.GetNodeLabel(port.DisplayNameKey, port.Name) }).ToArray();
+                    { Name = LocalizationService.Shared.GetNodeLabel(port.DisplayNameKey, port.Name), Hint = LocalizationService.Shared.GetNodeHint(port.DisplayNameKey, port.Hint) }).ToArray();
             if (CpuParticleSchema.IsContainer(BaseDefinition.Kind) && ChildGraph is { } child)
             {
                 ports = ports.Select(port =>
@@ -63,8 +63,8 @@ public sealed partial class GraphNodeViewModel
                     ToolTip = LocalizationService.Shared.Get("TransformOrder.ParentHelp")
                 } : port).ToArray();
             }
-            if (IsPreviewDebugDraw) return ports.Select(port => port with { Name = LocalizationService.Shared.Get(
-                port.Id == "matrix" ? "DebugDraw.Matrix" : "DebugDraw.Visible") }).ToArray();
+            if (IsPreviewDebugDraw) return ports.Select(port => (port, Key: port.Id == "matrix" ? "DebugDraw.Matrix" : "DebugDraw.Visible"))
+                .Select(item => item.port with { Name = LocalizationService.Shared.Get(item.Key), Hint = LocalizationService.Shared.GetHint(item.Key) }).ToArray();
             if (!ProceduralResourceSchema.IsMetadata(Definition.Kind)) return ports;
             var model = ProceduralResourceSchema.Name(Definition.Kind) == "ProceduralModel";
             var names = model ? ProceduralResourceSchema.ModelStageNames : ProceduralResourceSchema.PixelNames;
@@ -82,7 +82,8 @@ public sealed partial class GraphNodeViewModel
                 var localizedName = LocalizationService.Shared.GetOrDefault(kind is { } pixel ? ProceduralResourceSchema.PixelLabelKey(pixel, port.Name)
                     : ProceduralResourceSchema.ParameterLabelKey(model, port.Name), kind is { } named ? ProceduralResourceSchema.PixelLabelName(named, port.Name) : port.Name);
                 var localizedHeader = LocalizeHeader(port.GroupHeader);
-                return port with { Name = localizedName, GroupHeader = localizedHeader };
+                var hintKey = kind is { } hinted ? ProceduralResourceSchema.PixelLabelKey(hinted, port.Name) : ProceduralResourceSchema.ParameterLabelKey(model, port.Name);
+                return port with { Name = localizedName, Hint = LocalizationService.Shared.GetHint(hintKey, port.Hint), GroupHeader = localizedHeader };
             }).ToArray();
         }
     }
@@ -103,7 +104,7 @@ public sealed partial class GraphNodeViewModel
 
             return ports.Any(port => port.DisplayNameKey is not null)
                 ? ports.Select(port => port with
-                    { Name = LocalizationService.Shared.GetNodeLabel(port.DisplayNameKey, port.Name) }).ToArray()
+                    { Name = LocalizationService.Shared.GetNodeLabel(port.DisplayNameKey, port.Name), Hint = LocalizationService.Shared.GetNodeHint(port.DisplayNameKey, port.Hint) }).ToArray()
                 : ports;
         }
     }

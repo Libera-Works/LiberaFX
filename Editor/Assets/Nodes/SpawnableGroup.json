@@ -16,8 +16,8 @@
     { "id": "instanceMatrix", "name": "Instance Matrix", "displayNameKey": "Editor.Port.InstanceMatrix", "portType": "Matrix", "category": "Parameter" }
   ],
   "outputPorts": [
-    { "id": "then", "name": "Then (immediate)", "portType": "Signal", "category": "Signal" },
-    { "id": "destroy", "name": "Destroy (natural)", "portType": "Signal", "category": "Signal" }
+    { "id": "then", "name": "Then", "hint": "immediate", "portType": "Signal", "category": "Signal" },
+    { "id": "destroy", "name": "Destroy", "hint": "natural", "portType": "Signal", "category": "Signal" }
   ],
   "parameters": [
     { "id": "instanceMatrixBinding", "name": "Instance Matrix binding", "displayNameKey": "Editor.Parameter.InstanceMatrixBinding", "type": "enum:c06d13eb-4717-411e-ae92-92ea8ee57b65", "defaultValue": 0 },

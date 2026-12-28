@@ -5,6 +5,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Platform;
 using CommunityToolkit.Mvvm.ComponentModel;
+using LiberaFx.Models.Graph;
 
 namespace LiberaFx.Services.Settings;
 
@@ -195,6 +196,13 @@ public sealed class LocalizationService : ObservableObject
     public string GetNodeLabel(string? key, string fallback) =>
         string.IsNullOrEmpty(key) ? fallback :
         _translations[_selectedNodeLanguage.Id].GetValueOrDefault(key) ?? GetEnglishOrDefault(key, fallback);
+
+    /// <summary>What a tooltip says beside the name of this key (see <see cref="ParameterNames"/>), or null.</summary>
+    public string? GetHint(string? key, string? fallback = null) =>
+        GetOrDefault(string.IsNullOrEmpty(key) ? null : key + ParameterNames.HintSuffix, fallback ?? "") is { Length: > 0 } hint ? hint : null;
+
+    public string? GetNodeHint(string? key, string? fallback = null) =>
+        GetNodeLabel(string.IsNullOrEmpty(key) ? null : key + ParameterNames.HintSuffix, fallback ?? "") is { Length: > 0 } hint ? hint : null;
 
     public string GetNodeSearchTerms(string? key, string fallback)
     {

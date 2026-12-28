@@ -75,14 +75,14 @@
     },
     {
       "id": "decay",
-      "name": "Decay (seconds; 0 keeps)",
+      "name": "Decay (seconds)", "hint": "0 keeps",
       "type": "float",
       "defaultValue": 1,
       "displayNameKey": "Field.Param.Decay"
     },
     {
       "id": "diffusion",
-      "name": "Diffusion (0-1)",
+      "name": "Diffusion", "hint": "0-1",
       "type": "float",
       "defaultValue": 0.1,
       "displayNameKey": "Field.Param.Diffusion"

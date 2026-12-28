@@ -16,6 +16,8 @@ public sealed record NodeParameterCondition(string Parameter, JsonElement Expect
 public sealed record NodeParameterDefinition(string Id, string Name, string Type, JsonElement DefaultValue)
 {
     public string? DisplayNameKey { get; init; }
+    /// <summary>What the name does not say: the type, the range, a condition. In the tooltip, not in the row.</summary>
+    public string? Hint { get; init; }
     /// <summary>Persisted implementation data, excluded from generic authoring inspectors.</summary>
     public bool Hidden { get; init; }
     public bool Advanced { get; init; }
@@ -25,6 +27,17 @@ public sealed record NodeParameterDefinition(string Id, string Name, string Type
     public NodeParameterCondition? EnabledWhen { get; init; }
 }
 public sealed record NodeParameterSnapshot(string Id, string Type, JsonElement Value);
+
+/// <summary>
+/// The name of an input stands in one row, so it holds only what tells it from the others (and its unit).
+/// The type, the range and the like are its hint: "hint" in the node file, the key of the name + ".Hint" in the translations.
+/// </summary>
+public static class ParameterNames
+{
+    public const string HintSuffix = ".Hint";
+
+    public static string Full(string name, string? hint) => string.IsNullOrEmpty(hint) ? name : $"{name} ({hint})";
+}
 
 public static class NodeParameter
 {

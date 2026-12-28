@@ -137,7 +137,7 @@
     },
     {
       "id": "particleTopology",
-      "name": "Particle topology (compiled)",
+      "name": "Particle topology", "hint": "compiled",
       "type": "string",
       "defaultValue": "",
       "hidden": true
@@ -170,7 +170,7 @@
     },
     {
       "id": "crossRibbon",
-      "name": "Cross ribbon (2 planes)",
+      "name": "Cross ribbon", "hint": "2 planes",
       "displayNameKey": "Ribbon.CrossRibbon",
       "type": "bool",
       "defaultValue": false
@@ -184,7 +184,7 @@
     },
     {
       "id": "exposureCompensation",
-      "name": "Exposure compensation (no material)",
+      "name": "Exposure compensation", "hint": "no material",
       "displayNameKey": "Ribbon.ExposureCompensation",
       "type": "float",
       "defaultValue": 0
@@ -245,7 +245,7 @@
     },
     {
       "id": "headRatio",
-      "name": "Head ratio (0-1)",
+      "name": "Head ratio", "hint": "0-1",
       "displayNameKey": "Ribbon.HeadRatio",
       "type": "float",
       "defaultValue": 0.25,
@@ -256,7 +256,7 @@
     },
     {
       "id": "tailRatio",
-      "name": "Tail ratio (0-1)",
+      "name": "Tail ratio", "hint": "0-1",
       "displayNameKey": "Ribbon.TailRatio",
       "type": "float",
       "defaultValue": 0.25,
@@ -267,14 +267,14 @@
     },
     {
       "id": "headU",
-      "name": "Head U end (3-Slice)",
+      "name": "Head U end", "hint": "3-Slice",
       "displayNameKey": "Ribbon.HeadU",
       "type": "float",
       "defaultValue": 0.25
     },
     {
       "id": "tailU",
-      "name": "Tail U width (3-Slice)",
+      "name": "Tail U width", "hint": "3-Slice",
       "displayNameKey": "Ribbon.TailU",
       "type": "float",
       "defaultValue": 0.25

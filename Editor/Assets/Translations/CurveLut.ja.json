@@ -1,6 +1,7 @@
 {
   "CurveLut.Parameter.Mode": "テーブル",
-  "CurveLut.Parameter.Samples": "テーブルのサンプル数（0 = エフェクトの設定）",
+  "CurveLut.Parameter.Samples": "テーブルのサンプル数",
+  "CurveLut.Parameter.Samples.Hint": "0 = エフェクトの設定",
   "CurveLut.Parameter.Bits": "テーブルの精度",
   "CurveLut.Choice.Effect": "エフェクトの設定",
   "CurveLut.Choice.On": "オン",

@@ -29,7 +29,7 @@
     },
     {
       "id": "pieces",
-      "name": "Pieces per link (2-64)",
+      "name": "Pieces per link", "hint": "2-64",
       "displayNameKey": "Topology.Pieces",
       "type": "int",
       "defaultValue": 4

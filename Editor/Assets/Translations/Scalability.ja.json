@@ -9,5 +9,6 @@
   "Scalability.Cinematic": "Cinematic",
   "Scalability.TierNode": "品質ティア",
   "Scalability.TierHelp": "今の品質ティアを数値で出します（0 Low、1 Medium、2 High、3 Ultra、4 Cinematic）。ゲームがティアを渡すまでは High（2）です。",
-  "Scalability.TierValue": "ティア（0 Low〜4 Cinematic）"
+  "Scalability.TierValue": "ティア",
+  "Scalability.TierValue.Hint": "0 Low〜4 Cinematic"
 }

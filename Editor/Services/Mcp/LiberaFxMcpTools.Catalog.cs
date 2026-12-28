@@ -464,28 +464,31 @@ public sealed partial class LiberaFxMcpTools
     private static void AddPorts(JsonObject result, GraphNodeDefinition definition, bool hasPorts)
     {
         result["inputPorts"] = EncodePorts(hasPorts, definition.InputPorts?.Select(port =>
-                (port.Id, port.Name, port.DefaultValue, definition.IsAdvancedInput(port.Id))),
+                (port.Id, port.Name, port.Hint, port.DefaultValue, definition.IsAdvancedInput(port.Id))),
             definition.GetInputPortType, definition.GetInputPortCategory, definition.IsAdvancedInput(null));
         result["outputPorts"] = EncodePorts(hasPorts, definition.OutputPorts?.Select(port =>
-                (port.Id, port.Name, (JsonElement?)null, definition.IsAdvancedOutput(port.Id))),
+                (port.Id, port.Name, port.Hint, (JsonElement?)null, definition.IsAdvancedOutput(port.Id))),
             definition.GetOutputPortType, definition.GetOutputPortCategory, false);
     }
 
-    private static JsonNode? EncodePorts(bool hasPorts, IEnumerable<(string Id, string Name, JsonElement? DefaultValue, bool Advanced)>? namedPorts,
+    private static JsonNode? EncodePorts(bool hasPorts, IEnumerable<(string Id, string Name, string? Hint, JsonElement? DefaultValue, bool Advanced)>? namedPorts,
         Func<string?, string?> getType, Func<string?, GraphPortCategory> getCategory, bool defaultAdvanced)
     {
-        IEnumerable<(string? Id, string Name, JsonElement? DefaultValue, bool Advanced)> ports = !hasPorts ? [] :
-            namedPorts is null ? [(null, "Default", null, defaultAdvanced)] :
-            namedPorts.Select(port => ((string?)port.Id, port.Name, port.DefaultValue, port.Advanced));
-        return JsonSerializer.SerializeToNode(ports.Select(port =>
+        IEnumerable<(string? Id, string Name, string? Hint, JsonElement? DefaultValue, bool Advanced)> ports = !hasPorts ? [] :
+            namedPorts is null ? [(null, "Default", null, null, defaultAdvanced)] :
+            namedPorts.Select(port => ((string?)port.Id, port.Name, port.Hint, port.DefaultValue, port.Advanced));
+        return new JsonArray(ports.Select(port =>
         {
             var type = getType(port.Id);
-            return new
+            var result = JsonSerializer.SerializeToNode(new
             {
                 port.Id, port.Name, port.DefaultValue, port.Advanced, portType = type, category = getCategory(port.Id),
                 enumName = EnumName(type)
-            };
-        }), JsonOptions);
+            }, JsonOptions);
+            // #599: the type or the range that the name does not say.
+            if (port.Hint is { } hint) result!["hint"] = hint;
+            return result;
+        }).ToArray());
     }
 
     private static string? EnumName(string? type) =>

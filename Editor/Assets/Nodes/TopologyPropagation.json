@@ -29,7 +29,7 @@
     },
     {
       "id": "maxNeighbors",
-      "name": "Neighbours per particle (1-64)",
+      "name": "Neighbours per particle", "hint": "1-64",
       "displayNameKey": "Topology.MaxNeighbors",
       "type": "int",
       "defaultValue": 4
@@ -43,14 +43,14 @@
     },
     {
       "id": "passes",
-      "name": "Passes (1-4)",
+      "name": "Passes", "hint": "1-4",
       "displayNameKey": "Topology.Passes",
       "type": "int",
       "defaultValue": 1
     },
     {
       "id": "blendWeight",
-      "name": "Blend (0-1)",
+      "name": "Blend", "hint": "0-1",
       "displayNameKey": "Topology.BlendWeight",
       "type": "float",
       "defaultValue": 0.5

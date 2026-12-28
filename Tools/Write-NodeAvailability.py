@@ -79,7 +79,7 @@ def node_files():
     """The node definitions. One with a "sharedNode" takes from that node what it leaves out, as the editor does (#114)."""
     found = [load(path) for path in sorted((ASSETS / "Nodes").glob("*.json"))]
     kinds = {node["kind"]: node for node in found}
-    names = ("name", "displayNameKey")
+    names = ("name", "displayNameKey", "hint")
     for node in found:
         if not (shared := kinds.get(node.get("sharedNode"))):
             continue

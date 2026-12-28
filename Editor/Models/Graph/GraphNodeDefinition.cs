@@ -778,7 +778,7 @@ public sealed record GraphNodeDefinition(
                 if (node.Runtime is not null && portCategory == GraphPortCategory.Signal && portType != "Signal")
                     throw new InvalidDataException("Signal input ports must use the Signal type.");
                 inputs.Add(new GraphInputPortDefinition(port.Id!, port.Name, port.PortType, portCategory, defaultValue)
-                    { DisplayNameKey = port.DisplayNameKey, Advanced = port.Advanced, Hidden = port.Hidden, After = port.After, EnabledWhen = Condition(port.EnabledWhen) });
+                    { DisplayNameKey = port.DisplayNameKey, Hint = port.Hint, Advanced = port.Advanced, Hidden = port.Hidden, After = port.After, EnabledWhen = Condition(port.EnabledWhen) });
             }
         }
         List<GraphOutputPortDefinition>? outputs = null;
@@ -799,7 +799,7 @@ public sealed record GraphNodeDefinition(
                 if (node.Runtime is not null && portCategory == GraphPortCategory.Signal && portType != "Signal")
                     throw new InvalidDataException("Signal output ports must use the Signal type.");
                 outputs.Add(new GraphOutputPortDefinition(port.Id!, port.Name, port.PortType, portCategory)
-                    { DisplayNameKey = port.DisplayNameKey, Advanced = port.Advanced, SingleValue = SingleValueRule.Parse(port.SingleValue, node.InputPorts?.Select(input => input?.Id)) });
+                    { DisplayNameKey = port.DisplayNameKey, Hint = port.Hint, Advanced = port.Advanced, SingleValue = SingleValueRule.Parse(port.SingleValue, node.InputPorts?.Select(input => input?.Id)) });
             }
             // Topology: a Custom Topology, whose rule graph uses the Render Graph contract machinery.
             // Attribute: Point Attributes (#106), whose value graph runs once per point of a Point Set.
@@ -857,7 +857,7 @@ public sealed record GraphNodeDefinition(
             parameters.Add(new NodeParameterDefinition(parameter.Id!, parameter.Name, parameter.Type,
                 parameter.DefaultValue.Clone())
             {
-                Editor = editor, EnabledWhen = Condition(parameter.EnabledWhen), DisplayNameKey = parameter.DisplayNameKey,
+                Editor = editor, EnabledWhen = Condition(parameter.EnabledWhen), DisplayNameKey = parameter.DisplayNameKey, Hint = parameter.Hint,
                 Hidden = parameter.Hidden, Advanced = parameter.Advanced, Whole = parameter.Whole
             });
         }
@@ -1006,15 +1006,15 @@ public sealed record GraphNodeDefinition(
         foreach (var port in node.InputPorts ?? [])
         {
             if (shared.InputPorts?.FirstOrDefault(item => item.Id == port.Id) is not { } same) throw new InvalidDataException($"'{shared.Name}' has no input '{port.Id}'.");
-            (port.Name, port.DisplayNameKey) = (port.Name ?? same.Name, port.DisplayNameKey ?? same.DisplayNameKey);
+            (port.Name, port.DisplayNameKey, port.Hint) = (port.Name ?? same.Name, port.DisplayNameKey ?? same.DisplayNameKey, port.Hint ?? (port.Name is null ? same.Hint : null));
         }
         // Many nodes with one output do not write it down: it is called Value.
         foreach (var (port, same) in (node.OutputPorts ?? []).Zip(shared.OutputPorts ?? [new("value", "Value")]))
-            (port.Name, port.DisplayNameKey) = (port.Name ?? same.Name, port.DisplayNameKey ?? same.DisplayNameKey);
+            (port.Name, port.DisplayNameKey, port.Hint) = (port.Name ?? same.Name, port.DisplayNameKey ?? same.DisplayNameKey, port.Hint ?? (port.Name is null ? same.Hint : null));
         foreach (var parameter in (node.Parameters ?? []).Where(parameter => parameter.Type is null))
         {
             if (shared.Parameters.FirstOrDefault(item => item.Id == parameter.Id) is not { } same) throw new InvalidDataException($"'{shared.Name}' has no value '{parameter.Id}'.");
-            (parameter.Name, parameter.DisplayNameKey, parameter.Type, parameter.DefaultValue) = (same.Name, same.DisplayNameKey, same.Type, same.DefaultValue);
+            (parameter.Name, parameter.DisplayNameKey, parameter.Hint, parameter.Type, parameter.DefaultValue) = (same.Name, same.DisplayNameKey, same.Hint, same.Type, same.DefaultValue);
         }
     }
 
@@ -1093,6 +1093,7 @@ public sealed record GraphNodeDefinition(
     {
         public string? Id { get; set; }
         public string? Name { get; set; }
+        public string? Hint { get; set; }
         public string? DisplayNameKey { get; set; }
         public bool Advanced { get; set; }
         public bool Hidden { get; set; }
@@ -1107,6 +1108,7 @@ public sealed record GraphNodeDefinition(
     {
         public string? Id { get; set; }
         public string? Name { get; set; }
+        public string? Hint { get; set; }
         public string? DisplayNameKey { get; set; }
         public bool Advanced { get; set; }
         public string? PortType { get; set; }
@@ -1128,6 +1130,7 @@ public sealed record GraphNodeDefinition(
         public bool Advanced { get; set; }
         public string? Id { get; set; }
         public string? Name { get; set; }
+        public string? Hint { get; set; }
         public string? DisplayNameKey { get; set; }
         public string? Type { get; set; }
         public JsonElement DefaultValue { get; set; }
@@ -1176,7 +1179,9 @@ public sealed record GraphInputPortDefinition(
     public string? After { get; init; }
     // Read only while a parameter of the node has this value; otherwise shown only when something is wired to it.
     public NodeParameterCondition? EnabledWhen { get; init; }
-    public string ToolTip { get => _toolTip ?? Name; init => _toolTip = value; }
+    /// <summary>What the name does not say: the type, the range, a condition. In the tooltip, not in the row.</summary>
+    public string? Hint { get; init; }
+    public string ToolTip { get => _toolTip ?? ParameterNames.Full(Name, Hint); init => _toolTip = value; }
     public bool HasGroupHeader => !string.IsNullOrEmpty(GroupHeader);
 
     /// <summary>"Ring: bend" as the line "Ring" above the pin and the label "bend"; no line without a colon.</summary>
@@ -1207,6 +1212,9 @@ public sealed record GraphOutputPortDefinition(
 {
     public string? DisplayNameKey { get; init; }
     public bool Advanced { get; init; }
+    /// <summary>What the name does not say: the type, the range, a condition. In the tooltip, not in the row.</summary>
+    public string? Hint { get; init; }
+    public string ToolTip => ParameterNames.Full(Name, Hint);
     /// <summary>When this output of an image node is one number in all four channels (node JSON "singleValue"); null: never.</summary>
     public SingleValueRule? SingleValue { get; init; }
 }

@@ -8,7 +8,7 @@
   "places": { "default": "usable", "gpuRender": "usable" },
   "inputPorts": [
     { "id": "matrix", "name": "Matrix", "portType": "Matrix" },
-    { "id": "point", "name": "Point (W=1)", "portType": "FloatX3" }
+    { "id": "point", "name": "Point", "hint": "W=1", "portType": "FloatX3" }
   ],
   "outputPorts": [
     { "id": "value", "name": "Point", "portType": "FloatX3" },

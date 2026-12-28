@@ -20,6 +20,6 @@
     { "id": "v", "name": "V", "displayNameKey": "PointSet.Point.V", "portType": "Float" },
     { "id": "index", "name": "Index", "displayNameKey": "PointSet.Point.Index", "portType": "Float" },
     { "id": "count", "name": "Count", "displayNameKey": "PointSet.Point.Count", "portType": "Float" },
-    { "id": "fraction", "name": "Fraction (index / (count - 1))", "displayNameKey": "PointSet.Point.Fraction", "portType": "Float" }
+    { "id": "fraction", "name": "Fraction", "hint": "index / (count - 1)", "displayNameKey": "PointSet.Point.Fraction", "portType": "Float" }
   ]
 }

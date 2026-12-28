@@ -815,7 +815,7 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
                 "text" => new NodeParameterEditorDefinition("text", null, null, null),
                 _ => definition.Editor
             };
-            var display = definition with { Name = displayName, DisplayNameKey = null, DefaultValue = initial.Clone(), Editor = editor, Advanced = false };
+            var display = definition with { Name = displayName, DisplayNameKey = null, Hint = null, DefaultValue = initial.Clone(), Editor = editor, Advanced = false };
             Parameters.Add(new NodeParameterEditorViewModel(graph, selectedNode, display, item, IsCurrentTarget,
                 itemMetadata?.DescriptionKey, _assetBrowser));
         }

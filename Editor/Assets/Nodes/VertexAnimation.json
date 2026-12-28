@@ -31,8 +31,8 @@
         { "value": "random", "name": "Random", "displayNameKey": "VertexAnimation.Start.Random" } ] } },
     { "id": "frameRate", "name": "Frames a second", "displayNameKey": "VertexAnimation.Rate", "type": "float", "defaultValue": 30.0, "advanced": true,
       "editor": { "kind": "slider", "minimum": 1, "maximum": 120, "step": 1 } },
-    { "id": "textureFile", "name": "Places (.exr)", "displayNameKey": "VertexAnimation.Places", "type": "string", "defaultValue": "", "advanced": true },
-    { "id": "textureSecond", "name": "Normals or rotations (.exr)", "displayNameKey": "VertexAnimation.Second", "type": "string", "defaultValue": "", "advanced": true },
+    { "id": "textureFile", "name": "Places", "hint": ".exr", "displayNameKey": "VertexAnimation.Places", "type": "string", "defaultValue": "", "advanced": true },
+    { "id": "textureSecond", "name": "Normals or rotations", "hint": ".exr", "displayNameKey": "VertexAnimation.Second", "type": "string", "defaultValue": "", "advanced": true },
     { "id": "textureMovement", "name": "Movement of the textures", "displayNameKey": "VertexAnimation.Movement", "type": "string", "defaultValue": "vertices", "advanced": true,
       "editor": { "kind": "choices", "choices": [
         { "value": "vertices", "name": "Every vertex", "displayNameKey": "VertexAnimation.Movement.Vertices" },

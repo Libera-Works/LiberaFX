@@ -9,6 +9,6 @@
   "inputPorts": [{ "id": "matrix", "name": "Matrix", "portType": "Matrix" }],
   "outputPorts": [
     { "id": "value", "name": "Matrix 3x4", "portType": "Matrix3x4" },
-    { "id": "valid", "name": "Valid (1=affine, 0=dropped a projective row)", "portType": "Float" }
+    { "id": "valid", "name": "Valid", "hint": "1=affine, 0=dropped a projective row", "portType": "Float" }
   ]
 }

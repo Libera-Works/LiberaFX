@@ -99,7 +99,7 @@
     },
     {
       "id": "end",
-      "name": "End (from Offset)",
+      "name": "End", "hint": "from Offset",
       "type": "vector3",
       "defaultValue": [
         0,
@@ -125,7 +125,7 @@
     },
     {
       "id": "falloff",
-      "name": "Falloff (power)",
+      "name": "Falloff", "hint": "power",
       "type": "float",
       "defaultValue": 1,
       "displayNameKey": "Field.Param.Falloff",

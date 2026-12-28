@@ -33,7 +33,7 @@
                             </StackPanel>
                             <StackPanel Spacing="4" IsVisible="{Binding IsGraphMotion}">
                                 <TextBlock Text="{DynamicResource Text.Timeline.MotionGraphHelp}" TextWrapping="Wrap" Opacity="0.75" />
-                                <TextBlock Text="{DynamicResource Text.Timeline.MotionScatterCount}" />
+                                <TextBlock Text="{DynamicResource Text.Timeline.MotionScatterCount}" ToolTip.Tip="{DynamicResource Text.Timeline.MotionScatterCount.Hint}" />
                                 <TextBox viewsControls:NumberDrag.Kind="Whole" viewsControls:NumberDrag.Minimum="1" x:Name="GraphCopies" Text="{Binding ScatterCountText, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" />
                                 <Button x:Name="EditMotionGraph" Content="{DynamicResource Text.Timeline.MotionEditGraph}" Command="{Binding EditMotionGraphCommand}" />
                                 <TextBlock x:Name="MotionProblem" Text="{Binding MotionProblem}" IsVisible="{Binding HasMotionProblem}" TextWrapping="Wrap"
@@ -76,7 +76,7 @@
                             </StackPanel>
                             <StackPanel Spacing="4" IsVisible="{Binding IsScatterMotion}">
                                 <TextBlock Text="{DynamicResource Text.Timeline.MotionScatterHelp}" TextWrapping="Wrap" Opacity="0.75" />
-                                <TextBlock Text="{DynamicResource Text.Timeline.MotionScatterCount}" />
+                                <TextBlock Text="{DynamicResource Text.Timeline.MotionScatterCount}" ToolTip.Tip="{DynamicResource Text.Timeline.MotionScatterCount.Hint}" />
                                 <TextBox viewsControls:NumberDrag.Kind="Whole" viewsControls:NumberDrag.Minimum="1" x:Name="ScatterCount" Text="{Binding ScatterCountText, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" />
                                 <TextBlock Text="{DynamicResource Text.Timeline.MotionScatterSize}" />
                                 <TextBox Text="{Binding ScatterSizeText, UpdateSourceTrigger=LostFocus}" Width="140" HorizontalAlignment="Left" />

@@ -9,5 +9,5 @@
     { "id": "row2", "name": "Row 2", "portType": "FloatX4", "defaultValue": [0,0,1,0] },
     { "id": "row3", "name": "Row 3", "portType": "FloatX4", "defaultValue": [0,0,0,1] }
   ],
-  "outputPorts": [{ "id": "value", "name": "Rotation (Quaternion XYZW)", "portType": "FloatX4" }]
+  "outputPorts": [{ "id": "value", "name": "Rotation (quaternion)", "hint": "XYZW", "portType": "FloatX4" }]
 }

@@ -19,7 +19,7 @@
     },
     {
       "id": "radius",
-      "name": "Radius (XY)",
+      "name": "Radius", "hint": "XY",
       "portType": "Float",
       "category": "Parameter"
     }

@@ -87,7 +87,7 @@
     },
     {
       "id": "forget",
-      "name": "Forget after (seconds outside)",
+      "name": "Forget after (seconds)", "hint": "outside",
       "displayNameKey": "Field.Forget",
       "type": "float",
       "defaultValue": 0.5,

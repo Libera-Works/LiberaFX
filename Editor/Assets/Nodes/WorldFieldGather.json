@@ -84,7 +84,7 @@
     },
     {
       "id": "fullDensity",
-      "name": "Full density (particles a cell)",
+      "name": "Full density", "hint": "particles a cell",
       "type": "float",
       "defaultValue": 4,
       "displayNameKey": "Field.Param.FullDensity"

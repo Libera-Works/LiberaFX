@@ -19,9 +19,9 @@
   "parameters": [
     {"id": "parameterName", "name": "Parameter name", "displayNameKey": "Procedural.ParameterName", "type": "string", "defaultValue": "Parameter"},
     {"id": "parameterWidth", "name": "Value type", "displayNameKey": "Procedural.Width", "type": "int", "defaultValue": 1},
-    {"id": "link", "name": "Link id (renderer links name the parameter by it)", "type": "string", "hidden": true, "defaultValue": ""},
-    {"id": "source", "name": "Source (set by the compiler)", "type": "vector4", "hidden": true, "defaultValue": [0, 0, 1, 0]},
-    {"id": "lanes", "name": "Lanes (set by the compiler)", "type": "vector4", "hidden": true, "defaultValue": [0, 0, 0, 0]},
-    {"id": "laneComponents", "name": "Lane components (set by the compiler)", "type": "vector4", "hidden": true, "defaultValue": [0, 0, 0, 0]}
+    {"id": "link", "name": "Link id", "hint": "renderer links name the parameter by it", "type": "string", "hidden": true, "defaultValue": ""},
+    {"id": "source", "name": "Source", "hint": "set by the compiler", "type": "vector4", "hidden": true, "defaultValue": [0, 0, 1, 0]},
+    {"id": "lanes", "name": "Lanes", "hint": "set by the compiler", "type": "vector4", "hidden": true, "defaultValue": [0, 0, 0, 0]},
+    {"id": "laneComponents", "name": "Lane components", "hint": "set by the compiler", "type": "vector4", "hidden": true, "defaultValue": [0, 0, 0, 0]}
   ]
 }

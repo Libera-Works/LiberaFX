@@ -30,7 +30,7 @@
     { "id": "fieldStrength", "name": "Strength", "displayNameKey": "Fluid.FieldStrength", "type": "float", "defaultValue": 1 },
     {
       "id": "fieldCell",
-      "name": "Field readback cell (tagged fluids)",
+      "name": "Field readback cell", "hint": "tagged fluids",
       "displayNameKey": "Field.ReadbackCell",
       "type": "float",
       "defaultValue": 0.5

@@ -29,7 +29,7 @@
     },
     {
       "id": "maxNeighbors",
-      "name": "Neighbours per particle (1-64)",
+      "name": "Neighbours per particle", "hint": "1-64",
       "displayNameKey": "Topology.MaxNeighbors",
       "type": "int",
       "defaultValue": 4

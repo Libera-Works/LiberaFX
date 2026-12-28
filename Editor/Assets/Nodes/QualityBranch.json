@@ -13,7 +13,7 @@
   "places": { "default": "usable", "cpuRender": "unusable", "customTopology": "unusable", "pointAttributes": "unusable", "previewMotion": "unusable" },
   "inputPorts": [{ "id": "signal", "name": "Signal", "portType": "Signal", "category": "Signal" }],
   "outputPorts": [
-    { "id": "condition", "name": "Last comparison (0/1)", "portType": "Float", "category": "Parameter" },
+    { "id": "condition", "name": "Last comparison", "hint": "0/1", "portType": "Float", "category": "Parameter" },
     { "id": "whenTrue", "name": "True", "portType": "Signal", "category": "Signal" },
     { "id": "whenFalse", "name": "False", "portType": "Signal", "category": "Signal" }
   ],

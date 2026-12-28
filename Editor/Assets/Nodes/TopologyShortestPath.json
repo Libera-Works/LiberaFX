@@ -29,14 +29,14 @@
     },
     {
       "id": "maxNeighbors",
-      "name": "Neighbours per particle (1-64)",
+      "name": "Neighbours per particle", "hint": "1-64",
       "displayNameKey": "Topology.MaxNeighbors",
       "type": "int",
       "defaultValue": 4
     },
     {
       "id": "maxDistance",
-      "name": "Reach (0 unlimited)",
+      "name": "Reach", "hint": "0 unlimited",
       "displayNameKey": "Topology.MaxDistance",
       "type": "float",
       "defaultValue": 0

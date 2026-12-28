@@ -121,7 +121,7 @@
     },
     {
       "id": "bones",
-      "name": "Bones (comma separated; Name* matches by prefix)",
+      "name": "Bones", "hint": "comma separated; Name* matches by prefix",
       "displayNameKey": "PointSet.Bones",
       "type": "string",
       "defaultValue": "",
@@ -132,7 +132,7 @@
     },
     {
       "id": "sections",
-      "name": "Sections (comma separated; Name* by prefix, #0 by number)",
+      "name": "Sections", "hint": "comma separated; Name* by prefix, #0 by number",
       "displayNameKey": "PointSet.Sections",
       "type": "string",
       "defaultValue": "",
@@ -143,7 +143,7 @@
     },
     {
       "id": "low",
-      "name": "Low (weight 0)",
+      "name": "Low", "hint": "weight 0",
       "displayNameKey": "PointSet.WeightLow",
       "type": "float",
       "defaultValue": 0,
@@ -154,7 +154,7 @@
     },
     {
       "id": "high",
-      "name": "High (weight 1)",
+      "name": "High", "hint": "weight 1",
       "displayNameKey": "PointSet.WeightHigh",
       "type": "float",
       "defaultValue": 1,

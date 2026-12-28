@@ -1972,7 +1972,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 `DecomposeTransform` — Read position, rotation and scale from a transform matrix.
 
 - **Inputs:** Matrix `matrix`: `Matrix`
-- **Outputs:** Position `position`: `FloatX3`, Rotation (degrees: X roll, Y pitch, Z yaw) `rotation`: `FloatX3`, Scale (reflection sign on X) `scale`: `FloatX3`, Valid (1=TRS, 0=failure; outputs zero) `valid`: `Float`, Rotation (Quaternion XYZW) `quaternion`: `FloatX4`
+- **Outputs:** Position `position`: `FloatX3`, Rotation (degrees) (X roll, Y pitch, Z yaw) `rotation`: `FloatX3`, Scale (reflection sign on X) `scale`: `FloatX3`, Valid (1=TRS, 0=failure; outputs zero) `valid`: `Float`, Rotation (quaternion) (XYZW) `quaternion`: `FloatX4`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 
 <span id="node-extracttrmatrix"></span>
@@ -2075,7 +2075,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 - **Also found by:** `Make Transform`, `TRS`, `SRT`, `Position Rotation Scale`
 - **Settings and defaults:**
   - Position `position` (`vector3`): `[0, 0, 0]`
-  - Rotation (degrees: X roll, Y pitch, Z yaw) `rotation` (`vector3`): `[0, 0, 0]`
+  - Rotation (degrees) (X roll, Y pitch, Z yaw) `rotation` (`vector3`): `[0, 0, 0]`
   - Scale `scale` (`vector3`): `[1, 1, 1]`
   - Product order (rightmost acts first) `order` (`TransformOrder`): TRS (0) — Options: TRS / TSR / RTS / RST / STR / SRT
 
@@ -3712,7 +3712,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
   - V axis (0 X, 1 Y, 2 Z) `axisV` (`int`): `2`
   - World minimum (U, V) `worldMinimum` (`vector2`): `[-1, -1]`
   - World maximum (U, V) `worldMaximum` (`vector2`): `[1, 1]`
-  - Scale (m/s at full) `scale` (`float`): `1`
+  - Scale (m/s) (at full) `scale` (`float`): `1`
   - Cells of a side (8 to 256) `cells` (`int`): `128`
   - Bake from World Field `bakeField` (`string`): `""`
   - Bake at time (s) `bakeTime` (`float`): `0`
@@ -3747,7 +3747,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
   - Pushed by `pushedBy` (`string`): `""`
   - Write to World Field `fieldWrite` (`bool`): `false`
   - Strength of the Field `fieldStrength` (`float`): `1`
-  - Field readback cell `fieldCell` (`float`): `0.5`
+  - Field readback cell (tagged fluids) `fieldCell` (`float`): `0.5`
   - Fluid workspace `gpuState` (`gpuState`): `{}`
 
 <span id="node-gpuparticle"></span>
@@ -3766,7 +3766,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
   - Age stops at (× Lifetime) `ageStopsAt` (`float`): `1`
   - Source name `sourceName` (`string`): `""`
   - Write to World Field `fieldWrite` (`bool`): `false`
-  - Field readback cell `fieldCell` (`float`): `0.5`
+  - Field readback cell (tagged fluids) `fieldCell` (`float`): `0.5`
   - GPU workspace `gpuState` (`gpuState`): `{}`
 
 <span id="node-gpuparticledecalrenderer"></span>
@@ -4092,7 +4092,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
   - Max particles `maxSources` (`int`): `4096`
   - Remember what comes in `memory` (`bool`): `false`
   - Center (offset) `offset` (`vector3`): `[0, 0, 0]`
-  - Forget after (seconds outside) `forget` (`float`): `0.5`
+  - Forget after (seconds) (outside) `forget` (`float`): `0.5`
 
 <span id="node-worldfieldcomposite"></span>
 #### Composite Field
@@ -4196,7 +4196,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
   - Offset `offset` (`vector3`): `[0, 0, 0]`
   - Shape `coreShape` (`WorldFieldShape`): Point (0) — Options: Point / Box / Capsule
   - Half size `extent` (`vector3`): `[0.5, 0.5, 0.5]`
-  - Shell (m) `shell` (`float`): `0`
+  - Shell (m) (0 = the whole reach) `shell` (`float`): `0`
   - Growth (m/s) `growth` (`float`): `0`
   - Delay (seconds) `delay` (`float`): `0`
   - Push `forceMode` (`WorldFieldPush`): Pull in (0) — Options: Pull in / Wind / Swirl
@@ -4204,7 +4204,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
   - Time `timeShape` (`WorldFieldTime`): Always (0) — Options: Always / Burst / Fade
   - Duration (seconds) `duration` (`float`): `1`
   - Also push engine physics `physics` (`bool`): `false`
-  - Linger (seconds) `linger` (`float`): `0`
+  - Linger (seconds) (in the air after it passes; 0 off) `linger` (`float`): `0`
 
 <span id="node-worldfieldscenedepth"></span>
 #### Scene Depth
@@ -4273,7 +4273,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
   - Offset `offset` (`vector3`): `[0, 0, 0]`
   - Half size `extent` (`vector3`): `[4, 4, 4]`
   - Cell size (m) `cell` (`float`): `0.5`
-  - Decay (seconds; 0 keeps) `decay` (`float`): `1`
+  - Decay (seconds) (0 keeps) `decay` (`float`): `1`
   - Diffusion (0–1) `diffusion` (`float`): `0.1`
   - Strength `strength` (`float`): `1`
   - Play Baked `playBaked` (`bool`): `false`
@@ -6042,7 +6042,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 - **Outputs:** Implicit definition port: `Topology`
 - **Usable in:** Topology
 - **Settings and defaults:**
-  - Break longer than `maxSegment` (`float`): `0`
+  - Break longer than (0 never) `maxSegment` (`float`): `0`
   - Width at the tail `tailWidth` (`float`): `1`
   - Opacity at the tail `tailAlpha` (`float`): `1`
 
@@ -6222,7 +6222,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Points per trail `points` (`int`): `32`
   - Length (seconds) `maxAge` (`float`): `0.5`
-  - Length (distance, 0 off) `maxLength` (`float`): `0`
+  - Length (distance) (0 off) `maxLength` (`float`): `0`
   - Width at the tail `tailWidth` (`float`): `0`
   - Opacity at the tail `tailAlpha` (`float`): `0`
   - Point spacing `minDistance` (`float`): `0`

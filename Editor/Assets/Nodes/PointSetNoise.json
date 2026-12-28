@@ -13,11 +13,11 @@
   "places": { "pointAttributes": "usable" },
   "inputPorts": [],
   "outputPorts": [
-    { "id": "value", "name": "Value (0 to 1)", "displayNameKey": "PointSet.Noise.Value", "portType": "Float" }
+    { "id": "value", "name": "Value", "hint": "0 to 1", "displayNameKey": "PointSet.Noise.Value", "portType": "Float" }
   ],
   "parameters": [
     { "id": "frequency", "name": "Frequency (per metre)", "displayNameKey": "PointSet.Noise.Frequency", "type": "float", "defaultValue": 1 },
-    { "id": "octaves", "name": "Octaves (1 to 8)", "displayNameKey": "PointSet.Noise.Octaves", "type": "int", "defaultValue": 3 },
+    { "id": "octaves", "name": "Octaves", "hint": "1 to 8", "displayNameKey": "PointSet.Noise.Octaves", "type": "int", "defaultValue": 3 },
     { "id": "seed", "name": "Seed", "displayNameKey": "PointSet.Noise.Seed", "type": "int", "defaultValue": 0 }
   ]
 }

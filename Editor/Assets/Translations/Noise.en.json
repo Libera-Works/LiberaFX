@@ -9,8 +9,11 @@
   "Noise.Help.Turbulence": "Like Fbm but adds the absolute value of each layer, 0 to 1: billowy, always positive. The same as the GPU turbulence.",
   "Noise.Help.CurlNoise": "A swirling, divergence-free 3D vector field (it never piles particles up): the curl of three Fbm potentials. Its typical length is about 0.5 and a component rarely goes past 1.2, whatever Octaves and Gain are, so multiply it by the speed you want. The same as the GPU curlnoise. The Noise Force module wraps it with strength, frequency and flow.",
   "Noise.Position": "Position",
-  "Noise.Seed": "Seed (whole number)",
-  "Noise.Octaves": "Octaves (1-8)",
-  "Noise.Gain": "Gain (0-1)",
+  "Noise.Seed": "Seed",
+  "Noise.Seed.Hint": "whole number",
+  "Noise.Octaves": "Octaves",
+  "Noise.Octaves.Hint": "1-8",
+  "Noise.Gain": "Gain",
+  "Noise.Gain.Hint": "0-1",
   "Noise.Value": "Value"
 }

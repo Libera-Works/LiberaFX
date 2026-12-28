@@ -16,6 +16,6 @@
     { "id": "point", "name": "Point", "displayNameKey": "Topology.Custom.Point", "portType": "Float" }
   ],
   "parameters": [
-    { "id": "offset", "name": "Offset (-1 the previous point)", "displayNameKey": "Topology.Custom.Offset", "type": "int", "defaultValue": -1 }
+    { "id": "offset", "name": "Offset", "hint": "-1 the previous point", "displayNameKey": "Topology.Custom.Offset", "type": "int", "defaultValue": -1 }
   ]
 }

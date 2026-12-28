@@ -5,7 +5,7 @@
   "group": "Quaternion", "groupNameKey": "QuaternionRandom.Group.Quaternion", "portType": "FloatX4", "portCategory": "Parameter",
   "places": { "default": "usable", "gpuRender": "usable" },
   "runtime": { "kind": "custom", "abiVersion": 1, "execution": "parameter" },
-  "inputPorts": [{ "id": "a", "name": "A (applied second)" }, { "id": "b", "name": "B (applied first)" }],
+  "inputPorts": [{ "id": "a", "name": "A", "hint": "applied second" }, { "id": "b", "name": "B", "hint": "applied first" }],
   "outputPorts": [{ "id": "value", "name": "Quaternion XYZW" }],
-  "parameters": [{ "id": "a", "name": "A (applied second)", "displayNameKey": "QuaternionRandom.AppliedSecond", "type": "vector4", "defaultValue": [0, 0, 0, 1] }, { "id": "b", "name": "B (applied first)", "displayNameKey": "QuaternionRandom.AppliedFirst", "type": "vector4", "defaultValue": [0, 0, 0, 1] }]
+  "parameters": [{ "id": "a", "name": "A", "hint": "applied second", "displayNameKey": "QuaternionRandom.AppliedSecond", "type": "vector4", "defaultValue": [0, 0, 0, 1] }, { "id": "b", "name": "B", "hint": "applied first", "displayNameKey": "QuaternionRandom.AppliedFirst", "type": "vector4", "defaultValue": [0, 0, 0, 1] }]
 }

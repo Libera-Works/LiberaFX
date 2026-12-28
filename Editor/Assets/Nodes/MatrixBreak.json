@@ -13,6 +13,6 @@
     { "id": "row3", "name": "Row 3", "portType": "FloatX4" }
   ],
   "parameters": [
-    { "id": "type", "name": "Matrix type (when unconnected)", "displayNameKey": "Matrix.Parameter.BreakType", "type": "enum:b0af61d2-29f6-4cc9-a71e-000000000204", "defaultValue": 1 }
+    { "id": "type", "name": "Matrix type", "hint": "when unconnected", "displayNameKey": "Matrix.Parameter.BreakType", "type": "enum:b0af61d2-29f6-4cc9-a71e-000000000204", "defaultValue": 1 }
   ]
 }
