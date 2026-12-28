@@ -18,7 +18,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_si
     LiberaSpawnableHostHandle host, uint32_t limit);
 /* #263: the limit in use (what an engine shows next to LIBERA_STATISTICS_SIGNAL_VALUE_REJECTS). */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_signal_values_per_frame(
-    LiberaSpawnableHostHandle host, uint32_t* limit);
+    LiberaSpawnableHostHandle host, uint32_t* outLimit);
 
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaSpawnableSignalInputBinding {
     uint8_t containerId[16];
@@ -69,7 +69,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_game_io_fire_signal_v
     uint32_t instructionBudget);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_game_io_publish_properties(LiberaInstance instance);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_game_io_next_event(
-    LiberaInstance instance, LiberaGameIoEvent* outEvent, uint32_t* hasEvent);
+    LiberaInstance instance, LiberaGameIoEvent* outEvent, uint32_t* outHasEvent);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fire_game_signal(
     LiberaSpawnableHostHandle host, const char* name);
 /* #196: fires a valued Input Signal. kind is a spatial kind (0 position .. 5 transform, 7 rotation, 8 length, as
@@ -122,14 +122,14 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fire_i
     LiberaGeneratorInstance instance, const char* name, uint32_t kind, const double* values, uint32_t width);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_copy_instance_game_io_port_name(
     LiberaSpawnableHostHandle host, const uint8_t containerId[16], uint32_t index,
-    uint8_t* destination, uint64_t capacity, uint64_t* outByteCount);
+    uint8_t destination[], uint64_t capacity, uint64_t* outByteCount);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_game_spatial_property(
     LiberaSpawnableHostHandle host, const char* name, uint32_t kind, const double* values, uint32_t width);
 /* What waits in host for the game: 1 next_event has something, 2 next_game_io_event has something (or closes a step), 4 global
    Output Signals wait for hand_over. 0: none of these calls would do anything, so an engine can leave the effect alone. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_deliveries(LiberaSpawnableHostHandle host, uint32_t* outMarks);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_next_game_io_event(
-    LiberaSpawnableHostHandle host, LiberaGameIoEvent* outEvent, uint32_t* hasEvent);
+    LiberaSpawnableHostHandle host, LiberaGameIoEvent* outEvent, uint32_t* outHasEvent);
 /* An Output Property as it was at the end of the step in which the event's Output Signal was sent: get_game_property
    answers for the last step of an advance, which may be a later one. For an Instance Output Signal: an Instance Output
    Property of that instance. For a Signal that came out of a Spawnable Group: what the group gives is of the instance that
@@ -144,19 +144,19 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_game_i
    instances, each once, separated by '\n' (UTF-8, no trailing NUL). Global Output Signals are not among them. Query and
    short buffers as below. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_copy_output_signal_names(
-    LiberaSpawnableHostHandle host, uint8_t* destination, uint64_t capacity, uint64_t* outByteCount);
+    LiberaSpawnableHostHandle host, uint8_t destination[], uint64_t capacity, uint64_t* outByteCount);
 /* The warning of a run without a graphics device, where every value that comes back from the GPU stays "nothing" (World
    Field, Fluid Field, Particle Field, Scene Depth): it names these values and the Output Signals and Properties that may
    carry them (UTF-8, no trailing NUL). No bytes: this effect's CPU side reads none. Reads the package: ask once per
    effect. Query and short buffers as below. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_copy_no_graphics_warning(
-    LiberaSpawnableHostHandle host, uint8_t* destination, uint64_t capacity, uint64_t* outByteCount);
+    LiberaSpawnableHostHandle host, uint8_t destination[], uint64_t capacity, uint64_t* outByteCount);
 /* Copies a root Game I/O port name as strict UTF-8 without a trailing NUL.
    Query with destination=NULL/capacity=0; short buffers are left unchanged and
    return INSUFFICIENT_WORK with the required byte count. Invalid indices return
    INVALID_ARGUMENT. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_copy_game_io_port_name(
-    LiberaSpawnableHostHandle host, uint32_t index, uint8_t* destination,
+    LiberaSpawnableHostHandle host, uint32_t index, uint8_t destination[],
     uint64_t capacity, uint64_t* outByteCount);
 
 typedef struct LiberaFrameInputs* LiberaFrameInputsHandle;
@@ -216,20 +216,20 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_advance(
 /* The camera views host's package reads, as UTF-8 names separated by '\n' ("Game" first when read); empty when
    none. Copy rules as elsewhere: destination NULL / capacity 0 queries the size. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_camera_views(
-    LiberaSpawnableHostHandle host, uint8_t* destination, uint64_t capacity, uint64_t* outByteCount);
-/* *needed = 1 when the Game view's camera changes something in host's package: it reads the camera, or its cuts through an
+    LiberaSpawnableHostHandle host, uint8_t destination[], uint64_t capacity, uint64_t* outByteCount);
+/* *outNeeded = 1 when the Game view's camera changes something in host's package: it reads the camera, or its cuts through an
    owner discontinuity. 0: libera_frame_inputs_set_camera need not be called for it. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_needs_game_camera(
-    LiberaSpawnableHostHandle host, uint32_t* needed);
-/* What this frame decided: *cut for view, and whether a discontinuity (and which kind) was published. */
+    LiberaSpawnableHostHandle host, uint32_t* outNeeded);
+/* What this frame decided: *outCut for view, and whether a discontinuity (and which kind) was published. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_state(LiberaFrameInputsHandle inputs,
-    const uint8_t* view, uint64_t viewLength, uint32_t* cut, uint32_t* discontinuity, int32_t* discontinuityKind);
+    const uint8_t* view, uint64_t viewLength, uint32_t* outCut, uint32_t* outDiscontinuity, int32_t* outDiscontinuityKind);
 
 /* The GPU emission window of one scope (scope kind / container / instance as elsewhere in the C ABI) for the step
-   (stepStart, now]: *open = 0 once the step starts at or after the scope's emission end; *seconds of births. */
+   (stepStart, now]: *outOpen = 0 once the step starts at or after the scope's emission end; *outSeconds of births. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_emission_window(
     LiberaSpawnableHostHandle host, uint32_t scopeKind, const uint8_t containerId[16], uint64_t instanceId,
-    double stepStart, double scopeStart, double now, uint32_t* open, double* seconds);
+    double stepStart, double scopeStart, double now, uint32_t* outOpen, double* outSeconds);
 
 typedef struct LiberaTagContainer {
     const char* const* tags; /* may be NULL when count is 0 */
@@ -322,7 +322,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_apply_
     LiberaSpawnableHostHandle host, uint32_t operation, const char* signal, uint32_t* outOutcome);
 /* Writes up to capacity handles; outCount = every match. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_find_by_game_tags(
-    LiberaEffectWorldHandle world, const LiberaTagQuery* query, LiberaSpawnableHostHandle* outHosts, uint32_t capacity,
+    LiberaEffectWorldHandle world, const LiberaTagQuery* query, LiberaSpawnableHostHandle outHosts[], uint32_t capacity,
     uint32_t* outCount);
 /* operation: LIBERA_GAME_TAG_*; signal: the Stop's Signal name (ignored otherwise). */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_apply_game_tags(

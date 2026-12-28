@@ -40,7 +40,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_graph_create(
     const uint8_t* bytes, uint64_t size, LiberaRenderGraphHandle* out);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_graph_destroy(LiberaRenderGraphHandle graph);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_graph_info(
-    LiberaRenderGraphHandle graph, uint32_t* stride, uint32_t* outputCount, uint32_t* customSlotCount);
+    LiberaRenderGraphHandle graph, uint32_t* outStride, uint32_t* outOutputCount, uint32_t* outCustomSlotCount);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_graph_output(
     LiberaRenderGraphHandle graph, uint32_t index, LiberaRenderGraphOutput* out);
 /* The drawing view in effect space: cameraToWorld is row-major with columns Right, Up, Forward and Position;
@@ -68,7 +68,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_graph_set_time
    NULL when 0); out holds count * stride doubles. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_graph_evaluate(
     LiberaRenderGraphHandle graph, const LiberaRenderParticle* particles, uint64_t count,
-    const double* custom, uint64_t customStride, double* out);
+    const double* custom, uint64_t customStride, double out[]);
 /* #168 the draw order of count evaluated particles (liberafx/engine/Particles/LbParticleSort.h): mode 0 none, 1 view depth, 2 distance,
    3 oldest first, 4 youngest first; #226 method 0 exact, 1 cells (resolution = cells per axis 2..8), 2 buckets
    (resolution 16..512), the approximate methods for view depth and distance only. outputs are the
@@ -77,8 +77,8 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_graph_evaluate
    libera_particle_sort_work_words uint32 (NULL when 0); order receives the particle indices in draw order. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_particle_sort(uint32_t mode, uint32_t method,
     uint32_t resolution, const double cameraToWorld[16], const double* outputs, uint64_t stride,
-    uint64_t positionOffset, const LiberaRenderParticle* particles, uint64_t count, float* keys, uint32_t* work,
-    uint32_t* order);
+    uint64_t positionOffset, const LiberaRenderParticle* particles, uint64_t count, float keys[], uint32_t work[],
+    uint32_t order[]);
 /* #226 uint32 words of work scratch libera_particle_sort needs (0 for exact or invalid settings). */
 LIBERA_INTEROP_API uint64_t LIBERA_INTEROP_CALL libera_particle_sort_work_words(uint32_t mode, uint32_t method,
     uint32_t resolution, uint64_t count);
@@ -93,11 +93,11 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_particle_sort_pla
    be NULL when customStride is 0). Root scope uses a zero container and instanceId=0. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_scoped_cpu_particle_read_render(
     LiberaSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instanceId,
-    const uint8_t systemId[16], uint32_t first, LiberaRenderParticle* particles,
-    uint32_t capacity, uint32_t* written, double* custom, uint32_t customStride);
+    const uint8_t systemId[16], uint32_t first, LiberaRenderParticle particles[],
+    uint32_t capacity, uint32_t* outWritten, double custom[], uint32_t customStride);
 /* The Render Graph as LFRG bytes (libera_render_graph_create takes them); 0 bytes when the draw has none. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_render_graph(
-    LiberaRenderDescriptionHandle description, uint32_t draw, uint8_t* destination, uint64_t capacity,
+    LiberaRenderDescriptionHandle description, uint32_t draw, uint8_t destination[], uint64_t capacity,
     uint64_t* outByteCount);
 
 #pragma pack(pop)

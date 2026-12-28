@@ -62,7 +62,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaPlayerState {
     LiberaSpawnableHostHandle host; /* that plays, or has finished and keeps its last values; 0: none */
     double effectTime;              /* stays after an end and an error; 0 after a stop */
     double realTime;
-    int32_t lastResult;             /* of the last error; OK when the last play began without one */
+    LiberaResult lastResult;            /* of the last error; OK when the last play began without one */
     uint32_t reserved;
     uint64_t reserved2;
 } LiberaPlayerState;
@@ -88,7 +88,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaStageItem {
     uint64_t user;
     LiberaSpawnableHostHandle host;
     double time, delta; /* real seconds of the play after this frame, and of the frame */
-    int32_t result;     /* after advance. Not OK: the play has failed, except BUSY and NOT_READY: it goes on in the next frame */
+    LiberaResult result; /* after advance. Not OK: the play has failed, except BUSY and NOT_READY: it goes on in the next frame */
     uint32_t play;
 } LiberaStageItem;
 /* A Spawnable instance that began or ended. slot: a small number for your array of what you draw; it is used again later. */
@@ -112,7 +112,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaPlayerEvent {
     uint32_t play;             /* the play that the event belongs to */
     uint32_t state, reason;    /* STATE: LIBERA_STATE_*, LIBERA_GONE_*. FINISHED: reason */
     uint32_t playsAgain;       /* FINISHED: a handler has started it again, so do not hide or destroy the object */
-    int32_t result;            /* ERROR */
+    LiberaResult result;       /* ERROR */
     uint32_t reserved;
     LiberaSpawnableHostHandle host;     /* SIGNAL, PROPERTY: who sent it, for the names of its ports; see below */
     LiberaGameIoEvent gameIo;           /* SIGNAL, PROPERTY. Only the member of the kind is written */
@@ -141,14 +141,14 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_player_set_heard(Libe
 /* Start: what plays goes on, and a pause ends. needsHost 1: a new play has begun and is Loading. Make its host, set what it needs
    before its first step, and call libera_player_begin; or call libera_player_fail; or come back later, when a library is there.
    Restart: libera_player_stop, then this. */
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_player_play(LiberaPlayerHandle player, uint32_t* needsHost);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_player_play(LiberaPlayerHandle player, uint32_t* outNeedsHost);
 /* Gives the player its host, for good, also when the call fails: do not release it. The effect takes its first step here, without
    time; what it sends comes with the next frame. While another effect plays, this one takes its place as a new play.
    INVALID_HANDLE: no such player or host; the host stays yours. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_player_begin(LiberaPlayerHandle player, LiberaSpawnableHostHandle host);
 /* What only the engine finds wrong, also while it plays. The error and the end come with the frame. Returns why. message: UTF-8,
    or NULL for the name of the result. INVALID_ARGUMENT: nothing plays. */
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_player_fail(LiberaPlayerHandle player, int32_t why, const char* message);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_player_fail(LiberaPlayerHandle player, LiberaResult why, const char* message);
 /* signalName NULL or empty, or a Signal that nothing in the effect hears: over at once, and its waiting Signals are dropped. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_player_stop(LiberaPlayerHandle player, const char* signalName);
 /* As libera_spawnable_host_finish. */
@@ -200,7 +200,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_stage_scopes(
    GLOBAL_SIGNAL; plays that ended in this frame or in a handler, and single instances that are gone. What a handler of ERROR, Gone
    or FINISHED ends comes in the next frame. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_stage_next_event(
-    LiberaStageHandle stage, LiberaPlayerEvent* outEvent, uint32_t* hasEvent);
+    LiberaStageHandle stage, LiberaPlayerEvent* outEvent, uint32_t* outHasEvent);
 /* Of the SIGNAL or GLOBAL_SIGNAL that next_event gave last: an Output Property as it was then; as
    libera_spawnable_host_game_io_event_property. The second takes the number of the name (libera_name_id). */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_stage_event_property(

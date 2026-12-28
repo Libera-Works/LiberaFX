@@ -36,33 +36,35 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_asset_override_count(
    LIBERA_NODE_NOT_FOUND when there is none or the bytes carry no asset identity; LIBERA_INVALID_BINARY when the
    bytes are not a package. Fast while no override exists. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_asset_override_copy_for_package(const uint8_t* package,
-    uint64_t packageByteCount, uint8_t* destination, uint64_t capacity, uint64_t* outByteCount);
+    uint64_t packageByteCount, uint8_t destination[], uint64_t capacity, uint64_t* outByteCount);
 /* The same by asset identity (16 bytes, e.g. LiberaPackageInfo.assetId). */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_asset_override_copy(const uint8_t* assetId,
-    uint8_t* destination, uint64_t capacity, uint64_t* outByteCount);
+    uint8_t destination[], uint64_t capacity, uint64_t* outByteCount);
+/* Nonzero when the game has this engine asset; kind and path as LiberaLiveGameEngine.hasAsset. */
+typedef uint32_t(LIBERA_INTEROP_CALL* LiberaHasAsset)(void* user, uint32_t kind, const uint8_t* path, uint64_t pathLength);
 /* Registers an override directly (the endpoint does this for editor transfers): the package checks of
    liberafx/engine/Host/LbAssetOverrides.h, with hasAsset (may be NULL) asked for each engine asset it references.
    engine: the game's engine id. On failure the reason is copied to error (same copy rule; 512 bytes suffice) and
    nothing changes. LIBERA_NODE_NOT_FOUND: a referenced engine asset is missing; LIBERA_QUEUE_REJECTED: limits. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_asset_override_register(const uint8_t* package,
     uint64_t byteCount, const uint8_t* engine, uint64_t engineLength, const uint8_t* label, uint64_t labelLength,
-    uint32_t(LIBERA_INTEROP_CALL* hasAsset)(void* user, uint32_t kind, const uint8_t* path, uint64_t pathLength),
-    void* user, uint8_t* outAssetId, uint8_t* error, uint64_t errorCapacity, uint64_t* outErrorBytes);
+    LiberaHasAsset hasAsset,
+    void* user, uint8_t outAssetId[16], uint8_t error[], uint64_t errorCapacity, uint64_t* outErrorBytes);
 /* LIBERA_NODE_NOT_FOUND when the asset has no override. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_asset_override_revoke(const uint8_t* assetId);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_asset_override_revoke_all(uint32_t* outRemoved);
 /* The overrides by index (0 .. count-1 of a snapshot taken by index 0), and each one's label. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_asset_override_info(uint32_t index,
-    LiberaAssetOverrideInfo* out, uint8_t* label, uint64_t labelCapacity, uint64_t* outLabelBytes);
+    LiberaAssetOverrideInfo* out, uint8_t label[], uint64_t labelCapacity, uint64_t* outLabelBytes);
 
 /* A copy of a package carrying assetId (16 bytes; all zero removes it), for tools and tests that stamp packages. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_package_with_asset_id(const uint8_t* package,
-    uint64_t byteCount, const uint8_t* assetId, uint8_t* destination, uint64_t capacity, uint64_t* outByteCount);
+    uint64_t byteCount, const uint8_t* assetId, uint8_t destination[], uint64_t capacity, uint64_t* outByteCount);
 /* The engine assets a package references: count, then each kind and path (copy rule) by index. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_package_engine_asset_count(const uint8_t* package,
     uint64_t byteCount, uint32_t* outCount);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_package_engine_asset(const uint8_t* package,
-    uint64_t byteCount, uint32_t index, uint32_t* outKind, uint8_t* path, uint64_t capacity, uint64_t* outByteCount);
+    uint64_t byteCount, uint32_t index, uint32_t* outKind, uint8_t path[], uint64_t capacity, uint64_t* outByteCount);
 
 typedef uint64_t LiberaRuntimeProfileHandle;
 
@@ -88,18 +90,18 @@ enum {
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_runtime_profile_parse(
     const char* text, uint32_t length, LiberaRuntimeProfileHandle* outProfile, char* error, uint32_t errorCapacity);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_runtime_profile_release(LiberaRuntimeProfileHandle profile);
-/* The limit for a tier (0 Low … 4 Cinematic): *found = 0 when the profile leaves it at the built-in default. */
+/* The limit for a tier (0 Low … 4 Cinematic): *outFound = 0 when the profile leaves it at the built-in default. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_runtime_profile_limit(
-    LiberaRuntimeProfileHandle profile, uint32_t limit, uint8_t tier, uint64_t* value, uint8_t* found);
-/* *found = 0 when the profile names no default tier. */
+    LiberaRuntimeProfileHandle profile, uint32_t limit, uint8_t tier, uint64_t* outValue, uint8_t* outFound);
+/* *outFound = 0 when the profile names no default tier. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_runtime_profile_default_tier(
-    LiberaRuntimeProfileHandle profile, uint8_t* tier, uint8_t* found);
-/* The profile name, NUL-terminated; *bytes = length without the NUL (the needed capacity is bytes + 1). */
+    LiberaRuntimeProfileHandle profile, uint8_t* outTier, uint8_t* outFound);
+/* The profile name, NUL-terminated; *outBytes = length without the NUL (the needed capacity is bytes + 1). */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_runtime_profile_name(
-    LiberaRuntimeProfileHandle profile, char* buffer, uint32_t capacity, uint32_t* bytes);
-/* Warnings (unknown sections or keys), one per line, NUL-terminated; *bytes as for the name. */
+    LiberaRuntimeProfileHandle profile, char* buffer, uint32_t capacity, uint32_t* outBytes);
+/* Warnings (unknown sections or keys), one per line, NUL-terminated; *outBytes as for the name. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_runtime_profile_warnings(
-    LiberaRuntimeProfileHandle profile, char* buffer, uint32_t capacity, uint32_t* bytes);
+    LiberaRuntimeProfileHandle profile, char* buffer, uint32_t capacity, uint32_t* outBytes);
 
 /* #139: package metadata for C ABI hosts, read by the Core loader (no second header parser in the engine).
    structSize is the first field: set it to sizeof(LiberaPackageInfo) before the call. Core fills only the fields that
@@ -171,12 +173,12 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaPackageDependency {
 /* Reads an LFXP package's metadata. LIBERA_INVALID_BINARY / LIBERA_UNSUPPORTED_BINARY when the package does not load;
    LIBERA_INVALID_ARGUMENT for null pointers or a structSize smaller than the first field. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_package_read_info(
-    const uint8_t* bytes, uint64_t byteCount, LiberaPackageInfo* info);
+    const uint8_t* bytes, uint64_t byteCount, LiberaPackageInfo* outInfo);
 
 /* #416 (docs/design/game-seed.md): where the seed of a play comes from when the placed effect sets none. Read from the
-   package's first 24 bytes, so an engine asks at the Play call. *takesShared: the play takes exactly one seed from the
+   package's first 24 bytes, so an engine asks at the Play call. *outTakesShared: the play takes exactly one seed from the
    game's shared source (libera_random_play_seed); 0: it takes none.
-   *takesTrulyRandom: the same for the truly random source; that number goes to libera_spawnable_host_set_truly_random_seed, and
+   *outTakesTrulyRandom: the same for the truly random source; that number goes to libera_spawnable_host_set_truly_random_seed, and
    with LIBERA_SEED_TRULY_RANDOM to set_seed as well. LIBERA_INVALID_BINARY when it is no package. */
 enum {
     LIBERA_SEED_FIXED = 0,       /* the effect's own number: do not set a seed */
@@ -184,12 +186,12 @@ enum {
     LIBERA_SEED_TRULY_RANDOM = 2 /* a seed that no other start of the game gives again */
 };
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_package_seed_source(
-    const uint8_t* bytes, uint64_t byteCount, uint32_t* source, uint8_t* takesShared, uint8_t* takesTrulyRandom);
+    const uint8_t* bytes, uint64_t byteCount, uint32_t* outSource, uint8_t* outTakesShared, uint8_t* outTakesTrulyRandom);
 
 /* #203: entry index (0 .. dependencyCount-1) of the package's dependency table. LIBERA_INVALID_ARGUMENT for null
    pointers, a structSize smaller than the first field or an index past the table. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_package_read_dependency(
-    const uint8_t* bytes, uint64_t byteCount, uint32_t index, LiberaPackageDependency* dependency);
+    const uint8_t* bytes, uint64_t byteCount, uint32_t index, LiberaPackageDependency* outDependency);
 
 /* #424: root Game I/O port index (0 .. gameIoPortCount-1) of a package, read without a host: what an engine's editor shows of
    an effect that does not play. structSize first, as above. */
@@ -213,7 +215,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaPackageGameIoPort {
     char name[132]; /* UTF-8, NUL-terminated, at most 128 bytes */
 } LiberaPackageGameIoPort;
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_package_read_game_io_port(
-    const uint8_t* bytes, uint64_t byteCount, uint32_t index, LiberaPackageGameIoPort* port);
+    const uint8_t* bytes, uint64_t byteCount, uint32_t index, LiberaPackageGameIoPort* outPort);
 
 /* #391 (docs/design/target-renderers.md, section 6): what a package needs of an engine's renderer, for the check at an import. renderer:
    its id as libera_spawnable_host_set_renderer takes it; what is off at the Feature Level the package gives it does not count. NULL or empty:
@@ -227,7 +229,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_package_read_game_io_
 #define LIBERA_PACKAGE_NEEDS_RENDER_TARGETS 64u
 #define LIBERA_PACKAGE_NEEDS_SCENE_DEPTH 128u /* particles that collide with what the camera sees */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_package_read_needs(
-    const uint8_t* bytes, uint64_t byteCount, const char* renderer, uint32_t* needs);
+    const uint8_t* bytes, uint64_t byteCount, const char* renderer, uint32_t* outNeeds);
 
 /* #215/#244 (docs/design/shared-libraries.md §5.3): a soft Point Set library file (.lfxpts): one Point Set Output of a
    library. structSize first, as above. */
@@ -261,7 +263,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaLibrarySlot {
 
 /* LIBERA_INVALID_ARGUMENT for null pointers, a structSize smaller than the first field or an index past the slots. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_package_read_library_slot(
-    const uint8_t* bytes, uint64_t byteCount, uint32_t index, LiberaLibrarySlot* slot);
+    const uint8_t* bytes, uint64_t byteCount, uint32_t index, LiberaLibrarySlot* outSlot);
 
 /* Why a library file does not fit a slot. OTHER_ATTRIBUTES: the file lacks an attribute column the effect reads, or
    gives it another type (extra columns are fine). */
@@ -280,13 +282,13 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaLibraryColumn {
 } LiberaLibraryColumn;
 
 /* #244: writes the package with slot `index` bound to the library file into out (exactly byteCount bytes; out may not
-   overlap bytes): the package then names the file's content key, so it plays once that file is registered. fit (may be
-   null) receives LIBERA_LIBRARY_*, and column (may be null; structSize first) the slot's column for
+   overlap bytes): the package then names the file's content key, so it plays once that file is registered. outFit (may be
+   null) receives LIBERA_LIBRARY_*, and outColumn (may be null; structSize first) the slot's column for
    LIBERA_LIBRARY_OTHER_ATTRIBUTES; LIBERA_INVALID_ARGUMENT when the file does not fit, an index past the slots or a
    capacity below byteCount. Binding is not searching: the engine passes the file the user (or a .lfxbundle) chose. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_package_bind_library(
     const uint8_t* bytes, uint64_t byteCount, uint32_t index, const uint8_t* library, uint64_t libraryByteCount,
-    uint8_t* out, uint64_t outCapacity, uint32_t* fit, LiberaLibraryColumn* column);
+    uint8_t out[], uint64_t outCapacity, uint32_t* outFit, LiberaLibraryColumn* outColumn);
 
 /* #244 (docs/design/shared-libraries.md §5.4): one file of a .lfxbundle: the effect (kind 1, entry 0) or a soft library
    (kind 2) for the effect's slot. offset/byteCount locate the file's bytes inside the bundle. */
@@ -303,18 +305,18 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaBundleEntry {
 
 /* entryCount receives the bundle's file count. LIBERA_INVALID_BINARY when it is not a valid .lfxbundle. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_bundle_read_info(
-    const uint8_t* bytes, uint64_t byteCount, uint32_t* entryCount);
+    const uint8_t* bytes, uint64_t byteCount, uint32_t* outEntryCount);
 /* Entry index (0 .. entryCount-1). LIBERA_INVALID_ARGUMENT for an index past the entries. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_bundle_read_entry(
-    const uint8_t* bytes, uint64_t byteCount, uint32_t index, LiberaBundleEntry* entry);
+    const uint8_t* bytes, uint64_t byteCount, uint32_t index, LiberaBundleEntry* outEntry);
 
 /* Reads a library file's header. LIBERA_INVALID_BINARY when it is not a valid library file. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_library_read_info(
-    const uint8_t* bytes, uint64_t byteCount, LiberaLibraryInfo* info);
+    const uint8_t* bytes, uint64_t byteCount, LiberaLibraryInfo* outInfo);
 /* Registers a library file's content with the process (counted: unregister once per register). key (16 bytes, may be
    null) receives its content key. Instances whose packages name it can start from then on. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_library_register(
-    const uint8_t* bytes, uint64_t byteCount, uint8_t* key);
+    const uint8_t* bytes, uint64_t byteCount, uint8_t key[16]);
 /* Undoes one registration. Running instances keep the content they built from; new instances need it again.
    LIBERA_INVALID_ARGUMENT when the key is not registered. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_library_unregister(const uint8_t* key);

@@ -30,7 +30,7 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuConstraints {
 } LiberaGpuConstraints;
 /* constraint: 0 .. constraintCount - 1 of LiberaGpuProgramInfo. LIBERA_INVALID_ARGUMENT outside it. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_constraints(
-    LiberaGpuPayloadHandle payload, uint32_t program, uint32_t constraint, LiberaGpuConstraints* constraints);
+    LiberaGpuPayloadHandle payload, uint32_t program, uint32_t constraint, LiberaGpuConstraints* outConstraints);
 
 #pragma pack(pop)
 

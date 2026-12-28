@@ -93,11 +93,11 @@ LIBERA_INTEROP_API void LIBERA_INTEROP_CALL libera_draw_batches_destroy(LiberaDr
 /* needed: memberCount bytes, 1 for each draw that agrees with another in everything but the material. Only their material has to be
    filled in, so an engine that reads material values slowly calls this first. outCount may be NULL. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_draw_batches_need_material(LiberaDrawBatchesHandle batches,
-    const LiberaDrawBatchInput* input, uint8_t* needed, uint32_t* outCount);
+    const LiberaDrawBatchInput* input, uint8_t needed[], uint32_t* outCount);
 /* The batches of this frame. A batch without draws is hidden and waits about 120 calls for its next use, while its owner draws; a
    call without members gives up every batch. INVALID_ARGUMENT, and nothing has happened: more than MAXIMUM_MEMBERS, or an unknown flag. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_draw_batches_group(LiberaDrawBatchesHandle batches,
-    const LiberaDrawBatchInput* input, LiberaDrawBatchOutput* output);
+    const LiberaDrawBatchInput* input, LiberaDrawBatchOutput* outOutput);
 /* The engine could not build this batch and has destroyed what it had: its draws get a new one in the next call. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_draw_batches_failed(LiberaDrawBatchesHandle batches, uint64_t id);
 /* Forgets every batch; the engine destroys its objects. */

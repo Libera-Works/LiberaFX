@@ -158,7 +158,7 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkInstances {
 } LiberaGpuWorkInstances;
 
 /* The material parameters of every instance of a draw. They come after all instances. */
-typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkParameters {
+typedef struct LiberaGpuWorkParameters {
     uint32_t structSize;
     uint32_t owner;                    /* as in LiberaGpuWorkInstances */
     uint32_t sort, outputs;            /* as in LiberaGpuWorkInstances */
@@ -299,7 +299,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkStepMember {
 } LiberaGpuWorkStepMember;
 
 /* A step of systems of one program that live in one pool, in one dispatch for each kernel (#274, #278). */
-typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkStepBatch {
+typedef struct LiberaGpuWorkStepBatch {
     uint32_t structSize;
     uint32_t owner;
     LiberaGpuWorkStepBuffers buffers;
@@ -315,7 +315,7 @@ enum { LIBERA_GPU_WORK_TOPOLOGY_ALL = 0, LIBERA_GPU_WORK_TOPOLOGY_STEP = 1, LIBE
 
 /* The strips between particles (#82, #409): the settings of LiberaGpuTopologyInfo with the values of this step, and the buffers of
    LiberaGpuWorkTopologySizes. */
-typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkTopology {
+typedef struct LiberaGpuWorkTopology {
     uint32_t structSize;
     uint32_t owner;
     uint32_t stage;                    /* LIBERA_GPU_WORK_TOPOLOGY_... */
@@ -389,7 +389,7 @@ enum { LIBERA_GPU_WORK_CONSTRAINT_BEGIN = 0, LIBERA_GPU_WORK_CONSTRAINT_LINKS = 
 
 /* One pass of the constraint solver (#108, #193, #469). In a step: Spawn, Begin, the Links of the first Constraint, Update, its Solve, then
    Links and Solve of each further one. The topologies of a Constraint are built before its Links. They run in the order they are given. */
-typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkConstraint {
+typedef struct LiberaGpuWorkConstraint {
     uint32_t structSize;
     uint32_t owner;
     uint32_t pass;                     /* LIBERA_GPU_WORK_CONSTRAINT_... */
@@ -517,7 +517,7 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkLightCard {
 } LiberaGpuWorkLightCard;
 
 /* The fake lights of one camera that come from GPU particles, behind those of the CPU (libera_fake_light_rows). */
-typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkLights {
+typedef struct LiberaGpuWorkLights {
     uint32_t structSize;
     uint32_t lights;                   /* external: two float4 a light, room for `room` of them */
     uint32_t counts;                   /* external: LIBERA_GPU_WORK_LIGHT_COUNT_WORDS words, which the list clears. Afterwards the arguments of two
@@ -530,7 +530,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkLights {
 
 /* Everything that the engine asks for in one call. The kinds that belong to a step of the particles come first in the list, in this order:
    point sets, installs, events clears, steps, step batches, topologies, topology renders, constraints, reduces, gathers. Zero the record first, so that parts added later stay empty. */
-typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkInputs {
+typedef struct LiberaGpuWorkInputs {
     uint32_t structSize;
     uint32_t sortCount;
     LiberaGpuWorkSort* sorts;
@@ -576,14 +576,14 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_topology_siz
 /* Before a frame of a Fluid 2D takes a read-back or keeps a grid for it. *outNeeds 0: a Flow Map stands still, and every reader has its grid; the
    frame needs no step. readers: now (LIBERA_FLUID_READ_BY_*); lost: 1: a read-back for the CPU did not arrive. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_fluid2d_needs_step(const LiberaFluid2DSettings* settings,
-    LiberaGpuWorkFluid2DState* state, uint32_t readers, uint32_t lost, uint32_t* outNeeds);
+    LiberaGpuWorkFluid2DState* inOutState, uint32_t readers, uint32_t lost, uint32_t* outNeeds);
 
 /* A maker of lists. It keeps its memory, so a frame like the one before allocates nothing. Use one handle from one thread at a time. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_create(LiberaGpuWorkHandle* outWork);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_release(LiberaGpuWorkHandle work);
 /* One list for all inputs. It is valid until the next call with this handle. After an error the list is empty. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_make(LiberaGpuWorkHandle work,
-    const LiberaGpuWorkInputs* inputs, LiberaGpuWorkList* outList);
+    const LiberaGpuWorkInputs* inputs, LiberaGpuWorkList outList[]);
 
 #pragma pack(pop)
 

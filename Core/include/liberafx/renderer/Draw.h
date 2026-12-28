@@ -33,15 +33,15 @@ typedef struct LiberaPostProcessModule {
 /* One entry for each module that this effect gives a value, as one drawing camera sees it, in host convention: cameraToWorld row-major with
    columns Right, Up, Forward and Position in host world and units; projection as for libera_render_graph_set_view but with the
    orthographic height and near in host units (the host's coordinate basis converts them).
-   *count is always set; LIBERA_INSUFFICIENT_WORK when capacity is smaller (nothing written). LIBERA_POST_PROCESS_MODULES are enough. */
+   *outCount is always set; LIBERA_INSUFFICIENT_WORK when capacity is smaller (nothing written). LIBERA_POST_PROCESS_MODULES are enough. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_post_process_modules(
     LiberaSpawnableHostHandle host, const double cameraToWorld[16], const double projection[4],
-    LiberaPostProcessModule* entries, uint32_t capacity, uint32_t* count);
+    LiberaPostProcessModule entries[], uint32_t capacity, uint32_t* outCount);
 /* Merges the entries of every effect in view. weights (null: all 1): the game's, for each module at its number - 1. Writes only the
-   modules that change something, by number, with weight 1; *mergedCount 0: nothing to draw. Room as above. */
+   modules that change something, by number, with weight 1; *outMergedCount 0: nothing to draw. Room as above. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_post_process_merge_modules(
     const LiberaPostProcessModule* entries, uint32_t count, const float* weights, uint32_t weightCount,
-    LiberaPostProcessModule* merged, uint32_t capacity, uint32_t* mergedCount);
+    LiberaPostProcessModule merged[], uint32_t capacity, uint32_t* outMergedCount);
 
 typedef struct LiberaRenderDescription* LiberaRenderDescriptionHandle;
 enum { LIBERA_DRAW_TARGET_FRAMEBUFFER = 0, LIBERA_DRAW_TARGET_RENDER_TEXTURE = 1 };
@@ -65,17 +65,17 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaRenderTargetSlot {
 } LiberaRenderTargetSlot;
 /* For the tools of an engine, when it imports or exports (docs/design/slot-list-binary.md): makes the block that a game reads from a slot
    list (UTF-8): the editor's project.lfxsettings, a RenderTargets.json, or an array of slots. An object without a list, or json null, gives
-   the default slots (Distortion). *size is always set. LIBERA_INVALID_ARGUMENT: message (may be null) names the slot and the value that is
-   wrong. LIBERA_INSUFFICIENT_WORK: capacity is smaller than *size, nothing is written. LIBERA_RENDER_TARGET_SLOT_BLOCK_BYTES are enough.
+   the default slots (Distortion). *outSize is always set. LIBERA_INVALID_ARGUMENT: message (may be null) names the slot and the value that is
+   wrong. LIBERA_INSUFFICIENT_WORK: capacity is smaller than *outSize, nothing is written. LIBERA_RENDER_TARGET_SLOT_BLOCK_BYTES are enough.
    Do not keep a block for another version of LIBERA FX: convert the list again. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_target_slots_convert(const uint8_t* json, uint64_t byteCount,
-    uint8_t* block, uint32_t capacity, uint32_t* size, char* message, uint64_t messageCapacity);
+    uint8_t block[], uint32_t capacity, uint32_t* outSize, char* message, uint64_t messageCapacity);
 /* For the game: the slots of a block, at any address; byteCount may be larger than the block. No JSON is read and no memory allocated. null
-   and 0 bytes give the default slots. Set slots[0].structSize; it is the size of every record. *count is always set.
+   and 0 bytes give the default slots. Set slots[0].structSize; it is the size of every record. *outCount is always set.
    LIBERA_INVALID_ARGUMENT: message (may be null) says why a block is refused: damaged, another version, the other byte order, or JSON.
-   LIBERA_INSUFFICIENT_WORK: capacity is smaller than *count, nothing is written. LIBERA_RENDER_TARGET_SLOTS records are enough. */
+   LIBERA_INSUFFICIENT_WORK: capacity is smaller than *outCount, nothing is written. LIBERA_RENDER_TARGET_SLOTS records are enough. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_target_slots_view(const uint8_t* block, uint64_t byteCount,
-    LiberaRenderTargetSlot* slots, uint32_t capacity, uint32_t* count, char* message, uint64_t messageCapacity);
+    LiberaRenderTargetSlot slots[], uint32_t capacity, uint32_t* outCount, char* message, uint64_t messageCapacity);
 /* The part of the view's size that a slot's texture gets, 0.0625 to 1, from what the game asks for; 0: refuse it (not above 0). */
 LIBERA_INTEROP_API float LIBERA_INTEROP_CALL libera_render_target_slot_scale(double scale);
 
@@ -167,7 +167,7 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaMaterialParameterPass {
 /* blocks: the draw's list LIBERA_DRAW_LIST_MATERIAL_PARAMETERS or the GPU renderer's, unchanged. Reads nothing else. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_material_parameter_constants(
     const LiberaMaterialParameterPass* pass, const LiberaMaterialParameterBlock* blocks, uint32_t blockCount,
-    LiberaMaterialParameterConstants* constants);
+    LiberaMaterialParameterConstants* outConstants);
 
 /* #302 one parameter of a project's renderer, constant for the draw. */
 enum { LIBERA_RENDERER_VALUE_FLOAT = 0, LIBERA_RENDERER_VALUE_INT = 1, LIBERA_RENDERER_VALUE_BOOL = 2, LIBERA_RENDERER_VALUE_STRING = 3 };
@@ -259,30 +259,30 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_render
 LIBERA_INTEROP_API void LIBERA_INTEROP_CALL libera_render_description_destroy(LiberaRenderDescriptionHandle description);
 
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_info(
-    LiberaRenderDescriptionHandle description, LiberaRenderDescriptionInfo* info);
+    LiberaRenderDescriptionHandle description, LiberaRenderDescriptionInfo* outInfo);
 /* The scope's Render View name ("Game" unless the scope names another). */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_render_view(
-    LiberaRenderDescriptionHandle description, uint8_t* destination, uint64_t capacity, uint64_t* outByteCount);
+    LiberaRenderDescriptionHandle description, uint8_t destination[], uint64_t capacity, uint64_t* outByteCount);
 
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw(
-    LiberaRenderDescriptionHandle description, uint32_t draw, LiberaDrawInfo* info);
+    LiberaRenderDescriptionHandle description, uint32_t draw, LiberaDrawInfo* outInfo);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_string(
-    LiberaRenderDescriptionHandle description, uint32_t draw, uint32_t which, uint8_t* destination, uint64_t capacity,
+    LiberaRenderDescriptionHandle description, uint32_t draw, uint32_t which, uint8_t destination[], uint64_t capacity,
     uint64_t* outByteCount);
 /* The number of entries in a LIBERA_DRAW_LIST_* list. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_list_count(
     LiberaRenderDescriptionHandle description, uint32_t draw, uint32_t list, uint32_t* outCount);
 /* LIBERA_DRAW_LIST_*INPUTS entries. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_input(
-    LiberaRenderDescriptionHandle description, uint32_t draw, uint32_t list, uint32_t index, LiberaDrawInput* input);
+    LiberaRenderDescriptionHandle description, uint32_t draw, uint32_t list, uint32_t index, LiberaDrawInput* outInput);
 /* LIBERA_DRAW_LIST_*MATERIALS / *TEXTURES entries. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_resource(
-    LiberaRenderDescriptionHandle description, uint32_t draw, uint32_t list, uint32_t index, LiberaDrawResource* resource);
+    LiberaRenderDescriptionHandle description, uint32_t draw, uint32_t list, uint32_t index, LiberaDrawResource* outResource);
 /* The names and paths of list entries: an input's id (part 0) or its material parameter name (part 1); a material's
    path (part 0); a texture's name (part 0) or path (part 1). */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_list_string(
     LiberaRenderDescriptionHandle description, uint32_t draw, uint32_t list, uint32_t index, uint32_t part,
-    uint8_t* destination, uint64_t capacity, uint64_t* outByteCount);
+    uint8_t destination[], uint64_t capacity, uint64_t* outByteCount);
 /* Numeric lists: LIBERA_DRAW_LIST_SPRITE_ANIMATION (double), MATERIAL_CUSTOM_SLOTS (int32), RIBBON_POINTS
    (LiberaRibbonPoint), RIBBON_PROGRAM (uint8), CPU_SPRITE_GPU_PACKET (uint8), CPU_SPRITE_GPU_INPUTS
    (LiberaCpuSpriteGpuInput), MATERIAL_PARAMETERS (LiberaMaterialParameterBlock), RENDERER_VALUES (LiberaRendererValue). capacity counts elements; *outCount is the list length. */
@@ -294,7 +294,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_dr
    tier (increasing metres; band i covers [bands[i-1], bands[i]), band 0 from 0) and the hysteresis fraction. Query with
    destination NULL / capacity 0 for the count. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_lod_bands(
-    LiberaRenderDescriptionHandle description, uint32_t tier, double* destination, uint64_t capacity, uint64_t* outCount,
+    LiberaRenderDescriptionHandle description, uint32_t tier, double destination[], uint64_t capacity, uint64_t* outCount,
     double* outHysteresis);
 /* #146: the project's default tier (0..4) baked into the drawLevels: the tier to choose bands with while the game
    provides none (2 = High when the project keeps the built-in default, and without drawLevels). */
@@ -352,7 +352,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_lod_seen(LiberaLodVie
    capacity are written), and up to LIBERA_LOD_MAX_FADE_VARIANTS x 3 values. Each group needs render data or a submission of its own. */
 #define LIBERA_LOD_MAX_FADE_VARIANTS 4u
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_lod_groups(LiberaLodViewsHandle views, const LiberaLodDraw* draw, uint64_t since,
-    uint64_t* outKeys, uint32_t* outGroups, uint32_t capacity, uint32_t* outViews, double* outValues, uint32_t* outCount);
+    uint64_t outKeys[], uint32_t outGroups[], uint32_t capacity, uint32_t* outViews, double outValues[], uint32_t* outCount);
 /* The editor's preview: a distance in metres that every view uses instead of its own (negative: its own). */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_lod_preview_distance(LiberaLodViewsHandle views, double metres);
 /* Views decide again, also within a frame that has its bands. */
@@ -386,25 +386,25 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaDrawVisibilityCounters {
     uint32_t state;
 } LiberaDrawVisibilityCounters;
 
-LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_draw_visibility_create(LiberaDrawVisibilityHandle* outTracker);
-LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_draw_visibility_release(LiberaDrawVisibilityHandle tracker);
-/* seenLastFrame: 1 when any view rendered the draw last frame. *build = 1 when this frame's render data is needed. */
-LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_draw_visibility_update(
-    LiberaDrawVisibilityHandle tracker, uint64_t draw, uint8_t seenLastFrame, uint8_t* build);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_draw_visibility_create(LiberaDrawVisibilityHandle* outTracker);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_draw_visibility_release(LiberaDrawVisibilityHandle tracker);
+/* seenLastFrame: 1 when any view rendered the draw last frame. *outBuild = 1 when this frame's render data is needed. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_draw_visibility_update(
+    LiberaDrawVisibilityHandle tracker, uint64_t draw, uint8_t seenLastFrame, uint8_t* outBuild);
 /* #236 (docs/design/quality-lod.md §8.1.5): instead of update, when no view draws the draw this frame at its quality
    tier and LOD band. Nothing is built; counted as skipped with state OFF (whatever the debug switch says). */
-LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_draw_visibility_mark_off(
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_draw_visibility_mark_off(
     LiberaDrawVisibilityHandle tracker, uint64_t draw);
 /* Debug switch: 0 = always build (nothing is skipped), 1 = skip unseen draws (default). */
-LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_draw_visibility_set_enabled(
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_draw_visibility_set_enabled(
     LiberaDrawVisibilityHandle tracker, uint8_t enabled);
 /* Counters of one draw (zeros when unknown). */
-LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_draw_visibility_counters(
-    LiberaDrawVisibilityHandle tracker, uint64_t draw, LiberaDrawVisibilityCounters* counters);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_draw_visibility_counters(
+    LiberaDrawVisibilityHandle tracker, uint64_t draw, LiberaDrawVisibilityCounters* outCounters);
 /* Sums over every draw of the tracker; state = number of draws skipped in their last update. */
-LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_draw_visibility_totals(
-    LiberaDrawVisibilityHandle tracker, LiberaDrawVisibilityCounters* counters);
-LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_draw_visibility_forget(
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_draw_visibility_totals(
+    LiberaDrawVisibilityHandle tracker, LiberaDrawVisibilityCounters* outCounters);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_draw_visibility_forget(
     LiberaDrawVisibilityHandle tracker, uint64_t draw);
 
 /* Draw placement (liberafx/engine/Renderer/LbDrawPlacement.h). Draws of one Sort Group stack by rank, 1 mm toward the viewer
@@ -428,7 +428,7 @@ typedef struct LiberaDrawnBoxSeen
 } LiberaDrawnBoxSeen;
 /* Adds the box in the six words of the kernels gpu-draw-box and gpu-strip-box, seen from camera (in the box's space).
    Words of a draw that drew nothing add nothing. */
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_drawn_box_add(LiberaDrawnBoxSeen* seen, const uint32_t words[6],
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_drawn_box_add(LiberaDrawnBoxSeen* inOutSeen, const uint32_t words[6],
     const double camera[3]);
 
 /* ---- Render Views ----
@@ -448,9 +448,9 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_view_camera_dr
     uint64_t scopeViewLength, const char* cameraViews, uint64_t cameraViewsLength, uint32_t* outDraws);
 /* #593: the views that a camera draws, as numbers of shared names (libera_shared_name), for a camera whose view list changed:
    Game alone when the list has no valid name. A scope is drawn when the number of its Render View (that of "Game" when it is
-   empty) is not 0 and is in the list. *count: how many; LIBERA_INSUFFICIENT_WORK with *count set when capacity is too small. */
+   empty) is not 0 and is in the list. *outCount: how many; LIBERA_INSUFFICIENT_WORK with *outCount set when capacity is too small. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_view_camera_names(const char* cameraViews,
-    uint64_t cameraViewsLength, uint64_t* names, uint32_t capacity, uint32_t* count);
+    uint64_t cameraViewsLength, uint64_t names[], uint32_t capacity, uint32_t* outCount);
 /* The shared centre of a stereo pair's two Render View matrices (row-major, column vectors; columns Right, Up,
    Forward, Position): average position, normalized summed forward, orthonormal up / right. INVALID_ARGUMENT for
    opposite forwards, NON_FINITE for non-finite input. */

@@ -77,12 +77,12 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_parameter_get(
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_parameter_set(
     LiberaInstance instance, LiberaBinding binding, double value);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_values_read(
-    LiberaInstance instance, const LiberaBinding* bindings, uint32_t count, LiberaValue* outValues);
+    LiberaInstance instance, const LiberaBinding* bindings, uint32_t count, LiberaValue outValues[]);
 /* Validates all tokens before updating. On failure output is unspecified; do not
    render stale/partial data. Zero count permits update without reading outputs. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_evaluate(
     LiberaInstance instance, double time, const LiberaBinding* bindings,
-    uint32_t count, LiberaValue* outValues);
+    uint32_t count, LiberaValue outValues[]);
 /* Opt-in root lifetime. infinite must be 0 or 1; duration is ignored if 1.
    elapsed is scaled seconds since start. OnStart is optional. Output is valid
    only on success; the deadline is reported once after the clamped evaluation.
@@ -114,12 +114,12 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_drain(LiberaIn
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_schedule(
     LiberaInstance instance, double time, uint64_t token);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_next_scheduled(
-    LiberaInstance instance, LiberaScheduledEvent* outEvent, uint32_t* hasEvent);
+    LiberaInstance instance, LiberaScheduledEvent* outEvent, uint32_t* outHasEvent);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_take_scheduled(
-    LiberaInstance instance, LiberaScheduledEvent* outEvent, uint32_t* hasEvent);
+    LiberaInstance instance, LiberaScheduledEvent* outEvent, uint32_t* outHasEvent);
 /* Deferred signal continuations use the instance's local effect time. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_next_deferred_signal(
-    LiberaInstance instance, double* outTime, uint32_t* hasSignal);
+    LiberaInstance instance, double* outTime, uint32_t* outHasSignal);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_dispatch_deferred_signal(
     LiberaInstance instance, double time, uint32_t instructionBudget);
 /* Mark the owner for natural termination; scheduled work still drains before Destroy. */
@@ -157,7 +157,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_generator_enqueue_spa
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_generator_enqueue_spawn_ex(
     LiberaGeneratorPool pool, double time, const LiberaGeneratorCapture* captures, uint32_t count);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_generator_process_spawns(
-    LiberaGeneratorPool pool, uint32_t maxCommands, uint32_t* processed);
+    LiberaGeneratorPool pool, uint32_t maxCommands, uint32_t* outProcessed);
 enum { LIBERA_LIFECYCLE_ON_START = 1, LIBERA_LIFECYCLE_LIFE = 2, LIBERA_LIFECYCLE_DEFERRED_SIGNALS = 4 };
 /* Configure an empty pool. After spawn, apply Live inputs, then start exactly
    once. Life is a scalar duration in seconds; zero expires after OnStart. */
@@ -183,7 +183,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_generator_set_signal_
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_generator_dispatch_signal(
     LiberaGeneratorPool pool, const uint8_t nodeId[16], double time, uint32_t instructionBudget);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_generator_next_signal_event(
-    LiberaGeneratorPool pool, LiberaGeneratorSignalEvent* outEvent, uint32_t* hasEvent);
+    LiberaGeneratorPool pool, LiberaGeneratorSignalEvent* outEvent, uint32_t* outHasEvent);
 /* Supply effect elapsed time and the game frame's delta before each evaluation. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_generator_set_time_context(
     LiberaGeneratorPool pool, LiberaGeneratorInstance instance, double effectTime, double frameDelta);
@@ -192,7 +192,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_generator_evaluate(
 /* Due times use the containing effect clock; elapsed returns the actual local
    evaluation age, including draining past the lifetime deadline. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_generator_next_deferred_signal(
-    LiberaGeneratorPool pool, LiberaGeneratorInstance instance, double* outTime, uint32_t* hasSignal);
+    LiberaGeneratorPool pool, LiberaGeneratorInstance instance, double* outTime, uint32_t* outHasSignal);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_generator_dispatch_deferred_signal(
     LiberaGeneratorPool pool, LiberaGeneratorInstance instance, double time, uint32_t instructionBudget);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_generator_elapsed(
@@ -208,7 +208,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_generator_value(
     LiberaGeneratorPool pool, LiberaGeneratorInstance instance, const uint8_t nodeId[16],
     LiberaValue* outValue);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_generator_next_event(
-    LiberaGeneratorPool pool, LiberaGeneratorEvent* outEvent, uint32_t* hasEvent);
+    LiberaGeneratorPool pool, LiberaGeneratorEvent* outEvent, uint32_t* outHasEvent);
 /* Load a v3 parent using package-provided per-container descriptors. The pools
    are retained by the program; release handles independently. Dispatch only
    enqueues captures; call generator_process_spawns outside the callback. */
@@ -222,7 +222,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_dispatch_signa
    runtime's bits. Pure functions: any thread. */
 
 /* One VM table operation (Editor/Assets/Vm/Operations.json, liberafx/engine/Vm/LbVmOperations.generated.h). Strings are static. */
-typedef struct LIBERA_INTEROP_ALIGN(8) LiberaVmOperationInfo {
+typedef struct LiberaVmOperationInfo {
     const char* id;            /* "AddF3" */
     const char* operation;     /* "Add" */
     uint8_t inputCount;
@@ -238,16 +238,16 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaVmOperationInfo {
 
 /* The number of opcodes: table operations are 1 .. count - 1 (0 is None). */
 LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_vm_operation_count(void);
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_vm_operation_info(uint16_t op, LiberaVmOperationInfo* info);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_vm_operation_info(uint16_t op, LiberaVmOperationInfo* outInfo);
 
 /* Evaluates `op` for `lanes` independent sets of inputs, as the VM does (liberafx::vm::evaluateReference): lane p reads
    inputWords words at inputs + p * inputWords (the inputs in order, each kLbVmTypeWords long; Int32 as its bit pattern
    in a float word) and writes resultWords words at result + p * resultWords. Float results follow IEEE (a non-finite
    result is returned, not refused). LIBERA_INVALID_ARGUMENT for an unknown op, a null pointer or a word count that
    does not match the operation; LIBERA_ARITHMETIC_OVERFLOW when an Int32 operation divides by zero or overflows, with
-   *failedLane (optional) set to the first such lane and that lane's result all zero (later lanes are still written). */
+   *outFailedLane (optional) set to the first such lane and that lane's result all zero (later lanes are still written). */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_vm_evaluate(uint16_t op, const float* inputs,
-    uint32_t inputWords, float* result, uint32_t resultWords, uint32_t lanes, uint32_t* failedLane);
+    uint32_t inputWords, float result[], uint32_t resultWords, uint32_t lanes, uint32_t* outFailedLane);
 
 /* A stateless built-in node of Core (the arithmetic, scalar, noise and other nodes in Core's own table), called once
    as the VM calls it. typeId: the node type's 16 bytes in the order the UUID text writes them. inputs: each input's
@@ -256,7 +256,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_vm_evaluate(uint16_t 
    LIBERA_INVALID_ARGUMENT when a word count does not match the node; otherwise the node's own result (for example
    LIBERA_NON_FINITE). */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_builtin_node_evaluate(const uint8_t typeId[16],
-    const float* inputs, uint32_t inputWords, float* outputs, uint32_t outputWords);
+    const float* inputs, uint32_t inputWords, float outputs[], uint32_t outputWords);
 
 #pragma pack(pop)
 
@@ -290,8 +290,8 @@ LIBERA_INTEROP_ASSERT(offsetof(LiberaLifetimeSample, age) == 0 &&
     offsetof(LiberaLifetimeSample, normalizedAge) == 16 &&
     offsetof(LiberaLifetimeSample, expired) == 24 &&
     offsetof(LiberaLifetimeSample, infinite) == 28);
-LIBERA_INTEROP_ASSERT(sizeof(LiberaVmOperationInfo) == (sizeof(void*) == 8 ? 40 : 32) &&
-    LIBERA_INTEROP_ALIGNOF(LiberaVmOperationInfo) == 8);
+LIBERA_INTEROP_ASSERT(sizeof(LiberaVmOperationInfo) == (sizeof(void*) == 8 ? 40 : 28) &&
+    LIBERA_INTEROP_ALIGNOF(LiberaVmOperationInfo) == sizeof(void*));
 #endif
 
 #ifdef __cplusplus

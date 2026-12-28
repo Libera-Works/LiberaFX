@@ -82,7 +82,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaCpuSpriteGpuBox {
 } LiberaCpuSpriteGpuBox;
 
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_cpu_sprite_gpu(
-    LiberaRenderDescriptionHandle description, uint32_t draw, LiberaDrawCpuSpriteGpu* info);
+    LiberaRenderDescriptionHandle description, uint32_t draw, LiberaDrawCpuSpriteGpu* outInfo);
 
 /* Packs count particles: particleWords gets the rows of particleLayout (the draw's), customWords customStride
    floats each (may be null when customStride is 0), filled from inputs. custom holds the Particle Custom values,
@@ -90,7 +90,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_dr
    sprite's material value standard[3]). LIBERA_INVALID_ARGUMENT when an input reads a slot past customSlots. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_cpu_sprite_gpu_pack(const LiberaCpuSpriteGpuInput* inputs,
     uint32_t inputCount, uint32_t customStride, uint32_t particleLayout, const LiberaRenderParticle* particles, uint64_t count, const double* custom,
-    uint32_t customSlots, uint32_t* particleWords, float* customWords, const float* randoms);
+    uint32_t customSlots, uint32_t particleWords[], float customWords[], const float* randoms);
 
 /* The box of the particles' positions through rows (3 x 4, row-major, column vectors). */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_cpu_sprite_gpu_position_box(const LiberaRenderParticle* particles,
@@ -147,7 +147,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_particle_sprite_anima
 /* The same for count particles: ages[i] -> samples[i] (samples[i].structSize is not read). */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_particle_sprite_animation_sample_many(
     LiberaParticleSpriteAnimationHandle animation, uint32_t part, const double* ages, uint32_t count,
-    uint32_t frameBlend, LiberaParticleSpriteSample* samples);
+    uint32_t frameBlend, LiberaParticleSpriteSample samples[]);
 
 #pragma pack(pop)
 

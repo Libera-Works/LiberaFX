@@ -104,17 +104,17 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_pools_totals(Libe
    the burst, Event Points and their snapshot. */
 LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_gpu_spawn_clock_runs(const LiberaGpuSpawnClock* clock, double moved);
 /* Births at the next step beside those of the rate, up to the capacity. */
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_spawn_clock_add_burst(LiberaGpuSpawnClock* clock, uint32_t count, uint32_t capacity);
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_spawn_clock_clear_burst(LiberaGpuSpawnClock* clock);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_spawn_clock_add_burst(LiberaGpuSpawnClock* inOutClock, uint32_t count, uint32_t capacity);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_spawn_clock_clear_burst(LiberaGpuSpawnClock* inOutClock);
 /* seconds: the part of the step in which the system emits. LIBERA_INVALID_ARGUMENT, and nothing has moved: capacity is 0, or the rate or the
    seconds are negative or give no number. */
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_spawn_clock_step(LiberaGpuSpawnClock* clock, uint32_t capacity, double rate,
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_spawn_clock_step(LiberaGpuSpawnClock* inOutClock, uint32_t capacity, double rate,
     double seconds, LiberaGpuSpawnStep* outStep);
 /* A step whose births the engine gives. */
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_spawn_clock_place(LiberaGpuSpawnClock* clock, uint32_t capacity, uint32_t start,
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_spawn_clock_place(LiberaGpuSpawnClock* inOutClock, uint32_t capacity, uint32_t start,
     uint32_t count, LiberaGpuSpawnStep* outStep);
 /* The quality tier stops the system: the engine clears its particles. */
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_spawn_clock_stop(LiberaGpuSpawnClock* clock);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_spawn_clock_stop(LiberaGpuSpawnClock* inOutClock);
 
 #pragma pack(pop)
 

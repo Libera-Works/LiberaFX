@@ -89,7 +89,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_global_io_fire_signal
 /* The next Signal the effects sent: in the order of the advances, of the frames in each, and of each effect's Signals.
    Set structSize. Take all of them each frame. A stopped effect takes back what it sent in no finished advance. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_global_io_next_signal(
-    LiberaGlobalIoHandle globals, LiberaGlobalSignal* outSignal, uint32_t* hasSignal);
+    LiberaGlobalIoHandle globals, LiberaGlobalSignal* outSignal, uint32_t* outHasSignal);
 /* An Output Property of the effect that sent the Signal, as libera_spawnable_host_game_io_event_property gives it (values,
    results). Valid until the first advance of that effect's world after next_signal gave the Signal, also when the effect is
    gone by then. Pass the Signal as it was given. */

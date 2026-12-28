@@ -77,7 +77,7 @@ LIBERA_INTEROP_API void LIBERA_INTEROP_CALL libera_light_card_destroy(LiberaLigh
 /* Once per frame, on the thread that made the card. CPU particles: between advances of their host (scope NULL: the root). GPU
    particles: host 0, scope NULL. On failure the output has no lights. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_light_card_update(LiberaLightCardHandle card,
-    LiberaSpawnableHostHandle host, const LiberaAdapterScope* scope, const LiberaLightCardInput* input, LiberaLightCardOutput* output);
+    LiberaSpawnableHostHandle host, const LiberaAdapterScope* scope, const LiberaLightCardInput* input, LiberaLightCardOutput* outOutput);
 /* How much arrives at distance (metres) of a light with radius: (1 - (d / r)^4)^2 / max(d, minimum)^2. Match it. */
 LIBERA_INTEROP_API double LIBERA_INTEROP_CALL libera_light_falloff(double distance, double radius, double minimum);
 /* An engine that adds up its fake lights in a smaller target: n, for a target of 1/n of the picture's width and height
@@ -91,10 +91,10 @@ LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_fake_light_step(double re
    camera space, x right, y up, z forward; three rows, the place in the fourth column. used: the lights that are in rows already.
    capacity: the lights that rows holds. Returns the lights in rows afterwards; those behind the camera are left out. */
 LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_fake_light_rows(const LiberaLight* lights, uint32_t count, const double toCamera[12],
-    double unitsPerMetre, float* rows, uint32_t used, uint32_t capacity);
+    double unitsPerMetre, float rows[], uint32_t used, uint32_t capacity);
 /* How many lights the camera's buffer holds: those from the CPU, and room for the particles of its GPU cards. notice: a line for your
    log or NULL; it comes once per process, when a camera reaches LIBERA_MAX_CAMERA_LIGHTS. */
-LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_fake_light_room(uint32_t cpuLights, uint64_t gpuParticles, const char** notice);
+LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_fake_light_room(uint32_t cpuLights, uint64_t gpuParticles, const char** outNotice);
 
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaFakeLightView {
     uint32_t structSize;

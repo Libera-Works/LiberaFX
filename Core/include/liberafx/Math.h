@@ -22,7 +22,7 @@ typedef struct LiberaCoordinateBasis {
    length=8 (#375: 1 to 4 distances). Numeric colours are not spatial values. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_coordinate_convert(
     const LiberaCoordinateBasis* basis, uint32_t kind, uint32_t toHost,
-    const double* source, uint32_t width, double* destination);
+    const double* source, uint32_t width, double destination[]);
 
 typedef struct LiberaMathDeterminismReport {
     uint64_t functions;          /* combined digest of the deterministic math functions */
@@ -33,7 +33,7 @@ typedef struct LiberaMathDeterminismReport {
     uint32_t matches;            /* 1 when every value above is as expected */
 } LiberaMathDeterminismReport;
 
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_math_determinism_check(LiberaMathDeterminismReport* report);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_math_determinism_check(LiberaMathDeterminismReport* outReport);
 
 /* An authored F-Curve key, as the editor stores it (weighted cubic segments included; the package holds them split
    into unweighted keys). interpolation: 0 constant, 1 linear, 2 cubic. Weights in 0.01 .. 0.99, 1/3 is unweighted. */
@@ -53,18 +53,18 @@ typedef struct LiberaCurveKey {
    first value, after the last the last value; a constant segment holds its left value up to (not including) the right
    key's time. This is the evaluation the editor bakes F-Curve tables (LUT) from and previews with. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_curve_sample(const LiberaCurveKey* keys, uint32_t keyCount,
-    const double* times, double* values, uint32_t count);
+    const double* times, double values[], uint32_t count);
 
 /* The keys with each weighted cubic segment (a cubic key whose out weight, or whose next key's in weight, is not 1/3)
    split into 16 unweighted cubic segments, as packages hold F-Curves (the CPU program, the GPU render graph and live
    parameter changes all read the split keys). Each authored key is written as it is, with its index in sourceKeys;
    the 15 keys added per weighted segment lie on its Bezier at even steps of the curve parameter, with the Bezier's
-   slope (clamped to +-1e6) as both slopes, weights 1/3 and sourceKeys UINT32_MAX. *expandedCount is always set to the
+   slope (clamped to +-1e6) as both slopes, weights 1/3 and sourceKeys UINT32_MAX. *outExpandedCount is always set to the
    number of keys the expansion has (at most keyCount * 16); with capacity 0 and null outputs that is all the call
    does. LIBERA_INVALID_ARGUMENT for more than 10000 keys, an interpolation over 2, a null pointer or too small a
    capacity. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_curve_expand_weighted(const LiberaCurveKey* keys,
-    uint32_t keyCount, LiberaCurveKey* expanded, uint32_t* sourceKeys, uint32_t capacity, uint32_t* expandedCount);
+    uint32_t keyCount, LiberaCurveKey expanded[], uint32_t sourceKeys[], uint32_t capacity, uint32_t* outExpandedCount);
 
 /* The shared random rule (docs/design/shared-random.md, Core/Source/Math/LbRandomMath.h). */
 LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_random_word(uint32_t seed, uint32_t sampleIndex, uint32_t stream);

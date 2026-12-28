@@ -33,7 +33,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaDecalBox {
 
 /* outBoxes: room for rows->count. *outCount: how many there are, without gaps. A row whose box has no volume (below 1e-12 cubic metres), as that
    of a dead slot, or that has a number that is not finite, gives no box. */
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_decal_boxes(const LiberaDecalRows* rows, LiberaDecalBox* outBoxes, uint32_t* outCount);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_decal_boxes(const LiberaDecalRows* rows, LiberaDecalBox outBoxes[], uint32_t* outCount);
 
 #pragma pack(pop)
 

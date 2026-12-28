@@ -19,21 +19,21 @@ typedef struct LiberaCpuParticleMaterialValues { float standard[4], color[4], cu
 
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_scoped_cpu_particle_read_material(
     LiberaSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instanceId,
-    const uint8_t systemId[16], uint32_t first, LiberaCpuParticleMaterialValues* values,
-    uint32_t capacity, uint32_t* written);
+    const uint8_t systemId[16], uint32_t first, LiberaCpuParticleMaterialValues values[],
+    uint32_t capacity, uint32_t* outWritten);
 /* customSlots is NULL (identity) or 16 source slot indices for renderer-local packing. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_scoped_cpu_particle_read_material_mapped(
     LiberaSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instanceId,
     const uint8_t systemId[16], uint32_t first, const uint32_t customSlots[16],
-    LiberaCpuParticleMaterialValues* values, uint32_t capacity, uint32_t* written);
+    LiberaCpuParticleMaterialValues values[], uint32_t capacity, uint32_t* outWritten);
 /* Caller owns capacity * slotCount floats. Both count and capacity are explicit. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_particle_custom_texture_layout(
     uint64_t particles, uint32_t channels, uint32_t maxDimension,
-    uint32_t* width, uint32_t* height, uint64_t* floats);
+    uint32_t* outWidth, uint32_t* outHeight, uint64_t* outFloats);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_scoped_cpu_particle_read_material_custom(
     LiberaSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instanceId,
     const uint8_t systemId[16], uint32_t first, const uint32_t* slots, uint32_t slotCount,
-    float* values, uint32_t capacity, uint32_t* written);
+    float values[], uint32_t capacity, uint32_t* outWritten);
 
 enum LiberaProceduralShape {
     LIBERA_SHAPE_RIBBON, LIBERA_SHAPE_SLASH, LIBERA_SHAPE_SPIRAL, LIBERA_SHAPE_WAVE,
@@ -147,21 +147,21 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaProceduralModelTarget {
 } LiberaProceduralModelTarget;
 #define LIBERA_PROCEDURAL_WROTE_VERTICES 1u
 #define LIBERA_PROCEDURAL_WROTE_TRIANGLES 2u
-/* Writes only what differs from `written` and says it in outWrote (LIBERA_PROCEDURAL_WROTE_*). outBox: the smallest and the largest corner of
+/* Writes only what differs from `inOutWritten` and says it in outWrote (LIBERA_PROCEDURAL_WROTE_*). outBox: the smallest and the largest corner of
    the model (six floats), always. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_model_write(const LiberaProceduralModelView* view,
-    const struct LiberaCoordinateBasis* basis, const LiberaProceduralModelTarget* target, LiberaProceduralModelWritten* written,
-    uint32_t* outWrote, float* outBox);
+    const struct LiberaCoordinateBasis* basis, const LiberaProceduralModelTarget* target, LiberaProceduralModelWritten* inOutWritten,
+    uint32_t* outWrote, float outBox[6]);
 
 /* #192: a model from its LFGP packet (docs/design/geometry-plan.md), for hosts without C++. C++ code uses
    liberafx/engine/Procedural/LbGeometryPlan.h. One thread at a time. */
 typedef struct LiberaGeometryPlanInstance LiberaGeometryPlanInstance;
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_geometry_plan_create(
-    const uint8_t* packet, uint32_t size, LiberaGeometryPlanInstance** instance);
+    const uint8_t* packet, uint32_t size, LiberaGeometryPlanInstance** outInstance);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_geometry_plan_evaluate(
-    LiberaGeometryPlanInstance* instance, double time, uint32_t* changed);
+    LiberaGeometryPlanInstance* instance, double time, uint32_t* outChanged);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_geometry_plan_view(
-    const LiberaGeometryPlanInstance* instance, LiberaProceduralModelView* view);
+    const LiberaGeometryPlanInstance* instance, LiberaProceduralModelView* outView);
 LIBERA_INTEROP_API void LIBERA_INTEROP_CALL libera_geometry_plan_release(LiberaGeometryPlanInstance* instance);
 
 /* The pixel program of a Procedural Texture or Material: this header, then rows of four floats: two for each step, then the
@@ -203,7 +203,7 @@ typedef LiberaResult (LIBERA_INTEROP_CALL *LiberaProceduralPixelSampleTexture)(
 
 /* Whether the program is right. Its texture slots may go to 31; an engine binds LIBERA_PIXEL_MAX_TEXTURES. usesTime (may be NULL): 1 when its picture changes with the local time. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_validate(
-    const LiberaProceduralPixelProgram* program, const float* rows, uint32_t rowCount, uint32_t* usesTime);
+    const LiberaProceduralPixelProgram* program, const float* rows, uint32_t rowCount, uint32_t* outUsesTime);
 
 /* For a program that passed validate, whose constant rows may have new values since. */
 LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_procedural_pixel_uses_time(
@@ -245,12 +245,12 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_samp
    the same program. A program that samples a texture is LIBERA_INVALID_ARGUMENT without a sampler. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_draw_lines(
     const LiberaProceduralPixelProgram* program, const float* rows, uint32_t rowCount, double time,
-    uint32_t firstLine, uint32_t lineCount, LiberaProceduralPixelSampleTexture sampleTexture, void* context, float* rgba);
+    uint32_t firstLine, uint32_t lineCount, LiberaProceduralPixelSampleTexture sampleTexture, void* context, float rgba[]);
 /* The same for a picture of width x height pixels (an editor's small picture, a tile of a sheet), and for a particle or null. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_draw_sized_lines(
     const LiberaProceduralPixelProgram* program, const float* rows, uint32_t rowCount, double time, uint32_t width, uint32_t height,
     uint32_t firstLine, uint32_t lineCount, LiberaProceduralPixelSampleTexture sampleTexture, void* context,
-    const LiberaParticleMaterialValues* particle, float* rgba);
+    const LiberaParticleMaterialValues* particle, float rgba[]);
 
 /* ---- Procedural resources (Procedural Model, Texture and Material nodes) ---- */
 
@@ -297,14 +297,14 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_pr
    A material's identity includes its textures'. Empty (count 0) when the resource reads a connected input. Usual copy
    rule: destination NULL / capacity 0 queries the byte count. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_procedural_identity(
-    LiberaRenderDescriptionHandle description, uint32_t index, uint8_t* destination, uint64_t capacity,
+    LiberaRenderDescriptionHandle description, uint32_t index, uint8_t destination[], uint64_t capacity,
     uint64_t* outByteCount);
 
 /* #357: the name for an asset that an import makes from the resource, UTF-8 without a terminator, never empty: the name of its
    node with "_" for each character that a file system or an engine refuses, cut to 96 bytes. Two resources can have the same
    one: add a number, in the order of the resources. Usual copy rule. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_procedural_asset_name(
-    LiberaRenderDescriptionHandle description, uint32_t index, uint8_t* destination, uint64_t capacity,
+    LiberaRenderDescriptionHandle description, uint32_t index, uint8_t destination[], uint64_t capacity,
     uint64_t* outByteCount);
 
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_adapter_create(

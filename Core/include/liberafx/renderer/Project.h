@@ -21,7 +21,7 @@ typedef struct LiberaRendererFrame* LiberaRendererFrameHandle;
 /* The host's side of a frame, host axes and units, row-major with column vectors. Any pointer may be NULL, but camera and
    projection come together. Without a camera the Render Graph sees one at the instance's origin that looks along effect Z;
    without an owner a Fixed box has no place. */
-typedef struct LIBERA_INTEROP_ALIGN(8) LiberaRendererView {
+typedef struct LiberaRendererView {
     uint32_t structSize, reserved;
     const double* camera;     /* 16: columns Right, Up, Forward, Position */
     const double* projection; /* 4: mode, vertical size (radians or host units), aspect, near (host units) */
@@ -69,16 +69,16 @@ LIBERA_INTEROP_API void LIBERA_INTEROP_CALL libera_renderer_frame_destroy(Libera
    33,554,432 numbers). Do not call it for a draw that nobody may see: call the callback with count 0 instead. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_renderer_frame_update(LiberaRendererFrameHandle frame,
     LiberaSpawnableHostHandle host, const LiberaAdapterScope* scope, const LiberaRendererView* view,
-    LiberaRendererFrameInfo* info);
+    LiberaRendererFrameInfo* outInfo);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_renderer_frame_column(
-    LiberaRendererFrameHandle frame, uint32_t index, LiberaRendererColumn* column);
+    LiberaRendererFrameHandle frame, uint32_t index, LiberaRendererColumn* outColumn);
 
 enum {
     LIBERA_RENDERER_CALL_BEGIN = 0, /* a draw of a scope instance starts: set call->instance to your object */
     LIBERA_RENDERER_CALL_DRAW = 1,  /* once per frame */
     LIBERA_RENDERER_CALL_END = 2    /* the instance ended: free call->instance */
 };
-typedef struct LIBERA_INTEROP_ALIGN(8) LiberaRendererCall {
+typedef struct LiberaRendererCall {
     uint32_t structSize;
     uint32_t call; /* LIBERA_RENDERER_CALL_* */
     LiberaRenderDescriptionHandle description; /* with draw: the card's parameters and its Engine Material */
@@ -89,9 +89,9 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaRendererCall {
     void* context; /* the descriptor's */
 } LiberaRendererCall;
 /* Any other result than LIBERA_OK from BEGIN: the draw is left out. */
-typedef int32_t(LIBERA_INTEROP_CALL* LiberaRendererFunction)(LiberaRendererCall* call);
+typedef int32_t(LIBERA_INTEROP_CALL* LiberaRendererFunction)(LiberaRendererCall* inOutCall);
 
-typedef struct LIBERA_INTEROP_ALIGN(8) LiberaRendererDescriptor {
+typedef struct LiberaRendererDescriptor {
     uint32_t structSize, reserved;
     uint8_t typeId[16];
     const char* name; /* <owner>.renderers.<area>/<name>, NUL-terminated UTF-8; copied */
@@ -106,7 +106,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_renderers_register(
    once and count LIBERA_STATISTICS_RENDERER_MISSING; found->function is NULL, and found->typeId and name are those of the
    registration when the name is taken by another typeId, else zeros. found->structSize must be the record's size. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_renderers_find(const char* name, uint64_t nameLength,
-    const uint8_t typeId[16], LiberaRendererDescriptor* found);
+    const uint8_t typeId[16], LiberaRendererDescriptor* outFound);
 
 #pragma pack(pop)
 

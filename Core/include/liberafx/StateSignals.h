@@ -54,10 +54,10 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_state_signals_set_hea
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_state_signals_collect(LiberaStateSignalsHandle signals);
 /* The next Hidden, Shown, Paused or Resumed. Set structSize. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_state_signals_next_state(
-    LiberaStateSignalsHandle signals, LiberaStateSignal* outSignal, uint32_t* hasSignal);
+    LiberaStateSignalsHandle signals, LiberaStateSignal* outSignal, uint32_t* outHasSignal);
 /* The next Gone. Set structSize. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_state_signals_next_gone(
-    LiberaStateSignalsHandle signals, LiberaStateSignal* outSignal, uint32_t* hasSignal);
+    LiberaStateSignalsHandle signals, LiberaStateSignal* outSignal, uint32_t* outHasSignal);
 /* The effect with this ID; 0 once its Play is over. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_state_signals_find(
     LiberaStateSignalsHandle signals, uint64_t effectId, LiberaSpawnableHostHandle* outHost);

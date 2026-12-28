@@ -119,7 +119,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaLivePreviewStatistics {
 
 /* What the engine does. socket numbers one connection: it never comes twice. Every pointer is valid during the call only;
    what statistics points to must stay valid until that callback is called again. Members marked optional may be NULL. */
-typedef struct LIBERA_INTEROP_ALIGN(8) LiberaLivePreviewEngine {
+typedef struct LiberaLivePreviewEngine {
     uint32_t structSize;
     uint32_t reserved;
     void* user;
@@ -160,7 +160,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaLivePreviewEngine {
     void(LIBERA_INTEROP_CALL* compileError)(void* user, const char* text, uint64_t length);
     /* Optional. The values the author watches: one entry for each node, and the time they are from. */
     void(LIBERA_INTEROP_CALL* readValues)(void* user, const uint8_t* nodeIds, uint32_t count, double* outTimeSeconds,
-        LiberaLivePreviewValue* outValues);
+        LiberaLivePreviewValue outValues[]);
     /* Optional. */
     void(LIBERA_INTEROP_CALL* readStatistics)(void* user, LiberaLivePreviewStatistics* out);
     /* Optional. A question of the editor about the engine's assets, as JSON; answer now or later with libera_live_preview_send. */

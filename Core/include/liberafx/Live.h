@@ -13,20 +13,20 @@ extern "C" {
 #pragma pack(push, 8)
 // The invitation is exactly 32 lower-case ASCII hex digits plus NUL. Never
 // persist it. Only standalone instances are supported by this adapter.
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_debug_attach(LiberaInstance, const char* invitation);
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_debug_schedule(LiberaInstance, double time);
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_debug_finish(LiberaInstance,
-    const LiberaBinding*, uint32_t count, LiberaValue*);
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_debug_detach(LiberaInstance);
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_debug_generation(LiberaSpawnableHostHandle, uint64_t*);
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_debug_attach(LiberaSpawnableHostHandle,
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_debug_attach(LiberaInstance instance, const char* invitation);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_debug_schedule(LiberaInstance instance, double time);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_debug_finish(LiberaInstance instance,
+    const LiberaBinding* bindings, uint32_t count, LiberaValue values[]);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_debug_detach(LiberaInstance instance);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_debug_generation(LiberaSpawnableHostHandle host, uint64_t* outGeneration);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_debug_attach(LiberaSpawnableHostHandle host,
     uint64_t generation, const uint8_t* container, LiberaGeneratorInstance instance, const char* invitation);
 // 0: advance, 1: signal, 2: named signal, 3: Finish (time = its seconds), 4: notify end.
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_debug_submit(LiberaSpawnableHostHandle,
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_debug_submit(LiberaSpawnableHostHandle host,
     uint8_t operation, double time, double frameDelta, const uint8_t* container,
     LiberaGeneratorInstance instance, const uint8_t* node, const char* name);
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_debug_poll(LiberaSpawnableHostHandle, LiberaResult*);
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_debug_detach(LiberaSpawnableHostHandle);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_debug_poll(LiberaSpawnableHostHandle host, LiberaResult* outResult);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_debug_detach(LiberaSpawnableHostHandle host);
 
 /* ---- Execution debug hooks: called before each node evaluates ---- */
 
@@ -85,12 +85,12 @@ typedef struct LiberaLiveGameEngine {
     void* user;
     /* Make and start a playback from package bytes, not yet visible. debugDraw 0: keep its preview debug draw cleared.
        Returns a LiberaResult; on failure may write a UTF-8 message (NUL-terminated, truncated) to error. */
-    int32_t(LIBERA_INTEROP_CALL* create)(void* user, const uint8_t* bytes, uint64_t count, uint32_t debugDraw,
+    LiberaResult(LIBERA_INTEROP_CALL* create)(void* user, const uint8_t* bytes, uint64_t count, uint32_t debugDraw,
         uint64_t* outPlayback, char* error, uint64_t errorCapacity);
     /* The playback joined the session or replaced another: show it. May be NULL. */
     void(LIBERA_INTEROP_CALL* commit)(void* user, uint64_t playback);
     /* seconds: the latest end from now; negative: no limit (libera_spawnable_host_finish). */
-    int32_t(LIBERA_INTEROP_CALL* finish)(void* user, uint64_t playback, double seconds);
+    LiberaResult(LIBERA_INTEROP_CALL* finish)(void* user, uint64_t playback, double seconds);
     uint32_t(LIBERA_INTEROP_CALL* finished)(void* user, uint64_t playback);
     uint32_t(LIBERA_INTEROP_CALL* renderCount)(void* user, uint64_t playback);
     /* May be NULL. */
@@ -113,7 +113,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaLiveGameTarget {
 
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaLiveGameCompletion {
     uint32_t structSize;
-    int32_t result;            /* LiberaResult of the request */
+    LiberaResult result;       /* of the request */
     LiberaLiveGameTarget instance;
 } LiberaLiveGameCompletion;
 
@@ -147,7 +147,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_live_game_submit_fini
 /* NOT_READY until applied. The error text, if any, is copied to error (same copy rule) only when the completion is
    taken; pass a buffer large enough (256 bytes suffice for Core's messages; longer engine messages are cut). */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_live_game_take_completion(LiberaLiveGameHandle game,
-    uint64_t request, LiberaLiveGameCompletion* out, uint8_t* error, uint64_t errorCapacity, uint64_t* outErrorBytes);
+    uint64_t request, LiberaLiveGameCompletion* out, uint8_t error[], uint64_t errorCapacity, uint64_t* outErrorBytes);
 
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_live_game_process(LiberaLiveGameHandle game,
     uint32_t limit);
@@ -155,7 +155,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_live_game_process(Lib
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_live_game_instance_count(LiberaLiveGameHandle game,
     uint32_t* outCount);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_live_game_instance(LiberaLiveGameHandle game,
-    uint32_t index, LiberaLiveGameInstance* out, uint8_t* label, uint64_t labelCapacity, uint64_t* outLabelBytes);
+    uint32_t index, LiberaLiveGameInstance* out, uint8_t label[], uint64_t labelCapacity, uint64_t* outLabelBytes);
 /* The engine playback of a live target; NODE_NOT_FOUND when it is not live. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_live_game_find(LiberaLiveGameHandle game,
     LiberaLiveGameTarget target, uint64_t* outPlayback);
@@ -174,7 +174,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_live_game_endpoint_pu
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_live_game_endpoint_close(LiberaLiveGameHandle game);
 /* which: 0 the endpoint directory, 1 the last error. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_live_game_endpoint_text(LiberaLiveGameHandle game,
-    uint32_t which, uint8_t* destination, uint64_t capacity, uint64_t* outByteCount);
+    uint32_t which, uint8_t destination[], uint64_t capacity, uint64_t* outByteCount);
 
 enum {
     LIBERA_PREVIEW_FRAME_PROGRAM = 1,       /* payload: the package bytes */
@@ -253,7 +253,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaPreviewStep {
     uint32_t stepCount;    /* steps of stepDelta to take now (at most 120) */
     uint32_t reserved;
 } LiberaPreviewStep;
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_preview_time_step(LiberaPreviewClock* clock,
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_preview_time_step(LiberaPreviewClock* inOutClock,
     double targetTimeSeconds, double currentHostTimeSeconds, uint32_t playing, LiberaPreviewStep* outStep);
 
 /* A connection invitation copied from the tool's Connections panel. */

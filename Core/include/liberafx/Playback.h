@@ -39,15 +39,15 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaSpawnableHostPoolStats {
    An acquire that finds no free host waits for (or makes) the next chunk; past the limits it returns
    INSUFFICIENT_WORK. Return hosts with libera_spawnable_host_release.
    All pool/host calls after preparation belong to the creating owner thread. */
-LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_spawnable_host_pool_create(
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_pool_create(
     const uint8_t* bytes, uint64_t byteCount, const LiberaSpawnableHostPoolOptions* options,
     LiberaSpawnableHostPoolHandle* outPool);
-LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_spawnable_host_pool_acquire(
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_pool_acquire(
     LiberaSpawnableHostPoolHandle pool, LiberaSpawnableHostHandle* outHost);
-LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_spawnable_host_pool_stats(
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_pool_stats(
     LiberaSpawnableHostPoolHandle pool, LiberaSpawnableHostPoolStats* outStats);
 /* Busy while any host is checked out. */
-LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_spawnable_host_pool_release(LiberaSpawnableHostPoolHandle pool);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_pool_release(LiberaSpawnableHostPoolHandle pool);
 /* LiberaEffectFrame.flags (docs/design/game-api.md 2.5), for an effect that the game advances by hand. At most one; an
    unknown flag, or both, is LIBERA_INVALID_ARGUMENT for the whole call. Before the start step (an ordinary frame at time
    0) both give LIBERA_NOT_READY in result. A refused frame leaves its effect as it was. */
@@ -66,7 +66,7 @@ enum {
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaEffectFrame {
     uint64_t host;
     double time, delta;
-    int32_t result;
+    LiberaResult result;
     uint32_t flags; /* LIBERA_FRAME_* or 0 */
 } LiberaEffectFrame;
 /* Owner thread; work on the game's threads is joined before returning. Results are
@@ -74,23 +74,23 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaEffectFrame {
    worldDelta (finite, >= 0): the seconds of this frame, by which the world's own Fields age (Linger). It does not
    depend on what a single effect catches up. In a frame without effects call libera_effect_world_pass_time.
    workerThreads: a LiberaWorkerThreadsHandle (Playback.h, #251) or 0 for one thread. */
-LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_effect_world_create(
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_create(
     uint32_t maximumEffects, uint64_t workerThreads, LiberaEffectWorldHandle* outWorld);
-LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_effect_world_advance(
-    LiberaEffectWorldHandle world, LiberaEffectFrame* frames, uint32_t count, double worldDelta);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_advance(
+    LiberaEffectWorldHandle world, LiberaEffectFrame frames[], uint32_t count, double worldDelta);
 /* A frame of the game (delta seconds, finite, >= 0) in which no effect advances: the Fields of the last advance are gone, and the
    lingering wind ages. *outLeft 0: no wind is left; the call has nothing to do until an effect has advanced again. Owner thread. */
-LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_effect_world_pass_time(
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_pass_time(
     LiberaEffectWorldHandle world, double delta, uint32_t* outLeft);
-LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_effect_world_release(LiberaEffectWorldHandle world);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_release(LiberaEffectWorldHandle world);
 /* #256 async advance: the calling thread becomes the world's owner (LIBERA_BUSY during an advance). Claim it on the task
    that advances and back on the game thread after waiting for that task; advance on the game thread a frame with a host
    that is not worker safe (libera_spawnable_host_worker_safe). */
-LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_effect_world_claim_owner_thread(LiberaEffectWorldHandle world);
-LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_spawnable_host_worker_safe(uint64_t host, uint32_t* outSafe);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_claim_owner_thread(LiberaEffectWorldHandle world);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_worker_safe(uint64_t host, uint32_t* outSafe);
 /* Flags: shared batch=1, worker execution=2, pool reuse=4, parallel preparation=8. */
-LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_spawnable_host_execution_capabilities(uint64_t host,
-                                                                                         uint32_t *flags);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_execution_capabilities(uint64_t host,
+                                                                                         uint32_t *outFlags);
 typedef struct LiberaEffectTimeSnapshot {
     double realTime, effectTime, realDelta, effectDelta, timeScale;
 } LiberaEffectTimeSnapshot;
@@ -102,7 +102,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_ti
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_seed(
     LiberaSpawnableHostHandle host, uint32_t seed);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_instance_seed(
-    LiberaSpawnableHostHandle host, uint32_t* seed);
+    LiberaSpawnableHostHandle host, uint32_t* outSeed);
 /* #416: the number drawn for this play when libera_package_seed_source says takesTrulyRandom, for the particle systems set to
    Truly Random. Set it after set_seed (which sets this to the same seed) and before the first advance. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_truly_random_seed(
@@ -110,9 +110,9 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_tr
 /* #416: the EmitterSeed of the GPU program with this 16-byte node id in an instance with this seed (instance_seed, or the seed of
    the Spawn event): the same seed, unless the system has a setting of its own. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_system_seed(
-    LiberaSpawnableHostHandle host, const uint8_t* systemId, uint32_t instanceSeed, uint32_t* seed);
+    LiberaSpawnableHostHandle host, const uint8_t* systemId, uint32_t instanceSeed, uint32_t* outSeed);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_time_snapshot(
-    LiberaSpawnableHostHandle host, LiberaEffectTimeSnapshot* snapshot);
+    LiberaSpawnableHostHandle host, LiberaEffectTimeSnapshot* outSnapshot);
 
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaSpawnableBinding {
     uint8_t containerId[16];
@@ -206,7 +206,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_featur
    after set_renderer. Query with destination=NULL/capacity=0; a short buffer is left unchanged and returns
    INSUFFICIENT_WORK with the required byte count. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_copy_renderer_warning(
-    LiberaSpawnableHostHandle host, uint8_t* destination, uint64_t capacity, uint64_t* outByteCount);
+    LiberaSpawnableHostHandle host, uint8_t destination[], uint64_t capacity, uint64_t* outByteCount);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_node_parameter(
     LiberaSpawnableHostHandle host, const uint8_t containerId[16], const uint8_t nodeId[16],
     uint32_t inputSlot, uint32_t component, uint8_t isInt32, int32_t intValue, double floatValue);
@@ -261,9 +261,9 @@ typedef struct LiberaFixedStepInfo {
     uint32_t stepsLastAdvance, maxSteps;
 } LiberaFixedStepInfo;
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fixed_step_info(
-    LiberaSpawnableHostHandle host, LiberaFixedStepInfo* info);
+    LiberaSpawnableHostHandle host, LiberaFixedStepInfo* outInfo);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fixed_step_time(
-    LiberaSpawnableHostHandle host, uint32_t step, double* time);
+    LiberaSpawnableHostHandle host, uint32_t step, double* outTime);
 /* #250: render interpolation of a fixed-step effect (on = nonzero; a new host starts on). On, the CPU particle
    readers (cpu_particle_at, _timing, _read, _read_render, _read_material) return each particle mixed between the
    step before the last and the last step by LiberaFixedStepInfo.alpha (one step behind the engine's time, smooth
@@ -272,11 +272,11 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fixed_
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_render_interpolation(
     LiberaSpawnableHostHandle host, int32_t on);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_render_interpolation(
-    LiberaSpawnableHostHandle host, int32_t* on);
+    LiberaSpawnableHostHandle host, int32_t* outOn);
 /* #250: the alpha the CPU readers mix by now (0 to < 1 while a fixed-step effect interpolates, else exactly 1). A GPU
    renderer copies its particles just before the last step of an advance and draws them mixed by it. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_render_blend(
-    LiberaSpawnableHostHandle host, double* blend);
+    LiberaSpawnableHostHandle host, double* outBlend);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_watch_fixed_step_value(
     LiberaSpawnableHostHandle host, const uint8_t nodeId[16]);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fixed_step_value(
@@ -311,7 +311,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_scope_
     LiberaSpawnableHostHandle host, uint32_t scopeKind, const uint8_t containerId[16],
     LiberaGeneratorInstance instance, double* outEndTime);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_next_event(
-    LiberaSpawnableHostHandle host, LiberaSpawnableHostEvent* outEvent, uint32_t* hasEvent);
+    LiberaSpawnableHostHandle host, LiberaSpawnableHostEvent* outEvent, uint32_t* outHasEvent);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_active_count(
     LiberaSpawnableHostHandle host, uint64_t* outCount);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_root_finished(
@@ -333,11 +333,11 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_templa
    Unknown containers return NODE_NOT_FOUND. No native pointer is retained. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_copy_template_payload(
     LiberaSpawnableHostHandle host, const uint8_t containerId[16], uint32_t kind,
-    uint8_t* destination, uint64_t capacity, uint64_t* outByteCount);
+    uint8_t destination[], uint64_t capacity, uint64_t* outByteCount);
 /* Same copy/query rules for effect-root metadata. Legacy LFXP v1 has no root
    payloads and returns zero bytes; re-export to recover authored root data. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_copy_root_payload(
-    LiberaSpawnableHostHandle host, uint32_t kind, uint8_t* destination,
+    LiberaSpawnableHostHandle host, uint32_t kind, uint8_t destination[],
     uint64_t capacity, uint64_t* outByteCount);
 /* #394: what was read from a package is shared by all plays of the effect that are alive. Hold it with the engine's asset, so that an
    effect that plays now and then is not read at each start. The same bytes give what others hold already; hold again when the bytes
@@ -510,9 +510,9 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_stats(Li
    libera_prepared_cache_*, libera_effect_world_create_ex). Options the profile does not set are left as they are;
    zero still means the built-in default. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_runtime_profile_apply_host(
-    LiberaRuntimeProfileHandle profile, uint8_t tier, LiberaSpawnableHostOptions* options);
+    LiberaRuntimeProfileHandle profile, uint8_t tier, LiberaSpawnableHostOptions* inOutOptions);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_runtime_profile_apply_world(
-    LiberaRuntimeProfileHandle profile, uint8_t tier, LiberaEffectWorldOptions* options);
+    LiberaRuntimeProfileHandle profile, uint8_t tier, LiberaEffectWorldOptions* inOutOptions);
 
 enum {
     LIBERA_BUDGET_RUN = 0,

@@ -24,8 +24,8 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaCpuParticleTiming { double age, lif
    zero container and instanceId=0. written may be shorter at the live range end. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_scoped_cpu_particle_read(
     LiberaSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instanceId,
-    const uint8_t systemId[16], uint32_t first, LiberaCpuParticleSnapshot* snapshots,
-    LiberaCpuParticleTiming* timings, uint32_t capacity, uint32_t* written);
+    const uint8_t systemId[16], uint32_t first, LiberaCpuParticleSnapshot snapshots[],
+    LiberaCpuParticleTiming timings[], uint32_t capacity, uint32_t* outWritten);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_cpu_particle_count(
     LiberaSpawnableHostHandle host, const uint8_t systemId[16], uint32_t* outCount);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_cpu_particle_at(
@@ -45,7 +45,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_scoped
 /* #109 counted drops: CPU particle spawns beyond capacity, Event Points beyond their limit and signals beyond
    their queue since the host started. The effect keeps running; engines report a warning when a count grows. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_cpu_particle_drops(
-    LiberaSpawnableHostHandle host, uint64_t* spawns, uint64_t* events, uint64_t* signals);
+    LiberaSpawnableHostHandle host, uint64_t* outSpawns, uint64_t* outEvents, uint64_t* outSignals);
 
 #pragma pack(pop)
 

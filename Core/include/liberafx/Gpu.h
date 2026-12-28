@@ -433,29 +433,29 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_read_prog
 LIBERA_INTEROP_API void LIBERA_INTEROP_CALL libera_gpu_payload_destroy(LiberaGpuPayloadHandle payload);
 
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_info(
-    LiberaGpuPayloadHandle payload, LiberaGpuPayloadInfo* info);
+    LiberaGpuPayloadHandle payload, LiberaGpuPayloadInfo* outInfo);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_program(
-    LiberaGpuPayloadHandle payload, uint32_t program, LiberaGpuProgramInfo* info);
+    LiberaGpuPayloadHandle payload, uint32_t program, LiberaGpuProgramInfo* outInfo);
 /* #274: the stable name of a LIBERA_GPU_BATCH_FALLBACK_* value ("batch", "topology", ...; "unknown" otherwise). */
 LIBERA_INTEROP_API const char* LIBERA_INTEROP_CALL libera_gpu_batch_fallback_name(uint32_t fallback);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_kernel(
-    LiberaGpuPayloadHandle payload, uint32_t program, uint32_t stage, LiberaGpuKernelInfo* info);
+    LiberaGpuPayloadHandle payload, uint32_t program, uint32_t stage, LiberaGpuKernelInfo* outInfo);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_resource(
-    LiberaGpuPayloadHandle payload, uint32_t program, uint32_t resource, LiberaGpuResourceInfo* info);
+    LiberaGpuPayloadHandle payload, uint32_t program, uint32_t resource, LiberaGpuResourceInfo* outInfo);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_renderer(
-    LiberaGpuPayloadHandle payload, uint32_t program, uint32_t renderer, LiberaGpuRendererInfo* info);
+    LiberaGpuPayloadHandle payload, uint32_t program, uint32_t renderer, LiberaGpuRendererInfo* outInfo);
 /* A renderer's LIBERA_DRAW_LIST_*INPUTS / *MATERIALS / *TEXTURES entries and their strings, as
    libera_render_description_draw_input / _resource / _list_string. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_renderer_input(
-    LiberaGpuPayloadHandle payload, uint32_t program, uint32_t renderer, uint32_t list, uint32_t index, LiberaDrawInput* input);
+    LiberaGpuPayloadHandle payload, uint32_t program, uint32_t renderer, uint32_t list, uint32_t index, LiberaDrawInput* outInput);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_renderer_resource(
     LiberaGpuPayloadHandle payload, uint32_t program, uint32_t renderer, uint32_t list, uint32_t index,
-    LiberaDrawResource* resource);
+    LiberaDrawResource* outResource);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_renderer_list_string(
     LiberaGpuPayloadHandle payload, uint32_t program, uint32_t renderer, uint32_t list, uint32_t index, uint32_t part,
-    uint8_t* destination, uint64_t capacity, uint64_t* outByteCount);
+    uint8_t destination[], uint64_t capacity, uint64_t* outByteCount);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_topology(
-    LiberaGpuPayloadHandle payload, uint32_t program, uint32_t draw, LiberaGpuTopologyInfo* info);
+    LiberaGpuPayloadHandle payload, uint32_t program, uint32_t draw, LiberaGpuTopologyInfo* outInfo);
 /* #146/#185 the quality / LOD entry a GPU renderer (kind 0) or topology draw (kind 1) names in its target (the scope's
    drawLevels, asked with libera_lod_* of renderer/Draw.h); LIBERA_LOD_NO_LEVELS
    (-1) = every tier and band. */
@@ -464,27 +464,27 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_draw_leve
 /* #181: a topology draw's Engine Material entries (LIBERA_DRAW_LIST_INPUTS / MATERIALS / TEXTURES only), as the renderer_*
    functions. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_topology_input(
-    LiberaGpuPayloadHandle payload, uint32_t program, uint32_t draw, uint32_t list, uint32_t index, LiberaDrawInput* input);
+    LiberaGpuPayloadHandle payload, uint32_t program, uint32_t draw, uint32_t list, uint32_t index, LiberaDrawInput* outInput);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_topology_resource(
     LiberaGpuPayloadHandle payload, uint32_t program, uint32_t draw, uint32_t list, uint32_t index,
-    LiberaDrawResource* resource);
+    LiberaDrawResource* outResource);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_topology_list_string(
     LiberaGpuPayloadHandle payload, uint32_t program, uint32_t draw, uint32_t list, uint32_t index, uint32_t part,
-    uint8_t* destination, uint64_t capacity, uint64_t* outByteCount);
+    uint8_t destination[], uint64_t capacity, uint64_t* outByteCount);
 /* volume 0: Fluid 2D, 1: Fluid 3D. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_fluid(
-    LiberaGpuPayloadHandle payload, uint32_t volume, uint32_t fluid, LiberaGpuFluidInfo* info);
+    LiberaGpuPayloadHandle payload, uint32_t volume, uint32_t fluid, LiberaGpuFluidInfo* outInfo);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_fluid2d_settings(
-    LiberaGpuPayloadHandle payload, uint32_t fluid, LiberaGpuFluid2DSettings* settings);
+    LiberaGpuPayloadHandle payload, uint32_t fluid, LiberaGpuFluid2DSettings* outSettings);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_fluid3d_settings(
-    LiberaGpuPayloadHandle payload, uint32_t fluid, LiberaGpuFluid3DSettings* settings);
+    LiberaGpuPayloadHandle payload, uint32_t fluid, LiberaGpuFluid3DSettings* outSettings);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_generated_draw_binding(
-    LiberaGpuPayloadHandle payload, uint32_t index, LiberaGpuGeneratedDrawBinding* binding);
+    LiberaGpuPayloadHandle payload, uint32_t index, LiberaGpuGeneratedDrawBinding* outBinding);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_ancestor_producer(
-    LiberaGpuPayloadHandle payload, uint32_t index, LiberaGpuAncestorProducer* producer);
+    LiberaGpuPayloadHandle payload, uint32_t index, LiberaGpuAncestorProducer* outProducer);
 /* A LIBERA_GPU_STRING_*: owner is the program (or 0), index and part as the enum says. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_string(
-    LiberaGpuPayloadHandle payload, uint32_t which, uint32_t owner, uint32_t index, uint32_t part, uint8_t* destination,
+    LiberaGpuPayloadHandle payload, uint32_t which, uint32_t owner, uint32_t index, uint32_t part, uint8_t destination[],
     uint64_t capacity, uint64_t* outByteCount);
 /* A LIBERA_GPU_VALUES_* list: capacity counts elements of its type; *outCount is the list length. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_values(
@@ -499,7 +499,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_set_project_opera
 /* #327: the log line for a program that runs functions of a node pack which changed since its export (gpu_payload::
    nodePackNotice), with the name the engine gives the effect; empty when they did not change. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_node_pack_notice(
-    LiberaGpuPayloadHandle payload, uint32_t program, uint32_t index, const char* effect, uint8_t* destination,
+    LiberaGpuPayloadHandle payload, uint32_t program, uint32_t index, const char* effect, uint8_t destination[],
     uint64_t capacity, uint64_t* outByteCount);
 
 /* #291: one operation of the GPU interpreter that reads only its operands, computed by the shader source itself

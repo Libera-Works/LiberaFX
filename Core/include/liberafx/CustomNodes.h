@@ -59,9 +59,9 @@ typedef struct LiberaCustomNodeInvocation {
     uint32_t forceScope, enterPhase;
 } LiberaCustomNodeInvocation;
 
-typedef int32_t(LIBERA_INTEROP_CALL* LiberaCustomNodeFunction)(LiberaCustomNodeInvocation* invocation);
+typedef int32_t(LIBERA_INTEROP_CALL* LiberaCustomNodeFunction)(LiberaCustomNodeInvocation* inOutInvocation);
 /* Optional SoA entry for the CPU particle batch path: one column pointer per input and output word, count each. */
-typedef int32_t(LIBERA_INTEROP_CALL* LiberaCustomNodeBatchFunction)(LiberaCustomNodeInvocation* invocation,
+typedef int32_t(LIBERA_INTEROP_CALL* LiberaCustomNodeBatchFunction)(LiberaCustomNodeInvocation* inOutInvocation,
     uint64_t count, const float* const* inputColumns, float* const* outputColumns);
 typedef int32_t(LIBERA_INTEROP_CALL* LiberaCustomNodeInitialize)(void* state, uint64_t stateBytes, void* context);
 typedef void(LIBERA_INTEROP_CALL* LiberaCustomNodeCleanup)(void* state, uint64_t stateBytes, void* context);

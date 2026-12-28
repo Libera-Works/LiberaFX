@@ -27,7 +27,7 @@ enum { LIBERA_PROFILE_NO_NODE = 0xffffffffu };
 typedef uint64_t (LIBERA_INTEROP_CALL *LiberaProfileBegin)(void* context, uint32_t event, uint32_t nodeIndex);
 typedef void (LIBERA_INTEROP_CALL *LiberaProfileEnd)(void* context, uint64_t token);
 
-typedef struct LIBERA_INTEROP_ALIGN(8) LiberaProfilingHooks {
+typedef struct LiberaProfilingHooks {
     uint32_t structSize;
     uint32_t nodes;     /* 1: a NODE event per node evaluation */
     uint32_t accessors; /* 1: BIND / READ_* / WRITE_PARAMETER events */
@@ -184,12 +184,12 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaEngineStatistics {
 
 /* statistics->structSize must be at least 8. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_statistics(
-    LiberaSpawnableHostHandle host, LiberaEffectStatistics* statistics);
+    LiberaSpawnableHostHandle host, LiberaEffectStatistics* outStatistics);
 /* #257: only the counters of libera_spawnable_host_statistics (LIBERA_STATISTICS_*), without allocating: what an
-   engine reads every frame to warn about the first drop of each kind. Writes min(capacity, *count) values; *count =
+   engine reads every frame to warn about the first drop of each kind. Writes min(capacity, *outCount) values; *outCount =
    LIBERA_STATISTICS_COUNTER_COUNT. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_counters(
-    LiberaSpawnableHostHandle host, uint64_t* counters, uint32_t capacity, uint32_t* count);
+    LiberaSpawnableHostHandle host, uint64_t counters[], uint32_t capacity, uint32_t* outCount);
 /* #376: the Spawnable Group that left out the most spawns at one of its two limits since the host started: running
    instances (memory 0, limit = instances) or their memory (memory 1, limit = bytes). LIBERA_NOT_READY: none did. It
    searches, so call it when LIBERA_STATISTICS_GROUP_INSTANCE_REJECTS or _GROUP_MEMORY_REJECTS leaves zero. */
@@ -206,12 +206,12 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_instan
    then the nodes around it. signals: the Output Signals sent since the effect started. outByteCount gets the size without a
    terminator; destination null asks for the size only. Owner thread, between advances, before the host is released. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_copy_preview_report(
-    LiberaSpawnableHostHandle host, LiberaResult error, uint8_t* destination, uint64_t capacity, uint64_t* outByteCount);
+    LiberaSpawnableHostHandle host, LiberaResult error, uint8_t destination[], uint64_t capacity, uint64_t* outByteCount);
 /* #376: the name of a Spawnable Group or Effect node for a message, UTF-8 without a closing 0, its owners before it
    ("Rocket / Burst"); its id as text when the package has no name for it. destination 0: only the size.
    LIBERA_INSUFFICIENT_WORK: capacity is too small. LIBERA_NODE_NOT_FOUND: no such group. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_copy_group_name(
-    LiberaSpawnableHostHandle host, const uint8_t containerId[16], uint8_t* destination, uint64_t capacity,
+    LiberaSpawnableHostHandle host, const uint8_t containerId[16], uint8_t destination[], uint64_t capacity,
     uint64_t* outByteCount);
 /* #271: the editor's CPU cost measurement of one host (docs/design/thread-provider.md has the threads; the sections
    are in Core/Source/Host/LbCostTiming.h). set_cost_timing(1) starts counting from zero, 0 (the default) stops: off, no
@@ -235,11 +235,11 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaCostTiming {
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_cost_timing(
     LiberaSpawnableHostHandle host, uint32_t on);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_cost_timing(
-    LiberaSpawnableHostHandle host, LiberaCostTiming* costTiming);
+    LiberaSpawnableHostHandle host, LiberaCostTiming* outCostTiming);
 /* Per CPU Particle system, merged over scopes. stride = sizeof(LiberaSystemStatistics) as the caller knows it (at
-   least 24). Writes min(capacity, *count) elements; *count = all systems. */
+   least 24). Writes min(capacity, *outCount) elements; *outCount = all systems. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_system_statistics(
-    LiberaSpawnableHostHandle host, void* systems, uint32_t stride, uint32_t capacity, uint32_t* count);
+    LiberaSpawnableHostHandle host, void* systems, uint32_t stride, uint32_t capacity, uint32_t* outCount);
 /* #151: the stable name of a LIBERA_CPU_BATCH_FALLBACK_* value ("batch", "enumSelect", ...; "unknown" past the end).
    Static string. */
 LIBERA_INTEROP_API const char* LIBERA_INTEROP_CALL libera_cpu_batch_fallback_name(uint32_t fallback);
@@ -257,11 +257,11 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_add_en
 /* The limit registry. Strings are static (valid for the life of the library). */
 LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_limit_count(void);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_limit_info(
-    uint32_t index, const char** id, uint32_t* limitClass, const char** title, const char** value);
+    uint32_t index, const char** outId, uint32_t* outLimitClass, const char** outTitle, const char** outValue);
 /* A counter's id, kind (drop, truncation, skip), the limit id that causes it ("" when none) and whether the engine
    counts it. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_statistics_counter_info(
-    uint32_t counter, const char** id, const char** kind, const char** limit, uint8_t* engine);
+    uint32_t counter, const char** outId, const char** outKind, const char** outLimit, uint8_t* outEngine);
 
 #pragma pack(pop)
 
