@@ -146,7 +146,11 @@ also prevents deleted or renamed effects from lingering in distribution.
 
 ## Bring files of an earlier version into today's form {#upgrade}
 
-`convert` and `batch` read projects of an earlier version and leave them as they are. **`upgrade`** converts the files themselves:
+**In this version `upgrade` changes nothing:** it has no conversion steps yet, so it counts files of 2026.12.583 as current. It does not
+look for nodes that no longer exist; `convert` and `batch` refuse an effect that has one.
+[Open a project from an earlier version](authoring.md#open-a-project-from-an-earlier-version) says what to do with them.
+
+The command is there for later versions that change the form of the files:
 
 ```powershell
 .\LiberaFxConverter.exe upgrade "C:\FX\Source" --check
@@ -154,15 +158,9 @@ also prevents deleted or renamed effects from lingering in distribution.
 ```
 
 - It takes one file, or a folder with everything below it: projects, modules (`.lfxgroup`) and the Point Set and Sprite Animation
-  libraries. The earlier revisions of modules are converted, too.
-- All steps of the Undo histories are converted for good. The last line says how many.
-- Each original stays beside its file, as `<name>.v<version>.lfxproj~`. See
-  [Open a project from an earlier version](authoring.md#open-a-project-from-an-earlier-version).
-- `--check` writes nothing. `--report` writes a JSON file with every file and every note.
-- The program ends with 0 when all is in today's form, and with 1 when a file failed, when a node could not be converted, or when
-  `--check` found something old. Such a node is a closed card in the project; the file is written all the same, because nothing is lost.
-
-Convert a shared folder only when the whole team has the new version: an older one cannot read the files afterwards.
+  libraries.
+- `--check` writes nothing. `--report` writes a JSON file with the result for every file.
+- The program ends with 0 when all files are current, and with 1 when a file cannot be read or is from a newer version.
 
 ## Bake fields, SDFs, flow maps and point sets
 

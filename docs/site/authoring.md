@@ -109,22 +109,15 @@ it is the identity matrix.
 
 ## Open a project from an earlier version
 
-A project from an earlier version of LIBERA FX opens in today's form. A window lists what changed, what you should check, and which
-nodes could not be converted. The file on disk stays as it was until you save.
+Make a copy of the project first. This version opens projects of 2026.12.583 as they are: it has no steps that convert old nodes.
 
-- **The original is kept.** The first save puts it beside the project as `<name>.v<version>.lfxproj~`. Unity, Unreal, Godot and the
-  LIBERA FX tools do not read a file with this name. Your version control has the original already, so add these lines to its ignore file:
-
-  ```text
-  *.lfxproj~
-  *.lfxgroup~
-  ```
-
-- **A node that could not be converted** becomes a closed card. It keeps its wires and everything inside, and says why. You can edit and
-  save the project, but not export it until you replace or delete the card. A later version tries it again when you open the project.
-- **The Undo history stays.** An old step is converted when you go back to it. **Save As** into another folder may convert many steps at
-  once when the project has Effect nodes; the status line counts them.
-- **Copied nodes** from an earlier version are converted when you paste them.
+- **The file on disk stays as it was until you save.** Saving writes over it, and no copy of the old file is kept beside it.
+- **Nodes that no longer exist** open as [unknown nodes](troubleshooting.md#a-node-shows-unknown-node). They keep their settings, their
+  wires and everything inside, also when you save. You cannot export the effect until you replace or delete them. The
+  [release notes](release-notes.md) of each version say what to use instead.
+- **A setting that no longer exists** on a node that is still there has no effect, and no message names it. The release notes list these too.
+- **The Undo history of 2026.12.583 and earlier is left out**, and a message says so. The file keeps it until you save, so the copy
+  still has it for the old version.
 
 A project from a newer version does not open. The message says so.
 

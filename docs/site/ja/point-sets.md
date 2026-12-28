@@ -285,7 +285,7 @@ Procedural の形は、決まった順番で行ごとに点を出します。**D
 
 ![水が池に落ちて、まわりに小さなしずくを飛ばす様子](../images/spray-of-water.jpg)
 
-かんたんな方法：Local Field のグラフで Fluid 3D のカードを右クリックし、**しぶきを追加** を選びます。ここに Event Points、Effect Graph に GPU Particle の **Spray drops** ができます。小さな丸いしずくが飛び上がり、落ちて、水に戻ると消えます。どちらも普通のノードなので、大きさ、色、数を自由に変えられます。サンプルの `Fluid3DSpray` もこの方法で作りました。
+かんたんな方法：Local Field のグラフで Fluid 3D のカードを右クリックし、**しぶきを追加** を選びます。ここに Event Points、Effect Graph に GPU Particle の **Spray drops** ができます。小さな丸いしずくが飛び上がり、落ちて、水に戻ると消えます。どちらも普通のノードなので、大きさ、色、数を自由に変えられます。サンプルの [`Fluid3DSpray`](fluid.md#fluid-3d) もこの方法で作りました。ファイルではないので、AI チャットか [MCP クライアント](mcp-guide.md)に頼んで、開いているドキュメントに追加してもらいます。
 
 これは **実験的な機能の第 1 段階** です。
 

@@ -271,7 +271,7 @@ release_version: "<version>"
 
 # <version> Preview
 
-Released <actual-publication-date>. [Download this version](https://github.com/Libra-Works/LibraFX/releases/tag/v<version>) · [All release notes](../release-notes.md)
+Released <actual-publication-date>. [Download this version](https://github.com/Libera-Works/LiberaFX/releases/tag/v<version>) · [All release notes](../release-notes.md)
 
 ## What changed
 
@@ -285,7 +285,7 @@ Released <actual-publication-date>. [Download this version](https://github.com/L
 
 - <Exact CI, asset-inspection and actual engine observations, with unverified boundaries>
 
-Source: [<short-sha>](https://github.com/Libra-Works/LibraFX/commit/<full-sha>) · [Packaging run](<run-url>)
+Source: [<short-sha>](https://github.com/Libera-Works/LiberaFX/commit/<full-sha>) · [Packaging run](<run-url>)
 ```
 
 ## Finish every release with versioned Pages notes

@@ -285,7 +285,7 @@ With Events **Spray of water**, the points are the places where the surface of a
 
 ![A jet falls into a pool and throws small drops around it](images/spray-of-water.jpg)
 
-The quick way: right-click the card of the Fluid 3D in its Local Field graph and choose **Add spray**. You get the Event Points here and a GPU Particle, **Spray drops**, in the Effect Graph: small round drops that fly up, fall, and end back in the water. They are ordinary nodes, so change their size, colour and number as you like. The sample `Fluid3DSpray` is made this way.
+The quick way: right-click the card of the Fluid 3D in its Local Field graph and choose **Add spray**. You get the Event Points here and a GPU Particle, **Spray drops**, in the Effect Graph: small round drops that fly up, fall, and end back in the water. They are ordinary nodes, so change their size, colour and number as you like. The sample [`Fluid3DSpray`](fluid.md#fluid-3d) is made this way. It is not a file: ask AI Chat or an [MCP client](mcp-guide.md) to add it to the open document.
 
 This is **experimental, a first stage**.
 
