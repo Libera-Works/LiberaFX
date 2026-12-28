@@ -19,6 +19,7 @@ using namespace liberafx::interop_detail;
 static_assert(LIBERA_FRAME_ALL_STEPS == liberafx::kLbFrameAllSteps && LIBERA_FRAME_HOLD == liberafx::kLbFrameHold &&
               LIBERA_ADVANCE_BY_MAXIMUM_SECONDS == liberafx::kLbAdvanceByMaximumSeconds);
 static_assert(sizeof(LiberaEffectFrame) == 32 && offsetof(LiberaEffectFrame, result) == 24);
+void stagesForgetWorld(const liberafx::EffectWorld &world); // LbInteropPlayer.cpp
 auto createEffectWorld(const liberafx::EffectWorldOptions &options, LiberaEffectWorldHandle *outWorld) -> LiberaResult
 {
     *outWorld = 0;
@@ -208,6 +209,7 @@ int32_t LIBERA_INTEROP_CALL libera_effect_world_release(LiberaEffectWorldHandle 
             {
                 return LIBERA_BUSY;
             }
+            stagesForgetWorld(*found->second.world);
             effectWorlds.erase(found);
             return LIBERA_OK;
         });

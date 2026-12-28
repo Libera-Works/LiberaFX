@@ -1,0 +1,23 @@
+frame 0 a play 1 property port=2 width=1
+frame 0 | a playing t=0.0167 scopes=0 | b idle t=0.0000 scopes=0
+frame 5 b play 1 property port=2 width=1
+frame 5 | a playing t=0.1000 scopes=0 | b playing t=0.0167 scopes=0
+frame 10 a play 1 paused reason=0
+frame 10 | a playing+paused t=0.1667 scopes=0 | b playing t=0.1000 scopes=0
+frame 15 | a playing+paused t=0.1667 scopes=0 | b playing t=0.1833 scopes=0
+frame 20 a play 1 resumed reason=0
+frame 20 | a playing t=0.1833 scopes=0 | b playing t=0.2667 scopes=0
+frame 25 b play 1 gone reason=2
+frame 25 b play 1 finished: stopped, plays again
+frame 25 b play 2 property port=2 width=1
+frame 25 | a playing t=0.2667 scopes=0 | b playing t=0.0167 scopes=0
+frame 30 | a playing t=0.3500 scopes=0 | b playing t=0.1000 scopes=0
+frame 35 | a playing t=0.4333 scopes=0 | b playing t=0.1833 scopes=0
+frame 40 a play 1 gone reason=1
+frame 40 a play 1 finished: ended
+frame 40 | a finished t=0.5000 scopes=0 | b playing t=0.2667 scopes=0
+frame 45 | a finished t=0.5000 scopes=0 | b playing t=0.3500 scopes=0
+frame 50 b play 2 gone reason=2
+frame 50 b play 2 finished: stopped
+frame 50 | a finished t=0.5000 scopes=0 | b idle t=0.0000 scopes=0
+frame 55 | a finished t=0.5000 scopes=0 | b idle t=0.0000 scopes=0

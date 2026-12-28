@@ -1,7 +1,7 @@
 # The playback object (#574 step 9)
 
-**Status: design, accepted 2026-12-28 with the answers of §4. Nothing of it is built.** The decisions it follows are in [game-api.md](game-api.md) §10 and [shared-plugin-code.md](shared-plugin-code.md) §2.4 (#1 to #8, B1 to B4). What the engines do
-today is in `Tests/playback-table.txt`, which lands in a request of its own; Unity and Godot have played it, Unreal has not yet.
+**Status: design, accepted 2026-12-28 with the answers of §4. Step 1 is built (Core and the C interface, §6); no engine uses it yet.** The decisions it follows are in [game-api.md](game-api.md) §10 and [shared-plugin-code.md](shared-plugin-code.md) §2.4 (#1 to #8, B1 to B4). `Tests/playback-table.txt`
+holds the target; Core plays all of it, and what an engine still does otherwise is in its `differs` lines (Unity and Godot; Unreal has not played it yet).
 
 [code] was read, [table] was seen in a run of the table, [estimate] is neither.
 
@@ -55,7 +55,7 @@ the events does not change.
 1. The end of every play that was over before this frame's advance: error, Gone, `finished`.
 2. Hidden, Shown, Paused, Resumed.
 3. What the effects themselves tell: their instances that began and ended, then their own Signals and changed Output Properties.
-4. Global Signals and Global Output Properties.
+4. Global Signals.
 5. The end of every play that this frame's advance or a handler ended: error, Gone of its instances, Gone, `finished`.
 
 So nothing with an effect's ID comes after its Gone, as [sound.md](sound.md) promises, and global Signals still come after every effect's own events, as [global-game-io.md](global-game-io.md) promises. This is why the ends are a line
@@ -115,7 +115,7 @@ calls `add` with the delta that is right for it, as it does today with its queue
 | It throws (C#) | the plugin catches it at each handler, logs it and asks for the next event, as today. `end_frame` stands in a `finally` |
 | `end_frame` never came | the next `begin_frame` ends the old frame first; what was not told is told in the new one, before all else |
 | It ends the game's world or stage | a call with the handle of a stage that is gone returns InvalidHandle, and the loop ends. C++ engines hold the stage by a shared pointer while they tell. Nothing of the object is read after a handler |
-| It steps by hand (`advance_now`) | the effects advance in the call. Their events go to the end of the list that is being told, never into the handler itself |
+| It steps by hand (`begin_step`) | the effects advance in the call. Their events go to the end of the list that is being told, never into the handler itself |
 | It opens another level | the engines do that after the frame. When a world goes, the ends of its players are told as `gone:owner` in the next frame of any world, as sound.md asks |
 
 Core has a test for each row, with the C interface; the first and the third also get one in each engine.
@@ -150,60 +150,56 @@ kinds are heard, as `StateSignals::setHeard` does.
 - Render scopes, draws, cameras, bones.
 - When finished: Hide, Disable, Destroy. Core says with the event whether the effect plays again already.
 - What a switched-off object does (#8).
-- `gone:owner`: the engine calls `release` when the object is gone. Deleting inside a handler drops the waiting Signals at once, so the plugin calls `drop_signals` when the game marks its object for deletion, as far as the engine
+- `gone:owner`: the engine calls `release` when the object is gone. Deleting inside a handler drops the waiting Signals at once, so the plugin calls `drop_events` when the game marks its object for deletion, as far as the engine
   tells: Godot by `is_queued_for_deletion` before each event, Unity by its null check, Unreal by the end of play.
 
-**The debugger** of the tool holds the host on a job of its own for a while. `hold` takes a player out of the frame, `give_back` puts it in again.
+**The debugger** of the tool holds the host on a job of its own for a while. `hold` with 1 takes a player out of the frame, with 0 it is in again.
 
-**Previews of the editor and stepping by hand** (`_advance_together`, `AdvancePreview`, clips) use a stage of their own or `advance_now` with a list of players: steps 2 to 7 with the time given.
+**Previews of the editor and stepping by hand** (`_advance_together`, `AdvancePreview`, clips) use a stage of their own or `begin_step` with a list of players: steps 2 to 7 with the time given.
 
 ## 6. The C interface
 
-New header `liberafx/Player.h`; Unity uses only this, and an own engine may. The host functions stay for those who want to do without it.
+`liberafx/Player.h`; its comments are the reference. Unity uses only this, and an own engine may. The host functions stay for those who want to do without it. In C++ the same is `Player` (`LbPlayer.h`) and `Stage` (`LbStage.h`).
 
 ```c
-typedef uint64_t LiberaStageHandle, LiberaPlayerHandle;
-
-typedef struct LiberaPlayerState {      /* 64 bytes */
-    uint32_t structSize, state, paused, play;
-    uint64_t effectId, host;            /* host: for properties, Signals and draws; 0: none */
-    double effectTime, realTime;
-    int32_t lastResult; uint32_t reserved;
-    uint64_t reserved2;
-} LiberaPlayerState;
-
-typedef struct LiberaPlayerEvent {      /* one record for every kind */
-    uint32_t structSize, kind;          /* STATE, INSTANCE, SIGNAL, PROPERTY, ERROR, FINISHED */
-    uint64_t user, effectId, instance;  /* user: what the engine gave to libera_player_create */
-    uint32_t play, reason;
-    int32_t result;                     /* ERROR */
-    uint32_t playsAgain;                /* FINISHED: do not hide or destroy the object */
-    LiberaGameIoEvent signal;           /* SIGNAL, PROPERTY */
-} LiberaPlayerEvent;
-
 libera_stage_create / release           /* one per running game; takes the State Signals and the globals, or none */
 libera_player_create(stage, user, &player) / libera_player_release(player)   /* release: the object is gone */
 libera_player_set_heard(player, kinds)  /* what the game listens to; the rest is not made */
-libera_player_play(player, &request)    /* request: package bytes or prepared, options, restart, wait for libraries */
-libera_player_stop(player, signalName)  libera_player_finish(player, seconds)  libera_player_set_paused(player, on)
+libera_player_play(player, &needsHost)  /* 1: make a host, configure it, then one of the next two */
+libera_player_begin(player, host)       /* the player owns it from now on; the start step */
 libera_player_fail(player, result, message)   /* what only the engine can find wrong */
-libera_player_drop_signals(player)      /* the object is marked for deletion */
-libera_player_state(player, &state)
-libera_player_hold / give_back
+libera_player_stop(player, signalName)  libera_player_finish(player, seconds)  libera_player_set_paused(player, on)
+libera_player_drop_events(player)       /* the object is marked for deletion */
+libera_player_hold(player, on)          libera_player_state(player, &state)
 
-libera_stage_add(stage, world, player, delta, timeScale)
-libera_stage_begin_frame(stage, world, worldDelta, &items, &count)   /* items: player, user, host, time, delta, result */
-libera_stage_advance(stage, world)
-libera_stage_scopes(stage, world, &changes, &count)       /* player, slot, container, instance, began or ended */
-libera_stage_next_event(stage, &event, &hasEvent)
-libera_stage_end_frame(stage, world)
-libera_stage_advance_now(stage, world, players, count, delta)
+libera_stage_add(stage, world, &add)    /* player, delta, time scale */
+libera_stage_begin_frame(stage, world, worldDelta, &items, &count)   /* or begin_step: these players only, by hand */
+libera_stage_advance(stage)
+libera_stage_scopes(stage, player, &changes, &count)      /* player, slot, began or ended */
+libera_stage_next_event(stage, &event, &hasEvent)         /* event_property, event_property_by_id, event_message */
+libera_stage_end_frame(stage)
 ```
 
 The arrays belong to Core and hold until the next call of the stage. The properties of an event are read by name or by the number of the name, only until the next `next_event`.
+
+**Where step 1 differs from the text above, and what it adds:**
+
+- *The host.* The engine makes and configures it and gives it with `begin`; Core frees it, or gives it back to its pool. So everything that an engine sets before the first step stays where it is, and `play` takes no package.
+  It is freed when the next frame of its world begins and nothing of the frame before still waits.
+- *The seed* is still chosen by the engine; it moves with the Godot step.
+- *Instances.* `INSTANCE` events (Spawn, Stop, Destroy, Force) of an effect come before its Signals. That is today's order: `OnHostEvent` and `HostEventReceived` get all of them first. The Gone of a single instance comes with the ends,
+  after its last Signal; when the whole effect ends, its own Gone says it for all.
+- *`finish(0)`* ends an effect inside the call, but its Signals, its Gone and `finished` come at its place of the next frame, also when it is paused.
+- *Who listens* is asked at the advance: a listener that a handler adds hears from the next frame on.
+- *A Signal keeps its Output Properties* until its handler has returned, also when the host has gone on: a handler that steps by hand, a frame that a handler broke, a full queue. Only then something is copied. Those of a global Signal hold until
+  the next advance of its world, as before.
+- *There is no event for global Output Properties*; globals of that kind do not exist.
+- *A Force of the whole effect* (a tag, its graph) ends in the state Finished with the reason Stopped, as in Unity today.
+- *Nothing is static*: two games in one process (Play In Editor with a server) are two stages. The guard of §4 b holds for the whole stage: while one of its worlds advances, every call returns Busy.
+- *`add` takes a struct*, so that an array form can come later without a second kind of call.
 C# asks for the state only when the game does, and otherwise reads it from the items of the frame. No memory is taken in a frame once the lists have grown (#388).
 
-**From plain C.** An engine without components of its own calls `add` for each player it plays, then the seven steps; `Core/examples/MinimalAdapter` gets a second form that does so, and its log is compared in CI. `world` is a
+**From plain C.** An engine without components of its own calls `add` for each player it plays, then the seven steps; `Core/examples/MinimalAdapter/PlaybackAdapter.c` does so, and its log is compared in CI. `world` is a
 `LiberaEffectWorldHandle`, as today. custom-engine.md is rewritten on this interface when it has landed.
 
 ## 7. What goes away
@@ -221,7 +217,7 @@ is not part of this step; the state is no longer mirrored, both read the player.
 
 | | What | Proof before the next |
 | ---: | --- | --- |
-| 1 | Core: player and stage with their tests, and the C interface. No engine uses it | Core plays **all** 40 cases of the table through the C interface, where it plays 15 today; the target events are its expectation |
+| 1 | Core: player and stage with their tests, and the C interface. No engine uses it. **Done 2026-12-28** | Core plays **all** 40 cases of the table through the C interface; the target events are its expectation (`--playback-table`, `liberafx_stage_tests`) |
 | 2 | Godot | its table; the pictures and tests of playback |
 | 3 | Unity | the same, both passes |
 | 4 | Unreal | the same, both passes, and the ship build |
@@ -244,8 +240,7 @@ candidate. Unreal last: the advance on a task and the two components make it the
 | Unity | `LiberaFxSharedSimulation.AdvanceQueued`, `LiberaFxEffect.cs` (`LateUpdate`, `CompleteSharedFrame`, `AdvanceFrame`, `FinishFrame`), `.State`, `.Finished`, `.Events`, `LiberaFxGlobals.States` | uses the C interface only; the structures of the mirror are checked by `UnityStructSizesTests`. `LiberaFxCpuSpriteBatches.Begin` and `LiberaGpuPool.BeginScope` stay around the drawing alone. Remove the switch and its Inspector row; the preview world (`.PreviewWorld`) has a stage of its own |
 | Unreal | `LiberaSharedEffectWorld.cpp` (`Gather`, `Start`, `Finish`, `Complete`), `LiberaSpawnableComponent.cpp` (`TickComponent`, `CompleteSharedFrame`, `DrainEvents`, `ReleaseHost`), `...Playback`, `LiberaEffectFinished`, `LiberaStateSignals`, `LiberaEffectComponent.cpp` | `begin_frame` and the inputs on the game thread, `advance` on the task, the rest in `Finish`. Every call waits for the task first (§4 b). Two components read one player; `ClosePlayIfOver` goes. The game may be paused: `OnWorldTickEnd` then makes the frame without effects. Game code must compile without the editor; `suite:unreal-ship` |
 
-**In the table.** Step 1 rewrites the `do` lines once to the targets, and each engine gets `differs` lines for what it does until its own step. When an engine has moved, it has none left. Today there are 39, 35 of Godot and 4 of Unity's
-second pass. What changes for games, with the cases that show it:
+**In the table.** The `do` lines hold the targets, and each engine has `differs` lines for what it does until its own step. When an engine has moved, it has none left. What changes for games, with the cases that show it:
 
 | Change | Cases |
 | --- | --- |

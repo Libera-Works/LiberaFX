@@ -159,6 +159,7 @@ target_sources(liberafx_runtime PRIVATE Source/Host/LbSpawnableHostScope.cpp Sou
 target_sources(liberafx_runtime PRIVATE Source/Host/LbSpawnableHostSignalProperties.cpp) # #290
 target_sources(liberafx_runtime PRIVATE Source/Host/LbGlobalGameIo.cpp Source/Host/LbGlobalGameIoReader.cpp) # #290
 target_sources(liberafx_runtime PRIVATE Source/Host/LbStateSignals.cpp) # #352
+target_sources(liberafx_runtime PRIVATE Source/Host/LbPlayer.cpp Source/Host/LbStage.cpp Source/Host/LbStageEvents.cpp) # #574
 target_sources(liberafx_runtime PRIVATE Source/Package/LbPackageGameIo.cpp) # #424
 target_sources(liberafx_runtime PRIVATE Source/Package/LbPackageNeeds.cpp) # #391
 target_sources(liberafx_runtime PRIVATE Source/Vm/LbLogicalNodes.cpp)
@@ -244,7 +245,8 @@ if(LIBERAFX_BUILD_INTEROP)
     target_sources(liberafx_native PRIVATE Source/Interop/LbInteropRuntimeProfile.cpp)
     target_sources(liberafx_native PRIVATE Source/Interop/LbInteropBudget.cpp)
     target_sources(liberafx_native PRIVATE Source/Interop/LbInteropGameTags.cpp)
-    target_sources(liberafx_native PRIVATE Source/Interop/LbInteropGlobalGameIo.cpp Source/Interop/LbInteropStateSignals.cpp)
+    target_sources(liberafx_native PRIVATE Source/Interop/LbInteropGlobalGameIo.cpp Source/Interop/LbInteropStateSignals.cpp
+        Source/Interop/LbInteropPlayer.cpp)
     target_sources(liberafx_native PRIVATE Source/Interop/LbInteropDrawVisibility.cpp)
     target_sources(liberafx_native PRIVATE Source/Interop/LbInteropLodViews.cpp)
     target_sources(liberafx_native PRIVATE Source/Interop/LbInteropDrawBatches.cpp)

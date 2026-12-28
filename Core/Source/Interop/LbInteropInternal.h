@@ -16,10 +16,12 @@
 #include "liberafx/engine/Host/LbBuiltinSignals.h"
 #include "liberafx/engine/Host/LbEffectLifecycle.h"
 #include "liberafx/engine/Host/LbGeneratorPool.h"
+#include "liberafx/engine/Host/LbGlobalGameIo.h"
 #include "liberafx/engine/Host/LbNamedIo.h"
 #include "liberafx/engine/Host/LbSceneBindings.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "liberafx/engine/Host/LbSpawnableHostPool.h"
+#include "liberafx/engine/Host/LbStateSignals.h"
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include "liberafx/engine/Vm/LbVfxRuntime.h"
 #include "liberafx/engine/Host/LbProjectNodes.h"
@@ -152,6 +154,7 @@ struct NativeSpawnableHost final {
   liberafx::SpawnableHost* pooledHost = nullptr;
   std::shared_ptr<NativeSpawnableHostPool> poolOwner;
   liberafx::SpawnableHostLease lease{};
+  bool playerOwned = false; // #574: a player releases it
   auto get() const noexcept -> liberafx::SpawnableHost* {
     return host ? host.get() : prepared ? prepared.get() : pooledHost;
   }
@@ -175,6 +178,13 @@ void reserveSpawnableHostHandles(std::size_t additionalPoolCapacity = 0);
 auto releasePooledSpawnableHost(LiberaSpawnableHostHandle handle) -> LiberaResult;
 
 auto toLiberaResult(liberafx::Result result) noexcept -> LiberaResult;
+// The events that a host, a stage or the global Game I/O gives (LbInteropPlayer.cpp).
+auto toLiberaEvent(const liberafx::NamedIoEvent &event) noexcept -> LiberaGameIoEvent;
+auto toLiberaEvent(const liberafx::SpawnableHostEvent &event) noexcept -> LiberaSpawnableHostEvent;
+auto toLiberaEvent(const liberafx::GlobalSignalEvent &event) noexcept -> LiberaGlobalSignal;
+// The stores behind the handles; null: there is none.
+auto findGlobalGameIo(LiberaGlobalIoHandle handle) -> std::shared_ptr<liberafx::GlobalGameIo>;
+auto findStateSignals(LiberaStateSignalsHandle handle) -> std::shared_ptr<liberafx::StateSignals>;
 // Project nodes plus nodes registered through libera_custom_nodes_register (immutable, never freed).
 auto customNodeRegistry() -> liberafx::host::ProjectNodeRegistry;
 // A LiberaSpawnableHostOptions (NULL = defaults) as SpawnableHostOptions, without custom node policies.

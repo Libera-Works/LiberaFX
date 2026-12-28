@@ -1,0 +1,28 @@
+frame 0 a play 1 spawn instance=1
+frame 0 a play 1 spawn instance=1
+frame 0 | a ending t=0.0167 scopes=2 | b idle t=0.0000 scopes=0
+frame 5 b play 1 spawn instance=1
+frame 5 b play 1 spawn instance=1
+frame 5 | a ending t=0.1000 scopes=2 | b ending t=0.0167 scopes=2
+frame 10 a play 1 paused reason=0
+frame 10 | a ending+paused t=0.1667 scopes=2 | b ending t=0.1000 scopes=2
+frame 15 | a ending+paused t=0.1667 scopes=2 | b ending t=0.1833 scopes=2
+frame 20 a play 1 resumed reason=0
+frame 20 | a ending t=0.1833 scopes=2 | b ending t=0.2667 scopes=2
+frame 25 b play 1 gone reason=2
+frame 25 b play 1 finished: stopped, plays again
+frame 25 b play 2 spawn instance=1
+frame 25 b play 2 spawn instance=1
+frame 25 | a ending t=0.2667 scopes=2 | b ending t=0.0167 scopes=2
+frame 30 | a ending t=0.3500 scopes=2 | b ending t=0.1000 scopes=2
+frame 35 | a ending t=0.4333 scopes=2 | b ending t=0.1833 scopes=2
+frame 40 | a ending t=0.5167 scopes=2 | b ending t=0.2667 scopes=2
+frame 45 a play 1 stop instance=1
+frame 45 a play 1 stop instance=1
+frame 45 a play 1 gone reason=1
+frame 45 a play 1 finished: ended
+frame 45 | a finished t=0.6000 scopes=0 | b ending t=0.3500 scopes=2
+frame 50 b play 2 gone reason=2
+frame 50 b play 2 finished: stopped
+frame 50 | a finished t=0.6000 scopes=0 | b idle t=0.0000 scopes=0
+frame 55 | a finished t=0.6000 scopes=0 | b idle t=0.0000 scopes=0

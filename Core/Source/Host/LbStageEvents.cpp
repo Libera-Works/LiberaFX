@@ -1,0 +1,338 @@
+// The list of events of a running game (LbStage.h).
+#include "LbSpawnableHostInternal.h"
+#include "LbStageInternal.h"
+
+#include <algorithm>
+#include <utility>
+
+namespace liberafx {
+using namespace stage_detail;
+
+namespace {
+auto wholeEffect(const SpawnableHostEvent& event) noexcept -> bool
+{
+    static constexpr std::uint8_t kLbNoContainer[16]{};
+    return event.instanceId == 0 && std::memcmp(event.containerId, kLbNoContainer, 16) == 0;
+}
+} // namespace
+
+auto Stage::Impl::isDropped(std::uint64_t effect) const noexcept -> bool
+{
+    return std::find(dropped.begin(), dropped.end(), effect) != dropped.end();
+}
+
+void Stage::Impl::gatherLives(Player& player, SpawnableHost& host, std::uint32_t play)
+{
+    const auto heard = (player.heard_ & stageEventBit(StageEventKind::Instance)) != 0;
+    const auto found = slots.find(&player);
+    auto event = SpawnableHostEvent{};
+    while (host.popEvent(event))
+    {
+        if (event.kind == SpawnableHostEventKind::ForceTerminated && !wholeEffect(event))
+        {
+            auto& item = forced.emplace_back();
+            item.player = &player;
+            std::memcpy(item.scope.containerId, event.containerId, 16);
+            item.scope.instanceId = event.instanceId;
+        }
+        if (heard)
+        {
+            lives.push_back(event);
+            gathered.push_back({StageEventKind::Instance, 0, &player, player.user_, host.effectId(), player.order_, play, lives.size() - 1});
+        }
+        if (found == slots.end() || wholeEffect(event) || event.kind == SpawnableHostEventKind::Signal) continue;
+        auto& scopes = found->second;
+        const auto slot = scopes.find(event.containerId, event.instanceId);
+        if (event.kind == SpawnableHostEventKind::Spawn)
+        {
+            if (slot != ScopeSlots::kLbNoSlot) continue;
+            const auto fresh = scopes.add(event.containerId, event.instanceId);
+            scopes[fresh].batch = batch;
+            scopes[fresh].change = changes.size();
+            changes.push_back({&player, player.user_, play, fresh, true, event});
+        }
+        else if (slot != ScopeSlots::kLbNoSlot)
+        {
+            if (scopes[slot].batch == batch) changes[scopes[slot].change].player = nullptr; // the engine never saw it
+            else changes.push_back({&player, player.user_, play, slot, false, event});
+            scopes.remove(slot);
+        }
+    }
+}
+
+void Stage::Impl::gather(Player& player, SpawnableHost& host, std::uint32_t play)
+{
+    const auto waits = host.deliveries();
+    if (waits & kLbDeliveryEvents) gatherLives(player, host, play);
+    if (!(waits & kLbDeliveryGameIo)) return;
+    auto payload = WaitingSignal{};
+    while (host.popGameIoEvent(payload.event))
+    {
+        const auto kind = payload.event.kind == NamedIoKind::OutputSignal ? StageEventKind::Signal : StageEventKind::Property;
+        if (!(player.heard_ & stageEventBit(kind))) continue;
+        payload.host = &host;
+        signals.push_back(payload);
+        gathered.push_back({kind, 0, &player, player.user_, payload.event.effect, player.order_, play, signals.size() - 1});
+    }
+}
+
+// The host is about to advance again: what its waiting Signals say of its Output Properties is copied.
+void Stage::Impl::keepProperties(std::size_t from, SpawnableHost& host)
+{
+    const auto* store = host.impl_->signalProperties();
+    if (!store) return;
+    for (auto index = from; index < signals.size(); ++index)
+    {
+        auto& payload = signals[index];
+        if (payload.host != &host || payload.layout || payload.event.kind != NamedIoKind::OutputSignal) continue;
+        const auto* snapshot = store->find(payload.event.properties);
+        if (!snapshot) continue;
+        const auto& layout = store->layouts[snapshot->sender.layout];
+        const auto* lanes = store->lanes(*snapshot);
+        payload.lane = keptLanes.size();
+        keptLanes.insert(keptLanes.end(), lanes, lanes + layout->lanes);
+        payload.layout = layout;
+    }
+}
+
+void Stage::Impl::keepWaitingProperties()
+{
+    const auto current = inHandler && currentKind == StageEventKind::Signal; // a step by hand in its handler
+    if (allTold() && !current) return;
+    for (auto index = stepBegin; index < items.size(); ++index)
+        if (items[index].player) keepProperties(0, *items[index].host);
+    if (current) currentSignal = signals[currentPayload];
+}
+
+void Stage::Impl::collectStates()
+{
+    if (!options.signals) return;
+    (void)options.signals->collect(); // no memory: what is missing comes with the next frame
+    auto signal = StateSignal{};
+    const auto add = [&] {
+        const auto found = effects.find(signal.effect);
+        const auto entry = found == effects.end() ? EffectEntry{} : found->second;
+        stateRecords.push_back(signal);
+        queue.push_back({StageEventKind::State, 0, entry.player, entry.user, signal.effect, entry.order, entry.play, stateRecords.size() - 1});
+    };
+    while (options.signals->nextState(signal)) add();
+    while (options.signals->nextGone(signal)) states.push_back(signal);
+}
+
+// The end of plays: Error, Gone, Finished of each, in the order in which they began. late: also single instances that are gone;
+// before the frame their Signals may still wait.
+void Stage::Impl::collectEnds(bool late)
+{
+    const auto from = queue.size();
+    if (!late && options.signals)
+    {
+        // Hidden and Paused wait in the store for collectStates: only the Gone is taken here.
+        (void)options.signals->collect();
+        auto signal = StateSignal{};
+        while (options.signals->nextGone(signal)) states.push_back(signal);
+    }
+    auto left = std::size_t{};
+    for (const auto& signal : states)
+    {
+        const auto found = effects.find(signal.effect);
+        const auto entry = found == effects.end() ? EffectEntry{} : found->second;
+        // finish(0) ends an effect inside the call: its Signals and its end come with the frame that it is in.
+        const auto notClosed = found != effects.end() && !signal.instance && !entry.over;
+        if ((signal.instance && !late) || entry.later || notClosed)
+        {
+            states[left++] = signal;
+            continue;
+        }
+        stateRecords.push_back(signal);
+        queue.push_back({StageEventKind::State, static_cast<std::uint8_t>(signal.instance ? 2 : 3), entry.player, entry.user, signal.effect,
+                         entry.order, entry.play, stateRecords.size() - 1});
+    }
+    states.resize(left);
+    for (auto entry = effects.begin(); entry != effects.end();)
+        entry = entry->second.over && !entry->second.later ? effects.erase(entry) : std::next(entry);
+    left = 0;
+    for (auto index = std::size_t{}; index < ends.size(); ++index)
+    {
+        if (ends[index].later)
+        {
+            if (left != index) ends[left] = std::move(ends[index]);
+            ++left;
+            continue;
+        }
+        auto& end = told.emplace_back(std::move(ends[index]));
+        const auto add = [&](StageEventKind kind, std::uint8_t phase) {
+            queue.push_back({kind, phase, end.player, end.user, end.effect, end.order, end.play, told.size() - 1});
+        };
+        if (end.reason == FinishReason::Failed) add(StageEventKind::Error, 1);
+        add(StageEventKind::Finished, 4);
+    }
+    ends.resize(left);
+    std::stable_sort(queue.begin() + static_cast<std::ptrdiff_t>(from), queue.end(), [](const Record& a, const Record& b) {
+        return a.order != b.order ? a.order < b.order : a.phase < b.phase;
+    });
+}
+
+// The plays of this frame that are over, once their Signals are told.
+void Stage::Impl::closeEnded(bool withGlobals) noexcept
+{
+    for (const auto& item : items)
+    {
+        auto* player = item.player;
+        if (!player || player->play_ != item.play || player->host() != item.host || !item.host->rootFinished()) continue;
+        if (withGlobals) (void)item.host->handOverGlobalSignals(); // #290: what a handler made it send at the very end
+        const auto later = std::exchange(inEnd, false);
+        player->closePlay(PlayState::Finished, FinishReason::Ended, Result::Ok, false);
+        inEnd = later;
+    }
+}
+
+auto Stage::Impl::give(const Record& record, StageEvent& out) -> bool
+{
+    out = {};
+    out.kind = currentKind = record.kind;
+    out.player = record.player;
+    out.user = record.user;
+    out.effect = record.effect;
+    out.play = record.play;
+    auto* player = record.player;
+    switch (record.kind)
+    {
+    case StageEventKind::State:
+    {
+        const auto& signal = stateRecords[record.payload];
+        // A handler may have ended the effect since: then its own Gone says it all.
+        if ((signal.type != StateSignalType::Gone || signal.instance) && !options.signals->find(signal.effect)) return false;
+        out.state = signal.type;
+        out.gone = signal.reason;
+        out.instance = signal.instance;
+        return true;
+    }
+    case StageEventKind::Instance:
+        if (!player || player->leaving_ || isDropped(record.effect)) return false;
+        currentLife = lives[record.payload];
+        out.instance = currentLife.instanceId;
+        out.lifecycle = &currentLife;
+        return true;
+    case StageEventKind::Signal:
+    case StageEventKind::Property:
+    {
+        if (!player || player->leaving_ || isDropped(record.effect)) return false;
+        const auto& payload = signals[record.payload];
+        const auto& sender = payload.event.identity;
+        if (sender.instanceId)
+        {
+            // A handler has forced this instance: that takes back what it has sent.
+            if (player->host() == payload.host && (payload.host->deliveries() & kLbDeliveryEvents)) gatherLives(*player, *payload.host, record.play);
+            for (const auto& item : forced)
+                if (item.player == player && item.scope.instanceId == sender.instanceId &&
+                    std::memcmp(item.scope.containerId, sender.containerId, 16) == 0)
+                    return false;
+        }
+        currentPayload = record.payload;
+        currentSignal = signals[currentPayload];
+        out.instance = currentSignal.event.instance;
+        out.signal = &currentSignal.event;
+        return true;
+    }
+    case StageEventKind::Error:
+    case StageEventKind::Finished:
+    {
+        if (!player || player->leaving_ || !(player->heard_ & stageEventBit(record.kind))) return false;
+        const auto& end = told[record.payload];
+        out.result = end.result;
+        out.finish = end.reason;
+        out.playsAgain = player->play_ != record.play;
+        currentMessage = end.message;
+        out.message = currentMessage.c_str();
+        return true;
+    }
+    default: return false;
+    }
+}
+
+auto Stage::nextEvent(StageEvent& out) noexcept -> bool
+{
+    auto& stage = *impl_;
+    if (!stage.takesCalls() || !stage.open || stage.depth > 1) return false;
+    stage.inHandler = stage.inEnd = false;
+    try
+    {
+        for (;;)
+        {
+            while (stage.head < stage.queue.size())
+            {
+                const auto record = stage.queue[stage.head++];
+                if (!stage.give(record, out)) continue;
+                stage.inHandler = true;
+                stage.inEnd = record.phase != 0;
+                return true;
+            }
+            if (stage.telling == Impl::Telling::Before)
+            {
+                stage.telling = Impl::Telling::Effects;
+                stage.collectStates();
+                continue;
+            }
+            if (!stage.gathered.empty())
+            {
+                stage.queue.insert(stage.queue.end(), stage.gathered.begin(), stage.gathered.end());
+                stage.gathered.clear();
+                continue;
+            }
+            const auto global = [&] {
+                while (stage.options.globals && stage.options.globals->nextSignal(stage.currentGlobal))
+                {
+                    if (stage.isDropped(stage.currentGlobal.effect)) continue;
+                    out = {};
+                    out.kind = stage.currentKind = StageEventKind::GlobalSignal;
+                    out.effect = stage.currentGlobal.effect;
+                    out.instance = stage.currentGlobal.instance;
+                    out.global = &stage.currentGlobal;
+                    if (const auto found = stage.effects.find(out.effect); found != stage.effects.end())
+                    {
+                        out.player = found->second.player;
+                        out.user = found->second.user;
+                        out.play = found->second.play;
+                    }
+                    return true;
+                }
+                return false;
+            };
+            if (stage.telling == Impl::Telling::Ends) return false;
+            stage.inHandler = global();
+            if (!stage.inHandler)
+            {
+                stage.closeEnded(true);
+                stage.inHandler = global();
+            }
+            if (stage.inHandler) return true;
+            stage.telling = Impl::Telling::Ends;
+            if (stage.options.signals)
+            {
+                (void)stage.options.signals->collect();
+                auto signal = StateSignal{};
+                while (stage.options.signals->nextGone(signal)) stage.states.push_back(signal);
+            }
+            stage.collectEnds(true);
+        }
+    }
+    catch (...)
+    {
+        return false; // no memory: what waits comes with the next frame
+    }
+}
+
+auto Stage::eventProperty(NameId name, double values[16], std::uint8_t& width, EventPropertyPort* port) const noexcept -> Result
+{
+    const auto& stage = *impl_;
+    width = 0;
+    if (!stage.takesCalls()) return Result::Busy;
+    if (stage.currentKind == StageEventKind::GlobalSignal)
+        return stage.options.globals->signalProperty(stage.currentGlobal, name, values, width, port);
+    if (stage.currentKind != StageEventKind::Signal || !stage.currentSignal.host) return Result::InvalidArgument;
+    const auto& current = stage.currentSignal;
+    if (current.layout) return current.layout->read(name, stage.keptLanes.data() + current.lane, values, width, port);
+    return current.host->eventProperty(current.event, name, values, width, port);
+}
+
+} // namespace liberafx

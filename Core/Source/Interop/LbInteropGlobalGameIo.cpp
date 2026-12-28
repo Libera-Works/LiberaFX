@@ -65,6 +65,8 @@ auto validKind(std::uint32_t kind) noexcept -> bool
 }
 } // namespace
 
+auto liberafx::interop_detail::findGlobalGameIo(LiberaGlobalIoHandle handle) -> std::shared_ptr<liberafx::GlobalGameIo> { return find(handle); }
+
 LiberaResult LIBERA_INTEROP_CALL libera_global_io_create(LiberaGlobalIoHandle* outGlobals)
 {
     if (!outGlobals) return LIBERA_INVALID_ARGUMENT;
@@ -199,15 +201,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_global_io_next_signal(LiberaGlobalIoHand
     return withStore(globals, [&](liberafx::GlobalGameIo& store) -> LiberaResult {
         auto event = liberafx::GlobalSignalEvent{};
         if (!store.nextSignal(event)) return LIBERA_OK;
-        outSignal->width = event.width;
-        std::memcpy(outSignal->id, event.id.data(), event.id.size());
-        outSignal->host = event.sender;
-        outSignal->effectTime = event.time;
-        std::memcpy(outSignal->values, event.values, sizeof(event.values));
-        std::memcpy(outSignal->position, event.position, sizeof(event.position));
-        outSignal->properties = event.properties;
-        outSignal->effectId = event.effect;
-        outSignal->instanceNumber = event.instance;
+        *outSignal = liberafx::interop_detail::toLiberaEvent(event);
         *hasSignal = 1;
         return LIBERA_OK;
     });

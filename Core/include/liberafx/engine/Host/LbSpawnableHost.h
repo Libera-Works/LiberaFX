@@ -726,6 +726,7 @@ private:
     friend class EffectWorld;
     friend struct GlobalGameIoReader;
     friend class StateSignals;
+    friend class Stage;
     NamedIo::GlobalImpl* globalPorts() const noexcept;
     bool hasWaitingGlobalSignals() const noexcept;
     Result advanceWithGlobals(double at, double delta);

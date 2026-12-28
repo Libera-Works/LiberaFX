@@ -15,7 +15,23 @@ if(LIBERAFX_BUILD_INTEROP)
     endif()
     add_test(NAME liberafx_minimal_adapter_usage COMMAND liberafx_minimal_adapter)
     set_tests_properties(liberafx_minimal_adapter_usage PROPERTIES WILL_FAIL ON)
+    # #574: the frame of a small game with two components, in C against liberafx/Player.h.
+    add_executable(liberafx_playback_adapter examples/MinimalAdapter/PlaybackAdapter.c)
+    target_link_libraries(liberafx_playback_adapter PRIVATE liberafx_native)
+    set_target_properties(liberafx_playback_adapter PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON)
+    if(EMSCRIPTEN)
+        set_target_properties(liberafx_playback_adapter PROPERTIES LINKER_LANGUAGE CXX)
+    endif()
     if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
+        foreach(package adapter/GameIo hier/nested-cpu-retention)
+            get_filename_component(name "${package}" NAME)
+            add_test(NAME liberafx_playback_adapter_${name} COMMAND "${CMAKE_COMMAND}"
+                -DADAPTER=$<TARGET_FILE:liberafx_playback_adapter>
+                -DPACKAGE=${LIBERAFX_RUNTIME_FIXTURE_ROOT}/${package}.lfxp
+                -DEXPECTED=${CMAKE_CURRENT_SOURCE_DIR}/examples/MinimalAdapter/expected/playback-${name}.log
+                -DACTUAL=${CMAKE_CURRENT_BINARY_DIR}/playback-adapter-${name}.log
+                -P ${CMAKE_CURRENT_SOURCE_DIR}/examples/MinimalAdapter/CompareLog.cmake)
+        endforeach()
         foreach(package samples/CpuFountain samples/CameraSnowFollow adapter/GameIo hier/nested-cpu-retention
                 samples/GpuFluidVelocity procedural/Slash)
             get_filename_component(name "${package}" NAME)
@@ -60,4 +76,6 @@ liberafx_fixture_tests(
     liberafx_minimal_adapter_GpuFluidVelocity
     liberafx_minimal_adapter_Slash
     liberafx_minimal_adapter_two_cameras
+    liberafx_playback_adapter_GameIo
+    liberafx_playback_adapter_nested-cpu-retention
 )

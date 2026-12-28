@@ -54,6 +54,12 @@ static_assert(static_cast<int>(liberafx::StateSignalType::Gone) == LIBERA_STATE_
 } // namespace interop_state_signals_detail
 using namespace interop_state_signals_detail;
 
+auto liberafx::interop_detail::findStateSignals(LiberaStateSignalsHandle handle) -> std::shared_ptr<liberafx::StateSignals>
+{
+    const auto found = stores().items.find(handle);
+    return found == stores().items.end() ? nullptr : found->second;
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_state_signals_create(LiberaStateSignalsHandle* outSignals)
 {
     if (!outSignals) return LIBERA_INVALID_ARGUMENT;

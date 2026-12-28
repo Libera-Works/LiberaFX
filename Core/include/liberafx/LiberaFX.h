@@ -11,6 +11,7 @@
 #include "liberafx/GameIo.h"
 #include "liberafx/GlobalGameIo.h"
 #include "liberafx/StateSignals.h"
+#include "liberafx/Player.h"
 #include "liberafx/Particles.h"
 #include "liberafx/PointSets.h"
 #include "liberafx/Fields.h"

@@ -21,6 +21,9 @@ add_test(NAME liberafx_late_signal_tests COMMAND liberafx_late_signal_tests)
 add_executable(liberafx_state_signal_tests tests/Host/StateSignalTests.cpp)
 target_link_libraries(liberafx_state_signal_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_state_signal_tests COMMAND liberafx_state_signal_tests)
+add_executable(liberafx_stage_tests tests/Host/StageTests.cpp) # #574
+target_link_libraries(liberafx_stage_tests PRIVATE liberafx_runtime)
+add_test(NAME liberafx_stage_tests COMMAND liberafx_stage_tests)
 # #394: which effects have something for the game after an advance.
 add_executable(liberafx_deliveries_tests tests/Host/DeliveriesTests.cpp)
 target_link_libraries(liberafx_deliveries_tests PRIVATE liberafx_runtime)

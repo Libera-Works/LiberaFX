@@ -118,6 +118,7 @@ libera_spawnable_host_release(LiberaSpawnableHostHandle host) {
       return LIBERA_INVALID_HANDLE;
     if (found->second.ownerThread != std::this_thread::get_id())
       return LIBERA_BUSY;
+    if (found->second.playerOwned) return LIBERA_BUSY;
     if (found->second.poolOwner) return releasePooledSpawnableHost(host);
     spawnableHosts.erase(found);
     return LIBERA_OK;
@@ -893,13 +894,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_next_event(
     auto event = liberafx::SpawnableHostEvent{};
     if (!native->popEvent(event))
       return LIBERA_OK;
-    outEvent->kind = static_cast<uint32_t>(event.kind);
-    std::memcpy(outEvent->containerId, event.containerId, 16);
-    outEvent->instanceId = event.instanceId;
-    outEvent->time = event.time;
-    outEvent->seed = event.seed;
-    std::memcpy(outEvent->signalNodeId, event.signalNodeId, 16);
-    outEvent->parentInstanceId = event.parentInstanceId;
+    *outEvent = toLiberaEvent(event);
     *hasEvent = 1;
     return LIBERA_OK;
   });
@@ -966,18 +961,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_next_game_io_event(
     auto event = liberafx::NamedIoEvent{};
     if (!native->popGameIoEvent(event))
       return LIBERA_OK;
-    std::memcpy(outEvent->containerId, event.identity.containerId, 16);
-    outEvent->instanceId = event.identity.instanceId;
-    outEvent->portIndex = event.portIndex;
-    outEvent->kind = static_cast<std::uint8_t>(event.kind);
-    outEvent->width = event.width;
-    outEvent->isColor = event.isColor ? 1 : 0;
-    std::copy(std::begin(event.values), std::end(event.values),
-              outEvent->values);
-    std::copy(std::begin(event.position), std::end(event.position), outEvent->position);
-    outEvent->properties = event.properties;
-    outEvent->effectId = event.effect;
-    outEvent->instanceNumber = event.instance;
+    *outEvent = toLiberaEvent(event);
     *hasEvent = 1;
     return LIBERA_OK;
   });

@@ -186,6 +186,12 @@ internal static class Program
             LiberaFx.Tests.BurstSignalTests.Run(Environment.GetEnvironmentVariable("LIBERAFX_PREVIEW_NATIVE_LIBRARY")!);
             return;
         }
+        if (args is ["--playback-table"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.PlaybackTableTests.Run(Environment.GetEnvironmentVariable("LIBERAFX_PREVIEW_NATIVE_LIBRARY")!);
+            return;
+        }
         if (args is ["--sample-spawn-sources"])
         {
             InitializeIsolatedUi();
