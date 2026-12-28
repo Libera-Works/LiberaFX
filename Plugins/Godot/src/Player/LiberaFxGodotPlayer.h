@@ -1,5 +1,5 @@
 // LiberaFxEffect (the node a user places: it plays a package) and the shared effect world that advances
-// all effects' native hosts in one frame. Methods: LiberaFxGodotPlayer.cpp (playback), LiberaFxGodotPlayerState.cpp
+// all effects in one frame. What plays, when it ends and what the game is told is Core's (#574, LbPlayer.h, LbStage.h). Methods: LiberaFxGodotPlayer.cpp (playback), LiberaFxGodotPlayerState.cpp
 // (#290: the package, play / finish / stop and the states),
 // LiberaFxGodotPlayerGameIo.cpp, LiberaFxGodotPlayerBindings.cpp, LiberaFxGodotPlayerTestHooks.cpp.
 #pragma once
@@ -12,6 +12,7 @@
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "liberafx/engine/Host/LbEffectWorld.h"
 #include "liberafx/engine/Host/LbRuntimeProfile.h"
+#include "liberafx/engine/Host/LbStage.h"
 #include <optional>
 #include "liberafx/engine/Host/LbPreparedPlayback.h"
 #include "liberafx/engine/Host/LbAssetOverrides.h"
@@ -45,7 +46,6 @@
 #include <godot_cpp/variant/packed_color_array.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 #include <algorithm>
-#include <deque>
 #include <map>
 #include <array>
 #include <cmath>
@@ -103,20 +103,16 @@ void reportPackageDependencies(const SpawnablePackage& package, const std::uint8
 godot::PackedStringArray checkPackageDependencies(const SpawnablePackage& package);
 class LiberaSharedEffectWorld final : public Node {
     GDCLASS(LiberaSharedEffectWorld, Node)
-    struct Pending { uint64_t player = 0, generation = 0; double time = 0, delta = 0; uint64_t revision = 0; Result input = Result::Ok; };
     std::unique_ptr<EffectWorld> world_;
     std::shared_ptr<GlobalGameIo> globals_;
     bool ensure_world();
-    std::vector<Pending> pending_, ready_;
     std::vector<uint64_t> leftTree_;
     uint64_t processedFrame_ = UINT64_MAX; // the last process frame _process ran in
     void askLeftTree();
-    // #256: players stamp the pass they queue in; a new pass each time pending_ is taken. Passes come from one counter
-    // for every world, so a world created at a freed world's address never sees an old stamp.
-    static inline uint64_t nextQueuePass_ = 0;
-    uint64_t queuePass_ = ++nextQueuePass_;
-    std::vector<EffectFrame> frames_;
-    std::vector<std::size_t> frameIndices_;
+    double largestDelta_ = -1; // of the effects that advance in this frame; negative: none
+    // Steps 3 to 7 of a frame (docs/design/playback-object.md §3): the inputs of these players, the advance, their drawing, and
+    // the events. The first refusal of one of them. byFrame: nobody waits for it, so a refusal is said in the log.
+    int run(StageItem* items, std::size_t count, bool byFrame);
     // World Field glue (world-layers.md §8): the effects' coordinates, taken from the players that advance.
     CoordinateBasis basis_ = CoordinateBasis::godot();
     bool mixedBasisWarned_ = false; // #162: one world = one basis
@@ -132,7 +128,7 @@ class LiberaSharedEffectWorld final : public Node {
     // #175: hands the newest scene depth to the effect world while one of the frames' effects collides with it.
     CpuSceneDepthImage sceneDepth_;
     bool sceneDepthSet_ = false, sceneDepthTest_ = false;
-    void updateSceneDepth(const EffectFrame* frames, std::size_t count, godot::Viewport* viewport);
+    void updateSceneDepth(const StageItem* items, std::size_t count, godot::Viewport* viewport);
     // #203 stage C: shared names effects read that nothing publishes, by the advance they were first seen.
     int64_t advances_ = 0;
     std::map<std::string, int64_t> danglingSince_;
@@ -167,18 +163,17 @@ public:
     host::PreparedPlaybackCache prepared;
     LiberaSharedEffectWorld()
     {
-        pending_.reserve(1024); ready_.reserve(1024); frames_.resize(1024);
-        frameIndices_.resize(1024);
         set_process_priority(2147483647);
         set_process_mode(Node::PROCESS_MODE_ALWAYS);
         EffectWorld::create(worldOptions(), world_);
     }
     // #251: the effect world on Godot's WorkerThreadPool (LiberaFxGodotThreads.h).
     static EffectWorldOptions worldOptions();
-    bool queue(LiberaFxEffect& player, uint64_t generation, double time, double delta);
-    // #179: steps these players now, together, in one frame of this world (the editor preview's copies), so they
-    // write and read World Fields together as game players do. Players queued by _process are left for _process.
-    int advance_now(const std::vector<LiberaFxEffect*>& players, double delta);
+    // From an effect's own process: it advances in this frame. Another result than Ok: it has failed.
+    Result add(LiberaFxEffect& effect, double delta);
+    // #179: steps these effects now, together, in one frame of this world (_advance, the editor preview's copies), so they
+    // write and read World Fields together as effects of the game do. Those that _process has added are left for it.
+    int advance_now(const std::vector<LiberaFxEffect*>& effects, double delta);
     // #187: a preview that starts over is not blown about by its last run. Everything else in the world stays.
     void clear_lingering_wind() { if (world_) world_->clearLingeringWind(); }
     // #290: the effects of this world read and send to this store from the next advance on.
@@ -203,11 +198,11 @@ protected:
 class LiberaFxEffect final : public godot::Node3D {
     GDCLASS(LiberaFxEffect, godot::Node3D)
 
+    // What draws a play. The play itself, with its host, its time and its state, is player_'s.
     struct Playback final {
-        host::PlaybackHost packageHost;
         std::unique_ptr<PackageRenderRenderer> renderer;
         std::unique_ptr<PackageGpuRenderer> gpu;
-        double elapsed = 0;
+        bool prepared = false; // its host came from a pool
         godot::PackedByteArray package; // shared with the caller, not a copy: which effect it is, for messages (#192)
         std::shared_ptr<const host::AssetOverride> assetOverride; // #141: the transferred package it plays
         std::shared_ptr<const host::EffectPlan> plan; // #394: held, so that other plays of the effect find it
@@ -219,20 +214,20 @@ public:
     static bool parse_node_id(const String& text, std::array<std::uint8_t, 16>& id);
     static godot::Variant propertyVariant(std::array<double, 16> values, std::uint8_t width, bool isColor, bool isWorld,
         const CoordinateBasis& basis);
-    // _advance: a step of its own, and then what it sent to the globals.
-    int advance_alone(double delta);
 
     // The same six in every engine, in this order. Paused is not a state: a paused effect is Playing or Ending.
     enum State { STATE_IDLE = 0, STATE_LOADING, STATE_PLAYING, STATE_ENDING, STATE_FINISHED, STATE_FAILED };
 
     // LiberaFxGodotPlayerFinished.cpp (#290, docs/design/game-api.md §10): why a play is over, the same numbers in every
-    // engine, and what happens to the node then.
+    // engine (liberafx::FinishReason), and what happens to the node then.
     enum FinishReason { REASON_ENDED = 0, REASON_STOPPED, REASON_FAILED };
     enum WhenFinished { WHEN_FINISHED_NOTHING = 0, WHEN_FINISHED_HIDE, WHEN_FINISHED_FREE };
     void set_when_finished(int choice);
     int get_when_finished() const { return whenFinished_; }
-    // Of LiberaFxGlobals, at the end of the effects' frame. The node may be gone after it.
-    void tellEnd(std::uint64_t play, int reason, Result result, const String& message);
+    // Of LiberaFxGlobals, in the frame of the effects. The node may be gone after each of them.
+    void tellGameIo(const StageEvent& event);
+    void tellError(const StageEvent& event);
+    void tellFinished(const StageEvent& event);
 
     // LiberaFxGodotPlayerClip.cpp (#370, docs/design/clips.md): what an AnimationPlayer keys. true plays, false finishes.
     void set_active(bool on);
@@ -271,7 +266,7 @@ public:
     // fires and the effect is finished. seconds (effect time): the latest end from now, 0 = now; negative = no limit.
     int finish(double seconds = -1.0);
     void set_paused(bool on);
-    bool get_paused() const { return Thread::is_main_thread() && paused_; }
+    bool get_paused() const { return Thread::is_main_thread() && player_ && player_->paused(); }
     State get_state() const;
     // #153: capacity = hosts prepared now; the pool grows in chunks of that size up to the profile's preparedHostPool.
     int prewarm(int capacity = 16, int workers = 4);
@@ -295,7 +290,6 @@ public:
     std::int64_t get_instance_seed() const;
     double get_effect_time() const; // seconds; the last one once finished
     std::int64_t get_effect_id() const; // #352: of what plays now; 0: nothing. This and the next: LiberaFxGodotStateSignals.cpp
-    void publishOwnerState() const;
     int set_coordinate_basis(int axisX, int axisY, int axisZ, double unitsPerMetre);
     PackedFloat64Array convert_coordinates(const PackedFloat64Array& values, int kind, bool toHost) const;
     int set_property_spatial(const String& name, int kind, const PackedFloat64Array& values) { return setPropertySpatial(name, kind, values); }
@@ -308,23 +302,24 @@ public:
 
     int advance(double delta);
     // #179: advances this player and `others` (LiberaFxEffects of the same tree) by delta in one frame of the
-    // tree's shared world, so they meet in World Fields like game players; one the world cannot take advances alone.
+    // tree's shared world, so they meet in World Fields like game players; one that does not play is left out.
     int advance_together(const godot::Array& others, double delta);
+    static LiberaFxEffect* of(std::uint64_t instanceId); // null: it is gone
     // #187: the previews call it when they start over (LiberaSharedEffectWorld::clear_lingering_wind).
     int clear_lingering_wind();
-    // The frame this player adds to a shared world step: its host (null: advance on its own), clock and identity.
-    SpawnableHost* begin_shared_step(double delta, uint64_t& generation, uint64_t& revision, double& time, Result& input);
 
     LiberaSharedEffectWorld* shared_world();
-    SpawnableHost* shared_host(uint64_t generation, uint64_t revision);
     // #100: the native effect instance a LiberaFieldSource names in ignored_effects (null when not playing).
-    const SpawnableHost* field_host() const { return playback_ && playback_->packageHost ? playback_->packageHost.get() : nullptr; }
-    int complete_shared(uint64_t generation, double elapsed, Result result);
-    // #290: complete_shared for a frame nobody asked for: a failure is an error in the log and ends the processing.
-    void complete_shared_frame(uint64_t generation, double elapsed, Result result);
+    const SpawnableHost* field_host() const { return playing(); }
+    // A Spawnable instance began or ended (Stage::scopes).
+    void scopeChanged(const SpawnableHostEvent& event);
+    // After the advance: the picture of this frame. No handler runs in it. Not Ok: the play has failed.
+    int drawFrame();
+    // Core has ended the play in the advance: with an error of this host, or by a Force of the whole effect.
+    int endedInAdvance(const SpawnableHost& host, Result result);
 
     // Playing or Ending, paused or not.
-    bool is_playing() const { return Thread::is_main_thread() && playback_ != nullptr; }
+    bool is_playing() const { return Thread::is_main_thread() && playing(); }
 
     // #141: true while this playback plays a package the editor transferred for its asset (debug builds).
     bool is_playing_asset_override() const
@@ -632,7 +627,9 @@ public:
     godot::PackedStringArray get_game_tags() const { return gameTags_; }
     void set_ignore_time_scale(bool on) { ignoreTimeScale_ = on; }
     bool get_ignore_time_scale() const { return ignoreTimeScale_; }
-    SpawnableHost* game_tag_host() const { return playback_ ? playback_->packageHost.get() : nullptr; }
+    SpawnableHost* game_tag_host() const { return playing(); }
+    // After a call that may end the effect inside it. A paused one does not tick, and its frame tells the end.
+    int tickToItsEnd(Result result);
     // #94 named camera views: "Game" is camera_path (or the viewport camera), every other name comes from
     // set_camera_view. A view moving farther than camera_cut_distance metres in a frame reports Cut.
     void set_camera_cut_distance(double metres) { cameraCutDistance_ = metres >= 0 && std::isfinite(metres) ? metres : 10; }
@@ -754,15 +751,18 @@ private:
     void waitForLibraries();
     void pollLibraries();
     int prewarmBytes(const PackedByteArray& bytes, int capacity, int workers);
-    void release(State state, Result why = Result::Ok); // why: of STATE_FAILED
-    void openPlay();
-    void closePlay(FinishReason reason, Result why);
+    // Everything that belongs to a play and is not Core's goes: what draws, and its places in the views.
+    void dropPlayback();
+    // Only the engine finds it wrong: the play fails, with gpuError_ as its message. Returns why.
+    int failPlayer(Result why);
+    // The object is gone for the game, though the node may live on outside the tree. Nothing more is told but Gone.
+    void ownerGone();
     static void bindFinishedMethods();
-    std::uint64_t playNumber_ = 0;
-    bool playOpen_ = false; // play() was called in the game, and its end is not on its way yet
     bool hiddenByEnd_ = false;
     int whenFinished_ = WHEN_FINISHED_NOTHING;
-    void endStates(GoneReason reason);
+    std::unique_ptr<liberafx::Player> player_; // the first play makes it
+    liberafx::Player& player();
+    void publishOwnerHidden() const;
     friend class LiberaSharedEffectWorld;
     void stopUnlessBack(bool last);
     bool outOfTree_ = false, outOfTreeCheck_ = false; // left the tree; stopUnlessBack will be called
@@ -770,7 +770,9 @@ private:
     int failPlay(Result result);
     // The host whose values can be read: the playing one, or the finished one until the next play or stop.
     bool instanceTarget(const String& containerId, std::int64_t instanceId, SpawnableDebugTarget& out) const;
-    SpawnableHost* valueHost() const { return playback_ ? playback_->packageHost.get() : finishedHost_.get(); }
+    SpawnableHost* valueHost() const { return player_ ? player_->valueHost() : nullptr; }
+    // The host of what plays now, or null.
+    SpawnableHost* playing() const { return player_ ? player_->host() : nullptr; }
     // The owner's host transform: the node's global transform, moved by the preview offset.
     godot::Transform3D ownerHostTransform() const;
     // What the owner hangs from, for reattach detection (#128): the parent node's instance id.
@@ -805,22 +807,11 @@ private:
 
     static bool isScriptPortName(const String& name);
 
-    // A handler may stop, restart or free this node. False: it did, so the caller returns, and without touching this
-    // object, which may be gone.
-    bool invokeScriptAction(const String& name, const Ref<LiberaFxGameIoEvent>& event, std::uint64_t generation);
-    bool deliverGameIoEvents();
-    bool callSignalBindings(const String& name, const Ref<LiberaFxGameIoEvent>& event); // false: this object is gone
+    // A handler may free this node. False: it did.
+    bool invokeScriptAction(const String& name, const Ref<LiberaFxGameIoEvent>& event, std::uint32_t play);
+    bool callSignalBindings(const String& name, const Ref<LiberaFxGameIoEvent>& event);
     void checkSignalBindings() const;
-    void beginEvent(const SpawnableHost& host, LiberaFxGameIoEvent& event, const NamedIoEvent& source);
-    void endEvent(std::uint64_t delivery);
     static bool alive(std::uint64_t id) { return godot::ObjectDB::get_instance(id) != nullptr; }
-
-    // What deliverGameIoEvents has taken from the host and not given out yet: only while it runs. Between advances the
-    // events wait in Core's queue, those of the start step too (game-api.md 3.4): no handler runs inside the game's own
-    // call, and an event's Output Properties can be read only up to the first advance after it was taken.
-    std::deque<NamedIoEvent> pendingEvents_;
-    bool inStartStep_ = false;
-    int runStartStep();
 
     struct SignalBinding final {
         String name;
@@ -828,10 +819,6 @@ private:
         bool is(const String& other, const godot::Callable& callable) const { return name == other && handler == callable; }
     };
     std::vector<SignalBinding> signalBindings_;
-    // The host of the event that is with its handlers, and that host when one of them stopped the effect.
-    const SpawnableHost* deliveringHost_ = nullptr;
-    host::PlaybackHost heldHost_;
-    std::uint64_t lastDelivery_ = 0, currentDelivery_ = 0;
     std::unique_ptr<Playback> playback_;
     CoordinateBasis coordinateBasis_ = CoordinateBasis::godot();
     godot::Transform3D previewTransform_{};
@@ -845,10 +832,7 @@ private:
     void holdPlan(const std::shared_ptr<const liberafx::host::EffectPlan>& plan);
     std::optional<std::uint32_t> playSeed_;
     std::optional<std::uint32_t> playTrulyRandom_; // the number of the truly random source, when the effect or a system asks for it
-    bool paused_ = false;
-    State state_ = STATE_IDLE; // without a playback: Idle, Loading, Finished or Failed
     std::string failureReport_; // #445: of the error that ended this play
-    host::PlaybackHost finishedHost_; // Finished: the last values, statistics and particle events stay readable
     Ref<godot::Resource> package_;
     bool autoplay_ = true;
     godot::NodePath fluidLight_;
@@ -897,10 +881,6 @@ private:
     std::uint64_t waitedPackage_ = 0; // Loading: the package of the last try
     bool packageChanged_ = false;
     Dictionary scriptActions_;
-    bool dispatchingScriptAction_ = false;
-    // #224: play_package inside a script action cannot advance (Busy); the next advance, shared or not, runs the start
-    // step first.
-    bool startStepPending_ = false;
     MeshBindings meshBindings_;
     TextureBindings textureBindings_;
     MaterialBindings materialBindings_;
@@ -978,10 +958,6 @@ private:
     bool hasEffectOrigin_ = false;
     double effectOrigin_[3]{};
 public:
-    uint64_t shared_revision() const { return sharedRevision_; }
-    // #256: the shared world's queue pass this player is queued in (a stamp instead of searching the pending list).
-    bool shared_queued(const void* world, uint64_t pass) const { return queuedWorld_ == world && queuedPass_ == pass; }
-    void mark_shared_queued(const void* world, uint64_t pass) { queuedWorld_ = world; queuedPass_ = pass; }
     const CoordinateBasis& coordinate_basis() const { return coordinateBasis_; }
     void record_shared_frame(std::size_t effects, const EffectWorldStats& world)
     {
@@ -989,9 +965,6 @@ public:
         sharedFrameAdvanceMs_ = (world.lastParallelSeconds + world.lastBigSeconds + world.lastOwnerSeconds) * 1000; // #251
     }
 private:
-    uint64_t sharedRevision_ = 0;
-    const void* queuedWorld_ = nullptr;
-    uint64_t queuedPass_ = 0;
     int64_t sharedFrameEffects_ = 0, sharedFrameWorkers_ = 0;
     double sharedFrameAdvanceMs_ = 0;
 };

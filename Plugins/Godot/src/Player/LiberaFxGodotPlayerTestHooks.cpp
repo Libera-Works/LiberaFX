@@ -49,8 +49,8 @@ godot::Array LiberaFxEffect::_test_read_model_vertices()
 
 int LiberaFxEffect::_test_break_clock()
 {
-    if (!playback_ || !playback_->packageHost) return code(Result::NotReady);
-    return code(playback_->packageHost->advance(playback_->elapsed + 1000, 0));
+    if (!playing()) return code(Result::NotReady);
+    return code(playing()->advance(player_->realTime() + 1000, 0));
 }
 
 Dictionary LiberaFxEffect::_test_gpu_dispatch_counts()
@@ -310,13 +310,13 @@ PackedFloat64Array LiberaFxEffect::_test_read_cpu_particles(const String& system
 {
     auto values = PackedFloat64Array{};
     auto id = std::array<std::uint8_t, 16>{};
-    if (!Thread::is_main_thread() || !playback_ || !playback_->packageHost || !parse_node_id(systemId, id)) return values;
+    if (!Thread::is_main_thread() || !playing() || !parse_node_id(systemId, id)) return values;
     auto count = std::size_t{};
-    if (playback_->packageHost->cpuParticleCount(SpawnableScope{}, id.data(), count) != Result::Ok) return values;
+    if (playing()->cpuParticleCount(SpawnableScope{}, id.data(), count) != Result::Ok) return values;
     auto batch = std::array<CpuParticleSnapshot, 256>{};
     for (auto first = std::size_t{}; first < count; first += batch.size()) {
         auto written = std::size_t{};
-        if (playback_->packageHost->cpuParticleRead(SpawnableScope{}, id.data(), first, batch.data(), nullptr,
+        if (playing()->cpuParticleRead(SpawnableScope{}, id.data(), first, batch.data(), nullptr,
                 std::min(batch.size(), count - first), written) != Result::Ok) break;
         for (auto index = std::size_t{}; index < written; ++index) {
             const auto& particle = batch[index];
@@ -332,12 +332,12 @@ PackedFloat64Array LiberaFxEffect::_test_read_cpu_particles(const String& system
 Dictionary LiberaFxEffect::_test_cpu_sprite_parity()
 {
     auto out = Dictionary{};
-    if (!Thread::is_main_thread() || !playback_ || !playback_->renderer || !playback_->packageHost)
+    if (!Thread::is_main_thread() || !playback_ || !playback_->renderer || !playing())
     {
         out["result"] = code(Result::NotReady);
         return out;
     }
-    out["result"] = code(playback_->renderer->testCpuSpriteParity(*playback_->packageHost, out));
+    out["result"] = code(playback_->renderer->testCpuSpriteParity(*playing(), out));
     return out;
 }
 
@@ -345,12 +345,12 @@ Dictionary LiberaFxEffect::_test_cpu_sprite_parity()
 Dictionary LiberaFxEffect::_test_cpu_model_parity()
 {
     auto out = Dictionary{};
-    if (!Thread::is_main_thread() || !playback_ || !playback_->renderer || !playback_->packageHost)
+    if (!Thread::is_main_thread() || !playback_ || !playback_->renderer || !playing())
     {
         out["result"] = code(Result::NotReady);
         return out;
     }
-    out["result"] = code(playback_->renderer->testCpuSpriteParity(*playback_->packageHost, out, true));
+    out["result"] = code(playback_->renderer->testCpuSpriteParity(*playing(), out, true));
     return out;
 }
 

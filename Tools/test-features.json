@@ -2771,6 +2771,8 @@
         "Plugins/Godot/Tests/node_script_smoke.gd",
         "Plugins/Godot/src/Player/LiberaFxGodotPlayerFinished.cpp",
         "Plugins/Godot/Tests/finished_event_smoke.gd",
+        "Plugins/Godot/Tests/playback_table_smoke.gd",
+        "Plugins/Godot/Tests/playback_frame_smoke.gd",
         "Core/include/liberafx/Player.h",
         "Core/include/liberafx/engine/Host/LbPlayer.h",
         "Core/include/liberafx/engine/Host/LbStage.h",
@@ -2808,7 +2810,7 @@
         "dotnet": ["--playback-table"],
         "ctest": ["liberafx_interop_game_api_tests", "liberafx_stage_tests", "liberafx_playback_adapter_GameIo", "liberafx_playback_adapter_nested-cpu-retention"],
         "unreal": ["Libera.Runtime.GameApi", "Libera.Runtime.InitialValues", "Libera.Runtime.FinishedEvent", "Libera.Runtime.GameValues"],
-        "godot": ["game_api_smoke", "initial_values_smoke", "node_script_smoke", "finished_event_smoke", "game_values_smoke", "game_api_handlers_smoke", "reparent_smoke"],
+        "godot": ["game_api_smoke", "initial_values_smoke", "node_script_smoke", "finished_event_smoke", "playback_table_smoke", "playback_frame_smoke", "game_values_smoke", "game_api_handlers_smoke", "reparent_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaGameApiVerification.Run", "LiberaFx.Unity.Editor.LiberaPlaybackTableVerification.Run", "LiberaFx.Unity.Editor.LiberaPlaybackFrameVerification.Run"]
       },
       "smoke": {

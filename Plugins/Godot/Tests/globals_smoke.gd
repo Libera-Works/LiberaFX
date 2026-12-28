@@ -23,7 +23,6 @@ var DONE := id(0x33)
 
 var globals: Object
 var list := ""
-var together := false
 var failures := 0
 var bound: Array = []
 var order := ""
@@ -44,18 +43,16 @@ func run() -> void:
 	list = FileAccess.get_file_as_string("res://GlobalSignals.lfxsettings")
 	only_when_used()
 	check(globals.set_list(list) == 0 and globals.set_list("{ no") == INVALID_ARGUMENT, "the list, and what is not one")
-	for each: bool in [false, true]:
-		together = each
-		every_type()
-		rotation_and_length()
-		await handlers()
-		await several_effects()
-		await frames_without_effects()
-		seeds()
-		state_signals()
-		# What was sent in a frame is for every effect that plays in it: the next part begins in another frame.
-		await process_frame
-		await process_frame
+	every_type()
+	rotation_and_length()
+	await handlers()
+	await several_effects()
+	await frames_without_effects()
+	seeds()
+	state_signals()
+	# What was sent in a frame is for every effect that plays in it: the next part begins in another frame.
+	await process_frame
+	await process_frame
 	threads()
 	if failures == 0:
 		print("PASS: Godot globals: one store of the game, its types, handlers, senders, threads and seeds")
@@ -201,23 +198,17 @@ func several_effects() -> void:
 	check(struck == [true, true], "an effect's own event names its effect and no global: %s" % [struck])
 	var done: Array = []
 	bind(DONE, func(event: RefCounted) -> void: done.append(event.effect))
-	if together:
-		var ends := [two]
-		senders.clear()
-		bind(BOOM, func(_event: RefCounted) -> void:
-			if ends:
-				ends.pop_back().free())
-		globals.send_signal(HIT, 2.0)
-		step([one, two])
-		check(senders.size() == 2 and senders[0] == one and senders[1] == null, "the Signal of an effect that a handler freed is heard, without an effect: %s" % [senders])
-	else:
-		two.free()
+	var ends := [two]
+	senders.clear()
+	bind(BOOM, func(_event: RefCounted) -> void:
+		if ends:
+			ends.pop_back().free())
+	globals.send_signal(HIT, 2.0)
+	step([one, two])
+	check(senders == [one], "the Signals of an effect that a handler frees go with it (#574): %s" % [senders])
 	check(one.finish() == 0, "finish")
 	for index in 3: # it finishes in one of them
-		if together:
-			one._advance_together([], STEP)
-		else:
-			one._advance(STEP)
+		one._advance(STEP)
 	check(done == [one], "what the end of an effect sends: %s" % [done])
 	finish([one])
 
@@ -363,8 +354,7 @@ func seeds() -> void:
 	var play := func(flags: int) -> Variant:
 		effects.append(effect_of("SignalBindings", flags))
 		return effects.back()
-	if not together:
-		check(play.call(SHARED).get_instance_seed() == 0x916461b9, "a game that sets no seed starts from a fixed one: %s" % [random.get_state()])
+	check(play.call(SHARED).get_instance_seed() == 0x916461b9, "a game that sets no seed starts from a fixed one: %s" % [random.get_state()])
 	check(random.set_game_seed(-1) == INVALID_ARGUMENT and random.set_game_seed(5) == 0, "set the seed")
 	var fire: Variant = play.call(SHARED)
 	check(fire.get_instance_seed() == 0xe6b4526e, "the first: %x" % fire.get_instance_seed())
@@ -421,18 +411,14 @@ func effect_of(package_name := "GlobalSignals", header_flags := 0) -> Variant:
 
 
 func step(effects: Array) -> void:
-	if together and not effects.is_empty():
-		check(effects[0]._advance_together(effects.slice(1), STEP) == 0, "a step together")
-		return
-	for effect: Variant in effects:
-		if is_instance_valid(effect):
-			check(effect._advance(STEP) == 0, "a step: " + effect.get_gpu_error())
+	if not effects.is_empty():
+		check(effects[0]._advance_together(effects.slice(1), STEP) == 0, "a step: " + effects[0].get_gpu_error())
 
 
 func check(condition: bool, message: String) -> bool:
 	if not condition:
 		failures += 1
-		push_error("FAIL: %s (%s)" % [message, "together" if together else "alone"])
+		push_error("FAIL: " + message)
 	return condition
 
 

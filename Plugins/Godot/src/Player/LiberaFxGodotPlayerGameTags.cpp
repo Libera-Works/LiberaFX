@@ -114,7 +114,10 @@ public:
             if (!host || host->stopped() || host->rootFinished()) continue;
             auto outcome = StopOutcome::Killed;
             const auto status = host->applyGameTagOperation(GameTagOperation::Stop, name.c_str(), outcome);
-            if (status == Result::Ok && outcome == StopOutcome::Signalled) ++signalled;
+            if (status == Result::Ok && outcome == StopOutcome::Signalled) {
+                static_cast<void>(player->tickToItsEnd(status));
+                ++signalled;
+            }
             if (status == Result::Ok && outcome == StopOutcome::Killed) {
                 player->stop(); // the player's own release: its playback, GPU buffers and render roots
                 ++killed;

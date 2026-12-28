@@ -202,7 +202,7 @@ repaired before the playback object, except a crash or a lost event.
   order in which they began to play. A play that a handler starts advances first in the next frame, whichever effect started it. The same with
   and without the shared simulation.
 
-What Unity and Godot did before the playback object, from the table [run 2026-12-28; Unreal follows]. Unity plays with it now and has no `differs` line left:
+What Unity and Godot did before the playback object, from the table [run 2026-12-28; Unreal follows]. Both play with it now, do what the target says, and have no `differs` line left:
 
 | | Unity | Godot | Target |
 | --- | --- | --- | --- |
@@ -229,7 +229,8 @@ instances are not told one by one. A script action may restart its effect and se
 With the runtime debugger attached, Signals and end requests that a handler sends to that effect answer `Busy`.
 A shader with the tag `DisableBatching` is no longer drawn with instancing in the cases in which Unity spells the value of the tag `true`.
 
-**For the release notes when it lands:** after an error the effect time stays at the last value; it is 0 in Unity and Godot today. The page
+**For the release notes when it lands:** after an error the effect time stays at the last value; it was 0 in Unity and Godot. The event of a Signal can still be read after a Restart in
+its handler. When a handler destroys an effect, the Signals of the project that this effect has sent go with it; before, they came without a sender. The page
 [Signals and lifecycle](../site/signals-and-lifecycle.md) then says in English and Japanese that nothing of a play comes after `finished`, and
 that a Restart tells the end of the old play first.
 

@@ -1,7 +1,8 @@
 extends SceneTree
 
-# #290: the signals finished and failed, and when_finished. The same rows as Unreal's Libera.Runtime.FinishedEvent and Unity's
-# LiberaGameApiVerification.Finished. RootGameIo.lfxp plays until it is stopped; StartSignalOver.lfxp sends one signal and is over.
+# #290: what the playback table (playback_table_smoke) cannot say of finished and failed, because it needs a node: the text of an error,
+# a node that goes, handlers that free nodes, and when_finished. RootGameIo.lfxp plays until it is stopped; StartSignalOver.lfxp sends one
+# signal and is over.
 
 const PackageScript := preload("res://liberafx_package.gd")
 
@@ -14,7 +15,6 @@ func _initialize() -> void:
 
 
 func run() -> void:
-	await tells_its_end()
 	await fails()
 	await goes_without_a_word()
 	await frees_in_a_handler()
@@ -25,50 +25,11 @@ func run() -> void:
 	quit(1 if failures > 0 else 0)
 
 
-func tells_its_end() -> void:
-	var effect := placed("RootGameIo")
-	effect.play()
-	await frames(5)
-	told("an effect without an end tells nothing", [])
-	effect.stop()
-	told("not inside the call", [])
-	await frames(2)
-	effect.stop()
-	await frames(2)
-	told("stopped, once", ["finished 1 state 0"])
-
-	heard.clear()
-	effect.play()
-	await frames(2)
-	effect.restart()
-	await frames(3)
-	told("restart ends the play before it, and the new one goes on", ["finished 1 state 2"])
-	effect.free()
-
-	effect = placed("StartSignalOver")
-	effect.play()
-	await frames(5)
-	told("it ran out: after its signal, once", ["signal", "finished 0 state 4"])
-	effect.stop()
-	await frames(2)
-	told("it has told its end", ["signal", "finished 0 state 4"])
-	effect.free()
-
-
 func fails() -> void:
 	var effect := placed("")
-	check(effect.play() != 0, "nothing to play")
-	told("a failed start, not inside the call", [])
-	await frames(2)
-	told("a failed start: first why", ["failed 1 it has no package, or an empty one", "finished 2 state 5"])
-	effect.free()
-	effect = placed("RootGameIo")
 	effect.play()
 	await frames(2)
-	if effect.has_method("_test_break_clock"):
-		effect.call("_test_break_clock")
-		await frames(3)
-		check(heard.size() == 2 and heard[0].begins_with("failed ") and heard[1] == "finished 2 state 5", "an error while it plays: %s" % [heard])
+	told("a failed start: first why", ["failed 1 it has no package, or an empty one", "finished 2 state 5"])
 	effect.free()
 
 
@@ -114,20 +75,10 @@ func frees_in_a_handler() -> void:
 				holder.free()
 
 
+# It fails again each time.
 func plays_in_a_handler() -> void:
-	var effect := placed("StartSignalOver")
-	var again := [0]
-	effect.finished.connect(func(_reason: int) -> void:
-		again[0] += 1
-		if again[0] < 3:
-			effect.play())
-	effect.play()
-	await frames(15)
-	told("played again in the handler", ["signal", "finished 0 state 4", "signal", "finished 0 state 4", "signal", "finished 0 state 4"])
-	effect.free()
-
-	effect = placed("")
-	effect.finished.connect(func(_reason: int) -> void: effect.play()) # it fails again each time
+	var effect := placed("")
+	effect.finished.connect(func(_reason: int) -> void: effect.play())
 	effect.play()
 	await frames(4)
 	check(heard.size() >= 4 and heard.size() <= 10, "one end a frame, and the frames go on: %d" % heard.size())

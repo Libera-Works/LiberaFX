@@ -25,19 +25,12 @@ public:
         std::int64_t nameId = 0;
     };
     void assign(Data data) { data_ = std::move(data); }
-    void setSource(std::uint64_t effect, std::uint64_t delivery, std::uint32_t properties)
+    void setSource(std::uint64_t effect, std::uint64_t delivery)
     {
         effect_ = effect;
         delivery_ = delivery;
-        properties_ = properties;
     }
-    void setGlobal(std::uint64_t effect, std::uint64_t delivery, const godot::String& id)
-    {
-        effect_ = effect;
-        delivery_ = delivery;
-        globalId_ = id;
-    }
-
+    void setGlobal(const godot::String& id) { globalId_ = id; }
     void setPlay(std::uint64_t play, std::uint64_t instance)
     {
         play_ = static_cast<std::int64_t>(play);
@@ -69,7 +62,6 @@ private:
     godot::String globalId_;
     std::uint64_t effect_ = 0, delivery_ = 0;
     std::int64_t play_ = 0, instance_ = 0;
-    std::uint32_t properties_ = 0;
 };
 
 } // namespace liberafx::godot_adapter

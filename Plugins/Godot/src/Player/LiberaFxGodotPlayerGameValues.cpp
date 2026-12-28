@@ -56,8 +56,8 @@ int LiberaFxEffect::refuseProperty(Result result, const String& problem) const
 // Without a package the value waits for one.
 int LiberaFxEffect::keepGameValue(const GameName& name, const GameValue& value, int kind)
 {
-    if (playback_ && playback_->packageHost) {
-        if (const auto result = give(*playback_->packageHost, name, value, kind); result != Result::Ok) return code(result);
+    if (playing()) {
+        if (const auto result = give(*playing(), name, value, kind); result != Result::Ok) return code(result);
     } else {
         const auto finite = std::all_of(value.lanes.begin(), value.lanes.begin() + value.width, [](double lane) { return std::isfinite(lane); });
         if (!name.id || !finite || (value.width != 16 && (value.width < 1 || value.width > 4)))
@@ -96,7 +96,7 @@ int LiberaFxEffect::setPropertySpatial(const GameName& name, int kind, const Pac
 bool LiberaFxEffect::giveScriptResult(const String& name, const godot::Variant& result)
 {
     auto given = GameValue{};
-    return playback_ && playback_->packageHost && readGameValue(result, given) && give(*playback_->packageHost, name, given, -1) == Result::Ok;
+    return playing() && readGameValue(result, given) && give(*playing(), name, given, -1) == Result::Ok;
 }
 
 int LiberaFxEffect::clearProperty(const GameName& name)
@@ -105,7 +105,7 @@ int LiberaFxEffect::clearProperty(const GameName& name)
     const auto kept = std::find_if(gameValues_.begin(), gameValues_.end(), [&](const auto& entry) { return entry.name.id == name.id; });
     const auto removed = kept != gameValues_.end();
     if (removed) gameValues_.erase(kept);
-    if (playback_ && playback_->packageHost) return code(playback_->packageHost->clearGameProperty(name.id));
+    if (playing()) return code(playing()->clearGameProperty(name.id));
     auto problem = String{};
     const auto& ports = packagePorts();
     if (removed || ports.empty() || fits(ports, name, 0, problem) != Result::NodeNotFound) return code(Result::Ok);
@@ -115,8 +115,8 @@ int LiberaFxEffect::clearProperty(const GameName& name)
 int LiberaFxEffect::clear_properties()
 {
     if (wrongThread("clear_properties")) return code(Result::Busy);
-    if (playback_ && playback_->packageHost)
-        for (const auto& item : gameValues_) static_cast<void>(playback_->packageHost->clearGameProperty(item.name.id));
+    if (playing())
+        for (const auto& item : gameValues_) static_cast<void>(playing()->clearGameProperty(item.name.id));
     gameValues_.clear();
     return code(Result::Ok);
 }

@@ -192,19 +192,6 @@ auto PackageRenderRenderer::attach(godot::Node& owner, const CoordinateBasis& co
     return Result::Ok;
 }
 
-auto PackageRenderRenderer::advance(SpawnableHost& host, double effectTime, PackageGpuRenderer* gpu,
-    godot::String& gpuError) -> Result
-{
-    if (!std::isfinite(effectTime) || effectTime < 0) {
-        return Result::InvalidArgument;
-    }
-    auto result = handleEvents(host, gpu, gpuError);
-    if (result != Result::Ok) {
-        return result;
-    }
-    return updateValues(host, effectTime);
-}
-
 auto PackageRenderRenderer::placeEffectDraw(const CoordinateBasis& coordinates, const godot::Transform3D& effectDraw,
     godot::Transform3D& world, draw_order::Placement& placement) const -> Result
 {
@@ -562,44 +549,10 @@ auto PackageRenderRenderer::updateInput(SpawnableHost& host, const Input& input,
     return Result::Ok;
 }
 
-auto PackageRenderRenderer::handleEvents(SpawnableHost& host, PackageGpuRenderer* gpu,
-    godot::String& gpuError, std::vector<NamedIoIdentity>* forced) -> Result
+auto PackageRenderRenderer::missingRenderers(const std::uint8_t containerId[16]) const -> std::uint32_t
 {
-    auto event = SpawnableHostEvent{};
-    auto events = std::vector<SpawnableHostEvent>{};
-    while (host.popEvent(event)) {
-        events.push_back(event);
-        if (forced && event.kind == SpawnableHostEventKind::ForceTerminated) {
-            auto& identity = forced->emplace_back();
-            std::memcpy(identity.containerId, event.containerId, sizeof(identity.containerId));
-            identity.instanceId = event.instanceId;
-        }
-    }
-    for (auto index = std::size_t{}; index < events.size(); ++index) {
-        const auto& item = events[index];
-        // Only a terminal that follows the Spawn in this batch cancels it; an
-        // earlier terminal belongs to a previous scope (e.g. a restarted root).
-        if (item.kind == SpawnableHostEventKind::Spawn &&
-            std::any_of(events.begin() + static_cast<std::ptrdiff_t>(index) + 1, events.end(), [&](const auto& terminal) {
-                if (terminal.kind == SpawnableHostEventKind::ForceTerminated && terminal.instanceId == 0)
-                    return true;
-                return (terminal.kind == SpawnableHostEventKind::Stop ||
-                        terminal.kind == SpawnableHostEventKind::Destroy ||
-                        terminal.kind == SpawnableHostEventKind::ForceTerminated) &&
-                    terminal.instanceId == item.instanceId &&
-                    std::memcmp(terminal.containerId, item.containerId, 16) == 0;
-            })) {
-            continue;
-        }
-        auto result = handleEvent(item, gpu, gpuError);
-        if (result != Result::Ok) {
-            return result;
-        }
-        if (!missingRenderers_.is_empty() && item.kind == SpawnableHostEventKind::Spawn) // #302
-            if (const auto* definition = findTemplate(item.containerId); definition && definition->missingRenderers != 0)
-                static_cast<void>(host.addEngineCount(StatisticsCounter::RendererMissing, definition->missingRenderers));
-    }
-    return Result::Ok;
+    const auto* definition = missingRenderers_.is_empty() ? nullptr : findTemplate(containerId);
+    return definition ? definition->missingRenderers : 0;
 }
 
 auto PackageRenderRenderer::handleEvent(const SpawnableHostEvent& event, PackageGpuRenderer* gpu,

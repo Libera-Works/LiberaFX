@@ -1,46 +1,35 @@
-// #290 (docs/design/game-api.md §10): the end of a play. LiberaFxGlobals tells it at the end of the effects' frame, never from
-// inside a call or an advance, so a handler may free the node.
+// #290 (docs/design/game-api.md §10): the end of a play. When it comes is Core's (LbStage.h): never from inside a call or an
+// advance, so a handler may free the node.
 #include "LiberaFxGodotGlobals.h"
 #include "LiberaFxGodotPlayer.h"
-#include "liberafx/engine/Live/LbLiveGame.h"
 #include <algorithm>
 #include <godot_cpp/classes/engine.hpp>
-#include <utility>
 
 namespace liberafx::godot_adapter {
+
+static_assert(static_cast<int>(FinishReason::Failed) == LiberaFxEffect::REASON_FAILED && static_cast<int>(PlayState::Failed) == LiberaFxEffect::STATE_FAILED);
 
 void LiberaFxEffect::set_when_finished(int choice)
 {
     whenFinished_ = std::clamp(choice, static_cast<int>(WHEN_FINISHED_NOTHING), static_cast<int>(WHEN_FINISHED_FREE));
 }
 
-void LiberaFxEffect::openPlay()
+void LiberaFxEffect::tellError(const StageEvent& event)
 {
-    closePlay(REASON_STOPPED, Result::Ok); // another package takes the place of this one
-    if (std::exchange(hiddenByEnd_, false)) set_visible(true);
     if (godot::Engine::get_singleton()->is_editor_hint()) return; // no game runs in the editor
-    playOpen_ = true;
-    ++playNumber_;
+    // What the engine's part found wrong says more than Core's name of the result.
+    const auto own = event.play == player_->playNumber() && !gpuError_.is_empty();
+    emit_signal("failed", code(event.result), own ? gpuError_ : String::utf8(event.message));
 }
 
-void LiberaFxEffect::closePlay(FinishReason reason, Result why)
-{
-    if (!std::exchange(playOpen_, false)) return;
-    auto* globals = LiberaFxGlobals::get_singleton();
-    if (!globals) return;
-    if (is_inside_tree()) static_cast<void>(shared_world()); // its frame tells the end, also when nothing has played yet
-    auto message = String{};
-    if (reason == REASON_FAILED) message = gpuError_.is_empty() ? String(liberafx::host::resultName(why).c_str()) : gpuError_;
-    globals->queueEnd(*this, playNumber_, reason, why, message);
-}
-
-void LiberaFxEffect::tellEnd(std::uint64_t play, int reason, Result result, const String& message)
+void LiberaFxEffect::tellFinished(const StageEvent& event)
 {
     const auto self = static_cast<std::uint64_t>(get_instance_id());
-    if (reason == REASON_FAILED) emit_signal("failed", code(result), message);
-    if (!alive(self)) return;
-    emit_signal("finished", reason);
-    if (!alive(self) || is_queued_for_deletion() || play != playNumber_) return; // or it plays again
+    if (!event.playsAgain) dropPlayback(); // its last frame is drawn
+    if (godot::Engine::get_singleton()->is_editor_hint()) return;
+    const auto play = event.play;
+    emit_signal("finished", static_cast<int>(event.finish));
+    if (!alive(self) || is_queued_for_deletion() || !player_ || play != player_->playNumber()) return; // or it plays again
     if (whenFinished_ == WHEN_FINISHED_FREE) queue_free();
     else if (whenFinished_ == WHEN_FINISHED_HIDE && is_visible()) {
         set_visible(false);
@@ -64,23 +53,6 @@ void LiberaFxEffect::bindFinishedMethods()
         godot::PropertyInfo(godot::Variant::STRING, "message")));
     ADD_SIGNAL(godot::MethodInfo("finished", godot::PropertyInfo(godot::Variant::INT, "reason", godot::PROPERTY_HINT_ENUM,
         "Ended,Stopped,Failed")));
-}
-
-void LiberaFxGlobals::queueEnd(const LiberaFxEffect& effect, std::uint64_t play, int reason, Result result, const godot::String& message)
-{
-    ends_.push_back({static_cast<std::uint64_t>(effect.get_instance_id()), play, reason, result, message});
-}
-
-// What a handler ends comes in the next frame: an effect that fails at once and is played again by its handler does not hold
-// the frame.
-void LiberaFxGlobals::deliverEnds()
-{
-    if (tellingEnds_ || ends_.empty()) return;
-    tellingEnds_ = true;
-    for (const auto& end : std::exchange(ends_, {}))
-        if (auto* effect = godot::Object::cast_to<LiberaFxEffect>(godot::ObjectDB::get_instance(end.node)))
-            effect->tellEnd(end.play, end.reason, end.result, end.message);
-    tellingEnds_ = false;
 }
 
 } // namespace liberafx::godot_adapter

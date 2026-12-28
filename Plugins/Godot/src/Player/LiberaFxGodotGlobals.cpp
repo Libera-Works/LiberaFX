@@ -226,54 +226,53 @@ void LiberaFxGlobals::join(LiberaFxEffect& effect, SpawnableHost& host, LiberaSh
             "transforms are converted with the first effect's. Give them the same basis.");
     }
     host.setGlobalSender(static_cast<std::uint64_t>(effect.get_instance_id()));
-    // The first step is made alone, before the world's next advance: the effect has the store itself until then.
-    if (host.setGlobalGameIo(globals) != Result::Ok || (world && !world->use_globals(globals)))
+    if (stage()->setGlobals(globals) != Result::Ok || (world && !world->use_globals(globals)))
         godot::UtilityFunctions::push_error("LIBERA FX ", effect.get_name(), " cannot use the game's globals.");
+}
+
+void LiberaFxGlobals::reportMismatches(const LiberaFxEffect& effect, const SpawnableHost& host)
+{
     if (const auto mismatches = host.globalTypeMismatches(); mismatches != 0)
         godot::UtilityFunctions::push_warning("LIBERA FX ", effect.get_name(), " was exported when ", static_cast<std::int64_t>(mismatches),
             " of its globals had another type. They keep their initial values and hear nothing. Export the effect again.");
 }
 
-void LiberaFxGlobals::deliverGlobals()
+void LiberaFxGlobals::tellGlobal(const StageEvent& event)
 {
-    if (delivering_ || !has_store()) return; // in a handler: the delivery around it goes on with the rest
-    const auto globals = store();
-    auto signal = GlobalSignalEvent{};
-    // One at a time: those that wait keep their Output Properties.
-    while (globals->nextSignal(signal)) {
-        delivering_ = &signal;
-        auto entry = GlobalEntry{};
-        static_cast<void>(globals->describe(signal.id, entry));
-        auto values = godot::PackedFloat64Array{};
-        for (auto index = 0u; index < signal.width; ++index) values.push_back(signal.values[index]);
-        double place[3]{};
-        static_cast<void>(convertCoordinates(basis_.value_or(CoordinateBasis::godot()), SpatialValueKind::Position, true, signal.position, 3, place));
-        auto item = Ref<LiberaFxGameIoEvent>(memnew(LiberaFxGameIoEvent));
-        constexpr std::uint8_t none[16]{};
-        item->assign({LiberaFxEffect::nameText(entry.name.c_str()), "output_signal", LiberaFxEffect::uuidString(none), "0",
-            static_cast<std::int64_t>(NamedIoKind::OutputSignal), values, signal.type == kLbColor,
-            godot::Vector3(static_cast<godot::real_t>(place[0]), static_cast<godot::real_t>(place[1]), static_cast<godot::real_t>(place[2])),
-            static_cast<std::int64_t>(NameId(entry.name.c_str()).value)});
-        item->setPlay(signal.effect, signal.instance);
-        item->setGlobal(signal.sender, ++lastDelivery_, LiberaFxEffect::uuidString(signal.id.data()));
-        auto handlers = std::vector<godot::Callable>{}; // what a handler binds or unbinds counts from the next event
-        for (const auto& binding : bindings_)
-            if (binding.id == signal.id) handlers.push_back(binding.handler);
-        for (const auto& handler : handlers)
-            if (handler.is_valid()) handler.call(item);
-        emit_signal("signal_received", item);
-        delivering_ = nullptr;
-    }
+    const auto& signal = *event.global;
+    const auto basis = basis_.value_or(CoordinateBasis::godot());
+    setEventBasis(basis);
+    auto entry = GlobalEntry{};
+    static_cast<void>(store()->describe(signal.id, entry));
+    auto values = godot::PackedFloat64Array{};
+    for (auto index = 0u; index < signal.width; ++index) values.push_back(signal.values[index]);
+    double place[3]{};
+    static_cast<void>(convertCoordinates(basis, SpatialValueKind::Position, true, signal.position, 3, place));
+    auto item = Ref<LiberaFxGameIoEvent>(memnew(LiberaFxGameIoEvent));
+    constexpr std::uint8_t none[16]{};
+    item->assign({LiberaFxEffect::nameText(entry.name.c_str()), "output_signal", LiberaFxEffect::uuidString(none), "0",
+        static_cast<std::int64_t>(NamedIoKind::OutputSignal), values, signal.type == kLbColor,
+        godot::Vector3(static_cast<godot::real_t>(place[0]), static_cast<godot::real_t>(place[1]), static_cast<godot::real_t>(place[2])),
+        static_cast<std::int64_t>(NameId(entry.name.c_str()).value)});
+    item->setPlay(signal.effect, signal.instance);
+    item->setSource(signal.sender, currentDelivery_);
+    item->setGlobal(LiberaFxEffect::uuidString(signal.id.data()));
+    auto handlers = std::vector<godot::Callable>{}; // what a handler binds or unbinds counts from the next event
+    for (const auto& binding : bindings_)
+        if (binding.id == signal.id) handlers.push_back(binding.handler);
+    for (const auto& handler : handlers)
+        if (handler.is_valid()) handler.call(item);
+    emit_signal("signal_received", item);
 }
 
 godot::Variant LiberaFxGlobals::eventProperty(std::uint64_t delivery, const godot::String& name) const
 {
-    if (LiberaFxEffect::offMainThread("LiberaFxGameIoEvent.get_property", toldCalls_) || !delivering_ || delivery != lastDelivery_) return {};
+    if (LiberaFxEffect::offMainThread("LiberaFxGameIoEvent.get_property", toldCalls_) || !delivery || delivery != currentDelivery_) return {};
     auto values = std::array<double, 16>{};
     auto width = std::uint8_t{};
     auto port = EventPropertyPort{};
-    if (store_->signalProperty(*delivering_, name.utf8().get_data(), values.data(), width, &port) != Result::Ok) return {};
-    return LiberaFxEffect::propertyVariant(values, width, port.isColor, port.isWorld, basis_.value_or(CoordinateBasis::godot()));
+    if (stage_->eventProperty(name.utf8().get_data(), values.data(), width, &port) != Result::Ok) return {};
+    return LiberaFxEffect::propertyVariant(values, width, port.isColor, port.isWorld, eventBasis_);
 }
 
 void LiberaFxGlobals::_bind_methods()

@@ -59,19 +59,16 @@ bool LiberaSharedEffectWorld::use_globals(const std::shared_ptr<GlobalGameIo>& g
     return !world_ || world_->setGlobalGameIo(globals) == Result::Ok;
 }
 
-bool LiberaSharedEffectWorld::queue(LiberaFxEffect& player, uint64_t generation, double time, double delta)
+Result LiberaSharedEffectWorld::add(LiberaFxEffect& effect, double delta)
 {
-    if (pending_.size() == 1024) { return false; }
-    if (!ensure_world()) { return false; }
-    // #256: once per pass, by the player's stamp (searching pending_ was O(n^2) with 1,000 players).
-    if (player.shared_queued(this, queuePass_)) { return false; }
-    player.mark_shared_queued(this, queuePass_);
-    const auto id = static_cast<uint64_t>(player.get_instance_id());
-    pending_.push_back({id, generation, time, delta, player.shared_revision()});
-    return true;
+    if (!ensure_world()) return Result::Ok; // no memory: it goes on when there is some
+    const auto result = LiberaFxGlobals::get_singleton()->stage()->add(*world_, *effect.player_, {delta, effect.get_time_scale(), 0, 0});
+    if (result == Result::Ok) largestDelta_ = std::max(largestDelta_, delta);
+    return result == Result::InvalidArgument ? result : Result::Ok;
 }
 LiberaSharedEffectWorld::~LiberaSharedEffectWorld()
 {
+    if (auto* globals = LiberaFxGlobals::get_singleton(); globals && world_) static_cast<void>(globals->stage()->forgetWorld(*world_));
     cpu_sprite_batches::release(this); // #265: its batches' instances and chains
 }
 
@@ -103,173 +100,156 @@ void LiberaSharedEffectWorld::_process(double delta)
     // #153: automatic shrinking of grown pools (off unless the profile sets preparedPoolIdleTrimSeconds).
     (void)prepared.update();
     gpu_runtime_detail::requestGpuPoolTrim(); // #278: emptied pool chunks go after their hold
-    if (pending_.empty()) {
-        // #265: a batched draw that left (stopped, hidden) still changes its batch.
-        if (cpu_sprite_batches::dirty(this)) cpu_sprite_batches::flush(this);
-        // #290: an effect that starts later does not hear what the game sent in this frame.
-        if (world_ && globals_) world_->skipGlobalSignals();
-        // #562: the wind that effects left ages without them, in the time that effects have. A caller that steps effects itself
-        // (_advance_together) has its own time.
-        if (world_ && !steppedByCaller_ && !get_tree()->is_paused()) (void)world_->passTime(delta);
-        LiberaFxGlobals::get_singleton()->deliver(); // what effects sent that advanced on their own, or that are gone
-        return;
-    }
-    pending_.swap(ready_);
-    steppedByCaller_ = false;
-    // #125: a place that wakes this frame draws, and counts as a camera, from this frame on. Before the hosts are collected: a
+    if (!ensure_world()) return;
+    const auto any = largestDelta_ >= 0;
+    // #125: a place that wakes this frame draws, and counts as a camera, from this frame on. Before the effects are collected: a
     // place takes the screen's size, and a handler of `resized` may stop, restart or free any effect.
-    LiberaFxViewPlace::updateAll();
-    queuePass_ = ++nextQueuePass_;
+    if (any) LiberaFxViewPlace::updateAll();
+    // #562: the wind that effects left ages without them, in the time that effects have. A caller that steps effects itself
+    // (_advance_together) has its own time.
+    const auto worldDelta = any ? largestDelta_ : steppedByCaller_ || get_tree()->is_paused() ? 0.0 : delta;
+    if (any) steppedByCaller_ = false;
+    largestDelta_ = -1;
+    const auto self = static_cast<std::uint64_t>(get_instance_id());
+    auto* globals = LiberaFxGlobals::get_singleton();
+    const auto stage = globals->stage();
+    globals->listen();
+    auto* items = static_cast<StageItem*>(nullptr);
     auto count = std::size_t{};
-    for (auto entry = std::size_t{}; entry < ready_.size(); ++entry) {
-        auto& next = ready_[entry];
-        frameIndices_[entry] = SIZE_MAX;
-        auto* player = godot::Object::cast_to<LiberaFxEffect>(godot::ObjectDB::get_instance(next.player));
-        // Paused after it was queued: this frame has not run, so the pause drops it.
-        auto* host = player && !player->get_paused() && player->is_inside_tree() ? player->shared_host(next.generation, next.revision) : nullptr;
-        if (host) {
+    if (stage->beginFrame(*world_, worldDelta, items, count) != Result::Ok) return;
+    static_cast<void>(run(items, count, true));
+    static_cast<void>(stage->endFrame());
+    // #265: a batched draw that left (stopped, hidden, or by a handler just now) still changes its batch.
+    if (godot::ObjectDB::get_instance(self) && cpu_sprite_batches::dirty(this)) cpu_sprite_batches::flush(this);
+}
+
+int LiberaSharedEffectWorld::advance_now(const std::vector<LiberaFxEffect*>& effects, double delta)
+{
+    if (!ensure_world()) { return static_cast<int>(Result::NotReady); }
+    const auto plays = [](const LiberaFxEffect& effect) { return effect.is_playing() && effect.is_inside_tree(); };
+    auto ids = std::vector<std::pair<uint64_t, bool>>{}; // and whether it plays
+    for (const auto* effect : effects) ids.emplace_back(static_cast<uint64_t>(effect->get_instance_id()), plays(*effect));
+    LiberaFxViewPlace::updateAll(); // #125, as in _process; its handlers may stop or free any of the effects
+    auto refused = Result::Ok;
+    auto players = std::vector<liberafx::Player*>{};
+    for (const auto& [id, played] : ids) {
+        auto* effect = LiberaFxEffect::of(id);
+        if (!effect || (played && !plays(*effect))) continue; // no error of the caller
+        const auto ready = !effect->playing() ? Result::NotReady
+            : effect->playing()->supportsSharedExecution() ? Result::Ok : Result::Busy; // a debugger holds it
+        if (ready == Result::Ok) players.push_back(effect->player_.get());
+        else if (refused == Result::Ok) refused = ready;
+    }
+    if (!players.empty()) steppedByCaller_ = true;
+    const auto self = static_cast<std::uint64_t>(get_instance_id());
+    auto* globals = LiberaFxGlobals::get_singleton();
+    const auto stage = globals->stage();
+    globals->listen();
+    auto* items = static_cast<StageItem*>(nullptr);
+    auto count = std::size_t{};
+    if (const auto begun = stage->beginStep(*world_, players.data(), players.size(), players.empty() ? 0 : delta, 0, items, count);
+        begun != Result::Ok) return static_cast<int>(begun);
+    const auto result = run(items, count, false);
+    static_cast<void>(stage->endFrame());
+    if (godot::ObjectDB::get_instance(self) && cpu_sprite_batches::dirty(this)) cpu_sprite_batches::flush(this);
+    return refused != Result::Ok ? static_cast<int>(refused) : result;
+}
+
+int LiberaSharedEffectWorld::run(StageItem* items, std::size_t count, bool byFrame)
+{
+    auto* globals = LiberaFxGlobals::get_singleton();
+    const auto stage = globals->stage();
+    auto first = 0;
+    const auto refuse = [&](const LiberaFxEffect& effect, int result) {
+        if (first == 0) first = result;
+        if (byFrame)
+            godot::UtilityFunctions::push_error(String("Libera FX package advance failed: ") + String::num_int64(result) + ": " +
+                (effect.get_gpu_error().is_empty() ? String::utf8(effect.player_->lastMessage().c_str()) : effect.get_gpu_error()));
+    };
+    auto* firstEffect = static_cast<LiberaFxEffect*>(nullptr);
+    {
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
-            auto inputSpan = SpanTimer{spanTimes().process};
+        auto inputSpan = SpanTimer{spanTimes().process};
 #endif
-            next.input = player->updateCurrentCamera(*host);
-        }
-        if (host && next.input == Result::Ok) {
-            if (count == 0) basis_ = player->coordinate_basis();
-            else if (!mixedBasisWarned_ && !sameCoordinateBasis(basis_, player->coordinate_basis())) {
+        for (auto index = std::size_t{}; index < count; ++index) {
+            auto* effect = LiberaFxEffect::of(items[index].user);
+            if (const auto input = effect->updateCurrentCamera(*items[index].host); input != Result::Ok) {
+                refuse(*effect, effect->failPlayer(input));
+                continue;
+            }
+            if (!firstEffect) {
+                firstEffect = effect;
+                basis_ = effect->coordinate_basis();
+            }
+            else if (!mixedBasisWarned_ && !sameCoordinateBasis(basis_, effect->coordinate_basis())) {
                 // #162: Fields, queries and physics events of the world use the first effect's basis.
                 mixedBasisWarned_ = true;
                 godot::UtilityFunctions::push_warning("LIBERA FX: effects with different coordinate bases share one "
                     "world; its Fields and physics use the first effect's. Give them the same basis.");
             }
-            frameIndices_[entry] = count; frames_[count++] = {host, next.time, next.delta};
         }
     }
-    auto* firstPlayer = ready_.empty() ? nullptr : godot::Object::cast_to<LiberaFxEffect>(godot::ObjectDB::get_instance(ready_[0].player));
-    updateSceneDepth(frames_.data(), count, firstPlayer && firstPlayer->is_inside_tree()
-        ? LiberaFxViewPlace::gameViewport(firstPlayer->get_viewport()) : nullptr);
-    if (beforeBudget(firstPlayer)) // #233
-        for (auto entry = std::size_t{}; entry < ready_.size(); ++entry)
-            if (frameIndices_[entry] < count)
-                if (auto* player = godot::Object::cast_to<LiberaFxEffect>(godot::ObjectDB::get_instance(ready_[entry].player)))
-                    frames_[frameIndices_[entry]].scene = sceneOf(*player);
+    updateSceneDepth(items, count, firstEffect ? LiberaFxViewPlace::gameViewport(firstEffect->get_viewport()) : nullptr);
+    if (beforeBudget(firstEffect)) // #233
+        for (auto index = std::size_t{}; index < count; ++index) items[index].scene = sceneOf(*LiberaFxEffect::of(items[index].user));
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
-    ++spanTimes().frames;
+    if (count != 0) ++spanTimes().frames;
     auto worldSpan = std::optional<SpanTimer>(SpanTimer{spanTimes().world});
 #endif
-    auto worldDelta = 0.0; // #290: the largest delta, until the engine's own frame delta is passed here.
-    for (auto index = std::size_t{}; index < count; ++index)
-        if (frames_[index].delta > worldDelta) { worldDelta = frames_[index].delta; }
-    const auto status = world_->advance(frames_.data(), count, worldDelta);
+    const auto status = stage->advance();
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
     worldSpan.reset();
-    auto completeSpan = SpanTimer{spanTimes().complete};
+    auto completeSpan = std::optional<SpanTimer>(SpanTimer{spanTimes().complete});
 #endif
     physics_.clear();
-    if (status == Result::Ok) {
+    if (status != Result::Ok) {
+        first = static_cast<int>(status);
+        if (byFrame) godot::UtilityFunctions::push_error("LIBERA FX: the effects did not advance: ", first);
+    }
+    else if (count != 0) {
         applyPhysicsEvents();
         reportDanglingReads(); // #203 stage C
     }
-    // #265: the CPU sprites the completions draw join batches, built once after them (when collect ends).
-    // One effect has nothing to batch with: it draws as with batching off, and pays nothing for it.
-    auto collect = std::optional<cpu_sprite_batches::Collect>{};
-    collect.emplace(this, ready_.size() > 1);
-    // #278: the GPU systems these completions step share their pools across players: one world scope records them
-    // together (one dispatch per kernel and pool chunk) when it closes.
-    gpu_runtime_detail::beginGpuWorldBatch();
-    for (auto entry = std::size_t{}; entry < ready_.size(); ++entry) {
-        const auto& next = ready_[entry];
-        const auto index = frameIndices_[entry];
-        auto* player = godot::Object::cast_to<LiberaFxEffect>(godot::ObjectDB::get_instance(next.player));
-        auto* host = player && player->is_inside_tree() ? player->shared_host(next.generation, next.revision) : nullptr;
-        // Event handlers may stop/free/restart another player after the join.
-        if (host && index < count && frames_[index].host == host) {
-            player->record_shared_frame(count, world_->stats());
-            const auto result = status == Result::Ok ? frames_[index].result : host->advance(next.time, next.delta);
-            player->apply_budget_visibility(host->displayHidden()); // #233, #289
-            player->complete_shared_frame(next.generation, next.time, result);
+    {
+        // #265: the CPU sprites the effects draw join batches, built once after them (when collect ends).
+        // One effect has nothing to batch with: it draws as with batching off, and pays nothing for it.
+        const auto collect = cpu_sprite_batches::Collect{this, count > 1};
+        // #278: the GPU systems that these effects step share their pools: one world scope records them
+        // together (one dispatch per kernel and pool chunk) when it closes.
+        gpu_runtime_detail::beginGpuWorldBatch();
+        globals->applyScopes();
+        for (auto index = std::size_t{}; index < count; ++index) {
+            const auto& item = items[index];
+            auto* effect = LiberaFxEffect::of(item.user);
+            if (!effect->playback_) { // it has failed in the first loop, or with its scopes, and has said so
+                if (first == 0) first = static_cast<int>(effect->player_->lastResult());
+                continue;
+            }
+            if (effect->playing() != item.host) {
+                if (const auto ended = effect->endedInAdvance(*item.host, item.result); ended != 0) refuse(*effect, ended);
+                continue;
+            }
+            if (item.result != Result::Ok) { // a debugger holds it
+                if (first == 0) first = static_cast<int>(item.result);
+                continue;
+            }
+            effect->record_shared_frame(count, world_->stats());
+            effect->apply_budget_visibility(item.host->displayHidden()); // #233, #289
+            if (const auto drawn = effect->drawFrame(); drawn != 0) refuse(*effect, drawn);
         }
-        else if (host && next.input != Result::Ok) player->complete_shared_frame(next.generation, next.time, next.input);
+        if (const auto batch = static_cast<int>(gpu_runtime_detail::endGpuWorldBatch()); first == 0) first = batch;
     }
-    (void)gpu_runtime_detail::endGpuWorldBatch();
-    collect.reset();
-    ready_.clear();
-    LiberaFxGlobals::get_singleton()->deliver();
-}
-
-int LiberaSharedEffectWorld::advance_now(const std::vector<LiberaFxEffect*>& players, double delta)
-{
-    if (!ensure_world()) { return static_cast<int>(Result::NotReady); }
-    struct Entry { uint64_t player = 0, generation = 0, revision = 0; double time = 0; std::size_t frame = SIZE_MAX; };
-    auto entries = std::vector<Entry>{};
-    auto frames = std::vector<EffectFrame>{};
-    auto alone = std::vector<uint64_t>{};
-    entries.reserve(players.size()); frames.reserve(players.size());
-    auto ids = std::vector<std::pair<uint64_t, bool>>{}; // and whether it plays
-    for (const auto* player : players) ids.emplace_back(static_cast<uint64_t>(player->get_instance_id()), player->is_playing());
-    LiberaFxViewPlace::updateAll(); // #125, as in _process; its handlers may stop or free any of the players
-    auto* firstPlayer = static_cast<LiberaFxEffect*>(nullptr);
-    for (const auto& [id, played] : ids) {
-        auto* player = godot::Object::cast_to<LiberaFxEffect>(godot::ObjectDB::get_instance(id));
-        if (!player || (played && !player->is_playing())) continue; // no error of the caller
-        if (!firstPlayer) firstPlayer = player;
-        auto entry = Entry{static_cast<uint64_t>(player->get_instance_id())};
-        auto input = Result::Ok;
-        auto* host = player->begin_shared_step(delta, entry.generation, entry.revision, entry.time, input);
-        if (input != Result::Ok) { return static_cast<int>(input); }
-        if (!host || frames.size() == 1024) { alone.push_back(entry.player); continue; }
-        if (frames.empty()) basis_ = player->coordinate_basis();
-        else if (!mixedBasisWarned_ && !sameCoordinateBasis(basis_, player->coordinate_basis())) {
-            mixedBasisWarned_ = true;
-            godot::UtilityFunctions::push_warning("LIBERA FX: effects with different coordinate bases share one "
-                "world; its Fields and physics use the first effect's. Give them the same basis.");
-        }
-        entry.frame = frames.size();
-        frames.push_back({host, entry.time, delta});
-        entries.push_back(entry);
-    }
-    updateSceneDepth(frames.data(), frames.size(), !firstPlayer || !firstPlayer->is_inside_tree() ? nullptr
-        : LiberaFxViewPlace::gameViewport(firstPlayer->get_viewport()));
-    if (beforeBudget(firstPlayer)) // #233
-        for (const auto& entry : entries)
-            if (auto* player = godot::Object::cast_to<LiberaFxEffect>(godot::ObjectDB::get_instance(entry.player)))
-                frames[entry.frame].scene = sceneOf(*player);
-    steppedByCaller_ = true;
-    const auto status = world_->advance(frames.data(), frames.size(), frames.empty() ? 0 : delta);
-    physics_.clear();
-    if (status == Result::Ok) {
-        applyPhysicsEvents();
-        reportDanglingReads(); // #203 stage C
-    }
-    auto first = 0;
-    auto collect = std::optional<cpu_sprite_batches::Collect>{}; // #265, as _process
-    collect.emplace(this, entries.size() > 1);
-    gpu_runtime_detail::beginGpuWorldBatch(); // #278, as in _process
-    for (const auto& entry : entries) {
-        // Event handlers may stop/free/restart another player after the join.
-        auto* player = godot::Object::cast_to<LiberaFxEffect>(godot::ObjectDB::get_instance(entry.player));
-        auto* host = player ? player->shared_host(entry.generation, entry.revision) : nullptr;
-        if (!host || frames[entry.frame].host != host) { continue; }
-        player->record_shared_frame(frames.size(), world_->stats());
-        const auto result = status == Result::Ok ? frames[entry.frame].result : host->advance(entry.time, delta);
-        player->apply_budget_visibility(host->displayHidden()); // #233, #289
-        const auto completed = player->complete_shared(entry.generation, entry.time, result);
-        if (first == 0) first = completed;
-    }
-    if (const auto batch = static_cast<int>(gpu_runtime_detail::endGpuWorldBatch()); first == 0) first = batch;
-    collect.reset();
-    for (const auto id : alone) {
-        auto* player = godot::Object::cast_to<LiberaFxEffect>(godot::ObjectDB::get_instance(id));
-        const auto result = player ? player->advance(delta) : 0;
-        if (first == 0) first = result;
-    }
-    LiberaFxGlobals::get_singleton()->deliver();
+#ifdef LIBERAFX_GODOT_TEST_HOOKS
+    completeSpan.reset();
+#endif
+    globals->tellEvents(); // this world may be gone after it
     return first;
 }
 
-void LiberaSharedEffectWorld::updateSceneDepth(const EffectFrame* frames, std::size_t count, godot::Viewport* viewport)
+void LiberaSharedEffectWorld::updateSceneDepth(const StageItem* items, std::size_t count, godot::Viewport* viewport)
 {
     auto uses = false;
-    for (auto i = std::size_t{}; i < count && !uses; ++i) uses = frames[i].host->usesSceneDepth();
+    for (auto i = std::size_t{}; i < count && !uses; ++i) uses = items[i].host->usesSceneDepth();
     setCpuSceneDepthWanted(uses && !sceneDepthTest_);
     if (!uses) {
         if (sceneDepthSet_) (void)world_->setSceneDepth({}, basis_);

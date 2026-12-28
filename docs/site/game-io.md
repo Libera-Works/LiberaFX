@@ -271,7 +271,7 @@ effect.bind_signal("Hit", func(event): shake(event.get_property("Strength")))
 * The handlers of a name are called in the order in which you bound them, then the general event (**On Signal**, `SignalReceived`, `signal_received`). Binding the same handler twice counts once.
 * A binding also hears the Spawnable Groups' instances, and it stays over Stop and Restart. What you bind or unbind inside a handler counts from the next event.
 * A name that a playing effect does not have gives *NodeNotFound*, and the log lists the names it has. Before the effect plays, any name is taken; a wrong one gives a warning at the start.
-* You may stop, restart or destroy the effect in a handler. After Stop the event can still be read there, after Restart it cannot.
+* You may stop, restart or destroy the effect in a handler. The event can still be read there until the handler returns, also after a Stop or a Restart.
 
 In your own engine, use the [C interface](custom-engine.md#signal-properties).
 

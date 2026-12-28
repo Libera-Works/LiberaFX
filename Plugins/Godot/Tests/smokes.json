@@ -1441,6 +1441,63 @@
       "timeoutSeconds": 180,
       "testHooks": true
     },
+    "playback_table_smoke": {
+      "files": [
+        {
+          "from": "fixed-step/playback-table.txt",
+          "to": "playback-table.txt"
+        },
+        {
+          "from": "fixed-step/playback-loop.lfxp",
+          "to": "playback-loop.lfxp"
+        },
+        {
+          "from": "fixed-step/playback-short.lfxp",
+          "to": "playback-short.lfxp"
+        },
+        {
+          "from": "fixed-step/playback-brief.lfxp",
+          "to": "playback-brief.lfxp"
+        },
+        {
+          "from": "fixed-step/playback-pair.lfxp",
+          "to": "playback-pair.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true
+    },
+    "playback_frame_smoke": {
+      "$comment": "#574 a handler's changes are in the picture of its frame; a handler ends the shared world, and steps an effect by hand.",
+      "files": [
+        {
+          "from": "fixed-step/playback-pair.lfxp",
+          "to": "playback-pair.lfxp"
+        },
+        {
+          "from": "samples/ReferenceFire.lfxp",
+          "to": "ReferenceFire.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [
+        "{artifacts}"
+      ],
+      "timeoutSeconds": 180,
+      "testHooks": false
+    },
     "fixed_step_ribbon_smoke": {
       "files": [
         {

@@ -141,7 +141,7 @@ func stops_and_restarts() -> void:
 	effect._advance(STEP)
 	check(seen == [4.0, 4.0] and not effect.is_playing(), "after stop the event still has its values, and the Signal that waited is dropped: %s" % [seen])
 
-	# Restart in the handler: the event belongs to the play before.
+	# Restart in the handler: the event is of the play before, and its values are still there until the handler returns (#574).
 	effect.unbind_signal("Pong", stops)
 	effect.unbind_signal("Pong", reads)
 	seen.clear()
@@ -153,7 +153,7 @@ func stops_and_restarts() -> void:
 	effect.send_signal("Ping")
 	effect._advance(STEP)
 	effect.set_process_internal(false)
-	check(seen == [0, null] and effect.is_playing(), "after restart the event has nothing to read: %s" % [seen])
+	check(seen == [0, 4.0] and effect.is_playing(), "after restart the event still has its values: %s" % [seen])
 	step(effect)
 	effect.free()
 

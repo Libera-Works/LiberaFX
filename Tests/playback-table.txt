@@ -116,7 +116,6 @@ do frame:2   | playing time=2 cpu=2 | signal:born#1@1(playing)
 do restart   | playing time=0 cpu=2 |
 do frame:1   | playing time=1 cpu=2 | gone:stopped#1@3(playing) finished:stopped#1@3(playing) signal:born#2@3(playing)
 do frame:1   | playing time=2 cpu=2 |
-differs godot 4 events=signal:born#2@3(playing) gone:stopped#1@3(playing) finished:stopped#1@3(playing) : the end of the old play comes after the Signals of the new one (A2)
 
 case stop-with-a-signal loop
 do start     | playing time=0 cpu=2 |
@@ -140,7 +139,6 @@ do restart   | playing time=0 cpu=2 |
 do frame:1   | playing time=1 cpu=2 | gone:stopped#1@2(playing) finished:stopped#1@2(playing) signal:born#2@2(playing)
 do frame:1   | playing time=2 cpu=2 |
 do frame:6   | finished time=6 cpu=0 | gone:ended#2@7(finished) finished:ended#2@7(finished)
-differs godot 6 events=signal:born#2@2(playing) gone:stopped#1@2(playing) finished:stopped#1@2(playing) : the end of the old play comes after the Signals of the new one (A2)
 
 case nothing-to-play none
 do start     | failed time=0 cpu=0 refused |
@@ -155,9 +153,6 @@ do frame:1   | failed time=2 cpu=0 | error#1@3(failed) gone:failed#1@3(failed) f
 do frame:1   | failed time=2 cpu=0 |
 do start     | playing time=0 cpu=2 |
 do frame:1   | playing time=1 cpu=2 | signal:born#2@5(playing)
-differs godot 4 time=0 : the time goes back to 0 after an error (#3)
-differs godot 4 events=gone:failed#1@3(failed) error#1@3(failed) finished:failed#1@3(failed) : the error comes after Gone (B1)
-differs godot 5 time=0 : the time goes back to 0 after an error (#3)
 
 case start-in-finished short
 on finished start
@@ -173,8 +168,6 @@ on signal stop
 do start     | playing time=0 cpu=2 |
 do frame:1   | idle time=0 cpu=0 | signal:born#1@1(playing) call:ok gone:stopped#1@1(idle) finished:stopped#1@1(idle)
 do frame:1   | idle time=0 cpu=0 |
-differs godot 2 events=signal:born#1@1(playing) call:ok finished:stopped#1@1(idle) : Gone comes one frame after a stop in a handler (A1)
-differs godot 3 events=gone:stopped#1@2(idle) : Gone comes one frame after a stop in a handler (A1)
 
 case restart-in-signal loop
 on signal restart
@@ -182,8 +175,6 @@ do start     | playing time=0 cpu=2 |
 do frame:1   | playing time=0 cpu=2 | signal:born#1@1(playing) call:ok gone:stopped#1@1(playing) finished:stopped#1@1(playing)
 do frame:1   | playing time=1 cpu=2 | signal:born#2@2(playing)
 do frame:1   | playing time=2 cpu=2 |
-differs godot 2 events=signal:born#1@1(playing) call:ok finished:stopped#1@1(playing) : Gone comes one frame after a stop in a handler (A1)
-differs godot 3 events=signal:born#2@2(playing) gone:stopped#1@2(playing) : Gone comes one frame after a stop in a handler (A1)
 
 case start-in-error loop
 on error start
@@ -193,7 +184,6 @@ do break     | playing time=- cpu=- |
 do frame:1   | playing time=0 cpu=2 | error#1@3(failed) call:ok gone:failed#1@3(playing) finished:failed#1@3(playing)
 do frame:1   | playing time=1 cpu=2 | signal:born#2@4(playing)
 do frame:1   | playing time=2 cpu=2 |
-differs godot 4 events=gone:failed#1@3(failed) error#1@3(failed) call:ok finished:failed#1@3(playing) : the error comes after Gone (B1)
 
 case two-the-first-stops-the-second loop
 on signal b.stop
@@ -202,8 +192,6 @@ do b.start   | playing time=0 cpu=2 |
 do frame:1   | playing time=1 cpu=2 | signal:born#1@1(playing) call:ok b.gone:stopped#1@1(idle) b.finished:stopped#1@1(idle)
 do frame:1   | playing time=2 cpu=2 |
 do frame:1   | playing time=3 cpu=2 |
-differs godot 3 events=signal:born#1@1(playing) call:ok b.finished:stopped#1@1(idle) : Gone comes one frame after a stop in a handler (A1)
-differs godot 4 events=b.gone:stopped#1@2(idle) : Gone comes one frame after a stop in a handler (A1)
 
 case two-the-first-starts-the-second loop
 on signal b.start
@@ -219,7 +207,6 @@ do b.start   | playing time=0 cpu=2 |
 do frame:1   | playing time=1 cpu=2 | signal:born#1@1(playing) call:ok
 do frame:1   | playing time=2 cpu=2 | b.gone:owner#1@2(deleted)
 do frame:1   | playing time=3 cpu=2 |
-differs godot 3 events=signal:born#1@1(playing) call:ok b.signal:born#1@1(playing) : the object is there until the frame is over, and its Signals still come (B3)
 
 case two-the-first-deletes-itself loop
 on signal delete
@@ -260,7 +247,6 @@ do start     | playing time=0 cpu=2 |
 do restart   | playing time=0 cpu=2 |
 do frame:1   | playing time=1 cpu=2 | gone:stopped#1@1(playing) finished:stopped#1@1(playing) signal:born#2@1(playing)
 do frame:1   | playing time=2 cpu=2 |
-differs godot 3 events=signal:born#2@1(playing) gone:stopped#1@1(playing) finished:stopped#1@1(playing) : the end of the old play comes after the Signals of the new one (A2)
 
 case signal-and-stop loop
 do start     | playing time=0 cpu=2 |
@@ -279,8 +265,6 @@ on signal stop
 do start     | playing time=0 cpu=0 |
 do frame:1   | idle time=0 cpu=0 | signal:born#1@1(playing) call:ok gone:stopped#1@1(idle) finished:stopped#1@1(idle)
 do frame:1   | idle time=0 cpu=0 |
-differs godot 2 events=signal:born#1@1(playing) call:ok finished:stopped#1@1(idle) : Gone comes one frame after a stop in a handler (A1)
-differs godot 3 events=gone:stopped#1@2(idle) : Gone comes one frame after a stop in a handler (A1)
 
 case pair-restart-in-the-first pair
 on signal restart
@@ -288,15 +272,12 @@ do start     | playing time=0 cpu=0 |
 do frame:1   | playing time=0 cpu=0 | signal:born#1@1(playing) call:ok gone:stopped#1@1(playing) finished:stopped#1@1(playing)
 do frame:1   | playing time=1 cpu=0 | signal:born#2@2(playing) signal:heard#2@2(playing)
 do frame:1   | playing time=2 cpu=0 |
-differs godot 2 events=signal:born#1@1(playing) call:ok finished:stopped#1@1(playing) : Gone comes one frame after a stop in a handler (A1)
-differs godot 3 events=signal:born#2@2(playing) signal:heard#2@2(playing) gone:stopped#1@2(playing) : Gone comes one frame after a stop in a handler (A1)
 
 case pair-delete-in-the-first pair
 on signal delete
 do start     | playing time=0 cpu=0 |
 do frame:1   | deleted time=0 cpu=0 | signal:born#1@1(playing) call:ok
 do frame:1   | deleted time=0 cpu=0 | gone:owner#1@2(deleted)
-differs godot 2 events=signal:born#1@1(playing) call:ok signal:heard#1@1(playing) : the object is there until the frame is over, and its Signals still come (B3)
 
 case two-the-first-restarts-the-second loop
 on signal b.restart
@@ -305,8 +286,6 @@ do b.start   | playing time=0 cpu=2 |
 do frame:1   | playing time=1 cpu=2 | signal:born#1@1(playing) call:ok b.gone:stopped#1@1(playing) b.finished:stopped#1@1(playing)
 do frame:1   | playing time=2 cpu=2 | b.signal:born#2@2(playing)
 do frame:1   | playing time=3 cpu=2 |
-differs godot 3 events=signal:born#1@1(playing) call:ok b.finished:stopped#1@1(playing) : Gone comes one frame after a stop in a handler (A1)
-differs godot 4 events=b.signal:born#2@2(playing) b.gone:stopped#1@2(playing) : Gone comes one frame after a stop in a handler (A1)
 
 case two-the-second-stops-the-first loop
 on b.signal stop
@@ -315,8 +294,6 @@ do b.start   | playing time=0 cpu=2 |
 do frame:1   | idle time=0 cpu=0 | signal:born#1@1(playing) b.signal:born#1@1(playing) call:ok gone:stopped#1@1(idle) finished:stopped#1@1(idle)
 do frame:1   | idle time=0 cpu=0 |
 do frame:1   | idle time=0 cpu=0 |
-differs godot 3 events=signal:born#1@1(playing) b.signal:born#1@1(playing) call:ok finished:stopped#1@1(idle) : Gone comes one frame after a stop in a handler (A1)
-differs godot 4 events=gone:stopped#1@2(idle) : Gone comes one frame after a stop in a handler (A1)
 
 case two-the-second-restarts-the-first loop
 on b.signal restart
@@ -325,8 +302,6 @@ do b.start   | playing time=0 cpu=2 |
 do frame:1   | playing time=0 cpu=2 | signal:born#1@1(playing) b.signal:born#1@1(playing) call:ok gone:stopped#1@1(playing) finished:stopped#1@1(playing)
 do frame:1   | playing time=1 cpu=2 | signal:born#2@2(playing)
 do frame:1   | playing time=2 cpu=2 |
-differs godot 3 events=signal:born#1@1(playing) b.signal:born#1@1(playing) call:ok finished:stopped#1@1(playing) : Gone comes one frame after a stop in a handler (A1)
-differs godot 4 events=signal:born#2@2(playing) gone:stopped#1@2(playing) : Gone comes one frame after a stop in a handler (A1)
 
 case two-the-second-deletes-the-first loop
 on b.signal delete

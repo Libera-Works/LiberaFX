@@ -86,10 +86,7 @@ public:
     ~PackageRenderRenderer();
 
     auto attach(godot::Node& owner, const CoordinateBasis& coordinates = {}) -> Result;
-    auto advance(SpawnableHost& host, double effectTime, PackageGpuRenderer* gpu,
-        godot::String& gpuError) -> Result;
-    // Debug facades retain their own lifecycle event stream. Call handleEvent
-    // for each acquired event, then updateValues only after the worker is idle.
+    // For each Spawnable instance that began or ended, then updateValues once a frame, never while the host advances on a worker.
     auto handleEvent(const SpawnableHostEvent& event, PackageGpuRenderer* gpu,
         godot::String& gpuError) -> Result;
     auto updateValues(SpawnableHost& host, double effectTime) -> Result;
@@ -98,6 +95,7 @@ public:
     auto unmerged() const -> const godot::PackedStringArray& { return unmerged_; }
     // #302: the project renderers this effect names and nobody registered.
     auto missingRenderers() const -> const godot::PackedStringArray& { return missingRenderers_; }
+    auto missingRenderers(const std::uint8_t containerId[16]) const -> std::uint32_t; // the draws left out in one instance of this group
     // Once when a play starts: counts the root's draws that were left out and warns once per renderer name and run.
     void reportMissingRenderers(SpawnableHost& host, const godot::String& effect) const;
     // #257: the three numbers the player reports every frame (renderStats' ribbon_vertices,
@@ -516,13 +514,6 @@ private:
                               bool exiting = false);
     auto currentRibbonCamera() const -> godot::Camera3D*;
 public:
-    // #139: handles the host's queued lifecycle events now (between QueueRejected retries). forced: the instances that were
-    // forced, with everything that ran inside them (#290).
-    auto drainEvents(SpawnableHost& host, PackageGpuRenderer* gpu, godot::String& gpuError,
-        std::vector<NamedIoIdentity>* forced = nullptr) -> Result
-    {
-        return handleEvents(host, gpu, gpuError, forced);
-    }
     // #128: the root scope's Render View (the post process values go to the camera that draws it).
     auto rootRenderView() const -> const godot::String& { return rootRenderView_; }
 private:
@@ -535,8 +526,6 @@ private:
     // A CPU model renderer's Material pin inputs wired to graph values, read for this scope every update.
     static auto updateCpuModelInputs(SpawnableHost& host, const SpawnableScope& scope,
         const CpuParticleDraw& draw, CpuParticleRenderInstance& renderable) -> Result;
-    auto handleEvents(SpawnableHost& host, PackageGpuRenderer* gpu, godot::String& gpuError,
-        std::vector<NamedIoIdentity>* forced = nullptr) -> Result;
     auto findTemplate(const std::uint8_t containerId[16]) const -> const TemplateDraws*;
     auto findChild(const std::uint8_t containerId[16], std::uint64_t instanceId)
         -> std::vector<VisualScope>::iterator;

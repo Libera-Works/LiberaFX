@@ -1,63 +1,71 @@
-// The State Signal of the running game (#352, docs/design/sound.md §2): the rules are Core's (LbStateSignals.h).
+// What the running game is told of its effects: the State Signal (#352, docs/design/sound.md §2), and the one loop that calls every
+// handler of an effect. What is told and in which order is Core's (LbStage.h).
 #include "LiberaFxGodotGlobals.h"
 #include "LiberaFxGodotPlayer.h"
 #include <godot_cpp/classes/engine.hpp>
+#include <godot_cpp/variant/utility_functions.hpp>
 
 namespace liberafx::godot_adapter {
 
 bool LiberaFxGlobals::statesHeard() const { return !get_signal_connection_list("state_signal").is_empty(); }
 
+const std::shared_ptr<Stage>& LiberaFxGlobals::stage()
+{
+    if (stage_) return stage_;
+    auto options = StageOptions{};
+    // No game runs in the editor, so nobody hears of states there.
+    if (!godot::Engine::get_singleton()->is_editor_hint() && StateSignals::create(states_) == Result::Ok) options.signals = states_;
+    if (Stage::create(options, stage_) != Result::Ok) godot::UtilityFunctions::push_error("LIBERA FX: no memory for the effects of the game.");
+    return stage_;
+}
+
 LiberaFxEffect* LiberaFxGlobals::find_effect(std::int64_t effectId) const
 {
     if (LiberaFxEffect::offMainThread("LiberaFxGlobals.find_effect", toldCalls_)) return nullptr;
-    const auto id = static_cast<std::uint64_t>(effectId);
-    const auto found = players_.find(id);
-    if (!states_ || found == players_.end() || !states_->find(id)) return nullptr;
-    return godot::Object::cast_to<LiberaFxEffect>(godot::ObjectDB::get_instance(found->second));
+    const auto* player = stage_ ? stage_->find(static_cast<std::uint64_t>(effectId)) : nullptr;
+    return player ? LiberaFxEffect::of(player->user()) : nullptr;
 }
 
-void LiberaFxGlobals::joinStates(LiberaFxEffect& effect, SpawnableHost& host)
+void LiberaFxGlobals::listen()
 {
-    if (godot::Engine::get_singleton()->is_editor_hint()) return; // no game runs in the editor
-    if (!states_ && StateSignals::create(states_) != Result::Ok) return;
-    states_->setHeard(statesHeard());
-    if (host.setStateSignals(states_) == Result::Ok) players_[host.effectId()] = static_cast<std::uint64_t>(effect.get_instance_id());
+    if (states_) states_->setHeard(statesHeard());
 }
 
-void LiberaFxGlobals::leaveStates(std::uint64_t effect)
+void LiberaFxGlobals::applyScopes(liberafx::Player* only)
 {
-    players_.erase(effect);
+    const auto* changes = static_cast<const StageScopeChange*>(nullptr);
+    auto count = std::size_t{};
+    if (stage_->scopes(changes, count, only) != Result::Ok) return;
+    for (auto index = std::size_t{}; index < count; ++index)
+        if (auto* effect = LiberaFxEffect::of(changes[index].user)) effect->scopeChanged(changes[index].event);
 }
 
-void LiberaFxGlobals::tell(const StateSignal& signal)
+// A handler may do anything: free the node, end the tree, step an effect by hand. So nothing is read after it but the stage.
+void LiberaFxGlobals::tellEvents()
 {
-    telling_ = true;
-    emit_signal("state_signal", static_cast<std::int64_t>(signal.effect), static_cast<std::int64_t>(signal.instance),
-        static_cast<std::int64_t>(signal.type), static_cast<std::int64_t>(signal.reason));
-    telling_ = false;
-}
-
-void LiberaFxGlobals::deliverStates()
-{
-    if (statesTold_ || telling_ || delivering_ || !states_) return;
-    statesTold_ = true;
-    states_->setHeard(statesHeard());
-    if (states_->heard())
-        for (const auto& [id, node] : players_)
-            if (const auto* effect = godot::Object::cast_to<LiberaFxEffect>(godot::ObjectDB::get_instance(node))) effect->publishOwnerState();
-    static_cast<void>(states_->collect());
-    for (auto signal = StateSignal{}; states_->nextState(signal);) tell(signal);
-}
-
-void LiberaFxGlobals::deliver()
-{
-    if (telling_ || delivering_) return; // in a handler: the delivery around it goes on with the rest
-    deliverStates();
-    deliverGlobals();
-    if (states_)
-        for (auto signal = StateSignal{}; states_->nextGone(signal);) tell(signal);
-    statesTold_ = false;
-    deliverEnds(); // #290: last, as a handler may free any effect
+    const auto stage = stage_;
+    for (auto event = StageEvent{}; stage->nextEvent(event);) {
+        auto* effect = event.player ? LiberaFxEffect::of(event.user) : nullptr;
+        const auto gone = event.kind == StageEventKind::State && event.state == StateSignalType::Gone;
+        if (effect && !gone && effect->is_queued_for_deletion()) {
+            static_cast<void>(event.player->dropEvents());
+            continue;
+        }
+        currentDelivery_ = ++lastDelivery_;
+        switch (event.kind) {
+        case StageEventKind::State:
+            emit_signal("state_signal", static_cast<std::int64_t>(event.effect), static_cast<std::int64_t>(event.instance),
+                static_cast<std::int64_t>(event.state), static_cast<std::int64_t>(event.gone));
+            break;
+        case StageEventKind::GlobalSignal: tellGlobal(event); break;
+        case StageEventKind::Signal:
+        case StageEventKind::Property: if (effect) effect->tellGameIo(event); break;
+        case StageEventKind::Error: if (effect) effect->tellError(event); break;
+        case StageEventKind::Finished: if (effect) effect->tellFinished(event); break;
+        case StageEventKind::Instance: break;
+        }
+        currentDelivery_ = 0;
+    }
 }
 
 void LiberaFxGlobals::bindStateMethods()
@@ -81,27 +89,15 @@ void LiberaFxGlobals::bindStateMethods()
 
 // ---- The effect's side ----
 
-// The Play is over; for this reason, if it still ran.
-void LiberaFxEffect::endStates(GoneReason reason)
+// What only the engine knows: is the node or one above it hidden?
+void LiberaFxEffect::publishOwnerHidden() const
 {
-    if (reason == GoneReason::OwnerGone) playOpen_ = false; // #290: nobody is told
-    if (!playback_ || !playback_->packageHost) return;
-    playback_->packageHost->endPlay(reason);
-    if (auto* globals = LiberaFxGlobals::get_singleton()) globals->leaveStates(playback_->packageHost->effectId());
-}
-
-// What only the engine knows: is the node or one above it hidden, and does the game hold this effect?
-void LiberaFxEffect::publishOwnerState() const
-{
-    if (!playback_ || !playback_->packageHost) return;
-    playback_->packageHost->setOwnerHidden(is_inside_tree() && !is_visible_in_tree());
-    playback_->packageHost->setPaused(paused_);
+    if (auto* host = playing()) host->setOwnerHidden(is_inside_tree() && !is_visible_in_tree());
 }
 
 std::int64_t LiberaFxEffect::get_effect_id() const
 {
-    if (wrongThread("get_effect_id") || !playback_ || !playback_->packageHost) return 0;
-    return static_cast<std::int64_t>(playback_->packageHost->effectId());
+    return !wrongThread("get_effect_id") && playing() ? static_cast<std::int64_t>(player_->effectId()) : 0;
 }
 
 } // namespace liberafx::godot_adapter

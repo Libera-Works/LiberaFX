@@ -125,8 +125,8 @@ int LiberaFxEffect::set_initial_property(const String& name, const godot::Varian
         if (!port) return code(Result::NodeNotFound);
         if (port->width != given.width) return code(Result::InvalidValueType);
     }
-    if (playback_ && playback_->packageHost) {
-        const auto result = playback_->packageHost->setStartGameProperty(name.utf8().get_data(), given.lanes.data(), given.width);
+    if (playing()) {
+        const auto result = playing()->setStartGameProperty(name.utf8().get_data(), given.lanes.data(), given.width);
         if (result != Result::Ok) return code(result);
     }
     const auto added = !initialProperties_.has(name);
@@ -140,8 +140,8 @@ int LiberaFxEffect::clear_initial_property(const String& name)
     if (wrongThread("clear_initial_property")) return code(Result::Busy);
     if (!initialProperties_.has(name)) return code(Result::Ok);
     initialProperties_.erase(name);
-    if (playback_ && playback_->packageHost)
-        static_cast<void>(playback_->packageHost->setStartGameProperty(name.utf8().get_data(), nullptr, 0));
+    if (playing())
+        static_cast<void>(playing()->setStartGameProperty(name.utf8().get_data(), nullptr, 0));
     notify_property_list_changed();
     return code(Result::Ok);
 }

@@ -1,6 +1,7 @@
 // LiberaFxEffect as the game sees it (#290, docs/design/game-api.md): the package on the node, play / finish / stop,
 // the states, the package's engine resources and libraries, and preparing it while the game loads.
 #include "LiberaFxGodotPlayer.h"
+#include "LiberaFxGodotGlobals.h"
 #include "LiberaFxGodotPostProcess.h"
 #include "LiberaFxGodotRenderViews.h"
 #include "LiberaFxGodotThreads.h"
@@ -8,6 +9,7 @@
 #include "../Renderer/Sprite/LiberaFxGodotCpuSpriteBatches.h"
 #include "LiberaFxGodotAssetOverride.h"
 #include "LiberaFxGodotRandom.h"
+#include "liberafx/engine/Live/LbLiveGame.h"
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/resource.hpp>
@@ -19,7 +21,7 @@ namespace liberafx::godot_adapter {
 
 void LiberaFxEffect::ready()
 {
-    set_process_internal(clipPreview_ || (playback_ && !paused_) || state_ == STATE_LOADING);
+    set_process_internal(clipPreview_ || playing() || get_state() == STATE_LOADING);
     if (godot::Engine::get_singleton()->is_editor_hint()) return;
     if (active_) return beginClip();
     if (!autoplay_ || package_.is_null()) return;
@@ -32,15 +34,14 @@ void LiberaFxEffect::leavesTree()
 {
     clipOwnerLeaves(false);
     clipShown_ = {};
-    if (state_ == STATE_IDLE && !active_) return;
+    if (get_state() == STATE_IDLE && !active_) return;
     auto* world = LiberaSharedEffectWorld::existing(*this);
     if (world && !world->is_inside_tree()) { // the whole tree is ending
-        clipOwnerLeaves(true);
-        endStates(GoneReason::OwnerGone);
-        stop();
+        ownerGone();
         return;
     }
     outOfTree_ = true;
+    if (player_) static_cast<void>(player_->hold(true)); // it does not advance before it is back
     outOfTreeFrame_ = godot::Engine::get_singleton()->get_process_frames();
     outOfTreeOf_ = static_cast<std::uint64_t>(get_tree()->get_instance_id());
     if (outOfTreeCheck_) return;
@@ -54,12 +55,12 @@ void LiberaFxEffect::entersTree()
     findBoneAttachments();
     if (!outOfTree_) return;
     outOfTree_ = false;
+    if (player_) static_cast<void>(player_->hold(false));
+    publishOwnerHidden();
     // Left while the frame was being drawn, or taken to another tree, whose shared world does not know it.
     if (outOfTreeFrame_ != godot::Engine::get_singleton()->get_process_frames() ||
         outOfTreeOf_ != static_cast<std::uint64_t>(get_tree()->get_instance_id())) {
-        clipOwnerLeaves(true);
-        endStates(GoneReason::OwnerGone);
-        stop();
+        ownerGone();
     }
 }
 
@@ -72,9 +73,14 @@ void LiberaFxEffect::stopUnlessBack(bool last)
     }
     outOfTreeCheck_ = false;
     if (!std::exchange(outOfTree_, false)) return;
-    clipOwnerLeaves(true);
-    endStates(GoneReason::OwnerGone);
-    stop();
+    ownerGone();
+}
+
+void LiberaFxEffect::ownerGone()
+{
+    clipOwnerLeaves(true); // a script may still end the effect itself
+    player_.reset();
+    dropPlayback();
 }
 
 void LiberaFxEffect::_notification(int what)
@@ -88,6 +94,7 @@ void LiberaFxEffect::_notification(int what)
         leavesTree();
         return;
     case NOTIFICATION_VISIBILITY_CHANGED:
+        publishOwnerHidden();
         if (playback_ && playback_->gpu) playback_->gpu->showLights(is_inside_tree() && is_visible_in_tree());
         return;
     default: break;
@@ -95,9 +102,7 @@ void LiberaFxEffect::_notification(int what)
     if (what == NOTIFICATION_POST_ENTER_TREE && std::exchange(clipWaits_, false) && active_) beginClip();
     // Freed: everything goes while this node and its render nodes still exist.
     if (what != NOTIFICATION_PREDELETE) return;
-    clipOwnerLeaves(true);
-    endStates(GoneReason::OwnerGone);
-    if (state_ != STATE_IDLE) release(STATE_IDLE);
+    ownerGone();
 }
 
 void LiberaFxEffect::set_package(const Ref<godot::Resource>& package)
@@ -122,20 +127,29 @@ bool LiberaFxEffect::offMainThread(const char* call, std::set<std::string>& told
 
 LiberaFxEffect::State LiberaFxEffect::get_state() const
 {
-    if (wrongThread("get_state")) return STATE_IDLE;
-    if (!playback_ || !playback_->packageHost) return state_;
-    // Finished only once its last Signals have arrived, with the advance that completes it.
-    const auto& host = *playback_->packageHost;
-    return host.rootEnding() || host.rootFinished() ? STATE_ENDING : STATE_PLAYING;
+    return wrongThread("get_state") || !player_ ? STATE_IDLE : static_cast<State>(player_->state());
+}
+
+liberafx::Player& LiberaFxEffect::player()
+{
+    if (!player_) {
+        player_ = std::make_unique<liberafx::Player>(LiberaFxGlobals::get_singleton()->stage(), static_cast<std::uint64_t>(get_instance_id()));
+        player_->setHeard(~stageEventBit(StageEventKind::Instance));
+    }
+    return *player_;
 }
 
 int LiberaFxEffect::play()
 {
     if (wrongThread("play")) return code(Result::Busy);
     if (!is_inside_tree()) return code(Result::InvalidArgument);
-    set_paused(false);
-    if (playback_ || state_ == STATE_LOADING) return code(Result::Ok);
-    openPlay();
+    static_cast<void>(shared_world()); // its frame tells the end, also of a play that cannot begin
+    auto needsHost = false;
+    if (const auto result = player().play(needsHost); result != Result::Ok || !needsHost) {
+        if (result == Result::Ok && playing()) set_process_internal(true); // a pause is over
+        return code(result);
+    }
+    if (std::exchange(hiddenByEnd_, false)) set_visible(true);
     if (package_.is_valid()) chooseSeed(package_->get("package_bytes"), true);
     return startPackage();
 }
@@ -151,67 +165,66 @@ int LiberaFxEffect::restart()
 int LiberaFxEffect::stopWith(const GameName& signal)
 {
     if (wrongThread("stop")) return code(Result::Busy);
-    if (signal.id && state_ == STATE_FINISHED) return code(Result::Ok); // nobody is there to take it; the last values stay
-    if (signal.id && playback_ && playback_->packageHost) {
-        if (playback_->packageHost->rootFinished()) return code(Result::Ok); // Finished with the next advance
-        if (dispatchingScriptAction_) return code(Result::Busy);
-        auto outcome = StopOutcome::Killed;
-        const auto result = playback_->packageHost->stopWithSignal(signal.id, outcome);
-        if (result != Result::Ok) return code(result);
-        if (outcome != StopOutcome::Killed) return code(Result::Ok); // the effect ends by itself
-    }
-    if (state_ == STATE_LOADING) gpuError_ = String{};
-    release(STATE_IDLE);
-    return code(Result::Ok);
+    if (get_state() == STATE_LOADING) gpuError_ = String{};
+    if (!player_) return code(Result::Ok);
+    const auto result = player_->stop(signal.id);
+    if (!playing()) dropPlayback();
+    return tickToItsEnd(result);
 }
 
 int LiberaFxEffect::finish(double seconds)
 {
     if (wrongThread("finish")) return code(Result::Busy);
-    if (playback_ && playback_->packageHost) return code(playback_->packageHost->finish(seconds));
-    return state_ == STATE_LOADING ? stop() : code(Result::Ok);
+    if (get_state() == STATE_LOADING) return stop();
+    return tickToItsEnd(player_ ? player_->finish(seconds) : Result::Ok);
+}
+
+int LiberaFxEffect::tickToItsEnd(Result result)
+{
+    if (playing() && playing()->rootFinished()) set_process_internal(true);
+    return code(result);
 }
 
 void LiberaFxEffect::set_paused(bool on)
 {
-    if (wrongThread("set_paused") || on == paused_ || (!playback_ && state_ != STATE_LOADING)) return;
-    paused_ = on;
-    // #290: the global Signals of the pause pass by unheard, also for an effect that advances on its own.
-    if (!on && playback_ && playback_->packageHost) playback_->packageHost->skipGlobalSignals();
-    if (playback_) set_process_internal(!on); // Loading goes on; the effect then starts paused
+    if (wrongThread("set_paused") || !player_ || player_->setPaused(on) != Result::Ok) return;
+    if (playing()) set_process_internal(clipPreview_ || !player_->paused() || playing()->rootFinished()); // Loading goes on; the effect then starts paused
 }
 
-void LiberaFxEffect::release(State state, Result why)
+void LiberaFxEffect::dropPlayback()
 {
-    closePlay(state == STATE_FAILED ? REASON_FAILED : state == STATE_FINISHED ? REASON_ENDED : REASON_STOPPED, why);
-    endStates(state == STATE_FAILED ? GoneReason::Failed : GoneReason::Stopped); // unless it is told already
     if (playback_) ++playbackGeneration_;
-    // #290: a handler that stops the effect still reads the properties of its event.
-    if (playback_ && playback_->packageHost && playback_->packageHost.get() == deliveringHost_)
-        heldHost_ = std::move(playback_->packageHost);
     playback_.reset();
-    pendingEvents_.clear();
-    startStepPending_ = false;
-    finishedHost_.reset();
-    state_ = state;
-    paused_ = false;
     waitedLibraries_ = Array{};
+    waitedPackage_ = 0;
     withdrawPostProcessEntries(static_cast<std::uint64_t>(get_instance_id()));
     if (drawsViews_) render_views::setPlaying(static_cast<std::uint64_t>(get_instance_id()), 0); // #125
     drawsViews_ = false;
-    set_process_internal(false);
+    set_process_internal(clipPreview_);
     sharedFrameEffects_ = sharedFrameWorkers_ = 0;
+}
+
+int LiberaFxEffect::failPlayer(Result why)
+{
+    if (gpuError_.is_empty()) gpuError_ = liberafx::host::resultName(why).c_str();
+    if (player_) static_cast<void>(player_->fail(why, gpuError_.utf8().get_data()));
+    dropPlayback();
+    return code(why);
 }
 
 int LiberaFxEffect::play_package(const PackedByteArray& packageBytes)
 {
     if (wrongThread("_play_package")) return code(Result::Busy);
     chooseSeed(packageBytes, false);
-    const auto replaces = playback_ != nullptr; // the play goes on when the new package cannot
-    if (!replaces) openPlay();
-    const auto result = startBytes(packageBytes);
-    if (replaces && result == code(Result::Ok)) openPlay();
-    return result;
+    if (!is_inside_tree()) return code(Result::InvalidArgument);
+    // While something plays, the new one takes its place as a new play; that one goes on when the new package cannot play.
+    if (!playing()) {
+        auto needsHost = false;
+        static_cast<void>(shared_world());
+        if (const auto result = player().play(needsHost); result != Result::Ok) return code(result);
+        if (std::exchange(hiddenByEnd_, false)) set_visible(true);
+    }
+    return startBytes(packageBytes);
 }
 
 // #416 (docs/design/game-seed.md §4): the order of the play() calls decides who gets which seed, not how long each one loads.
@@ -238,22 +251,20 @@ void LiberaFxEffect::chooseSeed(const PackedByteArray& packageBytes, bool inGame
 int LiberaFxEffect::startBytes(const PackedByteArray& packageBytes)
 {
     const auto result = startPlayback(packageBytes);
-    if (result != code(Result::Ok) && !playback_) release(STATE_FAILED, static_cast<Result>(result));
-    return result;
+    return result == code(Result::Ok) || playing() ? result : failPlayer(static_cast<Result>(result));
 }
 
 int LiberaFxEffect::failPlay(Result result)
 {
-    release(STATE_FAILED, result);
+    failPlayer(result);
     godot::UtilityFunctions::push_error("LIBERA FX ", get_name(), " does not play: ",
-        gpuError_.is_empty() ? String("result ") + String::num_int64(code(result)) : gpuError_);
+        gpuError_);
     return code(result);
 }
 
 int LiberaFxEffect::startPackage()
 {
     gpuError_ = String{};
-    const auto paused = paused_;
     auto bytes = PackedByteArray{};
     if (const auto ready = packageBytes(bytes); ready != Result::Ok) {
         if (ready != Result::NotReady) return failPlay(ready);
@@ -262,9 +273,7 @@ int LiberaFxEffect::startPackage()
     }
     bindPackageResources();
     const auto result = startBytes(bytes);
-    if (result != code(Result::Ok)) return failPlay(static_cast<Result>(result));
-    if (paused) set_paused(true); // paused while it was loading
-    return result;
+    return result == code(Result::Ok) ? result : failPlay(static_cast<Result>(result));
 }
 
 Result LiberaFxEffect::packageBytes(PackedByteArray& out)
@@ -299,10 +308,8 @@ void LiberaFxEffect::holdPlan(const std::shared_ptr<const liberafx::host::Effect
 
 void LiberaFxEffect::waitForLibraries()
 {
-    if (state_ != STATE_LOADING)
+    if (waitedPackage_ == 0)
         godot::UtilityFunctions::push_warning("LIBERA FX ", get_name(), " waits and starts once this is bound: ", gpuError_);
-    finishedHost_.reset();
-    state_ = STATE_LOADING;
     packageChanged_ = false;
     waitedPackage_ = package_->get_instance_id();
     waitedLibraries_ = static_cast<Array>(package_->get("soft_libraries")).duplicate();

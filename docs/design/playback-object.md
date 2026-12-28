@@ -239,7 +239,7 @@ is not part of this step; the state is no longer mirrored, both read the player.
 | | What | Proof before the next |
 | ---: | --- | --- |
 | 1 | Core: player and stage with their tests, and the C interface. No engine uses it. **Done 2026-12-28** | Core plays **all** 40 cases of the table through the C interface; the target events are its expectation (`--playback-table`, `liberafx_stage_tests`) |
-| 2 | Godot | its table; the pictures and tests of playback |
+| 2 | Godot. **Done 2026-12-28** | its table; the pictures and tests of playback |
 | 3 | Unity. **Written 2026-12-28** | its table, played once; the pictures and tests of playback (`LiberaPlaybackFrameVerification`) |
 | 4 | Unreal | the same, both passes, and the ship build |
 
@@ -260,6 +260,23 @@ candidate. Unreal last: the advance on a task and the two components make it the
 | Godot | `LiberaSharedEffectWorld::_process` and `advance_now` (`LiberaFxGodot.cpp`), `complete_shared` and `process` (`LiberaFxGodotPlayer.cpp`), `PlayerState`, `PlayerFinished`, `StateSignals`, `PlayerGameIo` | uses the C++ classes. A node that leaves the tree and comes back in the frame goes on (`left_tree`). `runStartStep` goes: the start step is the player's. The camera and the bones are read in step 3, not in the node's own process. A deleted node: `is_queued_for_deletion` before each event |
 | Unity | `LiberaFxSharedSimulation.AdvanceQueued`, `LiberaFxEffect.cs` (`LateUpdate`, `CompleteSharedFrame`, `AdvanceFrame`, `FinishFrame`), `.State`, `.Finished`, `.Events`, `LiberaFxGlobals.States` | uses the C interface only; the structures of the mirror are checked by `UnityStructSizesTests`. `LiberaFxCpuSpriteBatches.Begin` and `LiberaGpuPool.BeginScope` stay around the drawing alone. Remove the switch and its Inspector row; the preview world (`.PreviewWorld`) has a stage of its own |
 | Unreal | `LiberaSharedEffectWorld.cpp` (`Gather`, `Start`, `Finish`, `Complete`), `LiberaSpawnableComponent.cpp` (`TickComponent`, `CompleteSharedFrame`, `DrainEvents`, `ReleaseHost`), `...Playback`, `LiberaEffectFinished`, `LiberaStateSignals`, `LiberaEffectComponent.cpp` | `begin_frame` and the inputs on the game thread, `advance` on the task, the rest in `Finish`. Every call waits for the task first (§4 b). Two components read one player; `ClosePlayIfOver` goes. The game may be paused: `OnWorldTickEnd` then makes the frame without effects. Game code must compile without the editor; `suite:unreal-ship` |
+
+**Learned with Godot.** What the other two steps meet as well:
+
+- *The globals come late.* A game makes its store for the first effect that uses a global. So make the stage without one and call `set_globals` before the `begin` of that effect, on the world too.
+- *Port names* come from the `host` of the event and never from the player: after an error or a restart the player has none, or another one.
+- *An effect that has ended in the advance* is still in the array of the frame. Compare the player's host with the one of the item: another one, or none, means that nothing is drawn any more. Drop the picture there, and at the latest with
+  `finished`, unless `playsAgain`.
+- *A drawing that fails* calls `player_fail` inside step 5. The step then has to return that error too, though the player has no host any more.
+- *After a call that ends instances* (force an instance) ask for the `scopes` of that player at once, or its picture stays until the next frame.
+- *An object that may come back* (out of the scene for a moment) is on `hold`. A step by hand with it is BUSY, so leave it out of the list when a handler of the engine took it out just before.
+- *Pause* does not end the component's tick by itself. Switch it off with the pause and on again with Play and Resume, or thousands of paused effects cost a call each.
+- *The end of the old play comes a frame later* than the Stop that caused it. What the component resets at `finished` must not touch something that has begun since: in Godot it stopped the preview of a clip.
+- *One way to step.* A step by hand is a step of the world: a global Signal that waits is heard by the effects of that step, and those left out miss it, as in a paused effect. A test that stepped its effects one after the other steps them together now.
+- *Listeners of one event* all hear it, also when the first one stops the effect. Core drops what waits behind it.
+
+Old expectations that change on purpose, to be searched in the tests of the engine: the event of a Signal can be read after a Restart in its handler (`After Restart the event has nothing to read` in `LiberaGameApiVerification.Signals.cs`
+and `LiberaGameApiSignalTests.cpp`); the global Signals of an effect that a handler destroys are not heard any more; the start step of a Restart inside a script action is made in the call; the effect time after an error.
 
 **Learned with Unity.**
 

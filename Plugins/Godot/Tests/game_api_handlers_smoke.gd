@@ -29,6 +29,7 @@ func run() -> void:
 	restarts_while_the_queue_is_full()
 	restarts_after_a_force()
 	await restarts_in_an_action()
+	signals_in_an_action()
 	await frees("signal_received", "RootGameIo")
 	await frees("signal_received", "RootGameIo", 200)
 	await frees("property_changed", "RootGameIo")
@@ -192,7 +193,25 @@ func reports(effect: Variant, instances: int) -> void:
 	step(effect)
 
 
-# Inside a script action the start step has to wait. It comes first, also when the next advance is a shared one.
+# #574: the effect has given out its event when the action runs, so it takes a Signal there as anywhere.
+func signals_in_an_action() -> void:
+	var effect: Variant = effect_of("ScriptAction")
+	var runs := [0]
+	check(effect.bind_script_action("action.sample", func(_event: RefCounted) -> void:
+		runs[0] += 1
+		if runs[0] == 1:
+			check(effect.send_signal("trigger") == 0, "a Signal inside an action")), "bind an action")
+	if not play(effect):
+		return
+	check(effect.send_signal("trigger") == 0, "run the action")
+	step(effect)
+	check(runs[0] == 1, "once in this step: %d" % runs[0])
+	step(effect)
+	check(runs[0] == 2, "the Signal of the action runs it in the next one: %d" % runs[0])
+	effect.free()
+
+
+# #574: a restart inside a script action makes its start step in the call, as everywhere, and the next frame advances it.
 func restarts_in_an_action() -> void:
 	for engine: bool in [false, true]:
 		var effect: Variant = effect_of("ScriptAction")
@@ -203,7 +222,7 @@ func restarts_in_an_action() -> void:
 		check(effect.send_signal("trigger") == 0, "run the action")
 		step(effect)
 		effect.set_process_internal(false)
-		check(advances(effect) == 0 and effect.is_playing(), "the start step waits: %d" % advances(effect))
+		check(advances(effect) == 1 and effect.is_playing() and effect.get_effect_time() == 0.0, "the start step: %d" % advances(effect))
 		if engine:
 			await process_frame
 			effect.set_process_internal(true)
