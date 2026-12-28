@@ -360,6 +360,21 @@ namespace LiberaFx.Unity
         public uint cellsTag, cpuGrid, cpuGridTag, gpuGrid, volumeFields, volumeHeat, valid, recorded, substeps;
     }
 
+    [StructLayout(LayoutKind.Sequential, Pack = 4)]
+    internal unsafe struct NativeGpuWorkLightCard
+    {
+        public uint structSize, outputs, count, outputStride, position, color, brightness, radius;
+        public fixed float toCamera[12];
+        public float unitsPerMetre;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe struct NativeGpuWorkLights
+    {
+        public uint structSize, lights, counts, cpuLights, room, cardCount;
+        public NativeGpuWorkLightCard* cards;
+    }
+
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe struct NativeGpuWorkInputs
     {
@@ -396,6 +411,8 @@ namespace LiberaFx.Unity
         public uint fluid3DCount, fluid2DCount;
         public NativeGpuWorkFluid3D* fluid3Ds;
         public NativeGpuWorkFluid2D* fluid2Ds;
+        public uint lightsCount, reserved;
+        public NativeGpuWorkLights* lights;
     }
 
     // liberafx/GpuPool.h: where the particles of GPU systems live (docs/design/gpu-children.md §8.3).
@@ -526,7 +543,7 @@ namespace LiberaFx.Unity
         internal static void ValidateLayout()
         {
             if (sizeof(NativeGpuWorkResource) != 40 || sizeof(NativeGpuWorkDispatch) != 48 || sizeof(NativeGpuWorkList) != 80 ||
-                sizeof(NativeGpuWorkSort) != 176 || sizeof(NativeGpuWorkInputs) != 264 || sizeof(NativeGpuWorkGraph) != 220 ||
+                sizeof(NativeGpuWorkSort) != 176 || sizeof(NativeGpuWorkInputs) != 280 || sizeof(NativeGpuWorkGraph) != 220 ||
                 sizeof(NativeGpuWorkInstances) != 204 || sizeof(NativeGpuWorkParameters) != 104 || sizeof(NativeGpuWorkRepeat) != 16 ||
                 sizeof(NativeGpuWorkReadback) != 16 || sizeof(NativeGpuWorkBlend) != 32 || sizeof(NativeGpuWorkMetaballs) != 120 ||
                 sizeof(NativeGpuWorkBox) != 108 || sizeof(NativeGpuWorkReach) != 88 ||
@@ -539,7 +556,8 @@ namespace LiberaFx.Unity
                 sizeof(NativeGpuWorkFluid3DSpray) != 16 || sizeof(NativeGpuWorkFluid2D) != 184 || sizeof(NativeGpuWorkFluid2DState) != 24 ||
                 sizeof(NativeGpuPoolPacket) != 16 || sizeof(NativeGpuPoolProgram) != 32 || sizeof(NativeGpuPoolSlot) != 20 ||
                 sizeof(NativeGpuPoolTotals) != 64 || sizeof(NativeGpuStepEntry) != 64 || sizeof(NativeGpuStepRun) != 12 ||
-                sizeof(NativeGpuSpawnClock) != 32 || sizeof(NativeGpuSpawnStep) != 20)
+                sizeof(NativeGpuSpawnClock) != 32 || sizeof(NativeGpuSpawnStep) != 20 ||
+                sizeof(NativeGpuWorkLightCard) != 84 || sizeof(NativeGpuWorkLights) != 32)
                 throw new InvalidOperationException("The layout of the GPU work lists differs from liberafx/GpuWork.h or GpuPool.h.");
         }
     }

@@ -42,6 +42,7 @@ auto gpuRenderBatchModule() -> const GpuWorkModule&;
 auto gpuDrawBoxModule() -> const GpuWorkModule&;
 auto gpuStripBoxModule() -> const GpuWorkModule&;
 auto gpuMetaballModule() -> const GpuWorkModule&;
+auto fakeLightRowsModule() -> const GpuWorkModule&;
 auto gpuParticleBlendModule() -> const GpuWorkModule&;
 auto gpuReachModule() -> const GpuWorkModule&;
 auto gpuPointSetParticlesModule() -> const GpuWorkModule&;

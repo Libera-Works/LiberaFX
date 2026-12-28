@@ -47,8 +47,6 @@ namespace LiberaFx.Unity
 
         static readonly List<Set> sets = new List<Set>();
         static readonly List<Rows> gpuSets = new List<Rows>();
-        static readonly uint[] firstCounts = new uint[12];
-        static readonly int[] rowNumbers = new int[4];
         static readonly Vector4[] constants = new Vector4[5];
         static readonly Dictionary<Camera, View> views = new Dictionary<Camera, View>();
         static readonly List<Camera> gone = new List<Camera>();
@@ -59,11 +57,6 @@ namespace LiberaFx.Unity
             unprojectId = Shader.PropertyToID("_Unproject"), depthReadId = Shader.PropertyToID("_DepthRead"),
             optionsId = Shader.PropertyToID("_Options"), copyId = Shader.PropertyToID("_LiberaFakeLightPicture"),
             normalsId = Shader.PropertyToID("_LiberaFakeLightNormals"), targetId = Shader.PropertyToID("_LiberaFakeLightSum");
-        static readonly int outputsId = Shader.PropertyToID("_Outputs"), countsId = Shader.PropertyToID("_Counts"),
-            slotsId = Shader.PropertyToID("_Slots"), rowsId = Shader.PropertyToID("_Rows"), scaleId = Shader.PropertyToID("_Scale"),
-            toCamera0Id = Shader.PropertyToID("_ToCamera0"), toCamera1Id = Shader.PropertyToID("_ToCamera1"), toCamera2Id = Shader.PropertyToID("_ToCamera2");
-        static ComputeShader collect;
-        static int collectKernel, finishKernel;
         static Material material;
         static Shader shader;
         static double resolution;
@@ -108,6 +101,7 @@ namespace LiberaFx.Unity
         internal static Rows Add(LiberaGpuParticleRuntime runtime, LiberaFxDrawSort sort)
         {
             var rows = new Rows { runtime = runtime, sort = sort };
+            LiberaGpuModules.FakeLightRows.Load(); // here, not in the first frame that draws
             gpuSets.Add(rows);
             LiberaFxFakeLightBuiltin.Listen();
             return rows;
@@ -212,7 +206,7 @@ namespace LiberaFx.Unity
             }
             if (count != 0) commands.SetBufferData(view.buffer, view.rows, 0, 0, count * 2);
             var counted = view.gpu.Count != 0;
-            if (counted) Collect(commands, view, count, room);
+            if (counted) Collect(view, count, room);
             commands.SetGlobalBuffer(lightsId, view.buffer);
 
             // The picture lies in a texture as Unity draws it: its row 0 is the bottom of the view. Where rows count downwards,
@@ -286,39 +280,27 @@ namespace LiberaFx.Unity
             commands.ReleaseTemporaryRT(targetId);
         }
 
-        // The rows of the GPU particles become lights behind the first `count`, and the counts of the draws (Shaders/FakeLightRows).
-        static void Collect(CommandBuffer commands, View view, int count, int room)
+        // The rows of the GPU particles become lights behind the first `count`, and the counts of the draws, for this camera. At once: Prepare had
+        // the rows evaluated at once too, and commands runs only when the camera draws. Each camera has buffers of its own.
+        static unsafe void Collect(View view, int count, int room)
         {
-            if (!collect)
-            {
-                collect = Resources.Load<ComputeShader>("LiberaFakeLightRows");
-                collectKernel = collect.FindKernel("Collect");
-                finishKernel = collect.FindKernel("Finish");
-            }
-            view.counts ??= new GraphicsBuffer(GraphicsBuffer.Target.IndirectArguments | GraphicsBuffer.Target.Structured, firstCounts.Length, 4);
-            firstCounts[0] = (uint)count;
-            commands.SetBufferData(view.counts, firstCounts);
-            commands.SetComputeBufferParam(collect, collectKernel, lightsId, view.buffer);
-            commands.SetComputeBufferParam(collect, collectKernel, countsId, view.counts);
-            commands.SetComputeBufferParam(collect, finishKernel, countsId, view.counts);
+            view.counts ??= new GraphicsBuffer(GraphicsBuffer.Target.IndirectArguments | GraphicsBuffer.Target.Structured, 12, 4);
+            LiberaGpuWork.AddLights(view.buffer, view.counts, count, room);
             foreach (var rows in view.gpu)
             {
-                var place = rows.runtime.LightRows(out var outputs, out var stride, out var slots);
-                var toCamera = view.toCamera * place;
-                var units = rows.runtime.LightUnits;
-                commands.SetComputeBufferParam(collect, collectKernel, outputsId, outputs);
-                commands.SetComputeVectorParam(collect, toCamera0Id, toCamera.GetRow(0));
-                commands.SetComputeVectorParam(collect, toCamera1Id, toCamera.GetRow(1));
-                commands.SetComputeVectorParam(collect, toCamera2Id, -toCamera.GetRow(2)); // Unity's camera looks along -z
-                commands.SetComputeIntParams(collect, slotsId, slots);
-                rowNumbers[0] = rows.runtime.LightCapacity;
-                rowNumbers[1] = stride;
-                rowNumbers[2] = room;
-                commands.SetComputeIntParams(collect, rowsId, rowNumbers);
-                commands.SetComputeVectorParam(collect, scaleId, new Vector4(units, units * units, 0, 0));
-                commands.DispatchCompute(collect, collectKernel, (rows.runtime.LightCapacity + 63) / 64, 1, 1);
+                var toCamera = view.toCamera * rows.runtime.LightRows(out var outputs, out var stride, out var slots);
+                toCamera.SetRow(2, -toCamera.GetRow(2)); // Unity's camera looks along -z
+                ref var card = ref LiberaGpuWork.AddLightCard(outputs);
+                card.count = (uint)rows.runtime.LightCapacity;
+                card.outputStride = (uint)stride;
+                card.position = (uint)slots[0];
+                card.color = (uint)slots[1];
+                card.brightness = (uint)slots[2];
+                card.radius = (uint)slots[3];
+                fixed (float* to = card.toCamera) NativeGpuWork.Rows(to, toCamera);
+                card.unitsPerMetre = rows.runtime.LightUnits;
             }
-            commands.DispatchCompute(collect, finishKernel, 1, 1, 1);
+            LiberaGpuWork.Run();
         }
 
         static void Triangle(CommandBuffer commands, Pass pass, int vertices, GraphicsBuffer counts, int at)

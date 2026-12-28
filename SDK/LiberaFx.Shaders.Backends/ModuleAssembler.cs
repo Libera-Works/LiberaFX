@@ -244,7 +244,7 @@ internal static class ModuleAssembler
             foreach (var kernel in module.Kernels.Where(item => onlyKernel is null || item.Name == onlyKernel))
                 body.Append(dialect.Entry(kernel));
         if (raster)
-            foreach (var pass in module.Passes.Where(item => onlyPass is null || item == onlyPass))
+            foreach (var pass in module.Passes.Where(item => onlyPass is null ? item.IsFor(backendId) : item == onlyPass))
                 body.Append(dialect.RasterEntry(pass, stage));
         if (options.After is { } after) body.Append(dialect.MapLanguage(module.Snippets[after]).TrimEnd('\n')).Append('\n');
         return new(dialect.ForStage(body.ToString(), stage), bindings);

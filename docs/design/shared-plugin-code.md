@@ -64,13 +64,13 @@ one struct for C++ and C with `structSize`.
   constants for each round (one fluid substep has up to 144 passes, a frame up to 64 substeps).
 - Each binding says read or write. Each dispatch has a **stage**, so that small systems still share passes ([gpu-small-systems.md](gpu-small-systems.md)).
 - Core decides every condition before it makes the list. A list has no "if".
-- The passes of a camera are a second list, made by a pure function on any thread. A pass names its shader pass; blend, cull and depth stay in `*.shader.json`.
+- Raster passes are not on a list (§3.5). Blend, cull and depth stay in `*.shader.json`.
 
 *The state behind it moves too:* spawn count, remainder, cursor, burst, pool chunks and slots, groups that step together, the instance rows.
 
 | Fits | Fits partly | Does not fit |
 | --- | --- | --- |
-| step, sort, topology, Constraints, Point Sets, gather and reduce of Fields, metaball surface, draw boxes, fluid steps, light grid, spray | fake lights, blur, distortion, fluid volume: the passes fit; the place in the frame, multisampling, stereo and a readable copy of the picture stay in the plugin | draws through engine materials (sprites, models, ribbons, decals), asset textures, the read-back call, the engine's main light |
+| step, sort, topology, Constraints, Point Sets, gather and reduce of Fields, metaball surface, draw boxes, fluid steps, light grid, spray | fake lights: the compute part is on the list, the raster passes stay in the plugin (§3.5) | draws through engine materials (sprites, models, ribbons, decals), blur and distortion, the draw of the fluid volume, asset textures, the read-back call, the engine's main light |
 
 *Stays in the plugin:* the executor (limit 500 lines, §3.3), making buffers, hand-over to the scene. In Unreal the shader SDK generates parameter structs and shader classes; the
 render graph still sees every resource and sets the barriers. In Godot a renderer without a compute device has no GPU particles today, and that does not change.
@@ -250,7 +250,7 @@ Gone, from the plugins and from Core (decided 2026-12-26; step 2 of §4 is done)
 | Constant block of material parameters; vertex step of a Vertex Animation | #574 |
 | Render target slots; then the decisions, numbers and order of post process passes | #556 |
 | Light of a lit fluid | #349 |
-| Fake lights; the passes stay as they are until step 6 of §4 | #150 |
+| Fake lights: the numbers of all passes; the compute passes are on the list (§3.5) | #150, #574 |
 | Fluids: constants of the draw, read-back of the coarse grid; the order of the frame waits for the trial | #574 |
 | Boxes and culling | #571 |
 | Strips of CPU ribbons: §2.8, all three plugins | #574 |
@@ -395,12 +395,12 @@ command that is not in this table adds it here first. "Used today" is a search t
 | 5 | Topology, metaball surface | indirect groups, and draws whose arguments the GPU wrote | indirect in Unreal for both |
 | 5 | Point Sets, Fields, draw boxes (#571) | read-back that arrives some frames late, with a tag that names the effect | in all three |
 | 5 | Constraints | clear; the same repeated group as the fluids | clear |
-| 6 | Lights, blur, distortion | a second kind of list: passes with our own shaders, render target slots, a texture of the scene as an input | in the plugins' raster code |
+| 6 | Lights from GPU particles | nothing: a clear and direct dispatches. The draws whose arguments they write stay in the plugin (§3.5) | done in all three |
 
 Live instances in Godot (`LiberaFxGodotGpuLive`) are a list too (`addLiveInstances`); the instances and the material parameters take its counts as indirect groups. The read-back *call* stays in the plugin; Core says what is read, and what the words mean.
 
 **On lists in Unreal** (`LbGpuWork.h` and `Core/Source/Gpu/LbGpuWork*.cpp`; the plugin keeps the buffers that live between frames): the sort; the material parameters, instances
-and Render Graph of sprites and models; the snapshot and copy of Point Sets; the boxes of draws; the Constraints; the gathers of Fields; the strips between particles with the Render Graph and the surface of ribbons; the metaball surface; the mix of particles between two steps; the reach of instances that is read back for bounds. The step of one
+and Render Graph of sprites and models; the snapshot and copy of Point Sets; the boxes of draws; the Constraints; the gathers of Fields; the strips between particles with the Render Graph and the surface of ribbons; the metaball surface; the mix of particles between two steps; the reach of instances that is read back for bounds; the fake lights of GPU particles. The step of one
 GPU system and of the systems of one pool (`addParticleStep`, `addParticleBatch`): births, clears, rows of instances and groups. When Constraints stand between Spawn and Update, the step comes in two lists,
 and what the first one made is an external buffer of the second. A list may bind textures to read (`kLbTexture`), which the caller gives; the executor sets the linear, clamping sampler. Where a system's particles live is decided by
 `gpu_pool::ParticlePools` (`LbGpuPool.h`, for Unity `liberafx/GpuPool.h`; rules in [gpu-children.md](gpu-children.md) §8.3): `take` answers with pool, chunk and slot and says whether the engine has to make a chunk or to clear a slot; `release` gives a slot back;
@@ -409,12 +409,12 @@ Which systems share a step, and in what order steps, copies and mixes run, is `g
 
 **On lists in Unity and Godot:** the sort; the Render Graph, instances and material parameters of sprites and models, from the GPU and from the CPU, alone and in batches; the metaball surface; the mix of particles
 between two steps; the boxes of draws and ribbons; the reach of CPU instances; Point Set sources and their installs; the constraint solver; particles as sources of
-World Fields and Particle Fields; the strips between particles with the Render Graph and the surface of ribbons; the step of one GPU system and of the systems of one pool, with the births that the GPU decides. In Godot the step, the pools and the solver share one compute list: the executor takes an open list and refuses one that brings contents, so the rows of the pools are uploaded before it opens. A clear of a few words is an upload in Unity, which refuses a larger one; read-backs stay with the plugins.
+World Fields and Particle Fields; the strips between particles with the Render Graph and the surface of ribbons; the step of one GPU system and of the systems of one pool, with the births that the GPU decides; the fake lights of GPU particles. In Godot the step, the pools and the solver share one compute list: the executor takes an open list and refuses one that brings contents, so the rows of the pools are uploaded before it opens. A clear of a few words is an upload in Unity, which refuses a larger one; read-backs stay with the plugins.
 
 ### 3.4 The list in C, in Unity and in Godot
 
 **C ABI** (`liberafx/GpuWork.h`, open to change until the release candidate). One maker (`libera_gpu_work_create`) and one call a frame or camera, `libera_gpu_work_make`: in go the
-arrays of everything the engine asks for (`LiberaGpuWorkInputs`: the Render Graphs, the sorts, the instances of sprites and models, their material parameters, metaballs, blends, boxes and reaches, and of a step the systems and pools, Point Set sources, constraint passes, Field sources and topologies), out comes one list for all of them.
+arrays of everything the engine asks for (`LiberaGpuWorkInputs`: the Render Graphs, the sorts, the instances of sprites and models, their material parameters, metaballs, blends, boxes, reaches and lights, and of a step the systems and pools, Point Set sources, constraint passes, Field sources and topologies), out comes one list for all of them.
 A sort, instances and parameters name the graph whose rows they read (`LIBERA_GPU_WORK_ROWS_OF`), instances and parameters their sort by its index; without one the slots are drawn as they are. A later feature is one more array in the inputs. The maker keeps its
 memory, so a frame like the one before allocates nothing, in Core and in C#.
 
@@ -435,6 +435,39 @@ Direct dispatches do not do for a list that has to run inside a render pass or o
 **Godot.** One compute list on the `RenderingDevice` for each work list. Constants up to 128 bytes are push constants, larger ones a uniform buffer, as the shader SDK declares them. A barrier follows each dispatch whose results the
 next step reads, so one after each step, and one where the module changes: each module of a list counts its own steps. A uniform set is kept while its buffers are the same. **Compatibility** has no compute device: no list is asked for, nothing changes there.
 
+### 3.5 Raster passes stay in the plugin
+
+Step 6 was to bring a second kind of list, for raster passes. It does not come (decided 2026-12-28):
+
+- **Blur and distortion** have been materials in the engine's own post process since #526, which users order and weigh there, so there is no pass of ours left to share.
+- **The raster passes of the fake lights** would be the only user of such a list, and they differ in each engine: Unity draws the last one twice for the edges of a multisampled picture, Godot runs it once per sample, and Unreal
+  has an engine light there instead. The place in the frame, the readable copy of the picture and stereo are the engine's as well.
+
+What is shared is the shader, every number in it, and the compute passes (`addLightRows`; in C `LiberaGpuWorkLights`). They count how many particles live and write the arguments of the draws, so the CPU never knows the number.
+
+**The passes, for an own engine.** The shader is `Core/Shared/Shaders/FakeLight`; `FakeLight.shader.json` declares the inputs and is right where this table is not. Once per camera, before translucent objects, only when the
+camera sees a light. n is `libera_fake_light_step`. No pass writes depth or uses a stencil; a pass without a vertex buffer draws from the vertex number.
+
+| Pass | Target | Blend, cull | Depth test | Reads | Vertices |
+| --- | --- | --- | --- | --- | --- |
+| Copy | a texture as large as the picture, in its format. An engine that has a readable copy leaves the pass out | none, no cull | always | the picture | 3 |
+| Normals | 1/n of the picture, 10 bits a channel | none, no cull | always | scene depth; the engine's normals if it has them | 3 |
+| Light | 1/n, half floats, cleared to 0 | One, One; alpha is kept. Cull the faces towards the camera | always | `Lights`, scene depth, the small normals | 240 a light |
+| Resolve | the picture | One, One; alpha is kept. No cull | always | the copy, scene depth, the small normals, the sum; the engine's normals | 3 |
+| ResolveNear, then ResolveFar | the multisampled picture with its depth, instead of Resolve | as Resolve | greater or equal, then less, against the depth that the pixel shader writes (written for a reversed depth) | as Resolve | 3 each |
+
+ResolveNear and ResolveFar are for an engine that can read only a resolved depth; one that can read the depth per sample runs Resolve once per sample.
+
+| Numbers | Core | C |
+| --- | --- | --- |
+| n, from the size of the picture | `draw::fakeLightStep` | `libera_fake_light_step` |
+| `Lights`: two float4 a light, in camera space, lights behind the camera left out | `draw::addFakeLights` | `libera_fake_light_rows` |
+| How many lights the buffer holds | `draw::fakeLightRoom` | `libera_fake_light_room` |
+| Lights of GPU particles behind them, and the arguments of the draws: Light at byte 16, every pass with 3 vertices at byte 32 | `gpu_work::addLightRows` | `LiberaGpuWorkLights` in `libera_gpu_work_make` |
+| The constants, the same for all passes | `draw::fakeLightConstants` | `libera_fake_light_constants` |
+
+Without GPU particles the draws are direct, with the counts of the first table. What each engine had to do differently is in [light-renderer.md](light-renderer.md) §7.
+
 ## 4. Order
 
 | Step | What | Lines away (Unreal / Unity / Godot) | Danger | C ABI |
@@ -444,7 +477,7 @@ next step reads, so one after each step, and one where the module changes: each 
 | 3 | List and executor in all three, sort first | with 4 to 6: 3,500 / 3,300 / 6,000 | medium | **yes, before RC** |
 | 4 | 3D fluid, then 2D fluid | in 3 | medium | uses 3 |
 | 5 | GPU step and pools, then topology, Constraints, Point Sets, Fields, draw boxes, metaball surface, one at a time | in 3 | high for the step | uses 3 |
-| 6 | Passes with our shaders: lights and blur together | in 3 | medium | uses 3 |
+| 6 | The compute passes of the lights. No list of raster passes: §3.5 | 25 / 32 more (the mirror of the C structs) / 41; 130 more in Core with the C ABI | low | uses 3 |
 | 7 | Live preview library: discovery, session, asset questions; the socket stays in the engine | 2,500 / 1,800 / 1,500 | low in a game | **yes**, in a library of its own |
 | 8 | Batches, LOD, order, after #571 | 1,000 / 900 / 1,900 | medium | **yes, before RC** |
 | 9 | Playback object | 1,500 / 1,200 / 1,500 | high | **yes, before RC** |
@@ -459,7 +492,7 @@ Step 7 touches nothing of the others and can run beside them. Every step deletes
 | CPU ribbons and material inputs in Core and Unreal (§2.8) | - | in batch 16 |
 | One rule for a spawn rate over the capacity, and the other rows of §3 about the spawn rate | 5 | Core and Unreal in batch 16; Unity and Godot with B2 |
 | Live preview library (§2.2) | 7 | E |
-| Lights, blur and distortion as lists of raster passes | 6 | D, after the lights |
+| Lights from GPU particles on the list; blur, distortion and raster passes stay in the plugins (§3.5) | 6 | D |
 | Unity and Godot: pools, order of the steps, CPU ribbons; then the vertices of a Procedural Model, then live instances in Godot with indirect groups | 5 | B2 |
 | One description of the sprite, model and decal rows (§2.6); then Unity's mirror, when the C ABI has settled | 10 | C2, after the fluids |
 | Sprite batches: the rows of §3 | 8 | all three engines ask Core. The columns of the table of culling are not in batch 16 |

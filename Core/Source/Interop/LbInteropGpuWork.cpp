@@ -14,6 +14,7 @@
 #include <new>
 #include <type_traits>
 #include <unordered_map>
+#include <vector>
 
 // The map lock guards the lookup of a handle only; a maker itself is used from one thread at a time.
 namespace interop_gpu_work_detail {
@@ -121,7 +122,9 @@ static_assert(LIBERA_GPU_WORK_MODULE_PARTICLE_SORT == static_cast<int>(work::Mod
     LIBERA_GPU_WORK_MODULE_METABALL == static_cast<int>(work::Module::Metaball) &&
     LIBERA_GPU_WORK_MODULE_PARTICLE_BLEND == static_cast<int>(work::Module::ParticleBlend) &&
     LIBERA_GPU_WORK_MODULE_REACH == static_cast<int>(work::Module::Reach) &&
-    LIBERA_GPU_WORK_MODULE_PARTICLES == static_cast<int>(work::Module::Particles));
+    LIBERA_GPU_WORK_MODULE_PARTICLES == static_cast<int>(work::Module::Particles) &&
+    LIBERA_GPU_WORK_MODULE_FAKE_LIGHT_ROWS == static_cast<int>(work::Module::FakeLightRows) &&
+    LIBERA_GPU_WORK_LIGHT_COUNT_WORDS == work::kLbLightCountWords);
 
 std::mutex& makersMutex()
 {
@@ -757,6 +760,37 @@ bool fluidsReadable(const LiberaGpuWorkInputs& inputs)
     return true;
 }
 
+bool lightsReadable(const LiberaGpuWorkInputs& inputs)
+{
+    if (!sized(inputs.lights, inputs.lightsCount)) return false;
+    for (auto index = 0u; index < inputs.lightsCount; ++index)
+    {
+        const auto& item = inputs.lights[index];
+        if (item.cpuLights > item.room || !sized(item.cards, item.cardCount)) return false;
+    }
+    return true;
+}
+
+void addLights(work::Builder& builder, const LiberaGpuWorkLights& item)
+{
+    static thread_local auto cards = std::vector<work::LightRowsCard>{}; // keeps its memory
+    cards.clear();
+    for (auto index = 0u; index < item.cardCount; ++index)
+    {
+        const auto& from = item.cards[index];
+        auto card = work::LightRowsCard{from.outputs, from.count, from.outputStride, from.position, from.color, from.brightness, from.radius, {}, from.unitsPerMetre};
+        static_assert(sizeof card.toCamera == sizeof from.toCamera);
+        std::memcpy(card.toCamera, from.toCamera, sizeof card.toCamera);
+        cards.push_back(card);
+    }
+    auto input = work::LightRowsInput{};
+    input.cpuLights = item.cpuLights;
+    input.room = item.room;
+    input.cardCount = item.cardCount;
+    input.cards = cards.data();
+    work::addLightRows(builder, input, item.lights, item.counts);
+}
+
 } // namespace interop_gpu_work_detail
 using namespace interop_gpu_work_detail;
 
@@ -813,7 +847,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_make(LiberaGpuWorkHandle handle
     if (!inputs || inputs->structSize != sizeof(LiberaGpuWorkInputs)) return LIBERA_INVALID_ARGUMENT;
     if (!sized(inputs->sorts, inputs->sortCount) || !sized(inputs->graphs, inputs->graphCount) || !sized(inputs->blends, inputs->blendCount) ||
         !sized(inputs->metaballs, inputs->metaballsCount) || !sized(inputs->boxes, inputs->boxCount) || !sized(inputs->reaches, inputs->reachCount) ||
-        !stepReadable(*inputs) || !fluidsReadable(*inputs))
+        !stepReadable(*inputs) || !fluidsReadable(*inputs) || !lightsReadable(*inputs))
         return LIBERA_INVALID_ARGUMENT;
     if (!readable(*inputs, inputs->instances, inputs->instancesCount) || !readable(*inputs, inputs->parameters, inputs->parametersCount))
         return LIBERA_INVALID_ARGUMENT;
@@ -845,6 +879,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_make(LiberaGpuWorkHandle handle
         for (auto index = 0u; index < inputs->topologySurfaceCount; ++index) addTopologySurface(*builder, inputs->topologySurfaces[index]);
         for (auto index = 0u; index < inputs->boxCount; ++index) addBox(*builder, inputs->boxes[index]);
         for (auto index = 0u; index < inputs->reachCount; ++index) addReach(*builder, *inputs, inputs->reaches[index]);
+        for (auto index = 0u; index < inputs->lightsCount; ++index) addLights(*builder, inputs->lights[index]);
     }
     catch (const std::bad_alloc&) { return LIBERA_OUT_OF_MEMORY; }
     const auto list = builder->view();

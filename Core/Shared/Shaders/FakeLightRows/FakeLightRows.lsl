@@ -20,7 +20,7 @@ void CollectMain(uint3 id)
     float4 local = float4(LIBERA_LOAD(Outputs, row + slots.x), LIBERA_LOAD(Outputs, row + slots.x + 1u), LIBERA_LOAD(Outputs, row + slots.x + 2u), 1.0);
     float3 place = float3(dot(LIBERA_CONST(ToCamera0), local), dot(LIBERA_CONST(ToCamera1), local), dot(LIBERA_CONST(ToCamera2), local));
     if (!(place.z > -radius)) return;
-    uint index = LIBERA_ATOMIC_ADD(Counts, 0u, 1u);
+    uint index = rows.w + LIBERA_ATOMIC_ADD(Counts, 0u, 1u);
     if (index >= rows.z) return;
     LIBERA_STORE(Lights, index * 2u, float4(place, radius));
     LIBERA_STORE(Lights, index * 2u + 1u, float4(color, 0.0));
@@ -28,7 +28,7 @@ void CollectMain(uint3 id)
 
 void FinishMain(uint3 id)
 {
-    uint count = min(LIBERA_LOAD(Counts, 0u), LIBERA_CONST(Rows).z);
+    uint count = min(LIBERA_CONST(Rows).w + LIBERA_LOAD(Counts, 0u), LIBERA_CONST(Rows).z);
     LIBERA_STORE(Counts, 4u, count * 240u);
     LIBERA_STORE(Counts, 5u, 1u);
     LIBERA_STORE(Counts, 6u, 0u);

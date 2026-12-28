@@ -26,6 +26,7 @@ enum class Module : std::uint32_t { ParticleSort = 0, InstanceParameters = 1, Sp
     PointSetParticles = 6, PointSetTopology = 7, PointSetInstall = 8,
     DrawBox = 9, StripBox = 10, Constraint = 11, FieldReduce = 12, FieldGather = 13,
     Topology = 14, TopologyCustom = 15, TopologyInterpolate = 16, TopologyRender = 17, TopologySurface = 18, Metaball = 19, ParticleBlend = 20, Reach = 21, Particles = 22, LiveInstances = 23,
+    FakeLightRows = 24,
     Fluid3D = 32, Fluid3DSurfaceEvents = 33, Fluid3DVolumeTexture = 34, Fluid2D = 35 };
 
 // The dispatches of one stage and step never read what another of them writes, so an executor may record those of several systems together (#336).
@@ -460,6 +461,28 @@ struct ReachInput {
 LIBERA_RUNTIME_CORE_API auto addReach(Builder& builder, const ReachInput& input, std::uint32_t instances, std::uint32_t outputs) -> std::uint32_t;
 // Of the words read back: the reach in host units, or -1 when no instance was drawn.
 LIBERA_RUNTIME_CORE_API auto reachOf(const std::uint32_t words[2]) noexcept -> double;
+
+// ---- The particles of GPU Light Renderers as the fake lights of one camera (#150; FakeLightRows.lsl) ----
+
+inline constexpr std::uint32_t kLbLightCountWords = 12;                              // of the counts, a buffer that indirect draws take
+inline constexpr std::uint32_t kLbLightBallArguments = 16, kLbLightPictureArguments = 32; // bytes: the draw of the balls, and of a whole picture
+
+struct LightRowsCard { // one card in one scope instance
+    std::uint32_t outputs = 0;                     // external: the rows of its Render Graph
+    std::uint32_t count = 0, outputStride = 0;     // particles; 0: it gives none
+    std::uint32_t position = 0, color = 0, brightness = 0, radius = 0; // places in the output row
+    float toCamera[3][4] = {};                     // the rows' space to the camera's: x right, y up, z forward, host units
+    float unitsPerMetre = 1;                       // host units in a metre of the rows
+};
+struct LightRowsInput {
+    std::uint32_t structSize = sizeof(LightRowsInput);
+    std::uint32_t cpuLights = 0, room = 0;         // the lights that the CPU wrote, and how many the buffer holds: draw::fakeLightRoom
+    std::uint32_t cardCount = 0;                   // 0: nothing runs
+    const LightRowsCard* cards = nullptr;
+};
+// lights: external, 2 float4 each (FakeLight.shader.json); the particles come behind the CPU's. counts: external, kLbLightCountWords words, which the
+// list clears; afterwards it holds the arguments of both draws.
+LIBERA_RUNTIME_CORE_API void addLightRows(Builder& builder, const LightRowsInput& input, std::uint32_t lights, std::uint32_t counts);
 
 // ---- A step of GPU particle systems (GpuParticle.lsl) ----
 

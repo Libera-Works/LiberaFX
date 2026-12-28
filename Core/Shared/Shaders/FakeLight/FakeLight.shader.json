@@ -52,9 +52,9 @@
       "state": { "blend": "premultiplied", "cull": "front", "depthWrite": false, "depthTest": "always" } },
     { "name": "Resolve", "varyings": [ { "name": "uv", "type": "float2" } ],
       "state": { "blend": "premultiplied", "cull": "off", "depthWrite": false, "depthTest": "always" } },
-    { "name": "ResolveNear", "varyings": [ { "name": "uv", "type": "float2" } ], "backends": [ "unity", "unreal" ],
+    { "name": "ResolveNear", "varyings": [ { "name": "uv", "type": "float2" } ], "backends": [ "unity" ],
       "state": { "blend": "premultiplied", "cull": "off", "depthWrite": false, "depthTest": "greaterEqual", "depthCompare": true } },
-    { "name": "ResolveFar", "varyings": [ { "name": "uv", "type": "float2" } ], "backends": [ "unity", "unreal" ],
+    { "name": "ResolveFar", "varyings": [ { "name": "uv", "type": "float2" } ], "backends": [ "unity" ],
       "state": { "blend": "premultiplied", "cull": "off", "depthWrite": false, "depthTest": "less", "depthCompare": true } }
   ],
   "profiles": {
@@ -64,7 +64,6 @@
         "unity": { "inserts": { "manySamples": "snippets/many-samples.lsl" } },
         // A view is a part of the scene textures: Small.w and DepthRead.w are its first pixel in the depth.
         "unreal": {
-          "inserts": { "manySamples": "snippets/many-samples.lsl" },
           "loads": { "SceneDepth": "LiberaFakeLightSceneDepth.Load(int3(({0}) + int2(LiberaFakeLightSmall.w, LiberaFakeLightDepthRead.w), 0))" }
         }
       },

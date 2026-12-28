@@ -33,7 +33,7 @@ enum {
     LIBERA_GPU_WORK_MODULE_TOPOLOGY = 14, LIBERA_GPU_WORK_MODULE_TOPOLOGY_CUSTOM = 15, LIBERA_GPU_WORK_MODULE_TOPOLOGY_INTERPOLATE = 16,
     LIBERA_GPU_WORK_MODULE_TOPOLOGY_RENDER = 17, LIBERA_GPU_WORK_MODULE_TOPOLOGY_SURFACE = 18,
     LIBERA_GPU_WORK_MODULE_METABALL = 19, LIBERA_GPU_WORK_MODULE_PARTICLE_BLEND = 20, LIBERA_GPU_WORK_MODULE_REACH = 21,
-    LIBERA_GPU_WORK_MODULE_PARTICLES = 22,
+    LIBERA_GPU_WORK_MODULE_PARTICLES = 22, LIBERA_GPU_WORK_MODULE_FAKE_LIGHT_ROWS = 24,
     /* The fluids. */
     LIBERA_GPU_WORK_MODULE_FLUID3D = 32, LIBERA_GPU_WORK_MODULE_FLUID3D_SURFACE_EVENTS = 33, LIBERA_GPU_WORK_MODULE_FLUID3D_VOLUME_TEXTURE = 34,
     LIBERA_GPU_WORK_MODULE_FLUID2D = 35
@@ -506,6 +506,28 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkFluid2D {
     uint32_t reserved;
 } LiberaGpuWorkFluid2D;
 
+/* The particles of one GPU Light Renderer as fake lights. */
+typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkLightCard {
+    uint32_t structSize;
+    uint32_t outputs;                  /* external: the rows of its Render Graph */
+    uint32_t count, outputStride;      /* particles, and floats of a row; count 0: it gives none */
+    uint32_t position, color, brightness, radius; /* places in the output row */
+    float toCamera[12];                /* the rows' space to the camera's (x right, y up, z forward, host units), 3 x 4 row-major */
+    float unitsPerMetre;               /* host units in a metre of the rows */
+} LiberaGpuWorkLightCard;
+
+/* The fake lights of one camera that come from GPU particles, behind those of the CPU (libera_fake_light_rows). */
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkLights {
+    uint32_t structSize;
+    uint32_t lights;                   /* external: two float4 a light, room for `room` of them */
+    uint32_t counts;                   /* external: LIBERA_GPU_WORK_LIGHT_COUNT_WORDS words, which the list clears. Afterwards the arguments of two
+                                          indirect draws (vertices, instances, 0, 0): at byte 16 the balls, at byte 32 the triangle of a whole picture */
+    uint32_t cpuLights, room;          /* room: libera_fake_light_room */
+    uint32_t cardCount;                /* 0: nothing runs, and counts stays as it is */
+    const LiberaGpuWorkLightCard* cards;
+} LiberaGpuWorkLights;
+#define LIBERA_GPU_WORK_LIGHT_COUNT_WORDS 12
+
 /* Everything that the engine asks for in one call. The kinds that belong to a step of the particles come first in the list, in this order:
    point sets, installs, events clears, steps, step batches, topologies, topology renders, constraints, reduces, gathers. Zero the record first, so that parts added later stay empty. */
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkInputs {
@@ -543,6 +565,8 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkInputs {
     uint32_t fluid3DCount, fluid2DCount;
     LiberaGpuWorkFluid3D* fluid3Ds;
     LiberaGpuWorkFluid2D* fluid2Ds;
+    uint32_t lightsCount, reserved;
+    const LiberaGpuWorkLights* lights; /* after everything else */
 } LiberaGpuWorkInputs;
 
 /* Of the record only what decides the sizes is read: no buffers and no values of the step. */

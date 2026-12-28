@@ -33,7 +33,7 @@ void CollectMain(uint3 id)
     float4 local = float4(_Outputs[row + slots.x], _Outputs[row + slots.x + 1u], _Outputs[row + slots.x + 2u], 1.0);
     float3 place = float3(dot(_ToCamera0, local), dot(_ToCamera1, local), dot(_ToCamera2, local));
     if (!(place.z > -radius)) return;
-    uint index = LiberaAtomicAdd__Counts(0u,1u);
+    uint index = rows.w + LiberaAtomicAdd__Counts(0u,1u);
     if (index >= rows.z) return;
     _Lights[index * 2u]=float4(place, radius);
     _Lights[index * 2u + 1u]=float4(color, 0.0);
@@ -41,7 +41,7 @@ void CollectMain(uint3 id)
 
 void FinishMain(uint3 id)
 {
-    uint count = min(_Counts[0u], _Rows.z);
+    uint count = min(_Rows.w + _Counts[0u], _Rows.z);
     _Counts[4u]=count * 240u;
     _Counts[5u]=1u;
     _Counts[6u]=0u;

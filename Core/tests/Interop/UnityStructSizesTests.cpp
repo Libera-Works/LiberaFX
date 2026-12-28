@@ -38,7 +38,7 @@ const Struct kStructs[] = {
     SAME_NAME(GpuWorkFieldGather), SAME_NAME(GpuWorkTopology), SAME_NAME(GpuWorkTopologySizes), SAME_NAME(GpuWorkTopologyRender),
     SAME_NAME(GpuWorkTopologySurface), SAME_NAME(GpuWorkEventsClear), SAME_NAME(GpuWorkStepBuffers), SAME_NAME(GpuWorkStepValues),
     SAME_NAME(GpuWorkStep), SAME_NAME(GpuWorkStepMember), SAME_NAME(GpuWorkStepBatch), SAME_NAME(GpuWorkFluid3D), SAME_NAME(GpuWorkFluid3DState), SAME_NAME(GpuWorkFluid3DSpray),
-    SAME_NAME(GpuWorkFluid2D), SAME_NAME(GpuWorkFluid2DState),
+    SAME_NAME(GpuWorkFluid2D), SAME_NAME(GpuWorkFluid2DState), SAME_NAME(GpuWorkLightCard), SAME_NAME(GpuWorkLights),
     SAME_NAME(GpuWorkGraph), SAME_NAME(GpuWorkInstances), SAME_NAME(GpuWorkParameters), SAME_NAME(GpuWorkRepeat), SAME_NAME(GpuWorkReadback),
     SAME_NAME(GpuPoolPacket), SAME_NAME(GpuPoolProgram), SAME_NAME(GpuPoolSlot), SAME_NAME(GpuPoolTotals), SAME_NAME(GpuStepEntry), SAME_NAME(GpuStepRun),
     SAME_NAME(GpuSpawnClock), SAME_NAME(GpuSpawnStep),

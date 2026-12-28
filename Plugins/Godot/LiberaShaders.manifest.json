@@ -27,7 +27,8 @@
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaFakeLightRows.h",
       "sources": [
-        "src/Gpu/Shaders/LiberaFakeLightRows.cpp"
+        "src/Gpu/Shaders/LiberaFakeLightRows.cpp",
+        "src/Gpu/Modules/LiberaFakeLightRowsModule.generated.cpp"
       ],
       "bindings": [
         {

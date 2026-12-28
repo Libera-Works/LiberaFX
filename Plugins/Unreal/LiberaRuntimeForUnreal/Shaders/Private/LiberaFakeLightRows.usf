@@ -32,7 +32,7 @@ void CollectMain(uint3 id)
     float4 local = float4(LiberaFakeLightRowsOutputs[row + slots.x], LiberaFakeLightRowsOutputs[row + slots.x + 1u], LiberaFakeLightRowsOutputs[row + slots.x + 2u], 1.0);
     float3 place = float3(dot(LiberaFakeLightRowsToCamera0, local), dot(LiberaFakeLightRowsToCamera1, local), dot(LiberaFakeLightRowsToCamera2, local));
     if (!(place.z > -radius)) return;
-    uint index = LiberaAtomicAdd_LiberaFakeLightRowsCounts(0u,1u);
+    uint index = rows.w + LiberaAtomicAdd_LiberaFakeLightRowsCounts(0u,1u);
     if (index >= rows.z) return;
     LiberaFakeLightRowsLights[index * 2u]=float4(place, radius);
     LiberaFakeLightRowsLights[index * 2u + 1u]=float4(color, 0.0);
@@ -40,7 +40,7 @@ void CollectMain(uint3 id)
 
 void FinishMain(uint3 id)
 {
-    uint count = min(LiberaFakeLightRowsCounts[0u], LiberaFakeLightRowsRows.z);
+    uint count = min(LiberaFakeLightRowsRows.w + LiberaFakeLightRowsCounts[0u], LiberaFakeLightRowsRows.z);
     LiberaFakeLightRowsCounts[4u]=count * 240u;
     LiberaFakeLightRowsCounts[5u]=1u;
     LiberaFakeLightRowsCounts[6u]=0u;

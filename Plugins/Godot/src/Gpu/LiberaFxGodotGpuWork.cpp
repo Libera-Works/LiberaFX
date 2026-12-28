@@ -53,6 +53,7 @@ auto moduleOf(std::uint32_t module) -> const GpuWorkModule*
         add(gpu_work::Module::ParticleBlend, gpuParticleBlendModule());
         add(gpu_work::Module::Reach, gpuReachModule());
         add(gpu_work::Module::Particles, gpuParticleModule());
+        add(gpu_work::Module::FakeLightRows, fakeLightRowsModule());
         add(gpu_work::Module::Fluid3D, fluid3DModule());
         add(gpu_work::Module::Fluid3DSurfaceEvents, fluid3DSurfaceEventsModule());
         add(gpu_work::Module::Fluid3DVolumeTexture, fluid3DTextureModule());

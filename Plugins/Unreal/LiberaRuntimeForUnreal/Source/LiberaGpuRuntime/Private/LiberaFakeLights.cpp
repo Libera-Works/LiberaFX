@@ -3,6 +3,7 @@
 #include "Render/LiberaFakeLights.h"
 #include "Render/LiberaRenderViewTokens.h"
 #include "LiberaGpuSceneColour.h"
+#include "LiberaGpuWork.h"
 
 #include "CommonRenderResources.h"
 #include "DataDrivenShaderPlatformInfo.h"
@@ -36,19 +37,6 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaFakeLightParameters, )
     SHADER_PARAMETER(FVector4f, LiberaFakeLightUnproject)
     SHADER_PARAMETER(FVector4f, LiberaFakeLightDepthRead)
     SHADER_PARAMETER(FVector4f, LiberaFakeLightOptions)
-END_SHADER_PARAMETER_STRUCT()
-
-BEGIN_SHADER_PARAMETER_STRUCT(FLiberaFakeLightRowsParameters, )
-    // Generated from Core/Shared/Shaders/FakeLightRows (fake-light-rows).
-    SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float>, LiberaFakeLightRowsOutputs)
-    SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float4>, LiberaFakeLightRowsLights)
-    SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaFakeLightRowsCounts)
-    SHADER_PARAMETER(FVector4f, LiberaFakeLightRowsToCamera0)
-    SHADER_PARAMETER(FVector4f, LiberaFakeLightRowsToCamera1)
-    SHADER_PARAMETER(FVector4f, LiberaFakeLightRowsToCamera2)
-    SHADER_PARAMETER(FUintVector4, LiberaFakeLightRowsSlots)
-    SHADER_PARAMETER(FUintVector4, LiberaFakeLightRowsRows)
-    SHADER_PARAMETER(FVector4f, LiberaFakeLightRowsScale)
 END_SHADER_PARAMETER_STRUCT()
 
 namespace LiberaFakeLights
@@ -85,23 +73,6 @@ LIBERA_FAKE_LIGHT_SHADER(FLiberaFakeLightLightPS, "LightPS", SF_Pixel)
 LIBERA_FAKE_LIGHT_SHADER(FLiberaFakeLightResolveVS, "ResolveVS", SF_Vertex)
 LIBERA_FAKE_LIGHT_SHADER(FLiberaFakeLightResolvePS, "ResolvePS", SF_Pixel)
 #undef LIBERA_FAKE_LIGHT_SHADER
-
-#define LIBERA_FAKE_LIGHT_ROWS_SHADER(ClassName, Entry) \
-class ClassName final : public FGlobalShader \
-{ \
-public: \
-    DECLARE_GLOBAL_SHADER(ClassName); \
-    SHADER_USE_PARAMETER_STRUCT(ClassName, FGlobalShader); \
-    using FParameters = FLiberaFakeLightRowsParameters; \
-    static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters) \
-    { \
-        return LiberaFakeLights::Supported(parameters.Platform); \
-    } \
-}; \
-IMPLEMENT_GLOBAL_SHADER(ClassName, "/LiberaGpu/Private/LiberaFakeLightRows.usf", Entry, SF_Compute);
-LIBERA_FAKE_LIGHT_ROWS_SHADER(FLiberaFakeLightCollectCS, "Collect")
-LIBERA_FAKE_LIGHT_ROWS_SHADER(FLiberaFakeLightFinishCS, "Finish")
-#undef LIBERA_FAKE_LIGHT_ROWS_SHADER
 
 // With lights of GPU particles the passes draw as many vertices as the compute passes counted.
 BEGIN_SHADER_PARAMETER_STRUCT(FLiberaFakeLightDrawParameters, )
@@ -162,7 +133,7 @@ void AddFakeLightPass(FRDGBuilder& graph, const TCHAR* name, const FGlobalShader
 {
     const TShaderMapRef<VertexShader> vertexShader(shaders);
     const TShaderMapRef<PixelShader> pixelShader(shaders);
-    const auto arguments = vertices == 3 ? 32u : 16u; // FakeLightRows.shader.json, Counts
+    const auto arguments = vertices == 3 ? liberafx::gpu_work::kLbLightPictureArguments : liberafx::gpu_work::kLbLightBallArguments;
     graph.AddPass(RDG_EVENT_NAME("Libera.FakeLight.%s", name), parameters, ERDGPassFlags::Raster,
         [parameters, vertexShader, pixelShader, rect, vertices, arguments, blend, sides](FRHICommandList& commands)
         {
@@ -212,37 +183,37 @@ void CollectFakeLights(const FSceneView& view, const FMatrix& toView, std::vecto
 }
 
 // The living lights of GPU particles behind the count lights that the CPU wrote, and the arguments of every draw.
-FRDGBufferRef AddRowPasses(FRDGBuilder& graph, const FGlobalShaderMap* shaders, const FMatrix& toView, const TArray<FSeenRows>& seen,
-    FRDGBufferRef lights, uint32 count, uint32 capacity)
+FRDGBufferRef AddRowPasses(FRDGBuilder& graph, const FMatrix& toView, const TArray<FSeenRows>& seen,
+    FRDGBufferRef lights, uint32 count, uint32 room)
 {
-    auto start = TStaticArray<uint32, 12>(InPlace, 0u);
-    start[0] = count;
-    auto* counts = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(sizeof(uint32), 12), TEXT("Libera.FakeLight.Counts"));
-    graph.QueueBufferUpload(counts, start.GetData(), 12 * sizeof(uint32));
-    const auto run = [&](const auto& shader, const TCHAR* name, const FSeenRows& source, uint32 groups)
+    static auto builder = liberafx::gpu_work::Builder{}; // this and the cards: render thread; they keep their memory
+    static auto cards = std::vector<liberafx::gpu_work::LightRowsCard>{};
+    cards.clear();
+    auto* counts = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(sizeof(uint32), liberafx::gpu_work::kLbLightCountWords), TEXT("Libera.FakeLight.Counts"));
+    auto given = TArray<FLiberaGpuWorkInput, SceneRenderingAllocator>{{lights}, {counts}};
+    for (const auto& source : seen)
     {
-        const auto m = source.Rows.ToWorld * toView;
-        const auto row = [&m](int32 axis) { return FVector4f(FVector4(m.M[0][axis], m.M[1][axis], m.M[2][axis], m.M[3][axis])); };
-        auto* parameters = graph.AllocParameters<FLiberaFakeLightRowsParameters>();
-        parameters->LiberaFakeLightRowsOutputs = graph.CreateSRV(source.Rows.Outputs);
-        parameters->LiberaFakeLightRowsLights = graph.CreateUAV(lights);
-        parameters->LiberaFakeLightRowsCounts = graph.CreateUAV(counts);
-        parameters->LiberaFakeLightRowsToCamera0 = row(0);
-        parameters->LiberaFakeLightRowsToCamera1 = row(1);
-        parameters->LiberaFakeLightRowsToCamera2 = row(2);
-        parameters->LiberaFakeLightRowsSlots = source.Rows.Slots;
-        parameters->LiberaFakeLightRowsRows = FUintVector4(source.Rows.Count, source.Rows.Stride, capacity, 0);
-        parameters->LiberaFakeLightRowsScale = FVector4f(source.Units, source.Units * source.Units, 0, 0); // the light at one Unreal unit
-        ClearUnusedGraphResources(shader, parameters);
-        FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("Libera.FakeLight.%s", name), shader, parameters, FIntVector(groups, 1, 1));
-        GLiberaFakeLightPasses.fetch_add(1, std::memory_order_relaxed);
-    };
-    const TShaderMapRef<FLiberaFakeLightCollectCS> collect(shaders);
-    const TShaderMapRef<FLiberaFakeLightFinishCS> finish(shaders);
-    for (const auto& source : seen) run(collect, TEXT("Collect"), source, FMath::DivideAndRoundUp(source.Rows.Count, 64u));
-    run(finish, TEXT("Finish"), seen[0], 1);
+        const auto& rows = source.Rows;
+        auto card = liberafx::gpu_work::LightRowsCard{uint32(given.Num()), rows.Count, rows.Stride, rows.Slots.X, rows.Slots.Y, rows.Slots.Z, rows.Slots.W};
+        const auto m = rows.ToWorld * toView;
+        for (auto axis = 0; axis < 3; ++axis)
+            for (auto lane = 0; lane < 4; ++lane) card.toCamera[axis][lane] = float(m.M[lane][axis]);
+        card.unitsPerMetre = float(source.Units);
+        cards.push_back(card);
+        given.Add({rows.Outputs});
+    }
+    auto input = liberafx::gpu_work::LightRowsInput{};
+    input.cpuLights = count;
+    input.room = room;
+    input.cardCount = uint32(cards.size());
+    input.cards = cards.data();
+    builder.reset();
+    liberafx::gpu_work::addLightRows(builder, input, 0, 1);
+    const auto list = builder.view();
+    AddLiberaGpuWork(graph, list, given, nullptr, TEXT("Libera.FakeLight")); // of the device's level: a view may be below it (#549)
+    GLiberaFakeLightPasses.fetch_add(list.dispatchCount, std::memory_order_relaxed);
     // The shader writes a structured buffer; the draws take a buffer of arguments.
-    auto* arguments = graph.CreateBuffer(FRDGBufferDesc::CreateIndirectDesc(12), TEXT("Libera.FakeLight.Arguments"));
+    auto* arguments = graph.CreateBuffer(FRDGBufferDesc::CreateIndirectDesc(liberafx::gpu_work::kLbLightCountWords), TEXT("Libera.FakeLight.Arguments"));
     AddCopyBufferPass(graph, arguments, counts);
     return arguments;
 }
@@ -312,7 +283,7 @@ void DrawFakeLights(FPostOpaqueRenderParameters& scene)
     if (const auto* notice = liberafx::draw::fakeLightNotice(limit)) UE_LOG(LogTemp, Warning, TEXT("%s"), UTF8_TO_TCHAR(notice));
     auto* lights = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(sizeof(FVector4f), capacity * 2), TEXT("Libera.FakeLight.Lights"));
     if (fromCpu > 0) graph.QueueBufferUpload(lights, rows.data(), rows.size() * sizeof(float));
-    auto* arguments = gpu.IsEmpty() ? nullptr : AddRowPasses(graph, shaders, scene.ViewMatrix, gpu, lights, fromCpu, capacity);
+    auto* arguments = gpu.IsEmpty() ? nullptr : AddRowPasses(graph, scene.ViewMatrix, gpu, lights, fromCpu, capacity);
 
     // Clip = (x, y, z, 1) * projection with y up; the rows of the picture count downwards.
     const auto& p = scene.ProjMatrix;

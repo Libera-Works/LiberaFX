@@ -23,6 +23,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "Shaders/Private/LiberaFakeLightRows.usf",
+      "sources": [
+        "Source/LiberaGpuRuntime/Private/Modules/LiberaFakeLightRowsModule.generated.cpp"
+      ],
       "bindings": [
         {
           "name": "Outputs",

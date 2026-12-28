@@ -668,7 +668,7 @@ ParticleMaterialValues MakeParticle()
                 {
                     // Unity: the HLSLPROGRAM block of each ShaderLab pass, without its pragmas.
                     var blocks = Regex.Matches(text, @"HLSLPROGRAM\n(.*?)ENDHLSL", RegexOptions.Singleline).Select(match => match.Groups[1].Value).ToArray();
-                    foreach (var pass in shader.Module.Passes)
+                    foreach (var pass in shader.Module.Passes.Where(item => item.IsFor(shader.Backend.Id)))
                     {
                         var body = shader.Backend.Id == "unity"
                             ? Regex.Replace(blocks.Single(block => Regex.IsMatch(block, $@"#pragma vertex {pass.Name}VS\s")), @"(?m)^\s*#pragma.*\n", "")

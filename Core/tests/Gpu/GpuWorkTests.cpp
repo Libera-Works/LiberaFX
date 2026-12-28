@@ -772,6 +772,34 @@ int main()
         std::memcpy(&value, list.data + maps.dataOffset + 70 * 16, 4);
         LIBERAFX_CHECK(maps.dataSize == 3 * 35 * 16 && value == 8);
     }
+    {
+        // Two cards behind three lights of the CPU; the card between them has no particles.
+        work::LightRowsCard cards[3] = {{4, 65, 9, 0, 3, 7, 8}, {5, 0, 9}, {6, 10, 12, 1, 4, 8, 9}};
+        cards[0].unitsPerMetre = 100;
+        cards[0].toCamera[2][3] = 7;
+        auto lights = work::LightRowsInput{};
+        lights.cpuLights = 3;
+        lights.room = 78;
+        lights.cardCount = 3;
+        lights.cards = cards;
+        builder.reset();
+        work::addLightRows(builder, lights, 0, 1);
+        list = builder.view();
+        LIBERAFX_CHECK(list.dispatchCount == 3 && list.dispatches[0].groups[0] == 2 && list.dispatches[1].groups[0] == 1 && list.dispatches[2].kernel == 1);
+        LIBERAFX_CHECK(list.dispatches[0].step == 0 && list.dispatches[1].step == 1 && list.dispatches[2].step == 2); // they count in one buffer
+        const auto& counts = list.resources[list.bindings[list.dispatches[0].bindings + 2]];
+        LIBERAFX_CHECK(counts.external == 1 && counts.clear == 1 && counts.stride * counts.count == 48);
+        LIBERAFX_CHECK(list.resources[list.bindings[list.dispatches[1].bindings]].external == 6 && list.bindings[list.dispatches[2].bindings] == work::kLbUnbound);
+        const auto& first = list.dispatches[0];
+        LIBERAFX_CHECK(number(first, 11) == 7 && word(list, first, 13) == 3 && word(list, first, 14) == 7 && word(list, first, 15) == 8);
+        LIBERAFX_CHECK(word(list, first, 16) == 65 && word(list, first, 17) == 9 && word(list, first, 18) == 78 && word(list, first, 19) == 3);
+        LIBERAFX_CHECK(number(first, 20) == 100 && number(first, 21) == 10000);
+        LIBERAFX_CHECK(word(list, list.dispatches[2], 18) == 78 && word(list, list.dispatches[2], 19) == 3);
+        lights.cardCount = 0;
+        builder.reset();
+        work::addLightRows(builder, lights, 0, 1);
+        LIBERAFX_CHECK(builder.view().dispatchCount == 0 && builder.view().resourceCount == 0);
+    }
     std::puts("GPU work lists: ok");
     return 0;
 }

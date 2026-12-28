@@ -67,6 +67,7 @@ add_library(liberafx_runtime STATIC
     Source/Gpu/LbGpuWorkFluid2D.cpp
     Source/Gpu/LbGpuWorkFluids.cpp
     Source/Gpu/LbGpuWorkTopology.cpp
+    Source/Gpu/LbGpuWorkLights.cpp
     Source/Gpu/LbGpuWorkMetaballs.cpp
     Source/Gpu/LbGpuWorkParticles.cpp
     Source/Gpu/LbGpuWorkPointSets.cpp

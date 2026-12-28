@@ -23,6 +23,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaFakeLightRows.compute",
+      "sources": [
+        "Runtime/Gpu/Modules/LiberaFakeLightRowsModule.generated.cs"
+      ],
       "bindings": [
         {
           "name": "Outputs",

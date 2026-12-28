@@ -88,7 +88,7 @@ void CollectMain(uvec3 id)
     vec4 local = vec4(_Outputs[row + slots.x], _Outputs[row + slots.x + 1u], _Outputs[row + slots.x + 2u], 1.0);
     vec3 place = vec3(dot(pc.ToCamera0, local), dot(pc.ToCamera1, local), dot(pc.ToCamera2, local));
     if (!(place.z > -radius)) return;
-    uint index = atomicAdd(_Counts[0u],1u);
+    uint index = rows.w + atomicAdd(_Counts[0u],1u);
     if (index >= rows.z) return;
     _Lights[index * 2u]=vec4(place, radius);
     _Lights[index * 2u + 1u]=vec4(color, 0.0);
@@ -96,7 +96,7 @@ void CollectMain(uvec3 id)
 
 void FinishMain(uvec3 id)
 {
-    uint count = min(_Counts[0u], pc.Rows.z);
+    uint count = min(pc.Rows.w + _Counts[0u], pc.Rows.z);
     _Counts[4u]=count * 240u;
     _Counts[5u]=1u;
     _Counts[6u]=0u;
@@ -199,7 +199,7 @@ void CollectMain(uvec3 id)
     vec4 local = vec4(_Outputs[row + slots.x], _Outputs[row + slots.x + 1u], _Outputs[row + slots.x + 2u], 1.0);
     vec3 place = vec3(dot(pc.ToCamera0, local), dot(pc.ToCamera1, local), dot(pc.ToCamera2, local));
     if (!(place.z > -radius)) return;
-    uint index = atomicAdd(_Counts[0u],1u);
+    uint index = rows.w + atomicAdd(_Counts[0u],1u);
     if (index >= rows.z) return;
     _Lights[index * 2u]=vec4(place, radius);
     _Lights[index * 2u + 1u]=vec4(color, 0.0);
@@ -207,7 +207,7 @@ void CollectMain(uvec3 id)
 
 void FinishMain(uvec3 id)
 {
-    uint count = min(_Counts[0u], pc.Rows.z);
+    uint count = min(pc.Rows.w + _Counts[0u], pc.Rows.z);
     _Counts[4u]=count * 240u;
     _Counts[5u]=1u;
     _Counts[6u]=0u;

@@ -793,6 +793,47 @@ int main()
         inputs.fluid2DCount = 0;
     }
 
+    // The particles of a GPU Light Renderer as the fake lights of a camera.
+    {
+        auto card = LiberaGpuWorkLightCard{};
+        card.structSize = sizeof card;
+        card.outputs = 2;
+        card.count = 100;
+        card.outputStride = 9;
+        card.color = 3;
+        card.brightness = 7;
+        card.radius = 8;
+        card.toCamera[11] = 5;
+        card.unitsPerMetre = 1;
+        auto lights = LiberaGpuWorkLights{};
+        lights.structSize = sizeof lights;
+        lights.counts = 1;
+        lights.cpuLights = 4;
+        lights.room = 104;
+        lights.cardCount = 1;
+        lights.cards = &card;
+        const auto sortsBefore = inputs.sortCount;
+        inputs.sortCount = 0;
+        inputs.lightsCount = 1;
+        inputs.lights = &lights;
+        LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && list.dispatchCount == 2);
+        const auto& collect = list.dispatches[0];
+        LIBERAFX_CHECK(collect.module == LIBERA_GPU_WORK_MODULE_FAKE_LIGHT_ROWS && collect.groups[0] == 2 && collect.constantsSize == 96);
+        LIBERAFX_CHECK(list.resources[list.bindings[collect.bindings]].external == 2 && list.resources[list.bindings[collect.bindings + 1]].external == 0);
+        const auto& counts = list.resources[list.bindings[collect.bindings + 2]];
+        LIBERAFX_CHECK(counts.external == 1 && counts.clear == 1 && counts.count == LIBERA_GPU_WORK_LIGHT_COUNT_WORDS);
+        auto place = 0.0f;
+        std::memcpy(&place, list.data + collect.constants + 11 * 4, 4);
+        LIBERAFX_CHECK(place == 5);
+        lights.cpuLights = 105; // more than there is room for
+        LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
+        lights.cpuLights = 4;
+        card.structSize = 0;
+        LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
+        inputs.lightsCount = 0;
+        inputs.sortCount = sortsBefore;
+    }
+
     // Nothing asked for, and errors: an empty list.
     inputs.sortCount = 0;
     LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && list.dispatchCount == 0 && list.resourceCount == 0);
