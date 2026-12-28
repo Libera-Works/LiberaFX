@@ -112,8 +112,6 @@ public sealed partial class GraphWorkspaceViewModel
                     {
                         AutoDestroyWhenIdle = GetCurrentGraph().AutoDestroyWhenIdle
                     };
-                    // No canvas shows the hidden containers; keep them (as CreateSnapshot does).
-                    current = GraphLayers.KeepHidden(current, GraphAt(before, _graphPath));
                     after = DropLostPins(ReplaceGraph(after, _graphPath, 0, current));
                     // Root-only document state (a root edit replaces the whole snapshot).
                     after = after with { ResourceIdentities = before.ResourceIdentities, TargetEngines = before.TargetEngines,

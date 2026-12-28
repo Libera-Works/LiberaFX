@@ -45,6 +45,38 @@ internal static partial class McpToolContractTests
 
     private static string Plain(JsonElement json) => JsonSerializer.Serialize(json, new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
 
+    // #603: an edit that replaces the graph on the canvas keeps the graphs that no canvas shows: the scope's layers, a particle's Connect.
+    private static async Task HiddenGraphsStay(LocalPreviewMcpClient client)
+    {
+        async Task<JsonElement> Call(string tool, object arguments) { using var answer = JsonDocument.Parse(await client.CallAsync(tool, arguments)); return answer.RootElement.Clone(); }
+        async Task<string> Create(string kind) => (await Call("libera_graph_create_node", new { kind })).GetProperty("id").GetString()!;
+        object Plan(string name) => new { nodes = new object[] { new { key = "a", kind = "Float", name, parameters = new { value = 3 } } }, connections = Array.Empty<object>(), layout = "flow" };
+        await client.CallAsync("libera_graph_enter", new { nodeId = "localTopology" });
+        var source = await Create("TopologySource");
+        await client.CallAsync("libera_graph_up", new { });
+        var particle = await Create("CpuParticle");
+        var card = (await Call("libera_graph_particle_connect", new { action = "add", kind = "topology", nodeId = particle })).GetProperty("cards")[0].GetProperty("cardId").GetString()!;
+        async Task Stay(string edit)
+        {
+            Require(Plain(await Call("libera_graph_particle_connect", new { nodeId = particle })).Contains(card, StringComparison.Ordinal), $"{edit} lost the Topology card of the particle.");
+            Require(Plain(await Call("libera_graph_enter", new { nodeId = "localTopology" })).Contains(source, StringComparison.Ordinal), $"{edit} lost the Local Topology graph.");
+            await client.CallAsync("libera_graph_up", new { });
+        }
+        await client.CallAsync("libera_graph_apply_plan", Plan("At the root"));
+        await Stay("A plan with values at the root");
+        await client.CallAsync("libera_graph_undo", new { });
+        await Stay("Undo");
+        await client.CallAsync("libera_graph_enter", new { nodeId = particle });
+        await client.CallAsync("libera_graph_apply_plan", new { nodes = new object[] { new { key = "r", kind = "CpuParticleRibbonRenderer", name = "Trail", parameters = new { width = 0.7 } } }, connections = Array.Empty<object>(), layout = "flow" });
+        await client.CallAsync("libera_graph_up", new { });
+        await Stay("A plan with values inside the particle");
+        var group = await Create("GraphGroup");
+        var number = await Create("Float");
+        await client.CallAsync("libera_graph_move_into_group", new { nodeIds = new[] { number }, groupId = group });
+        await Stay("Moving a node into a group");
+        foreach (var node in new[] { group, particle }) await client.CallAsync("libera_graph_delete_node", new { nodeId = node });
+    }
+
     private static async Task PlanValues(LocalPreviewMcpClient client)
     {
         async Task<JsonElement> Call(string tool, object arguments) { using var answer = JsonDocument.Parse(await client.CallAsync(tool, arguments)); return answer.RootElement.Clone(); }

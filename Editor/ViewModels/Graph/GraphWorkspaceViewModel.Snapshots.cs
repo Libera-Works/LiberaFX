@@ -26,8 +26,6 @@ public sealed partial class GraphWorkspaceViewModel
         {
             AutoDestroyWhenIdle = GetCurrentGraph().AutoDestroyWhenIdle
         };
-        // No canvas shows the hidden containers (Field / Topology layers, particle Topology Graphs); keep them.
-        current = GraphLayers.KeepHidden(current, GetCurrentGraph());
         var replaced = ReplaceGraph(_rootSnapshot, _graphPath, 0, current);
         _rootSnapshot = replaced with
         {
@@ -96,11 +94,12 @@ public sealed partial class GraphWorkspaceViewModel
         };
     }
 
+    // The replacement comes from a canvas, and no canvas shows the hidden containers (Field / Topology layers, a particle's Connect): they stay.
     private static GraphSnapshot ReplaceGraph(GraphSnapshot root, IReadOnlyList<Guid> path, int depth, GraphSnapshot replacement)
     {
         if (depth == path.Count)
         {
-            return replacement;
+            return GraphLayers.KeepHidden(replacement, root);
         }
 
         var found = false;

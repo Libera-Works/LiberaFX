@@ -118,7 +118,7 @@ internal static class InlineGroupInterfaceTests
         }
     }
 
-    private static void Pump(Window window)
+    internal static void Pump(Window window)
     {
         var frame = new DispatcherFrame();
         using var timer = DispatcherTimer.RunOnce(() => frame.Continue = false, TimeSpan.FromMilliseconds(150));
@@ -129,7 +129,7 @@ internal static class InlineGroupInterfaceTests
     private static void Click(Control control, Window window)
         => Drag(control, window, new Point(Math.Min(90, control.Bounds.Width / 2), 16), default);
 
-    private static void Drag(Control control, Window window, Point start, Vector delta)
+    internal static void Drag(Control control, Window window, Point start, Vector delta)
     {
         // Input hit testing reads the rendered scene, which trails layout until the next frame is committed.
         // A canvas rebuilt by Undo can be laid out but not yet rendered; a click sent then lands on what was

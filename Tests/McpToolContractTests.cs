@@ -31,6 +31,7 @@ internal static partial class McpToolContractTests
             EveryToolIsListed(tools.Keys);
             await ShortAnswers(client, listed.RootElement.GetProperty("result").GetProperty("tools"));
             await PlanValues(client);
+            await HiddenGraphsStay(client);
             await WrongArguments(client);
             await RightArguments(client);
             await RefusedEdits(client);

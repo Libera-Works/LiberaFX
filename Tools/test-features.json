@@ -6515,12 +6515,13 @@
         "Tests/EditorInterfaceTests.cs",
         "Tests/ProjectNodeCatalogTests.cs",
         "Tests/LogViewerTests.cs",
+        "Tests/HiddenGraphTests.cs",
         "Tests/LocalProjectCatalogTests.cs"
       ],
       "dependsOn": ["graph-model"],
       "ui": ["--graph-ux", "--graph-cards", "--graph-reroute", "--first-steps"],
       "tests": {
-        "dotnet": ["--graph-ux", "--graph-cards", "--graph-reroute", "--first-steps", "--connection-rule", "--authoring-batch", "--mcp-authoring-transitions", "--asset-render", "--editor-checks"]
+        "dotnet": ["--graph-ux", "--graph-cards", "--hidden-graphs", "--graph-reroute", "--first-steps", "--connection-rule", "--authoring-batch", "--mcp-authoring-transitions", "--asset-render", "--editor-checks"]
       },
       "smoke": {
         "dotnet": ["--graph-reroute"]

@@ -30,6 +30,7 @@ internal static class UnknownNodeTests
         var output = workspace.CreateNode(GraphNodeKind.OutputProperty);
         Require(workspace.TryConnectNodes(source, add, out _, "a") &&
                 workspace.TryConnectNodes(add, output, out _, "value"), "Authoring the source graph connects.");
+        Require(workspace.EnterLocalTopologyGraph([]) && workspace.EnterLayer(GraphLayer.Effect), "The effect has a graph that the canvas does not show.");
         var floatDefinition = GraphNodeDefinition.Find(GraphNodeKind.Float)!;
         var savedParameters = workspace.CreateSnapshot().Nodes.Single(node => node.Id == source.Id).Parameters;
         using var saved = new MemoryStream();
@@ -101,6 +102,7 @@ internal static class UnknownNodeTests
                 node2.Parameters?.Select(parameter => parameter.Id).SequenceEqual(floatDefinition.Parameters.Select(item => item.Id)) == true,
             "Replacing maps the wires and gives the new type its parameters.");
         UnknownNodes.RequireNone(replaced);
+        Require(GraphLayers.LocalTopology(replaced) is not null, "Replacing a node keeps the Local Topology graph (#603).");
         reopened.History.Undo();
         Require(reopened.Nodes.Single(node => node.Id == unknown.Id).IsUnknownNode, "Replace is one undoable edit.");
         var age = reopened.ReplaceUnknownNode(reopened.Nodes.Single(node => node.Id == unknown.Id), new GraphNodeKind("InstanceAge"));

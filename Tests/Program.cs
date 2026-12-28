@@ -1361,6 +1361,12 @@ internal static class Program
             InlineGroupInterfaceTests.Run();
             return;
         }
+        if (args is ["--hidden-graphs"])
+        {
+            InitializeIsolatedUi();
+            HiddenGraphTests.Run();
+            return;
+        }
         if (args is ["--debugger-fixtures", var debuggerFixtureDirectory])
         {
             InitializeIsolatedUi();
