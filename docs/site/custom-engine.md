@@ -360,7 +360,7 @@ The editor previews effects in a running engine over a local, authenticated WebS
 3. `libera_live_preview_discover` finds the editor on this PC (Windows), or `libera_live_preview_connect_invitation` takes what the user pasted.
 4. `acceptPackage`, `setPlayback` and `applyParameters` play the effect. The library has checked the order of the frames and asks for a new package by itself when one is missing. Values, statistics and answers go back through `readValues`, `readStatistics` and `libera_live_preview_send`.
 
-A lost connection is tried again five times, after 1, 2, 4, 8 and 16 seconds, only with the same editor and with every check again, and never after `libera_live_preview_disconnect`.
+A lost connection is tried again five times, after 1, 2, 4, 8 and 16 seconds, only with the same editor and with every check again, and never after `libera_live_preview_disconnect`. An editor that hangs without closing its socket is not a lost connection: the preview waits, and goes on when the editor does.
 
 The rest of this step describes what the callbacks get, and what a client without the library has to do. The Godot script `liberafx_live_preview.gd` is the smallest client to read.
 

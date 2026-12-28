@@ -357,7 +357,7 @@ Fluid 3D は[シーンの光を受けられます](fluid.md#light)。メイン�
 3. `libera_live_preview_discover` はこの PC のエディターを見つけます（Windows）。`libera_live_preview_connect_invitation` はユーザーが貼り付けた招待を受け取ります。
 4. `acceptPackage`、`setPlayback`、`applyParameters` でエフェクトを再生します。フレームの順番はライブラリが確認済みで、足りないときは新しいパッケージを自分で求めます。値、統計、返事は `readValues`、`readStatistics`、`libera_live_preview_send` で戻します。
 
-切れた接続は 1、2、4、8、16 秒後に 5 回まで試します。相手は同じエディターだけで、確認は毎回すべてやり直します。`libera_live_preview_disconnect` のあとは試しません。
+切れた接続は 1、2、4、8、16 秒後に 5 回まで試します。相手は同じエディターだけで、確認は毎回すべてやり直します。`libera_live_preview_disconnect` のあとは試しません。エディターがソケットを閉じずに固まっている間は、切れた接続とは見なしません。プレビューは待ち、エディターが動き出すと続きます。
 
 このステップの残りは、コールバックが受け取る内容と、ライブラリを使わないクライアントがすることの説明です。読むなら、いちばん小さいクライアントは Godot のスクリプト `liberafx_live_preview.gd` です。
 

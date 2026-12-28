@@ -493,6 +493,7 @@ Live editor connection
   the transport and restores the original asset (its prior instance state is
   not restored). A lost connection is tried again by itself, five times with
   growing pauses, only with the same editor; never after DisconnectFromEditor.
+  While the editor hangs without closing, the preview waits and goes on with it.
   Editor restart changes the token/certificate. Pair the new values again.
   For UE on another machine/OS, switch on Edit > Settings > Servers > "Allow preview
   from other computers" in LIBERA FX (off by default: a connection is refused until

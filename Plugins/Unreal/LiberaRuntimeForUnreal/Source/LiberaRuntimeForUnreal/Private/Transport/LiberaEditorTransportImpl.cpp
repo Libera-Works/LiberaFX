@@ -331,6 +331,8 @@ void FLiberaEditorTransport::FImpl::Connect()
 	ContextInfo.protocols = Protocols;
 	ContextInfo.user = this;
 	ContextInfo.timeout_secs = ConnectTimeoutSeconds;
+	// A PING about every 6 seconds on a quiet socket. It is for a PC that vanished (cable, sleep): only when something goes out does
+	// TCP notice that nobody is there. An editor that hangs stays connected: each PING starts the time for its PONG again.
 	ContextInfo.ws_ping_pong_interval = 5;
 	ContextInfo.provided_client_ssl_ctx = SslContext;
 	ContextInfo.options = 0;
