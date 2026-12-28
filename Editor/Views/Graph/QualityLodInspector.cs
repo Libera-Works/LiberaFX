@@ -223,9 +223,6 @@ public sealed class QualityLodInspector : UserControl
         Name = name,
         Text = value,
         Width = width,
-        MinHeight = 26,
-        Padding = new Thickness(6, 3),
-        VerticalContentAlignment = VerticalAlignment.Center,
         IsEnabled = editable
     }, minimum: 0);
 

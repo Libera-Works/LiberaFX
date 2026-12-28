@@ -219,9 +219,6 @@ public sealed class DrawStackView : UserControl
             Name = "SortGroupOrder_" + key,
             Text = group.GlobalOrder.ToString(System.Globalization.CultureInfo.InvariantCulture),
             Width = 72,
-            MinHeight = 26,
-            Padding = new Thickness(6, 3),
-            VerticalContentAlignment = VerticalAlignment.Center,
             IsEnabled = editable
         };
         ToolTip.SetTip(order, text.Get("DrawOrder.GlobalOrderTip"));

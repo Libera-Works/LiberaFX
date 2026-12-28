@@ -9,6 +9,7 @@ using LiberaFx.Services.PointSets.Files;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.Views.Procedural;
+using LiberaFx.Models.Appearance;
 
 namespace LiberaFx.Views.PointSets;
 
@@ -64,7 +65,7 @@ public sealed class PointFileImportWindow : Window
         files.Children.Add(_name);
         foreach (var (button, column, help) in new[] { (_before, 1, "PointSet.File.Before"), (_next, 2, "PointSet.File.Next") })
         {
-            (button.Width, button.Height, button.MinHeight, button.Padding, button.IsVisible) = (26, 26, 26, new(0), Model.Files.Count > 1);
+            (button.Width, button.Height, button.MinHeight, button.Padding, button.IsVisible) = (InputSize.Height, InputSize.Height, InputSize.Height, new(0), Model.Files.Count > 1);
             button.HorizontalContentAlignment = HorizontalAlignment.Center;
             AutomationProperties.SetName(button, text.Get(help));
             ToolTip.SetTip(button, text.Get(help));
@@ -165,11 +166,10 @@ public sealed class PointFileImportWindow : Window
     private static int Index(int axis) => (Math.Abs(axis) - 1) * 2 + (axis < 0 ? 1 : 0);
     private static int Axis(ComboBox box) => PointFileSettings.Axis(PointFileSettings.AxisNames[Math.Max(0, box.SelectedIndex)]);
 
-    private static ComboBox Choice(string name) => new() { Name = name, MinHeight = 26, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center };
+    private static ComboBox Choice(string name) => new() { Name = name, HorizontalAlignment = HorizontalAlignment.Stretch };
     private static NumericUpDown Number(string name, decimal least, decimal most, string format) => new()
     {
-        Name = name, Minimum = least, Maximum = most, FormatString = format, ShowButtonSpinner = false, MinHeight = 26,
-        HorizontalAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center
+        Name = name, Minimum = least, Maximum = most, FormatString = format, ShowButtonSpinner = false, HorizontalAlignment = HorizontalAlignment.Stretch
     };
 
     private static TextBlock Muted(TextBlock block)
@@ -195,7 +195,7 @@ public sealed class PointFileImportWindow : Window
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(158, 0, 0, 0) };
         foreach (var (name, metres) in new[] { ("m", 1m), ("cm", .01m), ("mm", .001m), ("inch", .0254m) })
         {
-            var button = new Button { Content = name, MinHeight = 24, Padding = new Thickness(8, 2) };
+            var button = new Button { Content = name, MinHeight = InputSize.Height, Padding = new Thickness(8, 2) };
             button.Click += (_, _) => _unit.Value = metres;
             row.Children.Add(button);
         }

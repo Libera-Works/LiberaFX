@@ -267,17 +267,20 @@ public sealed class ThemeSettingsService
     }
 
     // Font sizes are resources so every text style follows them: body, title (+2), caption (-2),
-    // small (-3) and tiny (-4, node captions).
+    // small (-3) and tiny (-4, node captions). None is below 10, unless the body is.
     public static void ApplyFonts(Avalonia.Controls.IResourceDictionary resources, ThemeSettings settings)
     {
         var size = settings.FontSize;
         resources["EditorBodyFontSize"] = size;
         resources["EditorTitleFontSize"] = size + 2;
-        resources["EditorCaptionFontSize"] = size - 2;
-        resources["EditorSmallFontSize"] = size - 3;
-        resources["EditorTinyFontSize"] = size - 4;
+        resources["EditorCaptionFontSize"] = Caption(2);
+        resources["EditorSmallFontSize"] = Caption(3);
+        resources["EditorTinyFontSize"] = Caption(4);
+        double Caption(double less) => Math.Max(size - less, Math.Min(size, ThemeSettings.LeastCaptionSize));
         var family = string.IsNullOrWhiteSpace(settings.FontFamily) ? FontFamily.Default : new FontFamily(settings.FontFamily);
         resources["EditorFontFamily"] = family;
+        resources["EditorInputPadding"] = InputSize.PaddingFor(family, size);
+        resources["EditorInputGrownHeight"] = InputSize.HeightFor(family, size);
         resources["EditorCommentFontFamily"] = string.IsNullOrWhiteSpace(settings.CommentFontFamily)
             ? family : new FontFamily(settings.CommentFontFamily);
         resources["EditorCommentFontSize"] = settings.CommentFontSize;

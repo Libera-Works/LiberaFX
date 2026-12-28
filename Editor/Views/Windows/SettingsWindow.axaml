@@ -265,7 +265,7 @@
                 <TextBlock Text="{DynamicResource Text.History.CompressionHelp}" TextWrapping="Wrap" />
                 <CheckBox Content="{DynamicResource Text.History.UnlimitedMemory}" IsChecked="{Binding HistorySettings.UnlimitedMemory, Mode=TwoWay}" />
                 <TextBlock Classes="editor-label" Text="{DynamicResource Text.History.MemoryBudget}" />
-                <TextBox viewsControls:NumberDrag.Kind="Whole" viewsControls:NumberDrag.Minimum="16" viewsControls:NumberDrag.Maximum="65536" x:Name="HistoryMemoryBudgetBox" Width="140" Height="26" HorizontalAlignment="Left"
+                <TextBox viewsControls:NumberDrag.Kind="Whole" viewsControls:NumberDrag.Minimum="16" viewsControls:NumberDrag.Maximum="65536" x:Name="HistoryMemoryBudgetBox" Width="140" HorizontalAlignment="Left"
                          IsEnabled="{Binding !HistorySettings.UnlimitedMemory}"
                          Text="{Binding HistorySettings.MemoryBudgetMegabytesText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                          AutomationProperties.Name="{DynamicResource Text.History.MemoryBudget}" />
@@ -280,7 +280,7 @@
                                  IsChecked="{Binding HistorySettings.SaveNone, Mode=TwoWay}" />
                 </StackPanel>
                 <TextBlock Classes="editor-label" Text="{DynamicResource Text.History.Maximum}" />
-                <TextBox viewsControls:NumberDrag.Kind="Whole" viewsControls:NumberDrag.Minimum="1" viewsControls:NumberDrag.Maximum="1000000" x:Name="HistoryMaximumBox" Width="140" Height="26" HorizontalAlignment="Left"
+                <TextBox viewsControls:NumberDrag.Kind="Whole" viewsControls:NumberDrag.Minimum="1" viewsControls:NumberDrag.Maximum="1000000" x:Name="HistoryMaximumBox" Width="140" HorizontalAlignment="Left"
                          IsEnabled="{Binding HistorySettings.SaveLast}"
                          Text="{Binding HistorySettings.MaximumText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                          AutomationProperties.Name="{DynamicResource Text.History.Maximum}" />
@@ -295,7 +295,7 @@
                         <ComboBoxItem Content="{DynamicResource Text.History.SaveLast}" />
                         <ComboBoxItem Content="{DynamicResource Text.History.SaveNone}" />
                     </ComboBox>
-                    <TextBox viewsControls:NumberDrag.Kind="Whole" viewsControls:NumberDrag.Minimum="1" viewsControls:NumberDrag.Maximum="1000000" x:Name="ProjectHistoryMaximumBox" Width="100" Height="26" IsVisible="{Binding ProjectHistory.IsLast}"
+                    <TextBox viewsControls:NumberDrag.Kind="Whole" viewsControls:NumberDrag.Minimum="1" viewsControls:NumberDrag.Maximum="1000000" x:Name="ProjectHistoryMaximumBox" Width="100" IsVisible="{Binding ProjectHistory.IsLast}"
                              Text="{Binding ProjectHistory.EntriesText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                              AutomationProperties.Name="{DynamicResource Text.History.Maximum}" />
                 </StackPanel>

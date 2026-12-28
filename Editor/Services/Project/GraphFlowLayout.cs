@@ -1,4 +1,5 @@
 using Avalonia;
+using LiberaFx.Models.Appearance;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.ViewModels.Graph;
@@ -36,7 +37,7 @@ public static class GraphFlowLayout
             84 + 24 * Math.Max(node.InputPorts.Count, node.OutputPorts.Count) +
             (node.IsLifecycleNode ? 64 : 0) + (node.IsSequence ? 100 : 0) +
             (node.IsPreviewSignal ? 40 : 0) + (node.RunsGameCode ? 40 : 0) +
-            (node.IsDetailsExpanded ? 28 * node.InlineParameters.Count + 16 : 0) +
+            (node.IsDetailsExpanded ? (InputSize.Height + 4) * node.InlineParameters.Count + 16 : 0) +
             (node.IsInlineExpanded ? node.InlineHeight + 28 : 0);
         return new Rect(node.X, node.Y, node.RenderedWidth, Math.Max(estimate, node.RenderedHeight));
     }

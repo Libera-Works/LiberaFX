@@ -8,6 +8,7 @@ using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using LiberaFx.Models.Appearance;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Gpu;
@@ -84,7 +85,7 @@ public partial class GpuWorkspaceView : UserControl
                 var header = new Border
                 {
                     Padding = new Thickness(8, 6),
-                    CornerRadius = new CornerRadius(3, 3, 0, 0),
+                    CornerRadius = CardFrame.HeaderRadius,
                     Background = this.FindResource("EffectBorderBrush") as IBrush ?? Brushes.Gray,
                     Child = title,
                     IsVisible = n.Op != GpuOp.Reroute
@@ -216,7 +217,6 @@ public partial class GpuWorkspaceView : UserControl
                             Text = NumberText.Show(n.Value.Count > 0 ? n.Value[0] : 0d, CultureInfo.InvariantCulture),
                             FontSize = 11,
                             MinHeight = 22,
-                            Padding = new Thickness(6, 2),
                             Margin = new Thickness(8, 0, 8, 4)
                         };
                         void CommitInline()
@@ -283,9 +283,9 @@ public partial class GpuWorkspaceView : UserControl
                 var border = new Border
                 {
                     Width = n.Op == GpuOp.Reroute ? 56 : 230, Child = panel, Padding = new Thickness(0),
-                    CornerRadius = new CornerRadius(n.Op == GpuOp.Reroute ? 14 : 4),
+                    CornerRadius = n.Op == GpuOp.Reroute ? new CornerRadius(14) : CardFrame.Radius,
                     Background = this.FindResource("EffectSurfaceBrush") as IBrush ?? Brushes.DimGray,
-                    BorderThickness = new Thickness(2), Tag = n.Id, Cursor = new Cursor(StandardCursorType.SizeAll)
+                    BorderThickness = CardFrame.Border, Tag = n.Id, Cursor = new Cursor(StandardCursorType.SizeAll)
                 };
                 var visual = new NodeVisual(n, border, title, output, inputs, outputLabel, destinationLabel, inputLabels)
                 { CanvasOrigin = _viewport.Origin, Footer = footer, PointSet = pointSet };

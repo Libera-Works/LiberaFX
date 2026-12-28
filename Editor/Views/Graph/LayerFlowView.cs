@@ -77,6 +77,7 @@ public sealed partial class LayerFlowView : UserControl
         this.Bind(BackgroundProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("EffectWindowBackgroundBrush"));
         Focusable = true;
         ActualThemeVariantChanged += (_, _) => QueueRefresh();
+        this.GetResourceObservable("EditorInputGrownHeight").Subscribe(new Avalonia.Reactive.AnonymousObserver<object?>(_ => QueueRefresh())); // the cards of shapes are as high as their inputs need
 
         // A press on empty canvas starts a box selection (Ctrl adds to the selection).
         _canvas.PointerPressed += (_, e) =>

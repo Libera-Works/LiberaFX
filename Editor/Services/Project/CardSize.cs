@@ -1,3 +1,4 @@
+using LiberaFx.Models.Appearance;
 using LiberaFx.Models.Graph;
 
 namespace LiberaFx.Services.Project;
@@ -8,7 +9,7 @@ namespace LiberaFx.Services.Project;
 /// </summary>
 internal static class CardSize
 {
-    private const double Header = 84, Row = 24, Field = 31, Advanced = 18;
+    private const double Header = 84, Row = 24, Field = InputSize.Height + 4, Advanced = 18;
 
     internal readonly record struct Card(double Width, double Height, IReadOnlyDictionary<string, double> Inputs, IReadOnlyDictionary<string, double> Outputs)
     {

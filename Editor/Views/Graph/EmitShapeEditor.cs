@@ -12,6 +12,7 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Services.PointSets;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
+using LiberaFx.Models.Appearance;
 
 namespace LiberaFx.Views.Graph;
 
@@ -30,7 +31,6 @@ internal sealed record EmitShapeTarget(Func<(string Shape, string Pick)> Read, A
 /// </summary>
 internal sealed class EmitShapeEditor : StackPanel
 {
-    private const double InputHeight = 26;
     private readonly GraphWorkspaceViewModel _graph;
     private readonly EmitShapeTarget _target;
     private readonly bool _shape, _pick;
@@ -115,7 +115,7 @@ internal sealed class EmitShapeEditor : StackPanel
         var list = new ComboBox
         {
             ItemsSource = choices.Select(choice => choice.Label).ToArray(), SelectedIndex = selected, IsEnabled = editable,
-            HorizontalAlignment = HorizontalAlignment.Stretch, MinHeight = InputHeight
+            HorizontalAlignment = HorizontalAlignment.Stretch
         };
         AutomationProperties.SetName(list, text.Get("PointSet.EmitShape"));
         AutomationProperties.SetAutomationId(list, "EmitShape.Shape");
@@ -166,7 +166,7 @@ internal sealed class EmitShapeEditor : StackPanel
             fields.Children.Add(facing);
         }
         if (uses < 2) return fields;
-        var copy = new Button { Content = text.Get("PointSet.EmitCopy"), MinHeight = InputHeight, Padding = new Thickness(8, 2), IsEnabled = editable };
+        var copy = new Button { Content = text.Get("PointSet.EmitCopy"), MinHeight = InputSize.Height, Padding = new Thickness(8, 2), IsEnabled = editable };
         ToolTip.SetTip(copy, text.Get("PointSet.EmitCopy.Tip"));
         AutomationProperties.SetAutomationId(copy, "EmitShape.Copy");
         copy.Click += (_, _) => Do(() => _graph.CopyShapeFor(name, (root, made) => _target.Use(root, made, null)));
@@ -190,7 +190,7 @@ internal sealed class EmitShapeEditor : StackPanel
             var label = text.Get("PointSet.Pick." + value);
             if (source is not null && EmitShapes.Refusal(source, value) is { } reason) reasons.Add(value, text.Get("PointSet.PickNo." + reason, source.Name));
             var fits = !reasons.TryGetValue(value, out var why);
-            var button = new RadioButton { Content = label, IsChecked = id == pick, IsEnabled = editable && fits, MinHeight = InputHeight, GroupName = "Pick" + GetHashCode() };
+            var button = new RadioButton { Content = label, IsChecked = id == pick, IsEnabled = editable && fits, MinHeight = InputSize.Height, GroupName = "Pick" + GetHashCode() };
             ToolTip.SetTip(button, why ?? text.Get($"PointSet.Pick.{value}.Tip"));
             ToolTip.SetShowOnDisabled(button, true);
             AutomationProperties.SetName(button, label);
@@ -220,8 +220,7 @@ internal sealed class EmitShapeEditor : StackPanel
     private TextBox Field(string id, string label, float value, bool editable, Action<float> set)
     {
         var text = value.ToString("0.#####", CultureInfo.InvariantCulture);
-        var box = new TextBox { Text = text, Tag = text, MinHeight = InputHeight, Height = InputHeight, MinWidth = 0, Padding = new Thickness(5, 3), IsReadOnly = !editable,
-            VerticalContentAlignment = VerticalAlignment.Center };
+        var box = new TextBox { Text = text, Tag = text, MinWidth = 0, IsReadOnly = !editable };
         AutomationProperties.SetName(box, label);
         AutomationProperties.SetAutomationId(box, id);
         ToolTip.SetTip(box, label);

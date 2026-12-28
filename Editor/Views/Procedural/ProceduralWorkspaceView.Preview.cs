@@ -14,6 +14,7 @@ using LiberaFx.Services.Procedural;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Procedural;
 using LiberaFx.Views.Controls;
+using LiberaFx.Models.Appearance;
 
 namespace LiberaFx.Views.Procedural;
 
@@ -22,7 +23,7 @@ public sealed partial class ProceduralWorkspaceView
     private readonly StackPanel _texturePreview = new() { Name = "LocalTexturePreview", Margin = new Thickness(12, 8), Spacing = 4 };
     private readonly ColorSwatch _previewCheckerboard = new() { Color = Colors.Transparent };
     private readonly Border _previewSolidBackground = new() { Background = new SolidColorBrush(Color.Parse("#181A20")), IsVisible = false };
-    private readonly CheckBox _previewCheckerToggle = new() { IsChecked = true, MinHeight = 26, VerticalAlignment = VerticalAlignment.Center };
+    private readonly CheckBox _previewCheckerToggle = new() { IsChecked = true, VerticalAlignment = VerticalAlignment.Center };
     private readonly Image _textureImage = new() { Name = "TexturePreviewImage", Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
     private readonly ProceduralMeshPreviewView _meshPreview = new() { Name = "MeshPreview", HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
     private readonly TextBlock _texturePreviewTitle = new() { VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
@@ -32,8 +33,8 @@ public sealed partial class ProceduralWorkspaceView
     private readonly CompiledPictureCosts _costs = new();
     private readonly PictureCostViewModel _pictureCost;
     private readonly TextBlock _texturePreviewStatus = new() { FontSize = 11, TextWrapping = TextWrapping.Wrap };
-    private readonly NumericUpDown _texturePreviewTime = new() { Minimum = 0, Maximum = 1_000_000, Value = 0, Increment = .1m, ShowButtonSpinner = false, Width = 68, Height = 26, MinHeight = 26, Padding = new Thickness(6, 3), VerticalAlignment = VerticalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center };
-    private readonly IconButton _texturePreviewPlay = new() { Icon = Models.Appearance.EditorIcon.Play, Width = 26, Height = 26, MinWidth = 26, MinHeight = 26, Padding = new Thickness(0), VerticalAlignment = VerticalAlignment.Center };
+    private readonly NumericUpDown _texturePreviewTime = new() { Minimum = 0, Maximum = 1_000_000, Value = 0, Increment = .1m, ShowButtonSpinner = false, Width = 68, VerticalAlignment = VerticalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center };
+    private readonly IconButton _texturePreviewPlay = new() { Icon = Models.Appearance.EditorIcon.Play, Width = InputSize.Height, Height = InputSize.Height, MinWidth = InputSize.Height, MinHeight = InputSize.Height, Padding = new Thickness(0), VerticalAlignment = VerticalAlignment.Center };
     private readonly DispatcherTimer _texturePreviewTimer = new() { Interval = TimeSpan.FromMilliseconds(100) };
     private readonly Stopwatch _texturePreviewClock = new();
     private double _texturePreviewEpoch;

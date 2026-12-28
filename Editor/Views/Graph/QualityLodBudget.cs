@@ -43,8 +43,7 @@ internal static class QualityLodBudget
 
         var priority = new TextBox
         {
-            Name = "BudgetPriority", Text = budget.Priority.ToString(CultureInfo.InvariantCulture), Width = 96, MinHeight = 26,
-            Padding = new Thickness(6, 3), VerticalContentAlignment = VerticalAlignment.Center, IsEnabled = editable
+            Name = "BudgetPriority", Text = budget.Priority.ToString(CultureInfo.InvariantCulture), Width = 96, IsEnabled = editable
         };
         AutomationProperties.SetName(priority, text.Get("QualityLod.BudgetPriority"));
         ToolTip.SetTip(priority, text.Get("QualityLod.BudgetPriorityTip"));

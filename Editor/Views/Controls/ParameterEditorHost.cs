@@ -149,7 +149,7 @@ public sealed class ParameterEditorHost : ContentControl
             RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto"),
             ColumnSpacing = 14,
             RowSpacing = 2,
-            MinHeight = 26,
+            MinHeight = InputSize.Height,
             Children = { label, editor, actions, status, missing }
         };
         // #97: the asset each target engine has for a resource parameter, with Pick per engine.
@@ -243,14 +243,15 @@ public sealed class ParameterEditorHost : ContentControl
         var button = new IconButton
         {
             Name = name, Icon = icon,
-            Width = 24, Height = 24, MinWidth = 24, MinHeight = 24,
+            Width = InputSize.Height, Height = InputSize.Height, MinWidth = InputSize.Height, MinHeight = InputSize.Height, // beside an input
             Padding = new Thickness(3),
             Background = Brushes.Transparent,
             BorderThickness = new Thickness(0)
         };
         button.Bind(ForegroundProperty, new DynamicResourceExtension("EffectMutedForegroundBrush"));
-        if (button.Content is Control glyph)
+        if (button.Content is Avalonia.Controls.Shapes.Shape glyph)
         {
+            glyph.Stretch = Stretch.Uniform; // without it the picture of 18 keeps its size and is not in the middle
             glyph.Width = 14;
             glyph.Height = 14;
         }
@@ -314,7 +315,6 @@ public sealed class ParameterEditorHost : ContentControl
             foreach (var component in new[] { "X", "Y", "Z", "W" }.Take(count))
             {
                 var box = CreateTextBox(component);
-                box.Padding = new Thickness(5, 2);
                 if (WrapVectorComponents)
                 {
                     AutomationProperties.SetName(box, component);
@@ -630,10 +630,8 @@ public sealed class ParameterEditorHost : ContentControl
     {
         var box = new TextBox
         {
-            MinWidth = 0, MinHeight = 26,
-            Padding = new Thickness(6, 3),
-            CornerRadius = new CornerRadius(2),
-            VerticalContentAlignment = Avalonia.Layout.VerticalAlignment.Center
+            MinWidth = 0,
+            CornerRadius = new CornerRadius(2)
         };
         box.Resources["TextControlThemeMinWidth"] = 0.0;
         box.Bind(TextBox.TextProperty, new Binding(property)
@@ -650,11 +648,12 @@ public sealed class ParameterEditorHost : ContentControl
     {
         var display = new TextBlock
         {
-            Margin = new Thickness(7, 3),
             TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
             IsHitTestVisible = false
         };
+        // Where the box has its text: inside the border and the padding.
+        display.Bind(MarginProperty, new Binding(nameof(box.Padding)) { Source = box, Converter = new FuncValueConverter<Thickness, Thickness>(padding => padding + new Thickness(1)) });
         display.Bind(TextBlock.TextProperty, box.GetObservable(TextBox.TextProperty).ToBinding()); // follows a drag on the box too
         display.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("EffectForegroundBrush"));
         box.Foreground = Brushes.Transparent;

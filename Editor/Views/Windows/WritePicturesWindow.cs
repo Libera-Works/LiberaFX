@@ -338,9 +338,9 @@ public sealed class WritePicturesWindow : Window
     }
 
     private static NumericUpDown Whole(int least, int most) => new()
-        { Minimum = least, Maximum = most, Increment = 1, FormatString = "0", MinHeight = 26, ShowButtonSpinner = false };
+        { Minimum = least, Maximum = most, Increment = 1, FormatString = "0", ShowButtonSpinner = false };
     private static NumericUpDown Time(decimal least) => new()
-        { Minimum = least, Maximum = (decimal)PictureSequenceSettings.MaximumSeconds, Increment = 0.5m, FormatString = "0.###", MinHeight = 26, ShowButtonSpinner = false };
+        { Minimum = least, Maximum = (decimal)PictureSequenceSettings.MaximumSeconds, Increment = 0.5m, FormatString = "0.###", ShowButtonSpinner = false };
     private static string Number(double value) => value.ToString("0.###", CultureInfo.CurrentCulture);
     private static string T(string key, params object[] values) => LocalizationService.Shared.Get("WritePictures." + key, values);
 }

@@ -12,6 +12,7 @@ using LiberaFx.Services.CardPictures;
 using LiberaFx.Services.PointSets;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
+using LiberaFx.Models.Appearance;
 
 namespace LiberaFx.Views.Graph;
 
@@ -19,7 +20,12 @@ namespace LiberaFx.Views.Graph;
 // Point Set, the shape, its size, segments and modifiers, a picture and what the shape can do. The rest is in its graph.
 public sealed partial class LayerFlowView
 {
-    private const double ShapeCardHeight = 284, TextCardHeight = 186, InputHeight = 26;
+    private const double TextCardHeight = 186;
+
+    // Five rows of inputs or buttons, the shape and its segments beside the picture, and the texts and gaps.
+    private static double ShapeCardHeight => 98 + 5 * InputHeight + Math.Max(ThumbnailHeight, 2 * InputHeight + 4);
+
+    private static double InputHeight => Application.Current?.TryGetResource("EditorInputGrownHeight", null, out var value) == true && value is double height ? height : InputSize.Height;
 
     private static bool IsShape(GraphNodeViewModel node) => ProceduralResourceSchema.Name(node.Definition.Kind) == "ProceduralModel";
 
@@ -133,10 +139,10 @@ public sealed partial class LayerFlowView
                 (moves ? "\n" + text.Get("Layers.Shape.Moves") : ""),
             TextWrapping = TextWrapping.Wrap, MaxHeight = 50, FontSize = 11, Foreground = ThemeBrush("EffectMutedForegroundBrush")
         });
-        var open = new Button { Content = text.Get("Layers.Shape.Open"), Padding = new Thickness(8, 2), MinHeight = InputHeight };
+        var open = new Button { Content = text.Get("Layers.Shape.Open"), Padding = new Thickness(8, 2), MinHeight = InputSize.Height };
         ToolTip.SetTip(open, text.Get("Layers.Shape.Open.Tip"));
         open.Click += (_, e) => { graph.OpenProceduralEditor(node); e.Handled = true; };
-        var tags = new Button { Content = text.Get("Layers.Card.Tags"), Padding = new Thickness(8, 2), MinHeight = InputHeight, IsEnabled = editable };
+        var tags = new Button { Content = text.Get("Layers.Card.Tags"), Padding = new Thickness(8, 2), MinHeight = InputSize.Height, IsEnabled = editable };
         tags.Click += (_, e) => { ShowTags(graph, node, tags); e.Handled = true; };
         ToolTip.SetTip(tags, graph.NodeTags(node.Id) is { Count: > 0 } own ? "# " + string.Join(", ", own) : text.Get("Layers.Card.NoTags"));
         body.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { open, tags } });
@@ -149,7 +155,7 @@ public sealed partial class LayerFlowView
         var shapes = new ComboBox
         {
             ItemsSource = names.Select(ShapeText).ToArray(), SelectedIndex = Array.IndexOf(names, ProceduralResourceSchema.ShapeNames[recipe.Shape]),
-            HorizontalAlignment = HorizontalAlignment.Stretch, MinHeight = InputHeight, Height = InputHeight, IsEnabled = editable
+            HorizontalAlignment = HorizontalAlignment.Stretch, IsEnabled = editable
         };
         AutomationProperties.SetName(shapes, text.Get("Procedural.Shape"));
         AutomationProperties.SetAutomationId(shapes, FieldId(node, "Shape"));
@@ -220,7 +226,7 @@ public sealed partial class LayerFlowView
         var box = new ComboBox
         {
             ItemsSource = new[] { text.Get("Layers.Shape.Facing.Up"), text.Get("Layers.Shape.Facing.Forward") }, SelectedIndex = standing ? 1 : 0,
-            MinHeight = InputHeight, Height = InputHeight, IsEnabled = editable
+            IsEnabled = editable
         };
         ToolTip.SetTip(box, text.Get("Layers.Shape.Facing.Tip"));
         AutomationProperties.SetName(box, text.Get("Layers.Shape.Facing"));
@@ -238,7 +244,7 @@ public sealed partial class LayerFlowView
         {
             var name = text.Get("Procedural.Modifier." + ProceduralResourceSchema.ModifierNames[modifier.Kind]);
             var off = (modifier.Flags & 1) == 0;
-            var chip = new Button { Content = name, Padding = new Thickness(6, 1), MinHeight = InputHeight, Opacity = off ? .5 : 1 };
+            var chip = new Button { Content = name, Padding = new Thickness(6, 1), MinHeight = InputSize.Height, Opacity = off ? .5 : 1 };
             AutomationProperties.SetName(chip, name);
             var menu = new MenuFlyout();
             var edit = new MenuItem { Header = text.Get("Layers.Shape.Modifier.Edit") };
@@ -257,7 +263,7 @@ public sealed partial class LayerFlowView
             wrap.Children.Add(chip);
         }
         var add = new Button { Content = recipe.Modifiers.Length == (ShapeCards.IsStanding(recipe) ? 1 : 0) ? "+ " + text.Get("Layers.Shape.Modifier") : "+", Padding = new Thickness(6, 1),
-            MinHeight = InputHeight, IsEnabled = editable };
+            MinHeight = InputSize.Height, IsEnabled = editable };
         AutomationProperties.SetName(add, text.Get("Layers.Shape.Modifier"));
         var kinds = new MenuFlyout();
         for (var kind = 0; kind < ProceduralResourceSchema.ModifierNames.Length; kind++)
@@ -296,8 +302,8 @@ public sealed partial class LayerFlowView
     {
         var box = new TextBox
         {
-            Text = value, Tag = value, MinHeight = InputHeight, Height = InputHeight, MinWidth = 0, Padding = new Thickness(5, 3), IsReadOnly = !editable,
-            PlaceholderText = label, VerticalContentAlignment = VerticalAlignment.Center
+            Text = value, Tag = value, MinWidth = 0, IsReadOnly = !editable,
+            PlaceholderText = label
         };
         AutomationProperties.SetName(box, label);
         AutomationProperties.SetAutomationId(box, FieldId(node, id));

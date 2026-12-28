@@ -5,6 +5,7 @@
              xmlns:viewsProcedural="using:LiberaFx.Views.Procedural"
              xmlns:vmGraph="using:LiberaFx.ViewModels.Graph"
              xmlns:graph="using:LiberaFx.Models.Graph"
+             xmlns:appearance="using:LiberaFx.Models.Appearance"
              x:Class="LiberaFx.Views.Graph.GraphNodeView"
              PointerPressed="OnNodePointerPressed"
              ClipToBounds="{Binding !IsReroute}"
@@ -18,6 +19,7 @@
         </Style>
         <Style Selector="Border.node-header">
             <Setter Property="Background" Value="{DynamicResource EffectBorderBrush}" />
+            <Setter Property="CornerRadius" Value="{x:Static appearance:CardFrame.HeaderRadius}" />
         </Style>
         <!-- #391: a checked renderer does not draw it. The border stays: it belongs to errors and to the selection. -->
         <Style Selector="Border.not-drawn">
@@ -33,7 +35,7 @@
     </UserControl.Styles>
     <Grid>
     <!-- While a large graph opens, a card is its outline and its name until its turn comes (GraphCardLayer). -->
-    <Border x:Name="Outline" IsVisible="False" Width="{Binding RenderedWidth}" BorderThickness="2" CornerRadius="4"
+    <Border x:Name="Outline" IsVisible="False" Width="{Binding RenderedWidth}" BorderThickness="{x:Static appearance:CardFrame.Border}" CornerRadius="{x:Static appearance:CardFrame.Radius}"
             Classes="node-surface" viewsControls:NotDrawnSurface.IsGrey="{Binding IsNotDrawn}" viewsControls:NotDrawnSurface.IsFaded="{Binding IsFaded}" BorderBrush="{Binding BorderBrush}">
         <Border VerticalAlignment="Top" Padding="8" MinHeight="40" Classes="node-header" Classes.not-drawn="{Binding IsNotDrawn}">
             <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
@@ -46,8 +48,8 @@
                 BorderBrush="{Binding BorderBrush}"
                 ToolTip.Tip="{Binding DiagnosticToolTip}"
                 AutomationProperties.HelpText="{Binding DiagnosticToolTip}"
-                BorderThickness="2"
-                CornerRadius="4">
+                BorderThickness="{x:Static appearance:CardFrame.Border}"
+                CornerRadius="{x:Static appearance:CardFrame.Radius}">
             <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto"
                   Background="Transparent"
                   PointerPressed="OnHeaderPointerPressed"
@@ -553,10 +555,10 @@
     </viewsControls:LazyPart>
     <viewsControls:LazyPart When="{Binding IsComment}">
         <Border Width="{Binding CommentWidth}" Height="{Binding CommentHeight}"
-                BorderBrush="{Binding BorderBrush}" BorderThickness="2" CornerRadius="5"
+                BorderBrush="{Binding BorderBrush}" BorderThickness="{x:Static appearance:CardFrame.Border}" CornerRadius="{x:Static appearance:CardFrame.CommentRadius}"
                 Background="{DynamicResource EffectSelectionFillBrush}">
             <Grid RowDefinitions="Auto,*,Auto">
-                <Border x:Name="CommentHeader" Padding="8,5" Background="{DynamicResource EffectBorderBrush}"
+                <Border x:Name="CommentHeader" Padding="8,5" CornerRadius="{x:Static appearance:CardFrame.CommentHeaderRadius}" Background="{DynamicResource EffectBorderBrush}"
                         PointerPressed="OnHeaderPointerPressed" PointerMoved="OnHeaderPointerMoved"
                         PointerReleased="OnHeaderPointerReleased" PointerCaptureLost="OnHeaderPointerCaptureLost">
                     <DockPanel>

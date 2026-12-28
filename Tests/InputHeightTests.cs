@@ -1,26 +1,27 @@
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using LiberaFx.Models.Appearance;
 using LiberaFx.Services.Settings;
 using LiberaFx.Tests;
-using LiberaFx.ViewModels.Main;
-using LiberaFx.Views.Graph;
-using LiberaFx.Views.Panels;
-using LiberaFx.Views.Timeline;
 using LiberaFx.Views.Windows;
 
 /// <summary>An input of one line has one height in the whole editor, whatever stands beside it, and does not cut its text.</summary>
 internal static class InputHeightTests
 {
-    // 26 of the style; at 125 % and 150 % whole pixels of the screen make it a little more. Two views ask for 28.
-    private const double Tallest = 28.1;
+    // Whole pixels of the screen make it a little more at 125 % and 150 %.
+    private const double Tallest = InputSize.Height + .9;
 
     public static void Run()
     {
-        if (Environment.GetEnvironmentVariable("LIBERAFX_PROCEDURAL_UI_PROOF") is { Length: > 0 } folder) Pictures(folder);
+        if (Environment.GetEnvironmentVariable("LIBERAFX_INPUT_HEIGHT_PICTURES") is { Length: > 0 } folder)
+        {
+            InputHeightPictures.Write(folder);
+            return;
+        }
+        Middle();
         var wrong = new Dictionary<string, string>(StringComparer.Ordinal);
         int screens = 0, inputs = 0;
         LanguageWindowsTests.Tour((screen, window) =>
@@ -29,10 +30,10 @@ internal static class InputHeightTests
             foreach (var scale in OperatingSystem.IsWindows() ? new[] { 1, 1.25, 1.5 } : [0])
             {
                 if (scale > 0) Scale(window, scale);
-                foreach (var input in window.GetVisualDescendants().OfType<Control>().Where(IsOneLine))
+                foreach (var input in window.GetVisualDescendants().OfType<Control>().Where(input => IsOneLine(input)))
                 {
                     ++inputs;
-                    var fault = High(input) is > Tallest and var high ? $"is {high:F1} high" : Cut(input);
+                    var fault = High(input) is > Tallest and var high ? $"is {high:F1} high" : HasFixedHeight(input) ? "has a Height, so it cannot grow with the font" : Cut(input);
                     if (fault is not null) wrong.TryAdd(Place(input), $"{fault} at {scale:P0} ({screen})");
                 }
             }
@@ -41,14 +42,85 @@ internal static class InputHeightTests
         if (wrong.Count != 0)
             throw new InvalidOperationException("Inputs of one line that are too tall or cut their text:" + string.Concat(wrong.Select(item => $"{Environment.NewLine}  {item.Key} {item.Value}")));
         if (inputs < 500) throw new InvalidOperationException("The tour did not show the editor's inputs.");
+        LargestFont();
     }
 
-    private static bool IsOneLine(Control control) => control.IsEffectivelyVisible && control.Bounds.Height > 0 && control switch
+    // The boxes grow with the font of the settings, and there is room for them where they stand.
+    private static void LargestFont()
     {
-        TextBox box => !box.AcceptsReturn && box.TextWrapping == Avalonia.Media.TextWrapping.NoWrap && box.FontSize <= 14 && double.IsNaN(box.Height),
-        ComboBox box => box.FontSize <= 14 && double.IsNaN(box.Height),
+        var resources = Application.Current!.Resources;
+        var wrong = new Dictionary<string, string>(StringComparer.Ordinal);
+        var grown = 0;
+        try
+        {
+            LanguageWindowsTests.Tour((screen, window) =>
+            {
+                // Every window is laid out again when a font is set, so only where a new editor or dialog has put the font of the settings back.
+                if (resources["EditorBodyFontSize"] is not ThemeSettings.MaximumFontSize)
+                {
+                    ThemeSettingsService.ApplyFonts(resources, new ThemeSettingsService().Current with { FontSize = ThemeSettings.MaximumFontSize });
+                    Pump(window);
+                }
+                foreach (var input in window.GetVisualDescendants().OfType<Control>().Where(input => IsOneLine(input, ThemeSettings.MaximumFontSize)))
+                {
+                    if (input.Bounds.Height > Tallest) grown++;
+                    var place = input.GetVisualParent() as Control;
+                    var fault = Cut(input) ?? (place is Panel and not Canvas && place.Bounds.Height > 0 && input.Bounds.Bottom > place.Bounds.Height + 1 ? $"ends at {input.Bounds.Bottom:F1} in a {place.GetType().Name} of {place.Bounds.Height:F1}" : null);
+                    if (fault is not null) wrong.TryAdd(Place(input), $"{fault} ({screen})");
+                }
+            });
+        }
+        finally { ThemeSettingsService.ApplyFonts(resources, new ThemeSettingsService().Current); }
+        Console.WriteLine($"Input height with the largest font: {grown} inputs grew, {wrong.Count} wrong.");
+        if (wrong.Count != 0)
+            throw new InvalidOperationException("Inputs that are cut with the largest font:" + string.Concat(wrong.Select(item => $"{Environment.NewLine}  {item.Key} {item.Value}")));
+        if (grown < 200) throw new InvalidOperationException("The inputs do not grow with the font.");
+    }
+
+    // #598: as many free pixels above the digits as below them, one more on one side when the number is odd, and one for the rounding of the line.
+    private static void Middle()
+    {
+        ThemeSettingsService.ApplyFonts(Application.Current!.Resources, new ThemeSettingsService().Current); // the padding follows the font
+        var text = new TextBox { Text = "0123456789", Width = 160 };
+        var arrows = new NumericUpDown { Value = 123456789, Width = 200, FormatString = "0" };
+        var bare = new NumericUpDown { Value = 123456789, Width = 160, ShowButtonSpinner = false, FormatString = "0" };
+        var lines = new TextBox { Text = "0123456789", Width = 160, Height = 80, AcceptsReturn = true };
+        var inspector = new StackPanel { Children = { lines } };
+        inspector.Classes.Add("editor-inspector");
+        var window = new Window { Width = 260, Height = 260, Content = new StackPanel { Spacing = 8, Children = { text, arrows, bare, inspector } } };
+        window.Show();
+        try
+        {
+            foreach (var scale in OperatingSystem.IsWindows() ? new[] { 1, 1.25, 1.5 } : [0])
+            {
+                if (scale > 0) Scale(window, scale);
+                Pump(window);
+                if (lines.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.TextPresenter>().Single() is var first && first.TranslatePoint(default, lines)!.Value.Y > 8)
+                    throw new InvalidOperationException($"A box of several lines starts its text at {first.TranslatePoint(default, lines)!.Value.Y:F1}, not at the top.");
+                foreach (var control in new Control[] { text, arrows, bare })
+                {
+                    var middle = InputHeightPictures.Measure(control as TextBox ?? control.GetVisualDescendants().OfType<TextBox>().First());
+                    Console.WriteLine($"Digits in a {control.GetType().Name} at {scale:P0}: {middle}.");
+                    if (middle.Digits < 8 || Math.Abs(middle.Above - middle.Below) > 2)
+                        throw new InvalidOperationException($"The digits are not in the middle of a {control.GetType().Name} at {scale:P0}: {middle}.");
+                }
+            }
+        }
+        finally { window.Close(); }
+    }
+
+    private static bool HasFixedHeight(Control input) => input is (TextBox or ComboBox or NumericUpDown) && !double.IsNaN(input.Height);
+
+    private static bool IsOneLine(Control control) => IsOneLine(control, ThemeSettings.DefaultFontSize);
+
+    private static bool IsOneLine(Control control, double font) => control.IsEffectivelyVisible && control.Bounds.Height > 0 && control switch
+    {
+        TextBox box => !box.AcceptsReturn && box.TextWrapping == Avalonia.Media.TextWrapping.NoWrap && box.FontSize <= font,
+        ComboBox box => box.FontSize <= font,
         NumericUpDown => true,
         CheckBox => true,
+        // The buttons with a text that stand beside the inputs.
+        Button button => button.FontSize <= font && button.Content is string text && !text.Contains('\n') && (button.Classes.Contains("editor-action") || button.Classes.Contains("editor-tool") && button.GetVisualAncestors().OfType<Border>().Any(part => part.Classes.Contains("editor-toolbar-group"))),
         _ => false
     };
 
@@ -65,7 +137,7 @@ internal static class InputHeightTests
         .Select(item => item.Name is { Length: > 0 } name ? name : item.GetType().Name));
 
     // What Windows sends when a window comes to a screen of another scale.
-    private static void Scale(Window window, double scale)
+    internal static void Scale(Window window, double scale)
     {
         if (window.TryGetPlatformHandle() is not { } handle) return;
         var (at, size) = (window.Position, window.ClientSize);
@@ -86,48 +158,5 @@ internal static class InputHeightTests
             Dispatcher.UIThread.RunJobs();
             window.UpdateLayout();
         }
-    }
-
-    // The editor in Japanese on a node with numbers on its card, and on one with many numbers in the Inspector, to look at. A text file says where the views are.
-    private static void Pictures(string folder)
-    {
-        Directory.CreateDirectory(folder);
-        var text = LocalizationService.Shared;
-        var before = text.SelectedLanguage;
-        text.SelectedLanguage = text.Languages.Single(item => item.Id == "ja");
-        var main = new MainViewModel();
-        var window = new MainWindow { Width = 1800, Height = 1200, DataContext = main };
-        window.Show();
-        try
-        {
-            foreach (var (sample, leaf) in new[] { ("CpuFountain", true), ("FluidFire", false) })
-            {
-                var open = main.OpenLocalProjectAsync(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples", sample + ".lfxproj"));
-                while (!open.IsCompleted) { Dispatcher.UIThread.RunJobs(); Thread.Sleep(5); }
-                open.GetAwaiter().GetResult();
-                main.ShowDockPanel("Properties");
-                var graph = main.RequireGraph();
-                var (path, node, _) = Most([], graph.CreateSnapshot(), leaf);
-                graph.NavigateToNode(path, node);
-                Pump(window);
-                using var whole = new RenderTargetBitmap(new PixelSize((int)(window.Bounds.Width * 1.25), (int)(window.Bounds.Height * 1.25)), new Vector(120, 120));
-                whole.Render(window);
-                whole.Save(Path.Combine(folder, sample + ".png"), PngBitmapEncoderOptions.Default);
-                File.WriteAllLines(Path.Combine(folder, sample + ".txt"), window.GetVisualDescendants().OfType<Control>()
-                    .Where(view => view is PlaybackTransport or NodePropertiesView or GraphNodeView)
-                    .Select(view => $"{view.GetType().Name} {view.TranslatePoint(default, window)} {view.TranslatePoint(new Point(view.Bounds.Width, view.Bounds.Height), window)}"));
-            }
-        }
-        finally
-        {
-            window.Close();
-            main.DisposeStorageFiles();
-            text.SelectedLanguage = before;
-        }
-
-        static (Guid[] Path, Guid Node, int Count) Most(Guid[] path, LiberaFx.Models.Graph.GraphSnapshot graph, bool leaf) => graph.Nodes
-            .SelectMany(node => new[] { (path, node.Id, leaf && node.ChildGraph is not null ? 0 : node.Parameters?.Count() ?? 0) }
-                .Concat(node.ChildGraph is { } child ? [Most([.. path, node.Id], child, leaf)] : []))
-            .MaxBy(item => item.Item3);
     }
 }

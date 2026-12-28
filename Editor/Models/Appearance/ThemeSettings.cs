@@ -15,8 +15,9 @@ public sealed record ThemeSettings(string ColorScheme, AccentPalette AccentPalet
     string FontFamily = "", double FontSize = ThemeSettings.DefaultFontSize,
     string CommentFontFamily = "", double CommentFontSize = ThemeSettings.DefaultCommentFontSize)
 {
-    public const double DefaultFontSize = 14;
+    public const double DefaultFontSize = 13;
     public const double DefaultCommentFontSize = 13;
+    public const double LeastCaptionSize = 10;
     public const double MinimumFontSize = 9;
     public const double MaximumFontSize = 24;
     public const double MinimumCommentFontSize = 8;

@@ -10,6 +10,7 @@ using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Procedural;
+using LiberaFx.Models.Appearance;
 
 namespace LiberaFx.Views.Procedural;
 
@@ -587,28 +588,28 @@ public sealed partial class ProceduralWorkspaceView : UserControl
     }
     private void Button(Panel parent, string key, Action action)
     {
-        var button = new Button { Content = T(key), MinHeight = 26, Padding = new Thickness(10, 3), Margin = new Thickness(0) };
+        var button = new Button { Content = T(key), MinHeight = InputSize.Height, Padding = new Thickness(10, 3), Margin = new Thickness(0) };
         button.Classes.Add("editor-action");
         button.Click += (_, _) => action();
         parent.Children.Add(button);
     }
     private void Choice(Panel parent, string key, IEnumerable<string> names, int selected, Action<int> set)
     {
-        var box = new ComboBox { ItemsSource = names.ToArray(), SelectedIndex = selected, HorizontalAlignment = HorizontalAlignment.Stretch, MinHeight = 26 };
+        var box = new ComboBox { ItemsSource = names.ToArray(), SelectedIndex = selected, HorizontalAlignment = HorizontalAlignment.Stretch };
         box.SelectionChanged += (_, _) => { if (!_refreshing && box.SelectedIndex >= 0) set(box.SelectedIndex); };
         parent.Children.Add(new TextBlock { Text = T(key) });
         parent.Children.Add(box);
     }
     private void ChoiceText(Panel parent, string label, IEnumerable<string> names, int selected, Action<int> set)
     {
-        var box = new ComboBox { ItemsSource = names.ToArray(), SelectedIndex = selected, HorizontalAlignment = HorizontalAlignment.Stretch, MinHeight = 26 };
+        var box = new ComboBox { ItemsSource = names.ToArray(), SelectedIndex = selected, HorizontalAlignment = HorizontalAlignment.Stretch };
         box.SelectionChanged += (_, _) => { if (!_refreshing && box.SelectedIndex >= 0) set(box.SelectedIndex); };
         parent.Children.Add(new TextBlock { Text = label });
         parent.Children.Add(box);
     }
     private void Number(Panel parent, string label, float value, Action<float> set, Control? side = null, (int Least, int Most)? whole = null)
     {
-        var box = new TextBox { Text = value.ToString(CultureInfo.InvariantCulture), HorizontalAlignment = HorizontalAlignment.Stretch, MinHeight = 26, Height = 26 };
+        var box = new TextBox { Text = value.ToString(CultureInfo.InvariantCulture), HorizontalAlignment = HorizontalAlignment.Stretch };
         var committed = value;
         void Commit(bool live)
         {
@@ -667,9 +668,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         {
             Text = committed,
             PlaceholderText = placeholder,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            MinHeight = 26,
-            Height = 26
+            HorizontalAlignment = HorizontalAlignment.Stretch
         };
         void Commit()
         {

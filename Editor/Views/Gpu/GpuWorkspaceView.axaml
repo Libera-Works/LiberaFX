@@ -6,7 +6,6 @@
              Focusable="True" KeyDown="OnKeyDown">
   <UserControl.Styles>
     <Style Selector="Button"><Setter Property="Padding" Value="8,4" /></Style>
-    <Style Selector="TextBox, ComboBox"><Setter Property="MinHeight" Value="26" /></Style>
   </UserControl.Styles>
   <Grid RowDefinitions="Auto,*,Auto">
     <Border Classes="editor-bar" BorderThickness="0,0,0,1">

@@ -42,14 +42,14 @@
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
                 <StackPanel x:Name="CardDisplaySwitch" Orientation="Horizontal" Spacing="0" IsVisible="{Binding HasCardDisplays}">
-                    <ToggleButton x:Name="ShowStackButton" Padding="10,2" MinHeight="26" IsChecked="{Binding IsCardStackOpen, Mode=OneWay}"
+                    <ToggleButton x:Name="ShowStackButton" Padding="10,0" MinHeight="{DynamicResource EditorInputHeight}" IsChecked="{Binding IsCardStackOpen, Mode=OneWay}"
                                   Click="OnShowStackClick" Content="{DynamicResource Text.Procedural.Stack}"
                                   ToolTip.Tip="{DynamicResource Text.Procedural.StackHelp}" />
-                    <ToggleButton x:Name="ShowNodesButton" Padding="10,2" MinHeight="26" IsChecked="{Binding IsCardGraph, Mode=OneWay}"
+                    <ToggleButton x:Name="ShowNodesButton" Padding="10,0" MinHeight="{DynamicResource EditorInputHeight}" IsChecked="{Binding IsCardGraph, Mode=OneWay}"
                                   Click="OnShowNodesClick" Content="{DynamicResource Text.Procedural.Nodes}"
                                   ToolTip.Tip="{DynamicResource Text.Procedural.NodesHelp}" />
                 </StackPanel>
-                <Button Classes="editor-tool" Padding="8,2" Click="OnNodeTagsClick" IsVisible="{Binding !IsRootOverview}"
+                <Button Classes="editor-tool" Padding="8,0" Click="OnNodeTagsClick" IsVisible="{Binding !IsRootOverview}"
                         Content="{DynamicResource Text.Layers.Tags}" ToolTip.Tip="{DynamicResource Text.Layers.Tags}" />
                 </StackPanel>
             </Grid>
