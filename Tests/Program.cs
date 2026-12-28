@@ -880,6 +880,11 @@ internal static class Program
             LiberaFx.Tests.ScalabilityTests.Run();
             return;
         }
+        if (args is ["--csharp-declarations"])
+        {
+            LiberaFx.Tests.CSharpDeclarationsTests.Run();
+            return;
+        }
         if (args is ["--limits"])
         {
             LiberaFx.Tests.StatisticsTests.Limits();

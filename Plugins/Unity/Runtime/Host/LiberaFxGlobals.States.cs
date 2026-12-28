@@ -29,7 +29,7 @@ namespace LiberaFx.Unity
         internal static ulong States()
         {
             lock (gate) if (!running) return 0;
-            if (states == 0 && NativeStateSignals.libera_state_signals_create(out states) != NativeResult.Ok) return 0;
+            if (states == 0 && LiberaNative.libera_state_signals_create(out states) != NativeResult.Ok) return 0;
             statesHeard = false;
             Listen();
             return states;
@@ -41,12 +41,12 @@ namespace LiberaFx.Unity
             var heard = StateSignal != null;
             if (states == 0 || heard == statesHeard) return;
             statesHeard = heard;
-            NativeStateSignals.libera_state_signals_set_heard(states, heard ? 1u : 0u);
+            LiberaNative.libera_state_signals_set_heard(states, heard ? 1u : 0u);
         }
 
         internal static ulong EffectId(NativeInstance.NativeSpawnableHostBase host) =>
             host != null && host.HandleOrZero != 0 &&
-            NativeStateSignals.libera_spawnable_host_effect_id(host.HandleOrZero, out var id) == NativeResult.Ok ? id : 0;
+            LiberaNative.libera_spawnable_host_effect_id(host.HandleOrZero, out var id) == NativeResult.Ok ? id : 0;
 
         internal static void TellState(in NativePlayerEvent item)
         {
@@ -60,7 +60,7 @@ namespace LiberaFx.Unity
         private static void EndStates()
         {
             LiberaFxStage.EndGame();
-            if (states != 0) NativeStateSignals.libera_state_signals_release(states); // the stage keeps it until its last effect is gone
+            if (states != 0) LiberaNative.libera_state_signals_release(states); // the stage keeps it until its last effect is gone
             states = 0;
             statesHeard = false;
             StateSignal = null;

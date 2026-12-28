@@ -12,7 +12,7 @@ namespace LiberaFx.Unity
     // and the system custom-data channels 4-19 in _LiberaSpriteCustom: current rect, next rect,
     // (blend, frame position, frame count, phase), (age, normalized age, lifetime, random). A procedural
     // material also reads _LiberaSpriteMaterial (custom 0-15 and the particle index, channel 20).
-    internal sealed partial class LiberaFxCpuParticleRenderInstance : IDisposable, ILiberaPostponedCard
+    internal sealed unsafe partial class LiberaFxCpuParticleRenderInstance : IDisposable, ILiberaPostponedCard
     {
         internal static readonly int MaterialValuesId = Shader.PropertyToID("_LiberaSpriteMaterial");
         private static readonly int RowsId = Shader.PropertyToID("_Rows");
@@ -234,7 +234,7 @@ namespace LiberaFx.Unity
             {
                 extraSlots ??= definition.materialCustomSlots.Skip(16).ToArray();
                 extraBatch ??= new float[checked(256 * extraCount)];
-                if (Native.libera_particle_custom_texture_layout(count, (uint)extraCount, (uint)SystemInfo.maxTextureSize,
+                if (LiberaNative.libera_particle_custom_texture_layout(count, (uint)extraCount, (uint)SystemInfo.maxTextureSize,
                     out var width, out var height, out _) != NativeResult.Ok)
                     throw new InvalidOperationException("Particle custom data exceeds this graphics device's texture limits.");
                 if (!extraTexture || extraTexture.width != (int)width || extraTexture.height != (int)height)
@@ -363,7 +363,7 @@ namespace LiberaFx.Unity
                 minimum = Vector3.Min(minimum, worldCenter);
                 maximum = Vector3.Max(maximum, worldCenter);
                 extent = Mathf.Max(extent, 0.5f * (((Vector3)world.GetColumn(0)).magnitude + ((Vector3)world.GetColumn(1)).magnitude));
-                var random = procedural ? materialValues[index].standard.w : Random01(particle.id);
+                var random = procedural ? materialValues[index].standard[3] : Random01(particle.id);
                 custom[written4] = new Vector4(flipbook[0], flipbook[1], flipbook[2], flipbook[3]);
                 custom[written4 + 1] = new Vector4(flipbook[4], flipbook[5], flipbook[6], flipbook[7]);
                 custom[written4 + 2] = new Vector4(flipbook[8], flipbook[9], flipbook[10], flipbook[11]);
@@ -373,10 +373,10 @@ namespace LiberaFx.Unity
                 {
                     var values = materialValues[index];
                     var m = (written4 / 4) * 5;
-                    materialData[m] = Vector(values.custom0);
-                    materialData[m + 1] = Vector(values.custom1);
-                    materialData[m + 2] = Vector(values.custom2);
-                    materialData[m + 3] = Vector(values.custom3);
+                    materialData[m] = *(Vector4*)values.custom;
+                    materialData[m + 1] = *(Vector4*)(values.custom + 4);
+                    materialData[m + 2] = *(Vector4*)(values.custom + 8);
+                    materialData[m + 3] = *(Vector4*)(values.custom + 12);
                     materialData[m + 4] = new Vector4(index, programTime, 0, 0);
                 }
                 written4 += 4;
@@ -490,7 +490,6 @@ namespace LiberaFx.Unity
                     "CPU particle snapshot cannot be represented as finite Unity floats.");
             return (float)value;
         }
-        private static Vector4 Vector(NativeParticleFloat4 value) => new Vector4(value.x, value.y, value.z, value.w);
 
         /// <summary>Tests (#307): LiberaFxCpuSpriteGpu.ReachForDiagnostics of this sprite or model on the GPU chain.</summary>
         internal void ReachForDiagnostics(out double measured, out double reference)

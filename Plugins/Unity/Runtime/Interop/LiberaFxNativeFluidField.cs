@@ -55,14 +55,14 @@ namespace LiberaFx.Unity
                 fixed (float* values = cells)
                 {
                     WriteText(tags, text, first, names);
-                    return Native.libera_spawnable_host_set_fluid_field_source(Alive, source, tags.Length == 0 ? null : names,
+                    return LiberaNative.libera_spawnable_host_set_fluid_field_source(Alive, source, tags.Length == 0 ? null : (byte**)names,
                         (uint)tags.Length, matrix, min, size, grid, values);
                 }
             }
 
             /// <summary>Who read the fluid in the last advance: FluidReadByCpu, FluidReadByGpu, 0 for nobody.</summary>
             internal uint FluidFieldSourceReaders(uint source) =>
-                Native.libera_spawnable_host_fluid_field_source_readers(Alive, source, out var readers) == NativeResult.Ok ? readers : 0;
+                LiberaNative.libera_spawnable_host_fluid_field_source_readers(Alive, source, out var readers) == NativeResult.Ok ? readers : 0;
 
             internal const uint FluidReadByCpu = 1, FluidReadByGpu = 2; // LIBERA_FLUID_READ_BY_*
 
@@ -71,7 +71,7 @@ namespace LiberaFx.Unity
             {
                 grid = 0;
                 if (dims == null || dims.Length != 3) return NativeResult.InvalidArgument;
-                fixed (uint* cells = dims) return Native.libera_spawnable_host_set_fluid_grid(Alive, source, cells, out grid);
+                fixed (uint* cells = dims) return LiberaNative.libera_spawnable_host_set_fluid_grid(Alive, source, cells, out grid);
             }
         }
     }

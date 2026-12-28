@@ -135,48 +135,53 @@ namespace LiberaFx.Unity
 
     // Core's metaball entry points (LiberaFX.h) for the CPU mesher and the GPU kernels' triangle table.
     // What one CPU metaball surface was last built from, in Core (#492).
-    internal sealed class LiberaFxMetaballMemory : IDisposable
+    internal sealed unsafe class LiberaFxMetaballMemory : IDisposable
     {
         private IntPtr handle;
 
         internal LiberaFxMetaballMemory()
         {
-            Check(LiberaFxMetaballNative.libera_metaball_memory_create(out handle));
+            Check(LiberaNative.libera_metaball_memory_create(out handle));
             var threads = NativeThreads.Workers(); // #499: a large surface is built on Unity's workers
-            Check(LiberaFxMetaballNative.libera_metaball_memory_set_threads(handle, ref threads));
+            Check(LiberaNative.libera_metaball_memory_set_threads(handle, &threads));
         }
 
         // place: what else is worked into the vertices.
         internal bool MustBuild(float[] spheres, int count, LiberaFxPreparedCpuParticleRenderer definition, double[] place)
         {
-            Check(LiberaFxMetaballNative.libera_metaball_memory_must_build(handle, spheres, (uint)count, definition.metaballIsoLevel,
-                definition.metaballVoxelSize, definition.metaballMaxGridResolution, place, (uint)place.Length, out var must));
+            uint must;
+            fixed (float* balls = spheres)
+            fixed (double* numbers = place)
+                Check(LiberaNative.libera_metaball_memory_must_build(handle, balls, (uint)count, definition.metaballIsoLevel,
+                    definition.metaballVoxelSize, definition.metaballMaxGridResolution, numbers, (uint)place.Length, out must));
             return must != 0;
         }
 
-        internal void Built() => Check(LiberaFxMetaballNative.libera_metaball_memory_built(handle));
+        internal void Built() => Check(LiberaNative.libera_metaball_memory_built(handle));
 
         // The surface of the last MustBuild: 12 floats a vertex, three indices a triangle. The arrays grow.
         internal void Build(ref float[] vertices, ref uint[] indices, out int vertexCount, out int indexCount)
         {
-            Check(LiberaFxMetaballNative.libera_metaball_memory_build(handle, out var vertexTotal, out var indexTotal));
+            Check(LiberaNative.libera_metaball_memory_build(handle, out var vertexTotal, out var indexTotal));
             vertexCount = checked((int)vertexTotal);
             indexCount = checked((int)indexTotal);
             LiberaFxReusedArrays.Grow(ref vertices, checked(vertexCount * 12));
             LiberaFxReusedArrays.Grow(ref indices, indexCount);
-            Check(LiberaFxMetaballNative.libera_metaball_memory_read(handle, vertices, vertexTotal, indices, indexTotal));
+            fixed (float* vertexData = vertices)
+            fixed (uint* indexData = indices)
+                Check(LiberaNative.libera_metaball_memory_read(handle, vertexData, vertexTotal, indexData, indexTotal));
         }
 
         // The other surface is built from the very same balls, settings and place.
         internal bool SameAs(LiberaFxMetaballMemory other)
         {
-            Check(LiberaFxMetaballNative.libera_metaball_memory_same(handle, other.handle, out var same));
+            Check(LiberaNative.libera_metaball_memory_same(handle, other.handle, out var same));
             return same != 0;
         }
 
         public void Dispose()
         {
-            LiberaFxMetaballNative.libera_metaball_memory_destroy(handle);
+            LiberaNative.libera_metaball_memory_destroy(handle);
             handle = IntPtr.Zero;
         }
 
@@ -188,35 +193,6 @@ namespace LiberaFx.Unity
 
     internal static class LiberaFxMetaballNative
     {
-#if UNITY_IOS && !UNITY_EDITOR
-        private const string Library = "__Internal";
-#else
-        private const string Library = "liberafx_native";
-#endif
-        // spheres: count x 9 floats (position 3, radius, weight, color 4). vertices: 12 floats a vertex
-        // (position 3, normal 3, uv 2, color 4), three a triangle, in the spheres' space.
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_metaball_memory_set_threads(IntPtr memory, ref NativeThreads threads);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_metaball_memory_build(IntPtr memory, out uint vertexCount, out uint indexCount);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_metaball_memory_read(IntPtr memory, [Out] float[] vertices, uint vertexCapacity,
-            [Out] uint[] indices, uint indexCapacity);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_metaball_memory_same(IntPtr memory, IntPtr other, out uint isSame);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_metaball_memory_create(out IntPtr memory);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern void libera_metaball_memory_destroy(IntPtr memory);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_metaball_memory_must_build(IntPtr memory, [In] float[] spheres, uint count,
-            float isoLevel, float voxelSize, int maxGridResolution, [In] double[] place, uint placeCount, out uint mustBuild);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_metaball_memory_built(IntPtr memory);
-        // 4096 int32: 256 Marching Cubes cases x 16 edge indices, -1 terminated.
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_metaball_tri_table([Out] int[] table, uint capacity);
-
         // The GPU surface's vertex budget: exactly liberafx::metaball::GpuVertexBudget in
         // Core/include/liberafx/engine/Renderer/LbMetaballMesher.h (clamp(res, 8, 96)^2 * 72, clamped to 49152..786432,
         // rounded down to a multiple of 3), so every engine caps a surface at the same vertex count.

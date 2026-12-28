@@ -22,31 +22,6 @@ namespace LiberaFx.Unity
         private static readonly double[] budgetViews = new double[BudgetMaximumViews * 3];
         private const int BudgetMaximumViews = 64;
 
-        [StructLayout(LayoutKind.Sequential)]
-        private struct BudgetReport
-        {
-            public uint state, reason;
-            public int priority;
-            public uint reserved;
-            public double distance, since;
-            public ulong serial, cost0, cost1, cost2;
-        }
-
-        private static class BudgetNative
-        {
-#if UNITY_IOS && !UNITY_EDITOR
-            private const string Library = "__Internal";
-#else
-            private const string Library = "liberafx_native";
-#endif
-            [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-            internal static extern NativeResult libera_effect_world_set_views(ulong world, double* positions, uint count);
-            [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-            internal static extern NativeResult libera_effect_world_set_profile_budget(ulong world, ulong profile);
-            [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-            internal static extern NativeResult libera_spawnable_host_budget(ulong host, out BudgetReport report);
-        }
-
         /// <summary>Whether the budget hides the effect owning this transform (it or a parent is a hidden owner).</summary>
         internal static bool HiddenByBudget(Transform owner)
         {
@@ -67,10 +42,10 @@ namespace LiberaFx.Unity
             {
                 var host = member ? member.PlayingHost : null;
                 if (host == null) { budgetGone.Add(member); continue; }
-                BudgetReport report;
+                NativeBudgetReport report;
                 try
                 {
-                    if (BudgetNative.libera_spawnable_host_budget(host.RuntimeHandle, out report) != NativeResult.Ok) continue;
+                    if (LiberaNative.libera_spawnable_host_budget(host.RuntimeHandle, out report) != NativeResult.Ok) continue;
                 }
                 catch (System.ObjectDisposedException) { budgetGone.Add(member); continue; }
                 if (report.state == 1) budgetHidden.Add(member.transform);
@@ -82,7 +57,7 @@ namespace LiberaFx.Unity
         private void BeforeBudgetAdvance()
         {
             var profile = LiberaFxRuntimeProfile.Handle;
-            if (profile != budgetProfile && BudgetNative.libera_effect_world_set_profile_budget(world, profile) == NativeResult.Ok)
+            if (profile != budgetProfile && LiberaNative.libera_effect_world_set_profile_budget(world, profile) == NativeResult.Ok)
             {
                 budgetProfile = profile;
                 if (profile == 0) budgetMembers.Clear(); // no budget: nothing is hidden, nothing to read
@@ -101,7 +76,7 @@ namespace LiberaFx.Unity
                 ++count;
             }
             fixed (double* views = budgetViews)
-                BudgetNative.libera_effect_world_set_views(world, views, (uint)count);
+                LiberaNative.libera_effect_world_set_views(world, views, (uint)count);
         }
 
         // stage: null when nothing advanced.

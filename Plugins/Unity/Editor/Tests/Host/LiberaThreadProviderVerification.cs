@@ -18,26 +18,6 @@ namespace LiberaFx.Unity.Editor
     public static class LiberaThreadProviderVerification
     {
         const string Library = "liberafx_native";
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        static extern int libera_spawnable_host_create(byte[] bytes, ulong count, uint maxActive, ulong memory, uint events,
-            uint instructions, out ulong host);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        static extern int libera_spawnable_host_release(ulong host);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        static extern int libera_spawnable_host_set_time_scale(ulong host, double ratio);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        static extern int libera_spawnable_host_cpu_particle_count(ulong host, byte[] system, out uint count);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        static extern int libera_spawnable_host_cpu_particle_at(ulong host, byte[] system, uint index, [Out] byte[] snapshot);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        static extern int libera_effect_world_create(uint maximumEffects, ulong workerThreads, out ulong world);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        static extern int libera_effect_world_advance(ulong world, [In, Out] Frame[] frames, uint count, double worldDelta);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        static extern int libera_effect_world_release(ulong world);
-
-        [StructLayout(LayoutKind.Sequential, Pack = 8)]
-        struct Frame { public ulong host; public double time, delta; public int result; public uint reserved; }
 
         static readonly string[] Names = { "CpuFountain-100", "CpuFountain-512", "CpuFountain-1000", "CpuFountain-10000" };
 
@@ -94,7 +74,7 @@ namespace LiberaFx.Unity.Editor
             LiberaFxWorkerThreads.WorkerCount = workers < 0 ? Math.Min(7, Math.Max(0, SystemInfo.processorCount - 1)) : workers;
         }
 
-        static ulong[] Play(byte[][] packages, byte[][] systems, int[] kinds, int frames, bool digest, out double milliseconds)
+        static unsafe ulong[] Play(byte[][] packages, byte[][] systems, int[] kinds, int frames, bool digest, out double milliseconds)
         {
             var hosts = new ulong[kinds.Length];
             var world = 0ul;
@@ -102,38 +82,40 @@ namespace LiberaFx.Unity.Editor
             {
                 for (var i = 0; i < kinds.Length; ++i)
                 {
-                    Check(libera_spawnable_host_create(packages[kinds[i]], (ulong)packages[kinds[i]].LongLength, 32, 64ul << 20, 128, 10000, out hosts[i]));
-                    Check(libera_spawnable_host_set_time_scale(hosts[i], 0.5 + (i % 5) * 0.25));
+                    var package = packages[kinds[i]];
+                    fixed (byte* bytes = package)
+                        Check(LiberaNative.libera_spawnable_host_create(bytes, (ulong)package.LongLength, 32, 64ul << 20, 128, 10000, out hosts[i]));
+                    Check(LiberaNative.libera_spawnable_host_set_time_scale(hosts[i], 0.5 + (i % 5) * 0.25));
                 }
-                Check(libera_effect_world_create((uint)kinds.Length, LiberaFxWorkerThreads.Handle, out world));
-                var batch = new Frame[kinds.Length];
+                Check(LiberaNative.libera_effect_world_create((uint)kinds.Length, LiberaFxWorkerThreads.Handle, out world));
+                var batch = new NativeEffectFrame[kinds.Length];
                 var time = 0.0;
                 var watch = new Stopwatch();
                 for (var frame = 0; frame < frames; ++frame)
                 {
                     var delta = frame == 0 ? 0.0 : frame % 7 == 0 ? 0.1 : 1.0 / 60;
                     time += delta;
-                    for (var i = 0; i < kinds.Length; ++i) batch[i] = new Frame { host = hosts[i], time = time, delta = delta };
+                    for (var i = 0; i < kinds.Length; ++i) batch[i] = new NativeEffectFrame { host = hosts[i], time = time, delta = delta };
                     watch.Start();
-                    Check(libera_effect_world_advance(world, batch, (uint)batch.Length, delta));
+                    fixed (NativeEffectFrame* entries = batch) Check(LiberaNative.libera_effect_world_advance(world, entries, (uint)batch.Length, delta));
                     watch.Stop();
                     foreach (var entry in batch) Check(entry.result);
                 }
                 milliseconds = watch.Elapsed.TotalMilliseconds;
                 if (!digest) return null;
                 var digests = new ulong[kinds.Length];
-                var snapshot = new byte[48];
                 for (var i = 0; i < kinds.Length; ++i)
                 {
                     var hash = 1469598103934665603ul;
-                    var system = systems[kinds[i]];
+                    fixed (byte* system = systems[kinds[i]])
                     {
-                        Check(libera_spawnable_host_cpu_particle_count(hosts[i], system, out var count));
+                        Check(LiberaNative.libera_spawnable_host_cpu_particle_count(hosts[i], system, out var count));
                         hash = (hash ^ count) * 1099511628211ul;
                         for (var particle = 0u; particle < count; ++particle)
                         {
-                            Check(libera_spawnable_host_cpu_particle_at(hosts[i], system, particle, snapshot));
-                            for (var b = 0; b < 48; ++b) hash = (hash ^ snapshot[b]) * 1099511628211ul;
+                            Check(LiberaNative.libera_spawnable_host_cpu_particle_at(hosts[i], system, particle, out var snapshot));
+                            var bytes = (byte*)&snapshot;
+                            for (var b = 0; b < sizeof(NativeCpuParticleSnapshot); ++b) hash = (hash ^ bytes[b]) * 1099511628211ul;
                         }
                     }
                     digests[i] = hash;
@@ -142,12 +124,12 @@ namespace LiberaFx.Unity.Editor
             }
             finally
             {
-                if (world != 0) libera_effect_world_release(world);
-                foreach (var host in hosts) if (host != 0) libera_spawnable_host_release(host);
+                if (world != 0) LiberaNative.libera_effect_world_release(world);
+                foreach (var host in hosts) if (host != 0) LiberaNative.libera_spawnable_host_release(host);
             }
         }
 
-        static void Check(int result) => Require(result == 0, "LIBERA FX call returned " + result);
+        static void Check(NativeResult result) => Require(result == NativeResult.Ok, "LIBERA FX call returned " + result);
         static void Require(bool condition, string message)
         {
             if (!condition) throw new Exception("LiberaThreadProviderVerification FAIL: " + message);

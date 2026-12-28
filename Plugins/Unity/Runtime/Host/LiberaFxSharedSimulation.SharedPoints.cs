@@ -38,13 +38,14 @@ namespace LiberaFx.Unity
             fixed (ulong* i = ids)
             fixed (ulong* a = attributes.Numbers)
             fixed (float* v = values)
-                return SharedPointsNative.libera_effect_world_set_shared_points_by_id(owner.world, publisher, name, p, i,
-                    (uint)points.Count, a, (uint)attributeCount, v, ref owner.basis) == NativeResult.Ok;
+            fixed (CoordinateBasis* place = &owner.basis)
+                return LiberaNative.libera_effect_world_set_shared_points_by_id(owner.world, publisher, name, p, i,
+                    (uint)points.Count, a, (uint)attributeCount, v, (NativeCoordinateBasis*)place) == NativeResult.Ok;
         }
 
         internal static void RemoveSharedPointPublisher(ulong publisher)
         {
-            if (instance && instance.world != 0) SharedPointsNative.libera_effect_world_remove_shared_point_publisher(instance.world, publisher);
+            if (instance && instance.world != 0) LiberaNative.libera_effect_world_remove_shared_point_publisher(instance.world, publisher);
         }
 
         internal static bool SharedPointStats(string name, out LiberaSharedPointStats stats)
@@ -54,7 +55,7 @@ namespace LiberaFx.Unity
             var native = new NativeSharedPointStats { structSize = (uint)Marshal.SizeOf<NativeSharedPointStats>() };
             var text = Utf8(name);
             fixed (byte* nameBytes = text)
-                if (SharedPointsNative.libera_effect_world_shared_point_stats(instance.world, nameBytes, ref native) != NativeResult.Ok) return false;
+                if (LiberaNative.libera_effect_world_shared_point_stats(instance.world, nameBytes, ref native) != NativeResult.Ok) return false;
             stats = new LiberaSharedPointStats
             {
                 publishers = (long)native.publishers, points = (long)native.points, rejectedPublishers = (long)native.rejectedPublishers,
@@ -68,11 +69,11 @@ namespace LiberaFx.Unity
         {
             var names = new List<string>();
             if (!instance || instance.world == 0) return names;
-            if (SharedPointsNative.libera_effect_world_dangling_shared_reads(instance.world, out var count) != NativeResult.Ok) return names;
+            if (LiberaNative.libera_effect_world_dangling_shared_reads(instance.world, out var count) != NativeResult.Ok) return names;
             var buffer = new byte[520];
             for (uint index = 0; index < count; ++index)
                 fixed (byte* data = buffer)
-                    if (SharedPointsNative.libera_effect_world_dangling_shared_read(instance.world, index, data, (uint)buffer.Length, out var length) == NativeResult.Ok)
+                    if (LiberaNative.libera_effect_world_dangling_shared_read(instance.world, index, data, (uint)buffer.Length, out var length) == NativeResult.Ok)
                         names.Add(Encoding.UTF8.GetString(buffer, 0, (int)Math.Min(length, (uint)buffer.Length - 1)));
             return names;
         }
@@ -81,7 +82,7 @@ namespace LiberaFx.Unity
         private void ReportDanglingReads()
         {
             if (++advances % DanglingEvery != 0) return;
-            if (danglingSince.Count == 0 && (SharedPointsNative.libera_effect_world_dangling_shared_reads(world, out var dangling) != NativeResult.Ok || dangling == 0)) return;
+            if (danglingSince.Count == 0 && (LiberaNative.libera_effect_world_dangling_shared_reads(world, out var dangling) != NativeResult.Ok || dangling == 0)) return;
             danglingNow.Clear();
             foreach (var name in DanglingSharedReads())
             {

@@ -30,7 +30,7 @@ namespace LiberaFx.Unity
             overridden = false;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (assetBytes == null || assetBytes.Length == 0) return assetBytes;
-            if (libera_asset_override_count(out var count, out var revision) != NativeResult.Ok || count == 0)
+            if (LiberaNative.libera_asset_override_count(out var count, out var revision) != NativeResult.Ok || count == 0)
                 return assetBytes;
             lock (Played)
             {
@@ -55,19 +55,20 @@ namespace LiberaFx.Unity
         public static int Count(out ulong revision)
         {
             revision = 0;
-            return libera_asset_override_count(out var count, out revision) == NativeResult.Ok ? (int)count : 0;
+            return LiberaNative.libera_asset_override_count(out var count, out revision) == NativeResult.Ok ? (int)count : 0;
         }
 
         /// <summary>The overrides' labels (the editor document names), in registry order.</summary>
-        public static string[] Labels()
+        public static unsafe string[] Labels()
         {
             var labels = new List<string>();
             var buffer = new byte[256];
             for (var index = 0u; ; ++index)
             {
-                var info = new NativeInfo { StructSize = (uint)Marshal.SizeOf<NativeInfo>() };
-                if (libera_asset_override_info(index, ref info, buffer, (ulong)buffer.Length, out var bytes) != NativeResult.Ok)
-                    break;
+                var info = new NativeAssetOverrideInfo { structSize = (uint)Marshal.SizeOf<NativeAssetOverrideInfo>() };
+                ulong bytes;
+                fixed (byte* label = buffer)
+                    if (LiberaNative.libera_asset_override_info(index, ref info, label, (ulong)buffer.Length, out bytes) != NativeResult.Ok) break;
                 labels.Add(Encoding.UTF8.GetString(buffer, 0, (int)Math.Min(bytes, (ulong)buffer.Length)));
             }
             return labels.ToArray();
@@ -135,7 +136,6 @@ namespace LiberaFx.Unity
         private static bool Matches(uint kind, Object value) =>
             kind == ModelKind ? value is Mesh : kind == TextureKind ? value is Texture : value is Material;
 
-
         /// <summary>
         /// The engine assets a played override names that the effect's own bindings do not resolve (it may reference
         /// assets the asset's import never saw), resolved by <see cref="Resolve"/>.
@@ -154,34 +154,51 @@ namespace LiberaFx.Unity
         /// <summary>Every engine asset the package names, in every scope and renderer (LIBERA_ENGINE_ASSET_* kind and identity).</summary>
         internal static IEnumerable<(uint Kind, string Identity)> EngineAssets(byte[] package)
         {
-            if (libera_package_engine_asset_count(package, (ulong)package.LongLength, out var count) != NativeResult.Ok) yield break;
+            if (EngineAssetCount(package, out var count) != NativeResult.Ok) yield break;
             var buffer = new byte[512];
             for (var index = 0u; index < count; ++index)
             {
-                var result = libera_package_engine_asset(package, (ulong)package.LongLength, index, out var kind, buffer,
-                    (ulong)buffer.Length, out var bytes);
+                var result = EngineAsset(package, index, out var kind, buffer, out var bytes);
                 if (result == NativeResult.InsufficientWork)
                 {
                     buffer = new byte[checked((int)bytes)];
-                    result = libera_package_engine_asset(package, (ulong)package.LongLength, index, out kind, buffer,
-                        (ulong)buffer.Length, out bytes);
+                    result = EngineAsset(package, index, out kind, buffer, out bytes);
                 }
                 if (result == NativeResult.Ok) yield return (kind, Encoding.UTF8.GetString(buffer, 0, (int)bytes));
             }
+        }
+
+        // An iterator has no pointers in C# 9.
+        private static unsafe NativeResult EngineAssetCount(byte[] package, out uint count)
+        {
+            fixed (byte* bytes = package) return LiberaNative.libera_package_engine_asset_count(bytes, (ulong)package.LongLength, out count);
+        }
+
+        private static unsafe NativeResult EngineAsset(byte[] package, uint index, out uint kind, byte[] buffer, out ulong byteCount)
+        {
+            fixed (byte* bytes = package, path = buffer)
+                return LiberaNative.libera_package_engine_asset(bytes, (ulong)package.LongLength, index, out kind, path, (ulong)buffer.Length,
+                    out byteCount);
         }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         private sealed class PlayedEntry { public ulong Revision; public byte[] Bytes; }
         private static readonly ConditionalWeakTable<byte[], PlayedEntry> Played = new ConditionalWeakTable<byte[], PlayedEntry>();
 
+        private static unsafe NativeResult CopyForPackage(byte[] assetBytes, byte[] copy, out ulong size)
+        {
+            fixed (byte* asset = assetBytes, target = copy)
+                return LiberaNative.libera_asset_override_copy_for_package(asset, (ulong)assetBytes.LongLength, target,
+                    copy == null ? 0 : (ulong)copy.LongLength, out size);
+        }
+
         private static byte[] CopyForPackage(byte[] assetBytes)
         {
-            var result = libera_asset_override_copy_for_package(assetBytes, (ulong)assetBytes.LongLength, null, 0, out var size);
+            var result = CopyForPackage(assetBytes, null, out var size);
             while (result == NativeResult.InsufficientWork)
             {
                 var copy = new byte[checked((long)size)];
-                result = libera_asset_override_copy_for_package(assetBytes, (ulong)assetBytes.LongLength, copy,
-                    (ulong)copy.LongLength, out size);
+                result = CopyForPackage(assetBytes, copy, out size);
                 if (result == NativeResult.Ok && size == (ulong)copy.LongLength) return copy;
                 // A transfer replaced the override between the two calls: InsufficientWork again with the new size.
             }
@@ -238,39 +255,6 @@ namespace LiberaFx.Unity
 #else
         internal static void StartMarker() { }
 #endif
-
-        [StructLayout(LayoutKind.Sequential, Pack = 8)]
-        private unsafe struct NativeInfo
-        {
-            public uint StructSize, Reserved;
-            public fixed byte AssetId[16]; // big-endian GUID bytes
-            public ulong ByteCount, Revision;
-        }
-
-#if UNITY_IOS && !UNITY_EDITOR
-        private const string Library = "__Internal";
-#else
-        private const string Library = "liberafx_native";
-#endif
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        private static extern NativeResult libera_asset_override_count(out uint count, out ulong revision);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        private static extern NativeResult libera_asset_override_copy_for_package([In] byte[] package, ulong packageByteCount,
-            [Out] byte[] destination, ulong capacity, out ulong byteCount);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        private static extern NativeResult libera_asset_override_info(uint index, ref NativeInfo info, [Out] byte[] label,
-            ulong labelCapacity, out ulong labelBytes);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        private static extern NativeResult libera_package_engine_asset_count([In] byte[] package, ulong byteCount, out uint count);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        private static extern NativeResult libera_package_engine_asset([In] byte[] package, ulong byteCount, uint index,
-            out uint kind, [Out] byte[] path, ulong capacity, out ulong pathBytes);
-        // For tools and tests that stamp packages (16 identity bytes, big-endian GUID; all zero removes it).
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_package_with_asset_id([In] byte[] package, ulong byteCount,
-            [In] byte[] assetId, [Out] byte[] destination, ulong capacity, out ulong outByteCount);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_asset_override_revoke_all(out uint removed);
     }
 }
 #endif

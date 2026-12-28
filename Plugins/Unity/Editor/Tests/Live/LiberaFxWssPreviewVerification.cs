@@ -167,7 +167,7 @@ namespace LiberaFx.Unity.Editor
         {
             Require(instance.InspectCpuParticleCount(leaf, out var count) == NativeResult.Ok, "Read the Leaf particle count: " + instance.LastError);
             for (var index = 0u; index < count; ++index)
-                if (instance.InspectCpuParticle(leaf, index, out var particle) == NativeResult.Ok && particle.Id == 1)
+                if (instance.InspectCpuParticle(leaf, index, out var particle) == NativeResult.Ok && particle.id == 1)
                     return particle.ColorG;
             throw new InvalidOperationException("Leaf particle 1 is not alive.");
         }

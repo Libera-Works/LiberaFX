@@ -122,7 +122,7 @@ namespace LiberaFx.Unity.Editor
             var nodeId = new NativeSignal(system).Id;
             Require(effect.InspectCpuParticleCount(nodeId, out var count) == NativeResult.Ok, "Read CPU particle count.");
             for (var index = 0u; index < count; ++index)
-                if (effect.InspectCpuParticle(nodeId, index, out var particle) == NativeResult.Ok && particle.Id == id)
+                if (effect.InspectCpuParticle(nodeId, index, out var particle) == NativeResult.Ok && particle.id == id)
                     return new Vector4d(particle.ColorR, particle.ColorG, particle.ColorB, particle.ColorA);
             throw new InvalidOperationException("Particle " + id + " of " + system + " is not alive.");
         }

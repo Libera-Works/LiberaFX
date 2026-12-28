@@ -175,7 +175,7 @@ namespace LiberaFx.Unity.Editor
                 for (var index = 0u; index < count; ++index)
                 {
                     Require(effect.InspectCpuParticle(id, index, out var particle) == NativeResult.Ok, "Read a CPU particle.");
-                    result.Cpu[particle.Id] = (particle.PositionX, particle.PositionY, particle.PositionZ);
+                    result.Cpu[particle.id] = (particle.PositionX, particle.PositionY, particle.PositionZ);
                 }
                 var particles = new LiberaGpuParticle[gpu[0].Capacity];
                 gpu[0].ReadbackForDiagnostics(particles);

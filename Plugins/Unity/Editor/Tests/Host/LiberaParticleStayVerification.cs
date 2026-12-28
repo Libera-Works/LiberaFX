@@ -120,7 +120,7 @@ namespace LiberaFx.Unity.Editor
             for (var index = 0u; index < count; ++index)
             {
                 Require(effect.InspectCpuParticle(node, index, out var particle) == NativeResult.Ok, "Read a CPU particle.");
-                ages.Add((int)particle.Id, (float)particle.ColorR);
+                ages.Add((int)particle.id, (float)particle.ColorR);
             }
             var gpu = effect.GetComponentsInChildren<LiberaGpuParticleRuntime>().Single(item => item.Capacity == capacity);
             var particles = new LiberaGpuParticle[capacity];

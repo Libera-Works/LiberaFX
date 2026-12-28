@@ -295,13 +295,20 @@ namespace LiberaFx.Unity.Editor
             finally { UnityEngine.Object.DestroyImmediate(picture); }
         }
 
+        private static unsafe NativeResult WithId(byte[] package, byte[] identity, byte[] stamped, out ulong size)
+        {
+            fixed (byte* bytes = package, id = identity, target = stamped)
+                return LiberaNative.libera_package_with_asset_id(bytes, (ulong)package.LongLength, id, target,
+                    stamped == null ? 0 : (ulong)stamped.LongLength, out size);
+        }
+
         private static byte[] WithId(byte[] package, Guid id)
         {
             var identity = id.ToByteArray();
             Array.Reverse(identity, 0, 4); Array.Reverse(identity, 4, 2); Array.Reverse(identity, 6, 2);
-            LiberaFxAssetOverride.libera_package_with_asset_id(package, (ulong)package.LongLength, identity, null, 0, out var count);
+            WithId(package, identity, null, out var count);
             var stamped = new byte[count];
-            Require(LiberaFxAssetOverride.libera_package_with_asset_id(package, (ulong)package.LongLength, identity, stamped, count, out _) == NativeResult.Ok, "Stamp the effect's id.");
+            Require(WithId(package, identity, stamped, out _) == NativeResult.Ok, "Stamp the effect's id.");
             Require(LiberaFxPackage.ReadInfo(stamped).AssetId == id, "The package info gives the id.");
             return stamped;
         }

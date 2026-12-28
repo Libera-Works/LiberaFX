@@ -51,7 +51,7 @@ namespace LiberaFx.Unity
             if (procedural)
             {
                 LiberaFxReusedArrays.Grow(ref randoms, total);
-                for (var index = 0; index < total; ++index) randoms[index] = materialValues[index].standard.w;
+                for (var index = 0; index < total; ++index) randoms[index] = materialValues[index].standard[3];
             }
             var view = LiberaGpuParticleRuntime.RenderView(cam, effectToWorld);
             LiberaGpuParticleRuntime.RenderProjection(cam, effectToWorld, gpuProjection);
@@ -133,10 +133,10 @@ namespace LiberaFx.Unity
                     var index = instance % total;
                     var values = materialValues[index];
                     var m = instance * 5;
-                    materialData[m] = Vector(values.custom0);
-                    materialData[m + 1] = Vector(values.custom1);
-                    materialData[m + 2] = Vector(values.custom2);
-                    materialData[m + 3] = Vector(values.custom3);
+                    materialData[m] = *(Vector4*)values.custom;
+                    materialData[m + 1] = *(Vector4*)(values.custom + 4);
+                    materialData[m + 2] = *(Vector4*)(values.custom + 8);
+                    materialData[m + 3] = *(Vector4*)(values.custom + 12);
                     materialData[m + 4] = new Vector4(index, programTime, 0, 0);
                 }
                 BindInstances(gpuSprites.Instances, gpuSprites.Channels, gpuSprites.Sorted ? gpuSprites.DrawnSlots : null, true,

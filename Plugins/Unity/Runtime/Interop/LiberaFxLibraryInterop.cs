@@ -5,43 +5,6 @@ using System.Text;
 
 namespace LiberaFx.Unity
 {
-    // #244 (liberafx/Package.h): one soft library slot of a package.
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal unsafe struct NativeLibrarySlot
-    {
-        public uint structSize;
-        public byte pointKind, reserved0, reserved1, reserved2;
-        public fixed byte id[16];
-        public fixed byte key[16];
-        public uint nameLength;
-        public fixed byte name[1028];
-        public uint outputLength;
-        public fixed byte output[1028];
-    }
-
-    // #244: the attribute column a library file lacks or types otherwise (LIBERA_LIBRARY_OTHER_ATTRIBUTES).
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal unsafe struct NativeLibraryColumn
-    {
-        public uint structSize;
-        public byte width, reserved0, reserved1, reserved2;
-        public uint nameLength;
-        public fixed byte name[68];
-    }
-
-    // #244: one file of a .lfxbundle.
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal unsafe struct NativeBundleEntry
-    {
-        public uint structSize;
-        public byte kind, reserved0, reserved1, reserved2;
-        public uint slot;
-        public uint nameLength;
-        public fixed byte name[1028];
-        public ulong offset;
-        public ulong byteCount;
-    }
-
     /// <summary>#244: what a package's soft Point Set library slot reads (docs/design/shared-libraries.md §5.3).</summary>
     public readonly struct LiberaFxLibrarySlot
     {
@@ -77,16 +40,6 @@ namespace LiberaFx.Unity
 
     public static partial class LiberaFxPackage
     {
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "libera_package_read_library_slot")]
-        private static extern unsafe NativeResult ReadLibrarySlot(byte* bytes, ulong count, uint index, NativeLibrarySlot* slot);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "libera_package_bind_library")]
-        private static extern unsafe NativeResult BindLibrary(byte* bytes, ulong count, uint index, byte* library, ulong libraryCount,
-            byte* output, ulong capacity, uint* fit, NativeLibraryColumn* column);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "libera_bundle_read_info")]
-        private static extern unsafe NativeResult ReadBundleInfo(byte* bytes, ulong count, uint* entries);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "libera_bundle_read_entry")]
-        private static extern unsafe NativeResult ReadBundleEntry(byte* bytes, ulong count, uint index, NativeBundleEntry* entry);
-
         private static Guid BigEndianGuid(byte[] raw)
         {
             Array.Reverse(raw, 0, 4); Array.Reverse(raw, 4, 2); Array.Reverse(raw, 6, 2);
@@ -102,7 +55,7 @@ namespace LiberaFx.Unity
             {
                 var slot = new NativeLibrarySlot { structSize = (uint)sizeof(NativeLibrarySlot) };
                 NativeResult result;
-                fixed (byte* data = bytes) result = ReadLibrarySlot(data, (ulong)bytes.LongLength, index, &slot);
+                fixed (byte* data = bytes) result = LiberaNative.libera_package_read_library_slot(data, (ulong)bytes.LongLength, index, ref slot);
                 if (result != NativeResult.Ok) throw new InvalidOperationException("liberafx_native refused library slot " + index + ": " + result);
                 var raw = new byte[16];
                 for (var i = 0; i < 16; ++i) raw[i] = slot.id[i];
@@ -126,8 +79,8 @@ namespace LiberaFx.Unity
             var column = new NativeLibraryColumn { structSize = (uint)sizeof(NativeLibraryColumn) };
             NativeResult result;
             fixed (byte* data = bytes) fixed (byte* file = library) fixed (byte* written = output)
-                result = BindLibrary(data, (ulong)bytes.LongLength, (uint)slot, file, (ulong)library.LongLength, written, (ulong)output.LongLength,
-                    &fit, &column);
+                result = LiberaNative.libera_package_bind_library(data, (ulong)bytes.LongLength, (uint)slot, file, (ulong)library.LongLength, written, (ulong)output.LongLength,
+                    out fit, ref column);
             if (result == NativeResult.Ok) return output;
             var slots = ReadLibrarySlots(bytes);
             if (slot >= slots.Length)
@@ -156,13 +109,13 @@ namespace LiberaFx.Unity
             if (bytes == null || bytes.Length == 0) return null;
             uint count = 0;
             NativeResult result;
-            fixed (byte* data = bytes) result = ReadBundleInfo(data, (ulong)bytes.LongLength, &count);
+            fixed (byte* data = bytes) result = LiberaNative.libera_bundle_read_info(data, (ulong)bytes.LongLength, out count);
             if (result != NativeResult.Ok) return null;
             var files = new LiberaFxBundleFile[count];
             for (var index = 0u; index < count; ++index)
             {
                 var entry = new NativeBundleEntry { structSize = (uint)sizeof(NativeBundleEntry) };
-                fixed (byte* data = bytes) result = ReadBundleEntry(data, (ulong)bytes.LongLength, index, &entry);
+                fixed (byte* data = bytes) result = LiberaNative.libera_bundle_read_entry(data, (ulong)bytes.LongLength, index, ref entry);
                 if (result != NativeResult.Ok) return null;
                 var content = new byte[entry.byteCount];
                 Buffer.BlockCopy(bytes, (int)entry.offset, content, 0, content.Length);

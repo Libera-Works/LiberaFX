@@ -124,11 +124,11 @@ namespace LiberaFx.Unity
             if (sourceCount == 0) return 0;
             fixed (uint* data = source)
             {
-                Require(Native.libera_world_field_fluid_grids(data, (uint)sourceCount, null, 0, out var found, out var block));
+                Require(LiberaNative.libera_world_field_fluid_grids(data, (uint)sourceCount, null, 0, out var found, out var block));
                 if (found == 0) return sourceCount;
                 if (grids.Length < found) grids = new NativeFluidGrid[found];
                 fixed (NativeFluidGrid* output = grids)
-                    Require(Native.libera_world_field_fluid_grids(data, (uint)sourceCount, output, found, out found, out block));
+                    Require(LiberaNative.libera_world_field_fluid_grids(data, (uint)sourceCount, (NativeWorldFieldFluidGrid*)output, found, out found, out block));
                 if (words.Length < sourceCount) words = new uint[source.Length];
                 Array.Copy(source, words, sourceCount);
                 count = sourceCount;
@@ -150,7 +150,7 @@ namespace LiberaFx.Unity
                 fixed (double* min = entry.grid.boxMin)
                 fixed (double* size = entry.grid.boxSize)
                 fixed (uint* dims = entry.grid.dims)
-                    placed = Native.libera_world_field_place_fluid_grid(data, (uint)count, (uint)index, domainToEffect, min, size, dims);
+                    placed = LiberaNative.libera_world_field_place_fluid_grid(data, (uint)count, (uint)index, domainToEffect, min, size, dims);
                 worldField.SetData(words, (int)read.header, (int)read.header, HeaderWords); // also of a fluid scaled to nothing: no point is in it
                 if (placed != NativeResult.Ok) continue;
                 LiberaFluidGrids.Install(cells, worldField, read.cells, read.cellCount);

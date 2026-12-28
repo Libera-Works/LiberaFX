@@ -48,7 +48,7 @@ namespace LiberaFx.Unity
         {
             get
             {
-                if (!hasSeed) SetGameSeed(libera_random_initial_game_seed());
+                if (!hasSeed) SetGameSeed(LiberaNative.libera_random_initial_game_seed());
                 return state;
             }
             set
@@ -64,7 +64,7 @@ namespace LiberaFx.Unity
         internal static uint NextShared()
         {
             var now = State;
-            var seed = libera_random_play_seed(now.gameSeed, now.counter);
+            var seed = LiberaNative.libera_random_play_seed(now.gameSeed, now.counter);
             unchecked { ++now.counter; }
             state = now;
             return seed;
@@ -75,7 +75,7 @@ namespace LiberaFx.Unity
             if (RepeatEverything)
             {
                 var now = State;
-                var seed = libera_random_truly_random_seed(now.gameSeed, now.repeatedCounter);
+                var seed = LiberaNative.libera_random_truly_random_seed(now.gameSeed, now.repeatedCounter);
                 unchecked { ++now.repeatedCounter; }
                 state = now;
                 return seed;
@@ -86,19 +86,7 @@ namespace LiberaFx.Unity
                 start = BitConverter.ToUInt32(Guid.NewGuid().ToByteArray(), 0);
                 Debug.Log("LIBERA FX: Truly Random starts from " + start + ".");
             }
-            return libera_random_truly_random_seed(start, unchecked(trulyRandomCounter++));
+            return LiberaNative.libera_random_truly_random_seed(start, unchecked(trulyRandomCounter++));
         }
-
-#if UNITY_IOS && !UNITY_EDITOR
-        private const string Library = "__Internal";
-#else
-        private const string Library = "liberafx_native";
-#endif
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        private static extern uint libera_random_initial_game_seed();
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        private static extern uint libera_random_play_seed(uint gameSeed, uint counter);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        private static extern uint libera_random_truly_random_seed(uint start, uint counter);
     }
 }

@@ -30,12 +30,12 @@ namespace LiberaFx.Unity
             this.defaultTier = defaultTier;
         }
 
-        ~LiberaFxLodLevels() => NativeLod.libera_lod_levels_destroy(handle);
+        ~LiberaFxLodLevels() => LiberaNative.libera_lod_levels_destroy(handle);
 
         internal void MarkFades(int entry) => fading.Add(entry);
 
         /// <summary>One renderer's draw of the scope that owner places, as Core asks for it. Keep this table while the answer is in use.</summary>
-        internal NativeLod.Draw Draw(int entry, Transform owner, int tier) => new NativeLod.Draw
+        internal NativeLodDraw Draw(int entry, Transform owner, int tier) => new NativeLodDraw
         {
             levels = handle, instance = (ulong)(uint)owner.GetHashCode() << 32 | id, entry = entry, // GetInstanceID is an error on Unity 7.0
             tier = (uint)Mathf.Clamp(tier, 0, 4), featureLevel = (uint)featureLevel, fades = fading.Contains(entry) ? 1u : 0u
@@ -45,82 +45,42 @@ namespace LiberaFx.Unity
     /// <summary>#571: which draws of an effect a camera draws now, answered by Core (liberafx/renderer/Draw.h, LbLodViews.h).</summary>
     internal static unsafe class NativeLod
     {
-#if UNITY_IOS && !UNITY_EDITOR
-        const string Library = "__Internal";
-#else
-        const string Library = "liberafx_native";
-#endif
         internal const uint Always = 0, ByDistance = 1, Never = 2; // LIBERA_LOD_REACH_*
-
-        [StructLayout(LayoutKind.Sequential)]
-        internal struct Draw
-        {
-            internal IntPtr levels;
-            internal ulong instance;
-            internal int entry;
-            internal uint tier, featureLevel, fades;
-        }
-
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_lod_levels_create(IntPtr description, out IntPtr levels);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern void libera_lod_levels_destroy(IntPtr levels);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        static extern NativeResult libera_lod_views_create(out IntPtr views);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        static extern void libera_lod_views_destroy(IntPtr views);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        static extern NativeResult libera_lod_reach(Draw* draw, out uint reach);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        static extern NativeResult libera_lod_look(IntPtr views, Draw* draw, ulong view, double distance, double unitsPerMetre, ulong frame,
-            double seconds, uint oncePerFrame);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        static extern NativeResult libera_lod_sees(IntPtr views, Draw* draw, ulong view, out uint drawn, double* fade);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        static extern NativeResult libera_lod_seen(IntPtr views, Draw* draw, ulong frame, out uint seen);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        static extern NativeResult libera_lod_preview_distance(IntPtr views, double metres);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        static extern NativeResult libera_lod_decide_again(IntPtr views);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        static extern NativeResult libera_lod_end_frame(IntPtr views, ulong frame);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        static extern NativeResult libera_lod_forget(IntPtr views, ulong instance);
 
         sealed class Views
         {
             internal readonly IntPtr handle;
-            internal Views() => NativeInstance.Check(libera_lod_views_create(out handle));
-            ~Views() => libera_lod_views_destroy(handle);
+            internal Views() => NativeInstance.Check(LiberaNative.libera_lod_views_create(out handle));
+            ~Views() => LiberaNative.libera_lod_views_destroy(handle);
         }
         static readonly Views views = new Views();
 
-        internal static uint Reach(Draw draw)
+        internal static uint Reach(NativeLodDraw draw)
         {
-            NativeInstance.Check(libera_lod_reach(&draw, out var reach));
+            NativeInstance.Check(LiberaNative.libera_lod_reach(&draw, out var reach));
             return reach;
         }
 
-        internal static void Look(Draw draw, ulong view, double distance, double unitsPerMetre) =>
-            NativeInstance.Check(libera_lod_look(views.handle, &draw, view, distance, unitsPerMetre, (ulong)Time.frameCount, Time.unscaledTime, 1));
+        internal static void Look(NativeLodDraw draw, ulong view, double distance, double unitsPerMetre) =>
+            NativeInstance.Check(LiberaNative.libera_lod_look(views.handle, &draw, view, distance, unitsPerMetre, (ulong)Time.frameCount, Time.unscaledTime, 1));
 
-        internal static bool Sees(Draw draw, ulong view, out Vector4 fade)
+        internal static bool Sees(NativeLodDraw draw, ulong view, out Vector4 fade)
         {
             var values = stackalloc double[4];
-            NativeInstance.Check(libera_lod_sees(views.handle, &draw, view, out var drawn, values));
+            NativeInstance.Check(LiberaNative.libera_lod_sees(views.handle, &draw, view, out var drawn, values));
             fade = new Vector4((float)values[0], (float)values[1], (float)values[2], (float)values[3]);
             return drawn != 0;
         }
 
-        internal static bool Seen(Draw draw)
+        internal static bool Seen(NativeLodDraw draw)
         {
-            NativeInstance.Check(libera_lod_seen(views.handle, &draw, (ulong)Time.frameCount, out var seen));
+            NativeInstance.Check(LiberaNative.libera_lod_seen(views.handle, &draw, (ulong)Time.frameCount, out var seen));
             return seen != 0;
         }
 
-        internal static void PreviewDistance(double metres) => NativeInstance.Check(libera_lod_preview_distance(views.handle, metres));
-        internal static void DecideAgain() => NativeInstance.Check(libera_lod_decide_again(views.handle));
-        internal static void EndFrame() => NativeInstance.Check(libera_lod_end_frame(views.handle, (ulong)Time.frameCount));
-        internal static void ForgetAll() => NativeInstance.Check(libera_lod_forget(views.handle, 0));
+        internal static void PreviewDistance(double metres) => NativeInstance.Check(LiberaNative.libera_lod_preview_distance(views.handle, metres));
+        internal static void DecideAgain() => NativeInstance.Check(LiberaNative.libera_lod_decide_again(views.handle));
+        internal static void EndFrame() => NativeInstance.Check(LiberaNative.libera_lod_end_frame(views.handle, (ulong)Time.frameCount));
+        internal static void ForgetAll() => NativeInstance.Check(LiberaNative.libera_lod_forget(views.handle, 0));
     }
 }

@@ -19,94 +19,8 @@ namespace LiberaFx.Unity
         internal uint draw;
     }
 
-    [StructLayout(LayoutKind.Sequential)]
-    internal struct LiberaFxRibbonCounts
-    {
-        public uint vertices, indices;
-    }
-
-    // LiberaAdapterScope: kind 0 the root, 1 a child instance.
-    [StructLayout(LayoutKind.Sequential)]
-    internal unsafe struct NativeAdapterScope
-    {
-        public uint kind, reserved;
-        public fixed byte container[16];
-        public ulong instance;
-    }
-
-    // LiberaRibbonCamera: the drawing camera in the ribbon's space (effect world).
-    [StructLayout(LayoutKind.Sequential)]
-    internal unsafe struct NativeRibbonCamera
-    {
-        public uint structSize, reserved;
-        public fixed float position[3];
-        public fixed float back[3];
-        public fixed double projection[4];
-    }
-
-    // LiberaRibbonHostCamera: the camera as Unity has it, and the ribbon's space in Unity's world.
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal unsafe struct NativeRibbonHostCamera
-    {
-        public uint structSize, present;
-        public fixed double axes[9];
-        public fixed double origin[3];
-        public fixed double position[3];
-        public fixed double forward[3];
-        public fixed double projection[4];
-    }
-
-    // LiberaRibbonStripInfo.
-    [StructLayout(LayoutKind.Sequential)]
-    internal struct NativeRibbonStripInfo
-    {
-        public uint structSize, vertices, indices, valueRows, valueRowTexels;
-    }
-
-    // LiberaRibbonStripTarget: where Core writes a finished strip.
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal unsafe struct NativeRibbonStripTarget
-    {
-        internal const uint NoPart = 0xffffffffu; // LIBERA_RIBBON_NO_PART
-        public uint structSize, vertexStride;
-        public void* vertices;
-        public uint position, normal, tangent, color, uv, firstValueRow;
-        public float* segments;
-        public float* valueRows;
-        public uint* indices;
-    }
-
     internal static unsafe class NativeRibbonAdapter
     {
-#if UNITY_IOS && !UNITY_EDITOR
-        private const string Library = "__Internal";
-#else
-        private const string Library = "liberafx_native";
-#endif
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_ribbon_adapter_create(IntPtr description, uint draw, out IntPtr adapter);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern void libera_ribbon_adapter_destroy(IntPtr adapter);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_ribbon_adapter_reset(IntPtr adapter);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_ribbon_adapter_update(IntPtr adapter, ulong host, ref NativeAdapterScope scope,
-            double time, ref NativeRibbonCamera camera);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_ribbon_adapter_camera(IntPtr adapter, ref NativeRibbonHostCamera camera,
-            ref NativeRibbonCamera result);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_ribbon_adapter_decide_strip(IntPtr adapter, byte off, byte camera, byte unseen,
-            out LiberaFxRibbonBuild build);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_ribbon_adapter_strip_info(IntPtr adapter, uint slot, ref NativeRibbonStripInfo info);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_ribbon_adapter_write_strip(IntPtr adapter, uint slot, ref NativeRibbonStripTarget target,
-            float* box);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_render_input_read(ulong host, ref NativeAdapterScope scope, byte[] source,
-            uint component, uint width, double* values);
-
         /// <summary>
         /// The value of a renderer's wired input, or its default (Core's rule for every renderer); the lanes behind its width are 0.
         /// </summary>
@@ -116,8 +30,11 @@ namespace LiberaFx.Unity
             var lanes = stackalloc double[4];
             for (var lane = 0; lane < 4; ++lane)
                 lanes[lane] = lane < input.width && input.defaults != null && lane < input.defaults.Length ? input.defaults[lane] : 0;
-            var result = libera_render_input_read(host.RuntimeHandle, ref scope, input.sourceNodeBytes, (uint)input.sourceComponent,
-                (uint)input.width, lanes);
+            NativeResult result;
+            fixed (NativeAdapterScope* place = &scope)
+            fixed (byte* source = input.sourceNodeBytes)
+                result = LiberaNative.libera_render_input_read(host.RuntimeHandle, place, source, (uint)input.sourceComponent,
+                    (uint)input.width, lanes);
             if (result != NativeResult.Ok) throw new InvalidOperationException("A material input's source value could not be read: " + result);
             return new Vector4((float)lanes[0], (float)lanes[1], (float)lanes[2], (float)lanes[3]);
         }
@@ -129,13 +46,6 @@ namespace LiberaFx.Unity
             if (container == null || container.Length != 16) throw new InvalidOperationException("The scope's container is invalid.");
             for (var index = 0; index < 16; index++) scope.container[index] = container[index];
             return scope;
-        }
-
-        static NativeRibbonAdapter()
-        {
-            if (sizeof(NativeAdapterScope) != 32 || sizeof(NativeRibbonCamera) != 64 ||
-                sizeof(NativeRibbonHostCamera) != 184 || sizeof(NativeRibbonStripInfo) != 20 || sizeof(NativeRibbonStripTarget) != 64)
-                throw new InvalidOperationException("The ribbon adapter structs are not the C layout.");
         }
     }
 
@@ -256,11 +166,11 @@ namespace LiberaFx.Unity
             Material createdMaterial = null;
             try
             {
-                var result = NativeRibbonAdapter.libera_ribbon_adapter_create(definition.description.scope.Handle, definition.description.draw, out adapter);
+                var result = LiberaNative.libera_ribbon_adapter_create(definition.description.scope.Handle, definition.description.draw, out adapter);
                 GC.KeepAlive(definition);
                 if (result != NativeResult.Ok || adapter == IntPtr.Zero)
                     throw new InvalidOperationException("Core could not create the Ribbon adapter: " + result);
-                NativeInstance.Check(NativeRibbonValues.libera_ribbon_adapter_set_surface_normals(adapter, 1)); // any material may read them
+                NativeInstance.Check(LiberaNative.libera_ribbon_adapter_set_surface_normals(adapter, 1)); // any material may read them
                 createdMesh = new Mesh { name = "Ribbon", indexFormat = IndexFormat.UInt32 };
                 createdMesh.MarkDynamic();
                 var activeMaterial = definition.material;
@@ -311,7 +221,7 @@ namespace LiberaFx.Unity
                     propertyState.SetFloat(LiberaFxRibbonValues.RepeatId, LiberaFxRibbonValues.Repeat(definition.description.uvMode));
                     if (look.ParticleRows != 0)
                     {
-                        NativeInstance.Check(NativeRibbonValues.libera_ribbon_adapter_set_particle_values(adapter, 1));
+                        NativeInstance.Check(LiberaNative.libera_ribbon_adapter_set_particle_values(adapter, 1));
                         values = new LiberaFxRibbonValueTable();
                     }
                 }
@@ -334,7 +244,7 @@ namespace LiberaFx.Unity
             {
                 DestroyOwned(createdMesh);
                 LiberaFxSharedMaterials.Release(createdMaterial);
-                if (adapter != IntPtr.Zero) NativeRibbonAdapter.libera_ribbon_adapter_destroy(adapter);
+                if (adapter != IntPtr.Zero) LiberaNative.libera_ribbon_adapter_destroy(adapter);
                 adapter = IntPtr.Zero;
                 throw;
             }
@@ -382,13 +292,13 @@ namespace LiberaFx.Unity
             }
             var camera = RibbonCamera(viewCamera, effectToWorld);
             if (!topologyConfigured) ConfigureTopology(host);
-            var updated = NativeRibbonAdapter.libera_ribbon_adapter_update(adapter, host.RuntimeHandle, ref scope, time, ref camera);
+            var updated = LiberaNative.libera_ribbon_adapter_update(adapter, host.RuntimeHandle, &scope, time, &camera);
             if (updated != NativeResult.Ok)
             {
                 throw new InvalidOperationException("Ribbon geometry failed: " + updated);
             }
             // #88: say once when a ComputeOnly topology runs on the CPU, and why.
-            NativeInstance.Check(NativeTopologyCompute.libera_ribbon_adapter_take_fallback(adapter, out var fallback));
+            NativeInstance.Check(LiberaNative.libera_ribbon_adapter_take_fallback(adapter, out var fallback));
             if (fallback != 0)
                 Debug.LogWarning("LIBERA FX Ribbon renderer: ComputeOnly topology runs on the CPU (" +
                     NativeTopologyCompute.FallbackName(fallback) + ").", parent);
@@ -438,7 +348,7 @@ namespace LiberaFx.Unity
             }
             for (var lane = 0; lane < 4; lane++) host.projection[lane] = projection[lane];
             var camera = new NativeRibbonCamera { structSize = (uint)sizeof(NativeRibbonCamera) };
-            var result = NativeRibbonAdapter.libera_ribbon_adapter_camera(adapter, ref host, ref camera);
+            var result = LiberaNative.libera_ribbon_adapter_camera(adapter, &host, ref camera);
             if (result != NativeResult.Ok)
                 throw new InvalidOperationException(result == NativeResult.InvalidArgument ? "Ribbon camera transform is singular."
                     : "Ribbon camera is invalid.");
@@ -468,7 +378,7 @@ namespace LiberaFx.Unity
         private int Fill(Mesh target, uint strip)
         {
             var info = new NativeRibbonStripInfo { structSize = (uint)sizeof(NativeRibbonStripInfo) };
-            NativeInstance.Check(NativeRibbonAdapter.libera_ribbon_adapter_strip_info(adapter, strip, ref info));
+            NativeInstance.Check(LiberaNative.libera_ribbon_adapter_strip_info(adapter, strip, ref info));
             var (vertexCount, indexCount) = ((int)info.vertices, (int)info.indices);
             if (vertexCount == 0 || indexCount == 0) return 0;
             if (vertices.Length < vertexCount) Array.Resize(ref vertices, Math.Max(vertexCount, vertices.Length * 2));
@@ -485,12 +395,12 @@ namespace LiberaFx.Unity
             {
                 var to = new NativeRibbonStripTarget
                 {
-                    structSize = (uint)sizeof(NativeRibbonStripTarget), vertexStride = (uint)sizeof(StripVertex), vertices = vertexData,
+                    structSize = (uint)sizeof(NativeRibbonStripTarget), vertexStride = (uint)sizeof(StripVertex), vertices = (IntPtr)vertexData,
                     position = 0, normal = 12, color = 24, uv = 40, tangent = NativeRibbonStripTarget.NoPart, // StripVertex
                     firstValueRow = (uint)firstRow, segments = valued ? (float*)segmentData : null,
                     valueRows = valued ? (float*)(rowData + firstRow * (int)info.valueRowTexels) : null, indices = indexData
                 };
-                NativeInstance.Check(NativeRibbonAdapter.libera_ribbon_adapter_write_strip(adapter, strip, ref to, box));
+                NativeInstance.Check(LiberaNative.libera_ribbon_adapter_write_strip(adapter, strip, &to, box));
             }
             shownVertices = vertexCount;
             var bounds = new Bounds();
@@ -510,12 +420,12 @@ namespace LiberaFx.Unity
         private void ConfigureTopology(NativeInstance.NativeSpawnableHostBase host)
         {
             topologyConfigured = true;
-            NativeInstance.Check(NativeTopologyCompute.libera_ribbon_adapter_wants_topology_compute(adapter, host.RuntimeHandle, out var wants));
+            NativeInstance.Check(LiberaNative.libera_ribbon_adapter_wants_topology_compute(adapter, host.RuntimeHandle, out var wants));
             if (wants == 0) return;
             topologyCompute = LiberaFxTopologyCompute.TryCreate();
             if (topologyCompute == null) return; // no compute shaders: the CPU, reported as NoCompute
             var executor = topologyCompute.Executor;
-            NativeInstance.Check(NativeTopologyCompute.libera_ribbon_adapter_set_topology_compute(adapter, ref executor));
+            NativeInstance.Check(LiberaNative.libera_ribbon_adapter_set_topology_compute(adapter, &executor));
         }
 
         /// <summary>#88: where the last update built this Ribbon renderer's topology.</summary>
@@ -524,7 +434,7 @@ namespace LiberaFx.Unity
             get
             {
                 var status = new LiberaFxTopologyStatus { structSize = (uint)sizeof(LiberaFxTopologyStatus) };
-                if (adapter != IntPtr.Zero) NativeTopologyCompute.libera_ribbon_adapter_topology_status(adapter, ref status);
+                if (adapter != IntPtr.Zero) LiberaNative.libera_ribbon_adapter_topology_status(adapter, ref *(NativeTopologyStatus*)&status);
                 return status;
             }
         }
@@ -552,7 +462,7 @@ namespace LiberaFx.Unity
                 return;
             }
             disposed = true;
-            if (adapter != IntPtr.Zero) NativeRibbonAdapter.libera_ribbon_adapter_destroy(adapter);
+            if (adapter != IntPtr.Zero) LiberaNative.libera_ribbon_adapter_destroy(adapter);
             adapter = IntPtr.Zero;
             topologyCompute?.Dispose();
             topologyCompute = null;
@@ -578,5 +488,15 @@ namespace LiberaFx.Unity
                 UnityEngine.Object.DestroyImmediate(value);
             }
         }
+    }
+}
+
+namespace LiberaFx
+{
+    using LiberaFx.Unity;
+
+    internal unsafe partial struct NativeRibbonStripTarget
+    {
+        internal const uint NoPart = 0xffffffffu; // LIBERA_RIBBON_NO_PART
     }
 }

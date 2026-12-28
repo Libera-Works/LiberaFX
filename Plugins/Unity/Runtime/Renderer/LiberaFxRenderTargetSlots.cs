@@ -139,7 +139,7 @@ namespace LiberaFx.Unity
         public static bool RegisterRenderTargetFormat(string slot, GraphicsFormat format, float resolutionScale = 1)
         {
             EnsureBindings();
-            var scale = NativeDescriptions.libera_render_target_slot_scale(resolutionScale);
+            var scale = LiberaNative.libera_render_target_slot_scale(resolutionScale);
             if (Find(slot) == null || format == GraphicsFormat.None || scale == 0 ||
                 !SystemInfo.IsFormatSupported(format, FormatUsage.Render))
                 return false;
@@ -235,10 +235,10 @@ namespace LiberaFx.Unity
             records[0].structSize = (uint)sizeof(NativeRenderTargetSlot);
             var message = stackalloc byte[1024];
             message[0] = 0;
-            int result;
+            NativeResult result;
             uint count;
             fixed (byte* bytes = block)
-                result = NativeDescriptions.libera_render_target_slots_view(bytes, (ulong)(block?.Length ?? 0), records, MaximumSlots, out count, message, 1024);
+                result = LiberaNative.libera_render_target_slots_view(bytes, (ulong)(block?.Length ?? 0), records, MaximumSlots, out count, message, 1024);
             if (result != 0) throw Refused(result, message);
             var slots = new LiberaFxRenderTargetSlotDefinition[count];
             for (var index = 0; index < slots.Length; ++index)
@@ -256,7 +256,7 @@ namespace LiberaFx.Unity
             return slots;
         }
 
-        static unsafe InvalidOperationException Refused(int result, byte* message)
+        static unsafe InvalidOperationException Refused(NativeResult result, byte* message)
         {
             var error = NativeDescriptions.Message(message);
             return new InvalidOperationException(error.Length > 0 ? error : "The render target slot list cannot be read (" + (NativeResult)result + ").");
@@ -271,11 +271,11 @@ namespace LiberaFx.Unity
             var block = new byte[NativeDescriptions.RenderTargetSlotBlockBytes];
             var message = stackalloc byte[1024];
             message[0] = 0;
-            int result;
+            NativeResult result;
             uint size;
             fixed (byte* source = text)
             fixed (byte* target = block)
-                result = NativeDescriptions.libera_render_target_slots_convert(source, (ulong)text.Length, target, (uint)block.Length, out size, message, 1024);
+                result = LiberaNative.libera_render_target_slots_convert(source, (ulong)text.Length, target, (uint)block.Length, out size, message, 1024);
             if (result != 0) throw Refused(result, message);
             Array.Resize(ref block, (int)size);
             return block;

@@ -72,14 +72,19 @@ namespace LiberaFx.Unity.Editor
         [Serializable] private sealed class Ids { public string position; }
         private static void Require(bool value, string error) { if (!value) throw new InvalidOperationException(error); }
 
+        private static unsafe NativeResult WithId(byte[] package, byte[] identity, byte[] stamped, out ulong size)
+        {
+            fixed (byte* bytes = package, id = identity, target = stamped)
+                return LiberaNative.libera_package_with_asset_id(bytes, (ulong)package.LongLength, id, target,
+                    stamped == null ? 0 : (ulong)stamped.LongLength, out size);
+        }
+
         private static byte[] Stamp(byte[] package)
         {
-            var result = LiberaFxAssetOverride.libera_package_with_asset_id(package, (ulong)package.LongLength, Identity, null, 0,
-                out var size);
+            var result = WithId(package, Identity, null, out var size);
             Require(result == NativeResult.InsufficientWork && size > (ulong)package.LongLength, "Stamp query: " + result);
             var stamped = new byte[size];
-            result = LiberaFxAssetOverride.libera_package_with_asset_id(package, (ulong)package.LongLength, Identity, stamped,
-                (ulong)stamped.LongLength, out size);
+            result = WithId(package, Identity, stamped, out size);
             Require(result == NativeResult.Ok && size == (ulong)stamped.LongLength, "Stamp asset identity: " + result);
             return stamped;
         }
@@ -96,7 +101,7 @@ namespace LiberaFx.Unity.Editor
             // The C# engine table matches LiberaLiveGameEngine: hasAsset appended after ready (8 + 9 pointers).
             Require(LiberaFxLiveGameSession.EngineHasAssetOffset == 8 + 9 * IntPtr.Size &&
                 LiberaFxLiveGameSession.EngineTableSize == 8 + 10 * IntPtr.Size, "LiberaLiveGameEngine layout mismatch.");
-            LiberaFxAssetOverride.libera_asset_override_revoke_all(out _);
+            LiberaNative.libera_asset_override_revoke_all(out _);
 
             var owner = new GameObject("Asset override verification");
             owner.SetActive(false);
@@ -225,7 +230,7 @@ namespace LiberaFx.Unity.Editor
             finally
             {
                 Application.logMessageReceived -= capture;
-                LiberaFxAssetOverride.libera_asset_override_revoke_all(out _);
+                LiberaNative.libera_asset_override_revoke_all(out _);
                 foreach (var effect in effects)
                 {
                     var component = effect ? effect.GetComponent<LiberaFxEffect>() : null;

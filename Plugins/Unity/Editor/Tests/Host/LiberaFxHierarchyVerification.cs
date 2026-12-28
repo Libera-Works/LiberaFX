@@ -86,7 +86,7 @@ namespace LiberaFx.Unity.Editor
                         out var count) == NativeResult.Ok && count == 3,
                         "Child CPU particles did not survive parent Life=1 and child Life=2.");
                     Require(component.InspectCpuParticle(childId, childInstance, systemId, 0,
-                        out var snapshot) == NativeResult.Ok && snapshot.Id != 0,
+                        out var snapshot) == NativeResult.Ok && snapshot.id != 0,
                         "Scoped CPU snapshot is unavailable.");
                     Debug.Log("Retained CPU position " + snapshot.PositionX + ", " + snapshot.PositionY +
                         ", " + snapshot.PositionZ + "; size " + snapshot.SizeX + ", " + snapshot.SizeY +

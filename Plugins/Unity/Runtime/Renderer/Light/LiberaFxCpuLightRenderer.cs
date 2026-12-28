@@ -56,9 +56,9 @@ namespace LiberaFx.Unity
                 output = card.Update(visible, LiberaFxFakeLights.Available, unitsPerMetre, host.RuntimeHandle, &scope, seen ? &view : null);
             }
             var count = (int)output.count;
-            engine.Show(output.lights, output.mode == LightMode.Engine ? count : 0);
+            engine.Show(output.lights, (LightMode)output.mode == LightMode.Engine ? count : 0);
             if (set == null) return;
-            set.count = output.mode == LightMode.Fake ? count : 0;
+            set.count = (LightMode)output.mode == LightMode.Fake ? count : 0;
             LiberaFxReusedArrays.Grow(ref set.lights, set.count);
             for (var index = 0; index < set.count; ++index) set.lights[index] = output.lights[index];
         }

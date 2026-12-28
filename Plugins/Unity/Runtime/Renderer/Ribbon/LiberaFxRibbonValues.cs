@@ -6,16 +6,7 @@ namespace LiberaFx.Unity
 {
     internal static unsafe class NativeRibbonValues
     {
-#if UNITY_IOS && !UNITY_EDITOR
-        private const string Library = "__Internal";
-#else
-        private const string Library = "liberafx_native";
-#endif
         internal const uint OwnStrip = 0xffffffffu; // LIBERA_RIBBON_OWN_STRIP
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_ribbon_adapter_set_particle_values(IntPtr adapter, byte enabled);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_ribbon_adapter_set_surface_normals(IntPtr adapter, byte enabled);
     }
 
     // #341 (docs/design/ribbon-materials.md): what LiberaProcedural.shader needs of a ribbon besides its strip

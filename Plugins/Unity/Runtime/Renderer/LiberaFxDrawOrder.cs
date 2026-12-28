@@ -198,20 +198,11 @@ namespace LiberaFx.Unity
             var half = stackalloc double[] { extent.x, extent.y, extent.z };
             var place = stackalloc double[] { camera.x, camera.y, camera.z };
             var kind = mode == LiberaFxBoundsMode.Camera ? NativeDescriptions.BoundsCamera : NativeDescriptions.BoundsFixed;
-            if (libera_draw_bounds_resolve(kind, padding, from, half, axes, world, place, 1, instance, null, box) != NativeResult.Ok) return measured;
+            if (LiberaNative.libera_draw_bounds_resolve(kind, padding, from, half, axes, world, place, 1, instance, null, box) != NativeResult.Ok) return measured;
             var result = new Bounds();
             result.SetMinMax(new Vector3((float)box[0], (float)box[1], (float)box[2]), new Vector3((float)box[3], (float)box[4], (float)box[5]));
             return result;
         }
-
-#if UNITY_IOS && !UNITY_EDITOR
-        private const string Library = "__Internal";
-#else
-        private const string Library = "liberafx_native";
-#endif
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        private static extern unsafe NativeResult libera_draw_bounds_resolve(uint mode, double padding, double* center, double* extent,
-            double* axes, double* owner, double* cameras, uint cameraCount, double* instance, double* measured, double* result);
 
         /// <summary>Whether this draw sorts from its anchor: a Framebuffer draw with a translucent material.</summary>
         internal bool Sorts(Material material) =>

@@ -18,39 +18,6 @@ namespace LiberaFx.Unity
             choice == LiberaFxTopologyBackendChoice.ComputeOnly ? LiberaFxTopologyBackend.ComputeOnly : DefaultBackend;
     }
 
-    // liberafx/Renderer.h (#88).
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal unsafe struct NativeTopologyComputeFrame
-    {
-        public uint structSize, version;
-        public fixed uint constants[32]; // LiberaTopologyComputeConstants, in the shader's order
-        public fixed float pointRows[12];
-        public IntPtr particles;
-        public uint particleCount, historyCount, metaCount, pointCount, segmentCount, counterCount, keepState, dispatchCount;
-        public IntPtr dispatches;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    internal struct NativeTopologyComputeDispatch
-    {
-        public uint kernel, rule, repeat, reserved;
-    }
-
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal struct NativeTopologyComputeReadback
-    {
-        public uint structSize, counterCount;
-        public IntPtr counters, points;
-        public ulong pointFloats;
-    }
-
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal struct NativeTopologyComputeExecutor
-    {
-        public uint structSize, reserved;
-        public IntPtr run, user;
-    }
-
     /// <summary>Where a Ribbon renderer's particle topology was built (libera_ribbon_adapter_topology_status).</summary>
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     public struct LiberaFxTopologyStatus
@@ -61,35 +28,7 @@ namespace LiberaFx.Unity
 
     internal static unsafe class NativeTopologyCompute
     {
-#if UNITY_IOS && !UNITY_EDITOR
-        private const string Library = "__Internal";
-#else
-        private const string Library = "liberafx_native";
-#endif
-        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-        internal delegate NativeResult Run(IntPtr user, NativeTopologyComputeFrame* frame, NativeTopologyComputeReadback* readback);
-
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_ribbon_adapter_set_topology_compute(IntPtr adapter, ref NativeTopologyComputeExecutor executor);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_ribbon_adapter_topology_status(IntPtr adapter, ref LiberaFxTopologyStatus status);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_ribbon_adapter_wants_topology_compute(IntPtr adapter, ulong host, out uint wants);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_ribbon_adapter_take_fallback(IntPtr adapter, out uint fallback);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_spawnable_host_topology_backend(ulong host, out uint backend);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern IntPtr libera_topology_fallback_name(uint fallback);
-
-        internal static string FallbackName(uint fallback) => Marshal.PtrToStringAnsi(libera_topology_fallback_name(fallback));
-
-        static NativeTopologyCompute()
-        {
-            if (sizeof(NativeTopologyComputeFrame) != 232 || sizeof(NativeTopologyComputeReadback) != 32 ||
-                sizeof(NativeTopologyComputeExecutor) != 24 || sizeof(LiberaFxTopologyStatus) != 32)
-                throw new InvalidOperationException("The topology compute structs are not the C layout.");
-        }
+        internal static string FallbackName(uint fallback) => Marshal.PtrToStringAnsi((IntPtr)LiberaNative.libera_topology_fallback_name(fallback));
     }
 
     /// <summary>
@@ -105,7 +44,7 @@ namespace LiberaFx.Unity
             "_SegmentCapacity", "_Planes", "_UvMode", "_Reset", "_Time", "_MaxAge", "_MinDistance", "_MaxSegment",
             "_TailWidth", "_TailAlpha", "_WidthScale" }, Shader.PropertyToID);
         static readonly int[] VectorIds = Array.ConvertAll(new[] { "_Uv", "_Tint", "_Center", "_Neighbors" }, Shader.PropertyToID);
-        static readonly NativeTopologyCompute.Run RunCallback = RunNative;
+        static readonly NativeTopologyComputeRun RunCallback = RunNative;
         static readonly IntPtr RunPointer = Marshal.GetFunctionPointerForDelegate(RunCallback);
 
         readonly ComputeShader shader;
@@ -138,13 +77,14 @@ namespace LiberaFx.Unity
             structSize = (uint)sizeof(NativeTopologyComputeExecutor), run = RunPointer, user = GCHandle.ToIntPtr(self)
         };
 
-        [AOT.MonoPInvokeCallback(typeof(NativeTopologyCompute.Run))]
-        static NativeResult RunNative(IntPtr user, NativeTopologyComputeFrame* frame, NativeTopologyComputeReadback* readback)
+        [AOT.MonoPInvokeCallback(typeof(NativeTopologyComputeRun))]
+        static NativeResult RunNative(IntPtr user, NativeTopologyComputeFrame* frame, ref NativeTopologyComputeReadback readback)
         {
             try
             {
                 var owner = user == IntPtr.Zero ? null : GCHandle.FromIntPtr(user).Target as LiberaFxTopologyCompute;
-                return owner == null || frame == null || readback == null ? NativeResult.InvalidArgument : owner.Execute(frame, readback);
+                if (owner == null || frame == null) return NativeResult.InvalidArgument;
+                fixed (NativeTopologyComputeReadback* place = &readback) return place == null ? NativeResult.InvalidArgument : owner.Execute(frame, place);
             }
             catch (Exception error)
             {
@@ -156,7 +96,7 @@ namespace LiberaFx.Unity
         NativeResult Execute(NativeTopologyComputeFrame* frame, NativeTopologyComputeReadback* readback)
         {
             if (frame->structSize < sizeof(NativeTopologyComputeFrame) || frame->version != 1 ||
-                frame->particleCount != frame->constants[0] || (frame->particleCount != 0 && frame->particles == IntPtr.Zero))
+                frame->particleCount != frame->constants.capacity || (frame->particleCount != 0 && frame->particles == null))
                 return NativeResult.InvalidArgument;
             var historyCount = (int)Math.Max(frame->historyCount, 1u);
             var metaCount = (int)Math.Max(frame->metaCount, 1u);
@@ -190,11 +130,12 @@ namespace LiberaFx.Unity
                 particles.SetData(particleWords, 0, 0, particleCount * LiberaGpuLayout.ParticleWords);
                 counters.SetData(new uint[counterCount]);
                 pointRows.SetData(rows);
-                for (var lane = 0; lane < 8; ++lane) shader.SetInt(ConstantIds[lane], (int)frame->constants[lane]);
-                for (var lane = 8; lane < 15; ++lane) shader.SetFloat(ConstantIds[lane], AsFloat(frame->constants[lane]));
+                var constants = (uint*)&frame->constants; // in the shader's order
+                for (var lane = 0; lane < 8; ++lane) shader.SetInt(ConstantIds[lane], (int)constants[lane]);
+                for (var lane = 8; lane < 15; ++lane) shader.SetFloat(ConstantIds[lane], AsFloat(constants[lane]));
                 for (var vector = 0; vector < 4; ++vector)
-                    shader.SetVector(VectorIds[vector], new Vector4(AsFloat(frame->constants[16 + vector * 4]), AsFloat(frame->constants[17 + vector * 4]),
-                        AsFloat(frame->constants[18 + vector * 4]), AsFloat(frame->constants[19 + vector * 4])));
+                    shader.SetVector(VectorIds[vector], new Vector4(AsFloat(constants[16 + vector * 4]), AsFloat(constants[17 + vector * 4]),
+                        AsFloat(constants[18 + vector * 4]), AsFloat(constants[19 + vector * 4])));
                 foreach (var kernel in kernels)
                 {
                     shader.SetBuffer(kernel, ParticlesId, particles);
@@ -206,7 +147,7 @@ namespace LiberaFx.Unity
                     shader.SetBuffer(kernel, PointRowsId, pointRows);
                     shader.SetBuffer(kernel, DrawnId, particles); // #277: the points show the same particles
                 }
-                var groups = (int)Math.Max(1u, (frame->constants[0] + 63u) / 64u);
+                var groups = (int)Math.Max(1u, (frame->constants.capacity + 63u) / 64u);
                 var dispatches = (NativeTopologyComputeDispatch*)frame->dispatches;
                 for (var index = 0u; index < frame->dispatchCount; ++index)
                 {
@@ -228,7 +169,7 @@ namespace LiberaFx.Unity
                 *readback = new NativeTopologyComputeReadback
                 {
                     structSize = (uint)sizeof(NativeTopologyComputeReadback), counterCount = 1,
-                    counters = pinnedCounters.AddrOfPinnedObject(), points = pinnedPoints.AddrOfPinnedObject(), pointFloats = (ulong)floats
+                    counters = (uint*)pinnedCounters.AddrOfPinnedObject(), points = (float*)pinnedPoints.AddrOfPinnedObject(), pointFloats = (ulong)floats
                 };
                 return NativeResult.Ok;
             }

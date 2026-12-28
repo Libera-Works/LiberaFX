@@ -21,7 +21,7 @@ namespace LiberaFx.Unity
             if (waitingForLibraries) return Stop();
             if (host == null) return NativeResult.Ok; // nothing to end
             if (debugging) return SubmitDebug(3, time: seconds);
-            var result = NativePlayer.libera_player_finish(player, seconds);
+            var result = LiberaNative.libera_player_finish(player, seconds);
             return result == NativeResult.Ok ? result : Report(result, "Finish failed: " + result + ".");
         }
 
@@ -147,7 +147,6 @@ namespace LiberaFx.Unity
             return result == NativeResult.Ok ? result : Report(result, "Owner matrix update failed: " + result + ".");
         }
 
-
         // #144 stage 5: the effect's origin O (world position) for the next start instead of the owner's position.
         // Call it before Play; it applies to effects that read Owner Matrix (others keep O at the world origin) and
         // stays until ClearEffectOrigin. Inside the effect positions are relative to O.
@@ -220,7 +219,6 @@ namespace LiberaFx.Unity
             }
             return NativeResult.Ok;
         }
-
 
         public NativeResult GetInstanceTarget(byte[] container, ulong instance, out ulong generation)
         {

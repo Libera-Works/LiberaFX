@@ -56,8 +56,8 @@ namespace LiberaFx.Unity
         {
             if (!Ensure()) return true;
             if (!labels.ContainsKey(key)) labels[key] = (kind, nodeId);
-            Native.libera_draw_visibility_set_enabled(tracker, enabled ? (byte)1 : (byte)0);
-            return Native.libera_draw_visibility_update(tracker, key, seenLastFrame ? (byte)1 : (byte)0, out var build) != NativeResult.Ok ||
+            LiberaNative.libera_draw_visibility_set_enabled(tracker, enabled ? (byte)1 : (byte)0);
+            return LiberaNative.libera_draw_visibility_update(tracker, key, seenLastFrame ? (byte)1 : (byte)0, out var build) != NativeResult.Ok ||
                 build != 0;
         }
 
@@ -66,7 +66,7 @@ namespace LiberaFx.Unity
         {
             if (!Ensure()) return;
             if (!labels.ContainsKey(key)) labels[key] = (kind, nodeId);
-            Native.libera_draw_visibility_mark_off(tracker, key);
+            LiberaNative.libera_draw_visibility_mark_off(tracker, key);
         }
 
         public IReadOnlyList<Entry> Inspect()
@@ -74,7 +74,7 @@ namespace LiberaFx.Unity
             var entries = new List<Entry>();
             if (tracker == 0) return entries;
             foreach (var pair in labels)
-                if (Native.libera_draw_visibility_counters(tracker, pair.Key, out var counters) == NativeResult.Ok)
+                if (LiberaNative.libera_draw_visibility_counters(tracker, pair.Key, out var counters) == NativeResult.Ok)
                     entries.Add(new Entry(pair.Value.kind, pair.Value.nodeId, (State)counters.state, counters.built, counters.skipped));
             return entries;
         }
@@ -84,7 +84,7 @@ namespace LiberaFx.Unity
         {
             built = skipped = 0;
             skipping = 0;
-            if (tracker == 0 || Native.libera_draw_visibility_totals(tracker, out var counters) != NativeResult.Ok) return;
+            if (tracker == 0 || LiberaNative.libera_draw_visibility_totals(tracker, out var counters) != NativeResult.Ok) return;
             built = counters.built;
             skipped = counters.skipped;
             skipping = counters.state;
@@ -108,7 +108,7 @@ namespace LiberaFx.Unity
             if (failed) return false;
             try
             {
-                failed = Native.libera_draw_visibility_create(out tracker) != NativeResult.Ok;
+                failed = LiberaNative.libera_draw_visibility_create(out tracker) != NativeResult.Ok;
             }
             catch (EntryPointNotFoundException)
             {
@@ -119,7 +119,7 @@ namespace LiberaFx.Unity
 
         public void Dispose()
         {
-            if (tracker != 0) Native.libera_draw_visibility_release(tracker);
+            if (tracker != 0) LiberaNative.libera_draw_visibility_release(tracker);
             tracker = 0;
             labels.Clear();
         }

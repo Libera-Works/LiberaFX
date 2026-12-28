@@ -68,7 +68,7 @@ namespace LiberaFx.Unity
                 lastPositions[entry] = position;
                 hasLast[entry] = true;
                 var scale = t.lossyScale;
-                var native = new ExternalFieldShape();
+                var native = new NativeExternalFieldShape();
                 // The third axis is the up axis (local Y) for every shape: capsules run along it and Push Around turns around it.
                 var axes = new[] { t.right, t.forward, t.up };
                 for (var k = 0; k < 3; ++k)

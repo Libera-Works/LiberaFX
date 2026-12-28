@@ -119,23 +119,13 @@ namespace LiberaFx.Unity.Editor
             Require(host.EffectToHostMatrix().GetColumn(0) == 2 * before.GetColumn(0), "The placement follows the basis.");
         }
 
-        [StructLayout(LayoutKind.Sequential)]
-        struct MathDeterminismReport
-        {
-            public ulong functions, operations, expectedFunctions, expectedOperations;
-            public uint contractionOff, matches;
-        }
-
-        [DllImport("liberafx_native", CallingConvention = CallingConvention.Cdecl)]
-        static extern NativeResult libera_math_determinism_check(out MathDeterminismReport report);
-
         public static void RunMathDeterminism()
         {
             var path = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "math-determinism-verification.txt");
             try
             {
-                Require(Marshal.SizeOf<MathDeterminismReport>() == 40, "The report is 40 bytes.");
-                Require(libera_math_determinism_check(out var report) == NativeResult.Ok, "libera_math_determinism_check failed.");
+                Require(Marshal.SizeOf<NativeMathDeterminismReport>() == 40, "The report is 40 bytes.");
+                Require(LiberaNative.libera_math_determinism_check(out var report) == NativeResult.Ok, "libera_math_determinism_check failed.");
                 var text = $"functions {report.functions:X16} (expected {report.expectedFunctions:X16}), operations " +
                     $"{report.operations:X16} (expected {report.expectedOperations:X16}), contraction off {report.contractionOff}";
                 Require(report.matches == 1 && report.contractionOff == 1, "The native library's math drifted: " + text);

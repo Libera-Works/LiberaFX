@@ -110,8 +110,8 @@
     },
     "generated-code": {
       "tier": "Docs",
-      "title": "The generated tables of the GPU record and of the VM and GPU instructions are up to date, and no code has a copy of its own; the limits header, the header of the post process modules, the blue noise, the vertex animation test data and the point file Shell.ply are as their scripts write them",
-      "readsFrom": ["Tools/Write-GpuLayout.py", "Tools/Write-VmOperations.py", "Tools/Write-VmFormulas.py", "Tools/Write-Rotations.py", "Tools/Write-LimitsHeader.py", "Tools/Write-PostProcessModules.py", "Tools/Write-BlueNoise.py", "Tools/Write-VertexAnimationData.py", "Tools/Write-ShellPointFile.py"],
+      "title": "The generated tables of the GPU record and of the VM and GPU instructions are up to date, and no code has a copy of its own; the limits header, the C# declarations of the C interface, the header of the post process modules, the blue noise, the vertex animation test data and the point file Shell.ply are as their scripts write them",
+      "readsFrom": ["Tools/Write-GpuLayout.py", "Tools/Write-VmOperations.py", "Tools/Write-VmFormulas.py", "Tools/Write-Rotations.py", "Tools/Write-LimitsHeader.py", "Tools/Write-CSharpDeclarations.py", "Tools/Write-PostProcessModules.py", "Tools/Write-BlueNoise.py", "Tools/Write-VertexAnimationData.py", "Tools/Write-ShellPointFile.py"],
       "sideBySide": true,
       "steps": [
         { "run": ["{python}", "Tools/Write-GpuLayout.py", "--check"] },
@@ -121,6 +121,8 @@
         { "run": ["{python}", "Tools/Write-Rotations.py", "--check"] },
         { "run": ["{python}", "Tools/Test-Rotations.py"] },
         { "run": ["{python}", "Tools/Write-LimitsHeader.py", "--check"] },
+        { "run": ["{python}", "Tools/Write-CSharpDeclarations.py", "--check"] },
+        { "run": ["{python}", "Tools/Test-CSharpDeclarations.py"] },
         { "run": ["{python}", "Tools/Write-PostProcessModules.py", "--check"] },
         { "run": ["{python}", "Tools/Write-BlueNoise.py", "--check"] },
         { "run": ["{python}", "Tools/Write-VertexAnimationData.py", "--check"] },
@@ -238,7 +240,7 @@
     },
     "unity-interop": {
       "tier": "L2",
-      "title": "The Unity package's C# interop against liberafx_native without Unity (#305): struct layouts, P/Invoke, package payloads, Game I/O, prepared pools",
+      "title": "The Unity package's C# interop against liberafx_native without Unity (#305): struct layouts, P/Invoke, package payloads, Game I/O, prepared pools; and the example of an own engine in C#",
       "requires": ["fixtures-regen"],
       "setup": ["native-library"],
       "steps": [
@@ -631,11 +633,6 @@
       "name": "Sample test programs (#305)",
       "globs": ["Samples/CrashRecoveryChecks/**", "Editor/Services/Crash/**", "Samples/Extensions.CodexResponses/**", "Samples/Extensions.CodexResponses.Tests/**"],
       "suites": ["sample-programs"]
-    },
-    {
-      "name": "Unity's written-in struct sizes, compared with the C structs by a native test",
-      "globs": ["Plugins/Unity/Editor/Preview/LiberaFxLivePreviewNative.cs", "Plugins/Unity/Runtime/Interop/LiberaFxNativeDescriptions.cs", "Plugins/Unity/Runtime/Interop/LiberaFxNativeFluid.cs", "Plugins/Unity/Runtime/Interop/LiberaFxNativeGpuWork.cs", "Plugins/Unity/Runtime/Interop/LiberaFxNativePlayer.cs", "Plugins/Unity/Runtime/Interop/LiberaFxNativePreview.cs", "Plugins/Unity/Runtime/Interop/LiberaFxNativeTypes.cs", "Plugins/Unity/Runtime/Procedural/LiberaFxProceduralNative.cs", "Plugins/Unity/Runtime/Procedural/LiberaFxVertexAnimation.cs", "Plugins/Unity/Runtime/Renderer/Decal/LiberaFxDecalProjectors.cs", "Plugins/Unity/Runtime/Renderer/Light/*.cs", "Plugins/Unity/Runtime/Renderer/Ribbon/LiberaFxRibbon.cs", "Plugins/Unity/Runtime/Renderer/Ribbon/LiberaFxTopologyCompute.cs", "Plugins/Unity/Runtime/Renderer/Sprite/LiberaFxParticleSpriteAnimation.cs", "Plugins/Unity/Runtime/Components/LiberaFxEffect.State.cs", "Plugins/Unity/Runtime/Components/LiberaFxEffect.Statistics.cs", "Plugins/Unity/Tests/InteropContractTests.cs", "Plugins/Unity/Editor/Tests/Host/LiberaFxLargeWorldVerification.cs"],
-      "suites": ["native-ctest"]
     },
     {
       "name": "Unity interop without Unity (#305)",

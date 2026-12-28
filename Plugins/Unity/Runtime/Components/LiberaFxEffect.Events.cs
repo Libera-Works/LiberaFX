@@ -18,7 +18,7 @@ namespace LiberaFx.Unity
             }
             // Nobody listens: only a script action of the effect itself that is not bound has something to say.
             if (told.kind == NativePlayer.Signal && SignalReceived == null && (signalBindings == null || signalBindings.Count == 0) &&
-                (told.gameIo.InstanceId != 0 || sender.GetEventPort(told.gameIo, out var port) == NativeResult.Ok && !IsScriptAction(port.Text))) return;
+                (told.gameIo.instanceId != 0 || sender.GetEventPort(told.gameIo, out var port) == NativeResult.Ok && !IsScriptAction(port.Text))) return;
             var result = sender.MakeEvent(told.gameIo, out var item);
             if (result != NativeResult.Ok)
             {
@@ -76,7 +76,7 @@ namespace LiberaFx.Unity
             {
                 if (slot < instanceScopes.Count) ReleaseScope(slot);
                 if (change.began == 0) return;
-                var scope = MakeScope(current, NativeInstance.NativeSpawnableHostBase.MakeEvent(change.lifecycle), late);
+                var scope = MakeScope(current, NativeInstance.NativeSpawnableHostBase.MakeEvent(change.@event), late);
                 if (scope == null) return;
                 if (host != current)
                 {
@@ -177,7 +177,7 @@ namespace LiberaFx.Unity
             KeepPreviewReport(candidate, result);
             LeaveDebugger();
             fixed (byte* text = LiberaFxPackageNames.Text(message, default, System.Text.Encoding.UTF8))
-                NativePlayer.libera_player_fail(player, result, text);
+                LiberaNative.libera_player_fail(player, result, text);
             waitingForLibraries = false;
             DropPlayback();
             if (candidate != null && !candidate.IsLent) candidate.Dispose();

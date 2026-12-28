@@ -98,7 +98,7 @@ namespace LiberaFx.Unity
             if (ReferenceEquals(planBytes[place], bytes)) return;
             var plan = IntPtr.Zero;
             fixed (byte* data = bytes)
-                if (NativeDescriptions.libera_effect_plan_hold(data, (ulong)(bytes?.LongLength ?? 0), out plan) != NativeDescriptions.Ok) plan = IntPtr.Zero;
+                if (LiberaNative.libera_effect_plan_hold(data, (ulong)(bytes?.LongLength ?? 0), out plan) != NativeDescriptions.Ok) plan = IntPtr.Zero;
             ReleasePlan(place); // after the new one: the same bytes keep their plan
             plans[place] = plan;
             planBytes[place] = bytes;
@@ -111,13 +111,13 @@ namespace LiberaFx.Unity
             if (planRead[place] || plans[place] == IntPtr.Zero) return;
             planRead[place] = true;
             // As LiberaFxUnityBindingLookup.Prepare asks.
-            NativeDescriptions.libera_effect_plan_read_ahead(plans[place], 0, 1);
+            LiberaNative.libera_effect_plan_read_ahead(plans[place], 0, 1);
         }
 
         private void ReleasePlan(int place)
         {
             planRead[place] = false;
-            if (plans[place] != IntPtr.Zero) NativeDescriptions.libera_effect_plan_release(plans[place]);
+            if (plans[place] != IntPtr.Zero) LiberaNative.libera_effect_plan_release(plans[place]);
             plans[place] = IntPtr.Zero;
             planBytes[place] = null;
         }

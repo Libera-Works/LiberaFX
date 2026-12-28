@@ -137,7 +137,7 @@ namespace LiberaFx.Unity
                 catch { Dispose(); throw; }
                 return;
             }
-            LiberaProceduralNative.Check(LiberaProceduralNative.libera_procedural_adapter_create(description.Handle, definition.index,
+            LiberaProceduralNative.Check(LiberaNative.libera_procedural_adapter_create(description.Handle, definition.index,
                 out adapter), "creation");
             // The pixels of a texture are the author's choice and not in the budget, as in Core (LbDrawDescription.h).
             var budgetBytes = (long)definition.retainedBytes -
@@ -148,7 +148,7 @@ namespace LiberaFx.Unity
             {
                 if (model)
                 {
-                    LiberaProceduralNative.Check(LiberaProceduralNative.libera_procedural_adapter_model(adapter, out var view), "model");
+                    LiberaProceduralNative.Check(LiberaNative.libera_procedural_adapter_model(adapter, out var view), "model");
                     mesh = new Mesh { name = "Libera FX Procedural Model" };
                     if (definition.identity == null) mesh.MarkDynamic();
                     if (view.vertexCount != 0) Upload(view);
@@ -185,18 +185,18 @@ namespace LiberaFx.Unity
         // The pixel program with the values of the last update. What its steps are never changes: first reads that too.
         private void ReadProgram(bool first)
         {
-            LiberaProceduralNative.Check(LiberaProceduralNative.libera_procedural_adapter_pixel(adapter, out var program,
+            LiberaProceduralNative.Check(LiberaNative.libera_procedural_adapter_pixel(adapter, out var program,
                 out var source, out var count), "pixel");
             if (rows == null || rows.Length != count) rows = new Vector4[count];
-            for (var i = 0; i < count; ++i) rows[i] = source[i];
+            for (var i = 0; i < count; ++i) rows[i] = ((Vector4*)source)[i];
             if (!first) return;
             stepCount = (int)program->stepCount;
             resultInput = program->output;
-            bandLines = (int)LiberaProceduralNative.libera_procedural_pixel_bake_lines(program, source, count);
-            ParticleRows = LiberaProceduralNative.libera_procedural_pixel_particle_rows(program, source, count);
-            ReadsLodFade = LiberaProceduralNative.libera_procedural_pixel_has_operation(program, source, count,
+            bandLines = (int)LiberaNative.libera_procedural_pixel_bake_lines(program, source, count);
+            ParticleRows = LiberaNative.libera_procedural_pixel_particle_rows(program, source, count);
+            ReadsLodFade = LiberaNative.libera_procedural_pixel_has_operation(program, source, count,
                 LiberaProceduralNative.OperationParticle, LiberaProceduralNative.ParticleLodFade) != 0;
-            readsDepthFade = LiberaProceduralNative.libera_procedural_pixel_has_operation(program, source, count,
+            readsDepthFade = LiberaNative.libera_procedural_pixel_has_operation(program, source, count,
                 LiberaProceduralNative.OperationDepthFade, LiberaProceduralNative.AnyVariant) != 0;
         }
         /// <summary>#488: the live pictures of the scope's fluids, as an Engine Material gets them. A fluid that the memory limit dropped
@@ -235,13 +235,13 @@ namespace LiberaFx.Unity
                 if (container == null || container.Length != 16) throw new InvalidOperationException("Procedural scope needs its container.");
                 for (var i = 0; i < 16; ++i) scope.container[i] = container[i];
             }
-            LiberaProceduralNative.Check(LiberaProceduralNative.libera_procedural_adapter_update(adapter, host != null ? host.RuntimeHandle : 0,
-                ref scope, time, out var dirty), "evaluation");
+            LiberaProceduralNative.Check(LiberaNative.libera_procedural_adapter_update(adapter, host != null ? host.RuntimeHandle : 0,
+                &scope, time, out var dirty), "evaluation");
             if (model)
             {
                 if (dirty != 0)
                 {
-                    LiberaProceduralNative.Check(LiberaProceduralNative.libera_procedural_adapter_model(adapter, out var view), "model");
+                    LiberaProceduralNative.Check(LiberaNative.libera_procedural_adapter_model(adapter, out var view), "model");
                     if (view.vertexCount != 0) Upload(view);
                 }
                 if (Empty) LogMessage();
@@ -342,15 +342,15 @@ namespace LiberaFx.Unity
         // Why an empty model is not drawn; Core gives each text once.
         private void LogMessage()
         {
-            var query = LiberaProceduralNative.libera_procedural_adapter_message(adapter, null, 0, out var count);
+            var query = LiberaNative.libera_procedural_adapter_message(adapter, null, 0, out var count);
             if (query != NativeDescriptions.InsufficientWork) LiberaProceduralNative.Check(query, "message");
             if (count == 0) return;
             var text = new byte[count];
             fixed (byte* destination = text)
-                LiberaProceduralNative.Check(LiberaProceduralNative.libera_procedural_adapter_message(adapter, destination, count, out _), "message");
+                LiberaProceduralNative.Check(LiberaNative.libera_procedural_adapter_message(adapter, destination, count, out _), "message");
             Debug.LogWarning("LIBERA FX: " + System.Text.Encoding.UTF8.GetString(text));
         }
-        private void Size(LiberaProceduralView view)
+        private void Size(NativeProceduralModelView view)
         {
             uploadVertices = new UploadVertex[view.vertexCount];
             indices = new uint[view.indexCount];
@@ -363,7 +363,7 @@ namespace LiberaFx.Unity
                 new VertexAttributeDescriptor(VertexAttribute.TexCoord1, VertexAttributeFormat.Float32, 2));
             mesh.SetIndexBufferParams(indices.Length, IndexFormat.UInt32);
         }
-        private void Upload(LiberaProceduralView view)
+        private void Upload(NativeProceduralModelView view)
         {
             if (Empty) Size(view);
             if (view.vertexCount != uploadVertices.Length || view.indexCount != indices.Length)
@@ -373,13 +373,14 @@ namespace LiberaFx.Unity
             uint wrote;
             fixed (UploadVertex* vertexData = uploadVertices)
             fixed (uint* indexData = indices)
+            fixed (CoordinateBasis* basis = &hostBasis)
             {
                 var to = new NativeProceduralModelTarget
                 {
-                    structSize = (uint)sizeof(NativeProceduralModelTarget), vertexStride = (uint)sizeof(UploadVertex), vertices = vertexData,
+                    structSize = (uint)sizeof(NativeProceduralModelTarget), vertexStride = (uint)sizeof(UploadVertex), vertices = (IntPtr)vertexData,
                     indices = indexData, position = 0, normal = 12, tangent = 24, color = 40, uv = 56, uv2 = 64, frontAlongNormal = 1 // UploadVertex
                 };
-                LiberaProceduralNative.Check(LiberaProceduralNative.libera_procedural_model_write(ref view, ref hostBasis, ref to, ref written,
+                LiberaProceduralNative.Check(LiberaNative.libera_procedural_model_write(&view, (NativeCoordinateBasis*)basis, &to, ref written,
                     out wrote, box), "model vertices");
             }
             if ((wrote & NativeProceduralModelTarget.WroteVertices) != 0)
@@ -403,7 +404,7 @@ namespace LiberaFx.Unity
             if (disposed || --leases > 0) return;
             disposed = true;
             if (reservedBytes != 0) { statistics?.ReleaseProcedural(reservedBytes); reservedBytes = 0; }
-            if (adapter != IntPtr.Zero) { LiberaProceduralNative.libera_procedural_adapter_destroy(adapter); adapter = IntPtr.Zero; }
+            if (adapter != IntPtr.Zero) { LiberaNative.libera_procedural_adapter_destroy(adapter); adapter = IntPtr.Zero; }
             rowBuffer?.Dispose(); rowBuffer = null;
             Movement?.Dispose();
             if (!definition.file && texture is RenderTexture output && output) { output.Release(); Destroy(output); }

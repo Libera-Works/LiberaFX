@@ -99,7 +99,7 @@ namespace LiberaFx.Unity
         unsafe LiberaGpuProgram(NativeGpuPayload payload, uint index, uint rendererIndex, string effect)
         {
             var info = new NativeGpuProgramInfo { structSize = (uint)sizeof(NativeGpuProgramInfo) };
-            NativeDescriptions.Require(NativeDescriptions.libera_gpu_payload_program(payload.Handle, index, ref info),
+            NativeDescriptions.Require(LiberaNative.libera_gpu_payload_program(payload.Handle, index, ref info),
                 "libera_gpu_payload_program");
             var metadata = new LiberaGpuMetadata
             {
@@ -116,7 +116,7 @@ namespace LiberaFx.Unity
             for (var slot = 0u; slot < info.resourceCount; ++slot)
             {
                 var resource = new NativeGpuResourceInfo { structSize = (uint)sizeof(NativeGpuResourceInfo) };
-                NativeDescriptions.Require(NativeDescriptions.libera_gpu_payload_resource(payload.Handle, index, slot, ref resource),
+                NativeDescriptions.Require(LiberaNative.libera_gpu_payload_resource(payload.Handle, index, slot, ref resource),
                     "libera_gpu_payload_resource");
                 metadata.resources[slot] = new LiberaGpuResourceMetadata
                 {
@@ -130,7 +130,7 @@ namespace LiberaFx.Unity
             for (uint constraint = 0; constraint < info.constraintCount; ++constraint)
             {
                 var c = new NativeGpuConstraints { structSize = (uint)sizeof(NativeGpuConstraints) };
-                NativeDescriptions.Require(NativeDescriptions.libera_gpu_payload_constraints(payload.Handle, index, constraint, ref c),
+                NativeDescriptions.Require(LiberaNative.libera_gpu_payload_constraints(payload.Handle, index, constraint, ref c),
                     "libera_gpu_payload_constraints");
                 var shapes = new Vector4[c.shapeCount * 2];
                 for (var lane = 0; lane < shapes.Length * 4; ++lane) shapes[lane / 4][lane % 4] = c.shapes[lane];
@@ -151,14 +151,14 @@ namespace LiberaFx.Unity
             for (var stage = 0u; stage < 2u; ++stage)
             {
                 var kernel = new NativeGpuKernelInfo { structSize = (uint)sizeof(NativeGpuKernelInfo) };
-                NativeDescriptions.Require(NativeDescriptions.libera_gpu_payload_kernel(payload.Handle, index, stage, ref kernel),
+                NativeDescriptions.Require(LiberaNative.libera_gpu_payload_kernel(payload.Handle, index, stage, ref kernel),
                     "libera_gpu_payload_kernel");
                 registerCounts[stage] = (int)kernel.registers;
                 kernelWords[stage] = Words(payload.Values<byte>(NativeDescriptions.ValuesKernelPacket, index, stage));
             }
             if (rendererIndex >= info.rendererCount) return;
             var renderer = new NativeGpuRendererInfo { structSize = (uint)sizeof(NativeGpuRendererInfo) };
-            NativeDescriptions.Require(NativeDescriptions.libera_gpu_payload_renderer(payload.Handle, index, rendererIndex, ref renderer),
+            NativeDescriptions.Require(LiberaNative.libera_gpu_payload_renderer(payload.Handle, index, rendererIndex, ref renderer),
                 "libera_gpu_payload_renderer");
             if (renderer.kind > NativeDescriptions.RendererLight) // #302: never drawn as another kind
                 throw new NotSupportedException("Unknown GPU renderer kind " + renderer.kind + ".");

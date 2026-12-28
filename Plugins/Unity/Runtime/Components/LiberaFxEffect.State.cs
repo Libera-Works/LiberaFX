@@ -56,7 +56,7 @@ namespace LiberaFx.Unity
             get
             {
                 var state = new NativePlayerState { structSize = 64 };
-                return player != 0 && NativePlayer.libera_player_state(player, ref state) == NativeResult.Ok ? state : default;
+                return player != 0 && LiberaNative.libera_player_state(player, ref state) == NativeResult.Ok ? state : default;
             }
         }
 
@@ -102,7 +102,7 @@ namespace LiberaFx.Unity
         {
             var result = HavePlayer();
             var needsHost = 0u;
-            if (result == NativeResult.Ok) result = NativePlayer.libera_player_play(player, out needsHost);
+            if (result == NativeResult.Ok) result = LiberaNative.libera_player_play(player, out needsHost);
             if (result != NativeResult.Ok) return result;
             pauseAfterDebug = null;
             if (needsHost == 0)
@@ -158,7 +158,7 @@ namespace LiberaFx.Unity
             if (inGame) kinds |= 1u << (int)NativePlayer.Finished;
             if (PropertyChanged != null) kinds |= 1u << (int)NativePlayer.Property;
             if (HostEventReceived != null) kinds |= 1u << (int)NativePlayer.Instance;
-            if (kinds != heard && NativePlayer.libera_player_set_heard(player, kinds) == NativeResult.Ok) heard = kinds;
+            if (kinds != heard && LiberaNative.libera_player_set_heard(player, kinds) == NativeResult.Ok) heard = kinds;
         }
 
         // #416 (docs/design/game-seed.md §4): the order of the Play calls decides who gets which seed, not how long each one loads.
@@ -195,7 +195,7 @@ namespace LiberaFx.Unity
         {
             if (player == 0) return NativeResult.Ok;
             // The worker of the debugger has the host: UpdateDebugger does it when the job is back.
-            if (!debugPending) return NativePlayer.libera_player_set_paused(player, on ? 1u : 0u);
+            if (!debugPending) return LiberaNative.libera_player_set_paused(player, on ? 1u : 0u);
             pauseAfterDebug = on;
             pausedInDebug |= on;
             return NativeResult.Ok;
@@ -219,7 +219,7 @@ namespace LiberaFx.Unity
             failedWhenOff = false;
             if (player == 0) return NativeResult.Ok;
             KeepPreviewReport(host, NativeResult.Ok);
-            var result = NativePlayer.libera_player_stop(player, null);
+            var result = LiberaNative.libera_player_stop(player, null);
             DropPlayback();
             return result;
         }
@@ -235,7 +235,7 @@ namespace LiberaFx.Unity
             if (debugPending) return NativeResult.Busy;
             NativeResult result;
             fixed (byte* text = LiberaFxPackageNames.Text(signal.Text, stackalloc byte[LiberaFxPackageNames.TextRoom], System.Text.Encoding.UTF8))
-                result = NativePlayer.libera_player_stop(player, text);
+                result = LiberaNative.libera_player_stop(player, text);
             if (result != NativeResult.Ok) return Report(result, "Stop with the Signal '" + signal + "' failed: " + result + ".");
             if (PlayState.host == 0)
             {

@@ -51,11 +51,15 @@ namespace LiberaFx.Unity
         public override bool Equals(object other) => other is CoordinateBasis basis && Equals(basis);
         public override int GetHashCode() => ((axisX * 31 + axisY) * 31 + axisZ) * 31 + unitsPerMetre.GetHashCode();
 
-        public double[] Convert(SpatialValueKind kind, bool toHost, double[] values)
+        public unsafe double[] Convert(SpatialValueKind kind, bool toHost, double[] values)
         {
             if (values == null) throw new ArgumentNullException(nameof(values));
             var destination = new double[values.Length];
-            var result = Native.libera_coordinate_convert(ref this, (uint)kind, toHost ? 1u : 0u, values, (uint)values.Length, destination);
+            NativeResult result;
+            fixed (CoordinateBasis* basis = &this)
+            fixed (double* source = values, target = destination)
+                result = LiberaNative.libera_coordinate_convert((NativeCoordinateBasis*)basis, (uint)kind, toHost ? 1u : 0u, source,
+                    (uint)values.Length, target);
             if (result != NativeResult.Ok) throw new ArgumentException("Invalid coordinate conversion: " + result);
             return destination;
         }

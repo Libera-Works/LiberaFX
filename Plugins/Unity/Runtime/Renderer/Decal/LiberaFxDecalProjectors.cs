@@ -6,46 +6,6 @@ using UnityEngine;
 
 namespace LiberaFx.Unity
 {
-    // #574 LiberaDecalRows and LiberaDecalBox (liberafx/renderer/Decal.h).
-    [StructLayout(LayoutKind.Sequential)]
-    internal unsafe struct NativeDecalRows
-    {
-        public uint structSize, count, stride;
-        public fixed int slots[6];
-        public uint reserved;
-        public double* rows64;
-        public float* rows32;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    internal unsafe struct NativeDecalBox
-    {
-        public fixed double box[12];
-        public fixed float color[4];
-        public uint row, reserved;
-    }
-
-    internal static unsafe class NativeDecal
-    {
-#if UNITY_IOS && !UNITY_EDITOR
-        private const string Library = "__Internal";
-#else
-        private const string Library = "liberafx_native";
-#endif
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_decal_boxes(ref NativeDecalRows rows, NativeDecalBox* boxes, out uint count);
-
-        static NativeDecal()
-        {
-            Check<NativeDecalRows>(56); Check<NativeDecalBox>(120);
-        }
-
-        private static void Check<T>(int size) where T : unmanaged
-        {
-            if (sizeof(T) != size) throw new InvalidOperationException(typeof(T).Name + " is not the C layout (" + sizeof(T) + " bytes).");
-        }
-    }
-
     // #171 / #175 the engine decals of one Decal Renderer, CPU or GPU (docs/site/decal-renderer.md): one URP
     // DecalProjector per decal box. The Libera box projects along its -Y; a DecalProjector projects along its local +Z
     // over size (width, height, depth) around its pivot, so its forward is the box's -Y, its up the box's Z, size is
@@ -227,7 +187,7 @@ namespace LiberaFx.Unity
             for (var slot = 0; slot < 6; ++slot) input.slots[slot] = slots[slot];
             uint made;
             NativeResult result;
-            fixed (NativeDecalBox* to = boxes) result = NativeDecal.libera_decal_boxes(ref input, to, out made);
+            fixed (NativeDecalBox* to = boxes) result = LiberaNative.libera_decal_boxes(&input, to, out made);
             if (result != NativeResult.Ok) throw new InvalidOperationException("Could not make the decal boxes of " + nodeId + ": " + result);
             for (var index = 0; index < made; ++index)
                 fixed (NativeDecalBox* box = &boxes[index])

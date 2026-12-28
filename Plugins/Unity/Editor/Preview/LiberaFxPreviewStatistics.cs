@@ -41,34 +41,40 @@ namespace LiberaFx.Unity
         }
 
         /// <summary>For the library, which reads it until the next call: memory keeps it that long.</summary>
-        internal unsafe void Write(LiberaFxNativeMemory memory, LiberaFxLivePreviewNative.Statistics* target)
+        internal unsafe void Write(LiberaFxNativeMemory memory, NativeLivePreviewStatistics* target)
         {
             memory.Dispose(); // of the last call
             target->playing = Playing ? 1u : 0u;
             target->signalValuesPerFrame = SignalValuesPerFrame;
             target->counterCount = (uint)Counters.Count;
-            target->counters = memory.Array<LiberaFxLivePreviewNative.Counter>(Counters.Count);
+            target->counters = memory.Array<NativeLivePreviewCounter>(Counters.Count);
             var index = 0;
             foreach (var counter in Counters)
-                target->counters[index++] = new LiberaFxLivePreviewNative.Counter { id = memory.Text(counter.Key), value = counter.Value };
+                target->counters[index++] = new NativeLivePreviewCounter { id = memory.Text(counter.Key), value = counter.Value };
             target->groupCount = (uint)Groups.Count;
-            target->groups = memory.Array<LiberaFxLivePreviewNative.Group>(Groups.Count);
+            target->groups = memory.Array<NativeLivePreviewGroup>(Groups.Count);
             for (index = 0; index < Groups.Count; ++index)
-                target->groups[index] = new LiberaFxLivePreviewNative.Group
+                target->groups[index] = new NativeLivePreviewGroup
                 {
                     id = memory.Text(Groups[index].Id), name = memory.Text(Groups[index].Name), rejected = Groups[index].Rejected,
                     limit = Groups[index].Limit, memory = Groups[index].Memory ? 1u : 0u
                 };
             target->boxCount = (uint)Boxes.Count;
-            target->boxes = memory.Array<LiberaFxLivePreviewNative.Box>(Boxes.Count);
+            target->boxes = memory.Array<NativeLivePreviewBox>(Boxes.Count);
             for (index = 0; index < Boxes.Count; ++index)
             {
                 var box = target->boxes + index;
-                *box = new LiberaFxLivePreviewNative.Box
+                *box = new NativeLivePreviewBox
                 {
                     node = memory.Text(Boxes[index].node), renderer = memory.Text(Boxes[index].renderer), camera = Boxes[index].camera ? 1u : 0u
                 };
-                for (var lane = 0; lane < 12; ++lane) box->corners[lane] = Boxes[index].corners[lane];
+                for (var lane = 0; lane < 3; ++lane)
+                {
+                    box->minimum[lane] = Boxes[index].corners[lane];
+                    box->maximum[lane] = Boxes[index].corners[lane + 3];
+                    box->nearMinimum[lane] = Boxes[index].corners[lane + 6];
+                    box->nearMaximum[lane] = Boxes[index].corners[lane + 9];
+                }
             }
             target->reportCount = (uint)Reports.Count;
             target->reports = memory.Texts(Reports);

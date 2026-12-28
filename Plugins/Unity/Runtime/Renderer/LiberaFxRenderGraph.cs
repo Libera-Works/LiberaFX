@@ -20,19 +20,19 @@ namespace LiberaFx.Unity
         {
             if (binary == null || binary.Length == 0) throw new ArgumentException("A Render Graph binary is required.");
             NativeResult result;
-            fixed (byte* bytes = binary) result = Native.libera_render_graph_create(bytes, (ulong)binary.Length, out handle);
+            fixed (byte* bytes = binary) result = LiberaNative.libera_render_graph_create(bytes, (ulong)binary.Length, out handle);
             if (result != NativeResult.Ok) throw new InvalidOperationException("Invalid Render Graph binary: " + result);
             try
             {
-                Check(Native.libera_render_graph_info(handle, out var stride, out var count, out var custom), "info");
+                Check(LiberaNative.libera_render_graph_info(handle, out var stride, out var count, out var custom), "info");
                 Stride = (int)stride;
                 CustomSlotCount = (int)custom;
-                Check(Native.libera_render_graph_reads_time(handle, out var readsTime), "time");
+                Check(LiberaNative.libera_render_graph_reads_time(handle, out var readsTime), "time");
                 ReadsTime = readsTime != 0;
                 outputs = new (string, int, int)[count];
                 for (var index = 0u; index < count; ++index)
                 {
-                    Check(Native.libera_render_graph_output(handle, index, out var output), "output");
+                    Check(LiberaNative.libera_render_graph_output(handle, index, out var output), "output");
                     var length = 0;
                     while (length < 64 && output.id[length] != 0) ++length;
                     var name = new byte[length];
@@ -82,7 +82,7 @@ namespace LiberaFx.Unity
         readonly double[] projection = new double[4];
         public void SetContext(Matrix4x4 drawMatrix, double drawScale) => Check(Apply(drawMatrix, drawScale), "context");
         // #109: the host quality Scalability / Quality Tier nodes read (a tier that is not Known reads High).
-        public void SetQuality(HostQualitySnapshot quality) => Check(Native.libera_render_graph_set_quality(Handle,
+        public void SetQuality(HostQualitySnapshot quality) => Check(LiberaNative.libera_render_graph_set_quality(Handle,
             (byte)quality.Availability, (byte)quality.Tier, (byte)quality.Source, quality.FrameSerial), "quality");
         // A Time node is in the graph (#368); no other graph asks for the scope's time.
         internal bool ReadsTime { get; }
@@ -92,11 +92,11 @@ namespace LiberaFx.Unity
         // The quality, (#290) the Finish State of the effect and (#368) the time of the scope this graph draws.
         internal void SetHost(NativeInstance.NativeSpawnableHostBase host, byte[] containerId, ulong instanceId)
         {
-            if (ReadsTime) Check(Native.libera_render_graph_set_time(Handle, host.ScopeAge(containerId, instanceId)), "time");
+            if (ReadsTime) Check(LiberaNative.libera_render_graph_set_time(Handle, host.ScopeAge(containerId, instanceId)), "time");
             SetQuality(host.HostQuality);
             var finish = host.FinishState;
             var values = stackalloc double[] { finish.Finishing ? 1 : 0, finish.Time, finish.Progress };
-            Check(Native.libera_render_graph_set_finish_state(Handle, values), "finish state");
+            Check(LiberaNative.libera_render_graph_set_finish_state(Handle, values), "finish state");
         }
 
         NativeResult Apply(Matrix4x4 matrix, double? scale, double* lens = null)
@@ -106,8 +106,8 @@ namespace LiberaFx.Unity
                 for (var column = 0; column < 4; ++column) values[row * 4 + column] = matrix[row, column];
             if (!scale.HasValue)
                 for (var index = 0; index < 16; ++index) view[index] = values[index];
-            return scale.HasValue ? Native.libera_render_graph_set_context(Handle, values, scale.Value)
-                : Native.libera_render_graph_set_view(Handle, values, lens);
+            return scale.HasValue ? LiberaNative.libera_render_graph_set_context(Handle, values, scale.Value)
+                : LiberaNative.libera_render_graph_set_view(Handle, values, lens);
         }
         readonly double[] view = new double[16];
         float[] sortKeys = Array.Empty<float>();
@@ -125,7 +125,7 @@ namespace LiberaFx.Unity
                 return;
             }
             LiberaFxReusedArrays.Grow(ref sortKeys, count);
-            var words = (int)Native.libera_particle_sort_work_words(sortMode, sortMethod, sortResolution, (ulong)count) + 1;
+            var words = (int)LiberaNative.libera_particle_sort_work_words(sortMode, sortMethod, sortResolution, (ulong)count) + 1;
             LiberaFxReusedArrays.Grow(ref sortWork, words);
             fixed (double* camera = view)
             fixed (double* values = outputs)
@@ -133,7 +133,7 @@ namespace LiberaFx.Unity
             fixed (float* keys = sortKeys)
             fixed (uint* result = order)
             fixed (uint* work = sortWork)
-                Check(Native.libera_particle_sort(sortMode, sortMethod, sortResolution, camera, values, (ulong)Stride,
+                Check(LiberaNative.libera_particle_sort(sortMode, sortMethod, sortResolution, camera, values, (ulong)Stride,
                     (ulong)positionSlot, input, (ulong)count, keys, work, result), "sort");
         }
 
@@ -145,7 +145,7 @@ namespace LiberaFx.Unity
             fixed (NativeRenderParticle* input = particles)
             fixed (double* values = custom)
             fixed (double* result = output)
-                Check(Native.libera_render_graph_evaluate(Handle, input, (ulong)count, customStride == 0 ? null : values,
+                Check(LiberaNative.libera_render_graph_evaluate(Handle, input, (ulong)count, customStride == 0 ? null : values,
                     (ulong)customStride, result), "evaluate");
         }
 
@@ -159,7 +159,7 @@ namespace LiberaFx.Unity
         public void Dispose()
         {
             if (handle == IntPtr.Zero) return;
-            Native.libera_render_graph_destroy(handle);
+            LiberaNative.libera_render_graph_destroy(handle);
             handle = IntPtr.Zero;
         }
     }

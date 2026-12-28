@@ -8,17 +8,6 @@ namespace LiberaFx.Unity
     // with an explicit length. Results are LiberaResult codes (0 = Ok).
     internal static unsafe class NativeRenderViews
     {
-#if UNITY_IOS && !UNITY_EDITOR
-        private const string Library = "__Internal";
-#else
-        private const string Library = "liberafx_native";
-#endif
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        private static extern NativeResult libera_render_view_valid_name(byte* name, ulong length, out uint valid);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        private static extern NativeResult libera_render_view_camera_draws(byte* scopeView, ulong scopeViewLength,
-            byte* cameraViews, ulong cameraViewsLength, out uint draws);
-
         private static byte[] nameBytes;
 
         internal static byte[] Utf8(string text) => string.IsNullOrEmpty(text) ? Array.Empty<byte>() : Encoding.UTF8.GetBytes(text);
@@ -31,7 +20,7 @@ namespace LiberaFx.Unity
             var length = Encoding.UTF8.GetBytes(name, 0, name.Length, nameBytes, 0);
             fixed (byte* pointer = nameBytes)
             {
-                return libera_render_view_valid_name(pointer, (ulong)length, out var valid) == NativeResult.Ok && valid != 0;
+                return LiberaNative.libera_render_view_valid_name(pointer, (ulong)length, out var valid) == NativeResult.Ok && valid != 0;
             }
         }
 
@@ -46,7 +35,7 @@ namespace LiberaFx.Unity
             fixed (byte* scope = scopeView)
             fixed (byte* camera = cameraViews)
             {
-                var result = libera_render_view_camera_draws(scope, (ulong)scopeView.Length, camera, (ulong)cameraViews.Length,
+                var result = LiberaNative.libera_render_view_camera_draws(scope, (ulong)scopeView.Length, camera, (ulong)cameraViews.Length,
                     out var draws);
                 if (result != NativeResult.Ok) throw new InvalidOperationException("libera_render_view_camera_draws failed: " + result);
                 return draws != 0;

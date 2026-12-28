@@ -18,25 +18,10 @@ namespace LiberaFx.Unity
                 var lanes = stackalloc double[3];
                 NativeResult result;
                 fixed (byte* container = containerId)
-                    result = NativeInstanceMatrix.libera_spawnable_host_instance_position(Alive, container, instanceId, lanes);
+                    result = LiberaNative.libera_spawnable_host_instance_position(Alive, container, instanceId, lanes);
                 if (result == NativeResult.Ok) position = new Vector3((float)lanes[0], (float)lanes[1], (float)lanes[2]);
                 return result;
             }
         }
-    }
-
-    internal static unsafe class NativeInstanceMatrix
-    {
-#if UNITY_IOS && !UNITY_EDITOR
-        private const string Library = "__Internal";
-#else
-        private const string Library = "liberafx_native";
-#endif
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_spawnable_host_instance_matrix(ulong host, byte* containerId, ulong instance,
-            double* effectOut);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_spawnable_host_instance_position(ulong host, byte* containerId, ulong instance,
-            double* hostOut);
     }
 }

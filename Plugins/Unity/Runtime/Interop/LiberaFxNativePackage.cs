@@ -5,55 +5,6 @@ using System.Text;
 
 namespace LiberaFx.Unity
 {
-    // #139: package metadata read by the Core loader (liberafx/Package.h), so Unity keeps no header parser.
-    [StructLayout(LayoutKind.Sequential, Pack = 4)]
-    internal unsafe struct NativePackageInfo
-    {
-        public uint structSize, packageVersion, templateCount, gameIoPortCount, flags, targetEngineLength;
-        public fixed byte targetEngine[68];
-        public fixed byte assetId[16];
-        public uint dependencyCount; // #203
-        public uint softLibraryCount, missingLibraryCount; // #215
-    }
-
-    // #424 (liberafx/Package.h): one root Game I/O port.
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal unsafe struct NativePackageGameIoPort
-    {
-        internal const byte Color = 1, Bool = 2, World = 4, SignalValue = 8, Settable = 16; // LIBERA_GAME_IO_PORT_*
-        public uint structSize;
-        public byte kind, width, flags, reserved;
-        public fixed double initial[16];
-        public uint nameLength;
-        public fixed byte name[132];
-    }
-
-    // #215 (liberafx/Package.h): a soft Point Set library file's header.
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal unsafe struct NativeLibraryInfo
-    {
-        public uint structSize;
-        public byte kind, pointKind, reserved0, reserved1;
-        public fixed byte id[16];
-        public fixed byte key[16];
-        public ulong revision;
-        public uint nameLength;
-        public fixed byte name[1028];
-        public uint outputLength; // #244
-        public fixed byte output[1028];
-    }
-
-    // #203 (liberafx/Package.h): one entry of a package's dependency table.
-    [StructLayout(LayoutKind.Sequential, Pack = 4)]
-    internal unsafe struct NativePackageDependency
-    {
-        public uint structSize;
-        public byte kind, strength, category, reserved;
-        public fixed byte id[16];
-        public uint nameLength;
-        public fixed byte name[516];
-    }
-
     public enum LiberaFxDependencyKind : byte { EmbeddedEffect = 1, Resource = 2, Read = 3, Publish = 4, Library = 5 }
     public enum LiberaFxDependencyStrength : byte { Hard = 0, Soft = 1, Copy = 2 }
     public enum LiberaFxDependencyChannel : byte { None = 0, Particles = 1, Fields = 2, Fluids = 3, Game = 4, Points = 5 }
@@ -114,18 +65,6 @@ namespace LiberaFx.Unity
 
     public static partial class LiberaFxPackage
     {
-#if UNITY_IOS && !UNITY_EDITOR
-        private const string Library = "__Internal";
-#else
-        private const string Library = "liberafx_native";
-#endif
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "libera_package_read_info")]
-        private static extern unsafe NativeResult ReadInfo(byte* bytes, ulong count, NativePackageInfo* info);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "libera_package_seed_source")]
-        private static extern unsafe NativeResult ReadSeedSource(byte* bytes, ulong count, uint* source, byte* takesShared, byte* takesTrulyRandom);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "libera_package_read_needs")]
-        private static extern unsafe NativeResult ReadNeeds(byte* bytes, ulong count, byte* renderer, uint* needs);
-
         /// <summary>#391: what the package needs of a renderer ("urp"), as LIBERA_PACKAGE_NEEDS_* bits; 0 when it is no package.</summary>
         internal static unsafe uint ReadNeeds(byte[] bytes, string renderer)
         {
@@ -133,7 +72,7 @@ namespace LiberaFx.Unity
             uint needs = 0;
             fixed (byte* data = bytes)
             fixed (byte* id = Encoding.UTF8.GetBytes(renderer + "\0"))
-                return ReadNeeds(data, (ulong)bytes.LongLength, id, &needs) == NativeResult.Ok ? needs : 0;
+                return LiberaNative.libera_package_read_needs(data, (ulong)bytes.LongLength, id, out needs) == NativeResult.Ok ? needs : 0;
         }
         internal const uint SeedShared = 1, SeedTrulyRandom = 2; // LIBERA_SEED_*
 
@@ -143,17 +82,12 @@ namespace LiberaFx.Unity
             uint from = 0;
             byte takes = 0, takesRandom = 0;
             NativeResult result;
-            fixed (byte* data = bytes) result = ReadSeedSource(data, (ulong)bytes.Length, &from, &takes, &takesRandom);
+            fixed (byte* data = bytes) result = LiberaNative.libera_package_seed_source(data, (ulong)bytes.Length, out from, out takes, out takesRandom);
             source = from;
             takesShared = takes != 0;
             takesTrulyRandom = takesRandom != 0;
             return result == NativeResult.Ok;
         }
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "libera_package_read_dependency")]
-        private static extern unsafe NativeResult ReadDependency(byte* bytes, ulong count, uint index, NativePackageDependency* dependency);
-
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "libera_package_read_game_io_port")]
-        private static extern unsafe NativeResult ReadGameIoPort(byte* bytes, ulong count, uint index, NativePackageGameIoPort* port);
 
         /// <summary>#424: the Signals and properties of a package, read without a playing effect; empty when it is none.</summary>
         public static unsafe List<LiberaFxGameIoPort> ReadGameIoPorts(byte[] bytes)
@@ -165,7 +99,7 @@ namespace LiberaFx.Unity
                 for (var index = 0u; ; ++index)
                 {
                     var entry = new NativePackageGameIoPort { structSize = (uint)sizeof(NativePackageGameIoPort) };
-                    if (ReadGameIoPort(data, (ulong)bytes.LongLength, index, &entry) != NativeResult.Ok) return ports;
+                    if (LiberaNative.libera_package_read_game_io_port(data, (ulong)bytes.LongLength, index, ref entry) != NativeResult.Ok) return ports;
                     var name = Encoding.UTF8.GetString(entry.name, (int)Math.Min(entry.nameLength, 131u));
                     // The value or the position of the Signal of this name, not a property of the game.
                     if (ports.Count != 0 && ports[ports.Count - 1] is var last && last.Name == name && last.IsSignal)
@@ -186,13 +120,6 @@ namespace LiberaFx.Unity
             }
         }
 
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "libera_library_read_info")]
-        private static extern unsafe NativeResult ReadLibraryInfo(byte* bytes, ulong count, NativeLibraryInfo* info);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "libera_library_register")]
-        private static extern unsafe NativeResult RegisterLibrary(byte* bytes, ulong count, byte* key);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "libera_library_unregister")]
-        private static extern unsafe NativeResult UnregisterLibrary(byte* key);
-
         /// <summary>#215: a .lfxpts file's library id, name and revision; false when it is not a library file.</summary>
         public static bool ReadLibrary(byte[] bytes, out Guid id, out string name, out long revision) =>
             ReadLibrary(bytes, out id, out name, out revision, out _, out _);
@@ -204,7 +131,7 @@ namespace LiberaFx.Unity
             if (bytes == null || bytes.Length == 0) return false;
             var info = new NativeLibraryInfo { structSize = (uint)sizeof(NativeLibraryInfo) };
             NativeResult result;
-            fixed (byte* data = bytes) result = ReadLibraryInfo(data, (ulong)bytes.LongLength, &info);
+            fixed (byte* data = bytes) result = LiberaNative.libera_library_read_info(data, (ulong)bytes.LongLength, ref info);
             if (result != NativeResult.Ok) return false;
             var raw = new byte[16];
             for (var i = 0; i < 16; ++i) raw[i] = info.id[i];
@@ -223,7 +150,7 @@ namespace LiberaFx.Unity
             if (bytes == null || bytes.Length == 0) return null;
             var key = new byte[16];
             NativeResult result;
-            fixed (byte* data = bytes) fixed (byte* output = key) result = RegisterLibrary(data, (ulong)bytes.LongLength, output);
+            fixed (byte* data = bytes) fixed (byte* output = key) result = LiberaNative.libera_library_register(data, (ulong)bytes.LongLength, output);
             return result == NativeResult.Ok ? key : null;
         }
 
@@ -231,7 +158,7 @@ namespace LiberaFx.Unity
         public static unsafe void UnregisterLibrary(byte[] key)
         {
             if (key == null || key.Length != 16) return;
-            fixed (byte* data = key) UnregisterLibrary(data);
+            fixed (byte* data = key) LiberaNative.libera_library_unregister(data);
         }
 
         /// <summary>Reads a package's metadata; throws when the bytes are not a loadable .lfxp package.</summary>
@@ -240,7 +167,7 @@ namespace LiberaFx.Unity
             if (bytes == null) throw new ArgumentNullException(nameof(bytes));
             var info = new NativePackageInfo { structSize = (uint)sizeof(NativePackageInfo) };
             NativeResult result;
-            fixed (byte* data = bytes) result = ReadInfo(data, (ulong)bytes.LongLength, &info);
+            fixed (byte* data = bytes) result = LiberaNative.libera_package_read_info(data, (ulong)bytes.LongLength, ref info);
             if (result != NativeResult.Ok)
                 throw new InvalidOperationException("liberafx_native refused the package: " + result);
             var length = (int)Math.Min(info.targetEngineLength, 67u);
@@ -262,7 +189,7 @@ namespace LiberaFx.Unity
             {
                 var entry = new NativePackageDependency { structSize = (uint)sizeof(NativePackageDependency) };
                 NativeResult result;
-                fixed (byte* data = bytes) result = ReadDependency(data, (ulong)bytes.LongLength, index, &entry);
+                fixed (byte* data = bytes) result = LiberaNative.libera_package_read_dependency(data, (ulong)bytes.LongLength, index, ref entry);
                 if (result != NativeResult.Ok) throw new InvalidOperationException("liberafx_native refused dependency " + index + ": " + result);
                 var id = new byte[16];
                 for (var i = 0; i < 16; ++i) id[i] = entry.id[i];
@@ -292,5 +219,15 @@ namespace LiberaFx.Unity
             return $"depends on {dependencies.Count}: {embedded} embedded effect(s), {resources} resource(s), {libraries} library asset(s); " +
                    $"reads [{string.Join(", ", reads)}]; publishes [{string.Join(", ", publishes)}]";
         }
+    }
+}
+
+namespace LiberaFx
+{
+    using LiberaFx.Unity;
+
+    internal unsafe partial struct NativePackageGameIoPort
+    {
+        internal const byte Color = 1, Bool = 2, World = 4, SignalValue = 8, Settable = 16; // LIBERA_GAME_IO_PORT_*
     }
 }

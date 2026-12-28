@@ -43,7 +43,7 @@ namespace LiberaFx.Unity
         {
             if (!SystemInfo.supportsAsyncGPUReadback) throw new InvalidOperationException("Fluid Field sources need AsyncGPUReadback.");
             Grid = grid;
-            NativeFluid.Require(NativeFluid.libera_fluid_readback_create((uint)grid.CellCount, out readback), "libera_fluid_readback_create");
+            NativeFluid.Require(LiberaNative.libera_fluid_readback_create((uint)grid.CellCount, out readback), "libera_fluid_readback_create");
         }
 
         internal LiberaFluidFieldGrid Grid { get; }
@@ -62,7 +62,7 @@ namespace LiberaFx.Unity
         int Counts(out float fastest)
         {
             fastest = 0;
-            return readback != IntPtr.Zero && NativeFluid.libera_fluid_readback_counts(readback, out var deliveries, out fastest) == NativeResult.Ok
+            return readback != IntPtr.Zero && LiberaNative.libera_fluid_readback_counts(readback, out var deliveries, out fastest) == NativeResult.Ok
                 ? (int)deliveries : 0;
         }
 
@@ -81,7 +81,7 @@ namespace LiberaFx.Unity
         {
             if (readback == IntPtr.Zero) return false;
             fixed (double* placed = Placement)
-                NativeFluid.Require(NativeFluid.libera_fluid_readback_begin(readback, Readers, placed, out slot), "libera_fluid_readback_begin");
+                NativeFluid.Require(LiberaNative.libera_fluid_readback_begin(readback, Readers, placed, out slot), "libera_fluid_readback_begin");
             return slot >= 0;
         }
         internal bool ForGpu => readback != IntPtr.Zero && (Readers & NativeInstance.NativeSpawnableHostBase.FluidReadByGpu) != 0;
@@ -113,7 +113,7 @@ namespace LiberaFx.Unity
         /// <summary>A step that failed: the download that ForCpu began and nobody asked for.</summary>
         internal void GiveBack()
         {
-            if (readback != IntPtr.Zero && slot >= 0) NativeFluid.libera_fluid_readback_arrived(readback, slot, null, 0);
+            if (readback != IntPtr.Zero && slot >= 0) LiberaNative.libera_fluid_readback_arrived(readback, slot, null, 0);
             slot = -1;
         }
 
@@ -123,7 +123,7 @@ namespace LiberaFx.Unity
             var failed = request.hasError || LoseNext > 0;
             if (LoseNext > 0) --LoseNext;
             var data = failed ? default : request.GetData<float>();
-            NativeFluid.Require(NativeFluid.libera_fluid_readback_arrived(readback, asked,
+            NativeFluid.Require(LiberaNative.libera_fluid_readback_arrived(readback, asked,
                 failed ? null : (float*)data.GetUnsafeReadOnlyPtr(), failed ? 0 : (uint)data.Length), "libera_fluid_readback_arrived");
         }
 
@@ -133,7 +133,7 @@ namespace LiberaFx.Unity
         /// <summary>Whether a read-back failed since the last call: a Flow Map, which stands still, is then made again.</summary>
         internal bool TakeLost()
         {
-            return readback != IntPtr.Zero && NativeFluid.libera_fluid_readback_take_lost(readback, out var lost) == NativeResult.Ok && lost != 0;
+            return readback != IntPtr.Zero && LiberaNative.libera_fluid_readback_take_lost(readback, out var lost) == NativeResult.Ok && lost != 0;
         }
 
         /// <summary>The newest grid and its row-major domain -> effect, once.</summary>
@@ -146,7 +146,7 @@ namespace LiberaFx.Unity
             fixed (float* to = cells)
             fixed (double* placed = matrix)
             {
-                NativeFluid.Require(NativeFluid.libera_fluid_readback_consume(readback, to, (uint)Grid.CellCount, placed, out var fresh),
+                NativeFluid.Require(LiberaNative.libera_fluid_readback_consume(readback, to, (uint)Grid.CellCount, placed, out var fresh),
                     "libera_fluid_readback_consume");
                 return fresh != 0;
             }
@@ -156,13 +156,13 @@ namespace LiberaFx.Unity
         internal void Stop()
         {
             LiberaFluidGrids.Remove(GridId);
-            if (readback != IntPtr.Zero) NativeFluid.Require(NativeFluid.libera_fluid_readback_forget(readback), "libera_fluid_readback_forget");
+            if (readback != IntPtr.Zero) NativeFluid.Require(LiberaNative.libera_fluid_readback_forget(readback), "libera_fluid_readback_forget");
         }
 
         public void Dispose()
         {
             LiberaFluidGrids.Remove(GridId);
-            if (readback != IntPtr.Zero) NativeFluid.libera_fluid_readback_destroy(readback);
+            if (readback != IntPtr.Zero) LiberaNative.libera_fluid_readback_destroy(readback);
             readback = IntPtr.Zero;
         }
     }

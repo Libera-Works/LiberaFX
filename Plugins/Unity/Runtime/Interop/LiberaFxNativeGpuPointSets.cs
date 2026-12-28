@@ -11,7 +11,7 @@ namespace LiberaFx.Unity
                 var scope = containerId ?? new byte[16];
                 if (scope.Length != 16) return false;
                 fixed (byte* container = scope)
-                    return Native.libera_spawnable_host_gpu_point_set_read_back(Alive, container, instance, set, out var wanted) ==
+                    return LiberaNative.libera_spawnable_host_gpu_point_set_read_back(Alive, container, instance, set, out var wanted) ==
                         NativeResult.Ok && wanted != 0;
             }
 
@@ -23,7 +23,7 @@ namespace LiberaFx.Unity
                 if (scope.Length != 16 || words == null || words.Length == 0) return NativeResult.InvalidArgument;
                 fixed (byte* container = scope)
                 fixed (uint* region = words)
-                    return Native.libera_spawnable_host_set_gpu_point_set(Alive, container, instance, set, region, (ulong)words.Length);
+                    return LiberaNative.libera_spawnable_host_set_gpu_point_set(Alive, container, instance, set, region, (ulong)words.Length);
             }
         }
 
@@ -37,11 +37,11 @@ namespace LiberaFx.Unity
             if (particles == null) return NativeResult.InvalidArgument;
             fixed (LiberaGpuParticle* source = particles)
             {
-                var result = Native.libera_gpu_point_set_reference_particles(source, (uint)particles.Length, points, events, null, 0, out var words);
+                var result = LiberaNative.libera_gpu_point_set_reference_particles((System.IntPtr)source, (uint)particles.Length, points, events, null, 0, out var words);
                 if (result != NativeResult.Ok) return result;
                 region = new uint[words];
                 fixed (uint* output = region)
-                    return Native.libera_gpu_point_set_reference_particles(source, (uint)particles.Length, points, events, output, words, out words);
+                    return LiberaNative.libera_gpu_point_set_reference_particles((System.IntPtr)source, (uint)particles.Length, points, events, output, words, out words);
             }
         }
 
@@ -56,12 +56,12 @@ namespace LiberaFx.Unity
             fixed (float* source = points)
             fixed (uint* starts = segments)
             {
-                var result = Native.libera_gpu_point_set_reference_topology(source, built, pointCapacity, starts, segmentCount,
+                var result = LiberaNative.libera_gpu_point_set_reference_topology(source, built, pointCapacity, starts, segmentCount,
                     pointLimit, primitiveLimit, null, 0, out var words);
                 if (result != NativeResult.Ok) return result;
                 region = new uint[words];
                 fixed (uint* output = region)
-                    return Native.libera_gpu_point_set_reference_topology(source, built, pointCapacity, starts, segmentCount,
+                    return LiberaNative.libera_gpu_point_set_reference_topology(source, built, pointCapacity, starts, segmentCount,
                         pointLimit, primitiveLimit, output, words, out words);
             }
         }

@@ -12,6 +12,9 @@
     <Compile Include="..\Plugins\Unity\Runtime\Renderer\Sprite\LiberaFxParticleSpriteAnimation.cs" Link="Contracts\LiberaFxParticleSpriteAnimation.cs" />
     <!-- #139: the Unity sprite timeline samples through Core (liberafx_native); its P/Invoke declarations come along. -->
     <Compile Include="..\Plugins\Unity\Runtime\Interop\LiberaFxNativeParticleSprite.cs" Link="Contracts\LiberaFxNativeParticleSprite.cs" />
+    <!-- #607: the C# declarations of the whole C interface, as every engine in C# has them. -->
+    <Compile Include="..\Plugins\Unity\Runtime\Interop\LiberaNative.generated.cs" Link="Contracts\LiberaNative.generated.cs" />
+    <Compile Include="..\Plugins\Unity\Editor\Preview\LiberaLivePreviewNative.generated.cs" Link="Contracts\LiberaLivePreviewNative.generated.cs" />
     <!-- #300: the converter's "parameters" command, run in the test process (exit codes). -->
     <Compile Include="..\Converter\Cli\ParametersCommand.cs" Link="Contracts\ParametersCommand.cs" />
     <None Update="Fixtures\*.json" CopyToOutputDirectory="PreserveNewest" />

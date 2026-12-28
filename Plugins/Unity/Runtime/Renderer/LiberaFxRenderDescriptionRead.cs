@@ -53,7 +53,7 @@ namespace LiberaFx.Unity
             for (var index = 0u; index < count; ++index)
             {
                 var input = new NativeDrawInput { structSize = (uint)sizeof(NativeDrawInput) };
-                NativeDescriptions.Require(NativeDescriptions.libera_render_description_draw_input(description.Handle, draw, list, index,
+                NativeDescriptions.Require(LiberaNative.libera_render_description_draw_input(description.Handle, draw, list, index,
                     ref input), "libera_render_description_draw_input");
                 inputs[index] = Input(input, description.ListString(draw, list, index, 0),
                     input.hasParameter != 0 ? description.ListString(draw, list, index, 1) : null);
@@ -68,7 +68,7 @@ namespace LiberaFx.Unity
             for (var index = 0u; index < count; ++index)
             {
                 var resource = new NativeDrawResource { structSize = (uint)sizeof(NativeDrawResource) };
-                NativeDescriptions.Require(NativeDescriptions.libera_render_description_draw_resource(description.Handle, draw, list,
+                NativeDescriptions.Require(LiberaNative.libera_render_description_draw_resource(description.Handle, draw, list,
                     index, ref resource), "libera_render_description_draw_resource");
                 materials[index] = new LiberaFxRenderMaterialPayload { slot = resource.slot, path = description.ListString(draw, list, index, 0) };
             }
@@ -82,7 +82,7 @@ namespace LiberaFx.Unity
             for (var index = 0u; index < count; ++index)
             {
                 var resource = new NativeDrawResource { structSize = (uint)sizeof(NativeDrawResource) };
-                NativeDescriptions.Require(NativeDescriptions.libera_render_description_draw_resource(description.Handle, draw, list,
+                NativeDescriptions.Require(LiberaNative.libera_render_description_draw_resource(description.Handle, draw, list,
                     index, ref resource), "libera_render_description_draw_resource");
                 textures[index] = Texture(resource, description.ListString(draw, list, index, 0), description.ListString(draw, list, index, 1));
             }
@@ -349,7 +349,7 @@ namespace LiberaFx.Unity
             LiberaFxGeneratedRenderTexturePayload[] generated)
         {
             var native = new NativeDrawRibbon { structSize = (uint)sizeof(NativeDrawRibbon) };
-            NativeDescriptions.Require(NativeDescriptions.libera_render_description_draw_ribbon(description.Handle, draw.index, ref native),
+            NativeDescriptions.Require(LiberaNative.libera_render_description_draw_ribbon(description.Handle, draw.index, ref native),
                 "libera_render_description_draw_ribbon");
             var info = draw.info;
             return new LiberaFxRenderNodePayload
@@ -364,7 +364,7 @@ namespace LiberaFx.Unity
                 // Core builds the strip (libera_ribbon_adapter_create from this description and draw index).
                 ribbon = new LiberaFxRibbonDescription
                 {
-                    facing = native.facing, uvMode = native.uvMode, viewDependent = info.viewDependent, scope = description, draw = draw.index
+                    facing = native.options.facing, uvMode = native.options.uvMode, viewDependent = info.viewDependent, scope = description, draw = draw.index
                 }
             };
         }

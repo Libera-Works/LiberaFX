@@ -98,35 +98,5 @@ namespace LiberaFx.Unity
     {
         internal const uint Numeric = uint.MaxValue; // LIBERA_SIGNAL_VALUE_NUMERIC
         internal const uint OutputSignal = 2, TypeColor = 4;
-#if UNITY_IOS && !UNITY_EDITOR
-        private const string Library = "__Internal";
-#else
-        private const string Library = "liberafx_native";
-#endif
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_global_io_create(out ulong globals);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_global_io_release(ulong globals);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_global_io_load_list(ulong globals, byte* json, ulong byteCount);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_global_io_set_coordinate_basis(ulong globals, ref CoordinateBasis basis);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_global_io_describe(ulong globals, byte* id, out uint kind, out uint type, out uint listed,
-            byte* name, ulong capacity, out ulong length);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_global_io_set_property(ulong globals, byte* id, uint kind, double* values, uint width);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_global_io_get_property(ulong globals, byte* id, uint kind, double* values, out uint width);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_global_io_clear_property(ulong globals, byte* id);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_global_io_fire_signal(ulong globals, byte* id, uint kind, double* values, uint width);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_effect_world_set_global_io(ulong world, ulong globals);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_spawnable_host_uses_global_io(ulong host, out uint uses);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_spawnable_host_global_io_mismatches(ulong host, out uint count);
     }
 }

@@ -138,7 +138,7 @@ namespace LiberaFx.Unity
                 LiberaFxReusedArrays.Grow(ref view.rows, (view.count + set.count) * 2);
                 fixed (Vector4* rows = view.rows)
                 fixed (NativeLight* lights = set.lights)
-                    view.count = (int)NativeLights.libera_fake_light_rows(lights, (uint)set.count, lanes, set.unitsPerMetre, rows, (uint)view.count, (uint)view.rows.Length / 2);
+                    view.count = (int)LiberaNative.libera_fake_light_rows(lights, (uint)set.count, lanes, set.unitsPerMetre, (float*)rows, (uint)view.count, (uint)view.rows.Length / 2);
             }
             foreach (var rows in gpuSets)
             {
@@ -187,15 +187,15 @@ namespace LiberaFx.Unity
                 if (!Shader) return;
                 material = new Material(Shader) { hideFlags = HideFlags.HideAndDontSave };
             }
-            var step = NativeLights.libera_fake_light_step(resolution, (uint)width, (uint)height, view.step);
+            var step = LiberaNative.libera_fake_light_step(resolution, (uint)width, (uint)height, view.step);
             view.step = step == 0 ? 1u : step;
             var n = (int)view.step;
             int smallWidth = (width + n - 1) / n, smallHeight = (height + n - 1) / n;
             var count = view.count;
             var particles = count == MaximumLights ? 1ul : 0ul; // the CPU lights alone reach the limit
             foreach (var rows in view.gpu) particles += (ulong)rows.runtime.LightCapacity;
-            var room = (int)NativeLights.libera_fake_light_room((uint)count, particles, out var notice);
-            if (notice != System.IntPtr.Zero) Debug.LogWarning(System.Runtime.InteropServices.Marshal.PtrToStringAnsi(notice));
+            var room = (int)LiberaNative.libera_fake_light_room((uint)count, particles, out var notice);
+            if (notice != null) Debug.LogWarning(System.Runtime.InteropServices.Marshal.PtrToStringAnsi((System.IntPtr)notice));
             if (view.buffer == null || view.buffer.count < room * 2)
             {
                 view.buffer?.Release();
@@ -229,7 +229,7 @@ namespace LiberaFx.Unity
             seen.shift[1] = flat ? p.m13 : -p.m12;
             seen.depth[0] = flat ? b : -a;
             seen.depth[1] = flat ? -a : b;
-            fixed (Vector4* values = constants) NativeInstance.Check(NativeLights.libera_fake_light_constants(&seen, values));
+            fixed (Vector4* values = constants) NativeInstance.Check(LiberaNative.libera_fake_light_constants(&seen, (float*)values));
             commands.SetGlobalVector(screenId, constants[0]);
             commands.SetGlobalVector(smallId, constants[1]);
             commands.SetGlobalVector(unprojectId, constants[2]);

@@ -11,6 +11,20 @@ namespace LiberaFx.Unity.Tests
         {
             if (!condition) throw new InvalidOperationException("LiberaFx native ABI contract failed.");
         }
+        private static void Same<TOurs, TGenerated>() where TOurs : struct where TGenerated : struct
+        {
+            const System.Reflection.BindingFlags every = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public |
+                System.Reflection.BindingFlags.NonPublic;
+            System.Reflection.FieldInfo[] ours = typeof(TOurs).GetFields(every), generated = typeof(TGenerated).GetFields(every);
+            var same = ours.Length == generated.Length && System.Runtime.InteropServices.Marshal.SizeOf<TOurs>() ==
+                System.Runtime.InteropServices.Marshal.SizeOf<TGenerated>();
+            for (var index = 0; same && index < ours.Length; ++index)
+                same = string.Equals(ours[index].Name, generated[index].Name, StringComparison.OrdinalIgnoreCase) &&
+                    ours[index].FieldType == generated[index].FieldType &&
+                    System.Runtime.InteropServices.Marshal.OffsetOf<TOurs>(ours[index].Name) ==
+                    System.Runtime.InteropServices.Marshal.OffsetOf<TGenerated>(generated[index].Name);
+            if (!same) throw new InvalidOperationException(typeof(TOurs).FullName + " is not " + typeof(TGenerated).FullName + ".");
+        }
         private static string Required(string name) => Environment.GetEnvironmentVariable(name) is { Length: > 0 } path ? path
             : throw new InvalidOperationException($"Set {name}: the unity-interop suite of Tools/Select-Tests.py does.");
 
@@ -31,11 +45,6 @@ namespace LiberaFx.Unity.Tests
 #if NET8_0
         private static unsafe void VerifyPreparedWorld(string path)
         {
-            Assert(System.Runtime.InteropServices.Marshal.SizeOf<SharedEffectFrame>() == 32 &&
-                System.Runtime.InteropServices.Marshal.SizeOf<NativeInstanceOptions>() == 48 && // LiberaInstanceOptions
-                System.Runtime.InteropServices.Marshal.SizeOf<SpawnableHostOptions>() == 64 && // LiberaSpawnableHostOptions
-                System.Runtime.InteropServices.Marshal.SizeOf<NativeHostPoolOptions>() == 48 && // LiberaSpawnableHostPoolOptions
-                System.Runtime.InteropServices.Marshal.SizeOf<NativePreparedCacheStats>() == 96); // LiberaPreparedCacheStats
             var options = new PreparedHostOptions { capacity = 2, preparationWorkers = 2, eventCapacity = 128, instructionBudget = 10000 };
             Assert(NativePreparedHostPool.Create(File.ReadAllBytes(path), options, out var pool) == NativeResult.Ok);
             using (pool)
@@ -46,22 +55,22 @@ namespace LiberaFx.Unity.Tests
                 Assert(pool.Release() == NativeResult.Busy);
                 using (first) using (second)
                 {
-                    Assert(PreparedNative.libera_effect_world_create(2, 0, out var world) == NativeResult.Ok);
+                    Assert(LiberaNative.libera_effect_world_create(2, 0, out var world) == NativeResult.Ok);
                     try
                     {
-                        var frames = new SharedEffectFrame[2];
+                        var frames = new NativeEffectFrame[2];
                         for (var step = 0; step < 60; ++step)
                         {
-                            frames[0] = new SharedEffectFrame { host = first.RuntimeHandle, time = step / 60d, delta = step == 0 ? 0 : 1d / 60 };
-                            frames[1] = new SharedEffectFrame { host = second.RuntimeHandle, time = step / 60d, delta = step == 0 ? 0 : 1d / 60 };
-                            fixed (SharedEffectFrame* data = frames)
-                                Assert(PreparedNative.libera_effect_world_advance(world, data, 2, step == 0 ? 0 : 1d / 60) == NativeResult.Ok);
+                            frames[0] = new NativeEffectFrame { host = first.RuntimeHandle, time = step / 60d, delta = step == 0 ? 0 : 1d / 60 };
+                            frames[1] = new NativeEffectFrame { host = second.RuntimeHandle, time = step / 60d, delta = step == 0 ? 0 : 1d / 60 };
+                            fixed (NativeEffectFrame* data = frames)
+                                Assert(LiberaNative.libera_effect_world_advance(world, data, 2, step == 0 ? 0 : 1d / 60) == NativeResult.Ok);
                             Assert(frames[0].result == NativeResult.Ok && frames[1].result == NativeResult.Ok);
                             Assert(first.GetTimeSnapshot(out var a) == NativeResult.Ok && second.GetTimeSnapshot(out var b) == NativeResult.Ok &&
                                 a.realTime == b.realTime && a.effectTime == b.effectTime);
                         }
                     }
-                    finally { Assert(PreparedNative.libera_effect_world_release(world) == NativeResult.Ok); }
+                    finally { Assert(LiberaNative.libera_effect_world_release(world) == NativeResult.Ok); }
                 }
                 Assert(pool.Acquire(out var recycled) == NativeResult.Ok);
                 using (recycled) Assert(recycled.Advance(0, 0) == NativeResult.Ok);
@@ -162,6 +171,17 @@ namespace LiberaFx.Unity.Tests
         public static void Run()
         {
             NativeAbi.ValidateLayout();
+            // The records that Unity has under names of its own, member by member.
+            Same<NativeValue, LiberaFx.NativeValue>();
+            Same<NativeLifetimeSample, LiberaFx.NativeLifetimeSample>();
+            Same<AtlasFrame, NativeAtlasFrame>();
+            Same<SpriteVertex, NativeSpriteVertex>();
+            Same<EffectTimeSnapshot, NativeEffectTimeSnapshot>();
+            Same<FixedStepInfo, NativeFixedStepInfo>();
+            Same<CoordinateBasis, NativeCoordinateBasis>();
+#if UNITY_5_3_OR_NEWER
+            Same<LiberaFxTopologyStatus, NativeTopologyStatus>();
+#endif
             var atlasResult = NativeInstance.SampleAtlas(-1, 4, 4, out var atlas);
             Assert(atlasResult == NativeResult.Ok && atlas.FrameIndex == 15 &&
                 atlas.U == 0.75f && atlas.V == 0.75f && atlas.Width == 0.25f && atlas.Height == 0.25f);
@@ -204,46 +224,46 @@ namespace LiberaFx.Unity.Tests
         {
             ulong host = 0;
             fixed (byte* package = packageBytes)
-                Assert(Native.libera_spawnable_host_create(package, (ulong)packageBytes.LongLength,
+                Assert(LiberaNative.libera_spawnable_host_create(package, (ulong)packageBytes.LongLength,
                     32, 4 * 1024 * 1024, 128, 10000, out host) == NativeResult.Ok && host != 0);
 
             try
             {
-                Assert(Native.libera_spawnable_host_copy_game_io_port_name(
+                Assert(LiberaNative.libera_spawnable_host_copy_game_io_port_name(
                     host, 0, null, 0, out var required) == NativeResult.Ok && required == 8);
 
-                Assert(Native.libera_spawnable_host_copy_game_io_port_name(
+                Assert(LiberaNative.libera_spawnable_host_copy_game_io_port_name(
                     host, 0, null, 1, out var mismatchCount) == NativeResult.InvalidArgument &&
                     mismatchCount == 0);
 
                 var shortBuffer = new byte[7];
                 for (var index = 0; index < shortBuffer.Length; ++index) shortBuffer[index] = 0xa5;
                 fixed (byte* destination = shortBuffer)
-                    Assert(Native.libera_spawnable_host_copy_game_io_port_name(
+                    Assert(LiberaNative.libera_spawnable_host_copy_game_io_port_name(
                         host, 0, destination, (ulong)shortBuffer.Length, out var shortCount) ==
                         NativeResult.InsufficientWork && shortCount == 8);
                 foreach (var value in shortBuffer) Assert(value == 0xa5);
 
                 var exactBuffer = new byte[8];
                 fixed (byte* destination = exactBuffer)
-                    Assert(Native.libera_spawnable_host_copy_game_io_port_name(
+                    Assert(LiberaNative.libera_spawnable_host_copy_game_io_port_name(
                         host, 0, destination, (ulong)exactBuffer.Length, out var copied) ==
                         NativeResult.Ok && copied == 8);
                 Assert(System.Text.Encoding.UTF8.GetString(exactBuffer) == "position");
-                Assert(Native.libera_spawnable_host_copy_game_io_port_name(
+                Assert(LiberaNative.libera_spawnable_host_copy_game_io_port_name(
                     host, 3, null, 0, out var invalidIndexCount) == NativeResult.InvalidArgument &&
                     invalidIndexCount == 0);
 
                 var staleHost = host;
-                Assert(Native.libera_spawnable_host_release(host) == NativeResult.Ok);
+                Assert(LiberaNative.libera_spawnable_host_release(host) == NativeResult.Ok);
                 host = 0;
-                Assert(Native.libera_spawnable_host_copy_game_io_port_name(
+                Assert(LiberaNative.libera_spawnable_host_copy_game_io_port_name(
                     staleHost, 0, null, 0, out var staleCount) == NativeResult.InvalidHandle &&
                     staleCount == 0);
             }
             finally
             {
-                if (host != 0) Native.libera_spawnable_host_release(host);
+                if (host != 0) LiberaNative.libera_spawnable_host_release(host);
             }
         }
 
@@ -335,36 +355,36 @@ namespace LiberaFx.Unity.Tests
         {
             ulong host;
             fixed (byte* source = bytes)
-                Assert(Native.libera_spawnable_host_create(source, (ulong)bytes.Length,
+                Assert(LiberaNative.libera_spawnable_host_create(source, (ulong)bytes.Length,
                     32, 4 * 1024 * 1024, 128, 10000, out host) == NativeResult.Ok);
             try
             {
                 var id = new byte[16];
                 fixed (byte* container = id)
                 {
-                    Assert(Native.libera_spawnable_host_template_id(host, 0, container) == NativeResult.Ok);
-                    Assert(Native.libera_spawnable_host_copy_template_payload(host, container,
-                        SpawnableTemplatePayloadKind.RenderConfiguration, null, 0, out var required) ==
+                    Assert(LiberaNative.libera_spawnable_host_template_id(host, 0, container) == NativeResult.Ok);
+                    Assert(LiberaNative.libera_spawnable_host_copy_template_payload(host, container,
+                        (uint)SpawnableTemplatePayloadKind.RenderConfiguration, null, 0, out var required) ==
                         NativeResult.Ok && required > 1);
                     var buffer = new byte[checked((int)required)];
                     for (var index = 0; index < buffer.Length; ++index) buffer[index] = 0x5a;
                     fixed (byte* destination = buffer)
                     {
-                        Assert(Native.libera_spawnable_host_copy_template_payload(host, container,
-                            SpawnableTemplatePayloadKind.RenderConfiguration, destination, required - 1,
+                        Assert(LiberaNative.libera_spawnable_host_copy_template_payload(host, container,
+                            (uint)SpawnableTemplatePayloadKind.RenderConfiguration, destination, required - 1,
                             out var actual) == NativeResult.InsufficientWork && actual == required);
                         foreach (var value in buffer) Assert(value == 0x5a);
-                        Assert(Native.libera_spawnable_host_copy_template_payload(host, container,
-                            SpawnableTemplatePayloadKind.RenderConfiguration, destination, required,
+                        Assert(LiberaNative.libera_spawnable_host_copy_template_payload(host, container,
+                            (uint)SpawnableTemplatePayloadKind.RenderConfiguration, destination, required,
                             out actual) == NativeResult.Ok && actual == required && buffer[0] == '{');
                     }
-                    Assert(Native.libera_spawnable_host_copy_template_payload(host, container,
-                        SpawnableTemplatePayloadKind.RenderConfiguration, null, 1, out var invalidCount) ==
+                    Assert(LiberaNative.libera_spawnable_host_copy_template_payload(host, container,
+                        (uint)SpawnableTemplatePayloadKind.RenderConfiguration, null, 1, out var invalidCount) ==
                         NativeResult.InvalidArgument && invalidCount == 0);
                 }
             }
-            finally { Assert(Native.libera_spawnable_host_release(host) == NativeResult.Ok); }
-            Assert(Native.libera_spawnable_host_template_count(host, out var staleCount) ==
+            finally { Assert(LiberaNative.libera_spawnable_host_release(host) == NativeResult.Ok); }
+            Assert(LiberaNative.libera_spawnable_host_template_count(host, out var staleCount) ==
                 NativeResult.InvalidHandle && staleCount == 0);
         }
 
@@ -402,37 +422,37 @@ namespace LiberaFx.Unity.Tests
 
             ulong handle;
             fixed (byte* source = bytes)
-                Assert(Native.libera_spawnable_host_create(source, (ulong)bytes.Length,
+                Assert(LiberaNative.libera_spawnable_host_create(source, (ulong)bytes.Length,
                     32, 4 * 1024 * 1024, 128, 10000, out handle) == NativeResult.Ok);
             try
             {
                 var id = new byte[16];
                 fixed (byte* container = id)
                 {
-                    Assert(Native.libera_spawnable_host_template_id(handle, 0, container) == NativeResult.Ok);
-                    Assert(Native.libera_spawnable_host_copy_template_payload(handle, container,
-                        SpawnableTemplatePayloadKind.GpuPrograms, null, 0, out var required) == NativeResult.Ok);
+                    Assert(LiberaNative.libera_spawnable_host_template_id(handle, 0, container) == NativeResult.Ok);
+                    Assert(LiberaNative.libera_spawnable_host_copy_template_payload(handle, container,
+                        (uint)SpawnableTemplatePayloadKind.GpuPrograms, null, 0, out var required) == NativeResult.Ok);
                     if (required != 0)
                     {
                         var copied = new byte[checked((int)required)];
                         fixed (byte* destination = copied)
-                            Assert(Native.libera_spawnable_host_copy_template_payload(handle, container,
-                                SpawnableTemplatePayloadKind.GpuPrograms, destination, required,
+                            Assert(LiberaNative.libera_spawnable_host_copy_template_payload(handle, container,
+                                (uint)SpawnableTemplatePayloadKind.GpuPrograms, destination, required,
                                 out var actual) == NativeResult.Ok && actual == required && copied[0] == '{');
                     }
                 }
-                Assert(Native.libera_spawnable_host_copy_root_payload(handle,
-                    SpawnableTemplatePayloadKind.GpuPrograms, null, 0, out var rootRequired) == NativeResult.Ok);
+                Assert(LiberaNative.libera_spawnable_host_copy_root_payload(handle,
+                    (uint)SpawnableTemplatePayloadKind.GpuPrograms, null, 0, out var rootRequired) == NativeResult.Ok);
                 if (rootRequired != 0)
                 {
                     var copiedRoot = new byte[checked((int)rootRequired)];
                     fixed (byte* destination = copiedRoot)
-                        Assert(Native.libera_spawnable_host_copy_root_payload(handle,
-                            SpawnableTemplatePayloadKind.GpuPrograms, destination, rootRequired,
+                        Assert(LiberaNative.libera_spawnable_host_copy_root_payload(handle,
+                            (uint)SpawnableTemplatePayloadKind.GpuPrograms, destination, rootRequired,
                             out var actual) == NativeResult.Ok && actual == rootRequired && copiedRoot[0] == '{');
                 }
             }
-            finally { Assert(Native.libera_spawnable_host_release(handle) == NativeResult.Ok); }
+            finally { Assert(LiberaNative.libera_spawnable_host_release(handle) == NativeResult.Ok); }
         }
 
         private static unsafe void VerifyRootPayloads(byte[] bytes)
@@ -455,40 +475,40 @@ namespace LiberaFx.Unity.Tests
                 }
                 Assert(host.GetRootPayload((SpawnableTemplatePayloadKind)99, out _) == NativeResult.InvalidArgument);
                 Assert(host.Stop() == NativeResult.Ok &&
-                    host.GetRootPayload(SpawnableTemplatePayloadKind.RenderConfiguration, out var stopped) ==
+                    host.GetRootPayload((uint)SpawnableTemplatePayloadKind.RenderConfiguration, out var stopped) ==
                     NativeResult.Ok && stopped[0] == '{');
             }
             ulong handle;
             fixed (byte* source = bytes)
-                Assert(Native.libera_spawnable_host_create(source, (ulong)bytes.Length,
+                Assert(LiberaNative.libera_spawnable_host_create(source, (ulong)bytes.Length,
                     32, 4 * 1024 * 1024, 128, 10000, out handle) == NativeResult.Ok);
             var buffer = new byte[1];
             try
             {
-                Assert(Native.libera_spawnable_host_copy_root_payload(handle,
-                    SpawnableTemplatePayloadKind.RenderConfiguration, null, 0, out var size) == NativeResult.Ok);
+                Assert(LiberaNative.libera_spawnable_host_copy_root_payload(handle,
+                    (uint)SpawnableTemplatePayloadKind.RenderConfiguration, null, 0, out var size) == NativeResult.Ok);
                 if (size > 0)
                 {
                     buffer = new byte[checked((int)size)];
                     for (var index = 0; index < buffer.Length; ++index) buffer[index] = 0x5a;
                     fixed (byte* destination = buffer)
                     {
-                        Assert(Native.libera_spawnable_host_copy_root_payload(handle,
-                            SpawnableTemplatePayloadKind.RenderConfiguration, destination, size - 1, out var actual) ==
+                        Assert(LiberaNative.libera_spawnable_host_copy_root_payload(handle,
+                            (uint)SpawnableTemplatePayloadKind.RenderConfiguration, destination, size - 1, out var actual) ==
                             NativeResult.InsufficientWork && actual == size);
                         foreach (var value in buffer) Assert(value == 0x5a);
-                        Assert(Native.libera_spawnable_host_copy_root_payload(handle,
-                            SpawnableTemplatePayloadKind.RenderConfiguration, destination, size, out actual) ==
+                        Assert(LiberaNative.libera_spawnable_host_copy_root_payload(handle,
+                            (uint)SpawnableTemplatePayloadKind.RenderConfiguration, destination, size, out actual) ==
                             NativeResult.Ok && actual == size && buffer[0] == '{');
                     }
                 }
-                Assert(Native.libera_spawnable_host_copy_root_payload(handle,
-                    SpawnableTemplatePayloadKind.RenderConfiguration, null, 1, out var invalid) ==
+                Assert(LiberaNative.libera_spawnable_host_copy_root_payload(handle,
+                    (uint)SpawnableTemplatePayloadKind.RenderConfiguration, null, 1, out var invalid) ==
                     NativeResult.InvalidArgument && invalid == 0);
             }
-            finally { Assert(Native.libera_spawnable_host_release(handle) == NativeResult.Ok); }
-            Assert(Native.libera_spawnable_host_copy_root_payload(handle,
-                SpawnableTemplatePayloadKind.RenderConfiguration, null, 0, out var stale) ==
+            finally { Assert(LiberaNative.libera_spawnable_host_release(handle) == NativeResult.Ok); }
+            Assert(LiberaNative.libera_spawnable_host_copy_root_payload(handle,
+                (uint)SpawnableTemplatePayloadKind.RenderConfiguration, null, 0, out var stale) ==
                 NativeResult.InvalidHandle && stale == 0);
             Assert(buffer.Length > 0 && buffer[0] == '{');
         }

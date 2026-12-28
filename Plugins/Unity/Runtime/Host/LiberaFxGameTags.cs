@@ -67,7 +67,7 @@ namespace LiberaFx.Unity
         /// <summary>Stops one effect; no name: at once. outcome: 0 stopped at once, 1 got the Signal,
         /// 2 had it already.</summary>
         internal static NativeResult StopOne(NativeSpawnableHost host, LiberaFxName name, out uint outcome) =>
-            LiberaFx.Unity.Native.libera_spawnable_host_stop_with_signal_by_id(host.RuntimeHandle, name.Id, out outcome);
+            LiberaNative.libera_spawnable_host_stop_with_signal_by_id(host.RuntimeHandle, name.Id, out outcome);
 
         private enum Operation : uint { Hide = 0, HideAndFreeze = 1, Show = 2, Stop = 3 }
 
@@ -109,7 +109,7 @@ namespace LiberaFx.Unity
                 if (host == null) { gone.Add(component); continue; }
                 try
                 {
-                    if (Native.libera_spawnable_host_game_state(host.RuntimeHandle, out var flags) == NativeResult.Ok && (flags & 1u) != 0)
+                    if (LiberaNative.libera_spawnable_host_game_state(host.RuntimeHandle, out var flags) == NativeResult.Ok && (flags & 1u) != 0)
                         hiddenOwners.Add(component.transform);
                 }
                 catch (ObjectDisposedException) { gone.Add(component); }
@@ -126,7 +126,7 @@ namespace LiberaFx.Unity
                 {
                     unsafe
                     {
-                        if (Native.libera_spawnable_host_apply_game_tag_operation(component.GameTagHost.RuntimeHandle,
+                        if (LiberaNative.libera_spawnable_host_apply_game_tag_operation(component.GameTagHost.RuntimeHandle,
                                 (uint)operation, null, out _) == NativeResult.Ok)
                             ++count;
                     }
@@ -144,8 +144,7 @@ namespace LiberaFx.Unity
                 if (host == null) { gone.Add(component); continue; }
                 try
                 {
-                    if (Native.libera_spawnable_host_matches_game_tags(host.RuntimeHandle, ref query.native, out var matches) == NativeResult.Ok && matches != 0)
-                        found.Add(component);
+                    if (query.Matches(host)) found.Add(component);
                 }
                 catch (ObjectDisposedException) { gone.Add(component); }
             }
@@ -162,9 +161,9 @@ namespace LiberaFx.Unity
         }
 
         // Pinned UTF-8 copies of the query's strings for one call.
-        private sealed class Query : IDisposable
+        private sealed unsafe class Query : IDisposable
         {
-            internal TagQuery native;
+            private NativeTagQuery native;
             private readonly List<GCHandle> pins = new List<GCHandle>();
 
             internal Query(string[] tags, bool matchAll, string[] exclude)
@@ -174,7 +173,7 @@ namespace LiberaFx.Unity
                 native.exclude = Container(exclude);
             }
 
-            private TagContainer Container(string[] values)
+            private NativeTagContainer Container(string[] values)
             {
                 if (values == null || values.Length == 0) return default;
                 var pointers = new IntPtr[values.Length];
@@ -186,7 +185,19 @@ namespace LiberaFx.Unity
                 }
                 var array = GCHandle.Alloc(pointers, GCHandleType.Pinned);
                 pins.Add(array);
-                return new TagContainer { tags = array.AddrOfPinnedObject(), count = (uint)values.Length };
+                return new NativeTagContainer { tags = (byte**)array.AddrOfPinnedObject(), count = (uint)values.Length };
+            }
+
+            internal bool Matches(NativeInstance.NativeSpawnableHostBase host)
+            {
+                fixed (NativeTagQuery* query = &native)
+                    return LiberaNative.libera_spawnable_host_matches_game_tags(host.RuntimeHandle, query, out var matches) == NativeResult.Ok &&
+                        matches != 0;
+            }
+
+            internal NativeResult SetTags(NativeInstance.NativeSpawnableHostBase host)
+            {
+                fixed (NativeTagQuery* query = &native) return LiberaNative.libera_spawnable_host_set_game_tags(host.RuntimeHandle, &query->tags);
             }
 
             public void Dispose()
@@ -196,44 +207,11 @@ namespace LiberaFx.Unity
             }
         }
 
-        [StructLayout(LayoutKind.Sequential)]
-        internal struct TagContainer
-        {
-            public IntPtr tags;
-            public uint count;
-        }
-
-        [StructLayout(LayoutKind.Sequential)]
-        internal struct TagQuery
-        {
-            public TagContainer tags;
-            public uint matchAll;
-            public TagContainer exclude;
-        }
-
-        internal static unsafe class Native
-        {
-#if UNITY_IOS && !UNITY_EDITOR
-            private const string Library = "__Internal";
-#else
-            private const string Library = "liberafx_native";
-#endif
-            [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-            internal static extern NativeResult libera_spawnable_host_set_game_tags(ulong host, ref TagContainer tags);
-            [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-            internal static extern NativeResult libera_spawnable_host_matches_game_tags(ulong host, ref TagQuery query, out uint matches);
-            [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-            internal static extern NativeResult libera_spawnable_host_apply_game_tag_operation(ulong host, uint operation, byte* signal, out uint outcome);
-            [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-            // flags: 1 hidden, 2 frozen, 4 display hidden, 8 stopped, 16 ending, 32 finished (LIBERA_GAME_STATE_*).
-            internal static extern NativeResult libera_spawnable_host_game_state(ulong host, out uint flags);
-        }
-
         // The component's creation tags (before its first advance).
         internal static NativeResult SetTags(NativeInstance.NativeSpawnableHostBase host, string[] tags)
         {
             using (var query = new Query(tags, false, null))
-                return Native.libera_spawnable_host_set_game_tags(host.RuntimeHandle, ref query.native.tags);
+                return query.SetTags(host);
         }
     }
 }

@@ -5,26 +5,6 @@ using UnityEngine;
 
 namespace LiberaFx.Unity
 {
-    // LiberaMaterialParameterBlock (Renderer.h): four channels of a draw's parameters.
-    [StructLayout(LayoutKind.Sequential)]
-    internal unsafe struct NativeMaterialParameterBlock
-    {
-        public uint channel;
-        public int offset; // the first of its four floats in the Render Graph's output row; -1: value for every instance
-        public fixed float value[4];
-        public uint use; // Use*
-        internal const uint UseWorldOffset = 1, UseWorldDirection = 2, UseAnimation = 3; // LIBERA_MATERIAL_PARAMETER_*
-    }
-
-    // LiberaMaterialParameterPass (Draw.h): Core fills the kernel's constants (#574, LiberaGpuWork.AddParameters).
-    [StructLayout(LayoutKind.Sequential)]
-    internal unsafe struct NativeMaterialParameterPass
-    {
-        public uint structSize, particles, outputStride, parts, partMajor, ordered;
-        public int colorOffset;
-        public fixed float effectToHost[9];
-    }
-
     // #300 stage 6 (docs/design/shared-materials.md §4.1): the material parameters a Sprite or Model Renderer gives every
     // instance, as Core describes them. Null for a renderer without any: nothing is written or bound for it. A material reads
     // them through LiberaParams/Parameters.hlsl (the buffer _LiberaParameters and _LiberaParameterLayout).
@@ -414,4 +394,14 @@ namespace LiberaFx.Unity
         }
     }
 #endif
+}
+
+namespace LiberaFx
+{
+    using LiberaFx.Unity;
+
+    internal unsafe partial struct NativeMaterialParameterBlock
+    {
+        internal const uint UseWorldOffset = 1, UseWorldDirection = 2, UseAnimation = 3; // LIBERA_MATERIAL_PARAMETER_*
+    }
 }

@@ -153,11 +153,11 @@ namespace LiberaFx.Unity
                 return NativeResult.UnsupportedBinary;
             try
             {
-                var result = NativePlayer.libera_player_hold(player, 1); // it does not advance before it is back
+                var result = LiberaNative.libera_player_hold(player, 1); // it does not advance before it is back
                 if (result != NativeResult.Ok) return result;
                 result = host.AttachDebugger(generation, container, instance, invitation);
                 debugging = result == NativeResult.Ok;
-                if (!debugging) NativePlayer.libera_player_hold(player, 0);
+                if (!debugging) LiberaNative.libera_player_hold(player, 0);
                 pauseAfterDebug = null;
                 return result;
             }
@@ -173,7 +173,7 @@ namespace LiberaFx.Unity
             if (result != NativeResult.Ok) return result;
             debugging = debugPending = false;
             stage.Gather(player);
-            NativePlayer.libera_player_hold(player, 0); // the play goes on from where the debugger has brought it
+            LiberaNative.libera_player_hold(player, 0); // the play goes on from where the debugger has brought it
             PauseAfterDebug();
             stage.ApplyScopes(player);
             return NativeResult.Ok;
@@ -185,16 +185,16 @@ namespace LiberaFx.Unity
             if (!debugging) return;
             host?.DetachDebugger();
             debugging = debugPending = false;
-            NativePlayer.libera_player_hold(player, 0);
+            LiberaNative.libera_player_hold(player, 0);
         }
 
         private void PauseAfterDebug()
         {
             if (pauseAfterDebug is not { } on) return;
             pauseAfterDebug = null;
-            if (!on && pausedInDebug) NativePlayer.libera_player_set_paused(player, 1); // paused and resumed meanwhile: those Signals pass by
+            if (!on && pausedInDebug) LiberaNative.libera_player_set_paused(player, 1); // paused and resumed meanwhile: those Signals pass by
             pausedInDebug = false;
-            NativePlayer.libera_player_set_paused(player, on ? 1u : 0u);
+            LiberaNative.libera_player_set_paused(player, on ? 1u : 0u);
         }
 
         private NativeResult SubmitDebug(byte operation, string node = null, string name = null,
@@ -739,7 +739,7 @@ namespace LiberaFx.Unity
                 ApplyFeatureLevel(current); // a prepared host may know its renderer already
                 UpdateHeard();
                 // The start step, at effect time 0. What it sends comes with the next frame, not inside Play.
-                var result = NativePlayer.libera_player_begin(player, current.RuntimeHandle);
+                var result = LiberaNative.libera_player_begin(player, current.RuntimeHandle);
                 if (result == NativeResult.InvalidHandle) throw new InvalidOperationException("The effect is gone.");
                 current.GiveToPlayer();
                 if (result != NativeResult.Ok)

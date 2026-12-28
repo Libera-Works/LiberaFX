@@ -120,7 +120,7 @@ namespace LiberaFx.Unity.Editor
                 for (var index = 0u; index < count; ++index)
                 {
                     Require(effect.InspectCpuParticle(id, index, out var particle) == NativeResult.Ok, "Read a world particle.");
-                    result.World[particle.Id] = (particle.PositionX, particle.PositionY, particle.PositionZ);
+                    result.World[particle.id] = (particle.PositionX, particle.PositionY, particle.PositionZ);
                 }
                 return result;
             }

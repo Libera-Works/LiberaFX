@@ -49,8 +49,7 @@ LEFT_OUT_OF_THE_WEB = {
         'prepared_execution', 'metaball_surface', 'render_queue', 'spawnable_host_pool', 'profile_recorder', 'thread_provider', 'runtime',
         'deliveries', 'view_boxes')},
     **{f'liberafx_{name}_generated': 'it runs a Python program and no Core' for name in ('gpu_layout', 'vm_operations', 'vm_formulas')},
-    'liberafx_live_game_tests': 'the Live Preview talks to a game through files, which a web page does not have',
-    'liberafx_unity_struct_sizes_tests': 'it compares with the sizes that C# has with pointers of 64 bits'}
+    'liberafx_live_game_tests': 'the Live Preview talks to a game through files, which a web page does not have'}
 
 
 def left_out(build: Build) -> dict[str, str]:

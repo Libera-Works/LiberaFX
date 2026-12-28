@@ -54,7 +54,7 @@ namespace LiberaFx.Unity
                 list = null;
                 told.Clear();
             }
-            if (old != 0) NativeGlobals.libera_global_io_release(old); // worlds and effects keep it until they end
+            if (old != 0) LiberaNative.libera_global_io_release(old); // worlds and effects keep it until they end
             EndStates(); // #352
             SignalReceived = null;
             bindings.Clear();
@@ -69,9 +69,9 @@ namespace LiberaFx.Unity
             lock (gate)
             {
                 if (store != 0 || !running) return store;
-                if (NativeGlobals.libera_global_io_create(out made) != NativeResult.Ok) return 0;
+                if (LiberaNative.libera_global_io_create(out made) != NativeResult.Ok) return 0;
                 var basis = CoordinateBasis.Unity;
-                NativeGlobals.libera_global_io_set_coordinate_basis(made, ref basis);
+                LiberaNative.libera_global_io_set_coordinate_basis(made, (NativeCoordinateBasis*)&basis);
                 text = list;
                 hasList = text != null && Load(made, text) == NativeResult.Ok;
                 store = made;
@@ -99,7 +99,7 @@ namespace LiberaFx.Unity
         {
             var bytes = Encoding.UTF8.GetBytes(json);
             if (bytes.Length == 0) return NativeResult.InvalidArgument;
-            fixed (byte* text = bytes) return NativeGlobals.libera_global_io_load_list(globals, text, (ulong)bytes.Length);
+            fixed (byte* text = bytes) return LiberaNative.libera_global_io_load_list(globals, text, (ulong)bytes.Length);
         }
 
         // ---- Properties ----
@@ -150,7 +150,7 @@ namespace LiberaFx.Unity
             if (globals == 0) return NativeResult.NotReady;
             var bytes = stackalloc byte[16];
             id.CopyTo(bytes);
-            return Say(id, NativeGlobals.libera_global_io_clear_property(globals, bytes), "Input Property");
+            return Say(id, LiberaNative.libera_global_io_clear_property(globals, bytes), "Input Property");
         }
 
         /// <summary>The value that holds, as the numbers the effects have: the last one set, or the initial one. False: no such
@@ -262,7 +262,7 @@ namespace LiberaFx.Unity
             if (globals == 0) return NativeResult.NotReady;
             var bytes = stackalloc byte[16];
             id.CopyTo(bytes);
-            return Say(id, NativeGlobals.libera_global_io_set_property(globals, bytes, kind, values, width), "Input Property");
+            return Say(id, LiberaNative.libera_global_io_set_property(globals, bytes, kind, values, width), "Input Property");
         }
 
         private static NativeResult Send(LiberaFxGlobalId id, uint kind, double[] values)
@@ -277,7 +277,7 @@ namespace LiberaFx.Unity
             if (globals == 0) return NativeResult.NotReady;
             var bytes = stackalloc byte[16];
             id.CopyTo(bytes);
-            return Say(id, NativeGlobals.libera_global_io_fire_signal(globals, bytes, kind, values, width), "Input Signal");
+            return Say(id, LiberaNative.libera_global_io_fire_signal(globals, bytes, kind, values, width), "Input Signal");
         }
 
         private static bool Get(LiberaFxGlobalId id, uint kind, double* values, out uint width)
@@ -287,7 +287,7 @@ namespace LiberaFx.Unity
             if (globals == 0) return false;
             var bytes = stackalloc byte[16];
             id.CopyTo(bytes);
-            return Say(id, NativeGlobals.libera_global_io_get_property(globals, bytes, kind, values, out width), "Input Property") == NativeResult.Ok;
+            return Say(id, LiberaNative.libera_global_io_get_property(globals, bytes, kind, values, out width), "Input Property") == NativeResult.Ok;
         }
 
         // Once for each id, as a game may do it every frame.

@@ -45,11 +45,11 @@ namespace LiberaFx.Unity
     }
 
     /// <summary>One Core grid pool whose grid sets are Unity objects (main thread only).</summary>
-    internal sealed class LiberaFluidGridPool
+    internal sealed unsafe class LiberaFluidGridPool
     {
         internal const long DefaultIdleLimit = 256L * 1024 * 1024;
-        private static readonly NativeFluid.GridAllocate allocateCallback = AllocateCallback;
-        private static readonly NativeFluid.GridDestroy destroyCallback = DestroyCallback;
+        private static readonly NativeFluidGridAllocate allocateCallback = AllocateCallback;
+        private static readonly NativeFluidGridDestroy destroyCallback = DestroyCallback;
 
         private readonly Func<LiberaFluidGridKey, LiberaFluidGrid> allocate;
         private readonly Action<LiberaFluidGrid> destroy;
@@ -65,7 +65,7 @@ namespace LiberaFx.Unity
             this.allocate = allocate;
             this.destroy = destroy;
             self = GCHandle.Alloc(this);
-            NativeFluid.Require(NativeFluid.libera_fluid_grid_pool_create(Marshal.GetFunctionPointerForDelegate(allocateCallback),
+            NativeFluid.Require(LiberaNative.libera_fluid_grid_pool_create(Marshal.GetFunctionPointerForDelegate(allocateCallback),
                 Marshal.GetFunctionPointerForDelegate(destroyCallback), GCHandle.ToIntPtr(self), out pool), "libera_fluid_grid_pool_create");
             ApplyLimits();
         }
@@ -78,7 +78,7 @@ namespace LiberaFx.Unity
             get
             {
                 var native = new NativeFluidGridPoolStatistics { structSize = (uint)Marshal.SizeOf<NativeFluidGridPoolStatistics>() };
-                NativeFluid.Require(NativeFluid.libera_fluid_grid_pool_statistics(pool, ref native), "libera_fluid_grid_pool_statistics");
+                NativeFluid.Require(LiberaNative.libera_fluid_grid_pool_statistics(pool, ref native), "libera_fluid_grid_pool_statistics");
                 return new LiberaFxFluidPoolStatistics
                 {
                     allocations = (long)native.allocations, reuses = (long)native.reuses, drops = (long)native.drops,
@@ -94,7 +94,7 @@ namespace LiberaFx.Unity
         internal LiberaFluidGridAcquire Acquire(LiberaFluidGridKey key, out LiberaFluidGrid grid)
         {
             var native = key.Native;
-            var result = NativeFluid.libera_fluid_grid_pool_acquire(pool, ref native, out var token, out var outcome);
+            var result = LiberaNative.libera_fluid_grid_pool_acquire(pool, &native, out var token, out var outcome);
             Rethrow();
             NativeFluid.Require(result, "libera_fluid_grid_pool_acquire");
             grid = null;
@@ -107,7 +107,7 @@ namespace LiberaFx.Unity
         internal void Release(LiberaFluidGridKey key, LiberaFluidGrid grid)
         {
             var native = key.Native;
-            NativeFluid.Require(NativeFluid.libera_fluid_grid_pool_release(pool, ref native, Token(grid)), "libera_fluid_grid_pool_release");
+            NativeFluid.Require(LiberaNative.libera_fluid_grid_pool_release(pool, &native, Token(grid)), "libera_fluid_grid_pool_release");
             Rethrow();
         }
 
@@ -116,13 +116,13 @@ namespace LiberaFx.Unity
         {
             grids.Remove(Token(grid));
             var native = key.Native;
-            NativeFluid.Require(NativeFluid.libera_fluid_grid_pool_forget(pool, ref native), "libera_fluid_grid_pool_forget");
+            NativeFluid.Require(LiberaNative.libera_fluid_grid_pool_forget(pool, &native), "libera_fluid_grid_pool_forget");
         }
 
         internal int Prewarm(LiberaFluidGridKey key, int count)
         {
             var native = key.Native;
-            var result = NativeFluid.libera_fluid_grid_pool_prewarm(pool, ref native, (uint)Math.Max(0, count), out var idle);
+            var result = LiberaNative.libera_fluid_grid_pool_prewarm(pool, &native, (uint)Math.Max(0, count), out var idle);
             Rethrow();
             NativeFluid.Require(result, "libera_fluid_grid_pool_prewarm");
             return (int)idle;
@@ -130,13 +130,13 @@ namespace LiberaFx.Unity
 
         internal void Trim()
         {
-            NativeFluid.Require(NativeFluid.libera_fluid_grid_pool_trim(pool), "libera_fluid_grid_pool_trim");
+            NativeFluid.Require(LiberaNative.libera_fluid_grid_pool_trim(pool), "libera_fluid_grid_pool_trim");
             Rethrow();
         }
 
         private void ApplyLimits()
         {
-            NativeFluid.Require(NativeFluid.libera_fluid_grid_pool_set_limits(pool, (ulong)capacity, (ulong)idleLimit),
+            NativeFluid.Require(LiberaNative.libera_fluid_grid_pool_set_limits(pool, (ulong)capacity, (ulong)idleLimit),
                 "libera_fluid_grid_pool_set_limits");
             Rethrow();
         }
@@ -159,15 +159,15 @@ namespace LiberaFx.Unity
         private static LiberaFluidGridPool From(IntPtr context) =>
             context == IntPtr.Zero ? null : GCHandle.FromIntPtr(context).Target as LiberaFluidGridPool;
 
-        [AOT.MonoPInvokeCallback(typeof(NativeFluid.GridAllocate))]
-        private static uint AllocateCallback(IntPtr context, ref NativeFluidGridKey key, out ulong token)
+        [AOT.MonoPInvokeCallback(typeof(NativeFluidGridAllocate))]
+        private static uint AllocateCallback(IntPtr context, NativeFluidGridKey* key, out ulong token)
         {
             token = 0;
             var owner = From(context);
             if (owner == null) return 0;
             try
             {
-                var grid = owner.allocate(new LiberaFluidGridKey((LiberaFluidGridKind)key.kind, (int)key.width, (int)key.height, (int)key.depth));
+                var grid = owner.allocate(new LiberaFluidGridKey((LiberaFluidGridKind)key->kind, (int)key->width, (int)key->height, (int)key->depth));
                 if (grid == null) return 0;
                 token = owner.nextToken++;
                 owner.grids.Add(token, grid);
@@ -180,7 +180,7 @@ namespace LiberaFx.Unity
             }
         }
 
-        [AOT.MonoPInvokeCallback(typeof(NativeFluid.GridDestroy))]
+        [AOT.MonoPInvokeCallback(typeof(NativeFluidGridDestroy))]
         private static void DestroyCallback(IntPtr context, ulong token)
         {
             var owner = From(context);

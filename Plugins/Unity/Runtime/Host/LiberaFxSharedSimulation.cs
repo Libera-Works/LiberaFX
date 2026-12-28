@@ -27,7 +27,7 @@ namespace LiberaFx.Unity
         private CoordinateBasis basis = CoordinateBasis.Unity;
         private bool hasBasis;
         private bool mixedBasisWarned; // #162: one world = one basis
-        private readonly FieldPhysicsEvent[] physics = new FieldPhysicsEvent[256];
+        private readonly NativeFieldPhysicsEvent[] physics = new NativeFieldPhysicsEvent[256];
         private readonly List<Collider> overlapped = new List<Collider>();
         private readonly HashSet<Rigidbody> pushed = new HashSet<Rigidbody>();
         private static readonly Collider[] overlapBuffer = new Collider[256];
@@ -39,8 +39,8 @@ namespace LiberaFx.Unity
         private void Awake() => MakeWorld();
         private void MakeWorld()
         {
-            NativeInstance.Check(PreparedNative.libera_effect_world_create(ProfiledMaximumEffects, LiberaFxWorkerThreads.Handle, out world));
-            if (globals != 0) NativeInstance.Check(NativeGlobals.libera_effect_world_set_global_io(world, globals));
+            NativeInstance.Check(LiberaNative.libera_effect_world_create(ProfiledMaximumEffects, LiberaFxWorkerThreads.Handle, out world));
+            if (globals != 0) NativeInstance.Check(LiberaNative.libera_effect_world_set_global_io(world, globals));
         }
         private static LiberaFxSharedSimulation Ensure()
         {
@@ -56,23 +56,23 @@ namespace LiberaFx.Unity
             var owner = Ensure();
             if (owner.preparedCache == 0)
             {
-                NativeInstance.Check(PreparedNative.libera_prepared_cache_create(out owner.preparedCache));
+                NativeInstance.Check(LiberaNative.libera_prepared_cache_create(out owner.preparedCache));
                 // #259: pools prepare, grow and free hosts on Unity's LIBERA FX workers, not on threads of their own.
                 var threads = NativeThreads.Workers();
-                NativeInstance.Check(PreparedNative.libera_prepared_cache_set_threads(owner.preparedCache, ref threads));
+                NativeInstance.Check(LiberaNative.libera_prepared_cache_set_threads(owner.preparedCache, &threads));
             }
             // #153: the profile caps how far pools grow (preparedHostPool) and what they hold together (preparedPoolMemoryMiB).
             var tier = LiberaFxRuntimeProfile.Tier(default);
             var maximum = LiberaFxRuntimeProfile.Limit(LiberaFxRuntimeProfile.PreparedHostPool, tier, 0);
             var mebibytes = LiberaFxRuntimeProfile.Limit(LiberaFxRuntimeProfile.PreparedPoolMemoryMiB, tier, 0);
-            NativeInstance.Check(PreparedNative.libera_prepared_cache_set_limits(owner.preparedCache,
+            NativeInstance.Check(LiberaNative.libera_prepared_cache_set_limits(owner.preparedCache,
                 (uint)Math.Min(65536UL, maximum), 0, mebibytes > ulong.MaxValue / (1024 * 1024) ? ulong.MaxValue : mebibytes * 1024 * 1024));
-            NativeInstance.Check(PreparedNative.libera_prepared_cache_set_idle_trim(owner.preparedCache,
+            NativeInstance.Check(LiberaNative.libera_prepared_cache_set_idle_trim(owner.preparedCache,
                 LiberaFxRuntimeProfile.Limit(LiberaFxRuntimeProfile.PreparedPoolIdleTrimSeconds, tier, 0)));
-            var host = SpawnableHostOptions.From(options);
+            var host = NativeSpawnableHostOptions.From(options);
             fixed (byte* source = bytes)
-                return PreparedNative.libera_prepared_cache_prepare(owner.preparedCache, source, (ulong)bytes.Length,
-                    options.capacity, options.preparationWorkers, ref host);
+                return LiberaNative.libera_prepared_cache_prepare(owner.preparedCache, source, (ulong)bytes.Length,
+                    options.capacity, options.preparationWorkers, &host);
         }
         // NotReady when nothing was prepared for these bytes and options (play on a plain host then);
         // InsufficientWork when every prepared host is playing.
@@ -80,12 +80,12 @@ namespace LiberaFx.Unity
         {
             host = null;
             if (!instance || instance.preparedCache == 0 || bytes == null || bytes.Length == 0) return NativeResult.NotReady;
-            var settings = SpawnableHostOptions.From(options);
+            var settings = NativeSpawnableHostOptions.From(options);
             NativeResult result;
             ulong value;
             fixed (byte* source = bytes)
-                result = PreparedNative.libera_prepared_cache_acquire_compatible(instance.preparedCache, source,
-                    (ulong)bytes.Length, ref settings, out value);
+                result = LiberaNative.libera_prepared_cache_acquire_compatible(instance.preparedCache, source,
+                    (ulong)bytes.Length, &settings, out value);
             if (result != NativeResult.Ok) return result;
             host = new NativeSpawnableHost(value, ReturnedToPreparedPool);
             host.UseNamesOf(bytes);
@@ -100,7 +100,7 @@ namespace LiberaFx.Unity
                 var result = new LiberaFxPreparedPoolStatistics();
                 if (!instance || instance.preparedCache == 0) return result;
                 var stats = new NativePreparedCacheStats { structSize = (uint)Marshal.SizeOf<NativePreparedCacheStats>() };
-                if (PreparedNative.libera_prepared_cache_stats(instance.preparedCache, ref stats) != NativeResult.Ok) return result;
+                if (LiberaNative.libera_prepared_cache_stats(instance.preparedCache, ref stats) != NativeResult.Ok) return result;
                 result.Pools = stats.pools;
                 result.Hosts = stats.hosts;
                 result.Active = stats.active;
@@ -122,7 +122,7 @@ namespace LiberaFx.Unity
         internal static bool TrimPreparedPools(int keep = 0)
         {
             if (!instance || instance.preparedCache == 0) return false;
-            return PreparedNative.libera_prepared_cache_trim(instance.preparedCache, (uint)Math.Max(0, keep)) == NativeResult.Ok;
+            return LiberaNative.libera_prepared_cache_trim(instance.preparedCache, (uint)Math.Max(0, keep)) == NativeResult.Ok;
         }
         /// <summary>#162 an effect that plays in the shared world: its basis becomes the world's when the world has none
         /// yet, so external shapes and queries before the first tick already use it.</summary>
@@ -152,12 +152,12 @@ namespace LiberaFx.Unity
             var owner = Ensure();
             if (owner.globals == store) return;
             owner.globals = store;
-            if (owner.world != 0) NativeInstance.Check(NativeGlobals.libera_effect_world_set_global_io(owner.world, store));
+            if (owner.world != 0) NativeInstance.Check(LiberaNative.libera_effect_world_set_global_io(owner.world, store));
         }
         private void LateUpdate()
         {
             // #153: automatic shrinking of grown pools (off unless the profile sets preparedPoolIdleTrimSeconds).
-            if (preparedCache != 0) PreparedNative.libera_prepared_cache_update(preparedCache);
+            if (preparedCache != 0) LiberaNative.libera_prepared_cache_update(preparedCache);
             LiberaGpuPool.Trim(); // #278: emptied GPU pool chunks go after their hold
             LiberaFxGlobals.Listen();
             // #562: the wind that effects left ages without them.
@@ -233,7 +233,7 @@ namespace LiberaFx.Unity
             {
                 reader = stage.ItemEffect(i);
                 uses = reader?.PlayingHost is { } host &&
-                    PreparedNative.libera_spawnable_host_uses_scene_depth(host.RuntimeHandle, out var flag) == NativeResult.Ok && flag != 0;
+                    LiberaNative.libera_spawnable_host_uses_scene_depth(host.RuntimeHandle, out var flag) == NativeResult.Ok && flag != 0;
             }
             LiberaFxSceneDepth.CpuWanted = uses;
             if (!uses)
@@ -257,9 +257,10 @@ namespace LiberaFx.Unity
                 native.height = (uint)image.height;
             }
             fixed (float* depth = image?.depth)
+            fixed (CoordinateBasis* place = &basis)
             {
                 native.depth = depth;
-                sceneDepthSet = PreparedNative.libera_effect_world_set_scene_depth(world, ref native, ref basis) == NativeResult.Ok && image != null;
+                sceneDepthSet = LiberaNative.libera_effect_world_set_scene_depth(world, &native, (NativeCoordinateBasis*)place) == NativeResult.Ok && image != null;
             }
         }
         // Published Fields with "Also push engine physics" push the rigid bodies in reach (§8 part 3):
@@ -267,8 +268,9 @@ namespace LiberaFx.Unity
         private void ApplyPhysicsEvents()
         {
             uint total;
-            fixed (FieldPhysicsEvent* data = physics)
-                if (PreparedNative.libera_effect_world_physics_events(world, ref basis, data, (uint)physics.Length, out total) != NativeResult.Ok) return;
+            fixed (NativeFieldPhysicsEvent* data = physics)
+            fixed (CoordinateBasis* place = &basis)
+                if (LiberaNative.libera_effect_world_physics_events(world, (NativeCoordinateBasis*)place, data, (uint)physics.Length, out total) != NativeResult.Ok) return;
             var count = (int)Math.Min(total, (uint)physics.Length);
             LastPhysicsEventCount = count;
             for (var i = 0; i < count; ++i)
@@ -293,21 +295,22 @@ namespace LiberaFx.Unity
         }
         // W7a (Libera Field Source): a shape stays registered until removed. #100: effects whose hosts are
         // listed in ignored (at most 64) do not see it.
-        internal static bool SetExternalShape(ulong id, LiberaFxSharedNameList tags, ExternalFieldShape shape, ulong[] ignored = null, int ignoredCount = 0)
+        internal static bool SetExternalShape(ulong id, LiberaFxSharedNameList tags, NativeExternalFieldShape shape, ulong[] ignored = null, int ignoredCount = 0)
         {
             var owner = Ensure();
             if (owner.world == 0) return false;
             fixed (ulong* data = tags.Numbers)
             fixed (ulong* hosts = ignored)
-                return PreparedNative.libera_effect_world_set_external_shape_by_id(owner.world, id, data, (uint)tags.Count, ref shape, ref owner.basis,
+            fixed (CoordinateBasis* place = &owner.basis)
+                return LiberaNative.libera_effect_world_set_external_shape_by_id(owner.world, id, data, (uint)tags.Count, &shape, (NativeCoordinateBasis*)place,
                     ignoredCount > 0 ? hosts : null, (uint)ignoredCount) == NativeResult.Ok;
         }
         internal static void RemoveExternalShape(ulong id)
         {
-            if (instance && instance.world != 0) PreparedNative.libera_effect_world_remove_external_shape(instance.world, id);
+            if (instance && instance.world != 0) LiberaNative.libera_effect_world_remove_external_shape(instance.world, id);
         }
         // W7b (Libera Field Receiver): the published Fields of the last Libera frame.
-        internal static bool QueryFields(LiberaFxSharedNameList tags, uint mode, uint combine, Vector3 position, out FieldQueryResult result)
+        internal static bool QueryFields(LiberaFxSharedNameList tags, uint mode, uint combine, Vector3 position, out NativeFieldQueryResult result)
         {
             result = default;
             if (!instance || instance.world == 0) return false;
@@ -315,7 +318,8 @@ namespace LiberaFx.Unity
             double* p = stackalloc double[3];
             p[0] = position.x; p[1] = position.y; p[2] = position.z;
             fixed (ulong* data = tags.Numbers)
-                return PreparedNative.libera_effect_world_query_fields_by_id(owner.world, data, (uint)tags.Count, mode, combine, p, ref owner.basis,
+            fixed (CoordinateBasis* place = &owner.basis)
+                return LiberaNative.libera_effect_world_query_fields_by_id(owner.world, data, (uint)tags.Count, mode, combine, p, (NativeCoordinateBasis*)place,
                     out result) == NativeResult.Ok;
         }
         // #144 stage 5: the World Field origin F (Unity world, double). Effects exchange Field data relative to F; unset,
@@ -326,21 +330,23 @@ namespace LiberaFx.Unity
             if (owner.world == 0) return false;
             double* p = stackalloc double[3];
             p[0] = x; p[1] = y; p[2] = z;
-            return NativeOrigin.libera_effect_world_set_field_origin(owner.world, p, ref owner.basis) == NativeResult.Ok;
+            fixed (CoordinateBasis* place = &owner.basis)
+                return LiberaNative.libera_effect_world_set_field_origin(owner.world, p, (NativeCoordinateBasis*)place) == NativeResult.Ok;
         }
         internal static bool GetFieldOrigin(out Vector3 position)
         {
             position = default;
             if (!instance || instance.world == 0) return false;
             double* p = stackalloc double[3];
-            if (NativeOrigin.libera_effect_world_get_field_origin(instance.world, ref instance.basis, p) != NativeResult.Ok) return false;
+            fixed (CoordinateBasis* place = &instance.basis)
+                if (LiberaNative.libera_effect_world_get_field_origin(instance.world, (NativeCoordinateBasis*)place, p) != NativeResult.Ok) return false;
             position = new Vector3((float)p[0], (float)p[1], (float)p[2]);
             return true;
         }
         private void OnDestroy()
         {
-            if (world != 0) { PreparedNative.libera_effect_world_release(world); world = 0; }
-            if (preparedCache != 0) { PreparedNative.libera_prepared_cache_release(preparedCache); preparedCache = 0; }
+            if (world != 0) { LiberaNative.libera_effect_world_release(world); world = 0; }
+            if (preparedCache != 0) { LiberaNative.libera_prepared_cache_release(preparedCache); preparedCache = 0; }
             if (instance == this) instance = null;
         }
     }

@@ -34,22 +34,4 @@ namespace LiberaFx.Unity
         /// <summary>Only an instance: quality, distance or the budget switched it off.</summary>
         SwitchedOff = 5
     }
-
-    // liberafx/StateSignals.h
-    internal static class NativeStateSignals
-    {
-#if UNITY_IOS && !UNITY_EDITOR
-        private const string Library = "__Internal";
-#else
-        private const string Library = "liberafx_native";
-#endif
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_state_signals_create(out ulong signals);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_state_signals_release(ulong signals);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_state_signals_set_heard(ulong signals, uint heard);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_spawnable_host_effect_id(ulong host, out ulong id);
-    }
 }

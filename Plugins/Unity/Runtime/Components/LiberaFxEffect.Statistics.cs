@@ -29,7 +29,7 @@ namespace LiberaFx.Unity
 
         /// <summary>#88: the topology backend the playing host was created with (Parent when nothing plays).</summary>
         public LiberaFxTopologyBackend TopologyBackendInUse =>
-            host != null && NativeTopologyCompute.libera_spawnable_host_topology_backend(host.RuntimeHandle, out var backend) == NativeResult.Ok &&
+            host != null && LiberaNative.libera_spawnable_host_topology_backend(host.RuntimeHandle, out var backend) == NativeResult.Ok &&
             backend == 1 ? LiberaFxTopologyBackend.ComputeOnly : LiberaFxTopologyBackend.Parent;
 
         private unsafe void ReportStatistics(NativeSpawnableHost current)

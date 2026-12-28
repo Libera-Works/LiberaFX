@@ -76,7 +76,7 @@ namespace LiberaFx.Unity
             var box = stackalloc double[16];
             for (var lane = 0; lane < 16; ++lane) box[lane] = domainToWorld[lane / 4, lane % 4];
             plan.structSize = (uint)sizeof(NativeFluid3DLightPlan);
-            NativeFluid.Require(NativeFluid.libera_fluid3d_light(ref native, ref scene, box, ref plan), "libera_fluid3d_light");
+            NativeFluid.Require(LiberaNative.libera_fluid3d_light(&native, &scene, box, ref plan), "libera_fluid3d_light");
         }
 
         internal void SmokeMoved() => madeFrom = 0;

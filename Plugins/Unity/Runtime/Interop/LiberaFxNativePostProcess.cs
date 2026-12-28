@@ -20,7 +20,7 @@ namespace LiberaFx.Unity
                 fixed (double* lens = projection)
                 fixed (NativePostProcessModule* items = entries)
                 {
-                    return Native.libera_spawnable_host_post_process_modules(Alive, camera, lens, items, (uint)entries.Length, out count);
+                    return LiberaNative.libera_spawnable_host_post_process_modules(Alive, camera, lens, items, (uint)entries.Length, out count);
                 }
             }
         }

@@ -34,9 +34,8 @@ namespace LiberaFx.Unity
 
         private static LiberaFxStage Make(ulong signals, ulong globals)
         {
-            NativePlayer.ValidateLayout();
             var options = new NativeStageOptions { structSize = (uint)sizeof(NativeStageOptions), signals = signals, globals = globals };
-            NativeInstance.Check(NativePlayer.libera_stage_create(ref options, out var made));
+            NativeInstance.Check(LiberaNative.libera_stage_create(&options, out var made));
             return new LiberaFxStage { handle = made };
         }
 
@@ -53,19 +52,19 @@ namespace LiberaFx.Unity
         private void ReleaseWhenEmpty()
         {
             if (players != 0 || handle == 0 || !retired && this != preview || drawing || telling != 0) return;
-            NativePlayer.libera_stage_release(handle);
+            LiberaNative.libera_stage_release(handle);
             handle = 0;
             if (this == preview) preview = null;
         }
 
-        internal void SetGlobals(ulong globals) => NativeInstance.Check(NativePlayer.libera_stage_set_globals(handle, globals));
+        internal void SetGlobals(ulong globals) => NativeInstance.Check(LiberaNative.libera_stage_set_globals(handle, globals));
 
         // ---- The effects ----
 
         internal NativeResult CreatePlayer(LiberaFxEffect effect, out ulong player, out uint user)
         {
             user = free.Count != 0 ? free.Pop() : used++;
-            var result = NativePlayer.libera_player_create(handle, user, out player);
+            var result = LiberaNative.libera_player_create(handle, user, out player);
             if (result != NativeResult.Ok)
             {
                 free.Push(user);
@@ -82,7 +81,7 @@ namespace LiberaFx.Unity
         internal void ReleasePlayer(ulong player, uint user)
         {
             if (telling == 0) { Release(player, user); return; }
-            NativePlayer.libera_player_drop_events(player);
+            LiberaNative.libera_player_drop_events(player);
             leaving.Add((player, user));
         }
 
@@ -95,7 +94,7 @@ namespace LiberaFx.Unity
 
         private void Release(ulong player, uint user)
         {
-            NativePlayer.libera_player_release(player);
+            LiberaNative.libera_player_release(player);
             effects[user] = null;
             free.Push(user);
             --players;
@@ -111,7 +110,7 @@ namespace LiberaFx.Unity
 
         internal LiberaFxEffect Find(ulong effectId)
         {
-            if (!IsUsable || NativePlayer.libera_stage_find_player(handle, effectId, out var player) != NativeResult.Ok || player == 0) return null;
+            if (!IsUsable || LiberaNative.libera_stage_find_player(handle, effectId, out var player) != NativeResult.Ok || player == 0) return null;
             foreach (var effect in effects)
                 if (effect && effect.Player == player) return effect;
             return null;
@@ -122,7 +121,7 @@ namespace LiberaFx.Unity
         internal NativeResult Add(ulong world, LiberaFxEffect effect, double delta, double timeScale)
         {
             var add = new NativeStageAdd { player = effect.Player, delta = delta, timeScale = timeScale };
-            return NativePlayer.libera_stage_add(handle, world, ref add);
+            return LiberaNative.libera_stage_add(handle, world, &add);
         }
 
         /// <summary>A frame of the game: also when nothing plays, as it tells what waits.</summary>
@@ -130,7 +129,7 @@ namespace LiberaFx.Unity
         {
             if (!IsUsable) return NativeResult.NotReady;
             if (drawing || telling != 0) return NativeResult.Busy;
-            var result = NativePlayer.libera_stage_begin_frame(handle, world, worldDelta, out var list, out var count);
+            var result = LiberaNative.libera_stage_begin_frame(handle, world, worldDelta, out var list, out var count);
             return result == NativeResult.Ok ? Run(world, list, count, simulation) : result;
         }
 
@@ -140,7 +139,7 @@ namespace LiberaFx.Unity
             if (!IsUsable) return NativeResult.NotReady;
             if (drawing) return NativeResult.Busy;
             if (telling != 0) world = toldWorld;
-            var result = NativePlayer.libera_stage_begin_step(handle, world, chosen, chosenCount, delta, 0, out var list, out var count);
+            var result = LiberaNative.libera_stage_begin_step(handle, world, chosen, chosenCount, delta, 0, out var list, out var count);
             return result == NativeResult.Ok ? Run(world, list, count, null) : result;
         }
 
@@ -161,7 +160,7 @@ namespace LiberaFx.Unity
             }
             finally
             {
-                if (handle != 0) NativePlayer.libera_stage_end_frame(handle);
+                if (handle != 0) LiberaNative.libera_stage_end_frame(handle);
                 ReleaseLeaving();
                 ReleaseWhenEmpty();
             }
@@ -176,7 +175,7 @@ namespace LiberaFx.Unity
             for (var index = 0; index < count; ++index) ItemEffect(index)?.WriteInputs(items[index]);
             if (count != 0) simulation?.BeforeAdvance(this);
             NativeResult result;
-            using (LiberaFxEffect.AdvanceMarker.Auto()) result = NativePlayer.libera_stage_advance(handle);
+            using (LiberaFxEffect.AdvanceMarker.Auto()) result = LiberaNative.libera_stage_advance(handle);
             if (result == NativeResult.Ok)
                 for (var index = 0; index < count; ++index) items[index].result = list[index].result;
             if (count != 0) simulation?.AfterAdvance(this, result);
@@ -202,7 +201,7 @@ namespace LiberaFx.Unity
         /// <summary>Makes and removes what is drawn for Spawnable instances. player: also what a call has ended just now.</summary>
         internal void ApplyScopes(ulong player = 0)
         {
-            if (NativePlayer.libera_stage_scopes(handle, player, out var list, out var count) != NativeResult.Ok || count == 0) return;
+            if (LiberaNative.libera_stage_scopes(handle, player, out var list, out var count) != NativeResult.Ok || count == 0) return;
             // Core's list ends with the next call of the stage, which what is made here can cause.
             var taken = scopes ?? new NativeStageScope[16];
             scopes = null;
@@ -217,7 +216,7 @@ namespace LiberaFx.Unity
         }
 
         /// <summary>What a step of the debugger brings is told with the next frame.</summary>
-        internal void Gather(ulong player) => NativePlayer.libera_stage_gather(handle, player);
+        internal void Gather(ulong player) => LiberaNative.libera_stage_gather(handle, player);
 
         // ---- The handlers of the game ----
 
@@ -237,7 +236,7 @@ namespace LiberaFx.Unity
             ++telling;
             try
             {
-                while (IsUsable && NativePlayer.libera_stage_next_event(handle, ref item, out var has) == NativeResult.Ok && has != 0)
+                while (IsUsable && LiberaNative.libera_stage_next_event(handle, ref item, out var has) == NativeResult.Ok && has != 0)
                 {
                     Delivery = ++deliveries;
                     try { Tell(item); }
@@ -258,7 +257,7 @@ namespace LiberaFx.Unity
             var effect = Of(item.user, item.player);
             if (effect is object && !effect)
             {
-                NativePlayer.libera_player_drop_events(item.player); // destroyed, and Unity has not told it yet
+                LiberaNative.libera_player_drop_events(item.player); // destroyed, and Unity has not told it yet
                 effect = null;
             }
             switch (item.kind)
@@ -281,7 +280,7 @@ namespace LiberaFx.Unity
             uint width;
             NativeResult result;
             fixed (byte* text = LiberaFxPackageNames.Text(name, stackalloc byte[LiberaFxPackageNames.TextRoom], Encoding.UTF8))
-                result = NativePlayer.libera_stage_event_property(handle, text, lanes, out width);
+                result = LiberaNative.libera_stage_event_property(handle, text, lanes, out width);
             if (result != NativeResult.Ok) return result;
             values = new double[Math.Min(width, 16u)];
             for (var index = 0; index < values.Length; ++index) values[index] = lanes[index];

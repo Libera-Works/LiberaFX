@@ -34,7 +34,7 @@ namespace LiberaFx.Unity
         private static unsafe ulong Number(string text)
         {
             fixed (byte* bytes = LiberaFxPackageNames.Text(text, stackalloc byte[LiberaFxPackageNames.TextRoom], Encoding.UTF8))
-                return Native.libera_name_id(bytes, (ulong)Encoding.UTF8.GetByteCount(text));
+                return LiberaNative.libera_name_id(bytes, (ulong)Encoding.UTF8.GetByteCount(text));
         }
     }
 
@@ -77,7 +77,7 @@ namespace LiberaFx.Unity
         {
             if (string.IsNullOrEmpty(text)) return 0;
             fixed (byte* bytes = LiberaFxPackageNames.Text(text, stackalloc byte[LiberaFxPackageNames.TextRoom], Encoding.UTF8))
-                return Native.libera_shared_name(bytes, (ulong)Encoding.UTF8.GetByteCount(text));
+                return LiberaNative.libera_shared_name(bytes, (ulong)Encoding.UTF8.GetByteCount(text));
         }
     }
 }

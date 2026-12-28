@@ -23,7 +23,7 @@ namespace LiberaFx.Unity
             public NativeResult SetOrigin(double[] hostPosition)
             {
                 if (hostPosition == null || hostPosition.Length != 3) return NativeResult.InvalidArgument;
-                fixed (double* lanes = hostPosition) return NativeOrigin.libera_spawnable_host_set_origin(Alive, lanes);
+                fixed (double* lanes = hostPosition) return LiberaNative.libera_spawnable_host_set_origin(Alive, lanes);
             }
 
             // O in host coordinates (double); fixed = false while O is not chosen yet (it reads zero then).
@@ -40,7 +40,7 @@ namespace LiberaFx.Unity
                 uint isFixed;
                 NativeResult result;
                 fixed (double* lanes = hostPosition)
-                    result = NativeOrigin.libera_spawnable_host_get_origin(Alive, null, lanes, out isFixed);
+                    result = LiberaNative.libera_spawnable_host_get_origin(Alive, null, lanes, out isFixed);
                 if (result != NativeResult.Ok) return result;
                 fixedOrigin = isFixed != 0;
                 if (fixedOrigin)
@@ -71,25 +71,5 @@ namespace LiberaFx.Unity
             // The basis changes what O reads in host coordinates.
             private void InvalidateOrigin() => originCached = placementCached = false;
         }
-    }
-
-    internal static unsafe class NativeOrigin
-    {
-#if UNITY_IOS && !UNITY_EDITOR
-        private const string Library = "__Internal";
-#else
-        private const string Library = "liberafx_native";
-#endif
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_spawnable_host_set_origin(ulong host, double* hostPosition);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_spawnable_host_get_origin(ulong host, double* effectOut, double* hostOut,
-            out uint outFixed);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_effect_world_set_field_origin(ulong world, double* position,
-            ref CoordinateBasis basis);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_effect_world_get_field_origin(ulong world, ref CoordinateBasis basis,
-            double* position);
     }
 }

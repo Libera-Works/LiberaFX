@@ -10,16 +10,16 @@ namespace LiberaFx.Unity
             internal NativeResult SetParticleFieldSource(uint source, uint field, uint[] dims, uint[] cells)
             {
                 if (dims == null || cells == null)
-                    return Native.libera_spawnable_host_set_particle_field_source(Alive, source, field, null, null);
+                    return LiberaNative.libera_spawnable_host_set_particle_field_source(Alive, source, field, null, null);
                 if (dims.Length != 3 || (long)cells.Length != 4L * dims[0] * dims[1] * dims[2])
                     return NativeResult.InvalidArgument;
                 fixed (uint* grid = dims)
                 fixed (uint* words = cells)
-                    return Native.libera_spawnable_host_set_particle_field_source(Alive, source, field, grid, words);
+                    return LiberaNative.libera_spawnable_host_set_particle_field_source(Alive, source, field, grid, words);
             }
 
             internal bool ParticleFieldSourceCollected(uint source) =>
-                Native.libera_spawnable_host_particle_field_source_collected(Alive, source, out var collected) == NativeResult.Ok &&
+                LiberaNative.libera_spawnable_host_particle_field_source_collected(Alive, source, out var collected) == NativeResult.Ok &&
                 collected != 0;
 
             // LIBERA_FIELD_SOURCE_*: the lists of Field sources, each with its own ids.
@@ -32,7 +32,7 @@ namespace LiberaFx.Unity
                 var bytes = containerId ?? CpuRootScopeContainer;
                 if (bytes.Length != 16) return NativeResult.InvalidArgument;
                 fixed (byte* container = bytes)
-                    return Native.libera_spawnable_host_set_field_source_scope(Alive, kind, source, container, instance);
+                    return LiberaNative.libera_spawnable_host_set_field_source_scope(Alive, kind, source, container, instance);
             }
 
             // #377: where the Fields that the scope reads stand (effect space); the box of a Particle Field counts from there.
@@ -42,7 +42,7 @@ namespace LiberaFx.Unity
                 if (bytes.Length != 16 || origin == null || origin.Length != 3) return NativeResult.InvalidArgument;
                 fixed (byte* container = bytes)
                 fixed (double* output = origin)
-                    return Native.libera_spawnable_host_field_origin(Alive, container, instance, output);
+                    return LiberaNative.libera_spawnable_host_field_origin(Alive, container, instance, output);
             }
         }
     }

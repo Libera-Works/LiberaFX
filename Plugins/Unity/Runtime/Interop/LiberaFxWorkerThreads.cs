@@ -46,14 +46,14 @@ namespace LiberaFx.Unity
                 {
                     if (handle != 0 || workerCount == 0) return handle;
                     Hook();
-                    if (PreparedNative.libera_worker_threads_create((uint)workerCount, out var created) != NativeResult.Ok)
+                    if (LiberaNative.libera_worker_threads_create((uint)workerCount, out var created) != NativeResult.Ok)
                         return 0;
                     handle = created;
                     threads = new Thread[workerCount];
                     for (var index = 0; index < threads.Length; ++index)
                     {
                         var lane = (uint)index;
-                        threads[index] = new Thread(() => PreparedNative.libera_worker_threads_main(created, lane))
+                        threads[index] = new Thread(() => LiberaNative.libera_worker_threads_main(created, lane))
                         {
                             IsBackground = true,
                             Name = "LiberaFX Worker " + index
@@ -71,9 +71,9 @@ namespace LiberaFx.Unity
             lock (Gate)
             {
                 if (handle == 0) return;
-                PreparedNative.libera_worker_threads_stop(handle);
+                LiberaNative.libera_worker_threads_stop(handle);
                 foreach (var thread in threads) thread.Join();
-                PreparedNative.libera_worker_threads_release(handle);
+                LiberaNative.libera_worker_threads_release(handle);
                 handle = 0;
                 threads = Array.Empty<Thread>();
             }

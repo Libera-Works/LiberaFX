@@ -839,7 +839,7 @@ namespace LiberaFx.Unity
                 for (var column = 0; column < 4; column++)
                     matrix[row * 4 + column] = m[row, column];
             fixed (uint* data = words)
-                return Native.libera_world_field_set_consumer_matrix(data, (uint)count, matrix) == NativeResult.Ok;
+                return LiberaNative.libera_world_field_set_consumer_matrix(data, (uint)count, matrix) == NativeResult.Ok;
         }
 
         // FNV-1a over the scope's container, instance id and the program's node id.
@@ -911,5 +911,4 @@ namespace LiberaFx.Unity
             else UnityEngine.Object.DestroyImmediate(value);
         }
     }
-
 }

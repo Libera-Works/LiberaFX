@@ -92,7 +92,7 @@ namespace LiberaFx.Unity
         {
             if (world == 0)
             {
-                var made = PreparedNative.libera_effect_world_create(maximumEffects, LiberaFxWorkerThreads.Handle, out world);
+                var made = LiberaNative.libera_effect_world_create(maximumEffects, LiberaFxWorkerThreads.Handle, out world);
                 if (made != NativeResult.Ok) { world = 0; return made; }
             }
             fixed (ulong* chosen = players) return stage.Step(world, chosen, (uint)count, delta);
@@ -100,7 +100,7 @@ namespace LiberaFx.Unity
 
         public void Dispose()
         {
-            if (world != 0) PreparedNative.libera_effect_world_release(world);
+            if (world != 0) LiberaNative.libera_effect_world_release(world);
             world = 0;
         }
     }

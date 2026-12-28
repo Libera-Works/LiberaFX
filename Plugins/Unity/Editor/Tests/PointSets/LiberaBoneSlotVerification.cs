@@ -319,7 +319,7 @@ namespace LiberaFx.Unity.Editor
             for (var index = 0u; index < 16; ++index)
             {
                 Require(effect.InspectCpuParticle(system, index, out var particle) == NativeResult.Ok, "Read particle " + index);
-                if (particle.Id != (ulong)point + 1) continue;
+                if (particle.id != (ulong)point + 1) continue;
                 if (bone == null)
                 {
                     Require(particle.SizeX == 0, $"{what}: nothing is drawn for point {point}");

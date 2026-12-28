@@ -34,7 +34,7 @@ namespace LiberaFx.Unity
 
         static ulong ViewOf(Camera camera) => (uint)camera.GetHashCode(); // the instance id; GetInstanceID is an error on Unity 7.0
 
-        static void Look(Camera camera, LiberaFxLodLevels levels, NativeLod.Draw draw, Transform owner)
+        static void Look(Camera camera, LiberaFxLodLevels levels, NativeLodDraw draw, Transform owner)
         {
             EndFrame();
             NativeLod.Look(draw, ViewOf(camera), Vector3.Distance(camera.transform.position, owner.position), levels.unitsPerMetre);

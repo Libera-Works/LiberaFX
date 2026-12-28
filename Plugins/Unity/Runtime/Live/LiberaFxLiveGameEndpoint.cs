@@ -58,7 +58,7 @@ namespace LiberaFx.Unity
             isolatedSessionRoot = privateSessionRoot;
             engineBindings = bindings;
         }
-        private void OnEnable()
+        private unsafe void OnEnable()
         {
             if (!developmentOptIn) return;
             try
@@ -70,8 +70,10 @@ namespace LiberaFx.Unity
                 Session = new LiberaFxLiveGameSession(true, transform, engineBindings);
                 var root = Encoding.UTF8.GetBytes(isolatedSessionRoot);
                 var engine = Encoding.UTF8.GetBytes("Unity");
-                var opened = LiberaFxLiveGameSession.libera_live_game_endpoint_open(Session.Handle, root, (ulong)root.Length,
-                    engine, (ulong)engine.Length, (uint)Process.GetCurrentProcess().Id);
+                NativeResult opened;
+                fixed (byte* path = root, name = engine)
+                    opened = LiberaNative.libera_live_game_endpoint_open(Session.Handle, path, (ulong)root.Length,
+                        name, (ulong)engine.Length, (uint)Process.GetCurrentProcess().Id);
                 EndpointDirectory = Session.EndpointText(0);
                 if (opened != NativeResult.Ok) throw new InvalidOperationException(Session.EndpointText(1));
                 // #141: transferred asset overrides outlive this endpoint; the marker shows them until the game exits.
@@ -83,14 +85,14 @@ namespace LiberaFx.Unity
         public void Pump()
         {
             if (Session == null) return;
-            LiberaFxLiveGameSession.libera_live_game_endpoint_pump(Session.Handle);
+            LiberaNative.libera_live_game_endpoint_pump(Session.Handle);
             LastError = Session.EndpointText(1);
         }
         private void OnDisable() => Teardown(); // explicit endpoint owner teardown
         private void Teardown()
         {
             if (Session == null) return;
-            LiberaFxLiveGameSession.libera_live_game_endpoint_close(Session.Handle);
+            LiberaNative.libera_live_game_endpoint_close(Session.Handle);
             Session.ShutdownAndForceDestroy();
             Session.Dispose();
             Session = null;

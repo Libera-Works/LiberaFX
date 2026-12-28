@@ -19,7 +19,7 @@ namespace LiberaFx.Unity
 
         ~ParticleSpriteAnimation()
         {
-            if (native != IntPtr.Zero) NativeParticleSprite.libera_particle_sprite_animation_destroy(native);
+            if (native != IntPtr.Zero) LiberaNative.libera_particle_sprite_animation_destroy(native);
         }
 
         internal unsafe void Validate()
@@ -27,13 +27,13 @@ namespace LiberaFx.Unity
             if (version != 1 || partCount < 0 || partCount > 32 || values == null)
                 throw new InvalidOperationException("Invalid particle sprite timeline.");
             if (native != IntPtr.Zero && ReferenceEquals(configured, values)) return;
-            if (native != IntPtr.Zero) NativeParticleSprite.libera_particle_sprite_animation_destroy(native);
+            if (native != IntPtr.Zero) LiberaNative.libera_particle_sprite_animation_destroy(native);
             native = IntPtr.Zero;
             configured = Array.Empty<double>();
             if (values.Length == 0 && partCount == 0) return;
-            int result;
+            NativeResult result;
             fixed (double* data = values)
-                result = NativeParticleSprite.libera_particle_sprite_animation_create(data, (ulong)values.Length, (uint)partCount, out native);
+                result = LiberaNative.libera_particle_sprite_animation_create(data, (ulong)values.Length, (uint)partCount, out native);
             if (result != NativeParticleSprite.Ok)
                 throw new InvalidOperationException("Invalid particle sprite timeline: " + result + ".");
             configured = values;
@@ -44,7 +44,7 @@ namespace LiberaFx.Unity
             Validate();
             var sample = new NativeParticleSpriteSample { structSize = (uint)System.Runtime.InteropServices.Marshal.SizeOf<NativeParticleSpriteSample>() };
             var result = part < 0 || native == IntPtr.Zero ? NativeParticleSprite.InvalidArgument :
-                NativeParticleSprite.libera_particle_sprite_animation_sample(native, (uint)part, age, frameBlend ? 1u : 0u, ref sample);
+                LiberaNative.libera_particle_sprite_animation_sample(native, (uint)part, age, frameBlend ? 1u : 0u, ref sample);
             if (result != NativeParticleSprite.Ok) throw new InvalidOperationException("Invalid particle sprite age/part: " + result + ".");
             return sample;
         }
@@ -82,7 +82,7 @@ namespace LiberaFx.Unity
             Validate();
             if (native == IntPtr.Zero) return true;
             if (width < 0 || height < 0) return false;
-            return NativeParticleSprite.libera_particle_sprite_animation_texture_matches(native, (uint)width, (uint)height, out var matches) ==
+            return LiberaNative.libera_particle_sprite_animation_texture_matches(native, (uint)width, (uint)height, out var matches) ==
                 NativeParticleSprite.Ok && matches != 0;
         }
 
@@ -91,7 +91,7 @@ namespace LiberaFx.Unity
             Validate();
             if (native == IntPtr.Zero) return;
             var info = new NativeParticleSpriteAnimationInfo { structSize = 16 };
-            if (NativeParticleSprite.libera_particle_sprite_animation_info(native, ref info) != NativeParticleSprite.Ok || info.gpuCompatible == 0)
+            if (LiberaNative.libera_particle_sprite_animation_info(native, ref info) != NativeParticleSprite.Ok || info.gpuCompatible == 0)
                 throw new InvalidOperationException("Sprite timing exceeds GPU float precision.");
         }
     }

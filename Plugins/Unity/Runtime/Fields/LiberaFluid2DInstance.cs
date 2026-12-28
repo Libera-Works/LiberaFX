@@ -71,7 +71,7 @@ namespace LiberaFx.Unity
             sourceMap = prepared.texture;
             drawRows = prepared.drawMatrixRowNodeBytes;
             var native = settings.Native();
-            NativeFluid.Require(NativeFluid.libera_fluid2d_validate(ref native), "libera_fluid2d_validate");
+            NativeFluid.Require(LiberaNative.libera_fluid2d_validate(&native), "libera_fluid2d_validate");
             work = new LiberaGpuKeptBuffers { readBack = _ => FluidField.Taken() };
             if (prepared.fluidField != null) FluidField = new LiberaFluidFieldReadback(prepared.fluidField);
             PlaceDomain();

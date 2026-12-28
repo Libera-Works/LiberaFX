@@ -16,37 +16,6 @@ namespace LiberaFx.Unity
     internal sealed class LiberaGpuDrawBoxes : IDisposable
     {
         const int Words = 6; // Core's kLbDrawnBoxWords
-        const string Library =
-#if UNITY_IOS && !UNITY_EDITOR
-            "__Internal";
-#else
-            "liberafx_native";
-#endif
-
-        [StructLayout(LayoutKind.Sequential)]
-        internal unsafe struct Seen // LiberaDrawnBoxSeen
-        {
-            internal uint any, reserved;
-            internal fixed double min[3], max[3], nearMin[3], nearMax[3];
-
-            /// <summary>For callers that may not use pointers: min, max, nearMin, nearMax, three numbers each.</summary>
-            internal double[] Corners()
-            {
-                var corners = new double[12];
-                for (var lane = 0; lane < 3; ++lane)
-                {
-                    corners[lane] = min[lane];
-                    corners[3 + lane] = max[lane];
-                    corners[6 + lane] = nearMin[lane];
-                    corners[9 + lane] = nearMax[lane];
-                }
-                return corners;
-            }
-        }
-
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        static extern unsafe NativeResult libera_drawn_box_add(ref Seen seen, uint* words, double* camera);
-
         /// <summary>One draw of one effect: a frame that finds its last read-back on the way is left out, never waited for.</summary>
         internal sealed class Draw
         {
@@ -60,12 +29,12 @@ namespace LiberaFx.Unity
             }
         }
 
-        readonly Dictionary<(string node, string renderer, bool camera), Seen> seen = new Dictionary<(string, string, bool), Seen>();
+        readonly Dictionary<(string node, string renderer, bool camera), NativeDrawnBoxSeen> seen = new Dictionary<(string, string, bool), NativeDrawnBoxSeen>();
         readonly Stack<LiberaGpuKeptBuffers> free = new Stack<LiberaGpuKeptBuffers>();
         bool disposed;
 
         /// <summary>Everything seen so far, by GPU Particle, renderer and whether the box is around the camera.</summary>
-        internal IEnumerable<((string node, string renderer, bool camera) key, Seen box)> Boxes =>
+        internal IEnumerable<((string node, string renderer, bool camera) key, NativeDrawnBoxSeen box)> Boxes =>
             seen.OrderBy(item => item.Key.node, StringComparer.Ordinal).ThenBy(item => item.Key.renderer, StringComparer.Ordinal)
                 .Select(item => (item.Key, item.Value));
 
@@ -138,7 +107,7 @@ namespace LiberaFx.Unity
             for (var index = 0; index < Words; ++index) words[index] = values[index];
             var camera = stackalloc double[] { eye.x, eye.y, eye.z };
             seen.TryGetValue(key, out var box);
-            if (libera_drawn_box_add(ref box, words, camera) == NativeResult.Ok && box.any != 0) seen[key] = box;
+            if (LiberaNative.libera_drawn_box_add(ref box, words, camera) == NativeResult.Ok && box.any != 0) seen[key] = box;
         }
 
         public void Dispose()
@@ -177,6 +146,28 @@ namespace LiberaFx.Unity
         {
             if (drawBoxes != null && !topology.DrawSkipped && stripBoxes.TryGetValue(topology, out var draw))
                 drawBoxes.MeasureStrips(draw, topology, transform, camera, effectToWorld);
+        }
+    }
+}
+
+namespace LiberaFx
+{
+    using LiberaFx.Unity;
+
+    internal unsafe partial struct NativeDrawnBoxSeen
+    {
+        /// <summary>For callers that may not use pointers: min, max, nearMin, nearMax, three numbers each.</summary>
+        internal double[] Corners()
+        {
+            var corners = new double[12];
+            for (var lane = 0; lane < 3; ++lane)
+            {
+                corners[lane] = min[lane];
+                corners[3 + lane] = max[lane];
+                corners[6 + lane] = nearMin[lane];
+                corners[9 + lane] = nearMax[lane];
+            }
+            return corners;
         }
     }
 }

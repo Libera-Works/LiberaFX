@@ -71,7 +71,8 @@ namespace LiberaFx.Unity
                     GraphicsBuffer.IndirectDrawIndexedArgs.size);
                 meshArgs.SetData(new[] { new GraphicsBuffer.IndirectDrawIndexedArgs { instanceCount = 1 } });
                 var table = new int[4096];
-                var result = LiberaFxMetaballNative.libera_metaball_tri_table(table, (uint)table.Length);
+                NativeResult result;
+                unsafe { fixed (int* target = table) result = LiberaNative.libera_metaball_tri_table(target, (uint)table.Length); }
                 if (result != NativeResult.Ok) throw new InvalidOperationException("Could not read the metaball triangle table: " + result);
                 triTable.SetData(table);
 

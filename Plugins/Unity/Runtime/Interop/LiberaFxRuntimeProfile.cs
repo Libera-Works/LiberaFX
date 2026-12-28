@@ -35,7 +35,7 @@ namespace LiberaFx.Unity
             NativeResult result;
             fixed (byte* data = bytes)
             fixed (byte* buffer = message)
-                result = Native.libera_runtime_profile_parse(data, (uint)bytes.Length, out parsed, buffer, (uint)message.Length);
+                result = LiberaNative.libera_runtime_profile_parse(data, (uint)bytes.Length, out parsed, buffer, (uint)message.Length);
             if (result != NativeResult.Ok)
             {
                 error = Encoding.UTF8.GetString(message).TrimEnd('\0');
@@ -49,7 +49,7 @@ namespace LiberaFx.Unity
 
         public static void Clear()
         {
-            if (active != 0) Native.libera_runtime_profile_release(active);
+            if (active != 0) LiberaNative.libera_runtime_profile_release(active);
             active = 0;
             activeText = null;
         }
@@ -58,21 +58,21 @@ namespace LiberaFx.Unity
         public static HostQualityTier Tier(HostQualitySnapshot quality)
         {
             if (quality.Availability == HostQualityAvailability.Known) return quality.Tier;
-            if (active != 0 && Native.libera_runtime_profile_default_tier(active, out var tier, out var found) == NativeResult.Ok && found != 0)
+            if (active != 0 && LiberaNative.libera_runtime_profile_default_tier(active, out var tier, out var found) == NativeResult.Ok && found != 0)
                 return (HostQualityTier)tier;
             return HostQualityTier.High;
         }
 
         /// <summary>#146: the active profile's defaultTier (0..4), or -1 when there is no profile or it sets none.</summary>
         public static int DefaultTier() =>
-            active != 0 && Native.libera_runtime_profile_default_tier(active, out var tier, out var found) == NativeResult.Ok &&
+            active != 0 && LiberaNative.libera_runtime_profile_default_tier(active, out var tier, out var found) == NativeResult.Ok &&
             found != 0 ? tier : -1;
 
         /// <summary>The profile's value for a limit, or the fallback when no profile is active or it leaves the key out.</summary>
         public static ulong Limit(uint limit, HostQualityTier tier, ulong fallback)
         {
             if (active == 0) return fallback;
-            return Native.libera_runtime_profile_limit(active, limit, (byte)tier, out var value, out var found) == NativeResult.Ok && found != 0
+            return LiberaNative.libera_runtime_profile_limit(active, limit, (byte)tier, out var value, out var found) == NativeResult.Ok && found != 0
                 ? value : fallback;
         }
     }

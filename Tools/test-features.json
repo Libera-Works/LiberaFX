@@ -5761,10 +5761,10 @@
       }
     },
     {
-      "id": "unity-struct-sizes",
-      "title": "Unity Struct Sizes",
+      "id": "csharp-declarations",
+      "title": "C# Declarations",
       "group": "core",
-      "summary": "The sizes that Unity's C# copies of the C structs are checked with are written by hand; a native test compares every one of them with sizeof, without Unity. A file that runs every test (ownership.everything) is left out here, because an owner would narrow it.",
+      "summary": "The C# declarations of the C interface, generated from the C headers (#607), checked by the C++ compiler and by .NET without Unity. A file that runs every test (ownership.everything) is left out here, because an owner would narrow it.",
       "paths": [
         "Core/include/liberafx/Base.h",
         "Core/include/liberafx/Collision.h",
@@ -5782,11 +5782,17 @@
         "Core/include/liberafx/renderer/RenderGraph.h",
         "Core/include/liberafx/renderer/Ribbon.h",
         "Core/include/liberafx/renderer/Sprite.h",
-        "Core/tests/Interop/UnityStructSizesTests.cpp",
-        "Core/tests/cmake/unity-struct-sizes.cmake",
+        "Core/tests/Interop/CSharpDeclarationsTests.generated.cpp",
+        "Core/tests/cmake/csharp-declarations.cmake",
         "Plugins/Unity/Runtime/Interop/LiberaFxNativeFluid.cs",
         "Plugins/Unity/Runtime/Interop/LiberaFxNativePreview.cs",
         "Plugins/Unity/Runtime/Interop/LiberaFxNativeTypes.cs",
+        "Plugins/Unity/Editor/Preview/LiberaLivePreviewNative.generated.cs",
+        "Plugins/Unity/Runtime/Interop/LiberaNative.generated.cs",
+        "Tests/CSharpDeclarationsTests.cs",
+        "Tools/Write-CSharpDeclarations.py",
+        "Tools/Test-CSharpDeclarations.py",
+        "Tools/liberatools/c_headers.py",
         "Plugins/Unity/Runtime/Procedural/LiberaFxProceduralNative.cs",
         "Plugins/Unity/Runtime/Renderer/Ribbon/LiberaFxRibbon.cs",
         "Plugins/Unity/Runtime/Renderer/Ribbon/LiberaFxTopologyCompute.cs",
@@ -5795,10 +5801,12 @@
       ],
       "dependsOn": [],
       "tests": {
-        "ctest": ["liberafx_unity_struct_sizes_tests"]
+        "dotnet": ["--csharp-declarations"],
+        "ctest": ["liberafx_csharp_declarations_tests"]
       },
       "smoke": {
-        "ctest": ["liberafx_unity_struct_sizes_tests"]
+        "dotnet": ["--csharp-declarations"],
+        "ctest": ["liberafx_csharp_declarations_tests"]
       }
     },
     {

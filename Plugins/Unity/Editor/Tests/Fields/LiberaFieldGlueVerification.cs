@@ -200,7 +200,7 @@ namespace LiberaFx.Unity.Editor
             var nodeId = new NativeSignal(system ?? pebbleSystem).Id;
             Require(effects[1].InspectCpuParticleCount(nodeId, out var count) == NativeResult.Ok, "Read CPU particle count.");
             for (var index = 0u; index < count; ++index)
-                if (effects[1].InspectCpuParticle(nodeId, index, out var particle) == NativeResult.Ok && particle.Id == id)
+                if (effects[1].InspectCpuParticle(nodeId, index, out var particle) == NativeResult.Ok && particle.id == id)
                     return new Vector4((float)particle.ColorR, (float)particle.ColorG, (float)particle.ColorB, (float)particle.ColorA);
             throw new InvalidOperationException("Pebble particle " + id + " is not alive.");
         }

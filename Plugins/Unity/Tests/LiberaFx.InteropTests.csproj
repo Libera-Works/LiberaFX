@@ -9,6 +9,7 @@
   <ItemGroup>
     <Compile Include="InteropContractTests.cs" />
     <Compile Include="UnityFreeInterop.cs" />
+    <Compile Include="..\Runtime\Interop\LiberaNative.generated.cs" />
     <Compile Include="..\Runtime\Interop\LiberaFxNative.cs" />
     <Compile Include="..\Runtime\Interop\LiberaFxNativeTypes.cs" />
     <Compile Include="..\Runtime\Interop\LiberaFxName.cs" />

@@ -65,7 +65,7 @@ namespace LiberaFx.Unity
         private static bool Describe(ulong globals, byte* id, out uint kind, out uint type, out string name)
         {
             var text = stackalloc byte[256];
-            var result = NativeGlobals.libera_global_io_describe(globals, id, out kind, out type, out _, text, 256, out var length);
+            var result = LiberaNative.libera_global_io_describe(globals, id, out kind, out type, out _, text, 256, out var length);
             name = result == NativeResult.Ok ? NameOf(id, new ReadOnlySpan<byte>(text, (int)length)) : "";
             return result == NativeResult.Ok || result == NativeResult.InsufficientWork;
         }
@@ -95,7 +95,7 @@ namespace LiberaFx.Unity
         // Before the effect's first step.
         internal static void Join(LiberaFxEffect effect, NativeInstance.NativeSpawnableHostBase host, LiberaFxStage stage)
         {
-            if (NativeGlobals.libera_spawnable_host_uses_global_io(host.RuntimeHandle, out var uses) != NativeResult.Ok || uses == 0) return;
+            if (LiberaNative.libera_spawnable_host_uses_global_io(host.RuntimeHandle, out var uses) != NativeResult.Ok || uses == 0) return;
             var globals = Store();
             if (globals == 0) return;
             var basis = host.CoordinateBasis;
@@ -103,7 +103,7 @@ namespace LiberaFx.Unity
             {
                 hasBasis = true;
                 effectBasis = basis;
-                NativeGlobals.libera_global_io_set_coordinate_basis(globals, ref basis);
+                LiberaNative.libera_global_io_set_coordinate_basis(globals, (NativeCoordinateBasis*)&basis);
             }
             else if (!basisWarned && !effectBasis.Equals(basis))
             {
@@ -118,7 +118,7 @@ namespace LiberaFx.Unity
         // Known when the effect has the globals, which its start gives it.
         internal static void WarnOfMismatches(LiberaFxEffect effect, NativeInstance.NativeSpawnableHostBase host)
         {
-            if (NativeGlobals.libera_spawnable_host_global_io_mismatches(host.RuntimeHandle, out var mismatches) == NativeResult.Ok && mismatches != 0)
+            if (LiberaNative.libera_spawnable_host_global_io_mismatches(host.RuntimeHandle, out var mismatches) == NativeResult.Ok && mismatches != 0)
                 Debug.LogWarning("LIBERA FX: " + effect.name + " was exported when " + mismatches + " of its globals had another type. They keep " +
                     "their initial values and hear nothing. Export the effect again.", effect);
         }

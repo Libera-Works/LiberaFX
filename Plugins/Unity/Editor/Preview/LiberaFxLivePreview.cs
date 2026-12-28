@@ -75,21 +75,21 @@ namespace LiberaFx.Unity
         };
 
         // The library keeps the function pointers, so the delegates stay.
-        private static readonly Api.Open open = OnOpen;
-        private static readonly Api.Send send = OnSend;
-        private static readonly Api.Close close = OnClose;
-        private static readonly Api.AcceptPackage acceptPackage = OnPackage;
-        private static readonly Api.SetPlayback setPlayback = OnPlayback;
-        private static readonly Api.ApplyParameters applyParameters = OnParameters;
-        private static readonly Api.Event reset = OnReset;
-        private static readonly Api.Event ended = OnEnded;
-        private static readonly Api.SetInstances setInstances = OnInstances;
-        private static readonly Api.SetQuality setQuality = OnQuality;
-        private static readonly Api.SetLodDistance setLodDistance = OnLodDistance;
-        private static readonly Api.SendSignals sendSignals = OnSignals;
-        private static readonly Api.TakeText compileError = OnCompileError;
-        private static readonly Api.ReadStatistics readStatistics = OnStatistics;
-        private static readonly Api.TakeText answerRequest = OnRequest;
+        private static readonly NativeLivePreviewEngineOpen open = OnOpen;
+        private static readonly NativeLivePreviewEngineSend send = OnSend;
+        private static readonly NativeLivePreviewEngineClose close = OnClose;
+        private static readonly NativeLivePreviewEngineAcceptPackage acceptPackage = OnPackage;
+        private static readonly NativeLivePreviewEngineSetPlayback setPlayback = OnPlayback;
+        private static readonly NativeLivePreviewEngineApplyParameters applyParameters = OnParameters;
+        private static readonly NativeLivePreviewEngineReset reset = OnReset;
+        private static readonly NativeLivePreviewEngineEnded ended = OnEnded;
+        private static readonly NativeLivePreviewEngineSetInstances setInstances = OnInstances;
+        private static readonly NativeLivePreviewEngineSetQuality setQuality = OnQuality;
+        private static readonly NativeLivePreviewEngineSetLodDistance setLodDistance = OnLodDistance;
+        private static readonly NativeLivePreviewEngineSendSignals sendSignals = OnSignals;
+        private static readonly NativeLivePreviewEngineCompileError compileError = OnCompileError;
+        private static readonly NativeLivePreviewEngineReadStatistics readStatistics = OnStatistics;
+        private static readonly NativeLivePreviewEngineAnswerRequest answerRequest = OnRequest;
 
         private readonly object gate = new object(); // the handle, for the threads of the socket
         private readonly LiberaFxNativeMemory statistics = new LiberaFxNativeMemory();
@@ -113,17 +113,17 @@ namespace LiberaFx.Unity
                 {
                     var capabilities = preview != null ? new[] { "assets", "resourceIdentity", "statistics" }
                         : new[] { "assets", "resourceIdentity" };
-                    var settings = new Api.Settings
+                    var settings = new NativeLivePreviewSettings
                     {
-                        structSize = (uint)sizeof(Api.Settings), engine = memory.Text("Unity"),
+                        structSize = (uint)sizeof(NativeLivePreviewSettings), engine = memory.Text("Unity"),
                         previewCapability = memory.Text(preview != null ? "unityPackagePreview" : null),
                         capabilities = memory.Texts(capabilities), capabilityCount = (uint)capabilities.Length,
                         maximumMessage = MaximumMessage, viewerName = memory.Text("Unity Editor"),
                         renderer = memory.Text(LiberaFxGraphics.RendererId())
                     };
-                    var engine = new Api.Engine
+                    var engine = new NativeLivePreviewEngine
                     {
-                        structSize = (uint)sizeof(Api.Engine), user = GCHandle.ToIntPtr(self),
+                        structSize = (uint)sizeof(NativeLivePreviewEngine), user = GCHandle.ToIntPtr(self),
                         open = Pointer(open), send = Pointer(send), close = Pointer(close), acceptPackage = Pointer(acceptPackage),
                         setPlayback = Pointer(setPlayback), applyParameters = Pointer(applyParameters), reset = Pointer(reset),
                         ended = Pointer(ended), setInstances = Pointer(setInstances), setQuality = Pointer(setQuality),
@@ -131,7 +131,7 @@ namespace LiberaFx.Unity
                         compileError = Pointer(compileError), readStatistics = Pointer(readStatistics),
                         answerRequest = Pointer(answerRequest)
                     };
-                    var result = Api.libera_live_preview_create(&settings, &engine, out handle);
+                    var result = LiberaLivePreviewNative.libera_live_preview_create(&settings, &engine, out handle);
                     if (result != NativeResult.Ok) throw new InvalidOperationException("Could not create the live preview: " + result);
                 }
                 socket = createSocket != null ? createSocket(this) : new LiberaFxPreviewSocket(this);
@@ -152,7 +152,7 @@ namespace LiberaFx.Unity
         {
             effectMessage = null;
             using (var memory = new LiberaFxNativeMemory())
-                Api.libera_live_preview_discover(handle, string.IsNullOrEmpty(testPipe) ? null : memory.Text(testPipe));
+                LiberaLivePreviewNative.libera_live_preview_discover(handle, string.IsNullOrEmpty(testPipe) ? null : memory.Text(testPipe));
         }
 
         /// <summary>The found editors while the state is Choose: the process (0 for a pipe of a test) and the pipe for Select.</summary>
@@ -164,8 +164,8 @@ namespace LiberaFx.Unity
                 var count = Status.candidateCount;
                 for (var index = 0u; index < count; ++index)
                 {
-                    var candidate = new Api.Candidate { structSize = (uint)sizeof(Api.Candidate) };
-                    if (Api.libera_live_preview_candidate(handle, index, &candidate) == NativeResult.Ok)
+                    var candidate = new NativeLivePreviewCandidate { structSize = (uint)sizeof(NativeLivePreviewCandidate) };
+                    if (LiberaLivePreviewNative.libera_live_preview_candidate(handle, index, ref candidate) == NativeResult.Ok)
                         found.Add((candidate.processId, Api.Text(candidate.pipeName)));
                 }
                 return found;
@@ -175,7 +175,7 @@ namespace LiberaFx.Unity
         internal bool Select(string pipe)
         {
             using (var memory = new LiberaFxNativeMemory())
-                return Api.libera_live_preview_select(handle, memory.Text(pipe)) == NativeResult.Ok;
+                return LiberaLivePreviewNative.libera_live_preview_select(handle, memory.Text(pipe)) == NativeResult.Ok;
         }
 
         internal bool Connect(string invitation)
@@ -183,27 +183,27 @@ namespace LiberaFx.Unity
             effectMessage = null;
             var bytes = Encoding.UTF8.GetBytes(invitation ?? "");
             using (var memory = new LiberaFxNativeMemory())
-                return Api.libera_live_preview_connect_invitation(handle, memory.Text(invitation ?? ""), (ulong)bytes.Length, null) ==
+                return LiberaLivePreviewNative.libera_live_preview_connect_invitation(handle, memory.Text(invitation ?? ""), (ulong)bytes.Length, null) ==
                     NativeResult.Ok;
         }
 
-        internal void Disconnect() => Api.libera_live_preview_disconnect(handle);
+        internal void Disconnect() => LiberaLivePreviewNative.libera_live_preview_disconnect(handle);
 
         /// <summary>Every editor update: the messages that came, then the effect goes on.</summary>
         internal void Tick(double seconds)
         {
-            Api.libera_live_preview_tick(handle, Math.Max(0, seconds));
+            LiberaLivePreviewNative.libera_live_preview_tick(handle, Math.Max(0, seconds));
             if (preview == null) return;
             preview.Tick();
-            if (preview.TakeStopped()) Api.libera_live_preview_effect_stopped(handle);
+            if (preview.TakeStopped()) LiberaLivePreviewNative.libera_live_preview_effect_stopped(handle);
         }
 
-        internal Api.Status Status
+        internal NativeLivePreviewStatus Status
         {
             get
             {
-                var status = new Api.Status { structSize = (uint)sizeof(Api.Status) };
-                Api.libera_live_preview_status(handle, &status);
+                var status = new NativeLivePreviewStatus { structSize = (uint)sizeof(NativeLivePreviewStatus) };
+                LiberaLivePreviewNative.libera_live_preview_status(handle, ref status);
                 return status;
             }
         }
@@ -238,9 +238,9 @@ namespace LiberaFx.Unity
             var ending = handle;
             if (ending != IntPtr.Zero)
             {
-                Api.libera_live_preview_disconnect(ending); // the socket closes and the effect goes, while everything is there
+                LiberaLivePreviewNative.libera_live_preview_disconnect(ending); // the socket closes and the effect goes, while everything is there
                 lock (gate) handle = IntPtr.Zero;               // from here on no thread of the socket gets in
-                Api.libera_live_preview_destroy(ending);
+                LiberaLivePreviewNative.libera_live_preview_destroy(ending);
             }
             socket?.Dispose();
             statistics.Dispose();
@@ -256,13 +256,13 @@ namespace LiberaFx.Unity
             var token = stackalloc byte[Api.TokenSize];
             fixed (byte* bytes = certificate)
                 lock (gate)
-                    return handle != IntPtr.Zero && Api.libera_live_preview_check_certificate(handle, id, bytes,
+                    return handle != IntPtr.Zero && LiberaLivePreviewNative.libera_live_preview_check_certificate(handle, id, bytes,
                         (ulong)certificate.Length, token) == NativeResult.Ok ? Api.Text(token) : null;
         }
 
         internal bool SocketOpened(ulong id)
         {
-            lock (gate) return handle != IntPtr.Zero && Api.libera_live_preview_socket_opened(handle, id) == NativeResult.Ok;
+            lock (gate) return handle != IntPtr.Zero && LiberaLivePreviewNative.libera_live_preview_socket_opened(handle, id) == NativeResult.Ok;
         }
 
         /// <summary>One whole message. Busy: give the same one again later.</summary>
@@ -271,13 +271,13 @@ namespace LiberaFx.Unity
             fixed (byte* bytes = message)
                 lock (gate)
                     return handle == IntPtr.Zero ? NativeResult.InvalidHandle
-                        : Api.libera_live_preview_socket_received(handle, id, bytes, (ulong)length, isText ? 1u : 0u);
+                        : LiberaLivePreviewNative.libera_live_preview_socket_received(handle, id, bytes, (ulong)length, isText ? 1u : 0u);
         }
 
         internal void SocketClosed(ulong id)
         {
             lock (gate)
-                if (handle != IntPtr.Zero) Api.libera_live_preview_socket_closed(handle, id);
+                if (handle != IntPtr.Zero) LiberaLivePreviewNative.libera_live_preview_socket_closed(handle, id);
         }
 
         // ---- What the library asks for. No exception goes back through it. ----
@@ -301,25 +301,25 @@ namespace LiberaFx.Unity
             return NativeResult.Ok;
         });
 
-        [AOT.MonoPInvokeCallback(typeof(Api.Open))]
+        [AOT.MonoPInvokeCallback(typeof(NativeLivePreviewEngineOpen))]
         private static NativeResult OnOpen(IntPtr user, ulong id, byte* host, uint port, byte* path, byte* certificatePem) => Run(user, item =>
         {
             item.socket.Open(id, Api.Text(host), (int)port, Api.Text(path));
             return NativeResult.Ok;
         });
 
-        [AOT.MonoPInvokeCallback(typeof(Api.Send))]
+        [AOT.MonoPInvokeCallback(typeof(NativeLivePreviewEngineSend))]
         private static NativeResult OnSend(IntPtr user, ulong id, byte* text, ulong length) => Run(user, item =>
             item.socket.Send(id, Api.Bytes(text, length)) ? NativeResult.Ok : NativeResult.NotReady);
 
-        [AOT.MonoPInvokeCallback(typeof(Api.Close))]
+        [AOT.MonoPInvokeCallback(typeof(NativeLivePreviewEngineClose))]
         private static void OnClose(IntPtr user, ulong id) => Run(user, item =>
         {
             item.socket.Close(id);
             return NativeResult.Ok;
         });
 
-        [AOT.MonoPInvokeCallback(typeof(Api.AcceptPackage))]
+        [AOT.MonoPInvokeCallback(typeof(NativeLivePreviewEngineAcceptPackage))]
         private static NativeResult OnPackage(IntPtr user, byte* bytes, ulong byteCount, uint playing, double playbackRate,
             double timeSeconds, byte* error, ulong errorCapacity) => Run(user, item =>
         {
@@ -331,7 +331,7 @@ namespace LiberaFx.Unity
             return NativeResult.NotReady; // the library zeroed error, so it ends with a NUL
         });
 
-        [AOT.MonoPInvokeCallback(typeof(Api.SetPlayback))]
+        [AOT.MonoPInvokeCallback(typeof(NativeLivePreviewEngineSetPlayback))]
         private static NativeResult OnPlayback(IntPtr user, uint playing, double playbackRate, double timeSeconds) =>
             RunPreview(user, item =>
             {
@@ -339,17 +339,17 @@ namespace LiberaFx.Unity
                 return NativeResult.Ok;
             });
 
-        [AOT.MonoPInvokeCallback(typeof(Api.ApplyParameters))]
+        [AOT.MonoPInvokeCallback(typeof(NativeLivePreviewEngineApplyParameters))]
         private static NativeResult OnParameters(IntPtr user, byte* json, ulong length) =>
             RunPreview(user, item => item.ApplyParameters(Api.Bytes(json, length)));
 
-        [AOT.MonoPInvokeCallback(typeof(Api.Event))]
+        [AOT.MonoPInvokeCallback(typeof(NativeLivePreviewEngineReset))]
         private static void OnReset(IntPtr user) => RunPreview(user, item => item.Reset());
 
-        [AOT.MonoPInvokeCallback(typeof(Api.Event))]
+        [AOT.MonoPInvokeCallback(typeof(NativeLivePreviewEngineEnded))]
         private static void OnEnded(IntPtr user) => RunPreview(user, item => item.End());
 
-        [AOT.MonoPInvokeCallback(typeof(Api.SetInstances))]
+        [AOT.MonoPInvokeCallback(typeof(NativeLivePreviewEngineSetInstances))]
         private static NativeResult OnInstances(IntPtr user, double* matrices, uint count) => RunPreview(user, item =>
         {
             var placed = new Matrix4x4[count];
@@ -360,28 +360,28 @@ namespace LiberaFx.Unity
             return NativeResult.Ok;
         });
 
-        [AOT.MonoPInvokeCallback(typeof(Api.SetQuality))]
+        [AOT.MonoPInvokeCallback(typeof(NativeLivePreviewEngineSetQuality))]
         private static void OnQuality(IntPtr user, int tier) => RunPreview(user, item => item.SetQuality(tier));
 
-        [AOT.MonoPInvokeCallback(typeof(Api.SetLodDistance))]
+        [AOT.MonoPInvokeCallback(typeof(NativeLivePreviewEngineSetLodDistance))]
         private static void OnLodDistance(IntPtr user, double metres) =>
             RunPreview(user, item => item.SetLodDistance(metres));
 
-        [AOT.MonoPInvokeCallback(typeof(Api.SendSignals))]
+        [AOT.MonoPInvokeCallback(typeof(NativeLivePreviewEngineSendSignals))]
         private static void OnSignals(IntPtr user, byte* nodeIds, uint count, double timeSeconds) => RunPreview(user, item =>
         {
             for (var index = 0u; index < count; ++index) item.SendSignal(Api.NodeId(nodeIds + index * 16));
         });
 
         // The last package keeps playing.
-        [AOT.MonoPInvokeCallback(typeof(Api.TakeText))]
+        [AOT.MonoPInvokeCallback(typeof(NativeLivePreviewEngineCompileError))]
         private static void OnCompileError(IntPtr user, byte* text, ulong length) => Run(user, item =>
         {
             item.effectMessage = Api.Text(text, length);
             return NativeResult.Ok;
         });
 
-        [AOT.MonoPInvokeCallback(typeof(Api.TakeText))]
+        [AOT.MonoPInvokeCallback(typeof(NativeLivePreviewEngineAnswerRequest))]
         private static void OnRequest(IntPtr user, byte* json, ulong length) => Run(user, item =>
         {
             var reply = item.answer?.Invoke(Api.Text(json, length));
@@ -392,16 +392,23 @@ namespace LiberaFx.Unity
                 Debug.LogWarning("LIBERA FX: an answer about this project is too long for the connection (" + bytes.Length + " bytes).");
                 return NativeResult.Ok;
             }
-            fixed (byte* text = bytes) return Api.libera_live_preview_send(item.handle, text, (ulong)bytes.Length);
+            fixed (byte* text = bytes) return LiberaLivePreviewNative.libera_live_preview_send(item.handle, text, (ulong)bytes.Length);
         });
 
-        [AOT.MonoPInvokeCallback(typeof(Api.ReadStatistics))]
-        private static void OnStatistics(IntPtr user, Api.Statistics* statistics) => Run(user, item =>
+        [AOT.MonoPInvokeCallback(typeof(NativeLivePreviewEngineReadStatistics))]
+        private static void OnStatistics(IntPtr user, ref NativeLivePreviewStatistics statistics)
         {
-            var read = item.preview?.Statistics;
-            if (read != null) read.Write(item.statistics, statistics);
-            return NativeResult.Ok;
-        });
+            fixed (NativeLivePreviewStatistics* place = &statistics)
+            {
+                var target = place;
+                Run(user, item =>
+                {
+                    var read = item.preview?.Statistics;
+                    if (read != null) read.Write(item.statistics, target);
+                    return NativeResult.Ok;
+                });
+            }
+        }
     }
 }
 #endif

@@ -63,7 +63,7 @@ namespace LiberaFx.Unity
             fixed (NativePostProcessModule* from = buffer)
             fixed (NativePostProcessModule* to = merged)
             fixed (float* game = weights)
-                result = Native.libera_post_process_merge_modules(from, (uint)entries.Count, game, Modules, to, Modules, out count);
+                result = LiberaNative.libera_post_process_merge_modules(from, (uint)entries.Count, game, Modules, to, Modules, out count);
             if (result != NativeResult.Ok) return;
             for (var index = 0; index < count; ++index)
             {

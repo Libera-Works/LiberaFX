@@ -15,7 +15,7 @@ namespace LiberaFx.Unity
     /// Construct/pump/list/close on main thread; Submit/TakeCompletion on workers.
     /// Keep this object alive until producers have joined and completions drained.
     /// </summary>
-    public sealed class LiberaFxLiveGameSession : IDisposable
+    public sealed unsafe class LiberaFxLiveGameSession : IDisposable
     {
         public sealed class Completion
         {
@@ -52,11 +52,11 @@ namespace LiberaFx.Unity
         {
             var text = Encoding.UTF8.GetBytes(identity ?? string.Empty);
             var pinned = GCHandle.Alloc(text, GCHandleType.Pinned);
-            try { return HasAssetCallback(GCHandle.ToIntPtr(self), kind, pinned.AddrOfPinnedObject(), (ulong)text.LongLength) != 0; }
+            try { return HasAssetCallback(GCHandle.ToIntPtr(self), kind, (byte*)pinned.AddrOfPinnedObject(), (ulong)text.LongLength) != 0; }
             finally { pinned.Free(); }
         }
-        internal static int EngineTableSize => Marshal.SizeOf<NativeEngine>();
-        internal static int EngineHasAssetOffset => (int)Marshal.OffsetOf<NativeEngine>(nameof(NativeEngine.HasAsset));
+        internal static int EngineTableSize => Marshal.SizeOf<NativeLiveGameEngine>();
+        internal static int EngineHasAssetOffset => (int)Marshal.OffsetOf<NativeLiveGameEngine>(nameof(NativeLiveGameEngine.hasAsset));
 
         private readonly Transform parent;
         private readonly LiberaFxUnityBindingAsset bindings;
@@ -81,20 +81,23 @@ namespace LiberaFx.Unity
             this.parent = parent;
             this.bindings = bindings;
             self = GCHandle.Alloc(this, GCHandleType.Weak);
-            var limits = new NativeLimits { StructSize = (uint)Marshal.SizeOf<NativeLimits>(),
-                InstanceCapacity = (uint)instanceCapacity, RequestCapacity = (uint)requestCapacity,
-                MaxOwnedBytes = (ulong)maxOwnedBytes };
-            var engine = new NativeEngine { StructSize = (uint)Marshal.SizeOf<NativeEngine>(), User = GCHandle.ToIntPtr(self),
-                Create = CreateDelegate, Commit = CommitDelegate, Finish = FinishDelegate, Finished = FinishedDelegate,
-                RenderCount = RenderCountDelegate, ClearDebugDraw = ClearDebugDrawDelegate, Release = ReleaseDelegate,
-                Ready = ReadyDelegate, HasAsset = HasAssetDelegate };
-            var created = libera_live_game_create(ref limits, ref engine, out handle);
+            var limits = new NativeLiveGameLimits { structSize = (uint)Marshal.SizeOf<NativeLiveGameLimits>(),
+                instanceCapacity = (uint)instanceCapacity, requestCapacity = (uint)requestCapacity,
+                maxOwnedBytes = (ulong)maxOwnedBytes };
+            var engine = new NativeLiveGameEngine { structSize = (uint)Marshal.SizeOf<NativeLiveGameEngine>(), user = GCHandle.ToIntPtr(self),
+                create = Marshal.GetFunctionPointerForDelegate(CreateDelegate), commit = Marshal.GetFunctionPointerForDelegate(CommitDelegate),
+                finish = Marshal.GetFunctionPointerForDelegate(FinishDelegate), finished = Marshal.GetFunctionPointerForDelegate(FinishedDelegate),
+                renderCount = Marshal.GetFunctionPointerForDelegate(RenderCountDelegate),
+                clearDebugDraw = Marshal.GetFunctionPointerForDelegate(ClearDebugDrawDelegate),
+                release = Marshal.GetFunctionPointerForDelegate(ReleaseDelegate), ready = Marshal.GetFunctionPointerForDelegate(ReadyDelegate),
+                hasAsset = Marshal.GetFunctionPointerForDelegate(HasAssetDelegate) };
+            var created = LiberaNative.libera_live_game_create(&limits, &engine, out handle);
             if (created != NativeResult.Ok)
             {
                 self.Free();
                 throw new ArgumentOutOfRangeException(nameof(instanceCapacity), "Live game session limits: " + created);
             }
-            libera_live_game_session_id(handle, out var high, out var low);
+            LiberaNative.libera_live_game_session_id(handle, out var high, out var low);
             Id = new SessionId { High = high, Low = low, Incarnation = 1 };
         }
         ~LiberaFxLiveGameSession() => Free();
@@ -108,7 +111,7 @@ namespace LiberaFx.Unity
         private void Free()
         {
             var native = Interlocked.Exchange(ref handle, IntPtr.Zero);
-            if (native != IntPtr.Zero) libera_live_game_destroy(native);
+            if (native != IntPtr.Zero) LiberaNative.libera_live_game_destroy(native);
             if (self.IsAllocated) self.Free();
         }
 
@@ -117,8 +120,9 @@ namespace LiberaFx.Unity
             request = default;
             if (package == null) return NativeResult.InvalidArgument;
             var text = Encoding.UTF8.GetBytes(label ?? string.Empty);
-            return Accept(libera_live_game_submit_create(Native(), package, (ulong)package.LongLength, text,
-                (ulong)text.LongLength, out var sequence), sequence, out request);
+            fixed (byte* bytes = package, name = text)
+                return Accept(LiberaNative.libera_live_game_submit_create(Native(), bytes, (ulong)package.LongLength, name,
+                    (ulong)text.LongLength, out var sequence), sequence, out request);
         }
         public NativeResult SubmitReplace(SessionInstanceId target, byte[] package, SessionReplacementPolicy policy,
             out SessionRequestId request)
@@ -126,20 +130,21 @@ namespace LiberaFx.Unity
             request = default;
             if (!Matches(target.Session)) return NativeResult.InvalidHandle;
             if (package == null) return NativeResult.InvalidArgument;
-            return Accept(libera_live_game_submit_replace(Native(), Target(target), package, (ulong)package.LongLength,
-                policy == SessionReplacementPolicy.Restart ? 1u : 0u, out var sequence), sequence, out request);
+            fixed (byte* bytes = package)
+                return Accept(LiberaNative.libera_live_game_submit_replace(Native(), Target(target), bytes, (ulong)package.LongLength,
+                    policy == SessionReplacementPolicy.Restart ? 1u : 0u, out var sequence), sequence, out request);
         }
         public NativeResult SubmitDestroy(SessionInstanceId target, out SessionRequestId request)
         {
             request = default;
             if (!Matches(target.Session)) return NativeResult.InvalidHandle;
-            return Accept(libera_live_game_submit_destroy(Native(), Target(target), out var sequence), sequence, out request);
+            return Accept(LiberaNative.libera_live_game_submit_destroy(Native(), Target(target), out var sequence), sequence, out request);
         }
         public NativeResult SubmitFinish(SessionInstanceId target, out SessionRequestId request, double seconds = -1)
         {
             request = default;
             if (!Matches(target.Session)) return NativeResult.InvalidHandle;
-            return Accept(libera_live_game_submit_finish(Native(), Target(target), seconds, out var sequence), sequence,
+            return Accept(LiberaNative.libera_live_game_submit_finish(Native(), Target(target), seconds, out var sequence), sequence,
                 out request);
         }
         private NativeResult Accept(NativeResult result, ulong sequence, out SessionRequestId request)
@@ -151,13 +156,16 @@ namespace LiberaFx.Unity
         {
             completion = null;
             if (!Matches(request.Session)) return NativeResult.InvalidHandle;
-            var native = new NativeCompletion { StructSize = (uint)Marshal.SizeOf<NativeCompletion>() };
+            var native = new NativeLiveGameCompletion { structSize = (uint)Marshal.SizeOf<NativeLiveGameCompletion>() };
             var error = new byte[1024];
-            var result = libera_live_game_take_completion(Native(), request.Sequence, ref native, error,
-                (ulong)error.Length, out var errorBytes);
+            NativeResult result;
+            ulong errorBytes;
+            fixed (byte* message = error)
+                result = LiberaNative.libera_live_game_take_completion(Native(), request.Sequence, ref native, message,
+                    (ulong)error.Length, out errorBytes);
             if (result != NativeResult.Ok) return result;
-            completion = new Completion { Request = request, Result = native.Result,
-                Instance = Instance(native.Instance),
+            completion = new Completion { Request = request, Result = native.result,
+                Instance = Instance(native.instance),
                 Error = errorBytes == 0 ? null : Encoding.UTF8.GetString(error, 0, (int)Math.Min(errorBytes, (ulong)error.Length)) };
             return NativeResult.Ok;
         }
@@ -165,22 +173,24 @@ namespace LiberaFx.Unity
         {
             RequireOwner();
             if (limit < 0) return NativeResult.InvalidArgument;
-            return libera_live_game_process(Native(), (uint)limit);
+            return LiberaNative.libera_live_game_process(Native(), (uint)limit);
         }
         public LiveInstance[] List()
         {
             RequireOwner();
             var result = new List<LiveInstance>();
-            if (libera_live_game_instance_count(Native(), out var count) != NativeResult.Ok) return result.ToArray();
+            if (LiberaNative.libera_live_game_instance_count(Native(), out var count) != NativeResult.Ok) return result.ToArray();
             var label = new byte[256];
             for (var index = 0u; index < count; ++index)
             {
-                var live = new NativeInstance { StructSize = (uint)Marshal.SizeOf<NativeInstance>() };
-                if (libera_live_game_instance(Native(), index, ref live, label, (ulong)label.Length, out var labelBytes) !=
-                    NativeResult.Ok) continue;
-                result.Add(new LiveInstance { Id = Instance(live.Id), Finished = live.Finished != 0,
+                var live = new NativeLiveGameInstance { structSize = (uint)Marshal.SizeOf<NativeLiveGameInstance>() };
+                ulong labelBytes;
+                fixed (byte* name = label)
+                    if (LiberaNative.libera_live_game_instance(Native(), index, ref live, name, (ulong)label.Length, out labelBytes) !=
+                        NativeResult.Ok) continue;
+                result.Add(new LiveInstance { Id = Instance(live.id), Finished = live.finished != 0,
                     Label = Encoding.UTF8.GetString(label, 0, (int)Math.Min(labelBytes, (ulong)label.Length)),
-                    RenderScopes = (int)live.RenderCount });
+                    RenderScopes = (int)live.renderCount });
             }
             return result.ToArray();
         }
@@ -200,24 +210,24 @@ namespace LiberaFx.Unity
         }
         /// <summary>Clears every live playback's debug draw; later creates keep it cleared.</summary>
         public NativeResult DisconnectPreviewDebugDraw()
-        { RequireOwner(); return libera_live_game_disconnect_debug_draw(Native()); }
+        { RequireOwner(); return LiberaNative.libera_live_game_disconnect_debug_draw(Native()); }
         /// <summary>Only later transfers get debug draw; cleared playbacks stay cleared.</summary>
         public NativeResult AttachPreviewDebugDraw()
-        { RequireOwner(); return libera_live_game_attach_debug_draw(Native()); }
+        { RequireOwner(); return LiberaNative.libera_live_game_attach_debug_draw(Native()); }
         /// <summary>Stops accepting creates/replaces. Never converts natural lifetime to force termination.</summary>
         public NativeResult Close()
-        { RequireOwner(); return libera_live_game_close(Native()); }
+        { RequireOwner(); return LiberaNative.libera_live_game_close(Native()); }
         // Engine owner teardown is EXPLICIT forced destruction. Pending creates
         // become failed completions; workers can still consume them after teardown.
         public NativeResult ShutdownAndForceDestroy()
         {
             RequireOwner();
-            return handle == IntPtr.Zero ? NativeResult.Ok : libera_live_game_shutdown(handle); // disposed: already down
+            return handle == IntPtr.Zero ? NativeResult.Ok : LiberaNative.libera_live_game_shutdown(handle); // disposed: already down
         }
 
         private Playback Find(SessionInstanceId id)
         {
-            if (!Matches(id.Session) || libera_live_game_find(Native(), Target(id), out var key) != NativeResult.Ok) return null;
+            if (!Matches(id.Session) || LiberaNative.libera_live_game_find(Native(), Target(id), out var key) != NativeResult.Ok) return null;
             return playbacks.TryGetValue(key, out var playback) ? playback : null;
         }
         private IntPtr Native()
@@ -226,9 +236,9 @@ namespace LiberaFx.Unity
             if (native == IntPtr.Zero) throw new ObjectDisposedException(nameof(LiberaFxLiveGameSession));
             return native;
         }
-        private static NativeTarget Target(SessionInstanceId id) => new NativeTarget { Generation = id.Generation, Slot = id.Slot };
-        private SessionInstanceId Instance(NativeTarget target) =>
-            new SessionInstanceId { Session = Id, Generation = target.Generation, Slot = target.Slot };
+        private static NativeLiveGameTarget Target(SessionInstanceId id) => new NativeLiveGameTarget { generation = id.Generation, slot = id.Slot };
+        private SessionInstanceId Instance(NativeLiveGameTarget target) =>
+            new SessionInstanceId { Session = Id, Generation = target.generation, Slot = target.slot };
         private bool Matches(SessionId id) => id.High == Id.High && id.Low == Id.Low && id.Incarnation == Id.Incarnation;
         private void RequireOwner()
         {
@@ -272,9 +282,9 @@ namespace LiberaFx.Unity
             }
             finally { candidate?.Release(); }
         }
-        [AOT.MonoPInvokeCallback(typeof(CreateFunction))]
-        private static NativeResult CreateCallback(IntPtr user, IntPtr bytes, ulong count, uint debugDraw, out ulong playback,
-            IntPtr error, ulong errorCapacity)
+        [AOT.MonoPInvokeCallback(typeof(NativeLiveGameEngineCreate))]
+        private static NativeResult CreateCallback(IntPtr user, byte* bytes, ulong count, uint debugDraw, out ulong playback,
+            byte* error, ulong errorCapacity)
         {
             playback = 0;
             var message = (string)null;
@@ -284,52 +294,52 @@ namespace LiberaFx.Unity
                 var session = From(user);
                 if (session == null || !session.parent) return NativeResult.NotReady;
                 var copy = new byte[checked((int)count)];
-                Marshal.Copy(bytes, copy, 0, copy.Length);
+                Marshal.Copy((IntPtr)bytes, copy, 0, copy.Length);
                 result = session.Make(copy, debugDraw != 0, out playback, out message);
             }
             catch (Exception exception) { message = exception.Message; result = NativeResult.InternalError; }
-            if (!string.IsNullOrEmpty(message) && error != IntPtr.Zero && errorCapacity > 1)
+            if (!string.IsNullOrEmpty(message) && error != null && errorCapacity > 1)
             {
                 var text = Encoding.UTF8.GetBytes(message);
                 var length = (int)Math.Min((ulong)text.Length, errorCapacity - 1);
-                Marshal.Copy(text, 0, error, length);
-                Marshal.WriteByte(error, length, 0);
+                Marshal.Copy(text, 0, (IntPtr)error, length);
+                error[length] = 0;
             }
             return result;
         }
         private static Playback Get(IntPtr user, ulong key) =>
             From(user) is LiberaFxLiveGameSession session && session.playbacks.TryGetValue(key, out var playback) ? playback : null;
-        [AOT.MonoPInvokeCallback(typeof(PlaybackAction))]
+        [AOT.MonoPInvokeCallback(typeof(NativeLiveGameEngineCommit))]
         private static void CommitCallback(IntPtr user, ulong key)
         {
             try { var playback = Get(user, key); if (playback != null && playback.Owner) playback.Owner.SetActive(true); }
             catch (Exception exception) { Debug.LogException(exception); }
         }
-        [AOT.MonoPInvokeCallback(typeof(PlaybackFinish))]
+        [AOT.MonoPInvokeCallback(typeof(NativeLiveGameEngineFinish))]
         private static NativeResult FinishCallback(IntPtr user, ulong key, double seconds)
         {
             try { var playback = Get(user, key); return playback != null && playback.Component ? playback.Component.Finish((float)seconds) : NativeResult.InvalidHandle; }
             catch (Exception) { return NativeResult.InternalError; }
         }
-        [AOT.MonoPInvokeCallback(typeof(PlaybackValue))]
+        [AOT.MonoPInvokeCallback(typeof(NativeLiveGameEngineFinished))]
         private static uint FinishedCallback(IntPtr user, ulong key)
         {
             try { var playback = Get(user, key); return playback == null || !playback.Component || playback.Component.State == LiberaFxEffectState.Finished ? 1u : 0u; }
             catch (Exception) { return 1u; }
         }
-        [AOT.MonoPInvokeCallback(typeof(PlaybackValue))]
+        [AOT.MonoPInvokeCallback(typeof(NativeLiveGameEngineRenderCount))]
         private static uint RenderCountCallback(IntPtr user, ulong key)
         {
             try { var playback = Get(user, key); return playback != null && playback.Component ? (uint)Math.Max(0, playback.Component.ActiveRenderScopeCount) : 0u; }
             catch (Exception) { return 0u; }
         }
-        [AOT.MonoPInvokeCallback(typeof(PlaybackAction))]
+        [AOT.MonoPInvokeCallback(typeof(NativeLiveGameEngineClearDebugDraw))]
         private static void ClearDebugDrawCallback(IntPtr user, ulong key)
         {
             try { var playback = Get(user, key); if (playback != null && playback.Component) playback.Component.ClearPreviewDebugDraw(); }
             catch (Exception exception) { Debug.LogException(exception); }
         }
-        [AOT.MonoPInvokeCallback(typeof(PlaybackAction))]
+        [AOT.MonoPInvokeCallback(typeof(NativeLiveGameEngineRelease))]
         private static void ReleaseCallback(IntPtr user, ulong key)
         {
             try
@@ -340,7 +350,7 @@ namespace LiberaFx.Unity
             }
             catch (Exception exception) { Debug.LogException(exception); }
         }
-        [AOT.MonoPInvokeCallback(typeof(ReadyFunction))]
+        [AOT.MonoPInvokeCallback(typeof(NativeLiveGameEngineReady))]
         private static uint ReadyCallback(IntPtr user)
         {
             try { return From(user) is LiberaFxLiveGameSession session && session.parent ? 1u : 0u; }
@@ -349,124 +359,40 @@ namespace LiberaFx.Unity
 
         // #141: an asset override (editor transfer) is refused when it names an engine asset the game cannot
         // resolve the way its renderers do (LiberaFxAssetOverride.GameHasAsset). kind: LIBERA_ENGINE_ASSET_*.
-        [AOT.MonoPInvokeCallback(typeof(HasAssetFunction))]
-        private static uint HasAssetCallback(IntPtr user, uint kind, IntPtr utf8, ulong length)
+        [AOT.MonoPInvokeCallback(typeof(NativeLiveGameEngineHasAsset))]
+        private static uint HasAssetCallback(IntPtr user, uint kind, byte* utf8, ulong length)
         {
             try
             {
-                if (!(From(user) is LiberaFxLiveGameSession session) || (utf8 == IntPtr.Zero && length != 0) ||
+                if (!(From(user) is LiberaFxLiveGameSession session) || (utf8 == null && length != 0) ||
                     length > int.MaxValue) return 0u;
                 var bytes = new byte[(int)length];
-                if (length != 0) Marshal.Copy(utf8, bytes, 0, bytes.Length);
+                if (length != 0) Marshal.Copy((IntPtr)utf8, bytes, 0, bytes.Length);
                 return LiberaFxAssetOverride.GameHasAsset(kind, Encoding.UTF8.GetString(bytes), session.bindings) ? 1u : 0u;
             }
             catch (Exception exception) { Debug.LogException(exception); return 0u; }
         }
 
-        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-        private delegate NativeResult CreateFunction(IntPtr user, IntPtr bytes, ulong count, uint debugDraw, out ulong playback,
-            IntPtr error, ulong errorCapacity);
-        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void PlaybackAction(IntPtr user, ulong playback);
-        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate NativeResult PlaybackFinish(IntPtr user, ulong playback, double seconds);
-        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate uint PlaybackValue(IntPtr user, ulong playback);
-        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate uint ReadyFunction(IntPtr user);
-        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-        private delegate uint HasAssetFunction(IntPtr user, uint kind, IntPtr utf8, ulong length);
         // Static delegates stay reachable for the whole domain, so Core never calls a collected thunk.
-        private static readonly CreateFunction CreateDelegate = CreateCallback;
-        private static readonly PlaybackAction CommitDelegate = CommitCallback, ClearDebugDrawDelegate = ClearDebugDrawCallback,
-            ReleaseDelegate = ReleaseCallback;
-        private static readonly PlaybackFinish FinishDelegate = FinishCallback;
-        private static readonly PlaybackValue FinishedDelegate = FinishedCallback, RenderCountDelegate = RenderCountCallback;
-        private static readonly ReadyFunction ReadyDelegate = ReadyCallback;
-        private static readonly HasAssetFunction HasAssetDelegate = HasAssetCallback;
+        private static readonly NativeLiveGameEngineCreate CreateDelegate = CreateCallback;
+        private static readonly NativeLiveGameEngineCommit CommitDelegate = CommitCallback;
+        private static readonly NativeLiveGameEngineFinish FinishDelegate = FinishCallback;
+        private static readonly NativeLiveGameEngineFinished FinishedDelegate = FinishedCallback;
+        private static readonly NativeLiveGameEngineRenderCount RenderCountDelegate = RenderCountCallback;
+        private static readonly NativeLiveGameEngineClearDebugDraw ClearDebugDrawDelegate = ClearDebugDrawCallback;
+        private static readonly NativeLiveGameEngineRelease ReleaseDelegate = ReleaseCallback;
+        private static readonly NativeLiveGameEngineReady ReadyDelegate = ReadyCallback;
+        private static readonly NativeLiveGameEngineHasAsset HasAssetDelegate = HasAssetCallback;
 
-        [StructLayout(LayoutKind.Sequential, Pack = 8)]
-        private struct NativeLimits { public uint StructSize, InstanceCapacity, RequestCapacity, Reserved; public ulong MaxOwnedBytes; }
-        [StructLayout(LayoutKind.Sequential)]
-        private struct NativeEngine
-        {
-            public uint StructSize, Reserved;
-            public IntPtr User;
-            public CreateFunction Create;
-            public PlaybackAction Commit;
-            public PlaybackFinish Finish;
-            public PlaybackValue Finished, RenderCount;
-            public PlaybackAction ClearDebugDraw, Release;
-            public ReadyFunction Ready;
-            public HasAssetFunction HasAsset; // #141, appended: structSize covers it
-        }
-        [StructLayout(LayoutKind.Sequential, Pack = 8)]
-        private struct NativeTarget { public ulong Generation, Slot; }
-        [StructLayout(LayoutKind.Sequential, Pack = 8)]
-        private struct NativeCompletion { public uint StructSize; public NativeResult Result; public NativeTarget Instance; }
-        [StructLayout(LayoutKind.Sequential, Pack = 8)]
-        private struct NativeInstance
-        {
-            public uint StructSize, Finished, RenderCount, Reserved;
-            public NativeTarget Id;
-            public ulong Playback;
-        }
-
-#if UNITY_IOS && !UNITY_EDITOR
-        private const string Library = "__Internal";
-#else
-        private const string Library = "liberafx_native";
-#endif
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        private static extern NativeResult libera_live_game_create(ref NativeLimits limits, ref NativeEngine engine, out IntPtr game);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        private static extern void libera_live_game_destroy(IntPtr game);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        private static extern NativeResult libera_live_game_session_id(IntPtr game, out ulong high, out ulong low);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        private static extern NativeResult libera_live_game_submit_create(IntPtr game, [In] byte[] bytes, ulong count,
-            [In] byte[] label, ulong labelLength, out ulong request);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        private static extern NativeResult libera_live_game_submit_replace(IntPtr game, NativeTarget target, [In] byte[] bytes,
-            ulong count, uint restart, out ulong request);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        private static extern NativeResult libera_live_game_submit_destroy(IntPtr game, NativeTarget target, out ulong request);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        private static extern NativeResult libera_live_game_submit_finish(IntPtr game, NativeTarget target, double seconds, out ulong request);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        private static extern NativeResult libera_live_game_take_completion(IntPtr game, ulong request, ref NativeCompletion completion,
-            [Out] byte[] error, ulong errorCapacity, out ulong errorBytes);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        private static extern NativeResult libera_live_game_process(IntPtr game, uint limit);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        private static extern NativeResult libera_live_game_instance_count(IntPtr game, out uint count);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        private static extern NativeResult libera_live_game_instance(IntPtr game, uint index, ref NativeInstance instance,
-            [Out] byte[] label, ulong labelCapacity, out ulong labelBytes);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        private static extern NativeResult libera_live_game_find(IntPtr game, NativeTarget target, out ulong playback);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        private static extern NativeResult libera_live_game_attach_debug_draw(IntPtr game);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        private static extern NativeResult libera_live_game_disconnect_debug_draw(IntPtr game);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        private static extern NativeResult libera_live_game_close(IntPtr game);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        private static extern NativeResult libera_live_game_shutdown(IntPtr game);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_live_game_endpoint_open(IntPtr game, [In] byte[] root, ulong rootLength,
-            [In] byte[] engine, ulong engineLength, uint processId);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_live_game_endpoint_pump(IntPtr game);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_live_game_endpoint_close(IntPtr game);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        private static extern NativeResult libera_live_game_endpoint_text(IntPtr game, uint which, [Out] byte[] destination,
-            ulong capacity, out ulong byteCount);
         internal string EndpointText(uint which)
         {
-            if (handle == IntPtr.Zero || libera_live_game_endpoint_text(handle, which, null, 0, out var count) == NativeResult.InvalidHandle)
+            if (handle == IntPtr.Zero || LiberaNative.libera_live_game_endpoint_text(handle, which, null, 0, out var count) == NativeResult.InvalidHandle)
                 return string.Empty;
             if (count == 0) return string.Empty;
             var bytes = new byte[count];
-            return libera_live_game_endpoint_text(handle, which, bytes, count, out count) == NativeResult.Ok
-                ? Encoding.UTF8.GetString(bytes, 0, (int)count) : string.Empty;
+            fixed (byte* text = bytes)
+                return LiberaNative.libera_live_game_endpoint_text(handle, which, text, count, out count) == NativeResult.Ok
+                    ? Encoding.UTF8.GetString(bytes, 0, (int)count) : string.Empty;
         }
     }
 }

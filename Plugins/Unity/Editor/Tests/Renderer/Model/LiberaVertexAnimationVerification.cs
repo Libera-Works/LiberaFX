@@ -18,13 +18,6 @@ namespace LiberaFx.Unity.Editor
     /// </summary>
     public static class LiberaVertexAnimationVerification
     {
-        [DllImport("liberafx_native", CallingConvention = CallingConvention.Cdecl)]
-        private static extern int libera_vertex_animation_read(byte[] bytes, ulong size, out IntPtr animation);
-        [DllImport("liberafx_native", CallingConvention = CallingConvention.Cdecl)]
-        private static extern int libera_vertex_animation_info(IntPtr animation, out NativeVertexAnimationInfo info);
-        [DllImport("liberafx_native", CallingConvention = CallingConvention.Cdecl)]
-        private static extern int libera_vertex_animation_pose(IntPtr animation, float frame, out LiberaProceduralView mesh);
-
         public static void Run()
         {
             Exception failure = null;
@@ -67,11 +60,12 @@ namespace LiberaFx.Unity.Editor
             LiberaVerification.End(failure == null ? 0 : 1);
         }
 
-        private static void Poses(string path, CoordinateBasis basis)
+        private static unsafe void Poses(string path, CoordinateBasis basis)
         {
             var bytes = File.ReadAllBytes(path);
-            Require(libera_vertex_animation_read(bytes, (ulong)bytes.Length, out var animation) == 0, path + " is not read.");
-            Require(libera_vertex_animation_info(animation, out var info) == 0, path + " says nothing about itself.");
+            IntPtr animation;
+            fixed (byte* data = bytes) Require(LiberaNative.libera_vertex_animation_read(data, (ulong)bytes.Length, out animation) == 0, path + " is not read.");
+            Require(LiberaNative.libera_vertex_animation_info(animation, out var info) == 0, path + " says nothing about itself.");
             // The description frees the animation in a player; here nobody else does.
             var definition = new LiberaFxProceduralDefinition { kind = "VertexAnimation", nodeId = path, animation = animation };
             LiberaFxProceduralResource resource = null;
@@ -104,9 +98,9 @@ namespace LiberaFx.Unity.Editor
                 {
                     var place = shown[copy];
                     var frame = info.loop != 0 ? (place - Mathf.Floor(place)) * info.frameCount : Mathf.Clamp01(place) * (info.frameCount - 1);
-                    Require(libera_vertex_animation_pose(animation, frame, out var pose) == 0 && pose.vertexCount == info.vertexCount, "no pose");
+                    Require(LiberaNative.libera_vertex_animation_pose(animation, frame, out var pose) == 0 && pose.vertexCount == info.vertexCount, "no pose");
                     var vertices = new float[info.vertexCount * 18]; // LiberaProceduralVertex: the place comes first
-                    Marshal.Copy(pose.vertices, vertices, 0, vertices.Length);
+                    Marshal.Copy((IntPtr)pose.vertices, vertices, 0, vertices.Length);
                     for (var vertex = 0; vertex < info.vertexCount; ++vertex)
                     {
                         var wanted = toHost.MultiplyPoint3x4(new Vector3(vertices[vertex * 18], vertices[vertex * 18 + 1], vertices[vertex * 18 + 2])) + new Vector3(copy * 3, 0, 0);
@@ -127,7 +121,7 @@ namespace LiberaFx.Unity.Editor
                 places?.Release();
                 expansion?.Dispose();
                 resource?.Dispose();
-                LiberaFxVertexAnimation.libera_vertex_animation_release(animation);
+                LiberaNative.libera_vertex_animation_release(animation);
             }
         }
 

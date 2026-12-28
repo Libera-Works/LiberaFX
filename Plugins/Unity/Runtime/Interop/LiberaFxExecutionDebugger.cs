@@ -8,12 +8,14 @@ namespace LiberaFx.Unity
         public partial class NativeSpawnableHostBase
         {
             public NativeResult DebugGeneration(out ulong generation) =>
-                DebugInterop.libera_spawnable_debug_generation(handle, out generation);
+                LiberaNative.libera_spawnable_debug_generation(handle, out generation);
 
             public NativeResult AttachDebugger(ulong generation, byte[] container, ulong instance, string invitation)
             {
                 if (container != null && container.Length != 16) return NativeResult.InvalidArgument;
-                return DebugInterop.libera_spawnable_debug_attach(handle, generation, container, instance, invitation);
+                var text = invitation == null ? null : System.Text.Encoding.UTF8.GetBytes(invitation + "\0");
+                fixed (byte* scope = container, invited = text)
+                    return LiberaNative.libera_spawnable_debug_attach(handle, generation, scope, instance, invited);
             }
 
             public NativeResult SubmitDebugger(byte operation, double time = 0, double delta = 0,
@@ -24,28 +26,13 @@ namespace LiberaFx.Unity
                 var id = node == null ? null : new NativeSignal(node).Id;
                 var utf8 = name == null ? null : System.Text.Encoding.UTF8.GetBytes(name + "\0");
                 if (name != null && name.IndexOf('\0') >= 0) return NativeResult.InvalidArgument;
-                return DebugInterop.libera_spawnable_debug_submit(handle, operation, time, delta,
-                    container, instance, id, utf8);
+                fixed (byte* scope = container, nodeId = id, text = utf8)
+                    return LiberaNative.libera_spawnable_debug_submit(handle, operation, time, delta, scope, instance, nodeId, text);
             }
 
             public NativeResult PollDebugger(out NativeResult result) =>
-                DebugInterop.libera_spawnable_debug_poll(handle, out result);
-            public NativeResult DetachDebugger() => DebugInterop.libera_spawnable_debug_detach(handle);
-
-            private static class DebugInterop
-            {
-                private const string Library = "liberafx_native";
-                [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-                internal static extern NativeResult libera_spawnable_debug_generation(ulong host, out ulong generation);
-                [DllImport(Library, CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
-                internal static extern NativeResult libera_spawnable_debug_attach(ulong host, ulong generation, byte[] container, ulong instance, string invitation);
-                [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-                internal static extern NativeResult libera_spawnable_debug_submit(ulong host, byte operation, double time, double delta, byte[] container, ulong instance, byte[] node, byte[] name);
-                [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-                internal static extern NativeResult libera_spawnable_debug_poll(ulong host, out NativeResult result);
-                [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-                internal static extern NativeResult libera_spawnable_debug_detach(ulong host);
-            }
+                LiberaNative.libera_spawnable_debug_poll(handle, out result);
+            public NativeResult DetachDebugger() => LiberaNative.libera_spawnable_debug_detach(handle);
         }
     }
 }

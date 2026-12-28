@@ -301,7 +301,7 @@ namespace LiberaFx.Unity
             failed.Clear();
         }
 
-        static void Build(Batch batch, List<Member> list)
+        static unsafe void Build(Batch batch, List<Member> list)
         {
             var first = list[0];
             batch.sprites ??= first.sprites.Twin();
@@ -353,10 +353,10 @@ namespace LiberaFx.Unity
                         {
                             var values = member.materialValues[index];
                             var m = row * 5;
-                            batch.materialData[m] = new Vector4(values.custom0.x, values.custom0.y, values.custom0.z, values.custom0.w);
-                            batch.materialData[m + 1] = new Vector4(values.custom1.x, values.custom1.y, values.custom1.z, values.custom1.w);
-                            batch.materialData[m + 2] = new Vector4(values.custom2.x, values.custom2.y, values.custom2.z, values.custom2.w);
-                            batch.materialData[m + 3] = new Vector4(values.custom3.x, values.custom3.y, values.custom3.z, values.custom3.w);
+                            batch.materialData[m] = *(Vector4*)values.custom;
+                            batch.materialData[m + 1] = *(Vector4*)(values.custom + 4);
+                            batch.materialData[m + 2] = *(Vector4*)(values.custom + 8);
+                            batch.materialData[m + 3] = *(Vector4*)(values.custom + 12);
                             batch.materialData[m + 4] = new Vector4(index, programTime, 0, 0);
                         }
                     }

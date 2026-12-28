@@ -64,7 +64,7 @@ namespace LiberaFx.Unity
             for (var index = 0; index < forceNodes.Length; ++index)
             {
                 var node = forceNodes[index];
-                var w = s.forces + index * 11;
+                var w = (uint*)(&s.forces0 + index);
                 w[0] = (uint)node.kind; w[1] = U(node.x); w[2] = U(node.y); w[3] = U(node.strength); w[4] = U(node.frequency);
                 w[5] = (uint)node.seed; w[6] = (uint)node.octaves; w[7] = (uint)node.inputA; w[8] = (uint)node.inputB;
                 w[9] = U(node.roughness); w[10] = U(node.animationSpeed);
@@ -90,10 +90,10 @@ namespace LiberaFx.Unity
                 pushedBy = s.pushedBy, stepOrder = s.stepOrder, inLoop = s.inLoop,
                 forces = new LiberaFluid2DForceNode[s.forceCount]
             };
-            var forces = s.forces;
+            var forces = &s.forces0;
             for (var index = 0; index < settings.forces.Length; ++index)
             {
-                var w = forces + index * 12;
+                var w = (uint*)(forces + index);
                 settings.forces[index] = new LiberaFluid2DForceNode
                 {
                     kind = (int)w[0], x = F(w[1]), y = F(w[2]), strength = F(w[4]), frequency = F(w[5]),

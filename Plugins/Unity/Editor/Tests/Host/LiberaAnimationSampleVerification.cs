@@ -157,8 +157,8 @@ namespace LiberaFx.Unity.Editor
                 for (var index = 0u; index < count; ++index)
                 {
                     if (trail.InspectCpuParticle(id, index, out var particle) != NativeResult.Ok) continue;
-                    there.Add(particle.Id);
-                    if (known.Contains(particle.Id)) continue;
+                    there.Add(particle.id);
+                    if (known.Contains(particle.id)) continue;
                     ++born;
                     var place = trail.EffectPositionToWorld(new Vector3(particle.PositionX, particle.PositionY, particle.PositionZ));
                     worst = Mathf.Max(worst, Vector3.Distance(place, tip.position));

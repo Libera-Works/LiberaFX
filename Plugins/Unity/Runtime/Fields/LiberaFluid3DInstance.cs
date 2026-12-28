@@ -85,7 +85,7 @@ namespace LiberaFx.Unity
             settings = prepared.settings;
             fluidGrids = new LiberaFluidGridReader(settings.inLoop != 0);
             var native = settings.Native();
-            NativeFluid.Require(NativeFluid.libera_fluid3d_validate(ref native), "libera_fluid3d_validate");
+            NativeFluid.Require(LiberaNative.libera_fluid3d_validate(&native), "libera_fluid3d_validate");
             memoryCounter = statistics;
             surfaceEvents = new LiberaFluid3DSurfaceEvents[prepared.surfaceEvents.Length];
             try
@@ -101,7 +101,7 @@ namespace LiberaFx.Unity
                 grid = LiberaFxFluidPool.Acquire(gridKey);
                 fields = grid.buffers;
                 nodes = new ComputeBuffer(32, 16, ComputeBufferType.Structured);
-                NativeFluid.Require(NativeFluid.libera_fluid3d_nodes(ref native, out var nodeVectors), "libera_fluid3d_nodes");
+                NativeFluid.Require(LiberaNative.libera_fluid3d_nodes(&native, out var nodeVectors), "libera_fluid3d_nodes");
                 var nodeData = new Vector4[32];
                 for (var index = 0; index < nodeData.Length; index++) nodeData[index] = Vector(nodeVectors.vectors, index);
                 nodes.SetData(nodeData);
@@ -255,7 +255,7 @@ namespace LiberaFx.Unity
             view.cells[0] = (uint)volumeSource.Width; view.cells[1] = (uint)volumeSource.Height; view.cells[2] = (uint)volumeSource.Depth;
             var native = settings.Native();
             var draw = new NativeFluid3DDraw { structSize = (uint)sizeof(NativeFluid3DDraw) };
-            NativeFluid.Require(NativeFluid.libera_fluid3d_draw(ref native, ref view, ref draw), "libera_fluid3d_draw");
+            NativeFluid.Require(LiberaNative.libera_fluid3d_draw(&native, &view, ref draw), "libera_fluid3d_draw");
             return draw;
         }
 
@@ -268,16 +268,16 @@ namespace LiberaFx.Unity
             volumeSource.Bind(properties);
             light?.Bind(properties, volumeSource, domainToWorld);
             properties.SetMatrix(DomainToHostId, domainToWorld);
-            properties.SetVector(CameraId, draw.camera);
-            properties.SetVector(GridId, draw.grid);
-            properties.SetVector(DomainId, draw.domain);
-            properties.SetVector(ColorId, draw.color);
-            properties.SetVector(LookId, draw.look);
-            properties.SetVector(LightId, draw.light);
+            properties.SetVector(CameraId, *(Vector4*)draw.camera);
+            properties.SetVector(GridId, *(Vector4*)draw.grid);
+            properties.SetVector(DomainId, *(Vector4*)draw.domain);
+            properties.SetVector(ColorId, *(Vector4*)draw.color);
+            properties.SetVector(LookId, *(Vector4*)draw.look);
+            properties.SetVector(LightId, *(Vector4*)draw.light);
             properties.SetFloat(ExposureCompensationId, settings.exposureCompensation);
             properties.SetVector(SceneId, LiberaFxWaterExtent.DepthRead(camera, extent ? LiberaFxWaterExtent.AskForDepth(camera) : LiberaFxSoftParticles.HasDepth(camera)));
             properties.SetVector(SceneMapId, new Vector4(1, 1, 0, 0));
-            properties.SetVector(ForwardId, draw.forward);
+            properties.SetVector(ForwardId, *(Vector4*)draw.forward);
             if (settings.model == 2)
             {
                 properties.SetMatrix(ViewProjectionId, LiberaFxDrawView.IntoTexture(camera));

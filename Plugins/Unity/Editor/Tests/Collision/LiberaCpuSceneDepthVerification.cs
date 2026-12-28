@@ -114,7 +114,7 @@ namespace LiberaFx.Unity.Editor
                             Math.Abs(particle.PositionX) < 15 && Math.Abs(particle.PositionZ) < 15)
                         {
                             if (particle.PositionY < 0.019 && lowFrames.Length < 600)
-                                lowFrames += $" [t {Time.time - startTime:F3} dt {Time.deltaTime:F3} id {particle.Id} p ({particle.PositionX:F3}, {particle.PositionY:F4}, {particle.PositionZ:F3})]";
+                                lowFrames += $" [t {Time.time - startTime:F3} dt {Time.deltaTime:F3} id {particle.id} p ({particle.PositionX:F3}, {particle.PositionY:F4}, {particle.PositionZ:F3})]";
                             lowest = Math.Min(lowest, particle.PositionY);
                             // Well inside a quarter: its edges are for the picture's own pixels.
                             if (particle.PositionX > 1.5 && particle.PositionZ > 1.5) lowestOnStep = Math.Min(lowestOnStep, particle.PositionY);
