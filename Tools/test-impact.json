@@ -599,8 +599,8 @@
       "suites": []
     },
     {
-      "name": "Pictures of the bundled samples (#368: for people to look through, never checked here)",
-      "globs": ["Tools/Write-SampleSheets.py", "Tools/sample-sheets.gd", "Tools/sample-sheets.json"],
+      "name": "Pictures of the bundled samples (#368: for people to look through, never checked here) and the script that places them again (#599: its result, the samples, selects their tests)",
+      "globs": ["Tools/Write-SampleSheets.py", "Tools/sample-sheets.gd", "Tools/sample-sheets.json", "Tools/Relayout-Samples.py"],
       "suites": ["docs-links"]
     },
     {

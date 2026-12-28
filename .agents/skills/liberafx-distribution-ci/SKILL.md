@@ -166,6 +166,14 @@ Results and nodes that change in the next release (#389, #359, #192, #402 and pi
 - Shader kit: `LiberaGpuAbs`, `LiberaGpuCeil`, `LiberaGpuFloor`, `LiberaGpuFrac`, `LiberaGpuLerp`, `LiberaGpuRound`, `LiberaGpuSign`, `LiberaGpuSaturate`, `LiberaGpuSmoothstep` and `LiberaGpuSqrt` for floats moved from `GpuShared/GpuSupport.lsl` to `GpuShared/VmFormulas.generated.lsl` (#395). A shader of a project that uses them imports that file too, before `GpuSupport.lsl`.
 - Samples that left the list: `AfterimageGate`, `CpuCurveOrbit`, `CpuCurveRibbon`, `CpuEventFireworks`, `CpuPointSetMorph`, `CpuRibbonAlongGround`, `CpuRibbonFaceTarget`, `GpuDriftHome`, `GpuLogoMorph`, `GpuPointSetMorph` (#368). A project made from one is not affected.
 
+The look of the editor in the next release (#598, #599; remove this list once released):
+- **The editor is grey by default**: the scheme LiberaFX - Smoky Quartz. The violet scheme is now called LiberaFX - Amethyst and the light one LiberaFX - Moonstone; whoever picked one of them keeps it.
+- Input boxes, the rows of lists and the searches are lower, and the text is 13 by default. A text size of your own stays.
+- A number with a fraction always shows its point (0.0), so it can be told from a whole number.
+- Every parameter is one row, also X, Y, Z, W, and the Inspector has a smallest width.
+- **Parent is the first pin of Transform**, before Position, Rotation and Scale. Wires keep their pins.
+- Node search and Find Anything show the whole name of a node; its group takes the room that is left.
+
 Interfaces that are gone in the next release (#371, #372; remove this list once released):
 - C++ hosts: `InstanceSession` (`liberafx/engine/Host/LbInstanceSession.h`) with its session effects. Drive a `SpawnableHost` on the owner thread, or use `host::LiveGameSession` (`liberafx/engine/Live/LbLiveGame.h`), which now also declares `SessionId`, `InstanceId`, `RequestId` and `ReplacementPolicy`.
 - The CPU topology journal, snapshot and coordinators: `liberafx/Topology.h` with `libera_spawnable_host_create_with_cpu_topology`, `libera_spawnable_host_pool_create_with_cpu_topology` and `libera_spawnable_host_cpu_topology_*`; in C++ `cpuTopologySnapshot`, `*CpuTopologyJournal`, `*CpuTopologyCoordinator`, `cpuTopologyStreams` and the lifecycle journal of `CpuParticleWorld`; in Unity `CpuTopologySnapshot`, `CpuTopologyJournalOptions` and the journal calls of `NativeSpawnableHostBase`. No engine drew from them. Read live particles with `Particles.h` (`libera_spawnable_host_scoped_cpu_particle_read`), and draw ribbons from an effect's Topology graph with `renderer/Ribbon.h`.
