@@ -18,6 +18,17 @@ dotnet build Samples\NodePack.Studio.Handler -c Release
 [The same page](../docs/site/node-packs.md#code-sample) says where the pack and its effect go, and how to allow the DLL. The effect is written by
 `Tests/NodePackHandlerSampleTests.cs`: `--node-pack-handler-sample Samples/NodePack.Studio.Handler` writes it again.
 
+## An own engine in C#
+
+`OwnEngine.CSharp` is a console program that loads `liberafx_native`, plays an effect for two seconds and prints how many particles are
+alive. It uses one file of declarations, generated from Core's C headers, and nothing of Unity:
+
+```powershell
+dotnet run --project Samples\OwnEngine.CSharp -p:LiberaFxNative=<path to liberafx_native.dll> -- <effect>.lfxp
+```
+
+[Integrate into your own engine](../docs/site/custom-engine.md) says what else an engine does.
+
 ## Standalone inspector examples
 
 `Inspector.ColorRgb` and `Inspector.ColorHsv` reference only `LiberaFx.Inspector.Abstractions`

@@ -92,6 +92,21 @@ cmake --build build --config Release --target liberafx_native
 
 Include path `Core/include`. On Windows, link `build/Release/liberafx_native.lib` and put `liberafx_native.dll` beside your program. It has the C interface only.
 
+### The DLL in C# {#csharp}
+
+You do not write `DllImport` lines yourself. Copy one file into your project,
+`Plugins/Unity/Runtime/Interop/LiberaNative.generated.cs`: it has every function, record and enum of the C interface, is generated from the headers
+and uses nothing of Unity. It needs C# 9 and `AllowUnsafeBlocks`. Take the file and the library from the same version.
+
+```csharp
+fixed (byte* bytes = package)
+    LiberaNative.libera_spawnable_host_create(bytes, (ulong)package.Length, 0, 0, 128, 10000, out var host);
+```
+
+The names are those of the headers, with `Native` for `Libera` in front of a type, so the comments in the headers are its manual. A call copies and allocates
+nothing. `Samples/OwnEngine.CSharp` is a console program that plays an effect with it. Define `LIBERA_NATIVE_INTERNAL` when the library is linked
+into your program, as on iOS.
+
 ### Static, with CMake {#build-static}
 
 ```cmake

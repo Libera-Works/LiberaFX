@@ -254,6 +254,10 @@
             "LIBERAFX_UNITY_GAMEIO_FIXTURE": "{fixtures}/adapter/GameIo.lfxp"
           },
           "passPattern": "allocation contracts passed\\."
+        },
+        {
+          "run": ["dotnet", "run", "--project", "Samples/OwnEngine.CSharp/OwnEngine.CSharp.csproj", "-c", "Release", "-p:LiberaFxNative={native}", "--", "{fixtures}/batch/CpuFountain-aot-100.lfxp"],
+          "passPattern": "Played\\. At most 100 particles were alive\\."
         }
       ]
     },
@@ -636,7 +640,7 @@
     },
     {
       "name": "Unity interop without Unity (#305)",
-      "globs": ["Plugins/Unity/Tests/**", "Plugins/Unity/Runtime/Interop/**", "Core/include/liberafx/**", "Core/Source/**/LbInterop*.cpp"],
+      "globs": ["Plugins/Unity/Tests/**", "Samples/OwnEngine.CSharp/**", "Plugins/Unity/Runtime/Interop/**", "Core/include/liberafx/**", "Core/Source/**/LbInterop*.cpp"],
       "suites": ["unity-interop"]
     },
     {

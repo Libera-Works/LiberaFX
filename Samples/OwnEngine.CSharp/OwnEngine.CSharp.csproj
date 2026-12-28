@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RollForward>Major</RollForward>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The declarations of Core's C interface. They need nothing of Unity: copy this one file into your own project. -->
+    <Compile Include="..\..\Plugins\Unity\Runtime\Interop\LiberaNative.generated.cs" Link="LiberaNative.generated.cs" />
+    <!-- Core built as a shared library: -p:LiberaFxNative=<path to liberafx_native.dll, .so or .dylib> -->
+    <None Include="$(LiberaFxNative)" Link="%(Filename)%(Extension)" CopyToOutputDirectory="Always" Condition="'$(LiberaFxNative)' != ''" />
+  </ItemGroup>
+</Project>

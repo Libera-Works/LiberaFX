@@ -23,6 +23,7 @@
     <Project Path="SDK/LiberaFx.Shaders.Backends/LiberaFx.Shaders.Backends.csproj" />
   </Folder>
   <Folder Name="/Samples/">
+    <Project Path="Samples/OwnEngine.CSharp/OwnEngine.CSharp.csproj" />
     <Project Path="Samples/NodePack.Studio.Handler/NodePack.Studio.Handler.csproj" />
     <Project Path="Samples/Extensions.RedmineCrash/Extensions.RedmineCrash.csproj" />
   </Folder>

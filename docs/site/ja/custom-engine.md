@@ -92,6 +92,20 @@ cmake --build build --config Release --target liberafx_native
 
 インクルードパスは `Core/include` です。Windows では `build/Release/liberafx_native.lib` をリンクし、`liberafx_native.dll` をプログラムの隣に置きます。DLL から使えるのは C のインターフェースだけです。
 
+### C# から DLL を使う {#csharp}
+
+C# のエンジンでは、`DllImport` を自分で書く必要はありません。`Plugins/Unity/Runtime/Interop/LiberaNative.generated.cs` を 1 つ、プロジェクトにコピーします。
+C ABI のすべての関数・構造体・列挙型がヘッダーから生成されていて、Unity のものは何も使いません。C# 9 と `AllowUnsafeBlocks` が必要です。
+このファイルとライブラリは、同じバージョンのものを使ってください。
+
+```csharp
+fixed (byte* bytes = package)
+    LiberaNative.libera_spawnable_host_create(bytes, (ulong)package.Length, 0, 0, 128, 10000, out var host);
+```
+
+名前はヘッダーと同じで、型だけは先頭の `Libera` が `Native` になります。そのため、使い方はヘッダーのコメントで分かります。呼び出しは、コピーもメモリの確保もしません。
+`Samples/OwnEngine.CSharp` は、これでエフェクトを再生するコンソールプログラムです。ライブラリをプログラムに直接リンクする場合（iOS など）は、`LIBERA_NATIVE_INTERNAL` を定義します。
+
 ### 静的リンク（CMake） {#build-static}
 
 ```cmake
