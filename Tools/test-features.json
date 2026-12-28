@@ -6631,6 +6631,7 @@
         "Editor/app.manifest",
         "Editor/LiberaFx.csproj",
         "LiberaFx.slnx",
+        "Tools/Test-Solution.py",
         "Editor/ViewModels/Main/MainViewModel.cs",
         "Editor/ViewModels/Main/MainViewModel.Archive.cs",
         "Editor/ViewModels/Main/MainViewModel.FileOperations.cs",

@@ -129,7 +129,7 @@
     },
     "docs-links": {
       "tier": "Docs",
-      "title": "Local documentation links and images (README.md, docs/**/*.md); the feature graph page is up to date; every bundled sample has its text and picture on the page Samples (#368); native test registration stays per feature and a failed run cancels children waiting for engine locks; kept fixtures are never stale; the engine lock, also beside the old PowerShell module of older checkouts, the other shared Python tools and the suite runners (#315); the warmed Unity template logic (#238); committed Unreal assets are saved by the oldest supported Unreal (#248); the Unreal runner fails crashed or incomplete runs; the engine test capture folders and the engine image comparison (#279); the GPU operator name conversion tool (#294) and the GPU operator tables: operators.json against Operations.json, generated files up to date (#318)",
+      "title": "Local documentation links and images (README.md, docs/**/*.md); the feature graph page is up to date; every bundled sample has its text and picture on the page Samples (#368); native test registration stays per feature and a failed run cancels children waiting for engine locks; kept fixtures are never stale; the engine lock, also beside the old PowerShell module of older checkouts, the other shared Python tools and the suite runners (#315); the warmed Unity template logic (#238); committed Unreal assets are saved by the oldest supported Unreal (#248); the Unreal runner fails crashed or incomplete runs; the engine test capture folders and the engine image comparison (#279); LiberaFx.slnx lists every project that its projects refer to; the GPU operator name conversion tool (#294) and the GPU operator tables: operators.json against Operations.json, generated files up to date (#318)",
       "sideBySide": true,
       "steps": [
         { "run": ["{python}", "Tools/Test-DocumentationLinks.py"] },
@@ -162,7 +162,8 @@
         { "run": ["{python}", "Tools/Test-GpuOperators.py"] },
         { "run": ["{python}", "Tools/Test-UnityLibraryTemplate.py"] },
         { "run": ["{python}", "Tools/Test-UnrealAssetVersions.py"] },
-        { "run": ["{python}", "Tools/Test-UnityGuids.py"] }
+        { "run": ["{python}", "Tools/Test-UnityGuids.py"] },
+        { "run": ["{python}", "Tools/Test-Solution.py"] }
       ]
     },
     "docs-pages": {
@@ -689,6 +690,11 @@
     {
       "name": "Committed Unreal assets and the supported Unreal versions (#248: saved by the oldest supported version)",
       "globs": ["**/*.uasset", "**/*.umap", "SDK/compatibility.json", "Tools/Test-UnrealAssetVersions.py"],
+      "suites": ["docs-links"]
+    },
+    {
+      "name": "The solution lists every project that its projects refer to",
+      "globs": ["LiberaFx.slnx", "**/*.csproj", "Tools/Test-Solution.py"],
       "suites": ["docs-links"]
     },
     {

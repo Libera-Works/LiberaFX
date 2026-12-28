@@ -27,6 +27,7 @@
     <Project Path="Samples/Extensions.RedmineCrash/Extensions.RedmineCrash.csproj" />
   </Folder>
   <Folder Name="/Tests/">
+    <Project Path="Converter/Gpu.Tests.Pack/StudioTestNodes.csproj" />
     <Project Path="Tests/CommentImageSmokeTests.csproj" />
   </Folder>
 </Solution>
