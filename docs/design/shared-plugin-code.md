@@ -137,6 +137,90 @@ Read in all three batch files: the same key, the same groups, the same split at 
 *Lines away:* 1,500 Unreal, 1,200 Unity, 1,500 Godot. This is the least certain estimate; only the function lists and some parts were read.
 *Danger:* high, because small differences in order are visible to games. *Proof:* one table of events and expected states that all three engines play.
 
+The design of the object: [playback-object.md](playback-object.md).
+
+**The table (step 9, design accepted 2026-12-28; no playback code moves with it).** `Tests/playback-table.txt` holds what the engines do
+today, not what they should do; its grammar stands at its top. The tool tests write it and the three packages that it plays with the fixed step
+fixtures (`PlaybackTableTests.cs`). Each engine has only a small player (`Libera.Runtime.PlaybackTable`, `LiberaPlaybackTableVerification`,
+`playback_table_smoke`): it reads a line, makes the call, runs the frames of 1/60 s and compares. A line or a field that it does not know is
+an error with the line number, so that a typing error does not pass.
+
+```
+case pause loop
+do start     | playing time=0 cpu=2 |
+do frame:2   | playing time=2 cpu=2 | signal:born#1@1(playing)
+do pause     | playing+paused time=2 cpu=2 |
+do stop      | idle time=0 cpu=0 |
+do frame:1   | idle time=0 cpu=0 | gone:stopped#1@3(idle) finished:stopped#1@3(idle)
+differs unity 5 events= : <why, and the decision>
+```
+
+- **After each line:** the public state and the pause, whether the call was refused, the effect time in frames, the living CPU particles, and the
+  events since the line before, in their order: Signals, the error, `finished` and the State Signal. An event that comes inside the call
+  stands before a `/`.
+- **Each event** has the number of the play that it belongs to (every start or restart that plays anew raises it), the frame of the case
+  and the state that a handler sees: `finished:ended#1@6(finished)`. `call:ok` or `call:refused` is the answer to a call in the handler
+  before it.
+- **Differences:** a line `differs` names the engine, the line of the case, the field, its value today and the reason. The player of that
+  engine expects this value, so a difference that goes away turns the test red as well. A case that an engine cannot play is `absent` with its
+  reason; it is never left out silently.
+- **Core** plays the cases that need no component, in the tool tests (`--playback-table`), and says how many it leaves out.
+- **Not in the table:** GPU particles and other frame rates, which the fixed step tests compare in each engine; instances, which no engine
+  counts in public; hiding, switching off and leaving the tree, which follow the engine (#8) and stay tests of the engine.
+
+The three tests of the end of a play (`FinishedEvent` and its two sisters) go in the request in which the table covers their rows, row by
+row. What needs a real object (Destroy, Hide, the level goes) stays a test of the engine if the table cannot play it.
+
+**Differences found by reading, and the target of the playback object** (decided 2026-12-28). The table has to confirm them. Nothing is
+repaired before the playback object, except a crash or a lost event.
+
+| # | What | Unreal | Unity | Godot | Target |
+| --- | --- | --- | --- | --- | --- |
+| 1 | `finished` after an effect ran out | same frame | one frame later | same frame | same frame |
+| 2 | State while its last signals are delivered | Ending | can be Finished already | Ending | Ending |
+| 3 | Effect time after an error | the last time | 0 | 0 | the last time; Stop sets 0 |
+| 4 | The error event of a start that fails | inside the call | inside the call | with the frame, just before `finished` | with the frame, just before `finished`; the call returns the error at once |
+| 5 | Play while it plays, after another package was assigned | starts the new one | goes on | goes on | goes on; Restart takes the new one |
+| 6 | A signal to a stopped effect | refused; an error event too if it has played before | refused | refused | refused, without an event |
+| 7 | A call inside a handler | allowed | signals refused in a script action | refused as busy in a script action; the first step of a Play waits for the next advance | never refused as busy: taken, and in effect at the latest with the next advance. Every handler where that is not possible is marked |
+| 8 | The object is switched off or leaves the tree | no such event found yet | stops at once | goes on when it is back within the frame, else stops | the rule of the engine wins; its documentation says so |
+
+**Order of the events, the target** (decided 2026-12-28; the words are in [game-api.md](game-api.md) §10 point 2):
+
+- **B1** At the end of a play: Signals, the error if there is one, Gone for every scope, `finished`. A Stop, Restart or delete in a handler
+  drops the waiting Signals of that effect only.
+- **B2** What ended before the advance of a frame is told first, before any Signal of the new play. A play that a handler starts advances for
+  the first time in the next frame.
+- **B3** Deleting drops the Signals of the effect that still waited, whether its own handler or that of another effect deletes it. The engine
+  decides when the object is gone; then comes `gone:owner`, and nothing after it.
+- **B4** All effects of a frame advance first. Then the events of all of them are told, at one moment of the frame, effect by effect in the
+  order in which they began to play. A play that a handler starts advances first in the next frame, whichever effect started it. The same with
+  and without the shared simulation.
+
+What Unity and Godot do today, from the table [run 2026-12-28; Unreal follows]:
+
+| | Unity | Godot | Target |
+| --- | --- | --- | --- |
+| The effect runs out | Gone, and `finished` one frame later | both in the same frame | same frame (#1) |
+| State while the last Signals come | Ending | Ending | Ending (#2) |
+| Restart by the game | `born` of the new play, then Gone and `finished` of the old one | the same | B2 |
+| Stop or Restart in a handler | `finished` in this frame, Gone one frame later; after a Restart behind `born` of the new play | the same | B1, B2 |
+| A second Signal that waits when a handler stops or restarts the effect | dropped | dropped | dropped |
+| The same when a handler deletes the effect | dropped | still comes | dropped |
+| Stop before the first frame after a start | the Signal of On Start never comes | the same | as today |
+| Start or Restart in a handler of the same effect | first advance in the next frame | the same | next frame |
+| Start or Restart of a second effect that has not had its frame | in the next frame; without the shared simulation in this one | in the next frame | next frame (B4) |
+| Delete a second effect that has not told its Signals | they do not come; `gone:owner` in the next frame | they come; `gone:owner` in the next frame | B3: dropped |
+| An error while it plays | the error, Gone, `finished` | Gone, the error, `finished` | B1 |
+| The answer to a call in a handler of a Signal, an error or the end | Ok | Ok | Ok (#7; handlers of script actions are not in the table) |
+
+Without the shared simulation, Unity tells the Signals of one effect before the next one advances. B4 takes that away. It is the only thing
+in the table that the switch changes in Unity; Unreal follows.
+
+**For the release notes when it lands:** after an error the effect time stays at the last value; it is 0 in Unity and Godot today. The page
+[Signals and lifecycle](../site/signals-and-lifecycle.md) then says in English and Japanese that nothing of a play comes after `finished`, and
+that a Restart tells the end of the old play first.
+
 ### 2.5 Checks of recorded and selected frames
 
 Gone, from the plugins and from Core (decided 2026-12-26; step 2 of §4 is done). They recorded a GPU frame again and compared it; no playback, no editor and no converter used them.
@@ -364,7 +448,8 @@ Step 7 touches nothing of the others and can run beside them. Every step deletes
 | Unity and Godot: pools, order of the steps, CPU ribbons; then the vertices of a Procedural Model, then live instances in Godot with indirect groups | 5 | B2 |
 | One description of the sprite, model and decal rows (§2.6); then Unity's mirror, when the C ABI has settled | 10 | C2, after the fluids |
 | Sprite batches: the rows of §3 | 8 | open, what has landed is being checked |
-| Playback object (§2.4), last, because it touches everything. First the table of events and expected states that all three engines play, against the code of today | 9 | open |
+| Playback object (§2.4): the table of events and expected states, the object in Core, then Godot | 9 | A |
+| Playback object: Unity and Unreal, at the same time, after Godot | 9 | open |
 
 **Together about 10,000 / 11,000 / 13,000 lines, a fifth to a quarter of each plugin.** A plugin stays large, because components, materials and hand-over to the scene are real engine work.
 The larger gain is later: a new compute feature is a shader and Core code, and nothing in a plugin.

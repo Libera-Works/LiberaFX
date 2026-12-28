@@ -1001,7 +1001,7 @@ effect.bind_signal("Hit", func(event): shake(event.get_property("Strength")))   
 | Binding or unbinding inside a handler | counts from the next event |
 | A name the package does not have | `NodeNotFound`, and one log line with the names it has; nothing is bound |
 | No package yet, or another package later | the binding stays; one warning if the package that comes lacks the name |
-| Stop, Restart or destroying the effect in a handler | allowed; the events that still waited are dropped, as today |
+| Stop, Restart or destroying the effect in a handler | allowed; the Signals of this effect that still waited are dropped, those of other effects are not (§10 point 2) |
 | Getters after Stop in the same handler | still answer; after Restart they return `NotReady` (`false`, `null`) |
 | Getters after the handler returned (a Blueprint Delay, a coroutine, `await`) | `NotReady`, never the values of another step |
 | Getters on a changed Output Property's event | `NotReady`: only a Signal brings properties |
@@ -1092,8 +1092,14 @@ Reasons, with the words of the State Signal and the same numbers everywhere: **E
    closes it. An endless effect never sends it by itself.
 2. **Told at the end of the effects' frame**, after all Signals and after the State Signal's Gone; never inside a call of the game
    or an advance. So the object, its neighbours or its level may be destroyed in the handler. The state is that of the closed play,
-   and its last values can be read when it ended by itself.
-3. **What a handler ends is told in the next frame.** An effect that fails at once and is played again by its handler costs one try a
+   and its last values can be read when it ended by itself. Three cases (decided 2026-12-28; the engines follow with the playback object,
+   [shared-plugin-code.md](shared-plugin-code.md) §2.4):
+   - *The play ends in this frame's advance or in a handler:* its Signals, the error if there is one, Gone for every scope, finished.
+     Ended by itself or by Finish, all its Signals come. Stop, Restart or destroying the effect in a handler drops the Signals of that
+     effect that still waited, never those of another effect. Gone and finished are never dropped, except by point 4.
+   - *It is stopped before its first frame:* nothing began, so the Signals of On Start never come; Gone and finished do.
+   - *It ended before this frame's advance*, for example by a Restart of the game: its end is told first, before any Signal of the new play.
+3. **What a handler of Gone or `finished` ends is told in the next frame.** An effect that fails at once and is played again by its handler costs one try a
    frame, not an endless loop.
 4. **An object that goes says nothing**: destroyed, switched off (Unity) or out of the tree (Godot). The game did that itself; the
    State Signal says Owner Gone for those who must know.
@@ -1102,6 +1108,10 @@ Reasons, with the words of the State Signal and the same numbers everywhere: **E
    reason. What Hide has hidden, the next Play shows. Unreal's Destroy takes the component, and the actor when it is a
    `ALiberaEffectActor`; for any other actor the engine has its own switch, "Auto Destroy When Finished", which asks the component.
 7. While the scene tree is paused in Godot, the effects have no frame: the event waits for it.
+8. **A start that fails says so twice:** the call returns the error at once, in every engine, and the events come. Today `OnError` and
+   `Error` come inside the call and Godot's `failed` with the frame, just before `finished`. The target for all is Godot's way; it comes
+   with the playback object ([shared-plugin-code.md](shared-plugin-code.md) §2.4). An effect that waits for a library has not failed: the
+   call returns Ok.
 
 Tests, the same rows in each engine: `Libera.Runtime.FinishedEvent`, `finished_event_smoke`, `LiberaGameApiVerification`.
 
