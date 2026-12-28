@@ -158,6 +158,9 @@ a Light Renderer is no part of it.
 | A Light Renderer in the same Sort Group | joined | alone, now joined | alone, now joined |
 | Render target slot | alone | alone | not asked, now alone |
 
+A render target slot is alone because that was the strictest, not because it must be: later, slots may batch per slot in all three
+engines, with the slot in the key (#394).
+
 The engine adds only what it knows by itself: whether a frame is being collected, whether several cameras share one copy of a LOD Fade
 value, and what it cannot draw in a batch (Unity: more than 16 values of a material; Unity and Godot: models).
 
