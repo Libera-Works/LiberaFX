@@ -21,6 +21,12 @@ auto Stage::Impl::isDropped(std::uint64_t effect) const noexcept -> bool
     return std::find(dropped.begin(), dropped.end(), effect) != dropped.end();
 }
 
+auto Stage::Impl::find(std::uint64_t id) const noexcept -> Player*
+{
+    const auto found = players.find(id);
+    return found == players.end() ? nullptr : found->second;
+}
+
 void Stage::Impl::gatherLives(Player& player, SpawnableHost& host, std::uint32_t play)
 {
     const auto heard = (player.heard_ & stageEventBit(StageEventKind::Instance)) != 0;
@@ -32,13 +38,14 @@ void Stage::Impl::gatherLives(Player& player, SpawnableHost& host, std::uint32_t
         {
             auto& item = forced.emplace_back();
             item.player = &player;
+            item.play = play;
             std::memcpy(item.scope.containerId, event.containerId, 16);
             item.scope.instanceId = event.instanceId;
         }
         if (heard)
         {
             lives.push_back(event);
-            gathered.push_back({StageEventKind::Instance, 0, &player, player.user_, host.effectId(), player.order_, play, lives.size() - 1});
+            gathered.push_back({StageEventKind::Instance, 0, player.id_, player.user_, host.effectId(), player.order_, play, lives.size() - 1});
         }
         if (found == slots.end() || wholeEffect(event) || event.kind == SpawnableHostEventKind::Signal) continue;
         auto& scopes = found->second;
@@ -72,7 +79,7 @@ void Stage::Impl::gather(Player& player, SpawnableHost& host, std::uint32_t play
         if (!(player.heard_ & stageEventBit(kind))) continue;
         payload.host = &host;
         signals.push_back(payload);
-        gathered.push_back({kind, 0, &player, player.user_, payload.event.effect, player.order_, play, signals.size() - 1});
+        gathered.push_back({kind, 0, player.id_, player.user_, payload.event.effect, player.order_, play, signals.size() - 1});
     }
 }
 
@@ -190,11 +197,11 @@ auto Stage::Impl::give(const Record& record, StageEvent& out) -> bool
 {
     out = {};
     out.kind = currentKind = record.kind;
-    out.player = record.player;
+    auto* player = find(record.player);
+    out.player = player;
     out.user = record.user;
     out.effect = record.effect;
     out.play = record.play;
-    auto* player = record.player;
     switch (record.kind)
     {
     case StageEventKind::State:
@@ -224,7 +231,7 @@ auto Stage::Impl::give(const Record& record, StageEvent& out) -> bool
             // A handler has forced this instance: that takes back what it has sent.
             if (player->host() == payload.host && (payload.host->deliveries() & kLbDeliveryEvents)) gatherLives(*player, *payload.host, record.play);
             for (const auto& item : forced)
-                if (item.player == player && item.scope.instanceId == sender.instanceId &&
+                if (item.player == player && item.play == record.play && item.scope.instanceId == sender.instanceId &&
                     std::memcmp(item.scope.containerId, sender.containerId, 16) == 0)
                     return false;
         }
@@ -232,6 +239,7 @@ auto Stage::Impl::give(const Record& record, StageEvent& out) -> bool
         currentSignal = signals[currentPayload];
         out.instance = currentSignal.event.instance;
         out.signal = &currentSignal.event;
+        out.host = currentSignal.host;
         return true;
     }
     case StageEventKind::Error:
@@ -282,15 +290,18 @@ auto Stage::nextEvent(StageEvent& out) noexcept -> bool
             const auto global = [&] {
                 while (stage.options.globals && stage.options.globals->nextSignal(stage.currentGlobal))
                 {
-                    if (stage.isDropped(stage.currentGlobal.effect)) continue;
+                    const auto found = stage.effects.find(stage.currentGlobal.effect);
+                    auto* player = found == stage.effects.end() ? nullptr : stage.find(found->second.player);
+                    if (stage.isDropped(stage.currentGlobal.effect) ||
+                        (player && player->leaving_)) continue;
                     out = {};
                     out.kind = stage.currentKind = StageEventKind::GlobalSignal;
                     out.effect = stage.currentGlobal.effect;
                     out.instance = stage.currentGlobal.instance;
                     out.global = &stage.currentGlobal;
-                    if (const auto found = stage.effects.find(out.effect); found != stage.effects.end())
+                    if (found != stage.effects.end())
                     {
-                        out.player = found->second.player;
+                        out.player = player;
                         out.user = found->second.user;
                         out.play = found->second.play;
                     }
@@ -307,6 +318,7 @@ auto Stage::nextEvent(StageEvent& out) noexcept -> bool
             }
             if (stage.inHandler) return true;
             stage.telling = Impl::Telling::Ends;
+            stage.dropped.clear();
             if (stage.options.signals)
             {
                 (void)stage.options.signals->collect();

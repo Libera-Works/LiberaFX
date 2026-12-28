@@ -54,6 +54,7 @@ struct StageEvent final {
     Player* player = nullptr;
     const char* message = "";
     const NamedIoEvent* signal = nullptr;
+    const SpawnableHost* host = nullptr; // Signal, Property: who sent it, for the names of its ports; the player may have another one now
     const GlobalSignalEvent* global = nullptr;
     const SpawnableHostEvent* lifecycle = nullptr;
 };
@@ -95,6 +96,10 @@ public:
     Stage(const Stage&) = delete;
     Stage& operator=(const Stage&) = delete;
 
+    // The store of the globals, for a game that makes it only for its first effect with one; before the begin of that effect.
+    Result setGlobals(std::shared_ptr<GlobalGameIo> globals) noexcept;
+    // Whose play has this ID (StateSignal::effect). Null: nobody's, or the play is over.
+    Player* find(std::uint64_t effect) const noexcept;
     // NotReady: it does not advance now (nothing plays, it loads, it is paused or held, or it is in the frame already).
     Result add(EffectWorld& world, Player& player, const StageAdd& add) noexcept;
     // worldDelta: the seconds by which the World Fields age. A frame that was not ended is ended first; what it has not told comes
@@ -104,7 +109,7 @@ public:
     // the frame that is told: nextEvent has nothing then, and what the step brings comes after the handler, at the end of the list.
     Result beginStep(EffectWorld& world, Player* const* players, std::size_t playerCount, double delta, std::uint32_t flags,
                      StageItem*& items, std::size_t& count) noexcept;
-    // Not Ok: the world took none of them, and no play has changed.
+    // Not Ok: the world took none of them, and no play has changed. NotReady: also when these items have advanced already.
     Result advance() noexcept;
     // What changed since the last call, in its order, until the next call of the stage. With a player: also what a call of the game
     // has ended just now (Force).

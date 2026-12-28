@@ -6,14 +6,17 @@
 
 namespace liberafx {
 
-Player::Player(std::shared_ptr<Stage> stage, std::uint64_t user) : stage_(std::move(stage)), user_(user) { ++stage_->impl_->players; }
+Player::Player(std::shared_ptr<Stage> stage, std::uint64_t user) : stage_(std::move(stage)), user_(user), id_(++stage_->impl_->ids)
+{
+    stage_->impl_->players.emplace(id_, this);
+}
 
 Player::~Player()
 {
     leaving_ = true;
+    if (host_) stage_->impl_->dropped.push_back(host_->effectId());
     releaseHost(GoneReason::OwnerGone);
     stage_->impl_->forget(*this);
-    --stage_->impl_->players;
 }
 
 auto Player::state() const noexcept -> PlayState
@@ -32,9 +35,9 @@ auto Player::openPlay() noexcept -> Result
     auto& stage = *stage_->impl_;
     try
     {
-        // closePlay must not fail, so its room is made here: one end and one host for each player.
+        // closePlay must not fail, so its room is made here: an end, a host and a dropped effect for each player, and once more when it goes.
         const auto room = [&](auto& list) {
-            const auto needed = list.size() + stage.players + 1;
+            const auto needed = list.size() + 2 * stage.players.size();
             if (list.capacity() < needed) list.reserve(needed * 2);
         };
         room(stage.ends);
@@ -78,7 +81,7 @@ void Player::closePlay(PlayState next, FinishReason reason, Result why, bool dro
     if (host_ && drop) stage.dropped.push_back(host_->effectId());
     if (std::exchange(open_, false) && !leaving_)
     {
-        auto end = stage_detail::WaitingEnd{this, user_, effect_, order_, play_, reason, why, stage.inEnd, {}};
+        auto end = stage_detail::WaitingEnd{id_, user_, effect_, order_, play_, reason, why, stage.inEnd, {}};
         try { end.message = lastMessage_; }
         catch (...) {}
         stage.ends.push_back(std::move(end));
@@ -144,7 +147,7 @@ auto Player::begin(std::shared_ptr<SpawnableHost> host) noexcept -> Result
     }
     host_ = std::move(host);
     effect_ = effect;
-    stage.effects[effect] = {this, user_, order_, play_, false, false};
+    stage.effects[effect] = {id_, user_, order_, play_, false, false};
     state_ = PlayState::Playing;
     host_->setPaused(paused_);
     const auto started = host_->advance(0, 0);

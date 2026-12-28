@@ -17,6 +17,8 @@ internal sealed partial class PlaybackStage
         PropertiesOfAnEvent();
         PropertiesWithAFullQueue();
         Ownership();
+        HostOfAnEvent();
+        ForcedInTheOldPlay();
         GlobalSignals();
         WrongCalls();
         Console.WriteLine("PASS The C interface of a play: properties, ownership, global Signals and wrong calls");
@@ -32,7 +34,8 @@ internal sealed partial class PlaybackStage
             Check(libera_state_signals_create(out Signals));
             Check(libera_state_signals_set_heard(Signals, 1));
             if (globals != 0) Check(libera_effect_world_set_global_io(World, globals));
-            Check(libera_stage_create(new StageOptions { Size = 24, Signals = Signals, Globals = globals }, out Stage));
+            Check(libera_stage_create(new StageOptions { Size = 24, Signals = Signals }, out Stage));
+            if (globals != 0) Check(libera_stage_set_globals(Stage, globals)); // the same as in the options
             Check(libera_player_create(Stage, 77, out Player));
             Check(libera_player_set_heard(Player, ~0u));
         }
@@ -60,9 +63,12 @@ internal sealed partial class PlaybackStage
         }
         public PlayerEvent? Next()
         {
-            var item = new PlayerEvent { Size = 560 };
+            var item = new PlayerEvent { Size = 568 };
             Check(libera_stage_next_event(Stage, ref item, out var has));
-            return has == 0 ? null : item;
+            if (has == 0) return null;
+            if (item.Kind is 2 or 3) Check(libera_spawnable_host_copy_game_io_port_name(item.Host, item.Port, null, 0, out _));
+            else Require(item.Host == 0, "only an event of a port names its host");
+            return item;
         }
         public PlayerEvent Signal()
         {
@@ -192,6 +198,81 @@ internal sealed partial class PlaybackStage
         Check(libera_spawnable_host_pool_release(pool));
     }
 
+    // The sender of a Signal can be asked for its port names until the next frame begins, whatever has happened to its play since.
+    private static void HostOfAnEvent()
+    {
+        static bool Named(PlayerEvent item)
+        {
+            var name = new byte[8];
+            return libera_spawnable_host_copy_game_io_port_name(item.Host, item.Port, name, 8, out _) == Ok && Encoding.UTF8.GetString(name).StartsWith("One\0");
+        }
+        foreach (var how in new[] { "stop", "release", "restart", "fail" })
+        {
+            using var game = new Game();
+            Check(libera_spawnable_host_fire_game_signal(game.Start(Pair()), "Go"));
+            game.Advance();
+            var item = game.Signal();
+            Require(Named(item), "the name in the handler");
+            if (how == "stop") Check(libera_player_stop(game.Player, null));
+            else if (how == "release") Check(libera_player_release(game.Player));
+            else if (how == "restart")
+            {
+                Check(libera_player_stop(game.Player, null));
+                game.Start(Pair());
+            }
+            else Require(libera_player_fail(game.Player, InvalidBinary, "broken") == InvalidBinary, "fail returns why");
+            Require(Named(item), $"the name after a {how} in the handler");
+            if (how == "fail")
+            {
+                Require(game.Next() is { Kind: 2, Host: not 0 } second && second.Host == item.Host, "a Signal from before the error has its sender");
+                Require(game.Next() is { Kind: 5, Host: 0, Result: InvalidBinary }, "an error has none: ask the event for its text");
+            }
+            game.Rest();
+            Require(Named(item), $"the name after the frame of a {how}");
+            game.Advance();
+            Require(!Named(item), $"a {how}: the next frame has freed the sender");
+            game.Rest();
+        }
+    }
+
+    // Instance numbers start again with a new play: that a handler has forced number 1 of the old one takes no Signal from the new one.
+    private static unsafe void ForcedInTheOldPlay()
+    {
+        var (package, outer) = InnerGameIoFixtures.NestedReportsForEngines();
+        using var game = new Game();
+        // An outer instance with one inside it; both answer the Ping of the last step.
+        void Play(Action step)
+        {
+            var host = game.Start(package);
+            Check(libera_spawnable_host_set_game_property(host, "Life", [10], 1));
+            step();
+            Check(libera_spawnable_host_fire_game_signal_value(host, "Go", uint.MaxValue, [1], 1));
+            step();
+            step();
+            Check(libera_spawnable_host_fire_game_signal(host, "Ping"));
+            step();
+        }
+        var frames = 0;
+        Play(() =>
+        {
+            game.Advance();
+            if (++frames < 4) game.Rest();
+        });
+        game.Signal();
+        Check(libera_player_state(game.Player, ref _state));
+        Check(libera_spawnable_host_force_terminate(_state.Host, 1, outer, 1));
+        Check(libera_stage_scopes(game.Stage, game.Player, out _, out _)); // what is drawn of it goes at once
+        Check(libera_player_stop(game.Player, null));
+        Play(() => // by hand, inside the handler: all of this is one frame
+        {
+            var player = game.Player;
+            Check(libera_stage_begin_step(game.Stage, game.World, &player, 1, PlaybackTableTests.Frame, 0, out _, out _));
+            Check(libera_stage_advance(game.Stage));
+            Check(libera_stage_end_frame(game.Stage));
+        });
+        Require(game.Rest().Count(kind => kind == 2) == 2, "both instances of the new play report");
+    }
+
     // Two Signals of the project: "Boom" on "Go".
     private static void GlobalSignals()
     {
@@ -209,7 +290,11 @@ internal sealed partial class PlaybackStage
                 Check(libera_spawnable_host_fire_game_signal(game.Start(package), "Go"));
                 game.Advance();
                 Require(game.Next() is { Kind: 2 }, "the effect's own Signal first");
-                Require(game.Next() is { Kind: 4, User: 77, Play: 1 } item && item.Player == game.Player, "then the project's, with the player that sent it");
+                var item = game.Next() ?? throw new InvalidOperationException("No Signal of the project came.");
+                Require(item is { Kind: 4, User: 77, Play: 1 } && item.Player == game.Player, "then the project's, with the player that sent it");
+                Check(libera_stage_find_player(game.Stage, item.Effect, out var found));
+                Check(libera_stage_find_player(game.Stage, item.Effect + 1000, out var nobody));
+                Require(found == game.Player && nobody == 0, "the player of a play");
                 Require(game.Rest().Count == 0, "no other event");
                 Check(libera_player_state(game.Player, ref _state));
                 Check(libera_spawnable_host_fire_game_signal(_state.Host, "Go"));
@@ -218,6 +303,18 @@ internal sealed partial class PlaybackStage
                 Check(libera_player_stop(game.Player, null));
                 Require(game.Rest().SequenceEqual([0u, 6u]), "a stop in a handler drops its Signal of the project too");
             }
+            // Between two frames: the loop of the last one broke before the Signal of the project.
+            foreach (var release in new[] { false, true })
+                using (var game = new Game(globals))
+                {
+                    Check(libera_spawnable_host_fire_game_signal(game.Start(package), "Go"));
+                    game.Advance();
+                    Require(game.Next() is { Kind: 2 }, "the effect's own Signal");
+                    Check(libera_stage_end_frame(game.Stage));
+                    Check(release ? libera_player_release(game.Player) : libera_player_stop(game.Player, null));
+                    game.Advance();
+                    Require(game.Rest().SequenceEqual(release ? [0u] : [0u, 6u]), "a Signal of the project that waited is dropped");
+                }
             Check(libera_global_io_release(globals));
         }
         finally { GlobalGameIo.Current = before; }
@@ -279,11 +376,16 @@ internal sealed partial class PlaybackStage
     [DllImport(Library)] private static extern int libera_effect_world_set_global_io(ulong world, ulong globals);
     [DllImport(Library)] private static extern int libera_global_io_create(out ulong globals);
     [DllImport(Library)] private static extern int libera_global_io_release(ulong globals);
+    [DllImport(Library)] private static extern int libera_stage_set_globals(ulong stage, ulong globals);
+    [DllImport(Library)] private static extern int libera_stage_find_player(ulong stage, ulong effect, out ulong player);
     [DllImport(Library)] private static extern int libera_player_last_error(ulong player, [Out] byte[] text, ulong capacity, out ulong length);
     [DllImport(Library)] private static extern int libera_stage_event_message(ulong stage, [Out] byte[] text, ulong capacity, out ulong length);
     [DllImport(Library)] private static extern int libera_stage_event_property(ulong stage, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, [Out] double[] values, out uint width);
     [DllImport(Library)] private static extern int libera_stage_event_property_by_id(ulong stage, ulong name, [Out] double[] values, out uint width);
     [DllImport(Library)] private static extern unsafe int libera_stage_begin_step(ulong stage, ulong world, ulong* players, uint playerCount, double delta, uint flags, out StageItem* items, out uint count);
+    [DllImport(Library)] private static extern int libera_stage_scopes(ulong stage, ulong player, out nint scopes, out uint count);
+    [DllImport(Library)] private static extern int libera_spawnable_host_force_terminate(ulong host, uint kind, byte[] container, ulong instance);
+    [DllImport(Library)] private static extern int libera_spawnable_host_fire_game_signal_value(ulong host, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, uint kind, double[] values, uint width);
     [DllImport(Library)] private static extern ulong libera_name_id(byte[] name, ulong length);
     [DllImport(Library)] private static extern int libera_spawnable_host_release(ulong host);
     [DllImport(Library)] private static extern int libera_spawnable_host_set_game_property(ulong host, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, double[] values, uint width);

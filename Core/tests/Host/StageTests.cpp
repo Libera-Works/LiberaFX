@@ -4,6 +4,7 @@
 #include "../Package/ScopeLifePackages.h"
 #include "../TestCheck.h"
 #include "liberafx/engine/Host/LbEffectWorld.h"
+#include "liberafx/engine/Host/LbPreparedPlayback.h"
 #include "liberafx/engine/Host/LbStage.h"
 #include <cmath>
 #include <cstdio>
@@ -117,7 +118,7 @@ struct Game final {
         default: return out + "signal";
         }
     }
-    auto tell(int most = 1000) -> std::string
+    auto tell(int most = 100000) -> std::string
     {
         auto out = std::string{};
         auto event = StageEvent{};
@@ -166,6 +167,7 @@ void plays()
     LIBERAFX_CHECK(game.start(0) == Result::Ok && a.state() == PlayState::Playing && a.playNumber() == 2);
     same(game.frame(), "a2.spawn", "the start step's instance comes with the first frame");
     LIBERAFX_CHECK(a.effectTime() == kLbFrame && a.realTime() == kLbFrame && game.drawn.size() == 1);
+    LIBERAFX_CHECK(game.stage->find(a.effectId()) == &a && !game.stage->find(a.effectId() + 1000));
     LIBERAFX_CHECK(a.setPaused(true) == Result::Ok);
     same(game.frame(), "a2.paused", "paused");
     LIBERAFX_CHECK(a.effectTime() == kLbFrame);
@@ -174,6 +176,7 @@ void plays()
     LIBERAFX_CHECK(a.finish(0) == Result::Ok && a.state() == PlayState::Ending);
     same(game.frame(), "a2.stop a2.gone a2.ended", "finished at once");
     LIBERAFX_CHECK(a.state() == PlayState::Finished && !a.host() && a.valueHost() && a.effectTime() > 0 && game.drawn.empty());
+    LIBERAFX_CHECK(!game.stage->find(a.effectId()));
     LIBERAFX_CHECK(a.stop("Any") == Result::Ok && a.state() == PlayState::Finished);
     LIBERAFX_CHECK(a.stop() == Result::Ok && a.state() == PlayState::Idle && a.effectTime() == 0);
     same(game.frame(), "", "the end is told once");
@@ -275,6 +278,7 @@ void brokenFrames()
     game.add();
     LIBERAFX_CHECK(game.stage->beginFrame(*game.world, kLbFrame, items, count) == Result::Ok && count == 2);
     game.advance();
+    LIBERAFX_CHECK(game.stage->advance() == Result::NotReady && game[0].effectTime() == kLbFrame); // once for each frame
     same(game.tell(1), "a1.spawn", "the loop broke, and endFrame never came");
     LIBERAFX_CHECK(game[0].stop() == Result::Ok);
     same(game.frame(), "b1.spawn a1.gone a1.stopped", "the rest comes first in the next frame");
@@ -304,7 +308,7 @@ void brokenFrames()
         game.advance();
         same(game.tell(), "", "nothing is told inside the handler");
         LIBERAFX_CHECK(game.stage->endFrame() == Result::Ok);
-        LIBERAFX_CHECK(step->effectTime() == 2 + 3 * kLbFrame);
+        LIBERAFX_CHECK(game.stage->advance() == Result::NotReady && step->effectTime() == 2 + 3 * kLbFrame);
     };
     same(game.frame(), "b2.spawn a2.destroy a2.stop", "the step's event comes behind");
     // And outside of one: a frame of its own, also for a paused effect.
@@ -412,6 +416,40 @@ void memory()
     LIBERAFX_CHECK(counting_allocator::allocations() == before);
 }
 
+// A host of a pool goes back to it, and only starts anew there: it is neither freed nor made again.
+void pooled()
+{
+    constexpr auto kLbCount = std::size_t{8};
+    auto game = Game{kLbCount, 2 * kLbCount};
+    auto options = SpawnableHostPoolOptions{};
+    options.capacity = options.maximumCapacity = kLbCount;
+    auto made = std::unique_ptr<SpawnableHostPool>{};
+    LIBERAFX_CHECK(SpawnableHostPool::create(single(), options, made) == Result::Ok);
+    const auto pool = std::shared_ptr<SpawnableHostPool>(std::move(made));
+    for (auto round = 0; round < 3; ++round)
+    {
+        for (const auto& player : game.players)
+        {
+            auto needs = false;
+            auto lease = SpawnableHostLease{};
+            auto* source = static_cast<SpawnableHost*>(nullptr);
+            LIBERAFX_CHECK(player->play(needs) == Result::Ok && needs && pool->acquire(lease, source) == Result::Ok);
+            LIBERAFX_CHECK(player->begin(host::PlaybackHost(source, host::PreparedHostDeleter{pool, lease})) == Result::Ok);
+        }
+        (void)game.frame();
+        for (const auto& player : game.players) LIBERAFX_CHECK(player->stop() == Result::Ok);
+        auto* items = static_cast<StageItem*>(nullptr);
+        auto count = std::size_t{};
+        const auto before = counting_allocator::allocations();
+        LIBERAFX_CHECK(game.stage->beginFrame(*game.world, kLbFrame, items, count) == Result::Ok);
+        LIBERAFX_CHECK(pool->stats().active == 0 && pool->stats().available == kLbCount);
+        if (round > 0) LIBERAFX_CHECK(counting_allocator::allocations() - before < kLbCount);
+        game.advance();
+        (void)game.tell();
+        LIBERAFX_CHECK(game.stage->endFrame() == Result::Ok);
+    }
+}
+
 // What a stage holds back goes, however the parts are destroyed.
 void teardown()
 {
@@ -437,6 +475,7 @@ int main()
     fullness();
     twoGames();
     memory();
+    pooled();
     teardown();
     std::puts("stage: ok");
     return 0;

@@ -32,6 +32,19 @@ auto Stage::create(const StageOptions& options, std::shared_ptr<Stage>& out) noe
 
 auto Stage::advancing() const noexcept -> bool { return !impl_->takesCalls(); }
 
+auto Stage::setGlobals(std::shared_ptr<GlobalGameIo> globals) noexcept -> Result
+{
+    if (!impl_->takesCalls()) return Result::Busy;
+    impl_->options.globals = std::move(globals);
+    return Result::Ok;
+}
+
+auto Stage::find(std::uint64_t effect) const noexcept -> Player*
+{
+    const auto found = impl_->effects.find(effect);
+    return found == impl_->effects.end() || found->second.over ? nullptr : impl_->find(found->second.player);
+}
+
 auto Stage::add(EffectWorld& world, Player& player, const StageAdd& add) noexcept -> Result
 {
     auto& stage = *impl_;
@@ -67,6 +80,7 @@ auto Stage::Impl::begin(EffectWorld& at, double delta) noexcept -> Result
     freeRetired();
     items.clear();
     stepBegin = 0;
+    stepped = false;
     if (allTold())
     {
         queue.clear();
@@ -76,7 +90,6 @@ auto Stage::Impl::begin(EffectWorld& at, double delta) noexcept -> Result
         told.clear();
         stateRecords.clear();
         keptLanes.clear();
-        dropped.clear();
         forced.clear();
     }
     telling = Telling::Before;
@@ -102,6 +115,12 @@ void Stage::Impl::sortNewItems() noexcept
 {
     std::sort(items.begin() + static_cast<std::ptrdiff_t>(stepBegin), items.end(),
               [](const StageItem& a, const StageItem& b) { return a.player->order_ < b.player->order_; });
+    for (auto index = stepBegin; index < items.size(); ++index)
+    {
+        auto& player = *items[index].player;
+        player.itemBefore_ = player.item_ < stepBegin && items[player.item_].player == &player;
+        player.item_ = index;
+    }
 }
 
 auto Stage::beginFrame(EffectWorld& world, double worldDelta, StageItem*& items, std::size_t& count) noexcept -> Result
@@ -160,6 +179,7 @@ auto Stage::beginStep(EffectWorld& world, Player* const* players, std::size_t pl
         stage.worldDelta = delta;
         ++stage.depth;
         stage.stepBegin = stage.items.size();
+        stage.stepped = false;
     }
     else if (const auto result = stage.begin(world, delta); result != Result::Ok) return result;
     try
@@ -187,7 +207,7 @@ auto Stage::advance() noexcept -> Result
 {
     auto& stage = *impl_;
     if (!stage.takesCalls()) return Result::Busy;
-    if (!stage.open || !stage.world) return Result::NotReady;
+    if (!stage.open || !stage.world || stage.stepped) return Result::NotReady;
     struct Mark final {
         std::atomic<bool>& on;
         explicit Mark(std::atomic<bool>& flag) noexcept : on(flag) { on.store(true, std::memory_order_release); }
@@ -209,12 +229,14 @@ auto Stage::advance() noexcept -> Result
         }
         if (stage.frames.empty())
         {
+            stage.stepped = true;
             stage.world->passTime(stage.worldDelta);
             stage.world->skipGlobalSignals();
             return Result::Ok;
         }
         const auto together = std::min(stage.frames.size(), stage.world->stats().maximumEffects);
         if (const auto result = stage.world->advance(stage.frames.data(), together, stage.worldDelta); result != Result::Ok) return result;
+        stage.stepped = true;
         for (auto index = together; index < stage.frames.size(); ++index)
         {
             auto& frame = stage.frames[index];
@@ -321,17 +343,13 @@ void Stage::Impl::forget(Player& player) noexcept
         for (auto& item : list)
             if (item.player == &player) item.player = nullptr;
     };
-    in(items);
-    in(queue);
-    in(gathered);
-    in(ends);
-    in(told);
+    if (player.itemBefore_) in(items); // steps by hand
+    else if (player.item_ < items.size() && items[player.item_].player == &player) items[player.item_].player = nullptr;
     in(changes);
-    added.erase(std::remove_if(added.begin(), added.end(), [&](const Added& item) { return item.player == &player; }), added.end());
-    for (auto& entry : effects)
-        if (entry.second.player == &player) entry.second.player = nullptr;
+    if (player.added_) added.erase(std::remove_if(added.begin(), added.end(), [&](const Added& item) { return item.player == &player; }), added.end());
     forced.erase(std::remove_if(forced.begin(), forced.end(), [&](const Forced& item) { return item.player == &player; }), forced.end());
     slots.erase(&player);
+    players.erase(player.id_);
 }
 
 } // namespace liberafx

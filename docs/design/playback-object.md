@@ -24,7 +24,6 @@ The engine asks for the next event and calls its own delegate. Core never calls 
 | Plays | the number of the play, its effect ID, whether its end is told | `PlayNumber`, `bPlayOpen` and their two sisters |
 | Host | takes it from the prepared pool or the plan; gives it back when the next frame begins (§4 a); keeps the last one readable after the end and while a handler has its event | `HeldHost`, `finishedHost_`, `ReleaseHost`, `ReleasePlayback` |
 | Time | the last effect time stays after an end or an error; Stop sets 0 | three copies of the clock |
-| Seed | the order of the Play calls decides the seed, also while loading ([game-seed.md](game-seed.md) §4) | `ChooseSeed` three times |
 | Last error | result and message | stays also in the component, for its property |
 
 **Stage** (`LbStage.h`): the players in the order in which they began to play; for each world the frame of §3 and its live scopes; the waiting events. It uses `EffectWorld`, `StateSignals`, `GlobalGameIo` and `FrameInputs` as they are.
@@ -146,7 +145,8 @@ kinds are heard, as `StateSignals::setHeard` does.
 ## 5. What stays in the engines
 
 - The component: properties, delegates, editor, placing in the scene. Each call of the game goes to the player and gives back its result.
-- Reading the package and waiting for libraries: only the engine knows its assets. It says `wait` or gives the bytes; the state, the seed and the pause during it are Core's.
+- Reading the package and waiting for libraries: only the engine knows its assets. It gives the host when it has the bytes; the state and the pause during it are Core's.
+- The choice of the seed (§6).
 - Render scopes, draws, cameras, bones.
 - When finished: Hide, Disable, Destroy. Core says with the event whether the effect plays again already.
 - What a switched-off object does (#8).
@@ -186,7 +186,18 @@ The arrays belong to Core and hold until the next call of the stage. The propert
 
 - *The host.* The engine makes and configures it and gives it with `begin`; Core frees it, or gives it back to its pool. So everything that an engine sets before the first step stays where it is, and `play` takes no package.
   It is freed when the next frame of its world begins and nothing of the frame before still waits.
-- *The seed* is still chosen by the engine; it moves with the Godot step.
+- *The end of many effects at once.* The calls are cheap (1,000 `release`: 0.5 ms, measured once on a busy PC), but `begin_frame` of the next frame frees all their hosts: 12 to 19 ms for 1,000 small effects. A host of a pool is not freed,
+  only started anew: 4 ms for 1,000 [measured the same way]. A later version could spread it (#394): `freeRetired` takes only so many hosts a frame, or so much time, and the rest stay in the list. They have left the world and draw nothing,
+  so nobody sees it; `forget_world`, the release of the stage and a pool that finds no host free must take the rest at once. Not built.
+- *The sender of an event.* `LiberaPlayerEvent.host` is the host that sent a Signal or an Output Property, for the names of its ports. It holds until the next `begin_frame` of the same world, also when the handler has stopped, restarted
+  or released its own effect, or when an error has ended the play, after which the player has no host. An error has no sender.
+- *`libera_stage_set_globals`* gives the globals later: a game may make its store only for the first effect that uses a global. Call it before the `begin` of that effect.
+- *`libera_stage_find_player`* gives the player of an effect ID, or 0 when that play is over. An engine needs no list of its own for "who sent this global Signal".
+- *A second `advance`* of the same frame or step returns NOT_READY.
+- *The seed* is chosen by the engine, and stays there: it needs the package and the game's own random state, and a player gets neither. The rule is the same in all three [code], and its numbers are Core's (`GameSeed`):
+  - Unreal: `ChooseSeed` in `Restart`, and after loading when the package is another one by then. The component's own Seed, else the package's setting: Shared from the GameInstance, 0 without one, or Truly Random.
+  - Unity: `ChooseSeed` in `StartAnew`, not for a Play that finds its libraries still loading; again when the package is another one by then. The same order; Shared from the running game, 0 in a preview.
+  - Godot: `chooseSeed` in `play`, only when a new play begins; again when the package is another one by then. The same order; Shared from the process, 0 in the editor and for `_play_package`.
 - *Instances.* `INSTANCE` events (Spawn, Stop, Destroy, Force) of an effect come before its Signals. That is today's order: `OnHostEvent` and `HostEventReceived` get all of them first. The Gone of a single instance comes with the ends,
   after its last Signal; when the whole effect ends, its own Gone says it for all.
 - *`finish(0)`* ends an effect inside the call, but its Signals, its Gone and `finished` come at its place of the next frame, also when it is paused.

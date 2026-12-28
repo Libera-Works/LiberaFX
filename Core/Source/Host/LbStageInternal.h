@@ -108,12 +108,12 @@ private:
     }
 };
 
-// What of an event waits: the payload stands in the list of its kind.
+// What of an event waits: the payload stands in the list of its kind. player: Player::id_, for a game may destroy a thousand
+// objects in one call, and each would have to be searched for in every list.
 struct Record final {
     StageEventKind kind{};
     std::uint8_t phase = 0; // of the end of a play: Error 1, Gone of an instance 2, Gone 3, Finished 4
-    Player* player = nullptr;
-    std::uint64_t user = 0, effect = 0, order = 0;
+    std::uint64_t player = 0, user = 0, effect = 0, order = 0;
     std::uint32_t play = 0;
     std::size_t payload = 0;
 };
@@ -125,8 +125,7 @@ struct WaitingSignal final {
     std::size_t lane = 0;
 };
 struct WaitingEnd final {
-    Player* player = nullptr;
-    std::uint64_t user = 0, effect = 0, order = 0;
+    std::uint64_t player = 0, user = 0, effect = 0, order = 0;
     std::uint32_t play = 0;
     FinishReason reason{};
     Result result = Result::Ok;
@@ -135,8 +134,7 @@ struct WaitingEnd final {
 };
 // The plays whose State Signals may still come.
 struct EffectEntry final {
-    Player* player = nullptr;
-    std::uint64_t user = 0, order = 0;
+    std::uint64_t player = 0, user = 0, order = 0;
     std::uint32_t play = 0;
     bool over = false, later = false;
 };
@@ -151,6 +149,7 @@ struct Retired final {
 };
 struct Forced final {
     const Player* player = nullptr;
+    std::uint32_t play = 0; // instance numbers start again with a new play
     NamedIoIdentity scope{};
 };
 
@@ -161,8 +160,8 @@ namespace liberafx {
 struct Stage::Impl final {
     StageOptions options;
     std::atomic<bool> advancing{false};
-    std::uint64_t orders = 0; // counts the plays
-    std::size_t players = 0;
+    std::uint64_t orders = 0, ids = 0; // count the plays and the players
+    std::unordered_map<std::uint64_t, Player*> players;
 
     // The frame.
     EffectWorld* world = nullptr;
@@ -170,6 +169,7 @@ struct Stage::Impl final {
     bool open = false;
     int depth = 0;             // 2 and more: a step by hand inside a handler
     std::size_t stepBegin = 0; // the items of this step; those before it have advanced
+    bool stepped = false;      // these have too
     std::vector<StageItem> items;
     std::vector<stage_detail::Added> added;
     std::vector<EffectFrame> frames;
@@ -188,7 +188,7 @@ struct Stage::Impl final {
     std::vector<stage_detail::WaitingEnd> ends, told; // that wait; that are in the queue
     std::vector<StateSignal> states, stateRecords;    // collected; in the queue
     std::vector<double> keptLanes;
-    std::vector<std::uint64_t> dropped; // effects whose Signals nobody gets any more
+    std::vector<std::uint64_t> dropped; // effects whose Signals nobody gets any more, until no Signal waits anywhere
     std::vector<stage_detail::Forced> forced;
     std::unordered_map<std::uint64_t, stage_detail::EffectEntry> effects;
 
@@ -208,6 +208,7 @@ struct Stage::Impl final {
     bool takesCalls() const noexcept { return !advancing.load(std::memory_order_acquire); }
     bool allTold() const noexcept { return head == queue.size() && gathered.empty(); }
     bool isDropped(std::uint64_t effect) const noexcept;
+    Player* find(std::uint64_t id) const noexcept; // null: it is gone
 
     void sortNewItems() noexcept;
     Result begin(EffectWorld& at, double delta) noexcept;

@@ -101,6 +101,8 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaStageScope {
     LiberaSpawnableHostEvent event;
 } LiberaStageScope;
 
+/* host is good until the next libera_stage_begin_frame with the same world, also when the handler or an error has ended the play, or
+   the player is released; it is not yours. In the next frame ask the new event. An ERROR has none: libera_stage_event_message. */
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaPlayerEvent {
     uint32_t structSize;
     uint32_t kind;             /* LIBERA_PLAYER_EVENT_* */
@@ -112,12 +114,18 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaPlayerEvent {
     uint32_t playsAgain;       /* FINISHED: a handler has started it again, so do not hide or destroy the object */
     int32_t result;            /* ERROR */
     uint32_t reserved;
+    LiberaSpawnableHostHandle host;     /* SIGNAL, PROPERTY: who sent it, for the names of its ports; see below */
     LiberaGameIoEvent gameIo;           /* SIGNAL, PROPERTY. Only the member of the kind is written */
     LiberaGlobalSignal global;          /* GLOBAL_SIGNAL */
     LiberaSpawnableHostEvent lifecycle; /* INSTANCE */
 } LiberaPlayerEvent;
 
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_stage_create(const LiberaStageOptions* options, LiberaStageHandle* outStage);
+/* The globals, for a game that makes them only for its first effect with one: before the begin of that effect. 0: none. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_stage_set_globals(LiberaStageHandle stage, LiberaGlobalIoHandle globals);
+/* Whose play has this effectId. 0: nobody's, or the play is over. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_stage_find_player(
+    LiberaStageHandle stage, uint64_t effectId, LiberaPlayerHandle* outPlayer);
 /* Release its players first (BUSY). Also allowed inside a handler: the calls after it return INVALID_HANDLE. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_stage_release(LiberaStageHandle stage);
 
@@ -170,7 +178,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_stage_begin_step(Libe
     const LiberaPlayerHandle* players, uint32_t playerCount, double delta, uint32_t flags,
     const LiberaStageItem** outItems, uint32_t* outCount);
 /* On any thread that owns the world (libera_effect_world_claim_owner_thread). Other calls of the library wait meanwhile.
-   Not OK: the world took none of the players, and no play has changed. */
+   Not OK: the world took none of the players, and no play has changed. Once for each begin_frame or begin_step; NOT_READY: again. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_stage_advance(LiberaStageHandle stage);
 /* The Spawnable instances that began and ended since the last call, in this order; one that did both is left out. player: also
    what a call of the game has ended just now (a Force); else 0. They belong to the library until the next call of the stage. When
@@ -200,8 +208,8 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_stage_end_frame(Liber
 LIBERA_INTEROP_ASSERT(sizeof(LiberaPlayerState) == 64 && offsetof(LiberaPlayerState, effectId) == 16);
 LIBERA_INTEROP_ASSERT(sizeof(LiberaStageOptions) == 24 && sizeof(LiberaStageAdd) == 40 && sizeof(LiberaStageItem) == 48);
 LIBERA_INTEROP_ASSERT(sizeof(LiberaStageScope) == 104 && offsetof(LiberaStageScope, event) == 32);
-LIBERA_INTEROP_ASSERT(sizeof(LiberaPlayerEvent) == 560 && offsetof(LiberaPlayerEvent, gameIo) == 64 &&
-    offsetof(LiberaPlayerEvent, global) == 272 && offsetof(LiberaPlayerEvent, lifecycle) == 488);
+LIBERA_INTEROP_ASSERT(sizeof(LiberaPlayerEvent) == 568 && offsetof(LiberaPlayerEvent, gameIo) == 72 &&
+    offsetof(LiberaPlayerEvent, global) == 280 && offsetof(LiberaPlayerEvent, lifecycle) == 496);
 #endif
 
 #ifdef __cplusplus

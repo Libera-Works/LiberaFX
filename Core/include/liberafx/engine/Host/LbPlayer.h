@@ -30,7 +30,8 @@ class LIBERA_RUNTIME_CORE_API Player final {
 public:
     // user: what the engine knows the component by; it comes back with every event.
     Player(std::shared_ptr<Stage> stage, std::uint64_t user);
-    // The object is gone: Gone says OwnerGone, and nothing else is told about it.
+    // The object is gone: Gone says OwnerGone, and nothing else is told about it. An engine that advances on another thread waits for
+    // the advance first; the C interface does it by its lock.
     ~Player();
     Player(const Player&) = delete;
     Player& operator=(const Player&) = delete;
@@ -84,12 +85,14 @@ private:
     std::shared_ptr<SpawnableHost> host_;
     std::string lastMessage_;
     const EffectWorld* world_ = nullptr; // that advanced it last, only to compare
-    std::uint64_t user_ = 0, effect_ = 0, order_ = 0;
+    std::uint64_t user_ = 0, id_ = 0, effect_ = 0, order_ = 0;
+    std::size_t item_ = 0; // its last place in the items of the frame
     double elapsed_ = 0, effectTime_ = 0;
     std::uint32_t play_ = 0, heard_ = 0;
     Result lastResult_ = Result::Ok;
     PlayState state_ = PlayState::Idle; // Ending is only in the answer
     bool paused_ = false, open_ = false, held_ = false, leaving_ = false, added_ = false;
+    bool itemBefore_ = false; // it has another place before that
 };
 
 } // namespace liberafx

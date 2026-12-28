@@ -176,6 +176,26 @@ LiberaResult LIBERA_INTEROP_CALL libera_stage_create(const LiberaStageOptions* o
     });
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_stage_set_globals(LiberaStageHandle stage, LiberaGlobalIoHandle globals)
+{
+    return withStage(stage, [&](NativeStage& native) -> LiberaResult {
+        auto store = findGlobalGameIo(globals);
+        if (globals && !store) return LIBERA_INVALID_HANDLE;
+        return toLiberaResult(native.stage->setGlobals(std::move(store)));
+    });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_stage_find_player(LiberaStageHandle stage, uint64_t effectId, LiberaPlayerHandle* outPlayer)
+{
+    if (!outPlayer) return LIBERA_INVALID_ARGUMENT;
+    *outPlayer = 0;
+    return withStage(stage, [&](NativeStage& native) -> LiberaResult {
+        const auto* player = native.stage->find(effectId);
+        *outPlayer = player ? player->user() : 0;
+        return LIBERA_OK;
+    });
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_stage_release(LiberaStageHandle stage)
 {
     return withStage(stage, [&](NativeStage& native) -> LiberaResult {
@@ -425,6 +445,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_stage_next_event(LiberaStageHandle stage
         outEvent->playsAgain = event.playsAgain ? 1 : 0;
         outEvent->result = toLiberaResult(event.result);
         outEvent->reserved = 0;
+        outEvent->host = event.host ? event.host->sender() : 0;
         if (event.signal) outEvent->gameIo = toLiberaEvent(*event.signal);
         if (event.global) outEvent->global = toLiberaEvent(*event.global);
         if (event.lifecycle) outEvent->lifecycle = toLiberaEvent(*event.lifecycle);

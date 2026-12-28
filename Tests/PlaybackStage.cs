@@ -137,7 +137,7 @@ internal sealed partial class PlaybackStage : IDisposable
         // Here an engine sets up what it draws.
         while (true)
         {
-            var item = new PlayerEvent { Size = 560 };
+            var item = new PlayerEvent { Size = 568 };
             Check(libera_stage_next_event(_stage, ref item, out var has));
             if (has == 0) break;
             Tell(item);
@@ -172,7 +172,7 @@ internal sealed partial class PlaybackStage : IDisposable
     private string SignalName(Component component, in PlayerEvent item)
     {
         var name = new byte[64];
-        Check(libera_spawnable_host_copy_game_io_port_name(State(component).Host, item.Port, name, (ulong)name.Length, out var length));
+        Check(libera_spawnable_host_copy_game_io_port_name(item.Host, item.Port, name, (ulong)name.Length, out var length));
         return System.Text.Encoding.UTF8.GetString(name, 0, (int)length);
     }
 
@@ -217,7 +217,7 @@ internal sealed partial class PlaybackStage : IDisposable
         public uint Reserved;
         public ulong Reserved2;
     }
-    [StructLayout(LayoutKind.Explicit, Size = 560)]
+    [StructLayout(LayoutKind.Explicit, Size = 568)]
     private struct PlayerEvent
     {
         [FieldOffset(0)] public uint Size;
@@ -230,7 +230,8 @@ internal sealed partial class PlaybackStage : IDisposable
         [FieldOffset(48)] public uint Reason;
         [FieldOffset(52)] public uint PlaysAgain;
         [FieldOffset(56)] public int Result;
-        [FieldOffset(64 + 24)] public uint Port; // LiberaGameIoEvent.portIndex
+        [FieldOffset(64)] public ulong Host;
+        [FieldOffset(72 + 24)] public uint Port; // LiberaGameIoEvent.portIndex
     }
 
     [DllImport(Library)] private static extern int libera_effect_world_create(uint maximumEffects, ulong workerThreads, out ulong world);
@@ -257,7 +258,7 @@ internal sealed partial class PlaybackStage : IDisposable
     [DllImport(Library)] private static extern int libera_stage_next_event(ulong stage, ref PlayerEvent item, out uint hasEvent);
     [DllImport(Library)] private static extern int libera_stage_end_frame(ulong stage);
     [DllImport(Library)] private static extern int libera_spawnable_host_create(byte[] bytes, ulong byteCount, uint maximumActive, ulong budget, uint events, uint instructions, out ulong host);
+    [DllImport(Library)] private static extern int libera_spawnable_host_copy_game_io_port_name(ulong host, uint port, [Out] byte[]? text, ulong capacity, out ulong length);
     [DllImport(Library)] private static extern int libera_spawnable_host_fire_game_signal(ulong host, [MarshalAs(UnmanagedType.LPUTF8Str)] string name);
-    [DllImport(Library)] private static extern int libera_spawnable_host_copy_game_io_port_name(ulong host, uint port, [Out] byte[] name, ulong capacity, out ulong length);
     [DllImport(Library)] private static extern int libera_spawnable_host_statistics(ulong host, [In, Out] byte[] statistics);
 }
