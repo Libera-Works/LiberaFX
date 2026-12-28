@@ -52,9 +52,12 @@ namespace LiberaFx.Unity
             }
         }
 
+        // Kept: without it List.Sort makes a new one for every camera that draws two cards or more (#388).
+        private static readonly Comparison<Entry> inOrder = (a, b) => a.CompareTo(b);
+
         internal static void Sort(List<Entry> entries)
         {
-            entries.Sort();
+            entries.Sort(inOrder);
         }
 
         private static float GetCameraDepth(Camera camera, Vector3 center)
