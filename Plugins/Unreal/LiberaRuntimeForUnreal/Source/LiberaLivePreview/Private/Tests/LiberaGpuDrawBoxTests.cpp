@@ -27,8 +27,9 @@
 // #413 (docs/design/bounds.md, "What the preview measures"): where GPU renderers draw, against their Bounds. The fixtures of
 // CommentImageSmokeTests --bounds-fixtures <dir> (-LiberaBoundsFixtures=<dir>): bounds-draw-sprite and bounds-draw-model draw
 // every particle at (7, 0, 0) of the effect's world, bounds-draw-inside at its origin, bounds-draw-ribbon is a trail of moving
-// particles. The owner is moved and turned, so its space (that of the Bounds) differs from the world. A game measures nothing; each
-// box is around the place where the particles are, in the space of the Bounds, and the preview's message carries it. Needs a real RHI.
+// particles, bounds-draw-grows a Procedural Model that gets 2 m deep in the first second. The owner is moved
+// and turned, so its space (that of the Bounds) differs from the world. A game measures nothing; each box is around the place where
+// the particles are, in the space of the Bounds, and the preview's message carries it. Needs a real RHI.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGpuDrawBoxTest, "Libera.Runtime.GpuDrawBoxes",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -133,7 +134,7 @@ bool FLiberaGpuDrawBoxTest::RunTest(const FString&)
 
     if (!play(TEXT("sprite"), false)) return false;
     TestFalse(TEXT("A game measures nothing"), effect->DrawBoxes.IsValid());
-    for (const auto* name : {TEXT("sprite"), TEXT("model"), TEXT("inside")})
+    for (const auto* name : {TEXT("sprite"), TEXT("model"), TEXT("grows"), TEXT("inside")})
     {
         if (!play(name, true)) return false;
         const auto box = measured(name);
@@ -150,6 +151,7 @@ bool FLiberaGpuDrawBoxTest::RunTest(const FString&)
         AddInfo(FString::Printf(TEXT("%s: around %s (expected %s), size %s"), name, *place.ToString(), *expected.ToString(), *extent.ToString()));
         TestTrue(FString::Printf(TEXT("%s: drawn where the particles are"), name), place.Equals(expected, 0.01));
         TestTrue(FString::Printf(TEXT("%s: as large as a particle"), name), extent.Size() > 0.01 && extent.Size() < 4);
+        if (FString(name) == TEXT("grows")) TestTrue(TEXT("grows: the box is as deep as the model has become"), extent.GetMax() > 1.8); // #574
         TestTrue(FString::Printf(TEXT("%s: and seen from the camera"), name), middle(box->nearCamera).Equals(expected - toBox(eye), 0.01));
     }
     if (!play(TEXT("ribbon"), true)) return false;
