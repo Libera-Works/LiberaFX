@@ -379,9 +379,10 @@ void LiberaFxEffect::applyLimits(SpawnableHostOptions& options) const
         : runtimeProfile_->defaultTier.value_or(liberafx::HostQualityTier::High), options);
 }
 
-void LiberaFxEffect::scopeChanged(const SpawnableHostEvent& event)
+void LiberaFxEffect::scopeChanged(const StageScopeChange& change)
 {
-    if (!playback_ || !playing()) return;
+    if (!playback_ || !playing() || change.play != player_->playNumber()) return;
+    const auto& event = change.event;
     if (const auto result = playback_->renderer->handleEvent(event, playback_->gpu.get(), gpuError_); result != Result::Ok) {
         failPlayer(result);
         godot::UtilityFunctions::push_error("LIBERA FX ", get_name(), " stops: ", gpuError_);

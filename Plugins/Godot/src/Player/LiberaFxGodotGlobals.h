@@ -98,6 +98,7 @@ private:
     mutable std::set<std::string> toldCalls_;
     std::shared_ptr<StateSignals> states_; // the stage's
     std::shared_ptr<Stage> stage_;
+    std::vector<StageScopeChange> scopeChanges_; // the room of applyScopes
 };
 
 } // namespace liberafx::godot_adapter

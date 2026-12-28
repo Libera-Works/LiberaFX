@@ -1482,6 +1482,10 @@
           "to": "playback-pair.lfxp"
         },
         {
+          "from": "effect-node/scope-draws.lfxp",
+          "to": "scope-draws.lfxp"
+        },
+        {
           "from": "samples/ReferenceFire.lfxp",
           "to": "ReferenceFire.lfxp"
         }

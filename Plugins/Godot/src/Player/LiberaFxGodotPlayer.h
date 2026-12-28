@@ -312,7 +312,7 @@ public:
     // #100: the native effect instance a LiberaFieldSource names in ignored_effects (null when not playing).
     const SpawnableHost* field_host() const { return playing(); }
     // A Spawnable instance began or ended (Stage::scopes).
-    void scopeChanged(const SpawnableHostEvent& event);
+    void scopeChanged(const StageScopeChange& change);
     // After the advance: the picture of this frame. No handler runs in it. Not Ok: the play has failed.
     int drawFrame();
     // Core has ended the play in the advance: with an error of this host, or by a Force of the whole effect.

@@ -268,6 +268,8 @@ candidate. Unreal last: the advance on a task and the two components make it the
 - *An effect that has ended in the advance* is still in the array of the frame. Compare the player's host with the one of the item: another one, or none, means that nothing is drawn any more. Drop the picture there, and at the latest with
   `finished`, unless `playsAgain`.
 - *A drawing that fails* calls `player_fail` inside step 5. The step then has to return that error too, though the player has no host any more.
+- *Drawing calls the game too.* A node or component that is made or hidden tells the engine's own listeners (Godot: `SceneTree.node_added`, `visibility_changed`), and one of them may delete, stop or restart another effect of the
+  frame. So look the object up by its number for each item, skip one that is gone or has another play number, and copy the scopes before the loop. A step by hand is BUSY from `begin_frame` until the first `next_event`, so the items stay.
 - *After a call that ends instances* (force an instance) ask for the `scopes` of that player at once, or its picture stays until the next frame.
 - *An object that may come back* (out of the scene for a moment) is on `hold`. A step by hand with it is BUSY, so leave it out of the list when a handler of the engine took it out just before.
 - *Pause* does not end the component's tick by itself. Switch it off with the pause and on again with Play and Resume, or thousands of paused effects cost a call each.

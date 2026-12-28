@@ -21,6 +21,7 @@ func run() -> void:
 	await reaches_the_picture()
 	await ends_the_world()
 	await steps_by_hand()
+	await frees_while_drawing()
 	if failures == 0:
 		print("PASS: handlers of a frame reach its picture, end its world and step effects by hand")
 	quit(1 if failures > 0 else 0)
@@ -125,6 +126,42 @@ func steps_by_hand() -> void:
 	check(heard == ["born", "stepped", "heard", "second born", "second heard"], "one handler at a time: %s" % [heard])
 	first.free()
 	second.free()
+
+
+# Drawing adds nodes, and node_added is the game's: it frees the effect that would be drawn next, and restarts the one after it.
+func frees_while_drawing() -> void:
+	var effects: Array[LiberaFxEffect] = []
+	for name: String in ["scope-draws", "ReferenceFire", "ReferenceFire"]:
+		effects.append(effect_of(name))
+	var first := effects[0]
+	var second := effects[1]
+	var third := effects[2]
+	for effect in effects:
+		effect.play()
+	var done := [false]
+	var result := [0]
+	var on_added := func(node: Node) -> void:
+		if done[0] or not first.is_ancestor_of(node) or not third.is_playing():
+			return
+		done[0] = true
+		second.free()
+		third.restart()
+		result[0] = third._advance(0.5)
+	node_added.connect(on_added)
+	for frame in 60:
+		first.send_signal("place", Vector3.ZERO) # a group begins in the next frame
+		await process_frame
+		if done[0]:
+			break
+	node_added.disconnect(on_added)
+	check(done[0], "a scope that began has added a node")
+	check(result[0] != 0 and third.get_effect_time() < 0.4, "a step by hand is refused meanwhile: %d" % result[0])
+	for frame in 3:
+		await process_frame
+	check(not is_instance_valid(second) and first.is_playing() and third.is_playing(), "the others go on")
+	check(third.get_effect_time() > 0, "the restarted one with its time")
+	first.free()
+	third.free()
 
 
 func effect_of(name: String) -> LiberaFxEffect:

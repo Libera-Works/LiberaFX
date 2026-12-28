@@ -173,6 +173,7 @@ int LiberaSharedEffectWorld::run(StageItem* items, std::size_t count, bool byFra
 #endif
         for (auto index = std::size_t{}; index < count; ++index) {
             auto* effect = LiberaFxEffect::of(items[index].user);
+            if (!effect || effect->playing() != items[index].host) continue;
             if (const auto input = effect->updateCurrentCamera(*items[index].host); input != Result::Ok) {
                 refuse(*effect, effect->failPlayer(input));
                 continue;
@@ -191,7 +192,8 @@ int LiberaSharedEffectWorld::run(StageItem* items, std::size_t count, bool byFra
     }
     updateSceneDepth(items, count, firstEffect ? LiberaFxViewPlace::gameViewport(firstEffect->get_viewport()) : nullptr);
     if (beforeBudget(firstEffect)) // #233
-        for (auto index = std::size_t{}; index < count; ++index) items[index].scene = sceneOf(*LiberaFxEffect::of(items[index].user));
+        for (auto index = std::size_t{}; index < count; ++index)
+            if (const auto* effect = LiberaFxEffect::of(items[index].user)) items[index].scene = sceneOf(*effect);
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
     if (count != 0) ++spanTimes().frames;
     auto worldSpan = std::optional<SpanTimer>(SpanTimer{spanTimes().world});
@@ -219,8 +221,11 @@ int LiberaSharedEffectWorld::run(StageItem* items, std::size_t count, bool byFra
         gpu_runtime_detail::beginGpuWorldBatch();
         globals->applyScopes();
         for (auto index = std::size_t{}; index < count; ++index) {
+            // Drawing calls the game too: SceneTree.node_added for the nodes of a scope, visibility_changed. So an effect further on
+            // may be gone by now, or play anew; a step by hand is refused until the events are told, and the items stay.
             const auto& item = items[index];
             auto* effect = LiberaFxEffect::of(item.user);
+            if (!effect || !effect->player_ || effect->player_->playNumber() != item.play) continue;
             if (!effect->playback_) { // it has failed in the first loop, or with its scopes, and has said so
                 if (first == 0) first = static_cast<int>(effect->player_->lastResult());
                 continue;

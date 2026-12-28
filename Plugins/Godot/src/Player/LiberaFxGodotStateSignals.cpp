@@ -4,6 +4,7 @@
 #include "LiberaFxGodotPlayer.h"
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
+#include <utility>
 
 namespace liberafx::godot_adapter {
 
@@ -35,9 +36,13 @@ void LiberaFxGlobals::applyScopes(liberafx::Player* only)
 {
     const auto* changes = static_cast<const StageScopeChange*>(nullptr);
     auto count = std::size_t{};
-    if (stage_->scopes(changes, count, only) != Result::Ok) return;
-    for (auto index = std::size_t{}; index < count; ++index)
-        if (auto* effect = LiberaFxEffect::of(changes[index].user)) effect->scopeChanged(changes[index].event);
+    if (stage_->scopes(changes, count, only) != Result::Ok || count == 0) return;
+    // A scope that begins adds a node: a handler of SceneTree.node_added may end an instance, and this is called again.
+    auto list = std::exchange(scopeChanges_, {});
+    list.assign(changes, changes + count);
+    for (const auto& change : list)
+        if (auto* effect = LiberaFxEffect::of(change.user)) effect->scopeChanged(change);
+    scopeChanges_ = std::move(list);
 }
 
 // A handler may do anything: free the node, end the tree, step an effect by hand. So nothing is read after it but the stage.
