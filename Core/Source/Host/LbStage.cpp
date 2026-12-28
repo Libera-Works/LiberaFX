@@ -311,6 +311,8 @@ auto Stage::forgetWorld(const EffectWorld& world) noexcept -> Result
                       stage.added.end());
     for (auto& item : stage.retired)
         if (item.world == &world) item.world = nullptr;
+    for (auto& entry : stage.players)
+        if (entry.second->world_ == &world) entry.second->world_ = nullptr;
     return Result::Ok;
 }
 

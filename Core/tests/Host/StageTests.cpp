@@ -321,6 +321,30 @@ void brokenFrames()
     LIBERAFX_CHECK(game.stage->endFrame() == Result::Ok);
 }
 
+// A world goes before the players that advanced in it: what they end later is freed with the next frame of another world.
+void playerOutlivesItsWorld()
+{
+    auto game = Game{1};
+    auto other = Game::makeWorld();
+    auto needs = false;
+    auto made = std::unique_ptr<SpawnableHost>{};
+    LIBERAFX_CHECK(game[0].play(needs) == Result::Ok && needs && SpawnableHost::create(single(), SpawnableHostOptions{}, made) == Result::Ok);
+    auto host = std::shared_ptr<SpawnableHost>(std::move(made));
+    const auto alive = std::weak_ptr<SpawnableHost>(host);
+    LIBERAFX_CHECK(game[0].begin(std::move(host)) == Result::Ok);
+    auto* items = static_cast<StageItem*>(nullptr);
+    auto count = std::size_t{};
+    game.add(kLbFrame, other.get());
+    LIBERAFX_CHECK(game.stage->beginFrame(*other, kLbFrame, items, count) == Result::Ok && count == 1);
+    game.advance();
+    same(game.tell(), "a1.spawn", "in the first world");
+    LIBERAFX_CHECK(game.stage->endFrame() == Result::Ok && game.stage->forgetWorld(*other) == Result::Ok);
+    other.reset();
+    LIBERAFX_CHECK(game[0].stop() == Result::Ok);
+    same(game.frame(), "a1.gone a1.stopped", "in another world");
+    LIBERAFX_CHECK(alive.expired());
+}
+
 // Drawing calls the game as well, for example when an object is made for a new scope. What it does must leave the items as they are.
 void whileDrawing()
 {
@@ -544,6 +568,7 @@ int main()
     order();
     handlers();
     brokenFrames();
+    playerOutlivesItsWorld();
     whileDrawing();
     held();
     scopes();
