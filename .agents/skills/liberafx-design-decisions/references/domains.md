@@ -2,6 +2,8 @@
 
 The general rules for domains (one job each, connected only through explicit data, contract first) are in `liberafx-new-feature`. Call them **domains**, never "pillars" (2026-12-16).
 
+**What is different is treated as different** (user, 2026-12-29): do not force a new thing into a domain, a card or a setting that exists only because that saves work or tests. More domains mean more tests, and that is accepted; "one domain more means more tests" is no argument against a domain. The question is only whether the thing is of another kind: another life, another owner, other rules of time. First case: the clones of motion graphics (#138), which have no birth and death and are computed from time alone.
+
 ## Extensibility
 
 - **Extensibility is a domain of its own, although users do not see it** (user, 2026-12-19, #293): how a project adds its own nodes, operators and editor parts is weighed like Field or Topology, not as finishing work at the end. Every batch moves it on by at least one step. Why: the tool is meant to be extended by the projects that use it.
