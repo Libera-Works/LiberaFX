@@ -165,16 +165,8 @@ exceptions. GitHub runs that command in `build.yml`, and the local CI on every c
 
 ## Changed names and options
 
-For commands written down elsewhere. The names that users meet were in the notes of 2026.12.579. Every option is `--lower-case-with-dashes` now:
-`-ProjectPath` is `--project-path`. A list is one word, `1,8,32`. Only what is not just that is named here.
-
-| Before | Now |
-|---|---|
-| `Tools/Invoke-LocalVerification.ps1 -SkipDotNetTests -SkipRuntimeTests` | `python Tests/Verify-Packages.py` |
-| `Tools/Invoke-LocalVerification.ps1 -IncludeEngines ...` | `python Tools/Select-Tests.py --run --include-engines ...` |
-| `Tools/Measure-VmBaseline.ps1 -OutDir` | `python Tools/Measure-VmBaseline.py --output-directory` |
-| `Tools/Invoke-WithEngineLock.ps1 ... -Command "<text>"` | `python Tools/Invoke-WithEngineLock.py ... -- <program> <arguments>` |
-| `review-preflight.ps1`, `.sh` | `python review-preflight.py` |
+For commands written down elsewhere. The names that users meet were in the notes of 2026.12.579 and of the preview after 2026.12.583. Every option is `--lower-case-with-dashes` now:
+`-ProjectPath` is `--project-path`. A list is one word, `1,8,32`. A new name that is not just that goes into a table here until a release names it.
 
 ## Stage 7: the Unreal installer
 
