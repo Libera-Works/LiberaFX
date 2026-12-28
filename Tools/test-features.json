@@ -4957,7 +4957,7 @@
         "Plugins/Godot/Tests/visual_decal_soft_smoke.gd",
         "Plugins/Unity/Editor/Tests/Renderer/Decal/LiberaVisualDecalSoftVerification.cs",
         "Plugins/Unity/Editor/Tests/LiberaVisualScene.cs",
-        "Plugins/Unity/Runtime/Renderer/LiberaFxSoftParticles.cs",
+        "Plugins/Unity/Runtime/Renderer/LiberaFxSoftParticles.cs", "Plugins/Unity/Runtime/Universal/LiberaFxCameraDepth.cs",
         "Plugins/Unity/Runtime/Renderer/Decal/LiberaFxDecalProjectors.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaVisualDecalSoftTests.cpp"
       ],
@@ -5197,7 +5197,7 @@
         "Plugins/Godot/shaders/params/exposure.gdshaderinc", "Plugins/Godot/Tests/exposure_smoke.gd",
         "Plugins/Godot/shaders/libera_color.gdshaderinc", "Plugins/Godot/Tests/light_color_smoke.gd", "Tests/MaterialParameterFixtures.Light.cs", "Tests/DrawOrderTests.Exposure.cs",
         "Plugins/Unity/Editor/Tests/Renderer/LiberaExposureVerification.cs", "Plugins/Unity/Editor/Tests/Renderer/LiberaFxExposureVerification.shader",
-        "Plugins/Unity/Runtime/Renderer/LiberaFxSoftParticles.cs", "Plugins/Unity/Runtime/Resources/LiberaSceneView.hlsl", "Plugins/Unreal/LiberaRuntimeForUnreal/Content/Materials/M_Procedural_*",
+        "Plugins/Unity/Runtime/Renderer/LiberaFxSoftParticles.cs", "Plugins/Unity/Runtime/Universal/LiberaFxCameraDepth.cs", "Plugins/Unity/Runtime/Resources/LiberaSceneView.hlsl", "Plugins/Unreal/LiberaRuntimeForUnreal/Content/Materials/M_Procedural_*",
         "Plugins/Unity/Editor/Tests/Procedural/LiberaProceduralVerification.cs.meta",
         "Editor/Models/Graph/ProceduralResourceSchema.cs",
         "Converter/Cpu/ProceduralDefinitionWriter.cs",

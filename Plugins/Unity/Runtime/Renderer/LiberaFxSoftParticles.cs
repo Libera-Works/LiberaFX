@@ -1,4 +1,4 @@
-using System.Reflection;
+using System;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -46,29 +46,12 @@ namespace LiberaFx.Unity
             ? (camera.depthTextureMode & DepthTextureMode.Depth) != 0
             : ScriptableDepthTexture(camera) ?? Shader.GetGlobalTexture(DepthId) != null;
 
-        // URP: the camera's Depth Texture setting (its UniversalAdditionalCameraData, which falls back to the URP
-        // asset's), read through reflection (this assembly does not reference URP). At beginCameraRendering the
-        // render graph has not published _CameraDepthTexture yet, so the global texture alone said "not ready" and
-        // soft particles never faded under URP (#175 visual check). Null when the pipeline is not URP.
-        static bool? ScriptableDepthTexture(Camera camera)
-        {
-            var asset = GraphicsSettings.currentRenderPipeline;
-            if (asset == null) return null;
-            var assetType = asset.GetType();
-            if (assetType != pipelineType)
-            {
-                pipelineType = assetType;
-                pipelineDepth = assetType.GetProperty("supportsCameraDepthTexture", BindingFlags.Public | BindingFlags.Instance);
-                cameraDataType = assetType.Assembly.GetType("UnityEngine.Rendering.Universal.UniversalAdditionalCameraData");
-                cameraDepth = cameraDataType?.GetProperty("requiresDepthTexture", BindingFlags.Public | BindingFlags.Instance);
-            }
-            if (cameraDataType != null && cameraDepth != null && camera.TryGetComponent(cameraDataType, out var data))
-                return (bool)cameraDepth.GetValue(data);
-            if (pipelineDepth != null) return (bool)pipelineDepth.GetValue(asset);
-            return null;
-        }
+        // URP: the camera's Depth Texture setting (its UniversalAdditionalCameraData, which falls back to the URP asset's).
+        // At beginCameraRendering the render graph has not published _CameraDepthTexture yet, so the global texture alone said
+        // "not ready" and soft particles never faded under URP (#175 visual check). This assembly does not reference URP, so the
+        // one that does answers (Universal/LiberaFxCameraDepth.cs). Null when the pipeline is not URP.
+        internal static Func<Camera, bool?> UniversalDepthTexture;
 
-        static System.Type pipelineType, cameraDataType;
-        static PropertyInfo pipelineDepth, cameraDepth;
+        static bool? ScriptableDepthTexture(Camera camera) => UniversalDepthTexture?.Invoke(camera);
     }
 }
