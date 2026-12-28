@@ -202,6 +202,8 @@ def command(folder: Path) -> None:
     check(invoke('--engine', 'unity', '--', 'no-such-program-315').returncode == 127, 'a missing program fails')
     check(invoke('--engine', 'unity').returncode == 2 and invoke('--', *python, '0').returncode == 2, 'a command and an engine are needed')
     if processes.WINDOWS:
+        result = invoke('--engine', 'godot', '--', *python, 'import ctypes; ctypes.windll.kernel32.ExitProcess(0xC0000005)')
+        check(result.returncode == 0xC0000005, f'a crash keeps its code: {result}')
         batch = folder / 'Program Files/Build.bat'
         batch.parent.mkdir()
         batch.write_text('@echo off\r\necho got %1 %~2\r\nexit /b 5\r\n')

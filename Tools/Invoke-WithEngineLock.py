@@ -30,7 +30,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from liberatools import engine_lock, processes, quiet, unreal_build
+from liberatools import engine_lock, engine_run, processes, quiet, unreal_build
 
 
 # The programs that only compile, and those of them that start Unreal's build tool.
@@ -101,7 +101,8 @@ def run(command: list[str]) -> int:
         print(f'There is no program {command[0]}.', file=sys.stderr)
         return 127
     command = [os.path.abspath(program), *command[1:]]
-    return unreal_build.run(command) if Path(program).stem.lower() == 'build' else subprocess.run(command).returncode
+    # signed: sys.exit cannot take the unsigned code of a crash (3221225477) and would lose it.
+    return engine_run.signed(unreal_build.run(command) if Path(program).stem.lower() == 'build' else subprocess.run(command).returncode)
 
 
 def main() -> int:
