@@ -507,7 +507,7 @@ ivec2 LiberaFakeLightTexel(vec2 first, int index)
     return ivec2(clamp(int(first.x) + index % 2, 0, int(small.y) - 1), clamp(int(first.y) + index / 2, 0, int(small.z) - 1));
 }
 
-vec3 LiberaFakeLightSmallNormal(ivec2 texel)
+vec3 LiberaFakeLightReadNormal(ivec2 texel)
 {
     vec3 normal = texelFetch(_SmallNormal,ivec2(texel),0).xyz * 2.0 - vec3(1.0, 1.0, 1.0);
     return normal / max(length(normal), 0.0001);
@@ -569,7 +569,7 @@ vec4 LightPixelMain(LightVaryings varyings)
     vec4 light = _Lights[varyings.which * 2u];
     vec3 place = LiberaFakeLightPlace(LiberaFakeLightChosen(small));
     if (length(light.xyz - place) >= light.w) ;
-    vec3 normal = LiberaFakeLightSmallNormal(small);
+    vec3 normal = LiberaFakeLightReadNormal(small);
     float arrives = LiberaFakeLightArrives(light.xyz, light.w, place, normal, pc.Options.w);
     return vec4(_Lights[varyings.which * 2u + 1u].xyz * arrives, 0.0);
 }
@@ -597,10 +597,10 @@ vec4 LiberaFakeLightAdded(ivec2 pixel)
         vec2 at = (vec2(pixel) + vec2(0.5, 0.5)) / small.x - vec2(0.5, 0.5);
         vec2 first = floor(at);
         vec2 part = at - first;
-        vec3 one = LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 0));
+        vec3 one = LiberaFakeLightReadNormal(LiberaFakeLightTexel(first, 0));
 )LFX"
-R"LFX(        float alike = min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 1))),
-            min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 2))), dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 3)))));
+R"LFX(        float alike = min(dot(one, LiberaFakeLightReadNormal(LiberaFakeLightTexel(first, 1))),
+            min(dot(one, LiberaFakeLightReadNormal(LiberaFakeLightTexel(first, 2))), dot(one, LiberaFakeLightReadNormal(LiberaFakeLightTexel(first, 3)))));
         bool crease = alike < 0.95;
         vec3 own = crease ? LiberaFakeLightNormal(pixel) : one;
         float total = 0.0;
@@ -613,7 +613,7 @@ R"LFX(        float alike = min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLi
             weight = weight / (0.001 + abs(there - here) / max(abs(here), 0.0001));
             if (crease)
             {
-                float facing = saturate(dot(own, LiberaFakeLightSmallNormal(texel)));
+                float facing = saturate(dot(own, LiberaFakeLightReadNormal(texel)));
                 weight = weight * (facing * facing * facing * facing + 0.0001);
             }
             light += texelFetch(_Sum,ivec2(texel),0).xyz * weight;
@@ -1147,7 +1147,7 @@ ivec2 LiberaFakeLightTexel(vec2 first, int index)
     return ivec2(clamp(int(first.x) + index % 2, 0, int(small.y) - 1), clamp(int(first.y) + index / 2, 0, int(small.z) - 1));
 }
 
-vec3 LiberaFakeLightSmallNormal(ivec2 texel)
+vec3 LiberaFakeLightReadNormal(ivec2 texel)
 {
     vec3 normal = texelFetch(_SmallNormal,ivec2(texel),0).xyz * 2.0 - vec3(1.0, 1.0, 1.0);
     return normal / max(length(normal), 0.0001);
@@ -1209,7 +1209,7 @@ vec4 LightPixelMain(LightVaryings varyings)
     vec4 light = _Lights[varyings.which * 2u];
     vec3 place = LiberaFakeLightPlace(LiberaFakeLightChosen(small));
     if (length(light.xyz - place) >= light.w) discard;
-    vec3 normal = LiberaFakeLightSmallNormal(small);
+    vec3 normal = LiberaFakeLightReadNormal(small);
     float arrives = LiberaFakeLightArrives(light.xyz, light.w, place, normal, pc.Options.w);
     return vec4(_Lights[varyings.which * 2u + 1u].xyz * arrives, 0.0);
 }
@@ -1237,10 +1237,10 @@ vec4 LiberaFakeLightAdded(ivec2 pixel)
         vec2 at = (vec2(pixel) + vec2(0.5, 0.5)) / small.x - vec2(0.5, 0.5);
         vec2 first = floor(at);
         vec2 part = at - first;
-        vec3 one = LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 0));
+        vec3 one = LiberaFakeLightReadNormal(LiberaFakeLightTexel(first, 0));
 )LFX"
-R"LFX(        float alike = min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 1))),
-            min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 2))), dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 3)))));
+R"LFX(        float alike = min(dot(one, LiberaFakeLightReadNormal(LiberaFakeLightTexel(first, 1))),
+            min(dot(one, LiberaFakeLightReadNormal(LiberaFakeLightTexel(first, 2))), dot(one, LiberaFakeLightReadNormal(LiberaFakeLightTexel(first, 3)))));
         bool crease = alike < 0.95;
         vec3 own = crease ? LiberaFakeLightNormal(pixel) : one;
         float total = 0.0;
@@ -1253,7 +1253,7 @@ R"LFX(        float alike = min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLi
             weight = weight / (0.001 + abs(there - here) / max(abs(here), 0.0001));
             if (crease)
             {
-                float facing = saturate(dot(own, LiberaFakeLightSmallNormal(texel)));
+                float facing = saturate(dot(own, LiberaFakeLightReadNormal(texel)));
                 weight = weight * (facing * facing * facing * facing + 0.0001);
             }
             light += texelFetch(_Sum,ivec2(texel),0).xyz * weight;
@@ -1789,7 +1789,7 @@ ivec2 LiberaFakeLightTexel(vec2 first, int index)
     return ivec2(clamp(int(first.x) + index % 2, 0, int(small.y) - 1), clamp(int(first.y) + index / 2, 0, int(small.z) - 1));
 }
 
-vec3 LiberaFakeLightSmallNormal(ivec2 texel)
+vec3 LiberaFakeLightReadNormal(ivec2 texel)
 {
     vec3 normal = texelFetch(_SmallNormal,ivec2(texel),0).xyz * 2.0 - vec3(1.0, 1.0, 1.0);
     return normal / max(length(normal), 0.0001);
@@ -1851,7 +1851,7 @@ vec4 LightPixelMain(LightVaryings varyings)
     vec4 light = _Lights[varyings.which * 2u];
     vec3 place = LiberaFakeLightPlace(LiberaFakeLightChosen(small));
     if (length(light.xyz - place) >= light.w) ;
-    vec3 normal = LiberaFakeLightSmallNormal(small);
+    vec3 normal = LiberaFakeLightReadNormal(small);
     float arrives = LiberaFakeLightArrives(light.xyz, light.w, place, normal, pc.Options.w);
     return vec4(_Lights[varyings.which * 2u + 1u].xyz * arrives, 0.0);
 }
@@ -1879,10 +1879,10 @@ vec4 LiberaFakeLightAdded(ivec2 pixel)
         vec2 at = (vec2(pixel) + vec2(0.5, 0.5)) / small.x - vec2(0.5, 0.5);
         vec2 first = floor(at);
         vec2 part = at - first;
-        vec3 one = LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 0));
+        vec3 one = LiberaFakeLightReadNormal(LiberaFakeLightTexel(first, 0));
 )LFX"
-R"LFX(        float alike = min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 1))),
-            min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 2))), dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 3)))));
+R"LFX(        float alike = min(dot(one, LiberaFakeLightReadNormal(LiberaFakeLightTexel(first, 1))),
+            min(dot(one, LiberaFakeLightReadNormal(LiberaFakeLightTexel(first, 2))), dot(one, LiberaFakeLightReadNormal(LiberaFakeLightTexel(first, 3)))));
         bool crease = alike < 0.95;
         vec3 own = crease ? LiberaFakeLightNormal(pixel) : one;
         float total = 0.0;
@@ -1895,7 +1895,7 @@ R"LFX(        float alike = min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLi
             weight = weight / (0.001 + abs(there - here) / max(abs(here), 0.0001));
             if (crease)
             {
-                float facing = saturate(dot(own, LiberaFakeLightSmallNormal(texel)));
+                float facing = saturate(dot(own, LiberaFakeLightReadNormal(texel)));
                 weight = weight * (facing * facing * facing * facing + 0.0001);
             }
             light += texelFetch(_Sum,ivec2(texel),0).xyz * weight;
@@ -2429,7 +2429,7 @@ ivec2 LiberaFakeLightTexel(vec2 first, int index)
     return ivec2(clamp(int(first.x) + index % 2, 0, int(small.y) - 1), clamp(int(first.y) + index / 2, 0, int(small.z) - 1));
 }
 
-vec3 LiberaFakeLightSmallNormal(ivec2 texel)
+vec3 LiberaFakeLightReadNormal(ivec2 texel)
 {
     vec3 normal = texelFetch(_SmallNormal,ivec2(texel),0).xyz * 2.0 - vec3(1.0, 1.0, 1.0);
     return normal / max(length(normal), 0.0001);
@@ -2491,7 +2491,7 @@ vec4 LightPixelMain(LightVaryings varyings)
     vec4 light = _Lights[varyings.which * 2u];
     vec3 place = LiberaFakeLightPlace(LiberaFakeLightChosen(small));
     if (length(light.xyz - place) >= light.w) discard;
-    vec3 normal = LiberaFakeLightSmallNormal(small);
+    vec3 normal = LiberaFakeLightReadNormal(small);
     float arrives = LiberaFakeLightArrives(light.xyz, light.w, place, normal, pc.Options.w);
     return vec4(_Lights[varyings.which * 2u + 1u].xyz * arrives, 0.0);
 }
@@ -2519,10 +2519,10 @@ vec4 LiberaFakeLightAdded(ivec2 pixel)
         vec2 at = (vec2(pixel) + vec2(0.5, 0.5)) / small.x - vec2(0.5, 0.5);
         vec2 first = floor(at);
         vec2 part = at - first;
-        vec3 one = LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 0));
+        vec3 one = LiberaFakeLightReadNormal(LiberaFakeLightTexel(first, 0));
 )LFX"
-R"LFX(        float alike = min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 1))),
-            min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 2))), dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 3)))));
+R"LFX(        float alike = min(dot(one, LiberaFakeLightReadNormal(LiberaFakeLightTexel(first, 1))),
+            min(dot(one, LiberaFakeLightReadNormal(LiberaFakeLightTexel(first, 2))), dot(one, LiberaFakeLightReadNormal(LiberaFakeLightTexel(first, 3)))));
         bool crease = alike < 0.95;
         vec3 own = crease ? LiberaFakeLightNormal(pixel) : one;
         float total = 0.0;
@@ -2535,7 +2535,7 @@ R"LFX(        float alike = min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLi
             weight = weight / (0.001 + abs(there - here) / max(abs(here), 0.0001));
             if (crease)
             {
-                float facing = saturate(dot(own, LiberaFakeLightSmallNormal(texel)));
+                float facing = saturate(dot(own, LiberaFakeLightReadNormal(texel)));
                 weight = weight * (facing * facing * facing * facing + 0.0001);
             }
             light += texelFetch(_Sum,ivec2(texel),0).xyz * weight;
@@ -3071,7 +3071,7 @@ ivec2 LiberaFakeLightTexel(vec2 first, int index)
     return ivec2(clamp(int(first.x) + index % 2, 0, int(small.y) - 1), clamp(int(first.y) + index / 2, 0, int(small.z) - 1));
 }
 
-vec3 LiberaFakeLightSmallNormal(ivec2 texel)
+vec3 LiberaFakeLightReadNormal(ivec2 texel)
 {
     vec3 normal = texelFetch(_SmallNormal,ivec2(texel),0).xyz * 2.0 - vec3(1.0, 1.0, 1.0);
     return normal / max(length(normal), 0.0001);
@@ -3133,7 +3133,7 @@ vec4 LightPixelMain(LightVaryings varyings)
     vec4 light = _Lights[varyings.which * 2u];
     vec3 place = LiberaFakeLightPlace(LiberaFakeLightChosen(small));
     if (length(light.xyz - place) >= light.w) ;
-    vec3 normal = LiberaFakeLightSmallNormal(small);
+    vec3 normal = LiberaFakeLightReadNormal(small);
     float arrives = LiberaFakeLightArrives(light.xyz, light.w, place, normal, pc.Options.w);
     return vec4(_Lights[varyings.which * 2u + 1u].xyz * arrives, 0.0);
 }
@@ -3161,10 +3161,10 @@ vec4 LiberaFakeLightAdded(ivec2 pixel)
         vec2 at = (vec2(pixel) + vec2(0.5, 0.5)) / small.x - vec2(0.5, 0.5);
         vec2 first = floor(at);
         vec2 part = at - first;
-        vec3 one = LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 0));
+        vec3 one = LiberaFakeLightReadNormal(LiberaFakeLightTexel(first, 0));
 )LFX"
-R"LFX(        float alike = min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 1))),
-            min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 2))), dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 3)))));
+R"LFX(        float alike = min(dot(one, LiberaFakeLightReadNormal(LiberaFakeLightTexel(first, 1))),
+            min(dot(one, LiberaFakeLightReadNormal(LiberaFakeLightTexel(first, 2))), dot(one, LiberaFakeLightReadNormal(LiberaFakeLightTexel(first, 3)))));
         bool crease = alike < 0.95;
         vec3 own = crease ? LiberaFakeLightNormal(pixel) : one;
         float total = 0.0;
@@ -3177,7 +3177,7 @@ R"LFX(        float alike = min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLi
             weight = weight / (0.001 + abs(there - here) / max(abs(here), 0.0001));
             if (crease)
             {
-                float facing = saturate(dot(own, LiberaFakeLightSmallNormal(texel)));
+                float facing = saturate(dot(own, LiberaFakeLightReadNormal(texel)));
                 weight = weight * (facing * facing * facing * facing + 0.0001);
             }
             light += texelFetch(_Sum,ivec2(texel),0).xyz * weight;
@@ -3711,7 +3711,7 @@ ivec2 LiberaFakeLightTexel(vec2 first, int index)
     return ivec2(clamp(int(first.x) + index % 2, 0, int(small.y) - 1), clamp(int(first.y) + index / 2, 0, int(small.z) - 1));
 }
 
-vec3 LiberaFakeLightSmallNormal(ivec2 texel)
+vec3 LiberaFakeLightReadNormal(ivec2 texel)
 {
     vec3 normal = texelFetch(_SmallNormal,ivec2(texel),0).xyz * 2.0 - vec3(1.0, 1.0, 1.0);
     return normal / max(length(normal), 0.0001);
@@ -3773,7 +3773,7 @@ vec4 LightPixelMain(LightVaryings varyings)
     vec4 light = _Lights[varyings.which * 2u];
     vec3 place = LiberaFakeLightPlace(LiberaFakeLightChosen(small));
     if (length(light.xyz - place) >= light.w) discard;
-    vec3 normal = LiberaFakeLightSmallNormal(small);
+    vec3 normal = LiberaFakeLightReadNormal(small);
     float arrives = LiberaFakeLightArrives(light.xyz, light.w, place, normal, pc.Options.w);
     return vec4(_Lights[varyings.which * 2u + 1u].xyz * arrives, 0.0);
 }
@@ -3801,10 +3801,10 @@ vec4 LiberaFakeLightAdded(ivec2 pixel)
         vec2 at = (vec2(pixel) + vec2(0.5, 0.5)) / small.x - vec2(0.5, 0.5);
         vec2 first = floor(at);
         vec2 part = at - first;
-        vec3 one = LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 0));
+        vec3 one = LiberaFakeLightReadNormal(LiberaFakeLightTexel(first, 0));
 )LFX"
-R"LFX(        float alike = min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 1))),
-            min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 2))), dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 3)))));
+R"LFX(        float alike = min(dot(one, LiberaFakeLightReadNormal(LiberaFakeLightTexel(first, 1))),
+            min(dot(one, LiberaFakeLightReadNormal(LiberaFakeLightTexel(first, 2))), dot(one, LiberaFakeLightReadNormal(LiberaFakeLightTexel(first, 3)))));
         bool crease = alike < 0.95;
         vec3 own = crease ? LiberaFakeLightNormal(pixel) : one;
         float total = 0.0;
@@ -3817,7 +3817,7 @@ R"LFX(        float alike = min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLi
             weight = weight / (0.001 + abs(there - here) / max(abs(here), 0.0001));
             if (crease)
             {
-                float facing = saturate(dot(own, LiberaFakeLightSmallNormal(texel)));
+                float facing = saturate(dot(own, LiberaFakeLightReadNormal(texel)));
                 weight = weight * (facing * facing * facing * facing + 0.0001);
             }
             light += texelFetch(_Sum,ivec2(texel),0).xyz * weight;
@@ -4353,7 +4353,7 @@ ivec2 LiberaFakeLightTexel(vec2 first, int index)
     return ivec2(clamp(int(first.x) + index % 2, 0, int(small.y) - 1), clamp(int(first.y) + index / 2, 0, int(small.z) - 1));
 }
 
-vec3 LiberaFakeLightSmallNormal(ivec2 texel)
+vec3 LiberaFakeLightReadNormal(ivec2 texel)
 {
     vec3 normal = texelFetch(_SmallNormal,ivec2(texel),0).xyz * 2.0 - vec3(1.0, 1.0, 1.0);
     return normal / max(length(normal), 0.0001);
@@ -4415,7 +4415,7 @@ vec4 LightPixelMain(LightVaryings varyings)
     vec4 light = _Lights[varyings.which * 2u];
     vec3 place = LiberaFakeLightPlace(LiberaFakeLightChosen(small));
     if (length(light.xyz - place) >= light.w) ;
-    vec3 normal = LiberaFakeLightSmallNormal(small);
+    vec3 normal = LiberaFakeLightReadNormal(small);
     float arrives = LiberaFakeLightArrives(light.xyz, light.w, place, normal, pc.Options.w);
     return vec4(_Lights[varyings.which * 2u + 1u].xyz * arrives, 0.0);
 }
@@ -4443,10 +4443,10 @@ vec4 LiberaFakeLightAdded(ivec2 pixel)
         vec2 at = (vec2(pixel) + vec2(0.5, 0.5)) / small.x - vec2(0.5, 0.5);
         vec2 first = floor(at);
         vec2 part = at - first;
-        vec3 one = LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 0));
+        vec3 one = LiberaFakeLightReadNormal(LiberaFakeLightTexel(first, 0));
 )LFX"
-R"LFX(        float alike = min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 1))),
-            min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 2))), dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 3)))));
+R"LFX(        float alike = min(dot(one, LiberaFakeLightReadNormal(LiberaFakeLightTexel(first, 1))),
+            min(dot(one, LiberaFakeLightReadNormal(LiberaFakeLightTexel(first, 2))), dot(one, LiberaFakeLightReadNormal(LiberaFakeLightTexel(first, 3)))));
         bool crease = alike < 0.95;
         vec3 own = crease ? LiberaFakeLightNormal(pixel) : one;
         float total = 0.0;
@@ -4459,7 +4459,7 @@ R"LFX(        float alike = min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLi
             weight = weight / (0.001 + abs(there - here) / max(abs(here), 0.0001));
             if (crease)
             {
-                float facing = saturate(dot(own, LiberaFakeLightSmallNormal(texel)));
+                float facing = saturate(dot(own, LiberaFakeLightReadNormal(texel)));
                 weight = weight * (facing * facing * facing * facing + 0.0001);
             }
             light += texelFetch(_Sum,ivec2(texel),0).xyz * weight;
@@ -4993,7 +4993,7 @@ ivec2 LiberaFakeLightTexel(vec2 first, int index)
     return ivec2(clamp(int(first.x) + index % 2, 0, int(small.y) - 1), clamp(int(first.y) + index / 2, 0, int(small.z) - 1));
 }
 
-vec3 LiberaFakeLightSmallNormal(ivec2 texel)
+vec3 LiberaFakeLightReadNormal(ivec2 texel)
 {
     vec3 normal = texelFetch(_SmallNormal,ivec2(texel),0).xyz * 2.0 - vec3(1.0, 1.0, 1.0);
     return normal / max(length(normal), 0.0001);
@@ -5055,7 +5055,7 @@ vec4 LightPixelMain(LightVaryings varyings)
     vec4 light = _Lights[varyings.which * 2u];
     vec3 place = LiberaFakeLightPlace(LiberaFakeLightChosen(small));
     if (length(light.xyz - place) >= light.w) discard;
-    vec3 normal = LiberaFakeLightSmallNormal(small);
+    vec3 normal = LiberaFakeLightReadNormal(small);
     float arrives = LiberaFakeLightArrives(light.xyz, light.w, place, normal, pc.Options.w);
     return vec4(_Lights[varyings.which * 2u + 1u].xyz * arrives, 0.0);
 }
@@ -5083,10 +5083,10 @@ vec4 LiberaFakeLightAdded(ivec2 pixel)
         vec2 at = (vec2(pixel) + vec2(0.5, 0.5)) / small.x - vec2(0.5, 0.5);
         vec2 first = floor(at);
         vec2 part = at - first;
-        vec3 one = LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 0));
+        vec3 one = LiberaFakeLightReadNormal(LiberaFakeLightTexel(first, 0));
 )LFX"
-R"LFX(        float alike = min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 1))),
-            min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 2))), dot(one, LiberaFakeLightSmallNormal(LiberaFakeLightTexel(first, 3)))));
+R"LFX(        float alike = min(dot(one, LiberaFakeLightReadNormal(LiberaFakeLightTexel(first, 1))),
+            min(dot(one, LiberaFakeLightReadNormal(LiberaFakeLightTexel(first, 2))), dot(one, LiberaFakeLightReadNormal(LiberaFakeLightTexel(first, 3)))));
         bool crease = alike < 0.95;
         vec3 own = crease ? LiberaFakeLightNormal(pixel) : one;
         float total = 0.0;
@@ -5099,7 +5099,7 @@ R"LFX(        float alike = min(dot(one, LiberaFakeLightSmallNormal(LiberaFakeLi
             weight = weight / (0.001 + abs(there - here) / max(abs(here), 0.0001));
             if (crease)
             {
-                float facing = saturate(dot(own, LiberaFakeLightSmallNormal(texel)));
+                float facing = saturate(dot(own, LiberaFakeLightReadNormal(texel)));
                 weight = weight * (facing * facing * facing * facing + 0.0001);
             }
             light += texelFetch(_Sum,ivec2(texel),0).xyz * weight;

@@ -29,7 +29,7 @@
   "EngineWhy.decalFluidGodot": "デカールは流体なしで描かれます。",
   "EngineWhy.fakeLightIsEngineLight": "Fake Light もエンジンのライトになります。",
   "EngineWhy.fakeLightMsaa": "MSAA がオンの間は、Fake Light もエンジンのライトになります。",
-  "EngineWhy.lightsNotYet": "まだ作っていません。",
+  "EngineWhy.fakeLightOverTranslucent": "Mobile Deferred でないとき、Fake Light は半透明の物の後に描くので、それも照らします。エンジンのライトにはプロジェクト設定が必要です。",
   "EngineWhy.engineLightCurve": "エンジンのライトは、距離による弱まり方が少し違います。近くは少し暗く、端のほうは少し明るくなります。",
   "EngineWhy.targetUnlitOrTranslucent": "ターゲットに描けるのは、アンリットか半透明のマテリアルだけです。",
   "EngineWhy.targetNeedsForwardPlus": "負の値と深度テストには Forward+ が必要です。",

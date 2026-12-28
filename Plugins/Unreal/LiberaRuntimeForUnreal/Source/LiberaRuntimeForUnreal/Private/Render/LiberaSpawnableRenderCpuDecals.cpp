@@ -191,7 +191,7 @@ void FLiberaSpawnableRenderState::FImpl::UpdateGpuDecals(FInstance& instance, in
     auto* pool = found ? found->Get() : nullptr;
     if (!pool) return;
     // The newest rows that arrived (effect world, the Draw Matrix applied on the GPU); a dead slot's zero row places nothing.
-    auto rows = TArray<float>{};
+    auto& rows = ReadbackRows;
     auto stride = 0;
     int32 slots[6];
     if (runtime.ConsumeDecalRows(model.FlowId, rows, stride, slots) && stride > 0)

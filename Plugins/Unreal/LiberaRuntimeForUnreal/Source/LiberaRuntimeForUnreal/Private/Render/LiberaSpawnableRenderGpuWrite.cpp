@@ -145,22 +145,25 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
         {
             const auto& model = instance->Definition->GpuModels[index];
             const auto& primitive = instance->GpuModels[index];
-            if (model.bDecal)
+            if (model.bDecal || model.bLight)
             {
-                // #254 (quality-lod.md §8.1.5): no view draws the decals: no Render Graph, no read-back, none shown.
+                // #254 (quality-lod.md §8.1.5): no view draws the decals or lights: no Render Graph, no read-back, none shown.
                 const auto id = instance->Definition->GpuNodeIds.IsValidIndex(model.GpuIndex)
                     ? instance->Definition->GpuNodeIds[model.GpuIndex] : FGuid{};
                 if (!ShouldBuildDraw(*instance, id, 7u | (uint32(index) << 8), -1000.0f, true, model.Placement.LodEntry))
                 {
                     if (const auto* pool = instance->GpuDecals.Find(index); pool && *pool) (*pool)->Show(0, false);
+                    if (const auto* lights = instance->GpuLights.Find(index); lights && *lights) (*lights)->Hide();
                     continue;
                 }
                 if (NeedsViews(model.ViewDependent)) // #285
                     LiberaDrawViews::WarnDecal(Owner, model.Placement.ViewToken, instance->Lod, model.Placement.LodEntry);
                 if (auto* runtime = GpuModelRuntime(*instance, model.GpuIndex))
-                    UpdateGpuDecals(*instance, index, *runtime, visible &&
-                        LiberaLodViews::DrawnAnywhere(instance->Lod, model.Placement.LodEntry), // #146/#185
-                        inverseView, origin, projection, time);
+                {
+                    const auto shown = visible && LiberaLodViews::DrawnAnywhere(instance->Lod, model.Placement.LodEntry); // #146/#185
+                    if (model.bLight) UpdateGpuLights(*instance, index, *runtime, shown, inverseView, origin, projection, time);
+                    else UpdateGpuDecals(*instance, index, *runtime, shown, inverseView, origin, projection, time);
+                }
                 continue;
             }
             if (!primitive && !(model.bSprite ? model.Sprite.SpriteMaterial.NotDrawn : model.Draw.NotDrawn).IsEmpty())

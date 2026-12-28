@@ -128,7 +128,7 @@ the fade as a factor on their brightness, always, without a setting. While they 
 | Renderer | Engine light | How | Limits | Fake light |
 | --- | --- | --- | --- | --- |
 | Unreal Deferred | yes (S) | `GatherSimpleLights` of a scene proxy: a public call that takes a list of lights, no component per light | No shadows, except through MegaLights. Drawn one by one: clustered shading is off by default in 5.9 | yes (planned), with the engine's normals |
-| Unreal Forward | yes (S), look ? | the same list goes into the light grid | a grid cell holds a limited number | yes (planned), normals from the depth |
+| Unreal Forward | yes, but not with an orthographic camera | the same list goes into the light grid | a grid cell holds a limited number. Orthographic: none, the engine's own point light neither (5.9, measured 2026-12-28: 0.69 brighter in perspective, 0 without). Its base pass looks for the cell with `SvPosition.w` (`BasePassPixelShader.usf`), which is 1 there | yes (planned), normals from the depth |
 | Unreal Mobile | Deferred path: yes (S). Forward path: **off by default** (S) | the same | Forward needs `r.Mobile.Forward.EnableParticleLights` in the project; without it the engine ignores the list silently, so our plugin must warn | ? |
 | Unity URP | yes (S) | a pool of `Light` components | per camera 256, on phones, WebGPU and OpenGL 32, on the oldest phones 16. Forward: 8 per object | yes (planned); needs the Depth Texture and our renderer feature |
 | Unity Built-in | yes, **other falloff** (S) | the same pool | `pixelLightCount` per object in Forward; each light draws the object once more (?) | yes (planned); switches the camera's depth texture on |
@@ -182,6 +182,9 @@ An **engine light** is a CPU object, so the GPU has to report back. The two choi
 
 - Both arrive **2 to 3 frames late**, with the ring of 3 that never waits (as for #140 and GPU decals). A spark at 10 m/s is then up to
   0.5 m ahead of its light at 60 frames a second. A group's average hardly shows it.
+- The rows (decals and engine lights) already hold the movement of the owner at the time they were made: the Render Graph applies the Draw Matrix on the GPU.
+  The plugin only adds the coordinate basis and the instance origin, which never change while the effect plays, so there is no place to keep beside a request.
+- Stop and Restart throw the GPU runtime away with its ring in all three engines. Rows on their way never appear at the place of the next play.
 - A flash of 0.1 s comes noticeably late. The page will say: use a fake light, or a Direct
   Draw, which runs on the CPU. Both have no delay.
 - When the readback is busy, engine lights keep last frame's values. When the effect ends, they go out at once.
@@ -423,8 +426,8 @@ Where a graphics card cannot read a buffer in the vertex shader, a fake light be
 | --- | --- |
 | A public place in Unreal | `IRendererModule::RegisterPostOpaqueRenderDelegate`, one hook for every renderer. Deferred, Forward, and Mobile Deferred in several passes: before translucent objects |
 | Unreal Mobile Forward, and Mobile Deferred in one pass | The same hook comes **after** translucent objects, so the light also brightens glowing sprites. Drawn there anyway and called `limited`; the picture of the portal decides |
-| Unreal Forward with MSAA | The hook gives the multisampled colour and depth, and the colour is resolved again later: one light per sample looks possible |
-| Unreal Mobile with MSAA | On a phone the multisampled depth cannot be read, on a PC it can |
+| Unreal Forward with MSAA | **Run on 2026-12-28 (5.9, D3D, 4×): open.** At the hook the engine's resolved depth reads 0 in every pixel, and so does each of the four samples; with one sample both are right. The picture is right too. The cause is not known. So a fake light is an engine light there, with one line in the log |
+| Unreal Mobile with MSAA | **Only read in the engine's source, never run.** A fake light is an engine light there too, except in Mobile Deferred, which by the source has no MSAA |
 | Unity with MSAA, URP and Built-in | **Run** (6000.3, D3D, 4×, a bar 6 to 14 pixels wide before a wall, lit bar and lit wall): see below |
 
 **MSAA in Unity without reading the depth per sample.** The depth texture has one depth a pixel, so one light a pixel left the steps of an edge in a picture that is smooth without the light. The last pass is now two. Four neighbours in the depth show where two surfaces meet; the first pass writes the light of the nearer one, the second that of the farther one, each with a depth halfway between, and the depth test, which looks at each sample, picks. The second discards every pixel that is not at an edge. Bar test: no pixel brighter or darker than both neighbours, and as many pixels between the two colours as without the light (526 of 486, 492 of 492; before 399 and 347). The cost on the card is not measured yet. Only where the camera has several samples; the test counts the passes.

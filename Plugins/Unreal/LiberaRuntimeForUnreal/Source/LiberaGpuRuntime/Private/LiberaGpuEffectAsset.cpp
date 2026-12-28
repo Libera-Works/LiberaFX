@@ -59,6 +59,13 @@ bool RenderStep(const lbgpu::Renderer& renderer, FLiberaGpuFlowStep& step)
         step.RenderScaleSlot = slots[4];
         step.RenderColorSlot = slots[5];
         break;
+    case lbgpu::RendererKind::Light:
+        // #150: position, color, brightness, radius: fake lights made on the GPU, or read back for engine lights.
+        step.bLight = true;
+        step.RenderRightSlot = slots[1];
+        step.RenderUpSlot = slots[2];
+        step.RenderZAxisSlot = slots[3];
+        break;
     case lbgpu::RendererKind::Metaball:
         step.bMetaball = true;
         step.RenderRightSlot = slots[1]; // radius
@@ -281,7 +288,6 @@ bool ULiberaGpuEffectAsset::ImportProgram(const liberafx::gpu_payload::Program& 
     }
     for (const auto& renderer : program.renderers)
     {
-        if (renderer.kind == lbgpu::RendererKind::Light) continue; // #150: left out, the component names it
         if (RenderStep(renderer, newFlow.AddDefaulted_GetRef())) continue;
         error = FString::Printf(TEXT("Unknown GPU renderer kind %u."), static_cast<uint32>(renderer.kind));
         return false;

@@ -210,7 +210,7 @@ TArray<FString> ULiberaGpuEffectRuntime::GetSpriteSteps() const
     auto steps = TArray<FString>{};
     if (State)
         for (const auto& step : State->Flow)
-            if (step.Kind == TEXT("RenderSprite") && !step.bModel && !step.bMetaball && !step.bDecal) steps.Add(step.Id);
+            if (step.Kind == TEXT("RenderSprite") && !step.bModel && !step.bMetaball && !step.MakesObjects()) steps.Add(step.Id);
     return steps;
 }
 
@@ -547,9 +547,8 @@ FLiberaRenderTargetGpuSource ULiberaGpuEffectRuntime::GetRenderTargetSpriteSourc
     return [state, flowId](FRDGBuilder& graph, const FSceneView& view, FLiberaRenderTargetGpuInstances& output,
         FLiberaGpuStages* stages) -> bool
     {
-        // Private selected verification draws through its own path; render targets use the shared particles.
         const auto* step = state->Flow.FindByPredicate([&](const auto& item)
-            { return item.Id == flowId && item.Kind == TEXT("RenderSprite") && !item.bModel && !item.bMetaball && !item.bDecal; });
+            { return item.Id == flowId && item.Kind == TEXT("RenderSprite") && !item.bModel && !item.bMetaball && !item.MakesObjects(); });
         const auto count = state->Capacity;
         if (!step || count <= 0) return false;
         const auto consumer = FLiberaGpuParticleConsumerLease::Acquire(state->ParticleResources);

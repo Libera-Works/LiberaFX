@@ -98,13 +98,6 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const liberafx::host::EffectP
             ++definition.MissingRenderers;
             continue;
         }
-        // #150 Unreal makes no lights for the Light Renderer yet: left out, counted and named the same way.
-        if (item.kind == draw::Kind::Light)
-        {
-            MissingRenderers.AddUnique(TEXT("Light Renderer"));
-            ++definition.MissingRenderers;
-            continue;
-        }
         if (item.kind == draw::Kind::Ribbon)
         {
             // #112/#132: under a Render Texture target the ribbon's primitive draws into the slot (its placement).
@@ -174,6 +167,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const liberafx::host::EffectP
             return false;
         const auto ok = item.kind == draw::Kind::Metaball ? ReadCpuMetaball(item, definition, particles)
             : item.kind == draw::Kind::Decal ? ReadCpuDecal(item, particles)
+            : item.kind == draw::Kind::Light ? ReadCpuLight(item, particles)
             : item.kind == draw::Kind::Model ? ReadCpuModel(item, definition, particles)
             : item.kind == draw::Kind::Sprite ? ReadCpuSprite(item, definition, particles)
             : Fail(FString::Printf(TEXT("Unknown renderer kind %u."), static_cast<uint32>(item.kind))); // #302: never another kind

@@ -23,4 +23,18 @@ public:
     /** The tier the game set (-1 = not provided). */
     UFUNCTION(BlueprintPure, Category = "Libera Runtime|Quality")
     static int32 GetLiberaQualityTier();
+
+    /** #150 the size of the picture in which each view adds up the fake lights: 0 automatic (about 540 lines), else 1, 0.5, 0.33 or
+        0.25 of the view's width and height. A negative value or one that is not finite changes nothing. The console command is
+        libera.FakeLightResolution. */
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Quality")
+    static void SetFakeLightResolution(double Resolution);
+
+    /** The value the game set (0 = automatic). */
+    UFUNCTION(BlueprintPure, Category = "Libera Runtime|Quality")
+    static double GetFakeLightResolution();
+
+    /** What the view of a local player uses now; 0 while it sees no fake light. */
+    UFUNCTION(BlueprintPure, Category = "Libera Runtime|Quality", meta = (WorldContext = "WorldContextObject"))
+    static double GetUsedFakeLightResolution(const UObject* WorldContextObject, int32 PlayerIndex = 0);
 };

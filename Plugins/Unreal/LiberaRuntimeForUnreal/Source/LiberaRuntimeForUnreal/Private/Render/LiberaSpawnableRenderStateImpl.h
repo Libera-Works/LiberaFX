@@ -79,6 +79,8 @@
 #include "Render/LiberaCameraProjection.h"
 #include "Render/LiberaDecalPool.h"
 #include "Transport/LiberaQualityContext.h"
+#include "LiberaLightCard.h"
+#include "liberafx/engine/Renderer/LbLights.h"
 #include "liberafx/engine/Renderer/LbMetaballMemory.h"
 #include "liberafx/engine/Renderer/LbMetaballMesher.h"
 #include "liberafx/engine/Procedural/LbParticleMaterial.h"
@@ -148,6 +150,7 @@ struct FBatch
     TUniquePtr<FLiberaNativeRibbonPrimitive> MetaballPrimitive;
     // #171 CPU Decal Renderer: one engine decal per particle (LiberaSpawnableRenderCpuDecals.cpp).
     TUniquePtr<FLiberaDecalPool> Decals;
+    FLiberaLightCard Light; // #150 CPU Light Renderer (LiberaSpawnableRenderCpuLights.cpp)
     // #151 fix 2b: a CPU sprite drawn through the GPU sprite chain writes this compute primitive (capacity instances;
     // the CPU path's Primitive is hidden meanwhile, and the other way round).
     TUniquePtr<FLiberaNativeInstancedMeshPrimitive> GpuSpritePrimitive;
@@ -409,6 +412,8 @@ struct FCpuParticleDraw
     // color); Material holds its Engine Material (the engine's default decal material when none).
     bool bDecal = false;
     int32 DecalSlots[6]{};
+    // #150 a CPU Light Renderer: Core makes the list of lights from this description.
+    TSharedPtr<const liberafx::draw::Draw> Light;
 };
 
 struct FRibbonDraw
@@ -490,6 +495,9 @@ struct FDefinition
         bool bMetaball = false;
         // #175 a GPU Decal Renderer: Sprite holds its Engine Material (none: the engine's default decal material).
         bool bDecal = false;
+        // #150 a GPU Light Renderer.
+        bool bLight = false;
+        liberafx::draw::LightSettings Light;
         // #181, #341: a GPU Ribbon Renderer with a material (Sprite holds it): GetTopologyDraws()[TopologyIndex] of the program
         // drawn as a surface, like a metaball's. bRibbonRepeat: its U mapping is one of the Tile ones.
         bool bRibbonSurface = false;
@@ -592,6 +600,7 @@ struct FInstance
     TSet<int32> GpuPerView; // #285: the entries whose variants are one per view (LiberaDrawViews)
     // #175 GPU Decal Renderers, by Definition->GpuModels entry: the decals placed from the read-back rows.
     TMap<int32, TUniquePtr<FLiberaDecalPool>> GpuDecals;
+    TMap<int32, TUniquePtr<FLiberaLightCard>> GpuLights; // #150 GPU Light Renderers, by the same index
     TMap<int32, int32> GpuDecalCounts; // how many of each pool show the newest rows
     TMap<FGuid, double> GpuBurstCounters;
     ~FInstance()
@@ -883,6 +892,14 @@ struct FLiberaSpawnableRenderState::FImpl
     bool SpawnCpuDecal(const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch);
     bool UpdateCpuDecal(FInstance& instance, const FCpuParticleDraw& system,
         LiberaCpuParticleRendering::FBatch& batch, int32 count);
+    // #150 CPU Light Renderer (LiberaSpawnableRenderCpuLights.cpp).
+    bool ReadCpuLight(const liberafx::draw::Draw& description, FCpuParticleDraw& draw);
+    bool SpawnCpuLight(const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch);
+    bool UpdateCpuLight(FInstance& instance, const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch);
+    // The same for GPU particles, by index of Definition->GpuModels.
+    bool SpawnGpuLights(FInstance& instance, int32 index, const FDefinition::FGpuModel& model);
+    bool UpdateGpuLights(FInstance& instance, int32 index, ULiberaGpuEffectRuntime& runtime, bool visible, const FMatrix& inverseView,
+        const FVector& origin, const FVector4d& projection, float time);
     // The decal material of a decal card (CPU or GPU): an instance of its Engine Material, or of the engine's default.
     UMaterialInstanceDynamic* MakeDecalMaterial(const FCpuParticleDraw& system);
     // One decal box (effect space, row-major 4x4: columns the axes times the size in metres, then the centre) as decal
@@ -891,6 +908,7 @@ struct FLiberaSpawnableRenderState::FImpl
     // #175 a GPU Decal Renderer: the newest read-back rows of the entry's step as decals, then this frame's request.
     void UpdateGpuDecals(FInstance& instance, int32 index, ULiberaGpuEffectRuntime& runtime, bool visible,
         const FMatrix& inverseView, const FVector& origin, const FVector4d& projection, float time);
+    TArray<float> ReadbackRows; // of the GPU decals or engine lights that are placed just now; kept for the next
 
     // #112 render targets (LiberaSpawnableRenderTargets.cpp): the renderer's Target slot (None = Framebuffer; a slot
     // the project does not define fails the load), the world's handle for a slot, and the per-frame submissions of CPU and

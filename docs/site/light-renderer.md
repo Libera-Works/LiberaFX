@@ -14,8 +14,6 @@ A **Light renderer** makes each particle a light. It is a renderer card, like Sp
 * **GPU Light Renderer** in a GPU particle: the same for many more particles. See [GPU particles](#gpu-particles) below.
 * **Direct Light Renderer** in a [Direct Draw](direct-draw.md): one light, for example the flash of an explosion.
 
-> **Today:** lights work in Godot and in Unity (URP and Built-in). Unreal Engine has none yet: there the card is left out, the rest of the effect plays, the log says so once, and the effect's statistics count it.
-
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
 
@@ -88,15 +86,25 @@ In Godot, call `LiberaFxQuality.set_fake_light_resolution(0.5)`. The value at th
 
 In Unity, set `LiberaFxQuality.FakeLightResolution = 0.5`. `LiberaFxQuality.UsedFakeLightResolution(camera)` tells what a camera uses now. Fake lights need no setting there: a camera that sees one gets the pass and its depth texture by itself. In the Built-in pipeline that camera also draws into a texture meanwhile (`forceIntoRenderTexture`).
 
+In Unreal Engine, call **Set Fake Light Resolution** of the Libera quality library (Blueprint or C++, `ULiberaQualityLibrary`). **Get Used Fake Light Resolution** tells what a player's view uses now. Fake lights need no project setting.
+
 ## Limits of the engine
 
 With Compatibility as the engine's renderer, Godot cannot draw fake lights, and Mobile cannot while MSAA is on. There a fake light becomes an engine light, the log says so once, and **Engine lights at once** counts.
 
 In Unity, a graphics card that cannot read a buffer in the vertex shader (some with OpenGL ES) cannot draw fake lights either. The same happens there.
 
+In Unreal Engine's Forward renderer, and in Mobile without Mobile Deferred, the same happens while MSAA is on. In Forward, a view of an orthographic camera then shows no light at all (see below).
+
+In Unreal Engine's Mobile renderer without Mobile Deferred, fake lights are drawn after the translucent objects. There a smoke or a glass in front of a lit wall is lit with it. The other renderers of Unreal Engine draw them before.
+
 Engine lights share the engine's own limits with the lights of your scene. In Godot, Mobile and Compatibility as the engine's renderer light one mesh with at most 8 of these lights, and Compatibility shows 32 in a frame unless the project setting is raised; Forward+ takes 512 in view. Split a large floor into pieces if lights are missing on it.
 
 In Unity's URP, set **Additional Lights** in the URP asset to Per Pixel. With the Forward rendering path one object takes at most 8 lights, and the asset's **Per Object Limit** can be lower; Forward+ has no limit for one object. In the Built-in pipeline, **Pixel Light Count** in the Quality settings says how many lights an object gets at full quality; the others are rougher. Built-in lights also get weaker with the distance in their own way: at half the radius they look as in the other engines, closer to the light a little darker, and farther out a little brighter.
+
+Unreal Engine's Mobile renderer without Mobile Deferred ignores engine lights until the project sets `r.Mobile.Forward.EnableParticleLights=1`; the log says so once. Deferred and Forward need no setting.
+
+Unreal Engine's Forward renderer draws no engine lights in the view of an orthographic camera (5.9). The engine's own point lights are missing there too. Use fake lights for such a view, without MSAA.
 
 Engine lights have no shadows and are not part of baked light or fog.
 

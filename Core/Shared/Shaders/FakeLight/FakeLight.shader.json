@@ -32,11 +32,11 @@
   "constants": [
     // xy the size of the picture in pixels, zw one divided by it.
     { "name": "Screen", "type": "float4" },
-    // x n (the sum is 1/n of the picture), yz the size of the sum, w unused.
+    // x n (the sum is 1/n of the picture), yz the size of the sum, w only in Unreal (below).
     { "name": "Small", "type": "float4" },
     // Camera space xy = (uv * xy + zw) * distance; an orthographic camera leaves the distance out.
     { "name": "Unproject", "type": "float4" },
-    // Distance from the depth d: x / (d + y); orthographic (z = 1): (d + y) * x.
+    // Distance from the depth d: x / (d + y); orthographic (z = 1): (d + y) * x. w only in Unreal (below).
     { "name": "DepthRead", "type": "float4" },
     // x 1 = SceneNormal holds the engine's normals (0..1, camera space with z towards the camera), 0 = from the depth;
     // y what the picture stores for 1.0 of light; z -1 = clip y points up while uv y points down, 1 = both down;
@@ -52,17 +52,25 @@
       "state": { "blend": "premultiplied", "cull": "front", "depthWrite": false, "depthTest": "always" } },
     { "name": "Resolve", "varyings": [ { "name": "uv", "type": "float2" } ],
       "state": { "blend": "premultiplied", "cull": "off", "depthWrite": false, "depthTest": "always" } },
-    { "name": "ResolveNear", "varyings": [ { "name": "uv", "type": "float2" } ], "backends": [ "unity" ],
+    { "name": "ResolveNear", "varyings": [ { "name": "uv", "type": "float2" } ], "backends": [ "unity", "unreal" ],
       "state": { "blend": "premultiplied", "cull": "off", "depthWrite": false, "depthTest": "greaterEqual", "depthCompare": true } },
-    { "name": "ResolveFar", "varyings": [ { "name": "uv", "type": "float2" } ], "backends": [ "unity" ],
+    { "name": "ResolveFar", "varyings": [ { "name": "uv", "type": "float2" } ], "backends": [ "unity", "unreal" ],
       "state": { "blend": "premultiplied", "cull": "off", "depthWrite": false, "depthTest": "less", "depthCompare": true } }
   ],
   "profiles": {
     "raster": {
       "inserts": { "manySamples": "snippets/one-sample.lsl" },
-      "backends": { "unity": { "inserts": { "manySamples": "snippets/many-samples.lsl" } } },
+      "backends": {
+        "unity": { "inserts": { "manySamples": "snippets/many-samples.lsl" } },
+        // A view is a part of the scene textures: Small.w and DepthRead.w are its first pixel in the depth.
+        "unreal": {
+          "inserts": { "manySamples": "snippets/many-samples.lsl" },
+          "loads": { "SceneDepth": "LiberaFakeLightSceneDepth.Load(int3(({0}) + int2(LiberaFakeLightSmall.w, LiberaFakeLightDepthRead.w), 0))" }
+        }
+      },
       "outputs": {
         "godot": { "path": "src/Gpu/Shaders/LiberaFakeLight.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "fakeLight" },
+        "unreal": { "path": "Shaders/Private/LiberaFakeLight.usf" },
         "unity": { "path": "Runtime/Resources/LiberaFakeLight.shader", "shaderName": "Hidden/LiberaFx/FakeLight" }
       }
     }

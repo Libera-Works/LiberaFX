@@ -19,6 +19,127 @@
       "bindings": []
     },
     {
+      "module": "fake-light-rows",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Shaders/Private/LiberaFakeLightRows.usf",
+      "bindings": [
+        {
+          "name": "Outputs",
+          "engineName": "LiberaFakeLightRowsOutputs",
+          "slot": -1
+        },
+        {
+          "name": "Lights",
+          "engineName": "LiberaFakeLightRowsLights",
+          "slot": -1
+        },
+        {
+          "name": "Counts",
+          "engineName": "LiberaFakeLightRowsCounts",
+          "slot": -1
+        },
+        {
+          "name": "ToCamera0",
+          "engineName": "LiberaFakeLightRowsToCamera0",
+          "slot": -1
+        },
+        {
+          "name": "ToCamera1",
+          "engineName": "LiberaFakeLightRowsToCamera1",
+          "slot": -1
+        },
+        {
+          "name": "ToCamera2",
+          "engineName": "LiberaFakeLightRowsToCamera2",
+          "slot": -1
+        },
+        {
+          "name": "Slots",
+          "engineName": "LiberaFakeLightRowsSlots",
+          "slot": -1
+        },
+        {
+          "name": "Rows",
+          "engineName": "LiberaFakeLightRowsRows",
+          "slot": -1
+        },
+        {
+          "name": "Scale",
+          "engineName": "LiberaFakeLightRowsScale",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "fake-light",
+      "moduleVersion": 1,
+      "profile": "raster",
+      "path": "Shaders/Private/LiberaFakeLight.usf",
+      "bindings": [
+        {
+          "name": "Lights",
+          "engineName": "LiberaFakeLightLights",
+          "slot": -1
+        },
+        {
+          "name": "SceneDepth",
+          "engineName": "LiberaFakeLightSceneDepth",
+          "slot": -1
+        },
+        {
+          "name": "SceneNormal",
+          "engineName": "LiberaFakeLightSceneNormal",
+          "slot": -1
+        },
+        {
+          "name": "Picture",
+          "engineName": "LiberaFakeLightPicture",
+          "slot": -1
+        },
+        {
+          "name": "SmallNormal",
+          "engineName": "LiberaFakeLightSmallNormal",
+          "slot": -1
+        },
+        {
+          "name": "Sum",
+          "engineName": "LiberaFakeLightSum",
+          "slot": -1
+        },
+        {
+          "name": "Point",
+          "engineName": "LiberaFakeLightPoint",
+          "slot": -1
+        },
+        {
+          "name": "Screen",
+          "engineName": "LiberaFakeLightScreen",
+          "slot": -1
+        },
+        {
+          "name": "Small",
+          "engineName": "LiberaFakeLightSmall",
+          "slot": -1
+        },
+        {
+          "name": "Unproject",
+          "engineName": "LiberaFakeLightUnproject",
+          "slot": -1
+        },
+        {
+          "name": "DepthRead",
+          "engineName": "LiberaFakeLightDepthRead",
+          "slot": -1
+        },
+        {
+          "name": "Options",
+          "engineName": "LiberaFakeLightOptions",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "fluid-2d-shading",
       "moduleVersion": 1,
       "profile": "material",

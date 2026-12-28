@@ -978,6 +978,7 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
         state->LodTokens = MakeShared<const TArray<uint32>, ESPMode::ThreadSafe>(LodTokens);
     }
     State = MoveTemp(state);
+    LightSources.Reset();
     ViewExtension.Reset();
     if (owner->GetWorld()->Scene)
     {
@@ -1079,6 +1080,7 @@ void ULiberaGpuEffectRuntime::Stop()
         });
     }
     State.Reset();
+    LightSources.Reset();
     PointSetInstalls.Reset();
     PointSetHandOffs.Reset();
     Births.reset();

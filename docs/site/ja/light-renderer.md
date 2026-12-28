@@ -14,8 +14,6 @@ title: Light
 * GPU パーティクルの **GPU Light Renderer**：もっとたくさんのパーティクルで、同じことをします。下の [GPU パーティクル](#gpu-particles)を参照してください。
 * [Direct Draw](direct-draw.md) の **Direct Light Renderer**：光を 1 つ置きます。爆発の閃光などに使います。
 
-> **今できること：** Godot と Unity（URP と Built-in）で光ります。Unreal Engine ではまだ作っていないので、このカードだけを描かずに飛ばします。エフェクトの残りは再生され、ログに 1 回だけ出て、エフェクトの統計で数えられます。
-
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
 
@@ -100,6 +98,8 @@ Godot では `LiberaFxQuality.set_fake_light_resolution(0.5)` を呼びます。
 
 Unity では `LiberaFxQuality.FakeLightResolution = 0.5` と書きます。カメラが今使っている大きさは `LiberaFxQuality.UsedFakeLightResolution(camera)` で分かります。偽ライトのために設定するものはありません。偽ライトが見えるカメラに、描画の処理と深度テクスチャが自動で付きます。Built-in では、その間カメラはテクスチャへ描きます（`forceIntoRenderTexture`）。
 
+Unreal Engine では、Libera の品質ライブラリー（ブループリントか C++、`ULiberaQualityLibrary`）の **Set Fake Light Resolution** を呼びます。プレイヤーの画面が今使っている大きさは **Get Used Fake Light Resolution** で分かります。偽ライトのためのプロジェクト設定はありません。
+
 <a id="limits-of-the-engine"></a>
 
 ## エンジンの上限
@@ -108,9 +108,17 @@ Godot でエンジンのレンダラーが Compatibility のときは、偽ラ�
 
 Unity でも、頂点シェーダーでバッファーを読めない環境（OpenGL ES の一部など）では偽ライトを描けず、同じようにエンジンのライトになります。
 
+Unreal Engine の Forward レンダラーと、Mobile Deferred を使わない Mobile レンダラーでも、MSAA がオンの間は同じです。Forward では、そのとき平行投影のカメラに光はまったく映りません（下を参照）。
+
+Unreal Engine の Mobile レンダラーで Mobile Deferred を使わないときは、偽ライトを半透明の物の後に描きます。そのため、照らされた壁の手前にある煙やガラスも、いっしょに明るくなります。Unreal Engine のほかのレンダラーでは、半透明の物より前に描きます。
+
 エンジンのライトは、シーンに置いたライトとエンジンの上限を分け合います。Godot では、エンジンのレンダラーが Mobile か Compatibility のとき、1 つのメッシュを照らせるのは最大 8 個です。Compatibility で 1 フレームに出せるのは、プロジェクト設定を上げなければ 32 個です。Forward+ は画面内に 512 個までです。大きな床で光が足りないときは、床を分けてください。
 
 Unity の URP では、URP アセットの **Additional Lights** を Per Pixel にしてください。Rendering Path が Forward のとき、1 つの物を照らせるのは最大 8 個で、アセットの **Per Object Limit** がそれより少ないこともあります。Forward+ にこの上限はありません。Built-in では、Quality 設定の **Pixel Light Count** が、1 つの物をきれいに照らせる数です。残りの光は粗くなります。また、Built-in のライトは距離による弱まり方が独自です。半径の中ほどではほかのエンジンと同じに見え、それより近くは少し暗く、遠くは少し明るくなります。
+
+Unreal Engine の Mobile レンダラーで Mobile Deferred を使わないときは、プロジェクトで `r.Mobile.Forward.EnableParticleLights=1` にするまで、エンジンのライトは光りません。ログに 1 回だけ出ます。Deferred と Forward に設定はいりません。
+
+Unreal Engine の Forward レンダラーでは、平行投影（Orthographic）のカメラにエンジンのライトは映りません（5.9）。エンジン自身のポイントライトも同じです。そのようなカメラでは、MSAA をオフにして Fake Light を使ってください。
 
 エンジンのライトは影を出さず、ベイクした光やフォグにも入りません。
 

@@ -179,6 +179,14 @@ struct FLiberaGpuFlowStep
     // (RenderUpSlot), zAxis, size (RenderScaleSlot) and color) are read back and placed as engine decals.
     UPROPERTY()
     bool bDecal = false;
+
+    // #150 a GPU Light Renderer step ("builtin:light"): its rows are position, color (RenderRightSlot), brightness (RenderUpSlot)
+    // and radius (RenderZAxisSlot).
+    UPROPERTY()
+    bool bLight = false;
+
+    // Its rows become objects of the scene: they are read back, and no instances are drawn.
+    bool MakesObjects() const { return bDecal || bLight; }
 };
 
 // W6-3: this program's particles are a World Field source with these tags. While a Collect Libera

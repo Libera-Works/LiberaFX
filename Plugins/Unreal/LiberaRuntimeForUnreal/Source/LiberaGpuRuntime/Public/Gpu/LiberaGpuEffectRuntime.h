@@ -9,6 +9,7 @@
 #include "liberafx/engine/Gpu/LbGpuPayload.h"
 #include "liberafx/engine/Gpu/LbGpuSpawnClock.h"
 #include "Render/LiberaRenderTargetPass.h"
+#include "Render/LiberaFakeLights.h"
 #include "LiberaGpuEffectRuntime.generated.h"
 
 class AActor;
@@ -315,14 +316,20 @@ public:
         float time);
     /// #175 GPU Decal Renderer steps (flow IDs): their Render Graph rows become engine decals (docs/site/decal-renderer.md).
     TArray<FString> GetDecalSteps() const;
+    /// #150 GPU Light Renderer steps (flow IDs).
+    TArray<FString> GetLightSteps() const;
+    /// #150: the rows of a light step, for LiberaFakeLights::FSet::ShowRows: evaluated once a frame by the first view that sees
+    /// the lights, and not at all without one. Null while the effect does not play. Game thread, after the frame's simulation.
+    LiberaFakeLights::FRowSourceRef LightSource(const FString& flowId);
     /// #175: runs a decal step's Render Graph for this camera (host world) and queues an asynchronous copy of its output
     /// rows (ring of 3: a busy ring skips the frame, never waits). Call once per frame on the game thread, after the
     /// frame's simulation.
     bool RequestDecalRows(const FString& flowId, const FMatrix& cameraInverseView, const FVector& cameraOrigin,
-        const FVector4d& cameraProjection, float time);
+        const FVector4d& cameraProjection, float time, uint64 ticket = 0);
     /// #175: the newest read-back rows of a decal step, once: capacity rows of `stride` floats in effect world (a dead
-    /// slot's row is zero), and the float offsets of position, xAxis, yAxis, zAxis, size and color.
-    bool ConsumeDecalRows(const FString& flowId, TArray<float>& rows, int32& stride, int32 slots[6]);
+    /// slot's row is zero), and the float offsets of position, xAxis, yAxis, zAxis, size and color. #150: of a light step
+    /// position, color, brightness and radius; outTicket is the ticket of the request.
+    bool ConsumeDecalRows(const FString& flowId, TArray<float>& rows, int32& stride, int32 slots[6], uint64* outTicket = nullptr);
     /// Tests: the decal readbacks queued so far.
     int32 GetDecalReadbacksQueued(const FString& flowId) const;
     bool SetProceduralMaterial(const FLiberaProceduralMaterialBinding& binding, const FString& flowId = FString());
@@ -461,6 +468,7 @@ private:
     TArray<TSharedPtr<FLiberaGpuPointSetPublish, ESPMode::ThreadSafe>> PointSetInstalls;
     // #175: each decal step's readback ring (LiberaGpuDecalRows.cpp), made by its first RequestDecalRows.
     TMap<FString, TSharedPtr<FLiberaGpuDecalReadback, ESPMode::ThreadSafe>> DecalReadbacks;
+    TMap<FString, LiberaFakeLights::FRowSourceRef> LightSources; // of State
     TArray<int32> PointSetHandOffs;
     FMatrix44f AuthoredDrawTransform = FMatrix44f::Identity;
     bool bHasDrawTransform = false;

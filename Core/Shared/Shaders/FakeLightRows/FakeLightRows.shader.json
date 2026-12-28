@@ -35,6 +35,7 @@
   "profiles": {
     "compute": {
       "outputs": {
+        "unreal": { "path": "Shaders/Private/LiberaFakeLightRows.usf" },
         "unity": { "path": "Runtime/Resources/LiberaFakeLightRows.compute" },
         "godot": { "path": "src/Gpu/Shaders/LiberaFakeLightRows.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "fakeLightRows" }
       }

@@ -97,7 +97,7 @@ handled, so it is not grey for that renderer either.
 | [Soft particles (Depth Fade)](procedural-resources.md#soft-particles) | ✓ | ✓ | ✓ | ✓ (9) | ✓ | ✓ | ✓ | ✓ |
 | [Decals](decal-renderer.md) | △ (10) | △ (10) | △ (10) | △ (11) | ✗\* (12) | △ (13) | △ (14) | △ (14) |
 | [Fluid texture in a decal's material](decal-renderer.md#material) | ✓ | ✓ | ✗\* (1) | ✓ | ✗\* (12) | ✗ (15) | ✗ (15) | ✗\* (15) |
-| [Lights](light-renderer.md) | ✗\* (16) | ✗\* (16) | ✗\* (16) | ✓ | △ (17) | ✓ | △ (18) | △ (19) |
+| [Lights](light-renderer.md) | ✓ | △ (16) | △ (17) | ✓ | △ (18) | ✓ | △ (16) | △ (19) |
 | [Scene Depth collision](fields.md#collide-with-the-scene-scene-depth) | ✓ | ✓ | ✗\* | ✓ | ✓ | ✓ | ✓ | ✗\* |
 | [Post Process](engine-integration.md#post-process) | ✓ | ✓ | ✓ | ✓ (20) | ✓ | ✓ | △ (21) | ✗\* |
 | [Render Target: sprites](render-targets.md) | ✓ | ✓ | ✗\* | ✓ (20) | ✓ | ✓ | ✓ | ✗ |
@@ -119,9 +119,9 @@ handled, so it is not grey for that renderer either.
 13. With a Max angle of 90 or more a decal shows on every surface in its box. An Engine Material gives its textures and its color, not its shader.
 14. Godot draws at most 8 decals on one mesh here: more need a floor of several meshes. With a Max angle of 90 or more a decal shows on every surface in its box. An Engine Material gives its textures and its color, not its shader.
 15. The decal draws without the fluid.
-16. Not made there yet.
-17. An Engine Light gets weaker with the distance a little differently there: darker close to it, brighter towards the end.
-18. While MSAA is on, a Fake Light is an engine light.
+16. While MSAA is on, a Fake Light is an engine light.
+17. Without Mobile Deferred a Fake Light is drawn after translucent things and lights them too. An Engine Light needs a project setting.
+18. An Engine Light gets weaker with the distance a little differently there: darker close to it, brighter towards the end.
 19. A Fake Light is an engine light there.
 20. The URP renderer needs the LIBERA FX Post Process feature.
 21. Light above 2 is cut.
