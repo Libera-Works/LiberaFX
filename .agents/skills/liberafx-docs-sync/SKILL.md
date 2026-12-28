@@ -26,8 +26,8 @@ Map what changed to everything that describes it, and update all of them:
 | A feature, behavior or UI flow | Its feature page in `docs/site/` **and** `docs/site/ja/`; screenshots if the visible UI changed; `glossary.md` for new terms |
 | A new feature with no page | A new page (EN + JA) and an entry in `docs/site/_data/navigation.json`; link it from the related pages |
 | Samples | `Editor/Assets/Samples/Samples.json` (the text EN + JA, its pages, the picture), then the picture and the page Samples with `Tools/Write-SampleSheets.py` and `Tools/Write-SampleGallery.py` (its header has the commands; `--check` fails without); the pages and tutorials that name the sample; the sample list in `libera_create_particle_sample`'s description |
-| An MCP tool (added, changed, removed) | The tool's `[Description]` text; `Skills/liberafx-operator/SKILL.md`; `docs/site/mcp-guide.md` (EN + JA) |
-| Concepts an AI operator needs (layers, names between graphs, placement, rendering rules) | `Skills/liberafx-operator/SKILL.md` |
+| An MCP tool (added, changed, removed) | The tool's `[Description]` text; the file of `Skills/liberafx-operator/references/` for that kind of work; `docs/site/mcp-guide.md` (EN + JA) |
+| Concepts an AI operator needs (layers, names between graphs, placement, rendering rules) | `Skills/liberafx-operator/`: `SKILL.md` only for what every task needs or what breaks an effect when it is missed, else the matching `references/` file. Each rule once. Sizes and the table: `Skills/README.md` (#600) |
 | Engine-side behavior or setup | `engine-integration.md`, `production-workflow.md`, the adapter's `USAGE.txt` |
 | Something removed or replaced | Remove or rewrite every mention; do not leave "old" instructions that no longer work. Sweep with `liberafx-change-completeness` (old → new list, grep, delete the old UI and code) |
 | Release | Release notes per `liberafx-documentation` |

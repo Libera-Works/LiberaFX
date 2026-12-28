@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Avalonia.Automation;
@@ -10,23 +9,17 @@ using LiberaFx.Services.Mcp;
 using LiberaFx.Services.Settings;
 using LiberaFx.Views.Controls;
 using LiberaFx.Views.Windows;
-using ModelContextProtocol.Server;
 
-internal static class OperatorSkillTests
+internal static partial class OperatorSkillTests
 {
     public static void Run()
     {
         var source = File.ReadAllBytes(OperatorSkillPackage.BundledSkillPath);
-        var text = System.Text.Encoding.UTF8.GetString(source);
-        var tools = typeof(LiberaFxMcpTools).Assembly.GetTypes()
-            .SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.Instance))
-            .Select(method => method.GetCustomAttribute<McpServerToolAttribute>()?.Name)
-            .Where(name => name is not null).ToHashSet(StringComparer.Ordinal);
-        foreach (Match match in Regex.Matches(text, @"`((?:libera_|gpu_)[a-z0-9_]+)`"))
-            Require(tools.Contains(match.Groups[1].Value), $"Bundled skill documents a missing MCP tool: {match.Value}");
+        VerifySkillFiles();
         VerifyBundledDocumentation();
         var root = Path.Combine(Path.GetTempPath(), "liberafx-skill-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
+        InstallFolders(Path.Combine(root, "folders"));
         var localization = LocalizationService.Shared;
         var originalLanguage = localization.SelectedLanguage;
         var window = new McpWindow();
@@ -43,10 +36,10 @@ internal static class OperatorSkillTests
             destination.Text = root;
             Install(window);
             var path = Path.Combine(root, OperatorSkillPackage.SkillName, "SKILL.md");
-            Require(File.ReadAllBytes(path).SequenceEqual(source), "MCP window did not install the bundled skill.");
+            Require(SameFiles(OperatorSkillPackage.BundledSkillDirectory, Path.GetDirectoryName(path)!), "MCP window did not install the whole bundled skill.");
             Install(window);
             Require(status.Text == localization.Get("OperatorSkill.Current", path) &&
-                Directory.GetFiles(Path.GetDirectoryName(path)!, "SKILL.md.backup-*").Length == 0,
+                Directory.GetDirectories(Path.GetDirectoryName(path)!, "backup-*").Length == 0,
                 "Identical installs should be idempotent and create no backups.");
             File.WriteAllText(path, "User-customized operator instructions.");
             var customized = File.ReadAllBytes(path);
@@ -56,8 +49,8 @@ internal static class OperatorSkillTests
                 "An update replaced customized instructions without explicit permission.");
             replace.IsChecked = true;
             Install(window);
-            var backup = Directory.GetFiles(Path.GetDirectoryName(path)!, "SKILL.md.backup-*").Single();
-            Require(File.ReadAllBytes(path).SequenceEqual(source) && File.ReadAllBytes(backup).SequenceEqual(customized) &&
+            var backup = Directory.GetDirectories(Path.GetDirectoryName(path)!, "backup-*").Single();
+            Require(File.ReadAllBytes(path).SequenceEqual(source) && File.ReadAllBytes(Path.Combine(backup, "SKILL.md.backup")).SequenceEqual(customized) &&
                 status.Text == localization.Get("OperatorSkill.Updated", path, backup),
                 "An explicit update must install the bundled version and preserve the previous instructions.");
             var sentinel = Path.Combine(root, "unrelated.txt");
@@ -107,7 +100,8 @@ internal static class OperatorSkillTests
         Require(pictures.Length > 100 && missing.Length == 0, $"The bundled guides miss {missing.Length} of {pictures.Length} pictures: {string.Join(", ", missing.Take(5))}");
         using var search = System.Text.Json.JsonDocument.Parse(DocumentationMcpTools.Search("Owner Matrix"));
         Require(search.RootElement.GetProperty("results").GetArrayLength() > 0, "libera_docs_search found no Owner Matrix section.");
-        foreach (var page in new[] { "../README", "..\\LiberaFx", "C:/Windows/win", "_layouts/bilingual" })
+        VerifySkillPages();
+        foreach (var page in new[] { "../README", "operator-skill/../../LiberaFx", "operator-skill/references/none", "..\\LiberaFx", "C:/Windows/win", "_layouts/bilingual" })
         {
             try
             {

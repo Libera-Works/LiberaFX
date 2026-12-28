@@ -7128,7 +7128,7 @@
         "Tests/ProjectFileMcpTests.cs",
         "Tests/PreviewAssetMcpTests.cs",
         "Tests/McpToolContractTests*.cs",
-        "Tests/OperatorSkillTests.cs",
+        "Tests/OperatorSkillTests*.cs",
         "Tests/UnrealPeerMcpTests.cs"
       ],
       "dependsOn": ["graph-editor", "project-files"],

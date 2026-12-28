@@ -21,7 +21,7 @@ The server binds to loopback only. Run the MCP client on the same computer as LI
 1. In LIBERA FX, choose **Window → MCP connection...**. The **MCP Connection** panel displays the active **Streamable HTTP endpoint** and the `X-LiberaFx-Token`.
 2. Select **Show token**, then use the adjacent **Copy** button. **Copy connection settings** copies the address and the token together, as the entry that most clients take (`mcpServers`): paste it into the client's own settings file on this computer. Treat the token like a password: do not paste it into a chat, source file, shared configuration, or log. A new editor launch creates a new token.
 3. If you need a different port, open **Edit → Settings... → Servers**, change **MCP port**, then select **Save server settings**. Changes take effect after restarting LIBERA FX. Re-open **Window → MCP connection...** and use the endpoint shown there.
-4. The same panel contains the **AI operator skill** card. **Bundled SKILL.md** shows the included skill (`Skills/liberafx-operator/SKILL.md` in the editor folder). Enter your AI client's skills directory (an absolute path; a `liberafx-operator` subfolder is added) and select **Install / update**. Turn on **Replace existing SKILL.md and keep a backup** to update an older copy. Reload the client's skills afterwards. The skill teaches an AI how an effect is organized (root cards, names between graphs, Owner Matrix placement, renderers and materials) and how to verify results; it does not replace MCP authentication.
+4. The same panel contains the **AI operator skill** card. **Bundled SKILL.md** shows the included skill (`Skills/liberafx-operator/SKILL.md` in the editor folder). Enter your AI client's skills directory (an absolute path; a `liberafx-operator` subfolder is added) and select **Install / update**. This installs the whole folder: `SKILL.md`, which the client reads for every task, and `references/` with one file for each kind of work (ribbons, fluids, materials and so on), which it reads only when it needs them. Turn on **Replace existing files and keep a backup** to update an older copy: the files that change go into a `backup-...` folder beside them, and your own files stay. Reload the client's skills afterwards. The skill teaches an AI how an effect is organized (root cards, names between graphs, Owner Matrix placement, renderers and materials) and how to verify results; it does not replace MCP authentication.
 
 Japanese UI labels are **ウィンドウ → MCP 接続...**, **トークンを表示**, **コピー**, **編集 → 設定... → サーバー**, **MCP ポート**, **サーバー設定を保存**, **同梱 SKILL.md**, **AI 操作用スキル**, and **導入 / 更新**.
 
@@ -33,11 +33,13 @@ The editor ships this documentation (English and Japanese) in its `Docs` folder,
 
 | Tool | What it does |
 | --- | --- |
-| `libera_docs_list` | Lists the bundled pages with their titles and section headings (`language`: `en` or `ja`). |
+| `libera_docs_list` | Lists the bundled pages with their titles and section headings (`language`: `en` or `ja`), and the files of the operator skill (`operatorSkill`). |
 | `libera_docs_search` | Finds sections that contain all the given words, with a short snippet. |
 | `libera_docs_read` | Returns one page as Markdown, or only one `section` of it. |
 
 Ask, for example, "What is a Point Set? Read the guide first." The operator skill tells the client to search and read the guide, check node definitions with `libera_graph_list_node_types`, and say when the guide and the editor disagree. Only pages bundled with the editor can be read; the tools never open other files.
+
+A client that has only the skill's `SKILL.md` reads the other files of the skill in the same way: `libera_docs_read` with the page `operator-skill/references/graph-editing`, for example. They are in English.
 
 ## What the tools can do
 

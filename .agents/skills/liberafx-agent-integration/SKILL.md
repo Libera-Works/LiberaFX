@@ -17,7 +17,7 @@ A worker knows only its prompt. Every brief states:
   - The Unreal test project's plugin is a junction to the main checkout's `Plugins/Unreal/LiberaRuntimeForUnreal`. A worker that must run UE copies its changed files into the main checkout, backs up the originals first, and restores them byte for byte afterwards. It must never re-point the junction.
   - The staged Unity project is shared too. A worker re-stages it from the main checkout when it finishes.
   - Only one worker at a time may build or run a given engine project. Serialize them.
-- **Repo rules.** Docs EN+JA, MCP descriptions, `Skills/liberafx-operator/SKILL.md`, `Tools/test-features.json` and the feature graph (`docs-sync` skill). Files over ~1000 lines get split. Commit on the worktree branch with the Co-Authored-By line. **Do not push or merge.**
+- **Repo rules.** Docs EN+JA, MCP descriptions, the operator skill (`Skills/liberafx-operator/`), `Tools/test-features.json` and the feature graph (`docs-sync` skill). Files over ~1000 lines get split. Commit on the worktree branch with the Co-Authored-By line. **Do not push or merge.**
 - **Report format.** The cause or design, the changed files, the tests run with pass/fail, what was *not* run, and the follow-ups.
 
 ## 2. Reading a report

@@ -55,7 +55,7 @@ Then, for each hit:
   instructions that no longer work; check headings, anchors and links that
   pointed at removed sections.
 - **Everything else that describes it**: node help, MCP `[Description]`,
-  `Skills/liberafx-operator/SKILL.md`, `.agents/skills/**`, engine `USAGE.txt`,
+  `Skills/liberafx-operator/**`, `.agents/skills/**`, engine `USAGE.txt`,
   `SDK/compatibility.json`, samples and their guides, design docs (mark a design
   note as superseded rather than leaving it to read as current).
 

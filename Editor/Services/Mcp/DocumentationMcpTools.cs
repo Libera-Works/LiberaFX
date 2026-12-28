@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Text;
 using System.Text.Json;
+using LiberaFx.Services.Extensions;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
 
@@ -8,7 +9,8 @@ namespace LiberaFx.Services.Mcp;
 
 // The user guides (docs/site, English and Japanese) ship beside the editor in Docs/, so an AI client can
 // explain a feature from the documentation that matches the installed editor. Read-only; pages are
-// chosen from the bundled list only, never by an arbitrary path.
+// chosen from the bundled list only, never by an arbitrary path. The files of the operator skill are pages too (#600): a client
+// that has only its SKILL.md reads the others here.
 [McpServerToolType]
 public sealed class DocumentationMcpTools
 {
@@ -16,21 +18,26 @@ public sealed class DocumentationMcpTools
     private const int MaxResults = 20;
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = false };
 
+    private const string SkillPrefix = "operator-skill/";
+
     internal static string Root => Path.Combine(AppContext.BaseDirectory, "Docs");
 
     [McpServerTool(Name = "libera_docs_list", ReadOnly = true, OpenWorld = false)]
-    [Description("List the bundled user guides of this editor version (docs that match the installed editor), with each page's title and section headings. Use it to find the page that explains a feature before answering 'what is this feature' questions, then read it with libera_docs_read.")]
+    [Description("List the bundled user guides of this editor version (docs that match the installed editor), with each page's title and section headings. Use it to find the page that explains a feature before answering 'what is this feature' questions, then read it with libera_docs_read. operatorSkill has the files of the operator skill, which say how to do each kind of work with these tools.")]
     public static string List(
         [Description("en or ja.")] string language = "en") =>
         JsonSerializer.Serialize(new
         {
             language = Language(language),
-            pages = Pages(language).Select(page =>
-            {
-                var text = File.ReadAllText(page.Path);
-                return new { page = page.Id, title = Title(text, page.Id), sections = Sections(text).Select(section => section.Heading).ToArray() };
-            }).ToArray()
+            pages = Pages(language).Select(Entry).ToArray(),
+            operatorSkill = SkillPages().Select(Entry).ToArray()
         }, JsonOptions);
+
+    private static object Entry((string Id, string Path) page)
+    {
+        var text = File.ReadAllText(page.Path);
+        return new { page = page.Id, title = Title(text, page.Id), sections = Sections(text).Select(section => section.Heading).ToArray() };
+    }
 
     [McpServerTool(Name = "libera_docs_search", ReadOnly = true, OpenWorld = false)]
     [Description("Search the bundled user guides for words (all words must appear in a section). Returns matching pages and section headings with a short snippet. Read the best match with libera_docs_read before summarizing a feature.")]
@@ -68,13 +75,15 @@ public sealed class DocumentationMcpTools
     }
 
     [McpServerTool(Name = "libera_docs_read", ReadOnly = true, OpenWorld = false)]
-    [Description("Read one bundled user guide page as Markdown, or one of its sections. Page names come from libera_docs_list or libera_docs_search. Summarize from what the page says and distinguish documented behavior from your own inference.")]
+    [Description("Read one bundled user guide page as Markdown, or one of its sections. Page names come from libera_docs_list or libera_docs_search. A file of the operator skill is a page too, in English: 'operator-skill/references/graph-editing'. Summarize from what the page says and distinguish documented behavior from your own inference.")]
     public static string Read(
         [Description("Page name from libera_docs_list, such as 'point-sets' or 'releases/2026.12.369'.")] string page,
         [Description("en or ja.")] string language = "en",
         [Description("Optional section heading (or part of it); empty reads the whole page.")] string section = "")
     {
-        var match = Pages(language).FirstOrDefault(item => string.Equals(item.Id, page.Trim(), StringComparison.OrdinalIgnoreCase));
+        var name = page.Trim();
+        if (name.EndsWith(".md", StringComparison.OrdinalIgnoreCase)) name = name[..^3]; // as a link names it
+        var match = Pages(language).Concat(SkillPages()).FirstOrDefault(item => string.Equals(item.Id, name, StringComparison.OrdinalIgnoreCase));
         if (match.Path is null)
         {
             throw new McpException($"No bundled page '{page}'. Call libera_docs_list for the page names.");
@@ -118,6 +127,14 @@ public sealed class DocumentationMcpTools
             .Where(page => language.Trim().ToLowerInvariant() == "ja" || !page.Id.StartsWith("ja/", StringComparison.Ordinal))
             .Where(page => !page.Id.Split('/').Any(part => part.StartsWith('_')));
         return files.OrderBy(page => page.Id, StringComparer.Ordinal).ToArray();
+    }
+
+    private static IEnumerable<(string Id, string Path)> SkillPages()
+    {
+        var root = OperatorSkillPackage.BundledSkillDirectory;
+        return Directory.Exists(root)
+            ? OperatorSkillPackage.Files(root).Select(name => (SkillPrefix + name[..^3], Path.Combine(root, name))).ToArray()
+            : [];
     }
 
     private static string Title(string text, string fallback)
