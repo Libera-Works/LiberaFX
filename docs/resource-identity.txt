@@ -88,6 +88,8 @@ capability (rendering for Unreal, unityPackagePreview for Unity). The host queri
 peer's Ready project identity and probes explicitly mapped resources
 and material parameters before sending the replacement. Unmapped legacy uses retain their
 old values; a failed explicit mapping reports a preview error rather than falling back.
+A parameter without a ParameterUse is not a failed mapping: it keeps its authored name, also when its
+material is mapped, in the preview and in the packages the editor and the converter export per engine.
 The host rechecks mappings on a new graph snapshot or a peer's resync. This applies to
 Unreal desktop render scenes, including editor-native lifecycle rendering. In the Unity
 connection window, enable "Render desktop preview in Unity" before connecting. The host
@@ -114,7 +116,7 @@ resolved render_config. Spawnable projects also carry the compiled .lfxp package
 .lfxrm. Its evidence field explicitly says caller-supplied-snapshot-not-live.
 Legacy resource paths are never used as mapped resources; every nonempty asset/material/
 texture path needs an explicit use except the supported builtin material. An unassigned
-texture is allowed; material parameters must also have explicit parameter uses. Graph Groups
+texture is allowed; in this export material parameters must also have explicit parameter uses. Graph Groups
 and Spawnable packages retain instance scope. No fallback to an unmapped .lfxp package occurs,
 and failed exports never publish partial files (staged via temporary file + atomic replace).
 Even without mapping options, the converter rejects portable identity metadata rather than

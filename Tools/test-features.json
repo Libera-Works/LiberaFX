@@ -7089,6 +7089,7 @@
         "Plugins/Unity/Editor/Importers/LiberaFxSpawnableImporter.cs",
         "Plugins/Unity/Editor/Icons/**",
         "Tests/EngineResourceTests.cs",
+        "Tests/PickedMaterialParameterTests.cs",
         "Tests/AssetPickEndToEndTests.cs",
         "Plugins/Godot/Tests/asset_pick_play_smoke.gd",
         "Tests/EngineCoordinateTests.cs",

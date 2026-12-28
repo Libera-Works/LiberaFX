@@ -86,12 +86,14 @@ public sealed class ResourceIdentityRenderContext : IRenderResourceBindingContex
     private readonly ResourceIdentityResolver resolver;
     private readonly bool requireMappings;
     private readonly IReadOnlyDictionary<Guid, IReadOnlyList<Guid>> instancePaths;
+    private readonly GraphSnapshot? authored;
 
     public ResourceIdentityRenderContext(ResourceIdentityResolver resolver, bool requireMappings = false,
         GraphSnapshot? graph = null)
     {
         this.resolver = resolver ?? throw new ArgumentNullException(nameof(resolver));
         this.requireMappings = requireMappings;
+        authored = graph;
         instancePaths = graph is null ? new Dictionary<Guid, IReadOnlyList<Guid>>() : CollectInstancePaths(graph);
     }
 
@@ -247,8 +249,8 @@ public sealed class ResourceIdentityRenderContext : IRenderResourceBindingContex
             ResourceIdentityScope.Equal(item.InstancePath, instancePath));
         if (use is null)
         {
-            if (materialUse is not null || requireMappings)
-                throw new InvalidDataException($"Material parameter '{pinId}' has no explicit parameter mapping.");
+            // A recorded material whose parameter is not registered keeps the authored name, as a material that is not recorded.
+            if (requireMappings) throw new InvalidDataException(UnregisteredParameter(nodeId, pinId, slot, materialUse));
             return null;
         }
         if (materialUse is null || materialUse.ResourceId != use.ResourceId)
@@ -288,6 +290,20 @@ public sealed class ResourceIdentityRenderContext : IRenderResourceBindingContex
                 System.Globalization.CultureInfo.InvariantCulture, out var localId) || localId < 0)
             throw new InvalidDataException("Invalid Unity asset GUID/local-file-ID binding.");
         return guid.ToString("D") + ":" + localId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    private string UnregisteredParameter(Guid nodeId, string pinId, int slot, ResourceUse? materialUse)
+    {
+        var node = authored is null ? null : ResourceIdentityExport.ScopedNodes(authored).Values.FirstOrDefault(item => item.Id == nodeId);
+        var definition = node is null ? null : GraphNodeDefinition.Find(node.Kind);
+        var parameter = definition is null ? null
+            : RenderNodeSchema.Read(definition, node!.Parameters).FirstOrDefault(item => item.Id == pinId)?.Name;
+        var material = materialUse is not null
+            ? resolver.Document.Resources.FirstOrDefault(item => item.Id == materialUse.ResourceId)?.Name
+            : definition is null ? null : RenderNodeSchema.ReadMaterials(definition, node!.Parameters).FirstOrDefault(item => item.Slot == slot)?.Path;
+        return $"Parameter '{parameter ?? pinId}' of material '{material ?? $"slot {slot}"}' on node '{node?.Name ?? nodeId.ToString("D")}' is not registered " +
+            $"for the {resolver.Project.Engine} project. This export needs every parameter: in the editor open Window > Content > Resource identity, " +
+            "select the node and the material slot, read the material schema, and register the parameter.";
     }
 
     private static IReadOnlyDictionary<Guid, IReadOnlyList<Guid>> CollectInstancePaths(GraphSnapshot graph)

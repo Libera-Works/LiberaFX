@@ -29,6 +29,7 @@ public static class EngineResourceTests
         EngineTexture();
         PackagesPerEngine();
         ParameterOfItsMaterial();
+        PickedMaterialParameterTests.Run();
         Console.WriteLine("Engine resource tests passed.");
     }
 

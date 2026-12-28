@@ -118,11 +118,13 @@ public static class EnginePackageExport
         var full = new ResourceIdentityResolver(document, project, probe);
         var uses = document.Uses.Where(use => full.ResolveResource(use.ResourceId,
             document.Resources.Single(resource => resource.Id == use.ResourceId).Kind).Status == ResourceResolutionStatus.Resolved).ToArray();
+        // A parameter goes with its material: when that has nothing recorded for the engine, neither has the parameter. Every other one
+        // stays, also one that does not resolve or names another material than its slot, so that the compiler reports it.
+        bool Of(ResourceUse item, ParameterUse use) => item.NodeId == use.NodeId && ResourceIdentityScope.Equal(item.InstancePath, use.InstancePath);
         var parameterUses = document.ParameterUses.Where(use =>
-            uses.Any(kept => kept.NodeId == use.NodeId && kept.ResourceId == use.ResourceId &&
-                ResourceIdentityScope.Equal(kept.InstancePath, use.InstancePath)) &&
-            full.ResolveParameter(use.ResourceId, use.ParameterId, document.Resources.Single(resource => resource.Id == use.ResourceId)
-                .Parameters!.Single(parameter => parameter.Id == use.ParameterId).Kind).Status == ResourceResolutionStatus.Resolved).ToArray();
+            uses.Any(item => Of(item, use) && item.Location.StartsWith("material:", StringComparison.Ordinal)) &&
+            (uses.Any(item => Of(item, use) && item.ResourceId == use.ResourceId) ||
+             !document.Uses.Any(item => Of(item, use) && item.ResourceId == use.ResourceId))).ToArray();
         var kept = document with { Uses = uses, ParameterUses = parameterUses };
         return new ResourceIdentityRenderContext(new ResourceIdentityResolver(kept, project, new StoredProbe(kept, project)), graph: graph);
     }
