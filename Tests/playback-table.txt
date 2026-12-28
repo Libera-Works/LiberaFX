@@ -8,8 +8,8 @@
 #   do <call> | <state> time=<frames> cpu=<particles> [refused] | <events since the line before>     "-" for time or cpu: not compared
 #   differs <engine> <line> <field>=<value> : <why>     line: the number of the do line in the case; field: state, time, cpu, call, events
 #   absent <engine> : <why>
-# Engines: core unreal unity godot. Unreal plays the table twice, without and with the shared simulation, which games use. A line for
-# unreal/shared holds for the second pass only; every line of the engine itself holds for both.
+# Engines: core unreal unity godot. Unreal plays the table twice: the effects advance in the frame of the game, and on a task while the
+# game goes on. Both do the same.
 #
 # Calls: start stop stop:<signal> finish restart pause resume signal prewarm break assign:<package> frame:<n>. "b." before a call or an
 # event is the second effect of the case, of the same package. Events inside the call stand before "/".

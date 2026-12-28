@@ -62,7 +62,6 @@ bool FLiberaGameTagTest::RunTest(const FString&)
         root->RegisterComponent();
         auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
         effect->bAutoPlay = false;
-        effect->bUseSharedSimulation = false; // ticked here one by one
         effect->Package = asset;
         effect->GameTags = MoveTemp(tags);
         actor->AddInstanceComponent(effect);
@@ -86,6 +85,7 @@ bool FLiberaGameTagTest::RunTest(const FString&)
                     const auto dilation = effect->GetOwner()->CustomTimeDilation;
                     effect->TickComponent(dilation / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
                 }
+            FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
         }
     };
     auto timeOf = [](ULiberaSpawnableComponent* effect)
@@ -150,7 +150,6 @@ bool FLiberaGameTagTest::RunTest(const FString&)
     auto* outerActor = world->SpawnActor<AActor>();
     auto* outer = NewObject<ULiberaEffectComponent>(outerActor);
     outer->bAutoPlay = false;
-    outer->bUseSharedSimulation = false;
     outer->Package = fountain;
     outer->GameTags = {TEXT("Battle.Boss")};
     outerActor->SetRootComponent(outer);
@@ -163,7 +162,11 @@ bool FLiberaGameTagTest::RunTest(const FString&)
     auto outerFrames = [&](int32 count)
     {
         const auto before = outer->GetEffectTime();
-        for (auto index = 0; index < count; ++index) outer->TickComponent(1.0f / 60, LEVELTICK_All, &outer->PrimaryComponentTick);
+        for (auto index = 0; index < count; ++index)
+        {
+            outer->TickComponent(1.0f / 60, LEVELTICK_All, &outer->PrimaryComponentTick);
+            FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
+        }
         return outer->GetEffectTime() - before;
     };
     TestTrue(TEXT("It runs at a time scale of 1"), FMath::IsNearlyEqual(outerFrames(6), 0.1, 1e-4));
@@ -182,7 +185,11 @@ bool FLiberaGameTagTest::RunTest(const FString&)
     auto* paused = spawn(fountain, {TEXT("Cutscene")});
     if (!paused) return false;
     const TArray<FString> cutscene{TEXT("Cutscene")};
-    for (auto index = 0; index < 5; ++index) paused->TickComponent(1.0f / 60, LEVELTICK_All, &paused->PrimaryComponentTick);
+    for (auto index = 0; index < 5; ++index)
+    {
+        paused->TickComponent(1.0f / 60, LEVELTICK_All, &paused->PrimaryComponentTick);
+        FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
+    }
     paused->SetPaused(true);
     auto draws = [&](bool off)
     {

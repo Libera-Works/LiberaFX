@@ -148,14 +148,14 @@ playbacks return when it is destroyed.
 ## Unreal
 
 The Libera Effect component exposes **Use Prepared Hosts**, **Prepared Host
-Capacity**, **Preparation Workers** and **Use Shared Simulation** under
+Capacity** and **Preparation Workers** under
 `Libera Runtime|Performance`. Call the Blueprint **Prewarm** action
 while the game loads; without it, playback memory is created when an effect plays.
 It does not prepare shaders.
 
 Game-world components gather simulation after publishing frame inputs. A shared
-world service joins UE task jobs at `OnWorldPostActorTick`, then publishes events
-and rendering. Editor/manual preview paths retain their immediate behavior.
+world service joins UE task jobs at `OnWorldPostActorTick`, then publishes rendering
+and after it the events of all effects. Editor/manual preview paths retain their immediate behavior.
 World cleanup drops cache ownership; live leases retain their backing pools.
 CPU Sprite material bindings remain explicit: provide
 `builtin:cpu-particle-alpha` or `builtin:cpu-particle-additive` with the blend,

@@ -57,8 +57,6 @@ struct FLiberaEditorConnectionState final : ILiberaEditorConnection
     // #145: this connection set the editor's tier preview; closing it gives the game its Effects Quality back.
     bool qualityOverridden = false;
     bool lodDistanceOverridden = false;
-    // #179: the target's Use Shared Simulation before the preview turned it on (restored when the preview closes).
-    bool originalSharedSimulation = true;
 
     explicit FLiberaEditorConnectionState(ULiberaEditorConnectionComponent& owner) : component(owner), target(owner.Target) {}
     ~FLiberaEditorConnectionState() override;
@@ -185,7 +183,6 @@ bool SyncPreviewInstances(FLiberaEditorConnectionState& state, ULiberaSpawnableA
         copy->SetupAttachment(actorRoot);
         copy->SetRelativeTransform(target->GetAttachParent() == root ? target->GetRelativeTransform() : FTransform::Identity);
         copy->bAutoPlay = false;
-        copy->bUseSharedSimulation = true;
         copy->RegisterComponent();
         copy->Stop();
         state.previewCopies.Add(copy);
@@ -391,8 +388,6 @@ void FLiberaEditorConnectionState::BeginEffect()
     showsEffect = true;
     component.OriginalPackage = effect->Package;
     LiberaSharedEffects::EnableSharedWorld(effect->GetWorld());
-    originalSharedSimulation = effect->bUseSharedSimulation;
-    effect->bUseSharedSimulation = true;
     component.AddTickPrerequisiteComponent(effect);
 }
 
@@ -405,7 +400,6 @@ void FLiberaEditorConnectionState::EndEffect(bool restorePackage)
     if (auto* effect = target.Get())
     {
         component.RemoveTickPrerequisiteComponent(effect);
-        effect->bUseSharedSimulation = originalSharedSimulation;
         if (restorePackage && component.PreviewPackage && effect->Package == component.PreviewPackage)
         {
             effect->Stop();

@@ -1088,8 +1088,8 @@ first use or the first effect with a global port.
 
 Reasons, with the words of the State Signal and the same numbers everywhere: **Ended 0**, **Stopped 1**, **Failed 2**.
 
-1. **Once per Play, as its last event.** Play opens it. Running out, Stop, an error, Restart (which stops first) or another package
-   closes it. An endless effect never sends it by itself.
+1. **Once per Play, as its last event.** Play opens it. Running out, Stop, an error or Restart (which stops first) closes it. Another
+   package does not: what plays goes on, and Restart takes the new one. An endless effect never sends it by itself.
 2. **Told at the end of the effects' frame**, after all Signals and after the State Signal's Gone; never inside a call of the game
    or an advance. So the object, its neighbours or its level may be destroyed in the handler. The state is that of the closed play,
    and its last values can be read when it ended by itself. Three cases (decided 2026-12-28; the engines follow with the playback object,
@@ -1108,9 +1108,9 @@ Reasons, with the words of the State Signal and the same numbers everywhere: **E
    reason. What Hide has hidden, the next Play shows. Unreal's Destroy takes the component, and the actor when it is a
    `ALiberaEffectActor`; for any other actor the engine has its own switch, "Auto Destroy When Finished", which asks the component.
 7. While the scene tree is paused in Godot, the effects have no frame: the event waits for it.
-8. **A start that fails says so twice:** the call returns the error at once, in every engine, and the events come. Today `OnError` and
-   `Error` come inside the call and Godot's `failed` with the frame, just before `finished`. The target for all is Godot's way; it comes
-   with the playback object ([shared-plugin-code.md](shared-plugin-code.md) §2.4). An effect that waits for a library has not failed: the
+8. **A start that fails says so twice:** the call returns the error at once, in every engine, and the event comes with the
+   frame, just before `finished`. A call that is refused while nothing starts, such as a Signal to an effect that is over, only returns the
+   error. An effect that waits for a library has not failed: the
    call returns Ok.
 
 Tests, the same rows in each engine: `Libera.Runtime.FinishedEvent`, `finished_event_smoke`, `LiberaGameApiVerification`.

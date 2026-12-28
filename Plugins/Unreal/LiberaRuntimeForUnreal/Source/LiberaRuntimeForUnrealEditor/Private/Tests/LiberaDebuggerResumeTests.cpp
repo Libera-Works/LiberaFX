@@ -55,7 +55,6 @@ bool FLiberaPackageDebuggerResumeTest::RunTest(const FString&)
     if (!TestEqual(TEXT("Load package asset"), asset->SetPackageBytes(bytes), ok)) return false;
     auto* component = NewObject<ULiberaSpawnableComponent>(actor);
     component->bAutoPlay = false;
-    component->bUseSharedSimulation = false;
     component->Package = asset;
     actor->AddInstanceComponent(component);
     component->RegisterComponent();
@@ -77,6 +76,8 @@ bool FLiberaPackageDebuggerResumeTest::RunTest(const FString&)
         tick();
         return controller.Until([&] { if (component->HasPendingDebugWork()) tick(); return !component->HasPendingDebugWork(); });
     };
+
+    tick(); // it has played with its world before the debugger comes (before the first frame: --playback-table)
 
     controller.Restart();
     if (!TestEqual(TEXT("Attach"), component->AttachExecutionDebugger(component->GetDebuggerGeneration(), FGuid{}, 0, controller.Invitation), ok) ||

@@ -83,12 +83,10 @@ static void StartStep(FGameScene& scene, ULiberaSpawnableAsset* asset)
 // the next frame, which delivers the Signal and ends it. Ended by the game before that frame, it is Ending until then.
 static void OverAtOnce(FGameScene& scene, ULiberaSpawnableAsset* asset)
 {
-    for (auto way = 0; way < 4; ++way)
+    for (const auto finish : {false, true})
     {
-        const auto shared = (way & 1) != 0, finish = (way & 2) != 0;
         scene.Place(asset);
         auto* effect = scene.Effect;
-        effect->bUseSharedSimulation = shared;
         const auto state = finish ? ELiberaEffectState::Ending : ELiberaEffectState::Playing;
         auto& heard = scene.Listener->Heard;
         auto inside = ELiberaEffectState::Idle;
@@ -116,7 +114,6 @@ static void PausesInFlight(FGameScene& scene, ULiberaSpawnableAsset* asset)
 {
     scene.Place(asset);
     auto* effect = scene.Effect;
-    effect->bUseSharedSimulation = true;
     const auto start = [&](double seconds)
     {
         scene.World->bInTick = true;
@@ -387,14 +384,17 @@ static void Fails(FGameScene& scene, ULiberaSpawnableAsset* asset)
     scene.Check(effect->GetGameIoPorts().IsEmpty(), TEXT("No Signals and Properties without a package"));
     effect->Package = NewObject<ULiberaSpawnableAsset>();
     scene.Check(effect->Play() != kLbOk && effect->GetState() == ELiberaEffectState::Failed && !effect->LastError.IsEmpty(), TEXT("An empty package: Failed"));
+    scene.Step(); // what the refused starts tell
     auto seen = ELiberaEffectState::Idle;
     scene.Listener->OnAnyError = [&]
     {
         seen = effect->GetState();
         effect->Stop();
     };
-    scene.Check(effect->Play() != kLbOk && seen == ELiberaEffectState::Failed && effect->GetState() == ELiberaEffectState::Idle,
-        TEXT("An Error handler reads Failed, and its Stop holds"));
+    scene.Check(effect->Play() != kLbOk && seen == ELiberaEffectState::Idle && effect->GetState() == ELiberaEffectState::Failed,
+        TEXT("The call says it at once, and no handler runs inside it"));
+    scene.Step();
+    scene.Check(seen == ELiberaEffectState::Failed && effect->GetState() == ELiberaEffectState::Idle, TEXT("An Error handler reads Failed, and its Stop holds"));
     scene.Listener->OnAnyError = nullptr;
     effect->Package = asset;
     scene.Check(scene.Play() && effect->GetState() == ELiberaEffectState::Playing && effect->LastError.IsEmpty(), TEXT("Another package plays"));
@@ -439,7 +439,7 @@ static void AnotherEffectWhileWaiting(FGameScene& scene, const FString& director
     if (!scene.Check(waiting->SetPackageBytes(bytes) == kLbOk, TEXT("Accept the effect that waits"))) return;
     scene.Place(nullptr);
     auto* component = NewObject<ULiberaSpawnableComponent>(scene.Actor);
-    component->bAutoPlay = component->bUseSharedSimulation = false;
+    component->bAutoPlay = false;
     component->Package = waiting;
     component->RegisterComponent();
     (void)component->Play();

@@ -73,9 +73,8 @@ void ULiberaEffectComponent::BeginPlay()
 void ULiberaEffectComponent::EndPlay(const EEndPlayReason::Type endPlayReason)
 {
     bPlayOpen = false; // #290: nobody is told
-    if (PackagePlayback) PackagePlayback->EndForOwner(); // #352: no Stop of the game
+    ReleasePackagePlayback(); // first: no Stop of the game (#352)
     Stop();
-    ReleasePackagePlayback();
     ReleaseGpuPlayback();
     Super::EndPlay(endPlayReason);
 }
@@ -148,8 +147,8 @@ auto ULiberaEffectComponent::Play() -> ELiberaRuntimeResult
     LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
     if (bStopping) return LastResult = ELiberaRuntimeResult::Busy;
     if (!IsRegistered()) return LastResult = ELiberaRuntimeResult::NotReady;
-    // C++ may have assigned another effect without SetPackage: that one starts.
-    const auto same = Package ? !GpuEffect && PackagePlayback && PackagePlayback->Package == Package
+    // A package that was assigned since waits for Restart. Between a package and a standalone GPU effect, the other one starts.
+    const auto same = Package ? !GpuEffect && PackagePlayback && PackagePlayback->Package
                               : GpuEffect && GpuPlayback && GpuPlayback->Effect == GpuEffect;
     if (same && (IsPlaying() || GetState() == ELiberaEffectState::Loading)) return SetPaused(false);
     return Start();
@@ -170,14 +169,29 @@ auto ULiberaEffectComponent::StartChosen() -> ELiberaRuntimeResult
     {
         ReleaseGpuPlayback();
         LastError = TEXT("Assign either an LFXP package or a standalone GPU effect, not both.");
-        bStartFailed = true;
-        return LastResult = ELiberaRuntimeResult::InvalidArgument;
+        return RefuseStart(ELiberaRuntimeResult::InvalidArgument);
     }
     if (Package) return StartPackage();
     if (GpuEffect) return StartGpuEffect();
     LastError = TEXT("Assign a compiled .lfxp package before playback.");
+    return RefuseStart(ELiberaRuntimeResult::NotReady);
+}
+
+auto ULiberaEffectComponent::RefuseStart(ELiberaRuntimeResult result) -> ELiberaRuntimeResult
+{
+    const auto message = LastError;
     bStartFailed = true;
-    return LastResult = ELiberaRuntimeResult::NotReady;
+    if (auto* playback = EnsurePackagePlayback())
+    {
+        if (playback->PlayWithoutPackage() == ELiberaRuntimeResult::Ok)
+        {
+            playback->LastError = message;
+            (void)playback->Fail(result);
+        }
+    }
+    else bPlayOpen = false;
+    LastError = message;
+    return LastResult = result;
 }
 
 auto ULiberaEffectComponent::StartGpuEffect() -> ELiberaRuntimeResult
@@ -185,29 +199,21 @@ auto ULiberaEffectComponent::StartGpuEffect() -> ELiberaRuntimeResult
     if (PackagePlayback && PackagePlayback->Package)
     {
         ReleaseGpuPlayback();
-        const auto requestedGpu = GpuEffect;
-        const auto playback = PackagePlayback;
-        const auto result = playback->Stop();
-        if (PackagePlayback != playback || GpuEffect != requestedGpu || Package || !IsValid(playback)) return LastResult;
-        if (result != ELiberaRuntimeResult::Ok) return LastResult = result;
+        PackagePlayback->Stop();
         PackagePlayback->Package = nullptr;
     }
     const auto result = EnsureGpuPlayback();
-    if (result != ELiberaRuntimeResult::Ok)
-    {
-        bStartFailed = true;
-        return LastResult = result;
-    }
+    if (result != ELiberaRuntimeResult::Ok) return RefuseStart(result);
     GpuPlayback->Stop();
     bGpuPaused = false;
     bGpuStarted = GpuPlayback->Play();
     if (!bGpuStarted)
     {
         LastError = GpuPlayback->LastError;
-        bStartFailed = true;
         SetComponentTickEnabled(false);
-        return LastResult = ELiberaRuntimeResult::UnsupportedBinary;
+        return RefuseStart(ELiberaRuntimeResult::UnsupportedBinary);
     }
+    if (auto* playback = EnsurePackagePlayback()) (void)playback->PlayWithoutPackage(); // its end is told like any other
     LastError.Reset();
     Activate();
     SetComponentTickEnabled(true);
@@ -250,7 +256,6 @@ auto ULiberaEffectComponent::Stop(FLiberaNameRef SignalName) -> ELiberaRuntimeRe
     if (GpuPlayback) GpuPlayback->Stop();
     bGpuStarted = bGpuPaused = false;
     SetComponentTickEnabled(false);
-    ClosePlay(ELiberaFinishReason::Stopped);
     return LastResult = ELiberaRuntimeResult::Ok;
 }
 
@@ -279,8 +284,12 @@ void ULiberaEffectComponent::TickComponent(float deltaTime, ELevelTick tickType,
             bGpuStarted = false; // it stops by itself only when it cannot go on
             bStartFailed = true;
             LastError = GpuPlayback->LastError;
+            if (PackagePlayback)
+            {
+                PackagePlayback->LastError = LastError;
+                (void)PackagePlayback->Fail(ELiberaRuntimeResult::UnsupportedBinary);
+            }
             SetComponentTickEnabled(false);
-            ClosePlay(ELiberaFinishReason::Failed);
         }
     }
 }

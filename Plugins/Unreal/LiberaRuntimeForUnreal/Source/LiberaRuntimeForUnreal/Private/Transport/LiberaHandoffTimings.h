@@ -9,14 +9,14 @@ namespace LiberaHandoffTimings
 {
 enum class EStage : uint8
 {
-    Events,       // DrainEvents: the host's events and Game I/O events, and their delegates
+    Events,       // the instances that began and ended, to what draws them
     Statistics,   // ReportStatistics (#128)
     Stage,        // StageUpdate: every renderer's render data (includes the sprite stages below)
     SpriteRead,   // CPU sprites: reading the live particles from the host
     SpritePack,   // CPU sprites: packing them for the GPU sprite chain, bounds
     SpriteSubmit, // CPU sprites: the primitive (create, bounds, visibility) and the render-thread write
     Issue,        // IssueGpuFrame
-    Broadcast,    // OnSharedFrameCompleted
+    Broadcast,    // Follow: the properties that mirror the play
     Prepare,      // #256: the parallel phase before the components complete
     Count
 };

@@ -10,6 +10,7 @@
 #include "LiberaGlobalGameIo.h"
 #include "LiberaSpawnableComponent.h"
 #include "Tasks/Task.h"
+#include "Transport/LiberaStage.h"
 #include "Components/PrimitiveComponent.h"
 #include "Engine/OverlapResult.h"
 #include "CollisionQueryParams.h"
@@ -25,6 +26,7 @@
 #include "Engine/Level.h"
 #include <atomic>
 #include <array>
+#include <utility>
 
 namespace LiberaSharedEffects
 {
@@ -36,8 +38,8 @@ static TAutoConsoleVariable<int32> CVarLiberaPrepareRender(TEXT("libera.Threads.
 // #256 async advance: in a game world's tick the effect world advances on a task while the game goes on, and the game
 // thread waits for it only where the frame is handed to the renderer (or where the game touches an effect).
 static TAutoConsoleVariable<int32> CVarLiberaAsyncAdvance(TEXT("libera.Threads.AsyncAdvance"), 1,
-    TEXT("#256: 1 (default) advances a game world's shared effects on a task: started once every effect has queued its ")
-    TEXT("frame (at the start of TG_PostUpdateWork, or after the actors' tick when one queues later) and waited for before the ")
+    TEXT("#256: 1 (default) advances a game world's shared effects on a task: started once every effect has asked for its ")
+    TEXT("frame (at the start of TG_PostUpdateWork, or after the actors' tick when one asks later) and waited for before the ")
     TEXT("frame goes to the renderer, in the same frame. 0 advances on the game thread after the actors' tick."));
 // Advances in flight (all worlds): JoinAdvance costs one atomic load while none is.
 static std::atomic<int32> GInFlight{0};
@@ -52,24 +54,23 @@ struct FKickTick : FTickFunction
     virtual void ExecuteTick(float, ELevelTick, ENamedThreads::Type, const FGraphEventRef&) override;
     virtual FString DiagnosticMessage() override { return TEXT("LiberaSharedEffects::FKickTick"); }
 };
-struct FPending
-{
-    TWeakObjectPtr<ULiberaSpawnableComponent> Component;
-    liberafx::SpawnableHost *Host = nullptr;
-    uint64 Generation = 0;
-    double Time = 0, Delta = 0;
-};
 struct FState
 {
     liberafx::host::PreparedPlaybackCache Prepared;
     std::unique_ptr<liberafx::EffectWorld> Executor;
-    TArray<FPending> Pending, Ready;
+    TSharedPtr<FLiberaStage> Stage; // the game's; or its own, when there is no game
+    bool bAlone = false; // the world of a single component that nobody else shares: no camera and no scene depth
+    // The frame that is open, and who asked for the next one.
+    liberafx::StageItem *Items = nullptr;
+    std::size_t Count = 0;
+    double AddedDelta = -1; // the largest; negative: nobody
+    bool bFramed = false; // since the end of the last tick of the world
+    bool bSteppedByCaller = false; // AdvanceNow, since the last Tick
+    bool bCompleting = false;
     // #256 / #394: the draws of every component and instance whose render data the game's threads prepare after the
     // advance. Kept, so no frame allocates them.
     FLiberaPrepareDraws Prepares;
     liberafx::CpuSpritePreparer Preparer;
-    std::array<liberafx::EffectFrame, 1024> Frames{};
-    std::array<std::size_t, 1024> Indices{};
     // World Field glue: the effects' host coordinates (taken from the hosts that advance).
     liberafx::CoordinateBasis Basis = liberafx::CoordinateBasis::unreal();
     bool bMixedBasisWarned = false; // #162: one world = one basis
@@ -85,29 +86,36 @@ struct FState
     int64 Advances = 0;
     uint64 BudgetSerial = MAX_uint64; // #233: the profile serial the budget was last read at
     LiberaSharedEffects::FFrameTimings Timings; // #251
-    // #256 async advance: the task, the frames it advances (Ready, Frames, Indices stay untouched until it is done).
+    // #256 async advance: the task. Until it is done, every call of the stage is refused, so whoever makes one waits (JoinAdvance).
     UE::Tasks::TTask<liberafx::Result> Task;
     bool bInFlight = false;
-    std::size_t InFlightCount = 0;
     double GatherStart = 0, AdvanceStart = 0, WaitSeconds = 0;
     std::atomic<double> AdvanceEnd{0};
-    uint64 LateFrame = 0; // GFrameCounter of the last frame in which an effect queued too late for the early start
+    uint64 LateFrame = 0; // GFrameCounter of the last frame in which an effect asked too late for the early start
     bool bQueuedLate = false; // since the last Tick
     TUniquePtr<FKickTick> Kick;
-    TWeakObjectPtr<ULiberaGlobals> Globals; // #290: what the effects sent goes to it after each advance
     std::shared_ptr<liberafx::GlobalGameIo> GlobalStore;
-    bool bAdvanced = false; // since the end of the last frame
     TMap<FString, int64> DanglingSince;
     TSet<FString> DanglingWarned;
-    FState()
+    ~FState() { Forget(); }
+    void Forget()
     {
-        Pending.Reserve(1024);
-        Ready.Reserve(1024);
+        if (Stage && Executor) (void)Stage->Native()->forgetWorld(*Executor);
+        Items = nullptr;
+        Count = 0;
+        AddedDelta = -1;
+    }
+    bool HasExecutor()
+    {
+        if (Executor) return true;
         auto options = liberafx::EffectWorldOptions{};
-        options.maximumEffects = static_cast<std::size_t>(LiberaRuntimeProfileLimit(
+        options.maximumEffects = bAlone ? 1 : static_cast<std::size_t>(LiberaRuntimeProfileLimit(
             static_cast<int32>(liberafx::profile::Limit::MaxEffects), options.maximumEffects)); // #109
         options.threads = FLiberaTaskScheduler::GetGameThreads(); // #251
-        if (liberafx::EffectWorld::create(options, Executor) == liberafx::Result::Ok) ApplyLiberaRuntimeProfileBudget(*Executor); // #233
+        if (liberafx::EffectWorld::create(options, Executor) != liberafx::Result::Ok) return false;
+        ApplyLiberaRuntimeProfileBudget(*Executor); // #233
+        if (GlobalStore) (void)Executor->setGlobalGameIo(GlobalStore);
+        return true;
     }
 };
 void UpdateSceneDepth(UWorld *world, FState &state, std::size_t count);
@@ -146,7 +154,7 @@ class FWorlds
         {
             FinishWorld(world);
         });
-        TickEndHandle = FWorldDelegates::OnWorldTickEnd.AddRaw(this, &FWorlds::DeliverRest);
+        TickEndHandle = FWorldDelegates::OnWorldTickEnd.AddRaw(this, &FWorlds::FrameOfRest);
     }
     ~FWorlds()
     {
@@ -156,41 +164,56 @@ class FWorlds
         FWorldDelegates::OnWorldTickStart.Remove(TickStartHandle);
         FWorldDelegates::OnWorldTickEnd.Remove(TickEndHandle);
     }
-    // #352: what Tick did not hand over, because this level has no effect with a global (what the level before it sent), or
-    // because the game is paused: the engine calls Tick only while actors tick.
-    void DeliverRest(UWorld *world, ELevelTick, float)
+    // The frame that Tick did not make, because this level had no effect yet (the end of the level before it is still to tell), or
+    // because the game is paused: the engine calls Tick only while actors tick. No time passes.
+    void FrameOfRest(UWorld *world, ELevelTick, float)
     {
         if (!world || !world->IsGameWorld()) return;
-        if (const auto *state = Find(world); state && state->bInFlight) return; // it delivers when it is done
-        if (auto *globals = ULiberaGlobals::Get(world)) globals->EndFrame();
+        if (const auto *globals = ULiberaGlobals::Get(world); !Find(world) && !(globals && globals->HasStage())) return;
+        (void)Get(world);
+        const auto lifetime = Share(world);
+        if (!lifetime->bFramed) Advance(world, lifetime, 0);
+        lifetime->bFramed = false;
     }
     void FinishWorld(UWorld *world)
     {
         if (GInFlight.load(std::memory_order_relaxed) == 0) return;
-        auto lifetime = States.FindRef(world);
-        if (lifetime) Finish(world, *lifetime);
+        if (const auto lifetime = States.FindRef(world)) Finish(world, lifetime);
     }
+    // The advances in flight that the effects of this world take part in: a game has one stage for all its worlds.
     void JoinWorld(UWorld *world)
     {
         if (GInFlight.load(std::memory_order_relaxed) == 0) return;
-        if (!world) // a component that lost its world (garbage collection): every world's advance
-        {
-            for (auto &entry : States)
-                if (entry.Value) Wait(*entry.Value);
-            return;
-        }
-        if (auto *state = Find(world)) Wait(*state);
+        const auto *state = world ? Find(world) : nullptr; // no world: a component that lost it (garbage collection)
+        for (auto &entry : States)
+            if (entry.Value && entry.Value->bInFlight && (!state || entry.Value->Stage == state->Stage)) Wait(*entry.Value);
+    }
+    bool IsAdvancing(UWorld *world)
+    {
+        const auto *state = world ? Find(world) : nullptr;
+        for (auto &entry : States)
+            if (entry.Value && entry.Value->bInFlight && !entry.Value->Task.IsCompleted() && (!state || entry.Value->Stage == state->Stage)) return true;
+        return false;
+    }
+    // One frame of a stage ends before the next one begins, also when that is of another world of the same game.
+    void FinishStage(const TSharedPtr<FLiberaStage> &stage)
+    {
+        if (GInFlight.load(std::memory_order_relaxed) == 0) return;
+        auto found = TArray<TPair<TWeakObjectPtr<UWorld>, TSharedPtr<FState>>, TInlineAllocator<2>>{};
+        for (auto &entry : States)
+            if (entry.Value && entry.Value->bInFlight && entry.Value->Stage == stage) found.Emplace(entry.Key, entry.Value);
+        for (auto &item : found) Finish(item.Key.Get(), item.Value);
     }
     static bool AsyncWorld(UWorld *world)
     {
         return world && world->bInTick && world->IsGameWorld() && CVarLiberaAsyncAdvance.GetValueOnGameThread() != 0;
     }
-    // #256: the start of TG_PostUpdateWork: starts the advance early unless an effect of this world queued later than that lately.
+    // #256: the start of TG_PostUpdateWork: starts the advance early unless an effect of this world asked later than that lately.
     void KickEarly(UWorld *world)
     {
         auto lifetime = States.FindRef(world);
         if (!lifetime || !AsyncWorld(world) || GFrameCounter - lifetime->LateFrame <= 2) return;
-        Start(world, lifetime);
+        if (!lifetime->bInFlight && lifetime->AddedDelta >= 0) Start(world, lifetime, world->IsPaused() ? 0 : world->GetDeltaSeconds());
     }
     TSharedPtr<FState> Share(UWorld *world)
     {
@@ -207,59 +230,51 @@ class FWorlds
         if (!value)
         {
             value = MakeShared<FState>();
+            value->Stage = StageOf(world);
         }
         return *value;
+    }
+    // A world that no game runs in keeps the stage of its first effect.
+    TSharedPtr<FLiberaStage> StageOf(UWorld *world)
+    {
+        if (auto *globals = ULiberaGlobals::Get(world)) return globals->Stage();
+        if (const auto *state = Find(world); state && state->Stage) return state->Stage;
+        return FLiberaStage::Create(nullptr);
     }
     void Cleanup(UWorld *world, bool, bool)
     {
         if (auto lifetime = States.FindRef(world))
         {
-            Finish(world, *lifetime);
+            Abandon(*lifetime);
             if (lifetime->Kick && lifetime->Kick->IsTickFunctionRegistered()) lifetime->Kick->UnRegisterTickFunction();
+            lifetime->Forget(); // what is not told yet comes with the next frame of the game
         }
         States.Remove(world);
     }
     void Tick(UWorld *world, ELevelTick, float deltaSeconds)
     {
-        auto lifetime = States.FindRef(world);
-        auto *state = lifetime.Get();
-        if (!state)
-        {
-            return;
-        }
-        // #290: also what effects sent that advanced on their own, or that are gone. An advance in flight delivers when it is done.
-        ON_SCOPE_EXIT
-        {
-            const auto advanced = lifetime->bAdvanced;
-            lifetime->bAdvanced = false;
-            if (lifetime->bInFlight) return;
-            // An effect that starts later does not hear what the game sent in a frame without effects.
-            if (!advanced && lifetime->Executor && lifetime->Executor->claimOwnerThread() == liberafx::Result::Ok)
-            {
-                if (lifetime->GlobalStore) lifetime->Executor->skipGlobalSignals();
-                if (!world->IsPaused()) (void)lifetime->Executor->passTime(deltaSeconds); // #562: the wind that effects left ages without them
-            }
-            if (auto *globals = lifetime->Globals.Get()) globals->Deliver();
-        };
+        const auto lifetime = States.FindRef(world);
+        if (!lifetime) return;
+        auto &state = *lifetime;
         // #153: automatic shrinking of grown pools (off unless the profile sets preparedPoolIdleTrimSeconds).
-        (void)state->Prepared.update();
-        if (!AsyncWorld(world))
+        (void)state.Prepared.update();
+        const auto stepped = std::exchange(state.bSteppedByCaller, false);
+        const auto late = std::exchange(state.bQueuedLate, false);
+        if (late) state.LateFrame = GFrameCounter;
+        if (AsyncWorld(world)) EnsureKick(world, state);
+        const auto added = state.AddedDelta >= 0;
+        if (state.bInFlight)
         {
-            Advance(world, *state);
+            // #256: effects that asked after the early start: the early advance completes, these advance now, and the next frames
+            // start once every effect has asked. The time of the world has passed already.
+            if (added) Advance(world, lifetime, 0);
             return;
         }
-        // #256: effects that queued after the early start: the early advance completes, these advance now, and the next
-        // frames start once every effect has queued.
-        if (state->bQueuedLate) state->LateFrame = GFrameCounter;
-        state->bQueuedLate = false;
-        if (state->bInFlight && !state->Pending.IsEmpty())
-        {
-            Finish(world, *state);
-            Advance(world, *state);
-            return;
-        }
-        Start(world, lifetime);
-        EnsureKick(world, *state);
+        if (!added && stepped) return; // AdvanceNow made the frame
+        // #562: also without effects, for the wind that they left and for what is still to tell.
+        const auto delta = stepped || world->IsPaused() ? 0.0 : static_cast<double>(deltaSeconds);
+        if (added && AsyncWorld(world)) Start(world, lifetime, delta);
+        else Advance(world, lifetime, delta);
     }
     void EnsureKick(UWorld *world, FState &state)
     {
@@ -274,35 +289,46 @@ class FWorlds
         state.Kick->bTickEvenWhenPaused = true; // #289: effects that tick while paused still advance together
         state.Kick->RegisterTickFunction(world->PersistentLevel);
     }
-    // Gathers the queued frames into Frames (game thread): the effects still current, the scene depth, the budget.
-    std::size_t Gather(UWorld *world, FState &state)
+    // Opens the frame (game thread): who advances, what the effects read of the engine, the scene depth, the budget.
+    bool Begin(UWorld *world, FState &state, double delta)
     {
         TRACE_CPUPROFILER_EVENT_SCOPE(Libera_World_Gather);
+        if (!state.Stage || !state.HasExecutor()) return false;
         state.GatherStart = FPlatformTime::Seconds();
-        Swap(state.Pending, state.Ready);
-        auto count = std::size_t{};
-        for (auto i = 0; i < state.Ready.Num(); ++i)
+        state.AddedDelta = -1;
+        state.bFramed = true;
+        state.Stage->Listen();
+        if (state.Stage->Native()->beginFrame(*state.Executor, delta, state.Items, state.Count) != liberafx::Result::Ok) return false;
+        Gather(world, state);
+        return true;
+    }
+    void Gather(UWorld *world, FState &state)
+    {
+        const auto count = state.Count;
+        auto first = true;
+        for (auto index = std::size_t{}; index < count; ++index)
         {
-            const auto &next = state.Ready[i];
-            state.Indices[i] = SIZE_MAX;
-            auto *component = next.Component.Get();
-            // Paused after it was queued: this frame has not run, so the pause drops it.
-            if (component && !component->IsPaused() && component->SharedFrameIsCurrent(next.Host, next.Generation))
+            const auto &item = state.Items[index];
+            if (item.host->stopped()) continue; // over since the last frame (a Force, a tag): it takes no inputs, and the advance ends the play
+            auto *component = FLiberaStage::Component(item.user);
+            if (!component || !component->WriteInputs(*item.host)) continue; // it has failed: the stage leaves it out
+            // World Field (#92): effect world is host world under the basis; each system is placed by
+            // its Draw Matrix (an effect that follows its actor wires Owner Matrix into it).
+            const auto basis = item.host->coordinateBasis();
+            if (first) state.Basis = basis;
+            else if (!state.bMixedBasisWarned && !liberafx::sameCoordinateBasis(state.Basis, basis))
             {
-                // World Field (#92): effect world is host world under the basis; each system is placed by
-                // its Draw Matrix (an effect that follows its actor wires Owner Matrix into it).
-                if (count == 0) state.Basis = next.Host->coordinateBasis();
-                else if (!state.bMixedBasisWarned &&
-                    !liberafx::sameCoordinateBasis(state.Basis, next.Host->coordinateBasis()))
-                {
-                    // #162: Fields, queries and physics events of the world use the first host's basis.
-                    state.bMixedBasisWarned = true;
-                    UE_LOG(LogTemp, Warning, TEXT("LIBERA FX: effects with different Effect Axes or Host Units Per Metre "
-                        "share one world; its Fields and physics use the first effect's. Give them the same basis."));
-                }
-                state.Indices[i] = count;
-                state.Frames[count++] = {next.Host, next.Time, next.Delta};
+                // #162: Fields, queries and physics events of the world use the first host's basis.
+                state.bMixedBasisWarned = true;
+                UE_LOG(LogTemp, Warning, TEXT("LIBERA FX: effects with different Effect Axes or Host Units Per Metre "
+                    "share one world; its Fields and physics use the first effect's. Give them the same basis."));
             }
+            first = false;
+        }
+        if (state.bAlone)
+        {
+            state.AdvanceStart = FPlatformTime::Seconds();
+            return;
         }
         UpdateSceneDepth(world, state, count);
         // #233: the profile's budget (again when the game sets another profile) and the players' cameras.
@@ -313,54 +339,59 @@ class FWorlds
         }
         SetBudgetViews(world, *state.Executor);
         state.AdvanceStart = FPlatformTime::Seconds();
-        return count;
     }
-    // #290: the largest delta, until the engine's own frame delta is passed here.
-    static double WorldDelta(const FState &state, std::size_t count)
+    void Advance(UWorld *world, const TSharedPtr<FState> &lifetime, double delta)
     {
-        auto delta = 0.0;
-        for (auto index = std::size_t{}; index < count; ++index) delta = FMath::Max(delta, state.Frames[index].delta);
-        return delta;
+        FinishStage(lifetime->Stage);
+        if (Begin(world, *lifetime, delta)) Step(world, lifetime);
     }
-    void Advance(UWorld *world, FState &stateRef)
-    {
-        Finish(world, stateRef);
-        if (stateRef.Pending.IsEmpty() || !stateRef.Executor) return;
-        const auto count = Gather(world, stateRef);
-        stateRef.bAdvanced = true;
-        const auto status = stateRef.Executor->advance(stateRef.Frames.data(), count, WorldDelta(stateRef, count));
-        stateRef.AdvanceEnd = FPlatformTime::Seconds();
-        stateRef.WaitSeconds = 0;
-        Complete(world, stateRef, count, status);
-    }
-    // #256: starts the advance of the queued frames on a task; Finish waits for it and completes the components.
-    void Start(UWorld *world, const TSharedPtr<FState> &lifetime)
+    void Step(UWorld *world, const TSharedPtr<FState> &lifetime)
     {
         auto &state = *lifetime;
-        if (state.bInFlight || state.Pending.IsEmpty() || !state.Executor) return;
+        const auto status = state.Stage->Native()->advance();
+        state.AdvanceEnd = FPlatformTime::Seconds();
+        state.WaitSeconds = 0;
+        Complete(world, lifetime, status);
+    }
+    // #256: starts the advance on a task; Finish waits for it, draws and tells.
+    void Start(UWorld *world, const TSharedPtr<FState> &lifetime, double delta)
+    {
         TRACE_CPUPROFILER_EVENT_SCOPE(Libera_World_Start);
+        auto &state = *lifetime;
+        FinishStage(state.Stage);
+        if (!Begin(world, state, delta)) return;
         // An effect whose callbacks must run on the owner thread (not worker safe) keeps the frame on the game thread.
-        for (const auto &next : state.Pending)
-            if (auto *component = next.Component.Get(); component &&
-                component->SharedFrameIsCurrent(next.Host, next.Generation) && !next.Host->supportsWorkerExecution())
+        for (auto index = std::size_t{}; index < state.Count; ++index)
+            if (!state.Items[index].host->supportsWorkerExecution())
             {
-                Advance(world, state);
+                Step(world, lifetime);
                 return;
             }
-        state.InFlightCount = Gather(world, state);
-        state.bInFlight = state.bAdvanced = true;
+        state.bInFlight = true;
         ++GInFlight;
         ++GAdvanceCounts.Started;
         state.Task = UE::Tasks::Launch(UE_SOURCE_LOCATION, [lifetime]
         {
             TRACE_CPUPROFILER_EVENT_SCOPE(LiberaSharedEffects_AsyncAdvance);
             auto status = lifetime->Executor->claimOwnerThread();
-            if (status == liberafx::Result::Ok)
-                status = lifetime->Executor->advance(lifetime->Frames.data(), lifetime->InFlightCount,
-                                                     WorldDelta(*lifetime, lifetime->InFlightCount));
+            if (status == liberafx::Result::Ok) status = lifetime->Stage->Native()->advance();
             lifetime->AdvanceEnd = FPlatformTime::Seconds();
             return status;
         });
+    }
+    // Steps by hand: this component alone, at once.
+    liberafx::Result StepAlone(UWorld *world, const TSharedPtr<FState> &lifetime, liberafx::Player &player, double delta)
+    {
+        auto &state = *lifetime;
+        FinishStage(state.Stage);
+        if (!state.HasExecutor()) return liberafx::Result::InsufficientWork;
+        state.Stage->Listen();
+        auto *one = &player;
+        if (const auto begun = state.Stage->Native()->beginStep(*state.Executor, &one, 1, delta, 0, state.Items, state.Count);
+            begun != liberafx::Result::Ok) return begun;
+        Gather(world, state);
+        Step(world, lifetime);
+        return liberafx::Result::Ok;
     }
     // Waits for the advance in flight (game thread); the components complete later, at Finish.
     static void Wait(FState &state)
@@ -371,25 +402,45 @@ class FWorlds
         state.Task.Wait();
         state.WaitSeconds += FPlatformTime::Seconds() - start;
     }
-    void Finish(UWorld *world, FState &state)
+    static liberafx::Result Land(FState &state)
     {
-        if (!state.bInFlight) return;
         Wait(state);
         const auto status = state.Task.GetResult();
         state.Task = {};
         (void)state.Executor->claimOwnerThread(); // the game thread owns the world again
         state.bInFlight = false;
         --GInFlight;
-        Complete(world, state, state.InFlightCount, status);
-        state.WaitSeconds = 0;
+        return status;
     }
-    void Complete(UWorld *world, FState &stateRef, std::size_t count, liberafx::Result status)
+    // The world goes while its frame is on the task: nothing of it is drawn, and its effects take their Signals with them.
+    static void Abandon(FState &state)
     {
-        auto *state = &stateRef;
+        if (state.bInFlight) (void)Land(state);
+    }
+    void Finish(UWorld *world, const TSharedPtr<FState> &lifetime)
+    {
+        auto &state = *lifetime;
+        if (!state.bInFlight) return;
+        const auto status = Land(state);
+        const auto keep = lifetime; // a handler may end this world
+        Complete(world, keep, status);
+        keep->WaitSeconds = 0;
+    }
+    // Draws all that has advanced, then tells the game.
+    void Complete(UWorld *world, const TSharedPtr<FState> &lifetime, liberafx::Result status)
+    {
+        auto *state = lifetime.Get();
+        const auto stage = state->Stage;
+        TGuardValue<bool> completing(state->bCompleting, true);
         const auto completeStart = FPlatformTime::Seconds();
         LiberaHandoffTimings::Reset();
         state->LastPhysics.Reset();
-        if (status == liberafx::Result::Ok)
+        if (status != liberafx::Result::Ok)
+        {
+            UE_LOG(LogTemp, Error, TEXT("LIBERA FX: the effects of %s did not advance in this frame (%s)."), world ? *world->GetName() : TEXT("a world"),
+                *UEnum::GetValueAsString(ToLiberaResult(status)));
+        }
+        else if (state->Count != 0)
         {
             ReportDanglingReads(world, *state);
             // Published Fields with "Also push engine physics" (world-layers.md §8 part 3).
@@ -400,7 +451,7 @@ class FWorlds
                 state->Executor->physicsEvents(state->LastPhysics.GetData(), state->LastPhysics.Num(), state->Basis);
                 ApplyPhysicsEvents(world, state->LastPhysics.GetData(), state->LastPhysics.Num());
             }
-            PrepareRender(*state, count);
+            PrepareRender(*state, state->Count);
         }
         {
             // #265: the CPU sprites these completions draw join the world's draw batches, built once after them.
@@ -409,28 +460,28 @@ class FWorlds
             // world's advance records them together (one pass per kernel and pool), when the scope closes.
             ULiberaGpuEffectRuntime::BeginGpuBatch();
             ON_SCOPE_EXIT { ULiberaGpuEffectRuntime::EndGpuBatch(); };
-            for (auto i = 0; i < state->Ready.Num(); ++i)
             {
-                const auto next = state->Ready[i];
-                const auto index = state->Indices[i];
-                auto *component = next.Component.Get();
-                if (index < count && component && component->SharedFrameIsCurrent(next.Host, next.Generation))
-                {
-                    const auto result = status == liberafx::Result::Ok ? state->Frames[index].result
-                                                                       : next.Host->advance(next.Time, next.Delta);
-                    component->CompleteSharedFrame(next.Host, next.Generation, next.Delta, static_cast<uint8>(result),
-                                                   static_cast<int32>(count));
-                }
+                TRACE_CPUPROFILER_EVENT_SCOPE(Libera_Effect_Events);
+                const LiberaHandoffTimings::FScope timing(LiberaHandoffTimings::EStage::Events);
+                stage->ApplyScopes();
+            }
+            for (auto index = std::size_t{}; index < state->Count; ++index)
+            {
+                // What the drawing registers in the engine may call the game, so an effect further on may be gone by now, or play anew.
+                // A step by hand is refused until the events are told: the items stay.
+                const auto &item = state->Items[index];
+                if (auto *component = FLiberaStage::Component(item.user)) component->DrawFrame(item, static_cast<int32>(state->Count));
             }
         }
-        state->Ready.Reset();
         const auto end = FPlatformTime::Seconds();
         state->Timings = {state->AdvanceStart - state->GatherStart, state->AdvanceEnd - state->AdvanceStart,
                           end - completeStart, state->Executor->stats()};
-        for (auto stage = 0; stage < static_cast<int32>(LiberaHandoffTimings::EStage::Count); ++stage)
-            state->Timings.Stages[stage] = LiberaHandoffTimings::Seconds(static_cast<LiberaHandoffTimings::EStage>(stage));
+        for (auto part = 0; part < static_cast<int32>(LiberaHandoffTimings::EStage::Count); ++part)
+            state->Timings.Stages[part] = LiberaHandoffTimings::Seconds(static_cast<LiberaHandoffTimings::EStage>(part));
         state->Timings.Wait = state->WaitSeconds;
-        if (auto *globals = state->Globals.Get()) globals->Deliver(); // last: a handler may end this world
+        stage->Tell(); // last: a handler may end this world
+        (void)stage->Native()->endFrame();
+        stage->FrameIsTold();
     }
 };
 // #256: the render data of every advanced component that needs no engine object (its CPU sprites' particles, read and
@@ -442,13 +493,8 @@ void PrepareRender(FState& state, std::size_t count)
     if (CVarLiberaPrepareRender.GetValueOnGameThread() == 0) return;
     {
         TRACE_CPUPROFILER_EVENT_SCOPE(Libera_Prepare_Collect);
-        for (auto i = 0; i < state.Ready.Num(); ++i)
-        {
-            const auto& next = state.Ready[i];
-            auto* component = next.Component.Get();
-            if (state.Indices[i] < count && component && component->SharedFrameIsCurrent(next.Host, next.Generation))
-                component->CollectSharedRender(next.Host, next.Generation, state.Prepares);
-        }
+        for (auto index = std::size_t{}; index < count; ++index)
+            if (auto* component = FLiberaStage::Component(state.Items[index].user)) component->CollectSharedRender(state.Items[index], state.Prepares);
     }
     state.Preparer.prepare(FLiberaTaskScheduler::GetGameThreads(), state.Prepares.Draws.GetData(),
         static_cast<std::size_t>(state.Prepares.Draws.Num()));
@@ -492,7 +538,7 @@ void UpdateSceneDepth(UWorld *world, FState &state, std::size_t count)
 {
     auto uses = false;
     for (auto i = std::size_t{}; i < count && !uses; ++i)
-        uses = static_cast<const liberafx::SpawnableHost *>(state.Frames[i].host)->usesSceneDepth();
+        uses = state.Items[i].host->usesSceneDepth();
     if (LiberaWithoutGraphics() && !state.bSceneDepthTestImage) return; // #390: no camera has a depth
     if (uses && !state.SceneDepth && world && world->Scene) state.SceneDepth = MakeUnique<FLiberaSceneDepthReadback>(world->Scene);
     if (state.SceneDepth) state.SceneDepth->SetEnabled(uses && !state.bSceneDepthTestImage);
@@ -559,25 +605,18 @@ void ResetSharedWorld(UWorld *world)
     auto *state = Worlds().Find(world);
     if (!state || !state->bEnabledOutsideGame) return;
     AdvanceNow(world);
-    auto options = liberafx::EffectWorldOptions{};
-    options.maximumEffects = static_cast<std::size_t>(LiberaRuntimeProfileLimit(
-        static_cast<int32>(liberafx::profile::Limit::MaxEffects), options.maximumEffects)); // #109
-    options.threads = FLiberaTaskScheduler::GetGameThreads(); // #251
-    auto fresh = std::unique_ptr<liberafx::EffectWorld>{};
-    if (liberafx::EffectWorld::create(options, fresh) == liberafx::Result::Ok)
-    {
-        ApplyLiberaRuntimeProfileBudget(*fresh); // #233
-        state->Executor = MoveTemp(fresh);
-    }
+    const auto lifetime = Worlds().Share(world);
+    if (!lifetime || lifetime->bInFlight || lifetime->bCompleting) return;
+    lifetime->Forget();
+    lifetime->Executor.reset(); // the next frame makes a new one
 }
-void UseGlobals(UWorld *world, ULiberaGlobals &globals, const std::shared_ptr<liberafx::GlobalGameIo> &store)
+void UseGlobals(UWorld *world, const std::shared_ptr<liberafx::GlobalGameIo> &store)
 {
     if (!IsInGameThread() || !IsSharedWorld(world)) return;
     auto &state = Worlds().Get(world);
-    if (!state.Executor || state.GlobalStore == store) return;
+    if (state.GlobalStore == store || !state.HasExecutor()) return;
     FWorlds::Wait(state);
     if (state.Executor->claimOwnerThread() != liberafx::Result::Ok || state.Executor->setGlobalGameIo(store) != liberafx::Result::Ok) return;
-    state.Globals = &globals;
     state.GlobalStore = store;
 }
 void JoinAdvance(UWorld *world)
@@ -590,20 +629,57 @@ const FAdvanceCounts &AdvanceCounts()
 {
     return GAdvanceCounts;
 }
-int32 QueuedFrames(UWorld *world, const liberafx::SpawnableHost *host)
+bool IsAdvancing(UWorld *world)
 {
-    auto count = 0;
-    if (const auto *state = Worlds().Find(world))
-        for (const auto &entry : state->Pending) count += entry.Host == host;
-    return count;
+    if (GInFlight.load(std::memory_order_relaxed) == 0) return false;
+    return Worlds().IsAdvancing(world);
 }
 void AdvanceNow(UWorld *world)
 {
     if (!IsInGameThread() || !world) return;
-    // The state stays alive through the advance even if an event handler tears the world's state down.
     auto &worlds = Worlds();
-    auto lifetime = worlds.Share(world);
-    if (lifetime) worlds.Advance(world, *lifetime);
+    const auto lifetime = worlds.Share(world);
+    if (!lifetime || !lifetime->Stage || lifetime->bCompleting || lifetime->Stage->IsTelling()) return; // a handler: the frame goes on after it
+    const auto delta = FMath::Max(lifetime->AddedDelta, 0.0);
+    lifetime->bSteppedByCaller = true;
+    worlds.Advance(world, lifetime, delta);
+}
+TSharedPtr<FLiberaStage> StageOf(UWorld *world)
+{
+    if (!IsInGameThread() || !world) return nullptr;
+    if (auto *globals = ULiberaGlobals::Get(world)) return globals->Stage();
+    return Worlds().Get(world).Stage;
+}
+liberafx::Result Add(ULiberaSpawnableComponent &component, liberafx::Player &player, const FLiberaStage &stage, double delta, double timeScale,
+                     TSharedPtr<FState> &alone)
+{
+    auto *world = component.GetWorld();
+    if (!world || !stage.Native()) return liberafx::Result::NotReady;
+    if (!IsSharedWorld(world))
+    {
+        if (!alone)
+        {
+            alone = MakeShared<FState>();
+            alone->bAlone = true;
+        }
+        if (!alone->Stage || alone->Stage.Get() != &stage)
+        {
+            alone->Forget();
+            alone->Stage = const_cast<FLiberaStage &>(stage).AsShared();
+        }
+        if (auto *host = player.host(); host && host->timeSnapshot().timeScale != timeScale)
+            if (const auto set = host->setTimeScale(timeScale); set != liberafx::Result::Ok) return player.fail(set, nullptr);
+        const auto keep = alone; // a handler may destroy the component
+        return Worlds().StepAlone(world, keep, player, delta);
+    }
+    auto &state = Worlds().Get(world);
+    if (!state.HasExecutor()) return liberafx::Result::InsufficientWork;
+    const auto result = stage.Native()->add(*state.Executor, player, {delta, timeScale, 0, 0});
+    if (result != liberafx::Result::Ok) return result;
+    state.AddedDelta = FMath::Max(state.AddedDelta, delta);
+    // The group that runs now, not the one of a component: the playback inside a Libera Effect component does not tick itself.
+    state.bQueuedLate |= world->bInTick && world->TickGroup >= kLbKickGroup;
+    return result;
 }
 liberafx::Result Prepare(UWorld *world, const uint8 *bytes, std::size_t size,
                          const liberafx::SpawnableHostPoolOptions &options)
@@ -668,7 +744,7 @@ bool SetExternalShape(UWorld *world, uint64 id, liberafx::SharedNames tags, cons
     JoinAdvance(world); // #256
     if (!IsInGameThread() || !world || !world->IsGameWorld()) return false;
     auto &state = Worlds().Get(world);
-    if (!state.Executor) return false;
+    if (!state.HasExecutor()) return false;
     return state.Executor->setExternalShape(id, tags, shape, state.Basis) == liberafx::Result::Ok;
 }
 void RemoveExternalShape(UWorld *world, uint64 id)
@@ -685,7 +761,7 @@ bool SetSharedPoints(UWorld *world, uint64 publisher, liberafx::NameId name, con
         values.Num() != points.Num() * static_cast<int32>(attributes.count) * 4)
         return false;
     auto &state = Worlds().Get(world);
-    if (!state.Executor) return false;
+    if (!state.HasExecutor()) return false;
     TArray<double> positions;
     positions.SetNumUninitialized(points.Num() * 3);
     for (auto index = 0; index < points.Num(); ++index)
@@ -775,45 +851,5 @@ void ApplyPhysicsEvents(UWorld *world, const liberafx::FieldPhysicsEvent *events
             else body->AddForce(push, NAME_None, true);
         }
     }
-}
-bool Queue(ULiberaSpawnableComponent &component, liberafx::SpawnableHost &host, uint64 generation, double time,
-           double delta)
-{
-    auto *world = component.GetWorld();
-    if (!IsSharedWorld(world) || !host.supportsSharedExecution())
-    {
-        return false;
-    }
-    auto &state = Worlds().Get(world);
-    if (state.Pending.Num() == 1024)
-    {
-        return false;
-    }
-    for (const auto &entry : state.Pending)
-    {
-        // #592: a play that stopped before the world advanced it is still here, and the next one may get its host, or another
-        // host at the same place in memory. Only the same play has its frame already.
-        if (entry.Host == &host && entry.Generation == generation && entry.Component.Get() == &component)
-        {
-            return false;
-        }
-    }
-    if (!state.Executor)
-    {
-        auto options = liberafx::EffectWorldOptions{};
-        options.maximumEffects = static_cast<std::size_t>(LiberaRuntimeProfileLimit(
-            static_cast<int32>(liberafx::profile::Limit::MaxEffects), options.maximumEffects)); // #109
-        options.threads = FLiberaTaskScheduler::GetGameThreads(); // #251
-        if (liberafx::EffectWorld::create(options, state.Executor) != liberafx::Result::Ok)
-        {
-            return false;
-        }
-        ApplyLiberaRuntimeProfileBudget(*state.Executor); // #233
-        if (state.GlobalStore) (void)state.Executor->setGlobalGameIo(state.GlobalStore);
-    }
-    state.Pending.Add({&component, &host, generation, time, delta});
-    // The group that runs now, not the one of a component: the playback inside a Libera Effect component does not tick itself.
-    state.bQueuedLate |= world->bInTick && world->TickGroup >= kLbKickGroup;
-    return true;
 }
 } // namespace LiberaSharedEffects

@@ -9,14 +9,15 @@ Prepared/shared simulation
   Use matching compiler, Core and plugin sources.
   The GPU asset serializes and validates its timeline for standalone playback.
   The Libera Effect component prepares Prepared Host Capacity (default 16, #153) hosts
-  per package/options pool with Preparation Workers (4) and exposes Use Shared
-  Simulation under Performance. A pool grows in chunks of that size up to the
+  per package/options pool with Preparation Workers (4), under Performance.
+  Every effect of a level shares World Fields and points. A pool grows in chunks of that size up to the
   profile's preparedHostPool (1024) within preparedPoolMemoryMiB; past those the
   component plays on an ordinary host. GetPreparedPoolStatistics and
   `stat LiberaFX` show the world's prepared hosts, idle hosts, KiB and refusals.
   Prewarm prepares them while the game loads; without it they are made when an
   effect plays. It does not prepare shaders. The game-world
-  service joins bounded UE tasks after actor ticks, then publishes rendering.
+  service joins bounded UE tasks after actor ticks, then publishes rendering
+  and tells the events of all effects.
   See source SDK docs/runtime-shared-simulation.md for eligibility and lifetimes.
 - While the editor compiles the shaders of a material, nothing is drawn with it. The Output Log and
   CompilingMaterials in Get Statistics name it; the game does not wait.

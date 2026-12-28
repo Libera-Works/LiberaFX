@@ -44,9 +44,6 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Coordinates", meta = (ClampMin = "0.000000001"))
     double HostUnitsPerMetre = 100;
 
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Performance")
-    bool bUseSharedSimulation = true;
-
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime|Rendering")
     TArray<FLiberaSpawnableAssetBinding> AssetBindings;
 
@@ -98,7 +95,6 @@ public:
     ELiberaWhenFinished WhenFinished = ELiberaWhenFinished::Nothing;
 
     virtual bool IsReadyForOwnerToAutoDestroy() const override { return IsOver() && !bPlayOpen; }
-    void TellEnd(uint32 play, ELiberaFinishReason reason); // of ULiberaGlobals, at the end of the effects' frame
 
     /** C++ only: an instance was born or ended. */
     UPROPERTY()
@@ -316,6 +312,7 @@ public:
     UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
     ELiberaRuntimeResult LastResult = ELiberaRuntimeResult::NotReady;
 
+    /** Another effect. What plays goes on; the next Restart, or Play when nothing plays, takes the new one. None stops it. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
     ELiberaRuntimeResult SetPackage(ULiberaSpawnableAsset* newPackage);
 
@@ -630,18 +627,13 @@ private:
     // The settings that may change while it plays.
     void SyncSettings();
     void SyncPackageState();
-    friend class ULiberaSpawnableComponent; // Mirrors
+    friend class ULiberaSpawnableComponent; // Follow and Hear
     bool Mirrors(const ULiberaSpawnableComponent& playback) const;
     void ReleasePackagePlayback();
     void ReleaseGpuPlayback();
-    UFUNCTION()
-    void ForwardHostEvent(const FLiberaSpawnableHostEvent& event);
-    UFUNCTION()
-    void ForwardSignal(const FLiberaGameIoEvent& event);
-    UFUNCTION()
-    void ForwardPropertyChanged(const FLiberaGameIoEvent& event);
-    UFUNCTION()
-    void ForwardError(ELiberaRuntimeResult result, const FString& message);
+    bool HearsSignals() const { return OnSignal.IsBound() || !SignalBindings.IsEmpty(); }
+    void HearSignal(const FLiberaGameIoEvent& event);
+    void HearFinished(ELiberaFinishReason reason, uint32 play, bool playsAgain);
     void CallSignalBindings(const FLiberaGameIoEvent& event);
     void CheckSignalBindings() const;
     struct FSignalBinding
@@ -664,12 +656,10 @@ private:
     TSharedRef<TArray<FLiberaGameValue>> GameValues = MakeShared<TArray<FLiberaGameValue>>();
 
     // LiberaEffectFinished.cpp
-    void OpenPlay();
-    void ClosePlay(ELiberaFinishReason reason);
-    void ClosePlayIfOver();
     ELiberaRuntimeResult StartChosen();
-    uint32 PlayNumber = 0;
-    bool bPlayOpen = false; // Play was called in the game, and its end is not on its way yet
+    // A play that cannot start for want of a package goes through the same player, so its error and its end are told in the same way.
+    ELiberaRuntimeResult RefuseStart(ELiberaRuntimeResult result);
+    bool bPlayOpen = false; // Play was called in the game, and its end is not told yet
     bool bHiddenByEnd = false;
     bool bStopping = false;
     bool bStartFailed = false; // Play failed before the package playback took over

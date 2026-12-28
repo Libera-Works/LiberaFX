@@ -11,6 +11,7 @@
 #include "GameFramework/Actor.h"
 #include "UObject/UObjectIterator.h"
 
+#include "liberafx/engine/Host/LbPlayer.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 
 #include <string>
@@ -61,7 +62,7 @@ TArray<ULiberaSpawnableComponent*> Matching(UWorld* world, const liberafx::GameT
 liberafx::SpawnableHost* ULiberaSpawnableComponent::GetGameTagHost() const
 {
     // #290: a paused effect (Pause: an instance that neither ends nor plays) is a match like any other.
-    return bIsPlaying || (!bRootFinished && !bForceTerminated) ? NativeHost.Get() : nullptr;
+    return Player && Player->host() && !Player->host()->rootFinished() ? Player->host() : nullptr;
 }
 
 liberafx::Result ULiberaSpawnableComponent::ApplyInstanceOptions(liberafx::SpawnableHost& host)
@@ -81,11 +82,11 @@ void ULiberaSpawnableComponent::SetInitialProperties(const TArray<FLiberaInitial
     check(IsInGameThread());
     const auto previous = MoveTemp(InitialProperties);
     InitialProperties = Values;
-    if (!NativeHost) return;
+    if (!NativeHost()) return;
     for (const auto& item : previous)
-        static_cast<void>(NativeHost->setStartGameProperty(FTCHARToUTF8(*item.Name).Get(), nullptr, 0));
+        static_cast<void>(NativeHost()->setStartGameProperty(FTCHARToUTF8(*item.Name).Get(), nullptr, 0));
     for (const auto& item : InitialProperties)
-        static_cast<void>(NativeHost->setStartGameProperty(FTCHARToUTF8(*item.Name).Get(), item.Values.GetData(), static_cast<std::size_t>(item.Values.Num())));
+        static_cast<void>(NativeHost()->setStartGameProperty(FTCHARToUTF8(*item.Name).Get(), item.Values.GetData(), static_cast<std::size_t>(item.Values.Num())));
 }
 
 float ULiberaSpawnableComponent::TimeSourceDelta(float deltaTime) const
@@ -149,11 +150,15 @@ FLiberaGameTagStopResult ULiberaGameTagsLibrary::StopEffectsByGameTags(const UOb
         const auto status = component->GetGameTagHost()->applyGameTagOperation(liberafx::GameTagOperation::Stop,
             signal.c_str(), outcome);
         if (status != liberafx::Result::Ok) continue;
-        if (outcome == liberafx::StopOutcome::Signalled) ++result.Signalled;
+        if (outcome == liberafx::StopOutcome::Signalled)
+        {
+            ++result.Signalled;
+            component->Follow(); // the Signal may have ended a paused one, which then ticks once more
+        }
         if (outcome == liberafx::StopOutcome::Killed)
         {
             ++result.Killed;
-            component->ReleaseHost(); // its render data and GPU buffers too, now
+            component->Stop(); // its render data and GPU buffers too, now
         }
     }
     return result;

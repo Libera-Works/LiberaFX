@@ -64,6 +64,7 @@ struct FScene
             World->RealTimeSeconds += 1.0 / 60; // goes on in a pause; while it stands still, the renderer ignores its occlusion results
             Effect->TickComponent(static_cast<float>(Step), LEVELTICK_All, &Effect->PrimaryComponentTick);
             Effect->UpdateOwnerPresentation();
+            FWorldDelegates::OnWorldPostActorTick.Broadcast(World, LEVELTICK_All, static_cast<float>(Step));
             World->SendAllEndOfFrameUpdates();
             if (render)
             {

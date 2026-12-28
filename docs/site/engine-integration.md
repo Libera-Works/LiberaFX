@@ -485,10 +485,13 @@ drawn far to near; particles with a Sort Mode are sorted together. Today this co
 | Engine | Prepare during loading | Configure before preparation |
 | --- | --- | --- |
 | Unity | Assigned scene effects prepare in `Awake`; call `Prewarm()` for dynamically assigned assets. It also reads the effect, so that the first `Play()` does not wait for that. This does not compile shaders: [the first show on a PC can stop the game](#first-show) for seconds. | `usePreparedHosts`, `preparedHostCapacity`, `preparationWorkers` on the `LiberaFxEffect` component. |
-| Unreal | Call `Prewarm` on the Libera Effect component while the game loads. Without it, the effect is read and its playback memory is created when it plays for the first time. It does not prepare shaders ([more](#first-show)). | **Use Prepared Hosts**, **Prepared Host Capacity**, **Preparation Workers** and **Use Shared Simulation** under `Libera Runtime\|Performance`. |
+| Unreal | Call `Prewarm` on the Libera Effect component while the game loads. Without it, the effect is read and its playback memory is created when it plays for the first time. It does not prepare shaders ([more](#first-show)). | **Use Prepared Hosts**, **Prepared Host Capacity** and **Preparation Workers** under `Libera Runtime\|Performance`. |
 | Godot | Assign **Package** and call `prewarm(capacity, workers)` on a `LiberaFxEffect` in the scene tree. | Reserve the needed concurrent playback count before `play()`. Normal processing shares simulation. `prewarm` also makes the compute shaders of GPU particles and of CPU sprites and models, which every effect then shares; without it the first `play()` makes them and the game waits. On Direct3D 12 call it for your GPU effects while the game loads ([why](#godot-first-gpu-play)). |
 
 Capacity means simultaneous effect playbacks, not the number of particles.
+
+Every effect of a game shares World Fields and points, and counts in the budget. An effect that must not feel a wind reads no Field,
+or reads one with another tag.
 
 - **Start:** each package/options pool prepares **16 playbacks** while loading
   (four preparation workers). Components saved with the old default of 256 keep

@@ -185,8 +185,6 @@ bool FLiberaPreviewMotionWorldFieldsTest::RunTest(const FString&)
     root->RegisterComponent();
     auto* effect = NewObject<ULiberaEffectComponent>(actor);
     effect->bAutoPlay = false;
-    // The editor preview session plays its effect on its own; the connection makes it (and its copies) share.
-    effect->bUseSharedSimulation = false;
     actor->AddInstanceComponent(effect);
     effect->RegisterComponent();
     auto* connection = NewObject<ULiberaEditorConnectionComponent>(actor);
@@ -237,7 +235,6 @@ bool FLiberaPreviewMotionWorldFieldsTest::RunTest(const FString&)
     TestTrue(TEXT("The instances step in one shared frame"), batch == 2 && copyBatch == 2);
     TestTrue(TEXT("Each instance reads both winds (6)"), FMath::IsNearlyEqual(first, 6.0, 1e-5) && FMath::IsNearlyEqual(second, 6.0, 1e-5));
     connection->DisconnectFromEditor();
-    TestFalse(TEXT("Closing the preview gives the effect its own Use Shared Simulation back"), effect->bUseSharedSimulation);
     return true;
 }
 

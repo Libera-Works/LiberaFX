@@ -167,7 +167,7 @@ static void StopsAndRestarts(FGameScene& scene, ULiberaSpawnableAsset* asset)
     effect->BindSignal(TEXT("Pong"), restarts);
     effect->SendSignal(TEXT("Ping"));
     scene.Step();
-    scene.Check(calls == 2 && result == kLbNotReady && effect->IsPlaying(), TEXT("After Restart the event has nothing to read"));
+    scene.Check(calls == 2 && result == kLbOk && effect->IsPlaying(), TEXT("After Restart the event still has its values"));
     scene.Step();
 }
 

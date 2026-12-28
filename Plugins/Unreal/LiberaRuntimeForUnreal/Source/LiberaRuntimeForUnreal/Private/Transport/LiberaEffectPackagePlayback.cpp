@@ -47,12 +47,14 @@ auto ULiberaEffectComponent::SetPackage(ULiberaSpawnableAsset* newPackage) -> EL
         result = newPackage->ValidatePackage();
         if (result != ELiberaRuntimeResult::Ok) return LastResult = result;
     }
-    Stop();
-    if (Package && LastResult != ELiberaRuntimeResult::Ok) return LastResult;
+    if (!newPackage || !Package || GpuEffect)
+    {
+        Stop();
+        if (Package && LastResult != ELiberaRuntimeResult::Ok) return LastResult;
+        ReleaseGpuPlayback();
+    }
     Package = newPackage;
     GpuEffect = nullptr;
-    ReleaseGpuPlayback();
-    if (PackagePlayback) PackagePlayback->Package = nullptr;
     LastError.Reset();
     return LastResult = newPackage ? ELiberaRuntimeResult::Ok : ELiberaRuntimeResult::NotReady;
 }
@@ -63,15 +65,6 @@ ULiberaSpawnableComponent* ULiberaEffectComponent::EnsurePackagePlayback()
     PackagePlayback = NewObject<ULiberaSpawnableComponent>(GetOwner(), NAME_None, RF_Transient);
     PackagePlayback->bAutoPlay = false;
     PackagePlayback->PlacementSource = this;
-    PackagePlayback->OnHostEvent.AddDynamic(this, &ULiberaEffectComponent::ForwardHostEvent);
-    PackagePlayback->OnSignal.AddDynamic(this, &ULiberaEffectComponent::ForwardSignal);
-    PackagePlayback->OnPropertyChanged.AddDynamic(this, &ULiberaEffectComponent::ForwardPropertyChanged);
-    PackagePlayback->OnError.AddDynamic(this, &ULiberaEffectComponent::ForwardError);
-    PackagePlayback->OnSharedFrameCompleted.AddWeakLambda(this, [this, playback = PackagePlayback.Get()]
-    {
-        if (PackagePlayback == playback) SyncPackageState();
-    });
-    PackagePlayback->OnHostStarted.AddUObject(this, &ULiberaEffectComponent::CheckSignalBindings);
     GetOwner()->AddInstanceComponent(PackagePlayback);
     PackagePlayback->RegisterComponent();
     return PackagePlayback;
@@ -88,7 +81,6 @@ auto ULiberaEffectComponent::StartPackage() -> ELiberaRuntimeResult
     playback->Package = Package;
     playback->EffectAxes = EffectAxes;
     playback->HostUnitsPerMetre = HostUnitsPerMetre;
-    playback->bUseSharedSimulation = bUseSharedSimulation;
     playback->AssetBindings = AssetBindings;
     playback->GpuSpawnPerSecond = GpuSpawnPerSecond;
     playback->MaxActivePerTemplate = MaxActivePerTemplate;
@@ -161,13 +153,12 @@ bool ULiberaEffectComponent::Mirrors(const ULiberaSpawnableComponent& playback) 
 void ULiberaEffectComponent::SyncPackageState()
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(Libera_Effect_SyncState);
-    if (!PackagePlayback) return;
+    if (!PackagePlayback || !Package) return;
     LastResult = PackagePlayback->LastResult;
     LastError = PackagePlayback->LastError;
-    ClosePlayIfOver();
     // The public component is the only tick owner, including after callbacks.
     PackagePlayback->SetComponentTickEnabled(false);
-    SetComponentTickEnabled(PackagePlayback->bIsPlaying || PackagePlayback->NeedsIdleTick() || PackagePlayback->HasPendingDebugWork() ||
+    SetComponentTickEnabled(PackagePlayback->bIsPlaying || PackagePlayback->WaitsForItsEnd() || PackagePlayback->NeedsIdleTick() || PackagePlayback->HasPendingDebugWork() ||
         PackagePlayback->GetRenderObjectCount() > 0 || PackagePlayback->GetGpuInstanceCount() > 0);
 }
 
@@ -208,41 +199,15 @@ void ULiberaEffectComponent::ReleasePackagePlayback()
 {
     auto playback = PackagePlayback;
     PackagePlayback = nullptr;
-    if (playback)
-    {
-        playback->OnHostEvent.RemoveAll(this);
-        playback->OnSignal.RemoveAll(this);
-        playback->OnHostStarted.RemoveAll(this);
-        playback->OnPropertyChanged.RemoveAll(this);
-        playback->OnError.RemoveAll(this);
-        playback->DestroyComponent();
-    }
+    if (playback) playback->DestroyComponent();
     SetComponentTickEnabled(false);
 }
 
-void ULiberaEffectComponent::ForwardHostEvent(const FLiberaSpawnableHostEvent& event)
+void ULiberaEffectComponent::HearSignal(const FLiberaGameIoEvent& event)
 {
-    SyncPackageState();
-    OnHostEvent.Broadcast(event);
-}
-
-void ULiberaEffectComponent::ForwardSignal(const FLiberaGameIoEvent& event)
-{
-    SyncPackageState();
+    const auto self = TWeakObjectPtr<ULiberaEffectComponent>(this);
     if (!SignalBindings.IsEmpty()) CallSignalBindings(event);
-    if (IsValid(this)) OnSignal.Broadcast(event);
-}
-
-void ULiberaEffectComponent::ForwardPropertyChanged(const FLiberaGameIoEvent& event)
-{
-    SyncPackageState();
-    OnPropertyChanged.Broadcast(event);
-}
-
-void ULiberaEffectComponent::ForwardError(ELiberaRuntimeResult result, const FString& message)
-{
-    SyncPackageState();
-    OnError.Broadcast(result, message);
+    if (self.IsValid()) OnSignal.Broadcast(event);
 }
 
 auto ULiberaEffectComponent::Finish(float seconds) -> ELiberaRuntimeResult

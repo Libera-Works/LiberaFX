@@ -131,7 +131,9 @@ bool FLiberaSharedSimulationTest::RunTest(const FString &)
     TestEqual(TEXT("Stop queued playback"), effects[0]->Stop(), ELiberaRuntimeResult::Ok);
     TestEqual(TEXT("Recycle queued playback"), effects[0]->Play(), ELiberaRuntimeResult::Ok);
     FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
-    TestEqual(TEXT("Old queued generation was excluded"), effects[1]->LastSimulationBatchSize, 7);
+    // The component has asked for this frame: the new play has it, from its beginning, as if it had been played before the tick.
+    TestEqual(TEXT("The new play takes part in the frame"), effects[1]->LastSimulationBatchSize, 8);
+    TestEqual(TEXT("Nothing of the old play is left in it"), static_cast<double>(effects[0]->RealTimeSeconds), 1.0 / 60, 1e-6);
     tick();
     tick();
     for (auto *effect : effects)

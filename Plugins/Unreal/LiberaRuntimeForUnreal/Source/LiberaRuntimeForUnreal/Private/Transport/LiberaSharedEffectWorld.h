@@ -2,6 +2,8 @@
 #include "CoreMinimal.h"
 #include "liberafx/engine/Host/LbEffectWorld.h"
 #include "liberafx/engine/Host/LbPreparedPlayback.h"
+#include "liberafx/engine/Host/LbStage.h"
+class FLiberaStage;
 class ULiberaGlobals;
 class ULiberaSpawnableComponent;
 class UWorld;
@@ -28,17 +30,24 @@ bool LastFrameTimings(UWorld *world, FFrameTimings &out);
 liberafx::host::PreparedPlaybackStats PreparedStats(UWorld *world);
 // #153: frees idle prepared hosts of the world's pools down to `keep` each (0 = each pool's starting capacity).
 liberafx::Result TrimPrepared(UWorld *world, std::size_t keep);
-bool Queue(ULiberaSpawnableComponent &component, liberafx::SpawnableHost &host, uint64 generation, double time,
-           double delta);
+// Whether the effects of this world's game are with another thread now; it does not wait.
+bool IsAdvancing(UWorld *world);
+struct FState;
+// #574: the stage of the game that this world belongs to, or of the world itself when no game runs in it. Null: the game is over.
+TSharedPtr<FLiberaStage> StageOf(UWorld *world);
+// The component's effect advances in the next frame of its world. In a world that is not shared (the editor's own) it advances here
+// and now, by itself, and the handlers are called: `alone` is the effect world that this component then keeps.
+liberafx::Result Add(ULiberaSpawnableComponent &component, liberafx::Player &player, const FLiberaStage &stage, double delta, double timeScale,
+                     TSharedPtr<FState> &alone);
 // #290: every effect of the world reads and sends to this game's globals from the next advance on.
-void UseGlobals(UWorld *world, ULiberaGlobals &globals, const std::shared_ptr<liberafx::GlobalGameIo> &store);
+void UseGlobals(UWorld *world, const std::shared_ptr<liberafx::GlobalGameIo> &store);
 // #179: lets a world that is not a game world (the editor preview's isolated scene) share one effect world, so the
 // preview's instances merge into World Fields as game instances do. Game worlds always share.
 LIBERARUNTIMEFORUNREAL_API void EnableSharedWorld(UWorld *world);
-// True when components of this world queue their frames into its shared effect world.
+// True when the effects of this world advance together, in its shared effect world.
 bool IsSharedWorld(UWorld *world);
-// #179: advances the frames queued in this world now, in one shared frame (the editor preview steps its instances
-// together, several times a tick while it catches up). Without queued frames it does nothing.
+// #179: one frame of this world now, for the effects that asked for it (the editor preview steps its instances together, several
+// times a tick while it catches up). Not inside a handler.
 LIBERARUNTIMEFORUNREAL_API void AdvanceNow(UWorld *world);
 // #256: waits for the world's advance in flight (libera.Threads.AsyncAdvance), so the game thread may touch effects and
 // the world's Fields; free while none is in flight. Every component call and world glue function above calls it.
@@ -49,8 +58,6 @@ struct FAdvanceCounts
     uint64 Started = 0, Joined = 0;
 };
 const FAdvanceCounts &AdvanceCounts();
-// How many frames wait in the world's queue for this host (tests). A play that stopped leaves its frame there until the world advances.
-int32 QueuedFrames(UWorld *world, const liberafx::SpawnableHost *host);
 // #179: a world enabled by EnableSharedWorld starts over (the preview restarts its instances): what the last run left
 // in it, such as lingering wind, does not reach the replay. Game worlds are never reset.
 LIBERARUNTIMEFORUNREAL_API void ResetSharedWorld(UWorld *world);

@@ -245,7 +245,6 @@ class FRunner
         actor->SetActorLocation(location);
         auto* effect = NewObject<ULiberaEffectComponent>(actor);
         effect->Package = package;
-        effect->bUseSharedSimulation = true;
         effect->MemoryBudgetBytesPerTemplate = int64(1024) * 1024 * 1024; // 500 fountains x 1,000 in one effect
         effect->SetupAttachment(root);
         effect->RegisterComponent();

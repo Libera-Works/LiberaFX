@@ -195,7 +195,7 @@ FNiagaraRun MeasureNiagara(UNiagaraSystem& system, int32 warmup, int32 frames)
     return run;
 }
 
-// A playing LIBERA FX component at the origin: unshared simulation (the step runs on the game thread).
+// A playing LIBERA FX component at the origin. Its step runs on a task.
 ULiberaEffectComponent* SpawnLiberaComponent(UWorld& world, const TArray<uint8>& bytes, bool& actorBegunPlay)
 {
     auto* actor = world.SpawnActor<AActor>();
@@ -206,7 +206,6 @@ ULiberaEffectComponent* SpawnLiberaComponent(UWorld& world, const TArray<uint8>&
     auto* package = NewObject<ULiberaSpawnableAsset>(actor);
     if (package->SetPackageBytes(bytes) != ELiberaRuntimeResult::Ok) return nullptr;
     effect->Package = package;
-    effect->bUseSharedSimulation = false;
     effect->MemoryBudgetBytesPerTemplate = int64(256) * 1024 * 1024;
     effect->RegisterComponent();
     // This bare world never begins play for a spawned actor, so registering does not register component tick
@@ -217,7 +216,7 @@ ULiberaEffectComponent* SpawnLiberaComponent(UWorld& world, const TArray<uint8>&
 }
 
 // #151: the whole LIBERA FX component in an isolated world, measured like Niagara (above the empty world): its tick,
-// the step, the draw data and the render proxy update. Unshared simulation, so the step runs on the game thread.
+// the step, the draw data and the render proxy update. The step runs on a task: the wall time holds it only where the game waits for it.
 struct FLiberaComponentRun
 {
     bool Ok = false;
@@ -562,7 +561,6 @@ bool FLiberaFountainCaptureTest::RunTest(const FString&)
     effect->Package = package;
     // The bundled sample is authored in metres, Y up; the component's default axes and 100 units per metre
     // map it onto Unreal's centimetres, Z up, the units the Niagara template uses.
-    effect->bUseSharedSimulation = false;
     effect->RegisterComponent();
     if (!TestEqual(TEXT("LIBERA FX plays"), effect->Play(), ELiberaRuntimeResult::Ok)) return false;
     auto* captureActor = world->SpawnActor<ASceneCapture2D>();

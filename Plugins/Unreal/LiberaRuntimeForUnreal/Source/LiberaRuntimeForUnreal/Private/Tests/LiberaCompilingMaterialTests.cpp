@@ -71,7 +71,6 @@ ULiberaSpawnableComponent* NewEffect(UWorld& world)
     root->RegisterComponent();
     auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
     effect->bAutoPlay = false;
-    effect->bUseSharedSimulation = false; // its own tick is the whole frame
     actor->AddInstanceComponent(effect);
     return effect;
 }
@@ -254,6 +253,7 @@ bool FLiberaCompilingMaterialToldTest::RunTest(const FString&)
     {
         FPlatformProcess::Sleep(0.3f); // it looks four times a second
         effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
+        FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
         GLog->Flush();
     };
     // The engine compiles on demand: the first picture asks for the shaders.

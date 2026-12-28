@@ -94,6 +94,7 @@ bool FLiberaVisibilitySkipTest::RunTest(const FString&)
             world->TimeSeconds += 1.0 / 60;
             effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
             effect->UpdateOwnerPresentation();
+            FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
             world->SendAllEndOfFrameUpdates();
             FlushRenderingCommands();
             view->CaptureScene();

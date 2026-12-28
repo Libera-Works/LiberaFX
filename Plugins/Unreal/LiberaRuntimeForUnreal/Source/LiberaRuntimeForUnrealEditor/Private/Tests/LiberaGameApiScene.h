@@ -40,7 +40,6 @@ struct FGameScene
         Actor = World->SpawnActor<AActor>();
         Effect = NewObject<ULiberaEffectComponent>(Actor);
         Effect->bAutoPlay = false;
-        Effect->bUseSharedSimulation = false; // the test gives every step
         Effect->Package = asset;
         Listener = NewObject<ULiberaFinishTestListener>(Actor);
         Effect->OnSignal.AddDynamic(Listener, &ULiberaFinishTestListener::Hear);

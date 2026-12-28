@@ -44,7 +44,6 @@ bool FLiberaMetaballRealRhiTest::RunTest(const FString&)
         auto* package = NewObject<ULiberaSpawnableAsset>(actor);
         if (!TestEqual(TEXT("Package imports"), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return false;
         component->Package = package;
-        component->bUseSharedSimulation = false;
         auto capture = CreateCapture(*world, FVector::ZeroVector, 300);
         auto* camera = NewObject<UCameraComponent>(actor);
         camera->SetupAttachment(root); camera->RegisterComponent();

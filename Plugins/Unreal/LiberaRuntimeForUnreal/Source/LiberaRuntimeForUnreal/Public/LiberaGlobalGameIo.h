@@ -11,12 +11,12 @@
 
 #include "LiberaGlobalGameIo.generated.h"
 
+class FLiberaStage;
 class ULiberaSpawnableComponent;
 namespace liberafx {
 class GlobalGameIo;
 class SpawnableHost;
-class StateSignals;
-struct StateSignal;
+struct CoordinateBasis;
 struct GlobalSignalEvent;
 }
 
@@ -139,14 +139,12 @@ public:
     // ---- For the plugin ----
 
     bool HasStore() const; // false until the first use or the first effect with a global
-    void Join(ULiberaSpawnableComponent& component, liberafx::SpawnableHost& host); // before its first advance
-    void Leave(ULiberaSpawnableComponent& component);
-    void Deliver(); // what effects sent, then what is gone, to the handlers
-    void EndFrame(); // Deliver for what is left at the end of the world's tick
-    void JoinStates(ULiberaSpawnableComponent& component, liberafx::SpawnableHost& host); // when its Play begins
-    void LeaveStates(uint64 effect);
-    void DeliverStates(); // before the first Signal of a frame
-    void QueueEnd(ULiberaEffectComponent& effect, uint32 play, ELiberaFinishReason reason); // #290 On Finished of an effect
+    void Join(ULiberaSpawnableComponent& component, liberafx::SpawnableHost& host); // before its first step
+    // #574: the playback of this game; the first use makes it, null after the game has ended.
+    TSharedPtr<FLiberaStage> Stage();
+    bool HasStage() const { return Playback.IsValid(); }
+    void TellSignal(const liberafx::GlobalSignalEvent& signal, const ULiberaSpawnableComponent* sender, int64 delivery);
+    liberafx::CoordinateBasis Basis() const; // of the places that the game gives and gets
     ELiberaRuntimeResult GetEventProperty(const FLiberaGameIoEvent& event, const FString& name, TArray<double>& values) const;
     ELiberaRuntimeResult GetEventPropertyInWorld(const FLiberaGameIoEvent& event, const FString& name, ELiberaSpatialValueKind kind,
         TArray<double>& world) const;
@@ -171,29 +169,9 @@ private:
     bool bEnded = false;
     TSet<FGuid> Told; // the ids that a log line was written about
 
-    TMap<uint64, TWeakObjectPtr<ULiberaSpawnableComponent>> Senders;
-    uint64 LastSender = 0;
     FIntVector Axes = FIntVector::ZeroValue; // of the first effect with a global (#162); zero until there is one
     double UnitsPerMetre = 0;
     bool bMixedBasisWarned = false;
     uint64 TypeMismatches = 0;
-    const liberafx::GlobalSignalEvent* Delivering = nullptr; // the Signal that is with its handlers
-    int64 LastDelivery = 0;
-
-    void DeliverGlobals();
-    void DeliverGone();
-    void DeliverEnds();
-    void Tell(const liberafx::StateSignal& signal);
-    std::shared_ptr<liberafx::StateSignals> States; // #352; the first effect makes it
-    TMap<uint64, TWeakObjectPtr<ULiberaSpawnableComponent>> Players; // by effect id
-    bool bStatesTold = false; // in this frame
-    bool bTelling = false;    // in a handler of On State Signal
-    struct FEnd
-    {
-        TWeakObjectPtr<ULiberaEffectComponent> Effect;
-        uint32 Play = 0;
-        ELiberaFinishReason Reason{};
-    };
-    TArray<FEnd> Ends; // LiberaEffectFinished.cpp
-    bool bTellingEnds = false;
+    TSharedPtr<FLiberaStage> Playback;
 };

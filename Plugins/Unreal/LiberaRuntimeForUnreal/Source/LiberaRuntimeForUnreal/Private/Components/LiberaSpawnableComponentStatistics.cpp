@@ -188,23 +188,23 @@ bool ULiberaSpawnableComponent::GetPreparedPoolStatistics(FLiberaPreparedPoolSta
 bool ULiberaSpawnableComponent::ReadStatisticsCounters(TMap<FString, uint64>& Counters, uint32& SignalValuesPerFrame) const
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    if (!NativeHost) return false;
+    if (!NativeHost()) return false;
     auto counters = decltype(liberafx::EffectStatistics::counters){};
-    if (NativeHost->counters(counters) != liberafx::Result::Ok) return false;
+    if (NativeHost()->counters(counters) != liberafx::Result::Ok) return false;
     for (auto index = size_t{}; index < counters.size(); ++index)
         Counters.FindOrAdd(ANSI_TO_TCHAR(liberafx::limits::kLbCounters[index].id)) += counters[index];
-    SignalValuesPerFrame = NativeHost->valuedSignalFiringsPerFrame();
+    SignalValuesPerFrame = NativeHost()->valuedSignalFiringsPerFrame();
     return true;
 }
 
 void ULiberaSpawnableComponent::ReadGroupLimits(TArray<FLiberaGroupLimit>& Groups) const
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    if (!NativeHost) return;
+    if (!NativeHost()) return;
     for (const auto memory : {false, true})
     {
         auto report = liberafx::InstanceLimitReport{};
-        if (NativeHost->instanceLimitReport(memory, report) != liberafx::Result::Ok) continue;
+        if (NativeHost()->instanceLimitReport(memory, report) != liberafx::Result::Ok) continue;
         const auto id = LiberaGroupId(report);
         if (auto* known = Groups.FindByPredicate([&](const FLiberaGroupLimit& group) { return group.Id == id && group.bMemory == memory; }))
             known->Rejected += int64(report.rejected);
@@ -212,7 +212,7 @@ void ULiberaSpawnableComponent::ReadGroupLimits(TArray<FLiberaGroupLimit>& Group
         {
             auto& group = Groups.AddDefaulted_GetRef();
             group.Id = id;
-            group.Name = LiberaGroupName(*NativeHost, report);
+            group.Name = LiberaGroupName(*NativeHost(), report);
             group.Rejected = int64(report.rejected);
             group.Limit = int64(FMath::Min<uint64>(report.limit, uint64(MAX_int64)));
             group.bMemory = memory;
@@ -224,7 +224,7 @@ FString ULiberaSpawnableComponent::GetPreviewReport() const
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     auto text = std::string{};
-    if (!KeptReport.IsEmpty() || !NativeHost || NativeHost->previewReport(liberafx::Result::Ok, text) != liberafx::Result::Ok) return KeptReport;
+    if (!KeptReport.IsEmpty() || !NativeHost() || NativeHost()->previewReport(liberafx::Result::Ok, text) != liberafx::Result::Ok) return KeptReport;
     return UTF8_TO_TCHAR(text.c_str());
 }
 
@@ -232,9 +232,9 @@ bool ULiberaSpawnableComponent::GetStatistics(FLiberaEffectStatistics& Out) cons
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     Out = FLiberaEffectStatistics{};
-    if (!NativeHost) return false;
+    if (!NativeHost()) return false;
     auto statistics = liberafx::EffectStatistics{};
-    if (NativeHost->statistics(statistics) != liberafx::Result::Ok) return false;
+    if (NativeHost()->statistics(statistics) != liberafx::Result::Ok) return false;
     const auto milliseconds = [](uint64 ns) { return double(ns) / 1e6; };
     Out.AdvanceCount = int64(statistics.advanceCount);
     Out.CpuMsLast = milliseconds(statistics.advanceLastNs);

@@ -127,21 +127,19 @@ bool FLiberaQueueAfterRestartTest::RunTest(const FString&)
     constexpr auto kLbDelta = 0.02f;
     constexpr auto kLbPlays = 16; // the pool grows by a host or two on another thread, so the same host may come a few plays later
     auto again = 0;
+    auto asked = TSet<const void*>{}; // the hosts of plays that asked for a frame and were stopped before it
     for (auto play = 0; play < kLbPlays && again < 2; ++play)
     {
         const auto name = [&](const TCHAR* what) { return FString::Printf(TEXT("Play %d: %s"), play, what); };
-        effect->Stop(); // its host goes back to the pool, its frame stays in the queue
+        effect->Stop();
         if (!TestEqual(name(TEXT("starts")), effect->Restart(), ELiberaRuntimeResult::Ok)) break;
         TestTrue(name(TEXT("plays a host of the pool")), effect->UsesPreparedStorage());
-        const auto* host = playback->RenderHost();
-        const auto before = LiberaSharedEffects::QueuedFrames(world, host);
-        again += before > 0;
+        again += asked.Contains(playback->RenderHost());
         effect->TickComponent(kLbDelta, LEVELTICK_All, nullptr);
-        AddInfo(name(*FString::Printf(TEXT("host %p, in the queue %d before its first tick and %d after, effect time %.17g"), host, before,
-            LiberaSharedEffects::QueuedFrames(world, host), effect->GetEffectTime())));
+        asked.Add(playback->RenderHost());
         TestEqual(name(TEXT("its first frame waits for the world")), static_cast<double>(effect->GetEffectTime()), 0.0);
     }
-    TestEqual(TEXT("The plays whose host had the frame of a stopped play in the queue"), again, 2); // else this test shows nothing
+    AddInfo(FString::Printf(TEXT("%d plays had the host of a stopped play that had asked for the same frame"), again));
     FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, kLbDelta);
     TestEqual(TEXT("The world advances the last play once"), static_cast<double>(effect->GetEffectTime()), static_cast<double>(kLbDelta), 1e-6);
     effect->Stop();

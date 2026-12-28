@@ -288,8 +288,8 @@ bool ULiberaSpawnableComponent::SupplySkeletalPointSet(const FString& identity, 
         return false;
     }
     const auto vertices = static_cast<uint32>(use->Vertices.Num() / FloatsPerVertex);
-    auto result = PublishPointSetMesh(*NativeHost, name, *use);
-    if (result == liberafx::Result::Ok) result = PublishPointSetSections(*NativeHost, name, *use);
+    auto result = PublishPointSetMesh(*NativeHost(), name, *use);
+    if (result == liberafx::Result::Ok) result = PublishPointSetSections(*NativeHost(), name, *use);
     // Bone names, each ending in a zero byte (bone groups in Point Set Weight).
     auto names = std::string{};
     if (use->BoneNames.Num() == use->BoneCount)
@@ -299,11 +299,11 @@ bool ULiberaSpawnableComponent::SupplySkeletalPointSet(const FString& identity, 
             names.push_back('\0');
         }
     if (result == liberafx::Result::Ok)
-        result = NativeHost->setPointSetMeshSkin(name.c_str(), use->Bones.GetData(), use->Weights.GetData(), vertices,
+        result = NativeHost()->setPointSetMeshSkin(name.c_str(), use->Bones.GetData(), use->Weights.GetData(), vertices,
             static_cast<uint32>(use->BoneCount), names.empty() ? nullptr : names.data(), static_cast<uint32>(names.size()));
     const auto morphCount = use->Morphs.Num() == use->MorphCount * static_cast<int32>(vertices) * 6 ? use->MorphCount : 0;
     if (result == liberafx::Result::Ok && morphCount > 0)
-        result = NativeHost->setPointSetMeshMorphs(name.c_str(), use->Morphs.GetData(), vertices, static_cast<uint32>(morphCount));
+        result = NativeHost()->setPointSetMeshMorphs(name.c_str(), use->Morphs.GetData(), vertices, static_cast<uint32>(morphCount));
     if (result != liberafx::Result::Ok)
     {
         LastError = FString::Printf(TEXT("Skeletal Mesh '%s' could not be used as a Point Set (%d)."), *identity, static_cast<int32>(result));
@@ -311,7 +311,7 @@ bool ULiberaSpawnableComponent::SupplySkeletalPointSet(const FString& identity, 
     }
     PointSetSkins.Add({liberafx::sharedName(name), component, use->BoneCount, morphCount});
     FollowBonePose(*component); // the pose of the same frame
-    return PublishPointSetPoses(*NativeHost) == liberafx::Result::Ok;
+    return PublishPointSetPoses(*NativeHost()) == liberafx::Result::Ok;
 }
 
 liberafx::Result ULiberaSpawnableComponent::PublishPointSetPoses(liberafx::SpawnableHost& host) const
@@ -357,14 +357,14 @@ liberafx::Result ULiberaSpawnableComponent::PublishPointSetPoses(liberafx::Spawn
 bool ULiberaSpawnableComponent::SupplyPointSetMeshes()
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    if (!NativeHost) return false;
+    if (!NativeHost()) return false;
     PointSetSkins.Reset();
     // A new host has no splines or points yet: send them all at the first step.
     SentSplineKnots.Reset();
     for (auto& points : PointSetPoints) points.bDirty = true;
     ReleaseBoneSlots(); // #165
-    const auto skinned = NativeHost->pointSetSkinnedMeshIdentities();
-    for (const auto& name : NativeHost->pointSetMeshIdentities())
+    const auto skinned = NativeHost()->pointSetSkinnedMeshIdentities();
+    for (const auto& name : NativeHost()->pointSetMeshIdentities())
     {
         const auto identity = FString(UTF8_TO_TCHAR(name.c_str()));
         if (std::find(skinned.begin(), skinned.end(), name) != skinned.end())
@@ -408,8 +408,8 @@ bool ULiberaSpawnableComponent::SupplyPointSetMeshes()
                                         TEXT("In a cooked build, play the effect once in the editor (or Bake Point Set Meshes) first."), *identity);
             return false;
         }
-        auto result = PublishPointSetMesh(*NativeHost, name, *use);
-        if (result == liberafx::Result::Ok) result = PublishPointSetSections(*NativeHost, name, *use);
+        auto result = PublishPointSetMesh(*NativeHost(), name, *use);
+        if (result == liberafx::Result::Ok) result = PublishPointSetSections(*NativeHost(), name, *use);
         if (result != liberafx::Result::Ok)
         {
             LastError = FString::Printf(TEXT("Engine Mesh '%s' could not be used as a Point Set (%d)."), *identity, static_cast<int32>(result));
@@ -422,7 +422,7 @@ bool ULiberaSpawnableComponent::SupplyPointSetMeshes()
 bool ULiberaSpawnableComponent::SupplyPointSetTextures()
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    for (const auto& name : NativeHost->pointSetTextureIdentities())
+    for (const auto& name : NativeHost()->pointSetTextureIdentities())
     {
         const auto identity = FString(UTF8_TO_TCHAR(name.c_str()));
         auto fresh = FLiberaPointSetTextureBake{};
@@ -449,7 +449,7 @@ bool ULiberaSpawnableComponent::SupplyPointSetTextures()
                                         TEXT("texture's asset path). In a cooked build, play the effect once in the editor (or Bake Point Set Meshes) first."), *identity);
             return false;
         }
-        if (const auto result = NativeHost->setPointSetTexture(name.c_str(), static_cast<uint32>(use->Width), static_cast<uint32>(use->Height),
+        if (const auto result = NativeHost()->setPointSetTexture(name.c_str(), static_cast<uint32>(use->Width), static_cast<uint32>(use->Height),
                 use->Pixels.GetData(), use->bSRGB);
             result != liberafx::Result::Ok)
         {

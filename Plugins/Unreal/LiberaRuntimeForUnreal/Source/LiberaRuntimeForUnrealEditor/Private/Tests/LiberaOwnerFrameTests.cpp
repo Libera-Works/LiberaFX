@@ -115,9 +115,9 @@ USceneComponent *AddRoot(AActor &actor, USceneComponent *root)
 }
 
 // The number of frames that the effect lies behind, the largest of all frames; INDEX_NONE: it was in no place of its owner.
-int32 Behind(FAutomationTestBase &test, const FCase &row, ULiberaSpawnableAsset &package, bool shared, USkeletalMesh *character, UAnimSequence *walk)
+int32 Behind(FAutomationTestBase &test, const FCase &row, ULiberaSpawnableAsset &package, USkeletalMesh *character, UAnimSequence *walk)
 {
-    const auto name = FString::Printf(TEXT("%s, %s"), row.Name, shared ? TEXT("together") : TEXT("alone"));
+    const auto name = FString(row.Name);
     FStage stage;
     auto *actor = stage.World->SpawnActor<AActor>();
     USceneComponent *place = nullptr;
@@ -153,7 +153,6 @@ int32 Behind(FAutomationTestBase &test, const FCase &row, ULiberaSpawnableAsset 
     }
     auto *effect = NewObject<ULiberaEffectComponent>(moved);
     effect->SetAutoActivate(false);
-    effect->bUseSharedSimulation = shared;
     effect->Package = &package;
     if (mesh) effect->SetupAttachment(mesh, TEXT("hand_l"));
     else effect->SetupAttachment(moved->GetRootComponent());
@@ -220,14 +219,13 @@ bool FLiberaOwnerFrameTest::RunTest(const FString &)
     const auto character = TStrongObjectPtr<USkeletalMesh>(LoadObject<USkeletalMesh>(nullptr, *(folder + TEXT("TutorialTPP.TutorialTPP"))));
     const auto walk = TStrongObjectPtr<UAnimSequence>(LoadObject<UAnimSequence>(nullptr, *(folder + TEXT("Tutorial_Walk_Fwd.Tutorial_Walk_Fwd"))));
     if (!TestNotNull(TEXT("Character"), character.Get()) || !TestNotNull(TEXT("Walk"), walk.Get())) return false;
-    for (const auto shared : {true, false})
-        for (const auto &row : kLbCases)
-        {
-            const auto behind = Behind(*this, row, *package, shared, character.Get(), walk.Get());
-            if (behind == INDEX_NONE) continue;
-            AddInfo(FString::Printf(TEXT("%s, %s: %d frames behind (allowed %d)"), row.Name, shared ? TEXT("together") : TEXT("alone"), behind, row.Allowed));
-            TestTrue(FString::Printf(TEXT("%s, %s: not more than %d frames behind"), row.Name, shared ? TEXT("together") : TEXT("alone"), row.Allowed), behind <= row.Allowed);
-        }
+    for (const auto &row : kLbCases)
+    {
+        const auto behind = Behind(*this, row, *package, character.Get(), walk.Get());
+        if (behind == INDEX_NONE) continue;
+        AddInfo(FString::Printf(TEXT("%s: %d frames behind (allowed %d)"), row.Name, behind, row.Allowed));
+        TestTrue(FString::Printf(TEXT("%s: not more than %d frames behind"), row.Name, row.Allowed), behind <= row.Allowed);
+    }
     return !HasAnyErrors();
 }
 #endif

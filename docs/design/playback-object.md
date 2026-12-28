@@ -64,6 +64,9 @@ of their own and are not told directly behind each effect's Signals.
 
 - Stop, Restart, delete: the waiting Signals of that effect go, the global ones too. Its end comes in line 5 of the same frame.
 - Play, Restart: the new play advances first in the next frame. It is not in the array of 2, so this needs no rule for two effects.
+  Only a handler has to wait. **What the game does before `begin_frame` belongs to this frame**, whatever the order of its objects: when it
+  restarts an effect that has already asked for the frame (1), the new play takes this frame, from its beginning. An effect that did not
+  play has not asked, so its first Play waits until its component ticks.
 - SendSignal and then `finish(0)`: what the effect answers to this last Signal comes in the same frame, after lines 3 and 4 and before line 5: first its own Signals, then its global ones. Each play has one such round. It cannot
   go on for ever: an effect that is over takes no Signal (`NotReady`), and a Property that a handler of the round still sets is not told any more. A Stop or a delete drops this round like every waiting Signal. When the handler of an
   end (line 5) does it, the round and the end come in the next frame, also when the engine does not add the effect again.
@@ -241,7 +244,7 @@ is not part of this step; the state is no longer mirrored, both read the player.
 | 1 | Core: player and stage with their tests, and the C interface. No engine uses it. **Done 2026-12-28** | Core plays **all** 40 cases of the table through the C interface; the target events are its expectation (`--playback-table`, `liberafx_stage_tests`) |
 | 2 | Godot. **Done 2026-12-28** | its table; the pictures and tests of playback |
 | 3 | Unity. **Written 2026-12-28** | its table, played once; the pictures and tests of playback (`LiberaPlaybackFrameVerification`) |
-| 4 | Unreal | the same, both passes, and the ship build |
+| 4 | Unreal. **Done 2026-12-28** | the same, both passes, and the ship build |
 
 Godot first: it shares always, draws before it tells, and has `finished` in the right frame, so it changes least, and it calls Core without the C interface. Unity second, because it is the proof of the C interface before the release
 candidate. Unreal last: the advance on a task and the two components make it the largest. Each engine is one request that deletes its old code. All three land together in batch 16 (decided): between them the engines would tell a different order. Step 1 lands alone. After Godot, Unity and Unreal can be done at the same time.
@@ -276,6 +279,13 @@ candidate. Unreal last: the advance on a task and the two components make it the
 - *The end of the old play comes a frame later* than the Stop that caused it. What the component resets at `finished` must not touch something that has begun since: in Godot it stopped the preview of a clip.
 - *One way to step.* A step by hand is a step of the world: a global Signal that waits is heard by the effects of that step, and those left out miss it, as in a paused effect. A test that stepped its effects one after the other steps them together now.
 - *Listeners of one event* all hear it, also when the first one stops the effect. Core drops what waits behind it.
+
+**Learned with Unreal:**
+
+- *`finish(0)` still needs the component's tick*: the end is told with the frame that the component is added to, also when it is paused. So the tick stays on until the player has no host.
+- *A component that a handler destroys* takes its player along. Keep the player until after `end_frame`, or its Gone is lost.
+- *A level that goes while the task has its effects* waits for the task and draws and tells nothing. The same holds when a handler ends the level.
+- *A refused call is not an error of the play.* It returns why, and no event comes.
 
 Old expectations that change on purpose, to be searched in the tests of the engine: the event of a Signal can be read after a Restart in its handler (`After Restart the event has nothing to read` in `LiberaGameApiVerification.Signals.cs`
 and `LiberaGameApiSignalTests.cpp`); the global Signals of an effect that a handler destroys are not heard any more; the start step of a Restart inside a script action is made in the call; the effect time after an error.

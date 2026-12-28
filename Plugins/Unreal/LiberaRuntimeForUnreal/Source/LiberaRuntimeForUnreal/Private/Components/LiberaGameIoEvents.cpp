@@ -6,59 +6,25 @@
 #include "LiberaGlobalGameIo.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableComponentPrivate.h"
-#include "liberafx/engine/Math/LbCoordinateBasis.h"
-
-ULiberaSpawnableComponent::FEventDelivery::FEventDelivery(ULiberaSpawnableComponent& component)
-    : Component(component), Outer(component.DeliveringHost), Host(component.NativeHost.Get()),
-      OuterDelivery(component.CurrentDelivery)
-{
-    Component.DeliveringHost = Host;
-}
-
-ULiberaSpawnableComponent::FEventDelivery::~FEventDelivery()
-{
-    Component.CurrentDelivery = OuterDelivery;
-    if (Outer == Host) return; // inside a handler of the same host: that delivery ends it
-    // A start in a handler took both away already.
-    if (Component.DeliveringHost == Host) Component.DeliveringHost = Outer;
-    if (Component.HeldHost.Get() == Host) Component.HeldHost.Reset();
-}
+#include "Transport/LiberaStage.h"
 
 auto ULiberaSpawnableComponent::GetEventProperty(const FLiberaGameIoEvent& event, const FString& name,
     TArray<double>& values) const -> ELiberaRuntimeResult
 {
     values.Reset();
-    if (!DeliveringHost || event.Delivery == 0 || event.Delivery != CurrentDelivery) return ELiberaRuntimeResult::NotReady;
-    auto native = liberafx::NamedIoEvent{};
-    native.kind = liberafx::NamedIoKind::OutputSignal;
-    native.properties = static_cast<uint32>(event.Properties);
-    double lanes[16]{};
-    auto width = std::uint8_t{};
-    const auto result = DeliveringHost->eventProperty(native, FTCHARToUTF8(*name).Get(), lanes, width);
-    if (result == liberafx::Result::Ok) values.Append(lanes, width);
-    return ToLiberaResult(result);
+    return Stage ? Stage->GetEventProperty(event, name, values) : ELiberaRuntimeResult::NotReady;
 }
 
 auto ULiberaSpawnableComponent::GetEventPropertyInWorld(const FLiberaGameIoEvent& event, const FString& name,
     ELiberaSpatialValueKind kind, TArray<double>& world) const -> ELiberaRuntimeResult
 {
-    auto values = TArray<double>{};
     world.Reset();
-    const auto read = GetEventProperty(event, name, values);
-    if (read != ELiberaRuntimeResult::Ok) return read;
-    const auto width = values.Num();
-    if (!liberafx::validSpatialWidth(static_cast<liberafx::SpatialValueKind>(kind), static_cast<std::size_t>(width))) return ELiberaRuntimeResult::InvalidValueType;
-    world.SetNumZeroed(width);
-    // Axes and units only: what the game sets as a place comes back as that place (§3.3).
-    const auto result = liberafx::convertCoordinates(DeliveringHost->coordinateBasis(),
-        static_cast<liberafx::SpatialValueKind>(kind), true, values.GetData(), static_cast<std::size_t>(width), world.GetData());
-    if (result != liberafx::Result::Ok) world.Reset();
-    return ToLiberaResult(result);
+    return Stage ? Stage->GetEventPropertyInWorld(event, name, kind, world) : ELiberaRuntimeResult::NotReady;
 }
 
 bool ULiberaSpawnableComponent::HasOutputSignal(const FString& name, FString& names) const
 {
-    names = NativeHost ? FString(UTF8_TO_TCHAR(NativeHost->outputSignalNames().c_str())) : FString{};
+    names = NativeHost() ? FString(UTF8_TO_TCHAR(NativeHost()->outputSignalNames().c_str())) : FString{};
     auto all = TArray<FString>{};
     names.ParseIntoArray(all, TEXT("\n"));
     names = all.IsEmpty() ? FString(TEXT("none")) : FString::Join(all, TEXT(", "));

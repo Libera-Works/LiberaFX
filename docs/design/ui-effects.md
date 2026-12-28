@@ -223,8 +223,7 @@ sorting layers. Their View Place is for UI only.
 | Shaders | none contains 100; sizes arrive converted or multiplied by the units **[code]** |
 
 The shared world is the serious one. If a UI effect with 80 pixels per metre happens to be first in the list, the Fields
-of the whole game are converted with 80 instead of 100. Unity and Godot play every effect in the shared world, and Unreal's
-switch `bUseSharedSimulation` goes with #574 as well. So:
+of the whole game are converted with 80 instead of 100. Nothing takes an effect out of the shared world since #574. So:
 
 - A UI effect that keeps the engine's basis (texture way) is safe in the shared world.
 - A UI effect with a pixel basis (direct way) must not join it. It needs a second effect world for the UI.

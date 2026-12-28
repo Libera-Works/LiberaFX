@@ -1,6 +1,7 @@
 // #290 (docs/design/game-api.md §2.2, §2.3): the state of an effect and the calls that change it: play, restart, pause,
 // stop, and waiting for a soft Point Set library to be bound or loaded. CreateHost is in LiberaSpawnableComponent.cpp.
 #include "Transport/LiberaSharedEffectWorld.h"
+#include "Transport/LiberaStage.h"
 #include "LiberaSpawnableComponent.h"
 #include "LiberaSpawnableComponentPrivate.h"
 #include "Engine/AssetManager.h"
@@ -12,49 +13,66 @@
 #include "LiberaSpawnableAsset.h"
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
 
-auto ULiberaSpawnableComponent::GetState() const -> ELiberaEffectState
+static ELiberaEffectState ToState(liberafx::PlayState state)
 {
-    if (bFailed) return ELiberaEffectState::Failed;
-    if (bLoading) return ELiberaEffectState::Loading;
-    if (!NativeHost) return ELiberaEffectState::Idle;
-    // Over, but its last Signals come with the next frame: Ending until they are delivered, also for their handlers.
-    if (bRootFinished && !bForceTerminated && (bGameIoWaiting || EventDrainDepth > 0)) return ELiberaEffectState::Ending;
-    if (bRootFinished || bForceTerminated) return ELiberaEffectState::Finished;
-    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    // The debugger's job owns the host while it runs. A handler in the last frame runs before bRootFinished is set.
-    return !DebugJobPending() && (NativeHost->rootEnding() || NativeHost->rootFinished()) ? ELiberaEffectState::Ending : ELiberaEffectState::Playing;
+    switch (state)
+    {
+    case liberafx::PlayState::Idle: return ELiberaEffectState::Idle;
+    case liberafx::PlayState::Loading: return ELiberaEffectState::Loading;
+    case liberafx::PlayState::Playing: return ELiberaEffectState::Playing;
+    case liberafx::PlayState::Ending: return ELiberaEffectState::Ending;
+    case liberafx::PlayState::Finished: return ELiberaEffectState::Finished;
+    case liberafx::PlayState::Failed: return ELiberaEffectState::Failed;
+    }
+    return ELiberaEffectState::Idle;
 }
 
-// The first rows of GetState, which need no host.
+auto ULiberaSpawnableComponent::GetState() const -> ELiberaEffectState
+{
+    if (!Player) return ELiberaEffectState::Idle;
+    if (DebugJobPending()) return ELiberaEffectState::Playing; // the debugger's job owns the host while it runs
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
+    return ToState(Player->state());
+}
+
 bool ULiberaSpawnableComponent::IsOver() const
 {
-    if (bFailed) return true;
-    if (bLoading) return false;
-    if (!NativeHost || bForceTerminated) return true;
-    return bRootFinished && !bGameIoWaiting && EventDrainDepth == 0;
+    if (!Player) return true;
+    if (DebugJobPending() || LiberaSharedEffects::IsAdvancing(GetWorld())) return false; // what advances plays
+    const auto state = Player->state();
+    return state == liberafx::PlayState::Idle || state == liberafx::PlayState::Finished || state == liberafx::PlayState::Failed;
 }
 
 auto ULiberaSpawnableComponent::Play() -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
-    if (!IsRegistered()) return Report(ELiberaRuntimeResult::NotReady);
-    if (bStopping) return Report(ELiberaRuntimeResult::Busy);
-    const auto state = GetState();
-    if (state == ELiberaEffectState::Loading || state == ELiberaEffectState::Playing || state == ELiberaEffectState::Ending) return SetPaused(false);
-    return Restart();
+    if (!IsRegistered() || !EnsurePlayer()) return Report(ELiberaRuntimeResult::NotReady);
+    if (!IsOver()) return SetPaused(false);
+    auto needsHost = false;
+    if (const auto result = Player->play(needsHost); result != liberafx::Result::Ok) return Report(ToLiberaResult(result));
+    ChooseSeed();
+    return StartHost();
 }
 
 auto ULiberaSpawnableComponent::Restart() -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
-    if (!IsRegistered()) return Report(ELiberaRuntimeResult::NotReady);
-    if (bStopping) return Report(ELiberaRuntimeResult::Busy);
+    if (!IsRegistered() || !EnsurePlayer()) return Report(ELiberaRuntimeResult::NotReady);
     const auto stopped = Stop();
-    if (stopped != ELiberaRuntimeResult::Ok) return stopped;
-    ChooseSeed();
-    return StartHost();
+    return stopped == ELiberaRuntimeResult::Ok ? Play() : stopped;
+}
+
+auto ULiberaSpawnableComponent::PlayWithoutPackage() -> ELiberaRuntimeResult
+{
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
+    if (!IsRegistered() || !EnsurePlayer()) return LastResult = ELiberaRuntimeResult::NotReady;
+    if (const auto stopped = Stop(); stopped != ELiberaRuntimeResult::Ok) return stopped;
+    LastError.Reset();
+    ReportedError.Reset();
+    auto needsHost = false;
+    return LastResult = ToLiberaResult(Player->play(needsHost));
 }
 
 // #416 (docs/design/game-seed.md §4): the order of the Play calls decides who gets which seed, not how long each one loads.
@@ -84,32 +102,29 @@ auto ULiberaSpawnableComponent::SetPaused(bool bPause) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
-    if (bLoading) bPaused = bPause; // FinishLoading applies it
-    if (!NativeHost || bRootFinished || bForceTerminated) return LastResult = ELiberaRuntimeResult::Ok;
-    // #290: the global Signals of the pause pass by unheard, also for an effect that advances on its own.
-    if (bPaused && !bPause)
-    {
+    if (!Player) return LastResult = ELiberaRuntimeResult::Ok;
 #if PLATFORM_WINDOWS
-        if (DebugJobPending()) DebugState->skipSignals = true; // #440: the worker has the host; TickDebugger does it after the job
-        else
-#endif
-            NativeHost->skipGlobalSignals();
+    // #440, #290: the global Signals of the pause pass by unheard. While the worker has the host, TickDebugger sees to it after the job.
+    if (DebugJobPending())
+    {
+        DebugState->skipSignals |= bPaused && !bPause;
+        bPaused = bPause;
+        bIsPlaying = !bPause;
+        return LastResult = ELiberaRuntimeResult::Ok;
     }
-    bPaused = bPause;
-    bIsPlaying = !bPause;
-    SetComponentTickEnabled(bIsPlaying || DebugJobPending());
-    return LastResult = ELiberaRuntimeResult::Ok;
+#endif
+    const auto result = Player->setPaused(bPause);
+    Follow();
+    return LastResult = ToLiberaResult(result);
 }
 
 auto ULiberaSpawnableComponent::StartHost() -> ELiberaRuntimeResult
 {
-    bLoading = bFailed = false;
+    bLoading = false;
     LastError.Reset();
     ReportedError.Reset();
-    bStarting = true; // Report sets bFailed; a handler inside CreateHost may stop the effect or play it again
     const auto result = CreateHost();
-    bStarting = false;
-    if (bLoading) SetComponentTickEnabled(true);
+    if (bLoading) Follow(); // it ticks, to see what the game binds
     return result;
 }
 
@@ -151,7 +166,6 @@ ELiberaRuntimeResult ULiberaSpawnableComponent::BindSoftLibraries(TConstArrayVie
             cannotLoad(missing);
             SoftLibraryLoad.Reset();
             Fail(ELiberaRuntimeResult::InvalidArgument);
-            OnSharedFrameCompleted.Broadcast();
             return;
         }
         for (const auto& library : Package->SoftLibraries)
@@ -170,69 +184,35 @@ ELiberaRuntimeResult ULiberaSpawnableComponent::BindSoftLibraries(TConstArrayVie
 
 void ULiberaSpawnableComponent::FinishLoading()
 {
-    const auto paused = bPaused;
     SoftLibraryLoad.Reset();
-    bPaused = false;
     if (Package != AwaitedPackage.Get()) ChooseSeed(); // the seed it waited with is the other effect's
-    (void)StartHost();
-    if (paused) SetPaused(true);
-    OnSharedFrameCompleted.Broadcast(); // the effect component mirrors the state and takes the ticking over
-}
-
-auto ULiberaSpawnableComponent::Fail(ELiberaRuntimeResult result) -> ELiberaRuntimeResult
-{
-    EndStates(static_cast<uint8>(liberafx::GoneReason::Failed));
-    ReleaseHost(result);
-    bFailed = true;
-    return Report(result);
+    (void)StartHost(); // a pause since then holds: the player has it
 }
 
 auto ULiberaSpawnableComponent::Stop(FLiberaAnyName SignalName) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
-    if (bStopping) return ELiberaRuntimeResult::Busy;
-    bStarting = false;
+    if (!Player) return LastResult = ELiberaRuntimeResult::Ok;
     BeginAgain = EBeginAgain::No;
-    if (!SignalName.IsEmpty() && NativeHost) // while Loading it is a plain Stop
+    if (!SignalName.IsEmpty() && !bLoading && Player->state() != liberafx::PlayState::Idle) // while Loading it is a plain Stop
     {
-        if (bRootFinished || bForceTerminated) return LastResult = ELiberaRuntimeResult::Ok;
-        if (DebugState) return ELiberaRuntimeResult::Busy; // as every Signal that has a value
-        const auto generation = HostGeneration;
-        auto outcome = liberafx::StopOutcome::Killed;
-        const auto result = NativeHost->stopWithSignal(liberafx::NameId::of(SignalName.Id), outcome);
+        if (DebugState && Player->host()) return ELiberaRuntimeResult::Busy; // as every Signal that has a value
+        KeepReport(NativeHost(), ELiberaRuntimeResult::Ok);
+        const auto result = Player->stop(liberafx::NameId::of(SignalName.Id));
         if (result != liberafx::Result::Ok) return Report(ToLiberaResult(result));
-        if (outcome != liberafx::StopOutcome::Killed)
-        {
-            DrainEvents(false);
-            if (generation != HostGeneration || !RefreshRendering()) return LastResult;
-            return Report(ELiberaRuntimeResult::Ok);
-        }
-        ReleaseHost(); // it has no such Signal: stopped, its render data and GPU buffers released
+        if (Player->host()) return Settle(static_cast<uint8>(result)); // it got the Signal and ends itself
+        Follow();
+        return LastResult = ELiberaRuntimeResult::Ok;
     }
+    bLoading = false;
     if (SoftLibraryLoad) SoftLibraryLoad->CancelHandle(); // its completion, also one already due, does not run
     SoftLibraryLoad.Reset();
-    TGuardValue<bool> stopping(bStopping, true);
-    if (NativeHost)
-    {
-        ReleaseDebugger();
-        auto* current = NativeHost.Get();
-        const auto generation = HostGeneration;
-        auto result = bForceTerminated ? liberafx::Result::Ok : liberafx::Result::QueueRejected;
-        for (auto attempt = 0; result == liberafx::Result::QueueRejected && attempt < 16; ++attempt)
-        {
-            result = current->stop(); // drops the Output Signals that wait
-            DrainEvents(false);
-            if (HostGeneration != generation) return LastResult;
-        }
-        if (result != liberafx::Result::Ok) return Report(ToLiberaResult(result));
-        ReleaseHost();
-    }
-    bLoading = bFailed = bForceTerminated = bRootFinished = bPaused = bIsPlaying = false;
-    TimeSeconds = 0;
-    RealTimeSeconds = 0;
-    SetComponentTickEnabled(false);
-    return LastResult = ELiberaRuntimeResult::Ok;
+    KeepReport(NativeHost(), ELiberaRuntimeResult::Ok);
+    ReleaseDebugger();
+    const auto result = Player->stop(); // drops the Output Signals that wait
+    Follow();
+    return LastResult = ToLiberaResult(result);
 }
 
 auto ULiberaSpawnableComponent::GetPropertyValues(FLiberaAnyName name, TArray<double>& values) const -> ELiberaRuntimeResult
@@ -240,11 +220,11 @@ auto ULiberaSpawnableComponent::GetPropertyValues(FLiberaAnyName name, TArray<do
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     values.Reset();
-    if (!NativeHost) return ELiberaRuntimeResult::NotReady;
+    if (!NativeHost()) return ELiberaRuntimeResult::NotReady;
     if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
     double lanes[16]{};
     auto width = std::uint8_t{};
-    const auto result = NativeHost->gameProperty(liberafx::NameId::of(name.Id), lanes, width);
+    const auto result = NativeHost()->gameProperty(liberafx::NameId::of(name.Id), lanes, width);
     if (result == liberafx::Result::Ok) values.Append(lanes, width);
     return ToLiberaResult(result);
 }
@@ -253,7 +233,7 @@ auto ULiberaSpawnableComponent::ClearProperty(FLiberaAnyName name) -> ELiberaRun
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
-    if (!NativeHost) return Report(ELiberaRuntimeResult::NotReady);
+    if (!NativeHost()) return Report(ELiberaRuntimeResult::NotReady);
     if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
-    return Report(ToLiberaResult(NativeHost->clearGameProperty(liberafx::NameId::of(name.Id))));
+    return Report(ToLiberaResult(NativeHost()->clearGameProperty(liberafx::NameId::of(name.Id))));
 }

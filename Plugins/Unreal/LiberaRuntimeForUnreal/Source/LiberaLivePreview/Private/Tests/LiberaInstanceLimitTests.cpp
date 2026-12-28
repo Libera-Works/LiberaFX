@@ -143,7 +143,6 @@ bool FLiberaFullEventQueueTest::RunTest(const FString&)
     }
     auto asset = NewObject<ULiberaSpawnableAsset>();
     if (!TestEqual(TEXT("The package is accepted"), asset->SetPackageBytes(packageBytes), ELiberaRuntimeResult::Ok)) return false;
-    for (const auto shared : {false, true})
     {
         auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false)
             .CreatePhysicsScene(false).CreateNavigation(false).CreateAISystem(false)
@@ -156,10 +155,8 @@ bool FLiberaFullEventQueueTest::RunTest(const FString&)
         component->bAutoPlay = false;
         component->Package = asset;
         component->EventCapacity = 2;
-        component->bUseSharedSimulation = shared;
         actor->AddInstanceComponent(component);
         component->RegisterComponent();
-        const auto name = FString(shared ? TEXT(" (shared)") : TEXT(" (alone)"));
         const auto frame = [&]
         {
             component->TickComponent(kDelta, LEVELTICK_All, nullptr);
@@ -169,7 +166,7 @@ bool FLiberaFullEventQueueTest::RunTest(const FString&)
         const auto fire = [&]
         {
             for (auto shot = 0; shot < kShots; ++shot)
-                TestTrue(TEXT("A shot is taken") + name,
+                TestTrue(TEXT("A shot is taken"),
                     component->RenderHost()->fireGameSignal("fire") == liberafx::Result::Ok);
         };
         const auto alive = [&]
@@ -182,28 +179,28 @@ bool FLiberaFullEventQueueTest::RunTest(const FString&)
             }
             return count;
         };
-        if (TestEqual(TEXT("The weapon plays") + name, component->Play(), ELiberaRuntimeResult::Ok))
+        if (TestEqual(TEXT("The weapon plays"), component->Play(), ELiberaRuntimeResult::Ok))
         {
             frame();
             // So many shots do make the host refuse. It may refuse only once until events are read, so this is asked
             // apart from the frame below, which must meet a refusal of its own.
             fire();
-            TestTrue(TEXT("The host refuses to advance while the events wait") + name,
+            TestTrue(TEXT("The host refuses to advance while the events wait"),
                 component->RenderHost()->advance(component->RealTimeSeconds, 0) == liberafx::Result::QueueRejected);
             frame();
-            TestEqual(TEXT("The first shots spawned") + name, alive(), kShots);
+            TestEqual(TEXT("The first shots spawned"), alive(), kShots);
             const auto before = component->RealTimeSeconds;
             fire();
             frame();
-            TestTrue(TEXT("The effect plays on") + name, component->bIsPlaying && component->LastResult == ELiberaRuntimeResult::Ok);
-            TestEqual(TEXT("Every shot spawned") + name, alive(), 2 * kShots);
-            TestEqual(TEXT("The time moved by the whole frame") + name, component->RealTimeSeconds, before + double(kDelta), 1e-9);
-            TestEqual(TEXT("So did the host's") + name, component->RenderHost()->timeSnapshot().realTime, before + double(kDelta), 1e-9);
+            TestTrue(TEXT("The effect plays on"), component->bIsPlaying && component->LastResult == ELiberaRuntimeResult::Ok);
+            TestEqual(TEXT("Every shot spawned"), alive(), 2 * kShots);
+            TestEqual(TEXT("The time moved by the whole frame"), component->RealTimeSeconds, before + double(kDelta), 1e-9);
+            TestEqual(TEXT("So did the host's"), component->RenderHost()->timeSnapshot().realTime, before + double(kDelta), 1e-9);
             // Parameters set while paused advance by no time at all, and also read the events first.
             component->SetPaused(true);
             fire();
-            TestEqual(TEXT("Parameters are taken with a full queue") + name, component->SetNodeParameters(nullptr, 0), ELiberaRuntimeResult::Ok);
-            TestEqual(TEXT("Those shots spawned too") + name, alive(), 3 * kShots);
+            TestEqual(TEXT("Parameters are taken with a full queue"), component->SetNodeParameters(nullptr, 0), ELiberaRuntimeResult::Ok);
+            TestEqual(TEXT("Those shots spawned too"), alive(), 3 * kShots);
         }
         component->Stop();
         world->DestroyWorld(false);

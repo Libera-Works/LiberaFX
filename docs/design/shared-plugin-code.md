@@ -202,7 +202,7 @@ repaired before the playback object, except a crash or a lost event.
   order in which they began to play. A play that a handler starts advances first in the next frame, whichever effect started it. The same with
   and without the shared simulation.
 
-What Unity and Godot did before the playback object, from the table [run 2026-12-28; Unreal follows]. Both play with it now, do what the target says, and have no `differs` line left:
+What Unity and Godot did before the playback object, from the table [run 2026-12-28]. All three engines play with it now, do what the target says, and have no `differs` line left:
 
 | | Unity | Godot | Target |
 | --- | --- | --- | --- |
@@ -219,7 +219,7 @@ What Unity and Godot did before the playback object, from the table [run 2026-12
 | An error while it plays | the error, Gone, `finished` | Gone, the error, `finished` | B1 |
 | The answer to a call in a handler of a Signal, an error or the end | Ok | Ok | Ok (#7; handlers of script actions are not in the table) |
 
-Without the shared simulation, Unity told the Signals of one effect before the next one advances. B4 took that away, and the switch is gone.
+Without the shared simulation, Unity told the Signals of one effect before the next one advances. B4 took that away, and the switch is gone in Unity and Unreal. Unreal plays the table with the advance in the frame and on a task, with the same result.
 
 **For the release notes when it lands, Unity:** the setting Shared Simulation is gone. Every effect now shares World Fields and points, and
 counts in the budget. An effect that must not feel a wind reads no Field, or reads one with another tag. `Finished` comes in the frame in
@@ -466,7 +466,8 @@ Step 7 touches nothing of the others and can run beside them. Every step deletes
 | One description of the sprite, model and decal rows (§2.6); then Unity's mirror, when the C ABI has settled | 10 | C2, after the fluids |
 | Sprite batches: the rows of §3 | 8 | open, what has landed is being checked |
 | Playback object (§2.4): the table of events and expected states, the object in Core, then Godot | 9 | A |
-| Playback object: Unity and Unreal, at the same time, after Godot | 9 | open |
+| Playback object: Unreal | 9 | A |
+| Playback object: Unity | 9 | B2 |
 
 **Together about 10,000 / 11,000 / 13,000 lines, a fifth to a quarter of each plugin.** A plugin stays large, because components, materials and hand-over to the scene are real engine work.
 The larger gain is later: a new compute feature is a shader and Core code, and nothing in a plugin.

@@ -8,6 +8,7 @@
 #include "LiberaEffectComponent.h"
 #include "LiberaNativeState.h"
 #include "LiberaSharedEffectWorld.h"
+#include "LiberaStage.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableComponent.h"
 #include "Misc/ConfigCacheIni.h"
@@ -140,12 +141,23 @@ void ULiberaGlobals::Deinitialize()
         Made.reset();
     }
     Bindings.Reset();
-    Senders.Reset();
     OnSignal.Clear();
     OnStateSignal.Clear();
-    States.reset();
-    Players.Reset();
+    if (Playback) Playback->End();
+    Playback.Reset(); // the players that are left hold it
     Super::Deinitialize();
+}
+
+TSharedPtr<FLiberaStage> ULiberaGlobals::Stage()
+{
+    if (!Playback && !bEnded) Playback = FLiberaStage::Create(this);
+    return Playback;
+}
+
+liberafx::CoordinateBasis ULiberaGlobals::Basis() const
+{
+    return Axes == FIntVector::ZeroValue ? liberafx::CoordinateBasis::unreal()
+                                         : liberafx::CoordinateBasis{{Axes.X, Axes.Y, Axes.Z}, UnitsPerMetre};
 }
 
 void ULiberaGlobals::AdoptBasis(const liberafx::SpawnableHost& host, liberafx::GlobalGameIo& store)
@@ -171,26 +183,21 @@ void ULiberaGlobals::Join(ULiberaSpawnableComponent& component, liberafx::Spawna
     const auto store = Store();
     if (!store) return;
     AdoptBasis(host, *store);
-    component.GlobalSender = ++LastSender;
-    Senders.Add(component.GlobalSender, &component);
-    host.setGlobalSender(component.GlobalSender);
-    // The first step is made alone, before the world's next advance: the effect has the store itself until then.
+    // Its first step sends before it is in a world: the stage gives the effect the store when it begins.
+    const auto stage = Stage();
+    if (const auto result = stage ? stage->Native()->setGlobals(store) : liberafx::Result::NotReady; result != liberafx::Result::Ok)
+        UE_LOG(LogLiberaGlobals, Error, TEXT("LIBERA FX: an effect cannot use the game's globals (%s)."),
+            *UEnum::GetValueAsString(ToLiberaResult(result)));
     if (const auto result = host.setGlobalGameIo(store); result != liberafx::Result::Ok)
         UE_LOG(LogLiberaGlobals, Error, TEXT("LIBERA FX: an effect cannot use the game's globals (%s)."),
             *UEnum::GetValueAsString(ToLiberaResult(result)));
-    LiberaSharedEffects::UseGlobals(component.GetWorld(), *this, store);
+    LiberaSharedEffects::UseGlobals(component.GetWorld(), store);
     if (const auto mismatches = store->statistics().typeMismatches; mismatches > TypeMismatches)
     {
         TypeMismatches = mismatches;
         UE_LOG(LogLiberaGlobals, Warning, TEXT("LIBERA FX: %s was exported when one of its globals had another type. That one keeps its "
             "initial value and hears nothing. Export the effect again."), component.Package ? *component.Package->GetName() : TEXT("an effect"));
     }
-}
-
-void ULiberaGlobals::Leave(ULiberaSpawnableComponent& component)
-{
-    Senders.Remove(component.GlobalSender);
-    component.GlobalSender = 0;
 }
 
 // ---- The game's calls: any thread ----
@@ -363,71 +370,47 @@ ELiberaRuntimeResult ULiberaGlobals::UnbindSignal(FLiberaGlobalId Id, const FLib
         ? ELiberaRuntimeResult::Ok : ELiberaRuntimeResult::NodeNotFound;
 }
 
-void ULiberaGlobals::DeliverGlobals()
+void ULiberaGlobals::TellSignal(const liberafx::GlobalSignalEvent& signal, const ULiberaSpawnableComponent* sender, int64 delivery)
 {
-    if (Delivering || !HasStore()) return; // in a handler: the delivery around it goes on with the rest
-    const auto store = Store();
-    auto signal = liberafx::GlobalSignalEvent{};
-    // One at a time: those that wait keep their Output Properties.
-    while (store && !bEnded && store->nextSignal(signal))
-    {
-        TGuardValue<const liberafx::GlobalSignalEvent*> guard(Delivering, &signal);
-        auto event = FLiberaGameIoEvent{};
-        event.Kind = ELiberaGameIoEventKind::OutputSignal;
-        event.GlobalId = FLiberaGlobalId(LiberaGlobalsDetail::EngineId(signal.id));
+    auto event = FLiberaGameIoEvent{};
+    event.Kind = ELiberaGameIoEventKind::OutputSignal;
+    event.GlobalId = FLiberaGlobalId(LiberaGlobalsDetail::EngineId(signal.id));
+    if (const auto store = Store())
         if (auto entry = liberafx::GlobalEntry{}; store->describe(signal.id, entry) == liberafx::Result::Ok)
             event.Name = UTF8_TO_TCHAR(entry.name.c_str());
-        event.NameId = FLiberaName::IdOf(*event.Name);
-        event.bIsColor = signal.type == 4;
-        event.Values.Append(signal.values, signal.width);
-        event.EffectId = static_cast<int64>(signal.effect);
-        event.InstanceNumber = static_cast<int64>(signal.instance);
-        if (const auto* sender = Senders.Find(signal.sender))
-            if (const auto* component = sender->Get()) event.Effect = component->PublicEffect();
-        const auto basis = Axes == FIntVector::ZeroValue ? liberafx::CoordinateBasis::unreal()
-                                                         : liberafx::CoordinateBasis{{Axes.X, Axes.Y, Axes.Z}, UnitsPerMetre};
-        double position[3]{};
-        if (liberafx::convertCoordinates(basis, liberafx::SpatialValueKind::Position, true, signal.position, 3, position) == liberafx::Result::Ok)
-            event.Position = FVector(position[0], position[1], position[2]);
-        event.Globals = this;
-        event.Properties = signal.properties;
-        event.Delivery = ++LastDelivery;
-        // What a handler binds or unbinds counts from the next event.
-        auto handlers = TArray<FLiberaSignalHandler, TInlineAllocator<4>>{};
-        for (const auto& item : Bindings)
-            if (item.Id == event.GlobalId) handlers.Add(item.Handler);
-        for (const auto& handler : handlers)
-            if (!bEnded) handler.ExecuteIfBound(event);
-        if (!bEnded) OnSignal.Broadcast(event);
-    }
+    event.NameId = FLiberaName::IdOf(*event.Name);
+    event.bIsColor = signal.type == 4;
+    event.Values.Append(signal.values, signal.width);
+    event.EffectId = static_cast<int64>(signal.effect);
+    event.InstanceNumber = static_cast<int64>(signal.instance);
+    if (sender) event.Effect = sender->PublicEffect();
+    double position[3]{};
+    if (liberafx::convertCoordinates(Basis(), liberafx::SpatialValueKind::Position, true, signal.position, 3, position) == liberafx::Result::Ok)
+        event.Position = FVector(position[0], position[1], position[2]);
+    event.Globals = this;
+    event.Properties = signal.properties;
+    event.Delivery = delivery;
+    // What a handler binds or unbinds counts from the next event.
+    auto handlers = TArray<FLiberaSignalHandler, TInlineAllocator<4>>{};
+    for (const auto& item : Bindings)
+        if (item.Id == event.GlobalId) handlers.Add(item.Handler);
+    const auto self = TWeakObjectPtr<ULiberaGlobals>(this);
+    for (const auto& handler : handlers)
+        if (self.IsValid() && !bEnded) handler.ExecuteIfBound(event);
+    if (self.IsValid() && !bEnded) OnSignal.Broadcast(event);
 }
 
 ELiberaRuntimeResult ULiberaGlobals::GetEventProperty(const FLiberaGameIoEvent& event, const FString& name, TArray<double>& values) const
 {
     values.Reset();
-    if (!Delivering || event.Delivery != LastDelivery || !Made) return ELiberaRuntimeResult::NotReady;
-    double lanes[16]{};
-    auto width = std::uint8_t{};
-    const auto result = Made->signalProperty(*Delivering, FTCHARToUTF8(*name).Get(), lanes, width);
-    if (result == liberafx::Result::Ok) values.Append(lanes, width);
-    return ToLiberaResult(result);
+    return Playback ? Playback->GetEventProperty(event, name, values) : ELiberaRuntimeResult::NotReady;
 }
 
 ELiberaRuntimeResult ULiberaGlobals::GetEventPropertyInWorld(const FLiberaGameIoEvent& event, const FString& name, ELiberaSpatialValueKind kind,
     TArray<double>& world) const
 {
-    auto values = TArray<double>{};
     world.Reset();
-    const auto read = GetEventProperty(event, name, values);
-    if (read != ELiberaRuntimeResult::Ok) return read;
-    const auto width = values.Num();
-    if (!liberafx::validSpatialWidth(static_cast<liberafx::SpatialValueKind>(kind), static_cast<std::size_t>(width))) return ELiberaRuntimeResult::InvalidValueType;
-    world.SetNumZeroed(width);
-    const auto basis = liberafx::CoordinateBasis{{Axes.X, Axes.Y, Axes.Z}, UnitsPerMetre}; // an effect has sent it: there is one
-    const auto result = liberafx::convertCoordinates(basis, static_cast<liberafx::SpatialValueKind>(kind), true, values.GetData(),
-        static_cast<std::size_t>(width), world.GetData());
-    if (result != liberafx::Result::Ok) world.Reset();
-    return ToLiberaResult(result);
+    return Playback ? Playback->GetEventPropertyInWorld(event, name, kind, world) : ELiberaRuntimeResult::NotReady;
 }
 
 // ---- The effect's side ----
@@ -437,8 +420,8 @@ ULiberaEffectComponent* ULiberaSpawnableComponent::PublicEffect() const
     return const_cast<ULiberaEffectComponent*>(Cast<ULiberaEffectComponent>(PlacementSource.Get()));
 }
 
-void ULiberaSpawnableComponent::JoinGlobals()
+void ULiberaSpawnableComponent::JoinGlobals(liberafx::SpawnableHost& host)
 {
-    Globals = NativeHost->usesGlobalGameIo() ? ULiberaGlobals::Get(this) : nullptr;
-    if (auto* globals = Globals.Get()) globals->Join(*this, *NativeHost);
+    if (!host.usesGlobalGameIo()) return;
+    if (auto* globals = ULiberaGlobals::Get(this)) globals->Join(*this, host);
 }

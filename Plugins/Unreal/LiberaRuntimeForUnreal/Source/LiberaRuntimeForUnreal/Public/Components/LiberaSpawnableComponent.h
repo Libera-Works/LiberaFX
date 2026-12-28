@@ -17,7 +17,9 @@
 #include "LiberaSpawnableComponent.generated.h"
 
 namespace liberafx { namespace post_process { struct Entry; struct ModuleEntry; } }
-namespace liberafx { enum class Result : std::uint8_t; enum class FieldSourceKind : std::uint8_t; class SpawnableHost; struct SpawnableHostOptions; enum class StatisticsCounter : std::uint32_t; class SpawnableHostPool; struct SpawnableScope; struct CpuParticleSnapshot; struct CpuParticleTiming; struct CoordinateBasis; struct EffectFinishState; struct SpawnablePackage; struct PackageGameIoPort; struct RenderParticle; namespace point_set { class PointSet; struct SurfaceEdges; } namespace host { struct ParameterDeltaUpdate; class FrameInputs; } namespace ribbon_adapter { struct Definition; } }
+namespace liberafx { enum class Result : std::uint8_t; enum class FieldSourceKind : std::uint8_t; class SpawnableHost; struct SpawnableHostOptions; enum class StatisticsCounter : std::uint32_t; struct SpawnableScope; class Player; struct StageItem; struct StageEvent; struct StageScopeChange; struct CpuParticleSnapshot; struct CpuParticleTiming; struct CoordinateBasis; struct EffectFinishState; struct SpawnablePackage; struct PackageGameIoPort; struct RenderParticle; namespace point_set { class PointSet; struct SurfaceEdges; } namespace host { struct ParameterDeltaUpdate; class FrameInputs; } namespace ribbon_adapter { struct Definition; } }
+namespace LiberaSharedEffects { struct FState; }
+class FLiberaStage;
 // #593: a name for this component's calls: a text or a FLiberaName. (Those of ULiberaEffectComponent have the text as an overload,
 // for Blueprint.)
 struct FLiberaAnyName : FLiberaNameRef
@@ -54,12 +56,9 @@ struct FLiberaGpuDrawBoxLog;
 
 // Keep deletion of these private runtime types out of the UHT-generated
 // vtable-helper translation unit, where only forward declarations are visible.
-struct FLiberaSpawnableHostDeleter
+struct FLiberaPlayerDeleter
 {
-    std::shared_ptr<liberafx::SpawnableHostPool> Pool;
-    uint32 LeaseSlot = UINT32_MAX;
-    uint64 LeaseGeneration = 0;
-    void operator()(liberafx::SpawnableHost* value) const;
+    void operator()(liberafx::Player* value) const;
 };
 
 struct FLiberaSpawnableRenderStateDeleter
@@ -77,7 +76,7 @@ struct FLiberaFrameInputsDeleter
     void operator()(liberafx::host::FrameInputs* value) const;
 };
 
-using FLiberaSpawnableHostPtr = TUniquePtr<liberafx::SpawnableHost, FLiberaSpawnableHostDeleter>;
+using FLiberaPlayerPtr = TUniquePtr<liberafx::Player, FLiberaPlayerDeleter>;
 using FLiberaSpawnableRenderStatePtr = TUniquePtr<FLiberaSpawnableRenderState, FLiberaSpawnableRenderStateDeleter>;
 using FLiberaSpawnableDebugStatePtr = TUniquePtr<FLiberaSpawnableDebugState, FLiberaSpawnableDebugStateDeleter>;
 using FLiberaFrameInputsPtr = TUniquePtr<liberafx::host::FrameInputs, FLiberaFrameInputsDeleter>;
@@ -486,19 +485,19 @@ public:
     int32 PreparedHostCapacity = 16;
     UPROPERTY(EditAnywhere, Category = "Libera Runtime|Performance", meta = (ClampMin = "1", ClampMax = "16"))
     int32 PreparationWorkers = 4;
-    UPROPERTY(EditAnywhere, Category = "Libera Runtime|Performance")
-    bool bUseSharedSimulation = true;
     UPROPERTY()
     int32 LastSimulationBatchSize = 0;
     bool UsesPreparedStorage() const;
     ELiberaRuntimeResult Prewarm();
 
-    bool SharedFrameIsCurrent(liberafx::SpawnableHost* host, uint64 generation) const;
-    void CompleteSharedFrame(liberafx::SpawnableHost* host, uint64 generation, double delta, uint8 result, int32 batchSize = 1);
-    /** #256 / #394: after the shared advance and before CompleteSharedFrame (game thread): adds the draws whose render
-        data needs no engine object to be read and packed. The shared effect world then prepares the draws of every
-        component and instance at once on the game's threads. Adds nothing when the frame is not current. */
-    void CollectSharedRender(liberafx::SpawnableHost* host, uint64 generation, FLiberaPrepareDraws& draws);
+    // The frame of the effects (#574, LiberaSharedEffectWorld.cpp), game thread. False: the play has failed.
+    bool WriteInputs(liberafx::SpawnableHost& host);
+    /** #256 / #394: after the advance and before DrawFrame: adds the draws whose render data needs no engine object to be read and
+        packed. The shared effect world then prepares the draws of every component and instance at once on the game's threads. */
+    void CollectSharedRender(const liberafx::StageItem& item, FLiberaPrepareDraws& draws);
+    void ScopeChanged(const liberafx::StageScopeChange& change);
+    void DrawFrame(const liberafx::StageItem& item, int32 batchSize);
+    void Hear(const liberafx::StageEvent& event, int64 delivery); // a handler may destroy this component
     /** #256: the host the render state reads (game thread, or the shared preparation). */
     liberafx::SpawnableHost* RenderHost() const;
     /** #128: whether View draws the effect root's Render View (its post process takes part in that view). */
@@ -509,16 +508,11 @@ public:
         world, columns Right, Up, Forward, Position; Projection: the host projection of LiberaCameraProjection.h). False when that is nothing. */
     bool CollectPostProcessModules(const double CameraToWorld[16], const double Projection[4],
         TArray<liberafx::post_process::ModuleEntry>& Out) const;
-    /** Broadcast after a shared simulation frame for this component completes (game thread). */
-    FSimpleMulticastDelegate OnSharedFrameCompleted;
-    FSimpleMulticastDelegate OnHostStarted; // #290: the names of its Signals are known
-    uint64 GlobalSender = 0; // #290: ULiberaGlobals knows the playing effect by it
-
     // #290: an Output Property as it was in the step that sent the event's Signal; NotReady outside its handlers.
     ELiberaRuntimeResult GetEventProperty(const FLiberaGameIoEvent& event, const FString& name, TArray<double>& values) const;
     ELiberaRuntimeResult GetEventPropertyInWorld(const FLiberaGameIoEvent& event, const FString& name,
         ELiberaSpatialValueKind kind, TArray<double>& world) const;
-    bool HasHost() const { return NativeHost.IsValid(); }
+    bool HasHost() const { return NativeHost() != nullptr; }
     // Whether the effect or one of its Spawnable Groups sends this Signal; names: those there are, for a message.
     bool HasOutputSignal(const FString& name, FString& names) const;
 
@@ -562,13 +556,16 @@ public:
     FOnLiberaError OnError;
 
     ELiberaEffectState GetState() const;
-    // Idle, Finished or Failed, from the game thread's own flags: it does not wait for the advance in flight (#370).
+    // Idle, Finished or Failed. It does not wait for the advance in flight (#370).
     bool IsOver() const;
     int64 GetEffectId() const; // #352; 0: nothing plays
-    void EndForOwner() { EndStates(3); } // #352: its component goes: GoneReason::OwnerGone
-    bool WasForced() const { return bForceTerminated; } // #290: stopped, though its state is Finished
     void PublishOwnerState() const; // for the State Signal, before each comparison
-    bool IsPaused() const { return bPaused && !bRootFinished && !bForceTerminated; }
+    bool IsPaused() const { return bPaused; }
+    uint32 GetPlayNumber() const;
+    // A play of the public component that has no package: Loading until Refuse or Stop.
+    ELiberaRuntimeResult PlayWithoutPackage();
+    // The play cannot go on, or could not start: the state is Failed, and On Error comes with the frame.
+    ELiberaRuntimeResult Fail(ELiberaRuntimeResult result);
     // From 0; goes on when paused; nothing when it plays already. Loading (LiberaSpawnableComponentPlayback.cpp) is Ok.
     ELiberaRuntimeResult Play();
     ELiberaRuntimeResult Restart();
@@ -781,7 +778,7 @@ public:
     bool IsPlayingAssetOverride() const { return bPlayingAssetOverride; }
 
     // #100: the native effect instance a Libera Field Source names in Ignored Effects (null when not playing).
-    const liberafx::SpawnableHost* GetNativeHostForFields() const { return NativeHost.Get(); }
+    const liberafx::SpawnableHost* GetNativeHostForFields() const { return NativeHost(); }
 
     // #394 (tests): the graphics memory of the live instances, against their limit; what several share counts once.
     uint64 GetRetainedRenderBytes() const;
@@ -828,9 +825,9 @@ public:
     UFUNCTION(CallInEditor, Category = "Libera Runtime|Debugger")
     void DetachExecutionDebugger();
     bool HasPendingDebugWork() const { return DebugJobPending(); }
-    // #290: it must tick although it does not advance: it waits for something to load, or a Signal ended it and the Output
-    // Signals of that arrive in the next frame.
-    bool NeedsIdleTick() const { return bLoading || (bRootFinished && bGameIoWaiting); }
+    // It must tick although it does not advance: it waits for a library or for the new scene.
+    bool WaitsForItsEnd() const;
+    bool NeedsIdleTick() const { return bLoading || BeginAgain != EBeginAgain::No; }
     // #290: an Input or Output Property by name, in effect space (SpawnableHost::gameProperty), and back to the package's value.
     ELiberaRuntimeResult GetPropertyValues(FLiberaAnyName name, TArray<double>& values) const;
     ELiberaRuntimeResult ClearProperty(FLiberaAnyName name);
@@ -882,22 +879,18 @@ private:
     // The number of the truly random source, when the effect or one of its particle systems asks for it.
     TOptional<uint32> PlayTrulyRandom;
     void FinishLoading();
-    ELiberaRuntimeResult Fail(ELiberaRuntimeResult result); // releases the host; the state is Failed
-    bool bLoading = false;
-    bool bPaused = false;
+    bool bLoading = false; // waits for a library
     enum class EBeginAgain : uint8 { No, Playing, Paused };
     EBeginAgain BeginAgain = EBeginAgain::No; // BeforeNewScene; the next tick does it
     // The editor's preview of another renderer replaces the scene of the world, while the effect plays: what the package switches off for a
     // renderer is not read, so the effect begins again with the parts of the new one.
     void BeforeNewScene(UWorld* world);
     FDelegateHandle SceneReplaced;
-    bool bFailed = false;
-    bool bStarting = false; // an error now means that the effect cannot start
-    bool bGameIoWaiting = false;
     // The asset's Soft Libraries that a Loading effect waits for: another set is tried at once.
     TArray<TSoftObjectPtr<ULiberaLibraryAsset>> AwaitedLibraries;
     TWeakObjectPtr<const ULiberaSpawnableAsset> AwaitedPackage; // the asset that they and the chosen seed belong to
-    FString ReportedError; // LastError as last broadcast
+    FString ReportedError; // LastError as last reported
+    FString ErrorText(ELiberaRuntimeResult result) const;
     ELiberaRuntimeResult NotifyEndRequestScope(FGuid containerId, int64 instanceId,
         FGuid userSignalNodeId, bool wholeEffect);
     ELiberaRuntimeResult Report(ELiberaRuntimeResult result);
@@ -907,10 +900,24 @@ private:
     TSharedPtr<FStreamableHandle> SoftLibraryLoad;
     UPROPERTY(Transient)
     TArray<TObjectPtr<ULiberaLibraryAsset>> LoadedLibraries;
-    // #290: Output Signals and changed Output Properties reach the game with the next completed advance, never inside the
-    // game's own call (SendSignal, Finish, an End request ...): withGameIo false leaves them in Core's queue until then.
-    void DrainEvents(bool withGameIo = true);
-    void ReleaseHost(ELiberaRuntimeResult Error = ELiberaRuntimeResult::Ok);
+    // #574 (docs/design/playback-object.md): Core has the play, its host and its events; this component draws it.
+    bool EnsurePlayer(); // false: the game is over
+    void LeaveStage(); // the object goes: nothing more is told of it
+    void Follow(); // the properties that mirror the player, the picture of a host that is gone, the ticking
+    void DropPicture();
+    void KeepReport(const liberafx::SpawnableHost* host, ELiberaRuntimeResult error);
+    ELiberaRuntimeResult Refuse(ELiberaRuntimeResult result); // Fail, where there is no picture yet
+    // After a call that may have begun or ended instances: they are drawn, and the call's result is reported. What the effect tells
+    // about it comes with the next frame, never inside the game's own call.
+    ELiberaRuntimeResult Settle(uint8 result);
+    // The host of the play that runs or has finished; the one that is about to begin; or null.
+    liberafx::SpawnableHost* NativeHost() const;
+    TSharedPtr<FLiberaStage> Stage;
+    FLiberaPlayerPtr Player;
+    liberafx::SpawnableHost* StartingHost = nullptr;
+    TSharedPtr<LiberaSharedEffects::FState> AloneWorld; // where this component steps by itself
+    bool bPaused = false; // mirrors the player's
+    bool bPreparedStorage = false;
     FString KeptReport;
     // #289 (LiberaSpawnableComponentGameTags.cpp): creation game tags, the time source, and the release after a
     // game-tag Stop that killed the instance.
@@ -941,7 +948,6 @@ private:
     bool DebugJobPending() const;
     void TickDebugger(float deltaTime);
     void ReleaseDebugger();
-    FLiberaSpawnableHostPtr NativeHost;
     FLiberaSpawnableRenderStatePtr RenderState;
     FLiberaSpawnableDebugStatePtr DebugState;
     uint64 DebugPackageIdentity = 0;
@@ -955,29 +961,7 @@ private:
     // #376: the component's limits of a Spawnable Group; 0 keeps the runtime's own.
     void ApplyGroupLimits(liberafx::SpawnableHostOptions& options) const;
     bool WarnGroupLimit(const liberafx::SpawnableHost& host, liberafx::StatisticsCounter counter) const;
-    bool bStopping = false;
-    bool bForceTerminated = false;
-    int32 EventDrainDepth = 0;
-    // #290: while handlers run, their host stays readable even when one of them stops the effect.
-    struct FEventDelivery
-    {
-        explicit FEventDelivery(ULiberaSpawnableComponent& component);
-        ~FEventDelivery();
-        ULiberaSpawnableComponent& Component;
-        liberafx::SpawnableHost* Outer;
-        liberafx::SpawnableHost* Host;
-        int64 OuterDelivery;
-    };
-    void JoinGlobals(); // LiberaGlobalGameIo.cpp
-    void JoinStates(); // #352: this and the next two: LiberaStateSignals.cpp
-    void EndStates(uint8 reason); // liberafx::GoneReason
-    TWeakObjectPtr<ULiberaGlobals> States; // the game that is told what happens to this Play
-    TWeakObjectPtr<ULiberaGlobals> Globals; // when the effect has a global port
-    liberafx::SpawnableHost* DeliveringHost = nullptr;
-    FLiberaSpawnableHostPtr HeldHost;
-    int64 LastDelivery = 0;
-    int64 CurrentDelivery = 0;
-    TMap<FGuid, TSet<int64>> CancelledBatchScopes;
+    void JoinGlobals(liberafx::SpawnableHost& host); // LiberaGlobalGameIo.cpp
     // #128 / #139 Owner Discontinuity and camera views: Core's per-frame rules, reset for every new host.
     FTransform CurrentOwnerTransform() const;
     uint64 CurrentOwnerParentIdentity() const;

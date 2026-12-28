@@ -872,6 +872,12 @@ bool FLiberaProceduralRealRhiTest::RunTest(const FString&)
     {
         return false;
     }
+    // The component asks for its frame, and the world makes it after its actors.
+    const auto advance = [&](float delta)
+    {
+        component->TickComponent(delta, LEVELTICK_All, nullptr);
+        FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, delta);
+    };
     auto capture = CreateCapture(*world, FVector(0, 0, 80), 600);
     const auto cameraPosition = FVector(400, -500, 350);
     capture.Actor->SetActorLocationAndRotation(cameraPosition, (FVector(0, 0, 80) - cameraPosition).Rotation());
@@ -904,7 +910,7 @@ bool FLiberaProceduralRealRhiTest::RunTest(const FString&)
         }
         for (auto frame = 0; frame < 5; ++frame)
         {
-            component->TickComponent(.02f, LEVELTICK_All, nullptr);
+            advance(.02f);
             LiberaTestFrame::End();
             FPlatformProcess::Sleep(.01f);
         }
@@ -926,7 +932,7 @@ bool FLiberaProceduralRealRhiTest::RunTest(const FString&)
         {
             return false;
         }
-        component->TickComponent(.5f, LEVELTICK_All, nullptr);
+        advance(.5f);
         auto second = TArray<FColor>{}; CapturePixels(*world, capture, second);
         TestTrue(FString(sample) + TEXT(" updates correctly"), FString(sample) == TEXT("ModelOnly") ? first == second : first != second);
         SavePixels(output, *(FString(sample) + TEXT("-animated.png")), second);
@@ -950,7 +956,7 @@ bool FLiberaProceduralRealRhiTest::RunTest(const FString&)
             TestEqual(TEXT("The effect with a texture asset starts"), component->Play(), ELiberaRuntimeResult::Ok);
             for (auto frame = 0; frame < 5; ++frame)
             {
-                component->TickComponent(.02f, LEVELTICK_All, nullptr);
+                advance(.02f);
                 LiberaTestFrame::End();
             }
             auto pixels = TArray<FColor>{};
@@ -1011,7 +1017,7 @@ bool FLiberaProceduralRealRhiTest::RunTest(const FString&)
         {
             for (auto frame = 0; frame < 5; ++frame)
             {
-                component->TickComponent(.02f, LEVELTICK_All, nullptr);
+                advance(.02f);
                 LiberaTestFrame::End();
                 FPlatformProcess::Sleep(.01f);
             }

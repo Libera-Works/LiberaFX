@@ -66,7 +66,6 @@ bool FLiberaParticleMaterialTestBase::PlayPackage(const FString& name, const FSt
     if (!TestEqual(TEXT("Particle package validates"), package->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok)) return false;
     component->Package = package;
     auto capture = CreateCapture(*world, FVector::ZeroVector, 250);
-    if (gpuMaterial) component->bUseSharedSimulation = false;
     capture.Actor->SetActorLocationAndRotation(FVector(-250, 0, 0), FRotator::ZeroRotator);
     if (gpuMaterial)
     {

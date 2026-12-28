@@ -291,6 +291,7 @@ bool FLiberaResourceIdentityTest::RunTest(const FString&)
             return false;
         }
         effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
+        FWorldDelegates::OnWorldPostActorTick.Broadcast(effect->GetWorld(), LEVELTICK_All, 1.0f / 60);
         auto meshes = TArray<UStaticMeshComponent*>{};
         actor->GetComponents(meshes);
         if (!TestTrue(TEXT("Package instantiated the exact mapped engine mesh"),
