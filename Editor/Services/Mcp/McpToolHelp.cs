@@ -34,7 +34,7 @@ public static class McpToolHelp
                 StringComparer.Ordinal));
 
     [McpServerTool(Name = "libera_tool_help", ReadOnly = true, OpenWorld = false)]
-    [Description("The whole text about one tool of this editor. The descriptions in tools/list are short; one that names a help has more here: every value, limit and special case. Read it before you use a tool in a way that its description does not explain.")]
+    [Description("The whole text about one tool of this editor: tool is its name. The descriptions in tools/list are short; one that names a help has more here: every value, limit and special case. Read it before you use a tool in a way that its description does not explain.")]
     public static string Help([Description("Name of the tool, for example libera_quality_lod.")] string tool)
     {
         if (Tools.Value.TryGetValue(tool.Trim(), out var known)) return known.Help ?? known.Short;

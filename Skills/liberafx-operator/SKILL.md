@@ -93,8 +93,8 @@ When an effect "does not move with the actor", check this wiring first.
 ## Look before you edit
 
 - Call `libera_graph_status` and `libera_graph_read` before changing anything.
-- A tool whose description ends in "Help: libera_tool_help." has more to say: call `libera_tool_help` with its
-  name before you use it for the first time.
+- A tool whose description ends in "Help: libera_tool_help." has more to say: call `libera_tool_help` with
+  `{"tool": "libera_quality_lod"}` before you use such a tool for the first time.
 - Find node types with `libera_graph_list_node_types` (`query` or `group`; `summaryOnly: false` for ports and
   parameters). Take parameter IDs, types, enum options and defaults from there; never guess them.
 - Before building from scratch, prefer the generators and samples
@@ -102,23 +102,22 @@ When an effect "does not move with the actor", check this wiring first.
 
 ## Edit
 
-- For an additive batch, prefer `libera_graph_apply_plan`: it produces one undoable edit. Give each new node its
-  values in `parameters`, and set values of nodes that are there already with `changes`
-  (`[{nodeId, parameters}]`), instead of many calls of `libera_graph_set_parameter`. Its connections reach only
-  nodes of the same plan; `libera_graph_connect_nodes` reaches the others.
+- For several nodes or values, prefer `libera_graph_apply_plan`: one undoable edit. New nodes take their values in
+  `parameters`; `changes` (`[{nodeId, parameters}]`) sets values of nodes that are there already. Its connections
+  reach only nodes of the same plan; `libera_graph_connect_nodes` reaches the others.
+- One node, `libera_graph_create_node`: `{"kind": "OwnerMatrix", "x": 0, "y": 200}`
+- One wire, `libera_graph_connect_nodes`: `{"sourceId": "<id>", "sourcePortId": "value", "targetId": "<id>",
+  "targetPortId": "emitterMatrix"}`
 - **Always divide a graph into blocks** from about 15 nodes on: read
   [graph-editing](references/graph-editing.md#blocks) before you build one.
 - `libera_graph_enter` / `libera_graph_up` change the active editing level (groups, Spawnable Groups and layer
-  containers). Re-read after navigation. A type that is not usable in the open graph is refused; open the right
-  graph instead.
-- Parameter values are actual JSON values, not JSON serialized into a string.
-- Preserve `sourcePortId` and `targetPortId`. A multi-output node's outputs are distinct pins; never approximate
-  them by selecting a component.
-- Insert visible conversion nodes when port types differ. Do not assume implicit conversions; existing
-  polymorphic scalar broadcast is a specific exception.
+  containers). Re-read after navigation. A type that is not usable in the open graph is refused: open the right one.
+- Parameter values are JSON values, never JSON in a string.
+- A node's outputs are distinct pins; never replace one by selecting a component.
+- Insert visible conversion nodes when port types differ; only a scalar into a polymorphic node needs none.
 - Preserve unrelated nodes, connections, names, values and document tabs. Name nodes readably in explanations; UUIDs
   are tool identifiers. Do not delete and reconstruct an existing graph to implement a small change.
-- Inspect the result after each meaningful edit and stop on validation errors.
+- Inspect the result after each meaningful edit; stop on validation errors.
 - `libera_graph_undo` and `libera_graph_redo` step through the editor's history, including edits made at another
   graph level. Before undoing, check `libera_graph_status` and the latest edit: never undo an intervening user
   edit blindly.

@@ -14,9 +14,9 @@ Both explicit x/y coordinates fix that node's position.
 
 `layout: "compact"` explicitly requests four-column placement, with node-aware
 row sizes. The default `manual` plan mode retains the original coordinate-based
-contract and requires x/y. `libera_graph_create_node` also accepts `layout:
-"flow"`: without coordinates, it appends to the right of the existing graph.
-Its default compact mode preserves legacy creation behavior.
+contract and requires x/y. `libera_graph_create_node` uses `layout:
+"flow"` by default: without coordinates, it appends to the right of the
+existing graph.
 
 ## Blocks
 

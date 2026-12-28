@@ -201,7 +201,7 @@ public sealed partial class LiberaFxMcpTools
     }
 
     [McpServerTool(Name = "libera_graph_create_node", Destructive = false, OpenWorld = false)]
-    [Description("Create one editable node. Default layout='flow' appends to the right without viewport wrapping when coordinates are omitted; compact or manual preserves legacy/explicit placement. Explicit coordinates are always retained. For connected batches prefer apply_plan with layout='flow'. A childGraph with short=true lists only ID, kind and name of what is inside: libera_graph_enter opens it. This never creates a runtime instance. A type that is not usable in the active graph (its place, from the node definition) is refused with the reason; libera_graph_list_node_types lists the usable ones.")]
+    [Description("Create one node: kind, and x, y if you want a place; without them it stands to the right of the others. It takes no name and no values: libera_graph_rename_node and libera_graph_set_parameter set them, or libera_graph_apply_plan makes nodes with names, values and wires in one edit. A childGraph with short=true lists only ID, kind and name of what is inside: libera_graph_enter opens it. A type that is not usable in the active graph is refused with the reason; libera_graph_list_node_types lists the usable ones.")]
     public static async Task<string> CreateNode(
         ActiveGraphProvider activeGraph,
         [Description("Copy the exact kind field from libera_graph_list_node_types (either a name like Float or a UUID). The qualifiedName is also accepted; typeName alone is not a general identifier.")] string kind,
@@ -440,7 +440,7 @@ public sealed partial class LiberaFxMcpTools
     }
 
     [McpServerTool(Name = "libera_graph_connect_nodes", Destructive = false, OpenWorld = false)]
-    [Description("Connect an output of the source node to an input of the target node. An input takes one wire (Signal inputs take several): remove the old wire first with libera_graph_disconnect_nodes. A Group Input or another input or output card without a wire takes the type of this one. A refusal names the ports that exist.")]
+    [Description("Connect two pins: sourceId, sourcePortId, targetId, targetPortId. An input takes one wire (Signal inputs take several): remove the old wire first with libera_graph_disconnect_nodes. A Group Input or another input or output card without a wire takes the type of this one. A refusal names the ports that exist.")]
     public static async Task<string> ConnectNodes(
         ActiveGraphProvider activeGraph,
         [Description("Source node ID.")] string sourceId,

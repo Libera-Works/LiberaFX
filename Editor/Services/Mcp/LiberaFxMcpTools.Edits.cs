@@ -86,7 +86,7 @@ public sealed partial class LiberaFxMcpTools
         });
 
     [McpServerTool(Name = "libera_graph_disconnect_nodes", Destructive = false, OpenWorld = false)]
-    [Description("Remove exactly one existing wire without deleting nodes. If more than one wire matches, specify its port IDs. Uses document undo history.")]
+    [Description("Remove one wire: sourceId, targetId, and sourcePortId, targetPortId when more than one wire matches. The nodes stay.")]
     public static Task<string> DisconnectNodes(ActiveGraphProvider activeGraph,
         [Description("Source node GUID.")] string sourceId,
         [Description("Target node GUID.")] string targetId,
