@@ -12,6 +12,7 @@
 // white outside a GPU model draw). Dead slots have all-zero rows: their triangles collapse.
 #ifndef LIBERA_GPU_MODEL_INCLUDED
 #define LIBERA_GPU_MODEL_INCLUDED
+#include "LiberaInstanceLayout.generated.hlsl"
 
 #if defined(UNITY_PROCEDURAL_INSTANCING_ENABLED)
 StructuredBuffer<float4> _LiberaGpuModelInstances;
@@ -19,11 +20,11 @@ static float4 liberaGpuModelCustomData = float4(1, 1, 1, 1);
 
 void LiberaGpuModelSetup()
 {
-    uint index = unity_InstanceID * 4u;
-    float4 r0 = _LiberaGpuModelInstances[index];
-    float4 r1 = _LiberaGpuModelInstances[index + 1u];
-    float4 r2 = _LiberaGpuModelInstances[index + 2u];
-    liberaGpuModelCustomData = _LiberaGpuModelInstances[index + 3u];
+    uint index = unity_InstanceID * LiberaInstance_ROWS;
+    float4 r0 = _LiberaGpuModelInstances[index + LiberaInstance_Transform0];
+    float4 r1 = _LiberaGpuModelInstances[index + LiberaInstance_Transform1];
+    float4 r2 = _LiberaGpuModelInstances[index + LiberaInstance_Transform2];
+    liberaGpuModelCustomData = _LiberaGpuModelInstances[index + LiberaInstance_Color];
     unity_ObjectToWorld = float4x4(r0, r1, r2, float4(0, 0, 0, 1));
     // The inverse affine (adjugate over determinant); zero for a dead slot's zero rows.
     float3x3 m = float3x3(r0.xyz, r1.xyz, r2.xyz);

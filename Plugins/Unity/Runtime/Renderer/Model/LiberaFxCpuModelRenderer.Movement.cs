@@ -13,7 +13,8 @@ namespace LiberaFx.Unity
 
         private void DrawMoving(int total, Matrix4x4 effectToWorld, Matrix4x4 meshToEffect)
         {
-            if (movingRows.Length < total * 4) movingRows = new Vector4[Mathf.NextPowerOfTwo(Math.Max(16, total)) * 4];
+            if (movingRows.Length < total * LiberaGpuLayout.InstanceRows)
+                movingRows = new Vector4[Mathf.NextPowerOfTwo(Math.Max(16, total)) * LiberaGpuLayout.InstanceRows];
             Vector3 low = Vector3.positiveInfinity, high = Vector3.negativeInfinity;
             var box = movement.bounds;
             for (var rank = 0; rank < total; ++rank)
@@ -28,11 +29,11 @@ namespace LiberaFx.Unity
                 for (var axis = 0; axis < 3; ++axis)
                 {
                     var line = world.GetRow(axis);
-                    movingRows[rank * 4 + axis] = line;
+                    movingRows[rank * LiberaGpuLayout.InstanceRows + LiberaGpuLayout.InstanceTransform0 + axis] = line;
                     reach[axis] = Mathf.Abs(line.x) * box.extents.x + Mathf.Abs(line.y) * box.extents.y + Mathf.Abs(line.z) * box.extents.z +
                         parameterRows.Reach(rank);
                 }
-                movingRows[rank * 4 + 3] = ColorAt(row);
+                movingRows[rank * LiberaGpuLayout.InstanceRows + LiberaGpuLayout.InstanceColor] = ColorAt(row);
                 low = Vector3.Min(low, middle - reach);
                 high = Vector3.Max(high, middle + reach);
             }
@@ -43,9 +44,9 @@ namespace LiberaFx.Unity
                 if (movingBuffer == null || movingBuffer.count < movingRows.Length)
                 {
                     movingBuffer?.Release();
-                    movingBuffer = new ComputeBuffer(movingRows.Length, 16);
+                    movingBuffer = new ComputeBuffer(movingRows.Length, LiberaGpuLayout.RowStride);
                 }
-                movingBuffer.SetData(movingRows, 0, 0, total * 4);
+                movingBuffer.SetData(movingRows, 0, 0, total * LiberaGpuLayout.InstanceRows);
             }
             if (total > 0) expansion.Expand(movingBuffer, total, bounds, parameterRows.Buffer, parameterRows.Blocks, parameterRows.AnimationBlock);
             else expansion.Expand(null, 0, bounds); // no particle was born yet, so there are no rows either

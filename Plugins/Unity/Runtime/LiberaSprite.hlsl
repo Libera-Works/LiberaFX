@@ -21,6 +21,7 @@
 #ifndef LIBERA_SPRITE_INCLUDED
 #define LIBERA_SPRITE_INCLUDED
 #include "LiberaSpriteMaterial.hlsl"
+#include "LiberaInstanceLayout.generated.hlsl"
 
 #if defined(UNITY_PROCEDURAL_INSTANCING_ENABLED)
 // Four float4 per instance: affine rows 0-2 (object to world) and the colour.
@@ -36,16 +37,17 @@ static uint liberaSpriteInstance = 0u;
 
 void LiberaSpriteSetup()
 {
-    uint index = unity_InstanceID * 4u;
+    uint index = unity_InstanceID * LiberaInstance_ROWS;
     liberaSpriteInstance = unity_InstanceID;
-    float4 r0 = _LiberaSpriteInstances[index];
-    float4 r1 = _LiberaSpriteInstances[index + 1u];
-    float4 r2 = _LiberaSpriteInstances[index + 2u];
-    liberaSpriteColor = _LiberaSpriteInstances[index + 3u];
-    liberaSpriteCustom0 = _LiberaSpriteCustom[index];
-    liberaSpriteCustom1 = _LiberaSpriteCustom[index + 1u];
-    liberaSpriteCustom2 = _LiberaSpriteCustom[index + 2u];
-    liberaSpriteCustom3 = _LiberaSpriteCustom[index + 3u];
+    float4 r0 = _LiberaSpriteInstances[index + LiberaInstance_Transform0];
+    float4 r1 = _LiberaSpriteInstances[index + LiberaInstance_Transform1];
+    float4 r2 = _LiberaSpriteInstances[index + LiberaInstance_Transform2];
+    liberaSpriteColor = _LiberaSpriteInstances[index + LiberaInstance_Color];
+    uint channels = unity_InstanceID * LiberaSpriteChannels_ROWS;
+    liberaSpriteCustom0 = _LiberaSpriteCustom[channels + LiberaSpriteChannels_RectCurrent];
+    liberaSpriteCustom1 = _LiberaSpriteCustom[channels + LiberaSpriteChannels_RectNext];
+    liberaSpriteCustom2 = _LiberaSpriteCustom[channels + LiberaSpriteChannels_Flipbook];
+    liberaSpriteCustom3 = _LiberaSpriteCustom[channels + LiberaSpriteChannels_Particle];
     unity_ObjectToWorld = float4x4(r0, r1, r2, float4(0, 0, 0, 1));
     // The inverse affine (adjugate over determinant); zero for zero rows.
     float3x3 m = float3x3(r0.xyz, r1.xyz, r2.xyz);

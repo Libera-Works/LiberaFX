@@ -214,7 +214,7 @@ namespace LiberaFx.Unity
             capacity = next;
             particles = new ComputeBuffer(checked(capacity * LiberaGpuLayout.UploadRows(program.particleLayout)), LiberaGpuLayout.RowStride);
             custom = new ComputeBuffer(Math.Max(1, capacity * program.customStride), 4);
-            Instances = new ComputeBuffer(capacity * parts * 4, 16);
+            Instances = new ComputeBuffer(capacity * parts * LiberaGpuLayout.InstanceRows, LiberaGpuLayout.RowStride);
             particleWords = new uint[capacity * program.ParticleWords];
             customWords = new float[Math.Max(1, capacity * program.customStride)];
         }
@@ -501,7 +501,7 @@ namespace LiberaFx.Unity
         {
             AsyncGPUReadback.WaitAllRequests();
             measured = latest;
-            var rows = new Vector4[count * parts * 4];
+            var rows = new Vector4[count * parts * LiberaGpuLayout.InstanceRows];
             Instances.GetData(rows, 0, 0, rows.Length);
             fixed (Vector4* values = rows)
             fixed (double* centre = meshCentre)
@@ -522,8 +522,8 @@ namespace LiberaFx.Unity
         // Explicit diagnostics only: count * parts instances (rows and colour) and their channels 4-19.
         internal void ReadInstances(int count, out Vector4[] rows, out Vector4[] channels)
         {
-            rows = new Vector4[count * parts * 4];
-            channels = new Vector4[count * parts * 4];
+            rows = new Vector4[count * parts * LiberaGpuLayout.InstanceRows];
+            channels = new Vector4[count * parts * LiberaGpuLayout.SpriteChannelsRows];
             if (count == 0) return;
             Instances.GetData(rows, 0, 0, rows.Length);
             Channels.GetData(channels, 0, 0, channels.Length);

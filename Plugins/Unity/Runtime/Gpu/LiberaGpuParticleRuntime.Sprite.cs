@@ -82,8 +82,8 @@ namespace LiberaFx.Unity
                 if (!gpuProgram.IsModel)
                 {
                     LiberaGpuModules.Sprite.Load(); // here, not in the first frame that draws
-                    nextInstances = new ComputeBuffer(instanceCount * 4, 16);
-                    nextInstances.SetData(new Vector4[instanceCount * 4]);
+                    nextInstances = new ComputeBuffer(instanceCount * LiberaGpuLayout.InstanceRows, LiberaGpuLayout.RowStride);
+                    nextInstances.SetData(new Vector4[instanceCount * LiberaGpuLayout.InstanceRows]);
                 }
             }
             catch
@@ -224,8 +224,8 @@ namespace LiberaFx.Unity
                 if (!DispatchSprites(consumer.Owner, consumer.Draw, camera))
                     throw new InvalidOperationException("No Render Graph is configured.");
             }
-            rows = new Vector4[SpriteInstanceCount * 4];
-            channels = new Vector4[SpriteInstanceCount * 4];
+            rows = new Vector4[SpriteInstanceCount * LiberaGpuLayout.InstanceRows];
+            channels = new Vector4[SpriteInstanceCount * LiberaGpuLayout.SpriteChannelsRows];
             spriteInstances.GetData(rows);
             work.Channels.GetData(channels);
         }

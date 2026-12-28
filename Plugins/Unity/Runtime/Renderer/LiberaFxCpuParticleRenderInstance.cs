@@ -450,15 +450,15 @@ namespace LiberaFx.Unity
         // Grows the instance buffers (powers of two) to hold count instances.
         private void Reserve(int count, bool procedural)
         {
-            if (instanceBuffer == null || instanceBuffer.count < count * 4)
+            if (instanceBuffer == null || instanceBuffer.count < count * LiberaGpuLayout.InstanceRows)
             {
                 var capacity = Mathf.NextPowerOfTwo(Math.Max(64, count));
                 instanceBuffer?.Release();
                 customBuffer?.Release();
-                instanceBuffer = new ComputeBuffer(capacity * 4, 16);
-                customBuffer = new ComputeBuffer(capacity * 4, 16);
-                instances = new Vector4[capacity * 4];
-                custom = new Vector4[capacity * 4];
+                instanceBuffer = new ComputeBuffer(capacity * LiberaGpuLayout.InstanceRows, LiberaGpuLayout.RowStride);
+                customBuffer = new ComputeBuffer(capacity * LiberaGpuLayout.SpriteChannelsRows, LiberaGpuLayout.RowStride);
+                instances = new Vector4[capacity * LiberaGpuLayout.InstanceRows];
+                custom = new Vector4[capacity * LiberaGpuLayout.SpriteChannelsRows];
             }
             // The sprite shader declares _LiberaSpriteMaterial in every variant; D3D12 skips a draw whose
             // declared buffer is unbound, so a non-procedural sprite still binds a minimal one.
@@ -507,11 +507,10 @@ namespace LiberaFx.Unity
                 gpuSprites.ReadInstances(InstanceCount / gpuSprites.Parts, out rows, out channels);
                 return;
             }
-            var count = InstanceCount * 4;
-            rows = new Vector4[count];
-            channels = new Vector4[count];
-            Array.Copy(instances, rows, Math.Min(count, instances.Length));
-            Array.Copy(custom, channels, Math.Min(count, custom.Length));
+            rows = new Vector4[InstanceCount * LiberaGpuLayout.InstanceRows];
+            channels = new Vector4[InstanceCount * LiberaGpuLayout.SpriteChannelsRows];
+            Array.Copy(instances, rows, Math.Min(rows.Length, instances.Length));
+            Array.Copy(custom, channels, Math.Min(channels.Length, custom.Length));
         }
 
         public void Dispose()

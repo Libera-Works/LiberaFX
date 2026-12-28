@@ -28,6 +28,10 @@ namespace LiberaFx.Unity
         internal const int Custom0Offset = 60;
         internal const int Custom1Offset = 72;
         internal const int Custom2Offset = 76;
+        /// <summary>The rows of an instance, RowStride each: Vector4 in a buffer.</summary>
+        internal const int InstanceRows = 4, InstanceTransform0 = 0, InstanceTransform1 = 1, InstanceTransform2 = 2, InstanceColor = 3;
+        /// <summary>The rows of the second buffer of a sprite, RowStride each: Vector4 in a buffer.</summary>
+        internal const int SpriteChannelsRows = 4, SpriteChannelsRectCurrent = 0, SpriteChannelsRectNext = 1, SpriteChannelsFlipbook = 2, SpriteChannelsParticle = 3;
     }
 
     /// <summary>One GPU particle, as ComputeBuffer.GetData and SetData copy it. Read and write the values; the rows can

@@ -147,8 +147,8 @@ namespace LiberaFx.Unity
             LiberaGpuModules.Model.Load(); // here, not in the first frame that draws
             ReleaseModel();
             var subMeshes = Math.Min(model.mesh.subMeshCount, model.materials.Length);
-            modelInstances = new ComputeBuffer(program.capacity * 4, 16);
-            modelInstances.SetData(new Vector4[program.capacity * 4]);
+            modelInstances = new ComputeBuffer(program.capacity * LiberaGpuLayout.InstanceRows, LiberaGpuLayout.RowStride);
+            modelInstances.SetData(new Vector4[program.capacity * LiberaGpuLayout.InstanceRows]);
             modelArgs = new ComputeBuffer(subMeshes * 5, sizeof(uint), ComputeBufferType.IndirectArguments);
             var args = new uint[subMeshes * 5];
             for (var slot = 0; slot < subMeshes; ++slot)
@@ -288,7 +288,7 @@ namespace LiberaFx.Unity
                 if (!gpuProgram.HasRenderGraph) throw new InvalidOperationException("No Render Graph is configured.");
                 DrawModel(consumer.Owner, camera, Vector3.zero);
             }
-            var values = new float[program.capacity * 16];
+            var values = new float[program.capacity * LiberaGpuLayout.InstanceRows * 4];
             modelInstances.GetData(values);
             return values;
         }

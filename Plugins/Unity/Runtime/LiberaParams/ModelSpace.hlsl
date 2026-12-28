@@ -16,8 +16,9 @@
 #define LIBERA_MODEL_SPACE_INCLUDED
 
 #include "Parameters.hlsl"
+#include "../LiberaInstanceLayout.generated.hlsl"
 
-// Bound by LIBERA FX beside _LiberaParameters: four per particle, the first three are the rows of model to world.
+// Bound by LIBERA FX beside _LiberaParameters: the rows of an instance for each particle.
 StructuredBuffer<float4> _LiberaModelInstances;
 
 // From the model to the space of the drawn mesh, which is what a vertex function gets and returns.
@@ -26,8 +27,9 @@ float4x4 LiberaModelToObject(float4 row)
 #if !defined(UNITY_PROCEDURAL_INSTANCING_ENABLED)
     if (_LiberaParameterLayout.z > 0.5) // one mesh with a copy for each particle
     {
-        uint first = (uint)(row.x + 0.5) * 4u;
-        return float4x4(_LiberaModelInstances[first], _LiberaModelInstances[first + 1u], _LiberaModelInstances[first + 2u], float4(0, 0, 0, 1));
+        uint first = (uint)(row.x + 0.5) * LiberaInstance_ROWS;
+        return float4x4(_LiberaModelInstances[first + LiberaInstance_Transform0], _LiberaModelInstances[first + LiberaInstance_Transform1],
+            _LiberaModelInstances[first + LiberaInstance_Transform2], float4(0, 0, 0, 1));
     }
 #endif
     return float4x4(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);

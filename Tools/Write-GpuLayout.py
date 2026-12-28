@@ -28,7 +28,8 @@ NATIVE_TESTS = "Core/tests/Gpu/GpuLayoutShader.generated.h"
 # The rows of a drawn instance: files of their own, for a shader that draws instances reads no particle record.
 INSTANCE_CPP = "Core/include/liberafx/engine/Gpu/LbInstanceLayout.generated.h"
 INSTANCE_LSL = "Core/Shared/Shaders/GpuShared/InstanceLayout.generated.lsl"
-TARGETS = [CPP, LSL, CSHARP, UNITY, UNITY_SHADER, UNREAL_SHADER, GODOT_SHADER, GODOT_TESTS, NATIVE_TESTS, INSTANCE_CPP, INSTANCE_LSL]
+INSTANCE_UNITY = "Plugins/Unity/Runtime/LiberaInstanceLayout.generated.hlsl"
+TARGETS = [CPP, LSL, CSHARP, UNITY, UNITY_SHADER, UNREAL_SHADER, GODOT_SHADER, GODOT_TESTS, NATIVE_TESTS, INSTANCE_CPP, INSTANCE_LSL, INSTANCE_UNITY]
 BANNER = "Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT."
 
 ROW_LANES = 4
@@ -466,6 +467,10 @@ def render_unity(rows, attributes) -> str:
              "        /// <summary>The rows of one uploaded CPU particle; its layout word says which.</summary>",
              f"        internal static int UploadRows(uint layout) => (int)(layout & {UPLOAD_ROWS_MASK}u);"]
     lines += [f"        internal const int {item['id']}Offset = {item['offset']};" for item in attributes]
+    for prefix, what, instance_rows in load_instance():
+        lines.append(f"        /// <summary>The rows of {what}, RowStride each: Vector4 in a buffer.</summary>")
+        lines.append(f"        internal const int {prefix}Rows = {len(instance_rows)}, " +
+                     ", ".join(f"{prefix}{row['name']} = {number}" for number, row in enumerate(instance_rows)) + ";")
     lines += ["    }", "", "    /// <summary>One GPU particle, as ComputeBuffer.GetData and SetData copy it. Read and write the values; the rows can",
               "    /// change.</summary>", "    [StructLayout(LayoutKind.Sequential)]", "    public struct LiberaGpuParticle", "    {"]
     for name, kind in rows:
@@ -546,6 +551,13 @@ def render_instance_lsl() -> str:
     return "\n".join([f"// {BANNER}", "// The rows of a drawn instance, 16 bytes each (docs/design/shared-plugin-code.md, 2.9).", *instance_lines(), ""])
 
 
+def render_instance_hlsl() -> str:
+    """For the shaders written by hand. The guard is that of the .lsl import, so a shader with both has the names once."""
+    guard = "LIBERA_IMPORT_INSTANCELAYOUT_GENERATED"
+    return "\n".join([f"// {BANNER}", "// The rows of a drawn instance, 16 bytes each (docs/design/shared-plugin-code.md, 2.9).", f"#ifndef {guard}", f"#define {guard}",
+                      *instance_lines(), "#endif", ""])
+
+
 def outputs() -> dict[str, str]:
     rows, attributes = load()
     return {
@@ -561,6 +573,7 @@ def outputs() -> dict[str, str]:
         GODOT_TESTS: render_gdscript(rows, attributes),
         INSTANCE_CPP: render_instance_cpp(),
         INSTANCE_LSL: render_instance_lsl(),
+        INSTANCE_UNITY: render_instance_hlsl(),
     }
 
 
