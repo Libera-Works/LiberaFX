@@ -88,6 +88,7 @@ private:
     std::string lastMessage_;
     const EffectWorld* world_ = nullptr; // that advanced it last, only to compare
     std::uint64_t user_ = 0, id_ = 0, effect_ = 0, order_ = 0;
+    std::uint32_t lastRound_ = 0, endWaited_ = 0; // plays: whose last Signals are taken, whose end has waited a frame for them
     std::size_t item_ = 0; // its last place in the items of the frame
     double elapsed_ = 0, effectTime_ = 0;
     std::uint32_t play_ = 0, heard_ = 0;

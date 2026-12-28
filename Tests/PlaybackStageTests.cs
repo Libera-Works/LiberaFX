@@ -21,6 +21,8 @@ internal sealed partial class PlaybackStage
         HostOfAnEvent();
         ForcedInTheOldPlay();
         GlobalSignals();
+        LastSignals();
+        LastSignalsOfTwo();
         WrongCalls();
         Console.WriteLine("PASS The C interface of a play: properties, ownership, global Signals and wrong calls");
     }
@@ -48,12 +50,13 @@ internal sealed partial class PlaybackStage
             Check(libera_state_signals_release(Signals));
         }
 
-        public ulong Start(byte[] package, uint events = 4096)
+        public ulong Start(byte[] package, uint events = 4096) => Start(Player, package, events);
+        public static ulong Start(ulong player, byte[] package, uint events = 4096)
         {
-            Check(libera_player_play(Player, out var needsHost));
+            Check(libera_player_play(player, out var needsHost));
             Require(needsHost == 1, "a new play needs a host");
             Check(libera_spawnable_host_create(package, (ulong)package.Length, 32, 64 * 1024 * 1024, events, 10000, out var host));
-            Check(libera_player_begin(Player, host));
+            Check(libera_player_begin(player, host));
             return host;
         }
         public unsafe void Advance(double delta = PlaybackTableTests.Frame)
@@ -348,6 +351,17 @@ internal sealed partial class PlaybackStage
                 Check(libera_player_stop(game.Player, null));
                 Require(game.Rest().SequenceEqual([0u, 6u]), "a stop in a handler drops its Signal of the project too");
             }
+            // What a handler makes it send before it ends the effect: the effect's own Signal, then the project's, then the end.
+            using (var game = new Game(globals))
+            {
+                var host = game.Start(package);
+                Check(libera_spawnable_host_fire_game_signal(host, "Go"));
+                game.Advance();
+                Require(game.Next() is { Kind: 2 }, "the effect's own Signal before the last one");
+                Check(libera_spawnable_host_fire_game_signal(host, "Go"));
+                Check(libera_player_finish(game.Player, 0));
+                Told(game, "the last Signals of an effect and of the project", 4, 2, 4, 0, 6);
+            }
             // Between two frames: the loop of the last one broke before the Signal of the project.
             foreach (var release in new[] { false, true })
                 using (var game = new Game(globals))
@@ -365,6 +379,103 @@ internal sealed partial class PlaybackStage
         finally { GlobalGameIo.Current = before; }
     }
     private static PlayerState _state = new() { Size = 64 };
+
+    private static void Told(Game game, string what, params uint[] wanted)
+    {
+        var kinds = game.Rest();
+        Require(kinds.SequenceEqual(wanted), $"{what}: [{string.Join(' ', kinds)}], not [{string.Join(' ', wanted)}]");
+    }
+
+    // A handler sends "Go" and ends the effect in the same call: what the effect answers comes in this frame, before its end.
+    private static void LastSignals()
+    {
+        var package = Pair();
+        void Case(string what, Action<Game, ulong> handler, params uint[] wanted)
+        {
+            using var game = new Game();
+            var host = game.Start(package);
+            Check(libera_spawnable_host_fire_game_signal(host, "Go"));
+            game.Advance();
+            game.Signal(); // "One"; "Two" waits
+            handler(game, host);
+            Told(game, what, wanted);
+            game.Advance();
+            Told(game, what + ", a frame later");
+        }
+        static void End(Game game) => Check(libera_player_finish(game.Player, 0));
+        static void Go(ulong host) => Check(libera_spawnable_host_fire_game_signal(host, "Go"));
+
+        Case("finish(0) without a Signal", (game, _) => End(game), 2, 0, 6);
+        Case("a Signal, then finish(0)", (game, host) => { Go(host); End(game); }, 2, 2, 2, 0, 6);
+        Case("a Signal that nobody hears", (game, host) => { Check(libera_player_set_heard(game.Player, ~4u)); Go(host); End(game); }, 2, 0, 6);
+        Case("a stop drops the last Signals too", (game, host) => { Go(host); End(game); Check(libera_player_stop(game.Player, null)); }, 0, 6);
+        Case("a deleted effect's too", (game, host) => { Go(host); End(game); Check(libera_player_drop_events(game.Player)); }, 0);
+        Case("a stop in the handler of a last Signal", (game, host) =>
+        {
+            Go(host);
+            End(game);
+            Require(game.Next() is { Kind: 2 } && game.Next() is { Kind: 2 }, "\"Two\", then the first of the last Signals");
+            Check(libera_player_stop(game.Player, null));
+        }, 0, 6);
+        Case("one round only", (game, host) =>
+        {
+            Go(host);
+            End(game);
+            Require(game.Next() is { Kind: 2 } && game.Next() is { Kind: 2 }, "\"Two\", then the first of the last Signals");
+            Require(libera_spawnable_host_fire_game_signal(host, "Go") == NotReady, "an effect that is over takes no Signal");
+        }, 2, 0, 6);
+        Case("on hold", (game, host) =>
+        {
+            Check(libera_player_hold(game.Player, 1));
+            Go(host);
+            End(game);
+            Check(libera_stage_gather(game.Stage, game.Player));
+        }, 2, 2, 2, 0, 6);
+    }
+
+    // The handler of one effect ends another one: before the ends of the frame it is told in this frame, else in the next one.
+    private static void LastSignalsOfTwo()
+    {
+        var package = Pair();
+        foreach (var inTheEnd in new[] { false, true })
+        {
+            using var game = new Game();
+            var first = game.Start(package);
+            Check(libera_player_create(game.Stage, 78, out var other));
+            Check(libera_player_set_heard(other, ~0u));
+            var second = Game.Start(other, package);
+            Check(libera_spawnable_host_fire_game_signal(first, "Go"));
+            Check(libera_player_finish(game.Player, 0));
+            game.Advance(); // the other one is not in this frame, as after its object was hidden
+            while (game.Next() is { } item)
+                if (item.Kind == (inTheEnd ? 6u : 2u)) break;
+            Check(libera_spawnable_host_fire_game_signal(second, "Go"));
+            Check(libera_player_finish(other, 0));
+            Told(game, "the first effect", inTheEnd ? [] : [2, 0, 6]);
+            _ = libera_stage_add(game.Stage, game.World, new StageAdd { Player = other, Delta = PlaybackTableTests.Frame, Speed = 1 });
+            game.Advance();
+            Told(game, "the second effect", 3, 2, 2, 0, 6); // 3: the first value of its Output Property
+            Check(libera_player_release(other));
+        }
+        // In this frame too, and ended in the handler of an end.
+        {
+            using var game = new Game();
+            var first = game.Start(package);
+            Check(libera_player_create(game.Stage, 78, out var other));
+            Check(libera_player_set_heard(other, ~0u));
+            var second = Game.Start(other, package);
+            Check(libera_player_finish(game.Player, 0));
+            _ = libera_stage_add(game.Stage, game.World, new StageAdd { Player = other, Delta = PlaybackTableTests.Frame, Speed = 1 });
+            game.Advance();
+            while (game.Next() is { Kind: not 6 }) { }
+            Check(libera_spawnable_host_fire_game_signal(second, "Go"));
+            Check(libera_player_finish(other, 0));
+            Told(game, "after the end of the first");
+            game.Advance(); // it is not added again
+            Told(game, "the end that waited for its Signals", 2, 2, 0, 6);
+            Check(libera_player_release(other));
+        }
+    }
 
     private static unsafe void WrongCalls()
     {

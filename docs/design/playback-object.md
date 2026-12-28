@@ -64,6 +64,9 @@ of their own and are not told directly behind each effect's Signals.
 
 - Stop, Restart, delete: the waiting Signals of that effect go, the global ones too. Its end comes in line 5 of the same frame.
 - Play, Restart: the new play advances first in the next frame. It is not in the array of 2, so this needs no rule for two effects.
+- SendSignal and then `finish(0)`: what the effect answers to this last Signal comes in the same frame, after lines 3 and 4 and before line 5: first its own Signals, then its global ones. Each play has one such round. It cannot
+  go on for ever: an effect that is over takes no Signal (`NotReady`), and a Property that a handler of the round still sets is not told any more. A Stop or a delete drops this round like every waiting Signal. When the handler of an
+  end (line 5) does it, the round and the end come in the next frame, also when the engine does not add the effect again.
 - A play that ends in a handler of line 1 or 5 is told in the next frame. An effect that fails at once and is started again by its handler then costs one try a frame.
 - A Signal in an `action.*` handler is taken too. It is refused today because the host is in the middle of giving out its events; that is no longer so.
 
@@ -204,7 +207,7 @@ The arrays belong to Core and hold until the next call of the stage. The propert
   - Godot: `chooseSeed` in `play`, only when a new play begins; again when the package is another one by then. The same order; Shared from the process, 0 in the editor and for `_play_package`.
 - *Instances.* `INSTANCE` events (Spawn, Stop, Destroy, Force) of an effect come before its Signals. That is today's order: `OnHostEvent` and `HostEventReceived` get all of them first. The Gone of a single instance comes with the ends,
   after its last Signal; when the whole effect ends, its own Gone says it for all.
-- *`finish(0)`* ends an effect inside the call, but its Signals, its Gone and `finished` come at its place of the next frame, also when it is paused.
+- *`finish(0)`* ends an effect inside the call, but its Signals, its Gone and `finished` come at its place of the next frame, also when it is paused. In a handler they come in the same frame (§3).
 - *Who listens* is asked at the advance: a listener that a handler adds hears from the next frame on.
 - *A Signal keeps its Output Properties* until its handler has returned, also when the host has gone on: a handler that steps by hand, a frame that a handler broke, a full queue. Only then something is copied. Those of a global Signal hold until
   the next advance of its world, as before.

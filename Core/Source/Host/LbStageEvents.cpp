@@ -204,20 +204,51 @@ void Stage::Impl::collectEnds(bool late)
     });
 }
 
-// The plays of this frame that are over, once their Signals are told.
-void Stage::Impl::closeEnded(bool withGlobals) noexcept
+// The plays of this frame that are over.
+template<class Over> void Stage::Impl::eachEnded(const Over& over)
 {
-    const auto over = [&](Player& player) {
-        if (withGlobals) (void)player.host()->handOverGlobalSignals(); // #290: what a handler made it send at the very end
-        const auto later = std::exchange(inEnd, false);
-        player.closePlay(PlayState::Finished, FinishReason::Ended, Result::Ok, false);
-        inEnd = later;
-    };
     for (const auto& item : items)
         if (item.player && item.player->play_ == item.play && item.player->host() == item.host && item.host->rootFinished()) over(*item.player);
     for (const auto id : heldEnds)
         if (auto* player = find(id); player && player->host() && player->host()->rootFinished()) over(*player);
+}
+
+// What a handler has made an effect send before it ended it in the same frame. Once for each play: a handler of these Signals
+// cannot keep the frame open.
+auto Stage::Impl::gatherLast() -> bool
+{
+    eachEnded([&](Player& player) {
+        if (player.lastRound_ == player.play_ || !(player.host()->deliveries() & (kLbDeliveryEvents | kLbDeliveryGameIo))) return;
+        player.lastRound_ = player.play_;
+        gather(player, *player.host(), player.play_);
+    });
+    if (gathered.empty()) return false;
+    std::stable_sort(gathered.begin(), gathered.end(), [](const Record& a, const Record& b) { return a.order < b.order; });
+    return true;
+}
+
+// Once the Signals of these plays are told. withGlobals: the global ones can still be told in this frame. Without: a play that a
+// handler ended too late for this frame, and whose Signals wait, stays for the next one.
+void Stage::Impl::closeEnded(bool withGlobals) noexcept
+{
+    eachEnded([&](Player& player) {
+        if (withGlobals) (void)player.host()->handOverGlobalSignals(); // #290: what a handler made it send at the very end
+        else if (player.endWaited_ != player.play_ && !player.leaving_ && (player.host()->deliveries() & (kLbDeliveryGameIo | kLbDeliveryGlobals)))
+        {
+            player.endWaited_ = player.play_;
+            try
+            {
+                endsLeft.push_back(player.id_);
+                return;
+            }
+            catch (...) {} // no memory: it ends without them
+        }
+        const auto later = std::exchange(inEnd, false);
+        player.closePlay(PlayState::Finished, FinishReason::Ended, Result::Ok, false);
+        inEnd = later;
+    });
     heldEnds.clear();
+    heldEnds.swap(endsLeft);
 }
 
 auto Stage::Impl::give(const Record& record, StageEvent& out) -> bool
@@ -342,6 +373,7 @@ auto Stage::nextEvent(StageEvent& out) noexcept -> bool
             stage.inHandler = global();
             if (!stage.inHandler)
             {
+                if (stage.gatherLast()) continue;
                 stage.closeEnded(true);
                 stage.inHandler = global();
             }

@@ -189,7 +189,8 @@ struct Stage::Impl final {
     std::vector<stage_detail::WaitingEnd> ends, told; // that wait; that are in the queue
     std::vector<StateSignal> states, stateRecords;    // collected; in the queue
     std::vector<double> keptLanes;
-    std::vector<std::uint64_t> heldEnds; // players on hold whose effect has ended: closeEnded
+    std::vector<std::uint64_t> heldEnds; // players whose effect has ended and that may not be in items (on hold, or left by close): eachEnded
+    std::vector<std::uint64_t> endsLeft; // the next heldEnds, inside closeEnded only
     std::vector<std::uint64_t> dropped; // effects whose Signals nobody gets any more, until no Signal waits anywhere
     std::vector<stage_detail::Forced> forced;
     std::unordered_map<std::uint64_t, stage_detail::EffectEntry> effects;
@@ -215,6 +216,8 @@ struct Stage::Impl final {
     void sortNewItems() noexcept;
     Result begin(EffectWorld& at, double delta) noexcept;
     void close() noexcept;
+    template<class Over> void eachEnded(const Over& over);
+    bool gatherLast();
     void closeEnded(bool withGlobals) noexcept;
     void freeRetired() noexcept;
     Result settle(StageItem& item, Result result);
