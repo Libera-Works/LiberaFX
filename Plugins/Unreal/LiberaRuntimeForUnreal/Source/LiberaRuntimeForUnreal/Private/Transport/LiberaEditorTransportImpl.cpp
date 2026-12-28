@@ -70,8 +70,9 @@ void FLiberaEditorTransport::FImpl::UpdateReceiveFlow(lws* socket, bool inReceiv
 	const auto pause = !Waiting.empty() && !StopRequested.load();
 	if (!socket || !Connected || pause == ReceivePaused.load()) return;
 	ReceivePaused.store(pause);
-	// Paused reads cannot consume PONGs; suspend only the established-socket heartbeat.
-	lws_set_timeout(socket, pause ? NO_PENDING_TIMEOUT : PENDING_TIMEOUT_WS_PONG_CHECK_SEND_PING, pause ? 0 : 5);
+	// No time-out while reads are paused (a PONG could not be read), and none afterwards: libwebsockets 3 closes the socket when
+	// PENDING_TIMEOUT_WS_PONG_CHECK_SEND_PING runs out, and on a busy socket nothing ends it before.
+	lws_set_timeout(socket, NO_PENDING_TIMEOUT, 0);
 	auto enable = pause ? 0 : 1;
 	if (!inReceiveCallback) enable |= LWS_RXFLOW_REASON_FLAG_PROCESS_NOW;
 	lws_rx_flow_control(socket, enable);
@@ -284,7 +285,7 @@ int FLiberaEditorTransport::FImpl::WebSocketCallback(lws* Wsi, enum lws_callback
 		State->Connected = false;
 		return 0;
 	case LWS_CALLBACK_CLIENT_CLOSED:
-		State->SetFailure(TEXT("the editor closed it"));
+		State->SetFailure(TEXT("the socket was closed"));
 		State->Connected = false;
 		return 0;
 	default:
