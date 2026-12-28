@@ -20,6 +20,7 @@
 #endif
 
 #include "liberafx/engine/Renderer/LbPostProcess.h"
+#include "MaterialDomain.h"
 
 namespace LiberaPostProcessMaterials
 {

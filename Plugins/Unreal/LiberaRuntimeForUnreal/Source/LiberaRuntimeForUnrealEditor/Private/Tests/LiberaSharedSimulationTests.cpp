@@ -14,6 +14,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Misc/ScopeExit.h"
+#include "UObject/Package.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaSharedSimulationTest, "Libera.Runtime.SharedSimulation",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

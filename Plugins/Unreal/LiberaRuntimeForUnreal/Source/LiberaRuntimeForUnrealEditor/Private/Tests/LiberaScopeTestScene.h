@@ -30,6 +30,8 @@
 #include "Misc/Paths.h"
 #include "RenderingThread.h"
 #include "ShaderCompiler.h"
+#include "TextureResource.h"
+#include "UObject/Package.h"
 
 namespace LiberaScopeTest
 {

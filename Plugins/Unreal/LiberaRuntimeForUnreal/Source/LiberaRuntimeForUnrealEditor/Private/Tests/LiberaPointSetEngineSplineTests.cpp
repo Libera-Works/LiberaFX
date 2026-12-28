@@ -14,6 +14,7 @@
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
 #include "liberafx/engine/Particles/LbCpuParticles.h"
+#include "RenderingThread.h"
 
 // Engine Spline Point Sets (#105) in Unreal: the CpuMeshSurface sample with its sphere replaced by the Engine Spline
 // slot "Rail" (curve uniform). A Spline Component on the effect's actor (the default binding) is a closed circle of

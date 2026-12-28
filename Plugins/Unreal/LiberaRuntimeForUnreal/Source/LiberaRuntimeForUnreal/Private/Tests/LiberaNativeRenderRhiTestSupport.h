@@ -44,6 +44,7 @@
 #include "LiberaTestCapture.h"
 #include "LiberaTestFrame.h"
 #include "LiberaTestRenderer.h"
+#include "TextureResource.h"
 
 namespace LiberaNativeRenderRhiTests
 {

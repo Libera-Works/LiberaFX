@@ -1,6 +1,7 @@
 #include "../Preview/LiberaEditorPreviewSessionDetail.h"
 #include "LiberaTestSkip.h"
 #include "Render/LiberaPostProcess.h"
+#include "Misc/FileHelper.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaPreviewDeferredTabTest, "Libera.Editor.Preview.DeferredTabRestoration",

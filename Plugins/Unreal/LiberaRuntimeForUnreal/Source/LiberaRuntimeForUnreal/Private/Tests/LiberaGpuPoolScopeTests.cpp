@@ -27,6 +27,7 @@
 #include "UObject/UObjectIterator.h"
 #include "RenderingThread.h"
 #include "ShaderCompiler.h"
+#include "Engine/Engine.h"
 
 namespace
 {

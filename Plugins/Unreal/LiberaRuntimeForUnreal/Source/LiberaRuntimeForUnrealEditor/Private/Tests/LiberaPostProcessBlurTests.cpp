@@ -18,6 +18,7 @@
 #include "Misc/Parse.h"
 #include "RHIGlobals.h"
 #include "Render/LiberaPostProcessController.h"
+#include "UObject/Package.h"
 
 // #404: the picture of the module Radial Blur (post-process-blur.lfxp, --post-process-fixtures), whose centre is
 // where the effect is: a quarter of the picture right of its middle. Behind it stands a wall of black and white columns. The blur

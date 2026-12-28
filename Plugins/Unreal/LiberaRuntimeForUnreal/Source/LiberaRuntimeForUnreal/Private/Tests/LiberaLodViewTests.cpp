@@ -36,6 +36,8 @@
 #include "ShaderCompiler.h"
 #include "LiberaTestCapture.h"
 #include "LiberaTestFrame.h"
+#include "Materials/MaterialFunction.h"
+#include "UObject/Package.h"
 
 // #146/#185 LOD per view (docs/design/quality-lod.md §3.4, §3.5, §7) in Unreal.
 //  - Fixture (-LiberaDrawOrderFixtures=<dir>, `CommentImageSmokeTests --draw-order-fixtures <dir>`): quality-lod.lfxp,

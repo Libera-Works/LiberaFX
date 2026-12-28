@@ -1,10 +1,10 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "Engine/TextureRenderTarget2D.h"
 #include "UObject/StrongObjectPtr.h"
 #include "liberafx/LiberaFX.h"
 
 class UTexture;
-class UTextureRenderTarget2D;
 struct FLiberaProceduralMaterialBinding
 {
     UTexture* Program = nullptr;

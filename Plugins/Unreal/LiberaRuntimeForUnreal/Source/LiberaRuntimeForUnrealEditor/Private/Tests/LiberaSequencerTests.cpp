@@ -13,6 +13,7 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "MovieScene.h"
+#include "UObject/Package.h"
 
 // #370 (docs/design/clips.md §5): an effect on a Sequencer track. The same table as the notifies (LiberaClipTests.cpp), then
 // the editor, where the effect shows the time of the sequence. Fixtures: finish-cpu-rockets.lfxp, finish-cpu-rockets-fixed.lfxp. The sequence is 2 s long and

@@ -22,6 +22,8 @@
 #include "ShaderCompiler.h"
 #include "UObject/UObjectIterator.h"
 #include "LiberaTestCapture.h"
+#include "TextureResource.h"
+#include "UObject/Package.h"
 
 // GPU Model Renderer: engine Cubes at the live GPU particles, written into the GPU Scene by a compute
 // pass (no readback) and drawn by engine instancing. A scene capture of the base colour must show them,

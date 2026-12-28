@@ -29,6 +29,7 @@
 #include "UObject/Package.h"
 #include "UObject/StrongObjectPtr.h"
 #include "LiberaTestCapture.h"
+#include "TextureResource.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaResourceIdentityTest,
     "Libera.Editor.Resources.Identity",

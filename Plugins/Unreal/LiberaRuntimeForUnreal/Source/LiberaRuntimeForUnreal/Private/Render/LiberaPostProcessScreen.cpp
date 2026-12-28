@@ -14,6 +14,7 @@
 #include "RenderingThread.h"
 #include "SceneView.h"
 #include "TextureResource.h"
+#include "UObject/Package.h"
 
 using namespace liberafx::post_process;
 

@@ -28,6 +28,7 @@
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include "Transport/LiberaHandoffTimings.h"
 #include "Transport/LiberaSharedEffectWorld.h"
+#include "UObject/Package.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaBigEffectTest, "Libera.Runtime.BigEffect",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

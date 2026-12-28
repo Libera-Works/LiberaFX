@@ -1,5 +1,6 @@
 // The light grid of a lit Fluid 3D (docs/design/fluid-3d-light.md, #349).
 #include "LiberaGpuFluid3DLight.h"
+#include "RHIStaticStates.h"
 #include "SystemTextures.h"
 
 IMPLEMENT_GLOBAL_SHADER(FLiberaFluid3DLightEmbersCS, "/LiberaGpu/Private/LiberaFluid3DLight.usf", "Embers", SF_Compute);

@@ -6,6 +6,7 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Engine/Engine.h"
+#include "RHIGlobals.h"
 #include "RHIShaderPlatform.h"
 
 // #391: the renderer that run-ue-tests.py started (--renderer), by its id in the engine definition; the test project uses Deferred.

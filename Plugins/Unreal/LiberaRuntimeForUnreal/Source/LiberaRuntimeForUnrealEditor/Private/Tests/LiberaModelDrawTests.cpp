@@ -35,6 +35,7 @@
 #include "UObject/SavePackage.h"
 #include "UObject/UObjectGlobals.h"
 #include "LiberaTestCapture.h"
+#include "TextureResource.h"
 
 // An unlit material whose emissive is the exposed "Color" vector parameter, the slot the ModelDraw graph drives.
 static UMaterial* NewModelDrawColorMaterial(UObject* outer, FName name, EObjectFlags flags)

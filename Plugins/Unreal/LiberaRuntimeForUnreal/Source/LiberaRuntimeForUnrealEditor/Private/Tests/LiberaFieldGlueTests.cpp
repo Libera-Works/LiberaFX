@@ -23,6 +23,7 @@
 #include "Misc/ScopeExit.h"
 #include "RHIGlobals.h"
 #include "UObject/UObjectHash.h"
+#include "UObject/Package.h"
 
 // World Field glue in a real Unreal world (world-layers.md §8): a Gust effect (origin) publishes a
 // box of wind blowing +Y with engine physics; a Pebble effect (actor at +4 X) collects the sphere a

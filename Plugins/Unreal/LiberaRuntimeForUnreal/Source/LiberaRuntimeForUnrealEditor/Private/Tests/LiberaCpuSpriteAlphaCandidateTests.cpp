@@ -9,6 +9,7 @@
 #include "Materials/MaterialExpressionVertexColor.h"
 #include "Materials/MaterialExpressionVertexInterpolator.h"
 #include "Misc/AutomationTest.h"
+#include "UObject/Package.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaCpuSpriteAlphaCandidateTest,
     "Libera.Runtime.Private.CpuSpriteAlphaCandidate",

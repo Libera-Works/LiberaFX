@@ -6,6 +6,7 @@
 
 #include "CoreMinimal.h"
 #include "PrimitiveComponentId.h"
+#include "RHIFeatureLevel.h"
 #include "RHIShaderPlatform.h"
 #include "Render/LiberaReturnedLists.h"
 #include "Templates/RefCounting.h"

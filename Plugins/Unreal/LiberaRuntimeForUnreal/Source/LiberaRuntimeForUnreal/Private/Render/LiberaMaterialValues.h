@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Engine/Texture2D.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "TextureResource.h"
 #include "UObject/StrongObjectPtr.h"
 #include "liberafx/LiberaFX.h"
 #include "liberafx/engine/Procedural/LbParticleMaterial.h"

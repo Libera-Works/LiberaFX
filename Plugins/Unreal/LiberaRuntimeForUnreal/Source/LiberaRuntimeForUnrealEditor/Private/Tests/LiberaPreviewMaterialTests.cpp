@@ -5,6 +5,7 @@
 #include "Materials/MaterialExpressionCustom.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "TextureResource.h"
 
 // #518: a model with the preview's own unlit material (builtin:unlit-color) is no part of the picture until the shaders are compiled. It
 // was seen in the engine's grey stand-in before.

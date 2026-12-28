@@ -16,6 +16,7 @@
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
 #include "liberafx/engine/Particles/LbCpuParticles.h"
+#include "UObject/Package.h"
 
 // Field memory and the Field topology (#82 W4) in a real Unreal world: the
 // FieldTethers sample swallows its debris; its Field "Swallowed" remembers what

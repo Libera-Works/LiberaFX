@@ -30,6 +30,7 @@
 #include "RenderingThread.h"
 #include "ShaderCompiler.h"
 #include "TextureResource.h"
+#include "UObject/Package.h"
 
 // The passes of ours that draw straight into Unreal's scene colour (docs/design/fluid-3d.md §5.2): the Fluid 3D volume, the
 // Fluid 2D surface and the GPU ribbon with the built-in look, through real scene captures.

@@ -19,6 +19,7 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
+#include "UObject/Package.h"
 
 // World Field (#82 W2) in a real Unreal world: two actors, two packages, one
 // shared EffectWorld. The Crystal (origin) collects the Aura's Ki particles;

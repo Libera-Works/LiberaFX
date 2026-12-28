@@ -16,6 +16,7 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
+#include "UObject/Package.h"
 
 // Ribbon renderer of particles (#82 W3-2) in a real Unreal world: the CPU fountain
 // alone, with a Trail and with a Chain of its particles drawn by Ribbon renderer.

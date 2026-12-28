@@ -17,6 +17,7 @@
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
 #include "RHIGlobals.h"
+#include "UObject/Package.h"
 
 // GPU particles as World Field sources (#82 W6-3) on a real RHI: a GPU-only effect tagged
 // Ki.Spark at +2 X keeps four GPU particles at its origin; the Crystal (CPU, origin) collects

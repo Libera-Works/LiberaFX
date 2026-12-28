@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Containers/Array.h"
+#include "Containers/StringConv.h"
 #include "Containers/UnrealString.h"
 #include "Misc/CString.h"
 

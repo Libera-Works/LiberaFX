@@ -15,6 +15,7 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
+#include "UObject/Package.h"
 
 // #201 stage C: Shared Point Sets in a real Unreal world, same expectations as the .NET --shared-chandelier scenario,
 // Unity's LiberaSharedChandelierVerification and Godot's shared_chandelier_smoke. Three chandelier actors carry a Libera

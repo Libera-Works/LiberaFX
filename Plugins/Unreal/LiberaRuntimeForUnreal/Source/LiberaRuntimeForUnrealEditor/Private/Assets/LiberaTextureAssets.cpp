@@ -17,6 +17,7 @@
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include "liberafx/engine/Procedural/LbProceduralAdapter.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
+#include "AssetRegistry/AssetData.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogLiberaTextureAssets, Log, All);
 

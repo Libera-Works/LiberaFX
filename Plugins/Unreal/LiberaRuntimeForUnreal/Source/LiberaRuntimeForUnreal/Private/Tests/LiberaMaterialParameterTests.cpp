@@ -54,6 +54,7 @@
 #include "TextureResource.h"
 #include "UObject/StrongObjectPtr.h"
 #include "UObject/UObjectIterator.h"
+#include "UObject/Package.h"
 
 #if WITH_EDITOR
 namespace LiberaMaterialParameterPixels

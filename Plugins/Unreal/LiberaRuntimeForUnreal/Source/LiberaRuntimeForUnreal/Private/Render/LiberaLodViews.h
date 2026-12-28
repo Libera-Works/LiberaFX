@@ -7,6 +7,7 @@
 
 #include "CoreMinimal.h"
 #include "PrimitiveComponentId.h"
+#include "UObject/WeakObjectPtr.h"
 #include "liberafx/engine/Renderer/LbLodViews.h"
 #include "LiberaDrawPlacement.h"
 

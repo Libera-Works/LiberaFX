@@ -16,6 +16,7 @@
 #include "Misc/Paths.h"
 #include "ObjectTools.h"
 #include "UObject/ObjectRedirector.h"
+#include "UObject/Linker.h"
 #include "UObject/Package.h"
 #include "UObject/SavePackage.h"
 #include "liberafx/engine/Package/LbLibraries.h"

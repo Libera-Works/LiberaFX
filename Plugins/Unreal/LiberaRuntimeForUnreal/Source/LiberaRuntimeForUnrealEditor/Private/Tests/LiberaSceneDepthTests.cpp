@@ -18,6 +18,7 @@
 #include "UObject/UObjectHash.h"
 #include "Transport/LiberaSceneDepthForCpu.h"
 #include "liberafx/engine/Particles/LbCpuParticles.h"
+#include "RenderingThread.h"
 
 // Scene Depth (docs/design/world-layers.md W7c) on a real RHI: sixteen GPU particles fall from
 // z = 2 under gravity and Collide with the scene depth. The test injects the depth of a plane at

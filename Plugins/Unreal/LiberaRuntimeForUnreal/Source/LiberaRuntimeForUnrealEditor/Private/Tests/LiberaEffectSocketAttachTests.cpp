@@ -16,6 +16,7 @@
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
 #include "RenderingThread.h"
+#include "Engine/Engine.h"
 
 // #209: a Libera Effect is a scene component, so it attaches straight to a socket or bone, like the engine's own effect
 // components. Same fixture and expectations as Libera.Runtime.EngineContent.SocketAttach (#164: attach.lfxp, three

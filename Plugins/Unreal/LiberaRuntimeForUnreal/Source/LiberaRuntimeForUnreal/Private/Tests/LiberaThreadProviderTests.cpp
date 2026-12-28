@@ -30,6 +30,7 @@
 #include "Async/TaskGraphInterfaces.h"
 #include "Async/Fundamental/Scheduler.h"
 #include "Tasks/Task.h"
+#include "UObject/Package.h"
 #include <atomic>
 #include <vector>
 

@@ -13,6 +13,7 @@
 #include "Serialization/JsonSerializer.h"
 #include "Serialization/JsonWriter.h"
 #include "UObject/SoftObjectPath.h"
+#include "Policies/CondensedJsonPrintPolicy.h"
 
 namespace
 {

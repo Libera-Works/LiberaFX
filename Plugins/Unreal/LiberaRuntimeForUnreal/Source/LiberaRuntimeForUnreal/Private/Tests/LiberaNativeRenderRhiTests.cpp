@@ -49,6 +49,8 @@
 #include "StaticMeshResources.h"
 #include "UObject/UObjectIterator.h"
 #include "liberafx/engine/Math/LbCoordinateBasis.h"
+#include "MaterialDomain.h"
+#include "TextureResource.h"
 
 namespace LiberaNativeRenderRhiTests
 {

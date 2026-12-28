@@ -3,6 +3,7 @@
 #include "PipelineStateCache.h"
 #include "RenderGraphUtils.h"
 #include "RHIGPUReadback.h"
+#include "RHIStaticStates.h"
 #include "ShaderParameterStruct.h"
 
 namespace

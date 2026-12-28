@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Containers/StaticArray.h"
+#include "Engine/TextureRenderTarget2D.h"
 #include "RenderGraphFwd.h"
 #include "UObject/StrongObjectPtr.h"
 
@@ -10,7 +11,6 @@
 class ALiberaPostProcessController;
 class FSceneView;
 class FTextureRenderTargetResource;
-class UTextureRenderTarget2D;
 
 /** #526 (docs/design/post-process.md §5.1): in a world with a LIBERA Post Process Controller, gives each view the materials whose module
     an effect asks for, after the volumes are blended, and each of the view's own material instances its values and buffer. */

@@ -20,6 +20,7 @@
 #include "RenderingThread.h"
 #include "UObject/UnrealType.h"
 #include "liberafx/engine/Particles/LbCpuParticles.h"
+#include "Engine/Engine.h"
 
 // #164 engine content (fixtures: `CommentImageSmokeTests --engine-content-fixtures <dir>`, -LiberaEngineContentFixtures).
 namespace LiberaEngineContentTests_detail

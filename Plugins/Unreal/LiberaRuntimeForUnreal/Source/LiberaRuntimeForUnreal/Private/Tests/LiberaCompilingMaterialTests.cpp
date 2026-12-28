@@ -27,6 +27,8 @@
 #include "Render/LiberaCompilingMaterials.h"
 #include "Render/LiberaDecalPool.h"
 #include "Render/LiberaPostProcessController.h"
+#include "MaterialDomain.h"
+#include "UObject/Package.h"
 
 namespace LiberaCompilingMaterialTests
 {

@@ -8,6 +8,7 @@
 #include "RenderGraphUtils.h"
 #include "RenderCommandFence.h"
 #include "RHIGlobals.h"
+#include "RHIStaticStates.h"
 #include "RHIStats.h"
 #include "DynamicRHI.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"

@@ -25,6 +25,8 @@
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
 #include "RenderingThread.h"
+#include "TextureResource.h"
+#include "UObject/Package.h"
 
 // Direct Draw with a CPU Model Renderer: one engine Cube drawn at the Draw Matrix for as long as
 // the effect plays. Fixture: CommentImageSmokeTests --direct-draw-fixture PATH model.

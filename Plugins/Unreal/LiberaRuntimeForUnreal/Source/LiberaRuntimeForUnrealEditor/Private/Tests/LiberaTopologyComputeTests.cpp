@@ -16,6 +16,7 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
+#include "UObject/Package.h"
 
 // #88 Topology backend (docs/design/topology-backend.md) on a real GPU: each CPU particle topology fixture plays
 // twice, once with Parent (CPU topology) and once with ComputeOnly (the GPU topology kernels, read back), and the

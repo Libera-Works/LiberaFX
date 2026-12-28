@@ -10,8 +10,10 @@
 #include "LiberaSpawnableComponentPrivate.h"
 #include "Components/LiberaEffectComponent.h"
 #include "LiberaAssetOverride.h"
+#include "LiberaGlobalGameIo.h"
 #include "LiberaLibraryBinding.h"
 #include "liberafx/engine/Host/LbRuntimeProfile.h"
+#include "liberafx/engine/Live/LbLiveGame.h"
 #include "liberafx/engine/Procedural/LbProceduralAdapter.h"
 #include "LiberaSpriteMaterials.h"
 

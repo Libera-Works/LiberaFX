@@ -16,6 +16,7 @@
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
 #include "UObject/UObjectHash.h"
+#include "RenderingThread.h"
 
 // Point Sets on GPU particles (#103, docs/design/point-sets-attributes.md) on a real RHI: 64 GPU
 // particles spawn on the surface of the procedural unit Sphere of the Attribute Graph. Each

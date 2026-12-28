@@ -7,6 +7,7 @@
 #include "LiberaRandom.h"
 #include "LiberaTestSkip.h"
 #include "Misc/ScopeExit.h"
+#include "Engine/Engine.h"
 
 // #290 (docs/design/game-api.md §9.2): the globals of a running game. GlobalSignals.lfxp and its list: Tests/GlobalGameIoTests.cs,
 // WriteEngineFixture. Unity's LiberaGlobalsVerification and Godot's globals_smoke check the same.

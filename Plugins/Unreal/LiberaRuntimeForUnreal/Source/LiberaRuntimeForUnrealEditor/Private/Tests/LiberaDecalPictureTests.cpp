@@ -31,6 +31,8 @@
 #include "ShaderCompiler.h"
 #include "TextureResource.h"
 #include "UObject/StrongObjectPtr.h"
+#include "MaterialDomain.h"
+#include "UObject/Package.h"
 
 // #438 the picture of a decal lies as in Unity and Godot (LiberaDecalPictureVerification, decal_box_smoke): its right side is
 // the box's +X and its top the box's +Z. The picture has a colour in each quarter: red and green above, blue and white below.

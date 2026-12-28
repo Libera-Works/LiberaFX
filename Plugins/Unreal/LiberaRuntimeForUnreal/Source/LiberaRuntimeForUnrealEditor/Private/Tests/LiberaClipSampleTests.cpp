@@ -25,6 +25,7 @@
 #include "Samples/LiberaClipSample.h"
 #include "Samples/LiberaHumanoidTable.h"
 #include "liberafx/engine/Particles/LbCpuParticles.h"
+#include "UObject/Package.h"
 
 // #287, #449: the level for effects in animations that the plugin ships plays for one round, at 60, 30 and 47 frames a second. What has
 // to happen when is the table in the figure's file (Humanoid.glb, written by Tools/HumanoidModel/events.py):

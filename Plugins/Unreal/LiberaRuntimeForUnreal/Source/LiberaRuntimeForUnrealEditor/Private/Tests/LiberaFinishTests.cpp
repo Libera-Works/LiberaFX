@@ -22,6 +22,7 @@
 #include "RHIGlobals.h"
 #include "ShaderCompiler.h"
 #include "UObject/UObjectHash.h"
+#include "TextureResource.h"
 
 // #290 Finish (docs/design/game-api.md §6), the same checks as Godot's finish_smoke and Unity's LiberaFinishVerification.
 // Fixtures: `LiberaFx.Tests --finish-fixtures <dir>` (Tests/FinishFixtures.cs): finish.lfxp (a CPU and a GPU system at the

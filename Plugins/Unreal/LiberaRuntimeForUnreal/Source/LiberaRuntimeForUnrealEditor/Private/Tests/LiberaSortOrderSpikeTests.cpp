@@ -29,6 +29,8 @@
 #include "StaticMeshSceneProxyDesc.h"
 #include <atomic>
 #include "LiberaTestCapture.h"
+#include "StaticMeshResources.h"
+#include "TextureResource.h"
 
 // #130 draw order spike (docs/design/sort-order.md §2, §5) on a real RHI. Translucent quads are added the way Libera
 // adds its draws: component-less FPrimitiveSceneDesc + scene proxy (here FStaticMeshSceneProxy, as Direct Draw models;

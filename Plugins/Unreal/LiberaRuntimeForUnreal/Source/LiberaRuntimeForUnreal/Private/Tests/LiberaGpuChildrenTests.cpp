@@ -31,6 +31,8 @@
 #include "DynamicRHI.h"
 #include "RenderingThread.h"
 #include "ShaderCompiler.h"
+#include "Engine/Engine.h"
+#include "MaterialDomain.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGpuChildrenTest, "Libera.Runtime.GpuChildren.Timings",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

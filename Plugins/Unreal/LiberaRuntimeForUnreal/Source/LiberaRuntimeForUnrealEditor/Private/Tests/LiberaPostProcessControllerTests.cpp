@@ -19,6 +19,8 @@
 #include "SceneManagement.h"
 #include "SceneView.h"
 #include "SceneViewExtension.h"
+#include "TextureResource.h"
+#include "UObject/Package.h"
 
 // #526 (docs/design/post-process.md §5.1, §8): the Controller and the shipped materials. Two views side by side, as a split screen, look at a wall
 // of squares. modules.lfxp gives the values of all modules, post-process.lfxp a flash that ends with the distance, direct-distortion.lfxp draws

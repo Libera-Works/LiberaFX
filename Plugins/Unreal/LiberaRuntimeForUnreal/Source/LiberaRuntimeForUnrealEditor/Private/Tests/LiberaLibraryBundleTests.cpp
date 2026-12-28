@@ -18,10 +18,12 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "ObjectTools.h"
+#include "UObject/Linker.h"
 #include "UObject/Package.h"
 #include "UObject/StrongObjectPtr.h"
 #include "liberafx/engine/Package/LbLibraries.h"
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
+#include "RHIGlobals.h"
 
 // #244 (docs/design/shared-libraries.md §5.3-5.4): soft Point Set library slots without a GPU.
 // - Bundle: importing gpu-point-set-library-soft.lfxbundle gives the effect and its library in the library folder, bound;

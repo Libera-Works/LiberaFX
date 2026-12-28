@@ -42,6 +42,8 @@
 #include "ImageUtils.h"
 #include "ImageCore.h"
 #include "LiberaTestCapture.h"
+#include "TextureResource.h"
+#include "UObject/Package.h"
 
 // #112 render targets (docs/design/post-process.md §1.2–§1.4, §2.1) on a real RHI. Renderers under the Distortion
 // slot draw the builtin:distortion-ring Procedural Material into the slot (registered here as a game texture to read

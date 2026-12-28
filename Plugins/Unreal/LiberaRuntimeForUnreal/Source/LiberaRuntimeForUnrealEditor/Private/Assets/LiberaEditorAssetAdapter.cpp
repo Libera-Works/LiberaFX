@@ -22,6 +22,7 @@
 #include "TextureResource.h"
 #include "UObject/SoftObjectPath.h"
 #include "Async/Async.h"
+#include "Policies/CondensedJsonPrintPolicy.h"
 #include <atomic>
 #include <memory>
 

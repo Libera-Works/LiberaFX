@@ -35,6 +35,9 @@
 #include "Render/LiberaWaterExtent.h"
 #include "ShaderCompiler.h"
 #include "LiberaTestCapture.h"
+#include "TextureResource.h"
+#include "Engine/Texture2D.h"
+#include "UObject/Package.h"
 
 // #175 box 7 visual check in Unreal Engine, same expectations as Godot's visual_decal_soft_smoke and Unity's
 // LiberaVisualDecalSoftVerification (docs/design/visual-checks.md). The DecalSoftVisualCheck fixture in an empty black

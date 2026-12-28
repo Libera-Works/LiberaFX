@@ -18,6 +18,7 @@
 #include "Misc/ScopeExit.h"
 #include "UObject/UObjectHash.h"
 #include "liberafx/engine/Particles/LbCpuParticles.h"
+#include "UObject/Package.h"
 
 // Morph colours (#102, docs/design/morph-colors.md) in Unreal. point-set-texture.lfxp: CPU particles born on a 3 m
 // plane whose Point Attributes read the Engine Texture "LogoTexture" (Point Texture, Clamp); the test binds it to a

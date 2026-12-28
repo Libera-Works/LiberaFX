@@ -11,6 +11,8 @@
 
 #if PLATFORM_WINDOWS
 #include "Windows/WindowsHWrapper.h"
+#include "HAL/PlatformProcess.h"
+#include "Policies/CondensedJsonPrintPolicy.h"
 #include <sddl.h>
 #endif
 

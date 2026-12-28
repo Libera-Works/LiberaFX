@@ -20,6 +20,7 @@
 #include "Misc/ScopeExit.h"
 #include "RenderingThread.h"
 #include "LiberaTestCapture.h"
+#include "TextureResource.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaDebugDrawCleanupTest, "Libera.Editor.DebugDraw.WorldAndCleanup",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

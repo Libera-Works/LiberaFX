@@ -27,6 +27,7 @@
 #include "ShaderCompiler.h"
 #include "TextureResource.h"
 #include "UObject/StrongObjectPtr.h"
+#include "UObject/Package.h"
 
 namespace LiberaLitSprites
 {

@@ -1,6 +1,7 @@
 #include "LiberaSharedEffectWorld.h"
 #include "Transport/LiberaTaskScheduler.h"
 #include "Transport/LiberaQualityContext.h"
+#include "Transport/LiberaNativeState.h"
 #include "liberafx/engine/Host/LbRuntimeProfile.h"
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"

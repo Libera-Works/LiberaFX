@@ -33,6 +33,7 @@
 #include "RenderingThread.h"
 #include "ShaderCompiler.h"
 #include "LiberaTestCapture.h"
+#include "TextureResource.h"
 
 // Unlit; emissive = PerInstanceCustomData 0-2 (the Render Graph colour). The "Color" parameter the graph also drives is
 // present but unused. flagged: the test's own material carries the instanced usage before the effect uses it.

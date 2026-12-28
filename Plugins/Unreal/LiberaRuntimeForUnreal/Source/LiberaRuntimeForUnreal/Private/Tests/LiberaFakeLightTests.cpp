@@ -34,6 +34,8 @@
 #include "SceneViewExtension.h"
 #include "ShaderCompiler.h"
 #include "TextureResource.h"
+#include "SceneManagement.h"
+#include "UObject/Package.h"
 
 #include <atomic>
 #include <limits>

@@ -2,6 +2,7 @@
 #include "AnimPreviewInstance.h"
 #include "Animation/DebugSkelMeshComponent.h"
 #include "LiberaClipTestStage.h"
+#include "UObject/Package.h"
 
 // #370 (docs/design/clips.md §3, "Preview in the animation editor"): the time of an animation is moved by hand in a world like
 // that of the animation editor, with the editor's own mesh component and player. The effect of a notify is at the seconds that

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Engine/TextureRenderTarget2D.h"
 #include "Engine/DeveloperSettings.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "UObject/StrongObjectPtr.h"
@@ -9,7 +10,6 @@
 
 class FLiberaRenderTargetRegistry;
 class ULiberaProjectAsset;
-class UTextureRenderTarget2D;
 
 /** Pixel format of a render target slot's per-view texture (the game's choice; a material's RGBA is narrowed by it). */
 UENUM(BlueprintType)
