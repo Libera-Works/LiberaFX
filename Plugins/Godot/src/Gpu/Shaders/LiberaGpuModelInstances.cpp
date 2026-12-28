@@ -195,6 +195,31 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 }
 #endif
 
+#ifndef LIBERA_IMPORT_INSTANCELAYOUT_GENERATED
+#define LIBERA_IMPORT_INSTANCELAYOUT_GENERATED
+// Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The rows of a drawn instance, 16 bytes each (docs/design/shared-plugin-code.md, 2.9).
+// The rows of an instance.
+#define LiberaInstance_ROWS 4u
+// model to host, a column vector from the right, the translation in w. Three rows of zeros: nothing is drawn.
+#define LiberaInstance_Transform0 0u
+#define LiberaInstance_Transform1 1u
+#define LiberaInstance_Transform2 2u
+// the colour of the Render Graph (a sprite's channels 0 to 3).
+#define LiberaInstance_Color 3u
+// The rows of the second buffer of a sprite.
+#define LiberaSpriteChannels_ROWS 4u
+// channels 4 to 7: the flipbook's rectangle.
+#define LiberaSpriteChannels_RectCurrent 0u
+// channels 8 to 11: the next one.
+#define LiberaSpriteChannels_RectNext 1u
+)LFX"
+R"LFX(// channels 12 to 15: blend, frame position, frame count, phase.
+#define LiberaSpriteChannels_Flipbook 2u
+// channels 16 to 19: age, normalized age, lifetime, random.
+#define LiberaSpriteChannels_Particle 3u
+#endif
+
 #ifndef LIBERA_IMPORT_INSTANCEROWS
 #define LIBERA_IMPORT_INSTANCEROWS
 // Shared by the GPU model and sprite instance kernels: the host instance transform of effect-space
@@ -211,8 +236,7 @@ vec4 LiberaInstanceRow(uint r, vec3 position, vec3 c0, vec3 c1, vec3 c2)
     vec4 b0 = pc.Rows[3];
     vec4 b1 = pc.Rows[4];
     vec4 b2 = pc.Rows[5];
-)LFX"
-R"LFX(    return vec4(dot(linearRow, vec3(b0.x, b1.x, b2.x)), dot(linearRow, vec3(b0.y, b1.y, b2.y)),
+    return vec4(dot(linearRow, vec3(b0.x, b1.x, b2.x)), dot(linearRow, vec3(b0.y, b1.y, b2.y)),
         dot(linearRow, vec3(b0.z, b1.z, b2.z)), translation);
 }
 
@@ -241,8 +265,10 @@ void InstancesMain(uvec3 id)
     LiberaParticle p = LiberaLoad__Particles(pc.ParticleBase + slot);
     if (!LiberaParticleGetAlive(p))
     {
-        _Instances[i * 4u]=zero; _Instances[i * 4u + 1u]=zero;
-        _Instances[i * 4u + 2u]=zero; _Instances[i * 4u + 3u]=zero;
+        _Instances[i * LiberaInstance_ROWS + LiberaInstance_Transform0]=zero;
+        _Instances[i * LiberaInstance_ROWS + LiberaInstance_Transform1]=zero;
+        _Instances[i * LiberaInstance_ROWS + LiberaInstance_Transform2]=zero;
+        _Instances[i * LiberaInstance_ROWS + LiberaInstance_Color]=zero;
         return;
     }
     uint row = slot * pc.OutputStride;
@@ -259,10 +285,10 @@ void InstancesMain(uvec3 id)
     for (uint r = 0u; r < 3u; ++r) rows[r] = LiberaInstanceRow(r, position, c0, c1, c2);
     bool valid = LiberaInstanceFinite(rows[0]) && LiberaInstanceFinite(rows[1]) && LiberaInstanceFinite(rows[2]) &&
         LiberaInstanceFinite(color);
-    _Instances[i * 4u]=valid ? rows[0] : zero;
-    _Instances[i * 4u + 1u]=valid ? rows[1] : zero;
-    _Instances[i * 4u + 2u]=valid ? rows[2] : zero;
-    _Instances[i * 4u + 3u]=valid ? color : zero;
+    _Instances[i * LiberaInstance_ROWS + LiberaInstance_Transform0]=valid ? rows[0] : zero;
+    _Instances[i * LiberaInstance_ROWS + LiberaInstance_Transform1]=valid ? rows[1] : zero;
+    _Instances[i * LiberaInstance_ROWS + LiberaInstance_Transform2]=valid ? rows[2] : zero;
+    _Instances[i * LiberaInstance_ROWS + LiberaInstance_Color]=valid ? color : zero;
 }
 void main()
 {

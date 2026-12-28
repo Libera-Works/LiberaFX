@@ -10,7 +10,7 @@
   "version": 3,
   "prefix": "LiberaGpuModel",
   "source": "GpuModelInstances.lsl",
-  "imports": [ "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/InstanceRows.lsl" ],
+  "imports": [ "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/InstanceLayout.generated.lsl", "../GpuShared/InstanceRows.lsl" ],
   "resources": [
     { "name": "Particles", "kind": "buffer", "type": "LiberaParticle", "rows": true, "layout": "ParticleLayout" },
     // OutputStride floats per particle, written by the Render Graph kernel.

@@ -113,6 +113,30 @@ float4 LiberaRenderTargetSpriteShade(SpriteVaryings varyings)
     value.rgb *= _Options.y;
     return value;
 }
+#ifndef LIBERA_IMPORT_INSTANCELAYOUT_GENERATED
+#define LIBERA_IMPORT_INSTANCELAYOUT_GENERATED
+// Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The rows of a drawn instance, 16 bytes each (docs/design/shared-plugin-code.md, 2.9).
+// The rows of an instance.
+#define LiberaInstance_ROWS 4u
+// model to host, a column vector from the right, the translation in w. Three rows of zeros: nothing is drawn.
+#define LiberaInstance_Transform0 0u
+#define LiberaInstance_Transform1 1u
+#define LiberaInstance_Transform2 2u
+// the colour of the Render Graph (a sprite's channels 0 to 3).
+#define LiberaInstance_Color 3u
+// The rows of the second buffer of a sprite.
+#define LiberaSpriteChannels_ROWS 4u
+// channels 4 to 7: the flipbook's rectangle.
+#define LiberaSpriteChannels_RectCurrent 0u
+// channels 8 to 11: the next one.
+#define LiberaSpriteChannels_RectNext 1u
+// channels 12 to 15: blend, frame position, frame count, phase.
+#define LiberaSpriteChannels_Flipbook 2u
+// channels 16 to 19: age, normalized age, lifetime, random.
+#define LiberaSpriteChannels_Particle 3u
+#endif
+
 #ifndef LIBERA_IMPORT_SURFACE
 #define LIBERA_IMPORT_SURFACE
 // What a Procedural Material's Blend does with a pixel's opacity (docs/design/opaque-masked.md), one rule for every engine.
@@ -140,10 +164,10 @@ SpriteVaryings SpriteVertexMain(uint vertexId)
     uint4 info = ((uint4)_Info);
     uint quad = vertexId / 6u;
     uint corner = vertexId % 6u;
-    if (quad >= info.x || quad * 4u + 3u >= LiberaCount__Instances()) return o;
-    float4 r0 = _Instances[quad * 4u];
-    float4 r1 = _Instances[quad * 4u + 1u];
-    float4 r2 = _Instances[quad * 4u + 2u];
+    if (quad >= info.x || quad * LiberaInstance_ROWS + LiberaInstance_Color >= LiberaCount__Instances()) return o;
+    float4 r0 = _Instances[quad * LiberaInstance_ROWS + LiberaInstance_Transform0];
+    float4 r1 = _Instances[quad * LiberaInstance_ROWS + LiberaInstance_Transform1];
+    float4 r2 = _Instances[quad * LiberaInstance_ROWS + LiberaInstance_Transform2];
     // A dead or invalid slot is all zeros.
     if (dot(abs(r0), float4(1.0, 1.0, 1.0, 1.0)) + dot(abs(r1), float4(1.0, 1.0, 1.0, 1.0)) +
         dot(abs(r2), float4(1.0, 1.0, 1.0, 1.0)) <= 0.0) return o;
@@ -156,18 +180,18 @@ SpriteVaryings SpriteVertexMain(uint vertexId)
     if (!(isfinite(projected.x) && isfinite(projected.y) && isfinite(projected.z) && isfinite(projected.w))) return o;
     o.position = projected;
     o.uv = float2(u, v);
-    o.color = _Instances[quad * 4u + 3u];
-    uint stride = max(info.y, 4u);
+    o.color = _Instances[quad * LiberaInstance_ROWS + LiberaInstance_Color];
+    uint stride = max(info.y, LiberaSpriteChannels_ROWS);
     uint first = quad * stride;
-    if (first + 3u < LiberaCount__Custom())
+    if (first + LiberaSpriteChannels_Particle < LiberaCount__Custom())
     {
-        o.current = _Custom[first];
-        o.next = _Custom[first + 1u];
-        o.timing = _Custom[first + 2u];
-        o.misc = _Custom[first + 3u];
+        o.current = _Custom[first + LiberaSpriteChannels_RectCurrent];
+        o.next = _Custom[first + LiberaSpriteChannels_RectNext];
+        o.timing = _Custom[first + LiberaSpriteChannels_Flipbook];
+        o.misc = _Custom[first + LiberaSpriteChannels_Particle];
     }
     o.index = info.z > 0u ? quad % info.z : quad;
-    if (stride > 4u && first + 4u < LiberaCount__Custom()) o.index = uint(max(_Custom[first + 4u].x, 0.0) + 0.5);
+    if (stride > LiberaSpriteChannels_ROWS && first + LiberaSpriteChannels_ROWS < LiberaCount__Custom()) o.index = uint(max(_Custom[first + LiberaSpriteChannels_ROWS].x, 0.0) + 0.5);
     o.valid = 1u;
     return o;
 }

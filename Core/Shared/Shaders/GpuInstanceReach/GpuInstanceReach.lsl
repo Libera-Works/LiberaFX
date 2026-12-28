@@ -10,9 +10,9 @@ void MeasureMain(uint3 id)
     uint i = id.x;
     if (i >= LIBERA_CONST(InstanceCount)) return;
     float4 rows[3];
-    rows[0] = LIBERA_LOAD(Instances, i * 4u);
-    rows[1] = LIBERA_LOAD(Instances, i * 4u + 1u);
-    rows[2] = LIBERA_LOAD(Instances, i * 4u + 2u);
+    rows[0] = LIBERA_LOAD(Instances, i * LiberaInstance_ROWS + LiberaInstance_Transform0);
+    rows[1] = LIBERA_LOAD(Instances, i * LiberaInstance_ROWS + LiberaInstance_Transform1);
+    rows[2] = LIBERA_LOAD(Instances, i * LiberaInstance_ROWS + LiberaInstance_Transform2);
     float4 low = LIBERA_CONST(BoxMin);
     float4 high = LIBERA_CONST(BoxMax);
     float4 meshCentre = LIBERA_CONST(MeshCentre);

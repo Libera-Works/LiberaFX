@@ -1,5 +1,6 @@
 #include "LbGpuWorkBuild.h"
 
+#include "liberafx/engine/Gpu/LbInstanceLayout.generated.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
 
 #include <algorithm>
@@ -296,7 +297,7 @@ auto addSpriteInstances(Builder& builder, const InstancesInput& input, const Ins
     const auto particles = given(builder, buffers.particles, module, 0), outputs = given(builder, buffers.outputs, module, 1);
     const auto timeline = buffers.timeline != kLbUnbound ? given(builder, buffers.timeline, module, 2) : zeros(builder, 16, module, 2);
     const auto rows = given(builder, buffers.instances, module, 3);
-    const auto channels = made(builder, 16, instances * 4, module, 4);
+    const auto channels = made(builder, gpu::kLbDrawnRowBytes, instances * gpu::kLbSpriteChannelsRowCount, module, 4);
     const auto order = orderTable(builder, buffers.order, module, 5);
     const auto drawnSlots = made(builder, 4, instances, module, 6);
     addStep(builder, module, 0, Stage::SpriteInstances, {particles, outputs, timeline, rows, channels, order, drawnSlots}, constants, instances);

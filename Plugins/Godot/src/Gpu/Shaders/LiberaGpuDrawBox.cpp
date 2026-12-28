@@ -67,6 +67,30 @@ layout(push_constant,std430) uniform Parameters
     vec4 MeshExtent;
     vec4 ToBox[3];
 } pc;
+#ifndef LIBERA_IMPORT_INSTANCELAYOUT_GENERATED
+#define LIBERA_IMPORT_INSTANCELAYOUT_GENERATED
+// Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The rows of a drawn instance, 16 bytes each (docs/design/shared-plugin-code.md, 2.9).
+// The rows of an instance.
+#define LiberaInstance_ROWS 4u
+// model to host, a column vector from the right, the translation in w. Three rows of zeros: nothing is drawn.
+#define LiberaInstance_Transform0 0u
+#define LiberaInstance_Transform1 1u
+#define LiberaInstance_Transform2 2u
+// the colour of the Render Graph (a sprite's channels 0 to 3).
+#define LiberaInstance_Color 3u
+// The rows of the second buffer of a sprite.
+#define LiberaSpriteChannels_ROWS 4u
+// channels 4 to 7: the flipbook's rectangle.
+#define LiberaSpriteChannels_RectCurrent 0u
+// channels 8 to 11: the next one.
+#define LiberaSpriteChannels_RectNext 1u
+// channels 12 to 15: blend, frame position, frame count, phase.
+#define LiberaSpriteChannels_Flipbook 2u
+// channels 16 to 19: age, normalized age, lifetime, random.
+#define LiberaSpriteChannels_Particle 3u
+#endif
+
 #ifndef LIBERA_IMPORT_INSTANCESPAN
 #define LIBERA_IMPORT_INSTANCESPAN
 // The size of a drawn instance, once for every kernel that measures drawn instances (gpu-instance-reach, gpu-draw-box); Core's
@@ -113,9 +137,9 @@ void MeasureMain(uvec3 id)
     uint i = id.x;
     if (i >= pc.InstanceCount) return;
     vec4 rows[3];
-    rows[0] = _Instances[i * 4u];
-    rows[1] = _Instances[i * 4u + 1u];
-    rows[2] = _Instances[i * 4u + 2u];
+    rows[0] = _Instances[i * LiberaInstance_ROWS + LiberaInstance_Transform0];
+    rows[1] = _Instances[i * LiberaInstance_ROWS + LiberaInstance_Transform1];
+    rows[2] = _Instances[i * LiberaInstance_ROWS + LiberaInstance_Transform2];
     vec4 meshCentre = pc.MeshCentre;
     vec4 meshExtent = pc.MeshExtent;
     vec2 spans[3];

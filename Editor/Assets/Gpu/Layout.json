@@ -1,5 +1,5 @@
 {
-  "comment": "#291 stage 1b / #225 (docs/design/particle-layout.md): the one definition of the GPU particle record. Tools/Write-GpuLayout.py writes every declaration of it (C++, shaders, C#, the engine plugins); run it after editing this file. record: the rows in order, 16 bytes each. attributes: the fixed attributes; slot is the number in an LGPK packet (a named attribute has slot (number of fixed attributes) + its CustomData word), type the authoring type, and lane the first of its 4-byte lanes in the row. A Float in a uint4 row is stored as its bits.",
+  "comment": "#291 stage 1b / #225 (docs/design/particle-layout.md): the one definition of the GPU particle record. Tools/Write-GpuLayout.py writes every declaration of it (C++, shaders, C#, the engine plugins); run it after editing this file. record: the rows in order, 16 bytes each. attributes: the fixed attributes; slot is the number in an LGPK packet (a named attribute has slot (number of fixed attributes) + its CustomData word), type the authoring type, and lane the first of its 4-byte lanes in the row. A Float in a uint4 row is stored as its bits. instance and spriteChannels: the rows of a drawn instance (docs/design/shared-plugin-code.md, 2.9), 16 bytes each.",
   "record": [
     { "name": "positionAge", "type": "float4" },
     { "name": "velocityLifetime", "type": "float4" },
@@ -27,5 +27,17 @@
     { "attributes": [ { "id": "Lifetime", "lane": 0 }, { "id": "Seed", "lane": 1, "use": "the bits of the sprite's random value, 0 to 1" }, { "id": "Size", "lane": 2 } ] },
     { "name": "Velocity", "attributes": [ { "id": "Velocity", "lane": 0, "default": 0 }, { "id": "Rotation", "lane": 3, "default": 0 } ] },
     { "name": "Color", "attributes": [ { "id": "Color", "lane": 0, "default": 1 } ] }
+  ],
+  "instance": [
+    { "name": "Transform0", "holds": "model to host, a column vector from the right, the translation in w. Three rows of zeros: nothing is drawn" },
+    { "name": "Transform1" },
+    { "name": "Transform2" },
+    { "name": "Color", "holds": "the colour of the Render Graph (a sprite's channels 0 to 3)" }
+  ],
+  "spriteChannels": [
+    { "name": "RectCurrent", "holds": "channels 4 to 7: the flipbook's rectangle" },
+    { "name": "RectNext", "holds": "channels 8 to 11: the next one" },
+    { "name": "Flipbook", "holds": "channels 12 to 15: blend, frame position, frame count, phase" },
+    { "name": "Particle", "holds": "channels 16 to 19: age, normalized age, lifetime, random" }
   ]
 }

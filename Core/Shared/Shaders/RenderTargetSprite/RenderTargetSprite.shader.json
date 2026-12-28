@@ -15,7 +15,7 @@
   "version": 2,
   "prefix": "LiberaRenderTargetSprite",
   "source": "RenderTargetSprite.lsl",
-  "imports": [ "../Procedural/Surface.lsl" ],
+  "imports": [ "../GpuShared/InstanceLayout.generated.lsl", "../Procedural/Surface.lsl" ],
   "resources": [
     { "name": "Instances", "kind": "buffer", "type": "float4" },
     { "name": "Custom", "kind": "buffer", "type": "float4" },

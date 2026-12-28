@@ -22,8 +22,10 @@ void InstancesMain(uint3 id)
     LiberaParticle p = LIBERA_LOAD(Particles, LIBERA_CONST(ParticleBase) + slot);
     if (!LiberaParticleGetAlive(p))
     {
-        LIBERA_STORE(Instances, i * 4u, zero); LIBERA_STORE(Instances, i * 4u + 1u, zero);
-        LIBERA_STORE(Instances, i * 4u + 2u, zero); LIBERA_STORE(Instances, i * 4u + 3u, zero);
+        LIBERA_STORE(Instances, i * LiberaInstance_ROWS + LiberaInstance_Transform0, zero);
+        LIBERA_STORE(Instances, i * LiberaInstance_ROWS + LiberaInstance_Transform1, zero);
+        LIBERA_STORE(Instances, i * LiberaInstance_ROWS + LiberaInstance_Transform2, zero);
+        LIBERA_STORE(Instances, i * LiberaInstance_ROWS + LiberaInstance_Color, zero);
         return;
     }
     uint row = slot * LIBERA_CONST(OutputStride);
@@ -40,8 +42,8 @@ void InstancesMain(uint3 id)
     LIBERA_UNROLL for (uint r = 0u; r < 3u; ++r) rows[r] = LiberaInstanceRow(r, position, c0, c1, c2);
     bool valid = LiberaInstanceFinite(rows[0]) && LiberaInstanceFinite(rows[1]) && LiberaInstanceFinite(rows[2]) &&
         LiberaInstanceFinite(color);
-    LIBERA_STORE(Instances, i * 4u, valid ? rows[0] : zero);
-    LIBERA_STORE(Instances, i * 4u + 1u, valid ? rows[1] : zero);
-    LIBERA_STORE(Instances, i * 4u + 2u, valid ? rows[2] : zero);
-    LIBERA_STORE(Instances, i * 4u + 3u, valid ? color : zero);
+    LIBERA_STORE(Instances, i * LiberaInstance_ROWS + LiberaInstance_Transform0, valid ? rows[0] : zero);
+    LIBERA_STORE(Instances, i * LiberaInstance_ROWS + LiberaInstance_Transform1, valid ? rows[1] : zero);
+    LIBERA_STORE(Instances, i * LiberaInstance_ROWS + LiberaInstance_Transform2, valid ? rows[2] : zero);
+    LIBERA_STORE(Instances, i * LiberaInstance_ROWS + LiberaInstance_Color, valid ? color : zero);
 }

@@ -20,14 +20,14 @@ float3 LiberaGpuSpriteOutput3(uint row, uint slot)
 
 void LiberaGpuSpriteStore(uint i, float4 r0, float4 r1, float4 r2, float4 color, float4 a, float4 b, float4 c, float4 d)
 {
-    LIBERA_STORE(Instances, i * 4u, r0);
-    LIBERA_STORE(Instances, i * 4u + 1u, r1);
-    LIBERA_STORE(Instances, i * 4u + 2u, r2);
-    LIBERA_STORE(Instances, i * 4u + 3u, color);
-    LIBERA_STORE(Custom, i * 4u, a);
-    LIBERA_STORE(Custom, i * 4u + 1u, b);
-    LIBERA_STORE(Custom, i * 4u + 2u, c);
-    LIBERA_STORE(Custom, i * 4u + 3u, d);
+    LIBERA_STORE(Instances, i * LiberaInstance_ROWS + LiberaInstance_Transform0, r0);
+    LIBERA_STORE(Instances, i * LiberaInstance_ROWS + LiberaInstance_Transform1, r1);
+    LIBERA_STORE(Instances, i * LiberaInstance_ROWS + LiberaInstance_Transform2, r2);
+    LIBERA_STORE(Instances, i * LiberaInstance_ROWS + LiberaInstance_Color, color);
+    LIBERA_STORE(Custom, i * LiberaSpriteChannels_ROWS + LiberaSpriteChannels_RectCurrent, a);
+    LIBERA_STORE(Custom, i * LiberaSpriteChannels_ROWS + LiberaSpriteChannels_RectNext, b);
+    LIBERA_STORE(Custom, i * LiberaSpriteChannels_ROWS + LiberaSpriteChannels_Flipbook, c);
+    LIBERA_STORE(Custom, i * LiberaSpriteChannels_ROWS + LiberaSpriteChannels_Particle, d);
 }
 
 LIBERA_KERNELS

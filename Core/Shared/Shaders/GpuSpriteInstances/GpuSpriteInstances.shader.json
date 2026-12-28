@@ -12,7 +12,7 @@
   "version": 3,
   "prefix": "LiberaGpuSprite",
   "source": "GpuSpriteInstances.lsl",
-  "imports": [ "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/InstanceRows.lsl", "../ParticleSprite/ParticleSprite.lsl" ],
+  "imports": [ "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/InstanceLayout.generated.lsl", "../GpuShared/InstanceRows.lsl", "../ParticleSprite/ParticleSprite.lsl" ],
   "resources": [
     { "name": "Particles", "kind": "buffer", "type": "LiberaParticle", "rows": true, "layout": "ParticleLayout" },
     // OutputStride floats per particle, written by the sprite Render Graph kernel.

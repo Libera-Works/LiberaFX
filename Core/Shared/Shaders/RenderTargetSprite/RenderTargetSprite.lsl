@@ -21,10 +21,10 @@ SpriteVaryings SpriteVertexMain(uint vertexId)
     uint4 info = LIBERA_CONST(Info);
     uint quad = vertexId / 6u;
     uint corner = vertexId % 6u;
-    if (quad >= info.x || quad * 4u + 3u >= LIBERA_COUNT(Instances)) return o;
-    float4 r0 = LIBERA_LOAD(Instances, quad * 4u);
-    float4 r1 = LIBERA_LOAD(Instances, quad * 4u + 1u);
-    float4 r2 = LIBERA_LOAD(Instances, quad * 4u + 2u);
+    if (quad >= info.x || quad * LiberaInstance_ROWS + LiberaInstance_Color >= LIBERA_COUNT(Instances)) return o;
+    float4 r0 = LIBERA_LOAD(Instances, quad * LiberaInstance_ROWS + LiberaInstance_Transform0);
+    float4 r1 = LIBERA_LOAD(Instances, quad * LiberaInstance_ROWS + LiberaInstance_Transform1);
+    float4 r2 = LIBERA_LOAD(Instances, quad * LiberaInstance_ROWS + LiberaInstance_Transform2);
     // A dead or invalid slot is all zeros.
     if (dot(abs(r0), float4(1.0, 1.0, 1.0, 1.0)) + dot(abs(r1), float4(1.0, 1.0, 1.0, 1.0)) +
         dot(abs(r2), float4(1.0, 1.0, 1.0, 1.0)) <= 0.0) return o;
@@ -37,18 +37,18 @@ SpriteVaryings SpriteVertexMain(uint vertexId)
     if (!(isfinite(projected.x) && isfinite(projected.y) && isfinite(projected.z) && isfinite(projected.w))) return o;
     o.position = projected;
     o.uv = float2(u, v);
-    o.color = LIBERA_LOAD(Instances, quad * 4u + 3u);
-    uint stride = max(info.y, 4u);
+    o.color = LIBERA_LOAD(Instances, quad * LiberaInstance_ROWS + LiberaInstance_Color);
+    uint stride = max(info.y, LiberaSpriteChannels_ROWS);
     uint first = quad * stride;
-    if (first + 3u < LIBERA_COUNT(Custom))
+    if (first + LiberaSpriteChannels_Particle < LIBERA_COUNT(Custom))
     {
-        o.current = LIBERA_LOAD(Custom, first);
-        o.next = LIBERA_LOAD(Custom, first + 1u);
-        o.timing = LIBERA_LOAD(Custom, first + 2u);
-        o.misc = LIBERA_LOAD(Custom, first + 3u);
+        o.current = LIBERA_LOAD(Custom, first + LiberaSpriteChannels_RectCurrent);
+        o.next = LIBERA_LOAD(Custom, first + LiberaSpriteChannels_RectNext);
+        o.timing = LIBERA_LOAD(Custom, first + LiberaSpriteChannels_Flipbook);
+        o.misc = LIBERA_LOAD(Custom, first + LiberaSpriteChannels_Particle);
     }
     o.index = info.z > 0u ? quad % info.z : quad;
-    if (stride > 4u && first + 4u < LIBERA_COUNT(Custom)) o.index = uint(max(LIBERA_LOAD(Custom, first + 4u).x, 0.0) + 0.5);
+    if (stride > LiberaSpriteChannels_ROWS && first + LiberaSpriteChannels_ROWS < LIBERA_COUNT(Custom)) o.index = uint(max(LIBERA_LOAD(Custom, first + LiberaSpriteChannels_ROWS).x, 0.0) + 0.5);
     o.valid = 1u;
     return o;
 }

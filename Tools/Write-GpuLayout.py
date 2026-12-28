@@ -25,7 +25,10 @@ UNREAL_SHADER = "Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpu
 GODOT_SHADER = "Plugins/Godot/src/Gpu/Shaders/LgpkLayout.generated.glsl.inc"
 GODOT_TESTS = "Plugins/Godot/Tests/gpu_particles.generated.gd"
 NATIVE_TESTS = "Core/tests/Gpu/GpuLayoutShader.generated.h"
-TARGETS = [CPP, LSL, CSHARP, UNITY, UNITY_SHADER, UNREAL_SHADER, GODOT_SHADER, GODOT_TESTS, NATIVE_TESTS]
+# The rows of a drawn instance: files of their own, for a shader that draws instances reads no particle record.
+INSTANCE_CPP = "Core/include/liberafx/engine/Gpu/LbInstanceLayout.generated.h"
+INSTANCE_LSL = "Core/Shared/Shaders/GpuShared/InstanceLayout.generated.lsl"
+TARGETS = [CPP, LSL, CSHARP, UNITY, UNITY_SHADER, UNREAL_SHADER, GODOT_SHADER, GODOT_TESTS, NATIVE_TESTS, INSTANCE_CPP, INSTANCE_LSL]
 BANNER = "Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT."
 
 ROW_LANES = 4
@@ -507,6 +510,42 @@ def render_gdscript(rows, attributes) -> str:
     return "\n".join([*lines, ""])
 
 
+def load_instance() -> list[tuple[str, str, list]]:
+    """(prefix, what, rows) of the two buffers of a drawn instance."""
+    data = json.loads(SOURCE.read_text(encoding="utf-8"))
+    found = [("Instance", "an instance", data["instance"]), ("SpriteChannels", "the second buffer of a sprite", data["spriteChannels"])]
+    for _, _, rows in found:
+        if len({row["name"] for row in rows}) != len(rows):
+            raise SystemExit("Layout.json: the rows of an instance need unique names")
+    return found
+
+
+def render_instance_cpp() -> str:
+    lines = [f"// {BANNER}", "// The rows of a drawn instance, 16 bytes each (docs/design/shared-plugin-code.md, 2.9).", "#pragma once", "",
+             "#include <cstdint>", "", "namespace liberafx::gpu {", "", f"inline constexpr std::uint32_t kLbDrawnRowBytes = {ROW_LANES * LANE_BYTES}u;"]
+    for prefix, what, rows in load_instance():
+        lines += ["", f"// The rows of {what}.", f"inline constexpr std::uint32_t kLb{prefix}RowCount = {len(rows)}u;",
+                  f"inline constexpr std::uint32_t kLb{prefix}Bytes = kLb{prefix}RowCount * kLbDrawnRowBytes;"]
+        lines += [f"inline constexpr std::uint32_t kLb{prefix}{row['name']} = {number}u;" + (f" // {row['holds']}" if "holds" in row else "")
+                  for number, row in enumerate(rows)]
+    return "\n".join([*lines, "", "} // namespace liberafx::gpu", ""])
+
+
+def instance_lines() -> list[str]:
+    """The same names for every shading language: row = index * Libera<buffer>_ROWS + Libera<buffer>_<name>."""
+    lines = []
+    for prefix, what, rows in load_instance():
+        lines += [f"// The rows of {what}.", f"#define Libera{prefix}_ROWS {len(rows)}u"]
+        for number, row in enumerate(rows):
+            lines += [f"// {row['holds']}."] if "holds" in row else []   # not behind the #define: not every preprocessor drops it there
+            lines.append(f"#define Libera{prefix}_{row['name']} {number}u")
+    return lines
+
+
+def render_instance_lsl() -> str:
+    return "\n".join([f"// {BANNER}", "// The rows of a drawn instance, 16 bytes each (docs/design/shared-plugin-code.md, 2.9).", *instance_lines(), ""])
+
+
 def outputs() -> dict[str, str]:
     rows, attributes = load()
     return {
@@ -520,6 +559,8 @@ def outputs() -> dict[str, str]:
         GODOT_SHADER: render_glsl(rows, attributes),
         NATIVE_TESTS: render_native_tests(rows, attributes),
         GODOT_TESTS: render_gdscript(rows, attributes),
+        INSTANCE_CPP: render_instance_cpp(),
+        INSTANCE_LSL: render_instance_lsl(),
     }
 
 

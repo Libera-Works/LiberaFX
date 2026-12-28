@@ -6,7 +6,7 @@
   "version": 1,
   "prefix": "LiberaGpuDrawBox",
   "source": "GpuDrawBox.lsl",
-  "imports": [ "../GpuShared/InstanceSpan.lsl", "../GpuShared/DrawnBox.lsl" ],
+  "imports": [ "../GpuShared/InstanceLayout.generated.lsl", "../GpuShared/InstanceSpan.lsl", "../GpuShared/DrawnBox.lsl" ],
   "resources": [
     // 4 per instance, as gpu-sprite-instances and gpu-model-instances write them: rows 0-2 (affine, translation in w), colour.
     // Only read, but declared writable, as in gpu-instance-reach.

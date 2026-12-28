@@ -136,6 +136,30 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uint4 bits)
 }
 #endif
 
+#ifndef LIBERA_IMPORT_INSTANCELAYOUT_GENERATED
+#define LIBERA_IMPORT_INSTANCELAYOUT_GENERATED
+// Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The rows of a drawn instance, 16 bytes each (docs/design/shared-plugin-code.md, 2.9).
+// The rows of an instance.
+#define LiberaInstance_ROWS 4u
+// model to host, a column vector from the right, the translation in w. Three rows of zeros: nothing is drawn.
+#define LiberaInstance_Transform0 0u
+#define LiberaInstance_Transform1 1u
+#define LiberaInstance_Transform2 2u
+// the colour of the Render Graph (a sprite's channels 0 to 3).
+#define LiberaInstance_Color 3u
+// The rows of the second buffer of a sprite.
+#define LiberaSpriteChannels_ROWS 4u
+// channels 4 to 7: the flipbook's rectangle.
+#define LiberaSpriteChannels_RectCurrent 0u
+// channels 8 to 11: the next one.
+#define LiberaSpriteChannels_RectNext 1u
+// channels 12 to 15: blend, frame position, frame count, phase.
+#define LiberaSpriteChannels_Flipbook 2u
+// channels 16 to 19: age, normalized age, lifetime, random.
+#define LiberaSpriteChannels_Particle 3u
+#endif
+
 #ifndef LIBERA_IMPORT_INSTANCEROWS
 #define LIBERA_IMPORT_INSTANCEROWS
 // Shared by the GPU model and sprite instance kernels: the host instance transform of effect-space
@@ -181,8 +205,10 @@ void InstancesMain(uint3 id)
     LiberaParticle p = LiberaLoad_LiberaGpuModelParticles(LiberaGpuModelParticleBase + slot);
     if (!LiberaParticleGetAlive(p))
     {
-        LiberaGpuModelInstances[i * 4u]=zero; LiberaGpuModelInstances[i * 4u + 1u]=zero;
-        LiberaGpuModelInstances[i * 4u + 2u]=zero; LiberaGpuModelInstances[i * 4u + 3u]=zero;
+        LiberaGpuModelInstances[i * LiberaInstance_ROWS + LiberaInstance_Transform0]=zero;
+        LiberaGpuModelInstances[i * LiberaInstance_ROWS + LiberaInstance_Transform1]=zero;
+        LiberaGpuModelInstances[i * LiberaInstance_ROWS + LiberaInstance_Transform2]=zero;
+        LiberaGpuModelInstances[i * LiberaInstance_ROWS + LiberaInstance_Color]=zero;
         return;
     }
     uint row = slot * LiberaGpuModelOutputStride;
@@ -199,10 +225,10 @@ void InstancesMain(uint3 id)
     [unroll] for (uint r = 0u; r < 3u; ++r) rows[r] = LiberaInstanceRow(r, position, c0, c1, c2);
     bool valid = LiberaInstanceFinite(rows[0]) && LiberaInstanceFinite(rows[1]) && LiberaInstanceFinite(rows[2]) &&
         LiberaInstanceFinite(color);
-    LiberaGpuModelInstances[i * 4u]=valid ? rows[0] : zero;
-    LiberaGpuModelInstances[i * 4u + 1u]=valid ? rows[1] : zero;
-    LiberaGpuModelInstances[i * 4u + 2u]=valid ? rows[2] : zero;
-    LiberaGpuModelInstances[i * 4u + 3u]=valid ? color : zero;
+    LiberaGpuModelInstances[i * LiberaInstance_ROWS + LiberaInstance_Transform0]=valid ? rows[0] : zero;
+    LiberaGpuModelInstances[i * LiberaInstance_ROWS + LiberaInstance_Transform1]=valid ? rows[1] : zero;
+    LiberaGpuModelInstances[i * LiberaInstance_ROWS + LiberaInstance_Transform2]=valid ? rows[2] : zero;
+    LiberaGpuModelInstances[i * LiberaInstance_ROWS + LiberaInstance_Color]=valid ? color : zero;
 }
 [numthreads(64,1,1)]
 void Instances(uint3 id : SV_DispatchThreadID)

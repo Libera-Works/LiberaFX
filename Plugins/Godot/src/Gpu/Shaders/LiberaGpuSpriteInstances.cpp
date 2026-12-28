@@ -563,6 +563,30 @@ float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
 #endif
 
+#ifndef LIBERA_IMPORT_INSTANCELAYOUT_GENERATED
+#define LIBERA_IMPORT_INSTANCELAYOUT_GENERATED
+// Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
+// The rows of a drawn instance, 16 bytes each (docs/design/shared-plugin-code.md, 2.9).
+// The rows of an instance.
+#define LiberaInstance_ROWS 4u
+// model to host, a column vector from the right, the translation in w. Three rows of zeros: nothing is drawn.
+#define LiberaInstance_Transform0 0u
+#define LiberaInstance_Transform1 1u
+#define LiberaInstance_Transform2 2u
+// the colour of the Render Graph (a sprite's channels 0 to 3).
+#define LiberaInstance_Color 3u
+// The rows of the second buffer of a sprite.
+#define LiberaSpriteChannels_ROWS 4u
+// channels 4 to 7: the flipbook's rectangle.
+#define LiberaSpriteChannels_RectCurrent 0u
+// channels 8 to 11: the next one.
+#define LiberaSpriteChannels_RectNext 1u
+// channels 12 to 15: blend, frame position, frame count, phase.
+#define LiberaSpriteChannels_Flipbook 2u
+// channels 16 to 19: age, normalized age, lifetime, random.
+#define LiberaSpriteChannels_Particle 3u
+#endif
+
 #ifndef LIBERA_IMPORT_INSTANCEROWS
 #define LIBERA_IMPORT_INSTANCEROWS
 // Shared by the GPU model and sprite instance kernels: the host instance transform of effect-space
@@ -707,14 +731,14 @@ vec3 LiberaGpuSpriteOutput3(uint row, uint slot)
 
 void LiberaGpuSpriteStore(uint i, vec4 r0, vec4 r1, vec4 r2, vec4 color, vec4 a, vec4 b, vec4 c, vec4 d)
 {
-    _Instances[i * 4u]=r0;
-    _Instances[i * 4u + 1u]=r1;
-    _Instances[i * 4u + 2u]=r2;
-    _Instances[i * 4u + 3u]=color;
-    _Custom[i * 4u]=a;
-    _Custom[i * 4u + 1u]=b;
-    _Custom[i * 4u + 2u]=c;
-    _Custom[i * 4u + 3u]=d;
+    _Instances[i * LiberaInstance_ROWS + LiberaInstance_Transform0]=r0;
+    _Instances[i * LiberaInstance_ROWS + LiberaInstance_Transform1]=r1;
+    _Instances[i * LiberaInstance_ROWS + LiberaInstance_Transform2]=r2;
+    _Instances[i * LiberaInstance_ROWS + LiberaInstance_Color]=color;
+    _Custom[i * LiberaSpriteChannels_ROWS + LiberaSpriteChannels_RectCurrent]=a;
+    _Custom[i * LiberaSpriteChannels_ROWS + LiberaSpriteChannels_RectNext]=b;
+    _Custom[i * LiberaSpriteChannels_ROWS + LiberaSpriteChannels_Flipbook]=c;
+    _Custom[i * LiberaSpriteChannels_ROWS + LiberaSpriteChannels_Particle]=d;
 }
 
 
@@ -729,7 +753,8 @@ void InstancesMain(uvec3 id)
     uint rank = cpuSprite ? i % pc.Capacity : i / parts;
     uint part = cpuSprite ? i / pc.Capacity : i - rank * parts;
     // #168: with a Sort Mode the rank-th entry of the sorted table names the slot drawn (dead slots sort last).
-    uint slot = info.w != 0u ? _Order[rank].y : rank;
+)LFX"
+R"LFX(    uint slot = info.w != 0u ? _Order[rank].y : rank;
     _DrawnSlots[i]=slot;
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
     LiberaParticle p = LiberaLoad__Particles(pc.ParticleBase + slot);
@@ -764,8 +789,7 @@ void InstancesMain(uvec3 id)
         LiberaSpriteFlipbook(part, age, info.y != 0u, current, next, blend, framePosition, frameCount, phase);
     }
     // The part's 2D placement on the quad (scale, then turn, then offset in units of size).
-)LFX"
-R"LFX(    float cs = LiberaMathCos(angle);
+    float cs = LiberaMathCos(angle);
     float sn = LiberaMathSin(angle);
     vec3 sx = right * size.x;
     vec3 sy = up * size.y;
