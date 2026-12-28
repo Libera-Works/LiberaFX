@@ -346,6 +346,7 @@
         "Tests/UndoHistoryFileTests.cs",
         "Editor/ViewModels/Main/ProjectHistorySettings.cs",
         "Tools/Resave-Samples.py",
+        "Tools/Relayout-Samples.py",
         "Tests/GraphLayerTests.cs",
         "Tests/EnumCatalogTests.cs",
         "Tests/CommentMarkupTests.cs"
