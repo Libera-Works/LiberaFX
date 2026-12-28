@@ -55,6 +55,7 @@ public sealed class InputSizeResources : ResourceDictionary
     {
         this["EditorInputHeight"] = InputSize.Height;
         this["EditorInputPadding"] = InputSize.Padding;
+        this["EditorRowHeight"] = InputSize.RowHeight;
         this["EditorAxisPadding"] = InputSize.AxisPadding(InputSize.Padding);
         this["EditorInputGrownHeight"] = InputSize.Height;
     }

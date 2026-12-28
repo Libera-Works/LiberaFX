@@ -251,6 +251,8 @@ public sealed class NodeCatalogEntryViewModel : ObservableObject
     public bool CanCreate { get; }
     public double DisplayOpacity => CanCreate ? 1.0 : 0.4;
     public string ToolTipText { get; }
+    /// <summary>The name first: a long one is cut in the list.</summary>
+    public string NameAndToolTip => Name + Environment.NewLine + ToolTipText;
     /// <summary>#391: set when a checked renderer of the project does not draw it. It can be added all the same.</summary>
     public NotDrawnState? NotDrawn { get; init; }
     public string ConversionDescription { get; } = string.Empty;

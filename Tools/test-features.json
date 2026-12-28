@@ -6690,6 +6690,8 @@
         "Tests/LanguageWindowsTests.cs",
         "Tests/InputHeightTests.cs",
         "Tests/ParameterRowTests.cs",
+        "Tests/ListRowTests.cs",
+        "Editor/Views/Controls/SearchRow.cs",
         "Editor/Views/Controls/ParameterRow.cs",
         "Editor/Views/Controls/NumberCell.cs",
         "Tests/InputHeightPictures.cs",
@@ -6701,9 +6703,9 @@
         "Tests/EditorAppearanceAudit.cs"
       ],
       "dependsOn": ["graph-editor"],
-      "ui": ["--window-layout", "--settings-fonts", "--language-startup", "--language-switch", "--language-windows", "--input-height", "--parameter-rows"],
+      "ui": ["--window-layout", "--settings-fonts", "--language-startup", "--language-switch", "--language-windows", "--input-height", "--parameter-rows", "--list-rows"],
       "tests": {
-        "dotnet": ["--window-layout", "--settings-fonts", "--language-startup", "--language-switch", "--language-windows", "--input-height", "--parameter-rows", "--authoring-batch"]
+        "dotnet": ["--window-layout", "--settings-fonts", "--language-startup", "--language-switch", "--language-windows", "--input-height", "--parameter-rows", "--list-rows", "--authoring-batch"]
       },
       "smoke": {
         "dotnet": ["--window-layout"]

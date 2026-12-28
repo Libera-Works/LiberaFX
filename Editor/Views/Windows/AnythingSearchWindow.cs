@@ -12,6 +12,7 @@ using LiberaFx.Services.Samples;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Main;
+using LiberaFx.Views.Controls;
 
 namespace LiberaFx.Views.Windows;
 
@@ -45,17 +46,10 @@ public sealed class AnythingSearchWindow : Window
             ItemTemplate = new FuncDataTemplate<AnythingSearchItem>((item, _) =>
             {
                 if (item is null) return new TextBlock();
-                return new StackPanel
-                {
-                    Margin = new Thickness(4), Spacing = 2,
-                    Children =
-                    {
-                        new TextBlock { Text = (item.IsFavorite ? "★  " : "") + item.Category + "  " + item.Name, FontWeight = FontWeight.SemiBold },
-                        new TextBlock { Text = item.Detail, TextTrimming = TextTrimming.CharacterEllipsis }
-                    }
-                };
+                return new SearchRow(null, (item.IsFavorite ? "★  " : "") + item.Name, item.Detail, item.Category);
             })
         };
+        SearchRow.Describe<AnythingSearchItem>(_results, item => SearchRow.Join(item.Name, item.Category, item.Detail));
         _status = new TextBlock { Margin = new Thickness(12), TextWrapping = TextWrapping.Wrap };
         var layout = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto") };
         Grid.SetRow(_results, 1);

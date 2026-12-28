@@ -460,7 +460,7 @@ internal static class EditorInterfaceTests
             if (!disconnect.IsVisible || disconnect.Icon != EditorIcon.Link || editor.IsEffectivelyEnabled ||
                 reset.Command!.CanExecute(null) || editor.TranslatePoint(default, row)!.Value.X < label.Bounds.Right ||
                 actions.Bounds.Left < editor.TranslatePoint(new Point(editor.Bounds.Width, 0), row)!.Value.X || disconnect.Bounds.Right > reset.Bounds.Left)
-                throw new InvalidOperationException("Parameter row must align label, disabled connected field and trailing link/lock/reset actions.");
+                throw new InvalidOperationException($"Parameter row must align label, disabled connected field and trailing link/lock/reset actions: link {disconnect.IsVisible} {disconnect.Icon} {disconnect.Bounds}, input {editor.IsEffectivelyEnabled} at {editor.TranslatePoint(default, row)} {editor.Bounds.Size}, name {label.Bounds}, buttons {actions.Bounds}, reset {reset.Command!.CanExecute(null)} {reset.Bounds}.");
             if (row.Children.OfType<TextBlock>().Single(block => block.Name == "ParameterStatus").IsVisible)
                 throw new InvalidOperationException("Empty parameter status must not reserve an extra inspector row.");
             pane.Parameters.Single(p => p.Id == "a").DisconnectCommand.Execute(null);

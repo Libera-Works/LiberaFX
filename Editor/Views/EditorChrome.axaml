@@ -18,6 +18,9 @@
             <x:Double x:Key="EditorSmallFontSize">10</x:Double>
             <x:Double x:Key="EditorTinyFontSize">10</x:Double>
             <x:Double x:Key="EditorCommentFontSize">13</x:Double>
+            <!-- An entry of a menu, with the padding of a list row. -->
+            <Thickness x:Key="MenuFlyoutItemThemePadding">8,4</Thickness>
+            <Thickness x:Key="MenuFlyoutItemThemePaddingNarrow">8,4</Thickness>
             <!-- The scheme may give these two, the ground of the graph and the line between two rows, itself. -->
             <SolidColorBrush x:Key="EditorGraphCanvasBrush" Color="{DynamicResource SystemRegionColor}" />
             <SolidColorBrush x:Key="EditorRowLineBrush" Color="{DynamicResource SystemBaseMediumLowColor}" Opacity="0.35" />
@@ -39,6 +42,24 @@
         <Setter Property="Background" Value="{DynamicResource EffectSurfaceBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource EffectForegroundBrush}" />
         <Setter Property="FontSize" Value="{DynamicResource EditorBodyFontSize}" />
+    </Style>
+
+    <!-- One row of a list, a drop-down or a tree is as high as a row of the Inspector (#599). The theme pads for fingers. A list that needs
+         something else says so itself. -->
+    <Style Selector="ListBoxItem, ComboBoxItem">
+        <Setter Property="MinHeight" Value="{DynamicResource EditorRowHeight}" />
+        <Setter Property="Padding" Value="8,3" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.quiet-text">
+        <Setter Property="Foreground" Value="{DynamicResource EffectMutedForegroundBrush}" />
+    </Style>
+    <!-- The quiet colour is not readable on the colour of the selection. -->
+    <Style Selector="ListBoxItem:selected TextBlock.quiet-text">
+        <Setter Property="Foreground" Value="{DynamicResource EffectForegroundBrush}" />
+    </Style>
+    <Style Selector="TreeViewItem">
+        <Setter Property="MinHeight" Value="{DynamicResource EditorRowHeight}" />
     </Style>
 
     <Style Selector="Border.editor-bar">

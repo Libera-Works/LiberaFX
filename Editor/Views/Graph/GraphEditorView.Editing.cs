@@ -182,6 +182,8 @@ public partial class GraphEditorView : UserControl
         ShowNodeSearchCore(position, keepPendingConnection: true);
     }
 
+    private const double NodeSearchWidth = 480;
+
     private void ShowNodeSearch(Point position) => ShowNodeSearchCore(position, null, false);
 
     private void ShowNodeSearchCore(Point position, string? initialText = null, bool keepPendingConnection = false)
@@ -202,6 +204,8 @@ public partial class GraphEditorView : UserControl
         NodeSearchPopup.Closed -= OnNodeSearchPopupClosed;
         NodeSearchPopup.Closed += OnNodeSearchPopupClosed;
         NodeSearchPopup.Placement = _lastGraphPointer.HasValue ? PlacementMode.Pointer : PlacementMode.Center;
+        // Wide enough for the names, and never wider than the window.
+        if (TopLevel.GetTopLevel(this) is { ClientSize.Width: > 0 } window) NodeSearchFrame.Width = Math.Min(NodeSearchWidth, window.ClientSize.Width - 16);
         NodeSearchPopup.IsOpen = true;
         Dispatcher.UIThread.Post(() =>
         {

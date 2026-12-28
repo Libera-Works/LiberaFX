@@ -57,6 +57,9 @@ public partial class GraphEditorView : UserControl
     public GraphEditorView()
     {
         InitializeComponent();
+        NodeSearchResults.ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<NodeCatalogEntryViewModel>((entry, _) => entry is null ? null
+            : new Controls.SearchRow(new Controls.NotDrawnMark { Jumps = false, State = entry.NotDrawn }, entry.Name, "", entry.Group));
+        Controls.SearchRow.Describe<NodeCatalogEntryViewModel>(NodeSearchResults, entry => Controls.SearchRow.Join(entry.Name, entry.Group, entry.NotDrawn is { IsNotDrawn: true } mark ? mark.Text : null));
         // A view of its own may lie over the canvas, for a layer or a particle.
         _references = new(() => GraphScrollViewer.IsEffectivelyVisible ? SceneLayer.VisibleArea.Translate(-_graphOrigin) : null);
         GraphCanvas.RenderTransform = _graphScale;

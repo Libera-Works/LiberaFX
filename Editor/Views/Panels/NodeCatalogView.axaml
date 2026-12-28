@@ -43,10 +43,10 @@
                                    Foreground="{DynamicResource EffectForegroundBrush}" />
                     </DataTemplate>
                     <DataTemplate DataType="vmGraph:NodeCatalogEntryViewModel">
-                        <Border Classes="catalog-item" Padding="8,5" Margin="0,1"
+                        <Border Classes="catalog-item" Padding="8,2" Margin="0,1"
                                 Opacity="{Binding DisplayOpacity}"
                                 Tag="{Binding DragIdentifier}"
-                                ToolTip.Tip="{Binding ToolTipText}"
+                                ToolTip.Tip="{Binding NameAndToolTip}"
                                 ToolTip.ShowOnDisabled="True"
                                 PointerPressed="OnNodePointerPressed"
                                 PointerMoved="OnNodePointerMoved"
@@ -54,14 +54,14 @@
                                 PointerCaptureLost="OnNodePointerCaptureLost">
                             <Grid ColumnDefinitions="Auto,*,Auto">
                             <viewsControls:NotDrawnMark Jumps="False" State="{Binding NotDrawn}" />
-                            <StackPanel Grid.Column="1">
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                 <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
                                 <TextBlock Text="{Binding ConversionDescription}"
                                            IsVisible="{Binding HasConversions}"
                                            TextWrapping="Wrap"
                                            Foreground="{DynamicResource EffectMutedForegroundBrush}" />
                             </StackPanel>
-                            <Button Grid.Column="2" Classes="editor-tool" Content="{Binding FavoriteGlyph}" Padding="5,2"
+                            <Button Grid.Column="2" Classes="editor-tool" Content="{Binding FavoriteGlyph}" Padding="5,0" MinHeight="0"
                                     Command="{Binding ToggleFavoriteCommand}"
                                     ToolTip.Tip="{Binding FavoriteHelp}"
                                     AutomationProperties.Name="{Binding FavoriteHelp}" />
