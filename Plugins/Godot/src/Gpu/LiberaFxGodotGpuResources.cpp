@@ -479,14 +479,14 @@ auto setupEmitter(RenderingDevice& device, const RID& publishShader, const RID& 
             putFloat(timeline.ptrw() + index * 4, static_cast<float>(records[index]));
         resourceOwner.spriteTimeline = device.storage_buffer_create(static_cast<std::uint32_t>(timeline.size()), timeline);
         auto custom = PackedByteArray{};
-        custom.resize(static_cast<std::int64_t>(instances) * 64);
+        custom.resize(static_cast<std::int64_t>(instances) * gpu::kLbSpriteChannelsBytes);
         custom.fill(0);
         resourceOwner.spriteCustom = device.storage_buffer_create(static_cast<std::uint32_t>(custom.size()), custom);
         auto channelFormat = Ref<RDTextureFormat>{};
         channelFormat.instantiate();
         channelFormat->set_texture_type(RenderingDevice::TEXTURE_TYPE_2D);
         channelFormat->set_format(RenderingDevice::DATA_FORMAT_R32G32B32A32_SFLOAT);
-        channelFormat->set_width(sprites::kLbInstancesPerRow * 4u);
+        channelFormat->set_width(sprites::kLbInstancesPerRow * gpu::kLbSpriteChannelsRowCount);
         channelFormat->set_height(rows);
         channelFormat->set_depth(1);
         channelFormat->set_array_layers(1);

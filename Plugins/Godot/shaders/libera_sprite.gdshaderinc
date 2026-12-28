@@ -25,6 +25,14 @@
 #ifndef LIBERA_SPRITE_INCLUDED
 #define LIBERA_SPRITE_INCLUDED
 
+// Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py.
+#define LIBERA_SPRITE_ROWS 4
+#define LIBERA_SPRITE_RECT_CURRENT 0
+#define LIBERA_SPRITE_RECT_NEXT 1
+#define LIBERA_SPRITE_FLIPBOOK 2
+#define LIBERA_SPRITE_PARTICLE 3
+// End of the generated rows.
+
 uniform sampler2D libera_sprite_data : hint_default_black, filter_nearest, repeat_disable;
 varying flat vec4 libera_color;
 varying flat vec4 libera_rect_current;
@@ -36,11 +44,11 @@ varying flat int libera_instance;
 // One block (0-3) of an instance's channels 4-19.
 vec4 LiberaSpriteChannels(int index, int block)
 {
-    return texelFetch(libera_sprite_data, ivec2((index % 1024) * 4 + block, index / 1024), 0);
+    return texelFetch(libera_sprite_data, ivec2((index % 1024) * LIBERA_SPRITE_ROWS + block, index / 1024), 0);
 }
 
 // Put this in vertex(): it reads the instance's channels for the fragment helpers.
-#define LIBERA_SPRITE_VERTEX libera_instance = INSTANCE_ID; libera_color = INSTANCE_CUSTOM; libera_rect_current = LiberaSpriteChannels(INSTANCE_ID, 0); libera_rect_next = LiberaSpriteChannels(INSTANCE_ID, 1); libera_times = LiberaSpriteChannels(INSTANCE_ID, 2); libera_ages = LiberaSpriteChannels(INSTANCE_ID, 3);
+#define LIBERA_SPRITE_VERTEX libera_instance = INSTANCE_ID; libera_color = INSTANCE_CUSTOM; libera_rect_current = LiberaSpriteChannels(INSTANCE_ID, LIBERA_SPRITE_RECT_CURRENT); libera_rect_next = LiberaSpriteChannels(INSTANCE_ID, LIBERA_SPRITE_RECT_NEXT); libera_times = LiberaSpriteChannels(INSTANCE_ID, LIBERA_SPRITE_FLIPBOOK); libera_ages = LiberaSpriteChannels(INSTANCE_ID, LIBERA_SPRITE_PARTICLE);
 
 // The texture coordinate inside a cell rect of the quad's own 0..1 coordinate (top-left origin).
 vec2 LiberaFlipbookCellUv(vec2 quad_uv, vec4 rect)

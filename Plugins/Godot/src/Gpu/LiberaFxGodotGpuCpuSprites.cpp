@@ -329,7 +329,7 @@ void CpuSpriteGpu::State::record(const RID& multiMesh, const RID& mirrorMultiMes
         device->compute_list_bind_compute_pipeline(list, pipelines->channelPipeline);
         device->compute_list_bind_uniform_set(list, channelUniforms, 0);
         device->compute_list_set_push_constant(list, push, 16);
-        device->compute_list_dispatch(list, (instances * 4 + 63) / 64, 1, 1);
+        device->compute_list_dispatch(list, (instances * gpu::kLbSpriteChannelsRowCount + 63) / 64, 1, 1);
     }
     device->compute_list_end();
     if (measuresReach(frame)) recordReach(buffer, instances, frame, self);

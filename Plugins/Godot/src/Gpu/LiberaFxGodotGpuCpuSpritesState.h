@@ -32,13 +32,12 @@ using namespace gpu_runtime_detail;
 
 namespace cpu_sprite_gpu_detail {
 
-constexpr auto kLbInstanceBytes = 64u;
-
 // #285 stage 2: after the model-instances kernel, a member whose placement is mirrored (negative determinant) moves to
 // the mirrored MultiMesh as kMirror * placement (row 0 negated), and its plain slot is hidden (zero rows); the plain
 // members' mirrored slots are hidden. Seen gets 1 when any member moved (read back to show the mirrored instance).
-constexpr const char* kLbCpuModelMirrorSource = R"LFX(
-#version 450
+constexpr const char* kLbCpuModelMirrorSource = "#version 450\n"
+#include "Shaders/InstanceLayout.generated.glsl.inc"
+R"LFX(
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
 layout(set=0,binding=0,std430) buffer PlainBlock { vec4 _Plain[]; };
 layout(set=0,binding=1,std430) writeonly buffer MirrorBlock { vec4 _Mirror[]; };
@@ -48,18 +47,23 @@ void main()
 {
     uint i = gl_GlobalInvocationID.x;
     if (i >= pc.Count) return;
-    vec4 r0 = _Plain[i * 4u], r1 = _Plain[i * 4u + 1u], r2 = _Plain[i * 4u + 2u], color = _Plain[i * 4u + 3u];
+    uint at = i * LiberaInstance_ROWS;
+    vec4 r0 = _Plain[at + LiberaInstance_Transform0], r1 = _Plain[at + LiberaInstance_Transform1],
+        r2 = _Plain[at + LiberaInstance_Transform2], color = _Plain[at + LiberaInstance_Color];
     float det = r0.x * (r1.y * r2.z - r1.z * r2.y) - r0.y * (r1.x * r2.z - r1.z * r2.x) + r0.z * (r1.x * r2.y - r1.y * r2.x);
     vec4 zero = vec4(0.0);
     if (det < 0.0)
     {
-        _Mirror[i * 4u] = -r0; _Mirror[i * 4u + 1u] = r1; _Mirror[i * 4u + 2u] = r2; _Mirror[i * 4u + 3u] = color;
-        _Plain[i * 4u] = zero; _Plain[i * 4u + 1u] = zero; _Plain[i * 4u + 2u] = zero;
+        _Mirror[at + LiberaInstance_Transform0] = -r0; _Mirror[at + LiberaInstance_Transform1] = r1;
+        _Mirror[at + LiberaInstance_Transform2] = r2; _Mirror[at + LiberaInstance_Color] = color;
+        _Plain[at + LiberaInstance_Transform0] = zero; _Plain[at + LiberaInstance_Transform1] = zero;
+        _Plain[at + LiberaInstance_Transform2] = zero;
         atomicOr(_Seen[0], 1u);
     }
     else
     {
-        _Mirror[i * 4u] = zero; _Mirror[i * 4u + 1u] = zero; _Mirror[i * 4u + 2u] = zero; _Mirror[i * 4u + 3u] = zero;
+        _Mirror[at + LiberaInstance_Transform0] = zero; _Mirror[at + LiberaInstance_Transform1] = zero;
+        _Mirror[at + LiberaInstance_Transform2] = zero; _Mirror[at + LiberaInstance_Color] = zero;
     }
 }
 )LFX";
@@ -345,8 +349,8 @@ struct CpuSpriteGpu::State final {
         segmentOf = storage(*device, std::uint64_t{size} * 4);
         custom = storage(*device, std::uint64_t{size} * config.program->customStride * 4);
         outputs = storage(*device, std::uint64_t{size} * std::max(1u, program.stride) * 4);
-        spriteCustom = storage(*device, std::uint64_t{instances} * kLbInstanceBytes);
-        channels = texture(*device, RenderingDevice::DATA_FORMAT_R32G32B32A32_SFLOAT, sprites::kLbInstancesPerRow * 4u, rows);
+        spriteCustom = storage(*device, std::uint64_t{instances} * gpu::kLbSpriteChannelsBytes);
+        channels = texture(*device, RenderingDevice::DATA_FORMAT_R32G32B32A32_SFLOAT, sprites::kLbInstancesPerRow * gpu::kLbSpriteChannelsRowCount, rows);
         sort.drawnSlots = storage(*device, std::uint64_t{instances} * 4);
         sort.slotImage = texture(*device, RenderingDevice::DATA_FORMAT_R32_SFLOAT, sprites::kLbInstancesPerRow, rows);
         if (!particles.is_valid() || !custom.is_valid() || !outputs.is_valid() ||

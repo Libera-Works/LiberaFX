@@ -29,8 +29,11 @@ NATIVE_TESTS = "Core/tests/Gpu/GpuLayoutShader.generated.h"
 INSTANCE_CPP = "Core/include/liberafx/engine/Gpu/LbInstanceLayout.generated.h"
 INSTANCE_LSL = "Core/Shared/Shaders/GpuShared/InstanceLayout.generated.lsl"
 INSTANCE_UNITY = "Plugins/Unity/Runtime/LiberaInstanceLayout.generated.hlsl"
+INSTANCE_GODOT = "Plugins/Godot/src/Gpu/Shaders/InstanceLayout.generated.glsl.inc"
+# For the shaders of a project, one file: only the block between the two marks is generated.
+INSTANCE_GODOT_MATERIAL = "Plugins/Godot/shaders/libera_sprite.gdshaderinc"
 INSTANCE_UNREAL = "Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaInstanceLayout.generated.ush"
-TARGETS = [CPP, LSL, CSHARP, UNITY, UNITY_SHADER, UNREAL_SHADER, GODOT_SHADER, GODOT_TESTS, NATIVE_TESTS, INSTANCE_CPP, INSTANCE_LSL, INSTANCE_UNITY, INSTANCE_UNREAL]
+TARGETS = [CPP, LSL, CSHARP, UNITY, UNITY_SHADER, UNREAL_SHADER, GODOT_SHADER, GODOT_TESTS, NATIVE_TESTS, INSTANCE_CPP, INSTANCE_LSL, INSTANCE_UNITY, INSTANCE_UNREAL, INSTANCE_GODOT, INSTANCE_GODOT_MATERIAL]
 BANNER = "Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT."
 
 ROW_LANES = 4
@@ -559,6 +562,23 @@ def render_instance_hlsl() -> str:
                       *instance_lines(), "#endif", ""])
 
 
+def render_instance_glsl() -> str:
+    return "\n".join([f"// {BANNER}", "// The rows of a drawn instance (docs/design/shared-plugin-code.md, 2.9), for the compute shaders written by hand.",
+                      'R"LGPK(', *instance_lines(), ')LGPK"', ""])
+
+
+def render_instance_gdshader() -> str:
+    """The sprite include with the channels' rows between its marks. Its texture has a row in a texel."""
+    begin, end = f"// {BANNER.replace(' DO NOT EDIT.', '')}\n", "// End of the generated rows.\n"
+    text = (ROOT / INSTANCE_GODOT_MATERIAL).read_text(encoding="utf-8").replace("\r\n", "\n")
+    if text.count(begin) != 1 or text.count(end) != 1:
+        raise SystemExit(f"{INSTANCE_GODOT_MATERIAL}: the marks of the generated rows are not there")
+    prefix, _, rows = load_instance()[1]
+    lines = [f"#define LIBERA_SPRITE_ROWS {len(rows)}", *(f"#define LIBERA_SPRITE_{re.sub(r'(?<!^)([A-Z])', r'_' + chr(92) + '1', row['name']).upper()} {number}"
+                                                        for number, row in enumerate(rows))]
+    return text[:text.index(begin) + len(begin)] + "\n".join(lines) + "\n" + text[text.index(end):]
+
+
 def outputs() -> dict[str, str]:
     rows, attributes = load()
     return {
@@ -576,6 +596,8 @@ def outputs() -> dict[str, str]:
         INSTANCE_LSL: render_instance_lsl(),
         INSTANCE_UNITY: render_instance_hlsl(),
         INSTANCE_UNREAL: render_instance_hlsl(),
+        INSTANCE_GODOT: render_instance_glsl(),
+        INSTANCE_GODOT_MATERIAL: render_instance_gdshader(),
     }
 
 

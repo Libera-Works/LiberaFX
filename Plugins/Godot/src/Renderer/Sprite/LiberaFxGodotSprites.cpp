@@ -317,10 +317,10 @@ auto channelRows(std::uint32_t count) -> std::uint32_t
 auto uploadChannels(const float* values, std::uint32_t count, godot::PackedByteArray& scratch,
     godot::Ref<godot::ImageTexture>& texture) -> bool
 {
-    constexpr auto width = static_cast<std::int32_t>(kLbInstancesPerRow * 4u);
+    constexpr auto width = static_cast<std::int32_t>(kLbInstancesPerRow * gpu::kLbSpriteChannelsRowCount);
     const auto height = static_cast<std::int32_t>(channelRows(count));
     if (height > 16384) return false;
-    const auto bytes = static_cast<std::int64_t>(width) * height * 16;
+    const auto bytes = static_cast<std::int64_t>(width) * height * gpu::kLbDrawnRowBytes;
     if (scratch.size() != bytes && scratch.resize(bytes) != godot::OK) return false;
     const auto used = static_cast<std::size_t>(count) * kLbChannelFloats * sizeof(float);
     if (used) std::memcpy(scratch.ptrw(), values, used);

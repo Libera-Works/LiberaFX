@@ -112,6 +112,9 @@ auto GpuLivePipelines::create(RenderingDevice& device, String& error) -> Result
     return Result::Ok;
 }
 
+// The kernels write a MultiMesh's own buffer: a transform of three rows, then the custom data, which is the colour.
+static_assert(gpu::kLbInstanceTransform0 == 0 && gpu::kLbInstanceTransform2 == 2 && gpu::kLbInstanceColor == 3 && gpu::kLbInstanceRowCount == 4);
+
 void allocateInstances(const GpuLiveResources& live, MultiMesh& multiMesh)
 {
     const auto count = multiMesh.get_instance_count();
@@ -123,7 +126,7 @@ void allocateInstances(const GpuLiveResources& live, MultiMesh& multiMesh)
         return;
     }
     auto zero = PackedFloat32Array{};
-    zero.resize(static_cast<std::int64_t>(count) * 16);
+    zero.resize(static_cast<std::int64_t>(count) * gpu::kLbInstanceBytes / sizeof(float));
     zero.fill(0.0f);
     multiMesh.set_buffer(zero);
 }

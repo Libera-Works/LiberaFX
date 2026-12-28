@@ -29,7 +29,7 @@ auto recordInstances(RenderingDevice& device, const GpuWorkPrograms& programs, g
     if (module == gpu_work::Module::SpriteInstances)
     {
         const auto number = static_cast<std::uint32_t>(module);
-        kept.lend(number, kLbChannelsSlot, std::uint64_t{buffers.room} * 64, buffers.channels);
+        kept.lend(number, kLbChannelsSlot, std::uint64_t{buffers.room} * gpu::kLbSpriteChannelsBytes, buffers.channels);
         kept.lend(number, kLbDrawnSlotsSlot, std::uint64_t{buffers.room} * 4, buffers.drawnSlots);
         gpu_work::addSpriteInstances(builder, input, names, indirect);
     }

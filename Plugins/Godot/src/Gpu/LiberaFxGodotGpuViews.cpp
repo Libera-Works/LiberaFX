@@ -128,7 +128,7 @@ auto ensureSpriteStorage(godot::RenderingDevice& device, const Emitter& emitter,
 {
     const auto& resources = emitter.particleResources();
     if (variant.spriteCustom.is_valid() && variant.spriteChannels.is_valid()) return true;
-    const auto customBytes = static_cast<std::int64_t>(emitter.capacity) * spriteParts(emitter) * 64; // as the emitter's
+    const auto customBytes = static_cast<std::int64_t>(emitter.capacity) * spriteParts(emitter) * gpu::kLbSpriteChannelsBytes; // as the emitter's
     if (customBytes <= 0) return false;
     auto custom = godot::PackedByteArray{};
     custom.resize(customBytes);

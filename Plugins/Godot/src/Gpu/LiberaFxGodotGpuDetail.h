@@ -86,8 +86,9 @@ constexpr auto kLbPushConstantBytes = 128u;
 // Copies the GPU sprite channels 4-19 (four float4 per instance) into the RGBA32F texture the sprite
 // material include reads, sprites::kLbInstancesPerRow instances per row (LiberaFxGodotSprites.h), and each
 // instance's drawn slot (#168) into the R32F texture the procedural sprite material reads when sorted.
-constexpr auto kLbSpriteChannelsSource = R"GLSL(
-#version 450
+constexpr auto kLbSpriteChannelsSource = "#version 450\n"
+#include "Shaders/InstanceLayout.generated.glsl.inc"
+R"GLSL(
 layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
 layout(set = 0, binding = 0, std430) readonly buffer CustomBlock { vec4 custom[]; };
 layout(set = 0, binding = 1, rgba32f) uniform writeonly image2D channels;
@@ -97,11 +98,11 @@ layout(push_constant, std430) uniform Parameters { uint count; uint pad0; uint p
 void main()
 {
     uint texel = gl_GlobalInvocationID.x;
-    if (texel >= parameters.count * 4u) return;
-    uint instance = texel / 4u;
-    imageStore(channels, ivec2(int((instance % 1024u) * 4u + texel % 4u), int(instance / 1024u)), custom[texel]);
+    if (texel >= parameters.count * LiberaSpriteChannels_ROWS) return;
+    uint instance = texel / LiberaSpriteChannels_ROWS;
+    imageStore(channels, ivec2(int((instance % 1024u) * LiberaSpriteChannels_ROWS + texel % LiberaSpriteChannels_ROWS), int(instance / 1024u)), custom[texel]);
     // #168 the slot the instance draws, for the procedural sprite material.
-    if (texel % 4u == 0u) imageStore(slots, ivec2(int(instance % 1024u), int(instance / 1024u)), vec4(float(drawn[instance])));
+    if (texel % LiberaSpriteChannels_ROWS == 0u) imageStore(slots, ivec2(int(instance % 1024u), int(instance / 1024u)), vec4(float(drawn[instance])));
 }
 )GLSL";
 constexpr auto kLbPublishSource =

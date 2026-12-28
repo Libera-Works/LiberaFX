@@ -277,19 +277,19 @@ auto CpuSpriteGpu::readInstances(const RID& multiMesh, std::uint32_t count, std:
         auto* server = RenderingServer::get_singleton();
         if (!state.device || !server || total == 0) return Result::NotReady;
         const auto buffer = server->multimesh_get_buffer_rd_rid(multiMesh);
-        const auto bytes = state.device->buffer_get_data(buffer, 0, total * kLbInstanceBytes);
+        const auto bytes = state.device->buffer_get_data(buffer, 0, total * gpu::kLbInstanceBytes);
         const auto image = state.device->texture_get_data(state.channels, 0);
-        if (bytes.size() != static_cast<std::int64_t>(total) * kLbInstanceBytes) return Result::NotReady;
-        instances.resize(std::size_t{total} * 16);
+        if (bytes.size() != static_cast<std::int64_t>(total) * gpu::kLbInstanceBytes) return Result::NotReady;
+        instances.resize(std::size_t{total} * gpu::kLbInstanceBytes / sizeof(float));
         std::memcpy(instances.data(), bytes.ptr(), instances.size() * 4);
         const auto* texels = reinterpret_cast<const float*>(image.ptr());
-        channels.resize(std::size_t{total} * 16);
+        channels.resize(std::size_t{total} * sprites::kLbChannelFloats);
         for (auto instance = 0u; instance < total; ++instance)
         {
             const auto row = instance / sprites::kLbInstancesPerRow, column = instance % sprites::kLbInstancesPerRow;
-            const auto offset = (std::size_t{row} * sprites::kLbInstancesPerRow * 4 + column * 4) * 4;
-            if ((offset + 16) * 4 > static_cast<std::size_t>(image.size())) return Result::NotReady;
-            std::memcpy(channels.data() + std::size_t{instance} * 16, texels + offset, 16 * 4);
+            const auto offset = (std::size_t{row} * sprites::kLbInstancesPerRow + column) * sprites::kLbChannelFloats;
+            if ((offset + sprites::kLbChannelFloats) * sizeof(float) > static_cast<std::size_t>(image.size())) return Result::NotReady;
+            std::memcpy(channels.data() + std::size_t{instance} * sprites::kLbChannelFloats, texels + offset, gpu::kLbSpriteChannelsBytes);
         }
         return Result::Ok;
     }, error);
