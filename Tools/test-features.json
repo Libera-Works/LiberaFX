@@ -213,8 +213,8 @@
     {"paths": ["Editor/Views/Assets/LocalProjectsWindow*"], "tests": ["--asset-render"]},
     {"paths": ["Editor/Views/Controls/CommentMarkupView.cs", "Editor/Assets/Translations/Comments.*.json"], "tests": ["--runtime-integration"]},
     {"paths": ["Editor/Views/Controls/IconButton.cs", "Editor/Views/Controls/EditorIconView.cs", "Editor/Views/Controls/ColorSwatch.cs", "Editor/Views/Controls/UeColorPickerView*", "Editor/Views/Controls/UeColorWheel.cs"], "tests": ["--gpu-editor", "--settings-fonts", "--window-layout"]},
-    {"paths": ["Editor/Views/Controls/FontNameText.cs", "Editor/Views/Controls/LocalizedOptionText.cs", "Editor/Views/Controls/VectorComponentPanel.cs"], "tests": ["--gpu-editor", "--settings-fonts"], "driven": false, "note": "shared controls that no test constructs directly"},
-    {"paths": ["Editor/Views/Controls/ParameterEditorHost.cs"], "tests": ["--inspector-plugins", "--lifecycle-authoring-ui", "--standard-modules-ui", "--picture-nodes"]},
+    {"paths": ["Editor/Views/Controls/FontNameText.cs", "Editor/Views/Controls/LocalizedOptionText.cs", "Editor/Views/Controls/NumberCell.cs", "Editor/Views/Controls/ParameterRow.cs"], "tests": ["--gpu-editor", "--settings-fonts"], "driven": false, "note": "shared controls that no test constructs directly"},
+    {"paths": ["Editor/Views/Controls/ParameterEditorHost.cs"], "tests": ["--inspector-plugins", "--lifecycle-authoring-ui", "--standard-modules-ui", "--picture-nodes", "--parameter-rows"]},
     {"paths": ["Editor/Views/Controls/CurveKeysEditor.cs"], "tests": ["--gpu-editor", "--procedural-graphs", "--picture-node-controls"]},
     {"paths": ["Editor/Views/Procedural/NoiseCardTools.cs", "Editor/Views/Procedural/ProceduralWorkspaceView.Noise.cs"], "tests": ["--noise-card", "--tile-card"]},
     {"paths": ["Editor/Views/Procedural/PictureNodeEditor.cs", "Editor/Views/Procedural/ProceduralWorkspaceView.PictureNodes.cs"], "tests": ["--picture-nodes"]},
@@ -6494,7 +6494,7 @@
         "Editor/Views/Controls/LocalizedOptionText.cs",
         "Editor/Views/Controls/UeColorPicker*",
         "Editor/Views/Controls/UeColorWheel.cs",
-        "Editor/Views/Controls/VectorComponentPanel.cs",
+        "Editor/Views/Controls/NumberCell.cs", "Editor/Views/Controls/ParameterRow.cs",
         "Editor/Services/Project/CardSize.cs",
         "Editor/Services/Project/GraphColumns.cs",
         "Editor/Views/Controls/LazyPart.cs",
@@ -6689,6 +6689,9 @@
         "Tests/DockLayoutTests.cs",
         "Tests/LanguageWindowsTests.cs",
         "Tests/InputHeightTests.cs",
+        "Tests/ParameterRowTests.cs",
+        "Editor/Views/Controls/ParameterRow.cs",
+        "Editor/Views/Controls/NumberCell.cs",
         "Tests/InputHeightPictures.cs",
         "Editor/Models/Appearance/InputSize*.cs",
         "Editor/Views/LanguageTexts.cs",
@@ -6698,9 +6701,9 @@
         "Tests/EditorAppearanceAudit.cs"
       ],
       "dependsOn": ["graph-editor"],
-      "ui": ["--window-layout", "--settings-fonts", "--language-startup", "--language-switch", "--language-windows", "--input-height"],
+      "ui": ["--window-layout", "--settings-fonts", "--language-startup", "--language-switch", "--language-windows", "--input-height", "--parameter-rows"],
       "tests": {
-        "dotnet": ["--window-layout", "--settings-fonts", "--language-startup", "--language-switch", "--language-windows", "--input-height", "--authoring-batch"]
+        "dotnet": ["--window-layout", "--settings-fonts", "--language-startup", "--language-switch", "--language-windows", "--input-height", "--parameter-rows", "--authoring-batch"]
       },
       "smoke": {
         "dotnet": ["--window-layout"]

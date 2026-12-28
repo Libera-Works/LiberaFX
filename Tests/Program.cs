@@ -1696,6 +1696,14 @@ internal static class Program
             PreviewRangeTests.Run();
             return;
         }
+        if (args is ["--parameter-rows"])
+        {
+            if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT")))
+                throw new ArgumentException("Set isolated LIBERAFX_DATA_ROOT for the parameter row regression.");
+            AppBuilder.Configure<App>().UsePlatformDetect().SetupWithoutStarting();
+            ParameterRowTests.Run();
+            return;
+        }
         if (args is ["--input-height"])
         {
             if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT")))

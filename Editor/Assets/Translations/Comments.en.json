@@ -3,5 +3,7 @@
   "Comments.Text": "Plain text",
   "Comments.Markdown": "Markdown",
   "Comments.Html": "HTML",
+  "Comments.NoPicture": "No picture",
+  "Comments.Picture": "{0} KB",
   "Comments.EditSource": "Edit source / show formatted comment"
 }

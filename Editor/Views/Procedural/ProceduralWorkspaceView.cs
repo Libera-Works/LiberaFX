@@ -53,6 +53,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         Focusable = true;
         ContextRequested += (_, e) => e.Handled = true;
         AddFlowCardStyles();
+        Controls.ParameterRow.FitNames(_inspector, 3, 1);
         var grid = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto") };
         _toolbar.Children.Add(_breadcrumb);
         var header = new Border { Child = _toolbar, BorderThickness = new Thickness(0, 0, 0, 1) };
@@ -597,17 +598,19 @@ public sealed partial class ProceduralWorkspaceView : UserControl
     {
         var box = new ComboBox { ItemsSource = names.ToArray(), SelectedIndex = selected, HorizontalAlignment = HorizontalAlignment.Stretch };
         box.SelectionChanged += (_, _) => { if (!_refreshing && box.SelectedIndex >= 0) set(box.SelectedIndex); };
-        parent.Children.Add(new TextBlock { Text = T(key) });
-        parent.Children.Add(box);
+        parent.Children.Add(Controls.ParameterRow.For("Procedural." + key, box));
     }
     private void ChoiceText(Panel parent, string label, IEnumerable<string> names, int selected, Action<int> set)
     {
         var box = new ComboBox { ItemsSource = names.ToArray(), SelectedIndex = selected, HorizontalAlignment = HorizontalAlignment.Stretch };
         box.SelectionChanged += (_, _) => { if (!_refreshing && box.SelectedIndex >= 0) set(box.SelectedIndex); };
-        parent.Children.Add(new TextBlock { Text = label });
-        parent.Children.Add(box);
+        parent.Children.Add(Controls.ParameterRow.Named(label, null, box));
     }
-    private void Number(Panel parent, string label, float value, Action<float> set, Control? side = null, (int Least, int Most)? whole = null)
+    private void Number(Panel parent, string label, float value, Action<float> set, Control? side = null, (int Least, int Most)? whole = null, string? hint = null) =>
+        parent.Children.Add(Controls.ParameterRow.Named(label, hint ?? (whole is { } range ? $"{range.Least}–{range.Most}" : null),
+            NumberBox(value, set, whole), side is null ? [] : [side]));
+
+    private TextBox NumberBox(float value, Action<float> set, (int Least, int Most)? whole = null)
     {
         var box = new TextBox { Text = NumberText.Show(value, CultureInfo.InvariantCulture, whole is not null), HorizontalAlignment = HorizontalAlignment.Stretch };
         var committed = value;
@@ -639,17 +642,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         box.TextChanged += (_, _) => { if (!Controls.NumberDrag.IsDragging(box)) Commit(live: true); };
         box.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Enter) { Commit(live: false); e.Handled = true; } };
         box.LostFocus += (_, _) => Commit(live: false);
-        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("120,*"), ColumnSpacing = 8 };
-        row.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis });
-        Grid.SetColumn(box, 1);
-        row.Children.Add(box);
-        if (side is not null)
-        {
-            row.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
-            Grid.SetColumn(side, 2);
-            row.Children.Add(side);
-        }
-        parent.Children.Add(row);
+        return box;
     }
     // #114: a value is a pin of the producer node only if it is exposed.
     private Button ExposeButton(string label, bool exposed, Action<bool> set)
@@ -680,11 +673,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         }
         box.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Enter) { Commit(); e.Handled = true; } };
         box.LostFocus += (_, _) => Commit();
-        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("120,*"), ColumnSpacing = 8 };
-        row.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis });
-        Grid.SetColumn(box, 1);
-        row.Children.Add(box);
-        parent.Children.Add(row);
+        parent.Children.Add(Controls.ParameterRow.Named(label, null, box));
     }
     // #114: a graph the cards cannot show (a node that is not installed, a circle, no result). The editor changes
     // nothing in it; undo, replacing the node or installing its definition brings the cards back.
@@ -916,8 +905,9 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                     var parameter = Model ? ModelParameter(kind, j) : PixelParameter(kind, j);
                     if (parameter is null || !Model && kind is 28 or 44 or 45 && j == 0 || !Model && !PictureCards.Uses(r.Operations[index], j) || Model && (j == 15 || j >= 12 && (_rows[index + 1].Modifier!.Flags & 2) == 0)) continue;
                     var component = j;
-                    var label = parameter is null ? T("Value") + " " + j : Model ? LocalizationService.Shared.Get(ProceduralResourceSchema.ParameterLabelKey(true, parameter))
+                    var label = Model ? LocalizationService.Shared.Get(ProceduralResourceSchema.ParameterLabelKey(true, parameter))
                         : LocalizationService.Shared.GetOrDefault(ProceduralResourceSchema.PixelLabelKey((uint)kind, parameter), ProceduralResourceSchema.PixelLabelName((uint)kind, parameter));
+                    var hint = LocalizationService.Shared.GetHint(Model ? ProceduralResourceSchema.ParameterLabelKey(true, parameter) : ProceduralResourceSchema.PixelLabelKey((uint)kind, parameter));
                     Number(stage, label, data[j], v =>
                     {
                         if (Model) Modify(slot, x => { var a = (float[])x.Values.Clone(); a[component] = v; return x with { Values = a }; });
@@ -930,7 +920,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                         : ExposeButton(label, ProceduralResourceSchema.IsOuterPin(r.Operations[index], j), exposed => Pixel(slot, x => x with
                         {
                             Exposed = exposed ? x.Exposed | 1u << component : x.Exposed & ~(1u << component)
-                        })));
+                        })), hint: hint);
                 }
             }
             if (!resultShown) ShowResult();
@@ -1009,11 +999,13 @@ public sealed partial class ProceduralWorkspaceView : UserControl
     private static string? PixelParameter(int kind, int index) => ProceduralResourceSchema.PixelParameterName(kind, index);
     private void Vector(Panel parent, string key, float[] values, Action<float[]> set)
     {
-        for (var i = 0; i < 3; ++i)
+        var boxes = Enumerable.Range(0, 3).Select(axis =>
         {
-            var axis = i;
-            Number(parent, T(key) + " " + "XYZ"[i], values[i], v => { var next = (float[])values.Clone(); next[axis] = v; set(next); });
-        }
+            var box = NumberBox(values[axis], v => { var next = (float[])values.Clone(); next[axis] = v; set(next); });
+            Avalonia.Automation.AutomationProperties.SetName(box, T(key) + " " + "XYZ"[axis]);
+            return box;
+        }).ToArray();
+        parent.Children.Add(Controls.ParameterRow.For("Procedural." + key, Controls.NumberCell.Parts(boxes)));
     }
     private uint Whole(float v, uint maximum, bool zero = false) =>
         v == MathF.Floor(v) && v >= (zero ? 0 : 1) && v <= maximum ? (uint)v : throw new ArgumentException(T("IntegerRange"));

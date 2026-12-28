@@ -57,7 +57,7 @@ public sealed partial class ProceduralWorkspaceView
         }), ExposeButton(label, ProceduralResourceSchema.IsOuterPin(op, component), exposed => Pixel(slot, x => x with
         {
             Exposed = exposed ? x.Exposed | 1u << component : x.Exposed & ~(1u << component)
-        })));
+        })), hint: LocalizationService.Shared.GetHint(ProceduralResourceSchema.ParameterLabelKey(false, parameter)));
     }
 
     private void ModeChoice(Panel parent, int slot, ProceduralPixelOperation op, (string Parameter, string[] Names) mode)

@@ -87,10 +87,10 @@ public sealed class NumberDrag
     internal static bool IsDragging(Control box) => _current is { _active: true } drag && ReferenceEquals(drag._host, box);
 
     /// <summary>The name beside a box drags the value of the box.</summary>
-    internal static void AttachLabel(Control label, TextBox box)
+    internal static void AttachLabel(Control label, TextBox box, bool ownTip = false)
     {
         label.Cursor = new Cursor(StandardCursorType.SizeWestEast);
-        label.Bind(ToolTip.TipProperty, Help());
+        if (!ownTip) label.Bind(ToolTip.TipProperty, Help());
         Listen(label, () => (box, box));
     }
 

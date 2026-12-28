@@ -33,10 +33,7 @@ public partial class GpuWorkspaceView
         var enabled = !vm.Graph.IsReadOnly;
         void Row(string label, Control control)
         {
-            var text = LocalizationService.Shared.Get(label);
-            NodeInspector.Children.Add(new TextBlock { Text = text });
-            AutomationProperties.SetName(control, text);
-            NodeInspector.Children.Add(control);
+            NodeInspector.Children.Add(Controls.ParameterRow.For(label, control));
         }
         void Help(string text) => NodeInspector.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, Opacity = 0.7 });
         void Apply(GpuEdit[] edits) => Run(() => vm.Edit(edits[0], edits[1..]));

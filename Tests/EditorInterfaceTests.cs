@@ -450,16 +450,16 @@ internal static class EditorInterfaceTests
         try
         {
             Dispatcher.UIThread.RunJobs();
-            var row = (Grid)host.Content!;
+            var row = ((ParameterRow)host.Content!).Body;
             var actions = row.Children.OfType<StackPanel>().Single();
             var disconnect = actions.Children.OfType<IconButton>().Single(button => button.Name == "DisconnectParameterButton");
             var lockButton = actions.Children.OfType<IconButton>().Single(button => button.Name == "LockParameterButton");
             var reset = actions.Children.OfType<IconButton>().Single(button => button.Icon == EditorIcon.Reset);
             var label = row.Children.OfType<TextBlock>().First();
-            var editor = row.Children.OfType<TextBox>().Single();
-            if (!disconnect.IsVisible || disconnect.Icon != EditorIcon.Link || editor.IsEnabled ||
-                reset.Command!.CanExecute(null) || editor.Bounds.Left < label.Bounds.Right ||
-                actions.Bounds.Left < editor.Bounds.Right || disconnect.Bounds.Right > reset.Bounds.Left)
+            var editor = row.GetVisualDescendants().OfType<TextBox>().Single();
+            if (!disconnect.IsVisible || disconnect.Icon != EditorIcon.Link || editor.IsEffectivelyEnabled ||
+                reset.Command!.CanExecute(null) || editor.TranslatePoint(default, row)!.Value.X < label.Bounds.Right ||
+                actions.Bounds.Left < editor.TranslatePoint(new Point(editor.Bounds.Width, 0), row)!.Value.X || disconnect.Bounds.Right > reset.Bounds.Left)
                 throw new InvalidOperationException("Parameter row must align label, disabled connected field and trailing link/lock/reset actions.");
             if (row.Children.OfType<TextBlock>().Single(block => block.Name == "ParameterStatus").IsVisible)
                 throw new InvalidOperationException("Empty parameter status must not reserve an extra inspector row.");
@@ -467,7 +467,7 @@ internal static class EditorInterfaceTests
             Dispatcher.UIThread.RunJobs();
             if (graph.Connections.Count != 1 || graph.Connections.Single().TargetPortId != "b" ||
                 pane.Parameters.Single(p => p.Id == "a").HasConnection ||
-                !disconnect.IsVisible || disconnect.Icon != EditorIcon.Disconnect || !editor.IsEnabled)
+                !disconnect.IsVisible || disconnect.Icon != EditorIcon.Disconnect || !editor.IsEffectivelyEnabled)
                 throw new InvalidOperationException("Row unlink must remove only the matching input pin, keep the link icon visible, and re-enable editing.");
             reset.Command!.Execute(null);
             if (parameter.NumericValue != 1 || graph.Connections.Count != 1 || parameter.ResetCommand.CanExecute(null))
@@ -479,20 +479,20 @@ internal static class EditorInterfaceTests
             parameter = pane.Parameters.Single(p => p.Id == "a");
             host.DataContext = parameter;
             Dispatcher.UIThread.RunJobs();
-            row = (Grid)host.Content!;
+            row = ((ParameterRow)host.Content!).Body;
             actions = row.Children.OfType<StackPanel>().Single();
             lockButton = actions.Children.OfType<IconButton>().Single(button => button.Name == "LockParameterButton");
             reset = actions.Children.OfType<IconButton>().Single(button => button.Icon == EditorIcon.Reset);
-            editor = row.Children.OfType<TextBox>().Single();
+            editor = row.GetVisualDescendants().OfType<TextBox>().Single();
             lockButton.Command!.Execute(null);
             Dispatcher.UIThread.RunJobs();
-            if (!parameter.IsParameterLocked || editor.IsEnabled || reset.Command!.CanExecute(null) ||
+            if (!parameter.IsParameterLocked || editor.IsEffectivelyEnabled || reset.Command!.CanExecute(null) ||
                 lockButton.Icon != EditorIcon.Lock || !lockButton.IsEnabled)
                 throw new InvalidOperationException(
-                    $"Per-parameter lock failed: locked={parameter.IsParameterLocked}, editorEnabled={editor.IsEnabled}, resetCan={reset.Command!.CanExecute(null)}, icon={lockButton.Icon}, lockEnabled={lockButton.IsEnabled}.");
+                    $"Per-parameter lock failed: locked={parameter.IsParameterLocked}, editorEnabled={editor.IsEffectivelyEnabled}, resetCan={reset.Command!.CanExecute(null)}, icon={lockButton.Icon}, lockEnabled={lockButton.IsEnabled}.");
             pane.ToggleNodeLockCommand.Execute(null);
             Dispatcher.UIThread.RunJobs();
-            if (!pane.IsNodeLocked || !parameter.IsEffectiveLocked || editor.IsEnabled ||
+            if (!pane.IsNodeLocked || !parameter.IsEffectiveLocked || editor.IsEffectivelyEnabled ||
                 lockButton.Command!.CanExecute(null))
                 throw new InvalidOperationException("Node-level lock must disable editing and lock child parameter lock buttons.");
             pane.ToggleNodeLockCommand.Execute(null);
@@ -524,7 +524,7 @@ internal static class EditorInterfaceTests
         graph.SetParameter(vector, "value", JsonSerializer.SerializeToElement(new[] { -123456.123456789, 2, 3, 4 }));
         using var pane = new NodePropertiesPaneViewModel(new ActiveGraphProvider(graph));
         var view = new NodePropertiesView { DataContext = pane };
-        var frame = new Border { Width = 270, Child = view };
+        var frame = new Border { Width = LiberaFx.ViewModels.Main.DockFactory.LeastInspectorWidth, Child = view };
         var window = new Window { Width = 680, Height = 470, Content = frame };
         window.Show();
         try
@@ -534,17 +534,17 @@ internal static class EditorInterfaceTests
             var inputs = host.GetVisualDescendants().OfType<TextBox>().ToArray();
             if (inputs.Length != 4 || inputs.Any(input => input.Bounds.Width < 40) ||
                 inputs.Max(input => input.Bounds.Width) - inputs.Min(input => input.Bounds.Width) > 1 ||
-                inputs[3].TranslatePoint(default, host)!.Value.Y <= inputs[0].TranslatePoint(default, host)!.Value.Y ||
+                inputs.Any(input => input.TranslatePoint(default, host)!.Value.Y != inputs[0].TranslatePoint(default, host)!.Value.Y) ||
                 inputs.Any(input => input.TranslatePoint(new Point(input.Bounds.Width, 0), view)!.Value.X > view.Bounds.Width))
             {
-                throw new InvalidOperationException("A narrow inspector must wrap vector components without widening for long values.");
+                throw new InvalidOperationException("A narrow inspector must keep the components of a vector in one row, all equally wide.");
             }
 
             frame.Width = 620;
             Dispatcher.UIThread.RunJobs();
             if (inputs.Any(input => input.TranslatePoint(default, host)!.Value.Y != inputs[0].TranslatePoint(default, host)!.Value.Y))
             {
-                throw new InvalidOperationException("Widening the inspector did not put the same vector inputs back on one row.");
+                throw new InvalidOperationException("Widening the inspector broke the row of a vector.");
             }
         }
         finally { window.Close(); }

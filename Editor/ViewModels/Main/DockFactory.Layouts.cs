@@ -34,6 +34,7 @@ public sealed partial class DockFactory
         _layoutRoot = root;
         RememberOwners(root);
         _defaultLayout = CaptureLayout();
+        RefreshLeastWidths();
     }
 
     private void RememberOwners(IDock dock)
@@ -122,6 +123,7 @@ public sealed partial class DockFactory
         {
             FloatSpaciousTool(tool);
         }
+        RefreshLeastWidths();
         FindRoot(tool)?.Window?.Host?.SetActive();
         return true;
     }
@@ -559,6 +561,7 @@ public sealed partial class DockFactory
         }
         foreach (var window in retainedWindows)
             if (window.Host is { } host) _preservedHosts[window] = host;
+        RefreshLeastWidths();
         try { InitLayout(_layoutRoot); }
         finally { _preservedHosts.Clear(); }
         RememberOwners(_layoutRoot);

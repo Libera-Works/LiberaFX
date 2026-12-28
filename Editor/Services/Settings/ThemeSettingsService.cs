@@ -280,6 +280,7 @@ public sealed class ThemeSettingsService
         var family = string.IsNullOrWhiteSpace(settings.FontFamily) ? FontFamily.Default : new FontFamily(settings.FontFamily);
         resources["EditorFontFamily"] = family;
         resources["EditorInputPadding"] = InputSize.PaddingFor(family, size);
+        resources["EditorAxisPadding"] = InputSize.AxisPadding(InputSize.PaddingFor(family, size));
         resources["EditorInputGrownHeight"] = InputSize.HeightFor(family, size);
         resources["EditorCommentFontFamily"] = string.IsNullOrWhiteSpace(settings.CommentFontFamily)
             ? family : new FontFamily(settings.CommentFontFamily);

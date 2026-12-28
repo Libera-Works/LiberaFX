@@ -111,6 +111,7 @@ public partial class NodePropertiesView : UserControl
 
     private void OnInspectorChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(NodePropertiesPaneViewModel.VisibleParameters)) UpdateParameterColumns(ParameterHeader.Bounds.Width);
         if (e.PropertyName is nameof(NodePropertiesPaneViewModel.InspectorNode) or nameof(NodePropertiesPaneViewModel.Graph))
         {
             if (_observedPane is not null)
@@ -229,8 +230,8 @@ public partial class NodePropertiesView : UserControl
 
     private void OnParameterDividerDrag(object? sender, VectorEventArgs e)
     {
-        var max = Math.Max(48, ParameterHeader.Bounds.Width - 168);
-        _preferredLabelWidth = Math.Clamp(ParameterHeader.ColumnDefinitions[0].Width.Value + e.Vector.X, 48, max);
+        _preferredLabelWidth = Math.Clamp(ParameterHeader.ColumnDefinitions[0].Width.Value + e.Vector.X, ParameterRow.LeastLabel,
+            Math.Max(ParameterRow.LeastLabel, ParameterHeader.Bounds.Width - ParameterRow.LeastInput(1)));
         UpdateParameterColumns(ParameterHeader.Bounds.Width);
     }
 
@@ -239,8 +240,12 @@ public partial class NodePropertiesView : UserControl
 
     private void UpdateParameterColumns(double width)
     {
-        var maximum = Math.Max(48, width - 168);
-        var labelWidth = new GridLength(Math.Clamp(_preferredLabelWidth, 48, maximum));
+        var shown = (DataContext as NodePropertiesPaneViewModel)?.VisibleParameters ?? [];
+        var parts = shown.Select(parameter => parameter.Type switch { "vector4" => 4, "vector3" => 3, "vector2" => 2, _ => 1 }).DefaultIfEmpty(1).Max();
+        var buttons = shown.Any(parameter => parameter.ShowPublish) ? 4 : 3;
+        var labelWidth = new GridLength(ParameterRow.LabelWidth(_preferredLabelWidth, width, parts, buttons));
+        // With no values shown there is no width of the list to go by.
+        NodeNameRow.ColumnDefinitions[0].Width = width > 0 ? labelWidth : new GridLength(_preferredLabelWidth);
         ParameterHeader.ColumnDefinitions[0].Width = labelWidth;
         ParameterList.SetValue(ParameterEditorHost.LabelColumnWidthProperty, labelWidth);
     }

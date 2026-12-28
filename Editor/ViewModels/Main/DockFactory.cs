@@ -28,6 +28,7 @@ public sealed partial class DockFactory : Factory
         InitialDocument = initialDocument;
         _main = main;
         MessageLocalization.Observe(this, static factory => factory.RefreshLocalizedTitles());
+        KeepLeastWidths();
     }
 
     public override IRootDock CreateLayout()

@@ -1,3 +1,4 @@
+using LiberaFx.Models.Appearance;
 using LiberaFx.ViewModels.Graph;
 using System.Globalization;
 using Avalonia;
@@ -66,11 +67,8 @@ public partial class GpuWorkspaceView
         void Change(Func<Fluid3DLight, Fluid3DLight> update) =>
             Edit(vm.State.Fluid3D! with { Light = update(vm.State.Fluid3D!.Light ?? new Fluid3DLight()) });
 
-        void Label(string id) => target.Children.Add(new TextBlock { Text = text.Get("Fluid3D." + id), TextWrapping = TextWrapping.Wrap });
-
         void Choice(string id, int value, string[] names, Func<Fluid3DLight, int, Fluid3DLight> update)
         {
-            if (id != "LightSource") Label(id);
             var box = new ComboBox
             {
                 Name = "Fluid3D" + id, ItemsSource = names.Select(name => text.Get($"Fluid3D.{id}.{name}")).ToArray(), SelectedIndex = value,
@@ -80,39 +78,33 @@ public partial class GpuWorkspaceView
             {
                 if (box.SelectedIndex >= 0 && box.SelectedIndex != value) Run(() => Change(l => update(l, box.SelectedIndex)));
             };
-            target.Children.Add(box);
+            target.Children.Add(id == "LightSource" ? box : ParameterRow.For("Fluid3D." + id, box));
         }
 
         void Number(string id, float value, Func<Fluid3DLight, float, Fluid3DLight> update)
         {
-            Label(id);
             var input = new TextBox
             {
                 Name = "Fluid3D" + id, Text = NumberText.Show(value, CultureInfo.InvariantCulture), IsEnabled = !vm.Graph.IsReadOnly
             };
-            var row = new Grid { ColumnDefinitions = new("*,Auto"), ColumnSpacing = 4 };
             NumberDrag.Enable(input);
-            row.Children.Add(input);
             var apply = Button(text.Get("Fluid.Apply"),
                 () => Change(l => update(l, float.Parse(input.Text ?? "", NumberStyles.Float, CultureInfo.InvariantCulture))));
             apply.Name = "ApplyFluid3D" + id;
             apply.IsEnabled = !vm.Graph.IsReadOnly;
-            Grid.SetColumn(apply, 1);
-            row.Children.Add(apply);
-            target.Children.Add(row);
+            target.Children.Add(ParameterRow.For("Fluid3D." + id, input, apply));
         }
 
         // The settings hold 0 to 1; a brighter choice is cut off there.
         void Colour(string id, float r, float g, float b, Func<Fluid3DLight, RgbaColor, Fluid3DLight> update)
         {
-            Label(id);
             var color = new RgbaColor(r, g, b, 1);
             var button = new Button
             {
-                Name = "Fluid3D" + id, HorizontalAlignment = HorizontalAlignment.Stretch, IsEnabled = !vm.Graph.IsReadOnly,
+                Name = "Fluid3D" + id, HorizontalAlignment = HorizontalAlignment.Stretch, IsEnabled = !vm.Graph.IsReadOnly, MinHeight = InputSize.Height, Padding = new Thickness(6, 0),
                 Content = new Border
                 {
-                    Width = 48, Height = 18, Child = new ColorSwatch { Color = color.Preview }, BorderBrush = Brushes.Gray,
+                    Width = 48, Height = 12, Child = new ColorSwatch { Color = color.Preview }, BorderBrush = Brushes.Gray,
                     BorderThickness = new Thickness(1), HorizontalAlignment = HorizontalAlignment.Left
                 }
             };
@@ -122,7 +114,7 @@ public partial class GpuWorkspaceView
                 if (await new ColorEditorWindow(color).ShowDialog<RgbaColor?>(owner) is { } chosen)
                     Run(() => Change(l => update(l, new RgbaColor(Part(chosen.R), Part(chosen.G), Part(chosen.B), 1))));
             };
-            target.Children.Add(button);
+            target.Children.Add(ParameterRow.For("Fluid3D." + id, button));
         }
 
         static double Part(double value) => Math.Clamp(value, 0, 1);

@@ -21,13 +21,18 @@ Match `Editor/Views/EditorChrome.axaml` across both XAML and C# code-behind view
   - Toolbar/header icon buttons (`IconButton`): uniform `24x24`, or `InputSize.Height` beside an input (`Width`, `Height`, `MinWidth`, `MinHeight`, `Padding = new Thickness(0)`). Never mix different heights in the same header or toolbar row.
   - Use `VerticalAlignment = VerticalAlignment.Center` on every control in horizontal rows so checkboxes, buttons, and inputs share the same vertical center.
 
+
 ## 2. Inspector Layout & Hierarchy
 
 - **Container class**: Always attach `Classes="editor-inspector"` (`classes.Add("editor-inspector")`) to the inspector root/scroll container so `.editor-inspector` rules from `EditorChrome.axaml` apply uniformly.
 - **Property rows**:
-  - Use a `Grid` (`ColumnDefinitions = "120,*"` or `"124,*,Auto"`, `ColumnSpacing = 8`–`14`) with `HorizontalAlignment = Stretch` on the editor control—never a horizontal `StackPanel` with arbitrary `MinWidth`, which causes jagged right edges.
-  - Label `TextBlock`: `VerticalAlignment = VerticalAlignment.Center`, `TextTrimming = TextTrimming.CharacterEllipsis`.
-- **Top-level Name row**: Align its label/input column widths with the parameter table below (`124,*,Auto`, `ColumnSpacing = 14`, input height and lock button of `InputSize.Height`).
+  - Use `ParameterRow` (`Editor/Views/Controls/ParameterRow.cs`): name, input, buttons, and a quiet line below. One value is one row at every width. No label above its input, no wrapped name (#599; test `--parameter-rows`).
+  - The name is cut with an ellipsis, and its tooltip has it whole. A type or a range is not part of a name: it is the `"hint"` beside `"name"` in the node JSON, with the key `<displayNameKey>.Hint`, and shows in the tooltip and to a screen reader. A unit stays in the name.
+  - The parts of a vector or a range come from `NumberCell.Parts`: always one row, equally wide. When the room gets narrow, first the name column gives way, then the boxes together. `NumberCell` shows a number that does not fit with an ellipsis; the tooltip and the focused box have it whole.
+  - Buttons that belong to a row are `InputSize.Height` square without gaps, and `IconButton.GlyphScale` puts the drawn lines in the middle. A button that says nothing now has the class `quiet` (seen on hover, focus, the selected row, or while `on`) or `absent` (seen only while `on`). It keeps its place.
+- **Lists**: `EditorChrome.axaml` gives every `ListBoxItem`, `ComboBoxItem`, `TreeViewItem` and menu entry one quiet padding and `EditorRowHeight` (`InputSize.RowHeight`); set no margin or padding per window (tiles say their own). A search result is a `SearchRow`: one line with mark, name, detail and kind, cut with an ellipsis, whole in the tooltip, and `SearchRow.Describe` gives a screen reader all of it (#599; test `--list-rows`).
+- **Smallest width**: `DockFactory.LeastInspectorWidth` (docked and floating) is measured for a four-part row with four buttons; `LeastDocumentWidth` keeps the graph. Raise the first when a row gets another button.
+- **Top-level Name row**: Align its label/input column widths with the parameter table below (`NodeNameRow` gets the same label width, `ColumnSpacing = 8`, input height and lock button of `InputSize.Height`).
 - **Sub-parameter / Category indentation**: Indent grouped sub-pins/child parameters slightly (e.g. `Margin = new Thickness(10, 0, 0, 0)`) under their category header (`Renderer`, `Discontinuity`, `If/False`, etc.).
 - **Number formatting**: Truncate long floating-point displays on compact node pins with ellipsis (`...`) while keeping full precision in the resizable Inspector.
 

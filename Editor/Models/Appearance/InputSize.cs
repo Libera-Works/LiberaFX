@@ -31,6 +31,9 @@ public static partial class InputSize
         return new Thickness(Padding.Left, half - low, Padding.Right, half + low);
     }
 
+    /// <summary>The padding of a box with the bar of an axis in it: 2 px of colour, 3 before it and 3 after it.</summary>
+    public static Thickness AxisPadding(Thickness padding) => new(8, padding.Top, 4, padding.Bottom);
+
     private const double Room = Height - 2 - .7; // inside the border, which is 1.33 on each side at 150 %
     private const double Empty = .125;
 
@@ -52,6 +55,7 @@ public sealed class InputSizeResources : ResourceDictionary
     {
         this["EditorInputHeight"] = InputSize.Height;
         this["EditorInputPadding"] = InputSize.Padding;
+        this["EditorAxisPadding"] = InputSize.AxisPadding(InputSize.Padding);
         this["EditorInputGrownHeight"] = InputSize.Height;
     }
 }

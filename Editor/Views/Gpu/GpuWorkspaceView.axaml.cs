@@ -123,6 +123,7 @@ public partial class GpuWorkspaceView : UserControl
     public GpuWorkspaceView()
     {
         InitializeComponent();
+        Controls.ParameterRow.FitNames(NodeInspector, 4, 0);
         _viewport = new(GpuGraphScrollViewer, GpuZoomHost, NodeCanvas);
         _viewport.Changed += OnViewportChanged;
         _viewport.ContextRequested += OpenGraphContext;

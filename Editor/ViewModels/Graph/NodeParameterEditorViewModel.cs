@@ -370,10 +370,13 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
             "float" => NumberText.Show(Value.GetDouble(), CultureInfo.CurrentCulture, _definition.Whole),
             "int" => Value.GetInt32().ToString(CultureInfo.CurrentCulture),
             "string" => Value.GetString() ?? string.Empty,
+            // The picture of a comment is chosen on its card; its letters say nothing.
+            "commentImage" => Value.GetString() is { Length: > 0 } picture ? LocalizationService.Shared.Get("Comments.Picture", (picture.Length * 3L / 4 + 1023) / 1024) : LocalizationService.Shared.Get("Comments.NoPicture"),
             _ => JsonValue
         };
         set
         {
+            if (Type == "commentImage") return;
             if (Type == "string")
                 SetValue(JsonSerializer.SerializeToElement(value ?? string.Empty));
             else if (Type == "int" && int.TryParse(value, NumberStyles.Integer, CultureInfo.CurrentCulture, out var integer))

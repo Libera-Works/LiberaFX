@@ -280,8 +280,7 @@
                                         </viewsControls:LazyPart.When>
                                         <Border Margin="18,0,4,4">
                                             <viewsControls:ParameterEditorHost DataContext="{Binding Parameter}"
-                                                                               Compact="True"
-                                                                               WrapVectorComponents="False" />
+                                                                               Compact="True" />
                                         </Border>
                                     </viewsControls:LazyPart>
                                     <viewsControls:LazyPart When="{Binding HasAutomaticText}">
@@ -333,7 +332,7 @@
                             <DataTemplate DataType="graph:GraphOutputPortDefinition">
                                 <Grid ColumnDefinitions="*,18" ColumnSpacing="4" Height="24">
                                     <TextBlock Text="{Binding Name}" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                               TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+                                               TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding ToolTip}" />
                                     <Border Grid.Column="1" Width="18" Height="18" Background="Transparent" Tag="{Binding}"
                                             PointerPressed="OnOutputPointerPressed"
                                             PointerMoved="OnOutputPointerMoved"
@@ -413,7 +412,7 @@
                         <ItemsControl x:Name="ConstantEditors" ItemsSource="{Binding VisibleInlineParameters}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="vmGraph:NodeParameterEditorViewModel">
-                                    <viewsControls:ParameterEditorHost Compact="True" WrapVectorComponents="False" />
+                                    <viewsControls:ParameterEditorHost Compact="True" />
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
@@ -426,7 +425,8 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="vmGraph:NodeParameterEditorViewModel">
                                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="0,2">
-                                        <TextBlock Text="{Binding Name}"
+                                        <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding NameTip}"
+                                                   TextTrimming="CharacterEllipsis" MaxWidth="140"
                                                    Foreground="{DynamicResource EffectMutedForegroundBrush}" />
                                         <TextBlock Grid.Column="1" Text="{Binding InlineDisplayValue}"
                                                    ToolTip.Tip="{Binding InlineDisplayValue}"
@@ -451,12 +451,11 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="vmGraph:NodeParameterEditorViewModel">
                                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="0,2">
-                                        <TextBlock Text="{Binding Name}"
-                                                   VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="140"
+                                        <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding NameTip}"
+                                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="140"
                                                    Foreground="{DynamicResource EffectMutedForegroundBrush}" />
                                         <viewsControls:ParameterEditorHost Grid.Column="1"
-                                                                           Compact="True"
-                                                                           WrapVectorComponents="True" />
+                                                                           Compact="True" />
                                     </Grid>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>

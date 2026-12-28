@@ -16,6 +16,11 @@ public sealed class IconButton : Button
 
     public EditorIcon Icon { get => GetValue(IconProperty); set => SetValue(IconProperty, value); }
 
+    /// <summary>0: the picture as it is drawn, in its square of 18. Otherwise its size, with the middle of the drawn lines in the
+    /// middle of the button; the pictures fill their squares differently, so in a row they would not stand on one line.</summary>
+    public double GlyphScale { get => _glyphScale; set { _glyphScale = value; UpdateIcon(); } }
+    private double _glyphScale;
+
     public IconButton()
     {
         _path = new Path
@@ -38,13 +43,23 @@ public sealed class IconButton : Button
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == IconProperty) UpdateIcon();
+        if (change.Property == IconProperty || change.Property == HeightProperty) UpdateIcon();
     }
 
     private void UpdateIcon()
     {
         if (_path is null) return;
-        _path.Data = CreateGeometry(Icon);
+        var picture = CreateGeometry(Icon);
+        if (_glyphScale > 0)
+        {
+            // The path covers the whole button: no rounding of its own place.
+            var size = double.IsFinite(Height) ? Height : 18;
+            _path.Width = _path.Height = size;
+            _path.StrokeThickness = 1.65 * _glyphScale;
+            picture.Transform = new MatrixTransform(Matrix.CreateTranslation(-picture.Bounds.Center.X, -picture.Bounds.Center.Y) *
+                Matrix.CreateScale(_glyphScale, _glyphScale) * Matrix.CreateTranslation(size / 2, size / 2));
+        }
+        _path.Data = picture;
     }
 
     internal static Geometry CreateGeometry(EditorIcon icon) =>

@@ -250,8 +250,8 @@
             </StackPanel>
         </Border>
         <StackPanel IsVisible="{Binding HasInspectorTarget}" Spacing="6">
-            <Grid ColumnDefinitions="124,*,Auto" ColumnSpacing="14">
-                <TextBlock Classes="editor-label" Text="{DynamicResource Text.Editor.Name}" />
+            <Grid x:Name="NodeNameRow" ColumnDefinitions="124,*,Auto" ColumnSpacing="8">
+                <TextBlock Classes="editor-label" Text="{DynamicResource Text.Editor.Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                 <TextBox Grid.Column="1" Text="{Binding InspectorNodeName, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                          IsReadOnly="{Binding IsInspectingContainingSpawnable}" />
                 <viewsControls:IconButton Grid.Column="2" Classes="editor-tool" Icon="{Binding NodeLockIcon}"
@@ -450,7 +450,7 @@
                 <TextBlock Text="{Binding InspectorNode.AdvancedSummary}" TextWrapping="Wrap"
                            Foreground="{DynamicResource EffectMutedForegroundBrush}" />
             </StackPanel>
-            <Grid x:Name="ParameterHeader" ColumnDefinitions="124,*" RowDefinitions="Auto,Auto" ColumnSpacing="14" RowSpacing="4" Margin="0,2,0,0"
+            <Grid x:Name="ParameterHeader" ColumnDefinitions="124,*" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="4" Margin="0,2,0,0"
                   IsVisible="{Binding ShowInspectorNodeParameters}"
                   SizeChanged="OnParameterHeaderSizeChanged">
                 <TextBlock Classes="editor-label" Text="{DynamicResource Text.Editor.Name}" TextTrimming="CharacterEllipsis" Margin="0,0,4,0" />
@@ -458,11 +458,11 @@
                 <ItemsControl x:Name="ParameterList" Grid.Row="1" Grid.ColumnSpan="2" ItemsSource="{Binding VisibleParameters}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="vmGraph:NodeParameterEditorViewModel">
-                            <viewsControls:ParameterEditorHost Margin="0,0,0,2" WrapVectorComponents="True" />
+                            <viewsControls:ParameterEditorHost />
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <Thumb Grid.RowSpan="2" Grid.Column="0" HorizontalAlignment="Right" Margin="0,0,-11,0" Width="8"
+                <Thumb Grid.RowSpan="2" Grid.Column="0" HorizontalAlignment="Right" Margin="0,0,-8,0" Width="8"
                        Cursor="SizeWestEast" DragDelta="OnParameterDividerDrag" ZIndex="10"
                        ToolTip.Tip="{DynamicResource Text.Panels.InspectorResize}"
                        AutomationProperties.Name="{DynamicResource Text.Panels.InspectorResize}">

@@ -27,7 +27,6 @@ public sealed class ParameterEditorHost : ContentControl
         AvaloniaProperty.RegisterAttached<ParameterEditorHost, Control, GridLength>(
             "LabelColumnWidth", new GridLength(124), inherits: true);
 
-    public bool WrapVectorComponents { get; set; }
     public bool Compact { get; set; }
 
     private readonly List<RadioButton> _booleanOptions = [];
@@ -67,6 +66,7 @@ public sealed class ParameterEditorHost : ContentControl
             editorKind == "slider" ? CreateSlider(parameter) : CreateStandard(parameter));
         editor.Bind(IsEnabledProperty, new Binding(nameof(parameter.CanEditValue)));
         editor.Bind(AutomationProperties.NameProperty, new Binding(nameof(parameter.Name)));
+        editor.Bind(AutomationProperties.HelpTextProperty, new Binding(nameof(parameter.HelpText)));
         var status = new TextBlock { Name = "ParameterStatus", TextWrapping = TextWrapping.Wrap };
         status.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("EffectErrorBrush"));
         status.Bind(TextBlock.TextProperty, new Binding(nameof(parameter.Status)));
@@ -87,27 +87,34 @@ public sealed class ParameterEditorHost : ContentControl
         var missing = _missingEditorMessage;
         missing.IsVisible = custom is null && (editorKind?.StartsWith("inspector:", StringComparison.Ordinal) == true ||
             editorKind is not (null or "slider" or "text" or "radio" or "multiline" or "choices" or "pictures" or "font"));
-        var label = new TextBlock { FontWeight = FontWeight.Normal };
+        var label = ParameterRow.Label();
         label.Bind(TextBlock.TextProperty, new Binding(nameof(parameter.Name)));
-        label.TextWrapping = TextWrapping.Wrap;
-        label.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center;
-        label.Bind(ToolTip.TipProperty, new Binding(nameof(parameter.Description)));
-        if (parameter.Type is "float" or "int" && editor is TextBox scalar)
-            NumberDrag.AttachLabel(label, scalar);
+        if (parameter.Type is "float" or "int" && (editor as TextBox ?? (editor as Grid)?.Children.OfType<TextBox>().FirstOrDefault()) is { } scalar)
+        {
+            // The name is also a handle to drag the number with.
+            label.Bind(ToolTip.TipProperty, new Binding(nameof(parameter.NameTip)) { Converter = new FuncValueConverter<string?, string>(tip => tip + Environment.NewLine + LocalizationService.Shared.Get("Panels.ScrubValueHelp")) });
+            NumberDrag.AttachLabel(label, scalar, ownTip: true);
+        }
+        else label.Bind(ToolTip.TipProperty, new Binding(nameof(parameter.NameTip)));
         var disconnect = CreateActionButton("DisconnectParameterButton", EditorIcon.Disconnect);
         disconnect.Bind(IconButton.IconProperty, new Binding(nameof(parameter.ConnectionIcon)));
         disconnect.Bind(Button.CommandProperty, new Binding(nameof(parameter.DisconnectCommand)));
         disconnect.Bind(ToolTip.TipProperty, new Binding(nameof(parameter.ConnectionHint)));
         disconnect.Bind(AutomationProperties.NameProperty, new Binding(nameof(parameter.ConnectionHint)));
+        ShowQuietly(disconnect, nameof(parameter.HasConnection));
         var lockButton = CreateActionButton("LockParameterButton", EditorIcon.Unlock);
         lockButton.Bind(IconButton.IconProperty, new Binding(nameof(parameter.LockIcon)));
         lockButton.Bind(Button.CommandProperty, new Binding(nameof(parameter.ToggleLockCommand)));
         lockButton.Bind(ToolTip.TipProperty, new Binding(nameof(parameter.LockHint)));
         lockButton.Bind(AutomationProperties.NameProperty, new Binding(nameof(parameter.LockHint)));
+        ShowQuietly(lockButton, nameof(parameter.IsEffectiveLocked));
         var reset = CreateActionButton("ResetParameterButton", EditorIcon.Reset);
         reset.Bind(Button.CommandProperty, new Binding(nameof(parameter.ResetCommand)));
         reset.Bind(ToolTip.TipProperty, new Binding(nameof(parameter.ResetHint)));
         reset.Bind(AutomationProperties.NameProperty, new Binding(nameof(parameter.ResetHint)));
+        // Only where the value is not the default; its place stays empty otherwise.
+        reset.Classes.Add("absent");
+        reset.Bind(IsOnProperty, new Binding(nameof(parameter.CanReset)));
         var publish = CreateActionButton("PublishGroupParameterButton", EditorIcon.Pin);
         publish.Bind(Button.CommandProperty, new Binding(nameof(parameter.PublishCommand)));
         publish.Bind(IsVisibleProperty, new Binding(nameof(parameter.ShowPublish)));
@@ -139,19 +146,14 @@ public sealed class ParameterEditorHost : ContentControl
         var actions = new StackPanel
         {
             Orientation = Avalonia.Layout.Orientation.Horizontal,
-            Spacing = 2,
-            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+            // Beside an input of one line the buttons are in its middle, beside a higher one at its first line.
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top,
             Children = { browseResource, revealResource, publish, disconnect, lockButton, reset }
         };
-        var row = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("124,*,Auto"),
-            RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto"),
-            ColumnSpacing = 14,
-            RowSpacing = 2,
-            MinHeight = InputSize.Height,
-            Children = { label, editor, actions, status, missing }
-        };
+        var shell = new ParameterRow(label, editor, actions, status, missing);
+        var row = shell.Body;
+        row.RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto");
+        row.RowSpacing = 0;
         // #97: the asset each target engine has for a resource parameter, with Pick per engine.
         var engineAssets = new ItemsControl
         {
@@ -171,14 +173,13 @@ public sealed class ParameterEditorHost : ContentControl
         Grid.SetColumnSpan(missingAsset, 2);
         Grid.SetRow(missingAsset, 4);
         row.Children.Add(missingAsset);
-        row.ColumnDefinitions[0].Bind(ColumnDefinition.WidthProperty, this.GetObservable(LabelColumnWidthProperty));
         Grid.SetColumn(editor, 1);
         Grid.SetColumn(actions, 2);
         Grid.SetColumn(status, 1);
         Grid.SetRow(status, 1);
         Grid.SetColumn(missing, 1);
         Grid.SetRow(missing, 2);
-        Content = row;
+        Content = shell;
         RefreshLocalizedLabels(editorKind);
     }
 
@@ -244,18 +245,25 @@ public sealed class ParameterEditorHost : ContentControl
         {
             Name = name, Icon = icon,
             Width = InputSize.Height, Height = InputSize.Height, MinWidth = InputSize.Height, MinHeight = InputSize.Height, // beside an input
-            Padding = new Thickness(3),
+            Padding = new Thickness(0),
+            GlyphScale = 14.0 / 18,
             Background = Brushes.Transparent,
             BorderThickness = new Thickness(0)
         };
         button.Bind(ForegroundProperty, new DynamicResourceExtension("EffectMutedForegroundBrush"));
-        if (button.Content is Avalonia.Controls.Shapes.Shape glyph)
-        {
-            glyph.Stretch = Stretch.Uniform; // without it the picture of 18 keeps its size and is not in the middle
-            glyph.Width = 14;
-            glyph.Height = 14;
-        }
         return button;
+    }
+
+    /// <summary>Of a button of a row: it says something about the value (locked, wired), so it is drawn without the pointer too.</summary>
+    public static readonly AttachedProperty<bool> IsOnProperty =
+        AvaloniaProperty.RegisterAttached<ParameterEditorHost, Control, bool>("IsOn");
+
+    static ParameterEditorHost() => IsOnProperty.Changed.AddClassHandler<Control>((control, e) => control.Classes.Set("on", e.NewValue is true));
+
+    private static void ShowQuietly(Control button, string state)
+    {
+        button.Classes.Add("quiet");
+        button.Bind(IsOnProperty, new Binding(state));
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -308,55 +316,14 @@ public sealed class ParameterEditorHost : ContentControl
         if (parameter.Type is "vector2" or "vector3" or "vector4")
         {
             var count = parameter.Type == "vector2" ? 2 : parameter.Type == "vector3" ? 3 : 4;
-            Panel panel = WrapVectorComponents
-                ? new VectorComponentPanel()
-                : new Grid { ColumnDefinitions = new ColumnDefinitions(string.Join(",", Enumerable.Repeat("*", count))), ColumnSpacing = 4 };
-            var index = 0;
-            foreach (var component in new[] { "X", "Y", "Z", "W" }.Take(count))
+            return NumberCell.Parts([.. new[] { "X", "Y", "Z", "W" }.Take(count).Select(component =>
             {
                 var box = CreateTextBox(component);
-                if (WrapVectorComponents)
-                {
-                    AutomationProperties.SetName(box, component);
-                    box.Bind(ToolTip.TipProperty, new Binding(component));
-                }
-                var accentColor = component switch
-                {
-                    "X" => Color.Parse("#e05252"),
-                    "Y" => Color.Parse("#5bb85b"),
-                    "Z" => Color.Parse("#4b8df8"),
-                    _ => Color.Parse("#9a9a9a")
-                };
-                var bar = new Border
-                {
-                    Width = 2,
-                    CornerRadius = new CornerRadius(1),
-                    Margin = new Thickness(0, 2),
-                    Background = new SolidColorBrush(accentColor)
-                };
-                var label = new TextBlock { Text = component, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
-                if (WrapVectorComponents)
-                {
-                    label.Width = 14;
-                }
+                box.Bind(AutomationProperties.NameProperty, new Binding(nameof(parameter.Name)) { StringFormat = "{0} " + component });
+                box.Bind(AutomationProperties.HelpTextProperty, new Binding(nameof(parameter.HelpText)));
                 EnableDrag(box, parameter, component);
-                NumberDrag.AttachLabel(label, box);
-                Control editorControl = Compact ? WrapEllipsisDisplay(box, component) : box;
-                var cell = new Grid
-                {
-                    ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*"),
-                    ColumnSpacing = 3,
-                    Children = { bar, label, editorControl }
-                };
-                Grid.SetColumn(label, 1);
-                Grid.SetColumn(editorControl, 2);
-                if (panel is Grid)
-                {
-                    Grid.SetColumn(cell, index++);
-                }
-                panel.Children.Add(cell);
-            }
-            return panel;
+                return box;
+            })]);
         }
         if (parameter.Type == ColorKeysParameter.Type && parameter.PictureOperation is { } picture)
         {
@@ -389,7 +356,7 @@ public sealed class ParameterEditorHost : ContentControl
         }
         if (parameter.Type == "color")
         {
-            var button = new Button { HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch };
+            var button = new Button { HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch, MinHeight = InputSize.Height, Padding = new Thickness(6, 0) };
             void RefreshButton()
             {
                 var color = parameter.ColorValue;
@@ -399,7 +366,7 @@ public sealed class ParameterEditorHost : ContentControl
                     Spacing = 8,
                     Children =
                     {
-                        new Border { Width = 24, Height = 18, Child = new ColorSwatch { Color = color },
+                        new Border { Width = 24, Height = 12, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, Child = new ColorSwatch { Color = color },
                             BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1) },
                         new TextBlock { Text = parameter.ColorComponents.Intensity > 1
                             ? $"HDR {parameter.DisplayValue}" : color.ToString(), TextTrimming = TextTrimming.CharacterEllipsis }
@@ -421,7 +388,7 @@ public sealed class ParameterEditorHost : ContentControl
             return button;
         }
         var text = CreateTextBox(nameof(parameter.ValueText));
-        text.IsReadOnly = parameter.IsMaterialSlot;
+        text.IsReadOnly = parameter.IsMaterialSlot || parameter.Type == "commentImage";
         if (parameter.Type is "float" or "int") EnableDrag(text, parameter, nameof(parameter.ValueText));
         if (parameter.Editor?.Kind == "multiline")
         {
@@ -432,8 +399,8 @@ public sealed class ParameterEditorHost : ContentControl
             return text;
         }
         if (parameter.NameOffers.Count != 0) return WithOffers(text, parameter);
-        return Compact && parameter.Type is "float" or "int"
-            ? WrapEllipsisDisplay(text, nameof(parameter.ValueText))
+        return parameter.Type is "float" or "int"
+            ? NumberCell.Create(text)
             : text;
     }
 
@@ -558,13 +525,19 @@ public sealed class ParameterEditorHost : ContentControl
         var options = parameter.Editor!;
         var box = CreateTextBox(nameof(parameter.ValueText));
         EnableDrag(box, parameter, nameof(parameter.ValueText));
+        var number = NumberCell.Create(box);
         var slider = new Slider
         {
             Minimum = options.Minimum!.Value,
             Maximum = options.Maximum!.Value,
             TickFrequency = options.Step ?? (parameter.Type == "int" ? 1 : (options.Maximum.Value - options.Minimum.Value) / 100),
-            IsSnapToTickEnabled = options.Step.HasValue || parameter.Type == "int"
+            IsSnapToTickEnabled = options.Step.HasValue || parameter.Type == "int",
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
         };
+        // The theme leaves room above and below for marks; a row has the height of an input.
+        slider.Resources["SliderPreContentMargin"] = slider.Resources["SliderPostContentMargin"] = new GridLength(0);
+        slider.Resources["SliderHorizontalHeight"] = 0.0; // the track alone, centred in the row
+        slider.Resources["SliderHorizontalThumbWidth"] = slider.Resources["SliderHorizontalThumbHeight"] = 14.0;
         var syncing = false;
         var dragging = false;
         var changed = false;
@@ -607,7 +580,7 @@ public sealed class ParameterEditorHost : ContentControl
             dragging = false;
             parameter.Refresh();
         });
-        var panel = new Grid { ColumnDefinitions = new ColumnDefinitions("80,*"), ColumnSpacing = 8, Children = { box, slider } };
+        var panel = new Grid { ColumnDefinitions = new ColumnDefinitions("*,2*"), ColumnSpacing = 8, Children = { number, slider } };
         Grid.SetColumn(slider, 1);
         return panel;
     }
@@ -640,37 +613,5 @@ public sealed class ParameterEditorHost : ContentControl
             UpdateSourceTrigger = UpdateSourceTrigger.LostFocus
         });
         return box;
-    }
-
-    // On compact node editors, show a '...' truncated TextBlock while unfocused and reveal the full TextBox on focus;
-    // users can inspect/resize the Inspector panel for full precision.
-    private static Control WrapEllipsisDisplay(TextBox box, string property)
-    {
-        var display = new TextBlock
-        {
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
-            IsHitTestVisible = false
-        };
-        // Where the box has its text: inside the border and the padding.
-        display.Bind(MarginProperty, new Binding(nameof(box.Padding)) { Source = box, Converter = new FuncValueConverter<Thickness, Thickness>(padding => padding + new Thickness(1)) });
-        display.Bind(TextBlock.TextProperty, box.GetObservable(TextBox.TextProperty).ToBinding()); // follows a drag on the box too
-        display.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("EffectForegroundBrush"));
-        box.Foreground = Brushes.Transparent;
-        box.CaretBrush = Brushes.Transparent;
-        box.Bind(ToolTip.TipProperty, new Binding(property));
-        box.GotFocus += (_, _) =>
-        {
-            display.IsVisible = false;
-            box.ClearValue(TextBox.ForegroundProperty);
-            box.ClearValue(TextBox.CaretBrushProperty);
-        };
-        box.LostFocus += (_, _) =>
-        {
-            display.IsVisible = true;
-            box.Foreground = Brushes.Transparent;
-            box.CaretBrush = Brushes.Transparent;
-        };
-        return new Grid { Children = { box, display } };
     }
 }

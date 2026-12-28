@@ -18,6 +18,9 @@
             <x:Double x:Key="EditorSmallFontSize">10</x:Double>
             <x:Double x:Key="EditorTinyFontSize">10</x:Double>
             <x:Double x:Key="EditorCommentFontSize">13</x:Double>
+            <!-- The scheme may give these two, the ground of the graph and the line between two rows, itself. -->
+            <SolidColorBrush x:Key="EditorGraphCanvasBrush" Color="{DynamicResource SystemRegionColor}" />
+            <SolidColorBrush x:Key="EditorRowLineBrush" Color="{DynamicResource SystemBaseMediumLowColor}" Opacity="0.35" />
             <SolidColorBrush x:Key="EditorChromeDividerBrush"
                              Color="{DynamicResource SystemBaseMediumLowColor}" Opacity="0.55" />
         </ResourceDictionary>
@@ -173,6 +176,31 @@
         <Setter Property="FontSize" Value="{DynamicResource EditorBodyFontSize}" />
         <Setter Property="CornerRadius" Value="{DynamicResource EditorChromeCornerRadius}" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <!-- The coloured bar of the axis stands inside the box, before the number. -->
+    <Style Selector="TextBox.axis, .editor-inspector TextBox.axis">
+        <Setter Property="Padding" Value="{DynamicResource EditorAxisPadding}" />
+    </Style>
+    <!-- One parameter in one row, with a quiet line below it (#599). -->
+    <Style Selector="Border.parameter-row">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="{DynamicResource EditorRowLineBrush}" />
+        <Setter Property="BorderThickness" Value="0,0,0,1" />
+        <Setter Property="Padding" Value="0,3" />
+    </Style>
+    <Style Selector="Border.parameter-row TextBlock.parameter-name">
+        <Setter Property="Foreground" Value="{DynamicResource EffectForegroundBrush}" />
+        <Setter Property="FontSize" Value="{DynamicResource EditorBodyFontSize}" />
+    </Style>
+    <!-- The small buttons keep their place. They are drawn while they say something ("on"), and in the row with the pointer, the
+         keyboard focus or the last tap ("selected"). A button that is not drawn takes no press: the first tap only shows it. -->
+    <Style Selector="Border.parameter-row Button.quiet, Border.parameter-row Button.absent">
+        <Setter Property="Opacity" Value="0" />
+        <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+    <Style Selector="Border.parameter-row Button.quiet.on, Border.parameter-row Button.absent.on, Border.parameter-row:pointerover Button.quiet, Border.parameter-row:focus-within Button.quiet, Border.parameter-row.selected Button.quiet">
+        <Setter Property="Opacity" Value="1" />
+        <Setter Property="IsHitTestVisible" Value="True" />
     </Style>
     <!-- Several lines take the room that there is. -->
     <Style Selector="TextBox[AcceptsReturn=True], TextBox[TextWrapping=Wrap]">

@@ -69,7 +69,6 @@ public partial class GpuWorkspaceView
         NodeInspector.Children.Clear();
         WritesPanel.Children.Clear();
         BindingsPanel.Children.Clear();
-        NodeInspector.Children.Add(new TextBlock { Text = text.Get("Fluid.SimulationModel") });
         var model = new ComboBox
         {
             Name = "Fluid3DSimulationModel",
@@ -89,7 +88,7 @@ public partial class GpuWorkspaceView
                 ExposureCompensation = current.ExposureCompensation, Light = current.Light
             }));
         };
-        NodeInspector.Children.Add(model);
+        NodeInspector.Children.Add(Controls.ParameterRow.For("Fluid.SimulationModel", model));
         NodeInspector.Children.Add(new TextBlock { Text = text.Get("Fluid3D.ModelHint"), TextWrapping = TextWrapping.Wrap });
         Add("Width", settings.Width, (s, v) => s with { Width = Integer(v) }, whole: true);
         Add("Height", settings.Height, (s, v) => s with { Height = Integer(v) }, whole: true);
@@ -156,21 +155,16 @@ public partial class GpuWorkspaceView
 
         void Add(string id, double value, Func<Fluid3DSettings, double, Fluid3DSettings> update, bool whole = false)
         {
-            NodeInspector.Children.Add(new TextBlock { Text = text.Get("Fluid3D." + id) });
             var input = new TextBox
             {
                 Name = "Fluid3D" + id, Text = NumberText.Show(value, CultureInfo.InvariantCulture, whole), IsEnabled = !vm.Graph.IsReadOnly
             };
-            var row = new Grid { ColumnDefinitions = new("*,Auto"), ColumnSpacing = 4 };
             Controls.NumberDrag.Enable(input, whole);
-            row.Children.Add(input);
             var apply = Button(text.Get("Fluid.Apply"), () => Edit(update(vm.State.Fluid3D!,
                 double.Parse(input.Text ?? "", NumberStyles.Float, CultureInfo.InvariantCulture))));
             apply.Name = "ApplyFluid3D" + id;
             apply.IsEnabled = !vm.Graph.IsReadOnly;
-            Grid.SetColumn(apply, 1);
-            row.Children.Add(apply);
-            NodeInspector.Children.Add(row);
+            NodeInspector.Children.Add(Controls.ParameterRow.For("Fluid3D." + id, input, apply));
         }
     }
 
@@ -216,11 +210,10 @@ public partial class GpuWorkspaceView
                 if (node.Kind is not (Fluid2DForceKind.Noise or Fluid2DForceKind.CurlNoise) && id is not ("X" or "Y" or "Z" or "Strength")) continue;
                 if (node.Kind != Fluid2DForceKind.Acceleration && id == "Z") continue;
                 if (node.Kind is not (Fluid2DForceKind.Acceleration or Fluid2DForceKind.Smoothstep) && id is "X" or "Y") continue;
-                panel.Children.Add(new TextBlock { Text = text.Get("Fluid.Force." + id) });
                 var input = new TextBox { Text = NumberText.Show(value, CultureInfo.InvariantCulture, whole: id is "Seed" or "Octaves"), IsEnabled = !vm.Graph.IsReadOnly };
                 Controls.NumberDrag.Enable(input, whole: id is "Seed" or "Octaves");
                 inputs[id] = input;
-                panel.Children.Add(input);
+                panel.Children.Add(Controls.ParameterRow.For("Fluid.Force." + id, input));
             }
             var apply = Button(text.Get("Fluid.Apply"), () => Replace(node with
             {
@@ -246,7 +239,6 @@ public partial class GpuWorkspaceView
 
             ComboBox Input(string label, Guid? reference)
             {
-                panel.Children.Add(new TextBlock { Text = text.Get("Fluid.Force." + label) });
                 var selector = new ComboBox
                 {
                     ItemsSource = new[] { text.Get("Fluid.Force.DefaultInput") }
@@ -254,7 +246,7 @@ public partial class GpuWorkspaceView
                     SelectedIndex = reference is { } id ? 1 + Array.FindIndex(earlier, item => item.Id == id) : 0,
                     IsEnabled = !vm.Graph.IsReadOnly
                 };
-                panel.Children.Add(selector);
+                panel.Children.Add(Controls.ParameterRow.For("Fluid.Force." + label, selector));
                 return selector;
             }
             Guid? Reference(ComboBox? selector, Guid? fallback) => selector is null ? fallback

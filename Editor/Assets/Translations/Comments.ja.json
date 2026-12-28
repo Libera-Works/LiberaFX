@@ -3,5 +3,7 @@
   "Comments.Text": "プレーンテキスト",
   "Comments.Markdown": "Markdown",
   "Comments.Html": "HTML",
+  "Comments.NoPicture": "画像なし",
+  "Comments.Picture": "{0} KB",
   "Comments.EditSource": "ソースを編集 / 整形したコメントを表示"
 }

@@ -44,10 +44,7 @@ public partial class GpuWorkspaceView : UserControl
         }
         name.LostFocus += (_, _) => Run(Commit);
         name.KeyDown += (_, e) => { if (e.Key == Key.Enter) { Run(Commit); e.Handled = true; } };
-        var panel = new StackPanel { Spacing = 4 };
-        panel.Children.Add(new TextBlock { Text = label });
-        panel.Children.Add(name);
-        return panel;
+        return ParameterRow.Named(label, null, name);
     }
 
     internal void InspectRenderFlow(string flow)
@@ -135,8 +132,7 @@ public partial class GpuWorkspaceView : UserControl
         // #109 Scalability is always Float; a uniform's type and Decompose Transform's output decide theirs (#182), a Select's first wire its own (#359).
         if (n.Op is not (GpuOp.Scalability or GpuOp.ReadUniform or GpuOp.DecomposeTransform or GpuOp.Choose))
         {
-            NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Gpu.ResultType") });
-            NodeInspector.Children.Add(type);
+            NodeInspector.Children.Add(ParameterRow.For("Gpu.ResultType", type));
         }
         var constantPanel = new StackPanel { Spacing = 4 };
         var componentBoxes = new List<TextBox>();
@@ -196,29 +192,12 @@ public partial class GpuWorkspaceView : UserControl
                 box.LostFocus += (_, _) => onCommit();
                 box.KeyDown += (_, e) => { if (e.Key == Key.Enter) { onCommit(); e.Handled = true; } };
                 componentBoxes.Add(NumberDrag.Enable(box));
-                if (labels.Length == 1)
-                {
-                    constantPanel.Children.Add(box);
-                }
-                else
-                {
-                    var row = new Grid { ColumnDefinitions = new ColumnDefinitions("20,*"), ColumnSpacing = 6 };
-                    row.Children.Add(new TextBlock
-                    {
-                        Text = labels[i],
-                        VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
-                        FontWeight = FontWeight.SemiBold
-                    });
-                    Grid.SetColumn(box, 1);
-                    row.Children.Add(box);
-                    constantPanel.Children.Add(row);
-                }
             }
+            constantPanel.Children.Add(componentBoxes.Count == 1 ? componentBoxes[0] : NumberCell.Parts(componentBoxes));
         }
         if (n.Op == GpuOp.Constant)
         {
-            NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Gpu.ConstantComponents") });
-            NodeInspector.Children.Add(constantPanel);
+            NodeInspector.Children.Add(ParameterRow.For("Gpu.ConstantComponents", constantPanel));
         }
         // Scalability (#109): one value per quality tier, Low .. Cinematic.
         var tierBoxes = new List<TextBox>();
@@ -232,11 +211,7 @@ public partial class GpuWorkspaceView : UserControl
                     IsEnabled = !vm.Graph.IsReadOnly
                 };
                 tierBoxes.Add(NumberDrag.Enable(box));
-                var row = new Grid { ColumnDefinitions = new ColumnDefinitions("80,*"), ColumnSpacing = 6 };
-                row.Children.Add(new TextBlock { Text = GpuScalabilityLowering.TierNames[tier], VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center });
-                Grid.SetColumn(box, 1);
-                row.Children.Add(box);
-                NodeInspector.Children.Add(row);
+                NodeInspector.Children.Add(ParameterRow.Named(GpuScalabilityLowering.TierNames[tier], null, box));
             }
         }
         List<double> ReadTierValues() => tierBoxes.Select((box, tier) =>
@@ -253,7 +228,7 @@ public partial class GpuWorkspaceView : UserControl
             ItemsSource = new[] { "0 (X)", "1 (Y)", "2 (Z)", "3 (W)" },
             SelectedIndex = Math.Clamp(n.ComponentIndex ?? 0, 0, 3)
         };
-        if (n.Op == GpuOp.Component) { NodeInspector.Children.Add(new TextBlock { Text = "Component" }); NodeInspector.Children.Add(component); }
+        if (n.Op == GpuOp.Component) { NodeInspector.Children.Add(ParameterRow.Named("Component", null, component)); }
         // #182 Decompose Transform: Position, Rotation (degrees), Rotation (Quaternion XYZW), Scale or Valid.
         var decomposeOutputBox = new ComboBox
         {
@@ -264,8 +239,7 @@ public partial class GpuWorkspaceView : UserControl
         };
         if (n.Op == GpuOp.DecomposeTransform)
         {
-            NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Field.WorldOutput") });
-            NodeInspector.Children.Add(decomposeOutputBox);
+            NodeInspector.Children.Add(ParameterRow.For("Field.WorldOutput", decomposeOutputBox));
         }
         // #359 Select: what a number out of range chooses, as on the node of the other graphs.
         var chooseRangeBox = new ComboBox
@@ -275,8 +249,7 @@ public partial class GpuWorkspaceView : UserControl
         };
         if (n.Op == GpuOp.Choose)
         {
-            NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("ValueLogic.Parameter.OutOfRange") });
-            NodeInspector.Children.Add(chooseRangeBox);
+            NodeInspector.Children.Add(ParameterRow.For("ValueLogic.Parameter.OutOfRange", chooseRangeBox));
         }
         // W6-1: World Field reads a Field of the effect's World Field graph; the output decides the type.
         var worldOutputs = GpuWorldFields.Outputs.OrderBy(pair => pair.Value).Select(pair => pair.Key).ToArray();
@@ -310,8 +283,7 @@ public partial class GpuWorkspaceView : UserControl
         {
             NodeInspector.Children.Add(collideSizeCheck);
             if (n.RadiusFromSize is null) return;
-            NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Collide.SizeFactor") });
-            NodeInspector.Children.Add(collideFactorBox);
+            NodeInspector.Children.Add(ParameterRow.For("Collide.SizeFactor", collideFactorBox));
         }
         // #167 Collide Shape: the shape (plane, sphere, box, inside a sphere or a box) and the output.
         (double Shape, double Inside)[] collideShapes = [(0, 0), (1, 0), (2, 0), (1, 1), (2, 1)];
@@ -359,55 +331,44 @@ public partial class GpuWorkspaceView : UserControl
             Value = (decimal)(n.Value.Count == 1 && pointSetPick == 3 ? n.Value[0] : 1), IsEnabled = !vm.Graph.IsReadOnly };
         if (n.Op is GpuOp.PointSetSample or GpuOp.PointSetCount)
         {
-            NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("PointSet.PointSet") });
-            NodeInspector.Children.Add(pointSetBox);
-            NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get(n.Op == GpuOp.PointSetCount ? "PointSet.Node.Info" : "PointSet.Domain") });
-            NodeInspector.Children.Add(pointSetPickBox);
+            NodeInspector.Children.Add(ParameterRow.For("PointSet.PointSet", pointSetBox));
+            NodeInspector.Children.Add(ParameterRow.For(n.Op == GpuOp.PointSetCount ? "PointSet.Node.Info" : "PointSet.Domain", pointSetPickBox));
         }
         if (n.Op == GpuOp.PointSetSample)
         {
             if (pointSetPick <= 1)
             {
-                NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("PointSet.Stream") });
-                NodeInspector.Children.Add(pointSetStreamBox);
+                NodeInspector.Children.Add(ParameterRow.For("PointSet.Stream", pointSetStreamBox));
             }
             else if (pointSetPick == 3)
             {
-                NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("PointSet.Duration") });
-                NodeInspector.Children.Add(pointSetDurationBox);
+                NodeInspector.Children.Add(ParameterRow.For("PointSet.Duration", pointSetDurationBox));
             }
             NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("PointSet.Help.Sample"), TextWrapping = TextWrapping.Wrap });
         }
         if (n.Op == GpuOp.PointSetRead)
         {
-            NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("PointSet.Attribute") });
-            NodeInspector.Children.Add(pointSetAttributeBox);
+            NodeInspector.Children.Add(ParameterRow.For("PointSet.Attribute", pointSetAttributeBox));
             NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("PointSet.Help.Read"), TextWrapping = TextWrapping.Wrap });
         }
         if (n.Op == GpuOp.SceneCollide)
         {
-            NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Field.SceneDepthField") });
-            NodeInspector.Children.Add(collideFieldBox);
-            NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Field.WorldOutput") });
-            NodeInspector.Children.Add(collideOutputBox);
+            NodeInspector.Children.Add(ParameterRow.For("Field.SceneDepthField", collideFieldBox));
+            NodeInspector.Children.Add(ParameterRow.For("Field.WorldOutput", collideOutputBox));
             AddCollideRadius();
             NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Field.CollideHelp"), TextWrapping = TextWrapping.Wrap });
         }
         if (n.Op == GpuOp.CollideShape)
         {
-            NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Collide.Shape") });
-            NodeInspector.Children.Add(collideShapeBox);
-            NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Field.WorldOutput") });
-            NodeInspector.Children.Add(collideOutputBox);
+            NodeInspector.Children.Add(ParameterRow.For("Collide.Shape", collideShapeBox));
+            NodeInspector.Children.Add(ParameterRow.For("Field.WorldOutput", collideOutputBox));
             AddCollideRadius();
             NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Collide.ShapeHelp"), TextWrapping = TextWrapping.Wrap });
         }
         if (n.Op == GpuOp.WorldField)
         {
-            NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Field.WorldField") });
-            NodeInspector.Children.Add(worldFieldBox);
-            NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Field.WorldOutput") });
-            NodeInspector.Children.Add(worldOutputBox);
+            NodeInspector.Children.Add(ParameterRow.For("Field.WorldField", worldFieldBox));
+            NodeInspector.Children.Add(ParameterRow.For("Field.WorldOutput", worldOutputBox));
         }
 
         if (n.Op == GpuOp.FCurve)
@@ -427,8 +388,7 @@ public partial class GpuWorkspaceView : UserControl
         var eventNameBox = new TextBox { Text = n.Resource ?? "", IsEnabled = !vm.Graph.IsReadOnly };
         if (n.Op == GpuOp.EmitEvent)
         {
-            NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("PointSet.EventName") });
-            NodeInspector.Children.Add(eventNameBox);
+            NodeInspector.Children.Add(ParameterRow.For("PointSet.EventName", eventNameBox));
         }
 
         void CommitInspector() => Run(() =>

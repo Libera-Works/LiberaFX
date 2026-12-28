@@ -101,7 +101,7 @@ internal static class MatrixInterfaceTests
             Require(inspector.GetVisualDescendants().OfType<TextBlock>().Any(block => block.Text == text.Get("Matrix.Parameter.Scale")),
                 "The actual inspector must show localized Transform parameters.");
             Require(inspector.GetVisualDescendants().OfType<TextBlock>().Any(block =>
-                ToolTip.GetTip(block)?.ToString() == text.Get("Matrix.Parameter.Rotation")),
+                ToolTip.GetTip(block)?.ToString()?.StartsWith($"{text.Get("Matrix.Parameter.Rotation")} ({text.Get("Matrix.Parameter.Rotation.Hint")})", StringComparison.Ordinal) == true),
                 "The compact rotation label must expose its complete axis convention as a localized tooltip.");
             var group = workspace.CreateNode(GraphNodeKind.GraphGroup, 40, 540);
             workspace.EnterGraph(group);
@@ -148,7 +148,7 @@ internal static class MatrixInterfaceTests
             Require(pointCatalog.Groups.SelectMany(group => group.Nodes).Any(node => node.KindName == "TransformPoint"),
                 "Transform Point must be found by its English keyword \"Rotate Point\" in Japanese.");
             Require(inspector.GetVisualDescendants().OfType<TextBlock>().Any(block =>
-                ToolTip.GetTip(block)?.ToString() == text.Get("Matrix.Parameter.Rotation")),
+                ToolTip.GetTip(block)?.ToString()?.StartsWith($"{text.Get("Matrix.Parameter.Rotation")} ({text.Get("Matrix.Parameter.Rotation.Hint")})", StringComparison.Ordinal) == true),
                 "Transform must expose the full localized rotation convention.");
             Capture("point-operations-ja.png");
             workspace.DeleteNodes(workspace.Nodes.ToArray());

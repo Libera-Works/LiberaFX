@@ -33,8 +33,7 @@ public sealed partial class ProceduralWorkspaceView
             if (PictureCards.Choices(op.Kind) is not null && parameter.Id == ProceduralResourceSchema.PixelMode(op.Kind)!.Value.Parameter)
             {
                 var kinds = ProceduralResourceSchema.PixelMode(op.Kind)!.Value.Names;
-                stage.Children.Add(new TextBlock { Text = label });
-                stage.Children.Add(NoiseCardTools.KindList(op.Kind, kinds[op.Mode], id => Pixel(slot, x => x with { Mode = Array.IndexOf(kinds, id) })));
+                stage.Children.Add(Controls.ParameterRow.Named(label, null, NoiseCardTools.KindList(op.Kind, kinds[op.Mode], id => Pixel(slot, x => x with { Mode = Array.IndexOf(kinds, id) }))));
             }
             else if (parameter.Id == NoiseCard.StretchParameter)
             {
@@ -52,7 +51,7 @@ public sealed partial class ProceduralWorkspaceView
                         (int)op.Values[index], v => Set(index, v));
                 else
                     Number(stage, label, op.Values[index], v => Set(index, v), ExposeButton(label, ProceduralResourceSchema.IsOuterPin(op, index),
-                        exposed => Pixel(slot, x => x with { Exposed = exposed ? x.Exposed | 1u << index : x.Exposed & ~(1u << index) })));
+                        exposed => Pixel(slot, x => x with { Exposed = exposed ? x.Exposed | 1u << index : x.Exposed & ~(1u << index) })), hint: texts.GetHint(parameter.DisplayNameKey, parameter.Hint));
             }
             if (texts.GetOrDefault(parameter.DisplayNameKey + "Help", "") is { Length: > 0 } help)
                 foreach (var control in stage.Children.Skip(added)) ToolTip.SetTip(control, help);
