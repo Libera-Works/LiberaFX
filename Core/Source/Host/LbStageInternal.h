@@ -170,6 +170,7 @@ struct Stage::Impl final {
     int depth = 0;             // 2 and more: a step by hand inside a handler
     std::size_t stepBegin = 0; // the items of this step; those before it have advanced
     bool stepped = false;      // these have too
+    bool drawing = false;      // the engine reads the items: from the begin of a frame or step until it asks for events
     std::vector<StageItem> items;
     std::vector<stage_detail::Added> added;
     std::vector<EffectFrame> frames;

@@ -174,7 +174,8 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_stage_add(
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_stage_begin_frame(LiberaStageHandle stage, LiberaEffectWorldHandle world,
     double worldDelta, const LiberaStageItem** outItems, uint32_t* outCount);
 /* Steps by hand: only these players, also paused ones, each once; then the same calls as in a frame. Inside a handler too: then
-   next_event has nothing until that handler has returned, and what the step brings comes at the end of the list. */
+   next_event has nothing until that handler has returned, and what the step brings comes at the end of the list. BUSY: also from
+   begin_frame or begin_step until the engine asks for events, as it still reads those items. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_stage_begin_step(LiberaStageHandle stage, LiberaEffectWorldHandle world,
     const LiberaPlayerHandle* players, uint32_t playerCount, double delta, uint32_t flags,
     const LiberaStageItem** outItems, uint32_t* outCount);

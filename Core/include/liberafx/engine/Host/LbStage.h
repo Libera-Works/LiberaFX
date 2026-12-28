@@ -107,6 +107,7 @@ public:
     Result beginFrame(EffectWorld& world, double worldDelta, StageItem*& items, std::size_t& count) noexcept;
     // Steps by hand: only these players, also paused ones. Everything after it is as in a frame. Inside a handler it is a part of
     // the frame that is told: nextEvent has nothing then, and what the step brings comes after the handler, at the end of the list.
+    // Busy: also from beginFrame or beginStep until the engine asks for events, as it still reads those items.
     Result beginStep(EffectWorld& world, Player* const* players, std::size_t playerCount, double delta, std::uint32_t flags,
                      StageItem*& items, std::size_t& count) noexcept;
     // Not Ok: the world took none of them, and no play has changed. NotReady: also when these items have advanced already.

@@ -321,6 +321,35 @@ void brokenFrames()
     LIBERAFX_CHECK(game.stage->endFrame() == Result::Ok);
 }
 
+// Drawing calls the game as well, for example when an object is made for a new scope. What it does must leave the items as they are.
+void whileDrawing()
+{
+    auto game = Game{2};
+    auto* items = static_cast<StageItem*>(nullptr);
+    auto count = std::size_t{};
+    LIBERAFX_CHECK(game.start(0) == Result::Ok && game.start(1) == Result::Ok);
+    auto* step = game.players[0].get();
+    auto* other = static_cast<StageItem*>(nullptr);
+    auto none = std::size_t{};
+    const auto refused = [&] { return game.stage->beginStep(*game.world, &step, 1, 1, 0, other, none) == Result::Busy && !other && !none; };
+    game.add();
+    LIBERAFX_CHECK(game.stage->beginFrame(*game.world, kLbFrame, items, count) == Result::Ok && count == 2 && refused());
+    LIBERAFX_CHECK(game.stage->advance() == Result::Ok && refused());
+    game.players[1].reset();
+    LIBERAFX_CHECK(items[0].player == step && !items[1].player && items[1].user == 'b' && items[1].host);
+    auto stepped = false;
+    game.handler = [&](const StageEvent&, const std::string& name) {
+        if (name != "a1.spawn" || std::exchange(stepped, true)) return;
+        LIBERAFX_CHECK(game.stage->beginStep(*game.world, &step, 1, 1, 0, items, count) == Result::Ok && refused());
+        game.advance();
+        LIBERAFX_CHECK(refused());
+        same(game.tell(), "", "nothing is told inside the handler");
+        LIBERAFX_CHECK(game.stage->endFrame() == Result::Ok);
+    };
+    same(game.tell(), "a1.spawn ?1.gone:owner", "deleted while the frame was drawn");
+    LIBERAFX_CHECK(stepped && game.stage->endFrame() == Result::Ok && step->effectTime() == 1 + kLbFrame);
+}
+
 // A debugger steps the host itself.
 void held()
 {
@@ -510,6 +539,7 @@ int main()
     order();
     handlers();
     brokenFrames();
+    whileDrawing();
     held();
     scopes();
     fullness();

@@ -288,7 +288,9 @@ auto Stage::Impl::give(const Record& record, StageEvent& out) -> bool
 auto Stage::nextEvent(StageEvent& out) noexcept -> bool
 {
     auto& stage = *impl_;
-    if (!stage.takesCalls() || !stage.open || stage.depth > 1) return false;
+    if (!stage.takesCalls() || !stage.open) return false;
+    stage.drawing = false;
+    if (stage.depth > 1) return false;
     stage.inHandler = stage.inEnd = false;
     try
     {

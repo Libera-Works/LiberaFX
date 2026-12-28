@@ -153,6 +153,7 @@ auto Stage::beginFrame(EffectWorld& world, double worldDelta, StageItem*& items,
     stage.sortNewItems();
     items = stage.items.data();
     count = stage.items.size();
+    stage.drawing = true;
     return Result::Ok;
 }
 
@@ -171,6 +172,8 @@ auto Stage::beginStep(EffectWorld& world, Player* const* players, std::size_t pl
         if (!players[i]->host()) return Result::NotReady;
         if (players[i]->held_ || !players[i]->host()->supportsSharedExecution()) return Result::Busy;
     }
+    // Drawing can call the game too (a node or component that is made): a step now would take the items away from the engine.
+    if (stage.open && stage.drawing) return Result::Busy;
     // Inside a handler the frame that is told goes on.
     const auto inside = stage.open && stage.inHandler;
     if (inside)
@@ -200,6 +203,7 @@ auto Stage::beginStep(EffectWorld& world, Player* const* players, std::size_t pl
     stage.sortNewItems();
     items = stage.items.data() + stage.stepBegin;
     count = playerCount;
+    stage.drawing = true;
     return Result::Ok;
 }
 
@@ -287,6 +291,7 @@ auto Stage::endFrame() noexcept -> Result
     auto& stage = *impl_;
     if (!stage.takesCalls()) return Result::Busy;
     if (!stage.open) return Result::NotReady;
+    stage.drawing = false;
     if (stage.depth > 1) --stage.depth;
     else stage.close();
     return Result::Ok;
