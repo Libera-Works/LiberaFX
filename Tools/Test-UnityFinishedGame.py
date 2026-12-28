@@ -23,7 +23,7 @@ GAMES = ('builtin-mono', 'builtin-il2cpp', 'urp-mono', 'urp-il2cpp')
 MISSING = re.compile(r'.*(DllNotFound|EntryPointNotFound|MissingMethod|TypeLoadException|not supported on this GPU|Shader .*(not found|missing)|script.*is missing).*', re.IGNORECASE)
 
 SHADERS = '^Warning: Shader warning in'   # the editor says these when it compiles a shader
-KNOWN = SHADERS + "|no renderer 'Light Renderer' is registered"   # Unity makes no lights for it yet (#150)
+KNOWN = SHADERS
 BUILTIN = 'Decal Renderers need the Universal Render Pipeline'
 
 
