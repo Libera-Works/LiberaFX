@@ -4,7 +4,7 @@ docs/design/particle-layout.md): the C++ header, the shader struct for the .lsl 
 each engine, and the C# constants of the converter and of the Unity package.
 
 Run after editing Layout.json. --check (ctest liberafx_gpu_layout_generated) fails when an output is out of date, and when
-product code has a copy of its own: a record struct, the number 80 as a particle's size, or 68 as the place of Alive, or a shader that reaches into a row instead of
+product code has a copy of its own: a record struct, a row of a drawn instance by its number, the number 80 as a particle's size, or 68 as the place of Alive, or a shader that reaches into a row instead of
 using the generated functions (LiberaParticleGetAge, ...).
 ALLOWED below lists the places that may have such a number, each with the reason; an entry nothing needs is an error too.
 """
@@ -54,6 +54,8 @@ COPIES = [
     # 80 as a size: times, divided by, compared with, a whole argument, or the value of a stride.
     (re.compile(r"stride\w*\s*=\s*80u?\b|\*\s*80u?\b|\b80u?(?:ull)?\s*\*|/\s*80u?\b|[!=]=\s*80u?\b|[(,]\s*80u?\s*[,)]", re.IGNORECASE), "the particle size 80 as a number"),
     (re.compile(r"(?:stride|particle|alive).*\+\s*68u?\b", re.IGNORECASE), "the place of Alive, 68, as a number"),
+    # A shader that walks the rows of an instance: _LiberaSpriteInstances[index * 4u + 3u], LIBERA_LOAD(Custom, i * 4u).
+    (re.compile(r"(?:Instances|Custom|Channels)\w*\s*[\[,]\s*\w+\s*\*\s*4u"), "a row of a drawn instance as a number"),
 ]
 # In a test, 80 is mostly something else (a place in a graph, a frame): only the ways to walk or read a buffer count.
 TEST_COPIES = [

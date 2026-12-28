@@ -1411,6 +1411,7 @@
         "Editor/Assets/Gpu/**",
         "Tools/Write-GpuLayout.py",
         "Core/include/liberafx/engine/Gpu/LbGpuLayout.generated.h",
+        "Core/include/liberafx/engine/Gpu/LbInstanceLayout.generated.h",
         "Core/Shared/Shaders/GpuShared/GpuLayout.generated.lsl",
         "Core/tests/Gpu/GpuLayoutShader.generated.h",
         "Converter/Gpu/GpuLayout.generated.cs",

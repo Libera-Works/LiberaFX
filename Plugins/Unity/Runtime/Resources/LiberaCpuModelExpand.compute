@@ -10,7 +10,8 @@
 // of one submesh, wound the other way for an instance that mirrors (negative determinant), so the material's face
 // culling holds. The Mesh draws as one object at identity, so the vertices are in Unity world.
 
-StructuredBuffer<float4> _Instances;     // 4 per instance: rows 0-2 (affine, translation in w), colour
+#include "../LiberaInstanceLayout.generated.hlsl"
+StructuredBuffer<float4> _Instances;     // the rows of each instance
 StructuredBuffer<float4> _Source;        // 3 per model vertex: position (w 1), normal (w 0), tangent (w sign)
 StructuredBuffer<uint> _SourceIndices;   // the model's index list (every submesh)
 RWByteAddressBuffer _Positions;          // stream 0: float3
@@ -41,9 +42,9 @@ float3x3 Linear(float4 r0, float4 r1, float4 r2)
 
 void WriteVertex(uint i, uint instance, uint vertex, float3 p, float3 n)
 {
-    float4 r0 = _Instances[instance * 4u];
-    float4 r1 = _Instances[instance * 4u + 1u];
-    float4 r2 = _Instances[instance * 4u + 2u];
+    float4 r0 = _Instances[instance * LiberaInstance_ROWS + LiberaInstance_Transform0];
+    float4 r1 = _Instances[instance * LiberaInstance_ROWS + LiberaInstance_Transform1];
+    float4 r2 = _Instances[instance * LiberaInstance_ROWS + LiberaInstance_Transform2];
     float3 world = float3(dot(r0, float4(p, 1.0)), dot(r1, float4(p, 1.0)), dot(r2, float4(p, 1.0)));
     _Positions.Store3(i * 12u, asuint(world));
     if (_FrameMode != 0u)
@@ -70,7 +71,7 @@ void WriteVertex(uint i, uint instance, uint vertex, float3 p, float3 n)
         }
     }
     if (_ExtraStride != 0u && _CustomOffset != 0xFFFFFFFFu)
-        _Extras.Store4(i * _ExtraStride + _CustomOffset, asuint(_Instances[instance * 4u + 3u]));
+        _Extras.Store4(i * _ExtraStride + _CustomOffset, asuint(_Instances[instance * LiberaInstance_ROWS + LiberaInstance_Color]));
 }
 
 [numthreads(64,1,1)]
@@ -105,7 +106,9 @@ void Indices(uint3 id : SV_DispatchThreadID)
     if (i >= _InstanceCount * _TriangleCount) return;
     uint instance = i / _TriangleCount;
     uint face = i - instance * _TriangleCount;
-    float3x3 m = Linear(_Instances[instance * 4u], _Instances[instance * 4u + 1u], _Instances[instance * 4u + 2u]);
+    uint row = instance * LiberaInstance_ROWS;
+    float3x3 m = Linear(_Instances[row + LiberaInstance_Transform0], _Instances[row + LiberaInstance_Transform1],
+        _Instances[row + LiberaInstance_Transform2]);
     bool flip = determinant(m) < 0.0;
     uint base = instance * _VertexCount;
     uint s = _SourceFirst + face * 3u;

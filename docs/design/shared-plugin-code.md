@@ -181,17 +181,17 @@ Unreal read the direction -X of the host there until #574.
 
 | Row | Name | Holds |
 | ---: | --- | --- |
-| 0 to 2 | `transform0` to `transform2` | the affine rows, model to host: a column vector is multiplied from the right, the translation is in w. All zero: draw nothing |
-| 3 | `color` | the colour of the Render Graph (sprite channels 0 to 3) |
+| 0 to 2 | `Transform0` to `Transform2` | the affine rows, model to host: a column vector is multiplied from the right, the translation is in w. All zero: draw nothing |
+| 3 | `Color` | the colour of the Render Graph (sprite channels 0 to 3) |
 
 A sprite has a second buffer with four rows an instance:
 
 | Row | Name | Channels |
 | ---: | --- | --- |
-| 0 | `rectCurrent` | 4 to 7 |
-| 1 | `rectNext` | 8 to 11 |
-| 2 | `flipbook`: blend, frame position, frame count, phase | 12 to 15 |
-| 3 | `particle`: age, normalized age, lifetime, random | 16 to 19 |
+| 0 | `RectCurrent` | 4 to 7 |
+| 1 | `RectNext` | 8 to 11 |
+| 2 | `Flipbook`: blend, frame position, frame count, phase | 12 to 15 |
+| 3 | `Particle`: age, normalized age, lifetime, random | 16 to 19 |
 
 - The check of the generator that finds copies of the particle record looks for these numbers too, so a new hand-written one fails the test.
 - Godot's MultiMesh has the same 64 bytes by its own rule (transform, then custom data). A compile-time check there says so.
