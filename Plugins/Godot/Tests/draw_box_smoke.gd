@@ -123,12 +123,20 @@ func play(name: String, measure: bool, frames := 60) -> void:
 	for index in range(frames):
 		player._advance(1.0 / 60.0)
 		await process_frame
-	# The numbers come a few frames after the picture.
 	for index in range(200):
-		if not measure or not measured(name, false).is_empty():
+		if not measure or arrived(name):
 			break
 		player._advance(1.0 / 60.0)
 		await process_frame
+
+
+# The numbers come a few frames after the picture, more of them on a loaded machine: a first box may be that of a model that still grows.
+func arrived(name: String) -> bool:
+	var box := measured(name, false)
+	if box.is_empty() or name != "grows":
+		return not box.is_empty()
+	var size := vector(box["max"]) - vector(box["min"])
+	return maxf(size.x, maxf(size.y, size.z)) > 1.8
 
 
 func measured(name: String, report := true) -> Dictionary:

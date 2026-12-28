@@ -98,6 +98,20 @@ bool FLiberaGpuDrawBoxTest::RunTest(const FString&)
                     return box.Seen;
         return {};
     };
+    const auto middle = [](const liberafx::host::Box& box)
+    {
+        return FVector(box.min[0] + box.max[0], box.min[1] + box.max[1], box.min[2] + box.max[2]) / 2;
+    };
+    const auto size = [](const liberafx::host::Box& box)
+    {
+        return FVector(box.max[0] - box.min[0], box.max[1] - box.min[1], box.max[2] - box.min[2]);
+    };
+    // The numbers come a few frames after the picture, more of them on a loaded machine: a first box may be that of a model that still grows.
+    const auto arrived = [&](const TCHAR* name)
+    {
+        const auto box = measured(name);
+        return box.IsSet() && (FString(name) != TEXT("grows") || size(box->box).GetMax() > 1.8);
+    };
     const auto play = [&](const TCHAR* name, bool measure)
     {
         auto bytes = TArray<uint8>{};
@@ -112,8 +126,7 @@ bool FLiberaGpuDrawBoxTest::RunTest(const FString&)
         effect->SetPackage(package);
         if (!TestEqual(FString::Printf(TEXT("%s: plays: %s"), name, *effect->LastError), effect->Restart(), ELiberaRuntimeResult::Ok))
             return false;
-        // The numbers come a few frames after the picture.
-        for (auto index = 0; index < 60 || (index < 260 && measure && !measured(name)); ++index)
+        for (auto index = 0; index < 60 || (index < 260 && measure && !arrived(name)); ++index)
         {
             ++GFrameCounter; // a tick function runs once per engine frame
             world->Tick(LEVELTICK_All, 1.0f / 60);
@@ -122,14 +135,6 @@ bool FLiberaGpuDrawBoxTest::RunTest(const FString&)
             FlushRenderingCommands();
         }
         return true;
-    };
-    const auto middle = [](const liberafx::host::Box& box)
-    {
-        return FVector(box.min[0] + box.max[0], box.min[1] + box.max[1], box.min[2] + box.max[2]) / 2;
-    };
-    const auto size = [](const liberafx::host::Box& box)
-    {
-        return FVector(box.max[0] - box.min[0], box.max[1] - box.min[1], box.max[2] - box.min[2]);
     };
 
     if (!play(TEXT("sprite"), false)) return false;
