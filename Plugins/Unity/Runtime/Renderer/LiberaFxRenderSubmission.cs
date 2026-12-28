@@ -289,6 +289,8 @@ namespace LiberaFx.Unity
         private readonly LiberaFxRenderStatisticsCounter statistics;
         private readonly LiberaFxDrawPropertyState propertyState;
         private bool shaderAllowsInstancing;
+        Shader taggedShader; // whose tag shaderAllowsInstancing was read from
+        Material taggedMaterial;
         private bool matrixAllowsInstancing;
         private bool disposed;
         private bool registered;
@@ -357,10 +359,17 @@ namespace LiberaFx.Unity
             material = sourceMaterial;
             submesh = sourceSubmesh;
             layer = sourceLayer;
-            var disableBatching = sourceMaterial
-                ? sourceMaterial.GetTag("DisableBatching", false, "False")
-                : "True";
-            shaderAllowsInstancing = disableBatching != "True" && disableBatching != "LODFading";
+            // A tag is a new string each time that it is read, and a batch of sprites comes here every frame.
+            // A tag that is overridden on the same material later (Material.SetOverrideTag) is not seen.
+            var shader = sourceMaterial ? sourceMaterial.shader : null;
+            if (!shader || !ReferenceEquals(shader, taggedShader) || !ReferenceEquals(sourceMaterial, taggedMaterial))
+            {
+                var disableBatching = shader ? sourceMaterial.GetTag("DisableBatching", false, "False") : "True";
+                // Unity gives the spelling that it has met first, of any shader: also "true".
+                shaderAllowsInstancing = !disableBatching.Equals("True", StringComparison.OrdinalIgnoreCase) &&
+                    !disableBatching.Equals("LODFading", StringComparison.OrdinalIgnoreCase);
+                (taggedShader, taggedMaterial) = (shader, sourceMaterial);
+            }
             if (sourceStatistics != null && !ReferenceEquals(statistics, sourceStatistics))
             {
                 throw new InvalidOperationException("Render statistics owner cannot change after submission creation.");
