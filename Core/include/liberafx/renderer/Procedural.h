@@ -156,13 +156,13 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_model_writ
 /* #192: a model from its LFGP packet (docs/design/geometry-plan.md), for hosts without C++. C++ code uses
    liberafx/engine/Procedural/LbGeometryPlan.h. One thread at a time. */
 typedef struct LiberaGeometryPlanInstance LiberaGeometryPlanInstance;
-LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_geometry_plan_create(
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_geometry_plan_create(
     const uint8_t* packet, uint32_t size, LiberaGeometryPlanInstance** instance);
-LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_geometry_plan_evaluate(
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_geometry_plan_evaluate(
     LiberaGeometryPlanInstance* instance, double time, uint32_t* changed);
-LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_geometry_plan_view(
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_geometry_plan_view(
     const LiberaGeometryPlanInstance* instance, LiberaProceduralModelView* view);
-LIBERA_PROCEDURAL_API void LIBERA_INTEROP_CALL libera_geometry_plan_release(LiberaGeometryPlanInstance* instance);
+LIBERA_INTEROP_API void LIBERA_INTEROP_CALL libera_geometry_plan_release(LiberaGeometryPlanInstance* instance);
 
 /* The pixel program of a Procedural Texture or Material: this header, then rows of four floats: two for each step, then the
    constant rows. liberafx/engine/Procedural/LbPixelProgram.h describes them, with every operation. A PFX1 packet is the
@@ -202,40 +202,40 @@ typedef LiberaResult (LIBERA_INTEROP_CALL *LiberaProceduralPixelSampleTexture)(
     void* context, uint32_t slot, float u, float v, float rgba[4]);
 
 /* Whether the program is right. Its texture slots may go to 31; an engine binds LIBERA_PIXEL_MAX_TEXTURES. usesTime (may be NULL): 1 when its picture changes with the local time. */
-LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_validate(
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_validate(
     const LiberaProceduralPixelProgram* program, const float* rows, uint32_t rowCount, uint32_t* usesTime);
 
 /* For a program that passed validate, whose constant rows may have new values since. */
-LIBERA_PROCEDURAL_API uint32_t LIBERA_INTEROP_CALL libera_procedural_pixel_uses_time(
+LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_procedural_pixel_uses_time(
     const LiberaProceduralPixelProgram* program, const float* rows, uint32_t rowCount);
 /* 1 when a wire may write the constant row: 0 for the rows that give a table its form (counts, sources, curve levels). */
-LIBERA_PROCEDURAL_API uint32_t LIBERA_INTEROP_CALL libera_procedural_pixel_row_can_change(
+LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_procedural_pixel_row_can_change(
     const LiberaProceduralPixelProgram* program, const float* rows, uint32_t rowCount, uint32_t constantRow);
 
 /* #341: the particle values a pixel program reads besides the colour, counted as a GPU ribbon's value rows
    (Core/Shared/Shaders/GpuShared/RibbonMaterialValues.lsl): 0 none, 1 standard, 2 Custom as well. */
-LIBERA_PROCEDURAL_API uint32_t LIBERA_INTEROP_CALL libera_procedural_pixel_particle_rows(
+LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_procedural_pixel_particle_rows(
     const LiberaProceduralPixelProgram* program, const float* rows, uint32_t rowCount);
 
 /* 1 when a step of the program is this operation (LbPixelProgram.h), of this variant or, with 0xffffffff, of any. */
-LIBERA_PROCEDURAL_API uint32_t LIBERA_INTEROP_CALL libera_procedural_pixel_has_operation(
+LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_procedural_pixel_has_operation(
     const LiberaProceduralPixelProgram* program, const float* rows, uint32_t rowCount, uint32_t operation, uint32_t variant);
 
 /* A texture's bake: how many lines an engine draws in one dispatch, a multiple of 8. Less than the resolution when the whole
    texture could hold the GPU so long that the system resets the graphics driver. 0 for a broken program. */
-LIBERA_PROCEDURAL_API uint32_t LIBERA_INTEROP_CALL libera_procedural_pixel_bake_lines(
+LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_procedural_pixel_bake_lines(
     const LiberaProceduralPixelProgram* program, const float* rows, uint32_t rowCount);
 
-LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_sample(
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_sample(
     const LiberaProceduralPixelProgram* program, const float* rows, uint32_t rowCount,
     float u, float v, double time, LiberaProceduralPixelSampleTexture sampleTexture,
     void* context, float rgba[4]);
 
-LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_sample_particle(
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_sample_particle(
     const LiberaProceduralPixelProgram* program, const float* rows, uint32_t rowCount,
     float u, float v, double time, LiberaProceduralPixelSampleTexture sampleTexture,
     void* context, const LiberaParticleMaterialValues* particle, float rgba[4]);
-LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_sample_particle_custom(
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_sample_particle_custom(
     const LiberaProceduralPixelProgram* program, const float* rows, uint32_t rowCount,
     float u, float v, double time, LiberaProceduralPixelSampleTexture sampleTexture,
     void* context, const LiberaParticleMaterialValues* particle, const float* extraCustom, uint32_t extraCount, float rgba[4]);
@@ -243,11 +243,11 @@ LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_s
 /* Lines of a texture's picture, for a host without compute shaders: the texel centres that the engines' bake draws, first
    line first. rgba has 4 * resolution * lineCount floats. One validation for all of them; threads may draw other lines of
    the same program. A program that samples a texture is LIBERA_INVALID_ARGUMENT without a sampler. */
-LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_draw_lines(
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_draw_lines(
     const LiberaProceduralPixelProgram* program, const float* rows, uint32_t rowCount, double time,
     uint32_t firstLine, uint32_t lineCount, LiberaProceduralPixelSampleTexture sampleTexture, void* context, float* rgba);
 /* The same for a picture of width x height pixels (an editor's small picture, a tile of a sheet), and for a particle or null. */
-LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_draw_sized_lines(
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_draw_sized_lines(
     const LiberaProceduralPixelProgram* program, const float* rows, uint32_t rowCount, double time, uint32_t width, uint32_t height,
     uint32_t firstLine, uint32_t lineCount, LiberaProceduralPixelSampleTexture sampleTexture, void* context,
     const LiberaParticleMaterialValues* particle, float* rgba);

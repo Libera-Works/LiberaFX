@@ -8,6 +8,10 @@
 // The build flags (/fp:precise, -ffp-contract=off -fno-fast-math, Unreal FPSemantics Precise) are the second line.
 // GCC ignores the standard pragma, so GCC builds rely on -ffp-contract=off from Core/CMakeLists.txt.
 
+#if defined(_M_FP_FAST)
+#error "LIBERA FX Core must not be built with /fp:fast: results would differ between platforms (#144). Set /fp:precise."
+#endif
+
 #include <cfloat>
 #include <limits>
 

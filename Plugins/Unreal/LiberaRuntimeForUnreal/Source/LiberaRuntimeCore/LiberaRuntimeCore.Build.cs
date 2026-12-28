@@ -22,8 +22,7 @@ public class LiberaRuntimeCore : ModuleRules
         CppStandard = CppStandardVersion.Cpp20;
         PrivateDependencyModuleNames.Add("Core");
         PublicDefinitions.Add("LIBERA_RUNTIME_CORE_API=LIBERARUNTIMECORE_API");
-        PublicDefinitions.Add("LIBERA_RIBBON_API=LIBERARUNTIMECORE_API");
-        PublicDefinitions.Add("LIBERA_PROCEDURAL_API=LIBERARUNTIMECORE_API");
+        PublicDefinitions.Add("LIBERA_INTEROP_API=LIBERARUNTIMECORE_API");
 
         var coreRoot = FindCore(ModuleDirectory);
         if (!File.Exists(Path.Combine(coreRoot, "Source", "Vm", "LbVfxProgram.cpp")) ||

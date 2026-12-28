@@ -1,5 +1,4 @@
 // #151 fix 2b through the C ABI (liberafx/Renderer.h).
-#if defined(LIBERA_INTEROP_BUILD)
 #include "LbInteropDrawDescriptionInternal.h"
 #include "LbInteropInternal.h"
 #include "liberafx/engine/Renderer/LbCpuSpriteGpu.h"
@@ -130,4 +129,3 @@ LiberaResult LIBERA_INTEROP_CALL libera_cpu_sprite_gpu_size_reach(uint32_t sizeS
     *outReach = cpuSpriteGpuSizeReach(program, particles(values), static_cast<std::size_t>(count), sizeScale, lengthScale);
     return LIBERA_OK;
 }
-#endif

@@ -45,18 +45,18 @@ typedef struct LiberaVertexAnimationInfo {
 
 /* One thread at a time. create makes it from a movement, read from a file (LFBK); what it is given is not kept. */
 typedef struct LiberaVertexAnimation LiberaVertexAnimation;
-LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_vertex_animation_create(
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_vertex_animation_create(
     const LiberaVertexAnimationSource* source, LiberaVertexAnimation** animation);
-LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_vertex_animation_read(
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_vertex_animation_read(
     const uint8_t* bytes, uint64_t size, LiberaVertexAnimation** animation);
-LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_vertex_animation_info(
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_vertex_animation_info(
     const LiberaVertexAnimation* animation, LiberaVertexAnimationInfo* info);
 /* The file. The bytes belong to the animation and stay until its release. */
-LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_vertex_animation_bytes(
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_vertex_animation_bytes(
     LiberaVertexAnimation* animation, const uint8_t** bytes, uint64_t* size);
 /* The mesh at a frame (0 to frameCount - 1, parts of a frame too), as the engines' shaders draw it. The arrays belong to the
    animation and stay until the next pose or its release. The pivot is zero. */
-LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_vertex_animation_pose(
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_vertex_animation_pose(
     LiberaVertexAnimation* animation, float frame, LiberaProceduralModelView* view);
 /* What an engine draws with: the resting mesh, and the movement as texels of four 16 bit fractions (0 to 65535), row after row.
    The mesh is in effect axes and metres, and its second UV says where a vertex is: the texel's column, and its row inside a
@@ -68,9 +68,9 @@ typedef struct LiberaVertexAnimationTexture {
     uint32_t width, height, rowsPerFrame, reserved;
     float boxMin[3], boxSize[3]; /* around every vertex in every frame */
 } LiberaVertexAnimationTexture;
-LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_vertex_animation_texture(
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_vertex_animation_texture(
     LiberaVertexAnimation* animation, const LiberaCoordinateBasis* basis, LiberaVertexAnimationTexture* texture, LiberaProceduralModelView* mesh);
-LIBERA_PROCEDURAL_API void LIBERA_INTEROP_CALL libera_vertex_animation_release(LiberaVertexAnimation* animation);
+LIBERA_INTEROP_API void LIBERA_INTEROP_CALL libera_vertex_animation_release(LiberaVertexAnimation* animation);
 
 #pragma pack(pop)
 

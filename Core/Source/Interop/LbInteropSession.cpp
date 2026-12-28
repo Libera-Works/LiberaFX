@@ -1,5 +1,4 @@
 // Package-only validation for a C ABI host's transactional LFXP restart (Unity uses it).
-#if defined(LIBERA_INTEROP_BUILD)
 #include "liberafx/LiberaFX.h"
 #include "../Live/LbLivePackage.h"
 #include <cstddef>
@@ -13,4 +12,3 @@ LiberaResult LIBERA_INTEROP_CALL libera_session_validate_live_restart(
     return static_cast<LiberaResult>(liberafx::host::validateLiveRestart(
         bytes, static_cast<std::size_t>(byteCount)));
 }
-#endif

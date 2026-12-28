@@ -299,7 +299,7 @@ auto stepWork(const Program& program, const Step& step) -> std::uint64_t
 constexpr auto kLbBakeWork = std::uint64_t{1} << 27;
 } // namespace liberafx::procedural_pixel_detail
 
-extern "C" LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_validate(
+extern "C" LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_validate(
     const LiberaProceduralPixelProgram* program, const float* rows, uint32_t rowCount, uint32_t* usesTime)
 {
     using namespace liberafx::procedural_pixel_detail;
@@ -309,7 +309,7 @@ extern "C" LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedu
     return result;
 }
 
-extern "C" LIBERA_PROCEDURAL_API uint32_t LIBERA_INTEROP_CALL libera_procedural_pixel_uses_time(
+extern "C" LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_procedural_pixel_uses_time(
     const LiberaProceduralPixelProgram* program, const float* rows, uint32_t rowCount)
 {
     using namespace liberafx::procedural_pixel_detail;
@@ -327,7 +327,7 @@ extern "C" LIBERA_PROCEDURAL_API uint32_t LIBERA_INTEROP_CALL libera_procedural_
     }) ? 1u : 0u;
 }
 
-extern "C" LIBERA_PROCEDURAL_API uint32_t LIBERA_INTEROP_CALL libera_procedural_pixel_row_can_change(
+extern "C" LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_procedural_pixel_row_can_change(
     const LiberaProceduralPixelProgram* program, const float* rows, uint32_t rowCount, uint32_t constantRow)
 {
     using namespace liberafx::procedural_pixel_detail;
@@ -343,7 +343,7 @@ extern "C" LIBERA_PROCEDURAL_API uint32_t LIBERA_INTEROP_CALL libera_procedural_
     }) ? 0u : 1u;
 }
 
-extern "C" LIBERA_PROCEDURAL_API uint32_t LIBERA_INTEROP_CALL libera_procedural_pixel_particle_rows(
+extern "C" LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_procedural_pixel_particle_rows(
     const LiberaProceduralPixelProgram* program, const float* rows, uint32_t rowCount)
 {
     using namespace liberafx::procedural_pixel_detail;
@@ -367,7 +367,7 @@ extern "C" LIBERA_PROCEDURAL_API uint32_t LIBERA_INTEROP_CALL libera_procedural_
     return needed;
 }
 
-extern "C" LIBERA_PROCEDURAL_API uint32_t LIBERA_INTEROP_CALL libera_procedural_pixel_has_operation(
+extern "C" LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_procedural_pixel_has_operation(
     const LiberaProceduralPixelProgram* program, const float* rows, uint32_t rowCount, uint32_t operation, uint32_t variant)
 {
     using namespace liberafx::procedural_pixel_detail;
@@ -377,7 +377,7 @@ extern "C" LIBERA_PROCEDURAL_API uint32_t LIBERA_INTEROP_CALL libera_procedural_
     }) ? 1u : 0u;
 }
 
-extern "C" LIBERA_PROCEDURAL_API uint32_t LIBERA_INTEROP_CALL libera_procedural_pixel_bake_lines(
+extern "C" LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_procedural_pixel_bake_lines(
     const LiberaProceduralPixelProgram* program, const float* rows, uint32_t rowCount)
 {
     using namespace liberafx::procedural_pixel_detail;
@@ -392,21 +392,21 @@ extern "C" LIBERA_PROCEDURAL_API uint32_t LIBERA_INTEROP_CALL libera_procedural_
     return static_cast<std::uint32_t>(std::clamp<std::uint64_t>(lines, 8, (program->resolution + 7) / 8 * 8));
 }
 
-extern "C" LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_sample(
+extern "C" LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_sample(
     const LiberaProceduralPixelProgram* program, const float* rows, uint32_t rowCount, float u, float v, double time,
     LiberaProceduralPixelSampleTexture sampler, void* context, float rgba[4])
 {
     return libera_procedural_pixel_sample_particle(program, rows, rowCount, u, v, time, sampler, context, nullptr, rgba);
 }
 
-extern "C" LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_sample_particle(
+extern "C" LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_sample_particle(
     const LiberaProceduralPixelProgram* program, const float* rows, uint32_t rowCount, float u, float v, double time,
     LiberaProceduralPixelSampleTexture sampler, void* context, const LiberaParticleMaterialValues* particle, float rgba[4])
 {
     return libera_procedural_pixel_sample_particle_custom(program, rows, rowCount, u, v, time, sampler, context, particle, nullptr, 0, rgba);
 }
 
-extern "C" LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_sample_particle_custom(
+extern "C" LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_sample_particle_custom(
     const LiberaProceduralPixelProgram* program, const float* rows, uint32_t rowCount, float u, float v, double time,
     LiberaProceduralPixelSampleTexture sampler, void* user, const LiberaParticleMaterialValues* particle, const float* extraCustom,
     uint32_t extraCount, float rgba[4])
@@ -419,7 +419,7 @@ extern "C" LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedu
         extraCustom, extraCount, rgba);
 }
 
-extern "C" LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_draw_lines(
+extern "C" LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_draw_lines(
     const LiberaProceduralPixelProgram* program, const float* rows, uint32_t rowCount, double time, uint32_t firstLine,
     uint32_t lineCount, LiberaProceduralPixelSampleTexture sampler, void* user, float* rgba)
 {
@@ -427,7 +427,7 @@ extern "C" LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedu
         program ? program->resolution : 0, firstLine, lineCount, sampler, user, nullptr, rgba);
 }
 
-extern "C" LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_draw_sized_lines(
+extern "C" LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_draw_sized_lines(
     const LiberaProceduralPixelProgram* program, const float* rows, uint32_t rowCount, double time, uint32_t width, uint32_t height, uint32_t firstLine,
     uint32_t lineCount, LiberaProceduralPixelSampleTexture sampler, void* user, const LiberaParticleMaterialValues* particle, float* rgba)
 {

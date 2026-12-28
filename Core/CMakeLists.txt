@@ -169,7 +169,6 @@ target_sources(liberafx_runtime PRIVATE Source/Live/LbPreviewConnectionInvitatio
 target_sources(liberafx_runtime PRIVATE Source/Renderer/LbDrawVisibility.cpp)
 target_sources(liberafx_runtime PRIVATE Source/Renderer/LbViewBoxes.cpp) # #571
 target_sources(liberafx_runtime PRIVATE Source/Renderer/LbRenderViews.cpp)
-target_compile_definitions(liberafx_runtime PUBLIC LIBERA_RIBBON_STATIC=1)
 include("${CMAKE_CURRENT_SOURCE_DIR}/Source/Particles/CpuParticles.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/Source/Renderer/RenderGraph.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/Source/Procedural/ProceduralModel.cmake")
@@ -214,7 +213,7 @@ if(LIBERAFX_BUILD_INTEROP)
     # The runtime's own settings (generator expressions, so later additions such as LIBERAFX_MATH_FORCE_SCALAR count).
     target_include_directories(liberafx_exported_c PRIVATE $<TARGET_PROPERTY:liberafx_runtime,INCLUDE_DIRECTORIES>)
     target_compile_definitions(liberafx_exported_c PRIVATE $<TARGET_PROPERTY:liberafx_runtime,COMPILE_DEFINITIONS>
-        LIBERA_INTEROP_BUILD=1 LIBERA_RIBBON_API=LIBERA_INTEROP_API LIBERA_PROCEDURAL_API=LIBERA_INTEROP_API)
+        LIBERA_INTEROP_BUILD=1)
     target_compile_options(liberafx_exported_c PRIVATE $<TARGET_PROPERTY:liberafx_runtime,COMPILE_OPTIONS>)
     target_compile_features(liberafx_exported_c PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})
     target_link_libraries(liberafx_exported_c PRIVATE Threads::Threads)
@@ -225,60 +224,94 @@ else()
     target_sources(liberafx_runtime PRIVATE ${LIBERAFX_EXPORTED_C_SOURCES})
 endif()
 set(LIBERAFX_PROJECT_NODE_SOURCES "" CACHE STRING "Project C++ sources (absolute paths) for native adapters")
-if(LIBERAFX_BUILD_INTEROP)
-    add_library(liberafx_native SHARED
-        Source/Interop/LbInterop.cpp
-        Source/Interop/LbInteropInstance.cpp
-        Source/Interop/LbInteropEffectLifecycle.cpp
-        Source/Interop/LbInteropGameIo.cpp
-        Source/Interop/LbInteropSprite.cpp
-        Source/Interop/LbInteropGeneratorPool.cpp
-        Source/Interop/LbInteropSpawnableHost.cpp
-        Source/Interop/LbInteropSpawnableHostPool.cpp
-        Source/Interop/LbInteropEffectWorld.cpp
-        Source/Interop/LbInteropThreads.cpp
-        Source/Interop/LbInteropCoordinates.cpp
-        Source/Interop/LbInteropSession.cpp)
-    target_compile_options(liberafx_native PRIVATE ${LIBERAFX_HIDDEN_NAME_ERRORS})
-    target_sources(liberafx_native PRIVATE Source/Particles/LbInteropCpuParticles.cpp Source/Interop/LbInteropPointSetCurve.cpp)
-    target_sources(liberafx_native PRIVATE Source/Interop/LbInteropMetaball.cpp)
-    target_sources(liberafx_native PRIVATE Source/Interop/LbInteropRuntimeProfile.cpp)
-    target_sources(liberafx_native PRIVATE Source/Interop/LbInteropBudget.cpp)
-    target_sources(liberafx_native PRIVATE Source/Interop/LbInteropGameTags.cpp)
-    target_sources(liberafx_native PRIVATE Source/Interop/LbInteropGlobalGameIo.cpp Source/Interop/LbInteropStateSignals.cpp
-        Source/Interop/LbInteropPlayer.cpp)
-    target_sources(liberafx_native PRIVATE Source/Interop/LbInteropDrawVisibility.cpp)
-    target_sources(liberafx_native PRIVATE Source/Interop/LbInteropLodViews.cpp)
-    target_sources(liberafx_native PRIVATE Source/Interop/LbInteropDrawBatches.cpp)
-    target_sources(liberafx_native PRIVATE Source/Interop/LbInteropStatistics.cpp)
-    target_sources(liberafx_native PRIVATE Source/Interop/LbInteropPostProcess.cpp Source/Interop/LbInteropRenderTargetSlots.cpp)
-    target_sources(liberafx_native PRIVATE Source/Interop/LbInteropParticleFields.cpp)
-    target_sources(liberafx_native PRIVATE Source/Interop/LbInteropGpuPointSets.cpp Source/Interop/LbInteropGpuPool.cpp Source/Interop/LbInteropGpuWork.cpp)
-    target_sources(liberafx_native PRIVATE Source/Renderer/LbInteropRenderGraph.cpp)
-    target_sources(liberafx_native PRIVATE Source/Interop/LbInteropMath.cpp)
-    include("${CMAKE_CURRENT_SOURCE_DIR}/Source/Gpu/GpuReference.cmake")
-    target_sources(liberafx_native PRIVATE Source/Interop/LbInteropPackage.cpp Source/Interop/LbInteropDrawDescription.cpp Source/Interop/LbInteropGpuPayload.cpp Source/Interop/LbInteropFrameInputs.cpp Source/Interop/LbInteropLiveGame.cpp
-        Source/Interop/LbInteropAssetOverrides.cpp Source/Interop/LbInteropCustomNodes.cpp Source/Interop/LbInteropPlayback.cpp
-        Source/Interop/LbInteropAdapters.cpp Source/Interop/LbInteropRenderers.cpp Source/Interop/LbInteropLights.cpp Source/Interop/LbInteropDecal.cpp Source/Interop/LbInteropPreview.cpp
-        Source/Interop/LbInteropParticleSprite.cpp Source/Interop/LbInteropRenderViews.cpp Source/Interop/LbInteropCpuSpriteGpu.cpp
-        Source/Interop/LbInteropFluid.cpp Source/Interop/LbInteropGpuLayout.cpp
-        Source/Interop/LbInteropHooks.cpp)
-    # The exported ribbon and procedural entry points (see LIBERAFX_EXPORTED_C_SOURCES): the same objects as the static library's.
-    target_sources(liberafx_native PRIVATE $<TARGET_OBJECTS:liberafx_exported_c>)
-    target_compile_definitions(liberafx_native PRIVATE LIBERA_PROCEDURAL_API=LIBERA_INTEROP_API)
-    target_compile_definitions(liberafx_native PRIVATE LIBERA_RIBBON_API=LIBERA_INTEROP_API)
-    target_link_libraries(liberafx_native PRIVATE liberafx_runtime Threads::Threads)
-    target_include_directories(liberafx_native PUBLIC include)
-    target_compile_features(liberafx_native PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})
-    target_compile_definitions(liberafx_native PRIVATE LIBERA_INTEROP_BUILD=1)
+# The C interface (include/liberafx/*.h) beside what LIBERAFX_EXPORTED_C_SOURCES has. GpuReference.cmake adds one more file.
+set(LIBERAFX_C_SOURCES
+    Source/Interop/LbInterop.cpp
+    Source/Interop/LbInteropAdapters.cpp
+    Source/Interop/LbInteropAssetOverrides.cpp
+    Source/Interop/LbInteropBudget.cpp
+    Source/Interop/LbInteropCoordinates.cpp
+    Source/Interop/LbInteropCpuSpriteGpu.cpp
+    Source/Interop/LbInteropCustomNodes.cpp
+    Source/Interop/LbInteropDecal.cpp
+    Source/Interop/LbInteropDrawBatches.cpp
+    Source/Interop/LbInteropDrawDescription.cpp
+    Source/Interop/LbInteropDrawVisibility.cpp
+    Source/Interop/LbInteropEffectLifecycle.cpp
+    Source/Interop/LbInteropEffectWorld.cpp
+    Source/Interop/LbInteropFluid.cpp
+    Source/Interop/LbInteropFrameInputs.cpp
+    Source/Interop/LbInteropGameIo.cpp
+    Source/Interop/LbInteropGameTags.cpp
+    Source/Interop/LbInteropGeneratorPool.cpp
+    Source/Interop/LbInteropGlobalGameIo.cpp
+    Source/Interop/LbInteropGpuLayout.cpp
+    Source/Interop/LbInteropGpuPayload.cpp
+    Source/Interop/LbInteropGpuPointSets.cpp
+    Source/Interop/LbInteropGpuPool.cpp
+    Source/Interop/LbInteropGpuWork.cpp
+    Source/Interop/LbInteropHooks.cpp
+    Source/Interop/LbInteropInstance.cpp
+    Source/Interop/LbInteropLights.cpp
+    Source/Interop/LbInteropLiveGame.cpp
+    Source/Interop/LbInteropLodViews.cpp
+    Source/Interop/LbInteropMath.cpp
+    Source/Interop/LbInteropMetaball.cpp
+    Source/Interop/LbInteropPackage.cpp
+    Source/Interop/LbInteropParticleFields.cpp
+    Source/Interop/LbInteropParticleSprite.cpp
+    Source/Interop/LbInteropPlayback.cpp
+    Source/Interop/LbInteropPlayer.cpp
+    Source/Interop/LbInteropPointSetCurve.cpp
+    Source/Interop/LbInteropPostProcess.cpp
+    Source/Interop/LbInteropPreview.cpp
+    Source/Interop/LbInteropRenderTargetSlots.cpp
+    Source/Interop/LbInteropRenderViews.cpp
+    Source/Interop/LbInteropRenderers.cpp
+    Source/Interop/LbInteropRuntimeProfile.cpp
+    Source/Interop/LbInteropSession.cpp
+    Source/Interop/LbInteropSpawnableHost.cpp
+    Source/Interop/LbInteropSpawnableHostPool.cpp
+    Source/Interop/LbInteropSprite.cpp
+    Source/Interop/LbInteropStateSignals.cpp
+    Source/Interop/LbInteropStatistics.cpp
+    Source/Interop/LbInteropThreads.cpp
+    Source/Particles/LbInteropCpuParticles.cpp
+    Source/Renderer/LbInteropRenderGraph.cpp)
+# What both libraries with the C interface have in common.
+function(liberafx_c_interface target)
+    target_sources(${target} PRIVATE ${LIBERAFX_C_SOURCES} ${LIBERAFX_PROJECT_NODE_SOURCES})
+    target_include_directories(${target} PUBLIC include)
+    target_compile_options(${target} PRIVATE ${LIBERAFX_HIDDEN_NAME_ERRORS})
+    target_compile_features(${target} PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})
     if(LIBERAFX_PROJECT_NODE_SOURCES)
-        target_sources(liberafx_native PRIVATE ${LIBERAFX_PROJECT_NODE_SOURCES})
-        target_compile_definitions(liberafx_native PRIVATE LIBERAFX_HAS_PROJECT_NODES=1)
+        target_compile_definitions(${target} PRIVATE LIBERAFX_HAS_PROJECT_NODES=1)
     endif()
+    set_target_properties(${target} PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
+endfunction()
 
-    set_target_properties(liberafx_runtime liberafx_native PROPERTIES
-        CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
+# All of Core with the C interface in one static library, for an engine that links Core into itself. Nobody sets a definition.
+# It holds the objects of liberafx_runtime too, so this one file is all to link. Built only for who links it or names it.
+add_library(liberafx_static STATIC EXCLUDE_FROM_ALL $<TARGET_OBJECTS:liberafx_runtime>)
+liberafx_c_interface(liberafx_static)
+if(LIBERAFX_BUILD_INTEROP)
+    target_sources(liberafx_static PRIVATE ${LIBERAFX_EXPORTED_C_SOURCES}) # the objects beside the DLL are exported ones
 endif()
+# The settings of liberafx_runtime (a generator expression, so later additions count).
+target_compile_definitions(liberafx_static PUBLIC $<TARGET_PROPERTY:liberafx_runtime,INTERFACE_COMPILE_DEFINITIONS>)
+target_link_libraries(liberafx_static PUBLIC Threads::Threads)
+set(LIBERAFX_GPU_REFERENCE_TARGETS liberafx_static)
+
+if(LIBERAFX_BUILD_INTEROP)
+    # The exported ribbon and procedural entry points (see LIBERAFX_EXPORTED_C_SOURCES): the same objects as in liberafx_runtime.
+    add_library(liberafx_native SHARED $<TARGET_OBJECTS:liberafx_exported_c>)
+    liberafx_c_interface(liberafx_native)
+    target_compile_definitions(liberafx_native PRIVATE LIBERA_INTEROP_BUILD=1)
+    target_link_libraries(liberafx_native PRIVATE liberafx_runtime Threads::Threads)
+    set_target_properties(liberafx_runtime PROPERTIES CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
+    list(APPEND LIBERAFX_GPU_REFERENCE_TARGETS liberafx_native)
+endif()
+include("${CMAKE_CURRENT_SOURCE_DIR}/Source/Gpu/GpuReference.cmake")
 
 option(LIBERAFX_BUILD_TESTS "Build runtime tests" OFF)
 option(LIBERAFX_BUILD_BENCHMARKS "Build runtime backend microbenchmarks" OFF)

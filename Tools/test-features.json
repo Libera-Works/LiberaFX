@@ -1033,6 +1033,7 @@
       "tests": {
         "ctest": [
           "liberafx_public_entries_c",
+          "liberafx_public_entries_dll_c",
           "liberafx_spawnable_host_pool_tests",
           "liberafx_effect_plan_tests",
           "liberafx_spawnable_host_pool_fixture_tests",

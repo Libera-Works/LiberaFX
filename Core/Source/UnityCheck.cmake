@@ -42,7 +42,7 @@ if(LIBERAFX_UNITY_CHECK)
         target_include_directories(${_lfxTarget} PRIVATE
             "${CMAKE_CURRENT_SOURCE_DIR}/include" "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/Source")
         target_compile_definitions(${_lfxTarget} PRIVATE
-            LIBERA_RUNTIME_CORE_API= LIBERA_RIBBON_API= LIBERA_PROCEDURAL_API=)
+            LIBERA_RUNTIME_CORE_API= LIBERA_INTEROP_API=)
         target_compile_features(${_lfxTarget} PRIVATE cxx_std_20)
         # All of Core in one object file has more sections than MSVC's normal format holds; Unreal passes this too.
         target_compile_options(${_lfxTarget} PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/bigobj>)

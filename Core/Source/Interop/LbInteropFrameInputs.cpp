@@ -1,5 +1,4 @@
 // #139 per-frame rules through the C ABI (liberafx/GameIo.h).
-#if defined(LIBERA_INTEROP_BUILD)
 #include "liberafx/LiberaFX.h"
 #include "liberafx/engine/Renderer/LbDrawPlacement.h"
 #include "liberafx/engine/Renderer/LbDrawnBox.h"
@@ -268,4 +267,3 @@ LiberaResult LIBERA_INTEROP_CALL libera_drawn_box_add(LiberaDrawnBoxSeen* seen, 
     std::copy(all.nearCamera.max.begin(), all.nearCamera.max.end(), seen->nearMax);
     return LIBERA_OK;
 }
-#endif

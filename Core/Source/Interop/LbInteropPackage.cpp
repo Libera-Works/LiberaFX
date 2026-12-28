@@ -1,5 +1,4 @@
 // Package metadata through the C ABI (#139; Package.h).
-#if defined(LIBERA_INTEROP_BUILD)
 #include "liberafx/LiberaFX.h"
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include "../Package/LbPackageLibraries.h"
@@ -231,4 +230,3 @@ LiberaResult LIBERA_INTEROP_CALL libera_library_unregister(const uint8_t* key)
     std::memcpy(value.data(), key, value.size());
     return liberafx::package_libraries::unregisterKey(value) ? LIBERA_OK : LIBERA_INVALID_ARGUMENT;
 }
-#endif

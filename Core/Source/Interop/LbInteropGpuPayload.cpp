@@ -1,5 +1,4 @@
 // #139 GPU payloads through the C ABI (liberafx/Gpu.h).
-#if defined(LIBERA_INTEROP_BUILD)
 #include "LbInteropInternal.h"
 #include "LbInteropMaterialParameters.h"
 #include "liberafx/LiberaFX.h"
@@ -977,8 +976,6 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_draw_levels_entry(
     *outEntry = draw->target.levels;
     return LIBERA_OK;
 }
-
-#endif
 
 LiberaResult LIBERA_INTEROP_CALL libera_gpu_set_project_operators(const uint8_t* json, uint64_t byteCount, char* message,
     uint64_t messageCapacity)

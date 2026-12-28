@@ -12,27 +12,24 @@
 #define LIBERA_INTEROP_ALIGN(bytes) __attribute__((aligned(bytes)))
 #endif
 
+/* One macro stands before every function of the C interface. Who uses Core, or builds it as static code, sets nothing: then it
+   is empty, and the same header links with the static library and with the DLL.
+   LIBERA_INTEROP_BUILD is for the build of the DLL alone, and exports the functions. A shared module of your own that
+   contains Core defines LIBERA_INTEROP_API as its export macro instead. */
+#if defined(LIBERA_INTEROP_BUILD) && defined(LIBERA_INTEROP_API)
+#error "LIBERA FX: set LIBERA_INTEROP_BUILD (Core is built as liberafx_native) or LIBERA_INTEROP_API (your own module exports Core), not both. A static build sets neither."
+#endif
 #if defined(_WIN32)
 #define LIBERA_INTEROP_CALL __cdecl
-#if defined(LIBERA_INTEROP_BUILD)
-#define LIBERA_INTEROP_API __declspec(dllexport)
-#else
-#define LIBERA_INTEROP_API __declspec(dllimport)
-#endif
 #else
 #define LIBERA_INTEROP_CALL
+#endif
+#if defined(LIBERA_INTEROP_BUILD) && defined(_WIN32)
+#define LIBERA_INTEROP_API __declspec(dllexport)
+#elif defined(LIBERA_INTEROP_BUILD)
 #define LIBERA_INTEROP_API __attribute__((visibility("default")))
-#endif
-
-#if !defined(LIBERA_PROCEDURAL_API) && defined(LIBERA_PROCEDURAL_STATIC)
-#define LIBERA_PROCEDURAL_API
-#elif !defined(LIBERA_PROCEDURAL_API)
-#define LIBERA_PROCEDURAL_API LIBERA_INTEROP_API
-#endif
-#if !defined(LIBERA_RIBBON_API) && defined(LIBERA_RIBBON_STATIC)
-#define LIBERA_RIBBON_API
-#elif !defined(LIBERA_RIBBON_API)
-#define LIBERA_RIBBON_API LIBERA_INTEROP_API
+#elif !defined(LIBERA_INTEROP_API)
+#define LIBERA_INTEROP_API
 #endif
 
 /* Every entry checks the layout of its records with LIBERA_INTEROP_ASSERT (C++ and C11; older C skips the checks).

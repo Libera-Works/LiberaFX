@@ -1,5 +1,4 @@
 // #139 draw descriptions through the C ABI (liberafx/Renderer.h).
-#if defined(LIBERA_INTEROP_BUILD)
 #include "LbInteropMaterialParameters.h"
 #include "LbInteropDrawDescriptionInternal.h"
 #include "LbInteropInternal.h"
@@ -459,7 +458,6 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_ribbon(
     full.topology = definition.topologyDesc();
     return copyOut(full, ribbon);
 }
-#endif
 
 // #146/#185 quality and LOD of draws (liberafx/engine/Renderer/LbDrawLevels.h).
 LiberaResult LIBERA_INTEROP_CALL libera_render_description_lod_bands(LiberaRenderDescriptionHandle description,

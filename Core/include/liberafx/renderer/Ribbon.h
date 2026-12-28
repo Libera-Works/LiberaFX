@@ -86,13 +86,13 @@ enum { LIBERA_RIBBON_STRIP_TORN = 2 };
 /* Duplicate consecutive positions are collapsed. Fewer than two distinct
    positions is a successful empty draw. Counts are returned on insufficient
    work; vertex/index storage is never changed on any failure. No aliasing. */
-LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_generate(
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_generate(
     const LiberaRibbonPoint* points, uint32_t pointCount,
     const LiberaRibbonOptions* options, LiberaSpriteVertex* vertices,
     uint32_t vertexCapacity, uint32_t* indices, uint32_t indexCapacity,
     LiberaRibbonCounts* counts);
 
-LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_generate_ribbon(
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_generate_ribbon(
     const LiberaRibbonPoint* points, uint32_t pointCount,
     const LiberaRibbonOptions* options, uint32_t ribbonMode,
     LiberaSpriteVertex* vertices, uint32_t vertexCapacity,
@@ -101,7 +101,7 @@ LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_generate_ribbon
 /* #127: libera_ribbon_generate_ribbon with a per-point normal (3 floats per point, may be null): a nonzero normal is
    the ribbon surface's normal there (the side is tangent x normal, which twists the ribbon); a zero normal uses
    options' facing. */
-LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_generate_ribbon_normals(
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_generate_ribbon_normals(
     const LiberaRibbonPoint* points, uint32_t pointCount, const float* normals,
     const LiberaRibbonOptions* options, uint32_t ribbonMode,
     LiberaSpriteVertex* vertices, uint32_t vertexCapacity,
@@ -116,7 +116,7 @@ LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_generate_ribbon
    #501 surfaceNormals (3 floats per vertex, vertexCapacity vertices; may be null): the way the strip's surface looks at the
    vertex, across the side and the tangent of its point, as a GPU ribbon's. Length 1. Between two points it turns evenly, so
    a bent strip shows no pieces. */
-LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_generate_strip(
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_generate_strip(
     const LiberaRibbonPoint* points, uint32_t pointCount, const float* normals, const float* widthDirections,
     const LiberaRibbonOptions* options, uint32_t ribbonMode, uint32_t stripFlags,
     LiberaSpriteVertex* vertices, uint32_t vertexCapacity,
@@ -125,7 +125,7 @@ LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_generate_strip(
 /* #341: the point of each vertex ring libera_ribbon_generate_strip makes of these points, in order (one plane; a cross
    ribbon's second plane repeats them): points at the same place make one ring, a closed strip repeats its first point at
    the end. 0 rings when nothing is drawn; count is returned on insufficient work. */
-LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_strip_rings(
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_strip_rings(
     const LiberaRibbonPoint* points, uint32_t pointCount, uint32_t stripFlags, uint32_t* rings, uint32_t capacity,
     uint32_t* count);
 
@@ -133,14 +133,14 @@ LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_strip_rings(
    distinct point (one-sided at the ends), unit length; a point that repeats its predecessor takes that point's
    direction and a strip of one distinct point gets zero. tangents holds 3 floats per point. Ribbon hosts pass it
    to the Render Graph as Render Particle Tangent. */
-LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_tangents(
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_tangents(
     const LiberaRibbonPoint* points, uint32_t pointCount, float* tangents);
 
 /* #186: libera_ribbon_tangents with strip flags: on a closed strip the first and last points see each other. */
-LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_tangents_strip(
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_tangents_strip(
     const LiberaRibbonPoint* points, uint32_t pointCount, uint32_t stripFlags, float* tangents);
 
-LIBERA_RIBBON_API void LIBERA_INTEROP_CALL libera_ribbon_history_reset(
+LIBERA_INTEROP_API void LIBERA_INTEROP_CALL libera_ribbon_history_reset(
     LiberaRibbonHistory* history);
 
 /* Times are finite seconds. Older than limits->maxAge is removed, full storage
@@ -150,11 +150,11 @@ LIBERA_RIBBON_API void LIBERA_INTEROP_CALL libera_ribbon_history_reset(
    oldest kept one moves along its segment (position, width and color
    interpolated; it keeps its time) so the strip is exactly maxLength long and its tail never pops.
    Every length dropped adds to history->emitted. Storage is contiguous oldest first. */
-LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_history_update(
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_history_update(
     LiberaRibbonHistory* history, LiberaRibbonTimedPoint* storage,
     uint32_t capacity, double time, const LiberaRibbonHistoryLimits* limits, const LiberaRibbonPoint* point);
 
-LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_history_copy(
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_history_copy(
     const LiberaRibbonHistory* history, const LiberaRibbonTimedPoint* storage,
     uint32_t capacity, LiberaRibbonPoint* points, uint32_t pointCapacity,
     uint32_t* count);
@@ -235,26 +235,26 @@ enum { LIBERA_RIBBON_TOPOLOGY_CHAIN = 0, LIBERA_RIBBON_TOPOLOGY_TRAIL = 1, LIBER
     LIBERA_RIBBON_TOPOLOGY_SEQUENTIAL = 6, LIBERA_RIBBON_TOPOLOGY_CUSTOM = 7, LIBERA_RIBBON_TOPOLOGY_POINT_ORDER = 8,
     LIBERA_RIBBON_TOPOLOGY_SURFACE_EDGES = 9,
     LIBERA_RIBBON_TOPOLOGY_MAX_NEIGHBORS = 64, LIBERA_RIBBON_TOPOLOGY_MAX_PARTICLES = 65536 };
-LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_create(
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_create(
     const LiberaRibbonTopologyDesc* desc, LiberaRibbonTopologyHandle* output);
-LIBERA_RIBBON_API void LIBERA_INTEROP_CALL libera_ribbon_topology_destroy(LiberaRibbonTopologyHandle topology);
+LIBERA_INTEROP_API void LIBERA_INTEROP_CALL libera_ribbon_topology_destroy(LiberaRibbonTopologyHandle topology);
 /* Custom rule (7): the editor's LFTP binary (a per-point rule graph). Required
    before the first update of a custom topology; invalid for the other rules. */
-LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_set_program(
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_set_program(
     LiberaRibbonTopologyHandle topology, const void* bytes, uint32_t size);
 /* #193: the links a Constraint broke (2 ids a link, any order), copied; the next updates end a strip where it would
    join such a pair and start a new one after it. Trail and Radial join no pairs. count 0 (or a reset) mends all. */
-LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_set_broken_links(
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_set_broken_links(
     LiberaRibbonTopologyHandle topology, const uint64_t* pairs, uint32_t count);
 /* Surface Edges (9): the edges of the surface, two corners each (the smaller first, both < points), any order, each once;
    copied, and kept through a reset. Until it is set, and with points 0, nothing is joined. own 1: the points are the
    surface's own (a Point Set's: the low word of an id is the corner + 1); own 0: particles, whose ids count births from 1. */
-LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_set_surface(
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_set_surface(
     LiberaRibbonTopologyHandle topology, const uint32_t* edges, uint32_t count, uint32_t points, uint32_t own);
 /* Forget every trail (seek, reuse or a restarted system). */
-LIBERA_RIBBON_API void LIBERA_INTEROP_CALL libera_ribbon_topology_reset(LiberaRibbonTopologyHandle topology);
+LIBERA_INTEROP_API void LIBERA_INTEROP_CALL libera_ribbon_topology_reset(LiberaRibbonTopologyHandle topology);
 /* time is finite seconds; going back in time resets. On failure the state is unchanged. */
-LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_update(
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_update(
     LiberaRibbonTopologyHandle topology, double time,
     const LiberaCpuParticleSnapshot* particles, uint32_t count);
 /* #341 (docs/design/ribbon-materials.md): the particles' values for a material, stride floats (4 or more; 0: none)
@@ -262,34 +262,34 @@ LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_update
    the length cut puts between two particles interpolates them; lane 3 (Particle Random) is the older one's. A Trail's
    points keep the values of the moment they were laid. Another stride starts the trails again. */
 enum { LIBERA_RIBBON_TOPOLOGY_MAX_VALUE_FLOATS = 4096 };
-LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_set_values(
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_set_values(
     LiberaRibbonTopologyHandle topology, const float* values, uint32_t count, uint32_t stride);
 /* The last update's values, stride floats per point of libera_ribbon_topology_strips, in its order. floats is returned on
    insufficient work, and 0 when no values were set. */
-LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_point_values(
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_point_values(
     LiberaRibbonTopologyHandle topology, float* values, uint32_t capacity, uint32_t* floats);
 /* #103 Topology Points: the strips of the last update, borrowed until the next
    update, reset or destroy. Strip i is points[starts[i] .. starts[i + 1]) (the
    last one runs to pointCount). Width and color are the particle's, before the
    tail multipliers of generate. */
-LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_strips(
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_strips(
     LiberaRibbonTopologyHandle topology, const LiberaRibbonPoint** points, uint32_t* pointCount,
     const uint32_t** starts, uint32_t* stripCount);
 /* #186: each strip's LIBERA_RIBBON_STRIP_* flags of the last update, borrowed like libera_ribbon_topology_strips:
    flags[i] belongs to strip i, stripCount matches that call's. A rule that makes rings (closed strips) sets
    LIBERA_RIBBON_STRIP_CLOSED there; a strip the Filter or the 4096-point limit splits is open. */
-LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_strip_flags(
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_strip_flags(
     LiberaRibbonTopologyHandle topology, const uint32_t** flags, uint32_t* stripCount);
 /* All strips of the last update in one buffer (indices refer to it). Counts are
    returned on insufficient work; storage is never changed on any failure. */
-LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_generate(
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_generate(
     LiberaRibbonTopologyHandle topology, const LiberaRibbonOptions* options, uint32_t ribbonMode,
     float widthScale, const float tint[4], LiberaSpriteVertex* vertices, uint32_t vertexCapacity,
     uint32_t* indices, uint32_t indexCapacity, LiberaRibbonCounts* counts);
 /* #127: libera_ribbon_topology_generate from the caller's strip points (a Render Graph's outputs):
    pointCount equals the strips' point count (libera_ribbon_topology_strips), points null uses the topology's own;
    normals (3 floats per point, may be null) as in libera_ribbon_generate_ribbon_normals. */
-LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_generate_points(
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_generate_points(
     LiberaRibbonTopologyHandle topology, const LiberaRibbonPoint* points, uint32_t pointCount, const float* normals,
     const LiberaRibbonOptions* options, uint32_t ribbonMode, float widthScale, const float tint[4],
     LiberaSpriteVertex* vertices, uint32_t vertexCapacity, uint32_t* indices, uint32_t indexCapacity,
@@ -297,7 +297,7 @@ LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_genera
 /* #186: libera_ribbon_topology_generate_points where stripFlags (LIBERA_RIBBON_STRIP_*) apply to every strip on top
    of its own flags: the Ribbon renderer's Loop passes LIBERA_RIBBON_STRIP_CLOSED.
    widthDirections (#494) as in libera_ribbon_generate_strip. surfaceNormals (#501) too. */
-LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_generate_strips(
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_generate_strips(
     LiberaRibbonTopologyHandle topology, const LiberaRibbonPoint* points, uint32_t pointCount, const float* normals,
     const float* widthDirections,
     const LiberaRibbonOptions* options, uint32_t ribbonMode, uint32_t stripFlags, float widthScale, const float tint[4],
@@ -404,23 +404,23 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaTopologyComputeExecutor {
 } LiberaTopologyComputeExecutor;
 
 /* A fallback reason's name for logs ("NoCompute", ...); "Unknown" for other values. */
-LIBERA_RIBBON_API const char* LIBERA_INTEROP_CALL libera_topology_fallback_name(uint32_t fallback);
+LIBERA_INTEROP_API const char* LIBERA_INTEROP_CALL libera_topology_fallback_name(uint32_t fallback);
 
 /* Prepares this update for the compute kernels: the same arguments as libera_ribbon_topology_update. On LIBERA_OK
    either *outFrame is the frame to run (borrowed until the next call on the topology) and *outFallback is NONE, or
    *outFrame is NULL and *outFallback says why: call libera_ribbon_topology_update instead. Errors are those of
    libera_ribbon_topology_update. */
-LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_compute_prepare(
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_compute_prepare(
     LiberaRibbonTopologyHandle topology, double time, const LiberaCpuParticleSnapshot* particles, uint32_t count,
     const LiberaTopologyComputeFrame** outFrame, uint32_t* outFallback);
 /* Builds the strips from the readback of the prepared frame (as libera_ribbon_topology_update would have).
    LIBERA_INVALID_ARGUMENT for a malformed readback, LIBERA_NOT_READY without a prepared frame; on failure the strips
    are empty and the caller should abandon. */
-LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_compute_complete(
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_compute_complete(
     LiberaRibbonTopologyHandle topology, const LiberaTopologyComputeReadback* readback);
 /* The executor failed: stop using compute until libera_ribbon_topology_reset (prepare then reports COMPUTE_FAILED).
    Trails restart on the CPU. */
-LIBERA_RIBBON_API void LIBERA_INTEROP_CALL libera_ribbon_topology_compute_abandon(LiberaRibbonTopologyHandle topology);
+LIBERA_INTEROP_API void LIBERA_INTEROP_CALL libera_ribbon_topology_compute_abandon(LiberaRibbonTopologyHandle topology);
 
 /* ---- Ribbon (a LIBERA_DRAW_RIBBON draw) ---- */
 
