@@ -364,7 +364,7 @@ namespace LiberaFx.Unity
             if (spawnStart > (uint)program.capacity || (spawnStart == (uint)program.capacity && spawnCount != 0) || spawnCount > (uint)program.capacity ||
                 (!circular && spawnCount > (uint)program.capacity - spawnStart))
                 throw new ArgumentOutOfRangeException(nameof(spawnCount), "Spawn range must fit capacity.");
-            NativeGpuWork.libera_gpu_spawn_clock_place(ref births, (uint)program.capacity, spawnStart, spawnCount, out var step);
+            LiberaNative.libera_gpu_spawn_clock_place(ref births, (uint)program.capacity, spawnStart, spawnCount, out var step);
             StepInternal(deltaTime, step, emitterPosition, camera);
         }
 
@@ -405,12 +405,15 @@ namespace LiberaFx.Unity
 
         /// <summary>Whether the step of a frame in which the system's time moved by `delta` seconds runs: when time has moved, and the
         /// first one always. In a pause everything that waits for a step stays.</summary>
-        internal bool WantsStep(double delta) => NativeGpuWork.libera_gpu_spawn_clock_runs(births, delta) != 0;
+        internal unsafe bool WantsStep(double delta)
+        {
+            fixed (NativeGpuSpawnClock* clock = &births) return LiberaNative.libera_gpu_spawn_clock_runs(clock, delta) != 0;
+        }
 
         /// <summary>Births at the next step beside those of the rate, up to the capacity.</summary>
-        internal void AddBurst(uint count) => NativeGpuWork.libera_gpu_spawn_clock_add_burst(ref births, count, (uint)Capacity);
+        internal void AddBurst(uint count) => LiberaNative.libera_gpu_spawn_clock_add_burst(ref births, count, (uint)Capacity);
 
-        internal void ClearBurst() => NativeGpuWork.libera_gpu_spawn_clock_clear_burst(ref births);
+        internal void ClearBurst() => LiberaNative.libera_gpu_spawn_clock_clear_burst(ref births);
 
         public void StepSpawnable(float effectLocalDelta, Vector3 emitterPosition, Camera camera = null, uint extraBurst = 0,
             float? emissionDelta = null)
@@ -433,7 +436,7 @@ namespace LiberaFx.Unity
 
         void StepBirths(float deltaTime, double rate, float emitting, Vector3 emitterPosition, Camera camera)
         {
-            if (NativeGpuWork.libera_gpu_spawn_clock_step(ref births, (uint)program.capacity, rate, emitting, out var step) != NativeResult.Ok)
+            if (LiberaNative.libera_gpu_spawn_clock_step(ref births, (uint)program.capacity, rate, emitting, out var step) != NativeResult.Ok)
                 throw new ArgumentOutOfRangeException(nameof(rate), "The spawn rate is negative, or the spawn count overflowed.");
             resources.InvalidateScope();
             StepInternal(deltaTime, step, emitterPosition, camera);
@@ -479,10 +482,13 @@ namespace LiberaFx.Unity
             {
                 capacity = (uint)program.capacity, particleBase = (uint)state.ParticleBase, particleStride = LiberaGpuLayout.RowStride, // #278
                 worldFieldWords = (uint)worldFieldWordCount, qualityTier = (uint)qualityTier, spawnStart = step.start, spawnCount = step.count,
-                spawnTotal = step.bornBefore, emitterSeed = emitterSeed, spawnPerSlot = LiberaGpuPool.LiveOnly ? 0u : 1u, deltaTime = deltaTime, time = elapsed,
-                emitterPosition = emitterPosition
+                spawnTotal = step.bornBefore, emitterSeed = emitterSeed, spawnPerSlot = LiberaGpuPool.LiveOnly ? 0u : 1u, deltaTime = deltaTime, time = elapsed
             };
-            unsafe { NativeGpuWork.Matrix(values.emitterRows, emitterTransform); }
+            unsafe
+            {
+                NativeGpuWork.Set(values.emitterPosition, emitterPosition);
+                NativeGpuWork.Matrix(values.emitterRows, emitterTransform);
+            }
             return values;
         }
 
@@ -706,7 +712,7 @@ namespace LiberaFx.Unity
                 fieldReadback?.Stop(); // its points
                 foreach (var gather in particleFieldGathers) gather.Stop(); // its grids
                 ResetEventSpawn();
-                NativeGpuWork.libera_gpu_spawn_clock_stop(ref births);
+                LiberaNative.libera_gpu_spawn_clock_stop(ref births);
                 QualityStopped = true;
             }
             elapsed += delta;

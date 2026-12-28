@@ -259,15 +259,17 @@ namespace LiberaFx.Unity
         {
             var settings = new NativeGpuWorkTopology
             {
-                stage = stage, capacity = (uint)particleCapacity, builtCapacity = draw.BuiltCapacity(particleCapacity), rule = draw.rule, metric = draw.metric,
+                stage = (uint)stage, capacity = (uint)particleCapacity, builtCapacity = draw.BuiltCapacity(particleCapacity), rule = draw.rule, metric = draw.metric,
                 falloff = draw.falloff, aggregate = draw.aggregate, passes = draw.passes, includeSelf = draw.includeSelf ? 1u : 0u, links = draw.links,
                 trailPoints = draw.trailPoints, maxNeighbors = draw.maxNeighbors, subdivisions = draw.subdivisions, curve = draw.curve,
                 crossRibbon = draw.crossRibbon ? 1u : 0u, loop = draw.loop ? 1u : 0u, valueRows = ValueRows, uvMode = draw.uvMode, time = time,
                 maxAge = draw.maxAge, minDistance = draw.minDistance, maxSegment = draw.maxSegment, maxLength = draw.maxLength, tailWidth = draw.tailWidth,
                 tailAlpha = draw.tailAlpha, width = draw.width, radius = draw.radius, maxDistance = draw.maxDistance, blendWeight = draw.blendWeight,
-                filterLength = draw.filterLength, uv = draw.Uv, tint = new Vector4(draw.tint[0], draw.tint[1], draw.tint[2], draw.tint[3]),
-                center = new Vector3(draw.center[0], draw.center[1], draw.center[2])
+                filterLength = draw.filterLength
             };
+            NativeGpuWork.Set(settings.uv, draw.Uv);
+            for (var lane = 0; lane < 4; ++lane) settings.tint[lane] = draw.tint[lane];
+            for (var axis = 0; axis < 3; ++axis) settings.center[axis] = draw.center[axis];
             NativeGpuWork.Rows(settings.toEffect, PointsToEffect);
             if (!draw.Custom) return settings;
             var custom = draw.custom;

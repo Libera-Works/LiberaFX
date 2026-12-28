@@ -417,18 +417,16 @@ namespace LiberaFx.Unity
             var instances = count * parts;
             measuredBox = box;
             var world = WorldOffsetSlot >= 0;
-            static Vector3 Lanes(double* value) => new Vector3((float)value[0], (float)value[1], (float)value[2]);
             LiberaGpuWork.Clear(); // an exception may have left some
             ref var item = ref LiberaGpuWork.AddReach(reachWork, Instances, world ? work.Rows : null);
             item.count = (uint)instances;
             item.unitsPerMetre = 1;
-            item.boxMin = Lanes(box.min);
-            item.boxMax = Lanes(box.max);
-            fixed (double* centre = meshCentre)
-            fixed (double* extent = meshExtent)
+            for (var axis = 0; axis < 3; ++axis)
             {
-                item.meshCentre = Lanes(centre);
-                item.meshExtent = Lanes(extent);
+                item.boxMin[axis] = (float)box.min[axis];
+                item.boxMax[axis] = (float)box.max[axis];
+                item.meshCentre[axis] = (float)meshCentre[axis];
+                item.meshExtent[axis] = (float)meshExtent[axis];
             }
             if (world)
             {

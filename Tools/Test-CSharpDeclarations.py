@@ -20,7 +20,6 @@ typedef struct LiberaState { uint32_t structSize; uint32_t state; } LiberaState;
 typedef struct LiberaPair { double a, b; } LiberaPair;
 typedef struct LiberaCard* LiberaCardHandle;
 """
-LATER = {"LiberaFxNativeGpuWork.cs"}
 
 
 def made(text: str) -> str:
@@ -105,7 +104,7 @@ typedef struct LiberaAll { LiberaShape shape; float m[2][3]; LiberaPair pairs[2]
     def test_unity_declares_nothing_by_hand(self):
         written = {library.target for library in tool.LIBRARIES}
         for path in (ROOT / "Plugins" / "Unity").rglob("*.cs"):
-            if path not in written and path.name not in LATER:
+            if path not in written:
                 self.assertIsNone(re.search(r"\bextern\b[^;(]*\blibera_\w+\s*\(", path.read_text(encoding="utf-8-sig")),
                                   f"{path.name} declares a function of Core by hand: call LiberaNative.libera_... "
                                   "(python Tools/Write-CSharpDeclarations.py)")

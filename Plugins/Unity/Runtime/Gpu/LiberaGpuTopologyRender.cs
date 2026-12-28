@@ -58,7 +58,7 @@ namespace LiberaFx.Unity
             item.finishTime = finish.x; // #290
             item.finishProgress = finish.y;
             fixed (float* rows = item.view) NativeGpuWork.Matrix(rows, view);
-            item.projection = new Vector4((float)projection[0], (float)projection[1], (float)projection[2], (float)projection[3]);
+            for (var lane = 0; lane < 4; ++lane) item.projection[lane] = (float)projection[lane];
             LiberaGpuWork.Run();
         }
 

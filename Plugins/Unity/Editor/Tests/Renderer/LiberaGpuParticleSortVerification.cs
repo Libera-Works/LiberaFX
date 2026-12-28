@@ -144,7 +144,7 @@ namespace LiberaFx.Unity.Editor
                 view.SetColumn(2, new Vector4(item.camera[4], item.camera[5], item.camera[6], 0));
                 view.SetColumn(3, new Vector4(item.camera[0], item.camera[1], item.camera[2], 1));
                 sort.SetView(view);
-                if (plan.IsAllocated) sort.plan = plan.AddrOfPinnedObject();
+                if (plan.IsAllocated) unsafe { sort.plan = (uint*)plan.AddrOfPinnedObject(); }
             }
 
             internal void Check(string how)

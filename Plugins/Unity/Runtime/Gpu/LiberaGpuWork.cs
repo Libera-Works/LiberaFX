@@ -277,9 +277,10 @@ namespace LiberaFx.Unity
             ref var item = ref Next(ref boxes, ref boxCount);
             item = new NativeGpuWorkBox
             {
-                structSize = (uint)sizeof(NativeGpuWorkBox), owner = Owner(kept), instances = Give(instances), count = (uint)count,
-                meshCentre = mesh.center, meshExtent = mesh.extents
+                structSize = (uint)sizeof(NativeGpuWorkBox), owner = Owner(kept), instances = Give(instances), count = (uint)count
             };
+            fixed (float* centre = item.meshCentre) NativeGpuWork.Set(centre, mesh.center);
+            fixed (float* extent = item.meshExtent) NativeGpuWork.Set(extent, mesh.extents);
             fixed (float* rows = item.toBox) NativeGpuWork.Rows(rows, toBox);
         }
 
@@ -374,7 +375,7 @@ namespace LiberaFx.Unity
         {
             Simulate(shader);
             ref var item = ref Next(ref steps, ref stepCount);
-            item = new NativeGpuWorkStep { structSize = (uint)sizeof(NativeGpuWorkStep), owner = Owner(kept), part = part };
+            item = new NativeGpuWorkStep { structSize = (uint)sizeof(NativeGpuWorkStep), owner = Owner(kept), part = (uint)part };
             item.values.structSize = (uint)sizeof(NativeGpuWorkStepValues);
             item.values.particleStride = LiberaGpuLayout.RowStride;
             return ref item;
@@ -441,7 +442,7 @@ namespace LiberaFx.Unity
         internal static ref NativeGpuWorkConstraint AddConstraint(LiberaGpuKeptBuffers kept, NativeGpuWorkConstraintPass pass)
         {
             ref var item = ref Next(ref constraints, ref constraintCount);
-            item = new NativeGpuWorkConstraint { structSize = (uint)sizeof(NativeGpuWorkConstraint), owner = Owner(kept), pass = pass, shapes = NativeGpuWork.Unbound };
+            item = new NativeGpuWorkConstraint { structSize = (uint)sizeof(NativeGpuWorkConstraint), owner = Owner(kept), pass = (uint)pass, shapes = NativeGpuWork.Unbound };
             return ref item;
         }
 
@@ -484,7 +485,7 @@ namespace LiberaFx.Unity
         {
             topology.structSize = (uint)sizeof(NativeGpuWorkTopology);
             var sizes = new NativeGpuWorkTopologySizes { structSize = (uint)sizeof(NativeGpuWorkTopologySizes) };
-            Require(NativeGpuWork.libera_gpu_work_topology_sizes(&topology, &sizes));
+            Require(LiberaNative.libera_gpu_work_topology_sizes(&topology, ref sizes));
             return sizes;
         }
 
@@ -572,8 +573,7 @@ namespace LiberaFx.Unity
         static void Start()
         {
             if (maker != 0) return;
-            NativeGpuWork.ValidateLayout();
-            Require(NativeGpuWork.libera_gpu_work_create(out maker));
+            Require(LiberaNative.libera_gpu_work_create(out maker));
             noWorldFields = new ComputeBuffer(1, sizeof(uint));
             noEvents = LiberaGpuLayout.NewParticles(1);
             noSpawnState = new ComputeBuffer(LiberaGpuParticleRuntime.EventSpawnStateWords, sizeof(uint));
@@ -642,7 +642,7 @@ namespace LiberaFx.Unity
                     var nextInput = topologyInput;
                     for (var index = 0; index < topologyCount; ++index)
                     {
-                        firstTopology[index].customInputs = nextInput;
+                        firstTopology[index].customInputs = (float*)nextInput;
                         nextInput += firstTopology[index].customInputCount;
                     }
                     var nextLink = link;
@@ -675,7 +675,7 @@ namespace LiberaFx.Unity
                         lightsCount = (uint)lightsCount, lights = firstLights
                     };
                     var list = new NativeGpuWorkList { structSize = (uint)sizeof(NativeGpuWorkList) };
-                    Require(NativeGpuWork.libera_gpu_work_make(maker, &inputs, &list));
+                    Require(LiberaNative.libera_gpu_work_make(maker, &inputs, &list));
                     Record(list);
                     for (var index = 0; index < graphCount; ++index) owners[firstGraph[index].owner].Rows = Result(firstGraph[index].rows);
                     for (var index = 0; index < sortCount; ++index) owners[firstSort[index].owner].Order = Result(firstSort[index].order);
@@ -720,7 +720,7 @@ namespace LiberaFx.Unity
             UnityEditor.AssemblyReloadEvents.beforeAssemblyReload -= Release;
             UnityEditor.EditorApplication.quitting -= Release;
 #endif
-            if (maker != 0) NativeGpuWork.libera_gpu_work_release(maker);
+            if (maker != 0) LiberaNative.libera_gpu_work_release(maker);
             maker = 0;
             noWorldFields?.Release();
             noEvents?.Release();
@@ -851,9 +851,9 @@ namespace LiberaFx.Unity
                 }
             }
             SetConstants(shader, module, (uint*)(list.data + dispatch.constants + further));
-            shader.Dispatch(kernel, (int)dispatch.groupsX, (int)dispatch.groupsY, (int)dispatch.groupsZ);
+            shader.Dispatch(kernel, (int)dispatch.groups[0], (int)dispatch.groups[1], (int)dispatch.groups[2]);
             ++module.dispatches[dispatch.kernel];
-            module.groups[dispatch.kernel] += dispatch.groupsX;
+            module.groups[dispatch.kernel] += dispatch.groups[0];
         }
 
         // Only what differs from the dispatch before: the steps of a sort change one of six.

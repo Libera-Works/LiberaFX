@@ -4,6 +4,7 @@ using System.Reflection;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
+using LiberaFx;
 using LiberaFx.Unity;
 
 #if UNITY_6000_5_OR_NEWER

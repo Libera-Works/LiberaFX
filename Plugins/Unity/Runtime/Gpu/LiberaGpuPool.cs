@@ -157,7 +157,7 @@ namespace LiberaFx.Unity
                 catch
                 {
                     made?.Release();
-                    NativeGpuWork.libera_gpu_pools_drop(core, place);
+                    LiberaNative.libera_gpu_pools_drop(core, &place);
                     throw;
                 }
                 Put(pools, place.pool, chunk.pool);
@@ -172,8 +172,7 @@ namespace LiberaFx.Unity
         {
             if (core == 0)
             {
-                NativeGpuWork.ValidateLayout();
-                Require(NativeGpuWork.libera_gpu_pools_create(out core));
+                Require(LiberaNative.libera_gpu_pools_create(out core));
             }
             var shader = simulations.IndexOf(simulate);
             if (shader < 0)
@@ -186,10 +185,10 @@ namespace LiberaFx.Unity
             fixed (char* table = interpreter)
             {
                 var packets = stackalloc NativeGpuPoolPacket[4];
-                packets[0] = new NativeGpuPoolPacket { data = spawn, size = (ulong)program.kernelWords[0].Length * sizeof(uint) };
-                packets[1] = new NativeGpuPoolPacket { data = update, size = (ulong)program.kernelWords[1].Length * sizeof(uint) };
-                packets[2] = new NativeGpuPoolPacket { data = table, size = (ulong)interpreter.Length * sizeof(char) };
-                packets[3] = new NativeGpuPoolPacket { data = &shader, size = sizeof(int) };
+                packets[0] = new NativeGpuPoolPacket { data = (IntPtr)spawn, size = (ulong)program.kernelWords[0].Length * sizeof(uint) };
+                packets[1] = new NativeGpuPoolPacket { data = (IntPtr)update, size = (ulong)program.kernelWords[1].Length * sizeof(uint) };
+                packets[2] = new NativeGpuPoolPacket { data = (IntPtr)table, size = (ulong)interpreter.Length * sizeof(char) };
+                packets[3] = new NativeGpuPoolPacket { data = (IntPtr)(&shader), size = sizeof(int) };
                 var asked = new NativeGpuPoolProgram
                 {
                     structSize = (uint)sizeof(NativeGpuPoolProgram),
@@ -199,7 +198,7 @@ namespace LiberaFx.Unity
                     packets = packets,
                     packetCount = 4,
                 };
-                Require(NativeGpuWork.libera_gpu_pools_take(core, &asked, out var place));
+                Require(LiberaNative.libera_gpu_pools_take(core, &asked, out var place));
                 return place;
             }
         }
@@ -231,7 +230,8 @@ namespace LiberaFx.Unity
         internal static void Free(Slot slot)
         {
             if (slot.waiting != 0) FlushAll();
-            if (NativeGpuWork.libera_gpu_pools_give_back(core, slot.place, Now) != NativeResult.Ok) return; // it was free
+            var place = slot.place;
+            if (LiberaNative.libera_gpu_pools_give_back(core, &place, Now) != NativeResult.Ok) return; // it was free
             waiting = Read().waiting;
             if (LiberaGpuRetirement.Ended) Trim(true);
         }
@@ -243,7 +243,7 @@ namespace LiberaFx.Unity
             var now = Now;
             if (!force && now - lastTrim < 0.25) return;
             lastTrim = now;
-            Require(NativeGpuWork.libera_gpu_pools_trim(core, now, LiberaGpuRetirement.Ended ? 0 : -1, out var freed, out var count));
+            Require(LiberaNative.libera_gpu_pools_trim(core, now, LiberaGpuRetirement.Ended ? 0 : -1, out var freed, out var count));
             for (var index = 0; index < count; ++index)
             {
                 var chunk = chunks[(int)freed[index]];
@@ -258,7 +258,7 @@ namespace LiberaFx.Unity
             if (left.pools != 0) return;
             simulations.Clear();
             if (!LiberaGpuRetirement.Ended) return;
-            NativeGpuWork.libera_gpu_pools_release(core);
+            LiberaNative.libera_gpu_pools_release(core);
             core = 0;
         }
 
@@ -323,7 +323,7 @@ namespace LiberaFx.Unity
             {
                 fixed (NativeGpuStepEntry* first = reported)
                 {
-                    Require(NativeGpuWork.libera_gpu_pools_plan_steps(core, first, (uint)count, out var runs, out var runCount, out var order));
+                    Require(LiberaNative.libera_gpu_pools_plan_steps(core, first, (uint)count, out var runs, out var runCount, out var order));
                     for (var run = runs; run < runs + runCount; ++run)
                         if (run->batch != 0) AddBatch(order + run->first, (int)run->count);
                         else RunAlone((int)order[run->first]);
@@ -417,7 +417,7 @@ namespace LiberaFx.Unity
         {
             if (core == 0) return default;
             var totals = new NativeGpuPoolTotals { structSize = (uint)sizeof(NativeGpuPoolTotals) };
-            Require(NativeGpuWork.libera_gpu_pools_totals(core, ref totals));
+            Require(LiberaNative.libera_gpu_pools_totals(core, ref totals));
             return new Totals
             {
                 pools = (long)totals.pools, chunks = (long)totals.chunks, slots = (long)totals.slots, usedSlots = (long)totals.usedSlots,

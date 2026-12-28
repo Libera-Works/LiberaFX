@@ -102,8 +102,9 @@ namespace LiberaFx.Unity
             // Perspective: the camera position (w 1). Orthographic (#124): the direction toward the viewer, -Forward (w 0).
             var position = camera.transform.position;
             var back = -camera.transform.forward;
-            item.camera = camera.orthographic ? new Vector4(back.x, back.y, back.z, 0) : new Vector4(position.x, position.y, position.z, 1);
-            item.up = new Vector3(draw.up[0], draw.up[1], draw.up[2]);
+            var eye = camera.orthographic ? new Vector4(back.x, back.y, back.z, 0) : new Vector4(position.x, position.y, position.z, 1);
+            fixed (float* to = item.camera) NativeGpuWork.Set(to, eye);
+            for (var axis = 0; axis < 3; ++axis) item.up[axis] = draw.up[axis];
             item.facing = draw.cameraFacing && !draw.crossRibbon ? 1u : 0u;
             item.crossRibbon = draw.crossRibbon ? 1u : 0u;
             item.curvePieces = (uint)draw.CurvePieces;

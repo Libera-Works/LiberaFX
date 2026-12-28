@@ -157,13 +157,9 @@ namespace LiberaFx.Unity
             if (delta == 0) return;
             // A Flow Map stands still: it is made once for each of its readers. One that went away and comes back is served again.
             var native = settings.Native();
-            fixed (NativeGpuWorkFluid2DState* kept = &state)
-            {
-                uint needed;
-                NativeFluid.Require(NativeGpuWork.libera_gpu_work_fluid2d_needs_step(&native, kept, FluidField?.Readers ?? 0,
-                    FluidField != null && FluidField.TakeLost() ? 1u : 0u, &needed), "libera_gpu_work_fluid2d_needs_step");
-                if (needed == 0) return;
-            }
+            NativeFluid.Require(LiberaNative.libera_gpu_work_fluid2d_needs_step(&native, ref state, FluidField?.Readers ?? 0,
+                FluidField != null && FluidField.TakeLost() ? 1u : 0u, out var needed), "libera_gpu_work_fluid2d_needs_step");
+            if (needed == 0) return;
             if (worldFieldWords > 0) fluidGrids.Place(worldFieldData);
             FluidField?.BeginStep();
             Run(delta);
