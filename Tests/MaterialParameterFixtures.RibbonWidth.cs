@@ -81,11 +81,11 @@ internal static partial class MaterialParameterFixtures
             : graph with { Nodes = [.. graph.Nodes, read], Connections = [.. graph.Connections, new(read.Id, into.Id, "a", "value")] } };
     }
 
-    /// <summary>#517: the points of a GPU ribbon have no custom attributes. A card that reads one, for its width or its colour, is refused by its name,
-    /// and the same card without the attribute is exported.</summary>
+    /// <summary>#507: a card of GPU particles reads an attribute for its width or its colour. One that the GPU Particle does not have is refused,
+    /// with the name of the card (#517).</summary>
     internal static void VerifyGpuRibbonAttributes()
     {
-        foreach (var port in new[] { "", "size", "color" })
+        foreach (var port in new[] { "", "size", "color", "gone" })
         {
             var (system, _, layer) = ParticleRibbon(true, Node("TopologyChain"), 1);
             GraphNodeSnapshot Read(AttributeDeclaration attribute) =>
@@ -93,13 +93,14 @@ internal static partial class MaterialParameterFixtures
             system = Changed(system, RibbonRendererSchema.Is, card => port switch
             {
                 "size" => FromAttribute(card, port, Read(new(Custom, GpuType.Float)), Node("ScalarToVector2")),
+                "gone" => FromAttribute(card, "size", Read(new("Gone", GpuType.Float)), Node("ScalarToVector2")),
                 "color" => FromAttribute(card, port, Read(Tint), Node("Vector4ToColor")),
                 _ => card
             } with { Name = "Silk thread" });
             var message = "";
             try { SpawnableGroupPackage.Compile(new GraphSnapshot([layer, system], [])); }
             catch (InvalidDataException error) { message = error.Message; }
-            if (port.Length == 0 ? message.Length > 0 : !message.Contains("custom attributes", StringComparison.Ordinal) || !message.Contains("'Silk thread'", StringComparison.Ordinal))
+            if (port != "gone" ? message.Length > 0 : !message.Contains("does not have", StringComparison.Ordinal) || !message.Contains("'Silk thread'", StringComparison.Ordinal))
                 throw new InvalidOperationException($"A GPU ribbon whose {(port.Length == 0 ? "graph reads no attribute" : port + " is an attribute")}: '{message}'");
         }
     }

@@ -269,9 +269,10 @@ public static partial class GpuRenderGraph
     /// Color, Normal, an optional Width Direction) is evaluated per built strip point by GpuTopologyRender: a point is a particle with Position, Size
     /// (width, width) and Color in effect world, Tangent its strip direction (render uniform 24), the identity draw rows
     /// and the frame's view. Every node must be usable in a GPU Render Graph (also for a CPU card whose ◆ topology is
-    /// built by GPU particles).
+    /// built by GPU particles). <paramref name="values"/> gets a lane for each number of the particle's attributes that it
+    /// reads, behind the material's (#507); null: the points carry none.
     /// </summary>
-    public static GpuRenderProgram CompileRibbon(GraphNodeSnapshot ribbon)
+    public static GpuRenderProgram CompileRibbon(GraphNodeSnapshot ribbon, GpuRibbonValues? values = null)
     {
         if (ribbon.ChildGraph is { } child &&
             NodeAvailability.Problems(child, NodePlace.GpuRender, [ribbon.Id]).FirstOrDefault() is { } problem)
@@ -284,8 +285,8 @@ public static partial class GpuRenderGraph
             !lowered.Outputs.Select(output => (output.Id, output.Offset, output.Width))
                 .SequenceEqual(slanted ? GpuRenderKernel.SlantedRibbonOutputs : GpuRenderKernel.RibbonOutputs))
             throw new InvalidDataException($"Ribbon renderer '{ribbon.Name}': the Ribbon output row does not match the GPU ribbon layout.");
-        var kernel = new GpuRenderKernelBuilder(ribbon, ribbon: true).Build(lowered);
-        var compiled = GpuRenderKernel.Compile(kernel, ParticleAbi.Attributes, ribbon: true);
+        var kernel = new GpuRenderKernelBuilder(ribbon, attributes: values?.Stored, ribbon: true, declared: values?.Program.Attributes, points: values).Build(lowered);
+        var compiled = GpuRenderKernel.Compile(kernel, [.. ParticleAbi.Attributes, .. Enumerable.Range(0, values?.Lanes.Count ?? 0).Select(GpuRenderKernel.PointValue)], ribbon: true);
         return new GpuRenderProgram(Convert.ToBase64String(compiled.SerializeLittleEndian()), lowered.Stride,
             lowered.Outputs.Select(output => new GpuRenderOutput(output.Id, output.Offset, output.Width, output.Space.ToString())).ToArray());
     }
@@ -314,7 +315,7 @@ public static partial class GpuRenderGraph
 
     private sealed partial class GpuRenderKernelBuilder(GraphNodeSnapshot renderer, bool topology = false,
         IReadOnlyList<AttributeDeclaration>? attributes = null, bool ribbon = false, bool cpuParticles = false,
-        IReadOnlyList<AttributeDeclaration>? declared = null, string? kernelPrefix = null)
+        IReadOnlyList<AttributeDeclaration>? declared = null, string? kernelPrefix = null, GpuRibbonValues? points = null)
     {
         /// <summary>#360: the nodes of a Graph Group in a Spawn or Update kernel, not of a Render Graph.</summary>
         private bool IsKernel => kernelPrefix is not null;
@@ -385,6 +386,11 @@ public static partial class GpuRenderGraph
         {
             var type = attribute.Type == GpuType.Bool ? GpuType.Float : attribute.Type;
             if (attributes!.All(item => item.Id != attribute.Id)) return Constant(type, new double[Width(type)]);
+            if (points is not null) // floats already: the topology kernels turned them into numbers
+            {
+                var lanes = Enumerable.Range(0, Width(type)).Select(lane => Attribute(GpuRenderKernel.PointValue(points.Lane(attribute, lane)).Id, GpuType.Float)).ToArray();
+                return lanes.Length == 1 ? lanes[0] : Emit(GpuOp.Compose, type, lanes);
+            }
             return attribute.Type == GpuType.Bool
                 ? Emit(GpuOp.Select, GpuType.Float, [Attribute(attribute.Id, GpuType.Bool), Scalar(1), Scalar(0)])
                 : Attribute(attribute.Id, type);
@@ -624,8 +630,7 @@ public static partial class GpuRenderGraph
                     translation.Output(binding.Source switch
                     {
                         RenderGraphInputSource.Particle => ParticleInput(binding.Index),
-                        RenderGraphInputSource.ParticleCustom when ribbon =>
-                            throw new InvalidDataException($"A GPU ribbon point has no custom attributes ('{renderer.Name}')."),
+                        RenderGraphInputSource.ParticleCustom when ribbon => Named(binding.Attribute ?? "", binding.Type),
                         RenderGraphInputSource.ParticleCustom when topology => binding.Index < GpuRenderKernel.MaximumTopologyInputs
                             ? Emit(GpuOp.ReadUniform, GpuType.Float, uniform: $"topologyInput{binding.Index}")
                             : throw new InvalidDataException($"Custom Topology '{renderer.Name}' uses more than {GpuRenderKernel.MaximumTopologyInputs} point inputs."),

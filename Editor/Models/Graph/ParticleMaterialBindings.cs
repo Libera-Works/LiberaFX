@@ -51,10 +51,6 @@ public static class ParticleMaterialBindings
         return link with { Attribute = "Custom", Slot = source.Slot };
     }
 
-    /// <summary>#341: the ones a Ribbon card can read: a GPU strip point carries Custom0 to Custom2 of its particle.</summary>
-    public static ParticleMaterialCustomSource[] GpuRibbonSources(LiberaFx.Converter.Gpu.GpuProgram program) =>
-        GpuSources(program).Where(source => source.Slot < 3).ToArray();
-
     public static ParticleMaterialBinding ResolveGpuSource(ParticleMaterialBinding binding, IReadOnlyList<ParticleMaterialCustomSource> sources)
     {
         if (binding.Attribute?.StartsWith("GpuCustom:", StringComparison.Ordinal) != true) return binding;

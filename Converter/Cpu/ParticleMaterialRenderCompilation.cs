@@ -20,28 +20,13 @@ internal static class ParticleMaterialRenderCompilation
         links.Count != 0 && ProceduralPixelCompilation.Compile(recipe).Operations.Any(op => op.Kind == 38 && links.Any(link => link.ParameterId == op.Link))
             ? MaterialId(renderer, flow, material) : material;
 
-    /// <summary>#341: the Procedural Material a Ribbon card draws.</summary>
-    internal static Guid RibbonMaterial(GraphNodeSnapshot card, GraphNodeSnapshot material) =>
-        DrawnMaterial(card.Id, null, material.Id, ProceduralResourceSchema.ReadEffective(material), ParticleMaterialBindings.Read(card.Parameters));
+    /// <summary>#341: the Procedural Material a Ribbon card draws. <paramref name="links"/>: those of a GPU ribbon (<see cref="RibbonValues"/>), else the card's.</summary>
+    internal static Guid RibbonMaterial(GraphNodeSnapshot card, GraphNodeSnapshot material, IReadOnlyList<ParticleMaterialBinding>? links = null) =>
+        DrawnMaterial(card.Id, null, material.Id, ProceduralResourceSchema.ReadEffective(material), links ?? ParticleMaterialBindings.Read(card.Parameters));
 
-    // #341: a CPU strip point carries every Custom slot the material reads; a GPU one the standard row and Custom0 to Custom2 of its
-    // particle. Returns the attributes a GPU card can link, null on CPU.
-    private static ParticleMaterialCustomSource[]? RequireRibbonLinks(GraphSnapshot graph, GraphNodeSnapshot card, IReadOnlyList<ParticleMaterialBinding> links,
-        IReadOnlyList<ParticleMaterialParameter> parameters, bool gpu)
-    {
-        var route = TopologyLayer.ParticleRoute.Decode(card);
-        if (route is null || route.System == Guid.Empty)
-            throw new InvalidDataException($"Ribbon renderer '{card.Name}' links particle values to its material, but its points have no particles. Clear the links, or draw a topology of particles.");
-        if (!gpu) return null;
-        var sources = ParticleMaterialBindings.GpuRibbonSources(GpuParticleEditorService.ReadState(graph.Nodes.Single(node => node.Id == route.System)).Program);
-        foreach (var link in links)
-        {
-            if (parameters.FirstOrDefault(parameter => parameter.Id == link.ParameterId) is not { } parameter) continue;
-            if (link.Attribute?.StartsWith("GpuCustom:", StringComparison.Ordinal) == true && sources.All(source => source.Attribute != link.Attribute))
-                throw new InvalidDataException($"Ribbon renderer '{card.Name}': '{parameter.Name}' can be linked to the built-in attributes and to Custom0, Custom1 and Custom2 only.");
-        }
-        return sources;
-    }
+    /// <summary>#225: what the points of a GPU ribbon carry for <paramref name="material"/>, the node on the card's Material pin.</summary>
+    internal static GpuRibbonValues RibbonValues(GraphNodeSnapshot card, GraphNodeSnapshot? material, LiberaFx.Converter.Gpu.GpuProgram program) => GpuRibbonValues.Of(card,
+        material is not null && ProceduralResourceSchema.Name(material.Kind) == "ProceduralMaterial" ? ProceduralPixelCompilation.Compile(ProceduralResourceSchema.ReadEffective(material)) : null, program);
 
     /// <summary>#341: the links of the Ribbon cards (lifted next to their particles), on CPU and GPU.</summary>
     internal static byte[] ApplyRibbons(byte[] bytes, GraphSnapshot graph)
@@ -51,17 +36,32 @@ internal static class ParticleMaterialRenderCompilation
         foreach (var card in flat.Nodes.Where(node => RibbonRendererSchema.Is(node.Kind)))
         {
             var links = ParticleMaterialBindings.Read(card.Parameters);
-            if (links.Count == 0) continue;
+            var gpu = RibbonRendererCompiler.IsGpuTopology(card);
+            if (links.Count == 0 && !gpu) continue;
             var edge = flat.Connections.SingleOrDefault(item => item.TargetNodeId == card.Id && item.TargetPortId == RendererInputs.MaterialPort);
             var material = edge is null ? null : flat.Nodes.FirstOrDefault(node => node.Id == edge.SourceNodeId);
             if (material is null || ProceduralResourceSchema.Name(material.Kind) != "ProceduralMaterial")
+            {
+                if (links.Count == 0) continue;
                 throw new InvalidDataException("Particle material links require a Procedural Material.");
+            }
             var parameters = ParticleMaterialBindings.Parameters(material);
-            var gpu = RibbonRendererCompiler.IsGpuTopology(card);
-            var sources = RequireRibbonLinks(flat, card, links, parameters, gpu);
+            var route = TopologyLayer.ParticleRoute.Decode(card);
+            if (route is null || route.System == Guid.Empty)
+                throw new InvalidDataException($"Ribbon renderer '{card.Name}' links particle values to its material, but its points have no particles. Clear the links, or draw a topology of particles.");
+            if (gpu) // #225: the lanes that the package's topology draw names, as floats
+            {
+                var program = GpuParticleEditorService.ReadState(flat.Nodes.Single(node => node.Id == route.System)).Program;
+                var values = RibbonValues(card, material, program);
+                if (values.Links.Count == 0) continue;
+                scene ??= JsonNode.Parse(bytes)!.AsObject();
+                Specialize(scene, material.Id, card.Id, null, values.Links, gpu: true, gpuSources: ParticleMaterialBindings.GpuSources(program),
+                    declaredParameters: parameters, modelSlots: values.MaterialSlots);
+                continue;
+            }
             scene ??= JsonNode.Parse(bytes)!.AsObject();
             var customSlots = new List<int>();
-            Specialize(scene, material.Id, card.Id, null, links, gpu, gpu ? null : customSlots, sources, parameters);
+            Specialize(scene, material.Id, card.Id, null, links, customSlots: customSlots, declaredParameters: parameters);
             if (customSlots.Count != 0) // slots past 15 take free lanes, as on a sprite
                 scene["cpuParticles"]!.AsArray().Single(draw => draw!["nodeId"]!.GetValue<Guid>() == card.Id)!["materialCustomSlots"] =
                     JsonSerializer.SerializeToNode(customSlots, Json);
@@ -134,7 +134,7 @@ internal static class ParticleMaterialRenderCompilation
                 ?? throw new InvalidDataException("A linked material parameter was removed. Clear its renderer link.");
             return ParticleMaterialBindings.Channels(b, declaration.ParameterWidth, gpu);
         });
-        // #337: a model's material reads the lanes its Render Graph fills (ModelParticleValues).
+        // #337: a model's material reads the lanes its Render Graph fills (ModelParticleValues), a GPU ribbon's those of its points (GpuRibbonValues).
         var slotMap = modelSlots?.ToList() ?? Enumerable.Range(0, 16).ToList();
         var requested = channelsByParameter.Values.SelectMany(c => c).Where(c => c >= 8).Select(c => c - 8).Distinct().ToArray();
         var occupied = requested.Where(slot => slot < 16).ToHashSet();
@@ -164,7 +164,7 @@ internal static class ParticleMaterialRenderCompilation
                 var values = new float[12];
                 values[2] = declaration.ParameterWidth; values[3] = 1;
                 for (var c = 0; c < channels.Length; ++c) values[4 + c] = channels[c];
-                if (modelSlots is null && gpuSources?.SingleOrDefault(s => s.Attribute == binding.Attribute) is { } gpuSource) // a model gets floats
+                if (modelSlots is null && gpuSources?.SingleOrDefault(s => s.Attribute == binding.Attribute) is { } gpuSource) // a model and a ribbon get floats
                     for (var c = 0; c < channels.Length; ++c) values[8 + c] = gpuSource.ScalarKind;
                 ops[i] = ops[i] with { Values = values };
             }

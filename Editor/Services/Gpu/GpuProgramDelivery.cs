@@ -152,6 +152,9 @@ public sealed record GpuTopologyDraw(Guid NodeId, string Rule, int TrailPoints, 
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public GpuRenderProgram? RenderGraph { get; init; }
+    /// <summary>#225: the attributes of the particles that the points carry for the material and the Render Graph (GpuRibbonValues).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<GpuPointValue>? PointValues { get; init; }
     /// <summary>Bounds (bounds.md §4): GPU renderers are Fixed only, a box in the scope owner's space.</summary>
     public RendererBoundsPayload Bounds { get; init; } = RendererBoundsPayload.GpuDefault;
     /// <summary>#140: built only for GPU Topology Points (a pointSetPublishes entry names it); never drawn.</summary>
@@ -558,7 +561,11 @@ public static class GpuProgramDeliveryService
             if (!states.Any(item => item.Node.Id == system && !item.State.IsFluid))
                 throw new InvalidDataException($"Ribbon renderer '{topologyDraws[system][0].Name}' draws GPU particles of a system that is not in this scope.");
         // #452: compiled here, because the budget counts what they need for every built point.
-        var ribbonGraphs = topologyDraws.Values.SelectMany(draws => draws).ToDictionary(draw => draw.Id, RibbonRendererCompiler.CompileGpuRenderGraph);
+        // #225: the material's lanes first, as the render configuration makes them alone (ParticleMaterialRenderCompilation.ApplyRibbons).
+        var ribbonValues = states.SelectMany(item => (topologyDraws.GetValueOrDefault(item.Node.Id) ?? []).Select(draw =>
+            (draw.Id, Values: ParticleMaterialRenderCompilation.RibbonValues(draw, RibbonMaterialSource(draw, flatNodes, flatIncoming), item.State.Program))))
+            .ToDictionary(item => item.Id, item => item.Values);
+        var ribbonGraphs = topologyDraws.Values.SelectMany(draws => draws).ToDictionary(draw => draw.Id, draw => RibbonRendererCompiler.CompileGpuRenderGraph(draw, ribbonValues[draw.Id]));
         ulong ownedBytes = 0;
         var interpolated = new List<InterpolatedRibbon>();
         foreach (var item in states)
@@ -577,7 +584,7 @@ public static class GpuProgramDeliveryService
                 foreach (var draw in topologyDraws.GetValueOrDefault(item.Node.Id) ?? [])
                 {
                     var route = TopologyLayer.ParticleRoute.Decode(draw)!;
-                    var bytes = GpuTopologyBytes(route, compiled.Capacity) + RibbonRenderBytes(route, compiled.Capacity, ribbonGraphs[draw.Id]);
+                    var bytes = GpuTopologyBytes(route, compiled.Capacity, ribbonValues[draw.Id].Rows) + RibbonRenderBytes(route, compiled.Capacity, ribbonGraphs[draw.Id]);
                     ownedBytes += bytes;
                     if (route.InterpolateNode is { } name)
                         interpolated.Add(new(name, draw.Name, GpuPointSetSources.TopologyPointCapacity(route, (int)compiled.Capacity), bytes));
@@ -655,7 +662,7 @@ public static class GpuProgramDeliveryService
                 {
                     TopologyDraws = draws.Select(draw => WithRibbonMaterial(
                         RibbonRendererCompiler.CreateGpuTopologyDraw(draw, flatIncoming, resources, sizeScale, ribbonGraphs[draw.Id]),
-                        draw, flatNodes, flatIncoming, resources)).ToArray()
+                        draw, flatNodes, flatIncoming, resources, ribbonValues[draw.Id])).ToArray()
                 };
             }
             if (GpuFieldReadback.Tags(node) is { Count: > 0 } fieldTags)
@@ -718,14 +725,15 @@ public static class GpuProgramDeliveryService
 
     // History (trail: 3 float4 per point; neighbour rules: 18 float4 per slot), meta, points (3 float4
     // each), segments and counters (neighbour rules: 16 + one per slot). With Interpolate (#409) a second set of points,
-    // segments and counters and one word per built point. The engines allocate the same.
-    internal static ulong GpuTopologyBytes(TopologyLayer.ParticleRoute route, uint capacity)
+    // segments and counters and one word per built point. valueRows (#225): a float4 each behind every point and trail point. The engines allocate the same.
+    internal static ulong GpuTopologyBytes(TopologyLayer.ParticleRoute route, uint capacity, int valueRows = 0)
     {
+        var point = 48UL + 16UL * (ulong)valueRows;
         if (route.GpuProgram is { } custom)
         {
             // Register words (#225, 4 bytes each) and the output row per slot, the ranks (2 per slot + count), 2 points and 1 segment per slot.
             var registerWords = custom.Packet.Length == 0 ? 0UL : (ulong)RegisterWords(custom.Packet);
-            return capacity * (registerWords * 4 + (ulong)custom.Stride * 4 + 8 + 2 * 48 + 4) + 4 + 32 + 16 + Interpolated(2UL * capacity);
+            return capacity * (registerWords * 4 + (ulong)custom.Stride * 4 + 8 + 2 * point + 4) + 4 + 32 + 16 + Interpolated(2UL * capacity);
         }
         var neighbours = route.Rule is "spatial" or "shortestPath" or "propagation";
         var points = route.Rule switch
@@ -733,12 +741,12 @@ public static class GpuProgramDeliveryService
             "trail" => (ulong)capacity * (ulong)(route.TrailPoints + 1), "radial" or "shortestPath" => 2UL * capacity,
             "spatial" or "propagation" => 2UL * capacity * (ulong)route.MaxNeighbors, "surfaceEdges" => 6UL * capacity, _ => capacity
         };
-        var history = route.Rule == "trail" ? (ulong)capacity * (ulong)route.TrailPoints * 48 + (ulong)capacity * 16
+        var history = route.Rule == "trail" ? (ulong)capacity * (ulong)route.TrailPoints * point + (ulong)capacity * 16
             : neighbours ? (ulong)capacity * 18 * 16 + (ulong)capacity * 16 : 16;
         var counters = neighbours ? (16UL + capacity) * 4 : 32;
-        return history + points * 48 + points * 4 + counters + 32 + Interpolated(points);
+        return history + points * point + points * 4 + counters + 32 + Interpolated(points);
 
-        ulong Interpolated(ulong built) => route.Subdivisions > 1 ? built * (ulong)route.Subdivisions * (48 + 4) + built * 4 + 32 : 0;
+        ulong Interpolated(ulong built) => route.Subdivisions > 1 ? built * (ulong)route.Subdivisions * (point + 4) + built * 4 + 32 : 0;
     }
 
     /// <summary>
@@ -770,18 +778,23 @@ public static class GpuProgramDeliveryService
 
     private sealed record GpuDrawMaterialData(object[] Materials, object[] Textures, object[] Inputs);
 
+    // What a GPU Ribbon Renderer has on its Material pin.
+    private static GraphNodeSnapshot? RibbonMaterialSource(GraphNodeSnapshot card, IReadOnlyDictionary<Guid, GraphNodeSnapshot> nodes,
+        ILookup<Guid, GraphConnectionSnapshot> incoming) =>
+        incoming[card.Id].SingleOrDefault(item => item.TargetPortId == RendererInputs.MaterialPort) is { } edge ? nodes.GetValueOrDefault(edge.SourceNodeId) : null;
+
     /// <summary>
     /// #181: a GPU Ribbon Renderer's Material pin (lifted onto the card's material port): nothing (the fixed strip shader),
     /// one Engine Material or a Procedural Material.
     /// </summary>
     private static GpuTopologyDraw WithRibbonMaterial(GpuTopologyDraw draw, GraphNodeSnapshot card,
         IReadOnlyDictionary<Guid, GraphNodeSnapshot> flatNodes, ILookup<Guid, GraphConnectionSnapshot> flatIncoming,
-        IRenderResourceBindingContext? resources)
+        IRenderResourceBindingContext? resources, GpuRibbonValues values)
     {
-        var edge = flatIncoming[card.Id].SingleOrDefault(item => item.TargetPortId == RendererInputs.MaterialPort);
-        if (edge is null || !flatNodes.TryGetValue(edge.SourceNodeId, out var source)) return draw;
+        if (values.Lanes.Count != 0) draw = draw with { PointValues = values.Lanes };
+        if (RibbonMaterialSource(card, flatNodes, flatIncoming) is not { } source) return draw;
         if (ProceduralResourceSchema.Name(source.Kind) == "ProceduralMaterial")
-            return draw with { ExposureCompensation = 0, Material = SpriteMaterial.Procedural, ProceduralMaterial = ParticleMaterialRenderCompilation.RibbonMaterial(card, source) };
+            return draw with { ExposureCompensation = 0, Material = SpriteMaterial.Procedural, ProceduralMaterial = ParticleMaterialRenderCompilation.RibbonMaterial(card, source, values.Links) };
         if (GraphNodeDefinition.Find(source.Kind)?.TypeName != "EngineMaterial")
             throw new InvalidDataException($"GPU Ribbon Renderer '{card.Name}': its Material pin takes an Engine or a Procedural Material.");
         var material = ReadMaterialBindings(source, resources, flatNodes, flatIncoming);

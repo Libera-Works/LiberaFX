@@ -27,6 +27,9 @@ public static class GpuRenderKernel
     /// <summary>#128: a GPU ribbon's Render Graph (GpuTopologyRender) reads each strip point's unit tangent here
     /// (render slot 24). Only ribbon kernels may read it.</summary>
     public const string RibbonTangentUniform = "ribbonTangent";
+    /// <summary>#225: a GPU ribbon's packet declares the lanes its points carry of their particles, all Float (GpuShared/RibbonPointValues.lsl):
+    /// lane n is its attribute word n.</summary>
+    public static AttributeDeclaration PointValue(int lane) => new($"PointValue{lane:D2}", GpuType.Float);
 
     /// <summary>
     /// #128: the Ribbon contract's output row, as GpuTopologyRender reads it: position 0-2, size 3-4 (Width = X),
@@ -140,8 +143,9 @@ public static class GpuRenderKernel
                     !(ribbon && node.Uniform == RibbonTangentUniform)))
                 Add($"Uniform '{node.Uniform}' is not available in a GPU Render Graph.", node.Id);
             // #128: a GPU ribbon point (GpuTopologyRender) is a position, a size (width, width) and a colour.
-            if (ribbon && node.Op == GpuOp.ReadAttribute && node.Attribute is not ("Position" or "Color" or "Size" or "Age" or "Lifetime"))
-                Add($"A GPU ribbon point has no attribute '{node.Attribute}' (Position, Size, Color, Age and Lifetime only).", node.Id);
+            if (ribbon && node.Op == GpuOp.ReadAttribute && node.Attribute is not ("Position" or "Color" or "Size" or "Age" or "Lifetime") &&
+                    (node.Attribute is null || ParticleAbi.IsBuiltinAttribute(node.Attribute)))
+                Add($"A GPU ribbon point has no attribute '{node.Attribute}' (Position, Size, Color, Age, Lifetime and its point values only).", node.Id);
             if (node.Op == GpuOp.ReadAttribute && (node.Attribute is null || !declared.TryGetValue(node.Attribute, out var type) || type != node.Type))
                 Add($"Particle attribute '{node.Attribute}' is not declared with type {node.Type}.", node.Id);
             if (node.Inputs.Any(input => input == "" || !kernel.Nodes.Any(other => other.Id == input)))

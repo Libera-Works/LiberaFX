@@ -698,6 +698,7 @@ internal static class Program
             InitializeIsolatedUi();
             LiberaFx.Tests.RenderGraphTests.Run();
             LiberaFx.Tests.RenderParticleCustomTests.Run();
+            LiberaFx.Tests.GpuRibbonValuesTests.Run();
             return;
         }
         if (args is ["--topology-fixtures", var topologyDirectory])

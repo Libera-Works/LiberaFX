@@ -513,8 +513,8 @@ public static class RibbonRendererCompiler
     /// #128: a Render Graph other than the default runs on the GPU per built point (GpuTopologyRender); the default one is a
     /// pass-through and is not evaluated (null).
     /// </summary>
-    public static Services.Gpu.GpuRenderProgram? CompileGpuRenderGraph(GraphNodeSnapshot node) =>
-        node.ChildGraph is { } child && !IsDefaultRenderGraph(node.Kind, child) ? Services.Gpu.GpuRenderGraph.CompileRibbon(node) : null;
+    public static Services.Gpu.GpuRenderProgram? CompileGpuRenderGraph(GraphNodeSnapshot node, GpuRibbonValues? values = null) =>
+        node.ChildGraph is { } child && !IsDefaultRenderGraph(node.Kind, child) ? Services.Gpu.GpuRenderGraph.CompileRibbon(node, values) : null;
 
     /// <summary>
     /// The GPU program's copy of a Ribbon renderer of its particles (W6-2). The GPU builds the strips; with nothing on the
