@@ -86,8 +86,7 @@ public:
             const auto consumer = FLiberaGpuParticleConsumerLease::Acquire(State->ParticleResources);
             if (!consumer || !consumer->Owner->ParticleBuffer()) return false;
             const auto particles = graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->DrawnParticles())); // #250
-            const auto customData = consumer->Owner->DrawnCustom() ? graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->DrawnCustom())) : nullptr;
-            const auto outputs = AddLiberaGpuRenderGraphPass(graph, particles, customData, count, render, GMaxRHIFeatureLevel,
+            const auto outputs = AddLiberaGpuRenderGraphPass(graph, particles, count, render, GMaxRHIFeatureLevel,
                 *State->ProfileName, consumer->Owner->DrawnBase());
             if (!outputs) return false;
             kept = graph.ConvertToExternalBuffer(outputs);
@@ -148,9 +147,8 @@ bool ULiberaGpuEffectRuntime::RequestDecalRows(const FString& flowId, const FMat
         {
             RDG_EVENT_SCOPE(graph, "LiberaGpu.DecalRows");
             const auto particles = graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->DrawnParticles())); // #250
-            const auto customData = consumer->Owner->DrawnCustom() ? graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->DrawnCustom())) : nullptr;
             const auto render = state->RenderView(cameraInverseView, cameraOrigin, time, *step, cameraProjection);
-            if (const auto outputs = AddLiberaGpuRenderGraphPass(graph, particles, customData, count, render, GMaxRHIFeatureLevel,
+            if (const auto outputs = AddLiberaGpuRenderGraphPass(graph, particles, count, render, GMaxRHIFeatureLevel,
                     *state->ProfileName, consumer->Owner->DrawnBase()))
             {
                 if (!readback->Readbacks[free]) readback->Readbacks[free] = MakeUnique<FRHIGPUBufferReadback>(TEXT("LiberaGpu.DecalRows"));

@@ -823,11 +823,6 @@
           "slot": -1
         },
         {
-          "name": "CustomData",
-          "engineName": "_CustomData",
-          "slot": -1
-        },
-        {
           "name": "Positions",
           "engineName": "_Positions",
           "slot": -1
@@ -865,11 +860,6 @@
         {
           "name": "SpawnTotal",
           "engineName": "_SpawnTotal",
-          "slot": -1
-        },
-        {
-          "name": "CustomStride",
-          "engineName": "_CustomStride",
           "slot": -1
         },
         {
@@ -1016,6 +1006,11 @@
           "name": "Reserved2",
           "engineName": "_Reserved2",
           "slot": -1
+        },
+        {
+          "name": "Reserved3",
+          "engineName": "_Reserved3",
+          "slot": -1
         }
       ]
     },
@@ -1072,11 +1067,6 @@
         {
           "name": "Particles",
           "engineName": "_Particles",
-          "slot": -1
-        },
-        {
-          "name": "CustomData",
-          "engineName": "_CustomData",
           "slot": -1
         },
         {
@@ -1573,7 +1563,7 @@
       "moduleVersion": 10,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuParticle.compute",
-      "textHash": "7071ec2ceb647ced43429491171192b78c06761e4aa1d9a0a23ecc60b4bcf39d",
+      "textHash": "f886989672e0015516217623a54fede26f87e1c4a910a059812452f8bc0aa543",
       "sources": [
         "Runtime/Resources/LiberaGpuParticleD3D12.compute",
         "Runtime/Gpu/Modules/LiberaGpuParticleModule.generated.cs"
@@ -1582,11 +1572,6 @@
         {
           "name": "Particles",
           "engineName": "_Particles",
-          "slot": -1
-        },
-        {
-          "name": "CustomData",
-          "engineName": "_CustomData",
           "slot": -1
         },
         {
@@ -1839,11 +1824,6 @@
           "slot": -1
         },
         {
-          "name": "CustomData",
-          "engineName": "_CustomData",
-          "slot": -1
-        },
-        {
           "name": "Instructions",
           "engineName": "_Instructions",
           "slot": -1
@@ -1912,11 +1892,6 @@
         {
           "name": "Particles",
           "engineName": "_Particles",
-          "slot": -1
-        },
-        {
-          "name": "CustomData",
-          "engineName": "_CustomData",
           "slot": -1
         },
         {
@@ -2175,11 +2150,6 @@
         {
           "name": "Drawn",
           "engineName": "_Drawn",
-          "slot": -1
-        },
-        {
-          "name": "CustomData",
-          "engineName": "_CustomData",
           "slot": -1
         },
         {
@@ -2647,11 +2617,6 @@
         {
           "name": "Drawn",
           "engineName": "_Drawn",
-          "slot": -1
-        },
-        {
-          "name": "CustomData",
-          "engineName": "_CustomData",
           "slot": -1
         },
         {

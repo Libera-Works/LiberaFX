@@ -41,7 +41,7 @@ namespace LiberaFx.Unity
         void GatherParticleFields(LiberaGpuParticleResources state)
         {
             foreach (var gather in particleFieldGathers)
-                gather.Step(state.particles, state.particleLayout, state.custom, program.capacity, program.customFloatStride);
+                gather.Step(state.particles, state.particleLayout, program.capacity);
         }
 
         void ReleaseParticleFieldGathers()

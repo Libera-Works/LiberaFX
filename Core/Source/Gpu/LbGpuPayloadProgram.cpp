@@ -1,6 +1,7 @@
 // #139 GPU payloads (liberafx/engine/Gpu/LbGpuPayload.h): one GPU particle program's delivery: metadata, kernels and their
 // packets, resources (Scene Depth and generated slots), constraints and renderer bindings.
 #include "LbGpuPayloadDetail.h"
+#include "LbGpuNamedRows.h"
 #include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
 #include "liberafx/engine/Renderer/LbParticleSprite.h"
 #include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
@@ -14,7 +15,8 @@ namespace liberafx::gpu_payload::detail {
 
 namespace gpu_payload_program_detail {
 
-auto constraint(const BlockReader& in, const blocks::GpuConstraintRecord& values, const std::string& where, std::uint32_t customStride, Constraints& out) -> bool
+// named gets the solver's words: with the kernels' it is what the particle holds.
+auto constraint(const BlockReader& in, const blocks::GpuConstraintRecord& values, const std::string& where, gpu::LbNamedWords& named, Constraints& out) -> bool
 {
     auto c = Constraints{};
     const auto real = [](float value, float minimum, float maximum, float& target) {
@@ -22,10 +24,11 @@ auto constraint(const BlockReader& in, const blocks::GpuConstraintRecord& values
         return within(value, minimum, maximum);
     };
     constexpr auto maxFloat = std::numeric_limits<float>::max();
-    // Whether words from offset on lie in the particle's custom words.
+    // Eight words are two rows. Whether they lie in the particle comes out with its layout (layoutWithNamed).
     const auto words = [&](std::uint32_t offset, std::uint32_t count, std::uint32_t& target) {
         target = offset;
-        return offset < customStride && customStride - offset >= count;
+        if (offset >= gpu::kLbGpuMaxParticleRows * 4) return false;
+        return count == 8 ? gpu::addNamedWord(named, offset, 4) && gpu::addNamedWord(named, offset + 4, 4) : gpu::addNamedWord(named, offset, count);
     };
     const auto optional = [&](std::int32_t offset, std::uint32_t& target) {
         if (offset >= 0) return words(static_cast<std::uint32_t>(offset), 1, target);
@@ -49,13 +52,13 @@ auto constraint(const BlockReader& in, const blocks::GpuConstraintRecord& values
         !words(values.linkOffset, 8, c.linkOffset) || !words(values.restOffset, 8, c.restOffset) || !words(values.invMassOffset, 1, c.invMassOffset) ||
         !optional(values.restScaleOffset, c.restScaleOffset) || !optional(values.tensionOffset, c.tensionOffset))
         return in.fail(where, "1-32 iterations, 1-8 substeps, damping 0-1, break stretch 0 or above 1, at "
-            "most 8 shapes, collide radius 0 or more, collide friction 0-1, and solver words inside the custom attributes");
+            "most 8 shapes, collide radius 0 or more, collide friction 0-1, and solver words inside the particle");
     out = c;
     return true;
 }
 
 // metadata.constraints: the system's Constraints from top to bottom. Each has link words of its own; the rest is the particle's.
-auto constraints(const BlockReader& in, const blocks::GpuMetadataRecord& metadata, const std::string& where, std::uint32_t customStride,
+auto constraints(const BlockReader& in, const blocks::GpuMetadataRecord& metadata, const std::string& where, gpu::LbNamedWords& named,
     std::vector<Constraints>& out) -> bool
 {
     out.clear();
@@ -65,7 +68,7 @@ auto constraints(const BlockReader& in, const blocks::GpuMetadataRecord& metadat
     {
         auto c = Constraints{};
         const auto entry = path(where, index);
-        if (!constraint(in, list[index], entry, customStride, c)) return false;
+        if (!constraint(in, list[index], entry, named, c)) return false;
         const auto apart = [](std::uint32_t x, std::uint32_t y) { return x + 8 <= y || y + 8 <= x; };
         auto own = apart(c.linkOffset, c.restOffset);
         for (const auto& other : out)
@@ -144,8 +147,7 @@ auto materialParameters(const BlockReader& in, const blocks::GpuRendererRecord& 
         where, !model, stride, out);
 }
 
-// customWords: the words of the program's named attributes, which the Render Graph may read (#127 Orientation, #225).
-auto renderer(const BlockReader& in, const blocks::GpuRendererRecord& item, const std::string& where, std::uint32_t customWords, Renderer& out) -> bool
+auto renderer(const BlockReader& in, const blocks::GpuRendererRecord& item, const std::string& where, std::uint32_t particleLayout, Renderer& out) -> bool
 {
     auto& reader = in.reader;
     out.flowId = in.string(item.flowId);
@@ -210,7 +212,7 @@ auto renderer(const BlockReader& in, const blocks::GpuRendererRecord& item, cons
         return reader.fail(where + ".viewDependent", problem);
     out.viewDependent = item.viewDependent;
     if (!spriteAnimation(in, item.spriteAnimation, where + ".spriteAnimation", out.spriteAnimation) ||
-        !renderProgram(reader, graphSource(in, *in.row(item.renderGraph)), where + ".renderGraph", out.kind, false, out.renderGraph, customWords) ||
+        !renderProgram(reader, graphSource(in, *in.row(item.renderGraph)), where + ".renderGraph", out.kind, false, out.renderGraph, particleLayout) ||
         ((out.kind == RendererKind::Sprite || out.kind == RendererKind::Model) &&
             !materialParameters(in, item, where, out.renderGraph.stride, out.materialParameters)) ||
         !target(in, item.target, where, out.target) || !bounds(in, item.bounds, where, out.bounds))
@@ -295,8 +297,8 @@ auto program(const BlockReader& in, const blocks::GpuProgramRecord& record, cons
     }
     if (!whole(metadata.capacity, 1, gpu::kLbGpuMaxParticlesPerPlayer, out.capacity))
         return reader.fail(meta + ".capacity", "must be 1..1000000");
-    out.customFloatStride = metadata.customFloatStride;
-    if (!constraints(in, metadata, meta + ".constraints", out.customFloatStride, out.constraints)) return false;
+    auto namedWords = gpu::LbNamedWords{}; // what the kernels and the solver write
+    if (!constraints(in, metadata, meta + ".constraints", namedWords, out.constraints)) return false;
 
     // Kernels: one Spawn and one Update packet, each matching its metadata entry.
     const auto infos = in.rows(metadata.kernels);
@@ -318,20 +320,24 @@ auto program(const BlockReader& in, const blocks::GpuProgramRecord& record, cons
         kernel.packet.assign(packet.begin(), packet.end());
         if (!resolveOperators(reader, packetNames(in, entry.operators, entry.operatorPacks), at, kernel.packet, &out.nodePacks)) return false;
         auto message = std::string{};
-        const auto valid = validateKernelPacket(kernel.packet.data(), kernel.packet.size(), kernel.id, stage, out.customFloatStride, uses[stage], &message);
+        const auto valid = validateKernelPacket(kernel.packet.data(), kernel.packet.size(), kernel.id, stage, uses[stage], &message);
         if (valid != Result::Ok) return reader.fail(at, "kernel " + kernel.id + ": " + message, valid);
         kernel.instructions = detail::word(kernel.packet.data() + 12);
         kernel.registers = detail::word(kernel.packet.data() + 16);
     }
     if (out.kernels[0].id == out.kernels[1].id) return reader.fail(where + ".registerKernels", "duplicate kernel id");
     // #225: the rows of a particle follow from what is written; the solver writes Velocity. Every reader takes the word from here.
-    out.particleLayout = gpu::gpuParticleLayout(uses[0].writes | uses[1].writes | (out.constraints.empty() ? 0u : 1u << gpu::kLbGpuParticleVelocitySlot));
-    if (uses[0].particleLayout != out.particleLayout || uses[1].particleLayout != out.particleLayout ||
+    auto agree = true;
+    for (const auto& use : uses)
+        for (const auto& [word, numbers] : use.named) agree = gpu::addNamedWord(namedWords, word, numbers) && agree;
+    out.particleLayout = gpu::layoutWithNamed(gpu::gpuParticleLayout(uses[0].writes | uses[1].writes |
+        (out.constraints.empty() ? 0u : 1u << gpu::kLbGpuParticleVelocitySlot)), namedWords);
+    if (!agree || out.particleLayout == 0 || uses[0].particleLayout != out.particleLayout || uses[1].particleLayout != out.particleLayout ||
         metadata.particleStride != gpu::gpuParticleBytes(out.particleLayout))
-        return reader.fail(meta, "the package has a particle of " + std::to_string(metadata.particleStride) + " bytes, and its kernels write one of " +
-            std::to_string(gpu::gpuParticleBytes(out.particleLayout)) + ": export the effect again", Result::UnsupportedBinary);
-    if (gpu::gpuParticleStorageBytes(out.capacity, out.particleLayout, out.customFloatStride) > gpu::kLbGpuMaxWorkBytes)
-        return reader.fail(meta, "particle and custom attribute memory budget exceeded", Result::InsufficientWork);
+        return reader.fail(meta, "the package has a particle of " + std::to_string(metadata.particleStride) +
+            " bytes, which is not the one that its kernels write: export the effect again", Result::UnsupportedBinary);
+    if (gpu::gpuParticleStorageBytes(out.capacity, out.particleLayout) > gpu::kLbGpuMaxWorkBytes)
+        return reader.fail(meta, "particle memory budget exceeded", Result::InsufficientWork);
     auto seen = std::array<bool, 2>{};
     for (auto index = std::size_t{}; index < 2; ++index)
     {
@@ -436,15 +442,15 @@ auto program(const BlockReader& in, const blocks::GpuProgramRecord& record, cons
     for (auto index = std::size_t{}; index < renderers.size(); ++index)
     {
         auto binding = Renderer{};
-        if (!renderer(in, renderers[index], path(where + ".rendererBindings", index), out.customFloatStride, binding)) return false;
+        if (!renderer(in, renderers[index], path(where + ".rendererBindings", index), out.particleLayout, binding)) return false;
         const auto step = std::find(renderSteps.begin(), renderSteps.end(), binding.flowId);
         if (step == renderSteps.end() || !out.renderers[static_cast<std::size_t>(step - renderSteps.begin())].flowId.empty())
             return reader.fail(path(where + ".rendererBindings", index), "the binding names no RenderSprite step, or one already bound");
         out.renderers[static_cast<std::size_t>(step - renderSteps.begin())] = std::move(binding);
     }
-    return topologyDraws(in, record, where + ".topologyDraws", out.capacity, out.customFloatStride, out.topologyDraws) &&
+    return topologyDraws(in, record, where + ".topologyDraws", out.capacity, out.particleLayout, out.topologyDraws) &&
         fieldSource(in, record.fieldSource, where + ".fieldSource", out.fieldSource) &&
-        particleFields(in, record, where + ".particleFields", out.customFloatStride, out.particleFields) &&
+        particleFields(in, record, where + ".particleFields", out.particleLayout, out.particleFields) &&
         pointSetPublishes(in, record, where + ".pointSetPublishes", out.capacity, out.topologyDraws, out.pointSetPublishes) &&
         constraintLinks(reader, where, out) && recordsEvents(reader, where, out) &&
         eventSpawn(in, record, where + ".eventSpawn", out);

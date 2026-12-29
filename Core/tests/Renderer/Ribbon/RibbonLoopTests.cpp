@@ -562,10 +562,11 @@ void gpuParticleValues()
         c.Planes = 1u | (rows << 9u);
         c.Tint = float4(1, 1, 1, 1);
         c.Particles.assign(c.Capacity, LiberaParticle{});
-        // #225: the lanes, by the slots of attributes: a fixed one, words of the named ones (two a particle) as a whole number and
+        // #225: the lanes, by the slots of attributes: a fixed one, words of the named ones (a row of them) as a whole number and
         // as a bool, one that nothing writes, and from the next row on the second word as it is.
-        c.PointValues = {2, 4, LIBERA_PARTICLE_NAMED_SLOT | 1 << 16, (LIBERA_PARTICLE_NAMED_SLOT + 1) | 3 << 16, 65535, LIBERA_PARTICLE_NAMED_SLOT + 1, 65535, 65535, 65535};
-        c.CustomData.assign(c.Capacity * 2, 0);
+        constexpr auto named = LIBERA_PARTICLE_NAMED_SLOT + kFirstNamed;
+        c.PointValues = {4, named | 1 << 16, (named + 1) | 3 << 16, 65535, named + 1, 65535, 65535, 65535};
+        c.Named.assign(c.Capacity, {});
         c.PointRows = {float4(1, 0, 0, 0), float4(0, 1, 0, 0), float4(0, 0, 1, 0)};
         c.Meta.assign(c.Capacity, uint4(0, 0, 0, 0));
     };
@@ -580,8 +581,7 @@ void gpuParticleValues()
         LiberaParticleSetSeed(p, 100 + slot);
         LiberaParticleSetAlive(p, true);
         LiberaParticleSetRotation(p, float(custom));
-        c.CustomData[slot * 2] = std::uint32_t(-int(custom));
-        c.CustomData[slot * 2 + 1] = asuint(custom + 0.5);
+        c.Named[slot] = uint4(std::uint32_t(-int(custom)), asuint(custom + 0.5), 0, 0);
     };
     const auto clear = [](Context& c, std::uint32_t rows)
     {

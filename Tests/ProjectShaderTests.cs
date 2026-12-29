@@ -88,7 +88,7 @@ internal static class ProjectShaderTests
             try
             {
                 GpuRenderKernel.Compile(new KernelGraph { Id = "render", Stage = KernelStage.Render, Writes = [new("w", "output:0", "s")],
-                    Nodes = [new() { Id = "a", Op = GpuOp.Constant, Type = GpuType.Float, Value = [1] }, new() { Id = "s", Op = step, Type = GpuType.Float, Inputs = ["a", "a", "a"] }] }, ParticleAbi.Attributes);
+                    Nodes = [new() { Id = "a", Op = GpuOp.Constant, Type = GpuType.Float, Value = [1] }, new() { Id = "s", Op = step, Type = GpuType.Float, Inputs = ["a", "a", "a"] }] }, GpuParticleRecord.Fixed);
                 throw new InvalidOperationException("A Render Graph took a project's shader function.");
             }
             catch (GpuValidationException error) { Require(error.Message.Contains("studio.nodes.fx/Step", StringComparison.Ordinal), "The refusal names the operator: " + error.Message); }

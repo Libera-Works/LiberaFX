@@ -31,20 +31,16 @@ namespace LiberaFx.Unity
 
         internal void CopyPrevious() => Copy(resources.particles, blendPrevious, resources.ParticleBase);
 
-        // The mix joins the list; true: CopyDrawn has to follow when the list has run.
+        // The mix joins the list; true: there is none, and CopyDrawn has to follow when the list has run.
         internal bool AddDrawn(double blend)
         {
             if (blend < 1) AddBlend((float)blend);
-            return blend >= 1 || program.customFloatStride != 0;
+            return blend >= 1;
         }
 
-        internal void CopyDrawn(double blend)
-        {
-            if (blend >= 1) Copy(resources.particles, blendDrawn, resources.ParticleBase);
-            CopyCustom(resources);
-        }
+        internal void CopyDrawn() => Copy(resources.particles, blendDrawn, resources.ParticleBase);
 
-        // Every particle dead (the slot's range of a pooled system); custom data is left, as for a system of its own.
+        // Every particle dead (the slot's range of a pooled system).
         void ClearParticles(LiberaGpuParticleResources state)
         {
             FlushPooledStep(state);
@@ -59,13 +55,11 @@ namespace LiberaFx.Unity
             if (resources?.poolSlot == null) return;
             var particles = LiberaGpuLayout.NewParticles(program.capacity, program.particleLayout);
             particles.SetData(new Vector4[particles.count]);
-            var custom = new ComputeBuffer(Math.Max(1, program.capacity * program.customFloatStride), 4);
-            custom.SetData(new uint[custom.count]);
             var quad = CreateQuad();
             var args = new ComputeBuffer(1, 20, ComputeBufferType.IndirectArguments);
             args.SetData(new uint[] { quad.GetIndexCount(0), (uint)program.capacity, quad.GetIndexStart(0), quad.GetBaseVertex(0), 0 });
             var previous = resources;
-            resources = new LiberaGpuParticleResources(particles, program.particleLayout, custom, null, args, quad);
+            resources = new LiberaGpuParticleResources(particles, program.particleLayout, null, args, quad);
             previous.CloseScope();
             previous.Retire();
             properties = CreateProperties(resources);

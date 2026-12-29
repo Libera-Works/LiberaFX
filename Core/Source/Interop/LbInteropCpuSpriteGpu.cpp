@@ -60,7 +60,6 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_cpu_sprite_gpu(L
         full.instructions = gpu.program->instructions;
         full.registers = gpu.program->registers;
         std::copy(gpu.program->slots.begin(), gpu.program->slots.end(), full.slots);
-        full.customStride = gpu.customStride;
         full.inputCount = static_cast<std::uint32_t>(gpu.inputs.size());
         full.positionSource = static_cast<std::uint32_t>(gpu.positionSource);
         full.sizeSource = static_cast<std::uint32_t>(gpu.sizeSource);
@@ -75,22 +74,21 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_cpu_sprite_gpu(L
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_cpu_sprite_gpu_pack(const LiberaCpuSpriteGpuInput* inputs, uint32_t inputCount,
-    uint32_t customStride, uint32_t particleLayout, const LiberaRenderParticle* values, uint64_t count, const double* custom, uint32_t customSlots,
-    uint32_t* particleWords, float* customWords, const float* randoms)
+    uint32_t particleLayout, const LiberaRenderParticle* values, uint64_t count, const double* custom, uint32_t customSlots,
+    uint32_t* particleWords, const float* randoms)
 {
-    if ((inputCount && !inputs) || customStride > 64 || count > SIZE_MAX) return LIBERA_INVALID_ARGUMENT;
+    if ((inputCount && !inputs) || count > SIZE_MAX) return LIBERA_INVALID_ARGUMENT;
     auto program = CpuSpriteProgram{};
-    program.customStride = customStride;
     program.particleLayout = particleLayout;
     program.inputs.reserve(inputCount);
     for (auto index = 0u; index < inputCount; ++index) {
         const auto& input = inputs[index];
-        if (input.source > LIBERA_CPU_SPRITE_GPU_INPUT_CUSTOM || input.offset + input.width > customStride)
+        if (input.source > LIBERA_CPU_SPRITE_GPU_INPUT_CUSTOM || input.width > 4)
             return LIBERA_INVALID_ARGUMENT;
         program.inputs.push_back({static_cast<Source>(input.source), input.index, input.offset, input.width});
     }
     return interop_detail::toLiberaResult(packCpuSpriteGpuParticles(program, particles(values), static_cast<std::size_t>(count),
-        custom, customSlots, particleWords, customWords, randoms));
+        custom, customSlots, particleWords, randoms));
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_cpu_sprite_gpu_position_box(const LiberaRenderParticle* values, uint64_t count,

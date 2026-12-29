@@ -178,11 +178,10 @@ bool FLiberaCpuSpriteGpuParityTest::RunTest(const FString&)
         frame.Count = int32(count);
         frame.ParticleLayout = caseDraw.gpuRenderGraph->particleLayout;
         frame.Particles.SetNumUninitialized(int32(count * liberafx::gpu::gpuParticleWords(frame.ParticleLayout)));
-        frame.Custom.SetNumUninitialized(int32(count * caseDraw.gpuRenderGraph->customStride));
         double lanes[16]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
         if (!TestTrue(TEXT("Pack"), liberafx::packCpuSpriteGpuParticles(*caseDraw.gpuRenderGraph, particles.GetData(), count,
                 customSlots ? custom.GetData() : nullptr, std::size_t(customSlots), frame.Particles.GetData(),
-                frame.Custom.IsEmpty() ? nullptr : frame.Custom.GetData(), procedural ? randoms.GetData() : nullptr) ==
+                procedural ? randoms.GetData() : nullptr) ==
                 liberafx::Result::Ok &&
                 liberafx::convertCoordinates(basis, liberafx::SpatialValueKind::CanonicalDrawTransform, true, lanes, 16, lanes) ==
                 liberafx::Result::Ok))

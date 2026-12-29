@@ -1,9 +1,9 @@
 float ParticleMaterialCustom(ParticleMaterialValues particle, uint channel, uint kind LIBERA_CONTEXT_PARAMS)
 {
 #if LIBERA_GPU_PARTICLE_CUSTOM
-    if(channel>=PixelCustomStride) return 0.0;
-    uint raw=PixelCustomData[uint(particle.index)*PixelCustomStride+channel];
-    return ParticleCustomDecodeBits(raw,kind);
+    // #225: the channel is the attribute's word in its particle; past the last one nothing writes it.
+    if(channel/4u>=PixelParticleRows) return 0.0;
+    return ParticleCustomDecodeBits(PixelParticles[uint(particle.index)*PixelParticleRows+channel/4u][channel%4u],kind);
 #else
 #ifdef LIBERA_INSTANCE_WORDS
     if(particle.wordCount!=0u)

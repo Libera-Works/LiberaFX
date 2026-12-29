@@ -13,9 +13,9 @@ internal static class GpuRibbonValuesTests
     {
         // The attributes of RenderParticleCustomTests: Glow (Float), Heat (Float3), Hot (Bool), Count (Int), Spare (Float2, nothing writes it).
         var program = RenderParticleCustomTests.State().Program;
-        var words = ParticleAbi.ComputeExtendedLayout(GpuStoredAttributes.Of(program)).Offsets;
+        var words = GpuStoredAttributes.Of(program).Named;
         GpuPointValue Word(string name, int component = 0, GpuType type = GpuType.Float) =>
-            new((int)GpuParticleLayout.NamedSlot + words[name].FloatOffset + component, (int)type);
+            new((int)GpuParticleLayout.NamedSlot + words[name].Word + component, (int)type);
         var unwritten = new GpuPointValue(GpuRibbonValues.NotStored, (int)GpuType.Float);
 
         // A material without links finds the attributes by its parameters' names, whole numbers and bools too.

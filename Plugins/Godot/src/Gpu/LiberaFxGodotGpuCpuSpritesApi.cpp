@@ -150,7 +150,7 @@ auto CpuSpriteGpu::chainHash() const -> std::uint64_t
         mix(&program.stride, sizeof program.stride);
         mix(&program.registers, sizeof program.registers);
         mix(program.slots.data(), sizeof(program.slots[0]) * program.slots.size());
-        mix(&config.program->customStride, sizeof config.program->customStride);
+        mix(&config.program->particleLayout, sizeof config.program->particleLayout);
     }
     mix(&config.parts, sizeof config.parts);
     if (!config.timeline.empty()) mix(config.timeline.data(), config.timeline.size() * sizeof(float));
@@ -243,10 +243,8 @@ auto CpuSpriteGpu::takeFrame() -> std::shared_ptr<CpuSpriteGpuFrame>
         if (!frame || frame.use_count() != 1) continue;
         // Reset like a new frame, keeping the arrays' storage (resized by the caller, mostly to the same size).
         auto particles = std::move(frame->particles);
-        auto custom = std::move(frame->custom);
         *frame = CpuSpriteGpuFrame{};
         frame->particles = std::move(particles);
-        frame->custom = std::move(custom);
         return frame;
     }
     auto made = std::make_shared<CpuSpriteGpuFrame>();

@@ -1,6 +1,6 @@
 using System.Numerics;
 using LiberaFx.Converter.Ir;
-using NamedOffsets = System.Collections.Generic.IReadOnlyDictionary<string, (int FloatOffset, LiberaFx.Converter.Gpu.GpuType Type)>;
+using NamedOffsets = System.Collections.Generic.IReadOnlyDictionary<string, (int Word, LiberaFx.Converter.Gpu.GpuType Type)>;
 
 namespace LiberaFx.Converter.Gpu;
 
@@ -90,7 +90,7 @@ internal static class GpuIr
         stage == KernelStage.Render ? GpuRenderKernel.OutputOffset(name) : AttributeSlot(name, named);
 
     private static uint AttributeSlot(string name, NamedOffsets named) => Enum.TryParse<GpuAttributeSlot>(name, out var slot) ? (uint)slot
-        : GpuParticleLayout.NamedSlot + (uint)named[name].FloatOffset;
+        : GpuParticleLayout.NamedSlot + (uint)named[name].Word;
 
     private static GpuInstructionWords Words(GpuNode node, KernelStage stage, NamedOffsets named) => node.Op switch
     {

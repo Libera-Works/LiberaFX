@@ -65,7 +65,7 @@ internal static class ParticleDynamicRateTests
         var metadata = program.GetProperty("delivery").GetProperty("metadata");
         Require(metadata.GetProperty("version").GetInt32() == LiberaFx.Models.FormatVersions.GpuMetadata &&
             metadata.GetProperty("dynamicSpawnRate").GetBoolean() &&
-            metadata.TryGetProperty("customFloatStride", out _), "GPU dynamic-rate metadata is incomplete.");
+            metadata.TryGetProperty("particleStride", out _), "GPU dynamic-rate metadata is incomplete.");
         var baseline = SpawnableGroupPackage.Compile(graph);
         var draft = baseline with { RootRenderConfiguration = render, RootGpuPrograms = programs, DynamicEmissionKeepAlive = true };
         var restored = SpawnableGroupPackageBinary.Deserialize(SpawnableGroupPackageBinary.Serialize(draft));

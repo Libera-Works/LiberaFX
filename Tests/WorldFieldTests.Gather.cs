@@ -62,7 +62,7 @@ internal static partial class WorldFieldTests
         Require(node.IsFieldCollect && node.FieldReadbackSummary == LiberaFx.Services.Settings.LocalizationService.Shared.Get("Field.Gather.Cpu"),
             "A Particle Field over a CPU system notes its frame lag: " + node.FieldReadbackSummary);
 
-        // GPU source: no tag; the GPU program carries a particleFields entry (attribute names resolved to CustomData words).
+        // GPU source: no tag; the GPU program carries a particleFields entry (attribute names resolved to words of the particle).
         var gpuFields = Fields([Kind(WorldFieldTable.GatherKind, "Heat", ("system", "Sparks"), ("channel", 2d), ("attribute", "Heat"),
             ("offset", new[] { 1d, 0, 0 }), ("extent", new[] { 2d, 2, 2 }), ("cell", .5))]);
         var gpuEffect = gpuFields with { Nodes = [.. gpuFields.Nodes, GpuSparks("Sparks")] };

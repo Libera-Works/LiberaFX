@@ -35,9 +35,8 @@
     // #277: the particles the built points show: a fixed-step effect's between its last two steps (gpu-particle-blend), else
     // Particles again. Only Build reads it; links, order, neighbours and Trail history come from Particles.
     { "name": "Drawn", "kind": "buffer", "type": "LiberaParticle", "rows": true, "layout": "ParticleLayout" },
-    // #225: the program's named attributes, and which of them a point's value rows hold (GpuShared/RibbonPointValues.lsl).
-    // Bindings: 10 storage buffers (Unreal and Unity: 5 SRVs and 5 UAVs, of 64 and 8).
-    { "name": "CustomData", "kind": "buffer", "type": "uint" },
+    // #225: which attributes of the particle a point's value rows hold (GpuShared/RibbonPointValues.lsl).
+    // Bindings: 9 storage buffers (Unreal and Unity: 4 SRVs and 5 UAVs, of 64 and 8).
     { "name": "PointValues", "kind": "buffer", "type": "uint" }
   ],
   "constants": [

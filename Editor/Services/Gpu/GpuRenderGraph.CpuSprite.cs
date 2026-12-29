@@ -4,7 +4,7 @@ using LiberaFx.Converter.Cpu;
 
 namespace LiberaFx.Services.Gpu;
 
-/// <summary>#151 2b: the CPU-only attributes a CPU sprite's GPU program reads (custom attributes after the built-ins).</summary>
+/// <summary>#151 2b: the CPU-only attributes a CPU sprite's GPU program reads (its named attributes).</summary>
 public static class CpuSpriteAttribute
 {
     public const string Seed = "CpuSeed";
@@ -18,9 +18,9 @@ public static class CpuSpriteAttribute
 public sealed class CpuSpriteFallbackException(string message) : Exception(message);
 
 /// <summary>
-/// One CustomData word range of a CPU sprite's GPU program: the runtime writes, per particle, the value the CPU Render
+/// One named attribute of a CPU sprite's GPU program: the runtime writes, per particle, the value the CPU Render
 /// Graph evaluator passes for that input (Source: seed, id, normalizedAge, orientation or custom; Index: the custom
-/// slot) as float, at Offset words into the particle's CustomStride words.
+/// slot) as float, at word Offset of the uploaded particle.
 /// </summary>
 public sealed record CpuSpriteGpuInput(string Source, int Index, int Offset, int Width);
 
@@ -34,7 +34,7 @@ public sealed record CpuSpriteGpuInput(string Source, int Index, int Offset, int
 /// (or without) measuring it on the GPU. A Direct Draw's size is also times the lengths of the Draw Matrix's X and Y axes: it
 /// keeps its source, because the engines' estimate takes the largest axis of a "drawnParticle" placement.
 /// </summary>
-public sealed record CpuSpriteGpuProgram(GpuRenderProgram Program, IReadOnlyList<CpuSpriteGpuInput> Inputs, int CustomStride,
+public sealed record CpuSpriteGpuProgram(GpuRenderProgram Program, IReadOnlyList<CpuSpriteGpuInput> Inputs,
     string? PositionSource = null, string? BoundsFallback = null, string? SizeSource = null, double[]? SizeConstant = null);
 
 public static partial class GpuRenderGraph
@@ -57,17 +57,15 @@ public static partial class GpuRenderGraph
             // Ops whose GPU meaning differs from the CPU VM's (a curve without the CPU VM's table, the GPU random stream).
             if (kernel.Nodes.FirstOrDefault(node => (node.Op == GpuOp.FCurve && node.CurveTable is null) || node.Op == GpuOp.Random) is { } differing)
                 return (null, $"'{differing.Op}' differs between the CPU and GPU Render Graph.");
-            var attributes = ParticleAbi.Attributes
-                .Concat(builder.CpuInputs.Select(input => new AttributeDeclaration(input.Key, input.Value.Type))).ToArray();
-            var compiled = GpuRenderKernel.Compile(kernel, attributes);
-            var layout = ParticleAbi.ComputeExtendedLayout(attributes);
+            var compiled = GpuRenderKernel.CompileUploaded(kernel, builder.CpuInputs.Select(input => new AttributeDeclaration(input.Key, input.Value.Type)));
+            var bytes = compiled.SerializeLittleEndian();
             var inputs = builder.CpuInputs.Select(input => new CpuSpriteGpuInput(input.Value.Source, input.Value.Index,
-                layout.Offsets[input.Key].FloatOffset, ParticleAbi.FloatComponentCount(input.Value.Type))).ToArray();
-            var program = new GpuRenderProgram(Convert.ToBase64String(compiled.SerializeLittleEndian()), lowered.Stride,
+                compiled.Record.Named[input.Key].Word, ParticleAbi.FloatComponentCount(input.Value.Type))).ToArray();
+            var program = new GpuRenderProgram(Convert.ToBase64String(bytes), lowered.Stride,
                 lowered.Outputs.Select(output => new GpuRenderOutput(output.Id, output.Offset, output.Width, output.Space.ToString())).ToArray());
             var (positionSource, boundsFallback) = PositionSource(lowered, kernel);
             var (sizeSource, sizeConstant) = SizeSource(lowered, kernel, positionSource == "drawnParticle");
-            return (new CpuSpriteGpuProgram(program, inputs, layout.FloatStride, positionSource, boundsFallback,
+            return (new CpuSpriteGpuProgram(program, inputs, positionSource, boundsFallback,
                 sizeSource, sizeConstant), null);
         }
         catch (CpuSpriteFallbackException exception) { return (null, exception.Message); }

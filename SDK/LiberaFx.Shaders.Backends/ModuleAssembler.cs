@@ -33,6 +33,8 @@ internal abstract class ShaderDialect
     // A buffer of rows (ShaderResource.Rows) is read and written through one function each; only they use the macros of its type.
     protected static string RowsLoad(string engine, string index) => $"LiberaLoad_{engine}({index})";
     protected static string RowsStore(string engine, string index, string value) => $"LiberaStore_{engine}({index},{value})";
+    public string RowLoad(ShaderModule module, ShaderResource resource, string index, string row) => $"LiberaLoadRow_{ResourceName(module, resource)}({index},{row})";
+    public string RowStore(ShaderModule module, ShaderResource resource, string index, string row, string value) => $"LiberaStoreRow_{ResourceName(module, resource)}({index},{row},{value})";
     protected void DeclareRows(ShaderModule module, StringBuilder output, bool includeWritable, ShaderUsage usage)
     {
         foreach (var resource in module.Resources.Where(item => item.Rows && (includeWritable || !item.IsWritable)))
@@ -42,9 +44,15 @@ internal abstract class ShaderDialect
                 output.Append($"{resource.Type} LiberaLoad_{engine}(uint index) {{ uint layoutWord = {LayoutWord(module, resource)}; {resource.Type}_LOAD({engine}, index, layoutWord); }}\n");
             if (resource.IsWritable)
                 output.Append($"void LiberaStore_{engine}(uint index, {resource.Type} value) {{ uint layoutWord = {LayoutWord(module, resource)}; {resource.Type}_STORE({engine}, index, value, layoutWord); }}\n");
+            var at = $"{engine}[index * {resource.Type}_ROWS({LayoutWord(module, resource)}) + row]";
+            var row = MapLanguage(resource.ElementType!);
+            if (usage.RowsRead.Contains(resource.Name))
+                output.Append($"{row} LiberaLoadRow_{engine}(uint index, uint row) {{ return {at}; }}\n");
+            if (usage.RowsWritten.Contains(resource.Name))
+                output.Append($"void LiberaStoreRow_{engine}(uint index, uint row, {row} value) {{ {at} = value; }}\n");
         }
     }
-    private string LayoutWord(ShaderModule module, ShaderResource resource)
+    public string LayoutWord(ShaderModule module, ShaderResource resource)
     {
         if (resource.LayoutParts is not { } at) return $"{resource.Type}_FULL_LAYOUT";
         if (module.Constants.SingleOrDefault(item => item.Name == at.Name) is { } constant)
@@ -70,6 +78,9 @@ internal enum ShaderStage { All, Vertex, Pixel }
 internal sealed class ShaderUsage
 {
     public HashSet<string> ReadWritable { get; } = new(StringComparer.Ordinal);
+    // Buffers of rows with an access to one row of an element; only these get the function for it.
+    public HashSet<string> RowsRead { get; } = new(StringComparer.Ordinal);
+    public HashSet<string> RowsWritten { get; } = new(StringComparer.Ordinal);
     public HashSet<string> Counted { get; } = new(StringComparer.Ordinal);
     public HashSet<string> Atomic { get; } = new(StringComparer.Ordinal);
     // Resources that use LIBERA_ATOMIC_MIN/MAX; only these get the HLSL min/max helpers, so other outputs stay unchanged.
@@ -139,6 +150,22 @@ internal static class ModuleAssembler
             Require(arguments.Count == 3, PortableSource.Store, module);
             return dialect.Store(module, module.Resource(arguments[0]), arguments[1], arguments[2]);
         });
+        source = PortableSource.ExpandCalls(source, PortableSource.LoadRow, arguments =>
+        {
+            var resource = Rows(PortableSource.LoadRow, arguments, 3, module);
+            usage.RowsRead.Add(resource.Name);
+            if (resource.IsWritable) usage.ReadWritable.Add(resource.Name);
+            return dialect.RowLoad(module, resource, arguments[1], arguments[2]);
+        });
+        source = PortableSource.ExpandCalls(source, PortableSource.StoreRow, arguments =>
+        {
+            var resource = Rows(PortableSource.StoreRow, arguments, 4, module);
+            if (!resource.IsWritable) throw new InvalidDataException($"Shader module '{module.Id}': {PortableSource.StoreRow} needs an rwBuffer, not '{resource.Name}'.");
+            usage.RowsWritten.Add(resource.Name);
+            return dialect.RowStore(module, resource, arguments[1], arguments[2], arguments[3]);
+        });
+        source = PortableSource.ExpandCalls(source, PortableSource.Layout, arguments =>
+            dialect.LayoutWord(module, Rows(PortableSource.Layout, arguments, 1, module)));
         source = PortableSource.ExpandCalls(source, PortableSource.SampleLevel, arguments =>
         {
             Require(arguments.Count == 3, PortableSource.SampleLevel, module);
@@ -277,6 +304,13 @@ internal static class ModuleAssembler
                 throw new InvalidDataException($"Shader module '{module.Id}': '{binding.Name}' binds as {existing.EngineName} (slot {existing.Slot}) " +
                     $"elsewhere but as {binding.EngineName} (slot {binding.Slot}) in {partName}.");
         }
+    }
+
+    private static ShaderResource Rows(string intrinsic, IReadOnlyList<string> arguments, int count, ShaderModule module)
+    {
+        Require(arguments.Count == count, intrinsic, module);
+        return module.Resource(arguments[0]) is { Rows: true } resource ? resource
+            : throw new InvalidDataException($"Shader module '{module.Id}': {intrinsic} needs a buffer of rows, not '{arguments[0]}'.");
     }
 
     private static void Require(bool valid, string intrinsic, ShaderModule module)

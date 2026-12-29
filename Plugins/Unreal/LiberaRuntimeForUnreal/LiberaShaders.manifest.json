@@ -883,11 +883,6 @@
           "slot": -1
         },
         {
-          "name": "CustomData",
-          "engineName": "LiberaGpuConstraintCustomData",
-          "slot": -1
-        },
-        {
           "name": "Positions",
           "engineName": "LiberaGpuConstraintPositions",
           "slot": -1
@@ -925,11 +920,6 @@
         {
           "name": "SpawnTotal",
           "engineName": "LiberaGpuConstraintSpawnTotal",
-          "slot": -1
-        },
-        {
-          "name": "CustomStride",
-          "engineName": "LiberaGpuConstraintCustomStride",
           "slot": -1
         },
         {
@@ -1076,6 +1066,11 @@
           "name": "Reserved2",
           "engineName": "LiberaGpuConstraintReserved2",
           "slot": -1
+        },
+        {
+          "name": "Reserved3",
+          "engineName": "LiberaGpuConstraintReserved3",
+          "slot": -1
         }
       ]
     },
@@ -1132,11 +1127,6 @@
         {
           "name": "Particles",
           "engineName": "LiberaGpuFieldGatherParticles",
-          "slot": -1
-        },
-        {
-          "name": "CustomData",
-          "engineName": "LiberaGpuFieldGatherCustomData",
           "slot": -1
         },
         {
@@ -1633,7 +1623,7 @@
       "moduleVersion": 10,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuInterpreter.usf",
-      "textHash": "706209e65d4ad60e4c3e1830eda530884cc8fdac2e87e584f44b325cc27baf88",
+      "textHash": "5df23e6d0f5e77f683c5f6ee0fe423f7c63127ccfb1a87a9a9d63a04f1015fb0",
       "sources": [
         "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuParticleModule.generated.cpp"
       ],
@@ -1641,11 +1631,6 @@
         {
           "name": "Particles",
           "engineName": "LiberaGpuParticles",
-          "slot": -1
-        },
-        {
-          "name": "CustomData",
-          "engineName": "LiberaGpuCustomData",
           "slot": -1
         },
         {
@@ -1898,11 +1883,6 @@
           "slot": -1
         },
         {
-          "name": "CustomData",
-          "engineName": "LiberaGpuRenderBatchCustomData",
-          "slot": -1
-        },
-        {
           "name": "Instructions",
           "engineName": "LiberaGpuRenderBatchInstructions",
           "slot": -1
@@ -1971,11 +1951,6 @@
         {
           "name": "Particles",
           "engineName": "LiberaGpuRenderParticles",
-          "slot": -1
-        },
-        {
-          "name": "CustomData",
-          "engineName": "LiberaGpuRenderCustomData",
           "slot": -1
         },
         {
@@ -2234,11 +2209,6 @@
         {
           "name": "Drawn",
           "engineName": "LiberaGpuTopologyCustomDrawn",
-          "slot": -1
-        },
-        {
-          "name": "CustomData",
-          "engineName": "LiberaGpuTopologyCustomCustomData",
           "slot": -1
         },
         {
@@ -2706,11 +2676,6 @@
         {
           "name": "Drawn",
           "engineName": "LiberaGpuTopologyDrawn",
-          "slot": -1
-        },
-        {
-          "name": "CustomData",
-          "engineName": "LiberaGpuTopologyCustomData",
           "slot": -1
         },
         {

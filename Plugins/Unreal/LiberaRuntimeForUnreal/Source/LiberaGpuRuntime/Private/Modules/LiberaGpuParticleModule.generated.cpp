@@ -5,7 +5,6 @@
 
 BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuParameters, )
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint4>, LiberaGpuParticles)
-    SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuCustomData)
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuRegisters)
     SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaGpuInstructions)
     SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaGpuWorldFieldData)
@@ -32,7 +31,7 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuParameters, )
     SHADER_PARAMETER(uint32, LiberaGpuParticleBase)
     SHADER_PARAMETER(FVector4f, LiberaGpuEmitterPosition)
     SHADER_PARAMETER_ARRAY(FVector4f, LiberaGpuEmitterRows, [4])
-    SHADER_PARAMETER(uint32, La72776a4LayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
+    SHADER_PARAMETER(uint32, L177ec48eLayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
 END_SHADER_PARAMETER_STRUCT()
 
 LIBERA_GPU_STAGE_PASS(FLiberaGpuStage, FLiberaGpuParameters)
@@ -52,7 +51,6 @@ const FLiberaGpuModule& LiberaGpuModule()
         made.Stride = sizeof(FParameters);
         made.Bindings = {
             {STRUCT_OFFSET(FParameters, LiberaGpuParticles), true, TEXT("LiberaGpu.Particles")},
-            {STRUCT_OFFSET(FParameters, LiberaGpuCustomData), true, TEXT("LiberaGpu.CustomData")},
             {STRUCT_OFFSET(FParameters, LiberaGpuRegisters), true, TEXT("LiberaGpu.Registers")},
             {STRUCT_OFFSET(FParameters, LiberaGpuInstructions), false, TEXT("LiberaGpu.Instructions")},
             {STRUCT_OFFSET(FParameters, LiberaGpuWorldFieldData), false, TEXT("LiberaGpu.WorldFieldData")},

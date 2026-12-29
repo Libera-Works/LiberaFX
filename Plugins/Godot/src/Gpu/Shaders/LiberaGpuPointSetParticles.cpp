@@ -60,7 +60,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
 // Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
 // The GPU particle record (docs/design/particle-layout.md).
-// The packet slot of a program's first named attribute word.
+// The packet slot of the first word of a particle: a named attribute has this one + its word.
 #define LIBERA_PARTICLE_NAMED_SLOT 9u
 struct LiberaParticle
 {
@@ -72,8 +72,10 @@ struct LiberaParticle
 };
 // A particle buffer has rows of 16 bytes as its elements. The layout word says which rows a particle has: their number in the
 // lowest bits, then a bit for each row that can be absent, then the one of uploaded CPU particles, which all live. An absent row
-// reads its defaults. Alive has no lane: a dead particle is stored with a Lifetime of 0.
+// reads its defaults. Alive has no lane: a dead particle is stored with a Lifetime of 0. The rows of the named attributes come
+// last; loading and storing a LiberaParticle leaves them alone (LIBERA_LOAD_ROW, LIBERA_STORE_ROW).
 #define LiberaParticle_ROWS(shape) ((shape) & 63u)
+#define LiberaParticle_FIXED_ROWS(shape) (2u + (((shape) & 64u) != 0u ? 1u : 0u) + (((shape) & 128u) != 0u ? 1u : 0u))
 // Every row: an event copy.
 #define LiberaParticle_FULL_LAYOUT 196u
 LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uint shape)
@@ -136,6 +138,28 @@ LiberaParticle LiberaEventCopy(LiberaParticle p, uint names)
 }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
+// A named attribute has word = slot - LIBERA_PARTICLE_NAMED_SLOT, counted from the start of its particle: row word / 4, lane word % 4.
+// No value crosses a row. type is that of the packet (4 to 6: two to four lanes; 3: 0 or 1).
+uvec4 LiberaParticleNamedGet(uvec4 row, uint lane, uint type)
+{
+    uint width = type >= 4u ? type - 2u : 1u;
+    uvec4 v = row;
+    if (lane == 1u) v = uvec4(row.y, row.z, row.w, 0u);
+    else if (lane == 2u) v = uvec4(row.z, row.w, 0u, 0u);
+    else if (lane == 3u) v = uvec4(row.w, 0u, 0u, 0u);
+    if (type == 3u) return uvec4(v.x != 0u ? 1u : 0u, 0u, 0u, 0u);
+    return uvec4(v.x, width > 1u ? v.y : 0u, width > 2u ? v.z : 0u, width > 3u ? v.w : 0u);
+}
+// The row with the value in it; its other lanes stay.
+uvec4 LiberaParticleNamedSet(uvec4 row, uint lane, uint type, uvec4 bits)
+{
+    uint end = lane + (type >= 4u ? type - 2u : 1u);
+    uint x = type == 3u ? (bits.x != 0u ? 1u : 0u) : bits.x;
+    return uvec4(lane == 0u ? x : row.x,
+        lane <= 1u && end > 1u ? (lane == 0u ? bits.y : x) : row.y,
+        lane <= 2u && end > 2u ? (lane == 0u ? bits.z : lane == 1u ? bits.y : x) : row.z,
+        end > 3u ? (lane == 0u ? bits.w : lane == 1u ? bits.z : lane == 2u ? bits.y : x) : row.w);
+}
 // All bytes zero: no particle.
 LiberaParticle LiberaParticleEmpty()
 {
@@ -177,7 +201,8 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
-// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+)LFX"
+R"LFX(// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
 // text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
 // Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
@@ -205,8 +230,7 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
-)LFX"
-R"LFX(// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
+// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
 // 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
 float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
@@ -381,7 +405,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
 // Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
 // The GPU particle record (docs/design/particle-layout.md).
-// The packet slot of a program's first named attribute word.
+// The packet slot of the first word of a particle: a named attribute has this one + its word.
 #define LIBERA_PARTICLE_NAMED_SLOT 9u
 struct LiberaParticle
 {
@@ -393,8 +417,10 @@ struct LiberaParticle
 };
 // A particle buffer has rows of 16 bytes as its elements. The layout word says which rows a particle has: their number in the
 // lowest bits, then a bit for each row that can be absent, then the one of uploaded CPU particles, which all live. An absent row
-// reads its defaults. Alive has no lane: a dead particle is stored with a Lifetime of 0.
+// reads its defaults. Alive has no lane: a dead particle is stored with a Lifetime of 0. The rows of the named attributes come
+// last; loading and storing a LiberaParticle leaves them alone (LIBERA_LOAD_ROW, LIBERA_STORE_ROW).
 #define LiberaParticle_ROWS(shape) ((shape) & 63u)
+#define LiberaParticle_FIXED_ROWS(shape) (2u + (((shape) & 64u) != 0u ? 1u : 0u) + (((shape) & 128u) != 0u ? 1u : 0u))
 // Every row: an event copy.
 #define LiberaParticle_FULL_LAYOUT 196u
 LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uint shape)
@@ -457,6 +483,28 @@ LiberaParticle LiberaEventCopy(LiberaParticle p, uint names)
 }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
+// A named attribute has word = slot - LIBERA_PARTICLE_NAMED_SLOT, counted from the start of its particle: row word / 4, lane word % 4.
+// No value crosses a row. type is that of the packet (4 to 6: two to four lanes; 3: 0 or 1).
+uvec4 LiberaParticleNamedGet(uvec4 row, uint lane, uint type)
+{
+    uint width = type >= 4u ? type - 2u : 1u;
+    uvec4 v = row;
+    if (lane == 1u) v = uvec4(row.y, row.z, row.w, 0u);
+    else if (lane == 2u) v = uvec4(row.z, row.w, 0u, 0u);
+    else if (lane == 3u) v = uvec4(row.w, 0u, 0u, 0u);
+    if (type == 3u) return uvec4(v.x != 0u ? 1u : 0u, 0u, 0u, 0u);
+    return uvec4(v.x, width > 1u ? v.y : 0u, width > 2u ? v.z : 0u, width > 3u ? v.w : 0u);
+}
+// The row with the value in it; its other lanes stay.
+uvec4 LiberaParticleNamedSet(uvec4 row, uint lane, uint type, uvec4 bits)
+{
+    uint end = lane + (type >= 4u ? type - 2u : 1u);
+    uint x = type == 3u ? (bits.x != 0u ? 1u : 0u) : bits.x;
+    return uvec4(lane == 0u ? x : row.x,
+        lane <= 1u && end > 1u ? (lane == 0u ? bits.y : x) : row.y,
+        lane <= 2u && end > 2u ? (lane == 0u ? bits.z : lane == 1u ? bits.y : x) : row.z,
+        end > 3u ? (lane == 0u ? bits.w : lane == 1u ? bits.z : lane == 2u ? bits.y : x) : row.w);
+}
 // All bytes zero: no particle.
 LiberaParticle LiberaParticleEmpty()
 {
@@ -498,7 +546,8 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
-// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+)LFX"
+R"LFX(// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
 // text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
 // Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
@@ -526,8 +575,7 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
-)LFX"
-R"LFX(// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
+// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
 // 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
 float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
@@ -702,7 +750,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
 // Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
 // The GPU particle record (docs/design/particle-layout.md).
-// The packet slot of a program's first named attribute word.
+// The packet slot of the first word of a particle: a named attribute has this one + its word.
 #define LIBERA_PARTICLE_NAMED_SLOT 9u
 struct LiberaParticle
 {
@@ -714,8 +762,10 @@ struct LiberaParticle
 };
 // A particle buffer has rows of 16 bytes as its elements. The layout word says which rows a particle has: their number in the
 // lowest bits, then a bit for each row that can be absent, then the one of uploaded CPU particles, which all live. An absent row
-// reads its defaults. Alive has no lane: a dead particle is stored with a Lifetime of 0.
+// reads its defaults. Alive has no lane: a dead particle is stored with a Lifetime of 0. The rows of the named attributes come
+// last; loading and storing a LiberaParticle leaves them alone (LIBERA_LOAD_ROW, LIBERA_STORE_ROW).
 #define LiberaParticle_ROWS(shape) ((shape) & 63u)
+#define LiberaParticle_FIXED_ROWS(shape) (2u + (((shape) & 64u) != 0u ? 1u : 0u) + (((shape) & 128u) != 0u ? 1u : 0u))
 // Every row: an event copy.
 #define LiberaParticle_FULL_LAYOUT 196u
 LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uint shape)
@@ -778,6 +828,28 @@ LiberaParticle LiberaEventCopy(LiberaParticle p, uint names)
 }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
+// A named attribute has word = slot - LIBERA_PARTICLE_NAMED_SLOT, counted from the start of its particle: row word / 4, lane word % 4.
+// No value crosses a row. type is that of the packet (4 to 6: two to four lanes; 3: 0 or 1).
+uvec4 LiberaParticleNamedGet(uvec4 row, uint lane, uint type)
+{
+    uint width = type >= 4u ? type - 2u : 1u;
+    uvec4 v = row;
+    if (lane == 1u) v = uvec4(row.y, row.z, row.w, 0u);
+    else if (lane == 2u) v = uvec4(row.z, row.w, 0u, 0u);
+    else if (lane == 3u) v = uvec4(row.w, 0u, 0u, 0u);
+    if (type == 3u) return uvec4(v.x != 0u ? 1u : 0u, 0u, 0u, 0u);
+    return uvec4(v.x, width > 1u ? v.y : 0u, width > 2u ? v.z : 0u, width > 3u ? v.w : 0u);
+}
+// The row with the value in it; its other lanes stay.
+uvec4 LiberaParticleNamedSet(uvec4 row, uint lane, uint type, uvec4 bits)
+{
+    uint end = lane + (type >= 4u ? type - 2u : 1u);
+    uint x = type == 3u ? (bits.x != 0u ? 1u : 0u) : bits.x;
+    return uvec4(lane == 0u ? x : row.x,
+        lane <= 1u && end > 1u ? (lane == 0u ? bits.y : x) : row.y,
+        lane <= 2u && end > 2u ? (lane == 0u ? bits.z : lane == 1u ? bits.y : x) : row.z,
+        end > 3u ? (lane == 0u ? bits.w : lane == 1u ? bits.z : lane == 2u ? bits.y : x) : row.w);
+}
 // All bytes zero: no particle.
 LiberaParticle LiberaParticleEmpty()
 {
@@ -819,7 +891,8 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 
 #ifndef LIBERA_IMPORT_RANDOM
 #define LIBERA_IMPORT_RANDOM
-// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
+)LFX"
+R"LFX(// The one random rule of LIBERA FX (#213, docs/design/shared-random.md), for the GPU and the CPU: LbRandom.generated.h is this
 // text as C++ (#395). After a change run cmake -P Core/Source/Math/RandomCpp.cmake and the same with
 // Core/Source/Procedural/PixelShaderCpp.cmake. The tools read it from Core (libera_random_*). Integer operations only.
 // Imported before GpuSupport.lsl by the modules that use it. No bindings.
@@ -847,8 +920,7 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
-)LFX"
-R"LFX(// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
+// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
 // 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
 float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set

@@ -5,7 +5,7 @@ using UnityEngine;
 namespace LiberaFx.Unity
 {
     // #278 (docs/design/gpu-children.md §8): the shared GPU particle pools. Every batchable GPU system (Core gpu_batch
-    // fallback none) keeps its particles and custom data in a slot of the pool of its program: the same program in any effect
+    // fallback none) keeps its particles in a slot of the pool of its program: the same program in any effect
     // or package. Core decides pool, chunk, slot, growth and hold time (#574, liberafx/GpuPool.h); this class has the buffers.
     // Slot s of a chunk holds particles [s × Capacity, (s + 1) × Capacity); every pass that reads them adds the
     // ParticleBase constant (_ParticleBase, _LiberaParticleBase in the sprite materials).
@@ -21,7 +21,7 @@ namespace LiberaFx.Unity
     {
         internal sealed class Pool
         {
-            internal readonly int capacity, customStride, registerCount;
+            internal readonly int capacity, registerCount;
             internal readonly uint particleLayout;
             internal readonly ComputeShader simulate; // shared, not owned
             internal readonly ComputeBuffer[] instructions = new ComputeBuffer[2];
@@ -29,7 +29,6 @@ namespace LiberaFx.Unity
             internal Pool(LiberaGpuProgram program, int registerCount, ComputeShader simulate)
             {
                 capacity = program.Metadata.capacity;
-                customStride = program.Metadata.customFloatStride;
                 particleLayout = program.Metadata.particleLayout;
                 this.registerCount = registerCount;
                 this.simulate = simulate;
@@ -50,7 +49,7 @@ namespace LiberaFx.Unity
         {
             internal readonly Pool pool;
             internal readonly int poolIndex, slots;
-            internal readonly ComputeBuffer particles, custom;
+            internal readonly ComputeBuffer particles;
             internal ComputeBuffer registers; // for the whole chunk, made at the first batch
             internal readonly LiberaGpuKeptBuffers work = new LiberaGpuKeptBuffers(); // the rows of its batches
             internal long list; // the last list with a batch of it
@@ -61,13 +60,10 @@ namespace LiberaFx.Unity
                 this.slots = slots;
                 particles = LiberaGpuLayout.NewParticles(slots * pool.capacity, pool.particleLayout);
                 particles.SetData(new Vector4[particles.count]);
-                custom = new ComputeBuffer(Math.Max(1, slots * pool.capacity * pool.customStride), 4);
-                custom.SetData(new uint[custom.count]);
             }
             internal void Release()
             {
                 particles.Release();
-                custom.Release();
                 registers?.Release();
                 work.Dispose();
             }
@@ -132,7 +128,7 @@ namespace LiberaFx.Unity
         internal static long SimulationGroups => LiberaGpuModules.Particle.groups[0]; // #309: their thread groups (64 particle slots)
         static double Now => Time.realtimeSinceStartupAsDouble;
 
-        // A slot for a system of this program, its particles dead and its custom data zero; null when the program
+        // A slot for a system of this program, its particles dead; null when the program
         // cannot be pooled.
         internal static Slot Allocate(LiberaGpuProgram program, int registerCount, ComputeShader simulate)
         {
@@ -196,7 +192,6 @@ namespace LiberaFx.Unity
                     structSize = (uint)sizeof(NativeGpuPoolProgram),
                     capacity = (uint)program.Metadata.capacity,
                     particleLayout = program.Metadata.particleLayout,
-                    customWords = (uint)(program.Metadata.capacity * program.Metadata.customFloatStride),
                     registerWords = (uint)registerCount,
                     packets = packets,
                     packetCount = 4,
@@ -219,15 +214,12 @@ namespace LiberaFx.Unity
             list[(int)index] = value;
         }
 
-        // One slot's particles dead and custom data zero (a reused slot, a stopped or reset system).
+        // One slot's particles dead (a reused slot, a stopped or reset system).
         internal static void Clear(Chunk chunk, int index)
         {
             var pool = chunk.pool;
             var rows = pool.capacity * LiberaGpuLayout.Rows(pool.particleLayout);
             chunk.particles.SetData(new Vector4[rows], 0, index * rows, rows);
-            if (pool.customStride > 0)
-                chunk.custom.SetData(new uint[pool.capacity * pool.customStride], 0, index * pool.capacity * pool.customStride,
-                    pool.capacity * pool.customStride);
         }
 
         // Gives the slot back (the system's storage retired); an emptied chunk waits out the hold.
@@ -347,7 +339,7 @@ namespace LiberaFx.Unity
         static void RunList()
         {
             LiberaGpuWork.Run();
-            foreach (var entry in after) entry.runtime.CopyDrawn(entry.blend);
+            foreach (var entry in after) entry.runtime.CopyDrawn();
             after.Clear();
             ++list;
         }
@@ -391,7 +383,6 @@ namespace LiberaFx.Unity
             batch.registerWords = (uint)pool.registerCount;
             batch.spawnPerSlot = LiveOnly ? 0u : 1u;
             batch.buffers.particles = LiberaGpuWork.Give(chunk.particles);
-            batch.buffers.customData = LiberaGpuWork.Give(chunk.custom);
             batch.buffers.registers = LiberaGpuWork.Give(chunk.registers);
             batch.buffers.worldFields = LiberaGpuWork.Give(LiberaGpuWork.NoWorldFields);
             batch.buffers.events = LiberaGpuWork.Give(LiberaGpuWork.NoEvents);

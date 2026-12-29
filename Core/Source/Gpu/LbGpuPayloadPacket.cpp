@@ -165,7 +165,7 @@ auto arity(std::uint32_t op, std::uint32_t type) noexcept -> std::uint32_t
 using namespace gpu_payload_packet_detail;
 
 auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std::string& kernelId, std::uint32_t stage,
-    std::uint32_t customStride, PacketUse& use, std::string* message) -> Result
+    PacketUse& use, std::string* message) -> Result
 {
     use = {};
     if (!bytes || size < kHeader || std::memcmp(bytes, "LGPK", 4) != 0) return failed(message, "missing LGPK packet header");
@@ -182,10 +182,10 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
     if (stage > 1 || word(bytes + 8) != kInstruction || word(bytes + 20) != stage ||
         count > gpu::kLbGpuMaxInstructions ||
         constantWords > gpu::kLbGpuMaxConstantWords ||
-        word(bytes + 48) > 2 || word(bytes + 52) >> 16 != customStride || word(bytes + 56) > 1 || word(bytes + 60) >= (1u << 24) ||
+        word(bytes + 48) > 2 || word(bytes + 56) > 1 || word(bytes + 60) >= (1u << 24) ||
         gpu::gpuPacketBytes(count, constantWords) != static_cast<std::uint64_t>(size))
         return failed(message, "invalid LGPK layout or stage");
-    use.particleLayout = word(bytes + 52) & 0xffffu;
+    use.particleLayout = word(bytes + 52);
     if (!gpu::gpuParticleLayoutKnown(use.particleLayout))
         return failed(message, "the packet has a particle layout this runtime does not know: export the effect again", Result::UnsupportedBinary);
     if (registerWords > gpu::kLbGpuMaxRegisterWords)
@@ -199,7 +199,6 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
     auto words = Words(bytes + kHeader + std::size_t{kInstruction} * count, constantWords, registerWords);
     auto& writes = use.writes;
     auto stores = false;
-    auto customWrites = std::unordered_set<std::uint32_t>{};
     auto ownCalls = std::map<std::string, std::set<std::string>>{}; // the calls of each project pack, once
     for (auto i = 0u; i < count; ++i)
     {
@@ -247,13 +246,13 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
         auto valid = false;
         if (op == 1 || op == 18)
         {
-            valid = gpu::validGpuAttribute(aux, type, customStride);
+            valid = gpu::validGpuAttribute(aux, type, use.particleLayout);
             if (valid && op == 18)
             {
-                valid = argType(0) == type &&
-                    (aux < attributeTypes.size() ? (writes & (1u << aux)) == 0 : customWrites.count(aux) == 0);
-                if (aux < attributeTypes.size()) writes |= 1u << aux;
-                else customWrites.insert(aux);
+                const auto fixed = aux < attributeTypes.size();
+                valid = argType(0) == type && (fixed ? (writes & (1u << aux)) == 0
+                    : use.named.emplace(aux - static_cast<std::uint32_t>(attributeTypes.size()), lanes(type)).second);
+                if (fixed) writes |= 1u << aux;
             }
         }
         else if (op == 2)
@@ -267,7 +266,7 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
                 : (aux >= 28 && aux <= 31) || (aux >= 7 && aux <= 10) ? type == 6 : aux < 7 && type == uniformTypes[aux];
             // #562: 14 Particle ID, Float: of this birth in Spawn, in Update from the UInt attribute in Integer0, which Spawn has
             // stored with 15, the same number as a UInt.
-            if (aux == 14) valid = type == 0 && (stage == 0 ? instruction.integer == 0 : gpu::validGpuAttribute(instruction.integer, 2, customStride));
+            if (aux == 14) valid = type == 0 && (stage == 0 ? instruction.integer == 0 : gpu::validGpuAttribute(instruction.integer, 2, use.particleLayout));
             if (aux == 15) valid = type == 2 && stage == 0;
         }
         else if (own || basicMath || op == 24 || op == 26 || op == 30 || op == 31 || op == 48 || op == 75 || op == 76)
@@ -462,13 +461,13 @@ auto renderHeader(const std::vector<std::uint8_t>& bytes, Layout& out) noexcept 
 
 // The instructions every Render-stage kernel runs: opcodes 1..36, 42, 43, 48 (Ease), 66 (Decompose Transform, #182),
 // 70..76 (the Fast ops, #144; #252), 77 (CurveLut, #270: a CPU sprite's F-Curve table), 88 (Ease with speeds, #448);
-// operands that name written register words or pool constants (#225); attribute reads of the fixed slots, and named slots inside the
-// customWords CustomData words (a CPU sprite, #151 2b); stores inside the output row. uniform decides which uniform
+// operands that name written register words or pool constants (#225); attribute reads of the fixed slots, and named slots that
+// `named` allows (first word, numbers); stores inside the output row. uniform decides which uniform
 // inputs (op 2) the kernel provides. written: a bit for each float of the output row that has a store. There are no jumps, so each
 // living particle runs every store.
-template <typename Uniform>
+template <typename Uniform, typename Named>
 auto renderInstructions(const std::vector<std::uint8_t>& bytes, const Layout& layout, std::uint32_t stride,
-    const Uniform& uniform, std::uint32_t customWords, std::uint64_t& written, std::uint32_t& reads) -> bool
+    const Uniform& uniform, const Named& named, std::uint64_t& written, std::uint32_t& reads) -> bool
 {
     constexpr auto fixedSlots = static_cast<std::uint32_t>(gpu::kLbGpuAttributeTypes.size());
     written = 0;
@@ -487,7 +486,7 @@ auto renderInstructions(const std::vector<std::uint8_t>& bytes, const Layout& la
         if (!((op >= 1 && op <= 36) || op == 42 || op == 43 || op == 48 || op == 66 || (op >= 70 && op <= 77) || op == 88) || !references ||
             type > 6 ||
             (op == 18) != (instruction.dst == detail::kLbMissingRegister) ||
-            (op == 1 && aux >= fixedSlots && aux + width > fixedSlots + customWords) || (op == 2 && !uniform(aux, type)) || (op == 18 && aux + width > stride))
+            (op == 1 && aux >= fixedSlots && !named(aux - fixedSlots, width)) || (op == 2 && !uniform(aux, type)) || (op == 18 && aux + width > stride))
             return false;
         if (op != 18 && !words.write(instruction.dst, type)) return false;
         if (op == 18) written |= ((std::uint64_t{1} << width) - 1) << aux;
@@ -500,7 +499,7 @@ auto renderInstructions(const std::vector<std::uint8_t>& bytes, const Layout& la
 using namespace gpu_payload_packet_detail;
 
 auto renderProgram(Reader& reader, GraphSource graph, const std::string& where, RendererKind kind, bool ribbon,
-    RenderProgram& out, std::uint32_t customWords) -> bool
+    RenderProgram& out, std::uint32_t named) -> bool
 {
     out = {};
     const auto stride = graph.stride;
@@ -513,8 +512,14 @@ auto renderProgram(Reader& reader, GraphSource graph, const std::string& where, 
         return reader.fail(where + ".packet", "missing, or larger than 768 KiB");
     if (!resolveOperators(reader, graph.names, where, out.packet)) return false;
     auto layout = Layout{};
-    if (!renderHeader(out.packet, layout) || (customWords && word(out.packet.data() + 52) >> 16 != customWords))
-        return reader.fail(where, "invalid Render-stage LGPK packet");
+    if (!renderHeader(out.packet, layout)) return reader.fail(where, "invalid Render-stage LGPK packet");
+    // #225: the slots of the named attributes follow from the layout of the particle.
+    out.particleLayout = word(out.packet.data() + 52);
+    if (ribbon ? out.particleLayout != 0 : named != 0 ? out.particleLayout != named : !gpu::gpuUploadLayoutKnown(out.particleLayout))
+        return reader.fail(where, "the Render Graph reads a particle of another layout: export the effect again", Result::UnsupportedBinary);
+    const auto namedWord = [&](std::uint32_t first, std::uint32_t numbers) {
+        return ribbon ? first + numbers <= named : gpu::validGpuNamedWord(first, numbers, out.particleLayout);
+    };
     out.instructions = layout.count;
     out.registers = layout.registers;
     // Uniforms: 1 time; 13-20 view and draw rows, 21 size scale, 22 quality tier, 23 projection; a
@@ -525,7 +530,7 @@ auto renderProgram(Reader& reader, GraphSource graph, const std::string& where, 
         return (aux >= 13 && aux <= 20) || aux == 22 || aux == 23 || (aux == 24 && type == 5);
     };
     auto written = std::uint64_t{};
-    if (!renderInstructions(out.packet, layout, out.stride, uniform, customWords, written, out.reads))
+    if (!renderInstructions(out.packet, layout, out.stride, uniform, namedWord, written, out.reads))
         return reader.fail(where, "the Render Graph packet contains an unsupported instruction", Result::UnsupportedBinary);
     // The buffer of the rows is not cleared: a float without a store would be whatever was there before (#574).
     for (auto lane = 0u; lane < out.stride; ++lane)
@@ -610,7 +615,7 @@ auto customTopology(const BlockReader& in, const blocks::GpuCustomTopologyRecord
     const auto uniform = [inputCount](std::uint32_t aux, std::uint32_t) { return aux == 1 || (aux >= 32 && aux < 32 + inputCount); };
     auto written = std::uint64_t{};
     auto reads = 0u;
-    if (!renderInstructions(out.packet, layout, out.stride, uniform, 0u, written, reads))
+    if (!renderInstructions(out.packet, layout, out.stride, uniform, [](std::uint32_t, std::uint32_t) { return false; }, written, reads))
         return reader.fail(where + ".packet", "the Custom Topology packet contains an unsupported instruction");
     return true;
 }

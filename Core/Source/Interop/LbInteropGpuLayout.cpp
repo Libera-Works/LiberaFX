@@ -68,28 +68,28 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_particle_layout(LiberaGpuParticleLay
     return LIBERA_OK;
 }
 
-LiberaResult LIBERA_INTEROP_CALL libera_gpu_particle_storage_bytes(uint32_t capacity, uint32_t particleLayout, uint32_t customStride,
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_particle_storage_bytes(uint32_t capacity, uint32_t particleLayout,
     uint64_t* outBytes)
 {
     if (!outBytes) return LIBERA_INVALID_ARGUMENT;
-    *outBytes = gpu::gpuParticleStorageBytes(capacity, particleLayout, customStride);
+    *outBytes = gpu::gpuParticleStorageBytes(capacity, particleLayout);
     return LIBERA_OK;
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_gpu_particle_valid_attribute(uint32_t slot, uint32_t type,
-    uint32_t customStride, uint32_t* outValid)
+    uint32_t particleLayout, uint32_t* outValid)
 {
     if (!outValid) return LIBERA_INVALID_ARGUMENT;
-    *outValid = gpu::validGpuAttribute(slot, type, customStride) ? 1u : 0u;
+    *outValid = gpu::validGpuAttribute(slot, type, particleLayout) ? 1u : 0u;
     return LIBERA_OK;
 }
 
-LiberaResult LIBERA_INTEROP_CALL libera_gpu_particle_presentation(uint32_t capacity, uint32_t customStride,
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_particle_presentation(uint32_t capacity, uint32_t particleLayout,
     uint32_t maxDimension, uint32_t* outStride, uint32_t* outColumns)
 {
     if (!outStride || !outColumns) return LIBERA_INVALID_ARGUMENT;
-    *outStride = gpu::gpuPresentationStride(customStride);
-    *outColumns = gpu::gpuPresentationColumns(capacity, customStride, maxDimension);
+    *outStride = gpu::gpuPresentationStride(particleLayout);
+    *outColumns = gpu::gpuPresentationColumns(capacity, particleLayout, maxDimension);
     return LIBERA_OK;
 }
 

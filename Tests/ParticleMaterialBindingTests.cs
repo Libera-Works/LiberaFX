@@ -320,9 +320,9 @@ internal static class ParticleMaterialBindingTests
         state = state with { Program = state.Program with { Capacity = 8, InitialBurst = 0, SpawnRate = 0, Attributes = attributes, Kernels = [spawn, update] },
             ResourceAssetPaths = state.Program.Resources.ToDictionary(r => r.Id, _ => "builtin:white") };
         var compiled = GpuParticleEditorService.Compile(state);
-        Require(compiled.CustomFloatStride == (typed ? 83 : 80) && compiled.RegisterKernels.All(k => BitConverter.ToUInt32(k.SerializeLittleEndian(), 4) == LiberaFx.Models.FormatVersions.GpuPacket &&
-                BitConverter.ToUInt32(k.SerializeLittleEndian(), 52) == (compiled.ParticleLayout | (uint)compiled.CustomFloatStride << 16)),
-            "GPU custom vectors need a deterministic variable sidecar recorded in the LGPK header.");
+        Require(compiled.Record.NamedNumbers == (typed ? 83 : 80) && compiled.RegisterKernels.All(k => BitConverter.ToUInt32(k.SerializeLittleEndian(), 4) == LiberaFx.Models.FormatVersions.GpuPacket &&
+                BitConverter.ToUInt32(k.SerializeLittleEndian(), 52) == compiled.ParticleLayout),
+            "Named attributes need rows of the particle that the LGPK header names.");
         var fields = ParticleMaterialBindings.GpuSources(state.Program);
         var recipe = ParticleMaterialTests.ManyParameterRecipe();
         if (typed)
@@ -358,8 +358,9 @@ internal static class ParticleMaterialBindingTests
         Require(render.RootElement.GetProperty("proceduralResources").EnumerateArray().Any(r => PixelProgramCompilerTests.ParticleParams(r.GetProperty("definition").GetBytesFromBase64())
             .Any(values => values[4] > 23)), "GPU material links must retain attributes beyond four Vector4 blocks.");
         var old = attributes.Single(a => a.Id == (typed ? "Data19" : "Data00"));
-        var renamed = attributes.Select(a => a.Id == old.Id ? a with { Id = "Renamed", Key = LiberaFx.Converter.Gpu.ParticleAbi.AttributeKey(a) } : a).ToArray();
-        Require(ParticleMaterialBindings.ResolveGpuSource(links[0], ParticleMaterialBindings.GpuSources(Renamed(state.Program, old.Id, renamed))).Slot != links[0].Slot,
+        var newId = typed ? "ARenamed" : "Renamed"; // from the last Float4 to the first, or from the first to the last
+        var renamed = attributes.Select(a => a.Id == old.Id ? a with { Id = newId, Key = LiberaFx.Converter.Gpu.ParticleAbi.AttributeKey(a) } : a).ToArray();
+        Require(ParticleMaterialBindings.ResolveGpuSource(links[0], ParticleMaterialBindings.GpuSources(Renamed(state.Program, old.Id, newId, renamed))).Slot != links[0].Slot,
             "GPU source identity must survive a rename which changes storage offsets.");
         if (Environment.GetEnvironmentVariable("LIBERAFX_PARTICLE_MATERIAL_FIXTURES") is { } output)
         {
@@ -379,21 +380,21 @@ internal static class ParticleMaterialBindingTests
         rope = rope with { Attributes = [.. rope.Attributes, heat, tension] };
         var compiled = LiberaFx.Converter.Gpu.GpuCompiler.Compile(rope);
         var sources = ParticleMaterialBindings.GpuSources(rope);
-        var stored = compiled.GetExportMetadata().CustomAttributes!.ToDictionary(item => item.Id, item => item.FloatOffset);
-        Require(!stored.ContainsKey("Heat") && sources.Single(item => item.Label == "Heat").Slot == compiled.CustomFloatStride,
+        var stored = compiled.GetExportMetadata().CustomAttributes!.ToDictionary(item => item.Id, item => item.Word);
+        Require(!stored.ContainsKey("Heat") && sources.Single(item => item.Label == "Heat").Slot == compiled.Record.Words,
             "A link to an attribute nothing writes reads past the particle's last word.");
         Require(stored[tension.Id] > 0 && sources.Single(item => item.Label == tension.Id).Slot == stored[tension.Id],
             "A link to Tension reads the word the solver writes.");
     }
 
-    private static LiberaFx.Converter.Gpu.GpuProgram Renamed(LiberaFx.Converter.Gpu.GpuProgram program, string id,
+    private static LiberaFx.Converter.Gpu.GpuProgram Renamed(LiberaFx.Converter.Gpu.GpuProgram program, string id, string newId,
         IReadOnlyList<LiberaFx.Converter.Gpu.AttributeDeclaration> attributes) => program with
     {
         Attributes = [.. attributes],
         Kernels = program.Kernels.Select(kernel => kernel with
         {
-            Nodes = kernel.Nodes.Select(node => node.Attribute == id ? node with { Attribute = "Renamed" } : node).ToList(),
-            Writes = kernel.Writes.Select(write => write.Attribute == id ? write with { Attribute = "Renamed" } : write).ToList()
+            Nodes = kernel.Nodes.Select(node => node.Attribute == id ? node with { Attribute = newId } : node).ToList(),
+            Writes = kernel.Writes.Select(write => write.Attribute == id ? write with { Attribute = newId } : write).ToList()
         }).ToList()
     };
 

@@ -18,7 +18,7 @@ namespace LiberaFx.Unity
     // The shaders are the shared interpreter (Resources/LiberaGpuParticle.compute, shader SDK module GpuParticle).
     public sealed class LiberaGpuMetadata
     {
-        public int capacity, customFloatStride;
+        public int capacity;
         public uint particleLayout; // which rows a particle has (LiberaGpuLayout)
         public string programId, contentHash;
         public bool hasSpawnRate, dynamicSpawnRate;
@@ -105,7 +105,6 @@ namespace LiberaFx.Unity
             var metadata = new LiberaGpuMetadata
             {
                 capacity = (int)info.capacity,
-                customFloatStride = (int)info.customFloatStride,
                 particleLayout = info.particleLayout,
                 programId = payload.String(NativeDescriptions.StringProgramId, index),
                 contentHash = payload.String(NativeDescriptions.StringContentHash, index),

@@ -1385,8 +1385,9 @@ struct ParticleMaterialValues
     vec3 acrossX; // how the position changes to the next pixel in the two directions of the screen (ddx, ddy), in the space of `normal`
     vec3 acrossY;
 #ifdef LIBERA_INSTANCE_WORDS
-    // Unreal's GPU sprites (#340): where the instance's custom data holds its particle's attribute words, in groups of
-    // four floats, and how many words. No words: the attributes come from custom0 to custom3 and the extra texture.
+    // Unreal's GPU sprites (#340): the instance's custom data holds the named rows of its particle. In groups of four floats, where
+    // word 0 of the particle would be, and the words up to the last one held. No words: the attributes come from custom0 to custom3
+    // and the extra texture.
     uint wordOffset;
     uint wordCount;
 #endif
@@ -1549,9 +1550,9 @@ float PixelScalar(uint op, float a, float b, float c)
     if (op == 26u) return LiberaFormulaPow(a, b);
     if (op == 27u) return a > 0.0 ? LiberaFormulaSqrt(a) : 0.0;
     if (op == 28u) return LiberaFormulaExp(a);
-    if (op == 29u) return LiberaFormulaLog(a);
 )LFX"
-R"LFX(    if (op == 31u) return a == b ? 0.0 : LiberaFormulaSmoothstep(c, a, b);
+R"LFX(    if (op == 29u) return LiberaFormulaLog(a);
+    if (op == 31u) return a == b ? 0.0 : LiberaFormulaSmoothstep(c, a, b);
     if (op == 42u) return a > b ? 1.0 : 0.0;
     return a < b ? 1.0 : 0.0; // 43
 }
@@ -1823,9 +1824,9 @@ vec4 PixelLines(vec2 uv, uint table, bool isRound)
                     vec2 b = side == 0u ? left.zw : side == 1u ? right.zw : side == 2u ? right.xy : right.zw;
                     vec2 nearest = PixelLineNear(p, a, b);
                     float fall = side == 2u ? how.x : side == 3u ? how.y : mix(how.x, how.y, nearest.y);
-                    inner = min(inner, nearest.x);
 )LFX"
-R"LFX(                    outer = min(outer, nearest.x * fall * fall);
+R"LFX(                    inner = min(inner, nearest.x);
+                    outer = min(outer, nearest.x * fall * fall);
                 }
             }
             bool odd = PixelLineCrosses(p, left.xy, left.zw) != PixelLineCrosses(p, right.xy, right.zw);
@@ -2060,9 +2061,9 @@ float LiberaSurfaceOpacity(float opacity, float surface) { return surface > -1.5
 
 #ifndef LIBERA_IMPORT_RIBBONMATERIALVALUES
 #define LIBERA_IMPORT_RIBBONMATERIALVALUES
-// #341 (docs/design/ribbon-materials.md): the particle values a Procedural Material reads on a ribbon. Every strip point has a
 )LFX"
-R"LFX(// row per value: 0 standard (normalized age, age, lifetime, random), then the custom lanes, four to a row. A vertex carries row, the first point of its
+R"LFX(// #341 (docs/design/ribbon-materials.md): the particle values a Procedural Material reads on a ribbon. Every strip point has a
+// row per value: 0 standard (normalized age, age, lifetime, random), then the custom lanes, four to a row. A vertex carries row, the first point of its
 // segment, and t, 0 to 1 along it; the pixel reads those of points row and row + 1 and mixes them here, in every engine. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 

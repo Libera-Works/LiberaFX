@@ -57,14 +57,13 @@ struct FLiberaGpuConstraintWork
         Settings.collideFriction = c.CollideFriction;
         Step.capacity = step.Capacity;
         Step.particleLayout = step.ParticleLayout;
-        Step.customStride = step.CustomStride;
         Step.spawnTotal = step.SpawnTotal;
         Step.spawnCount = step.SpawnCount;
         Step.constraint = uint32(index);
         Step.breakEvents = buffers.BreakEvents;
         Step.deltaTime = step.DeltaTime;
-        Buffers = {0, 1, 2, 3, 4, 5, 6, buffers.Shapes[index] ? 7u : liberafx::gpu_work::kLbUnbound};
-        for (const auto buffer : {step.Particles, step.CustomData, buffers.Scratch, buffers.Links, buffers.EmptyPoints, buffers.EmptyWords,
+        Buffers = {0, 1, 2, 3, 4, 5, buffers.Shapes[index] ? 6u : liberafx::gpu_work::kLbUnbound};
+        for (const auto buffer : {step.Particles, buffers.Scratch, buffers.Links, buffers.EmptyPoints, buffers.EmptyWords,
             buffers.Events, buffers.Shapes[index]}) Given.Add({buffer, nullptr});
     }
 };

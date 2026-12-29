@@ -117,7 +117,8 @@ inline LiberaParticle loadParticle(const void* buffer, uint index, uint layout)
         std::vector<LiberaParticle> Particles, Drawn;                                                       \
         std::vector<float4> History, Points, PointRows;                                                     \
         std::vector<uint4> Meta;                                                                            \
-        std::vector<uint> Segments, Counters, CustomData, PointValues;                                      \
+        std::vector<uint> Segments, Counters, PointValues;                                                  \
+        std::vector<uint4> Named; /* a row of named attributes for each particle, behind the fixed rows */  \
         uint Capacity = 0, Rule = 0, TrailPoints = 0, PointCapacity = 0, SegmentCapacity = 0;               \
         uint Planes = 1, UvMode = 0, Reset = 0;                                                             \
         float Time = 0, MaxAge = 0, MinDistance = 0, MaxSegment = 0, TailWidth = 1, TailAlpha = 1;          \
@@ -149,7 +150,11 @@ inline uint atomicCompareExchange(uint& target, uint compare, uint value)
 #include "../../Shared/Shaders/GpuTopologyStrip/GpuTopologyStrip.lsl"
 // The SDK puts imports after the declarations; here the context follows them, so Points goes through a function.
 inline float4& pointsAt(uint index);
-inline uint loadCustomData(uint index);
+inline uint4 loadNamed(uint particle);
+constexpr uint kFixedRows = 3, kFirstNamed = kFixedRows * 4;
+#define LiberaParticle_ROWS(shape) (shape)
+#define LIBERA_LAYOUT(resource) (kFixedRows + 1u)
+#define LIBERA_LOAD_ROW(resource, index, row) loadNamed(index)
 inline uint loadPointValues(uint index);
 #define LIBERA_LOAD(resource, index) pointsAt(index)
 #define LIBERA_STORE(resource, index, value) (pointsAt(index) = (value))
@@ -158,12 +163,15 @@ inline uint loadPointValues(uint index);
 #define LIBERA_LOAD(resource, index) load##resource(index)
 #include "../../Shared/Shaders/GpuShared/RibbonPointValues.lsl"
 #undef LIBERA_LOAD
+#undef LIBERA_LOAD_ROW
+#undef LIBERA_LAYOUT
+#undef LiberaParticle_ROWS
 #undef LIBERA_STORE
 #define LIBERA_LOAD(resource, index) (g->resource.at(index))
 #define LIBERA_STORE(resource, index, value) (g->resource.at(index) = (value))
 #include "../../Shared/Shaders/GpuTopology/GpuTopology.lsl"
 inline float4& pointsAt(uint index) { return g->Points.at(index); }
-inline uint loadCustomData(uint index) { return g->CustomData.at(index); }
+inline uint4 loadNamed(uint particle) { return g->Named.at(particle); }
 inline uint loadPointValues(uint index) { return g->PointValues.at(index); }
 #undef out
 #undef LIBERA_DECLARATIONS

@@ -66,7 +66,7 @@ void putFloats(std::uint8_t* bytes, std::initializer_list<float> values)
 
 // The buffers that a topology's list names, in the order of `given`.
 enum Given : std::uint32_t { Particles, Drawn, PointRows, History, Meta, Points, Segments, Counters, DrawnPoints, DrawnSegments, DrawnCounters, Starts, Ranks,
-    Outputs, CustomProgram, CustomData, GivenCount };
+    Outputs, CustomProgram, GivenCount };
 constexpr auto kLbMostRegisterBytes = std::uint64_t{512} * 1024 * 1024;
 constexpr auto kLbCustomRegistersSlot = 2u; // GpuTopologyCustom.shader.json: Registers
 
@@ -156,7 +156,6 @@ auto topologyInput(const GpuTopologyDraw& draw, const GpuTopologyResources& topo
     input.pointValues = draw.pointValues.data();
     input.pointValueCount = static_cast<std::uint32_t>(draw.pointValues.size());
     input.particleLayout = topology.particleLayout;
-    input.customStride = topology.customStride;
     input.uvMode = draw.uvMode;
     input.maxAge = draw.maxAge;
     input.minDistance = draw.minDistance;
@@ -190,8 +189,8 @@ auto topologyInput(const GpuTopologyDraw& draw, const GpuTopologyResources& topo
 } // namespace
 
 auto setupTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipelines, const RID& particles,
-    const RID& drawn, std::uint32_t particleLayout, const RID& customData, std::uint32_t customStride, std::uint32_t capacity, const std::vector<GpuTopologyDraw>& draws, std::vector<GpuTopologyResources>& out,
-    String& error) -> Result
+    const RID& drawn, std::uint32_t particleLayout, std::uint32_t capacity,
+    const std::vector<GpuTopologyDraw>& draws, std::vector<GpuTopologyResources>& out, String& error) -> Result
 {
     if (draws.empty()) return Result::Ok;
     if (!pipelines.ready() || !particles.is_valid() || !drawn.is_valid()) return fail(error, "GPU topology pipelines are not ready", Result::NotReady);
@@ -262,8 +261,6 @@ auto setupTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipeli
             !topology.built.counters.is_valid() || (interpolate && !topology.starts.is_valid()))
             return fail(error, "Could not allocate GPU topology buffers", Result::InsufficientWork);
         topology.sources = {particles, shown};
-        topology.customData = customData;
-        topology.customStride = customData.is_valid() ? customStride : 0u;
         topology.valueRows = draw.valueRows;
         auto publish = TypedArray<RDUniform>{};
         publish.append(gpu_runtime_detail::storageUniform(0, topology.points));
@@ -344,10 +341,9 @@ auto recordTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipel
         buffers.starts = several ? Starts : unbound;
         buffers.ranks = draw.custom() ? Ranks : unbound;
         buffers.outputs = draw.custom() ? Outputs : unbound;
-        buffers.customData = topology.customStride != 0 ? CustomData : unbound;
         const RID given[GivenCount]{topology.sources[0], topology.sources[1], topology.pointRows, topology.history, topology.meta, topology.built.points,
             topology.built.segments, topology.built.counters, topology.points, topology.segments, topology.counters, topology.starts, topology.customRanks,
-            topology.customOutputs, topology.customProgram, topology.customData};
+            topology.customOutputs, topology.customProgram};
         builder.reset();
         gpu_work::addTopology(builder, topologyInput(draw, topology, capacity, time, stage), buffers);
         const auto work = builder.view();

@@ -331,7 +331,7 @@ auto delivery(const std::string& nodeId) -> std::string
         std::string(table) + R"("}],)";
     return R"({"nodeId":")" + nodeId + R"(","metadata":{"version":1,"purpose":"SourceExport",)"
         R"("runtimeExecuted":false,"particleStride":32,"programId":"p","contentHash":)"
-        R"("44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a","capacity":10,"customFloatStride":0,)"
+        R"("44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a","capacity":10,)"
         R"("hasSpawnRate":true,"spawnRate":5,"dynamicSpawnRate":false,"resources":[],"kernels":[{"id":")" + std::string(spawn) +
         R"(","stage":"Spawn","threadsX":64,"dispatchGroupsX":1},{"id":")" + update + R"(","stage":"Update","threadsX":64,)"
         R"("dispatchGroupsX":1}],"flow":[{"id":"s","kind":"Spawn","kernelId":")" + spawn + R"("},{"id":"u","kind":"Update",)"

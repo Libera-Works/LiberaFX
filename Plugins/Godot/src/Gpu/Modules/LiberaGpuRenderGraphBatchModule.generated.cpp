@@ -7,7 +7,7 @@ auto gpuRenderBatchModule() -> const GpuWorkModule&
     static const GpuWorkKernel kernels[]{
         {"LiberaFX gpu-render-graph-batch Render", liberafx::gpu::shaders::kLbGpuRenderGraphBatch},
     };
-    static const GpuWorkModule made{kernels, 1, 7, 48, 40};
+    static const GpuWorkModule made{kernels, 1, 6, 48, 40};
     return made;
 }
 }

@@ -21,7 +21,6 @@ struct FLiberaGpuCpuSpriteFrame
 {
     TArray<uint32> Particles; // liberafx::gpu::gpuParticleWords(ParticleLayout) per particle
     uint32 ParticleLayout = 0; // the draw's CpuSpriteGpuProgram::particleLayout (#394)
-    TArray<float> Custom;     // the program's customStride floats per particle (empty when 0)
     int32 Count = 0;
     // Render View and draw context in effect space (row-major, column vectors: M[row][3] is the translation), as the
     // CPU evaluator's setView / setContext take them; EffectToHost is the coordinate basis, HostOrigin the instance origin.

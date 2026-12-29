@@ -5,7 +5,7 @@ namespace LiberaFx.Unity
     {
         internal static readonly LiberaGpuModule RenderBatch = new LiberaGpuModule("LiberaGpuRenderGraphBatch", 48,
             new[] { "Render" },
-            new[] { "_Particles", "_CustomData", "_Instructions", "_Registers", "_Outputs", "_Segments", "_SegmentOf" },
+            new[] { "_Particles", "_Instructions", "_Registers", "_Outputs", "_Segments", "_SegmentOf" },
             new[]
             {
                 new LiberaGpuModule.Constant("_Capacity", false, 0, 4, false),

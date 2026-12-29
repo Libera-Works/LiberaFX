@@ -167,7 +167,7 @@ FString IdText(const lbgpu::Id& id)
 
 }
 
-bool FLiberaSpawnableRenderState::FImpl::ReadGpuRenderer(const liberafx::gpu_payload::Renderer& renderer, int32 gpuIndex,
+bool FLiberaSpawnableRenderState::FImpl::ReadGpuRenderer(const liberafx::gpu_payload::Renderer& renderer, uint32 particleLayout, int32 gpuIndex,
     FDefinition& definition)
 {
     // #112: the renderer's Target. Sprites with Procedural or default materials draw into a slot as quads; models,
@@ -231,7 +231,8 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpuRenderer(const liberafx::gpu_pay
             return false;
         entry.Sprite.TargetSlot = entry.Sprite.bCustomMaterial ? FName{} : targetSlot;
         entry.Sprite.TargetBlend = targetBlend;
-        if (const auto words = LiberaProcedural::AttributeWords(definition.Procedural, entry.Sprite.ProceduralMaterial); words > 0)
+        entry.FirstWord = static_cast<int32>(liberafx::gpu::gpuParticleFixedRows(particleLayout) * 4u);
+        if (const auto words = LiberaProcedural::AttributeWords(definition.Procedural, entry.Sprite.ProceduralMaterial) - entry.FirstWord; words > 0)
         {
             entry.WordChannel = entry.SpriteFloats() + 4;
             entry.WordVectors = FMath::DivideAndRoundUp(words, 4);
@@ -358,7 +359,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const liberafx::host::EffectPla
         {
             if (renderer.proceduralMaterial)
                 definition.GpuProceduralMaterials.FindOrAdd(id).Add(Text(renderer.flowId), IdText(*renderer.proceduralMaterial));
-            if (!ReadGpuRenderer(renderer, gpuIndex, definition)) return false;
+            if (!ReadGpuRenderer(renderer, program.particleLayout, gpuIndex, definition)) return false;
         }
         // #132: the strip pass draws into the scene only. Under a Render Texture target a ribbon without a material becomes a
         // surface, as one with a material does, and its material shows the colour of the points.
@@ -814,7 +815,7 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnGpuModels(FInstance& instance)
             // The sprite quad: colour plus the system channels 4-19 per instance.
             auto* material = MakeSpriteMaterial(model.Sprite);
             if (!material) return Fail(TEXT("Could not create a GPU sprite material."));
-            if (model.WordVectors > 0) material->SetScalarParameterValue(TEXT("ParticleValuesEnabled"), float(model.WordChannel)); // #340
+            if (model.WordVectors > 0) material->SetScalarParameterValue(TEXT("ParticleValuesEnabled"), float(model.WordZeroChannel())); // #340
             auto overrides = TArray<TObjectPtr<UMaterialInterface>>{material};
             auto primitive = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
             primitive->Placement = InstancePlacement(model.Placement, instance);

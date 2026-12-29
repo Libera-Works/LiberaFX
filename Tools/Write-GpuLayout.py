@@ -129,6 +129,14 @@ def load_record():
     return rows
 
 
+def max_rows() -> int:
+    """The most rows of a particle, its named attributes included."""
+    rows = json.loads(SOURCE.read_text(encoding="utf-8"))["maxRows"]
+    if not len(load_record()) < rows <= ROWS_MASK:
+        raise SystemExit("Layout.json: maxRows must leave room for named attributes, and the layout word holds at most 63")
+    return rows
+
+
 def row_bit(rows, row) -> int:
     """The bit of an optional row in the layout word."""
     return (ROWS_MASK + 1) << [item for item in rows if "name" in item].index(row)
@@ -186,16 +194,22 @@ def render_cpp(rows, attributes) -> str:
               f"inline constexpr {word} kLbGpuFullParticleLayout = {all_rows(record)}u;",
               f"inline constexpr {word} kLbGpuFullParticleRows = {len(record)}u;",
               f"inline constexpr {word} kLbGpuFullParticleBytes = {len(record) * ROW_LANES * LANE_BYTES}u;",
+              "// The most rows of a particle, those of its named attributes included (limit gpu-particle-stride).",
+              f"inline constexpr {word} kLbGpuMaxParticleRows = {max_rows()}u;",
               f"constexpr {word} gpuParticleRows({word} layout) {{ return layout & kLbGpuParticleRowsMask; }}",
               f"constexpr {word} gpuParticleWords({word} layout) {{ return gpuParticleRows(layout) * {ROW_LANES}u; }}",
               f"constexpr {word} gpuParticleBytes({word} layout) {{ return gpuParticleRows(layout) * kLbGpuParticleRowBytes; }}",
-              "// The layout of a particle that stores these fixed attributes, one bit for each packet slot.",
+              "// The rows of the fixed attributes. Those of the named ones come after them.",
+              f"constexpr {word} gpuParticleFixedRows({word} layout) {{",
+              f"    return {fixed}u" + "".join(f" + ((layout & kLbGpuParticle{row['name']}Bit) != 0u ? 1u : 0u)" for row in optional) + ";", "}",
+              "// The layout of a particle that stores these fixed attributes, one bit for each packet slot. Add the rows of the named ones.",
               f"constexpr {word} gpuParticleLayout({word} attributes) {{", f"    {word} layout = {fixed}u;"]
     for row in optional:
         lines.append(f"    if ((attributes & ({slots(row['attributes'])})) != 0u) layout += kLbGpuParticle{row['name']}Bit + 1u;")
-    known = "".join(f" + ((layout & kLbGpuParticle{row['name']}Bit) != 0u ? kLbGpuParticle{row['name']}Bit + 1u : 0u)" for row in optional)
+    known = " | ".join(["kLbGpuParticleRowsMask", *(f"kLbGpuParticle{row['name']}Bit" for row in optional)])
     lines += ["    return layout;", "}", "// Whether a word from outside is the layout of a program.",
-              f"constexpr bool gpuParticleLayoutKnown({word} layout) {{", f"    return layout == {fixed}u{known};", "}",
+              f"constexpr bool gpuParticleLayoutKnown({word} layout) {{", f"    return (layout & ~({known})) == 0u && gpuParticleRows(layout) >= gpuParticleFixedRows(layout) &&",
+              "        gpuParticleRows(layout) <= kLbGpuMaxParticleRows;", "}",
               "// The fixed attributes that an uploaded CPU particle has, one bit for each packet slot, and the layout for a packet that reads",
               "// some of them.",
               f"inline constexpr {word} kLbGpuUploadReads = {slots(upload_readable(record))};",
@@ -226,9 +240,9 @@ def render_cpp(rows, attributes) -> str:
               f"inline void setGpuEventNames(void* buffer, std::size_t index, {word} names) {{",
               "    auto p = readGpuParticle(buffer, index);", "    p.lifetime = static_cast<float>(names);", "    p.alive = names != 0u;",
               "    writeGpuParticle(buffer, index, p);", "}",
-              "// Writes one uploaded particle and returns where the next one starts. source has a function for each attribute, by lane; only",
-              "// those of the rows that are there are called.",
-              f"template <class Source> {word}* writeGpuUpload({word}* out, {word} layout, const Source& source) {{"]
+              "// Writes the fixed rows of one uploaded particle, sets the named ones to 0 and returns where the next particle starts. source has",
+              "// a function for each attribute, by lane; only those of the rows that are there are called.",
+              f"template <class Source> {word}* writeGpuUpload({word}* out, {word} layout, const Source& source) {{", f"    auto* const next = out + gpuParticleWords(layout);"]
     for row in record:
         calls = {}
         for item in row["attributes"]:
@@ -238,7 +252,7 @@ def render_cpp(rows, attributes) -> str:
         lines += [f"        // {item['id']}: {item['upload']}." for item in row["attributes"] if "upload" in item]
         lines += ["        const float row[4] = {" + ", ".join(calls.get(lane, "0.0f") for lane in range(ROW_LANES)) + "};",
                   "        std::memcpy(out, row, sizeof(row));", "        out += 4;", "    }"]
-    return "\n".join([*lines, "    return out;", "}", "", "} // namespace liberafx::gpu", ""])
+    return "\n".join([*lines, "    for (; out != next; ++out) *out = 0u;", "    return next;", "}", "", "} // namespace liberafx::gpu", ""])
 
 
 def record_copies(record, line: str, defaults: bool) -> list[str]:
@@ -272,8 +286,10 @@ def row_lines(rows, words: dict[str, str]) -> list[str]:
     alive = f"((shape & {uploaded_bit(record)}u) != 0u || {words['asfloat']}(row{places['Lifetime'][0]}.{'xyzw'[places['Lifetime'][1]]}) > 0.0)"
     lines = ["// A particle buffer has rows of 16 bytes as its elements. The layout word says which rows a particle has: their number in the",
              "// lowest bits, then a bit for each row that can be absent, then the one of uploaded CPU particles, which all live. An absent row",
-             "// reads its defaults. Alive has no lane: a dead particle is stored with a Lifetime of 0.",
+             "// reads its defaults. Alive has no lane: a dead particle is stored with a Lifetime of 0. The rows of the named attributes come",
+             "// last; loading and storing a LiberaParticle leaves them alone (LIBERA_LOAD_ROW, LIBERA_STORE_ROW).",
              f"#define LiberaParticle_ROWS(shape) ((shape) & {ROWS_MASK}u)",
+             f"#define LiberaParticle_FIXED_ROWS(shape) ({fixed}u" + "".join(f" + (((shape) & {row_bit(record, row)}u) != 0u ? 1u : 0u)" for row in record if "name" in row) + ")",
              "// Every row: an event copy.", f"#define LiberaParticle_FULL_LAYOUT {all_rows(record)}u",
              "LiberaParticle LiberaParticleFromRows(" + ", ".join(f"{uint4} row{i}" for i in range(len(record))) + ", uint shape)", "{", "    LiberaParticle p;"]
     sources: dict[tuple[int, int], str] = {}   # (row, lane) of the record -> the struct's lane as bits
@@ -363,6 +379,7 @@ def function_lines(rows, attributes, words: dict[str, str]) -> list[str]:
                           "LiberaParticle LiberaEventCopy(LiberaParticle p, uint names)", "{", "    float life = LiberaParticleGetLifetime(p);",
                           "    LiberaParticleSetAge(p, life > 0.0 ? clamp(LiberaParticleGetAge(p) / life, 0.0, 1.0) : 0.0);",
                           "    LiberaParticleSetLifetime(p, float(names));", "    LiberaParticleSetAlive(p, names != 0u);", "    return p;", "}"]
+    lines += named_lines(uint4)
     lines += ["// All bytes zero: no particle.", "LiberaParticle LiberaParticleEmpty()", "{", "    LiberaParticle p;"]
     for name, kind in rows:
         zero = "0.0" if kind == "float4" else "0u"
@@ -394,8 +411,25 @@ def function_lines(rows, attributes, words: dict[str, str]) -> list[str]:
     return lines + ["}"]
 
 
+def named_lines(uint4: str) -> list[str]:
+    """A named attribute in its row. Only here is it known how a value lies in the lanes."""
+    return ["// A named attribute has word = slot - LIBERA_PARTICLE_NAMED_SLOT, counted from the start of its particle: row word / 4, lane word % 4.",
+            "// No value crosses a row. type is that of the packet (4 to 6: two to four lanes; 3: 0 or 1).",
+            f"{uint4} LiberaParticleNamedGet({uint4} row, uint lane, uint type)", "{", "    uint width = type >= 4u ? type - 2u : 1u;",
+            f"    {uint4} v = row;", f"    if (lane == 1u) v = {uint4}(row.y, row.z, row.w, 0u);", f"    else if (lane == 2u) v = {uint4}(row.z, row.w, 0u, 0u);",
+            f"    else if (lane == 3u) v = {uint4}(row.w, 0u, 0u, 0u);", f"    if (type == 3u) return {uint4}(v.x != 0u ? 1u : 0u, 0u, 0u, 0u);",
+            f"    return {uint4}(v.x, width > 1u ? v.y : 0u, width > 2u ? v.z : 0u, width > 3u ? v.w : 0u);", "}",
+            "// The row with the value in it; its other lanes stay.",
+            f"{uint4} LiberaParticleNamedSet({uint4} row, uint lane, uint type, {uint4} bits)", "{", "    uint end = lane + (type >= 4u ? type - 2u : 1u);",
+            "    uint x = type == 3u ? (bits.x != 0u ? 1u : 0u) : bits.x;",
+            f"    return {uint4}(lane == 0u ? x : row.x,",
+            "        lane <= 1u && end > 1u ? (lane == 0u ? bits.y : x) : row.y,",
+            "        lane <= 2u && end > 2u ? (lane == 0u ? bits.z : lane == 1u ? bits.y : x) : row.z,",
+            "        end > 3u ? (lane == 0u ? bits.w : lane == 1u ? bits.z : lane == 2u ? bits.y : x) : row.w);", "}"]
+
+
 def slot_lines(attributes) -> list[str]:
-    return ["// The packet slot of a program's first named attribute word.", f"#define LIBERA_PARTICLE_NAMED_SLOT {len(attributes)}u"]
+    return ["// The packet slot of the first word of a particle: a named attribute has this one + its word.", f"#define LIBERA_PARTICLE_NAMED_SLOT {len(attributes)}u"]
 
 
 def render_lsl(rows, attributes) -> str:
@@ -437,15 +471,19 @@ def render_csharp(rows, attributes) -> str:
               "public static class GpuParticleLayout", "{", f"    public const int RowBytes = {ROW_LANES * LANE_BYTES};",
               "    /// <summary>A particle with every row, as an event copy has it.</summary>",
               f"    public const int FullBytes = {len(record) * ROW_LANES * LANE_BYTES};", f"    const uint RowsMask = {ROWS_MASK};",
-              "    /// <summary>The packet slot of a program's first named attribute word.</summary>",
+              "    /// <summary>The most rows of a particle, those of its named attributes included (limit gpu-particle-stride).</summary>",
+              f"    public const int MaxRows = {max_rows()};",
+              "    /// <summary>In the layout word of uploaded CPU particles (#394).</summary>", f"    public const uint UploadedBit = {uploaded_bit(record)};",
+              "    /// <summary>The packet slot of the first word of a particle: a named attribute has this one + its word.</summary>",
               f"    public const uint NamedSlot = {len(attributes)};"]
-    lines += ["", "    /// <summary>The layout word of a particle that stores these attributes: the number of rows, then a bit for each row that can be absent.</summary>",
+    lines += ["", "    /// <summary>The layout word of a particle that stores these attributes: the number of rows, then a bit for each row that can be absent. Add the rows of the named attributes (GpuParticleRecord).</summary>",
               "    public static uint Of(IEnumerable<string> stored)", "    {", "        var names = stored as IReadOnlyCollection<string> ?? stored.ToArray();",
               f"        var layout = {len(record) - len(optional)}u;"]
     for row in optional:
         test = " || ".join(f'names.Contains("{item["id"]}")' for item in row["attributes"])
         lines.append(f"        if ({test}) layout += {row_bit(record, row)}u + 1u;")
-    lines += ["        return layout;", "    }", "    public static int Bytes(uint layout) => (int)(layout & RowsMask) * RowBytes;"]
+    lines += ["        return layout;", "    }", "    public static int Rows(uint layout) => (int)(layout & RowsMask);",
+              "    public static int Bytes(uint layout) => Rows(layout) * RowBytes;"]
     lines += ["", "    /// <summary>The fixed attributes in slot order.</summary>",
               "    public static IReadOnlyList<AttributeDeclaration> Attributes { get; } = Array.AsReadOnly(new AttributeDeclaration[]", "    {"]
     lines += [f'        new("{item["id"]}", GpuType.{item["type"]}),' for item in attributes]
@@ -470,7 +508,8 @@ def render_unity(rows, attributes) -> str:
              "        /// <summary>Reads particles of a program's buffer, for tests: a row that is not there has its defaults.</summary>",
              "        internal static void Read(ComputeBuffer buffer, int first, LiberaGpuParticle[] particles, uint layout)", "        {",
              "            var rows = new Vector4[particles.Length * Rows(layout)];",
-             "            buffer.GetData(rows, 0, first * Rows(layout), rows.Length);", "            for (int index = 0, at = 0; index < particles.Length; ++index)", "            {",
+             "            buffer.GetData(rows, 0, first * Rows(layout), rows.Length);", "            for (var index = 0; index < particles.Length; ++index)", "            {",
+             "                var at = index * Rows(layout);",
              "                var particle = new LiberaGpuParticle();"]
     writes = []
     for number, row in enumerate(record):
@@ -484,9 +523,10 @@ def render_unity(rows, attributes) -> str:
                 lanes[item["lane"] + lane] = str(item["default"])
         lines.append(f"                particle.row{number} = (layout & {row_bit(record, row)}u) != 0 ? rows[at++] : new Vector4({', '.join(lanes)});")
     lines += ["                particles[index] = particle;", "            }", "        }",
-              "        /// <summary>The other way round: all particles of the buffer.</summary>",
+              "        /// <summary>The other way round: all particles of the buffer, their named attributes 0.</summary>",
               "        internal static void Write(ComputeBuffer buffer, LiberaGpuParticle[] particles, uint layout)", "        {",
-              "            var rows = new Vector4[particles.Length * Rows(layout)];", "            for (int index = 0, at = 0; index < particles.Length; ++index)", "            {",
+              "            var rows = new Vector4[particles.Length * Rows(layout)];", "            for (var index = 0; index < particles.Length; ++index)", "            {",
+              "                var at = index * Rows(layout);",
               *writes, "            }", "            buffer.SetData(rows);", "        }"]
     for prefix, what, instance_rows in load_instance():
         lines.append(f"        /// <summary>The rows of {what}, RowStride each: Vector4 in a buffer.</summary>")

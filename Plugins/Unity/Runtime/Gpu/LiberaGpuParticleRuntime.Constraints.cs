@@ -5,7 +5,7 @@ namespace LiberaFx.Unity
 {
     // GPU constraint solver (#108, #193, #469, docs/design/constraint-domain.md): when the program's metadata has
     // "constraints", every simulation step runs the Shader SDK gpu-constraint kernels around the Update interpreter dispatch
-    // (DispatchSimulation), on the same particle and custom-data buffers, so Topology, Field readback and every renderer see
+    // (DispatchSimulation), on the same particle buffer, so Topology, Field readback and every renderer see
     // constrained positions: Spawn -> Begin -> links of the first Constraint -> Update -> its Solve x passes -> Finish, then for each further
     // Constraint its links, Solve and Finish. Links: the link topologies of its group are built where the particles are now.
     public sealed partial class LiberaGpuParticleRuntime
@@ -18,7 +18,7 @@ namespace LiberaFx.Unity
         // disposes the result.
         static LiberaGpuConstraintPasses CreateConstraintPasses(LiberaGpuMetadata metadata) =>
             metadata.constraints.Length == 0 ? null
-                : new LiberaGpuConstraintPasses(metadata.constraints, metadata.capacity, metadata.particleLayout, metadata.customFloatStride);
+                : new LiberaGpuConstraintPasses(metadata.constraints, metadata.capacity, metadata.particleLayout);
 
         void AdoptConstraintPasses(LiberaGpuConstraintPasses next)
         {

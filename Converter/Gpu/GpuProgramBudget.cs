@@ -8,7 +8,7 @@ namespace LiberaFx.Converter.Gpu;
 /// </summary>
 public static class GpuProgramBudget
 {
-    /// <summary>Particles, custom attributes, registers and packets of one program (limit gpu-work-budget).</summary>
+    /// <summary>Particles, registers and packets of one program (limit gpu-work-budget).</summary>
     public const ulong MaxWorkBytes = 256UL * 1024 * 1024;
 
     public static IReadOnlyList<GpuDiagnostic> Check(CompiledGpuProgram program)
@@ -28,7 +28,7 @@ public static class GpuProgramBudget
                     $"the limit is {GpuEncodedKernel.MaxRegisterWords}.", kernel.KernelId));
         }
 
-        var bytes = program.ParticleBufferBytes + program.CustomBufferBytes + packetBytes + (ulong)program.Capacity * registerWords * 4;
+        var bytes = program.ParticleBufferBytes + packetBytes + (ulong)program.Capacity * registerWords * 4;
         if (bytes > MaxWorkBytes)
             diagnostics.Add(new("WorkBudget", $"The program needs {bytes} work bytes; the limit is {MaxWorkBytes}."));
         return diagnostics.AsReadOnly();

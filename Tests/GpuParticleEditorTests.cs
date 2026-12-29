@@ -690,7 +690,7 @@ internal static class GpuParticleEditorTests
             new() { Action = "write", KernelId = updateKernel.Id, Write = new("w_heat", "Heat", "c_heat") },
             new() { Action = "write", KernelId = updateKernel.Id, Write = new("w_tpos", "TargetPos", "c_tpos") });
         Check(extVm.TryCompile(out var extCompiled), "Extended custom attributes compile");
-        Check(extCompiled!.CustomFloatStride == 4 && extCompiled.UnwrittenAttributes.Select(a => a.Id).SequenceEqual(["IsSpecial", "Phase", "UvOffset"]),
+        Check(extCompiled!.Record.NamedNumbers == 4 && extCompiled.UnwrittenAttributes.Select(a => a.Id).SequenceEqual(["IsSpecial", "Phase", "UvOffset"]),
             "Heat and TargetPos take 4 words; attributes nothing writes take none (#225)");
         Check(JsonSerializer.Serialize(extCompiled.GetExportMetadata(), JsonSerializerOptions.Web).Contains("\"unwrittenAttributes\":[\"IsSpecial\",\"Phase\",\"UvOffset\"]"),
             "The compiled program names the attributes it does not store");

@@ -208,7 +208,7 @@ struct FLiberaGpuFieldSource
 // Field's grid on the GPU (LiberaGpuFieldGather.usf: fixed-point cloud-in-cell, 4 words a cell) and reads it back
 // asynchronously. BoxMin and Cell are in effect world; the pass maps simulation positions there through the
 // system's Draw Matrix (liberafx::particle_field::gridFromSimulation). Channel: 0 density, 1 velocity, 2 a custom
-// attribute (CustomOffset, its first word in CustomData; CustomWidth lanes).
+// attribute (CustomOffset, its first word in the particle; CustomWidth lanes).
 USTRUCT()
 struct FLiberaGpuParticleFieldGather
 {
@@ -256,7 +256,7 @@ struct FLiberaGpuFluidSurfaceEvents
 // #108, #193, #469: one Constraint of the program (metadata.constraints, docs/design/constraint-domain.md), in the order they
 // run. The runtime dispatches LiberaGpuConstraint.usf (LiberaGpuConstraints.h): Begin after Spawn, then for each Constraint its links
 // (Reset / Gather of each link topology draw that names it / Link) and Solve Substeps x Iterations times and Finish; the first
-// one's links before Update. Offsets count custom words (CustomData, the custom float stride per particle): LinkOffset and
+// one's links before Update. Offsets count the 32-bit words of a particle from its start: LinkOffset and
 // RestOffset are the Constraint's own; RestScaleOffset and TensionOffset are 0xffffffff when the program has no such attribute.
 USTRUCT()
 struct FLiberaGpuConstraints
@@ -438,7 +438,6 @@ public:
     int32 GetCapacity() const { return Capacity; }
     /// #274: why this program's instances cannot run in one dispatch per step (None: they can). Imported programs only.
     liberafx::gpu_batch::Fallback GetBatchFallback() const { return BatchFallback; }
-    uint32 GetCustomFloatStride() const;
     // #225: which rows of 16 bytes a particle has (LbGpuLayout.generated.h), from the header of the Spawn kernel.
     uint32 GetParticleLayout() const;
 

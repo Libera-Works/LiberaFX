@@ -67,11 +67,11 @@ public static class CustomTopologyCompilation
         public IReadOnlyList<LiberaFx.Converter.Gpu.GpuPacketPack> OperatorPacks => LiberaFx.Converter.Gpu.GpuOperatorNames.Packs;
     }
 
-    public static GpuProgram CompileGpu(GraphNodeSnapshot custom, IReadOnlyList<LiberaFx.Converter.Gpu.AttributeDeclaration> attributes)
+    public static GpuProgram CompileGpu(GraphNodeSnapshot custom, LiberaFx.Converter.Gpu.GpuParticleRecord particle)
     {
         var (rule, slots) = Rewrite(custom);
         var lowered = RenderGraphCompilation.Lower(rule);
-        var program = Services.Gpu.GpuRenderGraph.CompileTopology(custom, lowered, attributes);
+        var program = Services.Gpu.GpuRenderGraph.CompileTopology(custom, lowered, particle);
         int Offset(string id) => program.Outputs.Single(output => output.Id == id).Offset;
         return new GpuProgram(program.Base64, program.Stride, Offset("linkTo"), Offset("width"), Offset("color"), Flag(custom, "wrap"),
             slots.SelectMany(slot => new[] { (double)slot.Kind, slot.Direction, slot.Parameter, 0 }).ToArray());

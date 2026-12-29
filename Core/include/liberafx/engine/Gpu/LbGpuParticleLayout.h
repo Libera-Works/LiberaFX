@@ -52,11 +52,17 @@ inline constexpr std::uint32_t kLbGpuMetadataVersion = formatVersions::kLbGpuMet
 inline constexpr double kLbGpuMaxSpawnRate = 1'000'000.0;
 inline constexpr std::string_view kLbGpuPacketMagic = "LGPK";
 inline constexpr auto gpuAttributeComponents(std::uint32_t type) -> std::uint32_t { return type >= 4 && type <= 6 ? type - 2 : 1; }
-inline constexpr auto validGpuAttribute(std::uint32_t slot, std::uint32_t type, std::uint32_t customStride) -> bool
+// #225: whether a named attribute can have so many numbers from this word of the particle on: behind the fixed rows, inside the particle and
+// not across a row.
+inline constexpr auto validGpuNamedWord(std::uint32_t word, std::uint32_t numbers, std::uint32_t layout) -> bool
+{
+    return word / 4u >= gpuParticleFixedRows(layout) && word / 4u < gpuParticleRows(layout) && word % 4u + numbers <= 4u;
+}
+inline constexpr auto gpuParticleNamedRows(std::uint32_t layout) -> std::uint32_t { return gpuParticleRows(layout) - gpuParticleFixedRows(layout); }
+inline constexpr auto validGpuAttribute(std::uint32_t slot, std::uint32_t type, std::uint32_t layout) -> bool
 {
     if (slot < kLbGpuAttributeTypes.size()) return kLbGpuAttributeTypes[slot] == type;
-    const auto offset = slot - static_cast<std::uint32_t>(kLbGpuAttributeTypes.size());
-    return type <= 6 && offset < customStride && gpuAttributeComponents(type) <= customStride - offset;
+    return type <= 6 && validGpuNamedWord(slot - static_cast<std::uint32_t>(kLbGpuAttributeTypes.size()), gpuAttributeComponents(type), layout);
 }
 // #225: what a GPU ribbon's points hold of their particles (GpuShared/RibbonPointValues.lsl): at most 16 lanes, each the slot of
 // a scalar attribute or of one word of a named one, with its type (0 to 3) from bit 16. An attribute that nothing writes
@@ -64,24 +70,24 @@ inline constexpr auto validGpuAttribute(std::uint32_t slot, std::uint32_t type, 
 inline constexpr std::uint32_t kLbGpuMaxPointValues = 16u;
 inline constexpr std::uint32_t kLbGpuPointValueNone = 65535u;
 inline constexpr auto gpuPointValue(std::uint32_t slot, std::uint32_t type) -> std::uint32_t { return slot | type << 16; }
-inline constexpr auto validGpuPointValue(std::uint32_t value, std::uint32_t customStride) -> bool
+inline constexpr auto validGpuPointValue(std::uint32_t value, std::uint32_t layout) -> bool
 {
     const auto slot = value & 65535u, type = value >> 16;
     if (type > 3) return false;
     const auto fixed = static_cast<std::uint32_t>(kLbGpuAttributeTypes.size());
-    return slot == kLbGpuPointValueNone || (slot < fixed ? kLbGpuAttributeTypes[slot] == type : slot - fixed < customStride);
+    return slot == kLbGpuPointValueNone || (slot < fixed ? kLbGpuAttributeTypes[slot] == type : validGpuNamedWord(slot - fixed, 1u, layout));
 }
 inline constexpr auto gpuPointValueRows(std::size_t values) -> std::uint32_t { return values ? 1u + (static_cast<std::uint32_t>(values) + 3u) / 4u : 0u; }
-inline constexpr auto gpuParticleStorageBytes(std::uint32_t capacity, std::uint32_t layout, std::uint32_t customStride) -> std::uint64_t
+inline constexpr auto gpuParticleStorageBytes(std::uint32_t capacity, std::uint32_t layout) -> std::uint64_t
 {
-    return std::uint64_t{capacity} * (gpuParticleBytes(layout) + std::uint64_t{customStride} * sizeof(float));
+    return std::uint64_t{capacity} * gpuParticleBytes(layout);
 }
 // Two words per RGBA32F texel, each encoded as two exact 16-bit integers.
-// This preserves integer bits without relying on floating denormals or NaNs.
-inline constexpr auto gpuPresentationStride(std::uint32_t customStride) -> std::uint32_t { return 5u + customStride / 2u + (customStride % 2u != 0); }
-inline constexpr auto gpuPresentationColumns(std::uint32_t capacity, std::uint32_t customStride, std::uint32_t maxDimension) -> std::uint32_t
+// This preserves integer bits without relying on floating denormals or NaNs. Five texels hold the fixed attributes, then come the named rows.
+inline constexpr auto gpuPresentationStride(std::uint32_t layout) -> std::uint32_t { return 5u + gpuParticleNamedRows(layout) * 2u; }
+inline constexpr auto gpuPresentationColumns(std::uint32_t capacity, std::uint32_t layout, std::uint32_t maxDimension) -> std::uint32_t
 {
-    const auto stride = gpuPresentationStride(customStride);
+    const auto stride = gpuPresentationStride(layout);
     auto columns = stride <= maxDimension ? maxDimension / stride : 0u;
     if (columns > 64u) columns = 64u;
     if (columns > capacity) columns = capacity;

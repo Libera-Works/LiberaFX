@@ -37,12 +37,12 @@ public static class GpuConstraintTests
             using var payload = JsonDocument.Parse(package.RootGpuPrograms);
             var delivery = payload.RootElement.GetProperty("programs")[0].GetProperty("delivery");
             var metadata = delivery.GetProperty("metadata");
-            var stride = metadata.GetProperty("customFloatStride").GetInt32();
+            var stride = metadata.GetProperty("particleStride").GetInt32() / sizeof(float);
             var constraints = metadata.GetProperty("constraints").EnumerateArray().ToArray();
             Require(constraints.Length == program.Constraints!.Count && constraints.Zip(program.Constraints).All(pair => pair.First.GetProperty("iterations").GetInt32() == pair.Second.Iterations &&
                 pair.First.GetProperty("restOffset").GetInt32() + 8 <= stride && pair.First.GetProperty("prevOffset").GetInt32() + 3 <= stride &&
                 pair.First.GetProperty("linkOffset").GetInt32() + 8 <= stride),
-                $"The {name} package carries the constraint metadata inside the custom stride.");
+                $"The {name} package carries the constraint metadata inside the particle.");
             var draws = delivery.GetProperty("topologyDraws").EnumerateArray().ToArray();
             int Number(JsonElement draw, string id) => draw.TryGetProperty(id, out var value) ? value.GetInt32() : 0;
             // Every link topology names the Constraint it feeds and is built just after the one above its card.
@@ -152,10 +152,10 @@ public static class GpuConstraintTests
         var rope = GpuConstraintSamples.CreateRope();
         Rejects(rope, [[("Other", 0)]], "◆ Links is not in this Connect");
         Rejects(rope with { Constraints = [rope.Constraints![0] with { BendTopology = "Missing" }] }, Chain, "◆ Missing is not in this Connect");
-        // Nine topologies: eight Constraints, one of them with two.
+        // Nine topologies: five Constraints, four of them with two. (A particle has room for the words of six Constraints: 512 bytes.)
         var one = new GpuConstraintSettings { StretchTopology = GpuConstraintSamples.Links };
-        Rejects(rope with { Constraints = [one, .. Enumerable.Repeat(one, 6), one with { BendTopology = GpuConstraintSamples.BendLinks }] },
-            [[(GpuConstraintSamples.Links, 0), (GpuConstraintSamples.BendLinks, 0)], .. Enumerable.Repeat(Array.Empty<(string, int)>(), 7)], "builds at most 8 topologies");
+        Rejects(rope with { Constraints = [one, .. Enumerable.Repeat(one with { BendTopology = GpuConstraintSamples.BendLinks }, 4)] },
+            [[(GpuConstraintSamples.Links, 0), (GpuConstraintSamples.BendLinks, 0)], .. Enumerable.Repeat(Array.Empty<(string, int)>(), 4)], "builds at most 8 topologies");
     }
 
     private static readonly (string Name, int Reach)[][] Chain = [[(GpuConstraintSamples.Links, 0)]];

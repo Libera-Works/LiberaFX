@@ -73,7 +73,6 @@ int main(int argc, char** argv)
         const double identity[12]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
         auto draws = std::vector<CpuSpritePrepareDraw>(effects);
         auto words = std::vector<std::vector<std::uint32_t>>(effects);
-        auto custom = std::vector<std::vector<float>>(effects);
         auto input = std::vector<EffectFrame>(effects);
         auto preparer = CpuSpritePreparer{};
         auto particles = std::size_t{};
@@ -101,9 +100,7 @@ int main(int argc, char** argv)
                 std::copy_n(identity, 12, draw.rows);
                 draw.materialRandoms = true;
                 words[index].resize(live * gpu::gpuParticleWords(program.particleLayout));
-                custom[index].resize(live * program.customStride);
                 draw.particles = words[index].data();
-                draw.custom = custom[index].data();
             }
             const auto prepare = [&] {
                 preparer.prepare({}, draws.data(), draws.size());
@@ -123,10 +120,9 @@ int main(int argc, char** argv)
             if (customSlots == 0)
                 time(rows[4], [&] { blocks([&](auto& draw, std::size_t first) {
                     check(draw.host->cpuParticleReadRender({}, draw.systemId, first, block, 256, written), "read");
-                    check(packCpuSpriteGpuParticles(program, block, written, nullptr, 0, draw.particles + first * gpu::gpuParticleWords(program.particleLayout),
-                        draw.custom + first * program.customStride), "pack"); }); });
+                    check(packCpuSpriteGpuParticles(program, block, written, nullptr, 0, draw.particles + first * gpu::gpuParticleWords(program.particleLayout)), "pack"); }); });
         }
-        std::cout << "effects," << effects << ",particles," << particles << ",particle_words," << gpu::gpuParticleWords(program.particleLayout) << ",custom_floats," << program.customStride << "\nstep,shortest_ms,middle_ms,shortest_ns_per_particle\n";
+        std::cout << "effects," << effects << ",particles," << particles << ",particle_words," << gpu::gpuParticleWords(program.particleLayout) << "\nstep,shortest_ms,middle_ms,shortest_ns_per_particle\n";
         for (auto& row : rows) {
             if (row.times.empty()) continue;
             std::sort(row.times.begin(), row.times.end());

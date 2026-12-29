@@ -12,7 +12,6 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuTopologyParameters, )
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuTopologyCounters)
     SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaGpuTopologyPointRows)
     SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaGpuTopologyDrawn)
-    SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaGpuTopologyCustomData)
     SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaGpuTopologyPointValues)
     SHADER_PARAMETER(uint32, LiberaGpuTopologyCapacity)
     SHADER_PARAMETER(uint32, LiberaGpuTopologyRule)
@@ -34,7 +33,7 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuTopologyParameters, )
     SHADER_PARAMETER(FVector4f, LiberaGpuTopologyTint)
     SHADER_PARAMETER(FVector4f, LiberaGpuTopologyCenter)
     SHADER_PARAMETER(FVector4f, LiberaGpuTopologyNeighbors)
-    SHADER_PARAMETER(uint32, L7335a50aLayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
+    SHADER_PARAMETER(uint32, L315972b1LayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
 END_SHADER_PARAMETER_STRUCT()
 
 LIBERA_GPU_STAGE_PASS(FLiberaGpuTopologyStage, FLiberaGpuTopologyParameters)
@@ -64,7 +63,6 @@ const FLiberaGpuModule& LiberaGpuTopologyModule()
             {STRUCT_OFFSET(FParameters, LiberaGpuTopologyCounters), true, TEXT("LiberaGpu.Topology.Counters")},
             {STRUCT_OFFSET(FParameters, LiberaGpuTopologyPointRows), false, TEXT("LiberaGpu.Topology.PointRows")},
             {STRUCT_OFFSET(FParameters, LiberaGpuTopologyDrawn), false, TEXT("LiberaGpu.Topology.Drawn")},
-            {STRUCT_OFFSET(FParameters, LiberaGpuTopologyCustomData), false, TEXT("LiberaGpu.Topology.CustomData")},
             {STRUCT_OFFSET(FParameters, LiberaGpuTopologyPointValues), false, TEXT("LiberaGpu.Topology.PointValues")},
         };
         made.Copies = {

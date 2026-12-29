@@ -47,9 +47,9 @@ class FLiberaGpuModelSceneWriterCS : public FGlobalShader
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaParameters)
         SHADER_PARAMETER(uint32, LiberaParameterVectors)
         SHADER_PARAMETER(uint32, LiberaFirstParameterVector)
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaWordCustom)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaWordParticles)
         SHADER_PARAMETER(uint32, LiberaWordParticleBase)
-        SHADER_PARAMETER(uint32, LiberaWordStride)
+        SHADER_PARAMETER(uint32, LiberaWordParticleLayout)
         SHADER_PARAMETER(uint32, LiberaFirstWordVector)
         SHADER_PARAMETER(uint32, LiberaWordVectors)
         // #144 stage 5: the instance origin O as a double-float (high + low); the instance rows are relative to it.
@@ -150,7 +150,7 @@ void AddLiberaGpuInstanceSceneWrite(FRDGBuilder& graph, const FGPUSceneWriteDele
     write->LiberaInstances = graph.CreateSRV(instances);
     write->LiberaExtra = graph.CreateSRV(extra ? extra : instances);
     write->LiberaExtraVectors = extra ? liberafx::gpu::kLbSpriteChannelsRowCount : 0u;
-    const auto hasWords = words.Vectors > 0 && words.Slots;
+    const auto hasWords = words.Vectors > 0 && words.Slots && words.Particles;
     const auto noSlots = [&graph]
     {
         return CreateStructuredBuffer(graph, TEXT("LiberaGpu.NoDrawnSlots"), sizeof(uint32), 1, &kLbNoDrawnSlot, sizeof(kLbNoDrawnSlot));
@@ -165,9 +165,9 @@ void AddLiberaGpuInstanceSceneWrite(FRDGBuilder& graph, const FGPUSceneWriteDele
     }
     if (hasWords)
     {
-        write->LiberaWordCustom = words.Custom ? words.Custom : graph.CreateSRV(noSlots());
+        write->LiberaWordParticles = words.Particles;
         write->LiberaWordParticleBase = words.ParticleBase;
-        write->LiberaWordStride = words.Custom ? words.Stride : 0u;
+        write->LiberaWordParticleLayout = words.ParticleLayout;
         write->LiberaFirstWordVector = uint32(words.FirstVector);
         write->LiberaWordVectors = uint32(words.Vectors);
     }
@@ -402,10 +402,9 @@ FLiberaGpuBuiltInstances BuildLiberaGpuInstances(FRDGBuilder& graph, const FLibe
     if (!consumer || !consumer->Owner->ParticleBuffer()) return {};
     if (stages) stages->Begin(graph, work.Instances);
     const auto particles = graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->DrawnParticles())); // #250
-    const auto customData = consumer->Owner->DrawnCustom() ? graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->DrawnCustom())) : nullptr;
     const auto particleBase = consumer->Owner->DrawnBase(); // #278
     const auto render = state->RenderView(work.CameraInverseView, work.CameraOrigin, work.Time, *step, work.CameraProjection);
-    const auto outputs = AddLiberaGpuRenderGraphPass(graph, particles, customData, count, render, GMaxRHIFeatureLevel,
+    const auto outputs = AddLiberaGpuRenderGraphPass(graph, particles, count, render, GMaxRHIFeatureLevel,
         *state->ProfileName, particleBase, stages);
     if (!outputs) return {};
     const auto sprite = !step->bModel;
@@ -427,9 +426,9 @@ FLiberaGpuBuiltInstances BuildLiberaGpuInstances(FRDGBuilder& graph, const FLibe
             parts, rows, built.Instances, order, sorted, false, work.WordVectors > 0 ? &built.Words.Slots : nullptr, particleBase, stages);
         if (built.Words.Slots)
         {
-            built.Words.Custom = customData;
+            built.Words.Particles = particles;
             built.Words.ParticleBase = particleBase;
-            built.Words.Stride = state->CustomFloatStride;
+            built.Words.ParticleLayout = state->ParticleLayout;
             built.Words.FirstVector = work.WordFirstVector;
             built.Words.Vectors = work.WordVectors;
         }
@@ -559,11 +558,10 @@ FLiberaRenderTargetGpuSource ULiberaGpuEffectRuntime::GetRenderTargetSpriteSourc
         if (stages) stages->Begin(graph, count * parts); // #336
         RDG_EVENT_SCOPE(graph, "LiberaGpu.RenderTargetSprites");
         const auto particles = graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->DrawnParticles())); // #250
-        const auto customData = consumer->Owner->DrawnCustom() ? graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->DrawnCustom())) : nullptr;
         const auto particleBase = consumer->Owner->DrawnBase(); // #278
         // The Render Graph for this view's camera (a camera-facing quad faces every view it is drawn in).
         const auto render = state->RenderView(view, *step);
-        const auto outputs = AddLiberaGpuRenderGraphPass(graph, particles, customData, count, render, view.GetFeatureLevel(), *state->ProfileName,
+        const auto outputs = AddLiberaGpuRenderGraphPass(graph, particles, count, render, view.GetFeatureLevel(), *state->ProfileName,
             particleBase, stages);
         if (!outputs) return false;
         FVector4f rows[6];

@@ -83,14 +83,10 @@ bool FLiberaSpawnableRenderState::FImpl::MakeCpuGpuFrame(const FInstance& instan
     {
         // #388: the arrays that the render thread has read go back to the draw; everything else starts anew.
         auto particles = MoveTemp(frame.Particles);
-        auto custom = MoveTemp(frame.Custom);
         frame = FLiberaGpuCpuSpriteFrame{};
         frame.Particles = MoveTemp(packed.Particles);
-        frame.Custom = MoveTemp(packed.Custom);
         packed.Particles = MoveTemp(particles);
-        packed.Custom = MoveTemp(custom);
         packed.Particles.Reset();
-        packed.Custom.Reset();
     }
     frame.Count = count;
     frame.ParticleLayout = system.GpuProgram->particleLayout;

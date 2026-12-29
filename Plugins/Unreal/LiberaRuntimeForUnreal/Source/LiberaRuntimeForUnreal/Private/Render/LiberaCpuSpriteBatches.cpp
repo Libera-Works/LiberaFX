@@ -376,7 +376,6 @@ TSharedPtr<FLiberaGpuCpuSpriteFrame, ESPMode::ThreadSafe> BuildFrame(TConstArray
     frame->MeshExtent = head.MeshExtent;
     frame->ParticleLayout = head.ParticleLayout;
     const auto words = int32(liberafx::gpu::gpuParticleWords(head.ParticleLayout));
-    const auto customStride = head.Count > 0 ? head.Custom.Num() / head.Count : 0;
     frame->Segments.Reserve(members.Num() * FLiberaGpuCpuSpriteFrame::kLbSegmentVectors);
     frame->Parts.Reserve(members.Num());
     auto count = 0;
@@ -390,7 +389,7 @@ TSharedPtr<FLiberaGpuCpuSpriteFrame, ESPMode::ThreadSafe> BuildFrame(TConstArray
     for (const auto& member : members)
     {
         // The members' particles stay in their own frames; the render thread gathers them (FLiberaGpuCpuSpriteFrame::Parts).
-        if (!member || member->Custom.Num() != member->Count * customStride || member->Particles.Num() != member->Count * words)
+        if (!member || member->Particles.Num() != member->Count * words)
             return nullptr;
         if (!LiberaGpuCpuSpriteSegment(*member, head.HostOrigin, frame->Segments)) return nullptr;
         frame->Parts.Add(member);

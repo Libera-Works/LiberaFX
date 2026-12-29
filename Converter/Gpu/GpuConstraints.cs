@@ -186,13 +186,13 @@ public static class GpuConstraints
     public static IReadOnlyList<GpuConstraintMetadata>? Metadata(GpuProgram lowered)
     {
         if (lowered.Constraints is not { Count: > 0 } constraints) return null;
-        var offsets = ParticleAbi.ComputeExtendedLayout(lowered.Attributes).Offsets;
-        int Optional(string id) => offsets.TryGetValue(id, out var o) && o.Type == GpuType.Float ? o.FloatOffset : -1;
+        var places = GpuStoredAttributes.Record(lowered).Named;
+        int Optional(string id) => places.TryGetValue(id, out var place) && place.Type == GpuType.Float ? place.Word : -1;
         int Eight(string first, string second)
         {
-            var start = offsets[first].FloatOffset;
-            return offsets[second].FloatOffset == start + 4 ? start
-                : throw new InvalidOperationException("Constraint link words and rest lengths must be contiguous custom words.");
+            var start = places[first].Word;
+            return places[second].Word == start + 4 ? start
+                : throw new InvalidOperationException("The link words and the rest lengths of a Constraint must be two rows, one after the other.");
         }
         return constraints.Select((s, k) =>
         {
@@ -201,8 +201,8 @@ public static class GpuConstraints
             return new GpuConstraintMetadata(s.StretchTopology.Trim(), s.BendTopology.Trim(), s.Iterations, s.Substeps,
                 s.Compliance, s.BendCompliance, s.Damping, s.BreakStretch,
                 s.CollideRadius, 1 - Math.Pow(1 - s.CollideFriction, 1.0 / s.Substeps), shapes,
-                offsets[IdAttribute].FloatOffset, offsets[PrevAttribute].FloatOffset, Eight(LinkAttribute(k, 0), LinkAttribute(k, 1)),
-                Eight(RestAttribute(k, 0), RestAttribute(k, 1)), offsets[InvMassAttribute].FloatOffset,
+                places[IdAttribute].Word, places[PrevAttribute].Word, Eight(LinkAttribute(k, 0), LinkAttribute(k, 1)),
+                Eight(RestAttribute(k, 0), RestAttribute(k, 1)), places[InvMassAttribute].Word,
                 Optional(RestScaleAttribute), Optional(TensionAttribute));
         }).ToArray();
     }

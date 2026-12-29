@@ -16,7 +16,7 @@ namespace LiberaFx.Unity.Editor
     /// and every quad instance (axes, position, normal direction, colour) and channels 4-19 must match within float
     /// tolerance. Fixtures (LIBERAFX_CPU_SPRITE_GPU_FIXTURES = the regen-fixtures.py root): the comparison fountain
     /// (Procedural Material), a CPU sprite composition (atlas flipbook, parts), a Direct Draw sprite and the
-    /// CameraDustAhead sample (Normalized Age from CustomData). Then the fountain's per-frame time on both paths
+    /// CameraDustAhead sample (Normalized Age, a named attribute). Then the fountain's per-frame time on both paths
     /// (TIMING lines). Exits the Editor (0 = pass).
     /// </summary>
     public static class LiberaCpuSpriteGpuParityVerification

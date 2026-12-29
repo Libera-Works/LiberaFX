@@ -23,14 +23,6 @@ auto recordRenderBlend(RenderingDevice& device, const GpuWorkPrograms& programs,
     auto& resources = emitter.particleResources();
     if (!resources.drawnParticles.is_valid() || !resources.particles.is_valid()) return true;
     const auto bytes = emitter.capacity * emitter.particleStride();
-    // #278: a pooled system's custom data beside the drawn particles, so the draws read both from 0.
-    if (resources.drawnCustom.is_valid())
-    {
-        const auto customBytes = emitter.capacity * emitter.customFloatStride * 4u;
-        if (customBytes > 0 && device.buffer_copy(resources.customStorage, resources.drawnCustom,
-                resources.particleBase * emitter.customFloatStride * 4u, 0, customBytes) != OK)
-            return false;
-    }
     if (!(blend >= 0 && blend < 1) || !resources.previousValid || !programs.ready())
         return device.buffer_copy(resources.particles, resources.drawnParticles, resources.particleBase * emitter.particleStride(), 0,
             bytes) == OK;

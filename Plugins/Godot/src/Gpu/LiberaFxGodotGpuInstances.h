@@ -26,7 +26,7 @@ auto recordInstances(godot::RenderingDevice& device, const GpuWorkPrograms& prog
 // The Render Graph of a renderer for one camera: a row for every particle into outputs, which stays the caller's. With segments and segmentOf a
 // batch of several effects' draws (#265). Its own compute list; a graph that cannot run records nothing.
 struct GpuGraphBuffers {
-    godot::RID particles, program, custom, outputs;
+    godot::RID particles, program, outputs;
     std::uint64_t outputBytes = 0; // of the whole buffer
     godot::RID segments, segmentOf;
 };

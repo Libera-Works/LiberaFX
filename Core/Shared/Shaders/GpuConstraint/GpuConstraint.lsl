@@ -10,14 +10,17 @@ bool LiberaConstraintFinite(float3 v)
     return isfinite(v.x) && isfinite(v.y) && isfinite(v.z);
 }
 
+// A word of the particle's named attributes, counted from the start of the particle.
 uint LiberaConstraintWord(uint slot, uint offset)
 {
-    return LIBERA_LOAD(CustomData, slot * LIBERA_CONST(CustomStride) + offset);
+    return LiberaParticleNamedGet(LIBERA_LOAD_ROW(Particles, slot, offset / 4u), offset % 4u, 2u).x;
 }
 
+// Only the thread of the slot writes its words, so the other lanes of the row keep their values, also for a thread that reads them.
 void LiberaConstraintStoreWord(uint slot, uint offset, uint value)
 {
-    LIBERA_STORE(CustomData, slot * LIBERA_CONST(CustomStride) + offset, value);
+    LIBERA_STORE_ROW(Particles, slot, offset / 4u,
+        LiberaParticleNamedSet(LIBERA_LOAD_ROW(Particles, slot, offset / 4u), offset % 4u, 2u, uint4(value, 0u, 0u, 0u)));
 }
 
 // InvMass of a particle, as the CPU solver reads it: a finite value above 0 moves it; 0, a negative or a
@@ -210,7 +213,7 @@ void LiberaConstraintRecordBreak(uint i, uint j, uint idI, uint idJ, float3 xi, 
 
 LIBERA_KERNELS
 
-// Before Update: a live particle not bound yet (custom words zeroed by Spawn) takes the spawn id of its
+// Before Update: a live particle not bound yet (named attributes zeroed by Spawn) takes the spawn id of its
 // slot's latest spawn (the newest id <= SpawnTotal - 1 that is congruent to the slot; its link words are 0, no links);
 // every live bound particle stores its step-start position.
 void BeginMain(uint3 id)

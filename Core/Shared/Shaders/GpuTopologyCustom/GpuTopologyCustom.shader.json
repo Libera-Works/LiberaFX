@@ -22,10 +22,9 @@
     { "name": "Segments", "kind": "rwBuffer", "type": "uint" },
     { "name": "Counters", "kind": "rwBuffer", "type": "uint" },
     // #277: as gpu-topology's Drawn: the particles the built points show. Only Build reads it; Rank, Evaluate and the link
-    // come from Particles. Declared: 11 storage buffers (Unreal and Unity: 5 SRVs and 6 UAVs, of 64 and 8); Build uses 9.
+    // come from Particles. Declared: 10 storage buffers (Unreal and Unity: 4 SRVs and 6 UAVs, of 64 and 8); Build uses 8.
     { "name": "Drawn", "kind": "buffer", "type": "LiberaParticle", "rows": true, "layout": "ParticleLayout" },
     // #225: as gpu-topology's.
-    { "name": "CustomData", "kind": "buffer", "type": "uint" },
     { "name": "PointValues", "kind": "buffer", "type": "uint" }
   ],
   "constants": [

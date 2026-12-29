@@ -7,13 +7,12 @@ public enum CompilationPurpose { SourceExport }
 public sealed record ResourceMetadata(string Id, ResourceKind Kind, int Register, uint Width, uint Height);
 public sealed record KernelMetadata(string Id, KernelStage Stage, uint ThreadsX, uint DispatchGroupsX);
 public sealed record FlowMetadata(string Id, FlowKind Kind, string? KernelId, string? ResourceId);
-public sealed record GpuCustomAttributeMetadata(string Id, Guid Key, GpuType Type, int FloatOffset);
+public sealed record GpuCustomAttributeMetadata(string Id, Guid Key, GpuType Type, int Word);
 public sealed record GpuExportMetadata
 {
     /// <summary>The one metadata version (docs/design/format-versions.md; mirrors FormatVersions.GpuMetadata and
     /// liberafx::formatVersions::gpuMetadata). Every field below is always present in it.</summary>
     public const int CurrentVersion = 1;
-    public int CustomFloatStride { get; init; }
     public bool HasSpawnRate { get; init; }
     public bool DynamicSpawnRate { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -53,10 +52,10 @@ public sealed class CompiledGpuProgram
     public string ContentHash { get; }
     public uint Capacity { get; }
     public ulong ParticleBufferBytes => (ulong)Capacity * (uint)ParticleStride;
-    public int CustomFloatStride => ParticleAbi.ComputeExtendedLayout(snapshot.Attributes).FloatStride;
-    public ulong CustomBufferBytes => (ulong)Capacity * (uint)CustomFloatStride * sizeof(float);
-    /// <summary>#225: which rows of 16 bytes a particle has (GpuParticleLayout), in the header of both packets.</summary>
-    public uint ParticleLayout { get; }
+    /// <summary>#225: what a particle holds, and where.</summary>
+    public GpuParticleRecord Record { get; }
+    /// <summary>Which rows of 16 bytes a particle has (GpuParticleLayout), in the header of both packets.</summary>
+    public uint ParticleLayout => Record.Layout;
     public int ParticleStride => GpuParticleLayout.Bytes(ParticleLayout);
     public IReadOnlyList<KernelMetadata> Kernels { get; }
     public IReadOnlyList<ResourceMetadata> Resources { get; }
@@ -91,8 +90,8 @@ public sealed class CompiledGpuProgram
         var pointSets = p.PointSets ?? GpuPointSets.Used(p);
         PointSets = Array.AsReadOnly(pointSets.ToArray());
         EventNames = GpuEventNames.Checked(GpuEventNames.Of(p), "this particle system");
-        ParticleLayout = GpuStoredAttributes.ParticleLayout(p);
-        RegisterKernels = Array.AsReadOnly(kernels.Select(k => new CompiledRegisterKernel(k, slots, p.Attributes, worldFields, pointSets, p.Seed ?? 1, EventNames, ParticleLayout)).ToArray());
+        Record = GpuStoredAttributes.Record(p);
+        RegisterKernels = Array.AsReadOnly(kernels.Select(k => new CompiledRegisterKernel(k, slots, Record, worldFields, pointSets, p.Seed ?? 1, EventNames)).ToArray());
     }
     /// <summary>What every engine needs besides the register packets: capacity, flow, resources and
     /// emitter settings. The shaders are the shared interpreter (shader SDK module GpuParticle).</summary>
@@ -105,11 +104,10 @@ public sealed class CompiledGpuProgram
                 snapshot.Kernels.Any(k => k.Nodes.Any(n => n.Uniform?.StartsWith("emitterRow", StringComparison.Ordinal) == true)),
             EmitterDeltaMatrix = snapshot.Kernels.Any(k => k.Nodes.Any(n => n.Uniform?.StartsWith("emitterDelta", StringComparison.Ordinal) == true)),
             Version = GpuExportMetadata.CurrentVersion,
-            CustomFloatStride = CustomFloatStride,
             HasSpawnRate = snapshot.SpawnRate is not null,
-            CustomAttributes = CustomFloatStride > 0 ? snapshot.Attributes.Where(a => !ParticleAbi.IsBuiltinAttribute(a.Id))
+            CustomAttributes = Record.Named.Count > 0 ? snapshot.Attributes.Where(a => Record.Named.ContainsKey(a.Id))
                 .OrderBy(a => a.Id, StringComparer.Ordinal).Select(a => new GpuCustomAttributeMetadata(a.Id, ParticleAbi.AttributeKey(a), a.Type,
-                    ParticleAbi.ComputeExtendedLayout(snapshot.Attributes).Offsets[a.Id].FloatOffset)).ToArray() : null,
+                    Record.Named[a.Id].Word)).ToArray() : null,
             UnwrittenAttributes = UnwrittenAttributes.Count > 0 ? UnwrittenAttributes.Select(a => a.Id).ToArray() : null,
             SpawnRate = snapshot.SpawnRate,
             Constraints = GpuConstraints.Metadata(snapshot),

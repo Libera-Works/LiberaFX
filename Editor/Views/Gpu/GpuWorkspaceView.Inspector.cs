@@ -528,7 +528,7 @@ public partial class GpuWorkspaceView : UserControl
             Margin = new Thickness(0, 6, 0, 2),
             FontWeight = FontWeight.SemiBold
         });
-        var storedAttributes = GpuStoredAttributes.Of(vm.ExpandedState.Program);
+        var storedAttributes = GpuStoredAttributes.Of(vm.ExpandedState.Program).Attributes;
         foreach (var customAttr in vm.State.Program.Attributes.Where(a => !ParticleAbi.IsBuiltinAttribute(a.Id)))
         {
             var attrId = customAttr.Id;

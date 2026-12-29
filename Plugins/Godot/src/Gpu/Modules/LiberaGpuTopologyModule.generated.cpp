@@ -12,7 +12,7 @@ auto gpuTopologyModule() -> const GpuWorkModule&
         {"LiberaFX gpu-topology Build", liberafx::gpu::shaders::kLbGpuTopologyBuild},
         {"LiberaFX gpu-topology Args", liberafx::gpu::shaders::kLbGpuTopologyArgs},
     };
-    static const GpuWorkModule made{kernels, 6, 10, 128, 128};
+    static const GpuWorkModule made{kernels, 6, 9, 128, 128};
     return made;
 }
 }

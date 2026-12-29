@@ -32,8 +32,8 @@ void FLiberaGpuParticleFieldReadback::Forget()
     bFresh = false;
 }
 
-void FLiberaGpuParticleFieldReadback::AddPasses(FRDGBuilder& graph, FRDGBufferRef particles, FRDGBufferRef customData,
-    int32 capacity, uint32 particleLayout, uint32 customStride, const TCHAR* profileName)
+void FLiberaGpuParticleFieldReadback::AddPasses(FRDGBuilder& graph, FRDGBufferRef particles, int32 capacity,
+    uint32 particleLayout, const TCHAR* profileName)
 {
     ++Step;
     const auto bytes = Words() * 4u;
@@ -55,7 +55,7 @@ void FLiberaGpuParticleFieldReadback::AddPasses(FRDGBuilder& graph, FRDGBufferRe
         Readbacks[index]->Unlock();
         bPending[index] = false;
     }
-    if (!bEnabled.load() || capacity <= 0 || !particles || !customData) return;
+    if (!bEnabled.load() || capacity <= 0 || !particles) return;
     float rows[12];
     {
         FScopeLock scope(&Lock);
@@ -74,7 +74,6 @@ void FLiberaGpuParticleFieldReadback::AddPasses(FRDGBuilder& graph, FRDGBufferRe
     input.words = Words();
     input.particleLayout = particleLayout;
     input.channel = uint32(Gather.Channel);
-    input.customStride = customStride;
     input.customOffset = uint32(Gather.CustomOffset);
     input.customWidth = uint32(Gather.CustomWidth);
     for (int32 axis = 0; axis < 3; ++axis) input.dims[axis] = uint32(Gather.Dims[axis]);
@@ -82,8 +81,8 @@ void FLiberaGpuParticleFieldReadback::AddPasses(FRDGBuilder& graph, FRDGBufferRe
     FMemory::Memcpy(input.gridRows, rows, sizeof(rows));
     static auto builder = liberafx::gpu_work::Builder{}; // render thread; keeps its memory
     builder.reset();
-    const auto grid = liberafx::gpu_work::addFieldGather(builder, input, 0, 1);
-    const auto cells = AddLiberaGpuWork(graph, builder.view(), {{particles, nullptr}, {customData, nullptr}}, nullptr, profileName)[grid];
+    const auto grid = liberafx::gpu_work::addFieldGather(builder, input, 0);
+    const auto cells = AddLiberaGpuWork(graph, builder.view(), {{particles, nullptr}}, nullptr, profileName)[grid];
 
     AddEnqueueCopyPass(graph, Readbacks[free].Get(), cells, bytes);
     Enqueued[free] = Step;

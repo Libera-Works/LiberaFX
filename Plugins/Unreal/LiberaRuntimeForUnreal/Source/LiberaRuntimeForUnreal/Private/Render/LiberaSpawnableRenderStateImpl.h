@@ -490,8 +490,10 @@ struct FDefinition
         FLiberaDrawPlacement Placement;
         uint32 ViewDependent = 0; // #285: draw::ViewDependence bits
         // #340: the float4 of attribute words each instance of a sprite holds, from WordChannel on: only what its Procedural
-        // Material reads.
-        int32 WordChannel = 0, WordVectors = 0;
+        // Material reads. They begin at the particle's first named row (#225), FirstWord words into the particle.
+        int32 WordChannel = 0, WordVectors = 0, FirstWord = 0;
+        // What the material takes for the place of the particle's word 0: it finds an attribute by its word in the particle.
+        int32 WordZeroChannel() const { return WordChannel - FirstWord; }
         int32 SpriteFloats() const // custom data after the colour
         {
             const auto floats = LiberaInstanceParameters::ExtraFloats(Sprite.Parameters, LiberaSpriteMaterials::kLbSystemChannels);
@@ -510,7 +512,6 @@ struct FPreparedCpuSprite
     int32 Count = 0;
     float LocalTime = 0; // of the effect, in every particle's material values (#300)
     TArray<uint32> Particles;
-    TArray<float> Custom;
     TArray<LiberaParticleMaterialValues> Materials;
     TArray<float> Extras;
     // Procedural materials without extra custom data: the particle values texture's bytes (MaterialRows rows).
@@ -753,7 +754,7 @@ struct FLiberaSpawnableRenderState::FImpl
     bool bGpuParticlesLeftOut = false, bFluidsLeftOut = false;
     bool ReadGpu(const liberafx::host::EffectPlan& plan, std::size_t scope, FDefinition& definition, FGuid container);
     // A GPU renderer binding as its engine draw (sprite quad, model or metaball surface) of program gpuIndex.
-    bool ReadGpuRenderer(const liberafx::gpu_payload::Renderer& renderer, int32 gpuIndex, FDefinition& definition);
+    bool ReadGpuRenderer(const liberafx::gpu_payload::Renderer& renderer, uint32 particleLayout, int32 gpuIndex, FDefinition& definition);
 
     bool ReadGpuDrawTransform(const FDefinition& definition, FGuid nodeId,
         FGuid container, int64 instance,

@@ -5,7 +5,6 @@
 
 BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuConstraintParameters, )
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint4>, LiberaGpuConstraintParticles)
-    SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuConstraintCustomData)
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float4>, LiberaGpuConstraintPositions)
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuConstraintLinks)
     SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaGpuConstraintTopologyPoints)
@@ -14,7 +13,6 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuConstraintParameters, )
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint4>, LiberaGpuConstraintEvents)
     SHADER_PARAMETER(uint32, LiberaGpuConstraintCapacity)
     SHADER_PARAMETER(uint32, LiberaGpuConstraintSpawnTotal)
-    SHADER_PARAMETER(uint32, LiberaGpuConstraintCustomStride)
     SHADER_PARAMETER(uint32, LiberaGpuConstraintIdOffset)
     SHADER_PARAMETER(uint32, LiberaGpuConstraintPrevOffset)
     SHADER_PARAMETER(uint32, LiberaGpuConstraintRestOffset)
@@ -44,7 +42,8 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuConstraintParameters, )
     SHADER_PARAMETER(uint32, LiberaGpuConstraintParticleLayout)
     SHADER_PARAMETER(uint32, LiberaGpuConstraintReserved1)
     SHADER_PARAMETER(uint32, LiberaGpuConstraintReserved2)
-    SHADER_PARAMETER(uint32, Ldfb3d20eLayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
+    SHADER_PARAMETER(uint32, LiberaGpuConstraintReserved3)
+    SHADER_PARAMETER(uint32, Laead8bb0LayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
 END_SHADER_PARAMETER_STRUCT()
 
 LIBERA_GPU_STAGE_PASS(FLiberaGpuConstraintStage, FLiberaGpuConstraintParameters)
@@ -67,7 +66,6 @@ const FLiberaGpuModule& LiberaGpuConstraintModule()
         made.Stride = sizeof(FParameters);
         made.Bindings = {
             {STRUCT_OFFSET(FParameters, LiberaGpuConstraintParticles), true, TEXT("LiberaGpu.Constraint.Particles")},
-            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintCustomData), true, TEXT("LiberaGpu.Constraint.CustomData")},
             {STRUCT_OFFSET(FParameters, LiberaGpuConstraintPositions), true, TEXT("LiberaGpu.Constraint.Positions")},
             {STRUCT_OFFSET(FParameters, LiberaGpuConstraintLinks), true, TEXT("LiberaGpu.Constraint.Links")},
             {STRUCT_OFFSET(FParameters, LiberaGpuConstraintTopologyPoints), false, TEXT("LiberaGpu.Constraint.TopologyPoints")},
@@ -78,36 +76,36 @@ const FLiberaGpuModule& LiberaGpuConstraintModule()
         made.Copies = {
             {STRUCT_OFFSET(FParameters, LiberaGpuConstraintCapacity), 0, 4},
             {STRUCT_OFFSET(FParameters, LiberaGpuConstraintSpawnTotal), 4, 4},
-            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintCustomStride), 8, 4},
-            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintIdOffset), 12, 4},
-            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintPrevOffset), 16, 4},
-            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintRestOffset), 20, 4},
-            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintInvMassOffset), 24, 4},
-            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintLinkOffset), 28, 4},
-            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintRestScaleOffset), 32, 4},
-            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintTensionOffset), 36, 4},
-            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintPass), 40, 4},
-            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintIterations), 44, 4},
-            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintSubsteps), 48, 4},
-            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintLinkClass), 52, 4},
-            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintSegmentCapacity), 56, 4},
-            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintPointCapacity), 60, 4},
-            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintDeltaTime), 64, 4},
-            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintSubstepTime), 68, 4},
-            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintCompliance), 72, 4},
-            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintBendCompliance), 76, 4},
-            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintDamping), 80, 4},
-            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintBreakStretch), 84, 4},
-            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintRelaxation), 88, 4},
-            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintShapeCount), 92, 4},
-            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintCollideRadius), 96, 4},
-            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintCollideFriction), 100, 4},
-            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintBreakEvents), 104, 4},
-            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintFirstNew), 108, 4},
-            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintFurther), 112, 4},
-            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintParticleLayout), 116, 4},
-            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintReserved1), 120, 4},
-            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintReserved2), 124, 4},
+            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintIdOffset), 8, 4},
+            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintPrevOffset), 12, 4},
+            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintRestOffset), 16, 4},
+            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintInvMassOffset), 20, 4},
+            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintLinkOffset), 24, 4},
+            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintRestScaleOffset), 28, 4},
+            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintTensionOffset), 32, 4},
+            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintPass), 36, 4},
+            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintIterations), 40, 4},
+            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintSubsteps), 44, 4},
+            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintLinkClass), 48, 4},
+            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintSegmentCapacity), 52, 4},
+            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintPointCapacity), 56, 4},
+            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintDeltaTime), 60, 4},
+            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintSubstepTime), 64, 4},
+            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintCompliance), 68, 4},
+            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintBendCompliance), 72, 4},
+            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintDamping), 76, 4},
+            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintBreakStretch), 80, 4},
+            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintRelaxation), 84, 4},
+            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintShapeCount), 88, 4},
+            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintCollideRadius), 92, 4},
+            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintCollideFriction), 96, 4},
+            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintBreakEvents), 100, 4},
+            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintFirstNew), 104, 4},
+            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintFurther), 108, 4},
+            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintParticleLayout), 112, 4},
+            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintReserved1), 116, 4},
+            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintReserved2), 120, 4},
+            {STRUCT_OFFSET(FParameters, LiberaGpuConstraintReserved3), 124, 4},
         };
         made.ConstantsSize = 128;
         made.Kernels = {

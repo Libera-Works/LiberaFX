@@ -60,7 +60,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
 // Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
 // The GPU particle record (docs/design/particle-layout.md).
-// The packet slot of a program's first named attribute word.
+// The packet slot of the first word of a particle: a named attribute has this one + its word.
 #define LIBERA_PARTICLE_NAMED_SLOT 9u
 struct LiberaParticle
 {
@@ -72,8 +72,10 @@ struct LiberaParticle
 };
 // A particle buffer has rows of 16 bytes as its elements. The layout word says which rows a particle has: their number in the
 // lowest bits, then a bit for each row that can be absent, then the one of uploaded CPU particles, which all live. An absent row
-// reads its defaults. Alive has no lane: a dead particle is stored with a Lifetime of 0.
+// reads its defaults. Alive has no lane: a dead particle is stored with a Lifetime of 0. The rows of the named attributes come
+// last; loading and storing a LiberaParticle leaves them alone (LIBERA_LOAD_ROW, LIBERA_STORE_ROW).
 #define LiberaParticle_ROWS(shape) ((shape) & 63u)
+#define LiberaParticle_FIXED_ROWS(shape) (2u + (((shape) & 64u) != 0u ? 1u : 0u) + (((shape) & 128u) != 0u ? 1u : 0u))
 // Every row: an event copy.
 #define LiberaParticle_FULL_LAYOUT 196u
 LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uint shape)
@@ -155,6 +157,28 @@ LiberaParticle LiberaEventCopy(LiberaParticle p, uint names)
 }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
+// A named attribute has word = slot - LIBERA_PARTICLE_NAMED_SLOT, counted from the start of its particle: row word / 4, lane word % 4.
+// No value crosses a row. type is that of the packet (4 to 6: two to four lanes; 3: 0 or 1).
+uvec4 LiberaParticleNamedGet(uvec4 row, uint lane, uint type)
+{
+    uint width = type >= 4u ? type - 2u : 1u;
+    uvec4 v = row;
+    if (lane == 1u) v = uvec4(row.y, row.z, row.w, 0u);
+    else if (lane == 2u) v = uvec4(row.z, row.w, 0u, 0u);
+    else if (lane == 3u) v = uvec4(row.w, 0u, 0u, 0u);
+    if (type == 3u) return uvec4(v.x != 0u ? 1u : 0u, 0u, 0u, 0u);
+    return uvec4(v.x, width > 1u ? v.y : 0u, width > 2u ? v.z : 0u, width > 3u ? v.w : 0u);
+}
+// The row with the value in it; its other lanes stay.
+uvec4 LiberaParticleNamedSet(uvec4 row, uint lane, uint type, uvec4 bits)
+{
+    uint end = lane + (type >= 4u ? type - 2u : 1u);
+    uint x = type == 3u ? (bits.x != 0u ? 1u : 0u) : bits.x;
+    return uvec4(lane == 0u ? x : row.x,
+        lane <= 1u && end > 1u ? (lane == 0u ? bits.y : x) : row.y,
+        lane <= 2u && end > 2u ? (lane == 0u ? bits.z : lane == 1u ? bits.y : x) : row.z,
+        end > 3u ? (lane == 0u ? bits.w : lane == 1u ? bits.z : lane == 2u ? bits.y : x) : row.w);
+}
 // All bytes zero: no particle.
 LiberaParticle LiberaParticleEmpty()
 {
@@ -170,7 +194,8 @@ LiberaParticle LiberaParticleEmpty()
 uvec4 LiberaParticleAttribute(LiberaParticle p, uint slot)
 {
     if (slot == 0u) return asuint(vec4(p.positionAge.xyz, 0.0));
-    if (slot == 1u) return asuint(vec4(p.velocityLifetime.xyz, 0.0));
+)LFX"
+R"LFX(    if (slot == 1u) return asuint(vec4(p.velocityLifetime.xyz, 0.0));
     if (slot == 2u) return asuint(p.color);
     if (slot == 3u) return asuint(vec4(p.sizeRotation.xy, 0.0, 0.0));
     if (slot == 4u) return asuint(vec4(p.sizeRotation.z, 0.0, 0.0, 0.0));
@@ -199,8 +224,7 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
 // calls these instead of the hardware sin/cos/tan/exp/log/pow/atan2, so the result no longer depends on the GPU vendor's
 // transcendental approximations: only on IEEE float + - * / and floor, in the fixed order written here.
-)LFX"
-R"LFX(// LiberaMathF*: the Fast functions behind the FSin family of nodes. Core runs this text too (#395): LbFastMath.cpp calls the C++
+// LiberaMathF*: the Fast functions behind the FSin family of nodes. Core runs this text too (#395): LbFastMath.cpp calls the C++
 // that Core/Source/Math/FastMathCpp.cmake makes of it, so the CPU and an IEEE device have the same bits. After a change run
 // cmake -P Core/Source/Math/FastMathCpp.cmake and the same with Core/Source/Procedural/PixelShaderCpp.cmake.
 // LiberaMath* (no F): the accurate functions, float-only twins of Core's LbDeterministicMath.cpp (which evaluates in
@@ -474,7 +498,8 @@ float LiberaMathPowWith(float x, float y, bool fast)
     }
     if (magnitude == 0.0) return y > 0.0 ? signValue * 0.0 : signValue * LiberaMathInfinity();
     if (!LiberaMathFinite(magnitude)) return y > 0.0 ? signValue * LiberaMathInfinity() : signValue * 0.0;
-    float exponent = fast ? y * LiberaMathFLogKernel(magnitude) : LiberaMathLogPrecise(magnitude, y);
+)LFX"
+R"LFX(    float exponent = fast ? y * LiberaMathFLogKernel(magnitude) : LiberaMathLogPrecise(magnitude, y);
     if (exponent > 88.7228394) return signValue * LiberaMathInfinity();
     if (exponent < -103.972084) return signValue * 0.0;
     return signValue * (fast ? LiberaMathFExpKernel(exponent) : LiberaMathExpKernel(exponent));
@@ -504,8 +529,7 @@ float LiberaMathAtan2With(float y, float x, bool fast)
 float LiberaMathFAtan2(float y, float x) { return LiberaMathAtan2With(y, x, true); }
 float LiberaMathPow(float x, float y) { return LiberaMathPowWith(x, y, false); }
 float LiberaMathAtan2(float y, float x) { return LiberaMathAtan2With(y, x, false); }
-)LFX"
-R"LFX(float LiberaMathAtan(float x) { return LiberaMathAtan2(x, 1.0); }
+float LiberaMathAtan(float x) { return LiberaMathAtan2(x, 1.0); }
 float LiberaMathAsin(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(x, sqrt((1.0 - x) * (1.0 + x))); }
 float LiberaMathAcos(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(sqrt((1.0 - x) * (1.0 + x)), x); }
 vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
@@ -719,7 +743,8 @@ void LiberaGpuSpriteStore(uint i, vec4 r0, vec4 r1, vec4 r2, vec4 color, vec4 a,
 {
     _Instances[i * LiberaInstance_ROWS + LiberaInstance_Transform0]=r0;
     _Instances[i * LiberaInstance_ROWS + LiberaInstance_Transform1]=r1;
-    _Instances[i * LiberaInstance_ROWS + LiberaInstance_Transform2]=r2;
+)LFX"
+R"LFX(    _Instances[i * LiberaInstance_ROWS + LiberaInstance_Transform2]=r2;
     _Instances[i * LiberaInstance_ROWS + LiberaInstance_Color]=color;
     _Custom[i * LiberaSpriteChannels_ROWS + LiberaSpriteChannels_RectCurrent]=a;
     _Custom[i * LiberaSpriteChannels_ROWS + LiberaSpriteChannels_RectNext]=b;
@@ -753,8 +778,7 @@ void InstancesMain(uvec3 id)
     vec3 position = LiberaGpuSpriteOutput3(row, slots.x);
     vec3 right = LiberaGpuSpriteOutput3(row, slots.y);
     vec3 up = LiberaGpuSpriteOutput3(row, slots.z);
-)LFX"
-R"LFX(    vec2 size = vec2(_Outputs[row + more.x], _Outputs[row + more.x + 1u]);
+    vec2 size = vec2(_Outputs[row + more.x], _Outputs[row + more.x + 1u]);
     vec4 color = vec4(_Outputs[row + more.y], _Outputs[row + more.y + 1u],
         _Outputs[row + more.y + 2u], _Outputs[row + more.y + 3u]);
     float age = LiberaParticleGetAge(p);

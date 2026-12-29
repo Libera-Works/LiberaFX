@@ -911,7 +911,6 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
             return false;
         }
         state->Capacity = Effect->GetCapacity();
-        state->CustomFloatStride = Effect->GetCustomFloatStride();
         state->ParticleLayout = Effect->GetParticleLayout();
         state->BatchFallback = Effect->GetBatchFallback(); // #274
         // #278: one pool per program, across effects and packages (LiberaGpuPool). Batching off (comparisons) keeps the system's own buffers.

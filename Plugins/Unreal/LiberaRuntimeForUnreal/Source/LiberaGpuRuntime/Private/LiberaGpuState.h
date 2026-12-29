@@ -152,25 +152,19 @@ struct FLiberaGpuParticleResources
     ~FLiberaGpuParticleResources();
     FLiberaGpuParticleResources(const FLiberaGpuParticleResources&) = delete;
     auto operator=(const FLiberaGpuParticleResources&) -> FLiberaGpuParticleResources& = delete;
-    // Own particles and custom data. A pooled system (#278, LiberaGpuPool.h) leaves both null and keeps them in its
-    // PoolSlot: read them through ParticleBuffer / CustomBuffer, at ParticleBase.
+    // Own particles. A pooled system (#278, LiberaGpuPool.h) leaves them null and keeps them in its
+    // PoolSlot: read them through ParticleBuffer, at ParticleBase.
     TRefCountPtr<FRDGPooledBuffer> Particles;
     TSharedPtr<FLiberaGpuPoolSlot, ESPMode::ThreadSafe> PoolSlot;
     auto ParticleBuffer() const -> const TRefCountPtr<FRDGPooledBuffer>&
     {
         return PoolSlot ? PoolSlot->Chunk->Particles : Particles;
     }
-    auto CustomBuffer() const -> const TRefCountPtr<FRDGPooledBuffer>&
-    {
-        return PoolSlot ? PoolSlot->Chunk->CustomData : CustomData;
-    }
     auto ParticleBase() const -> uint32 { return PoolSlot ? PoolSlot->ParticleBase() : 0u; }
     bool bStepped = false; // a step was recorded; a pooled system can have its slot before
     // #250 fixed-step render interpolation (render thread, LiberaGpuParticleBlend.cpp): the particles copied just before
     // the last step of an advance, and the mix of that copy and Particles the draw-side passes read while bBlended.
     TRefCountPtr<FRDGPooledBuffer> PreviousParticles, BlendedParticles;
-    // #278: a pooled system's custom data copied beside BlendedParticles, so a draw reads both at base 0.
-    TRefCountPtr<FRDGPooledBuffer> BlendedCustom;
     bool bBlended = false;
     // The particle buffer drawn: the blended one of a fixed-step effect that interpolates, else Particles.
     auto DrawnParticles() const -> const TRefCountPtr<FRDGPooledBuffer>&
@@ -179,12 +173,6 @@ struct FLiberaGpuParticleResources
     }
     // The ParticleBase of DrawnParticles: the blended copy is the system's own.
     auto DrawnBase() const -> uint32 { return bBlended && BlendedParticles ? 0u : ParticleBase(); }
-    // The custom data drawn with DrawnParticles, at DrawnBase.
-    auto DrawnCustom() const -> const TRefCountPtr<FRDGPooledBuffer>&
-    {
-        return bBlended && BlendedParticles && PoolSlot && BlendedCustom ? BlendedCustom : CustomBuffer();
-    }
-    TRefCountPtr<FRDGPooledBuffer> CustomData;
     TRefCountPtr<FRDGPooledBuffer> Registers;
     // #175: the GPU Event Points copies (EventCopies x capacity) when a publish of the program has events.
     TRefCountPtr<FRDGPooledBuffer> Events;
@@ -238,7 +226,6 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     int32 Capacity = 0;
     FString ProfileName;
     uint32 MaximumRegisters = 0;
-    uint32 CustomFloatStride = 0;
     // #225: which rows a particle of this program has (LbGpuLayout.generated.h). Every step of Flow has the same word.
     uint32 ParticleLayout = liberafx::gpu::kLbGpuFullParticleLayout;
     uint32 ParticleBytes() const { return liberafx::gpu::gpuParticleBytes(ParticleLayout); }
@@ -359,7 +346,7 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     float TopologyTime = 0; // the time of the last step that built or advanced the topologies
     // Every topology's passes of one stage, at the Draw Matrices of now (LiberaGpuParticleBlend.cpp).
     // linkGroup: the link topologies that are built behind that many Constraints (#469); INDEX_NONE: all the other topologies.
-    void AddTopologyPasses(FRDGBuilder& graph, FRDGBufferRef particles, FRDGBufferRef drawn, FRDGBufferRef customData, float time, ELiberaGpuTopologyStage stage,
+    void AddTopologyPasses(FRDGBuilder& graph, FRDGBufferRef particles, FRDGBufferRef drawn, float time, ELiberaGpuTopologyStage stage,
         int32 linkGroup = INDEX_NONE);
 
     // One simulation step: every pass of it is in one RDG graph.

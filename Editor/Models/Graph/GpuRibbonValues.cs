@@ -26,7 +26,7 @@ public sealed class GpuRibbonValues
     }
 
     public GpuProgram Program { get; }
-    public IReadOnlyList<AttributeDeclaration> Stored { get; }
+    public GpuParticleRecord Stored { get; }
     public IReadOnlyList<GpuPointValue> Lanes => _lanes;
     /// <summary>The float4 rows behind each point of the ribbon because of these lanes (gpu::gpuPointValueRows).</summary>
     public int Rows => _lanes.Count == 0 ? 0 : 1 + (_lanes.Count + 3) / 4;
@@ -70,8 +70,8 @@ public sealed class GpuRibbonValues
     }
 
     private GpuPointValue Value(string name, int component) =>
-        ParticleAbi.ComputeExtendedLayout(Stored).Offsets.TryGetValue(name, out var place)
-            ? new((int)GpuParticleLayout.NamedSlot + place.FloatOffset + component, place.Type <= GpuType.Bool ? (int)place.Type : (int)GpuType.Float)
+        Stored.Named.TryGetValue(name, out var place)
+            ? new((int)GpuParticleLayout.NamedSlot + place.Word + component, place.Type <= GpuType.Bool ? (int)place.Type : (int)GpuType.Float)
             : new(NotStored, (int)GpuType.Float);
 
     private int Add(string name, int component)

@@ -35,7 +35,6 @@ auto recordRenderGraph(RenderingDevice& device, const gpu_detail::GpuWorkProgram
     auto buffers = gpu_detail::GpuGraphBuffers{};
     buffers.particles = resourceOwner.drawParticles(); // #250
     buffers.program = resourceOwner.renderStorage;
-    buffers.custom = resourceOwner.drawCustom(); // #127 Render Particle Orientation
     buffers.outputs = resourceOwner.renderOutputs;
     buffers.outputBytes = std::uint64_t{emitter.capacity} * std::max(1u, emitter.renderStride) * 4;
     return gpu_detail::recordGraph(device, programs, input, buffers, resourceOwner.graphWork);

@@ -93,13 +93,13 @@ inline uint liberaAtomicAdd(uint& word, uint value) { const auto old = word; wor
 #define LIBERA_DECLARATIONS                                                                                 \
     struct Context {                                                                                        \
         std::vector<LiberaParticle> Particles;                                                              \
-        std::vector<uint> CustomData;                                                                       \
+        std::vector<uint4> Named;                                                                           \
         std::vector<float4> Positions;                                                                      \
         std::vector<uint> Links;                                                                            \
         std::vector<float4> TopologyPoints;                                                                 \
         std::vector<uint> TopologySegments, TopologyCounters;                                               \
         std::vector<LiberaParticle> Events;                                                                 \
-        uint Capacity = 0, SpawnTotal = 0, CustomStride = 0, IdOffset = 0, PrevOffset = 0, RestOffset = 0;  \
+        uint Capacity = 0, SpawnTotal = 0, IdOffset = 0, PrevOffset = 0, RestOffset = 0;                    \
         uint InvMassOffset = 0, LinkOffset = 0, RestScaleOffset = 0, TensionOffset = 0, Pass = 0;           \
         uint Iterations = 1, Substeps = 1, LinkClass = 0, SegmentCapacity = 0, PointCapacity = 0;           \
         float DeltaTime = 0, SubstepTime = 0, Compliance = 0, BendCompliance = 0, Damping = 0;              \
@@ -116,7 +116,13 @@ inline uint liberaAtomicAdd(uint& word, uint value) { const auto old = word; wor
 #define LIBERA_ATOMIC_OR(resource, index, value) (g->resource[index] |= (value))
 #define LIBERA_LOAD(resource, index) (g->resource[index])
 #define LIBERA_STORE(resource, index, value) (g->resource[index] = (value))
+// The rows of the named attributes alone: the fixed ones are Particles, whose words the solver reads with their names.
+constexpr uint kNamedRows = 10;
+#define LIBERA_LOAD_ROW(resource, index, row) (g->Named[(index) * kNamedRows + (row)])
+#define LIBERA_STORE_ROW(resource, index, row, value) (g->Named[(index) * kNamedRows + (row)] = (value))
 #include "../../Shared/Shaders/GpuConstraint/GpuConstraint.lsl"
+#undef LIBERA_LOAD_ROW
+#undef LIBERA_STORE_ROW
 #undef LIBERA_DECLARATIONS
 #undef LIBERA_KERNELS
 #undef LIBERA_LOOP
@@ -142,10 +148,10 @@ constexpr std::uint32_t kCapacity = 32, kStrand = 6, kIterations = 4, kSubsteps 
 constexpr double kCompliance = 0, kBendCompliance = 0.001, kDamping = 0.02, kBreakStretch = 1.5, kGravity = -9.81;
 // The Plane shape: y >= kFloor (normal +Y).
 constexpr double kFloor = -0.45;
-// Custom words of a GPU particle: id, step start (3), eight link words, eight rest lengths, InvMass, Tension, RestScale
+// Named words of a GPU particle: step start (3), id, eight link words, eight rest lengths, InvMass, Tension, RestScale
 // (read only where a check turns it on); then the link words and rest lengths of a second Constraint.
-constexpr std::uint32_t kIdOffset = 0, kPrevOffset = 1, kLinkOffset = 4, kRestOffset = 12, kInvMassOffset = 20, kTensionOffset = 21,
-    kRestScaleOffset = 22, kSecondLinkOffset = 23, kSecondRestOffset = 31, kStride = 39;
+constexpr std::uint32_t kIdOffset = 3, kPrevOffset = 0, kLinkOffset = 4, kRestOffset = 12, kInvMassOffset = 20, kTensionOffset = 21,
+    kRestScaleOffset = 22, kSecondLinkOffset = 24, kSecondRestOffset = 32;
 const double kNaN = std::numeric_limits<double>::quiet_NaN();
 
 int failures = 0;
@@ -247,11 +253,10 @@ struct Gpu {
     Gpu()
     {
         context.Particles.resize(kCapacity);
-        context.CustomData.assign(kCapacity * kStride, 0);
+        context.Named.assign(kCapacity * lfx_lsl::kNamedRows, {});
         context.Positions.resize(5 * kCapacity);
         context.Links.assign(4 + 9 * kCapacity, 0);
         context.Capacity = kCapacity;
-        context.CustomStride = kStride;
         context.IdOffset = kIdOffset;
         context.PrevOffset = kPrevOffset;
         context.LinkOffset = kLinkOffset;
@@ -269,7 +274,13 @@ struct Gpu {
         context.BreakEvents = 2 * kCapacity; // after the Emit Events and deaths
         context.FirstNew = 1;
     }
-    // A GPU Spawn: zeroed custom words, InvMass written, the ring cursor's absolute count advanced.
+    // A word of a particle's named attributes.
+    auto named(std::uint32_t particle, std::uint32_t word) -> lfx_lsl::uint&
+    {
+        auto& row = context.Named[particle * lfx_lsl::kNamedRows + word / 4];
+        return word % 4 == 0 ? row.x : word % 4 == 1 ? row.y : word % 4 == 2 ? row.z : row.w;
+    }
+    // A GPU Spawn: zeroed named words, InvMass written, the ring cursor's absolute count advanced.
     void spawn(std::uint32_t k, const Particle& particle)
     {
         auto& p = context.Particles[k];
@@ -280,8 +291,8 @@ struct Gpu {
             static_cast<float>(particle.velocity[2])));
         LiberaParticleSetLifetime(p, 1000.0f);
         LiberaParticleSetAlive(p, true);
-        for (auto word = 0u; word < kStride; ++word) context.CustomData[k * kStride + word] = 0;
-        context.CustomData[k * kStride + kInvMassOffset] = lfx_lsl::asuint(static_cast<float>(particle.invMass));
+        for (auto word = 0u; word < lfx_lsl::kNamedRows * 4; ++word) named(k, word) = 0;
+        named(k, kInvMassOffset) = lfx_lsl::asuint(static_cast<float>(particle.invMass));
         context.SpawnTotal = k + 1;
     }
     template <class Kernel> void dispatch(Kernel kernel)
@@ -333,10 +344,10 @@ struct Gpu {
         dispatch(lfx_lsl::LinkMain);
     }
     // The link slot of k that names partner slot `partner` (its spawn id + 1), or -1.
-    int slot(std::uint32_t k, std::uint32_t partner) const
+    int slot(std::uint32_t k, std::uint32_t partner)
     {
         for (auto link = 0u; link < 8; ++link)
-            if ((context.CustomData[k * kStride + kLinkOffset + link] & 0x7fffffffu) == partner + 1) return static_cast<int>(link);
+            if ((named(k, kLinkOffset + link) & 0x7fffffffu) == partner + 1) return static_cast<int>(link);
         return -1;
     }
     void solve(double dt)
@@ -483,7 +494,7 @@ void restScales()
             cpu.spawn(k, particle);
             if (!unwritten) cpu.storage.custom[0][k] = static_cast<float>(scale[k]);
             gpu.spawn(k, particle);
-            gpu.context.CustomData[k * kStride + kRestScaleOffset] = lfx_lsl::asuint(static_cast<float>(scale[k]));
+            gpu.named(k, kRestScaleOffset) = lfx_lsl::asuint(static_cast<float>(scale[k]));
             alive[k] = true;
         }
         const double settings[16] = {0, 1, 1 + 256, 1, kIterations, kSubsteps, kCompliance, kBendCompliance, 0.5, 0, 0, 0, 0, 0, 0, 0};
@@ -542,7 +553,7 @@ void laterPair()
     const auto* state = cpu.link(1, 2);
     const auto slot = gpu.slot(0, 1);
     check(state && slot >= 0 && std::abs(state->rest - 0.3) < 1e-5 &&
-        std::abs(lfx_lsl::asfloat(gpu.context.CustomData[kRestOffset + static_cast<std::uint32_t>(slot)]) - 0.3f) < 1e-5f,
+        std::abs(lfx_lsl::asfloat(gpu.named(0, kRestOffset + static_cast<std::uint32_t>(slot))) - 0.3f) < 1e-5f,
         "a pair of older particles does not rest at the distance after Update", 5, 0);
 }
 
@@ -617,7 +628,7 @@ void twoConstraints()
             const auto tension = static_cast<double>(cpu.storage.custom[4][k]);
             most = std::max(most, tension);
             check(error < 2e-3, "CPU and GPU positions differ with two Constraints", index, k);
-            check(std::abs(tension - lfx_lsl::asfloat(gpu.context.CustomData[k * kStride + kTensionOffset])) < 2e-2, "Tension of two Constraints differs", index, k);
+            check(std::abs(tension - lfx_lsl::asfloat(gpu.named(k, kTensionOffset))) < 2e-2, "Tension of two Constraints differs", index, k);
             check(tension + 1e-6 >= cpu.solver.cards[0].core.tension[k] && tension + 1e-6 >= cpu.solver.cards[1].core.tension[k], "Tension is not the largest", index, k);
         }
     }
@@ -827,28 +838,28 @@ int main()
                     if (partner < 0 || partner / kStrand != static_cast<std::int64_t>(k) / kStrand) continue;
                     const auto slot = gpu.slot(k, static_cast<std::uint32_t>(partner));
                     const auto gpuRest = slot < 0 ? -1.0
-                        : static_cast<double>(lfx_lsl::asfloat(gpu.context.CustomData[k * kStride + kRestOffset + slot]));
+                        : static_cast<double>(lfx_lsl::asfloat(gpu.named(k, kRestOffset + slot)));
                     const auto* state = cpu.link(k + 1, static_cast<std::uint64_t>(partner) + 1);
                     // CPU: no state = not linked (an end is dead or not born yet); broken; or a captured rest length.
                     const auto same = !state ? gpuRest < -0.5 || !alive[static_cast<std::size_t>(partner)]
                         : state->broken ? gpuRest < -1.5 : std::abs(state->rest - gpuRest) < 1e-4;
                     check(same, "CPU and GPU link state differs", step, k);
                     if (slot >= 0) {
-                        const auto bend = (gpu.context.CustomData[k * kStride + kLinkOffset + slot] >> 31) != 0;
+                        const auto bend = (gpu.named(k, kLinkOffset + slot) >> 31) != 0;
                         check(bend == (reach == 2), "the GPU link has the wrong class", step, k);
                     }
                 }
             }
             if (dt > 0) {
-                const auto gpuTension = static_cast<double>(lfx_lsl::asfloat(gpu.context.CustomData[k * kStride + kTensionOffset]));
+                const auto gpuTension = static_cast<double>(lfx_lsl::asfloat(gpu.named(k, kTensionOffset)));
                 check(std::abs(gpuTension - cpu.storage.custom[4][k]) < 2e-2, "CPU and GPU Tension differ", step, k);
             }
             if (dt > 0 && gx[1] < kFloor - 1e-4) {
                 // Only a particle without live links may pass the plane (Update alone moves it).
                 auto linked = false;
                 for (auto link = 0u; link < 8; ++link) {
-                    const auto rest = lfx_lsl::asfloat(gpu.context.CustomData[k * kStride + kRestOffset + link]);
-                    linked = linked || (gpu.context.CustomData[k * kStride + kLinkOffset + link] != 0 && rest > 0);
+                    const auto rest = lfx_lsl::asfloat(gpu.named(k, kRestOffset + link));
+                    linked = linked || (gpu.named(k, kLinkOffset + link) != 0 && rest > 0);
                 }
                 check(!linked || particles[k].invMass <= 0 || !std::isfinite(particles[k].invMass), "a linked particle passed the Plane shape", step, k);
             }

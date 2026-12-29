@@ -30,7 +30,7 @@ internal static class GpuProgramExportTests
     {
         public uint StructSize, Flags;
         public fixed byte NodeId[16];
-        public uint Capacity, CustomFloatStride;
+        public uint Capacity, ParticleLayout;
         public double SpawnRate;
         public fixed byte SpawnRateSource[16];
         public uint SpawnRateComponent, ResourceCount, RendererCount, TopologyDrawCount;

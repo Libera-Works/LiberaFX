@@ -46,7 +46,7 @@ struct GpuParticleGatherState {
     std::array<double, 3> origin{};
     bool originKnown = false; // main thread
     // Render thread (record) and download callbacks, under lock.
-    godot::RID particles, customData; // the emitter's
+    godot::RID particles; // the emitter's
     GpuKeptBuffers kept; // the grid
     std::array<bool, Ring> pending{}, forgotten{}; // forgotten: in flight, and of particles that were switched off since
     std::mutex lock;
@@ -65,13 +65,13 @@ struct GpuParticleGatherState {
 
 // Render thread: one state per Particle Field for the emitter's buffers.
 auto setupParticleFields(godot::RenderingDevice& device, const GpuWorkPrograms& programs, const godot::RID& particles,
-    const godot::RID& custom, const std::vector<GpuParticleFieldConfig>& configs,
+    const std::vector<GpuParticleFieldConfig>& configs,
     std::vector<std::shared_ptr<GpuParticleGatherState>>& out, godot::String& error) -> Result;
 
 // Render thread, once per simulation step after the interpreter wrote the particles: gathers and queues
 // a download for every enabled Field with a free ring slot. drawRows = the system's Draw Matrix (row-major).
 auto recordParticleFields(godot::RenderingDevice& device, const GpuWorkPrograms& programs, std::uint32_t capacity,
-    std::uint32_t particleLayout, std::uint32_t customFloatStride, const float* drawRows, const std::vector<std::shared_ptr<GpuParticleGatherState>>& states) -> bool;
+    std::uint32_t particleLayout, const float* drawRows, const std::vector<std::shared_ptr<GpuParticleGatherState>>& states) -> bool;
 
 void releaseParticleFields(godot::RenderingDevice& device, std::vector<std::shared_ptr<GpuParticleGatherState>>& states);
 

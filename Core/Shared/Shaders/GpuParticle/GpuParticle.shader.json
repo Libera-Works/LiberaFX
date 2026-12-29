@@ -6,8 +6,8 @@
   // Binding budget (docs/design/gpu-particles.md "Binding budget"; recount before adding a resource):
   //   read-only buffers (SRV, kind "buffer"): Instructions, WorldFieldData, FieldMappings, Instances = 4
   //   textures (SRV): FlowMap0-3 = 4 (limit gpu-texture-slots: at most 4 texture reads per GPU Particle program)
-  //   read-write buffers (UAV, kind "rwBuffer"): Particles, CustomData, Registers, Events, SpawnState = 5
-  //   Unreal SM5: 9 of 64 SRVs, 5 of 8 UAVs. Unity D3D11: 5 of 8 UAVs, 9 of 128 SRVs. Godot: 14 storage/sampler bindings.
+  //   read-write buffers (UAV, kind "rwBuffer"): Particles, Registers, Events, SpawnState = 4
+  //   Unreal SM5: 9 of 64 SRVs, 4 of 8 UAVs. Unity D3D11: 4 of 8 UAVs, 9 of 128 SRVs. Godot: 13 storage/sampler bindings.
   // A buffer the kernel only reads is a "buffer" (SRV); only buffers it writes are "rwBuffer" (UAV).
   "schemaVersion": 1,
   "id": "gpu-particle",
@@ -17,9 +17,8 @@
   "source": "GpuParticle.lsl",
   "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/VmFormulas.generated.lsl", "../GpuShared/GradientNoise.lsl", "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/GpuInterpreterCore.lsl", "../WorldField/WorldField.lsl", "../PointSet/PointSet.lsl" ],
   "resources": [
+    // The fixed attributes, then the rows of the program's named ones (Instructions[3].y is the layout word).
     { "name": "Particles", "kind": "rwBuffer", "type": "LiberaParticle", "rows": true, "layout": "Instructions[3].y" },
-    // Named attributes: the upper half of Instructions[3].y words per particle (the lower half is the layout word of Particles).
-    { "name": "CustomData", "kind": "rwBuffer", "type": "uint" },
     { "name": "Registers", "kind": "rwBuffer", "type": "uint" },
     { "name": "Instructions", "kind": "buffer", "type": "uint4" },
     // World Fields (W6-1): the packed bindings of world_field::pack (Core/Source/Fields/LbWorldField.h),

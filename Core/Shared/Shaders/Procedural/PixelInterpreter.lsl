@@ -47,8 +47,9 @@ struct ParticleMaterialValues
     float3 acrossX; // how the position changes to the next pixel in the two directions of the screen (ddx, ddy), in the space of `normal`
     float3 acrossY;
 #ifdef LIBERA_INSTANCE_WORDS
-    // Unreal's GPU sprites (#340): where the instance's custom data holds its particle's attribute words, in groups of
-    // four floats, and how many words. No words: the attributes come from custom0 to custom3 and the extra texture.
+    // Unreal's GPU sprites (#340): the instance's custom data holds the named rows of its particle. In groups of four floats, where
+    // word 0 of the particle would be, and the words up to the last one held. No words: the attributes come from custom0 to custom3
+    // and the extra texture.
     uint wordOffset;
     uint wordCount;
 #endif

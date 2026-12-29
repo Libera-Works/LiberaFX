@@ -45,14 +45,13 @@ void Changed()
     GTotals = GLiberaGpuPools.totals();
 }
 
-// Zero words are dead particles and zero custom data.
+// Zero words are dead particles.
 void ClearSlot(FRDGBuilder& graph, const FLiberaGpuPoolChunk& chunk, uint32 slot)
 {
-    const auto particleBytes = uint64(chunk.Capacity) * liberafx::gpu::gpuParticleBytes(chunk.ParticleLayout), customBytes = uint64(chunk.CustomWords) * 4;
-    auto zeros = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, uint32(FMath::Max(particleBytes, customBytes) / 4)), TEXT("LiberaGpu.PoolZeros"));
+    const auto particleBytes = uint64(chunk.Capacity) * liberafx::gpu::gpuParticleBytes(chunk.ParticleLayout);
+    auto zeros = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, uint32(particleBytes / 4)), TEXT("LiberaGpu.PoolZeros"));
     AddClearUAVPass(graph, graph.CreateUAV(zeros), 0u);
     AddCopyBufferPass(graph, graph.RegisterExternalBuffer(chunk.Particles), slot * particleBytes, zeros, 0, particleBytes);
-    if (customBytes != 0) AddCopyBufferPass(graph, graph.RegisterExternalBuffer(chunk.CustomData), slot * customBytes, zeros, 0, customBytes);
 }
 
 void Free(const gpu_pool::Place& place)
@@ -74,13 +73,13 @@ FLiberaGpuPoolSlot::~FLiberaGpuPoolSlot()
     ENQUEUE_RENDER_COMMAND(LiberaGpuFreePoolSlot)([place = Place](FRHICommandListImmediate&) { Free(place); });
 }
 
-auto LiberaGpuAllocatePoolSlot(FRDGBuilder& graph, uint32 capacity, uint32 particleLayout, uint32 customStride, uint32 registerWords,
+auto LiberaGpuAllocatePoolSlot(FRDGBuilder& graph, uint32 capacity, uint32 particleLayout, uint32 registerWords,
     const TArray<FLiberaGpuKernelPacket>& kernels) -> TSharedPtr<FLiberaGpuPoolSlot, ESPMode::ThreadSafe>
 {
     check(IsInRenderingThread());
     auto packets = TArray<gpu_pool::Packet, TInlineAllocator<2>>{};
     for (const auto& kernel : kernels) packets.Add({kernel.Bytes.GetData(), size_t(kernel.Bytes.Num())});
-    const auto taken = GLiberaGpuPools.take({capacity, particleLayout, capacity * customStride, registerWords, packets.GetData(), uint32(packets.Num())});
+    const auto taken = GLiberaGpuPools.take({capacity, particleLayout, registerWords, packets.GetData(), uint32(packets.Num())});
     if (taken.place.chunk == gpu_pool::kLbNone) return nullptr;
     if (int32(taken.place.chunk) >= GLiberaGpuPoolChunks.Num()) GLiberaGpuPoolChunks.SetNum(int32(taken.place.chunk) + 1);
     auto& chunk = GLiberaGpuPoolChunks[int32(taken.place.chunk)];
@@ -89,7 +88,6 @@ auto LiberaGpuAllocatePoolSlot(FRDGBuilder& graph, uint32 capacity, uint32 parti
         chunk = MakeShared<FLiberaGpuPoolChunk, ESPMode::ThreadSafe>();
         chunk->Capacity = capacity;
         chunk->ParticleLayout = particleLayout;
-        chunk->CustomWords = capacity * customStride;
         const auto make = [&graph](const FRDGBufferDesc& desc, const TCHAR* name)
         {
             const auto buffer = graph.CreateBuffer(desc, name);
@@ -97,7 +95,6 @@ auto LiberaGpuAllocatePoolSlot(FRDGBuilder& graph, uint32 capacity, uint32 parti
             return graph.ConvertToExternalBuffer(buffer);
         };
         chunk->Particles = make(LiberaGpuParticlesDesc(taken.slots * capacity, particleLayout), TEXT("LiberaGpu.PoolParticles"));
-        chunk->CustomData = make(FRDGBufferDesc::CreateStructuredDesc(4, FMath::Max(1u, taken.slots * chunk->CustomWords)), TEXT("LiberaGpu.PoolCustom"));
     }
     else ClearSlot(graph, *chunk, taken.place.slot);
     Changed();

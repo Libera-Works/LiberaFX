@@ -6,11 +6,10 @@ layout(local_size_x = 64) in;
 R"LGPK(
 layout(set = 0, binding = 0, std430) readonly buffer ParticleBuffer { uvec4 particles[]; }; // rows of 16 bytes
 layout(set = 0, binding = 1, rgba32f) uniform writeonly image2D particleOutput;
-layout(set = 0, binding = 2, std430) readonly buffer CustomBuffer { uint customValues[]; };
 // Render Graph output rows (renderer bindings v5), copied into render_state for the billboard.
 layout(set = 0, binding = 5, std430) readonly buffer RenderOutputBuffer { float renderOutputs[]; };
 layout(set = 0, binding = 6, rgba32f) uniform writeonly image2D renderOutput;
-layout(push_constant, std430) uniform PublishParameters { uint count; uint customStride; uint columns; uint stride;
+layout(push_constant, std430) uniform PublishParameters { uint count; uint reserved; uint columns; uint stride;
     uint renderStride; uint renderTexels; uint particleBase; uint particleLayout; } publish;
 LiberaParticle loadParticle(uint index) { LiberaParticle_LOAD(particles, index, publish.particleLayout); }
 // A particle's random value: LiberaParticleRandom of Core/Shared/Shaders/GpuShared/Random.lsl (#213).
@@ -42,13 +41,14 @@ void main() {
     imageStore(particleOutput, base + ivec2(3,0), vec4(LiberaParticleGetSize(p), LiberaParticleGetRotation(p), 0.0));
     imageStore(particleOutput, base + ivec2(4,0), vec4(particleRandom(LiberaParticleGetSeed(p)),
         LiberaParticleGetAlive(p) ? 1.0 : 0.0, 0.0, 0.0));
-    for(uint block=0u;block<(publish.customStride+1u)/2u;++block) {
-        vec4 value=vec4(0.0);
-        for(uint c=0u;c<2u;++c) if(block*2u+c<publish.customStride) {
-            uint bits=customValues[(publish.particleBase+index)*publish.customStride+block*2u+c];
-            value[c*2u]=float(bits&65535u); value[c*2u+1u]=float(bits>>16u);
-        }
-        imageStore(particleOutput,base+ivec2(5+int(block),0),value);
+    // The rows of the named attributes, two words a texel as 16-bit integers.
+    uint rows = LiberaParticle_ROWS(publish.particleLayout);
+    uint fixedRows = LiberaParticle_FIXED_ROWS(publish.particleLayout);
+    for (uint row = fixedRows; row < rows; ++row) {
+        uvec4 bits = particles[(publish.particleBase + index) * rows + row];
+        int texel = 5 + int(row - fixedRows) * 2;
+        imageStore(particleOutput, base + ivec2(texel, 0), vec4(bits.x & 65535u, bits.x >> 16u, bits.y & 65535u, bits.y >> 16u));
+        imageStore(particleOutput, base + ivec2(texel + 1, 0), vec4(bits.z & 65535u, bits.z >> 16u, bits.w & 65535u, bits.w >> 16u));
     }
 }
 )LGPK"

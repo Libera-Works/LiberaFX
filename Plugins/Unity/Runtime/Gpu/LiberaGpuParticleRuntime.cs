@@ -162,18 +162,15 @@ namespace LiberaFx.Unity
                 // #278: a batchable program lives in a slot of the shared pool of its content, else in buffers of its own.
                 var registerCount = Math.Max(1, Math.Max(next.registerCounts[0], next.registerCounts[1]));
                 poolSlot = LiberaGpuPool.Allocate(next, registerCount, nextSimulate);
-                ComputeBuffer particles, custom;
+                ComputeBuffer particles;
                 if (poolSlot != null)
                 {
                     particles = poolSlot.chunk.particles;
-                    custom = poolSlot.chunk.custom;
                 }
                 else
                 {
                     particles = Buffer(checked(capacity * LiberaGpuLayout.Rows(metadata.particleLayout)), LiberaGpuLayout.RowStride);
                     particles.SetData(new Vector4[particles.count]);
-                    custom = Buffer(checked(capacity * metadata.customFloatStride), sizeof(uint));
-                    custom.SetData(new uint[custom.count]);
                 }
                 nextQuad = CreateQuad();
                 var args = Buffer(1, 5 * sizeof(uint), ComputeBufferType.IndirectArguments);
@@ -199,10 +196,10 @@ namespace LiberaFx.Unity
                 nextRows = Buffer(1, 16);
                 nextRows.SetData(new uint[4]);
                 nextConstraints = CreateConstraintPasses(metadata);
-                created.Remove(particles); created.Remove(custom); created.Remove(args);
-                nextResources = new LiberaGpuParticleResources(particles, metadata.particleLayout, custom, null, args, nextQuad, poolSlot: poolSlot);
+                created.Remove(particles); created.Remove(args);
+                nextResources = new LiberaGpuParticleResources(particles, metadata.particleLayout, null, args, nextQuad, poolSlot: poolSlot);
                 nextQuad = null;
-                if (poolSlot == null) { created.Add(particles); created.Add(custom); }
+                if (poolSlot == null) created.Add(particles);
                 created.Add(args);
             }
             catch
@@ -244,8 +241,8 @@ namespace LiberaFx.Unity
         {
             var block = new MaterialPropertyBlock();
             block.SetInt(DrawParticleBaseId, DrawBase(state)); // #278
-            block.SetBuffer("LiberaGpuCustomBuffer", DrawCustom(state)); // #250
-            block.SetInt("LiberaGpuCustomStride", program.customFloatStride);
+            block.SetBuffer(DrawParticleRowsId, DrawParticles(state)); // #250
+            block.SetInt(DrawParticleLayoutId, (int)program.particleLayout);
             return block;
         }
 
@@ -507,7 +504,7 @@ namespace LiberaFx.Unity
             LiberaGpuWork.Run();
             if (constraints != null)
             {
-                constraints.Begin(state.particles, state.custom, EventsBinding, BreakEvents, born, values.spawnCount, values.deltaTime);
+                constraints.Begin(state.particles, EventsBinding, BreakEvents, born, values.spawnCount, values.deltaTime);
                 LinkConstraint(state, 0);
                 LiberaGpuWork.Clear();
                 AddStep(state, values, NativeGpuWorkStepPart.Update);
@@ -528,7 +525,6 @@ namespace LiberaFx.Unity
             step.values.structSize = size;
             ref var buffers = ref step.buffers;
             buffers.particles = LiberaGpuWork.Give(state.particles);
-            buffers.customData = LiberaGpuWork.Give(state.custom);
             buffers.registers = LiberaGpuWork.Give(registers);
             buffers.worldFields = LiberaGpuWork.Give(worldFieldWordCount != 0 ? worldFieldData : LiberaGpuWork.NoWorldFields);
             buffers.spawnProgram = LiberaGpuWork.Give(instructions[0]);
@@ -607,7 +603,7 @@ namespace LiberaFx.Unity
             renderView = RenderView(camera, worldMatrix);
             RenderProjection(camera, worldMatrix, renderProjection);
             FlushPooledStep(state);
-            ref var graph = ref LiberaGpuWork.AddGraph(work, DrawParticles(state), renderInstructions, DrawCustom(state)); // #250: the particles drawn
+            ref var graph = ref LiberaGpuWork.AddGraph(work, DrawParticles(state), renderInstructions); // #250: the particles drawn
             graph.count = (uint)program.capacity;
             graph.particleBase = (uint)DrawBase(state); // #278
             graph.particleLayout = program.particleLayout;

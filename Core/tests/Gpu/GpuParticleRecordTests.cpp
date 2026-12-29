@@ -28,7 +28,7 @@ template <class T> struct Rows
     }
 };
 Rows<uint4> gParticles, gEvents, gInstructions;
-Rows<uint> gRegisters, gCustomData, gSpawnState;
+Rows<uint> gRegisters, gSpawnState;
 Rows<float4> gFieldMappings, gInstances;
 uint cCapacity, cSpawnStart, cSpawnCount, cEmitterSeed, cSpawnTotal, cSpawnRange, cQualityTier, cParticleBase;
 float cDeltaTime, cTime;
@@ -50,8 +50,6 @@ float4 cEmitterPosition, cEmitterRows[4];
 inline auto loadInstructions(uint index) -> uint4 { return gInstructions[index]; }
 inline auto loadRegisters(uint index) -> uint { return gRegisters[index]; }
 inline void storeRegisters(uint index, uint value) { gRegisters[index] = value; }
-inline auto loadCustomData(uint index) -> uint { return gCustomData[index]; }
-inline void storeCustomData(uint index, uint value) { gCustomData[index] = value; }
 inline auto loadSpawnState(uint index) -> uint { return gSpawnState[index]; }
 inline void storeSpawnState(uint index, uint value) { gSpawnState[index] = value; }
 inline auto loadFieldMappings(uint index) -> float4 { return gFieldMappings[index]; }
@@ -61,6 +59,9 @@ inline void storeParticles(uint index, const LiberaParticle& p) { LiberaParticle
 inline auto loadEvents(uint index) -> LiberaParticle { LiberaParticle_LOAD(gEvents, index, LiberaParticle_FULL_LAYOUT); }
 inline void storeEvents(uint index, const LiberaParticle& p) { LiberaParticle_STORE(gEvents, index, p, LiberaParticle_FULL_LAYOUT); }
 #include "GpuInterpreterCore.lsl.inl"
+#define LIBERA_LAYOUT(buffer) (gInstructions[3u].y)
+#define LIBERA_LOAD_ROW(buffer, index, row) (g##buffer[(index) * LiberaParticle_ROWS(LIBERA_LAYOUT(buffer)) + (row)])
+#define LIBERA_STORE_ROW(buffer, index, row, value) (g##buffer[(index) * LiberaParticle_ROWS(LIBERA_LAYOUT(buffer)) + (row)] = (value))
 // No case reads a Field or a Point Set.
 inline auto LiberaWorldFieldRead(uint, uint, const float3&) -> float4 { return {}; }
 inline auto LiberaPointSetCurvePick(uint, uint, float, float, float, float, uint, uint) -> float4 { return {}; }
@@ -194,6 +195,51 @@ static auto deaths(const std::vector<Step>& steps, std::uint32_t index) -> std::
     return count;
 }
 
+// Named attributes in the rows behind the fixed ones: each type in each lane where it fits. A birth begins with zeros, a store leaves the
+// other lanes, and the values are there in the next step. The fixed attributes are the same bits as without named rows.
+static void namedAttributes()
+{
+    constexpr std::uint32_t kNamed = static_cast<std::uint32_t>(record::kLbGpuAttributeTypes.size());
+    for (const auto fixed : {2u, 67u, 131u, 196u})
+        for (const auto type : {kFloat, 1u, 2u, kBool, kFloat2, kFloat3, kFloat4})
+            for (auto lane = 0u, width = type >= kFloat2 ? type - 2 : 1u; lane + width <= 4; ++lane)
+            {
+                const auto layout = fixed + 2, word = record::gpuParticleFixedRows(layout) * 4 + 4 + lane; // in the second named row
+                LIBERAFX_CHECK(record::gpuParticleLayoutKnown(layout));
+                auto spawn = Kernel{}, update = Kernel{}, plain = Kernel{};
+                for (auto* kernel : {&spawn, &plain}) kernel->write(record::kLbGpuParticleLifetimeSlot, kFloat, kernel->constant(9.0f));
+                // The constant of the packet: bits, not numbers.
+                const auto first = static_cast<std::uint32_t>(spawn.constants.size());
+                for (auto at = 0u; at < width; ++at) spawn.constants.push_back(type == kBool ? 1u : 0x40000000u + at * 0x00400000u);
+                spawn.write(kNamed + word, type, 0x80000000u | type << 24 | first);
+                const auto seen = [&] {
+                    const auto& rows = lsl::gParticles.values;
+                    auto words = std::vector<std::uint32_t>{};
+                    for (auto index = 0u; index < kCapacity; ++index)
+                        for (auto row = record::gpuParticleFixedRows(layout); row < record::gpuParticleRows(layout); ++row)
+                        {
+                            const auto& at = rows[index * record::gpuParticleRows(layout) + row];
+                            words.insert(words.end(), {at.x, at.y, at.z, at.w});
+                        }
+                    return words;
+                };
+                auto expected = std::vector<std::uint32_t>(kCapacity * 8);
+                for (auto index = 0u; index < 2; ++index)
+                    for (auto at = 0u; at < width; ++at) expected[index * 8 + 4 + lane + at] = type == kBool ? 1u : 0x40000000u + at * 0x00400000u;
+                // Update stores what it reads, and one value beside it.
+                update.write(kNamed + word, type, update.read(kNamed + word, type));
+                const auto beside = lane != 0 ? 4u : width < 4 ? 4u + width : 0u; // a free lane of the row, or the other row
+                update.write(kNamed + word - lane - 4 + beside, 2, 0x80000000u | 2u << 24 | static_cast<std::uint32_t>(update.constants.size()));
+                update.constants.push_back(77);
+                for (auto index = 0u; index < 2; ++index) expected[index * 8 + beside] = 77;
+                const auto run = play(spawn, update, layout, {0.125f, 0.125f, 0.125f}), alone = play(plain, Kernel{}, fixed, {0.125f, 0.125f, 0.125f});
+                (void)play(spawn, update, layout, {0.125f, 0.125f});
+                LIBERAFX_CHECK(seen() == expected);
+                for (auto step = std::size_t{}; step < run.size(); ++step)
+                    for (auto index = 0u; index < kCapacity; ++index) LIBERAFX_CHECK(same(run[step].particles[index], alone[step].particles[index]));
+            }
+}
+
 int main()
 {
     constexpr auto kPosition = record::kLbGpuParticlePositionSlot, kSize = record::kLbGpuParticleSizeSlot, kAge = record::kLbGpuParticleAgeSlot;
@@ -270,5 +316,6 @@ int main()
         const auto run = playAll(born(1), update, steps);
         LIBERAFX_CHECK(!run[0].particles[0].alive && deaths(run, 0) == 1);
     }
+    namedAttributes();
     std::puts("The GPU particle record: ok");
 }

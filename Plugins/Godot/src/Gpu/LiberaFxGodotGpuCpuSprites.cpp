@@ -222,27 +222,23 @@ void CpuSpriteGpu::State::record(const RID& multiMesh, const RID& mirrorMultiMes
     const auto batch = !frame.members.empty();
     if (batch)
     {
-        // #265: each member's packed particles and custom words copied once, at its offset; each particle's member.
+        // #265: each member's packed particles copied once, at its offset; each particle's member.
         const auto members = static_cast<std::uint32_t>(frame.members.size());
         if (!prepareBatch(members) || frame.segments.size() != std::size_t{members} * kLbSegmentVectors * 4) return;
         segmentOfBytes.resize(static_cast<std::int64_t>(count) * 4);
         auto* of = reinterpret_cast<std::uint32_t*>(segmentOfBytes.ptrw());
         auto first = 0u;
-        const auto customBytes = config.program->customStride * 4u;
         const auto particleBytes = gpu::gpuParticleBytes(layout);
         particleUploads.begin(*device, particles);
-        customUploads.begin(*device, custom);
         for (auto index = 0u; index < members; ++index)
         {
             const auto& member = *frame.members[index];
             if (first + member.count > count) break;
             particleUploads.add(first * particleBytes, member.count * particleBytes, member.particles);
-            if (customBytes != 0) customUploads.add(first * customBytes, member.count * customBytes, member.custom);
             std::fill(of + first, of + first + member.count, index);
             first += member.count;
         }
         particleUploads.end();
-        customUploads.end();
         if (first != count) return;
         if (frame.valueParts != 0) recordValues(frame);
         device->buffer_update(segmentOf, 0, count * 4, segmentOfBytes);
@@ -254,7 +250,6 @@ void CpuSpriteGpu::State::record(const RID& multiMesh, const RID& mirrorMultiMes
     else
     {
         device->buffer_update(particles, 0, static_cast<std::uint32_t>(frame.particles.size()), frame.particles);
-        if (!frame.custom.is_empty()) device->buffer_update(custom, 0, static_cast<std::uint32_t>(frame.custom.size()), frame.custom);
         if (frame.valueParts != 0) recordValues(frame); // #265 a batch of one
     }
     // The Render Graph: the CPU evaluator's view, draw context, size scale, tier and time; a batch has them in its segments.
@@ -268,7 +263,6 @@ void CpuSpriteGpu::State::record(const RID& multiMesh, const RID& mirrorMultiMes
     auto graphBuffers = GpuGraphBuffers{};
     graphBuffers.particles = particles;
     graphBuffers.program = packet;
-    graphBuffers.custom = custom;
     graphBuffers.outputs = outputs;
     graphBuffers.outputBytes = std::uint64_t{capacity} * std::max(1u, program.stride) * 4;
     if (batch)

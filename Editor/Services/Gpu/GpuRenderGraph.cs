@@ -241,11 +241,11 @@ public static partial class GpuRenderGraph
         if (!IsRenderer(renderer.Kind))
             throw new InvalidDataException($"'{renderer.Name}' is not a GPU renderer.");
         var lowered = RenderGraphCompilation.Lower(renderer, requireUsable);
-        // #127: custom attributes (Orientation) are read at their offsets in the lowered program's layout, the one
+        // #127: named attributes (Orientation) are read at their words in the lowered program's particle, the one
         // the engines allocate (constraints and goals add hidden attributes).
-        var attributes = GpuStoredAttributes.Of(state.Program);
-        var kernel = new GpuRenderKernelBuilder(renderer, attributes: attributes, declared: state.Program.Attributes).Build(lowered);
-        var compiled = GpuRenderKernel.Compile(kernel, attributes);
+        var particle = GpuStoredAttributes.Of(state.Program);
+        var kernel = new GpuRenderKernelBuilder(renderer, particle: particle, declared: state.Program.Attributes).Build(lowered);
+        var compiled = GpuRenderKernel.Compile(kernel, particle);
         return new GpuRenderProgram(Convert.ToBase64String(compiled.SerializeLittleEndian()), lowered.Stride,
             lowered.Outputs.Select(output => new GpuRenderOutput(output.Id, output.Offset, output.Width, output.Space.ToString())).ToArray());
     }
@@ -257,11 +257,11 @@ public static partial class GpuRenderGraph
     /// simulation space like the topology's points.
     /// </summary>
     public static GpuRenderProgram CompileTopology(GraphNodeSnapshot custom, RenderGraphCompilation.LoweredGraph lowered,
-        IReadOnlyList<AttributeDeclaration> attributes)
+        GpuParticleRecord particle)
     {
         RequireGpuUsable(custom);
         var kernel = new GpuRenderKernelBuilder(custom, topology: true).Build(lowered);
-        var compiled = GpuRenderKernel.Compile(kernel, attributes, topology: true);
+        var compiled = GpuRenderKernel.Compile(kernel, particle, topology: true);
         return new GpuRenderProgram(Convert.ToBase64String(compiled.SerializeLittleEndian()), lowered.Stride,
             lowered.Outputs.Select(output => new GpuRenderOutput(output.Id, output.Offset, output.Width, output.Space.ToString())).ToArray());
     }
@@ -287,8 +287,8 @@ public static partial class GpuRenderGraph
             !lowered.Outputs.Select(output => (output.Id, output.Offset, output.Width))
                 .SequenceEqual(slanted ? GpuRenderKernel.SlantedRibbonOutputs : GpuRenderKernel.RibbonOutputs))
             throw new InvalidDataException($"Ribbon renderer '{ribbon.Name}': the Ribbon output row does not match the GPU ribbon layout.");
-        var kernel = new GpuRenderKernelBuilder(ribbon, attributes: values?.Stored, ribbon: true, declared: values?.Program.Attributes, points: values).Build(lowered);
-        var compiled = GpuRenderKernel.Compile(kernel, [.. ParticleAbi.Attributes, .. Enumerable.Range(0, values?.Lanes.Count ?? 0).Select(GpuRenderKernel.PointValue)], ribbon: true);
+        var kernel = new GpuRenderKernelBuilder(ribbon, particle: values?.Stored, ribbon: true, declared: values?.Program.Attributes, points: values).Build(lowered);
+        var compiled = GpuRenderKernel.CompileRibbon(kernel, values?.Lanes.Count ?? 0);
         return new GpuRenderProgram(Convert.ToBase64String(compiled.SerializeLittleEndian()), lowered.Stride,
             lowered.Outputs.Select(output => new GpuRenderOutput(output.Id, output.Offset, output.Width, output.Space.ToString())).ToArray());
     }
@@ -316,7 +316,7 @@ public static partial class GpuRenderGraph
     }
 
     private sealed partial class GpuRenderKernelBuilder(GraphNodeSnapshot renderer, bool topology = false,
-        IReadOnlyList<AttributeDeclaration>? attributes = null, bool ribbon = false, bool cpuParticles = false,
+        GpuParticleRecord? particle = null, bool ribbon = false, bool cpuParticles = false,
         IReadOnlyList<AttributeDeclaration>? declared = null, string? kernelPrefix = null, GpuRibbonValues? points = null)
     {
         /// <summary>#360: the nodes of a Graph Group in a Spawn or Update kernel, not of a Render Graph.</summary>
@@ -399,7 +399,7 @@ public static partial class GpuRenderGraph
         private string Stored(AttributeDeclaration attribute)
         {
             var type = attribute.Type == GpuType.Bool ? GpuType.Float : attribute.Type;
-            if (attributes!.All(item => item.Id != attribute.Id)) return Constant(type, new double[Width(type)]);
+            if (particle!.Attributes.All(item => item.Id != attribute.Id)) return Constant(type, new double[Width(type)]);
             if (points is not null) // floats already: the topology kernels turned them into numbers
             {
                 var lanes = Enumerable.Range(0, Width(type)).Select(lane => Attribute(GpuRenderKernel.PointValue(points.Lane(attribute, lane)).Id, GpuType.Float)).ToArray();
@@ -413,9 +413,9 @@ public static partial class GpuRenderGraph
         /// <summary>One word of a model material's link (ModelParticleValues), among the named words of the particle.</summary>
         private string CustomWord(int slot)
         {
-            foreach (var (id, place) in ParticleAbi.ComputeExtendedLayout(attributes!).Offsets)
-                if (slot - place.FloatOffset is var lane and >= 0 && lane < Width(place.Type))
-                    return Component(Stored(attributes!.First(item => item.Id == id)), lane);
+            foreach (var (id, place) in particle!.Named)
+                if (slot - place.Word is var lane and >= 0 && lane < Width(place.Type))
+                    return Component(Stored(particle!.Attributes.First(item => item.Id == id)), lane);
             return Scalar(0);
         }
 
@@ -574,7 +574,7 @@ public static partial class GpuRenderGraph
         private string Orientation()
         {
             var identity = Constant(GpuType.Float4, 0, 0, 0, 1);
-            if (attributes?.FirstOrDefault(item => item.Id == GpuOrientation.Attribute) is not { } declared) return identity;
+            if (particle?.Attributes.FirstOrDefault(item => item.Id == GpuOrientation.Attribute) is not { } declared) return identity;
             if (declared.Type != GpuType.Float4)
                 throw new InvalidDataException($"The GPU attribute '{GpuOrientation.Attribute}' must be Float4 (a quaternion x, y, z, w).");
             var value = Attribute(GpuOrientation.Attribute, GpuType.Float4);
@@ -694,7 +694,7 @@ public static partial class GpuRenderGraph
         /// <summary>For the account of the tests: the operators of one node that sees nothing of the others but their types and plain numbers.</summary>
         private IReadOnlyList<GpuNode> Alone(GraphNodeSnapshot node, IReadOnlyList<GraphConnectionSnapshot> incoming, Dictionary<(Guid, string), string> values, Action<GpuRenderKernelBuilder> make)
         {
-            var alone = new GpuRenderKernelBuilder(renderer, topology, attributes, ribbon, cpuParticles, declared, kernelPrefix, points) { _first = 50_000 };
+            var alone = new GpuRenderKernelBuilder(renderer, topology, particle, ribbon, cpuParticles, declared, kernelPrefix, points) { _first = 50_000 };
             alone._read[node.Id] = _read[node.Id];
             foreach (var id in incoming.SelectMany(edge => values.Where(value => value.Key.Item1 == edge.SourceNodeId)).Select(value => value.Value).Distinct())
             {

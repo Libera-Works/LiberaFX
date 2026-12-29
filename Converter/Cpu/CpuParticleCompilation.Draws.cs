@@ -503,7 +503,7 @@ public static partial class CpuParticleCompilation
         [JsonPropertyName("materialParameters"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public IReadOnlyList<MaterialParameterPayload>? MaterialParameters { get; init; }
         /// <summary>
         /// #151 2b: the same Render Graph for the GPU sprite path (docs/design/cpu-particle-speed.md, "Fix 2b"): the
-        /// Render-stage packet, its output row, and the CPU values it reads from CustomData; null when it cannot keep
+        /// Render-stage packet, its output row, and the CPU values it reads as named attributes; null when it cannot keep
         /// the CPU semantics (gpuRenderFallback says why), and the draw stays on the CPU path.
         /// </summary>
         [JsonPropertyName("gpuRenderGraph"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public object? GpuRenderGraph { get; init; }
@@ -525,7 +525,6 @@ public static partial class CpuParticleCompilation
             operatorPacks = compiled.Program.OperatorPacks,
             stride = compiled.Program.Stride,
             outputs = compiled.Program.Outputs.Select(output => new { id = output.Id, offset = output.Offset, width = output.Width, space = output.Space }),
-            customStride = compiled.CustomStride,
             cpuInputs = compiled.Inputs.Select(input => new { source = input.Source, index = input.Index, offset = input.Offset, width = input.Width }),
             positionSource = compiled.PositionSource,
             boundsFallback = compiled.BoundsFallback,

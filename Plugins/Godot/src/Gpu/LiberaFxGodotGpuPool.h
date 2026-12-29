@@ -1,5 +1,5 @@
 // #278 (docs/design/gpu-children.md §8): the shared GPU particle pools. Every batchable GPU system (gpu_batch::Fallback
-// None) keeps its particles and custom data in a slot of the pool of its program, across players and packages. Core
+// None) keeps its particles in a slot of the pool of its program, across players and packages. Core
 // decides pool, chunk, slot, growth and hold time (#574, LbGpuPool.h); here are the buffers of the chunks, which never
 // move or grow, so the uniform sets bound to them stay valid. The kernels and draws of a system read its slot at
 // ParticleBase = slot x capacity. Render thread only.
@@ -12,8 +12,8 @@ namespace liberafx::godot_adapter::gpu_detail {
 
 struct GpuPoolChunk
 {
-    godot::RID particles, custom;
-    std::uint32_t capacity = 0, customWords = 0; // of a system
+    godot::RID particles;
+    std::uint32_t capacity = 0;      // of a system
     std::uint32_t registerWords = 0;             // of a particle
     std::uint32_t particleStride = 0;            // the bytes of a particle
     // The batch passes' bindings, registers and rows over this chunk (LiberaFxGodotGpuBatch.cpp); one per flow-map
@@ -28,11 +28,11 @@ namespace liberafx::godot_adapter::gpu_runtime_detail {
 // Can this system live in a pool: batching on (setGpuBatching: systems set up while it is off keep buffers of their own),
 // batchable, no verification capture, its packets still at hand (setupEmitter, before they are uploaded and cleared).
 auto canPoolEmitter(const Emitter& emitter) noexcept -> bool;
-// A cleared slot for the emitter: sets particles, customStorage, poolPlace and
+// A cleared slot for the emitter: sets particles, poolPlace and
 // particleBase. False when the device cannot allocate a chunk.
 auto allocateGpuPoolSlot(godot::RenderingDevice& device, const Emitter& emitter, std::uint32_t registerCount,
     EmitterResources& resources) -> bool;
-// Gives the slot back: particles and customStorage are forgotten, not freed; an emptied chunk waits out the hold.
+// Gives the slot back: the particles are forgotten, not freed; an emptied chunk waits out the hold.
 void releaseGpuPoolSlot(EmitterResources& resources);
 // Zeroes the slot's particles (a quality-stopped system).
 auto clearGpuPoolSlot(godot::RenderingDevice& device, const Emitter& emitter) -> bool;

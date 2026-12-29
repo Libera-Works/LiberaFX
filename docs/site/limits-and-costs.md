@@ -54,6 +54,7 @@ The editor's **Preview** pane lists every limit under **Statistics and limits â†
 | `unreal-srv-64` | real constraint | 64 shader resource views per stage (GPU Particle uses 8) |
 | `unity-d3d11-uav-8` | real constraint | 8 unordered access views per compute kernel on D3D11 (GPU Particle uses 4) |
 | `generated-draw-bindings` | real constraint | 64 generated draw textures per scope |
+| `gpu-particle-stride` | real constraint | 512 bytes per GPU particle, custom attributes included |
 | `gpu-work-budget` | temporary limit | 256 MiB per GPU program and per scope |
 | `effect-gpu-memory` | real constraint | 512 MiB of graphics memory for everything that is live in one effect, the pixels of textures not counted. An effect that needs more stops, and the log names the effect, what it wanted and the limit. Unreal counts particles, fluids and procedural resources; Unity and Godot count the fluids so far, and procedural resources have a limit of their own there: 128 MiB in Unity, 256 MiB in Godot. There is no limit on the number of fluids |
 | `render-scope-draws` | temporary limit | 128 draws per render scope |

@@ -519,9 +519,7 @@ bool FLiberaSpawnableRenderState::FImpl::DescribeCpuSprite(const liberafx::Spawn
         }
     }
     out.Particles.SetNumUninitialized(words, EAllowShrinking::No);
-    out.Custom.SetNumUninitialized(count * static_cast<int32>(program.customStride), EAllowShrinking::No);
     draw.particles = out.Particles.GetData();
-    draw.custom = out.Custom.GetData();
     return true;
 }
 
@@ -740,7 +738,6 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSpriteOnGpu(FInstance& instanc
     frame->bParticleIndex = procedural;
     // #256 tests: the render data handed to the GPU sprite chain, the same whether the game's threads prepared it.
     LiberaHandoffTimings::MixDigest(frame->Particles.GetData(), frame->Particles.Num() * sizeof(uint32));
-    LiberaHandoffTimings::MixDigest(frame->Custom.GetData(), frame->Custom.Num() * sizeof(float));
     LiberaHandoffTimings::MixDigest(frame->Positions.min, sizeof(frame->Positions.min));
     LiberaHandoffTimings::MixDigest(frame->Positions.max, sizeof(frame->Positions.max));
     LiberaHandoffTimings::MixDigest(&frame->Positions.valid, sizeof(bool));

@@ -136,7 +136,7 @@ func dispatch(packet_name: String, cases: Array) -> PackedByteArray:
 	if packet.size() < 64 or packet.decode_u32(20) != 1:
 		fail("Missing or non-update packet: " + packet_name)
 		return PackedByteArray()
-	if packet.decode_u32(52) & 0xffff != GpuParticles.LAYOUT:
+	if packet.decode_u32(52) != GpuParticles.LAYOUT:
 		fail("The particles of the packet do not have every row: " + packet_name)
 		return PackedByteArray()
 	var data := PackedByteArray()
@@ -165,12 +165,11 @@ func dispatch(packet_name: String, cases: Array) -> PackedByteArray:
 		mappings.encode_float((18 + row) * 16 + row * 4, 1.0)
 		mappings.encode_float((22 + row) * 16 + row * 4, 1.0)
 	var registers := maxi(1, packet.decode_u32(16)) * cases.size() * 4  # #225: register words
-	# gpu-particle bindings: 0 Particles, 1 CustomData, 2 Registers, 3 Instructions, 4 WorldFieldData,
-	# 5 Events (#175), 6 FieldMappings, 7 Instances (#274), 8..11 FlowMap0..3 (sampler + texture),
-	# 12 SpawnState (#212).
+	# gpu-particle bindings: 0 Particles, 1 Registers, 2 Instructions, 3 WorldFieldData,
+	# 4 Events (#175), 5 FieldMappings, 6 Instances (#274), 7..10 FlowMap0..3 (sampler + texture),
+	# 11 SpawnState (#212).
 	var buffers: Array[RID] = [
 		device.storage_buffer_create(data.size(), data),
-		device.storage_buffer_create(16, zero.slice(0, 16)),
 		device.storage_buffer_create(registers),
 		device.storage_buffer_create(packet.size(), packet),
 		device.storage_buffer_create(32, zero.slice(0, 32)),

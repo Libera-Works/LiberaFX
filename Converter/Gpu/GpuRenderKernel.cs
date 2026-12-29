@@ -108,15 +108,35 @@ public static class GpuRenderKernel
     }
 
     /// <summary>
-    /// Validates and compiles a render kernel. Attributes are the simulation program's declarations.
+    /// Validates and compiles a render kernel that reads the particles of a simulation program.
     /// Scalability (#109) lowers to the qualityTier uniform first; a Custom Topology rule kernel
     /// (<paramref name="topology"/>) runs in the topology shader, which has no tier, so it rejects both.
     /// </summary>
-    public static CompiledRegisterKernel Compile(KernelGraph kernel, IReadOnlyList<AttributeDeclaration> attributes, bool topology = false,
-        bool ribbon = false)
+    public static CompiledRegisterKernel Compile(KernelGraph kernel, GpuParticleRecord record, bool topology = false)
+    {
+        ArgumentNullException.ThrowIfNull(record);
+        return Compile(kernel, record.Attributes, _ => record, topology);
+    }
+
+    /// <summary>The Render Graph of a GPU ribbon: it reads the points, which carry <paramref name="lanes"/> numbers of their particles.</summary>
+    public static CompiledRegisterKernel CompileRibbon(KernelGraph kernel, int lanes)
+    {
+        var record = GpuParticleRecord.OfPoints([.. Enumerable.Range(0, lanes).Select(PointValue)]);
+        return Compile(kernel, record.Attributes, _ => record, ribbon: true);
+    }
+
+    /// <summary>#394: for uploaded CPU particles, which have the fixed rows that the packet reads and <paramref name="inputs"/> as named attributes.</summary>
+    public static CompiledRegisterKernel CompileUploaded(KernelGraph kernel, IEnumerable<AttributeDeclaration> inputs)
+    {
+        AttributeDeclaration[] attributes = [.. ParticleAbi.Attributes, .. inputs];
+        return Compile(kernel, attributes, lowered => GpuParticleRecord.Of(attributes, GpuParticleLayout.UploadedBit | GpuParticleLayout.Of(
+            lowered.Graph.Nodes.Where(node => node.Op == GpuOp.ReadAttribute).Select(node => node.Attribute!))));
+    }
+
+    private static CompiledRegisterKernel Compile(KernelGraph kernel, IReadOnlyList<AttributeDeclaration> attributes,
+        Func<GpuIrKernel, GpuParticleRecord> record, bool topology = false, bool ribbon = false)
     {
         ArgumentNullException.ThrowIfNull(kernel);
-        ArgumentNullException.ThrowIfNull(attributes);
         var errors = new List<GpuDiagnostic>();
         void Add(string message, string? node = null) => errors.Add(new("RenderGraph", message, kernel.Id, node));
         foreach (var node in kernel.Nodes.Where(node => node.Op == GpuOp.Scalability ||
@@ -169,6 +189,7 @@ public static class GpuRenderKernel
         if (errors.Count == 0 && GpuCompiler.Topological(kernel.Nodes.ToDictionary(n => n.Id, StringComparer.Ordinal)).Count != kernel.Nodes.Count)
             Add("The GPU Render Graph contains a cycle.");
         if (errors.Count != 0) throw new GpuValidationException(errors);
-        return new CompiledRegisterKernel(GpuIr.Lower(kernel), [], attributes);
+        var lowered = GpuIr.Lower(kernel);
+        return new CompiledRegisterKernel(lowered, [], record(lowered));
     }
 }

@@ -169,7 +169,7 @@ namespace LiberaFx.Unity
         /// Asks for the Render Graph of a renderer in the next Run, first: its sort, instances and parameters read the rows. The caller fills the
         /// rest of the record. kept.Rows has the result afterwards.
         /// </summary>
-        internal static ref NativeGpuWorkGraph AddGraph(LiberaGpuKeptBuffers kept, ComputeBuffer particles, ComputeBuffer program, ComputeBuffer customData)
+        internal static ref NativeGpuWorkGraph AddGraph(LiberaGpuKeptBuffers kept, ComputeBuffer particles, ComputeBuffer program)
         {
             if (graphCount == graphs.Length) Array.Resize(ref graphs, graphCount * 2);
             var owner = Owner(kept);
@@ -177,7 +177,7 @@ namespace LiberaFx.Unity
             ref var graph = ref graphs[graphCount];
             graph = new NativeGpuWorkGraph
             {
-                structSize = (uint)sizeof(NativeGpuWorkGraph), owner = owner, particles = Give(particles), program = Give(program), customData = Give(customData),
+                structSize = (uint)sizeof(NativeGpuWorkGraph), owner = owner, particles = Give(particles), program = Give(program),
                 segments = NativeGpuWork.Unbound, segmentOf = NativeGpuWork.Unbound
             };
             kept.graph = (uint)graphCount++;
@@ -469,15 +469,14 @@ namespace LiberaFx.Unity
             };
         }
 
-        /// <summary>Asks for the grid of a Particle Field; custom null: there is none. The caller fills the rest of the record. kept.Words has the result
+        /// <summary>Asks for the grid of a Particle Field. The caller fills the rest of the record. kept.Words has the result
         /// afterwards.</summary>
-        internal static ref NativeGpuWorkFieldGather AddGather(LiberaGpuKeptBuffers kept, ComputeBuffer particles, ComputeBuffer custom)
+        internal static ref NativeGpuWorkFieldGather AddGather(LiberaGpuKeptBuffers kept, ComputeBuffer particles)
         {
             ref var item = ref Next(ref gathers, ref gatherCount);
             item = new NativeGpuWorkFieldGather
             {
-                structSize = (uint)sizeof(NativeGpuWorkFieldGather), owner = Owner(kept), particles = Give(particles),
-                customData = custom != null ? Give(custom) : NativeGpuWork.Unbound
+                structSize = (uint)sizeof(NativeGpuWorkFieldGather), owner = Owner(kept), particles = Give(particles)
             };
             return ref item;
         }
@@ -499,7 +498,7 @@ namespace LiberaFx.Unity
             item = settings;
             item.structSize = (uint)sizeof(NativeGpuWorkTopology);
             item.owner = Owner(kept);
-            item.drawnPoints = item.drawnSegments = item.drawnCounters = item.starts = item.ranks = item.outputs = item.customProgram = item.customData = NativeGpuWork.Unbound;
+            item.drawnPoints = item.drawnSegments = item.drawnCounters = item.starts = item.ranks = item.outputs = item.customProgram = NativeGpuWork.Unbound;
             var inputs = (int)item.customInputCount;
             while (topologyInputCount + inputs > topologyInputs.Length) Array.Resize(ref topologyInputs, topologyInputs.Length * 2);
             if (inputs != 0) Array.Copy(customInputs, 0, topologyInputs, topologyInputCount, inputs);

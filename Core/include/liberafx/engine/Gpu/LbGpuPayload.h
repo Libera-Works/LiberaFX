@@ -22,6 +22,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -75,7 +76,7 @@ struct Resource final {
     std::uint32_t stages = 0; // bit 0 Spawn, bit 1 Update: the kernels whose instructions read this slot
 };
 
-// One entry of metadata.constraints (#108, #193, #469): a Constraint of the system, in the order they run. Offsets lie inside the custom float stride
+// One entry of metadata.constraints (#108, #193, #469): a Constraint of the system, in the order they run. Offsets are words of the particle
 // (restScaleOffset and tensionOffset are kLbNoConstraintOffset when the program has no RestScale or Tension). Its links
 // come from the program's link topology draws (TopologyDraw::links, constraint). linkOffset and restOffset are its own words, the others
 // belong to the particle and are the same for all.
@@ -106,6 +107,7 @@ struct RenderProgram final {
     std::vector<std::uint8_t> packet;
     std::uint32_t stride = 0, instructions = 0, registers = 0;
     std::uint32_t reads = 0; // bit s: the packet reads the fixed attribute of slot s (Editor/Assets/Gpu/Layout.json)
+    std::uint32_t particleLayout = 0; // the rows of the particle that its attribute slots belong to; 0 for a ribbon
     std::array<std::int32_t, 6> slots{-1, -1, -1, -1, -1, -1};
 };
 
@@ -314,8 +316,8 @@ struct NodePackUse final {
 struct Program final {
     Id nodeId{};
     std::string programId, contentHash;
-    std::uint32_t capacity = 0, customFloatStride = 0;
-    std::uint32_t particleLayout = 0; // which rows of 16 bytes a particle has (LbGpuLayout.generated.h)
+    std::uint32_t capacity = 0;
+    std::uint32_t particleLayout = 0; // which rows of 16 bytes a particle has, those of its named attributes too (LbGpuLayout.generated.h)
     std::optional<double> spawnRate; // the authored rate (metadata.hasSpawnRate)
     // A rate wired from the graph (metadata.dynamicSpawnRate with the scope's gpuSpawnRates binding).
     bool dynamicSpawnRate = false;
@@ -487,14 +489,15 @@ LIBERA_RUNTIME_CORE_API auto resolvePacketOperators(const PacketNames& names, st
 struct PacketUse final {
     std::array<bool, kLbMaxResources> sceneDepth{};
     std::uint32_t writes = 0;         // the fixed attributes it writes, a bit for each slot
+    std::map<std::uint32_t, std::uint32_t> named; // the named ones: the first word in the particle, and how many numbers
     std::uint32_t particleLayout = 0; // which rows its header says a particle has (LbGpuLayout.generated.h)
 };
 
-// Validates one simulation LGPK packet against its kernel id, stage (0 Spawn, 1 Update) and custom float stride:
+// Validates one simulation LGPK packet against its kernel id, stage (0 Spawn, 1 Update):
 // header, SSA layout, opcodes, operand types, attribute and uniform slots, immediates, the default age flag. use
 // receives the resource slots it reads, and what the caller needs to work out the layout of the particle. On failure message (when given) says which instruction is wrong.
 LIBERA_RUNTIME_CORE_API auto validateKernelPacket(const std::uint8_t* packet, std::size_t byteCount,
-    const std::string& kernelId, std::uint32_t stage, std::uint32_t customFloatStride, PacketUse& use,
+    const std::string& kernelId, std::uint32_t stage, PacketUse& use,
     std::string* message = nullptr) -> Result;
 
 // The 16-byte key an LGPK header carries for a kernel id: the GUID bytes of a 36- or 32-digit GUID, else the first

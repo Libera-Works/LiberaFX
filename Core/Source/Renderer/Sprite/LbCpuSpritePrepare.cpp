@@ -40,7 +40,6 @@ auto extraSlots(const CpuSpritePrepareDraw& draw) noexcept -> std::uint32_t
 auto usable(const CpuSpritePrepareDraw& draw) noexcept -> bool
 {
     return draw.host && draw.program && (draw.count == 0 || draw.particles) &&
-        (draw.count == 0 || draw.program->customStride == 0 || draw.custom) &&
         (extraSlots(draw) == 0 || (draw.materialSlots && draw.extras));
 }
 
@@ -58,7 +57,6 @@ void run(Piece& piece) noexcept
     upload.program = draw.program;
     upload.customSlots = draw.customSlots;
     upload.particles = draw.particles + offset * gpu::gpuParticleWords(draw.program->particleLayout);
-    if (const auto stride = std::size_t{draw.program->customStride}) upload.custom = draw.custom + offset * stride;
     upload.materialRandoms = draw.materials || draw.materialRandoms;
     if (draw.bounds) {
         upload.rows = draw.rows;

@@ -56,16 +56,16 @@ auto recordGraph(RenderingDevice& device, const GpuWorkPrograms& programs, const
     const auto batch = buffers.segments.is_valid();
     const auto module = batch ? gpu_work::Module::RenderGraphBatch : gpu_work::Module::RenderGraph;
     kept.lend(static_cast<std::uint32_t>(module), kLbRowsSlot, buffers.outputBytes, buffers.outputs);
-    auto names = gpu_work::RenderGraphBuffers{0, 1, 2};
+    auto names = gpu_work::RenderGraphBuffers{0, 1};
     if (batch)
     {
-        names.segments = 3;
-        names.segmentOf = 4;
+        names.segments = 2;
+        names.segmentOf = 3;
     }
     if (gpu_work::addRenderGraph(builder, input, names) == gpu_work::kLbUnbound) return false;
-    const RID given[]{buffers.particles, buffers.program, buffers.custom, buffers.segments, buffers.segmentOf};
+    const RID given[]{buffers.particles, buffers.program, buffers.segments, buffers.segmentOf};
     auto unused = RID{};
-    return recordGpuWork(device, programs, builder.view(), given, 5, kept, gpu_work::kLbUnbound, unused);
+    return recordGpuWork(device, programs, builder.view(), given, 4, kept, gpu_work::kLbUnbound, unused);
 }
 
 } // namespace liberafx::godot_adapter::gpu_detail

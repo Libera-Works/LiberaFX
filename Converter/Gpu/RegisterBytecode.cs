@@ -49,9 +49,10 @@ public sealed class CompiledRegisterKernel
     public KernelStage Stage { get; }
     public bool AdvanceDefaultAge { get; }
     public bool HoldsAge { get; }
-    public uint CustomFloatStride { get; }
-    /// <summary>#225: which rows a particle has (GpuParticleLayout); 0 in a packet that writes no particle, whose reader gets it from the engine.</summary>
-    public uint ParticleLayout { get; }
+    /// <summary>#225: the particle that the packet reads and writes.</summary>
+    public GpuParticleRecord Record { get; }
+    /// <summary>Which rows a particle has (GpuParticleLayout); 0 in one that reads only the points of a ribbon.</summary>
+    public uint ParticleLayout => Record.Layout;
     /// <summary>#213: the program's system Seed, header word 15 (the Spawn kernel makes particle Seeds from it).</summary>
     public uint SystemSeed { get; }
     /// <summary>#225: register words per particle in the packet (header word 4), at most GpuEncodedKernel.MaxRegisterWords.</summary>
@@ -69,15 +70,12 @@ public sealed class CompiledRegisterKernel
     public IReadOnlyList<GpuPacketPack> Packs { get; } = GpuOperatorNames.Packs;
     /// <summary>#270: the F-Curve tables CurveLut instructions name by Aux (their words go to the constant pool).</summary>
     public IReadOnlyList<GpuCurveTable> CurveTables { get; }
-    internal CompiledRegisterKernel(GpuIrKernel kernel, IReadOnlyList<ResourceDeclaration> resources, IReadOnlyList<AttributeDeclaration> attributes,
-        IReadOnlyList<string>? worldFields = null, IReadOnlyList<string>? pointSets = null, uint systemSeed = 1, IReadOnlyList<string>? eventNames = null,
-        uint particleLayout = 0)
+    internal CompiledRegisterKernel(GpuIrKernel kernel, IReadOnlyList<ResourceDeclaration> resources, GpuParticleRecord record,
+        IReadOnlyList<string>? worldFields = null, IReadOnlyList<string>? pointSets = null, uint systemSeed = 1, IReadOnlyList<string>? eventNames = null)
     {
         var (k, program, _) = kernel;
         SystemSeed = systemSeed;
-        ParticleLayout = particleLayout;
-        var (stride, named) = ParticleAbi.ComputeExtendedLayout(attributes);
-        CustomFloatStride = (uint)stride;
+        Record = record;
         KernelId = k.Id; Stage = k.Stage;
         AdvanceDefaultAge = k.Stage == KernelStage.Update && !k.Writes.Any(w => w.Attribute == "Age");
         HoldsAge = k.HoldsAge;
@@ -88,7 +86,7 @@ public sealed class CompiledRegisterKernel
             Packs = [.. Packs, .. ProjectOperators.GroupBy(name => name[..name.IndexOf('/')], name => name[(name.IndexOf('/') + 1)..]).Select(pack => ProjectNodePacks.PacketPack(pack.Key, pack))];
         }
         var encoding = new GpuEncoding(resources, worldFields ?? [], pointSets ?? [], eventNames ?? []);
-        GpuIr.Bind(kernel, encoding, named);
+        GpuIr.Bind(kernel, encoding, record.Named);
         // Lowered nodes (Collide Shape, F-Curve, Goal) repeat constants and parts of a calculation.
         IrPasses.ShareEqual(program);
         Instructions = program.Instructions;
@@ -104,7 +102,7 @@ public sealed class CompiledRegisterKernel
     /// <summary>
     /// LE packet header (#225, docs/design/vm-typed-values.md): magic 'LGPK'@0, version1@4, instruction bytes 32@8,
     /// instruction count@12, register words@16, stage@20, instruction table hash@24 (#294, GpuOperatorNames.PacketHash), constant words@28,
-    /// canonical big-endian GUID@32, default-age flag@48, layout word of the particle in the lower half of 52 with the words of its named attributes in the upper one, records-events flag@56 (#175: 1 when
+    /// canonical big-endian GUID@32, default-age flag@48, layout word of the particle@52, records-events flag@56 (#175: 1 when
     /// an Event Points set reads the system), system Seed@60 (#213). The encoded instructions follow at 64, then the
     /// constant pool padded to 16 bytes; int/bool constants never pass through float conversion.
     /// Host lifecycle initialization/age/death rules must match the exported compute entry points.
@@ -123,7 +121,7 @@ public sealed class CompiledRegisterKernel
         UInt(20, (uint)Stage); UInt(24, ProjectOperators.Count == 0 ? GpuOperatorNames.BuiltInPacketHash : GpuOperatorNames.PacketHash(Packs)); UInt(28, (uint)encoded.Constants.Count);
         KernelKey.TryWriteBytes(s.Slice(32, 16), bigEndian: true, out _);
         UInt(48, HoldsAge ? 2u : AdvanceDefaultAge ? 1u : 0u);
-        UInt(52, ParticleLayout | CustomFloatStride << 16);
+        UInt(52, ParticleLayout);
         UInt(56, recordsEvents ? 1u : 0u);
         UInt(60, SystemSeed);
         for (int i = 0; i < encoded.Instructions.Count; i++)

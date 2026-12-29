@@ -5,7 +5,6 @@
 
 BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuRenderBatchParameters, )
     SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaGpuRenderBatchParticles)
-    SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaGpuRenderBatchCustomData)
     SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaGpuRenderBatchInstructions)
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuRenderBatchRegisters)
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float>, LiberaGpuRenderBatchOutputs)
@@ -17,7 +16,7 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuRenderBatchParameters, )
     SHADER_PARAMETER(FVector4f, LiberaGpuRenderBatchViewProjection)
     SHADER_PARAMETER(uint32, LiberaGpuRenderBatchPositionSlot)
     SHADER_PARAMETER(uint32, LiberaGpuRenderBatchParticleLayout)
-    SHADER_PARAMETER(uint32, L38d83906LayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
+    SHADER_PARAMETER(uint32, La6cd05a6LayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
 END_SHADER_PARAMETER_STRUCT()
 
 LIBERA_GPU_STAGE_PASS(FLiberaGpuRenderBatchStage, FLiberaGpuRenderBatchParameters)
@@ -35,7 +34,6 @@ const FLiberaGpuModule& LiberaGpuRenderBatchModule()
         made.Stride = sizeof(FParameters);
         made.Bindings = {
             {STRUCT_OFFSET(FParameters, LiberaGpuRenderBatchParticles), false, TEXT("LiberaGpu.RenderBatch.Particles")},
-            {STRUCT_OFFSET(FParameters, LiberaGpuRenderBatchCustomData), false, TEXT("LiberaGpu.RenderBatch.CustomData")},
             {STRUCT_OFFSET(FParameters, LiberaGpuRenderBatchInstructions), false, TEXT("LiberaGpu.RenderBatch.Instructions")},
             {STRUCT_OFFSET(FParameters, LiberaGpuRenderBatchRegisters), true, TEXT("LiberaGpu.RenderBatch.Registers")},
             {STRUCT_OFFSET(FParameters, LiberaGpuRenderBatchOutputs), true, TEXT("LiberaGpu.RenderBatch.Outputs")},

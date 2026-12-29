@@ -250,7 +250,7 @@ auto PackageGpuRenderer::create(const host::EffectPlan& plan, const Textures& te
                 result = setupEmitter(*impl->device, impl->publishShader, impl->publishPipeline, emitter, error);
                 if (result == Result::Ok) {
                     result = setupTopologies(*impl->device, impl->topologyPipelines, emitter.particles, emitter.drawParticles(),
-                        emitter.particleLayout, emitter.customStorage, emitter.customFloatStride, emitter.capacity,
+                        emitter.particleLayout, emitter.capacity,
                         emitter.topologyDraws, emitter.topologies, error);
                 }
                 if (result == Result::Ok && emitter.metaball) {
@@ -258,7 +258,7 @@ auto PackageGpuRenderer::create(const host::EffectPlan& plan, const Textures& te
                         emitter.metaballMaxGridResolution, emitter.metaballSurface, error);
                 }
                 if (result == Result::Ok && !emitter.constraints.empty()) {
-                    result = setupConstraints(*impl->device, impl->constraintPrograms, emitter.particles, emitter.customStorage,
+                    result = setupConstraints(*impl->device, impl->constraintPrograms, emitter.particles,
                         emitter.events, emitter.eventCopies, emitter.capacity, emitter.constraints, emitter.constraintSolver, error);
                 }
                 if (result == Result::Ok) {
@@ -266,7 +266,7 @@ auto PackageGpuRenderer::create(const host::EffectPlan& plan, const Textures& te
                         emitter.fieldSource, emitter.fieldReadback, error);
                 }
                 if (result == Result::Ok) {
-                    result = setupParticleFields(*impl->device, impl->fieldGatherPrograms, emitter.particles, emitter.customStorage,
+                    result = setupParticleFields(*impl->device, impl->fieldGatherPrograms, emitter.particles,
                         emitter.particleFields, emitter.particleGathers, error);
                 }
                 if (result == Result::Ok) result = setupPointSetPublishes(*impl->device, impl->pointSetPipelines, emitter, error);

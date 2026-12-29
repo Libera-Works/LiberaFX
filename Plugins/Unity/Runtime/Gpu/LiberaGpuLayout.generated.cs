@@ -21,8 +21,9 @@ namespace LiberaFx.Unity
         {
             var rows = new Vector4[particles.Length * Rows(layout)];
             buffer.GetData(rows, 0, first * Rows(layout), rows.Length);
-            for (int index = 0, at = 0; index < particles.Length; ++index)
+            for (var index = 0; index < particles.Length; ++index)
             {
+                var at = index * Rows(layout);
                 var particle = new LiberaGpuParticle();
                 particle.row0 = rows[at++];
                 particle.row1 = rows[at++];
@@ -31,12 +32,13 @@ namespace LiberaFx.Unity
                 particles[index] = particle;
             }
         }
-        /// <summary>The other way round: all particles of the buffer.</summary>
+        /// <summary>The other way round: all particles of the buffer, their named attributes 0.</summary>
         internal static void Write(ComputeBuffer buffer, LiberaGpuParticle[] particles, uint layout)
         {
             var rows = new Vector4[particles.Length * Rows(layout)];
-            for (int index = 0, at = 0; index < particles.Length; ++index)
+            for (var index = 0; index < particles.Length; ++index)
             {
+                var at = index * Rows(layout);
                 rows[at++] = particles[index].row0;
                 rows[at++] = particles[index].row1;
                 if ((layout & 64u) != 0) rows[at++] = particles[index].row2;

@@ -5,7 +5,7 @@ namespace LiberaFx.Unity
     {
         internal static readonly LiberaGpuModule Topology = new LiberaGpuModule("LiberaGpuTopology", 128,
             new[] { "Trail", "Neighbors", "Seed", "Relax", "Build", "Args" },
-            new[] { "_Particles", "_History", "_Meta", "_Points", "_Segments", "_Counters", "_PointRows", "_Drawn", "_CustomData", "_PointValues" },
+            new[] { "_Particles", "_History", "_Meta", "_Points", "_Segments", "_Counters", "_PointRows", "_Drawn", "_PointValues" },
             new[]
             {
                 new LiberaGpuModule.Constant("_Capacity", false, 0, 4, false),

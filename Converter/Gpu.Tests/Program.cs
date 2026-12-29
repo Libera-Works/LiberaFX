@@ -95,7 +95,7 @@ internal static partial class Program
                 Check(Packets(c) == Packets(other), "Deterministic register packets");
                 Check(c.Kernels.All(k => k.ThreadsX == 64 && k.DispatchGroupsX == 64), "Dispatch metadata");
                 Check(c.ParticleBufferBytes == 4096UL * (uint)c.ParticleStride && c.ParticleStride == GpuParticleLayout.Bytes(c.ParticleLayout) && c.GetExportMetadata().ParticleStride == c.ParticleStride &&
-                    c.RegisterKernels.All(k => BitConverter.ToUInt32(k.SerializeLittleEndian(), 52) == (c.ParticleLayout | (uint)c.CustomFloatStride << 16)) && !c.RuntimeExecuted, "Export-only metadata");
+                    c.RegisterKernels.All(k => BitConverter.ToUInt32(k.SerializeLittleEndian(), 52) == c.ParticleLayout) && !c.RuntimeExecuted, "Export-only metadata");
                 var metadata = JsonNode.Parse(c.ExportMetadataJson())!;
                 Check(metadata["purpose"]!.GetValue<string>() == "SourceExport", "Metadata enum strings");
                 Check(metadata["flow"]![0]!["kernelId"]!.GetValue<string>() == "spawn", "Flow kernel references");

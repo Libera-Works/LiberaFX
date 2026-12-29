@@ -6,8 +6,8 @@ struct PixelProgramContext
     uint extraCount, extraWidth;
 };
 #if LIBERA_GPU_PARTICLE_CUSTOM
-StructuredBuffer<uint> PixelCustomData;
-uint PixelCustomStride;
+StructuredBuffer<uint4> PixelParticles; // rows of 16 bytes
+uint PixelParticleRows; // of one particle
 #endif
 // #284: what this view's light is multiplied by. A shader that is no engine material defines it as 1 before.
 #ifndef LIBERA_EXPOSURE

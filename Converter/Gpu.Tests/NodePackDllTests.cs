@@ -92,7 +92,7 @@ internal static partial class Program
             Check(GpuCompiler.Lower(twice).Kernels.Count == effect.Kernels.Count + 1 && Problem(twice).StartsWith("DuplicateId"), "Two kernels with one id: " + Problem(twice));
             // A GPU Render Graph has the same step (#328).
             var drawn = GpuRenderKernel.Compile(new KernelGraph { Id = "render", Stage = KernelStage.Render, Writes = [new("w", "output:0", "ripple")],
-                Nodes = [C("x", GpuType.Float, 0.25), N("ripple", Own(pack, "Ripple"), "x", "")] }, ParticleAbi.Attributes);
+                Nodes = [C("x", GpuType.Float, 0.25), N("ripple", Own(pack, "Ripple"), "x", "")] }, GpuParticleRecord.Fixed);
             Check(drawn.Instructions.Count > 6, "The nodes of the DLL are in a Render Graph");
             // Two operators in one call share the attribute; one uses a formula of the pack; one gives another replaced node as it is.
             var chain = WithWrite(One(C("x", GpuType.Float, 0.25), N("a", Own(pack, "Ripple"), "x", ""), N("b", Own(pack, "RippleSoft"), "a", ""), N("c", Own(pack, "Last"), "b"), N("d", Own(pack, "Last"), "c")), "Rotation", "d");

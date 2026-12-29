@@ -101,7 +101,6 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkGraph {
     uint32_t structSize;
     uint32_t owner;                    /* the engine's number for this renderer and camera, once in a list */
     uint32_t particles, program;       /* external buffers: the particles, and the program (the words of the renderer's packet) */
-    uint32_t customData;               /* external: the custom attributes, or UNBOUND */
     uint32_t segments, segmentOf;      /* external, both or UNBOUND: a batch of several effects' draws (#265). Then view, draw and the values
                                           of one effect are in the segments */
     uint32_t count;                    /* particles */
@@ -257,7 +256,7 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkEventsClear {
 
 /* The external buffers and textures of a step. */
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkStepBuffers {
-    uint32_t particles, customData;
+    uint32_t particles;
     uint32_t registers;                /* as many words as the program has registers, for each particle; UNBOUND in a batch: made */
     uint32_t worldFields;              /* zeros without any */
     uint32_t spawnProgram, updateProgram; /* the words of the two packets */
@@ -292,6 +291,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkStep {
     uint32_t owner;
     uint32_t part;                     /* LIBERA_GPU_WORK_STEP_... */
     LiberaGpuWorkStepBuffers buffers;
+    uint32_t reserved;
     LiberaGpuWorkStepValues values;
 } LiberaGpuWorkStep;
 
@@ -336,9 +336,8 @@ typedef struct LiberaGpuWorkTopology {
     uint32_t customProgram;            /* external: the words of the rule graph's packet */
     uint32_t customRegisters, customStride, customLinkTo, customWidth, customColor, customWrap;
     uint32_t customInputCount;         /* at most 32 */
-    /* #225 LIBERA_GPU_VALUES_TOPOLOGY_POINT_VALUES, for valueRows above 1. customData: external, the named attributes of the particles,
-       customDataStride words each; else UNBOUND. */
-    uint32_t customData, customDataStride, pointValueCount;
+    /* #225 LIBERA_GPU_VALUES_TOPOLOGY_POINT_VALUES, for valueRows above 1. */
+    uint32_t pointValueCount;
     float time, maxAge, minDistance, maxSegment, maxLength, tailWidth, tailAlpha, width;
     float radius, maxDistance, blendWeight, filterLength;
     float uv[4], tint[4], center[3];
@@ -404,12 +403,12 @@ typedef struct LiberaGpuWorkConstraint {
     uint32_t constraint;               /* its place among those of the system */
     /* External. positions: five float4 a particle, for the step only. links: 4 + 9 * capacity words, kept, zeros at first. noPoints (one
        float4) and noWords (two words) are zeros. shapes: two float4 for each Constraint Shape, or UNBOUND. */
-    uint32_t particles, customData, positions, links, noPoints, noWords, events, shapes;
-    uint32_t capacity, customStride;   /* words of custom data a particle */
+    uint32_t particles, positions, links, noPoints, noWords, events, shapes;
+    uint32_t capacity;
     uint32_t spawnTotal, spawnCount;   /* the particles born since the start, with this step's, and how many those are */
     uint32_t breakEvents;              /* the first copy in events for the links that break; 0: nobody reads them */
     float deltaTime;
-    /* Of LiberaGpuConstraints. */
+    /* Of LiberaGpuConstraints: the offsets are words of the particle. */
     uint32_t iterations, substeps;
     uint32_t idOffset, prevOffset, restOffset, invMassOffset, linkOffset, restScaleOffset, tensionOffset;
     uint32_t shapeCount;
@@ -434,10 +433,10 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkFieldReduce {
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkFieldGather {
     uint32_t structSize;
     uint32_t owner;
-    uint32_t particles, customData;    /* external; customData UNBOUND: none, and channel is not 2 */
+    uint32_t particles;                /* external */
     uint32_t count;                    /* particles */
     uint32_t particleLayout;           /* as in LiberaGpuWorkSort */
-    uint32_t channel, customStride, customOffset, customWidth; /* 0 density, 1 velocity, 2 the custom attribute in the next three */
+    uint32_t channel, customOffset, customWidth; /* 0 density, 1 velocity, 2 the named attribute at this word of the particle, 1 to 3 numbers */
     uint32_t dims[3];
     float cell;                        /* metres */
     float gridRows[12];                /* 3 x 4 row-major: simulation to grid */

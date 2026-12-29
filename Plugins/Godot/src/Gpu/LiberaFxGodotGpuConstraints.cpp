@@ -21,7 +21,7 @@ namespace {
 struct Pass {
     gpu_work::ConstraintSettings settings;
     gpu_work::ConstraintStep step;
-    gpu_work::ConstraintBuffers buffers{0, 1, 2, 3, 4, 5, 6, 7};
+    gpu_work::ConstraintBuffers buffers{0, 1, 2, 3, 4, 5, 6};
 
     Pass(const std::vector<GpuConstraintConfig>& constraints, std::size_t index, const GpuConstraintResources& resources, const GpuConstraintStep& from)
     {
@@ -44,7 +44,6 @@ struct Pass {
         settings.collideFriction = c.collideFriction;
         step.capacity = from.capacity;
         step.particleLayout = from.particleLayout;
-        step.customStride = from.customStride;
         step.spawnTotal = from.spawnTotal;
         step.spawnCount = from.spawnCount;
         step.constraint = static_cast<std::uint32_t>(index);
@@ -67,7 +66,7 @@ auto record(RenderingDevice& device, std::int64_t list, const GpuWorkPrograms& p
 {
     if (builder.dispatches.empty()) return true;
     static thread_local auto given = std::vector<RID>{};
-    given.assign({resources.particles, resources.customData, resources.positions, resources.links, resources.emptyPoints, resources.emptyWords,
+    given.assign({resources.particles, resources.positions, resources.links, resources.emptyPoints, resources.emptyWords,
         resources.events, resources.shapes[index]});
     given.insert(given.end(), topologies.begin(), topologies.end());
     auto unused = RID{};
@@ -78,14 +77,13 @@ auto record(RenderingDevice& device, std::int64_t list, const GpuWorkPrograms& p
 } // namespace
 
 auto setupConstraints(RenderingDevice& device, const GpuWorkPrograms& programs, const RID& particles,
-    const RID& customData, const RID& events, std::uint32_t eventCopies, std::uint32_t capacity,
+    const RID& events, std::uint32_t eventCopies, std::uint32_t capacity,
     const std::vector<GpuConstraintConfig>& constraints,
     GpuConstraintResources& out, String& error) -> Result
 {
-    if (!programs.ready() || !particles.is_valid() || !customData.is_valid() || !events.is_valid())
+    if (!programs.ready() || !particles.is_valid() || !events.is_valid())
         return fail(error, "GPU constraint pipelines or particle storage are not ready", Result::NotReady);
     out.particles = particles;
-    out.customData = customData;
     out.events = events;
     out.breakEvents = eventCopies == gpu_point_set::kLbLinkEventCopies ? capacity * gpu_point_set::kLbEventCopies : 0u;
     const auto bytes = std::uint64_t{std::max(capacity, 1u)} * 5u * 16u;
@@ -142,7 +140,7 @@ auto recordConstraintLinks(RenderingDevice& device, std::int64_t& list, const Gp
     GpuConstraintResources& resources, const GpuConstraintStep& step, float time, const std::vector<GpuTopologyDraw>& draws,
     std::vector<GpuTopologyResources>& topologies) -> bool
 {
-    if (step.capacity == 0 || step.customStride == 0) return true;
+    if (step.capacity == 0) return true;
     if (draws.size() != topologies.size()) return false;
     const auto group = static_cast<int>(index);
     const auto feeds = [&](const GpuTopologyDraw& draw) { return draw.links != 0 && draw.constraint == index; };
@@ -163,7 +161,7 @@ auto recordConstraintLinks(RenderingDevice& device, std::int64_t& list, const Gp
     {
         if (!feeds(draws[draw])) continue;
         const auto& topology = topologies[draw];
-        const auto first = static_cast<std::uint32_t>(8 + buffers.size());
+        const auto first = static_cast<std::uint32_t>(7 + buffers.size());
         gathers.push_back({first, first + 1, first + 2, topology.pointCapacity, topology.pointCapacity, draws[draw].links == 2 ? 1u : 0u});
         buffers.insert(buffers.end(), {topology.points, topology.segments, topology.counters});
     }
@@ -184,7 +182,7 @@ void releaseConstraints(RenderingDevice& device, GpuConstraintResources& resourc
     for (auto& buffer : resources.shapes)
         if (buffer.is_valid()) device.free_rid(buffer);
     resources.shapes.clear();
-    resources.particles = resources.customData = resources.events = RID{}; // the emitter frees them
+    resources.particles = resources.events = RID{}; // the emitter frees them
 }
 
 } // namespace liberafx::godot_adapter::gpu_detail

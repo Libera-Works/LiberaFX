@@ -79,7 +79,7 @@ void PackageGpuRenderer::Impl::releaseResources(EmitterResources& emitter)
             device->free_rid(emitter.particles);
             emitter.particles = RID{};
         }
-        for (auto* blend : {&emitter.previousParticles, &emitter.drawnParticles, &emitter.drawnCustom}) // #250, #278
+        for (auto* blend : {&emitter.previousParticles, &emitter.drawnParticles}) // #250
         {
             if (blend->is_valid()) device->free_rid(*blend);
             *blend = RID{};
@@ -108,11 +108,6 @@ void PackageGpuRenderer::Impl::releaseResources(EmitterResources& emitter)
             emitter.worldFields = RID{};
         }
         emitter.worldFieldCapacity = 0;
-        if (emitter.customStorage.is_valid())
-        {
-            device->free_rid(emitter.customStorage);
-            emitter.customStorage = RID{};
-        }
         if (emitter.output.is_valid())
         {
             device->free_rid(emitter.output);

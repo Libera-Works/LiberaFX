@@ -244,16 +244,16 @@ int main()
     builder.reset();
     const auto rowsOut = work::addRenderGraph(builder, graph, {0, 1});
     list = builder.view();
-    LIBERAFX_CHECK(list.dispatchCount == 1 && list.bindingCount == 5 && list.bindings[4] == rowsOut && list.dispatches[0].groups[0] == 2);
-    LIBERAFX_CHECK(list.resources[rowsOut].count == 1400 && list.resources[rowsOut].clear == 0 && list.resources[list.bindings[3]].count == 600);
-    LIBERAFX_CHECK(list.resources[list.bindings[1]].dataSize == 4 && list.resources[list.bindings[2]].external == 1);
+    LIBERAFX_CHECK(list.dispatchCount == 1 && list.bindingCount == 4 && list.bindings[3] == rowsOut && list.dispatches[0].groups[0] == 2);
+    LIBERAFX_CHECK(list.resources[rowsOut].count == 1400 && list.resources[rowsOut].clear == 0 && list.resources[list.bindings[2]].count == 600);
+    LIBERAFX_CHECK(list.resources[list.bindings[1]].external == 1);
     LIBERAFX_CHECK(list.dispatches[0].constantsSize == 192 && wordAt(0) == 100 && wordAt(1) == 14 && floatAt(2) == 1.5f && floatAt(3) == 1);
     LIBERAFX_CHECK(floatAt(19) == 8 && floatAt(35) == 9 && wordAt(36) == 3 && wordAt(37) == 512 && floatAt(39) == 0.25f);
     LIBERAFX_CHECK(floatAt(43) == 0.1f && wordAt(44) == 77);
     builder.reset();
-    work::addRenderGraph(builder, graph, {0, 1, 2, 3, 4});
+    work::addRenderGraph(builder, graph, {0, 1, 3, 4});
     list = builder.view();
-    LIBERAFX_CHECK(list.bindingCount == 7 && list.resources[list.bindings[1]].external == 2 && list.resources[list.bindings[6]].external == 4);
+    LIBERAFX_CHECK(list.bindingCount == 6 && list.resources[list.bindings[4]].external == 3 && list.resources[list.bindings[5]].external == 4);
     LIBERAFX_CHECK(list.dispatches[0].constantsSize == 48 && floatAt(7) == 0.1f && wordAt(8) == 2 && wordAt(9) == 77);
     builder.reset();
     packet[16] = 0;
@@ -329,13 +329,12 @@ int main()
     settings.shapeCount = 1;
     auto step = work::ConstraintStep{};
     step.capacity = 100;
-    step.customStride = 40;
     step.spawnTotal = 57;
     step.spawnCount = 7;
     step.constraint = 1;
     step.breakEvents = 200;
     step.deltaTime = 0.5f;
-    auto kept = work::ConstraintBuffers{0, 1, 2, 3, 4, 5, 6, 7};
+    auto kept = work::ConstraintBuffers{0, 2, 3, 4, 5, 6, 7};
     const auto number = [&](const work::Dispatch& dispatch, std::uint32_t index) {
         auto value = 0.0f;
         std::memcpy(&value, list.data + dispatch.constants + index * 4, 4);
@@ -350,11 +349,11 @@ int main()
     {
         const auto& dispatch = list.dispatches[at];
         LIBERAFX_CHECK(dispatch.kernel == (at < 6 ? 1u : 2u) && dispatch.step == at && dispatch.groups[0] == 2 && dispatch.constantsSize == 128);
-        LIBERAFX_CHECK(word(list, dispatch, 10) == at && external(dispatch, 4) == (at < 6 ? 7u : 4u) && external(dispatch, 7) == 6);
-        LIBERAFX_CHECK(word(list, dispatch, 0) == 100 && word(list, dispatch, 1) == 57 && word(list, dispatch, 2) == 40 && word(list, dispatch, 3) == 21);
-        LIBERAFX_CHECK(word(list, dispatch, 8) == work::kLbUnbound && word(list, dispatch, 11) == 3 && word(list, dispatch, 12) == 2);
-        LIBERAFX_CHECK(number(dispatch, 16) == 0.5f && number(dispatch, 17) == 0.25f && number(dispatch, 18) == 0.25f && number(dispatch, 22) == 1.5f);
-        LIBERAFX_CHECK(word(list, dispatch, 23) == 1 && word(list, dispatch, 26) == 200 && word(list, dispatch, 27) == 51 && word(list, dispatch, 28) == 1);
+        LIBERAFX_CHECK(word(list, dispatch, 9) == at && external(dispatch, 3) == (at < 6 ? 7u : 4u) && external(dispatch, 6) == 6);
+        LIBERAFX_CHECK(word(list, dispatch, 0) == 100 && word(list, dispatch, 1) == 57 && word(list, dispatch, 2) == 21);
+        LIBERAFX_CHECK(word(list, dispatch, 7) == work::kLbUnbound && word(list, dispatch, 10) == 3 && word(list, dispatch, 11) == 2);
+        LIBERAFX_CHECK(number(dispatch, 15) == 0.5f && number(dispatch, 16) == 0.25f && number(dispatch, 17) == 0.25f && number(dispatch, 21) == 1.5f);
+        LIBERAFX_CHECK(word(list, dispatch, 22) == 1 && word(list, dispatch, 25) == 200 && word(list, dispatch, 26) == 51 && word(list, dispatch, 27) == 1);
     }
     // Its links: Reset, one Gather for each topology with that topology's buffers, Link. No time passes in them.
     const work::ConstraintGather gathers[] = {{8, 9, 10, 640, 700, 0}, {11, 12, 13, 1, 2, 1}};
@@ -363,14 +362,14 @@ int main()
     list = builder.view();
     LIBERAFX_CHECK(list.dispatchCount == 4 && list.dispatches[0].kernel == 3 && list.dispatches[1].kernel == 4 && list.dispatches[2].kernel == 4 &&
         list.dispatches[3].kernel == 5);
-    LIBERAFX_CHECK(external(list.dispatches[1], 4) == 8 && external(list.dispatches[2], 6) == 13 && external(list.dispatches[3], 4) == 4);
+    LIBERAFX_CHECK(external(list.dispatches[1], 3) == 8 && external(list.dispatches[2], 5) == 13 && external(list.dispatches[3], 3) == 4);
     LIBERAFX_CHECK(list.dispatches[1].groups[0] == 10 && list.dispatches[2].groups[0] == 1 && list.dispatches[3].groups[0] == 2);
-    LIBERAFX_CHECK(word(list, list.dispatches[1], 14) == 640 && word(list, list.dispatches[1], 15) == 700 && word(list, list.dispatches[2], 13) == 1);
-    LIBERAFX_CHECK(word(list, list.dispatches[3], 13) == 0 && word(list, list.dispatches[3], 14) == 0 && number(list.dispatches[3], 16) == 0);
+    LIBERAFX_CHECK(word(list, list.dispatches[1], 13) == 640 && word(list, list.dispatches[1], 14) == 700 && word(list, list.dispatches[2], 12) == 1);
+    LIBERAFX_CHECK(word(list, list.dispatches[3], 12) == 0 && word(list, list.dispatches[3], 13) == 0 && number(list.dispatches[3], 15) == 0);
     builder.reset();
     work::addConstraintBegin(builder, settings, step, kept);
     LIBERAFX_CHECK(builder.view().dispatchCount == 1 && builder.view().dispatches[0].kernel == 0);
-    step.customStride = 0;
+    step.capacity = 0;
     builder.reset();
     work::addConstraintBegin(builder, settings, step, kept);
     work::addConstraintLinks(builder, settings, step, kept, gathers, 2);
@@ -388,8 +387,8 @@ int main()
     gather.particles = 65;
     gather.words = 129;
     gather.channel = 2;
-    gather.customStride = 9;
-    gather.customOffset = 4;
+    gather.particleLayout = 70;
+    gather.customOffset = 13;
     gather.customWidth = 3;
     gather.dims[0] = 2;
     gather.dims[1] = 3;
@@ -397,25 +396,17 @@ int main()
     gather.cell = 0.25f;
     gather.gridRows[2][3] = 7;
     builder.reset();
-    const auto grid = work::addFieldGather(builder, gather, 0, 1);
+    const auto grid = work::addFieldGather(builder, gather, 0);
     list = builder.view();
     LIBERAFX_CHECK(list.dispatchCount == 2 && list.resources[grid].count == 129 && list.resources[grid].stride == 4);
     for (auto at = 0u; at < 2; ++at)
     {
         const auto& dispatch = list.dispatches[at];
-        LIBERAFX_CHECK(dispatch.kernel == at && dispatch.step == at && dispatch.groups[0] == 3 - at && list.bindings[dispatch.bindings + 2] == grid);
+        LIBERAFX_CHECK(dispatch.kernel == at && dispatch.step == at && dispatch.groups[0] == 3 - at && list.bindings[dispatch.bindings + 1] == grid);
         LIBERAFX_CHECK(number(dispatch, 11) == 7 && word(list, dispatch, 12) == 2 && word(list, dispatch, 15) == 30 && word(list, dispatch, 16) == 65);
-        LIBERAFX_CHECK(word(list, dispatch, 17) == 2 && word(list, dispatch, 20) == 9 && word(list, dispatch, 21) == 4 && word(list, dispatch, 22) == 3);
+        LIBERAFX_CHECK(word(list, dispatch, 17) == 2 && word(list, dispatch, 20) == 13 && word(list, dispatch, 21) == 3 && word(list, dispatch, 23) == 70);
         LIBERAFX_CHECK(number(dispatch, 24) == 0.25f);
     }
-    // Without custom attributes: a buffer that an executor can make.
-    gather.channel = 0;
-    builder.reset();
-    work::addFieldGather(builder, gather, 0, work::kLbUnbound);
-    list = builder.view();
-    const auto& none = list.resources[list.bindings[list.dispatches[1].bindings + 1]];
-    LIBERAFX_CHECK(none.external == work::kLbUnbound && none.stride == 4 && none.count == 1 && none.dataSize == 4);
-
     {
         // Strips. Shortest Path with 3 passes: Neighbors, Seed, 3 x Relax with the pass in the rule, Build, Args.
         auto strip = work::TopologyInput{};
@@ -447,9 +438,9 @@ int main()
         list = builder.view();
         LIBERAFX_CHECK(kernels(topology) == "1233345" && list.dispatchCount == 7);
         {
-            // #225: no lanes: one word of zero is both of their buffers.
+            // #225: no lanes: their list is one word of zero.
             const auto* bound = list.bindings + list.dispatches[0].bindings;
-            LIBERAFX_CHECK(bound[8] == bound[9] && list.resources[bound[8]].external == work::kLbUnbound && list.resources[bound[8]].count == 1);
+            LIBERAFX_CHECK(list.resources[bound[8]].external == work::kLbUnbound && list.resources[bound[8]].count == 1);
         }
         LIBERAFX_CHECK(word(list, list.dispatches[0], 1) == (4u | 1u << 8 | 1u << 14 | 1u << 15 | 3u << 16));
         LIBERAFX_CHECK(word(list, list.dispatches[4], 1) == (4u | 1u << 8 | 1u << 14 | 1u << 15 | 3u << 16 | 2u << 24));
@@ -460,23 +451,20 @@ int main()
         auto sizes = work::topologySizes(strip);
         LIBERAFX_CHECK(sizes.history == 1800 && sizes.meta == 100 && sizes.points == 1000 && sizes.segments == 200 && sizes.counters == 116 && sizes.starts == 0 && sizes.ranks == 0);
         {
-            // The words of a particle, then a word a lane, whole rows.
+            // A word a lane, whole rows.
             const std::uint32_t lanes[] = {9, 14 | 2 << 16, 12, 13, 12};
             auto valued = strip;
             valued.valueRows = 3;
             valued.pointValues = lanes;
             valued.pointValueCount = 5;
-            valued.customStride = 4;
-            auto named = joins;
-            named.customData = 14;
             builder.reset();
-            work::addTopology(builder, valued, named);
+            work::addTopology(builder, valued, joins);
             list = builder.view();
-            const auto& values = list.resources[list.bindings[list.dispatches[0].bindings + 9]];
-            auto words = std::array<std::uint32_t, 9>{};
-            LIBERAFX_CHECK(external(list.dispatches[0], 8) == 14 && values.count == 9 && values.stride == 4 && values.dataSize == sizeof words);
+            const auto& values = list.resources[list.bindings[list.dispatches[0].bindings + 8]];
+            auto words = std::array<std::uint32_t, 8>{};
+            LIBERAFX_CHECK(values.count == 8 && values.stride == 4 && values.dataSize == sizeof words);
             std::memcpy(words.data(), list.data + values.dataOffset, sizeof words);
-            LIBERAFX_CHECK((words == std::array<std::uint32_t, 9>{4, 9, 14 | 2 << 16, 12, 13, 12, 65535, 65535, 65535}));
+            LIBERAFX_CHECK((words == std::array<std::uint32_t, 8>{9, 14 | 2 << 16, 12, 13, 12, 65535, 65535, 65535}));
         }
         // #277: a step joins, a frame builds.
         strip.stage = work::TopologyStage::Step;
@@ -683,7 +671,7 @@ int main()
         float mappings[35 * 4] = {};
         mappings[139] = 3;
         step.fieldMappings = mappings;
-        auto buffers = work::ParticleStepBuffers{0, 1, 2, 3, 4, 5, {6, 7, 8, 9}};
+        auto buffers = work::ParticleStepBuffers{0, 2, 3, 4, 5, {6, 7, 8, 9}};
         const auto bound = [&](const work::Dispatch& dispatch, std::uint32_t slot) -> const work::Resource&
         { return list.resources[list.bindings[dispatch.bindings + slot]]; };
 
@@ -698,13 +686,13 @@ int main()
             LIBERAFX_CHECK(word(list, *dispatch, 0) == 200 && word(list, *dispatch, 1) == 198 && word(list, *dispatch, 2) == 5 &&
                 word(list, *dispatch, 6) == 398 && word(list, *dispatch, 11) == 400 && number(*dispatch, 13) == 6 && number(*dispatch, 30) == 7);
         LIBERAFX_CHECK(word(list, spawn, 8) == 0xffffffffu && word(list, update, 8) == 0); // #309: one thread a spawn
-        LIBERAFX_CHECK(bound(spawn, 3).external == 4 && bound(update, 3).external == 5);
-        LIBERAFX_CHECK(bound(spawn, 5).clear == 1 && bound(spawn, 5).stride == 16 && bound(spawn, 5).count == 4 && bound(spawn, 13).count == 16);
-        LIBERAFX_CHECK(list.bindings[spawn.bindings + 8] == work::kLbUnbound);
-        LIBERAFX_CHECK(bound(spawn, 9).kind == work::kLbTexture && bound(spawn, 12).kind == work::kLbTexture && bound(spawn, 12).external == 9);
+        LIBERAFX_CHECK(bound(spawn, 2).external == 4 && bound(update, 2).external == 5);
+        LIBERAFX_CHECK(bound(spawn, 4).clear == 1 && bound(spawn, 4).stride == 16 && bound(spawn, 4).count == 4 && bound(spawn, 12).count == 16);
+        LIBERAFX_CHECK(list.bindings[spawn.bindings + 7] == work::kLbUnbound);
+        LIBERAFX_CHECK(bound(spawn, 8).kind == work::kLbTexture && bound(spawn, 11).kind == work::kLbTexture && bound(spawn, 11).external == 9);
         auto last = 0.0f;
-        std::memcpy(&last, list.data + bound(update, 6).dataOffset + 139 * 4, 4);
-        LIBERAFX_CHECK(bound(update, 6).dataSize == 35 * 16 && last == 3);
+        std::memcpy(&last, list.data + bound(update, 5).dataOffset + 139 * 4, 4);
+        LIBERAFX_CHECK(bound(update, 5).dataSize == 35 * 16 && last == 3);
 
         // No births: Update alone. Tests may ask for one thread a slot.
         step.spawnCount = 0;
@@ -733,7 +721,7 @@ int main()
         builder.reset();
         work::addParticleStep(builder, step, buffers, work::ParticleStepPart::Update);
         list = builder.view();
-        LIBERAFX_CHECK(list.dispatchCount == 1 && list.dataSize == 128 && bound(list.dispatches[0], 6).external == 12);
+        LIBERAFX_CHECK(list.dispatchCount == 1 && list.dataSize == 128 && bound(list.dispatches[0], 5).external == 12);
         for (auto index = 0u; index < list.resourceCount; ++index)
             LIBERAFX_CHECK(list.resources[index].external != work::kLbUnbound && list.resources[index].clear == 0);
 
@@ -761,7 +749,7 @@ int main()
         list = builder.view();
         const auto& zeros = list.dispatches[0];
         LIBERAFX_CHECK(list.dispatchCount == 1 && zeros.kernel == 1 && zeros.groups[0] == 7 && word(list, zeros, 0) == 200 && list.resourceCount == 1 &&
-            list.resources[list.bindings[zeros.bindings + 5]].external == 7);
+            list.resources[list.bindings[zeros.bindings + 4]].external == 7);
     }
     {
         // Slots 3 and 5 of a pool; slot 4 has no step.
@@ -778,7 +766,7 @@ int main()
         batch.registerWords = 12;
         batch.memberCount = 2;
         batch.members = members;
-        const auto buffers = work::ParticleStepBuffers{0, 1, work::kLbUnbound, 2, 3, 4, {5, 6, 7, 8}};
+        const auto buffers = work::ParticleStepBuffers{0, work::kLbUnbound, 2, 3, 4, {5, 6, 7, 8}};
         builder.reset();
         work::addParticleBatch(builder, batch, buffers);
         list = builder.view();
@@ -788,13 +776,13 @@ int main()
         LIBERAFX_CHECK(spawn.groups[0] == 2 && update.groups[0] == 5); // 80 births, 3 slots of 100
         LIBERAFX_CHECK(word(list, spawn, 1) == 3 && word(list, spawn, 2) == 0xfffffffeu && word(list, spawn, 11) == 300);
         LIBERAFX_CHECK(word(list, spawn, 8) == 0xffffffffu && word(list, update, 8) == 0);
-        LIBERAFX_CHECK(list.resources[list.bindings[spawn.bindings + 2]].count == 3 * 100 * 12);
-        const auto& rows = list.resources[list.bindings[update.bindings + 7]];
+        LIBERAFX_CHECK(list.resources[list.bindings[spawn.bindings + 1]].count == 3 * 100 * 12);
+        const auto& rows = list.resources[list.bindings[update.bindings + 6]];
         const auto row = [&](std::uint32_t index) { auto value = std::uint32_t{}; std::memcpy(&value, list.data + rows.dataOffset + index * 4, 4); return value; };
         LIBERAFX_CHECK(rows.dataSize == 3 * 8 * 16 && row(1) == 70 && row(4) == 0x3f000000u && row(7) == 0x3f800000u);
         for (auto index = 32u; index < 60; ++index) LIBERAFX_CHECK(row(index) == 0); // not active
         LIBERAFX_CHECK(row(64) == 30 && row(65) == 10 && row(64 + 28) == 70 && row(64 + 29) == 70); // its mappings, its first thread
-        const auto& maps = list.resources[list.bindings[update.bindings + 6]];
+        const auto& maps = list.resources[list.bindings[update.bindings + 5]];
         auto value = 0.0f;
         std::memcpy(&value, list.data + maps.dataOffset + 70 * 16, 4);
         LIBERAFX_CHECK(maps.dataSize == 3 * 35 * 16 && value == 8);

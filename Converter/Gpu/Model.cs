@@ -318,17 +318,4 @@ public static class ParticleAbi
         GpuType.Float4 => 4,
         _ => 1
     };
-
-    public static (int FloatStride, IReadOnlyDictionary<string, (int FloatOffset, GpuType Type)> Offsets) ComputeExtendedLayout(
-        IEnumerable<AttributeDeclaration> attributes)
-    {
-        var offsets = new Dictionary<string, (int FloatOffset, GpuType Type)>(StringComparer.Ordinal);
-        var cursor = 0;
-        foreach (var attr in attributes.Where(a => !IsBuiltinAttribute(a.Id)).OrderBy(a => a.Id, StringComparer.Ordinal))
-        {
-            offsets[attr.Id] = (cursor, attr.Type);
-            cursor += FloatComponentCount(attr.Type);
-        }
-        return (cursor, offsets);
-    }
 }

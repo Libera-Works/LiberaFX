@@ -13,14 +13,9 @@ uint32 PacketWord(const TArray<uint8>& bytes, int32 offset)
 }
 }
 
-uint32 ULiberaGpuEffectAsset::GetCustomFloatStride() const
-{
-    return Kernels.IsEmpty() || Kernels[0].Bytes.Num() < 64 ? 0u : PacketWord(Kernels[0].Bytes, 52) >> 16;
-}
-
 uint32 ULiberaGpuEffectAsset::GetParticleLayout() const
 {
-    return Kernels.IsEmpty() || Kernels[0].Bytes.Num() < 64 ? 0u : PacketWord(Kernels[0].Bytes, 52) & 0xffffu;
+    return Kernels.IsEmpty() || Kernels[0].Bytes.Num() < 64 ? 0u : PacketWord(Kernels[0].Bytes, 52);
 }
 
 bool ULiberaGpuEffectAsset::ValidateProgram(FString& error) const
@@ -53,7 +48,6 @@ bool ULiberaGpuEffectAsset::ValidateProgram(FString& error) const
             return false;
         }
     }
-    const auto customStride = GetCustomFloatStride();
     const auto particleLayout = GetParticleLayout();
     auto programBytes = uint64{};
     auto registers = uint32{};
@@ -64,7 +58,7 @@ bool ULiberaGpuEffectAsset::ValidateProgram(FString& error) const
         auto use = lbgpu::PacketUse{};
         auto message = std::string{};
         if (lbgpu::validateKernelPacket(kernel.Bytes.GetData(), static_cast<std::size_t>(kernel.Bytes.Num()),
-                std::string(id.Get(), static_cast<std::size_t>(id.Length())), static_cast<std::uint32_t>(stage), customStride, use,
+                std::string(id.Get(), static_cast<std::size_t>(id.Length())), static_cast<std::uint32_t>(stage), use,
                 &message) != liberafx::Result::Ok)
         {
             error = TEXT("Invalid GPU kernel packet: ") + FString(UTF8_TO_TCHAR(message.c_str()));
@@ -85,7 +79,7 @@ bool ULiberaGpuEffectAsset::ValidateProgram(FString& error) const
         registers = FMath::Max(registers, PacketWord(kernel.Bytes, 16));
         programBytes += uint64(kernel.Bytes.Num());
     }
-    if (liberafx::gpu::gpuParticleStorageBytes(Capacity, particleLayout, customStride) + uint64(Capacity) * registers * 4 + programBytes > MaximumGpuBytes)
+    if (liberafx::gpu::gpuParticleStorageBytes(Capacity, particleLayout) + uint64(Capacity) * registers * 4 + programBytes > MaximumGpuBytes)
     {
         error = TEXT("Combined GPU particle, register, and instruction buffer budget exceeded.");
         return false;

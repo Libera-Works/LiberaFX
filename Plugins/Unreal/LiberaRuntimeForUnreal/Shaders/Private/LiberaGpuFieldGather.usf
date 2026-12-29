@@ -4,7 +4,7 @@
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
 // Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
 // The GPU particle record (docs/design/particle-layout.md).
-// The packet slot of a program's first named attribute word.
+// The packet slot of the first word of a particle: a named attribute has this one + its word.
 #define LIBERA_PARTICLE_NAMED_SLOT 9u
 struct LiberaParticle
 {
@@ -16,8 +16,10 @@ struct LiberaParticle
 };
 // A particle buffer has rows of 16 bytes as its elements. The layout word says which rows a particle has: their number in the
 // lowest bits, then a bit for each row that can be absent, then the one of uploaded CPU particles, which all live. An absent row
-// reads its defaults. Alive has no lane: a dead particle is stored with a Lifetime of 0.
+// reads its defaults. Alive has no lane: a dead particle is stored with a Lifetime of 0. The rows of the named attributes come
+// last; loading and storing a LiberaParticle leaves them alone (LIBERA_LOAD_ROW, LIBERA_STORE_ROW).
 #define LiberaParticle_ROWS(shape) ((shape) & 63u)
+#define LiberaParticle_FIXED_ROWS(shape) (2u + (((shape) & 64u) != 0u ? 1u : 0u) + (((shape) & 128u) != 0u ? 1u : 0u))
 // Every row: an event copy.
 #define LiberaParticle_FULL_LAYOUT 196u
 LiberaParticle LiberaParticleFromRows(uint4 row0, uint4 row1, uint4 row2, uint4 row3, uint shape)
@@ -40,7 +42,6 @@ LiberaParticle LiberaParticleFromRows(uint4 row0, uint4 row1, uint4 row2, uint4 
 // liberafx::particle_field::scatter (Core/include/liberafx/engine/Fields/LbParticleField.h) line by line, so the CPU and the GPU
 // fill the same grid from the same grid coordinates. Portable Libera shader source: see docs/design/shader-sdk.md.
 StructuredBuffer<uint4> LiberaGpuFieldGatherParticles;
-StructuredBuffer<uint> LiberaGpuFieldGatherCustomData;
 RWStructuredBuffer<uint> LiberaGpuFieldGatherCells;
 float4 LiberaGpuFieldGatherGridRow0;
 float4 LiberaGpuFieldGatherGridRow1;
@@ -50,6 +51,7 @@ uint4 LiberaGpuFieldGatherSource;
 uint4 LiberaGpuFieldGatherLayout;
 float4 LiberaGpuFieldGatherScale;
 LiberaParticle LiberaLoad_LiberaGpuFieldGatherParticles(uint index) { uint layoutWord = LiberaGpuFieldGatherLayout.w; LiberaParticle_LOAD(LiberaGpuFieldGatherParticles, index, layoutWord); }
+uint4 LiberaLoadRow_LiberaGpuFieldGatherParticles(uint index, uint row) { return LiberaGpuFieldGatherParticles[index * LiberaParticle_ROWS(LiberaGpuFieldGatherLayout.w) + row]; }
 uint LiberaAtomicAdd_LiberaGpuFieldGatherCells(uint index, uint value) { uint original; InterlockedAdd(LiberaGpuFieldGatherCells[index], value, original); return original; }
 uint LiberaAtomicCompareExchange_LiberaGpuFieldGatherCells(uint index, uint compare, uint value) { uint original; InterlockedCompareExchange(LiberaGpuFieldGatherCells[index], compare, value, original); return original; }
 uint LiberaAtomicOr_LiberaGpuFieldGatherCells(uint index, uint value) { uint original; InterlockedOr(LiberaGpuFieldGatherCells[index], value, original); return original; }
@@ -86,6 +88,28 @@ LiberaParticle LiberaEventCopy(LiberaParticle p, uint names)
 }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
+// A named attribute has word = slot - LIBERA_PARTICLE_NAMED_SLOT, counted from the start of its particle: row word / 4, lane word % 4.
+// No value crosses a row. type is that of the packet (4 to 6: two to four lanes; 3: 0 or 1).
+uint4 LiberaParticleNamedGet(uint4 row, uint lane, uint type)
+{
+    uint width = type >= 4u ? type - 2u : 1u;
+    uint4 v = row;
+    if (lane == 1u) v = uint4(row.y, row.z, row.w, 0u);
+    else if (lane == 2u) v = uint4(row.z, row.w, 0u, 0u);
+    else if (lane == 3u) v = uint4(row.w, 0u, 0u, 0u);
+    if (type == 3u) return uint4(v.x != 0u ? 1u : 0u, 0u, 0u, 0u);
+    return uint4(v.x, width > 1u ? v.y : 0u, width > 2u ? v.z : 0u, width > 3u ? v.w : 0u);
+}
+// The row with the value in it; its other lanes stay.
+uint4 LiberaParticleNamedSet(uint4 row, uint lane, uint type, uint4 bits)
+{
+    uint end = lane + (type >= 4u ? type - 2u : 1u);
+    uint x = type == 3u ? (bits.x != 0u ? 1u : 0u) : bits.x;
+    return uint4(lane == 0u ? x : row.x,
+        lane <= 1u && end > 1u ? (lane == 0u ? bits.y : x) : row.y,
+        lane <= 2u && end > 2u ? (lane == 0u ? bits.z : lane == 1u ? bits.y : x) : row.z,
+        end > 3u ? (lane == 0u ? bits.w : lane == 1u ? bits.z : lane == 2u ? bits.y : x) : row.w);
+}
 // All bytes zero: no particle.
 LiberaParticle LiberaParticleEmpty()
 {
@@ -201,11 +225,10 @@ void GatherMain(uint3 id)
     }
     else if (channel == 2u)
     {
-        uint4 words = LiberaGpuFieldGatherLayout;
-        uint base = slot * words.x + words.y;
-        value.x = asfloat(LiberaGpuFieldGatherCustomData[base]);
-        if (words.z > 1u) value.y = asfloat(LiberaGpuFieldGatherCustomData[base + 1u]);
-        if (words.z > 2u) value.z = asfloat(LiberaGpuFieldGatherCustomData[base + 2u]);
+        // The packet type of 1 to 3 floats is 0, 4 or 5.
+        uint4 place = LiberaGpuFieldGatherLayout;
+        uint4 lanes = LiberaParticleNamedGet(LiberaLoadRow_LiberaGpuFieldGatherParticles(slot,place.x / 4u), place.x % 4u, place.y > 1u ? place.y + 2u : 0u);
+        value = asfloat(lanes.xyz);
     }
     LiberaGpuFieldGatherScatter(g, value, channel != 0u);
 }

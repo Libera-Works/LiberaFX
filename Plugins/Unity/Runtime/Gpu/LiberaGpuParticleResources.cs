@@ -55,16 +55,13 @@ namespace LiberaFx.Unity
             }
         }
 
-        internal readonly ComputeBuffer particles, custom, mappings;
-        // #278: a pooled system's particles and custom data are a slot of a shared pool chunk (LiberaGpuPool.cs):
-        // particles [particleBase, particleBase + count), custom words from particleBase × custom stride. Null and 0
-        // for storage of its own.
+        internal readonly ComputeBuffer particles, mappings;
+        // #278: a pooled system's particles are a slot of a shared pool chunk (LiberaGpuPool.cs):
+        // particles [particleBase, particleBase + count). Null and 0 for storage of its own.
         internal readonly LiberaGpuPool.Slot poolSlot;
         internal int ParticleBase => poolSlot?.ParticleBase ?? 0;
         internal int ParticleCount => poolSlot?.chunk.pool.capacity ?? LiberaGpuLayout.ParticleCount(particles, particleLayout);
         internal readonly uint particleLayout; // the program's: which rows a particle has
-        internal int CustomBase => poolSlot == null ? 0 : poolSlot.ParticleBase * poolSlot.chunk.pool.customStride;
-        internal int CustomCount => poolSlot == null ? custom.count : Math.Max(1, poolSlot.chunk.pool.capacity * poolSlot.chunk.pool.customStride);
         // Physical admission and logical cancellation are separate lifetimes.
         internal readonly LiberaGpuGenerationEpoch epoch = new LiberaGpuGenerationEpoch();
         internal readonly LiberaGpuGenerationEpoch scopeEpoch = new LiberaGpuGenerationEpoch();
@@ -135,14 +132,13 @@ namespace LiberaFx.Unity
                 throw new InvalidOperationException("Cannot mutate a retired or closed particle generation.");
         }
 
-        internal LiberaGpuParticleResources(ComputeBuffer particles, uint particleLayout, ComputeBuffer custom,
+        internal LiberaGpuParticleResources(ComputeBuffer particles, uint particleLayout,
             ComputeBuffer mappings, ComputeBuffer args, Mesh quad, ComputeBuffer sprite = null,
             LiberaGpuPool.Slot poolSlot = null)
         {
             this.poolSlot = poolSlot;
             this.particles = particles;
             this.particleLayout = particleLayout;
-            this.custom = custom;
             this.mappings = mappings;
             Draw = new Presentation(args, sprite, quad);
         }
@@ -184,11 +180,7 @@ namespace LiberaFx.Unity
         void Release()
         {
             if (poolSlot != null) LiberaGpuPool.Free(poolSlot); // the chunk's buffers stay with the pool
-            else
-            {
-                particles?.Release();
-                custom?.Release();
-            }
+            else particles?.Release();
             mappings?.Release();
             Draw.Release();
         }

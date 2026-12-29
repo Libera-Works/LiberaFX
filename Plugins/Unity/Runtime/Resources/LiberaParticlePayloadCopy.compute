@@ -1,11 +1,8 @@
-// Copies particles and their own variables word by word: the previous and the drawn particles of a fixed-step effect (#250, LiberaGpuParticleRuntime.Blend.cs).
+// Copies particles row by row: the previous and the drawn particles of a fixed-step effect (#250, LiberaGpuParticleRuntime.Blend.cs).
 #pragma kernel CopyParticles
-#pragma kernel CopyWords
 
 StructuredBuffer<uint4> SourceParticles; // rows of 16 bytes
 RWStructuredBuffer<uint4> TargetParticles;
-StructuredBuffer<uint> SourceWords;
-RWStructuredBuffer<uint> TargetWords;
 uint Elements;
 uint FirstElement;
 uint ParticleRows; // of a particle
@@ -19,14 +16,5 @@ void CopyParticles(uint3 id : SV_DispatchThreadID)
     {
         for (uint row = 0; row < ParticleRows; ++row)
             TargetParticles[index * ParticleRows + row] = SourceParticles[(SourceFirst + index) * ParticleRows + row];
-    }
-}
-[numthreads(64, 1, 1)]
-void CopyWords(uint3 id : SV_DispatchThreadID)
-{
-    uint index = FirstElement + id.x;
-    if (index < Elements)
-    {
-        TargetWords[index] = SourceWords[SourceFirst + index];
     }
 }

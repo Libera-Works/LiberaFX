@@ -192,6 +192,16 @@
       "fix": "Lower Capacity, or raise it when particles disappear early."
     },
     {
+      "id": "gpu-particle-stride",
+      "class": "constraint",
+      "title": "Bytes of one GPU particle",
+      "value": "512 bytes per particle",
+      "behavior": "compileError",
+      "description": "A GPU particle is stored in rows of 16 bytes: 32 to 64 bytes for its own values, then the custom attributes that a Spawn or Update kernel writes. Together they may take 32 rows, which leaves room for about 110 custom numbers. An attribute that nothing writes takes no room.",
+      "diagnosticCodes": ["ParticleStride"],
+      "fix": "Remove custom attributes, or do not write those that nothing reads."
+    },
+    {
       "id": "gpu-registers",
       "class": "constraint",
       "title": "GPU interpreter registers",

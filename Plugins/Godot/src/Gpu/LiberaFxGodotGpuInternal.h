@@ -74,7 +74,6 @@ struct Kernel {
 // Copyable authored settings and borrowed asset references; never owns device RIDs.
 struct EmitterConfig {
     std::uint32_t particleLayout = liberafx::gpu::kLbGpuFullParticleLayout; // which rows a particle has
-    std::uint32_t customFloatStride = 0;
     auto particleStride() const -> std::uint32_t { return liberafx::gpu::gpuParticleBytes(particleLayout); }
     // #250: the package has a fixed step, so the draws read drawnParticles (LiberaFxGodotGpuBlend.cpp).
     bool renderBlend = false;
@@ -200,7 +199,7 @@ struct GpuViewVariant {
 
 struct GpuPoolChunk; // LiberaFxGodotGpuPool.h
 // #278 (docs/design/gpu-children.md §8): a pooled system's place, its chunk of a shared pool and the slot in it (render
-// thread). Its particles and customStorage are then the chunk's buffers (not owned), its particles at particleBase.
+// thread). Its particles are then the chunk's buffer (not owned), from particleBase.
 struct GpuPoolPlace {
     GpuPoolChunk* chunk = nullptr;
     gpu_pool::Place place;
@@ -254,7 +253,6 @@ struct EmitterResources {
         swap(cleanup, other.cleanup);
         swap(kernelResources, other.kernelResources);
         swap(stepWork, other.stepWork);
-        swap(customStorage, other.customStorage);
         swap(flowMaps, other.flowMaps);
         swap(registers, other.registers);
         swap(registerCount, other.registerCount);
@@ -287,7 +285,6 @@ struct EmitterResources {
         swap(poolPlace, other.poolPlace);
         swap(particleBase, other.particleBase);
         swap(stepList, other.stepList);
-        swap(drawnCustom, other.drawnCustom);
         swap(previousParticles, other.previousParticles);
         swap(drawnParticles, other.drawnParticles);
         swap(previousValid, other.previousValid);
@@ -318,7 +315,6 @@ struct EmitterResources {
     std::function<void(EmitterResources&)> cleanup;
     std::array<KernelResources, 2> kernelResources;
     GpuKeptBuffers stepWork; // the uniform sets of its step (#574)
-    godot::RID customStorage;
     // The textures by resource slot (invalid = unused): the depth picture of a Scene Depth slot, which is borrowed.
     std::array<godot::RID, kLbMaxFlowResources> flowMaps{};
     godot::RID registers; // Simulation registers (#225): capacity x registerCount words, word-major.
@@ -368,18 +364,15 @@ struct EmitterResources {
     godot::RID previousParticles, drawnParticles;
     bool previousValid = false;
     auto drawParticles() const -> const godot::RID& { return drawnParticles.is_valid() ? drawnParticles : particles; }
-    // #278: a pooled system (poolPlace.chunk set) reads its particles from particleBase; drawnParticles is its own (base
-    // 0), with drawnCustom, the slot's custom data copied beside it.
+    // #278: a pooled system (poolPlace.chunk set) reads its particles from particleBase; drawnParticles is its own (base 0).
     GpuPoolPlace poolPlace;
     std::uint32_t particleBase = 0;
     std::uint64_t stepList = 0; // the last compute list of the world scope that stepped it
-    godot::RID drawnCustom;
     auto pooled() const -> bool { return poolPlace.chunk != nullptr; }
     auto drawBase() const -> std::uint32_t { return drawnParticles.is_valid() ? 0u : particleBase; }
     // What the instance kernels draw at each rank: the sorted table (#168) or the live slots first (#295), when ordered().
     auto drawOrder() const -> const godot::RID& { return particleSort.size == 0 && live.order.is_valid() ? live.order : particleSort.order; }
     auto ordered() const -> bool { return particleSort.size != 0 || live.enabled; }
-    auto drawCustom() const -> const godot::RID& { return drawnCustom.is_valid() ? drawnCustom : customStorage; }
     godot::RID output;
     godot::RID publishUniforms;
     godot::Ref<godot::Texture2DRD> outputTexture;

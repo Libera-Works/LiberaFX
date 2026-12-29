@@ -1,14 +1,16 @@
-// #394: how one CPU particle becomes the rows and CustomData words of its draw. The two readers of the particles, the copies of
+// #394: how one CPU particle becomes the rows of its draw. The two readers of the particles, the copies of
 // the engines (LbCpuSpriteGpu.cpp) and the columns of the simulation (LbCpuParticleSprites.cpp), share it, so both give the same
 // bits.
 #pragma once
 
 #include "liberafx/engine/Renderer/LbCpuSpriteGpu.h"
+#include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 
 namespace liberafx::cpu_sprite_upload_detail {
 
@@ -17,19 +19,18 @@ inline auto usable(const draw::CpuSpriteGpuProgram& program, std::size_t customS
 {
     if (!gpu::gpuUploadLayoutKnown(program.particleLayout)) return false;
     for (const auto& input : program.inputs) {
-        if (std::size_t{input.offset} + input.width > program.customStride) return false;
+        if (!gpu::validGpuNamedWord(input.offset, input.width, program.particleLayout)) return false;
         if (input.source == draw::CpuSpriteGpuInput::Source::Custom && input.index >= customSlots) return false;
     }
     return true;
 }
 
-// The program's CustomData words of one particle. source: id, age and life (as double), orientation by lane, custom by slot.
-template <class Source> void writeInputs(const draw::CpuSpriteGpuProgram& program, float* out, const Source& source) noexcept
+// The program's named attributes in one uploaded particle, whose named rows are zeros (writeGpuUpload). source: id, age and life (as double), orientation by lane, custom by slot.
+template <class Source> void writeInputs(const draw::CpuSpriteGpuProgram& program, std::uint32_t* particle, const Source& source) noexcept
 {
     using Input = draw::CpuSpriteGpuInput::Source;
-    std::fill_n(out, program.customStride, 0.0f);
     for (const auto& input : program.inputs) {
-        auto* lanes = out + input.offset;
+        float lanes[4]{};
         switch (input.source) {
         case Input::Seed: lanes[0] = static_cast<float>(renderParticleSeed(source.id())); break;
         case Input::Id: lanes[0] = static_cast<float>(static_cast<double>(source.id())); break;
@@ -53,6 +54,7 @@ template <class Source> void writeInputs(const draw::CpuSpriteGpuProgram& progra
         }
         case Input::Custom: lanes[0] = static_cast<float>(source.custom(input.index)); break;
         }
+        std::memcpy(particle + input.offset, lanes, input.width * sizeof(float));
     }
 }
 

@@ -43,7 +43,7 @@ internal static partial class Program
             for (var step = 0; step < colors.Count; step++)
                 Check(colors[step].SequenceEqual(step < 3 ? first : then), $"{initial}: step {step} has {string.Join(", ", colors[step])}.");
             var constant = VariableProgram($"variable \"kept\" = {initial}; @Color = {color};");
-            Check(VariableSteps(constant, 2).All(value => value.SequenceEqual(first)) && GpuCompiler.Compile(constant).CustomFloatStride == 0,
+            Check(VariableSteps(constant, 2).All(value => value.SequenceEqual(first)) && GpuCompiler.Compile(constant).Record.NamedNumbers == 0,
                 $"{initial}: a variable that nothing sets is a constant without memory.");
         }
 
@@ -54,8 +54,8 @@ internal static partial class Program
         var steps = VariableSteps(program, 6);
         for (var step = 0; step < steps.Count; step++)
             Check(steps[step].SequenceEqual(step % 2 == 0 ? [1, 2, step, 0] : [2, 1, (float)step, 0]), $"Swap: step {step} has {string.Join(", ", steps[step])}.");
-        Check(GpuCompiler.Compile(program).CustomFloatStride == 3, "Three Float variables take 12 bytes.");
-        Check(GpuCompiler.Compile(VariableProgram("variable \"a\" = 1.0; set \"a\" = @Age;")).CustomFloatStride == 0, "A variable that nothing reads takes none.");
+        Check(GpuCompiler.Compile(program).Record.NamedNumbers == 3, "Three Float variables are three numbers.");
+        Check(GpuCompiler.Compile(VariableProgram("variable \"a\" = 1.0; set \"a\" = @Age;")).Record.NamedNumbers == 0, "A variable that nothing reads takes none.");
 
         // The text of a kernel keeps them.
         var text = GpuDsl.Emit(program.Kernels[1]).Text;

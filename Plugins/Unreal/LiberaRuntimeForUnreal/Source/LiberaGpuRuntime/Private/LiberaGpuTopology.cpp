@@ -62,7 +62,7 @@ static liberafx::gpu_work::TopologyInput TopologyInputOf(const FLiberaGpuTopolog
 }
 
 void AddLiberaGpuTopologyBuildPasses(FRDGBuilder& graph, FLiberaGpuTopology& topology,
-    FRDGBufferRef particles, FRDGBufferRef drawn, uint32 particleLayout, FRDGBufferRef customData, uint32 customStride, int32 capacity, float time, ELiberaGpuTopologyStage stage, const TCHAR* profileName)
+    FRDGBufferRef particles, FRDGBufferRef drawn, uint32 particleLayout, int32 capacity, float time, ELiberaGpuTopologyStage stage, const TCHAR* profileName)
 {
     const auto& draw = topology.Draw;
     if (capacity <= 0 || !particles) return;
@@ -76,7 +76,6 @@ void AddLiberaGpuTopologyBuildPasses(FRDGBuilder& graph, FLiberaGpuTopology& top
     if (step || !drawn) drawn = particles;
     RDG_EVENT_SCOPE(graph, "LiberaGpu.Topology");
     auto input = TopologyInputOf(topology, capacity, particleLayout, time, stage);
-    input.customStride = customData ? customStride : 0;
     const auto sizes = liberafx::gpu_work::topologySizes(input);
     const auto interpolate = sizes.starts != 0; // #409: the build then writes a set of its own
     const auto persistent = [&](TRefCountPtr<FRDGPooledBuffer>& stored, uint32 stride, uint32 count, const TCHAR* name, bool clear)
@@ -128,7 +127,6 @@ void AddLiberaGpuTopologyBuildPasses(FRDGBuilder& graph, FLiberaGpuTopology& top
     auto given = TArray<FLiberaGpuWorkInput, TInlineAllocator<16, FRDGArrayAllocator>>{};
     const auto give = [&](FRDGBufferRef buffer) { return uint32(given.Add({buffer, nullptr})); };
     for (const auto buffer : {particles, drawn, pointRows, history, meta, points, segments, counters}) give(buffer);
-    if (input.customStride != 0 && !draw.PointValues.IsEmpty()) buffers.customData = give(customData); // #225
     if (sizes.ranks != 0 && (step || (topology.CustomRanks && topology.CustomOutputs)))
     {
         // #277: a frame takes the ranks and outputs of its step.

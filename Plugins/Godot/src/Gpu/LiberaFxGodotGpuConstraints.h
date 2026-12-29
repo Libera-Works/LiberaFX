@@ -47,11 +47,11 @@ struct GpuConstraintConfig {
 
 // One emitter's solver resources: the Positions scratch (5 x capacity float4; contents need no init), the persistent
 // Links buffer (4 + 9 x capacity words, cleared at setup) and stand-ins for the topology buffers. Its Constraints share them: each uses
-// the buffers up before the next one. shapes: by Constraint, its Constraint Shapes (invalid without any). particles, customData: the
+// the buffers up before the next one. shapes: by Constraint, its Constraint Shapes (invalid without any). particles: the
 // emitter's. events: the system's (or its one-copy stand-in, not owned here); breakEvents: the first broken link copy in it, 0 when
 // nobody reads broken links. kept: the sets of the passes. Freed by releaseConstraints only.
 struct GpuConstraintResources {
-    godot::RID particles, customData, positions, links, emptyPoints, emptyWords, events;
+    godot::RID particles, positions, links, emptyPoints, emptyWords, events;
     std::uint32_t breakEvents = 0;
     std::vector<godot::RID> shapes;
     GpuKeptBuffers kept;
@@ -62,12 +62,12 @@ struct GpuConstraintResources {
 // A step. spawnTotal: the absolute count after
 // the step's spawnCount spawns.
 struct GpuConstraintStep {
-    std::uint32_t capacity = 0, particleLayout = 0, customStride = 0, spawnTotal = 0, spawnCount = 0;
+    std::uint32_t capacity = 0, particleLayout = 0, spawnTotal = 0, spawnCount = 0;
     float deltaTime = 0;
 };
 
 auto setupConstraints(godot::RenderingDevice& device, const GpuWorkPrograms& programs, const godot::RID& particles,
-    const godot::RID& customData, const godot::RID& events, std::uint32_t eventCopies, std::uint32_t capacity,
+    const godot::RID& events, std::uint32_t eventCopies, std::uint32_t capacity,
     const std::vector<GpuConstraintConfig>& constraints, GpuConstraintResources& out, godot::String& error) -> Result;
 // Begin, between the Spawn and Update interpreter dispatches of an open compute list. Leaves its own pipeline bound: the caller rebinds
 // the interpreter's.

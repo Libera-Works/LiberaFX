@@ -65,10 +65,7 @@ void freeRid(RenderingDevice& device, RID& rid)
 auto clearSlot(RenderingDevice& device, const GpuPoolChunk& chunk, std::uint32_t slot) -> bool
 {
     const auto particles = std::uint64_t{chunk.capacity} * chunk.particleStride;
-    const auto custom = std::uint64_t{chunk.customWords} * 4u;
-    return device.buffer_clear(chunk.particles, static_cast<std::uint32_t>(slot * particles), static_cast<std::uint32_t>(particles)) == OK &&
-        (custom == 0 ||
-            device.buffer_clear(chunk.custom, static_cast<std::uint32_t>(slot * custom), static_cast<std::uint32_t>(custom)) == OK);
+    return device.buffer_clear(chunk.particles, static_cast<std::uint32_t>(slot * particles), static_cast<std::uint32_t>(particles)) == OK;
 }
 
 // Its slots are cleared one by one, as they are taken.
@@ -77,14 +74,9 @@ auto makeChunk(RenderingDevice& device, const gpu_pool::Program& program, std::u
     auto chunk = std::make_unique<GpuPoolChunk>();
     chunk->capacity = program.capacity;
     chunk->particleStride = liberafx::gpu::gpuParticleBytes(program.particleLayout);
-    chunk->customWords = program.customWords;
     chunk->registerWords = program.registerWords;
     chunk->particles = device.storage_buffer_create(static_cast<std::uint32_t>(std::uint64_t{slots} * program.capacity * chunk->particleStride));
-    chunk->custom = device.storage_buffer_create(static_cast<std::uint32_t>(std::max<std::uint64_t>(4, std::uint64_t{slots} * program.customWords * 4u)));
-    if (chunk->particles.is_valid() && chunk->custom.is_valid()) return chunk;
-    freeRid(device, chunk->particles);
-    freeRid(device, chunk->custom);
-    return nullptr;
+    return chunk->particles.is_valid() ? std::move(chunk) : nullptr;
 }
 } // namespace
 
@@ -103,7 +95,7 @@ auto allocateGpuPoolSlot(RenderingDevice& device, const Emitter& emitter, std::u
     auto packets = std::array<gpu_pool::Packet, 2>{};
     for (auto index = std::size_t{}; index < packets.size(); ++index)
         packets[index] = {emitter.kernels[index].packet.ptr(), static_cast<std::size_t>(emitter.kernels[index].packet.size())};
-    const auto program = gpu_pool::Program{emitter.capacity, emitter.particleLayout, emitter.capacity * emitter.customFloatStride, registerCount, packets.data(), 2};
+    const auto program = gpu_pool::Program{emitter.capacity, emitter.particleLayout, registerCount, packets.data(), 2};
     const auto taken = pools().take(program);
     const auto& place = taken.place;
     if (place.chunk == gpu_pool::kLbNone) return false;
@@ -118,7 +110,6 @@ auto allocateGpuPoolSlot(RenderingDevice& device, const Emitter& emitter, std::u
         return false;
     }
     resources.particles = chunk->particles;
-    resources.customStorage = chunk->custom;
     resources.poolPlace = {chunk.get(), place};
     resources.particleBase = place.slot * emitter.capacity;
     publish();
@@ -130,7 +121,6 @@ void releaseGpuPoolSlot(EmitterResources& resources)
     if (!resources.poolPlace.chunk) return;
     pools().release(resources.poolPlace.place, seconds());
     resources.particles = RID{};
-    resources.customStorage = RID{};
     resources.poolPlace = {};
     resources.particleBase = 0;
     publish();
@@ -144,7 +134,6 @@ static void freeEmptyChunks(RenderingDevice& device, double hold)
         auto& chunk = chunks()[index];
         for (auto& scratch : chunk->scratch) releaseGpuBatchScratch(device, scratch);
         freeRid(device, chunk->particles);
-        freeRid(device, chunk->custom);
         chunk.reset();
     }
     publish();

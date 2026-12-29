@@ -81,11 +81,10 @@ void GatherMain(uint3 id)
     }
     else if (channel == 2u)
     {
-        uint4 words = LIBERA_CONST(Layout);
-        uint base = slot * words.x + words.y;
-        value.x = asfloat(LIBERA_LOAD(CustomData, base));
-        if (words.z > 1u) value.y = asfloat(LIBERA_LOAD(CustomData, base + 1u));
-        if (words.z > 2u) value.z = asfloat(LIBERA_LOAD(CustomData, base + 2u));
+        // The packet type of 1 to 3 floats is 0, 4 or 5.
+        uint4 place = LIBERA_CONST(Layout);
+        uint4 lanes = LiberaParticleNamedGet(LIBERA_LOAD_ROW(Particles, slot, place.x / 4u), place.x % 4u, place.y > 1u ? place.y + 2u : 0u);
+        value = asfloat(lanes.xyz);
     }
     LiberaGpuFieldGatherScatter(g, value, channel != 0u);
 }

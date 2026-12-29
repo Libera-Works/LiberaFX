@@ -4,7 +4,7 @@ extends SceneTree
 # sprite chain. For each fixture the test hook draws the same live particles once on the CPU path and once on the GPU
 # path and compares every quad instance (axes, position, normal direction, color) and channels 4-19 within float
 # tolerance. Fixtures: the comparison fountain (Procedural Material), a CPU sprite composition (atlas flipbook, parts),
-# the fountain whose Render Graph reads Time (#368), a Direct Draw sprite and the CameraDustAhead sample (its program reads Normalized Age from CustomData, attribute 12).
+# the fountain whose Render Graph reads Time (#368), a Direct Draw sprite and the CameraDustAhead sample (its program reads Normalized Age, attribute 12).
 # #285 stage 2: a CPU Model Renderer (the Direct Draw model, a bound cube) takes the same chain with the model-instances
 # kernel (the MultiMesh route); its Transform3D and colour equal the CPU path's, and the statistics name the route.
 # #310: the reach the GPU reduces to one number for the Auto bounds equals Core's over the same instances, also when the

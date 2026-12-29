@@ -7,7 +7,7 @@
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
 // Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
 // The GPU particle record (docs/design/particle-layout.md).
-// The packet slot of a program's first named attribute word.
+// The packet slot of the first word of a particle: a named attribute has this one + its word.
 #define LIBERA_PARTICLE_NAMED_SLOT 9u
 struct LiberaParticle
 {
@@ -19,8 +19,10 @@ struct LiberaParticle
 };
 // A particle buffer has rows of 16 bytes as its elements. The layout word says which rows a particle has: their number in the
 // lowest bits, then a bit for each row that can be absent, then the one of uploaded CPU particles, which all live. An absent row
-// reads its defaults. Alive has no lane: a dead particle is stored with a Lifetime of 0.
+// reads its defaults. Alive has no lane: a dead particle is stored with a Lifetime of 0. The rows of the named attributes come
+// last; loading and storing a LiberaParticle leaves them alone (LIBERA_LOAD_ROW, LIBERA_STORE_ROW).
 #define LiberaParticle_ROWS(shape) ((shape) & 63u)
+#define LiberaParticle_FIXED_ROWS(shape) (2u + (((shape) & 64u) != 0u ? 1u : 0u) + (((shape) & 128u) != 0u ? 1u : 0u))
 // Every row: an event copy.
 #define LiberaParticle_FULL_LAYOUT 196u
 LiberaParticle LiberaParticleFromRows(uint4 row0, uint4 row1, uint4 row2, uint4 row3, uint shape)
@@ -73,7 +75,6 @@ LiberaParticle LiberaParticleFromRows(uint4 row0, uint4 row1, uint4 row2, uint4 
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
 RWStructuredBuffer<uint4> _Particles;
-RWStructuredBuffer<uint> _CustomData;
 RWStructuredBuffer<uint> _Registers;
 StructuredBuffer<uint4> _Instructions;
 StructuredBuffer<uint> _WorldFieldData;
@@ -102,6 +103,8 @@ float4 _EmitterPosition;
 float4 _EmitterRows[4];
 LiberaParticle LiberaLoad__Particles(uint index) { uint layoutWord = _Instructions[3u].y; LiberaParticle_LOAD(_Particles, index, layoutWord); }
 void LiberaStore__Particles(uint index, LiberaParticle value) { uint layoutWord = _Instructions[3u].y; LiberaParticle_STORE(_Particles, index, value, layoutWord); }
+uint4 LiberaLoadRow__Particles(uint index, uint row) { return _Particles[index * LiberaParticle_ROWS(_Instructions[3u].y) + row]; }
+void LiberaStoreRow__Particles(uint index, uint row, uint4 value) { _Particles[index * LiberaParticle_ROWS(_Instructions[3u].y) + row] = value; }
 LiberaParticle LiberaLoad__Events(uint index) { uint layoutWord = LiberaParticle_FULL_LAYOUT; LiberaParticle_LOAD(_Events, index, layoutWord); }
 void LiberaStore__Events(uint index, LiberaParticle value) { uint layoutWord = LiberaParticle_FULL_LAYOUT; LiberaParticle_STORE(_Events, index, value, layoutWord); }
 #ifndef LIBERA_IMPORT_LIBERAMATH
@@ -1092,6 +1095,28 @@ LiberaParticle LiberaEventCopy(LiberaParticle p, uint names)
 }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
+// A named attribute has word = slot - LIBERA_PARTICLE_NAMED_SLOT, counted from the start of its particle: row word / 4, lane word % 4.
+// No value crosses a row. type is that of the packet (4 to 6: two to four lanes; 3: 0 or 1).
+uint4 LiberaParticleNamedGet(uint4 row, uint lane, uint type)
+{
+    uint width = type >= 4u ? type - 2u : 1u;
+    uint4 v = row;
+    if (lane == 1u) v = uint4(row.y, row.z, row.w, 0u);
+    else if (lane == 2u) v = uint4(row.z, row.w, 0u, 0u);
+    else if (lane == 3u) v = uint4(row.w, 0u, 0u, 0u);
+    if (type == 3u) return uint4(v.x != 0u ? 1u : 0u, 0u, 0u, 0u);
+    return uint4(v.x, width > 1u ? v.y : 0u, width > 2u ? v.z : 0u, width > 3u ? v.w : 0u);
+}
+// The row with the value in it; its other lanes stay.
+uint4 LiberaParticleNamedSet(uint4 row, uint lane, uint type, uint4 bits)
+{
+    uint end = lane + (type >= 4u ? type - 2u : 1u);
+    uint x = type == 3u ? (bits.x != 0u ? 1u : 0u) : bits.x;
+    return uint4(lane == 0u ? x : row.x,
+        lane <= 1u && end > 1u ? (lane == 0u ? bits.y : x) : row.y,
+        lane <= 2u && end > 2u ? (lane == 0u ? bits.z : lane == 1u ? bits.y : x) : row.z,
+        end > 3u ? (lane == 0u ? bits.w : lane == 1u ? bits.z : lane == 2u ? bits.y : x) : row.w);
+}
 // All bytes zero: no particle.
 LiberaParticle LiberaParticleEmpty()
 {
@@ -2888,34 +2913,20 @@ uint LiberaGpuBirthRow()
     return 27u;
 }
 
-// Header word 13: the layout word of the particles in the lower half, the custom words of each in the upper one.
-uint LiberaGpuCustomCount()
-{
-    return _Instructions[3u].y >> 16u;
-}
-
-uint LiberaGpuWidth(uint type)
-{
-    return type >= 4u ? type - 2u : 1u;
-}
-
 uint4 LiberaGpuAttribute(LiberaParticle p, uint slot, uint particle, uint type)
 {
     if (slot < LIBERA_PARTICLE_NAMED_SLOT) return LiberaParticleAttribute(p, slot);
-    uint4 result = uint4(0u, 0u, 0u, 0u);
-    uint base = particle * LiberaGpuCustomCount() + slot - LIBERA_PARTICLE_NAMED_SLOT;
-   for (uint c = 0u; c < LiberaGpuWidth(type); ++c) result[c] = _CustomData[base + c];
-    if (type == 3u) result.x = result.x != 0u ? 1u : 0u;
-    return result;
+    uint word = slot - LIBERA_PARTICLE_NAMED_SLOT;
+    return LiberaParticleNamedGet(LiberaLoadRow__Particles(particle,word / 4u), word % 4u, type);
 }
 
 void LiberaGpuStoreAttribute(inout LiberaParticle p, uint slot, uint4 bits, uint particle, uint type)
 {
     if (slot >= LIBERA_PARTICLE_NAMED_SLOT)
     {
-        uint base = particle * LiberaGpuCustomCount() + slot - LIBERA_PARTICLE_NAMED_SLOT;
-       for (uint c = 0u; c < LiberaGpuWidth(type); ++c)
-            _CustomData[base + c]=type == 3u ? (bits[c] != 0u ? 1u : 0u) : bits[c];
+        // The other lanes of the row are other attributes of this particle, which no other thread writes.
+        uint word = slot - LIBERA_PARTICLE_NAMED_SLOT;
+        LiberaStoreRow__Particles(particle,word / 4u,LiberaParticleNamedSet(LiberaLoadRow__Particles(particle,word / 4u), word % 4u, type, bits));
         return;
     }
     LiberaParticleSetAttribute(p, slot, bits);
@@ -3200,7 +3211,7 @@ float4 LiberaGpuBirthDelta(LiberaGpuStep sim, float part, uint row)
     return float4(left, end.w - dot(left, start));
 }
 
-// i: the thread (its register words); at = ParticleBase + i its particle in Particles (and CustomData, #278 pools);
+// i: the thread (its register words); at = ParticleBase + i its particle in Particles (#278 pools);
 // sim.local its index in its own ring.
 void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
 {
@@ -3232,8 +3243,9 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
         // #212: with the GPU-decided range, SpawnState's births before this step).
         uint systemSeed = LiberaInstanceSystemSeed(_Instructions[3u].w, sim.seed);
         LiberaParticleSetSeed(p, LiberaParticleSeed(systemSeed, LiberaGpuRangeBornBefore(sim) + birth + 1u));
-        uint customCount = LiberaGpuCustomCount();
-       for (uint c = 0u; c < customCount; ++c) _CustomData[at * customCount + c]=0u;
+        uint shape = _Instructions[3u].y;
+       for (uint row = LiberaParticle_FIXED_ROWS(shape); row < LiberaParticle_ROWS(shape); ++row)
+            LiberaStoreRow__Particles(at,row,uint4(0u, 0u, 0u, 0u));
     }
     else
     {

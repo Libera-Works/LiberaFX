@@ -165,7 +165,7 @@ auto FLiberaGpuState::NeedsPoolSlot() const -> bool
 void FLiberaGpuState::TakePoolSlot(FRDGBuilder& graph)
 {
     if (!NeedsPoolSlot()) return;
-    ParticleResources->PoolSlot = LiberaGpuAllocatePoolSlot(graph, uint32(Capacity), ParticleLayout, CustomFloatStride, MaximumRegisters, Kernels);
+    ParticleResources->PoolSlot = LiberaGpuAllocatePoolSlot(graph, uint32(Capacity), ParticleLayout, MaximumRegisters, Kernels);
     ParticleResources->PreviousParticles = nullptr; // #250: new particles have no previous step
     ParticleResources->bBlended = false;
 }
@@ -191,13 +191,11 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
     FRDGBuilder graph(commandList);
     FRDGBufferRef particles;
     FRDGBufferRef registers;
-    FRDGBufferRef customData;
     TakePoolSlot(graph);
     if (resourceOwner->PoolSlot)
     {
-        // #278: particles and custom data in the pool slot; registers stay the system's own scratch.
+        // #278: the particles in the pool slot; registers stay the system's own scratch.
         particles = graph.RegisterExternalBuffer(resourceOwner->ParticleBuffer());
-        customData = graph.RegisterExternalBuffer(resourceOwner->CustomBuffer());
         if (!resourceOwner->Registers)
         {
             registers = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, FMath::Max(1u, uint32(Capacity) * MaximumRegisters)), TEXT("LiberaGpu.Registers"));
@@ -207,16 +205,6 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
     }
     else
     {
-        if (!resourceOwner->CustomData)
-        {
-            customData = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, FMath::Max(1u, uint32(Capacity) * CustomFloatStride)), TEXT("LiberaGpu.CustomData"));
-            AddClearUAVPass(graph, graph.CreateUAV(customData), 0);
-            resourceOwner->CustomData = graph.ConvertToExternalBuffer(customData);
-        }
-        else
-        {
-            customData = graph.RegisterExternalBuffer(resourceOwner->CustomData);
-        }
         if (!resourceOwner->Particles)
         {
 #if WITH_DEV_AUTOMATION_TESTS
@@ -299,12 +287,12 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
     constraintBuffers.BreakEvents = eventCopies == liberafx::gpu_point_set::kLbLinkEventCopies
         ? uint32(Capacity) * liberafx::gpu_point_set::kLbEventCopies : 0u;
     for (auto& topology : Topologies) topology.Born = frame.ConstraintSpawnTotal; // #479
-    const auto constraintStep = FLiberaGpuConstraintStep{particles, customData, uint32(Capacity), ParticleLayout, CustomFloatStride, frame.ConstraintSpawnTotal,
+    const auto constraintStep = FLiberaGpuConstraintStep{particles, uint32(Capacity), ParticleLayout, frame.ConstraintSpawnTotal,
         frame.SpawnCount, frame.Delta, *ProfileName};
     // The topologies between Constraint `constraint` and the one above it, built where the particles are now, then its links.
     const auto linkConstraint = [&](int32 constraint)
     {
-        AddTopologyPasses(graph, particles, nullptr, customData, frame.Time, ELiberaGpuTopologyStage::All, constraint);
+        AddTopologyPasses(graph, particles, nullptr, frame.Time, ELiberaGpuTopologyStage::All, constraint);
         AddLiberaGpuConstraintLinkPasses(graph, Constraints, constraint, constraintBuffers, constraintStep, Topologies);
     };
     // Spawn and Update, with the solver between and behind them.
@@ -319,7 +307,6 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
     values.takeEvents = takeEvents ? 1 : 0;
     values.clearEvents = 1;
     inputs.Add(inputs.Buffers.particles, {particles});
-    inputs.Add(inputs.Buffers.customData, {customData});
     inputs.Add(inputs.Buffers.registers, {registers});
     inputs.Add(inputs.Buffers.worldFields, {worldFields});
     if (events) inputs.Add(inputs.Buffers.events, {events});
@@ -366,11 +353,11 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
     }
     if (eventSpawn && frame.EventSpawnDrops) resourceOwner->ReadEventSpawnDrops(graph, spawnState, *frame.EventSpawnDrops); // #399
     TopologyTime = frame.Time;
-    AddTopologyPasses(graph, particles, nullptr, customData, frame.Time,
+    AddTopologyPasses(graph, particles, nullptr, frame.Time,
         bBlendsRender ? ELiberaGpuTopologyStage::Step : ELiberaGpuTopologyStage::All); // #277
     if (FieldReadback) FieldReadback->AddPasses(commandList, graph, particles, Capacity, ParticleLayout, *ProfileName);
     for (const auto& field : ParticleFields)
-        field->AddPasses(graph, particles, customData, Capacity, ParticleLayout, CustomFloatStride, *ProfileName);
+        field->AddPasses(graph, particles, Capacity, ParticleLayout, *ProfileName);
     ++GLiberaGpuGraphs;
     graph.Execute();
     resourceOwner->bStepped = true;

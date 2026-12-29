@@ -31,16 +31,19 @@ int main() {
     writeGpuParticle(words.data(), 0, written);
     if (gpuParticleLayout(0u) != 2u || gpuParticleLayout(velocity) != 67u || gpuParticleLayout(rotation) != 67u || gpuParticleLayout(color) != 131u ||
         gpuParticleLayout(0x1ffu) != kLbGpuFullParticleLayout || kLbGpuFullParticleLayout != 196u || gpuParticleBytes(131u) != 48u ||
-        gpuParticleLayoutKnown(0u) || gpuParticleLayoutKnown(4u) || gpuParticleLayoutKnown(196u + 256u) || !gpuParticleLayoutKnown(67u) ||
+        gpuParticleLayoutKnown(0u) || gpuParticleLayoutKnown(1u) || !gpuParticleLayoutKnown(4u) || !gpuParticleLayoutKnown(64u + 32u) || gpuParticleLayoutKnown(64u + 33u) ||
+        gpuParticleLayoutKnown(66u) || gpuParticleLayoutKnown(67u + (3u << 16)) || gpuParticleFixedRows(70u) != 3u || gpuParticleLayoutKnown(196u + 256u) || !gpuParticleLayoutKnown(67u) ||
         lane(0) != 1 || lane(3) != 14 || lane(4) != 15 || words[5] != 16 || lane(6) != 11 || lane(8) != 4 || lane(11) != 13 || lane(12) != 7 || lane(15) != 10 ||
         kLbGpuAttributeTypes != std::array<std::uint32_t, 9>{5u, 5u, 6u, 4u, 0u, 0u, 0u, 3u, 2u}) {
         std::cerr << "GPU particle record mismatch\n";
         return 1;
     }
-    if (!validGpuAttribute(9u + 76u, 6u, 80u) || validGpuAttribute(9u + 77u, 6u, 80u) ||
-        gpuParticleStorageBytes(8u, gpuParticleLayout(0u), 80u) != 2816u || gpuPresentationStride(83u) != 47u ||
-        gpuPresentationColumns(8u, 83u, 32u) != 0u || gpuPresentationColumns(8u, 83u, 4096u) != 8u) {
-        std::cerr << "GPU custom attribute bounds or presentation layout mismatch\n";
+    // Three named rows behind the three fixed ones of layout 67: the words 12 to 23, and no value across a row.
+    if (!validGpuAttribute(9u + 20u, 6u, 70u) || validGpuAttribute(9u + 21u, 6u, 70u) || validGpuAttribute(9u + 24u, 0u, 70u) || validGpuAttribute(9u + 11u, 0u, 70u) ||
+        !validGpuAttribute(9u + 13u, 5u, 70u) || validGpuAttribute(9u + 14u, 5u, 70u) || !validGpuAttribute(9u + 23u, 3u, 70u) || validGpuAttribute(9u + 12u, 7u, 70u) ||
+        gpuParticleStorageBytes(8u, 70u) != 768u || gpuPresentationStride(70u) != 11u ||
+        gpuPresentationColumns(8u, 70u, 8u) != 0u || gpuPresentationColumns(8u, 70u, 4096u) != 8u) {
+        std::cerr << "GPU named attribute bounds or presentation layout mismatch\n";
         return 1;
     }
     if (kLbGpuUniformNames.size() != kLbGpuUniformByteOffsets.size() ||

@@ -5,7 +5,7 @@ namespace LiberaFx.Unity
     {
         internal static readonly LiberaGpuModule FieldGather = new LiberaGpuModule("LiberaGpuFieldGather", 112,
             new[] { "Clear", "Gather" },
-            new[] { "_Particles", "_CustomData", "_Cells" },
+            new[] { "_Particles", "_Cells" },
             new[]
             {
                 new LiberaGpuModule.Constant("_GridRow0", true, 0, 16, false),

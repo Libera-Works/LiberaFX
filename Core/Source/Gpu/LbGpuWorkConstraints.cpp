@@ -8,29 +8,29 @@ enum ConstraintKernel : std::uint32_t { BeginKernel, SolveKernel, FinishKernel, 
 
 // GpuConstraint.shader.json: resources and constants in its order.
 struct ConstraintConstants {
-    std::uint32_t capacity, spawnTotal, customStride, idOffset, prevOffset, restOffset, invMassOffset, linkOffset;
+    std::uint32_t capacity, spawnTotal, idOffset, prevOffset, restOffset, invMassOffset, linkOffset;
     std::uint32_t restScaleOffset, tensionOffset, pass, iterations, substeps, linkClass, segmentCapacity, pointCapacity;
     float deltaTime, substepTime, compliance, bendCompliance, damping, breakStretch, relaxation;
     std::uint32_t shapeCount;
     float collideRadius, collideFriction;
-    std::uint32_t breakEvents, firstNew, further, particleLayout, reserved[2];
+    std::uint32_t breakEvents, firstNew, further, particleLayout, reserved[3];
 };
-static_assert(sizeof(ConstraintConstants) == 128 && offsetof(ConstraintConstants, deltaTime) == 64);
+static_assert(sizeof(ConstraintConstants) == 128 && offsetof(ConstraintConstants, deltaTime) == 60);
 
 // One list's passes of a Constraint: the bindings that all of them share, and their constants but for what a pass changes.
 struct ConstraintPasses {
     static constexpr auto module = Module::Constraint;
     Builder& builder;
-    std::uint32_t bound[8]; // Particles, CustomData, Positions, Links, TopologyPoints, TopologySegments, TopologyCounters, Events
+    std::uint32_t bound[7]; // Particles, Positions, Links, TopologyPoints, TopologySegments, TopologyCounters, Events
     ConstraintConstants constants{};
     std::uint32_t threads, step = 0;
 
     ConstraintPasses(Builder& to, const ConstraintSettings& settings, const ConstraintStep& input, const ConstraintBuffers& buffers) : builder(to)
     {
-        const std::uint32_t externals[8] = {buffers.particles, buffers.customData, buffers.positions, buffers.links, buffers.noPoints,
+        const std::uint32_t externals[7] = {buffers.particles, buffers.positions, buffers.links, buffers.noPoints,
             buffers.noWords, buffers.noWords, buffers.events};
-        for (auto slot = 0u; slot < 8; ++slot) bound[slot] = given(builder, externals[slot], module, slot);
-        constants = {input.capacity, input.spawnTotal, input.customStride, settings.idOffset, settings.prevOffset, settings.restOffset,
+        for (auto slot = 0u; slot < 7; ++slot) bound[slot] = given(builder, externals[slot], module, slot);
+        constants = {input.capacity, input.spawnTotal, settings.idOffset, settings.prevOffset, settings.restOffset,
             settings.invMassOffset, settings.linkOffset, settings.restScaleOffset, settings.tensionOffset, 0, settings.iterations,
             settings.substeps, 0, 0, 0, 0, 0, settings.compliance, settings.bendCompliance, settings.damping, settings.breakStretch,
             1.5f, // GpuConstraints.Relaxation
@@ -48,12 +48,12 @@ struct ConstraintPasses {
     auto bindAll() -> std::uint32_t
     {
         const auto first = static_cast<std::uint32_t>(builder.bindings.size());
-        builder.bindings.insert(builder.bindings.end(), bound, bound + 8);
+        builder.bindings.insert(builder.bindings.end(), bound, bound + 7);
         return first;
     }
 };
 
-inline auto runs(const ConstraintStep& step) noexcept -> bool { return step.capacity != 0 && step.customStride != 0; }
+inline auto runs(const ConstraintStep& step) noexcept -> bool { return step.capacity != 0; }
 
 } // namespace gpu_work_detail
 
@@ -87,9 +87,9 @@ void addConstraintLinks(Builder& builder, const ConstraintSettings& settings, co
     {
         const auto& gather = gathers[index];
         const auto topology = static_cast<std::uint32_t>(builder.bindings.size());
-        builder.bindings.insert(builder.bindings.end(), passes.bound, passes.bound + 8);
+        builder.bindings.insert(builder.bindings.end(), passes.bound, passes.bound + 7);
         const std::uint32_t externals[3] = {gather.points, gather.segments, gather.counters};
-        for (auto slot = 0u; slot < 3; ++slot) builder.bindings[topology + 4 + slot] = given(builder, externals[slot], Module::Constraint, 4 + slot);
+        for (auto slot = 0u; slot < 3; ++slot) builder.bindings[topology + 3 + slot] = given(builder, externals[slot], Module::Constraint, 3 + slot);
         passes.constants.linkClass = gather.bend;
         passes.constants.segmentCapacity = gather.segmentCapacity;
         passes.constants.pointCapacity = gather.pointCapacity;
@@ -111,7 +111,7 @@ void addConstraintSolve(Builder& builder, const ConstraintSettings& settings, co
     if (buffers.shapes != kLbUnbound)
     {
         solve = passes.bindAll();
-        builder.bindings[solve + 4] = given(builder, buffers.shapes, Module::Constraint, 4);
+        builder.bindings[solve + 3] = given(builder, buffers.shapes, Module::Constraint, 3);
     }
     for (auto pass = 0u; pass < count; ++pass)
     {

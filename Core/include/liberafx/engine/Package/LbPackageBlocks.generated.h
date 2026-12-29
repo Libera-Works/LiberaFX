@@ -193,41 +193,37 @@ struct GpuMetadataRecord final
     Name contentHash;
     std::uint32_t capacity;
     std::uint32_t particleStride;
-    std::uint32_t customFloatStride;
     std::uint32_t hasSpawnRate;
     std::uint32_t dynamicSpawnRate;
     Rows<GpuKernelInfoRecord> kernels;
     Rows<GpuFlowStepRecord> flow;
     Rows<GpuResourceRecord> resources;
     Rows<GpuConstraintRecord> constraints;
-    std::uint32_t zero;
 };
-static_assert(sizeof(GpuMetadataRecord) == 72 && alignof(GpuMetadataRecord) == 8 && std::is_trivially_copyable_v<GpuMetadataRecord>);
+static_assert(sizeof(GpuMetadataRecord) == 64 && alignof(GpuMetadataRecord) == 8 && std::is_trivially_copyable_v<GpuMetadataRecord>);
 static_assert(offsetof(GpuMetadataRecord, spawnRate) == 0);
 static_assert(offsetof(GpuMetadataRecord, programId) == 8);
 static_assert(offsetof(GpuMetadataRecord, contentHash) == 12);
 static_assert(offsetof(GpuMetadataRecord, capacity) == 16);
 static_assert(offsetof(GpuMetadataRecord, particleStride) == 20);
-static_assert(offsetof(GpuMetadataRecord, customFloatStride) == 24);
-static_assert(offsetof(GpuMetadataRecord, hasSpawnRate) == 28);
-static_assert(offsetof(GpuMetadataRecord, dynamicSpawnRate) == 32);
-static_assert(offsetof(GpuMetadataRecord, kernels) == 36);
-static_assert(offsetof(GpuMetadataRecord, flow) == 44);
-static_assert(offsetof(GpuMetadataRecord, resources) == 52);
-static_assert(offsetof(GpuMetadataRecord, constraints) == 60);
+static_assert(offsetof(GpuMetadataRecord, hasSpawnRate) == 24);
+static_assert(offsetof(GpuMetadataRecord, dynamicSpawnRate) == 28);
+static_assert(offsetof(GpuMetadataRecord, kernels) == 32);
+static_assert(offsetof(GpuMetadataRecord, flow) == 40);
+static_assert(offsetof(GpuMetadataRecord, resources) == 48);
+static_assert(offsetof(GpuMetadataRecord, constraints) == 56);
 inline constexpr FieldInfo kLbGpuMetadataFields[] = {
     {"spawnRate", FieldType::F64, false, 1u, 0u, 0u, 0u},
     {"programId", FieldType::Name, false, 1u, 8u, 1024u, 0u},
     {"contentHash", FieldType::Name, false, 1u, 12u, 64u, 64u},
     {"capacity", FieldType::U32, false, 1u, 16u, 0u, 0u},
     {"particleStride", FieldType::U32, false, 1u, 20u, 0u, 0u},
-    {"customFloatStride", FieldType::U32, false, 1u, 24u, 0u, 0u},
-    {"hasSpawnRate", FieldType::Bool, false, 1u, 28u, 0u, 0u},
-    {"dynamicSpawnRate", FieldType::Bool, false, 1u, 32u, 0u, 0u},
-    {"kernels", FieldType::Rows, false, 1u, 36u, 5u, 2u},
-    {"flow", FieldType::Rows, false, 1u, 44u, 6u, 256u},
-    {"resources", FieldType::Rows, false, 1u, 52u, 7u, 4u},
-    {"constraints", FieldType::Rows, true, 1u, 60u, 10u, 8u},
+    {"hasSpawnRate", FieldType::Bool, false, 1u, 24u, 0u, 0u},
+    {"dynamicSpawnRate", FieldType::Bool, false, 1u, 28u, 0u, 0u},
+    {"kernels", FieldType::Rows, false, 1u, 32u, 5u, 2u},
+    {"flow", FieldType::Rows, false, 1u, 40u, 6u, 256u},
+    {"resources", FieldType::Rows, false, 1u, 48u, 7u, 4u},
+    {"constraints", FieldType::Rows, true, 1u, 56u, 10u, 8u},
 };
 
 // A simulation kernel: its LGPK packet and the names of its operators.
@@ -1729,7 +1725,7 @@ inline constexpr RecordInfo kLbGpuBlockRecords[] = {
     {"GpuScope", 56u, 0u, 7u, kLbGpuScopeFields},
     {"GpuContainer", 16u, 0u, 1u, kLbGpuContainerFields},
     {"GpuProgram", 96u, 0u, 11u, kLbGpuProgramFields},
-    {"GpuMetadata", 72u, 4u, 12u, kLbGpuMetadataFields},
+    {"GpuMetadata", 64u, 0u, 11u, kLbGpuMetadataFields},
     {"GpuKernel", 32u, 0u, 5u, kLbGpuKernelFields},
     {"GpuKernelInfo", 12u, 0u, 3u, kLbGpuKernelInfoFields},
     {"GpuFlowStep", 12u, 0u, 3u, kLbGpuFlowStepFields},
@@ -2074,7 +2070,6 @@ struct DrawGpuRenderGraphRecord final
     std::array<double, 2> sizeConstant;
     Data packet;
     std::uint32_t stride;
-    std::uint32_t customStride;
     Rows<DrawRenderOutputRecord> outputs;
     Rows<DrawOperatorRecord> operators;
     Rows<DrawOperatorPackRecord> operatorPacks;
@@ -2082,32 +2077,29 @@ struct DrawGpuRenderGraphRecord final
     DrawPositionSource positionSource;
     Name boundsFallback;
     DrawSizeSource sizeSource;
-    std::uint32_t zero;
 };
-static_assert(sizeof(DrawGpuRenderGraphRecord) == 80 && alignof(DrawGpuRenderGraphRecord) == 8 && std::is_trivially_copyable_v<DrawGpuRenderGraphRecord>);
+static_assert(sizeof(DrawGpuRenderGraphRecord) == 72 && alignof(DrawGpuRenderGraphRecord) == 8 && std::is_trivially_copyable_v<DrawGpuRenderGraphRecord>);
 static_assert(offsetof(DrawGpuRenderGraphRecord, sizeConstant) == 0);
 static_assert(offsetof(DrawGpuRenderGraphRecord, packet) == 16);
 static_assert(offsetof(DrawGpuRenderGraphRecord, stride) == 24);
-static_assert(offsetof(DrawGpuRenderGraphRecord, customStride) == 28);
-static_assert(offsetof(DrawGpuRenderGraphRecord, outputs) == 32);
-static_assert(offsetof(DrawGpuRenderGraphRecord, operators) == 40);
-static_assert(offsetof(DrawGpuRenderGraphRecord, operatorPacks) == 48);
-static_assert(offsetof(DrawGpuRenderGraphRecord, cpuInputs) == 56);
-static_assert(offsetof(DrawGpuRenderGraphRecord, positionSource) == 64);
-static_assert(offsetof(DrawGpuRenderGraphRecord, boundsFallback) == 68);
-static_assert(offsetof(DrawGpuRenderGraphRecord, sizeSource) == 72);
+static_assert(offsetof(DrawGpuRenderGraphRecord, outputs) == 28);
+static_assert(offsetof(DrawGpuRenderGraphRecord, operators) == 36);
+static_assert(offsetof(DrawGpuRenderGraphRecord, operatorPacks) == 44);
+static_assert(offsetof(DrawGpuRenderGraphRecord, cpuInputs) == 52);
+static_assert(offsetof(DrawGpuRenderGraphRecord, positionSource) == 60);
+static_assert(offsetof(DrawGpuRenderGraphRecord, boundsFallback) == 64);
+static_assert(offsetof(DrawGpuRenderGraphRecord, sizeSource) == 68);
 inline constexpr FieldInfo kLbDrawGpuRenderGraphFields[] = {
     {"sizeConstant", FieldType::F64, false, 2u, 0u, 0u, 0u},
     {"base64", FieldType::Bytes, false, 1u, 16u, 0u, 0u},
     {"stride", FieldType::U32, false, 1u, 24u, 0u, 0u},
-    {"customStride", FieldType::U32, false, 1u, 28u, 0u, 0u},
-    {"outputs", FieldType::Rows, false, 1u, 32u, 5u, 64u},
-    {"operators", FieldType::Rows, false, 1u, 40u, 6u, 65536u},
-    {"operatorPacks", FieldType::Rows, false, 1u, 48u, 7u, 256u},
-    {"cpuInputs", FieldType::Rows, false, 1u, 56u, 8u, 4294967295u},
-    {"positionSource", FieldType::Enum, false, 1u, 64u, 3u, 0u},
-    {"boundsFallback", FieldType::Name, false, 1u, 68u, 4096u, 4096u},
-    {"sizeSource", FieldType::Enum, false, 1u, 72u, 3u, 0u},
+    {"outputs", FieldType::Rows, false, 1u, 28u, 5u, 64u},
+    {"operators", FieldType::Rows, false, 1u, 36u, 6u, 65536u},
+    {"operatorPacks", FieldType::Rows, false, 1u, 44u, 7u, 256u},
+    {"cpuInputs", FieldType::Rows, false, 1u, 52u, 8u, 4294967295u},
+    {"positionSource", FieldType::Enum, false, 1u, 60u, 3u, 0u},
+    {"boundsFallback", FieldType::Name, false, 1u, 64u, 4096u, 4096u},
+    {"sizeSource", FieldType::Enum, false, 1u, 68u, 3u, 0u},
 };
 
 // An output in the row of a Render Graph.
@@ -2970,7 +2962,7 @@ inline constexpr RecordInfo kLbDrawBlockRecords[] = {
     {"DrawSortGroup", 4u, 0u, 1u, kLbDrawSortGroupFields},
     {"DrawNode", 64u, 4u, 8u, kLbDrawNodeFields},
     {"DrawRenderer", 424u, 0u, 40u, kLbDrawRendererFields},
-    {"DrawGpuRenderGraph", 80u, 4u, 11u, kLbDrawGpuRenderGraphFields},
+    {"DrawGpuRenderGraph", 72u, 0u, 10u, kLbDrawGpuRenderGraphFields},
     {"DrawRenderOutput", 12u, 0u, 3u, kLbDrawRenderOutputFields},
     {"DrawOperator", 8u, 0u, 2u, kLbDrawOperatorFields},
     {"DrawOperatorPack", 16u, 0u, 4u, kLbDrawOperatorPackFields},

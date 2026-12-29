@@ -92,7 +92,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_pools_take(LiberaGpuPoolsHandle hand
         packets.reserve(program->packetCount);
         for (auto index = 0u; index < program->packetCount; ++index)
             packets.push_back({static_cast<const std::uint8_t*>(program->packets[index].data), static_cast<std::size_t>(program->packets[index].size)});
-        const auto taken = pools->particles.take({program->capacity, program->particleLayout, program->customWords, program->registerWords, packets.data(), program->packetCount});
+        const auto taken = pools->particles.take({program->capacity, program->particleLayout, program->registerWords, packets.data(), program->packetCount});
         *outSlot = {taken.place.pool, taken.place.chunk, taken.place.slot, taken.slots, taken.newChunk ? 1u : 0u};
         return LIBERA_OK;
     }

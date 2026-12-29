@@ -746,7 +746,7 @@ bool FLiberaGpuDefaultEmitterRendererTest::RunTest(const FString& parameters)
     FlushRenderingCommands();
     TestFalse(TEXT("Replacing the effect releases the previous render state"), previousState.IsValid());
     TestTrue(TEXT("An acquired consumer retains its payload without retaining the old effect state"),
-        previousResources.IsValid() && consumerResources->ParticleBuffer() && consumerResources->CustomBuffer());
+        previousResources.IsValid() && consumerResources->ParticleBuffer());
     consumerResources.Reset();
     TestFalse(TEXT("Payload owner releases after its last CPU consumer"), previousResources.IsValid());
     FBox bounds;

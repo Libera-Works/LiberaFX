@@ -160,7 +160,6 @@ struct RenderGraphInput {
 // The external buffers, by index.
 struct RenderGraphBuffers {
     std::uint32_t particles = 0, program = 0;
-    std::uint32_t customData = kLbUnbound;    // none: one zero
     std::uint32_t segments = kLbUnbound, segmentOf = kLbUnbound; // #265: both, for a batch of several effects' draws
 };
 
@@ -274,14 +273,14 @@ LIBERA_RUNTIME_CORE_API auto addStripBox(Builder& builder, const StripBoxInput& 
 struct ConstraintSettings { // of one Constraint, from the package
     std::uint32_t structSize = sizeof(ConstraintSettings);
     std::uint32_t iterations = 0, substeps = 0;
-    std::uint32_t idOffset = 0, prevOffset = 0, restOffset = 0, invMassOffset = 0, linkOffset = 0; // words of the custom data
+    std::uint32_t idOffset = 0, prevOffset = 0, restOffset = 0, invMassOffset = 0, linkOffset = 0; // words of the particle
     std::uint32_t restScaleOffset = kLbUnbound, tensionOffset = kLbUnbound;
     std::uint32_t shapeCount = 0;
     float compliance = 0, bendCompliance = 0, damping = 0, breakStretch = 0, collideRadius = 0, collideFriction = 0;
 };
 struct ConstraintStep {
     std::uint32_t structSize = sizeof(ConstraintStep);
-    std::uint32_t capacity = 0, customStride = 0;  // either 0: nothing runs
+    std::uint32_t capacity = 0;                    // 0: nothing runs
     std::uint32_t particleLayout = 0;              // as in SortInput
     std::uint32_t spawnTotal = 0, spawnCount = 0;  // constraintSpawnTotal after this step's spawns, and how many they are
     std::uint32_t constraint = 0;                  // its place among those of the system
@@ -291,7 +290,7 @@ struct ConstraintStep {
 // The external buffers, by index. positions: 5 float4 a particle, for this step only. links: constraintLinkWords, kept, zeros at first.
 // noPoints (one float4) and noWords (two words) are zeros, for the kernels that read no topology.
 struct ConstraintBuffers {
-    std::uint32_t particles = 0, customData = 0, positions = 0, links = 0, noPoints = 0, noWords = 0, events = 0;
+    std::uint32_t particles = 0, positions = 0, links = 0, noPoints = 0, noWords = 0, events = 0;
     std::uint32_t shapes = kLbUnbound;
 };
 // A built topology whose segments are links of the Constraint.
@@ -328,7 +327,7 @@ struct FieldGatherInput {
     std::uint32_t structSize = sizeof(FieldGatherInput);
     std::uint32_t particles = 0; // 0: nothing runs
     std::uint32_t words = 0;     // of the grid
-    std::uint32_t channel = 0, customStride = 0, customOffset = 0, customWidth = 0, particleLayout = 0; // particleLayout: as in SortInput
+    std::uint32_t channel = 0, customOffset = 0, customWidth = 0, particleLayout = 0; // particleLayout: as in SortInput
     std::uint32_t dims[3] = {};
     float cell = 0;              // metres
     float gridRows[3][4] = {};   // world to grid
@@ -337,8 +336,7 @@ struct FieldGatherInput {
 // World Field: the particles' coarse cells in a table that is all zero before.
 LIBERA_RUNTIME_CORE_API void addFieldReduce(Builder& builder, const FieldReduceInput& input, std::uint32_t particles, std::uint32_t cells);
 // Particle Field: returns the grid, a new buffer.
-LIBERA_RUNTIME_CORE_API auto addFieldGather(Builder& builder, const FieldGatherInput& input, std::uint32_t particles, std::uint32_t customData)
-    -> std::uint32_t;
+LIBERA_RUNTIME_CORE_API auto addFieldGather(Builder& builder, const FieldGatherInput& input, std::uint32_t particles) -> std::uint32_t;
 
 // ---- The strips between particles (#82, #277, #409; GpuTopology.lsl, GpuTopologyCustom.lsl, GpuTopologyInterpolate.lsl) ----
 
@@ -370,9 +368,9 @@ struct TopologyInput {
     float radius = 0, maxDistance = 0, blendWeight = 0, filterLength = 0;
     float uv[4] = {}, tint[4] = {}, center[3] = {};
     float pointRows[3][4] = {};      // simulation space to effect world (#92)
-    // #225: gpu::TopologyDraw::pointValues, the lanes of the value rows behind the first, and the words a particle has in customData.
+    // #225: gpu::TopologyDraw::pointValues, the lanes of the value rows behind the first.
     const std::uint32_t* pointValues = nullptr;
-    std::uint32_t pointValueCount = 0, customStride = 0;
+    std::uint32_t pointValueCount = 0;
     CustomTopologyInput custom;
 };
 // How many elements the buffers have; 0: the topology has no such buffer. Points and history: float4. Meta: uint4. The rest: words.
@@ -388,7 +386,6 @@ struct TopologyBuffers {
     std::uint32_t history = 0, meta = 0, points = 0, segments = 0, counters = 0;
     std::uint32_t drawnPoints = kLbUnbound, drawnSegments = kLbUnbound, drawnCounters = kLbUnbound, starts = kLbUnbound;
     std::uint32_t ranks = kLbUnbound, outputs = kLbUnbound;
-    std::uint32_t customData = kLbUnbound; // the program's named attributes; needed only for pointValues that name one
 };
 
 LIBERA_RUNTIME_CORE_API auto topologySizes(const TopologyInput& input) noexcept -> TopologySizes;
@@ -515,7 +512,7 @@ struct ParticleStepInput {
 };
 // The external buffers and textures, by index. The sampler of the textures is linear and clamps: its binding is kLbUnbound.
 struct ParticleStepBuffers {
-    std::uint32_t particles = 0, customData = 0;
+    std::uint32_t particles = 0;
     std::uint32_t registers = kLbUnbound;         // a batch may do without: its own buffer then
     std::uint32_t worldFields = 0;
     std::uint32_t spawnProgram = 0, updateProgram = 0;

@@ -20,20 +20,17 @@ namespace LiberaFx.Unity
             var source = LiberaFxProjectShaders.Shipped();
             if (source == null || !source.HasKernel("Simulate")) throw new InvalidOperationException("The shared interpreter is missing.");
             var registerCount = BitConverter.ToUInt32(packet, 16);
-            var customStride = BitConverter.ToUInt32(packet, 52) >> 16;
-            var layout = BitConverter.ToUInt32(packet, 52) & 0xffffu;
+            var layout = BitConverter.ToUInt32(packet, 52);
             var compute = LiberaComputeClone.Of(source);
             var words = new uint[packet.Length / 4];
             Buffer.BlockCopy(packet, 0, words, 0, packet.Length);
-            ComputeBuffer particleBuffer = null, custom = null, registers = null, instructions = null,
+            ComputeBuffer particleBuffer = null, registers = null, instructions = null,
                 world = null, mappings = null, events = null, spawnState = null;
             try
             {
                 var count = particles.Length;
                 particleBuffer = LiberaGpuLayout.NewParticles(count, layout);
                 LiberaGpuLayout.Write(particleBuffer, particles, layout);
-                custom = new ComputeBuffer(Math.Max(1, (int)(count * customStride)), 4);
-                custom.SetData(new uint[custom.count]);
                 registers = new ComputeBuffer(Math.Max(1, (int)(count * Math.Max(1u, registerCount))), 4); // #225: register words
                 instructions = new ComputeBuffer(words.Length / 4, 16);
                 instructions.SetData(words);
@@ -46,7 +43,6 @@ namespace LiberaFx.Unity
                 spawnState.SetData(new uint[16]);
                 var kernel = compute.FindKernel("Simulate");
                 compute.SetBuffer(kernel, "_Particles", particleBuffer);
-                compute.SetBuffer(kernel, "_CustomData", custom);
                 compute.SetBuffer(kernel, "_Registers", registers);
                 compute.SetBuffer(kernel, "_Instructions", instructions);
                 compute.SetBuffer(kernel, "_WorldFieldData", world);
@@ -73,7 +69,7 @@ namespace LiberaFx.Unity
             }
             finally
             {
-                particleBuffer?.Release(); custom?.Release(); registers?.Release(); instructions?.Release();
+                particleBuffer?.Release(); registers?.Release(); instructions?.Release();
                 world?.Release(); mappings?.Release(); events?.Release(); spawnState?.Release();
                 UnityEngine.Object.DestroyImmediate(compute);
             }

@@ -25,7 +25,7 @@ auto topologyRule(blocks::GpuTopologyRule rule) noexcept -> TopologyRule
 }
 
 // #225: what the points hold of their particles, a lane each.
-auto pointValues(const BlockReader& in, const blocks::GpuTopologyDrawRecord& entry, const std::string& where, std::uint32_t customStride, TopologyDraw& draw) -> bool
+auto pointValues(const BlockReader& in, const blocks::GpuTopologyDrawRecord& entry, const std::string& where, std::uint32_t particleLayout, TopologyDraw& draw) -> bool
 {
     const auto entries = in.rows(entry.pointValues);
     if (entries.size() == 0) return true;
@@ -34,7 +34,7 @@ auto pointValues(const BlockReader& in, const blocks::GpuTopologyDrawRecord& ent
     for (auto index = std::size_t{}; index < entries.size(); ++index)
     {
         const auto& value = entries[index];
-        if (value.slot > gpu::kLbGpuPointValueNone || value.type > 3 || !gpu::validGpuPointValue(gpu::gpuPointValue(value.slot, value.type), customStride))
+        if (value.slot > gpu::kLbGpuPointValueNone || value.type > 3 || !gpu::validGpuPointValue(gpu::gpuPointValue(value.slot, value.type), particleLayout))
             return in.fail(path(where, index), "expected the slot and the type of a scalar attribute, or of a word of a named one");
         draw.pointValues.push_back(gpu::gpuPointValue(value.slot, value.type));
     }
@@ -43,7 +43,7 @@ auto pointValues(const BlockReader& in, const blocks::GpuTopologyDrawRecord& ent
 }
 
 auto topologyDraw(const BlockReader& in, const blocks::GpuTopologyDrawRecord& entry, const std::string& where, std::uint32_t capacity,
-    std::uint32_t customStride, TopologyDraw& draw) -> bool
+    std::uint32_t particleLayout, TopologyDraw& draw) -> bool
 {
     auto& reader = in.reader;
     draw.nodeId = entry.nodeId;
@@ -128,7 +128,7 @@ auto topologyDraw(const BlockReader& in, const blocks::GpuTopologyDrawRecord& en
     if ((draw.rule == TopologyRule::Custom) != (custom != nullptr))
         return reader.fail(where, "a Custom Topology (and only it) carries its compiled rule graph");
     if (custom && !customTopology(in, *custom, where + ".custom", draw.custom.emplace())) return false;
-    if (!pointValues(in, entry, where + ".pointValues", customStride, draw)) return false;
+    if (!pointValues(in, entry, where + ".pointValues", particleLayout, draw)) return false;
     if (const auto* graph = in.row(entry.renderGraph);
         graph && !renderProgram(reader, graphSource(in, *graph), where + ".renderGraph", RendererKind::Sprite, true, draw.renderGraph.emplace(),
             static_cast<std::uint32_t>(draw.pointValues.size())))
@@ -145,7 +145,7 @@ auto topologyDraw(const BlockReader& in, const blocks::GpuTopologyDrawRecord& en
 using namespace gpu_payload_topology_detail;
 
 auto topologyDraws(const BlockReader& in, const blocks::GpuProgramRecord& record, const std::string& where, std::uint32_t capacity,
-    std::uint32_t customStride, std::vector<TopologyDraw>& out) -> bool
+    std::uint32_t particleLayout, std::vector<TopologyDraw>& out) -> bool
 {
     out.clear();
     const auto entries = in.rows(record.topologyDraws);
@@ -153,7 +153,7 @@ auto topologyDraws(const BlockReader& in, const blocks::GpuProgramRecord& record
     for (auto index = std::size_t{}; index < entries.size(); ++index)
     {
         auto draw = TopologyDraw{};
-        if (!topologyDraw(in, entries[index], path(where, index), capacity, customStride, draw)) return false;
+        if (!topologyDraw(in, entries[index], path(where, index), capacity, particleLayout, draw)) return false;
         for (const auto& other : out)
             if (other.nodeId == draw.nodeId) return in.fail(path(where, index), "duplicate topology draw");
         out.push_back(std::move(draw));
@@ -271,7 +271,7 @@ auto fieldSource(const BlockReader& in, blocks::Rows<blocks::GpuFieldSourceRecor
     return true;
 }
 
-auto particleFields(const BlockReader& in, const blocks::GpuProgramRecord& record, const std::string& where, std::uint32_t customStride,
+auto particleFields(const BlockReader& in, const blocks::GpuProgramRecord& record, const std::string& where, std::uint32_t particleLayout,
     std::vector<ParticleField>& out) -> bool
 {
     out.clear();
@@ -298,13 +298,13 @@ auto particleFields(const BlockReader& in, const blocks::GpuProgramRecord& recor
         {
             row.customOffset = entry.customOffset;
             row.customWidth = entry.customWidth;
-            valid = valid && within(entry.customWidth, 1u, 3u) && entry.customOffset <= customStride && entry.customWidth <= customStride - entry.customOffset;
+            valid = valid && within(entry.customWidth, 1u, 3u) && gpu::validGpuNamedWord(entry.customOffset, entry.customWidth, particleLayout);
         }
         if (!valid)
         {
             out.clear();
             return in.fail(path(where, index), "needs a row below 256, a finite box minimum, a cell of 0.001 to 1000, 1 to 64 "
-                "cells an axis (at most 32768), channel 0 to 2 and custom lanes inside the custom data");
+                "cells an axis (at most 32768), channel 0 to 2 and the words of a named attribute");
         }
         out.push_back(row);
     }

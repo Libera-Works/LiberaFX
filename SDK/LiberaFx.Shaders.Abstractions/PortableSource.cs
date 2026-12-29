@@ -12,6 +12,9 @@ public static partial class PortableSource
 {
     public const string Load = "LIBERA_LOAD";               // LIBERA_LOAD(Resource, index)
     public const string Store = "LIBERA_STORE";             // LIBERA_STORE(Resource, coord, value)
+    public const string LoadRow = "LIBERA_LOAD_ROW";        // LIBERA_LOAD_ROW(Resource of rows, index, row): one row of an element, a uint4
+    public const string StoreRow = "LIBERA_STORE_ROW";      // LIBERA_STORE_ROW(Resource of rows, index, row, value)
+    public const string Layout = "LIBERA_LAYOUT";           // LIBERA_LAYOUT(Resource of rows): its layout word
     public const string SampleLevel = "LIBERA_SAMPLE_LEVEL"; // LIBERA_SAMPLE_LEVEL(Resource, uv, lod)
     public const string Const = "LIBERA_CONST";             // LIBERA_CONST(Constant)
     public const string Splat4 = "LIBERA_SPLAT4";           // LIBERA_SPLAT4(scalar) -> float4

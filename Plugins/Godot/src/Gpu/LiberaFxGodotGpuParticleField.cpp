@@ -82,26 +82,25 @@ auto GpuParticleGatherState::consume(std::vector<std::uint32_t>& out) -> bool
     return true;
 }
 
-auto setupParticleFields(RenderingDevice& device, const GpuWorkPrograms& programs, const RID& particles, const RID& custom,
+auto setupParticleFields(RenderingDevice& device, const GpuWorkPrograms& programs, const RID& particles,
     const std::vector<GpuParticleFieldConfig>& configs, std::vector<std::shared_ptr<GpuParticleGatherState>>& out, String& error) -> Result
 {
     out.clear();
     if (configs.empty()) return Result::Ok;
-    if (!programs.ready() || !particles.is_valid() || !custom.is_valid())
+    if (!programs.ready() || !particles.is_valid())
         return fail(error, "The Particle Field gather is not ready", Result::NotReady);
     for (const auto& config : configs)
     {
         auto state = std::make_shared<GpuParticleGatherState>();
         state->config = config;
         state->particles = particles;
-        state->customData = custom;
         out.push_back(std::move(state));
     }
     return Result::Ok;
 }
 
 auto recordParticleFields(RenderingDevice& device, const GpuWorkPrograms& programs, std::uint32_t capacity,
-    std::uint32_t particleLayout, std::uint32_t customFloatStride, const float* drawRows, const std::vector<std::shared_ptr<GpuParticleGatherState>>& states) -> bool
+    std::uint32_t particleLayout, const float* drawRows, const std::vector<std::shared_ptr<GpuParticleGatherState>>& states) -> bool
 {
     double draw[16]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     if (drawRows)
@@ -141,16 +140,15 @@ auto recordParticleFields(RenderingDevice& device, const GpuWorkPrograms& progra
         input.words = state.words();
         input.channel = config.channel;
         input.particleLayout = particleLayout;
-        input.customStride = customFloatStride;
         input.customOffset = config.customOffset;
         input.customWidth = config.customWidth;
         std::copy(config.dims.begin(), config.dims.end(), input.dims);
         input.cell = static_cast<float>(config.cell);
         std::memcpy(input.gridRows, rows, sizeof input.gridRows);
-        const auto grid = gpu_work::addFieldGather(builder, input, 0, 1);
-        const RID given[]{state.particles, state.customData};
+        const auto grid = gpu_work::addFieldGather(builder, input, 0);
+        const RID given[]{state.particles};
         auto cells = RID{};
-        if (!recordGpuWork(device, programs, builder.view(), given, 2, state.kept, grid, cells) ||
+        if (!recordGpuWork(device, programs, builder.view(), given, 1, state.kept, grid, cells) ||
             device.buffer_get_data_async(cells, Callable(memnew(GatherCallable(shared, static_cast<std::uint32_t>(slot)))), 0, state.words() * 4u) != OK)
             return abandon();
     }

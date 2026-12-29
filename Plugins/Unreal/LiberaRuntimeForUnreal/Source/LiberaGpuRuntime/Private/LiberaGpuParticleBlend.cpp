@@ -21,7 +21,7 @@ void FLiberaGpuState::CaptureRenderPrevious(FRHICommandListImmediate& commandLis
     graph.Execute();
 }
 
-void FLiberaGpuState::AddTopologyPasses(FRDGBuilder& graph, FRDGBufferRef particles, FRDGBufferRef drawn, FRDGBufferRef customData, float time,
+void FLiberaGpuState::AddTopologyPasses(FRDGBuilder& graph, FRDGBufferRef particles, FRDGBufferRef drawn, float time,
     ELiberaGpuTopologyStage stage, int32 linkGroup)
 {
     if (Topologies.IsEmpty()) return;
@@ -34,7 +34,7 @@ void FLiberaGpuState::AddTopologyPasses(FRDGBuilder& graph, FRDGBufferRef partic
         if ((topology.Draw.Links != 0 ? int32(topology.Draw.Group) : INDEX_NONE) != linkGroup) continue;
         if (topology.Draw.bPublishOnly && stage == ELiberaGpuTopologyStage::Frame) continue; // whole after its step
         topology.PointsToEffect = topology.Draw.bDirect ? topology.OwnDraw : topology.OwnDraw * systemDraw;
-        AddLiberaGpuTopologyBuildPasses(graph, topology, particles, drawn, ParticleLayout, customData, CustomFloatStride, Capacity, time, stage, *ProfileName);
+        AddLiberaGpuTopologyBuildPasses(graph, topology, particles, drawn, ParticleLayout, Capacity, time, stage, *ProfileName);
     }
 }
 
@@ -47,7 +47,7 @@ void FLiberaGpuState::BlendRender(FRHICommandListImmediate& commandList, float a
     // A system with topologies is never pooled (CanJoin), so both buffers start at its particle 0.
     FRDGBuilder graph(commandList);
     AddTopologyPasses(graph, graph.RegisterExternalBuffer(resources->Particles), graph.RegisterExternalBuffer(resources->DrawnParticles()),
-        resources->CustomData ? graph.RegisterExternalBuffer(resources->CustomData) : nullptr, TopologyTime, ELiberaGpuTopologyStage::Frame);
+        TopologyTime, ELiberaGpuTopologyStage::Frame);
     graph.Execute();
 }
 
@@ -72,16 +72,6 @@ void FLiberaGpuState::MixParticles(FRHICommandListImmediate& commandList, float 
     AddLiberaGpuWork(graph, builder.view(), {{graph.RegisterExternalBuffer(resources->ParticleBuffer()), nullptr},
         {graph.RegisterExternalBuffer(resources->PreviousParticles), nullptr}, {drawn, nullptr}}, nullptr, *ProfileName);
     resources->BlendedParticles = graph.ConvertToExternalBuffer(drawn);
-    if (resources->PoolSlot) // #278: the slot's custom data beside the mix, so the draws read both at base 0
-    {
-        const auto words = uint64(resources->PoolSlot->Chunk->CustomWords);
-        const auto custom = resources->BlendedCustom ? graph.RegisterExternalBuffer(resources->BlendedCustom)
-            : graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, uint32(FMath::Max<uint64>(1, words))), TEXT("LiberaGpu.BlendedCustom"));
-        if (words > 0)
-            AddCopyBufferPass(graph, custom, 0, graph.RegisterExternalBuffer(resources->CustomBuffer()),
-                uint64(resources->PoolSlot->Place.slot) * words * 4, words * 4);
-        resources->BlendedCustom = graph.ConvertToExternalBuffer(custom);
-    }
     graph.Execute();
     resources->bBlended = true;
 }

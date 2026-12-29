@@ -164,7 +164,6 @@ auto emitter(const payload::Program& program, const Textures& textures, const St
     out.batchFallback = static_cast<std::uint8_t>(liberafx::gpu_batch::programFallback(program)); // #274
     out.capacity = program.capacity;
     out.particleLayout = program.particleLayout;
-    out.customFloatStride = program.customFloatStride;
     out.spawnRate = program.spawnRate.value_or(-1.0);
     out.dynamicSpawnRate = program.dynamicSpawnRate;
     out.spawnRateNode = program.spawnRateSource;

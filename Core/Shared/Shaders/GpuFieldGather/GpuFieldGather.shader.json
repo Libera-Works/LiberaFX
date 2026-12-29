@@ -15,8 +15,6 @@
   "imports": [ "../GpuShared/GpuLayout.generated.lsl" ],
   "resources": [
     { "name": "Particles", "kind": "buffer", "type": "LiberaParticle", "rows": true, "layout": "Layout.w" },
-    // The program's custom attributes: Layout.x words a particle (the interpreter's CustomData).
-    { "name": "CustomData", "kind": "buffer", "type": "uint" },
     { "name": "Cells", "kind": "rwBuffer", "type": "uint" }
   ],
   "constants": [
@@ -29,7 +27,7 @@
     { "name": "Dims", "type": "uint4" },
     // x particle slots to gather (the capacity, at most 65536), y channel (0 density, 1 velocity, 2 custom attribute).
     { "name": "Source", "type": "uint4" },
-    // x custom words a particle, y the attribute's first word, z its lanes (1-3): channel 2 only. w the layout word of the particles.
+    // x the attribute's first word in the particle, y its lanes (1-3): channel 2 only. w the layout word of the particles.
     { "name": "Layout", "type": "uint4" },
     // x the cell size in metres (velocity: grid rows x cell = the Draw Matrix's linear part).
     { "name": "Scale", "type": "float4" }

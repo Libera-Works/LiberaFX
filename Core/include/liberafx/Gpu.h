@@ -51,16 +51,17 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuParticleLayout {
 } LiberaGpuParticleLayout;
 
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_particle_layout(LiberaGpuParticleLayout* outLayout);
-/* Bytes of capacity particles with customStride float lanes each. */
+/* Bytes of capacity particles. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_particle_storage_bytes(uint32_t capacity, uint32_t particleLayout,
-    uint32_t customStride, uint64_t* outBytes);
-/* Whether an attribute slot (built-in, or a custom lane after them) may hold a value type. */
+    uint64_t* outBytes);
+/* Whether an attribute slot (built-in, or a word of the particle after them) may hold a value type: a named one lies behind the fixed rows and
+   not across a row. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_particle_valid_attribute(uint32_t slot, uint32_t type,
-    uint32_t customStride, uint32_t* outValid);
+    uint32_t particleLayout, uint32_t* outValid);
 /* The presentation texture: texels a particle takes (stride) and particles a row (columns; 0 = does not fit in
    maxDimension x maxDimension). */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_particle_presentation(uint32_t capacity,
-    uint32_t customStride, uint32_t maxDimension, uint32_t* outStride, uint32_t* outColumns);
+    uint32_t particleLayout, uint32_t maxDimension, uint32_t* outStride, uint32_t* outColumns);
 
 /* ---- Particle Field: particles gathered into a grid ----
    A cell is 4 words: the weight sum and three value sums, fixed-point so the sum is order-independent (the GPU
@@ -204,7 +205,11 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuProgramInfo {
     uint32_t structSize;
     uint32_t flags; /* LIBERA_GPU_PROGRAM_* */
     uint8_t nodeId[16];
-    uint32_t capacity, customFloatStride;
+    uint32_t capacity;
+    /* #225: which rows a particle has: their number in the lowest 6 bits (16 bytes each, those of its named attributes last), then a bit for
+       each row of the fixed attributes that can be absent. Core works it out from what the kernels write; every record of GpuWork.h that names
+       particles wants it. */
+    uint32_t particleLayout;
     double spawnRate;
     uint8_t spawnRateSource[16];
     uint32_t spawnRateComponent;
@@ -224,9 +229,6 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuProgramInfo {
        index eventSpawnSet. The engine creates SpawnState (16 words) and runs PrepareSpawn before the Spawn packet. */
     uint32_t eventSpawnSet, eventSpawnPerEvent;
     uint32_t constraintCount; /* libera_gpu_payload_constraints, in the order they run */
-    /* #225: which rows a particle has: their number in the lowest 6 bits (16 bytes each), then a bit for each row that can be absent. Core works
-       it out from what the kernels write; every record of GpuWork.h that names particles wants it. */
-    uint32_t particleLayout;
 } LiberaGpuProgramInfo;
 
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuKernelInfo {

@@ -56,7 +56,7 @@ auto CpuParticleWorld::readSprites(const std::uint8_t systemId[16], std::size_t 
     using namespace cpu_particle_sprites_detail;
     using namespace cpu_sprite_upload_detail;
     written = 0;
-    if (!systemId || count == 0 || !upload.program || !upload.particles || (upload.program->customStride && !upload.custom) ||
+    if (!systemId || count == 0 || !upload.program || !upload.particles ||
         (upload.box && !upload.rows) || !usable(*upload.program, upload.customSlots)) return Result::InvalidArgument;
     const auto found = std::find_if(impl_->systems.begin(), impl_->systems.end(),
         [&](const auto& item) { return std::memcmp(systemId, item->id.data(), 16) == 0; });
@@ -66,13 +66,10 @@ auto CpuParticleWorld::readSprites(const std::uint8_t systemId[16], std::size_t 
     const auto& program = *upload.program;
     const auto layout = program.particleLayout;
     auto* words = upload.particles;
-    auto* customs = upload.custom;
     const auto write = [&](const auto& source, double x, double y, double z, double width, double height) {
-        words = gpu::writeGpuUpload(words, layout, source);
-        if (program.customStride) {
-            writeInputs(program, customs, source);
-            customs += program.customStride;
-        }
+        auto* const next = gpu::writeGpuUpload(words, layout, source);
+        writeInputs(program, words, source);
+        words = next;
         if (upload.box) extend(*upload.box, upload.rows, x, y, z);
         if (upload.diagonal) extendDiagonal(*upload.diagonal, width, height);
     };

@@ -43,10 +43,10 @@ struct FLiberaGpuParticleFieldReadback
     // Game thread: whether to gather and the grid rows of this frame's Draw Matrix.
     void Configure(bool enabled, const float rows[12]);
 
-    // Render thread, during a simulation step after the interpreter wrote `particles` (customData: CustomData,
-    // customStride words a particle): takes finished readbacks, then clears, gathers and queues a copy while enabled.
-    void AddPasses(FRDGBuilder& graph, FRDGBufferRef particles, FRDGBufferRef customData, int32 capacity,
-        uint32 particleLayout, uint32 customStride, const TCHAR* profileName);
+    // Render thread, during a simulation step after the interpreter wrote `particles`: takes finished
+    // readbacks, then clears, gathers and queues a copy while enabled.
+    void AddPasses(FRDGBuilder& graph, FRDGBufferRef particles, int32 capacity,
+        uint32 particleLayout, const TCHAR* profileName);
 
     // Render thread: the particles are switched off and begin anew later, so no grid that they had before comes back.
     void Forget();

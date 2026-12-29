@@ -350,7 +350,6 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_program(LiberaGpuPayloadHand
     std::memcpy(full.nodeId, item->nodeId.data(), 16);
     full.capacity = item->capacity;
     full.batchFallback = static_cast<uint32_t>(liberafx::gpu_batch::programFallback(*item)); // #274
-    full.customFloatStride = item->customFloatStride;
     full.particleLayout = item->particleLayout;
     full.spawnRate = item->spawnRate.value_or(0.0);
     std::memcpy(full.spawnRateSource, item->spawnRateSource.data(), 16);

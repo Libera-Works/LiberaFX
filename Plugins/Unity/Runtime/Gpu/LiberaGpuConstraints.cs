@@ -6,7 +6,7 @@ namespace LiberaFx.Unity
 {
     // One entry of the "constraints" of GPU metadata (#108, #193, #469, docs/design/constraint-domain.md; Core
     // GpuConstraintMetadata, read and checked by libera_gpu_payload_constraints), in the order they run: the XPBD solver settings and where
-    // its state lives in each particle's custom words (offsets count 32-bit words; restScaleOffset and tensionOffset
+    // its state lives in named attributes of each particle (offsets count its 32-bit words; restScaleOffset and tensionOffset
     // are 0xffffffff without the attribute). The links come from the program's link topology draws that name this Constraint; linkOffset and restOffset are
     // its own, the other words belong to the particle.
     public sealed class LiberaGpuConstraintMetadata
@@ -40,22 +40,21 @@ namespace LiberaFx.Unity
         readonly ComputeBuffer positions, links, emptyPoints, emptyWords;
         readonly ComputeBuffer[] shapes; // the Constraint Shapes of each one, null without any
         // The step that Begin was given.
-        readonly int capacity, customStride;
+        readonly int capacity;
         readonly uint particleLayout;
-        ComputeBuffer particles, custom, events;
+        ComputeBuffer particles, events;
         int breakEvents;
         uint spawnTotal, spawnCount;
         float deltaTime;
         bool disposed;
 
-        internal LiberaGpuConstraintPasses(LiberaGpuConstraintMetadata[] constraints, int capacity, uint particleLayout, int customStride)
+        internal LiberaGpuConstraintPasses(LiberaGpuConstraintMetadata[] constraints, int capacity, uint particleLayout)
         {
             if (constraints == null || constraints.Length == 0) throw new ArgumentException("GPU constraints need at least one Constraint.", nameof(constraints));
-            if (capacity <= 0 || customStride <= 0) throw new ArgumentException("GPU constraints need particles and custom words.");
+            if (capacity <= 0) throw new ArgumentException("GPU constraints need particles.");
             this.constraints = constraints;
             shapes = new ComputeBuffer[constraints.Length];
             this.capacity = capacity;
-            this.customStride = customStride;
             this.particleLayout = particleLayout;
             try
             {
@@ -84,14 +83,13 @@ namespace LiberaFx.Unity
 
         internal int Count => constraints.Length;
 
-        // Between the Spawn and Update interpreter dispatches: binds the step's particle and custom-data buffers (the interpreter's) and
+        // Between the Spawn and Update interpreter dispatches: binds the step's particle buffer (the interpreter's) and
         // its constants for every kernel, then Begin. spawnTotal: the absolute spawn count after this step's spawns. breakEvents: the
         // first copy of `events` that takes the links this step breaks (0: nobody reads them).
-        internal void Begin(ComputeBuffer particles, ComputeBuffer custom, ComputeBuffer events, int breakEvents, uint spawnTotal, uint spawnCount, float deltaTime)
+        internal void Begin(ComputeBuffer particles, ComputeBuffer events, int breakEvents, uint spawnTotal, uint spawnCount, float deltaTime)
         {
             if (disposed) throw new ObjectDisposedException(nameof(LiberaGpuConstraintPasses));
             this.particles = particles;
-            this.custom = custom;
             this.events = events;
             this.breakEvents = breakEvents;
             this.spawnTotal = spawnTotal;
@@ -109,7 +107,6 @@ namespace LiberaFx.Unity
             ref var item = ref LiberaGpuWork.AddConstraint(work, pass);
             item.constraint = (uint)constraint;
             item.particles = LiberaGpuWork.Give(particles);
-            item.customData = LiberaGpuWork.Give(custom);
             item.positions = LiberaGpuWork.Give(positions);
             item.links = LiberaGpuWork.Give(links);
             item.noPoints = LiberaGpuWork.Give(emptyPoints);
@@ -117,7 +114,6 @@ namespace LiberaFx.Unity
             item.events = LiberaGpuWork.Give(events);
             if (shapes[constraint] != null) item.shapes = LiberaGpuWork.Give(shapes[constraint]);
             item.capacity = (uint)capacity;
-            item.customStride = (uint)customStride;
             item.particleLayout = particleLayout;
             item.spawnTotal = spawnTotal;
             item.spawnCount = spawnCount;

@@ -54,7 +54,7 @@ internal static class RenderGraphTests
         {
             var (program, reason) = LiberaFx.Services.Gpu.GpuRenderGraph.CompileCpuRenderer(ColorFrom(attribute, "ScalarToVector4", "Vector4ToColor"));
             Require(program is not null && program.Inputs.Count == 1 && program.Inputs[0].Source == source &&
-                program.Inputs[0].Width == width && program.CustomStride == width,
+                program.Inputs[0].Width == width && program.Inputs[0].Offset >= 8,
                 $"Render Particle {attribute} is uploaded from the CPU particle ({reason}).");
         }
         var (oriented, orientationReason) = LiberaFx.Services.Gpu.GpuRenderGraph.CompileCpuRenderer(ColorFrom("orientation", "Vector4ToColor"));

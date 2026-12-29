@@ -1,7 +1,7 @@
 // #250 fixed-step render interpolation: each slot drawn between its previous step and its last step by Alpha. A slot
 // that holds another particle than before (dead then, dead now, another seed, or younger: the slot was reused) draws
-// its last step as it is. Position, age, colour, size and rotation are mixed; velocity, lifetime and
-// the seed / alive words are the last step's. Portable Libera shader source: see docs/design/shader-sdk.md.
+// its last step as it is. Position, age, colour, size and rotation are mixed; velocity, lifetime,
+// the seed / alive words and the named attributes are the last step's. Portable Libera shader source: see docs/design/shader-sdk.md.
 LIBERA_DECLARATIONS
 
 float LiberaBlend1(float from, float to, float alpha) { return from + (to - from) * alpha; }
@@ -28,4 +28,7 @@ void BlendMain(uint3 id)
         LiberaParticleSetRotation(p, LiberaBlend1(LiberaParticleGetRotation(q), LiberaParticleGetRotation(p), alpha));
     }
     LIBERA_STORE(Drawn, i, p);
+    uint shape = LIBERA_CONST(ParticleLayout);
+    LIBERA_LOOP for (uint row = LiberaParticle_FIXED_ROWS(shape); row < LiberaParticle_ROWS(shape); ++row)
+        LIBERA_STORE_ROW(Drawn, i, row, LIBERA_LOAD_ROW(Particles, LIBERA_CONST(ParticleBase) + i, row));
 }

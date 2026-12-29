@@ -86,7 +86,7 @@ auto verifyEmitterOwnership() -> bool
     };
     {
         auto first = make(1);
-        ok = ok && !first.particles.is_valid() && !first.customStorage.is_valid() &&
+        ok = ok && !first.particles.is_valid() &&
             !first.kernelResources[0].storage.is_valid() && !first.outputTexture.is_valid();
         first.kernels[0].packet.ptrw()[0] = 99;
         ok = ok && config.kernels[0].packet[0] == 17;
@@ -220,7 +220,6 @@ auto publishParticleTexture(RenderingDevice& device, const RID& pipeline, const 
     device.compute_list_bind_compute_pipeline(list, pipeline);
     device.compute_list_bind_uniform_set(list, resourceOwner.publishUniforms, 0);
     putWord(parameters.ptrw(), emitter.capacity);
-    putWord(parameters.ptrw() + 4, emitter.customFloatStride);
     putWord(parameters.ptrw() + 8, emitter.presentationColumns);
     putWord(parameters.ptrw() + 12, emitter.presentationStride);
     // The Render Graph output rows: floats per particle and RGBA32F texels per particle (0 = none).
@@ -317,27 +316,6 @@ auto setupEmitter(RenderingDevice& device, const RID& publishShader, const RID& 
         if (!resourceOwner.previousParticles.is_valid() || !resourceOwner.drawnParticles.is_valid())
             return fail(error, "Could not allocate the GPU particles drawn between steps", Result::InsufficientWork);
     }
-    const auto customBytes = std::max(std::uint64_t{4}, std::uint64_t{emitter.capacity} * emitter.customFloatStride * sizeof(float));
-    if (initial.resize(customBytes) != OK)
-    {
-        return fail(error, "Could not stage custom particle storage", Result::InsufficientWork);
-    }
-    initial.fill(0);
-    if (!pooled)
-    {
-        resourceOwner.customStorage = device.storage_buffer_create(static_cast<std::uint32_t>(customBytes), initial);
-        if (!resourceOwner.customStorage.is_valid())
-        {
-            return fail(error, "Could not allocate Godot custom particle storage", Result::InsufficientWork);
-        }
-    }
-    else if (emitter.renderBlend)
-    {
-        // #278: the drawn custom data beside drawnParticles (LiberaFxGodotGpuBlend.cpp), so the draws read both at 0.
-        resourceOwner.drawnCustom = device.storage_buffer_create(static_cast<std::uint32_t>(customBytes), initial);
-        if (!resourceOwner.drawnCustom.is_valid())
-            return fail(error, "Could not allocate the drawn custom particle data", Result::InsufficientWork);
-    }
     const auto registerBytes = std::uint64_t{emitter.capacity} * resourceOwner.registerCount * 4; // #225: register words
     if (registerBytes > 512ull * 1024 * 1024)
     {
@@ -415,9 +393,9 @@ auto setupEmitter(RenderingDevice& device, const RID& publishShader, const RID& 
         return fail(error, "GPU particle presentation requires RGBA32Float storage and sampling", Result::UnsupportedBinary);
     }
     auto format = Ref<RDTextureFormat>{};
-    emitter.presentationColumns = liberafx::gpu::gpuPresentationColumns(emitter.capacity, emitter.customFloatStride,
+    emitter.presentationColumns = liberafx::gpu::gpuPresentationColumns(emitter.capacity, emitter.particleLayout,
         device.limit_get(RenderingDevice::LIMIT_MAX_TEXTURE_SIZE_2D));
-    emitter.presentationStride = liberafx::gpu::gpuPresentationStride(emitter.customFloatStride);
+    emitter.presentationStride = liberafx::gpu::gpuPresentationStride(emitter.particleLayout);
     if (!emitter.presentationColumns) return fail(error, "GPU particle data exceeds this device's texture limits", Result::InsufficientWork);
     format.instantiate();
     format->set_texture_type(RenderingDevice::TEXTURE_TYPE_2D);
@@ -506,7 +484,6 @@ auto setupEmitter(RenderingDevice& device, const RID& publishShader, const RID& 
     auto bindings = TypedArray<RDUniform>{};
     bindings.append(storageUniform(0, resourceOwner.drawParticles())); // #250: the presentation materials read
     bindings.append(imageUniform(1, resourceOwner.output));
-    bindings.append(storageUniform(2, resourceOwner.drawCustom()));
     bindings.append(storageUniform(5, resourceOwner.renderOutputs));
     bindings.append(imageUniform(6, resourceOwner.renderOutput));
     resourceOwner.publishUniforms = device.uniform_set_create(bindings, publishShader, 0);
@@ -699,7 +676,7 @@ auto stepInput(const Emitter& emitter, const GpuParticleStep& step) -> gpu_work:
 
 auto stepBuffers(const EmitterResources& resources, const GpuStepContext& context) -> std::array<RID, GivenStepBuffers>
 {
-    auto given = std::array<RID, GivenStepBuffers>{resources.particles, resources.customStorage, resources.registers,
+    auto given = std::array<RID, GivenStepBuffers>{resources.particles, resources.registers,
         resources.worldFields.is_valid() ? resources.worldFields : context.emptyWorldFields, resources.kernelResources[0].storage,
         resources.kernelResources[1].storage};
     for (auto slot = 0u; slot < kLbMaxFlowResources; ++slot)
@@ -753,7 +730,7 @@ auto recordParticleSimulation(RenderingDevice& device, std::int64_t& list, const
 
     // #108: Begin binds this step's spawns to their spawn ids and stores the step-start positions; the first Constraint's
     // links are made there, where new particles stand at their birth (#469).
-    const auto constraintStep = GpuConstraintStep{emitter.capacity, emitter.particleLayout, emitter.customFloatStride, step.births.constraintTotal, step.births.count, step.delta};
+    const auto constraintStep = GpuConstraintStep{emitter.capacity, emitter.particleLayout, step.births.constraintTotal, step.births.count, step.delta};
     const auto linkConstraint = [&](std::size_t constraint)
     {
         return recordConstraintLinks(device, list, *constraints, *topologies, emitter.constraints, constraint, resources.constraintSolver,

@@ -35,11 +35,11 @@ FLiberaGpuConstraintBuffers CreateLiberaGpuConstraintBuffers(FRDGBuilder& graph,
 // What the passes of one simulation step share. SpawnTotal: the absolute count after the step's SpawnCount spawns.
 struct FLiberaGpuConstraintStep
 {
-    FRDGBufferRef Particles = nullptr, CustomData = nullptr;
-    uint32 Capacity = 0, ParticleLayout = 0, CustomStride = 0, SpawnTotal = 0, SpawnCount = 0;
+    FRDGBufferRef Particles = nullptr;
+    uint32 Capacity = 0, ParticleLayout = 0, SpawnTotal = 0, SpawnCount = 0;
     float DeltaTime = 0;
     const TCHAR* ProfileName = TEXT("");
-    bool Runs() const { return Capacity != 0 && CustomStride != 0; }
+    bool Runs() const { return Capacity != 0; }
 };
 
 // Begin, between the Spawn and Update interpreter passes.

@@ -1,12 +1,12 @@
 // #225: the lanes a GPU ribbon's strip point gets of its particle's declared attributes, for its Procedural Material and its
-// Render Graph. The module declares CustomData (the program's named attributes) and PointValues: word 0 the words a particle
-// has in CustomData, then a word per lane, four to a value row: the attribute's packet slot, and from bit 16 its kind
-// (0 float, 1 int, 2 uint, 3 bool). A slot past the last word is an attribute that nothing writes: 0.
+// Render Graph. The module declares Particles and PointValues: a word per lane, four to a value row: the attribute's packet
+// slot, and from bit 16 its kind (0 float, 1 int, 2 uint, 3 bool). A slot past the particle's last word is an attribute that
+// nothing writes: 0. A named one comes from the last step, also when p is drawn between two (#277).
 // After GpuLayout.generated.lsl. Portable Libera shader source: see docs/design/shader-sdk.md.
 
 float LiberaRibbonPointLane(LiberaParticle p, uint source, uint lane)
 {
-    uint value = LIBERA_LOAD(PointValues, 1u + lane);
+    uint value = LIBERA_LOAD(PointValues, lane);
     uint slot = value & 65535u;
     uint kind = value >> 16u;
     uint bits = 0u;
@@ -16,9 +16,9 @@ float LiberaRibbonPointLane(LiberaParticle p, uint source, uint lane)
     }
     else
     {
-        uint stride = LIBERA_LOAD(PointValues, 0u);
         uint word = slot - LIBERA_PARTICLE_NAMED_SLOT;
-        if (word < stride) bits = LIBERA_LOAD(CustomData, source * stride + word);
+        if (word / 4u < LiberaParticle_ROWS(LIBERA_LAYOUT(Particles)))
+            bits = LiberaParticleNamedGet(LIBERA_LOAD_ROW(Particles, source, word / 4u), word % 4u, 0u).x;
     }
     if (kind == 1u) return float(asint(bits));
     if (kind == 2u) return float(bits);

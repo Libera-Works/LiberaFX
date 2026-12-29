@@ -357,7 +357,7 @@ namespace LiberaFx
     {
         internal uint structSize, flags;
         internal fixed byte nodeId[16];
-        internal uint capacity, customFloatStride;
+        internal uint capacity, particleLayout;
         internal double spawnRate;
         internal fixed byte spawnRateSource[16];
         internal uint spawnRateComponent, resourceCount, rendererCount, topologyDrawCount, particleFieldCount, fieldSourceTagCount;
@@ -368,7 +368,7 @@ namespace LiberaFx
         internal fixed byte discontinuityRows[96];
         internal fixed byte burstCountNode[16];
         internal fixed byte burstValueNode[16];
-        internal uint pointSetPublishCount, nodePackCount, eventSpawnSet, eventSpawnPerEvent, constraintCount, particleLayout;
+        internal uint pointSetPublishCount, nodePackCount, eventSpawnSet, eventSpawnPerEvent, constraintCount;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -1141,9 +1141,9 @@ namespace LiberaFx
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe partial struct NativeGpuPoolProgram
     {
-        internal uint structSize, capacity, customWords, registerWords;
+        internal uint structSize, capacity, particleLayout, registerWords;
         internal NativeGpuPoolPacket* packets;
-        internal uint packetCount, particleLayout;
+        internal uint packetCount;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -1229,8 +1229,8 @@ namespace LiberaFx
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe partial struct NativeGpuWorkGraph
     {
-        internal uint structSize, owner, particles, program, customData, segments, segmentOf, count, particleBase, particleLayout;
-        internal uint outputStride, positionSlot, registers, qualityTier;
+        internal uint structSize, owner, particles, program, segments, segmentOf, count, particleBase, particleLayout, outputStride;
+        internal uint positionSlot, registers, qualityTier;
         internal float time, sizeScale, finishTime, finishProgress;
         internal fixed float view[16];
         internal fixed float draw[16];
@@ -1331,7 +1331,7 @@ namespace LiberaFx
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe partial struct NativeGpuWorkStepBuffers
     {
-        internal uint particles, customData, registers, worldFields, spawnProgram, updateProgram;
+        internal uint particles, registers, worldFields, spawnProgram, updateProgram;
         internal fixed uint textures[4];
         internal uint events, spawnState, fieldMappings;
     }
@@ -1352,6 +1352,7 @@ namespace LiberaFx
     {
         internal uint structSize, owner, part;
         internal NativeGpuWorkStepBuffers buffers;
+        internal uint reserved;
         internal NativeGpuWorkStepValues values;
     }
 
@@ -1378,7 +1379,7 @@ namespace LiberaFx
         internal uint includeSelf, links, trailPoints, maxNeighbors, subdivisions, curve, crossRibbon, loop, valueRows, uvMode, particles;
         internal uint drawn, pointRows, history, meta, points, segments, counters, drawnPoints, drawnSegments, drawnCounters, starts;
         internal uint ranks, outputs, customProgram, customRegisters, customStride, customLinkTo, customWidth, customColor, customWrap;
-        internal uint customInputCount, customData, customDataStride, pointValueCount;
+        internal uint customInputCount, pointValueCount;
         internal float time, maxAge, minDistance, maxSegment, maxLength, tailWidth, tailAlpha, width, radius, maxDistance, blendWeight;
         internal float filterLength;
         internal fixed float uv[4];
@@ -1426,8 +1427,8 @@ namespace LiberaFx
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe partial struct NativeGpuWorkConstraint
     {
-        internal uint structSize, owner, pass, constraint, particles, customData, positions, links, noPoints, noWords, events, shapes;
-        internal uint capacity, customStride, spawnTotal, spawnCount, breakEvents;
+        internal uint structSize, owner, pass, constraint, particles, positions, links, noPoints, noWords, events, shapes, capacity;
+        internal uint spawnTotal, spawnCount, breakEvents;
         internal float deltaTime;
         internal uint iterations, substeps, idOffset, prevOffset, restOffset, invMassOffset, linkOffset, restScaleOffset, tensionOffset;
         internal uint shapeCount;
@@ -1447,7 +1448,7 @@ namespace LiberaFx
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe partial struct NativeGpuWorkFieldGather
     {
-        internal uint structSize, owner, particles, customData, count, particleLayout, channel, customStride, customOffset, customWidth;
+        internal uint structSize, owner, particles, count, particleLayout, channel, customOffset, customWidth;
         internal fixed uint dims[3];
         internal float cell;
         internal fixed float gridRows[12];
@@ -1903,7 +1904,7 @@ namespace LiberaFx
     {
         internal uint structSize, hasProgram, stride, instructions, registers;
         internal fixed int slots[6];
-        internal uint customStride, inputCount, positionSource, sizeSource, particleLayout;
+        internal uint particleLayout, inputCount, positionSource, sizeSource;
         internal fixed double sizeConstant[2];
     }
 
@@ -3271,11 +3272,11 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_gpu_particle_layout(ref NativeGpuParticleLayout outLayout);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_gpu_particle_storage_bytes(uint capacity, uint particleLayout, uint customStride, out ulong outBytes);
+        internal static extern NativeResult libera_gpu_particle_storage_bytes(uint capacity, uint particleLayout, out ulong outBytes);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_gpu_particle_valid_attribute(uint slot, uint type, uint customStride, out uint outValid);
+        internal static extern NativeResult libera_gpu_particle_valid_attribute(uint slot, uint type, uint particleLayout, out uint outValid);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_gpu_particle_presentation(uint capacity, uint customStride, uint maxDimension, out uint outStride, out uint outColumns);
+        internal static extern NativeResult libera_gpu_particle_presentation(uint capacity, uint particleLayout, uint maxDimension, out uint outStride, out uint outColumns);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_gpu_payload_read(byte* gpu, ulong gpuBytes, byte* renderConfiguration, ulong renderConfigurationBytes, uint featureLevel, out IntPtr outPayload, byte* message, ulong messageCapacity);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
@@ -4361,7 +4362,7 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_render_description_draw_cpu_sprite_gpu(IntPtr description, uint draw, ref NativeDrawCpuSpriteGpu outInfo);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_cpu_sprite_gpu_pack(NativeCpuSpriteGpuInput* inputs, uint inputCount, uint customStride, uint particleLayout, NativeRenderParticle* particles, ulong count, double* custom, uint customSlots, uint* particleWords, float* customWords, float* randoms);
+        internal static extern NativeResult libera_cpu_sprite_gpu_pack(NativeCpuSpriteGpuInput* inputs, uint inputCount, uint particleLayout, NativeRenderParticle* particles, ulong count, double* custom, uint customSlots, uint* particleWords, float* randoms);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_cpu_sprite_gpu_position_box(NativeRenderParticle* particles, ulong count, double* rows, out NativeCpuSpriteGpuBox outBox);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]

@@ -26,7 +26,7 @@ internal static partial class Program
         var compiled = GpuCompiler.Compile(program);
         foreach (var kernel in compiled.RegisterKernels)
             Check(kernel.Instructions.All(instruction => (uint)instruction.Opcode < 60u), "Goal ops leave only existing opcodes.");
-        Check(compiled.CustomFloatStride == 6, "Home and Target are six custom floats.");
+        Check(compiled.Record.NamedNumbers == 6, "Home and Target are six floats.");
 
         var lowered = GpuGoalLowering.Lower(program);
         var spawnKernel = lowered.Kernels.Single(kernel => kernel.Id == "spawn");

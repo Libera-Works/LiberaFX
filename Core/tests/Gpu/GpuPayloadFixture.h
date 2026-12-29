@@ -64,8 +64,8 @@ inline auto kernel(const std::string& id, std::uint32_t stage) -> std::vector<st
 }
 
 // A Render-stage packet (#225 format) that stores one value into the first floats of the output row: a uniform read, or the
-// sum of two pool constants (one Float word, 0).
-inline auto renderPacket(std::uint32_t uniform = 0, std::uint32_t floats = 16) -> std::vector<std::uint8_t>
+// sum of two pool constants (one Float word, 0). layout: of the particles; 0 for a ribbon.
+inline auto renderPacket(std::uint32_t uniform = 0, std::uint32_t floats = 16, std::uint32_t layout = gpu::gpuParticleLayout(0)) -> std::vector<std::uint8_t>
 {
     auto bytes = std::vector<std::uint8_t>(64 + (1 + floats) * 32 + 16);
     std::memcpy(bytes.data(), "LGPK", 4);
@@ -76,6 +76,7 @@ inline auto renderPacket(std::uint32_t uniform = 0, std::uint32_t floats = 16) -
     put(bytes, 20, 2);
     put(bytes, 24, gpu::kLbGpuBuiltInPacketHash);
     put(bytes, 28, 1);
+    put(bytes, 52, layout);
     constexpr auto constantZero = 0x80000000u; // pool word 0, Float
     put(bytes, 64 + 0, uniform != 0 ? 2u : 3u);
     put(bytes, 64 + 4, 0);
@@ -125,7 +126,7 @@ inline auto delivery() -> std::string
     auto flow = R"([{"id":"spawn","kind":"Spawn","kernelId":")" + spawnKernel + R"("},{"id":"update","kind":"Update","kernelId":")" +
         updateKernel + R"("},{"id":"render","kind":"RenderSprite","kernelId":null,"resourceId":null}])";
     auto metadata = R"({"version":1,"purpose":"SourceExport","runtimeExecuted":false,"particleStride":32,"programId":"p",)"
-        R"("contentHash":")" + hash + R"(","capacity":100,"customFloatStride":0,"hasSpawnRate":true,"spawnRate":10,)"
+        R"("contentHash":")" + hash + R"(","capacity":100,"hasSpawnRate":true,"spawnRate":10,)"
         R"("dynamicSpawnRate":false,"unknownKey":[1,2],"kernels":)" + kernels + R"(,"flow":)" + flow + R"(,"resources":[]})";
     auto renderer = R"({"flowId":"render","renderer":"builtin:sprite","material":"builtin:default-sprite-alpha","sizeScale":2,)"
         R"("frameBlend":true,"renderGraph":{"base64":")" + base64(renderPacket()) + R"(",)" + renderOperators + R"(,"stride":16,"outputs":)" + spriteOutputs +

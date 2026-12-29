@@ -61,7 +61,6 @@ void DispatchBatch(FRHICommandListImmediate& commandList, const TArray<FLiberaGp
     // A batched program reads no World Fields (its fallback reason would have kept it out).
     auto worldFieldWords = 0u;
     inputs.Add(inputs.Buffers.particles, {graph.RegisterExternalBuffer(pool.Particles)});
-    inputs.Add(inputs.Buffers.customData, {graph.RegisterExternalBuffer(pool.CustomData)});
     inputs.Add(inputs.Buffers.worldFields, {AddLiberaGpuWorldFieldUpload(graph, nullptr, {}, *leader.ProfileName, worldFieldWords)});
     for (auto index = 0; index < kLbLiberaGpuFlowMapTextureCount; ++index) inputs.Add(inputs.Buffers.textures[index], {nullptr, nullptr, textures[index]});
     for (const auto& step : leader.Flow)

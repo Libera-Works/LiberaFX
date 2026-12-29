@@ -120,18 +120,18 @@ void packets()
     auto use = PacketUse{};
     auto message = std::string{};
     auto bytes = kernel(spawnKernel, 0);
-    require(validateKernelPacket(bytes.data(), bytes.size(), spawnKernel, 0, 0, use, &message) == Result::Ok);
-    require(validateKernelPacket(bytes.data(), bytes.size(), updateKernel, 0, 0, use, &message) == Result::InvalidBinary);
+    require(validateKernelPacket(bytes.data(), bytes.size(), spawnKernel, 0, use, &message) == Result::Ok);
+    require(validateKernelPacket(bytes.data(), bytes.size(), updateKernel, 0, use, &message) == Result::InvalidBinary);
     require(message.find("identity") != std::string::npos);
-    require(validateKernelPacket(bytes.data(), bytes.size(), spawnKernel, 1, 0, use, &message) == Result::InvalidBinary);
+    require(validateKernelPacket(bytes.data(), bytes.size(), spawnKernel, 1, use, &message) == Result::InvalidBinary);
     auto update = kernel(updateKernel, 1);
     put(update, 48, 0); // default age flag must be set when no age store
-    require(validateKernelPacket(update.data(), update.size(), updateKernel, 1, 0, use, &message) == Result::InvalidBinary);
+    require(validateKernelPacket(update.data(), update.size(), updateKernel, 1, use, &message) == Result::InvalidBinary);
     put(update, 48, 2); // only a packet that stores the age can hold it
-    require(validateKernelPacket(update.data(), update.size(), updateKernel, 1, 0, use, &message) == Result::InvalidBinary);
+    require(validateKernelPacket(update.data(), update.size(), updateKernel, 1, use, &message) == Result::InvalidBinary);
     auto version = kernel(spawnKernel, 0);
     put(version, 4, 2);
-    require(validateKernelPacket(version.data(), version.size(), spawnKernel, 0, 0, use, &message) == Result::UnsupportedBinary);
+    require(validateKernelPacket(version.data(), version.size(), spawnKernel, 0, use, &message) == Result::UnsupportedBinary);
     // #225: one instruction, Add of two pool constants into register word 0; then an unsupported opcode, a
     // non-finite constant, a read of a never-written word and a misaligned Float3 destination.
     constexpr auto none = 0xffffffffu;
@@ -147,7 +147,7 @@ void packets()
         put(constant, 64 + 8, a);
         put(constant, 64 + 12, a);
         for (const auto at : {16u, 20u}) put(constant, 64 + at, none);
-        return validateKernelPacket(constant.data(), constant.size(), spawnKernel, 0, 0, use, &message);
+        return validateKernelPacket(constant.data(), constant.size(), spawnKernel, 0, use, &message);
     };
     require(add(3, floatConstant, 0, 0) == Result::Ok);
     require(add(50, floatConstant, 0, 0) == Result::UnsupportedBinary);
@@ -183,7 +183,7 @@ void packets()
         put(words, at + 28, 0);
     };
     const auto float3Constant = 0x80000000u | 5u << 24;
-    const auto validWords = [&] { return validateKernelPacket(words.data(), words.size(), spawnKernel, 0, 0, use, &message); };
+    const auto validWords = [&] { return validateKernelPacket(words.data(), words.size(), spawnKernel, 0, use, &message); };
     instruction(0, 3, 5, 4, float3Constant, float3Constant, none); // Float3 at word 4
     instruction(1, 3, 0, 5, floatConstant, floatConstant, none);   // Float at word 5 breaks it
     instruction(2, 3, 5, 0, 4u | 5u << 24, float3Constant, none);  // reads the broken Float3
@@ -225,7 +225,7 @@ void packets()
         put(read, 64 + 8, 0x80000000u | 6u << 24);
         for (const auto at : {12u, 16u, 20u}) put(read, 64 + at, none);
         put(read, 64 + 28, attribute);
-        return validateKernelPacket(read.data(), read.size(), spawnKernel, 0, 0, use, &message);
+        return validateKernelPacket(read.data(), read.size(), spawnKernel, 0, use, &message);
     };
     for (const auto attribute : {8u, 23u, 0xffffu})
         for (const auto type : {0u, 4u, 5u, 6u}) require(readAt(attribute, type) == Result::Ok);
@@ -250,7 +250,7 @@ void packets()
         put(random, 64 + 12, b);
         put(random, 64 + 16, c);
         put(random, 64 + 20, none);
-        return validateKernelPacket(random.data(), random.size(), spawnKernel, 0, 0, use, &message);
+        return validateKernelPacket(random.data(), random.size(), spawnKernel, 0, use, &message);
     };
     require(randomAt(uintConstant(1), uintConstant(2)) == Result::Ok);
     require(randomAt(uintConstant(1), none) == Result::Ok);
@@ -294,7 +294,7 @@ void operatorNames()
     auto message = std::string{};
     auto simulation = kernel(spawnKernel, 0);
     put(simulation, 24, 80);
-    require(validateKernelPacket(simulation.data(), simulation.size(), spawnKernel, 0, 0, use, &message) == Result::UnsupportedBinary &&
+    require(validateKernelPacket(simulation.data(), simulation.size(), spawnKernel, 0, use, &message) == Result::UnsupportedBinary &&
         message.find("libera.nodes.gpu") != std::string::npos);
     // Missing lists, an operator without a name, an unknown name.
     bytes = renderPacket();
@@ -483,7 +483,7 @@ void rules()
     rejects(withPrograms(R"("spawnRate":10)", R"("spawnRate":-1)"), "spawnRate");
     rejects(withPrograms(R"("particleStride":32)", R"("particleStride":80)"), "export the effect again");
     // #225: the layout word is what Core works out of the writes of both kernels, in both packets.
-    for (const auto word : {0u, 1u, 3u, 67u, 131u, 196u, 256u + 2u, 0x100u})
+    for (const auto word : {0u, 1u, 3u, 67u, 131u, 196u, 256u + 2u, 0x100u, 2u | 1u << 16})
         for (const auto& [id, stage] : {std::pair{spawnKernel, 0u}, std::pair{updateKernel, 1u}})
         {
             auto bytes = kernel(id, stage);
@@ -493,7 +493,6 @@ void rules()
     rejects(withPrograms(R"("runtimeExecuted":false)", R"("runtimeExecuted":true)"));
     rejects(withPrograms(R"("rendererBindingsVersion":1)", R"("rendererBindingsVersion":2)"), "version");
     rejects(withPrograms(R"("dispatchGroupsX":2})", R"("dispatchGroupsX":3})"));
-    rejects(withPrograms(R"("customFloatStride":0)", R"("customFloatStride":1)"), "kernel");
     {
         // The 64-byte header ends "AA=": a non-zero dropped bit, then a padding group inside the text.
         const auto padded = base64(kernel(spawnKernel, 0));
@@ -505,7 +504,7 @@ void rules()
         "node pack 'libera.nodes.gpu' does not match");
     rejects(withPrograms(renderOperators, replace(renderOperators, "\"id\":\"libera.nodes.gpu\"", "\"id\":\"studio.nodes.fx\"")),
         "node pack 'studio.nodes.fx' needs its version, table and source");
-    // Constraints: solver words inside the custom attributes (the stride is 0 here).
+    // Constraints: each value of the solver has words of its own.
     rejects(withPrograms(R"("resources":[]})", R"("resources":[],"constraints":[{"stretchTopology":"Links","bendTopology":"",)"
         R"("iterations":8,"substeps":1,"compliance":0,"bendCompliance":0,"damping":0,"breakStretch":0,"plane":[0,0,0,0],"idOffset":0,)"
         R"("prevOffset":0,"linkOffset":0,"restOffset":0,"invMassOffset":0,"restScaleOffset":-1,"tensionOffset":-1,)"
@@ -676,82 +675,9 @@ void rendererRules()
     }
 
     {
-        // #225: a renderer's Render Graph reads the program's named attributes (9 and up), and nothing past them.
-        const auto reads = [](std::uint32_t attribute, std::uint32_t words) {
-            auto bytes = renderPacket(13);
-            put(bytes, 52, words << 16);
-            put(bytes, 64 + 0, 1);
-            put(bytes, 64 + 24, attribute);
-            return base64(bytes);
-        };
-        const auto program = [](const std::string& packet) {
-            auto out = withPrograms(R"("customFloatStride":0)", R"("customFloatStride":2)");
-            for (const auto& [id, stage] : {std::pair{spawnKernel, 0u}, std::pair{updateKernel, 1u}})
-            {
-                auto bytes = kernel(id, stage);
-                put(bytes, 52, 2 | 2 << 16);
-                out.programs = replace(out.programs, base64(kernel(id, stage)), base64(bytes));
-            }
-            out.programs = replace(out.programs, "libera.nodes.gpu/ReadUniform", "libera.nodes.gpu/ReadAttribute");
-            out.programs = replace(out.programs, R"({"op":2,)", R"({"op":1,)");
-            out.programs = replace(out.programs, base64(renderPacket()), packet);
-            return out;
-        };
-        auto payload = ScopePayload{};
-        auto error = draw::DescribeError{};
-        const auto last = read(program(reads(10, 2)), payload, &error);
-        if (last != Result::Ok) std::fprintf(stderr, "%s\n", error.message.c_str());
-        require(last == Result::Ok);
-        rejects(program(reads(11, 2)), "unsupported instruction");
-        rejects(program(reads(9, 1)), "invalid Render-stage");
-        rejects(withPrograms(base64(renderPacket()), reads(9, 1)), "renderGraph");
-    }
-
-    {
-        // #562 Particle ID: Spawn reads the number of the birth (14, or 15 as a whole number to store it), Update the stored one
-        // (Integer0 = its attribute slot). The packets store what they read into the one named attribute (slot 9).
-        const auto storing = [](const std::string& id, std::uint32_t stage, std::uint32_t uniform, std::uint32_t type, std::uint32_t integer) {
-            auto bytes = renderPacket(uniform, 1);
-            const auto head = kernel(id, stage);
-            for (const auto at : {20u, 32u, 36u, 40u, 44u, 48u}) std::memcpy(bytes.data() + at, head.data() + at, 4);
-            put(bytes, 52, 2 | 1 << 16);
-            put(bytes, 64 + 0, 2u | type << 16);
-            put(bytes, 64 + 28, integer);
-            put(bytes, 96 + 0, 18u | type << 16);
-            put(bytes, 96 + 8, type << 24);
-            put(bytes, 96 + 24, 9);
-            return bytes;
-        };
-        const auto reads = [&](std::uint32_t spawnUniform, std::uint32_t spawnType, std::uint32_t updateUniform, std::uint32_t integer) {
-            auto out = withPrograms(R"("customFloatStride":0)", R"("customFloatStride":1)");
-            auto renders = renderPacket();
-            put(renders, 52, 1 << 16);
-            out.programs = replace(out.programs, base64(renderPacket()), base64(renders));
-            const auto operators = packs + R"(,"operators":[{"op":2,"name":"libera.nodes.gpu/ReadUniform"},{"op":18,"name":"libera.nodes.gpu/WriteAttribute"}],"base64":")";
-            const auto none = noOperators + R"(,"base64":")";
-            out.programs = replace(out.programs, none + base64(kernel(spawnKernel, 0)), operators + base64(storing(spawnKernel, 0, spawnUniform, spawnType, 0)));
-            out.programs = replace(out.programs, none + base64(kernel(updateKernel, 1)), operators + base64(storing(updateKernel, 1, updateUniform, 0, integer)));
-            return out;
-        };
-        auto payload = ScopePayload{};
-        auto error = draw::DescribeError{};
-        for (const auto& [uniform, type] : {std::pair{14u, 0u}, std::pair{15u, 2u}})
-        {
-            const auto result = read(reads(uniform, type, 14, 9), payload, &error);
-            if (result != Result::Ok) std::fprintf(stderr, "%s\n", error.message.c_str());
-            require(result == Result::Ok);
-        }
-        rejects(reads(15, 2, 14, 10), "invalid operand type");
-        rejects(reads(15, 2, 14, 0), "invalid operand type");
-        rejects(reads(15, 0, 14, 9), "invalid operand type");
-        rejects(reads(15, 2, 15, 0), "invalid operand type");
-        rejects(reads(15, 2, 12, 9), "nonzero inactive");
-    }
-
-    {
         // #494: a ribbon's row is 12 floats, or 15 with a Width Direction, and then has that output.
         const auto ribbon = [](const std::string& stride, const std::string& last) {
-            return withPrograms(R"("rule":"trail")", R"("rule":"trail","renderGraph":{"base64":")" + base64(renderPacket(0, std::stoul(stride))) + R"(",)" +
+            return withPrograms(R"("rule":"trail")", R"("rule":"trail","renderGraph":{"base64":")" + base64(renderPacket(0, std::stoul(stride), 0)) + R"(",)" +
                 renderOperators + R"(,"stride":)" + stride + R"(,"outputs":[{"id":"position","offset":0,"width":3},{"id":"size","offset":3,"width":2},)"
                 R"({"id":"color","offset":5,"width":4},{"id":"normal","offset":9,"width":3})" + last + "]}");
         };
@@ -785,18 +711,17 @@ void rendererRules()
         for (auto index = 1; index < 17; ++index) many += R"(,{"slot":4,"type":0})";
         rejects(valued(many + "]"), "pointValues");
         // Its Render Graph reads lane n as attribute word n, and no more of them than there are.
-        const auto graph = [&](std::uint32_t attribute, std::uint32_t words) {
-            auto bytes = renderPacket(1, 12);
-            put(bytes, 52, words << 16);
+        const auto graph = [&](std::uint32_t attribute, std::uint32_t layout) {
+            auto bytes = renderPacket(1, 12, layout);
             put(bytes, 64 + 0, 1);
             put(bytes, 64 + 24, attribute);
             return valued(R"([{"slot":4,"type":0}])", R"(,"renderGraph":{"base64":")" + base64(bytes) + R"(",)" + packs +
                 R"(,"operators":[{"op":1,"name":"libera.nodes.gpu/ReadAttribute"},{"op":18,"name":"libera.nodes.gpu/WriteAttribute"}],"stride":12,"outputs":[)"
                 R"({"id":"position","offset":0,"width":3},{"id":"size","offset":3,"width":2},{"id":"color","offset":5,"width":4},{"id":"normal","offset":9,"width":3}]})");
         };
-        require(read(graph(9, 1), payload) == Result::Ok);
-        rejects(graph(10, 1), "unsupported instruction");
-        rejects(graph(9, 2), "invalid Render-stage");
+        require(read(graph(9, 0), payload) == Result::Ok);
+        rejects(graph(10, 0), "unsupported instruction");
+        rejects(graph(9, 2), "export the effect again");
     }
 
     // Topology draws.

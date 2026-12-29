@@ -1433,8 +1433,9 @@ struct ParticleMaterialValues
     vec3 acrossX; // how the position changes to the next pixel in the two directions of the screen (ddx, ddy), in the space of `normal`
     vec3 acrossY;
 #ifdef LIBERA_INSTANCE_WORDS
-    // Unreal's GPU sprites (#340): where the instance's custom data holds its particle's attribute words, in groups of
-    // four floats, and how many words. No words: the attributes come from custom0 to custom3 and the extra texture.
+    // Unreal's GPU sprites (#340): the instance's custom data holds the named rows of its particle. In groups of four floats, where
+    // word 0 of the particle would be, and the words up to the last one held. No words: the attributes come from custom0 to custom3
+    // and the extra texture.
     uint wordOffset;
     uint wordCount;
 #endif
@@ -1529,10 +1530,10 @@ vec4 PixelBendNormal(ParticleMaterialValues particle, vec3 value, bool world, ve
 {
     vec3 surface = PixelSeenNormal(particle);
     vec3 bent = surface;
-    if (world) bent = PixelLengthOne(PixelFromWorld(particle, value));
-    else
 )LFX"
-R"LFX(    {
+R"LFX(    if (world) bent = PixelLengthOne(PixelFromWorld(particle, value));
+    else
+    {
         // The ways along U and along V on the surface. Whichever way the screen, the UV or the owner is turned round is in both changes, so it is
         // taken out here. Without a UV there is no way, and the surface stays as it is.
         float area = slope.x * slope.w - slope.y * slope.z;
@@ -1792,10 +1793,10 @@ vec4 PixelCurl(vec2 uv, vec4 scale, vec4 shape)
     return vec4((around.x - around.y) * 32.0, (around.w - around.z) * 32.0, 0.0, 1.0);
 }
 
-// ---- Distance to lines (#405), in a bake only: a material has no such operation, and its shader does not carry the code.
-#ifdef LIBERA_PIXEL_BAKE
 )LFX"
-R"LFX(// The squared distance to a line from a to b, and where the nearest point is on it, 0 to 1.
+R"LFX(// ---- Distance to lines (#405), in a bake only: a material has no such operation, and its shader does not carry the code.
+#ifdef LIBERA_PIXEL_BAKE
+// The squared distance to a line from a to b, and where the nearest point is on it, 0 to 1.
 vec2 PixelLineNear(vec2 p, vec2 a, vec2 b)
 {
     vec2 along = b - a;
@@ -2050,10 +2051,10 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
 // 0 for eight variables, which every graphics card reads faster. These three macros are all that differs: an operation never
 // sees them. A material has the variables, and Core refuses a material that needs more (kPixelRegisters in LbPixelProgram.h).
 #if LIBERA_PIXEL_ARRAY > 0
-#define LIBERA_PIXEL_REGISTERS(uv) vec4 regs[LIBERA_PIXEL_ARRAY]; regs[0] = vec4(uv, 0.0, 1.0);
-#define LIBERA_PIXEL_READ(to, at) if (at < LIBERA_PIXEL_ARRAY) to = regs[at];
 )LFX"
-R"LFX(#define LIBERA_PIXEL_WRITE(at, value) regs[min(at, uint(LIBERA_PIXEL_ARRAY - 1))] = value;
+R"LFX(#define LIBERA_PIXEL_REGISTERS(uv) vec4 regs[LIBERA_PIXEL_ARRAY]; regs[0] = vec4(uv, 0.0, 1.0);
+#define LIBERA_PIXEL_READ(to, at) if (at < LIBERA_PIXEL_ARRAY) to = regs[at];
+#define LIBERA_PIXEL_WRITE(at, value) regs[min(at, uint(LIBERA_PIXEL_ARRAY - 1))] = value;
 #else
 #define LIBERA_PIXEL_REGISTERS(uv) vec4 r0 = vec4(uv, 0.0, 1.0); vec4 r1 = zero; vec4 r2 = zero; vec4 r3 = zero; vec4 r4 = zero; vec4 r5 = zero; vec4 r6 = zero; vec4 r7 = zero;
 #define LIBERA_PIXEL_READ(to, at) if (at < 8) to = at < 4 ? (at < 2 ? (at == 0 ? r0 : r1) : (at == 2 ? r2 : r3)) : (at < 6 ? (at == 4 ? r4 : r5) : (at == 6 ? r6 : r7));

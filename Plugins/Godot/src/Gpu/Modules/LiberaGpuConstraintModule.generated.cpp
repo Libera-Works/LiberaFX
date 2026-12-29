@@ -12,7 +12,7 @@ auto gpuConstraintModule() -> const GpuWorkModule&
         {"LiberaFX gpu-constraint Gather", liberafx::gpu::shaders::kLbGpuConstraintGather},
         {"LiberaFX gpu-constraint Link", liberafx::gpu::shaders::kLbGpuConstraintLink},
     };
-    static const GpuWorkModule made{kernels, 6, 8, 128, 128};
+    static const GpuWorkModule made{kernels, 6, 7, 128, 128};
     return made;
 }
 }

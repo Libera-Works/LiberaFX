@@ -152,7 +152,7 @@ namespace LiberaFx.Unity
             properties.SetBuffer(LiberaFxSpriteMaterialInstance.InstancesId, spriteInstances);
             properties.SetBuffer(LiberaFxSpriteMaterialInstance.CustomId, work.Channels);
             properties.SetInt(DrawParticleBaseId, DrawBase(state)); // #278
-            properties.SetBuffer("LiberaGpuCustomBuffer", DrawCustom(state));
+            properties.SetBuffer(DrawParticleRowsId, DrawParticles(state));
             properties.SetInt(SpritePartsId, spriteParts);
             properties.SetBuffer(MaterialSlotsId, work.DrawnSlots);
             properties.SetInt(MaterialSortedId, IsSorted ? 1 : 0);
@@ -199,8 +199,8 @@ namespace LiberaFx.Unity
                 if (staged != LiberaGpuStagedState.Ready && !DispatchSprites(state, consumer.Draw, camera)) return false;
                 draw.SetBuffers(spriteInstances, work.Channels);
                 draw.properties.SetInt(DrawParticleBaseId, DrawBase(state)); // #278
-                draw.properties.SetBuffer("LiberaGpuCustomBuffer", DrawCustom(state));
-                draw.properties.SetInt("LiberaGpuCustomStride", program.customFloatStride);
+                draw.properties.SetBuffer(DrawParticleRowsId, DrawParticles(state));
+                draw.properties.SetInt(DrawParticleLayoutId, (int)program.particleLayout);
                 draw.properties.SetInt(SpritePartsId, spriteParts);
                 draw.properties.SetBuffer(MaterialSlotsId, work.DrawnSlots);
                 draw.properties.SetInt(MaterialSortedId, IsSorted ? 1 : 0);

@@ -7,7 +7,7 @@ namespace LiberaFx.Unity
     // GpuProgramDelivery.particleFields (#120, docs/design/field-kinds.md §10.6): one Particle Field this GPU system
     // feeds, read and checked by Core (libera_gpu_payload_particle_field). field: the Field table row; boxMin (effect
     // world), cell and dims: the axis-aligned grid; channel 0 density, 1 velocity, 2 custom attribute
-    // (customOffset/customWidth: its first CustomData word and lanes).
+    // (customOffset/customWidth: its first word in the particle and its numbers).
     internal sealed class LiberaGpuParticleFieldPayload
     {
         public int field;
@@ -79,17 +79,15 @@ namespace LiberaFx.Unity
         }
 
         /// <summary>After the interpreter wrote this step's particles: clear, gather, download asynchronously.</summary>
-        internal unsafe void Step(ComputeBuffer particles, uint particleLayout, ComputeBuffer custom, int capacity, int customStride)
+        internal unsafe void Step(ComputeBuffer particles, uint particleLayout, int capacity)
         {
             if (!Enabled || disposed || particles == null || capacity <= 0 || pending >= Ring) return; // never wait
-            if (payload.channel == 2 && (custom == null || customStride <= 0)) return;
             var count = Math.Min(capacity, MaxParticles);
             LiberaGpuWork.Clear(); // an exception may have left some
-            ref var item = ref LiberaGpuWork.AddGather(work, particles, custom);
+            ref var item = ref LiberaGpuWork.AddGather(work, particles);
             item.count = (uint)count;
             item.particleLayout = particleLayout;
             item.channel = (uint)payload.channel;
-            item.customStride = (uint)Math.Max(customStride, 0);
             item.customOffset = (uint)payload.customOffset;
             item.customWidth = (uint)payload.customWidth;
             for (var axis = 0; axis < 3; ++axis)

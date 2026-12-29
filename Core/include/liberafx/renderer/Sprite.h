@@ -54,11 +54,11 @@ enum { LIBERA_CPU_SPRITE_GPU_POSITION_NONE = 0, LIBERA_CPU_SPRITE_GPU_POSITION_P
 /* What the Size output is: unknown, the particle size times the Draw scale, or sizeConstant. */
 enum { LIBERA_CPU_SPRITE_GPU_SIZE_NONE = 0, LIBERA_CPU_SPRITE_GPU_SIZE_PARTICLE = 1, LIBERA_CPU_SPRITE_GPU_SIZE_CONSTANT = 2 };
 
-/* One CustomData word range the program reads (LIBERA_DRAW_LIST_CPU_SPRITE_GPU_INPUTS). */
+/* One named attribute the program reads (LIBERA_DRAW_LIST_CPU_SPRITE_GPU_INPUTS). */
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaCpuSpriteGpuInput {
     uint32_t source; /* LIBERA_CPU_SPRITE_GPU_INPUT_* */
     uint32_t index;  /* Particle Custom slot (custom only) */
-    uint32_t offset; /* first word within the particle's customStride words */
+    uint32_t offset; /* first word in the packed particle */
     uint32_t width;  /* 4 for orientation, else 1 */
 } LiberaCpuSpriteGpuInput;
 
@@ -68,9 +68,9 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaDrawCpuSpriteGpu {
     uint32_t hasProgram;
     uint32_t stride, instructions, registers; /* the Render-stage packet's output stride, instructions and registers */
     int32_t slots[6];                         /* sprite output offsets: position, right, up, size, color */
-    uint32_t customStride, inputCount;
-    uint32_t positionSource, sizeSource;      /* LIBERA_CPU_SPRITE_GPU_POSITION_*, LIBERA_CPU_SPRITE_GPU_SIZE_* */
     uint32_t particleLayout;                  /* the rows of an uploaded particle, for the pack call and the shaders' ParticleLayout */
+    uint32_t inputCount;
+    uint32_t positionSource, sizeSource;      /* LIBERA_CPU_SPRITE_GPU_POSITION_*, LIBERA_CPU_SPRITE_GPU_SIZE_* */
     double sizeConstant[2];
 } LiberaDrawCpuSpriteGpu;
 
@@ -84,13 +84,12 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaCpuSpriteGpuBox {
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_cpu_sprite_gpu(
     LiberaRenderDescriptionHandle description, uint32_t draw, LiberaDrawCpuSpriteGpu* outInfo);
 
-/* Packs count particles: particleWords gets the rows of particleLayout (the draw's), customWords customStride
-   floats each (may be null when customStride is 0), filled from inputs. custom holds the Particle Custom values,
+/* Packs count particles: particleWords gets the rows of particleLayout (the draw's), with the inputs in the last ones. custom holds the Particle Custom values,
    customSlots doubles each. randoms (may be null) replaces each particle's instance random (a Procedural Material
    sprite's material value standard[3]). LIBERA_INVALID_ARGUMENT when an input reads a slot past customSlots. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_cpu_sprite_gpu_pack(const LiberaCpuSpriteGpuInput* inputs,
-    uint32_t inputCount, uint32_t customStride, uint32_t particleLayout, const LiberaRenderParticle* particles, uint64_t count, const double* custom,
-    uint32_t customSlots, uint32_t particleWords[], float customWords[], const float* randoms);
+    uint32_t inputCount, uint32_t particleLayout, const LiberaRenderParticle* particles, uint64_t count, const double* custom,
+    uint32_t customSlots, uint32_t particleWords[], const float* randoms);
 
 /* The box of the particles' positions through rows (3 x 4, row-major, column vectors). */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_cpu_sprite_gpu_position_box(const LiberaRenderParticle* particles,

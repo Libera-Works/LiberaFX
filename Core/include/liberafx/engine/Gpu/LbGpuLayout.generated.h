@@ -37,10 +37,16 @@ inline constexpr std::uint32_t kLbGpuParticleUploadedBit = 256u;
 inline constexpr std::uint32_t kLbGpuFullParticleLayout = 196u;
 inline constexpr std::uint32_t kLbGpuFullParticleRows = 4u;
 inline constexpr std::uint32_t kLbGpuFullParticleBytes = 64u;
+// The most rows of a particle, those of its named attributes included (limit gpu-particle-stride).
+inline constexpr std::uint32_t kLbGpuMaxParticleRows = 32u;
 constexpr std::uint32_t gpuParticleRows(std::uint32_t layout) { return layout & kLbGpuParticleRowsMask; }
 constexpr std::uint32_t gpuParticleWords(std::uint32_t layout) { return gpuParticleRows(layout) * 4u; }
 constexpr std::uint32_t gpuParticleBytes(std::uint32_t layout) { return gpuParticleRows(layout) * kLbGpuParticleRowBytes; }
-// The layout of a particle that stores these fixed attributes, one bit for each packet slot.
+// The rows of the fixed attributes. Those of the named ones come after them.
+constexpr std::uint32_t gpuParticleFixedRows(std::uint32_t layout) {
+    return 2u + ((layout & kLbGpuParticleVelocityBit) != 0u ? 1u : 0u) + ((layout & kLbGpuParticleColorBit) != 0u ? 1u : 0u);
+}
+// The layout of a particle that stores these fixed attributes, one bit for each packet slot. Add the rows of the named ones.
 constexpr std::uint32_t gpuParticleLayout(std::uint32_t attributes) {
     std::uint32_t layout = 2u;
     if ((attributes & (1u << kLbGpuParticleVelocitySlot | 1u << kLbGpuParticleRotationSlot)) != 0u) layout += kLbGpuParticleVelocityBit + 1u;
@@ -49,7 +55,8 @@ constexpr std::uint32_t gpuParticleLayout(std::uint32_t attributes) {
 }
 // Whether a word from outside is the layout of a program.
 constexpr bool gpuParticleLayoutKnown(std::uint32_t layout) {
-    return layout == 2u + ((layout & kLbGpuParticleVelocityBit) != 0u ? kLbGpuParticleVelocityBit + 1u : 0u) + ((layout & kLbGpuParticleColorBit) != 0u ? kLbGpuParticleColorBit + 1u : 0u);
+    return (layout & ~(kLbGpuParticleRowsMask | kLbGpuParticleVelocityBit | kLbGpuParticleColorBit)) == 0u && gpuParticleRows(layout) >= gpuParticleFixedRows(layout) &&
+        gpuParticleRows(layout) <= kLbGpuMaxParticleRows;
 }
 // The fixed attributes that an uploaded CPU particle has, one bit for each packet slot, and the layout for a packet that reads
 // some of them.
@@ -130,9 +137,10 @@ inline void setGpuEventNames(void* buffer, std::size_t index, std::uint32_t name
     p.alive = names != 0u;
     writeGpuParticle(buffer, index, p);
 }
-// Writes one uploaded particle and returns where the next one starts. source has a function for each attribute, by lane; only
-// those of the rows that are there are called.
+// Writes the fixed rows of one uploaded particle, sets the named ones to 0 and returns where the next particle starts. source has
+// a function for each attribute, by lane; only those of the rows that are there are called.
 template <class Source> std::uint32_t* writeGpuUpload(std::uint32_t* out, std::uint32_t layout, const Source& source) {
+    auto* const next = out + gpuParticleWords(layout);
     {
         const float row[4] = {source.position(0), source.position(1), source.position(2), source.age()};
         std::memcpy(out, row, sizeof(row));
@@ -154,7 +162,8 @@ template <class Source> std::uint32_t* writeGpuUpload(std::uint32_t* out, std::u
         std::memcpy(out, row, sizeof(row));
         out += 4;
     }
-    return out;
+    for (; out != next; ++out) *out = 0u;
+    return next;
 }
 
 } // namespace liberafx::gpu

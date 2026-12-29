@@ -60,7 +60,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
 // Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
 // The GPU particle record (docs/design/particle-layout.md).
-// The packet slot of a program's first named attribute word.
+// The packet slot of the first word of a particle: a named attribute has this one + its word.
 #define LIBERA_PARTICLE_NAMED_SLOT 9u
 struct LiberaParticle
 {
@@ -72,8 +72,10 @@ struct LiberaParticle
 };
 // A particle buffer has rows of 16 bytes as its elements. The layout word says which rows a particle has: their number in the
 // lowest bits, then a bit for each row that can be absent, then the one of uploaded CPU particles, which all live. An absent row
-// reads its defaults. Alive has no lane: a dead particle is stored with a Lifetime of 0.
+// reads its defaults. Alive has no lane: a dead particle is stored with a Lifetime of 0. The rows of the named attributes come
+// last; loading and storing a LiberaParticle leaves them alone (LIBERA_LOAD_ROW, LIBERA_STORE_ROW).
 #define LiberaParticle_ROWS(shape) ((shape) & 63u)
+#define LiberaParticle_FIXED_ROWS(shape) (2u + (((shape) & 64u) != 0u ? 1u : 0u) + (((shape) & 128u) != 0u ? 1u : 0u))
 // Every row: an event copy.
 #define LiberaParticle_FULL_LAYOUT 196u
 LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uint shape)
@@ -96,18 +98,16 @@ LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 
 // Solve, Finish; then for each further Constraint its links, Solve and Finish. A Constraint has link words of its own.
 // The C# twin in Converter/Gpu.Tests/ConstraintTests.cs runs the same steps. Portable Libera shader source.
 layout(set=0,binding=0,std430) buffer ParticlesBlock { uvec4 _Particles[]; };
-layout(set=0,binding=1,std430) buffer CustomDataBlock { uint _CustomData[]; };
-layout(set=0,binding=2,std430) buffer PositionsBlock { vec4 _Positions[]; };
-layout(set=0,binding=3,std430) buffer LinksBlock { uint _Links[]; };
-layout(set=0,binding=4,std430) readonly buffer TopologyPointsBlock { vec4 _TopologyPoints[]; };
-layout(set=0,binding=5,std430) readonly buffer TopologySegmentsBlock { uint _TopologySegments[]; };
-layout(set=0,binding=6,std430) readonly buffer TopologyCountersBlock { uint _TopologyCounters[]; };
-layout(set=0,binding=7,std430) buffer EventsBlock { uvec4 _Events[]; };
+layout(set=0,binding=1,std430) buffer PositionsBlock { vec4 _Positions[]; };
+layout(set=0,binding=2,std430) buffer LinksBlock { uint _Links[]; };
+layout(set=0,binding=3,std430) readonly buffer TopologyPointsBlock { vec4 _TopologyPoints[]; };
+layout(set=0,binding=4,std430) readonly buffer TopologySegmentsBlock { uint _TopologySegments[]; };
+layout(set=0,binding=5,std430) readonly buffer TopologyCountersBlock { uint _TopologyCounters[]; };
+layout(set=0,binding=6,std430) buffer EventsBlock { uvec4 _Events[]; };
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
     uint SpawnTotal;
-    uint CustomStride;
     uint IdOffset;
     uint PrevOffset;
     uint RestOffset;
@@ -137,9 +137,12 @@ layout(push_constant,std430) uniform Parameters
     uint ParticleLayout;
     uint Reserved1;
     uint Reserved2;
+    uint Reserved3;
 } pc;
 LiberaParticle LiberaLoad__Particles(uint index) { uint layoutWord = pc.ParticleLayout; LiberaParticle_LOAD(_Particles, index, layoutWord); }
 void LiberaStore__Particles(uint index, LiberaParticle value) { uint layoutWord = pc.ParticleLayout; LiberaParticle_STORE(_Particles, index, value, layoutWord); }
+uvec4 LiberaLoadRow__Particles(uint index, uint row) { return _Particles[index * LiberaParticle_ROWS(pc.ParticleLayout) + row]; }
+void LiberaStoreRow__Particles(uint index, uint row, uvec4 value) { _Particles[index * LiberaParticle_ROWS(pc.ParticleLayout) + row] = value; }
 LiberaParticle LiberaLoad__Events(uint index) { uint layoutWord = LiberaParticle_FULL_LAYOUT; LiberaParticle_LOAD(_Events, index, layoutWord); }
 void LiberaStore__Events(uint index, LiberaParticle value) { uint layoutWord = LiberaParticle_FULL_LAYOUT; LiberaParticle_STORE(_Events, index, value, layoutWord); }
 #ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
@@ -175,6 +178,29 @@ LiberaParticle LiberaEventCopy(LiberaParticle p, uint names)
 }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
+// A named attribute has word = slot - LIBERA_PARTICLE_NAMED_SLOT, counted from the start of its particle: row word / 4, lane word % 4.
+// No value crosses a row. type is that of the packet (4 to 6: two to four lanes; 3: 0 or 1).
+uvec4 LiberaParticleNamedGet(uvec4 row, uint lane, uint type)
+{
+    uint width = type >= 4u ? type - 2u : 1u;
+    uvec4 v = row;
+    if (lane == 1u) v = uvec4(row.y, row.z, row.w, 0u);
+    else if (lane == 2u) v = uvec4(row.z, row.w, 0u, 0u);
+    else if (lane == 3u) v = uvec4(row.w, 0u, 0u, 0u);
+    if (type == 3u) return uvec4(v.x != 0u ? 1u : 0u, 0u, 0u, 0u);
+    return uvec4(v.x, width > 1u ? v.y : 0u, width > 2u ? v.z : 0u, width > 3u ? v.w : 0u);
+}
+// The row with the value in it; its other lanes stay.
+uvec4 LiberaParticleNamedSet(uvec4 row, uint lane, uint type, uvec4 bits)
+{
+    uint end = lane + (type >= 4u ? type - 2u : 1u);
+    uint x = type == 3u ? (bits.x != 0u ? 1u : 0u) : bits.x;
+    return uvec4(lane == 0u ? x : row.x,
+        lane <= 1u && end > 1u ? (lane == 0u ? bits.y : x) : row.y,
+        lane <= 2u && end > 2u ? (lane == 0u ? bits.z : lane == 1u ? bits.y : x) : row.z,
+)LFX"
+R"LFX(        end > 3u ? (lane == 0u ? bits.w : lane == 1u ? bits.z : lane == 2u ? bits.y : x) : row.w);
+}
 // All bytes zero: no particle.
 LiberaParticle LiberaParticleEmpty()
 {
@@ -214,21 +240,22 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 }
 #endif
 
-)LFX"
-R"LFX(
+
 bool LiberaConstraintFinite(vec3 v)
 {
     return isfinite(v.x) && isfinite(v.y) && isfinite(v.z);
 }
 
+// A word of the particle's named attributes, counted from the start of the particle.
 uint LiberaConstraintWord(uint slot, uint offset)
 {
-    return _CustomData[slot * pc.CustomStride + offset];
+    return LiberaParticleNamedGet(LiberaLoadRow__Particles(slot,offset / 4u), offset % 4u, 2u).x;
 }
 
+// Only the thread of the slot writes its words, so the other lanes of the row keep their values, also for a thread that reads them.
 void LiberaConstraintStoreWord(uint slot, uint offset, uint value)
 {
-    _CustomData[slot * pc.CustomStride + offset]=value;
+    LiberaStoreRow__Particles(slot,offset / 4u,LiberaParticleNamedSet(LiberaLoadRow__Particles(slot,offset / 4u), offset % 4u, 2u, uvec4(value, 0u, 0u, 0u)));
 }
 
 // InvMass of a particle, as the CPU solver reads it: a finite value above 0 moves it; 0, a negative or a
@@ -420,7 +447,7 @@ void LiberaConstraintRecordBreak(uint i, uint j, uint idI, uint idJ, vec3 xi, ve
 }
 
 
-// Before Update: a live particle not bound yet (custom words zeroed by Spawn) takes the spawn id of its
+// Before Update: a live particle not bound yet (named attributes zeroed by Spawn) takes the spawn id of its
 // slot's latest spawn (the newest id <= SpawnTotal - 1 that is congruent to the slot; its link words are 0, no links);
 // every live bound particle stores its step-start position.
 void BeginMain(uvec3 id)
@@ -446,7 +473,8 @@ void BeginMain(uvec3 id)
 // ends), d = x_i - x_j, C = |d| - r and alpha~ = compliance / h^2 updates its multiplier and moves i:
 //   dlambda = omega * (-C - alpha~ * lambda) / (w_i + w_j + alpha~),  lambda += dlambda,  dx_i = w_i * dlambda * d / |d|.
 // Both ends see the same positions, weights and lambda, so each keeps its own copy of the link's lambda.
-// omega = Relaxation / (the most live links a particle of the system has) keeps the Jacobi sum from overshooting; it
+)LFX"
+R"LFX(// omega = Relaxation / (the most live links a particle of the system has) keeps the Jacobi sum from overshooting; it
 // changes only how fast an iteration converges, not the solution (C + alpha~ * lambda = 0). Multipliers restart at
 // each substep. Positions update only in the other half (order-independent).
 // Link slots, as on CPU (LbCpuParticleConstraints.cpp): a slot whose partner no longer holds its slot is skipped (Link
@@ -478,8 +506,7 @@ void SolveMain(uvec3 id)
     bool lastPass = passIndex + 1u >= iterations * max(pc.Substeps, 1u);
     bool solving = LiberaConstraintSolving();
     // Row 4: xyz the substep's start, w 1 when the particle has a live link this step (written in pass 0).
-)LFX"
-R"LFX(    vec4 startRow = passIndex == 0u ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(4u, i)];
+    vec4 startRow = passIndex == 0u ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(4u, i)];
     // A scalar array: FXC indexes it dynamically, not the components of a vector.
     vec4 lowLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(2u, i)];
     vec4 highLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(3u, i)];
@@ -682,7 +709,8 @@ void LinkMain(uvec3 id)
         uint partner = LiberaConstraintWord(slot, pc.IdOffset);
         if (partner == 0u) continue;
         fresh[freshCount] = partner;
-        freshBend[freshCount] = entry >> 31;
+)LFX"
+R"LFX(        freshBend[freshCount] = entry >> 31;
         freshCount += 1u;
     }
     uint oldWord[8];
@@ -735,8 +763,7 @@ void LinkMain(uvec3 id)
             previous = best;
         }
         LiberaConstraintStoreWord(i, pc.LinkOffset + pick, word);
-)LFX"
-R"LFX(        LiberaConstraintStoreWord(i, pc.RestOffset + pick, asuint(rest));
+        LiberaConstraintStoreWord(i, pc.RestOffset + pick, asuint(rest));
     }
     if (degree > 0u) atomicOr(_Links[0u],1u << degree);
 }
@@ -805,7 +832,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
 // Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
 // The GPU particle record (docs/design/particle-layout.md).
-// The packet slot of a program's first named attribute word.
+// The packet slot of the first word of a particle: a named attribute has this one + its word.
 #define LIBERA_PARTICLE_NAMED_SLOT 9u
 struct LiberaParticle
 {
@@ -817,8 +844,10 @@ struct LiberaParticle
 };
 // A particle buffer has rows of 16 bytes as its elements. The layout word says which rows a particle has: their number in the
 // lowest bits, then a bit for each row that can be absent, then the one of uploaded CPU particles, which all live. An absent row
-// reads its defaults. Alive has no lane: a dead particle is stored with a Lifetime of 0.
+// reads its defaults. Alive has no lane: a dead particle is stored with a Lifetime of 0. The rows of the named attributes come
+// last; loading and storing a LiberaParticle leaves them alone (LIBERA_LOAD_ROW, LIBERA_STORE_ROW).
 #define LiberaParticle_ROWS(shape) ((shape) & 63u)
+#define LiberaParticle_FIXED_ROWS(shape) (2u + (((shape) & 64u) != 0u ? 1u : 0u) + (((shape) & 128u) != 0u ? 1u : 0u))
 // Every row: an event copy.
 #define LiberaParticle_FULL_LAYOUT 196u
 LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uint shape)
@@ -841,18 +870,16 @@ LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 
 // Solve, Finish; then for each further Constraint its links, Solve and Finish. A Constraint has link words of its own.
 // The C# twin in Converter/Gpu.Tests/ConstraintTests.cs runs the same steps. Portable Libera shader source.
 layout(set=0,binding=0,std430) buffer ParticlesBlock { uvec4 _Particles[]; };
-layout(set=0,binding=1,std430) buffer CustomDataBlock { uint _CustomData[]; };
-layout(set=0,binding=2,std430) buffer PositionsBlock { vec4 _Positions[]; };
-layout(set=0,binding=3,std430) buffer LinksBlock { uint _Links[]; };
-layout(set=0,binding=4,std430) readonly buffer TopologyPointsBlock { vec4 _TopologyPoints[]; };
-layout(set=0,binding=5,std430) readonly buffer TopologySegmentsBlock { uint _TopologySegments[]; };
-layout(set=0,binding=6,std430) readonly buffer TopologyCountersBlock { uint _TopologyCounters[]; };
-layout(set=0,binding=7,std430) buffer EventsBlock { uvec4 _Events[]; };
+layout(set=0,binding=1,std430) buffer PositionsBlock { vec4 _Positions[]; };
+layout(set=0,binding=2,std430) buffer LinksBlock { uint _Links[]; };
+layout(set=0,binding=3,std430) readonly buffer TopologyPointsBlock { vec4 _TopologyPoints[]; };
+layout(set=0,binding=4,std430) readonly buffer TopologySegmentsBlock { uint _TopologySegments[]; };
+layout(set=0,binding=5,std430) readonly buffer TopologyCountersBlock { uint _TopologyCounters[]; };
+layout(set=0,binding=6,std430) buffer EventsBlock { uvec4 _Events[]; };
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
     uint SpawnTotal;
-    uint CustomStride;
     uint IdOffset;
     uint PrevOffset;
     uint RestOffset;
@@ -882,9 +909,12 @@ layout(push_constant,std430) uniform Parameters
     uint ParticleLayout;
     uint Reserved1;
     uint Reserved2;
+    uint Reserved3;
 } pc;
 LiberaParticle LiberaLoad__Particles(uint index) { uint layoutWord = pc.ParticleLayout; LiberaParticle_LOAD(_Particles, index, layoutWord); }
 void LiberaStore__Particles(uint index, LiberaParticle value) { uint layoutWord = pc.ParticleLayout; LiberaParticle_STORE(_Particles, index, value, layoutWord); }
+uvec4 LiberaLoadRow__Particles(uint index, uint row) { return _Particles[index * LiberaParticle_ROWS(pc.ParticleLayout) + row]; }
+void LiberaStoreRow__Particles(uint index, uint row, uvec4 value) { _Particles[index * LiberaParticle_ROWS(pc.ParticleLayout) + row] = value; }
 LiberaParticle LiberaLoad__Events(uint index) { uint layoutWord = LiberaParticle_FULL_LAYOUT; LiberaParticle_LOAD(_Events, index, layoutWord); }
 void LiberaStore__Events(uint index, LiberaParticle value) { uint layoutWord = LiberaParticle_FULL_LAYOUT; LiberaParticle_STORE(_Events, index, value, layoutWord); }
 #ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
@@ -920,6 +950,29 @@ LiberaParticle LiberaEventCopy(LiberaParticle p, uint names)
 }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
+// A named attribute has word = slot - LIBERA_PARTICLE_NAMED_SLOT, counted from the start of its particle: row word / 4, lane word % 4.
+// No value crosses a row. type is that of the packet (4 to 6: two to four lanes; 3: 0 or 1).
+uvec4 LiberaParticleNamedGet(uvec4 row, uint lane, uint type)
+{
+    uint width = type >= 4u ? type - 2u : 1u;
+    uvec4 v = row;
+    if (lane == 1u) v = uvec4(row.y, row.z, row.w, 0u);
+    else if (lane == 2u) v = uvec4(row.z, row.w, 0u, 0u);
+    else if (lane == 3u) v = uvec4(row.w, 0u, 0u, 0u);
+    if (type == 3u) return uvec4(v.x != 0u ? 1u : 0u, 0u, 0u, 0u);
+    return uvec4(v.x, width > 1u ? v.y : 0u, width > 2u ? v.z : 0u, width > 3u ? v.w : 0u);
+}
+// The row with the value in it; its other lanes stay.
+uvec4 LiberaParticleNamedSet(uvec4 row, uint lane, uint type, uvec4 bits)
+{
+    uint end = lane + (type >= 4u ? type - 2u : 1u);
+    uint x = type == 3u ? (bits.x != 0u ? 1u : 0u) : bits.x;
+    return uvec4(lane == 0u ? x : row.x,
+        lane <= 1u && end > 1u ? (lane == 0u ? bits.y : x) : row.y,
+        lane <= 2u && end > 2u ? (lane == 0u ? bits.z : lane == 1u ? bits.y : x) : row.z,
+)LFX"
+R"LFX(        end > 3u ? (lane == 0u ? bits.w : lane == 1u ? bits.z : lane == 2u ? bits.y : x) : row.w);
+}
 // All bytes zero: no particle.
 LiberaParticle LiberaParticleEmpty()
 {
@@ -959,21 +1012,22 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 }
 #endif
 
-)LFX"
-R"LFX(
+
 bool LiberaConstraintFinite(vec3 v)
 {
     return isfinite(v.x) && isfinite(v.y) && isfinite(v.z);
 }
 
+// A word of the particle's named attributes, counted from the start of the particle.
 uint LiberaConstraintWord(uint slot, uint offset)
 {
-    return _CustomData[slot * pc.CustomStride + offset];
+    return LiberaParticleNamedGet(LiberaLoadRow__Particles(slot,offset / 4u), offset % 4u, 2u).x;
 }
 
+// Only the thread of the slot writes its words, so the other lanes of the row keep their values, also for a thread that reads them.
 void LiberaConstraintStoreWord(uint slot, uint offset, uint value)
 {
-    _CustomData[slot * pc.CustomStride + offset]=value;
+    LiberaStoreRow__Particles(slot,offset / 4u,LiberaParticleNamedSet(LiberaLoadRow__Particles(slot,offset / 4u), offset % 4u, 2u, uvec4(value, 0u, 0u, 0u)));
 }
 
 // InvMass of a particle, as the CPU solver reads it: a finite value above 0 moves it; 0, a negative or a
@@ -1165,7 +1219,7 @@ void LiberaConstraintRecordBreak(uint i, uint j, uint idI, uint idJ, vec3 xi, ve
 }
 
 
-// Before Update: a live particle not bound yet (custom words zeroed by Spawn) takes the spawn id of its
+// Before Update: a live particle not bound yet (named attributes zeroed by Spawn) takes the spawn id of its
 // slot's latest spawn (the newest id <= SpawnTotal - 1 that is congruent to the slot; its link words are 0, no links);
 // every live bound particle stores its step-start position.
 void BeginMain(uvec3 id)
@@ -1191,7 +1245,8 @@ void BeginMain(uvec3 id)
 // ends), d = x_i - x_j, C = |d| - r and alpha~ = compliance / h^2 updates its multiplier and moves i:
 //   dlambda = omega * (-C - alpha~ * lambda) / (w_i + w_j + alpha~),  lambda += dlambda,  dx_i = w_i * dlambda * d / |d|.
 // Both ends see the same positions, weights and lambda, so each keeps its own copy of the link's lambda.
-// omega = Relaxation / (the most live links a particle of the system has) keeps the Jacobi sum from overshooting; it
+)LFX"
+R"LFX(// omega = Relaxation / (the most live links a particle of the system has) keeps the Jacobi sum from overshooting; it
 // changes only how fast an iteration converges, not the solution (C + alpha~ * lambda = 0). Multipliers restart at
 // each substep. Positions update only in the other half (order-independent).
 // Link slots, as on CPU (LbCpuParticleConstraints.cpp): a slot whose partner no longer holds its slot is skipped (Link
@@ -1223,8 +1278,7 @@ void SolveMain(uvec3 id)
     bool lastPass = passIndex + 1u >= iterations * max(pc.Substeps, 1u);
     bool solving = LiberaConstraintSolving();
     // Row 4: xyz the substep's start, w 1 when the particle has a live link this step (written in pass 0).
-)LFX"
-R"LFX(    vec4 startRow = passIndex == 0u ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(4u, i)];
+    vec4 startRow = passIndex == 0u ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(4u, i)];
     // A scalar array: FXC indexes it dynamically, not the components of a vector.
     vec4 lowLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(2u, i)];
     vec4 highLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(3u, i)];
@@ -1427,7 +1481,8 @@ void LinkMain(uvec3 id)
         uint partner = LiberaConstraintWord(slot, pc.IdOffset);
         if (partner == 0u) continue;
         fresh[freshCount] = partner;
-        freshBend[freshCount] = entry >> 31;
+)LFX"
+R"LFX(        freshBend[freshCount] = entry >> 31;
         freshCount += 1u;
     }
     uint oldWord[8];
@@ -1480,8 +1535,7 @@ void LinkMain(uvec3 id)
             previous = best;
         }
         LiberaConstraintStoreWord(i, pc.LinkOffset + pick, word);
-)LFX"
-R"LFX(        LiberaConstraintStoreWord(i, pc.RestOffset + pick, asuint(rest));
+        LiberaConstraintStoreWord(i, pc.RestOffset + pick, asuint(rest));
     }
     if (degree > 0u) atomicOr(_Links[0u],1u << degree);
 }
@@ -1550,7 +1604,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
 // Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
 // The GPU particle record (docs/design/particle-layout.md).
-// The packet slot of a program's first named attribute word.
+// The packet slot of the first word of a particle: a named attribute has this one + its word.
 #define LIBERA_PARTICLE_NAMED_SLOT 9u
 struct LiberaParticle
 {
@@ -1562,8 +1616,10 @@ struct LiberaParticle
 };
 // A particle buffer has rows of 16 bytes as its elements. The layout word says which rows a particle has: their number in the
 // lowest bits, then a bit for each row that can be absent, then the one of uploaded CPU particles, which all live. An absent row
-// reads its defaults. Alive has no lane: a dead particle is stored with a Lifetime of 0.
+// reads its defaults. Alive has no lane: a dead particle is stored with a Lifetime of 0. The rows of the named attributes come
+// last; loading and storing a LiberaParticle leaves them alone (LIBERA_LOAD_ROW, LIBERA_STORE_ROW).
 #define LiberaParticle_ROWS(shape) ((shape) & 63u)
+#define LiberaParticle_FIXED_ROWS(shape) (2u + (((shape) & 64u) != 0u ? 1u : 0u) + (((shape) & 128u) != 0u ? 1u : 0u))
 // Every row: an event copy.
 #define LiberaParticle_FULL_LAYOUT 196u
 LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uint shape)
@@ -1586,18 +1642,16 @@ LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 
 // Solve, Finish; then for each further Constraint its links, Solve and Finish. A Constraint has link words of its own.
 // The C# twin in Converter/Gpu.Tests/ConstraintTests.cs runs the same steps. Portable Libera shader source.
 layout(set=0,binding=0,std430) buffer ParticlesBlock { uvec4 _Particles[]; };
-layout(set=0,binding=1,std430) buffer CustomDataBlock { uint _CustomData[]; };
-layout(set=0,binding=2,std430) buffer PositionsBlock { vec4 _Positions[]; };
-layout(set=0,binding=3,std430) buffer LinksBlock { uint _Links[]; };
-layout(set=0,binding=4,std430) readonly buffer TopologyPointsBlock { vec4 _TopologyPoints[]; };
-layout(set=0,binding=5,std430) readonly buffer TopologySegmentsBlock { uint _TopologySegments[]; };
-layout(set=0,binding=6,std430) readonly buffer TopologyCountersBlock { uint _TopologyCounters[]; };
-layout(set=0,binding=7,std430) buffer EventsBlock { uvec4 _Events[]; };
+layout(set=0,binding=1,std430) buffer PositionsBlock { vec4 _Positions[]; };
+layout(set=0,binding=2,std430) buffer LinksBlock { uint _Links[]; };
+layout(set=0,binding=3,std430) readonly buffer TopologyPointsBlock { vec4 _TopologyPoints[]; };
+layout(set=0,binding=4,std430) readonly buffer TopologySegmentsBlock { uint _TopologySegments[]; };
+layout(set=0,binding=5,std430) readonly buffer TopologyCountersBlock { uint _TopologyCounters[]; };
+layout(set=0,binding=6,std430) buffer EventsBlock { uvec4 _Events[]; };
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
     uint SpawnTotal;
-    uint CustomStride;
     uint IdOffset;
     uint PrevOffset;
     uint RestOffset;
@@ -1627,9 +1681,12 @@ layout(push_constant,std430) uniform Parameters
     uint ParticleLayout;
     uint Reserved1;
     uint Reserved2;
+    uint Reserved3;
 } pc;
 LiberaParticle LiberaLoad__Particles(uint index) { uint layoutWord = pc.ParticleLayout; LiberaParticle_LOAD(_Particles, index, layoutWord); }
 void LiberaStore__Particles(uint index, LiberaParticle value) { uint layoutWord = pc.ParticleLayout; LiberaParticle_STORE(_Particles, index, value, layoutWord); }
+uvec4 LiberaLoadRow__Particles(uint index, uint row) { return _Particles[index * LiberaParticle_ROWS(pc.ParticleLayout) + row]; }
+void LiberaStoreRow__Particles(uint index, uint row, uvec4 value) { _Particles[index * LiberaParticle_ROWS(pc.ParticleLayout) + row] = value; }
 LiberaParticle LiberaLoad__Events(uint index) { uint layoutWord = LiberaParticle_FULL_LAYOUT; LiberaParticle_LOAD(_Events, index, layoutWord); }
 void LiberaStore__Events(uint index, LiberaParticle value) { uint layoutWord = LiberaParticle_FULL_LAYOUT; LiberaParticle_STORE(_Events, index, value, layoutWord); }
 #ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
@@ -1665,6 +1722,29 @@ LiberaParticle LiberaEventCopy(LiberaParticle p, uint names)
 }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
+// A named attribute has word = slot - LIBERA_PARTICLE_NAMED_SLOT, counted from the start of its particle: row word / 4, lane word % 4.
+// No value crosses a row. type is that of the packet (4 to 6: two to four lanes; 3: 0 or 1).
+uvec4 LiberaParticleNamedGet(uvec4 row, uint lane, uint type)
+{
+    uint width = type >= 4u ? type - 2u : 1u;
+    uvec4 v = row;
+    if (lane == 1u) v = uvec4(row.y, row.z, row.w, 0u);
+    else if (lane == 2u) v = uvec4(row.z, row.w, 0u, 0u);
+    else if (lane == 3u) v = uvec4(row.w, 0u, 0u, 0u);
+    if (type == 3u) return uvec4(v.x != 0u ? 1u : 0u, 0u, 0u, 0u);
+    return uvec4(v.x, width > 1u ? v.y : 0u, width > 2u ? v.z : 0u, width > 3u ? v.w : 0u);
+}
+// The row with the value in it; its other lanes stay.
+uvec4 LiberaParticleNamedSet(uvec4 row, uint lane, uint type, uvec4 bits)
+{
+    uint end = lane + (type >= 4u ? type - 2u : 1u);
+    uint x = type == 3u ? (bits.x != 0u ? 1u : 0u) : bits.x;
+    return uvec4(lane == 0u ? x : row.x,
+        lane <= 1u && end > 1u ? (lane == 0u ? bits.y : x) : row.y,
+        lane <= 2u && end > 2u ? (lane == 0u ? bits.z : lane == 1u ? bits.y : x) : row.z,
+)LFX"
+R"LFX(        end > 3u ? (lane == 0u ? bits.w : lane == 1u ? bits.z : lane == 2u ? bits.y : x) : row.w);
+}
 // All bytes zero: no particle.
 LiberaParticle LiberaParticleEmpty()
 {
@@ -1704,21 +1784,22 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 }
 #endif
 
-)LFX"
-R"LFX(
+
 bool LiberaConstraintFinite(vec3 v)
 {
     return isfinite(v.x) && isfinite(v.y) && isfinite(v.z);
 }
 
+// A word of the particle's named attributes, counted from the start of the particle.
 uint LiberaConstraintWord(uint slot, uint offset)
 {
-    return _CustomData[slot * pc.CustomStride + offset];
+    return LiberaParticleNamedGet(LiberaLoadRow__Particles(slot,offset / 4u), offset % 4u, 2u).x;
 }
 
+// Only the thread of the slot writes its words, so the other lanes of the row keep their values, also for a thread that reads them.
 void LiberaConstraintStoreWord(uint slot, uint offset, uint value)
 {
-    _CustomData[slot * pc.CustomStride + offset]=value;
+    LiberaStoreRow__Particles(slot,offset / 4u,LiberaParticleNamedSet(LiberaLoadRow__Particles(slot,offset / 4u), offset % 4u, 2u, uvec4(value, 0u, 0u, 0u)));
 }
 
 // InvMass of a particle, as the CPU solver reads it: a finite value above 0 moves it; 0, a negative or a
@@ -1910,7 +1991,7 @@ void LiberaConstraintRecordBreak(uint i, uint j, uint idI, uint idJ, vec3 xi, ve
 }
 
 
-// Before Update: a live particle not bound yet (custom words zeroed by Spawn) takes the spawn id of its
+// Before Update: a live particle not bound yet (named attributes zeroed by Spawn) takes the spawn id of its
 // slot's latest spawn (the newest id <= SpawnTotal - 1 that is congruent to the slot; its link words are 0, no links);
 // every live bound particle stores its step-start position.
 void BeginMain(uvec3 id)
@@ -1936,7 +2017,8 @@ void BeginMain(uvec3 id)
 // ends), d = x_i - x_j, C = |d| - r and alpha~ = compliance / h^2 updates its multiplier and moves i:
 //   dlambda = omega * (-C - alpha~ * lambda) / (w_i + w_j + alpha~),  lambda += dlambda,  dx_i = w_i * dlambda * d / |d|.
 // Both ends see the same positions, weights and lambda, so each keeps its own copy of the link's lambda.
-// omega = Relaxation / (the most live links a particle of the system has) keeps the Jacobi sum from overshooting; it
+)LFX"
+R"LFX(// omega = Relaxation / (the most live links a particle of the system has) keeps the Jacobi sum from overshooting; it
 // changes only how fast an iteration converges, not the solution (C + alpha~ * lambda = 0). Multipliers restart at
 // each substep. Positions update only in the other half (order-independent).
 // Link slots, as on CPU (LbCpuParticleConstraints.cpp): a slot whose partner no longer holds its slot is skipped (Link
@@ -1968,8 +2050,7 @@ void SolveMain(uvec3 id)
     bool lastPass = passIndex + 1u >= iterations * max(pc.Substeps, 1u);
     bool solving = LiberaConstraintSolving();
     // Row 4: xyz the substep's start, w 1 when the particle has a live link this step (written in pass 0).
-)LFX"
-R"LFX(    vec4 startRow = passIndex == 0u ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(4u, i)];
+    vec4 startRow = passIndex == 0u ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(4u, i)];
     // A scalar array: FXC indexes it dynamically, not the components of a vector.
     vec4 lowLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(2u, i)];
     vec4 highLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(3u, i)];
@@ -2172,7 +2253,8 @@ void LinkMain(uvec3 id)
         uint partner = LiberaConstraintWord(slot, pc.IdOffset);
         if (partner == 0u) continue;
         fresh[freshCount] = partner;
-        freshBend[freshCount] = entry >> 31;
+)LFX"
+R"LFX(        freshBend[freshCount] = entry >> 31;
         freshCount += 1u;
     }
     uint oldWord[8];
@@ -2225,8 +2307,7 @@ void LinkMain(uvec3 id)
             previous = best;
         }
         LiberaConstraintStoreWord(i, pc.LinkOffset + pick, word);
-)LFX"
-R"LFX(        LiberaConstraintStoreWord(i, pc.RestOffset + pick, asuint(rest));
+        LiberaConstraintStoreWord(i, pc.RestOffset + pick, asuint(rest));
     }
     if (degree > 0u) atomicOr(_Links[0u],1u << degree);
 }
@@ -2295,7 +2376,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
 // Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
 // The GPU particle record (docs/design/particle-layout.md).
-// The packet slot of a program's first named attribute word.
+// The packet slot of the first word of a particle: a named attribute has this one + its word.
 #define LIBERA_PARTICLE_NAMED_SLOT 9u
 struct LiberaParticle
 {
@@ -2307,8 +2388,10 @@ struct LiberaParticle
 };
 // A particle buffer has rows of 16 bytes as its elements. The layout word says which rows a particle has: their number in the
 // lowest bits, then a bit for each row that can be absent, then the one of uploaded CPU particles, which all live. An absent row
-// reads its defaults. Alive has no lane: a dead particle is stored with a Lifetime of 0.
+// reads its defaults. Alive has no lane: a dead particle is stored with a Lifetime of 0. The rows of the named attributes come
+// last; loading and storing a LiberaParticle leaves them alone (LIBERA_LOAD_ROW, LIBERA_STORE_ROW).
 #define LiberaParticle_ROWS(shape) ((shape) & 63u)
+#define LiberaParticle_FIXED_ROWS(shape) (2u + (((shape) & 64u) != 0u ? 1u : 0u) + (((shape) & 128u) != 0u ? 1u : 0u))
 // Every row: an event copy.
 #define LiberaParticle_FULL_LAYOUT 196u
 LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uint shape)
@@ -2331,18 +2414,16 @@ LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 
 // Solve, Finish; then for each further Constraint its links, Solve and Finish. A Constraint has link words of its own.
 // The C# twin in Converter/Gpu.Tests/ConstraintTests.cs runs the same steps. Portable Libera shader source.
 layout(set=0,binding=0,std430) buffer ParticlesBlock { uvec4 _Particles[]; };
-layout(set=0,binding=1,std430) buffer CustomDataBlock { uint _CustomData[]; };
-layout(set=0,binding=2,std430) buffer PositionsBlock { vec4 _Positions[]; };
-layout(set=0,binding=3,std430) buffer LinksBlock { uint _Links[]; };
-layout(set=0,binding=4,std430) readonly buffer TopologyPointsBlock { vec4 _TopologyPoints[]; };
-layout(set=0,binding=5,std430) readonly buffer TopologySegmentsBlock { uint _TopologySegments[]; };
-layout(set=0,binding=6,std430) readonly buffer TopologyCountersBlock { uint _TopologyCounters[]; };
-layout(set=0,binding=7,std430) buffer EventsBlock { uvec4 _Events[]; };
+layout(set=0,binding=1,std430) buffer PositionsBlock { vec4 _Positions[]; };
+layout(set=0,binding=2,std430) buffer LinksBlock { uint _Links[]; };
+layout(set=0,binding=3,std430) readonly buffer TopologyPointsBlock { vec4 _TopologyPoints[]; };
+layout(set=0,binding=4,std430) readonly buffer TopologySegmentsBlock { uint _TopologySegments[]; };
+layout(set=0,binding=5,std430) readonly buffer TopologyCountersBlock { uint _TopologyCounters[]; };
+layout(set=0,binding=6,std430) buffer EventsBlock { uvec4 _Events[]; };
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
     uint SpawnTotal;
-    uint CustomStride;
     uint IdOffset;
     uint PrevOffset;
     uint RestOffset;
@@ -2372,9 +2453,12 @@ layout(push_constant,std430) uniform Parameters
     uint ParticleLayout;
     uint Reserved1;
     uint Reserved2;
+    uint Reserved3;
 } pc;
 LiberaParticle LiberaLoad__Particles(uint index) { uint layoutWord = pc.ParticleLayout; LiberaParticle_LOAD(_Particles, index, layoutWord); }
 void LiberaStore__Particles(uint index, LiberaParticle value) { uint layoutWord = pc.ParticleLayout; LiberaParticle_STORE(_Particles, index, value, layoutWord); }
+uvec4 LiberaLoadRow__Particles(uint index, uint row) { return _Particles[index * LiberaParticle_ROWS(pc.ParticleLayout) + row]; }
+void LiberaStoreRow__Particles(uint index, uint row, uvec4 value) { _Particles[index * LiberaParticle_ROWS(pc.ParticleLayout) + row] = value; }
 LiberaParticle LiberaLoad__Events(uint index) { uint layoutWord = LiberaParticle_FULL_LAYOUT; LiberaParticle_LOAD(_Events, index, layoutWord); }
 void LiberaStore__Events(uint index, LiberaParticle value) { uint layoutWord = LiberaParticle_FULL_LAYOUT; LiberaParticle_STORE(_Events, index, value, layoutWord); }
 #ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
@@ -2410,6 +2494,29 @@ LiberaParticle LiberaEventCopy(LiberaParticle p, uint names)
 }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
+// A named attribute has word = slot - LIBERA_PARTICLE_NAMED_SLOT, counted from the start of its particle: row word / 4, lane word % 4.
+// No value crosses a row. type is that of the packet (4 to 6: two to four lanes; 3: 0 or 1).
+uvec4 LiberaParticleNamedGet(uvec4 row, uint lane, uint type)
+{
+    uint width = type >= 4u ? type - 2u : 1u;
+    uvec4 v = row;
+    if (lane == 1u) v = uvec4(row.y, row.z, row.w, 0u);
+    else if (lane == 2u) v = uvec4(row.z, row.w, 0u, 0u);
+    else if (lane == 3u) v = uvec4(row.w, 0u, 0u, 0u);
+    if (type == 3u) return uvec4(v.x != 0u ? 1u : 0u, 0u, 0u, 0u);
+    return uvec4(v.x, width > 1u ? v.y : 0u, width > 2u ? v.z : 0u, width > 3u ? v.w : 0u);
+}
+// The row with the value in it; its other lanes stay.
+uvec4 LiberaParticleNamedSet(uvec4 row, uint lane, uint type, uvec4 bits)
+{
+    uint end = lane + (type >= 4u ? type - 2u : 1u);
+    uint x = type == 3u ? (bits.x != 0u ? 1u : 0u) : bits.x;
+    return uvec4(lane == 0u ? x : row.x,
+        lane <= 1u && end > 1u ? (lane == 0u ? bits.y : x) : row.y,
+        lane <= 2u && end > 2u ? (lane == 0u ? bits.z : lane == 1u ? bits.y : x) : row.z,
+)LFX"
+R"LFX(        end > 3u ? (lane == 0u ? bits.w : lane == 1u ? bits.z : lane == 2u ? bits.y : x) : row.w);
+}
 // All bytes zero: no particle.
 LiberaParticle LiberaParticleEmpty()
 {
@@ -2449,21 +2556,22 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 }
 #endif
 
-)LFX"
-R"LFX(
+
 bool LiberaConstraintFinite(vec3 v)
 {
     return isfinite(v.x) && isfinite(v.y) && isfinite(v.z);
 }
 
+// A word of the particle's named attributes, counted from the start of the particle.
 uint LiberaConstraintWord(uint slot, uint offset)
 {
-    return _CustomData[slot * pc.CustomStride + offset];
+    return LiberaParticleNamedGet(LiberaLoadRow__Particles(slot,offset / 4u), offset % 4u, 2u).x;
 }
 
+// Only the thread of the slot writes its words, so the other lanes of the row keep their values, also for a thread that reads them.
 void LiberaConstraintStoreWord(uint slot, uint offset, uint value)
 {
-    _CustomData[slot * pc.CustomStride + offset]=value;
+    LiberaStoreRow__Particles(slot,offset / 4u,LiberaParticleNamedSet(LiberaLoadRow__Particles(slot,offset / 4u), offset % 4u, 2u, uvec4(value, 0u, 0u, 0u)));
 }
 
 // InvMass of a particle, as the CPU solver reads it: a finite value above 0 moves it; 0, a negative or a
@@ -2655,7 +2763,7 @@ void LiberaConstraintRecordBreak(uint i, uint j, uint idI, uint idJ, vec3 xi, ve
 }
 
 
-// Before Update: a live particle not bound yet (custom words zeroed by Spawn) takes the spawn id of its
+// Before Update: a live particle not bound yet (named attributes zeroed by Spawn) takes the spawn id of its
 // slot's latest spawn (the newest id <= SpawnTotal - 1 that is congruent to the slot; its link words are 0, no links);
 // every live bound particle stores its step-start position.
 void BeginMain(uvec3 id)
@@ -2681,7 +2789,8 @@ void BeginMain(uvec3 id)
 // ends), d = x_i - x_j, C = |d| - r and alpha~ = compliance / h^2 updates its multiplier and moves i:
 //   dlambda = omega * (-C - alpha~ * lambda) / (w_i + w_j + alpha~),  lambda += dlambda,  dx_i = w_i * dlambda * d / |d|.
 // Both ends see the same positions, weights and lambda, so each keeps its own copy of the link's lambda.
-// omega = Relaxation / (the most live links a particle of the system has) keeps the Jacobi sum from overshooting; it
+)LFX"
+R"LFX(// omega = Relaxation / (the most live links a particle of the system has) keeps the Jacobi sum from overshooting; it
 // changes only how fast an iteration converges, not the solution (C + alpha~ * lambda = 0). Multipliers restart at
 // each substep. Positions update only in the other half (order-independent).
 // Link slots, as on CPU (LbCpuParticleConstraints.cpp): a slot whose partner no longer holds its slot is skipped (Link
@@ -2713,8 +2822,7 @@ void SolveMain(uvec3 id)
     bool lastPass = passIndex + 1u >= iterations * max(pc.Substeps, 1u);
     bool solving = LiberaConstraintSolving();
     // Row 4: xyz the substep's start, w 1 when the particle has a live link this step (written in pass 0).
-)LFX"
-R"LFX(    vec4 startRow = passIndex == 0u ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(4u, i)];
+    vec4 startRow = passIndex == 0u ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(4u, i)];
     // A scalar array: FXC indexes it dynamically, not the components of a vector.
     vec4 lowLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(2u, i)];
     vec4 highLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(3u, i)];
@@ -2917,7 +3025,8 @@ void LinkMain(uvec3 id)
         uint partner = LiberaConstraintWord(slot, pc.IdOffset);
         if (partner == 0u) continue;
         fresh[freshCount] = partner;
-        freshBend[freshCount] = entry >> 31;
+)LFX"
+R"LFX(        freshBend[freshCount] = entry >> 31;
         freshCount += 1u;
     }
     uint oldWord[8];
@@ -2970,8 +3079,7 @@ void LinkMain(uvec3 id)
             previous = best;
         }
         LiberaConstraintStoreWord(i, pc.LinkOffset + pick, word);
-)LFX"
-R"LFX(        LiberaConstraintStoreWord(i, pc.RestOffset + pick, asuint(rest));
+        LiberaConstraintStoreWord(i, pc.RestOffset + pick, asuint(rest));
     }
     if (degree > 0u) atomicOr(_Links[0u],1u << degree);
 }
@@ -3040,7 +3148,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
 // Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
 // The GPU particle record (docs/design/particle-layout.md).
-// The packet slot of a program's first named attribute word.
+// The packet slot of the first word of a particle: a named attribute has this one + its word.
 #define LIBERA_PARTICLE_NAMED_SLOT 9u
 struct LiberaParticle
 {
@@ -3052,8 +3160,10 @@ struct LiberaParticle
 };
 // A particle buffer has rows of 16 bytes as its elements. The layout word says which rows a particle has: their number in the
 // lowest bits, then a bit for each row that can be absent, then the one of uploaded CPU particles, which all live. An absent row
-// reads its defaults. Alive has no lane: a dead particle is stored with a Lifetime of 0.
+// reads its defaults. Alive has no lane: a dead particle is stored with a Lifetime of 0. The rows of the named attributes come
+// last; loading and storing a LiberaParticle leaves them alone (LIBERA_LOAD_ROW, LIBERA_STORE_ROW).
 #define LiberaParticle_ROWS(shape) ((shape) & 63u)
+#define LiberaParticle_FIXED_ROWS(shape) (2u + (((shape) & 64u) != 0u ? 1u : 0u) + (((shape) & 128u) != 0u ? 1u : 0u))
 // Every row: an event copy.
 #define LiberaParticle_FULL_LAYOUT 196u
 LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uint shape)
@@ -3076,18 +3186,16 @@ LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 
 // Solve, Finish; then for each further Constraint its links, Solve and Finish. A Constraint has link words of its own.
 // The C# twin in Converter/Gpu.Tests/ConstraintTests.cs runs the same steps. Portable Libera shader source.
 layout(set=0,binding=0,std430) buffer ParticlesBlock { uvec4 _Particles[]; };
-layout(set=0,binding=1,std430) buffer CustomDataBlock { uint _CustomData[]; };
-layout(set=0,binding=2,std430) buffer PositionsBlock { vec4 _Positions[]; };
-layout(set=0,binding=3,std430) buffer LinksBlock { uint _Links[]; };
-layout(set=0,binding=4,std430) readonly buffer TopologyPointsBlock { vec4 _TopologyPoints[]; };
-layout(set=0,binding=5,std430) readonly buffer TopologySegmentsBlock { uint _TopologySegments[]; };
-layout(set=0,binding=6,std430) readonly buffer TopologyCountersBlock { uint _TopologyCounters[]; };
-layout(set=0,binding=7,std430) buffer EventsBlock { uvec4 _Events[]; };
+layout(set=0,binding=1,std430) buffer PositionsBlock { vec4 _Positions[]; };
+layout(set=0,binding=2,std430) buffer LinksBlock { uint _Links[]; };
+layout(set=0,binding=3,std430) readonly buffer TopologyPointsBlock { vec4 _TopologyPoints[]; };
+layout(set=0,binding=4,std430) readonly buffer TopologySegmentsBlock { uint _TopologySegments[]; };
+layout(set=0,binding=5,std430) readonly buffer TopologyCountersBlock { uint _TopologyCounters[]; };
+layout(set=0,binding=6,std430) buffer EventsBlock { uvec4 _Events[]; };
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
     uint SpawnTotal;
-    uint CustomStride;
     uint IdOffset;
     uint PrevOffset;
     uint RestOffset;
@@ -3117,9 +3225,12 @@ layout(push_constant,std430) uniform Parameters
     uint ParticleLayout;
     uint Reserved1;
     uint Reserved2;
+    uint Reserved3;
 } pc;
 LiberaParticle LiberaLoad__Particles(uint index) { uint layoutWord = pc.ParticleLayout; LiberaParticle_LOAD(_Particles, index, layoutWord); }
 void LiberaStore__Particles(uint index, LiberaParticle value) { uint layoutWord = pc.ParticleLayout; LiberaParticle_STORE(_Particles, index, value, layoutWord); }
+uvec4 LiberaLoadRow__Particles(uint index, uint row) { return _Particles[index * LiberaParticle_ROWS(pc.ParticleLayout) + row]; }
+void LiberaStoreRow__Particles(uint index, uint row, uvec4 value) { _Particles[index * LiberaParticle_ROWS(pc.ParticleLayout) + row] = value; }
 LiberaParticle LiberaLoad__Events(uint index) { uint layoutWord = LiberaParticle_FULL_LAYOUT; LiberaParticle_LOAD(_Events, index, layoutWord); }
 void LiberaStore__Events(uint index, LiberaParticle value) { uint layoutWord = LiberaParticle_FULL_LAYOUT; LiberaParticle_STORE(_Events, index, value, layoutWord); }
 #ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
@@ -3155,6 +3266,29 @@ LiberaParticle LiberaEventCopy(LiberaParticle p, uint names)
 }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
+// A named attribute has word = slot - LIBERA_PARTICLE_NAMED_SLOT, counted from the start of its particle: row word / 4, lane word % 4.
+// No value crosses a row. type is that of the packet (4 to 6: two to four lanes; 3: 0 or 1).
+uvec4 LiberaParticleNamedGet(uvec4 row, uint lane, uint type)
+{
+    uint width = type >= 4u ? type - 2u : 1u;
+    uvec4 v = row;
+    if (lane == 1u) v = uvec4(row.y, row.z, row.w, 0u);
+    else if (lane == 2u) v = uvec4(row.z, row.w, 0u, 0u);
+    else if (lane == 3u) v = uvec4(row.w, 0u, 0u, 0u);
+    if (type == 3u) return uvec4(v.x != 0u ? 1u : 0u, 0u, 0u, 0u);
+    return uvec4(v.x, width > 1u ? v.y : 0u, width > 2u ? v.z : 0u, width > 3u ? v.w : 0u);
+}
+// The row with the value in it; its other lanes stay.
+uvec4 LiberaParticleNamedSet(uvec4 row, uint lane, uint type, uvec4 bits)
+{
+    uint end = lane + (type >= 4u ? type - 2u : 1u);
+    uint x = type == 3u ? (bits.x != 0u ? 1u : 0u) : bits.x;
+    return uvec4(lane == 0u ? x : row.x,
+        lane <= 1u && end > 1u ? (lane == 0u ? bits.y : x) : row.y,
+        lane <= 2u && end > 2u ? (lane == 0u ? bits.z : lane == 1u ? bits.y : x) : row.z,
+)LFX"
+R"LFX(        end > 3u ? (lane == 0u ? bits.w : lane == 1u ? bits.z : lane == 2u ? bits.y : x) : row.w);
+}
 // All bytes zero: no particle.
 LiberaParticle LiberaParticleEmpty()
 {
@@ -3194,21 +3328,22 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 }
 #endif
 
-)LFX"
-R"LFX(
+
 bool LiberaConstraintFinite(vec3 v)
 {
     return isfinite(v.x) && isfinite(v.y) && isfinite(v.z);
 }
 
+// A word of the particle's named attributes, counted from the start of the particle.
 uint LiberaConstraintWord(uint slot, uint offset)
 {
-    return _CustomData[slot * pc.CustomStride + offset];
+    return LiberaParticleNamedGet(LiberaLoadRow__Particles(slot,offset / 4u), offset % 4u, 2u).x;
 }
 
+// Only the thread of the slot writes its words, so the other lanes of the row keep their values, also for a thread that reads them.
 void LiberaConstraintStoreWord(uint slot, uint offset, uint value)
 {
-    _CustomData[slot * pc.CustomStride + offset]=value;
+    LiberaStoreRow__Particles(slot,offset / 4u,LiberaParticleNamedSet(LiberaLoadRow__Particles(slot,offset / 4u), offset % 4u, 2u, uvec4(value, 0u, 0u, 0u)));
 }
 
 // InvMass of a particle, as the CPU solver reads it: a finite value above 0 moves it; 0, a negative or a
@@ -3400,7 +3535,7 @@ void LiberaConstraintRecordBreak(uint i, uint j, uint idI, uint idJ, vec3 xi, ve
 }
 
 
-// Before Update: a live particle not bound yet (custom words zeroed by Spawn) takes the spawn id of its
+// Before Update: a live particle not bound yet (named attributes zeroed by Spawn) takes the spawn id of its
 // slot's latest spawn (the newest id <= SpawnTotal - 1 that is congruent to the slot; its link words are 0, no links);
 // every live bound particle stores its step-start position.
 void BeginMain(uvec3 id)
@@ -3426,7 +3561,8 @@ void BeginMain(uvec3 id)
 // ends), d = x_i - x_j, C = |d| - r and alpha~ = compliance / h^2 updates its multiplier and moves i:
 //   dlambda = omega * (-C - alpha~ * lambda) / (w_i + w_j + alpha~),  lambda += dlambda,  dx_i = w_i * dlambda * d / |d|.
 // Both ends see the same positions, weights and lambda, so each keeps its own copy of the link's lambda.
-// omega = Relaxation / (the most live links a particle of the system has) keeps the Jacobi sum from overshooting; it
+)LFX"
+R"LFX(// omega = Relaxation / (the most live links a particle of the system has) keeps the Jacobi sum from overshooting; it
 // changes only how fast an iteration converges, not the solution (C + alpha~ * lambda = 0). Multipliers restart at
 // each substep. Positions update only in the other half (order-independent).
 // Link slots, as on CPU (LbCpuParticleConstraints.cpp): a slot whose partner no longer holds its slot is skipped (Link
@@ -3458,8 +3594,7 @@ void SolveMain(uvec3 id)
     bool lastPass = passIndex + 1u >= iterations * max(pc.Substeps, 1u);
     bool solving = LiberaConstraintSolving();
     // Row 4: xyz the substep's start, w 1 when the particle has a live link this step (written in pass 0).
-)LFX"
-R"LFX(    vec4 startRow = passIndex == 0u ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(4u, i)];
+    vec4 startRow = passIndex == 0u ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(4u, i)];
     // A scalar array: FXC indexes it dynamically, not the components of a vector.
     vec4 lowLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(2u, i)];
     vec4 highLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(3u, i)];
@@ -3662,7 +3797,8 @@ void LinkMain(uvec3 id)
         uint partner = LiberaConstraintWord(slot, pc.IdOffset);
         if (partner == 0u) continue;
         fresh[freshCount] = partner;
-        freshBend[freshCount] = entry >> 31;
+)LFX"
+R"LFX(        freshBend[freshCount] = entry >> 31;
         freshCount += 1u;
     }
     uint oldWord[8];
@@ -3715,8 +3851,7 @@ void LinkMain(uvec3 id)
             previous = best;
         }
         LiberaConstraintStoreWord(i, pc.LinkOffset + pick, word);
-)LFX"
-R"LFX(        LiberaConstraintStoreWord(i, pc.RestOffset + pick, asuint(rest));
+        LiberaConstraintStoreWord(i, pc.RestOffset + pick, asuint(rest));
     }
     if (degree > 0u) atomicOr(_Links[0u],1u << degree);
 }
@@ -3785,7 +3920,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
 // Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
 // The GPU particle record (docs/design/particle-layout.md).
-// The packet slot of a program's first named attribute word.
+// The packet slot of the first word of a particle: a named attribute has this one + its word.
 #define LIBERA_PARTICLE_NAMED_SLOT 9u
 struct LiberaParticle
 {
@@ -3797,8 +3932,10 @@ struct LiberaParticle
 };
 // A particle buffer has rows of 16 bytes as its elements. The layout word says which rows a particle has: their number in the
 // lowest bits, then a bit for each row that can be absent, then the one of uploaded CPU particles, which all live. An absent row
-// reads its defaults. Alive has no lane: a dead particle is stored with a Lifetime of 0.
+// reads its defaults. Alive has no lane: a dead particle is stored with a Lifetime of 0. The rows of the named attributes come
+// last; loading and storing a LiberaParticle leaves them alone (LIBERA_LOAD_ROW, LIBERA_STORE_ROW).
 #define LiberaParticle_ROWS(shape) ((shape) & 63u)
+#define LiberaParticle_FIXED_ROWS(shape) (2u + (((shape) & 64u) != 0u ? 1u : 0u) + (((shape) & 128u) != 0u ? 1u : 0u))
 // Every row: an event copy.
 #define LiberaParticle_FULL_LAYOUT 196u
 LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uint shape)
@@ -3821,18 +3958,16 @@ LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 
 // Solve, Finish; then for each further Constraint its links, Solve and Finish. A Constraint has link words of its own.
 // The C# twin in Converter/Gpu.Tests/ConstraintTests.cs runs the same steps. Portable Libera shader source.
 layout(set=0,binding=0,std430) buffer ParticlesBlock { uvec4 _Particles[]; };
-layout(set=0,binding=1,std430) buffer CustomDataBlock { uint _CustomData[]; };
-layout(set=0,binding=2,std430) buffer PositionsBlock { vec4 _Positions[]; };
-layout(set=0,binding=3,std430) buffer LinksBlock { uint _Links[]; };
-layout(set=0,binding=4,std430) readonly buffer TopologyPointsBlock { vec4 _TopologyPoints[]; };
-layout(set=0,binding=5,std430) readonly buffer TopologySegmentsBlock { uint _TopologySegments[]; };
-layout(set=0,binding=6,std430) readonly buffer TopologyCountersBlock { uint _TopologyCounters[]; };
-layout(set=0,binding=7,std430) buffer EventsBlock { uvec4 _Events[]; };
+layout(set=0,binding=1,std430) buffer PositionsBlock { vec4 _Positions[]; };
+layout(set=0,binding=2,std430) buffer LinksBlock { uint _Links[]; };
+layout(set=0,binding=3,std430) readonly buffer TopologyPointsBlock { vec4 _TopologyPoints[]; };
+layout(set=0,binding=4,std430) readonly buffer TopologySegmentsBlock { uint _TopologySegments[]; };
+layout(set=0,binding=5,std430) readonly buffer TopologyCountersBlock { uint _TopologyCounters[]; };
+layout(set=0,binding=6,std430) buffer EventsBlock { uvec4 _Events[]; };
 layout(push_constant,std430) uniform Parameters
 {
     uint Capacity;
     uint SpawnTotal;
-    uint CustomStride;
     uint IdOffset;
     uint PrevOffset;
     uint RestOffset;
@@ -3862,9 +3997,12 @@ layout(push_constant,std430) uniform Parameters
     uint ParticleLayout;
     uint Reserved1;
     uint Reserved2;
+    uint Reserved3;
 } pc;
 LiberaParticle LiberaLoad__Particles(uint index) { uint layoutWord = pc.ParticleLayout; LiberaParticle_LOAD(_Particles, index, layoutWord); }
 void LiberaStore__Particles(uint index, LiberaParticle value) { uint layoutWord = pc.ParticleLayout; LiberaParticle_STORE(_Particles, index, value, layoutWord); }
+uvec4 LiberaLoadRow__Particles(uint index, uint row) { return _Particles[index * LiberaParticle_ROWS(pc.ParticleLayout) + row]; }
+void LiberaStoreRow__Particles(uint index, uint row, uvec4 value) { _Particles[index * LiberaParticle_ROWS(pc.ParticleLayout) + row] = value; }
 LiberaParticle LiberaLoad__Events(uint index) { uint layoutWord = LiberaParticle_FULL_LAYOUT; LiberaParticle_LOAD(_Events, index, layoutWord); }
 void LiberaStore__Events(uint index, LiberaParticle value) { uint layoutWord = LiberaParticle_FULL_LAYOUT; LiberaParticle_STORE(_Events, index, value, layoutWord); }
 #ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
@@ -3900,6 +4038,29 @@ LiberaParticle LiberaEventCopy(LiberaParticle p, uint names)
 }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
+// A named attribute has word = slot - LIBERA_PARTICLE_NAMED_SLOT, counted from the start of its particle: row word / 4, lane word % 4.
+// No value crosses a row. type is that of the packet (4 to 6: two to four lanes; 3: 0 or 1).
+uvec4 LiberaParticleNamedGet(uvec4 row, uint lane, uint type)
+{
+    uint width = type >= 4u ? type - 2u : 1u;
+    uvec4 v = row;
+    if (lane == 1u) v = uvec4(row.y, row.z, row.w, 0u);
+    else if (lane == 2u) v = uvec4(row.z, row.w, 0u, 0u);
+    else if (lane == 3u) v = uvec4(row.w, 0u, 0u, 0u);
+    if (type == 3u) return uvec4(v.x != 0u ? 1u : 0u, 0u, 0u, 0u);
+    return uvec4(v.x, width > 1u ? v.y : 0u, width > 2u ? v.z : 0u, width > 3u ? v.w : 0u);
+}
+// The row with the value in it; its other lanes stay.
+uvec4 LiberaParticleNamedSet(uvec4 row, uint lane, uint type, uvec4 bits)
+{
+    uint end = lane + (type >= 4u ? type - 2u : 1u);
+    uint x = type == 3u ? (bits.x != 0u ? 1u : 0u) : bits.x;
+    return uvec4(lane == 0u ? x : row.x,
+        lane <= 1u && end > 1u ? (lane == 0u ? bits.y : x) : row.y,
+        lane <= 2u && end > 2u ? (lane == 0u ? bits.z : lane == 1u ? bits.y : x) : row.z,
+)LFX"
+R"LFX(        end > 3u ? (lane == 0u ? bits.w : lane == 1u ? bits.z : lane == 2u ? bits.y : x) : row.w);
+}
 // All bytes zero: no particle.
 LiberaParticle LiberaParticleEmpty()
 {
@@ -3939,21 +4100,22 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 }
 #endif
 
-)LFX"
-R"LFX(
+
 bool LiberaConstraintFinite(vec3 v)
 {
     return isfinite(v.x) && isfinite(v.y) && isfinite(v.z);
 }
 
+// A word of the particle's named attributes, counted from the start of the particle.
 uint LiberaConstraintWord(uint slot, uint offset)
 {
-    return _CustomData[slot * pc.CustomStride + offset];
+    return LiberaParticleNamedGet(LiberaLoadRow__Particles(slot,offset / 4u), offset % 4u, 2u).x;
 }
 
+// Only the thread of the slot writes its words, so the other lanes of the row keep their values, also for a thread that reads them.
 void LiberaConstraintStoreWord(uint slot, uint offset, uint value)
 {
-    _CustomData[slot * pc.CustomStride + offset]=value;
+    LiberaStoreRow__Particles(slot,offset / 4u,LiberaParticleNamedSet(LiberaLoadRow__Particles(slot,offset / 4u), offset % 4u, 2u, uvec4(value, 0u, 0u, 0u)));
 }
 
 // InvMass of a particle, as the CPU solver reads it: a finite value above 0 moves it; 0, a negative or a
@@ -4145,7 +4307,7 @@ void LiberaConstraintRecordBreak(uint i, uint j, uint idI, uint idJ, vec3 xi, ve
 }
 
 
-// Before Update: a live particle not bound yet (custom words zeroed by Spawn) takes the spawn id of its
+// Before Update: a live particle not bound yet (named attributes zeroed by Spawn) takes the spawn id of its
 // slot's latest spawn (the newest id <= SpawnTotal - 1 that is congruent to the slot; its link words are 0, no links);
 // every live bound particle stores its step-start position.
 void BeginMain(uvec3 id)
@@ -4171,7 +4333,8 @@ void BeginMain(uvec3 id)
 // ends), d = x_i - x_j, C = |d| - r and alpha~ = compliance / h^2 updates its multiplier and moves i:
 //   dlambda = omega * (-C - alpha~ * lambda) / (w_i + w_j + alpha~),  lambda += dlambda,  dx_i = w_i * dlambda * d / |d|.
 // Both ends see the same positions, weights and lambda, so each keeps its own copy of the link's lambda.
-// omega = Relaxation / (the most live links a particle of the system has) keeps the Jacobi sum from overshooting; it
+)LFX"
+R"LFX(// omega = Relaxation / (the most live links a particle of the system has) keeps the Jacobi sum from overshooting; it
 // changes only how fast an iteration converges, not the solution (C + alpha~ * lambda = 0). Multipliers restart at
 // each substep. Positions update only in the other half (order-independent).
 // Link slots, as on CPU (LbCpuParticleConstraints.cpp): a slot whose partner no longer holds its slot is skipped (Link
@@ -4203,8 +4366,7 @@ void SolveMain(uvec3 id)
     bool lastPass = passIndex + 1u >= iterations * max(pc.Substeps, 1u);
     bool solving = LiberaConstraintSolving();
     // Row 4: xyz the substep's start, w 1 when the particle has a live link this step (written in pass 0).
-)LFX"
-R"LFX(    vec4 startRow = passIndex == 0u ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(4u, i)];
+    vec4 startRow = passIndex == 0u ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(4u, i)];
     // A scalar array: FXC indexes it dynamically, not the components of a vector.
     vec4 lowLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(2u, i)];
     vec4 highLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(3u, i)];
@@ -4407,7 +4569,8 @@ void LinkMain(uvec3 id)
         uint partner = LiberaConstraintWord(slot, pc.IdOffset);
         if (partner == 0u) continue;
         fresh[freshCount] = partner;
-        freshBend[freshCount] = entry >> 31;
+)LFX"
+R"LFX(        freshBend[freshCount] = entry >> 31;
         freshCount += 1u;
     }
     uint oldWord[8];
@@ -4460,8 +4623,7 @@ void LinkMain(uvec3 id)
             previous = best;
         }
         LiberaConstraintStoreWord(i, pc.LinkOffset + pick, word);
-)LFX"
-R"LFX(        LiberaConstraintStoreWord(i, pc.RestOffset + pick, asuint(rest));
+        LiberaConstraintStoreWord(i, pc.RestOffset + pick, asuint(rest));
     }
     if (degree > 0u) atomicOr(_Links[0u],1u << degree);
 }

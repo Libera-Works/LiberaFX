@@ -49,7 +49,6 @@ static_assert(sizeof(LiberaGpuWorkLinks) == sizeof(work::ConstraintGather) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkLinks, work::ConstraintGather, pointCapacity) && LIBERA_SAME_FIELD(LiberaGpuWorkLinks, work::ConstraintGather, bend));
 static_assert(sizeof(LiberaGpuWorkStepBuffers) == sizeof(work::ParticleStepBuffers) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkStepBuffers, work::ParticleStepBuffers, particles) &&
-    LIBERA_SAME_FIELD(LiberaGpuWorkStepBuffers, work::ParticleStepBuffers, customData) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkStepBuffers, work::ParticleStepBuffers, registers) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkStepBuffers, work::ParticleStepBuffers, worldFields) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkStepBuffers, work::ParticleStepBuffers, spawnProgram) &&
@@ -167,7 +166,7 @@ void addGraph(work::Builder& builder, LiberaGpuWorkGraph& graph)
     std::copy(graph.draw, graph.draw + 16, input.draw);
     std::copy(graph.projection, graph.projection + 4, input.projection);
     builder.owner = graph.owner;
-    graph.rows = work::addRenderGraph(builder, input, {graph.particles, graph.program, graph.customData, graph.segments, graph.segmentOf});
+    graph.rows = work::addRenderGraph(builder, input, {graph.particles, graph.program, graph.segments, graph.segmentOf});
 }
 
 // The rows that a record reads: an external buffer, or what a graph of the same call writes.
@@ -363,14 +362,13 @@ void addConstraint(work::Builder& builder, const LiberaGpuWorkConstraint& item)
     settings.collideFriction = item.collideFriction;
     auto step = work::ConstraintStep{};
     step.capacity = item.capacity;
-    step.customStride = item.customStride;
     step.particleLayout = item.particleLayout;
     step.spawnTotal = item.spawnTotal;
     step.spawnCount = item.spawnCount;
     step.constraint = item.constraint;
     step.breakEvents = item.breakEvents;
     step.deltaTime = item.deltaTime;
-    const auto buffers = work::ConstraintBuffers{item.particles, item.customData, item.positions, item.links, item.noPoints, item.noWords,
+    const auto buffers = work::ConstraintBuffers{item.particles, item.positions, item.links, item.noPoints, item.noWords,
         item.events, item.shapes};
     builder.owner = item.owner;
     if (item.pass == LIBERA_GPU_WORK_CONSTRAINT_BEGIN) work::addConstraintBegin(builder, settings, step, buffers);
@@ -386,7 +384,6 @@ void addGather(work::Builder& builder, LiberaGpuWorkFieldGather& item)
     input.words = item.dims[0] * item.dims[1] * item.dims[2] * 4;
     input.channel = item.channel;
     input.particleLayout = item.particleLayout;
-    input.customStride = item.customStride;
     input.customOffset = item.customOffset;
     input.customWidth = item.customWidth;
     std::copy_n(item.dims, 3, input.dims);
@@ -394,7 +391,7 @@ void addGather(work::Builder& builder, LiberaGpuWorkFieldGather& item)
     static_assert(sizeof input.gridRows == sizeof item.gridRows);
     std::memcpy(input.gridRows, item.gridRows, sizeof input.gridRows);
     builder.owner = item.owner;
-    item.cells = work::addFieldGather(builder, input, item.particles, item.customData);
+    item.cells = work::addFieldGather(builder, input, item.particles);
 }
 
 auto topologyInput(const LiberaGpuWorkTopology& item) -> work::TopologyInput
@@ -448,7 +445,6 @@ auto topologyInput(const LiberaGpuWorkTopology& item) -> work::TopologyInput
     input.custom.inputs = item.customInputs;
     input.pointValues = item.pointValues;
     input.pointValueCount = item.pointValueCount;
-    input.customStride = item.customDataStride;
     return input;
 }
 
@@ -469,7 +465,6 @@ void addTopology(work::Builder& builder, const LiberaGpuWorkTopology& item)
     buffers.starts = item.starts;
     buffers.ranks = item.ranks;
     buffers.outputs = item.outputs;
-    buffers.customData = item.customData;
     builder.owner = item.owner;
     work::addTopology(builder, topologyInput(item), buffers);
 }
@@ -612,7 +607,7 @@ bool sized(const Item* items, std::uint32_t count)
 bool stepBuffersReadable(const LiberaGpuWorkStepBuffers& buffers, std::uint32_t particleStride)
 {
     if (particleStride == 0 || liberafx::gpu::kLbGpuFullParticleBytes % particleStride != 0) return false;
-    for (const auto buffer : {buffers.particles, buffers.customData, buffers.worldFields, buffers.spawnProgram, buffers.updateProgram, buffers.textures[0],
+    for (const auto buffer : {buffers.particles, buffers.worldFields, buffers.spawnProgram, buffers.updateProgram, buffers.textures[0],
              buffers.textures[1], buffers.textures[2], buffers.textures[3]})
         if (buffer == LIBERA_GPU_WORK_UNBOUND) return false;
     return true;
@@ -667,7 +662,7 @@ bool stepReadable(const LiberaGpuWorkInputs& inputs)
     for (auto index = 0u; index < inputs.gatherCount; ++index)
     {
         const auto& item = inputs.gathers[index];
-        if (item.channel > 2 || (item.channel == 2 && item.customData == LIBERA_GPU_WORK_UNBOUND)) return false;
+        if (item.channel > 2 || (item.channel == 2 && !liberafx::gpu::validGpuNamedWord(item.customOffset, item.customWidth, item.particleLayout))) return false;
         for (const auto cells : item.dims)
             if (cells == 0 || cells > 64) return false; // field-kinds.md: the most on an axis
     }

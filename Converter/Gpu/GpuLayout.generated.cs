@@ -22,10 +22,14 @@ public static class GpuParticleLayout
     /// <summary>A particle with every row, as an event copy has it.</summary>
     public const int FullBytes = 64;
     const uint RowsMask = 63;
-    /// <summary>The packet slot of a program's first named attribute word.</summary>
+    /// <summary>The most rows of a particle, those of its named attributes included (limit gpu-particle-stride).</summary>
+    public const int MaxRows = 32;
+    /// <summary>In the layout word of uploaded CPU particles (#394).</summary>
+    public const uint UploadedBit = 256;
+    /// <summary>The packet slot of the first word of a particle: a named attribute has this one + its word.</summary>
     public const uint NamedSlot = 9;
 
-    /// <summary>The layout word of a particle that stores these attributes: the number of rows, then a bit for each row that can be absent.</summary>
+    /// <summary>The layout word of a particle that stores these attributes: the number of rows, then a bit for each row that can be absent. Add the rows of the named attributes (GpuParticleRecord).</summary>
     public static uint Of(IEnumerable<string> stored)
     {
         var names = stored as IReadOnlyCollection<string> ?? stored.ToArray();
@@ -34,7 +38,8 @@ public static class GpuParticleLayout
         if (names.Contains("Color")) layout += 128u + 1u;
         return layout;
     }
-    public static int Bytes(uint layout) => (int)(layout & RowsMask) * RowBytes;
+    public static int Rows(uint layout) => (int)(layout & RowsMask);
+    public static int Bytes(uint layout) => Rows(layout) * RowBytes;
 
     /// <summary>The fixed attributes in slot order.</summary>
     public static IReadOnlyList<AttributeDeclaration> Attributes { get; } = Array.AsReadOnly(new AttributeDeclaration[]

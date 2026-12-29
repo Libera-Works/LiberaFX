@@ -1,19 +1,12 @@
 // The Render Graph interpreter body shared by GpuRenderGraph and GpuRenderGraphBatch (#265). The including module
-// declares Particles, CustomData, Instructions, Registers, Outputs and the constants Capacity, OutputStride, Time and
+// declares Particles, Instructions, Registers, Outputs and the constants Capacity, OutputStride, Time and
 // ViewProjection. Portable Libera shader source: see docs/design/shader-sdk.md.
 
 uint4 LiberaGpuRenderAttribute(LiberaParticle p, uint slot, uint particle, uint type)
 {
     if (slot < LIBERA_PARTICLE_NAMED_SLOT) return LiberaParticleAttribute(p, slot);
-    uint4 result = uint4(0u, 0u, 0u, 0u);
-    uint stride = LIBERA_LOAD(Instructions, 3u).y >> 16u;
-    uint base = particle * stride + slot - LIBERA_PARTICLE_NAMED_SLOT;
-    uint width = type >= 4u ? type - 2u : 1u;
-    result.x = LIBERA_LOAD(CustomData, base);
-    if (width > 1u) result.y = LIBERA_LOAD(CustomData, base + 1u);
-    if (width > 2u) result.z = LIBERA_LOAD(CustomData, base + 2u);
-    if (width > 3u) result.w = LIBERA_LOAD(CustomData, base + 3u);
-    return result;
+    uint word = slot - LIBERA_PARTICLE_NAMED_SLOT;
+    return LiberaParticleNamedGet(LIBERA_LOAD_ROW(Particles, particle, word / 4u), word % 4u, type);
 }
 
 // #265: one particle of the Render Graph with the draw's own globals: the draw rows (render uniforms 17-20), Draw
@@ -21,7 +14,7 @@ uint4 LiberaGpuRenderAttribute(LiberaParticle p, uint slot, uint particle, uint 
 // dispatch's; the view rows (render uniforms 13-16) are passed too, as a batch member's view is in its own effect space.
 // GpuRenderGraph passes its constants; GpuRenderGraphBatch passes each particle's
 // segment (docs/design/draw-batching.md), so a draw evaluates the same either way.
-// i: the particle's row in Outputs and its register words; at: the particle in Particles and CustomData (#278: its
+// i: the particle's row in Outputs and its register words; at: the particle in Particles (#278: its
 // pool slot's ParticleBase + i for GpuRenderGraph, i for the batch's gathered particles).
 void LiberaGpuRenderEvaluate(uint i, uint at, float4 view0, float4 view1, float4 view2, float4 view3, float4 draw0, float4 draw1, float4 draw2, float4 draw3, float sizeScale, uint qualityTier, float2 finish, float time)
 {

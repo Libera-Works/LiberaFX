@@ -5,6 +5,7 @@
 #include "liberafx/engine/Renderer/LbCpuSpriteGpu.h"
 #include "liberafx/engine/Renderer/LbRenderTargetSlots.h"
 #include "LbDrawBlockReader.h"
+#include "../Gpu/LbGpuNamedRows.h"
 #include "../Gpu/LbGpuPayloadDetail.h"
 #include "liberafx/engine/Package/LbFormatVersions.h"
 
@@ -150,7 +151,7 @@ auto drawResources(const BlockReader& in, const Record& item, const std::string&
 }
 
 // #151 2b, #285 stage 2: a CPU sprite's or model's gpuRenderGraph (the GPU renderer's renderGraph object plus
-// customStride and cpuInputs), checked against that renderer's output slots.
+// cpuInputs), checked against that renderer's output slots.
 auto cpuRendererGpu(const BlockReader& in, const Record& item, const std::string& path, Draw& draw,
     gpu_payload::RendererKind kind) -> bool
 {
@@ -160,25 +161,24 @@ auto cpuRendererGpu(const BlockReader& in, const Record& item, const std::string
     if (!graph) return true;
     const auto where = path + ".gpuRenderGraph";
     auto out = CpuSpriteGpuProgram{};
-    if (graph->customStride > 64) return reader.fail(where + ".customStride", "must be 0..64");
-    out.customStride = graph->customStride;
-    // The packet reads the CPU values (seed, id, normalized age, Custom) as the CustomData attributes, from the first named slot on
+    // The packet reads the CPU values (seed, id, normalized age, Custom) as named attributes of the uploaded particle.
     auto program = std::make_shared<gpu_payload::RenderProgram>();
     if (graph->packet.bytes > gpu_payload::detail::kLbMaxRenderPacket) return reader.fail(where + ".base64", "the packet has more than 768 KiB");
-    if (!gpu_payload::detail::renderProgram(reader, gpu_payload::detail::graphSource(in, *graph), where, kind, false, *program, out.customStride))
+    if (!gpu_payload::detail::renderProgram(reader, gpu_payload::detail::graphSource(in, *graph), where, kind, false, *program, 0))
         return false;
     // #394: an uploaded CPU particle has no Seed or Alive of its own (docs/design/particle-layout.md, "Uploaded CPU particles"):
-    // its seed and Custom values are CustomData words, and another value uses the place.
+    // its seed and Custom values are named attributes, and another value uses the place.
     if (program->reads & ~gpu::kLbGpuUploadReads)
         return reader.fail(where, "the packet reads Seed or Alive from the particle, where a CPU particle has none");
-    out.particleLayout = gpu::gpuUploadLayout(program->reads);
+    auto named = gpu::LbNamedWords{};
     const auto inputs = in.rows(graph->cpuInputs);
     for (auto index = std::size_t{}; index < inputs.size(); ++index)
     {
         const auto& value = inputs[index];
         const auto expected = value.source == blocks::DrawCpuInput::Orientation ? 4u : 1u;
-        if (value.index > 255 || value.offset > 63 || value.width != expected || value.offset + value.width > out.customStride)
-            return reader.fail(where + ".cpuInputs[" + std::to_string(index) + "]", "needs an index, and an offset and width inside customStride");
+        if (value.index > 255 || value.width != expected || !gpu::validGpuNamedWord(value.offset, value.width, program->particleLayout) ||
+            !named.emplace(value.offset, value.width).second)
+            return reader.fail(where + ".cpuInputs[" + std::to_string(index) + "]", "needs an index, and an offset and width inside the particle");
         auto input = CpuSpriteGpuInput{};
         input.source = static_cast<CpuSpriteGpuInput::Source>(value.source);
         input.index = value.index;
@@ -186,6 +186,9 @@ auto cpuRendererGpu(const BlockReader& in, const Record& item, const std::string
         input.width = value.width;
         out.inputs.push_back(input);
     }
+    out.particleLayout = gpu::layoutWithNamed(gpu::gpuUploadLayout(program->reads), named);
+    if (out.particleLayout != program->particleLayout)
+        return reader.fail(where, "the packet reads a particle of another layout: export the effect again", Result::UnsupportedBinary);
     out.positionSource = static_cast<CpuSpriteGpuProgram::PositionSource>(graph->positionSource);
     out.boundsFallback = in.string(graph->boundsFallback);
     out.sizeSource = static_cast<CpuSpriteGpuProgram::SizeSource>(graph->sizeSource);

@@ -22,7 +22,7 @@ struct CounterEntry final {
     bool engine;        // reported by the engine glue (SpawnableHost::addEngineCount)
 };
 
-inline constexpr std::uint32_t kLbLimitCount = 42;
+inline constexpr std::uint32_t kLbLimitCount = 43;
 inline constexpr LimitEntry kLbLimits[kLbLimitCount] = {
     {"cpu-particle-capacity", LimitClass::Constraint, "CPU particle capacity", "Capacity of each CPU Particle system (set on the node)"},
     {"cpu-particle-signal-queue", LimitClass::Constraint, "CPU particle signal queue", "The system's signal queue capacity"},
@@ -43,6 +43,7 @@ inline constexpr LimitEntry kLbLimits[kLbLimitCount] = {
     {"fluid-memory-cap", LimitClass::Constraint, "Fluid memory cap", "fluidMemoryMiB of the platform profile"},
     {"fluid-light-grid-cells", LimitClass::Constraint, "Fluid 3D light grid", "64 cells along an axis, 32768 cells in all (at most 512 KiB)"},
     {"gpu-particle-capacity", LimitClass::Constraint, "GPU particle capacity", "Capacity of each GPU Particle system (bytes and 32-bit addressing)"},
+    {"gpu-particle-stride", LimitClass::Constraint, "Bytes of one GPU particle", "512 bytes per particle"},
     {"gpu-registers", LimitClass::Constraint, "GPU interpreter registers", "512 register words per kernel"},
     {"gpu-texture-slots", LimitClass::Constraint, "Textures per GPU Particle", "4 texture reads per GPU Particle (Spawn and Update together)"},
     {"unreal-srv-64", LimitClass::Constraint, "Unreal shader resource views", "64 SRVs per shader stage (SM5)"},

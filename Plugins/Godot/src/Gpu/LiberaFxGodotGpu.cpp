@@ -212,7 +212,8 @@ auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitt
             material->set_shader_parameter("particle_state", resourceOwner.outputTexture);
             material->set_shader_parameter("particle_state_columns", static_cast<int>(emitter.presentationColumns));
             material->set_shader_parameter("particle_state_stride", static_cast<int>(emitter.presentationStride));
-            material->set_shader_parameter("particle_custom_stride", static_cast<int>(emitter.customFloatStride));
+            material->set_shader_parameter("particle_named_first", static_cast<int>(liberafx::gpu::gpuParticleFixedRows(emitter.particleLayout) * 4u));
+            material->set_shader_parameter("particle_named_words", static_cast<int>(liberafx::gpu::gpuParticleNamedRows(emitter.particleLayout) * 4u));
         }
         resourceOwner.spriteChannelTexture.instantiate();
         resourceOwner.spriteChannelTexture->set_texture_rd_rid(resourceOwner.spriteChannels);
@@ -352,20 +353,20 @@ auto PackageGpuRenderer::handleEvent(const SpawnableHostEvent& event, godot::Str
                 auto result = impl_->runOnRenderThread([&]() {
                     const auto setup = setupEmitter(*impl_->device, impl_->publishShader, impl_->publishPipeline, emitter, error);
                     auto topologies = setup != Result::Ok ? setup : setupTopologies(*impl_->device, impl_->topologyPipelines,
-                        emitter.particles, emitter.drawParticles(), emitter.particleLayout, emitter.customStorage, emitter.customFloatStride, emitter.capacity, emitter.topologyDraws, emitter.topologies, error);
+                        emitter.particles, emitter.drawParticles(), emitter.particleLayout, emitter.capacity, emitter.topologyDraws, emitter.topologies, error);
                     if (topologies == Result::Ok && emitter.metaball)
                         topologies = setupMetaball(*impl_->device, impl_->metaballPipelines,
                             emitter.metaballMaxGridResolution, emitter.metaballSurface, error);
                     if (topologies == Result::Ok && !emitter.constraints.empty())
                         topologies = setupConstraints(*impl_->device, impl_->constraintPrograms, emitter.particles,
-                            emitter.customStorage, emitter.events, emitter.eventCopies, emitter.capacity, emitter.constraints,
+                            emitter.events, emitter.eventCopies, emitter.capacity, emitter.constraints,
                             emitter.constraintSolver, error);
                     if (topologies == Result::Ok)
                         topologies = setupFieldReadback(*impl_->device, impl_->fieldReducePrograms,
                             emitter.particles, emitter.fieldSource, emitter.fieldReadback, error);
                     if (topologies == Result::Ok)
                         topologies = setupParticleFields(*impl_->device, impl_->fieldGatherPrograms,
-                            emitter.particles, emitter.customStorage, emitter.particleFields, emitter.particleGathers, error);
+                            emitter.particles, emitter.particleFields, emitter.particleGathers, error);
                     return topologies != Result::Ok ? topologies : setupPointSetPublishes(*impl_->device, impl_->pointSetPipelines, emitter, error);
                 }, error);
                 if (result != Result::Ok) {
@@ -912,7 +913,7 @@ auto PackageGpuRenderer::finishAdvanceOnRenderThread(double elapsed, String& err
             return fail(error, "Could not reduce GPU particles for World Fields", Result::NotReady);
         }
         if (!emitter.particleGathers.empty() && !recordParticleFields(device, impl_->fieldGatherPrograms, emitter.capacity,
-                emitter.particleLayout, emitter.customFloatStride, emitter.renderRows.data() + 16, emitter.particleGathers))
+                emitter.particleLayout, emitter.renderRows.data() + 16, emitter.particleGathers))
         {
             return fail(error, "Could not gather GPU particles into Particle Fields", Result::NotReady);
         }

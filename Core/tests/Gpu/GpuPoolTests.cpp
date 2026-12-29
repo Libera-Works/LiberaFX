@@ -12,8 +12,8 @@ int main()
 {
     const std::uint8_t spawn[] = {1, 2, 3}, update[] = {4, 5}, other[] = {4, 6};
     const pool::Packet packets[] = {{spawn, 3}, {update, 2}}, changed[] = {{spawn, 3}, {other, 2}};
-    auto small = pool::Program{256, 67, 256, 8, packets, 2}; // 21 KiB a system
-    const auto systemBytes = std::uint64_t{small.capacity} * liberafx::gpu::gpuParticleBytes(small.particleLayout) + small.customWords * 4;
+    auto small = pool::Program{256, 70, 8, packets, 2}; // 24 KiB a system
+    const auto systemBytes = std::uint64_t{small.capacity} * liberafx::gpu::gpuParticleBytes(small.particleLayout);
     {
         auto pools = pool::ParticlePools{};
         auto places = std::vector<pool::Place>{};

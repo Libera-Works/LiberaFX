@@ -55,7 +55,7 @@ const FLiberaGpuFlowStep& LiberaGpuDiagnosticSpriteStep()
         FLiberaGpuFlowStep value;
         value.Kind = TEXT("RenderSprite");
         FBase64::Decode(FString(
-        TEXT("TEdQSwEAAAAgAAAAIAAAABQAAAACAAAAsFi0zQEAAAAYgzueqtF0GbMJJcfr9xzRAAAAAAAAAAAAAAAAAQAAAAEABQAAAAAA////")
+        TEXT("TEdQSwEAAAAgAAAAIAAAABQAAAACAAAAsFi0zQEAAAAYgzueqtF0GbMJJcfr9xzRAAAAAMQAAAAAAAAAAQAAAAEABQAAAAAA////")
         TEXT("/////////////////wAAAAAAAAAADgAGAAAAAAAAAAAAAQAAAAIAAAAAAACAAAAAAAAAAAACAAYABAAAAP//////////////////")
         TEXT("//8RAAAAAAAAACEAAAAEAAAABAAABgAAAAb//////////wAAAAAAAAAAAgAGAAgAAAD/////////////////////EgAAAAAAAAAh")
         TEXT("AAAABQAAAAgAAAYAAAAG//////////8AAAAAAAAAAAIABgAIAAAA/////////////////////xMAAAAAAAAAIQAAAAAAAAAIAAAG")
@@ -100,7 +100,7 @@ FLiberaGpuRenderView LiberaGpuDiagnosticView(const FVector3f& right, const FVect
 }
 
 // The Render Graph's outputs, or null when the step has no valid graph. segments and segmentOf: #265, a batch.
-static FRDGBufferRef AddRenderGraphWork(FRDGBuilder& graph, FRDGBufferSRVRef particles, FRDGBufferSRVRef customData, FRDGBufferSRVRef segments,
+static FRDGBufferRef AddRenderGraphWork(FRDGBuilder& graph, FRDGBufferSRVRef particles, FRDGBufferSRVRef segments,
     FRDGBufferSRVRef segmentOf, int32 count, const FLiberaGpuRenderView& render, ERHIFeatureLevel::Type featureLevel, const TCHAR* profileName,
     uint32 particleBase, FLiberaGpuStages* stages)
 {
@@ -129,31 +129,31 @@ static FRDGBufferRef AddRenderGraphWork(FRDGBuilder& graph, FRDGBufferSRVRef par
     builder.reset();
     constexpr auto none = liberafx::gpu_work::kLbUnbound;
     const auto outputs = liberafx::gpu_work::addRenderGraph(builder, input,
-        {0, 1, customData ? 2u : none, segments ? 3u : none, segments ? 4u : none});
+        {0, 1, segments ? 2u : none, segments ? 3u : none});
     if (outputs == none) return nullptr;
     const auto program = CreateStructuredBuffer(graph, TEXT("LiberaGpu.RenderGraphProgram"), 16,
         step->RenderPacket.Num() / 16, step->RenderPacket.GetData(), step->RenderPacket.Num());
     const auto bufferOf = [](FRDGBufferSRVRef view) { return FLiberaGpuWorkInput{view ? view->GetParent() : nullptr, view}; };
-    const FLiberaGpuWorkInput given[]{bufferOf(particles), {program, nullptr}, bufferOf(customData), bufferOf(segments), bufferOf(segmentOf)};
+    const FLiberaGpuWorkInput given[]{bufferOf(particles), {program, nullptr}, bufferOf(segments), bufferOf(segmentOf)};
     return AddLiberaGpuWork(graph, builder.view(), given, stages, profileName, featureLevel)[int32(outputs)];
 }
 
-FRDGBufferRef AddLiberaGpuRenderGraphPass(FRDGBuilder& graph, FRDGBufferSRVRef particles, FRDGBufferSRVRef customData, int32 count,
+FRDGBufferRef AddLiberaGpuRenderGraphPass(FRDGBuilder& graph, FRDGBufferSRVRef particles, int32 count,
     const FLiberaGpuRenderView& render, ERHIFeatureLevel::Type featureLevel, const TCHAR* profileName, uint32 particleBase,
     FLiberaGpuStages* stages)
 {
     if (!particles) return nullptr;
     RDG_EVENT_SCOPE_STAT(graph, LiberaFxGpuRenderGraph, "LiberaGpu.RenderGraph");
-    return AddRenderGraphWork(graph, particles, customData, nullptr, nullptr, count, render, featureLevel, profileName, particleBase, stages);
+    return AddRenderGraphWork(graph, particles, nullptr, nullptr, count, render, featureLevel, profileName, particleBase, stages);
 }
 
-FRDGBufferRef AddLiberaGpuRenderGraphBatchPass(FRDGBuilder& graph, FRDGBufferSRVRef particles, FRDGBufferSRVRef customData,
+FRDGBufferRef AddLiberaGpuRenderGraphBatchPass(FRDGBuilder& graph, FRDGBufferSRVRef particles,
     FRDGBufferSRVRef segments, FRDGBufferSRVRef segmentOf, int32 count, const FLiberaGpuRenderView& render,
     ERHIFeatureLevel::Type featureLevel, const TCHAR* profileName)
 {
     if (!particles || !segments || !segmentOf) return nullptr;
     RDG_EVENT_SCOPE_STAT(graph, LiberaFxGpuRenderGraph, "LiberaGpu.RenderGraphBatch");
-    return AddRenderGraphWork(graph, particles, customData, segments, segmentOf, count, render, featureLevel, profileName, 0, nullptr);
+    return AddRenderGraphWork(graph, particles, segments, segmentOf, count, render, featureLevel, profileName, 0, nullptr);
 }
 
 void AddLiberaGpuBillboardRasterPass(FRDGBuilder &graph, FLiberaGpuBillboardPassParameters *parameters,
@@ -175,13 +175,6 @@ void AddLiberaGpuBillboardRasterPass(FRDGBuilder &graph, FLiberaGpuBillboardPass
         for (auto slot = 0; slot < LIBERA_PIXEL_MAX_TEXTURES; ++slot) parameters->PS.PixelTexture[slot] = GWhiteTexture->TextureRHI;
         parameters->PS.PixelCount = 0; parameters->PS.PixelOutput = 0; parameters->PS.PixelTime = 0; parameters->PS.PixelEmission = 1;
     }
-    if (!parameters->PS.PixelCustomData)
-    {
-        const auto zeroCustom = 0.0f;
-        auto empty = CreateStructuredBuffer(graph, TEXT("LiberaGpu.EmptyCustom"), 4, 1, &zeroCustom, sizeof(zeroCustom));
-        parameters->PS.PixelCustomData = graph.CreateSRV(empty);
-        parameters->PS.PixelCustomStride = 0;
-    }
     if (!spriteBuffer)
     {
         const auto zero = FVector4f(0, 0, 0, 0);
@@ -192,13 +185,15 @@ void AddLiberaGpuBillboardRasterPass(FRDGBuilder &graph, FLiberaGpuBillboardPass
     auto shaderMap = GetGlobalShaderMap(featureLevel);
     // The Render Graph decides position, axes, size and colour per view; without it nothing is drawn.
     const auto* step = render.Step;
-    auto outputs = AddLiberaGpuRenderGraphPass(graph, parameters->VS.ParticleData, nullptr, count, render, featureLevel, profileName);
+    auto outputs = AddLiberaGpuRenderGraphPass(graph, parameters->VS.ParticleData, count, render, featureLevel, profileName);
     if (!outputs)
     {
         return;
     }
     parameters->VS.RenderOutputs = graph.CreateSRV(outputs);
     parameters->VS.ParticleLayout = step->ParticleLayout;
+    parameters->PS.PixelParticles = parameters->VS.ParticleData;
+    parameters->PS.PixelParticleRows = liberafx::gpu::gpuParticleRows(step->ParticleLayout);
     parameters->VS.RenderStride = uint32(step->RenderStride);
     parameters->VS.RenderSlots = FUintVector4(step->RenderPositionSlot, step->RenderRightSlot, step->RenderUpSlot, step->RenderSizeSlot);
     parameters->VS.RenderColorSlot = uint32(step->RenderColorSlot);

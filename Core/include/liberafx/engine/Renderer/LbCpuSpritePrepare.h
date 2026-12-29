@@ -28,9 +28,8 @@ struct CpuSpritePrepareDraw final {
     double sizeScale = 1;
     double lengthScale = 1;
 
-    // Where the data go: count x gpu::gpuParticleWords(program->particleLayout) words, count x program->customStride floats.
+    // Where the data go: count x gpu::gpuParticleWords(program->particleLayout) words.
     std::uint32_t* particles = nullptr;
-    float* custom = nullptr; // null when the stride is 0
     // A Procedural Material's values (null: none), count of them. Their colour holds localTime, 1, 1, 1 (#300): the Render
     // Graph's colour wins over it. Slots past the first 16 go to extras, count x (materialSlotCount - 16) floats.
     LiberaParticleMaterialValues* materials = nullptr;

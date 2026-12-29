@@ -152,7 +152,7 @@ struct CpuSpriteGpu::State final {
     std::shared_ptr<Pipelines> pipelines;
     RenderingDevice* device = nullptr;
     std::uint32_t capacity = 0; // particles the buffers hold
-    RID particles, custom, packet, outputs;
+    RID particles, packet, outputs;
     GpuKeptBuffers graphWork; // #574 of the Render Graph
     RID timeline, spriteCustom, channels, channelUniforms, boundBuffer;
     GpuKeptBuffers instanceWork; // #574 of the instance kernel
@@ -167,7 +167,7 @@ struct CpuSpriteGpu::State final {
     RID segments, segmentOf;
     std::uint32_t segmentCapacity = 0;
     PackedByteArray segmentOfBytes; // render thread scratch
-    Uploads particleUploads, customUploads, valueUploads; // render thread
+    Uploads particleUploads, valueUploads; // render thread
     // #265 Procedural Material batches: the members' values (valuesCapacity values) and the texture they are copied to.
     RID valuesBuffer, valuesImage, valuesUniforms;
     std::uint32_t valuesCapacity = 0;
@@ -200,7 +200,7 @@ struct CpuSpriteGpu::State final {
         reachWord = RID{};
         sort.buffers.release(*device);
         sort.order = RID{};
-        for (auto* rid : {&particles, &custom, &outputs, &spriteCustom, &channels, &sort.drawnSlots,
+        for (auto* rid : {&particles, &outputs, &spriteCustom, &channels, &sort.drawnSlots,
                  &sort.slotImage})
             freeRid(*device, *rid);
         capacity = 0;
@@ -347,13 +347,12 @@ struct CpuSpriteGpu::State final {
             return fail(error, "CPU sprite instances exceed this device's texture limits", Result::InsufficientWork);
         particles = storage(*device, std::uint64_t{size} * gpu::gpuParticleBytes(config.program->particleLayout));
         segmentOf = storage(*device, std::uint64_t{size} * 4);
-        custom = storage(*device, std::uint64_t{size} * config.program->customStride * 4);
         outputs = storage(*device, std::uint64_t{size} * std::max(1u, program.stride) * 4);
         spriteCustom = storage(*device, std::uint64_t{instances} * gpu::kLbSpriteChannelsBytes);
         channels = texture(*device, RenderingDevice::DATA_FORMAT_R32G32B32A32_SFLOAT, sprites::kLbInstancesPerRow * gpu::kLbSpriteChannelsRowCount, rows);
         sort.drawnSlots = storage(*device, std::uint64_t{instances} * 4);
         sort.slotImage = texture(*device, RenderingDevice::DATA_FORMAT_R32_SFLOAT, sprites::kLbInstancesPerRow, rows);
-        if (!particles.is_valid() || !custom.is_valid() || !outputs.is_valid() ||
+        if (!particles.is_valid() || !outputs.is_valid() ||
             !spriteCustom.is_valid() || !channels.is_valid() || !sort.drawnSlots.is_valid() ||
             !sort.slotImage.is_valid() || !segmentOf.is_valid() || !sort.prepare(*device, sorted(), size) ||
             !reserveGraph(*device, graphWork, size, program.registers))

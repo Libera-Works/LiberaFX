@@ -8,7 +8,7 @@ auto gpuFieldGatherModule() -> const GpuWorkModule&
         {"LiberaFX gpu-field-gather Clear", liberafx::gpu::shaders::kLbGpuFieldGatherClear},
         {"LiberaFX gpu-field-gather Gather", liberafx::gpu::shaders::kLbGpuFieldGatherGather},
     };
-    static const GpuWorkModule made{kernels, 2, 3, 112, 112};
+    static const GpuWorkModule made{kernels, 2, 2, 112, 112};
     return made;
 }
 }

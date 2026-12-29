@@ -149,7 +149,7 @@ public static class ParticleGoalTests
             """, program.Kernels.Single(kernel => kernel.Stage == KernelStage.Update).Id, KernelStage.Update, options: attributes);
         program = program with { Kernels = [GpuDsl.Compile(spawnText, spawn.Id, KernelStage.Spawn, options: attributes), update] };
         var compiled = GpuParticleEditorService.Compile(new GpuEditorState { Program = program });
-        Require(compiled.CustomFloatStride == 6, "Home and Target are six custom floats.");
+        Require(compiled.Record.NamedNumbers == 6, "Home and Target are six floats.");
         foreach (var kernel in compiled.RegisterKernels)
             Require(kernel.Instructions.All(instruction => (uint)instruction.Opcode < 60u),
                 $"Kernel {kernel.KernelId} uses only existing interpreter opcodes.");

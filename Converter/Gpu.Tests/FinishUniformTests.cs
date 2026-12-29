@@ -23,10 +23,10 @@ internal static partial class Program
             Id = "render", Stage = KernelStage.Render, Writes = [new("w", "output:0", "p")],
             Nodes = [new GpuNode { Id = "p", Op = GpuOp.ReadUniform, Type = GpuType.Float, Uniform = GpuFinishUniforms.Progress }]
         };
-        Check(Read(GpuRenderKernel.Compile(render, ParticleAbi.Attributes).Instructions).SequenceEqual([66u]), "A Render Graph reads Progress.");
+        Check(Read(GpuRenderKernel.Compile(render, GpuParticleRecord.Fixed).Instructions).SequenceEqual([66u]), "A Render Graph reads Progress.");
         try
         {
-            GpuRenderKernel.Compile(render, ParticleAbi.Attributes, topology: true);
+            GpuRenderKernel.Compile(render, GpuParticleRecord.Fixed, topology: true);
             throw new InvalidOperationException("A Custom Topology rule took Finish State.");
         }
         catch (GpuValidationException) { }

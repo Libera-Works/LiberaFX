@@ -147,14 +147,11 @@ bool Add(FRDGBuilder& graph, const FLiberaGpuFlowStep& step, FLiberaGpuCpuSprite
     // #394: the rows the packet reads, as the shaders get them from the step (FLiberaGpuFlowStep::ParticleLayout).
     const auto words = int32(liberafx::gpu::gpuParticleWords(frame.ParticleLayout));
     const auto rows16 = uint32(count) * uint32(words) * uint32(sizeof(uint32)) / liberafx::gpu::kLbGpuParticleRowBytes;
-    FRDGBufferRef particleBuffer = nullptr, customBuffer = nullptr, segmentOfBuffer = nullptr;
+    FRDGBufferRef particleBuffer = nullptr, segmentOfBuffer = nullptr;
     if (frame.Parts.IsEmpty())
     {
         particleBuffer = CreateStructuredBuffer(graph, TEXT("LiberaGpu.CpuSpriteParticles"), liberafx::gpu::kLbGpuParticleRowBytes,
             rows16, frame.Particles.GetData(), SIZE_T(count) * words * sizeof(uint32));
-        if (!frame.Custom.IsEmpty())
-            customBuffer = CreateStructuredBuffer(graph, TEXT("LiberaGpu.CpuSpriteCustom"), sizeof(float), frame.Custom.Num(),
-                frame.Custom.GetData(), frame.Custom.Num() * sizeof(float));
         if (frame.SegmentOf.Num() == count)
             segmentOfBuffer = CreateStructuredBuffer(graph, TEXT("LiberaGpu.CpuSpriteSegmentOf"), sizeof(uint32), count,
                 frame.SegmentOf.GetData(), count * sizeof(uint32));
@@ -166,8 +163,6 @@ bool Add(FRDGBuilder& graph, const FLiberaGpuFlowStep& step, FLiberaGpuCpuSprite
         // upload), so neither the game thread nor this thread copies the members' particles first.
         using FParts = TArray<TSharedPtr<const FLiberaGpuCpuSpriteFrame, ESPMode::ThreadSafe>>;
         const auto members = MakeShared<FParts, ESPMode::ThreadSafe>(frame.Parts);
-        const auto& head = *frame.Parts[0];
-        const auto customStride = head.Count > 0 ? head.Custom.Num() / head.Count : 0;
         particleBuffer = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(liberafx::gpu::kLbGpuParticleRowBytes, rows16),
             TEXT("LiberaGpu.CpuSpriteParticles"));
         graph.QueueBufferUpload(particleBuffer, [members](void* data, uint32)
@@ -180,23 +175,6 @@ bool Add(FRDGBuilder& graph, const FLiberaGpuFlowStep& step, FLiberaGpuCpuSprite
                 out += bytes;
             }
         });
-        if (customStride > 0)
-        {
-            customBuffer = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(sizeof(float), count * customStride),
-                TEXT("LiberaGpu.CpuSpriteCustom"));
-            graph.QueueBufferUpload(customBuffer, [members, customStride](void* data, uint32)
-            {
-                auto* out = static_cast<float*>(data);
-                for (const auto& part : *members)
-                {
-                    if (part->Custom.Num() == part->Count * customStride)
-                        FMemory::Memcpy(out, part->Custom.GetData(), part->Custom.Num() * sizeof(float));
-                    else
-                        FMemory::Memzero(out, SIZE_T(part->Count) * customStride * sizeof(float));
-                    out += SIZE_T(part->Count) * customStride;
-                }
-            });
-        }
         segmentOfBuffer = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(sizeof(uint32), count),
             TEXT("LiberaGpu.CpuSpriteSegmentOf"));
         graph.QueueBufferUpload(segmentOfBuffer, [members](void* data, uint32)
@@ -207,7 +185,6 @@ bool Add(FRDGBuilder& graph, const FLiberaGpuFlowStep& step, FLiberaGpuCpuSprite
         });
     }
     const auto particles = graph.CreateSRV(particleBuffer);
-    const auto customData = customBuffer ? graph.CreateSRV(customBuffer) : nullptr;
     auto render = FLiberaGpuRenderView{};
     render.Step = &step;
     render.View = frame.View;
@@ -223,7 +200,7 @@ bool Add(FRDGBuilder& graph, const FLiberaGpuFlowStep& step, FLiberaGpuCpuSprite
     FRDGBufferRef outputs = nullptr;
     if (!batch)
     {
-        outputs = AddLiberaGpuRenderGraphPass(graph, particles, customData, count, render, GMaxRHIFeatureLevel,
+        outputs = AddLiberaGpuRenderGraphPass(graph, particles, count, render, GMaxRHIFeatureLevel,
             TEXT("LiberaCpuSprite"));
     }
     else if (segmentOfBuffer)
@@ -232,7 +209,7 @@ bool Add(FRDGBuilder& graph, const FLiberaGpuFlowStep& step, FLiberaGpuCpuSprite
         const auto segments = graph.CreateSRV(CreateStructuredBuffer(graph, TEXT("LiberaGpu.CpuSpriteSegments"),
             sizeof(FVector4f), frame.Segments.Num(), frame.Segments.GetData(), frame.Segments.Num() * sizeof(FVector4f)));
         const auto segmentOf = graph.CreateSRV(segmentOfBuffer);
-        outputs = AddLiberaGpuRenderGraphBatchPass(graph, particles, customData, segments, segmentOf, count, render,
+        outputs = AddLiberaGpuRenderGraphBatchPass(graph, particles, segments, segmentOf, count, render,
             GMaxRHIFeatureLevel, TEXT("LiberaCpuSprite"));
     }
     if (!outputs) return false;

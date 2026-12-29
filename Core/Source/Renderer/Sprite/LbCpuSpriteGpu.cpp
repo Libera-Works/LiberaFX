@@ -15,17 +15,17 @@ auto renderParticleSeed(std::uint64_t id) noexcept -> double
 
 auto packCpuSpriteGpuParticles(const draw::CpuSpriteGpuProgram& program, const RenderParticle* particles,
     std::size_t count, const double* custom, std::size_t customSlots, std::uint32_t* particleWords,
-    float* customWords, const float* randoms) noexcept -> Result
+    const float* randoms) noexcept -> Result
 {
     using namespace cpu_sprite_upload_detail;
     if (count == 0) return Result::Ok;
-    const auto stride = std::size_t{program.customStride};
-    if (!particles || !particleWords || (stride && !customWords) || !usable(program, custom ? customSlots : 0)) return Result::InvalidArgument;
+    if (!particles || !particleWords || !usable(program, custom ? customSlots : 0)) return Result::InvalidArgument;
     for (auto index = std::size_t{}; index < count; ++index) {
         const auto source = RenderSource{particles[index], custom + (custom ? index * customSlots : 0),
             randoms ? randoms[index] : cpuSpriteRandom01(particles[index].id)};
-        particleWords = gpu::writeGpuUpload(particleWords, program.particleLayout, source);
-        if (stride) writeInputs(program, customWords + index * stride, source);
+        auto* const next = gpu::writeGpuUpload(particleWords, program.particleLayout, source);
+        writeInputs(program, particleWords, source);
+        particleWords = next;
     }
     return Result::Ok;
 }

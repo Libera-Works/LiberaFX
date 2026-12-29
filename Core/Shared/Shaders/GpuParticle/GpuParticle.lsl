@@ -27,34 +27,20 @@ uint LiberaGpuBirthRow()
     return 27u;
 }
 
-// Header word 13: the layout word of the particles in the lower half, the custom words of each in the upper one.
-uint LiberaGpuCustomCount()
-{
-    return LIBERA_LOAD(Instructions, 3u).y >> 16u;
-}
-
-uint LiberaGpuWidth(uint type)
-{
-    return type >= 4u ? type - 2u : 1u;
-}
-
 uint4 LiberaGpuAttribute(LiberaParticle p, uint slot, uint particle, uint type)
 {
     if (slot < LIBERA_PARTICLE_NAMED_SLOT) return LiberaParticleAttribute(p, slot);
-    uint4 result = uint4(0u, 0u, 0u, 0u);
-    uint base = particle * LiberaGpuCustomCount() + slot - LIBERA_PARTICLE_NAMED_SLOT;
-    for (uint c = 0u; c < LiberaGpuWidth(type); ++c) result[c] = LIBERA_LOAD(CustomData, base + c);
-    if (type == 3u) result.x = result.x != 0u ? 1u : 0u;
-    return result;
+    uint word = slot - LIBERA_PARTICLE_NAMED_SLOT;
+    return LiberaParticleNamedGet(LIBERA_LOAD_ROW(Particles, particle, word / 4u), word % 4u, type);
 }
 
 void LiberaGpuStoreAttribute(inout LiberaParticle p, uint slot, uint4 bits, uint particle, uint type)
 {
     if (slot >= LIBERA_PARTICLE_NAMED_SLOT)
     {
-        uint base = particle * LiberaGpuCustomCount() + slot - LIBERA_PARTICLE_NAMED_SLOT;
-        for (uint c = 0u; c < LiberaGpuWidth(type); ++c)
-            LIBERA_STORE(CustomData, base + c, type == 3u ? (bits[c] != 0u ? 1u : 0u) : bits[c]);
+        // The other lanes of the row are other attributes of this particle, which no other thread writes.
+        uint word = slot - LIBERA_PARTICLE_NAMED_SLOT;
+        LIBERA_STORE_ROW(Particles, particle, word / 4u, LiberaParticleNamedSet(LIBERA_LOAD_ROW(Particles, particle, word / 4u), word % 4u, type, bits));
         return;
     }
     LiberaParticleSetAttribute(p, slot, bits);
@@ -339,7 +325,7 @@ float4 LiberaGpuBirthDelta(LiberaGpuStep sim, float part, uint row)
     return float4(left, end.w - dot(left, start));
 }
 
-// i: the thread (its register words); at = ParticleBase + i its particle in Particles (and CustomData, #278 pools);
+// i: the thread (its register words); at = ParticleBase + i its particle in Particles (#278 pools);
 // sim.local its index in its own ring.
 void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
 {
@@ -371,8 +357,9 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
         // #212: with the GPU-decided range, SpawnState's births before this step).
         uint systemSeed = LiberaInstanceSystemSeed(LIBERA_LOAD(Instructions, 3u).w, sim.seed);
         LiberaParticleSetSeed(p, LiberaParticleSeed(systemSeed, LiberaGpuRangeBornBefore(sim) + birth + 1u));
-        uint customCount = LiberaGpuCustomCount();
-        for (uint c = 0u; c < customCount; ++c) LIBERA_STORE(CustomData, at * customCount + c, 0u);
+        uint shape = LIBERA_LAYOUT(Particles);
+        for (uint row = LiberaParticle_FIXED_ROWS(shape); row < LiberaParticle_ROWS(shape); ++row)
+            LIBERA_STORE_ROW(Particles, at, row, uint4(0u, 0u, 0u, 0u));
     }
     else
     {

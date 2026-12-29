@@ -90,30 +90,22 @@ auto neighbourRule(std::uint32_t rule) noexcept -> bool { return rule >= Spatial
 
 auto planesOf(const TopologyInput& input) noexcept -> std::uint32_t { return input.crossRibbon ? 2u : 1u; }
 
-// #225: what RibbonPointValues.lsl reads: the named attributes, and the words of each particle followed by the lanes.
-struct PointValueBuffers { std::uint32_t data, values; };
+// #225: what RibbonPointValues.lsl reads: a word for each lane of the value rows behind the first.
+auto noPointValues(Builder& builder) -> std::uint32_t { return zeros(builder, 4, Module::Topology, 8); }
 
-auto noPointValues(Builder& builder) -> PointValueBuffers
-{
-    const auto none = zeros(builder, 4, Module::Topology, 8);
-    return {none, none};
-}
-
-auto pointValueBuffers(Builder& builder, const TopologyInput& input, const TopologyBuffers& buffers) -> PointValueBuffers
+auto pointValueWords(Builder& builder, const TopologyInput& input) -> std::uint32_t
 {
     if (input.valueRows < 2 || input.pointValueCount == 0) return noPointValues(builder);
-    const auto named = buffers.customData != kLbUnbound && input.customStride != 0;
-    auto words = std::vector<std::uint32_t>(1 + (input.valueRows - 1) * 4, gpu::kLbGpuPointValueNone);
-    words[0] = named ? input.customStride : 0;
-    std::copy_n(input.pointValues, std::min<std::size_t>(input.pointValueCount, words.size() - 1), words.begin() + 1);
+    auto words = std::vector<std::uint32_t>((input.valueRows - 1) * 4, gpu::kLbGpuPointValueNone);
+    std::copy_n(input.pointValues, std::min<std::size_t>(input.pointValueCount, words.size()), words.begin());
     const auto count = static_cast<std::uint32_t>(words.size());
-    const auto values = made(builder, 4, count, Module::Topology, 9);
+    const auto values = made(builder, 4, count, Module::Topology, 8);
     builder.resources[values].dataOffset = append(builder.data, words.data(), words.size() * 4);
     builder.resources[values].dataSize = count * 4;
-    return {named ? given(builder, buffers.customData, Module::Topology, 8) : zeros(builder, 4, Module::Topology, 8), values};
+    return values;
 }
 
-void addCustom(Builder& builder, const TopologyInput& input, const TopologyBuffers& buffers, const PointValueBuffers& pointValues)
+void addCustom(Builder& builder, const TopologyInput& input, const TopologyBuffers& buffers, std::uint32_t pointValues)
 {
     constexpr auto module = Module::TopologyCustom;
     const auto registers = customTopologyRegisters(input);
@@ -135,8 +127,7 @@ void addCustom(Builder& builder, const TopologyInput& input, const TopologyBuffe
     const auto ranks = given(builder, buffers.ranks, module, 3), outputs = given(builder, buffers.outputs, module, 4);
     const auto points = given(builder, buffers.points, module, 5), segments = given(builder, buffers.segments, module, 6);
     const auto counters = given(builder, buffers.counters, module, 7), drawn = given(builder, buffers.drawn, module, 8);
-    const auto bound = bind(builder, {particles, program, values, ranks, outputs, points, segments, counters, drawn,
-        pointValues.data, pointValues.values});
+    const auto bound = bind(builder, {particles, program, values, ranks, outputs, points, segments, counters, drawn, pointValues});
     const auto data = append(builder.data, &constants, sizeof constants);
     const auto pass = [&](std::uint32_t kernel) {
         addDispatch(builder, module, kernel, Stage::None, kernel, bound, data, sizeof constants, groupsFor(input.capacity));
@@ -171,16 +162,15 @@ struct TopologyPasses {
     std::uint32_t bound, step = 0;
 
     TopologyPasses(Builder& to, const TopologyConstants& values, const TopologyBuffers& buffers,
-        const PointValueBuffers& pointValues) : builder(to), constants(values)
+        std::uint32_t pointValues) : builder(to), constants(values)
     {
         const std::uint32_t externals[8] = {buffers.particles, buffers.history, buffers.meta, buffers.points, buffers.segments, buffers.counters,
             buffers.pointRows, buffers.drawn};
-        std::uint32_t slots[10];
+        std::uint32_t slots[9];
         for (auto slot = 0u; slot < 8; ++slot) slots[slot] = given(builder, externals[slot], module, slot);
-        slots[8] = pointValues.data;
-        slots[9] = pointValues.values;
+        slots[8] = pointValues;
         bound = static_cast<std::uint32_t>(builder.bindings.size());
-        builder.bindings.insert(builder.bindings.end(), slots, slots + 10);
+        builder.bindings.insert(builder.bindings.end(), slots, slots + 9);
     }
 
     void add(std::uint32_t kernel, std::uint32_t rule)
@@ -238,7 +228,7 @@ void addTopology(Builder& builder, const TopologyInput& input, const TopologyBuf
         {input.center[0], input.center[1], input.center[2], input.maxLength}, {input.radius, input.maxDistance, input.blendWeight, input.filterLength}};
     std::memcpy(constants.uv, input.uv, sizeof constants.uv);
     std::memcpy(constants.tint, input.tint, sizeof constants.tint);
-    const auto pointValues = pointValueBuffers(builder, input, buffers);
+    const auto pointValues = pointValueWords(builder, input);
     if (input.rule == CustomRule) addCustom(builder, input, buffers, pointValues);
     auto passes = TopologyPasses(builder, constants, buffers, pointValues);
     const auto rule = packedRule(input, 0);

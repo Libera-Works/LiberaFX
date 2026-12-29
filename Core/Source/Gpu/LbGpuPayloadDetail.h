@@ -68,9 +68,8 @@ struct ProjectOperators final {
 auto projectOperators() -> std::shared_ptr<const ProjectOperators>;
 
 // A Render-stage packet with its outputs, for a renderer kind, or the Ribbon layout when ribbon is set.
-// customWords: the CustomData words per particle the packet may read as named attributes (a CPU sprite's customStride,
-// #151 2b, the named attributes of a GPU program, or a ribbon's point values, #225); the packet header must declare the same count. 0: only
-// the fixed attributes.
+// named: the layout word of the program's particles, which the packet must have too; of a ribbon the lanes that its points carry (#225);
+// 0 for uploaded CPU particles (#151 2b), whose layout is the packet's (RenderProgram::particleLayout): the caller checks it.
 struct GraphOutput final { std::string_view id; std::uint32_t offset = 0, width = 0; };
 struct GraphSource final {
     std::vector<std::uint8_t> packet;
@@ -101,17 +100,17 @@ auto graphSource(const BlockReader& in, const Record& record) -> GraphSource
 }
 
 auto renderProgram(Reader& reader, GraphSource graph, const std::string& where, RendererKind kind, bool ribbon,
-    RenderProgram& out, std::uint32_t customWords = 0) -> bool;
+    RenderProgram& out, std::uint32_t named) -> bool;
 // A Custom Topology rule graph ("custom" of a topology draw).
 auto customTopology(const BlockReader& in, const blocks::GpuCustomTopologyRecord& record, const std::string& where, CustomTopology& out) -> bool;
 
 // One GPU program, without the render configuration bindings.
 auto program(const BlockReader& in, const blocks::GpuProgramRecord& record, const std::string& where, Program& out) -> bool;
 auto topologyDraws(const BlockReader& in, const blocks::GpuProgramRecord& record, const std::string& where, std::uint32_t capacity,
-    std::uint32_t customStride, std::vector<TopologyDraw>& out) -> bool;
+    std::uint32_t particleLayout, std::vector<TopologyDraw>& out) -> bool;
 auto fieldSource(const BlockReader& in, blocks::Rows<blocks::GpuFieldSourceRecord> row, const std::string& where, std::optional<FieldSource>& out)
     -> bool;
-auto particleFields(const BlockReader& in, const blocks::GpuProgramRecord& record, const std::string& where, std::uint32_t customStride,
+auto particleFields(const BlockReader& in, const blocks::GpuProgramRecord& record, const std::string& where, std::uint32_t particleLayout,
     std::vector<ParticleField>& out) -> bool;
 auto pointSetPublishes(const BlockReader& in, const blocks::GpuProgramRecord& record, const std::string& where, std::uint32_t capacity,
     const std::vector<TopologyDraw>& draws, std::vector<PointSetPublish>& out) -> bool;

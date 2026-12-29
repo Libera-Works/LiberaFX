@@ -18,7 +18,7 @@
     { "name": "Capacity", "type": "uint" },
     // fixedStepInfo().alpha, 0 to < 1.
     { "name": "Alpha", "type": "float" },
-    // #278: the system's first particle in its pool (0 for a system with its own buffers); custom data at ParticleBase × the custom stride. Previous
+    // #278: the system's first particle in its pool (0 for a system with its own buffers). Previous
     // and Drawn stay the system's own.
     { "name": "ParticleBase", "type": "uint" },
     // The layout word of all three buffers.

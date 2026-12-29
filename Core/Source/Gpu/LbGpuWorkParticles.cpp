@@ -8,7 +8,7 @@ namespace liberafx::gpu_work {
 namespace gpu_work_detail {
 
 enum ParticleKernel : std::uint32_t { SimulateKernel, ClearEventsKernel, PrepareSpawnKernel };
-enum ParticleSlot : std::uint32_t { ParticlesSlot, CustomDataSlot, RegistersSlot, InstructionsSlot, WorldFieldSlot, EventsSlot, FieldMappingsSlot,
+enum ParticleSlot : std::uint32_t { ParticlesSlot, RegistersSlot, InstructionsSlot, WorldFieldSlot, EventsSlot, FieldMappingsSlot,
     InstancesSlot, SamplerSlot, TextureSlot, SpawnStateSlot = TextureSlot + kLbStepTextures, ParticleSlots };
 // In the order they run; the constraint solver may stand between Spawn and Update.
 enum ParticleStepNumber : std::uint32_t { PrepareStep, SpawnStep, UpdateStep };
@@ -57,7 +57,6 @@ struct ParticleBindings {
             return index;
         };
         bound[ParticlesSlot] = given(builder, buffers.particles, module, ParticlesSlot);
-        bound[CustomDataSlot] = given(builder, buffers.customData, module, CustomDataSlot);
         bound[RegistersSlot] = buffers.registers != kLbUnbound ? given(builder, buffers.registers, module, RegistersSlot) : kLbUnbound;
         bound[InstructionsSlot] = kLbUnbound;
         bound[WorldFieldSlot] = given(builder, buffers.worldFields, module, WorldFieldSlot);

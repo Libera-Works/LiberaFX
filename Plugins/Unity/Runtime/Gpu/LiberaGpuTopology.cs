@@ -171,12 +171,11 @@ namespace LiberaFx.Unity
         /// Records Trail / Neighbors / Seed / Relax (by rule), Build, the Ribbon renderer's Render Graph (#128) and Args after
         /// the interpreter wrote particles this step. camera, effectToWorld and qualityTier (tier + 1) are the Render
         /// Graph's view and tier, as the sprite Render Graph takes them. stage: the part of it; drawn: the particles the
-        /// points show (null: particles). customData: the program's named attributes, customStride words a particle.
+        /// points show (null: particles).
         /// </summary>
         internal void Build(ComputeBuffer particles, uint particleLayout, int particleCapacity, float time, Matrix4x4 systemDraw,
             Camera camera = null, Matrix4x4? effectToWorld = null, int qualityTier = 0, Vector2 finish = default,
-            LiberaGpuTopologyStage stage = LiberaGpuTopologyStage.All, ComputeBuffer drawn = null, ComputeBuffer customData = null,
-            int customStride = 0)
+            LiberaGpuTopologyStage stage = LiberaGpuTopologyStage.All, ComputeBuffer drawn = null)
         {
             if (particles == null || particleCapacity <= 0) return;
             if (PublishOnly)
@@ -220,11 +219,6 @@ namespace LiberaFx.Unity
             else BuiltCounters.SetData(zeroCounters, 0, 0, 2);
             LiberaGpuWork.Clear(); // an exception may have left some
             ref var item = ref LiberaGpuWork.AddTopology(work, settings, draw.custom?.Inputs, draw.pointValues);
-            if (customData != null && customStride > 0 && draw.pointValues.Length != 0)
-            {
-                item.customData = LiberaGpuWork.Give(customData);
-                item.customDataStride = (uint)customStride;
-            }
             item.particles = LiberaGpuWork.Give(particles);
             item.particleLayout = particleLayout;
             item.drawn = LiberaGpuWork.Give(drawn ?? particles); // #277: what this build's points show

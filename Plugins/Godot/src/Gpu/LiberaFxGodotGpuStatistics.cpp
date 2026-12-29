@@ -11,8 +11,7 @@ void PackageGpuRenderer::costs(std::uint64_t& capacity, std::uint64_t& bytes, st
     for (const auto& emitter : impl_->emitters)
     {
         capacity += emitter.capacity;
-        bytes += static_cast<std::uint64_t>(emitter.capacity) *
-            (std::uint64_t{emitter.particleStride()} + static_cast<std::uint64_t>(emitter.customFloatStride) * 4u);
+        bytes += std::uint64_t{emitter.capacity} * emitter.particleStride();
     }
     spawnDrops += impl_->eventSpawnDrops->load();
     if (impl_->fluids) impl_->fluids->costs(bytes, fluidDrops);

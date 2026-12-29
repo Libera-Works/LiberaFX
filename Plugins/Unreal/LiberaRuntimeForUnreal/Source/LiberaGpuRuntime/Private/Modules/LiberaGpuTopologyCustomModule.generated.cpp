@@ -13,7 +13,6 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuTopologyCustomParameters, )
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuTopologyCustomSegments)
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuTopologyCustomCounters)
     SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaGpuTopologyCustomDrawn)
-    SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaGpuTopologyCustomCustomData)
     SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaGpuTopologyCustomPointValues)
     SHADER_PARAMETER(uint32, LiberaGpuTopologyCustomCapacity)
     SHADER_PARAMETER(uint32, LiberaGpuTopologyCustomPointCapacity)
@@ -30,7 +29,7 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuTopologyCustomParameters, )
     SHADER_PARAMETER_ARRAY(FVector4f, LiberaGpuTopologyCustomInputs, [32])
     SHADER_PARAMETER_ARRAY(FVector4f, LiberaGpuTopologyCustomPointRows, [3])
     SHADER_PARAMETER(uint32, LiberaGpuTopologyCustomParticleLayout)
-    SHADER_PARAMETER(uint32, Le4e8c124LayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
+    SHADER_PARAMETER(uint32, La57240b0LayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
 END_SHADER_PARAMETER_STRUCT()
 
 LIBERA_GPU_STAGE_PASS(FLiberaGpuTopologyCustomStage, FLiberaGpuTopologyCustomParameters)
@@ -58,7 +57,6 @@ const FLiberaGpuModule& LiberaGpuTopologyCustomModule()
             {STRUCT_OFFSET(FParameters, LiberaGpuTopologyCustomSegments), true, TEXT("LiberaGpu.TopologyCustom.Segments")},
             {STRUCT_OFFSET(FParameters, LiberaGpuTopologyCustomCounters), true, TEXT("LiberaGpu.TopologyCustom.Counters")},
             {STRUCT_OFFSET(FParameters, LiberaGpuTopologyCustomDrawn), false, TEXT("LiberaGpu.TopologyCustom.Drawn")},
-            {STRUCT_OFFSET(FParameters, LiberaGpuTopologyCustomCustomData), false, TEXT("LiberaGpu.TopologyCustom.CustomData")},
             {STRUCT_OFFSET(FParameters, LiberaGpuTopologyCustomPointValues), false, TEXT("LiberaGpu.TopologyCustom.PointValues")},
         };
         made.Copies = {

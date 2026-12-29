@@ -9,7 +9,7 @@ namespace LiberaFx.Unity
     internal sealed class LiberaFxCpuSpriteGpuProgram
     {
         internal uint[] packet;
-        internal int stride, registers, customStride;
+        internal int stride, registers;
         internal readonly int[] slots = new int[6];
         internal NativeCpuSpriteGpuInput[] inputs;
         internal uint positionSource, sizeSource;
@@ -31,7 +31,7 @@ namespace LiberaFx.Unity
             Buffer.BlockCopy(bytes, 0, words, 0, bytes.Length);
             var program = new LiberaFxCpuSpriteGpuProgram
             {
-                packet = words, stride = (int)info.stride, registers = (int)info.registers, customStride = (int)info.customStride,
+                packet = words, stride = (int)info.stride, registers = (int)info.registers,
                 inputs = description.Values<NativeCpuSpriteGpuInput>(draw, NativeCpuSpriteGpu.ListInputs),
                 positionSource = info.positionSource, sizeSource = info.sizeSource, particleLayout = info.particleLayout,
                 boundsFallback = description.DrawString(draw, NativeCpuSpriteGpu.DrawStringBoundsFallback)
@@ -76,11 +76,10 @@ namespace LiberaFx.Unity
         readonly uint sortMode, sortMethod, sortResolution;
         readonly bool sortBox;
         readonly double[] sortCenter = new double[3], sortExtent = new double[3];
-        ComputeBuffer particles, custom, instructions, timeline;
+        ComputeBuffer particles, instructions, timeline;
         readonly LiberaGpuKeptBuffers work = new LiberaGpuKeptBuffers(true); // #574 of the Render Graph, the sort, the instances and the material parameters
         int capacity, generation, pending;
         uint[] particleWords = Array.Empty<uint>();
-        float[] customWords = Array.Empty<float>();
         double latest = -1, previous = -1;
 
         internal ComputeBuffer Instances { get; private set; }
@@ -164,7 +163,7 @@ namespace LiberaFx.Unity
                 foreach (var word in program.packet) Mix(word);
                 Mix((ulong)program.stride);
                 Mix((ulong)program.registers);
-                Mix((ulong)program.customStride);
+                Mix(program.particleLayout);
                 foreach (var slot in program.slots) Mix((ulong)(uint)slot);
                 foreach (var input in program.inputs) { Mix(input.source); Mix(input.index); Mix(input.offset); Mix(input.width); }
                 Mix((ulong)parts);
@@ -213,10 +212,8 @@ namespace LiberaFx.Unity
             ++generation;
             capacity = next;
             particles = new ComputeBuffer(checked(capacity * LiberaGpuLayout.Rows(program.particleLayout)), LiberaGpuLayout.RowStride);
-            custom = new ComputeBuffer(Math.Max(1, capacity * program.customStride), 4);
             Instances = new ComputeBuffer(capacity * parts * LiberaGpuLayout.InstanceRows, LiberaGpuLayout.RowStride);
             particleWords = new uint[capacity * program.ParticleWords];
-            customWords = new float[Math.Max(1, capacity * program.customStride)];
         }
 
         // Draws count particles: view is the Render View camera in effect world (columns Right, Up, Forward, Position) with
@@ -230,13 +227,11 @@ namespace LiberaFx.Unity
             fixed (NativeRenderParticle* values = source)
             fixed (double* customs = customValues)
             fixed (uint* words = particleWords)
-            fixed (float* customOut = customWords)
             fixed (float* random = randoms)
                 NativeCpuSpriteGpu.Require(LiberaNative.libera_cpu_sprite_gpu_pack(inputs, (uint)program.inputs.Length,
-                    (uint)program.customStride, program.particleLayout, values, (ulong)count, customSlots > 0 ? customs : null, (uint)customSlots, words,
-                    program.customStride > 0 ? customOut : null, randoms != null ? random : null), "libera_cpu_sprite_gpu_pack");
+                    program.particleLayout, values, (ulong)count, customSlots > 0 ? customs : null, (uint)customSlots, words,
+                    randoms != null ? random : null), "libera_cpu_sprite_gpu_pack");
             particles.SetData(particleWords, 0, 0, count * program.ParticleWords);
-            if (program.customStride > 0) custom.SetData(customWords, 0, 0, count * program.customStride);
             // The Render Graph over the uploaded particles.
             ref var graph = ref AddGraph(count, projection);
             graph.qualityTier = (uint)qualityTier;
@@ -251,7 +246,7 @@ namespace LiberaFx.Unity
         ref NativeGpuWorkGraph AddGraph(int count, double[] projection)
         {
             LiberaGpuWork.Clear(); // an exception may have left some
-            ref var graph = ref LiberaGpuWork.AddGraph(work, particles, instructions, custom);
+            ref var graph = ref LiberaGpuWork.AddGraph(work, particles, instructions);
             graph.count = (uint)count;
             graph.particleLayout = program.particleLayout;
             graph.outputStride = (uint)program.stride;
@@ -297,12 +292,10 @@ namespace LiberaFx.Unity
                 fixed (NativeRenderParticle* values = member.particles)
                 fixed (double* customs = member.custom)
                 fixed (uint* words = particleWords)
-                fixed (float* customOut = customWords)
                 fixed (float* random = member.randoms)
                     NativeCpuSpriteGpu.Require(LiberaNative.libera_cpu_sprite_gpu_pack(inputs, (uint)program.inputs.Length,
-                        (uint)program.customStride, program.particleLayout, values, (ulong)count, member.customSlots > 0 ? customs : null,
+                        program.particleLayout, values, (ulong)count, member.customSlots > 0 ? customs : null,
                         (uint)member.customSlots, words + (long)first * program.ParticleWords,
-                        program.customStride > 0 ? customOut + (long)first * program.customStride : null,
                         member.randoms != null ? random : null), "libera_cpu_sprite_gpu_pack");
                 var s = index * SegmentVectors;
                 for (var row = 0; row < 4; ++row)
@@ -316,7 +309,6 @@ namespace LiberaFx.Unity
                 first += count;
             }
             particles.SetData(particleWords, 0, 0, total * program.ParticleWords);
-            if (program.customStride > 0) custom.SetData(customWords, 0, 0, total * program.customStride);
             segments.SetData(segmentData, 0, 0, memberCount * SegmentVectors);
             segmentOf.SetData(segmentOfData, 0, 0, total);
             var head = members[0];
@@ -529,9 +521,9 @@ namespace LiberaFx.Unity
 
         void ReleaseFrameBuffers()
         {
-            foreach (var buffer in new[] { particles, custom, Instances, segmentOf })
+            foreach (var buffer in new[] { particles, Instances, segmentOf })
                 buffer?.Release();
-            particles = custom = segmentOf = null;
+            particles = segmentOf = null;
             Instances = null;
             capacity = 0;
         }

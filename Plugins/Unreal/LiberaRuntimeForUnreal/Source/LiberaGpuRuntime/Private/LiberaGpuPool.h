@@ -25,8 +25,7 @@ struct FLiberaGpuPoolChunk
 {
     uint32 Capacity = 0;    // particles per slot
     uint32 ParticleLayout = 0; // which rows a particle has (LbGpuLayout.generated.h)
-    uint32 CustomWords = 0; // custom-data words per slot (Capacity × custom stride)
-    TRefCountPtr<FRDGPooledBuffer> Particles, CustomData;
+    TRefCountPtr<FRDGPooledBuffer> Particles;
 };
 
 // A system's slot. Its release (on any thread) frees the slot on the render thread; an emptied chunk stays for
@@ -42,9 +41,9 @@ struct FLiberaGpuPoolSlot
     auto ParticleBase() const -> uint32 { return Place.slot * Chunk->Capacity; }
 };
 
-// A slot for a system of this program, its particles cleared (dead) and its custom data zero. Null when no pool takes
+// A slot for a system of this program, its particles cleared (dead). Null when no pool takes
 // it: the system has buffers of its own then. registerWords: of one particle.
-auto LiberaGpuAllocatePoolSlot(FRDGBuilder& graph, uint32 capacity, uint32 particleLayout, uint32 customStride, uint32 registerWords,
+auto LiberaGpuAllocatePoolSlot(FRDGBuilder& graph, uint32 capacity, uint32 particleLayout, uint32 registerWords,
     const TArray<FLiberaGpuKernelPacket>& kernels) -> TSharedPtr<FLiberaGpuPoolSlot, ESPMode::ThreadSafe>;
 
 // Render thread: frees the chunks that have been empty for the hold.

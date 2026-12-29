@@ -60,7 +60,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
 // Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
 // The GPU particle record (docs/design/particle-layout.md).
-// The packet slot of a program's first named attribute word.
+// The packet slot of the first word of a particle: a named attribute has this one + its word.
 #define LIBERA_PARTICLE_NAMED_SLOT 9u
 struct LiberaParticle
 {
@@ -72,8 +72,10 @@ struct LiberaParticle
 };
 // A particle buffer has rows of 16 bytes as its elements. The layout word says which rows a particle has: their number in the
 // lowest bits, then a bit for each row that can be absent, then the one of uploaded CPU particles, which all live. An absent row
-// reads its defaults. Alive has no lane: a dead particle is stored with a Lifetime of 0.
+// reads its defaults. Alive has no lane: a dead particle is stored with a Lifetime of 0. The rows of the named attributes come
+// last; loading and storing a LiberaParticle leaves them alone (LIBERA_LOAD_ROW, LIBERA_STORE_ROW).
 #define LiberaParticle_ROWS(shape) ((shape) & 63u)
+#define LiberaParticle_FIXED_ROWS(shape) (2u + (((shape) & 64u) != 0u ? 1u : 0u) + (((shape) & 128u) != 0u ? 1u : 0u))
 // Every row: an event copy.
 #define LiberaParticle_FULL_LAYOUT 196u
 LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uint shape)
@@ -96,8 +98,7 @@ LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 
 // liberafx::particle_field::scatter (Core/include/liberafx/engine/Fields/LbParticleField.h) line by line, so the CPU and the GPU
 // fill the same grid from the same grid coordinates. Portable Libera shader source: see docs/design/shader-sdk.md.
 layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { uvec4 _Particles[]; };
-layout(set=0,binding=1,std430) readonly buffer CustomDataBlock { uint _CustomData[]; };
-layout(set=0,binding=2,std430) buffer CellsBlock { uint _Cells[]; };
+layout(set=0,binding=1,std430) buffer CellsBlock { uint _Cells[]; };
 layout(push_constant,std430) uniform Parameters
 {
     vec4 GridRow0;
@@ -109,6 +110,7 @@ layout(push_constant,std430) uniform Parameters
     vec4 Scale;
 } pc;
 LiberaParticle LiberaLoad__Particles(uint index) { uint layoutWord = pc.Layout.w; LiberaParticle_LOAD(_Particles, index, layoutWord); }
+uvec4 LiberaLoadRow__Particles(uint index, uint row) { return _Particles[index * LiberaParticle_ROWS(pc.Layout.w) + row]; }
 #ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED
 
@@ -142,6 +144,28 @@ LiberaParticle LiberaEventCopy(LiberaParticle p, uint names)
 }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
+// A named attribute has word = slot - LIBERA_PARTICLE_NAMED_SLOT, counted from the start of its particle: row word / 4, lane word % 4.
+// No value crosses a row. type is that of the packet (4 to 6: two to four lanes; 3: 0 or 1).
+uvec4 LiberaParticleNamedGet(uvec4 row, uint lane, uint type)
+{
+    uint width = type >= 4u ? type - 2u : 1u;
+    uvec4 v = row;
+    if (lane == 1u) v = uvec4(row.y, row.z, row.w, 0u);
+    else if (lane == 2u) v = uvec4(row.z, row.w, 0u, 0u);
+    else if (lane == 3u) v = uvec4(row.w, 0u, 0u, 0u);
+    if (type == 3u) return uvec4(v.x != 0u ? 1u : 0u, 0u, 0u, 0u);
+    return uvec4(v.x, width > 1u ? v.y : 0u, width > 2u ? v.z : 0u, width > 3u ? v.w : 0u);
+}
+// The row with the value in it; its other lanes stay.
+uvec4 LiberaParticleNamedSet(uvec4 row, uint lane, uint type, uvec4 bits)
+{
+    uint end = lane + (type >= 4u ? type - 2u : 1u);
+    uint x = type == 3u ? (bits.x != 0u ? 1u : 0u) : bits.x;
+    return uvec4(lane == 0u ? x : row.x,
+        lane <= 1u && end > 1u ? (lane == 0u ? bits.y : x) : row.y,
+        lane <= 2u && end > 2u ? (lane == 0u ? bits.z : lane == 1u ? bits.y : x) : row.z,
+        end > 3u ? (lane == 0u ? bits.w : lane == 1u ? bits.z : lane == 2u ? bits.y : x) : row.w);
+}
 // All bytes zero: no particle.
 LiberaParticle LiberaParticleEmpty()
 {
@@ -176,7 +200,8 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
     else if (slot == 4u) p.sizeRotation.z = v.x;
     else if (slot == 5u) p.positionAge.w = v.x;
     else if (slot == 6u) p.velocityLifetime.w = v.x;
-    else if (slot == 7u) p.seedAlive.y = bits.x != 0u ? 1u : 0u;
+)LFX"
+R"LFX(    else if (slot == 7u) p.seedAlive.y = bits.x != 0u ? 1u : 0u;
     else p.seedAlive.x = bits.x;
 }
 #endif
@@ -221,8 +246,7 @@ void LiberaGpuFieldGatherScatter(vec3 g, vec3 value, bool hasValue)
         atomicAdd(_Cells[at],weight);
         if (hasValue)
         {
-)LFX"
-R"LFX(            atomicAdd(_Cells[at + 1u],uint(int(floor(vx * w * 64.0 + 0.5))));
+            atomicAdd(_Cells[at + 1u],uint(int(floor(vx * w * 64.0 + 0.5))));
             atomicAdd(_Cells[at + 2u],uint(int(floor(vy * w * 64.0 + 0.5))));
             atomicAdd(_Cells[at + 3u],uint(int(floor(vz * w * 64.0 + 0.5))));
         }
@@ -258,11 +282,10 @@ void GatherMain(uvec3 id)
     }
     else if (channel == 2u)
     {
-        uvec4 words = pc.Layout;
-        uint base = slot * words.x + words.y;
-        value.x = asfloat(_CustomData[base]);
-        if (words.z > 1u) value.y = asfloat(_CustomData[base + 1u]);
-        if (words.z > 2u) value.z = asfloat(_CustomData[base + 2u]);
+        // The packet type of 1 to 3 floats is 0, 4 or 5.
+        uvec4 place = pc.Layout;
+        uvec4 lanes = LiberaParticleNamedGet(LiberaLoadRow__Particles(slot,place.x / 4u), place.x % 4u, place.y > 1u ? place.y + 2u : 0u);
+        value = asfloat(lanes.xyz);
     }
     LiberaGpuFieldGatherScatter(g, value, channel != 0u);
 }
@@ -331,7 +354,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED_TYPES
 // Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
 // The GPU particle record (docs/design/particle-layout.md).
-// The packet slot of a program's first named attribute word.
+// The packet slot of the first word of a particle: a named attribute has this one + its word.
 #define LIBERA_PARTICLE_NAMED_SLOT 9u
 struct LiberaParticle
 {
@@ -343,8 +366,10 @@ struct LiberaParticle
 };
 // A particle buffer has rows of 16 bytes as its elements. The layout word says which rows a particle has: their number in the
 // lowest bits, then a bit for each row that can be absent, then the one of uploaded CPU particles, which all live. An absent row
-// reads its defaults. Alive has no lane: a dead particle is stored with a Lifetime of 0.
+// reads its defaults. Alive has no lane: a dead particle is stored with a Lifetime of 0. The rows of the named attributes come
+// last; loading and storing a LiberaParticle leaves them alone (LIBERA_LOAD_ROW, LIBERA_STORE_ROW).
 #define LiberaParticle_ROWS(shape) ((shape) & 63u)
+#define LiberaParticle_FIXED_ROWS(shape) (2u + (((shape) & 64u) != 0u ? 1u : 0u) + (((shape) & 128u) != 0u ? 1u : 0u))
 // Every row: an event copy.
 #define LiberaParticle_FULL_LAYOUT 196u
 LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uint shape)
@@ -367,8 +392,7 @@ LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 
 // liberafx::particle_field::scatter (Core/include/liberafx/engine/Fields/LbParticleField.h) line by line, so the CPU and the GPU
 // fill the same grid from the same grid coordinates. Portable Libera shader source: see docs/design/shader-sdk.md.
 layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { uvec4 _Particles[]; };
-layout(set=0,binding=1,std430) readonly buffer CustomDataBlock { uint _CustomData[]; };
-layout(set=0,binding=2,std430) buffer CellsBlock { uint _Cells[]; };
+layout(set=0,binding=1,std430) buffer CellsBlock { uint _Cells[]; };
 layout(push_constant,std430) uniform Parameters
 {
     vec4 GridRow0;
@@ -380,6 +404,7 @@ layout(push_constant,std430) uniform Parameters
     vec4 Scale;
 } pc;
 LiberaParticle LiberaLoad__Particles(uint index) { uint layoutWord = pc.Layout.w; LiberaParticle_LOAD(_Particles, index, layoutWord); }
+uvec4 LiberaLoadRow__Particles(uint index, uint row) { return _Particles[index * LiberaParticle_ROWS(pc.Layout.w) + row]; }
 #ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED
 
@@ -413,6 +438,28 @@ LiberaParticle LiberaEventCopy(LiberaParticle p, uint names)
 }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
+// A named attribute has word = slot - LIBERA_PARTICLE_NAMED_SLOT, counted from the start of its particle: row word / 4, lane word % 4.
+// No value crosses a row. type is that of the packet (4 to 6: two to four lanes; 3: 0 or 1).
+uvec4 LiberaParticleNamedGet(uvec4 row, uint lane, uint type)
+{
+    uint width = type >= 4u ? type - 2u : 1u;
+    uvec4 v = row;
+    if (lane == 1u) v = uvec4(row.y, row.z, row.w, 0u);
+    else if (lane == 2u) v = uvec4(row.z, row.w, 0u, 0u);
+    else if (lane == 3u) v = uvec4(row.w, 0u, 0u, 0u);
+    if (type == 3u) return uvec4(v.x != 0u ? 1u : 0u, 0u, 0u, 0u);
+    return uvec4(v.x, width > 1u ? v.y : 0u, width > 2u ? v.z : 0u, width > 3u ? v.w : 0u);
+}
+// The row with the value in it; its other lanes stay.
+uvec4 LiberaParticleNamedSet(uvec4 row, uint lane, uint type, uvec4 bits)
+{
+    uint end = lane + (type >= 4u ? type - 2u : 1u);
+    uint x = type == 3u ? (bits.x != 0u ? 1u : 0u) : bits.x;
+    return uvec4(lane == 0u ? x : row.x,
+        lane <= 1u && end > 1u ? (lane == 0u ? bits.y : x) : row.y,
+        lane <= 2u && end > 2u ? (lane == 0u ? bits.z : lane == 1u ? bits.y : x) : row.z,
+        end > 3u ? (lane == 0u ? bits.w : lane == 1u ? bits.z : lane == 2u ? bits.y : x) : row.w);
+}
 // All bytes zero: no particle.
 LiberaParticle LiberaParticleEmpty()
 {
@@ -447,7 +494,8 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
     else if (slot == 4u) p.sizeRotation.z = v.x;
     else if (slot == 5u) p.positionAge.w = v.x;
     else if (slot == 6u) p.velocityLifetime.w = v.x;
-    else if (slot == 7u) p.seedAlive.y = bits.x != 0u ? 1u : 0u;
+)LFX"
+R"LFX(    else if (slot == 7u) p.seedAlive.y = bits.x != 0u ? 1u : 0u;
     else p.seedAlive.x = bits.x;
 }
 #endif
@@ -492,8 +540,7 @@ void LiberaGpuFieldGatherScatter(vec3 g, vec3 value, bool hasValue)
         atomicAdd(_Cells[at],weight);
         if (hasValue)
         {
-)LFX"
-R"LFX(            atomicAdd(_Cells[at + 1u],uint(int(floor(vx * w * 64.0 + 0.5))));
+            atomicAdd(_Cells[at + 1u],uint(int(floor(vx * w * 64.0 + 0.5))));
             atomicAdd(_Cells[at + 2u],uint(int(floor(vy * w * 64.0 + 0.5))));
             atomicAdd(_Cells[at + 3u],uint(int(floor(vz * w * 64.0 + 0.5))));
         }
@@ -529,11 +576,10 @@ void GatherMain(uvec3 id)
     }
     else if (channel == 2u)
     {
-        uvec4 words = pc.Layout;
-        uint base = slot * words.x + words.y;
-        value.x = asfloat(_CustomData[base]);
-        if (words.z > 1u) value.y = asfloat(_CustomData[base + 1u]);
-        if (words.z > 2u) value.z = asfloat(_CustomData[base + 2u]);
+        // The packet type of 1 to 3 floats is 0, 4 or 5.
+        uvec4 place = pc.Layout;
+        uvec4 lanes = LiberaParticleNamedGet(LiberaLoadRow__Particles(slot,place.x / 4u), place.x % 4u, place.y > 1u ? place.y + 2u : 0u);
+        value = asfloat(lanes.xyz);
     }
     LiberaGpuFieldGatherScatter(g, value, channel != 0u);
 }

@@ -225,7 +225,7 @@ static void pools()
     LIBERAFX_CHECK(libera_gpu_pools_create(&handle) == LIBERA_OK && libera_gpu_pools_create(nullptr) == LIBERA_INVALID_ARGUMENT);
     const std::uint32_t kernel[] = {1, 2, 3}, changed[] = {1, 2, 4};
     auto packets = LiberaGpuPoolPacket{kernel, sizeof(kernel)};
-    auto program = LiberaGpuPoolProgram{sizeof(LiberaGpuPoolProgram), 256, 512, 8, &packets, 1, 67};
+    auto program = LiberaGpuPoolProgram{sizeof(LiberaGpuPoolProgram), 256, 67, 8, &packets, 1};
     LiberaGpuPoolSlot first{}, second{}, other{}, none{};
     LIBERAFX_CHECK(libera_gpu_pools_take(handle, &program, &first) == LIBERA_OK && first.newChunk == 1 && first.slot == 0 && first.slots > 1);
     LIBERAFX_CHECK(libera_gpu_pools_take(handle, &program, &second) == LIBERA_OK && second.newChunk == 0 && second.slot == 1 &&
@@ -298,7 +298,7 @@ int main()
     inputs.sorts = sorts;
     auto list = LiberaGpuWorkList{};
     list.structSize = sizeof list;
-    for (const auto layout : {0u, 80u, 68u, 197u, 256u, 512u + 67u}) // no particle has these rows
+    for (const auto layout : {0u, 33u, 66u, 195u, 256u, 512u + 67u}) // no particle has these rows
     {
         sorts[1].particleLayout = layout;
         LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT && list.dispatchCount == 0);
@@ -410,7 +410,7 @@ int main()
         graph.owner = index;
         graph.particles = index * 2;
         graph.program = 8;
-        graph.customData = graph.segments = graph.segmentOf = LIBERA_GPU_WORK_UNBOUND;
+        graph.segments = graph.segmentOf = LIBERA_GPU_WORK_UNBOUND;
         graph.count = 200;
         graph.particleLayout = 67;
         graph.outputStride = 9;
@@ -430,10 +430,10 @@ int main()
     const auto& batch = list.dispatches[1];
     LIBERAFX_CHECK(alone.module == LIBERA_GPU_WORK_MODULE_RENDER_GRAPH && batch.module == LIBERA_GPU_WORK_MODULE_RENDER_GRAPH_BATCH);
     LIBERAFX_CHECK(alone.groups[0] == 4 && alone.constantsSize == 192 && batch.constantsSize == 48);
-    LIBERAFX_CHECK(list.bindings[alone.bindings + 4] == graphs[0].rows && list.bindings[batch.bindings + 4] == graphs[1].rows);
+    LIBERAFX_CHECK(list.bindings[alone.bindings + 3] == graphs[0].rows && list.bindings[batch.bindings + 3] == graphs[1].rows);
     LIBERAFX_CHECK(list.resources[graphs[0].rows].count == 1800 && list.resources[graphs[1].rows].owner == 1);
-    LIBERAFX_CHECK(list.resources[list.bindings[alone.bindings + 3]].count == 1000);
-    LIBERAFX_CHECK(list.resources[list.bindings[batch.bindings + 6]].external == 10);
+    LIBERAFX_CHECK(list.resources[list.bindings[alone.bindings + 2]].count == 1000);
+    LIBERAFX_CHECK(list.resources[list.bindings[batch.bindings + 5]].external == 10);
     LIBERAFX_CHECK(externalsKnown(list, 11));
     for (auto index = 2u; index < 40; ++index) // each pass of the sort, and the instances
         LIBERAFX_CHECK(list.bindings[list.dispatches[index].bindings + 1] == graphs[0].rows);
@@ -538,7 +538,6 @@ int main()
         pass.shapes = LIBERA_GPU_WORK_UNBOUND;
         pass.capacity = 200;
         pass.particleLayout = 67;
-        pass.customStride = 12;
         pass.spawnTotal = 250;
         pass.spawnCount = 10;
         pass.iterations = 3;
@@ -552,7 +551,6 @@ int main()
     const auto reduce = LiberaGpuWorkFieldReduce{sizeof(LiberaGpuWorkFieldReduce), 0, 1, 2, 200, 1024, 0.5f, 67};
     auto gather = LiberaGpuWorkFieldGather{};
     gather.structSize = sizeof gather;
-    gather.customData = LIBERA_GPU_WORK_UNBOUND;
     gather.count = 200;
     gather.particleLayout = 67;
     gather.channel = 1;
@@ -573,12 +571,12 @@ int main()
     LIBERAFX_CHECK(list.dispatches[3].module == LIBERA_GPU_WORK_MODULE_POINT_SET_TOPOLOGY && word(list.dispatches[3], 2) == 299);
     LIBERAFX_CHECK(list.dispatches[6].module == LIBERA_GPU_WORK_MODULE_POINT_SET_INSTALL && word(list.dispatches[6], 0) == 3 && word(list.dispatches[6], 1) == 130);
     const auto* solver = list.dispatches + 7;
-    LIBERAFX_CHECK(solver[0].module == LIBERA_GPU_WORK_MODULE_CONSTRAINT && solver[0].kernel == 0 && word(solver[0], 1) == 250 && word(solver[0], 7) == 9 &&
-        word(solver[0], 27) == 241 && word(solver[0], 28) == 2);
-    LIBERAFX_CHECK(solver[1].kernel == 3 && solver[2].kernel == 4 && solver[2].groups[0] == 10 && solver[3].groups[0] == 1 && word(solver[3], 13) == 1 && solver[4].kernel == 5);
-    LIBERAFX_CHECK(list.resources[list.bindings[solver[3].bindings + 5]].external == 14 && solver[10].kernel == 1 && word(solver[10], 10) == 5 && solver[11].kernel == 2);
+    LIBERAFX_CHECK(solver[0].module == LIBERA_GPU_WORK_MODULE_CONSTRAINT && solver[0].kernel == 0 && word(solver[0], 1) == 250 && word(solver[0], 6) == 9 &&
+        word(solver[0], 26) == 241 && word(solver[0], 27) == 2);
+    LIBERAFX_CHECK(solver[1].kernel == 3 && solver[2].kernel == 4 && solver[2].groups[0] == 10 && solver[3].groups[0] == 1 && word(solver[3], 12) == 1 && solver[4].kernel == 5);
+    LIBERAFX_CHECK(list.resources[list.bindings[solver[3].bindings + 4]].external == 14 && solver[10].kernel == 1 && word(solver[10], 9) == 5 && solver[11].kernel == 2);
     LIBERAFX_CHECK(list.dispatches[19].module == LIBERA_GPU_WORK_MODULE_FIELD_REDUCE && word(list.dispatches[19], 1) == 1024);
-    LIBERAFX_CHECK(list.dispatches[20].module == LIBERA_GPU_WORK_MODULE_FIELD_GATHER && list.resources[gather.cells].count == 2048 && list.bindings[list.dispatches[21].bindings + 2] == gather.cells);
+    LIBERAFX_CHECK(list.dispatches[20].module == LIBERA_GPU_WORK_MODULE_FIELD_GATHER && list.resources[gather.cells].count == 2048 && list.bindings[list.dispatches[21].bindings + 1] == gather.cells);
     passes[1].topologies = nullptr;
     LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT && list.dispatchCount == 0);
     passes[1].topologies = links;
@@ -647,15 +645,13 @@ int main()
     // #225: the particle's attributes that its points hold.
     const std::uint32_t lanes[] = {9, 13};
     topology.valueRows = 2;
-    topology.customData = 22;
-    topology.customDataStride = 3;
     topology.pointValueCount = 2;
     LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
     topology.pointValues = lanes;
     LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK);
     const auto* bound = list.bindings + list.dispatches[0].bindings;
-    LIBERAFX_CHECK(list.resources[bound[8]].external == 22 && list.resources[bound[9]].count == 5 &&
-        std::memcmp(list.data + list.resources[bound[9]].dataOffset + 4, lanes, sizeof lanes) == 0);
+    LIBERAFX_CHECK(list.resources[bound[8]].count == 4 &&
+        std::memcmp(list.data + list.resources[bound[8]].dataOffset, lanes, sizeof lanes) == 0);
     surface.maxVertices = 7;
     LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
     inputs.topologyRenderCount = inputs.topologySurfaceCount = 0;
@@ -682,7 +678,7 @@ int main()
         auto step = LiberaGpuWorkStep{};
         step.structSize = sizeof step;
         step.owner = 1;
-        step.buffers = {0, 1, 2, 3, 4, 5, {6, 7, 8, 9}, none, none, none};
+        step.buffers = {0, 2, 3, 4, 5, {6, 7, 8, 9}, none, none, none};
         step.values.structSize = sizeof step.values;
         step.values.capacity = 200;
         step.values.particleStride = 16;
@@ -695,7 +691,7 @@ int main()
         auto batch = LiberaGpuWorkStepBatch{};
         batch.structSize = sizeof batch;
         batch.owner = 2;
-        batch.buffers = {10, 11, none, 12, 13, 14, {15, 16, 17, 18}, none, none, none};
+        batch.buffers = {10, none, 12, 13, 14, {15, 16, 17, 18}, none, none, none};
         batch.capacity = 64;
         batch.registerWords = 8;
         batch.particleStride = 16;
@@ -709,11 +705,11 @@ int main()
         LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && list.dispatchCount == 1 + 2 + 2);
         for (auto index = 0u; index < list.dispatchCount; ++index) LIBERAFX_CHECK(list.dispatches[index].module == LIBERA_GPU_WORK_MODULE_PARTICLES);
         LIBERAFX_CHECK(list.dispatches[0].kernel == 1 && word(list.dispatches[1], 2) == 5 && real(list.dispatches[2], 4) == 6);
-        const auto& rows = list.resources[list.bindings[list.dispatches[2].bindings + 6]];
+        const auto& rows = list.resources[list.bindings[list.dispatches[2].bindings + 5]];
         auto last = 0.0f;
         std::memcpy(&last, list.data + rows.dataOffset + 139 * 4, 4);
         LIBERAFX_CHECK(last == 4 && rows.owner == 1 && word(list.dispatches[4], 1) == 2 && word(list.dispatches[4], 11) == 128);
-        LIBERAFX_CHECK(list.resources[list.bindings[list.dispatches[3].bindings + 2]].count == 2 * 64 * 8);
+        LIBERAFX_CHECK(list.resources[list.bindings[list.dispatches[3].bindings + 1]].count == 2 * 64 * 8);
         members[1].slot = 2; // twice
         LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
         members[1].slot = 3;

@@ -152,8 +152,8 @@ class FLiberaGpuBillboardPS : public FGlobalShader
         SHADER_PARAMETER_TEXTURE(Texture2D, PixelProgram)
         SHADER_PARAMETER_TEXTURE_ARRAY(Texture2D, PixelTexture, [LIBERA_PIXEL_MAX_TEXTURES])
         SHADER_PARAMETER(uint32, PixelCount)
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, PixelCustomData)
-        SHADER_PARAMETER(uint32, PixelCustomStride)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, PixelParticles)
+        SHADER_PARAMETER(uint32, PixelParticleRows)
         SHADER_PARAMETER(int32, PixelOutput)
         SHADER_PARAMETER(float, PixelTime)
         SHADER_PARAMETER(float, PixelEmission)
@@ -249,8 +249,8 @@ void LiberaGpuInstanceRows(const FLiberaGpuRenderView& render, bool sprite, FVec
 struct FLiberaGpuInstanceWords
 {
     FRDGBufferRef Slots = nullptr;
-    FRDGBufferSRVRef Custom = nullptr; // no buffer: every word reads 0
-    uint32 ParticleBase = 0, Stride = 0;
+    FRDGBufferSRVRef Particles = nullptr; // the drawn ones
+    uint32 ParticleBase = 0, ParticleLayout = 0;
     int32 FirstVector = 0, Vectors = 0; // of the instance's custom data; no vectors: none are written
 };
 
@@ -280,17 +280,15 @@ END_SHADER_PARAMETER_STRUCT()
 
 /// Evaluates a renderer's Render Graph for every particle slot (count): one output row of
 /// RenderStride floats per slot, zero for dead slots. Null when the step has no valid graph.
-/// customData is the particles' custom attribute words (#127: Render Particle Orientation); null binds
-/// a one-word stand-in, which is only right for graphs that read no custom attribute.
-/// particleBase (#278): the first particle of a pooled system's slot in particles and customData (0 for own buffers).
-FRDGBufferRef AddLiberaGpuRenderGraphPass(FRDGBuilder& graph, FRDGBufferSRVRef particles, FRDGBufferSRVRef customData, int32 count,
+/// particleBase (#278): the first particle of a pooled system's slot in particles (0 for own buffers).
+FRDGBufferRef AddLiberaGpuRenderGraphPass(FRDGBuilder& graph, FRDGBufferSRVRef particles, int32 count,
     const FLiberaGpuRenderView& render, ERHIFeatureLevel::Type featureLevel, const TCHAR* profileName, uint32 particleBase = 0,
     FLiberaGpuStages* stages = nullptr);
 
 /// #265: the batch form of AddLiberaGpuRenderGraphPass: segments (11 float4 per member) and segmentOf (one member index
 /// per particle) give each particle its member's view and draw rows, Draw scale, quality tier and LOD Fade; render
 /// gives the time and projection. Positions come out relative to the batch origin (the first member's).
-FRDGBufferRef AddLiberaGpuRenderGraphBatchPass(FRDGBuilder& graph, FRDGBufferSRVRef particles, FRDGBufferSRVRef customData,
+FRDGBufferRef AddLiberaGpuRenderGraphBatchPass(FRDGBuilder& graph, FRDGBufferSRVRef particles,
     FRDGBufferSRVRef segments, FRDGBufferSRVRef segmentOf, int32 count, const FLiberaGpuRenderView& render,
     ERHIFeatureLevel::Type featureLevel, const TCHAR* profileName);
 

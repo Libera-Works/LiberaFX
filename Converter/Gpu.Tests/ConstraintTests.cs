@@ -45,11 +45,11 @@ internal static partial class Program
         // Lowering and metadata.
         var compiled = GpuCompiler.Compile(rope);
         var metadata = compiled.Constraints!.Single();
-        Check(compiled.CustomFloatStride == 1 + 1 + 3 + 8 + 8, "InvMass, id, start position, eight link words and eight rest lengths are 21 custom words.");
-        Check(metadata.RestOffset + 8 <= compiled.CustomFloatStride && metadata.LinkOffset + 8 <= compiled.CustomFloatStride &&
-            metadata.PrevOffset + 3 <= compiled.CustomFloatStride &&
+        Check(compiled.Record.NamedNumbers == 1 + 1 + 3 + 8 + 8, "InvMass, id, start position, eight link words and eight rest lengths are 21 numbers.");
+        Check(metadata.RestOffset + 8 <= compiled.Record.Words && metadata.LinkOffset + 8 <= compiled.Record.Words &&
+            metadata.PrevOffset + 3 <= compiled.Record.Words &&
             new[] { metadata.IdOffset, metadata.InvMassOffset, metadata.PrevOffset, metadata.RestOffset, metadata.LinkOffset }.Distinct().Count() == 5,
-            "Solver words are distinct and inside the custom stride.");
+            "Solver words are distinct and inside the particle.");
         Check(metadata is { StretchTopology: GpuConstraintSamples.Links, BendTopology: "", Iterations: 16, Substeps: 1, ScratchFloat4PerParticle: 5,
             RestScaleOffset: -1, TensionOffset: -1 } && metadata.Shapes.Length == 0, "Metadata carries the settings.");
         var withShapes = GpuCompiler.Compile(rope with
@@ -90,7 +90,7 @@ internal static partial class Program
 
         // Two Constraints (#469): 16 more words, the particle's other words are shared.
         var two = GpuCompiler.Compile(GpuConstraintSamples.CreateTwo());
-        Check(two.CustomFloatStride == compiled.CustomFloatStride + 16 && two.Constraints is [var first, var second] && first.IdOffset == second.IdOffset &&
+        Check(two.Record.NamedNumbers == compiled.Record.NamedNumbers + 16 && two.Constraints is [var first, var second] && first.IdOffset == second.IdOffset &&
             first.PrevOffset == second.PrevOffset && first.InvMassOffset == second.InvMassOffset &&
             new[] { first.LinkOffset, first.RestOffset, second.LinkOffset, second.RestOffset }.Order().ToArray() is var words &&
             words.Zip(words.Skip(1)).All(pair => pair.Second - pair.First >= 8), "Each Constraint has link words of its own.");
@@ -247,8 +247,8 @@ internal static partial class Program
             constraint = constraints.FirstOrDefault();
             this.topologies = topologies;
             capacity = (int)program.Capacity;
-            stride = compiled.CustomFloatStride;
-            foreach (var (id, value) in ParticleAbi.ComputeExtendedLayout(program.Attributes).Offsets) customs[id] = (value.FloatOffset, value.Type);
+            stride = compiled.Record.Words; // the fixed attributes are in the arrays below, and their words here stay 0
+            foreach (var (id, place) in compiled.Record.Named) customs[id] = place;
             positionAge = new Vector4[capacity];
             velocityLifetime = new Vector4[capacity];
             scratch = new Vector4[GpuConstraints.ScratchFloat4PerParticle * capacity];

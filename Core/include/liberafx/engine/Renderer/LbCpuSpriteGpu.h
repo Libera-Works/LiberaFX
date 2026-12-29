@@ -9,7 +9,7 @@
 
 // #151 fix 2b (docs/design/cpu-particle-speed.md, "Fix 2b"): a CPU Sprite Renderer whose draw carries gpuRenderGraph
 // draws through the engine's GPU sprite path. The engine reads the live CPU particles (RenderParticle) as for the CPU
-// path, packs them here into the rows the program reads and the program's CustomData words, uploads both and runs the GPU
+// path, packs them here into the rows the program reads, uploads them and runs the GPU
 // Render Graph, sort, sprite-instances and scene-writer chain. The packed values are the ones the CPU Render Graph
 // evaluator reads for the same particle (only the precision changes, to float).
 namespace liberafx {
@@ -27,13 +27,12 @@ inline auto cpuSpriteRandom01(std::uint64_t id) noexcept -> float
 
 // Packs count particles: particleWords gets gpu::gpuParticleWords(program.particleLayout) words each (Layout.json, upload: the
 // rows the packet reads; the place of the seed holds the instance random: randoms[index] when given (a procedural sprite's
-// material value standard[3]), else cpuSpriteRandom01(id)); customWords gets
-// program.customStride floats each (may be null when customStride is 0), filled from program.inputs. custom holds the
+// material value standard[3]), else cpuSpriteRandom01(id)), with program.inputs in the named rows. custom holds the
 // particles' Particle Custom values, customSlots doubles each (the CPU evaluator's custom input). InvalidArgument when
 // an input reads a custom slot at or past customSlots, or a buffer is missing.
 LIBERA_RUNTIME_CORE_API auto packCpuSpriteGpuParticles(const draw::CpuSpriteGpuProgram& program,
     const RenderParticle* particles, std::size_t count, const double* custom, std::size_t customSlots,
-    std::uint32_t* particleWords, float* customWords, const float* randoms = nullptr) noexcept -> Result;
+    std::uint32_t* particleWords, const float* randoms = nullptr) noexcept -> Result;
 
 // #394: the same straight from the particles' columns, in one pass, with what the engine wants to know about them
 // (SpawnableHost::cpuParticleReadSprites). The bits are those of cpuParticleReadRender and packCpuSpriteGpuParticles.
@@ -41,8 +40,7 @@ struct CpuSpriteGpuBox;
 struct CpuSpriteUpload final {
     const draw::CpuSpriteGpuProgram* program = nullptr;
     std::size_t customSlots = 0;        // the Render Graph's Particle Custom slots; an input past them is an InvalidArgument
-    std::uint32_t* particles = nullptr; // as particleWords and customWords above
-    float* custom = nullptr;
+    std::uint32_t* particles = nullptr; // as particleWords above
     bool materialRandoms = false;       // the instance random is the material value standard[3]
     // Null: not asked for. The box grows by the positions through rows (cpuSpriteGpuPositionBox), the diagonal by the particle
     // sizes (cpuSpriteGpuSizeReach).

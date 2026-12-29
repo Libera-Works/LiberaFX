@@ -5,7 +5,6 @@
 
 BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuFieldGatherParameters, )
     SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaGpuFieldGatherParticles)
-    SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaGpuFieldGatherCustomData)
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuFieldGatherCells)
     SHADER_PARAMETER(FVector4f, LiberaGpuFieldGatherGridRow0)
     SHADER_PARAMETER(FVector4f, LiberaGpuFieldGatherGridRow1)
@@ -14,7 +13,7 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuFieldGatherParameters, )
     SHADER_PARAMETER(FUintVector4, LiberaGpuFieldGatherSource)
     SHADER_PARAMETER(FUintVector4, LiberaGpuFieldGatherLayout)
     SHADER_PARAMETER(FVector4f, LiberaGpuFieldGatherScale)
-    SHADER_PARAMETER(uint32, L35d5f4c4LayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
+    SHADER_PARAMETER(uint32, L63558a49LayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
 END_SHADER_PARAMETER_STRUCT()
 
 LIBERA_GPU_STAGE_PASS(FLiberaGpuFieldGatherStage, FLiberaGpuFieldGatherParameters)
@@ -33,7 +32,6 @@ const FLiberaGpuModule& LiberaGpuFieldGatherModule()
         made.Stride = sizeof(FParameters);
         made.Bindings = {
             {STRUCT_OFFSET(FParameters, LiberaGpuFieldGatherParticles), false, TEXT("LiberaGpu.FieldGather.Particles")},
-            {STRUCT_OFFSET(FParameters, LiberaGpuFieldGatherCustomData), false, TEXT("LiberaGpu.FieldGather.CustomData")},
             {STRUCT_OFFSET(FParameters, LiberaGpuFieldGatherCells), true, TEXT("LiberaGpu.FieldGather.Cells")},
         };
         made.Copies = {

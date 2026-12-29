@@ -267,19 +267,18 @@ auto addRenderGraph(Builder& builder, const RenderGraphInput& input, const Rende
     if (registerCount == 0 || static_cast<std::uint64_t>(input.count) * registerCount > 256ull * 1024 * 1024) return kLbUnbound;
     const auto module = buffers.segments != kLbUnbound ? Module::RenderGraphBatch : Module::RenderGraph;
     const auto particles = given(builder, buffers.particles, module, 0);
-    const auto custom = buffers.customData != kLbUnbound ? given(builder, buffers.customData, module, 1) : zeros(builder, 4, module, 1);
-    const auto program = given(builder, buffers.program, module, 2);
-    const auto registers = made(builder, 4, input.count * registerCount, module, 3); // #225: words
+    const auto program = given(builder, buffers.program, module, 1);
+    const auto registers = made(builder, 4, input.count * registerCount, module, 2); // #225: words
     // Not cleared, and no reader can meet an old row, whether it looks at Alive or not (the parameters, the reach of a World Offset): the kernel
     // writes the row of every particle below count, zeros for a dead one (GpuRenderGraphEval.lsl, also in a batch) and every float for a living
     // one (gpu::payload refuses a program that leaves one out).
-    const auto outputs = made(builder, 4, input.count * input.outputStride, module, 4);
+    const auto outputs = made(builder, 4, input.count * input.outputStride, module, 3);
     if (buffers.segments != kLbUnbound)
     {
-        const auto segments = given(builder, buffers.segments, module, 5), segmentOf = given(builder, buffers.segmentOf, module, 6);
+        const auto segments = given(builder, buffers.segments, module, 4), segmentOf = given(builder, buffers.segmentOf, module, 5);
         auto constants = RenderGraphBatchConstants{input.count, input.outputStride, input.time, 0, {}, input.positionSlot, input.particleLayout, {}};
         std::memcpy(constants.projection, input.projection, sizeof constants.projection);
-        addStep(builder, module, 0, Stage::RenderGraph, {particles, custom, program, registers, outputs, segments, segmentOf}, constants, input.count);
+        addStep(builder, module, 0, Stage::RenderGraph, {particles, program, registers, outputs, segments, segmentOf}, constants, input.count);
         return outputs;
     }
     auto constants = RenderGraphConstants{input.count, input.outputStride, input.time, input.sizeScale, {}, input.qualityTier, input.particleBase,
@@ -287,7 +286,7 @@ auto addRenderGraph(Builder& builder, const RenderGraphInput& input, const Rende
     std::memcpy(constants.rows[0], input.view, sizeof input.view);
     std::memcpy(constants.rows[4], input.draw, sizeof input.draw);
     std::memcpy(constants.projection, input.projection, sizeof constants.projection);
-    addStep(builder, module, 0, Stage::RenderGraph, {particles, custom, program, registers, outputs}, constants, input.count);
+    addStep(builder, module, 0, Stage::RenderGraph, {particles, program, registers, outputs}, constants, input.count);
     return outputs;
 }
 

@@ -11,7 +11,7 @@ namespace LiberaFx.Services.Gpu;
 /// it to libera_spawnable_host_set_particle_field_source with Field = the Field table row. BoxMin is in effect world
 /// (the grid is axis-aligned there; the GPU pass maps simulation positions through the system's Draw Matrix with
 /// liberafx::particle_field::gridFromSimulation). Channel: 0 density, 1 velocity, 2 custom attribute (CustomOffset,
-/// CustomWidth: its first word in the program's CustomData and its lanes).
+/// CustomWidth: its first word in the particle and its numbers).
 /// </summary>
 public sealed record GpuParticleFieldGather(int Field, IReadOnlyList<double> BoxMin, double Cell, IReadOnlyList<int> Dims, int Channel)
 {
@@ -91,7 +91,7 @@ public static class GpuParticleFieldBinding
             if (attribute is null || !IsFloat(attribute.Type))
                 throw new InvalidDataException($"A Particle Field gathers attribute '{feed.Attribute}' of GPU particle '{node.Name}', which has no float custom attribute of that name" +
                     (attributes is { Count: > 0 } all ? $" (has: {string.Join(", ", all.Select(item => item.Id))})." : "."));
-            return entry with { CustomOffset = attribute.FloatOffset, CustomWidth = Math.Min(3, ParticleAbi.FloatComponentCount(attribute.Type)) };
+            return entry with { CustomOffset = attribute.Word, CustomWidth = Math.Min(3, ParticleAbi.FloatComponentCount(attribute.Type)) };
         }).ToArray();
     }
 
