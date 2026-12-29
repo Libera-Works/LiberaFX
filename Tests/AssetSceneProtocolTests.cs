@@ -48,6 +48,7 @@ internal static class AssetSceneProtocolTests
         using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         Task? editor = null;
         Guid peer = Guid.Empty;
+        var projectState = "Unregistered";
         try
         {
             await preview.StartAsync(main);
@@ -64,7 +65,28 @@ internal static class AssetSceneProtocolTests
             var node = RenderNodeAuthoring.CreateModel(main.RequireGraph(),
                 new EngineAsset("/Game/Legacy/Model.Model", "Legacy model", "model", "Unity"));
             using var pane = new ResourceIdentityPaneViewModel(main);
+            // A button asks a command again only when the command says that its answer changed, so that is what is checked here.
+            var commands = typeof(ResourceIdentityPaneViewModel).GetProperties()
+                .Where(property => typeof(System.Windows.Input.ICommand).IsAssignableFrom(property.PropertyType))
+                .ToDictionary(property => property.Name, property => (System.Windows.Input.ICommand)property.GetValue(pane)!);
+            var buttons = commands.ToDictionary(command => command.Key, command => command.Value.CanExecute(null));
+            foreach (var (name, command) in commands) command.CanExecuteChanged += (_, _) => buttons[name] = command.CanExecute(null);
+            void RequireButtons(string state, params string[] enabled)
+            {
+                foreach (var (name, command) in commands)
+                    Require(buttons[name] == command.CanExecute(null), $"{state}: the button of {name} still shows {buttons[name]}.");
+                foreach (var name in new[] { "InitializeProjectCommand", "KeepProjectCommand", "ForkProjectCommand" })
+                    Require(buttons[name] == enabled.Contains(name), $"{state}: {name} is {(buttons[name] ? "enabled" : "disabled")}.");
+            }
             await pane.RefreshProjectCommand.ExecuteAsync(null);
+            RequireButtons("A project without an ID", "InitializeProjectCommand");
+            projectState = "CloneDecisionRequired";
+            await pane.RefreshProjectCommand.ExecuteAsync(null);
+            RequireButtons("A cloned project", "KeepProjectCommand");
+            pane.ConfirmFork = true;
+            RequireButtons("A cloned project, fork confirmed", "KeepProjectCommand", "ForkProjectCommand");
+            await pane.KeepProjectCommand.ExecuteAsync(null);
+            RequireButtons("A project that keeps its ID");
             Require(pane.ProjectState?.Project == new EngineProjectIdentity("Unity", projectId),
                 "The authoring pane must acquire the selected editor's persistent project identity.");
             pane.SelectedTargetNode = pane.TargetNodes.Single(target => target.Id == node.Id);
@@ -112,7 +134,7 @@ internal static class AssetSceneProtocolTests
             main.DisposeStorageFiles();
         }
 
-        static async Task FakeUnityEditorLoopAsync(ClientWebSocket client, Guid project, CancellationToken cancellationToken)
+        async Task FakeUnityEditorLoopAsync(ClientWebSocket client, Guid project, CancellationToken cancellationToken)
         {
             var buffer = new byte[2 * 1024 * 1024];
             while (!cancellationToken.IsCancellationRequested && client.State == WebSocketState.Open)
@@ -138,14 +160,15 @@ internal static class AssetSceneProtocolTests
                 if (type is not ("resource_identity_project" or "resource_identity_probe" or
                     "resource_identity_deliver")) continue;
                 var requestId = root.GetProperty("requestId").GetGuid();
+                if (type == "resource_identity_project" && root.GetProperty("operation").GetString() == "keep") projectState = "Ready";
                 object response = type switch
                 {
                     "resource_identity_project" => new
                     {
                         type = "resource_identity_result", requestId,
                         operation = root.GetProperty("operation").GetString(),
-                        status = "Ready", projectState = "Ready",
-                        project = new { engine = "Unity", projectId = project.ToString("D") },
+                        status = projectState, projectState,
+                        project = projectState == "Unregistered" ? null : new { engine = "Unity", projectId = project.ToString("D") },
                         detail = "Unity test project is ready."
                     },
                     "resource_identity_probe" => Probe(root, requestId, project),

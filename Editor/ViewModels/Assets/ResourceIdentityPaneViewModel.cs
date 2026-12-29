@@ -115,6 +115,9 @@ public sealed partial class ResourceIdentityPaneViewModel : ObservableObject, ID
             OnPropertyChanged(nameof(CanRegister));
             OnPropertyChanged(nameof(CanDeliverUnityBindings));
             RefreshRegisteredResources();
+            InitializeProjectCommand.NotifyCanExecuteChanged();
+            KeepProjectCommand.NotifyCanExecuteChanged();
+            ForkProjectCommand.NotifyCanExecuteChanged();
             ProbeCommand.NotifyCanExecuteChanged();
             RegisterAndAssignCommand.NotifyCanExecuteChanged();
             AssignExistingCommand.NotifyCanExecuteChanged();
