@@ -4,7 +4,6 @@
 #include "RenderTargetPool.h"
 
 using liberafx::gpu::kLbGpuParticleAliveOffset;
-using liberafx::gpu::kLbGpuParticleCustom2Offset;
 using liberafx::gpu::kLbGpuParticleStrideBytes;
 
 bool WaitForLiberaGpuReadback(FRHICommandListImmediate& commandList, FRHIGPUMemoryReadback& readback)
