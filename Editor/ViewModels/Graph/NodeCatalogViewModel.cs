@@ -110,7 +110,9 @@ public sealed class NodeCatalogViewModel : Tool
 
     private void OnObservedGraphPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(GraphWorkspaceViewModel.IsReadOnly) or nameof(GraphWorkspaceViewModel.RendererJudge))
+        if (e.PropertyName is nameof(GraphWorkspaceViewModel.IsReadOnly) or nameof(GraphWorkspaceViewModel.RendererJudge) ||
+            e.PropertyName == nameof(GraphWorkspaceViewModel.FoundEffectFiles) && sender is GraphWorkspaceViewModel graph &&
+                !graph.FoundEffectFiles.SequenceEqual(_entries.Select(entry => entry.EffectPath).OfType<string>(), StringComparer.OrdinalIgnoreCase))
             RefreshEntries();
     }
 

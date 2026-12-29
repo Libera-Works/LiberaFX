@@ -550,11 +550,11 @@ Lowers a graph to the bytecode VfxProgram (custom nodes, time outputs, reroutes,
 
 - Depends on: `graph-model`, `vfx-program`
 - Used by: nothing
-- Files: `Converter/Compiler/Language/**`, `Tests/EffectLanguageTests.cs`, `Tests/ProjectTextTests.cs`, `Tests/SavedGraph.cs`, `Editor/Models/Project/EarlierProject.cs`, `Editor/Services/Project/EarlierForm.cs`, `Editor/Services/Project/ProjectDocumentWriter.cs`, `docs/design/effect-ir.md`
+- Files: `Converter/Compiler/Language/**`, `Tests/EffectLanguageTests.cs`, `Tests/ProjectTextTests.cs`, `Tests/SaveBesideWindowTests.cs`, `Editor/Services/Project/ProjectFileService.cs`, `Editor/ViewModels/Main/MainViewModel.ProjectPaths.cs`, `Tests/SavedGraph.cs`, `Editor/Models/Project/EarlierProject.cs`, `Editor/Services/Project/EarlierForm.cs`, `Editor/Services/Project/ProjectDocumentWriter.cs`, `docs/design/effect-ir.md`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Logic | .NET | `--effect-language` (smoke), `--project-text` |
+| Logic | .NET | `--effect-language` (smoke), `--project-text`, `--project-save` |
 
 #### Packages of the Command Line Converter (`converted-packages`)
 

@@ -277,20 +277,26 @@ public sealed partial class MainViewModel
             string.Join(" → ", nodes.Select(node => new TopologyNodeLabel(node).ToString()));
     }
 
-    public async Task<bool> SaveActiveProjectAsync(bool saveAs)
+    private bool _choosingSaveFile;
+
+    public Task<bool> SaveActiveProjectAsync(bool saveAs)
     {
-        var document = ActiveDocument;
-        if (document is null)
+        if (ActiveDocument is not { } document)
         {
             SetFileStatus("Messages.NoDocumentToSave");
-            return false;
+            return Task.FromResult(false);
         }
+        return saveAs || document.FileKey is null ? SaveProjectAsync(document, saveAs) : SaveInTurnAsync(document, () => SaveProjectAsync(document, saveAs));
+    }
+
+    private async Task<bool> SaveProjectAsync(GraphDocumentViewModel document, bool saveAs)
+    {
         if (!saveAs && document.FileKey is { } key && !_storageFiles.ContainsKey(key) &&
             Uri.TryCreate(key, UriKind.Absolute, out var local) && local.IsFile && !local.IsUnc)
         {
             try
             {
-                await SaveLocalProjectAsync(local.LocalPath, overwrite: true);
+                await SaveLocalProjectAsync(document, local.LocalPath, overwrite: true);
                 return true;
             }
             catch (Exception ex) when (IsFileOperationException(ex) ||
@@ -309,6 +315,7 @@ public sealed partial class MainViewModel
         IStorageFile? file = null;
         var isCachedFile = false;
         var retainedFile = false;
+        var hasTurn = false;
         try
         {
             if (!saveAs && document.FileKey is not null)
@@ -317,18 +324,31 @@ public sealed partial class MainViewModel
                 isCachedFile = file is not null;
             }
 
-            file ??= await _storageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            if (file is null)
             {
-                Title = LocalizationService.Shared.Get("Messages.SaveProjectTitle"),
-                DefaultExtension = ProjectFileService.FileExtension.TrimStart('.'),
-                SuggestedFileName = document.FileName,
-                FileTypeChoices = [ProjectFileType]
-            });
+                if (_choosingSaveFile) return false;
+                _choosingSaveFile = true;
+                try
+                {
+                    file = await _storageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+                    {
+                        Title = LocalizationService.Shared.Get("Messages.SaveProjectTitle"),
+                        DefaultExtension = ProjectFileService.FileExtension.TrimStart('.'),
+                        SuggestedFileName = document.FileName,
+                        FileTypeChoices = [ProjectFileType]
+                    });
+                }
+                finally { _choosingSaveFile = false; }
+            }
 
             if (file is null)
             {
                 return false;
             }
+            await _projectPathGate.WaitAsync();
+            hasTurn = true;
+            _waitingSaves.Remove(document);
+            if (!Documents.Contains(document)) return false;
 
             // #141: Save As writes a new asset with its own identity.
             if (saveAs && document.FileKey is not null) document.RenewAssetId();
@@ -339,6 +359,7 @@ public sealed partial class MainViewModel
             KeepOriginal(document, file.TryGetLocalPath());
             await WriteStorageFileAtomicallyAsync(file, buffer.GetBuffer().AsMemory(0, checked((int)buffer.Length)));
 
+            if (!Documents.Contains(document)) return true; // closed meanwhile; the file has what was to be saved
             var fileKey = GetFileKey(file);
             var oldFileKey = document.FileKey;
             StoreStorageFile(fileKey, file);
@@ -370,6 +391,7 @@ public sealed partial class MainViewModel
         }
         finally
         {
+            if (hasTurn) _projectPathGate.Release();
             if (file is not null && !isCachedFile && !retainedFile)
             {
                 file.Dispose();

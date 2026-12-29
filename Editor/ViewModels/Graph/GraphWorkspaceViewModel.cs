@@ -128,6 +128,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
     public string DocumentName => _documentName ?? LocalizationService.Shared.Get("Messages.Untitled");
     internal void SetDocumentName(string name)
     {
+        if (_documentName == name) return; // each save says it again
         _documentName = name;
         RefreshBreadcrumbs();
     }

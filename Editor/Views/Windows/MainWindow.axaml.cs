@@ -249,6 +249,10 @@ public partial class MainWindow : Window
                 return;
             }
 
+            // A save that runs decides whether there is anything to ask.
+            await viewModel.FinishSavesAsync();
+            if (!viewModel.Documents.Contains(document)) return;
+            viewModel.ActivateDocument(document);
             if (!document.IsDirty)
             {
                 viewModel.CloseActiveDocument(discardChanges: false);
@@ -353,6 +357,7 @@ public partial class MainWindow : Window
 
     public async Task<bool> ConfirmCloseAsync()
     {
+        if (DataContext is MainViewModel saving) await saving.FinishSavesAsync();
         if (DataContext is not MainViewModel viewModel ||
             viewModel.Documents.All(document => !document.IsDirty))
         {

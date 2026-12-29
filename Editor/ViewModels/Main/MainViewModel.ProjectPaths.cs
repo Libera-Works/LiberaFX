@@ -11,7 +11,32 @@ namespace LiberaFx.ViewModels.Main;
 
 public partial class MainViewModel
 {
+    // One file is opened or saved after the other, in the order in which they were asked for.
     private readonly SemaphoreSlim _projectPathGate = new(1, 1);
+    private readonly Dictionary<GraphDocumentViewModel, Task<bool>> _waitingSaves = [];
+
+    /// <summary>#395: completes when no save runs any more. The program does not end before.</summary>
+    public async Task FinishSavesAsync()
+    {
+        await _projectPathGate.WaitAsync();
+        _projectPathGate.Release();
+    }
+
+    /// <summary>A save that waits for the one before it takes what the document has when its turn comes, so it stands for every further one that is asked for until then.</summary>
+    private Task<bool> SaveInTurnAsync(GraphDocumentViewModel document, Func<Task<bool>> save)
+    {
+        if (_projectPathGate.CurrentCount > 0) return save();
+        if (_waitingSaves.TryGetValue(document, out var next)) return next;
+        var task = Run();
+        if (!task.IsCompleted) _waitingSaves[document] = task;
+        return task;
+
+        async Task<bool> Run()
+        {
+            try { return await save(); }
+            finally { _waitingSaves.Remove(document); }
+        }
+    }
 
     internal async Task OpenStartupProjectAsync(string path)
     {
@@ -40,12 +65,15 @@ public partial class MainViewModel
         finally { _projectPathGate.Release(); }
     }
 
-    public async Task<GraphDocumentViewModel> SaveLocalProjectAsync(string path, bool overwrite = false)
+    public Task<GraphDocumentViewModel> SaveLocalProjectAsync(string path, bool overwrite = false) =>
+        SaveLocalProjectAsync(ActiveDocument ?? throw new InvalidOperationException("There is no active project."), path, overwrite);
+
+    private async Task<GraphDocumentViewModel> SaveLocalProjectAsync(GraphDocumentViewModel document, string path, bool overwrite)
     {
         Dispatcher.UIThread.VerifyAccess();
         path = ValidateLocalProjectPath(path);
-        var document = ActiveDocument ?? throw new InvalidOperationException("There is no active project.");
         await _projectPathGate.WaitAsync();
+        _waitingSaves.Remove(document);
         try
         {
             await ConvertHistoryForMoveAsync(document, path);
@@ -65,6 +93,7 @@ public partial class MainViewModel
             var saved = await _projectFiles.SaveAsync(buffer, document.Workspace, path);
             KeepOriginal(document, path);
             await WriteLocalFileAtomicallyAsync(path, buffer.ToArray(), overwrite, CheckTarget);
+            if (!Documents.Contains(document)) return document; // closed meanwhile; the file has what was to be saved
             var oldKey = document.FileKey;
             document.MarkSaved(Path.GetFileName(path), key, saved.Graph, saved.History);
             AfterProjectSaved(document, previousPath, saved.HistoryWritten);

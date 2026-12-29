@@ -1213,6 +1213,12 @@ internal static class Program
             LiberaFx.Tests.ProjectTextTests.Run();
             return;
         }
+        if (args is ["--project-save"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.SaveBesideWindowTests.Run();
+            return;
+        }
         if (args is ["--effect-binary"])
         {
             InitializeIsolatedUi();

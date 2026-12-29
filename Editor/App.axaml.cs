@@ -252,6 +252,7 @@ public partial class App : Application
             _debugSessionPipe?.Dispose();
             _debugSessionPipe = null;
             _previewHost.Dispose();
+            await viewModel.FinishSavesAsync(); // one that was asked for while the servers stopped
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
                 viewModel.DisposeStorageFiles();

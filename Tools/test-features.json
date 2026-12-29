@@ -471,6 +471,9 @@
         "Converter/Compiler/Language/**",
         "Tests/EffectLanguageTests.cs",
         "Tests/ProjectTextTests.cs",
+        "Tests/SaveBesideWindowTests.cs",
+        "Editor/Services/Project/ProjectFileService.cs",
+        "Editor/ViewModels/Main/MainViewModel.ProjectPaths.cs",
         "Tests/SavedGraph.cs",
         "Editor/Models/Project/EarlierProject.cs",
         "Editor/Services/Project/EarlierForm.cs",
@@ -479,7 +482,7 @@
       ],
       "dependsOn": ["graph-model", "vfx-program"],
       "tests": {
-        "dotnet": ["--effect-language", "--project-text"]
+        "dotnet": ["--effect-language", "--project-text", "--project-save"]
       },
       "smoke": {
         "dotnet": ["--effect-language"]

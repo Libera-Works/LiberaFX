@@ -37,9 +37,22 @@ public sealed partial class GraphWorkspaceViewModel
 
     /// <summary>The effect files in this project's folder and its subfolders (at most 200), for Add Node ▸ Effects.
     /// Empty while the project has never been saved.</summary>
-    public IReadOnlyList<string> EffectCatalogFiles()
+    public IReadOnlyList<string> EffectCatalogFiles() => EffectFilesBeside(ProjectFilePath);
+
+    /// <summary>What <see cref="LookForEffectFilesAsync"/> found the last time.</summary>
+    internal IReadOnlyList<string> FoundEffectFiles { get; private set; } = [];
+
+    /// <summary>Looks for the files beside the window, as a folder can hold much, and tells the node list.</summary>
+    internal async Task LookForEffectFilesAsync()
     {
-        if (ProjectFilePath is not { } own || Path.GetDirectoryName(own) is not { } directory) return [];
+        var own = ProjectFilePath;
+        FoundEffectFiles = await Task.Run(() => EffectFilesBeside(own));
+        OnPropertyChanged(nameof(FoundEffectFiles));
+    }
+
+    private static IReadOnlyList<string> EffectFilesBeside(string? project)
+    {
+        if (project is not { } own || Path.GetDirectoryName(own) is not { } directory) return [];
         try
         {
             return Directory.EnumerateFiles(directory, "*.lfxproj", new EnumerationOptions

@@ -49,7 +49,7 @@ public sealed partial class MainViewModel
         using var stream = new MemoryStream();
         await _projectFiles.SaveAsync(stream, workspace, withHistory: withHistory);
         var bytes = stream.ToArray();
-        var loaded = await ProjectDocumentReader.LoadAsync(new MemoryStream(bytes), withHistory: false);
+        var loaded = await _projectFiles.LoadAsync(new MemoryStream(bytes), withHistory: false);
         static GroupAsset? Optional(Func<GroupAsset> load)
         {
             try { return load(); }

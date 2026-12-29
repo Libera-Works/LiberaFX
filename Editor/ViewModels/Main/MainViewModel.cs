@@ -369,7 +369,7 @@ public partial class MainViewModel : ViewModelBase
         OpenProjectCommand = new AsyncRelayCommand(OpenProjectsAsync);
         SaveProjectCommand = new AsyncRelayCommand(
             () => SaveActiveProjectAsync(saveAs: false),
-            () => ActiveDocument is not null);
+            () => ActiveDocument is not null, AsyncRelayCommandOptions.AllowConcurrentExecutions); // one that comes during a save waits for its turn
         SaveProjectAsCommand = new AsyncRelayCommand(
             () => SaveActiveProjectAsync(saveAs: true),
             () => ActiveDocument is not null);
@@ -446,6 +446,7 @@ public partial class MainViewModel : ViewModelBase
         }
         document.HistoryNote = null;
         document.Workspace.RebaseEffectLinks(previousPath);
+        foreach (var open in Documents) _ = open.Workspace.LookForEffectFilesAsync();
         foreach (var other in Documents.Where(other => !ReferenceEquals(other, document)).ToArray())
             RefreshEffectNodes(other);
         ScheduleDependencyRefresh();
@@ -684,17 +685,19 @@ public partial class MainViewModel : ViewModelBase
         var temporary = Path.Combine(directory, $".liberafx-{Guid.NewGuid():N}.tmp");
         try
         {
-            await using (var tempStream = new FileStream(
-                temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, useAsync: true))
+            // Beside the window, as a disk can take its time.
+            await Task.Run(() =>
             {
-                await tempStream.WriteAsync(bytes);
-                await tempStream.FlushAsync();
-                tempStream.Flush(flushToDisk: true); // before the old file goes, also when the power does
-            }
+                using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096))
+                {
+                    stream.Write(bytes.Span);
+                    stream.Flush(flushToDisk: true); // before the old file goes, also when the power does
+                }
 
-            // #395: the old file goes only when the new one is on the disk as it was meant.
-            if (!(await File.ReadAllBytesAsync(temporary)).AsSpan().SequenceEqual(bytes.Span))
-                throw new IOException("The file on the disk is not what was written. The old file was left as it is.");
+                // #395: the old file goes only when the new one is on the disk as it was meant.
+                if (!File.ReadAllBytes(temporary).AsSpan().SequenceEqual(bytes.Span))
+                    throw new IOException("The file on the disk is not what was written. The old file was left as it is.");
+            });
             beforeReplacing?.Invoke();
             File.Move(temporary, localPath, overwrite);
             temporary = null;
