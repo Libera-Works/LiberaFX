@@ -360,7 +360,7 @@ public static partial class ConstraintTests
         // The ribbon over the same links ends where they broke (choice 3); Topology Points of them too. A rope that cannot
         // break is written as before.
         var sample = ParticleSamples.Create("CpuConstraintRope");
-        static bool Tears(GraphSnapshot effect) => System.Text.Encoding.UTF8.GetString(SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(effect))).Contains("\"tear\":1");
+        static bool Tears(GraphSnapshot effect) => System.Text.Encoding.UTF8.GetString(SpawnableGroupPackage.Compile(effect).RootRenderConfiguration).Contains("\"tear\":1");
         Require(!Tears(sample) && Tears(EditSolver(sample, ("breakStretch", "float", 1.5))), "The rope's ribbon reads its broken links once they can break.");
         GraphSnapshot Lines(GraphSnapshot rope)
         {

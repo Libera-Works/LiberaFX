@@ -165,7 +165,8 @@ internal static class LiveGameEditorUiTests
         {
             var package = SpawnableGroupPackageBinary.Deserialize(game.PackageFor(target));
             using var render = JsonDocument.Parse(package.RootRenderConfiguration);
-            return render.RootElement.GetProperty("nodes").EnumerateArray()
+            if (!render.RootElement.TryGetProperty("nodes", out var nodes)) return []; // the block does not tell an empty list from none
+            return nodes.EnumerateArray()
                 .Where(node => node.TryGetProperty("previewOnly", out var flag) && flag.GetBoolean())
                 .Select(node => node.GetProperty("kind").GetString()!).ToArray();
         }

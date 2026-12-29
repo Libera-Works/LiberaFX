@@ -179,7 +179,7 @@ internal static class ModelInPlanTests
             var message = new byte[512];
             var render = SpawnableGroupPackageBinary.DrawBlock(compiled.RootRenderConfiguration);
             Require(Export<Describe>("libera_render_describe")(render, (ulong)render.Length, 0, 0, out var description, message, (ulong)message.Length) == 0, Encoding.UTF8.GetString(message));
-            var index = JsonDocument.Parse(render).RootElement.GetProperty("proceduralResources").EnumerateArray().ToList().FindIndex(item => item.GetProperty("kind").GetString() == "ProceduralModel");
+            var index = JsonDocument.Parse(compiled.RootRenderConfiguration).RootElement.GetProperty("proceduralResources").EnumerateArray().ToList().FindIndex(item => item.GetProperty("kind").GetString() == "ProceduralModel");
             Check(Export<CreateAdapter>("libera_procedural_adapter_create")(description, (uint)index, out var adapter));
             var frame = 0;
             float[] Drawn()
@@ -273,7 +273,7 @@ internal static class ModelInPlanTests
             var message = new byte[512];
             var render = SpawnableGroupPackageBinary.DrawBlock(compiled.RootRenderConfiguration);
             Require(Export<Describe>("libera_render_describe")(render, (ulong)render.Length, 0, 0, out var description, message, (ulong)message.Length) == 0, Encoding.UTF8.GetString(message));
-            var index = JsonDocument.Parse(render).RootElement.GetProperty("proceduralResources").EnumerateArray().ToList().FindIndex(item => item.GetProperty("kind").GetString() == "ProceduralModel");
+            var index = JsonDocument.Parse(compiled.RootRenderConfiguration).RootElement.GetProperty("proceduralResources").EnumerateArray().ToList().FindIndex(item => item.GetProperty("kind").GetString() == "ProceduralModel");
             Check(Export<CreateAdapter>("libera_procedural_adapter_create")(description, (uint)index, out var adapter));
             Check(Export<Advance>("libera_spawnable_host_advance")(host, 0, 0));
             Check(Export<Update>("libera_procedural_adapter_update")(adapter, host, 0, 0, out _));
