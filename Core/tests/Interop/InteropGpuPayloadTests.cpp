@@ -48,7 +48,8 @@ auto read(const std::string& containers, const std::string& programs, const std:
     // "[]" has no block; the message about it is one of a scope that has.
     const auto list = containers == "[]" ? std::string(R"([{"id":"99999999-9999-9999-9999-999999999999"}])") : containers;
     const auto block = liberafx::blocks::test::gpuBlock(list, programs);
-    return libera_gpu_payload_read(block.data(), block.size(), reinterpret_cast<const uint8_t*>(render.data()), render.size(), 0, &handle,
+    const auto draws = render.empty() ? std::vector<uint8_t>{} : liberafx::blocks::test::drawBlock(render);
+    return libera_gpu_payload_read(block.data(), block.size(), draws.data(), draws.size(), 0, &handle,
         message, capacity);
 }
 
@@ -414,7 +415,7 @@ void nodePack(LiberaGpuPayloadHandle handle, const char* running, const char* no
 void planned(LiberaSpawnableHostHandle host, std::uint32_t scope, const std::vector<std::uint8_t>& render)
 {
     char message[512];
-    for (auto preview = 0u; preview < 2 && !render.empty() && render.front() == '{'; ++preview)
+    for (auto preview = 0u; preview < 2 && !render.empty(); ++preview)
     {
         auto text = LiberaRenderDescriptionHandle{}, shared = text;
         const auto result = libera_render_describe(render.data(), render.size(), preview, 0, &text, message, sizeof(message));
@@ -479,17 +480,17 @@ auto corpus(const std::filesystem::path& directory) -> int
                     return index == templates ? libera_spawnable_host_copy_root_payload(host, kind, destination, capacity, &size)
                         : libera_spawnable_host_copy_template_payload(host, container, kind, destination, capacity, &size);
                 };
-                auto json = std::vector<std::uint8_t>{};
-                if (get(nullptr, 0) == LIBERA_INVALID_ARGUMENT || size == 0) return json;
-                json.resize(static_cast<std::size_t>(size));
-                require(get(json.data(), size) == LIBERA_OK);
-                return json;
+                auto block = std::vector<std::uint8_t>{};
+                if (get(nullptr, 0) == LIBERA_INVALID_ARGUMENT || size == 0) return block;
+                block.resize(static_cast<std::size_t>(size));
+                require(get(block.data(), size) == LIBERA_OK);
+                return block;
             };
             const auto gpu = copy(LIBERA_SPAWNABLE_GPU);
             const auto render = copy(LIBERA_SPAWNABLE_RENDER_CONFIGURATION);
             const auto scope = index == templates ? 0u : 1u + static_cast<std::uint32_t>(index);
             planned(host, scope, render);
-            if (gpu.empty() || (!render.empty() && render.front() != '{')) continue; // no GPU work, or a placeholder
+            if (gpu.empty()) continue; // no GPU work
             auto handle = LiberaGpuPayloadHandle{};
             char message[512];
             // #329: the sample project's packages, beside the interpreter that was written with its pack.

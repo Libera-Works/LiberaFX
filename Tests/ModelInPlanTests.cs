@@ -177,7 +177,7 @@ internal static class ModelInPlanTests
             T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
             Check(Export<CreateHost>("libera_spawnable_host_create")(package, (ulong)package.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
             var message = new byte[512];
-            var render = compiled.RootRenderConfiguration;
+            var render = SpawnableGroupPackageBinary.DrawBlock(compiled.RootRenderConfiguration);
             Require(Export<Describe>("libera_render_describe")(render, (ulong)render.Length, 0, 0, out var description, message, (ulong)message.Length) == 0, Encoding.UTF8.GetString(message));
             var index = JsonDocument.Parse(render).RootElement.GetProperty("proceduralResources").EnumerateArray().ToList().FindIndex(item => item.GetProperty("kind").GetString() == "ProceduralModel");
             Check(Export<CreateAdapter>("libera_procedural_adapter_create")(description, (uint)index, out var adapter));
@@ -271,7 +271,7 @@ internal static class ModelInPlanTests
             T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
             Check(Export<CreateHost>("libera_spawnable_host_create")(package, (ulong)package.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
             var message = new byte[512];
-            var render = compiled.RootRenderConfiguration;
+            var render = SpawnableGroupPackageBinary.DrawBlock(compiled.RootRenderConfiguration);
             Require(Export<Describe>("libera_render_describe")(render, (ulong)render.Length, 0, 0, out var description, message, (ulong)message.Length) == 0, Encoding.UTF8.GetString(message));
             var index = JsonDocument.Parse(render).RootElement.GetProperty("proceduralResources").EnumerateArray().ToList().FindIndex(item => item.GetProperty("kind").GetString() == "ProceduralModel");
             Check(Export<CreateAdapter>("libera_procedural_adapter_create")(description, (uint)index, out var adapter));

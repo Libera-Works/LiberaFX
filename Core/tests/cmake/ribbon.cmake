@@ -26,7 +26,7 @@ target_link_libraries(liberafx_ribbon_topology_draw_matrix_tests PRIVATE liberaf
 add_test(NAME liberafx_ribbon_topology_draw_matrix_tests COMMAND liberafx_ribbon_topology_draw_matrix_tests)
 # #494: a ribbon's Render Graph reads custom attributes; the graph is a compiler fixture (#255).
 add_executable(liberafx_ribbon_custom_tests tests/Renderer/Ribbon/RibbonCustomTests.cpp)
-target_link_libraries(liberafx_ribbon_custom_tests PRIVATE liberafx_runtime)
+target_link_libraries(liberafx_ribbon_custom_tests PRIVATE liberafx_block_writer liberafx_runtime)
 if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
     add_test(NAME liberafx_ribbon_custom_tests COMMAND liberafx_ribbon_custom_tests "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/render-graph")
 else()

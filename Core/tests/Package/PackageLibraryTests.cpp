@@ -2,6 +2,7 @@
 // every {"$library":"<key>"} in a JSON blob is replaced by its entry, references to no entry and unused entries are
 // refused. With a fixture (particle-sprite/cpu-sequence.lfxp) the loader expands it and a corrupted key or payload is
 // refused.
+#include "PackageBlockText.h"
 #include "../../Source/Package/LbPackageLibraries.h"
 #include "liberafx/engine/Package/LbLibraries.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
@@ -12,6 +13,7 @@
 
 #include <array>
 #include <cstdint>
+#include <cstring>
 #include <fstream>
 #include <iterator>
 #include <string>
@@ -36,17 +38,40 @@ auto entry(std::vector<std::uint8_t> payload, std::uint8_t kind) -> Entry
     return result;
 }
 
-auto entry(const std::string& payload) -> Entry { return entry(bytes(payload), liberafx::kLbPackageLibrarySpriteAnimation); }
-
-auto hex(const Entry& item) -> std::string
+auto entry(const std::vector<double>& numbers) -> Entry
 {
-    static const char* digits = "0123456789abcdef";
-    auto text = std::string{};
-    for (auto value : item.key) { text += digits[value >> 4]; text += digits[value & 15]; }
-    return text;
+    auto payload = std::vector<std::uint8_t>(numbers.size() * sizeof(double));
+    std::memcpy(payload.data(), numbers.data(), payload.size());
+    return entry(std::move(payload), liberafx::kLbPackageLibrarySpriteValues);
 }
 
-auto reference(const Entry& item) -> std::string { return "{\"$library\":\"" + hex(item) + "\"}"; }
+// An entry's key as a block's text has it.
+auto reference(const Entry& item) -> std::string
+{
+    static const char* digits = "0123456789abcdef";
+    auto text = std::string("\"");
+    for (auto index = std::size_t{}; index < item.key.size(); ++index)
+    {
+        if (index == 4 || index == 6 || index == 8 || index == 10) text += '-';
+        text += digits[item.key[index] >> 4];
+        text += digits[item.key[index] & 15];
+    }
+    return text + '"';
+}
+
+// The block of a scope that only has a Vertex Animation, or sprites with these timelines.
+auto animated(const Entry& frames) -> std::vector<std::uint8_t>
+{
+    return liberafx::blocks::test::drawBlock(R"({"proceduralResources":[{"nodeId":"11111111-1111-1111-1111-111111111111","kind":"VertexAnimation","animationFrames":)" +
+        reference(frames) + "}]}");
+}
+auto sprites(const std::vector<std::string>& timelines) -> std::vector<std::uint8_t>
+{
+    auto list = std::string{};
+    for (const auto& timeline : timelines)
+        list += (list.empty() ? "" : ",") + std::string(R"({"nodeId":"11111111-1111-1111-1111-111111111111","spriteAnimation":{"partCount":1,)") + timeline + "}}";
+    return liberafx::blocks::test::drawBlock("{\"cpuParticles\":[" + list + "]}");
+}
 
 auto read(const char* path) -> std::vector<std::uint8_t>
 {
@@ -57,7 +82,7 @@ auto read(const char* path) -> std::vector<std::uint8_t>
 auto find(const std::vector<std::uint8_t>& data, const std::string& text) -> std::size_t
 {
     for (auto index = std::size_t{}; index + text.size() <= data.size(); ++index)
-        if (std::equal(text.begin(), text.end(), data.begin() + static_cast<std::ptrdiff_t>(index))) return index;
+        if (std::memcmp(text.data(), data.data() + index, text.size()) == 0) return index;
     return data.size();
 }
 
@@ -75,20 +100,20 @@ void vertexAnimation()
     auto file = std::vector<std::uint8_t>{};
     LIBERAFX_CHECK(animation::write(triangle, file) == liberafx::Result::Ok);
     const auto frames = entry(file, liberafx::kLbPackageLibraryVertexAnimation);
-    const auto config = "{\"animationFrames\":" + reference(frames) + "}";
+    const auto config = animated(frames);
     auto first = liberafx::SpawnablePackage{}, second = liberafx::SpawnablePackage{};
-    first.rootRenderConfiguration = second.rootRenderConfiguration = bytes(config);
+    first.rootRenderConfiguration = second.rootRenderConfiguration = config;
     LIBERAFX_CHECK(liberafx::package_libraries::expand({frames}, first) && liberafx::package_libraries::expand({frames}, second));
-    LIBERAFX_CHECK(first.rootRenderConfiguration == bytes(config) && first.vertexAnimations.size() == 1 && first.vertexAnimations[0].key == frames.key &&
+    LIBERAFX_CHECK(first.rootRenderConfiguration == config && first.vertexAnimations.size() == 1 && first.vertexAnimations[0].key == frames.key &&
         first.vertexAnimations[0].animation->frames == 2 && first.vertexAnimations[0].animation == second.vertexAnimations[0].animation);
     // Never used; damaged.
     auto unused = liberafx::SpawnablePackage{};
-    unused.rootRenderConfiguration = bytes("{}");
+    unused.rootRenderConfiguration = liberafx::blocks::test::drawBlock("{}");
     LIBERAFX_CHECK(!liberafx::package_libraries::expand({frames}, unused));
     file.pop_back();
     const auto broken = entry(file, liberafx::kLbPackageLibraryVertexAnimation);
     auto damaged = liberafx::SpawnablePackage{};
-    damaged.rootRenderConfiguration = bytes("{\"animationFrames\":" + reference(broken) + "}");
+    damaged.rootRenderConfiguration = animated(broken);
     LIBERAFX_CHECK(!liberafx::package_libraries::expand({broken}, damaged));
 }
 
@@ -99,25 +124,22 @@ int main(int argc, char** argv)
     using namespace liberafx_package_library_tests;
     vertexAnimation();
     namespace libs = liberafx::package_libraries;
-    const auto timeline = std::string("{\"version\":1,\"partCount\":1,\"values\":[1,2,3]}");
-    const auto other = std::string("{\"version\":1,\"partCount\":1,\"values\":[4]}");
-    auto entries = std::vector<Entry>{entry(timeline), entry(other)};
+    const auto entries = std::vector<Entry>{entry(std::vector<double>{1, 2, 3}), entry(std::vector<double>{4})};
     require(libs::validEntries(entries));
 
-    // Expansion of one blob, a string that only looks like a reference is left alone.
-    auto json = bytes("{\"a\":" + reference(entries[0]) + ",\"b\":[" + reference(entries[1]) + "," + reference(entries[0]) +
-        "],\"c\":\"{\\\"$library\\\":\\\"x\\\"}\"}");
+    // Each sprite that names an entry gets its values, and another keeps its own.
+    const auto named = [&](const Entry& item) { return R"("values":[],"library":)" + reference(item); };
+    auto block = sprites({named(entries[0]), named(entries[1]), named(entries[0]), R"("values":[7])"});
     auto used = std::vector<bool>(entries.size(), false);
-    require(libs::expandBlob(entries, json, used));
-    require(std::string(json.begin(), json.end()) == "{\"a\":" + timeline + ",\"b\":[" + other + "," + timeline +
-        "],\"c\":\"{\\\"$library\\\":\\\"x\\\"}\"}");
+    require(libs::expandDraws(entries, block, used));
+    require(block == sprites({R"("values":[1,2,3])", R"("values":[4])", R"("values":[1,2,3])", R"("values":[7])"}));
     require(used[0] && used[1]);
 
-    // A reference to no entry, a malformed reference, a key that is not the content's, a repeated key.
-    auto unknown = bytes("{\"a\":{\"$library\":\"00000000000000000000000000000000\"}}");
-    require(!libs::expandBlob(entries, unknown, used));
-    auto malformed = bytes("{\"a\":{\"$library\":\"00\"}}");
-    require(!libs::expandBlob(entries, malformed, used));
+    // A reference to no entry, values beside a reference, a key that is not the content's, a repeated key.
+    auto unknown = sprites({R"("values":[],"library":"00000000-0000-0000-0000-000000000001")"});
+    require(!libs::expandDraws(entries, unknown, used));
+    auto both = sprites({R"("values":[1],"library":)" + reference(entries[0])});
+    require(!libs::expandDraws(entries, both, used));
     auto badKey = entries;
     badKey[1].key[0] ^= 1u;
     require(!libs::validEntries(badKey));
@@ -126,9 +148,9 @@ int main(int argc, char** argv)
 
     // Every entry must be used somewhere in the package.
     auto package = liberafx::SpawnablePackage{};
-    package.rootRenderConfiguration = bytes("{\"x\":" + reference(entries[0]) + "}");
+    package.rootRenderConfiguration = sprites({named(entries[0])});
     require(!libs::expand(entries, package));
-    package.rootRenderConfiguration = bytes("{\"x\":" + reference(entries[0]) + ",\"y\":" + reference(entries[1]) + "}");
+    package.rootRenderConfiguration = sprites({named(entries[0]), named(entries[1])});
     require(libs::expand(entries, package));
 
     // #215/#244: a soft library file (.lfxpts) registers its content by key (counted); a package naming it is missing it
@@ -312,23 +334,23 @@ int main(int argc, char** argv)
                 bundleFiles[1].size == sphere.size());
     }
     if (argc < 2) return 0;
-    // The fixture: the compiler wrote the timeline into the block; loading gives the render configuration back whole.
+    // The fixture: the compiler wrote the numbers of the timeline into the library; loading gives the render configuration back whole.
     const auto fixture = read(argv[1]);
     require(!fixture.empty());
-    require(find(fixture, "{\"$library\":\"") < fixture.size());
     auto loaded = liberafx::SpawnablePackage{};
     require(liberafx::loadSpawnablePackage(fixture.data(), fixture.size(), loaded) == liberafx::Result::Ok);
-    const auto render = std::string(loaded.rootRenderConfiguration.begin(), loaded.rootRenderConfiguration.end());
-    require(render.find("$library") == std::string::npos && render.find("\"spriteAnimation\":{\"version\":1") != std::string::npos);
+    const auto render = liberafx::blocks::test::drawText(loaded.rootRenderConfiguration);
+    require(render.find("\"library\":") == std::string::npos && render.find("\"spriteAnimation\":{\"version\":1") != std::string::npos);
     auto description = liberafx::draw::RenderDescription{};
     require(liberafx::draw::describeRender(loaded.rootRenderConfiguration.data(), loaded.rootRenderConfiguration.size(),
         description, false, nullptr) == liberafx::Result::Ok);
     require(!description.draws.empty() && description.draws[0].spriteAnimation.has_value());
     // A changed payload no longer matches its key; a changed key names no entry.
-    const auto payloadAt = find(fixture, "{\"version\":1,\"partCount\"");
+    const auto& values = description.draws[0].spriteAnimation->values;
+    const auto payloadAt = find(fixture, std::string(reinterpret_cast<const char*>(values.data()), values.size() * sizeof(double)));
     require(payloadAt < fixture.size() && payloadAt >= 20);
     auto corrupted = fixture;
-    corrupted[payloadAt + 11] = static_cast<std::uint8_t>('2');
+    corrupted[payloadAt] ^= 1u;
     require(liberafx::loadSpawnablePackage(corrupted.data(), corrupted.size(), loaded) == liberafx::Result::InvalidBinary);
     corrupted = fixture;
     corrupted[payloadAt - 20] ^= 1u;

@@ -3175,7 +3175,7 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_material_parameter_constants(NativeMaterialParameterPass* pass, NativeMaterialParameterBlock* blocks, uint blockCount, out NativeMaterialParameterConstants outConstants);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_render_describe(byte* json, ulong byteCount, uint includePreview, uint featureLevel, out IntPtr outDescription, byte* message, ulong messageCapacity);
+        internal static extern NativeResult libera_render_describe(byte* bytes, ulong byteCount, uint includePreview, uint featureLevel, out IntPtr outDescription, byte* message, ulong messageCapacity);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_render_description(ulong host, uint scope, uint includePreview, uint featureLevel, out IntPtr outDescription, byte* message, ulong messageCapacity);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]

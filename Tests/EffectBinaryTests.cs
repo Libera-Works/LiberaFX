@@ -24,7 +24,7 @@ internal static class EffectBinaryTests
             "Unified export must preserve child templates, the entry signal and destroy routing.");
         Require(fireworks.Templates.Zip(expected.Templates).All(pair =>
                 pair.First.Lifecycle == pair.Second.Lifecycle &&
-                pair.First.RenderConfiguration.SequenceEqual(pair.Second.RenderConfiguration)),
+                SpawnablePackageBinaryTests.SameRender(pair.First.RenderConfiguration, pair.Second.RenderConfiguration)),
             "Unified export lost child lifetimes or render bindings.");
 
         var timed = new GraphWorkspaceViewModel(new UndoRedoManager()) { AutoDestroyWhenIdle = false };

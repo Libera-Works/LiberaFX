@@ -1,7 +1,7 @@
 // #147 (docs/design/time-determinism.md, "Fixed step"): per-step values for engines that dispatch the GPU programs of a
 // fixed-step effect once per step. #250: render interpolation between the last two steps.
 #include "LbSpawnableHostInternal.h"
-#include "liberafx/engine/Package/LbJson.h"
+#include "liberafx/engine/Package/LbPackageBlocks.generated.h"
 
 namespace liberafx {
 
@@ -112,22 +112,11 @@ auto SpawnableHost::renderInterpolation() const noexcept -> bool { return impl_-
 auto SpawnableHost::renderBlend() const noexcept -> double { return impl_->renderBlend(); }
 
 // #283: every scope's "ownerDrawRows" (render configuration): groups of four Draw Matrix row node ids.
-auto SpawnableHost::Impl::readScopeFacts(const json::Value &root, RenderFacts &facts, ScopeFacts &scope) -> Result {
-  if (!root.isObject()) return Result::Ok; // the render configuration's own readers report a bad document
-  scope.draws = root.has("cpuParticles") && root["cpuParticles"].isArray() && root["cpuParticles"].size() != 0;
-  if (const auto loaded = loadGpuBirths(root, scope.births); loaded != Result::Ok) return loaded;
-  if (!root.has("ownerDrawRows")) return Result::Ok;
-  const auto &groups = root["ownerDrawRows"];
-  if (!groups.isArray()) return Result::InvalidBinary;
-  for (auto index = std::size_t{}; index < groups.size(); ++index) {
-    const auto &rows = groups.at(index);
-    if (!rows.isArray() || rows.size() != 4) return Result::InvalidBinary;
-    auto group = std::array<std::array<std::uint8_t, 16>, 4>{};
-    for (auto row = 0u; row < 4; ++row) {
-      if (!spawnable_host_detail::readNodeId(rows.at(row), group[row])) return Result::InvalidBinary;
-    }
-    facts.ownerDrawRows.push_back(group);
-  }
+auto SpawnableHost::Impl::readScopeFacts(const blocks::Block &draws, RenderFacts &facts, ScopeFacts &scope) -> Result {
+  const auto &root = draws.table<blocks::DrawScopeRecord>()[0];
+  scope.draws = root.renderers.count != 0;
+  loadGpuBirths(draws, scope.births);
+  for (const auto &group : draws.rows(root.ownerDrawRows)) facts.ownerDrawRows.push_back(group.rows);
   return Result::Ok;
 }
 

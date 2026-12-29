@@ -3,11 +3,11 @@
 // Internal to the GPU payload reader (liberafx/engine/Gpu/LbGpuPayload.h): LbGpuPayload.cpp (scope, render configuration
 // bindings, generated draw bindings, Local Field), LbGpuPayloadProgram.cpp (programs, resources, renderers),
 // LbGpuPayloadPacket.cpp (LGPK validation), LbGpuPayloadOperators.cpp (operator names, #294), LbGpuPayloadTopology.cpp (topology draws, Field sources, Particle
-// Fields), LbGpuPayloadFluid.cpp (Fluid 2D / 3D) and LbGpuPayloadCodec.cpp (SHA-256, Base64, ids, and the records that every draw has).
+// Fields), LbGpuPayloadFluid.cpp (Fluid 2D / 3D) and LbGpuPayloadCodec.cpp (SHA-256, Base64, ids).
 
 #include "liberafx/engine/Gpu/LbGpuPayload.h"
 #include "liberafx/engine/Package/LbPackageBlocks.generated.h"
-#include "../Renderer/LbDrawDescriptionDetail.h"
+#include "../Renderer/LbDrawBlockReader.h"
 
 #include <cstdint>
 #include <memory>
@@ -35,51 +35,19 @@ auto token(std::string_view text) noexcept -> bool;
 auto identity(std::string_view text) noexcept -> bool;
 // A tag: 1..kLbMaxTagBytes bytes without NUL.
 auto tag(std::string_view text) noexcept -> bool;
-// A block (LFGE) that was checked, and where the first failure goes.
-struct BlockReader final {
-    Reader& reader;
-    const blocks::Block& block;
-
-    auto fail(std::string where, std::string what, Result result = Result::InvalidBinary) const -> bool
-    {
-        return reader.fail(std::move(where), std::move(what), result);
-    }
-    auto text(blocks::Name name) const noexcept -> std::string_view { return block.text(name); }
-    auto string(blocks::Name name) const -> std::string { return std::string(block.text(name)); }
-    template <typename Record>
-    auto rows(blocks::Rows<Record> rows) const noexcept -> blocks::Span<Record> { return block.rows(rows); }
-    template <typename Record>
-    auto row(blocks::Rows<Record> rows) const noexcept -> const Record* { return block.row(rows); }
-};
-
-template <typename Number>
-auto within(Number value, Number low, Number high) noexcept -> bool { return value >= low && value <= high; }
-// The number of a record as today's structures have it; false when it is outside the range.
-inline auto whole(std::uint32_t value, std::uint32_t low, std::uint32_t high, std::uint32_t& out) noexcept -> bool
-{
-    out = value;
-    return within(value, low, high);
-}
-auto isId(const Id& id) noexcept -> bool;
-// A canonical node id as text: 36 characters (8-4-4-4-12 hex digits), not all zero.
-auto nodeId(std::string_view text, Id& out) noexcept -> bool;
-inline auto optionalId(const Id& id) -> std::optional<Id> { return isId(id) ? std::optional<Id>(id) : std::nullopt; }
-
-auto path(const std::string& base, const char* member) -> std::string;
-auto path(const std::string& base, std::size_t index) -> std::string;
+// What both blocks of a scope have (LbDrawBlockReader.h).
+using draw::detail::BlockReader;
+using draw::detail::within;
+using draw::detail::whole;
+using draw::detail::isId;
+using draw::detail::optionalId;
+using draw::detail::path;
+using draw::detail::target;
+using draw::detail::bounds;
+using draw::detail::resources;
 
 inline auto generatedOutput(blocks::GpuFluidOutput output) noexcept -> GeneratedOutput { return static_cast<GeneratedOutput>(static_cast<std::uint32_t>(output) + 1u); }
 
-// The Target of a draw (none: the framebuffer), by the rules of the draw description.
-auto target(const BlockReader& in, blocks::Rows<blocks::GpuTargetRecord> row, const std::string& where, draw::Target& out) -> bool;
-auto bounds(const BlockReader& in, blocks::Rows<blocks::GpuBoundsRecord> row, const std::string& where, std::optional<draw::Bounds>& out) -> bool;
-// The materials, textures and inputs of a draw or a model.
-auto resources(const BlockReader& in, blocks::Rows<blocks::GpuMaterialRecord> materialRows, blocks::Rows<blocks::GpuTextureRecord> textureRows,
-    blocks::Rows<blocks::GpuInputRecord> inputRows, const std::string& where, std::vector<draw::MaterialSlot>& materials,
-    std::vector<draw::Texture>& textures, std::vector<draw::Input>& inputs) -> bool;
-
-// #294: the operator names of a packet, as its record has them.
-auto packetNames(const BlockReader& in, blocks::Rows<blocks::GpuOperatorRecord> operators, blocks::Rows<blocks::GpuOperatorPackRecord> packs) -> PacketNames;
 // The packet's operator names to table's numbers (LbGpuPayloadOperators.cpp).
 auto resolveOperators(Reader& reader, const PacketNames& names, const std::string& where,
     std::vector<std::uint8_t>& packet, const OperatorTable& table, std::vector<NodePackUse>* packs = nullptr) -> bool;
@@ -110,7 +78,28 @@ struct GraphSource final {
     std::vector<GraphOutput> outputs;
     PacketNames names;
 };
-auto graphSource(const BlockReader& in, const blocks::GpuRenderGraphRecord& record) -> GraphSource;
+// #294: the operator names of a packet, as its record has them.
+template <typename Operators, typename Packs>
+auto packetNames(const BlockReader& in, blocks::Rows<Operators> operators, blocks::Rows<Packs> packs) -> PacketNames
+{
+    auto names = PacketNames{};
+    names.operators.reserve(operators.count);
+    for (const auto& record : in.rows(operators)) names.operators.push_back({record.op, in.text(record.name)});
+    names.packs.reserve(packs.count);
+    for (const auto& record : in.rows(packs))
+        names.packs.push_back({in.text(record.id), in.text(record.table), in.text(record.version), in.text(record.source)});
+    return names;
+}
+
+// The Render Graph of a record of either block.
+template <typename Record>
+auto graphSource(const BlockReader& in, const Record& record) -> GraphSource
+{
+    auto graph = GraphSource{in.bytes(record.packet), record.stride, {}, packetNames(in, record.operators, record.operatorPacks)};
+    for (const auto& output : in.rows(record.outputs)) graph.outputs.push_back({in.text(output.id), output.offset, output.width});
+    return graph;
+}
+
 auto renderProgram(Reader& reader, GraphSource graph, const std::string& where, RendererKind kind, bool ribbon,
     RenderProgram& out, std::uint32_t customWords = 0) -> bool;
 // A Custom Topology rule graph ("custom" of a topology draw).

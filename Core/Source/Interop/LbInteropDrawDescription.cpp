@@ -101,16 +101,16 @@ auto describe(LiberaRenderDescriptionHandle* outDescription, char* message, uint
 } // namespace interop_draw_description_detail
 using namespace interop_draw_description_detail;
 
-LiberaResult LIBERA_INTEROP_CALL libera_render_describe(const uint8_t* json, uint64_t byteCount, uint32_t includePreview,
+LiberaResult LIBERA_INTEROP_CALL libera_render_describe(const uint8_t* bytes, uint64_t byteCount, uint32_t includePreview,
     uint32_t featureLevel, LiberaRenderDescriptionHandle* outDescription, char* message, uint64_t messageCapacity)
 {
     if (!outDescription) return LIBERA_INVALID_ARGUMENT;
     *outDescription = nullptr;
     if (message && messageCapacity) message[0] = '\0';
-    if (!json || byteCount > SIZE_MAX || featureLevel > liberafx::levels::kLbMaxFeatureLevel) return LIBERA_INVALID_ARGUMENT;
+    if (!bytes || byteCount > SIZE_MAX || featureLevel > liberafx::levels::kLbMaxFeatureLevel) return LIBERA_INVALID_ARGUMENT;
     return describe(outDescription, message, messageCapacity, [&](auto& shared, auto& error) {
         auto description = std::make_shared<RenderDescription>();
-        const auto result = describeRender(json, static_cast<std::size_t>(byteCount), *description, includePreview != 0, &error, featureLevel);
+        const auto result = describeRender(bytes, static_cast<std::size_t>(byteCount), *description, includePreview != 0, &error, featureLevel);
         shared = std::move(description);
         return result;
     });

@@ -56,9 +56,6 @@ inline auto nextHostGeneration(std::uint64_t& out) noexcept -> Result {
 }
 inline constexpr auto kLbBytecodeHeaderBytes = std::size_t{32};
 
-// A node's id as the render configuration writes it (LbSpawnableHostBirthSpread.cpp).
-auto readNodeId(const json::Value &value, std::array<std::uint8_t, 16> &out) -> bool;
-
 inline auto isNonzero(const std::uint8_t id[16]) noexcept -> bool {
   for (auto index = 0u; index < 16; ++index) {
     if (id[index]) {
@@ -326,7 +323,7 @@ struct SpawnableHost::Impl final {
   std::vector<birth_spread::Track> rootGpuBirthTracks;
   std::vector<GpuBirthRows> gpuBirthRows;
   bool spreadsGpuBirths = false; // some scope has such a system
-  static auto loadGpuBirths(const json::Value &render, std::vector<GpuBirthSystem> &systems) -> Result;
+  static auto loadGpuBirths(const blocks::Block &draws, std::vector<GpuBirthSystem> &systems) -> void;
   void recordGpuBirths(std::uint32_t step) noexcept;
   // The effect stood still in this frame: where its owner went meanwhile is no way for births.
   void noteStillOwner() noexcept { ownerJumped = ownerJumped || (started && readsOwner() && ownerMatrix != passedOwner); }
@@ -439,13 +436,13 @@ struct SpawnableHost::Impl final {
   std::vector<RendererLevel> rendererLevels;
   std::string renderer;
   std::uint8_t featureLevel = 0;
-  static auto readRendererLevels(const json::Value &root, std::vector<RendererLevel> &out) -> Result;
+  static auto readRendererLevels(const blocks::Block &draws, std::vector<RendererLevel> &out) -> Result;
   // The tiers a row is stopped at with the renderer in use: all of them when it is off at the Feature Level.
   auto stoppedTiersOf(const QualityStop &stop) const noexcept -> std::uint8_t;
   // Gives the stops to the templates and to every CPU world there is.
   auto configureStops() noexcept -> Result;
   // Reads "simulationStops" (InvalidBinary when malformed or naming a group that the package has not).
-  static auto readQualityStops(const json::Value &root, const SpawnablePackage &package, std::vector<QualityStop> &out) -> Result;
+  static auto readQualityStops(const blocks::Block &draws, const SpawnablePackage &package, std::vector<QualityStop> &out) -> Result;
   // The CPU Particle Stops of one scope's world (container null: the root's).
   auto configureCpuStops(CpuParticleWorld &world, const std::uint8_t *container) noexcept -> Result;
   // The tier Stop rows follow: the host's (the game's, else the package default), else High.
@@ -462,7 +459,7 @@ struct SpawnableHost::Impl final {
   std::uint64_t budgetEpochSeen = 0; // its value then
   // The report in force: Run (reason None) once the world removed its budget since it was applied.
   auto currentBudget() const noexcept -> BudgetReport;
-  static auto readBudget(const json::Value &root, BudgetSettings &out) -> Result;
+  static auto readBudget(const blocks::Block &draws, BudgetSettings &out) -> Result;
   // #289 (instance-tags-and-time.md): the package's game tags, the instance's set (package first, then the creation
   // tags), hidden / frozen by the game, the Stop Signal already sent, and the effect world that advanced the host.
   std::vector<std::string> packageGameTags, gameTags;
@@ -484,7 +481,7 @@ struct SpawnableHost::Impl final {
   void tellGone(const InstanceInfo &instance, GoneReason reason) noexcept;
   NameId stopSignalSent;
   EffectWorld *effectWorld = nullptr;
-  static auto readGameTags(const json::Value &root, std::vector<std::string> &out) -> Result;
+  static auto readGameTags(const blocks::Block &draws, std::vector<std::string> &out) -> Result;
   // #394: what the host reads from the package's render configurations, once for each EffectPlan (LbEffectPlan.cpp).
   struct ScopeFacts final {
     bool draws = false; // the scope has a renderer
@@ -500,8 +497,8 @@ struct SpawnableHost::Impl final {
     BudgetSettings budget;
     std::vector<std::string> gameTags;
   };
-  // tree(scope): the render configuration of a scope, null when it has none that can be read.
-  static auto readFacts(const SpawnablePackage &package, const std::function<std::shared_ptr<const json::Value>(std::size_t)> &tree)
+  // opened(scope): the render configuration of a scope, null when it has none that can be read.
+  static auto readFacts(const SpawnablePackage &package, const std::function<const blocks::Block *(std::size_t)> &opened)
       -> std::shared_ptr<const RenderFacts>;
   auto useFacts(const RenderFacts &facts) -> Result;
   void resetGameState() noexcept;
@@ -644,7 +641,7 @@ struct SpawnableHost::Impl final {
   std::vector<std::array<std::array<std::uint8_t, 16>, 4>> ownerDrawRows;
   std::array<double, 16> stepOwnerMatrix{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
   std::array<double, 16> ownerCorrection{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
-  static auto readScopeFacts(const json::Value &root, RenderFacts &facts, ScopeFacts &scope) -> Result;
+  static auto readScopeFacts(const blocks::Block &draws, RenderFacts &facts, ScopeFacts &scope) -> Result;
   void updateOwnerCorrection() noexcept;
   // Applies the correction to a value read of nodeId (width 4) when it is an owner-following Draw Matrix row; read
   // gives the uncorrected rows of the same scope.

@@ -112,8 +112,7 @@ internal static partial class VertexAnimationTests
             Require(first > 0 && text.IndexOf(frames, first + 1, StringComparison.Ordinal) < 0 && !text.Contains(Convert.ToBase64String(VertexAnimationPins.Frames(card)), StringComparison.Ordinal), "the package has the frames of a card once, as bytes");
         }
         var again = SpawnableGroupPackageBinary.Deserialize(bytes);
-        // The frames come back as text that may spell a + in another way, so the values are compared; written again, the bytes are the same.
-        Require(JsonNode.DeepEquals(JsonNode.Parse(again.RootRenderConfiguration), JsonNode.Parse(package.RootRenderConfiguration)) && SpawnableGroupPackageBinary.Serialize(again).AsSpan().SequenceEqual(bytes), "a package is read as it was written");
+        Require(SpawnablePackageBinaryTests.SameRender(again.RootRenderConfiguration, package.RootRenderConfiguration) && SpawnableGroupPackageBinary.Serialize(again).AsSpan().SequenceEqual(bytes), "a package is read as it was written");
 
         foreach (var engine in new[] { "Unreal", "Unity", "Godot" }) EffectBinary.Compile(root, engine);
         Opened(bytes, cards);

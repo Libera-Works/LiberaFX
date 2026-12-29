@@ -417,12 +417,12 @@ struct ScopePayload final {
 struct ScopeSource final {
     const std::uint8_t* gpu = nullptr; // the LFGE block
     std::size_t gpuBytes = 0;
-    const std::uint8_t* renderConfiguration = nullptr; // UTF-8 JSON
+    const std::uint8_t* renderConfiguration = nullptr; // the LFDR block
     std::size_t renderConfigurationBytes = 0;
     // #391 the Feature Level of the renderer in use (SpawnableHost::featureLevel): the renderers that are off at it are left out.
     std::uint32_t featureLevel = levels::kLbNoFeatureLevel;
-    // #394 the render configuration as a tree, when the caller has it already; then its text is not read.
-    const json::Value* render = nullptr;
+    // #394 the render configuration's block, when the caller has checked it already; then its bytes are not read.
+    const blocks::Block* render = nullptr;
 };
 
 // Reads one scope. On failure out is unchanged and error (when given) says why: InvalidBinary for malformed or

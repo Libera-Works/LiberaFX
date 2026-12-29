@@ -1,5 +1,6 @@
 // #139: draw descriptions through the C ABI (liberafx/Renderer.h). Crafted cases, then (with a
 // fixture directory) every call on every draw of every compiled package there.
+#include "../Package/PackageBlockEncoder.h"
 #include "liberafx/LiberaFX.h"
 
 #include <algorithm>
@@ -147,7 +148,7 @@ void crafted()
 {
     const auto json = std::string(R"({"type":"render_config","renderView":"Minimap",
         "sortGroups":[{"name":"Default","globalOrder":0},{"name":"Front","globalOrder":5}],
-        "cpuParticleVersion":1,"cpuParticles":[{"kind":"ribbon","nodeId":"11111111-1111-1111-1111-111111111111","assetPath":"/Game/Ribbon",
+        "cpuParticles":[{"kind":"ribbon","nodeId":"11111111-1111-1111-1111-111111111111","assetPath":"/Game/Ribbon",
         "materials":[{"slot":0,"path":"/Game/M"}],"textures":[],
         "viewDependent":9,"target":{"kind":"framebuffer","group":1,"order":3},"bounds":{"mode":"fixed","padding":0,"extent":[1,2,3]},
         "inputs":[{"id":"width","width":1,"sourceNodeId":null,"sourceComponent":0,"defaults":[1],"materialParameter":null},
@@ -162,13 +163,15 @@ void crafted()
     auto handle = LiberaRenderDescriptionHandle{};
     char message[256];
     // The ribbon's tint input carries a material parameter, so the ribbon misses its own tint input: rejected.
-    require(libera_render_describe(reinterpret_cast<const uint8_t*>(json.data()), json.size(), 0, 0, &handle, message,
+    const auto broken = liberafx::blocks::test::drawBlock(json);
+    require(libera_render_describe(broken.data(), broken.size(), 0, 0, &handle, message,
         sizeof(message)) == LIBERA_INVALID_BINARY && !handle && std::strlen(message) > 0);
     auto fixed = json;
     const auto at = fixed.find("\"materialParameter\":{\"name\":\"Tint\"");
     fixed.replace(at, std::string(R"("materialParameter":{"name":"Tint","kind":"vector","slot":0,"association":0,"index":-1})").size(),
         "\"materialParameter\":null");
-    require(libera_render_describe(reinterpret_cast<const uint8_t*>(fixed.data()), fixed.size(), 0, 0, &handle, message,
+    const auto block = liberafx::blocks::test::drawBlock(fixed);
+    require(libera_render_describe(block.data(), block.size(), 0, 0, &handle, message,
         sizeof(message)) == LIBERA_OK && handle);
 
     auto info = LiberaRenderDescriptionInfo{};
@@ -236,7 +239,7 @@ void corpus(const std::filesystem::path& directory)
             if (index < templates) require(libera_spawnable_host_template_id(host, index, container) == LIBERA_OK);
             // index == templates: the root's render configuration.
             auto size = std::uint64_t{};
-            auto json = std::vector<std::uint8_t>{};
+            auto block = std::vector<std::uint8_t>{};
             const auto copy = [&](uint8_t* destination, uint64_t capacity) {
                 return index == templates
                     ? libera_spawnable_host_copy_root_payload(host, LIBERA_SPAWNABLE_RENDER_CONFIGURATION, destination, capacity, &size)
@@ -244,12 +247,11 @@ void corpus(const std::filesystem::path& directory)
                         destination, capacity, &size);
             };
             if (copy(nullptr, 0) == LIBERA_INVALID_ARGUMENT || size == 0) continue;
-            json.resize(static_cast<std::size_t>(size));
-            require(copy(json.data(), size) == LIBERA_OK);
-            if (json.front() != '{') continue; // binary-format placeholders
+            block.resize(static_cast<std::size_t>(size));
+            require(copy(block.data(), size) == LIBERA_OK);
             auto handle = LiberaRenderDescriptionHandle{};
             char message[512];
-            if (libera_render_describe(json.data(), json.size(), 1, 0, &handle, message, sizeof(message)) != LIBERA_OK)
+            if (libera_render_describe(block.data(), block.size(), 1, 0, &handle, message, sizeof(message)) != LIBERA_OK)
             {
                 std::fprintf(stderr, "%s: %s\n", entry.path().string().c_str(), message);
                 std::abort();

@@ -77,7 +77,7 @@ internal static class ParticleMaterialTests
         Require(reads.Length == 2 && reads[0][..3].SequenceEqual([0f, 0f, 1f]) && reads[1][..3].SequenceEqual([0f, 1f, 3f]),
             "Named scalar and Vector3 must occupy x and yzw in the same block.");
         var restored = SpawnableGroupPackage.Compile(JsonSerializer.Deserialize<GraphSnapshot>(JsonSerializer.Serialize(graph))!);
-        Require(restored.CpuPrograms.SequenceEqual(package.CpuPrograms) && restored.RootRenderConfiguration.SequenceEqual(package.RootRenderConfiguration),
+        Require(restored.CpuPrograms.SequenceEqual(package.CpuPrograms) && SpawnablePackageBinaryTests.SameRender(restored.RootRenderConfiguration, package.RootRenderConfiguration),
             "Packing and generated node IDs must remain stable across saves.");
         try
         {

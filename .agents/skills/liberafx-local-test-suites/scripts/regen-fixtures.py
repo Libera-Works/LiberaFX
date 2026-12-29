@@ -109,8 +109,6 @@ FOLDER_VARIABLES = {
     '--game-io': ('LIBERAFX_INSTANCE_GAMEIO_FIXTURES', 'gameio'),
     '--int32': ('LIBERAFX_INT32_FIXTURE_DIR', 'int32'),
 }
-# The two ribbon packages are made from a file this writer leaves.
-RIBBON_WRITER, RIBBON_BASE = '--spawnable-package-binary', 'spawnable/spawnable.adapter.lfxp'
 _STACK_LINE = re.compile(r'^\s*at (System\.|Avalonia)')
 
 
@@ -213,10 +211,8 @@ UNCHECKED = {'LIBERAFX_SHADER_CHECK': 'off'}
 def add_fixtures(steps: Steps, program: Path) -> None:
     """The writers of the test program, and the fixtures made by other tools (Godot smokes, Unity GPU checks)."""
     out, repo = steps.output, paths.REPOSITORY
-    for folder in ('ribbon', 'clock'):
-        (out / folder).mkdir()
+    (out / 'clock').mkdir()
     tests = repo / 'Plugins/Godot/Tests'
-    ribbon = [sys.executable, str(tests / 'CreateRibbonSmokeFixture.py'), '--base-package', str(out / RIBBON_BASE)]
     # One chain: "dotnet run" builds, and these projects share folders, so only the first run of each builds. Release: what the test
     # binary's build made already.
     converter, gpu_tests = ([['dotnet', 'run', *no_build, '-c', 'Release', '--project', str(repo / project), '--'] for no_build in ([], ['--no-build'])]
@@ -236,10 +232,7 @@ def add_fixtures(steps: Steps, program: Path) -> None:
               Step('converter: sample node pack, interpreter', [*converter[1], 'shaders', '--root', str(repo), '--engine', 'godot', *pack, '--outdir', str(out / 'node-pack-sample/godot')])]
     built += [Step('gpu-core export', [*gpu_tests[0], '--export', str(out / 'gpu-core')]),
               Step('gpu-fluid export', [*gpu_tests[1], '--export-fluid', str(out / 'gpu-fluid')])]
-    follows = {'--project-shader-fixtures': built,
-               RIBBON_WRITER: [Step('ribbon fixture', [*ribbon, '--output-package', str(out / 'ribbon/ribbon.lfxp')], writes=out / 'ribbon/ribbon.lfxp'),
-                               Step('camera-failure-plane fixture', [*ribbon, '--output-package', str(out / 'ribbon/camera-failure-plane.lfxp'), '--camera-facing', '--include-model'],
-                                    writes=out / 'ribbon/camera-failure-plane.lfxp')]}
+    follows = {'--project-shader-fixtures': built}
     for entry in WRITERS:
         steps.add(writer(out, program, *entry), *follows.pop(entry[0], []))
     assert not follows, f'no writer {list(follows)}'

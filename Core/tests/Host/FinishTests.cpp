@@ -1,4 +1,5 @@
 // #290 (docs/design/game-api.md §6): Finish, its time, and what it does that Stop does not.
+#include "../Package/PackageBlockEncoder.h"
 #include "../Package/ScopedPackageFixture.h"
 #include "liberafx/engine/Host/LbSpawnableHostPool.h"
 #include "../TestCheck.h"
@@ -266,8 +267,8 @@ void onlySignalsAndValues() {
   data.rootGpuBlock = {1};
   LIBERAFX_CHECK(!ends());
   data.rootGpuBlock.clear();
-  const auto draws = std::string_view{R"({"cpuParticles":[{}]})"}; // a Direct Ribbon of a Point Set has no particle program
-  data.rootRenderConfiguration.assign(draws.begin(), draws.end());
+  // A Direct Ribbon of a Point Set has no particle program.
+  data.rootRenderConfiguration = blocks::test::drawBlock(R"({"cpuParticles":[{"nodeId":"11111111-1111-1111-1111-111111111111"}]})");
   LIBERAFX_CHECK(!ends());
   data.rootRenderConfiguration.clear();
   LIBERAFX_CHECK(ends());

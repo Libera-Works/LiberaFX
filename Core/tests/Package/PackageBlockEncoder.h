@@ -8,6 +8,7 @@
 
 #include <cstdint>
 #include <cstring>
+#include <deque>
 #include <fstream>
 #include <iterator>
 #include <map>
@@ -190,6 +191,7 @@ private:
                 if (!value.isObject()) fail(path, "is no object");
                 for (const auto& [key, item] : value.members()) rows.push_back({&item, key, path});
             }
+            else if (std::string_view(info_.records[field.limit].name) == "DrawLevelEntry" && value.isArray() && value.at(0).isArray()) levels(rows, value, owner["offAt"], path);
             else
             {
                 if (!value.isArray()) fail(path, "is no list: expected one");
@@ -227,6 +229,36 @@ private:
         const auto lanes = rule.has("length") ? static_cast<std::size_t>(owner[rule["length"].string()].number()) : field.lanes;
         if (!value.isArray() || value.size() != lanes || lanes > field.lanes) fail(path, "needs " + std::to_string(lanes) + " values");
         for (auto lane = std::size_t{}; lane < lanes; ++lane) scalar(table, place + lane * size, field, rule, value.at(lane), path);
+    }
+
+    // An entry as the compiler has it: true, false or a list of bands for each tier, and offAt beside the entries.
+    void levels(std::vector<Item>& rows, const json::Value& entries, const json::Value& offAt, const std::string& path)
+    {
+        if (!offAt.isNull() && (!offAt.isArray() || offAt.size() != entries.size())) fail(path, "has another number than offAt");
+        for (auto index = std::size_t{}; index < entries.size(); ++index)
+        {
+            const auto& tiers = entries.at(index);
+            if (!tiers.isArray() || tiers.size() != 5) fail(path, "has an entry without 5 tiers");
+            auto all = 0u;
+            std::uint32_t words[10]{};
+            for (auto tier = std::size_t{}; tier < 5; ++tier)
+            {
+                const auto& value = tiers.at(tier);
+                if (!value.isBool() && !value.isArray()) fail(path, "has a tier that is no list of bands");
+                if (value.boolean()) all |= 1u << tier;
+                for (const auto& band : value.items())
+                {
+                    if (!band.isNumber() || band.number() < 0 || band.number() > 63) fail(path, "names a band past the 64th");
+                    const auto bit = static_cast<std::uint32_t>(band.number());
+                    words[tier * 2 + bit / 32] |= 1u << bit % 32;
+                }
+            }
+            if (!offAt.isNull() && (!offAt.at(index).isNumber() || offAt.at(index).number() < 0)) fail(path, "has an offAt that is no mask");
+            auto text = "{\"all\":" + std::to_string(all) + ",\"offAt\":" + std::to_string(offAt.isNull() ? 0 : offAt.at(index).integer()) + ",\"bands\":[";
+            for (const auto& word : words) text += (&word == words ? "" : ",") + std::to_string(word);
+            if (!json::parse(text + "]}", made_.emplace_back())) fail(path, "has an entry that is no JSON");
+            rows.push_back({&made_.back(), {}, path});
+        }
     }
 
     void data(std::uint32_t table, std::size_t place, Bytes bytes)
@@ -301,6 +333,7 @@ private:
     std::vector<Bytes> records_;
     std::vector<std::vector<Item>> items_;
     std::vector<Data> data_;
+    std::deque<json::Value> made_;
     std::string names_;
     std::map<std::string, std::uint32_t> known_;
 };
@@ -312,6 +345,9 @@ inline auto encode(const BlockInfo& info, const std::string& text) -> Bytes
     if (!json::parse(text, root)) throw std::runtime_error("the writer refuses it: not JSON");
     return Encoder(info).encode(root);
 }
+
+// The LFDR block of a render configuration.
+inline auto drawBlock(const std::string& text) -> Bytes { return encode(kLbDrawBlock, text); }
 
 // The LFGE block of a scope: a list of containers ([{"id":...}]) and the programs, as the compiler has them. No containers: no block.
 inline auto gpuBlock(const std::string& containers, const std::string& programs) -> Bytes

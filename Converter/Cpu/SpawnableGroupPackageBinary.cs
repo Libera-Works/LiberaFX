@@ -483,7 +483,7 @@ public static partial class SpawnableGroupPackageBinary
             WarmupFps = warmupFps,
             FixedStepMaxSteps = fixedStepMaxSteps
         };
-        // #215/#227: references to the library block are expanded, so every reader sees the full JSON.
+        // #589: the blocks are JSON again, with the numbers of the library in place, for the tools.
         return ExpandLibraries(package, libraries ?? []);
     }
 

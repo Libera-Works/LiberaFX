@@ -26,10 +26,10 @@ int main(int argc, char** argv)
 
     auto size = std::uint64_t{};
     libera_spawnable_host_copy_root_payload(host, LIBERA_SPAWNABLE_RENDER_CONFIGURATION, nullptr, 0, &size);
-    auto json = std::vector<std::uint8_t>(static_cast<std::size_t>(size));
-    LIBERAFX_CHECK(libera_spawnable_host_copy_root_payload(host, LIBERA_SPAWNABLE_RENDER_CONFIGURATION, json.data(), size, &size) == LIBERA_OK);
+    auto block = std::vector<std::uint8_t>(static_cast<std::size_t>(size));
+    LIBERAFX_CHECK(libera_spawnable_host_copy_root_payload(host, LIBERA_SPAWNABLE_RENDER_CONFIGURATION, block.data(), size, &size) == LIBERA_OK);
     auto description = LiberaRenderDescriptionHandle{};
-    LIBERAFX_CHECK(libera_render_describe(json.data(), json.size(), 0, 0, &description, nullptr, 0) == LIBERA_OK);
+    LIBERAFX_CHECK(libera_render_describe(block.data(), block.size(), 0, 0, &description, nullptr, 0) == LIBERA_OK);
     auto card = LiberaLightCardHandle{};
     LIBERAFX_CHECK(libera_light_card_create(description, 9, &card) == LIBERA_INVALID_ARGUMENT && !card);
     LIBERAFX_CHECK(libera_light_card_create(description, 0, &card) == LIBERA_OK && card);

@@ -2,7 +2,7 @@
 #include "liberafx/engine/Host/LbEffectPlan.h"
 #include "../Gpu/LbGpuPayloadDetail.h"
 #include "LbSpawnableHostInternal.h"
-#include "liberafx/engine/Package/LbJson.h"
+#include "liberafx/engine/Package/LbPackageBlocks.generated.h"
 #include <algorithm>
 #include <cstring>
 #include <functional>
@@ -12,12 +12,7 @@ namespace liberafx
 {
 namespace effect_plan_detail
 {
-auto parsed(const std::vector<std::uint8_t> &text, json::Value &out) -> bool
-{
-    return !text.empty() && json::parse(std::string_view(reinterpret_cast<const char *>(text.data()), text.size()), out);
-}
-
-// One text as it was read at one Feature Level. The operators of the project's interpreter are part of the reading (#326).
+// One block as it was read at one Feature Level. The operators of the project's interpreter are part of the reading (#326).
 template <class T> struct Reading final
 {
     std::size_t scope = 0;
@@ -50,39 +45,31 @@ auto readOnce(std::mutex &mutex, std::vector<Reading<T>> &readings, std::size_t 
 } // namespace effect_plan_detail
 
 auto SpawnableHost::Impl::readFacts(const SpawnablePackage &package,
-    const std::function<std::shared_ptr<const json::Value>(std::size_t)> &tree) -> std::shared_ptr<const RenderFacts>
+    const std::function<const blocks::Block *(std::size_t)> &opened) -> std::shared_ptr<const RenderFacts>
 {
     auto facts = std::make_shared<RenderFacts>();
     facts->scopes.resize(1 + package.templates.size());
-    const auto rootTree = tree(0);
-    const auto none = json::Value{};
-    const auto &root = rootTree ? *rootTree : none;
-    const auto rootRead = rootTree != nullptr;
     const auto read = [&]() -> Result {
-        if (rootRead)
-            if (const auto result = readScopeFacts(root, *facts, facts->scopes[0]); result != Result::Ok) return result;
-        for (auto index = std::size_t{}; index < package.templates.size(); ++index)
-        {
-            const auto scope = tree(1 + index);
-            if (!scope) continue;
-            if (const auto result = readScopeFacts(*scope, *facts, facts->scopes[1 + index]); result != Result::Ok) return result;
-        }
-        if (!rootRead || !root.isObject()) return Result::Ok;
+        for (auto index = std::size_t{}; index < facts->scopes.size(); ++index)
+            if (const auto *block = opened(index))
+                if (const auto result = readScopeFacts(*block, *facts, facts->scopes[index]); result != Result::Ok) return result;
+        const auto *block = opened(0);
+        if (!block) return Result::Ok; // the render configuration's own readers report it
+        const auto &root = block->table<blocks::DrawScopeRecord>()[0];
         // #146: the project's default tier, applied until the game provides one.
-        if (root.has("defaultQualityTier"))
+        if (root.defaultQualityTier != -1)
         {
-            const auto tier = root["defaultQualityTier"].integer(-1);
-            if (tier < 0 || tier > static_cast<std::int64_t>(HostQualityTier::Cinematic)) return Result::InvalidBinary;
-            facts->defaultTier = static_cast<HostQualityTier>(tier);
+            if (root.defaultQualityTier < 0 || root.defaultQualityTier > static_cast<std::int32_t>(HostQualityTier::Cinematic)) return Result::InvalidBinary;
+            facts->defaultTier = static_cast<HostQualityTier>(root.defaultQualityTier);
         }
         // #391: the Feature Level of each renderer of the package's engine.
-        if (const auto result = readRendererLevels(root, facts->rendererLevels); result != Result::Ok) return result;
+        if (const auto result = readRendererLevels(*block, facts->rendererLevels); result != Result::Ok) return result;
         // #231: the rows set to Stop.
-        if (const auto result = readQualityStops(root, package, facts->qualityStops); result != Result::Ok) return result;
+        if (const auto result = readQualityStops(*block, package, facts->qualityStops); result != Result::Ok) return result;
         // #233: the effect's budget group, priority and When over budget.
-        if (const auto result = readBudget(root, facts->budget); result != Result::Ok) return result;
+        if (const auto result = readBudget(*block, facts->budget); result != Result::Ok) return result;
         // #289: the effect's game tags (the team's rules; never the effect tags of World Fields).
-        return readGameTags(root, facts->gameTags);
+        return readGameTags(*block, facts->gameTags);
     };
     facts->result = read();
     return facts;
@@ -133,32 +120,26 @@ struct EffectPlan::Impl final
     std::vector<effect_plan_detail::Reading<draw::RenderDescription>> renders;
     std::vector<effect_plan_detail::Reading<gpu_payload::ScopePayload>> gpus;
 
-    // The render configuration of a scope is a text that three readings need, and parsing it is most of their time. It is parsed
-    // once and goes when all three have had it. Under the mutex.
-    enum Use : unsigned { Facts = 1, Render = 2, Gpu = 4, All = 7 };
-    struct Tree final
-    {
-        std::shared_ptr<const json::Value> value;
-        unsigned used = 0;
-    };
-    std::vector<Tree> trees;
+    // The render configuration of each scope, which three readings need: checked once. Under the mutex.
+    std::vector<std::unique_ptr<blocks::Block>> draws;
 
-    auto tree(std::size_t scope, Use use) -> std::shared_ptr<const json::Value>
+    auto renderConfiguration(std::size_t scope) const -> const std::vector<std::uint8_t> &
     {
-        if (trees.empty()) trees.resize(1 + package->templates.size());
-        auto &kept = trees[scope];
-        auto value = kept.value;
-        if (!value)
+        return scope ? package->templates[scope - 1].renderConfiguration : package->rootRenderConfiguration;
+    }
+    // Null: there is none, or it is damaged; the reading itself says why.
+    auto opened(std::size_t scope) -> const blocks::Block *
+    {
+        if (draws.empty()) draws.resize(1 + package->templates.size());
+        const auto &bytes = renderConfiguration(scope);
+        if (!draws[scope] && !bytes.empty())
         {
-            auto read = std::make_shared<json::Value>();
-            if (!effect_plan_detail::parsed(scope ? package->templates[scope - 1].renderConfiguration : package->rootRenderConfiguration, *read))
-                return nullptr; // the reading itself says why
-            value = std::move(read);
+            auto block = std::make_unique<blocks::Block>();
+            auto message = std::string{};
+            if (block->open(blocks::kLbDrawBlock, bytes.data(), bytes.size(), message) != blocks::BlockFault::None) return nullptr;
+            draws[scope] = std::move(block);
         }
-        const auto before = kept.used;
-        kept.used |= use;
-        kept.value = before != All && kept.used != All ? value : nullptr;
-        return value;
+        return draws[scope].get();
     }
 };
 
@@ -176,7 +157,7 @@ std::shared_ptr<const void> EffectPlan::hostFacts() const
 {
     const auto lock = std::lock_guard<std::mutex>(impl_->mutex);
     if (!impl_->hostFacts) impl_->hostFacts = SpawnableHost::Impl::readFacts(*impl_->package,
-        [this](std::size_t scope) { return impl_->tree(scope, Impl::Facts); });
+        [this](std::size_t scope) { return impl_->opened(scope); });
     return impl_->hostFacts;
 }
 
@@ -199,14 +180,13 @@ Result EffectPlan::render(std::size_t scope, std::uint32_t featureLevel, std::sh
     out.reset();
     if (error) *error = {};
     if (scope >= scopes()) return Result::InvalidArgument;
-    const auto &text = scope ? impl_->package->templates[scope - 1].renderConfiguration : impl_->package->rootRenderConfiguration;
+    const auto &bytes = impl_->renderConfiguration(scope);
     try
     {
         return effect_plan_detail::readOnce(impl_->mutex, impl_->renders, scope, featureLevel, includePreview, out,
             [&](draw::RenderDescription &value) {
-                if (text.empty()) return Result::Ok;
-                const auto tree = impl_->tree(scope, Impl::Render);
-                return draw::describeRender(text.data(), text.size(), value, includePreview, error, featureLevel, tree.get());
+                if (bytes.empty()) return Result::Ok;
+                return draw::describeRender(bytes.data(), bytes.size(), value, includePreview, error, featureLevel, impl_->opened(scope));
             });
     }
     catch (...) { return Result::InsufficientWork; }
@@ -220,13 +200,12 @@ Result EffectPlan::gpu(std::size_t scope, std::uint32_t featureLevel, std::share
     if (scope >= scopes()) return Result::InvalidArgument;
     const auto &package = *impl_->package;
     const auto &block = scope ? package.templates[scope - 1].gpuBlock : package.rootGpuBlock;
-    const auto &render = scope ? package.templates[scope - 1].renderConfiguration : package.rootRenderConfiguration;
+    const auto &render = impl_->renderConfiguration(scope);
     try
     {
         return effect_plan_detail::readOnce(impl_->mutex, impl_->gpus, scope, featureLevel, false, out,
             [&](::liberafx::gpu_payload::ScopePayload &value) {
-                const auto tree = impl_->tree(scope, Impl::Gpu);
-                const auto source = ::liberafx::gpu_payload::ScopeSource{block.data(), block.size(), render.data(), render.size(), featureLevel, tree.get()};
+                const auto source = ::liberafx::gpu_payload::ScopeSource{block.data(), block.size(), render.data(), render.size(), featureLevel, impl_->opened(scope)};
                 return ::liberafx::gpu_payload::readGpuPayload(source, value, error);
             });
     }

@@ -107,29 +107,19 @@ internal static class SharedLibraryTests
     {
         var timeline = ParticleSpriteAnimation.Compile(Sequence(4, 12), null)!;
         var animation = JsonSerializer.Serialize(timeline);
-        var cpu = Encoding.UTF8.GetBytes($"{{\"type\":\"render_config\",\"cpuParticles\":[{{\"name\":\"spriteAnimation\",\"spriteAnimation\":{animation}}},{{\"spriteAnimation\" : {animation}}}]}}");
-        var gpu = Encoding.UTF8.GetBytes($"{{\"version\":1,\"programs\":[{{\"rendererBindings\":[{{\"spriteAnimation\":{animation},\"note\":\"{{\\\"$library\\\":\\\"x\\\"}}\"}}]}}]}}");
-        var collector = new SpawnableGroupPackageBinary.LibraryCollector();
-        var cpuOut = collector.Extract(cpu);
-        var gpuOut = collector.Extract(gpu);
-        var entries = collector.Entries;
-        Require(entries.Count == 1, "The same timeline in two renderers and two blobs is stored once.");
-        Require(Encoding.UTF8.GetString(cpuOut).Split("{\"$library\":\"").Length == 3 && !Encoding.UTF8.GetString(cpuOut).Contains("\"values\""),
-            "Every timeline becomes a reference.");
-        Require(entries[0].Key.AsSpan().SequenceEqual(SpawnableGroupPackageBinary.LibraryKey(1, Encoding.UTF8.GetBytes(animation))),
-            "The key is derived from the content.");
-        var table = entries.ToDictionary(entry => Convert.ToHexString(entry.Key).ToLowerInvariant(), StringComparer.Ordinal);
-        var used = new HashSet<string>(StringComparer.Ordinal);
-        var cpuBack = SpawnableGroupPackageBinary.ExpandReferences(cpuOut, table, used);
-        var gpuBack = SpawnableGroupPackageBinary.ExpandReferences(gpuOut, table, used);
-        using (var expanded = JsonDocument.Parse(cpuBack))
-            Require(expanded.RootElement.GetProperty("cpuParticles")[1].GetProperty("spriteAnimation").GetProperty("partCount").GetInt32() == 1,
-                "Expansion gives the timeline back.");
-        Require(gpuBack.AsSpan().SequenceEqual(gpu), "A string that looks like a reference is not one.");
-        Require(Encoding.UTF8.GetString(cpuBack) == Encoding.UTF8.GetString(cpu).Replace("\"spriteAnimation\" : ", "\"spriteAnimation\" : "),
-            "Expansion restores the original bytes.");
-        Throws<InvalidDataException>(() => SpawnableGroupPackageBinary.ExpandReferences(
-                Encoding.UTF8.GetBytes("{\"a\":{\"$library\":\"00000000000000000000000000000000\"}}"), table, used),
-            "A reference to no entry is refused.");
+        var render = Encoding.UTF8.GetBytes($$"""{"type":"render_config","nodes":[],"cpuParticles":[{"nodeId":"{{Guid.NewGuid()}}","material":"{\"$library\":\"x\"}","spriteAnimation":{{animation}}},{"nodeId":"{{Guid.NewGuid()}}","spriteAnimation":{{animation}}}]}""");
+        var numbers = System.Runtime.InteropServices.MemoryMarshal.AsBytes(timeline.Values.ToArray().AsSpan()).ToArray();
+        var package = SpawnableGroupPackage.Compile(new GraphSnapshot([], [])) with { RootRenderConfiguration = render };
+        var bytes = SpawnableGroupPackageBinary.Serialize(package);
+        Require(bytes.AsSpan().Count(numbers) == 1 && bytes.AsSpan().IndexOf(SpawnableGroupPackageBinary.LibraryKey(4, numbers)) is > 0,
+            "The same timeline in two renderers is stored once, under the key of its content.");
+        var back = SpawnableGroupPackageBinary.Deserialize(bytes).RootRenderConfiguration;
+        using (var expanded = JsonDocument.Parse(back))
+            Require(expanded.RootElement.GetProperty("cpuParticles").EnumerateArray().All(item => item.GetProperty("spriteAnimation").GetProperty("values").EnumerateArray()
+                .Select(value => value.GetDouble()).SequenceEqual(timeline.Values)), "Loading gives the timeline back.");
+        Require(SpawnablePackageBinaryTests.SameRender(back, render), "A text that looks like an old reference is not one, and the rest is as it was.");
+        var damaged = bytes.ToArray();
+        damaged[damaged.AsSpan().IndexOf(numbers)] ^= 1;
+        Throws<InvalidDataException>(() => SpawnableGroupPackageBinary.Deserialize(damaged), "An entry whose content is not that of its key is refused.");
     }
 }

@@ -30,7 +30,7 @@ NOT_READ = ('Plugins/', 'Tools/', '.agents/', '.github/', 'docs/design/', 'Core/
 # What is read there without being named in a project file. * stays inside one folder.
 READ_ANYWAY = (
     'Plugins/Godot/liberafx.gdextension',                      # how the tests find the repository
-    'Plugins/Godot/Tests/CreateRibbonSmokeFixture.py', 'Plugins/Godot/Tests/clock.lfxproj',
+    'Plugins/Godot/Tests/clock.lfxproj',
     'Plugins/Godot/shaders/params/*', 'Plugins/Unity/Runtime/LiberaParams/*',   # --material-parameter-fixtures compares them
     'Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Public/LiberaParams/*',
     'Tools/Packaging/Native/*', 'Tools/liberatools/*.py', '.agents/skills/liberafx-local-test-suites/scripts/regen-fixtures.py')

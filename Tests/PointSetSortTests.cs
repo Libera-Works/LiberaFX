@@ -114,9 +114,9 @@ internal static class PointSetSortTests
         T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
         Check(Export<Create>("libera_spawnable_host_create")(bytes, (ulong)bytes.Length, 8, 64 * 1024 * 1024, 1024, 10000, out var host), "create");
         var describe = Export<Describe>("libera_render_describe");
-        var json = package.RootRenderConfiguration;
+        var render = SpawnableGroupPackageBinary.DrawBlock(package.RootRenderConfiguration);
         var message = new byte[256];
-        Check(describe(json, (ulong)json.Length, 0, 0, out var description, message, (uint)message.Length),
+        Check(describe(render, (ulong)render.Length, 0, 0, out var description, message, (uint)message.Length),
             "describe: " + System.Text.Encoding.UTF8.GetString(message).TrimEnd('\0'));
         var create = Export<AdapterCreate>("libera_ribbon_adapter_create");
         var adapters = new List<IntPtr>();

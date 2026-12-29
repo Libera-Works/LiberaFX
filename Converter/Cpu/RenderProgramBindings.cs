@@ -231,7 +231,6 @@ public static class RenderProgramBindings
             if (ribbonDraws.Count != 0)
             {
                 var document = JsonNode.Parse(bytes)!;
-                document["cpuParticleVersion"] = LiberaFx.Models.FormatVersions.CpuParticleRenderConfiguration;
                 document["cpuParticles"] = JsonSerializer.SerializeToNode(ribbonDraws, JsonOptions);
                 bytes = JsonSerializer.SerializeToUtf8Bytes(document, JsonOptions);
             }
@@ -268,7 +267,6 @@ public static class RenderProgramBindings
             if (proceduralResources.Length != 0)
             {
                 var document = JsonNode.Parse(bytes)!;
-                document["proceduralVersion"] = 1;
                 document["proceduralResources"] = JsonSerializer.SerializeToNode(proceduralResources, JsonOptions);
                 bytes = JsonSerializer.SerializeToUtf8Bytes(document, JsonOptions);
             }

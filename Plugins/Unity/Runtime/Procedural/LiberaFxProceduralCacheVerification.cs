@@ -1,7 +1,7 @@
 #if UNITY_EDITOR
 using System;
 using System.Collections.Generic;
-using System.Text;
+using System.IO;
 using UnityEngine;
 
 namespace LiberaFx.Unity
@@ -10,44 +10,9 @@ namespace LiberaFx.Unity
     // releases the GPU output; a material retains the textures it samples.
     public static class LiberaFxProceduralCacheVerification
     {
-        // The smallest pixel programs, as the compiler writes them (LbPixelProgram.h): one colour, the time, or a texture.
-        private const uint Colour = 0, Time = 1025, TextureSample = 1038;
-
-        // Kind 1 is a texture, 2 a material.
-        private static string Definition(uint kind, uint operation, double[] colour)
-        {
-            const float none = 8388607;
-            var steps = operation == Colour ? 0 : 1;
-            var bytes = new byte[48 + steps * 32 + 16];
-            void Word(int offset, uint value) => BitConverter.GetBytes(value).CopyTo(bytes, offset);
-            void Row(int row, float x, float y, float z, float w)
-            {
-                var values = new[] { x, y, z, w };
-                for (var lane = 0; lane < 4; ++lane) BitConverter.GetBytes(values[lane]).CopyTo(bytes, 48 + row * 16 + lane * 4);
-            }
-            Word(0, 0x31584650u); Word(4, 1); Word(8, kind); Word(12, 16); Word(20, 1); // PFX1, version, kind, 16 x 16, two-sided
-            BitConverter.GetBytes(1f).CopyTo(bytes, 24); // emission
-            Word(32, (uint)steps); Word(36, 1); // steps, constant rows
-            Word(40, steps == 0 ? uint.MaxValue : 1); Word(44, (uint)steps + 1); // the result: constant row 0 or register 1; registers
-            if (steps != 0)
-            {
-                // A sample reads the UV (register 0), and its slot from the constant row.
-                var sample = operation == TextureSample;
-                Row(0, operation, 1, sample ? 0 : none, sample ? -1 : none);
-                Row(1, none, none, 0, 0);
-            }
-            Row(steps * 2, (float)colour[0], (float)colour[1], (float)colour[2], (float)colour[3]);
-            return Convert.ToBase64String(bytes);
-        }
-
-        // A program lists connected inputs only, and these have none.
-        private static string Resource(string nodeId, uint kind, uint operation, double[] colour, string textures = "") =>
-            "{\"nodeId\":\"" + nodeId + "\",\"kind\":\"" + (kind == 1 ? "ProceduralTexture" : "ProceduralMaterial") +
-            "\",\"definition\":\"" + Definition(kind, operation, colour) + "\",\"inputs\":[],\"textures\":[" + textures + "]}";
-
-        private static LiberaFxProceduralDescription Describe(params string[] resources) =>
-            LiberaFxProceduralDescription.Read(Encoding.UTF8.GetBytes("{\"type\":\"render_config\",\"proceduralVersion\":1," +
-                "\"proceduralResources\":[" + string.Join(",", resources) + "]}"));
+        // Fixtures of Tests/RenderBlockFixtures.cs: a render configuration with one picture each.
+        private static LiberaFxProceduralDescription Describe(string fixtures, string name) =>
+            LiberaFxProceduralDescription.Read(File.ReadAllBytes(Path.Combine(fixtures, name + ".lfdr")));
 
         private static Color Pixel(Texture source)
         {
@@ -66,12 +31,12 @@ namespace LiberaFx.Unity
         // #272: every procedural texture dispatches the one shipped ComputeShader (no clone, so nothing more to compile),
         // and each dispatch binds its own output: two textures made one after the other keep their own colours.
         // Run after any picture captures: the extra textures it makes change what a later capture draws.
-        public static void RunSharedShader()
+        public static void RunSharedShader(string fixtures)
         {
             var descriptions = new List<LiberaFxProceduralDescription>();
-            try { SharedShaderAndPixels(red =>
+            try { SharedShaderAndPixels(name =>
             {
-                var description = Describe(Resource(Guid.NewGuid().ToString(), 1, Colour, new double[] { red, .5, .25, 1 }));
+                var description = Describe(fixtures, name);
                 descriptions.Add(description);
                 return LiberaFxProceduralResource.Acquire(description, description.resources[0],
                     new Dictionary<string, LiberaFxProceduralResource>(), null);
@@ -79,15 +44,15 @@ namespace LiberaFx.Unity
             finally { foreach (var description in descriptions) description.Dispose(); }
         }
 
-        private static void SharedShaderAndPixels(Func<float, LiberaFxProceduralResource> make)
+        private static void SharedShaderAndPixels(Func<string, LiberaFxProceduralResource> make)
         {
-            var warm = make(.125f);
+            var warm = make("cache-dark");
             try
             {
                 warm.Update(null, true, null, 0, 0);
                 var shaders = Resources.FindObjectsOfTypeAll<ComputeShader>().Length;
                 var loads = LiberaFxProceduralResource.ComputeShaderLoads;
-                var red = make(1); var orange = make(.75f);
+                var red = make("cache-red"); var orange = make("cache-orange");
                 try
                 {
                     red.Update(null, true, null, 0, 0); orange.Update(null, true, null, 0, 0);
@@ -105,20 +70,20 @@ namespace LiberaFx.Unity
             finally { warm.Dispose(); }
         }
 
-        public static void Run()
+        public static void Run(string fixtures)
         {
             var descriptions = new List<LiberaFxProceduralDescription>();
-            LiberaFxProceduralResource Make(float red, bool animated)
+            LiberaFxProceduralResource Make(string name)
             {
-                var description = Describe(Resource(Guid.NewGuid().ToString(), 1, animated ? Time : Colour, new double[] { red, .5, .25, 1 }));
+                var description = Describe(fixtures, name);
                 descriptions.Add(description);
                 return LiberaFxProceduralResource.Acquire(description, description.resources[0],
                     new Dictionary<string, LiberaFxProceduralResource>(), null);
             }
             try
             {
-                var first = Make(1, false); var second = Make(1, false); var different = Make(.75f, false);
-                var dynamicA = Make(1, true); var dynamicB = Make(1, true);
+                var first = Make("cache-red"); var second = Make("cache-red-again"); var different = Make("cache-orange");
+                var dynamicA = Make("cache-time"); var dynamicB = Make("cache-time-again");
                 try
                 {
                     if (!ReferenceEquals(first, second) || first.texture != second.texture || ReferenceEquals(first, different) ||
@@ -138,13 +103,11 @@ namespace LiberaFx.Unity
                 }
                 if (second.texture) throw new InvalidOperationException("The final lease did not release the GPU output.");
 
-                var textureId = Guid.NewGuid().ToString();
-                var scoped = Describe(Resource(textureId, 1, Colour, new double[] { 1, .5, .25, 1 }),
-                    Resource(Guid.NewGuid().ToString(), 2, TextureSample, new double[4], "{\"slot\":0,\"producerNodeId\":\"" + textureId + "\"}"));
+                var scoped = Describe(fixtures, "cache-sampled");
                 descriptions.Add(scoped);
                 var scope = new Dictionary<string, LiberaFxProceduralResource>();
                 var retainedTexture = LiberaFxProceduralResource.Acquire(scoped, scoped.resources[0], scope, null);
-                scope.Add(textureId, retainedTexture);
+                scope.Add(scoped.resources[0].nodeId, retainedTexture);
                 var material = LiberaFxProceduralResource.Acquire(scoped, scoped.resources[1], scope, null);
                 retainedTexture.Dispose();
                 try

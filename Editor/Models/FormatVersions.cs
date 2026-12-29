@@ -27,8 +27,6 @@ public static class FormatVersions
     public const ushort VfxProgram = 1;
     /// <summary>CPU particle package payload.</summary>
     public const int CpuParticlePackage = 1;
-    /// <summary>CPU particle render configuration JSON ("cpuParticleVersion").</summary>
-    public const int CpuParticleRenderConfiguration = 1;
     /// <summary>GPU particle program metadata JSON (mirrors LiberaFx.Converter.Gpu GpuExportMetadata.CurrentVersion).</summary>
     public const int GpuMetadata = 1;
     /// <summary>LGPK GPU register packet header (mirrors LiberaFx.Converter.Gpu CompiledRegisterKernel.PacketVersion).</summary>
@@ -39,6 +37,8 @@ public static class FormatVersions
     public const int GpuExecutablePayload = 1;
     /// <summary>LFGE block: the GPU work of a scope in LFXP, or a .lfxgpu bundle (Editor/Assets/Package/Blocks.json).</summary>
     public const int GpuBlock = 1;
+    /// <summary>LFDR block: what a scope of an LFXP draws (Editor/Assets/Package/Blocks.json). The compiler's form is JSON without a version; no package has it.</summary>
+    public const int DrawBlock = 1;
     /// <summary>LFBK baked data file (.lfxbake; docs/design/bake.md).</summary>
     public const int BakedData = 1;
     /// <summary>LFRS render target slot block; only Core writes and reads it (docs/design/slot-list-binary.md).</summary>

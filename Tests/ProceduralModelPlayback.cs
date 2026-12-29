@@ -18,7 +18,8 @@ internal static class ProceduralModelPlayback
             T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
             Check(Export<CreateHost>("libera_spawnable_host_create")(package, (ulong)package.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
             var message = new byte[512];
-            var described = Export<Describe>("libera_render_describe")(render, (ulong)render.Length, 0, 0, out var description, message, (ulong)message.Length);
+            var block = LiberaFx.Converter.Cpu.SpawnableGroupPackageBinary.DrawBlock(render);
+            var described = Export<Describe>("libera_render_describe")(block, (ulong)block.Length, 0, 0, out var description, message, (ulong)message.Length);
             if (described != 0) throw new InvalidOperationException(Encoding.UTF8.GetString(message).TrimEnd('\0'));
             Check(Export<CreateAdapter>("libera_procedural_adapter_create")(description, (uint)index, out var adapter));
             for (var step = 0; step < Math.Max(splines.Length, 1); step++)

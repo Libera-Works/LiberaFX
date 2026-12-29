@@ -1,8 +1,8 @@
-// #139 procedural resources of a render configuration (proceduralResources, proceduralVersion 1), read once by Core
+// #139 procedural resources of a render configuration (proceduralResources), read once by Core
 // for every adapter: the decoded programs, their inputs, material texture slots, constant identities and the memory
 // budget. Draws reference them by node id (LbDrawDescription.cpp checks the references).
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
-#include "LbDrawDescriptionDetail.h"
+#include "LbDrawBlockReader.h"
 
 #include <cmath>
 #include <cstring>
@@ -14,172 +14,108 @@
 namespace liberafx::draw {
 
 namespace draw_description_procedural_detail {
-using detail::Reader;
+using detail::BlockReader;
 
-// Procedural ids are written by the compiler in one form: 36 characters, hyphens at 8, 13, 18 and 23, not all zero.
-auto canonicalId(const json::Value& value, Id& out) -> bool
-{
-    if (!value.isString()) return false;
-    const auto text = value.string();
-    if (text.size() != 36) return false;
-    out = {};
-    auto digit = 0u;
-    for (auto index = std::size_t{}; index < text.size(); ++index)
-    {
-        const auto c = text[index];
-        if (index == 8 || index == 13 || index == 18 || index == 23)
-        {
-            if (c != '-') return false;
-            continue;
-        }
-        const auto nibble = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10
-            : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
-        if (nibble < 0) return false;
-        out[digit / 2] |= static_cast<std::uint8_t>(nibble << (digit % 2 == 0 ? 4 : 0));
-        ++digit;
-    }
-    for (const auto byte : out)
-        if (byte != 0) return true;
-    return false;
-}
-
-// Values the adapters write into program registers: finite and within ±1e6.
-auto bounded(const json::Value& value, double& out) -> bool
-{
-    if (!value.isNumber()) return false;
-    out = value.number();
-    return std::isfinite(out) && std::abs(out) <= 1000000;
-}
-
-auto wholeIn(const json::Value& value, double low, double high, std::uint32_t& out) -> bool
-{
-    auto number = 0.0;
-    if (!bounded(value, number) || number < low || number > high || number != std::trunc(number)) return false;
-    out = static_cast<std::uint32_t>(number);
-    return true;
-}
+// Values the adapters write into program registers: within ±1e6 (a block has only finite numbers).
+auto bounded(double value) noexcept -> bool { return std::abs(value) <= 1000000; }
 
 // A model lists its connected inputs only: the Modifier or Sweep step (marked as animated) and the block of four numbers each writes.
-auto modelTarget(Reader& reader, const json::Value& item, const std::string& path, procedural_adapter::Definition& definition) -> bool
+auto modelTarget(const BlockReader& in, const blocks::DrawProceduralInputRecord& item, const std::string& path, procedural_adapter::Definition& definition) -> bool
 {
+    if (item.step < 0 || static_cast<std::size_t>(item.step) >= definition.steps.size() || !detail::within(item.block, 0, 3))
+        return in.fail(path, "needs a step of the model and a block 0..3");
     auto target = procedural_adapter::ModelTarget{};
-    if (!wholeIn(item["step"], 0, static_cast<double>(definition.steps.size()) - 1, target.step) ||
-        !wholeIn(item["block"], 0, 3, target.block))
-        return reader.fail(path, "needs a step of the model and a block 0..3");
+    target.step = static_cast<std::uint32_t>(item.step);
+    target.block = static_cast<std::uint32_t>(item.block);
     const auto& step = definition.steps[target.step];
     const auto sweep = step.operation == geometry_plan::Operation::Sweep;
     if (sweep ? step.sweep.animated == 0 :
             step.operation != geometry_plan::Operation::Modifier || (step.modifier.flags & LIBERA_MOD_ANIMATED) == 0)
-        return reader.fail(path + ".step", "not a modifier or a sweep marked as animated");
-    if (sweep && target.block != 0) return reader.fail(path + ".block", "a sweep has one block");
+        return in.fail(path + ".step", "not a modifier or a sweep marked as animated");
+    if (sweep && target.block != 0) return in.fail(path + ".block", "a sweep has one block");
     for (const auto& previous : definition.targets)
         if (previous.step == target.step && previous.block == target.block)
-            return reader.fail(path, "two inputs write the same block");
-    if (!definition.inputs.back().connected) return reader.fail(path + ".sourceNodeId", "a model lists connected inputs only");
+            return in.fail(path, "two inputs write the same block");
+    if (!definition.inputs.back().connected) return in.fail(path + ".sourceNodeId", "a model lists connected inputs only");
     definition.targets.push_back(target);
     return true;
 }
 
 // A texture or material lists its connected inputs only: the constant row each writes, and which component goes to each lane.
 // One input may be listed for several rows.
-auto pixelTarget(Reader& reader, const json::Value& item, const std::string& path, procedural_adapter::Definition& definition) -> bool
+auto pixelTarget(const BlockReader& in, const blocks::DrawProceduralInputRecord& item, const std::string& path, procedural_adapter::Definition& definition) -> bool
 {
+    if (!definition.inputs.back().connected) return in.fail(path + ".sourceNodeId", "a pixel program lists connected inputs only");
+    if (!detail::within(item.row, 0, static_cast<std::int32_t>(procedural::kPixelMaximumRows)) ||
+        libera_procedural_pixel_row_can_change(&definition.pixel, definition.rows.data(), procedural_adapter::rowCount(definition),
+            static_cast<std::uint32_t>(item.row)) == 0)
+        return in.fail(path + ".row", "needs a constant row of the program that is no table's form");
     auto target = procedural_adapter::PixelTarget{};
-    if (!definition.inputs.back().connected) return reader.fail(path + ".sourceNodeId", "a pixel program lists connected inputs only");
-    if (!wholeIn(item["row"], 0, procedural::kPixelMaximumRows, target.row) ||
-        libera_procedural_pixel_row_can_change(&definition.pixel, definition.rows.data(), procedural_adapter::rowCount(definition), target.row) == 0)
-        return reader.fail(path + ".row", "needs a constant row of the program that is no table's form");
-    const auto& lanes = item["lanes"];
-    if (!lanes.isArray() || lanes.size() != 4) return reader.fail(path + ".lanes", "expected four numbers");
+    target.row = static_cast<std::uint32_t>(item.row);
     for (auto lane = std::size_t{}; lane < 4; ++lane)
     {
-        auto component = 0.0;
-        if (!bounded(lanes.at(lane), component) || component != std::trunc(component) || component < -1 ||
-            component >= definition.inputs.back().width)
-            return reader.fail(path + ".lanes", "each is -1 or a component of the input");
-        target.lanes[lane] = static_cast<std::int32_t>(component);
+        if (!detail::within(item.lanes[lane], -1, static_cast<std::int32_t>(definition.inputs.back().width) - 1))
+            return in.fail(path + ".lanes", "each is -1 or a component of the input");
+        target.lanes[lane] = item.lanes[lane];
     }
     definition.pixelTargets.push_back(target);
     return true;
 }
 
-auto inputs(Reader& reader, const json::Value& list, const std::string& where, procedural_adapter::Definition& definition) -> bool
+auto inputs(const BlockReader& in, blocks::Rows<blocks::DrawProceduralInputRecord> rows, const std::string& where, procedural_adapter::Definition& definition)
+    -> bool
 {
     auto& out = definition.inputs;
     const auto model = definition.kind == 0;
-    if (!list.isArray() || list.size() > (model ? kLbMaxProceduralInputs : kLbMaxPixelInputs))
-        return reader.fail(where, model ? "expected at most 128 inputs" : "expected at most 4096 inputs");
+    const auto list = in.rows(rows);
+    if (list.size() > (model ? kLbMaxProceduralInputs : kLbMaxPixelInputs))
+        return in.fail(where, model ? "expected at most 128 inputs" : "expected at most 4096 inputs");
     for (auto index = std::size_t{}; index < list.size(); ++index)
     {
-        const auto& item = list.at(index);
+        const auto& item = list[index];
         const auto path = where + "[" + std::to_string(index) + "]";
-        if (!item.isObject() || !item["id"].isString() || item["id"].string().empty() ||
-            item["id"].string().size() > kLbMaxProceduralInputIdBytes)
-            return reader.fail(path, "needs an id of 1..128 bytes");
         auto input = procedural_adapter::Input{};
-        input.id = std::string(item["id"].string());
-        if (!wholeIn(item["width"], 1, 4, input.width) || !wholeIn(item["sourceComponent"], 0, 3, input.component) ||
+        input.id = in.string(item.id);
+        if (input.id.empty() || input.id.size() > kLbMaxProceduralInputIdBytes) return in.fail(path, "needs an id of 1..128 bytes");
+        if (!detail::whole(item.width, 1, 4, input.width) || !detail::whole(item.sourceComponent, 0, 3, input.component) ||
             input.component + input.width > 4)
-            return reader.fail(path, "width 1..4 and sourceComponent within the 4 lanes");
-        const auto& defaults = item["defaults"];
-        if (!defaults.isArray() || defaults.size() != input.width)
-            return reader.fail(path + ".defaults", "one value per lane");
+            return in.fail(path, "width 1..4 and sourceComponent within the 4 lanes");
         for (auto lane = 0u; lane < input.width; ++lane)
-            if (!bounded(defaults.at(lane), input.defaults[lane]))
-                return reader.fail(path + ".defaults", "values must be finite and within 1e6");
-        const auto& source = item["sourceNodeId"];
-        if (!source.isNull())
         {
-            if (!canonicalId(source, input.source)) return reader.fail(path + ".sourceNodeId", "bad node id");
-            input.connected = true;
+            if (!bounded(item.defaults[lane])) return in.fail(path + ".defaults", "values must be within 1e6");
+            input.defaults[lane] = item.defaults[lane];
         }
+        input.source = item.sourceNodeId;
+        input.connected = detail::isId(input.source);
         if (model)
             for (const auto& previous : out)
-                if (previous.id == input.id) return reader.fail(path, "two inputs have the same id");
+                if (previous.id == input.id) return in.fail(path, "two inputs have the same id");
         out.push_back(std::move(input));
-        if (!(model ? modelTarget(reader, item, path, definition) : pixelTarget(reader, item, path, definition))) return false;
+        if (!(model ? modelTarget(in, item, path, definition) : pixelTarget(in, item, path, definition))) return false;
     }
     return true;
 }
 
 // The Point Sets of a model by the slot that its steps name; each leaves open what only the set knows.
-auto pointSets(Reader& reader, const json::Value& item, const std::string& where, procedural_adapter::Definition& definition) -> bool
+auto pointSets(const BlockReader& in, const blocks::DrawProceduralRecord& item, const std::string& where, procedural_adapter::Definition& definition) -> bool
 {
-    const auto& list = item["pointSets"];
-    const auto& name = item["name"];
-    if (!list.isNull())
-    {
-        if (definition.kind != 0 || !list.isArray() || list.size() == 0 || list.size() > geometry_plan::kLbMaxGeometryPointSets)
-            return reader.fail(where + ".pointSets", "expected 1 to 8 Point Sets of a model");
-    }
-    // A model that reads Point Sets needs its name for messages; a texture or material has it for the asset of an import (#357).
-    if (!list.isNull() || !name.isNull())
-    {
-        if (!name.isString() || name.string().size() > kLbMaxProceduralNameBytes)
-            return reader.fail(where + ".name", "needs a name of at most 1024 bytes");
-        definition.name = std::string(name.string());
-    }
-    for (const auto& entry : list.items())
+    const auto list = in.rows(item.pointSets);
+    if (!list.empty() && (definition.kind != 0 || list.size() > geometry_plan::kLbMaxGeometryPointSets))
+        return in.fail(where + ".pointSets", "expected 1 to 8 Point Sets of a model");
+    for (const auto& entry : list)
     {
         auto set = procedural_adapter::PointSetInput{};
-        if (!entry.isObject() || !wholeIn(entry["index"], 0, 1000000, set.index) || !entry["name"].isString() ||
-            entry["name"].string().size() > kLbMaxProceduralNameBytes)
-            return reader.fail(where + ".pointSets", "each needs an index and a name of at most 1024 bytes");
-        set.name = std::string(entry["name"].string());
+        set.name = in.string(entry.name);
+        if (!detail::whole(entry.index, 0, 1000000, set.index) || set.name.size() > kLbMaxProceduralNameBytes)
+            return in.fail(where + ".pointSets", "each needs an index and a name of at most 1024 bytes");
         definition.pointSets.push_back(std::move(set));
     }
     const auto* problem = procedural_adapter::pointSetProblem(definition);
-    return problem == nullptr || reader.fail(where + ".pointSets", problem);
-}
-
-auto kindName(ProceduralKind kind) -> const char*
-{
-    return kind == ProceduralKind::Model ? "ProceduralModel" : kind == ProceduralKind::Texture ? "ProceduralTexture"
-        : kind == ProceduralKind::VertexAnimation ? "VertexAnimation" : "ProceduralMaterial";
+    return problem == nullptr || in.fail(where + ".pointSets", problem);
 }
 
 // The registers a material's program asks for, or 0 if the bytes are no such program.
-auto materialRegisters(const std::vector<std::uint8_t>& bytes) -> std::uint32_t
+auto materialRegisters(blocks::Span<std::uint8_t> bytes) -> std::uint32_t
 {
     auto header = procedural::PixelProgramHeader{};
     if (bytes.size() < sizeof(header)) return 0;
@@ -187,81 +123,61 @@ auto materialRegisters(const std::vector<std::uint8_t>& bytes) -> std::uint32_t
     return header.magic == procedural::kPixelProgramMagic && header.kind == LIBERA_PROCEDURAL_KIND_MATERIAL ? header.registerCount : 0;
 }
 
-// #351: "animationFrames" is the key of the package's library entry, {"$library":"<32 hex>"}.
-auto vertexAnimation(Reader& reader, const json::Value& item, const std::string& where, ProceduralResource& out) -> bool
+// #351: what a Vertex Animation has is in the library of the package, under this key.
+auto vertexAnimation(const BlockReader& in, const blocks::DrawProceduralRecord& item, const std::string& where, ProceduralResource& out) -> bool
 {
-    const auto text = item["animationFrames"]["$library"].string();
-    if (text.size() != out.animation.size() * 2) return reader.fail(where + ".animationFrames", "needs the key of a library entry");
-    for (auto index = std::size_t{}; index < text.size(); ++index)
-    {
-        const auto c = text[index];
-        const auto digit = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;
-        if (digit < 0) return reader.fail(where + ".animationFrames", "needs the key of a library entry");
-        out.animation[index / 2] = static_cast<std::uint8_t>(out.animation[index / 2] << 4 | digit);
-    }
-    const auto& name = item["name"];
-    if (!name.isString() || name.string().size() > kLbMaxProceduralNameBytes)
-        return reader.fail(where + ".name", "needs a name of at most 1024 bytes");
+    if (!detail::isId(item.animation)) return in.fail(where + ".animationFrames", "needs the key of a library entry");
+    out.animation = item.animation;
     out.kind = ProceduralKind::VertexAnimation;
     out.definition.kind = static_cast<std::uint32_t>(out.kind);
-    out.definition.name = std::string(name.string());
+    out.definition.name = in.string(item.name);
     out.identity.assign(out.animation.begin(), out.animation.end());
     return true;
 }
 
-auto resource(Reader& reader, const json::Value& item, const std::string& where, ProceduralResource& out) -> bool
+auto resource(const BlockReader& in, const blocks::DrawProceduralRecord& item, const std::string& where, ProceduralResource& out) -> bool
 {
-    if (!item.isObject()) return reader.fail(where, "expected an object");
-    if (!canonicalId(item["nodeId"], out.nodeId)) return reader.fail(where + ".nodeId", "bad node id");
-    if (item["kind"].string() == kindName(ProceduralKind::VertexAnimation)) return vertexAnimation(reader, item, where, out);
-    const auto& encoded = item["definition"];
-    if (!encoded.isString() || encoded.string().size() > kLbMaxProceduralDefinitionChars)
-        return reader.fail(where + ".definition", "expected base64 of a program of at most 65536 rows");
-    auto bytes = std::vector<std::uint8_t>{};
-    const auto decoded = reader.decodeBase64(encoded.string(), bytes)
-        ? procedural_adapter::decode(bytes.data(), bytes.size(), out.definition) : LIBERA_INVALID_BINARY;
+    static_assert(static_cast<int>(blocks::DrawProceduralKind::VertexAnimation) == static_cast<int>(ProceduralKind::VertexAnimation));
+    const auto name = in.string(item.name);
+    if (name.size() > kLbMaxProceduralNameBytes) return in.fail(where + ".name", "needs a name of at most 1024 bytes");
+    out.nodeId = item.nodeId;
+    if (item.kind == blocks::DrawProceduralKind::VertexAnimation) return vertexAnimation(in, item, where, out);
+    const auto bytes = in.block.data(item.definition);
+    if (bytes.size() > procedural::kPixelMaximumPacketBytes) return in.fail(where + ".definition", "expected a program of at most 65536 rows");
+    const auto decoded = procedural_adapter::decode(bytes.data(), bytes.size(), out.definition);
     if (decoded == LIBERA_UNSUPPORTED_BINARY)
-        return reader.fail(where + ".definition", "this procedural model is from an older converter: export the effect again",
+        return in.fail(where + ".definition", "this procedural model is from an older converter: export the effect again",
             Result::UnsupportedBinary);
     if (decoded != LIBERA_OK)
     {
         const auto registers = materialRegisters(bytes);
-        return reader.fail(where + ".definition", registers <= procedural::kPixelRegisters ? "not a valid procedural definition"
+        return in.fail(where + ".definition", registers <= procedural::kPixelRegisters ? "not a valid procedural definition"
             : "this material needs " + std::to_string(registers) + " values at one time and a material can have " +
                 std::to_string(procedural::kPixelRegisters) + ": export the effect again");
     }
     auto& definition = out.definition;
+    definition.name = name;
     out.kind = static_cast<ProceduralKind>(definition.kind);
-    if (item["kind"].string() != kindName(out.kind)) return reader.fail(where + ".kind", "does not match the definition");
-    if (!inputs(reader, item["inputs"], where + ".inputs", definition)) return false;
-    if (!pointSets(reader, item, where, definition)) return false;
-    const auto& textures = item["textures"];
-    if (!textures.isArray()) return reader.fail(where + ".textures", "expected an array");
+    if (static_cast<std::uint32_t>(item.kind) != definition.kind) return in.fail(where + ".kind", "does not match the definition");
+    if (!inputs(in, item.inputs, where + ".inputs", definition) || !pointSets(in, item, where, definition)) return false;
+    const auto textures = in.rows(item.textures);
     if (textures.size() > LIBERA_PIXEL_MAX_TEXTURES)
-        return reader.fail(where + ".textures", "the material '" + std::string(item["name"].string()) + "' reads " + std::to_string(textures.size()) +
+        return in.fail(where + ".textures", "the material '" + name + "' reads " + std::to_string(textures.size()) +
             " textures, and a material can read " + std::to_string(LIBERA_PIXEL_MAX_TEXTURES));
-    for (const auto& texture : textures.items())
+    for (const auto& texture : textures)
     {
-        auto slot = 0u;
-        auto producer = Id{};
-        if (out.kind != ProceduralKind::Material || !texture.isObject() || !wholeIn(texture["slot"], 0, LIBERA_PIXEL_MAX_TEXTURES - 1, slot) ||
-            !canonicalId(texture["producerNodeId"], producer) || (definition.textureMask & (1u << slot)) != 0)
-            return reader.fail(where + ".textures", "each slot 0.." + std::to_string(LIBERA_PIXEL_MAX_TEXTURES - 1) + " once, on a material, with a producer");
-        // #488: a slot that shows a fluid names the output; an older package has none.
-        auto output = TextureOutput::ProceduralTexture;
-        if (const auto& named = texture["outputId"]; !named.isNull())
-        {
-            if (named.string() != "DyeOutput" && named.string() != "FieldOutput")
-                return reader.fail(where + ".textures", "a material reads the DyeOutput or the FieldOutput of a fluid");
-            output = named.string() == "DyeOutput" ? TextureOutput::FluidDye : TextureOutput::FluidField;
-        }
+        const auto slot = texture.slot;
+        if (out.kind != ProceduralKind::Material || slot >= LIBERA_PIXEL_MAX_TEXTURES || (definition.textureMask & (1u << slot)) != 0)
+            return in.fail(where + ".textures", "each slot 0.." + std::to_string(LIBERA_PIXEL_MAX_TEXTURES - 1) + " once, on a material, with a producer");
         if (out.textures.size() <= slot)
         {
             out.textures.resize(slot + std::size_t{1});
             out.textureOutputs.resize(slot + std::size_t{1});
         }
-        out.textures[slot] = producer;
-        out.textureOutputs[slot] = output;
+        out.textures[slot] = texture.producerNodeId;
+        // #488: a slot that shows a fluid names the output.
+        out.textureOutputs[slot] = texture.output == blocks::DrawTextureOutput::DyeOutput ? TextureOutput::FluidDye
+            : texture.output == blocks::DrawTextureOutput::FieldOutput ? TextureOutput::FluidField : TextureOutput::ProceduralTexture;
         definition.textureMask |= 1u << slot;
     }
     // A texture's RGBA16F pixels; a material has only its program (#341: it runs in the pixels of what it is on).
@@ -275,31 +191,22 @@ auto resource(Reader& reader, const json::Value& item, const std::string& where,
 } // namespace draw_description_procedural_detail
 using namespace draw_description_procedural_detail;
 
-auto detail::procedural(Reader& reader, const json::Value& root, RenderDescription& out) -> bool
+auto detail::procedural(const BlockReader& in, const blocks::DrawScopeRecord& scope, RenderDescription& out) -> bool
 {
+    auto& reader = in.reader;
     out.procedural.clear();
     out.proceduralBytes = 0;
-    const auto& list = root["proceduralResources"];
-    if (list.isNull()) return true;
-    auto version = std::int64_t{};
-    if (!reader.whole(root["proceduralVersion"], 1, 1000, version)) return reader.fail("proceduralVersion", "bad version");
-    if (version > 1) return reader.fail("proceduralVersion", "newer than this runtime", Result::UnsupportedBinary);
-    if (!list.isArray() || list.size() > kLbMaxProceduralResources)
-        return reader.fail("proceduralResources", "at most 64 resources");
+    const auto list = in.rows(scope.procedural);
     auto byNode = std::map<Id, std::size_t>{};
     auto waiting = std::uint64_t{};
     for (auto index = std::size_t{}; index < list.size(); ++index)
     {
         const auto where = "proceduralResources[" + std::to_string(index) + "]";
         // #391: everything that uses it is off at these Feature Levels.
-        if (const auto& off = list.at(index)["offAt"]; !off.isNull())
-        {
-            const auto mask = off.integer(-1);
-            if (mask < 1 || mask >= 1 << levels::kLbMaxFeatureLevel) return reader.fail(where + ".offAt", "must be 1..7");
-            if (levels::offAt(static_cast<std::uint32_t>(mask), reader.featureLevel)) continue;
-        }
+        if (list[index].offAt >= 1u << levels::kLbMaxFeatureLevel) return reader.fail(where + ".offAt", "must be 0..7");
+        if (levels::offAt(list[index].offAt, reader.featureLevel)) continue;
         auto item = ProceduralResource{};
-        if (!resource(reader, list.at(index), where, item)) return false;
+        if (!resource(in, list[index], where, item)) return false;
         if (!byNode.emplace(item.nodeId, out.procedural.size()).second)
             return reader.fail(where + ".nodeId", "two resources have the same node id");
         out.proceduralBytes += countedBytes(item);

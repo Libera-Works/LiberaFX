@@ -304,22 +304,14 @@ namespace LiberaFx.Unity.Editor
                 camera.targetTexture = target;
 
                 var nodeId = Guid.NewGuid().ToString("D");
-                // A list ribbon in a render configuration (cpuParticles[], #155): Core describes it and its adapter builds the strip.
-                var render = "{\"type\":\"render_config\",\"cpuParticleVersion\":1,\"cpuParticles\":[{\"kind\":\"ribbon\",\"nodeId\":\"" + nodeId +
-                    "\",\"assetPath\":\"/verification/vertex-color\",\"materials\":[],\"textures\":[]," +
-                    "\"inputs\":[" + InputJson("width", "[1]") + "," + InputJson("tint", "[1,1,1,1]") + "," +
-                    InputJson("position0", "[-0.7,0,0]") + "," + InputJson("position1", "[0.7,0,0]") + "]," +
-                    "\"ribbon\":{\"version\":1,\"sourceKind\":\"list\",\"sourceNodeId\":\"" + nodeId + "\",\"capacity\":0," +
-                    "\"maxAge\":0,\"facing\":\"fixedUp\",\"uvMode\":\"stretch\",\"up\":[0,0,1],\"repeatLength\":1," +
-                    "\"headLength\":0,\"tailLength\":0,\"headRatio\":0,\"tailRatio\":0,\"headU\":0,\"tailU\":0,\"points\":[" +
-                    "{\"position\":[-0.7,0,0],\"width\":0.25,\"color\":[1,0,0,1]}," +
-                    "{\"position\":[0.7,0,0],\"width\":0.25,\"color\":[1,0,0,1]}]}}]}";
+                // A list ribbon in a render configuration (Tests/RenderBlockFixtures.cs): Core describes it and its adapter builds the strip.
+                var render = System.IO.File.ReadAllBytes(Environment.GetEnvironmentVariable("LIBERAFX_UNITY_RIBBON_RENDER"));
                 var node = new LiberaFxRenderNodePayload
                 {
                     nodeId = nodeId,
                     kind = "ribbon",
                     assetPath = "/verification/vertex-color",
-                    ribbon = new LiberaFxRibbonDescription { facing = 0, scope = NativeRenderDescription.Describe(System.Text.Encoding.UTF8.GetBytes(render), true), draw = 0 },
+                    ribbon = new LiberaFxRibbonDescription { facing = 0, scope = NativeRenderDescription.Describe(render, true), draw = 0 },
                     inputs = new[]
                     {
                         Input("position0", new[] { -0.7, 0.0, 0.0 }),
@@ -655,11 +647,6 @@ namespace LiberaFx.Unity.Editor
             submission.enabled = true;
             return submission;
         }
-
-        // An unconnected draw input of a render configuration, defaults as a JSON array.
-        private static string InputJson(string id, string defaults) =>
-            "{\"id\":\"" + id + "\",\"width\":" + (defaults.Split(',').Length) + ",\"sourceNodeId\":null,\"sourceComponent\":0," +
-            "\"defaults\":" + defaults + ",\"materialParameter\":null}";
 
         private static LiberaFxRenderInputPayload Input(string id, double[] defaults)
         {

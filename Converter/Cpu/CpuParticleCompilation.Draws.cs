@@ -558,7 +558,6 @@ public static partial class CpuParticleCompilation
                 if (procArray is null)
                 {
                     procArray = new System.Text.Json.Nodes.JsonArray();
-                    root["proceduralVersion"] = 1;
                     root["proceduralResources"] = procArray;
                 }
                 var existingIds = procArray
@@ -628,9 +627,7 @@ public static partial class CpuParticleCompilation
             if (bindings.Length != 0)
                 draws![index]!["generatedTextures"] = JsonSerializer.SerializeToNode(bindings, new JsonSerializerOptions(JsonSerializerDefaults.Web));
         }
-        // Only the current version is read (docs/design/format-versions.md). Ribbon renderers are already in
-        // cpuParticles[] (RenderProgramBindings); the particle renderers follow them.
-        root["cpuParticleVersion"] = LiberaFx.Models.FormatVersions.CpuParticleRenderConfiguration;
+        // Ribbon renderers are already in cpuParticles[] (RenderProgramBindings); the particle renderers follow them.
         if (root["cpuParticles"] is System.Text.Json.Nodes.JsonArray ribbons)
         {
             foreach (var draw in draws!.AsArray().ToArray())

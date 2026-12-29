@@ -3,7 +3,7 @@
     "The blocks of a package (docs/design/effect-ir.md 4.3, #589). Tools/Write-PackageBlocks.py makes the C# writer's tables and Core's records from this file.",
     "A record's place in the list is the number of its table; a record stands after every record that names it. name: the member in C++ and the key of the JSON form that the compiler makes; json or cpp when one of them differs.",
     "Types: u32 i32 f32 f64 bool id name data (in the JSON base64), data:f32 data:f64 (a list of numbers), enum:X, T[n], rows:R (a list) and row:R (one object).",
-    "optional: an id, a row or a list that may be missing. absent: the value for a missing key; the JSON form leaves it out again. max: bytes of a name, or rows. length: the field that says how many of the numbers count.",
+    "optional: an id, a row or a list that may be missing. absent: the value for a missing key (a list for T[n], \"\" or [] for data); the JSON form leaves it out again. max: bytes of a name, or rows. length: the field that says how many of the numbers count.",
     "constant: keys that always have this value, so that they are not stored. unread: keys that no game reads, so that they are not stored. Any other key that is not here stops the export.",
     "value: the JSON form is this field alone. key: the JSON form is an object with this field as its keys. inside: the JSON form has the record in this member, beside a copy of nodeId. library: the numbers may stand in the package's library."
   ],
@@ -26,7 +26,22 @@
     "GpuLightSource": ["None", "Scene", "Own"],
     "GpuLightDetail": ["Fine", "Coarse"],
     "GpuForceKind": ["Acceleration", "Noise", "CurlNoise", "CellPosition", "Time", "Density", "Temperature", "Add", "Multiply", "Sine", "Smoothstep"],
-    "GpuProducerKind": ["Fluid2D", "Fluid3D"]
+    "GpuProducerKind": ["Fluid2D", "Fluid3D"],
+    "DrawKind": ["", "model", "metaball", "ribbon", "decal", "light", "project"],
+    "DrawNodeKind": ["debugText", "debugModel"],
+    "DrawValueType": ["float", "int", "bool", "string"],
+    "DrawCpuInput": ["seed", "id", "normalizedAge", "orientation", "custom"],
+    "DrawPositionSource": ["", "particle", "drawnParticle"],
+    "DrawSizeSource": ["", "particle", "constant"],
+    "DrawRibbonSource": ["list", "history", "particles", "field", "pointSet"],
+    "DrawRibbonMode": ["single", "cross"],
+    "DrawRibbonFacing": ["fixedUp", "camera"],
+    "DrawRibbonUv": ["stretch", "tile", "threeSliceLength", "threeSliceRatio", "tileWorld"],
+    "DrawTopologyRule": ["chain", "trail", "radial", "spatial", "shortestPath", "propagation", "sequential", "custom", "pointOrder", "surfaceEdges"],
+    "DrawProceduralKind": ["ProceduralModel", "ProceduralTexture", "ProceduralMaterial", "VertexAnimation"],
+    "DrawTextureOutput": ["", "DyeOutput", "FieldOutput"],
+    "DrawStopKind": ["spawnable", "cpu", "gpu"],
+    "DrawOverBudget": ["hide", "stop", "never"]
   },
   "blocks": [
     {
@@ -573,6 +588,392 @@
         {"name": "GpuParentScope", "about": "A scope above this one; no id: the root.", "value": "id",
           "fields": [
             {"name": "id", "type": "id", "optional": true}
+          ]}
+      ]
+    },
+    {
+      "magic": "LFDR",
+      "name": "DrawBlock",
+      "about": "What one scope draws, with the bindings of its GPU systems; the root also has the levels, stops, budget and tags of the effect.",
+      "version": 1,
+      "records": [
+        {"name": "DrawScope", "about": "What one scope draws; the only record of its table.", "constant": {"type": "render_config"}, "unread": ["programSequence", "renderTargetSlots"],
+          "fields": [
+            {"name": "renderView", "type": "name", "absent": "Game", "max": 128},
+            {"name": "sortGroups", "type": "rows:DrawSortGroup", "optional": true, "max": 16},
+            {"name": "nodes", "type": "rows:DrawNode", "optional": true, "max": 128},
+            {"name": "renderers", "type": "rows:DrawRenderer", "json": "cpuParticles", "optional": true, "max": 128},
+            {"name": "levels", "type": "row:DrawLevels", "json": "drawLevels", "optional": true},
+            {"name": "procedural", "type": "rows:DrawProcedural", "json": "proceduralResources", "optional": true, "max": 64},
+            {"name": "drawTransforms", "type": "rows:DrawMatrixBinding", "json": "gpuDrawTransforms", "optional": true, "max": 16},
+            {"name": "emitterTransforms", "type": "rows:DrawMatrixBinding", "json": "gpuEmitterTransforms", "optional": true, "max": 16},
+            {"name": "discontinuity", "type": "rows:DrawDiscontinuity", "json": "gpuDiscontinuity", "optional": true, "max": 16},
+            {"name": "burstTriggers", "type": "rows:DrawBurstTrigger", "json": "gpuBurstTriggers", "optional": true, "max": 16},
+            {"name": "spawnRates", "type": "rows:DrawSpawnRate", "json": "gpuSpawnRates", "optional": true, "max": 16},
+            {"name": "birthSpread", "type": "rows:DrawBirthSpread", "json": "gpuBirthSpread", "optional": true},
+            {"name": "ownerDrawRows", "type": "rows:DrawMatrix", "optional": true},
+            {"name": "featureLevels", "type": "rows:DrawFeatureLevel", "optional": true, "max": 64},
+            {"name": "checkedRenderers", "type": "rows:DrawCheckedRenderer", "optional": true},
+            {"name": "simulationStops", "type": "rows:DrawStop", "optional": true, "max": 4096},
+            {"name": "budget", "type": "row:DrawBudget", "optional": true},
+            {"name": "gameTags", "type": "rows:DrawGameTag", "optional": true, "max": 64},
+            {"name": "defaultQualityTier", "type": "i32", "absent": -1}
+          ]},
+        {"name": "DrawSortGroup", "about": "A Sort Group.", "unread": ["name"],
+          "fields": [
+            {"name": "globalOrder", "type": "i32"}
+          ]},
+        {"name": "DrawNode", "about": "A Debug Text or Debug Model, which only a live preview draws.", "constant": {"previewOnly": true, "debugVersion": 1},
+          "fields": [
+            {"name": "size", "type": "f64"},
+            {"name": "nodeId", "type": "id"},
+            {"name": "kind", "type": "enum:DrawNodeKind"},
+            {"name": "text", "type": "name"},
+            {"name": "assetPath", "type": "name", "max": 512},
+            {"name": "materials", "type": "rows:DrawMaterial", "optional": true},
+            {"name": "textures", "type": "rows:DrawTexture", "optional": true},
+            {"name": "inputs", "type": "rows:DrawInput", "optional": true, "max": 256}
+          ]},
+        {"name": "DrawRenderer", "about": "A renderer of CPU particles or a Direct Draw: a sprite (no kind), or what kind says. A value that its kind does not have is the one for a missing key.", "unread": ["generatedTextures"],
+          "fields": [
+            {"name": "drawScale", "type": "f64", "absent": 1},
+            {"name": "isoLevel", "type": "f64", "absent": 0.5},
+            {"name": "voxelSize", "type": "f64", "absent": 0.1},
+            {"name": "maxAngle", "type": "f64", "absent": 180},
+            {"name": "nodeId", "type": "id"},
+            {"name": "systemNodeId", "type": "id", "optional": true},
+            {"name": "kind", "type": "enum:DrawKind", "absent": ""},
+            {"name": "material", "type": "name", "absent": ""},
+            {"name": "assetPath", "type": "name", "absent": ""},
+            {"name": "target", "type": "row:DrawTarget", "optional": true},
+            {"name": "bounds", "type": "row:DrawBounds", "optional": true},
+            {"name": "drawMatrix", "type": "id[4]", "json": "drawMatrixRowNodeIds", "optional": true},
+            {"name": "sourceDrawMatrix", "type": "id[4]", "json": "sourceDrawMatrixRowNodeIds", "optional": true},
+            {"name": "proceduralTexture", "type": "id", "optional": true},
+            {"name": "proceduralMaterial", "type": "id", "optional": true},
+            {"name": "proceduralModel", "type": "id", "optional": true},
+            {"name": "sortMode", "type": "enum:GpuSortMode", "absent": "none"},
+            {"name": "sortMethod", "type": "enum:GpuSortMethod", "absent": "exact"},
+            {"name": "sortResolution", "type": "u32", "absent": 0},
+            {"name": "viewDependent", "type": "u32", "absent": 0},
+            {"name": "frameBlend", "type": "bool", "absent": false},
+            {"name": "renderGraph", "type": "data", "absent": ""},
+            {"name": "gpuRenderGraph", "type": "row:DrawGpuRenderGraph", "optional": true},
+            {"name": "gpuRenderFallback", "type": "name", "absent": "", "max": 4096},
+            {"name": "materialParameters", "type": "rows:DrawMaterialParameter", "optional": true, "max": 36},
+            {"name": "animationOffset", "type": "i32", "absent": -1},
+            {"name": "spriteAnimation", "type": "row:DrawSpriteAnimation", "optional": true},
+            {"name": "softParticles", "type": "row:DrawSoftParticles", "optional": true},
+            {"name": "materials", "type": "rows:DrawMaterial", "optional": true},
+            {"name": "textures", "type": "rows:DrawTexture", "optional": true},
+            {"name": "inputs", "type": "rows:DrawInput", "optional": true, "max": 256},
+            {"name": "materialCustomSlots", "type": "rows:DrawCustomSlot", "optional": true},
+            {"name": "model", "type": "row:DrawModel", "optional": true},
+            {"name": "ribbon", "type": "row:DrawRibbon", "optional": true},
+            {"name": "maxGridResolution", "type": "u32", "absent": 48},
+            {"name": "lightType", "type": "enum:GpuLightType", "absent": "fake"},
+            {"name": "maxLights", "type": "u32", "absent": 0},
+            {"name": "renderer", "type": "name", "absent": "", "max": 256},
+            {"name": "typeId", "type": "id", "optional": true},
+            {"name": "values", "type": "rows:DrawValue", "optional": true, "max": 64}
+          ]},
+        {"name": "DrawGpuRenderGraph", "about": "The Render Graph of a CPU sprite or model for the GPU: its packet, the places of its outputs and the CPU's values that it reads.",
+          "fields": [
+            {"name": "sizeConstant", "type": "f64[2]", "absent": [0, 0]},
+            {"name": "packet", "type": "data", "json": "base64"},
+            {"name": "stride", "type": "u32"},
+            {"name": "customStride", "type": "u32"},
+            {"name": "outputs", "type": "rows:DrawRenderOutput", "max": 64},
+            {"name": "operators", "type": "rows:DrawOperator", "max": 65536},
+            {"name": "operatorPacks", "type": "rows:DrawOperatorPack", "max": 256},
+            {"name": "cpuInputs", "type": "rows:DrawCpuValue"},
+            {"name": "positionSource", "type": "enum:DrawPositionSource", "absent": ""},
+            {"name": "boundsFallback", "type": "name", "absent": "", "max": 4096},
+            {"name": "sizeSource", "type": "enum:DrawSizeSource", "absent": ""}
+          ]},
+        {"name": "DrawRenderOutput", "about": "An output in the row of a Render Graph.", "unread": ["space"],
+          "fields": [
+            {"name": "id", "type": "name", "max": 128},
+            {"name": "offset", "type": "u32"},
+            {"name": "width", "type": "u32"}
+          ]},
+        {"name": "DrawOperator", "about": "The full name of a number in a packet.",
+          "fields": [
+            {"name": "op", "type": "u32"},
+            {"name": "name", "type": "name", "max": 512}
+          ]},
+        {"name": "DrawOperatorPack", "about": "A node pack whose operators a packet uses.",
+          "fields": [
+            {"name": "id", "type": "name", "max": 128},
+            {"name": "table", "type": "name", "max": 8},
+            {"name": "version", "type": "name", "absent": "", "max": 64},
+            {"name": "source", "type": "name", "absent": "", "max": 8}
+          ]},
+        {"name": "DrawCpuValue", "about": "A value of a CPU particle that the GPU reads.",
+          "fields": [
+            {"name": "source", "type": "enum:DrawCpuInput"},
+            {"name": "index", "type": "u32"},
+            {"name": "offset", "type": "u32"},
+            {"name": "width", "type": "u32"}
+          ]},
+        {"name": "DrawMaterialParameter", "about": "A material parameter that every instance holds.",
+          "fields": [
+            {"name": "name", "type": "name", "max": 256},
+            {"name": "channel", "type": "u32"},
+            {"name": "values", "type": "f32[4]", "json": "default"},
+            {"name": "offset", "type": "i32", "absent": -1}
+          ]},
+        {"name": "DrawSpriteAnimation", "about": "The timeline of a sprite: its numbers, or the entry of the package's library that has them.", "constant": {"version": 1}, "library": true,
+          "fields": [
+            {"name": "partCount", "type": "u32"},
+            {"name": "library", "type": "id", "optional": true},
+            {"name": "values", "type": "data:f64"}
+          ]},
+        {"name": "DrawSoftParticles", "about": "Soft particles and camera fade, in metres.",
+          "fields": [
+            {"name": "distance", "type": "f64"},
+            {"name": "cameraFadeStart", "type": "f64"},
+            {"name": "cameraFadeLength", "type": "f64"}
+          ]},
+        {"name": "DrawCustomSlot", "about": "The Custom slot of a lane that a linked material reads.", "value": "slot",
+          "fields": [
+            {"name": "slot", "type": "i32"}
+          ]},
+        {"name": "DrawModel", "about": "The model of a model renderer.", "constant": {"kind": "model"}, "unread": ["nodeId"],
+          "fields": [
+            {"name": "assetPath", "type": "name", "absent": ""},
+            {"name": "materials", "type": "rows:DrawMaterial", "optional": true},
+            {"name": "textures", "type": "rows:DrawTexture", "optional": true},
+            {"name": "inputs", "type": "rows:DrawInput", "optional": true, "max": 256}
+          ]},
+        {"name": "DrawValue", "about": "A parameter of a project's own renderer.",
+          "fields": [
+            {"name": "id", "type": "name", "max": 64},
+            {"name": "type", "type": "enum:DrawValueType"},
+            {"name": "numbers", "type": "data:f64", "json": "value", "absent": []},
+            {"name": "text", "type": "name", "absent": ""}
+          ]},
+        {"name": "DrawRibbon", "about": "A Ribbon renderer: where its points come from and how they become a strip.", "constant": {"version": 1},
+          "fields": [
+            {"name": "maxAge", "type": "f64"},
+            {"name": "maxLength", "type": "f64", "absent": 0},
+            {"name": "minDistance", "type": "f64", "absent": 0},
+            {"name": "sourceKind", "type": "enum:DrawRibbonSource"},
+            {"name": "sourceNodeId", "type": "id"},
+            {"name": "field", "type": "i32", "absent": -1},
+            {"name": "pointSet", "type": "i32", "absent": -1},
+            {"name": "ribbonMode", "type": "enum:DrawRibbonMode", "absent": "single"},
+            {"name": "loop", "type": "bool", "absent": false},
+            {"name": "capacity", "type": "u32"},
+            {"name": "facing", "type": "enum:DrawRibbonFacing"},
+            {"name": "uvMode", "type": "enum:DrawRibbonUv"},
+            {"name": "repeatLength", "type": "f32"},
+            {"name": "headLength", "type": "f32"},
+            {"name": "tailLength", "type": "f32"},
+            {"name": "headRatio", "type": "f32"},
+            {"name": "tailRatio", "type": "f32"},
+            {"name": "headU", "type": "f32"},
+            {"name": "tailU", "type": "f32"},
+            {"name": "up", "type": "f32[3]"},
+            {"name": "points", "type": "rows:DrawRibbonPoint", "max": 64},
+            {"name": "topology", "type": "row:DrawTopology", "optional": true}
+          ]},
+        {"name": "DrawRibbonPoint", "about": "A point of a list.",
+          "fields": [
+            {"name": "position", "type": "f32[3]"},
+            {"name": "width", "type": "f32"},
+            {"name": "color", "type": "f32[4]"}
+          ]},
+        {"name": "DrawTopology", "about": "The rule that joins particles or points.",
+          "fields": [
+            {"name": "maxAge", "type": "f64", "absent": 0},
+            {"name": "rule", "type": "enum:DrawTopologyRule"},
+            {"name": "trailPoints", "type": "u32"},
+            {"name": "maxSegment", "type": "f32", "absent": 0},
+            {"name": "maxParticles", "type": "u32"},
+            {"name": "tailWidth", "type": "f32", "absent": 1},
+            {"name": "tailAlpha", "type": "f32", "absent": 1},
+            {"name": "minDistance", "type": "f32", "absent": 0},
+            {"name": "subdivisions", "type": "u32", "absent": 1},
+            {"name": "curve", "type": "u32", "absent": 0},
+            {"name": "center", "type": "f32[3]", "absent": [0, 0, 0]},
+            {"name": "radius", "type": "f32", "absent": 0},
+            {"name": "maxNeighbors", "type": "u32", "absent": 0},
+            {"name": "maxDistance", "type": "f32", "absent": 0},
+            {"name": "metric", "type": "u32", "absent": 0},
+            {"name": "falloff", "type": "u32", "absent": 0},
+            {"name": "aggregate", "type": "u32", "absent": 0},
+            {"name": "passes", "type": "u32", "absent": 0},
+            {"name": "blendWeight", "type": "f32", "absent": 0},
+            {"name": "includeSelf", "type": "u32", "absent": 0},
+            {"name": "filterLength", "type": "f32", "absent": 0},
+            {"name": "maxLength", "type": "f32", "absent": 0},
+            {"name": "closed", "type": "u32", "absent": 0},
+            {"name": "tear", "type": "u32", "absent": 0},
+            {"name": "surface", "type": "i32", "absent": -1},
+            {"name": "program", "type": "data", "absent": ""}
+          ]},
+        {"name": "DrawMaterial", "about": "An engine material on a slot.",
+          "fields": [
+            {"name": "slot", "type": "i32"},
+            {"name": "path", "type": "name", "absent": ""}
+          ]},
+        {"name": "DrawTexture", "about": "A texture parameter of an engine material.",
+          "fields": [
+            {"name": "name", "type": "name"},
+            {"name": "slot", "type": "i32"},
+            {"name": "path", "type": "name", "absent": ""},
+            {"name": "association", "type": "i32", "absent": 0},
+            {"name": "index", "type": "i32", "absent": -1}
+          ]},
+        {"name": "DrawInput", "about": "An input of a draw: a placement, or a parameter of an engine material.",
+          "fields": [
+            {"name": "defaults", "type": "f64[4]", "length": "width"},
+            {"name": "id", "type": "name"},
+            {"name": "width", "type": "u32"},
+            {"name": "sourceNodeId", "type": "id", "optional": true},
+            {"name": "sourceComponent", "type": "u32", "absent": 0},
+            {"name": "materialParameter", "type": "row:DrawInputParameter", "optional": true}
+          ]},
+        {"name": "DrawInputParameter", "about": "The engine material's parameter that an input sets.",
+          "fields": [
+            {"name": "name", "type": "name"},
+            {"name": "kind", "type": "enum:GpuParameterKind", "absent": ""},
+            {"name": "slot", "type": "i32"},
+            {"name": "association", "type": "i32", "absent": 0},
+            {"name": "index", "type": "i32", "absent": -1}
+          ]},
+        {"name": "DrawTarget", "about": "The Target that a renderer sits under.",
+          "fields": [
+            {"name": "kind", "type": "enum:GpuTargetKind", "absent": "framebuffer"},
+            {"name": "slot", "type": "name", "absent": ""},
+            {"name": "blend", "type": "enum:GpuBlend", "absent": ""},
+            {"name": "group", "type": "i32", "absent": -1},
+            {"name": "order", "type": "u32", "absent": 0},
+            {"name": "levels", "type": "i32", "absent": -1}
+          ]},
+        {"name": "DrawBounds", "about": "Bounds, in metres.",
+          "fields": [
+            {"name": "padding", "type": "f64", "absent": 0},
+            {"name": "center", "type": "f64[3]", "absent": [0, 0, 0]},
+            {"name": "extent", "type": "f64[3]", "absent": [0, 0, 0]},
+            {"name": "mode", "type": "enum:GpuBoundsMode"}
+          ]},
+        {"name": "DrawProcedural", "about": "A Procedural Model, Texture or Material, or a Vertex Animation, which has only its frames in the library of the package.",
+          "fields": [
+            {"name": "nodeId", "type": "id"},
+            {"name": "kind", "type": "enum:DrawProceduralKind"},
+            {"name": "name", "type": "name", "absent": ""},
+            {"name": "definition", "type": "data", "absent": ""},
+            {"name": "inputs", "type": "rows:DrawProceduralInput", "optional": true, "max": 4096},
+            {"name": "pointSets", "type": "rows:DrawPointSet", "optional": true, "max": 8},
+            {"name": "textures", "type": "rows:DrawProceduralTexture", "optional": true},
+            {"name": "animation", "type": "id", "json": "animationFrames", "optional": true},
+            {"name": "offAt", "type": "u32", "absent": 0}
+          ]},
+        {"name": "DrawProceduralInput", "about": "A connected input: the step and block of a model, or the row and the lanes of a program, that it writes.",
+          "fields": [
+            {"name": "defaults", "type": "f64[4]", "length": "width"},
+            {"name": "id", "type": "name", "max": 128},
+            {"name": "width", "type": "u32"},
+            {"name": "sourceNodeId", "type": "id", "optional": true},
+            {"name": "sourceComponent", "type": "u32"},
+            {"name": "step", "type": "i32", "absent": -1},
+            {"name": "block", "type": "i32", "absent": -1},
+            {"name": "row", "type": "i32", "absent": -1},
+            {"name": "lanes", "type": "i32[4]", "absent": [-1, -1, -1, -1]}
+          ]},
+        {"name": "DrawPointSet", "about": "A Point Set that a model reads.",
+          "fields": [
+            {"name": "index", "type": "u32"},
+            {"name": "name", "type": "name"}
+          ]},
+        {"name": "DrawProceduralTexture", "about": "What feeds a texture of a material: a Procedural Texture, or an output of a fluid.",
+          "fields": [
+            {"name": "slot", "type": "u32"},
+            {"name": "producerNodeId", "type": "id"},
+            {"name": "output", "type": "enum:DrawTextureOutput", "json": "outputId", "absent": ""}
+          ]},
+        {"name": "DrawLevels", "about": "The LOD bands of each quality tier, and what draws in them.",
+          "fields": [
+            {"name": "hysteresis", "type": "f64", "absent": 0.1},
+            {"name": "transition", "type": "f64", "absent": 0.5},
+            {"name": "defaultTier", "type": "u32", "absent": 2},
+            {"name": "tiers", "type": "rows:DrawTier", "optional": true, "max": 5},
+            {"name": "entries", "type": "rows:DrawLevelEntry", "optional": true, "max": 4096}
+          ]},
+        {"name": "DrawTier", "about": "The far borders of the bands of a tier, in metres.", "value": "bands",
+          "fields": [
+            {"name": "bands", "type": "data:f64"}
+          ]},
+        {"name": "DrawLevelEntry", "about": "Where a draw is drawn: a bit in all for each tier with every band, else 64 bits of bands for each tier; and the Feature Levels that it is off at.",
+          "fields": [
+            {"name": "all", "type": "u32"},
+            {"name": "bands", "type": "u32[10]"},
+            {"name": "offAt", "type": "u32", "absent": 0}
+          ]},
+        {"name": "DrawMatrixBinding", "about": "A node whose values are the rows of a matrix of a GPU system.",
+          "fields": [
+            {"name": "nodeId", "type": "id"},
+            {"name": "rows", "type": "id[4]", "json": "rowNodeIds"}
+          ]},
+        {"name": "DrawDiscontinuity", "about": "The nodes of the Owner Discontinuity of a GPU system.",
+          "fields": [
+            {"name": "nodeId", "type": "id"},
+            {"name": "rows", "type": "id[6]", "json": "rowNodeIds"}
+          ]},
+        {"name": "DrawBurstTrigger", "about": "The nodes that count and give the bursts of a GPU system.",
+          "fields": [
+            {"name": "nodeId", "type": "id"},
+            {"name": "countNodeId", "type": "id"},
+            {"name": "valueNodeId", "type": "id"}
+          ]},
+        {"name": "DrawSpawnRate", "about": "The node that gives the spawn rate of a GPU system.",
+          "fields": [
+            {"name": "nodeId", "type": "id"},
+            {"name": "sourceNodeId", "type": "id"},
+            {"name": "sourceComponent", "type": "u32"}
+          ]},
+        {"name": "DrawBirthSpread", "about": "A GPU system whose births lie along the way of its emitter.",
+          "fields": [
+            {"name": "node", "type": "id"},
+            {"name": "rows", "type": "id[4]"},
+            {"name": "rates", "type": "rows:DrawRate"}
+          ]},
+        {"name": "DrawRate", "about": "The node of an Emitter Rate.", "value": "node",
+          "fields": [
+            {"name": "node", "type": "id"}
+          ]},
+        {"name": "DrawMatrix", "about": "The nodes of a matrix that depends on the owner.", "value": "rows",
+          "fields": [
+            {"name": "rows", "type": "id[4]"}
+          ]},
+        {"name": "DrawFeatureLevel", "about": "The Feature Level of a renderer of the engine.", "key": "renderer", "value": "level",
+          "fields": [
+            {"name": "renderer", "type": "name", "max": 128},
+            {"name": "level", "type": "u32"}
+          ]},
+        {"name": "DrawCheckedRenderer", "about": "A renderer that the project was checked for.", "value": "renderer",
+          "fields": [
+            {"name": "renderer", "type": "name", "max": 128}
+          ]},
+        {"name": "DrawStop", "about": "What stops at quality tiers and Feature Levels, a bit for each.",
+          "fields": [
+            {"name": "kind", "type": "enum:DrawStopKind"},
+            {"name": "container", "type": "id", "optional": true},
+            {"name": "system", "type": "id", "optional": true},
+            {"name": "tiers", "type": "u32"},
+            {"name": "offAt", "type": "u32", "absent": 0}
+          ]},
+        {"name": "DrawBudget", "about": "What the effect does when a budget is over.",
+          "fields": [
+            {"name": "group", "type": "name", "absent": "", "max": 64},
+            {"name": "priority", "type": "i32", "absent": 0},
+            {"name": "whenOver", "type": "enum:DrawOverBudget", "absent": "hide"}
+          ]},
+        {"name": "DrawGameTag", "about": "A game tag of the effect.", "value": "tag",
+          "fields": [
+            {"name": "tag", "type": "name", "max": 255}
           ]}
       ]
     }

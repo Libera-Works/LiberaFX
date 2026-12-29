@@ -7,6 +7,7 @@
 #include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <mutex>
@@ -268,7 +269,9 @@ auto setProjectOperators(const char* text, std::size_t length, draw::DescribeErr
                 const auto id = std::string(operators.at(k)["id"].string());
                 const auto policy = operators.at(k)["typePolicy"].string();
                 const auto& inputs = operators.at(k)["inputs"];
-                auto number = std::int64_t{};
+                const auto& numbered = operators.at(k)["op"];
+                const auto whole = numbered.isNumber() && numbered.number() >= 0 && numbered.number() <= 0xffff && numbered.number() == std::floor(numbered.number());
+                const auto number = whole ? static_cast<std::int64_t>(numbered.number()) : -1;
                 auto call = id + " " + std::string(policy);
                 auto floats = inputs.isArray() && inputs.size() >= 1 && inputs.size() <= 4;
                 for (auto input = std::size_t{}; floats && input < inputs.size(); ++input)
@@ -278,7 +281,7 @@ auto setProjectOperators(const char* text, std::size_t length, draw::DescribeErr
                     call += " " + std::string(name) + ":" + std::string(type);
                 }
                 // Numbers without a gap, so that the shader's branches and the list cannot disagree on one.
-                if (!detail::token(id) || !reader.whole(operators.at(k)["op"], 0, 0xffff, number) || !floats ||
+                if (!detail::token(id) || !whole || !floats ||
                     (policy != "FloatUnary" && policy != "FloatBroadcast") ||
                     number != static_cast<std::int64_t>(gpu::kLbGpuPackNumbers + next->operators.size()) ||
                     std::any_of(pack.operators.begin(), pack.operators.end(), [&](const auto& item) { return item.first == id; }))

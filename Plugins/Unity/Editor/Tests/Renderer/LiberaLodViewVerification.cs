@@ -187,13 +187,12 @@ namespace LiberaFx.Unity.Editor
         // #571 One card in band 0 of a tier with one border: 20 m at Low, 40 m at High.
         static void BandsOfTiers(Camera near, Camera far)
         {
-            const string json = "{\"type\":\"render_config\",\"cpuParticleVersion\":1,\"cpuParticles\":[],\"drawLevels\":{\"hysteresis\":0.1," +
-                "\"tiers\":[[20],[],[40],[],[]],\"entries\":[[[0],true,[0],true,true]]}}";
+            var render = File.ReadAllBytes(Path.Combine(Environment.GetEnvironmentVariable("LIBERAFX_DRAW_ORDER_FIXTURES"), "quality-lod-bands.lfdr"));
             var owner = new GameObject("LOD owner").transform;
             var places = (near.transform.position, far.transform.position);
             try
             {
-                using var description = NativeRenderDescription.Describe(System.Text.Encoding.UTF8.GetBytes(json), false);
+                using var description = NativeRenderDescription.Describe(render, false);
                 var sort = new LiberaFxDrawSort(true, 0, 0, 0, LiberaFxBoundsMode.Auto, 0, Vector3.zero, Vector3.zero).WithLevels(description.Levels(), 0);
                 bool Draws(int tier, float distance)
                 {

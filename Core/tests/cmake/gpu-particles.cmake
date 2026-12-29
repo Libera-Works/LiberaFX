@@ -1,5 +1,9 @@
 # Native test registration for the "gpu-particles" feature (Tools/test-features.json).
 # Included by Core/CMakeLists.txt when LIBERAFX_BUILD_TESTS is ON; see Core/tests/cmake/README.txt.
+# #589: for the tests that make a package's blocks themselves (Core/tests/Package/PackageBlockEncoder.h), in the other files too.
+add_library(liberafx_block_writer INTERFACE)
+target_compile_definitions(liberafx_block_writer INTERFACE LIBERAFX_BLOCKS_DEFINITION="${CMAKE_CURRENT_SOURCE_DIR}/../Editor/Assets/Package/Blocks.json")
+target_link_libraries(liberafx_block_writer INTERFACE liberafx_runtime)
 add_executable(liberafx_gpu_contract_parity_tests tests/Gpu/GpuContractParityTests.cpp)
 target_link_libraries(liberafx_gpu_contract_parity_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_gpu_contract_parity_tests COMMAND liberafx_gpu_contract_parity_tests)
@@ -11,8 +15,7 @@ if(Python3_Interpreter_FOUND)
 endif()
 if(LIBERAFX_BUILD_INTEROP)
     add_executable(liberafx_interop_gpu_payload_tests tests/Interop/InteropGpuPayloadTests.cpp)
-    target_link_libraries(liberafx_interop_gpu_payload_tests PRIVATE liberafx_native liberafx_runtime)
-    target_compile_definitions(liberafx_interop_gpu_payload_tests PRIVATE LIBERAFX_BLOCKS_DEFINITION="${CMAKE_CURRENT_SOURCE_DIR}/../Editor/Assets/Package/Blocks.json")
+    target_link_libraries(liberafx_interop_gpu_payload_tests PRIVATE liberafx_block_writer liberafx_native liberafx_runtime)
     target_compile_features(liberafx_interop_gpu_payload_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})
     add_test(NAME liberafx_interop_gpu_payload_tests COMMAND liberafx_interop_gpu_payload_tests)
     if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
@@ -23,16 +26,14 @@ if(LIBERAFX_BUILD_INTEROP)
 endif()
 # #589: the binary blocks of a package, and that the generated declarations are up to date.
 add_executable(liberafx_package_block_tests tests/Package/PackageBlockTests.cpp)
-target_link_libraries(liberafx_package_block_tests PRIVATE liberafx_runtime)
-target_compile_definitions(liberafx_package_block_tests PRIVATE LIBERAFX_BLOCKS_DEFINITION="${CMAKE_CURRENT_SOURCE_DIR}/../Editor/Assets/Package/Blocks.json")
+target_link_libraries(liberafx_package_block_tests PRIVATE liberafx_block_writer liberafx_runtime)
 add_test(NAME liberafx_package_block_tests COMMAND liberafx_package_block_tests)
 if(Python3_Interpreter_FOUND)
     add_test(NAME liberafx_package_blocks_generated
         COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/../Tools/Write-PackageBlocks.py" --check)
 endif()
 add_executable(liberafx_gpu_payload_tests tests/Gpu/GpuPayloadTests.cpp)
-target_link_libraries(liberafx_gpu_payload_tests PRIVATE liberafx_runtime)
-target_compile_definitions(liberafx_gpu_payload_tests PRIVATE LIBERAFX_BLOCKS_DEFINITION="${CMAKE_CURRENT_SOURCE_DIR}/../Editor/Assets/Package/Blocks.json")
+target_link_libraries(liberafx_gpu_payload_tests PRIVATE liberafx_block_writer liberafx_runtime)
 add_test(NAME liberafx_gpu_payload_tests COMMAND liberafx_gpu_payload_tests)
 if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
     add_test(NAME liberafx_gpu_payload_fixture_tests

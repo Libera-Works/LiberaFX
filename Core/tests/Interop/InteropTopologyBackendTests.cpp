@@ -42,12 +42,12 @@ struct Player {
         auto size = uint64_t{};
         require(libera_spawnable_host_copy_root_payload(host, LIBERA_SPAWNABLE_RENDER_CONFIGURATION, nullptr, 0, &size) ==
             LIBERA_OK && size > 0);
-        auto json = std::vector<uint8_t>(size);
-        require(libera_spawnable_host_copy_root_payload(host, LIBERA_SPAWNABLE_RENDER_CONFIGURATION, json.data(), size,
+        auto block = std::vector<uint8_t>(size);
+        require(libera_spawnable_host_copy_root_payload(host, LIBERA_SPAWNABLE_RENDER_CONFIGURATION, block.data(), size,
             &size) == LIBERA_OK);
         auto description = LiberaRenderDescriptionHandle{};
         char message[256];
-        require(libera_render_describe(json.data(), size, 0, 0, &description, message, sizeof(message)) == LIBERA_OK);
+        require(libera_render_describe(block.data(), size, 0, 0, &description, message, sizeof(message)) == LIBERA_OK);
         auto info = LiberaRenderDescriptionInfo{};
         info.structSize = sizeof(info);
         require(libera_render_description_info(description, &info) == LIBERA_OK);

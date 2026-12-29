@@ -1,50 +1,22 @@
 // #437 (docs/design/spread-births.md): the births of GPU particle systems along the way of their emitter, worked out after
 // every step for the kernels, and the owner's way in an advance of several fixed steps.
 #include "LbSpawnableHostInternal.h"
-#include "liberafx/engine/Package/LbJson.h"
+#include "liberafx/engine/Package/LbPackageBlocks.generated.h"
 
 #include <algorithm>
-
-namespace liberafx::spawnable_host_detail {
-auto readNodeId(const json::Value &value, std::array<std::uint8_t, 16> &out) -> bool {
-  out = {};
-  auto digit = 0u;
-  for (const auto ch : value.string()) {
-    if (ch == '-') continue;
-    auto nibble = 0u;
-    if (ch >= '0' && ch <= '9') nibble = static_cast<unsigned>(ch - '0');
-    else if (ch >= 'a' && ch <= 'f') nibble = static_cast<unsigned>(ch - 'a' + 10);
-    else if (ch >= 'A' && ch <= 'F') nibble = static_cast<unsigned>(ch - 'A' + 10);
-    else return false;
-    if (digit >= 32) return false;
-    out[digit / 2] |= static_cast<std::uint8_t>(nibble << (digit % 2 == 0 ? 4 : 0));
-    ++digit;
-  }
-  return digit == 32;
-}
-} // namespace liberafx::spawnable_host_detail
 
 namespace liberafx {
 using namespace spawnable_host_detail;
 
-auto SpawnableHost::Impl::loadGpuBirths(const json::Value &render, std::vector<GpuBirthSystem> &systems) -> Result {
-  if (!render.has("gpuBirthSpread")) return Result::Ok;
-  const auto &list = render["gpuBirthSpread"];
-  if (!list.isArray()) return Result::InvalidBinary;
-  for (auto index = std::size_t{}; index < list.size(); ++index) {
-    const auto &entry = list.at(index);
-    if (!entry.isObject() || !entry["rows"].isArray() || entry["rows"].size() != 4 || !entry["rates"].isArray()) return Result::InvalidBinary;
+auto SpawnableHost::Impl::loadGpuBirths(const blocks::Block &draws, std::vector<GpuBirthSystem> &systems) -> void {
+  for (const auto &entry : draws.rows(draws.table<blocks::DrawScopeRecord>()[0].birthSpread)) {
     auto system = GpuBirthSystem{};
-    if (!readNodeId(entry["node"], system.node)) return Result::InvalidBinary;
-    for (auto row = 0u; row < 4; ++row)
-      if (!readNodeId(entry["rows"].at(row), system.rows[row])) return Result::InvalidBinary;
-    system.rates.resize(entry["rates"].size());
-    for (auto rate = std::size_t{}; rate < system.rates.size(); ++rate)
-      if (!readNodeId(entry["rates"].at(rate), system.rates[rate])) return Result::InvalidBinary;
+    system.node = entry.node;
+    std::copy(entry.rows.begin(), entry.rows.end(), std::begin(system.rows));
+    for (const auto &rate : draws.rows(entry.rates)) system.rates.push_back(rate.node);
     system.found.indices.reserve(system.rates.size());
     systems.push_back(std::move(system));
   }
-  return Result::Ok;
 }
 
 void SpawnableHost::Impl::recordGpuBirths(std::uint32_t step) noexcept {

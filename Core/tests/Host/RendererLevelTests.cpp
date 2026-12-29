@@ -1,6 +1,7 @@
 // #391 (docs/design/target-renderers.md §12): the engine reports its renderer by id, the package turns the id into LIBERA FX's
 // Feature Level, and rows set to Stop that are off at that level stop, whatever the quality tier. An id that the package does
 // not know switches nothing off and gives one sentence for the log.
+#include "../Package/PackageBlockEncoder.h"
 #include "../Package/ScopeLifePackages.h"
 #include "../TestCheck.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
@@ -34,8 +35,7 @@ auto stop(std::string_view kind, std::string_view container, std::string_view sy
 auto create(const std::string& properties, std::unique_ptr<SpawnableHost>& host) -> Result
 {
     auto data = listening();
-    const auto render = "{\"type\":\"render_config\"," + properties + "}";
-    data.rootRenderConfiguration.assign(render.begin(), render.end());
+    data.rootRenderConfiguration = blocks::test::drawBlock("{\"type\":\"render_config\"," + properties + "}");
     return SpawnableHost::create(std::move(data), {}, host);
 }
 struct Player final {
@@ -102,7 +102,7 @@ void particlesOfTheRoot()
 void checkedRenderers()
 {
     auto package = SpawnablePackage{};
-    const auto with = [&](std::string_view render) { package.rootRenderConfiguration.assign(render.begin(), render.end()); };
+    const auto with = [&](const char* render) { package.rootRenderConfiguration = blocks::test::drawBlock(render); };
     LIBERAFX_CHECK(!checksRenderer(package, "narrow"));
     with(R"({"type":"render_config","checkedRenderers":["wide"]})");
     LIBERAFX_CHECK(checksRenderer(package, "wide") && !checksRenderer(package, "narrow") && !checksRenderer(package, ""));
@@ -177,19 +177,18 @@ void warnings()
 void damaged()
 {
     auto host = std::unique_ptr<SpawnableHost>{};
-    for (const auto* levels : {"[]", "{}", R"({"wide":0})", R"({"wide":4})", R"({"wide":"3"})", R"({"":3})"})
+    for (const auto* levels : {R"({"wide":0})", R"({"wide":4})", R"({"":3})"})
         LIBERAFX_CHECK(create("\"featureLevels\":" + std::string(levels), host) == Result::InvalidBinary && !host);
-    for (const auto offAt : {-1, 8})
-        LIBERAFX_CHECK(create(std::string(kLbLevels) + ",\"simulationStops\":[" + stop("cpu", {}, kLbSystem, 0, offAt) + "]", host) ==
-            Result::InvalidBinary);
+    for (const auto& bad : {stop("cpu", {}, kLbSystem, 0, 8), stop("cpu", {}, kLbSystem, 32, 0), stop("cpu", {}, {}, 0, 1), stop("spawnable", {}, {}, 0, 1),
+             stop("spawnable", kLbSystem, {}, 0, 1)}) // the last: a group that the package has not
+        LIBERAFX_CHECK(create(std::string(kLbLevels) + ",\"simulationStops\":[" + bad + "]", host) == Result::InvalidBinary);
 }
 // An engine that reads the draws before it makes the host asks the package: the same answer as the host's.
 void beforeTheHost()
 {
     const auto level = [](std::string_view properties, std::string_view renderer) {
         auto data = listening();
-        const auto render = "{\"type\":\"render_config\"," + std::string(properties) + "}";
-        data.rootRenderConfiguration.assign(render.begin(), render.end());
+        data.rootRenderConfiguration = blocks::test::drawBlock("{\"type\":\"render_config\"," + std::string(properties) + "}");
         return featureLevelOf(data, renderer);
     };
     LIBERAFX_CHECK(level(kLbLevels, "wide") == 3 && level(kLbLevels, "narrow") == 1);

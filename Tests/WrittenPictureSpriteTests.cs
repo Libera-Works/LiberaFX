@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Bake;
@@ -53,7 +54,7 @@ internal static class WrittenPictureSpriteTests
             graph.DeleteNodes([graph.GetNode(node.Id)]); // the sprite alone
             editor.Apply(false);
             var package = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph.CreateSnapshot()));
-            Require(package.AsSpan().IndexOf(JsonEncodedText.Encode(asset).EncodedUtf8Bytes) >= 0, $"{engine}: the package names the texture.");
+            Require(package.AsSpan().IndexOf(Encoding.UTF8.GetBytes(asset)) >= 0, $"{engine}: the package names the texture.");
             await File.WriteAllBytesAsync(Path.Combine(root, $"WrittenPicture.{engine.ToLowerInvariant()}.lfxp"), package);
         }
         finally { main.DisposeStorageFiles(); }

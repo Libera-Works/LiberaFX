@@ -295,15 +295,15 @@ internal static class ParticleSpriteAnimationTests
                 // #227: the timeline is stored once in the package's library block and expanded again on read.
                 var packed = SpawnableGroupPackageBinary.Serialize(package);
                 var unpacked = SpawnableGroupPackageBinary.Deserialize(packed);
-                Require(unpacked.RootRenderConfiguration.AsSpan().SequenceEqual(package.RootRenderConfiguration) &&
+                Require(SpawnablePackageBinaryTests.SameRender(unpacked.RootRenderConfiguration, package.RootRenderConfiguration) &&
                     SpawnablePackageBinaryTests.SameGpu(unpacked.RootGpuContainers, unpacked.RootGpuPrograms, package.RootGpuContainers, package.RootGpuPrograms) &&
-                    (gpu || System.Text.Encoding.UTF8.GetString(packed).Contains("{\"$library\":\"")),
+                    packed.AsSpan().Count(System.Runtime.InteropServices.MemoryMarshal.AsBytes(compiled.Values.ToArray().AsSpan())) == 1,
                     "The sprite timeline goes through the package library block and comes back unchanged.");
                 using var json = JsonDocument.Parse(gpu ? package.RootGpuPrograms : package.RootRenderConfiguration);
                 var root = json.RootElement;
                 var animation = gpu ? root.GetProperty("programs")[0].GetProperty("delivery").GetProperty("rendererBindings")[0].GetProperty("spriteAnimation")
                     : root.GetProperty("cpuParticles")[0].GetProperty("spriteAnimation");
-                Require((gpu ? root.GetProperty("version").GetInt32() == 1 : root.GetProperty("cpuParticleVersion").GetInt32() == 1) &&
+                Require((!gpu || root.GetProperty("version").GetInt32() == 1) &&
                     animation.GetProperty("partCount").GetInt32() == compiled.PartCount &&
                     animation.GetProperty("values").EnumerateArray().Select(x => x.GetDouble()).SequenceEqual(compiled.Values),
                     "CPU/GPU sprite package does not contain the same authored playback data.");
@@ -317,7 +317,7 @@ internal static class ParticleSpriteAnimationTests
                         File.WriteAllBytes(Path.Combine(directory, name + ".lfxgpu"),
                             LiberaFx.Tests.UnityGpuFixtureExport.Bundle(programs.RootElement.GetProperty("programs")[0].GetProperty("delivery")));
                     }
-                    else File.WriteAllBytes(Path.Combine(directory, name + ".json"), package.RootRenderConfiguration);
+                    else File.WriteAllBytes(Path.Combine(directory, name + ".lfdr"), SpawnableGroupPackageBinary.DrawBlock(package.RootRenderConfiguration));
                 }
                 if (gpu)
                 {

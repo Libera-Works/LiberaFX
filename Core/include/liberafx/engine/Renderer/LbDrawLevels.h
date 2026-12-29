@@ -11,12 +11,9 @@
 // The band is decided per view (each camera draws with its own band); LbLodViews.h keeps the state of every view and says
 // which draws it draws.
 //
-// JSON (written by the compiler, format version unchanged):
-//   "drawLevels": { "hysteresis": 0.1, "tiers": [[10, 30], [], [], [], []],
-//                   "entries": [ [false, false, [0], true, true] ] }
-//   a renderer's "target": { ..., "levels": 0 }
-// #391 (target-renderers.md §12): "offAt": [1, 0, 4] beside "entries", only when one is not 0: the Feature Levels that each entry
-// is off at (bit l - 1 = level l). The readers of a scope get the level of the renderer in use and leave the draws of such an entry
+// In the LFDR block (Editor/Assets/Package/Blocks.json, DrawLevels): the hysteresis, the borders of each tier, and per entry a mask of
+// the tiers it always draws at, the bands of the other tiers and offAt (#391, target-renderers.md 12): the Feature Levels that it is
+// off at (bit l - 1 = level l). The readers of a scope get the level of the renderer in use and leave the draws of such an entry
 // out, so an engine prepares nothing for them.
 
 #include "liberafx/engine/Host/LbRuntimeResult.h"
@@ -31,7 +28,7 @@
 #define LIBERA_RUNTIME_CORE_API
 #endif
 
-namespace liberafx::json { class Value; }
+namespace liberafx::blocks { class Block; }
 
 namespace liberafx::levels {
 
@@ -86,9 +83,9 @@ constexpr auto offAt(std::uint32_t mask, std::uint32_t featureLevel) noexcept ->
     return featureLevel != kLbNoFeatureLevel && featureLevel <= kLbMaxFeatureLevel && (mask >> (featureLevel - 1) & 1u) != 0;
 }
 
-// Reads the "drawLevels" member (null = not present) for a renderer of this Feature Level. InvalidBinary with a message on
-// malformed or out-of-range data.
-LIBERA_RUNTIME_CORE_API auto parse(const json::Value& value, DrawLevels& out, std::string& message,
+// Reads the levels of a render configuration (a checked LFDR block) for a renderer of this Feature Level. InvalidBinary with a message on
+// out-of-range data.
+LIBERA_RUNTIME_CORE_API auto read(const blocks::Block& block, DrawLevels& out, std::string& message,
     std::uint32_t featureLevel = kLbNoFeatureLevel) -> Result;
 
 // #391 whether the draws with this entry are off at the Feature Level the scope was read for.

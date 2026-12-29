@@ -1,9 +1,9 @@
 #pragma once
 
-// A small strict JSON reader for Core (#139): the compiler's render configuration and GPU metadata, Live Game
+// A small strict JSON reader for Core (#139): what an editor or a project gives as text, Live Game
 // descriptors. RFC 8259 values, UTF-8 input, \u escapes (surrogate pairs joined), no comments or trailing commas.
 // Limits: depth 64, 64 MiB input. Numbers are doubles; integer() refuses fractions and values past 2^53.
-// Not an exported API: adapters read the structs built from it (LbDrawDescription.h), not JSON.
+// Not an exported API: adapters read the structs built from it, not JSON. The scopes of a package are blocks (LbPackageBlock.h).
 
 #include <cstddef>
 #include <cstdint>

@@ -1,19 +1,15 @@
 // #231 Stop rows of the Quality and LOD table (docs/design/quality-lod.md §8.1). The root render configuration lists
-// the rows set to Stop ("simulationStops"); each is stopped at the quality tiers it is off at. Stop follows the
+// the rows set to Stop (DrawStop in Editor/Assets/Package/Blocks.json); each is stopped at the quality tiers it is off at. Stop follows the
 // host's tier only (one value per world, never a view's LOD band), and applies at advance boundaries, so the same tier
-// sequence gives bit-identical results.
-//
-//   "simulationStops": [ { "kind": "spawnable", "container": "<uuid>", "tiers": 4 },
-//                        { "kind": "cpu", "container": "<uuid>" (absent: the root), "system": "<uuid>", "tiers": 3 },
-//                        { "kind": "gpu", "container": "<uuid>", "system": "<uuid>", "tiers": 1 } ]
-//   A fluid is of the kind "gpu" too.
+// sequence gives bit-identical results. A row is a group (its container), or a CPU or GPU system of a scope (no container: the root);
+// a fluid is a GPU system too.
 //   tiers: bit t = stopped at quality tier t (0 Low .. 4 Cinematic).
-//   "offAt" (absent: 0): bit l - 1 = stopped at Feature Level l, whatever the tier.
+//   offAt: bit l - 1 = stopped at Feature Level l, whatever the tier.
 //
 // #391 (docs/design/target-renderers.md §12): the Feature Level comes from the renderer that the engine reports
-// (setRenderer) and the package's list "featureLevels": { "<renderer id>": 1 .. 3 }.
+// (setRenderer) and the package's list of renderers with their levels, 1 .. 3.
 #include "LbSpawnableHostInternal.h"
-#include "liberafx/engine/Package/LbJson.h"
+#include "liberafx/engine/Package/LbPackageBlocks.generated.h"
 
 #include "liberafx/engine/Math/LbCoordinateBasis.h"
 #include <algorithm>
@@ -28,46 +24,27 @@ namespace liberafx {
 
 namespace spawnable_host_quality_stops_detail {
 
-inline constexpr std::size_t kLbMaxQualityStops = 4096;
-inline constexpr std::size_t kLbMaxRendererLevels = 64;
 inline constexpr std::uint8_t kLbEveryTier = 0x1f;
 
-auto hexDigit(char value) noexcept -> int
-{
-  if (value >= '0' && value <= '9') return value - '0';
-  if (value >= 'a' && value <= 'f') return value - 'a' + 10;
-  if (value >= 'A' && value <= 'F') return value - 'A' + 10;
-  return -1;
-}
-
-// "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" (or 32 digits) in big-endian byte order, as node ids are stored.
-auto parseUuid(std::string_view text, std::array<std::uint8_t, 16> &out) noexcept -> bool
-{
-  auto nibbles = std::size_t{};
-  for (const auto character : text) {
-    if (character == '-') continue;
-    const auto digit = hexDigit(character);
-    if (digit < 0 || nibbles >= 32) return false;
-    auto &byte = out[nibbles / 2];
-    byte = static_cast<std::uint8_t>(nibbles % 2 == 0 ? digit << 4 : byte | digit);
-    ++nibbles;
-  }
-  return nibbles == 32;
-}
-
 // The package's list of the engine's renderers.
-auto rendererLevelList(const json::Value &root, std::vector<RendererLevel> &out) -> Result
+auto rendererLevelList(const blocks::Block &draws, std::vector<RendererLevel> &out) -> Result
 {
   out.clear();
-  if (!root.isObject() || !root.has("featureLevels")) return Result::Ok;
-  const auto &list = root["featureLevels"];
-  if (!list.isObject() || list.size() == 0 || list.size() > kLbMaxRendererLevels) return Result::InvalidBinary;
-  for (const auto &[id, value] : list.members()) {
-    const auto level = value.integer(0);
-    if (id.empty() || id.size() > SpawnableHost::kLbMaxRendererId || level < 1 || level > 3) return Result::InvalidBinary;
-    out.push_back({std::string(id), static_cast<std::uint8_t>(level)});
+  for (const auto &entry : draws.rows(draws.table<blocks::DrawScopeRecord>()[0].featureLevels)) {
+    const auto id = draws.text(entry.renderer);
+    if (id.empty() || id.size() > SpawnableHost::kLbMaxRendererId || entry.level < 1 || entry.level > 3) return Result::InvalidBinary;
+    out.push_back({std::string(id), static_cast<std::uint8_t>(entry.level)});
   }
   return Result::Ok;
+}
+
+// The root's render configuration, or null.
+auto rootDrawsOf(const SpawnablePackage &package, blocks::Block &block) -> const blocks::DrawScopeRecord *
+{
+  const auto &bytes = package.rootRenderConfiguration;
+  auto message = std::string{};
+  if (bytes.empty() || block.open(blocks::kLbDrawBlock, bytes.data(), bytes.size(), message) != blocks::BlockFault::None) return nullptr;
+  return block.table<blocks::DrawScopeRecord>().data();
 }
 
 auto levelIn(const std::vector<RendererLevel> &levels, std::string_view renderer) noexcept -> std::uint8_t
@@ -80,75 +57,59 @@ auto levelIn(const std::vector<RendererLevel> &levels, std::string_view renderer
 } // namespace spawnable_host_quality_stops_detail
 using namespace spawnable_host_quality_stops_detail;
 
-auto SpawnableHost::Impl::readQualityStops(const json::Value &root, const SpawnablePackage &package, std::vector<QualityStop> &out)
+auto SpawnableHost::Impl::readQualityStops(const blocks::Block &draws, const SpawnablePackage &package, std::vector<QualityStop> &out)
     -> Result
 {
-  if (!root.isObject() || !root.has("simulationStops")) return Result::Ok;
-  const auto &list = root["simulationStops"];
-  if (!list.isArray() || list.size() > kLbMaxQualityStops) return Result::InvalidBinary;
-  for (auto index = std::size_t{}; index < list.size(); ++index) {
-    const auto &item = list.at(index);
-    if (!item.isObject()) return Result::InvalidBinary;
+  static_assert(static_cast<int>(blocks::DrawStopKind::Spawnable) == 0 && static_cast<int>(blocks::DrawStopKind::Gpu) == 2);
+  for (const auto &item : draws.rows(draws.table<blocks::DrawScopeRecord>()[0].simulationStops)) {
+    if (item.tiers > 31 || item.offAt > 7) return Result::InvalidBinary;
     auto stop = QualityStop{};
-    const auto kind = item["kind"].string();
-    stop.kind = kind == "spawnable" ? 0 : kind == "cpu" ? 1 : kind == "gpu" ? 2 : 255;
-    const auto tiers = item["tiers"].integer(-1);
-    const auto offAt = item.has("offAt") ? item["offAt"].integer(-1) : 0;
-    if (stop.kind == 255 || tiers < 0 || tiers > 31 || offAt < 0 || offAt > 7) return Result::InvalidBinary;
-    stop.tiers = static_cast<std::uint8_t>(tiers);
-    stop.offAt = static_cast<std::uint8_t>(offAt);
-    stop.root = !item.has("container");
-    if (!stop.root && !parseUuid(item["container"].string(), stop.container)) return Result::InvalidBinary;
-    if (stop.kind == 0) {
-      if (stop.root || std::none_of(package.templates.begin(), package.templates.end(), [&](const auto &item) {
-            return item.containerId == stop.container; })) return Result::InvalidBinary;
-    } else if (!parseUuid(item["system"].string(), stop.system)) {
-      return Result::InvalidBinary;
-    }
+    stop.kind = static_cast<std::uint8_t>(item.kind);
+    stop.tiers = static_cast<std::uint8_t>(item.tiers);
+    stop.offAt = static_cast<std::uint8_t>(item.offAt);
+    stop.root = item.container == blocks::Id{};
+    stop.container = item.container;
+    stop.system = item.system;
+    if (stop.kind != 0 ? item.system == blocks::Id{} :
+        stop.root || std::none_of(package.templates.begin(), package.templates.end(), [&](const auto &group) {
+          return group.containerId == stop.container; })) return Result::InvalidBinary;
     out.push_back(stop);
   }
   return Result::Ok;
 }
 
-auto SpawnableHost::Impl::readRendererLevels(const json::Value &root, std::vector<RendererLevel> &out) -> Result
+auto SpawnableHost::Impl::readRendererLevels(const blocks::Block &draws, std::vector<RendererLevel> &out) -> Result
 {
-  return rendererLevelList(root, out);
+  return rendererLevelList(draws, out);
 }
 
 auto featureLevelOf(const SpawnablePackage &package, std::string_view renderer) -> std::uint8_t
 {
-  const auto &bytes = package.rootRenderConfiguration;
-  const auto text = std::string_view(reinterpret_cast<const char *>(bytes.data()), bytes.size());
+  auto block = blocks::Block{};
   auto levels = std::vector<RendererLevel>{};
-  auto root = json::Value{};
-  if (renderer.empty() || text.find("\"featureLevels\"") == std::string_view::npos || !json::parse(text, root) ||
-      rendererLevelList(root, levels) != Result::Ok)
-    return 0;
+  if (renderer.empty() || !rootDrawsOf(package, block) || rendererLevelList(block, levels) != Result::Ok) return 0;
   return levelIn(levels, renderer);
 }
 
 auto checksRenderer(const SpawnablePackage &package, std::string_view renderer) -> bool
 {
-  const auto &bytes = package.rootRenderConfiguration;
-  const auto text = std::string_view(reinterpret_cast<const char *>(bytes.data()), bytes.size());
-  auto root = json::Value{};
-  if (text.find("\"checkedRenderers\"") == std::string_view::npos || !json::parse(text, root)) return false;
-  const auto &list = root["checkedRenderers"].items();
-  return std::any_of(list.begin(), list.end(), [&](const json::Value &id) { return id.string() == renderer && !renderer.empty(); });
+  auto block = blocks::Block{};
+  const auto *root = renderer.empty() ? nullptr : rootDrawsOf(package, block);
+  if (!root) return false;
+  const auto list = block.rows(root->checkedRenderers);
+  return std::any_of(list.begin(), list.end(), [&](const blocks::DrawCheckedRendererRecord &entry) { return block.text(entry.renderer) == renderer; });
 }
 
 auto systemsOffAt(const SpawnablePackage &package, std::string_view kind, std::uint8_t featureLevel)
     -> std::vector<std::array<std::uint8_t, 16>>
 {
-  const auto &bytes = package.rootRenderConfiguration;
-  const auto text = std::string_view(reinterpret_cast<const char *>(bytes.data()), bytes.size());
   auto off = std::vector<std::array<std::uint8_t, 16>>{};
-  auto root = json::Value{};
-  if (featureLevel == 0 || text.find("\"simulationStops\"") == std::string_view::npos || !json::parse(text, root)) return off;
-  for (const auto &item : root["simulationStops"].items())
-    if (auto id = std::array<std::uint8_t, 16>{}; item["kind"].string() == kind &&
-        ((item["offAt"].integer() >> (featureLevel - 1)) & 1) != 0 && parseUuid(item["system"].string(), id))
-      off.push_back(id);
+  auto block = blocks::Block{};
+  const auto *root = featureLevel == 0 ? nullptr : rootDrawsOf(package, block);
+  if (!root) return off;
+  const auto wanted = kind == "cpu" ? blocks::DrawStopKind::Cpu : blocks::DrawStopKind::Gpu;
+  for (const auto &item : block.rows(root->simulationStops))
+    if (item.kind == wanted && ((item.offAt >> (featureLevel - 1)) & 1u) != 0 && item.system != blocks::Id{}) off.push_back(item.system);
   return off;
 }
 
@@ -266,30 +227,17 @@ auto SpawnableHost::gpuSystemStopped(const std::uint8_t *containerId, const std:
   return false;
 }
 
-// #233 (quality-lod.md §8.3): "budget": { "group": "Ambient", "priority": 0, "whenOver": "hide" | "stop" | "never" }.
-auto SpawnableHost::Impl::readBudget(const json::Value &root, BudgetSettings &out) -> Result
+// #233 (quality-lod.md §8.3): the effect's budget.
+auto SpawnableHost::Impl::readBudget(const blocks::Block &draws, BudgetSettings &out) -> Result
 {
+  static_assert(static_cast<int>(blocks::DrawOverBudget::Never) == static_cast<int>(BudgetWhenOver::Never));
   out = {};
-  if (!root.isObject() || !root.has("budget")) return Result::Ok;
-  const auto &budget = root["budget"];
-  if (!budget.isObject()) return Result::InvalidBinary;
-  if (budget.has("group")) {
-    const auto &group = budget["group"];
-    if (!group.isString() || group.string().size() > kLbMaxBudgetGroupName) return Result::InvalidBinary;
-    out.group = std::string(group.string());
-  }
-  if (budget.has("priority")) {
-    const auto priority = budget["priority"].integer(INT64_MIN);
-    if (priority < -1000000 || priority > 1000000) return Result::InvalidBinary;
-    out.priority = static_cast<std::int32_t>(priority);
-  }
-  if (budget.has("whenOver")) {
-    const auto when = budget["whenOver"].string();
-    if (when == "hide") out.whenOver = BudgetWhenOver::Hide;
-    else if (when == "stop") out.whenOver = BudgetWhenOver::Stop;
-    else if (when == "never") out.whenOver = BudgetWhenOver::Never;
-    else return Result::InvalidBinary;
-  }
+  const auto *budget = draws.row(draws.table<blocks::DrawScopeRecord>()[0].budget);
+  if (!budget) return Result::Ok;
+  out.group = std::string(draws.text(budget->group));
+  if (out.group.size() > kLbMaxBudgetGroupName || budget->priority < -1000000 || budget->priority > 1000000) return Result::InvalidBinary;
+  out.priority = budget->priority;
+  out.whenOver = static_cast<BudgetWhenOver>(budget->whenOver);
   return Result::Ok;
 }
 

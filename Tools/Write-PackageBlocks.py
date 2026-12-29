@@ -72,7 +72,11 @@ def read_field(field: dict, record: str, enums: dict, tables: dict) -> dict:
     else:
         raise DefinitionError(f"Blocks.json: {where}: unknown type '{field['type']}'")
     require(out["lanes"] == 1 or text in ("u32", "i32", "f32", "f64", "id"), f"{where}: no list of {text}")
-    require(not out["has_absent"] or (kind not in ("Id", "Rows", "Row", "Bytes", "DataF32", "DataF64") and out["lanes"] == 1), f"{where}: absent is for one number, name or choice")
+    if out["has_absent"]:
+        require(kind not in ("Id", "Rows", "Row"), f"{where}: an id or rows that may be missing are optional")
+        require(text not in DATA or out["absent"] == ("" if text == "data" else []), f"{where}: missing data are empty")
+        require(out["lanes"] == 1 or (isinstance(out["absent"], list) and len(out["absent"]) == out["lanes"] and not out["length"]),
+                f"{where}: absent has {out['lanes']} numbers")
     require(not out["optional"] or kind in ("Id", "Rows", "Row"), f"{where}: optional is for ids and rows; give the value for a missing key with absent")
     return out | {"size": size, "cpp": cpp if out["lanes"] == 1 else f"std::array<{cpp}, {out['lanes']}>", "kind": kind, "type": text}
 
@@ -143,10 +147,14 @@ def quote(text) -> str:
     return json.dumps(text, ensure_ascii=False)
 
 
+def single(number: float) -> float:
+    return struct.unpack("f", struct.pack("f", number))[0]
+
+
 def csharp_value(field: dict) -> str:
     value = field["absent"]
     if field["kind"] == "F32":
-        value = struct.unpack("f", struct.pack("f", value))[0]
+        value = [single(number) for number in value] if field["lanes"] != 1 else single(value)
     return quote(json.dumps(value))
 
 

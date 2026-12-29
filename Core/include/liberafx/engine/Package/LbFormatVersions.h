@@ -15,9 +15,9 @@ inline constexpr std::uint32_t kLbSpawnablePackage = 1;
 inline constexpr std::uint16_t kLbVfxProgram = 1;
 // CPU particle package payload.
 inline constexpr std::uint32_t kLbCpuParticlePackage = 1;
-// CPU particle render configuration JSON ("cpuParticleVersion").
-inline constexpr std::uint32_t kLbCpuParticleRenderConfiguration = 1;
-// LFGE block: the GPU work of a scope in LFXP, or a .lfxgpu bundle (Editor/Assets/Package/Blocks.json).
+// LFDR block: the render configuration of a scope in LFXP (Editor/Assets/Package/Blocks.json).
+inline constexpr std::uint32_t kLbDrawBlock = 1;
+// LFGE block: the GPU work of a scope in LFXP, or a .lfxgpu bundle (the same file).
 inline constexpr std::uint32_t kLbGpuBlock = 1;
 // GPU particle programs, as the GPU layout states it (libera_gpu_layout).
 inline constexpr std::uint32_t kLbGpuMetadata = 1;

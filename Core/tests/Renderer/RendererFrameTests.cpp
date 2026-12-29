@@ -2,6 +2,8 @@
 //   liberafx_renderer_frame_tests <visual-check folder>
 // The frame's columns are the Render Graph's outputs that a decal of the same particles gives, in host axes and units and
 // relative to the instance's origin; sorting, the Draw Matrix, the camera, the boxes, and broken packages.
+#include "../Package/PackageBlockText.h"
+#include "DescribeText.h"
 #include "../TestCheck.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
@@ -37,12 +39,12 @@ auto load(const std::filesystem::path& path) -> SpawnablePackage
 
 auto describe(const std::string& json, draw::RenderDescription& out, draw::DescribeError* error = nullptr) -> Result
 {
-    return draw::describeRender(reinterpret_cast<const std::uint8_t*>(json.data()), json.size(), out, false, error);
+    return draw::test::describe(json, out, error);
 }
-auto describe(const std::vector<std::uint8_t>& json) -> draw::RenderDescription
+auto describe(const std::vector<std::uint8_t>& block) -> draw::RenderDescription
 {
     auto out = draw::RenderDescription{};
-    LIBERAFX_CHECK(describe(std::string(json.begin(), json.end()), out) == Result::Ok);
+    LIBERAFX_CHECK(draw::describeRender(block.data(), block.size(), out) == Result::Ok);
     return out;
 }
 auto only(const draw::RenderDescription& description, draw::Kind kind) -> const draw::Draw&
@@ -232,7 +234,7 @@ void frames(const std::filesystem::path& folder, const CoordinateBasis& basis, c
 void broken(const std::filesystem::path& folder)
 {
     const auto package = load(folder / "project-renderer.lfxp");
-    const auto json = std::string(package.rootRenderConfiguration.begin(), package.rootRenderConfiguration.end());
+    const auto json = blocks::test::drawText(package.rootRenderConfiguration);
     const auto fails = [&](const std::string& from, const std::string& to, const char* text) {
         auto changed = json;
         const auto at = changed.find(from);
@@ -254,19 +256,19 @@ void broken(const std::filesystem::path& folder)
     fails("\"30200000-0000-4000-8000-000000000001\"", "\"00000000-0000-0000-0000-000000000000\"", "typeId");
     fails("\"30200000-0000-4000-8000-000000000001\"", "7", "typeId");
     fails("\"id\":\"tint\"", "\"id\":\"rings\"", "two values");
-    fails("\"id\":\"tint\"", "\"id\":\"" + std::string(65, 'a') + "\"", "64 bytes");
-    fails("\"type\":\"int\"", "\"type\":\"matrix\"", "type must be");
+    fails("\"id\":\"tint\"", "\"id\":\"" + std::string(65, 'a') + "\"", "id is too long");
+    fails("\"type\":\"int\"", "\"type\":\"matrix\"", "type is an unknown choice");
     fails("\"value\":[3]", "\"value\":[]", "1 to 4 numbers");
     fails("\"value\":[3]", "\"value\":[1,2,3,4,5]", "1 to 4 numbers");
     fails("\"value\":[3]", "\"value\":[1.5]", "1 to 4 numbers");
     fails("\"value\":[3]", "\"value\":[1e10]", "1 to 4 numbers");
-    fails("\"value\":[3]", "\"value\":[\"3\"]", "1 to 4 numbers");
+    fails("\"value\":[3]", "\"value\":[\"3\"]", "is no number");
     fails("\"type\":\"bool\",\"value\":[1]", "\"type\":\"bool\",\"value\":[2]", "1 to 4 numbers");
-    fails("\"text\":\"A\"", "\"text\":\"" + std::string(1025, 'a') + "\"", "1024 bytes");
-    fails("\"text\":\"A\"", "\"text\":4", "1024 bytes");
+    fails("\"text\":\"A\"", "\"text\":\"" + std::string(1025, 'a') + "\"", "text is too long");
+    fails("\"text\":\"A\"", "\"text\":4", "is no text");
     auto many = std::string{};
     for (auto index = 0; index < 65; ++index) many += std::string(index ? "," : "") + "{\"id\":\"v" + std::to_string(index) + "\",\"type\":\"int\",\"value\":[1]}";
-    fails("\"values\":[", "\"values\":[" + many + ",", "at most 64");
+    fails("\"values\":[", "\"values\":[" + many + ",", "has too many rows");
     const auto graph = json.find("\"renderGraph\":\"");
     LIBERAFX_CHECK(graph != std::string::npos);
     fails("\"renderGraph\":\"", "\"renderGraph\":\"AAAA", "Render Graph");

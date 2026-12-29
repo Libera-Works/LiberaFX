@@ -105,8 +105,8 @@ public static class GpuBatchReport
                 if (template.GpuPrograms.Length == 0) continue;
                 Array.Clear(message);
                 var gpu = SpawnableGroupPackageBinary.GpuBlock(template.GpuContainers, template.GpuPrograms);
-                var result = read(gpu, (ulong)gpu.Length, template.RenderConfiguration,
-                    (ulong)template.RenderConfiguration.Length, 0, out var payload, message, (ulong)message.Length);
+                var draws = SpawnableGroupPackageBinary.DrawBlock(template.RenderConfiguration);
+                var result = read(gpu, (ulong)gpu.Length, draws, (ulong)draws.Length, 0, out var payload, message, (ulong)message.Length);
                 if (result != 0 || payload == IntPtr.Zero)
                     throw new InvalidOperationException("Core rejected a template's GPU programs: " +
                         System.Text.Encoding.UTF8.GetString(message, 0, Math.Max(0, Array.IndexOf(message, (byte)0))));

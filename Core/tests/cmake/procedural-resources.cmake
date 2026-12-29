@@ -34,12 +34,12 @@ foreach(name noise tile)
 endforeach()
 if(LIBERAFX_BUILD_INTEROP)
     add_executable(liberafx_interop_adapters_tests tests/Interop/InteropAdaptersTests.cpp)
-    target_link_libraries(liberafx_interop_adapters_tests PRIVATE liberafx_native)
+    target_link_libraries(liberafx_interop_adapters_tests PRIVATE liberafx_block_writer liberafx_native)
     target_compile_features(liberafx_interop_adapters_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})
     if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
         add_test(NAME liberafx_interop_adapters_tests COMMAND liberafx_interop_adapters_tests
             "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/samples/CpuRibbonFaceCamera.lfxp"
-            "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/procedural/Beam.render.json"
+            "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/procedural/Beam.lfdr"
             "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/procedural/SplinePetals.lfxp"
             "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/procedural/GpuSplinePetals.lfxp"
             "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/draw-order/per-view-ribbon.lfxp"

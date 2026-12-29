@@ -416,16 +416,20 @@ public static class PackageBlock
             if (field.Absent is not { } absent) return false;
             using var expected = JsonDocument.Parse(absent);
             var value = expected.RootElement;
-            return field.Type switch
-            {
-                PackageFieldType.F32 => BitConverter.Int32BitsToSingle(Int(place)) == (float)value.GetDouble(),
-                PackageFieldType.F64 => BinaryPrimitives.ReadDoubleLittleEndian(block.AsSpan(place)) == value.GetDouble(),
-                PackageFieldType.Bool => Int(place) != 0 == value.GetBoolean(),
-                PackageFieldType.Enum => field.Choices[Int(place)] == value.GetString(),
-                PackageFieldType.Name => Text(Int(place)) == value.GetString(),
-                _ => Int(place) == value.GetInt64()
-            };
+            if (field.Type is PackageFieldType.Bytes or PackageFieldType.DataF32 or PackageFieldType.DataF64) return Int(place + 4) == 0;
+            return field.Lanes == 1 ? IsValue(field, place, value)
+                : value.EnumerateArray().Select((lane, index) => IsValue(field, place + index * LaneBytes(field.Type), lane)).All(same => same);
         }
+
+        private bool IsValue(PackageField field, int place, JsonElement value) => field.Type switch
+        {
+            PackageFieldType.F32 => BitConverter.Int32BitsToSingle(Int(place)) == (float)value.GetDouble(),
+            PackageFieldType.F64 => BinaryPrimitives.ReadDoubleLittleEndian(block.AsSpan(place)) == value.GetDouble(),
+            PackageFieldType.Bool => Int(place) != 0 == value.GetBoolean(),
+            PackageFieldType.Enum => field.Choices[Int(place)] == value.GetString(),
+            PackageFieldType.Name => Text(Int(place)) == value.GetString(),
+            _ => Int(place) == value.GetInt64()
+        };
 
         private string Text(int offset)
         {

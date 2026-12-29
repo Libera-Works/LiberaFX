@@ -1,5 +1,4 @@
-// #139 GPU payloads (liberafx/engine/Gpu/LbGpuPayload.h): SHA-256, strict Base64, ids, packed words, and the records
-// of an LFGE block that every draw has: target, bounds, materials and inputs.
+// #139 GPU payloads (liberafx/engine/Gpu/LbGpuPayload.h): SHA-256, strict Base64, ids and packed words.
 #include "LbGpuPayloadDetail.h"
 
 #include <algorithm>
@@ -210,13 +209,6 @@ auto floatWord(const std::uint8_t* bytes) noexcept -> float
     return value;
 }
 
-auto isId(const Id& id) noexcept -> bool
-{
-    return std::any_of(id.begin(), id.end(), [](std::uint8_t byte) { return byte != 0; });
-}
-
-auto nodeId(std::string_view text, Id& out) noexcept -> bool { return text.size() == 36 && guid(text, out) && isId(out); }
-
 auto token(std::string_view text) noexcept -> bool
 {
     return !text.empty() && text.size() <= 128 && text.find('\0') == std::string_view::npos;
@@ -230,127 +222,6 @@ auto identity(std::string_view text) noexcept -> bool
 auto tag(std::string_view text) noexcept -> bool
 {
     return !text.empty() && text.size() <= kLbMaxTagBytes && text.find('\0') == std::string_view::npos;
-}
-
-auto path(const std::string& base, const char* member) -> std::string
-{
-    return base.empty() ? std::string(member) : base + "." + member;
-}
-
-auto path(const std::string& base, std::size_t index) -> std::string
-{
-    return base + "[" + std::to_string(index) + "]";
-}
-
-auto target(const BlockReader& in, blocks::Rows<blocks::GpuTargetRecord> row, const std::string& where, draw::Target& out) -> bool
-{
-    out = {};
-    const auto* record = in.row(row);
-    if (!record) return true; // no target: the framebuffer, Sort Group 0, order 0
-    const auto path = where + ".target";
-    const auto& groups = in.reader.sortGroups;
-    out.kind = static_cast<draw::TargetKind>(record->kind);
-    if (out.kind == draw::TargetKind::RenderTexture)
-    {
-        out.slot = in.string(record->slot);
-        if (out.slot.empty()) return in.fail(path, "a renderTexture target names its slot");
-        out.blend = static_cast<draw::SlotBlend>(record->blend);
-    }
-    else
-    {
-        if (!within(record->group, -1, 15)) return in.fail(path, "group must be 0..15");
-        out.group = static_cast<std::uint32_t>(std::max(record->group, 0));
-        if (out.group > 0 && out.group >= groups.size()) return in.fail(path, "group names a missing Sort Group");
-        out.globalOrder = out.group < groups.size() ? groups[out.group] : 0;
-    }
-    if (!whole(record->order, 0, draw::kLbMaxOrder, out.order)) return in.fail(path, "order must be 0..2^20");
-    if (record->levels != levels::kLbNoLevels && (record->levels < 0 || static_cast<std::size_t>(record->levels) >= in.reader.levelEntries))
-        return in.fail(path, "levels names a missing drawLevels entry");
-    out.levels = record->levels;
-    return true;
-}
-
-auto bounds(const BlockReader& in, blocks::Rows<blocks::GpuBoundsRecord> row, const std::string& where, std::optional<draw::Bounds>& out) -> bool
-{
-    out.reset();
-    const auto* record = in.row(row);
-    if (!record) return true;
-    const auto path = where + ".bounds";
-    if (!within(record->padding, 0.0, draw::kLbMaxBoundsPadding)) return in.fail(path, "padding must be 0..1e6");
-    for (auto lane = 0u; lane < 3u; ++lane)
-    {
-        if (std::fabs(record->center[lane]) > draw::kLbMaxBoundsLane) return in.fail(path, "center must be 3 numbers within ±1e7");
-        if (!within(record->extent[lane], 0.0, draw::kLbMaxBoundsLane)) return in.fail(path, "extent must be 3 numbers in 0..1e7");
-    }
-    out = draw::Bounds{static_cast<draw::BoundsMode>(record->mode), record->padding, record->center, record->extent};
-    return true;
-}
-
-namespace gpu_payload_codec_detail {
-
-auto input(const BlockReader& in, const blocks::GpuInputRecord& record, const std::string& path, draw::Input& out) -> bool
-{
-    out.id = in.string(record.id);
-    if (out.id.empty() || !whole(record.width, 1, 4, out.width)) return in.fail(path, "an input needs an id and width 1..4");
-    if (record.sourceComponent > 3 || record.sourceComponent + out.width > 4) return in.fail(path, "sourceComponent + width must be at most 4");
-    out.sourceComponent = record.sourceComponent;
-    out.source = optionalId(record.sourceNodeId);
-    std::copy_n(record.defaults.begin(), out.width, out.defaults.begin());
-    const auto* parameter = in.row(record.materialParameter);
-    if (!parameter) return true;
-    auto result = draw::MaterialParameter{in.string(parameter->name),
-        parameter->kind == blocks::GpuParameterKind::None ? out.width > 1 : parameter->kind == blocks::GpuParameterKind::Vector,
-        parameter->slot, parameter->association, parameter->index};
-    if (result.name.empty() || !within(result.slot, 0, 255) || !within(result.association, 0, 2) || !within(result.index, -1, 255))
-        return in.fail(path + ".materialParameter", "needs a name, slot 0..255, association 0..2 and index -1..255");
-    out.parameter = std::move(result);
-    return true;
-}
-
-} // namespace gpu_payload_codec_detail
-
-auto resources(const BlockReader& in, blocks::Rows<blocks::GpuMaterialRecord> materialRows, blocks::Rows<blocks::GpuTextureRecord> textureRows,
-    blocks::Rows<blocks::GpuInputRecord> inputRows, const std::string& where, std::vector<draw::MaterialSlot>& materials,
-    std::vector<draw::Texture>& textures, std::vector<draw::Input>& inputs) -> bool
-{
-    materials.clear();
-    textures.clear();
-    inputs.clear();
-    for (const auto& record : in.rows(materialRows))
-    {
-        if (!within(record.slot, 0, 255)) return in.fail(where + ".materials", "each entry needs slot 0..255 and a path");
-        materials.push_back({record.slot, in.string(record.path)});
-    }
-    for (const auto& record : in.rows(textureRows))
-    {
-        if (in.text(record.name).empty() || !within(record.slot, 0, 255) || !within(record.association, 0, 2) || !within(record.index, -1, 255))
-            return in.fail(where + ".textures", "each entry needs a name, slot 0..255, association 0..2 and index -1..255");
-        textures.push_back({in.string(record.name), record.slot, in.string(record.path), record.association, record.index});
-    }
-    const auto list = in.rows(inputRows);
-    inputs.resize(list.size());
-    for (auto index = std::size_t{}; index < list.size(); ++index)
-        if (!gpu_payload_codec_detail::input(in, list[index], path(where + ".inputs", index), inputs[index])) return false;
-    return true;
-}
-
-auto packetNames(const BlockReader& in, blocks::Rows<blocks::GpuOperatorRecord> operators, blocks::Rows<blocks::GpuOperatorPackRecord> packs) -> PacketNames
-{
-    auto names = PacketNames{};
-    names.operators.reserve(operators.count);
-    for (const auto& record : in.rows(operators)) names.operators.push_back({record.op, in.text(record.name)});
-    names.packs.reserve(packs.count);
-    for (const auto& record : in.rows(packs))
-        names.packs.push_back({in.text(record.id), in.text(record.table), in.text(record.version), in.text(record.source)});
-    return names;
-}
-
-auto graphSource(const BlockReader& in, const blocks::GpuRenderGraphRecord& record) -> GraphSource
-{
-    const auto packet = in.block.data(record.packet);
-    auto graph = GraphSource{{packet.begin(), packet.end()}, record.stride, {}, packetNames(in, record.operators, record.operatorPacks)};
-    for (const auto& output : in.rows(record.outputs)) graph.outputs.push_back({in.text(output.id), output.offset, output.width});
-    return graph;
 }
 
 } // namespace liberafx::gpu_payload::detail

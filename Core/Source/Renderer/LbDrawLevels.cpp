@@ -1,6 +1,6 @@
 #include "liberafx/engine/Renderer/LbDrawLevels.h"
 
-#include "liberafx/engine/Package/LbJson.h"
+#include "liberafx/engine/Package/LbPackageBlocks.generated.h"
 
 #include <algorithm>
 #include <cmath>
@@ -8,98 +8,58 @@
 
 namespace liberafx::levels {
 
-auto parse(const json::Value& value, DrawLevels& out, std::string& message, std::uint32_t featureLevel) -> Result
+auto read(const blocks::Block& block, DrawLevels& out, std::string& message, std::uint32_t featureLevel) -> Result
 {
     out = {};
-    if (value.isNull()) return Result::Ok;
+    const auto* value = block.row(block.table<blocks::DrawScopeRecord>()[0].levels);
+    if (!value) return Result::Ok;
     const auto fail = [&message](std::string what) {
         message = "drawLevels: " + std::move(what);
         return Result::InvalidBinary;
     };
-    if (!value.isObject()) return fail("expected an object");
     auto result = DrawLevels{};
     result.present = true;
-    if (value.has("hysteresis"))
+    result.hysteresis = value->hysteresis;
+    result.transition = value->transition;
+    result.defaultTier = value->defaultTier;
+    if (result.hysteresis < 0 || result.hysteresis > kLbMaxLodHysteresis) return fail("hysteresis must be 0..0.5");
+    if (result.transition < 0 || result.transition > kLbMaxLodTransition) return fail("transition must be 0..10 seconds");
+    if (result.defaultTier >= kLbQualityTierCount) return fail("defaultTier must be 0..4");
+    const auto tiers = block.rows(value->tiers);
+    if (!tiers.empty() && tiers.size() != kLbQualityTierCount) return fail("tiers must list 5 band lists");
+    for (auto tier = std::size_t{}; tier < tiers.size(); ++tier)
     {
-        const auto& hysteresis = value["hysteresis"];
-        if (!hysteresis.isNumber() || !std::isfinite(hysteresis.number()) || hysteresis.number() < 0 ||
-            hysteresis.number() > kLbMaxLodHysteresis)
-            return fail("hysteresis must be 0..0.5");
-        result.hysteresis = hysteresis.number();
-    }
-    if (value.has("transition"))
-    {
-        const auto& transition = value["transition"];
-        if (!transition.isNumber() || !std::isfinite(transition.number()) || transition.number() < 0 ||
-            transition.number() > kLbMaxLodTransition)
-            return fail("transition must be 0..10 seconds");
-        result.transition = transition.number();
-    }
-    if (value.has("defaultTier"))
-    {
-        const auto& tier = value["defaultTier"];
-        if (!tier.isNumber() || tier.number() != std::floor(tier.number()) || tier.number() < 0 ||
-            tier.number() >= kLbQualityTierCount)
-            return fail("defaultTier must be 0..4");
-        result.defaultTier = static_cast<std::uint32_t>(tier.number());
-    }
-    const auto& tiers = value["tiers"];
-    if (!tiers.isNull())
-    {
-        if (!tiers.isArray() || tiers.size() != kLbQualityTierCount) return fail("tiers must list 5 band lists");
-        for (auto tier = 0u; tier < kLbQualityTierCount; ++tier)
+        const auto list = block.data<double>(tiers[tier].bands);
+        if (list.size() > kLbMaxLodBands) return fail("a tier has at most 64 LOD bands");
+        for (const auto band : list)
         {
-            const auto& list = tiers.at(tier);
-            if (!list.isArray() || list.size() > kLbMaxLodBands) return fail("a tier has at most 64 LOD bands");
-            auto previous = 0.0;
-            for (const auto& band : list.items())
-            {
-                if (!band.isNumber() || !std::isfinite(band.number()) || band.number() <= previous ||
-                    band.number() > kLbMaxLodDistance)
-                    return fail("LOD band distances must be finite, above 0 and increasing");
-                previous = band.number();
-                result.bands[tier].push_back(previous);
-            }
+            if (band <= (result.bands[tier].empty() ? 0.0 : result.bands[tier].back()) || band > kLbMaxLodDistance)
+                return fail("LOD band distances must be above 0 and increasing");
+            result.bands[tier].push_back(band);
         }
     }
-    const auto& entries = value["entries"];
-    if (!entries.isNull() && (!entries.isArray() || entries.size() > kLbMaxLevelEntries))
-        return fail("at most 4096 entries");
-    for (const auto& tiersOfEntry : entries.items())
+    const auto entries = block.rows(value->entries);
+    result.entries.reserve(entries.size());
+    for (const auto& entry : entries)
     {
-        if (!tiersOfEntry.isArray() || tiersOfEntry.size() != kLbQualityTierCount) return fail("an entry lists 5 tiers");
         auto membership = Membership{};
+        if (entry.all >> kLbQualityTierCount != 0) return fail("an entry has 5 tiers");
         for (auto tier = 0u; tier < kLbQualityTierCount; ++tier)
         {
-            const auto& entry = tiersOfEntry.at(tier);
             auto& slot = membership.tiers[tier];
-            if (entry.isBool()) { slot.all = entry.boolean(); slot.bands = 0; continue; }
-            if (!entry.isArray()) return fail("a tier entry is true, false or a band list");
-            slot.all = false;
-            for (const auto& band : entry.items())
-            {
-                if (!band.isNumber() || std::floor(band.number()) != band.number() || band.number() < 0 ||
-                    band.number() >= static_cast<double>(result.bands[tier].size()))
-                    return fail("an entry names a band its tier does not have");
-                slot.bands |= std::uint64_t{1} << static_cast<unsigned>(band.number());
-            }
+            slot.all = (entry.all >> tier & 1u) != 0;
+            slot.bands = entry.bands[tier * 2] | std::uint64_t{entry.bands[tier * 2 + 1]} << 32;
+            const auto count = result.bands[tier].size();
+            if (slot.all ? slot.bands != 0 : count < 64 && slot.bands >> count != 0) return fail("an entry names a band its tier does not have");
+        }
+        if (entry.offAt >= 1u << kLbMaxFeatureLevel) return fail("offAt must be 0..7");
+        membership.offAt = static_cast<std::uint8_t>(entry.offAt);
+        if (offAt(membership.offAt, featureLevel))
+        {
+            membership.leftOut = true;
+            membership.tiers.fill({false, 0});
         }
         result.entries.push_back(membership);
-    }
-    const auto& masks = value["offAt"];
-    if (!masks.isNull())
-    {
-        if (!masks.isArray() || masks.size() != result.entries.size()) return fail("offAt must have a value for each entry");
-        for (auto index = 0u; index < masks.size(); ++index)
-        {
-            const auto mask = masks.at(index).integer(-1);
-            if (mask < 0 || mask >= 1 << kLbMaxFeatureLevel) return fail("offAt must be 0..7");
-            auto& entry = result.entries[index];
-            entry.offAt = static_cast<std::uint8_t>(mask);
-            if (!offAt(entry.offAt, featureLevel)) continue;
-            entry.leftOut = true;
-            entry.tiers.fill({false, 0});
-        }
     }
     out = std::move(result);
     return Result::Ok;

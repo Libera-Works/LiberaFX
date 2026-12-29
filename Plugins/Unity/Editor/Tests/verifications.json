@@ -976,7 +976,8 @@
     "LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunRibbon": {
       "group": true,
       "env": {
-        "LIBERAFX_UNITY_GAMEIO_FIXTURE": "{fixtures}/adapter/GameIo.lfxp"
+        "LIBERAFX_UNITY_GAMEIO_FIXTURE": "{fixtures}/adapter/GameIo.lfxp",
+        "LIBERAFX_UNITY_RIBBON_RENDER": "{fixtures}/spawnable/spawnable.red-ribbon.lfdr"
       },
       "draws": true,
       "timeoutSeconds": 600,
@@ -985,12 +986,12 @@
     "LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunRibbonPackage": {
       "group": true,
       "env": {
-        "LIBERAFX_UNITY_RIBBON_FIXTURE": "{fixtures}/ribbon/ribbon.lfxp"
+        "LIBERAFX_UNITY_RIBBON_FIXTURE": "{fixtures}/spawnable/spawnable.ribbon.lfxp"
       },
       "draws": true,
       "timeoutSeconds": 600,
       "quit": true,
-      "$comment": "A synthetic package whose root holds the XY red-to-green ribbon (CreateRibbonSmokeFixture.py output)."
+      "$comment": "A synthetic package whose root holds the XY red-to-green ribbon (Tests/RenderBlockFixtures.cs)."
     },
     "LiberaFx.Unity.Editor.LiberaFxResourceIdentityVerification.RunBatch": {
       "freshProject": true,

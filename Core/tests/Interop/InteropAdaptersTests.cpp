@@ -1,4 +1,5 @@
 // #139: ribbon and procedural adapters through the C ABI (liberafx/Renderer.h).
+#include "../Package/PackageBlockText.h"
 #include "liberafx/LiberaFX.h"
 
 #include <algorithm>
@@ -33,12 +34,12 @@ void ribbon(const char* path)
     auto size = uint64_t{};
     require(libera_spawnable_host_copy_root_payload(host, LIBERA_SPAWNABLE_RENDER_CONFIGURATION, nullptr, 0, &size) ==
         LIBERA_OK && size > 0);
-    auto json = std::vector<uint8_t>(size);
-    require(libera_spawnable_host_copy_root_payload(host, LIBERA_SPAWNABLE_RENDER_CONFIGURATION, json.data(), size,
+    auto block = std::vector<uint8_t>(size);
+    require(libera_spawnable_host_copy_root_payload(host, LIBERA_SPAWNABLE_RENDER_CONFIGURATION, block.data(), size,
         &size) == LIBERA_OK);
     auto description = LiberaRenderDescriptionHandle{};
     char message[256];
-    require(libera_render_describe(json.data(), size, 0, 0, &description, message, sizeof(message)) == LIBERA_OK);
+    require(libera_render_describe(block.data(), size, 0, 0, &description, message, sizeof(message)) == LIBERA_OK);
     auto info = LiberaRenderDescriptionInfo{};
     info.structSize = sizeof(info);
     require(libera_render_description_info(description, &info) == LIBERA_OK);
@@ -97,10 +98,10 @@ void ribbon(const char* path)
 
 void procedural(const char* path)
 {
-    const auto json = load(path);
+    const auto block = load(path);
     auto description = LiberaRenderDescriptionHandle{};
     char message[256];
-    require(libera_render_describe(json.data(), json.size(), 0, 0, &description, message, sizeof(message)) == LIBERA_OK);
+    require(libera_render_describe(block.data(), block.size(), 0, 0, &description, message, sizeof(message)) == LIBERA_OK);
     auto count = 0u;
     require(libera_render_description_procedural_count(description, &count) == LIBERA_OK && count == 3);
     auto kinds = 0u;
@@ -181,11 +182,12 @@ void procedural(const char* path)
     libera_render_description_destroy(description);
 
     // A bad definition is refused when the description is read.
-    auto text = std::string(json.begin(), json.end());
+    auto text = liberafx::blocks::test::drawText(block);
     const auto at = text.find("\"definition\":\"");
     require(at != std::string::npos);
     text[at + 14] = text[at + 14] == 'A' ? 'B' : 'A';
-    require(libera_render_describe(reinterpret_cast<const uint8_t*>(text.data()), text.size(), 0, 0, &description,
+    const auto bad = liberafx::blocks::test::drawBlock(text);
+    require(libera_render_describe(bad.data(), bad.size(), 0, 0, &description,
         message, sizeof(message)) == LIBERA_INVALID_BINARY && !description);
     std::printf("procedural: %u resources\n", count);
 }
@@ -198,11 +200,11 @@ void modelOfASpline(const char* path)
     require(libera_spawnable_host_create(bytes.data(), bytes.size(), 8, 64 * 1024 * 1024, 1024, 10000, &host) == LIBERA_OK);
     auto size = uint64_t{};
     require(libera_spawnable_host_copy_root_payload(host, LIBERA_SPAWNABLE_RENDER_CONFIGURATION, nullptr, 0, &size) == LIBERA_OK);
-    auto json = std::vector<uint8_t>(size);
-    require(libera_spawnable_host_copy_root_payload(host, LIBERA_SPAWNABLE_RENDER_CONFIGURATION, json.data(), size, &size) == LIBERA_OK);
+    auto block = std::vector<uint8_t>(size);
+    require(libera_spawnable_host_copy_root_payload(host, LIBERA_SPAWNABLE_RENDER_CONFIGURATION, block.data(), size, &size) == LIBERA_OK);
     auto description = LiberaRenderDescriptionHandle{};
     char text[512];
-    require(libera_render_describe(json.data(), size, 0, 0, &description, text, sizeof(text)) == LIBERA_OK);
+    require(libera_render_describe(block.data(), size, 0, 0, &description, text, sizeof(text)) == LIBERA_OK);
     auto count = 0u;
     require(libera_render_description_procedural_count(description, &count) == LIBERA_OK);
     auto adapter = LiberaProceduralAdapterHandle{};
@@ -265,12 +267,12 @@ void ribbonViews(const char* path)
     require(libera_spawnable_host_create(bytes.data(), bytes.size(), 8, 64 * 1024 * 1024, 1024, 10000, &host) == LIBERA_OK);
     auto size = uint64_t{};
     require(libera_spawnable_host_copy_root_payload(host, LIBERA_SPAWNABLE_RENDER_CONFIGURATION, nullptr, 0, &size) == LIBERA_OK);
-    auto json = std::vector<uint8_t>(size);
-    require(libera_spawnable_host_copy_root_payload(host, LIBERA_SPAWNABLE_RENDER_CONFIGURATION, json.data(), size,
+    auto block = std::vector<uint8_t>(size);
+    require(libera_spawnable_host_copy_root_payload(host, LIBERA_SPAWNABLE_RENDER_CONFIGURATION, block.data(), size,
         &size) == LIBERA_OK);
     auto description = LiberaRenderDescriptionHandle{};
     char message[256];
-    require(libera_render_describe(json.data(), size, 0, 0, &description, message, sizeof(message)) == LIBERA_OK);
+    require(libera_render_describe(block.data(), size, 0, 0, &description, message, sizeof(message)) == LIBERA_OK);
     auto info = LiberaRenderDescriptionInfo{};
     info.structSize = sizeof(info);
     require(libera_render_description_info(description, &info) == LIBERA_OK);

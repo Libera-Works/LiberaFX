@@ -231,7 +231,7 @@ internal static class GpuPointSetSourceTests
         Check(Export<Release>("libera_spawnable_host_release")(host));
 
         // The packets as the engines read them: the second Emit Event carries the number of its name (#347).
-        byte[] gpu = SpawnableGroupPackageBinary.GpuBlock(package.RootGpuContainers, package.RootGpuPrograms), render = package.RootRenderConfiguration, message = new byte[512];
+        byte[] gpu = SpawnableGroupPackageBinary.GpuBlock(package.RootGpuContainers, package.RootGpuPrograms), render = SpawnableGroupPackageBinary.DrawBlock(package.RootRenderConfiguration), message = new byte[512];
         Require(Export<ReadPayload>("libera_gpu_payload_read")(gpu, (ulong)gpu.Length, render, (ulong)render.Length, 0,
             out var payload, message, (ulong)message.Length) == 0, "Core reads the programs: " + System.Text.Encoding.UTF8.GetString(message).TrimEnd('\0'));
         Export<DestroyPayload>("libera_gpu_payload_destroy")(payload);

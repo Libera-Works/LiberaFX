@@ -16,24 +16,6 @@ namespace liberafx::package_libraries {
 
 namespace detail {
 
-constexpr std::string_view kLbLibraryReference = "{\"$library\":\"";
-
-auto hexDigit(std::uint8_t value) -> char
-{
-    return static_cast<char>(value < 10 ? '0' + value : 'a' + (value - 10));
-}
-
-auto keyHex(const std::array<std::uint8_t, 16>& key) -> std::string
-{
-    auto text = std::string(32, '0');
-    for (auto index = std::size_t{}; index < key.size(); ++index)
-    {
-        text[index * 2] = hexDigit(static_cast<std::uint8_t>(key[index] >> 4));
-        text[index * 2 + 1] = hexDigit(static_cast<std::uint8_t>(key[index] & 15u));
-    }
-    return text;
-}
-
 auto hexValue(char digit) -> std::uint8_t
 {
     return static_cast<std::uint8_t>(digit <= '9' ? digit - '0' : digit - 'a' + 10);
@@ -142,49 +124,11 @@ auto validEntries(const std::vector<Entry>& entries) -> bool
     return true;
 }
 
-auto expandBlob(const std::vector<Entry>& entries, std::vector<std::uint8_t>& json, std::vector<bool>& used) -> bool
+// Every sprite animation of a checked block that names an entry gets its values.
+template <typename Record>
+static auto expandValues(const blocks::BlockInfo& info, const std::vector<Entry>& entries, blocks::Block& block, std::vector<std::uint8_t>& bytes,
+    std::vector<bool>& used) -> bool
 {
-    const auto text = std::string_view(reinterpret_cast<const char*>(json.data()), json.size());
-    if (text.find(detail::kLbLibraryReference) == std::string_view::npos) return true;
-    auto keys = std::vector<std::string>{};
-    keys.reserve(entries.size());
-    for (const auto& entry : entries) keys.push_back(detail::keyHex(entry.key));
-    auto result = std::vector<std::uint8_t>{};
-    result.reserve(json.size());
-    auto copied = std::size_t{};
-    auto at = text.find(detail::kLbLibraryReference);
-    while (at != std::string_view::npos)
-    {
-        const auto hexStart = at + detail::kLbLibraryReference.size();
-        if (hexStart + 34 > text.size() || text[hexStart + 32] != '"' || text[hexStart + 33] != '}') return false;
-        const auto hex = text.substr(hexStart, 32);
-        const auto found = std::find(keys.begin(), keys.end(), hex);
-        if (found == keys.end()) return false;
-        const auto index = static_cast<std::size_t>(found - keys.begin());
-        used[index] = true;
-        if (entries[index].kind == kLbPackageLibraryVertexAnimation)
-        {
-            at = text.find(detail::kLbLibraryReference, hexStart);
-            continue;
-        }
-        if (entries[index].kind != kLbPackageLibrarySpriteAnimation) return false;
-        result.insert(result.end(), json.begin() + static_cast<std::ptrdiff_t>(copied), json.begin() + static_cast<std::ptrdiff_t>(at));
-        result.insert(result.end(), entries[index].payload.begin(), entries[index].payload.end());
-        copied = hexStart + 34;
-        at = text.find(detail::kLbLibraryReference, copied);
-    }
-    result.insert(result.end(), json.begin() + static_cast<std::ptrdiff_t>(copied), json.end());
-    json = std::move(result);
-    return true;
-}
-
-auto expandBlock(const std::vector<Entry>& entries, std::vector<std::uint8_t>& gpu, std::vector<bool>& used) -> bool
-{
-    using Record = blocks::GpuSpriteAnimationRecord;
-    if (gpu.empty()) return true;
-    auto block = blocks::Block{};
-    auto message = std::string{};
-    if (block.open(blocks::kLbGpuBlock, gpu.data(), gpu.size(), message) != blocks::BlockFault::None) return false;
     const auto records = block.table<Record>();
     // Which entry each record names.
     auto places = std::vector<const Entry*>(records.size(), nullptr);
@@ -203,21 +147,47 @@ auto expandBlock(const std::vector<Entry>& entries, std::vector<std::uint8_t>& g
     });
     for (auto row = std::size_t{}; row < places.size(); ++row)
         std::fill_n(expanded.begin() + static_cast<std::ptrdiff_t>(first + row * sizeof(Record) + offsetof(Record, library)), sizeof(blocks::Id), std::uint8_t{});
-    gpu = std::move(expanded);
+    bytes = std::move(expanded);
     // The values of an entry are checked with the block they are in.
-    return block.open(blocks::kLbGpuBlock, gpu.data(), gpu.size(), message) == blocks::BlockFault::None;
+    auto message = std::string{};
+    return block.open(info, bytes.data(), bytes.size(), message) == blocks::BlockFault::None;
+}
+
+auto expandGpu(const std::vector<Entry>& entries, std::vector<std::uint8_t>& gpu, std::vector<bool>& used) -> bool
+{
+    if (gpu.empty()) return true;
+    auto block = blocks::Block{};
+    auto message = std::string{};
+    return block.open(blocks::kLbGpuBlock, gpu.data(), gpu.size(), message) == blocks::BlockFault::None &&
+        expandValues<blocks::GpuSpriteAnimationRecord>(blocks::kLbGpuBlock, entries, block, gpu, used);
+}
+
+auto expandDraws(const std::vector<Entry>& entries, std::vector<std::uint8_t>& draws, std::vector<bool>& used) -> bool
+{
+    if (draws.empty()) return true;
+    auto block = blocks::Block{};
+    auto message = std::string{};
+    if (block.open(blocks::kLbDrawBlock, draws.data(), draws.size(), message) != blocks::BlockFault::None) return false;
+    for (const auto& resource : block.table<blocks::DrawProceduralRecord>()) // #351
+    {
+        if (resource.animation == blocks::Id{}) continue;
+        const auto found = std::find_if(entries.begin(), entries.end(), [&](const Entry& entry) { return entry.key == resource.animation; });
+        if (found == entries.end() || found->kind != kLbPackageLibraryVertexAnimation) return false;
+        used[static_cast<std::size_t>(found - entries.begin())] = true;
+    }
+    return expandValues<blocks::DrawSpriteAnimationRecord>(blocks::kLbDrawBlock, entries, block, draws, used);
 }
 
 auto expand(const std::vector<Entry>& entries, SpawnablePackage& package) -> bool
 {
     auto used = std::vector<bool>(entries.size(), false);
-    if (!expandBlob(entries, package.rootRenderConfiguration, used) || !expandBlock(entries, package.rootGpuBlock, used)) return false;
+    if (!expandDraws(entries, package.rootRenderConfiguration, used) || !expandGpu(entries, package.rootGpuBlock, used)) return false;
     for (auto& item : package.templates)
-        if (!expandBlob(entries, item.renderConfiguration, used) || !expandBlock(entries, item.gpuBlock, used)) return false;
+        if (!expandDraws(entries, item.renderConfiguration, used) || !expandGpu(entries, item.gpuBlock, used)) return false;
     for (auto index = std::size_t{}; index < entries.size(); ++index)
     {
         const auto& entry = entries[index];
-        if (entry.kind == kLbPackageLibrarySpriteAnimation || entry.kind == kLbPackageLibrarySpriteValues)
+        if (entry.kind == kLbPackageLibrarySpriteValues)
         {
             if (!used[index]) return false;
         }

@@ -3,7 +3,7 @@
 #include "../../Source/Package/LbPackageLibraries.h"
 #include "../Gpu/GpuPayloadFixture.h"
 #include "../TestCheck.h"
-#include "PackageBlockEncoder.h"
+#include "PackageBlockText.h"
 
 #include <algorithm>
 #include <array>
@@ -32,7 +32,7 @@ void put(Bytes& bytes, std::size_t at, std::uint32_t value) { std::memcpy(bytes.
 struct Opened final { BlockFault fault; std::string message; };
 
 // From memory of exactly this size, so that a checked build sees a read past the end.
-auto open(const Bytes& bytes) -> Opened
+auto open(const Bytes& bytes, const BlockInfo& info = kLbGpuBlock) -> Opened
 {
     const auto copy = std::unique_ptr<std::uint8_t[]>(new std::uint8_t[bytes.size() + 1]);
     auto out = Opened{};
@@ -41,7 +41,7 @@ auto open(const Bytes& bytes) -> Opened
         std::copy(bytes.begin(), bytes.end(), copy.get() + shift);
         auto block = Block{};
         auto message = std::string{};
-        const auto fault = block.open(kLbGpuBlock, copy.get() + shift, bytes.size(), message);
+        const auto fault = block.open(info, copy.get() + shift, bytes.size(), message);
         LIBERAFX_CHECK((fault == BlockFault::None) == message.empty() && (block.info() != nullptr) == message.empty());
         if (shift != 0) LIBERAFX_CHECK(fault == out.fault && message == out.message);
         out = {fault, message};
@@ -119,7 +119,7 @@ void wrongWords()
 {
     const auto bytes = full();
     const auto names = std::size_t{word(bytes, 16)};
-    const auto render = liberafx_gpu_payload_fixture::scope().render;
+    const auto render = test::drawBlock(liberafx_gpu_payload_fixture::scope().render);
     auto accepted = std::size_t{};
     for (auto at = std::size_t{}; at < names; at += 4)
         for (const auto value : {0u, 1u, 0x7fffffffu, 0x80000000u, 0xfffffff0u, 0xffffffffu, word(bytes, at) + 1, word(bytes, at) - 1, word(bytes, at) + 16})
@@ -134,7 +134,7 @@ void wrongWords()
             LIBERAFX_CHECK(at >= sizeof(BlockHeader) + word(bytes, 12) * sizeof(TableEntry) || value == word(bytes, at));
             ++accepted;
             auto out = liberafx::gpu_payload::ScopePayload{};
-            (void)liberafx::gpu_payload::readGpuPayload({changed.data(), changed.size(), reinterpret_cast<const std::uint8_t*>(render.data()), render.size()}, out);
+            (void)liberafx::gpu_payload::readGpuPayload({changed.data(), changed.size(), render.data(), render.size()}, out);
         }
     LIBERAFX_CHECK(accepted > 0);
 }
@@ -209,11 +209,110 @@ void library()
     package.rootGpuBlock = named;
     LIBERAFX_CHECK(!expand({}, package)); // no such entry
     auto text = entry;
-    text.kind = liberafx::kLbPackageLibrarySpriteAnimation;
+    text.kind = liberafx::kLbPackageLibraryVertexAnimation;
     LIBERAFX_CHECK(!expand({text}, package)); // an entry of another kind
     entry.payload.pop_back();
     package.rootGpuBlock = named;
     LIBERAFX_CHECK(!expand({entry}, package)); // no whole numbers
+}
+
+// The block of a render configuration has the same form and the same check; here is what is its own.
+// Converter/Gpu/PackageBlock.cs writes the same bytes (PackageBlockTests.cs).
+void fixedDrawBytes()
+{
+    const auto bytes = test::drawBlock(R"({"type":"render_config","nodes":[],"sortGroups":[{"globalOrder":-5}]})");
+    const auto scope = sizeof(DrawScopeRecord);
+    const auto group = 64 + (scope + 15) / 16 * 16;
+    LIBERAFX_CHECK(bytes.size() == group + 4 + 6 && std::string(bytes.begin(), bytes.begin() + 4) == "LFDR" && word(bytes, 4) == kLbDrawBlock.version);
+    LIBERAFX_CHECK(word(bytes, 12) == 2 && word(bytes, 16) == group + 4 && word(bytes, 20) == 6 && word(bytes, 36) == scope && word(bytes, 48) == DrawSortGroupRecord::kLbTable);
+    LIBERAFX_CHECK(word(bytes, group) == 0xfffffffbu && std::string(bytes.end() - 5, bytes.end() - 1) == "Game" && open(bytes, kLbDrawBlock).fault == BlockFault::None);
+}
+
+// One of nearly everything that a render configuration can have.
+auto draws() -> std::string
+{
+    const auto id = [](int digit) { return "\"" + std::string(8, static_cast<char>('0' + digit)) + "-1111-1111-1111-111111111111\""; };
+    const auto ids = [&](int count) { auto out = std::string("["); for (auto n = 1; n <= count; ++n) out += (n > 1 ? "," : "") + id(n); return out + "]"; };
+    const auto input = [&](const char* name, int width, const char* defaults) {
+        return std::string("{\"id\":\"") + name + "\",\"width\":" + std::to_string(width) + ",\"sourceNodeId\":" + id(5) + ",\"defaults\":[" + defaults + "]}";
+    };
+    const auto rows = input("row0", 4, "1,0,0,0") + "," + input("row1", 4, "0,1,0,0") + "," + input("row2", 4, "0,0,1,0") + "," + input("row3", 4, "0,0,0,1");
+    return R"({"type":"render_config","renderView":"Minimap","sortGroups":[{"globalOrder":3}],"defaultQualityTier":1,)"
+        R"("nodes":[{"kind":"debugText","nodeId":)" + id(1) + R"(,"text":"hello","assetPath":"","size":2,"inputs":[)" + rows + "," + input("visible", 1, "1") + R"(]}],)"
+        R"("cpuParticles":[{"kind":"ribbon","nodeId":)" + id(2) + R"(,"systemNodeId":)" + id(2) + R"(,"assetPath":"/Game/Ribbon","materials":[{"slot":0,"path":"/Game/M"}],"textures":[{"name":"Mask","slot":0,"path":"/Game/T"}],"target":{"group":0,"order":7,"levels":0},)"
+        R"("bounds":{"mode":"fixed","extent":[1,2,3]},"inputs":[)" + input("width", 1, "1") + "," + input("tint", 4, "1,1,1,1") + "," + input("position0", 3, "0,0,0") + "," +
+        input("position1", 3, "1,0,0") + R"(],"ribbon":{"sourceKind":"list","sourceNodeId":)" + id(2) + R"(,"capacity":0,"maxAge":0,"facing":"camera","uvMode":"stretch","up":[0,1,0],)"
+        R"("repeatLength":1,"headLength":0,"tailLength":0,"headRatio":0,"tailRatio":0,"headU":0,"tailU":0,"points":[{"position":[0,0,0],"width":1,"color":[1,1,1,1]},)"
+        R"({"position":[1,0,0],"width":1,"color":[1,1,1,1]}]}}],"drawLevels":{"tiers":[[],[10],[20,60],[],[]],"entries":[[true,[0],[0,1],false,true]],"offAt":[2]},)"
+        R"("proceduralResources":[{"nodeId":)" + id(6) + R"(,"kind":"VertexAnimation","name":"Crate","animationFrames":)" + id(7) + R"(}],)"
+        R"("gpuDrawTransforms":[{"nodeId":)" + id(8) + R"(,"rowNodeIds":)" + ids(4) + R"(}],"gpuDiscontinuity":[{"nodeId":)" + id(8) + R"(,"rowNodeIds":)" + ids(6) + R"(}],)"
+        R"("gpuBirthSpread":[{"node":)" + id(8) + R"(,"rows":)" + ids(4) + R"(,"rates":)" + ids(2) + R"(}],"ownerDrawRows":[)" + ids(4) + R"(],"featureLevels":{"wide":3,"narrow":1},)"
+        R"("checkedRenderers":["wide"],"simulationStops":[{"kind":"cpu","system":)" + id(8) + R"(,"tiers":3,"offAt":1}],"budget":{"group":"sparks","priority":-5,"whenOver":"stop"},)"
+        R"("gameTags":["fire","\u706b"]})";
+}
+
+void drawBlocks()
+{
+    const auto bytes = test::drawBlock(draws());
+    auto description = liberafx::draw::RenderDescription{};
+    auto error = liberafx::draw::DescribeError{};
+    const auto read = liberafx::draw::describeRender(bytes.data(), bytes.size(), description, true, &error);
+    if (read != liberafx::Result::Ok) std::fprintf(stderr, "%s\n", error.message.c_str());
+    LIBERAFX_CHECK(read == liberafx::Result::Ok && description.draws.size() == 2 && description.levels.entries.size() == 1 && description.procedural.size() == 1);
+    LIBERAFX_CHECK(description.levels.entries[0].tiers[2].bands == 3 && description.levels.entries[0].tiers[4].all && description.levels.entries[0].offAt == 2);
+    LIBERAFX_CHECK(test::drawBlock(test::drawText(bytes)) == bytes); // the text of a block is the whole of it
+
+    // What the bytes cannot be: each with the answer of describeRender, from memory of exactly this size.
+    const auto answer = [&](const Bytes& changed) {
+        const auto copy = std::unique_ptr<std::uint8_t[]>(new std::uint8_t[changed.size()]);
+        std::copy(changed.begin(), changed.end(), copy.get());
+        auto out = liberafx::draw::RenderDescription{};
+        error = {};
+        const auto result = liberafx::draw::describeRender(copy.get(), changed.size(), out, true, &error);
+        LIBERAFX_CHECK((result == liberafx::Result::Ok) == error.message.empty());
+        return result;
+    };
+    for (auto size = std::size_t{}; size < bytes.size(); ++size)
+    {
+        auto cut = Bytes(bytes.begin(), bytes.begin() + static_cast<std::ptrdiff_t>(size));
+        LIBERAFX_CHECK(answer(cut) == liberafx::Result::InvalidBinary);
+        if (size < sizeof(BlockHeader)) continue;
+        put(cut, 8, static_cast<std::uint32_t>(size)); // and with a header that agrees
+        LIBERAFX_CHECK(answer(cut) == liberafx::Result::InvalidBinary);
+    }
+    auto block = Block{};
+    auto message = std::string{};
+    LIBERAFX_CHECK(block.open(kLbDrawBlock, bytes.data(), bytes.size(), message) == BlockFault::None);
+    LIBERAFX_CHECK(answer(swapped(block)) == liberafx::Result::UnsupportedBinary && error.message.find("made for the other byte order") != std::string::npos);
+    const auto text = draws();
+    LIBERAFX_CHECK(answer(Bytes(text.begin(), text.end())) == liberafx::Result::UnsupportedBinary && error.message.find("export the effect again") != std::string::npos);
+    LIBERAFX_CHECK(answer(full()) == liberafx::Result::InvalidBinary && error.message.find("there is no LFDR block") != std::string::npos);
+    auto accepted = std::size_t{};
+    for (auto at = std::size_t{}; at < word(bytes, 16); at += 4)
+        for (const auto value : {0u, 1u, 0x7fffffffu, 0x80000000u, 0xfffffff0u, 0xffffffffu, word(bytes, at) + 1, word(bytes, at) - 1, word(bytes, at) + 16})
+        {
+            auto changed = bytes;
+            put(changed, at, value);
+            if (answer(changed) == liberafx::Result::Ok) ++accepted;
+        }
+    LIBERAFX_CHECK(accepted > 0);
+
+    const auto place = [&](const auto& record, std::size_t field) { return static_cast<std::size_t>(reinterpret_cast<const std::uint8_t*>(&record) - block.bytes()) + field; };
+    const auto wrong = [&](std::size_t at, std::uint32_t value, const char* expected) {
+        auto changed = bytes;
+        put(changed, at, value);
+        const auto result = answer(changed);
+        if (error.message.find(expected) == std::string::npos) std::fprintf(stderr, "expected '%s', got '%s'\n", expected, error.message.c_str());
+        LIBERAFX_CHECK(result == liberafx::Result::InvalidBinary && error.message.find(expected) != std::string::npos);
+    };
+    const auto& renderer = block.table<DrawRendererRecord>()[0];
+    const auto& scope = block.table<DrawScopeRecord>()[0];
+    wrong(place(renderer, offsetof(DrawRendererRecord, kind)), 99, "(DrawRenderer), record 0, field kind is no known choice");
+    wrong(place(renderer, offsetof(DrawRendererRecord, assetPath)), 2, "field assetPath names a place that is no start of a name");
+    wrong(place(scope, offsetof(DrawScopeRecord, renderers) + 4), 0xffffffffu, "(DrawScope), record 0, field cpuParticles");
+    wrong(place(scope, offsetof(DrawScopeRecord, ownerDrawRows) + 4), 0x10000000u, "(DrawScope), record 0, field ownerDrawRows names rows at a wrong place");
+    wrong(place(block.table<DrawTargetRecord>()[0], offsetof(DrawTargetRecord, levels)), 1, "target");
+    wrong(place(block.table<DrawTierRecord>()[1], offsetof(DrawTierRecord, bands) + 4), 7, "(DrawTier), record 1, field bands");
 }
 }
 
@@ -227,6 +326,8 @@ int main()
         wrongWords();
         places();
         library();
+        fixedDrawBytes();
+        drawBlocks();
     }
     catch (const std::exception& error)
     {

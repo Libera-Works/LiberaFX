@@ -1,5 +1,5 @@
 // #300 the material parameters a Sprite or Model draw gives every instance (docs/design/shared-materials.md, section 4).
-#include "LbDrawDescriptionDetail.h"
+#include "LbDrawBlockReader.h"
 
 #include <algorithm>
 #include <cmath>
@@ -9,41 +9,14 @@ namespace liberafx::draw {
 
 // materialParameters of a draw or a GPU renderer: passed parameters with their place in the output row, and the defaults of
 // the project's other ones below the highest channel. A block without an entry reads zeros.
-auto detail::materialParameters(Reader& reader, const json::Value& item, const std::string& path, bool sprite, std::uint32_t stride,
+auto detail::materialParameters(const BlockReader& in, const blocks::DrawRendererRecord& item, const std::string& path, bool sprite, std::uint32_t stride,
     MaterialParameters& out) -> bool
 {
-    out = {};
-    const auto& list = item["materialParameters"];
-    const auto animated = !sprite && item.has("animationOffset"); // #351
-    if (list.isNull() && !animated) return true;
-    const auto where = path + ".materialParameters";
-    if (!list.isNull() && (!list.isArray() || list.size() == 0 || list.size() > kLbMaxMaterialParameterBlocks))
-        return reader.fail(where, "expected 1 to 36 material parameters");
     auto entries = std::vector<MaterialParameterEntry>{};
-    for (auto index = 0u; index < list.size(); ++index)
-    {
-        const auto& value = list.at(index);
-        const auto at = where + "[" + std::to_string(index) + "]";
-        auto entry = MaterialParameterEntry{};
-        entry.name = std::string(value["name"].string());
-        if (!value.isObject() || !reader.whole(value["channel"], 0, kLbLastParameterChannel, entry.channel))
-            return reader.fail(at, "a material parameter needs its full name and its channel");
-        if (value.has("offset") && !reader.whole(value["offset"], 0, static_cast<std::int64_t>(stride) - 1, entry.offset))
-            return reader.fail(at, entry.name + ": the offset is outside the Render Graph's output row");
-        const auto& defaults = value["default"];
-        if (!defaults.isArray() || defaults.size() != 4) return reader.fail(at, entry.name + ": needs four default values");
-        for (auto lane = 0u; lane < 4; ++lane)
-        {
-            auto number = 0.0;
-            if (!reader.finite(defaults.at(lane), number)) return reader.fail(at, entry.name + ": the default must be finite");
-            entry.value[lane] = static_cast<float>(number);
-        }
-        entries.push_back(std::move(entry));
-    }
-    auto place = std::int64_t{-1};
-    if (animated && !reader.whole(item["animationOffset"], 0, static_cast<std::int64_t>(stride) - 1, place))
-        return reader.fail(path + ".animationOffset", "outside the Render Graph's output row");
-    return materialParameters(reader, std::move(entries), place, path, sprite, stride, out);
+    for (const auto& record : in.rows(item.materialParameters))
+        entries.push_back({record.channel, record.offset, record.values, in.string(record.name)});
+    if (item.animationOffset < -1) return in.fail(path + ".animationOffset", "outside the Render Graph's output row");
+    return materialParameters(in.reader, std::move(entries), sprite ? -1 : item.animationOffset, path, sprite, stride, out); // #351
 }
 
 auto detail::materialParameters(Reader& reader, std::vector<MaterialParameterEntry> entries, std::int64_t animationOffset, const std::string& path,

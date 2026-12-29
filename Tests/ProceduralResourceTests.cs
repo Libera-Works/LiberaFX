@@ -237,8 +237,7 @@ internal static class ProceduralResourceTests
             var package = SpawnableGroupPackage.Compile(sample);
             using var render = JsonDocument.Parse(package.RootRenderConfiguration);
             var root = render.RootElement;
-            Require(root.GetProperty("proceduralVersion").GetInt32() == 1 &&
-                root.GetProperty("cpuParticles").GetArrayLength() == 1 &&
+            Require(root.GetProperty("cpuParticles").GetArrayLength() == 1 &&
                 root.GetProperty("cpuParticles")[0].GetProperty("kind").GetString() == "model" &&
                 root.GetProperty("cpuParticles")[0].TryGetProperty("proceduralModel", out _),
                 "The Direct Draw model renderer must consume the generated model.");
@@ -631,9 +630,10 @@ internal static class ProceduralResourceTests
             if (shapes is not null) WriteVertices(Path.Combine(directory, name + ".vertices.txt"), bytes, package.RootRenderConfiguration, 0);
             if (name == "SplineBeam") WriteMoved(directory, name, bytes, package.RootRenderConfiguration);
             File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), bytes);
-            File.WriteAllBytes(Path.Combine(directory, name + ".render.json"), package.RootRenderConfiguration);
+            File.WriteAllBytes(Path.Combine(directory, name + ".lfdr"), SpawnableGroupPackageBinary.DrawBlock(package.RootRenderConfiguration));
         }
         WriteTextureImportFixtures(directory);
+        RenderBlockFixtures.WriteProceduralCache(directory);
     }
 
     // #357: one saved effect with a Procedural Texture that does not change, and the same effect with another picture in it. An

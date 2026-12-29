@@ -9,7 +9,7 @@ if(LIBERAFX_BUILD_INTEROP)
     target_compile_features(liberafx_interop_draw_rules_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})
     if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
         add_test(NAME liberafx_interop_draw_rules_tests COMMAND liberafx_interop_draw_rules_tests
-            "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/particle-sprite/cpu-sequence.json")
+            "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/particle-sprite/cpu-sequence.lfdr")
     else()
         add_test(NAME liberafx_interop_draw_rules_tests COMMAND liberafx_interop_draw_rules_tests)
     endif()

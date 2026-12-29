@@ -30,6 +30,21 @@ enum class GpuLightSource : std::uint32_t { None, Scene, Own };
 enum class GpuLightDetail : std::uint32_t { Fine, Coarse };
 enum class GpuForceKind : std::uint32_t { Acceleration, Noise, CurlNoise, CellPosition, Time, Density, Temperature, Add, Multiply, Sine, Smoothstep };
 enum class GpuProducerKind : std::uint32_t { Fluid2D, Fluid3D };
+enum class DrawKind : std::uint32_t { None, Model, Metaball, Ribbon, Decal, Light, Project };
+enum class DrawNodeKind : std::uint32_t { DebugText, DebugModel };
+enum class DrawValueType : std::uint32_t { Float, Int, Bool, String };
+enum class DrawCpuInput : std::uint32_t { Seed, Id, NormalizedAge, Orientation, Custom };
+enum class DrawPositionSource : std::uint32_t { None, Particle, DrawnParticle };
+enum class DrawSizeSource : std::uint32_t { None, Particle, Constant };
+enum class DrawRibbonSource : std::uint32_t { List, History, Particles, Field, PointSet };
+enum class DrawRibbonMode : std::uint32_t { Single, Cross };
+enum class DrawRibbonFacing : std::uint32_t { FixedUp, Camera };
+enum class DrawRibbonUv : std::uint32_t { Stretch, Tile, ThreeSliceLength, ThreeSliceRatio, TileWorld };
+enum class DrawTopologyRule : std::uint32_t { Chain, Trail, Radial, Spatial, ShortestPath, Propagation, Sequential, Custom, PointOrder, SurfaceEdges };
+enum class DrawProceduralKind : std::uint32_t { ProceduralModel, ProceduralTexture, ProceduralMaterial, VertexAnimation };
+enum class DrawTextureOutput : std::uint32_t { None, DyeOutput, FieldOutput };
+enum class DrawStopKind : std::uint32_t { Spawnable, Cpu, Gpu };
+enum class DrawOverBudget : std::uint32_t { Hide, Stop, Never };
 
 // LFGE: The GPU work of one scope: its programs, fluids and their draws. A scope without any has no block.
 
@@ -1764,5 +1779,1237 @@ inline constexpr RecordInfo kLbGpuBlockRecords[] = {
     {"GpuParentScope", 16u, 0u, 1u, kLbGpuParentScopeFields},
 };
 inline constexpr BlockInfo kLbGpuBlock{{'L', 'F', 'G', 'E'}, 1u, 51u, kLbGpuBlockRecords};
+
+// LFDR: What one scope draws, with the bindings of its GPU systems; the root also has the levels, stops, budget and tags of the effect.
+
+struct DrawScopeRecord;
+struct DrawSortGroupRecord;
+struct DrawNodeRecord;
+struct DrawRendererRecord;
+struct DrawGpuRenderGraphRecord;
+struct DrawRenderOutputRecord;
+struct DrawOperatorRecord;
+struct DrawOperatorPackRecord;
+struct DrawCpuValueRecord;
+struct DrawMaterialParameterRecord;
+struct DrawSpriteAnimationRecord;
+struct DrawSoftParticlesRecord;
+struct DrawCustomSlotRecord;
+struct DrawModelRecord;
+struct DrawValueRecord;
+struct DrawRibbonRecord;
+struct DrawRibbonPointRecord;
+struct DrawTopologyRecord;
+struct DrawMaterialRecord;
+struct DrawTextureRecord;
+struct DrawInputRecord;
+struct DrawInputParameterRecord;
+struct DrawTargetRecord;
+struct DrawBoundsRecord;
+struct DrawProceduralRecord;
+struct DrawProceduralInputRecord;
+struct DrawPointSetRecord;
+struct DrawProceduralTextureRecord;
+struct DrawLevelsRecord;
+struct DrawTierRecord;
+struct DrawLevelEntryRecord;
+struct DrawMatrixBindingRecord;
+struct DrawDiscontinuityRecord;
+struct DrawBurstTriggerRecord;
+struct DrawSpawnRateRecord;
+struct DrawBirthSpreadRecord;
+struct DrawRateRecord;
+struct DrawMatrixRecord;
+struct DrawFeatureLevelRecord;
+struct DrawCheckedRendererRecord;
+struct DrawStopRecord;
+struct DrawBudgetRecord;
+struct DrawGameTagRecord;
+
+// What one scope draws; the only record of its table.
+struct DrawScopeRecord final
+{
+    static constexpr std::uint32_t kLbTable = 0;
+    Name renderView;
+    Rows<DrawSortGroupRecord> sortGroups;
+    Rows<DrawNodeRecord> nodes;
+    Rows<DrawRendererRecord> renderers;
+    Rows<DrawLevelsRecord> levels;
+    Rows<DrawProceduralRecord> procedural;
+    Rows<DrawMatrixBindingRecord> drawTransforms;
+    Rows<DrawMatrixBindingRecord> emitterTransforms;
+    Rows<DrawDiscontinuityRecord> discontinuity;
+    Rows<DrawBurstTriggerRecord> burstTriggers;
+    Rows<DrawSpawnRateRecord> spawnRates;
+    Rows<DrawBirthSpreadRecord> birthSpread;
+    Rows<DrawMatrixRecord> ownerDrawRows;
+    Rows<DrawFeatureLevelRecord> featureLevels;
+    Rows<DrawCheckedRendererRecord> checkedRenderers;
+    Rows<DrawStopRecord> simulationStops;
+    Rows<DrawBudgetRecord> budget;
+    Rows<DrawGameTagRecord> gameTags;
+    std::int32_t defaultQualityTier;
+};
+static_assert(sizeof(DrawScopeRecord) == 144 && alignof(DrawScopeRecord) == 4 && std::is_trivially_copyable_v<DrawScopeRecord>);
+static_assert(offsetof(DrawScopeRecord, renderView) == 0);
+static_assert(offsetof(DrawScopeRecord, sortGroups) == 4);
+static_assert(offsetof(DrawScopeRecord, nodes) == 12);
+static_assert(offsetof(DrawScopeRecord, renderers) == 20);
+static_assert(offsetof(DrawScopeRecord, levels) == 28);
+static_assert(offsetof(DrawScopeRecord, procedural) == 36);
+static_assert(offsetof(DrawScopeRecord, drawTransforms) == 44);
+static_assert(offsetof(DrawScopeRecord, emitterTransforms) == 52);
+static_assert(offsetof(DrawScopeRecord, discontinuity) == 60);
+static_assert(offsetof(DrawScopeRecord, burstTriggers) == 68);
+static_assert(offsetof(DrawScopeRecord, spawnRates) == 76);
+static_assert(offsetof(DrawScopeRecord, birthSpread) == 84);
+static_assert(offsetof(DrawScopeRecord, ownerDrawRows) == 92);
+static_assert(offsetof(DrawScopeRecord, featureLevels) == 100);
+static_assert(offsetof(DrawScopeRecord, checkedRenderers) == 108);
+static_assert(offsetof(DrawScopeRecord, simulationStops) == 116);
+static_assert(offsetof(DrawScopeRecord, budget) == 124);
+static_assert(offsetof(DrawScopeRecord, gameTags) == 132);
+static_assert(offsetof(DrawScopeRecord, defaultQualityTier) == 140);
+inline constexpr FieldInfo kLbDrawScopeFields[] = {
+    {"renderView", FieldType::Name, false, 1u, 0u, 128u, 128u},
+    {"sortGroups", FieldType::Rows, true, 1u, 4u, 1u, 16u},
+    {"nodes", FieldType::Rows, true, 1u, 12u, 2u, 128u},
+    {"cpuParticles", FieldType::Rows, true, 1u, 20u, 3u, 128u},
+    {"drawLevels", FieldType::Row, true, 1u, 28u, 28u, 1u},
+    {"proceduralResources", FieldType::Rows, true, 1u, 36u, 24u, 64u},
+    {"gpuDrawTransforms", FieldType::Rows, true, 1u, 44u, 31u, 16u},
+    {"gpuEmitterTransforms", FieldType::Rows, true, 1u, 52u, 31u, 16u},
+    {"gpuDiscontinuity", FieldType::Rows, true, 1u, 60u, 32u, 16u},
+    {"gpuBurstTriggers", FieldType::Rows, true, 1u, 68u, 33u, 16u},
+    {"gpuSpawnRates", FieldType::Rows, true, 1u, 76u, 34u, 16u},
+    {"gpuBirthSpread", FieldType::Rows, true, 1u, 84u, 35u, 4294967295u},
+    {"ownerDrawRows", FieldType::Rows, true, 1u, 92u, 37u, 4294967295u},
+    {"featureLevels", FieldType::Rows, true, 1u, 100u, 38u, 64u},
+    {"checkedRenderers", FieldType::Rows, true, 1u, 108u, 39u, 4294967295u},
+    {"simulationStops", FieldType::Rows, true, 1u, 116u, 40u, 4096u},
+    {"budget", FieldType::Row, true, 1u, 124u, 41u, 1u},
+    {"gameTags", FieldType::Rows, true, 1u, 132u, 42u, 64u},
+    {"defaultQualityTier", FieldType::I32, false, 1u, 140u, 0u, 0u},
+};
+
+// A Sort Group.
+struct DrawSortGroupRecord final
+{
+    static constexpr std::uint32_t kLbTable = 1;
+    std::int32_t globalOrder;
+};
+static_assert(sizeof(DrawSortGroupRecord) == 4 && alignof(DrawSortGroupRecord) == 4 && std::is_trivially_copyable_v<DrawSortGroupRecord>);
+static_assert(offsetof(DrawSortGroupRecord, globalOrder) == 0);
+inline constexpr FieldInfo kLbDrawSortGroupFields[] = {
+    {"globalOrder", FieldType::I32, false, 1u, 0u, 0u, 0u},
+};
+
+// A Debug Text or Debug Model, which only a live preview draws.
+struct DrawNodeRecord final
+{
+    static constexpr std::uint32_t kLbTable = 2;
+    double size;
+    Id nodeId;
+    DrawNodeKind kind;
+    Name text;
+    Name assetPath;
+    Rows<DrawMaterialRecord> materials;
+    Rows<DrawTextureRecord> textures;
+    Rows<DrawInputRecord> inputs;
+    std::uint32_t zero;
+};
+static_assert(sizeof(DrawNodeRecord) == 64 && alignof(DrawNodeRecord) == 8 && std::is_trivially_copyable_v<DrawNodeRecord>);
+static_assert(offsetof(DrawNodeRecord, size) == 0);
+static_assert(offsetof(DrawNodeRecord, nodeId) == 8);
+static_assert(offsetof(DrawNodeRecord, kind) == 24);
+static_assert(offsetof(DrawNodeRecord, text) == 28);
+static_assert(offsetof(DrawNodeRecord, assetPath) == 32);
+static_assert(offsetof(DrawNodeRecord, materials) == 36);
+static_assert(offsetof(DrawNodeRecord, textures) == 44);
+static_assert(offsetof(DrawNodeRecord, inputs) == 52);
+inline constexpr FieldInfo kLbDrawNodeFields[] = {
+    {"size", FieldType::F64, false, 1u, 0u, 0u, 0u},
+    {"nodeId", FieldType::Id, false, 1u, 8u, 0u, 0u},
+    {"kind", FieldType::Enum, false, 1u, 24u, 2u, 0u},
+    {"text", FieldType::Name, false, 1u, 28u, 1024u, 0u},
+    {"assetPath", FieldType::Name, false, 1u, 32u, 512u, 512u},
+    {"materials", FieldType::Rows, true, 1u, 36u, 18u, 4294967295u},
+    {"textures", FieldType::Rows, true, 1u, 44u, 19u, 4294967295u},
+    {"inputs", FieldType::Rows, true, 1u, 52u, 20u, 256u},
+};
+
+// A renderer of CPU particles or a Direct Draw: a sprite (no kind), or what kind says. A value that its kind does not have is the one for a missing key.
+struct DrawRendererRecord final
+{
+    static constexpr std::uint32_t kLbTable = 3;
+    double drawScale;
+    double isoLevel;
+    double voxelSize;
+    double maxAngle;
+    Id nodeId;
+    Id systemNodeId; // or none
+    DrawKind kind;
+    Name material;
+    Name assetPath;
+    Rows<DrawTargetRecord> target;
+    Rows<DrawBoundsRecord> bounds;
+    std::array<Id, 4> drawMatrix; // or none
+    std::array<Id, 4> sourceDrawMatrix; // or none
+    Id proceduralTexture; // or none
+    Id proceduralMaterial; // or none
+    Id proceduralModel; // or none
+    GpuSortMode sortMode;
+    GpuSortMethod sortMethod;
+    std::uint32_t sortResolution;
+    std::uint32_t viewDependent;
+    std::uint32_t frameBlend;
+    Data renderGraph;
+    Rows<DrawGpuRenderGraphRecord> gpuRenderGraph;
+    Name gpuRenderFallback;
+    Rows<DrawMaterialParameterRecord> materialParameters;
+    std::int32_t animationOffset;
+    Rows<DrawSpriteAnimationRecord> spriteAnimation;
+    Rows<DrawSoftParticlesRecord> softParticles;
+    Rows<DrawMaterialRecord> materials;
+    Rows<DrawTextureRecord> textures;
+    Rows<DrawInputRecord> inputs;
+    Rows<DrawCustomSlotRecord> materialCustomSlots;
+    Rows<DrawModelRecord> model;
+    Rows<DrawRibbonRecord> ribbon;
+    std::uint32_t maxGridResolution;
+    GpuLightType lightType;
+    std::uint32_t maxLights;
+    Name renderer;
+    Id typeId; // or none
+    Rows<DrawValueRecord> values;
+};
+static_assert(sizeof(DrawRendererRecord) == 424 && alignof(DrawRendererRecord) == 8 && std::is_trivially_copyable_v<DrawRendererRecord>);
+static_assert(offsetof(DrawRendererRecord, drawScale) == 0);
+static_assert(offsetof(DrawRendererRecord, isoLevel) == 8);
+static_assert(offsetof(DrawRendererRecord, voxelSize) == 16);
+static_assert(offsetof(DrawRendererRecord, maxAngle) == 24);
+static_assert(offsetof(DrawRendererRecord, nodeId) == 32);
+static_assert(offsetof(DrawRendererRecord, systemNodeId) == 48);
+static_assert(offsetof(DrawRendererRecord, kind) == 64);
+static_assert(offsetof(DrawRendererRecord, material) == 68);
+static_assert(offsetof(DrawRendererRecord, assetPath) == 72);
+static_assert(offsetof(DrawRendererRecord, target) == 76);
+static_assert(offsetof(DrawRendererRecord, bounds) == 84);
+static_assert(offsetof(DrawRendererRecord, drawMatrix) == 92);
+static_assert(offsetof(DrawRendererRecord, sourceDrawMatrix) == 156);
+static_assert(offsetof(DrawRendererRecord, proceduralTexture) == 220);
+static_assert(offsetof(DrawRendererRecord, proceduralMaterial) == 236);
+static_assert(offsetof(DrawRendererRecord, proceduralModel) == 252);
+static_assert(offsetof(DrawRendererRecord, sortMode) == 268);
+static_assert(offsetof(DrawRendererRecord, sortMethod) == 272);
+static_assert(offsetof(DrawRendererRecord, sortResolution) == 276);
+static_assert(offsetof(DrawRendererRecord, viewDependent) == 280);
+static_assert(offsetof(DrawRendererRecord, frameBlend) == 284);
+static_assert(offsetof(DrawRendererRecord, renderGraph) == 288);
+static_assert(offsetof(DrawRendererRecord, gpuRenderGraph) == 296);
+static_assert(offsetof(DrawRendererRecord, gpuRenderFallback) == 304);
+static_assert(offsetof(DrawRendererRecord, materialParameters) == 308);
+static_assert(offsetof(DrawRendererRecord, animationOffset) == 316);
+static_assert(offsetof(DrawRendererRecord, spriteAnimation) == 320);
+static_assert(offsetof(DrawRendererRecord, softParticles) == 328);
+static_assert(offsetof(DrawRendererRecord, materials) == 336);
+static_assert(offsetof(DrawRendererRecord, textures) == 344);
+static_assert(offsetof(DrawRendererRecord, inputs) == 352);
+static_assert(offsetof(DrawRendererRecord, materialCustomSlots) == 360);
+static_assert(offsetof(DrawRendererRecord, model) == 368);
+static_assert(offsetof(DrawRendererRecord, ribbon) == 376);
+static_assert(offsetof(DrawRendererRecord, maxGridResolution) == 384);
+static_assert(offsetof(DrawRendererRecord, lightType) == 388);
+static_assert(offsetof(DrawRendererRecord, maxLights) == 392);
+static_assert(offsetof(DrawRendererRecord, renderer) == 396);
+static_assert(offsetof(DrawRendererRecord, typeId) == 400);
+static_assert(offsetof(DrawRendererRecord, values) == 416);
+inline constexpr FieldInfo kLbDrawRendererFields[] = {
+    {"drawScale", FieldType::F64, false, 1u, 0u, 0u, 0u},
+    {"isoLevel", FieldType::F64, false, 1u, 8u, 0u, 0u},
+    {"voxelSize", FieldType::F64, false, 1u, 16u, 0u, 0u},
+    {"maxAngle", FieldType::F64, false, 1u, 24u, 0u, 0u},
+    {"nodeId", FieldType::Id, false, 1u, 32u, 0u, 0u},
+    {"systemNodeId", FieldType::Id, true, 1u, 48u, 0u, 0u},
+    {"kind", FieldType::Enum, false, 1u, 64u, 7u, 0u},
+    {"material", FieldType::Name, false, 1u, 68u, 1024u, 0u},
+    {"assetPath", FieldType::Name, false, 1u, 72u, 1024u, 0u},
+    {"target", FieldType::Row, true, 1u, 76u, 22u, 1u},
+    {"bounds", FieldType::Row, true, 1u, 84u, 23u, 1u},
+    {"drawMatrixRowNodeIds", FieldType::Id, true, 4u, 92u, 0u, 0u},
+    {"sourceDrawMatrixRowNodeIds", FieldType::Id, true, 4u, 156u, 0u, 0u},
+    {"proceduralTexture", FieldType::Id, true, 1u, 220u, 0u, 0u},
+    {"proceduralMaterial", FieldType::Id, true, 1u, 236u, 0u, 0u},
+    {"proceduralModel", FieldType::Id, true, 1u, 252u, 0u, 0u},
+    {"sortMode", FieldType::Enum, false, 1u, 268u, 5u, 0u},
+    {"sortMethod", FieldType::Enum, false, 1u, 272u, 3u, 0u},
+    {"sortResolution", FieldType::U32, false, 1u, 276u, 0u, 0u},
+    {"viewDependent", FieldType::U32, false, 1u, 280u, 0u, 0u},
+    {"frameBlend", FieldType::Bool, false, 1u, 284u, 0u, 0u},
+    {"renderGraph", FieldType::Bytes, false, 1u, 288u, 0u, 0u},
+    {"gpuRenderGraph", FieldType::Row, true, 1u, 296u, 4u, 1u},
+    {"gpuRenderFallback", FieldType::Name, false, 1u, 304u, 4096u, 4096u},
+    {"materialParameters", FieldType::Rows, true, 1u, 308u, 9u, 36u},
+    {"animationOffset", FieldType::I32, false, 1u, 316u, 0u, 0u},
+    {"spriteAnimation", FieldType::Row, true, 1u, 320u, 10u, 1u},
+    {"softParticles", FieldType::Row, true, 1u, 328u, 11u, 1u},
+    {"materials", FieldType::Rows, true, 1u, 336u, 18u, 4294967295u},
+    {"textures", FieldType::Rows, true, 1u, 344u, 19u, 4294967295u},
+    {"inputs", FieldType::Rows, true, 1u, 352u, 20u, 256u},
+    {"materialCustomSlots", FieldType::Rows, true, 1u, 360u, 12u, 4294967295u},
+    {"model", FieldType::Row, true, 1u, 368u, 13u, 1u},
+    {"ribbon", FieldType::Row, true, 1u, 376u, 15u, 1u},
+    {"maxGridResolution", FieldType::U32, false, 1u, 384u, 0u, 0u},
+    {"lightType", FieldType::Enum, false, 1u, 388u, 2u, 0u},
+    {"maxLights", FieldType::U32, false, 1u, 392u, 0u, 0u},
+    {"renderer", FieldType::Name, false, 1u, 396u, 256u, 256u},
+    {"typeId", FieldType::Id, true, 1u, 400u, 0u, 0u},
+    {"values", FieldType::Rows, true, 1u, 416u, 14u, 64u},
+};
+
+// The Render Graph of a CPU sprite or model for the GPU: its packet, the places of its outputs and the CPU's values that it reads.
+struct DrawGpuRenderGraphRecord final
+{
+    static constexpr std::uint32_t kLbTable = 4;
+    std::array<double, 2> sizeConstant;
+    Data packet;
+    std::uint32_t stride;
+    std::uint32_t customStride;
+    Rows<DrawRenderOutputRecord> outputs;
+    Rows<DrawOperatorRecord> operators;
+    Rows<DrawOperatorPackRecord> operatorPacks;
+    Rows<DrawCpuValueRecord> cpuInputs;
+    DrawPositionSource positionSource;
+    Name boundsFallback;
+    DrawSizeSource sizeSource;
+    std::uint32_t zero;
+};
+static_assert(sizeof(DrawGpuRenderGraphRecord) == 80 && alignof(DrawGpuRenderGraphRecord) == 8 && std::is_trivially_copyable_v<DrawGpuRenderGraphRecord>);
+static_assert(offsetof(DrawGpuRenderGraphRecord, sizeConstant) == 0);
+static_assert(offsetof(DrawGpuRenderGraphRecord, packet) == 16);
+static_assert(offsetof(DrawGpuRenderGraphRecord, stride) == 24);
+static_assert(offsetof(DrawGpuRenderGraphRecord, customStride) == 28);
+static_assert(offsetof(DrawGpuRenderGraphRecord, outputs) == 32);
+static_assert(offsetof(DrawGpuRenderGraphRecord, operators) == 40);
+static_assert(offsetof(DrawGpuRenderGraphRecord, operatorPacks) == 48);
+static_assert(offsetof(DrawGpuRenderGraphRecord, cpuInputs) == 56);
+static_assert(offsetof(DrawGpuRenderGraphRecord, positionSource) == 64);
+static_assert(offsetof(DrawGpuRenderGraphRecord, boundsFallback) == 68);
+static_assert(offsetof(DrawGpuRenderGraphRecord, sizeSource) == 72);
+inline constexpr FieldInfo kLbDrawGpuRenderGraphFields[] = {
+    {"sizeConstant", FieldType::F64, false, 2u, 0u, 0u, 0u},
+    {"base64", FieldType::Bytes, false, 1u, 16u, 0u, 0u},
+    {"stride", FieldType::U32, false, 1u, 24u, 0u, 0u},
+    {"customStride", FieldType::U32, false, 1u, 28u, 0u, 0u},
+    {"outputs", FieldType::Rows, false, 1u, 32u, 5u, 64u},
+    {"operators", FieldType::Rows, false, 1u, 40u, 6u, 65536u},
+    {"operatorPacks", FieldType::Rows, false, 1u, 48u, 7u, 256u},
+    {"cpuInputs", FieldType::Rows, false, 1u, 56u, 8u, 4294967295u},
+    {"positionSource", FieldType::Enum, false, 1u, 64u, 3u, 0u},
+    {"boundsFallback", FieldType::Name, false, 1u, 68u, 4096u, 4096u},
+    {"sizeSource", FieldType::Enum, false, 1u, 72u, 3u, 0u},
+};
+
+// An output in the row of a Render Graph.
+struct DrawRenderOutputRecord final
+{
+    static constexpr std::uint32_t kLbTable = 5;
+    Name id;
+    std::uint32_t offset;
+    std::uint32_t width;
+};
+static_assert(sizeof(DrawRenderOutputRecord) == 12 && alignof(DrawRenderOutputRecord) == 4 && std::is_trivially_copyable_v<DrawRenderOutputRecord>);
+static_assert(offsetof(DrawRenderOutputRecord, id) == 0);
+static_assert(offsetof(DrawRenderOutputRecord, offset) == 4);
+static_assert(offsetof(DrawRenderOutputRecord, width) == 8);
+inline constexpr FieldInfo kLbDrawRenderOutputFields[] = {
+    {"id", FieldType::Name, false, 1u, 0u, 128u, 128u},
+    {"offset", FieldType::U32, false, 1u, 4u, 0u, 0u},
+    {"width", FieldType::U32, false, 1u, 8u, 0u, 0u},
+};
+
+// The full name of a number in a packet.
+struct DrawOperatorRecord final
+{
+    static constexpr std::uint32_t kLbTable = 6;
+    std::uint32_t op;
+    Name name;
+};
+static_assert(sizeof(DrawOperatorRecord) == 8 && alignof(DrawOperatorRecord) == 4 && std::is_trivially_copyable_v<DrawOperatorRecord>);
+static_assert(offsetof(DrawOperatorRecord, op) == 0);
+static_assert(offsetof(DrawOperatorRecord, name) == 4);
+inline constexpr FieldInfo kLbDrawOperatorFields[] = {
+    {"op", FieldType::U32, false, 1u, 0u, 0u, 0u},
+    {"name", FieldType::Name, false, 1u, 4u, 512u, 512u},
+};
+
+// A node pack whose operators a packet uses.
+struct DrawOperatorPackRecord final
+{
+    static constexpr std::uint32_t kLbTable = 7;
+    Name id;
+    Name table;
+    Name version;
+    Name source;
+};
+static_assert(sizeof(DrawOperatorPackRecord) == 16 && alignof(DrawOperatorPackRecord) == 4 && std::is_trivially_copyable_v<DrawOperatorPackRecord>);
+static_assert(offsetof(DrawOperatorPackRecord, id) == 0);
+static_assert(offsetof(DrawOperatorPackRecord, table) == 4);
+static_assert(offsetof(DrawOperatorPackRecord, version) == 8);
+static_assert(offsetof(DrawOperatorPackRecord, source) == 12);
+inline constexpr FieldInfo kLbDrawOperatorPackFields[] = {
+    {"id", FieldType::Name, false, 1u, 0u, 128u, 128u},
+    {"table", FieldType::Name, false, 1u, 4u, 8u, 8u},
+    {"version", FieldType::Name, false, 1u, 8u, 64u, 64u},
+    {"source", FieldType::Name, false, 1u, 12u, 8u, 8u},
+};
+
+// A value of a CPU particle that the GPU reads.
+struct DrawCpuValueRecord final
+{
+    static constexpr std::uint32_t kLbTable = 8;
+    DrawCpuInput source;
+    std::uint32_t index;
+    std::uint32_t offset;
+    std::uint32_t width;
+};
+static_assert(sizeof(DrawCpuValueRecord) == 16 && alignof(DrawCpuValueRecord) == 4 && std::is_trivially_copyable_v<DrawCpuValueRecord>);
+static_assert(offsetof(DrawCpuValueRecord, source) == 0);
+static_assert(offsetof(DrawCpuValueRecord, index) == 4);
+static_assert(offsetof(DrawCpuValueRecord, offset) == 8);
+static_assert(offsetof(DrawCpuValueRecord, width) == 12);
+inline constexpr FieldInfo kLbDrawCpuValueFields[] = {
+    {"source", FieldType::Enum, false, 1u, 0u, 5u, 0u},
+    {"index", FieldType::U32, false, 1u, 4u, 0u, 0u},
+    {"offset", FieldType::U32, false, 1u, 8u, 0u, 0u},
+    {"width", FieldType::U32, false, 1u, 12u, 0u, 0u},
+};
+
+// A material parameter that every instance holds.
+struct DrawMaterialParameterRecord final
+{
+    static constexpr std::uint32_t kLbTable = 9;
+    Name name;
+    std::uint32_t channel;
+    std::array<float, 4> values;
+    std::int32_t offset;
+};
+static_assert(sizeof(DrawMaterialParameterRecord) == 28 && alignof(DrawMaterialParameterRecord) == 4 && std::is_trivially_copyable_v<DrawMaterialParameterRecord>);
+static_assert(offsetof(DrawMaterialParameterRecord, name) == 0);
+static_assert(offsetof(DrawMaterialParameterRecord, channel) == 4);
+static_assert(offsetof(DrawMaterialParameterRecord, values) == 8);
+static_assert(offsetof(DrawMaterialParameterRecord, offset) == 24);
+inline constexpr FieldInfo kLbDrawMaterialParameterFields[] = {
+    {"name", FieldType::Name, false, 1u, 0u, 256u, 256u},
+    {"channel", FieldType::U32, false, 1u, 4u, 0u, 0u},
+    {"default", FieldType::F32, false, 4u, 8u, 0u, 0u},
+    {"offset", FieldType::I32, false, 1u, 24u, 0u, 0u},
+};
+
+// The timeline of a sprite: its numbers, or the entry of the package's library that has them.
+struct DrawSpriteAnimationRecord final
+{
+    static constexpr std::uint32_t kLbTable = 10;
+    std::uint32_t partCount;
+    Id library; // or none
+    Data values;
+};
+static_assert(sizeof(DrawSpriteAnimationRecord) == 28 && alignof(DrawSpriteAnimationRecord) == 4 && std::is_trivially_copyable_v<DrawSpriteAnimationRecord>);
+static_assert(offsetof(DrawSpriteAnimationRecord, partCount) == 0);
+static_assert(offsetof(DrawSpriteAnimationRecord, library) == 4);
+static_assert(offsetof(DrawSpriteAnimationRecord, values) == 20);
+inline constexpr FieldInfo kLbDrawSpriteAnimationFields[] = {
+    {"partCount", FieldType::U32, false, 1u, 0u, 0u, 0u},
+    {"library", FieldType::Id, true, 1u, 4u, 0u, 0u},
+    {"values", FieldType::DataF64, false, 1u, 20u, 0u, 0u},
+};
+
+// Soft particles and camera fade, in metres.
+struct DrawSoftParticlesRecord final
+{
+    static constexpr std::uint32_t kLbTable = 11;
+    double distance;
+    double cameraFadeStart;
+    double cameraFadeLength;
+};
+static_assert(sizeof(DrawSoftParticlesRecord) == 24 && alignof(DrawSoftParticlesRecord) == 8 && std::is_trivially_copyable_v<DrawSoftParticlesRecord>);
+static_assert(offsetof(DrawSoftParticlesRecord, distance) == 0);
+static_assert(offsetof(DrawSoftParticlesRecord, cameraFadeStart) == 8);
+static_assert(offsetof(DrawSoftParticlesRecord, cameraFadeLength) == 16);
+inline constexpr FieldInfo kLbDrawSoftParticlesFields[] = {
+    {"distance", FieldType::F64, false, 1u, 0u, 0u, 0u},
+    {"cameraFadeStart", FieldType::F64, false, 1u, 8u, 0u, 0u},
+    {"cameraFadeLength", FieldType::F64, false, 1u, 16u, 0u, 0u},
+};
+
+// The Custom slot of a lane that a linked material reads.
+struct DrawCustomSlotRecord final
+{
+    static constexpr std::uint32_t kLbTable = 12;
+    std::int32_t slot;
+};
+static_assert(sizeof(DrawCustomSlotRecord) == 4 && alignof(DrawCustomSlotRecord) == 4 && std::is_trivially_copyable_v<DrawCustomSlotRecord>);
+static_assert(offsetof(DrawCustomSlotRecord, slot) == 0);
+inline constexpr FieldInfo kLbDrawCustomSlotFields[] = {
+    {"slot", FieldType::I32, false, 1u, 0u, 0u, 0u},
+};
+
+// The model of a model renderer.
+struct DrawModelRecord final
+{
+    static constexpr std::uint32_t kLbTable = 13;
+    Name assetPath;
+    Rows<DrawMaterialRecord> materials;
+    Rows<DrawTextureRecord> textures;
+    Rows<DrawInputRecord> inputs;
+};
+static_assert(sizeof(DrawModelRecord) == 28 && alignof(DrawModelRecord) == 4 && std::is_trivially_copyable_v<DrawModelRecord>);
+static_assert(offsetof(DrawModelRecord, assetPath) == 0);
+static_assert(offsetof(DrawModelRecord, materials) == 4);
+static_assert(offsetof(DrawModelRecord, textures) == 12);
+static_assert(offsetof(DrawModelRecord, inputs) == 20);
+inline constexpr FieldInfo kLbDrawModelFields[] = {
+    {"assetPath", FieldType::Name, false, 1u, 0u, 1024u, 0u},
+    {"materials", FieldType::Rows, true, 1u, 4u, 18u, 4294967295u},
+    {"textures", FieldType::Rows, true, 1u, 12u, 19u, 4294967295u},
+    {"inputs", FieldType::Rows, true, 1u, 20u, 20u, 256u},
+};
+
+// A parameter of a project's own renderer.
+struct DrawValueRecord final
+{
+    static constexpr std::uint32_t kLbTable = 14;
+    Name id;
+    DrawValueType type;
+    Data numbers;
+    Name text;
+};
+static_assert(sizeof(DrawValueRecord) == 20 && alignof(DrawValueRecord) == 4 && std::is_trivially_copyable_v<DrawValueRecord>);
+static_assert(offsetof(DrawValueRecord, id) == 0);
+static_assert(offsetof(DrawValueRecord, type) == 4);
+static_assert(offsetof(DrawValueRecord, numbers) == 8);
+static_assert(offsetof(DrawValueRecord, text) == 16);
+inline constexpr FieldInfo kLbDrawValueFields[] = {
+    {"id", FieldType::Name, false, 1u, 0u, 64u, 64u},
+    {"type", FieldType::Enum, false, 1u, 4u, 4u, 0u},
+    {"value", FieldType::DataF64, false, 1u, 8u, 0u, 0u},
+    {"text", FieldType::Name, false, 1u, 16u, 1024u, 0u},
+};
+
+// A Ribbon renderer: where its points come from and how they become a strip.
+struct DrawRibbonRecord final
+{
+    static constexpr std::uint32_t kLbTable = 15;
+    double maxAge;
+    double maxLength;
+    double minDistance;
+    DrawRibbonSource sourceKind;
+    Id sourceNodeId;
+    std::int32_t field;
+    std::int32_t pointSet;
+    DrawRibbonMode ribbonMode;
+    std::uint32_t loop;
+    std::uint32_t capacity;
+    DrawRibbonFacing facing;
+    DrawRibbonUv uvMode;
+    float repeatLength;
+    float headLength;
+    float tailLength;
+    float headRatio;
+    float tailRatio;
+    float headU;
+    float tailU;
+    std::array<float, 3> up;
+    Rows<DrawRibbonPointRecord> points;
+    Rows<DrawTopologyRecord> topology;
+};
+static_assert(sizeof(DrawRibbonRecord) == 128 && alignof(DrawRibbonRecord) == 8 && std::is_trivially_copyable_v<DrawRibbonRecord>);
+static_assert(offsetof(DrawRibbonRecord, maxAge) == 0);
+static_assert(offsetof(DrawRibbonRecord, maxLength) == 8);
+static_assert(offsetof(DrawRibbonRecord, minDistance) == 16);
+static_assert(offsetof(DrawRibbonRecord, sourceKind) == 24);
+static_assert(offsetof(DrawRibbonRecord, sourceNodeId) == 28);
+static_assert(offsetof(DrawRibbonRecord, field) == 44);
+static_assert(offsetof(DrawRibbonRecord, pointSet) == 48);
+static_assert(offsetof(DrawRibbonRecord, ribbonMode) == 52);
+static_assert(offsetof(DrawRibbonRecord, loop) == 56);
+static_assert(offsetof(DrawRibbonRecord, capacity) == 60);
+static_assert(offsetof(DrawRibbonRecord, facing) == 64);
+static_assert(offsetof(DrawRibbonRecord, uvMode) == 68);
+static_assert(offsetof(DrawRibbonRecord, repeatLength) == 72);
+static_assert(offsetof(DrawRibbonRecord, headLength) == 76);
+static_assert(offsetof(DrawRibbonRecord, tailLength) == 80);
+static_assert(offsetof(DrawRibbonRecord, headRatio) == 84);
+static_assert(offsetof(DrawRibbonRecord, tailRatio) == 88);
+static_assert(offsetof(DrawRibbonRecord, headU) == 92);
+static_assert(offsetof(DrawRibbonRecord, tailU) == 96);
+static_assert(offsetof(DrawRibbonRecord, up) == 100);
+static_assert(offsetof(DrawRibbonRecord, points) == 112);
+static_assert(offsetof(DrawRibbonRecord, topology) == 120);
+inline constexpr FieldInfo kLbDrawRibbonFields[] = {
+    {"maxAge", FieldType::F64, false, 1u, 0u, 0u, 0u},
+    {"maxLength", FieldType::F64, false, 1u, 8u, 0u, 0u},
+    {"minDistance", FieldType::F64, false, 1u, 16u, 0u, 0u},
+    {"sourceKind", FieldType::Enum, false, 1u, 24u, 5u, 0u},
+    {"sourceNodeId", FieldType::Id, false, 1u, 28u, 0u, 0u},
+    {"field", FieldType::I32, false, 1u, 44u, 0u, 0u},
+    {"pointSet", FieldType::I32, false, 1u, 48u, 0u, 0u},
+    {"ribbonMode", FieldType::Enum, false, 1u, 52u, 2u, 0u},
+    {"loop", FieldType::Bool, false, 1u, 56u, 0u, 0u},
+    {"capacity", FieldType::U32, false, 1u, 60u, 0u, 0u},
+    {"facing", FieldType::Enum, false, 1u, 64u, 2u, 0u},
+    {"uvMode", FieldType::Enum, false, 1u, 68u, 5u, 0u},
+    {"repeatLength", FieldType::F32, false, 1u, 72u, 0u, 0u},
+    {"headLength", FieldType::F32, false, 1u, 76u, 0u, 0u},
+    {"tailLength", FieldType::F32, false, 1u, 80u, 0u, 0u},
+    {"headRatio", FieldType::F32, false, 1u, 84u, 0u, 0u},
+    {"tailRatio", FieldType::F32, false, 1u, 88u, 0u, 0u},
+    {"headU", FieldType::F32, false, 1u, 92u, 0u, 0u},
+    {"tailU", FieldType::F32, false, 1u, 96u, 0u, 0u},
+    {"up", FieldType::F32, false, 3u, 100u, 0u, 0u},
+    {"points", FieldType::Rows, false, 1u, 112u, 16u, 64u},
+    {"topology", FieldType::Row, true, 1u, 120u, 17u, 1u},
+};
+
+// A point of a list.
+struct DrawRibbonPointRecord final
+{
+    static constexpr std::uint32_t kLbTable = 16;
+    std::array<float, 3> position;
+    float width;
+    std::array<float, 4> color;
+};
+static_assert(sizeof(DrawRibbonPointRecord) == 32 && alignof(DrawRibbonPointRecord) == 4 && std::is_trivially_copyable_v<DrawRibbonPointRecord>);
+static_assert(offsetof(DrawRibbonPointRecord, position) == 0);
+static_assert(offsetof(DrawRibbonPointRecord, width) == 12);
+static_assert(offsetof(DrawRibbonPointRecord, color) == 16);
+inline constexpr FieldInfo kLbDrawRibbonPointFields[] = {
+    {"position", FieldType::F32, false, 3u, 0u, 0u, 0u},
+    {"width", FieldType::F32, false, 1u, 12u, 0u, 0u},
+    {"color", FieldType::F32, false, 4u, 16u, 0u, 0u},
+};
+
+// The rule that joins particles or points.
+struct DrawTopologyRecord final
+{
+    static constexpr std::uint32_t kLbTable = 17;
+    double maxAge;
+    DrawTopologyRule rule;
+    std::uint32_t trailPoints;
+    float maxSegment;
+    std::uint32_t maxParticles;
+    float tailWidth;
+    float tailAlpha;
+    float minDistance;
+    std::uint32_t subdivisions;
+    std::uint32_t curve;
+    std::array<float, 3> center;
+    float radius;
+    std::uint32_t maxNeighbors;
+    float maxDistance;
+    std::uint32_t metric;
+    std::uint32_t falloff;
+    std::uint32_t aggregate;
+    std::uint32_t passes;
+    float blendWeight;
+    std::uint32_t includeSelf;
+    float filterLength;
+    float maxLength;
+    std::uint32_t closed;
+    std::uint32_t tear;
+    std::int32_t surface;
+    Data program;
+};
+static_assert(sizeof(DrawTopologyRecord) == 120 && alignof(DrawTopologyRecord) == 8 && std::is_trivially_copyable_v<DrawTopologyRecord>);
+static_assert(offsetof(DrawTopologyRecord, maxAge) == 0);
+static_assert(offsetof(DrawTopologyRecord, rule) == 8);
+static_assert(offsetof(DrawTopologyRecord, trailPoints) == 12);
+static_assert(offsetof(DrawTopologyRecord, maxSegment) == 16);
+static_assert(offsetof(DrawTopologyRecord, maxParticles) == 20);
+static_assert(offsetof(DrawTopologyRecord, tailWidth) == 24);
+static_assert(offsetof(DrawTopologyRecord, tailAlpha) == 28);
+static_assert(offsetof(DrawTopologyRecord, minDistance) == 32);
+static_assert(offsetof(DrawTopologyRecord, subdivisions) == 36);
+static_assert(offsetof(DrawTopologyRecord, curve) == 40);
+static_assert(offsetof(DrawTopologyRecord, center) == 44);
+static_assert(offsetof(DrawTopologyRecord, radius) == 56);
+static_assert(offsetof(DrawTopologyRecord, maxNeighbors) == 60);
+static_assert(offsetof(DrawTopologyRecord, maxDistance) == 64);
+static_assert(offsetof(DrawTopologyRecord, metric) == 68);
+static_assert(offsetof(DrawTopologyRecord, falloff) == 72);
+static_assert(offsetof(DrawTopologyRecord, aggregate) == 76);
+static_assert(offsetof(DrawTopologyRecord, passes) == 80);
+static_assert(offsetof(DrawTopologyRecord, blendWeight) == 84);
+static_assert(offsetof(DrawTopologyRecord, includeSelf) == 88);
+static_assert(offsetof(DrawTopologyRecord, filterLength) == 92);
+static_assert(offsetof(DrawTopologyRecord, maxLength) == 96);
+static_assert(offsetof(DrawTopologyRecord, closed) == 100);
+static_assert(offsetof(DrawTopologyRecord, tear) == 104);
+static_assert(offsetof(DrawTopologyRecord, surface) == 108);
+static_assert(offsetof(DrawTopologyRecord, program) == 112);
+inline constexpr FieldInfo kLbDrawTopologyFields[] = {
+    {"maxAge", FieldType::F64, false, 1u, 0u, 0u, 0u},
+    {"rule", FieldType::Enum, false, 1u, 8u, 10u, 0u},
+    {"trailPoints", FieldType::U32, false, 1u, 12u, 0u, 0u},
+    {"maxSegment", FieldType::F32, false, 1u, 16u, 0u, 0u},
+    {"maxParticles", FieldType::U32, false, 1u, 20u, 0u, 0u},
+    {"tailWidth", FieldType::F32, false, 1u, 24u, 0u, 0u},
+    {"tailAlpha", FieldType::F32, false, 1u, 28u, 0u, 0u},
+    {"minDistance", FieldType::F32, false, 1u, 32u, 0u, 0u},
+    {"subdivisions", FieldType::U32, false, 1u, 36u, 0u, 0u},
+    {"curve", FieldType::U32, false, 1u, 40u, 0u, 0u},
+    {"center", FieldType::F32, false, 3u, 44u, 0u, 0u},
+    {"radius", FieldType::F32, false, 1u, 56u, 0u, 0u},
+    {"maxNeighbors", FieldType::U32, false, 1u, 60u, 0u, 0u},
+    {"maxDistance", FieldType::F32, false, 1u, 64u, 0u, 0u},
+    {"metric", FieldType::U32, false, 1u, 68u, 0u, 0u},
+    {"falloff", FieldType::U32, false, 1u, 72u, 0u, 0u},
+    {"aggregate", FieldType::U32, false, 1u, 76u, 0u, 0u},
+    {"passes", FieldType::U32, false, 1u, 80u, 0u, 0u},
+    {"blendWeight", FieldType::F32, false, 1u, 84u, 0u, 0u},
+    {"includeSelf", FieldType::U32, false, 1u, 88u, 0u, 0u},
+    {"filterLength", FieldType::F32, false, 1u, 92u, 0u, 0u},
+    {"maxLength", FieldType::F32, false, 1u, 96u, 0u, 0u},
+    {"closed", FieldType::U32, false, 1u, 100u, 0u, 0u},
+    {"tear", FieldType::U32, false, 1u, 104u, 0u, 0u},
+    {"surface", FieldType::I32, false, 1u, 108u, 0u, 0u},
+    {"program", FieldType::Bytes, false, 1u, 112u, 0u, 0u},
+};
+
+// An engine material on a slot.
+struct DrawMaterialRecord final
+{
+    static constexpr std::uint32_t kLbTable = 18;
+    std::int32_t slot;
+    Name path;
+};
+static_assert(sizeof(DrawMaterialRecord) == 8 && alignof(DrawMaterialRecord) == 4 && std::is_trivially_copyable_v<DrawMaterialRecord>);
+static_assert(offsetof(DrawMaterialRecord, slot) == 0);
+static_assert(offsetof(DrawMaterialRecord, path) == 4);
+inline constexpr FieldInfo kLbDrawMaterialFields[] = {
+    {"slot", FieldType::I32, false, 1u, 0u, 0u, 0u},
+    {"path", FieldType::Name, false, 1u, 4u, 1024u, 0u},
+};
+
+// A texture parameter of an engine material.
+struct DrawTextureRecord final
+{
+    static constexpr std::uint32_t kLbTable = 19;
+    Name name;
+    std::int32_t slot;
+    Name path;
+    std::int32_t association;
+    std::int32_t index;
+};
+static_assert(sizeof(DrawTextureRecord) == 20 && alignof(DrawTextureRecord) == 4 && std::is_trivially_copyable_v<DrawTextureRecord>);
+static_assert(offsetof(DrawTextureRecord, name) == 0);
+static_assert(offsetof(DrawTextureRecord, slot) == 4);
+static_assert(offsetof(DrawTextureRecord, path) == 8);
+static_assert(offsetof(DrawTextureRecord, association) == 12);
+static_assert(offsetof(DrawTextureRecord, index) == 16);
+inline constexpr FieldInfo kLbDrawTextureFields[] = {
+    {"name", FieldType::Name, false, 1u, 0u, 1024u, 0u},
+    {"slot", FieldType::I32, false, 1u, 4u, 0u, 0u},
+    {"path", FieldType::Name, false, 1u, 8u, 1024u, 0u},
+    {"association", FieldType::I32, false, 1u, 12u, 0u, 0u},
+    {"index", FieldType::I32, false, 1u, 16u, 0u, 0u},
+};
+
+// An input of a draw: a placement, or a parameter of an engine material.
+struct DrawInputRecord final
+{
+    static constexpr std::uint32_t kLbTable = 20;
+    std::array<double, 4> defaults;
+    Name id;
+    std::uint32_t width;
+    Id sourceNodeId; // or none
+    std::uint32_t sourceComponent;
+    Rows<DrawInputParameterRecord> materialParameter;
+    std::uint32_t zero;
+};
+static_assert(sizeof(DrawInputRecord) == 72 && alignof(DrawInputRecord) == 8 && std::is_trivially_copyable_v<DrawInputRecord>);
+static_assert(offsetof(DrawInputRecord, defaults) == 0);
+static_assert(offsetof(DrawInputRecord, id) == 32);
+static_assert(offsetof(DrawInputRecord, width) == 36);
+static_assert(offsetof(DrawInputRecord, sourceNodeId) == 40);
+static_assert(offsetof(DrawInputRecord, sourceComponent) == 56);
+static_assert(offsetof(DrawInputRecord, materialParameter) == 60);
+inline constexpr FieldInfo kLbDrawInputFields[] = {
+    {"defaults", FieldType::F64, false, 4u, 0u, 0u, 0u},
+    {"id", FieldType::Name, false, 1u, 32u, 1024u, 0u},
+    {"width", FieldType::U32, false, 1u, 36u, 0u, 0u},
+    {"sourceNodeId", FieldType::Id, true, 1u, 40u, 0u, 0u},
+    {"sourceComponent", FieldType::U32, false, 1u, 56u, 0u, 0u},
+    {"materialParameter", FieldType::Row, true, 1u, 60u, 21u, 1u},
+};
+
+// The engine material's parameter that an input sets.
+struct DrawInputParameterRecord final
+{
+    static constexpr std::uint32_t kLbTable = 21;
+    Name name;
+    GpuParameterKind kind;
+    std::int32_t slot;
+    std::int32_t association;
+    std::int32_t index;
+};
+static_assert(sizeof(DrawInputParameterRecord) == 20 && alignof(DrawInputParameterRecord) == 4 && std::is_trivially_copyable_v<DrawInputParameterRecord>);
+static_assert(offsetof(DrawInputParameterRecord, name) == 0);
+static_assert(offsetof(DrawInputParameterRecord, kind) == 4);
+static_assert(offsetof(DrawInputParameterRecord, slot) == 8);
+static_assert(offsetof(DrawInputParameterRecord, association) == 12);
+static_assert(offsetof(DrawInputParameterRecord, index) == 16);
+inline constexpr FieldInfo kLbDrawInputParameterFields[] = {
+    {"name", FieldType::Name, false, 1u, 0u, 1024u, 0u},
+    {"kind", FieldType::Enum, false, 1u, 4u, 3u, 0u},
+    {"slot", FieldType::I32, false, 1u, 8u, 0u, 0u},
+    {"association", FieldType::I32, false, 1u, 12u, 0u, 0u},
+    {"index", FieldType::I32, false, 1u, 16u, 0u, 0u},
+};
+
+// The Target that a renderer sits under.
+struct DrawTargetRecord final
+{
+    static constexpr std::uint32_t kLbTable = 22;
+    GpuTargetKind kind;
+    Name slot;
+    GpuBlend blend;
+    std::int32_t group;
+    std::uint32_t order;
+    std::int32_t levels;
+};
+static_assert(sizeof(DrawTargetRecord) == 24 && alignof(DrawTargetRecord) == 4 && std::is_trivially_copyable_v<DrawTargetRecord>);
+static_assert(offsetof(DrawTargetRecord, kind) == 0);
+static_assert(offsetof(DrawTargetRecord, slot) == 4);
+static_assert(offsetof(DrawTargetRecord, blend) == 8);
+static_assert(offsetof(DrawTargetRecord, group) == 12);
+static_assert(offsetof(DrawTargetRecord, order) == 16);
+static_assert(offsetof(DrawTargetRecord, levels) == 20);
+inline constexpr FieldInfo kLbDrawTargetFields[] = {
+    {"kind", FieldType::Enum, false, 1u, 0u, 2u, 0u},
+    {"slot", FieldType::Name, false, 1u, 4u, 1024u, 0u},
+    {"blend", FieldType::Enum, false, 1u, 8u, 5u, 0u},
+    {"group", FieldType::I32, false, 1u, 12u, 0u, 0u},
+    {"order", FieldType::U32, false, 1u, 16u, 0u, 0u},
+    {"levels", FieldType::I32, false, 1u, 20u, 0u, 0u},
+};
+
+// Bounds, in metres.
+struct DrawBoundsRecord final
+{
+    static constexpr std::uint32_t kLbTable = 23;
+    double padding;
+    std::array<double, 3> center;
+    std::array<double, 3> extent;
+    GpuBoundsMode mode;
+    std::uint32_t zero;
+};
+static_assert(sizeof(DrawBoundsRecord) == 64 && alignof(DrawBoundsRecord) == 8 && std::is_trivially_copyable_v<DrawBoundsRecord>);
+static_assert(offsetof(DrawBoundsRecord, padding) == 0);
+static_assert(offsetof(DrawBoundsRecord, center) == 8);
+static_assert(offsetof(DrawBoundsRecord, extent) == 32);
+static_assert(offsetof(DrawBoundsRecord, mode) == 56);
+inline constexpr FieldInfo kLbDrawBoundsFields[] = {
+    {"padding", FieldType::F64, false, 1u, 0u, 0u, 0u},
+    {"center", FieldType::F64, false, 3u, 8u, 0u, 0u},
+    {"extent", FieldType::F64, false, 3u, 32u, 0u, 0u},
+    {"mode", FieldType::Enum, false, 1u, 56u, 3u, 0u},
+};
+
+// A Procedural Model, Texture or Material, or a Vertex Animation, which has only its frames in the library of the package.
+struct DrawProceduralRecord final
+{
+    static constexpr std::uint32_t kLbTable = 24;
+    Id nodeId;
+    DrawProceduralKind kind;
+    Name name;
+    Data definition;
+    Rows<DrawProceduralInputRecord> inputs;
+    Rows<DrawPointSetRecord> pointSets;
+    Rows<DrawProceduralTextureRecord> textures;
+    Id animation; // or none
+    std::uint32_t offAt;
+};
+static_assert(sizeof(DrawProceduralRecord) == 76 && alignof(DrawProceduralRecord) == 4 && std::is_trivially_copyable_v<DrawProceduralRecord>);
+static_assert(offsetof(DrawProceduralRecord, nodeId) == 0);
+static_assert(offsetof(DrawProceduralRecord, kind) == 16);
+static_assert(offsetof(DrawProceduralRecord, name) == 20);
+static_assert(offsetof(DrawProceduralRecord, definition) == 24);
+static_assert(offsetof(DrawProceduralRecord, inputs) == 32);
+static_assert(offsetof(DrawProceduralRecord, pointSets) == 40);
+static_assert(offsetof(DrawProceduralRecord, textures) == 48);
+static_assert(offsetof(DrawProceduralRecord, animation) == 56);
+static_assert(offsetof(DrawProceduralRecord, offAt) == 72);
+inline constexpr FieldInfo kLbDrawProceduralFields[] = {
+    {"nodeId", FieldType::Id, false, 1u, 0u, 0u, 0u},
+    {"kind", FieldType::Enum, false, 1u, 16u, 4u, 0u},
+    {"name", FieldType::Name, false, 1u, 20u, 1024u, 0u},
+    {"definition", FieldType::Bytes, false, 1u, 24u, 0u, 0u},
+    {"inputs", FieldType::Rows, true, 1u, 32u, 25u, 4096u},
+    {"pointSets", FieldType::Rows, true, 1u, 40u, 26u, 8u},
+    {"textures", FieldType::Rows, true, 1u, 48u, 27u, 4294967295u},
+    {"animationFrames", FieldType::Id, true, 1u, 56u, 0u, 0u},
+    {"offAt", FieldType::U32, false, 1u, 72u, 0u, 0u},
+};
+
+// A connected input: the step and block of a model, or the row and the lanes of a program, that it writes.
+struct DrawProceduralInputRecord final
+{
+    static constexpr std::uint32_t kLbTable = 25;
+    std::array<double, 4> defaults;
+    Name id;
+    std::uint32_t width;
+    Id sourceNodeId; // or none
+    std::uint32_t sourceComponent;
+    std::int32_t step;
+    std::int32_t block;
+    std::int32_t row;
+    std::array<std::int32_t, 4> lanes;
+};
+static_assert(sizeof(DrawProceduralInputRecord) == 88 && alignof(DrawProceduralInputRecord) == 8 && std::is_trivially_copyable_v<DrawProceduralInputRecord>);
+static_assert(offsetof(DrawProceduralInputRecord, defaults) == 0);
+static_assert(offsetof(DrawProceduralInputRecord, id) == 32);
+static_assert(offsetof(DrawProceduralInputRecord, width) == 36);
+static_assert(offsetof(DrawProceduralInputRecord, sourceNodeId) == 40);
+static_assert(offsetof(DrawProceduralInputRecord, sourceComponent) == 56);
+static_assert(offsetof(DrawProceduralInputRecord, step) == 60);
+static_assert(offsetof(DrawProceduralInputRecord, block) == 64);
+static_assert(offsetof(DrawProceduralInputRecord, row) == 68);
+static_assert(offsetof(DrawProceduralInputRecord, lanes) == 72);
+inline constexpr FieldInfo kLbDrawProceduralInputFields[] = {
+    {"defaults", FieldType::F64, false, 4u, 0u, 0u, 0u},
+    {"id", FieldType::Name, false, 1u, 32u, 128u, 128u},
+    {"width", FieldType::U32, false, 1u, 36u, 0u, 0u},
+    {"sourceNodeId", FieldType::Id, true, 1u, 40u, 0u, 0u},
+    {"sourceComponent", FieldType::U32, false, 1u, 56u, 0u, 0u},
+    {"step", FieldType::I32, false, 1u, 60u, 0u, 0u},
+    {"block", FieldType::I32, false, 1u, 64u, 0u, 0u},
+    {"row", FieldType::I32, false, 1u, 68u, 0u, 0u},
+    {"lanes", FieldType::I32, false, 4u, 72u, 0u, 0u},
+};
+
+// A Point Set that a model reads.
+struct DrawPointSetRecord final
+{
+    static constexpr std::uint32_t kLbTable = 26;
+    std::uint32_t index;
+    Name name;
+};
+static_assert(sizeof(DrawPointSetRecord) == 8 && alignof(DrawPointSetRecord) == 4 && std::is_trivially_copyable_v<DrawPointSetRecord>);
+static_assert(offsetof(DrawPointSetRecord, index) == 0);
+static_assert(offsetof(DrawPointSetRecord, name) == 4);
+inline constexpr FieldInfo kLbDrawPointSetFields[] = {
+    {"index", FieldType::U32, false, 1u, 0u, 0u, 0u},
+    {"name", FieldType::Name, false, 1u, 4u, 1024u, 0u},
+};
+
+// What feeds a texture of a material: a Procedural Texture, or an output of a fluid.
+struct DrawProceduralTextureRecord final
+{
+    static constexpr std::uint32_t kLbTable = 27;
+    std::uint32_t slot;
+    Id producerNodeId;
+    DrawTextureOutput output;
+};
+static_assert(sizeof(DrawProceduralTextureRecord) == 24 && alignof(DrawProceduralTextureRecord) == 4 && std::is_trivially_copyable_v<DrawProceduralTextureRecord>);
+static_assert(offsetof(DrawProceduralTextureRecord, slot) == 0);
+static_assert(offsetof(DrawProceduralTextureRecord, producerNodeId) == 4);
+static_assert(offsetof(DrawProceduralTextureRecord, output) == 20);
+inline constexpr FieldInfo kLbDrawProceduralTextureFields[] = {
+    {"slot", FieldType::U32, false, 1u, 0u, 0u, 0u},
+    {"producerNodeId", FieldType::Id, false, 1u, 4u, 0u, 0u},
+    {"outputId", FieldType::Enum, false, 1u, 20u, 3u, 0u},
+};
+
+// The LOD bands of each quality tier, and what draws in them.
+struct DrawLevelsRecord final
+{
+    static constexpr std::uint32_t kLbTable = 28;
+    double hysteresis;
+    double transition;
+    std::uint32_t defaultTier;
+    Rows<DrawTierRecord> tiers;
+    Rows<DrawLevelEntryRecord> entries;
+    std::uint32_t zero;
+};
+static_assert(sizeof(DrawLevelsRecord) == 40 && alignof(DrawLevelsRecord) == 8 && std::is_trivially_copyable_v<DrawLevelsRecord>);
+static_assert(offsetof(DrawLevelsRecord, hysteresis) == 0);
+static_assert(offsetof(DrawLevelsRecord, transition) == 8);
+static_assert(offsetof(DrawLevelsRecord, defaultTier) == 16);
+static_assert(offsetof(DrawLevelsRecord, tiers) == 20);
+static_assert(offsetof(DrawLevelsRecord, entries) == 28);
+inline constexpr FieldInfo kLbDrawLevelsFields[] = {
+    {"hysteresis", FieldType::F64, false, 1u, 0u, 0u, 0u},
+    {"transition", FieldType::F64, false, 1u, 8u, 0u, 0u},
+    {"defaultTier", FieldType::U32, false, 1u, 16u, 0u, 0u},
+    {"tiers", FieldType::Rows, true, 1u, 20u, 29u, 5u},
+    {"entries", FieldType::Rows, true, 1u, 28u, 30u, 4096u},
+};
+
+// The far borders of the bands of a tier, in metres.
+struct DrawTierRecord final
+{
+    static constexpr std::uint32_t kLbTable = 29;
+    Data bands;
+};
+static_assert(sizeof(DrawTierRecord) == 8 && alignof(DrawTierRecord) == 4 && std::is_trivially_copyable_v<DrawTierRecord>);
+static_assert(offsetof(DrawTierRecord, bands) == 0);
+inline constexpr FieldInfo kLbDrawTierFields[] = {
+    {"bands", FieldType::DataF64, false, 1u, 0u, 0u, 0u},
+};
+
+// Where a draw is drawn: a bit in all for each tier with every band, else 64 bits of bands for each tier; and the Feature Levels that it is off at.
+struct DrawLevelEntryRecord final
+{
+    static constexpr std::uint32_t kLbTable = 30;
+    std::uint32_t all;
+    std::array<std::uint32_t, 10> bands;
+    std::uint32_t offAt;
+};
+static_assert(sizeof(DrawLevelEntryRecord) == 48 && alignof(DrawLevelEntryRecord) == 4 && std::is_trivially_copyable_v<DrawLevelEntryRecord>);
+static_assert(offsetof(DrawLevelEntryRecord, all) == 0);
+static_assert(offsetof(DrawLevelEntryRecord, bands) == 4);
+static_assert(offsetof(DrawLevelEntryRecord, offAt) == 44);
+inline constexpr FieldInfo kLbDrawLevelEntryFields[] = {
+    {"all", FieldType::U32, false, 1u, 0u, 0u, 0u},
+    {"bands", FieldType::U32, false, 10u, 4u, 0u, 0u},
+    {"offAt", FieldType::U32, false, 1u, 44u, 0u, 0u},
+};
+
+// A node whose values are the rows of a matrix of a GPU system.
+struct DrawMatrixBindingRecord final
+{
+    static constexpr std::uint32_t kLbTable = 31;
+    Id nodeId;
+    std::array<Id, 4> rows;
+};
+static_assert(sizeof(DrawMatrixBindingRecord) == 80 && alignof(DrawMatrixBindingRecord) == 1 && std::is_trivially_copyable_v<DrawMatrixBindingRecord>);
+static_assert(offsetof(DrawMatrixBindingRecord, nodeId) == 0);
+static_assert(offsetof(DrawMatrixBindingRecord, rows) == 16);
+inline constexpr FieldInfo kLbDrawMatrixBindingFields[] = {
+    {"nodeId", FieldType::Id, false, 1u, 0u, 0u, 0u},
+    {"rowNodeIds", FieldType::Id, false, 4u, 16u, 0u, 0u},
+};
+
+// The nodes of the Owner Discontinuity of a GPU system.
+struct DrawDiscontinuityRecord final
+{
+    static constexpr std::uint32_t kLbTable = 32;
+    Id nodeId;
+    std::array<Id, 6> rows;
+};
+static_assert(sizeof(DrawDiscontinuityRecord) == 112 && alignof(DrawDiscontinuityRecord) == 1 && std::is_trivially_copyable_v<DrawDiscontinuityRecord>);
+static_assert(offsetof(DrawDiscontinuityRecord, nodeId) == 0);
+static_assert(offsetof(DrawDiscontinuityRecord, rows) == 16);
+inline constexpr FieldInfo kLbDrawDiscontinuityFields[] = {
+    {"nodeId", FieldType::Id, false, 1u, 0u, 0u, 0u},
+    {"rowNodeIds", FieldType::Id, false, 6u, 16u, 0u, 0u},
+};
+
+// The nodes that count and give the bursts of a GPU system.
+struct DrawBurstTriggerRecord final
+{
+    static constexpr std::uint32_t kLbTable = 33;
+    Id nodeId;
+    Id countNodeId;
+    Id valueNodeId;
+};
+static_assert(sizeof(DrawBurstTriggerRecord) == 48 && alignof(DrawBurstTriggerRecord) == 1 && std::is_trivially_copyable_v<DrawBurstTriggerRecord>);
+static_assert(offsetof(DrawBurstTriggerRecord, nodeId) == 0);
+static_assert(offsetof(DrawBurstTriggerRecord, countNodeId) == 16);
+static_assert(offsetof(DrawBurstTriggerRecord, valueNodeId) == 32);
+inline constexpr FieldInfo kLbDrawBurstTriggerFields[] = {
+    {"nodeId", FieldType::Id, false, 1u, 0u, 0u, 0u},
+    {"countNodeId", FieldType::Id, false, 1u, 16u, 0u, 0u},
+    {"valueNodeId", FieldType::Id, false, 1u, 32u, 0u, 0u},
+};
+
+// The node that gives the spawn rate of a GPU system.
+struct DrawSpawnRateRecord final
+{
+    static constexpr std::uint32_t kLbTable = 34;
+    Id nodeId;
+    Id sourceNodeId;
+    std::uint32_t sourceComponent;
+};
+static_assert(sizeof(DrawSpawnRateRecord) == 36 && alignof(DrawSpawnRateRecord) == 4 && std::is_trivially_copyable_v<DrawSpawnRateRecord>);
+static_assert(offsetof(DrawSpawnRateRecord, nodeId) == 0);
+static_assert(offsetof(DrawSpawnRateRecord, sourceNodeId) == 16);
+static_assert(offsetof(DrawSpawnRateRecord, sourceComponent) == 32);
+inline constexpr FieldInfo kLbDrawSpawnRateFields[] = {
+    {"nodeId", FieldType::Id, false, 1u, 0u, 0u, 0u},
+    {"sourceNodeId", FieldType::Id, false, 1u, 16u, 0u, 0u},
+    {"sourceComponent", FieldType::U32, false, 1u, 32u, 0u, 0u},
+};
+
+// A GPU system whose births lie along the way of its emitter.
+struct DrawBirthSpreadRecord final
+{
+    static constexpr std::uint32_t kLbTable = 35;
+    Id node;
+    std::array<Id, 4> rows;
+    Rows<DrawRateRecord> rates;
+};
+static_assert(sizeof(DrawBirthSpreadRecord) == 88 && alignof(DrawBirthSpreadRecord) == 4 && std::is_trivially_copyable_v<DrawBirthSpreadRecord>);
+static_assert(offsetof(DrawBirthSpreadRecord, node) == 0);
+static_assert(offsetof(DrawBirthSpreadRecord, rows) == 16);
+static_assert(offsetof(DrawBirthSpreadRecord, rates) == 80);
+inline constexpr FieldInfo kLbDrawBirthSpreadFields[] = {
+    {"node", FieldType::Id, false, 1u, 0u, 0u, 0u},
+    {"rows", FieldType::Id, false, 4u, 16u, 0u, 0u},
+    {"rates", FieldType::Rows, false, 1u, 80u, 36u, 4294967295u},
+};
+
+// The node of an Emitter Rate.
+struct DrawRateRecord final
+{
+    static constexpr std::uint32_t kLbTable = 36;
+    Id node;
+};
+static_assert(sizeof(DrawRateRecord) == 16 && alignof(DrawRateRecord) == 1 && std::is_trivially_copyable_v<DrawRateRecord>);
+static_assert(offsetof(DrawRateRecord, node) == 0);
+inline constexpr FieldInfo kLbDrawRateFields[] = {
+    {"node", FieldType::Id, false, 1u, 0u, 0u, 0u},
+};
+
+// The nodes of a matrix that depends on the owner.
+struct DrawMatrixRecord final
+{
+    static constexpr std::uint32_t kLbTable = 37;
+    std::array<Id, 4> rows;
+};
+static_assert(sizeof(DrawMatrixRecord) == 64 && alignof(DrawMatrixRecord) == 1 && std::is_trivially_copyable_v<DrawMatrixRecord>);
+static_assert(offsetof(DrawMatrixRecord, rows) == 0);
+inline constexpr FieldInfo kLbDrawMatrixFields[] = {
+    {"rows", FieldType::Id, false, 4u, 0u, 0u, 0u},
+};
+
+// The Feature Level of a renderer of the engine.
+struct DrawFeatureLevelRecord final
+{
+    static constexpr std::uint32_t kLbTable = 38;
+    Name renderer;
+    std::uint32_t level;
+};
+static_assert(sizeof(DrawFeatureLevelRecord) == 8 && alignof(DrawFeatureLevelRecord) == 4 && std::is_trivially_copyable_v<DrawFeatureLevelRecord>);
+static_assert(offsetof(DrawFeatureLevelRecord, renderer) == 0);
+static_assert(offsetof(DrawFeatureLevelRecord, level) == 4);
+inline constexpr FieldInfo kLbDrawFeatureLevelFields[] = {
+    {"renderer", FieldType::Name, false, 1u, 0u, 128u, 128u},
+    {"level", FieldType::U32, false, 1u, 4u, 0u, 0u},
+};
+
+// A renderer that the project was checked for.
+struct DrawCheckedRendererRecord final
+{
+    static constexpr std::uint32_t kLbTable = 39;
+    Name renderer;
+};
+static_assert(sizeof(DrawCheckedRendererRecord) == 4 && alignof(DrawCheckedRendererRecord) == 4 && std::is_trivially_copyable_v<DrawCheckedRendererRecord>);
+static_assert(offsetof(DrawCheckedRendererRecord, renderer) == 0);
+inline constexpr FieldInfo kLbDrawCheckedRendererFields[] = {
+    {"renderer", FieldType::Name, false, 1u, 0u, 128u, 128u},
+};
+
+// What stops at quality tiers and Feature Levels, a bit for each.
+struct DrawStopRecord final
+{
+    static constexpr std::uint32_t kLbTable = 40;
+    DrawStopKind kind;
+    Id container; // or none
+    Id system; // or none
+    std::uint32_t tiers;
+    std::uint32_t offAt;
+};
+static_assert(sizeof(DrawStopRecord) == 44 && alignof(DrawStopRecord) == 4 && std::is_trivially_copyable_v<DrawStopRecord>);
+static_assert(offsetof(DrawStopRecord, kind) == 0);
+static_assert(offsetof(DrawStopRecord, container) == 4);
+static_assert(offsetof(DrawStopRecord, system) == 20);
+static_assert(offsetof(DrawStopRecord, tiers) == 36);
+static_assert(offsetof(DrawStopRecord, offAt) == 40);
+inline constexpr FieldInfo kLbDrawStopFields[] = {
+    {"kind", FieldType::Enum, false, 1u, 0u, 3u, 0u},
+    {"container", FieldType::Id, true, 1u, 4u, 0u, 0u},
+    {"system", FieldType::Id, true, 1u, 20u, 0u, 0u},
+    {"tiers", FieldType::U32, false, 1u, 36u, 0u, 0u},
+    {"offAt", FieldType::U32, false, 1u, 40u, 0u, 0u},
+};
+
+// What the effect does when a budget is over.
+struct DrawBudgetRecord final
+{
+    static constexpr std::uint32_t kLbTable = 41;
+    Name group;
+    std::int32_t priority;
+    DrawOverBudget whenOver;
+};
+static_assert(sizeof(DrawBudgetRecord) == 12 && alignof(DrawBudgetRecord) == 4 && std::is_trivially_copyable_v<DrawBudgetRecord>);
+static_assert(offsetof(DrawBudgetRecord, group) == 0);
+static_assert(offsetof(DrawBudgetRecord, priority) == 4);
+static_assert(offsetof(DrawBudgetRecord, whenOver) == 8);
+inline constexpr FieldInfo kLbDrawBudgetFields[] = {
+    {"group", FieldType::Name, false, 1u, 0u, 64u, 64u},
+    {"priority", FieldType::I32, false, 1u, 4u, 0u, 0u},
+    {"whenOver", FieldType::Enum, false, 1u, 8u, 3u, 0u},
+};
+
+// A game tag of the effect.
+struct DrawGameTagRecord final
+{
+    static constexpr std::uint32_t kLbTable = 42;
+    Name tag;
+};
+static_assert(sizeof(DrawGameTagRecord) == 4 && alignof(DrawGameTagRecord) == 4 && std::is_trivially_copyable_v<DrawGameTagRecord>);
+static_assert(offsetof(DrawGameTagRecord, tag) == 0);
+inline constexpr FieldInfo kLbDrawGameTagFields[] = {
+    {"tag", FieldType::Name, false, 1u, 0u, 255u, 255u},
+};
+
+inline constexpr RecordInfo kLbDrawBlockRecords[] = {
+    {"DrawScope", 144u, 0u, 19u, kLbDrawScopeFields},
+    {"DrawSortGroup", 4u, 0u, 1u, kLbDrawSortGroupFields},
+    {"DrawNode", 64u, 4u, 8u, kLbDrawNodeFields},
+    {"DrawRenderer", 424u, 0u, 40u, kLbDrawRendererFields},
+    {"DrawGpuRenderGraph", 80u, 4u, 11u, kLbDrawGpuRenderGraphFields},
+    {"DrawRenderOutput", 12u, 0u, 3u, kLbDrawRenderOutputFields},
+    {"DrawOperator", 8u, 0u, 2u, kLbDrawOperatorFields},
+    {"DrawOperatorPack", 16u, 0u, 4u, kLbDrawOperatorPackFields},
+    {"DrawCpuValue", 16u, 0u, 4u, kLbDrawCpuValueFields},
+    {"DrawMaterialParameter", 28u, 0u, 4u, kLbDrawMaterialParameterFields},
+    {"DrawSpriteAnimation", 28u, 0u, 3u, kLbDrawSpriteAnimationFields},
+    {"DrawSoftParticles", 24u, 0u, 3u, kLbDrawSoftParticlesFields},
+    {"DrawCustomSlot", 4u, 0u, 1u, kLbDrawCustomSlotFields},
+    {"DrawModel", 28u, 0u, 4u, kLbDrawModelFields},
+    {"DrawValue", 20u, 0u, 4u, kLbDrawValueFields},
+    {"DrawRibbon", 128u, 0u, 22u, kLbDrawRibbonFields},
+    {"DrawRibbonPoint", 32u, 0u, 3u, kLbDrawRibbonPointFields},
+    {"DrawTopology", 120u, 0u, 26u, kLbDrawTopologyFields},
+    {"DrawMaterial", 8u, 0u, 2u, kLbDrawMaterialFields},
+    {"DrawTexture", 20u, 0u, 5u, kLbDrawTextureFields},
+    {"DrawInput", 72u, 4u, 6u, kLbDrawInputFields},
+    {"DrawInputParameter", 20u, 0u, 5u, kLbDrawInputParameterFields},
+    {"DrawTarget", 24u, 0u, 6u, kLbDrawTargetFields},
+    {"DrawBounds", 64u, 4u, 4u, kLbDrawBoundsFields},
+    {"DrawProcedural", 76u, 0u, 9u, kLbDrawProceduralFields},
+    {"DrawProceduralInput", 88u, 0u, 9u, kLbDrawProceduralInputFields},
+    {"DrawPointSet", 8u, 0u, 2u, kLbDrawPointSetFields},
+    {"DrawProceduralTexture", 24u, 0u, 3u, kLbDrawProceduralTextureFields},
+    {"DrawLevels", 40u, 4u, 5u, kLbDrawLevelsFields},
+    {"DrawTier", 8u, 0u, 1u, kLbDrawTierFields},
+    {"DrawLevelEntry", 48u, 0u, 3u, kLbDrawLevelEntryFields},
+    {"DrawMatrixBinding", 80u, 0u, 2u, kLbDrawMatrixBindingFields},
+    {"DrawDiscontinuity", 112u, 0u, 2u, kLbDrawDiscontinuityFields},
+    {"DrawBurstTrigger", 48u, 0u, 3u, kLbDrawBurstTriggerFields},
+    {"DrawSpawnRate", 36u, 0u, 3u, kLbDrawSpawnRateFields},
+    {"DrawBirthSpread", 88u, 0u, 3u, kLbDrawBirthSpreadFields},
+    {"DrawRate", 16u, 0u, 1u, kLbDrawRateFields},
+    {"DrawMatrix", 64u, 0u, 1u, kLbDrawMatrixFields},
+    {"DrawFeatureLevel", 8u, 0u, 2u, kLbDrawFeatureLevelFields},
+    {"DrawCheckedRenderer", 4u, 0u, 1u, kLbDrawCheckedRendererFields},
+    {"DrawStop", 44u, 0u, 5u, kLbDrawStopFields},
+    {"DrawBudget", 12u, 0u, 3u, kLbDrawBudgetFields},
+    {"DrawGameTag", 4u, 0u, 1u, kLbDrawGameTagFields},
+};
+inline constexpr BlockInfo kLbDrawBlock{{'L', 'F', 'D', 'R'}, 1u, 43u, kLbDrawBlockRecords};
 
 } // namespace liberafx::blocks

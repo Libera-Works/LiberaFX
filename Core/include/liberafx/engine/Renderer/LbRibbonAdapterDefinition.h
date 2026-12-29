@@ -90,7 +90,7 @@ struct Definition {
         desc.loop = loop ? 1u : 0u;
         return desc;
     }
-    // Custom rule: the rule graph (LFTP bytes, decoded from the payload's base64 "program").
+    // Custom rule: the rule graph (LFTP bytes).
     std::vector<std::uint8_t> program;
     // Field topology (W4): >= 0 reads what this Field (index in the effect's
     // Field table) captured instead of a particle system (engines call
@@ -142,12 +142,10 @@ constexpr auto joinsPairs(std::uint32_t rule) noexcept -> bool
         rule == LIBERA_RIBBON_TOPOLOGY_PROPAGATION || rule == LIBERA_RIBBON_TOPOLOGY_SURFACE_EDGES;
 }
 
-inline auto decodeBase64(const std::string& text, std::vector<std::uint8_t>& out) -> bool;
-
-// Loads the payload's base64 "renderGraph" (empty text: none). A ribbon Render Graph declares
+// Loads the packet of the ribbon's Render Graph (no bytes: none). A ribbon Render Graph declares
 // position (3), size (2) and color (4), optionally normal (3, #127) and widthDirection (3, #494). Custom attributes (#494) are read only where the points are
 // a CPU particle system's: a list, a Field and a Point Set have none. False: `reason` says why (#517).
-inline auto loadRenderGraph(const std::string& base64, Definition& definition, const char** reason = nullptr) -> bool
+inline auto loadRenderGraph(const std::uint8_t* bytes, std::size_t count, Definition& definition, const char** reason = nullptr) -> bool
 {
     const auto fail = [reason](const char* text) {
         if (reason) *reason = text;
@@ -155,11 +153,9 @@ inline auto loadRenderGraph(const std::string& base64, Definition& definition, c
     };
     definition.renderGraph.reset();
     definition.graphSlots.clear();
-    if (base64.empty()) return true;
-    auto bytes = std::vector<std::uint8_t>{};
+    if (count == 0) return true;
     auto program = std::shared_ptr<const RenderGraphProgram>{};
-    if (!decodeBase64(base64, bytes)) return fail("bad base64");
-    if (RenderGraphProgram::load(bytes.data(), bytes.size(), program) != Result::Ok)
+    if (RenderGraphProgram::load(bytes, count, program) != Result::Ok)
         return fail("this Render Graph is damaged, or another version of the converter wrote it");
     const auto ofParticles = definition.particles && !definition.pointSet && definition.field < 0;
     if (!program->customSlots().empty() && !ofParticles)
@@ -203,35 +199,6 @@ struct TopologyStatus {
     std::uint64_t computeUpdates = 0, cpuUpdates = 0;
 };
 
-// Standard base64 (the payload's Custom Topology "program"); false on any invalid character or padding.
-inline auto decodeBase64(const std::string& text, std::vector<std::uint8_t>& out) -> bool
-{
-    out.clear();
-    if (text.size() % 4 != 0) return false;
-    auto value = [](char c) -> int {
-        if (c >= 'A' && c <= 'Z') return c - 'A';
-        if (c >= 'a' && c <= 'z') return c - 'a' + 26;
-        if (c >= '0' && c <= '9') return c - '0' + 52;
-        return c == '+' ? 62 : c == '/' ? 63 : -1;
-    };
-    out.reserve(text.size() / 4 * 3);
-    for (auto index = std::size_t{}; index < text.size(); index += 4)
-    {
-        int v[4]{};
-        auto padding = 0;
-        for (auto k = 0; k < 4; ++k)
-        {
-            const auto c = text[index + k];
-            if (c == '=' && index + 4 == text.size() && k >= 2) { ++padding; v[k] = 0; continue; }
-            if (padding || (v[k] = value(c)) < 0) return false;
-        }
-        const auto bits = (v[0] << 18) | (v[1] << 12) | (v[2] << 6) | v[3];
-        out.push_back(static_cast<std::uint8_t>(bits >> 16));
-        if (padding < 2) out.push_back(static_cast<std::uint8_t>((bits >> 8) & 0xff));
-        if (padding < 1) out.push_back(static_cast<std::uint8_t>(bits & 0xff));
-    }
-    return true;
-}
 
 inline auto finiteFloat(double value) -> bool
 {

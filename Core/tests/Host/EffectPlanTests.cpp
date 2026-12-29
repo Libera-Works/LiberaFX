@@ -1,5 +1,6 @@
 // #394: what a start reads from a package is read once and shared (LbEffectPlan.h), and a host made of a plan is the host
 // made of the package.
+#include "../Package/PackageBlockEncoder.h"
 #include "../Package/ScopeLifePackages.h"
 #include "../TestCheck.h"
 #include "liberafx/engine/Host/LbEffectPlan.h"
@@ -18,8 +19,7 @@ namespace effect_plan_tests
 auto package(const std::string &properties) -> SpawnablePackage
 {
     auto data = scope_life_packages::listening();
-    const auto render = "{\"type\":\"render_config\"," + properties + "}";
-    data.rootRenderConfiguration.assign(render.begin(), render.end());
+    data.rootRenderConfiguration = blocks::test::drawBlock("{\"type\":\"render_config\"," + properties + "}");
     return data;
 }
 
@@ -43,7 +43,7 @@ void readings()
 
 void failures()
 {
-    const auto plan = std::make_shared<const host::EffectPlan>(package(R"("sortGroups":7,"budget":7)"));
+    const auto plan = std::make_shared<const host::EffectPlan>(package(R"("sortGroups":[{"globalOrder":999}],"budget":{"priority":2000000})"));
     auto render = std::shared_ptr<const draw::RenderDescription>{};
     for (auto i = 0; i < 2; ++i) // told each time
     {
@@ -93,14 +93,13 @@ void ahead()
     auto render = std::shared_ptr<const draw::RenderDescription>{};
     auto gpu = std::shared_ptr<const gpu_payload::ScopePayload>{};
     LIBERAFX_CHECK(plan.render(0, 3, render, nullptr, false) == Result::Ok && render.use_count() == 2 && plan.gpu(0, 3, gpu) == Result::Ok);
-    host::EffectPlan(package(R"("sortGroups":7)")).readAhead(0, true); // the start tells
+    host::EffectPlan(package(R"("sortGroups":[{"globalOrder":999}])")).readAhead(0, true); // the start tells
 
-    // The text is parsed once for all readings, and again for one that comes later: each says what the text itself says.
-    const auto text = std::string(R"({"type":"render_config","renderView":"Mirror","sortGroups":[{"globalOrder":5}],"cpuParticles":[]})");
-    const auto *bytes = reinterpret_cast<const std::uint8_t *>(text.data());
+    // The block is checked once for all readings, and each says what the block itself says.
+    const auto block = blocks::test::drawBlock(R"({"type":"render_config","renderView":"Mirror","sortGroups":[{"globalOrder":5}],"cpuParticles":[]})");
     const auto grouped = host::EffectPlan(package(R"("renderView":"Mirror","sortGroups":[{"globalOrder":5}],"cpuParticles":[])"));
     auto plain = draw::RenderDescription{};
-    LIBERAFX_CHECK(draw::describeRender(bytes, text.size(), plain) == Result::Ok && plain.sortGroups.size() == 1);
+    LIBERAFX_CHECK(draw::describeRender(block.data(), block.size(), plain) == Result::Ok && plain.sortGroups.size() == 1);
     grouped.readAhead(0, true);
     for (const auto preview : {true, false})
         for (const auto level : {0u, 2u})

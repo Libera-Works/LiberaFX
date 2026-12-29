@@ -1,3 +1,4 @@
+#include "../Package/PackageBlockText.h"
 #include "liberafx/engine/Renderer/LbCpuSpriteGpu.h"
 #include "liberafx/engine/Renderer/LbCpuSpritePrepare.h"
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
@@ -536,9 +537,7 @@ auto base64(const std::vector<std::uint8_t>& bytes) -> std::string
 // #394: the load refuses a packet that reads Seed, Alive or a Custom value from an uploaded CPU particle, which has none.
 void verifyCpuParticleReads(const std::vector<std::uint8_t>& configuration, const gpu_payload::RenderProgram& program)
 {
-    auto text = std::string(configuration.begin(), configuration.end());
-    const auto escaped = std::string("\\u002B"); // how the converter writes a '+'
-    for (auto plus = text.find(escaped); plus != std::string::npos; plus = text.find(escaped, plus)) text.replace(plus, escaped.size(), "+");
+    const auto text = blocks::test::drawText(configuration);
     const auto original = base64(program.packet);
     const auto at = text.find(original);
     require(at != std::string::npos, "The configuration holds the packet.");
@@ -548,11 +547,12 @@ void verifyCpuParticleReads(const std::vector<std::uint8_t>& configuration, cons
     for (auto slot = 0u; slot < 12u; ++slot) {
         auto packet = program.packet;
         packet[instruction + 24] = static_cast<std::uint8_t>(slot);
-        auto altered = text;
-        altered.replace(at, original.size(), base64(packet));
+        auto changed = text;
+        changed.replace(at, original.size(), base64(packet));
+        const auto altered = blocks::test::drawBlock(changed);
         auto description = draw::RenderDescription{};
         const auto held = (gpu::kLbGpuUploadReads >> slot & 1u) != 0;
-        require((draw::describeRender(reinterpret_cast<const std::uint8_t*>(altered.data()), altered.size(), description) == Result::Ok) == held,
+        require((draw::describeRender(altered.data(), altered.size(), description) == Result::Ok) == held,
             "A CPU sprite's packet reads only what an uploaded particle has: slot " + std::to_string(slot));
     }
 }

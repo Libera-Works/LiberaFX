@@ -547,7 +547,7 @@ def dotnet(root: Path) -> None:
 
 def fixture_writers(root: Path) -> None:
     program, output = write(root / 'bin' / TEST_PROGRAM), root / 'out'
-    bench = Bench(root / 'bench', 'regen-fixtures', [{'when': '--fluid-2d-fixtures', 'exit': 9}, {'when': '--spawnable-package-binary|clock.lfxproj', 'sleep': 0.5},
+    bench = Bench(root / 'bench', 'regen-fixtures', [{'when': '--fluid-2d-fixtures', 'exit': 9}, {'when': 'clock.lfxproj', 'sleep': 0.5},
                                                    {'when': '.', 'out': ['done', '   at System.X']}])
     write(output / 'stale.txt')
     variables = {'LIBERAFX_TEST_BIN': str(program.parent), 'LIBERAFX_DATA_ROOT': str(root / 'data')}
@@ -566,7 +566,7 @@ def fixture_writers(root: Path) -> None:
 
     def begin(text: str) -> int:
         return next((time for words, time in begins.items() if text in words), 0)
-    for first, second in (('--spawnable-package-binary', str(output / 'ribbon/ribbon.lfxp')), ('clock.lfxproj', '--export ')):
+    for first, second in (('clock.lfxproj', '--export '),):
         check(0 < begin(first) <= begin(second) - 5e8, f'Fixtures: {second} waits for {first}')
 
 
@@ -604,39 +604,6 @@ def fixture_second_attempt(root: Path) -> None:
     with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
         steps.run(1)
     check(steps.failed == ['slow (timeout after 1s)'] and len(list((folder / '_logs').iterdir())) == 1, f'Fixtures: no second attempt after a timeout: {steps.failed}')
-
-
-def ribbon_fixture(root: Path) -> None:
-    script = GODOT_TESTS / 'CreateRibbonSmokeFixture.py'
-
-    def blob(value: dict) -> bytes:
-        text = json.dumps(value, separators=(',', ':')).encode()
-        return struct.pack('<i', len(text)) + text
-    template, model = {'type': 'render_config', 'nodes': [1]}, {'nodeId': 'model'}
-    body = blob(template) + b'between' + blob({'type': 'render_config', 'nodes': [1, 2], 'cpuParticles': [model], 'other': 'é'}) + b'behind'
-    base = root / 'base.lfxp'
-    base.write_bytes(b'LFXP' + bytes(4) + struct.pack('<Q', 24 + len(body)) + bytes(8) + body)
-
-    def make(name: str, *arguments, package: Path = base) -> tuple[int, str, bytes]:
-        done = subprocess.run([sys.executable, str(script), '--base-package', str(package), '--output-package', str(root / name), *arguments], capture_output=True, text=True)
-        return done.returncode, done.stderr, (root / name).read_bytes() if (root / name).is_file() else b''
-    for arguments, facing, models in (((), 'fixedUp', []), (('--camera-facing', '--include-model'), 'camera', [model])):
-        code, text, made = make(f'new/{facing}.lfxp', *arguments)
-        start = made.rfind(b'{"type":"render_config"')
-        size, = struct.unpack_from('<i', made, start - 4) if code == 0 else (0,)
-        root_scope = json.loads(made[start:start + size]) if size else {'cpuParticles': [{}]}
-        *kept, ribbon = root_scope['cpuParticles']
-        check(code == 0 and struct.unpack_from('<Q', made, 8)[0] == len(made) and made[24:start - 4] == blob(template) + b'between' and made[start + size:] == b'behind',
-              f'Ribbon fixture: the rest of the package: {code} {text}')
-        check(kept == models and ribbon.get('kind') == 'ribbon' and ribbon['ribbon']['facing'] == facing and root_scope['nodes'] == [] and root_scope['cpuParticleVersion'] == 1
-              and root_scope['other'] == 'é', f'Ribbon fixture: the root scope: {root_scope}')
-    check(make('new/camera.lfxp')[0] == 1 and 'already exists' in make('new/camera.lfxp')[1], 'Ribbon fixture: a package that is there stays')
-    write(root / 'no.lfxp', 'PK' * 20)
-    (root / 'one.lfxp').write_bytes(b'LFXP' + bytes(20) + blob(template))
-    (root / 'cut.lfxp').write_bytes(base.read_bytes()[:-20])
-    for name, reason in (('no.lfxp', 'not an LFXP'), ('one.lfxp', 'one template and one root'), ('cut.lfxp', 'invalid length'), ('none.lfxp', 'no base package')):
-        code, text, made = make('out.lfxp', package=root / name)
-        check(code == 1 and reason in text and not made, f"Ribbon fixture: {name}: expected '{reason}', got {code} {text}")
 
 
 def gpu_canonical(root: Path) -> None:
@@ -746,7 +713,7 @@ def waits_for_memory(root: Path) -> None:
 def main() -> int:
     root = Path(tempfile.mkdtemp(prefix='liberafx-runners-', dir=paths.scratch_root()))
     try:
-        for case in (memory_numbers, waits_for_memory, godot, unity, unity_shards, unity_staging, unreal, unreal_staging, dotnet, fixture_writers, fixture_second_attempt, ribbon_fixture, gpu_canonical):
+        for case in (memory_numbers, waits_for_memory, godot, unity, unity_shards, unity_staging, unreal, unreal_staging, dotnet, fixture_writers, fixture_second_attempt, gpu_canonical):
             (root / case.__name__).mkdir()
             case(root / case.__name__)
     finally:

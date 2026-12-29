@@ -1,8 +1,7 @@
-// #139 GPU payloads (liberafx/engine/Gpu/LbGpuPayload.h): one scope's LFGE block and render configuration
-// bindings; generated draw bindings and Local Field ancestors.
+// #139 GPU payloads (liberafx/engine/Gpu/LbGpuPayload.h): one scope's LFGE block and the bindings
+// of its LFDR block; generated draw bindings and Local Field ancestors.
 #include "LbGpuPayloadDetail.h"
 #include "liberafx/engine/Package/LbFormatVersions.h"
-#include "liberafx/engine/Package/LbJson.h"
 #include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
 #include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
 
@@ -18,13 +17,7 @@ using detail::BlockReader;
 using detail::path;
 using detail::Reader;
 
-auto parse(Reader& reader, const std::uint8_t* bytes, std::size_t count, const char* what, json::Value& out) -> bool
-{
-    auto error = json::ParseError{};
-    if (json::parse(std::string_view(reinterpret_cast<const char*>(bytes), count), out, &error)) return true;
-    return reader.fail(what, std::string("not JSON: ") + (error.message ? error.message : "no bytes") + " at byte " +
-        std::to_string(error.offset));
-}
+using Render = blocks::DrawScopeRecord;
 
 template <typename Binding>
 auto find(std::vector<Binding>& bindings, const Id& id) -> typename std::vector<Binding>::iterator
@@ -33,7 +26,7 @@ auto find(std::vector<Binding>& bindings, const Id& id) -> typename std::vector<
 }
 
 // #341: TopologyDraw::valueRows of the scope's GPU ribbons with a Procedural Material, from the configuration's resources.
-auto ribbonValueRows(Reader& reader, const json::Value& render, ScopePayload& scope) -> bool
+auto ribbonValueRows(const BlockReader& render, const Render& root, ScopePayload& scope) -> bool
 {
     auto resources = draw::RenderDescription{};
     auto parsed = false;
@@ -41,13 +34,13 @@ auto ribbonValueRows(Reader& reader, const json::Value& render, ScopePayload& sc
         for (auto& draw : program.topologyDraws)
         {
             if (!draw.proceduralMaterial) continue;
-            if (!parsed && !draw::detail::procedural(reader, render, resources)) return false;
+            if (!parsed && !draw::detail::procedural(render, root, resources)) return false;
             parsed = true;
             if (const auto* resource = draw::findProcedural(resources, *draw.proceduralMaterial))
             {
                 const auto rows = procedural_adapter::particleRows(resource->definition);
                 if (rows > 1 && draw.pointValues.empty())
-                    return reader.fail("topologyDraws", "a ribbon whose material reads particle attributes needs pointValues");
+                    return render.fail("topologyDraws", "a ribbon whose material reads particle attributes needs pointValues");
                 draw.valueRows = std::max(draw.valueRows, rows);
             }
         }
@@ -55,7 +48,7 @@ auto ribbonValueRows(Reader& reader, const json::Value& render, ScopePayload& sc
 }
 
 // #351: a renderer whose Procedural Model is a Vertex Animation has the place in it, and no other renderer has one.
-auto animationPlaces(Reader& reader, const json::Value& render, const ScopePayload& scope) -> bool
+auto animationPlaces(const BlockReader& render, const Render& root, const ScopePayload& scope) -> bool
 {
     auto resources = draw::RenderDescription{};
     auto parsed = false;
@@ -64,11 +57,11 @@ auto animationPlaces(Reader& reader, const json::Value& render, const ScopePaylo
         {
             const auto placed = renderer.materialParameters.animation() >= 0;
             if (!renderer.proceduralModel && !placed) continue;
-            if (!parsed && !draw::detail::procedural(reader, render, resources)) return false;
+            if (!parsed && !draw::detail::procedural(render, root, resources)) return false;
             parsed = true;
             const auto* model = renderer.proceduralModel ? draw::findProcedural(resources, *renderer.proceduralModel) : nullptr;
             if ((model && model->kind == draw::ProceduralKind::VertexAnimation) != placed)
-                return reader.fail("rendererBindings.animationOffset", "a Vertex Animation needs it, and nothing else has it");
+                return render.fail("rendererBindings.animationOffset", "a Vertex Animation needs it, and nothing else has it");
         }
     return true;
 }
@@ -101,41 +94,21 @@ void leaveOut(const levels::DrawLevels& levels, Program& program)
     }
 }
 
-// A node id of the render configuration.
-auto nodeId(const json::Value& value, Id& out) noexcept -> bool
-{
-    return value.isString() && detail::nodeId(value.string(), out);
-}
-
-// The row node ids (count of them) of a binding.
-auto rowIds(const json::Value& value, std::size_t count, std::vector<Id>& out) -> bool
-{
-    out.resize(count);
-    if (!value.isArray() || value.size() != count) return false;
-    for (auto index = std::size_t{}; index < count; ++index)
-        if (!nodeId(value.at(index), out[index])) return false;
-    return true;
-}
-
 struct RowBinding final {
     Id id{};
     std::vector<Id> rows;
 };
 
-// gpuDrawTransforms, gpuEmitterTransforms, gpuDiscontinuity: { nodeId, rowNodeIds[count] }, one per node.
-auto rowBindings(Reader& reader, const json::Value& value, const char* where, std::size_t count, std::size_t maximum,
-    std::vector<RowBinding>& out) -> bool
+// gpuDrawTransforms, gpuEmitterTransforms, gpuDiscontinuity: the rows of a node, one entry per node.
+template <typename Record>
+auto rowBindings(const BlockReader& in, blocks::Rows<Record> rows, const char* where, std::size_t maximum, std::vector<RowBinding>& out) -> bool
 {
-    if (value.isNull()) return true;
-    if (!value.isArray() || value.size() > maximum) return reader.fail(where, "too many bindings");
-    for (auto index = 0u; index < value.size(); ++index)
+    const auto list = in.rows(rows);
+    if (list.size() > maximum) return in.fail(where, "too many bindings");
+    for (auto index = std::size_t{}; index < list.size(); ++index)
     {
-        const auto& entry = value.at(index);
-        auto binding = RowBinding{};
-        if (!entry.isObject() || !nodeId(entry["nodeId"], binding.id) || !rowIds(entry["rowNodeIds"], count, binding.rows) ||
-            find(out, binding.id) != out.end())
-            return reader.fail(path(where, index), "needs a unique nodeId and " + std::to_string(count) + " row node ids");
-        out.push_back(std::move(binding));
+        if (find(out, list[index].nodeId) != out.end()) return in.fail(path(where, index), "needs a unique nodeId");
+        out.push_back({list[index].nodeId, {list[index].rows.begin(), list[index].rows.end()}});
     }
     return true;
 }
@@ -153,80 +126,37 @@ struct Bindings final {
     std::vector<Rate> rates;
 };
 
-auto renderBindings(Reader& reader, const json::Value& root, std::size_t containers, Bindings& out) -> bool
+auto renderBindings(const BlockReader& in, const Render& root, std::size_t containers, Bindings& out) -> bool
 {
-    if (!rowBindings(reader, root["gpuDrawTransforms"], "gpuDrawTransforms", 4, containers, out.draws) ||
-        !rowBindings(reader, root["gpuEmitterTransforms"], "gpuEmitterTransforms", 4, containers, out.emitters) ||
-        !rowBindings(reader, root["gpuDiscontinuity"], "gpuDiscontinuity", 6, kLbMaxScopeContainers, out.discontinuity))
+    if (!rowBindings(in, root.drawTransforms, "gpuDrawTransforms", containers, out.draws) ||
+        !rowBindings(in, root.emitterTransforms, "gpuEmitterTransforms", containers, out.emitters) ||
+        !rowBindings(in, root.discontinuity, "gpuDiscontinuity", kLbMaxScopeContainers, out.discontinuity))
         return false;
-    // The Emitter Matrix replaced the Emitter Position binding: a package that still carries one would play wrong.
-    const auto& positions = root["gpuEmitterPositions"];
-    if (!positions.isNull() && (!positions.isArray() || positions.size() != 0))
-        return reader.fail("gpuEmitterPositions", "GPU Emitter Position is not supported: connect an Emitter Matrix",
-            Result::UnsupportedBinary);
-    const auto& bursts = root["gpuBurstTriggers"];
-    if (!bursts.isNull() && (!bursts.isArray() || bursts.size() > kLbMaxScopeContainers))
-        return reader.fail("gpuBurstTriggers", "at most 16 bindings");
-    for (auto index = 0u; index < bursts.size(); ++index)
+    const auto bursts = in.rows(root.burstTriggers);
+    for (auto index = std::size_t{}; index < bursts.size(); ++index)
     {
-        const auto& entry = bursts.at(index);
+        if (find(out.bursts, bursts[index].nodeId) != out.bursts.end()) return in.fail(path("gpuBurstTriggers", index), "needs a unique nodeId");
         auto burst = Bindings::Burst{};
-        if (!entry.isObject() || !nodeId(entry["nodeId"], burst.id) || !nodeId(entry["countNodeId"], burst.trigger.countNode) ||
-            !nodeId(entry["valueNodeId"], burst.trigger.valueNode) || find(out.bursts, burst.id) != out.bursts.end())
-            return reader.fail(path("gpuBurstTriggers", index), "needs a unique nodeId, countNodeId and valueNodeId");
+        burst.id = bursts[index].nodeId;
+        burst.trigger.countNode = bursts[index].countNodeId;
+        burst.trigger.valueNode = bursts[index].valueNodeId;
         out.bursts.push_back(burst);
     }
-    const auto& rates = root["gpuSpawnRates"];
-    if (!rates.isNull() && (!rates.isArray() || rates.size() > kLbMaxScopeContainers))
-        return reader.fail("gpuSpawnRates", "at most 16 bindings");
-    for (auto index = 0u; index < rates.size(); ++index)
+    const auto rates = in.rows(root.spawnRates);
+    for (auto index = std::size_t{}; index < rates.size(); ++index)
     {
-        const auto& entry = rates.at(index);
-        auto rate = Bindings::Rate{};
-        auto component = std::int64_t{};
-        if (!entry.isObject() || !nodeId(entry["nodeId"], rate.id) || !nodeId(entry["sourceNodeId"], rate.source) ||
-            !reader.whole(entry["sourceComponent"], 0, 3, component) || find(out.rates, rate.id) != out.rates.end())
-            return reader.fail(path("gpuSpawnRates", index), "needs a unique nodeId, sourceNodeId and sourceComponent 0..3");
-        rate.component = static_cast<std::uint32_t>(component);
-        out.rates.push_back(rate);
+        if (rates[index].sourceComponent > 3 || find(out.rates, rates[index].nodeId) != out.rates.end())
+            return in.fail(path("gpuSpawnRates", index), "needs a unique nodeId and sourceComponent 0..3");
+        out.rates.push_back({rates[index].nodeId, rates[index].sourceNodeId, rates[index].sourceComponent});
     }
     return true;
 }
 
-// A render configuration node (nodes or cpuParticles) of a kind.
-auto hasNode(const json::Value& list, const Id& id, std::string_view kind) -> bool
-{
-    for (const auto& item : list.items())
-    {
-        auto node = Id{};
-        if (item.isObject() && nodeId(item["nodeId"], node) && node == id && item["kind"].string() == kind) return true;
-    }
-    return false;
-}
-
-// #391: a draw of the configuration that is off at the Feature Level, so no engine has it to give a texture to.
-auto drawLeftOut(const json::Value& render, const levels::DrawLevels& levels, const Id& id) -> bool
-{
-    for (const auto* list : {"nodes", "cpuParticles"})
-    {
-        for (const auto& draw : render[list].items())
-        {
-            auto found = Id{};
-            if (!nodeId(draw["nodeId"], found) || found != id) continue;
-            const auto& entry = draw["target"]["levels"];
-            return !entry.isNull() && levels::leftOut(levels, static_cast<std::int32_t>(entry.integer(levels::kLbNoLevels)));
-        }
-    }
-    return false;
-}
-
-auto generatedDrawBindings(const BlockReader& in, const blocks::GpuScopeRecord& manifest, const json::Value& render, ScopePayload& scope) -> bool
+auto generatedDrawBindings(const BlockReader& in, const blocks::GpuScopeRecord& manifest, const BlockReader& render, const Render& root, ScopePayload& scope) -> bool
 {
     auto& reader = in.reader;
     const auto entries = in.rows(manifest.generatedDrawBindings);
     if (entries.size() > kLbMaxGeneratedDrawBindings) return reader.fail("generatedDrawBindings", "at most 64 bindings");
-    if (!entries.empty() && !render.isObject())
-        return reader.fail("generatedDrawBindings", "generated draw bindings need the render configuration");
     for (auto index = std::size_t{}; index < entries.size(); ++index)
     {
         const auto& entry = entries[index];
@@ -246,36 +176,35 @@ auto generatedDrawBindings(const BlockReader& in, const blocks::GpuScopeRecord& 
             return reader.fail(at, "needs a name (unless mainTexture; a main texture reads ColorOutput)");
         if (std::none_of(scope.fluids2D.begin(), scope.fluids2D.end(), [&](const Fluid2D& fluid) { return fluid.nodeId == binding.producer; }))
             return reader.fail(at, "the producer is not a Fluid 2D of this scope");
-        // A Ribbon renderer's main texture, a Direct Model's Engine Material, or a CPU Model, Metaball or Decal renderer's.
-        const auto found = binding.mainTexture ? hasNode(render["cpuParticles"], binding.nodeId, "ribbon")
-            : hasNode(render["nodes"], binding.nodeId, "model") || hasNode(render["cpuParticles"], binding.nodeId, "model") ||
-                hasNode(render["cpuParticles"], binding.nodeId, "metaball") ||
-                hasNode(render["cpuParticles"], binding.nodeId, "decal");
+        // A Ribbon renderer's main texture, or the Engine Material of a Model, Metaball or Decal renderer.
+        const auto renderers = render.rows(root.renderers);
+        const auto found = std::find_if(renderers.begin(), renderers.end(), [&](const blocks::DrawRendererRecord& draw) {
+            return draw.nodeId == binding.nodeId && (binding.mainTexture ? draw.kind == blocks::DrawKind::Ribbon
+                : draw.kind == blocks::DrawKind::Model || draw.kind == blocks::DrawKind::Metaball || draw.kind == blocks::DrawKind::Decal);
+        });
         const auto duplicate = std::any_of(scope.generatedDrawBindings.begin(), scope.generatedDrawBindings.end(), [&](const auto& other) {
             return other.nodeId == binding.nodeId && (other.mainTexture || binding.mainTexture
                 ? other.mainTexture == binding.mainTexture : other.slot == binding.slot && other.name == binding.name);
         });
-        if (!found || duplicate) return reader.fail(at, "unknown or duplicate draw target");
-        if (!drawLeftOut(render, scope.levels, binding.nodeId)) scope.generatedDrawBindings.push_back(std::move(binding));
+        if (found == renderers.end() || duplicate) return reader.fail(at, "unknown or duplicate draw target");
+        // #391: a draw that is off at the Feature Level is in no engine that could give it a texture.
+        const auto* target = render.row(found->target);
+        if (!target || !levels::leftOut(scope.levels, target->levels)) scope.generatedDrawBindings.push_back(std::move(binding));
     }
     return true;
 }
 
 // #488: a material that shows a fluid names one of this scope. Whether it is on at the Feature Level does not matter: where it is off,
 // the material reads black.
-auto materialFluids(Reader& reader, const json::Value& render, const ScopePayload& scope) -> bool
+auto materialFluids(const BlockReader& render, const Render& root, const ScopePayload& scope) -> bool
 {
-    const auto& resources = render["proceduralResources"];
-    for (auto index = 0u; index < resources.size(); ++index)
-        for (const auto& texture : resources.at(index)["textures"].items())
-        {
-            auto producer = Id{};
-            if (texture["outputId"].isNull()) continue;
-            if (!nodeId(texture["producerNodeId"], producer) ||
-                std::none_of(scope.fluids2D.begin(), scope.fluids2D.end(), [&](const Fluid2D& fluid) { return fluid.nodeId == producer; }))
-                return reader.fail(path("proceduralResources", index), "'" + std::string(resources.at(index)["name"].string()) +
+    const auto resources = render.rows(root.procedural);
+    for (auto index = std::size_t{}; index < resources.size(); ++index)
+        for (const auto& texture : render.rows(resources[index].textures))
+            if (texture.output != blocks::DrawTextureOutput::None &&
+                std::none_of(scope.fluids2D.begin(), scope.fluids2D.end(), [&](const Fluid2D& fluid) { return fluid.nodeId == texture.producerNodeId; }))
+                return render.fail(path("proceduralResources", index), "'" + render.string(resources[index].name) +
                     "' shows a fluid that is not a Fluid 2D of this scope");
-        }
     return true;
 }
 
@@ -342,32 +271,23 @@ auto read(Reader& reader, const ScopeSource& source, ScopePayload& scope) -> boo
     if (programs.size() + fluids2D.size() + fluids3D.size() != scope.containers.size())
         return reader.fail("GPU programs", "the programs do not match the containers");
 
-    auto own = json::Value{};
-    const auto& render = source.render ? *source.render : own;
-    auto bindings = Bindings{};
+    auto kept = blocks::Block{};
+    const blocks::Block* drawBlock = &kept;
+    const auto noDraws = Render{};
+    const auto* root = &noDraws;
     if (source.render || source.renderConfigurationBytes != 0)
     {
-        if (!source.render && !parse(reader, source.renderConfiguration, source.renderConfigurationBytes, "render configuration", own)) return false;
-        if (!render.isObject()) return reader.fail("render configuration", "expected an object");
-        if (render.has("renderView"))
-        {
-            scope.renderView = std::string(render["renderView"].string());
-            if (!detail::token(scope.renderView)) return reader.fail("renderView", "expected a view name");
-        }
-        const auto& groups = render["sortGroups"];
-        if (!groups.isNull() && (!groups.isArray() || groups.size() > 16)) return reader.fail("sortGroups", "at most 16 Sort Groups");
-        for (const auto& group : groups.items())
-        {
-            auto order = std::int64_t{};
-            if (!reader.whole(group["globalOrder"], draw::kLbMinGlobalOrder, draw::kLbMaxGlobalOrder, order))
-                return reader.fail("sortGroups", "globalOrder must be -128..127");
-            scope.sortGroups.push_back(static_cast<std::int32_t>(order));
-        }
-        reader.sortGroups = scope.sortGroups;
-        if (auto message = std::string{}; levels::parse(render["drawLevels"], scope.levels, message, source.featureLevel) != Result::Ok)
-            return reader.fail("drawLevels", message);
-        reader.levelEntries = scope.levels.entries.size();
-        if (!renderBindings(reader, render, scope.containers.size(), bindings)) return false;
+        root = draw::detail::openDraws(reader, source.renderConfiguration, source.renderConfigurationBytes, source.render, kept, drawBlock);
+        if (!root) return false;
+    }
+    const auto render = BlockReader{reader, *drawBlock};
+    auto bindings = Bindings{};
+    if (root != &noDraws)
+    {
+        scope.renderView = render.string(root->renderView);
+        if (!detail::token(scope.renderView)) return reader.fail("renderView", "expected a view name");
+        if (!draw::detail::scopeOrder(render, *root, scope.sortGroups, scope.levels) || !renderBindings(render, *root, scope.containers.size(), bindings))
+            return false;
     }
     // Every row binding names a container of this scope.
     auto claimed = scope.containers;
@@ -420,7 +340,7 @@ auto read(Reader& reader, const ScopeSource& source, ScopePayload& scope) -> boo
         scope.programs.push_back(std::move(program));
     }
     for (auto& program : scope.programs) leaveOut(scope.levels, program);
-    if (!ribbonValueRows(reader, render, scope) || !animationPlaces(reader, render, scope)) return false;
+    if (!ribbonValueRows(render, *root, scope) || !animationPlaces(render, *root, scope)) return false;
     if (!bindings.rates.empty()) return reader.fail("gpuSpawnRates", "a spawn rate binding names no GPU particle program");
     if (!bindings.discontinuity.empty()) return reader.fail("gpuDiscontinuity", "a binding names no GPU particle program");
     if (!bindings.bursts.empty()) return reader.fail("gpuBurstTriggers", "a burst trigger names no GPU particle program");
@@ -458,7 +378,7 @@ auto read(Reader& reader, const ScopeSource& source, ScopePayload& scope) -> boo
                 });
             }))
             return reader.fail("programs", "an event spawn reads a set that no GPU program of the scope publishes as Event Points, and no water");
-    if (!ancestors(in, *manifest, scope) || !generatedDrawBindings(in, *manifest, render, scope) || !materialFluids(reader, render, scope)) return false;
+    if (!ancestors(in, *manifest, scope) || !generatedDrawBindings(in, *manifest, render, *root, scope) || !materialFluids(render, *root, scope)) return false;
     // Every generated texture slot reads a Fluid 2D of this scope or of an ancestor scope.
     for (const auto& program : scope.programs)
     {

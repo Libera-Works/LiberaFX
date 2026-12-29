@@ -195,8 +195,8 @@ inline constexpr std::uint32_t kLbPackageHeaderDependencies = 16u;
 // identity: the effect's own (u32), then per template one boolean and, when true, its seed (u32). Not all of them 0 and false.
 inline constexpr std::uint32_t kLbPackageHeaderSeeds = 32u;
 // #215/#227: header flag: the library block (docs/design/shared-libraries.md §3) follows the dependency table, before
-// the seeds. Each entry (kind, 16-byte key = SHA-256(kind ‖ payload)[0..16], payload) is stored once; JSON blobs
-// refer to a sprite timeline as {"$library":"<32 hex>"}, and loading expands every reference in place.
+// the seeds. Each entry (kind, 16-byte key = SHA-256(kind ‖ payload)[0..16], payload) is stored once; a
+// sprite timeline of a block names its numbers by the key, and loading puts them in place.
 inline constexpr std::uint32_t kLbPackageHeaderLibraries = 64u;
 // #251: header flag: the compiler's cost weight (u64, docs/design/thread-provider.md §6b) follows the seeds,
 // before the asset identity. EffectWorld orders an effect it has not timed yet by it; never 0 when present.
@@ -280,15 +280,14 @@ constexpr auto seedSourceOf(std::uint32_t flags) noexcept -> PackageSeedSource
 }
 // From the first 24 bytes alone; false when they are no package header. The rest of the package is not checked.
 LIBERA_RUNTIME_CORE_API bool readPackageSeedSource(const std::uint8_t* bytes, std::size_t byteCount, PackageSeedSource& out) noexcept;
-inline constexpr std::uint8_t kLbPackageLibrarySpriteAnimation = 1u;
 // #215: a Point Set table source (table kind 17 + key); flag kLbPackageLibrarySoft: no payload, the engine registers
 // the library's .lfxpts file (libera_library_register).
 inline constexpr std::uint8_t kLbPackageLibraryPointSet = 2u;
 inline constexpr std::uint8_t kLbPackageLibrarySoft = 1u;
-// #351: the file of a Vertex Animation (LFBK kind 5). A render configuration names it as {"$library":"<32 hex>"}, and that stays
-// after loading: the frames would make every reader of the JSON slow. SpawnablePackage::vertexAnimations has them by key.
+// #351: the file of a Vertex Animation (LFBK kind 5). A render configuration names it by its key, and that stays
+// after loading. SpawnablePackage::vertexAnimations has them by key.
 inline constexpr std::uint8_t kLbPackageLibraryVertexAnimation = 3u;
-// #589 the values of a sprite animation in a GPU block: numbers of 8 bytes.
+// #589 the values of a sprite animation in a block: numbers of 8 bytes.
 inline constexpr std::uint8_t kLbPackageLibrarySpriteValues = 4u;
 // #244: a soft entry's payload is its slot: u8 point kind, u8[3] 0, 16-byte library id, u32 + UTF-8 library name,
 // u32 + UTF-8 output name (each 1..1024 bytes). Point kind 1: points, a mesh or lines (Procedural Model, Engine Mesh,
@@ -404,8 +403,8 @@ struct SpawnablePackage final {
     std::vector<VertexAnimation> vertexAnimations;
 };
 
-// Loads an LFXP package without engine or JSON dependencies. The output changes
-// only on success. GPU snapshots remain opaque UTF-8 JSON host payloads.
+// Loads an LFXP package without engine or JSON dependencies, and checks the blocks of its scopes (LbPackageBlock.h). The output
+// changes only on success.
 LIBERA_RUNTIME_CORE_API auto loadSpawnablePackage(
     const std::uint8_t* bytes, std::size_t byteCount, SpawnablePackage& out) noexcept -> Result;
 

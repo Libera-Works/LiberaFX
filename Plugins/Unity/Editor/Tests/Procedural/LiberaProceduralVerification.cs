@@ -109,7 +109,7 @@ namespace LiberaFx.Unity.Editor
                 Require(compute && ShaderUtil.GetComputeShaderMessages(compute).All(m => m.severity.ToString() != "Error"), "Procedural compute failed.");
                 var shader = Resources.Load<Shader>("LiberaProcedural");
                 Require(shader && !ShaderUtil.ShaderHasError(shader), "Procedural draw shader failed.");
-                LiberaFxProceduralCacheVerification.Run();
+                LiberaFxProceduralCacheVerification.Run(fixtures);
                 LiberaPixelFormsVerification.Run(Shader.Find("Hidden/LiberaFx/Verification/PixelForms"));
                 Directory.CreateDirectory("Assets/ProceduralFixtures");
                 foreach (var name in Samples.Concat(SplineSamples).Concat(SweepSamples).Concat(TileCells).Concat(AngleBalls).Concat(NormalBalls))
@@ -241,7 +241,7 @@ namespace LiberaFx.Unity.Editor
                     Require(player.Stop() == NativeResult.Ok, "Stop failed.");
                     UnityEngine.Object.DestroyImmediate(owner); owner = null;
                 }
-                LiberaFxProceduralCacheVerification.RunSharedShader(); // #272: after the captures (it adds textures)
+                LiberaFxProceduralCacheVerification.RunSharedShader(fixtures); // #272: after the captures (it adds textures)
                 File.WriteAllText(Path.Combine(output, "proof.txt"), "PASS: compiler-produced Slash/Shockwave/Beam packages; D3D11 compute, Model Draw, animated frames and stop disappearance.\n");
                 Debug.Log("LIBERAFX PROCEDURAL VERIFICATION PASS");
             }

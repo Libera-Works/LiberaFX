@@ -1,7 +1,7 @@
 // #289 (docs/design/instance-tags-and-time.md): game tags, hide / freeze, and Stop with an optional Signal name.
 #include "LbSpawnableHostInternal.h"
 #include "liberafx/engine/Host/LbEffectWorld.h"
-#include "liberafx/engine/Package/LbJson.h"
+#include "liberafx/engine/Package/LbPackageBlocks.generated.h"
 #include <algorithm>
 #include <cstring>
 #include <string>
@@ -32,20 +32,14 @@ inline bool anyMatches(const std::vector<std::string> &have, const char *queryTa
 }
 } // namespace spawnable_host_game_tags
 
-// "gameTags": ["Battle.Enemy", ...] in the root render configuration, next to "budget".
-auto SpawnableHost::Impl::readGameTags(const json::Value &root, std::vector<std::string> &out) -> Result
+// The game tags of the effect, in the root's render configuration.
+auto SpawnableHost::Impl::readGameTags(const blocks::Block &draws, std::vector<std::string> &out) -> Result
 {
-    if (root.isObject() && root.has("gameTags"))
+    for (const auto &entry : draws.rows(draws.table<blocks::DrawScopeRecord>()[0].gameTags))
     {
-        const auto &tags = root["gameTags"];
-        if (!tags.isArray() || tags.size() > kLbMaxGameTags) return Result::InvalidBinary;
-        for (const auto &tag : tags.items())
-        {
-            if (!tag.isString() || !spawnable_host_game_tags::validTag(tag.string())) return Result::InvalidBinary;
-            const auto text = std::string(tag.string());
-            if (std::find(out.begin(), out.end(), text) == out.end())
-                out.push_back(text);
-        }
+        const auto tag = draws.text(entry.tag);
+        if (!spawnable_host_game_tags::validTag(tag)) return Result::InvalidBinary;
+        if (std::find(out.begin(), out.end(), tag) == out.end()) out.emplace_back(tag);
     }
     return Result::Ok;
 }

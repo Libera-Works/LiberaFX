@@ -1,5 +1,6 @@
 // #139 draw descriptions (liberafx/engine/Renderer/LbDrawDescription.h): the unified rules on crafted render configurations, and
 // (with a fixture directory) every render configuration of every compiled package there.
+#include "DescribeText.h"
 #include "../Procedural/ModelPacket.h"
 #include "../Procedural/PixelProgramBuilder.h"
 #include "liberafx/engine/Gpu/LbGpuPayload.h"
@@ -43,7 +44,7 @@ auto config(const std::string& target, const std::string& bounds = "", const std
     if (!target.empty()) ribbon += ",\"target\":" + target;
     if (!bounds.empty()) ribbon += ",\"bounds\":" + bounds;
     ribbon += "}";
-    auto root = std::string("{\"type\":\"render_config\",\"renderView\":\"Minimap\",\"cpuParticleVersion\":1,") +
+    auto root = std::string("{\"type\":\"render_config\",\"renderView\":\"Minimap\",") +
         "\"cpuParticles\":[" + ribbon + "]";
     if (!groups.empty()) root += ",\"sortGroups\":" + groups;
     return root + "}";
@@ -51,7 +52,7 @@ auto config(const std::string& target, const std::string& bounds = "", const std
 
 auto describe(const std::string& json, RenderDescription& out, DescribeError* error = nullptr) -> Result
 {
-    return describeRender(reinterpret_cast<const std::uint8_t*>(json.data()), json.size(), out, false, error);
+    return test::describe(json, out, error);
 }
 
 void rejects(const std::string& json)
@@ -120,7 +121,6 @@ void rules()
     require(describe(config("", R"({"mode":"auto","padding":1000000})"), description) == Result::Ok);
     rejects(config("", R"({"mode":"auto","padding":-1})"));
     rejects(config("", R"({"mode":"auto","padding":1000001})"));
-    rejects(config("", R"({"mode":"fixed","padding":0})"));
     rejects(config("", R"({"mode":"fixed","extent":[1,1,20000000]})"));
     rejects(config("", R"({"mode":"fixed","extent":[1,-1,1]})"));
     rejects(config("", R"({"mode":"box","extent":[1,1,1]})"));
@@ -134,8 +134,10 @@ void rules()
     broken.insert(broken.find("\"assetPath\""), "\"renderGraph\":\"AAAA\",");
     require(describe(broken, description, &error) != Result::Ok && error.message.find("cpuParticles[0].renderGraph: this Render Graph is damaged") != std::string::npos);
     error = {};
-    require(describe("{\"type\":\"render_config\",\"cpuParticleVersion\":3}", description, &error) ==
-        Result::UnsupportedBinary);
+    // The JSON of an older converter.
+    const auto old = config("");
+    require(describeRender(reinterpret_cast<const std::uint8_t*>(old.data()), old.size(), description, false, &error) == Result::UnsupportedBinary &&
+        error.message.find("export the effect again") != std::string::npos);
     // #155: a ribbon in nodes[] is rejected (prerelease: no reader for the old place).
     {
         auto moved = config("");
@@ -151,10 +153,10 @@ void rules()
         debugInput("row3", 4);
     auto debugConfig = [&](const std::string& fields, const std::string& inputs, int version = 1) {
         return std::string("{\"type\":\"render_config\",\"nodes\":[{\"kind\":\"debugText\",\"previewOnly\":true,") +
-            "\"debugVersion\":" + std::to_string(version) + ",\"nodeId\":\"" + id1 + "\"," + fields + ",\"inputs\":[" + inputs + "]}]}";
+            "\"assetPath\":\"\",\"debugVersion\":" + std::to_string(version) + ",\"nodeId\":\"" + id1 + "\"," + fields + ",\"inputs\":[" + inputs + "]}]}";
     };
     auto describePreview = [](const std::string& json, RenderDescription& out) {
-        return describeRender(reinterpret_cast<const std::uint8_t*>(json.data()), json.size(), out, true);
+        return test::describe(json, out, nullptr, true);
     };
     const auto debug = debugConfig("\"text\":\"hello\",\"size\":2", rows + "," + debugInput("visible", 1));
     require(describe(debug, description) == Result::Ok && description.draws.empty());
@@ -162,14 +164,14 @@ void rules()
     require(description.draws.size() == 1 && description.draws[0].kind == Kind::DebugText &&
         description.draws[0].text == "hello" && description.draws[0].textSize == 2 && description.draws[0].inputs.size() == 5);
     // Debug rules: version 1, size (0, 1e4], text up to 1024 bytes, the five inputs once each.
-    auto rejectsPreview = [&](const std::string& json, Result expected = Result::InvalidBinary) {
-        if (describePreview(json, description) != expected)
+    auto rejectsPreview = [&](const std::string& json) {
+        if (describePreview(json, description) != Result::InvalidBinary)
         {
             std::fprintf(stderr, "accepted: %s\n", json.c_str());
             std::abort();
         }
     };
-    rejectsPreview(debugConfig("\"text\":\"hello\",\"size\":2", rows + "," + debugInput("visible", 1), 2), Result::UnsupportedBinary);
+    rejectsPreview(debugConfig("\"text\":\"hello\",\"size\":2", rows + "," + debugInput("visible", 1), 2));
     rejectsPreview(debugConfig("\"text\":\"hello\",\"size\":0", rows + "," + debugInput("visible", 1)));
     rejectsPreview(debugConfig("\"text\":\"hello\",\"size\":10001", rows + "," + debugInput("visible", 1)));
     rejectsPreview(debugConfig("\"text\":\"" + std::string(1025, 'a') + "\",\"size\":1", rows + "," + debugInput("visible", 1)));
@@ -212,17 +214,29 @@ void materialPin()
         model.inputs[2].id == "position");
 }
 
+// What a renderer with these keys gives every instance, for a Render Graph of 23 values; empty, or what is wrong.
+auto readParameters(const std::string& text, bool isSprite, MaterialParameters& out) -> std::string
+{
+    const auto keys = text.substr(1);
+    auto message = std::string{};
+    try
+    {
+        const auto bytes = blocks::test::drawBlock(std::string("{\"cpuParticles\":[{\"nodeId\":\"") + id1 + (keys == "}" ? "\"" : "\",") + keys + "]}");
+        auto block = blocks::Block{};
+        require(block.open(blocks::kLbDrawBlock, bytes.data(), bytes.size(), message) == blocks::BlockFault::None);
+        auto reader = detail::Reader{};
+        detail::materialParameters(detail::BlockReader{reader, block}, block.table<blocks::DrawRendererRecord>()[0], "draw", isSprite, 23, out);
+        message = reader.error.message;
+    }
+    catch (const std::runtime_error& refused) { message = refused.what(); }
+    return message;
+}
+
 // #300 stage 6: the parameters of every instance: contiguous channels, a gap holds zeros, a project default fills its place, a
 // value that is not finite becomes the default.
 void materialParameterBlocks()
 {
-    const auto read = [](const std::string& text, bool isSprite, MaterialParameters& out) {
-        auto root = liberafx::json::Value{};
-        require(liberafx::json::parse(text, root, nullptr));
-        auto reader = detail::Reader{};
-        const auto ok = detail::materialParameters(reader, root, "draw", isSprite, 23, out);
-        return ok ? std::string{} : reader.error.message;
-    };
+    const auto read = readParameters;
     const auto item = [](const std::string& list) { return "{\"materialParameters\":[" + list + "]}"; };
     const auto glow = std::string{R"({"name":"studio.params/Glow","channel":32,"offset":19,"default":[1,2,3,4]})"};
     const auto rim = std::string{R"({"name":"studio.params/Rim","channel":40,"default":[5,6,7,8]})"};
@@ -388,14 +402,13 @@ auto modelInput(const std::string& where, const std::string& id = "stage_0", con
 }
 
 // config("") with the ribbon naming a procedural texture and/or material and the given resources.
-auto proceduralConfig(const std::string& resources, const std::string& ribbonFields = "",
-    const std::string& version = ",\"proceduralVersion\":1") -> std::string
+auto proceduralConfig(const std::string& resources, const std::string& ribbonFields = "") -> std::string
 {
     auto json = config("");
     const auto field = std::string("\"assetPath\":\"/Game/Ribbon\",");
     json.replace(json.find(field), field.size(), field + ribbonFields);
     json.pop_back();
-    return json + version + ",\"proceduralResources\":[" + resources + "]}";
+    return json + ",\"proceduralResources\":[" + resources + "]}";
 }
 
 void proceduralModels()
@@ -417,7 +430,7 @@ void proceduralModels()
     resource.insert(1, "\"offAt\":1,");
     const auto json = proceduralConfig(resource);
     for (auto level = 0u; level <= 3; ++level)
-        require(describeRender(reinterpret_cast<const std::uint8_t*>(json.data()), json.size(), description, false, nullptr, level) == Result::Ok &&
+        require(test::describe(json, description, nullptr, false, level) == Result::Ok &&
             description.procedural.size() == (level == 1 ? 0u : 1u));
     resource.replace(resource.find(":1,"), 3, ":8,");
     require(describe(proceduralConfig(resource), description) == Result::InvalidBinary);
@@ -453,9 +466,7 @@ void proceduralModels()
     rejects(copies(""));                                            // a step without its set
     rejects(copies(named + ring + "]"));
     rejects(copies(named + ring + "," + line + "," + ring + "]"));  // a set without a step
-    rejects(copies(named + "]", 0));
     rejects(copies(named + ring + "]", 1, 5));                      // the count is not the package's to say
-    rejects(copies(",\"pointSets\":[" + ring + "]", 1));            // no name
     rejects(copies(named + "{\"index\":-1,\"name\":\"Ring\"}]", 1));
     rejects(copies(named + "{\"index\":1}]", 1));
     // An effect exported before #192 says what to do instead of showing nothing.
@@ -527,7 +538,7 @@ void proceduralResources()
         require(readsFluid(wind) && !readsFluid(wind, true));
         require(describe(shows(fluid("0", "DyeOutput")), read) == Result::Ok && readsFluid(read.procedural[1], true));
         auto why = DescribeError{};
-        require(describe(shows(fluid("0", "ColorOutput")), read, &why) != Result::Ok && why.message.find("DyeOutput") != std::string::npos);
+        require(describe(shows(fluid("0", "ColorOutput")), read, &why) != Result::Ok && why.message.find("output") != std::string::npos);
     }
     // A connected input makes the resource (and the material that reads it) non-constant.
     require(describe(proceduralConfig(pixelResource(texture, 1, "", id1) + "," + pixelResource(material, 2, slot0)),
@@ -560,7 +571,7 @@ void proceduralResources()
     require(assetNamed(longName) == longName.substr(0, 96) && assetNamed("a" + longName) == ("a" + longName).substr(0, 94));
     rejects(named("5"));
 
-    // No proceduralResources: none, whatever the version says.
+    // No proceduralResources: none.
     require(describe(config(""), description) == Result::Ok && description.procedural.empty() &&
         description.proceduralBytes == 0);
 
@@ -587,9 +598,6 @@ void proceduralResources()
     rejects(blended(3, std::numeric_limits<float>::quiet_NaN()));
 
     auto error = DescribeError{};
-    require(describe(proceduralConfig(both, "", ",\"proceduralVersion\":2"), description, &error) ==
-        Result::UnsupportedBinary);
-    rejects(proceduralConfig(both, "", ""));                                     // no version
     rejects(proceduralConfig(pixelResource(texture, 1) + "," + pixelResource(texture, 1))); // the same node twice
     // A material that needs more registers than the shaders have says so.
     auto tooLarge = pixel_program_test::ProgramBuilder{};
@@ -602,7 +610,7 @@ void proceduralResources()
     require(describe(proceduralConfig(material12), description, &error) != Result::Ok && error.message.find("needs 12 values") != std::string::npos);
     // A wire writes a constant row that is there, and only components it has.
     for (const auto* target : {R"("lanes":[0,-1,-1,1])", R"("row":1,"lanes":[0,-1,-1,1])", R"("row":-1,"lanes":[0,-1,-1,1])",
-             R"("row":0)", R"("row":0,"lanes":[0,-1,-1])", R"("row":0,"lanes":[2,-1,-1,-1])", R"("row":0,"lanes":[-2,0,0,0])",
+             R"("row":0,"lanes":[0,-1,-1])", R"("row":0,"lanes":[2,-1,-1,-1])", R"("row":0,"lanes":[-2,0,0,0])",
              R"("row":0,"lanes":[0.5,0,0,0])"})
         rejects(proceduralConfig(pixelResource(texture, 1, "", id1, 16, target)));
     rejects(proceduralConfig(pixelResource(texture, 1, slot0)));                 // textures only on materials
@@ -627,7 +635,7 @@ void proceduralResources()
     require(describe(proceduralConfig(both, "\"proceduralTexture\":\"" + texture + "\","), description) == Result::Ok);
     // A Procedural Model draws through a Model renderer; a proceduralModel scene node is malformed.
     auto node = config("");
-    node.insert(node.find("\"nodes\":[") + 9, "{\"kind\":\"proceduralModel\",\"nodeId\":\"" + material + "\"},");
+    node.insert(1, "\"nodes\":[{\"kind\":\"proceduralModel\",\"nodeId\":\"" + material + "\",\"text\":\"\",\"assetPath\":\"\",\"size\":1}],");
     rejects(node);
     // The pixels of a texture are the author's choice and not in the budget: 8,192 is the most, 512 MiB each.
     auto large = std::string{};
@@ -651,7 +659,7 @@ void proceduralResources()
 void decalRules()
 {
     auto decal = [](const std::string& extra) {
-        return std::string("{\"type\":\"render_config\",\"cpuParticleVersion\":1,\"cpuParticles\":[{\"kind\":\"decal\",") +
+        return std::string("{\"type\":\"render_config\",\"cpuParticles\":[{\"kind\":\"decal\",") +
             "\"nodeId\":\"" + id1 + "\",\"renderGraph\":\"\"" + extra + "}]}";
     };
     auto failsWith = [](const std::string& json, const char* text) {
@@ -677,7 +685,7 @@ void decalRules()
 void projectRules()
 {
     const auto project = [](const std::string& extra) {
-        return std::string("{\"type\":\"render_config\",\"cpuParticleVersion\":1,\"cpuParticles\":[{\"kind\":\"project\",") +
+        return std::string("{\"type\":\"render_config\",\"cpuParticles\":[{\"kind\":\"project\",") +
             "\"nodeId\":\"" + id1 + "\",\"renderer\":\"studio.renderers.fx/Shockwave\",\"typeId\":\"" + id1 + "\",\"renderGraph\":\"\"" + extra + "}]}";
     };
     const auto failsWith = [](const std::string& json, const char* text) {
@@ -692,7 +700,9 @@ void projectRules()
     };
     failsWith(project(",\"target\":{\"kind\":\"renderTexture\",\"slot\":\"Distortion\"}"), "framebuffer only");
     failsWith(project(",\"proceduralMaterial\":\"22222222-2222-2222-2222-222222222222\""), "Engine Material");
-    failsWith(project(",\"values\":{}"), "at most 64");
+    auto values = std::string{};
+    for (auto index = 0; index < 65; ++index) values += (index ? "," : "") + std::string(R"({"id":"a)") + std::to_string(index) + R"(","type":"int","value":[1]})";
+    failsWith(project(",\"values\":[" + values + "]"), "has too many rows");
     failsWith(project(""), "Render Graph"); // valid settings reach the Render Graph check
     require(validRendererName("studio.renderers.fx/Shockwave") && !validRendererName("") && !validRendererName(".renderers.fx/A") &&
         !validRendererName("studio.renderers.fx") && !validRendererName("studio/renderers/A"));
@@ -754,7 +764,7 @@ void batchRules()
 void lightRules()
 {
     const auto light = [](const std::string& extra) {
-        return std::string("{\"type\":\"render_config\",\"cpuParticleVersion\":1,\"cpuParticles\":[{\"kind\":\"light\",") +
+        return std::string("{\"type\":\"render_config\",\"cpuParticles\":[{\"kind\":\"light\",") +
             "\"nodeId\":\"" + id1 + "\",\"renderGraph\":\"\"" + extra + "}]}";
     };
     const auto failsWith = [](const std::string& json, const char* text) {
@@ -768,7 +778,6 @@ void lightRules()
         }
     };
     const std::string type = ",\"lightType\":\"fake\"", maximum = ",\"maxLights\":8";
-    failsWith(light(maximum), "lightType");
     failsWith(light(maximum + ",\"lightType\":\"spot\""), "lightType");
     failsWith(light(type), "maxLights");
     failsWith(light(type + ",\"maxLights\":0"), "maxLights");
@@ -783,7 +792,7 @@ void lightRules()
 void softParticleRules()
 {
     auto sprite = [](const char* material, const std::string& soft) {
-        return std::string("{\"type\":\"render_config\",\"cpuParticleVersion\":1,\"cpuParticles\":[{") +
+        return std::string("{\"type\":\"render_config\",\"cpuParticles\":[{") +
             "\"nodeId\":\"" + id1 + "\",\"material\":\"" + material + "\",\"renderGraph\":\"\"" +
             (soft.empty() ? "" : ",\"softParticles\":" + soft) + "}]}";
     };
@@ -825,7 +834,7 @@ auto readFile(const std::filesystem::path& path) -> std::vector<std::uint8_t>
 // Every render configuration of every package under directory must describe (debug draws included).
 void corpus(const std::filesystem::path& directory)
 {
-    auto packages = 0, configs = 0, draws = 0, synthetic = 0, procedural = 0;
+    auto packages = 0, configs = 0, draws = 0, procedural = 0;
     auto kinds = std::array<int, 9>{};
     for (const auto& entry : std::filesystem::recursive_directory_iterator(directory))
     {
@@ -834,14 +843,12 @@ void corpus(const std::filesystem::path& directory)
         auto package = SpawnablePackage{};
         if (loadSpawnablePackage(bytes.data(), bytes.size(), package) != Result::Ok) continue; // not a current package
         ++packages;
-        auto check = [&](const std::vector<std::uint8_t>& json, const char* scope) {
-            if (json.empty()) return;
-            // The binary-format fixtures carry placeholder payloads, not compiler output.
-            if (json.front() != '{') { ++synthetic; return; }
+        auto check = [&](const std::vector<std::uint8_t>& block, const char* scope) {
+            if (block.empty()) return;
             ++configs;
             auto description = RenderDescription{};
             auto error = DescribeError{};
-            if (describeRender(json.data(), json.size(), description, true, &error) != Result::Ok)
+            if (describeRender(block.data(), block.size(), description, true, &error) != Result::Ok)
             {
                 std::fprintf(stderr, "%s (%s): %s\n", entry.path().string().c_str(), scope, error.message.c_str());
                 std::abort();
@@ -853,9 +860,9 @@ void corpus(const std::filesystem::path& directory)
         check(package.rootRenderConfiguration, "root");
         for (const auto& item : package.templates) check(item.renderConfiguration, "template");
     }
-    std::printf("%d packages, %d render configurations (%d placeholders skipped), %d draws "
+    std::printf("%d packages, %d render configurations, %d draws "
         "(sprite %d, model %d, metaball %d, ribbon %d, debug %d, decal %d, project %d, light %d), %d procedural resources\n", packages, configs,
-        synthetic, draws, kinds[0], kinds[1], kinds[2], kinds[3], kinds[4] + kinds[5], kinds[6], kinds[7], kinds[8], procedural);
+        draws, kinds[0], kinds[1], kinds[2], kinds[3], kinds[4] + kinds[5], kinds[6], kinds[7], kinds[8], procedural);
     require(packages > 0 && draws > 0);
 }
 } // namespace
@@ -876,7 +883,7 @@ void viewDependenceRules()
         return describe(json, out, &error) != Result::Ok && error.message.find("compile it again") != std::string::npos;
     };
     const auto sprite = [](const std::string& sortMode, const std::string& bits) {
-        return std::string(R"({"type":"render_config","renderView":"Minimap","cpuParticleVersion":1,"cpuParticles":[{"nodeId":")") +
+        return std::string(R"({"type":"render_config","renderView":"Minimap","cpuParticles":[{"nodeId":")") +
             id1 + R"(","sortMode":")" + sortMode + R"(","viewDependent":)" + bits + "}]}";
     };
     for (const auto* bits : {"4", "12", "15"}) require(oldPackage(with(bits)));
@@ -892,18 +899,17 @@ void viewDependenceRules()
 // #351: a Vertex Animation takes the place of a Procedural Model, and its draw says where the place in the animation is.
 void vertexAnimations()
 {
-    const auto node = std::string("22222222-2222-2222-2222-222222222222"), key = std::string("00112233445566778899aabbccddeeff");
+    const auto node = std::string("22222222-2222-2222-2222-222222222222"), key = std::string("00112233-4455-6677-8899-aabbccddeeff");
     const auto frames = [&](const std::string& reference, const std::string& name = "\"Crate\"") {
         return "{\"nodeId\":\"" + node + "\",\"kind\":\"VertexAnimation\",\"name\":" + name + ",\"animationFrames\":" + reference + "}";
     };
-    const auto named = "{\"$library\":\"" + key + "\"}";
+    const auto named = "\"" + key + "\"";
     auto description = RenderDescription{};
     require(describe(proceduralConfig(frames(named)), description) == Result::Ok);
     const auto& made = description.procedural[0];
     require(made.kind == ProceduralKind::VertexAnimation && made.definition.name == "Crate" && made.animation[0] == 0 && made.animation[1] == 0x11 &&
         made.animation[15] == 0xff);
-    rejects(proceduralConfig(frames("{\"$library\":\"0011\"}")));
-    rejects(proceduralConfig(frames("{\"$library\":\"00112233445566778899AABBCCDDEEFF\"}")));
+    rejects(proceduralConfig(frames("\"0011\"")));
     rejects(proceduralConfig(frames("null")));
     rejects(proceduralConfig(frames(named, "7")));
     // It is no texture and no material.
@@ -911,12 +917,7 @@ void vertexAnimations()
         rejects(proceduralConfig(frames(named), std::string("\"") + field + "\":\"" + node + "\","));
 
     // The place: one lane of the row, in the third number of a block of its own.
-    const auto read = [](const std::string& text, bool isSprite, MaterialParameters& out) {
-        auto root = liberafx::json::Value{};
-        require(liberafx::json::parse(text, root, nullptr));
-        auto reader = detail::Reader{};
-        return detail::materialParameters(reader, root, "draw", isSprite, 23, out);
-    };
+    const auto read = [](const std::string& text, bool isSprite, MaterialParameters& out) { return readParameters(text, isSprite, out).empty(); };
     auto parameters = MaterialParameters{};
     require(read(R"({"animationOffset":9})", true, parameters) && parameters.empty()); // a sprite has none
     require(read(R"({"animationOffset":9})", false, parameters) && parameters.firstChannel == kLbVertexAnimationChannel && parameters.blocks.size() == 1 &&
@@ -924,7 +925,7 @@ void vertexAnimations()
     // A parameter with a name on that channel is the project's own.
     require(read(R"({"materialParameters":[{"name":"mine/Glow","channel":20,"offset":3,"default":[0,0,0,0]}]})", false, parameters) &&
         parameters.port(kLbVertexAnimationChannel) == 0 && parameters.animation() == -1);
-    for (const auto* bad : {R"({"animationOffset":23})", R"({"animationOffset":-1})", R"({"animationOffset":"9"})"})
+    for (const auto* bad : {R"({"animationOffset":23})", R"({"animationOffset":-2})", R"({"animationOffset":"9"})"})
         require(!read(bad, false, parameters));
     require(read(R"({"animationOffset":22,"materialParameters":[{"name":"libera.params/ParticleTime","channel":16,"offset":15,"default":[0,0,0,0]}]})", false,
         parameters) && parameters.firstChannel == 16 && parameters.blocks.size() == 2);

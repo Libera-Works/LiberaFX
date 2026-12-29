@@ -27,10 +27,11 @@ using namespace liberafx_gpu_payload_fixture;
 
 auto read(const Scope& scope, ScopePayload& out, draw::DescribeError* error = nullptr, std::uint32_t featureLevel = 0) -> Result
 {
-    auto block = std::vector<std::uint8_t>{};
+    auto block = std::vector<std::uint8_t>{}, render = block;
     try
     {
         block = blocks::test::gpuBlock(scope.containers, scope.programs);
+        if (!scope.render.empty()) render = blocks::test::drawBlock(scope.render);
     }
     catch (const std::runtime_error& refused) // what the writer refuses never becomes a block
     {
@@ -41,8 +42,8 @@ auto read(const Scope& scope, ScopePayload& out, draw::DescribeError* error = nu
     source.featureLevel = featureLevel;
     source.gpu = block.data();
     source.gpuBytes = block.size();
-    source.renderConfiguration = reinterpret_cast<const std::uint8_t*>(scope.render.data());
-    source.renderConfigurationBytes = scope.render.size();
+    source.renderConfiguration = render.data();
+    source.renderConfigurationBytes = render.size();
     return readGpuPayload(source, out, error);
 }
 
@@ -511,10 +512,6 @@ void rules()
         R"("scratchFloat4PerParticle":5,"linkWordsPerParticle":9,"collideRadius":0,"collideFriction":0,"shapes":[]}]})"), "solver words");
     for (const auto* wrong : {"{}", "[1]"})
         rejects(withPrograms(R"("resources":[]})", std::string(R"("resources":[],"constraints":)") + wrong + "}"), "constraints is no");
-    // The Emitter Position binding is gone (the Emitter Matrix replaced it): any entry rejects the scope.
-    rejects(withRender(R"("gpuBurstTriggers")", R"("gpuEmitterPositions":[{"nodeId":")" + program1 + R"(","sourceNodeId":")" +
-        row1 + R"("}],"gpuBurstTriggers")"), "Emitter Position");
-    require(read(withRender(R"("gpuBurstTriggers")", R"("gpuEmitterPositions":[],"gpuBurstTriggers")"), payload) == Result::Ok);
     // Resources: a declared slot needs its binding.
     rejects(withPrograms(R"("resources":[]})", R"("resources":[{"id":"t","kind":"Texture2D","register":0}]})"), "resource bindings");
 }
@@ -656,8 +653,8 @@ void rendererRules()
         const auto moving = [&](const std::string& ids) {
             auto out = model("", "", shape + ids);
             out.render.pop_back();
-            out.render += R"(,"proceduralVersion":1,"proceduralResources":[{"nodeId":")" + row1 +
-                R"(","kind":"VertexAnimation","name":"Crate","animationFrames":{"$library":"00112233445566778899aabbccddeeff"}}]})";
+            out.render += R"(,"proceduralResources":[{"nodeId":")" + row1 +
+                R"(","kind":"VertexAnimation","name":"Crate","animationFrames":"00112233-4455-6677-8899-aabbccddeeff"}]})";
             return out;
         };
         require(read(moving(R"(,"animationOffset":19)"), payload, &error) == Result::Ok);
@@ -835,7 +832,7 @@ void rendererRules()
             auto own = withPrograms(R"("material":"builtin:engine-material","materials":[{"slot":0,"path":"res://ribbon.tres"}],)",
                 values + R"("material":"builtin:procedural-material","proceduralMaterial":")" + material + R"(",)");
             own.render.pop_back();
-            own.render += R"(,"proceduralVersion":1,"proceduralResources":[{"nodeId":")" + material +
+            own.render += R"(,"proceduralResources":[{"nodeId":")" + material +
                 R"(","kind":"ProceduralMaterial","definition":")" + base64(program.packet()) + R"(","inputs":[],"textures":[]}]})";
             return own;
         };
@@ -943,7 +940,7 @@ void fluidRules()
     {
         const auto shows = [&](const std::string& fluid) {
             auto material = scope();
-            material.render = replace(material.render, R"("renderView")", R"("proceduralResources":[{"name":"Flame","textures":[{"slot":0,"producerNodeId":")" +
+            material.render = replace(material.render, R"("renderView")", R"("proceduralResources":[{"nodeId":")" + row1 + R"(","kind":"ProceduralMaterial","name":"Flame","textures":[{"slot":0,"producerNodeId":")" +
                 fluid + R"(","outputId":"FieldOutput"}]}],"renderView")");
             return material;
         };
@@ -1044,8 +1041,7 @@ auto corpus(const std::filesystem::path& directory) -> int
         ++packages;
         const auto project = ProjectFixture(entry.path());
         auto check = [&](const std::vector<std::uint8_t>& gpu, const std::vector<std::uint8_t>& render, const char* scope) {
-            // The binary-format fixtures carry placeholder payloads, not compiler output.
-            if (gpu.empty() || (!render.empty() && render.front() != '{')) return;
+            if (gpu.empty()) return;
             ++scopes;
             const auto source = ScopeSource{gpu.data(), gpu.size(), render.data(), render.size()};
             if (!project.interpreter.empty()) { project.before(entry.path(), source); ++projects; }

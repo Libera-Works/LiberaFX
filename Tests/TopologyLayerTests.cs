@@ -211,7 +211,7 @@ public static partial class TopologyLayerTests
 
     private static JsonElement RibbonNode(GraphSnapshot graph)
     {
-        var package = SpawnableGroupPackageBinary.Deserialize(EffectBinary.Compile(RibbonTestGraphs.Direct(graph)));
+        var package = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(graph)); // a package that is read again has no values that are the usual ones
         using var scene = JsonDocument.Parse(package.RootRenderConfiguration);
         return scene.RootElement.GetProperty("cpuParticles").EnumerateArray().Single(node => node.TryGetProperty("kind", out var ribbonKind_) && ribbonKind_.GetString() == "ribbon").Clone();
     }

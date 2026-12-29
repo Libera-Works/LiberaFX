@@ -5892,7 +5892,7 @@
     "real_graphics_render_smoke": {
       "files": [
         {
-          "from": "ribbon/ribbon.lfxp",
+          "from": "spawnable/spawnable.ribbon.lfxp",
           "to": "ribbon.lfxp"
         },
         {
@@ -5908,7 +5908,7 @@
           "to": "opaque-batch.lfxp"
         },
         {
-          "from": "ribbon/camera-failure-plane.lfxp",
+          "from": "spawnable/spawnable.camera-failure-plane.lfxp",
           "to": "camera-failure-plane.lfxp"
         }
       ],
@@ -5945,7 +5945,7 @@
     "ribbon_render_submission_smoke": {
       "files": [
         {
-          "from": "ribbon/ribbon.lfxp",
+          "from": "spawnable/spawnable.ribbon.lfxp",
           "to": "ribbon.lfxp"
         }
       ],

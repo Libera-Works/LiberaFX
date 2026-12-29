@@ -21,6 +21,54 @@
 #include "RenderingThread.h"
 #include "LiberaTestCapture.h"
 #include "TextureResource.h"
+#include "liberafx/engine/Package/LbPackageBlocks.generated.h"
+#include <cstring>
+#include <string>
+#include <vector>
+
+// A render configuration with one Debug Text in the middle of its Matrix, as the converter writes it (Editor/Assets/Package/Blocks.json).
+static std::vector<std::uint8_t> LiberaDebugTextBlock()
+{
+    using namespace liberafx::blocks;
+    auto names = std::string(1, '\0');
+    const auto name = [&](const char* text) { const auto at = Name{static_cast<std::uint32_t>(names.size())}; names += text; names += '\0'; return at; };
+    auto scope = DrawScopeRecord{};
+    scope.renderView = name("Game");
+    scope.nodes.count = 1;
+    scope.defaultQualityTier = -1;
+    auto node = DrawNodeRecord{};
+    node.size = 2;
+    node.nodeId = {0x65};
+    node.kind = DrawNodeKind::DebugText;
+    node.text = name("World label");
+    node.inputs.count = 5;
+    DrawInputRecord inputs[5]{};
+    const double rows[5][4] = {{1, 0, 0, 17}, {0, 1, 0, 23}, {0, 0, 1, 31}, {0, 0, 0, 1}, {1}};
+    const char* ids[5] = {"row0", "row1", "row2", "row3", "visible"};
+    for (auto index = 0; index < 5; ++index)
+    {
+        for (auto lane = 0; lane < 4; ++lane) inputs[index].defaults[lane] = rows[index][lane];
+        inputs[index].id = name(ids[index]);
+        inputs[index].width = index < 4 ? 4 : 1;
+    }
+    auto block = std::vector<std::uint8_t>(sizeof(BlockHeader) + 3 * sizeof(TableEntry));
+    auto tables = 0;
+    const auto add = [&](std::uint32_t table, const void* records, std::size_t bytes, std::size_t count)
+    {
+        const auto entry = TableEntry{table, static_cast<std::uint32_t>(bytes), static_cast<std::uint32_t>(count), static_cast<std::uint32_t>((block.size() + 15) / 16 * 16)};
+        block.resize(entry.offset + bytes * count);
+        std::memcpy(block.data() + entry.offset, records, bytes * count);
+        std::memcpy(block.data() + sizeof(BlockHeader) + sizeof entry * tables++, &entry, sizeof entry);
+    };
+    add(DrawScopeRecord::kLbTable, &scope, sizeof scope, 1);
+    add(DrawNodeRecord::kLbTable, &node, sizeof node, 1);
+    add(DrawInputRecord::kLbTable, inputs, sizeof inputs[0], 5);
+    const auto header = BlockHeader{kLbDrawBlock.magic, kLbDrawBlock.version, static_cast<std::uint32_t>(block.size() + names.size()), 3,
+        static_cast<std::uint32_t>(block.size()), static_cast<std::uint32_t>(names.size()), {}};
+    std::memcpy(block.data(), &header, sizeof header);
+    block.insert(block.end(), names.begin(), names.end());
+    return block;
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaDebugDrawCleanupTest, "Libera.Editor.DebugDraw.WorldAndCleanup",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -35,18 +83,11 @@ bool FLiberaDebugDrawCleanupTest::RunTest(const FString&)
     ON_SCOPE_EXIT { world->DestroyWorld(false); };
     auto actor = world->SpawnActor<AActor>();
     if (!TestNotNull(TEXT("Isolated scope owner"), actor)) return false;
-    auto json = std::string("{\"type\":\"render_config\",\"nodes\":[{\"nodeId\":\"65000000-0000-0000-0000-000000000001\","
-        "\"kind\":\"debugText\",\"previewOnly\":true,\"debugVersion\":1,\"text\":\"World label\",\"size\":2,"
-        "\"inputs\":["
-        "{\"id\":\"row0\",\"width\":4,\"sourceComponent\":0,\"defaults\":[1,0,0,17]},"
-        "{\"id\":\"row1\",\"width\":4,\"sourceComponent\":0,\"defaults\":[0,1,0,23]},"
-        "{\"id\":\"row2\",\"width\":4,\"sourceComponent\":0,\"defaults\":[0,0,1,31]},"
-        "{\"id\":\"row3\",\"width\":4,\"sourceComponent\":0,\"defaults\":[0,0,0,1]},"
-        "{\"id\":\"visible\",\"width\":1,\"sourceComponent\":0,\"defaults\":[1]}]}]}");
+    const auto render = LiberaDebugTextBlock();
     // #139: the scope configures from Core's draw descriptions of the render configuration.
     auto description = liberafx::draw::RenderDescription{};
     if (!TestTrue(TEXT("Core describes the preview render configuration"), liberafx::draw::describeRender(
-            reinterpret_cast<const std::uint8_t*>(json.data()), json.size(), description, true) == liberafx::Result::Ok))
+            render.data(), render.size(), description, true) == liberafx::Result::Ok))
         return false;
     const auto& root = description.draws;
     auto scope = FLiberaDebugDrawScope{};

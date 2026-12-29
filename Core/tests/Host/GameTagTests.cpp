@@ -1,6 +1,7 @@
 // #289 (docs/design/instance-tags-and-time.md): game tags, the world's game-tag operations and Stop with a Signal name.
 // Arguments: a package with a Game I/O input Signal "trigger" (CpuPool-gameio.lfxp) and one without Game I/O
 // (CpuFountain-aot-100.lfxp).
+#include "../Package/PackageBlockText.h"
 #include "liberafx/engine/Host/LbEffectWorld.h"
 #include "liberafx/engine/Host/LbSpawnableHostPool.h"
 #include <algorithm>
@@ -35,11 +36,9 @@ SpawnablePackage load(const char *path, const char *gameTagsJson)
     {
         // The converter writes "gameTags" into the root render configuration; put it there the same way.
         auto &render = package.rootRenderConfiguration;
-        auto text = std::string(render.begin(), render.end());
-        const auto member = std::string("\"gameTags\":") + gameTagsJson;
-        if (text.empty() || text == "{}") text = "{" + member + "}";
-        else text.insert(text.find('{') + 1, member + ",");
-        render.assign(text.begin(), text.end());
+        auto text = blocks::test::drawText(render);
+        text = "{\"gameTags\":" + std::string(gameTagsJson) + (text.empty() ? "}" : "," + text.substr(1));
+        render = blocks::test::drawBlock(text);
     }
     return package;
 }

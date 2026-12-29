@@ -1,9 +1,9 @@
 #pragma once
 
-// #139 draw descriptions: Core reads a scope's render configuration (the package's render_config JSON) once and
+// #139 draw descriptions: Core reads a scope's render configuration (the package's block LFDR) once and
 // returns what to draw, with every engine-neutral rule applied (Target and Sort Group resolution, bounds, metaball
 // settings, blend, the Material pin merge on model renderers). Adapters turn a DrawDescription into engine draw
-// calls; they do not parse the JSON. docs/design/custom-engine-core.md lists the rules.
+// calls; they do not read the block. docs/design/custom-engine-core.md lists the rules.
 //
 // The C ABI view of the same data is liberafx/Renderer.h.
 
@@ -28,7 +28,7 @@
 #endif
 
 namespace liberafx::gpu_payload { struct RenderProgram; }
-namespace liberafx::json { class Value; }
+namespace liberafx::blocks { class Block; }
 
 namespace liberafx::draw {
 
@@ -366,15 +366,14 @@ struct RowBinding final {
     std::vector<Id> rows;
 };
 
-// Procedural resources (proceduralResources, proceduralVersion 1): at most 64 per render configuration, each input
+// Procedural resources (proceduralResources): at most 64 per render configuration, each input
 // id at most 128 bytes, models and programs at most 64 MiB together. The pixels of textures are not in that sum: their size is
 // the author's choice, 512 MiB for the largest, and the editor shows it.
 // #351 VertexAnimation: a model whose vertices move from a texture. A draw names it as its proceduralModel. It has no program and
 // no inputs: SpawnablePackage::vertexAnimations has its mesh and frames under `animation`.
 enum class ProceduralKind : std::uint32_t { Model = 0, Texture = 1, Material = 2, VertexAnimation = 3 };
 inline constexpr std::size_t kLbMaxProceduralResources = 64, kLbMaxProceduralInputs = 128, kLbMaxPixelInputs = 4096;
-inline constexpr std::size_t kLbMaxProceduralInputIdBytes = 128,
-    kLbMaxProceduralDefinitionChars = (procedural::kPixelMaximumPacketBytes + 2) / 3 * 4;
+inline constexpr std::size_t kLbMaxProceduralInputIdBytes = 128;
 inline constexpr std::size_t kLbMaxProceduralNameBytes = 1024;
 inline constexpr std::uint64_t kLbMaxProceduralBytes = 64ull * 1024 * 1024;
 
@@ -438,7 +437,7 @@ LIBERA_RUNTIME_CORE_API auto assetName(const ProceduralResource& resource) -> st
 
 struct DescribeError final {
     Result result = Result::Ok;
-    std::string message; // what was wrong and where (a JSON path); empty on success
+    std::string message; // what was wrong and where (a field path); empty on success
 };
 
 // Whether a slot of the material shows a fluid, and whether it shows the dye: without the fluid such a material has nothing to draw,
@@ -457,17 +456,17 @@ struct DescribeError final {
 // every play; what the engine itself cannot draw in a batch, it leaves out on top. gpuParticles: the scope has a GPU system.
 LIBERA_RUNTIME_CORE_API auto mayShareBatch(const RenderDescription& description, std::size_t draw, bool gpuParticles) noexcept -> bool;
 
-// Reads a render configuration (UTF-8 JSON). previewOnly debug draws are kept only with includePreview. On failure
+// Reads a render configuration (an LFDR block, docs/design/effect-ir.md 4.3). Debug draws are kept only with includePreview. On failure
 // out is unchanged and error (when given) says why: InvalidBinary for malformed or out-of-range data,
-// UnsupportedBinary for a newer cpuParticleVersion / ribbon / debugVersion / proceduralVersion than this runtime
-// knows and for a Procedural Model of an older converter, InsufficientWork when the procedural resources exceed kLbMaxProceduralBytes. Two draws (or two entries of one
+// UnsupportedBinary for a block of another version or byte order, for the JSON of an older tool and for a Procedural Model
+// of an older converter, InsufficientWork when the procedural resources exceed kLbMaxProceduralBytes. Two draws (or two entries of one
 // GPU binding list) with the same node id are malformed, and so is a draw naming a procedural resource the
 // configuration does not hold (or one of another kind; only Model renderers take a Procedural Model).
 // #391 featureLevel: the level of the renderer in use (SpawnableHost::featureLevel); the draws and procedural resources that are off
 // at it are not in the description. 0 describes everything.
-// #394 parsed: the text as a tree, when the caller has it already; then the text is not read.
-LIBERA_RUNTIME_CORE_API auto describeRender(const std::uint8_t* json, std::size_t byteCount, RenderDescription& out,
+// #394 opened: the block, when the caller has checked it already; then the bytes are not read.
+LIBERA_RUNTIME_CORE_API auto describeRender(const std::uint8_t* bytes, std::size_t byteCount, RenderDescription& out,
     bool includePreview = false, DescribeError* error = nullptr, std::uint32_t featureLevel = levels::kLbNoFeatureLevel,
-    const json::Value* parsed = nullptr) -> Result;
+    const blocks::Block* opened = nullptr) -> Result;
 
 } // namespace liberafx::draw

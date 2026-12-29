@@ -5,7 +5,7 @@ using System.Text;
 namespace LiberaFx.Unity
 {
     // #139 the C views of liberafx/Gpu.h and liberafx/Renderer.h: Core reads a scope's
-    // GPU program JSON and render configuration, applies every engine-neutral rule and returns plain values. Unity only
+    // GPU work and render configuration, applies every engine-neutral rule and returns plain values. Unity only
     // resolves the identity strings (textures, materials, meshes) and creates its GPU state and draws. Layouts are
     // generated. Results are LiberaResult codes (0 = Ok).
 
@@ -437,14 +437,14 @@ namespace LiberaFx.Unity
 
         /// <summary>Describes a render configuration; includePreview keeps the preview-only debug draws, and what is off at featureLevel
         /// (NativeSpawnableHost.FeatureLevel; 0 = none) is left out.</summary>
-        internal static NativeRenderDescription Describe(byte[] json, bool includePreview, uint featureLevel = 0)
+        internal static NativeRenderDescription Describe(byte[] render, bool includePreview, uint featureLevel = 0)
         {
             var message = stackalloc byte[1024];
             message[0] = 0;
             IntPtr handle;
             NativeResult result;
-            fixed (byte* bytes = json)
-                result = LiberaNative.libera_render_describe(bytes, (ulong)json.Length, includePreview ? 1u : 0u, featureLevel,
+            fixed (byte* bytes = render)
+                result = LiberaNative.libera_render_describe(bytes, (ulong)render.Length, includePreview ? 1u : 0u, featureLevel,
                     out handle, message, 1024);
             if (result != NativeDescriptions.Ok || handle == IntPtr.Zero)
                 throw new InvalidOperationException("Render configuration rejected by Core (" + result + "): " +

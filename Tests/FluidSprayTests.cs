@@ -128,8 +128,8 @@ internal static class FluidSprayTests
         var bytes = System.Text.Encoding.UTF8.GetBytes(programs.ToJsonString());
         var block = SpawnableGroupPackageBinary.GpuBlock(package.RootGpuContainers, bytes);
         var message = new byte[512];
-        var result = Export<Read>("libera_gpu_payload_read")(block, (ulong)block.Length, package.RootRenderConfiguration,
-            (ulong)package.RootRenderConfiguration.Length, 0, out _, message, (ulong)message.Length);
+        var render = SpawnableGroupPackageBinary.DrawBlock(package.RootRenderConfiguration);
+        var result = Export<Read>("libera_gpu_payload_read")(block, (ulong)block.Length, render, (ulong)render.Length, 0, out _, message, (ulong)message.Length);
         var text = System.Text.Encoding.UTF8.GetString(message).TrimEnd('\0');
         Require(result != 0 && text.Contains(reason, StringComparison.Ordinal), $"Core refuses it with '{reason}': {result} {text}");
     }

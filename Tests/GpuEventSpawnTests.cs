@@ -42,7 +42,7 @@ internal static class GpuEventSpawnTests
         var broken = text.Replace($"\"eventSpawn\":{{\"set\":{deaths},", wrongSet, StringComparison.Ordinal);
         Require(broken.Contains(wrongSet, StringComparison.Ordinal), "The program JSON names the set: " + spawn);
         var read = Export<Read>("libera_gpu_payload_read");
-        var render = package.RootRenderConfiguration;
+        var render = SpawnableGroupPackageBinary.DrawBlock(package.RootRenderConfiguration);
         var gpu = SpawnableGroupPackageBinary.GpuBlock(package.RootGpuContainers, package.RootGpuPrograms);
         var message = new byte[512];
         Require(read(gpu, (ulong)gpu.Length, render, (ulong)render.Length, 0, out var payload, message, (ulong)message.Length) == 0,

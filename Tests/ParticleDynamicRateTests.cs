@@ -69,7 +69,7 @@ internal static class ParticleDynamicRateTests
         var baseline = SpawnableGroupPackage.Compile(graph);
         var draft = baseline with { RootRenderConfiguration = render, RootGpuPrograms = programs, DynamicEmissionKeepAlive = true };
         var restored = SpawnableGroupPackageBinary.Deserialize(SpawnableGroupPackageBinary.Serialize(draft));
-        Require(restored.DynamicEmissionKeepAlive && restored.RootRenderConfiguration.SequenceEqual(render) &&
+        Require(restored.DynamicEmissionKeepAlive && SpawnablePackageBinaryTests.SameRender(restored.RootRenderConfiguration, render) &&
             SpawnablePackageBinaryTests.SameGpu(restored.RootGpuContainers, restored.RootGpuPrograms, draft.RootGpuContainers, programs), "GPU rate package did not round-trip.");
     }
 

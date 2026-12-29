@@ -325,7 +325,7 @@ namespace LiberaFx.Unity.Tests
                     Assert(host.GetTemplateId(index, out var id) == NativeResult.Ok);
                     Assert(host.GetTemplatePayload(id, SpawnableTemplatePayloadKind.RenderConfiguration,
                         out var render) == NativeResult.Ok && render.Length > 0);
-                    Assert(System.Text.Encoding.UTF8.GetString(render).Contains("\"nodes\""));
+                    Assert(System.Text.Encoding.ASCII.GetString(render, 0, 4) == "LFDR");
                     first = render[0];
                     render[0] ^= 0xff;
                     Assert(host.GetTemplatePayload(id, SpawnableTemplatePayloadKind.RenderConfiguration,
@@ -373,7 +373,7 @@ namespace LiberaFx.Unity.Tests
                         foreach (var value in buffer) Assert(value == 0x5a);
                         Assert(LiberaNative.libera_spawnable_host_copy_template_payload(host, container,
                             (uint)SpawnableTemplatePayloadKind.RenderConfiguration, destination, required,
-                            out actual) == NativeResult.Ok && actual == required && buffer[0] == '{');
+                            out actual) == NativeResult.Ok && actual == required && buffer[0] == 'L');
                     }
                     Assert(LiberaNative.libera_spawnable_host_copy_template_payload(host, container,
                         (uint)SpawnableTemplatePayloadKind.RenderConfiguration, null, 1, out var invalidCount) ==
@@ -458,7 +458,7 @@ namespace LiberaFx.Unity.Tests
                     SpawnableTemplatePayloadKind.Gpu })
                 {
                     Assert(host.GetRootPayload(kind, out var owned) == NativeResult.Ok);
-                    Assert(kind == SpawnableTemplatePayloadKind.Gpu ? IsGpuBlockOrEmpty(owned) : owned.Length > 0 && owned[0] == '{');
+                    Assert(kind == SpawnableTemplatePayloadKind.Gpu ? IsGpuBlockOrEmpty(owned) : owned.Length > 0 && owned[0] == 'L');
                     if (owned.Length == 0) continue;
                     var first = owned[0];
                     owned[0] ^= 0xff;
@@ -467,7 +467,7 @@ namespace LiberaFx.Unity.Tests
                 Assert(host.GetRootPayload((SpawnableTemplatePayloadKind)99, out _) == NativeResult.InvalidArgument);
                 Assert(host.Stop() == NativeResult.Ok &&
                     host.GetRootPayload((uint)SpawnableTemplatePayloadKind.RenderConfiguration, out var stopped) ==
-                    NativeResult.Ok && stopped[0] == '{');
+                    NativeResult.Ok && stopped[0] == 'L');
             }
             ulong handle;
             fixed (byte* source = bytes)
@@ -490,7 +490,7 @@ namespace LiberaFx.Unity.Tests
                         foreach (var value in buffer) Assert(value == 0x5a);
                         Assert(LiberaNative.libera_spawnable_host_copy_root_payload(handle,
                             (uint)SpawnableTemplatePayloadKind.RenderConfiguration, destination, size, out actual) ==
-                            NativeResult.Ok && actual == size && buffer[0] == '{');
+                            NativeResult.Ok && actual == size && buffer[0] == 'L');
                     }
                 }
                 Assert(LiberaNative.libera_spawnable_host_copy_root_payload(handle,
@@ -501,7 +501,7 @@ namespace LiberaFx.Unity.Tests
             Assert(LiberaNative.libera_spawnable_host_copy_root_payload(handle,
                 (uint)SpawnableTemplatePayloadKind.RenderConfiguration, null, 0, out var stale) ==
                 NativeResult.InvalidHandle && stale == 0);
-            Assert(buffer.Length > 0 && buffer[0] == '{');
+            Assert(buffer.Length > 0 && buffer[0] == 'L');
         }
     }
 }

@@ -12,8 +12,8 @@
 
 // #394 (docs/design/thread-provider.md): what is read once for an effect, however often it starts.
 //
-// A start reads the package, its render configurations and its GPU programs. For a large effect those texts are most of the
-// time of a start, and each start read the same ones again, some of them four times. An EffectPlan is a loaded package with
+// A start reads the package, its render configurations and its GPU programs. For a large effect that is most of the
+// time of a start, and each start read the same ones again. An EffectPlan is a loaded package with
 // what was read from it; nothing of it changes, and every host and every engine component of the effect shares it.
 namespace liberafx { class SpawnableHost; }
 
@@ -41,7 +41,7 @@ public:
     std::uint8_t featureLevel(std::string_view renderer) const;
     std::vector<std::array<std::uint8_t, 16>> systemsOff(std::string_view kind, std::uint8_t featureLevel) const;
     // describeRender of a scope's render configuration (with or without its preview draws) and readGpuPayload of a scope at a Feature
-    // Level. Read at the first call, the same object after it; any thread. A scope without the text gives an empty
+    // Level. Read at the first call, the same object after it; any thread. A scope without the block gives an empty
     // description. A failure is not kept: out is null and error (when given) says why.
     Result render(std::size_t scope, std::uint32_t featureLevel, std::shared_ptr<const draw::RenderDescription> &out,
                   draw::DescribeError *error = nullptr, bool includePreview = true) const noexcept;

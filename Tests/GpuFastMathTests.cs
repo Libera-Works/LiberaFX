@@ -53,7 +53,7 @@ internal static class GpuFastMathTests
             // The engines read the scope's GPU programs through Core (libera_gpu_payload_read): the LGPK kernel and
             // Render-stage validators run here.
             var gpu = SpawnableGroupPackageBinary.GpuBlock(package.RootGpuContainers, package.RootGpuPrograms);
-            var configuration = package.RootRenderConfiguration;
+            var configuration = SpawnableGroupPackageBinary.DrawBlock(package.RootRenderConfiguration);
             var message = new byte[512];
             result = Export<Read>("libera_gpu_payload_read")(gpu, (ulong)gpu.Length, configuration, (ulong)configuration.Length, 0, out var payload, message, (ulong)message.Length);
             Require(result == 0, "Core reads the Fast-op programs: " + System.Text.Encoding.UTF8.GetString(message).TrimEnd('\0'));

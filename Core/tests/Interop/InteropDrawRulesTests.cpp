@@ -27,7 +27,7 @@ auto bitsFloat(uint32_t word) -> float
     return value;
 }
 
-void sprite(const char* renderJson)
+void sprite(const char* renderFile)
 {
     // The timeline of LbParticleSprite's own test: one part, two frames, two transform keys, looping.
     auto values = std::vector<double>{10, 4, 3, 2, 7, 2, 64, 32, 1, 1, 0, 0, 1, .25, 0, .5, .5, 32, 16, 1, 4, 0, .5,
@@ -63,13 +63,13 @@ void sprite(const char* renderJson)
     invalid[28] = std::numeric_limits<double>::quiet_NaN();
     require(libera_particle_sprite_animation_create(invalid.data(), invalid.size(), 1, &clip) == LIBERA_NON_FINITE);
 
-    if (!renderJson) return;
-    auto file = std::ifstream(renderJson, std::ios::binary);
+    if (!renderFile) return;
+    auto file = std::ifstream(renderFile, std::ios::binary);
     require(file.good());
-    const auto json = std::vector<uint8_t>(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+    const auto block = std::vector<uint8_t>(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
     auto description = LiberaRenderDescriptionHandle{};
     char message[256];
-    require(libera_render_describe(json.data(), json.size(), 0, 0, &description, message, sizeof(message)) == LIBERA_OK);
+    require(libera_render_describe(block.data(), block.size(), 0, 0, &description, message, sizeof(message)) == LIBERA_OK);
     auto described = LiberaRenderDescriptionInfo{};
     described.structSize = sizeof(described);
     require(libera_render_description_info(description, &described) == LIBERA_OK);

@@ -116,10 +116,10 @@ void frames(const std::string& folder, const Rings& state)
 
     auto size = std::uint64_t{};
     libera_spawnable_host_copy_root_payload(host, LIBERA_SPAWNABLE_RENDER_CONFIGURATION, nullptr, 0, &size);
-    auto json = std::vector<std::uint8_t>(static_cast<std::size_t>(size));
-    LIBERAFX_CHECK(libera_spawnable_host_copy_root_payload(host, LIBERA_SPAWNABLE_RENDER_CONFIGURATION, json.data(), size, &size) == LIBERA_OK);
+    auto block = std::vector<std::uint8_t>(static_cast<std::size_t>(size));
+    LIBERAFX_CHECK(libera_spawnable_host_copy_root_payload(host, LIBERA_SPAWNABLE_RENDER_CONFIGURATION, block.data(), size, &size) == LIBERA_OK);
     auto description = LiberaRenderDescriptionHandle{};
-    LIBERAFX_CHECK(libera_render_describe(json.data(), json.size(), 0, 0, &description, nullptr, 0) == LIBERA_OK);
+    LIBERAFX_CHECK(libera_render_describe(block.data(), block.size(), 0, 0, &description, nullptr, 0) == LIBERA_OK);
     auto draw = LiberaDrawInfo{};
     auto index = 0u, other = 0u;
     for (auto at = 0u; at < 2; ++at)

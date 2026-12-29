@@ -237,13 +237,13 @@ auto readGlobal(Reader& reader, const std::vector<SpawnablePackageGameIoPort>& p
     return true;
 }
 
-// The GPU block of a scope, or nothing. result is why it was refused.
-auto readGpu(Reader& reader, std::vector<std::uint8_t>& out, Result& result) -> bool
+// A block of a scope, or nothing. result is why it was refused.
+auto readBlock(Reader& reader, const blocks::BlockInfo& info, std::vector<std::uint8_t>& out, Result& result) -> bool
 {
     if (!reader.readBlob(out)) return false;
     if (out.empty()) return true;
     auto message = std::string{};
-    const auto fault = blocks::Block{}.open(blocks::kLbGpuBlock, out.data(), out.size(), message);
+    const auto fault = blocks::Block{}.open(info, out.data(), out.size(), message);
     if (fault == blocks::BlockFault::Unsupported) result = Result::UnsupportedBinary;
     return fault == blocks::BlockFault::None;
 }
@@ -251,8 +251,8 @@ auto readGpu(Reader& reader, std::vector<std::uint8_t>& out, Result& result) -> 
 auto readTemplate(Reader& reader, SpawnablePackageTemplate& out, Result& result) -> bool
 {
     if (!reader.readGuid(out.containerId) || !reader.readGuid(out.signalTypeId) ||
-        !reader.readBlob(out.bytecode) || !reader.readBlob(out.renderConfiguration) ||
-        !readGpu(reader, out.gpuBlock, result))
+        !reader.readBlob(out.bytecode) || !readBlock(reader, blocks::kLbDrawBlock, out.renderConfiguration, result) ||
+        !readBlock(reader, blocks::kLbGpuBlock, out.gpuBlock, result))
         return false;
     if (!readList(reader, out.inputs, [&](SpawnablePackageInput& input) {
         auto width = std::int32_t{};
@@ -389,8 +389,8 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
                     reader.readGuid(route.targetNodeId);
             }))
             return refused;
-        if (!reader.readBlob(package.rootRenderConfiguration) ||
-            !readGpu(reader, package.rootGpuBlock, refused))
+        if (!readBlock(reader, blocks::kLbDrawBlock, package.rootRenderConfiguration, refused) ||
+            !readBlock(reader, blocks::kLbGpuBlock, package.rootGpuBlock, refused))
         {
             return refused;
         }
@@ -472,8 +472,8 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
             if (!readDependencies(reader, package.dependencies))
                 return Result::InvalidBinary;
         }
-        // #215/#227: the library block, present only with its header flag (never empty); every reference to it in
-        // the JSON blobs is expanded here, so nothing after loading sees a reference, but for a Vertex Animation (#351).
+        // #215/#227: the library block, present only with its header flag (never empty); what a
+        // block names by a key is put in place here, so nothing after loading sees a key, but for a Vertex Animation (#351).
         if (headerFlags & kLbPackageHeaderLibraries)
         {
             auto count = std::uint32_t{};
@@ -484,7 +484,7 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
             {
                 auto reserved = std::array<std::uint8_t, 3>{};
                 if (!reader.readU8(entry.kind) ||
-                    (entry.kind != kLbPackageLibrarySpriteAnimation && entry.kind != kLbPackageLibraryPointSet &&
+                    (entry.kind != kLbPackageLibraryPointSet &&
                         entry.kind != kLbPackageLibraryVertexAnimation && entry.kind != kLbPackageLibrarySpriteValues) ||
                     !reader.readU8(reserved[0]) || !reader.readU8(reserved[1]) || !reader.readU8(reserved[2]) ||
                     reserved[1] != 0 || reserved[2] != 0 ||

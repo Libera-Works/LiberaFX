@@ -2,7 +2,9 @@
 //   liberafx_many_renderers_tests <effect-node folder>
 // many-renderers-kinds.lfxp: two sprites, models, metaballs, decals and lights, once in a CPU Particle and once in a Direct
 // Draw. Every draw has a nodeId of its own; the two of a system name the same system and read the same particles.
+#include "../Renderer/DescribeText.h"
 #include "../TestCheck.h"
+#include "PackageBlockText.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
@@ -33,13 +35,13 @@ auto load(const std::filesystem::path& path) -> SpawnablePackage
 
 auto describe(const std::string& json, draw::RenderDescription& out, draw::DescribeError& error) -> Result
 {
-    return draw::describeRender(reinterpret_cast<const std::uint8_t*>(json.data()), json.size(), out, false, &error);
+    return draw::test::describe(json, out, &error);
 }
 
 void everyKind(const std::filesystem::path& file)
 {
     auto package = load(file);
-    const auto json = std::string(package.rootRenderConfiguration.begin(), package.rootRenderConfiguration.end());
+    const auto json = blocks::test::drawText(package.rootRenderConfiguration);
     auto description = draw::RenderDescription{};
     auto error = draw::DescribeError{};
     if (describe(json, description, error) != Result::Ok) std::fprintf(stderr, "%s\n", error.message.c_str());
@@ -76,7 +78,7 @@ void everyKind(const std::filesystem::path& file)
     LIBERAFX_CHECK(kinds.size() == 5);
     for (const auto& [kind, count] : kinds) LIBERAFX_CHECK(count == 2); // a CPU Particle and a Direct Draw
 
-    // A package from before systemNodeId is refused with a message, and so is a nodeId that two draws share.
+    // A block without systemNodeId is refused with a message, and so is a nodeId that two draws share.
     const auto field = std::string("\"systemNodeId\":");
     auto old = json;
     old.replace(old.find(field), field.size(), "\"formerNodeId\":");
@@ -98,7 +100,7 @@ int main(int argc, char** argv)
     auto description = draw::RenderDescription{};
     auto error = draw::DescribeError{};
     const auto picture = load(folder / "many-renderers.lfxp").rootRenderConfiguration;
-    LIBERAFX_CHECK(describe(std::string(picture.begin(), picture.end()), description, error) == Result::Ok && description.draws.size() == 4);
+    LIBERAFX_CHECK(draw::describeRender(picture.data(), picture.size(), description, false, &error) == Result::Ok && description.draws.size() == 4);
     std::puts("many renderers in one system: ok");
     return 0;
 }

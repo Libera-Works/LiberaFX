@@ -4,7 +4,7 @@
 #include "liberafx/engine/Particles/LbParticleSort.h"
 #include "liberafx/engine/Renderer/LbCpuSpriteGpu.h"
 #include "liberafx/engine/Renderer/LbRenderTargetSlots.h"
-#include "LbDrawDescriptionDetail.h"
+#include "LbDrawBlockReader.h"
 #include "../Gpu/LbGpuPayloadDetail.h"
 #include "liberafx/engine/Package/LbFormatVersions.h"
 
@@ -20,220 +20,42 @@ auto Reader::fail(std::string where, std::string what, Result result) -> bool
     return false;
 }
 
-auto Reader::id(const json::Value& value, Id& out) const noexcept -> bool
+auto openDraws(Reader& reader, const std::uint8_t* bytes, std::size_t count, const blocks::Block* opened, blocks::Block& kept,
+    const blocks::Block*& block) -> const blocks::DrawScopeRecord*
 {
-    const auto text = value.string();
-    auto digit = 0;
-    out = {};
-    for (const auto ch : text)
+    static_assert(blocks::kLbDrawBlock.version == formatVersions::kLbDrawBlock);
+    block = opened ? opened : &kept;
+    if (!opened)
     {
-        if (ch == '-' || ch == '{' || ch == '}') continue;
-        auto nibble = 0;
-        if (ch >= '0' && ch <= '9') nibble = ch - '0';
-        else if (ch >= 'a' && ch <= 'f') nibble = ch - 'a' + 10;
-        else if (ch >= 'A' && ch <= 'F') nibble = ch - 'A' + 10;
-        else return false;
-        if (digit >= 32) return false;
-        out[static_cast<std::size_t>(digit / 2)] |= static_cast<std::uint8_t>(nibble << (digit % 2 == 0 ? 4 : 0));
-        ++digit;
+        auto message = std::string{};
+        const auto fault = kept.open(blocks::kLbDrawBlock, bytes, count, message);
+        if (fault != blocks::BlockFault::None)
+        {
+            reader.fail("render configuration", std::move(message), fault == blocks::BlockFault::Unsupported ? Result::UnsupportedBinary : Result::InvalidBinary);
+            return nullptr;
+        }
     }
-    return digit == 32;
+    return block->table<blocks::DrawScopeRecord>().data();
 }
 
-auto Reader::finite(const json::Value& value, double& out) const noexcept -> bool
+auto scopeOrder(const BlockReader& in, const blocks::DrawScopeRecord& scope, std::vector<std::int32_t>& sortGroups, levels::DrawLevels& levels) -> bool
 {
-    if (!value.isNumber()) return false;
-    out = value.number();
-    return std::isfinite(out);
-}
-
-auto Reader::whole(const json::Value& value, std::int64_t low, std::int64_t high, std::int64_t& out) const noexcept -> bool
-{
-    if (!value.isNumber()) return false;
-    const auto number = value.number();
-    if (std::floor(number) != number || number < static_cast<double>(low) || number > static_cast<double>(high))
-        return false;
-    out = static_cast<std::int64_t>(number);
-    return true;
-}
-
-auto Reader::decodeBase64(std::string_view text, std::vector<std::uint8_t>& out) const -> bool
-{
-    return ribbon_adapter::decodeBase64(std::string(text), out);
-}
-
-auto Reader::rows(const json::Value& value, std::string_view where, std::optional<std::array<Id, 4>>& out) -> bool
-{
-    out.reset();
-    if (value.isNull()) return true;
-    if (!value.isArray() || value.size() != 4) return fail(std::string(where), "expected 4 row node ids");
-    auto rows = std::array<Id, 4>{};
-    for (auto row = 0u; row < 4; ++row)
-        if (!id(value.at(row), rows[row])) return fail(std::string(where), "bad row node id");
-    out = rows;
-    return true;
-}
-
-auto Reader::optionalId(const json::Value& value, std::string_view where, std::optional<Id>& out) -> bool
-{
-    out.reset();
-    if (value.isNull()) return true;
-    auto parsed = Id{};
-    if (!id(value, parsed)) return fail(std::string(where), "bad node id");
-    out = parsed;
-    return true;
-}
-
-auto Reader::target(const json::Value& value, std::string_view where, Target& out) -> bool
-{
-    out = {};
-    if (value.isNull()) return true; // no target: the framebuffer, Sort Group 0, order 0
-    const auto path = std::string(where) + ".target";
-    if (!value.isObject()) return fail(path, "expected an object");
-    const auto kind = value["kind"];
-    if (kind.isNull() || kind.string() == "framebuffer") out.kind = TargetKind::Framebuffer;
-    else if (kind.string() == "renderTexture") out.kind = TargetKind::RenderTexture;
-    else return fail(path, "unknown kind");
-    if (out.kind == TargetKind::RenderTexture)
+    for (const auto& group : in.rows(scope.sortGroups))
     {
-        out.slot = std::string(value["slot"].string());
-        if (out.slot.empty()) return fail(path, "a renderTexture target names its slot");
-        const auto blend = value["blend"];
-        out.blend = slotBlend(blend.string());
-        if (!blend.isNull() && out.blend == SlotBlend::Slot) return fail(path, "unknown blend");
+        if (!within(group.globalOrder, kLbMinGlobalOrder, kLbMaxGlobalOrder)) return in.fail("sortGroups", "globalOrder must be -128..127");
+        sortGroups.push_back(group.globalOrder);
     }
-    else
-    {
-        auto group = std::int64_t{};
-        if (value.has("group") && !whole(value["group"], 0, 15, group)) return fail(path, "group must be 0..15");
-        out.group = static_cast<std::uint32_t>(group);
-        if (out.group > 0 && out.group >= sortGroups.size()) return fail(path, "group names a missing Sort Group");
-        out.globalOrder = out.group < sortGroups.size() ? sortGroups[out.group] : 0;
-    }
-    auto order = std::int64_t{};
-    if (value.has("order") && !whole(value["order"], 0, kLbMaxOrder, order)) return fail(path, "order must be 0..2^20");
-    out.order = static_cast<std::uint32_t>(order);
-    auto levelEntry = std::int64_t{levels::kLbNoLevels};
-    if (value.has("levels") && !whole(value["levels"], 0, static_cast<std::int64_t>(levelEntries) - 1, levelEntry))
-        return fail(path, "levels names a missing drawLevels entry");
-    out.levels = static_cast<std::int32_t>(levelEntry);
+    in.reader.sortGroups = sortGroups;
+    if (auto message = std::string{}; levels::read(in.block, levels, message, in.reader.featureLevel) != Result::Ok) return in.fail("drawLevels", message);
+    in.reader.levelEntries = levels.entries.size();
     return true;
 }
 
-auto Reader::bounds(const json::Value& value, std::string_view where, Bounds fallback, Bounds& out) -> bool
-{
-    out = fallback;
-    if (value.isNull()) return true;
-    const auto path = std::string(where) + ".bounds";
-    if (!value.isObject()) return fail(path, "expected an object");
-    const auto mode = value["mode"].string();
-    if (mode == "auto") out.mode = BoundsMode::Auto;
-    else if (mode == "fixed") out.mode = BoundsMode::Fixed;
-    else if (mode == "camera") out.mode = BoundsMode::Camera;
-    else return fail(path, "unknown mode");
-    out.padding = 0;
-    if (value.has("padding") && (!finite(value["padding"], out.padding) || out.padding < 0 || out.padding > kLbMaxBoundsPadding))
-        return fail(path, "padding must be 0..1e6");
-    const auto vector = [&](const char* name, std::array<double, 3>& lanes, bool positive) {
-        const auto& item = value[name];
-        if (item.isNull()) return true;
-        if (!item.isArray() || item.size() != 3) return false;
-        for (auto lane = 0u; lane < 3; ++lane)
-            if (!finite(item.at(lane), lanes[lane]) || std::fabs(lanes[lane]) > kLbMaxBoundsLane || (positive && lanes[lane] < 0))
-                return false;
-        return true;
-    };
-    out.center = {};
-    out.extent = {};
-    if (!vector("center", out.center, false)) return fail(path, "center must be 3 numbers within ±1e7");
-    if (!vector("extent", out.extent, true)) return fail(path, "extent must be 3 numbers in 0..1e7");
-    if (out.mode != BoundsMode::Auto && !value.has("extent")) return fail(path, "fixed and camera bounds need an extent");
-    return true;
-}
-
-auto Reader::input(const json::Value& value, std::string_view where, Input& out) -> bool
-{
-    out = {};
-    const auto path = std::string(where);
-    if (!value.isObject()) return fail(path, "expected an object");
-    out.id = std::string(value["id"].string());
-    auto width = std::int64_t{}, component = std::int64_t{};
-    if (out.id.empty() || !whole(value["width"], 1, 4, width)) return fail(path, "an input needs an id and width 1..4");
-    out.width = static_cast<std::uint32_t>(width);
-    if (value.has("sourceComponent") && (!whole(value["sourceComponent"], 0, 3, component) || component + width > 4))
-        return fail(path, "sourceComponent + width must be at most 4");
-    out.sourceComponent = static_cast<std::uint32_t>(component);
-    if (!optionalId(value["sourceNodeId"], path + ".sourceNodeId", out.source)) return false;
-    const auto& defaults = value["defaults"];
-    if (!defaults.isArray() || defaults.size() != out.width) return fail(path, "defaults must have width numbers");
-    for (auto lane = 0u; lane < out.width; ++lane)
-        if (!finite(defaults.at(lane), out.defaults[lane])) return fail(path, "defaults must be finite");
-    const auto& parameter = value["materialParameter"];
-    if (parameter.isNull()) return true;
-    if (!parameter.isObject()) return fail(path + ".materialParameter", "expected an object");
-    auto result = MaterialParameter{};
-    result.name = std::string(parameter["name"].string());
-    const auto kind = parameter["kind"].string();
-    if (kind.empty()) result.vector = out.width > 1;
-    else if (kind == "scalar" || kind == "vector") result.vector = kind == "vector";
-    else return fail(path + ".materialParameter", "kind must be scalar or vector");
-    auto slot = std::int64_t{}, association = std::int64_t{}, index = std::int64_t{-1};
-    if (result.name.empty() || !whole(parameter["slot"], 0, 255, slot) ||
-        (parameter.has("association") && !whole(parameter["association"], 0, 2, association)) ||
-        (parameter.has("index") && !whole(parameter["index"], -1, 255, index)))
-        return fail(path + ".materialParameter", "needs a name, slot 0..255, association 0..2 and index -1..255");
-    result.slot = static_cast<std::int32_t>(slot);
-    result.association = static_cast<std::int32_t>(association);
-    result.index = static_cast<std::int32_t>(index);
-    out.parameter = std::move(result);
-    return true;
-}
-
-auto Reader::resources(const json::Value& item, std::string_view where, std::vector<MaterialSlot>& materials,
-    std::vector<Texture>& textures, std::vector<Input>& inputs) -> bool
-{
-    materials.clear();
-    textures.clear();
-    inputs.clear();
-    const auto path = std::string(where);
-    const auto& materialList = item["materials"];
-    if (!materialList.isNull() && !materialList.isArray()) return fail(path + ".materials", "expected an array");
-    for (const auto& entry : materialList.items())
-    {
-        auto slot = std::int64_t{};
-        if (!entry.isObject() || !whole(entry["slot"], 0, 255, slot) || !entry["path"].isString())
-            return fail(path + ".materials", "each entry needs slot 0..255 and a path");
-        materials.push_back({static_cast<std::int32_t>(slot), std::string(entry["path"].string())});
-    }
-    const auto& textureList = item["textures"];
-    if (!textureList.isNull() && !textureList.isArray()) return fail(path + ".textures", "expected an array");
-    for (const auto& entry : textureList.items())
-    {
-        auto slot = std::int64_t{}, association = std::int64_t{}, index = std::int64_t{-1};
-        if (!entry.isObject() || entry["name"].string().empty() || !whole(entry["slot"], 0, 255, slot) ||
-            (entry.has("association") && !whole(entry["association"], 0, 2, association)) ||
-            (entry.has("index") && !whole(entry["index"], -1, 255, index)))
-            return fail(path + ".textures", "each entry needs a name, slot 0..255, association 0..2 and index -1..255");
-        textures.push_back({std::string(entry["name"].string()), static_cast<std::int32_t>(slot),
-            std::string(entry["path"].string()), static_cast<std::int32_t>(association), static_cast<std::int32_t>(index)});
-    }
-    const auto& inputList = item["inputs"];
-    if (!inputList.isNull() && !inputList.isArray()) return fail(path + ".inputs", "expected an array");
-    if (inputList.size() > 256) return fail(path + ".inputs", "at most 256 inputs");
-    for (auto index = 0u; index < inputList.size(); ++index)
-    {
-        inputs.emplace_back();
-        if (!input(inputList.at(index), path + ".inputs[" + std::to_string(index) + "]", inputs.back())) return false;
-    }
-    return true;
-}
-
-auto Reader::renderGraph(const json::Value& value, std::string_view where, Kind kind, Draw& draw) -> bool
+auto Reader::renderGraph(std::string_view where, Kind kind, Draw& draw) -> bool
 {
     const auto path = std::string(where) + ".renderGraph";
-    auto& bytes = draw.renderGraphBytes;
-    if (value.string().empty() || !decodeBase64(value.string(), bytes) ||
-        RenderGraphProgram::load(bytes.data(), bytes.size(), draw.renderGraph) != Result::Ok)
+    const auto& bytes = draw.renderGraphBytes;
+    if (bytes.empty() || RenderGraphProgram::load(bytes.data(), bytes.size(), draw.renderGraph) != Result::Ok)
         return fail(path, "missing or invalid Render Graph");
     struct Slot { const char* id; std::uint8_t width; };
     static const Slot sprite[] = {{"position", 3}, {"right", 3}, {"up", 3}, {"size", 2}, {"color", 4}};
@@ -271,25 +93,12 @@ auto viewDependenceProblem(std::uint32_t bits, bool ribbon, bool sorts) noexcept
     return nullptr;
 }
 
-auto viewDependenceBits(const json::Value& item, bool ribbon, std::uint32_t& out) -> const char*
+auto viewDependence(const BlockReader& in, const blocks::DrawRendererRecord& item, const std::string& path, Draw& draw) -> bool
 {
-    if (!item.has("viewDependent")) return nullptr;
-    const auto& value = item["viewDependent"];
-    const auto number = value.number();
-    if (!value.isNumber() || !(number >= 0 && number <= kLbViewDependentAll) ||
-        number != static_cast<double>(static_cast<std::uint32_t>(number)))
-        return "must be a whole number of ViewDependence bits (0..15); compile the package again if another version wrote it";
-    const auto bits = static_cast<std::uint32_t>(number);
-    const auto sort = item["sortMode"].string();
-    if (const auto* problem = viewDependenceProblem(bits, ribbon, sort == "viewDepth" || sort == "distance")) return problem;
-    out = bits;
-    return nullptr;
-}
-
-auto viewDependence(Reader& reader, const json::Value& item, const std::string& path, Draw& draw) -> bool
-{
-    const auto* problem = viewDependenceBits(item, draw.kind == Kind::Ribbon, draw.viewDependent);
-    return !problem || reader.fail(path + ".viewDependent", problem);
+    const auto sorts = item.sortMode == blocks::GpuSortMode::ViewDepth || item.sortMode == blocks::GpuSortMode::Distance;
+    if (const auto* problem = viewDependenceProblem(item.viewDependent, draw.kind == Kind::Ribbon, sorts)) return in.fail(path + ".viewDependent", problem);
+    draw.viewDependent = item.viewDependent;
+    return true;
 }
 
 } // namespace liberafx::draw::detail
@@ -297,224 +106,152 @@ auto viewDependence(Reader& reader, const json::Value& item, const std::string& 
 namespace liberafx::draw {
 
 namespace draw_description_detail {
-using detail::Reader;
+using detail::BlockReader;
+using detail::optionalId;
+using detail::within;
+using Record = blocks::DrawRendererRecord;
 
 const auto cpuBounds = Bounds{BoundsMode::Auto, 0.5, {}, {}};
 
-// #168 the renderer's per-particle Sort Mode (absent = none).
-auto sortMode(Reader& reader, const json::Value& item, const std::string& path, Draw& draw) -> bool
+// #168 the renderer's per-particle Sort Mode, #226 its method and resolution (cells per axis or buckets).
+auto sortMode(const BlockReader& in, const Record& item, const std::string& path, Draw& draw) -> bool
 {
-    if (!item.has("sortMode")) return true;
-    const auto text = std::string(item["sortMode"].string());
-    if (!parseParticleSortMode(text.c_str(), draw.sortMode))
-        return reader.fail(path, "sortMode must be none, viewDepth, distance, oldestFirst or youngestFirst");
-    // #226 the method (absent = exact) and its resolution (cells per axis or buckets).
-    if (item.has("sortMethod"))
-    {
-        const auto method = std::string(item["sortMethod"].string());
-        if (!parseParticleSortMethod(method.c_str(), draw.sortMethod))
-            return reader.fail(path, "sortMethod must be exact, cells or buckets");
-        const auto resolution = item["sortResolution"].number();
-        draw.sortResolution = resolution >= 0 && resolution <= 4096 && resolution == static_cast<double>(static_cast<std::uint32_t>(resolution))
-            ? static_cast<std::uint32_t>(resolution) : 0xffffffffu;
-    }
+    draw.sortMode = static_cast<ParticleSortMode>(item.sortMode);
+    draw.sortMethod = static_cast<ParticleSortMethod>(item.sortMethod);
+    draw.sortResolution = item.sortResolution;
     if (!validParticleSortSettings({draw.sortMode, draw.sortMethod, draw.sortResolution}))
-        return reader.fail(path, "sortMethod cells needs sortResolution 2..8 and buckets 16..512, with sortMode viewDepth or distance");
+        return in.fail(path, "sortMethod cells needs sortResolution 2..8 and buckets 16..512, with sortMode viewDepth or distance");
     return true;
 }
 
-auto common(Reader& reader, const json::Value& item, const std::string& path, Draw& draw) -> bool
+auto drawBounds(const BlockReader& in, const Record& item, const std::string& path, Draw& draw) -> bool
 {
-    if (!reader.id(item["nodeId"], draw.nodeId)) return reader.fail(path, "missing or bad nodeId");
-    if (!detail::viewDependence(reader, item, path, draw)) return false;
-    return reader.target(item["target"], path, draw.target) &&
-        reader.bounds(item["bounds"], path, cpuBounds, draw.bounds) &&
-        reader.rows(item["drawMatrixRowNodeIds"], path + ".drawMatrixRowNodeIds", draw.drawMatrix) &&
-        reader.optionalId(item["proceduralTexture"], path + ".proceduralTexture", draw.proceduralTexture) &&
-        reader.optionalId(item["proceduralMaterial"], path + ".proceduralMaterial", draw.proceduralMaterial) &&
-        reader.optionalId(item["proceduralModel"], path + ".proceduralModel", draw.proceduralModel) &&
-        sortMode(reader, item, path, draw);
+    auto bounds = std::optional<Bounds>{};
+    if (!detail::bounds(in, item.bounds, path, bounds)) return false;
+    draw.bounds = bounds.value_or(cpuBounds);
+    return true;
 }
 
-// The packet of a gpuRenderGraph with its outputs and names.
-auto graphSource(Reader& reader, const json::Value& graph, const std::string& where, gpu_payload::detail::GraphSource& out) -> bool
+auto common(const BlockReader& in, const Record& item, const std::string& path, Draw& draw) -> bool
 {
-    const auto& outputs = graph["outputs"];
-    if (!graph.isObject() || !outputs.isArray()) return reader.fail(where, "expected a compiled Render Graph");
-    auto stride = std::int64_t{};
-    if (!reader.whole(graph["stride"], 1, 64, stride)) return reader.fail(where + ".stride", "must be 1..64");
-    out.stride = static_cast<std::uint32_t>(stride);
-    const auto text = graph["base64"].string();
-    if (text.size() > gpu_payload::detail::kLbMaxRenderPacket / 3 * 4 || !gpu_payload::decodeBase64(text.data(), text.size(), out.packet))
-        return reader.fail(where + ".base64", "missing or not canonical Base64 (at most 1 MiB)");
-    for (const auto& output : outputs.items())
-    {
-        auto offset = std::int64_t{}, width = std::int64_t{};
-        if (!reader.whole(output["offset"], 0, 63, offset) || !reader.whole(output["width"], 1, 4, width))
-            return reader.fail(where + ".outputs", "an output needs its id, and an offset and width inside the stride");
-        out.outputs.push_back({output["id"].string(), static_cast<std::uint32_t>(offset), static_cast<std::uint32_t>(width)});
-    }
-    for (const auto& item : graph["operators"].items())
-    {
-        auto number = std::int64_t{};
-        if (!reader.whole(item["op"], 0, 0xffff, number)) return reader.fail(where + ".operators", "an operator needs its number and name");
-        out.names.operators.push_back({static_cast<std::uint32_t>(number), item["name"].string()});
-    }
-    for (const auto& pack : graph["operatorPacks"].items())
-        out.names.packs.push_back({pack["id"].string(), pack["table"].string(), pack["version"].string(), pack["source"].string()});
-    return true;
+    draw.nodeId = item.nodeId;
+    if (!detail::matrixRows(in, item.drawMatrix, path + ".drawMatrixRowNodeIds", draw.drawMatrix)) return false;
+    draw.proceduralTexture = optionalId(item.proceduralTexture);
+    draw.proceduralMaterial = optionalId(item.proceduralMaterial);
+    draw.proceduralModel = optionalId(item.proceduralModel);
+    draw.renderGraphBytes = in.bytes(item.renderGraph);
+    return detail::viewDependence(in, item, path, draw) && detail::target(in, item.target, path, draw.target) && drawBounds(in, item, path, draw) &&
+        sortMode(in, item, path, draw);
+}
+
+auto drawResources(const BlockReader& in, const Record& item, const std::string& path, Draw& draw) -> bool
+{
+    return detail::resources(in, item.materials, item.textures, item.inputs, path, draw.materials, draw.textures, draw.inputs);
 }
 
 // #151 2b, #285 stage 2: a CPU sprite's or model's gpuRenderGraph (the GPU renderer's renderGraph object plus
 // customStride and cpuInputs), checked against that renderer's output slots.
-auto cpuRendererGpu(Reader& reader, const json::Value& item, const std::string& path, Draw& draw,
+auto cpuRendererGpu(const BlockReader& in, const Record& item, const std::string& path, Draw& draw,
     gpu_payload::RendererKind kind) -> bool
 {
-    const auto& fallback = item["gpuRenderFallback"];
-    if (!fallback.isNull())
-    {
-        if (!fallback.isString()) return reader.fail(path + ".gpuRenderFallback", "must be a string");
-        draw.gpuRenderFallback = std::string(fallback.string());
-    }
-    const auto& graph = item["gpuRenderGraph"];
-    if (graph.isNull()) return true;
+    auto& reader = in.reader;
+    draw.gpuRenderFallback = in.string(item.gpuRenderFallback);
+    const auto* graph = in.row(item.gpuRenderGraph);
+    if (!graph) return true;
     const auto where = path + ".gpuRenderGraph";
     auto out = CpuSpriteGpuProgram{};
-    auto stride = std::int64_t{};
-    if (!reader.whole(graph["customStride"], 0, 64, stride)) return reader.fail(where + ".customStride", "must be 0..64");
-    out.customStride = static_cast<std::uint32_t>(stride);
+    if (graph->customStride > 64) return reader.fail(where + ".customStride", "must be 0..64");
+    out.customStride = graph->customStride;
     // The packet reads the CPU values (seed, id, normalized age, Custom) as the CustomData attributes, from the first named slot on
     auto program = std::make_shared<gpu_payload::RenderProgram>();
-    auto packet = gpu_payload::detail::GraphSource{};
-    if (!graphSource(reader, graph, where, packet) ||
-        !gpu_payload::detail::renderProgram(reader, std::move(packet), where, kind, false, *program,
-            out.customStride))
+    if (graph->packet.bytes > gpu_payload::detail::kLbMaxRenderPacket) return reader.fail(where + ".base64", "the packet has more than 768 KiB");
+    if (!gpu_payload::detail::renderProgram(reader, gpu_payload::detail::graphSource(in, *graph), where, kind, false, *program, out.customStride))
         return false;
     // #394: an uploaded CPU particle has no Seed or Alive of its own (docs/design/particle-layout.md, "Uploaded CPU particles"):
     // its seed and Custom values are CustomData words, and another value uses the place.
     if (program->reads & ~gpu::kLbGpuUploadReads)
         return reader.fail(where, "the packet reads Seed or Alive from the particle, where a CPU particle has none");
     out.particleLayout = gpu::gpuUploadLayout(program->reads);
-    const auto& inputs = graph["cpuInputs"];
-    if (!inputs.isArray()) return reader.fail(where + ".cpuInputs", "must be an array");
+    const auto inputs = in.rows(graph->cpuInputs);
     for (auto index = std::size_t{}; index < inputs.size(); ++index)
     {
-        const auto& value = inputs.at(index);
-        const auto at = where + ".cpuInputs[" + std::to_string(index) + "]";
+        const auto& value = inputs[index];
+        const auto expected = value.source == blocks::DrawCpuInput::Orientation ? 4u : 1u;
+        if (value.index > 255 || value.offset > 63 || value.width != expected || value.offset + value.width > out.customStride)
+            return reader.fail(where + ".cpuInputs[" + std::to_string(index) + "]", "needs an index, and an offset and width inside customStride");
         auto input = CpuSpriteGpuInput{};
-        const auto source = value["source"].string();
-        if (source == "seed") input.source = CpuSpriteGpuInput::Source::Seed;
-        else if (source == "id") input.source = CpuSpriteGpuInput::Source::Id;
-        else if (source == "normalizedAge") input.source = CpuSpriteGpuInput::Source::NormalizedAge;
-        else if (source == "orientation") input.source = CpuSpriteGpuInput::Source::Orientation;
-        else if (source == "custom") input.source = CpuSpriteGpuInput::Source::Custom;
-        else return reader.fail(at, "source must be seed, id, normalizedAge, orientation or custom");
-        auto slot = std::int64_t{}, offset = std::int64_t{}, width = std::int64_t{};
-        const auto expected = input.source == CpuSpriteGpuInput::Source::Orientation ? 4 : 1;
-        if (!reader.whole(value["index"], 0, 255, slot) || !reader.whole(value["offset"], 0, 63, offset) ||
-            !reader.whole(value["width"], expected, expected, width) || offset + width > stride)
-            return reader.fail(at, "needs an index, and an offset and width inside customStride");
-        input.index = static_cast<std::uint32_t>(slot);
-        input.offset = static_cast<std::uint32_t>(offset);
-        input.width = static_cast<std::uint32_t>(width);
+        input.source = static_cast<CpuSpriteGpuInput::Source>(value.source);
+        input.index = value.index;
+        input.offset = value.offset;
+        input.width = value.width;
         out.inputs.push_back(input);
     }
-    const auto& position = graph["positionSource"];
-    if (!position.isNull())
-    {
-        const auto source = position.isString() ? std::string(position.string()) : std::string();
-        if (source == "particle") out.positionSource = CpuSpriteGpuProgram::PositionSource::Particle;
-        else if (source == "drawnParticle") out.positionSource = CpuSpriteGpuProgram::PositionSource::DrawnParticle;
-        else return reader.fail(where + ".positionSource", "must be particle or drawnParticle");
-    }
-    const auto& boundsFallback = graph["boundsFallback"];
-    if (!boundsFallback.isNull())
-    {
-        if (!boundsFallback.isString()) return reader.fail(where + ".boundsFallback", "must be a string");
-        out.boundsFallback = std::string(boundsFallback.string());
-    }
-    const auto& size = graph["sizeSource"];
-    if (!size.isNull())
-    {
-        const auto source = size.isString() ? std::string(size.string()) : std::string();
-        if (source == "particle") out.sizeSource = CpuSpriteGpuProgram::SizeSource::Particle;
-        else if (source == "constant")
-        {
-            const auto& constant = graph["sizeConstant"];
-            if (!constant.isArray() || constant.size() != 2 || !constant.at(0).isNumber() || !constant.at(1).isNumber())
-                return reader.fail(where + ".sizeConstant", "must be two numbers");
-            out.sizeSource = CpuSpriteGpuProgram::SizeSource::Constant;
-            out.sizeConstant[0] = constant.at(0).number();
-            out.sizeConstant[1] = constant.at(1).number();
-        }
-        else return reader.fail(where + ".sizeSource", "must be particle or constant");
-    }
+    out.positionSource = static_cast<CpuSpriteGpuProgram::PositionSource>(graph->positionSource);
+    out.boundsFallback = in.string(graph->boundsFallback);
+    out.sizeSource = static_cast<CpuSpriteGpuProgram::SizeSource>(graph->sizeSource);
+    if (out.sizeSource == CpuSpriteGpuProgram::SizeSource::Constant) std::copy(graph->sizeConstant.begin(), graph->sizeConstant.end(), out.sizeConstant);
     out.program = std::move(program);
     draw.gpuRenderGraph = std::move(out);
     return true;
 }
 
-auto sprite(Reader& reader, const json::Value& item, const std::string& path, Draw& draw) -> bool
+auto sprite(const BlockReader& in, const Record& item, const std::string& path, Draw& draw) -> bool
 {
     draw.kind = Kind::Sprite;
-    if (!common(reader, item, path, draw)) return false;
-    draw.material = std::string(item["material"].string());
-    if (draw.material.empty()) return reader.fail(path, "a sprite names its material");
-    if (item.has("blendMode") || draw.material == "builtin:default-sprite-additive")
-        return reader.fail(path, "only a material decides how it blends now; export the effect again");
-    const auto& soft = item["softParticles"];
-    if (!soft.isNull())
+    if (!common(in, item, path, draw)) return false;
+    draw.material = in.string(item.material);
+    if (draw.material.empty()) return in.fail(path, "a sprite names its material");
+    if (draw.material == "builtin:default-sprite-additive")
+        return in.fail(path, "only a material decides how it blends now; export the effect again");
+    if (const auto* soft = in.row(item.softParticles))
     {
         // #219: only the built-in default sprite material fades; the compiler writes it for no other.
-        if (!soft.isObject() || !reader.finite(soft["distance"], draw.soft.distance) ||
-            !reader.finite(soft["cameraFadeStart"], draw.soft.fadeStart) ||
-            !reader.finite(soft["cameraFadeLength"], draw.soft.fadeLength) || !draw.soft.valid())
-            return reader.fail(path + ".softParticles",
+        draw.soft.distance = soft->distance;
+        draw.soft.fadeStart = soft->cameraFadeStart;
+        draw.soft.fadeLength = soft->cameraFadeLength;
+        if (!draw.soft.valid())
+            return in.fail(path + ".softParticles",
                 "needs distance 0..100, cameraFadeStart 0..10000 and cameraFadeLength 0..10000 (metres)");
         if (draw.material != "builtin:default-sprite-alpha")
-            return reader.fail(path + ".softParticles", "only a sprite drawn with the built-in default material has softParticles");
+            return in.fail(path + ".softParticles", "only a sprite drawn with the built-in default material has softParticles");
     }
-    if (!reader.renderGraph(item["renderGraph"], path, Kind::Sprite, draw) || !cpuRendererGpu(reader, item, path, draw, gpu_payload::RendererKind::Sprite) ||
-        !detail::materialParameters(reader, item, path, true, draw.renderGraph->stride(), draw.materialParameters) ||
-        !reader.resources(item, path, draw.materials, draw.textures, draw.inputs))
+    if (!in.reader.renderGraph(path, Kind::Sprite, draw) || !cpuRendererGpu(in, item, path, draw, gpu_payload::RendererKind::Sprite) ||
+        !detail::materialParameters(in, item, path, true, draw.renderGraph->stride(), draw.materialParameters) || !drawResources(in, item, path, draw))
         return false;
-    if (item.has("drawScale") && (!reader.finite(item["drawScale"], draw.drawScale) || draw.drawScale <= 0 ||
-            draw.drawScale > 1e30))
-        return reader.fail(path, "drawScale must be a positive number");
-    if (item.has("frameBlend") && !item["frameBlend"].isBool()) return reader.fail(path, "frameBlend must be a boolean");
-    draw.frameBlend = item["frameBlend"].boolean();
-    const auto& animation = item["spriteAnimation"];
-    if (!animation.isNull())
+    draw.drawScale = item.drawScale;
+    if (draw.drawScale <= 0 || draw.drawScale > 1e30) return in.fail(path, "drawScale must be a positive number");
+    draw.frameBlend = item.frameBlend != 0;
+    if (const auto* animation = in.row(item.spriteAnimation))
     {
-        auto version = std::int64_t{}, parts = std::int64_t{};
-        if (!animation.isObject() || !reader.whole(animation["version"], 1, 1, version) ||
-            !reader.whole(animation["partCount"], 0, 65536, parts) || !animation["values"].isArray())
-            return reader.fail(path + ".spriteAnimation", "needs version 1, partCount and values");
-        auto result = SpriteAnimation{static_cast<std::uint32_t>(version), static_cast<std::uint32_t>(parts), {}};
-        for (const auto& value : animation["values"].items())
-        {
-            auto number = 0.0;
-            if (!reader.finite(value, number)) return reader.fail(path + ".spriteAnimation", "values must be finite");
-            result.values.push_back(number);
-        }
-        draw.spriteAnimation = std::move(result);
+        if (animation->partCount > 65536) return in.fail(path + ".spriteAnimation", "at most 65536 parts");
+        const auto values = in.block.data<double>(animation->values);
+        draw.spriteAnimation = SpriteAnimation{1, animation->partCount, {values.begin(), values.end()}};
     }
-    return detail::materialCustomSlots(reader, item, path, draw);
+    return detail::materialCustomSlots(in, item, path, draw);
 }
 
 } // namespace draw_description_detail
 
-auto detail::materialCustomSlots(Reader& reader, const json::Value& item, const std::string& path, Draw& draw) -> bool
+auto detail::matrixRows(const BlockReader& in, const std::array<Id, 4>& ids, const std::string& path, std::optional<std::array<Id, 4>>& out) -> bool
 {
-    const auto& custom = item["materialCustomSlots"];
-    if (custom.isNull()) return true;
-    if (!custom.isArray() || custom.size() < 16 || !draw.proceduralMaterial)
-        return reader.fail(path + ".materialCustomSlots", "needs at least 16 slots and a Procedural Material");
-    for (const auto& value : custom.items())
+    out.reset();
+    const auto set = std::count_if(ids.begin(), ids.end(), detail::isId);
+    if (set == 0) return true;
+    if (set != 4) return in.fail(path, "expected 4 row node ids");
+    out = ids;
+    return true;
+}
+
+auto detail::materialCustomSlots(const BlockReader& in, const blocks::DrawRendererRecord& item, const std::string& path, Draw& draw) -> bool
+{
+    const auto custom = in.rows(item.materialCustomSlots);
+    if (custom.empty()) return true;
+    if (custom.size() < 16 || !draw.proceduralMaterial)
+        return in.fail(path + ".materialCustomSlots", "needs at least 16 slots and a Procedural Material");
+    for (const auto& entry : custom)
     {
-        auto slot = std::int64_t{};
-        if (!reader.whole(value, -1, 1 << 20, slot)) return reader.fail(path + ".materialCustomSlots", "bad slot");
-        draw.materialCustomSlots.push_back(static_cast<std::int32_t>(slot));
+        if (!within(entry.slot, -1, 1 << 20)) return in.fail(path + ".materialCustomSlots", "bad slot");
+        draw.materialCustomSlots.push_back(entry.slot);
     }
     return true;
 }
@@ -575,129 +312,111 @@ void detail::mergeMaterialPin(Model& model, std::vector<MaterialSlot> materials,
 
 namespace draw_description_detail {
 
-auto model(Reader& reader, const json::Value& item, const std::string& path, Draw& draw) -> bool
+auto model(const BlockReader& in, const Record& item, const std::string& path, Draw& draw) -> bool
 {
     draw.kind = Kind::Model;
-    if (!common(reader, item, path, draw) || !reader.renderGraph(item["renderGraph"], path, Kind::Model, draw) ||
-        !cpuRendererGpu(reader, item, path, draw, gpu_payload::RendererKind::Model) ||
-        !detail::materialParameters(reader, item, path, false, draw.renderGraph->stride(), draw.materialParameters))
+    if (!common(in, item, path, draw) || !in.reader.renderGraph(path, Kind::Model, draw) ||
+        !cpuRendererGpu(in, item, path, draw, gpu_payload::RendererKind::Model) ||
+        !detail::materialParameters(in, item, path, false, draw.renderGraph->stride(), draw.materialParameters))
         return false;
-    const auto& value = item["model"];
+    const auto* value = in.row(item.model);
     const auto modelPath = path + ".model";
-    if (!value.isObject() || value["kind"].string() != "model") return reader.fail(modelPath, "expected a model object");
+    if (!value) return in.fail(modelPath, "expected a model object");
     auto result = Model{};
-    result.assetPath = std::string(value["assetPath"].string());
-    if (result.assetPath.empty() && !draw.proceduralModel) return reader.fail(modelPath, "no model asset");
-    if (!reader.resources(value, modelPath, result.materials, result.textures, result.inputs)) return false;
+    result.assetPath = in.string(value->assetPath);
+    if (result.assetPath.empty() && !draw.proceduralModel) return in.fail(modelPath, "no model asset");
+    if (!detail::resources(in, value->materials, value->textures, value->inputs, modelPath, result.materials, result.textures, result.inputs)) return false;
     auto materials = std::vector<MaterialSlot>{};
     auto textures = std::vector<Texture>{};
     auto inputs = std::vector<Input>{};
-    if (!reader.resources(item, path, materials, textures, inputs)) return false;
+    if (!detail::resources(in, item.materials, item.textures, item.inputs, path, materials, textures, inputs)) return false;
     if (!materials.empty() || !textures.empty() || !inputs.empty())
         detail::mergeMaterialPin(result, std::move(materials), std::move(textures), std::move(inputs));
     draw.model = std::move(result);
     return true;
 }
 
-auto decal(Reader& reader, const json::Value& item, const std::string& path, Draw& draw) -> bool
+auto decal(const BlockReader& in, const Record& item, const std::string& path, Draw& draw) -> bool
 {
     draw.kind = Kind::Decal;
-    if (!common(reader, item, path, draw)) return false;
+    if (!common(in, item, path, draw)) return false;
     // Decals land on the scene the camera sees: no render-texture Target, no Procedural Material.
-    if (draw.target.kind != TargetKind::Framebuffer) return reader.fail(path, "a decal draws into the framebuffer only");
+    if (draw.target.kind != TargetKind::Framebuffer) return in.fail(path, "a decal draws into the framebuffer only");
     if (draw.proceduralMaterial || draw.proceduralModel || draw.proceduralTexture)
-        return reader.fail(path, "a decal takes an Engine Material, not a Procedural Material");
+        return in.fail(path, "a decal takes an Engine Material, not a Procedural Material");
     draw.decal = {};
-    if (item.has("maxAngle") &&
-        (!reader.finite(item["maxAngle"], draw.decal.maxAngle) || draw.decal.maxAngle <= 0 || draw.decal.maxAngle > 180))
-        return reader.fail(path, "maxAngle must be in (0, 180]");
-    return reader.renderGraph(item["renderGraph"], path, Kind::Decal, draw) &&
-        reader.resources(item, path, draw.materials, draw.textures, draw.inputs);
+    draw.decal.maxAngle = item.maxAngle;
+    if (draw.decal.maxAngle <= 0 || draw.decal.maxAngle > 180) return in.fail(path, "maxAngle must be in (0, 180]");
+    return in.reader.renderGraph(path, Kind::Decal, draw) && drawResources(in, item, path, draw);
 }
 
-auto light(Reader& reader, const json::Value& item, const std::string& path, Draw& draw) -> bool
+auto light(const BlockReader& in, const Record& item, const std::string& path, Draw& draw) -> bool
 {
     draw.kind = Kind::Light;
-    if (!common(reader, item, path, draw)) return false;
+    if (!common(in, item, path, draw)) return false;
     // Light falls on the scene the camera sees, and it has no surface of its own.
-    if (draw.target.kind != TargetKind::Framebuffer) return reader.fail(path, "a light draws into the framebuffer only");
-    if (draw.proceduralMaterial || draw.proceduralModel || draw.proceduralTexture || item.has("materials"))
-        return reader.fail(path, "a light takes no material");
+    if (draw.target.kind != TargetKind::Framebuffer) return in.fail(path, "a light draws into the framebuffer only");
+    if (draw.proceduralMaterial || draw.proceduralModel || draw.proceduralTexture || item.materials.count != 0)
+        return in.fail(path, "a light takes no material");
     draw.light = {};
-    const auto type = item["lightType"].string();
-    if (type == "engine") draw.light.type = LightType::Engine;
-    else if (type != "fake") return reader.fail(path, "lightType must be fake or engine");
-    auto maximum = std::int64_t{};
-    if (!reader.whole(item["maxLights"], 1, kLbMaxLights, maximum)) return reader.fail(path, "maxLights must be 1..4096");
-    draw.light.maximum = static_cast<std::uint32_t>(maximum);
-    return reader.renderGraph(item["renderGraph"], path, Kind::Light, draw);
+    draw.light.type = static_cast<LightType>(item.lightType);
+    if (!detail::whole(item.maxLights, 1, kLbMaxLights, draw.light.maximum)) return in.fail(path, "maxLights must be 1..4096");
+    return in.reader.renderGraph(path, Kind::Light, draw);
 }
 
-auto project(Reader& reader, const json::Value& item, const std::string& path, Draw& draw) -> bool
+auto project(const BlockReader& in, const Record& item, const std::string& path, Draw& draw) -> bool
 {
     draw.kind = Kind::Project;
-    return common(reader, item, path, draw) && detail::projectFields(reader, item, path, draw);
+    return common(in, item, path, draw) && detail::projectFields(in, item, path, draw);
 }
 
-auto metaball(Reader& reader, const json::Value& item, const std::string& path, Draw& draw) -> bool
+auto metaball(const BlockReader& in, const Record& item, const std::string& path, Draw& draw) -> bool
 {
     draw.kind = Kind::Metaball;
-    if (!common(reader, item, path, draw) || !reader.renderGraph(item["renderGraph"], path, Kind::Metaball, draw) ||
-        !reader.resources(item, path, draw.materials, draw.textures, draw.inputs))
-        return false;
-    return reader.metaball(item, path, draw.metaball);
+    if (!common(in, item, path, draw) || !in.reader.renderGraph(path, Kind::Metaball, draw) || !drawResources(in, item, path, draw)) return false;
+    auto& out = draw.metaball;
+    out = {};
+    out.isoLevel = item.isoLevel;
+    out.voxelSize = item.voxelSize;
+    if (out.isoLevel <= 0 || out.isoLevel > 100) return in.fail(path, "isoLevel must be in (0, 100]");
+    if (out.voxelSize <= 0 || out.voxelSize > 100) return in.fail(path, "voxelSize must be in (0, 100]");
+    if (!detail::whole(item.maxGridResolution, 8, 96, out.maxGridResolution)) return in.fail(path, "maxGridResolution must be 8..96");
+    return true;
 }
 
-auto scene(Reader& reader, const json::Value& item, const std::string& path, bool includePreview,
-    std::vector<Draw>& draws) -> bool
+// A debug draw, which only a preview has.
+auto debugDraw(const BlockReader& in, const blocks::DrawNodeRecord& item, const std::string& path, std::vector<Draw>& draws) -> bool
 {
-    if (!item.isObject()) return reader.fail(path, "expected an object");
-    const auto kind = item["kind"].string();
-    // #155: Ribbon renderers are read with the other renderers (cpuParticles[]).
-    if (kind == "ribbon") return reader.fail(path, "a ribbon belongs in cpuParticles[]");
-    if (kind == "debugText" || kind == "debugModel")
+    auto draw = Draw{};
+    draw.kind = item.kind == blocks::DrawNodeKind::DebugText ? Kind::DebugText : Kind::DebugModel;
+    draw.nodeId = item.nodeId;
+    draw.bounds = cpuBounds;
+    if (!detail::resources(in, item.materials, item.textures, item.inputs, path, draw.materials, draw.textures, draw.inputs)) return false;
+    draw.text = in.string(item.text);
+    draw.material = in.string(item.assetPath);
+    draw.textSize = item.size;
+    if (draw.textSize <= 0 || draw.textSize > kLbMaxDebugSize) return in.fail(path, "size must be in (0, 1e4]");
+    if (draw.kind == Kind::DebugText && draw.text.size() > kLbMaxDebugTextBytes) return in.fail(path, "text must be at most 1024 bytes");
+    if (draw.kind == Kind::DebugModel && (draw.material.empty() || draw.material.size() > kLbMaxDebugAssetBytes))
+        return in.fail(path, "assetPath must be 1..512 bytes");
+    // The world Matrix rows and the visibility, once each.
+    auto seen = 0u;
+    for (const auto& input : draw.inputs)
     {
-        if (!item["previewOnly"].boolean()) return reader.fail(path, "debug draws are preview-only");
-        auto version = std::int64_t{};
-        if (!reader.whole(item["debugVersion"], 1, 1000, version)) return reader.fail(path, "bad debugVersion");
-        if (version > 1) return reader.fail(path, "debugVersion newer than this runtime", Result::UnsupportedBinary);
-        if (!includePreview) return true;
-        auto draw = Draw{};
-        draw.kind = kind == "debugText" ? Kind::DebugText : Kind::DebugModel;
-        if (!common(reader, item, path, draw) || !reader.resources(item, path, draw.materials, draw.textures, draw.inputs))
-            return false;
-        draw.text = std::string(item["text"].string());
-        draw.material = std::string(item["assetPath"].string());
-        if (!reader.finite(item["size"], draw.textSize) || draw.textSize <= 0 || draw.textSize > kLbMaxDebugSize)
-            return reader.fail(path, "size must be in (0, 1e4]");
-        if (draw.kind == Kind::DebugText && (!item["text"].isString() || draw.text.size() > kLbMaxDebugTextBytes ||
-                draw.text.find('\0') != std::string::npos))
-            return reader.fail(path, "text must be at most 1024 bytes without NUL");
-        if (draw.kind == Kind::DebugModel && (draw.material.empty() || draw.material.size() > kLbMaxDebugAssetBytes))
-            return reader.fail(path, "assetPath must be 1..512 bytes");
-        // The world Matrix rows and the visibility, once each.
-        auto seen = 0u;
-        for (const auto& input : draw.inputs)
-        {
-            const auto row = input.id.size() == 4 && input.id.compare(0, 3, "row") == 0 && input.id[3] >= '0' &&
-                input.id[3] <= '3';
-            const auto bit = row ? 1u << (input.id[3] - '0') : input.id == "visible" ? 16u : 0u;
-            if (!bit || (seen & bit) || input.width != (row ? 4u : 1u))
-                return reader.fail(path + ".inputs", "debug draws take row0..row3 (width 4) and visible (width 1) once each");
-            seen |= bit;
-        }
-        if (seen != 31u) return reader.fail(path + ".inputs", "debug draws take row0..row3 and visible");
-        draws.push_back(std::move(draw));
-        return true;
+        const auto row = input.id.size() == 4 && input.id.compare(0, 3, "row") == 0 && input.id[3] >= '0' &&
+            input.id[3] <= '3';
+        const auto bit = row ? 1u << (input.id[3] - '0') : input.id == "visible" ? 16u : 0u;
+        if (!bit || (seen & bit) || input.width != (row ? 4u : 1u))
+            return in.fail(path + ".inputs", "debug draws take row0..row3 (width 4) and visible (width 1) once each");
+        seen |= bit;
     }
-    // A Procedural Model is drawn by a Model renderer (its proceduralModel), not as a scene node of its own.
-    if (kind == "proceduralModel") return reader.fail(path, "proceduralModel is not a scene draw");
-    // Other kinds are not drawn by the scene.
+    if (seen != 31u) return in.fail(path + ".inputs", "debug draws take row0..row3 and visible");
+    draws.push_back(std::move(draw));
     return true;
 }
 
 // Every procedural reference of a draw names a resource of this configuration, of the matching kind.
-auto proceduralReferences(Reader& reader, RenderDescription& description) -> bool
+auto proceduralReferences(detail::Reader& reader, RenderDescription& description) -> bool
 {
     for (auto index = std::size_t{}; index < description.draws.size(); ++index)
     {
@@ -732,46 +451,73 @@ auto proceduralReferences(Reader& reader, RenderDescription& description) -> boo
     return true;
 }
 
-auto rowBindings(Reader& reader, const json::Value& list, const char* name, std::size_t width,
-    std::vector<RowBinding>& out) -> bool
+template <typename Binding>
+auto rowBindings(const BlockReader& in, blocks::Rows<Binding> list, const char* name, std::vector<RowBinding>& out) -> bool
 {
     out.clear();
-    if (list.isNull()) return true;
-    if (!list.isArray() || list.size() > 16) return reader.fail(name, "expected at most 16 entries");
-    for (const auto& entry : list.items())
+    for (const auto& entry : in.rows(list))
     {
-        auto binding = RowBinding{};
-        const auto& rows = entry["rowNodeIds"];
-        if (!reader.id(entry["nodeId"], binding.nodeId) || !rows.isArray() || rows.size() != width)
-            return reader.fail(name, "each entry needs nodeId and rowNodeIds");
-        for (const auto& row : rows.items())
-        {
-            binding.rows.emplace_back();
-            if (!reader.id(row, binding.rows.back())) return reader.fail(name, "bad row node id");
-        }
         for (const auto& existing : out)
-            if (existing.nodeId == binding.nodeId) return reader.fail(name, "two entries bind the same node");
-        out.push_back(std::move(binding));
+            if (existing.nodeId == entry.nodeId) return in.fail(name, "two entries bind the same node");
+        out.push_back({entry.nodeId, {entry.rows.begin(), entry.rows.end()}});
     }
     return true;
 }
+
+auto renderer(const BlockReader& in, const Record& item, const std::string& path, Draw& draw) -> bool
+{
+    switch (item.kind)
+    {
+    case blocks::DrawKind::None: return sprite(in, item, path, draw);
+    case blocks::DrawKind::Model: return model(in, item, path, draw);
+    case blocks::DrawKind::Metaball: return metaball(in, item, path, draw);
+    case blocks::DrawKind::Ribbon: return detail::ribbon(in, item, path, draw);
+    case blocks::DrawKind::Decal: return decal(in, item, path, draw);
+    case blocks::DrawKind::Light: return light(in, item, path, draw);
+    case blocks::DrawKind::Project: return project(in, item, path, draw);
+    }
+    return in.fail(path, "unknown renderer kind");
+}
+
+auto describe(const BlockReader& in, const blocks::DrawScopeRecord& scope, bool includePreview, RenderDescription& result) -> bool
+{
+    auto& reader = in.reader;
+    result.renderView = in.string(scope.renderView);
+    if (result.renderView.empty()) return reader.fail("renderView", "expected a view name");
+    if (!detail::scopeOrder(in, scope, result.sortGroups, result.levels)) return false;
+    const auto nodes = in.rows(scope.nodes);
+    for (auto index = std::size_t{}; includePreview && index < nodes.size(); ++index)
+        if (!debugDraw(in, nodes[index], "nodes[" + std::to_string(index) + "]", result.draws)) return false;
+    const auto renderers = in.rows(scope.renderers);
+    for (auto index = std::size_t{}; index < renderers.size(); ++index)
+    {
+        const auto& item = renderers[index];
+        const auto path = "cpuParticles[" + std::to_string(index) + "]";
+        auto draw = Draw{};
+        if (!renderer(in, item, path, draw)) return false;
+        // #420: whose particles it draws; a ribbon names its source itself.
+        if (draw.kind != Kind::Ribbon)
+        {
+            if (!detail::isId(item.systemNodeId)) return reader.fail(path, "missing systemNodeId (export the effect again)");
+            draw.systemNodeId = item.systemNodeId;
+        }
+        draw.unmerged = detail::unmergedReason(draw);
+        result.draws.push_back(std::move(draw));
+    }
+    for (auto index = 0u; index < result.draws.size(); ++index)
+        for (auto other = 0u; other < index; ++other)
+            if (result.draws[other].nodeId == result.draws[index].nodeId)
+                return reader.fail("render configuration", "two draws have the same nodeId");
+    result.draws.erase(std::remove_if(result.draws.begin(), result.draws.end(), [&](const Draw& draw) {
+        return levels::leftOut(result.levels, draw.target.levels);
+    }), result.draws.end());
+    return rowBindings(in, scope.drawTransforms, "gpuDrawTransforms", result.gpuDrawTransforms) &&
+        rowBindings(in, scope.emitterTransforms, "gpuEmitterTransforms", result.gpuEmitterTransforms) &&
+        rowBindings(in, scope.discontinuity, "gpuDiscontinuity", result.gpuDiscontinuity) &&
+        detail::procedural(in, scope, result) && proceduralReferences(reader, result);
+}
 } // namespace draw_description_detail
 using namespace draw_description_detail;
-
-auto detail::Reader::metaball(const json::Value& item, std::string_view where, Metaball& out) -> bool
-{
-    out = {};
-    const auto path = std::string(where);
-    if (item.has("isoLevel") && (!finite(item["isoLevel"], out.isoLevel) || out.isoLevel <= 0 || out.isoLevel > 100))
-        return fail(path, "isoLevel must be in (0, 100]");
-    if (item.has("voxelSize") && (!finite(item["voxelSize"], out.voxelSize) || out.voxelSize <= 0 || out.voxelSize > 100))
-        return fail(path, "voxelSize must be in (0, 100]");
-    auto resolution = std::int64_t{48};
-    if (item.has("maxGridResolution") && !whole(item["maxGridResolution"], 8, 96, resolution))
-        return fail(path, "maxGridResolution must be 8..96");
-    out.maxGridResolution = static_cast<std::uint32_t>(resolution);
-    return true;
-}
 
 auto mayShareBatch(const RenderDescription& description, std::size_t draw, bool gpuParticles) noexcept -> bool
 {
@@ -790,101 +536,29 @@ auto mayShareBatch(const RenderDescription& description, std::size_t draw, bool 
     return true;
 }
 
-auto describeRender(const std::uint8_t* json, std::size_t byteCount, RenderDescription& out, bool includePreview,
-    DescribeError* error, std::uint32_t featureLevel, const json::Value* parsed) -> Result
+auto describeRender(const std::uint8_t* bytes, std::size_t byteCount, RenderDescription& out, bool includePreview,
+    DescribeError* error, std::uint32_t featureLevel, const blocks::Block* opened) -> Result
 {
-    auto reader = Reader{};
+    auto reader = detail::Reader{};
     reader.featureLevel = featureLevel;
     auto result = RenderDescription{};
-    const auto finish = [&](bool ok) {
-        if (error) *error = reader.error;
-        if (!ok) return reader.error.result == Result::Ok ? Result::InvalidBinary : reader.error.result;
-        out = std::move(result);
-        return Result::Ok;
-    };
+    auto ok = false;
     try
     {
-        auto own = json::Value{};
-        const auto& root = parsed ? *parsed : own;
-        auto parseError = json::ParseError{};
-        if (!parsed && (!json || !json::parse(std::string_view(reinterpret_cast<const char*>(json), byteCount), own, &parseError)))
-            return finish(reader.fail("render configuration", std::string("not JSON: ") +
-                (parseError.message ? parseError.message : "no bytes") + " at byte " + std::to_string(parseError.offset)));
-        if (!root.isObject() || root["type"].string() != "render_config")
-            return finish(reader.fail("render configuration", "type must be render_config"));
-        auto version = std::int64_t{formatVersions::kLbCpuParticleRenderConfiguration};
-        if (root.has("cpuParticleVersion") && !reader.whole(root["cpuParticleVersion"], 1, 1000, version))
-            return finish(reader.fail("cpuParticleVersion", "bad version"));
-        if (version > formatVersions::kLbCpuParticleRenderConfiguration)
-            return finish(reader.fail("cpuParticleVersion", "newer than this runtime", Result::UnsupportedBinary));
-        if (root.has("renderView"))
-        {
-            result.renderView = std::string(root["renderView"].string());
-            if (result.renderView.empty()) return finish(reader.fail("renderView", "expected a view name"));
-        }
-        const auto& groups = root["sortGroups"];
-        if (!groups.isNull() && (!groups.isArray() || groups.size() > 16))
-            return finish(reader.fail("sortGroups", "at most 16 Sort Groups"));
-        for (const auto& group : groups.items())
-        {
-            auto order = std::int64_t{};
-            if (!reader.whole(group["globalOrder"], kLbMinGlobalOrder, kLbMaxGlobalOrder, order))
-                return finish(reader.fail("sortGroups", "globalOrder must be -128..127"));
-            result.sortGroups.push_back(static_cast<std::int32_t>(order));
-        }
-        reader.sortGroups = result.sortGroups;
-        if (auto message = std::string{}; levels::parse(root["drawLevels"], result.levels, message, featureLevel) != Result::Ok)
-            return finish(reader.fail("drawLevels", message));
-        reader.levelEntries = result.levels.entries.size();
-        const auto& nodes = root["nodes"];
-        if (!nodes.isNull() && (!nodes.isArray() || nodes.size() > 128)) return finish(reader.fail("nodes", "at most 128 nodes"));
-        for (auto index = 0u; index < nodes.size(); ++index)
-            if (!scene(reader, nodes.at(index), "nodes[" + std::to_string(index) + "]", includePreview, result.draws))
-                return finish(false);
-        const auto& particles = root["cpuParticles"];
-        if (!particles.isNull() && (!particles.isArray() || particles.size() > 128))
-            return finish(reader.fail("cpuParticles", "at most 128 renderers"));
-        for (auto index = 0u; index < particles.size(); ++index)
-        {
-            const auto& item = particles.at(index);
-            const auto path = "cpuParticles[" + std::to_string(index) + "]";
-            if (!item.isObject()) return finish(reader.fail(path, "expected an object"));
-            auto draw = Draw{};
-            const auto kind = item["kind"].string();
-            const auto ok = kind.empty() ? sprite(reader, item, path, draw)
-                : kind == "ribbon" ? detail::ribbon(reader, item, path, draw)
-                : kind == "model" ? model(reader, item, path, draw)
-                : kind == "metaball" ? metaball(reader, item, path, draw)
-                : kind == "decal" ? decal(reader, item, path, draw)
-                : kind == "light" ? light(reader, item, path, draw)
-                : kind == "project" ? project(reader, item, path, draw)
-                : reader.fail(path, "unknown renderer kind");
-            if (!ok) return finish(false);
-            // #420: whose particles it draws; a ribbon names its source itself.
-            if (draw.kind != Kind::Ribbon && !reader.id(item["systemNodeId"], draw.systemNodeId))
-                return finish(reader.fail(path, "missing or bad systemNodeId (export the effect again)"));
-            draw.unmerged = detail::unmergedReason(draw);
-            result.draws.push_back(std::move(draw));
-        }
-        for (auto index = 0u; index < result.draws.size(); ++index)
-            for (auto other = 0u; other < index; ++other)
-                if (result.draws[other].nodeId == result.draws[index].nodeId)
-                    return finish(reader.fail("render configuration", "two draws have the same nodeId"));
-        result.draws.erase(std::remove_if(result.draws.begin(), result.draws.end(), [&](const Draw& draw) {
-            return levels::leftOut(result.levels, draw.target.levels);
-        }), result.draws.end());
-        if (!rowBindings(reader, root["gpuDrawTransforms"], "gpuDrawTransforms", 4, result.gpuDrawTransforms) ||
-            !rowBindings(reader, root["gpuEmitterTransforms"], "gpuEmitterTransforms", 4, result.gpuEmitterTransforms) ||
-            !rowBindings(reader, root["gpuDiscontinuity"], "gpuDiscontinuity", 6, result.gpuDiscontinuity) ||
-            !detail::procedural(reader, root, result) || !proceduralReferences(reader, result))
-            return finish(false);
-        return finish(true);
+        auto kept = blocks::Block{};
+        const blocks::Block* block = nullptr;
+        const auto* scope = detail::openDraws(reader, bytes, byteCount, opened, kept, block);
+        ok = scope && describe({reader, *block}, *scope, includePreview, result);
     }
     catch (...)
     {
         reader.error = {Result::InvalidArgument, "render configuration: out of memory"};
-        return finish(false);
+        ok = false;
     }
+    if (error) *error = reader.error;
+    if (!ok) return reader.error.result == Result::Ok ? Result::InvalidBinary : reader.error.result;
+    out = std::move(result);
+    return Result::Ok;
 }
 
 } // namespace liberafx::draw

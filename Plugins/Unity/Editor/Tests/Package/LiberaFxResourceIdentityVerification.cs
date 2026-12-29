@@ -101,64 +101,6 @@ namespace LiberaFx.Unity.Editor
             public int index;
         }
 
-        [Serializable]
-        private sealed class RenderConfiguration
-        {
-            public string type = "render_config";
-            public long programSequence = 1;
-            public RenderNode[] nodes;
-        }
-
-        [Serializable]
-        private sealed class RenderNode
-        {
-            public string nodeId;
-            public string kind = "model";
-            public string assetPath;
-            public RenderMaterial[] materials;
-            public RenderInput[] inputs;
-            public RenderTexture[] textures = Array.Empty<RenderTexture>();
-            public string rotationConvention = "";
-        }
-
-        [Serializable]
-        private sealed class RenderMaterial
-        {
-            public int slot;
-            public string path;
-        }
-
-        [Serializable]
-        private sealed class RenderTexture
-        {
-            public string name;
-            public int slot;
-            public string path;
-            public int association;
-            public int index;
-        }
-
-        [Serializable]
-        private sealed class RenderInput
-        {
-            public string id;
-            public int width;
-            public string sourceNodeId = "";
-            public int sourceComponent;
-            public double[] defaults;
-            public RenderMaterialParameter materialParameter;
-        }
-
-        [Serializable]
-        private sealed class RenderMaterialParameter
-        {
-            public string name;
-            public string kind;
-            public int slot;
-            public int association;
-            public int index;
-        }
-
         public static void RunBatch()
         {
             proof.Clear();
@@ -821,31 +763,7 @@ namespace LiberaFx.Unity.Editor
             Require(constructor != null, "Runtime binding lookup constructor was not found.");
             var lookup = constructor.Invoke(new object[] { bindingsAsset, null });
 
-            // #139: Core describes the render configuration; a top-level "model" node is no scene draw (model draws
-            // are CPU Model Renderers in cpuParticles, which need a compiled Render Graph), so Prepare draws nothing.
             var nodeId = Guid.NewGuid().ToString("D");
-            var payload = new RenderConfiguration
-            {
-                nodes = new[]
-                {
-                    new RenderNode
-                    {
-                        nodeId = nodeId, kind = "model", assetPath = meshIdentity,
-                        materials = new[] { new RenderMaterial { slot = 0, path = materialIdentity } },
-                        inputs = new[] { Input("position", 3, 0, 0, 0) }
-                    }
-                }
-            };
-            var renderBytes = Encoding.UTF8.GetBytes(JsonUtility.ToJson(payload));
-            var prepare = lookupType.GetMethod("Prepare", InstanceFields, null,
-                new[] { typeof(string), typeof(byte[]), typeof(byte[]), typeof(byte[]), typeof(bool) }, null);
-            Require(prepare != null, "Runtime binding lookup Prepare method was not found.");
-            var prepared = prepare.Invoke(lookup,
-                new object[] { "root", renderBytes, Array.Empty<byte>(), Array.Empty<byte>(), true });
-            Require(((Array)lookupTypeField(prepared, "renderNodes").GetValue(prepared)).Length == 0 &&
-                ((Array)lookupTypeField(prepared, "cpuParticles").GetValue(prepared)).Length == 0,
-                "A top-level model node must not become a draw.");
-
             // The model draw Core describes for a CPU Model Renderer, resolved by the opaque identities as Prepare does.
             var node = new LiberaFxRenderNodePayload
             {
@@ -921,19 +839,6 @@ namespace LiberaFx.Unity.Editor
 
         private static LiberaFxRenderInputPayload NodeInput(string id, params double[] defaults) =>
             new LiberaFxRenderInputPayload { id = id, width = defaults.Length, defaults = defaults };
-
-        private static RenderInput Input(string id, int width, params double[] defaults) =>
-            new RenderInput
-            {
-                id = id,
-                width = width,
-                defaults = defaults,
-                materialParameter = new RenderMaterialParameter
-                {
-                    name = "__LIBERAFX_NULL_MATERIAL_PARAMETER__",
-                    kind = "__LIBERAFX_NULL_MATERIAL_PARAMETER__"
-                }
-            };
 
         private static FieldInfo lookupTypeField(object instance, string name)
         {
