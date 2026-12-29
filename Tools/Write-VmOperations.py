@@ -53,6 +53,8 @@ def parse(data):
     operations = []
     seen = set()
     for group in data["operations"]:
+        cannot_fail = group.get("cannotFail", False)
+        cannot_fail = True if cannot_fail is True else set(cannot_fail or [])
         for text in group["signatures"]:
             match = SIGNATURE.match(text)
             if not match:
@@ -84,7 +86,10 @@ def parse(data):
                 "offsets": offsets, "resultWords": cursor,
                 "inputWords": sum(types[suffix]["words"] for suffix in inputs),
                 "batch": group.get("batch", True),
+                "flags": [] if cannot_fail is True or op_id in cannot_fail else ["mayFail"],
             })
+        if cannot_fail is not True and (unknown := cannot_fail - {operation["id"] for operation in operations}):
+            raise SystemExit(f"cannotFail names no operation of {group['operation']}: {', '.join(sorted(unknown))}")
     system = [entry["id"] for entry in data.get("system", [])]
     for op_id in system:
         if op_id in seen:
@@ -163,12 +168,20 @@ def render() -> str:
     return "\n".join(lines)
 
 
+def ir_flags(names, what: str) -> str:
+    if unknown := set(names) - set(IR_FLAGS):
+        raise SystemExit(f"{what}: unknown flags {', '.join(sorted(unknown))}")
+    return " | ".join(f"IrFlags.{name[0].upper()}{name[1:]}" for name in names) or "IrFlags.None"
+
+
 def render_csharp() -> str:
     data = json.loads(SOURCE.read_text(encoding="utf-8"))
     types, operations, system = parse(data)
     type_names = {entry["suffix"]: entry["name"] for entry in types}
     lines = [
         "// Generated from Editor/Assets/Vm/Operations.json by Tools/Write-VmOperations.py. DO NOT EDIT.",
+        "using LiberaFx.Converter.Ir;",
+        "",
         "namespace LiberaFx.Converter.Cpu;",
         "",
         "/// <summary>VM value types, numbered as in the C++ LbVmType and the custom node ABI.</summary>",
@@ -209,7 +222,14 @@ def render_csharp() -> str:
             f'        new("{operation["id"]}", "{operation["operation"]}", {types_of(operation["inputs"])}, '
             f'{types_of(outputs)}, {offsets}, {names}, {operation["resultWords"]}, '
             f'{"true" if operation["batch"] else "false"}),')
-    lines += ["    ];", "}", ""]
+    lines += ["    ];", "",
+              "    /// <summary>#395: what the passes of the converter know about an instruction, by <see cref=\"VmOp\"/>, the system instructions too.</summary>",
+              "    internal static readonly IrFlags[] Flags =",
+              "    [",
+              "        IrFlags.None,",
+              *(f"        {ir_flags(operation['flags'], operation['id'])}," for operation in operations),
+              *(f"        {ir_flags(entry['flags'], entry['id'])}," for entry in data["system"]),
+              "    ];", "}", ""]
     return "\n".join(lines)
 
 
@@ -253,8 +273,7 @@ def parse_gpu(data):
             raise SystemExit(f"GPU opcode {entry['id']}: {entry['op']} is outside 0..{GPU_PACK_NUMBERS - 1}, the numbers of {GPU_PACK}")
         if "cpu" in entry and entry["cpu"] not in cpu:
             raise SystemExit(f"GPU opcode {entry['id']}: unknown CPU operation {entry['cpu']}")
-        if unknown := set(entry.get("flags", [])) - set(IR_FLAGS):
-            raise SystemExit(f"GPU opcode {entry['id']}: unknown flags {', '.join(sorted(unknown))}")
+        ir_flags(entry.get("flags", []), f"GPU opcode {entry['id']}")
     return sorted(entries, key=lambda entry: entry["op"])
 
 
@@ -304,8 +323,8 @@ def instruction_names(entries) -> list[str]:
 
 
 def instruction_flags(entries) -> list[str]:
-    flags = {entry["op"]: " | ".join(f"IrFlags.{flag[0].upper()}{flag[1:]}" for flag in entry.get("flags", [])) for entry in entries}
-    return [flags.get(number) or "IrFlags.None" for number in range(entries[-1]["op"] + 1)]
+    flags = {entry["op"]: ir_flags(entry.get("flags", []), entry["id"]) for entry in entries}
+    return [flags.get(number, "IrFlags.None") for number in range(entries[-1]["op"] + 1)]
 
 
 def render_gpu_csharp() -> str:
