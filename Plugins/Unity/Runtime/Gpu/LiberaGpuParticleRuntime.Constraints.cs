@@ -18,7 +18,7 @@ namespace LiberaFx.Unity
         // disposes the result.
         static LiberaGpuConstraintPasses CreateConstraintPasses(LiberaGpuMetadata metadata) =>
             metadata.constraints.Length == 0 ? null
-                : new LiberaGpuConstraintPasses(metadata.constraints, metadata.capacity, metadata.customFloatStride);
+                : new LiberaGpuConstraintPasses(metadata.constraints, metadata.capacity, metadata.particleLayout, metadata.customFloatStride);
 
         void AdoptConstraintPasses(LiberaGpuConstraintPasses next)
         {
@@ -31,7 +31,7 @@ namespace LiberaFx.Unity
         {
             foreach (var topology in topologies)
                 if (topology.Links != 0 && topology.Group == constraint)
-                    topology.Build(state.particles, program.capacity, elapsed, drawRows, null, effectToWorld, qualityTier, finish, LiberaGpuTopologyStage.All);
+                    topology.Build(state.particles, state.particleLayout, program.capacity, elapsed, drawRows, null, effectToWorld, qualityTier, finish, LiberaGpuTopologyStage.All);
             constraintPasses.Link(constraint, topologies);
         }
 

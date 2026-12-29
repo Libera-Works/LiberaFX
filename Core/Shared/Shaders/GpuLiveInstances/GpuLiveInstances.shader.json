@@ -11,7 +11,7 @@
   "source": "GpuLiveInstances.lsl",
   "imports": [ "../GpuShared/GpuLayout.generated.lsl" ],
   "resources": [
-    { "name": "Particles", "kind": "buffer", "type": "LiberaParticle", "rows": true },
+    { "name": "Particles", "kind": "buffer", "type": "LiberaParticle", "rows": true, "layout": "ParticleLayout" },
     // One word per 32 slots (bit = alive), then one live count per block of 128 words.
     { "name": "Live", "kind": "rwBuffer", "type": "uint" },
     // (0, slot) per particle slot: the gpu-particle-sort layout the instance kernels read.
@@ -25,8 +25,8 @@
     { "name": "ParticleBase", "type": "uint" },
     // Instances per particle (a sprite composition's parts).
     { "name": "Parts", "type": "uint" },
-    // Pads the push constants to 16 bytes.
-    { "name": "Unused", "type": "uint" }
+    // The layout word of the particles (GpuShared/GpuLayout.generated.lsl): which rows of 16 bytes each has.
+    { "name": "ParticleLayout", "type": "uint" }
   ],
   "kernels": [
     { "name": "Mark", "threads": [64, 1, 1] },

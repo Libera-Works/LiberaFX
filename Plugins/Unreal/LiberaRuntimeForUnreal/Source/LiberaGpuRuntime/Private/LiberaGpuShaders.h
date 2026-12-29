@@ -122,6 +122,7 @@ class FLiberaGpuBillboardVS : public FGlobalShader
     SHADER_USE_PARAMETER_STRUCT(FLiberaGpuBillboardVS, FGlobalShader);
     BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, ParticleData)
+        SHADER_PARAMETER(uint32, ParticleLayout)
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, SpriteData)
         SHADER_PARAMETER(uint32, SpriteEnabled)
         SHADER_PARAMETER(FMatrix44f, ViewProjection)

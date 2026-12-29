@@ -39,7 +39,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_particle_layout(LiberaGpuParticleLay
     if (!outLayout || outLayout->structSize < sizeof(LiberaGpuParticleLayout)) return LIBERA_INVALID_ARGUMENT;
     auto full = LiberaGpuParticleLayout{};
     full.structSize = sizeof(full);
-    full.particleStrideBytes = gpu::kLbGpuParticleStrideBytes;
+    full.particleStrideBytes = gpu::kLbGpuFullParticleBytes;
     full.uniformBufferBytes = gpu::kLbGpuUniformBufferBytes;
     full.instructionBytes = gpu::kLbGpuInstructionBytes;
     full.kernelThreadsX = gpu::kLbGpuKernelThreadsX;
@@ -68,11 +68,11 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_particle_layout(LiberaGpuParticleLay
     return LIBERA_OK;
 }
 
-LiberaResult LIBERA_INTEROP_CALL libera_gpu_particle_storage_bytes(uint32_t capacity, uint32_t customStride,
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_particle_storage_bytes(uint32_t capacity, uint32_t particleLayout, uint32_t customStride,
     uint64_t* outBytes)
 {
     if (!outBytes) return LIBERA_INVALID_ARGUMENT;
-    *outBytes = gpu::gpuParticleStorageBytes(capacity, customStride);
+    *outBytes = gpu::gpuParticleStorageBytes(capacity, particleLayout, customStride);
     return LIBERA_OK;
 }
 

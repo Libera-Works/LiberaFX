@@ -55,7 +55,7 @@ namespace LiberaFx.Unity.Editor
             => new LiberaGpuParticle
             {
                 Position = Vector(position), Lifetime = 100,
-                Color = Vector4.one, Size = Vector2.one, Seed = seed, Alive = true
+                Color = Vector4.one, Size = Vector2.one, Seed = seed
             };
         [Serializable] sealed class ProbeFlow { public string id, kind, kernelId; }
         [Serializable] sealed class ProbeMetadata { public int capacity; public ProbeFlow[] flow; }

@@ -18,19 +18,23 @@ public enum GpuAttributeSlot : uint
 /// <summary>The GPU particle record (docs/design/particle-layout.md), in bytes.</summary>
 public static class GpuParticleLayout
 {
-    public const int Stride = 80;
-    public const int Words = 20;
+    public const int RowBytes = 16;
+    /// <summary>A particle with every row, as an event copy has it.</summary>
+    public const int FullBytes = 64;
+    const uint RowsMask = 63;
     /// <summary>The packet slot of a program's first named attribute word.</summary>
     public const uint NamedSlot = 9;
-    public const int PositionOffset = 0;
-    public const int VelocityOffset = 16;
-    public const int ColorOffset = 32;
-    public const int SizeOffset = 48;
-    public const int RotationOffset = 56;
-    public const int AgeOffset = 12;
-    public const int LifetimeOffset = 28;
-    public const int AliveOffset = 68;
-    public const int SeedOffset = 64;
+
+    /// <summary>The layout word of a particle that stores these attributes: the number of rows, then a bit for each row that can be absent.</summary>
+    public static uint Of(IEnumerable<string> stored)
+    {
+        var names = stored as IReadOnlyCollection<string> ?? stored.ToArray();
+        var layout = 2u;
+        if (names.Contains("Velocity") || names.Contains("Rotation")) layout += 64u + 1u;
+        if (names.Contains("Color")) layout += 128u + 1u;
+        return layout;
+    }
+    public static int Bytes(uint layout) => (int)(layout & RowsMask) * RowBytes;
 
     /// <summary>The fixed attributes in slot order.</summary>
     public static IReadOnlyList<AttributeDeclaration> Attributes { get; } = Array.AsReadOnly(new AttributeDeclaration[]

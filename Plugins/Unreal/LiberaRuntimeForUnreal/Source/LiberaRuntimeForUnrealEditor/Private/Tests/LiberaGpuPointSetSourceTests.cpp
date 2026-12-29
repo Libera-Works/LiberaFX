@@ -194,7 +194,7 @@ bool FLiberaGpuPointSetSourceTest::RunTest(const FString &)
             return false;
         }
         std::vector<std::uint32_t> reference;
-        liberafx::gpu_point_set::publishParticles(reinterpret_cast<const liberafx::gpu_point_set::Particle *>(particles.GetData()),
+        liberafx::gpu_point_set::publishParticles(particles.GetData(),
                                                   desc.Slots, desc.Points, reference);
         FString first;
         const auto mismatches = CompareRegion(region, reference, desc.Points, desc.Primitives, first);

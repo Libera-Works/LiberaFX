@@ -20,6 +20,7 @@ auto recordRenderGraph(RenderingDevice& device, const gpu_detail::GpuWorkProgram
     auto input = gpu_work::RenderGraphInput{};
     input.count = emitter.capacity;
     input.particleBase = resourceOwner.drawBase(); // #278
+    input.particleLayout = emitter.particleLayout;
     input.outputStride = emitter.renderStride;
     input.qualityTier = emitter.qualityTier; // #109: the same tier as the simulation
     input.packetSize = static_cast<std::uint64_t>(emitter.renderPacket.size());

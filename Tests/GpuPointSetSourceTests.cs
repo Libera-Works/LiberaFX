@@ -335,18 +335,12 @@ internal static class GpuPointSetSourceTests
     // 64 slots, every fourth alive: Swarm's particle i (slot 4i) at (0.25 i - 2, 1, 0), still, size (0.1, 0.2).
     private static byte[] SwarmParticles()
     {
-        var bytes = new byte[64 * GpuParticleLayout.Stride];
+        // Every row (Layout.json): Position and Age; Lifetime, Seed and Size; Velocity and Rotation; Color. A dead one is all zero.
+        var bytes = new byte[64 * GpuParticleLayout.FullBytes];
         for (var index = 0; index < 16; index++)
         {
-            var at = index * 4 * GpuParticleLayout.Stride;
-            void Write(int offset, params float[] values) => Buffer.BlockCopy(values, 0, bytes, at + offset, values.Length * 4);
-            Write(GpuParticleLayout.PositionOffset, index * .25f - 2, 1, 0);
-            Write(GpuParticleLayout.AgeOffset, .5f);
-            Write(GpuParticleLayout.LifetimeOffset, 1000);
-            Write(GpuParticleLayout.ColorOffset, .2f, .4f, .6f, 1);
-            Write(GpuParticleLayout.SizeOffset, .1f, .2f);
-            BitConverter.TryWriteBytes(bytes.AsSpan(at + GpuParticleLayout.SeedOffset), (uint)(index * 7919));
-            BitConverter.TryWriteBytes(bytes.AsSpan(at + GpuParticleLayout.AliveOffset), 1u);
+            float[] rows = [index * .25f - 2, 1, 0, .5f, 1000, BitConverter.UInt32BitsToSingle((uint)(index * 7919)), .1f, .2f, 0, 0, 0, 0, .2f, .4f, .6f, 1];
+            Buffer.BlockCopy(rows, 0, bytes, index * 4 * GpuParticleLayout.FullBytes, GpuParticleLayout.FullBytes);
         }
         return bytes;
     }

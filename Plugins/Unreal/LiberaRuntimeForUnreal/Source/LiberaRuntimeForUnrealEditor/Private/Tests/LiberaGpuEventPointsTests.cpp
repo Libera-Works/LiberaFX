@@ -198,7 +198,7 @@ bool FLiberaGpuEventPointsTest::RunTest(const FString &)
                 return false;
             }
             std::vector<std::uint32_t> reference;
-            liberafx::gpu_point_set::publishParticles(reinterpret_cast<const liberafx::gpu_point_set::Particle *>(copies.GetData()),
+            liberafx::gpu_point_set::publishParticles(copies.GetData(),
                                                       desc.Slots, desc.Points, reference, desc.Events);
             FString first;
             const auto mismatches = CompareEventRegion(region, reference, desc.Points, first);
@@ -252,7 +252,7 @@ bool FLiberaGpuEventPointsTest::RunTest(const FString &)
             return false;
         }
         std::vector<std::uint32_t> reference;
-        liberafx::gpu_point_set::publishParticles(reinterpret_cast<const liberafx::gpu_point_set::Particle *>(copies.GetData()),
+        liberafx::gpu_point_set::publishParticles(copies.GetData(),
                                                   desc.Slots, desc.Points, reference, desc.Events);
         const auto mismatches = CompareEventRegion(region, reference, desc.Points, first);
         if (!TestEqual(FString::Printf(TEXT("Frame %d broken links: region = Core's publishParticles %s"), frame, *first), mismatches, 0))

@@ -282,9 +282,6 @@ auto program(const BlockReader& in, const blocks::GpuProgramRecord& record, cons
     const auto renderers = in.rows(record.rendererBindings);
     const auto meta = path(where, "metadata");
     out.nodeId = record.nodeId;
-    if (metadata.particleStride != gpu::kLbGpuParticleStrideBytes)
-        return reader.fail(meta, "the package has a particle of " + std::to_string(metadata.particleStride) + " bytes, and this runtime one of " +
-            std::to_string(gpu::kLbGpuParticleStrideBytes) + ": export the effect again", Result::UnsupportedBinary);
     out.programId = in.string(metadata.programId);
     // The SHA-256 of the program that the packets were compiled from: a number to compare. The program itself is not in the package (#589).
     out.contentHash = in.string(metadata.contentHash);
@@ -299,8 +296,6 @@ auto program(const BlockReader& in, const blocks::GpuProgramRecord& record, cons
     if (!whole(metadata.capacity, 1, gpu::kLbGpuMaxParticlesPerPlayer, out.capacity))
         return reader.fail(meta + ".capacity", "must be 1..1000000");
     out.customFloatStride = metadata.customFloatStride;
-    if (gpu::gpuParticleStorageBytes(out.capacity, out.customFloatStride) > gpu::kLbGpuMaxWorkBytes)
-        return reader.fail(meta, "particle and custom attribute memory budget exceeded", Result::InsufficientWork);
     if (!constraints(in, metadata, meta + ".constraints", out.customFloatStride, out.constraints)) return false;
 
     // Kernels: one Spawn and one Update packet, each matching its metadata entry.
@@ -329,6 +324,14 @@ auto program(const BlockReader& in, const blocks::GpuProgramRecord& record, cons
         kernel.registers = detail::word(kernel.packet.data() + 16);
     }
     if (out.kernels[0].id == out.kernels[1].id) return reader.fail(where + ".registerKernels", "duplicate kernel id");
+    // #225: the rows of a particle follow from what is written; the solver writes Velocity. Every reader takes the word from here.
+    out.particleLayout = gpu::gpuParticleLayout(uses[0].writes | uses[1].writes | (out.constraints.empty() ? 0u : 1u << gpu::kLbGpuParticleVelocitySlot));
+    if (uses[0].particleLayout != out.particleLayout || uses[1].particleLayout != out.particleLayout ||
+        metadata.particleStride != gpu::gpuParticleBytes(out.particleLayout))
+        return reader.fail(meta, "the package has a particle of " + std::to_string(metadata.particleStride) + " bytes, and its kernels write one of " +
+            std::to_string(gpu::gpuParticleBytes(out.particleLayout)) + ": export the effect again", Result::UnsupportedBinary);
+    if (gpu::gpuParticleStorageBytes(out.capacity, out.particleLayout, out.customFloatStride) > gpu::kLbGpuMaxWorkBytes)
+        return reader.fail(meta, "particle and custom attribute memory budget exceeded", Result::InsufficientWork);
     auto seen = std::array<bool, 2>{};
     for (auto index = std::size_t{}; index < 2; ++index)
     {

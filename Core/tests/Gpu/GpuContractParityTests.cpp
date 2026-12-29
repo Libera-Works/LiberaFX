@@ -14,7 +14,7 @@
 int main() {
     using namespace liberafx::gpu;
 
-    if (kLbGpuParticleStrideBytes != 80u || kLbGpuUniformBufferBytes != 48u ||
+    if (kLbGpuFullParticleBytes != 64u || kLbGpuUniformBufferBytes != 48u ||
         kLbGpuPacketHeaderBytes != 64u || kLbGpuInstructionBytes != 32u || kLbGpuKernelThreadsX != 64u ||
         kLbGpuMaxRegisterWords != 512u || gpuPacketBytes(3u, 5u) != 64u + 96u + 32u || kLbGpuMaxFlowResources != 4u ||
         kLbGpuDiscontinuityRow != 16u || kLbGpuEmitterDeltaRow != 22u || kLbGpuBirthRow != 27u || kLbGpuFieldMappingRowCount != 35u ||
@@ -24,19 +24,21 @@ int main() {
         return 1;
     }
     // #291: the record of Editor/Assets/Gpu/Layout.json, value by value, so a wrong row or lane there fails here and not in an engine.
-    if (kLbGpuParticleWords != 20u || kLbGpuParticlePositionOffset != 0u || kLbGpuParticleAgeOffset != 12u ||
-        kLbGpuParticleVelocityOffset != 16u || kLbGpuParticleLifetimeOffset != 28u || kLbGpuParticleColorOffset != 32u ||
-        kLbGpuParticleSizeOffset != 48u || kLbGpuParticleRotationOffset != 56u ||
-        kLbGpuParticleSeedOffset != 64u || kLbGpuParticleAliveOffset != 68u ||
-        offsetof(LbGpuParticle, velocityLifetime) != kLbGpuParticleVelocityOffset ||
-        offsetof(LbGpuParticle, color) != kLbGpuParticleColorOffset || offsetof(LbGpuParticle, sizeRotation) != kLbGpuParticleSizeOffset ||
-        offsetof(LbGpuParticle, seedAlive) != kLbGpuParticleSeedOffset ||
+    constexpr auto velocity = 1u << kLbGpuParticleVelocitySlot, rotation = 1u << kLbGpuParticleRotationSlot, color = 1u << kLbGpuParticleColorSlot;
+    auto words = std::array<std::uint32_t, 16>{};
+    const auto written = LbGpuParticleValues{{1, 2, 3}, {4, 5, 6}, {7, 8, 9, 10}, {11, 12}, 13, 14, 15, true, 16};
+    const auto lane = [&](std::size_t index) { float value; std::memcpy(&value, &words[index], 4); return value; };
+    writeGpuParticle(words.data(), 0, written);
+    if (gpuParticleLayout(0u) != 2u || gpuParticleLayout(velocity) != 67u || gpuParticleLayout(rotation) != 67u || gpuParticleLayout(color) != 131u ||
+        gpuParticleLayout(0x1ffu) != kLbGpuFullParticleLayout || kLbGpuFullParticleLayout != 196u || gpuParticleBytes(131u) != 48u ||
+        gpuParticleLayoutKnown(0u) || gpuParticleLayoutKnown(4u) || gpuParticleLayoutKnown(196u + 256u) || !gpuParticleLayoutKnown(67u) ||
+        lane(0) != 1 || lane(3) != 14 || lane(4) != 15 || words[5] != 16 || lane(6) != 11 || lane(8) != 4 || lane(11) != 13 || lane(12) != 7 || lane(15) != 10 ||
         kLbGpuAttributeTypes != std::array<std::uint32_t, 9>{5u, 5u, 6u, 4u, 0u, 0u, 0u, 3u, 2u}) {
         std::cerr << "GPU particle record mismatch\n";
         return 1;
     }
     if (!validGpuAttribute(9u + 76u, 6u, 80u) || validGpuAttribute(9u + 77u, 6u, 80u) ||
-        gpuParticleStorageBytes(8u, 80u) != 3200u || gpuPresentationStride(83u) != 47u ||
+        gpuParticleStorageBytes(8u, gpuParticleLayout(0u), 80u) != 2816u || gpuPresentationStride(83u) != 47u ||
         gpuPresentationColumns(8u, 83u, 32u) != 0u || gpuPresentationColumns(8u, 83u, 4096u) != 8u) {
         std::cerr << "GPU custom attribute bounds or presentation layout mismatch\n";
         return 1;

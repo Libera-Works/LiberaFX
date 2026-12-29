@@ -64,7 +64,7 @@ void freeRid(RenderingDevice& device, RID& rid)
 
 auto clearSlot(RenderingDevice& device, const GpuPoolChunk& chunk, std::uint32_t slot) -> bool
 {
-    const auto particles = std::uint64_t{chunk.capacity} * kLbParticleStride;
+    const auto particles = std::uint64_t{chunk.capacity} * chunk.particleStride;
     const auto custom = std::uint64_t{chunk.customWords} * 4u;
     return device.buffer_clear(chunk.particles, static_cast<std::uint32_t>(slot * particles), static_cast<std::uint32_t>(particles)) == OK &&
         (custom == 0 ||
@@ -76,9 +76,10 @@ auto makeChunk(RenderingDevice& device, const gpu_pool::Program& program, std::u
 {
     auto chunk = std::make_unique<GpuPoolChunk>();
     chunk->capacity = program.capacity;
+    chunk->particleStride = liberafx::gpu::gpuParticleBytes(program.particleLayout);
     chunk->customWords = program.customWords;
     chunk->registerWords = program.registerWords;
-    chunk->particles = device.storage_buffer_create(static_cast<std::uint32_t>(std::uint64_t{slots} * program.capacity * kLbParticleStride));
+    chunk->particles = device.storage_buffer_create(static_cast<std::uint32_t>(std::uint64_t{slots} * program.capacity * chunk->particleStride));
     chunk->custom = device.storage_buffer_create(static_cast<std::uint32_t>(std::max<std::uint64_t>(4, std::uint64_t{slots} * program.customWords * 4u)));
     if (chunk->particles.is_valid() && chunk->custom.is_valid()) return chunk;
     freeRid(device, chunk->particles);
@@ -102,7 +103,7 @@ auto allocateGpuPoolSlot(RenderingDevice& device, const Emitter& emitter, std::u
     auto packets = std::array<gpu_pool::Packet, 2>{};
     for (auto index = std::size_t{}; index < packets.size(); ++index)
         packets[index] = {emitter.kernels[index].packet.ptr(), static_cast<std::size_t>(emitter.kernels[index].packet.size())};
-    const auto program = gpu_pool::Program{emitter.capacity, emitter.capacity * emitter.customFloatStride, registerCount, packets.data(), 2};
+    const auto program = gpu_pool::Program{emitter.capacity, emitter.particleLayout, emitter.capacity * emitter.customFloatStride, registerCount, packets.data(), 2};
     const auto taken = pools().take(program);
     const auto& place = taken.place;
     if (place.chunk == gpu_pool::kLbNone) return false;
@@ -181,16 +182,17 @@ auto clearGpuPoolSlot(RenderingDevice& device, const Emitter& emitter) -> bool
 {
     const auto& resources = emitter.particleResources();
     if (!resources.poolPlace.chunk) return false;
-    return device.buffer_clear(resources.particles, resources.particleBase * kLbParticleStride,
-               resources.poolPlace.chunk->capacity * kLbParticleStride) == OK;
+    return device.buffer_clear(resources.particles, resources.particleBase * emitter.particleStride(),
+               emitter.capacity * emitter.particleStride()) == OK;
 }
 
-auto readOwnParticles(RenderingDevice& device, const EmitterResources& resources) -> PackedByteArray
+auto readOwnParticles(RenderingDevice& device, const Emitter& emitter) -> PackedByteArray
 {
+    const auto& resources = emitter.particleResources();
     finishRecordedWork(device);
     if (!resources.poolPlace.chunk) return device.buffer_get_data(resources.particles);
-    return device.buffer_get_data(resources.particles, resources.particleBase * kLbParticleStride,
-        resources.poolPlace.chunk->capacity * kLbParticleStride);
+    return device.buffer_get_data(resources.particles, resources.particleBase * emitter.particleStride(),
+        emitter.capacity * emitter.particleStride());
 }
 
 auto gpuPoolTotals() noexcept -> gpu_pool::Totals

@@ -9,7 +9,8 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuFieldReduceParameters, )
     SHADER_PARAMETER(uint32, LiberaGpuFieldReduceCapacity)
     SHADER_PARAMETER(uint32, LiberaGpuFieldReduceSlotCount)
     SHADER_PARAMETER(float, LiberaGpuFieldReduceCell)
-    SHADER_PARAMETER(uint32, L4f1ed287LayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
+    SHADER_PARAMETER(uint32, LiberaGpuFieldReduceParticleLayout)
+    SHADER_PARAMETER(uint32, Lcd133ad3LayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
 END_SHADER_PARAMETER_STRUCT()
 
 LIBERA_GPU_STAGE_PASS(FLiberaGpuFieldReduceStage, FLiberaGpuFieldReduceParameters)
@@ -33,6 +34,7 @@ const FLiberaGpuModule& LiberaGpuFieldReduceModule()
             {STRUCT_OFFSET(FParameters, LiberaGpuFieldReduceCapacity), 0, 4},
             {STRUCT_OFFSET(FParameters, LiberaGpuFieldReduceSlotCount), 4, 4},
             {STRUCT_OFFSET(FParameters, LiberaGpuFieldReduceCell), 8, 4},
+            {STRUCT_OFFSET(FParameters, LiberaGpuFieldReduceParticleLayout), 12, 4},
         };
         made.ConstantsSize = 16;
         made.Kernels = {

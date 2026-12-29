@@ -57,7 +57,7 @@ void run(Piece& piece) noexcept
     auto upload = CpuSpriteUpload{};
     upload.program = draw.program;
     upload.customSlots = draw.customSlots;
-    upload.particles = draw.particles + offset * gpu::gpuUploadWords(draw.program->particleLayout);
+    upload.particles = draw.particles + offset * gpu::gpuParticleWords(draw.program->particleLayout);
     if (const auto stride = std::size_t{draw.program->customStride}) upload.custom = draw.custom + offset * stride;
     upload.materialRandoms = draw.materials || draw.materialRandoms;
     if (draw.bounds) {

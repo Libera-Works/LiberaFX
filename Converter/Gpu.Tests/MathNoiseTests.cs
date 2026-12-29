@@ -149,7 +149,7 @@ internal static partial class Program
                 "The noise fixture is inside the limits of a program");
             // The registers and the packet count as well: particles that fill the budget to the last whole one are too many.
             var full = LiberaFx.Converter.Gpu.GpuCompiler.Compile(program with
-                { Capacity = (uint)(LiberaFx.Converter.Gpu.GpuProgramBudget.MaxWorkBytes / LiberaFx.Converter.Gpu.GpuParticleLayout.Stride) });
+                { Capacity = (uint)(LiberaFx.Converter.Gpu.GpuProgramBudget.MaxWorkBytes / LiberaFx.Converter.Gpu.GpuParticleLayout.FullBytes) });
             Check(full.ParticleBufferBytes <= LiberaFx.Converter.Gpu.GpuProgramBudget.MaxWorkBytes &&
                 LiberaFx.Converter.Gpu.GpuProgramBudget.Check(full).Single().Code == "WorkBudget",
                 "The work budget charges registers and packets in addition to particles");

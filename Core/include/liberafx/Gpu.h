@@ -23,7 +23,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_gpu_sy
 
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuParticleLayout {
     uint32_t structSize;
-    uint32_t particleStrideBytes;     /* one particle without custom lanes */
+    uint32_t particleStrideBytes;     /* an event copy: a particle with every row (LiberaGpuProgramInfo.particleLayout) */
     uint32_t uniformBufferBytes;
     uint32_t instructionBytes;        /* #225: one LGPK instruction (the header is 64 bytes) */
     uint32_t kernelThreadsX;
@@ -52,7 +52,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuParticleLayout {
 
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_particle_layout(LiberaGpuParticleLayout* outLayout);
 /* Bytes of capacity particles with customStride float lanes each. */
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_particle_storage_bytes(uint32_t capacity,
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_particle_storage_bytes(uint32_t capacity, uint32_t particleLayout,
     uint32_t customStride, uint64_t* outBytes);
 /* Whether an attribute slot (built-in, or a custom lane after them) may hold a value type. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_particle_valid_attribute(uint32_t slot, uint32_t type,
@@ -223,7 +223,10 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuProgramInfo {
     /* #212 indirect GPU spawn (docs/design/gpu-event-spawn.md): K children per event of the Event Points set at scope
        index eventSpawnSet. The engine creates SpawnState (16 words) and runs PrepareSpawn before the Spawn packet. */
     uint32_t eventSpawnSet, eventSpawnPerEvent;
-    uint32_t constraintCount, reserved; /* libera_gpu_payload_constraints, in the order they run */
+    uint32_t constraintCount; /* libera_gpu_payload_constraints, in the order they run */
+    /* #225: which rows a particle has: their number in the lowest 6 bits (16 bytes each), then a bit for each row that can be absent. Core works
+       it out from what the kernels write; every record of GpuWork.h that names particles wants it. */
+    uint32_t particleLayout;
 } LiberaGpuProgramInfo;
 
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuKernelInfo {

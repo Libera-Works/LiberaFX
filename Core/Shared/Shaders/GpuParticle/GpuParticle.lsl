@@ -27,9 +27,10 @@ uint LiberaGpuBirthRow()
     return 27u;
 }
 
+// Header word 13: the layout word of the particles in the lower half, the custom words of each in the upper one.
 uint LiberaGpuCustomCount()
 {
-    return LIBERA_LOAD(Instructions, 3u).y;
+    return LIBERA_LOAD(Instructions, 3u).y >> 16u;
 }
 
 uint LiberaGpuWidth(uint type)
@@ -181,8 +182,7 @@ bool LiberaGpuRecordsEvents()
 // `names`: a bit for the name of an Emit Event, 1 for a death. A slot has one copy, which keeps the names of all its events of the frame (#347).
 void LiberaGpuRecordEvent(uint index, LiberaParticle p, uint names)
 {
-    LiberaEventSetNames(p, names | LiberaEventGetNames(LIBERA_LOAD(Events, index)));
-    LIBERA_STORE(Events, index, p);
+    LIBERA_STORE(Events, index, LiberaEventCopy(p, names | LiberaEventGetNames(LIBERA_LOAD(Events, index))));
 }
 
 // #274 (docs/design/gpu-children.md): the values of one system's sim. One system reads them from the constants; the

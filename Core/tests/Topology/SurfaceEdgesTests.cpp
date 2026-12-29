@@ -358,7 +358,7 @@ int main()
     for (const auto shape : {LIBERA_SHAPE_BOX, LIBERA_SHAPE_SPHERE}) merged(static_cast<std::uint32_t>(shape));
     rule();
     linesAndPoints();
-    gpu();
+    surface_edges_tests::gpu();
     ownNumbers();
     std::cout << "Surface Edges tests passed\n";
 }

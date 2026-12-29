@@ -56,6 +56,7 @@ struct FLiberaGpuConstraintWork
         Settings.collideRadius = c.CollideRadius;
         Settings.collideFriction = c.CollideFriction;
         Step.capacity = step.Capacity;
+        Step.particleLayout = step.ParticleLayout;
         Step.customStride = step.CustomStride;
         Step.spawnTotal = step.SpawnTotal;
         Step.spawnCount = step.SpawnCount;

@@ -12,11 +12,11 @@ namespace LiberaFx.Services.Preview;
 /// data of one running system, in its pool slot when batched, else in buffers of its own.
 /// </summary>
 public sealed record GpuBatchRow(Guid TemplateId, string TemplateName, Guid SystemId, string Name, string Batch,
-    uint Capacity = 0, uint CustomFloatStride = 0)
+    uint Capacity = 0, uint CustomFloatStride = 0, uint ParticleLayout = 0)
 {
     public bool Batched => Batch == "batch";
 
-    public long SlotBytes => (long)Capacity * GpuParticleLayout.Stride + (long)Capacity * CustomFloatStride * 4;
+    public long SlotBytes => (long)Capacity * (GpuParticleLayout.Bytes(ParticleLayout) + (long)CustomFloatStride * 4);
 
     /// <summary>A readable sentence for the reason (a current limit of the batch, not advice about nodes).</summary>
     public string Text => GpuBatchReport.Describe(Batch);
@@ -32,7 +32,7 @@ public sealed record GpuBatchRow(Guid TemplateId, string TemplateName, Guid Syst
 
 public static class GpuBatchReport
 {
-    // The leading members of LiberaGpuProgramInfo up to batchFallback (Core copies min(structSize, its size)).
+    // LiberaGpuProgramInfo (Core copies min(structSize, its size)).
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     private struct ProgramInfo
     {
@@ -43,6 +43,9 @@ public static class GpuBatchReport
         [MarshalAs(UnmanagedType.ByValArray, SizeConst = 16)] public byte[] SpawnRateSource;
         public uint SpawnRateComponent, ResourceCount, RendererCount, TopologyDrawCount, ParticleFieldCount;
         public uint FieldSourceTagCount, FieldSourceSlots, BatchFallback;
+        public double FieldSourceCell;
+        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 14 * 16 + 2 * 16)] public byte[] MatricesAndBurst;
+        public uint PointSetPublishCount, NodePackCount, EventSpawnSet, EventSpawnPerEvent, ConstraintCount, ParticleLayout;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -113,12 +116,12 @@ public static class GpuBatchReport
                     if (info(payload, ref scope) != 0) continue;
                     for (var index = 0u; index < scope.ProgramCount; ++index)
                     {
-                        var item = new ProgramInfo { StructSize = (uint)Marshal.SizeOf<ProgramInfo>(), NodeId = new byte[16], SpawnRateSource = new byte[16] };
+                        var item = new ProgramInfo { StructSize = (uint)Marshal.SizeOf<ProgramInfo>(), NodeId = new byte[16], SpawnRateSource = new byte[16], MatricesAndBurst = new byte[16 * 16] };
                         if (program(payload, index, ref item) != 0) continue;
                         var id = new Guid(item.NodeId, bigEndian: true);
                         rows.Add(new(template.ContainerId, names.GetValueOrDefault(template.ContainerId) ?? template.ContainerId.ToString("D"),
                             id, names.GetValueOrDefault(id) ?? id.ToString("D"),
-                            Marshal.PtrToStringUTF8(name(item.BatchFallback)) ?? "unknown", item.Capacity, item.CustomFloatStride));
+                            Marshal.PtrToStringUTF8(name(item.BatchFallback)) ?? "unknown", item.Capacity, item.CustomFloatStride, item.ParticleLayout));
                     }
                 }
                 finally

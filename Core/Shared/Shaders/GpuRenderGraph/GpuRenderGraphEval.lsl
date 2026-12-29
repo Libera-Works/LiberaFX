@@ -6,7 +6,7 @@ uint4 LiberaGpuRenderAttribute(LiberaParticle p, uint slot, uint particle, uint 
 {
     if (slot < LIBERA_PARTICLE_NAMED_SLOT) return LiberaParticleAttribute(p, slot);
     uint4 result = uint4(0u, 0u, 0u, 0u);
-    uint stride = LIBERA_LOAD(Instructions, 3u).y;
+    uint stride = LIBERA_LOAD(Instructions, 3u).y >> 16u;
     uint base = particle * stride + slot - LIBERA_PARTICLE_NAMED_SLOT;
     uint width = type >= 4u ? type - 2u : 1u;
     result.x = LIBERA_LOAD(CustomData, base);

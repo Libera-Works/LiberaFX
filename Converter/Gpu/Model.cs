@@ -229,19 +229,6 @@ public sealed record GpuLimits
     public ulong MaxResourceTexels { get; init; } = 64UL * 1024 * 1024;
 }
 
-/// <summary>StructuredBuffer ABI: five 16-byte slots, stride 80, independent of engine.</summary>
-[StructLayout(LayoutKind.Explicit, Size = 80)]
-public struct LiberaGpuParticle
-{
-    [FieldOffset(0)] public System.Numerics.Vector4 PositionAge;
-    [FieldOffset(16)] public System.Numerics.Vector4 VelocityLifetime;
-    [FieldOffset(32)] public System.Numerics.Vector4 Color;
-    [FieldOffset(48)] public System.Numerics.Vector4 SizeRotation;
-    [FieldOffset(64)] public uint Seed;
-    [FieldOffset(68)] public uint Alive;
-    [FieldOffset(72)] public uint Spare0;
-    [FieldOffset(76)] public uint Spare1;
-}
 /// <summary>Constant-buffer ABI, 48 bytes. Count bounds Update; Spawn uses start/count within capacity.
 /// The host must initially clear particle storage, supply finite uniforms, and dispatch flow order with UAV barriers.</summary>
 [StructLayout(LayoutKind.Explicit, Size = 48)]
@@ -261,13 +248,7 @@ public struct LiberaGpuUniforms
 }
 public static class ParticleAbi
 {
-    public const int Stride = 80;
-    public static IReadOnlyList<AttributeDeclaration> Attributes { get; } = Array.AsReadOnly(new[]
-    {
-        new AttributeDeclaration("Position", GpuType.Float3), new("Velocity", GpuType.Float3),
-        new("Color", GpuType.Float4), new("Size", GpuType.Float2), new("Rotation", GpuType.Float),
-        new("Age", GpuType.Float), new("Lifetime", GpuType.Float), new("Alive", GpuType.Bool), new("Seed", GpuType.UInt)
-    });
+    public static IReadOnlyList<AttributeDeclaration> Attributes => GpuParticleLayout.Attributes;
     /// <summary>
     /// The uniforms an authored kernel reads (DSL names, editor Emitter State Input). The emitter matrices are Matrix
     /// values (#182): Emitter Matrix (simulation space to effect world), Emitter Delta Matrix (this frame's emitter

@@ -70,40 +70,32 @@ struct LiberaParticle
     vec4 sizeRotation; // Size xy, Rotation z
     uvec4 seedAlive; // Seed x, Alive y
 };
-// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
-#define LiberaParticle_ROWS 5u
-LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uvec4 row4)
-{
-    LiberaParticle p;
-    p.positionAge = asfloat(row0);
-    p.velocityLifetime = asfloat(row1);
-    p.color = asfloat(row2);
-    p.sizeRotation = asfloat(row3);
-    p.seedAlive = row4;
-    return p;
-}
-#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
-#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
-// A CPU particle is uploaded with the rows its draw reads (Layout.json, upload); the layout word names them, 0 is the full
-// record. A row that is absent reads its default.
-LiberaParticle LiberaParticleFromUpload(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3)
+// A particle buffer has rows of 16 bytes as its elements. The layout word says which rows a particle has: their number in the
+// lowest bits, then a bit for each row that can be absent, then the one of uploaded CPU particles, which all live. An absent row
+// reads its defaults. Alive has no lane: a dead particle is stored with a Lifetime of 0.
+#define LiberaParticle_ROWS(shape) ((shape) & 63u)
+// Every row: an event copy.
+#define LiberaParticle_FULL_LAYOUT 196u
+LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uint shape)
 {
     LiberaParticle p;
     p.positionAge = asfloat(uvec4(row0.x, row0.y, row0.z, row0.w));
     p.velocityLifetime = asfloat(uvec4(row2.x, row2.y, row2.z, row1.x));
     p.color = asfloat(uvec4(row3.x, row3.y, row3.z, row3.w));
     p.sizeRotation = asfloat(uvec4(row1.z, row1.w, row2.w, 0u));
-    p.seedAlive = uvec4(row1.y, 1u, 0u, 0u);
+    p.seedAlive = uvec4(row1.y, ((shape & 256u) != 0u || asfloat(row1.x) > 0.0) ? 1u : 0u, 0u, 0u);
     return p;
 }
-#define LiberaParticle_RETURN_LAYOUT(rows, index, shape) if ((shape) == 0u) return LiberaParticle_LOAD(rows, index); uint at = (index) * ((shape) & 15u); uvec4 row2 = uvec4(0u, 0u, 0u, 0u); if (((shape) & 16u) != 0u) row2 = rows[at + 2u]; uvec4 row3 = uvec4(0x3F800000u, 0x3F800000u, 0x3F800000u, 0x3F800000u); if (((shape) & 32u) != 0u) row3 = rows[at + 2u + (((shape) & 16u) != 0u ? 1u : 0u)]; return LiberaParticleFromUpload(rows[at + 0u], rows[at + 1u], row2, row3)
+// The bodies of the functions that load and store a particle of a buffer.
+#define LiberaParticle_LOAD(rows, index, shape) uint at = (index) * LiberaParticle_ROWS(shape); uvec4 row2 = uvec4(0u, 0u, 0u, 0u); if (((shape) & 64u) != 0u) row2 = rows[at + 2u]; uvec4 row3 = uvec4(0x3F800000u, 0x3F800000u, 0x3F800000u, 0x3F800000u); if (((shape) & 128u) != 0u) row3 = rows[at + 2u + (((shape) & 64u) != 0u ? 1u : 0u)]; return LiberaParticleFromRows(rows[at + 0u], rows[at + 1u], row2, row3, shape)
+#define LiberaParticle_STORE(rows, index, value, shape) uint at = (index) * LiberaParticle_ROWS(shape); rows[at + 0u] = uvec4(asuint((value).positionAge.x), asuint((value).positionAge.y), asuint((value).positionAge.z), asuint((value).positionAge.w)); rows[at + 1u] = uvec4(((value).seedAlive.y != 0u ? asuint((value).velocityLifetime.w) : 0u), (value).seedAlive.x, asuint((value).sizeRotation.x), asuint((value).sizeRotation.y)); if (((shape) & 64u) != 0u) rows[at + 2u] = uvec4(asuint((value).velocityLifetime.x), asuint((value).velocityLifetime.y), asuint((value).velocityLifetime.z), asuint((value).sizeRotation.z)); if (((shape) & 128u) != 0u) rows[at + 2u + (((shape) & 64u) != 0u ? 1u : 0u)] = uvec4(asuint((value).color.x), asuint((value).color.y), asuint((value).color.z), asuint((value).color.w))
 #endif
 #ifndef LIBERA_IMPORT_GPUINTERPRETERCORE_TYPES
 #define LIBERA_IMPORT_GPUINTERPRETERCORE_TYPES
 // The GPU particle register interpreter shared by the simulation (GpuParticle), the Render Graph (GpuRenderGraph)
 // and the topology (GpuTopologyCustom, GpuTopologyRender) modules (#225, docs/design/vm-typed-values.md). A packet is
 // the 64-byte LGPK header (Instructions[0..3]: instruction count word 3, register words 4, stage 5, constant words 7,
-// default-age flag 12, custom attribute stride 13, records-events flag 14, system Seed 15), then 32-byte instructions
+// default-age flag 12, 13 the particles' layout word with the words of named attributes from bit 16, records-events flag 14, system Seed 15), then 32-byte instructions
 // (Instructions[4 + 2n] = op | type << 16, destination word, a, b; [5 + 2n] = c, d, aux, integer), then the constant
 // pool (word k = Instructions[4 + 2 * count + k / 4][k % 4]). An operand is 0xffffffff (none) or a word offset
 // (bits 0-23) with its value type (bits 24-27) and bit 31 set for a constant. Registers are words, word-major:
@@ -131,7 +123,7 @@ layout(push_constant,std430) uniform Parameters
     uint PositionSlot;
     uint ParticleLayout;
 } pc;
-LiberaParticle LiberaLoad__Particles(uint index) { LiberaParticle_RETURN_LAYOUT(_Particles, index, pc.ParticleLayout); }
+LiberaParticle LiberaLoad__Particles(uint index) { uint layoutWord = pc.ParticleLayout; LiberaParticle_LOAD(_Particles, index, layoutWord); }
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
 // #144 deterministic shader math (docs/design/vm-typed-values.md, "GPU math" and "Fast math"). Every LIBERA FX shader
@@ -223,9 +215,9 @@ float LiberaMathFExpKernel(float x)
 {
     int k = LiberaMathFloorInt(x * 1.44269504 + 0.5);
     float n = float(k);
-    float r = (x - n * 0.693359375) - n * -2.12194440e-4;
 )LFX"
-R"LFX(    float p = (1.0 + r) + (r * r) * (4.999920177e-01 + r * (1.666713329e-01 + r * (4.189449810e-02 + r * 8.312040658e-03)));
+R"LFX(    float r = (x - n * 0.693359375) - n * -2.12194440e-4;
+    float p = (1.0 + r) + (r * r) * (4.999920177e-01 + r * (1.666713329e-01 + r * (4.189449810e-02 + r * 8.312040658e-03)));
     return LiberaMathScale(p, k);
 }
 float LiberaMathFExp(float x)
@@ -505,11 +497,11 @@ float LiberaGpuAbs(float x)
 float LiberaFormulaSign(float x) { return (x > 0.0 ? 1.0 : 0.0) - (x < 0.0 ? 1.0 : 0.0); }
 float LiberaGpuSign(float x)
 {
-    return LiberaFinite(x) ? LiberaFormulaSign(x) : 0.0;
+)LFX"
+R"LFX(    return LiberaFinite(x) ? LiberaFormulaSign(x) : 0.0;
 }
 
-)LFX"
-R"LFX(float LiberaFormulaFloor(float x, float size) { return floor(x / size) * size; }
+float LiberaFormulaFloor(float x, float size) { return floor(x / size) * size; }
 float LiberaGpuFloor(float x)
 {
     float size = 1.0;
@@ -814,10 +806,10 @@ vec4 LiberaGpuGradientNoiseDerivative3D(vec3 p, uint seed)
     vec3 dt = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     float value = 0.0;
     vec3 gradient = vec3(0.0, 0.0, 0.0);
-    for (int corner = 0; corner < 8; corner++)
-    {
 )LFX"
-R"LFX(        ivec3 offset = ivec3(corner & 1, (corner >> 1) & 1, (corner >> 2) & 1);
+R"LFX(    for (int corner = 0; corner < 8; corner++)
+    {
+        ivec3 offset = ivec3(corner & 1, (corner >> 1) & 1, (corner >> 2) & 1);
         vec3 weights = vec3(offset.x != 0 ? t.x : 1.0 - t.x, offset.y != 0 ? t.y : 1.0 - t.y, offset.z != 0 ? t.z : 1.0 - t.z);
         vec3 derivatives = vec3(offset.x != 0 ? dt.x : -dt.x, offset.y != 0 ? dt.y : -dt.y, offset.z != 0 ? dt.z : -dt.z);
         vec3 g = LiberaGpuLatticeGradient(cell + offset, seed);
@@ -1025,9 +1017,9 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
     float largest = max(max(max(abs(c0.x), abs(c0.y)), max(abs(c0.z), abs(c1.x))),
         max(max(abs(c1.y), abs(c1.z)), max(max(abs(c2.x), abs(c2.y)), abs(c2.z))));
     uint bits = (asuint(largest) >> 23u) & 0xffu;
-    if (bits == 0u) return failure;
 )LFX"
-R"LFX(    // largest = m * 2^exponent with m in [0.5, 1) (frexp); scaling by powers of two is exact.
+R"LFX(    if (bits == 0u) return failure;
+    // largest = m * 2^exponent with m in [0.5, 1) (frexp); scaling by powers of two is exact.
     int exponent = int(bits) - 126;
     float down = asfloat(uint(clamp(127 - exponent, 1, 254)) << 23u);
     float up = asfloat(uint(clamp(127 + exponent, 1, 254)) << 23u);
@@ -1111,11 +1103,17 @@ float LiberaParticleGetLifetime(LiberaParticle p) { return p.velocityLifetime.w;
 void LiberaParticleSetLifetime(inout LiberaParticle p, float value) { p.velocityLifetime.w = value; }
 bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
-// The stored word: anything above 1 is a damaged buffer.
-uint LiberaParticleAliveWord(LiberaParticle p) { return p.seedAlive.y; }
-// #347: in an event copy the word holds the names of its events, one bit for each; 0 is no event.
-uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
-void LiberaEventSetNames(inout LiberaParticle p, uint names) { p.seedAlive.y = names; }
+// #347: an event copy holds its names in the place of its Lifetime, one bit for each (0: no event), and the part of its life
+// that has gone in the place of its Age. The names are a number and not bits, which a GPU may take for 0.
+uint LiberaEventGetNames(LiberaParticle p) { return uint(LiberaParticleGetLifetime(p)); }
+LiberaParticle LiberaEventCopy(LiberaParticle p, uint names)
+{
+    float life = LiberaParticleGetLifetime(p);
+    LiberaParticleSetAge(p, life > 0.0 ? clamp(LiberaParticleGetAge(p) / life, 0.0, 1.0) : 0.0);
+    LiberaParticleSetLifetime(p, float(names));
+    LiberaParticleSetAlive(p, names != 0u);
+    return p;
+}
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
 // All bytes zero: no particle.
@@ -1252,14 +1250,14 @@ uint LiberaGpuOperandWord(uint operand, uint k, uint stride, uint particle)
     return _Registers[offset * stride + particle];
 }
 
-// The lanes of an operand (the rest zero); a missing operand is zero.
+)LFX"
+R"LFX(// The lanes of an operand (the rest zero); a missing operand is zero.
 uvec4 LiberaGpuLoadOperand(uint operand, uint stride, uint particle)
 {
     uvec4 v = uvec4(0u, 0u, 0u, 0u);
     if (operand == 0xffffffffu) return v;
     uint lanes = LiberaGpuLanes(LiberaGpuOperandType(operand));
-)LFX"
-R"LFX(    v.x = LiberaGpuOperandWord(operand, 0u, stride, particle);
+    v.x = LiberaGpuOperandWord(operand, 0u, stride, particle);
     if (lanes > 1u) v.y = LiberaGpuOperandWord(operand, 1u, stride, particle);
     if (lanes > 2u) v.z = LiberaGpuOperandWord(operand, 2u, stride, particle);
     if (lanes > 3u) v.w = LiberaGpuOperandWord(operand, 3u, stride, particle);
@@ -1466,7 +1464,7 @@ uvec4 LiberaGpuRenderAttribute(LiberaParticle p, uint slot, uint particle, uint 
 {
     if (slot < LIBERA_PARTICLE_NAMED_SLOT) return LiberaParticleAttribute(p, slot);
     uvec4 result = uvec4(0u, 0u, 0u, 0u);
-    uint stride = _Instructions[3u].y;
+    uint stride = _Instructions[3u].y >> 16u;
     uint base = particle * stride + slot - LIBERA_PARTICLE_NAMED_SLOT;
     uint width = type >= 4u ? type - 2u : 1u;
     result.x = _CustomData[base];
@@ -1496,14 +1494,14 @@ void LiberaGpuRenderEvaluate(uint i, uint at, vec4 view0, vec4 view1, vec4 view2
     }
     for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
     {
-        uvec4 first = _Instructions[4u + n * 2u];
+)LFX"
+R"LFX(        uvec4 first = _Instructions[4u + n * 2u];
         uvec4 second = _Instructions[5u + n * 2u];
         uint op = first.x & 0xffffu;
         uint type = (first.x >> 16u) & 0xffu;
         uint aux = second.z;
         uvec4 a = LiberaGpuLoadOperand(first.z, pc.Capacity, i);
-)LFX"
-R"LFX(        uvec4 b = LiberaGpuLoadOperand(first.w, pc.Capacity, i);
+        uvec4 b = LiberaGpuLoadOperand(first.w, pc.Capacity, i);
         uvec4 c = LiberaGpuLoadOperand(second.x, pc.Capacity, i);
         uvec4 d = LiberaGpuLoadOperand(second.y, pc.Capacity, i);
         uvec4 result = uvec4(0u, 0u, 0u, 0u);

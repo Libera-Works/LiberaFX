@@ -10,7 +10,8 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuParticleBlendParameters, )
     SHADER_PARAMETER(uint32, LiberaGpuParticleBlendCapacity)
     SHADER_PARAMETER(float, LiberaGpuParticleBlendAlpha)
     SHADER_PARAMETER(uint32, LiberaGpuParticleBlendParticleBase)
-    SHADER_PARAMETER(uint32, Lf1630bd4LayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
+    SHADER_PARAMETER(uint32, LiberaGpuParticleBlendParticleLayout)
+    SHADER_PARAMETER(uint32, L8bd16e49LayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
 END_SHADER_PARAMETER_STRUCT()
 
 LIBERA_GPU_STAGE_PASS(FLiberaGpuParticleBlendStage, FLiberaGpuParticleBlendParameters)
@@ -35,6 +36,7 @@ const FLiberaGpuModule& LiberaGpuParticleBlendModule()
             {STRUCT_OFFSET(FParameters, LiberaGpuParticleBlendCapacity), 0, 4},
             {STRUCT_OFFSET(FParameters, LiberaGpuParticleBlendAlpha), 4, 4},
             {STRUCT_OFFSET(FParameters, LiberaGpuParticleBlendParticleBase), 8, 4},
+            {STRUCT_OFFSET(FParameters, LiberaGpuParticleBlendParticleLayout), 12, 4},
         };
         made.ConstantsSize = 16;
         made.Kernels = {

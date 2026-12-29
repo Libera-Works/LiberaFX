@@ -179,6 +179,7 @@ auto recordMetaball(RenderingDevice& device, const GpuMetaballPipelines& pipelin
     auto input = gpu_work::MetaballInput{};
     input.count = emitter.capacity;
     input.particleBase = particles.drawBase(); // #278
+    input.particleLayout = emitter.particleLayout;
     input.outputStride = emitter.renderStride;
     input.positionSlot = emitter.renderSlots[0];
     input.rightSlot = emitter.renderSlots[1];

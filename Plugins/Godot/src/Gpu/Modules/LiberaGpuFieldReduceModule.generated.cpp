@@ -7,7 +7,7 @@ auto gpuFieldReduceModule() -> const GpuWorkModule&
     static const GpuWorkKernel kernels[]{
         {"LiberaFX gpu-field-reduce Reduce", liberafx::gpu::shaders::kLbGpuFieldReduce},
     };
-    static const GpuWorkModule made{kernels, 1, 2, 16, 12};
+    static const GpuWorkModule made{kernels, 1, 2, 16, 16};
     return made;
 }
 }

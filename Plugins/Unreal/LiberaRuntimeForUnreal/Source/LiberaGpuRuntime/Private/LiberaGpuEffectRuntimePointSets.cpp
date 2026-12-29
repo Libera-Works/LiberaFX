@@ -6,8 +6,6 @@
 #include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
 #include "RenderGraphUtils.h"
 
-using liberafx::gpu::kLbGpuParticleStrideBytes;
-
 bool FLiberaGpuState::RecordsEvents() const
 {
     return EventCopies() != 0;
@@ -39,7 +37,7 @@ void FLiberaGpuState::AddPointSetSnapshotPasses(FRDGBuilder& graph, bool readBac
     for (const auto& publish : PointSetPublishes)
     {
         const auto topology = publish->Desc.Topology;
-        publish->AddSnapshotPasses(graph, liberafx::gpu_point_set::eventKinds(publish->Desc.Events) != 0 ? events : particles,
+        publish->AddSnapshotPasses(graph, liberafx::gpu_point_set::eventKinds(publish->Desc.Events) != 0 ? events : particles, ParticleLayout,
             Topologies.IsValidIndex(topology) ? &Topologies[topology] : nullptr, *ProfileName, readBack);
     }
 }
@@ -169,12 +167,14 @@ bool ULiberaGpuEffectRuntime::ReadPointSetPublishForTest(int32 index, TArray<uin
         FRHIGPUBufferReadback segmentReadback(TEXT("LiberaGpu.TestPointSetSegments"));
         FRHIGPUBufferReadback counterReadback(TEXT("LiberaGpu.TestPointSetCounters"));
         const auto regionBytes = publish->Desc.RegionWords * 4u;
-        const auto sourceBytes = topologyIndex < 0 ? publish->Desc.Slots * kLbGpuParticleStrideBytes : publish->Desc.Slots * 48u;
+        // The copies of events have every row; the test gets every particle so.
+        const auto layout = liberafx::gpu_point_set::eventKinds(publish->Desc.Events) != 0 ? liberafx::gpu::kLbGpuFullParticleLayout : state->ParticleLayout;
+        const auto sourceBytes = publish->Desc.Slots * (topologyIndex < 0 ? liberafx::gpu::gpuParticleBytes(layout) : 48u);
         const auto segmentBytes = topologyIndex < 0 ? 0u : publish->Desc.Slots * 4u;
         {
             FRDGBuilder graph(commandList);
             auto particleBuffer = graph.RegisterExternalBuffer(source);
-            publish->AddSnapshotPasses(graph, particleBuffer, topology, *state->ProfileName, false);
+            publish->AddSnapshotPasses(graph, particleBuffer, state->ParticleLayout, topology, *state->ProfileName, false);
             AddEnqueueCopyPass(graph, &regionReadback, publish->RegisterRegion(graph), regionBytes);
             if (topologyIndex < 0)
             {
@@ -204,8 +204,11 @@ bool ULiberaGpuEffectRuntime::ReadPointSetPublishForTest(int32 index, TArray<uin
         copy(regionReadback, regionBytes, region.GetData());
         if (topologyIndex < 0)
         {
-            particles.SetNumZeroed(int32(sourceBytes));
-            copy(sourceReadback, sourceBytes, particles.GetData());
+            auto stored = TArray<uint8>{};
+            stored.SetNumZeroed(int32(sourceBytes));
+            copy(sourceReadback, sourceBytes, stored.GetData());
+            particles.SetNumZeroed(int32(publish->Desc.Slots * liberafx::gpu::kLbGpuFullParticleBytes));
+            liberafx::gpu::fullGpuParticles(particles.GetData(), stored.GetData(), publish->Desc.Slots, layout);
         }
         else
         {

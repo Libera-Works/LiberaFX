@@ -1,0 +1,274 @@
+// #225 (docs/design/particle-layout.md §3.3): the particle kernel (Core/Shared/Shaders/GpuParticle/GpuParticle.lsl) as C++
+// over the stored record, whose dead particles have a Lifetime of 0 and no word for Alive. Each case runs with every layout,
+// and the values, the births, the deaths and the event copies are the same with all of them.
+#include "../../Source/Math/LbFloatPolicy.h"
+#include "../../Source/Gpu/LbLslCpp.h"
+#include "../TestCheck.h"
+#include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
+
+#include <cstdio>
+#include <limits>
+#include <vector>
+
+namespace record = liberafx::gpu;
+
+namespace liberafx::gpu_reference
+{
+inline float2 operator/(float s, const float2& a) { return {s / a.x, s / a.y}; }
+inline float2 min(const float2& a, const float2& b) { return {min(a.x, b.x), min(a.y, b.y)}; }
+inline float2 saturate(const float2& v) { return {saturate(v.x), saturate(v.y)}; }
+
+template <class T> struct Rows
+{
+    std::vector<T> values;
+    auto operator[](uint index) -> T&
+    {
+        LIBERAFX_CHECK(index < values.size()); // no kernel leaves its buffer
+        return values[index];
+    }
+};
+Rows<uint4> gParticles, gEvents, gInstructions;
+Rows<uint> gRegisters, gCustomData, gSpawnState;
+Rows<float4> gFieldMappings, gInstances;
+uint cCapacity, cSpawnStart, cSpawnCount, cEmitterSeed, cSpawnTotal, cSpawnRange, cQualityTier, cParticleBase;
+float cDeltaTime, cTime;
+float4 cEmitterPosition, cEmitterRows[4];
+
+#define LIBERA_DECLARATIONS
+#define LIBERA_KERNELS
+#define LIBERA_LOOP
+#define LIBERA_CONST(name) c##name
+#define LIBERA_LOAD(buffer, index) load##buffer(index)
+#define LIBERA_STORE(buffer, index, value) store##buffer(index, value)
+#define LIBERA_SAMPLE_LEVEL(texture, uv, level) float4()
+#include "LiberaMath.lsl.inl"
+#include "Random.lsl.inl"
+#include "VmFormulas.generated.lsl.inl"
+#include "GradientNoise.lsl.inl"
+#include "GpuSupport.lsl.inl"
+#include "GpuLayout.generated.lsl.inl"
+inline auto loadInstructions(uint index) -> uint4 { return gInstructions[index]; }
+inline auto loadRegisters(uint index) -> uint { return gRegisters[index]; }
+inline void storeRegisters(uint index, uint value) { gRegisters[index] = value; }
+inline auto loadCustomData(uint index) -> uint { return gCustomData[index]; }
+inline void storeCustomData(uint index, uint value) { gCustomData[index] = value; }
+inline auto loadSpawnState(uint index) -> uint { return gSpawnState[index]; }
+inline void storeSpawnState(uint index, uint value) { gSpawnState[index] = value; }
+inline auto loadFieldMappings(uint index) -> float4 { return gFieldMappings[index]; }
+inline auto loadInstances(uint index) -> float4 { return gInstances[index]; }
+inline auto loadParticles(uint index) -> LiberaParticle { LiberaParticle_LOAD(gParticles, index, gInstructions[3u].y); }
+inline void storeParticles(uint index, const LiberaParticle& p) { LiberaParticle_STORE(gParticles, index, p, gInstructions[3u].y); }
+inline auto loadEvents(uint index) -> LiberaParticle { LiberaParticle_LOAD(gEvents, index, LiberaParticle_FULL_LAYOUT); }
+inline void storeEvents(uint index, const LiberaParticle& p) { LiberaParticle_STORE(gEvents, index, p, LiberaParticle_FULL_LAYOUT); }
+#include "GpuInterpreterCore.lsl.inl"
+// No case reads a Field or a Point Set.
+inline auto LiberaWorldFieldRead(uint, uint, const float3&) -> float4 { return {}; }
+inline auto LiberaPointSetCurvePick(uint, uint, float, float, float, float, uint, uint) -> float4 { return {}; }
+inline auto LiberaPointSetSample(uint, uint, float, uint, float) -> float4 { return {}; }
+inline auto LiberaPointSetRead(const float4&, uint) -> float4 { return {}; }
+inline auto LiberaPointSetCount(uint, uint) -> float { return 0; }
+#include "GpuParticle.lsl.inl"
+} // namespace liberafx::gpu_reference
+
+namespace lsl = liberafx::gpu_reference;
+
+// Value types of a packet, and "no operand".
+constexpr std::uint32_t kFloat = 0, kBool = 3, kFloat2 = 4, kFloat3 = 5, kFloat4 = 6, kNone = 0xffffffffu;
+
+// One kernel, written by hand.
+struct Kernel
+{
+    std::vector<std::uint32_t> code, constants;
+    std::uint32_t registers = 0;
+
+    auto constant(std::uint32_t type, std::initializer_list<float> lanes) -> std::uint32_t
+    {
+        const auto first = static_cast<std::uint32_t>(constants.size());
+        for (const auto lane : lanes) constants.push_back(type == kBool ? lane != 0 : lsl::asuint(lane));
+        return 0x80000000u | type << 24 | first;
+    }
+    auto constant(float value) -> std::uint32_t { return constant(kFloat, {value}); }
+    auto add(std::uint32_t op, std::uint32_t type, std::uint32_t a, std::uint32_t b = kNone, std::uint32_t slot = 0) -> std::uint32_t
+    {
+        const auto to = registers;
+        registers += type >= kFloat2 ? type - 2 : 1;
+        code.insert(code.end(), {op | type << 16, to, a, b, kNone, kNone, slot, 0u});
+        return type << 24 | to;
+    }
+    auto read(std::uint32_t slot, std::uint32_t type = kFloat) -> std::uint32_t { return add(1, type, kNone, kNone, slot); }
+    void write(std::uint32_t slot, std::uint32_t type, std::uint32_t value)
+    {
+        code.insert(code.end(), {18u | type << 16, kNone, value, kNone, kNone, kNone, slot, 0u});
+    }
+    auto packet(std::uint32_t stage, std::uint32_t layout) const -> std::vector<lsl::uint4>
+    {
+        auto words = std::vector<std::uint32_t>{0x4b50474c, 1, 32, static_cast<std::uint32_t>(code.size() / 8), registers, stage, 0,
+            static_cast<std::uint32_t>(constants.size()), 0, 0, 0, 0, stage, layout, 1, 5};
+        words.insert(words.end(), code.begin(), code.end());
+        words.insert(words.end(), constants.begin(), constants.end());
+        while (words.size() % 4 != 0) words.push_back(0);
+        auto rows = std::vector<lsl::uint4>{};
+        for (std::size_t at = 0; at < words.size(); at += 4) rows.emplace_back(words[at], words[at + 1], words[at + 2], words[at + 3]);
+        return rows;
+    }
+};
+
+// What the readers of particles and events see after one step.
+struct Step
+{
+    std::vector<record::LbGpuParticleValues> particles;
+    std::vector<record::LbGpuParticleValues> deaths; // Age: the part of its life that has gone
+    std::vector<std::uint32_t> names;
+};
+constexpr std::uint32_t kCapacity = 3;
+
+// Two particles are born in the first step and none later.
+static auto play(const Kernel& spawn, const Kernel& update, std::uint32_t layout, const std::vector<float>& steps) -> std::vector<Step>
+{
+    LIBERAFX_CHECK(record::gpuParticleLayoutKnown(layout));
+    lsl::gParticles.values.assign(kCapacity * record::gpuParticleRows(layout), {});
+    lsl::gRegisters.values.assign(kCapacity * 16, 0);
+    lsl::gSpawnState.values.assign(16, 0);
+    lsl::gFieldMappings.values.assign(35, {});
+    lsl::gInstances.values.assign(8, {});
+    lsl::cCapacity = kCapacity;
+    lsl::cSpawnStart = lsl::cSpawnTotal = lsl::cSpawnRange = lsl::cQualityTier = lsl::cParticleBase = 0;
+    lsl::cEmitterSeed = 7;
+    lsl::cSpawnCount = 2;
+    lsl::cTime = 0;
+    auto out = std::vector<Step>{};
+    for (const auto delta : steps)
+    {
+        lsl::gEvents.values.assign(kCapacity * 2 * record::kLbGpuFullParticleRows, {}); // each step's events are read before the next
+        lsl::cDeltaTime = delta;
+        lsl::cTime += delta;
+        for (auto stage = 0u; stage < 2; ++stage)
+        {
+            lsl::gInstructions.values = (stage == 0 ? spawn : update).packet(stage, layout);
+            for (auto thread = 0u; thread < kCapacity; ++thread) lsl::SimulateMain({thread, 0, 0});
+        }
+        lsl::cSpawnTotal += lsl::cSpawnCount;
+        lsl::cSpawnStart = lsl::cSpawnTotal % kCapacity;
+        lsl::cSpawnCount = 0;
+        auto& step = out.emplace_back();
+        for (auto index = 0u; index < kCapacity; ++index)
+        {
+            step.particles.push_back(record::readGpuParticle(lsl::gParticles.values.data(), index, layout));
+            step.deaths.push_back(record::readGpuParticle(lsl::gEvents.values.data(), kCapacity + index));
+            step.names.push_back(record::gpuEventNames(lsl::gEvents.values.data(), kCapacity + index));
+        }
+        // A slot that has died is free: its Lifetime is 0.
+        for (auto index = 0u; index < kCapacity; ++index)
+            LIBERAFX_CHECK(step.particles[index].alive || step.particles[index].lifetime == 0);
+    }
+    return out;
+}
+
+static auto same(const record::LbGpuParticleValues& a, const record::LbGpuParticleValues& b) -> bool
+{
+    const auto equal = [](const auto& x, const auto& y) { return std::memcmp(&x, &y, sizeof x) == 0; };
+    return a.alive == b.alive && (!a.alive || (equal(a.position, b.position) && equal(a.velocity, b.velocity) && equal(a.color, b.color) &&
+        equal(a.size, b.size) && equal(a.rotation, b.rotation) && equal(a.age, b.age) && equal(a.lifetime, b.lifetime) && a.seed == b.seed));
+}
+
+// The steps with every row; every smaller layout gives the same bits.
+static auto playAll(const Kernel& spawn, const Kernel& update, const std::vector<float>& steps) -> std::vector<Step>
+{
+    const auto full = play(spawn, update, record::kLbGpuFullParticleLayout, steps);
+    for (const auto layout : {2u, 67u, 131u})
+    {
+        const auto small = play(spawn, update, layout, steps);
+        for (auto step = std::size_t{0}; step < steps.size(); ++step)
+            for (auto index = 0u; index < kCapacity; ++index)
+                LIBERAFX_CHECK(same(full[step].particles[index], small[step].particles[index]) &&
+                    same(full[step].deaths[index], small[step].deaths[index]) && full[step].names[index] == small[step].names[index]);
+    }
+    LIBERAFX_CHECK(!full[0].particles[2].alive && full[0].names[2] == 0); // the third slot is never filled
+    return full;
+}
+
+static auto deaths(const std::vector<Step>& steps, std::uint32_t index) -> std::uint32_t
+{
+    auto count = 0u;
+    for (const auto& step : steps) count += step.names[index] != 0;
+    return count;
+}
+
+int main()
+{
+    constexpr auto kPosition = record::kLbGpuParticlePositionSlot, kSize = record::kLbGpuParticleSizeSlot, kAge = record::kLbGpuParticleAgeSlot;
+    constexpr auto kLifetime = record::kLbGpuParticleLifetimeSlot, kAlive = record::kLbGpuParticleAliveSlot;
+    constexpr auto kInfinity = std::numeric_limits<float>::infinity(), kNan = std::numeric_limits<float>::quiet_NaN();
+    const auto steps = std::vector<float>(8, 0.125f);
+    const auto born = [&](float lifetime)
+    {
+        auto kernel = Kernel{};
+        kernel.write(kPosition, kFloat3, kernel.constant(kFloat3, {1, 2, 3}));
+        kernel.write(kSize, kFloat2, kernel.constant(kFloat2, {0.5f, 0.25f}));
+        kernel.write(kLifetime, kFloat, kernel.constant(lifetime));
+        return kernel;
+    };
+    const auto nothing = Kernel{};
+    {
+        // A whole life: 0.5 s, alive after three steps past the birth and dead in the fourth.
+        const auto run = playAll(born(0.5f), nothing, steps);
+        LIBERAFX_CHECK(run[0].particles[0].alive && run[0].particles[0].age == 0 && run[0].particles[0].lifetime == 0.5f && run[0].particles[0].size[1] == 0.25f);
+        LIBERAFX_CHECK(run[0].particles[0].velocity[0] == 0 && run[0].particles[0].color[0] == 1 && run[0].particles[0].rotation == 0);
+        LIBERAFX_CHECK(run[3].particles[1].alive && run[3].particles[1].age == 0.375f && !run[4].particles[1].alive);
+        LIBERAFX_CHECK(deaths(run, 0) == 1 && run[4].names[0] == 1 && run[4].deaths[0].age == 1 && run[4].deaths[0].position[2] == 3 && run[4].deaths[0].color[3] == 1);
+        LIBERAFX_CHECK(run[4].deaths[0].seed == run[0].particles[0].seed && run[0].particles[0].seed != run[0].particles[1].seed);
+    }
+    for (const auto lifetime : {0.0f, -1.0f, kNan, kInfinity, -kInfinity})
+    {
+        // Spawn writes a Lifetime that is no life: dead at the end of the first step, with one death.
+        const auto run = playAll(born(lifetime), nothing, steps);
+        LIBERAFX_CHECK(!run[0].particles[0].alive && run[0].names[0] == 1 && deaths(run, 0) == 1);
+        LIBERAFX_CHECK(run[0].deaths[0].position[0] == 1 && run[0].deaths[0].size[0] == 0.5f && run[0].deaths[0].age == 0);
+        // Update writes it to a living particle: dead in that step, with one death.
+        auto update = Kernel{};
+        update.write(kLifetime, kFloat, update.constant(lifetime));
+        const auto later = playAll(born(1), update, steps);
+        LIBERAFX_CHECK(!later[0].particles[0].alive && later[0].names[0] == 1 && deaths(later, 0) == 1 && later[0].deaths[0].position[1] == 2);
+    }
+    {
+        // Alive = 0 with a good Lifetime, after 0.25 s of 1 s: dead, and the copy has the real part of its life.
+        auto update = Kernel{};
+        update.write(kAlive, kBool, update.add(43, kBool, update.read(kAge), update.constant(0.25f)));
+        const auto run = playAll(born(1), update, steps);
+        LIBERAFX_CHECK(run[1].particles[0].alive && !run[2].particles[0].alive && run[2].particles[0].lifetime == 0);
+        LIBERAFX_CHECK(deaths(run, 0) == 1 && run[2].names[0] == 1 && run[2].deaths[0].age == 0.25f);
+    }
+    {
+        // Alive = 0, then Alive = 1 in the same step: alive with its own Lifetime.
+        auto update = Kernel{};
+        update.write(kAlive, kBool, update.constant(kBool, {0}));
+        update.write(kLifetime, kFloat, update.constant(2.0f));
+        update.write(kAlive, kBool, update.constant(kBool, {1}));
+        const auto run = playAll(born(1), update, steps);
+        LIBERAFX_CHECK(run[7].particles[0].alive && run[7].particles[0].lifetime == 2 && run[7].particles[0].age == 0.875f && deaths(run, 0) == 0);
+    }
+    {
+        // Alive follows the time: 0 in the second step and 1 from the third on. The dead slot stays dead.
+        auto update = Kernel{};
+        const auto time = update.add(2, kFloat, kNone, kNone, 1);
+        const auto off = update.add(5, kFloat, update.add(4, kFloat, time, update.constant(0.25f)), update.add(4, kFloat, time, update.constant(0.25f)));
+        update.write(kAlive, kBool, update.add(42, kBool, off, update.constant(0.0f)));
+        const auto run = playAll(born(9), update, steps);
+        LIBERAFX_CHECK(run[0].particles[0].alive && !run[1].particles[0].alive && run[1].names[0] == 1 && !run[7].particles[0].alive && deaths(run, 0) == 1);
+    }
+    {
+        // Steps of 0 s, also as the first after the birth: nothing changes and nothing dies twice.
+        const auto run = playAll(born(0.5f), nothing, {0, 0, 0.125f, 0, 0.5f, 0, 0});
+        LIBERAFX_CHECK(same(run[0].particles[0], run[1].particles[0]) && run[1].particles[0].alive && run[1].particles[0].age == 0);
+        LIBERAFX_CHECK(same(run[2].particles[0], run[3].particles[0]) && run[3].particles[0].age == 0.125f);
+        LIBERAFX_CHECK(!run[4].particles[0].alive && run[4].names[0] == 1 && deaths(run, 0) == 1);
+    }
+    {
+        // A value that is not finite kills as well, and the slot is free.
+        auto update = Kernel{};
+        update.write(kPosition, kFloat3, update.constant(kFloat3, {0, kInfinity, 0}));
+        const auto run = playAll(born(1), update, steps);
+        LIBERAFX_CHECK(!run[0].particles[0].alive && deaths(run, 0) == 1);
+    }
+    std::puts("The GPU particle record: ok");
+}

@@ -22,6 +22,7 @@ auto sortOf(uint32_t owner, uint32_t count) -> LiberaGpuWorkSort
     sort.particles = owner * 2;
     sort.outputs = owner * 2 + 1;
     sort.count = count;
+    sort.particleLayout = 67;
     sort.outputStride = 9;
     sort.mode = 1;
     sort.view[0] = sort.view[5] = sort.view[10] = sort.view[15] = 1;
@@ -224,7 +225,7 @@ static void pools()
     LIBERAFX_CHECK(libera_gpu_pools_create(&handle) == LIBERA_OK && libera_gpu_pools_create(nullptr) == LIBERA_INVALID_ARGUMENT);
     const std::uint32_t kernel[] = {1, 2, 3}, changed[] = {1, 2, 4};
     auto packets = LiberaGpuPoolPacket{kernel, sizeof(kernel)};
-    auto program = LiberaGpuPoolProgram{sizeof(LiberaGpuPoolProgram), 256, 512, 8, &packets, 1};
+    auto program = LiberaGpuPoolProgram{sizeof(LiberaGpuPoolProgram), 256, 512, 8, &packets, 1, 67};
     LiberaGpuPoolSlot first{}, second{}, other{}, none{};
     LIBERAFX_CHECK(libera_gpu_pools_take(handle, &program, &first) == LIBERA_OK && first.newChunk == 1 && first.slot == 0 && first.slots > 1);
     LIBERAFX_CHECK(libera_gpu_pools_take(handle, &program, &second) == LIBERA_OK && second.newChunk == 0 && second.slot == 1 &&
@@ -297,6 +298,12 @@ int main()
     inputs.sorts = sorts;
     auto list = LiberaGpuWorkList{};
     list.structSize = sizeof list;
+    for (const auto layout : {0u, 80u, 68u, 197u, 256u, 512u + 67u}) // no particle has these rows
+    {
+        sorts[1].particleLayout = layout;
+        LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT && list.dispatchCount == 0);
+    }
+    sorts[1].particleLayout = 256 + 131; // uploaded CPU particles
     LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK);
     LIBERAFX_CHECK(list.dispatchCount == 37 + 5 && list.resourceCount == 3 + 6);
     LIBERAFX_CHECK(sorts[1].order == LIBERA_GPU_WORK_UNBOUND);
@@ -341,6 +348,7 @@ int main()
         item.timeline = item.groups = LIBERA_GPU_WORK_UNBOUND;
         item.count = index == 0 ? 200 : 1;
         item.outputStride = 9;
+        item.particleLayout = 67;
         item.size = 3;
         item.parts = 2 - index;
     }
@@ -404,6 +412,7 @@ int main()
         graph.program = 8;
         graph.customData = graph.segments = graph.segmentOf = LIBERA_GPU_WORK_UNBOUND;
         graph.count = 200;
+        graph.particleLayout = 67;
         graph.outputStride = 9;
         graph.registers = 5;
         graph.qualityTier = 3;
@@ -448,10 +457,11 @@ int main()
     inputs.instancesCount = inputs.sortCount = 0;
 
     // A blend before the graphs; metaballs from a graph's rows, a box of instances and one of strips, and a reach with World Offset after them.
-    auto blend = LiberaGpuWorkBlend{sizeof(LiberaGpuWorkBlend), 0, 1, 2, 3, 200, 64, 0.25f};
+    auto blend = LiberaGpuWorkBlend{sizeof(LiberaGpuWorkBlend), 0, 1, 2, 3, 200, 64, 196, 0.25f};
     auto metaballs = LiberaGpuWorkMetaballs{};
     metaballs.structSize = sizeof metaballs;
     metaballs.particles = 3;
+    metaballs.particleLayout = 67;
     metaballs.outputs = LIBERA_GPU_WORK_ROWS_OF | 0u;
     metaballs.triangleTable = 4;
     metaballs.count = 200;
@@ -527,6 +537,7 @@ int main()
         pass.constraint = 2;
         pass.shapes = LIBERA_GPU_WORK_UNBOUND;
         pass.capacity = 200;
+        pass.particleLayout = 67;
         pass.customStride = 12;
         pass.spawnTotal = 250;
         pass.spawnCount = 10;
@@ -538,11 +549,12 @@ int main()
     }
     passes[1].topologyCount = 2;
     passes[1].topologies = links;
-    const auto reduce = LiberaGpuWorkFieldReduce{sizeof(LiberaGpuWorkFieldReduce), 0, 1, 2, 200, 1024, 0.5f};
+    const auto reduce = LiberaGpuWorkFieldReduce{sizeof(LiberaGpuWorkFieldReduce), 0, 1, 2, 200, 1024, 0.5f, 67};
     auto gather = LiberaGpuWorkFieldGather{};
     gather.structSize = sizeof gather;
     gather.customData = LIBERA_GPU_WORK_UNBOUND;
     gather.count = 200;
+    gather.particleLayout = 67;
     gather.channel = 1;
     gather.dims[0] = gather.dims[1] = gather.dims[2] = 8;
     gather.cell = 0.25f;
@@ -578,12 +590,23 @@ int main()
     gather.channel = 1;
     gather.dims[1] = 65;
     LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
+    gather.dims[1] = 8;
+    LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK);
+    for (auto* layout : {&passes[2].particleLayout, &gather.particleLayout, &sets[0].particleLayout})
+    {
+        sets[0].events = layout == &sets[0].particleLayout ? 0 : 7; // copies of events have every row and say nothing
+        *layout = 66;
+        LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
+        *layout = 67;
+        LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK);
+    }
     inputs.pointSetCount = inputs.installCount = inputs.constraintCount = inputs.reduceCount = inputs.gatherCount = 0;
 
     // A ribbon of two pieces a link, its Render Graph and its surface; then a Custom Topology without its program's registers.
     auto topology = LiberaGpuWorkTopology{};
     topology.structSize = sizeof topology;
     topology.capacity = 200;
+    topology.particleLayout = 67;
     topology.builtCapacity = 1000;
     topology.rule = 1;
     topology.trailPoints = 4;

@@ -38,14 +38,26 @@ internal abstract class ShaderDialect
         foreach (var resource in module.Resources.Where(item => item.Rows && (includeWritable || !item.IsWritable)))
         {
             var engine = ResourceName(module, resource);
-            if (resource.Layout is { } layout)
-                output.Append($"{resource.Type} LiberaLoad_{engine}(uint index) {{ {resource.Type}_RETURN_LAYOUT({engine}, index, {ConstantName(module, module.Constants.Single(item => item.Name == layout))}); }}\n");
-            else if (!resource.IsWritable || usage.ReadWritable.Contains(resource.Name))
-                output.Append($"{resource.Type} LiberaLoad_{engine}(uint index) {{ return {resource.Type}_LOAD({engine}, index); }}\n");
+            if (!resource.IsWritable || usage.ReadWritable.Contains(resource.Name))
+                output.Append($"{resource.Type} LiberaLoad_{engine}(uint index) {{ uint layoutWord = {LayoutWord(module, resource)}; {resource.Type}_LOAD({engine}, index, layoutWord); }}\n");
             if (resource.IsWritable)
-                output.Append($"void LiberaStore_{engine}(uint index, {resource.Type} value) {{ {resource.Type}_STORE({engine}, index, value); }}\n");
+                output.Append($"void LiberaStore_{engine}(uint index, {resource.Type} value) {{ uint layoutWord = {LayoutWord(module, resource)}; {resource.Type}_STORE({engine}, index, value, layoutWord); }}\n");
         }
     }
+    private string LayoutWord(ShaderModule module, ShaderResource resource)
+    {
+        if (resource.LayoutParts is not { } at) return $"{resource.Type}_FULL_LAYOUT";
+        if (module.Constants.SingleOrDefault(item => item.Name == at.Name) is { } constant)
+        {
+            var value = ConstantName(module, constant) + (at.Index is null ? "" : $"[{at.Index}]") + at.Lane;
+            return constant.Type.StartsWith("float", StringComparison.Ordinal) ? $"uint({value})" : value;
+        }
+        var buffer = module.Resource(at.Name);
+        var element = Load(module, buffer, at.Index + "u") + at.Lane;
+        return buffer.Type!.StartsWith("float", StringComparison.Ordinal) ? $"uint({element})" : element;
+    }
+    /// <summary>What the engine's number of elements is divided by, for LIBERA_COUNT.</summary>
+    protected string RowsDivisor(ShaderModule module, ShaderResource resource) => resource.Rows ? $" / {resource.Type}_ROWS({LayoutWord(module, resource)})" : "";
     public abstract string Entry(ShaderKernel kernel);
     public abstract string Varyings(ShaderPass pass);
     public abstract string RasterEntry(ShaderPass pass, ShaderStage stage);

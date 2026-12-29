@@ -8,7 +8,8 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuPointSetParticlesParameters, )
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuPointSetParticlesRegion)
     SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuPointSetParticlesScratch)
     SHADER_PARAMETER(FUintVector4, LiberaGpuPointSetParticlesSource)
-    SHADER_PARAMETER(uint32, L4828ea96LayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
+    SHADER_PARAMETER(uint32, LiberaGpuPointSetParticlesParticleLayout)
+    SHADER_PARAMETER(uint32, Le2a5c8a3LayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
 END_SHADER_PARAMETER_STRUCT()
 
 LIBERA_GPU_STAGE_PASS(FLiberaGpuPointSetParticlesStage, FLiberaGpuPointSetParticlesParameters)
@@ -33,8 +34,9 @@ const FLiberaGpuModule& LiberaGpuPointSetParticlesModule()
         };
         made.Copies = {
             {STRUCT_OFFSET(FParameters, LiberaGpuPointSetParticlesSource), 0, 16},
+            {STRUCT_OFFSET(FParameters, LiberaGpuPointSetParticlesParticleLayout), 16, 4},
         };
-        made.ConstantsSize = 16;
+        made.ConstantsSize = 32;
         made.Kernels = {
             {&FLiberaGpuPointSetParticlesCountWorkCS::GetStaticType(), TEXT("LiberaGpu.PointSetParticles.Count")},
             {&FLiberaGpuPointSetParticlesScanWorkCS::GetStaticType(), TEXT("LiberaGpu.PointSetParticles.Scan")},

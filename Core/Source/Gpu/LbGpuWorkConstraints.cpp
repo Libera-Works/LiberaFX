@@ -13,7 +13,7 @@ struct ConstraintConstants {
     float deltaTime, substepTime, compliance, bendCompliance, damping, breakStretch, relaxation;
     std::uint32_t shapeCount;
     float collideRadius, collideFriction;
-    std::uint32_t breakEvents, firstNew, further, reserved[3];
+    std::uint32_t breakEvents, firstNew, further, particleLayout, reserved[2];
 };
 static_assert(sizeof(ConstraintConstants) == 128 && offsetof(ConstraintConstants, deltaTime) == 64);
 
@@ -35,7 +35,7 @@ struct ConstraintPasses {
             settings.substeps, 0, 0, 0, 0, 0, settings.compliance, settings.bendCompliance, settings.damping, settings.breakStretch,
             1.5f, // GpuConstraints.Relaxation
             settings.shapeCount, settings.collideRadius, settings.collideFriction, input.breakEvents,
-            input.spawnTotal - input.spawnCount + 1u, input.constraint, {}};
+            input.spawnTotal - input.spawnCount + 1u, input.constraint, input.particleLayout, {}};
         threads = input.capacity;
     }
 

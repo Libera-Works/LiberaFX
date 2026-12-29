@@ -72,12 +72,12 @@ auto instancesHead(const InstancesInput& input) noexcept -> InstancesHead
 struct ParticleBlendConstants {
     std::uint32_t capacity;
     float alpha;
-    std::uint32_t particleBase, padding;
+    std::uint32_t particleBase, particleLayout;
 };
 static_assert(sizeof(ParticleBlendConstants) == 16);
 
 struct LiveInstancesConstants {
-    std::uint32_t capacity, particleBase, parts, padding;
+    std::uint32_t capacity, particleBase, parts, particleLayout;
 };
 static_assert(sizeof(LiveInstancesConstants) == 16);
 
@@ -330,7 +330,7 @@ void addParticleBlend(Builder& builder, const ParticleBlendInput& input, std::ui
     constexpr auto module = Module::ParticleBlend;
     const auto now = given(builder, particles, module, 0), before = given(builder, previous, module, 1), mixed = given(builder, drawn, module, 2);
     addStep(builder, module, 0, Stage::None, {now, before, mixed},
-        ParticleBlendConstants{input.capacity, input.alpha < 1.0f ? input.alpha : 1.0f, input.particleBase, 0}, input.capacity);
+        ParticleBlendConstants{input.capacity, input.alpha < 1.0f ? input.alpha : 1.0f, input.particleBase, input.particleLayout}, input.capacity);
 }
 
 void addLiveInstances(Builder& builder, const LiveInstancesInput& input, const LiveInstancesBuffers& buffers)
@@ -341,7 +341,7 @@ void addLiveInstances(Builder& builder, const LiveInstancesInput& input, const L
     const auto words = (input.capacity + 31) / 32, blocks = (words + 127) / 128;
     const auto particles = given(builder, buffers.particles, module, 0), live = made(builder, 4, words + blocks, module, 1);
     const auto bound = bind(builder, {particles, live, given(builder, buffers.order, module, 2), given(builder, buffers.counts, module, 3)});
-    const auto constants = LiveInstancesConstants{input.capacity, input.particleBase, std::max(input.parts, 1u), 0};
+    const auto constants = LiveInstancesConstants{input.capacity, input.particleBase, std::max(input.parts, 1u), input.particleLayout};
     const auto values = append(builder.data, &constants, sizeof constants);
     const auto add = [&](std::uint32_t kernel, std::uint32_t step, std::uint32_t groups) {
         addDispatch(builder, module, kernel, Stage::None, step, bound, values, sizeof constants, groups);

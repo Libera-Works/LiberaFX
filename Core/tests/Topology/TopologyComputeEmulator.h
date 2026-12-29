@@ -3,6 +3,7 @@
 // turns into the Unreal, Unity and Godot shaders) compiled as C++ through a small HLSL shim, and an executor that runs
 // a LiberaTopologyComputeFrame like an engine: one thread at a time, every group of 64, buffers kept per topology.
 #include "liberafx/LiberaFX.h"
+#include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -95,6 +96,22 @@ inline uint4 asuint(float4 v) { return {asuint(v.x), asuint(v.y), asuint(v.z), a
 inline std::int32_t asint(uint v) { return static_cast<std::int32_t>(v); }
 
 #include "../Gpu/GpuLayoutShader.generated.h"
+// A particle of a buffer, from the rows that the layout word names.
+inline LiberaParticle loadParticle(const void* buffer, uint index, uint layout)
+{
+    const auto from = liberafx::gpu::readGpuParticle(buffer, index, layout);
+    auto p = LiberaParticleEmpty();
+    LiberaParticleSetPosition(p, float3(from.position[0], from.position[1], from.position[2]));
+    LiberaParticleSetVelocity(p, float3(from.velocity[0], from.velocity[1], from.velocity[2]));
+    LiberaParticleSetColor(p, float4(from.color[0], from.color[1], from.color[2], from.color[3]));
+    LiberaParticleSetSize(p, float2(from.size[0], from.size[1]));
+    LiberaParticleSetRotation(p, from.rotation);
+    LiberaParticleSetAge(p, from.age);
+    LiberaParticleSetLifetime(p, from.lifetime);
+    LiberaParticleSetAlive(p, from.alive);
+    LiberaParticleSetSeed(p, from.seed);
+    return p;
+}
 #define LIBERA_DECLARATIONS                                                                                 \
     struct Context {                                                                                        \
         std::vector<LiberaParticle> Particles, Drawn;                                                       \
@@ -213,8 +230,8 @@ struct TopologyComputeEmulator final {
         c.Center = float4(k.center[0], k.center[1], k.center[2], k.center[3]);
         c.Neighbors = float4(k.neighbors[0], k.neighbors[1], k.neighbors[2], k.neighbors[3]);
         c.Particles.resize(frame.particleCount);
-        static_assert(sizeof(LiberaParticle) == sizeof(LiberaTopologyComputeParticle));
-        if (frame.particleCount) std::memcpy(c.Particles.data(), frame.particles, frame.particleCount * sizeof(LiberaParticle));
+        if (!liberafx::gpu::gpuParticleLayoutKnown(k.particleLayout)) return LIBERA_INVALID_ARGUMENT;
+        for (auto index = 0u; index < frame.particleCount; ++index) c.Particles[index] = loadParticle(frame.particles, index, k.particleLayout);
         c.Drawn = c.Particles; // #277: a CPU topology's particles are the drawn ones already
         const auto unwritten = poison ? std::numeric_limits<float>::quiet_NaN() : 0.0f;
         const auto fresh = float4(unwritten, unwritten, unwritten, unwritten);

@@ -1,7 +1,7 @@
 // The GPU particle register interpreter shared by the simulation (GpuParticle), the Render Graph (GpuRenderGraph)
 // and the topology (GpuTopologyCustom, GpuTopologyRender) modules (#225, docs/design/vm-typed-values.md). A packet is
 // the 64-byte LGPK header (Instructions[0..3]: instruction count word 3, register words 4, stage 5, constant words 7,
-// default-age flag 12, custom attribute stride 13, records-events flag 14, system Seed 15), then 32-byte instructions
+// default-age flag 12, 13 the particles' layout word with the words of named attributes from bit 16, records-events flag 14, system Seed 15), then 32-byte instructions
 // (Instructions[4 + 2n] = op | type << 16, destination word, a, b; [5 + 2n] = c, d, aux, integer), then the constant
 // pool (word k = Instructions[4 + 2 * count + k / 4][k % 4]). An operand is 0xffffffff (none) or a word offset
 // (bits 0-23) with its value type (bits 24-27) and bit 31 set for a constant. Registers are words, word-major:

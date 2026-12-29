@@ -64,7 +64,7 @@ internal sealed class HlslDialect(Func<ShaderModule, string, string> name, bool 
         foreach (var resource in module.Resources.Where(item => usage.Counted.Contains(item.Name)))
         {
             var engine = ResourceName(module, resource);
-            output.Append($"uint LiberaCount_{engine}() {{ uint count, stride; {engine}.GetDimensions(count, stride); return count{(resource.Rows ? $" / {resource.Type}_ROWS" : "")}; }}\n");
+            output.Append($"uint LiberaCount_{engine}() {{ uint count, stride; {engine}.GetDimensions(count, stride); return count{RowsDivisor(module, resource)}; }}\n");
         }
         foreach (var resource in module.Resources.Where(item => usage.Atomic.Contains(item.Name)))
         {
@@ -146,7 +146,7 @@ internal sealed class GlslDialect(bool material, bool include = false) : ShaderD
         $"textureLod({ResourceName(module, resource)},{uv},float({lod}))";
     public override string Splat4(string value) => $"vec4({value})";
     public override string Transform(string matrix, string vector) => $"({matrix}*{vector})";
-    public override string Count(ShaderModule module, ShaderResource resource) => $"uint({ResourceName(module, resource)}.length()){(resource.Rows ? $" / {resource.Type}_ROWS" : "")}";
+    public override string Count(ShaderModule module, ShaderResource resource) => $"uint({ResourceName(module, resource)}.length()){RowsDivisor(module, resource)}";
     public override string AtomicAdd(ShaderModule module, ShaderResource resource, string index, string value) =>
         $"atomicAdd({ResourceName(module, resource)}[{index}],{value})";
     public override string AtomicCompareExchange(ShaderModule module, ShaderResource resource, string index, string compare, string value) =>

@@ -44,7 +44,7 @@ enum {
 };
 
 /* particleLayout & this: how many rows of 16 bytes a packed particle has (gpu/LbGpuLayout.generated.h). */
-#define LIBERA_CPU_SPRITE_GPU_LAYOUT_ROWS 15u
+#define LIBERA_CPU_SPRITE_GPU_LAYOUT_ROWS 63u
 
 enum { LIBERA_CPU_SPRITE_GPU_INPUT_SEED = 0, LIBERA_CPU_SPRITE_GPU_INPUT_ID = 1, LIBERA_CPU_SPRITE_GPU_INPUT_NORMALIZED_AGE = 2,
     LIBERA_CPU_SPRITE_GPU_INPUT_ORIENTATION = 3, LIBERA_CPU_SPRITE_GPU_INPUT_CUSTOM = 4 };

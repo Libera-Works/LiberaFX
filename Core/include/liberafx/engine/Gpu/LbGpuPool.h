@@ -30,6 +30,7 @@ struct Packet { const std::uint8_t* data = nullptr; std::size_t size = 0; };
 // What the systems of one pool have in common; take compares all of it.
 struct Program {
     std::uint32_t capacity = 0;      // particles of a system
+    std::uint32_t particleLayout = 0; // which rows a particle has (LbGpuLayout.generated.h)
     std::uint32_t customWords = 0;   // of custom data, of a system
     std::uint32_t registerWords = 0; // of a particle
     const Packet* packets = nullptr; // everything else that must be equal: the kernels, and what the engine tells programs apart by
@@ -71,7 +72,7 @@ private:
     };
     struct Pool {
         bool alive = false;
-        std::uint32_t capacity = 0, customWords = 0, registerWords = 0, live = 0;
+        std::uint32_t capacity = 0, particleLayout = 0, customWords = 0, registerWords = 0, live = 0;
         std::vector<std::vector<std::uint8_t>> packets;
         std::vector<std::uint32_t> chunks; // in the order they were made
 

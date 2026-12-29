@@ -10,7 +10,7 @@
   "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/VmFormulas.generated.lsl", "../GpuShared/GradientNoise.lsl", "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/GpuInterpreterCore.lsl", "GpuRenderGraphEval.lsl" ],
   "resources": [
     { "name": "Particles", "kind": "buffer", "type": "LiberaParticle", "rows": true, "layout": "ParticleLayout" },
-    // #127: the program's custom attributes (the simulation's CustomData), Instructions[3].y words per particle.
+    // #127: the program's custom attributes (the simulation's CustomData), the upper half of Instructions[3].y words per particle.
     // Engines bind the GPU Particle's buffer, or a one-word stand-in when the program declares none.
     { "name": "CustomData", "kind": "buffer", "type": "uint" },
     { "name": "Instructions", "kind": "buffer", "type": "uint4" },
@@ -39,8 +39,8 @@
     // FOV in radians or orthographic height in metres, aspect = width / height, near in metres. After QualityTier
     // (Godot's std140 block grows from 160 to 176 bytes, the projection at offset 160).
     { "name": "ViewProjection", "type": "float4" },
-    // #394: which rows the particles have: 0 the full record, else the layout word of uploaded CPU particles
-    // (particle-layout.md, "Uploaded CPU particles").
+    // The layout word of the particles, a system's or that of uploaded CPU particles (GpuShared/GpuLayout.generated.lsl): which rows
+    // of 16 bytes each has.
     { "name": "ParticleLayout", "type": "uint" }
   ],
   "kernels": [

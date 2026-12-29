@@ -58,7 +58,7 @@ auto PackageRenderRenderer::updateCpuSpriteOnGpu(SpawnableHost& host, const Spaw
     if (renderable.batchMember) renderable.batchMember->frame.reset();
     auto frame = gpu.takeFrame(); // #257: reused when the render thread is done with it
     frame->count = count;
-    frame->particles.resize(static_cast<std::int64_t>(sourceCount * gpu::gpuUploadWords(program.particleLayout) * 4));
+    frame->particles.resize(static_cast<std::int64_t>(sourceCount * gpu::gpuParticleBytes(program.particleLayout)));
     frame->custom.resize(static_cast<std::int64_t>(sourceCount * program.customStride * 4));
     // A Procedural Material sprite's random is its material value standard[3] (part 0's copy), as on the CPU path.
     auto& randoms = renderable.gpuSpriteRandoms; // #257: kept with the renderable, no allocation per frame

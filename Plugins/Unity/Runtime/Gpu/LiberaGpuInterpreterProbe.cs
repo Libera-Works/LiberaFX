@@ -20,7 +20,8 @@ namespace LiberaFx.Unity
             var source = LiberaFxProjectShaders.Shipped();
             if (source == null || !source.HasKernel("Simulate")) throw new InvalidOperationException("The shared interpreter is missing.");
             var registerCount = BitConverter.ToUInt32(packet, 16);
-            var customStride = BitConverter.ToUInt32(packet, 52);
+            var customStride = BitConverter.ToUInt32(packet, 52) >> 16;
+            var layout = BitConverter.ToUInt32(packet, 52) & 0xffffu;
             var compute = LiberaComputeClone.Of(source);
             var words = new uint[packet.Length / 4];
             Buffer.BlockCopy(packet, 0, words, 0, packet.Length);
@@ -29,8 +30,8 @@ namespace LiberaFx.Unity
             try
             {
                 var count = particles.Length;
-                particleBuffer = LiberaGpuLayout.NewParticles(count);
-                particleBuffer.SetData(particles);
+                particleBuffer = LiberaGpuLayout.NewParticles(count, layout);
+                LiberaGpuLayout.Write(particleBuffer, particles, layout);
                 custom = new ComputeBuffer(Math.Max(1, (int)(count * customStride)), 4);
                 custom.SetData(new uint[custom.count]);
                 registers = new ComputeBuffer(Math.Max(1, (int)(count * Math.Max(1u, registerCount))), 4); // #225: register words
@@ -40,7 +41,7 @@ namespace LiberaFx.Unity
                 // Field rows, then the #128 Owner Discontinuity rows (none: zeros, identity Delta Matrix).
                 mappings = new ComputeBuffer(LiberaGpuParticleRuntime.FieldMappingRowCount, 16);
                 mappings.SetData(LiberaGpuParticleRuntime.NewFieldMappings());
-                events = LiberaGpuLayout.NewParticles(count * 2); // #175: room for packets that record Event Points
+                events = LiberaGpuLayout.NewParticles(count * 2, LiberaGpuLayout.FullLayout); // #175: room for packets that record Event Points
                 spawnState = new ComputeBuffer(16, 4); // #212: bound, never read (no event spawn)
                 spawnState.SetData(new uint[16]);
                 var kernel = compute.FindKernel("Simulate");
@@ -68,7 +69,7 @@ namespace LiberaFx.Unity
                 compute.SetVectorArray("_EmitterRows", new[] { new Vector4(1, 0, 0, 0), new Vector4(0, 1, 0, 0),
                     new Vector4(0, 0, 1, 0), new Vector4(0, 0, 0, 1) });
                 compute.Dispatch(kernel, (count + 63) / 64, 1, 1);
-                particleBuffer.GetData(particles);
+                LiberaGpuLayout.Read(particleBuffer, 0, particles, layout);
             }
             finally
             {

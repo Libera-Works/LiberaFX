@@ -68,7 +68,7 @@ bool FLiberaGpuParticleSortTest::RunTest(const FString& parameters)
         step.SortMethod = item.HasField(TEXT("method")) ? int32(item.GetNumberField(TEXT("method"))) : 0;
         // A fixture particle: Position, Age, Velocity, Lifetime, Color, Size, Rotation, one free; alive is a list of its own.
         auto particles = TArray<uint8>{};
-        particles.SetNumZeroed(capacity * liberafx::gpu::kLbGpuParticleStrideBytes);
+        particles.SetNumZeroed(capacity * liberafx::gpu::kLbGpuFullParticleBytes);
         for (auto slot = 0; slot < capacity; ++slot)
         {
             const auto number = [&](int32 lane) { return float(particleValues[slot * 16 + lane]); };
@@ -103,7 +103,7 @@ bool FLiberaGpuParticleSortTest::RunTest(const FString& parameters)
             FRHIGPUBufferReadback readback(TEXT("LiberaGpu.ParticleSortReadback"));
             FRDGBuilder graph(commandList);
             const auto particleBuffer = CreateStructuredBuffer(graph, TEXT("LiberaGpu.SortTestParticles"), liberafx::gpu::kLbGpuParticleRowBytes,
-                capacity * liberafx::gpu::kLbGpuParticleRows, particles.GetData(), particles.Num());
+                capacity * liberafx::gpu::kLbGpuFullParticleRows, particles.GetData(), particles.Num());
             const auto outputBuffer = CreateStructuredBuffer(graph, TEXT("LiberaGpu.SortTestOutputs"), 4, outputs.Num(),
                 outputs.GetData(), outputs.Num() * 4);
             auto sorted = false;

@@ -104,11 +104,12 @@ namespace LiberaFx.Unity
 
         // Builds the surface from the Render Graph outputs of this frame (particles: the live particle buffer,
         // outputs: the Render Graph rows) in Unity world space through effectToWorld.
-        internal unsafe void Build(ComputeBuffer particles, ComputeBuffer outputs, Matrix4x4 effectToWorld, int particleBase = 0)
+        internal unsafe void Build(ComputeBuffer particles, uint particleLayout, ComputeBuffer outputs, Matrix4x4 effectToWorld, int particleBase = 0)
         {
             if (disposed) throw new ObjectDisposedException(nameof(LiberaGpuMetaballSurface));
             ref var item = ref LiberaGpuWork.AddMetaballs(work, particles, outputs, triTable);
             item.count = (uint)capacity;
+            item.particleLayout = particleLayout;
             item.particleBase = (uint)particleBase; // #278: a pool slot's first particle
             item.outputStride = (uint)outputStride;
             item.position = (uint)slots[0];

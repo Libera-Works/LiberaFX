@@ -81,7 +81,7 @@ namespace LiberaFx.Unity
             if (stage == LiberaGpuTopologyStage.Step) // #277: what joins what; the frame decides the views and draws
             {
                 foreach (var topology in topologies)
-                    if (topology.Links == 0) topology.Build(state.particles, program.capacity, time, drawRows, null, effectToWorld, qualityTier, finish, stage,
+                    if (topology.Links == 0) topology.Build(state.particles, state.particleLayout, program.capacity, time, drawRows, null, effectToWorld, qualityTier, finish, stage,
                         customData: state.custom, customStride: program.customFloatStride);
                 return;
             }
@@ -120,7 +120,7 @@ namespace LiberaFx.Unity
                     if (topology.DrawSkipped) drawVisibility.MarkOff(key, "gpuRibbon", label);
                     else drawVisibility.Build(key, true, SkipUnseenDraws, "gpuRibbon", label);
                 }
-                topology.Build(state.particles, program.capacity, time, drawRows, ownView, effectToWorld, qualityTier, finish,
+                topology.Build(state.particles, state.particleLayout, program.capacity, time, drawRows, ownView, effectToWorld, qualityTier, finish,
                     stage, stage == LiberaGpuTopologyStage.Frame ? DrawParticles(state) : null, state.custom, program.customFloatStride);
                 MeasureStrips(topology, ownView); // #413
             }

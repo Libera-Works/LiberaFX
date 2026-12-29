@@ -24,7 +24,7 @@ namespace LiberaFx.Unity
         internal ComputeBuffer Records { get; private set; }
 
         internal static long Bytes(LiberaGpuPointSetPublishPayload publish) =>
-            (long)publish.slots * LiberaGpuLayout.ParticleStride + ((long)publish.regionWords + publish.scratchWords) * 4;
+            (long)publish.slots * LiberaGpuLayout.FullRows * LiberaGpuLayout.RowStride + ((long)publish.regionWords + publish.scratchWords) * 4;
 
         internal LiberaFluid3DSurfaceEvents(LiberaFluid3DEventsPayload payload)
         {
@@ -32,7 +32,7 @@ namespace LiberaFx.Unity
             LiberaGpuModules.Fluid3DSurfaceEvents.Load(); // here, not in the first step
             try
             {
-                Records = LiberaGpuLayout.NewParticles((int)payload.publish.slots);
+                Records = LiberaGpuLayout.NewParticles((int)payload.publish.slots, LiberaGpuLayout.FullLayout);
                 Records.SetData(new byte[Records.count * Records.stride]);
                 Publish = new LiberaGpuPointSetPublish(payload.publish);
             }

@@ -104,12 +104,12 @@ namespace LiberaFx.Unity
         internal int Deliveries { get; private set; }
 
         /// <summary>After the interpreter wrote this step's particles.</summary>
-        internal void Step(ComputeBuffer particles, int capacity)
+        internal void Step(ComputeBuffer particles, uint particleLayout, int capacity)
         {
             if (particles == null || capacity <= 0 || work == null) { ++step; return; }
             if (!Begin(out _)) return;
             LiberaGpuWork.Clear(); // an exception may have left some
-            LiberaGpuWork.AddReduce(work, particles, cells, capacity, Slots, cell);
+            LiberaGpuWork.AddReduce(work, particles, particleLayout, cells, capacity, Slots, cell);
             LiberaGpuWork.Run();
             Finish();
         }

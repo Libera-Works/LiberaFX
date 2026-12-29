@@ -239,6 +239,9 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     FString ProfileName;
     uint32 MaximumRegisters = 0;
     uint32 CustomFloatStride = 0;
+    // #225: which rows a particle of this program has (LbGpuLayout.generated.h). Every step of Flow has the same word.
+    uint32 ParticleLayout = liberafx::gpu::kLbGpuFullParticleLayout;
+    uint32 ParticleBytes() const { return liberafx::gpu::gpuParticleBytes(ParticleLayout); }
     // #278: the system keeps its particles in a pool slot (set when the effect loads; batching on and no fallback).
     bool bPooled = false;
     std::atomic<uint32> StepsRecorded{0}; // #296: simulation steps recorded (render thread); tests compare it with the steps given
@@ -334,7 +337,7 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     TRefCountPtr<IPooledRenderTarget> FluidFieldOutput;
     TRefCountPtr<IPooledRenderTarget> FluidColorOutput;
 #if WITH_DEV_AUTOMATION_TESTS
-    TArray<uint8> TestInitialParticles;
+    TArray<uint8> TestInitialParticles; // whole particles in the rows of ParticleLayout
 #endif
 
     // Column vectors, as every matrix here: the plane of the fluid (surface units; x, y along it, z its height) to the host.

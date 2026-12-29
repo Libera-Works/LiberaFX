@@ -11,7 +11,6 @@
 
 #include "Stats/Stats.h"
 #include "liberafx/engine/Host/LbStatistics.h"
-#include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
 
 #include <string>
 
@@ -87,8 +86,7 @@ void ULiberaSpawnableComponent::ReportStatistics(liberafx::SpawnableHost& host)
         RenderState->GetNativeRenderSubmissionStats(logical, primitives, opaque, cpuBatches, liveCpu, allocated, submitted);
         engine.instances = uint64(FMath::Max(liveCpu, 0));
         engine.renderBytes = submitted;
-        RenderState->GpuCapacity(engine.gpuCapacity);
-        engine.gpuBytes = engine.gpuCapacity * liberafx::gpu::kLbGpuParticleStrideBytes;
+        RenderState->GpuCapacity(engine.gpuCapacity, engine.gpuBytes);
         auto built = int64{}, skipped = int64{};
         auto skipping = 0;
         RenderState->GetDrawVisibility(built, skipped, skipping);

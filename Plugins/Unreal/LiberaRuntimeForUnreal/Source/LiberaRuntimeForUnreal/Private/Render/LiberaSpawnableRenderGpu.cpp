@@ -407,7 +407,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const liberafx::host::EffectPla
         // #140: each published Point Set's snapshot and its readback ring.
         for (const auto& publish : asset->GetPointSetPublishes())
             topologyBytes += (uint64(publish.RegionWords) * 4 + publish.ScratchWords) * 4;
-        const auto requiredBytes = uint64(asset->GetCapacity()) * (liberafx::gpu::kLbGpuParticleStrideBytes + registers * 4) + packetBytes + topologyBytes; // #225: register words
+        const auto requiredBytes = uint64(asset->GetCapacity()) * (liberafx::gpu::gpuParticleBytes(asset->GetParticleLayout()) + registers * 4) + packetBytes + topologyBytes; // #225: register words
         if (requiredBytes > ULiberaGpuEffectAsset::MaximumGpuBytes - definition.GpuBytes)
             return Fail(TEXT("GPU scope exceeds the 256 MiB budget."));
         definition.GpuBytes += requiredBytes;
@@ -460,7 +460,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const liberafx::host::EffectPla
             liberafx::gpu::fluid3DLightBytes(program.Settings);
         if (program.FieldSource.IsSource()) volumeBytes += (16 + uint64(program.FieldSource.Slots) * 20) * 4;
         for (const auto& events : program.SurfaceEvents) // #399: the records of the points and each set's snapshot
-            volumeBytes += uint64(events.Publish.Slots) * liberafx::gpu::kLbGpuParticleStrideBytes +
+            volumeBytes += uint64(events.Publish.Slots) * liberafx::gpu::kLbGpuFullParticleBytes +
                 (uint64(events.Publish.RegionWords) + events.Publish.ScratchWords) * 4;
         if (volumeBytes > ULiberaGpuEffectAsset::MaximumGpuBytes - definition.GpuBytes)
             return Fail(TEXT("GPU Fluid 3D scope exceeds the 256 MiB buffer budget."));

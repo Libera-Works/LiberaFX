@@ -62,7 +62,7 @@ struct GpuConstraintResources {
 // A step. spawnTotal: the absolute count after
 // the step's spawnCount spawns.
 struct GpuConstraintStep {
-    std::uint32_t capacity = 0, customStride = 0, spawnTotal = 0, spawnCount = 0;
+    std::uint32_t capacity = 0, particleLayout = 0, customStride = 0, spawnTotal = 0, spawnCount = 0;
     float deltaTime = 0;
 };
 

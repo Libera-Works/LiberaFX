@@ -10,7 +10,7 @@ auto createSurfaceEvents(RenderingDevice& device, const liberafx::gpu::Fluid3DSe
 {
     out.clear();
     if (configs.empty()) return true;
-    const auto bytes = liberafx::gpu::fluid3DEventPoints(settings) * liberafx::gpu::kLbGpuParticleStrideBytes;
+    const auto bytes = liberafx::gpu::fluid3DEventPoints(settings) * liberafx::gpu::kLbGpuFullParticleBytes;
     auto zero = PackedByteArray{};
     if (zero.resize(bytes) != OK)
     {

@@ -85,11 +85,16 @@ void FLiberaSpawnableRenderState::GetDrawVisibility(int64& built, int64& skipped
 
 uint64 FLiberaSpawnableRenderState::GpuEventSpawnDrops() const { return Impl->EventSpawnDrops->load(); }
 
-void FLiberaSpawnableRenderState::GpuCapacity(uint64& capacity) const
+void FLiberaSpawnableRenderState::GpuCapacity(uint64& capacity, uint64& bytes) const
 {
     for (const auto& instance : Impl->Instances)
         for (const auto& gpu : instance->Gpu)
-            if (gpu) capacity += uint64(FMath::Max(gpu->GetParticleCapacity(), 0));
+            if (gpu)
+            {
+                const auto slots = uint64(FMath::Max(gpu->GetParticleCapacity(), 0));
+                capacity += slots;
+                bytes += slots * gpu->GetParticleBytes();
+            }
 }
 
 void FLiberaSpawnableRenderState::FImpl::FillVisibility(const FInstance& instance, const FGuid& renderer, uint32 kind,

@@ -4,14 +4,15 @@ layout(local_size_x = 64) in;
 )LGPK"
 #include "LgpkLayout.generated.glsl.inc"
 R"LGPK(
-layout(set = 0, binding = 0, std430) readonly buffer ParticleBuffer { LiberaParticle particles[]; };
+layout(set = 0, binding = 0, std430) readonly buffer ParticleBuffer { uvec4 particles[]; }; // rows of 16 bytes
 layout(set = 0, binding = 1, rgba32f) uniform writeonly image2D particleOutput;
 layout(set = 0, binding = 2, std430) readonly buffer CustomBuffer { uint customValues[]; };
 // Render Graph output rows (renderer bindings v5), copied into render_state for the billboard.
 layout(set = 0, binding = 5, std430) readonly buffer RenderOutputBuffer { float renderOutputs[]; };
 layout(set = 0, binding = 6, rgba32f) uniform writeonly image2D renderOutput;
 layout(push_constant, std430) uniform PublishParameters { uint count; uint customStride; uint columns; uint stride;
-    uint renderStride; uint renderTexels; uint particleBase; uint pad1; } publish;
+    uint renderStride; uint renderTexels; uint particleBase; uint particleLayout; } publish;
+LiberaParticle loadParticle(uint index) { LiberaParticle_LOAD(particles, index, publish.particleLayout); }
 // A particle's random value: LiberaParticleRandom of Core/Shared/Shaders/GpuShared/Random.lsl (#213).
 uint publishHash(uint x) {
     x ^= x >> 16u; x *= 0x7feb352du; x ^= x >> 15u; x *= 0x846ca68bu;
@@ -34,7 +35,7 @@ void main() {
         }
         imageStore(renderOutput, renderBase + ivec2(int(texel), 0), value);
     }
-    LiberaParticle p = particles[publish.particleBase + index];
+    LiberaParticle p = loadParticle(publish.particleBase + index);
     imageStore(particleOutput, base, vec4(LiberaParticleGetPosition(p), LiberaParticleGetAge(p)));
     imageStore(particleOutput, base + ivec2(1,0), vec4(LiberaParticleGetVelocity(p), LiberaParticleGetLifetime(p)));
     imageStore(particleOutput, base + ivec2(2,0), LiberaParticleGetColor(p));

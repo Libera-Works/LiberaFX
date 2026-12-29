@@ -43,6 +43,7 @@ struct Pass {
         settings.collideRadius = c.collideRadius;
         settings.collideFriction = c.collideFriction;
         step.capacity = from.capacity;
+        step.particleLayout = from.particleLayout;
         step.customStride = from.customStride;
         step.spawnTotal = from.spawnTotal;
         step.spawnCount = from.spawnCount;

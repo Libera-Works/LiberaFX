@@ -182,7 +182,7 @@ namespace LiberaFx.Unity
                 item.sprays = sprays;
                 for (var index = 0; index < surfaceEvents.Length; ++index) sprays[index] = surfaceEvents[index].Give();
                 if (steps || state.sprayed != 0)
-                    foreach (var events in surfaceEvents) events.Publish.AddParticles(events.Records);
+                    foreach (var events in surfaceEvents) events.Publish.AddParticles(events.Records, LiberaGpuLayout.FullLayout);
                 // Once per frame while a Field collects the tags: the coarse grids, and dense cells into the table (W6-3).
                 if (steps && FluidField != null && FluidField.ForCpu())
                 {

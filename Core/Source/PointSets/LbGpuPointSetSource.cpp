@@ -40,9 +40,8 @@ void writePoint(std::uint32_t* region, std::uint32_t capacity, std::uint32_t ind
             region[kLbRegionHeaderWords + kLbColumnStart[column] * capacity + index * widths[column] + lane] = bits(sources[column][lane]);
 }
 
-auto liveParticle(const Particle& p) noexcept -> bool {
-    return p.seedAlive[1] != 0 && finite(p.positionAge, 3) && finite(p.velocityLifetime, 3) && finite(p.color, 4) &&
-        finite(p.sizeRotation, 2);
+auto liveParticle(const gpu::LbGpuParticleValues& p) noexcept -> bool {
+    return p.alive && finite(p.position, 3) && finite(p.velocity, 3) && finite(p.color, 4) && finite(p.size, 2);
 }
 
 // The topology's kept points: what was built, inside its buffers and the region.
@@ -124,34 +123,34 @@ auto topologyLines(const LiberaRibbonPoint* points, std::uint32_t pointCount, co
     return Result::Ok;
 }
 
-void publishParticles(const Particle* particles, std::uint32_t slots, std::uint32_t points, std::vector<std::uint32_t>& region,
-    std::uint32_t events) {
+void publishParticles(const void* particles, std::uint32_t slots, std::uint32_t points, std::vector<std::uint32_t>& region,
+    std::uint32_t events, std::uint32_t layout) {
     const auto kinds = eventKinds(events);
     const auto links = kinds == kLbEventLinks, values = !links && publishColumns(events) != 0;
     region.assign(regionWords(points, 0, publishColumns(events)), 0u);
     // Count, Scan and Write of the shader: chunks of kLbChunk slots, each written from its running offset.
     auto written = std::uint32_t{};
     for (auto slot = 0u; slot < slots; ++slot) {
-        const auto& p = particles[slot];
+        const auto p = gpu::readGpuParticle(particles, slot, layout);
         if (!liveParticle(p)) continue;
         if (links ? slot < slots / kLbLinkEventCopies * kLbEventCopies : kinds != 0 && (kinds & (slot < slots / 2 ? 2u : 1u)) == 0) continue;
         const auto names = events >> kLbPublishNames & 0xffu;
         if (names != 0 && !links && slot < slots / 2 && (gpu::gpuEventNames(particles, slot) & names) == 0) continue;
         if (written < points) {
-            const float velocity[3] = {p.velocityLifetime[0], p.velocityLifetime[1], p.velocityLifetime[2]};
+            const auto* velocity = p.velocity;
             const auto speed = std::sqrt(velocity[0] * velocity[0] + velocity[1] * velocity[1] + velocity[2] * velocity[2]);
             float normal[3] = {0, 1, 0};
             if (speed > 0)
                 for (auto lane = 0; lane < 3; ++lane) normal[lane] = velocity[lane] / speed;
             const float tangent[4] = {1, 0, 0, 1};
-            const auto life = p.velocityLifetime[3];
-            const float along = life > 0 ? std::clamp(p.positionAge[3] / life, 0.0f, 1.0f) : 0.0f;
-            const float uv0[2] = {links ? p.positionAge[3] : along, particleRandom(p.seedAlive[0])};
-            writePoint(region.data(), points, written, p.positionAge, normal, tangent, uv0, p.sizeRotation, p.color);
+            // An event copy has the part of its life in its Age already (LiberaEventCopy), a broken link its stretch.
+            const float along = kinds != 0 ? p.age : p.lifetime > 0 ? std::clamp(p.age / p.lifetime, 0.0f, 1.0f) : 0.0f;
+            const float uv0[2] = {along, particleRandom(p.seed)};
+            writePoint(region.data(), points, written, p.position, normal, tangent, uv0, p.size, p.color);
             if (links) {
                 const auto ends = kLbRegionHeaderWords + kLbPointWords * points + 4 * written;
-                region[ends] = bits(life);
-                region[ends + 4 * points] = bits(p.sizeRotation[2]);
+                region[ends] = bits(p.lifetime);
+                region[ends + 4 * points] = bits(p.rotation);
             }
             if (values)
                 for (auto lane = 0u; lane < 3; ++lane) region[kLbRegionHeaderWords + kLbPointWords * points + kLbUserColumnWords * written + lane] = bits(velocity[lane]);

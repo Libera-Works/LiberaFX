@@ -1003,6 +1003,11 @@
           "slot": -1
         },
         {
+          "name": "ParticleLayout",
+          "engineName": "_ParticleLayout",
+          "slot": -1
+        },
+        {
           "name": "Reserved1",
           "engineName": "_Reserved1",
           "slot": -1
@@ -1010,11 +1015,6 @@
         {
           "name": "Reserved2",
           "engineName": "_Reserved2",
-          "slot": -1
-        },
-        {
-          "name": "Reserved3",
-          "engineName": "_Reserved3",
           "slot": -1
         }
       ]
@@ -1153,6 +1153,11 @@
         {
           "name": "Cell",
           "engineName": "_Cell",
+          "slot": -1
+        },
+        {
+          "name": "ParticleLayout",
+          "engineName": "_ParticleLayout",
           "slot": -1
         }
       ]
@@ -1344,6 +1349,11 @@
           "slot": -1
         },
         {
+          "name": "ParticleLayout",
+          "engineName": "_ParticleLayout",
+          "slot": -1
+        },
+        {
           "name": "Slots",
           "engineName": "_Slots",
           "slot": -1
@@ -1479,6 +1489,11 @@
           "name": "ParticleBase",
           "engineName": "_ParticleBase",
           "slot": -1
+        },
+        {
+          "name": "ParticleLayout",
+          "engineName": "_ParticleLayout",
+          "slot": -1
         }
       ]
     },
@@ -1558,7 +1573,7 @@
       "moduleVersion": 10,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuParticle.compute",
-      "textHash": "6467559633bf85c2700770c1ddf7144b71363faa332bb28528a155106e48359c",
+      "textHash": "7071ec2ceb647ced43429491171192b78c06761e4aa1d9a0a23ecc60b4bcf39d",
       "sources": [
         "Runtime/Resources/LiberaGpuParticleD3D12.compute",
         "Runtime/Gpu/Modules/LiberaGpuParticleModule.generated.cs"
@@ -1759,6 +1774,11 @@
         {
           "name": "Source",
           "engineName": "_Source",
+          "slot": -1
+        },
+        {
+          "name": "ParticleLayout",
+          "engineName": "_ParticleLayout",
           "slot": -1
         }
       ]
@@ -2236,6 +2256,11 @@
           "name": "PointRows",
           "engineName": "_PointRows",
           "slot": -1
+        },
+        {
+          "name": "ParticleLayout",
+          "engineName": "_ParticleLayout",
+          "slot": -1
         }
       ]
     },
@@ -2707,6 +2732,11 @@
         {
           "name": "WidthScale",
           "engineName": "_WidthScale",
+          "slot": -1
+        },
+        {
+          "name": "ParticleLayout",
+          "engineName": "_ParticleLayout",
           "slot": -1
         },
         {

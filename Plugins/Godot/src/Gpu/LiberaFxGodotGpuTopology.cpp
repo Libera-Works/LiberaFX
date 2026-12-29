@@ -155,6 +155,7 @@ auto topologyInput(const GpuTopologyDraw& draw, const GpuTopologyResources& topo
     input.valueRows = draw.valueRows;
     input.pointValues = draw.pointValues.data();
     input.pointValueCount = static_cast<std::uint32_t>(draw.pointValues.size());
+    input.particleLayout = topology.particleLayout;
     input.customStride = topology.customStride;
     input.uvMode = draw.uvMode;
     input.maxAge = draw.maxAge;
@@ -189,7 +190,7 @@ auto topologyInput(const GpuTopologyDraw& draw, const GpuTopologyResources& topo
 } // namespace
 
 auto setupTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipelines, const RID& particles,
-    const RID& drawn, const RID& customData, std::uint32_t customStride, std::uint32_t capacity, const std::vector<GpuTopologyDraw>& draws, std::vector<GpuTopologyResources>& out,
+    const RID& drawn, std::uint32_t particleLayout, const RID& customData, std::uint32_t customStride, std::uint32_t capacity, const std::vector<GpuTopologyDraw>& draws, std::vector<GpuTopologyResources>& out,
     String& error) -> Result
 {
     if (draws.empty()) return Result::Ok;
@@ -205,6 +206,7 @@ auto setupTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipeli
     {
         const auto& draw = draws[index];
         auto& topology = out[index];
+        topology.particleLayout = particleLayout;
         const auto& shown = draw.publishOnly ? particles : drawn; // #277: published points are the last step's
         const auto interpolate = draw.subdivisions > 1u; // #409
         if (draw.custom() && (draw.customRegisters == 0 || std::uint64_t{capacity} * draw.customRegisters * 4u > kLbMostRegisterBytes)) // #225: register words

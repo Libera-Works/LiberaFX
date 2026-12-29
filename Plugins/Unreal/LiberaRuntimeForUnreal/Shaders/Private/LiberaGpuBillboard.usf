@@ -6,6 +6,7 @@
 #include "/LiberaGpu/Private/LiberaGpuLayout.generated.ush"
 
 StructuredBuffer<uint4> ParticleData;
+uint ParticleLayout; // which rows a particle has (LiberaGpuLayout.generated.ush)
 StructuredBuffer<float4> SpriteData;
 uint SpriteEnabled;
 float4 LiberaSpriteRead(uint index) { return SpriteData[index]; }
@@ -41,13 +42,15 @@ struct VertexOutput
     nointerpolation uint particleIndex : TEXCOORD4;
 };
 
+LiberaParticle LoadParticle(uint index) { LiberaParticle_LOAD(ParticleData, index, ParticleLayout); }
+
 VertexOutput MainVS(uint vertexId : SV_VertexID, uint instanceId : SV_InstanceID)
 {
     static const float2 corners[6] = {
         float2(-1, -1), float2(1, -1), float2(-1, 1),
         float2(-1, 1), float2(1, -1), float2(1, 1)
     };
-    LiberaParticle particle = LiberaParticle_LOAD(ParticleData, instanceId);
+    LiberaParticle particle = LoadParticle(instanceId);
     float2 corner = corners[vertexId%6];
     float4 spriteUv=float4(0,0,1,1);float2 spriteOffset=0,spriteScale=1;float spriteAngle=0;
     if (SpriteEnabled!=0) LiberaSpriteSample(vertexId/6,LiberaParticleGetAge(particle),spriteUv,spriteOffset,spriteScale,spriteAngle);

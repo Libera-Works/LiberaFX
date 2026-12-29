@@ -2,13 +2,13 @@
 #pragma kernel CopyParticles
 #pragma kernel CopyWords
 
-#include "LiberaGpuLayout.generated.hlsl"
 StructuredBuffer<uint4> SourceParticles; // rows of 16 bytes
 RWStructuredBuffer<uint4> TargetParticles;
 StructuredBuffer<uint> SourceWords;
 RWStructuredBuffer<uint> TargetWords;
 uint Elements;
 uint FirstElement;
+uint ParticleRows; // of a particle
 uint SourceFirst; // #278: the source's first element (a pool slot), 0 for a buffer of its own
 
 [numthreads(64, 1, 1)]
@@ -17,8 +17,8 @@ void CopyParticles(uint3 id : SV_DispatchThreadID)
     uint index = FirstElement + id.x;
     if (index < Elements)
     {
-        [unroll] for (uint row = 0; row < LiberaParticle_ROWS; ++row)
-            TargetParticles[index * LiberaParticle_ROWS + row] = SourceParticles[(SourceFirst + index) * LiberaParticle_ROWS + row];
+        for (uint row = 0; row < ParticleRows; ++row)
+            TargetParticles[index * ParticleRows + row] = SourceParticles[(SourceFirst + index) * ParticleRows + row];
     }
 }
 [numthreads(64, 1, 1)]

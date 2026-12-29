@@ -93,7 +93,7 @@ namespace LiberaFx.Unity
         public int Capacity => program == null ? 0 : program.capacity;
         public static int PendingRetirements => LiberaGpuRetirement.PendingCount;
         static readonly int FinishTimeId = Shader.PropertyToID("_FinishTime"), FinishProgressId = Shader.PropertyToID("_FinishProgress"),
-            DrawParticlesId = Shader.PropertyToID("_LiberaParticles"), TextureId = Shader.PropertyToID("_MainTex"),
+            TextureId = Shader.PropertyToID("_MainTex"),
             EffectToWorldId = Shader.PropertyToID("_LiberaEffectToWorld");
 
         static void ValidateMaterial(Material material, LiberaGpuProgram next)
@@ -104,7 +104,6 @@ namespace LiberaFx.Unity
             if (material != null && (material.shader == null || !material.shader.isSupported))
                 throw new ArgumentException("The sprite material shader is unsupported.");
             if (!SystemInfo.supportsComputeShaders || !SystemInfo.supportsInstancing) throw new NotSupportedException("GPU compute and instancing are required.");
-            if (Marshal.SizeOf(typeof(LiberaGpuParticle)) != LiberaGpuLayout.ParticleStride) throw new InvalidOperationException("Managed particle ABI is not the GPU particle record.");
         }
 
         // Every declared simulation resource is bound: each texture and Scene Depth slot.
@@ -171,8 +170,8 @@ namespace LiberaFx.Unity
                 }
                 else
                 {
-                    particles = Buffer(checked(capacity * LiberaGpuLayout.ParticleRows), LiberaGpuLayout.RowStride);
-                    particles.SetData(new LiberaGpuParticle[capacity]);
+                    particles = Buffer(checked(capacity * LiberaGpuLayout.Rows(metadata.particleLayout)), LiberaGpuLayout.RowStride);
+                    particles.SetData(new Vector4[particles.count]);
                     custom = Buffer(checked(capacity * metadata.customFloatStride), sizeof(uint));
                     custom.SetData(new uint[custom.count]);
                 }
@@ -201,7 +200,7 @@ namespace LiberaFx.Unity
                 nextRows.SetData(new uint[4]);
                 nextConstraints = CreateConstraintPasses(metadata);
                 created.Remove(particles); created.Remove(custom); created.Remove(args);
-                nextResources = new LiberaGpuParticleResources(particles, custom, null, args, nextQuad, poolSlot: poolSlot);
+                nextResources = new LiberaGpuParticleResources(particles, metadata.particleLayout, custom, null, args, nextQuad, poolSlot: poolSlot);
                 nextQuad = null;
                 if (poolSlot == null) { created.Add(particles); created.Add(custom); }
                 created.Add(args);
@@ -244,9 +243,8 @@ namespace LiberaFx.Unity
         MaterialPropertyBlock CreateProperties(LiberaGpuParticleResources state)
         {
             var block = new MaterialPropertyBlock();
-            block.SetBuffer(DrawParticlesId, DrawParticles(state)); // #250
             block.SetInt(DrawParticleBaseId, DrawBase(state)); // #278
-            block.SetBuffer("LiberaGpuCustomBuffer", DrawCustom(state));
+            block.SetBuffer("LiberaGpuCustomBuffer", DrawCustom(state)); // #250
             block.SetInt("LiberaGpuCustomStride", program.customFloatStride);
             return block;
         }
@@ -612,6 +610,7 @@ namespace LiberaFx.Unity
             ref var graph = ref LiberaGpuWork.AddGraph(work, DrawParticles(state), renderInstructions, DrawCustom(state)); // #250: the particles drawn
             graph.count = (uint)program.capacity;
             graph.particleBase = (uint)DrawBase(state); // #278
+            graph.particleLayout = program.particleLayout;
             graph.outputStride = (uint)gpuProgram.renderStride;
             graph.registers = (uint)gpuProgram.renderRegisters;
             graph.qualityTier = (uint)qualityTier; // #109: the same tier + 1 as the simulation
@@ -739,7 +738,9 @@ namespace LiberaFx.Unity
             var state = consumer.Owner;
             state.MarkSubmitted();
             FlushPooledStep(state);
-            state.particles.GetData(destination, 0, state.ParticleBase, program.capacity);
+            var read = destination.Length == program.capacity ? destination : new LiberaGpuParticle[program.capacity];
+            LiberaGpuLayout.Read(state.particles, state.ParticleBase, read, program.particleLayout);
+            if (!ReferenceEquals(read, destination)) Array.Copy(read, destination, read.Length);
         }
         // Explicit diagnostics only: the Render Graph output rows for camera (capacity * stride floats).
         public float[] ReadRenderOutputsForDiagnostics(Camera camera)

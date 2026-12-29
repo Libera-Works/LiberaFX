@@ -15,7 +15,7 @@ namespace LiberaFx.Unity
         internal uint positionSource, sizeSource;
         // #394: which rows an uploaded particle has (the shaders' _ParticleLayout), and their words.
         internal uint particleLayout;
-        internal int ParticleWords => LiberaGpuLayout.UploadRows(particleLayout) * 4;
+        internal int ParticleWords => LiberaGpuLayout.Rows(particleLayout) * 4;
         internal readonly double[] sizeConstant = new double[2];
         internal string boundsFallback;
 
@@ -212,7 +212,7 @@ namespace LiberaFx.Unity
             ReleaseFrameBuffers();
             ++generation;
             capacity = next;
-            particles = new ComputeBuffer(checked(capacity * LiberaGpuLayout.UploadRows(program.particleLayout)), LiberaGpuLayout.RowStride);
+            particles = new ComputeBuffer(checked(capacity * LiberaGpuLayout.Rows(program.particleLayout)), LiberaGpuLayout.RowStride);
             custom = new ComputeBuffer(Math.Max(1, capacity * program.customStride), 4);
             Instances = new ComputeBuffer(capacity * parts * LiberaGpuLayout.InstanceRows, LiberaGpuLayout.RowStride);
             particleWords = new uint[capacity * program.ParticleWords];

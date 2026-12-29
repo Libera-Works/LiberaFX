@@ -171,6 +171,7 @@ auto setupPointSetPublishes(RenderingDevice& device, const GpuPointSetPipelines&
             releasePointSetPublishes(device, out);
             return fail(error, "Could not allocate a GPU Point Set snapshot", Result::InsufficientWork);
         }
+        if (config.particles() && gpu_point_set::eventKinds(config.events) == 0) snapshot->particleLayout = emitter.particleLayout;
         out.push_back(std::move(snapshot));
     }
     return Result::Ok;
@@ -188,6 +189,7 @@ auto recordPointSetSnapshot(RenderingDevice& device, const GpuPointSetPipelines&
         input.slots = config.slots;
         input.points = config.points;
         input.events = config.events;
+        input.particleLayout = snapshot.particleLayout;
         gpu_work::addPointSetParticles(builder, input, {0, 1, 2});
         const RID given[]{snapshot.sources[0], snapshot.region, snapshot.scratch};
         return recordGpuWork(device, pipelines.particles, builder.view(), given, 3, snapshot.kept, gpu_work::kLbUnbound, unused);

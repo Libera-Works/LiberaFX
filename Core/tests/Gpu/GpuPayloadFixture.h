@@ -3,6 +3,7 @@
 // A scope of GPU work that is as small as one can be and still has a program, a renderer, a trail and a fluid: the JSON that the compiler
 // makes, for the tests of the reader (GpuPayloadTests.cpp) and of the block it is read from (../Package/PackageBlockTests.cpp).
 #include "liberafx/engine/Gpu/LbGpuInstructions.generated.h"
+#include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 #include "liberafx/engine/Gpu/LbGpuPayload.h"
 
 #include <cstdint>
@@ -58,6 +59,7 @@ inline auto kernel(const std::string& id, std::uint32_t stage) -> std::vector<st
     const auto key = kernelKey(id);
     std::memcpy(bytes.data() + 32, key.data(), key.size());
     put(bytes, 48, stage == 1 ? 1u : 0u);
+    put(bytes, 52, gpu::gpuParticleLayout(0));
     return bytes;
 }
 
@@ -122,7 +124,7 @@ inline auto delivery() -> std::string
         R"({"id":")" + updateKernel + R"(","stage":"Update","threadsX":64,"dispatchGroupsX":2}])";
     auto flow = R"([{"id":"spawn","kind":"Spawn","kernelId":")" + spawnKernel + R"("},{"id":"update","kind":"Update","kernelId":")" +
         updateKernel + R"("},{"id":"render","kind":"RenderSprite","kernelId":null,"resourceId":null}])";
-    auto metadata = R"({"version":1,"purpose":"SourceExport","runtimeExecuted":false,"particleStride":80,"programId":"p",)"
+    auto metadata = R"({"version":1,"purpose":"SourceExport","runtimeExecuted":false,"particleStride":32,"programId":"p",)"
         R"("contentHash":")" + hash + R"(","capacity":100,"customFloatStride":0,"hasSpawnRate":true,"spawnRate":10,)"
         R"("dynamicSpawnRate":false,"unknownKey":[1,2],"kernels":)" + kernels + R"(,"flow":)" + flow + R"(,"resources":[]})";
     auto renderer = R"({"flowId":"render","renderer":"builtin:sprite","material":"builtin:default-sprite-alpha","sizeScale":2,)"

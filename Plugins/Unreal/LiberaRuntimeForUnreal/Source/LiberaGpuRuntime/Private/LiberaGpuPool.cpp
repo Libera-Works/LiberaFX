@@ -10,7 +10,6 @@
 #include <atomic>
 
 namespace gpu_pool = liberafx::gpu_pool;
-using liberafx::gpu::kLbGpuParticleStrideBytes;
 
 namespace
 {
@@ -49,7 +48,7 @@ void Changed()
 // Zero words are dead particles and zero custom data.
 void ClearSlot(FRDGBuilder& graph, const FLiberaGpuPoolChunk& chunk, uint32 slot)
 {
-    const auto particleBytes = uint64(chunk.Capacity) * kLbGpuParticleStrideBytes, customBytes = uint64(chunk.CustomWords) * 4;
+    const auto particleBytes = uint64(chunk.Capacity) * liberafx::gpu::gpuParticleBytes(chunk.ParticleLayout), customBytes = uint64(chunk.CustomWords) * 4;
     auto zeros = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, uint32(FMath::Max(particleBytes, customBytes) / 4)), TEXT("LiberaGpu.PoolZeros"));
     AddClearUAVPass(graph, graph.CreateUAV(zeros), 0u);
     AddCopyBufferPass(graph, graph.RegisterExternalBuffer(chunk.Particles), slot * particleBytes, zeros, 0, particleBytes);
@@ -75,13 +74,13 @@ FLiberaGpuPoolSlot::~FLiberaGpuPoolSlot()
     ENQUEUE_RENDER_COMMAND(LiberaGpuFreePoolSlot)([place = Place](FRHICommandListImmediate&) { Free(place); });
 }
 
-auto LiberaGpuAllocatePoolSlot(FRDGBuilder& graph, uint32 capacity, uint32 customStride, uint32 registerWords,
+auto LiberaGpuAllocatePoolSlot(FRDGBuilder& graph, uint32 capacity, uint32 particleLayout, uint32 customStride, uint32 registerWords,
     const TArray<FLiberaGpuKernelPacket>& kernels) -> TSharedPtr<FLiberaGpuPoolSlot, ESPMode::ThreadSafe>
 {
     check(IsInRenderingThread());
     auto packets = TArray<gpu_pool::Packet, TInlineAllocator<2>>{};
     for (const auto& kernel : kernels) packets.Add({kernel.Bytes.GetData(), size_t(kernel.Bytes.Num())});
-    const auto taken = GLiberaGpuPools.take({capacity, capacity * customStride, registerWords, packets.GetData(), uint32(packets.Num())});
+    const auto taken = GLiberaGpuPools.take({capacity, particleLayout, capacity * customStride, registerWords, packets.GetData(), uint32(packets.Num())});
     if (taken.place.chunk == gpu_pool::kLbNone) return nullptr;
     if (int32(taken.place.chunk) >= GLiberaGpuPoolChunks.Num()) GLiberaGpuPoolChunks.SetNum(int32(taken.place.chunk) + 1);
     auto& chunk = GLiberaGpuPoolChunks[int32(taken.place.chunk)];
@@ -89,6 +88,7 @@ auto LiberaGpuAllocatePoolSlot(FRDGBuilder& graph, uint32 capacity, uint32 custo
     {
         chunk = MakeShared<FLiberaGpuPoolChunk, ESPMode::ThreadSafe>();
         chunk->Capacity = capacity;
+        chunk->ParticleLayout = particleLayout;
         chunk->CustomWords = capacity * customStride;
         const auto make = [&graph](const FRDGBufferDesc& desc, const TCHAR* name)
         {
@@ -96,7 +96,7 @@ auto LiberaGpuAllocatePoolSlot(FRDGBuilder& graph, uint32 capacity, uint32 custo
             AddClearUAVPass(graph, graph.CreateUAV(buffer), 0u);
             return graph.ConvertToExternalBuffer(buffer);
         };
-        chunk->Particles = make(LiberaGpuParticlesDesc(taken.slots * capacity), TEXT("LiberaGpu.PoolParticles"));
+        chunk->Particles = make(LiberaGpuParticlesDesc(taken.slots * capacity, particleLayout), TEXT("LiberaGpu.PoolParticles"));
         chunk->CustomData = make(FRDGBufferDesc::CreateStructuredDesc(4, FMath::Max(1u, taken.slots * chunk->CustomWords)), TEXT("LiberaGpu.PoolCustom"));
     }
     else ClearSlot(graph, *chunk, taken.place.slot);
@@ -116,13 +116,14 @@ void LiberaGpuTrimPools()
     Changed();
 }
 
-auto LiberaGpuOwnParticles(FRDGBuilder& graph, const TRefCountPtr<FRDGPooledBuffer>& buffer, uint32 base, uint32 capacity)
+auto LiberaGpuOwnParticles(FRDGBuilder& graph, const TRefCountPtr<FRDGPooledBuffer>& buffer, uint32 base, uint32 capacity, uint32 layout)
     -> FRDGBufferRef
 {
     auto source = graph.RegisterExternalBuffer(buffer);
     if (base == 0) return source;
-    auto own = graph.CreateBuffer(LiberaGpuParticlesDesc(capacity), TEXT("LiberaGpu.SlotParticles"));
-    AddCopyBufferPass(graph, own, 0, source, uint64(base) * kLbGpuParticleStrideBytes, uint64(capacity) * kLbGpuParticleStrideBytes);
+    auto own = graph.CreateBuffer(LiberaGpuParticlesDesc(capacity, layout), TEXT("LiberaGpu.SlotParticles"));
+    const auto bytes = uint64(liberafx::gpu::gpuParticleBytes(layout));
+    AddCopyBufferPass(graph, own, 0, source, base * bytes, capacity * bytes);
     return own;
 }
 

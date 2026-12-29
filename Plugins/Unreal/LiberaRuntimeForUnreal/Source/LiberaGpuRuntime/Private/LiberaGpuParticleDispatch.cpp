@@ -29,8 +29,6 @@ void FLiberaGpuParticleResources::ReadEventSpawnDrops(FRDGBuilder& graph, FRDGBu
     EventSpawnReadback.Enqueue(graph, spawnState, kLbBytes, TEXT("LiberaGpu.EventSpawnReadback"));
 }
 
-using liberafx::gpu::kLbGpuParticleStrideBytes;
-
 // #128: engine-wide GPU time for "stat gpu" (per effect GPU time is not measured: limit gpu-time-per-effect).
 DECLARE_GPU_STAT_NAMED(LiberaFxGpuSimulate, TEXT("LiberaFX GPU Simulate"));
 
@@ -167,7 +165,7 @@ auto FLiberaGpuState::NeedsPoolSlot() const -> bool
 void FLiberaGpuState::TakePoolSlot(FRDGBuilder& graph)
 {
     if (!NeedsPoolSlot()) return;
-    ParticleResources->PoolSlot = LiberaGpuAllocatePoolSlot(graph, uint32(Capacity), CustomFloatStride, MaximumRegisters, Kernels);
+    ParticleResources->PoolSlot = LiberaGpuAllocatePoolSlot(graph, uint32(Capacity), ParticleLayout, CustomFloatStride, MaximumRegisters, Kernels);
     ParticleResources->PreviousParticles = nullptr; // #250: new particles have no previous step
     ParticleResources->bBlended = false;
 }
@@ -222,15 +220,15 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
         if (!resourceOwner->Particles)
         {
 #if WITH_DEV_AUTOMATION_TESTS
-            if (TestInitialParticles.Num() == int32(Capacity * kLbGpuParticleStrideBytes))
+            if (TestInitialParticles.Num() == int32(Capacity * ParticleBytes()))
             {
                 particles = CreateStructuredBuffer(graph, TEXT("LiberaGpu.TestParticles"), liberafx::gpu::kLbGpuParticleRowBytes,
-                        Capacity * liberafx::gpu::kLbGpuParticleRows, TestInitialParticles.GetData(), TestInitialParticles.Num());
+                        Capacity * liberafx::gpu::gpuParticleRows(ParticleLayout), TestInitialParticles.GetData(), TestInitialParticles.Num());
             }
             else
 #endif
             {
-                particles = graph.CreateBuffer(LiberaGpuParticlesDesc(Capacity), TEXT("LiberaGpu.Particles"));
+                particles = graph.CreateBuffer(LiberaGpuParticlesDesc(Capacity, ParticleLayout), TEXT("LiberaGpu.Particles"));
                 AddClearUAVPass(graph, graph.CreateUAV(particles), 0);
             }
             // #225: register words (MaximumRegisters is the largest kernel's word count), word-major.
@@ -261,7 +259,7 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
     {
         if (!resourceOwner->Events)
         {
-            events = graph.CreateBuffer(LiberaGpuParticlesDesc(uint32(Capacity) * eventCopies), TEXT("LiberaGpu.Events"));
+            events = graph.CreateBuffer(LiberaGpuParticlesDesc(uint32(Capacity) * eventCopies, liberafx::gpu::kLbGpuFullParticleLayout), TEXT("LiberaGpu.Events"));
             resourceOwner->Events = graph.ConvertToExternalBuffer(events);
         }
         else
@@ -301,7 +299,7 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
     constraintBuffers.BreakEvents = eventCopies == liberafx::gpu_point_set::kLbLinkEventCopies
         ? uint32(Capacity) * liberafx::gpu_point_set::kLbEventCopies : 0u;
     for (auto& topology : Topologies) topology.Born = frame.ConstraintSpawnTotal; // #479
-    const auto constraintStep = FLiberaGpuConstraintStep{particles, customData, uint32(Capacity), CustomFloatStride, frame.ConstraintSpawnTotal,
+    const auto constraintStep = FLiberaGpuConstraintStep{particles, customData, uint32(Capacity), ParticleLayout, CustomFloatStride, frame.ConstraintSpawnTotal,
         frame.SpawnCount, frame.Delta, *ProfileName};
     // The topologies between Constraint `constraint` and the one above it, built where the particles are now, then its links.
     const auto linkConstraint = [&](int32 constraint)
@@ -370,9 +368,9 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
     TopologyTime = frame.Time;
     AddTopologyPasses(graph, particles, nullptr, customData, frame.Time,
         bBlendsRender ? ELiberaGpuTopologyStage::Step : ELiberaGpuTopologyStage::All); // #277
-    if (FieldReadback) FieldReadback->AddPasses(commandList, graph, particles, Capacity, *ProfileName);
+    if (FieldReadback) FieldReadback->AddPasses(commandList, graph, particles, Capacity, ParticleLayout, *ProfileName);
     for (const auto& field : ParticleFields)
-        field->AddPasses(graph, particles, customData, Capacity, CustomFloatStride, *ProfileName);
+        field->AddPasses(graph, particles, customData, Capacity, ParticleLayout, CustomFloatStride, *ProfileName);
     ++GLiberaGpuGraphs;
     graph.Execute();
     resourceOwner->bStepped = true;

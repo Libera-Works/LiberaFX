@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
+#include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 #include "liberafx/engine/Gpu/LbGpuPayload.h"
 #include "liberafx/engine/Gpu/LbGpuBatch.h"
 #include "LiberaGpuEffectAsset.generated.h"
@@ -114,9 +115,9 @@ struct FLiberaGpuFlowStep
     UPROPERTY()
     int32 RenderStride = 0;
 
-    // #394: which rows the particles have: 0 the full record, else the layout word of uploaded CPU particles
-    // (liberafx::gpu::gpuUploadLayout). Set at run time, never saved.
-    uint32 ParticleLayout = 0;
+    // #225, #394: which rows the particles have (LbGpuLayout.generated.h): the program's layout word, or
+    // liberafx::gpu::gpuUploadLayout for uploaded CPU particles. Set at run time, never saved.
+    uint32 ParticleLayout = liberafx::gpu::kLbGpuFullParticleLayout;
 
     UPROPERTY()
     int32 RenderPositionSlot = 0;
@@ -438,6 +439,8 @@ public:
     /// #274: why this program's instances cannot run in one dispatch per step (None: they can). Imported programs only.
     liberafx::gpu_batch::Fallback GetBatchFallback() const { return BatchFallback; }
     uint32 GetCustomFloatStride() const;
+    // #225: which rows of 16 bytes a particle has (LbGpuLayout.generated.h), from the header of the Spawn kernel.
+    uint32 GetParticleLayout() const;
 
     UFUNCTION(BlueprintPure, Category = "Libera GPU")
     ELiberaGpuExecutionMode GetExecutionMode() const { return ELiberaGpuExecutionMode::GpuRegisterInterpreter; }

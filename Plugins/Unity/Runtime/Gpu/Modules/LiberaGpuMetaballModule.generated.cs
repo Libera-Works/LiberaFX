@@ -11,6 +11,7 @@ namespace LiberaFx.Unity
                 new LiberaGpuModule.Constant("_Capacity", false, 0, 4, false),
                 new LiberaGpuModule.Constant("_OutputStride", false, 4, 4, false),
                 new LiberaGpuModule.Constant("_ParticleBase", false, 8, 4, false),
+                new LiberaGpuModule.Constant("_ParticleLayout", false, 12, 4, false),
                 new LiberaGpuModule.Constant("_Slots", false, 16, 16, false),
                 new LiberaGpuModule.Constant("_IsoLevel", true, 32, 4, false),
                 new LiberaGpuModule.Constant("_VoxelSize", true, 36, 4, false),

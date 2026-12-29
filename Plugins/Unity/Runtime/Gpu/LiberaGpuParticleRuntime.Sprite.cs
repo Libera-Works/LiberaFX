@@ -125,6 +125,7 @@ namespace LiberaFx.Unity
         {
             item.count = (uint)program.capacity;
             item.particleBase = (uint)DrawBase(state); // #278
+            item.particleLayout = program.particleLayout;
             item.outputStride = (uint)gpuProgram.renderStride;
             item.position = slots[0];
             item.right = slots[1];
@@ -150,7 +151,6 @@ namespace LiberaFx.Unity
         {
             properties.SetBuffer(LiberaFxSpriteMaterialInstance.InstancesId, spriteInstances);
             properties.SetBuffer(LiberaFxSpriteMaterialInstance.CustomId, work.Channels);
-            properties.SetBuffer(DrawParticlesId, DrawParticles(state));
             properties.SetInt(DrawParticleBaseId, DrawBase(state)); // #278
             properties.SetBuffer("LiberaGpuCustomBuffer", DrawCustom(state));
             properties.SetInt(SpritePartsId, spriteParts);
@@ -198,7 +198,6 @@ namespace LiberaFx.Unity
                 var state = consumer.Owner;
                 if (staged != LiberaGpuStagedState.Ready && !DispatchSprites(state, consumer.Draw, camera)) return false;
                 draw.SetBuffers(spriteInstances, work.Channels);
-                draw.properties.SetBuffer(DrawParticlesId, DrawParticles(state));
                 draw.properties.SetInt(DrawParticleBaseId, DrawBase(state)); // #278
                 draw.properties.SetBuffer("LiberaGpuCustomBuffer", DrawCustom(state));
                 draw.properties.SetInt("LiberaGpuCustomStride", program.customFloatStride);

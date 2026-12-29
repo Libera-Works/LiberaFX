@@ -48,7 +48,8 @@ namespace LiberaFx.Unity
         void ClearParticles(LiberaGpuParticleResources state)
         {
             FlushPooledStep(state);
-            state.particles.SetData(new LiberaGpuParticle[program.capacity], 0, state.ParticleBase, program.capacity);
+            var rows = LiberaGpuLayout.Rows(program.particleLayout);
+            state.particles.SetData(new Vector4[program.capacity * rows], 0, state.ParticleBase * rows, program.capacity * rows);
         }
 
         // #278 selected verification reads and copies whole buffers: a pooled system that enters it moves to buffers of
@@ -56,15 +57,15 @@ namespace LiberaFx.Unity
         void LeavePool()
         {
             if (resources?.poolSlot == null) return;
-            var particles = LiberaGpuLayout.NewParticles(program.capacity);
-            particles.SetData(new LiberaGpuParticle[program.capacity]);
+            var particles = LiberaGpuLayout.NewParticles(program.capacity, program.particleLayout);
+            particles.SetData(new Vector4[particles.count]);
             var custom = new ComputeBuffer(Math.Max(1, program.capacity * program.customFloatStride), 4);
             custom.SetData(new uint[custom.count]);
             var quad = CreateQuad();
             var args = new ComputeBuffer(1, 20, ComputeBufferType.IndirectArguments);
             args.SetData(new uint[] { quad.GetIndexCount(0), (uint)program.capacity, quad.GetIndexStart(0), quad.GetBaseVertex(0), 0 });
             var previous = resources;
-            resources = new LiberaGpuParticleResources(particles, custom, null, args, quad);
+            resources = new LiberaGpuParticleResources(particles, program.particleLayout, custom, null, args, quad);
             previous.CloseScope();
             previous.Retire();
             properties = CreateProperties(resources);

@@ -37,7 +37,8 @@ public sealed record GpuExportMetadata
     public string ProgramId { get; init; } = "";
     public string ContentHash { get; init; } = "";
     public uint Capacity { get; init; }
-    public int ParticleStride { get; init; } = GpuParticleLayout.Stride;
+    /// <summary>The bytes of one particle in Particles (<see cref="CompiledGpuProgram.ParticleLayout"/>).</summary>
+    public int ParticleStride { get; init; }
     public IReadOnlyList<KernelMetadata> Kernels { get; init; } = [];
     public IReadOnlyList<FlowMetadata> Flow { get; init; } = [];
     public IReadOnlyList<ResourceMetadata> Resources { get; init; } = [];
@@ -51,10 +52,12 @@ public sealed class CompiledGpuProgram
     public string CanonicalJson { get; }
     public string ContentHash { get; }
     public uint Capacity { get; }
-    public ulong ParticleBufferBytes => (ulong)Capacity * ParticleAbi.Stride;
+    public ulong ParticleBufferBytes => (ulong)Capacity * (uint)ParticleStride;
     public int CustomFloatStride => ParticleAbi.ComputeExtendedLayout(snapshot.Attributes).FloatStride;
     public ulong CustomBufferBytes => (ulong)Capacity * (uint)CustomFloatStride * sizeof(float);
-    public int ParticleStride => ParticleAbi.Stride;
+    /// <summary>#225: which rows of 16 bytes a particle has (GpuParticleLayout), in the header of both packets.</summary>
+    public uint ParticleLayout { get; }
+    public int ParticleStride => GpuParticleLayout.Bytes(ParticleLayout);
     public IReadOnlyList<KernelMetadata> Kernels { get; }
     public IReadOnlyList<ResourceMetadata> Resources { get; }
     public IReadOnlyList<FlowMetadata> Flow { get; }
@@ -88,7 +91,8 @@ public sealed class CompiledGpuProgram
         var pointSets = p.PointSets ?? GpuPointSets.Used(p);
         PointSets = Array.AsReadOnly(pointSets.ToArray());
         EventNames = GpuEventNames.Checked(GpuEventNames.Of(p), "this particle system");
-        RegisterKernels = Array.AsReadOnly(kernels.Select(k => new CompiledRegisterKernel(k, slots, p.Attributes, worldFields, pointSets, p.Seed ?? 1, EventNames)).ToArray());
+        ParticleLayout = GpuStoredAttributes.ParticleLayout(p);
+        RegisterKernels = Array.AsReadOnly(kernels.Select(k => new CompiledRegisterKernel(k, slots, p.Attributes, worldFields, pointSets, p.Seed ?? 1, EventNames, ParticleLayout)).ToArray());
     }
     /// <summary>What every engine needs besides the register packets: capacity, flow, resources and
     /// emitter settings. The shaders are the shared interpreter (shader SDK module GpuParticle).</summary>
@@ -111,6 +115,7 @@ public sealed class CompiledGpuProgram
             Constraints = GpuConstraints.Metadata(snapshot),
             ContentHash = ContentHash,
             Capacity = Capacity,
+            ParticleStride = ParticleStride,
             Kernels = Kernels,
             Flow = Flow,
             Resources = Resources

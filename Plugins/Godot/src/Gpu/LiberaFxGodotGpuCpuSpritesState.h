@@ -345,7 +345,7 @@ struct CpuSpriteGpu::State final {
         const auto rows = sprites::channelRows(instances);
         if (rows > std::uint64_t(device->limit_get(RenderingDevice::LIMIT_MAX_TEXTURE_SIZE_2D)))
             return fail(error, "CPU sprite instances exceed this device's texture limits", Result::InsufficientWork);
-        particles = storage(*device, std::uint64_t{size} * gpu::gpuUploadWords(config.program->particleLayout) * 4);
+        particles = storage(*device, std::uint64_t{size} * gpu::gpuParticleBytes(config.program->particleLayout));
         segmentOf = storage(*device, std::uint64_t{size} * 4);
         custom = storage(*device, std::uint64_t{size} * config.program->customStride * 4);
         outputs = storage(*device, std::uint64_t{size} * std::max(1u, program.stride) * 4);

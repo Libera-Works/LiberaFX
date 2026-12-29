@@ -99,7 +99,7 @@ namespace LiberaFx.Unity.Editor
             internal Work(SortCase item)
             {
                 this.item = item;
-                // A fixture particle: Position, Age, Velocity, Lifetime, Color, Size, Rotation, one free; alive is a list of its own.
+                // A fixture particle: Position, Age, Velocity, Lifetime, Color, Size, Rotation, one free; alive is a list of its own, and a dead particle has a Lifetime of 0.
                 var values = new LiberaGpuParticle[item.capacity];
                 for (var slot = 0; slot < item.capacity; ++slot)
                 {
@@ -107,13 +107,12 @@ namespace LiberaFx.Unity.Editor
                     values[slot] = new LiberaGpuParticle
                     {
                         Position = new Vector3(Value(0), Value(1), Value(2)), Age = Value(3),
-                        Velocity = new Vector3(Value(4), Value(5), Value(6)), Lifetime = Value(7),
+                        Velocity = new Vector3(Value(4), Value(5), Value(6)), Lifetime = item.alive[slot] != 0 ? 1 : 0,
                         Color = new Vector4(Value(8), Value(9), Value(10), Value(11)),
                         Size = new Vector2(Value(12), Value(13)), Rotation = Value(14),
-                        Alive = item.alive[slot] != 0,
                     };
                 }
-                particles = LiberaGpuLayout.NewParticles(item.capacity);
+                particles = LiberaGpuLayout.NewParticles(item.capacity, LiberaGpuLayout.FullLayout);
                 particles.SetData(values);
                 outputs = new ComputeBuffer(Math.Max(1, item.outputs.Length), 4);
                 outputs.SetData(item.outputs);
@@ -137,6 +136,7 @@ namespace LiberaFx.Unity.Editor
             {
                 ref var sort = ref LiberaGpuWork.AddSort(kept, particles, outputs);
                 sort.count = (uint)item.capacity;
+                sort.particleLayout = LiberaGpuLayout.FullLayout;
                 sort.outputStride = (uint)item.stride;
                 sort.positionSlot = (uint)item.positionSlot;
                 sort.mode = (uint)item.mode;

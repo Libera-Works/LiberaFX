@@ -17,8 +17,8 @@
   "source": "GpuParticle.lsl",
   "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/VmFormulas.generated.lsl", "../GpuShared/GradientNoise.lsl", "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/GpuInterpreterCore.lsl", "../WorldField/WorldField.lsl", "../PointSet/PointSet.lsl" ],
   "resources": [
-    { "name": "Particles", "kind": "rwBuffer", "type": "LiberaParticle", "rows": true },
-    // Custom attributes: Instructions[3].y words per particle.
+    { "name": "Particles", "kind": "rwBuffer", "type": "LiberaParticle", "rows": true, "layout": "Instructions[3].y" },
+    // Named attributes: the upper half of Instructions[3].y words per particle (the lower half is the layout word of Particles).
     { "name": "CustomData", "kind": "rwBuffer", "type": "uint" },
     { "name": "Registers", "kind": "rwBuffer", "type": "uint" },
     { "name": "Instructions", "kind": "buffer", "type": "uint4" },
@@ -27,9 +27,9 @@
     { "name": "WorldFieldData", "kind": "buffer", "type": "uint" },
     // #175 GPU Event Points (docs/design/event-points.md §6): 2 x Capacity particle copies when header word 14
     // (Instructions[3].z) is 1, else one unused element. [i] = slot i at its Emit Event (op 69), [Capacity + i] =
-    // slot i as it died; a copy's alive word is the mask of its event names (#347; 1 without names). The runtime clears the buffer (zeros, or the ClearEvents kernel)
+    // slot i as it died. A copy has every row, the mask of its event names in the place of its Lifetime (#347; 1 without names). The runtime clears the buffer (zeros, or the ClearEvents kernel)
     // before a frame's first step, after that frame's Point Set snapshot read it.
-    { "name": "Events", "kind": "rwBuffer", "type": "LiberaParticle", "rows": true },
+    { "name": "Events", "kind": "rwBuffer", "type": "LiberaParticle", "rows": true, "layout": "full" },
     // Four rows per texture slot, for Scene Depth: effect space to view space (rows 0-2), then (P00, P11, depth scale, 1 / width).
     // 35 rows: 4 x 4 slot rows (slots 0-3), then at 16 (LiberaGpuDiscontinuityRow in the .lsl) the #128 Owner
     // Discontinuity rows, per frame from the Effect Graph (render configuration gpuDiscontinuity):

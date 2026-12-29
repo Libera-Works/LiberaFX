@@ -46,7 +46,7 @@ bool ReadSpawnTimingCpu(ULiberaSpawnableComponent *effect, const FGuid &system, 
     return true;
 }
 
-// The GPU system's alive particles (capacity 8, 80-byte particles) and their worst distance from the expected position.
+// The GPU system's alive particles (capacity 8) and their worst distance from the expected position.
 bool ReadSpawnTimingGpu(ULiberaGpuEffectRuntime *runtime, const FVector &expected, int32 &count, double &worst, FString &report)
 {
     TArray<uint8> state;

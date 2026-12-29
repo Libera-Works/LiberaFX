@@ -1,5 +1,6 @@
 // #574 the pools of GPU particles through the C ABI (liberafx/GpuPool.h).
 #include "liberafx/LiberaFX.h"
+#include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 #include "liberafx/engine/Gpu/LbGpuPool.h"
 #include "liberafx/engine/Gpu/LbGpuSpawnClock.h"
 #include "liberafx/engine/Gpu/LbGpuStepOrder.h"
@@ -78,7 +79,8 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_pools_take(LiberaGpuPoolsHandle hand
 {
     if (!outSlot) return LIBERA_INVALID_ARGUMENT;
     *outSlot = {LIBERA_GPU_POOL_NONE, LIBERA_GPU_POOL_NONE, LIBERA_GPU_POOL_NONE, 0, 0};
-    if (!program || program->structSize != sizeof(LiberaGpuPoolProgram) || (program->packetCount != 0 && !program->packets))
+    if (!program || program->structSize != sizeof(LiberaGpuPoolProgram) || (program->packetCount != 0 && !program->packets) ||
+        !liberafx::gpu::gpuParticleLayoutKnown(program->particleLayout))
         return LIBERA_INVALID_ARGUMENT;
     for (auto index = 0u; index < program->packetCount; ++index)
         if (program->packets[index].size != 0 && !program->packets[index].data) return LIBERA_INVALID_ARGUMENT;
@@ -90,7 +92,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_pools_take(LiberaGpuPoolsHandle hand
         packets.reserve(program->packetCount);
         for (auto index = 0u; index < program->packetCount; ++index)
             packets.push_back({static_cast<const std::uint8_t*>(program->packets[index].data), static_cast<std::size_t>(program->packets[index].size)});
-        const auto taken = pools->particles.take({program->capacity, program->customWords, program->registerWords, packets.data(), program->packetCount});
+        const auto taken = pools->particles.take({program->capacity, program->particleLayout, program->customWords, program->registerWords, packets.data(), program->packetCount});
         *outSlot = {taken.place.pool, taken.place.chunk, taken.place.slot, taken.slots, taken.newChunk ? 1u : 0u};
         return LIBERA_OK;
     }

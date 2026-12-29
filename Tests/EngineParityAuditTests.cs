@@ -34,7 +34,7 @@ internal static class EngineParityAuditTests
         var program = GpuSamples.CreateEmitter();
         var compiled = GpuCompiler.Compile(program);
         var meta = compiled.GetExportMetadata();
-        Require(compiled.ParticleStride == 80, "GPU particle stride must match LbGpuParticleLayout::kLbGpuParticleStrideBytes (80).");
+        Require(compiled.ParticleStride == GpuParticleLayout.Bytes(compiled.ParticleLayout) && compiled.ParticleStride is 32 or 48 or 64, "A GPU particle has two to four rows of 16 bytes (LbGpuLayout.generated.h).");
         // #225: the header no longer carries the uniform record size (byte 28 is the constant pool's word count).
         Require(compiled.RegisterKernels.All(k => BitConverter.ToUInt32(k.SerializeLittleEndian(), 8) == 32),
             "LGPK packets must declare 32-byte instructions (LbGpuParticleLayout::kLbGpuInstructionBytes).");

@@ -476,7 +476,7 @@ void flush(const void* worldKey)
         const auto channelRid = channel.is_valid() ? channel->get_rid() : godot::RID{};
         if (!first.sharedMaterial && (!batch.bound.valid || batch.bound.channel != channelRid))
             batch.material->set_shader_parameter(spriteData, channel);
-        batch.uploadBytes = std::uint64_t{total} * liberafx::gpu::gpuUploadWords(first.sprites->config().program->particleLayout) * 4 +
+        batch.uploadBytes = std::uint64_t{total} * liberafx::gpu::gpuParticleBytes(first.sprites->config().program->particleLayout) +
             std::uint64_t{total} * first.sprites->config().program->customStride * 4 + frame->segments.size() * 4 +
             (members.size() > 1 ? std::uint64_t{total} * 4 : 0);
         if (first.procedural)

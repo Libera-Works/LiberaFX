@@ -29,7 +29,8 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuTopologyCustomParameters, )
     SHADER_PARAMETER(FVector4f, LiberaGpuTopologyCustomTint)
     SHADER_PARAMETER_ARRAY(FVector4f, LiberaGpuTopologyCustomInputs, [32])
     SHADER_PARAMETER_ARRAY(FVector4f, LiberaGpuTopologyCustomPointRows, [3])
-    SHADER_PARAMETER(uint32, L308a7618LayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
+    SHADER_PARAMETER(uint32, LiberaGpuTopologyCustomParticleLayout)
+    SHADER_PARAMETER(uint32, Le4e8c124LayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
 END_SHADER_PARAMETER_STRUCT()
 
 LIBERA_GPU_STAGE_PASS(FLiberaGpuTopologyCustomStage, FLiberaGpuTopologyCustomParameters)
@@ -75,8 +76,9 @@ const FLiberaGpuModule& LiberaGpuTopologyCustomModule()
             {STRUCT_OFFSET(FParameters, LiberaGpuTopologyCustomTint), 80, 16},
             {STRUCT_OFFSET(FParameters, LiberaGpuTopologyCustomInputs), 96, 512},
             {STRUCT_OFFSET(FParameters, LiberaGpuTopologyCustomPointRows), 608, 48},
+            {STRUCT_OFFSET(FParameters, LiberaGpuTopologyCustomParticleLayout), 656, 4},
         };
-        made.ConstantsSize = 656;
+        made.ConstantsSize = 672;
         made.Kernels = {
             {&FLiberaGpuTopologyCustomRankWorkCS::GetStaticType(), TEXT("LiberaGpu.TopologyCustom.Rank")},
             {&FLiberaGpuTopologyCustomEvaluateWorkCS::GetStaticType(), TEXT("LiberaGpu.TopologyCustom.Evaluate")},

@@ -9,7 +9,7 @@
 
 namespace liberafx::gpu {
 
-// The particle record itself (stride, offsets, attribute slots and types) is generated: LbGpuLayout.generated.h.
+// The particle record itself (rows, layout word, attribute slots and types) is generated: LbGpuLayout.generated.h.
 inline constexpr std::uint32_t kLbGpuUniformBufferBytes = 48u;
 // #225 LGPK (docs/design/vm-typed-values.md, "#225: the concrete GPU format"): a 64-byte header, 32-byte instructions,
 // then the constant pool (words, padded to 16 bytes). Registers are words: at most 512 per particle (2 KiB, limit
@@ -72,9 +72,9 @@ inline constexpr auto validGpuPointValue(std::uint32_t value, std::uint32_t cust
     return slot == kLbGpuPointValueNone || (slot < fixed ? kLbGpuAttributeTypes[slot] == type : slot - fixed < customStride);
 }
 inline constexpr auto gpuPointValueRows(std::size_t values) -> std::uint32_t { return values ? 1u + (static_cast<std::uint32_t>(values) + 3u) / 4u : 0u; }
-inline constexpr auto gpuParticleStorageBytes(std::uint32_t capacity, std::uint32_t customStride) -> std::uint64_t
+inline constexpr auto gpuParticleStorageBytes(std::uint32_t capacity, std::uint32_t layout, std::uint32_t customStride) -> std::uint64_t
 {
-    return std::uint64_t{capacity} * (kLbGpuParticleStrideBytes + std::uint64_t{customStride} * sizeof(float));
+    return std::uint64_t{capacity} * (gpuParticleBytes(layout) + std::uint64_t{customStride} * sizeof(float));
 }
 // Two words per RGBA32F texel, each encoded as two exact 16-bit integers.
 // This preserves integer bits without relying on floating denormals or NaNs.

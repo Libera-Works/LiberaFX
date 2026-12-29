@@ -77,20 +77,20 @@ namespace LiberaFx.Unity
         internal int HandOffs { get; private set; }
         internal NativeResult LastHandOff { get; private set; } = NativeResult.Ok;
 
-        /// <summary>GpuPointSetParticles over the system's particle buffer (80-byte particles, slots of them), or for Event
+        /// <summary>GpuPointSetParticles over the system's particle buffer (slots particles with the rows of particleLayout), or for Event
         /// Points over its Events buffer (2 x capacity copies). It runs with the next LiberaGpuWork.Run.</summary>
-        internal void AddParticles(ComputeBuffer particles)
+        internal void AddParticles(ComputeBuffer particles, uint particleLayout)
         {
-            if (disposed || particles == null || LiberaGpuLayout.ParticleCount(particles) < payload.slots) return;
-            LiberaGpuWork.AddPointSet(work, payload, particles, region, scratch);
+            if (disposed || particles == null || LiberaGpuLayout.ParticleCount(particles, particleLayout) < payload.slots) return;
+            LiberaGpuWork.AddPointSet(work, payload, particles, particleLayout, region, scratch);
             snapshotted = true;
         }
 
         /// <summary>The same at once.</summary>
-        internal void SnapshotParticles(ComputeBuffer particles)
+        internal void SnapshotParticles(ComputeBuffer particles, uint particleLayout)
         {
             LiberaGpuWork.Clear(); // an exception may have left some
-            AddParticles(particles);
+            AddParticles(particles, particleLayout);
             LiberaGpuWork.Run();
         }
 

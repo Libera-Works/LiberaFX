@@ -112,7 +112,7 @@ struct SortInput {
     std::uint32_t structSize = sizeof(SortInput);
     std::uint32_t count = 0;        // slots
     std::uint32_t particleBase = 0; // #278: the first in the pool
-    std::uint32_t particleLayout = 0; // #394: 0, or the layout word of uploaded CPU particles
+    std::uint32_t particleLayout = 0; // which rows a particle has (LbGpuLayout.generated.h)
     std::uint32_t outputStride = 0, positionSlot = 0, mode = 0;
     std::uint32_t method = 0, resolution = 0; // ParticleSortMethod, ParticleSortSettings::resolution
     std::uint32_t hasBox = 0;                 // Cells and Buckets need the renderer's Fixed box; without one the sort is exact
@@ -210,7 +210,7 @@ inline constexpr std::uint32_t kLbLiveInstanceGroups = 0, kLbLiveChannelGroups =
 
 struct LiveInstancesInput {
     std::uint32_t structSize = sizeof(LiveInstancesInput);
-    std::uint32_t capacity = 0, particleBase = 0; // as in SortInput
+    std::uint32_t capacity = 0, particleBase = 0, particleLayout = 0; // as in SortInput
     std::uint32_t parts = 1;                      // instances for each particle
     std::uint32_t sorted = 0;                     // 1: the order is that of a sort, which has the live slots first already
 };
@@ -227,6 +227,7 @@ struct PointSetParticlesInput {
     std::uint32_t structSize = sizeof(PointSetParticlesInput);
     std::uint32_t slots = 0;                  // of the particles, or of the copies of an events buffer
     std::uint32_t points = 0, events = 0;     // of the publish
+    std::uint32_t particleLayout = 0;         // as in SortInput; of the copies of events it is not read, they have every row
 };
 struct PointSetTopologyInput {
     std::uint32_t structSize = sizeof(PointSetTopologyInput);
@@ -281,6 +282,7 @@ struct ConstraintSettings { // of one Constraint, from the package
 struct ConstraintStep {
     std::uint32_t structSize = sizeof(ConstraintStep);
     std::uint32_t capacity = 0, customStride = 0;  // either 0: nothing runs
+    std::uint32_t particleLayout = 0;              // as in SortInput
     std::uint32_t spawnTotal = 0, spawnCount = 0;  // constraintSpawnTotal after this step's spawns, and how many they are
     std::uint32_t constraint = 0;                  // its place among those of the system
     std::uint32_t breakEvents = 0;                 // the first broken link copy in events; 0: nobody reads them
@@ -320,12 +322,13 @@ struct FieldReduceInput {
     std::uint32_t capacity = 0; // particles; 0: nothing runs
     std::uint32_t slots = 0;    // of the table
     float cell = 0;             // metres
+    std::uint32_t particleLayout = 0; // as in SortInput
 };
 struct FieldGatherInput {
     std::uint32_t structSize = sizeof(FieldGatherInput);
     std::uint32_t particles = 0; // 0: nothing runs
     std::uint32_t words = 0;     // of the grid
-    std::uint32_t channel = 0, customStride = 0, customOffset = 0, customWidth = 0;
+    std::uint32_t channel = 0, customStride = 0, customOffset = 0, customWidth = 0, particleLayout = 0; // particleLayout: as in SortInput
     std::uint32_t dims[3] = {};
     float cell = 0;              // metres
     float gridRows[3][4] = {};   // world to grid
@@ -358,6 +361,7 @@ struct TopologyInput {
     std::uint32_t structSize = sizeof(TopologyInput);
     TopologyStage stage = TopologyStage::All;
     std::uint32_t capacity = 0;      // particles; 0: nothing runs
+    std::uint32_t particleLayout = 0; // as in SortInput
     std::uint32_t builtCapacity = 0; // gpu::TopologyDraw::builtCapacity
     std::uint32_t reset = 0;         // 1: History and Meta are new
     std::uint32_t rule = 0, metric = 0, falloff = 0, aggregate = 0, passes = 0, includeSelf = 0, links = 0;
@@ -431,7 +435,7 @@ LIBERA_RUNTIME_CORE_API auto addTopologySurface(Builder& builder, const Topology
 struct MetaballInput {
     std::uint32_t structSize = sizeof(MetaballInput);
     std::uint32_t count = 0;                    // particles; 0: nothing runs
-    std::uint32_t particleBase = 0;             // #278: the first in the pool
+    std::uint32_t particleBase = 0, particleLayout = 0; // as in SortInput
     std::uint32_t outputStride = 0, positionSlot = 0, rightSlot = 0, upSlot = 0, colorSlot = 0; // of the Render Graph's outputs
     std::uint32_t maxGridResolution = 0;        // taken as 8 to 96
     std::uint32_t maxVertices = 0;
@@ -446,9 +450,10 @@ LIBERA_RUNTIME_CORE_API auto addMetaballs(Builder& builder, const MetaballInput&
 struct ParticleBlendInput {
     std::uint32_t structSize = sizeof(ParticleBlendInput);
     std::uint32_t capacity = 0, particleBase = 0; // #278: the system's first particle in its pool
+    std::uint32_t particleLayout = 0;             // as in SortInput, of all three buffers
     float alpha = 0;                              // FixedStepInfo::alpha; more than 1 counts as 1
 };
-// particles: after the last step; previous: before it, from its own particle 0 as drawn. All external, a particle's stride.
+// particles: after the last step; previous: before it, from its own particle 0 as drawn. All external.
 LIBERA_RUNTIME_CORE_API void addParticleBlend(Builder& builder, const ParticleBlendInput& input, std::uint32_t particles, std::uint32_t previous,
     std::uint32_t drawn);
 

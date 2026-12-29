@@ -11,8 +11,8 @@ auto captureRenderPrevious(RenderingDevice& device, Emitter& emitter) -> bool
     auto& resources = emitter.particleResources();
     if (!resources.previousParticles.is_valid() || !resources.particles.is_valid()) return true;
     // #278: a pooled system's slot.
-    if (device.buffer_copy(resources.particles, resources.previousParticles, resources.particleBase * kLbParticleStride, 0,
-            emitter.capacity * kLbParticleStride) != OK)
+    if (device.buffer_copy(resources.particles, resources.previousParticles, resources.particleBase * emitter.particleStride(), 0,
+            emitter.capacity * emitter.particleStride()) != OK)
         return false;
     resources.previousValid = true;
     return true;
@@ -22,7 +22,7 @@ auto recordRenderBlend(RenderingDevice& device, const GpuWorkPrograms& programs,
 {
     auto& resources = emitter.particleResources();
     if (!resources.drawnParticles.is_valid() || !resources.particles.is_valid()) return true;
-    const auto bytes = emitter.capacity * kLbParticleStride;
+    const auto bytes = emitter.capacity * emitter.particleStride();
     // #278: a pooled system's custom data beside the drawn particles, so the draws read both from 0.
     if (resources.drawnCustom.is_valid())
     {
@@ -32,12 +32,13 @@ auto recordRenderBlend(RenderingDevice& device, const GpuWorkPrograms& programs,
             return false;
     }
     if (!(blend >= 0 && blend < 1) || !resources.previousValid || !programs.ready())
-        return device.buffer_copy(resources.particles, resources.drawnParticles, resources.particleBase * kLbParticleStride, 0,
+        return device.buffer_copy(resources.particles, resources.drawnParticles, resources.particleBase * emitter.particleStride(), 0,
             bytes) == OK;
     static thread_local auto builder = gpu_work::Builder{};
     builder.reset();
     auto input = gpu_work::ParticleBlendInput{};
     input.capacity = emitter.capacity;
+    input.particleLayout = emitter.particleLayout;
     input.particleBase = resources.particleBase; // #278
     input.alpha = static_cast<float>(blend);
     gpu_work::addParticleBlend(builder, input, 0, 1, 2);

@@ -31,7 +31,7 @@
     { "name": "ViewProjection", "type": "float4" },
     // The position output's offset in a row (moved by the member's origin offset).
     { "name": "PositionSlot", "type": "uint" },
-    // #394: the layout word of the uploaded CPU particles (particle-layout.md).
+    // The layout word of the uploaded CPU particles (GpuShared/GpuLayout.generated.lsl).
     { "name": "ParticleLayout", "type": "uint" }
   ],
   "kernels": [

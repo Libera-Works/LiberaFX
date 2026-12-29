@@ -39,7 +39,7 @@ bool ReadCpu(ULiberaSpawnableComponent *effect, const FGuid &system, FVector &po
     return true;
 }
 
-// The first alive particle of one GPU runtime (capacity 4, 80-byte particles).
+// The first alive particle of one GPU runtime (capacity 4).
 bool ReadGpu(ULiberaGpuEffectRuntime *runtime, FVector &position, FString &report)
 {
     TArray<uint8> state;

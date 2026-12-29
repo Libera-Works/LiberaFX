@@ -157,7 +157,7 @@ internal static class ResourcePlanAuthoringTests
             Console.WriteLine("Resource plan: advanced source applied.");
             var state = vm.State;
             Require(state.ResourcePlanDraft?.Resources.Count == 5 &&
-                GpuResourcePlanCompiler.Compile(state.ResourcePlanDraft).OwnedBytes == 1216,
+                GpuResourcePlanCompiler.Compile(state.ResourcePlanDraft).OwnedBytes == 1152,
                 "The actual editor must retain typed resource declarations and allocation accounting.");
             Require(GpuParticleEditorService.Diagnostics(state).Any(error => error.Code == "ResourcePlanRuntimeUnsupported"),
                 "Unsupported general operations and external targets must not be presented as playable.");

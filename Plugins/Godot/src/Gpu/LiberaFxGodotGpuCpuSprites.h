@@ -65,7 +65,7 @@ struct CpuSpriteGpuConfig final {
 
 // One frame: the packed particles and CustomData words, and the values of the CPU evaluator.
 struct CpuSpriteGpuFrame final {
-    godot::PackedByteArray particles; // count x gpu::gpuUploadWords(program->particleLayout) words
+    godot::PackedByteArray particles; // count x gpu::gpuParticleBytes(program->particleLayout) bytes
     godot::PackedByteArray custom;    // count x program.customStride floats (empty when 0)
     std::uint32_t count = 0;
     // gpu-render-graph Rows: the view (camera in effect world), then the draw context, row-major.

@@ -10,7 +10,7 @@
   "source": "GpuTopologyCustom.lsl",
   "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/RibbonMaterialValues.lsl", "../GpuShared/RibbonParticleRows.lsl", "../GpuShared/VmFormulas.generated.lsl", "../GpuShared/GradientNoise.lsl", "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/RibbonPointValues.lsl", "../GpuShared/GpuInterpreterCore.lsl", "../GpuShared/GpuRibbonUv.lsl" ],
   "resources": [
-    { "name": "Particles", "kind": "buffer", "type": "LiberaParticle", "rows": true },
+    { "name": "Particles", "kind": "buffer", "type": "LiberaParticle", "rows": true, "layout": "ParticleLayout" },
     { "name": "Instructions", "kind": "buffer", "type": "uint4" },
     { "name": "Registers", "kind": "rwBuffer", "type": "uint" },
     // Per slot its birth rank (0xffffffff dead); then per rank its slot; then the live count.
@@ -23,7 +23,7 @@
     { "name": "Counters", "kind": "rwBuffer", "type": "uint" },
     // #277: as gpu-topology's Drawn: the particles the built points show. Only Build reads it; Rank, Evaluate and the link
     // come from Particles. Declared: 11 storage buffers (Unreal and Unity: 5 SRVs and 6 UAVs, of 64 and 8); Build uses 9.
-    { "name": "Drawn", "kind": "buffer", "type": "LiberaParticle", "rows": true },
+    { "name": "Drawn", "kind": "buffer", "type": "LiberaParticle", "rows": true, "layout": "ParticleLayout" },
     // #225: as gpu-topology's.
     { "name": "CustomData", "kind": "buffer", "type": "uint" },
     { "name": "PointValues", "kind": "buffer", "type": "uint" }
@@ -49,7 +49,9 @@
     { "name": "Inputs", "type": "float4", "arrayLength": 32 },
     // #92: rows 0..2 of simulation space -> effect world, as gpu-topology's PointRows: the rule graph,
     // Nearest Point and the strips see effect-world positions.
-    { "name": "PointRows", "type": "float4", "arrayLength": 3 }
+    { "name": "PointRows", "type": "float4", "arrayLength": 3 },
+    // The layout word of Particles and Drawn.
+    { "name": "ParticleLayout", "type": "uint" }
   ],
   "kernels": [
     { "name": "Rank", "threads": [64, 1, 1] },

@@ -33,10 +33,11 @@ public:
     // Render thread (#212): snapshots recorded so far; a reader's event spawn takes each one once.
     uint64 Snapshots = 0;
 
-    // Render thread: records Count -> Scan -> Write into the snapshot from `particles` (capacity slots) or from the
+    // Render thread: records Count -> Scan -> Write into the snapshot from `particles` (capacity slots of
+    // `particleLayout`; the copies of events have every row) or from the
     // built buffers of `topology` (Desc.Topology), then takes finished readbacks and queues one when bReadBack is set.
     // Nothing is recorded while the source has nothing built yet: the zeroed snapshot reads as an empty set.
-    void AddSnapshotPasses(FRDGBuilder& graph, FRDGBufferRef particles, const FLiberaGpuTopology* topology,
+    void AddSnapshotPasses(FRDGBuilder& graph, FRDGBufferRef particles, uint32 particleLayout, const FLiberaGpuTopology* topology,
         const TCHAR* profileName, bool readBack = true);
     // Render thread: copies the snapshot's region into a reader's World Field data (a UAV-capable buffer). False when no
     // snapshot exists yet (the reader's header words 0, 1 and 10 stay 0: an empty set).

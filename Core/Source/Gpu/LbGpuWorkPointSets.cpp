@@ -7,11 +7,14 @@ namespace liberafx::gpu_work {
 using namespace gpu_work_detail;
 
 // Count (a chunk of 64 elements a thread), Scan (one thread over the chunks), Write.
-static void addPublish(Builder& builder, Module module, std::uint32_t bindings, const std::uint32_t (&source)[4], std::uint32_t chunks)
+static void addPublish(Builder& builder, Module module, std::uint32_t bindings, const std::uint32_t (&source)[4], std::uint32_t chunks,
+    std::uint32_t particleLayout = 0)
 {
-    const auto constants = append(builder.data, source, sizeof source);
+    const std::uint32_t values[8] = {source[0], source[1], source[2], source[3], particleLayout};
+    const auto size = particleLayout != 0 ? std::uint32_t{sizeof values} : std::uint32_t{sizeof source};
+    const auto constants = append(builder.data, values, size);
     for (auto kernel = 0u; kernel < 3; ++kernel)
-        addDispatch(builder, module, kernel, Stage::None, kernel, bindings, constants, sizeof source, kernel == 1 ? 1 : groupsFor(chunks));
+        addDispatch(builder, module, kernel, Stage::None, kernel, bindings, constants, size, kernel == 1 ? 1 : groupsFor(chunks));
 }
 
 void addPointSetParticles(Builder& builder, const PointSetParticlesInput& input, const PointSetParticlesBuffers& buffers)
@@ -20,7 +23,8 @@ void addPointSetParticles(Builder& builder, const PointSetParticlesInput& input,
     const auto particles = given(builder, buffers.particles, module, 0), region = given(builder, buffers.region, module, 1);
     const auto scratch = given(builder, buffers.scratch, module, 2);
     const auto chunks = gpu_point_set::chunks(input.slots);
-    addPublish(builder, module, bind(builder, {particles, region, scratch}), {input.slots, input.points, chunks, input.events}, chunks);
+    addPublish(builder, module, bind(builder, {particles, region, scratch}), {input.slots, input.points, chunks, input.events}, chunks,
+        gpu_point_set::eventKinds(input.events) != 0 ? gpu::kLbGpuFullParticleLayout : input.particleLayout);
 }
 
 void addPointSetTopology(Builder& builder, const PointSetTopologyInput& input, const PointSetTopologyBuffers& buffers)

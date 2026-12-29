@@ -15,7 +15,7 @@ namespace liberafx::cpu_sprite_upload_detail {
 // Whether program can be packed with so many Particle Custom slots.
 inline auto usable(const draw::CpuSpriteGpuProgram& program, std::size_t customSlots) noexcept -> bool
 {
-    if (!gpu::gpuUploadKnown(program.particleLayout)) return false;
+    if (!gpu::gpuUploadLayoutKnown(program.particleLayout)) return false;
     for (const auto& input : program.inputs) {
         if (std::size_t{input.offset} + input.width > program.customStride) return false;
         if (input.source == draw::CpuSpriteGpuInput::Source::Custom && input.index >= customSlots) return false;

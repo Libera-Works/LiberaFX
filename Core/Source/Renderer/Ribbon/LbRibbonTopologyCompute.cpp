@@ -29,24 +29,23 @@ auto bitsOf(float value) -> std::uint32_t
     return bits;
 }
 
-using liberafx::gpu::LbGpuParticle;
-static_assert(sizeof(LiberaTopologyComputeParticle) == sizeof(LbGpuParticle) &&
-    offsetof(LiberaTopologyComputeParticle, positionAge) == offsetof(LbGpuParticle, positionAge) &&
-    offsetof(LiberaTopologyComputeParticle, velocityLifetime) == offsetof(LbGpuParticle, velocityLifetime) &&
-    offsetof(LiberaTopologyComputeParticle, color) == offsetof(LbGpuParticle, color) &&
-    offsetof(LiberaTopologyComputeParticle, sizeRotation) == offsetof(LbGpuParticle, sizeRotation) &&
-    offsetof(LiberaTopologyComputeParticle, seedAlive) == offsetof(LbGpuParticle, seedAlive), "the C struct is the GPU particle record");
+// What the kernels read of a CPU particle.
+constexpr auto kParticleLayout = liberafx::gpu::gpuParticleLayout(1u << liberafx::gpu::kLbGpuParticleColorSlot);
+static_assert(sizeof(LiberaTopologyComputeParticle) == liberafx::gpu::gpuParticleBytes(kParticleLayout), "the C struct is the GPU particle record");
 
 auto record(const LiberaCpuParticleSnapshot& particle, float age, std::uint32_t seed) -> LiberaTopologyComputeParticle
 {
+    auto values = liberafx::gpu::LbGpuParticleValues{};
+    for (auto axis = 0; axis < 3; ++axis) values.position[axis] = static_cast<float>(particle.position[axis]);
+    for (auto c = 0; c < 4; ++c) values.color[c] = static_cast<float>(particle.color[c]);
+    values.size[0] = static_cast<float>(particle.size[0]);
+    values.size[1] = static_cast<float>(particle.size[1]);
+    values.age = age;
+    values.lifetime = 1; // alive
+    values.alive = true;
+    values.seed = seed;
     auto r = LiberaTopologyComputeParticle{};
-    for (auto axis = 0; axis < 3; ++axis) r.positionAge[axis] = static_cast<float>(particle.position[axis]);
-    r.positionAge[3] = age;
-    for (auto c = 0; c < 4; ++c) r.color[c] = static_cast<float>(particle.color[c]);
-    r.sizeRotation[0] = static_cast<float>(particle.size[0]);
-    r.sizeRotation[1] = static_cast<float>(particle.size[1]);
-    r.seedAlive[0] = seed;
-    r.seedAlive[1] = 1;
+    liberafx::gpu::writeGpuParticle(&r, 0, values, kParticleLayout);
     return r;
 }
 
@@ -56,6 +55,7 @@ auto baseConstants(std::uint32_t capacity, std::uint32_t rule) -> LiberaTopology
     auto c = LiberaTopologyComputeConstants{};
     c.capacity = capacity;
     c.rule = rule | kIdentify;
+    c.particleLayout = kParticleLayout;
     c.planes = 1;
     c.tailWidth = c.tailAlpha = c.widthScale = 1;
     for (auto lane = 0; lane < 4; ++lane) c.tint[lane] = 1;
@@ -258,7 +258,7 @@ auto prepareTrail(LiberaRibbonTopology& topology, double time, const LiberaCpuPa
     for (auto index = 0u; index < capacity; ++index)
     {
         state.slotIds[index] = state.slots[index].id;
-        if (state.slots[index].used && !state.slots[index].alive) state.particles[index].seedAlive[0] = state.slots[index].seed;
+        if (state.slots[index].used && !state.slots[index].alive) state.particles[index].seed = state.slots[index].seed;
     }
     auto constants = baseConstants(capacity, LIBERA_RIBBON_TOPOLOGY_TRAIL);
     constants.trailPoints = desc.trailPoints;

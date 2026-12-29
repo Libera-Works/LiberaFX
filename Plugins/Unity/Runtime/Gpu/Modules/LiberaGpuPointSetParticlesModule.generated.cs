@@ -3,12 +3,13 @@ namespace LiberaFx.Unity
 {
     internal static partial class LiberaGpuModules
     {
-        internal static readonly LiberaGpuModule PointSetParticles = new LiberaGpuModule("LiberaGpuPointSetParticles", 16,
+        internal static readonly LiberaGpuModule PointSetParticles = new LiberaGpuModule("LiberaGpuPointSetParticles", 32,
             new[] { "Count", "Scan", "Write" },
             new[] { "_Particles", "_Region", "_Scratch" },
             new[]
             {
                 new LiberaGpuModule.Constant("_Source", false, 0, 16, false),
+                new LiberaGpuModule.Constant("_ParticleLayout", false, 16, 4, false),
             });
     }
 }

@@ -91,11 +91,11 @@ void runGpuReadBack(const std::filesystem::path& path)
     auto pool = Pool{path};
     pool.acquire();
     const auto start = pool.points();
-    auto particle = liberafx::gpu_point_set::Particle{};
-    const auto write = [&](std::uint32_t offset, auto value) { std::memcpy(reinterpret_cast<std::uint8_t*>(&particle) + offset, &value, sizeof(value)); };
-    write(liberafx::gpu::kLbGpuParticlePositionOffset, 3.0f); // x
-    write(liberafx::gpu::kLbGpuParticleLifetimeOffset, 1.0f);
-    write(liberafx::gpu::kLbGpuParticleAliveOffset, 1u);
+    std::uint32_t particle[liberafx::gpu::kLbGpuFullParticleBytes / 4]{};
+    auto values = liberafx::gpu::LbGpuParticleValues{{3, 0, 0}};
+    values.lifetime = 1;
+    values.alive = true;
+    liberafx::gpu::writeGpuParticle(particle, 0, values);
     auto filled = 0;
     for (auto set = 0u; set < start.size(); ++set)
     {
@@ -106,9 +106,9 @@ void runGpuReadBack(const std::filesystem::path& path)
         for (auto capacity = 1u; capacity <= 65536; ++capacity)
         {
             auto words = std::uint64_t{};
-            (void)libera_gpu_point_set_reference_particles(&particle, 1, capacity, 0, nullptr, 0, &words);
+            (void)libera_gpu_point_set_reference_particles(particle, 1, capacity, 0, nullptr, 0, &words);
             region.resize(words);
-            LIBERAFX_CHECK(libera_gpu_point_set_reference_particles(&particle, 1, capacity, 0, region.data(), words, &words) == LIBERA_OK);
+            LIBERAFX_CHECK(libera_gpu_point_set_reference_particles(particle, 1, capacity, 0, region.data(), words, &words) == LIBERA_OK);
             if (libera_spawnable_host_set_gpu_point_set(pool.host, root, 0, set, region.data(), region.size()) != LIBERA_OK) continue;
             ++filled;
             break;

@@ -12,8 +12,8 @@ int main()
 {
     const std::uint8_t spawn[] = {1, 2, 3}, update[] = {4, 5}, other[] = {4, 6};
     const pool::Packet packets[] = {{spawn, 3}, {update, 2}}, changed[] = {{spawn, 3}, {other, 2}};
-    auto small = pool::Program{256, 256, 8, packets, 2}; // 21 KiB a system
-    const auto systemBytes = std::uint64_t{small.capacity} * liberafx::gpu::kLbGpuParticleStrideBytes + small.customWords * 4;
+    auto small = pool::Program{256, 67, 256, 8, packets, 2}; // 21 KiB a system
+    const auto systemBytes = std::uint64_t{small.capacity} * liberafx::gpu::gpuParticleBytes(small.particleLayout) + small.customWords * 4;
     {
         auto pools = pool::ParticlePools{};
         auto places = std::vector<pool::Place>{};
@@ -84,11 +84,12 @@ int main()
         // A large system gets no place that nobody asked for, and a chunk never needs more than one dispatch or too many bytes.
         auto pools = pool::ParticlePools{};
         auto large = small;
-        large.capacity = 100000; // 8 MB a system, 3.2 MB of registers
+        large.particleLayout = liberafx::gpu::kLbGpuFullParticleLayout;
+        large.capacity = 100000; // 6.4 MB a system, 3.2 MB of registers
         auto made = std::vector<std::uint32_t>{};
         for (auto index = 0; index < 100; ++index)
             if (const auto taken = pools.take(large); taken.newChunk) made.push_back(taken.slots);
-        LIBERAFX_CHECK((made == std::vector<std::uint32_t>{1, 1, 2, 4, 8, 16, 32, 33, 33}));
+        LIBERAFX_CHECK((made == std::vector<std::uint32_t>{1, 1, 2, 4, 8, 16, 32, 41}));
         large.registerWords = 60; // 24 MB of registers
         made.clear();
         for (auto index = 0; index < 30; ++index)

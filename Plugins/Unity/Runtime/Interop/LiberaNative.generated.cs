@@ -368,7 +368,7 @@ namespace LiberaFx
         internal fixed byte discontinuityRows[96];
         internal fixed byte burstCountNode[16];
         internal fixed byte burstValueNode[16];
-        internal uint pointSetPublishCount, nodePackCount, eventSpawnSet, eventSpawnPerEvent, constraintCount, reserved;
+        internal uint pointSetPublishCount, nodePackCount, eventSpawnSet, eventSpawnPerEvent, constraintCount, particleLayout;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -1143,7 +1143,7 @@ namespace LiberaFx
     {
         internal uint structSize, capacity, customWords, registerWords;
         internal NativeGpuPoolPacket* packets;
-        internal uint packetCount;
+        internal uint packetCount, particleLayout;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -1272,15 +1272,15 @@ namespace LiberaFx
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe partial struct NativeGpuWorkBlend
     {
-        internal uint structSize, owner, particles, previous, drawn, capacity, particleBase;
+        internal uint structSize, owner, particles, previous, drawn, capacity, particleBase, particleLayout;
         internal float alpha;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe partial struct NativeGpuWorkMetaballs
     {
-        internal uint structSize, owner, particles, outputs, triangleTable, count, particleBase, outputStride, position, right, up, color;
-        internal uint maxGridResolution, maxVertices;
+        internal uint structSize, owner, particles, outputs, triangleTable, count, particleBase, particleLayout, outputStride, position;
+        internal uint right, up, color, maxGridResolution, maxVertices;
         internal float isoLevel, voxelSize;
         internal fixed float rows[12];
         internal uint vertices, drawArgs;
@@ -1313,7 +1313,7 @@ namespace LiberaFx
     internal unsafe partial struct NativeGpuWorkPointSet
     {
         internal uint structSize, owner, particles, points, segments, counters, region, scratch, slots, pointCapacity, primitiveCapacity;
-        internal uint events;
+        internal uint events, particleLayout;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -1374,10 +1374,10 @@ namespace LiberaFx
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe partial struct NativeGpuWorkTopology
     {
-        internal uint structSize, owner, stage, capacity, builtCapacity, reset, rule, metric, falloff, aggregate, passes, includeSelf;
-        internal uint links, trailPoints, maxNeighbors, subdivisions, curve, crossRibbon, loop, valueRows, uvMode, particles, drawn;
-        internal uint pointRows, history, meta, points, segments, counters, drawnPoints, drawnSegments, drawnCounters, starts, ranks;
-        internal uint outputs, customProgram, customRegisters, customStride, customLinkTo, customWidth, customColor, customWrap;
+        internal uint structSize, owner, stage, capacity, particleLayout, builtCapacity, reset, rule, metric, falloff, aggregate, passes;
+        internal uint includeSelf, links, trailPoints, maxNeighbors, subdivisions, curve, crossRibbon, loop, valueRows, uvMode, particles;
+        internal uint drawn, pointRows, history, meta, points, segments, counters, drawnPoints, drawnSegments, drawnCounters, starts;
+        internal uint ranks, outputs, customProgram, customRegisters, customStride, customLinkTo, customWidth, customColor, customWrap;
         internal uint customInputCount, customData, customDataStride, pointValueCount;
         internal float time, maxAge, minDistance, maxSegment, maxLength, tailWidth, tailAlpha, width, radius, maxDistance, blendWeight;
         internal float filterLength;
@@ -1432,7 +1432,7 @@ namespace LiberaFx
         internal uint iterations, substeps, idOffset, prevOffset, restOffset, invMassOffset, linkOffset, restScaleOffset, tensionOffset;
         internal uint shapeCount;
         internal float compliance, bendCompliance, damping, breakStretch, collideRadius, collideFriction;
-        internal uint topologyCount, spare;
+        internal uint topologyCount, particleLayout;
         internal NativeGpuWorkLinks* topologies;
     }
 
@@ -1441,12 +1441,13 @@ namespace LiberaFx
     {
         internal uint structSize, owner, particles, cells, count, slots;
         internal float cell;
+        internal uint particleLayout;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe partial struct NativeGpuWorkFieldGather
     {
-        internal uint structSize, owner, particles, customData, count, channel, customStride, customOffset, customWidth;
+        internal uint structSize, owner, particles, customData, count, particleLayout, channel, customStride, customOffset, customWidth;
         internal fixed uint dims[3];
         internal float cell;
         internal fixed float gridRows[12];
@@ -2041,11 +2042,11 @@ namespace LiberaFx
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe partial struct NativeTopologyComputeParticle
     {
-        internal fixed float positionAge[4];
-        internal fixed float velocityLifetime[4];
+        internal fixed float position[3];
+        internal float age, lifetime;
+        internal uint seed;
+        internal fixed float size[2];
         internal fixed float color[4];
-        internal fixed float sizeRotation[4];
-        internal fixed uint seedAlive[4];
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -2053,7 +2054,7 @@ namespace LiberaFx
     {
         internal uint capacity, rule, trailPoints, pointCapacity, segmentCapacity, planes, uvMode, reset;
         internal float time, maxAge, minDistance, maxSegment, tailWidth, tailAlpha, widthScale;
-        internal uint reserved;
+        internal uint particleLayout;
         internal fixed float uv[4];
         internal fixed float tint[4];
         internal fixed float center[4];
@@ -2950,7 +2951,7 @@ namespace LiberaFx
         internal const int LIBERA_DRAW_BATCH_BOXED = 2;
 
         // liberafx/renderer/Sprite.h
-        internal const int LIBERA_CPU_SPRITE_GPU_LAYOUT_ROWS = 15;
+        internal const int LIBERA_CPU_SPRITE_GPU_LAYOUT_ROWS = 63;
         internal const int LIBERA_DRAW_SPRITE = 0;
         internal const int LIBERA_DRAW_MODEL = 1;
         internal const int LIBERA_DRAW_METABALL = 2;
@@ -3270,7 +3271,7 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_gpu_particle_layout(ref NativeGpuParticleLayout outLayout);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_gpu_particle_storage_bytes(uint capacity, uint customStride, out ulong outBytes);
+        internal static extern NativeResult libera_gpu_particle_storage_bytes(uint capacity, uint particleLayout, uint customStride, out ulong outBytes);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_gpu_particle_valid_attribute(uint slot, uint type, uint customStride, out uint outValid);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]

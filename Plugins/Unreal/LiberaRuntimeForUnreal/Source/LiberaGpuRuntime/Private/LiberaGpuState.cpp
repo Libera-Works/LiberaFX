@@ -3,8 +3,6 @@
 #include "LiberaGpuWork.h"
 #include "Render/LiberaRenderViewTokens.h"
 
-using liberafx::gpu::kLbGpuParticleStrideBytes;
-
 FRHITexture* FLiberaGpuRenderTexture::GetTexture() const
 {
     if (bBuiltinWhite) return GWhiteTexture ? GWhiteTexture->TextureRHI.GetReference() : nullptr;

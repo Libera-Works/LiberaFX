@@ -9,7 +9,7 @@
   "source": "GpuTopology.lsl",
   "imports": [ "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/Random.lsl", "../GpuShared/LinkRandom.lsl", "../GpuShared/RibbonMaterialValues.lsl", "../GpuShared/RibbonParticleRows.lsl", "../GpuShared/RibbonPointValues.lsl", "../GpuShared/GpuRibbonUv.lsl", "../GpuTopologyStrip/GpuTopologyStrip.lsl", "../GpuShared/GpuRibbonSpare.lsl" ],
   "resources": [
-    { "name": "Particles", "kind": "buffer", "type": "LiberaParticle", "rows": true },
+    { "name": "Particles", "kind": "buffer", "type": "LiberaParticle", "rows": true, "layout": "ParticleLayout" },
     // Trail history: per slot TrailPoints entries of 3 float4 (position + time, color, (width, emitted, 0, 0)).
     // emitted (#149): the trail's length up to this point since it began (Tile (World) U origin; wrapped into
     // [0, repeat length) when UvMode is 4 and Uv.y is 0). #341: behind them, the value rows recorded with each point.
@@ -34,7 +34,7 @@
     { "name": "PointRows", "kind": "buffer", "type": "float4" },
     // #277: the particles the built points show: a fixed-step effect's between its last two steps (gpu-particle-blend), else
     // Particles again. Only Build reads it; links, order, neighbours and Trail history come from Particles.
-    { "name": "Drawn", "kind": "buffer", "type": "LiberaParticle", "rows": true },
+    { "name": "Drawn", "kind": "buffer", "type": "LiberaParticle", "rows": true, "layout": "ParticleLayout" },
     // #225: the program's named attributes, and which of them a point's value rows hold (GpuShared/RibbonPointValues.lsl).
     // Bindings: 10 storage buffers (Unreal and Unity: 5 SRVs and 5 UAVs, of 64 and 8).
     { "name": "CustomData", "kind": "buffer", "type": "uint" },
@@ -61,6 +61,8 @@
     { "name": "TailWidth", "type": "float" },
     { "name": "TailAlpha", "type": "float" },
     { "name": "WidthScale", "type": "float" },
+    // The layout word of Particles and Drawn (GpuShared/GpuLayout.generated.lsl): which rows of 16 bytes each has.
+    { "name": "ParticleLayout", "type": "uint" },
     { "name": "Uv", "type": "float4" },
     { "name": "Tint", "type": "float4" },
     // Radial: xyz the center. Trail: w Max Length (#149, 0 off).

@@ -78,7 +78,7 @@ FRDGBufferRef FLiberaGpuFieldReadback::ClearedCells(FRDGBuilder& graph)
     return cells;
 }
 
-void FLiberaGpuFieldReadback::AddPasses(FRHICommandListImmediate&, FRDGBuilder& graph, FRDGBufferRef particles, int32 capacity, const TCHAR* profileName)
+void FLiberaGpuFieldReadback::AddPasses(FRHICommandListImmediate&, FRDGBuilder& graph, FRDGBufferRef particles, int32 capacity, uint32 particleLayout, const TCHAR* profileName)
 {
     const auto free = BeginStep();
     if (free < 0 || capacity <= 0 || !particles) return;
@@ -86,6 +86,7 @@ void FLiberaGpuFieldReadback::AddPasses(FRHICommandListImmediate&, FRDGBuilder& 
     auto cells = ClearedCells(graph);
     auto input = liberafx::gpu_work::FieldReduceInput{};
     input.capacity = uint32(capacity);
+    input.particleLayout = particleLayout;
     input.slots = uint32(Source.Slots);
     input.cell = Source.Cell;
     static auto builder = liberafx::gpu_work::Builder{}; // render thread; keeps its memory

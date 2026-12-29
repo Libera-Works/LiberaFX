@@ -217,6 +217,11 @@ int32 ULiberaGpuEffectRuntime::GetParticleCapacity() const
     return State ? State->Capacity : 0;
 }
 
+uint32 ULiberaGpuEffectRuntime::GetParticleBytes() const
+{
+    return State ? State->ParticleBytes() : 0;
+}
+
 int32 ULiberaGpuEffectRuntime::GetStepInstanceCount(const FString& flowId) const
 {
     const auto* step = State ? State->Flow.FindByPredicate([&](const auto& item) { return item.Id == flowId; }) : nullptr;

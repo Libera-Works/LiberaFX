@@ -207,7 +207,7 @@ bool FLiberaFixedStepTest::RunTest(const FString &)
     const auto &reference = runs[60];
     // 30 per second for 1 s plus the bursts of 5 and 3.
     TestEqual(TEXT("60 fps: the CPU system holds 38 particles"), reference.Cpu.Num(), 38);
-    // The same particles live on the GPU (80-byte particles, alive flag at byte 68, as in SpawnTiming).
+    // The same particles live on the GPU (as in SpawnTiming).
     TestEqual(TEXT("60 fps: the GPU system holds 38 particles"), CountAlive(reference.Gpu), 38);
     for (const auto fps : {30, 144})
     {

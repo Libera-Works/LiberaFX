@@ -79,7 +79,7 @@ namespace LiberaFx.Unity
         }
 
         /// <summary>After the interpreter wrote this step's particles: clear, gather, download asynchronously.</summary>
-        internal unsafe void Step(ComputeBuffer particles, ComputeBuffer custom, int capacity, int customStride)
+        internal unsafe void Step(ComputeBuffer particles, uint particleLayout, ComputeBuffer custom, int capacity, int customStride)
         {
             if (!Enabled || disposed || particles == null || capacity <= 0 || pending >= Ring) return; // never wait
             if (payload.channel == 2 && (custom == null || customStride <= 0)) return;
@@ -87,6 +87,7 @@ namespace LiberaFx.Unity
             LiberaGpuWork.Clear(); // an exception may have left some
             ref var item = ref LiberaGpuWork.AddGather(work, particles, custom);
             item.count = (uint)count;
+            item.particleLayout = particleLayout;
             item.channel = (uint)payload.channel;
             item.customStride = (uint)Math.Max(customStride, 0);
             item.customOffset = (uint)payload.customOffset;

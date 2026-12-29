@@ -101,7 +101,7 @@ auto setupParticleFields(RenderingDevice& device, const GpuWorkPrograms& program
 }
 
 auto recordParticleFields(RenderingDevice& device, const GpuWorkPrograms& programs, std::uint32_t capacity,
-    std::uint32_t customFloatStride, const float* drawRows, const std::vector<std::shared_ptr<GpuParticleGatherState>>& states) -> bool
+    std::uint32_t particleLayout, std::uint32_t customFloatStride, const float* drawRows, const std::vector<std::shared_ptr<GpuParticleGatherState>>& states) -> bool
 {
     double draw[16]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     if (drawRows)
@@ -140,6 +140,7 @@ auto recordParticleFields(RenderingDevice& device, const GpuWorkPrograms& progra
         input.particles = particles;
         input.words = state.words();
         input.channel = config.channel;
+        input.particleLayout = particleLayout;
         input.customStride = customFloatStride;
         input.customOffset = config.customOffset;
         input.customWidth = config.customWidth;

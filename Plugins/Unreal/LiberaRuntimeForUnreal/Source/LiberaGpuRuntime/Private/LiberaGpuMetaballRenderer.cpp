@@ -186,6 +186,7 @@ bool ULiberaGpuEffectRuntime::WriteMetaballSurface(const TSharedPtr<FLiberaGpuMe
                 auto input = liberafx::gpu_work::MetaballInput{};
                 input.count = uint32(count);
                 input.particleBase = particleBase;
+                input.particleLayout = step->ParticleLayout;
                 input.outputStride = uint32(step->RenderStride);
                 input.positionSlot = uint32(step->RenderPositionSlot);
                 input.rightSlot = uint32(step->RenderRightSlot);

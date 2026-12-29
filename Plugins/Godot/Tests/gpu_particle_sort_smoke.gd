@@ -31,7 +31,7 @@ func run() -> void:
 		var capacity: int = item["capacity"]
 		var particles := PackedByteArray()
 		particles.resize(capacity * GpuParticles.STRIDE)
-		# A fixture particle: Position, Age, Velocity, Lifetime, Color, Size, Rotation, one free; alive is a list of its own.
+		# A fixture particle: Position, Age, Velocity, Lifetime, Color, Size, Rotation, one free; alive is a list of its own, and a dead particle has a Lifetime of 0.
 		for slot in capacity:
 			var at := slot * GpuParticles.STRIDE
 			var lane := slot * 16
@@ -39,7 +39,7 @@ func run() -> void:
 				for component in spec[1]:
 					particles.encode_float(at + GpuParticles.OFFSETS[spec[0]] + component * 4, item["particles"][lane])
 					lane += 1
-			particles.encode_u32(at + GpuParticles.OFFSETS["Alive"], int(item["alive"][slot]))
+			particles.encode_float(at + GpuParticles.OFFSETS["Lifetime"], 1.0 if int(item["alive"][slot]) != 0 else 0.0)
 		var outputs := PackedFloat32Array(item["outputs"])
 		var camera := PackedFloat32Array([item["camera"][0], item["camera"][1], item["camera"][2],
 			item["camera"][4], item["camera"][5], item["camera"][6]])

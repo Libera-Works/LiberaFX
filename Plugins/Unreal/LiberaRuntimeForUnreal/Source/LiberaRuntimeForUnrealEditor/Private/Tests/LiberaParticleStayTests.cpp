@@ -60,7 +60,7 @@ bool Compare(FAutomationTestBase &test, AActor *actor, ULiberaSpawnableComponent
             test.AddError(report);
             return false;
         }
-        if (state.Num() != capacity * static_cast<int32>(liberafx::gpu::kLbGpuParticleStrideBytes)) continue; // another system
+        if (state.Num() != capacity * static_cast<int32>(liberafx::gpu::kLbGpuFullParticleBytes)) continue; // another system
         auto same = true;
         for (auto slot = 0; slot < capacity; ++slot)
         {

@@ -28,11 +28,17 @@ inline float LiberaParticleGetLifetime(LiberaParticle p) { return p.velocityLife
 inline void LiberaParticleSetLifetime(LiberaParticle& p, float value) { p.velocityLifetime.w = value; }
 inline bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 inline void LiberaParticleSetAlive(LiberaParticle& p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
-// The stored word: anything above 1 is a damaged buffer.
-inline uint LiberaParticleAliveWord(LiberaParticle p) { return p.seedAlive.y; }
-// #347: in an event copy the word holds the names of its events, one bit for each; 0 is no event.
-uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
-void LiberaEventSetNames(LiberaParticle& p, uint names) { p.seedAlive.y = names; }
+// #347: an event copy holds its names in the place of its Lifetime, one bit for each (0: no event), and the part of its life
+// that has gone in the place of its Age. The names are a number and not bits, which a GPU may take for 0.
+uint LiberaEventGetNames(LiberaParticle p) { return uint(LiberaParticleGetLifetime(p)); }
+LiberaParticle LiberaEventCopy(LiberaParticle p, uint names)
+{
+    float life = LiberaParticleGetLifetime(p);
+    LiberaParticleSetAge(p, life > 0.0 ? clamp(LiberaParticleGetAge(p) / life, 0.0, 1.0) : 0.0);
+    LiberaParticleSetLifetime(p, float(names));
+    LiberaParticleSetAlive(p, names != 0u);
+    return p;
+}
 inline uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 inline void LiberaParticleSetSeed(LiberaParticle& p, uint value) { p.seedAlive.x = value; }
 // All bytes zero: no particle.

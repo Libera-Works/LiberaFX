@@ -289,6 +289,8 @@ public:
     int32 GetStepInstanceCount(const FString& flowId) const;
     /// Particle capacity: the instance count of each model step's primitive.
     int32 GetParticleCapacity() const;
+    /// #225: bytes of one particle on the GPU, without its custom data.
+    uint32 GetParticleBytes() const;
     /// Queues the GPU Scene write of a model or sprite step's instances into its ISM primitive (already
     /// in the scene, with GetStepInstanceCount() instances and 4 custom data floats, 20 for a sprite:
     /// colour, then the system channels 4-19): its Render Graph is
@@ -367,8 +369,8 @@ public:
     // Explicit development-only diagnostic; never used by gameplay rendering.
     bool VerifyGpuSmoke(FString& report);
     bool VerifyGeneratedTextureFramebuffer(FString& report);
-    // Tests: copies the first `count` 80-byte particles (position/age, velocity/lifetime,
-    // color, size/rotation, seed/alive) of the live buffer to the CPU.
+    // Tests: copies the first `count` particles of the live buffer to the CPU, with every row whatever the program
+    // stores (liberafx::gpu::fullGpuParticles; read them with readGpuParticle).
     bool ReadParticlesForTest(int32 count, TArray<uint8>& bytes, FString& report);
     // #296 tests: the pool, chunk and slot this system's particles live in (all -1 when it has none).
     bool ReadPoolSlotForTest(FIntVector& place);
@@ -381,7 +383,7 @@ public:
     // #455 tests: the next read-backs of all fluids come back empty.
     static void LoseFluidReadbacksForTest(int32 count);
     // #250 tests: the previous-step copy and the particles drawn (the blend of the copy and the live buffer while
-    // blended, else the live buffer), the first `count` 80-byte particles of each.
+    // blended, else the live buffer), the first `count` particles of each, with every row.
     bool ReadRenderBlendForTest(int32 count, TArray<uint8>& previous, TArray<uint8>& drawn, bool& blended, FString& report);
     // Tests (#212): the 16 SpawnState words (LbGpuEventSpawn.h) of a program that spawns per GPU event.
     bool ReadSpawnStateForTest(TArray<uint32>& words, FString& report);
@@ -394,7 +396,7 @@ public:
     int32 GetTopologyCount() const;
     bool ReadTopologyForTest(int32 index, int32 pointCount, TArray<uint32>& counters, TArray<FVector4f>& points, FString& report);
     // Tests (#140): records publish `index`'s snapshot from the current buffers (no readback), then copies its region and
-    // the inputs it read: the particle buffer (capacity x 80 bytes), or the topology's points (point capacity x 12
+    // the inputs it read: the particles (capacity, with every row), or the topology's points (point capacity x 12
     // floats), segments (point capacity words) and the 8 shared counters.
     bool ReadPointSetPublishForTest(int32 index, TArray<uint32>& region, TArray<uint8>& particles, TArray<FVector4f>& points,
         TArray<uint32>& segments, TArray<uint32>& counters, FString& report);

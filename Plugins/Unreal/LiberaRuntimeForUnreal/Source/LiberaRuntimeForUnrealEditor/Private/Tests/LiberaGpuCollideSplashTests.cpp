@@ -177,7 +177,7 @@ bool FLiberaGpuCollideSplashTest::RunTest(const FString &)
             return false;
         }
         std::vector<std::uint32_t> reference;
-        liberafx::gpu_point_set::publishParticles(reinterpret_cast<const liberafx::gpu_point_set::Particle *>(copies.GetData()),
+        liberafx::gpu_point_set::publishParticles(copies.GetData(),
                                                   desc.Slots, desc.Points, reference, desc.Events);
         FString first;
         if (!TestEqual(FString::Printf(TEXT("Frame %d: Drop hits = Core's publishParticles %s"), frame, *first),

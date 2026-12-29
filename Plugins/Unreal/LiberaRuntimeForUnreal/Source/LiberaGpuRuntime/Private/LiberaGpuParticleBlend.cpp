@@ -7,8 +7,6 @@
 #include "LiberaGpuState.h"
 #include "LiberaGpuWork.h"
 
-using liberafx::gpu::kLbGpuParticleStrideBytes;
-
 void FLiberaGpuState::CaptureRenderPrevious(FRHICommandListImmediate& commandList)
 {
     const auto& resources = ParticleResources;
@@ -16,9 +14,9 @@ void FLiberaGpuState::CaptureRenderPrevious(FRHICommandListImmediate& commandLis
     FRDGBuilder graph(commandList);
     const auto particles = graph.RegisterExternalBuffer(resources->ParticleBuffer());
     const auto previous = resources->PreviousParticles ? graph.RegisterExternalBuffer(resources->PreviousParticles)
-        : graph.CreateBuffer(LiberaGpuParticlesDesc(uint32(Capacity)), TEXT("LiberaGpu.PreviousParticles"));
+        : graph.CreateBuffer(LiberaGpuParticlesDesc(uint32(Capacity), ParticleLayout), TEXT("LiberaGpu.PreviousParticles"));
     // #278: a pooled system's slot.
-    AddCopyBufferPass(graph, previous, 0, particles, uint64(resources->ParticleBase()) * kLbGpuParticleStrideBytes, uint64(Capacity) * kLbGpuParticleStrideBytes);
+    AddCopyBufferPass(graph, previous, 0, particles, uint64(resources->ParticleBase()) * ParticleBytes(), uint64(Capacity) * ParticleBytes());
     resources->PreviousParticles = graph.ConvertToExternalBuffer(previous);
     graph.Execute();
 }
@@ -36,7 +34,7 @@ void FLiberaGpuState::AddTopologyPasses(FRDGBuilder& graph, FRDGBufferRef partic
         if ((topology.Draw.Links != 0 ? int32(topology.Draw.Group) : INDEX_NONE) != linkGroup) continue;
         if (topology.Draw.bPublishOnly && stage == ELiberaGpuTopologyStage::Frame) continue; // whole after its step
         topology.PointsToEffect = topology.Draw.bDirect ? topology.OwnDraw : topology.OwnDraw * systemDraw;
-        AddLiberaGpuTopologyBuildPasses(graph, topology, particles, drawn, customData, CustomFloatStride, Capacity, time, stage, *ProfileName);
+        AddLiberaGpuTopologyBuildPasses(graph, topology, particles, drawn, ParticleLayout, customData, CustomFloatStride, Capacity, time, stage, *ProfileName);
     }
 }
 
@@ -62,10 +60,11 @@ void FLiberaGpuState::MixParticles(FRHICommandListImmediate& commandList, float 
         return;
     FRDGBuilder graph(commandList);
     const auto drawn = resources->BlendedParticles ? graph.RegisterExternalBuffer(resources->BlendedParticles)
-        : graph.CreateBuffer(LiberaGpuParticlesDesc(uint32(Capacity)), TEXT("LiberaGpu.BlendedParticles"));
+        : graph.CreateBuffer(LiberaGpuParticlesDesc(uint32(Capacity), ParticleLayout), TEXT("LiberaGpu.BlendedParticles"));
     auto input = liberafx::gpu_work::ParticleBlendInput{};
     input.capacity = uint32(Capacity);
     input.particleBase = resources->ParticleBase(); // #278
+    input.particleLayout = ParticleLayout;
     input.alpha = alpha;
     static auto builder = liberafx::gpu_work::Builder{}; // render thread; keeps its memory
     builder.reset();
@@ -119,8 +118,8 @@ bool ULiberaGpuEffectRuntime::ReadRenderBlendForTest(int32 count, TArray<uint8>&
         report = TEXT("No GPU particles to read.");
         return false;
     }
-    previous.SetNumZeroed(count * kLbGpuParticleStrideBytes);
-    drawn.SetNumZeroed(count * kLbGpuParticleStrideBytes);
+    previous.SetNumZeroed(count * liberafx::gpu::kLbGpuFullParticleBytes);
+    drawn.SetNumZeroed(count * liberafx::gpu::kLbGpuFullParticleBytes);
     auto copied = false;
     ENQUEUE_RENDER_COMMAND(LiberaGpuRenderBlendReadback)(
         [state = State, &previous, &drawn, &blended, &copied](FRHICommandListImmediate& commandList)
@@ -130,13 +129,14 @@ bool ULiberaGpuEffectRuntime::ReadRenderBlendForTest(int32 count, TArray<uint8>&
             if (!resources->PreviousParticles || !resources->DrawnParticles()) return;
             const auto read = [&](const TRefCountPtr<FRDGPooledBuffer>& buffer, uint32 base, TArray<uint8>& bytes)
             {
+                const auto size = uint32(bytes.Num() / liberafx::gpu::kLbGpuFullParticleBytes) * state->ParticleBytes();
                 FRHIGPUBufferReadback readback(TEXT("LiberaGpu.RenderBlendTest"));
                 FRDGBuilder graph(commandList);
-                AddEnqueueCopyPass(graph, &readback, LiberaGpuOwnParticles(graph, buffer, base, uint32(state->Capacity)), bytes.Num());
+                AddEnqueueCopyPass(graph, &readback, LiberaGpuOwnParticles(graph, buffer, base, uint32(state->Capacity), state->ParticleLayout), size);
                 graph.Execute();
                 if (!WaitForLiberaGpuReadback(commandList, readback)) return false;
-                const auto* data = readback.Lock(bytes.Num());
-                if (data) FMemory::Memcpy(bytes.GetData(), data, bytes.Num());
+                const auto* data = readback.Lock(size);
+                if (data) liberafx::gpu::fullGpuParticles(bytes.GetData(), data, size / state->ParticleBytes(), state->ParticleLayout);
                 readback.Unlock();
                 return data != nullptr;
             };

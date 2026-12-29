@@ -42,7 +42,7 @@ void FLiberaGpuPointSetPublish::TakeReadbacks()
         if (bPending[index] && Enqueued[index] <= Enqueued[newest]) bPending[index] = bForgotten[index] = false;
 }
 
-void FLiberaGpuPointSetPublish::AddSnapshotPasses(FRDGBuilder& graph, FRDGBufferRef particles, const FLiberaGpuTopology* topology,
+void FLiberaGpuPointSetPublish::AddSnapshotPasses(FRDGBuilder& graph, FRDGBufferRef particles, uint32 particleLayout, const FLiberaGpuTopology* topology,
     const TCHAR* profileName, bool readBack)
 {
     if (readBack) TakeReadbacks();
@@ -61,6 +61,7 @@ void FLiberaGpuPointSetPublish::AddSnapshotPasses(FRDGBuilder& graph, FRDGBuffer
         input.slots = Desc.Slots;
         input.points = Desc.Points;
         input.events = Desc.Events;
+        input.particleLayout = particleLayout;
         liberafx::gpu_work::addPointSetParticles(builder, input, {0, 1, 2});
         const FLiberaGpuWorkInput given[]{{particles, nullptr}, {region, nullptr}, {scratch, nullptr}};
         AddLiberaGpuWork(graph, builder.view(), given, nullptr, profileName);

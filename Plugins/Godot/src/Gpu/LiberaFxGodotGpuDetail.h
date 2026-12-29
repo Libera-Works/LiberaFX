@@ -205,7 +205,7 @@ void releaseParticleSort(RenderingDevice& device, gpu_detail::GpuParticleSortRes
 auto recordParticleSort(RenderingDevice& device, const gpu_detail::GpuWorkPrograms& programs, Emitter& emitter) -> bool;
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
 // Verification: the production sort passes on a local RenderingDevice over one case of the shared fixture
-// (gpu-particle-sort.json); order gets the slots in draw order. particles: kLbParticleStride bytes per slot.
+// (gpu-particle-sort.json); order gets the slots in draw order. particles: kLbGpuFullParticleBytes per slot.
 auto testParticleSort(const PackedByteArray& particles, const PackedFloat32Array& outputs, const PackedFloat32Array& camera,
     std::uint32_t capacity, std::uint32_t stride, std::uint32_t positionOffset, std::uint32_t mode, PackedInt64Array& order,
     String& error, const PackedInt64Array* plan = nullptr) -> Result;

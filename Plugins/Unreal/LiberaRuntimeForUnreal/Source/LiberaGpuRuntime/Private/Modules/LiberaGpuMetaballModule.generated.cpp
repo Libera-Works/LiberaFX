@@ -14,13 +14,14 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuMetaballParameters, )
     SHADER_PARAMETER(uint32, LiberaGpuMetaballCapacity)
     SHADER_PARAMETER(uint32, LiberaGpuMetaballOutputStride)
     SHADER_PARAMETER(uint32, LiberaGpuMetaballParticleBase)
+    SHADER_PARAMETER(uint32, LiberaGpuMetaballParticleLayout)
     SHADER_PARAMETER(FUintVector4, LiberaGpuMetaballSlots)
     SHADER_PARAMETER(float, LiberaGpuMetaballIsoLevel)
     SHADER_PARAMETER(float, LiberaGpuMetaballVoxelSize)
     SHADER_PARAMETER(uint32, LiberaGpuMetaballMaxGridResolution)
     SHADER_PARAMETER(uint32, LiberaGpuMetaballMaxVertices)
     SHADER_PARAMETER_ARRAY(FVector4f, LiberaGpuMetaballRows, [3])
-    SHADER_PARAMETER(uint32, L67094f38LayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
+    SHADER_PARAMETER(uint32, Ld8bb7beaLayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
 END_SHADER_PARAMETER_STRUCT()
 
 LIBERA_GPU_STAGE_PASS(FLiberaGpuMetaballStage, FLiberaGpuMetaballParameters)
@@ -55,6 +56,7 @@ const FLiberaGpuModule& LiberaGpuMetaballModule()
             {STRUCT_OFFSET(FParameters, LiberaGpuMetaballCapacity), 0, 4},
             {STRUCT_OFFSET(FParameters, LiberaGpuMetaballOutputStride), 4, 4},
             {STRUCT_OFFSET(FParameters, LiberaGpuMetaballParticleBase), 8, 4},
+            {STRUCT_OFFSET(FParameters, LiberaGpuMetaballParticleLayout), 12, 4},
             {STRUCT_OFFSET(FParameters, LiberaGpuMetaballSlots), 16, 16},
             {STRUCT_OFFSET(FParameters, LiberaGpuMetaballIsoLevel), 32, 4},
             {STRUCT_OFFSET(FParameters, LiberaGpuMetaballVoxelSize), 36, 4},

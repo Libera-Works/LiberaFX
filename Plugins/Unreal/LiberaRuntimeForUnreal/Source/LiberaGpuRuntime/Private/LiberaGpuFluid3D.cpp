@@ -122,7 +122,7 @@ void FLiberaGpuFluid3D::AddPasses(FRDGBuilder& graph, const liberafx::gpu::Fluid
     if (sprays)
         for (const auto& spray : Sprays)
         {
-            records.Add(graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(kLbGpuParticleRowBytes, fluid3DEventPoints(Settings) * kLbGpuParticleRows),
+            records.Add(graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(kLbGpuParticleRowBytes, fluid3DEventPoints(Settings) * kLbGpuFullParticleRows),
                 TEXT("LiberaFluid3D.SurfaceEvents")));
             wanted.Add({spray.Events, give({records.Last()})});
         }
@@ -134,7 +134,7 @@ void FLiberaGpuFluid3D::AddPasses(FRDGBuilder& graph, const liberafx::gpu::Fluid
     builder.reset();
     const auto result = addFluid3DStep(builder, Work, Settings, step);
     AddLiberaGpuWork(graph, builder.view(), inputs, nullptr, nullptr, GMaxRHIFeatureLevel, readbacks);
-    for (auto index = 0; index < records.Num(); ++index) Sprays[index].Publish->AddSnapshotPasses(graph, records[index], nullptr, profileName, false);
+    for (auto index = 0; index < records.Num(); ++index) Sprays[index].Publish->AddSnapshotPasses(graph, records[index], kLbGpuFullParticleLayout, nullptr, profileName, false);
     if (!result.valid)
     {
         // No list, no copies.

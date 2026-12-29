@@ -1,6 +1,6 @@
 // Render Graph evaluation. Shared operations come from GpuInterpreterCore.lsl; this kernel adds
 // the render globals (time, view and draw rows, size scale, quality tier, view projection), custom particle
-// attributes (#127: the named slots read CustomData, Instructions[3].y words per particle, as in GpuParticle.lsl)
+// attributes (#127: the named slots read CustomData, the upper half of Instructions[3].y words per particle, as in GpuParticle.lsl)
 // and op 18, which writes an output.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 

@@ -250,7 +250,7 @@ auto PackageGpuRenderer::create(const host::EffectPlan& plan, const Textures& te
                 result = setupEmitter(*impl->device, impl->publishShader, impl->publishPipeline, emitter, error);
                 if (result == Result::Ok) {
                     result = setupTopologies(*impl->device, impl->topologyPipelines, emitter.particles, emitter.drawParticles(),
-                        emitter.customStorage, emitter.customFloatStride, emitter.capacity,
+                        emitter.particleLayout, emitter.customStorage, emitter.customFloatStride, emitter.capacity,
                         emitter.topologyDraws, emitter.topologies, error);
                 }
                 if (result == Result::Ok && emitter.metaball) {

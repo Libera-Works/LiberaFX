@@ -7,7 +7,7 @@ auto gpuParticleBlendModule() -> const GpuWorkModule&
     static const GpuWorkKernel kernels[]{
         {"LiberaFX gpu-particle-blend Blend", liberafx::gpu::shaders::kLbGpuParticleBlend},
     };
-    static const GpuWorkModule made{kernels, 1, 3, 16, 12};
+    static const GpuWorkModule made{kernels, 1, 3, 16, 16};
     return made;
 }
 }

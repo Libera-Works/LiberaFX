@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.InteropServices;
 using UnityEngine;
 
 namespace LiberaFx.Unity
@@ -21,7 +22,7 @@ namespace LiberaFx.Unity
         ComputeShader copyShader;
         int copyKernel;
         static readonly int CopySourceId = Shader.PropertyToID("SourceParticles"), CopyTargetId = Shader.PropertyToID("TargetParticles"),
-            CopyElementsId = Shader.PropertyToID("Elements"), CopyFirstId = Shader.PropertyToID("FirstElement"),
+            CopyElementsId = Shader.PropertyToID("Elements"), CopyFirstId = Shader.PropertyToID("FirstElement"), CopyRowsId = Shader.PropertyToID("ParticleRows"),
             CopySourceFirstId = Shader.PropertyToID("SourceFirst"), CopySourceWordsId = Shader.PropertyToID("SourceWords"),
             CopyTargetWordsId = Shader.PropertyToID("TargetWords"), ParticleBaseId = Shader.PropertyToID("_ParticleBase"),
             DrawParticleBaseId = Shader.PropertyToID("_LiberaParticleBase");
@@ -76,13 +77,14 @@ namespace LiberaFx.Unity
         }
 
         void AddBlend(float blend) =>
-            LiberaGpuWork.AddBlend(blendWork, resources.particles, resources.ParticleBase, blendPrevious, blendDrawn, program.capacity, blend);
+            LiberaGpuWork.AddBlend(blendWork, resources.particles, program.particleLayout, resources.ParticleBase, blendPrevious, blendDrawn, program.capacity, blend);
 
         // An exact copy, word for word (Graphics.CopyBuffer takes GraphicsBuffers, the particles are ComputeBuffers):
         // CopyParticles of LiberaParticlePayloadCopy.compute, in passes of at most 65535 groups.
         void Copy(ComputeBuffer source, ComputeBuffer destination, int sourceFirst)
         {
             copyShader.SetInt(CopySourceFirstId, sourceFirst);
+            copyShader.SetInt(CopyRowsId, LiberaGpuLayout.Rows(program.particleLayout));
             copyShader.SetBuffer(copyKernel, CopySourceId, source);
             copyShader.SetBuffer(copyKernel, CopyTargetId, destination);
             copyShader.SetInt(CopyElementsId, program.capacity);
@@ -116,19 +118,21 @@ namespace LiberaFx.Unity
             }
         }
 
-        // Test: the previous step (null before one is copied) and the drawn particles, LiberaGpuLayout.ParticleWords a slot.
+        // Test: the previous step (null before one is copied) and the drawn particles, every row of a slot (LiberaGpuLayout.FullLayout).
         internal bool ReadRenderBlendForTest(out float[] previous, out float[] drawn)
         {
             previous = drawn = null;
             if (blendDrawn == null) return false;
-            drawn = new float[program.capacity * LiberaGpuLayout.ParticleWords];
-            blendDrawn.GetData(drawn);
-            if (blendPreviousValid)
-            {
-                previous = new float[program.capacity * LiberaGpuLayout.ParticleWords];
-                blendPrevious.GetData(previous);
-            }
+            drawn = Words(blendDrawn);
+            if (blendPreviousValid) previous = Words(blendPrevious);
             return true;
+        }
+
+        float[] Words(ComputeBuffer buffer)
+        {
+            var read = new LiberaGpuParticle[program.capacity];
+            LiberaGpuLayout.Read(buffer, 0, read, program.particleLayout);
+            return MemoryMarshal.Cast<LiberaGpuParticle, float>(read).ToArray();
         }
 
         void EnsureBlend()
@@ -141,14 +145,12 @@ namespace LiberaFx.Unity
             copyShader = LiberaComputeClone.Of(copier);
             copyKernel = copyShader.FindKernel("CopyParticles");
             copyWordsKernel = copyShader.FindKernel("CopyWords");
-            blendPrevious = LiberaGpuLayout.NewParticles(program.capacity);
-            blendDrawn = LiberaGpuLayout.NewParticles(program.capacity);
+            blendPrevious = LiberaGpuLayout.NewParticles(program.capacity, program.particleLayout);
+            blendDrawn = LiberaGpuLayout.NewParticles(program.capacity, program.particleLayout);
             blendPreviousValid = false;
             FlushPooledStep(resources);
             Copy(resources.particles, blendDrawn, resources.ParticleBase);
             CopyCustom(resources);
-            // The bindings made before the drawn particles existed read them from now on.
-            properties?.SetBuffer(DrawParticlesId, blendDrawn);
             properties?.SetInt(DrawParticleBaseId, 0);
         }
 

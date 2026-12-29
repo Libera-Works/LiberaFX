@@ -55,7 +55,7 @@ const FLiberaGpuFlowStep& LiberaGpuDiagnosticSpriteStep()
         FLiberaGpuFlowStep value;
         value.Kind = TEXT("RenderSprite");
         FBase64::Decode(FString(
-        TEXT("TEdQSwEAAAAgAAAAIAAAABQAAAACAAAAU6+eSwEAAAAYgzueqtF0GbMJJcfr9xzRAAAAAAAAAAAAAAAAAQAAAAEABQAAAAAA////")
+        TEXT("TEdQSwEAAAAgAAAAIAAAABQAAAACAAAAsFi0zQEAAAAYgzueqtF0GbMJJcfr9xzRAAAAAAAAAAAAAAAAAQAAAAEABQAAAAAA////")
         TEXT("/////////////////wAAAAAAAAAADgAGAAAAAAAAAAAAAQAAAAIAAAAAAACAAAAAAAAAAAACAAYABAAAAP//////////////////")
         TEXT("//8RAAAAAAAAACEAAAAEAAAABAAABgAAAAb//////////wAAAAAAAAAAAgAGAAgAAAD/////////////////////EgAAAAAAAAAh")
         TEXT("AAAABQAAAAgAAAYAAAAG//////////8AAAAAAAAAAAIABgAIAAAA/////////////////////xMAAAAAAAAAIQAAAAAAAAAIAAAG")
@@ -198,6 +198,7 @@ void AddLiberaGpuBillboardRasterPass(FRDGBuilder &graph, FLiberaGpuBillboardPass
         return;
     }
     parameters->VS.RenderOutputs = graph.CreateSRV(outputs);
+    parameters->VS.ParticleLayout = step->ParticleLayout;
     parameters->VS.RenderStride = uint32(step->RenderStride);
     parameters->VS.RenderSlots = FUintVector4(step->RenderPositionSlot, step->RenderRightSlot, step->RenderUpSlot, step->RenderSizeSlot);
     parameters->VS.RenderColorSlot = uint32(step->RenderColorSlot);

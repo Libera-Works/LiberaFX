@@ -22,6 +22,7 @@ namespace LiberaFx.Unity
         internal sealed class Pool
         {
             internal readonly int capacity, customStride, registerCount;
+            internal readonly uint particleLayout;
             internal readonly ComputeShader simulate; // shared, not owned
             internal readonly ComputeBuffer[] instructions = new ComputeBuffer[2];
             internal int chunks;
@@ -29,6 +30,7 @@ namespace LiberaFx.Unity
             {
                 capacity = program.Metadata.capacity;
                 customStride = program.Metadata.customFloatStride;
+                particleLayout = program.Metadata.particleLayout;
                 this.registerCount = registerCount;
                 this.simulate = simulate;
                 for (var stage = 0; stage < 2; ++stage)
@@ -57,8 +59,8 @@ namespace LiberaFx.Unity
                 this.pool = pool;
                 this.poolIndex = poolIndex;
                 this.slots = slots;
-                particles = LiberaGpuLayout.NewParticles(slots * pool.capacity);
-                particles.SetData(new LiberaGpuParticle[slots * pool.capacity]);
+                particles = LiberaGpuLayout.NewParticles(slots * pool.capacity, pool.particleLayout);
+                particles.SetData(new Vector4[particles.count]);
                 custom = new ComputeBuffer(Math.Max(1, slots * pool.capacity * pool.customStride), 4);
                 custom.SetData(new uint[custom.count]);
             }
@@ -193,6 +195,7 @@ namespace LiberaFx.Unity
                 {
                     structSize = (uint)sizeof(NativeGpuPoolProgram),
                     capacity = (uint)program.Metadata.capacity,
+                    particleLayout = program.Metadata.particleLayout,
                     customWords = (uint)(program.Metadata.capacity * program.Metadata.customFloatStride),
                     registerWords = (uint)registerCount,
                     packets = packets,
@@ -220,7 +223,8 @@ namespace LiberaFx.Unity
         internal static void Clear(Chunk chunk, int index)
         {
             var pool = chunk.pool;
-            chunk.particles.SetData(new LiberaGpuParticle[pool.capacity], 0, index * pool.capacity, pool.capacity);
+            var rows = pool.capacity * LiberaGpuLayout.Rows(pool.particleLayout);
+            chunk.particles.SetData(new Vector4[rows], 0, index * rows, rows);
             if (pool.customStride > 0)
                 chunk.custom.SetData(new uint[pool.capacity * pool.customStride], 0, index * pool.capacity * pool.customStride,
                     pool.capacity * pool.customStride);

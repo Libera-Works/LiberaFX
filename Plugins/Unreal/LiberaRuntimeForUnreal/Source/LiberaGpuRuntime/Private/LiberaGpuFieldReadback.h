@@ -62,7 +62,7 @@ struct FLiberaGpuFieldReadback
     }
 
     // Render thread, during a simulation step after the interpreter wrote `particles`.
-    void AddPasses(FRHICommandListImmediate&, FRDGBuilder& graph, FRDGBufferRef particles, int32 capacity, const TCHAR* profileName);
+    void AddPasses(FRHICommandListImmediate&, FRDGBuilder& graph, FRDGBufferRef particles, int32 capacity, uint32 particleLayout, const TCHAR* profileName);
 
     // Game thread: the newest decoded points, once.
     bool Consume(TArray<double>& points, TArray<uint64>& ids, int32& latency)

@@ -5,86 +5,98 @@ using UnityEngine;
 
 namespace LiberaFx.Unity
 {
-    /// <summary>The GPU particle record (docs/design/particle-layout.md), in bytes.</summary>
+    /// <summary>The GPU particle record (docs/design/particle-layout.md).</summary>
     internal static class LiberaGpuLayout
     {
-        internal const int ParticleStride = 80;
-        internal const int ParticleWords = 20;
-        /// <summary>A particle buffer has rows of 16 bytes as its elements, so many for each particle.</summary>
-        internal const int RowStride = 16, ParticleRows = 5;
-        internal static ComputeBuffer NewParticles(int count) => new ComputeBuffer(checked(count * ParticleRows), RowStride);
-        internal static int ParticleCount(ComputeBuffer buffer) => buffer.count / ParticleRows;
-        /// <summary>The rows of one uploaded CPU particle; its layout word says which.</summary>
-        internal static int UploadRows(uint layout) => (int)(layout & 15u);
-        internal const int PositionOffset = 0;
-        internal const int VelocityOffset = 16;
-        internal const int ColorOffset = 32;
-        internal const int SizeOffset = 48;
-        internal const int RotationOffset = 56;
-        internal const int AgeOffset = 12;
-        internal const int LifetimeOffset = 28;
-        internal const int AliveOffset = 68;
-        internal const int SeedOffset = 64;
+        /// <summary>A particle buffer has rows of 16 bytes as its elements; the layout word of a program says which of them a particle has.</summary>
+        internal const int RowStride = 16;
+        /// <summary>A particle with every row: an event copy, a LiberaGpuParticle.</summary>
+        internal const uint FullLayout = 196;
+        internal const int FullRows = 4;
+        internal static int Rows(uint layout) => (int)(layout & 63u);
+        internal static ComputeBuffer NewParticles(int count, uint layout) => new ComputeBuffer(checked(count * Rows(layout)), RowStride);
+        internal static int ParticleCount(ComputeBuffer buffer, uint layout) => buffer.count / Rows(layout);
+        /// <summary>Reads particles of a program's buffer, for tests: a row that is not there has its defaults.</summary>
+        internal static void Read(ComputeBuffer buffer, int first, LiberaGpuParticle[] particles, uint layout)
+        {
+            var rows = new Vector4[particles.Length * Rows(layout)];
+            buffer.GetData(rows, 0, first * Rows(layout), rows.Length);
+            for (int index = 0, at = 0; index < particles.Length; ++index)
+            {
+                var particle = new LiberaGpuParticle();
+                particle.row0 = rows[at++];
+                particle.row1 = rows[at++];
+                particle.row2 = (layout & 64u) != 0 ? rows[at++] : new Vector4(0, 0, 0, 0);
+                particle.row3 = (layout & 128u) != 0 ? rows[at++] : new Vector4(1, 1, 1, 1);
+                particles[index] = particle;
+            }
+        }
+        /// <summary>The other way round: all particles of the buffer.</summary>
+        internal static void Write(ComputeBuffer buffer, LiberaGpuParticle[] particles, uint layout)
+        {
+            var rows = new Vector4[particles.Length * Rows(layout)];
+            for (int index = 0, at = 0; index < particles.Length; ++index)
+            {
+                rows[at++] = particles[index].row0;
+                rows[at++] = particles[index].row1;
+                if ((layout & 64u) != 0) rows[at++] = particles[index].row2;
+                if ((layout & 128u) != 0) rows[at++] = particles[index].row3;
+            }
+            buffer.SetData(rows);
+        }
         /// <summary>The rows of an instance, RowStride each: Vector4 in a buffer.</summary>
         internal const int InstanceRows = 4, InstanceTransform0 = 0, InstanceTransform1 = 1, InstanceTransform2 = 2, InstanceColor = 3;
         /// <summary>The rows of the second buffer of a sprite, RowStride each: Vector4 in a buffer.</summary>
         internal const int SpriteChannelsRows = 4, SpriteChannelsRectCurrent = 0, SpriteChannelsRectNext = 1, SpriteChannelsFlipbook = 2, SpriteChannelsParticle = 3;
     }
 
-    /// <summary>One GPU particle, as ComputeBuffer.GetData and SetData copy it. Read and write the values; the rows can
-    /// change.</summary>
+    /// <summary>One GPU particle with every row, as ComputeBuffer.GetData copies an event copy and LiberaGpuLayout.Read a particle of a
+    /// program. Read and write the values; the rows can change.</summary>
     [StructLayout(LayoutKind.Sequential)]
     public struct LiberaGpuParticle
     {
-        Vector4 positionAge;
-        Vector4 velocityLifetime;
-        Vector4 color;
-        Vector4 sizeRotation;
-        uint seedAliveX, seedAliveY, seedAliveZ, seedAliveW;
+        internal Vector4 row0, row1, row2, row3;
         public Vector3 Position
         {
-            readonly get => new Vector3(positionAge.x, positionAge.y, positionAge.z);
-            set { positionAge.x = value.x; positionAge.y = value.y; positionAge.z = value.z; }
+            readonly get => new Vector3(row0.x, row0.y, row0.z);
+            set { row0.x = value.x; row0.y = value.y; row0.z = value.z; }
         }
         public Vector3 Velocity
         {
-            readonly get => new Vector3(velocityLifetime.x, velocityLifetime.y, velocityLifetime.z);
-            set { velocityLifetime.x = value.x; velocityLifetime.y = value.y; velocityLifetime.z = value.z; }
+            readonly get => new Vector3(row2.x, row2.y, row2.z);
+            set { row2.x = value.x; row2.y = value.y; row2.z = value.z; }
         }
         public Vector4 Color
         {
-            readonly get => color;
-            set => color = value;
+            readonly get => row3;
+            set => row3 = value;
         }
         public Vector2 Size
         {
-            readonly get => new Vector2(sizeRotation.x, sizeRotation.y);
-            set { sizeRotation.x = value.x; sizeRotation.y = value.y; }
+            readonly get => new Vector2(row1.z, row1.w);
+            set { row1.z = value.x; row1.w = value.y; }
         }
         public float Rotation
         {
-            readonly get => sizeRotation.z;
-            set => sizeRotation.z = value;
+            readonly get => row2.w;
+            set => row2.w = value;
         }
         public float Age
         {
-            readonly get => positionAge.w;
-            set => positionAge.w = value;
+            readonly get => row0.w;
+            set => row0.w = value;
         }
         public float Lifetime
         {
-            readonly get => velocityLifetime.w;
-            set => velocityLifetime.w = value;
+            readonly get => row1.x;
+            set => row1.x = value;
         }
-        public bool Alive
-        {
-            readonly get => seedAliveY != 0;
-            set => seedAliveY = value ? 1u : 0u;
-        }
+        /// <summary>A dead particle has a Lifetime of 0.</summary>
+        public readonly bool Alive => Lifetime > 0;
         public uint Seed
         {
-            readonly get => seedAliveX;
-            set => seedAliveX = value;
+            readonly get => (uint)BitConverter.SingleToInt32Bits(row1.y);
+            set => row1.y = BitConverter.Int32BitsToSingle((int)value);
         }
     }
 }

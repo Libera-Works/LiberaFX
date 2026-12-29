@@ -912,11 +912,13 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
         }
         state->Capacity = Effect->GetCapacity();
         state->CustomFloatStride = Effect->GetCustomFloatStride();
+        state->ParticleLayout = Effect->GetParticleLayout();
         state->BatchFallback = Effect->GetBatchFallback(); // #274
         // #278: one pool per program, across effects and packages (LiberaGpuPool). Batching off (comparisons) keeps the system's own buffers.
         state->bPooled = GLiberaGpuBatching && state->BatchFallback == liberafx::gpu_batch::Fallback::None;
         state->Kernels = Effect->GetKernels();
         state->Flow = Effect->GetFlow();
+        for (auto& step : state->Flow) step.ParticleLayout = state->ParticleLayout; // what the draw-side passes read
         state->Constraints = Effect->GetConstraints();
         state->DrawTransform = DrawTransform;
         state->HostOrigin = HostOrigin;

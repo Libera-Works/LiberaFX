@@ -37,9 +37,9 @@ namespace LiberaFx.Unity
                 new LiberaGpuModule.Constant("_BreakEvents", false, 104, 4, false),
                 new LiberaGpuModule.Constant("_FirstNew", false, 108, 4, false),
                 new LiberaGpuModule.Constant("_Further", false, 112, 4, false),
-                new LiberaGpuModule.Constant("_Reserved1", false, 116, 4, false),
-                new LiberaGpuModule.Constant("_Reserved2", false, 120, 4, false),
-                new LiberaGpuModule.Constant("_Reserved3", false, 124, 4, false),
+                new LiberaGpuModule.Constant("_ParticleLayout", false, 116, 4, false),
+                new LiberaGpuModule.Constant("_Reserved1", false, 120, 4, false),
+                new LiberaGpuModule.Constant("_Reserved2", false, 124, 4, false),
             });
     }
 }

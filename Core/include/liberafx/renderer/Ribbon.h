@@ -345,20 +345,21 @@ enum {
     LIBERA_TOPOLOGY_COMPUTE_VERSION = 1   /* the gpu-topology module layout this header describes */
 };
 
-/* The shader's LiberaParticle; the C copy of gpu/LbGpuLayout.generated.h (Core asserts that they are the same). */
+/* A GPU particle with the rows that a topology needs, constants.particleLayout (Core asserts that this is its record). A dead one has
+   lifetime 0. */
 typedef struct LiberaTopologyComputeParticle {
-    float positionAge[4];
-    float velocityLifetime[4];
+    float position[3], age;
+    float lifetime;
+    uint32_t seed;
+    float size[2];
     float color[4];
-    float sizeRotation[4];
-    uint32_t seedAlive[4];
 } LiberaTopologyComputeParticle;
 
 /* gpu-topology's constants, in the shader's order (128 bytes, Godot's push constant block). */
 typedef struct LiberaTopologyComputeConstants {
     uint32_t capacity, rule, trailPoints, pointCapacity, segmentCapacity, planes, uvMode, reset;
     float time, maxAge, minDistance, maxSegment, tailWidth, tailAlpha, widthScale;
-    uint32_t reserved; /* the vectors start at a multiple of 16 bytes */
+    uint32_t particleLayout; /* which rows a particle has; then the vectors start at a multiple of 16 bytes */
     float uv[4], tint[4], center[4], neighbors[4];
 } LiberaTopologyComputeConstants;
 

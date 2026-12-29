@@ -14,15 +14,17 @@ class FRDGBuilder;
 struct FLiberaGpuKernelPacket;
 
 // A buffer of whole particles. Its elements are the record's rows of 16 bytes, so every record size has the same kind of buffer.
-inline auto LiberaGpuParticlesDesc(uint32 count) -> FRDGBufferDesc
+// layout: which rows a particle has (LbGpuLayout.generated.h).
+inline auto LiberaGpuParticlesDesc(uint32 count, uint32 layout) -> FRDGBufferDesc
 {
-    return FRDGBufferDesc::CreateStructuredDesc(liberafx::gpu::kLbGpuParticleRowBytes, count * liberafx::gpu::kLbGpuParticleRows);
+    return FRDGBufferDesc::CreateStructuredDesc(liberafx::gpu::kLbGpuParticleRowBytes, count * liberafx::gpu::gpuParticleRows(layout));
 }
 
 // The buffers of one chunk. They never move and never grow.
 struct FLiberaGpuPoolChunk
 {
     uint32 Capacity = 0;    // particles per slot
+    uint32 ParticleLayout = 0; // which rows a particle has (LbGpuLayout.generated.h)
     uint32 CustomWords = 0; // custom-data words per slot (Capacity × custom stride)
     TRefCountPtr<FRDGPooledBuffer> Particles, CustomData;
 };
@@ -42,7 +44,7 @@ struct FLiberaGpuPoolSlot
 
 // A slot for a system of this program, its particles cleared (dead) and its custom data zero. Null when no pool takes
 // it: the system has buffers of its own then. registerWords: of one particle.
-auto LiberaGpuAllocatePoolSlot(FRDGBuilder& graph, uint32 capacity, uint32 customStride, uint32 registerWords,
+auto LiberaGpuAllocatePoolSlot(FRDGBuilder& graph, uint32 capacity, uint32 particleLayout, uint32 customStride, uint32 registerWords,
     const TArray<FLiberaGpuKernelPacket>& kernels) -> TSharedPtr<FLiberaGpuPoolSlot, ESPMode::ThreadSafe>;
 
 // Render thread: frees the chunks that have been empty for the hold.
@@ -53,7 +55,7 @@ void LiberaGpuClearPoolSlot(FRDGBuilder& graph, const FLiberaGpuPoolSlot& slot);
 
 // A system's own particles as a buffer of their own (readbacks and copies, which take no source offset): the buffer
 // itself at base 0, else a copy of [base, base + capacity) particles.
-auto LiberaGpuOwnParticles(FRDGBuilder& graph, const TRefCountPtr<FRDGPooledBuffer>& buffer, uint32 base, uint32 capacity)
+auto LiberaGpuOwnParticles(FRDGBuilder& graph, const TRefCountPtr<FRDGPooledBuffer>& buffer, uint32 base, uint32 capacity, uint32 layout)
     -> FRDGBufferRef;
 
 // Statistics (any thread).

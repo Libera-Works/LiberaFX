@@ -57,7 +57,7 @@ namespace LiberaFx.Unity
                 {
                     if (!EvaluateRenderGraph(state, camera)) return false;
                     state.MarkSubmitted();
-                    metaballSurface.Build(state.particles, work.Rows, effectToWorld, state.ParticleBase);
+                    metaballSurface.Build(state.particles, program.particleLayout, work.Rows, effectToWorld, state.ParticleBase);
                 }
                 else
                 {

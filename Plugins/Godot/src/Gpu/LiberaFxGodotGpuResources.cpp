@@ -227,6 +227,7 @@ auto publishParticleTexture(RenderingDevice& device, const RID& pipeline, const 
     putWord(parameters.ptrw() + 16, resourceOwner.renderStorage.is_valid() ? emitter.renderStride : 0u);
     putWord(parameters.ptrw() + 20, (emitter.renderStride + 3u) / 4u);
     putWord(parameters.ptrw() + 24, resourceOwner.drawBase()); // #278: the particles drawn start here
+    putWord(parameters.ptrw() + 28, emitter.particleLayout);
     device.compute_list_set_push_constant(list, parameters, 32);
     device.compute_list_dispatch(list, (emitter.capacity + 63) / 64, 1, 1);
     device.compute_list_end();
@@ -287,7 +288,7 @@ auto setupEmitter(RenderingDevice& device, const RID& publishShader, const RID& 
 {
     auto& resourceOwner = emitter.particleResources();
     auto initial = PackedByteArray{};
-    const auto bytes = emitter.capacity * kLbParticleStride;
+    const auto bytes = emitter.capacity * emitter.particleStride();
     if (initial.resize(bytes) != OK) {
         return fail(error, "Could not allocate Godot GPU particle staging storage", Result::InsufficientWork);
     }
@@ -362,7 +363,7 @@ auto setupEmitter(RenderingDevice& device, const RID& publishShader, const RID& 
     resourceOwner.eventCopies = 0;
     for (const auto& publish : emitter.pointSetPublishes)
         if (gpu_point_set::eventKinds(publish.events) != 0) resourceOwner.eventCopies = std::max(resourceOwner.eventCopies, gpu_point_set::publishCopies(publish.events));
-    const auto eventBytes = std::max(emitter.capacity * resourceOwner.eventCopies, 1u) * kLbParticleStride;
+    const auto eventBytes = std::max(emitter.capacity * resourceOwner.eventCopies, 1u) * liberafx::gpu::kLbGpuFullParticleBytes;
     resourceOwner.events = device.storage_buffer_create(eventBytes);
     if (!resourceOwner.events.is_valid() || device.buffer_clear(resourceOwner.events, 0, eventBytes) != OK)
     {
@@ -752,7 +753,7 @@ auto recordParticleSimulation(RenderingDevice& device, std::int64_t& list, const
 
     // #108: Begin binds this step's spawns to their spawn ids and stores the step-start positions; the first Constraint's
     // links are made there, where new particles stand at their birth (#469).
-    const auto constraintStep = GpuConstraintStep{emitter.capacity, emitter.customFloatStride, step.births.constraintTotal, step.births.count, step.delta};
+    const auto constraintStep = GpuConstraintStep{emitter.capacity, emitter.particleLayout, emitter.customFloatStride, step.births.constraintTotal, step.births.count, step.delta};
     const auto linkConstraint = [&](std::size_t constraint)
     {
         return recordConstraintLinks(device, list, *constraints, *topologies, emitter.constraints, constraint, resources.constraintSolver,
@@ -776,6 +777,7 @@ auto instancesInput(const Emitter& emitter) -> gpu_work::InstancesInput
     auto input = gpu_work::InstancesInput{};
     input.count = emitter.capacity;
     input.particleBase = resources.drawBase(); // #278
+    input.particleLayout = emitter.particleLayout;
     input.outputStride = emitter.renderStride;
     input.sorted = resources.ordered() ? 1u : 0u;
     return input;

@@ -9,7 +9,7 @@
   "source": "GpuMetaball.lsl",
   "imports": [ "../GpuShared/GpuLayout.generated.lsl" ],
   "resources": [
-    { "name": "Particles", "kind": "buffer", "type": "LiberaParticle", "rows": true },
+    { "name": "Particles", "kind": "buffer", "type": "LiberaParticle", "rows": true, "layout": "ParticleLayout" },
     { "name": "Outputs", "kind": "buffer", "type": "float" },
     // 4096 ints: 256 Marching Cubes cases * 16 edge indices (-1 terminated).
     { "name": "TriTable", "kind": "buffer", "type": "int" },
@@ -26,9 +26,10 @@
   "constants": [
     { "name": "Capacity", "type": "uint" },
     { "name": "OutputStride", "type": "uint" },
-    // #278: the system's first particle in its pool (0 for a system with its own buffers); custom data at ParticleBase × the custom stride. Fills the
-    // padding before Slots.
+    // #278: the system's first particle in its pool (0 for a system with its own buffers); custom data at ParticleBase × the custom stride.
     { "name": "ParticleBase", "type": "uint" },
+    // The layout word of the particles (GpuShared/GpuLayout.generated.lsl): which rows of 16 bytes each has.
+    { "name": "ParticleLayout", "type": "uint" },
     // x: position, y: radius, z: weight, w: color.
     { "name": "Slots", "type": "uint4" },
     { "name": "IsoLevel", "type": "float" },

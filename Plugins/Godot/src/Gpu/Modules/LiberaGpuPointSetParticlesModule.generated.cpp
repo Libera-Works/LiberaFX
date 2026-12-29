@@ -9,7 +9,7 @@ auto gpuPointSetParticlesModule() -> const GpuWorkModule&
         {"LiberaFX gpu-point-set-particles Scan", liberafx::gpu::shaders::kLbGpuPointSetParticlesScan},
         {"LiberaFX gpu-point-set-particles Write", liberafx::gpu::shaders::kLbGpuPointSetParticlesWrite},
     };
-    static const GpuWorkModule made{kernels, 3, 3, 16, 16};
+    static const GpuWorkModule made{kernels, 3, 3, 32, 20};
     return made;
 }
 }

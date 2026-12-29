@@ -15,6 +15,7 @@ struct GpuPoolChunk
     godot::RID particles, custom;
     std::uint32_t capacity = 0, customWords = 0; // of a system
     std::uint32_t registerWords = 0;             // of a particle
+    std::uint32_t particleStride = 0;            // the bytes of a particle
     // The batch passes' bindings, registers and rows over this chunk (LiberaFxGodotGpuBatch.cpp); one per flow-map
     // set stepped in one frame.
     std::deque<gpu_runtime_detail::GpuBatchPool> scratch;
@@ -37,7 +38,7 @@ void releaseGpuPoolSlot(EmitterResources& resources);
 auto clearGpuPoolSlot(godot::RenderingDevice& device, const Emitter& emitter) -> bool;
 
 // A system's own particles (readbacks of the test hooks): its slot when pooled, else its whole buffer. Render thread.
-auto readOwnParticles(godot::RenderingDevice& device, const EmitterResources& resources) -> godot::PackedByteArray;
+auto readOwnParticles(godot::RenderingDevice& device, const Emitter& emitter) -> godot::PackedByteArray;
 
 // Render thread: frees the chunks empty for the hold (and pools left without one).
 void trimGpuPools(godot::RenderingDevice& device);

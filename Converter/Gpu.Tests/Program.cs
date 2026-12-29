@@ -71,20 +71,12 @@ internal static partial class Program
             });
             Run("particle and uniform ABI", () =>
             {
-                Check(Marshal.SizeOf<LiberaGpuParticle>() == 80, "Particle stride");
-                Check(Marshal.OffsetOf<LiberaGpuParticle>(nameof(LiberaGpuParticle.PositionAge)).ToInt32() == 0, "Position offset");
-                Check(Marshal.OffsetOf<LiberaGpuParticle>(nameof(LiberaGpuParticle.VelocityLifetime)).ToInt32() == 16, "Velocity offset");
-                Check(Marshal.OffsetOf<LiberaGpuParticle>(nameof(LiberaGpuParticle.Color)).ToInt32() == 32, "Color offset");
-                Check(Marshal.OffsetOf<LiberaGpuParticle>(nameof(LiberaGpuParticle.SizeRotation)).ToInt32() == 48, "Size offset");
-                Check(Marshal.OffsetOf<LiberaGpuParticle>(nameof(LiberaGpuParticle.Seed)).ToInt32() == 64, "Seed offset");
-                Check(Marshal.OffsetOf<LiberaGpuParticle>(nameof(LiberaGpuParticle.Alive)).ToInt32() == 68, "Alive offset");
-                // #291: the generated layout (Editor/Assets/Gpu/Layout.json) says the same, value by value.
-                Check(GpuParticleLayout.Stride == 80 && GpuParticleLayout.Words == 20 && ParticleAbi.Stride == GpuParticleLayout.Stride, "Generated stride");
-                int[] offsets = [GpuParticleLayout.PositionOffset, GpuParticleLayout.VelocityOffset, GpuParticleLayout.ColorOffset,
-                    GpuParticleLayout.SizeOffset, GpuParticleLayout.RotationOffset, GpuParticleLayout.AgeOffset, GpuParticleLayout.LifetimeOffset,
-                    GpuParticleLayout.AliveOffset, GpuParticleLayout.SeedOffset];
-                Check(offsets.SequenceEqual([0, 16, 32, 48, 56, 12, 28, 68, 64]), "Generated offsets");
-                Check(GpuParticleLayout.NamedSlot == 9 && GpuParticleLayout.Attributes.SequenceEqual(ParticleAbi.Attributes), "Generated attributes");
+                // #225: the rows that a particle has follow from what is stored, value by value as in Core's GpuContractParityTests.
+                Check(GpuParticleLayout.Of([]) == 2 && GpuParticleLayout.Of(["Position", "Size", "Age", "Lifetime", "Alive", "Seed"]) == 2 &&
+                    GpuParticleLayout.Of(["Velocity"]) == 67 && GpuParticleLayout.Of(["Rotation"]) == 67 && GpuParticleLayout.Of(["Color"]) == 131 &&
+                    GpuParticleLayout.Of(ParticleAbi.Attributes.Select(item => item.Id)) == 196, "The layout word");
+                Check(GpuParticleLayout.Bytes(2) == 32 && GpuParticleLayout.Bytes(131) == 48 && GpuParticleLayout.Bytes(196) == GpuParticleLayout.FullBytes &&
+                    GpuParticleLayout.FullBytes == 64 && GpuParticleLayout.NamedSlot == 9, "The bytes of a particle");
                 Check(GpuParticleLayout.Attributes.Select((a, slot) => Enum.Parse<GpuAttributeSlot>(a.Id) == (GpuAttributeSlot)slot).All(same => same), "Generated slots");
                 Check(Marshal.SizeOf<LiberaGpuUniforms>() == 48, "Uniform stride");
                 Check(Marshal.OffsetOf<LiberaGpuUniforms>(nameof(LiberaGpuUniforms.EmitterPosition)).ToInt32() == 32, "Emitter offset");
@@ -102,7 +94,8 @@ internal static partial class Program
                     .OrderBy(k => k.KernelId, StringComparer.Ordinal).Select(k => Convert.ToBase64String(k.SerializeLittleEndian())));
                 Check(Packets(c) == Packets(other), "Deterministic register packets");
                 Check(c.Kernels.All(k => k.ThreadsX == 64 && k.DispatchGroupsX == 64), "Dispatch metadata");
-                Check(c.ParticleBufferBytes == 4096UL * GpuParticleLayout.Stride && !c.RuntimeExecuted, "Export-only metadata");
+                Check(c.ParticleBufferBytes == 4096UL * (uint)c.ParticleStride && c.ParticleStride == GpuParticleLayout.Bytes(c.ParticleLayout) && c.GetExportMetadata().ParticleStride == c.ParticleStride &&
+                    c.RegisterKernels.All(k => BitConverter.ToUInt32(k.SerializeLittleEndian(), 52) == (c.ParticleLayout | (uint)c.CustomFloatStride << 16)) && !c.RuntimeExecuted, "Export-only metadata");
                 var metadata = JsonNode.Parse(c.ExportMetadataJson())!;
                 Check(metadata["purpose"]!.GetValue<string>() == "SourceExport", "Metadata enum strings");
                 Check(metadata["flow"]![0]!["kernelId"]!.GetValue<string>() == "spawn", "Flow kernel references");

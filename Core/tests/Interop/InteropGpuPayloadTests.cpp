@@ -303,6 +303,7 @@ auto delivery(const std::string& nodeId) -> std::string
         put(20, stage);
         put(24, liberafx::gpu::kLbGpuBuiltInPacketHash);
         put(48, stage);
+        put(52, liberafx::gpu::gpuParticleLayout(0));
         auto hex = std::string{};
         for (auto* digit = id; *digit; ++digit)
             if (*digit != '-') hex += *digit;
@@ -328,7 +329,7 @@ auto delivery(const std::string& nodeId) -> std::string
     const auto packs = R"("operators":[],"operatorPacks":[{"id":"libera.nodes.gpu","table":")" +
         std::string(table) + R"("}],)";
     return R"({"nodeId":")" + nodeId + R"(","metadata":{"version":1,"purpose":"SourceExport",)"
-        R"("runtimeExecuted":false,"particleStride":80,"programId":"p","contentHash":)"
+        R"("runtimeExecuted":false,"particleStride":32,"programId":"p","contentHash":)"
         R"("44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a","capacity":10,"customFloatStride":0,)"
         R"("hasSpawnRate":true,"spawnRate":5,"dynamicSpawnRate":false,"resources":[],"kernels":[{"id":")" + std::string(spawn) +
         R"(","stage":"Spawn","threadsX":64,"dispatchGroupsX":1},{"id":")" + update + R"(","stage":"Update","threadsX":64,)"

@@ -263,16 +263,17 @@ int main()
 
     // Point Sets: Count, Scan, Write, one after another, with Source as the shaders read it. The regions: gpu-point-set tests.
     const auto source = [&](std::vector<std::uint32_t> expected) {
-        return list.dispatches[0].constantsSize == 16 && std::memcmp(list.data + list.dispatches[0].constants, expected.data(), 16) == 0;
+        return list.dispatches[0].constantsSize == expected.size() * 4 && std::memcmp(list.data + list.dispatches[0].constants, expected.data(), expected.size() * 4) == 0;
     };
     auto fromParticles = work::PointSetParticlesInput{};
     fromParticles.slots = 8200; // 129 chunks
     fromParticles.points = 8000;
     fromParticles.events = 3;
+    fromParticles.particleLayout = 67;
     builder.reset();
     work::addPointSetParticles(builder, fromParticles, {2, 1, 0});
     list = builder.view();
-    LIBERAFX_CHECK(list.dispatchCount == 3 && list.bindingCount == 3 && source({8200, 8000, 129, 3}));
+    LIBERAFX_CHECK(list.dispatchCount == 3 && list.bindingCount == 3 && source({8200, 8000, 129, 3, 196, 0, 0, 0}));
     LIBERAFX_CHECK(list.resources[list.bindings[0]].external == 2 && list.resources[list.bindings[2]].external == 0);
     for (auto at = 0u; at < 3; ++at)
         LIBERAFX_CHECK(list.dispatches[at].kernel == at && list.dispatches[at].step == at && list.dispatches[at].groups[0] == (at == 1 ? 1u : 3u));
@@ -698,7 +699,7 @@ int main()
                 word(list, *dispatch, 6) == 398 && word(list, *dispatch, 11) == 400 && number(*dispatch, 13) == 6 && number(*dispatch, 30) == 7);
         LIBERAFX_CHECK(word(list, spawn, 8) == 0xffffffffu && word(list, update, 8) == 0); // #309: one thread a spawn
         LIBERAFX_CHECK(bound(spawn, 3).external == 4 && bound(update, 3).external == 5);
-        LIBERAFX_CHECK(bound(spawn, 5).clear == 1 && bound(spawn, 5).stride == 16 && bound(spawn, 5).count == 5 && bound(spawn, 13).count == 16);
+        LIBERAFX_CHECK(bound(spawn, 5).clear == 1 && bound(spawn, 5).stride == 16 && bound(spawn, 5).count == 4 && bound(spawn, 13).count == 16);
         LIBERAFX_CHECK(list.bindings[spawn.bindings + 8] == work::kLbUnbound);
         LIBERAFX_CHECK(bound(spawn, 9).kind == work::kLbTexture && bound(spawn, 12).kind == work::kLbTexture && bound(spawn, 12).external == 9);
         auto last = 0.0f;

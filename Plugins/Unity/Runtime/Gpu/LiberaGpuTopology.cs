@@ -173,7 +173,7 @@ namespace LiberaFx.Unity
         /// Graph's view and tier, as the sprite Render Graph takes them. stage: the part of it; drawn: the particles the
         /// points show (null: particles). customData: the program's named attributes, customStride words a particle.
         /// </summary>
-        internal void Build(ComputeBuffer particles, int particleCapacity, float time, Matrix4x4 systemDraw,
+        internal void Build(ComputeBuffer particles, uint particleLayout, int particleCapacity, float time, Matrix4x4 systemDraw,
             Camera camera = null, Matrix4x4? effectToWorld = null, int qualityTier = 0, Vector2 finish = default,
             LiberaGpuTopologyStage stage = LiberaGpuTopologyStage.All, ComputeBuffer drawn = null, ComputeBuffer customData = null,
             int customStride = 0)
@@ -226,6 +226,7 @@ namespace LiberaFx.Unity
                 item.customDataStride = (uint)customStride;
             }
             item.particles = LiberaGpuWork.Give(particles);
+            item.particleLayout = particleLayout;
             item.drawn = LiberaGpuWork.Give(drawn ?? particles); // #277: what this build's points show
             item.pointRows = LiberaGpuWork.Give(pointRows);
             item.history = LiberaGpuWork.Give(history);

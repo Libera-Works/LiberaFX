@@ -33,7 +33,7 @@ void FLiberaGpuParticleFieldReadback::Forget()
 }
 
 void FLiberaGpuParticleFieldReadback::AddPasses(FRDGBuilder& graph, FRDGBufferRef particles, FRDGBufferRef customData,
-    int32 capacity, uint32 customStride, const TCHAR* profileName)
+    int32 capacity, uint32 particleLayout, uint32 customStride, const TCHAR* profileName)
 {
     ++Step;
     const auto bytes = Words() * 4u;
@@ -72,6 +72,7 @@ void FLiberaGpuParticleFieldReadback::AddPasses(FRDGBuilder& graph, FRDGBufferRe
     auto input = liberafx::gpu_work::FieldGatherInput{};
     input.particles = FMath::Min(uint32(capacity), MaxParticles);
     input.words = Words();
+    input.particleLayout = particleLayout;
     input.channel = uint32(Gather.Channel);
     input.customStride = customStride;
     input.customOffset = uint32(Gather.CustomOffset);

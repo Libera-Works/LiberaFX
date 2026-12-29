@@ -9,7 +9,7 @@ auto gpuTopologyCustomModule() -> const GpuWorkModule&
         {"LiberaFX gpu-topology-custom Evaluate", liberafx::gpu::shaders::kLbGpuTopologyCustomEvaluate},
         {"LiberaFX gpu-topology-custom Build", liberafx::gpu::shaders::kLbGpuTopologyCustomBuild},
     };
-    static const GpuWorkModule made{kernels, 3, 11, 656, 656};
+    static const GpuWorkModule made{kernels, 3, 11, 672, 660};
     return made;
 }
 }

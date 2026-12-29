@@ -122,7 +122,7 @@ public static class GpuPointSetSources
     public static ulong SprayBytes(GraphNodeSnapshot fluid, Fluid3DSettings settings)
     {
         var points = SprayPoints(settings);
-        return (ulong)(Read(fluid)?.Length ?? 0) * ((ulong)points * GpuParticleLayout.Stride + (ulong)(RegionWords(points, 0) + ScratchWords(points, 0)) * 4);
+        return (ulong)(Read(fluid)?.Length ?? 0) * ((ulong)points * GpuParticleLayout.FullBytes + (ulong)(RegionWords(points, 0) + ScratchWords(points, 0)) * 4);
     }
 
     public static bool IsGpuSystem(GraphNodeSnapshot node) => node.KindDomain == "GpuParticle";
@@ -285,7 +285,7 @@ public static class GpuPointSetSources
         }
         // #175: the system's Events buffer (two particle records per slot, ten with broken links) when an Event Points set reads it.
         if (pending.Where(item => item.Events != 0).Select(item => Copies(item.Events)).DefaultIfEmpty().Max() is > 0 and var copies)
-            bytes += (ulong)capacity * (ulong)copies * GpuParticleLayout.Stride;
+            bytes += (ulong)capacity * (ulong)copies * GpuParticleLayout.FullBytes;
         return bytes;
     }
 

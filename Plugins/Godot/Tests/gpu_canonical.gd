@@ -126,7 +126,7 @@ func run_noise(reference: Dictionary) -> void:
 	var guard := dispatch("noiseguards.noiseGuards.lgpk", [cases[0]])
 	if not guard.is_empty():
 		check_values("noise guards position", guard, 0, [0.0, 0.0, 0.0], reference.floatTolerance, 0.0)
-		check_values("noise guards velocity", guard, 16, [0.0, 0.0, 0.0], reference.floatTolerance, 0.0)
+		check_values("noise guards velocity", guard, GpuParticles.OFFSETS.Velocity, [0.0, 0.0, 0.0], reference.floatTolerance, 0.0)
 		check_alive("noise guards", guard, 0)
 	print("Noise: %d cases, guards, seed variation, curl divergence %s" % [cases.size(), str(divergence)])
 
@@ -135,6 +135,9 @@ func dispatch(packet_name: String, cases: Array) -> PackedByteArray:
 	var packet := FileAccess.get_file_as_bytes("res://" + packet_name)
 	if packet.size() < 64 or packet.decode_u32(20) != 1:
 		fail("Missing or non-update packet: " + packet_name)
+		return PackedByteArray()
+	if packet.decode_u32(52) & 0xffff != GpuParticles.LAYOUT:
+		fail("The particles of the packet do not have every row: " + packet_name)
 		return PackedByteArray()
 	var data := PackedByteArray()
 	data.resize(cases.size() * GpuParticles.STRIDE)
@@ -151,7 +154,6 @@ func dispatch(packet_name: String, cases: Array) -> PackedByteArray:
 		data.encode_float(at + GpuParticles.OFFSETS.Size, 1.0)
 		data.encode_float(at + GpuParticles.OFFSETS.Size + 4, 1.0)
 		data.encode_u32(at + GpuParticles.OFFSETS.Seed, int(item.get("seed", 0)))
-		data.encode_u32(at + GpuParticles.OFFSETS.Alive, 1)
 	var zero := PackedByteArray()
 	zero.resize(560)
 	zero.fill(0)

@@ -5,7 +5,7 @@ namespace liberafx::gpu_work {
 namespace gpu_work_detail {
 
 struct MetaballConstants {
-    std::uint32_t capacity, outputStride, particleBase, padding;
+    std::uint32_t capacity, outputStride, particleBase, particleLayout;
     std::uint32_t slots[4];
     float isoLevel, voxelSize;
     std::uint32_t maxGridResolution, maxVertices;
@@ -22,7 +22,7 @@ auto addMetaballs(Builder& builder, const MetaballInput& input, const MetaballBu
     if (input.count == 0) return {};
     constexpr auto module = Module::Metaball;
     const auto resolution = std::clamp(input.maxGridResolution, 8u, 96u), cells = resolution * resolution * resolution;
-    auto constants = MetaballConstants{input.count, input.outputStride, input.particleBase, 0,
+    auto constants = MetaballConstants{input.count, input.outputStride, input.particleBase, input.particleLayout,
         {input.positionSlot, input.rightSlot, input.upSlot, input.colorSlot}, input.isoLevel, input.voxelSize, resolution, input.maxVertices, {}};
     std::memcpy(constants.rows, input.rows, sizeof constants.rows);
     const auto particles = given(builder, buffers.particles, module, 0), outputs = given(builder, buffers.outputs, module, 1);

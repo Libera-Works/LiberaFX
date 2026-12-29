@@ -10,9 +10,9 @@
   "source": "GpuParticleBlend.lsl",
   "imports": [ "../GpuShared/GpuLayout.generated.lsl" ],
   "resources": [
-    { "name": "Particles", "kind": "buffer", "type": "LiberaParticle", "rows": true },
-    { "name": "Previous", "kind": "buffer", "type": "LiberaParticle", "rows": true },
-    { "name": "Drawn", "kind": "rwBuffer", "type": "LiberaParticle", "rows": true }
+    { "name": "Particles", "kind": "buffer", "type": "LiberaParticle", "rows": true, "layout": "ParticleLayout" },
+    { "name": "Previous", "kind": "buffer", "type": "LiberaParticle", "rows": true, "layout": "ParticleLayout" },
+    { "name": "Drawn", "kind": "rwBuffer", "type": "LiberaParticle", "rows": true, "layout": "ParticleLayout" }
   ],
   "constants": [
     { "name": "Capacity", "type": "uint" },
@@ -20,7 +20,9 @@
     { "name": "Alpha", "type": "float" },
     // #278: the system's first particle in its pool (0 for a system with its own buffers); custom data at ParticleBase × the custom stride. Previous
     // and Drawn stay the system's own.
-    { "name": "ParticleBase", "type": "uint" }
+    { "name": "ParticleBase", "type": "uint" },
+    // The layout word of all three buffers.
+    { "name": "ParticleLayout", "type": "uint" }
   ],
   "kernels": [
     { "name": "Blend", "threads": [64, 1, 1] }

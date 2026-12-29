@@ -8,7 +8,7 @@
   // Broken links (#193, Source.w = 4): kind 2 and, after Color, the columns PointA and PointB, 4 words a point each.
   // Scratch: chunk counts, then chunk offsets (Source.z words each).
   // #175 Event Points (Source.w = kinds, 1 deaths | 2 Emit Event): Particles is the system's Events buffer (2 x capacity
-  // copies, Source.x of them: Emit Event copies, then deaths); a copy is live when its alive word is set and its half is
+  // copies, Source.x of them: Emit Event copies, then deaths); a copy is live when it has a name and its half is
   // a wanted kind. The simulation clears the Events buffer before its first step of a frame (after the snapshot read it).
   // #193 Broken links (Source.w = 4): Particles is the Events buffer with 10 x capacity copies; the last eight capacities
   // are the links GpuConstraint broke (its LiberaConstraintRecordBreak says which field holds what).
@@ -19,14 +19,16 @@
   "source": "GpuPointSetParticles.lsl",
   "imports": [ "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/Random.lsl" ],
   "resources": [
-    { "name": "Particles", "kind": "buffer", "type": "LiberaParticle", "rows": true },
+    { "name": "Particles", "kind": "buffer", "type": "LiberaParticle", "rows": true, "layout": "ParticleLayout" },
     { "name": "Region", "kind": "rwBuffer", "type": "uint" },
     { "name": "Scratch", "kind": "rwBuffer", "type": "uint" }
   ],
   "constants": [
     // x particle slots (the capacity; 2 x capacity for events, 10 x for broken links), y region points (min(capacity, 65536)), z chunks of
     // 64 slots, w event kinds (0: the live particles), names and stored values (gpu_point_set::eventKinds).
-    { "name": "Source", "type": "uint4" }
+    { "name": "Source", "type": "uint4" },
+    // The layout word of the particles; an event copy has every row (LiberaParticle_FULL_LAYOUT).
+    { "name": "ParticleLayout", "type": "uint" }
   ],
   "kernels": [
     { "name": "Count", "threads": [64, 1, 1] },

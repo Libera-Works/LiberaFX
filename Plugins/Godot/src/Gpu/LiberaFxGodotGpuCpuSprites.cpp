@@ -229,7 +229,7 @@ void CpuSpriteGpu::State::record(const RID& multiMesh, const RID& mirrorMultiMes
         auto* of = reinterpret_cast<std::uint32_t*>(segmentOfBytes.ptrw());
         auto first = 0u;
         const auto customBytes = config.program->customStride * 4u;
-        const auto particleBytes = gpu::gpuUploadWords(layout) * 4u;
+        const auto particleBytes = gpu::gpuParticleBytes(layout);
         particleUploads.begin(*device, particles);
         customUploads.begin(*device, custom);
         for (auto index = 0u; index < members; ++index)

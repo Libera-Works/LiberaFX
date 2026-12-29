@@ -8,12 +8,12 @@ namespace liberafx::gpu_pool {
 
 auto ParticlePools::Pool::slotBytes() const noexcept -> std::uint64_t
 {
-    return std::uint64_t{capacity} * gpu::kLbGpuParticleStrideBytes + std::uint64_t{customWords} * 4;
+    return std::uint64_t{capacity} * gpu::gpuParticleBytes(particleLayout) + std::uint64_t{customWords} * 4;
 }
 
 auto ParticlePools::Pool::runs(const Program& program) const noexcept -> bool
 {
-    if (!alive || capacity != program.capacity || customWords != program.customWords ||
+    if (!alive || capacity != program.capacity || customWords != program.customWords || particleLayout != program.particleLayout ||
         registerWords != program.registerWords || packets.size() != program.packetCount)
         return false;
     for (auto index = std::size_t{}; index < packets.size(); ++index)
@@ -42,6 +42,7 @@ auto ParticlePools::poolOf(const Program& program) -> std::uint32_t
     pool.alive = true;
     pool.capacity = program.capacity;
     pool.customWords = program.customWords;
+    pool.particleLayout = program.particleLayout;
     pool.registerWords = program.registerWords;
     for (auto index = std::uint32_t{}; index < program.packetCount; ++index)
         pool.packets.emplace_back(program.packets[index].data, program.packets[index].data + program.packets[index].size);

@@ -25,13 +25,14 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuPoolPacket {
 } LiberaGpuPoolPacket;
 
 /* What the systems of one pool have in common; take compares all of it, and keeps a copy. */
-typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuPoolProgram {
+typedef struct LiberaGpuPoolProgram {
     uint32_t structSize;
     uint32_t capacity;                 /* particles of a system */
     uint32_t customWords;              /* of custom data, of a system */
     uint32_t registerWords;            /* of a particle */
     const LiberaGpuPoolPacket* packets; /* everything else that must be equal: the kernels, and what the engine tells programs apart by */
     uint32_t packetCount;
+    uint32_t particleLayout;           /* LiberaGpuProgramInfo.particleLayout */
 } LiberaGpuPoolProgram;
 
 typedef struct LiberaGpuPoolSlot {

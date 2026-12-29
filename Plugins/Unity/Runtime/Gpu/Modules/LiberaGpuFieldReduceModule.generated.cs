@@ -11,6 +11,7 @@ namespace LiberaFx.Unity
                 new LiberaGpuModule.Constant("_Capacity", false, 0, 4, false),
                 new LiberaGpuModule.Constant("_SlotCount", false, 4, 4, false),
                 new LiberaGpuModule.Constant("_Cell", true, 8, 4, false),
+                new LiberaGpuModule.Constant("_ParticleLayout", false, 12, 4, false),
             });
     }
 }

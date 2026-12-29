@@ -57,7 +57,6 @@ using Bytes = std::vector<std::uint8_t>;
 using NodeId = std::array<std::uint8_t, 16>;
 using MatrixRows = std::array<NodeId, 4>;
 
-inline constexpr auto kLbParticleStride = liberafx::gpu::kLbGpuParticleStrideBytes;
 inline constexpr auto kLbPacketHeaderBytes = liberafx::gpu::kLbGpuPacketHeaderBytes;
 inline constexpr auto kLbInstructionBytes = liberafx::gpu::kLbGpuInstructionBytes;
 inline constexpr auto kLbMaxRegisterWords = liberafx::gpu::kLbGpuMaxRegisterWords;
@@ -74,7 +73,9 @@ struct Kernel {
 
 // Copyable authored settings and borrowed asset references; never owns device RIDs.
 struct EmitterConfig {
+    std::uint32_t particleLayout = liberafx::gpu::kLbGpuFullParticleLayout; // which rows a particle has
     std::uint32_t customFloatStride = 0;
+    auto particleStride() const -> std::uint32_t { return liberafx::gpu::gpuParticleBytes(particleLayout); }
     // #250: the package has a fixed step, so the draws read drawnParticles (LiberaFxGodotGpuBlend.cpp).
     bool renderBlend = false;
     std::string proceduralMaterial;

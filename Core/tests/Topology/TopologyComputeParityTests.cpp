@@ -384,6 +384,7 @@ void hardTrails()
             auto built = std::size_t{0};
             for (auto step = 0; step < 30; ++step)
             {
+                constexpr auto layout = liberafx::gpu::gpuParticleLayout(1u << liberafx::gpu::kLbGpuParticleColorSlot);
                 auto particles = std::vector<LiberaTopologyComputeParticle>(slots);
                 for (auto slot = 0u; slot < slots; ++slot)
                 {
@@ -393,10 +394,11 @@ void hardTrails()
                     p.color[0] = p.color[3] = 1;
                     p.seed = slot * 100 + (slot == 3 ? step / 4 : 0); // slot 3 is born again every fourth step
                     p.alive = slot != 4 || step % 5 != 0;
+                    p.lifetime = 1;
                     if (slot == 5 && step % 3 == 0) p.size[0] = -0.1f;
                     if (slot == 6 && step % 3 == 1) p.position[1] = nan;
                     if (slot == 7 && step % 3 == 2) p.size[0] = nan;
-                    liberafx::gpu::writeGpuParticle(particles.data(), slot, p);
+                    liberafx::gpu::writeGpuParticle(particles.data(), slot, p, layout);
                 }
                 const LiberaTopologyComputeDispatch dispatches[] = {{LIBERA_TOPOLOGY_KERNEL_TRAIL, 1, 1, 0}, {LIBERA_TOPOLOGY_KERNEL_BUILD, 1, 1, 0}};
                 auto frame = LiberaTopologyComputeFrame{};
@@ -404,6 +406,7 @@ void hardTrails()
                 frame.version = LIBERA_TOPOLOGY_COMPUTE_VERSION;
                 auto& k = frame.constants;
                 k.capacity = slots;
+                k.particleLayout = layout;
                 k.rule = 1;
                 k.trailPoints = trailPoints;
                 k.pointCapacity = k.segmentCapacity = slots * (trailPoints + 1);

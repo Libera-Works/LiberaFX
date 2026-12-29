@@ -60,6 +60,7 @@ void TestHeader(TArray<uint8>& bytes, uint32 count, uint32 registerWords, uint32
     TestWord(bytes, 24, liberafx::gpu::kLbGpuBuiltInPacketHash);
     TestWord(bytes, 28, constants);
     TestWord(bytes, 48, stage);
+    TestWord(bytes, 52, liberafx::gpu::kLbGpuFullParticleLayout); // and no custom data
 }
 
 // Update: Position += (movement, 0, 0) (read, add a pool constant, store); Spawn: no instructions.
@@ -89,10 +90,10 @@ struct FTestParticle
     FVector4f SizeRotation = FVector4f(0, 0, 0, 0);
     FUintVector4 SeedAlive = FUintVector4(0, 0, 0, 0);
 
-    static constexpr auto GpuBytes = liberafx::gpu::kLbGpuParticleStrideBytes;
-    static FTestParticle Read(const void* buffer, int32 index = 0)
+    static constexpr auto GpuBytes = liberafx::gpu::kLbGpuFullParticleBytes;
+    static FTestParticle Read(const void* buffer, int32 index = 0, uint32 layout = liberafx::gpu::kLbGpuFullParticleLayout)
     {
-        const auto p = liberafx::gpu::readGpuParticle(buffer, index);
+        const auto p = liberafx::gpu::readGpuParticle(buffer, index, layout);
         FTestParticle result;
         result.PositionAge = FVector4f(p.position[0], p.position[1], p.position[2], p.age);
         result.VelocityLifetime = FVector4f(p.velocity[0], p.velocity[1], p.velocity[2], p.lifetime);
@@ -101,7 +102,7 @@ struct FTestParticle
         result.SeedAlive = FUintVector4(p.seed, p.alive ? 1 : 0, 0, 0);
         return result;
     }
-    void Write(void* buffer, int32 index = 0) const
+    void Write(void* buffer, int32 index = 0, uint32 layout = liberafx::gpu::kLbGpuFullParticleLayout) const
     {
         auto p = liberafx::gpu::LbGpuParticleValues{};
         for (auto lane = 0; lane < 3; ++lane)
@@ -117,7 +118,7 @@ struct FTestParticle
         p.lifetime = VelocityLifetime.W;
         p.seed = SeedAlive.X;
         p.alive = SeedAlive.Y != 0;
-        liberafx::gpu::writeGpuParticle(buffer, index, p);
+        liberafx::gpu::writeGpuParticle(buffer, index, p, layout);
     }
 };
 
@@ -547,12 +548,13 @@ bool LiberaGpuEvaluateReferences(const TArray<FLiberaGpuKernelPacket>& kernels, 
     state->Capacity = inputs.Num();
     state->Kernels.Add(*kernel);
     state->MaximumRegisters = ComponentPacketWord(kernel->Bytes, 16);
+    state->ParticleLayout = ComponentPacketWord(kernel->Bytes, 52) & 0xffffu;
     FLiberaGpuFlowStep step;
     step.Kind = kernel->bUpdate ? TEXT("Update") : TEXT("Spawn");
     step.Index = 0;
     state->Flow.Add(step);
-    state->TestInitialParticles.SetNumZeroed(inputs.Num() * FTestParticle::GpuBytes);
-    for (auto index = 0; index < inputs.Num(); ++index) inputs[index].Write(state->TestInitialParticles.GetData(), index);
+    state->TestInitialParticles.SetNumZeroed(inputs.Num() * state->ParticleBytes());
+    for (auto index = 0; index < inputs.Num(); ++index) inputs[index].Write(state->TestInitialParticles.GetData(), index, state->ParticleLayout);
     outputs.SetNum(inputs.Num());
     auto copied = false;
     ENQUEUE_RENDER_COMMAND(LiberaGpuReferenceReadback)([state, &outputs, &copied](FRHICommandListImmediate& commandList)
@@ -561,7 +563,7 @@ bool LiberaGpuEvaluateReferences(const TArray<FLiberaGpuKernelPacket>& kernels, 
         state->Dispatch(commandList, frame);
         FRHIGPUBufferReadback readback(TEXT("LiberaGpu.CanonicalReference"));
         FRDGBuilder graph(commandList);
-        auto bytes = outputs.Num() * FTestParticle::GpuBytes;
+        auto bytes = outputs.Num() * state->ParticleBytes();
         const auto resourceOwner = state->ParticleResources;
         AddEnqueueCopyPass(graph, &readback, graph.RegisterExternalBuffer(resourceOwner->ParticleBuffer()), bytes);
         graph.Execute();
@@ -572,7 +574,7 @@ bool LiberaGpuEvaluateReferences(const TArray<FLiberaGpuKernelPacket>& kernels, 
         auto data = readback.Lock(bytes);
         if (data)
         {
-            for (auto index = 0; index < outputs.Num(); ++index) outputs[index] = FTestParticle::Read(data, index);
+            for (auto index = 0; index < outputs.Num(); ++index) outputs[index] = FTestParticle::Read(data, index, state->ParticleLayout);
             copied = true;
         }
         readback.Unlock();
@@ -637,15 +639,15 @@ bool FLiberaGpuDefaultEmitterRendererTest::RunTest(const FString& parameters)
             if (!resourceOwner->ParticleBuffer()) return;
             FRHIGPUBufferReadback readback(TEXT("LiberaGpu.StarterParticle"));
             FRDGBuilder graph(commandList);
-            AddEnqueueCopyPass(graph, &readback, graph.RegisterExternalBuffer(resourceOwner->ParticleBuffer()), FTestParticle::GpuBytes);
+            AddEnqueueCopyPass(graph, &readback, graph.RegisterExternalBuffer(resourceOwner->ParticleBuffer()), state->ParticleBytes());
             graph.Execute();
             if (!WaitForLiberaGpuReadback(commandList, readback))
             {
                 return;
             }
-            if (auto data = readback.Lock(FTestParticle::GpuBytes))
+            if (auto data = readback.Lock(state->ParticleBytes()))
             {
-                first = FTestParticle::Read(data);
+                first = FTestParticle::Read(data, 0, state->ParticleLayout);
                 copied = true;
             }
             readback.Unlock();
@@ -679,12 +681,14 @@ bool FLiberaGpuDefaultEmitterRendererTest::RunTest(const FString& parameters)
                 FPlane4f(0, 1, 0, 0), FPlane4f(0, 0, 100, 200));
             draw->VS.PreViewTranslation = FVector3f::ZeroVector;
             draw->PS.BillboardTexture = state->Textures[0].GetTexture();
+            auto sprite = LiberaGpuDiagnosticSpriteStep(); // of particles in the rows of this program
+            sprite.ParticleLayout = state->ParticleLayout;
             draw->PS.TextureFlags = 0;
             draw->PS.BillboardSampler = TStaticSamplerState<SF_Bilinear>::GetRHI();
             draw->PS.RenderTargets[0] = FRenderTargetBinding(target, ERenderTargetLoadAction::ELoad);
             AddLiberaGpuBillboardRasterPass(graph, draw, FIntRect(0, 0, 128, 128), state->Capacity,
                 GMaxRHIFeatureLevel, TEXT("LiberaGpu.TestStarter"),
-                LiberaGpuDiagnosticView(FVector3f(1, 0, 0), FVector3f(0, 0, 1), sizeScale));
+                LiberaGpuDiagnosticView(FVector3f(1, 0, 0), FVector3f(0, 0, 1), sizeScale, FMatrix44f::Identity, &sprite));
             AddEnqueueCopyPass(graph, &readback, target);
             graph.Execute();
             if (!WaitForLiberaGpuReadback(commandList, readback))

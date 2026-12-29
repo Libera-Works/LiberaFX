@@ -104,9 +104,9 @@ struct FLiberaGpuTopology
 enum class ELiberaGpuTopologyStage : uint8 { All, Step, Frame };
 
 // Records Trail / Neighbors / Seed / Relax (by rule), Build and Args after the interpreter wrote `particles` this step.
-// drawn: the particles the points show (Frame only; else `particles`). customData: their named attributes, customStride words each.
+// drawn: the particles the points show (Frame only; else `particles`). particleLayout: the rows of both. customData: their named attributes, customStride words each.
 void AddLiberaGpuTopologyBuildPasses(FRDGBuilder& graph, FLiberaGpuTopology& topology,
-    FRDGBufferRef particles, FRDGBufferRef drawn, FRDGBufferRef customData, uint32 customStride, int32 capacity, float time, ELiberaGpuTopologyStage stage, const TCHAR* profileName);
+    FRDGBufferRef particles, FRDGBufferRef drawn, uint32 particleLayout, FRDGBufferRef customData, uint32 customStride, int32 capacity, float time, ELiberaGpuTopologyStage stage, const TCHAR* profileName);
 
 // Topology space to host world: the points are already in effect world (#92), so only the basis applies.
 inline FMatrix44f LiberaGpuTopologySimToHost(const FLiberaGpuRenderView& render)

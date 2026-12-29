@@ -19,15 +19,22 @@ public sealed record ShaderResource(string Name, ShaderResourceKind Kind, string
     public string? Repeat { get; init; }
     /// <summary>
     /// A buffer of a struct that is made of 16-byte rows: the engine's buffer has uint4 elements, so buffers with different
-    /// numbers of rows an element can share a shader. The source gives the macros &lt;Type&gt;_ROWS (how many),
-    /// &lt;Type&gt;_LOAD(rows, index) and &lt;Type&gt;_STORE(rows, index, value) before LIBERA_DECLARATIONS; LIBERA_LOAD and LIBERA_STORE keep taking the struct.
+    /// numbers of rows an element can share a shader. <see cref="Layout"/> says which rows an element has. The source gives the
+    /// macros &lt;Type&gt;_ROWS(layout) (how many), &lt;Type&gt;_LOAD(rows, index, layout), the body of a function that returns an
+    /// element, and &lt;Type&gt;_STORE(rows, index, value, layout) before LIBERA_DECLARATIONS; LIBERA_LOAD and LIBERA_STORE keep taking the struct.
     /// </summary>
     public bool Rows { get; init; }
     /// <summary>
-    /// The uint constant that says which rows each element of a <see cref="Rows"/> buffer has: LIBERA_LOAD then reads through
-    /// the source's macro &lt;Type&gt;_RETURN_LAYOUT(rows, index, layout), the body of a function that returns the element.
+    /// Where a shader finds the layout word of a <see cref="Rows"/> buffer: a constant ("Shape"), an element of a constant array or of a
+    /// buffer that is read ("Header[3]"), one lane of either ("Header[3].y"), or "full" for the source's &lt;Type&gt;_FULL_LAYOUT.
+    /// In a float it is a whole number, not its bits.
     /// </summary>
     public string? Layout { get; init; }
+    /// <summary>The parts of <see cref="Layout"/>, or null when it is "full" or cannot be read.</summary>
+    public (string Name, string? Index, string Lane)? LayoutParts =>
+        Layout is { } layout && layout != FullLayout && System.Text.RegularExpressions.Regex.Match(layout, @"^(\w+)(?:\[(\d+)\])?(\.[xyzw])?$") is { Success: true } match
+            ? (match.Groups[1].Value, match.Groups[2].Success ? match.Groups[2].Value : null, match.Groups[3].Value) : null;
+    public const string FullLayout = "full";
     /// <summary>The type of the elements in the engine's buffer.</summary>
     public string? ElementType => Rows ? "uint4" : Type;
     public bool IsWritable => Kind is ShaderResourceKind.RwBuffer or ShaderResourceKind.RwTexture2D or ShaderResourceKind.RwTexture3D;
@@ -278,6 +285,14 @@ public sealed record ShaderModule
     public ShaderResource Resource(string name) => Resources.SingleOrDefault(item => item.Name == name)
         ?? throw new InvalidDataException($"Shader module '{Id}' has no resource '{name}'.");
 
+    private bool LayoutExists((string Name, string? Index, string Lane)? parts)
+    {
+        if (parts is not { } at) return false;
+        var type = Constants.SingleOrDefault(item => item.Name == at.Name) is { } constant ? constant.ArrayLength > 0 == at.Index is not null ? constant.Type : null
+            : Resources.SingleOrDefault(item => item.Name == at.Name) is { Kind: ShaderResourceKind.Buffer, Rows: false } buffer && at.Index is not null ? buffer.Type : null;
+        return at.Lane.Length == 0 ? type is "uint" or "float" : type is "uint2" or "uint3" or "uint4" or "float2" or "float3" or "float4";
+    }
+
     private void Validate(string path)
     {
         if (SchemaVersion != 1) throw new InvalidDataException($"{path}: schemaVersion must be 1.");
@@ -293,9 +308,10 @@ public sealed record ShaderModule
                 throw new InvalidDataException($"{path}: buffer '{resource.Name}' needs a type.");
             if (resource.Rows && resource.Kind is not (ShaderResourceKind.Buffer or ShaderResourceKind.RwBuffer))
                 throw new InvalidDataException($"{path}: '{resource.Name}' has rows but is not a buffer.");
-            if (resource.Layout is { } layout && (!resource.Rows || resource.IsWritable ||
-                Constants.SingleOrDefault(item => item.Name == layout) is not { Type: "uint", ArrayLength: 0 }))
-                throw new InvalidDataException($"{path}: '{resource.Name}' has the layout '{layout}': only a buffer of rows that is read can have one, and it is a uint constant.");
+            if (resource.Rows != resource.Layout is not null)
+                throw new InvalidDataException($"{path}: '{resource.Name}': a buffer of rows, and nothing else, has a layout.");
+            if (resource.Layout is { } layout && layout != ShaderResource.FullLayout && !LayoutExists(resource.LayoutParts))
+                throw new InvalidDataException($"{path}: '{resource.Name}' has the layout '{layout}': it is \"full\", or one uint or float of a constant or of a buffer that is read, as in \"Header[3].y\".");
             if (resource.IsImage && string.IsNullOrEmpty(resource.Format))
                 throw new InvalidDataException($"{path}: '{resource.Name}' needs a format (rgba16f, rgba32f).");
             if (resource.Sampler is { } sampler && Resources.SingleOrDefault(item => item.Name == sampler)?.Kind != ShaderResourceKind.Sampler)

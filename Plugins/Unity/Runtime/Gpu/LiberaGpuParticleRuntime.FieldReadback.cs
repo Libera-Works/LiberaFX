@@ -31,7 +31,7 @@ namespace LiberaFx.Unity
             return fieldReadback != null && fieldReadback.Consume(out points, out ids);
         }
 
-        void ReduceFieldSource(LiberaGpuParticleResources state) => fieldReadback?.Step(state.particles, program.capacity);
+        void ReduceFieldSource(LiberaGpuParticleResources state) => fieldReadback?.Step(state.particles, program.particleLayout, program.capacity);
 
         void ReleaseFieldReadback()
         {

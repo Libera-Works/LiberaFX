@@ -70,33 +70,25 @@ struct LiberaParticle
     vec4 sizeRotation; // Size xy, Rotation z
     uvec4 seedAlive; // Seed x, Alive y
 };
-// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
-#define LiberaParticle_ROWS 5u
-LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uvec4 row4)
-{
-    LiberaParticle p;
-    p.positionAge = asfloat(row0);
-    p.velocityLifetime = asfloat(row1);
-    p.color = asfloat(row2);
-    p.sizeRotation = asfloat(row3);
-    p.seedAlive = row4;
-    return p;
-}
-#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
-#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
-// A CPU particle is uploaded with the rows its draw reads (Layout.json, upload); the layout word names them, 0 is the full
-// record. A row that is absent reads its default.
-LiberaParticle LiberaParticleFromUpload(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3)
+// A particle buffer has rows of 16 bytes as its elements. The layout word says which rows a particle has: their number in the
+// lowest bits, then a bit for each row that can be absent, then the one of uploaded CPU particles, which all live. An absent row
+// reads its defaults. Alive has no lane: a dead particle is stored with a Lifetime of 0.
+#define LiberaParticle_ROWS(shape) ((shape) & 63u)
+// Every row: an event copy.
+#define LiberaParticle_FULL_LAYOUT 196u
+LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uint shape)
 {
     LiberaParticle p;
     p.positionAge = asfloat(uvec4(row0.x, row0.y, row0.z, row0.w));
     p.velocityLifetime = asfloat(uvec4(row2.x, row2.y, row2.z, row1.x));
     p.color = asfloat(uvec4(row3.x, row3.y, row3.z, row3.w));
     p.sizeRotation = asfloat(uvec4(row1.z, row1.w, row2.w, 0u));
-    p.seedAlive = uvec4(row1.y, 1u, 0u, 0u);
+    p.seedAlive = uvec4(row1.y, ((shape & 256u) != 0u || asfloat(row1.x) > 0.0) ? 1u : 0u, 0u, 0u);
     return p;
 }
-#define LiberaParticle_RETURN_LAYOUT(rows, index, shape) if ((shape) == 0u) return LiberaParticle_LOAD(rows, index); uint at = (index) * ((shape) & 15u); uvec4 row2 = uvec4(0u, 0u, 0u, 0u); if (((shape) & 16u) != 0u) row2 = rows[at + 2u]; uvec4 row3 = uvec4(0x3F800000u, 0x3F800000u, 0x3F800000u, 0x3F800000u); if (((shape) & 32u) != 0u) row3 = rows[at + 2u + (((shape) & 16u) != 0u ? 1u : 0u)]; return LiberaParticleFromUpload(rows[at + 0u], rows[at + 1u], row2, row3)
+// The bodies of the functions that load and store a particle of a buffer.
+#define LiberaParticle_LOAD(rows, index, shape) uint at = (index) * LiberaParticle_ROWS(shape); uvec4 row2 = uvec4(0u, 0u, 0u, 0u); if (((shape) & 64u) != 0u) row2 = rows[at + 2u]; uvec4 row3 = uvec4(0x3F800000u, 0x3F800000u, 0x3F800000u, 0x3F800000u); if (((shape) & 128u) != 0u) row3 = rows[at + 2u + (((shape) & 64u) != 0u ? 1u : 0u)]; return LiberaParticleFromRows(rows[at + 0u], rows[at + 1u], row2, row3, shape)
+#define LiberaParticle_STORE(rows, index, value, shape) uint at = (index) * LiberaParticle_ROWS(shape); rows[at + 0u] = uvec4(asuint((value).positionAge.x), asuint((value).positionAge.y), asuint((value).positionAge.z), asuint((value).positionAge.w)); rows[at + 1u] = uvec4(((value).seedAlive.y != 0u ? asuint((value).velocityLifetime.w) : 0u), (value).seedAlive.x, asuint((value).sizeRotation.x), asuint((value).sizeRotation.y)); if (((shape) & 64u) != 0u) rows[at + 2u] = uvec4(asuint((value).velocityLifetime.x), asuint((value).velocityLifetime.y), asuint((value).velocityLifetime.z), asuint((value).sizeRotation.z)); if (((shape) & 128u) != 0u) rows[at + 2u + (((shape) & 64u) != 0u ? 1u : 0u)] = uvec4(asuint((value).color.x), asuint((value).color.y), asuint((value).color.z), asuint((value).color.w))
 #endif
 // Particle Field (#120, docs/design/field-kinds.md §10.6): gathers one GPU particle system into a Particle Field's
 // grid. Every live particle adds itself to the 8 cells around it with trilinear (cloud-in-cell) weights as
@@ -116,7 +108,7 @@ layout(push_constant,std430) uniform Parameters
     uvec4 Layout;
     vec4 Scale;
 } pc;
-LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
+LiberaParticle LiberaLoad__Particles(uint index) { uint layoutWord = pc.Layout.w; LiberaParticle_LOAD(_Particles, index, layoutWord); }
 #ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED
 
@@ -137,11 +129,17 @@ float LiberaParticleGetLifetime(LiberaParticle p) { return p.velocityLifetime.w;
 void LiberaParticleSetLifetime(inout LiberaParticle p, float value) { p.velocityLifetime.w = value; }
 bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
-// The stored word: anything above 1 is a damaged buffer.
-uint LiberaParticleAliveWord(LiberaParticle p) { return p.seedAlive.y; }
-// #347: in an event copy the word holds the names of its events, one bit for each; 0 is no event.
-uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
-void LiberaEventSetNames(inout LiberaParticle p, uint names) { p.seedAlive.y = names; }
+// #347: an event copy holds its names in the place of its Lifetime, one bit for each (0: no event), and the part of its life
+// that has gone in the place of its Age. The names are a number and not bits, which a GPU may take for 0.
+uint LiberaEventGetNames(LiberaParticle p) { return uint(LiberaParticleGetLifetime(p)); }
+LiberaParticle LiberaEventCopy(LiberaParticle p, uint names)
+{
+    float life = LiberaParticleGetLifetime(p);
+    LiberaParticleSetAge(p, life > 0.0 ? clamp(LiberaParticleGetAge(p) / life, 0.0, 1.0) : 0.0);
+    LiberaParticleSetLifetime(p, float(names));
+    LiberaParticleSetAlive(p, names != 0u);
+    return p;
+}
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
 // All bytes zero: no particle.
@@ -223,7 +221,8 @@ void LiberaGpuFieldGatherScatter(vec3 g, vec3 value, bool hasValue)
         atomicAdd(_Cells[at],weight);
         if (hasValue)
         {
-            atomicAdd(_Cells[at + 1u],uint(int(floor(vx * w * 64.0 + 0.5))));
+)LFX"
+R"LFX(            atomicAdd(_Cells[at + 1u],uint(int(floor(vx * w * 64.0 + 0.5))));
             atomicAdd(_Cells[at + 2u],uint(int(floor(vy * w * 64.0 + 0.5))));
             atomicAdd(_Cells[at + 3u],uint(int(floor(vz * w * 64.0 + 0.5))));
         }
@@ -238,8 +237,7 @@ void ClearMain(uvec3 id)
     _Cells[word]=0u;
 }
 
-)LFX"
-R"LFX(void GatherMain(uvec3 id)
+void GatherMain(uvec3 id)
 {
     uint slot = id.x;
     if (slot >= pc.Source.x) return;
@@ -343,33 +341,25 @@ struct LiberaParticle
     vec4 sizeRotation; // Size xy, Rotation z
     uvec4 seedAlive; // Seed x, Alive y
 };
-// A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
-#define LiberaParticle_ROWS 5u
-LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uvec4 row4)
-{
-    LiberaParticle p;
-    p.positionAge = asfloat(row0);
-    p.velocityLifetime = asfloat(row1);
-    p.color = asfloat(row2);
-    p.sizeRotation = asfloat(row3);
-    p.seedAlive = row4;
-    return p;
-}
-#define LiberaParticle_LOAD(rows, index) LiberaParticleFromRows(rows[(index) * LiberaParticle_ROWS + 0u], rows[(index) * LiberaParticle_ROWS + 1u], rows[(index) * LiberaParticle_ROWS + 2u], rows[(index) * LiberaParticle_ROWS + 3u], rows[(index) * LiberaParticle_ROWS + 4u])
-#define LiberaParticle_STORE(rows, index, value) rows[(index) * LiberaParticle_ROWS + 0u] = asuint((value).positionAge); rows[(index) * LiberaParticle_ROWS + 1u] = asuint((value).velocityLifetime); rows[(index) * LiberaParticle_ROWS + 2u] = asuint((value).color); rows[(index) * LiberaParticle_ROWS + 3u] = asuint((value).sizeRotation); rows[(index) * LiberaParticle_ROWS + 4u] = (value).seedAlive
-// A CPU particle is uploaded with the rows its draw reads (Layout.json, upload); the layout word names them, 0 is the full
-// record. A row that is absent reads its default.
-LiberaParticle LiberaParticleFromUpload(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3)
+// A particle buffer has rows of 16 bytes as its elements. The layout word says which rows a particle has: their number in the
+// lowest bits, then a bit for each row that can be absent, then the one of uploaded CPU particles, which all live. An absent row
+// reads its defaults. Alive has no lane: a dead particle is stored with a Lifetime of 0.
+#define LiberaParticle_ROWS(shape) ((shape) & 63u)
+// Every row: an event copy.
+#define LiberaParticle_FULL_LAYOUT 196u
+LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 row3, uint shape)
 {
     LiberaParticle p;
     p.positionAge = asfloat(uvec4(row0.x, row0.y, row0.z, row0.w));
     p.velocityLifetime = asfloat(uvec4(row2.x, row2.y, row2.z, row1.x));
     p.color = asfloat(uvec4(row3.x, row3.y, row3.z, row3.w));
     p.sizeRotation = asfloat(uvec4(row1.z, row1.w, row2.w, 0u));
-    p.seedAlive = uvec4(row1.y, 1u, 0u, 0u);
+    p.seedAlive = uvec4(row1.y, ((shape & 256u) != 0u || asfloat(row1.x) > 0.0) ? 1u : 0u, 0u, 0u);
     return p;
 }
-#define LiberaParticle_RETURN_LAYOUT(rows, index, shape) if ((shape) == 0u) return LiberaParticle_LOAD(rows, index); uint at = (index) * ((shape) & 15u); uvec4 row2 = uvec4(0u, 0u, 0u, 0u); if (((shape) & 16u) != 0u) row2 = rows[at + 2u]; uvec4 row3 = uvec4(0x3F800000u, 0x3F800000u, 0x3F800000u, 0x3F800000u); if (((shape) & 32u) != 0u) row3 = rows[at + 2u + (((shape) & 16u) != 0u ? 1u : 0u)]; return LiberaParticleFromUpload(rows[at + 0u], rows[at + 1u], row2, row3)
+// The bodies of the functions that load and store a particle of a buffer.
+#define LiberaParticle_LOAD(rows, index, shape) uint at = (index) * LiberaParticle_ROWS(shape); uvec4 row2 = uvec4(0u, 0u, 0u, 0u); if (((shape) & 64u) != 0u) row2 = rows[at + 2u]; uvec4 row3 = uvec4(0x3F800000u, 0x3F800000u, 0x3F800000u, 0x3F800000u); if (((shape) & 128u) != 0u) row3 = rows[at + 2u + (((shape) & 64u) != 0u ? 1u : 0u)]; return LiberaParticleFromRows(rows[at + 0u], rows[at + 1u], row2, row3, shape)
+#define LiberaParticle_STORE(rows, index, value, shape) uint at = (index) * LiberaParticle_ROWS(shape); rows[at + 0u] = uvec4(asuint((value).positionAge.x), asuint((value).positionAge.y), asuint((value).positionAge.z), asuint((value).positionAge.w)); rows[at + 1u] = uvec4(((value).seedAlive.y != 0u ? asuint((value).velocityLifetime.w) : 0u), (value).seedAlive.x, asuint((value).sizeRotation.x), asuint((value).sizeRotation.y)); if (((shape) & 64u) != 0u) rows[at + 2u] = uvec4(asuint((value).velocityLifetime.x), asuint((value).velocityLifetime.y), asuint((value).velocityLifetime.z), asuint((value).sizeRotation.z)); if (((shape) & 128u) != 0u) rows[at + 2u + (((shape) & 64u) != 0u ? 1u : 0u)] = uvec4(asuint((value).color.x), asuint((value).color.y), asuint((value).color.z), asuint((value).color.w))
 #endif
 // Particle Field (#120, docs/design/field-kinds.md §10.6): gathers one GPU particle system into a Particle Field's
 // grid. Every live particle adds itself to the 8 cells around it with trilinear (cloud-in-cell) weights as
@@ -389,7 +379,7 @@ layout(push_constant,std430) uniform Parameters
     uvec4 Layout;
     vec4 Scale;
 } pc;
-LiberaParticle LiberaLoad__Particles(uint index) { return LiberaParticle_LOAD(_Particles, index); }
+LiberaParticle LiberaLoad__Particles(uint index) { uint layoutWord = pc.Layout.w; LiberaParticle_LOAD(_Particles, index, layoutWord); }
 #ifndef LIBERA_IMPORT_GPULAYOUT_GENERATED
 #define LIBERA_IMPORT_GPULAYOUT_GENERATED
 
@@ -410,11 +400,17 @@ float LiberaParticleGetLifetime(LiberaParticle p) { return p.velocityLifetime.w;
 void LiberaParticleSetLifetime(inout LiberaParticle p, float value) { p.velocityLifetime.w = value; }
 bool LiberaParticleGetAlive(LiberaParticle p) { return p.seedAlive.y != 0u; }
 void LiberaParticleSetAlive(inout LiberaParticle p, bool value) { p.seedAlive.y = value ? 1u : 0u; }
-// The stored word: anything above 1 is a damaged buffer.
-uint LiberaParticleAliveWord(LiberaParticle p) { return p.seedAlive.y; }
-// #347: in an event copy the word holds the names of its events, one bit for each; 0 is no event.
-uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
-void LiberaEventSetNames(inout LiberaParticle p, uint names) { p.seedAlive.y = names; }
+// #347: an event copy holds its names in the place of its Lifetime, one bit for each (0: no event), and the part of its life
+// that has gone in the place of its Age. The names are a number and not bits, which a GPU may take for 0.
+uint LiberaEventGetNames(LiberaParticle p) { return uint(LiberaParticleGetLifetime(p)); }
+LiberaParticle LiberaEventCopy(LiberaParticle p, uint names)
+{
+    float life = LiberaParticleGetLifetime(p);
+    LiberaParticleSetAge(p, life > 0.0 ? clamp(LiberaParticleGetAge(p) / life, 0.0, 1.0) : 0.0);
+    LiberaParticleSetLifetime(p, float(names));
+    LiberaParticleSetAlive(p, names != 0u);
+    return p;
+}
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
 // All bytes zero: no particle.
@@ -496,7 +492,8 @@ void LiberaGpuFieldGatherScatter(vec3 g, vec3 value, bool hasValue)
         atomicAdd(_Cells[at],weight);
         if (hasValue)
         {
-            atomicAdd(_Cells[at + 1u],uint(int(floor(vx * w * 64.0 + 0.5))));
+)LFX"
+R"LFX(            atomicAdd(_Cells[at + 1u],uint(int(floor(vx * w * 64.0 + 0.5))));
             atomicAdd(_Cells[at + 2u],uint(int(floor(vy * w * 64.0 + 0.5))));
             atomicAdd(_Cells[at + 3u],uint(int(floor(vz * w * 64.0 + 0.5))));
         }
@@ -511,8 +508,7 @@ void ClearMain(uvec3 id)
     _Cells[word]=0u;
 }
 
-)LFX"
-R"LFX(void GatherMain(uvec3 id)
+void GatherMain(uvec3 id)
 {
     uint slot = id.x;
     if (slot >= pc.Source.x) return;

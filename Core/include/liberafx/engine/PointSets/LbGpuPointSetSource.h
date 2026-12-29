@@ -53,7 +53,6 @@ inline constexpr std::uint64_t scratchWords(std::uint32_t slots, std::uint32_t s
 }
 
 // A GPU particle as the interpreter stores it.
-using Particle = gpu::LbGpuParticle;
 // A built GpuTopology point: position + width, colour, (u, packed normal, first, last as bits).
 struct TopologyPoint final {
     float positionWidth[4], color[4], extra[4];
@@ -74,16 +73,17 @@ LIBERA_RUNTIME_CORE_API bool particleVertex(const double* position, const double
 LIBERA_RUNTIME_CORE_API Result topologyLines(const LiberaRibbonPoint* points, std::uint32_t pointCount, const std::uint32_t* starts,
     std::uint32_t stripCount, std::vector<LiberaProceduralModelVertex>& vertices, std::vector<std::uint32_t>& indices);
 
-// The reference of GpuPointSetParticles: the live particles of `slots` slots (alive word != 0, finite) in slot order, the
+// The reference of GpuPointSetParticles: the live particles of `slots` slots (alive, finite) in slot order, the
 // first `points` of them, written into `region` (resized to regionWords(points, 0)). Float arithmetic, as the shader.
+// `particles` is the buffer of a system with this layout, or of copies, which have every row.
 // #347 `events` with kLbPublishVelocity: also the user column Velocity.
 // #175 Event Points: with `events` (1 deaths | 2 Emit Event) `particles` are the system's 2 x capacity event copies
 // (`slots` of them: the Emit Event copies, then the deaths) and only the copies of a wanted kind count.
 // #193 Broken links (`events` = kLbEventLinks): `particles` are 10 x capacity copies and the last eight capacities count.
 // A link's copy is written by GpuConstraint.lsl: Position its middle, Velocity its direction, Age the stretch, Size.x the
 // rest length, Lifetime and Rotation the spawn numbers of its ends.
-LIBERA_RUNTIME_CORE_API void publishParticles(const Particle* particles, std::uint32_t slots, std::uint32_t points,
-    std::vector<std::uint32_t>& region, std::uint32_t events = 0);
+LIBERA_RUNTIME_CORE_API void publishParticles(const void* particles, std::uint32_t slots, std::uint32_t points,
+    std::vector<std::uint32_t>& region, std::uint32_t events = 0, std::uint32_t layout = gpu::kLbGpuFullParticleLayout);
 // The reference of GpuPointSetTopology: `built` points (Counters[0]) and `segments` (Counters[1]) of a topology whose
 // buffers hold `pointCapacity` points; the region keeps at most `points` points and `primitives` segments.
 LIBERA_RUNTIME_CORE_API void publishTopology(const TopologyPoint* points, std::uint32_t built, const std::uint32_t* segments,

@@ -87,9 +87,11 @@ auto PackageGpuRenderer::testReadPointSets(std::size_t emitterIndex, godot::Dict
         auto topologyCounts = std::array<std::uint32_t, 2>{};
         if (!topology)
         {
-            if (source.size() < static_cast<std::int64_t>(config.slots) * kLbParticleStride) return fail(error, "Short particle readback", Result::NotReady);
-            liberafx::gpu_point_set::publishParticles(reinterpret_cast<const liberafx::gpu_point_set::Particle*>(source.ptr()),
-                config.slots, config.points, reference, config.events);
+            // The copies of events have every row.
+            const auto layout = gpu_point_set::eventKinds(config.events) != 0 ? liberafx::gpu::kLbGpuFullParticleLayout : emitter.particleLayout;
+            if (source.size() < static_cast<std::int64_t>(config.slots) * liberafx::gpu::gpuParticleBytes(layout)) return fail(error, "Short particle readback", Result::NotReady);
+            liberafx::gpu_point_set::publishParticles(source.ptr(),
+                config.slots, config.points, reference, config.events, layout);
         }
         else
         {
@@ -208,29 +210,37 @@ auto PackageGpuRenderer::testReadParticleState(std::size_t emitterIndex,
     auto spawnState = PackedByteArray{}; // #212
     auto previous = PackedByteArray{}, drawn = PackedByteArray{}; // #250
     const auto result = impl_->runOnRenderThread([&]() {
-        bytes = gpu_runtime_detail::readOwnParticles(*impl_->device, resourceOwner);
+        bytes = gpu_runtime_detail::readOwnParticles(*impl_->device, emitter);
         if (resourceOwner.previousParticles.is_valid()) previous = impl_->device->buffer_get_data(resourceOwner.previousParticles);
         if (resourceOwner.drawnParticles.is_valid()) drawn = impl_->device->buffer_get_data(resourceOwner.drawnParticles);
         if (resourceOwner.spawnState.is_valid()) spawnState = impl_->device->buffer_get_data(resourceOwner.spawnState);
-        return bytes.size() == emitter.capacity * kLbParticleStride ? Result::Ok : Result::NotReady;
+        return bytes.size() == emitter.capacity * emitter.particleStride() ? Result::Ok : Result::NotReady;
     }, error);
     if (result != Result::Ok)
     {
         return result;
     }
     auto values = PackedFloat32Array{};
-    if (values.resize(emitter.capacity * liberafx::gpu::kLbGpuParticleWords) != OK)
+    const auto fullBytes = std::size_t{emitter.capacity} * liberafx::gpu::kLbGpuFullParticleBytes;
+    if (values.resize(static_cast<std::int64_t>(fullBytes / 4)) != OK)
     {
         return fail(error, "Could not allocate particle diagnostic data", Result::InsufficientWork);
     }
-    std::memcpy(values.ptrw(), bytes.ptr(), bytes.size());
+    // The tests get every row (LiberaGpuLayout.gd); one that the program does not store has its defaults.
+    const auto whole = [&](const PackedByteArray& stored) {
+        auto full = PackedByteArray{};
+        if (stored.is_empty() || full.resize(static_cast<std::int64_t>(fullBytes)) != OK) return full;
+        liberafx::gpu::fullGpuParticles(full.ptrw(), stored.ptr(), emitter.capacity, emitter.particleLayout);
+        return full;
+    };
+    liberafx::gpu::fullGpuParticles(values.ptrw(), bytes.ptr(), emitter.capacity, emitter.particleLayout);
     fields["capacity"] = static_cast<std::int64_t>(emitter.capacity);
     fields["state"] = values;
     fields["spawn_state"] = spawnState; // #212: SpawnState words (LbGpuEventSpawn.h), zero without an event spawn
     // #250: the particles before the last step and the particles drawn (empty without a fixed step).
-    fields["previous"] = previous;
+    fields["previous"] = whole(previous);
     fields["previous_valid"] = resourceOwner.previousValid;
-    fields["drawn"] = drawn;
+    fields["drawn"] = whole(drawn);
     fields["ownership_contract"] = verifyEmitterOwnership();
     return Result::Ok;
 }

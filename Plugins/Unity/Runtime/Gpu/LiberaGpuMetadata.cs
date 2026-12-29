@@ -19,6 +19,7 @@ namespace LiberaFx.Unity
     public sealed class LiberaGpuMetadata
     {
         public int capacity, customFloatStride;
+        public uint particleLayout; // which rows a particle has (LiberaGpuLayout)
         public string programId, contentHash;
         public bool hasSpawnRate, dynamicSpawnRate;
         public float spawnRate;
@@ -105,6 +106,7 @@ namespace LiberaFx.Unity
             {
                 capacity = (int)info.capacity,
                 customFloatStride = (int)info.customFloatStride,
+                particleLayout = info.particleLayout,
                 programId = payload.String(NativeDescriptions.StringProgramId, index),
                 contentHash = payload.String(NativeDescriptions.StringContentHash, index),
                 hasSpawnRate = (info.flags & NativeDescriptions.ProgramHasSpawnRate) != 0,

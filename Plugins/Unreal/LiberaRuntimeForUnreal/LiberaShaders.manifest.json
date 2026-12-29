@@ -1063,6 +1063,11 @@
           "slot": -1
         },
         {
+          "name": "ParticleLayout",
+          "engineName": "LiberaGpuConstraintParticleLayout",
+          "slot": -1
+        },
+        {
           "name": "Reserved1",
           "engineName": "LiberaGpuConstraintReserved1",
           "slot": -1
@@ -1070,11 +1075,6 @@
         {
           "name": "Reserved2",
           "engineName": "LiberaGpuConstraintReserved2",
-          "slot": -1
-        },
-        {
-          "name": "Reserved3",
-          "engineName": "LiberaGpuConstraintReserved3",
           "slot": -1
         }
       ]
@@ -1213,6 +1213,11 @@
         {
           "name": "Cell",
           "engineName": "LiberaGpuFieldReduceCell",
+          "slot": -1
+        },
+        {
+          "name": "ParticleLayout",
+          "engineName": "LiberaGpuFieldReduceParticleLayout",
           "slot": -1
         }
       ]
@@ -1404,6 +1409,11 @@
           "slot": -1
         },
         {
+          "name": "ParticleLayout",
+          "engineName": "LiberaGpuMetaballParticleLayout",
+          "slot": -1
+        },
+        {
           "name": "Slots",
           "engineName": "LiberaGpuMetaballSlots",
           "slot": -1
@@ -1539,6 +1549,11 @@
           "name": "ParticleBase",
           "engineName": "LiberaGpuParticleBlendParticleBase",
           "slot": -1
+        },
+        {
+          "name": "ParticleLayout",
+          "engineName": "LiberaGpuParticleBlendParticleLayout",
+          "slot": -1
         }
       ]
     },
@@ -1618,7 +1633,7 @@
       "moduleVersion": 10,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuInterpreter.usf",
-      "textHash": "603dc916900327e8bd40ef74cbbadda462839dca1659d6eb8d0a20cdbdc204f7",
+      "textHash": "706209e65d4ad60e4c3e1830eda530884cc8fdac2e87e584f44b325cc27baf88",
       "sources": [
         "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuParticleModule.generated.cpp"
       ],
@@ -1818,6 +1833,11 @@
         {
           "name": "Source",
           "engineName": "LiberaGpuPointSetParticlesSource",
+          "slot": -1
+        },
+        {
+          "name": "ParticleLayout",
+          "engineName": "LiberaGpuPointSetParticlesParticleLayout",
           "slot": -1
         }
       ]
@@ -2295,6 +2315,11 @@
           "name": "PointRows",
           "engineName": "LiberaGpuTopologyCustomPointRows",
           "slot": -1
+        },
+        {
+          "name": "ParticleLayout",
+          "engineName": "LiberaGpuTopologyCustomParticleLayout",
+          "slot": -1
         }
       ]
     },
@@ -2766,6 +2791,11 @@
         {
           "name": "WidthScale",
           "engineName": "LiberaGpuTopologyWidthScale",
+          "slot": -1
+        },
+        {
+          "name": "ParticleLayout",
+          "engineName": "LiberaGpuTopologyParticleLayout",
           "slot": -1
         },
         {

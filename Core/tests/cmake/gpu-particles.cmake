@@ -52,3 +52,22 @@ set_tests_properties(liberafx_pack_operator_node_tests PROPERTIES SKIP_RETURN_CO
 # #255: these read compiler fixtures (native-fixture-ctest).
 liberafx_fixture_tests(liberafx_gpu_payload_fixture_tests liberafx_interop_gpu_payload_fixture_tests
     liberafx_pack_operator_node_tests)
+# #225 the particle kernel itself as C++, with each layout of the record. Beside what LslToCpp.cmake turns, it has numbers like
+# 1e-20 and the lane .r.
+include("${CMAKE_CURRENT_SOURCE_DIR}/Source/Gpu/LslToCpp.cmake")
+set(LIBERAFX_GPU_RECORD_GENERATED "${CMAKE_CURRENT_BINARY_DIR}/generated/gpu-particle-record")
+foreach(shader GpuShared/LiberaMath GpuShared/Random GpuShared/VmFormulas.generated GpuShared/GradientNoise GpuShared/GpuSupport
+        GpuShared/GpuLayout.generated GpuShared/GpuInterpreterCore GpuParticle/GpuParticle)
+    set(source "${CMAKE_CURRENT_SOURCE_DIR}/Shared/Shaders/${shader}.lsl")
+    liberafx_lsl_as_cpp("${source}" text)
+    string(REGEX REPLACE "([^0-9a-zA-Z_.])([0-9]+e-[0-9]+)([^0-9a-zA-Z_.])" "\\1\\2f\\3" text "${text}")
+    string(REGEX REPLACE "\\.r([^a-zA-Z0-9_])" ".x\\1" text "${text}")
+    get_filename_component(name "${source}" NAME)
+    file(WRITE "${LIBERAFX_GPU_RECORD_GENERATED}/${name}.inl" "${text}")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${source}")
+endforeach()
+add_executable(liberafx_gpu_particle_record_tests tests/Gpu/GpuParticleRecordTests.cpp)
+target_include_directories(liberafx_gpu_particle_record_tests PRIVATE "${LIBERAFX_GPU_RECORD_GENERATED}")
+target_link_libraries(liberafx_gpu_particle_record_tests PRIVATE liberafx_runtime)
+target_compile_features(liberafx_gpu_particle_record_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})
+add_test(NAME liberafx_gpu_particle_record_tests COMMAND liberafx_gpu_particle_record_tests)

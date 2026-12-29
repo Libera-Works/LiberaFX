@@ -24,6 +24,7 @@ struct CustomTopologyConstants {
     float uv[4], tint[4];
     float inputs[kLbTopologyInputs][4];
     float pointRows[3][4];
+    std::uint32_t particleLayout, end[3];
 };
 static_assert(offsetof(CustomTopologyConstants, uv) == 64 && offsetof(CustomTopologyConstants, inputs) == 96);
 
@@ -122,7 +123,7 @@ void addCustom(Builder& builder, const TopologyInput& input, const TopologyBuffe
     auto constants = CustomTopologyConstants{input.capacity, input.builtCapacity, input.builtCapacity, custom.outputStride,
         // bit 0 wrap, bit 1 identify (#193: lane y of each point's third vector = its source slot), bits 2-4 the value rows (#341)
         {custom.linkTo, custom.width, custom.color, (custom.wrap ? 1u : 0u) | (input.links ? 2u : 0u) | input.valueRows << 2},
-        input.uvMode, std::min(custom.inputCount, kLbTopologyInputs), input.width, input.filterLength, input.time, {}, {}, {}, {}, {}};
+        input.uvMode, std::min(custom.inputCount, kLbTopologyInputs), input.width, input.filterLength, input.time, {}, {}, {}, {}, {}, input.particleLayout, {}};
     std::memcpy(constants.uv, input.uv, sizeof constants.uv);
     std::memcpy(constants.tint, input.tint, sizeof constants.tint);
     std::memcpy(constants.pointRows, input.pointRows, sizeof constants.pointRows);
@@ -233,7 +234,7 @@ void addTopology(Builder& builder, const TopologyInput& input, const TopologyBuf
     const auto step = input.stage != TopologyStage::Frame;
     auto constants = TopologyConstants{input.capacity, 0, trail ? input.trailPoints : neighbours ? input.maxNeighbors : 1, input.builtCapacity,
         input.builtCapacity, planesOf(input) | (input.loop ? 256u : 0u) | input.valueRows << 9, input.uvMode, input.reset, input.time, input.maxAge,
-        input.minDistance, input.maxSegment, input.tailWidth, input.tailAlpha, input.width, 0, {}, {},
+        input.minDistance, input.maxSegment, input.tailWidth, input.tailAlpha, input.width, input.particleLayout, {}, {},
         {input.center[0], input.center[1], input.center[2], input.maxLength}, {input.radius, input.maxDistance, input.blendWeight, input.filterLength}};
     std::memcpy(constants.uv, input.uv, sizeof constants.uv);
     std::memcpy(constants.tint, input.tint, sizeof constants.tint);

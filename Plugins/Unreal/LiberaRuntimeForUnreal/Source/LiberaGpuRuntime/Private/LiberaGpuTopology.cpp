@@ -5,13 +5,14 @@
 #include "LiberaGpuWork.h"
 
 // The settings of the topology and the values of this step, for Core.
-static liberafx::gpu_work::TopologyInput TopologyInputOf(const FLiberaGpuTopology& topology, int32 capacity, float time, ELiberaGpuTopologyStage stage)
+static liberafx::gpu_work::TopologyInput TopologyInputOf(const FLiberaGpuTopology& topology, int32 capacity, uint32 particleLayout, float time, ELiberaGpuTopologyStage stage)
 {
     const auto& draw = topology.Draw;
     auto input = liberafx::gpu_work::TopologyInput{};
     input.stage = stage == ELiberaGpuTopologyStage::All ? liberafx::gpu_work::TopologyStage::All
         : stage == ELiberaGpuTopologyStage::Step ? liberafx::gpu_work::TopologyStage::Step : liberafx::gpu_work::TopologyStage::Frame;
     input.capacity = uint32(capacity);
+    input.particleLayout = particleLayout;
     input.builtCapacity = draw.BuiltCapacity(capacity);
     input.reset = topology.Meta ? 0u : 1u;
     input.rule = draw.Rule;
@@ -61,7 +62,7 @@ static liberafx::gpu_work::TopologyInput TopologyInputOf(const FLiberaGpuTopolog
 }
 
 void AddLiberaGpuTopologyBuildPasses(FRDGBuilder& graph, FLiberaGpuTopology& topology,
-    FRDGBufferRef particles, FRDGBufferRef drawn, FRDGBufferRef customData, uint32 customStride, int32 capacity, float time, ELiberaGpuTopologyStage stage, const TCHAR* profileName)
+    FRDGBufferRef particles, FRDGBufferRef drawn, uint32 particleLayout, FRDGBufferRef customData, uint32 customStride, int32 capacity, float time, ELiberaGpuTopologyStage stage, const TCHAR* profileName)
 {
     const auto& draw = topology.Draw;
     if (capacity <= 0 || !particles) return;
@@ -74,7 +75,7 @@ void AddLiberaGpuTopologyBuildPasses(FRDGBuilder& graph, FLiberaGpuTopology& top
     if (!step && !topology.Meta) return; // no step has run yet
     if (step || !drawn) drawn = particles;
     RDG_EVENT_SCOPE(graph, "LiberaGpu.Topology");
-    auto input = TopologyInputOf(topology, capacity, time, stage);
+    auto input = TopologyInputOf(topology, capacity, particleLayout, time, stage);
     input.customStride = customData ? customStride : 0;
     const auto sizes = liberafx::gpu_work::topologySizes(input);
     const auto interpolate = sizes.starts != 0; // #409: the build then writes a set of its own

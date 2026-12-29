@@ -80,6 +80,7 @@ inline uint max(uint a, uint b) { return a > b ? a : b; }
 inline uint min(uint a, uint b) { return a < b ? a : b; }
 inline float max(float a, float b) { return a > b ? a : b; }
 inline float min(float a, float b) { return a < b ? a : b; }
+inline float clamp(float v, float low, float high) { return min(max(v, low), high); }
 inline float abs(float v) { return std::fabs(v); }
 inline float dot(float3 a, float3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 inline float saturate(float v) { return v < 0 ? 0.0f : (v > 1 ? 1.0f : v); }

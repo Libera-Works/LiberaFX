@@ -44,6 +44,8 @@ void same(const point_set::PointSet& a, const std::vector<LiberaProceduralModelV
     }
 }
 
+struct Particle { std::uint32_t words[liberafx::gpu::kLbGpuFullParticleBytes / 4]; };
+
 auto gpuParticle(float x, float y, float z, std::uint32_t seed, bool alive) -> Particle {
     auto values = liberafx::gpu::LbGpuParticleValues{{x, y, z}, {0.5f, -1.0f, 2.0f}, {0.1f * seed, 0.2f, 0.3f, 1.0f}, {0.05f, 0.07f}};
     values.age = 0.25f * seed;
@@ -55,6 +57,16 @@ auto gpuParticle(float x, float y, float z, std::uint32_t seed, bool alive) -> P
     auto p = Particle{};
     liberafx::gpu::writeGpuParticle(&p, 0, values);
     return p;
+}
+
+// The event copy of a particle (LiberaEventCopy).
+auto eventCopy(const Particle& particle) -> Particle {
+    auto values = liberafx::gpu::readGpuParticle(&particle, 0);
+    values.age = values.lifetime > 0 ? values.age / values.lifetime : 0.0f;
+    values.lifetime = 1;
+    auto copy = Particle{};
+    liberafx::gpu::writeGpuParticle(&copy, 0, values);
+    return copy;
 }
 } // namespace gpu_point_set_source_tests_detail
 using namespace gpu_point_set_source_tests_detail;
@@ -88,6 +100,21 @@ int main() {
     auto set = point_set::PointSet{};
     LIBERAFX_CHECK(decode(region.data(), region.size(), 16, 0, kLbKindParticles, set) == Result::Ok);
     same(set, expected, {});
+    // #225: the same particles without the row of Velocity and Rotation, and without that of Color: what nobody stored has its default.
+    {
+        const auto layout = liberafx::gpu::gpuParticleLayout(0);
+        auto rows = std::vector<std::uint8_t>(slots.size() * liberafx::gpu::gpuParticleBytes(layout));
+        for (auto slot = std::size_t{}; slot < slots.size(); ++slot)
+            liberafx::gpu::writeGpuParticle(rows.data(), slot, liberafx::gpu::readGpuParticle(slots.data(), slot), layout);
+        auto fewer = std::vector<std::uint32_t>{};
+        publishParticles(rows.data(), 10, 16, fewer, 0, layout);
+        LIBERAFX_CHECK(rows.size() == 320 && fewer[0] == 7); // slot 6 too: its Color is not stored
+        auto small = point_set::PointSet{};
+        LIBERAFX_CHECK(decode(fewer.data(), fewer.size(), 16, 0, kLbKindParticles, small) == Result::Ok);
+        double lanes[4] = {};
+        LIBERAFX_CHECK(small.read({0, point_set::Domain::Point, 0}, 1, lanes) == Result::Ok && lanes[0] == 0 && lanes[1] == 1 && lanes[2] == 0);
+        LIBERAFX_CHECK(small.read({0, point_set::Domain::Point, 0}, 5, lanes) == Result::Ok && lanes[0] == 1 && lanes[3] == 1);
+    }
     std::printf("CPU capture and GPU publish agree on %zu particles.\n", expected.size());
 
     // Truncation: a region of 4 keeps the first 4 live slots.
@@ -96,20 +123,22 @@ int main() {
     same(set, std::vector<LiberaProceduralModelVertex>(expected.begin(), expected.begin() + 4), {});
 
     // #175 Event Points: 2 x 5 copies (Emit Event copies 0..4, deaths 5..9) of the same particles; the kinds pick halves.
-    publishParticles(slots.data(), 10, 16, region, 1u); // deaths: copies 5..9 that are set and finite (7, 8)
+    auto events = std::vector<Particle>{};
+    for (const auto& slot : slots) events.push_back(eventCopy(slot));
+    publishParticles(events.data(), 10, 16, region, 1u); // deaths: copies 5..9 that are set and finite (7, 8)
     LIBERAFX_CHECK(region[0] == 2 && decode(region.data(), region.size(), 16, 0, kLbKindParticles, set) == Result::Ok);
     same(set, std::vector<LiberaProceduralModelVertex>(expected.begin() + 4, expected.end()), {});
-    publishParticles(slots.data(), 10, 16, region, 2u); // Emit Event: copies 0..4 (0, 2, 3, 4)
+    publishParticles(events.data(), 10, 16, region, 2u); // Emit Event: copies 0..4 (0, 2, 3, 4)
     LIBERAFX_CHECK(region[0] == 4 && decode(region.data(), region.size(), 16, 0, kLbKindParticles, set) == Result::Ok);
     same(set, std::vector<LiberaProceduralModelVertex>(expected.begin(), expected.begin() + 4), {});
-    publishParticles(slots.data(), 10, 16, region, 3u); // both, Emit Events first
+    publishParticles(events.data(), 10, 16, region, 3u); // both, Emit Events first
     LIBERAFX_CHECK(region[0] == 6);
 
     // #347 stored values: the same points, with the user column Velocity behind them.
     LIBERAFX_CHECK(publishCopies(kLbPublishVelocity) == 1 && publishCopies(kLbPublishVelocity | 3u) == 2 && publishColumns(kLbPublishVelocity) == 1 &&
         publishColumns(3) == 0 && publishColumns(kLbEventLinks) == 2 && eventKinds(kLbPublishVelocity | 2u) == 2);
     for (const auto kinds : {0u, 2u}) {
-        publishParticles(slots.data(), 10, 16, region, kinds | kLbPublishVelocity);
+        publishParticles(kinds != 0 ? events.data() : slots.data(), 10, 16, region, kinds | kLbPublishVelocity);
         LIBERAFX_CHECK(region.size() == regionWords(16, 0, 1) && region[5] == kLbKindValues);
         const auto velocityColumn = 2u;
         LIBERAFX_CHECK(decode(region.data(), region.size(), 16, 0, kLbKindValues, set, &velocityColumn) == Result::Ok);
@@ -183,7 +212,7 @@ int main() {
     LIBERAFX_CHECK(decode(region.data(), region.size(), 16, 0, kLbKindParticles, set) == Result::InvalidArgument);
     publishParticles(copies.data(), 20, 1, region, kLbEventLinks);
     LIBERAFX_CHECK(region[0] == 1 && decode(region.data(), region.size(), 1, 0, kLbKindLinks, set, ends) == Result::Ok);
-    publishParticles(slots.data(), 10, 16, region, 3u);
+    publishParticles(events.data(), 10, 16, region, 3u);
 
     // Decode rejects regions that do not match the package or are damaged.
     LIBERAFX_CHECK(decode(region.data(), region.size(), 5, 0, kLbKindParticles, set) == Result::InvalidArgument);

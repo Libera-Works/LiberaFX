@@ -191,6 +191,7 @@ auto recordLiveOrder(RenderingDevice& device, const GpuWorkPrograms& programs, E
     auto input = gpu_work::LiveInstancesInput{};
     input.capacity = emitter.capacity;
     input.particleBase = resources.drawBase();
+    input.particleLayout = emitter.particleLayout;
     input.parts = spriteParts(emitter);
     input.sorted = sorted ? 1u : 0u;
     gpu_work::addLiveInstances(builder, input, {0, 1, 2});

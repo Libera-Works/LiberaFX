@@ -25,7 +25,7 @@ inline auto cpuSpriteRandom01(std::uint64_t id) noexcept -> float
     return static_cast<float>((x >> 40) & 0xFFFFFFu) / 16777215.0f;
 }
 
-// Packs count particles: particleWords gets gpu::gpuUploadWords(program.particleLayout) words each (Layout.json, upload: the
+// Packs count particles: particleWords gets gpu::gpuParticleWords(program.particleLayout) words each (Layout.json, upload: the
 // rows the packet reads; the place of the seed holds the instance random: randoms[index] when given (a procedural sprite's
 // material value standard[3]), else cpuSpriteRandom01(id)); customWords gets
 // program.customStride floats each (may be null when customStride is 0), filled from program.inputs. custom holds the

@@ -20,6 +20,7 @@ namespace LiberaFx.Unity
             ref var sort = ref LiberaGpuWork.AddSort(work, DrawParticles(state));
             sort.count = (uint)program.capacity;
             sort.particleBase = (uint)DrawBase(state);
+            sort.particleLayout = program.particleLayout;
             sort.outputStride = (uint)gpuProgram.renderStride;
             sort.positionSlot = (uint)(gpuProgram.IsModel ? gpuProgram.modelSlots[0] : gpuProgram.renderSlots[0]);
             sort.mode = gpuProgram.SortMode;

@@ -12,6 +12,7 @@
 #include "LiberaFxGodotGpuMetaball.h"
 #include "LiberaFxGodotSprites.h"
 #include "LiberaFxGodotRenderTarget.h"
+#include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "liberafx/engine/Renderer/LbRibbonUv.h"
@@ -179,6 +180,7 @@ struct GpuTopologyResources {
     std::array<godot::RID, 2> sources{};
     godot::RID customData; // #225: the program's named attributes, customStride words a particle
     std::uint32_t customStride = 0;
+    std::uint32_t particleLayout = liberafx::gpu::kLbGpuFullParticleLayout; // of the particles that are joined and drawn
     std::array<float, 12> pointsToEffect{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
     // #181: a surface draw's triangles (GpuTopologySurface Expand) and the image its material reads, as a metaball's.
     GpuMetaballResources surface;
@@ -258,7 +260,7 @@ void setTopologySurfaceView(std::vector<GpuTopologyResources>& resources, const 
 // Allocates every draw's buffers and image for the emitter's particle buffer. drawn: the particles its
 // drawn ribbons show (Emitter::drawParticles; the particles themselves without a fixed step). customData: their named attributes.
 auto setupTopologies(godot::RenderingDevice& device, const GpuTopologyPipelines& pipelines, const godot::RID& particles,
-    const godot::RID& drawn, const godot::RID& customData, std::uint32_t customStride, std::uint32_t capacity,
+    const godot::RID& drawn, std::uint32_t particleLayout, const godot::RID& customData, std::uint32_t customStride, std::uint32_t capacity,
     const std::vector<GpuTopologyDraw>& draws, std::vector<GpuTopologyResources>& out,
     godot::String& error) -> Result;
 

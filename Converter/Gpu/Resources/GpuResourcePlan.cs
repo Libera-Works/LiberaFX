@@ -278,7 +278,8 @@ public static class GpuResourcePlanCompiler
         return checked((ulong)r.Width * r.Height * r.Depth * (r.Format switch
         {
             GpuResourceFormat.Float4 or GpuResourceFormat.Rgba32Float => 16UL, GpuResourceFormat.Rgba16Float => 8,
-            GpuResourceFormat.R32Float => 4, GpuResourceFormat.Particle80 => 80,
+            // Particle80: the word that projects have for a particle. Its bytes are those of one with every row.
+            GpuResourceFormat.R32Float => 4, GpuResourceFormat.Particle80 => GpuParticleLayout.FullBytes,
             _ => throw new InvalidOperationException()
         }));
     }

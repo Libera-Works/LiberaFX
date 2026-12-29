@@ -17,8 +17,6 @@ float4 _DepthMap;
 uint LiberaCount__Instances() { uint count, stride; _Instances.GetDimensions(count, stride); return count; }
 uint LiberaCount__Custom() { uint count, stride; _Custom.GetDimensions(count, stride); return count; }
 #if defined(LIBERA_GPU_SPRITE)
-#include "LiberaGpuLayout.generated.hlsl"
-StructuredBuffer<uint4> _LiberaParticles;
 uint _LiberaSpriteParts;
 #if defined(LIBERA_GPU_SPRITE)
 // #168: with a Sort Mode the slot each instance draws (gpu-sprite-instances DrawnSlots).

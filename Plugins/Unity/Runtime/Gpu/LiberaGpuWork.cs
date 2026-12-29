@@ -249,13 +249,13 @@ namespace LiberaFx.Unity
         }
 
         /// <summary>Asks for the first capacity particles from particleBase on, between previous (alpha 0) and now (alpha 1), in drawn.</summary>
-        internal static void AddBlend(LiberaGpuKeptBuffers kept, ComputeBuffer particles, int particleBase, ComputeBuffer previous, ComputeBuffer drawn,
+        internal static void AddBlend(LiberaGpuKeptBuffers kept, ComputeBuffer particles, uint particleLayout, int particleBase, ComputeBuffer previous, ComputeBuffer drawn,
             int capacity, float alpha)
         {
             Next(ref blends, ref blendCount) = new NativeGpuWorkBlend
             {
                 structSize = (uint)sizeof(NativeGpuWorkBlend), owner = Owner(kept), particles = Give(particles), previous = Give(previous), drawn = Give(drawn),
-                capacity = (uint)capacity, particleBase = (uint)particleBase, alpha = alpha
+                capacity = (uint)capacity, particleBase = (uint)particleBase, alpha = alpha, particleLayout = particleLayout
             };
         }
 
@@ -312,11 +312,12 @@ namespace LiberaFx.Unity
         }
 
         /// <summary>Asks for a Point Set source: slots particles, or copies of an events buffer, into its region.</summary>
-        internal static void AddPointSet(LiberaGpuKeptBuffers kept, LiberaGpuPointSetPublishPayload publish, ComputeBuffer particles, GraphicsBuffer region,
+        internal static void AddPointSet(LiberaGpuKeptBuffers kept, LiberaGpuPointSetPublishPayload publish, ComputeBuffer particles, uint particleLayout, GraphicsBuffer region,
             GraphicsBuffer scratch)
         {
             ref var item = ref NextPointSet(kept, publish, region, scratch);
             item.particles = Give(particles);
+            item.particleLayout = particleLayout;
         }
 
         /// <summary>The same from the points and segments that a topology built.</summary>
@@ -367,7 +368,7 @@ namespace LiberaFx.Unity
             Simulate(shader);
             Next(ref eventsClears, ref eventsClearCount) = new NativeGpuWorkEventsClear
             {
-                structSize = (uint)sizeof(NativeGpuWorkEventsClear), owner = Owner(kept), events = Give(events), copies = (uint)LiberaGpuLayout.ParticleCount(events)
+                structSize = (uint)sizeof(NativeGpuWorkEventsClear), owner = Owner(kept), events = Give(events), copies = (uint)LiberaGpuLayout.ParticleCount(events, LiberaGpuLayout.FullLayout)
             };
         }
 
@@ -459,12 +460,12 @@ namespace LiberaFx.Unity
         }
 
         /// <summary>Asks for the coarse cells of count particles in a table that is all zero.</summary>
-        internal static void AddReduce(LiberaGpuKeptBuffers kept, ComputeBuffer particles, GraphicsBuffer cells, int count, int slots, float cell)
+        internal static void AddReduce(LiberaGpuKeptBuffers kept, ComputeBuffer particles, uint particleLayout, GraphicsBuffer cells, int count, int slots, float cell)
         {
             Next(ref reduces, ref reduceCount) = new NativeGpuWorkFieldReduce
             {
                 structSize = (uint)sizeof(NativeGpuWorkFieldReduce), owner = Owner(kept), particles = Give(particles), cells = Give(cells), count = (uint)count,
-                slots = (uint)slots, cell = cell
+                slots = (uint)slots, cell = cell, particleLayout = particleLayout
             };
         }
 
@@ -581,7 +582,7 @@ namespace LiberaFx.Unity
             if (maker != 0) return;
             Require(LiberaNative.libera_gpu_work_create(out maker));
             noWorldFields = new ComputeBuffer(1, sizeof(uint));
-            noEvents = LiberaGpuLayout.NewParticles(1);
+            noEvents = LiberaGpuLayout.NewParticles(1, LiberaGpuLayout.FullLayout);
             noSpawnState = new ComputeBuffer(LiberaGpuParticleRuntime.EventSpawnStateWords, sizeof(uint));
             foreach (var buffer in new[] { noWorldFields, noEvents, noSpawnState }) buffer.SetData(new uint[buffer.count * buffer.stride / sizeof(uint)]);
             Application.quitting += Release;

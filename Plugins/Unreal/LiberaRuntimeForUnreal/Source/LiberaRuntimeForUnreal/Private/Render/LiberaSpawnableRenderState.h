@@ -89,8 +89,8 @@ public:
     FName GetRenderView(const FGuid& container) const;
     FPrimitiveComponentId GetRenderViewToken(const FGuid& container) const;
     int32 GpuCount() const;
-    // #128 (LiberaSpawnableRenderVisibility.cpp): GPU particle slots of every GPU effect (added to capacity).
-    void GpuCapacity(uint64& capacity) const;
+    // #128 (LiberaSpawnableRenderVisibility.cpp): GPU particle slots of every GPU effect, and the bytes of their particles (added to both).
+    void GpuCapacity(uint64& capacity, uint64& bytes) const;
     // #399: children of GPU Event Points that were not born since playback began (more in one step than the capacity).
     uint64 GpuEventSpawnDrops() const;
     void ClearPreviewDebugDraw();

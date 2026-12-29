@@ -9,6 +9,7 @@
 #pragma once
 
 #include "LiberaFxGodotGpuWork.h"
+#include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 
 #include <godot_cpp/classes/rendering_device.hpp>
@@ -45,6 +46,7 @@ struct GpuPointSetSnapshot {
 
     GpuPointSetPublishConfig config;
     godot::RID region, scratch;
+    std::uint32_t particleLayout = liberafx::gpu::kLbGpuFullParticleLayout; // of the source; copies of events and a water's records have every row
     std::array<godot::RID, 3> sources{}; // the particles or an events buffer; or the topology's points, segments and counters
     GpuKeptBuffers kept; // the sets of the three passes
     std::atomic<bool> readBack{false}; // main thread: a CPU reader reads the set

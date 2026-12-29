@@ -42,7 +42,7 @@ auto storageBytes(const Fluid3DProgram& program) -> std::uint64_t
 {
     auto bytes = storageBytes(program.settings);
     for (const auto& item : program.surfaceEvents)
-        bytes += std::uint64_t{item.publish.slots} * liberafx::gpu::kLbGpuParticleStrideBytes + (std::uint64_t{item.publish.regionWords} + item.publish.scratchWords) * 4;
+        bytes += std::uint64_t{item.publish.slots} * liberafx::gpu::kLbGpuFullParticleBytes + (std::uint64_t{item.publish.regionWords} + item.publish.scratchWords) * 4;
     return bytes;
 }
 

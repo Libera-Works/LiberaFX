@@ -117,7 +117,7 @@ int32 FLiberaGpuCpuSprites::Parts() const
 
 bool FLiberaGpuCpuSpriteFrame::HasParticles() const
 {
-    const auto words = int32(liberafx::gpu::gpuUploadWords(ParticleLayout));
+    const auto words = int32(liberafx::gpu::gpuParticleWords(ParticleLayout));
     if (Parts.IsEmpty()) return Particles.Num() == Count * words;
     auto count = 0;
     for (const auto& part : Parts)
@@ -145,7 +145,7 @@ bool Add(FRDGBuilder& graph, const FLiberaGpuFlowStep& step, FLiberaGpuCpuSprite
     const auto count = frame.Count;
     if (count <= 0) return false;
     // #394: the rows the packet reads, as the shaders get them from the step (FLiberaGpuFlowStep::ParticleLayout).
-    const auto words = int32(liberafx::gpu::gpuUploadWords(frame.ParticleLayout));
+    const auto words = int32(liberafx::gpu::gpuParticleWords(frame.ParticleLayout));
     const auto rows16 = uint32(count) * uint32(words) * uint32(sizeof(uint32)) / liberafx::gpu::kLbGpuParticleRowBytes;
     FRDGBufferRef particleBuffer = nullptr, customBuffer = nullptr, segmentOfBuffer = nullptr;
     if (frame.Parts.IsEmpty())

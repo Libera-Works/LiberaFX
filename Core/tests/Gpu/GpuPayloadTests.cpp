@@ -480,7 +480,15 @@ void rules()
     rejects(withPrograms(R"("capacity":100)", R"("capacity":1000001)"), "capacity");
     rejects(withPrograms(R"("capacity":100)", R"("capacity":100.5)"), "capacity");
     rejects(withPrograms(R"("spawnRate":10)", R"("spawnRate":-1)"), "spawnRate");
-    rejects(withPrograms(R"("particleStride":80)", R"("particleStride":96)"));
+    rejects(withPrograms(R"("particleStride":32)", R"("particleStride":80)"), "export the effect again");
+    // #225: the layout word is what Core works out of the writes of both kernels, in both packets.
+    for (const auto word : {0u, 1u, 3u, 67u, 131u, 196u, 256u + 2u, 0x100u})
+        for (const auto& [id, stage] : {std::pair{spawnKernel, 0u}, std::pair{updateKernel, 1u}})
+        {
+            auto bytes = kernel(id, stage);
+            put(bytes, 52, word);
+            rejects(withPrograms(base64(kernel(id, stage)), base64(bytes)), "export the effect again");
+        }
     rejects(withPrograms(R"("runtimeExecuted":false)", R"("runtimeExecuted":true)"));
     rejects(withPrograms(R"("rendererBindingsVersion":1)", R"("rendererBindingsVersion":2)"), "version");
     rejects(withPrograms(R"("dispatchGroupsX":2})", R"("dispatchGroupsX":3})"));
@@ -674,7 +682,7 @@ void rendererRules()
         // #225: a renderer's Render Graph reads the program's named attributes (9 and up), and nothing past them.
         const auto reads = [](std::uint32_t attribute, std::uint32_t words) {
             auto bytes = renderPacket(13);
-            put(bytes, 52, words);
+            put(bytes, 52, words << 16);
             put(bytes, 64 + 0, 1);
             put(bytes, 64 + 24, attribute);
             return base64(bytes);
@@ -684,7 +692,7 @@ void rendererRules()
             for (const auto& [id, stage] : {std::pair{spawnKernel, 0u}, std::pair{updateKernel, 1u}})
             {
                 auto bytes = kernel(id, stage);
-                put(bytes, 52, 2);
+                put(bytes, 52, 2 | 2 << 16);
                 out.programs = replace(out.programs, base64(kernel(id, stage)), base64(bytes));
             }
             out.programs = replace(out.programs, "libera.nodes.gpu/ReadUniform", "libera.nodes.gpu/ReadAttribute");
@@ -709,7 +717,7 @@ void rendererRules()
             auto bytes = renderPacket(uniform, 1);
             const auto head = kernel(id, stage);
             for (const auto at : {20u, 32u, 36u, 40u, 44u, 48u}) std::memcpy(bytes.data() + at, head.data() + at, 4);
-            put(bytes, 52, 1);
+            put(bytes, 52, 2 | 1 << 16);
             put(bytes, 64 + 0, 2u | type << 16);
             put(bytes, 64 + 28, integer);
             put(bytes, 96 + 0, 18u | type << 16);
@@ -720,7 +728,7 @@ void rendererRules()
         const auto reads = [&](std::uint32_t spawnUniform, std::uint32_t spawnType, std::uint32_t updateUniform, std::uint32_t integer) {
             auto out = withPrograms(R"("customFloatStride":0)", R"("customFloatStride":1)");
             auto renders = renderPacket();
-            put(renders, 52, 1);
+            put(renders, 52, 1 << 16);
             out.programs = replace(out.programs, base64(renderPacket()), base64(renders));
             const auto operators = packs + R"(,"operators":[{"op":2,"name":"libera.nodes.gpu/ReadUniform"},{"op":18,"name":"libera.nodes.gpu/WriteAttribute"}],"base64":")";
             const auto none = noOperators + R"(,"base64":")";
@@ -782,7 +790,7 @@ void rendererRules()
         // Its Render Graph reads lane n as attribute word n, and no more of them than there are.
         const auto graph = [&](std::uint32_t attribute, std::uint32_t words) {
             auto bytes = renderPacket(1, 12);
-            put(bytes, 52, words);
+            put(bytes, 52, words << 16);
             put(bytes, 64 + 0, 1);
             put(bytes, 64 + 24, attribute);
             return valued(R"([{"slot":4,"type":0}])", R"(,"renderGraph":{"base64":")" + base64(bytes) + R"(",)" + packs +

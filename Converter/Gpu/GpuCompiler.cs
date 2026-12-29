@@ -132,7 +132,7 @@ public static class GpuCompiler
         if (l.MaxJsonBytes < 1 || l.MaxJsonDepth is < 1 or > 64 || l.MaxPropertiesPerObject < 1 ||
             l.MaxKernels is < 1 or > 1024 || l.MaxNodesPerKernel is < 1 or > 65536 ||
             l.MaxTextureSlots is < 1 or > 1024 || l.MaxFlowSteps is < 1 or > 4096 ||
-            l.MaxParticleBytes < 80 || l.MaxResourceTexels < 1)
+            l.MaxParticleBytes < GpuParticleLayout.FullBytes || l.MaxResourceTexels < 1)
             throw new ArgumentOutOfRangeException(nameof(l), "Invalid or unsafe compiler limits.");
     }
 
@@ -151,8 +151,8 @@ public static class GpuCompiler
             Add("InitialBurst", "Initial burst must not exceed particle capacity.");
         if (!ValidId(p.Id)) Add("Id", "Program ID must contain 1–128 non-control characters.");
         if (p.Seed is >= 1u << 24) Add("Seed", "The system Seed must be below 16777216 (#213), as a CPU Particle's.");
-        if (p.Capacity == 0 || (ulong)p.Capacity * ParticleAbi.Stride > limits.MaxParticleBytes ||
-            (ulong)p.Capacity * ParticleAbi.Stride > uint.MaxValue)
+        if (p.Capacity == 0 || (ulong)p.Capacity * GpuParticleLayout.FullBytes > limits.MaxParticleBytes ||
+            (ulong)p.Capacity * GpuParticleLayout.FullBytes > uint.MaxValue)
             Add("Capacity", "Particle allocation is zero or exceeds byte/address limits.");
         if (p.Attributes is null || p.Resources is null || p.Kernels is null || p.Flow is null)
         { Add("NullCollection", "Program collections cannot be null."); return d.AsReadOnly(); }

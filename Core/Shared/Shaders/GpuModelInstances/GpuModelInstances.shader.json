@@ -25,8 +25,8 @@
     // #278: the system's first particle in its pool (0 for a system with its own buffers); custom data at ParticleBase × the custom stride. Slots
     // (DrawnSlots, Order, Outputs rows) stay the system's own. Fills the padding before Slots.
     { "name": "ParticleBase", "type": "uint" },
-    // #394: which rows the particles have: 0 the full record, else the layout word of uploaded CPU particles
-    // (particle-layout.md, "Uploaded CPU particles"). In the padding too.
+    // The layout word of the particles, a system's or that of uploaded CPU particles (GpuShared/GpuLayout.generated.lsl): which rows
+    // of 16 bytes each has. In the padding too.
     { "name": "ParticleLayout", "type": "uint" },
     // Output offsets: x position, y xAxis, z yAxis, w zAxis.
     { "name": "Slots", "type": "uint4" },

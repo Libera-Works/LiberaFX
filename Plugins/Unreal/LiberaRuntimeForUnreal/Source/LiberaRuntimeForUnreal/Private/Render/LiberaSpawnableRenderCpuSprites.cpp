@@ -488,7 +488,7 @@ bool FLiberaSpawnableRenderState::FImpl::DescribeCpuSprite(const liberafx::Spawn
     }
     // Its own row in a trace. #388: the arrays have the memory of an earlier frame and allocate only when the draw has more particles.
     TRACE_CPUPROFILER_EVENT_SCOPE(Libera_CpuSprite_Allocate);
-    const auto words = count * static_cast<int32>(liberafx::gpu::gpuUploadWords(program.particleLayout));
+    const auto words = count * static_cast<int32>(liberafx::gpu::gpuParticleWords(program.particleLayout));
     out.StartArrays(words * sizeof(uint32));
     out.MaterialRows = 0;
     out.bValues = NeedsParticleValues(instance, system);

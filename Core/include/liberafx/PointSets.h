@@ -179,7 +179,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_gp
     uint64_t count);
 /* #140 reference regions: what GpuPointSetParticles / GpuPointSetTopology write for the same inputs (Core's
    gpu_point_set::publishParticles / publishTopology), so engine tests compare the GPU's region with the CPU's word for word.
-   particles: `slots` particles of 80 bytes (the GPU particle layout); topology: GpuTopology's points (12 floats each,
+   particles: `slots` particles of 64 bytes (every row of the GPU particle layout); topology: GpuTopology's points (12 floats each,
    pointCapacity of them), segment starts (segmentCount) and built point count. out receives regionWords(points,
    primitives) words; *outWords is set to that count (call with out = NULL to size). #175 events (0..3): with event kinds the
    particles are a system's Events buffer (slots = 2 x capacity: Emit Event copies, then deaths). 4 (#193): its broken links

@@ -6,6 +6,7 @@
 #include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
 #include "liberafx/engine/Gpu/LbGpuWork.h"
 #include "liberafx/engine/Gpu/LbGpuWorkFluids.h"
+#include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -254,6 +255,7 @@ void addBlend(work::Builder& builder, const LiberaGpuWorkBlend& item)
     auto input = work::ParticleBlendInput{};
     input.capacity = item.capacity;
     input.particleBase = item.particleBase;
+    input.particleLayout = item.particleLayout;
     input.alpha = item.alpha;
     builder.owner = item.owner;
     work::addParticleBlend(builder, input, item.particles, item.previous, item.drawn);
@@ -264,6 +266,7 @@ void addMetaballs(work::Builder& builder, const LiberaGpuWorkInputs& inputs, Lib
     auto input = work::MetaballInput{};
     input.count = item.count;
     input.particleBase = item.particleBase;
+    input.particleLayout = item.particleLayout;
     input.outputStride = item.outputStride;
     input.positionSlot = item.position;
     input.rightSlot = item.right;
@@ -328,6 +331,7 @@ void addPointSet(work::Builder& builder, const LiberaGpuWorkPointSet& item)
         input.slots = item.slots;
         input.points = item.pointCapacity;
         input.events = item.events;
+        input.particleLayout = item.particleLayout;
         work::addPointSetParticles(builder, input, {item.particles, item.region, item.scratch});
         return;
     }
@@ -360,6 +364,7 @@ void addConstraint(work::Builder& builder, const LiberaGpuWorkConstraint& item)
     auto step = work::ConstraintStep{};
     step.capacity = item.capacity;
     step.customStride = item.customStride;
+    step.particleLayout = item.particleLayout;
     step.spawnTotal = item.spawnTotal;
     step.spawnCount = item.spawnCount;
     step.constraint = item.constraint;
@@ -380,6 +385,7 @@ void addGather(work::Builder& builder, LiberaGpuWorkFieldGather& item)
     input.particles = item.count;
     input.words = item.dims[0] * item.dims[1] * item.dims[2] * 4;
     input.channel = item.channel;
+    input.particleLayout = item.particleLayout;
     input.customStride = item.customStride;
     input.customOffset = item.customOffset;
     input.customWidth = item.customWidth;
@@ -396,6 +402,7 @@ auto topologyInput(const LiberaGpuWorkTopology& item) -> work::TopologyInput
     auto input = work::TopologyInput{};
     input.stage = static_cast<work::TopologyStage>(item.stage);
     input.capacity = item.capacity;
+    input.particleLayout = item.particleLayout;
     input.builtCapacity = item.builtCapacity;
     input.reset = item.reset;
     input.rule = item.rule;
@@ -565,26 +572,46 @@ void addStep(work::Builder& builder, const LiberaGpuWorkInputs& inputs)
         input.capacity = item.count;
         input.slots = item.slots;
         input.cell = item.cell;
+        input.particleLayout = item.particleLayout;
         builder.owner = item.owner;
         work::addFieldReduce(builder, input, item.particles, item.cells);
     }
     for (auto index = 0u; index < inputs.gatherCount; ++index) addGather(builder, inputs.gathers[index]);
 }
 
-// A list of records of the right size.
+// A word that says which rows a particle has, of a program or of uploaded CPU particles.
+bool layoutKnown(std::uint32_t layout) { return liberafx::gpu::gpuParticleLayoutKnown(layout) || liberafx::gpu::gpuUploadLayoutKnown(layout); }
+
+template <typename Item, typename = void>
+struct HasParticleLayout : std::false_type {};
+template <typename Item>
+struct HasParticleLayout<Item, std::void_t<decltype(Item::particleLayout)>> : std::true_type {};
+
+// A list of records of the right size, whose particles have a layout that is known.
 template <typename Item>
 bool sized(const Item* items, std::uint32_t count)
 {
     if (count != 0 && !items) return false;
     for (auto index = 0u; index < count; ++index)
+    {
         if (items[index].structSize != sizeof(Item)) return false;
+        if constexpr (std::is_same_v<Item, LiberaGpuWorkPointSet>)
+        {
+            if (items[index].particles != LIBERA_GPU_WORK_UNBOUND && liberafx::gpu_point_set::eventKinds(items[index].events) == 0 &&
+                !layoutKnown(items[index].particleLayout)) return false;
+        }
+        else if constexpr (HasParticleLayout<Item>::value)
+        {
+            if (!layoutKnown(items[index].particleLayout)) return false;
+        }
+    }
     return true;
 }
 
 // The buffers that a step cannot do without are there.
 bool stepBuffersReadable(const LiberaGpuWorkStepBuffers& buffers, std::uint32_t particleStride)
 {
-    if (particleStride == 0 || liberafx::gpu::kLbGpuParticleStrideBytes % particleStride != 0) return false;
+    if (particleStride == 0 || liberafx::gpu::kLbGpuFullParticleBytes % particleStride != 0) return false;
     for (const auto buffer : {buffers.particles, buffers.customData, buffers.worldFields, buffers.spawnProgram, buffers.updateProgram, buffers.textures[0],
              buffers.textures[1], buffers.textures[2], buffers.textures[3]})
         if (buffer == LIBERA_GPU_WORK_UNBOUND) return false;

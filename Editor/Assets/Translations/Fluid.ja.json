@@ -163,7 +163,7 @@
   "Fluid.Plan.Float4": "Float4",
   "Fluid.Plan.Rgba16Float": "RGBA 16-bit float",
   "Fluid.Plan.R32Float": "R 32-bit float",
-  "Fluid.Plan.Particle80": "パーティクル（80 バイト）",
+  "Fluid.Plan.Particle80": "パーティクル（64 バイト）",
   "Fluid.Plan.Rgba32Float": "RGBA 32-bit float",
   "Fluid.Plan.Persistent": "永続",
   "Fluid.Plan.Temporary": "一時",

@@ -1,4 +1,5 @@
 // #88 Topology backend in Godot. See LiberaFxGodotTopologyCompute.h.
+#include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 #include "LiberaFxGodotTopologyCompute.h"
 #include "../../Gpu/LiberaFxGodotShaderCache.h"
 #include "../../Gpu/Shaders/LiberaGpuTopology.h"
@@ -142,7 +143,7 @@ auto TopologyCompute::run(const LiberaTopologyComputeFrame& frame, LiberaTopolog
         metaCount_ = metaCount;
     }
     // Godot needs a buffer of at least one particle.
-    const auto particleBytes = sizeof(LiberaTopologyComputeParticle) * std::max<std::uint64_t>(frame.particleCount, 1u);
+    const auto particleBytes = liberafx::gpu::gpuParticleBytes(frame.constants.particleLayout) * std::max<std::uint64_t>(frame.particleCount, 1u);
     auto particleData = frame.particleCount ? bytesOf(frame.particles, particleBytes) : zeros(particleBytes);
     const RID particles = device_->buffer(particleBytes, particleData);
     const RID points = device_->buffer(std::uint64_t{16} * pointCount);

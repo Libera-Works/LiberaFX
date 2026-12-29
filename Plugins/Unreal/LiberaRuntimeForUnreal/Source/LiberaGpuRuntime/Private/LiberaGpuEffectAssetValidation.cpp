@@ -5,8 +5,6 @@
 #include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
 #include "Misc/DataValidation.h"
 
-using liberafx::gpu::kLbGpuParticleStrideBytes;
-
 namespace
 {
 uint32 PacketWord(const TArray<uint8>& bytes, int32 offset)
@@ -17,13 +15,18 @@ uint32 PacketWord(const TArray<uint8>& bytes, int32 offset)
 
 uint32 ULiberaGpuEffectAsset::GetCustomFloatStride() const
 {
-    return Kernels.IsEmpty() || Kernels[0].Bytes.Num() < 64 ? 0u : PacketWord(Kernels[0].Bytes, 52);
+    return Kernels.IsEmpty() || Kernels[0].Bytes.Num() < 64 ? 0u : PacketWord(Kernels[0].Bytes, 52) >> 16;
+}
+
+uint32 ULiberaGpuEffectAsset::GetParticleLayout() const
+{
+    return Kernels.IsEmpty() || Kernels[0].Bytes.Num() < 64 ? 0u : PacketWord(Kernels[0].Bytes, 52) & 0xffffu;
 }
 
 bool ULiberaGpuEffectAsset::ValidateProgram(FString& error) const
 {
     namespace lbgpu = liberafx::gpu_payload;
-    if (Capacity <= 0 || uint64(Capacity) * kLbGpuParticleStrideBytes > MaximumGpuBytes || Kernels.Num() != 2 || Kernels[0].bUpdate ||
+    if (Capacity <= 0 || uint64(Capacity) * liberafx::gpu::kLbGpuFullParticleBytes > MaximumGpuBytes || Kernels.Num() != 2 || Kernels[0].bUpdate ||
         !Kernels[1].bUpdate || Flow.Num() > 130 || Textures.Num() > int32(lbgpu::kLbMaxResources))
     {
         error = TEXT("Invalid GPU program limits: one Spawn and one Update kernel.");
@@ -51,6 +54,7 @@ bool ULiberaGpuEffectAsset::ValidateProgram(FString& error) const
         }
     }
     const auto customStride = GetCustomFloatStride();
+    const auto particleLayout = GetParticleLayout();
     auto programBytes = uint64{};
     auto registers = uint32{};
     for (auto stage = 0; stage < 2; ++stage)
@@ -66,6 +70,11 @@ bool ULiberaGpuEffectAsset::ValidateProgram(FString& error) const
             error = TEXT("Invalid GPU kernel packet: ") + FString(UTF8_TO_TCHAR(message.c_str()));
             return false;
         }
+        if (use.particleLayout != particleLayout)
+        {
+            error = TEXT("The two kernels of a GPU program do not have the same particle layout; export the effect again.");
+            return false;
+        }
         // A slot whose depth a packet reads must be a Scene Depth slot.
         for (auto slot = 0; slot < int32(lbgpu::kLbMaxResources); ++slot)
             if (use.sceneDepth[slot] && (!Textures.IsValidIndex(slot) || !Textures[slot].bSceneDepth))
@@ -76,7 +85,7 @@ bool ULiberaGpuEffectAsset::ValidateProgram(FString& error) const
         registers = FMath::Max(registers, PacketWord(kernel.Bytes, 16));
         programBytes += uint64(kernel.Bytes.Num());
     }
-    if (liberafx::gpu::gpuParticleStorageBytes(Capacity, customStride) + uint64(Capacity) * registers * 4 + programBytes > MaximumGpuBytes)
+    if (liberafx::gpu::gpuParticleStorageBytes(Capacity, particleLayout, customStride) + uint64(Capacity) * registers * 4 + programBytes > MaximumGpuBytes)
     {
         error = TEXT("Combined GPU particle, register, and instruction buffer budget exceeded.");
         return false;

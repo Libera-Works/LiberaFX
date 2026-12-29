@@ -71,7 +71,7 @@ auto setupParticleFields(godot::RenderingDevice& device, const GpuWorkPrograms& 
 // Render thread, once per simulation step after the interpreter wrote the particles: gathers and queues
 // a download for every enabled Field with a free ring slot. drawRows = the system's Draw Matrix (row-major).
 auto recordParticleFields(godot::RenderingDevice& device, const GpuWorkPrograms& programs, std::uint32_t capacity,
-    std::uint32_t customFloatStride, const float* drawRows, const std::vector<std::shared_ptr<GpuParticleGatherState>>& states) -> bool;
+    std::uint32_t particleLayout, std::uint32_t customFloatStride, const float* drawRows, const std::vector<std::shared_ptr<GpuParticleGatherState>>& states) -> bool;
 
 void releaseParticleFields(godot::RenderingDevice& device, std::vector<std::shared_ptr<GpuParticleGatherState>>& states);
 

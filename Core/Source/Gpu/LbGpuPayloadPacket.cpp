@@ -182,9 +182,12 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
     if (stage > 1 || word(bytes + 8) != kInstruction || word(bytes + 20) != stage ||
         count > gpu::kLbGpuMaxInstructions ||
         constantWords > gpu::kLbGpuMaxConstantWords ||
-        word(bytes + 48) > 2 || word(bytes + 52) != customStride || word(bytes + 56) > 1 || word(bytes + 60) >= (1u << 24) ||
+        word(bytes + 48) > 2 || word(bytes + 52) >> 16 != customStride || word(bytes + 56) > 1 || word(bytes + 60) >= (1u << 24) ||
         gpu::gpuPacketBytes(count, constantWords) != static_cast<std::uint64_t>(size))
         return failed(message, "invalid LGPK layout or stage");
+    use.particleLayout = word(bytes + 52) & 0xffffu;
+    if (!gpu::gpuParticleLayoutKnown(use.particleLayout))
+        return failed(message, "the packet has a particle layout this runtime does not know: export the effect again", Result::UnsupportedBinary);
     if (registerWords > gpu::kLbGpuMaxRegisterWords)
         return failed(message, "at most 512 register words per LGPK kernel", Result::UnsupportedBinary);
     const auto key = kernelKey(kernelId);
@@ -194,7 +197,7 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
     constexpr auto attributeTypes = gpu::kLbGpuAttributeTypes;
     constexpr std::uint32_t uniformTypes[] = {0u, 0u, 5u, 6u, 6u, 6u, 6u};
     auto words = Words(bytes + kHeader + std::size_t{kInstruction} * count, constantWords, registerWords);
-    auto writes = 0u;
+    auto& writes = use.writes;
     auto stores = false;
     auto customWrites = std::unordered_set<std::uint32_t>{};
     auto ownCalls = std::map<std::string, std::set<std::string>>{}; // the calls of each project pack, once
@@ -510,7 +513,7 @@ auto renderProgram(Reader& reader, GraphSource graph, const std::string& where, 
         return reader.fail(where + ".packet", "missing, or larger than 768 KiB");
     if (!resolveOperators(reader, graph.names, where, out.packet)) return false;
     auto layout = Layout{};
-    if (!renderHeader(out.packet, layout) || (customWords && word(out.packet.data() + 52) != customWords))
+    if (!renderHeader(out.packet, layout) || (customWords && word(out.packet.data() + 52) >> 16 != customWords))
         return reader.fail(where, "invalid Render-stage LGPK packet");
     out.instructions = layout.count;
     out.registers = layout.registers;

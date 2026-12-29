@@ -18,7 +18,7 @@ using Source = draw::CpuSpriteGpuInput::Source;
 static_assert(sizeof(LiberaRenderParticle) == sizeof(RenderParticle) &&
     offsetof(LiberaRenderParticle, id) == offsetof(RenderParticle, id) &&
     offsetof(LiberaRenderParticle, tangent) == offsetof(RenderParticle, tangent), "LiberaRenderParticle is RenderParticle");
-static_assert(LIBERA_CPU_SPRITE_GPU_LAYOUT_ROWS == gpu::kLbGpuUploadRowsMask, "particle rows match Core");
+static_assert(LIBERA_CPU_SPRITE_GPU_LAYOUT_ROWS == gpu::kLbGpuParticleRowsMask, "particle rows match Core");
 // The managed adapters mirror these layouts (Unity: LiberaFxNativeCpuSpriteGpu.cs, checked by ValidateLayout).
 static_assert(sizeof(LiberaDrawCpuSpriteGpu) == 80 && sizeof(LiberaCpuSpriteGpuInput) == 16 && sizeof(LiberaCpuSpriteGpuBox) == 56,
     "C ABI layouts of liberafx/Renderer.h");

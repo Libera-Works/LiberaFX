@@ -16,8 +16,7 @@
 
 namespace liberafx::gpu_payload {
 
-static_assert(gpu::kLbGpuTableInstructionBytes == gpu::kLbGpuInstructionBytes &&
-    gpu::kLbGpuTableParticleStride == gpu::kLbGpuParticleStrideBytes, "the instruction table hash covers the packet layout");
+static_assert(gpu::kLbGpuTableInstructionBytes == gpu::kLbGpuInstructionBytes, "the instruction table hash covers the instruction size");
 
 auto builtInOperatorTable() -> const OperatorTable&
 {

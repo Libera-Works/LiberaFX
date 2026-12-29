@@ -61,7 +61,8 @@ namespace LiberaFx.Unity
         // for storage of its own.
         internal readonly LiberaGpuPool.Slot poolSlot;
         internal int ParticleBase => poolSlot?.ParticleBase ?? 0;
-        internal int ParticleCount => poolSlot?.chunk.pool.capacity ?? LiberaGpuLayout.ParticleCount(particles);
+        internal int ParticleCount => poolSlot?.chunk.pool.capacity ?? LiberaGpuLayout.ParticleCount(particles, particleLayout);
+        internal readonly uint particleLayout; // the program's: which rows a particle has
         internal int CustomBase => poolSlot == null ? 0 : poolSlot.ParticleBase * poolSlot.chunk.pool.customStride;
         internal int CustomCount => poolSlot == null ? custom.count : Math.Max(1, poolSlot.chunk.pool.capacity * poolSlot.chunk.pool.customStride);
         // Physical admission and logical cancellation are separate lifetimes.
@@ -134,12 +135,13 @@ namespace LiberaFx.Unity
                 throw new InvalidOperationException("Cannot mutate a retired or closed particle generation.");
         }
 
-        internal LiberaGpuParticleResources(ComputeBuffer particles, ComputeBuffer custom,
+        internal LiberaGpuParticleResources(ComputeBuffer particles, uint particleLayout, ComputeBuffer custom,
             ComputeBuffer mappings, ComputeBuffer args, Mesh quad, ComputeBuffer sprite = null,
             LiberaGpuPool.Slot poolSlot = null)
         {
             this.poolSlot = poolSlot;
             this.particles = particles;
+            this.particleLayout = particleLayout;
             this.custom = custom;
             this.mappings = mappings;
             Draw = new Presentation(args, sprite, quad);

@@ -23,6 +23,7 @@ namespace LiberaFx.Unity
                 new LiberaGpuModule.Constant("_TailWidth", true, 48, 4, false),
                 new LiberaGpuModule.Constant("_TailAlpha", true, 52, 4, false),
                 new LiberaGpuModule.Constant("_WidthScale", true, 56, 4, false),
+                new LiberaGpuModule.Constant("_ParticleLayout", false, 60, 4, false),
                 new LiberaGpuModule.Constant("_Uv", true, 64, 16, false),
                 new LiberaGpuModule.Constant("_Tint", true, 80, 16, false),
                 new LiberaGpuModule.Constant("_Center", true, 96, 16, false),

@@ -315,6 +315,7 @@ struct Program final {
     Id nodeId{};
     std::string programId, contentHash;
     std::uint32_t capacity = 0, customFloatStride = 0;
+    std::uint32_t particleLayout = 0; // which rows of 16 bytes a particle has (LbGpuLayout.generated.h)
     std::optional<double> spawnRate; // the authored rate (metadata.hasSpawnRate)
     // A rate wired from the graph (metadata.dynamicSpawnRate with the scope's gpuSpawnRates binding).
     bool dynamicSpawnRate = false;
@@ -485,11 +486,13 @@ LIBERA_RUNTIME_CORE_API auto resolvePacketOperators(const PacketNames& names, st
 // What a simulation packet reads, per resource slot.
 struct PacketUse final {
     std::array<bool, kLbMaxResources> sceneDepth{};
+    std::uint32_t writes = 0;         // the fixed attributes it writes, a bit for each slot
+    std::uint32_t particleLayout = 0; // which rows its header says a particle has (LbGpuLayout.generated.h)
 };
 
 // Validates one simulation LGPK packet against its kernel id, stage (0 Spawn, 1 Update) and custom float stride:
 // header, SSA layout, opcodes, operand types, attribute and uniform slots, immediates, the default age flag. use
-// receives the resource slots it reads. On failure message (when given) says which instruction is wrong.
+// receives the resource slots it reads, and what the caller needs to work out the layout of the particle. On failure message (when given) says which instruction is wrong.
 LIBERA_RUNTIME_CORE_API auto validateKernelPacket(const std::uint8_t* packet, std::size_t byteCount,
     const std::string& kernelId, std::uint32_t stage, std::uint32_t customFloatStride, PacketUse& use,
     std::string* message = nullptr) -> Result;

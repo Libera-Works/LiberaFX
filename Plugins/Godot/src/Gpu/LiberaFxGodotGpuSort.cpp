@@ -99,6 +99,7 @@ auto recordParticleSort(RenderingDevice& device, const GpuWorkPrograms& programs
     auto input = gpu_work::SortInput{};
     input.count = emitter.capacity;
     input.particleBase = resourceOwner.drawBase(); // #278
+    input.particleLayout = emitter.particleLayout;
     input.outputStride = emitter.renderStride;
     input.positionSlot = emitter.model ? emitter.modelSlots[0] : emitter.renderSlots[0];
     input.mode = emitter.sortMode;
@@ -118,7 +119,7 @@ auto testParticleSort(const PackedByteArray& particles, const PackedFloat32Array
     auto* server = RenderingServer::get_singleton();
     auto* device = server ? server->create_local_rendering_device() : nullptr;
     if (!device) return fail(error, "No local RenderingDevice", Result::NotReady);
-    if (capacity < 2 || camera.size() != 6 || particles.size() != static_cast<std::int64_t>(capacity) * kLbParticleStride ||
+    if (capacity < 2 || camera.size() != 6 || particles.size() != static_cast<std::int64_t>(capacity) * liberafx::gpu::kLbGpuFullParticleBytes ||
         outputs.size() != static_cast<std::int64_t>(capacity) * stride)
     {
         memdelete(device);
@@ -133,6 +134,7 @@ auto testParticleSort(const PackedByteArray& particles, const PackedFloat32Array
     const auto outputBuffer = device->storage_buffer_create(static_cast<std::uint32_t>(outputBytes.size()), outputBytes);
     auto input = gpu_work::SortInput{};
     input.count = capacity;
+    input.particleLayout = liberafx::gpu::kLbGpuFullParticleLayout;
     input.outputStride = stride;
     input.positionSlot = positionOffset;
     input.mode = mode;

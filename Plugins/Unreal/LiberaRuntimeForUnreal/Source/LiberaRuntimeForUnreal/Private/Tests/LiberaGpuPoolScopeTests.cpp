@@ -418,7 +418,7 @@ bool FLiberaGpuPoolScopeEqualTest::RunTest(const FString&)
                     // #296: where they differ, to tell a stale slot, a missed step or a different value apart.
                     const auto& a = results[0][index].Particles;
                     const auto& b = results[mode][index].Particles;
-                    constexpr auto stride = static_cast<int32>(liberafx::gpu::kLbGpuParticleStrideBytes);
+                    constexpr auto stride = static_cast<int32>(liberafx::gpu::kLbGpuFullParticleBytes);
                     const auto liveCount = [](const TArray<uint8>& particles) {
                         auto live = 0;
                         for (auto at = 0; at + stride <= particles.Num(); at += stride)

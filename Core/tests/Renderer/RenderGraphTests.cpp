@@ -429,7 +429,7 @@ void verifyCpuSpritePrepare(const std::filesystem::path& folder)
             std::copy_n(rows, 12, draw.rows);
             draw.lengthScale = 2;
             draw.localTime = static_cast<float>(index);
-            target.particles.assign(draw.count * gpu::gpuUploadWords(program.particleLayout), 1);
+            target.particles.assign(draw.count * gpu::gpuParticleWords(program.particleLayout), 1);
             target.custom.assign(draw.count * program.customStride, -1.0f);
             draw.particles = target.particles.data();
             draw.custom = target.custom.data();
@@ -615,17 +615,17 @@ void verifyCpuSpriteGpuPacking()
     particles[1].orientation[3] = 0;
     particles[1].id = 5;
     const double custom[]{10, 11, 20, 21};
-    auto words = std::vector<std::uint32_t>(2 * gpu::gpuUploadWords(program.particleLayout));
+    auto words = std::vector<std::uint32_t>(2 * gpu::gpuParticleWords(program.particleLayout));
     auto floats = std::vector<float>(2 * program.customStride, -1.0f);
     require(packCpuSpriteGpuParticles(program, particles.data(), 2, custom, 2, words.data(), floats.data()) == Result::Ok,
         "CPU sprite GPU packing failed.");
-    const auto randomOf = [&](std::size_t index) { return gpu::readGpuUpload(words.data(), index, program.particleLayout).seed; };
+    const auto randomOf = [&](std::size_t index) { return gpu::readGpuParticle(words.data(), index, program.particleLayout).seed; };
     const auto bitsOf = [](float value) {
         auto bits = std::uint32_t{};
         std::memcpy(&bits, &value, sizeof(bits));
         return bits;
     };
-    const auto packed = gpu::readGpuUpload(words.data(), 0, program.particleLayout);
+    const auto packed = gpu::readGpuParticle(words.data(), 0, program.particleLayout);
     require(packed.position[0] == 1.5f && packed.velocity[2] == -2.0f && packed.age == 1.0f && packed.lifetime == 4.0f && packed.size[0] == 3.0f &&
         packed.size[1] == 4.0f && packed.rotation == 0.25f && packed.alive && packed.seed == bitsOf(cpuSpriteRandom01(77)), "GPU particle words hold the CPU particle.");
     require(floats[0] == static_cast<float>(renderParticleSeed(77)) && floats[1] == 77.0f && floats[2] == 0.25f &&
@@ -641,14 +641,14 @@ void verifyCpuSpriteGpuPacking()
         const auto velocity = (reads & (1u << gpu::kLbGpuParticleVelocitySlot | 1u << gpu::kLbGpuParticleRotationSlot)) != 0;
         const auto color = (reads & 1u << gpu::kLbGpuParticleColorSlot) != 0;
         program.particleLayout = gpu::gpuUploadLayout(reads);
-        const auto each = gpu::gpuUploadWords(program.particleLayout);
-        require(gpu::gpuUploadKnown(program.particleLayout) && each == 8u + (velocity ? 4u : 0u) + (color ? 4u : 0u), "The rows follow the reads.");
+        const auto each = gpu::gpuParticleWords(program.particleLayout);
+        require(gpu::gpuUploadLayoutKnown(program.particleLayout) && each == 8u + (velocity ? 4u : 0u) + (color ? 4u : 0u), "The rows follow the reads.");
         particles[1].color[1] = 0.5;
         particles[1].velocity[0] = 7;
         words.assign(2 * each + 1, 0xDEADBEEFu);
         require(packCpuSpriteGpuParticles(program, particles.data(), 2, custom, 2, words.data(), floats.data()) == Result::Ok &&
             words.back() == 0xDEADBEEFu, "Packing stays in its rows.");
-        const auto second = gpu::readGpuUpload(words.data(), 1, program.particleLayout);
+        const auto second = gpu::readGpuParticle(words.data(), 1, program.particleLayout);
         require(second.age == 3.0f && second.lifetime == 0.0f && second.velocity[0] == (velocity ? 7.0f : 0.0f) &&
             second.color[1] == (color ? 0.5f : 1.0f) && second.color[3] == 1.0f && second.alive, "A row that is absent reads its default.");
     }

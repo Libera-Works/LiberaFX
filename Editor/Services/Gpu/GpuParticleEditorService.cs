@@ -261,7 +261,7 @@ public static class GpuParticleEditorService
             var p = state.Program;
             if (p.Id is not { Length: > 0 and <= 128 } || p.Capacity == 0 ||
                 p.Version != 1 ||
-                (ulong)p.Capacity * ParticleAbi.Stride > new GpuLimits().MaxParticleBytes ||
+                (ulong)p.Capacity * GpuParticleLayout.FullBytes > new GpuLimits().MaxParticleBytes ||
                 p.Kernels.Count > 64 || p.Flow.Count > 128 || p.Resources.Count > 64 || p.Attributes.Count > 64 ||
                 p.Attributes.Any(a => a is null || a.Id is not { Length: > 0 and <= 128 } || !Enum.IsDefined(a.Type)) ||
                 p.Flow.Any(f => f is null || f.Id is not { Length: > 0 and <= 128 } || !Enum.IsDefined(f.Kind) ||

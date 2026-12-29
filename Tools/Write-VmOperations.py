@@ -237,14 +237,13 @@ def render_csharp() -> str:
 GPU_PACK = "libera.nodes.gpu"
 GPU_PACK_NUMBERS = 1024
 GPU_INSTRUCTION_BYTES = 32
-GPU_PARTICLE_STRIDE = 80
 # #395: what the converter's passes know about an operation, the flags of Converter/Ir/IrOperation.cs.
 IR_FLAGS = ("mayFail", "laneByLane", "readsParticle", "readsOutside", "hasEffect", "idempotent", "constant", "lane", "noValue")
 
 
 def gpu_table_hash(entries) -> str:
     """The instruction table hash of the built-in pack: 8 hex digits over the contract (numbers, names, layout)."""
-    text = f"{GPU_PACK}\ninstruction {GPU_INSTRUCTION_BYTES}\nparticle {GPU_PARTICLE_STRIDE}\n"
+    text = f"{GPU_PACK}\ninstruction {GPU_INSTRUCTION_BYTES}\n"
     text += "".join(f"{entry['op']} {entry['id']}\n" for entry in entries)
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:8]
 
@@ -301,7 +300,6 @@ def render_gpu() -> str:
               f"inline constexpr std::uint32_t kLbGpuBuiltInTableHash = 0x{gpu_table_hash(entries)}u;",
               f"inline constexpr std::uint32_t kLbGpuBuiltInPacketHash = 0x{gpu_packet_hash(gpu_table_hash(entries))}u; // LGPK header word 6",
               f"inline constexpr std::uint32_t kLbGpuTableInstructionBytes = {GPU_INSTRUCTION_BYTES};",
-              f"inline constexpr std::uint32_t kLbGpuTableParticleStride = {GPU_PARTICLE_STRIDE};",
               "",
               "// The CPU VM operation (group or id in Editor/Assets/Vm/Operations.json) an instruction shares its meaning with.",
               "struct LbGpuInstructionInfo final {",

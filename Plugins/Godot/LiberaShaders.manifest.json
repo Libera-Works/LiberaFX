@@ -997,6 +997,11 @@
           "slot": -1
         },
         {
+          "name": "ParticleLayout",
+          "engineName": "pc.ParticleLayout",
+          "slot": -1
+        },
+        {
           "name": "Reserved1",
           "engineName": "pc.Reserved1",
           "slot": -1
@@ -1004,11 +1009,6 @@
         {
           "name": "Reserved2",
           "engineName": "pc.Reserved2",
-          "slot": -1
-        },
-        {
-          "name": "Reserved3",
-          "engineName": "pc.Reserved3",
           "slot": -1
         }
       ]
@@ -1150,6 +1150,11 @@
         {
           "name": "Cell",
           "engineName": "pc.Cell",
+          "slot": -1
+        },
+        {
+          "name": "ParticleLayout",
+          "engineName": "pc.ParticleLayout",
           "slot": -1
         }
       ]
@@ -1334,8 +1339,8 @@
           "slot": -1
         },
         {
-          "name": "Unused",
-          "engineName": "pc.Unused",
+          "name": "ParticleLayout",
+          "engineName": "pc.ParticleLayout",
           "slot": -1
         }
       ]
@@ -1398,6 +1403,11 @@
         {
           "name": "ParticleBase",
           "engineName": "pc.ParticleBase",
+          "slot": -1
+        },
+        {
+          "name": "ParticleLayout",
+          "engineName": "pc.ParticleLayout",
           "slot": -1
         },
         {
@@ -1542,6 +1552,11 @@
         {
           "name": "ParticleBase",
           "engineName": "pc.ParticleBase",
+          "slot": -1
+        },
+        {
+          "name": "ParticleLayout",
+          "engineName": "pc.ParticleLayout",
           "slot": -1
         }
       ]
@@ -1821,6 +1836,11 @@
         {
           "name": "Source",
           "engineName": "pc.Source",
+          "slot": -1
+        },
+        {
+          "name": "ParticleLayout",
+          "engineName": "pc.ParticleLayout",
           "slot": -1
         }
       ]
@@ -2318,6 +2338,11 @@
         {
           "name": "PointRows",
           "engineName": "pc.PointRows",
+          "slot": -1
+        },
+        {
+          "name": "ParticleLayout",
+          "engineName": "pc.ParticleLayout",
           "slot": -1
         }
       ]
@@ -2858,6 +2883,11 @@
         {
           "name": "WidthScale",
           "engineName": "pc.WidthScale",
+          "slot": -1
+        },
+        {
+          "name": "ParticleLayout",
+          "engineName": "pc.ParticleLayout",
           "slot": -1
         },
         {

@@ -321,7 +321,7 @@ internal static class ParticleMaterialBindingTests
             ResourceAssetPaths = state.Program.Resources.ToDictionary(r => r.Id, _ => "builtin:white") };
         var compiled = GpuParticleEditorService.Compile(state);
         Require(compiled.CustomFloatStride == (typed ? 83 : 80) && compiled.RegisterKernels.All(k => BitConverter.ToUInt32(k.SerializeLittleEndian(), 4) == LiberaFx.Models.FormatVersions.GpuPacket &&
-                BitConverter.ToUInt32(k.SerializeLittleEndian(), 52) == compiled.CustomFloatStride),
+                BitConverter.ToUInt32(k.SerializeLittleEndian(), 52) == (compiled.ParticleLayout | (uint)compiled.CustomFloatStride << 16)),
             "GPU custom vectors need a deterministic variable sidecar recorded in the LGPK header.");
         var fields = ParticleMaterialBindings.GpuSources(state.Program);
         var recipe = ParticleMaterialTests.ManyParameterRecipe();

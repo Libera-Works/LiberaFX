@@ -106,7 +106,7 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkGraph {
                                           of one effect are in the segments */
     uint32_t count;                    /* particles */
     uint32_t particleBase;             /* the first in its pool */
-    uint32_t particleLayout;           /* 0, or the layout word of uploaded CPU particles */
+    uint32_t particleLayout;           /* which rows a particle has: LiberaGpuProgramInfo.particleLayout, or that of uploaded CPU particles */
     uint32_t outputStride, positionSlot;
     uint32_t registers;                /* of the program, for a particle: LiberaGpuRendererInfo.renderRegisters */
     uint32_t qualityTier;              /* tier + 1; 0: not given */
@@ -126,7 +126,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkSort {
     uint32_t particles, outputs;       /* external buffers: the particles, and the rows that the Render Graph wrote (or ROWS_OF) */
     uint32_t count;                    /* slots */
     uint32_t particleBase;             /* the first in its pool */
-    uint32_t particleLayout;           /* 0, or the layout word of uploaded CPU particles */
+    uint32_t particleLayout;           /* which rows a particle has: LiberaGpuProgramInfo.particleLayout, or that of uploaded CPU particles */
     uint32_t outputStride, positionSlot;
     uint32_t mode, method, resolution; /* LiberaGpuRendererInfo.sortMode, sortMethod, sortResolution */
     uint32_t hasBox;                   /* boxCentre and boxExtent are the renderer's Fixed bounds; without them the sort is exact */
@@ -176,6 +176,7 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkBlend {
     uint32_t particles, previous, drawn; /* external: after the last step, before it, and the result. The last two start at the first particle */
     uint32_t capacity;
     uint32_t particleBase;             /* of particles: the first in its pool */
+    uint32_t particleLayout;           /* of all three, as in LiberaGpuWorkSort */
     float alpha;                       /* 0: previous, 1: particles */
 } LiberaGpuWorkBlend;
 
@@ -186,7 +187,7 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkMetaballs {
     uint32_t particles, outputs;       /* as in LiberaGpuWorkSort */
     uint32_t triangleTable;            /* external: libera_metaball_tri_table */
     uint32_t count;                    /* particles */
-    uint32_t particleBase, outputStride;
+    uint32_t particleBase, particleLayout, outputStride; /* as in LiberaGpuWorkSort */
     uint32_t position, right, up, color; /* places in the output row */
     uint32_t maxGridResolution;        /* taken as 8 to 96 */
     uint32_t maxVertices;              /* 1 or more; the surface is cut off there */
@@ -234,6 +235,7 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkPointSet {
     uint32_t slots;                    /* of the publish, as the next three: what the kernels walk */
     uint32_t pointCapacity, primitiveCapacity;
     uint32_t events;                   /* particles */
+    uint32_t particleLayout;           /* particles, as in LiberaGpuWorkSort; the copies of an events buffer have every row, and it is not read */
 } LiberaGpuWorkPointSet;
 
 /* Copies the region of a source into the World Field data of a reader. They come after all point sets. */
@@ -320,6 +322,7 @@ typedef struct LiberaGpuWorkTopology {
     uint32_t owner;
     uint32_t stage;                    /* LIBERA_GPU_WORK_TOPOLOGY_... */
     uint32_t capacity;                 /* particles */
+    uint32_t particleLayout;           /* as in LiberaGpuWorkSort */
     uint32_t builtCapacity;            /* the most points that the rule makes */
     uint32_t reset;                    /* 1: history and meta are new */
     uint32_t rule, metric, falloff, aggregate, passes, includeSelf, links, trailPoints, maxNeighbors;
@@ -411,7 +414,8 @@ typedef struct LiberaGpuWorkConstraint {
     uint32_t idOffset, prevOffset, restOffset, invMassOffset, linkOffset, restScaleOffset, tensionOffset;
     uint32_t shapeCount;
     float compliance, bendCompliance, damping, breakStretch, collideRadius, collideFriction;
-    uint32_t topologyCount, spare;     /* Links */
+    uint32_t topologyCount;            /* Links */
+    uint32_t particleLayout;           /* as in LiberaGpuWorkSort */
     const LiberaGpuWorkLinks* topologies;
 } LiberaGpuWorkConstraint;
 
@@ -423,6 +427,7 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkFieldReduce {
     uint32_t count;                    /* particles */
     uint32_t slots;                    /* of the table: cells has 4 + 5 * slots words */
     float cell;                        /* metres */
+    uint32_t particleLayout;           /* as in LiberaGpuWorkSort */
 } LiberaGpuWorkFieldReduce;
 
 /* GPU particles gathered into the grid of a Particle Field (#120). */
@@ -431,6 +436,7 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkFieldGather {
     uint32_t owner;
     uint32_t particles, customData;    /* external; customData UNBOUND: none, and channel is not 2 */
     uint32_t count;                    /* particles */
+    uint32_t particleLayout;           /* as in LiberaGpuWorkSort */
     uint32_t channel, customStride, customOffset, customWidth; /* 0 density, 1 velocity, 2 the custom attribute in the next three */
     uint32_t dims[3];
     float cell;                        /* metres */

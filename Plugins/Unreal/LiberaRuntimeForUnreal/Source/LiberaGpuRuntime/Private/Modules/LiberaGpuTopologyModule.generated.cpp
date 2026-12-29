@@ -29,11 +29,12 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuTopologyParameters, )
     SHADER_PARAMETER(float, LiberaGpuTopologyTailWidth)
     SHADER_PARAMETER(float, LiberaGpuTopologyTailAlpha)
     SHADER_PARAMETER(float, LiberaGpuTopologyWidthScale)
+    SHADER_PARAMETER(uint32, LiberaGpuTopologyParticleLayout)
     SHADER_PARAMETER(FVector4f, LiberaGpuTopologyUv)
     SHADER_PARAMETER(FVector4f, LiberaGpuTopologyTint)
     SHADER_PARAMETER(FVector4f, LiberaGpuTopologyCenter)
     SHADER_PARAMETER(FVector4f, LiberaGpuTopologyNeighbors)
-    SHADER_PARAMETER(uint32, Lbcc8b9a7LayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
+    SHADER_PARAMETER(uint32, L7335a50aLayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
 END_SHADER_PARAMETER_STRUCT()
 
 LIBERA_GPU_STAGE_PASS(FLiberaGpuTopologyStage, FLiberaGpuTopologyParameters)
@@ -82,6 +83,7 @@ const FLiberaGpuModule& LiberaGpuTopologyModule()
             {STRUCT_OFFSET(FParameters, LiberaGpuTopologyTailWidth), 48, 4},
             {STRUCT_OFFSET(FParameters, LiberaGpuTopologyTailAlpha), 52, 4},
             {STRUCT_OFFSET(FParameters, LiberaGpuTopologyWidthScale), 56, 4},
+            {STRUCT_OFFSET(FParameters, LiberaGpuTopologyParticleLayout), 60, 4},
             {STRUCT_OFFSET(FParameters, LiberaGpuTopologyUv), 64, 16},
             {STRUCT_OFFSET(FParameters, LiberaGpuTopologyTint), 80, 16},
             {STRUCT_OFFSET(FParameters, LiberaGpuTopologyCenter), 96, 16},

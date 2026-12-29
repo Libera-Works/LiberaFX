@@ -62,7 +62,7 @@ struct ParticleBindings {
         bound[InstructionsSlot] = kLbUnbound;
         bound[WorldFieldSlot] = given(builder, buffers.worldFields, module, WorldFieldSlot);
         bound[EventsSlot] = buffers.events != kLbUnbound ? given(builder, buffers.events, module, EventsSlot)
-            : standIn(particleStride, gpu::kLbGpuParticleStrideBytes / particleStride, EventsSlot);
+            : standIn(particleStride, gpu::kLbGpuFullParticleBytes / particleStride, EventsSlot);
         bound[FieldMappingsSlot] = bound[InstancesSlot] = kLbUnbound;
         bound[SamplerSlot] = kLbUnbound;
         for (auto index = 0u; index < kLbStepTextures; ++index)
@@ -96,7 +96,7 @@ inline auto filled(Builder& builder, std::uint32_t count, std::uint32_t slot, st
     return index;
 }
 
-inline auto particleStrideFits(std::uint32_t stride) noexcept -> bool { return stride != 0 && gpu::kLbGpuParticleStrideBytes % stride == 0; }
+inline auto particleStrideFits(std::uint32_t stride) noexcept -> bool { return stride != 0 && gpu::kLbGpuFullParticleBytes % stride == 0; }
 
 } // namespace gpu_work_detail
 

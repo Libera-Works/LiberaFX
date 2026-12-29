@@ -36,7 +36,7 @@ FLiberaGpuConstraintBuffers CreateLiberaGpuConstraintBuffers(FRDGBuilder& graph,
 struct FLiberaGpuConstraintStep
 {
     FRDGBufferRef Particles = nullptr, CustomData = nullptr;
-    uint32 Capacity = 0, CustomStride = 0, SpawnTotal = 0, SpawnCount = 0;
+    uint32 Capacity = 0, ParticleLayout = 0, CustomStride = 0, SpawnTotal = 0, SpawnCount = 0;
     float DeltaTime = 0;
     const TCHAR* ProfileName = TEXT("");
     bool Runs() const { return Capacity != 0 && CustomStride != 0; }

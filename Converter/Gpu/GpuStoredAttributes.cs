@@ -21,6 +21,14 @@ public static class GpuStoredAttributes
     public static IReadOnlyList<AttributeDeclaration> Unwritten(GpuProgram program, IReadOnlyList<AttributeDeclaration> stored) =>
         program.Attributes.Where(attribute => stored.All(item => item.Id != attribute.Id)).ToArray();
 
+    /// <summary>The layout word of the particle: the rows of what Spawn, Update or the solver (Velocity) writes. Nobody can read another row.</summary>
+    internal static uint ParticleLayout(GpuProgram lowered)
+    {
+        var stored = lowered.Kernels.SelectMany(kernel => kernel.Writes).Select(write => write.Attribute).ToHashSet(StringComparer.Ordinal);
+        if (lowered.Constraints is { Count: > 0 }) stored.Add(nameof(GpuAttributeSlot.Velocity));
+        return GpuParticleLayout.Of(stored);
+    }
+
     internal static GpuProgram Lower(GpuProgram program)
     {
         var used = program.Kernels.SelectMany(kernel => kernel.Writes).Select(write => write.Attribute).ToHashSet(StringComparer.Ordinal);

@@ -1,6 +1,12 @@
 {
-  "comment": "#291 stage 1b / #225 (docs/design/particle-layout.md): the one definition of the GPU particle record. Tools/Write-GpuLayout.py writes every declaration of it (C++, shaders, C#, the engine plugins); run it after editing this file. record: the rows in order, 16 bytes each. attributes: the fixed attributes; slot is the number in an LGPK packet (a named attribute has slot (number of fixed attributes) + its CustomData word), type the authoring type, and lane the first of its 4-byte lanes in the row. A Float in a uint4 row is stored as its bits. The lanes that no attribute has are free (sizeRotation 3, seedAlive 2 and 3). instance and spriteChannels: the rows of a drawn instance (docs/design/shared-plugin-code.md, 2.9), 16 bytes each.",
+  "comment": "#291 stage 1b / #225 (docs/design/particle-layout.md): the one definition of the GPU particle record. Tools/Write-GpuLayout.py writes every declaration of it (C++, shaders, C#, the engine plugins); run it after editing this file. record: the rows of 16 bytes that a buffer holds, in order. A row with a name is there only when the program stores an attribute of it; without it a reader gets the default. The layout word says which rows a buffer has: their number in the lowest bits, then one bit for each named row. Alive has no lane: a particle lives when its Lifetime is above 0. An attribute with an upload holds another value when a CPU particle is uploaded for its draw (#394), so no packet may read it there. value: the rows of the struct that a shader works with; attributes: the fixed attributes; slot is the number in an LGPK packet (a named attribute has slot (number of fixed attributes) + its CustomData word), type the authoring type, row and lane its place in that struct. A Float in a uint4 row is stored as its bits. instance and spriteChannels: the rows of a drawn instance (docs/design/shared-plugin-code.md, 2.9), 16 bytes each.",
   "record": [
+    { "attributes": [ { "id": "Position", "lane": 0 }, { "id": "Age", "lane": 3 } ] },
+    { "attributes": [ { "id": "Lifetime", "lane": 0 }, { "id": "Seed", "lane": 1, "upload": "the bits of the sprite's random value, 0 to 1" }, { "id": "Size", "lane": 2 } ] },
+    { "name": "Velocity", "attributes": [ { "id": "Velocity", "lane": 0, "default": 0 }, { "id": "Rotation", "lane": 3, "default": 0 } ] },
+    { "name": "Color", "attributes": [ { "id": "Color", "lane": 0, "default": 1 } ] }
+  ],
+  "value": [
     { "name": "positionAge", "type": "float4" },
     { "name": "velocityLifetime", "type": "float4" },
     { "name": "color", "type": "float4" },
@@ -17,13 +23,6 @@
     { "slot": 6, "id": "Lifetime", "type": "Float", "row": "velocityLifetime", "lane": 3 },
     { "slot": 7, "id": "Alive", "type": "Bool", "row": "seedAlive", "lane": 1 },
     { "slot": 8, "id": "Seed", "type": "UInt", "row": "seedAlive", "lane": 0 }
-  ],
-  "uploadComment": "#394: the rows a CPU particle is uploaded with, dense. A row with a name is there only when the draw's packet reads an attribute of it; without it the shader reads the default. An attribute with a use holds another value, so no packet may read it; what is not listed has no place at all. An uploaded particle is alive.",
-  "upload": [
-    { "attributes": [ { "id": "Position", "lane": 0 }, { "id": "Age", "lane": 3 } ] },
-    { "attributes": [ { "id": "Lifetime", "lane": 0 }, { "id": "Seed", "lane": 1, "use": "the bits of the sprite's random value, 0 to 1" }, { "id": "Size", "lane": 2 } ] },
-    { "name": "Velocity", "attributes": [ { "id": "Velocity", "lane": 0, "default": 0 }, { "id": "Rotation", "lane": 3, "default": 0 } ] },
-    { "name": "Color", "attributes": [ { "id": "Color", "lane": 0, "default": 1 } ] }
   ],
   "instance": [
     { "name": "Transform0", "holds": "model to host, a column vector from the right, the translation in w. Three rows of zeros: nothing is drawn" },

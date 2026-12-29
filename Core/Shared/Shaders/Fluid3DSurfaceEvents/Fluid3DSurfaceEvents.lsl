@@ -144,7 +144,7 @@ void SprayMain(uint3 id)
         LiberaParticleSetColor(p, LIBERA_CONST(Color));
         LiberaParticleSetSize(p, float2(speed, over));
         LiberaParticleSetSeed(p, LiberaRandomWord(seed, block, 4u) >> 8u);
-        LiberaParticleSetAlive(p, true);
+        p = LiberaEventCopy(p, 1u);
     }
     LIBERA_STORE(Records, block, p);
 }

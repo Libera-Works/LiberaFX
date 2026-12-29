@@ -352,7 +352,7 @@ auto PackageGpuRenderer::handleEvent(const SpawnableHostEvent& event, godot::Str
                 auto result = impl_->runOnRenderThread([&]() {
                     const auto setup = setupEmitter(*impl_->device, impl_->publishShader, impl_->publishPipeline, emitter, error);
                     auto topologies = setup != Result::Ok ? setup : setupTopologies(*impl_->device, impl_->topologyPipelines,
-                        emitter.particles, emitter.drawParticles(), emitter.customStorage, emitter.customFloatStride, emitter.capacity, emitter.topologyDraws, emitter.topologies, error);
+                        emitter.particles, emitter.drawParticles(), emitter.particleLayout, emitter.customStorage, emitter.customFloatStride, emitter.capacity, emitter.topologyDraws, emitter.topologies, error);
                     if (topologies == Result::Ok && emitter.metaball)
                         topologies = setupMetaball(*impl_->device, impl_->metaballPipelines,
                             emitter.metaballMaxGridResolution, emitter.metaballSurface, error);
@@ -803,7 +803,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             emitter.eventSpawnTake = !(impl_->finishRequested && emitter.instanceId == 0);
             if (!emitter.qualityStopped && !emitter.births.runs(delta)) continue; // its events wait for its next step
             if (resourceOwner.eventCopies != 0 &&
-                device.buffer_clear(resourceOwner.events, 0, emitter.capacity * resourceOwner.eventCopies * kLbParticleStride) != OK)
+                device.buffer_clear(resourceOwner.events, 0, emitter.capacity * resourceOwner.eventCopies * liberafx::gpu::kLbGpuFullParticleBytes) != OK)
                 return fail(error, "Could not clear GPU Event Points", Result::NotReady);
         }
         // #231 (quality-lod.md §8.1): a system's first stopped frame clears every particle and its spawn carry; the clock
@@ -812,7 +812,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         {
             if (!emitter.qualityStopped || emitter.stopCleared) continue;
             if (emitter.particleResources().pooled() ? !clearGpuPoolSlot(device, emitter) : // #278: its slot only
-                    device.buffer_clear(emitter.particleResources().particles, 0, emitter.capacity * kLbParticleStride) != OK)
+                    device.buffer_clear(emitter.particleResources().particles, 0, emitter.capacity * emitter.particleStride()) != OK)
                 return fail(error, "Could not clear a stopped GPU system", Result::NotReady);
             emitter.particleResources().previousValid = false; // #250: nothing left to mix with
             if (emitter.fieldReadback) forgetFieldReadback(*emitter.fieldReadback); // its points
@@ -912,7 +912,7 @@ auto PackageGpuRenderer::finishAdvanceOnRenderThread(double elapsed, String& err
             return fail(error, "Could not reduce GPU particles for World Fields", Result::NotReady);
         }
         if (!emitter.particleGathers.empty() && !recordParticleFields(device, impl_->fieldGatherPrograms, emitter.capacity,
-                emitter.customFloatStride, emitter.renderRows.data() + 16, emitter.particleGathers))
+                emitter.particleLayout, emitter.customFloatStride, emitter.renderRows.data() + 16, emitter.particleGathers))
         {
             return fail(error, "Could not gather GPU particles into Particle Fields", Result::NotReady);
         }

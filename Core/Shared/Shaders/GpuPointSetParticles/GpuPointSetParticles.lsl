@@ -87,7 +87,8 @@ void WriteMain(uint3 id)
         float3 normal = speed > 0.0 ? velocity / speed : float3(0.0, 1.0, 0.0);
         float life = LiberaParticleGetLifetime(p);
         float2 uv0 = float2(life > 0.0 ? clamp(LiberaParticleGetAge(p) / life, 0.0, 1.0) : 0.0, LiberaParticleRandom(LiberaParticleGetSeed(p)));
-        if (source.w == 4u) uv0.x = LiberaParticleGetAge(p);
+        // An event copy has the part of its life in Age already (LiberaEventCopy), a broken link its stretch.
+        if ((source.w & 255u) != 0u) uv0.x = LiberaParticleGetAge(p);
         // Columns Position 3, Normal 3, Tangent 4, UV0 2, UV1 2, Color 4 (liberafx::gpu_point_set::kLbColumnStart).
         LiberaPointSetParticleStore(8u + written * 3u, 3u, float4(LiberaParticleGetPosition(p), 0.0));
         LiberaPointSetParticleStore(8u + 3u * points + written * 3u, 3u, float4(normal, 0.0));

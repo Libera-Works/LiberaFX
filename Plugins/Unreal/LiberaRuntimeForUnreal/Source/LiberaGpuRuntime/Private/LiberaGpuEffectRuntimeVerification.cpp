@@ -3,8 +3,7 @@
 #include "LiberaTestCapture.h"
 #include "RenderTargetPool.h"
 
-using liberafx::gpu::kLbGpuParticleAliveOffset;
-using liberafx::gpu::kLbGpuParticleStrideBytes;
+using liberafx::gpu::kLbGpuFullParticleBytes;
 
 bool WaitForLiberaGpuReadback(FRHICommandListImmediate& commandList, FRHIGPUMemoryReadback& readback)
 {
@@ -59,21 +58,23 @@ bool ULiberaGpuEffectRuntime::ReadParticlesForTest(int32 count, TArray<uint8>& b
     }
     auto state = State;
     count = FMath::Clamp(count, 1, int32(state->Capacity));
-    bytes.SetNumZeroed(count * kLbGpuParticleStrideBytes);
+    bytes.SetNumZeroed(count * kLbGpuFullParticleBytes);
     auto copied = false;
     ENQUEUE_RENDER_COMMAND(LiberaGpuTestParticleReadback)([state, &bytes, &copied](FRHICommandListImmediate& commandList)
     {
         const auto consumer = FLiberaGpuParticleConsumerLease::Acquire(state->ParticleResources);
         if (!consumer || !consumer->CanSubmit() || !consumer->Owner->ParticleBuffer()) return;
         FRHIGPUBufferReadback readback(TEXT("LiberaGpu.TestParticles"));
+        const auto samples = bytes.Num() / int32(kLbGpuFullParticleBytes);
+        const auto size = uint32(samples) * state->ParticleBytes();
         FRDGBuilder graph(commandList);
         AddEnqueueCopyPass(graph, &readback, LiberaGpuOwnParticles(graph, consumer->Owner->ParticleBuffer(),
-            consumer->Owner->ParticleBase(), uint32(state->Capacity)), bytes.Num()); // #278: its pool slot
+            consumer->Owner->ParticleBase(), uint32(state->Capacity), state->ParticleLayout), size); // #278: its pool slot
         graph.Execute();
         if (!WaitForLiberaGpuReadback(commandList, readback) || !consumer->IsCurrent()) return;
-        if (const auto* data = readback.Lock(bytes.Num()))
+        if (const auto* data = readback.Lock(size))
         {
-            FMemory::Memcpy(bytes.GetData(), data, bytes.Num());
+            liberafx::gpu::fullGpuParticles(bytes.GetData(), data, samples, state->ParticleLayout); // the tests see every row
             copied = true;
         }
         readback.Unlock();
@@ -240,7 +241,7 @@ bool ULiberaGpuEffectRuntime::VerifyGpuSmoke(FString& report)
     auto state = State;
     auto sampleCount = FMath::Min(state->Capacity, 32);
     TArray<uint8> bytes;
-    bytes.SetNumZeroed(sampleCount * kLbGpuParticleStrideBytes);
+    bytes.SetNumZeroed(sampleCount * kLbGpuFullParticleBytes);
     auto copied = false;
     ENQUEUE_RENDER_COMMAND(LiberaGpuDevelopmentReadback)([state, &bytes, &copied](FRHICommandListImmediate& commandList)
     {
@@ -249,19 +250,21 @@ bool ULiberaGpuEffectRuntime::VerifyGpuSmoke(FString& report)
         const auto resourceOwner = consumer->Owner;
         if (!resourceOwner->ParticleBuffer()) return;
         FRHIGPUBufferReadback readback(TEXT("LiberaGpu.DevelopmentSmoke"));
+        const auto samples = bytes.Num() / int32(kLbGpuFullParticleBytes);
+        const auto size = uint32(samples) * state->ParticleBytes();
         FRDGBuilder graph(commandList);
         AddEnqueueCopyPass(graph, &readback, LiberaGpuOwnParticles(graph, resourceOwner->ParticleBuffer(),
-            resourceOwner->ParticleBase(), uint32(state->Capacity)), bytes.Num()); // #278: its pool slot
+            resourceOwner->ParticleBase(), uint32(state->Capacity), state->ParticleLayout), size); // #278: its pool slot
         graph.Execute();
         if (!WaitForLiberaGpuReadback(commandList, readback))
         {
             return;
         }
         if (!consumer->IsCurrent()) return;
-        auto data = readback.Lock(bytes.Num());
+        auto data = readback.Lock(size);
         if (data)
         {
-            FMemory::Memcpy(bytes.GetData(), data, bytes.Num());
+            liberafx::gpu::fullGpuParticles(bytes.GetData(), data, samples, state->ParticleLayout);
             copied = true;
         }
         readback.Unlock();
@@ -275,15 +278,13 @@ bool ULiberaGpuEffectRuntime::VerifyGpuSmoke(FString& report)
     auto alive = 0;
     for (auto i = 0; i < sampleCount; ++i)
     {
-        uint32 live = 0;
-        FMemory::Memcpy(&live, bytes.GetData() + i * kLbGpuParticleStrideBytes + kLbGpuParticleAliveOffset, sizeof(live));
-        if (live == 0) continue;
+        const auto p = liberafx::gpu::readGpuParticle(bytes.GetData(), i);
+        if (!p.alive) continue;
         ++alive;
-        for (auto offset = 0; offset < 64; offset += 4)
+        for (const auto value : {p.position[0], p.position[1], p.position[2], p.age, p.lifetime, p.size[0], p.size[1], p.velocity[0], p.velocity[1],
+            p.velocity[2], p.rotation, p.color[0], p.color[1], p.color[2], p.color[3]})
         {
-            uint32 bits = 0;
-            FMemory::Memcpy(&bits, bytes.GetData() + i * kLbGpuParticleStrideBytes + offset, sizeof(bits));
-            if ((bits & 0x7f800000u) == 0x7f800000u)
+            if (!FMath::IsFinite(value))
             {
                 report = TEXT("GPU readback contained a nonfinite live particle.");
                 return false;
@@ -326,7 +327,7 @@ bool ULiberaGpuEffectRuntime::VerifyGeneratedTextureFramebuffer(FString& report)
         AddClearRenderTargetPass(graph, target);
         auto draw = graph.AllocParameters<FLiberaGpuBillboardPassParameters>();
         draw->VS.ParticleData = graph.CreateSRV(LiberaGpuOwnParticles(graph, resourceOwner->ParticleBuffer(),
-            resourceOwner->ParticleBase(), uint32(state->Capacity))); // #278
+            resourceOwner->ParticleBase(), uint32(state->Capacity), state->ParticleLayout)); // #278
         // Orthographic, sized to the billboard: a size-1 particle at the origin covers ~40% of the target
         // whatever the host units (0.008 per unit only fitted centimetre-scaled sizes).
         const auto zoom = .8f / FMath::Max(state->Flow.Last().SizeScale, 1.e-3f);

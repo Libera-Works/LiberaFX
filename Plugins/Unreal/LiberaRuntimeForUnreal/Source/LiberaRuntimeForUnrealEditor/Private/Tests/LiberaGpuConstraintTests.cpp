@@ -46,7 +46,7 @@ bool FLiberaGpuConstraintTest::RunTest(const FString &)
     {
         return LiberaTestSkip::Skip(*this, TEXT("rhi:real"), TEXT("GPU particles need a real RHI."));
     }
-    // Plays a fixture for `steps` frames and reads back the first `count` particles (80 bytes each).
+    // Plays a fixture for `steps` frames and reads back the first `count` particles.
     auto play = [&](const TCHAR *file, int32 steps, int32 count, TArray<uint8> &particles) -> bool
     {
         TArray<uint8> bytes;

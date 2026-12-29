@@ -42,7 +42,7 @@ namespace LiberaFx.Unity
         {
             if (metaballSurface == null) return;
             state.MarkSubmitted();
-            metaballSurface.Build(DrawParticles(state), work.Rows, effectToWorld, DrawBase(state)); // #250, #278
+            metaballSurface.Build(DrawParticles(state), program.particleLayout, work.Rows, effectToWorld, DrawBase(state)); // #250, #278
             var bounds = drawTransformConnected
                 ? TransformBounds(new Bounds(Vector3.zero, boundsSize), effectToWorld * drawRows)
                 : new Bounds(emitterPosition, boundsSize);
@@ -61,7 +61,7 @@ namespace LiberaFx.Unity
                 if (!EvaluateRenderGraph(consumer.Owner, camera))
                     throw new InvalidOperationException("No Render Graph is configured.");
                 consumer.Owner.MarkSubmitted();
-                metaballSurface.Build(consumer.Owner.particles, work.Rows, effectToWorld, consumer.Owner.ParticleBase);
+                metaballSurface.Build(consumer.Owner.particles, program.particleLayout, work.Rows, effectToWorld, consumer.Owner.ParticleBase);
             }
             return metaballSurface.ReadDrawArgsForDiagnostics();
         }

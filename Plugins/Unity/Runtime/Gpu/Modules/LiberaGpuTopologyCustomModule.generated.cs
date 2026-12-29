@@ -3,7 +3,7 @@ namespace LiberaFx.Unity
 {
     internal static partial class LiberaGpuModules
     {
-        internal static readonly LiberaGpuModule TopologyCustom = new LiberaGpuModule("LiberaGpuTopologyCustom", 656,
+        internal static readonly LiberaGpuModule TopologyCustom = new LiberaGpuModule("LiberaGpuTopologyCustom", 672,
             new[] { "Rank", "Evaluate", "Build" },
             new[] { "_Particles", "_Instructions", "_Registers", "_Ranks", "_Outputs", "_Points", "_Segments", "_Counters", "_Drawn", "_CustomData", "_PointValues" },
             new[]
@@ -22,6 +22,7 @@ namespace LiberaFx.Unity
                 new LiberaGpuModule.Constant("_Tint", true, 80, 16, false),
                 new LiberaGpuModule.Constant("_Inputs", true, 96, 512, true),
                 new LiberaGpuModule.Constant("_PointRows", true, 608, 48, true),
+                new LiberaGpuModule.Constant("_ParticleLayout", false, 656, 4, false),
             });
     }
 }
