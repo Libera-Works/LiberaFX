@@ -61,7 +61,7 @@ The editor comes with more than 100 effects. Open one that is close to what you 
 <div class="doc-card-grid" markdown="1">
 <div class="doc-card" markdown="1">
 
-[![ReferenceFire](images/samples/ReferenceFire.jpg){: loading="lazy"}](samples.md#fire)
+![ReferenceFire](images/samples/ReferenceFire.jpg){: loading="lazy"}
 
 [Fire and smoke](samples.md#fire)
 {: .doc-card-title}
@@ -72,7 +72,7 @@ Flames, smoke and sparks in three layers.
 </div>
 <div class="doc-card" markdown="1">
 
-[![LightningStrike](images/samples/LightningStrike.jpg){: loading="lazy"}](samples.md#beams)
+![LightningStrike](images/samples/LightningStrike.jpg){: loading="lazy"}
 
 [Beams and trails](samples.md#beams)
 {: .doc-card-title}
@@ -83,7 +83,7 @@ A strike of lightning that ends by itself.
 </div>
 <div class="doc-card" markdown="1">
 
-[![HitShield](images/samples/HitShield.jpg){: loading="lazy"}](samples.md#hits)
+![HitShield](images/samples/HitShield.jpg){: loading="lazy"}
 
 [Hits](samples.md#hits)
 {: .doc-card-title}
@@ -94,7 +94,7 @@ A wave of light starts where the shield was hit.
 </div>
 <div class="doc-card" markdown="1">
 
-[![SparkPortal](images/samples/SparkPortal.jpg){: loading="lazy"}](samples.md#magic)
+![SparkPortal](images/samples/SparkPortal.jpg){: loading="lazy"}
 
 [Sparks and magic](samples.md#magic)
 {: .doc-card-title}
@@ -105,7 +105,7 @@ A ring of fire opens to another place.
 </div>
 <div class="doc-card" markdown="1">
 
-[![CpuWaterMagic](images/samples/CpuWaterMagic.jpg){: loading="lazy"}](samples.md#magic)
+![CpuWaterMagic](images/samples/CpuWaterMagic.jpg){: loading="lazy"}
 
 [Water magic](samples.md#magic)
 {: .doc-card-title}
@@ -116,7 +116,7 @@ Water gathers, circles and bursts into drops.
 </div>
 <div class="doc-card" markdown="1">
 
-[![ReferenceMagicCircle](images/samples/ReferenceMagicCircle.jpg){: loading="lazy"}](samples.md#magic)
+![ReferenceMagicCircle](images/samples/ReferenceMagicCircle.jpg){: loading="lazy"}
 
 [Magic circle](samples.md#magic)
 {: .doc-card-title}

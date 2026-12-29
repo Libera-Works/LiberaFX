@@ -61,7 +61,7 @@ LIBERA FX は、リアルタイム VFX のための、ゲームエンジンか�
 <div class="doc-card-grid" markdown="1">
 <div class="doc-card" markdown="1">
 
-[![ReferenceFire](../images/samples/ReferenceFire.jpg){: loading="lazy"}](samples.md#fire)
+![ReferenceFire](../images/samples/ReferenceFire.jpg){: loading="lazy"}
 
 [炎と煙](samples.md#fire)
 {: .doc-card-title}
@@ -72,7 +72,7 @@ LIBERA FX は、リアルタイム VFX のための、ゲームエンジンか�
 </div>
 <div class="doc-card" markdown="1">
 
-[![LightningStrike](../images/samples/LightningStrike.jpg){: loading="lazy"}](samples.md#beams)
+![LightningStrike](../images/samples/LightningStrike.jpg){: loading="lazy"}
 
 [ビームと軌跡](samples.md#beams)
 {: .doc-card-title}
@@ -83,7 +83,7 @@ LIBERA FX は、リアルタイム VFX のための、ゲームエンジンか�
 </div>
 <div class="doc-card" markdown="1">
 
-[![HitShield](../images/samples/HitShield.jpg){: loading="lazy"}](samples.md#hits)
+![HitShield](../images/samples/HitShield.jpg){: loading="lazy"}
 
 [ヒット](samples.md#hits)
 {: .doc-card-title}
@@ -94,7 +94,7 @@ LIBERA FX は、リアルタイム VFX のための、ゲームエンジンか�
 </div>
 <div class="doc-card" markdown="1">
 
-[![SparkPortal](../images/samples/SparkPortal.jpg){: loading="lazy"}](samples.md#magic)
+![SparkPortal](../images/samples/SparkPortal.jpg){: loading="lazy"}
 
 [火花と魔法](samples.md#magic)
 {: .doc-card-title}
@@ -105,7 +105,7 @@ LIBERA FX は、リアルタイム VFX のための、ゲームエンジンか�
 </div>
 <div class="doc-card" markdown="1">
 
-[![CpuWaterMagic](../images/samples/CpuWaterMagic.jpg){: loading="lazy"}](samples.md#magic)
+![CpuWaterMagic](../images/samples/CpuWaterMagic.jpg){: loading="lazy"}
 
 [水の魔法](samples.md#magic)
 {: .doc-card-title}
@@ -116,7 +116,7 @@ LIBERA FX は、リアルタイム VFX のための、ゲームエンジンか�
 </div>
 <div class="doc-card" markdown="1">
 
-[![ReferenceMagicCircle](../images/samples/ReferenceMagicCircle.jpg){: loading="lazy"}](samples.md#magic)
+![ReferenceMagicCircle](../images/samples/ReferenceMagicCircle.jpg){: loading="lazy"}
 
 [魔法陣](samples.md#magic)
 {: .doc-card-title}
