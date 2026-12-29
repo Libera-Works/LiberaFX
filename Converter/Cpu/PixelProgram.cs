@@ -32,6 +32,8 @@ internal enum PixelStepKind
 internal readonly record struct PixelRow(float X, float Y, float Z, float W)
 {
     public float this[int lane] => lane switch { 0 => X, 1 => Y, 2 => Z, _ => W };
+    public uint[] Bits => [BitConverter.SingleToUInt32Bits(X), BitConverter.SingleToUInt32Bits(Y), BitConverter.SingleToUInt32Bits(Z), BitConverter.SingleToUInt32Bits(W)];
+    public static PixelRow Of(uint[] bits) => new(BitConverter.UInt32BitsToSingle(bits[0]), BitConverter.UInt32BitsToSingle(bits[1]), BitConverter.UInt32BitsToSingle(bits[2]), BitConverter.UInt32BitsToSingle(bits[3]));
 }
 
 /// <summary>
