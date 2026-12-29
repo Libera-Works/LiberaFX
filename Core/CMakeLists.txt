@@ -127,6 +127,7 @@ add_library(liberafx_runtime STATIC
     Source/Host/LbEffectLifecycle.cpp
     Source/Package/LbSpawnablePackage.cpp
     Source/Package/LbPackageLibraries.cpp
+    Source/Package/LbPackageBlock.cpp
     Source/Host/LbSpawnableHost.cpp
     Source/Host/LbSpawnableHostExecution.cpp
     Source/Host/LbSpawnableHostInitialize.cpp

@@ -336,6 +336,7 @@ internal static partial class Program
             RunResourcePlanTests();
             Run("the passes and the account of the instruction IR (#395)", IrTests.Run);
             PacketPassTests.Run();
+            PackageBlockTests.Run();
             if (args.Length == 2 && args[0] == "--export-fluid")
             {
                 ExportFluid2D(args[1]);
