@@ -92,12 +92,13 @@ public static class GpuCompiler
         limits ??= new();
         // Snapshot frontend-owned lists before publishing immutable compiled metadata.
         var canonicalJson = Serialize(program, limits);
-        var snapshot = Parse(canonicalJson, limits);
+        var snapshot = GpuOwners.Declare(Parse(canonicalJson, limits));
         // Emitter shapes first: Home (Particle Goal) records the final Spawn position.
         var lowered = Lower(snapshot);
         var loweredDiagnostics = Validate(lowered, limits);
         if (loweredDiagnostics.Count != 0) throw new GpuValidationException(loweredDiagnostics);
-        return new CompiledGpuProgram(GpuUnreadValues.Remove(lowered), canonicalJson, GpuStoredAttributes.Unwritten(snapshot, lowered.Attributes));
+        // The checks came first: a wrong node is reported, read or not. All that is derived from the nodes comes after, so that it agrees with the packets.
+        return new CompiledGpuProgram(lowered, lowered.Kernels.Select(GpuIr.Lower).ToArray(), canonicalJson, GpuStoredAttributes.Unwritten(snapshot, lowered.Attributes));
     }
     public static CompiledGpuProgram Compile(string json, GpuLimits? limits = null) => Compile(Parse(json, limits), limits);
 
@@ -108,14 +109,21 @@ public static class GpuCompiler
     /// </summary>
     public static GpuProgram Lower(GpuProgram program)
     {
-        program = GpuVariables.Lower(GpuCollideRadius.Lower(NodePackFormula.Expand(program)));
+        void Step(string name, Func<GpuProgram, GpuProgram> lower) => program = GpuOwners.Assign(program, lower(program), name);
+        program = NodePackFormula.Expand(program);
+        Step("Collide Radius", GpuCollideRadius.Lower);
+        Step("Variables", GpuVariables.Lower);
         // The steps of the converter itself stand here; those of single operators are handlers (GpuLowering).
         program = GpuMatrixLowering.RemoveMatrices(GpuLowering.Run(program, GpuLoweringStage.Early));
-        program = GpuEmitterShapeLowering.LowerSpawnShape(program);
-        program = GpuBirthNumber.Lower(program);
-        program = GpuLowering.Run(GpuGoalLowering.Record(program), GpuLoweringStage.Normal);
-        program = GpuOrientation.Lower(GpuConstraints.Lower(program));
-        return GpuStoredAttributes.Lower(GpuLowering.Run(program, GpuLoweringStage.Late));
+        Step("Spawn Shape", GpuEmitterShapeLowering.LowerSpawnShape);
+        Step("Particle ID", GpuBirthNumber.Lower);
+        Step("Goals", GpuGoalLowering.Record);
+        program = GpuLowering.Run(program, GpuLoweringStage.Normal);
+        Step("Constraints", GpuConstraints.Lower);
+        Step("Orientation", GpuOrientation.Lower);
+        program = GpuLowering.Run(program, GpuLoweringStage.Late);
+        Step("Stored Attributes", GpuStoredAttributes.Lower);
+        return program;
     }
 
     private static GpuValidationException Error(string code, string message) => new([new(code, message)]);
@@ -434,7 +442,7 @@ public static class GpuCompiler
                 var expectedCount = GpuOperationRegistry.Components(def.DefaultType);
                 while (values.Count < expectedCount) values.Add(0d);
                 if (values.Count > expectedCount) values = values.Take(expectedCount).ToList();
-                extra.Add(new GpuNode { Id = constId, Op = GpuOp.Constant, Type = def.DefaultType, Value = values });
+                extra.Add(new GpuNode { Id = constId, Op = GpuOp.Constant, Type = def.DefaultType, Value = values, Owner = n.Owner });
                 inputs[i] = constId;
             }
             updated.Add(n with { Inputs = inputs, InputDefaults = null });

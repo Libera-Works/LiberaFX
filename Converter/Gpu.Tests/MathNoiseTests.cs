@@ -242,31 +242,25 @@ internal static partial class Program
             foreach (var p in new[] { LiberaFx.Converter.Gpu.GpuSamples.CreateMathProbe(), LiberaFx.Converter.Gpu.GpuSamples.CreateNoiseProbe() })
                 foreach (var k in LiberaFx.Converter.Gpu.GpuCompiler.Compile(p).RegisterKernels)
                 {
-                    var types = new Dictionary<uint, LiberaFx.Converter.Gpu.GpuType>();
                     foreach (var instruction in k.Instructions)
                     {
                         if (instruction.Opcode == LiberaFx.Converter.Gpu.GpuInstructionOpcode.WriteAttribute) continue;
                         var op = (LiberaFx.Converter.Gpu.GpuOp)instruction.Opcode;
                         var d = LiberaFx.Converter.Gpu.GpuOperationRegistry.Operations[op];
-                        var refs = new[] { instruction.A, instruction.B, instruction.C, instruction.D }.Take(d.MaxInputs).Where(r => r != uint.MaxValue).ToArray();
+                        var refs = instruction.Inputs.Select(input => input.Value.ValueType).ToArray();
                         if (d.Policy is not (LiberaFx.Converter.Gpu.TypePolicy.Literal or LiberaFx.Converter.Gpu.TypePolicy.Attribute or LiberaFx.Converter.Gpu.TypePolicy.Uniform))
-                            Check(LiberaFx.Converter.Gpu.GpuOperationRegistry.TypesMatch(op, instruction.Type, refs.Select(r => types[r]).ToArray()), $"Packet types {op}");
+                            Check(LiberaFx.Converter.Gpu.GpuOperationRegistry.TypesMatch(op, instruction.ValueType, refs), $"Packet types {op}");
                         if ((int)op >= 19) Check((int)instruction.Opcode == (int)op && (instruction.Aux == 0 || op == LiberaFx.Converter.Gpu.GpuOp.DecomposeTransform), "New ops no aux or opcode drift");
-                        types[instruction.Destination] = instruction.Type;
                     }
-                    // #225: every encoded operand carries the type of the SSA value it names.
+                    // #225: every encoded operand carries the type of the value it names.
                     var bytes = k.SerializeLittleEndian();
                     Check(bytes.Length == 64 + 32 * k.Encoded.Instructions.Count + (k.Encoded.Constants.Count + 3) / 4 * 16, "Packet size");
                     for (var n = 0; n < k.Encoded.Instructions.Count; n++)
                     {
-                        var source = k.Instructions[k.Encoded.Sources[n]];
+                        var source = k.Encoded.Sources[n];
                         var words = k.Encoded.Instructions[n];
-                        var refs = new[] { source.A, source.B, source.C, source.D };
-                        for (var j = 0; j < 4; j++)
-                        {
-                            if (refs[j] == uint.MaxValue || (j == 3 && LiberaFx.Converter.Gpu.GpuEncodedKernel.HasImmediateOperand(source))) continue;
-                            Check((words[2 + j] >> 24 & 15) == (uint)k.Instructions[(int)refs[j]].Type, $"Operand type {source.Opcode}");
-                        }
+                        for (var j = 0; j < source.Inputs.Count; j++)
+                            Check((words[2 + j] >> 24 & 15) == (source.Inputs[j].Lane < 0 ? (uint)source.Inputs[j].Value.Type : (uint)LiberaFx.Converter.Gpu.GpuType.Float), $"Operand type {source.Opcode}");
                     }
                 }
             Check((uint)LiberaFx.Converter.Gpu.GpuInstructionOpcode.WriteAttribute == 18 && (int)LiberaFx.Converter.Gpu.GpuOp.CurlNoise == 40, "Store18 reservation");

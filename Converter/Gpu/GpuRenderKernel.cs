@@ -128,7 +128,7 @@ public static class GpuRenderKernel
                 Add("Scalability needs five finite values (Low, Medium, High, Ultra, Cinematic).", node.Id);
         }
         if (errors.Count != 0) throw new GpuValidationException(errors);
-        kernel = GpuScalabilityLowering.LowerKernel(NodePackFormula.Expand(kernel, attributes));
+        kernel = GpuScalabilityLowering.LowerKernel(NodePackFormula.Expand(GpuOwners.Declare(kernel), attributes));
         if (kernel.Stage != KernelStage.Render) Add("A render kernel must use the Render stage.");
         if (kernel.Nodes.Count > MaximumNodes) Add($"A GPU Render Graph is limited to {MaximumNodes} operations.");
         var declared = attributes.ToDictionary(a => a.Id, a => a.Type, StringComparer.Ordinal);
@@ -169,6 +169,6 @@ public static class GpuRenderKernel
         if (errors.Count == 0 && GpuCompiler.Topological(kernel.Nodes.ToDictionary(n => n.Id, StringComparer.Ordinal)).Count != kernel.Nodes.Count)
             Add("The GPU Render Graph contains a cycle.");
         if (errors.Count != 0) throw new GpuValidationException(errors);
-        return new CompiledRegisterKernel(GpuUnreadValues.Remove(kernel), [], attributes);
+        return new CompiledRegisterKernel(GpuIr.Lower(kernel), [], attributes);
     }
 }

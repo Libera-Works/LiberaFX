@@ -1,8 +1,7 @@
 using System.Buffers.Binary;
-using System.Numerics;
-using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
+using LiberaFx.Converter.Ir;
 
 namespace LiberaFx.Converter.Gpu;
 
@@ -40,41 +39,11 @@ public enum GpuUniformSlot : uint
     IsFinishing = 64, TimeSinceFinish = 65, FinishProgress = 66
 }
 
-/// <summary>
-/// 64-byte, 16-byte-slot GPU instruction contract. uint fields at 0/4/8/12/16/20/24/28 are
-/// opcode/destination/a/b/c/type/aux/d. Float immediate is at 32; exact integer/bool uint4 at 48.
-/// Unused registers are uint.MaxValue. Aux is attribute/uniform slot or component index.
-/// The interpreter must implement the same typed scalar-broadcast and safe math policies as exported shaders.
-/// </summary>
-[StructLayout(LayoutKind.Explicit, Size = 64)]
-public readonly struct GpuInstruction
-{
-    [FieldOffset(0)] public readonly GpuInstructionOpcode Opcode;
-    [FieldOffset(4)] public readonly uint Destination;
-    [FieldOffset(8)] public readonly uint A;
-    [FieldOffset(12)] public readonly uint B;
-    [FieldOffset(16)] public readonly uint C;
-    [FieldOffset(20)] public readonly GpuType Type;
-    [FieldOffset(24)] public readonly uint Aux;
-    [FieldOffset(28)] public readonly uint D;
-    [FieldOffset(32)] public readonly Vector4 FloatImmediate;
-    [FieldOffset(48)] public readonly uint Integer0;
-    [FieldOffset(52)] public readonly uint Integer1;
-    [FieldOffset(56)] public readonly uint Integer2;
-    [FieldOffset(60)] public readonly uint Integer3;
-    internal GpuInstruction(GpuInstructionOpcode opcode, uint dst, uint a, uint b, uint c, uint d, GpuType type, uint aux, Vector4 immediate, uint integer0 = 0)
-    {
-        Opcode = opcode; Destination = dst; A = a; B = b; C = c; D = d; Type = type; Aux = aux;
-        FloatImmediate = immediate; Integer0 = integer0; Integer1 = 0; Integer2 = 0; Integer3 = 0;
-    }
-}
-public sealed record InstructionMapping(int Instruction, string NodeId, string? PinId, TextSpan? Span);
 public sealed class CompiledRegisterKernel
 {
     /// <summary>#225: the bytes of one encoded instruction in the packet (GpuEncodedKernel).</summary>
     public const int InstructionStride = 32;
     public const int HeaderBytes = 64;
-    public const uint MissingRegister = uint.MaxValue;
     public string KernelId { get; }
     public Guid KernelKey { get; }
     public KernelStage Stage { get; }
@@ -83,15 +52,12 @@ public sealed class CompiledRegisterKernel
     public uint CustomFloatStride { get; }
     /// <summary>#213: the program's system Seed, header word 15 (the Spawn kernel makes particle Seeds from it).</summary>
     public uint SystemSeed { get; }
-    /// <summary>SSA values of <see cref="Instructions"/> (the compiler's form; the packet stores words).</summary>
-    public uint RegisterCount { get; }
     /// <summary>#225: register words per particle in the packet (header word 4), at most GpuEncodedKernel.MaxRegisterWords.</summary>
     public uint RegisterWords => Encoded.RegisterWords;
     /// <summary>The packet form: constants in the pool, values in reused register words.</summary>
     public GpuEncodedKernel Encoded { get; }
-    /// <summary>The compiler's SSA form: instruction i writes register i (constants included), then the stores.</summary>
-    public IReadOnlyList<GpuInstruction> Instructions { get; }
-    public IReadOnlyList<InstructionMapping> Mappings { get; }
+    /// <summary>#395: the instructions after the passes, constants and lanes included, in the order of the packet.</summary>
+    public IReadOnlyList<IrInstruction> Instructions { get; }
     /// <summary>
     /// #326: the operators of the project's shaders this kernel uses, by full name in ordinal order. Their keys in the packet are 1024, 1025, …
     /// whatever else the project has; an engine puts its own numbers in their place when it loads the package.
@@ -101,165 +67,32 @@ public sealed class CompiledRegisterKernel
     public IReadOnlyList<GpuPacketPack> Packs { get; } = GpuOperatorNames.Packs;
     /// <summary>#270: the F-Curve tables CurveLut instructions name by Aux (their words go to the constant pool).</summary>
     public IReadOnlyList<GpuCurveTable> CurveTables { get; }
-    internal CompiledRegisterKernel(KernelGraph k, IReadOnlyList<ResourceDeclaration> resources, IReadOnlyList<AttributeDeclaration> attributes,
+    internal CompiledRegisterKernel(GpuIrKernel kernel, IReadOnlyList<ResourceDeclaration> resources, IReadOnlyList<AttributeDeclaration> attributes,
         IReadOnlyList<string>? worldFields = null, IReadOnlyList<string>? pointSets = null, uint systemSeed = 1, IReadOnlyList<string>? eventNames = null)
     {
+        var (k, program, _) = kernel;
         SystemSeed = systemSeed;
-        worldFields ??= [];
-        pointSets ??= [];
-        k = GpuCompiler.MaterializeUnconnectedDefaults(k);
-        var customLayout = ParticleAbi.ComputeExtendedLayout(attributes);
-        CustomFloatStride = (uint)customLayout.FloatStride;
+        var (stride, named) = ParticleAbi.ComputeExtendedLayout(attributes);
+        CustomFloatStride = (uint)stride;
         KernelId = k.Id; Stage = k.Stage;
         AdvanceDefaultAge = k.Stage == KernelStage.Update && !k.Writes.Any(w => w.Attribute == "Age");
         HoldsAge = k.HoldsAge;
         KernelKey = Guid.TryParse(k.Id, out var guid) ? guid : new Guid(SHA256.HashData(Encoding.UTF8.GetBytes(k.Id)).AsSpan(0, 16), bigEndian: true);
-        var lookup = k.Nodes.ToDictionary(n => n.Id, StringComparer.Ordinal);
-        var ordered = GpuCompiler.Topological(lookup);
-        var nextReg = (uint)ordered.Count;
-        var registers = ordered.Select((n, i) => (n.Id, Register: (uint)i)).ToDictionary(x => x.Id, x => x.Register, StringComparer.Ordinal);
-        var encoding = new GpuEncoding(resources, worldFields, pointSets, eventNames ?? []);
-        if (GpuOperatorNames.AnyFromPacks && ordered.Any(n => GpuOperatorNames.IsFromPack(n.Op)))
+        if (GpuOperatorNames.AnyFromPacks && program.Instructions.Where(item => GpuOperatorNames.IsFromPack((GpuOp)item.Operation.Number)).ToArray() is { Length: > 0 } own)
         {
-            ProjectOperators = [.. ordered.Where(n => GpuOperatorNames.IsFromPack(n.Op)).Select(n => GpuOperatorNames.FullName(n.Op)).Distinct().Order(StringComparer.Ordinal)];
+            ProjectOperators = [.. own.Select(item => GpuOperatorNames.FullName((GpuOp)item.Operation.Number)).Distinct().Order(StringComparer.Ordinal)];
             Packs = [.. Packs, .. ProjectOperators.GroupBy(name => name[..name.IndexOf('/')], name => name[(name.IndexOf('/') + 1)..]).Select(pack => ProjectNodePacks.PacketPack(pack.Key, pack))];
         }
-        var projectKeys = ProjectOperators.Select((name, index) => (name, index)).ToDictionary(item => item.name, item => (uint)(GpuBuiltInPack.Numbers + item.index), StringComparer.Ordinal);
-        GpuInstructionOpcode Opcode(GpuOp op) => (GpuInstructionOpcode)(projectKeys.Count > 0 && GpuOperatorNames.IsFromPack(op) ? projectKeys[GpuOperatorNames.FullName(op)] : (uint)op);
-        var instructions = new List<GpuInstruction>();
-        var mappings = new List<InstructionMapping>();
-        foreach (var n in ordered)
-        {
-            if (n.Op == GpuOp.Reroute)
-            {
-                registers[n.Id] = registers[n.Inputs[0]];
-                continue;
-            }
-            uint Ref(int i) => i < n.Inputs.Count ? registers[n.Inputs[i]] : MissingRegister;
-            if (GpuNodePacks.Table.Instruction(n.Op) is { } handler)
-            {
-                var words = handler.Encode(n, encoding);
-                mappings.Add(new(instructions.Count, n.Id, "out", n.SourceSpan));
-                instructions.Add(new(words.Opcode ?? (GpuInstructionOpcode)(uint)n.Op, registers[n.Id], Ref(0), Ref(1), Ref(2), Ref(3),
-                    words.Type ?? n.Type, words.Aux, words.Immediate, words.Integer));
-                continue;
-            }
-            uint AttributeSlot(string name) =>
-                Enum.TryParse<GpuAttributeSlot>(name, out var slot)
-                    ? (uint)slot
-                    : GpuParticleLayout.NamedSlot + (uint)customLayout.Offsets[name].FloatOffset;
-            uint aux = n.Op switch
-            {
-                GpuOp.ReadAttribute => AttributeSlot(n.Attribute!),
-                GpuOp.ReadUniform => n.Uniform switch { "deltaTime" => (uint)GpuUniformSlot.DeltaTime, "time" => (uint)GpuUniformSlot.Time, "emitterPosition" => (uint)GpuUniformSlot.EmitterPosition,
-                    "emitterRow0" => 3, "emitterRow1" => 4, "emitterRow2" => 5, "emitterRow3" => 6,
-                    "emitterDeltaRow0" => 7, "emitterDeltaRow1" => 8, "emitterDeltaRow2" => 9, "emitterDeltaRow3" => 10,
-                    "emitterDeltaPosition" => 11, "particleId" => 12,
-                    // #212 Spawn Index (Spawn/Update; slot 13 is ViewRow0 only in render kernels).
-                    "spawnIndex" when k.Stage != KernelStage.Render => (uint)GpuUniformSlot.SpawnIndex,
-                    GpuBirthNumber.Uniform when k.Stage != KernelStage.Render => (uint)GpuUniformSlot.BirthNumber,
-                    GpuBirthNumber.WholeUniform when k.Stage == KernelStage.Spawn => (uint)GpuUniformSlot.WholeBirthNumber,
-                    // #109: Spawn/Update read it from the gpu-particle constants, render kernels from the render-graph constants.
-                    "qualityTier" => (uint)GpuUniformSlot.QualityTier,
-                    GpuFinishUniforms.Finishing => (uint)GpuUniformSlot.IsFinishing,
-                    GpuFinishUniforms.Time => (uint)GpuUniformSlot.TimeSinceFinish,
-                    GpuFinishUniforms.Progress => (uint)GpuUniformSlot.FinishProgress,
-                    "viewRow0" or "viewRow1" or "viewRow2" or "viewRow3" when k.Stage == KernelStage.Render => 13u + (uint)(n.Uniform[^1] - '0'),
-                    "drawRow0" or "drawRow1" or "drawRow2" or "drawRow3" when k.Stage == KernelStage.Render => 17u + (uint)(n.Uniform[^1] - '0'),
-                    "sizeScale" when k.Stage == KernelStage.Render => 21u,
-                    "viewProjection" when k.Stage == KernelStage.Render => (uint)GpuUniformSlot.ViewProjection,
-                    GpuRenderKernel.RibbonTangentUniform when k.Stage == KernelStage.Render => (uint)GpuUniformSlot.RibbonTangent,
-                    "discontinuity" when k.Stage != KernelStage.Render => (uint)GpuUniformSlot.DiscontinuityHappened,
-                    "discontinuityKind" when k.Stage != KernelStage.Render => (uint)GpuUniformSlot.DiscontinuityKind,
-                    "discontinuityDistance" when k.Stage != KernelStage.Render => (uint)GpuUniformSlot.DiscontinuityDistance,
-                    "discontinuityOffset" when k.Stage != KernelStage.Render => (uint)GpuUniformSlot.DiscontinuityOffset,
-                    "discontinuityDeltaRow0" or "discontinuityDeltaRow1" or "discontinuityDeltaRow2" or "discontinuityDeltaRow3"
-                        when k.Stage != KernelStage.Render => (uint)GpuUniformSlot.DiscontinuityDeltaRow0 + (uint)(n.Uniform[^1] - '0'),
-                    // Custom Topology inputs (index, count, nearest point, ...), computed per point by the topology kernel.
-                    _ when k.Stage == KernelStage.Render && GpuRenderKernel.TopologyInput(n.Uniform) is { } topologyInput => 32u + topologyInput,
-                    _ => throw new InvalidOperationException() },
-                GpuOp.Component => (uint)n.ComponentIndex!.Value,
-                _ => 0
-            };
-            var floats = new float[4]; uint integer = 0;
-            if (n.Uniform == GpuBirthNumber.Uniform && k.Stage == KernelStage.Update) integer = AttributeSlot(GpuBirthNumber.Attribute);
-            if (n.Op == GpuOp.Constant)
-            {
-                if (GpuOperationRegistry.Float(n.Type))
-                    for (int i = 0; i < n.Value.Count; i++) floats[i] = (float)n.Value[i];
-                else integer = n.Type == GpuType.Int ? unchecked((uint)(int)n.Value[0]) : (uint)n.Value[0];
-            }
-            mappings.Add(new(instructions.Count, n.Id, "out", n.SourceSpan));
-            instructions.Add(new(Opcode(n.Op), registers[n.Id], Ref(0), Ref(1), Ref(2), Ref(3), n.Type, aux, new(floats[0], floats[1], floats[2], floats[3]), integer));
-        }
-        foreach (var w in k.Writes)
-        {
-            mappings.Add(new(instructions.Count, w.Id, "value", w.SourceSpan));
-            // Render kernels never write particles: "output:N" is the float offset in the per-particle render output row.
-            var slot = k.Stage == KernelStage.Render ? GpuRenderKernel.OutputOffset(w.Attribute)
-                : Enum.TryParse<GpuAttributeSlot>(w.Attribute, out var builtinSlot)
-                ? (uint)builtinSlot
-                : GpuParticleLayout.NamedSlot + (uint)customLayout.Offsets[w.Attribute].FloatOffset;
-            instructions.Add(new(GpuInstructionOpcode.WriteAttribute, MissingRegister, registers[w.Value], MissingRegister, MissingRegister, MissingRegister,
-                lookup[w.Value].Type, slot, Vector4.Zero));
-        }
-        var (compact, compactMappings, registerCount) = Compact(instructions, mappings);
-        RegisterCount = registerCount;
-        Instructions = Array.AsReadOnly(compact); Mappings = Array.AsReadOnly(compactMappings);
+        var encoding = new GpuEncoding(resources, worldFields ?? [], pointSets ?? [], eventNames ?? []);
+        GpuIr.Bind(kernel, encoding, named);
+        // Lowered nodes (Collide Shape, F-Curve, Goal) repeat constants and parts of a calculation.
+        IrPasses.ShareEqual(program);
+        Instructions = program.Instructions;
         CurveTables = encoding.CurveTables.AsReadOnly();
-        Encoded = GpuEncodedKernel.Create(Instructions, CurveTables);
-    }
-
-    /// <summary>
-    /// Shares identical instructions and numbers the registers the way the packet requires: instruction i writes
-    /// register i, then the stores. Every opcode is a pure function of its operands, immediates and the particle's
-    /// state at the start of the kernel (the stores come last), so an instruction equal to an earlier one in all
-    /// but its destination reads the earlier register instead. Lowered nodes (Collide Shape, F-Curve, Goal) repeat
-    /// constants and sub-expressions; without sharing a kernel can pass the runtime's 128-register limit
-    /// (kLbGpuMaxRegisters). The numbering also drops the slots Reroute nodes held without an instruction.
-    /// </summary>
-    private static (GpuInstruction[] Instructions, InstructionMapping[] Mappings, uint Registers) Compact(
-        IReadOnlyList<GpuInstruction> instructions, IReadOnlyList<InstructionMapping> mappings)
-    {
-        var renamed = new Dictionary<uint, uint>();
-        // Keyed on the exact bits: -0 and 0 (or two NaNs) are different constants.
-        var shared = new Dictionary<(GpuInstructionOpcode, uint, uint, uint, uint, GpuType, uint, uint, uint, uint, uint, uint), uint>();
-        var kept = new List<GpuInstruction>(instructions.Count);
-        var keptMappings = new List<InstructionMapping>(instructions.Count);
-        var registers = 0u;
-        uint Rename(uint register) => register == MissingRegister ? register
-            : renamed.TryGetValue(register, out var index) ? index
-            : throw new InvalidOperationException("A GPU instruction reads a register before it is written.");
-        for (var i = 0; i < instructions.Count; i++)
-        {
-            var source = instructions[i];
-            var operands = new GpuInstruction(source.Opcode, 0, Rename(source.A), Rename(source.B), Rename(source.C),
-                Rename(source.D), source.Type, source.Aux, source.FloatImmediate, source.Integer0);
-            if (source.Destination == MissingRegister)
-            {
-                keptMappings.Add(mappings[i] with { Instruction = kept.Count });
-                kept.Add(new(operands.Opcode, MissingRegister, operands.A, operands.B, operands.C, operands.D,
-                    operands.Type, operands.Aux, operands.FloatImmediate, operands.Integer0));
-                continue;
-            }
-            var key = (operands.Opcode, operands.A, operands.B, operands.C, operands.D, operands.Type, operands.Aux,
-                BitConverter.SingleToUInt32Bits(operands.FloatImmediate.X), BitConverter.SingleToUInt32Bits(operands.FloatImmediate.Y),
-                BitConverter.SingleToUInt32Bits(operands.FloatImmediate.Z), BitConverter.SingleToUInt32Bits(operands.FloatImmediate.W),
-                operands.Integer0);
-            if (shared.TryGetValue(key, out var existing))
-            {
-                renamed[source.Destination] = existing;
-                continue;
-            }
-            var register = (uint)kept.Count;
-            renamed[source.Destination] = register;
-            shared[key] = register;
-            keptMappings.Add(mappings[i] with { Instruction = kept.Count });
-            kept.Add(new(operands.Opcode, register, operands.A, operands.B, operands.C, operands.D,
-                operands.Type, operands.Aux, operands.FloatImmediate, operands.Integer0));
-            registers++;
-        }
-        return (kept.ToArray(), keptMappings.ToArray(), registers);
+        var projectKeys = ProjectOperators.Select((name, index) => (name, index)).ToDictionary(item => item.name, item => (uint)(GpuBuiltInPack.Numbers + item.index), StringComparer.Ordinal);
+        Encoded = GpuEncodedKernel.Create(program, CurveTables, number => projectKeys.Count > 0 && GpuOperatorNames.IsFromPack((GpuOp)number)
+            ? projectKeys[GpuOperatorNames.FullName((GpuOp)number)] : number);
+        if (kernel.Before is { } before) GpuIr.Watch?.Invoke(new(k, before, Encoded.Program));
     }
 
     /// <summary>The one LGPK packet version (docs/design/format-versions.md).</summary>

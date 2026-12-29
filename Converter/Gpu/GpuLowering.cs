@@ -66,6 +66,9 @@ internal sealed class GpuKernelBuilder
     /// <summary>Another node takes a replaced node's place under its own id: every reader of the old id reads the new one.</summary>
     public void Replace(string id, string by) => (_replacements ??= new(StringComparer.Ordinal)).Add(id, by);
 
+    /// <summary>What stands for the replaced nodes that no node of their own id replaces.</summary>
+    public IReadOnlyDictionary<string, string>? Replacements => _replacements;
+
     /// <summary>The kernel with what the handler made. Refuses a wire to nothing, and a replaced node that nothing stands for.</summary>
     public KernelGraph Build(IReadOnlyList<GpuNode>? replaced = null)
     {
@@ -118,11 +121,11 @@ internal sealed class GpuKernelBuilder
         {
             GpuOp.ReadUniform when node.Uniform is { } uniform && ParticleAbi.MatrixRows.TryGetValue(uniform, out var names) =>
                 names.Select(name => Add(new GpuNode { Id = Id(), Op = GpuOp.ReadUniform, Type = GpuType.Float4, Uniform = name,
-                    SourceSpan = node.SourceSpan })).ToArray(),
+                    SourceSpan = node.SourceSpan, Owner = node.Owner })).ToArray(),
             GpuOp.Constant when node.Value.Count == 16 => Enumerable.Range(0, 4).Select(row => Add(new GpuNode
             {
                 Id = Id(), Op = GpuOp.Constant, Type = GpuType.Float4, Value = node.Value.Skip(row * 4).Take(4).ToList(),
-                SourceSpan = node.SourceSpan
+                SourceSpan = node.SourceSpan, Owner = node.Owner
             })).ToArray(),
             GpuOp.Reroute when node.Inputs.Count == 1 => MatrixRows(node.Inputs[0]),
             _ => throw new GpuValidationException([new("MatrixInput",
@@ -177,6 +180,6 @@ internal static class GpuLowering
         var replaced = kernel.Nodes.Where(node => registration.Operators.Contains(node.Op)).ToArray();
         var builder = new GpuKernelBuilder(kernel, registration.IdPrefix, kernel.Nodes.Where(node => !registration.Operators.Contains(node.Op)));
         registration.Handler.Lower(builder, replaced);
-        return builder.Build(replaced);
+        return GpuOwners.Assign(kernel, builder.Build(replaced), registration.IdPrefix, builder.Replacements);
     }
 }

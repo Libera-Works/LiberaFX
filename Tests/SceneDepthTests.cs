@@ -57,7 +57,7 @@ internal static class SceneDepthTests
         var slot = compiled.Resources.Single(resource => resource.Kind == ResourceKind.SceneDepth);
         var instructions = compiled.RegisterKernels.SelectMany(kernel => kernel.Instructions)
             .Where(instruction => instruction.Opcode is GpuInstructionOpcode.SceneDepth or GpuInstructionOpcode.SceneCollide).ToArray();
-        Require(instructions.Length == 5 && instructions.All(instruction => instruction.Aux == (uint)slot.Register && instruction.FloatImmediate.X == 0.25f),
+        Require(instructions.Length == 5 && instructions.All(instruction => instruction.Aux == (uint)slot.Register && instruction.Immediate.X == 0.25f),
             "Scene Depth instructions read the slot with the thickness.");
         Require(GpuCompiler.Validate(program with
         {

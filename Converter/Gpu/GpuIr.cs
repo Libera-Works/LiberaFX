@@ -1,0 +1,142 @@
+using System.Numerics;
+using LiberaFx.Converter.Ir;
+using NamedOffsets = System.Collections.Generic.IReadOnlyDictionary<string, (int FloatOffset, LiberaFx.Converter.Gpu.GpuType Type)>;
+
+namespace LiberaFx.Converter.Gpu;
+
+/// <summary>A kernel as instructions, without those that nobody reads.</summary>
+/// <param name="Graph">The kernel with only the nodes that still have an instruction.</param>
+/// <param name="Before">For the account of the tests: the instructions before any pass. Null when nobody watches.</param>
+internal sealed record GpuIrKernel(KernelGraph Graph, IrProgram Program, IrProgram? Before);
+
+/// <summary>What the passes made of one kernel (<see cref="IrAccount"/>).</summary>
+internal sealed record GpuIrTrace(KernelGraph Graph, IrProgram Before, IrProgram After);
+
+/// <summary>
+/// #395 (docs/design/effect-ir.md, section 2): the GPU's kernels in the shared instruction IR. A lowered node is one instruction, a write another one. The words of
+/// an instruction are bound after the unread ones are gone, because the tables that they name hold only what is read.
+/// </summary>
+internal static class GpuIr
+{
+    private static readonly AsyncLocal<Action<GpuIrTrace>?> Watching = new();
+    /// <summary>For the tests: gets every kernel that this flow of control compiles.</summary>
+    public static Action<GpuIrTrace>? Watch { get => Watching.Value; set => Watching.Value = value; }
+
+    public static IrOperation Operation(GpuInstructionOpcode opcode) =>
+        // An operator of a project is only its result.
+        new((uint)opcode, (uint)opcode < GpuBuiltInPack.InstructionFlags.Length ? GpuBuiltInPack.InstructionFlags[(uint)opcode] : IrFlags.None);
+
+    public static GpuIrKernel Lower(KernelGraph kernel)
+    {
+        var filled = GpuCompiler.MaterializeUnconnectedDefaults(kernel);
+        var program = new IrProgram();
+        var values = new Dictionary<string, IrInstruction>(StringComparer.Ordinal);
+        foreach (var node in GpuCompiler.Topological(filled.Nodes.ToDictionary(node => node.Id, StringComparer.Ordinal)))
+        {
+            if (node.Op == GpuOp.Reroute)
+            {
+                values.Add(node.Id, values[node.Inputs[0]]);
+                if (node.Owner is { } passes) passes.Lowered ??= IrNodeState.Place;
+                continue;
+            }
+            var (opcode, type) = GpuNodePacks.Table.Instruction(node.Op)?.Instruction ?? ((GpuInstructionOpcode)(uint)node.Op, node.Type);
+            var item = program.Add(Operation(opcode), (int)type, node.Inputs.Select(input => new IrOperand(values[input])),
+                node.Owner ?? new(node.Id, kernel.Id), node);
+            values.Add(node.Id, item);
+            foreach (var other in node.AlsoFor ?? []) program.AddTwin(item, other);
+        }
+        var types = filled.Nodes.ToDictionary(node => node.Id, node => node.Type, StringComparer.Ordinal);
+        foreach (var write in filled.Writes)
+            program.Add(Operation(GpuInstructionOpcode.WriteAttribute), (int)types[write.Value], [new(values[write.Value])], write.Owner ?? new(write.Id, kernel.Id), write);
+
+        var before = Watch is null ? null : program.Copy();
+        IrPasses.ShareTwins(program);
+        IrPasses.RemoveUnread(program);
+        var read = program.Instructions.Select(item => item.Source).OfType<GpuNode>().Select(node => node.Id).ToHashSet(StringComparer.Ordinal);
+        return new(kernel with { Nodes = kernel.Nodes.Where(node => read.Contains(node.Id)).ToList() }, program, before);
+    }
+
+    /// <summary>Fills the words of the instructions: aux, integer and the four floats of the immediate, all as bits.</summary>
+    public static void Bind(GpuIrKernel kernel, GpuEncoding encoding, NamedOffsets named)
+    {
+        var before = kernel.Before?.Instructions.ToDictionary(item => item.Id);
+        foreach (var item in kernel.Program.Instructions)
+        {
+            var words = item.Source switch
+            {
+                AttributeWrite write => new((uint)WriteSlot(write.Attribute, kernel.Graph.Stage, named)),
+                GpuNode node when GpuNodePacks.Table.Instruction(node.Op) is { } handler => handler.Encode(node, encoding),
+                GpuNode node => Words(node, kernel.Graph.Stage, named),
+                _ => throw new InvalidOperationException("An instruction without its node.")
+            };
+            uint[] bits = [words.Aux, words.Integer, .. new[] { words.Immediate.X, words.Immediate.Y, words.Immediate.Z, words.Immediate.W }.Select(BitConverter.SingleToUInt32Bits)];
+            item.Bind(bits);
+            before?[item.Id].Bind([.. bits]);
+        }
+    }
+
+    // Render kernels never write particles: "output:N" is the float offset in the per-particle render output row.
+    private static uint WriteSlot(string name, KernelStage stage, NamedOffsets named) =>
+        stage == KernelStage.Render ? GpuRenderKernel.OutputOffset(name) : AttributeSlot(name, named);
+
+    private static uint AttributeSlot(string name, NamedOffsets named) => Enum.TryParse<GpuAttributeSlot>(name, out var slot) ? (uint)slot
+        : GpuParticleLayout.NamedSlot + (uint)named[name].FloatOffset;
+
+    private static GpuInstructionWords Words(GpuNode node, KernelStage stage, NamedOffsets named) => node.Op switch
+    {
+        GpuOp.ReadAttribute => new(AttributeSlot(node.Attribute!, named)),
+        GpuOp.ReadUniform => new(UniformSlot(node.Uniform, stage),
+            node.Uniform == GpuBirthNumber.Uniform && stage == KernelStage.Update ? AttributeSlot(GpuBirthNumber.Attribute, named) : 0),
+        GpuOp.Component => new((uint)node.ComponentIndex!.Value),
+        GpuOp.Constant when GpuOperationRegistry.Float(node.Type) => new(Immediate: new(Number(node, 0), Number(node, 1), Number(node, 2), Number(node, 3))),
+        GpuOp.Constant => new(Integer: node.Type == GpuType.Int ? unchecked((uint)(int)node.Value[0]) : (uint)node.Value[0]),
+        _ => default
+    };
+
+    private static float Number(GpuNode node, int lane) => lane < node.Value.Count ? (float)node.Value[lane] : 0;
+
+    private static uint UniformSlot(string? uniform, KernelStage stage) => uniform switch
+    {
+        "deltaTime" => (uint)GpuUniformSlot.DeltaTime, "time" => (uint)GpuUniformSlot.Time, "emitterPosition" => (uint)GpuUniformSlot.EmitterPosition,
+        "emitterRow0" => 3, "emitterRow1" => 4, "emitterRow2" => 5, "emitterRow3" => 6,
+        "emitterDeltaRow0" => 7, "emitterDeltaRow1" => 8, "emitterDeltaRow2" => 9, "emitterDeltaRow3" => 10,
+        "emitterDeltaPosition" => 11, "particleId" => 12,
+        // #212 Spawn Index (Spawn/Update; slot 13 is ViewRow0 only in render kernels).
+        "spawnIndex" when stage != KernelStage.Render => (uint)GpuUniformSlot.SpawnIndex,
+        GpuBirthNumber.Uniform when stage != KernelStage.Render => (uint)GpuUniformSlot.BirthNumber,
+        GpuBirthNumber.WholeUniform when stage == KernelStage.Spawn => (uint)GpuUniformSlot.WholeBirthNumber,
+        // #109: Spawn/Update read it from the gpu-particle constants, render kernels from the render-graph constants.
+        "qualityTier" => (uint)GpuUniformSlot.QualityTier,
+        GpuFinishUniforms.Finishing => (uint)GpuUniformSlot.IsFinishing,
+        GpuFinishUniforms.Time => (uint)GpuUniformSlot.TimeSinceFinish,
+        GpuFinishUniforms.Progress => (uint)GpuUniformSlot.FinishProgress,
+        "viewRow0" or "viewRow1" or "viewRow2" or "viewRow3" when stage == KernelStage.Render => 13u + (uint)(uniform[^1] - '0'),
+        "drawRow0" or "drawRow1" or "drawRow2" or "drawRow3" when stage == KernelStage.Render => 17u + (uint)(uniform[^1] - '0'),
+        "sizeScale" when stage == KernelStage.Render => 21u,
+        "viewProjection" when stage == KernelStage.Render => (uint)GpuUniformSlot.ViewProjection,
+        GpuRenderKernel.RibbonTangentUniform when stage == KernelStage.Render => (uint)GpuUniformSlot.RibbonTangent,
+        "discontinuity" when stage != KernelStage.Render => (uint)GpuUniformSlot.DiscontinuityHappened,
+        "discontinuityKind" when stage != KernelStage.Render => (uint)GpuUniformSlot.DiscontinuityKind,
+        "discontinuityDistance" when stage != KernelStage.Render => (uint)GpuUniformSlot.DiscontinuityDistance,
+        "discontinuityOffset" when stage != KernelStage.Render => (uint)GpuUniformSlot.DiscontinuityOffset,
+        "discontinuityDeltaRow0" or "discontinuityDeltaRow1" or "discontinuityDeltaRow2" or "discontinuityDeltaRow3"
+            when stage != KernelStage.Render => (uint)GpuUniformSlot.DiscontinuityDeltaRow0 + (uint)(uniform[^1] - '0'),
+        // Custom Topology inputs (index, count, nearest point, ...), computed per point by the topology kernel.
+        _ when stage == KernelStage.Render && GpuRenderKernel.TopologyInput(uniform) is { } topologyInput => (uint)GpuUniformSlot.TopologyInput0 + topologyInput,
+        _ => throw new InvalidOperationException($"No instruction reads the uniform '{uniform}' in this kernel.")
+    };
+
+    /// <summary>The words of a GPU instruction by name.</summary>
+    extension(IrInstruction item)
+    {
+        public GpuInstructionOpcode Opcode => (GpuInstructionOpcode)item.Operation.Number;
+        public GpuType ValueType => (GpuType)item.Type;
+        /// <summary>An attribute or uniform slot, a table's index, a lane.</summary>
+        public uint Aux => item.Words![0];
+        public uint Integer => item.Words![1];
+        /// <summary>The bits of the four floats.</summary>
+        public ReadOnlySpan<uint> ImmediateBits => item.Words.AsSpan(2, 4);
+        public Vector4 Immediate => new(BitConverter.UInt32BitsToSingle(item.Words![2]), BitConverter.UInt32BitsToSingle(item.Words[3]),
+            BitConverter.UInt32BitsToSingle(item.Words[4]), BitConverter.UInt32BitsToSingle(item.Words[5]));
+    }
+}

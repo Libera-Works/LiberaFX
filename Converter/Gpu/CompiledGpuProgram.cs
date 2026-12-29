@@ -71,8 +71,10 @@ public sealed class CompiledGpuProgram
     private readonly GpuProgram snapshot;
     /// <summary>#225: the named attributes nothing writes. They take no space and every reader gets 0.</summary>
     public IReadOnlyList<AttributeDeclaration> UnwrittenAttributes { get; }
-    internal CompiledGpuProgram(GpuProgram p, string json, IReadOnlyList<AttributeDeclaration> unwritten)
+    internal CompiledGpuProgram(GpuProgram lowered, IReadOnlyList<GpuIrKernel> kernels, string json, IReadOnlyList<AttributeDeclaration> unwritten)
     {
+        // The lists below name only what an instruction reads.
+        var p = lowered with { Kernels = kernels.Select(kernel => kernel.Graph).ToList() };
         UnwrittenAttributes = unwritten;
         snapshot = p; ProgramId = p.Id; Capacity = p.Capacity; CanonicalJson = json; ContentHash = GpuHash.Of(json);
         Kernels = Array.AsReadOnly(p.Kernels.Select((k, i) => new KernelMetadata(
@@ -86,7 +88,7 @@ public sealed class CompiledGpuProgram
         var pointSets = p.PointSets ?? GpuPointSets.Used(p);
         PointSets = Array.AsReadOnly(pointSets.ToArray());
         EventNames = GpuEventNames.Checked(GpuEventNames.Of(p), "this particle system");
-        RegisterKernels = Array.AsReadOnly(p.Kernels.Select(k => new CompiledRegisterKernel(k, slots, p.Attributes, worldFields, pointSets, p.Seed ?? 1, EventNames)).ToArray());
+        RegisterKernels = Array.AsReadOnly(kernels.Select(k => new CompiledRegisterKernel(k, slots, p.Attributes, worldFields, pointSets, p.Seed ?? 1, EventNames)).ToArray());
     }
     /// <summary>What every engine needs besides the register packets: capacity, flow, resources and
     /// emitter settings. The shaders are the shared interpreter (shader SDK module GpuParticle).</summary>

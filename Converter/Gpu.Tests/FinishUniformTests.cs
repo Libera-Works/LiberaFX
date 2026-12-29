@@ -7,7 +7,7 @@ internal static partial class Program
     {
         uint[] slots = [(uint)GpuUniformSlot.IsFinishing, (uint)GpuUniformSlot.TimeSinceFinish, (uint)GpuUniformSlot.FinishProgress];
         Check(slots is [64, 65, 66] && GpuFinishUniforms.Ports.All(item => ParticleAbi.Uniforms[item.Uniform] == GpuType.Float), "The slots and types are fixed.");
-        static IEnumerable<uint> Read(IEnumerable<GpuInstruction> code) =>
+        static IEnumerable<uint> Read(IEnumerable<LiberaFx.Converter.Ir.IrInstruction> code) =>
             code.Where(item => item.Opcode == GpuInstructionOpcode.ReadUniform).Select(item => item.Aux).Where(aux => aux >= 64).Order();
         var program = GpuSamples.CreateEmitter() with
         {

@@ -1,3 +1,5 @@
+using LiberaFx.Converter.Ir;
+
 namespace LiberaFx.Converter.Gpu;
 
 /// <summary>
@@ -86,7 +88,8 @@ public static class GpuVariables
                     "Spawn step.", program.Kernels.First(kernel => kernel.Nodes.Contains(starts[0].Variable)).Id, starts[0].Variable.Id)]);
             var builder = new GpuKernelBuilder(kernels[index], IdPrefix);
             var writes = starts.Select(start => new AttributeWrite($"{IdPrefix}start_{start.Attribute.Id}", start.Attribute.Id,
-                builder.Constant(start.Variable.Type, [.. start.Variable.Value]))).ToArray();
+                builder.Add(new GpuNode { Id = builder.Id(), Op = GpuOp.Constant, Type = start.Variable.Type, Value = [.. start.Variable.Value], Owner = start.Variable.Owner }))
+                { Owner = start.Variable.Owner }).ToArray();
             var built = builder.Build();
             kernels[index] = built with { Writes = [.. built.Writes, .. writes] };
         }
@@ -100,8 +103,12 @@ public static class GpuVariables
         foreach (var variable in kernel.Nodes.Where(node => node.Op == GpuOp.Variable).OrderBy(node => node.Attribute, StringComparer.Ordinal))
         {
             var reads = kernel.Nodes.Where(node => node.Op == GpuOp.ReadVariable && node.Attribute == variable.Attribute).ToArray();
+            // One that starts at 0 needs no instruction in Spawn; any other one gets its two there.
+            if (variable.Owner is { } card) card.Lowered = reads.Length > 0 ? IrNodeState.Constant : IrNodeState.Unread;
             if (!NeedsMemory(kernel, variable.Attribute))
             {
+                foreach (var unread in kernel.Nodes.Where(node => node.Op == GpuOp.SetVariable && node.Attribute == variable.Attribute))
+                    if (unread.Owner is { } nobody) nobody.Lowered = IrNodeState.Unread;
                 foreach (var read in reads)
                     builder.Add(new GpuNode { Id = read.Id, Op = GpuOp.Constant, Type = read.Type, Value = variable.Value, SourceSpan = read.SourceSpan });
                 continue;
@@ -116,7 +123,8 @@ public static class GpuVariables
             var set = kernel.Nodes.Single(node => node.Op == GpuOp.SetVariable && node.Attribute == variable.Attribute);
             var always = kernel.Nodes.FirstOrDefault(node => node.Id == set.Inputs[0]) is { Op: GpuOp.Constant, Value: [1] };
             writes.Add(new(set.Id, attribute.Id, always ? set.Inputs[1] :
-                builder.Add(GpuOp.Select, set.Type, [set.Inputs[0], set.Inputs[1], reads[0].Id]), set.SourceSpan));
+                builder.Add(new GpuNode { Id = builder.Id(), Op = GpuOp.Select, Type = set.Type, Inputs = [set.Inputs[0], set.Inputs[1], reads[0].Id], Owner = set.Owner }),
+                set.SourceSpan) { Owner = set.Owner });
         }
         return builder.Build() with { Writes = writes };
     }

@@ -279,9 +279,6 @@ internal static partial class Program
                 p = p with { Kernels = [p.Kernels[0] with { Id = guid }], Flow = [new() { Id = "f", Kind = FlowKind.Update, Kernel = guid }] };
                 var c = GpuCompiler.Compile(p).RegisterKernels[0];
                 var bytes = c.SerializeLittleEndian();
-                Check(Marshal.SizeOf<GpuInstruction>() == 64, "Instruction stride");
-                Check(Marshal.OffsetOf<GpuInstruction>(nameof(GpuInstruction.FloatImmediate)).ToInt32() == 32, "Float offset");
-                Check(Marshal.OffsetOf<GpuInstruction>(nameof(GpuInstruction.Integer0)).ToInt32() == 48, "Integer offset");
                 Check(Convert.ToHexString(bytes.AsSpan(32, 16)) == "00112233445566778899AABBCCDDEEFF", "Canonical big endian GUID");
                 // #225: 32-byte instructions, then the constant pool; constants are pool operands, never instructions.
                 var encoded = c.Encoded;
@@ -301,7 +298,7 @@ internal static partial class Program
                 for (int i = 0; i < encoded.Instructions.Count; i++)
                     for (int k = 0; k < 8; k++)
                         Check(BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(64 + i * 32 + 4 * k, 4)) == encoded.Instructions[i][k], "Instruction LE");
-                Check(c.Instructions[^1].Opcode == GpuInstructionOpcode.WriteAttribute, "SSA stores last");
+                Check(c.Instructions[^1].Opcode == GpuInstructionOpcode.WriteAttribute, "Stores last");
                 bytes[0] = 0;
                 Check(c.SerializeLittleEndian()[0] == 'L', "Packet arrays are independent");
             });
@@ -321,7 +318,7 @@ internal static partial class Program
                 // #270: one CurveLut instruction; its table words sit in the constant pool at Aux.
                 var lut = rk.Instructions.Single(i => i.Opcode == GpuInstructionOpcode.CurveLut);
                 var table = curve.Table();
-                Check(lut.Integer0 == (512u | 16u << 16) && lut.Aux == 0 && rk.CurveTables.Count == 1 && rk.CurveTables[0].SameAs(table),
+                Check(lut.Integer == (512u | 16u << 16) && lut.Aux == 0 && rk.CurveTables.Count == 1 && rk.CurveTables[0].SameAs(table),
                     "FCurve lowers to one CurveLut instruction with the default table");
                 var encodedLut = rk.Encoded.Instructions.Single(i => (i[0] & 0xffff) == (uint)GpuInstructionOpcode.CurveLut);
                 Check(rk.Encoded.Constants.Skip((int)encodedLut[6]).Take(table.Words.Length).SequenceEqual(table.Words),
@@ -330,13 +327,14 @@ internal static partial class Program
                 using (GpuCurveTable.UseResolution(64, 8))
                 {
                     var small = GpuCompiler.Compile(p).RegisterKernels[0].Instructions.Single(i => i.Opcode == GpuInstructionOpcode.CurveLut);
-                    Check(small.Integer0 == (64u | 8u << 16), "The effect's table resolution and precision reach GPU particles");
+                    Check(small.Integer == (64u | 8u << 16), "The effect's table resolution and precision reach GPU particles");
                 }
                 Check(rk.SerializeLittleEndian().Length == 64 + rk.Encoded.Instructions.Count * 32 + (rk.Encoded.Constants.Count + 3) / 4 * 16, "Serialized packet length matches");
             });
             RunExtensionTests();
             RunFluid2DTests();
             RunResourcePlanTests();
+            Run("the passes and the account of the instruction IR (#395)", IrTests.Run);
             PacketPassTests.Run();
             if (args.Length == 2 && args[0] == "--export-fluid")
             {

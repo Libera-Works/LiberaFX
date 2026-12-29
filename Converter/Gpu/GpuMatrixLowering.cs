@@ -1,3 +1,5 @@
+using LiberaFx.Converter.Ir;
+
 namespace LiberaFx.Converter.Gpu;
 
 /// <summary>
@@ -32,6 +34,9 @@ public static class GpuMatrixLowering
         var nodes = kernel.Nodes.Where(node => node.Type != GpuType.Matrix).ToList();
         if (nodes.Any(node => node.Inputs.Any(matrices.Contains)))
             throw new GpuValidationException([new("MatrixInput", "A Matrix value is read by an operation that does not take one.", kernel.Id)]);
+        // One whose rows are read has their instructions; any other one nobody reads. A reroute passed its source's rows on.
+        foreach (var matrix in kernel.Nodes.Where(node => node.Type == GpuType.Matrix))
+            if (matrix.Owner is { } owner) owner.Lowered ??= matrix.Op == GpuOp.Reroute ? IrNodeState.Place : IrNodeState.Unread;
         return kernel with { Nodes = nodes };
     }
 

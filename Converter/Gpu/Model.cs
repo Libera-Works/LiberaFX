@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Runtime.InteropServices;
 using System.Text.Json.Serialization;
+using LiberaFx.Converter.Ir;
 
 namespace LiberaFx.Converter.Gpu;
 
@@ -76,6 +77,9 @@ public sealed record KernelGraph
     /// <summary>#465: this Update stops the Age of particles that stay (GpuStayLowering), so only an Age at the whole Lifetime ends one.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool HoldsAge { get; init; }
+    /// <summary>#395: every node and write as <see cref="GpuOwners.Declare(KernelGraph)"/> found them. Each must be accounted for. Not saved.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<IrNode>? Declared { get; init; }
 }
 public sealed record GpuCurveKey(double Time, double Value, double InTangent = 0, double OutTangent = 0, int Interpolation = 0);
 
@@ -158,8 +162,19 @@ public sealed record GpuNode
     /// <summary>#360, Graph Group: the pin of the group that each input is, as the editor names it (GroupBoundarySchema).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<string>? GroupPins { get; init; }
+    /// <summary>#395: the node that this one was made from; an author's node is its own. Not saved (<see cref="GpuOwners"/>).</summary>
+    [JsonIgnore]
+    public IrNode? Owner { get; init; }
+    /// <summary>Further nodes that asked for the same value and got this one.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<IrNode>? AlsoFor { get; init; }
 }
-public sealed record AttributeWrite(string Id, string Attribute, string Value, TextSpan? SourceSpan = null);
+public sealed record AttributeWrite(string Id, string Attribute, string Value, TextSpan? SourceSpan = null)
+{
+    /// <summary>#395: as <see cref="GpuNode.Owner"/>.</summary>
+    [JsonIgnore]
+    public IrNode? Owner { get; init; }
+}
 public sealed record FlowStep
 {
     public string Id { get; init; } = "";

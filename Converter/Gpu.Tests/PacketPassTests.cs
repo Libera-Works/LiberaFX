@@ -1,4 +1,5 @@
 using LiberaFx.Converter.Gpu;
+using LiberaFx.Converter.Ir;
 
 /// <summary>
 /// #395: a packet holds no value that nobody reads and no copy of a vector's lane, and it still stores the same bits as the
@@ -57,7 +58,7 @@ internal static class PacketPassTests
         var named = Kernel(Update([Attribute("age", "Age", GpuType.Float), Node("none", GpuOp.EmitEvent, GpuType.Float, "age"),
             Node("tail", GpuOp.EmitEvent, GpuType.Float, "age") with { Resource = "Tail" }, Node("glitter", GpuOp.EmitEvent, GpuType.Float, "age") with { Resource = "Glitter" },
             Attribute("velocity", "Velocity", GpuType.Float3)], new AttributeWrite("write", "Velocity", "velocity")));
-        Check(named.Instructions.Where(instruction => instruction.Opcode == GpuInstructionOpcode.EmitEvent).Select(instruction => instruction.Integer0).Order().SequenceEqual([0u, 1u, 2u]),
+        Check(named.Instructions.Where(instruction => instruction.Opcode == GpuInstructionOpcode.EmitEvent).Select(instruction => instruction.Integer).Order().SequenceEqual([0u, 1u, 2u]),
             "No name, Glitter and Tail are events 0, 1 and 2");
         var text = GpuDsl.Emit(GpuDsl.Compile("let fired = emitEvent(\"Glitter\", 1.0);", "update", KernelStage.Update)).Text;
         Check(text.Contains("emitEvent(\"Glitter\", ", StringComparison.Ordinal) && GpuDsl.Compile(text, "update", KernelStage.Update).Nodes.Single(node => node.Op == GpuOp.EmitEvent).Resource == "Glitter",
@@ -67,20 +68,16 @@ internal static class PacketPassTests
     // Many vectors of which one lane is read at the end: whole vectors do not fit, copied lanes do.
     private static void CopiesWhatDoesNotFit()
     {
-        var instructions = new List<GpuInstruction>();
-        uint Add(GpuInstructionOpcode op, GpuType type, uint a = None, uint b = None, uint aux = 0)
+        static IrProgram Many(int count)
         {
-            instructions.Add(new(op, (uint)instructions.Count, a, b, None, None, type, aux, default));
-            return (uint)instructions.Count - 1;
-        }
-        List<GpuInstruction> Many(int count)
-        {
-            instructions.Clear();
-            var lanes = new List<uint>();
-            for (var index = 0; index < count; index++) lanes.Add(Add(GpuInstructionOpcode.Component, GpuType.Float, Add(GpuInstructionOpcode.ReadUniform, GpuType.Float4, aux: (uint)index), aux: 1));
-            var sum = lanes.Aggregate((left, right) => Add(GpuInstructionOpcode.Add, GpuType.Float, left, right));
-            instructions.Add(new(GpuInstructionOpcode.WriteAttribute, None, sum, None, None, None, GpuType.Float, 0, default));
-            return [.. instructions];
+            var program = new IrProgram();
+            IrInstruction Add(GpuInstructionOpcode op, GpuType type, uint aux, params IrInstruction[] inputs) =>
+                program.Add(GpuIr.Operation(op), (int)type, inputs.Select(input => new IrOperand(input)), new("node"), words: [aux, 0, 0, 0, 0, 0]);
+            var lanes = new List<IrInstruction>();
+            for (var index = 0; index < count; index++) lanes.Add(Add(GpuInstructionOpcode.Component, GpuType.Float, 1, Add(GpuInstructionOpcode.ReadUniform, GpuType.Float4, (uint)index)));
+            var sum = lanes.Aggregate((left, right) => Add(GpuInstructionOpcode.Add, GpuType.Float, 0, left, right));
+            Add(GpuInstructionOpcode.WriteAttribute, GpuType.Float, 0, sum);
+            return program;
         }
         var fits = GpuEncodedKernel.Create(Many(120));
         Check(fits.RegisterWords <= GpuEncodedKernel.MaxRegisterWords && fits.Instructions.All(words => (words[0] & 0xffff) != (uint)GpuInstructionOpcode.Component), "120 vectors fit");
@@ -94,14 +91,13 @@ internal static class PacketPassTests
     {
         for (var particle = 0u; particle < 8; particle++)
         {
-            var values = new Dictionary<uint, uint[]>();
+            var values = new Dictionary<int, uint[]>();
             var expected = new List<(uint, string)>();
             foreach (var item in kernel.Instructions)
             {
-                (uint, uint[]) Read(uint register) => ((uint)kernel.Instructions[(int)register].Type, values[register]);
-                var inputs = new[] { item.A, item.B, item.C, item.D }.TakeWhile(register => register != None).Select(Read).ToArray();
-                if (item.Opcode == GpuInstructionOpcode.WriteAttribute) expected.Add((item.Aux, Text(item.Type, inputs[0].Item2)));
-                else values[item.Destination] = item.Opcode == GpuInstructionOpcode.Constant ? Constant(item) : Value((uint)item.Opcode, (uint)item.Type, item.Aux, particle, inputs);
+                var inputs = item.Inputs.Select(input => ((uint)input.Value.Type, values[input.Value.Id])).ToArray();
+                if (item.Opcode == GpuInstructionOpcode.WriteAttribute) expected.Add((item.Aux, Text(item.ValueType, inputs[0].Item2)));
+                else values[item.Id] = item.Opcode == GpuInstructionOpcode.Constant ? Constant(item) : Value((uint)item.Opcode, (uint)item.Type, item.Aux, particle, inputs);
             }
             var registers = new uint[kernel.RegisterWords];
             var stored = new List<(uint, string)>();
@@ -123,8 +119,7 @@ internal static class PacketPassTests
         }
     }
 
-    private static uint[] Constant(GpuInstruction item) => GpuOperationRegistry.Float(item.Type)
-        ? [.. new[] { item.FloatImmediate.X, item.FloatImmediate.Y, item.FloatImmediate.Z, item.FloatImmediate.W }.Select(BitConverter.SingleToUInt32Bits)] : [item.Integer0, 0, 0, 0];
+    private static uint[] Constant(IrInstruction item) => GpuOperationRegistry.Float(item.ValueType) ? [.. item.ImmediateBits] : [item.Integer, 0, 0, 0];
 
     private static uint[] Value(uint op, uint type, uint aux, uint particle, (uint, uint[])[] inputs) => op is > 2 and not 18 ? CoreGpu.Pure(op, type, aux, inputs)
         : [.. Enumerable.Range(0, 4).Select(lane => type is >= 4 or 0 ? BitConverter.SingleToUInt32Bits(MathF.Sin(aux * 7 + lane * 3 + particle * 11 + op) * 3) : aux + particle)];

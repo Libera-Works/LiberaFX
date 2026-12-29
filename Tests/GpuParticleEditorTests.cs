@@ -487,7 +487,7 @@ internal static class GpuParticleEditorTests
             new() { Action = "connect", KernelId = kernel.Id, NodeId = math.Id, Input = 1, SourceId = value.Id },
             new() { Action = "move", KernelId = kernel.Id, NodeId = math.Id, Position = new(450, 330) },
             new() { Action = "write", KernelId = kernel.Id, Write = new("test_age", "Age", math.Id) });
-        Check(vm.TryCompile(out var compiled) && compiled!.RegisterKernels.SelectMany(k => k.Instructions).Any(i => i.Opcode == GpuInstructionOpcode.Constant && i.FloatImmediate.X == 17), "Graph edit reflected in packets");
+        Check(vm.TryCompile(out var compiled) && compiled!.RegisterKernels.SelectMany(k => k.Instructions).Any(i => i.Opcode == GpuInstructionOpcode.Constant && i.Immediate.X == 17), "Graph edit reflected in packets");
         Check(notified.SetEquals([container.Id]), "Program change events isolate containers");
         Check(!compiled!.RuntimeExecuted && compiled.Purpose == CompilationPurpose.SourceExport, "Offline source-only status");
         var delivery = GpuProgramDeliveryService.Create(new GraphSnapshot([graph.CreateSnapshot().Nodes.Single(n => n.Id == container.Id)], []), 77).Single();

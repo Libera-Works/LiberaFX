@@ -235,8 +235,7 @@ internal static partial class Program
     private static double[] EvaluateSpawnPosition(CompiledGpuProgram program, uint seed, double[] emitterPosition, double[][]? emitterRows = null)
     {
         var kernel = program.RegisterKernels.Single(candidate => candidate.Stage == KernelStage.Spawn);
-        var registers = new double[kernel.RegisterCount][];
-        double[] Read(uint index) => registers[index];
+        var values = new Dictionary<int, double[]>();
         uint Hash(uint value)
         {
             unchecked
@@ -250,35 +249,33 @@ internal static partial class Program
         }
         foreach (var instruction in kernel.Instructions)
         {
+            double[] Read(int index) => index < instruction.Inputs.Count ? values[instruction.Inputs[index].Value.Id] : [];
             if (instruction.Opcode == GpuInstructionOpcode.WriteAttribute)
             {
                 if (instruction.Aux == (uint)GpuAttributeSlot.Position)
-                    return Read(instruction.A).ToArray();
+                    return Read(0).ToArray();
                 continue;
             }
-            if (instruction.Destination == CompiledRegisterKernel.MissingRegister)
-                continue;
-            var components = Components(instruction.Type);
-            var a = instruction.A == CompiledRegisterKernel.MissingRegister ? [] : Read(instruction.A);
-            var b = instruction.B == CompiledRegisterKernel.MissingRegister ? [] : Read(instruction.B);
-            registers[instruction.Destination] = instruction.Opcode switch
+            var components = Components(instruction.ValueType);
+            var (a, b, c) = (Read(0), Read(1), Read(2));
+            values[instruction.Id] = instruction.Opcode switch
             {
-                GpuInstructionOpcode.Constant => IsFloatType(instruction.Type)
+                GpuInstructionOpcode.Constant => IsFloatType(instruction.ValueType)
                     ? new[]
                     {
-                        (double)instruction.FloatImmediate.X,
-                        instruction.FloatImmediate.Y,
-                        instruction.FloatImmediate.Z,
-                        instruction.FloatImmediate.W
+                        (double)instruction.Immediate.X,
+                        instruction.Immediate.Y,
+                        instruction.Immediate.Z,
+                        instruction.Immediate.W
                     }.Take(components).ToArray()
-                    : [instruction.Type == GpuType.UInt ? instruction.Integer0 : unchecked((uint)instruction.Integer0)],
+                    : [instruction.Integer],
                 GpuInstructionOpcode.ReadAttribute when instruction.Aux == (uint)GpuAttributeSlot.Seed => [seed],
                 GpuInstructionOpcode.ReadAttribute when instruction.Aux == (uint)GpuAttributeSlot.Position => emitterPosition,
                 GpuInstructionOpcode.ReadUniform when instruction.Aux == (uint)GpuUniformSlot.EmitterPosition => emitterPosition,
                 GpuInstructionOpcode.ReadUniform when instruction.Aux is >= 3 and <= 6 => emitterRows![instruction.Aux - 3],
                 GpuInstructionOpcode.Component => [a[instruction.Aux]],
                 GpuInstructionOpcode.Dot => [Enumerable.Range(0, a.Length).Sum(i => (double)((float)a[i] * (float)b[i]))],
-                GpuInstructionOpcode.Add when instruction.Type == GpuType.UInt =>
+                GpuInstructionOpcode.Add when instruction.ValueType == GpuType.UInt =>
                     [unchecked((uint)a[0] + (uint)b[0])],
                 GpuInstructionOpcode.Add => Binary(a, b, components, (left, right) => left + right),
                 GpuInstructionOpcode.Sub => Binary(a, b, components, (left, right) => left - right),
@@ -286,16 +283,14 @@ internal static partial class Program
                 GpuInstructionOpcode.Max => Binary(a, b, components, MathF.Max),
                 GpuInstructionOpcode.Pow => Binary(a, b, components, MathF.Pow),
                 GpuInstructionOpcode.Saturate => Unary(a, components, value => Math.Clamp(value, 0, 1)),
-                GpuInstructionOpcode.Lerp when Read(instruction.C) is var way => [a[0] + (b[0] - a[0]) * way[0]],
+                GpuInstructionOpcode.Lerp => [a[0] + (b[0] - a[0]) * c[0]],
                 GpuInstructionOpcode.Sqrt => Unary(a, components, MathF.Sqrt),
                 GpuInstructionOpcode.Sin => Unary(a, components, MathF.Sin),
                 GpuInstructionOpcode.Cos => Unary(a, components, MathF.Cos),
                 // #213: the shared rule, written out here so the test does not trust GpuRandom.
                 GpuInstructionOpcode.Random => [(double)(Hash((uint)a[0] ^ Hash((b.Length > 0 ? (uint)b[0] : 0u) + 0x9e3779b9u) ^
-                    Hash((instruction.C == CompiledRegisterKernel.MissingRegister ? 0u : (uint)Read(instruction.C)[0]) + 0x85ebca6bu)) >> 8) * (1f / 16777216f)],
-                GpuInstructionOpcode.Compose => new[] { a[0], b[0] }
-                    .Concat(instruction.C == CompiledRegisterKernel.MissingRegister ? System.Array.Empty<double>() : Read(instruction.C))
-                    .Concat(instruction.D == CompiledRegisterKernel.MissingRegister ? System.Array.Empty<double>() : Read(instruction.D)).ToArray(),
+                    Hash((c.Length > 0 ? (uint)c[0] : 0u) + 0x85ebca6bu)) >> 8) * (1f / 16777216f)],
+                GpuInstructionOpcode.Compose => [a[0], b[0], .. c, .. Read(3)],
                 _ => throw new InvalidOperationException($"Unexpected Spawn shape test opcode {instruction.Opcode}.")
             };
         }

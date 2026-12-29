@@ -3,15 +3,15 @@ using System.Numerics;
 namespace LiberaFx.Converter.Gpu;
 
 /// <summary>The words of one instruction that do not follow from its node's wires and type.</summary>
-/// <param name="Type">Another type than the node's.</param>
-/// <param name="Opcode">Another instruction than the operator's own number.</param>
-internal readonly record struct GpuInstructionWords(uint Aux = 0, uint Integer = 0, Vector4 Immediate = default,
-    GpuInstructionOpcode? Opcode = null, GpuType? Type = null);
+internal readonly record struct GpuInstructionWords(uint Aux = 0, uint Integer = 0, Vector4 Immediate = default);
 
 /// <summary>#321, #322: fills the extra words of an operator's instruction. A handler keeps nothing between calls.</summary>
 internal interface IGpuInstructionHandler
 {
     GpuInstructionWords Encode(GpuNode node, GpuEncoding encoding);
+
+    /// <summary>Another instruction than the operator's own number, and the type of its result.</summary>
+    (GpuInstructionOpcode Opcode, GpuType Type)? Instruction => null;
 }
 
 /// <summary>The tables of the kernel that is being encoded, by name.</summary>
@@ -62,8 +62,10 @@ internal static class GpuInstructionHandlers
             var (samples, bits) = GpuCurveTable.Resolution;
             var table = node.CurveTable ?? (node.Curve ?? GpuCurveData.DefaultLinear()).Table(samples, bits);
             return new(encoding.CurveTable(table), (uint)table.Samples | (uint)table.Bits << 16 | (table.Steps ? 1u << 24 : 0u),
-                new(table.TimeMin, table.StepsPerSecond, table.Unit, table.Bias), Opcode: GpuInstructionOpcode.CurveLut, Type: GpuType.Float);
+                new(table.TimeMin, table.StepsPerSecond, table.Unit, table.Bias));
         }
+
+        public (GpuInstructionOpcode Opcode, GpuType Type)? Instruction => (GpuInstructionOpcode.CurveLut, GpuType.Float);
 
         public GpuNodePayload Payload(GpuOp op) => new(Curve: true);
 

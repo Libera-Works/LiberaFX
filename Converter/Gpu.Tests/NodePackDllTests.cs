@@ -86,7 +86,7 @@ internal static partial class Program
                 C("c1", GpuType.Float, 2), N("m1", GpuOp.Mul, "x", "c1"), N("s1", GpuOp.Sin, "m1"), N("a1", GpuOp.Add, "a0", "s1"),
                 C("c2", GpuType.Float, 4), N("m2", GpuOp.Mul, "x", "c2"), N("s2", GpuOp.Sin, "m2"), N("a2", GpuOp.Add, "a1", "s2")), "Rotation", "a2");
             Check(Operators(effect) == Operators(hand), $"The same nodes as by hand: {Operators(effect)} / {Operators(hand)}");
-            Check(GpuCompiler.Compile(effect).RegisterKernels.Single().Instructions.SequenceEqual(GpuCompiler.Compile(effect).RegisterKernels.Single().Instructions), "The same instructions each time");
+            Check(GpuCompiler.Compile(effect).RegisterKernels.Single().SerializeLittleEndian().SequenceEqual(GpuCompiler.Compile(effect).RegisterKernels.Single().SerializeLittleEndian()), "The same instructions each time");
             // The editor also lowers a program that is not checked yet: a fault in it is the validator's to name.
             var twice = effect with { Kernels = [.. effect.Kernels, effect.Kernels[0]] };
             Check(GpuCompiler.Lower(twice).Kernels.Count == effect.Kernels.Count + 1 && Problem(twice).StartsWith("DuplicateId"), "Two kernels with one id: " + Problem(twice));
