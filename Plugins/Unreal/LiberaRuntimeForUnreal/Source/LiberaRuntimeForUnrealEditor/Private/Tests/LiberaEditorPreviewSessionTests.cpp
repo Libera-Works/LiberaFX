@@ -163,6 +163,51 @@ bool FLiberaPreviewEmptySceneTest::RunTest(const FString&)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaPreviewBackgroundTest, "Libera.Editor.Preview.MovesInBackground",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+// With the LIBERA FX editor in front Unreal has no focus: it slows down and turns real time off in every viewport.
+bool FLiberaPreviewBackgroundTest::RunTest(const FString&)
+{
+    auto& throttling = GEditor->ShouldDisableCPUThrottlingDelegates;
+    const auto before = throttling.Num();
+    auto session = FLiberaEditorPreviewSession{};
+    session.tabId = TEXT("LiberaFxPreviewBackgroundTest");
+    session.bEngineReady = true;
+    session.bPreviewRequested = true;
+    if (!TestTrue(TEXT("The preview scene is there"), session.Tick(0) && session.viewportClient.IsValid()) ||
+        !TestEqual(TEXT("One answer about the engine's speed is registered"), throttling.Num(), before + 1))
+    {
+        session.Stop();
+        return false;
+    }
+    const auto override = FText::FromString(TEXT("Background Process"));
+    session.viewportClient->AddRealtimeOverride(false, override);
+    const auto expect = [&](const TCHAR* state, bool moves)
+    {
+        TestEqual(FString::Printf(TEXT("%s: the engine keeps its speed"), state), throttling.Last().Execute(), moves);
+        session.viewportClient->bNeedsRedraw = false;
+        session.DrawInBackground();
+        TestEqual(FString::Printf(TEXT("%s: the preview asks to be drawn"), state), session.viewportClient->bNeedsRedraw, moves);
+    };
+    auto tab = session.SpawnPreviewTab(FSpawnTabArgs(TSharedPtr<SWindow>{}, FTabId(session.tabId)));
+    expect(TEXT("Not connected"), false);
+    session.connection->bIsConnected = true;
+    expect(TEXT("Connected"), true);
+    session.viewportClient->SetRealtime(false);
+    session.viewportClient->bNeedsRedraw = false;
+    session.DrawInBackground();
+    TestFalse(TEXT("Realtime turned off by the user stays off"), session.viewportClient->bNeedsRedraw);
+    session.viewportClient->SetRealtime(true);
+    tab->RequestCloseTab();
+    expect(TEXT("Tab closed"), false);
+    session.viewportClient->RemoveRealtimeOverride(override);
+    session.connection->bIsConnected = false;
+    session.Stop();
+    TestEqual(TEXT("Nothing of the preview stays registered"), throttling.Num(), before);
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaPreviewProfileRestartTest, "Libera.Editor.Preview.ProfileRestart",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

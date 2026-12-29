@@ -31,6 +31,7 @@ private:
     friend class FLiberaPreviewMenuTest;
     friend class FLiberaPreviewEmptySceneTest;
     friend class FLiberaPreviewProfileRestartTest;
+    friend class FLiberaPreviewBackgroundTest;
     bool Tick(float deltaTime);
     void HandlePostEngineInit();
     TSharedRef<SWidget> BuildPreviewContent();
@@ -45,11 +46,14 @@ private:
     void ApplyPendingConnection();
     void DisconnectPreview();
     void SavePreviewProfile();
+    bool ShowsLiveEffect() const;
+    void DrawInBackground();
 
     FTSTicker::FDelegateHandle ticker;
     FDelegateHandle preExit;
     FDelegateHandle postEngineInit;
     FDelegateHandle menuStartup;
+    FDelegateHandle fullSpeed;    // in GEditor->ShouldDisableCPUThrottlingDelegates
     FName tabId = TEXT("LiberaFxPreview");
     FName menuEntryId = TEXT("LiberaFxShowPreview");
     FName menuName = TEXT("LevelEditor.MainMenu.Window");

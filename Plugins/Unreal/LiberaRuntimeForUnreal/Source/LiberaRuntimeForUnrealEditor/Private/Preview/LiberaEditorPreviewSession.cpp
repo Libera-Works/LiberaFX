@@ -391,6 +391,22 @@ void FLiberaEditorPreviewSession::SavePreviewProfile()
     }
 }
 
+/// The LIBERA FX editor is in front while someone works on an effect. "Use Less CPU when in Background", on by default, would then
+/// stop the picture; without a connection or a preview tab Unreal rests as ever.
+bool FLiberaEditorPreviewSession::ShowsLiveEffect() const
+{
+    return connection.IsValid() && connection->bIsConnected && previewTab.IsValid();
+}
+
+/// The engine turns real time off in every viewport while it has no focus, again in each frame. A viewport that asks is drawn nevertheless.
+void FLiberaEditorPreviewSession::DrawInBackground()
+{
+    if (!viewportClient.IsValid() || viewportClient->IsRealtime() || !ShowsLiveEffect()) return;
+    auto wanted = false; // false: the user turned Realtime off for this viewport
+    viewportClient->SaveRealtimeStateToConfig(wanted);
+    if (wanted) viewportClient->Invalidate(false, false);
+}
+
 bool FLiberaEditorPreviewSession::Tick(float deltaTime)
 {
     viewerEndpoint.SetConnected(connection.IsValid() && connection->bIsConnected);
@@ -512,6 +528,9 @@ bool FLiberaEditorPreviewSession::Tick(float deltaTime)
 #endif
         auto& previewModule = FModuleManager::LoadModuleChecked<FAdvancedPreviewSceneModule>(TEXT("AdvancedPreviewScene"));
         previewSettings = previewModule.CreateAdvancedPreviewSceneSettingsWidget(previewScene.ToSharedRef());
+        if (GEditor)
+            fullSpeed = GEditor->ShouldDisableCPUThrottlingDelegates.Add_GetRef(UEditorEngine::FShouldDisableCPUThrottling::CreateRaw(
+                this, &FLiberaEditorPreviewSession::ShowsLiveEffect)).GetHandle();
         if (auto tab = previewTab.Pin())
             tab->SetContent(BuildPreviewContent());
         else if (bOpenRequested)
@@ -525,6 +544,7 @@ bool FLiberaEditorPreviewSession::Tick(float deltaTime)
     if (effect->IsComponentTickEnabled())
         effect->TickComponent(deltaTime, LEVELTICK_All, &effect->PrimaryComponentTick);
     connection->TickComponent(deltaTime, LEVELTICK_All, &connection->PrimaryComponentTick);
+    DrawInBackground();
     return true;
 }
 
@@ -532,6 +552,9 @@ void FLiberaEditorPreviewSession::Stop()
 {
     viewerEndpoint.Stop();
     bStarted = false;
+    if (GEditor && fullSpeed.IsValid())
+        GEditor->ShouldDisableCPUThrottlingDelegates.RemoveAll([this](const auto& item) { return item.GetHandle() == fullSpeed; });
+    fullSpeed.Reset();
     if (menuStartup.IsValid()) UToolMenus::UnRegisterStartupCallback(menuStartup);
     menuStartup.Reset();
     UToolMenus::UnregisterOwner(this);
