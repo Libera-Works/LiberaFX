@@ -114,6 +114,19 @@ internal static class SaveBesideWindowTests
         document.Workspace.RenameNode(document.Workspace.GetNode(node.Id), "fourth");
         Require(Wait(main.SaveActiveProjectAsync(false)) && Read(path).Nodes.Single(item => item.Id == node.Id).Name == "fourth", "a later save does nothing.");
 
+        // An effect that came into the folder is in the node list after a save, which looks for it beside the window.
+        var beside = Path.Combine(directory, "Beside" + picked + ".lfxproj");
+        var list = new NodeCatalogViewModel(new ActiveGraphProvider(document.Workspace));
+        bool Listed() => list.Groups.SelectMany(group => group.Nodes).Any(entry => entry.EffectPath == beside);
+        File.Copy(Sample("HitFlash"), beside);
+        var built = 0;
+        list.PropertyChanged += (_, change) => { if (change.PropertyName == nameof(list.ProjectName)) built++; };
+        document.Workspace.RenameNode(document.Workspace.GetNode(node.Id), "listed");
+        Require(built == 0, "an edit builds the node list again.");
+        Require(Wait(main.SaveActiveProjectAsync(false)), "a save with a new file beside it fails.");
+        for (var clock = Stopwatch.StartNew(); !Listed() && clock.Elapsed < TimeSpan.FromMinutes(1);) Wait(Task.Delay(5));
+        Require(Listed() && built == 1, "an effect that came into the folder is not in the node list after a save, or the list is built more than once.");
+
         // The program closes: it waits for what runs, and nothing is unsaved then.
         document.Workspace.RenameNode(document.Workspace.GetNode(node.Id), "last");
         var last = main.SaveActiveProjectAsync(false);

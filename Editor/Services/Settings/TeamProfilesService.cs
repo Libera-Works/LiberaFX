@@ -279,7 +279,8 @@ public sealed class TeamProfilesService : ObservableObject
             SetStatus("Messages.LoadProjectSettingsFailed", ex.Message);
             return false;
         }
-        if (settings == Active.Settings) return true;
+        // By content, as a file that was read again has new lists: each save comes here, and a change loads all node definitions again.
+        if (System.Text.Json.JsonSerializer.Serialize(settings) == System.Text.Json.JsonSerializer.Serialize(Active.Settings)) return true;
         var profile = Active with { Settings = settings };
         _profiles = Profiles.Select(item => item.Id == profile.Id ? profile : item).ToArray();
         _active = profile;
