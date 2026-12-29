@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- #395: the library that turns a graph into a package: the models of a graph, their reading, the programs and their optimisation, and the writers.
+       The editor and the command-line converter both use it. It knows no user interface: Tools/Test-Solution.py checks what it refers to. -->
+  <PropertyGroup>
+    <!-- Local builds are development builds; CI stamps the release version with -p:InformationalVersion. -->
+    <InformationalVersion Condition="'$(InformationalVersion)' == ''">0.0.0-dev</InformationalVersion>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <Import Project="EditorFiles.props" />
+  <ItemGroup>
+    <InternalsVisibleTo Include="LiberaFx" />
+    <InternalsVisibleTo Include="LiberaFxConverter" />
+    <InternalsVisibleTo Include="CommentImageSmokeTests" />
+    <InternalsVisibleTo Include="LiveGameEditorChecks" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\Cpu\**\*.cs" Link="Cpu\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="@(LiberaFxCompilerFile)" Link="$([MSBuild]::MakeRelative('$(MSBuildThisFileDirectory)..\..\Editor\', '%(FullPath)'))" />
+    <EmbeddedResource Include="..\..\Editor\Assets\Nodes\*.json" LogicalName="LiberaFx.Assets.Nodes.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\Editor\Assets\Enums\*.json" LogicalName="LiberaFx.Assets.Enums.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\Editor\Assets\Textures\*.pgm" LogicalName="LiberaFx.Assets.Textures.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\Editor\Assets\Engines\*.json" LogicalName="LiberaFx.Assets.Engines.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\Editor\Assets\RenderTargets\*.json" LogicalName="LiberaFx.Assets.RenderTargets.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\Editor\Assets\Limits\*.json" LogicalName="LiberaFx.Assets.Limits.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\Core\Shared\MaterialParameters\*.json" LogicalName="LiberaFx.Assets.MaterialParameters.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\Core\Shared\PostProcess\*.json" LogicalName="LiberaFx.Assets.PostProcess.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\Editor\Assets\Polymorphism\*.json" LogicalName="LiberaFx.Assets.Polymorphism.%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Gpu\LiberaFx.Converter.Gpu.csproj" />
+    <ProjectReference Include="..\..\Conversion\LiberaFx.Conversion\LiberaFx.Conversion.csproj" />
+  </ItemGroup>
+</Project>

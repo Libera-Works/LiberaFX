@@ -4,6 +4,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
+using LiberaFx.Services.Assets;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Panels;
@@ -31,7 +32,7 @@ internal static partial class PointFileTests
                 {
                     var (graph, card, _) = Open(folder);
                     var path = Path.Combine(folder, "shell.ply");
-                    using (var asset = BuiltInAssets.Open("Samples", "Shell", ".ply"))
+                    using (var asset = EditorAssets.Open("Samples", "Shell", ".ply"))
                     using (var file = File.Create(path)) asset.CopyTo(file);
                     if (full) Wait(graph.ReadPointFileAsync(card, new(path)));
                     var name = full ? "" : "-empty";

@@ -25,6 +25,7 @@
   <!-- #291: liberafx_native, built and copied beside the editor (shared with the command-line converter). -->
   <Import Project="..\Tools\Packaging\Native\LiberaFxNative.targets" />
   <Import Project="..\Tools\Packaging\PublishedFiles.targets" />
+  <Import Project="..\Converter\Compiler\EditorFiles.props" />
 
   <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
     <Optimize>false</Optimize>
@@ -39,11 +40,11 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="..\Converter\Cpu\**\*.cs" Link="Converter\Cpu\%(RecursiveDir)%(Filename)%(Extension)" />
+    <!-- #395: these files belong to the library. -->
+    <Compile Remove="@(LiberaFxCompilerFile)" />
     <Folder Include="Models\" />
-    <AvaloniaResource Include="Assets\**" Exclude="Assets\Inspectors\**" />
-    <AvaloniaResource Include="..\Core\Shared\MaterialParameters\*.json" Link="Assets\MaterialParameters\%(Filename)%(Extension)" />
-    <AvaloniaResource Include="..\Core\Shared\PostProcess\*.json" Link="Assets\PostProcess\%(Filename)%(Extension)" />
+    <!-- The embedded copies of the node definitions and the other tables are in the library (BuiltInAssets.cs). -->
+    <AvaloniaResource Include="Assets\**" Exclude="Assets\Inspectors\**;Assets\Nodes\**;Assets\Enums\**;Assets\Textures\**;Assets\Engines\**;Assets\RenderTargets\**;Assets\Limits\**;Assets\Polymorphism\**" />
     <None Update="Assets\Nodes\*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Assets\Polymorphism\*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Assets\Enums\*.json" CopyToOutputDirectory="PreserveNewest" />
@@ -79,6 +80,7 @@
                       ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\SDK\LiberaFx.Inspector.Abstractions\LiberaFx.Inspector.Abstractions.csproj" />
     <ProjectReference Include="..\SDK\LiberaFx.Extensions.Abstractions\LiberaFx.Extensions.Abstractions.csproj" />
+    <ProjectReference Include="..\Converter\Compiler\LiberaFx.Compiler.csproj" />
     <ProjectReference Include="..\Converter\Gpu\LiberaFx.Converter.Gpu.csproj" />
     <ProjectReference Include="..\Conversion\LiberaFx.Conversion\LiberaFx.Conversion.csproj" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />

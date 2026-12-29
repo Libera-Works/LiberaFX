@@ -327,7 +327,7 @@ Sizes are guessed: S is about one work session of an agent, M two or three, L mo
 | P1 | JSON guard with today's exceptions | S | – | the guard fails for a new reader |
 | P2 | `recipe` and `canonicalJson` out of the package | S | – | same pictures; packages about 21 % smaller (calculated) |
 | P3 | Ribbons read names; Custom0..2 leave the list (layout 3b, 3c) | M | – | ribbon samples in three engines |
-| 1 | Library without UI: reader, IR, passes, writers. Two of the converter's listed files name Avalonia today, and 236 of 333 entries come from `Editor/` (counted) | L | – | a test of its references; same packages, byte for byte |
+| 1 | Library without UI: reader, IR, passes, writers. **Built 2026-12-30** (`Converter/Compiler`, one-vm-source.md section 3.0) | L | – | a test of its references; same packages, byte for byte |
 | 2 | Graph ⇄ language | L | 1 | all samples there and back: equal graph, equal package bytes |
 | 3-GPU | GPU onto the IR, with the owner test; then the new record (layout 4, 5) | L | 1, P3 | first equal packets, then equal values and pictures in three engines, then timing |
 | 3-CPU | CPU particles onto the IR; lifetime colour goes | M | 1 | equal bits; time of the samples |

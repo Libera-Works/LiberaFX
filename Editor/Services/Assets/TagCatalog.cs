@@ -44,7 +44,7 @@ public sealed class TagCatalog : IDisposable
             if (File.Exists(path)) return LiberaTagList.Parse(source, File.ReadAllBytes(path));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // unreadable installed copy: use the embedded tags below
-        using var stream = BuiltInAssets.Open("Tags", "Core.tags");
+        using var stream = EditorAssets.Open("Tags", "Core.tags");
         using var memory = new MemoryStream();
         stream.CopyTo(memory);
         return LiberaTagList.Parse(source, memory.ToArray());

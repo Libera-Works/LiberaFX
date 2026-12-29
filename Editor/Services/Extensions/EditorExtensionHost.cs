@@ -456,7 +456,7 @@ public sealed class EditorExtensionHost : ObservableObject, IDisposable
         {
             if (name.Name == typeof(IEditorExtension).Assembly.GetName().Name)
                 return typeof(IEditorExtension).Assembly;
-            if (name.Name is "LiberaFx" or "LiberaFx.Inspector.Abstractions" ||
+            if (name.Name is "LiberaFx" or "LiberaFx.Compiler" or "LiberaFx.Inspector.Abstractions" ||
                 name.Name?.StartsWith("Avalonia", StringComparison.Ordinal) == true)
                 throw new InvalidDataException("Editor extensions must use the public extension SDK.");
             var path = _resolver.ResolveAssemblyToPath(name);

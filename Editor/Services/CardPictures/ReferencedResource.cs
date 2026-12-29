@@ -41,10 +41,10 @@ public sealed record ReferencedResource(ReferencedKind Kind, string Name, GraphN
 }
 
 /// <summary>
-/// #363: what the cards of a graph refer to, by a wire or by the name of a Point Set. This file is also in the converter, for the layout;
-/// finding a Point Set in a document (ReferencedResources.PointSets.cs) is only in the editor.
+/// #363: what the cards of a graph refer to, by a wire or by the name of a Point Set. The layout of the converter needs it too;
+/// finding a Point Set in a document (ReferencedPointSets.cs) is only in the editor.
 /// </summary>
-public static partial class ReferencedResources
+public static class ReferencedResources
 {
     /// <summary>The cards of a graph with what each shows; <paramref name="pointSet"/> finds a Point Set by its name.</summary>
     internal static IReadOnlyDictionary<Guid, IReadOnlyList<ReferencedResource>> OfLevel(GraphSnapshot level, Func<string, ReferencedResource> pointSet)

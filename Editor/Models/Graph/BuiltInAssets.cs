@@ -1,7 +1,3 @@
-#if !LIBERAFX_CONVERTER
-using Avalonia.Platform;
-#endif
-
 using System.Diagnostics;
 using System.Text.Json;
 
@@ -11,8 +7,7 @@ internal static class BuiltInAssets
 {
     /// <summary>
     /// Reads an asset: the file beside the program first, the embedded copy when that one is missing or damaged. Everything that a node
-    /// definition needs while it loads must come through here: the converter and many tests run without the user interface, and the embedded
-    /// copy of the editor needs its asset loader.
+    /// definition needs while it loads must come through here: the converter and many tests run without the user interface.
     /// </summary>
     public static T Read<T>(string directory, string name, Func<Stream, T> read, string extension = ".json")
     {
@@ -33,14 +28,10 @@ internal static class BuiltInAssets
         return read(stream);
     }
 
-    /// <summary>The embedded copy.</summary>
+    /// <summary>The copy in this library (LiberaFx.Compiler.csproj). What only the editor has comes through EditorAssets.</summary>
     public static Stream Open(string directory, string name, string extension = ".json")
     {
-#if LIBERAFX_CONVERTER
         return typeof(BuiltInAssets).Assembly.GetManifestResourceStream($"LiberaFx.Assets.{directory}.{name}{extension}")
             ?? throw new InvalidDataException($"Missing embedded asset {directory}/{name}{extension}.");
-#else
-        return AssetLoader.Open(new Uri($"avares://LiberaFx/Assets/{directory}/{name}{extension}"));
-#endif
     }
 }

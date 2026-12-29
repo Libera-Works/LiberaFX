@@ -8,6 +8,7 @@
   </Folder>
   <Folder Name="/Converter/">
     <Project Path="Converter/Cli/LiberaFx.Converter.csproj" />
+    <Project Path="Converter/Compiler/LiberaFx.Compiler.csproj" />
     <Project Path="Converter/Gpu/LiberaFx.Converter.Gpu.csproj" />
     <Project Path="Converter/UnrealExport/LiberaGpu.UnrealExport.csproj" />
   </Folder>

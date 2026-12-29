@@ -248,7 +248,11 @@ For the constraints, in this order:
 ### 3.0 First step: a library of its own (decided 2026-12-27)
 
 The models of a graph, their reading, the IR, the optimiser and the writers become one library that knows no user interface. The editor and the command-line converter call it.
-Today both compile the same source files again. The library can be updated without a new version of the tool, so the design has to answer:
+**Built (2026-12-30):** `Converter/Compiler/LiberaFx.Compiler.csproj`. The files stay where they are: all of `Converter/Cpu`, and those of `Editor/` that
+`Converter/Compiler/EditorFiles.props` names. `Tools/Test-Solution.py` checks that the library uses .NET alone. The version of its own and the small interface
+of the table are not made yet: the editor and the converter still see the internals of the library, and all are released together.
+
+Before, both compiled the same source files again. The library is to be updated without a new version of the tool, so the design has to answer:
 
 | Promise | To be designed |
 | --- | --- |

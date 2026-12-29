@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Assets;
 using LiberaFx.Services.Bake;
 using LiberaFx.Services.Files;
 using LiberaFx.Services.Preview;
@@ -327,7 +328,7 @@ public static partial class ParticleSamples
     /// <summary>The bundled model with an animation, as its file.</summary>
     internal static byte[] ButterflyFile()
     {
-        using var stream = BuiltInAssets.Open("Samples", Path.GetFileNameWithoutExtension(ButterflyAsset), Path.GetExtension(ButterflyAsset));
+        using var stream = EditorAssets.Open("Samples", Path.GetFileNameWithoutExtension(ButterflyAsset), Path.GetExtension(ButterflyAsset));
         using var bytes = new MemoryStream();
         stream.CopyTo(bytes);
         return bytes.ToArray();

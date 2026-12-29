@@ -152,7 +152,7 @@ Engine tests go through the local CI; do not start engines or take engine locks 
 2. Hand in: python Tools/LocalCi.py submit --commit HEAD --batch batch/<N> --by wt<n> --note '<what>' --tests godot:<smoke>,unreal:<test path>,unity:<Class.Method>
    The tests your change selects run anyway; --tests adds to them. Your change repairs a test that is red in the run going on: add --repairs <test>,
    and the runner takes it into that run instead of searching for the cause. Exit 1 = nothing was queued (conflict, misspelt test): fix and repeat.
-   Before it, whichever applies: a new .cs file is listed in Converter/Cli/LiberaFx.Converter.csproj and the converter was built; suite:fixtures-regen after a converter or
+   Before it, whichever applies: a new .cs file under Editor/ that the converter needs is listed in Converter/Compiler/EditorFiles.props (Converter/Cpu needs no entry) and the converter was built; suite:fixtures-regen after a converter or
    sample change; suite:gpu-core after a fluid or shader change; suite:core-compile (GCC, Clang, Core as one file) after a C++ change; dotnet:--operator-skill when a page
    gets a picture; Godot's canonical GPU values after a formula change. A behaviour that changed on purpose: search the old expectation in ALL suites, each engine's too.
 3. Wait in the background: python Tools/LocalCi.py wait --id <id>
@@ -197,7 +197,7 @@ Worktree G:\libera_agent_test_work_space\b<N>\wt<n> (branch feat/<n>-<short>, fr
 Read .agents/skills <the matching skills> first.
 <design-first note when the issue is a new feature or a format/ABI change>
 Rules: format versions stay 1 (prerelease, no old-format readers); a new Core .cpp needs an Unreal wrapper;
-the Converter csproj lists files one by one; kLb prefix; no anonymous namespaces in Core; files < ~1000 lines;
+Converter/Compiler/EditorFiles.props names the files of Editor/ that belong to the library; kLb prefix; no anonymous namespaces in Core; files < ~1000 lines;
 docs EN+JA, node reference, MCP descriptions, operator skill, Tools/test-features.json.
 <the hand-in block of §1.6>
 Before a hand-in: build, the tests of what you changed, and python Tools/Select-Tests.py --check --base batch/<N>. The CI runs the rest.

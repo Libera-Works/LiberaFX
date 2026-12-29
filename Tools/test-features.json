@@ -301,6 +301,7 @@
       "summary": "Node definitions, value types, polymorphism, conversions, validation, tags and the graph snapshot every editor and compiler feature reads.",
       "paths": [
         "Editor/Models/Graph/BuiltInAssets.cs",
+        "Editor/Services/Assets/EditorAssets.cs",
         "Editor/Models/Graph/CommentImage.cs",
         "Editor/Models/Graph/CommentMarkup.cs",
         "Editor/Models/Graph/DynamicPinSchema.cs",
@@ -404,6 +405,7 @@
         "Converter/Cpu/TimeOutputLowering.cs",
         "Converter/Cli/Program.cs",
         "Converter/Cli/LiberaFx.Converter.csproj",
+        "Converter/Compiler/**",
         "Core/Source/Vm/LbVfxProgram.cpp",
         "Core/Source/Vm/LbVfxProgramAccess.h",
         "Core/Source/Vm/LbVfxProgramInputs.cpp",

@@ -2,26 +2,41 @@ using System.Text.Json;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.PointSets;
+using static LiberaFx.Services.CardPictures.ReferencedResources;
 
 namespace LiberaFx.Services.CardPictures;
 
-public static partial class ReferencedResources
+/// <summary>#363: finds the Point Sets of a document for the cards, which only the editor does. Callers write <c>ReferencedResources.Of(...)</c>, as for the rest of it.</summary>
+public static class ReferencedPointSets
 {
-    /// <summary>
-    /// The cards of <paramref name="level"/>, a graph of <paramref name="document"/>, with what each shows: a Procedural
-    /// Texture, Material or Model its own result; other cards the results wired to them and the Point Sets they name.
-    /// </summary>
-    public static IReadOnlyDictionary<Guid, IReadOnlyList<ReferencedResource>> Of(GraphSnapshot document, GraphSnapshot level) =>
-        OfLevel(level, new PointSets(document).Find).ToDictionary(card => card.Key, card => (IReadOnlyList<ReferencedResource>)[.. card.Value.Select(shown =>
-            shown.Kind == ReferencedKind.Procedural && new[] { shown.Source }.Concat(shown.Textures ?? []).OfType<GraphNodeSnapshot>().Any(PictureLineBinding.ReadsPointSets)
-                ? shown with { LinesOf = document } : shown)]);
-
-    /// <summary>#467: a picture with the lines that it takes from the Point Sets of a document. It throws, with a sentence, where the export does.</summary>
-    internal static Func<GraphNodeSnapshot, GraphNodeSnapshot> PictureLines(GraphSnapshot? document)
+    extension(ReferencedResources)
     {
-        if (document is null) return picture => picture;
-        var sets = new Lazy<PointSets>(() => new PointSets(document));
-        return picture => PictureLineBinding.Bind(picture, name => Curves(sets.Value.Find(name)));
+        /// <summary>
+        /// The cards of <paramref name="level"/>, a graph of <paramref name="document"/>, with what each shows: a Procedural
+        /// Texture, Material or Model its own result; other cards the results wired to them and the Point Sets they name.
+        /// </summary>
+        public static IReadOnlyDictionary<Guid, IReadOnlyList<ReferencedResource>> Of(GraphSnapshot document, GraphSnapshot level) =>
+            OfLevel(level, new PointSets(document).Find).ToDictionary(card => card.Key, card => (IReadOnlyList<ReferencedResource>)[.. card.Value.Select(shown =>
+                shown.Kind == ReferencedKind.Procedural && new[] { shown.Source }.Concat(shown.Textures ?? []).OfType<GraphNodeSnapshot>().Any(PictureLineBinding.ReadsPointSets)
+                    ? shown with { LinesOf = document } : shown)]);
+
+        /// <summary>#467: a picture with the lines that it takes from the Point Sets of a document. It throws, with a sentence, where the export does.</summary>
+        internal static Func<GraphNodeSnapshot, GraphNodeSnapshot> PictureLines(GraphSnapshot? document)
+        {
+            if (document is null) return picture => picture;
+            var sets = new Lazy<PointSets>(() => new PointSets(document));
+            return picture => PictureLineBinding.Bind(picture, name => Curves(sets.Value.Find(name)));
+        }
+
+        /// <summary>The Point Set <paramref name="name"/> of a document, for a card that keeps the name elsewhere than in its parameters.</summary>
+        public static ReferencedResource PointSet(GraphSnapshot document, string name) => new PointSets(document).Find(name);
+
+        /// <summary>The points that a Point Set Output of an Attribute Graph gives.</summary>
+        public static ReferencedResource Output(GraphSnapshot attributeGraph, GraphNodeSnapshot output)
+        {
+            var name = PointSetTable.OutputName(output);
+            return PointSets.In(ShapeCards.Expand(WithoutReroutes(attributeGraph)), name, name) ?? new(ReferencedKind.Unfinished, name);
+        }
     }
 
     private static (PictureLineBinding.Lines Found, ProceduralCurve? Curve) Curves(ReferencedResource set)
@@ -32,16 +47,6 @@ public static partial class ReferencedResources
         var curve = source.Kind.Value == PointSetTable.ProceduralSplineKind ? ProceduralSplineKnots.Read(source, set.Name)
             : BakedPointSources.Find(source.Kind.Value)?.Curve(source, set.Name);
         return (curve is null ? PictureLineBinding.Lines.Points : PictureLineBinding.Lines.Curves, curve);
-    }
-
-    /// <summary>The Point Set <paramref name="name"/> of a document, for a card that keeps the name elsewhere than in its parameters.</summary>
-    public static ReferencedResource PointSet(GraphSnapshot document, string name) => new PointSets(document).Find(name);
-
-    /// <summary>The points that a Point Set Output of an Attribute Graph gives.</summary>
-    public static ReferencedResource Output(GraphSnapshot attributeGraph, GraphNodeSnapshot output)
-    {
-        var name = PointSetTable.OutputName(output);
-        return PointSets.In(ShapeCards.Expand(WithoutReroutes(attributeGraph)), name, name) ?? new(ReferencedKind.Unfinished, name);
     }
 
     // The Attribute Graph is read once for all cards, and only when a card names a Point Set.

@@ -60,7 +60,7 @@ Not done / unsure: <...>
 - Files stay under about 1000 lines (split by responsibility; generated files exempt).
 - No empty or swallowing `catch`; catch only the expected exception types.
 - One user action = one undo step (use the history's compound edit when an action makes several edits).
-- `Converter/Cli/LiberaFx.Converter.csproj` links individual `Editor/Models/` and `Editor/Services/` files: a new type used by a linked file must be linked too, or the converter (and CI) stops compiling.
+- `Converter/Compiler/EditorFiles.props` names the `Editor/Models/` and `Editor/Services/` files that belong to the library `LiberaFx.Compiler` (#395): a new type used by one of them must be named too, or the library stops compiling. The parts of a `partial` type are all in the library or all in the editor; what only the editor does with a class of the library is a class of `extension` members (`GpuParticleEditing`). A new `internal` type of the library is seen by the editor, the converter and the tests.
 - Tests updated for moved/renamed controls; new behaviour has a test.
 - No company, product or project names from anyone's past employment in public text.
 - Commit messages describe what changed; agent commits end with the attribution line the session requires.

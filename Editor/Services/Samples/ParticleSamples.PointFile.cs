@@ -1,5 +1,6 @@
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Assets;
 using LiberaFx.Services.PointSets.Files;
 
 namespace LiberaFx.Services.Samples;
@@ -94,7 +95,7 @@ public static partial class ParticleSamples
 
     private static GraphNodeSnapshot ShellCard(GraphNodeSnapshot node)
     {
-        using var stream = BuiltInAssets.Open("Samples", Path.GetFileNameWithoutExtension(PointFileAsset), Path.GetExtension(PointFileAsset));
+        using var stream = EditorAssets.Open("Samples", Path.GetFileNameWithoutExtension(PointFileAsset), Path.GetExtension(PointFileAsset));
         using var bytes = new MemoryStream();
         stream.CopyTo(bytes);
         var settings = PointFileSettings.Usual(PointFileAsset);
