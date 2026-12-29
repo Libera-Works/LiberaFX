@@ -149,8 +149,10 @@ public static class BoundsTests
     private static void RequireBounds(JsonElement entry, string expected, string label)
     {
         Require(entry.TryGetProperty("target", out _), $"{label} still has its target.");
-        var bounds = entry.GetProperty("bounds").GetRawText();
-        Require(bounds == expected, $"{label}: bounds {bounds}, expected {expected}.");
+        // By value: the binary block of a GPU program gives the members back in its own order, and a padding of 0 not at all (#589).
+        var bounds = System.Text.Json.Nodes.JsonNode.Parse(entry.GetProperty("bounds").GetRawText())!.AsObject();
+        bounds.TryAdd("padding", 0);
+        Require(System.Text.Json.Nodes.JsonNode.DeepEquals(bounds, System.Text.Json.Nodes.JsonNode.Parse(expected)), $"{label}: bounds {bounds.ToJsonString()}, expected {expected}.");
     }
 
     private static void CpuPackage()
