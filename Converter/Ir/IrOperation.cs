@@ -1,0 +1,34 @@
+namespace LiberaFx.Converter.Ir;
+
+/// <summary>What the passes know about an operation. They ask these and never its number or name.</summary>
+[Flags]
+public enum IrFlags
+{
+    None = 0,
+    /// <summary>It can stop the program with an error, so it stays when nobody reads its value.</summary>
+    MayFail = 1,
+    /// <summary>Each lane of the result comes from the same lanes of the inputs.</summary>
+    LaneByLane = 2,
+    /// <summary>It reads the particle (or the point) that the program runs for.</summary>
+    ReadsParticle = 4,
+    /// <summary>Its value comes from outside of the program: a uniform, a field, a point set, the depth. The inputs do not decide it.</summary>
+    ReadsOutside = 8,
+    /// <summary>It does more than give a value: a write, an event. No pass moves or removes it, and what it reads is needed.</summary>
+    HasEffect = 16,
+    /// <summary>Of an effect: made twice in one region it does the same as once, so an equal one may go.</summary>
+    Idempotent = 32,
+    /// <summary>It is a number that is known now: its <see cref="IrInstruction.Words"/>.</summary>
+    Constant = 64,
+    /// <summary>It takes one lane out of a vector (the first of its words says which) and calculates nothing.</summary>
+    Lane = 128,
+    /// <summary>It gives no value, so it needs no register: a write.</summary>
+    NoValue = 256
+}
+
+/// <summary>An operation of a target's table. Two with the same number are the same.</summary>
+public readonly record struct IrOperation(uint Number, IrFlags Flags)
+{
+    public bool Is(IrFlags flag) => (Flags & flag) != 0;
+    public bool Equals(IrOperation other) => Number == other.Number;
+    public override int GetHashCode() => (int)Number;
+}

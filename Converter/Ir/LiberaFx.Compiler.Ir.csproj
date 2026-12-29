@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- #395: the instruction IR that every target of the converter shares, and its passes (docs/design/effect-ir.md, section 2). It knows no target:
+       no graph, no packet, no operation by name. LiberaFx.Compiler gets it through the project of the GPU, the first that uses it. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="LiberaFx.Converter.Gpu.Tests" />
+    <InternalsVisibleTo Include="CommentImageSmokeTests" />
+  </ItemGroup>
+</Project>

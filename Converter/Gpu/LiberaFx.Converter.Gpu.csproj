@@ -17,4 +17,7 @@
     <!-- #325: what the DLL of a project's node pack is built against. -->
     <ProjectReference Include="..\..\SDK\LiberaFx.Nodes.Abstractions\LiberaFx.Nodes.Abstractions.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Ir\LiberaFx.Compiler.Ir.csproj" />
+  </ItemGroup>
 </Project>

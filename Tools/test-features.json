@@ -1474,6 +1474,7 @@
         "Converter/Gpu/GpuStoredAttributes.cs",
         "Converter/Gpu/GpuBirthNumber.cs",
         "Converter/Gpu/GpuUnreadValues.cs",
+        "Converter/Ir/**",
         "Converter/Gpu/GpuDsl.cs",
         "Converter/Gpu/GpuEmitterShapeLowering.cs",
         "Converter/Gpu/GpuMatrixLowering.cs",
