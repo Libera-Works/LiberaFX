@@ -7,9 +7,9 @@ using static LiberaFx.Tests.PixelProgramCompilerTests;
 namespace LiberaFx.Tests;
 
 /// <summary>
-/// The compiler that makes fewer steps (PixelProgramFusing.cs) against itself without it: both programs run in Core, which has the
-/// text of the engines' shaders. A picture that fits in the registers must have the same numbers, also far outside the usual range; a
-/// picture whose values are computed again, in another order, almost the same.
+/// The compiler that leaves out steps (PixelIrPasses.cs) against itself without it: both programs run in Core, which has the
+/// text of the engines' shaders. A picture must have the same numbers, also far outside the usual range and
+/// when its values are computed again in another order.
 /// </summary>
 internal static class PixelProgramOptimiserTests
 {
@@ -36,7 +36,7 @@ internal static class PixelProgramOptimiserTests
         try
         {
             var sample = Marshal.GetDelegateForFunctionPointer<Sample>(NativeLibrary.GetExport(library, "libera_procedural_pixel_sample_particle"));
-            Fuses();
+            Steps();
             var (fewer, before) = (0L, 0L);
             foreach (var asset in Assets(repository))
             {
@@ -63,32 +63,31 @@ internal static class PixelProgramOptimiserTests
         finally { NativeLibrary.Free(library); }
     }
 
-    // What becomes one step, and what must not.
-    private static void Fuses()
+    // What goes, and that no step does the work of two nodes (#395).
+    private static void Steps()
     {
         void Makes(string name, PictureNode[] nodes, params string[] steps)
         {
             var program = PixelProgramCompiler.Compile(nodes, nodes.Length);
-            var got = program.Steps.Select(step => step.Kind + (step.Saturate ? "+" : "")).ToArray();
+            var got = program.Steps.Select(step => step.Kind.ToString()).ToArray();
             Require(got.Order().SequenceEqual(steps.Order()), $"{name}: {string.Join(' ', got)}, not {string.Join(' ', steps)}.");
             Rules(program);
         }
         var (a, b, c) = (Noise(2, 4, 4, 1), Noise(2, 4, 4, 2), Noise(2, 4, 4, 3));
         PictureNode Two(PictureKind kind, int left, int right) => Node(kind, [left, right]);
         PictureNode Number(float number) => Node(PictureKind.Constant, [], number, number, number, number);
-        Makes("scale and offset", [a, Number(3), Number(.5f), Two(PictureKind.Multiply, 1, 2), Two(PictureKind.Add, 4, 3), Node(PictureKind.Saturate, [5])], "Noise", "MultiplyAdd+");
+        Makes("scale and offset", [a, Number(3), Number(.5f), Two(PictureKind.Multiply, 1, 2), Two(PictureKind.Add, 4, 3), Node(PictureKind.Saturate, [5])], "Noise", "Multiply", "Add", "Saturate");
         Makes("a layer over another", [a, b, c, Node(PictureKind.Invert, [3]), Two(PictureKind.Multiply, 1, 4), Two(PictureKind.Multiply, 2, 3), Two(PictureKind.Add, 5, 6)],
-            "Noise", "Noise", "Noise", "MultiplyDifference", "MultiplyAdd");
+            "Noise", "Noise", "Noise", "Subtract", "Multiply", "Multiply", "Add");
         Makes("nothing to do", [a, Number(1), Number(0), Two(PictureKind.Multiply, 1, 2), Two(PictureKind.Add, 3, 4), Node(PictureKind.Saturate, [5])], "Noise");
-        Makes("a product of four", [a, b, c, Two(PictureKind.Multiply, 1, 2), Two(PictureKind.Multiply, 4, 3), Number(.3f), Two(PictureKind.Multiply, 5, 6)], "Noise", "Noise", "Noise", "Product4");
-        Makes("the largest of three", [a, b, c, Two(PictureKind.Max, 1, 2), Two(PictureKind.Max, 3, 4)], "Noise", "Noise", "Noise", "Maximum");
-        Makes("a power", [a, Node(PictureKind.Power, [1], 3)], "Noise", "PowerPositive");
-        // Step is 1 - Less, so Invert gives Less back. Of a noise it would change the last bits.
-        Makes("an inverted Step", [a, Node(PictureKind.Step, [1, 0], .3f), Node(PictureKind.Invert, [2])], "Noise", "Less");
+        Makes("a product of four", [a, b, c, Two(PictureKind.Multiply, 1, 2), Two(PictureKind.Multiply, 4, 3), Number(.3f), Two(PictureKind.Multiply, 5, 6)], "Noise", "Noise", "Noise", "Multiply", "Multiply", "Multiply");
+        Makes("the largest of three", [a, b, c, Two(PictureKind.Max, 1, 2), Two(PictureKind.Max, 3, 4)], "Noise", "Noise", "Noise", "Max", "Max");
+        Makes("a power", [a, Node(PictureKind.Power, [1], 3)], "Noise", "Max", "Power");
+        // Step is 1 - Less, and Invert does not look at what the node before it does.
+        Makes("an inverted Step", [a, Node(PictureKind.Step, [1, 0], .3f), Node(PictureKind.Invert, [2])], "Noise", "Less", "Subtract", "Subtract");
         Makes("inverted twice", [a, Node(PictureKind.Invert, [1]), Node(PictureKind.Invert, [2])], "Noise", "Subtract", "Subtract");
-        // The product is read twice, or could be more than a register holds.
-        Makes("read twice", [a, b, Two(PictureKind.Multiply, 1, 2), Two(PictureKind.Add, 3, 1), Two(PictureKind.Max, 3, 4)], "Noise", "Noise", "Multiply", "Add", "Max");
-        Makes("a large constant", [a, Number(1e6f), Two(PictureKind.Multiply, 1, 2), Two(PictureKind.Add, 3, 1)], "Noise", "Multiply", "Add");
+        Makes("a layer that is off", [a, b, Number(0), Two(PictureKind.Multiply, 2, 3), Two(PictureKind.Add, 1, 4)], "Noise");
+        Makes("two equal nodes", [a, b, Two(PictureKind.Multiply, 1, 2), Two(PictureKind.Multiply, 1, 2), Two(PictureKind.Add, 3, 4)], "Noise", "Noise", "Multiply", "Add");
         Makes("a wire", [a, Number(3) with { Wired = [15] }, Two(PictureKind.Multiply, 1, 2), Two(PictureKind.Add, 3, 1)], "Noise", "Multiply", "Add");
     }
 
@@ -152,7 +151,7 @@ internal static class PixelProgramOptimiserTests
         return program with { Constants = rows };
     }
 
-    // Pictures that need more registers than they get: the order of sums may change, so the last bits may.
+    // Pictures that need more registers than they get.
     private static void Again(Sample sample)
     {
         var searched = 0;
@@ -166,7 +165,7 @@ internal static class PixelProgramOptimiserTests
                     var made = PixelProgramCompiler.Compile(nodes, output, registers);
                     Rules(made);
                     Require(made.Registers <= registers, "Too many registers.");
-                    Same(sample, $"Drawn {size} {seed} with {registers}", made, plain, 2e-3f);
+                    Same(sample, $"Drawn {size} {seed} with {registers}", made, plain);
                     if (made.Steps.Length > PixelProgramCompiler.Compile(nodes, output, 1024).Steps.Length) ++searched;
                     // The same graph gives the same bytes, whatever its nodes' ids are.
                     PictureNode[] renamed = [.. nodes.Select(node => node with { Id = Guid.NewGuid() })];
@@ -178,7 +177,7 @@ internal static class PixelProgramOptimiserTests
         Require(searched > 50, "The graphs must need values again to prove something.");
     }
 
-    // The editor's costs name the author's nodes, also those whose step went into another one.
+    // The editor's costs name the author's nodes, also those whose value is known without a step.
     private static void SameNames(string name, PixelProgram made, PixelProgram plain)
     {
         Require(made.Cost.Nodes.Count == plain.Cost.Nodes.Count && made.Cost.Nodes.All(node => plain.Cost.Nodes.TryGetValue(node.Key, out var other) &&
@@ -188,11 +187,11 @@ internal static class PixelProgramOptimiserTests
         Require(made.Bindings.Select(binding => binding.Port).ToHashSet().IsSubsetOf(plain.Bindings.Select(binding => binding.Port)), $"{name}: an unknown wire.");
     }
 
-    private static void Same(Sample sample, string name, PixelProgram made, PixelProgram plain, float tolerance = 0)
+    private static void Same(Sample sample, string name, PixelProgram made, PixelProgram plain)
     {
         var (got, wanted) = (Draw(sample, name, made), Draw(sample, name, plain));
         for (var index = 0; index < got.Length; ++index)
-            Require(Math.Abs(got[index] - wanted[index]) <= tolerance * Math.Max(1, Math.Abs(wanted[index])),
+            Require(got[index] == wanted[index],
                 $"{name}: place {index / 4}, lane {index % 4} is {got[index]:R}, not {wanted[index]:R}. Steps: {string.Join(' ', made.Steps.Select(step => step.Kind))}; before: {string.Join(' ', plain.Steps.Select(step => step.Kind))}");
     }
 

@@ -385,7 +385,7 @@ internal static class PixelProgramCompilerTests
         Require(sum.Constants.Length == 2 && sum.Bindings is [var green] && green.Lanes.SequenceEqual([-1, 1, -1, -1]) && green.Row == -1 - sum.Steps[0].A, "Only the wired lane is written.");
         // Normal Map with a wired step: the four offsets come from one value, limited as today.
         var normal = PixelProgramCompiler.Compile([Noise(2, 4, 4, 1), Node(PictureKind.NormalMap, [1], 2, .01f, 1) with { Wired = [2] }], 2);
-        Require(normal.Steps.Count(item => item.Kind == PixelStepKind.MultiplyAdd) == 4 && normal.Steps.Count(item => item.Kind == PixelStepKind.Clamp) == 1 &&
+        Require(normal.Steps.Count(item => item.Kind == PixelStepKind.Add) == 4 && normal.Steps.Count(item => item.Kind == PixelStepKind.Clamp) == 1 &&
             normal.Bindings is [var distance] && distance.Lanes.SequenceEqual([1, 1, 1, 1]), "A wired step moves all four heights.");
         // The picture is asked at two places and reads one row, so a wire is written once.
         PictureNode[] ring = [Node(PictureKind.Radial, [0], .5f, .5f, 2) with { Wired = [7] }, Node(PictureKind.Displace, [1, 1, 0], .1f, 0, .5f)];
@@ -573,7 +573,7 @@ internal static class PixelProgramCompilerTests
                 PixelStepKind.Curve when program.Constants[step.Table + 1] is var range => [program.Constants[step.Table], range with { Y = 0 }, .. Rows((int)range.Y, ((int)range.X + 3) / 4)],
                 _ => []
             };
-            var text = $"{step.Kind}/{step.Variant}{(step.Saturate ? "+" : "")}({Input(step.A)};{Input(step.B)};{Input(step.C)};{Input(step.D)})[{string.Join(' ', table)}]";
+            var text = $"{step.Kind}/{step.Variant}({Input(step.A)};{Input(step.B)};{Input(step.C)};{Input(step.D)})[{string.Join(' ', table)}]";
             registers[step.Destination] = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)), 0, 12);
         }
         return Input(program.Output);

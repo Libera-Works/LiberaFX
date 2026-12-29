@@ -701,23 +701,17 @@ internal sealed class PixelProgramCompiler
         var program = _picture.Program;
         IrPasses.ShareTwins(program);
         IrPasses.RemoveUnread(program);
-        // What the author's nodes ask for; the steps of several of them may become one.
+        // What the author's nodes ask for, before a pass finds that some of it is known.
         var owners = PixelIr.Steps(program).Select(step => _ids[step.Node]).ToHashSet();
-        if (_optimise) PixelProgramFusing.Simplify(_picture);
-        var form = new PixelSteps(_optimise ? PixelProgramFusing.Fuse(_picture) : _picture);
+        if (_optimise) PixelIrPasses.Simplify(_picture);
+        var form = new PixelSteps(_picture);
         var steps = new List<PixelProgramRegisters.Placed>();
         var (outputRegister, used) = (0, 1);
         if (form.Output >= 0)
         {
             var placed = PixelProgramRegisters.Reuse(form, registers);
-            if (placed is null && _optimise && _search)
-            {
-                // Values must be computed again, so another order or a form with narrower steps can be cheaper.
-                PixelIr[] reordered = [PixelProgramFusing.Reorder(_picture, PixelProgramFusing.Chain.MostRegistersFirst), PixelProgramFusing.Reorder(_picture, PixelProgramFusing.Chain.FirstMadeFirst)];
-                if (PixelProgramRegisters.Search([form, .. reordered.Select(other => new PixelSteps(PixelProgramFusing.Fuse(other))), .. reordered.Select(other => new PixelSteps(other))],
-                    registers, PixelProgram.MaximumRows / 2) is { } found)
-                    (form, placed) = (found.Form, (found.Steps, found.Output, found.Registers));
-            }
+            // Values must be computed again, so another order can be cheaper.
+            if (placed is null && _optimise && _search) placed = PixelProgramRegisters.Search(form, registers, PixelProgram.MaximumRows / 2);
             (steps, outputRegister, used) = placed ?? PixelProgramRegisters.Place(form, registers, PixelProgram.MaximumRows / 2) ?? throw TooLarge(form, registers);
         }
         // The rows stand in the order in which the steps read them.
@@ -747,7 +741,7 @@ internal sealed class PixelProgramCompiler
             var (value, register, a, b, c, d) = steps[at];
             var step = form.Items[value].Call;
             result[at] = new(step.Kind, register, Operand(step.A, a), Operand(step.B, b), Operand(step.C, c), Operand(step.D, d),
-                step.Table < 0 ? 0 : Start(step.Table), step.Variant, step.Saturate);
+                step.Table < 0 ? 0 : Start(step.Table), step.Variant);
         }
         if (form.Output < 0) outputRegister = Row(form.Result);
         var written = new PixelProgram(result, [.. rows], outputRegister, used, [.. bindings], Cost(form, steps, owners));
@@ -879,9 +873,7 @@ internal sealed class PixelProgramCompiler
             var step = form.Items[placed.Value];
             var weight = form.Weight(placed.Value);
             total += weight;
-            // The nodes of one step share its weight.
-            var makers = form.Makers(step);
-            foreach (var owner in makers) weights[_ids[owner]] = weights.GetValueOrDefault(_ids[owner]) + weight / makers.Length;
+            weights[_ids[step.Node]] = weights.GetValueOrDefault(_ids[step.Node]) + weight;
             if (!made.Add(placed.Value)) again += weight;
             if (PixelStepWeights.IsNoise(step.Kind)) ++noises;
             texture &= CanBecomeTexture(step.Kind);

@@ -5296,7 +5296,7 @@
         "Tests/ModelInPlanTests.cs", "Tests/ProceduralResourceTests.cs",
         "Tests/ProceduralTexturePreviewTests.cs",
         "Tests/ProceduralProgramBytesTests.cs", "Tests/PixelProgramCompilerTests.cs", "Tests/PixelProgramOptimiserTests.cs",
-        "Converter/Cpu/PixelProgram*.cs", "Converter/Cpu/PixelIr.cs", "Converter/Cpu/PictureLine*.cs", "Converter/Cpu/PictureCurveLines.cs",
+        "Converter/Cpu/PixelProgram*.cs", "Converter/Cpu/PixelIr*.cs", "Converter/Cpu/PictureLine*.cs", "Converter/Cpu/PictureCurveLines.cs",
         "Tests/ProceduralGraphTests.cs",
         "Editor/Models/Graph/CardGraph.cs", "Editor/Models/Graph/PictureTexture.cs", "Editor/Models/Graph/NormalSlot.cs",
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.CardGraphs.cs",

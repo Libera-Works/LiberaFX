@@ -14,7 +14,7 @@ internal sealed class PixelSteps
 
     public PixelSteps(PixelIr picture)
     {
-        (Tables, Result, Makers) = (picture.Tables, picture.Result, picture.Makers);
+        (Tables, Result) = (picture.Tables, picture.Result);
         Items = [picture.Uv, .. PixelIr.Steps(picture.Program)];
         _numbers = Items.Select((item, number) => (item, number)).ToDictionary(item => item.item, item => item.number);
         _inputs = [[-1, -1, -1, -1], .. Items.Skip(1).Select(item => Enumerable.Range(0, 4).Select(input => item.Input(input) is { } value ? Number(value) : -1).ToArray())];
@@ -22,7 +22,6 @@ internal sealed class PixelSteps
         Output = Number(Result);
     }
 
-    public Func<IrInstruction, IrNode[]> Makers { get; }
     public PixelTables Tables { get; }
     public IReadOnlyList<IrInstruction> Items { get; }
     public IrInstruction Result { get; }
@@ -52,28 +51,22 @@ internal static class PixelProgramRegisters
         return Reuse(steps, order, registers) ?? ComputeAgain(steps, order, registers, maximumSteps);
     }
 
-    // How many steps all tries together may look at, and how many orders of one form. Not a time: the same graph must give the same program everywhere.
-    private const int SearchedSteps = 12000, FewestOrders = 2, MostOrders = 12;
+    // How many steps all tries together may look at, and how many orders. Not a time: the same graph must give the same program everywhere.
+    private const int SearchedSteps = 12000, FewestOrders = 10, MostOrders = 60;
 
-    /// <summary>
-    /// The cheapest of several orders for several forms of one picture. For a picture that does not fit without computing a value again.
-    /// </summary>
-    public static (PixelSteps Form, List<Placed> Steps, int Output, int Registers)? Search(IReadOnlyList<PixelSteps> forms, int registers, int maximumSteps)
+    /// <summary>The cheapest of several orders. For a picture that does not fit without computing a value again.</summary>
+    public static (List<Placed> Steps, int Output, int Registers)? Search(PixelSteps steps, int registers, int maximumSteps)
     {
-        (PixelSteps, List<Placed> Steps, int, int)? best = null;
+        (List<Placed> Steps, int, int)? best = null;
         var least = double.PositiveInfinity;
-        foreach (var form in forms)
+        var orders = Math.Clamp(SearchedSteps / steps.Output, FewestOrders, MostOrders);
+        for (var attempt = 0; attempt < orders; ++attempt)
         {
-            if (form.Output <= PixelSteps.Uv) continue;
-            var orders = Math.Clamp(SearchedSteps / forms.Count / form.Output, FewestOrders, MostOrders);
-            for (var attempt = 0; attempt < orders; ++attempt)
-            {
-                var order = Order(form, attempt);
-                if ((Reuse(form, order, registers) ?? ComputeAgain(form, order, registers, maximumSteps)) is not { } placed) continue;
-                var cost = placed.Steps.Sum(step => form.Weight(step.Value));
-                if (cost > least || cost == least && placed.Steps.Count >= best!.Value.Steps.Count) continue;
-                (best, least) = ((form, placed.Steps, placed.Output, placed.Registers), cost);
-            }
+            var order = Order(steps, attempt);
+            if ((Reuse(steps, order, registers) ?? ComputeAgain(steps, order, registers, maximumSteps)) is not { } placed) continue;
+            var cost = placed.Steps.Sum(step => steps.Weight(step.Value));
+            if (cost > least || cost == least && placed.Steps.Count >= best!.Value.Steps.Count) continue;
+            (best, least) = (placed, cost);
         }
         return best;
     }

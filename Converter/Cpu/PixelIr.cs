@@ -33,7 +33,7 @@ internal sealed class PixelTables
 
 /// <summary>What a step does, and what it reads: null is no input. Table is the block of its own table, or -1.</summary>
 internal readonly record struct PixelCall(PixelStepKind Kind, IrInstruction? A = null, IrInstruction? B = null, IrInstruction? C = null, IrInstruction? D = null,
-    int Table = -1, int Variant = 0, bool Saturate = false)
+    int Table = -1, int Variant = 0)
 {
     public IrInstruction? this[int input] => input switch { 0 => A, 1 => B, 2 => C, _ => D };
 }
@@ -89,17 +89,7 @@ internal sealed class PixelIr
         for (var input = 0; input < 4; ++input)
             if (call[input] is { } value) { inputs.Add(new(value)); places |= 1u << input; }
         ++Made;
-        return (_known[call] = Program.Add(Operation(call.Kind), 0, inputs, node, words: [(uint)call.Variant, (uint)call.Table, places, call.Saturate ? 1u : 0]), true);
-    }
-
-    private readonly Dictionary<IrInstruction, IrNode[]> _makers = [];
-    /// <summary>The nodes whose work a step is: several where their steps became one.</summary>
-    public IrNode[] Makers(IrInstruction step) => _makers.TryGetValue(step, out var makers) ? makers : [step.Node];
-    public IrInstruction Joined(IrNode[] makers, in PixelCall call)
-    {
-        var (value, added) = Step(makers[0], call);
-        if (added) _makers[value] = makers;
-        return value;
+        return (_known[call] = Program.Add(Operation(call.Kind), 0, inputs, node, words: [(uint)call.Variant, (uint)call.Table, places]), true);
     }
 
     /// <summary>The first row of a block as an operand.</summary>
@@ -135,7 +125,6 @@ internal static class PixelInstruction
         public PixelStepKind Kind => (PixelStepKind)item.Operation.Number;
         public int Variant => (int)item.Words![0];
         public int Table => (int)item.Words![1];
-        public bool Saturate => item.Words![3] != 0;
         /// <summary>The numbers of a row that are known now.</summary>
         public PixelRow? Row => item.Is(IrFlags.Constant) ? PixelRow.Of(item.Words!) : null;
 
@@ -146,6 +135,6 @@ internal static class PixelInstruction
             return (places >> input & 1) == 0 ? null : item.Inputs[System.Numerics.BitOperations.PopCount(places & (1u << input) - 1)].Value;
         }
 
-        public PixelCall Call => new(item.Kind, item.Input(0), item.Input(1), item.Input(2), item.Input(3), item.Table, item.Variant, item.Saturate);
+        public PixelCall Call => new(item.Kind, item.Input(0), item.Input(1), item.Input(2), item.Input(3), item.Table, item.Variant);
     }
 }

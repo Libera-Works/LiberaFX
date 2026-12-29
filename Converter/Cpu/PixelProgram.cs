@@ -11,7 +11,7 @@ internal enum PixelStepKind
 {
     // The shared table (GpuInstructionOpcode), on four lanes.
     Add = 3, Subtract = 4, Multiply = 5, Divide = 6, Sin = 7, Cos = 8, Clamp = 9, Min = 10, Max = 11, Abs = 19, Floor = 20, Round = 22, Frac = 23, Power = 26, Lerp = 30, Smoothstep = 31, Saturate = 36, Less = 43,
-    // Several of them in one step, on four lanes (FusedPixelOperation in LbPixelProgram.h).
+    // Several of them in one step, on four lanes (FusedPixelOperation in LbPixelProgram.h). Until #395 the converter joined steps to these; packages from before have them.
     MultiplyAdd = 1000, MultiplyDifference, Product3, Product4, Sum, Maximum, PowerPositive,
     PixelSize = 1024, Time, TransformUv, MoveUv, ScrollUv, FlipbookUv,
     Linear, Radial, Ring, Stripes, Checker, Noise, Curl, DistortionRing, TextureSample,
@@ -38,9 +38,9 @@ internal readonly record struct PixelRow(float X, float Y, float Z, float W)
 
 /// <summary>
 /// One step. An input of 0 or more is a register, a negative one constant row -1 - n, <see cref="PixelProgram.NoInput"/>
-/// none. Table is the first row of the step's own table, or 0. Saturate: the result is limited to 0..1.
+/// none. Table is the first row of the step's own table, or 0.
 /// </summary>
-internal readonly record struct PixelStep(PixelStepKind Kind, int Destination, int A, int B, int C, int D, int Table, int Variant, bool Saturate = false);
+internal readonly record struct PixelStep(PixelStepKind Kind, int Destination, int A, int B, int C, int D, int Table, int Variant);
 
 /// <summary>
 /// A wired value block of a node (<see cref="ProceduralResourceSchema.Port"/>) writes these lanes of a constant row at each
@@ -76,7 +76,7 @@ internal sealed record PixelProgram(PixelStep[] Steps, PixelRow[] Constants, int
     /// <summary>A guard against broken files, far above real use.</summary>
     public const int MaximumRows = 65536;
     public const int CurveHolds = 65536;
-    /// <summary>Added to the destination of a step whose result is limited to 0..1.</summary>
+    /// <summary>Added to the destination of a step whose result is limited to 0..1. As the joined steps, only packages from before #395 have it.</summary>
     public const int Saturate = 256;
 
     public int Rows => Steps.Length * 2 + Constants.Length;
@@ -98,7 +98,7 @@ internal sealed record PixelProgram(PixelStep[] Steps, PixelRow[] Constants, int
         writer.Write(Output); writer.Write((uint)Registers);
         foreach (var step in Steps)
         {
-            foreach (var number in (int[])[(int)step.Kind, step.Destination + (step.Saturate ? Saturate : 0), step.A, step.B, step.C, step.D, step.Table, step.Variant])
+            foreach (var number in (int[])[(int)step.Kind, step.Destination, step.A, step.B, step.C, step.D, step.Table, step.Variant])
                 writer.Write((float)number);
         }
         foreach (var row in Constants)
