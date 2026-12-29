@@ -71,7 +71,8 @@ All of these follow the same rule.
 - **The CPU particle package** always has every section:
   - per system: rate source, emission byte, stages, tags, Draw Matrix rows, then the Rotation and Orientation channels (u32 each, `0xffffffff` = not stored; #127)
   - after the systems: the World Field table and the Point Set table, each possibly empty
-- **GPU metadata** always carries `customFloatStride`, `hasSpawnRate` and `dynamicSpawnRate`. LGPK offset 52 always holds the custom float stride.
+- **GPU metadata** always carries `particleStride`, `hasSpawnRate` and `dynamicSpawnRate`. LGPK offset 52 of a Spawn or Update packet holds the layout word of a particle
+  ([particle-layout.md](particle-layout.md) §3.1), and that of a Render packet the same word, or 0 where the reader gives it.
 - **GPU operators (#294)** are stored by full name (`libera.nodes.gpu/Add`) in GPU graphs, and beside every LGPK packet in
   `operators` and `operatorPacks`. LGPK offset 24 holds the instruction table hash; a runtime whose table differs refuses
   the package and names the node pack. Rules: [shared-contracts.md](shared-contracts.md) §8.6. A project with bare names

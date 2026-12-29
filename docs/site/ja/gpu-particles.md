@@ -169,7 +169,7 @@ GPU の粒でも、ロープや布を作れます。つないだ粒どうしの�
 
 GPU Particle システムの上限：
 
-* Constraint は 8 つ。つながりは、1 つの Constraint で 1 粒に 8 本（相手の ID が小さい順に残ります）。
+* Constraint は 6 つ。1 粒は 512 バイトまでで、Constraint 1 つが 64 バイトを使い、残りを自分で足した属性が使います。つながりは、1 つの Constraint で 1 粒に 8 本（相手の ID が小さい順に残ります）。
 * Ribbon レンダラー・Topology Points・つながり用の Topology は合わせて 8 つ。Constraint が使う ◆ は、Merge の枝ごとに 1 つと数えます。
   別の Constraint も使うなら、その分も数えます。超えたときは、エラーがカードの名前を示します。
 * Constraint 1 つの負荷は、パーティクル数 × 8 本 × 反復回数 × サブステップです。

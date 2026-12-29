@@ -402,7 +402,7 @@ Your materials then include the generated helpers, the same way the Unity and Go
 
 GPU particles do not compile a shader per effect. Every GPU program runs in **one interpreter shader** (`GpuParticle` module) that reads a program packet. Your adapter owns:
 
-- read/write buffers: particles, custom data, registers, trace. A particle has 32, 48 or 64 bytes: `LiberaGpuProgramInfo.particleLayout` says which rows of 16 bytes it has, and `libera_gpu_particle_storage_bytes` gives the size of the buffers. Give the same word to every kernel with a `ParticleLayout` constant. Copies of events always have 64 bytes;
+- read/write buffers: particles, registers, trace. A particle has 32 to 512 bytes, with its custom attributes in it: `LiberaGpuProgramInfo.particleLayout` says which rows of 16 bytes it has, and `libera_gpu_particle_storage_bytes` gives the size of the buffers. Give the same word to every kernel with a `ParticleLayout` constant. Copies of events always have 64 bytes;
 - read-only buffers: the instruction packet, the World Field data block (`worldFieldGpuData`, which also carries Point Sets), field mappings, the depth picture of a program that reads Scene Depth;
 - dispatches of 64 threads: spawn (stage 0), then update (stage 1), then the Render Graph and instance kernels, then draws;
 - optional readback for Fields that GPU particles write.

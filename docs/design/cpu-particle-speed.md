@@ -281,7 +281,7 @@ The CPU draw's Render Graph (LFRG, the Core VM) is not the GPU interpreter's byt
 so the compiler emits both. `GpuRenderGraph.CompileCpuRenderer` (`CompileCpuSprite` before #285) lowers the CPU
 sprite's graph with a CPU-particle attribute map, and the package carries it as `gpuRenderGraph` on the sprite draw
 (on CPU model draws too since #285 stage 2): the GPU renderer's `renderGraph`
-object (`base64`, `stride`, `outputs`) plus `customStride` and `cpuInputs`. Core reads it into
+object (`base64`, `stride`, `outputs`) plus `cpuInputs`. Core reads it into
 `draw::Draw::gpuRenderGraph` (`CpuSpriteGpuProgram`).
 
 - Standard particle words (`LiberaParticle`): position, velocity, colour, size, rotation, age and lifetime. Position
@@ -320,8 +320,8 @@ Two places where the GPU sprite kernel (`GpuSpriteInstances.lsl`) and the CPU pa
   1, ...) like the CPU path, and channel 19 is the CPU instance random (`cpuSpriteRandom01(id)`, the same in every
   engine), packed as float bits in `seedAlive.z`. GPU sprites leave the flag off and keep `LiberaParticleRandom(seed)`.
 
-Core packs the particles (`liberafx/engine/Renderer/LbCpuSpriteGpu.h`: `packCpuSpriteGpuParticles`, 20 words each, and the
-`cpuInputs` CustomData words), so each engine only uploads and runs its chain.
+Core packs the particles (`liberafx/engine/Renderer/LbCpuSpriteGpu.h`: `packCpuSpriteGpuParticles`: the rows
+that the packet reads, then the rows of the `cpuInputs`), so each engine only uploads and runs its chain.
 
 #### Unreal
 
@@ -397,7 +397,7 @@ around the wrong place, `engine_content_attach_smoke` and `Libera.Runtime.Engine
 #### Godot
 
 `gpu_detail::CpuSpriteGpu` (`Gpu/LiberaFxGodotGpuCpuSprites.*`) owns one CPU sprite's RenderingDevice buffers (particles,
-CustomData, the Render Graph packet, registers and outputs, the sort table, the sprite channels and drawn-slot
+the Render Graph packet, registers and outputs, the sort table, the sprite channels and drawn-slot
 textures). The compute pipelines (Render Graph, sprite instances, channel copy, sort) are shared by all CPU sprites and
 freed with the last one. `updateCpuParticles` (`Render/LiberaFxGodotCpuSpritesGpu.cpp`) reads the particles as before,
 packs them with Core and queues the chain on the render thread: Render Graph, sort, sprite instances (CPU flag) and
@@ -439,7 +439,7 @@ wall time per frame above an empty scene after a 10 s warm-up, 600 frames, `LIBE
 #### Unity
 
 Unity reads the program through the C ABI (`liberafx/Renderer.h`): `libera_render_description_draw_cpu_sprite_gpu`
-(stride, instructions, registers, slots, customStride, positionSource, sizeSource, sizeConstant), the
+(stride, instructions, registers, slots, particleLayout, positionSource, sizeSource, sizeConstant), the
 `LIBERA_DRAW_LIST_CPU_SPRITE_GPU_PACKET` / `_INPUTS` lists and the `boundsFallback` string; Core packs the particles
 (`libera_cpu_sprite_gpu_pack`) and computes the bounds (`libera_cpu_sprite_gpu_position_box`, `_reach`, `_size_reach`).
 `LiberaFxCpuSpriteGpu` (`Render/LiberaFxCpuSpriteGpu.cs`) owns one CPU sprite's compute buffers and runs the shared

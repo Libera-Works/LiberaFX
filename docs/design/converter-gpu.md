@@ -90,7 +90,7 @@ Fixed-interpreter export:
   CompiledRegisterKernel.SerializeLittleEndian() exports bounded POD packets.
   Header64: LGPK@0, version1@4, instructionStride32@8, count@12,
     registerWords@16, stage@20, instructionTableHash@24, constantWords@28,
-    kernelKey GUID big-endian@32, defaultAgeFlag@48, customFloatStride@52,
+    kernelKey GUID big-endian@32, defaultAgeFlag@48, particleLayout@52,
     recordsEvents@56, systemSeed@60.
   Beside every packet, its JSON object lists operators (number, full name such as
     libera.nodes.gpu/Add) and operatorPacks (pack id, table hash): GpuOperatorNames.

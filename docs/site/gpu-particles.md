@@ -177,7 +177,8 @@ particles with a live link are corrected and damped; the others keep their Updat
 
 Limits of a GPU particle system:
 
-* 8 Constraints, and 8 links a particle in each (the lowest partner ids are kept).
+* 6 Constraints, and 8 links a particle in each (the lowest partner ids are kept). One particle has at most 512 bytes: each Constraint takes 64 of them, and your
+  custom attributes take the others.
 * 8 Ribbon renderers, Topology Points and link topologies together. Each merged branch of a ◆ that a Constraint uses counts as one,
   and it counts again for every further Constraint that uses it. The error names the cards.
 * A Constraint costs particles × 8 links × iterations × substeps.

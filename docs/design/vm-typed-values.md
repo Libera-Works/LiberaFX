@@ -398,6 +398,7 @@ Not equivalent and stated as such: the timing runs in the Editor's Play Mode (th
   - seed, alive and two spare words.
 - Custom0 is `sizeRotation.w`. Custom1 and Custom2 are float bits in `seedAlive.z/w`.
 - Named attributes (slot 12 and up) go to a second `CustomData` uint buffer, packed by name with no alignment.
+- (Before #225. Today's record is in [particle-layout.md](particle-layout.md).)
 
 **Engine readers of the record**
 - The UE billboard `.usf` reads Custom0-2 directly.
@@ -815,7 +816,7 @@ This fixes the open details of the two sections above. It is built in two parts 
 | 28 | constant words |
 | 32 | kernel GUID (big-endian) |
 | 48, 56, 60 | default-age flag, records-events flag, system Seed (unchanged) |
-| 52 | lower half: the layout word of the particle, 0 in a Render packet ([particle-layout.md](particle-layout.md) §3.1); upper half: custom float stride |
+| 52 | the layout word of the particle ([particle-layout.md](particle-layout.md) §3.1); 0 in the Render packet of a ribbon |
 
 - The instructions follow the 64-byte header. The constant pool follows the instructions, padded to 16 bytes, so it is
   `Instructions[4 + 2 × count + k / 4][k % 4]` in the `uint4` view.

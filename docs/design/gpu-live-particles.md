@@ -36,9 +36,9 @@ lifetimes, kills), so the live slots are no simple range.
 **Nothing of this changes.** Only the list of slots that get a thread changes:
 
 - a particle keeps its slot, so the draw order (ascending slots), the sort, ids, seeds, events (indexed by slot), topology
-  and custom data are what they are today;
+  and named attributes are what they are today;
 - the kernel bodies stay. A thread looks up its slot `i` and then runs today's code with that `i`;
-- a thread writes only its own particle, custom data, registers and event copies, so the order in which threads run, or the
+- a thread writes only its own particle, registers and event copies, so the order in which threads run, or the
   group they share, cannot change a value.
 
 So the results are identical by construction, and §8 proves it.

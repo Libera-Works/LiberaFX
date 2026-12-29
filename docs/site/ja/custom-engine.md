@@ -407,7 +407,7 @@ Core は描画コールを渡しません。渡すのは **データと規則** 
 
 GPU パーティクルは、エフェクトごとにシェーダーをコンパイルしません。GPU のプログラムはすべて、プログラムパケットを読む **インタープリターシェーダー 1 本**（`GpuParticle` モジュール）で動きます。アダプターが持つものは次のとおりです。
 
-- 読み書きのバッファ：粒、カスタムデータ、レジスタ、トレース。1 粒は 32、48、64 バイトのどれかです。`LiberaGpuProgramInfo.particleLayout` が、16 バイトの行のうちどれがあるかを示し、`libera_gpu_particle_storage_bytes` がバッファの大きさを返します。`ParticleLayout` という定数を持つカーネルには、同じ値を渡してください。イベントの控えは、いつも 64 バイトです。
+- 読み書きのバッファ：粒、レジスタ、トレース。1 粒は 32〜512 バイトで、カスタム属性もその中にあります。`LiberaGpuProgramInfo.particleLayout` が、16 バイトの行のうちどれがあるかを示し、`libera_gpu_particle_storage_bytes` がバッファの大きさを返します。`ParticleLayout` という定数を持つカーネルには、同じ値を渡してください。イベントの控えは、いつも 64 バイトです。
 - 読み取り専用のバッファ：命令パケット、World Field のデータブロック（`worldFieldGpuData`。Point Set もここに入ります）、Field のマッピング、Scene Depth を読むプログラムの深度の画像。
 - 64 スレッド単位のディスパッチ：Spawn（ステージ 0）、Update（ステージ 1）、Render Graph とインスタンスのカーネル、描画の順。
 - GPU パーティクルが書く Field のための、必要に応じた読み戻し。

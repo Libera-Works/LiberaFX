@@ -50,6 +50,7 @@ The contract is `docs/design/shader-sdk.md`; read it before changing a module. T
 - **Buffers of 16 byte rows** (#394, #225, `docs/design/shader-sdk.md`): `"rows": true` makes the elements of a structured buffer `uint4` rows; the
   kernel still loads and stores the struct. `"layout"` says where the word is that chooses the rows of an element: a constant, a lane
   of the packet header, or `full` for an event copy. Every particle buffer is one (`Editor/Assets/Gpu/Layout.json`). Never read such a buffer by a stride written by hand: use the generated accessor.
+  A named attribute of a particle is in a row behind the fixed ones: `LIBERA_LOAD_ROW` / `LIBERA_STORE_ROW` give one row; `LIBERA_STORE` leaves the named rows alone.
 - **Engine binding.**
   - After generating, wire the new kernel in each engine's glue (UE first, then Godot and Unity).
   - A new GPU instruction takes the next free number in `Editor/Assets/Vm/Operations.json` (0..1023, never reused or changed) and, as

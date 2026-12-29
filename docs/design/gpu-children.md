@@ -49,7 +49,7 @@ Target shape (stage 2):
 - **Unbatched systems** keep their own buffers; their draws keep a `ParticleBase` constant of 0.
 
 Stage 1 (now, Unreal first): the systems keep their own buffers. Each simulation round copies the members' particles
-and custom data into a scratch pool of that shape, runs one pass per kernel and copies the slices back. Registers are
+into a scratch pool of that shape, runs one pass per kernel and copies the slices back. Registers are
 scratch within a pass, so the pool's registers are transient and not copied. Condition: no case may get slower than
 one dispatch per system (§6); where it does, copy only the alive ranges or go straight to stage 2.
 
@@ -152,18 +152,17 @@ engines; a `ParticleBase` constant everywhere, no copies; one free list; memory 
 
 ### 8.1 Shape
 
-- Every batchable GPU system (Core `batchFallback` none) keeps no particle buffer of its own: its particles and custom
-  data live in slot `s` of the pool of its program (§3). Two programs are the same when their packets are, byte for byte,
-  and capacity, custom data and register count too. Any effect or package that runs the same program shares the pool.
+- Every batchable GPU system (Core `batchFallback` none) keeps no particle buffer of its own: its particles
+  live in slot `s` of the pool of its program (§3). Two programs are the same when their packets are, byte for byte,
+  and capacity and register count too. Any effect or package that runs the same program shares the pool.
 - **One addressing rule for every pass, all engines:** each kernel and material that reads particles gets a
-  `ParticleBase` constant (the slot's first particle; custom data at `ParticleBase × customStride`); systems of their
+  `ParticleBase` constant (the slot's first particle; named attributes are in its rows); systems of their
   own pass 0. Shader SDK: GpuParticle 7, RenderGraph 6, Sort 2, Model/Sprite instances 3, Metaball 2, ParticleBlend 2
   (12-byte push constant). Engine materials: Unity `_LiberaParticleBase` (LiberaSpritePass.hlsl,
   LiberaRenderTargetSprite.shader, LiberaGpuParticleCustom.hlsl); Godot's publish shader `particleBase`.
 - Readbacks, verification and live-asset copies read the slot's range (Unreal `LiberaGpuOwnParticles`, Godot
   `readOwnParticles`, Unity `GetData(…, base, capacity)` and the copy shader's `SourceFirst`).
-- #250 fixed-step blend: the drawn particles are the system's own copy at base 0; a pooled system's custom data is
-  copied beside them, so its draws read both at base 0.
+- #250 fixed-step blend: the drawn particles are the system's own copy at base 0, named attributes included.
 - Simulation: the Instances rows (§4) carry each slot; a row whose `w` (in this round) is 0 leaves its slot alone, so a
   dispatch covers a whole range of slots and only the systems that step this round change.
 
@@ -193,10 +192,10 @@ Core's chunk number. All three use it.
 - **Chunks never move and never grow**, so nothing is copied and bindings stay valid. A full pool gets a chunk as large as all before it. Until #574 Unreal had one buffer that doubled with a copy and was halved.
 - **First chunk:** as many slots as fit into 1 MiB, at most 32 and at least one. Every chunk takes dispatches of its own. If each pool began at one slot, 16 systems would lie in 5 chunks; small systems therefore begin
   at 32 slots, which costs little. A system over 512 KiB begins at one slot, so a single large one pays for no empty place.
-- **Bound of a chunk:** one dispatch (65,535 × 64 threads), and 256 MiB each of particles with custom data and of the scratch registers. So a chunk is always one batch. A system over the threads of a dispatch has its own buffers.
+- **Bound of a chunk:** one dispatch (65,535 × 64 threads), and 256 MiB each of particles and of the scratch registers. So a chunk is always one batch. A system over the threads of a dispatch has its own buffers.
 - **Slot:** the lowest free one of the first chunk that has one.
 - **Release:** a chunk that has been empty for 2 s goes, and a pool with its last chunk. One system that lives on keeps its whole chunk.
-- **Same program:** capacity, custom words, registers and the bytes of both kernels. Unity adds the table of the project's interpreter and the compute shader.
+- **Same program:** capacity, registers and the bytes of both kernels. Unity adds the table of the project's interpreter and the compute shader.
 - One set of pools for the process: on the render thread in Unreal and Godot, on the main thread in Unity.
 
 The 2 s hold keeps a pool alive for a game that spawns and destroys the same effect every few frames (hits,

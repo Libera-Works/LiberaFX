@@ -294,7 +294,7 @@ node (Power, Curl, Tiles, texture reads). Those may stay, as an operation that o
 | CPU particles uploaded with only the rows that are read | **in** (#394) |
 | Custom0..2 leave the fixed list | **in** (3c) |
 | Rows of 16 bytes, no word for Alive, at most 64 bytes for the fixed part | **in** (4), time not measured |
-| Named attributes in the record; the buffer `CustomData` goes | open (5) |
+| Named attributes in the record; the buffer `CustomData` is gone | **in** (5), time not measured |
 | Values that nobody reads are not stored | open (6) |
 
 Memory of the samples' particles (calculated): 9.77 MiB, then 7.95 with stages 4 and 5, then 6.19 with stage 6. Measured was only the other direction: 16 bytes

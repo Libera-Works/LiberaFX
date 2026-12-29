@@ -152,12 +152,12 @@ camera (#285). There the material runs in the **strip shader's** pixels (`topolo
   can only read textures, so one small kernel copies the rows into a float texture in the table's layout.
 - **Lanes (#225, #507).** The converter gives each number of a particle's attributes that the material or the Render Graph reads
   a lane, four to a row, at most 16 (`GpuRibbonValues`, `pointValues` in the payload: the packet slot and the scalar type). The
-  kernels read the words from the record or from `CustomData` and write them as floats, so whole numbers and bools pass too
+  kernels read the words from the rows of the particle and write them as floats, so whole numbers and bools pass too
   (`RibbonPointValues.lsl`). An attribute that nothing writes has slot 65535 and reads 0.
 - The material's lanes come first: lane n is its channel 8 + n. The Render Graph reads lane n as attribute word n
   (`GpuTopologyRender`). A lane that both read is there once.
 - Without a reader there are no rows, and a ribbon costs what it did.
-- `GpuTopology` binds 10 storage buffers and `GpuTopologyCustom` 11, two more than before: `CustomData` and the list of lanes.
+- `GpuTopology` binds 9 storage buffers and `GpuTopologyCustom` 10, one more than before: the list of lanes.
 
 ## 5. What changes in the look
 

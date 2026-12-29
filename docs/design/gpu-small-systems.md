@@ -13,7 +13,7 @@ several systems could have in common.
 | Passes | 2 dispatches, 1 indirect draw | 4 graph passes (clear, Render Graph, rows, scene write), 1 GPU Scene primitive | 2 compute lists, 1 MultiMesh | passes of one kind can stand side by side |
 | Dispatches | Render Graph, instances | clear, Render Graph, instances, scene write | Render Graph, instances, channel texture | one a program, as Update (#278) |
 | Waits (barriers) | Render Graph → instances: **1 a system** | clear → Render Graph → rows → scene write; the scene writes wait for each other (same 3 buffers); reused transient memory | 1 barrier inside the second list, 1 between the lists; Godot's own command graph orders lists by what they depend on | **yes: one a stage for all systems** |
-| Uploads | 2 constant blocks | up to 5 buffers: the program (about 1-2 KiB), and stand-ins for custom data, timeline, order and drawn slots (always the same zeros) | 2 uniform buffers | program and stand-ins: yes |
+| Uploads | 2 constant blocks | up to 5 buffers: the program (about 1-2 KiB), and stand-ins for timeline, order and drawn slots (always the same zeros) | 2 uniform buffers | program and stand-ins: yes |
 | Bindings | 12 buffers, two shader objects of the system's own | 18 views, all new each frame | 2 uniform sets, kept | pool buffers: yes |
 | CPU calls | about 25 sets, 2 dispatches, 1 property block | 1 render command, 1 scene update, 6 graph buffers, 4 passes | 2 uploads, 3 dispatches, 2 lists | |
 | With a Sort Mode | +1 + log2(n)(log2(n)+1)/2 dispatches, **each waits for the one before** (256 slots: 37) | the same | the same | one wait a sort pass for all systems |

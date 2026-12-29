@@ -47,13 +47,11 @@ all effects together.
   instruction tables it was compiled against. Core turns names into the engine's numbers
   once, at load, and refuses a package whose table differs, naming the node pack (#294). Registers are 32-bit words, word-major in a `uint` buffer
   of capacity × register words. `CompiledRegisterKernel` and `GpuEncodedKernel` are
-  the authoritative encoder; do not marshal host-language structs directly. A particle has 32 to 64 bytes in rows
-  of 16; which rows it has is the layout word in the lower half of header byte 52 (`GpuParticleLayout`,
+  the authoritative encoder; do not marshal host-language structs directly. A particle has 32 to 512 bytes in rows
+  of 16; which rows it has is the layout word in header byte 52 (`GpuParticleLayout`,
   `docs/design/particle-layout.md`), and the exported dispatch width is 64 threads.
-- Extended attributes use a deterministic uint sidecar with typed bit decoding,
-  included in the work-memory budget. Program metadata (version 1) always describes
-  its stride and fields; the LGPK header records the stride in the upper half of byte 52 (zero when
-  there is no sidecar) and uses attribute slots 9 onward as sidecar word offsets.
+- Named attributes stand in rows of the particle behind its fixed ones, as uint words with typed
+  decoding. Attribute slot 9 + n of a packet is word n of the particle.
   See [particle materials](particle-material.md)
   for renderer links, stable field identities and verification scope.
 - Resolve each declared resource by its binding in the selected project. Do not
