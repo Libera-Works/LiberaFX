@@ -9,13 +9,19 @@ Every tracked .uasset/.umap is read without launching an engine: the package fil
 tag and holds the saving engine's version (FEngineVersion), whose branch string reads "++UE5+Release-5.8". A file
 whose newest branch is newer than the oldest supported version, or that names none, fails the check.
 
+No asset may tell on which machine it was made either: no full path of an imported file and no name of a user. Unreal saves both, and the
+packages of a release ship them. Tools/liberatools/unreal_private_text.py takes them out.
+
 Usage: python Tools/Test-UnrealAssetVersions.py [repository root]
 """
+import getpass
 import json
 import re
 import subprocess
 import sys
 from pathlib import Path
+
+from liberatools.unreal_private_text import private_text, without_private_text
 
 PACKAGE_TAG = b"\xc1\x83\x2a\x9e"  # 0x9E2A83C1, little endian
 BRANCH = re.compile(rb"\+\+UE(\d+)\+Release-(\d+)\.(\d+)")
@@ -36,6 +42,14 @@ def self_test():
     assert saved_versions(b"not a package") is None
     assert saved_versions(PACKAGE_TAG + b"++UE5+Main\x00") == []
 
+    imported = b'\x40\x00\x00\x00[{ "RelativeFilename" : "C:/work/some one/Figure.glb", "Timestamp" : "1" }]\x00'
+    author = b"\x1a\x00\x00\x00MovieSceneMetaData_Author\x00\x08\x00\x00\x00someone\x00"
+    assert len(private_text(imported, [])) == 1 and len(private_text(author, [])) == 1 and private_text(b"by SomeOne", ["someone"])
+    for private in (imported, author):
+        cleaned = without_private_text(private, "someone")
+        assert len(cleaned) == len(private) and not private_text(cleaned, ["someone"]), cleaned
+    assert b'"RelativeFilename" : "Figure.glb"' in without_private_text(imported, "someone")
+
 
 def main():
     self_test()
@@ -45,10 +59,12 @@ def main():
     oldest = supported[0]
     listed = subprocess.run(["git", "-C", str(root), "ls-files", "*.uasset", "*.umap"],
                             check=True, capture_output=True, text=True).stdout.split()
-    problems = []
+    problems, private = [], []
+    words = [user] if len(user := getpass.getuser()) > 3 else []
     for relative in listed:
-        with open(root / relative, "rb") as stream:
-            versions = saved_versions(stream.read(HEADER_BYTES))
+        data = (root / relative).read_bytes()
+        versions = saved_versions(data[:HEADER_BYTES])
+        private += [f"{relative}: {text}" for text in private_text(data, words)]
         if versions is None:
             problems.append(f"{relative}: not an Unreal package (no package tag)")
         elif not versions:
@@ -61,6 +77,11 @@ def main():
               "with that engine (liberafx-cross-engine-feature, Unreal):")
         for problem in problems:
             print("  " + problem)
+    if private:
+        print("Unreal assets must not tell on which machine they were made (Tools/liberatools/unreal_private_text.py):")
+        for problem in private:
+            print("  " + problem)
+    if problems or private:
         return 1
     print(f"OK: {len(listed)} committed Unreal assets, all saved by UE {oldest[0]}.{oldest[1]} or older.")
     return 0

@@ -11,12 +11,15 @@ Run it again when the figure, the two effects, the sample's code or the package 
 --packages: SwordTrail.unreal.lfxp and FootstepDust.unreal.lfxp, as LiberaFxConverter batch writes them from Editor/Assets/Samples.
 """
 import argparse
+import getpass
 import json
 import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+from liberatools.unreal_private_text import without_private_text
 
 ROOT = Path(__file__).resolve().parent.parent
 PLUGIN = "LiberaRuntimeForUnreal"
@@ -67,7 +70,7 @@ def main():
         shutil.rmtree(target, ignore_errors=True)
         target.mkdir(parents=True)
         for file in made:
-            shutil.copy2(file, target / file.name)
+            (target / file.name).write_bytes(without_private_text(file.read_bytes(), getpass.getuser()))
             print(f"{file.name}: {file.stat().st_size / 1024:.0f} KB")
 
 
