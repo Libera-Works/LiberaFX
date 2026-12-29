@@ -111,7 +111,7 @@ public static class GpuCompiler
     {
         void Step(string name, Func<GpuProgram, GpuProgram> lower) => program = GpuOwners.Assign(program, lower(program), name);
         program = NodePackFormula.Expand(program);
-        Step("Collide Radius", GpuCollideRadius.Lower);
+        program = program with { Kernels = program.Kernels.Select(kernel => GpuOwners.Assign(kernel, GpuCollideRadius.Lower(kernel), "Collide Radius", lower: GpuCollideRadius.Lower)).ToList() };
         Step("Variables", GpuVariables.Lower);
         // The steps of the converter itself stand here; those of single operators are handlers (GpuLowering).
         program = GpuMatrixLowering.RemoveMatrices(GpuLowering.Run(program, GpuLoweringStage.Early));

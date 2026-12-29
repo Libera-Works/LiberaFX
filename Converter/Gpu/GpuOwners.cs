@@ -40,7 +40,16 @@ internal static class GpuOwners
     /// <see cref="GpuNode.AlsoFor"/>, and the step itself for what no node asked for.
     /// </summary>
     /// <param name="replacements">What stands for a replaced node whose id is gone.</param>
-    public static KernelGraph Assign(KernelGraph before, KernelGraph after, string step, IReadOnlyDictionary<string, string>? replacements = null)
+    /// <param name="lower">The step for one kernel, when it works on nodes of their own: the test then lowers each of them alone.</param>
+    public static KernelGraph Assign(KernelGraph before, KernelGraph after, string step, IReadOnlyDictionary<string, string>? replacements = null,
+        Func<KernelGraph, KernelGraph>? lower = null)
+    {
+        var result = Named(before, after, step, replacements);
+        if (lower is not null && before.Declared is not null && !ReferenceEquals(before, after)) GpuIr.Watch?.Lowered(before, result, lower);
+        return result;
+    }
+
+    private static KernelGraph Named(KernelGraph before, KernelGraph after, string step, IReadOnlyDictionary<string, string>? replacements)
     {
         if (ReferenceEquals(before, after) || before.Declared is null) return after;
         var made = after.Nodes.Where(node => node.Owner is null).ToDictionary(node => node.Id, StringComparer.Ordinal);

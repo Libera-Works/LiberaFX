@@ -8,6 +8,8 @@
   <ItemGroup>
     <InternalsVisibleTo Include="LiberaFx.Converter.Gpu.Tests" />
     <InternalsVisibleTo Include="CommentImageSmokeTests" />
+    <!-- #395: the Render Graph names the nodes of its operators (GpuRenderGraph). -->
+    <InternalsVisibleTo Include="LiberaFx.Compiler" />
   </ItemGroup>
   <ItemGroup>
     <!-- #327: what a project's shader function may call (ProjectShaderCheck.cs). -->

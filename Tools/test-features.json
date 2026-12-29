@@ -1412,6 +1412,7 @@
       "summary": "GPU particle compiler (LiberaFx.Converter.Gpu), GPU editor workspace, program delivery and the per-engine compute runtimes.",
       "paths": [
         "Tests/GpuFastMathTests.cs",
+        "Tests/IrOwnerTests.cs",
         "Core/tests/cmake/gpu-particles.cmake",
         "Editor/Assets/Gpu/**",
         "Tools/Write-GpuLayout.py",
@@ -1617,7 +1618,7 @@
       "dependsOn": ["runtime-host", "shader-sdk", "spawnable-package", "world-field", "point-sets"],
       "ui": ["--gpu-editor"],
       "tests": {
-        "dotnet": ["--gpu-editor", "--engine-parity", "--gpu-program-export", "--checked-in-gpu-programs", "--gpu-fast-math"],
+        "dotnet": ["--gpu-editor", "--engine-parity", "--gpu-program-export", "--checked-in-gpu-programs", "--gpu-fast-math", "--ir-owners"],
         "ctest": [
           "liberafx_gpu_contract_parity_tests",
           "liberafx_gpu_layout_generated",

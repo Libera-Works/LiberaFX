@@ -64,7 +64,8 @@ public static partial class GpuRenderGraph
         private string Raw(GpuNode node)
         {
             var id = NextId();
-            _nodes.Add(node with { Id = id });
+            _emitted = true;
+            _nodes.Add(node with { Id = id, Owner = _owner });
             _types[id] = node.Type;
             return id;
         }

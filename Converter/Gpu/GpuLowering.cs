@@ -174,12 +174,13 @@ internal static class GpuLowering
     internal static KernelGraph Run(KernelGraph kernel, GpuLoweringRegistration registration)
     {
         if (!Uses(kernel, registration)) return kernel;
+        KernelGraph Lower(KernelGraph own) => Run(own, registration);
         // Unconnected inputs become their inline constants first, as the register compiler would.
         if (kernel.Nodes.Any(node => node.Inputs.Count > 0 && registration.Operators.Contains(node.Op)))
             kernel = GpuCompiler.MaterializeUnconnectedDefaults(kernel);
         var replaced = kernel.Nodes.Where(node => registration.Operators.Contains(node.Op)).ToArray();
         var builder = new GpuKernelBuilder(kernel, registration.IdPrefix, kernel.Nodes.Where(node => !registration.Operators.Contains(node.Op)));
         registration.Handler.Lower(builder, replaced);
-        return GpuOwners.Assign(kernel, builder.Build(replaced), registration.IdPrefix, builder.Replacements);
+        return GpuOwners.Assign(kernel, builder.Build(replaced), registration.IdPrefix, builder.Replacements, Lower);
     }
 }

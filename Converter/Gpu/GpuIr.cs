@@ -12,15 +12,25 @@ internal sealed record GpuIrKernel(KernelGraph Graph, IrProgram Program, IrProgr
 /// <summary>What the passes made of one kernel (<see cref="IrAccount"/>).</summary>
 internal sealed record GpuIrTrace(KernelGraph Graph, IrProgram Before, IrProgram After);
 
+/// <summary>#395: what the test of the owner rule sees of each step from a node to its instructions.</summary>
+internal interface IGpuIrWatch
+{
+    /// <summary>A step replaced or changed nodes of a kernel; <paramref name="lower"/> does the same to another one.</summary>
+    void Lowered(KernelGraph before, KernelGraph after, Func<KernelGraph, KernelGraph> lower);
+    /// <summary>A node of a Render Graph became operators: those of the whole kernel so far, and its own when it is translated alone.</summary>
+    void Translated(IrNode node, IReadOnlyList<GpuNode> kernel, IReadOnlyList<GpuNode> alone);
+    void Compiled(GpuIrTrace trace);
+}
+
 /// <summary>
 /// #395 (docs/design/effect-ir.md, section 2): the GPU's kernels in the shared instruction IR. A lowered node is one instruction, a write another one. The words of
 /// an instruction are bound after the unread ones are gone, because the tables that they name hold only what is read.
 /// </summary>
 internal static class GpuIr
 {
-    private static readonly AsyncLocal<Action<GpuIrTrace>?> Watching = new();
-    /// <summary>For the tests: gets every kernel that this flow of control compiles.</summary>
-    public static Action<GpuIrTrace>? Watch { get => Watching.Value; set => Watching.Value = value; }
+    private static readonly AsyncLocal<IGpuIrWatch?> Watching = new();
+    /// <summary>For the tests: sees every kernel that this flow of control compiles.</summary>
+    public static IGpuIrWatch? Watch { get => Watching.Value; set => Watching.Value = value; }
 
     public static IrOperation Operation(GpuInstructionOpcode opcode) =>
         // An operator of a project is only its result.

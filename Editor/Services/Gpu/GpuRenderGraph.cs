@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using LiberaFx.Converter.Gpu;
+using LiberaFx.Converter.Ir;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 
@@ -327,25 +328,37 @@ public static partial class GpuRenderGraph
         private readonly List<GpuNode> _nodes = [];
         private readonly Dictionary<string, GpuType> _types = new(StringComparer.Ordinal);
         private readonly Dictionary<Guid, string[]> _read = []; // the output pins of each node that a wire reads
-        private readonly Dictionary<string, string> _shared = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> _shared = new(StringComparer.Ordinal); // the place of an operator in _nodes
+        private readonly List<IrNode> _declared = [];
+        private IrNode? _owner; // #395: the node whose values are being made, for its operators
+        private bool _emitted;
+        private int _first;
 
         private string Emit(GpuOp op, GpuType type, IReadOnlyList<string>? inputs = null, IReadOnlyList<double>? value = null,
             string? attribute = null, string? uniform = null, int? component = null)
         {
             var key = $"{op}|{type}|{string.Join(",", inputs ?? [])}|{string.Join(",", value ?? [])}|{attribute}|{uniform}|{component}";
-            if (_shared.TryGetValue(key, out var existing)) return existing;
+            _emitted = true;
+            if (_shared.TryGetValue(key, out var place))
+            {
+                var made = _nodes[place];
+                // The other node said the same: the account counts both (IrProgram.AddTwin).
+                if (_owner is not null && made.Owner != _owner && made.AlsoFor?.Contains(_owner) != true)
+                    _nodes[place] = made with { AlsoFor = [.. made.AlsoFor ?? [], _owner] };
+                return made.Id;
+            }
             var id = NextId();
             _nodes.Add(new GpuNode
             {
                 Id = id, Op = op, Type = type, Inputs = [.. inputs ?? []], Value = [.. value ?? []],
-                Attribute = attribute, Uniform = uniform, ComponentIndex = component
+                Attribute = attribute, Uniform = uniform, ComponentIndex = component, Owner = _owner
             });
             _types[id] = type;
-            _shared[key] = id;
+            _shared[key] = _nodes.Count - 1;
             return id;
         }
 
-        private string NextId() => $"{kernelPrefix ?? "r"}{_nodes.Count:D5}";
+        private string NextId() => $"{kernelPrefix ?? "r"}{_first + _nodes.Count:D5}";
         private string Constant(GpuType type, params double[] values) => Emit(GpuOp.Constant, type, value: values);
         private string Scalar(double value) => Constant(GpuType.Float, value);
         private static int Width(GpuType type) => ParticleAbi.FloatComponentCount(type);
@@ -507,7 +520,8 @@ public static partial class GpuRenderGraph
         private string CurveTable(GpuCurveTable table, string x)
         {
             var id = NextId();
-            _nodes.Add(new GpuNode { Id = id, Op = GpuOp.FCurve, Type = GpuType.Float, Inputs = [x], CurveTable = table });
+            _emitted = true;
+            _nodes.Add(new GpuNode { Id = id, Op = GpuOp.FCurve, Type = GpuType.Float, Inputs = [x], CurveTable = table, Owner = _owner });
             _types[id] = GpuType.Float;
             return id;
         }
@@ -611,7 +625,6 @@ public static partial class GpuRenderGraph
         public KernelGraph Build(RenderGraphCompilation.LoweredGraph lowered)
         {
             var graph = lowered.Graph;
-            var definitions = GraphNodeDefinition.ByKind;
             var inputs = lowered.Inputs.ToDictionary(input => input.NodeId);
             var outputs = lowered.Outputs.ToDictionary(output => output.NodeId);
             var values = new Dictionary<(Guid, string), string>();
@@ -620,42 +633,76 @@ public static partial class GpuRenderGraph
             var writes = new List<AttributeWrite>();
             foreach (var node in order)
             {
-                var definition = definitions[node.Kind];
-                var translation = new Translation(this, definition, node, PortType(node.PortType, node.Name), incoming[node.Id], values);
-                _translating = node.Name;
-
-                if (inputs.TryGetValue(node.Id, out var binding))
-                {
-                    translation.Output(binding.Source switch
-                    {
-                        RenderGraphInputSource.Particle => ParticleInput(binding.Index),
-                        RenderGraphInputSource.ParticleCustom when ribbon => Named(binding.Attribute ?? "", binding.Type),
-                        RenderGraphInputSource.ParticleCustom when topology => binding.Index < GpuRenderKernel.MaximumTopologyInputs
-                            ? Emit(GpuOp.ReadUniform, GpuType.Float, uniform: $"topologyInput{binding.Index}")
-                            : throw new InvalidDataException($"Custom Topology '{renderer.Name}' uses more than {GpuRenderKernel.MaximumTopologyInputs} point inputs."),
-                        RenderGraphInputSource.ParticleCustom when cpuParticles =>
-                            CpuInput(CpuSpriteAttribute.Custom(binding.Index), "custom", binding.Index, GpuType.Float),
-                        RenderGraphInputSource.ParticleCustom => binding.Attribute is { } name ? Named(name, binding.Type) : CustomWord(binding.Index),
-                        RenderGraphInputSource.ViewRow => Uniform($"viewRow{binding.Index}"),
-                        RenderGraphInputSource.DrawRow => Uniform($"drawRow{binding.Index}"),
-                        RenderGraphInputSource.ViewProjection => Uniform("viewProjection"),
-                        _ => throw new InvalidDataException("Unknown Render Graph input.")
-                    });
-                    continue;
-                }
-                if (outputs.TryGetValue(node.Id, out var slot))
-                {
-                    var target = Vector(slot.Width);
-                    var value = translation.Source(null) is { } connected ? Coerce(connected, target)
-                        : Constant(target, Default(definition, node, "value", slot.Width));
-                    writes.Add(new AttributeWrite($"w{writes.Count}", GpuRenderKernel.OutputPrefix + slot.Offset, value));
-                    continue;
-                }
-                // Which nodes reach this point is decided by the definitions (places.gpuRender, #121) before
-                // lowering; NodeAvailabilityTests check that every such node has a translation.
-                Translate(translation, definition);
+                Own(node, values, () => Make(this, writes));
+                if (GpuIr.Watch is { } watch) watch.Translated(_owner!, _nodes, Alone(node, incoming[node.Id], values, alone => Make(alone, [])));
+                void Make(GpuRenderKernelBuilder builder, List<AttributeWrite> outer) =>
+                    builder.Make(node, inputs, outputs, incoming[node.Id], ReferenceEquals(builder, this) ? values : new(values), outer);
             }
-            return new KernelGraph { Id = renderer.Id.ToString("D"), Stage = KernelStage.Render, Nodes = _nodes, Writes = writes };
+            return new KernelGraph { Id = renderer.Id.ToString("D"), Stage = KernelStage.Render, Nodes = _nodes, Writes = writes, Declared = _declared };
+        }
+
+        private void Make(GraphNodeSnapshot node, Dictionary<Guid, RenderGraphInputBinding> inputs, Dictionary<Guid, RenderGraphOutputBinding> outputs,
+            IReadOnlyList<GraphConnectionSnapshot> incoming, Dictionary<(Guid, string), string> values, List<AttributeWrite> writes)
+        {
+            var definition = GraphNodeDefinition.ByKind[node.Kind];
+            var translation = new Translation(this, definition, node, PortType(node.PortType, node.Name), incoming, values);
+            _translating = node.Name;
+
+            if (inputs.TryGetValue(node.Id, out var binding))
+            {
+                translation.Output(binding.Source switch
+                {
+                    RenderGraphInputSource.Particle => ParticleInput(binding.Index),
+                    RenderGraphInputSource.ParticleCustom when ribbon => Named(binding.Attribute ?? "", binding.Type),
+                    RenderGraphInputSource.ParticleCustom when topology => binding.Index < GpuRenderKernel.MaximumTopologyInputs
+                        ? Emit(GpuOp.ReadUniform, GpuType.Float, uniform: $"topologyInput{binding.Index}")
+                        : throw new InvalidDataException($"Custom Topology '{renderer.Name}' uses more than {GpuRenderKernel.MaximumTopologyInputs} point inputs."),
+                    RenderGraphInputSource.ParticleCustom when cpuParticles =>
+                        CpuInput(CpuSpriteAttribute.Custom(binding.Index), "custom", binding.Index, GpuType.Float),
+                    RenderGraphInputSource.ParticleCustom => binding.Attribute is { } name ? Named(name, binding.Type) : CustomWord(binding.Index),
+                    RenderGraphInputSource.ViewRow => Uniform($"viewRow{binding.Index}"),
+                    RenderGraphInputSource.DrawRow => Uniform($"drawRow{binding.Index}"),
+                    RenderGraphInputSource.ViewProjection => Uniform("viewProjection"),
+                    _ => throw new InvalidDataException("Unknown Render Graph input.")
+                });
+                return;
+            }
+            if (outputs.TryGetValue(node.Id, out var slot))
+            {
+                var target = Vector(slot.Width);
+                var value = translation.Source(null) is { } connected ? Coerce(connected, target)
+                    : Constant(target, Default(definition, node, "value", slot.Width));
+                writes.Add(new AttributeWrite($"w{writes.Count}", GpuRenderKernel.OutputPrefix + slot.Offset, value) { Owner = _owner });
+                _emitted = true;
+                return;
+            }
+            // Which nodes reach this point is decided by the definitions (places.gpuRender, #121) before
+            // lowering; NodeAvailabilityTests check that every such node has a translation.
+            Translate(translation, definition);
+        }
+
+        /// <summary>#395: what <paramref name="make"/> makes is of this node. One that makes nothing passes a value on as it is, or gives none.</summary>
+        private void Own(GraphNodeSnapshot node, Dictionary<(Guid, string), string> values, Action make)
+        {
+            _declared.Add(_owner = new(node.Id.ToString("D"), renderer.Id.ToString("D")));
+            _emitted = false;
+            make();
+            if (!_emitted) _owner.Lowered = values.Keys.Any(key => key.Item1 == node.Id) ? IrNodeState.Place : IrNodeState.Unread;
+        }
+
+        /// <summary>For the account of the tests: the operators of one node that sees nothing of the others but their types and plain numbers.</summary>
+        private IReadOnlyList<GpuNode> Alone(GraphNodeSnapshot node, IReadOnlyList<GraphConnectionSnapshot> incoming, Dictionary<(Guid, string), string> values, Action<GpuRenderKernelBuilder> make)
+        {
+            var alone = new GpuRenderKernelBuilder(renderer, topology, attributes, ribbon, cpuParticles, declared, kernelPrefix, points) { _first = 50_000 };
+            alone._read[node.Id] = _read[node.Id];
+            foreach (var id in incoming.SelectMany(edge => values.Where(value => value.Key.Item1 == edge.SourceNodeId)).Select(value => value.Value).Distinct())
+            {
+                alone._types[id] = _types[id];
+                alone._nodes.Add(_nodes.Find(item => item.Id == id) is { Op: GpuOp.Constant } number ? number with { Owner = null, AlsoFor = null }
+                    : new() { Id = id, Op = GpuOp.ReadUniform, Type = _types[id] });
+            }
+            alone.Own(node, values, () => make(alone));
+            return [.. alone._nodes.Where(item => item.Owner is not null)];
         }
 
         private static GpuType PortType(string portType, string node) => portType switch

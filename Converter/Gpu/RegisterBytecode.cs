@@ -92,7 +92,7 @@ public sealed class CompiledRegisterKernel
         var projectKeys = ProjectOperators.Select((name, index) => (name, index)).ToDictionary(item => item.name, item => (uint)(GpuBuiltInPack.Numbers + item.index), StringComparer.Ordinal);
         Encoded = GpuEncodedKernel.Create(program, CurveTables, number => projectKeys.Count > 0 && GpuOperatorNames.IsFromPack((GpuOp)number)
             ? projectKeys[GpuOperatorNames.FullName((GpuOp)number)] : number);
-        if (kernel.Before is { } before) GpuIr.Watch?.Invoke(new(k, before, Encoded.Program));
+        if (kernel.Before is { } before) GpuIr.Watch?.Compiled(new(k, before, Encoded.Program));
     }
 
     /// <summary>The one LGPK packet version (docs/design/format-versions.md).</summary>

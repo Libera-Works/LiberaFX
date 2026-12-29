@@ -807,6 +807,12 @@ internal static class Program
             LiberaFx.Tests.MathPrecisionTests.Run();
             return;
         }
+        if (args is ["--ir-owners"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.IrOwnerTests.Run();
+            return;
+        }
         if (args is ["--gpu-fast-math"])
         {
             InitializeIsolatedUi();
