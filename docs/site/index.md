@@ -54,6 +54,79 @@ Hands-on tutorial: tune emission, velocity, gravity, size, and lifetime in minut
 </div>
 </div>
 
+## Samples {#samples}
+
+The editor comes with more than 100 effects. Open one that is close to what you want, and change it. **[See a picture of every sample](samples.md)**
+
+<div class="doc-card-grid" markdown="1">
+<div class="doc-card" markdown="1">
+
+[![ReferenceFire](images/samples/ReferenceFire.jpg){: loading="lazy"}](samples.md#fire)
+
+[Fire and smoke](samples.md#fire)
+{: .doc-card-title}
+
+Flames, smoke and sparks in three layers.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[![LightningStrike](images/samples/LightningStrike.jpg){: loading="lazy"}](samples.md#beams)
+
+[Beams and trails](samples.md#beams)
+{: .doc-card-title}
+
+A strike of lightning that ends by itself.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[![HitShield](images/samples/HitShield.jpg){: loading="lazy"}](samples.md#hits)
+
+[Hits](samples.md#hits)
+{: .doc-card-title}
+
+A wave of light starts where the shield was hit.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[![SparkPortal](images/samples/SparkPortal.jpg){: loading="lazy"}](samples.md#magic)
+
+[Sparks and magic](samples.md#magic)
+{: .doc-card-title}
+
+A ring of fire opens to another place.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[![CpuWaterMagic](images/samples/CpuWaterMagic.jpg){: loading="lazy"}](samples.md#magic)
+
+[Water magic](samples.md#magic)
+{: .doc-card-title}
+
+Water gathers, circles and bursts into drops.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[![ReferenceMagicCircle](images/samples/ReferenceMagicCircle.jpg){: loading="lazy"}](samples.md#magic)
+
+[Magic circle](samples.md#magic)
+{: .doc-card-title}
+
+Rings that turn, with rising motes of light.
+{: .doc-card-desc}
+
+</div>
+</div>
+
 ## Domains
 
 You build an effect by connecting these seven parts.
