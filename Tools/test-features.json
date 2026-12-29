@@ -1667,6 +1667,8 @@
           "liberafx_gpu_contract_parity_tests",
           "liberafx_gpu_layout_generated",
           "liberafx_gpu_payload_tests",
+          "liberafx_gpu_particle_record_tests",
+          "liberafx_gpu_named_attribute_tests",
           "liberafx_package_block_tests",
           "liberafx_package_blocks_generated",
           "liberafx_pack_operator_node_tests",
