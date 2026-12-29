@@ -96,7 +96,7 @@ namespace LiberaFx.Unity.Editor
                     var manifest = LiberaFluidTestManifest.Parse(json);
                     var id = manifest.fluidPrograms[0].nodeId;
                     var prepared = new LiberaFxUnityBindingLookup(null).Prepare("root", Array.Empty<byte>(),
-                        Encoding.UTF8.GetBytes("[{\"id\":\"" + id + "\"}]"), Encoding.UTF8.GetBytes(json), true).fluidPrograms[0];
+                        LiberaFluidTestManifest.Block(Path.Combine(fixtures, mode + ".json")), true).fluidPrograms[0];
                     prepared.sizeScale = 1;
                     var settings = prepared.settings;
                     var count = settings.width * settings.height;

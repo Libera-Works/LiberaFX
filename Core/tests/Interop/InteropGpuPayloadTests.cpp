@@ -3,6 +3,7 @@
 #include "liberafx/LiberaFX.h"
 #include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
 #include "liberafx/engine/Gpu/LbGpuInstructions.generated.h"
+#include "../Package/PackageBlockEncoder.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -44,9 +45,11 @@ auto values(LiberaGpuPayloadHandle handle, uint32_t which, uint32_t owner, uint3
 auto read(const std::string& containers, const std::string& programs, const std::string& render, LiberaGpuPayloadHandle& handle,
     char* message, uint64_t capacity) -> LiberaResult
 {
-    return libera_gpu_payload_read(reinterpret_cast<const uint8_t*>(containers.data()), containers.size(),
-        reinterpret_cast<const uint8_t*>(programs.data()), programs.size(), reinterpret_cast<const uint8_t*>(render.data()),
-        render.size(), 0, &handle, message, capacity);
+    // "[]" has no block; the message about it is one of a scope that has.
+    const auto list = containers == "[]" ? std::string(R"([{"id":"99999999-9999-9999-9999-999999999999"}])") : containers;
+    const auto block = liberafx::blocks::test::gpuBlock(list, programs);
+    return libera_gpu_payload_read(block.data(), block.size(), reinterpret_cast<const uint8_t*>(render.data()), render.size(), 0, &handle,
+        message, capacity);
 }
 
 // Every getter on one payload; returns the number of programs.
@@ -104,7 +107,6 @@ auto walk(LiberaGpuPayloadHandle handle) -> std::uint32_t
             require(graph.size() == liberafx::gpu::gpuPacketBytes(renderer.renderInstructions, graphConstants));
             require(values<double>(handle, LIBERA_GPU_VALUES_RENDERER_SPRITE_ANIMATION, p, r).empty() ==
                 ((renderer.flags & LIBERA_GPU_RENDERER_HAS_SPRITE_ANIMATION) == 0));
-            require(text(handle, LIBERA_GPU_STRING_RENDERER_JSON, p, r, 0).front() == '{');
             (void)text(handle, LIBERA_GPU_STRING_RENDERER_MATERIAL, p, r, 0);
             (void)text(handle, LIBERA_GPU_STRING_RENDERER_MODEL_ASSET, p, r, 0);
             const uint32_t counts[] = {renderer.materialCount, renderer.textureCount, renderer.inputCount, renderer.modelMaterialCount,
@@ -256,7 +258,7 @@ void crafted()
     require(handle == nullptr && std::strstr(message, "expected builtin:fluid-water"));
     require(read("[]", programs, "", handle, message, sizeof(message)) == LIBERA_INVALID_BINARY && !handle);
     require(std::strstr(message, "container"));
-    require(libera_gpu_payload_read(nullptr, 1, nullptr, 0, nullptr, 0, 0, &handle, nullptr, 0) == LIBERA_INVALID_ARGUMENT);
+    require(libera_gpu_payload_read(nullptr, 1, nullptr, 0, 0, &handle, nullptr, 0) == LIBERA_INVALID_ARGUMENT);
     // #455: a Flow Map brings a texture and is not drawn; nothing else has one.
     const auto flowMap = [&](const char* model, const char* rest)
     {
@@ -280,7 +282,7 @@ void crafted()
         require(std::strstr(message, "a Flow Map, and nothing else, needs a texture"));
     }
     // Empty scopes read empty.
-    require(libera_gpu_payload_read(nullptr, 0, nullptr, 0, nullptr, 0, 0, &handle, nullptr, 0) == LIBERA_OK && handle);
+    require(libera_gpu_payload_read(nullptr, 0, nullptr, 0, 0, &handle, nullptr, 0) == LIBERA_OK && handle);
     require(walk(handle) == 0);
     libera_gpu_payload_destroy(handle);
 }
@@ -341,8 +343,8 @@ void program()
     auto handle = LiberaGpuPayloadHandle{};
     char message[256];
     const auto read = [&](const std::string& json) {
-        return libera_gpu_payload_read_program(reinterpret_cast<const uint8_t*>(json.data()), json.size(), &handle, message,
-            sizeof(message));
+        const auto block = liberafx::blocks::test::programBlock(json);
+        return libera_gpu_payload_read_program(block.data(), block.size(), &handle, message, sizeof(message));
     };
     const auto text = delivery("11111111-1111-1111-1111-111111111111");
     if (read(text) != LIBERA_OK) std::fprintf(stderr, "%s\n", message);
@@ -358,9 +360,13 @@ void program()
     require(std::strcmp(libera_gpu_batch_fallback_name(LIBERA_GPU_BATCH_FALLBACK_WORLD_FIELDS), "worldFields") == 0);
     require(std::strcmp(libera_gpu_batch_fallback_name(99), "unknown") == 0);
     libera_gpu_payload_destroy(handle);
-    // A delivery that is not a program, or names its node wrongly, leaves no handle.
-    require(read("[]") == LIBERA_INVALID_BINARY && !handle && std::strstr(message, "object"));
-    require(read(delivery("node")) == LIBERA_INVALID_BINARY && !handle && std::strstr(message, "nodeId"));
+    // An older bundle, and bytes that are no block, leave no handle.
+    const auto bytes = [&](const std::string& data) {
+        handle = reinterpret_cast<LiberaGpuPayloadHandle>(1);
+        return libera_gpu_payload_read_program(reinterpret_cast<const uint8_t*>(data.data()), data.size(), &handle, message, sizeof(message));
+    };
+    require(bytes(text) == LIBERA_UNSUPPORTED_BINARY && !handle && std::strstr(message, "export the effect again"));
+    require(bytes("LFGE") == LIBERA_INVALID_BINARY && !handle && std::strstr(message, "damaged"));
     require(libera_gpu_payload_read_program(nullptr, 0, &handle, nullptr, 0) == LIBERA_INVALID_ARGUMENT);
 }
 
@@ -478,19 +484,17 @@ auto corpus(const std::filesystem::path& directory) -> int
                 require(get(json.data(), size) == LIBERA_OK);
                 return json;
             };
-            const auto containers = copy(LIBERA_SPAWNABLE_GPU_CONTAINERS);
-            const auto manifest = copy(LIBERA_SPAWNABLE_GPU_PROGRAMS);
+            const auto gpu = copy(LIBERA_SPAWNABLE_GPU);
             const auto render = copy(LIBERA_SPAWNABLE_RENDER_CONFIGURATION);
             const auto scope = index == templates ? 0u : 1u + static_cast<std::uint32_t>(index);
             planned(host, scope, render);
-            if (containers.empty() && manifest.empty()) continue;
-            if ((!manifest.empty() && manifest.front() != '{') || (!render.empty() && render.front() != '{')) continue; // placeholders
+            if (gpu.empty() || (!render.empty() && render.front() != '{')) continue; // no GPU work, or a placeholder
             auto handle = LiberaGpuPayloadHandle{};
             char message[512];
             // #329: the sample project's packages, beside the interpreter that was written with its pack.
             const auto sample = entry.path().parent_path().filename() == "node-pack-sample";
             if (sample) setProjectOperators(entry.path().parent_path() / "godot" / "libera-interpreter.json");
-            const auto result = libera_gpu_payload_read(containers.data(), containers.size(), manifest.data(), manifest.size(),
+            const auto result = libera_gpu_payload_read(gpu.data(), gpu.size(),
                 render.data(), render.size(), 0, &handle, message, sizeof(message));
             if (sample) setProjectOperators({});
             // #326: a package with a project's shader function is refused without the project's interpreter, and read with it (#327).
@@ -503,7 +507,7 @@ auto corpus(const std::filesystem::path& directory) -> int
                 const auto list = [&](const char* version) { return directory / "project-shader" / version / "libera-interpreter.json"; };
                 const auto again = [&](const char* version, const char* running, const char* notice) {
                     setProjectOperators(list(version));
-                    require(libera_gpu_payload_read(containers.data(), containers.size(), manifest.data(), manifest.size(),
+                    require(libera_gpu_payload_read(gpu.data(), gpu.size(),
                         render.data(), render.size(), 0, &handle, message, sizeof(message)) == LIBERA_OK);
                     walk(handle);
                     nodePack(handle, running, notice);

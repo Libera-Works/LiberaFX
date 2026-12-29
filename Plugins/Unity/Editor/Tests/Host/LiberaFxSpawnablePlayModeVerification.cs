@@ -230,14 +230,14 @@ namespace LiberaFx.Unity.Editor
                             component.GetTemplatePayload(templateId, SpawnableTemplatePayloadKind.RenderConfiguration,
                                 out var render) == NativeResult.Ok && render.Length > 0 &&
                             System.Text.Encoding.UTF8.GetString(render).Contains("\"name\":\"Color\"", StringComparison.Ordinal) &&
-                            component.GetTemplatePayload(events[0].ContainerId, SpawnableTemplatePayloadKind.GpuContainers,
-                                out var gpu) == NativeResult.Ok && System.Text.Encoding.UTF8.GetString(gpu) == "[]",
+                            component.GetTemplatePayload(events[0].ContainerId, SpawnableTemplatePayloadKind.Gpu,
+                                out var gpu) == NativeResult.Ok && gpu.Length == 0,
                             "The running component did not preserve the authored material parameter name or expose payloads.");
                         proof.Add("Template identities and owned render/GPU payload access through the component: PASS");
                         Require(component.GetRootPayload(SpawnableTemplatePayloadKind.RenderConfiguration,
                             out var rootRender) == NativeResult.Ok && rootRender.Length > 0 &&
-                            component.GetRootPayload(SpawnableTemplatePayloadKind.GpuContainers,
-                            out var rootGpu) == NativeResult.Ok && System.Text.Encoding.UTF8.GetString(rootGpu) == "[]",
+                            component.GetRootPayload(SpawnableTemplatePayloadKind.Gpu,
+                            out var rootGpu) == NativeResult.Ok && rootGpu.Length == 0,
                             "The running component did not expose root payloads.");
                         proof.Add("LFXP v2 root render/GPU payload access through the component: PASS");
                         phase = 0;

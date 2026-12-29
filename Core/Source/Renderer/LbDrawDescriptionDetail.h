@@ -43,6 +43,15 @@ struct Reader final {
 void mergeMaterialPin(Model& model, std::vector<MaterialSlot> materials, std::vector<Texture> textures,
     std::vector<Input> inputs);
 
+// #300 one parameter that the draw gives every instance. offset: its place in the output row, or -1 for the default alone.
+struct MaterialParameterEntry final {
+    std::int64_t channel = 0, offset = -1;
+    std::array<float, 4> value{};
+    std::string name;
+};
+// animationOffset (#351): the place of a Vertex Animation, or -1.
+auto materialParameters(Reader& reader, std::vector<MaterialParameterEntry> entries, std::int64_t animationOffset, const std::string& path,
+    bool sprite, std::uint32_t stride, MaterialParameters& out) -> bool;
 // #300 "materialParameters" of a CPU or GPU sprite or model (LbMaterialParameters.cpp); absent = none.
 auto materialParameters(Reader& reader, const json::Value& item, const std::string& path, bool sprite, std::uint32_t stride,
     MaterialParameters& out) -> bool;
@@ -61,6 +70,7 @@ auto projectFields(Reader& reader, const json::Value& item, const std::string& p
 // #285 "viewDependent" of a CPU or GPU draw (absent = 0). Null, or why it is refused: a bit that does not fit the draw
 // (Sort without a View Depth / Distance sort, RibbonFacing on anything but a ribbon) means the package was compiled
 // before the bits were renumbered, which would otherwise load and be evaluated for the wrong reason.
+auto viewDependenceProblem(std::uint32_t bits, bool ribbon, bool sorts) noexcept -> const char*;
 auto viewDependenceBits(const json::Value& item, bool ribbon, std::uint32_t& out) -> const char*;
 auto viewDependence(Reader& reader, const json::Value& item, const std::string& path, Draw& draw) -> bool;
 

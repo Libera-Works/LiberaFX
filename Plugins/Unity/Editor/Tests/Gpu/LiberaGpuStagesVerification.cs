@@ -215,19 +215,18 @@ namespace LiberaFx.Unity.Editor
             return view;
         }
 
-        // The effect of a package, with a Unity GPU binding for each of its GPU programs (the manifest's node ids).
+        // The effect of a package, with a Unity GPU binding for each of its GPU programs (their node ids).
         static void Add(string path, Vector3 position)
         {
             var bytes = File.ReadAllBytes(path);
             var asset = Own(ScriptableObject.CreateInstance<LiberaFxEffectAsset>());
             asset.SetPackageBytes(bytes);
             var bindings = Own(ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>());
-            var programs = System.Text.RegularExpressions.Regex.Matches(System.Text.Encoding.UTF8.GetString(bytes),
-                @"\{""nodeId"":""([0-9a-f-]{36})"",""delivery""");
+            var programs = LiberaTestGpuPrograms.NodeIds(bytes);
             Require(programs.Count != 0, "The package names its GPU programs: " + path);
             typeof(LiberaFxUnityBindingAsset).GetField("gpuPrograms", BindingFlags.NonPublic | BindingFlags.Instance)
-                .SetValue(bindings, programs.Cast<System.Text.RegularExpressions.Match>()
-                    .Select(match => new LiberaFxUnityGpuProgramBinding { nodeId = match.Groups[1].Value, sizeScale = 1 }).ToArray());
+                .SetValue(bindings, programs
+                    .Select(id => new LiberaFxUnityGpuProgramBinding { nodeId = id, sizeScale = 1 }).ToArray());
             if (!cube) // the models' mesh and material
             {
                 var primitive = Own(GameObject.CreatePrimitive(PrimitiveType.Cube));

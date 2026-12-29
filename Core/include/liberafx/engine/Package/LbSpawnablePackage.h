@@ -71,8 +71,7 @@ struct SpawnablePackageTemplate final {
     std::optional<std::array<std::uint8_t, 16>> parentContainerId;
     std::vector<std::uint8_t> bytecode;
     std::vector<std::uint8_t> renderConfiguration;
-    std::vector<std::uint8_t> gpuContainersJson;
-    std::vector<std::uint8_t> gpuProgramsJson;
+    std::vector<std::uint8_t> gpuBlock; // the LFGE block (LbPackageBlocks.generated.h), checked; empty: no GPU work
     std::vector<std::uint8_t> cpuPrograms;
     bool dynamicEmissionKeepAlive = false;
     // #180: an Effect node's template (a whole effect played inside another): an instance ends naturally once it is
@@ -289,6 +288,8 @@ inline constexpr std::uint8_t kLbPackageLibrarySoft = 1u;
 // #351: the file of a Vertex Animation (LFBK kind 5). A render configuration names it as {"$library":"<32 hex>"}, and that stays
 // after loading: the frames would make every reader of the JSON slow. SpawnablePackage::vertexAnimations has them by key.
 inline constexpr std::uint8_t kLbPackageLibraryVertexAnimation = 3u;
+// #589 the values of a sprite animation in a GPU block: numbers of 8 bytes.
+inline constexpr std::uint8_t kLbPackageLibrarySpriteValues = 4u;
 // #244: a soft entry's payload is its slot: u8 point kind, u8[3] 0, 16-byte library id, u32 + UTF-8 library name,
 // u32 + UTF-8 output name (each 1..1024 bytes). Point kind 1: points, a mesh or lines (Procedural Model, Engine Mesh,
 // frozen data); 2: a curve (Procedural Spline).
@@ -383,8 +384,7 @@ struct SpawnablePackage final {
     std::vector<std::uint8_t> groupNames; // #376: the block as stored, empty without one; read only for messages
     std::vector<std::uint8_t> parentBytecode;
     std::vector<std::uint8_t> rootRenderConfiguration;
-    std::vector<std::uint8_t> rootGpuContainersJson;
-    std::vector<std::uint8_t> rootGpuProgramsJson;
+    std::vector<std::uint8_t> rootGpuBlock;
     std::vector<std::uint8_t> cpuPrograms;
     std::vector<SpawnablePackageTemplate> templates;
     std::vector<SpawnablePackageDestroyRoute> destroyRoutes;

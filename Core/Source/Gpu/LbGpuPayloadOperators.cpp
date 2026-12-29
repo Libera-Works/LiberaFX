@@ -1,7 +1,8 @@
 // #294 GPU payloads (liberafx/engine/Gpu/LbGpuPayload.h): the operator names beside a packet. A packet's instruction numbers
-// are keys into the "operators" list of its JSON object; they become the engine's own numbers here, once, at load
+// are keys into the operator list beside it; they become the engine's own numbers here, once, at load
 // (docs/design/shared-contracts.md 8.6).
 #include "LbGpuPayloadDetail.h"
+#include "liberafx/engine/Package/LbJson.h"
 #include "liberafx/engine/Gpu/LbGpuInstructions.generated.h"
 #include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
 
@@ -93,7 +94,7 @@ struct Declared final {
     std::string id;
     std::uint32_t table = 0;
     const OperatorPack* pack = nullptr;
-    const json::Value* entry = nullptr;
+    const PacketNames::Pack* entry = nullptr;
     std::string at;
     std::set<std::string> names, calls; // of a project's pack: the operators the packet uses
 
@@ -105,10 +106,10 @@ auto checkCalls(Reader& reader, Declared& declared) -> bool
 {
     if (declared.calls.empty()) return reader.fail(declared.at, "no operator of node pack '" + declared.id + "' is used");
     declared.table = operatorCallsHash({declared.calls.begin(), declared.calls.end()});
-    if ((*declared.entry)["table"].string() == operatorTableText(declared.table)) return true;
+    if (declared.entry->table == operatorTableText(declared.table)) return true;
     auto names = std::string{};
     for (const auto& name : declared.names) names += (names.empty() ? "'" : ", '") + declared.id + "/" + name + "'";
-    const auto exported = std::string((*declared.entry)["version"].string());
+    const auto exported = std::string(declared.entry->version);
     const auto& running = declared.pack->version;
     return reader.fail(declared.at, (declared.names.size() > 1 ? "The inputs of one of " : "The inputs of ") + names + " changed: " +
         (exported == running ? "the effect and this game's shaders are both " + running + ", but the pack was changed without a new version"
@@ -131,15 +132,15 @@ auto projectOperators() -> std::shared_ptr<const ProjectOperators>
     return state.operators;
 }
 
-auto resolveOperators(Reader& reader, const json::Value& carrier, const std::string& where, std::vector<std::uint8_t>& packet,
+auto resolveOperators(Reader& reader, const PacketNames& given, const std::string& where, std::vector<std::uint8_t>& packet,
     std::vector<NodePackUse>* packs) -> bool
 {
     const auto own = projectOperators();
-    return own->packs.empty() ? resolveOperators(reader, carrier, where, packet, builtInOperatorTable(), packs)
-        : resolveOperators(reader, carrier, where, packet, engineOperatorTable(), packs);
+    return own->packs.empty() ? resolveOperators(reader, given, where, packet, builtInOperatorTable(), packs)
+        : resolveOperators(reader, given, where, packet, engineOperatorTable(), packs);
 }
 
-auto resolveOperators(Reader& reader, const json::Value& carrier, const std::string& where,
+auto resolveOperators(Reader& reader, const PacketNames& given, const std::string& where,
     std::vector<std::uint8_t>& packet, const OperatorTable& table, std::vector<NodePackUse>* uses) -> bool
 {
     using namespace gpu_payload_operators_detail;
@@ -149,23 +150,23 @@ auto resolveOperators(Reader& reader, const json::Value& carrier, const std::str
     if (packet.size() < gpu::kLbGpuPacketHeaderBytes + count * gpu::kLbGpuInstructionBytes)
         return reader.fail(where, "invalid LGPK layout or stage");
 
-    const auto& packs = carrier["operatorPacks"];
-    const auto& operators = carrier["operators"];
-    if (!packs.isArray() || packs.size() == 0 || packs.size() > 256 || !operators.isArray() || operators.size() > 65536)
+    const auto& packs = given.packs;
+    const auto& operators = given.operators;
+    if (packs.empty() || packs.size() > 256 || operators.size() > 65536)
         return reader.fail(where, "a GPU packet needs its operators and operatorPacks lists");
     auto used = std::vector<Declared>{};
     for (auto index = std::size_t{}; index < packs.size(); ++index)
     {
-        const auto id = std::string(packs.at(index)["id"].string());
+        const auto id = std::string(packs[index].id);
         const auto at = path(where + ".operatorPacks", index);
         if (!token(id) || std::any_of(used.begin(), used.end(), [&](const auto& item) { return item.id == id; }))
             return reader.fail(at, "invalid or duplicate node pack id");
         const auto pack = std::find_if(table.begin(), table.end(), [&](const auto& item) { return item.id == id; });
-        used.push_back({id, 0, pack == table.end() ? nullptr : &*pack, &packs.at(index), at, {}, {}});
+        used.push_back({id, 0, pack == table.end() ? nullptr : &*pack, &packs[index], at, {}, {}});
         if (used.back().project())
         {
-            const auto version = std::string(packs.at(index)["version"].string());
-            if (!versionText(version) || !hashText(packs.at(index)["source"].string()) || !hashText(packs.at(index)["table"].string()))
+            const auto version = std::string(packs[index].version);
+            if (!versionText(version) || !hashText(packs[index].source) || !hashText(packs[index].table))
                 return reader.fail(at, "node pack '" + id + "' needs its version, table and source");
             if (!used.back().pack)
                 return reader.fail(at, "GPU node pack '" + id + "' " + version + " is not in this game's shaders. Run LiberaFxConverter "
@@ -174,7 +175,7 @@ auto resolveOperators(Reader& reader, const json::Value& carrier, const std::str
         }
         if (!used.back().pack)
             return reader.fail(at, "GPU node pack '" + id + "' is not in this engine's shaders", Result::UnsupportedBinary);
-        const auto stored = packs.at(index)["table"].string();
+        const auto stored = packs[index].table;
         if (stored != operatorTableText(pack->table))
             return reader.fail(at, "GPU node pack '" + id + "' does not match this engine's shaders (package " +
                 std::string(stored.substr(0, 16)) + ", engine " + operatorTableText(pack->table) +
@@ -186,10 +187,9 @@ auto resolveOperators(Reader& reader, const json::Value& carrier, const std::str
     for (auto index = std::size_t{}; index < operators.size(); ++index)
     {
         const auto at = path(where + ".operators", index);
-        const auto name = operators.at(index)["name"].string();
-        auto key = std::int64_t{};
+        const auto name = operators[index].name;
         const auto slash = name.find('/');
-        if (!reader.whole(operators.at(index)["op"], 0, 0xffff, key) || slash == std::string_view::npos)
+        if (operators[index].number > 0xffff || slash == std::string_view::npos)
             return reader.fail(at, "expected a number and a full operator name");
         const auto id = name.substr(0, slash);
         const auto declared = std::find_if(used.begin(), used.end(), [&](const auto& item) { return item.id == id; });
@@ -201,10 +201,10 @@ auto resolveOperators(Reader& reader, const json::Value& carrier, const std::str
         if (entry == pack->operators.end() && declared->project())
             return reader.fail(at, "GPU node pack '" + declared->id + "' in this game's shaders (" + pack->version + ") has no operator '" +
                 std::string(name.substr(slash + 1, 256)) + "'; the effect was exported with " +
-                std::string((*declared->entry)["version"].string()) + ".", Result::UnsupportedBinary);
+                std::string(declared->entry->version) + ".", Result::UnsupportedBinary);
         if (entry == pack->operators.end())
             return reader.fail(at, "unknown GPU operator '" + std::string(name.substr(0, 256)) + "'", Result::UnsupportedBinary);
-        if (!numbers.emplace(static_cast<std::uint32_t>(key), entry->second).second) return reader.fail(at, "duplicate operator number");
+        if (!numbers.emplace(operators[index].number, entry->second).second) return reader.fail(at, "duplicate operator number");
         if (!declared->project()) continue;
         declared->names.insert(entry->first);
         declared->calls.insert(pack->calls.at(static_cast<std::size_t>(entry - pack->operators.begin())));
@@ -230,8 +230,8 @@ auto resolveOperators(Reader& reader, const json::Value& carrier, const std::str
     }
     for (const auto& declared : used)
         if (uses && declared.project() && std::none_of(uses->begin(), uses->end(), [&](const auto& item) { return item.id == declared.id; }))
-            uses->push_back({declared.id, std::string((*declared.entry)["version"].string()), declared.pack->version,
-                (*declared.entry)["source"].string() != declared.pack->source});
+            uses->push_back({declared.id, std::string(declared.entry->version), declared.pack->version,
+                declared.entry->source != declared.pack->source});
     return true;
 }
 
@@ -323,14 +323,11 @@ auto usesProjectOperators(const std::uint8_t* packet, std::size_t size) noexcept
     return false;
 }
 
-auto resolvePacketOperators(const char* carrier, std::size_t length, std::vector<std::uint8_t>& packet,
-    const OperatorTable& table, draw::DescribeError* error) -> Result
+auto resolvePacketOperators(const PacketNames& names, std::vector<std::uint8_t>& packet, const OperatorTable& table,
+    draw::DescribeError* error) -> Result
 {
     auto reader = detail::Reader{};
-    auto value = json::Value{};
-    auto ok = carrier && json::parse(std::string_view(carrier, length), value) && value.isObject();
-    if (!ok) reader.fail("packet", "expected a JSON object");
-    ok = ok && detail::resolveOperators(reader, value, "packet", packet, table);
+    const auto ok = detail::resolveOperators(reader, names, "packet", packet, table);
     if (error) *error = reader.error;
     return ok ? Result::Ok : reader.error.result;
 }

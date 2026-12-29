@@ -96,21 +96,18 @@ internal static class SpawnablePackageBinaryTests
         var decoded = SpawnableGroupPackageBinary.Deserialize(binary);
         Require(decoded.ParentBytecode.SequenceEqual(package.ParentBytecode), "Round-trip parent bytecode changed.");
         Require(decoded.RootRenderConfiguration.SequenceEqual(package.RootRenderConfiguration), "Round-trip root render configuration changed.");
-        Require(decoded.RootGpuPrograms.SequenceEqual(EffectiveGpuPrograms(package.RootGpuPrograms)), "Round-trip root GPU programs changed.");
-        Require(JsonSerializer.SerializeToUtf8Bytes(decoded.RootGpuContainers).SequenceEqual(JsonSerializer.SerializeToUtf8Bytes(package.RootGpuContainers)), "Round-trip root GPU containers changed.");
+        Require(SameGpu(decoded.RootGpuContainers, decoded.RootGpuPrograms, package.RootGpuContainers, package.RootGpuPrograms), "Round-trip root GPU programs changed.");
         Require(decoded.Templates.Count == package.Templates.Count, "Round-trip template count changed.");
         foreach (var pair in decoded.Templates.Zip(package.Templates))
         {
             Require(pair.First.Bytecode.SequenceEqual(pair.Second.Bytecode), "Round-trip template bytecode changed.");
             Require(pair.First.RenderConfiguration.SequenceEqual(pair.Second.RenderConfiguration), "Round-trip template render configuration changed.");
-            Require(pair.First.GpuPrograms.SequenceEqual(EffectiveGpuPrograms(pair.Second.GpuPrograms)), "Round-trip template GPU programs changed.");
+            Require(SameGpu(pair.First.GpuContainers, pair.First.GpuPrograms, pair.Second.GpuContainers, pair.Second.GpuPrograms), "Round-trip template GPU programs changed.");
             Require(pair.First.CpuPrograms.SequenceEqual(pair.Second.CpuPrograms), "Round-trip template CPU programs changed.");
         }
         Require(decoded.ParentBytecode.SequenceEqual(package.ParentBytecode) &&
             decoded.RootRenderConfiguration.SequenceEqual(package.RootRenderConfiguration) &&
-            decoded.RootGpuPrograms.SequenceEqual(EffectiveGpuPrograms(package.RootGpuPrograms)) &&
-            JsonSerializer.SerializeToUtf8Bytes(decoded.RootGpuContainers)
-                .SequenceEqual(JsonSerializer.SerializeToUtf8Bytes(package.RootGpuContainers)) &&
+            SameGpu(decoded.RootGpuContainers, decoded.RootGpuPrograms, package.RootGpuContainers, package.RootGpuPrograms) &&
             decoded.AutoDestroyWhenIdle == package.AutoDestroyWhenIdle &&
             decoded.HasDeferredSignals == package.HasDeferredSignals &&
             decoded.HasChildDeferredSignals == package.HasChildDeferredSignals &&
@@ -122,7 +119,7 @@ internal static class SpawnablePackageBinaryTests
                 pair.First.SignalTypeId == pair.Second.SignalTypeId &&
                 pair.First.Bytecode.SequenceEqual(pair.Second.Bytecode) &&
                 pair.First.RenderConfiguration.SequenceEqual(pair.Second.RenderConfiguration) &&
-                pair.First.GpuPrograms.SequenceEqual(EffectiveGpuPrograms(pair.Second.GpuPrograms)) &&
+                SameGpu(pair.First.GpuContainers, pair.First.GpuPrograms, pair.Second.GpuContainers, pair.Second.GpuPrograms) &&
                 pair.First.ParentContainerId == pair.Second.ParentContainerId &&
                 pair.First.CpuPrograms.SequenceEqual(pair.Second.CpuPrograms) &&
                 pair.First.Inputs.SequenceEqual(pair.Second.Inputs) &&
@@ -131,9 +128,7 @@ internal static class SpawnablePackageBinaryTests
                 SameOptional(pair.First.CapturedInputs, pair.Second.CapturedInputs) &&
                 SameOptional(pair.First.SignalInputs, pair.Second.SignalInputs) &&
                 SameOptional(pair.First.SignalOutputs, pair.Second.SignalOutputs) &&
-                pair.First.Lifecycle == pair.Second.Lifecycle &&
-                JsonSerializer.SerializeToUtf8Bytes(pair.First.GpuContainers)
-                    .SequenceEqual(JsonSerializer.SerializeToUtf8Bytes(pair.Second.GpuContainers))) &&
+                pair.First.Lifecycle == pair.Second.Lifecycle) &&
             SameGameIoPorts(decoded.GameIoPorts, package.GameIoPorts) &&
             decoded.DestroyRoutes.Count == package.DestroyRoutes.Count &&
             decoded.DestroyRoutes.Zip(package.DestroyRoutes).All(pair =>
@@ -158,18 +153,19 @@ internal static class SpawnablePackageBinaryTests
         var invalidBoolean = binary.ToArray();
         invalidBoolean[28] = 2; // autoDestroyWhenIdle, after the header and the empty target engine
         Reject(() => SpawnableGroupPackageBinary.Deserialize(invalidBoolean), "invalid portable package boolean");
-        var invalidRootPrograms = binary.ToArray();
-        invalidRootPrograms[RootGpuProgramsOffset(package) + sizeof(int)] = 0xff;
-        Reject(() => SpawnableGroupPackageBinary.Deserialize(invalidRootPrograms), "invalid root GPU program UTF-8");
-        if (package.Templates.Count != 0)
+        // The GPU work of each scope is a block that is checked; the JSON of an older tool is refused by name.
+        foreach (var block in package.Templates.Select(Gpu).Append(Gpu(package)).Where(block => block.Length != 0))
         {
-            // Template GPU program blobs follow the root one; corrupt the last byte of the last template's blob.
-            var end = RootGpuProgramsOffset(package) + sizeof(int) + EffectiveGpuPrograms(package.RootGpuPrograms).Length;
-            foreach (var template in package.Templates)
-                end += sizeof(int) + EffectiveGpuPrograms(template.GpuPrograms).Length;
-            var invalidTemplatePrograms = binary.ToArray();
-            invalidTemplatePrograms[end - 1] = 0xff;
-            Reject(() => SpawnableGroupPackageBinary.Deserialize(invalidTemplatePrograms), "invalid template GPU program UTF-8");
+            var at = binary.AsSpan().IndexOf(block);
+            Require(at >= 0, "The package holds the block of each scope with GPU work.");
+            foreach (var (place, value, what) in new[] { (16, (byte)0xff, "damaged"), (24, (byte)1, "damaged"), (4, (byte)2, "export the effect again"), (0, (byte)'{', "export the effect again") })
+            {
+                var changed = binary.ToArray();
+                changed[at + place] = value;
+                try { SpawnableGroupPackageBinary.Deserialize(changed); }
+                catch (InvalidDataException error) when (error.Message.Contains(what, StringComparison.Ordinal)) { continue; }
+                throw new InvalidOperationException($"A GPU block with byte {place} changed must be refused with '{what}'.");
+            }
         }
         return binary;
     }
@@ -177,9 +173,7 @@ internal static class SpawnablePackageBinaryTests
     private static byte[] VerifyOlderContainerRejected(SpawnableGroupPackage package)
     {
         var current = SpawnableGroupPackageBinary.Serialize(package);
-        var rootGpuContainers = JsonSerializer.SerializeToUtf8Bytes(package.RootGpuContainers);
-        var rootTailBytes = sizeof(int) + package.RootRenderConfiguration.Length +
-            sizeof(int) + rootGpuContainers.Length + TailProgramBytes(package);
+        var rootTailBytes = sizeof(int) + package.RootRenderConfiguration.Length + TailProgramBytes(package);
         var legacy = current.AsSpan(0, current.Length - rootTailBytes).ToArray();
         BinaryPrimitives.WriteUInt16LittleEndian(legacy.AsSpan(4), 2);
         BinaryPrimitives.WriteUInt64LittleEndian(legacy.AsSpan(8), (ulong)legacy.Length);
@@ -203,28 +197,21 @@ internal static class SpawnablePackageBinaryTests
         return legacy;
     }
 
-    private static int TailProgramBytes(SpawnableGroupPackage package) =>
-        sizeof(int) + EffectiveGpuPrograms(package.RootGpuPrograms).Length +
-        package.Templates.Sum(template => sizeof(int) + EffectiveGpuPrograms(template.GpuPrograms).Length);
+    private static int TailProgramBytes(SpawnableGroupPackage package) => sizeof(int) + Gpu(package).Length;
 
-    private static byte[] EffectiveGpuPrograms(byte[] bytes) => bytes.Length == 0 ? EmptyGpuPrograms : bytes;
+    private static byte[] Gpu(SpawnableGroupPackage package) => SpawnableGroupPackageBinary.GpuBlock(package.RootGpuContainers, package.RootGpuPrograms);
+    private static byte[] Gpu(SpawnableTemplate template) => SpawnableGroupPackageBinary.GpuBlock(template.GpuContainers, template.GpuPrograms);
 
-    // The root GPU program blob (length, then bytes) is the first program blob written; CPU program blobs follow
-    // the GPU ones, so the offset is found in the serialized package rather than counted from its end.
-    private static int RootGpuProgramsOffset(SpawnableGroupPackage package)
-    {
-        var binary = SpawnableGroupPackageBinary.Serialize(package);
-        var programs = EffectiveGpuPrograms(package.RootGpuPrograms);
-        var blob = new byte[sizeof(int) + programs.Length];
-        BinaryPrimitives.WriteInt32LittleEndian(blob, programs.Length);
-        programs.CopyTo(blob, sizeof(int));
-        var offset = binary.AsSpan().IndexOf(blob);
-        if (offset < 0) throw new InvalidOperationException("The root GPU program blob is missing from the package.");
-        return offset;
-    }
+    /// <summary>The same GPU work: what a package stores of both is the same.</summary>
+    public static bool SameGpu(IReadOnlyList<GraphNodeSnapshot> containers, byte[] programs, IReadOnlyList<GraphNodeSnapshot> otherContainers, byte[] otherPrograms) =>
+        SpawnableGroupPackageBinary.GpuBlock(containers, programs).AsSpan().SequenceEqual(SpawnableGroupPackageBinary.GpuBlock(otherContainers, otherPrograms));
 
     private static byte[] VerifyRootPayloads()
     {
+        Require(SpawnableGroupPackageBinary.GpuBlock([], []).Length == 0 &&
+            SpawnableGroupPackageBinary.GpuBlock([], "{\"version\":1,\"programs\":[],\"ancestorProducers\":[]}"u8.ToArray()).Length == 0 &&
+            SpawnableGroupPackageBinary.GpuBlock([], "{\"version\":1,\"programs\":[],\"parentScopes\":[null]}"u8.ToArray()).Length != 0,
+            "A scope without GPU work has no block, and nothing that it names is left out in silence.");
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
         void Draw(string asset)
         {

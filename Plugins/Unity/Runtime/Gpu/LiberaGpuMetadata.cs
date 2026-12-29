@@ -199,18 +199,18 @@ namespace LiberaFx.Unity
             new LiberaGpuProgram(payload, index, rendererIndex, effect);
 
         /// <summary>
-        /// One program delivery on its own (a GPU program manifest entry's "delivery", or a standalone .lfxgpu bundle),
+        /// One program on its own: the bytes of a .lfxgpu file (an LFGE block with one program),
         /// read and checked by Core (libera_gpu_payload_read_program) with the program rules of a package scope.
         /// </summary>
-        public static LiberaGpuProgram Parse(string deliveryJson)
+        public static LiberaGpuProgram Parse(byte[] bundle)
         {
-            if (string.IsNullOrEmpty(deliveryJson)) throw new ArgumentException("GPU delivery is empty.");
+            if (bundle == null || bundle.Length == 0) throw new ArgumentException("GPU bundle is empty.");
             try
             {
-                using var payload = NativeGpuPayload.ReadProgram(Encoding.UTF8.GetBytes(deliveryJson));
-                if (payload.Info.programCount != 1) throw new ArgumentException("A GPU delivery holds one program.");
+                using var payload = NativeGpuPayload.ReadProgram(bundle);
+                if (payload.Info.programCount != 1) throw new ArgumentException("A GPU bundle holds one program.");
                 var program = FromCore(payload, 0, 0);
-                if (!program.HasRenderGraph) throw new ArgumentException("A GPU delivery needs one renderer binding.");
+                if (!program.HasRenderGraph) throw new ArgumentException("A GPU bundle needs one renderer binding.");
                 return program;
             }
             catch (InvalidOperationException error)

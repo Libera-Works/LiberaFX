@@ -17,7 +17,7 @@ internal static class GpuFastMathTests
 {
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Create(byte[] data, ulong bytes, uint active, ulong budget, uint events, uint instructions, out ulong host);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Release(ulong host);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Read(byte[]? containers, ulong containerBytes, byte[] programs, ulong programBytes,
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Read(byte[] gpu, ulong gpuBytes,
         byte[] render, ulong renderBytes, uint featureLevel, out nint payload, byte[] message, ulong messageCapacity);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void Destroy(nint payload);
 
@@ -52,12 +52,10 @@ internal static class GpuFastMathTests
             Require(Export<Release>("libera_spawnable_host_release")(host) == 0, "release");
             // The engines read the scope's GPU programs through Core (libera_gpu_payload_read): the LGPK kernel and
             // Render-stage validators run here.
-            var containers = JsonSerializer.SerializeToUtf8Bytes(package.RootGpuContainers,
-                new JsonSerializerOptions(JsonSerializerDefaults.Web) { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } });
+            var gpu = SpawnableGroupPackageBinary.GpuBlock(package.RootGpuContainers, package.RootGpuPrograms);
             var configuration = package.RootRenderConfiguration;
             var message = new byte[512];
-            result = Export<Read>("libera_gpu_payload_read")(containers, (ulong)containers.Length, package.RootGpuPrograms,
-                (ulong)package.RootGpuPrograms.Length, configuration, (ulong)configuration.Length, 0, out var payload, message, (ulong)message.Length);
+            result = Export<Read>("libera_gpu_payload_read")(gpu, (ulong)gpu.Length, configuration, (ulong)configuration.Length, 0, out var payload, message, (ulong)message.Length);
             Require(result == 0, "Core reads the Fast-op programs: " + System.Text.Encoding.UTF8.GetString(message).TrimEnd('\0'));
             Export<Destroy>("libera_gpu_payload_destroy")(payload);
         }

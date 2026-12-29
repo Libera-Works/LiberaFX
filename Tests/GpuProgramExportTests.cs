@@ -11,7 +11,7 @@ using LiberaGpu.UnrealExport;
 
 // #139: a standalone .lfxgpu file is one GPU program delivery. The bytes LiberaGpu.UnrealExport writes, the committed
 // Unreal fixture and the gpu_export_bundle delivery are read by Core's readGpuProgram (libera_gpu_payload_read_program)
-// in the native library the Unreal importer uses; the old SourceExport bundle envelope is rejected.
+// in the native library the Unreal importer uses; a file of an older tool (JSON) is refused by name.
 internal static class GpuProgramExportTests
 {
     private const int Ok = 0;
@@ -37,7 +37,7 @@ internal static class GpuProgramExportTests
     }
 
     [DllImport("liberafx_native")]
-    private static extern int libera_gpu_payload_read_program(byte[] delivery, ulong deliveryBytes, out IntPtr payload,
+    private static extern int libera_gpu_payload_read_program(byte[] gpu, ulong gpuBytes, out IntPtr payload,
         byte[] message, ulong messageCapacity);
     [DllImport("liberafx_native")]
     private static extern void libera_gpu_payload_destroy(IntPtr payload);
@@ -63,7 +63,7 @@ internal static class GpuProgramExportTests
         // The exporter's default bindings: the packets, resource path and default Sprite Render Graph Core reads back.
         var program = GpuSamples.CreateEmitter() with { Resources = [new() { Id = "billboardTexture", Kind = ResourceKind.Texture2D }] };
         var bundle = UnrealGpuExporter.Compile(program, new Dictionary<string, string> { ["billboardTexture"] = "/Game/FX/T_Spark.T_Spark" });
-        var bytes = Encoding.UTF8.GetBytes(UnrealGpuExporter.Serialize(bundle));
+        var bytes = UnrealGpuExporter.Serialize(bundle);
         ReadAndCheck("exported delivery", bytes, payload =>
         {
             var info = ReadProgram(payload);
@@ -80,7 +80,7 @@ internal static class GpuProgramExportTests
         var renderId = GpuCompiler.Compile(program).Flow.Single(flow => flow.Kind == FlowKind.RenderSprite).Id;
         var white = UnrealGpuExporter.Compile(program, new Dictionary<string, string> { ["billboardTexture"] = "builtin:white" },
             [new(renderId, SizeScale: 100)]);
-        var whiteBytes = Encoding.UTF8.GetBytes(UnrealGpuExporter.Serialize(white));
+        var whiteBytes = UnrealGpuExporter.Serialize(white);
         ReadAndCheck("explicit white delivery", whiteBytes, payload => Check(ReadProgram(payload).RendererCount == 1, "white renderer"));
 
         // The committed Unreal fixture is what the exporter writes today.
@@ -91,14 +91,14 @@ internal static class GpuProgramExportTests
             File.WriteAllBytes(fixture, whiteBytes);
         var fixtureBytes = File.ReadAllBytes(fixture);
         ReadAndCheck("committed white-emitter.lfxgpu", fixtureBytes, _ => { });
-        Check(JsonNode.DeepEquals(JsonNode.Parse(fixtureBytes), JsonNode.Parse(whiteBytes)),
+        Check(fixtureBytes.AsSpan().SequenceEqual(whiteBytes),
             "white-emitter.lfxgpu matches the exporter (regenerate it: --gpu-program-export with LIBERAFX_UPDATE_WHITE_FIXTURE=1)");
 
         // gpu_export_bundle returns the same delivery for a GPU Particle node (with programSequence and nodeId).
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager()) { AutoDestroyWhenIdle = false };
         var node = graph.CreateNode(new("GpuParticle"));
         var delivery = GpuProgramDeliveryService.Create(new GraphSnapshot([graph.CreateSnapshot().Nodes.Single(n => n.Id == node.Id)], []), 5).Single();
-        ReadAndCheck("gpu_export_bundle delivery", Encoding.UTF8.GetBytes(JsonSerializer.Serialize(delivery, GpuParticleEditorService.Json)),
+        ReadAndCheck("gpu_export_bundle delivery", PackageBlock.WriteProgram(JsonSerializer.SerializeToUtf8Bytes(delivery, GpuParticleEditorService.Json)),
             payload =>
             {
                 var info = ReadProgram(payload);
@@ -107,18 +107,13 @@ internal static class GpuProgramExportTests
 
         OperatorNames(repositoryRoot, program, bytes);
 
-        // The old source bundle envelope (kernels[].packet, textures[].objectPath) is not a program delivery.
-        var old = JsonNode.Parse(bytes)!.AsObject();
-        old["kernels"] = new JsonArray(bundle.RegisterKernels.Select(kernel => (JsonNode)new JsonObject
-            { ["id"] = kernel.Id, ["stage"] = kernel.Stage.ToString(), ["packet"] = kernel.Base64 }).ToArray());
-        old["textures"] = new JsonArray(new JsonObject { ["id"] = "billboardTexture", ["objectPath"] = "/Game/FX/T_Spark.T_Spark" });
-        old.Remove("registerKernels");
-        old.Remove("resourceAssetPaths");
+        // A .lfxgpu file of an older tool was the delivery as JSON.
         var message = new byte[512];
-        var oldBytes = Encoding.UTF8.GetBytes(old.ToJsonString());
+        var oldBytes = Delivery(bytes);
         var result = libera_gpu_payload_read_program(oldBytes, (ulong)oldBytes.Length, out var rejected, message, (ulong)message.Length);
-        Check(result != Ok && rejected == IntPtr.Zero, "the old SourceExport bundle envelope is rejected");
-        Console.WriteLine("GPU program export: exported, white and gpu_export_bundle deliveries read through Core; the old bundle envelope is rejected.");
+        Check(result != Ok && rejected == IntPtr.Zero && Encoding.UTF8.GetString(message).Contains("export the effect again", StringComparison.Ordinal),
+            "a JSON file of an older tool is refused");
+        Console.WriteLine("GPU program export: exported, white and gpu_export_bundle deliveries read through Core; a JSON file of an older tool is refused.");
     }
 
     // #318: an effect without GPU operators writes packets (its sprites' Render Graphs), but must not pay for building the
@@ -157,7 +152,7 @@ internal static class GpuProgramExportTests
 
         // A package compiled against another instruction table is refused by Core, which names the pack.
         var table = GpuOperatorNames.Packs.Single().Table;
-        var other = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(delivery).Replace($"\"table\":\"{table}\"", "\"table\":\"00000000\"", StringComparison.Ordinal));
+        var other = PackageBlock.WriteProgram(Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(Delivery(delivery)).Replace($"\"table\":\"{table}\"", "\"table\":\"00000000\"", StringComparison.Ordinal)));
         var message = new byte[1024];
         Check(libera_gpu_payload_read_program(other, (ulong)other.Length, out _, message, (ulong)message.Length) != Ok &&
             Encoding.UTF8.GetString(message).Contains("'libera.nodes.gpu' does not match this engine's shaders", StringComparison.Ordinal),
@@ -177,6 +172,10 @@ internal static class GpuProgramExportTests
             shown.Contains("has no pack name", StringComparison.Ordinal) && shown.Contains(GpuOperatorNames.ConvertCommand, StringComparison.Ordinal),
             $"a project with bare names says how to convert it: {shown}");
     }
+
+    // The JSON of the one program in a .lfxgpu file.
+    private static byte[] Delivery(byte[] file) =>
+        Encoding.UTF8.GetBytes(JsonNode.Parse(PackageBlock.Read(PackageBlocks.GpuBlock, file))!["programs"]!.AsArray().Single()!["delivery"]!.ToJsonString());
 
     private static void ReadAndCheck(string what, byte[] bytes, Action<IntPtr> check)
     {

@@ -296,8 +296,8 @@ internal static class ParticleSpriteAnimationTests
                 var packed = SpawnableGroupPackageBinary.Serialize(package);
                 var unpacked = SpawnableGroupPackageBinary.Deserialize(packed);
                 Require(unpacked.RootRenderConfiguration.AsSpan().SequenceEqual(package.RootRenderConfiguration) &&
-                    unpacked.RootGpuPrograms.AsSpan().SequenceEqual(package.RootGpuPrograms) &&
-                    System.Text.Encoding.UTF8.GetString(packed).Contains("{\"$library\":\""),
+                    SpawnablePackageBinaryTests.SameGpu(unpacked.RootGpuContainers, unpacked.RootGpuPrograms, package.RootGpuContainers, package.RootGpuPrograms) &&
+                    (gpu || System.Text.Encoding.UTF8.GetString(packed).Contains("{\"$library\":\"")),
                     "The sprite timeline goes through the package library block and comes back unchanged.");
                 using var json = JsonDocument.Parse(gpu ? package.RootGpuPrograms : package.RootRenderConfiguration);
                 var root = json.RootElement;
@@ -311,7 +311,13 @@ internal static class ParticleSpriteAnimationTests
                 {
                     var name = $"{(gpu ? "gpu" : "cpu")}-{(layered ? "composition" : "sequence")}";
                     File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(package));
-                    File.WriteAllBytes(Path.Combine(directory, name + ".json"), gpu ? package.RootGpuPrograms : package.RootRenderConfiguration);
+                    if (gpu)
+                    {
+                        using var programs = JsonDocument.Parse(package.RootGpuPrograms);
+                        File.WriteAllBytes(Path.Combine(directory, name + ".lfxgpu"),
+                            LiberaFx.Tests.UnityGpuFixtureExport.Bundle(programs.RootElement.GetProperty("programs")[0].GetProperty("delivery")));
+                    }
+                    else File.WriteAllBytes(Path.Combine(directory, name + ".json"), package.RootRenderConfiguration);
                 }
                 if (gpu)
                 {
@@ -333,10 +339,7 @@ internal static class ParticleSpriteAnimationTests
                             "The GPU sprite must draw with its material, which holds the sprite texture.");
                     }
                     if (directory is not null && !layered)
-                    {
                         File.WriteAllBytes(Path.Combine(directory, "gpu-disabled.lfxp"), SpawnableGroupPackageBinary.Serialize(legacyPackage));
-                        File.WriteAllBytes(Path.Combine(directory, "gpu-disabled.json"), legacyPackage.RootGpuPrograms);
-                    }
                     Require(graph.History.Undo() && GraphSnapshot.ContentEquals(after, graph.CreateSnapshot()), "GPU animation toggle did not undo.");
                 }
                 LibraryFlow(graph, graph.GetNode(id), layered);

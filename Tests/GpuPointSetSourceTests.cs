@@ -231,10 +231,8 @@ internal static class GpuPointSetSourceTests
         Check(Export<Release>("libera_spawnable_host_release")(host));
 
         // The packets as the engines read them: the second Emit Event carries the number of its name (#347).
-        var containers = JsonSerializer.SerializeToUtf8Bytes(package.RootGpuContainers,
-            new JsonSerializerOptions(JsonSerializerDefaults.Web) { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } });
-        byte[] programs = package.RootGpuPrograms, render = package.RootRenderConfiguration, message = new byte[512];
-        Require(Export<ReadPayload>("libera_gpu_payload_read")(containers, (ulong)containers.Length, programs, (ulong)programs.Length, render, (ulong)render.Length, 0,
+        byte[] gpu = SpawnableGroupPackageBinary.GpuBlock(package.RootGpuContainers, package.RootGpuPrograms), render = package.RootRenderConfiguration, message = new byte[512];
+        Require(Export<ReadPayload>("libera_gpu_payload_read")(gpu, (ulong)gpu.Length, render, (ulong)render.Length, 0,
             out var payload, message, (ulong)message.Length) == 0, "Core reads the programs: " + System.Text.Encoding.UTF8.GetString(message).TrimEnd('\0'));
         Export<DestroyPayload>("libera_gpu_payload_destroy")(payload);
 
@@ -402,7 +400,7 @@ internal static class GpuPointSetSourceTests
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Create(byte[] data, ulong bytes, uint active, ulong budget, uint events, uint instructions, out ulong host);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Advance(ulong host, double time, double delta);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Release(ulong host);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ReadPayload(byte[]? containers, ulong containerBytes, byte[] programs, ulong programBytes,
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ReadPayload(byte[] gpu, ulong gpuBytes,
         byte[] render, ulong renderBytes, uint featureLevel, out nint payload, byte[] message, ulong messageCapacity);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void DestroyPayload(nint payload);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GpuData(ulong host, byte[] container, ulong instanceId, uint[]? output, uint capacity, out uint words);

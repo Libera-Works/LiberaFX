@@ -128,8 +128,7 @@ int main(int argc, char** argv)
     auto package = liberafx::SpawnablePackage{};
     package.rootRenderConfiguration = bytes("{\"x\":" + reference(entries[0]) + "}");
     require(!libs::expand(entries, package));
-    package.rootGpuProgramsJson = bytes("{\"y\":" + reference(entries[1]) + "}");
-    package.rootRenderConfiguration = bytes("{\"x\":" + reference(entries[0]) + "}");
+    package.rootRenderConfiguration = bytes("{\"x\":" + reference(entries[0]) + ",\"y\":" + reference(entries[1]) + "}");
     require(libs::expand(entries, package));
 
     // #215/#244: a soft library file (.lfxpts) registers its content by key (counted); a package naming it is missing it

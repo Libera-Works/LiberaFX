@@ -10,6 +10,7 @@
 #include "Engine/SceneCapture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "ImageUtils.h"
+#include "LiberaGpuBundleRows.h"
 #include "LiberaTestCapture.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -476,14 +477,14 @@ TSharedPtr<FJsonObject> LiberaGpuReadReference(const FString& name)
 
 ULiberaGpuEffectAsset* LiberaGpuReadFixture(const FString& name, FString& error)
 {
-    FString text;
-    if (!FFileHelper::LoadFileToString(text, *LiberaGpuFixturePath(name + TEXT(".lfxgpu"))))
+    auto bundle = TArray<uint8>{};
+    if (!FFileHelper::LoadFileToArray(bundle, *LiberaGpuFixturePath(name + TEXT(".lfxgpu"))))
     {
         error = TEXT("Missing generated canonical UE GPU fixture.");
         return nullptr;
     }
     auto asset = NewObject<ULiberaGpuEffectAsset>();
-    return asset->ImportBundle(text, error) ? asset : nullptr;
+    return asset->ImportBundle(bundle, error) ? asset : nullptr;
 }
 
 // The compiled kernels of a canonical reference fixture (math, noise, noiseguards): each kernel is evaluated on its own,
@@ -720,10 +721,10 @@ bool FLiberaGpuDefaultEmitterRendererTest::RunTest(const FString& parameters)
     auto previousState = TWeakPtr<FLiberaGpuState, ESPMode::ThreadSafe>(state);
     auto previousResources = TWeakPtr<FLiberaGpuParticleResources, ESPMode::ThreadSafe>(state->ParticleResources);
     auto consumerResources = TSharedPtr<FLiberaGpuParticleResources, ESPMode::ThreadSafe>(state->ParticleResources);
-    FString editedBundle;
-    if (FFileHelper::LoadFileToString(editedBundle, *LiberaGpuFixturePath(TEXT("white-emitter.lfxgpu"))))
+    auto editedBundle = TArray<uint8>{};
+    if (FFileHelper::LoadFileToArray(editedBundle, *LiberaGpuFixturePath(TEXT("white-emitter.lfxgpu"))))
     {
-        editedBundle = editedBundle.Replace(TEXT("\"sizeScale\":100"), TEXT("\"sizeScale\":50"));
+        if (auto* renderer = LiberaGpuBundle::Row<liberafx::blocks::GpuRendererRecord>(editedBundle)) renderer->sizeScale = 50;
         auto smallerAsset = ULiberaGpuEffectAsset::CreateInMemory(actor, editedBundle, error);
         TestTrue(TEXT("Accepted renderer edit can replace the GPU runtime effect"), smallerAsset && runtime->SetEffect(smallerAsset));
         TestTrue(TEXT("Renderer edit starts a fresh renderer snapshot"), runtime->Play() && runtime->State != state);

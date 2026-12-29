@@ -35,8 +35,10 @@ public static class FormatVersions
     public const int GpuPacket = 1;
     /// <summary>GPU renderer bindings JSON.</summary>
     public const int GpuRendererBindings = 1;
-    /// <summary>GPU executable payload JSON ({"version":…,"programs":[…]}).</summary>
+    /// <summary>GPU executable payload JSON ({"version":…,"programs":[…]}): the compiler's form of an LFGE block; no package has it.</summary>
     public const int GpuExecutablePayload = 1;
+    /// <summary>LFGE block: the GPU work of a scope in LFXP, or a .lfxgpu bundle (Editor/Assets/Package/Blocks.json).</summary>
+    public const int GpuBlock = 1;
     /// <summary>LFBK baked data file (.lfxbake; docs/design/bake.md).</summary>
     public const int BakedData = 1;
     /// <summary>LFRS render target slot block; only Core writes and reads it (docs/design/slot-list-binary.md).</summary>

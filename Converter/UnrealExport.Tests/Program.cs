@@ -22,8 +22,10 @@ Check(bundle.Metadata.ContentHash == compiled.ContentHash, "IR hash");
 Check(bundle.RegisterKernels.Count == compiled.Kernels.Count, "kernel count");
 for (var i = 0; i < bundle.RegisterKernels.Count; i++)
     Check(Convert.FromBase64String(bundle.RegisterKernels[i].Base64).SequenceEqual(compiled.RegisterKernels[i].SerializeLittleEndian()), "packet");
-// The file is one program delivery (programs[i].delivery of a package), the shape Core's readGpuProgram reads.
-var json = JsonNode.Parse(UnrealGpuExporter.Serialize(bundle))!;
+// The file is an LFGE block with one program, which Core's readGpuProgram reads.
+JsonNode Written(UnrealGpuBundle exported) =>
+    JsonNode.Parse(PackageBlock.Read(PackageBlocks.GpuBlock, UnrealGpuExporter.Serialize(exported)))!["programs"]!.AsArray().Single()!["delivery"]!;
+var json = Written(bundle);
 Check(json["metadata"]!["purpose"]!.GetValue<string>() == "SourceExport", "purpose");
 Check(!json["metadata"]!["runtimeExecuted"]!.GetValue<bool>(), "runtime execution");
 Check(json["purpose"] is null && json["kernels"] is null && json["textures"] is null, "no source-bundle envelope");
@@ -40,7 +42,7 @@ var whitePaths = new Dictionary<string, string> { ["billboardTexture"] = "builti
 var renderId = compiled.Flow.Single(flow => flow.Kind == FlowKind.RenderSprite).Id;
 var whiteBundle = UnrealGpuExporter.Compile(program, whitePaths,
     [new(renderId, SizeScale: 100)]);
-var whiteJson = JsonNode.Parse(UnrealGpuExporter.Serialize(whiteBundle))!;
+var whiteJson = Written(whiteBundle);
 Check(whiteJson["resourceAssetPaths"]!["billboardTexture"]!.GetValue<string>() == "builtin:white", "explicit white token");
 Check(whiteJson["rendererBindings"]![0]!["material"]!.GetValue<string>() == "builtin:default-sprite-alpha" &&
     whiteJson["rendererBindings"]![0]!["sizeScale"]!.GetValue<float>() == 100, "actual draw presets");
@@ -89,7 +91,7 @@ Console.WriteLine("PASS Unreal GPU program delivery");
 
 if (args.Length == 2 && args[0] == "--white-fixture")
 {
-    File.WriteAllText(args[1], UnrealGpuExporter.Serialize(whiteBundle), new System.Text.UTF8Encoding(false));
+    File.WriteAllBytes(args[1], UnrealGpuExporter.Serialize(whiteBundle));
     Console.WriteLine("PASS Exported explicit builtin white/additive fixture");
 }
 

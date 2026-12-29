@@ -42,7 +42,7 @@ void entry(std::vector<std::uint8_t>& bytes, std::uint8_t kind, std::uint8_t str
 // the blocks they announce: a fixed-step block (flag 2) and then the dependency table (flag 16).
 auto package(bool fixedStep, const std::vector<std::uint8_t>& table) -> std::vector<std::uint8_t>
 {
-    auto bytes = std::vector<std::uint8_t>(70, 0);
+    auto bytes = std::vector<std::uint8_t>(66, 0);
     std::memcpy(bytes.data(), "LFXP", 4);
     put(bytes.data() + 4, liberafx::formatVersions::kLbSpawnablePackageBinary, 2);
     put(bytes.data() + 6, 24, 2);

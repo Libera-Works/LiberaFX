@@ -23,16 +23,10 @@
       }
     },
     {
-      "why": "The GPU programs of an effect, and the names of the GPU operators. Goes with the block LFGE (stage B1); the project's own table of operators with LFSH (stage B2).",
+      "why": "What a scope's GPU work takes from the render configuration, which goes with the block LFDR; the project's own table of operators goes with LFSH (stage B2).",
       "files": {
         "Core/Source/Gpu/LbGpuPayload.cpp": 1,
-        "Core/Source/Gpu/LbGpuPayloadCodec.cpp": 0,
-        "Core/Source/Gpu/LbGpuPayloadDetail.h": 0,
-        "Core/Source/Gpu/LbGpuPayloadFluid.cpp": 0,
-        "Core/Source/Gpu/LbGpuPayloadOperators.cpp": 2,
-        "Core/Source/Gpu/LbGpuPayloadPacket.cpp": 0,
-        "Core/Source/Gpu/LbGpuPayloadProgram.cpp": 0,
-        "Core/Source/Gpu/LbGpuPayloadTopology.cpp": 0,
+        "Core/Source/Gpu/LbGpuPayloadOperators.cpp": 1,
         "Core/include/liberafx/engine/Gpu/LbGpuPayload.h": 0
       }
     },
@@ -52,7 +46,6 @@
     {
       "why": "Readers of the plugins beside Core's for the packages of effects. Go with stage B2.",
       "files": {
-        "Plugins/Godot/src/Gpu/LiberaFxGodotFluidPool.cpp": 1,
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaMixedGpuScene.h": 0,
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderState.cpp": 2,
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderStateImpl.h": 0

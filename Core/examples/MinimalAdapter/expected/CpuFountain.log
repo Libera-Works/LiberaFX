@@ -3,7 +3,6 @@ root
   draw 0 sprite node=13e3ab4a target=0 group=0 order=0 bounds=0
   procedural 0 texture node=e03c2442 resolution=256 inputs=0 constant=1 identity=152 bytes=540768
   procedural 1 material node=f27aa9a0 resolution=256 inputs=0 constant=1 identity=260 bytes=16432 texture0=e03c2442
-  gpu containers=0 programs=0 fluid2d=0 fluid3d=0 generated=0
 frame 0 t=0.0000 scopes=1 active=0 13e3ab4a=0
 frame 10 t=0.1667 scopes=1 active=50 13e3ab4a=50
 frame 20 t=0.3333 scopes=1 active=100 13e3ab4a=100

@@ -1277,12 +1277,6 @@ struct SpawnableHost::Impl final {
   // is never lifetime-less. Waiting Signals and Field publishing are checked as before.
   // A scope that draws nothing (only Signals and values, #369) is not lifetime-less: it is over once it is idle.
   auto lifetimeless(const ScopeRef &scope) const -> bool;
-  // The compiler writes a scope's GPU containers as a JSON array; "[]" (or nothing) means none.
-  static auto hasGpuContainers(const std::vector<std::uint8_t> &json) noexcept -> bool {
-    return std::any_of(json.begin(), json.end(), [](std::uint8_t byte) {
-      return byte != '[' && byte != ']' && byte != ' ' && byte != '\t' && byte != '\r' && byte != '\n';
-    });
-  }
   bool rootDraws = false; // the root has a renderer (its render configuration lists it) or gives post process values
   using RetirementCursor = spawnable_host_detail::RetirementCursor;
   using FinishCursor = spawnable_host_detail::FinishCursor;

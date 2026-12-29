@@ -17,14 +17,12 @@ inline constexpr std::uint16_t kLbVfxProgram = 1;
 inline constexpr std::uint32_t kLbCpuParticlePackage = 1;
 // CPU particle render configuration JSON ("cpuParticleVersion").
 inline constexpr std::uint32_t kLbCpuParticleRenderConfiguration = 1;
-// GPU executable payload JSON ({"version":…,"programs":[…]}) carried in LFXP.
-inline constexpr std::uint32_t kLbGpuExecutablePayload = 1;
+// LFGE block: the GPU work of a scope in LFXP, or a .lfxgpu bundle (Editor/Assets/Package/Blocks.json).
+inline constexpr std::uint32_t kLbGpuBlock = 1;
+// GPU particle programs, as the GPU layout states it (libera_gpu_layout).
+inline constexpr std::uint32_t kLbGpuMetadata = 1;
 // LGPK GPU register packet header.
 inline constexpr std::uint32_t kLbGpuPacket = 1;
-// GPU particle program metadata JSON.
-inline constexpr std::uint32_t kLbGpuMetadata = 1;
-// GPU renderer bindings JSON.
-inline constexpr std::uint32_t kLbGpuRendererBindings = 1;
 // LFBK baked data file (.lfxbake).
 inline constexpr std::uint32_t kLbBakedData = 1;
 // LFRS render target slot block, which only Core writes and reads (docs/design/slot-list-binary.md).

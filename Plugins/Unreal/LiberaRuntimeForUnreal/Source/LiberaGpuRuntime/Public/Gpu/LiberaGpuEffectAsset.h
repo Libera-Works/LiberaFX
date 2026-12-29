@@ -420,13 +420,13 @@ public:
     // A texture identity (an engine object path, or a package identity the caller resolves) to its UTexture2D; null
     // when it is missing or not a Texture2D. builtin:white and builtin:sceneDepth never reach it.
     using FTextureResolver = TFunctionRef<UTexture2D*(const FString& identity)>;
-    // Import is transactional: no field changes unless the whole program reads. Core reads and checks the JSON
-    // (liberafx/engine/Gpu/LbGpuPayload.h); ImportBundle reads a standalone .lfxgpu bundle (a program delivery) and loads its
+    // Import is transactional: no field changes unless the whole program reads. Core reads and checks it
+    // (liberafx/engine/Gpu/LbGpuPayload.h); ImportBundle reads a standalone .lfxgpu file (an LFGE block with one program) and loads its
     // textures by object path.
-    bool ImportBundle(const FString& json, FString& error);
+    bool ImportBundle(TConstArrayView<uint8> bundle, FString& error);
     bool ImportProgram(const liberafx::gpu_payload::Program& program, FTextureResolver resolve, FString& error);
     bool ValidateProgram(FString& error) const;
-    static ULiberaGpuEffectAsset* CreateInMemory(UObject* outer, const FString& bundleJson, FString& error);
+    static ULiberaGpuEffectAsset* CreateInMemory(UObject* outer, TConstArrayView<uint8> bundle, FString& error);
     static ULiberaGpuEffectAsset* CreateInMemory(UObject* outer, const liberafx::gpu_payload::Program& program,
         FTextureResolver resolve, FString& error);
 #if WITH_EDITOR

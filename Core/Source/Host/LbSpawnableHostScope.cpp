@@ -265,7 +265,7 @@ auto SpawnableHost::Impl::advanceScope(const ScopeRef &scope, double at) -> Resu
 auto SpawnableHost::Impl::lifetimeless(const ScopeRef &scope) const -> bool {
   const auto *state = scope.state;
   if (!(state ? state->draws : rootDraws) || (scope.world && !scope.world->lifetimeless()) ||
-      hasGpuContainers(state ? state->data->gpuContainersJson : packageData.rootGpuContainersJson)) {
+      !(state ? state->data->gpuBlock : packageData.rootGpuBlock).empty()) {
     return false;
   }
   return std::none_of(templates.begin(), templates.end(), [state](const auto &other) {
@@ -301,7 +301,7 @@ auto SpawnableHost::Impl::endScopeIfDone(const ScopeRef &scope, double at, bool 
   if (state ? !state->ownsTemplates : templates.empty()) {
     const auto unknownGpu = state ? !scope.world && gpu && !gpu->known && !letsGo
                                   : packageData.cpuPrograms.empty() && !(gpu && gpu->known) &&
-                                        hasGpuContainers(packageData.rootGpuContainersJson);
+                                        !packageData.rootGpuBlock.empty();
     if (!(at > record.start) || unknownGpu) {
       return Result::Ok;
     }

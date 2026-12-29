@@ -19,21 +19,16 @@ auto detail::materialParameters(Reader& reader, const json::Value& item, const s
     const auto where = path + ".materialParameters";
     if (!list.isNull() && (!list.isArray() || list.size() == 0 || list.size() > kLbMaxMaterialParameterBlocks))
         return reader.fail(where, "expected 1 to 36 material parameters");
-    struct Entry { std::int64_t channel = 0, offset = -1; std::array<float, 4> value{}; std::string name; };
-    auto entries = std::vector<Entry>{};
+    auto entries = std::vector<MaterialParameterEntry>{};
     for (auto index = 0u; index < list.size(); ++index)
     {
         const auto& value = list.at(index);
         const auto at = where + "[" + std::to_string(index) + "]";
-        auto entry = Entry{};
+        auto entry = MaterialParameterEntry{};
         entry.name = std::string(value["name"].string());
-        if (!value.isObject() || entry.name.empty() || entry.name.size() > 256) return reader.fail(at, "a material parameter needs its full name");
-        // A sprite's channels up to 19 are its own system channels.
-        const auto whole = reader.whole(value["channel"], kLbFirstModelParameterChannel, kLbLastParameterChannel, entry.channel);
-        const auto port = whole && (entry.channel == kLbWorldOffsetChannel || entry.channel == kLbWorldDirectionChannel);
-        if (!whole || entry.channel % 4 != 0 || (sprite && !port && entry.channel < kLbFirstSpriteParameterChannel))
-            return reader.fail(at, entry.name + ": the channel is not one a material parameter may use");
-        if (value.has("offset") && !reader.whole(value["offset"], 0, static_cast<std::int64_t>(stride) - (port ? 3 : 4), entry.offset))
+        if (!value.isObject() || !reader.whole(value["channel"], 0, kLbLastParameterChannel, entry.channel))
+            return reader.fail(at, "a material parameter needs its full name and its channel");
+        if (value.has("offset") && !reader.whole(value["offset"], 0, static_cast<std::int64_t>(stride) - 1, entry.offset))
             return reader.fail(at, entry.name + ": the offset is outside the Render Graph's output row");
         const auto& defaults = value["default"];
         if (!defaults.isArray() || defaults.size() != 4) return reader.fail(at, entry.name + ": needs four default values");
@@ -42,24 +37,49 @@ auto detail::materialParameters(Reader& reader, const json::Value& item, const s
             auto number = 0.0;
             if (!reader.finite(defaults.at(lane), number)) return reader.fail(at, entry.name + ": the default must be finite");
             entry.value[lane] = static_cast<float>(number);
-            if (!std::isfinite(entry.value[lane])) return reader.fail(at, entry.name + ": the default must be finite");
         }
-        for (const auto& other : entries)
-            if (other.channel == entry.channel || other.name == entry.name) return reader.fail(at, entry.name + ": listed twice");
         entries.push_back(std::move(entry));
     }
-    if (animated)
+    auto place = std::int64_t{-1};
+    if (animated && !reader.whole(item["animationOffset"], 0, static_cast<std::int64_t>(stride) - 1, place))
+        return reader.fail(path + ".animationOffset", "outside the Render Graph's output row");
+    return materialParameters(reader, std::move(entries), place, path, sprite, stride, out);
+}
+
+auto detail::materialParameters(Reader& reader, std::vector<MaterialParameterEntry> entries, std::int64_t animationOffset, const std::string& path,
+    bool sprite, std::uint32_t stride, MaterialParameters& out) -> bool
+{
+    out = {};
+    const auto where = path + ".materialParameters";
+    if (entries.size() > kLbMaxMaterialParameterBlocks) return reader.fail(where, "expected 1 to 36 material parameters");
+    for (auto index = std::size_t{}; index < entries.size(); ++index)
     {
-        auto entry = Entry{};
-        entry.channel = kLbVertexAnimationChannel;
-        if (!reader.whole(item["animationOffset"], 0, static_cast<std::int64_t>(stride) - 1, entry.offset))
-            return reader.fail(path + ".animationOffset", "outside the Render Graph's output row");
+        const auto& entry = entries[index];
+        const auto at = where + "[" + std::to_string(index) + "]";
+        if (entry.name.empty() || entry.name.size() > 256) return reader.fail(at, "a material parameter needs its full name");
+        // A sprite's channels up to 19 are its own system channels.
+        const auto port = entry.channel == kLbWorldOffsetChannel || entry.channel == kLbWorldDirectionChannel;
+        if (entry.channel < kLbFirstModelParameterChannel || entry.channel > kLbLastParameterChannel || entry.channel % 4 != 0 ||
+            (sprite && !port && entry.channel < kLbFirstSpriteParameterChannel))
+            return reader.fail(at, entry.name + ": the channel is not one a material parameter may use");
+        if (entry.offset < -1 || entry.offset > static_cast<std::int64_t>(stride) - (port ? 3 : 4))
+            return reader.fail(at, entry.name + ": the offset is outside the Render Graph's output row");
+        if (std::any_of(entry.value.begin(), entry.value.end(), [](float value) { return !std::isfinite(value); }))
+            return reader.fail(at, entry.name + ": the default must be finite");
+        for (auto before = std::size_t{}; before < index; ++before)
+            if (entries[before].channel == entry.channel || entries[before].name == entry.name) return reader.fail(at, entry.name + ": listed twice");
+    }
+    if (animationOffset >= 0) // #351
+    {
+        if (animationOffset >= static_cast<std::int64_t>(stride)) return reader.fail(path + ".animationOffset", "outside the Render Graph's output row");
+        auto entry = MaterialParameterEntry{kLbVertexAnimationChannel, animationOffset, {}, {}};
         for (const auto& other : entries)
             if (other.channel == entry.channel) return reader.fail(where, other.name + ": the channel is the Vertex Animation's");
         entries.push_back(std::move(entry));
     }
+    if (entries.empty()) return true;
     const auto [low, high] = std::minmax_element(entries.begin(), entries.end(),
-        [](const Entry& a, const Entry& b) { return a.channel < b.channel; });
+        [](const MaterialParameterEntry& a, const MaterialParameterEntry& b) { return a.channel < b.channel; });
     out.firstChannel = static_cast<std::uint32_t>(low->channel);
     out.blocks.resize(static_cast<std::size_t>((high->channel - low->channel) / 4 + 1));
     out.names.resize(out.blocks.size());

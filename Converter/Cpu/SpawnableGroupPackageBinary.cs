@@ -21,8 +21,8 @@ public static partial class SpawnableGroupPackageBinary
     // #180: one end-when-idle boolean per template after the fixed-step block (Effect nodes).
     private const uint HeaderTemplateEndWhenIdle = 4;
     // #180: one u16 per template after the end-when-idle flags: 0xFFFF = its own body, otherwise the index of an
-    // earlier template whose body (bytecode, render configuration, GPU containers and programs, CPU programs) it
-    // shares; a sharing template stores those five blobs empty. Effect nodes of the same file share one body.
+    // earlier template whose body (bytecode, render configuration, GPU block, CPU programs) it
+    // shares; a sharing template stores those four blobs empty. Effect nodes of the same file share one body.
     private const uint HeaderTemplateBodies = 8;
     private const ushort OwnBody = 0xFFFF;
     // #203: the effect's dependency table (dependency-graph.md §7) follows the template bodies, before the identity.
@@ -70,15 +70,6 @@ public static partial class SpawnableGroupPackageBinary
     // #419: the effect's warm-up, f64 seconds and u16 steps per second (kLbPackageHeaderWarmup).
     private const uint HeaderWarmup = 262144;
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
-    private static readonly byte[] EmptyGpuPrograms = "{\"version\":1,\"programs\":[]}"u8.ToArray();
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
-    {
-        Converters = { new JsonStringEnumConverter() }
-    };
-
-    /// <summary>A scope's GPU container snapshots as the package stores them (Core's libera_gpu_payload_read containers).</summary>
-    public static byte[] GpuContainerBytes(IReadOnlyList<GraphNodeSnapshot> containers) =>
-        JsonSerializer.SerializeToUtf8Bytes(containers, JsonOptions);
 
     public static byte[] Serialize(SpawnableGroupPackage package)
     {
@@ -145,13 +136,7 @@ public static partial class SpawnableGroupPackageBinary
             WriteGuid(writer, route.TargetNodeId);
         }
         WriteBlob(writer, package.RootRenderConfiguration);
-        WriteBlob(writer, JsonSerializer.SerializeToUtf8Bytes(package.RootGpuContainers, JsonOptions));
-        WriteGpuPrograms(writer, package.RootGpuPrograms);
-        for (var index = 0; index < package.Templates.Count; index++)
-        {
-            if (bodies[index] != OwnBody) WriteBlob(writer, []);
-            else WriteGpuPrograms(writer, package.Templates[index].GpuPrograms);
-        }
+        WriteBlob(writer, package.RootGpuPrograms);
         WriteBlob(writer, package.CpuPrograms);
         for (var index = 0; index < package.Templates.Count; index++)
         {
@@ -317,7 +302,7 @@ public static partial class SpawnableGroupPackageBinary
 
         var templates = new SpawnableTemplate[ReadCount(reader)];
         for (var index = 0; index < templates.Length; index++)
-            templates[index] = ReadTemplate(reader, (headerFlags & HeaderTemplateBodies) != 0);
+            templates[index] = ReadTemplate(reader);
 
         var destroyRoutes = new SpawnableDestroyRoute[ReadCount(reader)];
         for (var index = 0; index < destroyRoutes.Length; index++)
@@ -332,11 +317,7 @@ public static partial class SpawnableGroupPackageBinary
             signalRoutes[index] = new(ReadGuid(reader), ReadGuid(reader), ReadGuid(reader));
 
         var rootRenderConfiguration = ReadBlob(reader);
-        var rootGpuContainers = JsonSerializer.Deserialize<GraphNodeSnapshot[]>(ReadBlob(reader), JsonOptions)
-            ?? throw new InvalidDataException("Invalid root GPU container metadata.");
-        var rootGpuPrograms = ReadGpuPrograms(reader);
-        for (var index = 0; index < templates.Length; index++)
-            templates[index] = templates[index] with { GpuPrograms = ReadGpuPrograms(reader) };
+        var rootGpuPrograms = ReadBlob(reader);
         var cpuPrograms = ReadBlob(reader);
         for (var index = 0; index < templates.Length; index++)
         {
@@ -374,7 +355,7 @@ public static partial class SpawnableGroupPackageBinary
             {
                 var template = templates[index];
                 var empty = template.Bytecode.Length == 0 && template.RenderConfiguration.Length == 0 &&
-                    template.GpuPrograms.Length == 0 && template.CpuPrograms.Length == 0 && template.GpuContainers.Count == 0;
+                    template.GpuPrograms.Length == 0 && template.CpuPrograms.Length == 0;
                 if (bodies[index] == OwnBody)
                 {
                     if (template.Bytecode.Length == 0) throw new InvalidDataException("Invalid template body metadata.");
@@ -385,7 +366,7 @@ public static partial class SpawnableGroupPackageBinary
                 var body = templates[bodies[index]];
                 templates[index] = template with
                 {
-                    Bytecode = body.Bytecode, RenderConfiguration = body.RenderConfiguration, GpuContainers = body.GpuContainers,
+                    Bytecode = body.Bytecode, RenderConfiguration = body.RenderConfiguration,
                     GpuPrograms = body.GpuPrograms, CpuPrograms = body.CpuPrograms
                 };
             }
@@ -470,7 +451,6 @@ public static partial class SpawnableGroupPackageBinary
         if (stream.Position != stream.Length)
             throw new InvalidDataException("Unexpected trailing data in Spawnable binary package.");
         ValidateHierarchy(templates);
-        RejectUnsupportedTopology(rootGpuContainers, rootGpuPrograms, templates);
         var package = new SpawnableGroupPackage(parentBytecode, Array.AsReadOnly(templates))
         {
             TargetEngine = targetEngine,
@@ -495,7 +475,6 @@ public static partial class SpawnableGroupPackageBinary
             SignalRoutes = Array.AsReadOnly(signalRoutes),
             ValueRoutes = valueRoutes,
             RootRenderConfiguration = rootRenderConfiguration,
-            RootGpuContainers = Array.AsReadOnly(rootGpuContainers),
             RootGpuPrograms = rootGpuPrograms,
             CpuPrograms = cpuPrograms,
             DynamicEmissionKeepAlive = dynamicEmissionKeepAlive,
@@ -505,7 +484,7 @@ public static partial class SpawnableGroupPackageBinary
             FixedStepMaxSteps = fixedStepMaxSteps
         };
         // #215/#227: references to the library block are expanded, so every reader sees the full JSON.
-        return libraries is null ? package : ExpandLibraries(package, libraries);
+        return ExpandLibraries(package, libraries ?? []);
     }
 
     private static void RejectUnsupportedTopology(IReadOnlyList<GraphNodeSnapshot> root, byte[] rootPrograms,
@@ -555,12 +534,8 @@ public static partial class SpawnableGroupPackageBinary
     private static bool SameBody(SpawnableTemplate left, SpawnableTemplate right) =>
         left.Bytecode.AsSpan().SequenceEqual(right.Bytecode) &&
         left.RenderConfiguration.AsSpan().SequenceEqual(right.RenderConfiguration) &&
-        Programs(left.GpuPrograms).AsSpan().SequenceEqual(Programs(right.GpuPrograms)) &&
-        left.CpuPrograms.AsSpan().SequenceEqual(right.CpuPrograms) &&
-        JsonSerializer.SerializeToUtf8Bytes(left.GpuContainers, JsonOptions).AsSpan()
-            .SequenceEqual(JsonSerializer.SerializeToUtf8Bytes(right.GpuContainers, JsonOptions));
-
-    private static byte[] Programs(byte[] bytes) => bytes.Length == 0 ? EmptyGpuPrograms : bytes;
+        left.GpuPrograms.AsSpan().SequenceEqual(right.GpuPrograms) && // the block: it has the ids of the containers too
+        left.CpuPrograms.AsSpan().SequenceEqual(right.CpuPrograms);
 
     private static void WriteTemplate(BinaryWriter writer, SpawnableTemplate template, bool sharedBody)
     {
@@ -568,7 +543,7 @@ public static partial class SpawnableGroupPackageBinary
         WriteGuid(writer, template.SignalTypeId);
         WriteBlob(writer, sharedBody ? [] : template.Bytecode);
         WriteBlob(writer, sharedBody ? [] : template.RenderConfiguration);
-        WriteBlob(writer, sharedBody ? [] : JsonSerializer.SerializeToUtf8Bytes(template.GpuContainers, JsonOptions));
+        WriteBlob(writer, sharedBody ? [] : template.GpuPrograms);
 
         WriteCount(writer, template.Inputs.Count);
         foreach (var input in template.Inputs)
@@ -603,17 +578,13 @@ public static partial class SpawnableGroupPackageBinary
         }
     }
 
-    private static SpawnableTemplate ReadTemplate(BinaryReader reader, bool bodiesMayBeShared)
+    private static SpawnableTemplate ReadTemplate(BinaryReader reader)
     {
         var containerId = ReadGuid(reader);
         var signalTypeId = ReadGuid(reader);
         var bytecode = ReadBlob(reader);
         var renderConfiguration = ReadBlob(reader);
-        var gpuJson = ReadBlob(reader);
-        // #180: a template sharing another's body stores it empty (checked when the body indices are read).
-        var gpuContainers = bodiesMayBeShared && gpuJson.Length == 0 ? []
-            : JsonSerializer.Deserialize<GraphNodeSnapshot[]>(gpuJson, JsonOptions)
-            ?? throw new InvalidDataException("Invalid GPU container metadata.");
+        var gpuPrograms = ReadBlob(reader); // the block, until ExpandLibraries reads it
 
         var inputs = new SpawnableInput[ReadCount(reader)];
         for (var index = 0; index < inputs.Length; index++)
@@ -637,7 +608,7 @@ public static partial class SpawnableGroupPackageBinary
             lifecycle = new(ReadOptionalGuid(reader), ReadOptionalGuid(reader), ReadOptionalGuid(reader));
 
         return new(containerId, signalTypeId, bytecode, Array.AsReadOnly(inputs), renderConfiguration,
-            Array.AsReadOnly(gpuContainers), lifecycle, outputs, liveInputs, capturedInputs, signalInputs, signalOutputs);
+            [], lifecycle, outputs, liveInputs, capturedInputs, signalInputs, signalOutputs) { GpuPrograms = gpuPrograms };
     }
 
     private static void ValidateHierarchy(IReadOnlyList<SpawnableTemplate> templates)
@@ -791,28 +762,6 @@ public static partial class SpawnableGroupPackageBinary
             throw new InvalidDataException("Spawnable binary package blob exceeds the size limit.");
         writer.Write(bytes.Length);
         writer.Write(bytes);
-    }
-
-    private static void WriteGpuPrograms(BinaryWriter writer, byte[] bytes)
-    {
-        ArgumentNullException.ThrowIfNull(bytes);
-        try { _ = StrictUtf8.GetCharCount(bytes); }
-        catch (DecoderFallbackException ex)
-        {
-            throw new InvalidDataException("Invalid UTF-8 in GPU executable payload.", ex);
-        }
-        WriteBlob(writer, bytes.Length == 0 ? EmptyGpuPrograms : bytes);
-    }
-
-    private static byte[] ReadGpuPrograms(BinaryReader reader)
-    {
-        var bytes = ReadBlob(reader);
-        try { _ = StrictUtf8.GetCharCount(bytes); }
-        catch (DecoderFallbackException ex)
-        {
-            throw new InvalidDataException("Invalid UTF-8 in GPU executable payload.", ex);
-        }
-        return bytes;
     }
 
     private static byte[] ReadBlob(BinaryReader reader)

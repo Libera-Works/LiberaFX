@@ -1,7 +1,8 @@
-// #139 GPU payloads (liberafx/engine/Gpu/LbGpuPayload.h): one scope's container snapshots, program manifest and render
-// configuration bindings; generated draw bindings and Local Field ancestors.
+// #139 GPU payloads (liberafx/engine/Gpu/LbGpuPayload.h): one scope's LFGE block and render configuration
+// bindings; generated draw bindings and Local Field ancestors.
 #include "LbGpuPayloadDetail.h"
 #include "liberafx/engine/Package/LbFormatVersions.h"
+#include "liberafx/engine/Package/LbJson.h"
 #include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
 #include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
 
@@ -11,7 +12,9 @@ namespace liberafx::gpu_payload {
 
 namespace gpu_payload_detail {
 
-using detail::nodeId;
+static_assert(blocks::kLbGpuBlock.version == formatVersions::kLbGpuBlock);
+
+using detail::BlockReader;
 using detail::path;
 using detail::Reader;
 
@@ -86,7 +89,6 @@ void leaveOut(const levels::DrawLevels& levels, Program& program)
         hidden.renderGraph = std::move(renderer.renderGraph);
         hidden.target.levels = renderer.target.levels;
         hidden.bounds = renderer.bounds;
-        hidden.json = std::move(renderer.json);
         renderer = std::move(hidden);
     }
     auto& draws = program.topologyDraws;
@@ -97,6 +99,22 @@ void leaveOut(const levels::DrawLevels& levels, Program& program)
         for (auto& row : program.pointSetPublishes)
             if (row.topology != kLbNoTopologyDraw && row.topology > index) --row.topology;
     }
+}
+
+// A node id of the render configuration.
+auto nodeId(const json::Value& value, Id& out) noexcept -> bool
+{
+    return value.isString() && detail::nodeId(value.string(), out);
+}
+
+// The row node ids (count of them) of a binding.
+auto rowIds(const json::Value& value, std::size_t count, std::vector<Id>& out) -> bool
+{
+    out.resize(count);
+    if (!value.isArray() || value.size() != count) return false;
+    for (auto index = std::size_t{}; index < count; ++index)
+        if (!nodeId(value.at(index), out[index])) return false;
+    return true;
 }
 
 struct RowBinding final {
@@ -114,7 +132,7 @@ auto rowBindings(Reader& reader, const json::Value& value, const char* where, st
     {
         const auto& entry = value.at(index);
         auto binding = RowBinding{};
-        if (!entry.isObject() || !nodeId(entry["nodeId"], binding.id) || !detail::rows(entry["rowNodeIds"], count, binding.rows) ||
+        if (!entry.isObject() || !nodeId(entry["nodeId"], binding.id) || !rowIds(entry["rowNodeIds"], count, binding.rows) ||
             find(out, binding.id) != out.end())
             return reader.fail(path(where, index), "needs a unique nodeId and " + std::to_string(count) + " row node ids");
         out.push_back(std::move(binding));
@@ -175,12 +193,6 @@ auto renderBindings(Reader& reader, const json::Value& root, std::size_t contain
     return true;
 }
 
-auto generatedOutput(std::string_view name) noexcept -> GeneratedOutput
-{
-    return name == "DyeOutput" ? GeneratedOutput::Dye : name == "ColorOutput" ? GeneratedOutput::Color
-        : name == "FieldOutput" ? GeneratedOutput::Field : GeneratedOutput::None;
-}
-
 // A render configuration node (nodes or cpuParticles) of a kind.
 auto hasNode(const json::Value& list, const Id& id, std::string_view kind) -> bool
 {
@@ -208,35 +220,30 @@ auto drawLeftOut(const json::Value& render, const levels::DrawLevels& levels, co
     return false;
 }
 
-auto generatedDrawBindings(Reader& reader, const json::Value& manifest, const json::Value& render, ScopePayload& scope) -> bool
+auto generatedDrawBindings(const BlockReader& in, const blocks::GpuScopeRecord& manifest, const json::Value& render, ScopePayload& scope) -> bool
 {
-    const auto& entries = manifest["generatedDrawBindings"];
-    if (entries.isNull()) return true;
-    if (!entries.isArray() || entries.size() > kLbMaxGeneratedDrawBindings)
-        return reader.fail("generatedDrawBindings", "at most 64 bindings");
-    if (entries.size() != 0 && !render.isObject())
+    auto& reader = in.reader;
+    const auto entries = in.rows(manifest.generatedDrawBindings);
+    if (entries.size() > kLbMaxGeneratedDrawBindings) return reader.fail("generatedDrawBindings", "at most 64 bindings");
+    if (!entries.empty() && !render.isObject())
         return reader.fail("generatedDrawBindings", "generated draw bindings need the render configuration");
-    for (auto index = 0u; index < entries.size(); ++index)
+    for (auto index = std::size_t{}; index < entries.size(); ++index)
     {
-        const auto& entry = entries.at(index);
+        const auto& entry = entries[index];
         const auto at = path("generatedDrawBindings", index);
         auto binding = GeneratedDrawBinding{};
-        auto slot = std::int64_t{}, association = std::int64_t{}, element = std::int64_t{};
-        if (!entry.isObject() || !nodeId(entry["nodeId"], binding.nodeId) || !nodeId(entry["producerNodeId"], binding.producer))
-            return reader.fail(at, "needs nodeId and producerNodeId");
-        if (!reader.whole(entry["slot"], 0, 127, slot) || !reader.whole(entry["association"], 2, 2, association) ||
-            !reader.whole(entry["index"], -1, -1, element) || !entry["mainTexture"].isBool())
-            return reader.fail(at, "needs slot 0..127, association 2, index -1 and mainTexture");
-        binding.slot = static_cast<std::int32_t>(slot);
+        binding.nodeId = entry.nodeId;
+        binding.producer = entry.producerNodeId;
+        if (!detail::within(entry.slot, 0, 127)) return reader.fail(at, "needs slot 0..127");
+        binding.slot = entry.slot;
         binding.association = 2;
         binding.index = -1;
-        binding.mainTexture = entry["mainTexture"].boolean();
-        binding.name = std::string(entry["name"].string());
-        binding.output = generatedOutput(entry["outputId"].string());
-        if ((!binding.mainTexture && binding.name.empty()) || binding.name.size() > 256 || binding.output == GeneratedOutput::None ||
+        binding.mainTexture = entry.mainTexture != 0;
+        binding.name = in.string(entry.name);
+        binding.output = detail::generatedOutput(entry.outputId);
+        if ((!binding.mainTexture && binding.name.empty()) || binding.name.size() > 256 ||
             (binding.mainTexture && binding.output != GeneratedOutput::Color))
-            return reader.fail(at, "needs a name (unless mainTexture) and outputId ColorOutput, DyeOutput or FieldOutput "
-                "(a main texture reads ColorOutput)");
+            return reader.fail(at, "needs a name (unless mainTexture; a main texture reads ColorOutput)");
         if (std::none_of(scope.fluids2D.begin(), scope.fluids2D.end(), [&](const Fluid2D& fluid) { return fluid.nodeId == binding.producer; }))
             return reader.fail(at, "the producer is not a Fluid 2D of this scope");
         // A Ribbon renderer's main texture, a Direct Model's Engine Material, or a CPU Model, Metaball or Decal renderer's.
@@ -273,26 +280,18 @@ auto materialFluids(Reader& reader, const json::Value& render, const ScopePayloa
 }
 
 // Local Field: fluids of ancestor scopes, and the scopes above this one (nearest first; null = the root, last only).
-auto ancestors(Reader& reader, const json::Value& manifest, ScopePayload& scope) -> bool
+auto ancestors(const BlockReader& in, const blocks::GpuScopeRecord& manifest, ScopePayload& scope) -> bool
 {
-    const auto& entries = manifest["ancestorProducers"];
-    if (entries.isNull()) return true;
-    if (!entries.isArray()) return reader.fail("ancestorProducers", "expected an array", Result::UnsupportedBinary);
-    for (auto index = 0u; index < entries.size(); ++index)
+    auto& reader = in.reader;
+    const auto entries = in.rows(manifest.ancestorProducers);
+    for (auto index = std::size_t{}; index < entries.size(); ++index)
     {
-        const auto& entry = entries.at(index);
+        const auto& entry = entries[index];
         const auto at = path("ancestorProducers", index);
         auto producer = AncestorProducer{};
-        const auto kind = entry["kind"].string();
-        if (!entry.isObject() || (kind != "Fluid2D" && kind != "Fluid3D") || !nodeId(entry["nodeId"], producer.nodeId))
-            return reader.fail(at, "needs nodeId and kind Fluid2D or Fluid3D", Result::UnsupportedBinary);
-        producer.kind = kind == "Fluid2D" ? ProducerKind::Fluid2D : ProducerKind::Fluid3D;
-        if (entry.has("containerId"))
-        {
-            auto container = Id{};
-            if (!nodeId(entry["containerId"], container)) return reader.fail(at + ".containerId", "expected a node id", Result::UnsupportedBinary);
-            producer.container = container;
-        }
+        producer.nodeId = entry.nodeId;
+        producer.kind = entry.kind == blocks::GpuProducerKind::Fluid2D ? ProducerKind::Fluid2D : ProducerKind::Fluid3D;
+        producer.container = detail::optionalId(entry.containerId);
         const auto local = std::any_of(scope.fluids2D.begin(), scope.fluids2D.end(), [&](const auto& f) { return f.nodeId == producer.nodeId; }) ||
             std::any_of(scope.fluids3D.begin(), scope.fluids3D.end(), [&](const auto& f) { return f.nodeId == producer.nodeId; });
         const auto twice = std::any_of(scope.ancestorProducers.begin(), scope.ancestorProducers.end(),
@@ -301,65 +300,54 @@ auto ancestors(Reader& reader, const json::Value& manifest, ScopePayload& scope)
         scope.ancestorProducers.push_back(producer);
     }
     if (scope.ancestorProducers.empty()) return true;
-    const auto& scopes = manifest["parentScopes"];
-    if (!scopes.isArray() || scopes.size() < 1 || scopes.size() > kLbMaxParentScopes)
+    const auto scopes = in.rows(manifest.parentScopes);
+    if (scopes.empty() || scopes.size() > kLbMaxParentScopes)
         return reader.fail("parentScopes", "ancestor producers need 1 to 128 parent scopes", Result::UnsupportedBinary);
-    for (auto index = 0u; index < scopes.size(); ++index)
+    for (auto index = std::size_t{}; index < scopes.size(); ++index)
     {
-        auto id = Id{};
-        if (scopes.at(index).isNull())
-        {
-            if (index + 1 != scopes.size()) return reader.fail(path("parentScopes", index), "only the last parent scope is the root", Result::UnsupportedBinary);
-        }
-        else if (!nodeId(scopes.at(index), id))
-        {
-            return reader.fail(path("parentScopes", index), "expected a node id or null", Result::UnsupportedBinary);
-        }
-        scope.parentScopes.push_back(id);
+        if (!detail::isId(scopes[index].id) && index + 1 != scopes.size())
+            return reader.fail(path("parentScopes", index), "only the last parent scope is the root", Result::UnsupportedBinary);
+        scope.parentScopes.push_back(scopes[index].id);
     }
     return true;
 }
 
-auto read(Reader& reader, const ScopeJson& json, ScopePayload& scope) -> bool
+// The scope of the block, or null: the error is set.
+auto open(Reader& reader, blocks::Block& block, const std::uint8_t* bytes, std::size_t count) -> const blocks::GpuScopeRecord*
 {
-    // Containers: the scope's GPU container snapshots, each claimed by exactly one program or fluid.
-    auto containers = json::Value{};
-    if (json.containerBytes != 0)
+    auto message = std::string{};
+    const auto fault = block.open(blocks::kLbGpuBlock, bytes, count, message);
+    if (fault == blocks::BlockFault::None) return block.table<blocks::GpuScopeRecord>().data();
+    reader.fail("GPU programs", message, fault == blocks::BlockFault::Unsupported ? Result::UnsupportedBinary : Result::InvalidBinary);
+    return nullptr;
+}
+
+auto read(Reader& reader, const ScopeSource& source, ScopePayload& scope) -> bool
+{
+    auto block = blocks::Block{};
+    const auto in = BlockReader{reader, block};
+    const auto nothing = blocks::GpuScopeRecord{};
+    const auto* manifest = &nothing;
+    if (source.gpuBytes != 0 && !(manifest = open(reader, block, source.gpu, source.gpuBytes))) return false;
+    // Containers: each is claimed by exactly one program or fluid.
+    for (const auto& container : in.rows(manifest->containers))
     {
-        if (!parse(reader, json.containers, json.containerBytes, "GPU containers", containers)) return false;
-        if (!containers.isArray() || containers.size() > kLbMaxScopeContainers)
-            return reader.fail("GPU containers", "expected at most 16 container snapshots");
-        for (auto index = 0u; index < containers.size(); ++index)
-        {
-            auto id = Id{};
-            if (!containers.at(index).isObject() || !nodeId(containers.at(index)["id"], id) ||
-                std::find(scope.containers.begin(), scope.containers.end(), id) != scope.containers.end())
-                return reader.fail(path("GPU containers", index), "invalid or duplicate container id");
-            scope.containers.push_back(id);
-        }
+        if (std::find(scope.containers.begin(), scope.containers.end(), container.id) != scope.containers.end())
+            return reader.fail("GPU containers", "duplicate container id");
+        scope.containers.push_back(container.id);
     }
-    auto manifest = json::Value{};
-    if (json.programBytes != 0)
-    {
-        if (!parse(reader, json.programs, json.programBytes, "GPU programs", manifest)) return false;
-        if (!manifest.isObject() || !manifest["version"].isNumber() ||
-            manifest["version"].number() != formatVersions::kLbGpuExecutablePayload || !manifest["programs"].isArray())
-            return reader.fail("GPU programs", "unsupported GPU program manifest version", Result::UnsupportedBinary);
-        for (const auto* key : {"fluidPrograms", "fluid3DPrograms"})
-            if (!manifest[key].isNull() && !manifest[key].isArray()) return reader.fail(key, "expected an array");
-    }
-    const auto& programs = manifest["programs"];
-    const auto& fluids2D = manifest["fluidPrograms"];
-    const auto& fluids3D = manifest["fluid3DPrograms"];
+    const auto programs = in.rows(manifest->programs);
+    const auto fluids2D = in.rows(manifest->fluids2D);
+    const auto fluids3D = in.rows(manifest->fluids3D);
     if (programs.size() + fluids2D.size() + fluids3D.size() != scope.containers.size())
-        return reader.fail("GPU programs", "the programs do not match the container snapshots");
+        return reader.fail("GPU programs", "the programs do not match the containers");
 
     auto own = json::Value{};
-    const auto& render = json.render ? *json.render : own;
+    const auto& render = source.render ? *source.render : own;
     auto bindings = Bindings{};
-    if (json.render || json.renderConfigurationBytes != 0)
+    if (source.render || source.renderConfigurationBytes != 0)
     {
-        if (!json.render && !parse(reader, json.renderConfiguration, json.renderConfigurationBytes, "render configuration", own)) return false;
+        if (!source.render && !parse(reader, source.renderConfiguration, source.renderConfigurationBytes, "render configuration", own)) return false;
         if (!render.isObject()) return reader.fail("render configuration", "expected an object");
         if (render.has("renderView"))
         {
@@ -376,7 +364,7 @@ auto read(Reader& reader, const ScopeJson& json, ScopePayload& scope) -> bool
             scope.sortGroups.push_back(static_cast<std::int32_t>(order));
         }
         reader.sortGroups = scope.sortGroups;
-        if (auto message = std::string{}; levels::parse(render["drawLevels"], scope.levels, message, json.featureLevel) != Result::Ok)
+        if (auto message = std::string{}; levels::parse(render["drawLevels"], scope.levels, message, source.featureLevel) != Result::Ok)
             return reader.fail("drawLevels", message);
         reader.levelEntries = scope.levels.entries.size();
         if (!renderBindings(reader, render, scope.containers.size(), bindings)) return false;
@@ -397,16 +385,12 @@ auto read(Reader& reader, const ScopeJson& json, ScopePayload& scope) -> bool
     auto particles = std::uint64_t{};
     for (auto index = 0u; index < programs.size(); ++index)
     {
-        const auto& entry = programs.at(index);
+        const auto& entry = programs[index];
         const auto at = path("programs", index);
         auto program = Program{};
-        auto deliveryId = Id{};
-        const auto& delivery = entry["delivery"];
-        if (!entry.isObject() || !nodeId(entry["nodeId"], program.nodeId) || !delivery.isObject() ||
-            !nodeId(delivery["nodeId"], deliveryId) || deliveryId != program.nodeId)
-            return reader.fail(at, "invalid program identity");
-        if (!claim(program.nodeId)) return reader.fail(at, "the program matches no unique container snapshot");
-        if (!detail::program(reader, delivery, at + ".delivery", program)) return false;
+        if (!detail::isId(entry.nodeId)) return reader.fail(at, "invalid program identity");
+        if (!claim(entry.nodeId)) return reader.fail(at, "the program matches no unique container");
+        if (!detail::program(in, entry, at, program)) return false;
         particles += program.capacity;
         if (particles > gpu::kLbGpuMaxParticlesPerPlayer)
             return reader.fail(at, "the scope's GPU capacity exceeds 1000000 particles", Result::UnsupportedBinary);
@@ -445,8 +429,8 @@ auto read(Reader& reader, const ScopeJson& json, ScopePayload& scope) -> bool
     {
         auto fluid = Fluid2D{};
         const auto at = path("fluidPrograms", index);
-        if (!detail::fluid2D(reader, fluids2D.at(index), at, fluid)) return false;
-        if (!claim(fluid.nodeId)) return reader.fail(at, "the Fluid 2D matches no unique container snapshot");
+        if (!detail::fluid2D(in, fluids2D[index], at, fluid)) return false;
+        if (!claim(fluid.nodeId)) return reader.fail(at, "the Fluid 2D matches no unique container");
         if (const auto draw = find(bindings.draws, fluid.nodeId); draw != bindings.draws.end()) fluid.drawMatrix = matrix(draw->rows);
         scope.fluids2D.push_back(std::move(fluid));
     }
@@ -454,12 +438,12 @@ auto read(Reader& reader, const ScopeJson& json, ScopePayload& scope) -> bool
     {
         auto fluid = Fluid3D{};
         const auto at = path("fluid3DPrograms", index);
-        if (!detail::fluid3D(reader, fluids3D.at(index), at, fluid)) return false;
-        if (!claim(fluid.nodeId)) return reader.fail(at, "the Fluid 3D matches no unique container snapshot");
+        if (!detail::fluid3D(in, fluids3D[index], at, fluid)) return false;
+        if (!claim(fluid.nodeId)) return reader.fail(at, "the Fluid 3D matches no unique container");
         if (const auto draw = find(bindings.draws, fluid.nodeId); draw != bindings.draws.end()) fluid.drawMatrix = matrix(draw->rows);
         scope.fluids3D.push_back(std::move(fluid));
     }
-    if (!claimed.empty()) return reader.fail("GPU containers", "a container snapshot is claimed by no program", Result::UnsupportedBinary);
+    if (!claimed.empty()) return reader.fail("GPU containers", "a container is claimed by no program", Result::UnsupportedBinary);
 
     // #212: an event spawn reads an Event Points set that a GPU program or a water (#399) of this scope publishes.
     const auto sprays = [&](std::uint32_t set) {
@@ -474,7 +458,7 @@ auto read(Reader& reader, const ScopeJson& json, ScopePayload& scope) -> bool
                 });
             }))
             return reader.fail("programs", "an event spawn reads a set that no GPU program of the scope publishes as Event Points, and no water");
-    if (!ancestors(reader, manifest, scope) || !generatedDrawBindings(reader, manifest, render, scope) || !materialFluids(reader, render, scope)) return false;
+    if (!ancestors(in, *manifest, scope) || !generatedDrawBindings(in, *manifest, render, scope) || !materialFluids(reader, render, scope)) return false;
     // Every generated texture slot reads a Fluid 2D of this scope or of an ancestor scope.
     for (const auto& program : scope.programs)
     {
@@ -497,15 +481,15 @@ auto read(Reader& reader, const ScopeJson& json, ScopePayload& scope) -> bool
 } // namespace gpu_payload_detail
 using namespace gpu_payload_detail;
 
-auto readGpuPayload(const ScopeJson& json, ScopePayload& out, draw::DescribeError* error) -> Result
+auto readGpuPayload(const ScopeSource& source, ScopePayload& out, draw::DescribeError* error) -> Result
 {
     auto reader = Reader{};
-    reader.featureLevel = json.featureLevel;
+    reader.featureLevel = source.featureLevel;
     auto scope = ScopePayload{};
     auto ok = false;
     try
     {
-        ok = read(reader, json, scope);
+        ok = read(reader, source, scope);
     }
     catch (...)
     {
@@ -517,7 +501,7 @@ auto readGpuPayload(const ScopeJson& json, ScopePayload& out, draw::DescribeErro
     return Result::Ok;
 }
 
-auto readGpuProgram(const std::uint8_t* delivery, std::size_t byteCount, Program& out, draw::DescribeError* error) -> Result
+auto readGpuProgram(const std::uint8_t* gpu, std::size_t byteCount, Program& out, draw::DescribeError* error) -> Result
 {
     auto reader = Reader{};
     // Without a scope there are no Sort Groups: a target keeps its group and draws at Global Order 0.
@@ -528,12 +512,14 @@ auto readGpuProgram(const std::uint8_t* delivery, std::size_t byteCount, Program
     auto ok = false;
     try
     {
-        auto value = json::Value{};
-        ok = delivery ? parse(reader, delivery, byteCount, "GPU program", value) : reader.fail("GPU program", "no bytes");
-        if (ok && !value.isObject()) ok = reader.fail("GPU program", "expected an object");
-        if (ok && value.has("nodeId") && !nodeId(value["nodeId"], program.nodeId))
-            ok = reader.fail("nodeId", "expected a node id");
-        ok = ok && detail::program(reader, value, "delivery", program);
+        auto block = blocks::Block{};
+        if (const auto* scope = open(reader, block, gpu, byteCount))
+        {
+            const auto programs = block.rows(scope->programs);
+            ok = programs.size() == 1 && scope->containers.count + scope->fluids2D.count + scope->fluids3D.count == 0
+                ? detail::program({reader, block}, programs[0], "program", program)
+                : reader.fail("GPU program", "expected one program and nothing else");
+        }
     }
     catch (...)
     {

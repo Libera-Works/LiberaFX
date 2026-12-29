@@ -330,11 +330,8 @@ namespace LiberaFx.Unity.Tests
                     render[0] ^= 0xff;
                     Assert(host.GetTemplatePayload(id, SpawnableTemplatePayloadKind.RenderConfiguration,
                         out owned) == NativeResult.Ok && owned[0] == first);
-                    Assert(host.GetTemplatePayload(id, SpawnableTemplatePayloadKind.GpuContainers,
-                        out var gpu) == NativeResult.Ok && System.Text.Encoding.UTF8.GetString(gpu) == "[]");
-                    Assert(host.GetTemplatePayload(id, SpawnableTemplatePayloadKind.GpuPrograms,
-                        out var programs) == NativeResult.Ok &&
-                        System.Text.Encoding.UTF8.GetString(programs).StartsWith("{\"version\":1,\"programs\":[]}", StringComparison.Ordinal));
+                    Assert(host.GetTemplatePayload(id, SpawnableTemplatePayloadKind.Gpu,
+                        out var gpu) == NativeResult.Ok && gpu.Length == 0);
                     Assert(host.GetTemplatePayload(id, (SpawnableTemplatePayloadKind)99, out _) ==
                         NativeResult.InvalidArgument);
                 }
@@ -399,6 +396,10 @@ namespace LiberaFx.Unity.Tests
             }
         }
 
+        // A scope without GPU work has no block.
+        private static bool IsGpuBlockOrEmpty(byte[] bytes) =>
+            bytes.Length == 0 || (bytes.Length >= 32 && System.Text.Encoding.ASCII.GetString(bytes, 0, 4) == "LFGE");
+
         private static unsafe void VerifyPackagePayloads(byte[] bytes)
         {
             using (var host = new NativeSpawnableHost(bytes))
@@ -407,17 +408,11 @@ namespace LiberaFx.Unity.Tests
                 for (ulong index = 0; index < count; ++index)
                 {
                     Assert(host.GetTemplateId(index, out var id) == NativeResult.Ok);
-                    Assert(host.GetTemplatePayload(id, SpawnableTemplatePayloadKind.GpuPrograms,
-                        out var programs) == NativeResult.Ok);
-                    var json = System.Text.Encoding.UTF8.GetString(programs);
-                    Assert(json.Contains("\"version\":1", StringComparison.Ordinal) &&
-                        json.Contains("\"programs\":[", StringComparison.Ordinal));
+                    Assert(host.GetTemplatePayload(id, SpawnableTemplatePayloadKind.Gpu, out var gpu) == NativeResult.Ok);
+                    Assert(IsGpuBlockOrEmpty(gpu));
                 }
-                Assert(host.GetRootPayload(SpawnableTemplatePayloadKind.GpuPrograms, out var rootPrograms) ==
-                    NativeResult.Ok);
-                var rootJson = System.Text.Encoding.UTF8.GetString(rootPrograms);
-                Assert(rootJson.Contains("\"version\":1", StringComparison.Ordinal) &&
-                    rootJson.Contains("\"programs\":[", StringComparison.Ordinal));
+                Assert(host.GetRootPayload(SpawnableTemplatePayloadKind.Gpu, out var rootGpu) == NativeResult.Ok);
+                Assert(IsGpuBlockOrEmpty(rootGpu));
             }
 
             ulong handle;
@@ -431,25 +426,25 @@ namespace LiberaFx.Unity.Tests
                 {
                     Assert(LiberaNative.libera_spawnable_host_template_id(handle, 0, container) == NativeResult.Ok);
                     Assert(LiberaNative.libera_spawnable_host_copy_template_payload(handle, container,
-                        (uint)SpawnableTemplatePayloadKind.GpuPrograms, null, 0, out var required) == NativeResult.Ok);
+                        (uint)SpawnableTemplatePayloadKind.Gpu, null, 0, out var required) == NativeResult.Ok);
                     if (required != 0)
                     {
                         var copied = new byte[checked((int)required)];
                         fixed (byte* destination = copied)
                             Assert(LiberaNative.libera_spawnable_host_copy_template_payload(handle, container,
-                                (uint)SpawnableTemplatePayloadKind.GpuPrograms, destination, required,
-                                out var actual) == NativeResult.Ok && actual == required && copied[0] == '{');
+                                (uint)SpawnableTemplatePayloadKind.Gpu, destination, required,
+                                out var actual) == NativeResult.Ok && actual == required && IsGpuBlockOrEmpty(copied));
                     }
                 }
                 Assert(LiberaNative.libera_spawnable_host_copy_root_payload(handle,
-                    (uint)SpawnableTemplatePayloadKind.GpuPrograms, null, 0, out var rootRequired) == NativeResult.Ok);
+                    (uint)SpawnableTemplatePayloadKind.Gpu, null, 0, out var rootRequired) == NativeResult.Ok);
                 if (rootRequired != 0)
                 {
                     var copiedRoot = new byte[checked((int)rootRequired)];
                     fixed (byte* destination = copiedRoot)
                         Assert(LiberaNative.libera_spawnable_host_copy_root_payload(handle,
-                            (uint)SpawnableTemplatePayloadKind.GpuPrograms, destination, rootRequired,
-                            out var actual) == NativeResult.Ok && actual == rootRequired && copiedRoot[0] == '{');
+                            (uint)SpawnableTemplatePayloadKind.Gpu, destination, rootRequired,
+                            out var actual) == NativeResult.Ok && actual == rootRequired && IsGpuBlockOrEmpty(copiedRoot));
                 }
             }
             finally { Assert(LiberaNative.libera_spawnable_host_release(handle) == NativeResult.Ok); }
@@ -460,15 +455,11 @@ namespace LiberaFx.Unity.Tests
             using (var host = new NativeSpawnableHost(bytes))
             {
                 foreach (var kind in new[] { SpawnableTemplatePayloadKind.RenderConfiguration,
-                    SpawnableTemplatePayloadKind.GpuContainers, SpawnableTemplatePayloadKind.GpuPrograms })
+                    SpawnableTemplatePayloadKind.Gpu })
                 {
                     Assert(host.GetRootPayload(kind, out var owned) == NativeResult.Ok);
-                    Assert(owned.Length > 0);
+                    Assert(kind == SpawnableTemplatePayloadKind.Gpu ? IsGpuBlockOrEmpty(owned) : owned.Length > 0 && owned[0] == '{');
                     if (owned.Length == 0) continue;
-                    var expectedStart = kind == SpawnableTemplatePayloadKind.GpuContainers ? '[' : '{';
-                    Assert(owned[0] == expectedStart);
-                    if (kind == SpawnableTemplatePayloadKind.GpuPrograms)
-                        Assert(System.Text.Encoding.UTF8.GetString(owned).Contains("\"programs\"", StringComparison.Ordinal));
                     var first = owned[0];
                     owned[0] ^= 0xff;
                     Assert(host.GetRootPayload(kind, out var second) == NativeResult.Ok && second[0] == first);

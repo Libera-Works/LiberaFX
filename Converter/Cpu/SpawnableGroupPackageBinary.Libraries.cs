@@ -8,7 +8,7 @@ namespace LiberaFx.Converter.Cpu;
 
 // #215/#227 (shared-libraries.md §3): the library block. Content that several renderers, templates or sets carry is
 // stored once, keyed by the first 16 bytes of SHA-256(kind ‖ payload); a renderer's sprite timeline in a render
-// configuration or a GPU program is written as {"$library":"<32 hex>"} and expanded again when the package is read.
+// configuration is written as {"$library":"<32 hex>"}, one in a GPU block as the key, and both are expanded again when the package is read.
 public static partial class SpawnableGroupPackageBinary
 {
     // #215/#227: header flag: the library block follows the dependency table, before the seeds.
@@ -19,6 +19,8 @@ public static partial class SpawnableGroupPackageBinary
     internal const byte LibraryPointSet = 2;
     // #351: the frames of a Vertex Animation: the bytes of its LFBK file. In the JSON they are {"base64":"..."}.
     internal const byte LibraryVertexAnimation = 3;
+    // #589: the values of a sprite animation in a GPU block: numbers of 8 bytes.
+    internal const byte LibrarySpriteValues = 4;
     private const byte LibrarySoft = 1;
     internal const int MaximumLibraryEntries = 4096;
     private const int MaximumLibraryPayloadBytes = 64 * 1024 * 1024;
@@ -71,11 +73,7 @@ public static partial class SpawnableGroupPackageBinary
                 var payload = kind == LibrarySpriteAnimation ? json.AsSpan(open, close - open).ToArray() : JsonSerializer.Deserialize<FramesText>(json.AsSpan(open, close - open))!.Base64;
                 if (payload.Length > MaximumLibraryPayloadBytes)
                     throw new InvalidDataException(kind == LibrarySpriteAnimation ? "A sprite timeline is too large." : $"A Vertex Animation has more than {MaximumLibraryPayloadBytes >> 20} MB. Use fewer frames a second or a simpler model.");
-                var key = LibraryKey(kind, payload);
-                var hex = Convert.ToHexString(key).ToLowerInvariant();
-                _entries.TryAdd(hex, new(kind, key, payload));
-                if (_entries.Count > MaximumLibraryEntries)
-                    throw new InvalidDataException($"A package holds at most {MaximumLibraryEntries} library entries.");
+                var hex = Convert.ToHexString(Add(kind, payload)).ToLowerInvariant();
                 output.Write(json, copied, open - copied);
                 output.Write(ReferenceStart);
                 output.Write(Encoding.ASCII.GetBytes(hex + "\"}"));
@@ -86,6 +84,16 @@ public static partial class SpawnableGroupPackageBinary
             output.Write(json, copied, json.Length - copied);
             return output.ToArray();
         }
+
+        /// <summary>Keeps the payload, and gives its key.</summary>
+        public byte[] Add(byte kind, byte[] payload)
+        {
+            var key = LibraryKey(kind, payload);
+            _entries.TryAdd(Convert.ToHexString(key).ToLowerInvariant(), new(kind, key, payload));
+            if (_entries.Count > MaximumLibraryEntries)
+                throw new InvalidDataException($"A package holds at most {MaximumLibraryEntries} library entries.");
+            return key;
+        }
     }
 
     private static SpawnableGroupPackage ExtractLibraries(SpawnableGroupPackage package, out IReadOnlyList<LibraryEntry> entries)
@@ -94,12 +102,12 @@ public static partial class SpawnableGroupPackageBinary
         var templates = package.Templates.Select(template => template with
         {
             RenderConfiguration = collector.Extract(template.RenderConfiguration),
-            GpuPrograms = collector.Extract(template.GpuPrograms)
+            GpuPrograms = GpuBlock(template.GpuContainers, template.GpuPrograms, collector)
         }).ToArray();
         var result = package with
         {
             RootRenderConfiguration = collector.Extract(package.RootRenderConfiguration),
-            RootGpuPrograms = collector.Extract(package.RootGpuPrograms),
+            RootGpuPrograms = GpuBlock(package.RootGpuContainers, package.RootGpuPrograms, collector),
             Templates = Array.AsReadOnly(templates)
         };
         // #215: the Point Set library sources the CPU programs name by key.
@@ -139,7 +147,7 @@ public static partial class SpawnableGroupPackageBinary
         {
             var kind = reader.ReadByte();
             var flags = reader.ReadByte();
-            if (kind is not (LibrarySpriteAnimation or LibraryPointSet or LibraryVertexAnimation) || flags > (kind == LibraryPointSet ? LibrarySoft : 0) ||
+            if (kind is not (LibrarySpriteAnimation or LibraryPointSet or LibraryVertexAnimation or LibrarySpriteValues) || flags > (kind == LibraryPointSet ? LibrarySoft : 0) ||
                 reader.ReadByte() != 0 || reader.ReadByte() != 0)
                 throw new InvalidDataException("Invalid package library entry.");
             var soft = flags == LibrarySoft;
@@ -157,15 +165,24 @@ public static partial class SpawnableGroupPackageBinary
     {
         var used = new HashSet<string>(StringComparer.Ordinal);
         byte[] Expand(byte[] json) => ExpandReferences(json, entries, used);
-        var templates = package.Templates.Select(template => template with
+        byte[] Values(byte[] id)
         {
-            RenderConfiguration = Expand(template.RenderConfiguration),
-            GpuPrograms = Expand(template.GpuPrograms)
+            var hex = Convert.ToHexString(id).ToLowerInvariant();
+            if (!entries.TryGetValue(hex, out var entry) || entry.Kind != LibrarySpriteValues) throw new InvalidDataException("A package library reference names no entry.");
+            used.Add(hex);
+            return entry.Payload;
+        }
+        var templates = package.Templates.Select(template =>
+        {
+            var (containers, programs) = ReadGpuBlock(template.GpuPrograms, Values);
+            return template with { RenderConfiguration = Expand(template.RenderConfiguration), GpuContainers = containers, GpuPrograms = programs };
         }).ToArray();
+        var (rootContainers, rootPrograms) = ReadGpuBlock(package.RootGpuPrograms, Values);
         var result = package with
         {
             RootRenderConfiguration = Expand(package.RootRenderConfiguration),
-            RootGpuPrograms = Expand(package.RootGpuPrograms),
+            RootGpuContainers = rootContainers,
+            RootGpuPrograms = rootPrograms,
             Templates = Array.AsReadOnly(templates)
         };
         if (used.Count != entries.Values.Count(entry => entry.Kind != LibraryPointSet))
@@ -247,7 +264,7 @@ public static partial class SpawnableGroupPackageBinary
             if (hexStart + 34 > json.Length || json[hexStart + 32] != (byte)'"' || json[hexStart + 33] != (byte)'}')
                 throw new InvalidDataException("Invalid package library reference.");
             var hex = Encoding.ASCII.GetString(json, hexStart, 32);
-            if (!entries.TryGetValue(hex, out var entry) || entry.Kind == LibraryPointSet)
+            if (!entries.TryGetValue(hex, out var entry) || entry.Kind is LibraryPointSet or LibrarySpriteValues)
                 throw new InvalidDataException("A package library reference names no entry.");
             used.Add(hex);
             output.Write(json, copied, start - copied);

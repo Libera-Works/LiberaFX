@@ -52,7 +52,7 @@ internal static class SpawnableAdapterFixtureTests
         var rootGpuPackage = SpawnableGroupPackage.Compile(rootGpuGraph.CreateSnapshot());
         var rootGpuBytes = SpawnableGroupPackageBinary.Serialize(rootGpuPackage);
         File.WriteAllBytes(Path.Combine(output, "RootGpu.lfxp"), rootGpuBytes);
-        var legacyRootGpu = rootGpuBytes[..^(sizeof(int) + rootGpuPackage.RootGpuPrograms.Length)];
+        var legacyRootGpu = rootGpuBytes[..^(sizeof(int) + SpawnableGroupPackageBinary.GpuBlock(rootGpuPackage.RootGpuContainers, rootGpuPackage.RootGpuPrograms).Length)];
         BinaryPrimitives.WriteUInt16LittleEndian(legacyRootGpu.AsSpan(4), 2);
         BinaryPrimitives.WriteUInt64LittleEndian(legacyRootGpu.AsSpan(8), (ulong)legacyRootGpu.Length);
         BinaryPrimitives.WriteUInt32LittleEndian(legacyRootGpu.AsSpan(16), 10);

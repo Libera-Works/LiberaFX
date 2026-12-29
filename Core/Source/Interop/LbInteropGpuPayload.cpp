@@ -264,22 +264,20 @@ auto handOut(LiberaGpuPayloadHandle* outPayload, char* message, uint64_t message
 } // namespace interop_gpu_payload_detail
 using namespace interop_gpu_payload_detail;
 
-LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_read(const uint8_t* containers, uint64_t containerBytes,
-    const uint8_t* programs, uint64_t programBytes, const uint8_t* renderConfiguration, uint64_t renderConfigurationBytes,
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_read(const uint8_t* gpu, uint64_t gpuBytes, const uint8_t* renderConfiguration, uint64_t renderConfigurationBytes,
     uint32_t featureLevel, LiberaGpuPayloadHandle* outPayload, char* message, uint64_t messageCapacity)
 {
     if (!outPayload) return LIBERA_INVALID_ARGUMENT;
     *outPayload = nullptr;
     if (message && messageCapacity) message[0] = '\0';
-    if ((!containers && containerBytes) || (!programs && programBytes) || (!renderConfiguration && renderConfigurationBytes) ||
-        containerBytes > SIZE_MAX || programBytes > SIZE_MAX || renderConfigurationBytes > SIZE_MAX ||
+    if ((!gpu && gpuBytes) || (!renderConfiguration && renderConfigurationBytes) ||
+        gpuBytes > SIZE_MAX || renderConfigurationBytes > SIZE_MAX ||
         featureLevel > liberafx::levels::kLbMaxFeatureLevel)
         return LIBERA_INVALID_ARGUMENT;
-    const auto json = ScopeJson{containers, static_cast<std::size_t>(containerBytes), programs, static_cast<std::size_t>(programBytes),
-        renderConfiguration, static_cast<std::size_t>(renderConfigurationBytes), featureLevel};
+    const auto source = ScopeSource{gpu, static_cast<std::size_t>(gpuBytes), renderConfiguration, static_cast<std::size_t>(renderConfigurationBytes), featureLevel};
     return handOut(outPayload, message, messageCapacity, [&](auto& shared, auto& error) {
         auto payload = std::make_shared<ScopePayload>();
-        const auto result = readGpuPayload(json, *payload, &error);
+        const auto result = readGpuPayload(source, *payload, &error);
         shared = std::move(payload);
         return result;
     });
@@ -298,17 +296,17 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_gpu_payload(LiberaSpawnab
         [&](auto& shared, auto& error) { return plan->gpu(scope, featureLevel, shared, &error); });
 }
 
-LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_read_program(const uint8_t* delivery, uint64_t deliveryBytes,
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_read_program(const uint8_t* gpu, uint64_t gpuBytes,
     LiberaGpuPayloadHandle* outPayload, char* message, uint64_t messageCapacity)
 {
     if (!outPayload) return LIBERA_INVALID_ARGUMENT;
     *outPayload = nullptr;
     if (message && messageCapacity) message[0] = '\0';
-    if (!delivery || deliveryBytes == 0 || deliveryBytes > SIZE_MAX) return LIBERA_INVALID_ARGUMENT;
+    if (!gpu || gpuBytes == 0 || gpuBytes > SIZE_MAX) return LIBERA_INVALID_ARGUMENT;
     return handOut(outPayload, message, messageCapacity, [&](auto& shared, auto& error) {
         auto payload = std::make_shared<ScopePayload>();
         payload->programs.emplace_back();
-        const auto result = readGpuProgram(delivery, static_cast<std::size_t>(deliveryBytes), payload->programs.back(), &error);
+        const auto result = readGpuProgram(gpu, static_cast<std::size_t>(gpuBytes), payload->programs.back(), &error);
         shared = std::move(payload);
         return result;
     });
@@ -852,7 +850,6 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_string(LiberaGpuPayloadHandl
     case LIBERA_GPU_STRING_RENDERER_MATERIAL:
     case LIBERA_GPU_STRING_RENDERER_TARGET_SLOT:
     case LIBERA_GPU_STRING_RENDERER_MODEL_ASSET:
-    case LIBERA_GPU_STRING_RENDERER_JSON:
     {
         static const std::string empty;
         const auto* binding = renderer(payload, owner, index);
@@ -860,7 +857,6 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_string(LiberaGpuPayloadHandl
         text = which == LIBERA_GPU_STRING_RENDERER_FLOW_ID ? &binding->flowId
             : which == LIBERA_GPU_STRING_RENDERER_MATERIAL ? &binding->material
             : which == LIBERA_GPU_STRING_RENDERER_TARGET_SLOT ? &binding->target.slot
-            : which == LIBERA_GPU_STRING_RENDERER_JSON ? &binding->json
             : binding->model ? &binding->model->assetPath : &empty;
         break;
     }

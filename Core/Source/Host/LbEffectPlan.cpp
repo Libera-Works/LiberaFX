@@ -219,17 +219,15 @@ Result EffectPlan::gpu(std::size_t scope, std::uint32_t featureLevel, std::share
     if (error) *error = {};
     if (scope >= scopes()) return Result::InvalidArgument;
     const auto &package = *impl_->package;
-    const auto &containers = scope ? package.templates[scope - 1].gpuContainersJson : package.rootGpuContainersJson;
-    const auto &programs = scope ? package.templates[scope - 1].gpuProgramsJson : package.rootGpuProgramsJson;
+    const auto &block = scope ? package.templates[scope - 1].gpuBlock : package.rootGpuBlock;
     const auto &render = scope ? package.templates[scope - 1].renderConfiguration : package.rootRenderConfiguration;
     try
     {
         return effect_plan_detail::readOnce(impl_->mutex, impl_->gpus, scope, featureLevel, false, out,
             [&](::liberafx::gpu_payload::ScopePayload &value) {
                 const auto tree = impl_->tree(scope, Impl::Gpu);
-                const auto json = ::liberafx::gpu_payload::ScopeJson{containers.data(), containers.size(), programs.data(), programs.size(),
-                    render.data(), render.size(), featureLevel, tree.get()};
-                return ::liberafx::gpu_payload::readGpuPayload(json, value, error);
+                const auto source = ::liberafx::gpu_payload::ScopeSource{block.data(), block.size(), render.data(), render.size(), featureLevel, tree.get()};
+                return ::liberafx::gpu_payload::readGpuPayload(source, value, error);
             });
     }
     catch (...) { return Result::InsufficientWork; }

@@ -16,3 +16,5 @@ Editor/Assets/Samples/*.glb binary
 Tests/Fixtures/VertexAnimation/*.glb binary
 # The film at the top of README.md.
 docs/images/*.webp binary
+# A GPU program as one binary block (LFGE).
+*.lfxgpu binary

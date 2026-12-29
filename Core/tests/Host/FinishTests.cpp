@@ -168,7 +168,7 @@ void rootGpuLifetime() {
   data.packageVersion = formatVersions::kLbSpawnablePackage;
   data.parentBytecode = runtime_test_fixture::promoteSimpleProgram(binary(0));
   data.autoDestroyWhenIdle = false;
-  data.rootGpuContainersJson = {'[', '1', ']'};
+  data.rootGpuBlock = {1};
   data.rootGpuLifetime = data.rootGpuFinishLifetime = 3;
   data.rootGpu = data.rootGpuLifetimeKnown = data.rootGpuFinishLifetimeKnown = true;
   auto host = start(data);
@@ -231,7 +231,7 @@ void rootLifeTime() {
 
   // What lives is waited for: GPU particles of at most 3 s, and a group of 2 s that starts at 0.
   auto data = lives(1, false);
-  data.rootGpuContainersJson = {'[', '1', ']'};
+  data.rootGpuBlock = {1};
   data.rootGpuLifetime = data.rootGpuFinishLifetime = 3;
   data.rootGpu = data.rootGpuLifetimeKnown = data.rootGpuFinishLifetimeKnown = true;
   auto host = start(std::move(data));
@@ -263,9 +263,9 @@ void onlySignalsAndValues() {
     return host->rootFinished();
   };
   LIBERAFX_CHECK(ends());
-  data.rootGpuContainersJson = {'[', '1', ']'};
+  data.rootGpuBlock = {1};
   LIBERAFX_CHECK(!ends());
-  data.rootGpuContainersJson = {'[', ']'};
+  data.rootGpuBlock.clear();
   const auto draws = std::string_view{R"({"cpuParticles":[{}]})"}; // a Direct Ribbon of a Point Set has no particle program
   data.rootRenderConfiguration.assign(draws.begin(), draws.end());
   LIBERAFX_CHECK(!ends());

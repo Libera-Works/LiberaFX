@@ -8,12 +8,11 @@ standalone GPU path remains available through the component's `GpuEffect` slot:
 is not the removed raw LFXB effect asset. The APIs below also describe the
 internal helper and `.lfxgpu` GPU bundle for specialized GPU-only workflows.
 
-Import a .lfxgpu file: one GPU program delivery, the shape of a package's
-programs[i].delivery (metadata/registerKernels[{id,stage,base64}]/
-resourceAssetPaths/rendererBindingsVersion/rendererBindings; nodeId and
-programSequence are optional). LiberaGpu.UnrealExport writes it and the frontend
-gpu_export_bundle tool returns it; ImportBundle reads it only through Core's
-readGpuProgram, which rejects any other shape. No packet re-lowering or
+Import a .lfxgpu file: one GPU program (metadata, kernels, resource paths and
+renderer bindings) in the binary block that a package has for the GPU work of a
+scope. LiberaGpu.UnrealExport writes it, and so does the frontend
+gpu_export_bundle tool with lfxgpuPath; ImportBundle reads it only through Core's
+readGpuProgram, which rejects anything else. No packet re-lowering or
 external converter is required. Each texture binding must explicitly select
 builtin:white or resolve to UTexture2D at import; the resulting
 ULiberaGpuEffectAsset holds hard UObject references for real texture assets and
@@ -280,13 +279,12 @@ liveness, not individual noise values. D3D12/SM6 shader compilation passed, but
 baseline and canonical math readbacks timed out. Console SDKs were not tested.
 
 Live-preview owner integration (game thread, module dependency LiberaGpuRuntime):
-  auto candidate = ULiberaGpuEffectAsset::CreateInMemory(owner, compiledBundleJson, error);
+  auto candidate = ULiberaGpuEffectAsset::CreateInMemory(owner, bundleBytes, error);
   if (!candidate) return; // Keep the previous effect/component unchanged.
   if (!component->SetEffect(candidate)) return;
   component->ConfigureEmitter(100, 1);
   component->Play();
-CreateInMemory accepts the same program delivery (gpu_export_bundle's result or
-a .lfxgpu file). It validates packets/resources atomically,
+CreateInMemory accepts the bytes of a .lfxgpu file. It validates packets/resources atomically,
 loads only typed texture dependencies on the game thread, and needs neither
 UFactory nor disk package creation. Component Effect holds the candidate as a
 hard reference. ValidateProgram(error), GetCapacity, GetKernels/GetFlow/

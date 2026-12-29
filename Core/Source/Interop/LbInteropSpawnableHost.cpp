@@ -1124,8 +1124,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_copy_template_payload(
   *outByteCount = 0;
   if (!containerId || (!destination && capacity != 0) ||
       (kind != LIBERA_SPAWNABLE_RENDER_CONFIGURATION &&
-       kind != LIBERA_SPAWNABLE_GPU_CONTAINERS &&
-       kind != LIBERA_SPAWNABLE_GPU_PROGRAMS))
+       kind != LIBERA_SPAWNABLE_GPU))
     return LIBERA_INVALID_ARGUMENT;
   return guardedSpawnable(host, [&]() -> LiberaResult {
     auto native = findSpawnableHost(host);
@@ -1140,9 +1139,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_copy_template_payload(
       return LIBERA_NODE_NOT_FOUND;
     const auto &payload = kind == LIBERA_SPAWNABLE_RENDER_CONFIGURATION
                               ? found->renderConfiguration
-                          : kind == LIBERA_SPAWNABLE_GPU_CONTAINERS
-                              ? found->gpuContainersJson
-                              : found->gpuProgramsJson;
+                              : found->gpuBlock;
     *outByteCount = payload.size();
     if (!destination)
       return LIBERA_OK;
@@ -1181,8 +1178,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_copy_root_payload(
   *outByteCount = 0;
   if ((!destination && capacity != 0) ||
       (kind != LIBERA_SPAWNABLE_RENDER_CONFIGURATION &&
-       kind != LIBERA_SPAWNABLE_GPU_CONTAINERS &&
-       kind != LIBERA_SPAWNABLE_GPU_PROGRAMS))
+       kind != LIBERA_SPAWNABLE_GPU))
     return LIBERA_INVALID_ARGUMENT;
   return guardedSpawnable(host, [&]() -> LiberaResult {
     auto native = findSpawnableHost(host);
@@ -1190,9 +1186,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_copy_root_payload(
       return LIBERA_INVALID_HANDLE;
     const auto &payload = kind == LIBERA_SPAWNABLE_RENDER_CONFIGURATION
                               ? native->package().rootRenderConfiguration
-                          : kind == LIBERA_SPAWNABLE_GPU_CONTAINERS
-                              ? native->package().rootGpuContainersJson
-                              : native->package().rootGpuProgramsJson;
+                              : native->package().rootGpuBlock;
     *outByteCount = payload.size();
     if (!destination)
       return LIBERA_OK;

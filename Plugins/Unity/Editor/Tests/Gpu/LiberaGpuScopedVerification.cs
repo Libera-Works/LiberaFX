@@ -33,7 +33,7 @@ namespace LiberaFx.Unity.Editor
             {
                 Require(SystemInfo.graphicsDeviceType == GraphicsDeviceType.Direct3D11,
                     "D3D11 graphics are required for scoped GPU verification.");
-                var program = LiberaGpuProgram.Parse(File.ReadAllText(Fixture("Emitter.delivery.json")));
+                var program = LiberaGpuProgram.Parse(File.ReadAllBytes(Fixture("Emitter.lfxgpu")));
                 var shader = Shader.Find("Libera/Sprite");
                 Require(shader != null && shader.isSupported, "Missing supported sprite shader.");
                 material = new Material(shader) { enableInstancing = true };

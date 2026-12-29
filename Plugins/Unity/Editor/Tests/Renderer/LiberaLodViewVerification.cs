@@ -445,16 +445,15 @@ namespace LiberaFx.Unity.Editor
             return camera;
         }
 
-        // The GPU Particles' bindings (their ids are fresh per compile: read them from the package manifest), or null without one;
+        // The GPU Particles' bindings (their ids are fresh per compile: read them from the package), or null without one;
         // a Procedural Model needs no mesh binding.
         static LiberaFxUnityBindingAsset GpuBindings(byte[] package)
         {
-            var programs = System.Text.RegularExpressions.Regex.Matches(System.Text.Encoding.UTF8.GetString(package),
-                @"\{""nodeId"":""([0-9a-f-]{36})"",""delivery""");
+            var programs = LiberaTestGpuPrograms.NodeIds(package);
             if (programs.Count == 0) return null;
             var list = new System.Collections.Generic.List<LiberaFxUnityGpuProgramBinding>();
-            foreach (System.Text.RegularExpressions.Match program in programs)
-                list.Add(new LiberaFxUnityGpuProgramBinding { nodeId = program.Groups[1].Value, spawnRate = 100, sizeScale = 1 });
+            foreach (var id in programs)
+                list.Add(new LiberaFxUnityGpuProgramBinding { nodeId = id, spawnRate = 100, sizeScale = 1 });
             var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
             typeof(LiberaFxUnityBindingAsset).GetField("gpuPrograms", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
                 .SetValue(bindings, list.ToArray());

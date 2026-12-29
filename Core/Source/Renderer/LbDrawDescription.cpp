@@ -262,6 +262,15 @@ auto Reader::renderGraph(const json::Value& value, std::string_view where, Kind 
     return true;
 }
 
+// What is wrong with the bits for this draw, or null. sorts: it sorts by the view depth or the distance.
+auto viewDependenceProblem(std::uint32_t bits, bool ribbon, bool sorts) noexcept -> const char*
+{
+    if (bits > kLbViewDependentAll) return "must be ViewDependence bits (0..15); compile the package again if another version wrote it";
+    if (((bits & kLbViewDependentSort) && (ribbon || !sorts)) || ((bits & kLbViewDependentRibbonFacing) && !ribbon))
+        return "does not fit this draw; another version compiled the package: compile it again";
+    return nullptr;
+}
+
 auto viewDependenceBits(const json::Value& item, bool ribbon, std::uint32_t& out) -> const char*
 {
     if (!item.has("viewDependent")) return nullptr;
@@ -272,9 +281,7 @@ auto viewDependenceBits(const json::Value& item, bool ribbon, std::uint32_t& out
         return "must be a whole number of ViewDependence bits (0..15); compile the package again if another version wrote it";
     const auto bits = static_cast<std::uint32_t>(number);
     const auto sort = item["sortMode"].string();
-    if (((bits & kLbViewDependentSort) && (ribbon || (sort != "viewDepth" && sort != "distance"))) ||
-        ((bits & kLbViewDependentRibbonFacing) && !ribbon))
-        return "does not fit this draw; another version compiled the package: compile it again";
+    if (const auto* problem = viewDependenceProblem(bits, ribbon, sort == "viewDepth" || sort == "distance")) return problem;
     out = bits;
     return nullptr;
 }
@@ -329,6 +336,35 @@ auto common(Reader& reader, const json::Value& item, const std::string& path, Dr
         sortMode(reader, item, path, draw);
 }
 
+// The packet of a gpuRenderGraph with its outputs and names.
+auto graphSource(Reader& reader, const json::Value& graph, const std::string& where, gpu_payload::detail::GraphSource& out) -> bool
+{
+    const auto& outputs = graph["outputs"];
+    if (!graph.isObject() || !outputs.isArray()) return reader.fail(where, "expected a compiled Render Graph");
+    auto stride = std::int64_t{};
+    if (!reader.whole(graph["stride"], 1, 64, stride)) return reader.fail(where + ".stride", "must be 1..64");
+    out.stride = static_cast<std::uint32_t>(stride);
+    const auto text = graph["base64"].string();
+    if (text.size() > gpu_payload::detail::kLbMaxRenderPacket / 3 * 4 || !gpu_payload::decodeBase64(text.data(), text.size(), out.packet))
+        return reader.fail(where + ".base64", "missing or not canonical Base64 (at most 1 MiB)");
+    for (const auto& output : outputs.items())
+    {
+        auto offset = std::int64_t{}, width = std::int64_t{};
+        if (!reader.whole(output["offset"], 0, 63, offset) || !reader.whole(output["width"], 1, 4, width))
+            return reader.fail(where + ".outputs", "an output needs its id, and an offset and width inside the stride");
+        out.outputs.push_back({output["id"].string(), static_cast<std::uint32_t>(offset), static_cast<std::uint32_t>(width)});
+    }
+    for (const auto& item : graph["operators"].items())
+    {
+        auto number = std::int64_t{};
+        if (!reader.whole(item["op"], 0, 0xffff, number)) return reader.fail(where + ".operators", "an operator needs its number and name");
+        out.names.operators.push_back({static_cast<std::uint32_t>(number), item["name"].string()});
+    }
+    for (const auto& pack : graph["operatorPacks"].items())
+        out.names.packs.push_back({pack["id"].string(), pack["table"].string(), pack["version"].string(), pack["source"].string()});
+    return true;
+}
+
 // #151 2b, #285 stage 2: a CPU sprite's or model's gpuRenderGraph (the GPU renderer's renderGraph object plus
 // customStride and cpuInputs), checked against that renderer's output slots.
 auto cpuRendererGpu(Reader& reader, const json::Value& item, const std::string& path, Draw& draw,
@@ -349,7 +385,9 @@ auto cpuRendererGpu(Reader& reader, const json::Value& item, const std::string& 
     out.customStride = static_cast<std::uint32_t>(stride);
     // The packet reads the CPU values (seed, id, normalized age, Custom) as the CustomData attributes, from the first named slot on
     auto program = std::make_shared<gpu_payload::RenderProgram>();
-    if (!gpu_payload::detail::renderProgram(reader, graph, where, kind, false, *program,
+    auto packet = gpu_payload::detail::GraphSource{};
+    if (!graphSource(reader, graph, where, packet) ||
+        !gpu_payload::detail::renderProgram(reader, std::move(packet), where, kind, false, *program,
             out.customStride))
         return false;
     // #394: an uploaded CPU particle has no Seed or Alive of its own (docs/design/particle-layout.md, "Uploaded CPU particles"):

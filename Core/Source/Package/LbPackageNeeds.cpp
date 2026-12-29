@@ -109,11 +109,10 @@ auto readPackageNeeds(const std::uint8_t* bytes, std::size_t count, std::string_
     const auto level = featureLevelOf(package, renderer);
     const auto off = systemsOffAt(package, "gpu", level), cpuOff = systemsOffAt(package, "cpu", level);
     auto needs = std::uint32_t{};
-    const auto add = [&](const std::vector<std::uint8_t>& containers, const std::vector<std::uint8_t>& programs,
-        const std::vector<std::uint8_t>& render, const std::vector<std::uint8_t>& cpuPrograms) {
+    const auto add = [&](const std::vector<std::uint8_t>& gpu, const std::vector<std::uint8_t>& render, const std::vector<std::uint8_t>& cpuPrograms) {
         auto scope = gpu_payload::ScopePayload{};
-        const auto json = gpu_payload::ScopeJson{containers.data(), containers.size(), programs.data(), programs.size(), render.data(), render.size(), level};
-        if (const auto result = gpu_payload::readGpuPayload(json, scope, nullptr); result != Result::Ok) return result;
+        const auto source = gpu_payload::ScopeSource{gpu.data(), gpu.size(), render.data(), render.size(), level};
+        if (const auto result = gpu_payload::readGpuPayload(source, scope, nullptr); result != Result::Ok) return result;
         needs |= needsOf(scope, off);
         auto all = draw::RenderDescription{}, atLevel = draw::RenderDescription{};
         if (!render.empty())
@@ -126,10 +125,10 @@ auto readPackageNeeds(const std::uint8_t* bytes, std::size_t count, std::string_
         needs |= needsOf(cpuPrograms, cpuOff, all, atLevel);
         return Result::Ok;
     };
-    if (const auto result = add(package.rootGpuContainersJson, package.rootGpuProgramsJson, package.rootRenderConfiguration, package.cpuPrograms);
+    if (const auto result = add(package.rootGpuBlock, package.rootRenderConfiguration, package.cpuPrograms);
         result != Result::Ok) return result;
     for (const auto& entry : package.templates)
-        if (const auto result = add(entry.gpuContainersJson, entry.gpuProgramsJson, entry.renderConfiguration, entry.cpuPrograms);
+        if (const auto result = add(entry.gpuBlock, entry.renderConfiguration, entry.cpuPrograms);
             result != Result::Ok) return result;
     if (asksForScreen(package)) needs |= kLbNeedsPostProcess;
     out = needs;

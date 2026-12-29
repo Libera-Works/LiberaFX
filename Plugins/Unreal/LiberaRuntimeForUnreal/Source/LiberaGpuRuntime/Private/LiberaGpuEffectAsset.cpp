@@ -1,4 +1,4 @@
-// A GPU particle program as an asset (#139): Core reads and checks the program JSON (liberafx/engine/Gpu/LbGpuPayload.h);
+// A GPU particle program as an asset (#139): Core reads and checks the program (liberafx/engine/Gpu/LbGpuPayload.h);
 // this file only turns Core's Program into the asset's saved fields and resolves its textures to UTexture2D.
 #include "LiberaGpuEffectAsset.h"
 #include "LiberaGpuShaders.h"
@@ -209,7 +209,7 @@ FLiberaGpuFluidField LiberaGpuFluidFieldFrom(const liberafx::gpu_payload::FluidF
     return output;
 }
 
-ULiberaGpuEffectAsset* ULiberaGpuEffectAsset::CreateInMemory(UObject* outer, const FString& bundleJson, FString& error)
+ULiberaGpuEffectAsset* ULiberaGpuEffectAsset::CreateInMemory(UObject* outer, TConstArrayView<uint8> bundle, FString& error)
 {
     if (!IsInGameThread() || (outer && !IsValid(outer)))
     {
@@ -217,7 +217,7 @@ ULiberaGpuEffectAsset* ULiberaGpuEffectAsset::CreateInMemory(UObject* outer, con
         return nullptr;
     }
     auto asset = NewObject<ULiberaGpuEffectAsset>(outer ? outer : GetTransientPackage());
-    if (!asset->ImportBundle(bundleJson, error))
+    if (!asset->ImportBundle(bundle, error))
     {
         asset->MarkAsGarbage();
         return nullptr;
@@ -242,18 +242,16 @@ ULiberaGpuEffectAsset* ULiberaGpuEffectAsset::CreateInMemory(UObject* outer, con
     return asset;
 }
 
-bool ULiberaGpuEffectAsset::ImportBundle(const FString& json, FString& error)
+bool ULiberaGpuEffectAsset::ImportBundle(TConstArrayView<uint8> bundle, FString& error)
 {
-    if (!IsInGameThread() || json.Len() > MaximumBundleBytes)
+    if (!IsInGameThread() || bundle.Num() > MaximumBundleBytes)
     {
         error = TEXT("GPU bundle is too large or import is not on the game thread.");
         return false;
     }
-    const auto utf8 = FTCHARToUTF8(*json, json.Len());
     auto program = lbgpu::Program{};
     auto describeError = liberafx::draw::DescribeError{};
-    if (lbgpu::readGpuProgram(reinterpret_cast<const std::uint8_t*>(utf8.Get()), static_cast<std::size_t>(utf8.Length()),
-            program, &describeError) != liberafx::Result::Ok)
+    if (lbgpu::readGpuProgram(bundle.GetData(), static_cast<std::size_t>(bundle.Num()), program, &describeError) != liberafx::Result::Ok)
     {
         error = Utf8Text(describeError.message);
         return false;

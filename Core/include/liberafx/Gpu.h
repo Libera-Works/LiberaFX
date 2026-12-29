@@ -151,7 +151,6 @@ enum {
     LIBERA_GPU_STRING_RENDERER_MATERIAL = 10,        /* program, index = renderer */
     LIBERA_GPU_STRING_RENDERER_TARGET_SLOT = 11,     /* program, index = renderer */
     LIBERA_GPU_STRING_RENDERER_MODEL_ASSET = 12,     /* program, index = renderer */
-    LIBERA_GPU_STRING_RENDERER_JSON = 13,            /* program, index = renderer: the binding object as JSON */
     LIBERA_GPU_STRING_TOPOLOGY_MATERIAL = 14,        /* program, index = topology draw: builtin:default-ribbon, builtin:engine-material or builtin:procedural-material */
     LIBERA_GPU_STRING_TOPOLOGY_TARGET_SLOT = 15,     /* program, index = topology draw */
     LIBERA_GPU_STRING_FIELD_SOURCE_TAG = 16,         /* program, part = tag */
@@ -416,20 +415,19 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuAncestorProducer {
     uint8_t container[16];
 } LiberaGpuAncestorProducer;
 
-/* Reads one scope. Any span may be empty (NULL with 0 bytes). On failure *outPayload is 0 and, when message is given,
+/* Reads one scope: gpu is its LFGE block (LIBERA_SPAWNABLE_GPU). Either span may be empty (NULL with 0 bytes). On failure *outPayload is 0 and, when message is given,
    the reason (UTF-8, NUL-terminated, truncated to capacity) is written there. featureLevel: as in libera_render_describe. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_read(
-    const uint8_t* containers, uint64_t containerBytes, const uint8_t* programs, uint64_t programBytes,
-    const uint8_t* renderConfiguration, uint64_t renderConfigurationBytes, uint32_t featureLevel, LiberaGpuPayloadHandle* outPayload,
-    char* message, uint64_t messageCapacity);
+    const uint8_t* gpu, uint64_t gpuBytes, const uint8_t* renderConfiguration, uint64_t renderConfigurationBytes, uint32_t featureLevel,
+    LiberaGpuPayloadHandle* outPayload, char* message, uint64_t messageCapacity);
 /* #394: the same for a scope of the package that a host plays, as libera_spawnable_host_render_description. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_gpu_payload(
     LiberaSpawnableHostHandle host, uint32_t scope, uint32_t featureLevel, LiberaGpuPayloadHandle* outPayload,
     char* message, uint64_t messageCapacity);
-/* Reads one GPU program delivery on its own (a programs[i].delivery object or a standalone .lfxgpu bundle;
+/* Reads one GPU program on its own (a standalone .lfxgpu bundle: an LFGE block with one program and nothing else;
    gpu_payload::readGpuProgram): the payload holds that program only, without containers, fluids or bindings. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_read_program(
-    const uint8_t* delivery, uint64_t deliveryBytes, LiberaGpuPayloadHandle* outPayload, char* message,
+    const uint8_t* gpu, uint64_t gpuBytes, LiberaGpuPayloadHandle* outPayload, char* message,
     uint64_t messageCapacity);
 LIBERA_INTEROP_API void LIBERA_INTEROP_CALL libera_gpu_payload_destroy(LiberaGpuPayloadHandle payload);
 

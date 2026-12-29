@@ -755,7 +755,7 @@ namespace LiberaFx.Unity
         {
             // A program configured from code survives OnDisable (which releases the buffers) like an
             // assigned delivery asset does.
-            var next = enabledProgram ?? (delivery != null ? LiberaGpuProgram.Parse(delivery.text) : null);
+            var next = enabledProgram ?? (delivery != null ? LiberaGpuProgram.Parse(delivery.bytes) : null);
             if (playOnEnable && next != null)
             {
                 Configure(next, spriteMaterialOverride, textures);

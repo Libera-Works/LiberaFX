@@ -1,268 +1,234 @@
 // #139 GPU payloads (liberafx/engine/Gpu/LbGpuPayload.h): Fluid 2D and Fluid 3D programs (fluidPrograms, fluid3DPrograms):
-// camelCase settings with enum names, force graphs, pushing Fields lowered to Field table indices, the coarse Fluid
+// settings, force graphs, pushing Fields lowered to Field table indices, the coarse Fluid
 // Field grid and a Fluid 3D's World Field source.
 #include "LbGpuPayloadDetail.h"
 #include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
 
 #include <algorithm>
-#include <cmath>
-#include <limits>
 #include <type_traits>
 
 namespace liberafx::gpu_payload::detail {
 
 namespace gpu_payload_fluid_detail {
 
-auto unsignedSetting(const json::Value& values, const char* key, double minimum, double maximum, std::uint32_t& out) -> bool
-{
-    const auto& item = values[key];
-    if (!item.isNumber()) return false;
-    const auto value = item.number();
-    if (!std::isfinite(value) || value < minimum || value > maximum || std::floor(value) != value) return false;
-    out = static_cast<std::uint32_t>(value);
-    return true;
-}
-
-auto floatSetting(const json::Value& values, const char* key, float& out) -> bool
-{
-    const auto& item = values[key];
-    if (!item.isNumber()) return false;
-    const auto value = item.number();
-    if (!std::isfinite(value) || std::fabs(value) > std::numeric_limits<float>::max()) return false;
-    out = static_cast<float>(value);
-    return true;
-}
-
-constexpr double kLbMaxWhole = std::numeric_limits<std::uint32_t>::max();
-
 // A force graph node (Fluid2DForceNode / Fluid3DForceNode): kind, inputs naming earlier nodes, parameters.
 template <typename Node>
-auto forces(Reader& reader, const json::Value& values, const std::string& where, std::array<Node, 8>& out,
-    std::uint32_t& count, bool volume) -> bool
+auto forces(const BlockReader& in, blocks::Rows<blocks::GpuForceRecord> rows, const std::string& where, std::array<Node, 8>& out,
+    std::uint32_t& count) -> bool
 {
+    constexpr auto volume = std::is_same_v<Node, gpu::Fluid3DForceNode>;
     count = 0;
-    const auto& list = values["forces"];
-    if (list.isNull()) return true;
-    if (!list.isArray() || list.size() > out.size()) return reader.fail(where, "at most 8 force nodes");
-    static const char* const kinds[] = {"Acceleration", "Noise", "CurlNoise", "CellPosition", "Time", "Density", "Temperature",
-        "Add", "Multiply", "Sine", "Smoothstep"};
-    auto ordered = std::vector<Id>{};
-    for (auto index = 0u; index < list.size(); ++index)
+    const auto list = in.rows(rows);
+    if (list.size() > out.size()) return in.fail(where, "at most 8 force nodes");
+    for (auto index = std::size_t{}; index < list.size(); ++index)
     {
-        const auto& force = list.at(index);
+        const auto& force = list[index];
         const auto at = path(where, index);
-        auto id = Id{};
-        if (!force.isObject() || !nodeId(force["id"], id) || std::find(ordered.begin(), ordered.end(), id) != ordered.end())
-            return reader.fail(at + ".id", "invalid or duplicate force node id");
+        const auto before = blocks::Span<blocks::GpuForceRecord>{list.data(), index};
+        // The place of an earlier node, from 1 on; 0: there is none.
+        const auto place = [&](const Id& id) {
+            const auto* found = std::find_if(before.begin(), before.end(), [&](const auto& other) { return other.id == id; });
+            return found == before.end() ? 0u : static_cast<std::uint32_t>(found - before.begin() + 1);
+        };
+        if (place(force.id) != 0) return in.fail(at + ".id", "invalid or duplicate force node id");
         auto& node = out[index];
         node = Node{};
-        auto known = false;
-        for (auto kind = 0u; kind < 11u; ++kind)
-        {
-            if (force["kind"].string() == kinds[kind])
-            {
-                node.kind = kind;
-                known = true;
-            }
-        }
-        if (!known) return reader.fail(at + ".kind", "unknown force kind");
-        for (const auto& [key, target] : {std::pair{"inputA", &node.inputA}, std::pair{"inputB", &node.inputB}})
-        {
-            if (!force.has(key)) continue;
-            auto reference = Id{};
-            const auto source = nodeId(force[key], reference) ? std::find(ordered.begin(), ordered.end(), reference) : ordered.end();
-            if (source == ordered.end()) return reader.fail(at + "." + key, "must name an earlier force node");
-            *target = static_cast<std::uint32_t>(source - ordered.begin() + 1);
-        }
-        ordered.push_back(id);
-        auto valid = floatSetting(force, "x", node.x) && floatSetting(force, "y", node.y) &&
-            floatSetting(force, "strength", node.strength) && floatSetting(force, "frequency", node.frequency) &&
-            floatSetting(force, "roughness", node.roughness) && floatSetting(force, "animationSpeed", node.animationSpeed) &&
-            unsignedSetting(force, "seed", 0, volume ? 16777215 : kLbMaxWhole, node.seed) &&
-            unsignedSetting(force, "octaves", volume ? 1 : 0, volume ? 8 : kLbMaxWhole, node.octaves);
-        if constexpr (std::is_same_v<Node, gpu::Fluid3DForceNode>) valid = valid && floatSetting(force, "z", node.z);
-        if (!valid) return reader.fail(at, "invalid force parameters");
+        node.kind = static_cast<std::uint32_t>(force.kind);
+        node.inputA = place(force.inputA);
+        node.inputB = place(force.inputB);
+        if (isId(force.inputA) && node.inputA == 0) return in.fail(at + ".inputA", "must name an earlier force node");
+        if (isId(force.inputB) && node.inputB == 0) return in.fail(at + ".inputB", "must name an earlier force node");
+        node.x = force.x;
+        node.y = force.y;
+        if constexpr (volume) node.z = force.z;
+        node.strength = force.strength;
+        node.frequency = force.frequency;
+        node.seed = force.seed;
+        node.octaves = force.octaves;
+        node.roughness = force.roughness;
+        node.animationSpeed = force.animationSpeed;
+        if (volume && (force.seed > 16777215 || !within(force.octaves, 1u, 8u))) return in.fail(at, "invalid force parameters");
     }
     count = static_cast<std::uint32_t>(list.size());
     return true;
 }
 
-// pushedBy: the Field that pushes the fluid (its index in the Field table); stepOrder and inLoop: its place among the fluids
+// pushedBy: the Field that pushes the fluid (its index in the Field table, or -1); stepOrder and inLoop: its place among the fluids
 // of its effect (docs/design/fluid-fields.md section 6). The compiler writes them on the program entry.
-template <typename Settings>
-auto pushedBy(Reader& reader, const json::Value& entry, const std::string& where, Settings& settings) -> bool
+template <typename Record, typename Settings>
+auto pushedBy(const BlockReader& in, const Record& entry, const std::string& where, Settings& settings) -> bool
 {
-    auto field = std::int64_t{-1}, order = std::int64_t{0};
-    if (entry.has("pushedBy") && !reader.whole(entry["pushedBy"], 0, 255, field))
-        return reader.fail(where + ".pushedBy", "must be a Field index 0..255", Result::UnsupportedBinary);
-    if (entry.has("stepOrder") && !reader.whole(entry["stepOrder"], 0, gpu::kLbFluidSteps - 1, order))
-        return reader.fail(where + ".stepOrder", "must be 0..255", Result::UnsupportedBinary);
-    if (entry.has("inLoop") && !entry["inLoop"].isBool()) return reader.fail(where + ".inLoop", "must be a boolean");
-    settings.pushedBy = static_cast<std::int32_t>(field);
-    settings.stepOrder = static_cast<std::uint32_t>(order);
-    settings.inLoop = entry.has("inLoop") && entry["inLoop"].boolean() ? 1u : 0u;
+    if (!within(entry.pushedBy, -1, 255)) return in.fail(where + ".pushedBy", "must be a Field index 0..255", Result::UnsupportedBinary);
+    if (entry.stepOrder >= gpu::kLbFluidSteps) return in.fail(where + ".stepOrder", "must be 0..255", Result::UnsupportedBinary);
+    settings.pushedBy = entry.pushedBy;
+    settings.stepOrder = entry.stepOrder;
+    settings.inLoop = entry.inLoop;
     return true;
 }
 
 // fieldGrid: the coarse grid Collect Libera Fluids Fields reads (tags and the fluid's own factor and cells).
-auto fieldGrid(Reader& reader, const json::Value& entry, const std::string& where, const gpu::FluidFieldGrid& expected,
+auto fieldGrid(const BlockReader& in, blocks::Rows<blocks::GpuFluidGridRecord> row, const std::string& where, const gpu::FluidFieldGrid& expected,
     const gpu::FluidFieldGrid& gpuGrid, FluidField& out) -> bool
 {
     out = FluidField{};
-    const auto& grid = entry["fieldGrid"];
-    if (grid.isNull()) return true;
-    const auto& tags = grid["tags"];
-    const auto& dims = grid["dims"];
-    if (!grid.isObject() || !tags.isArray() || tags.size() < 1 || tags.size() > 64 || !grid["factor"].isNumber() ||
-        grid["factor"].number() != expected.factor || !dims.isArray() || dims.size() != 3)
-        return reader.fail(where, "needs 1 to 64 tags and the fluid's coarse factor and cells", Result::UnsupportedBinary);
-    for (auto axis = 0u; axis < 3u; ++axis)
-        if (!dims.at(axis).isNumber() || dims.at(axis).number() != expected.dims[axis])
-            return reader.fail(where + ".dims", "must be the fluid's coarse cells", Result::UnsupportedBinary);
-    for (const auto& item : tags.items())
+    const auto* grid = in.row(row);
+    if (!grid) return true;
+    const auto tags = in.rows(grid->tags);
+    if (tags.empty() || tags.size() > 64 || grid->factor != expected.factor)
+        return in.fail(where, "needs 1 to 64 tags and the fluid's coarse factor and cells", Result::UnsupportedBinary);
+    if (!std::equal(grid->dims.begin(), grid->dims.end(), std::begin(expected.dims)))
+        return in.fail(where + ".dims", "must be the fluid's coarse cells", Result::UnsupportedBinary);
+    for (const auto& item : tags)
     {
-        if (!item.isString() || !tag(item.string())) return reader.fail(where + ".tags", "a tag is 1..256 bytes", Result::UnsupportedBinary);
-        out.tags.emplace_back(item.string());
+        if (!tag(in.text(item.tag))) return in.fail(where + ".tags", "a tag is 1..256 bytes", Result::UnsupportedBinary);
+        out.tags.push_back(in.string(item.tag));
     }
     out.grid = expected;
     out.gpuGrid = gpuGrid;
     return true;
 }
 
-auto settings2D(Reader& reader, const json::Value& values, const std::string& where, gpu::Fluid2DSettings& settings) -> bool
+auto settings2D(const BlockReader& in, const blocks::GpuFluid2DSettingsRecord& values, const std::string& where, gpu::Fluid2DSettings& settings) -> bool
 {
     settings = gpu::Fluid2DSettings{};
-    const auto invalid = [&](const char* key) { return reader.fail(where + "." + key, "invalid Fluid 2D setting", Result::UnsupportedBinary); };
-    const std::pair<const char*, std::uint32_t*> integers[] = {{"version", &settings.version}, {"width", &settings.width},
-        {"height", &settings.height}, {"pressureIterations", &settings.pressureIterations}, {"maximumSubsteps", &settings.maximumSubsteps}};
-    for (const auto& [key, target] : integers)
-        if (!unsignedSetting(values, key, 0, kLbMaxWhole, *target)) return invalid(key);
-    const std::pair<const char*, float*> required[] = {{"domainWidth", &settings.domainWidth}, {"domainHeight", &settings.domainHeight},
-        {"maximumStep", &settings.maximumStep}, {"velocityDissipation", &settings.velocityDissipation},
-        {"densityDissipation", &settings.densityDissipation}, {"sourceX", &settings.sourceX}, {"sourceY", &settings.sourceY},
-        {"sourceRadius", &settings.sourceRadius}, {"sourceDensity", &settings.sourceDensity},
-        {"sourceVelocityX", &settings.sourceVelocityX}, {"sourceVelocityY", &settings.sourceVelocityY},
-        {"buoyancy", &settings.buoyancy}, {"colorR", &settings.colorR}, {"colorG", &settings.colorG}, {"colorB", &settings.colorB},
-        {"colorA", &settings.colorA}};
-    for (const auto& [key, target] : required)
-        if (!floatSetting(values, key, *target)) return invalid(key);
-    if (!values["sourceEnabled"].isBool()) return invalid("sourceEnabled");
-    settings.sourceEnabled = values["sourceEnabled"].boolean();
-    settings.vorticity = 0;
-    const std::pair<const char*, float*> optional[] = {{"vorticity", &settings.vorticity}, {"gravity", &settings.gravity},
-        {"initialWaterDepth", &settings.initialWaterDepth}, {"maximumWaterSpeed", &settings.maximumWaterSpeed},
-        {"fuelBurnRate", &settings.fuelBurnRate}, {"ignitionTemperature", &settings.ignitionTemperature},
-        {"heatYield", &settings.heatYield}, {"coolingRate", &settings.coolingRate}, {"sourceTemperature", &settings.sourceTemperature},
-        {"exposureCompensation", &settings.exposureCompensation}, {"fieldDepth", &settings.fieldDepth}};
-    for (const auto& [key, target] : optional)
-        if (values.has(key) && !floatSetting(values, key, *target)) return invalid(key);
-    if (values.has("model"))
-    {
-        const auto model = values["model"].string();
-        if (model == "Smoke") settings.model = 0;
-        else if (model == "FreeSurface") settings.model = 1;
-        else if (model == "ShallowWater") settings.model = 2;
-        else if (model == "Combustion") settings.model = 3;
-        else if (model == "FlowMap") settings.model = 4;
-        else return invalid("model");
-    }
-    if (!forces(reader, values, where + ".forces", settings.forces, settings.forceCount, false))
-        return false;
-    if (!gpu::validFluid2DSettings(settings)) return reader.fail(where, "Fluid 2D settings are outside supported limits", Result::UnsupportedBinary);
+    settings.version = 1;
+    settings.model = static_cast<std::uint32_t>(values.model);
+    settings.width = values.width;
+    settings.height = values.height;
+    settings.pressureIterations = values.pressureIterations;
+    settings.maximumSubsteps = values.maximumSubsteps;
+    settings.sourceEnabled = values.sourceEnabled != 0;
+    settings.domainWidth = values.domainWidth;
+    settings.domainHeight = values.domainHeight;
+    settings.maximumStep = values.maximumStep;
+    settings.velocityDissipation = values.velocityDissipation;
+    settings.densityDissipation = values.densityDissipation;
+    settings.sourceX = values.sourceX;
+    settings.sourceY = values.sourceY;
+    settings.sourceRadius = values.sourceRadius;
+    settings.sourceDensity = values.sourceDensity;
+    settings.sourceVelocityX = values.sourceVelocityX;
+    settings.sourceVelocityY = values.sourceVelocityY;
+    settings.buoyancy = values.buoyancy;
+    settings.colorR = values.colorR;
+    settings.colorG = values.colorG;
+    settings.colorB = values.colorB;
+    settings.colorA = values.colorA;
+    settings.vorticity = values.vorticity;
+    settings.gravity = values.gravity;
+    settings.initialWaterDepth = values.initialWaterDepth;
+    settings.maximumWaterSpeed = values.maximumWaterSpeed;
+    settings.fuelBurnRate = values.fuelBurnRate;
+    settings.ignitionTemperature = values.ignitionTemperature;
+    settings.heatYield = values.heatYield;
+    settings.coolingRate = values.coolingRate;
+    settings.sourceTemperature = values.sourceTemperature;
+    settings.exposureCompensation = values.exposureCompensation;
+    settings.fieldDepth = values.fieldDepth;
+    if (!forces(in, values.forces, where + ".forces", settings.forces, settings.forceCount)) return false;
+    if (!gpu::validFluid2DSettings(settings)) return in.fail(where, "Fluid 2D settings are outside supported limits", Result::UnsupportedBinary);
     return true;
 }
 
 // The light on smoke and fire; without the entry it is not lit.
-auto light3D(Reader& reader, const json::Value& values, const std::string& where, gpu::Fluid3DLight& light) -> bool
+void light3D(const blocks::GpuFluidLightRecord& values, gpu::Fluid3DLight& light)
 {
-    const auto invalid = [&](const char* key) { return reader.fail(where + "." + key, "invalid Fluid 3D light setting", Result::UnsupportedBinary); };
-    if (!values.isObject()) return reader.fail(where, "must be an object");
-    const auto source = values["source"].string();
-    if (source == "None") light.source = 0;
-    else if (source == "Scene") light.source = 1;
-    else if (source == "Own") light.source = 2;
-    else return invalid("source");
-    const auto detail = values["detail"].string();
-    if (detail != "Fine" && detail != "Coarse") return invalid("detail");
-    light.coarse = detail == "Coarse" ? 1u : 0u;
-    const std::pair<const char*, float*> numbers[] = {{"directionX", &light.directionX}, {"directionY", &light.directionY},
-        {"directionZ", &light.directionZ}, {"colorR", &light.colorR}, {"colorG", &light.colorG}, {"colorB", &light.colorB},
-        {"strength", &light.strength}, {"ambientR", &light.ambientR}, {"ambientG", &light.ambientG}, {"ambientB", &light.ambientB},
-        {"shadowStrength", &light.shadowStrength}, {"shadowR", &light.shadowR}, {"shadowG", &light.shadowG},
-        {"shadowB", &light.shadowB}, {"through", &light.through}, {"smokeR", &light.smokeR}, {"smokeG", &light.smokeG},
-        {"smokeB", &light.smokeB}, {"fireStrength", &light.fireStrength}, {"fireReach", &light.fireReach}};
-    for (const auto& [key, target] : numbers)
-        if (!floatSetting(values, key, *target)) return invalid(key);
-    return true;
+    light.source = static_cast<std::uint32_t>(values.source);
+    light.coarse = values.detail == blocks::GpuLightDetail::Coarse ? 1u : 0u;
+    light.directionX = values.directionX;
+    light.directionY = values.directionY;
+    light.directionZ = values.directionZ;
+    light.colorR = values.colorR;
+    light.colorG = values.colorG;
+    light.colorB = values.colorB;
+    light.strength = values.strength;
+    light.ambientR = values.ambientR;
+    light.ambientG = values.ambientG;
+    light.ambientB = values.ambientB;
+    light.shadowStrength = values.shadowStrength;
+    light.shadowR = values.shadowR;
+    light.shadowG = values.shadowG;
+    light.shadowB = values.shadowB;
+    light.through = values.through;
+    light.smokeR = values.smokeR;
+    light.smokeG = values.smokeG;
+    light.smokeB = values.smokeB;
+    light.fireStrength = values.fireStrength;
+    light.fireReach = values.fireReach;
 }
 
-auto settings3D(Reader& reader, const json::Value& values, const std::string& where, gpu::Fluid3DSettings& settings) -> bool
+auto settings3D(const BlockReader& in, const blocks::GpuFluid3DSettingsRecord& values, const std::string& where, gpu::Fluid3DSettings& settings) -> bool
 {
     settings = gpu::Fluid3DSettings{};
-    const auto invalid = [&](const char* key) { return reader.fail(where + "." + key, "invalid Fluid 3D setting", Result::UnsupportedBinary); };
-    const auto model = values["model"].string();
-    if (model == "Smoke") settings.model = 0;
-    else if (model == "Combustion") settings.model = 1;
-    else if (model == "Water") settings.model = 2;
-    else return invalid("model");
-    struct Integer { const char* key; double minimum, maximum; std::uint32_t* target; };
-    const Integer integers[] = {{"version", 1, 1, &settings.version}, {"width", 8, 256, &settings.width},
-        {"height", 8, 256, &settings.height}, {"depth", 8, 256, &settings.depth},
-        {"pressureIterations", 1, 128, &settings.pressureIterations}, {"maximumSubsteps", 1, 64, &settings.maximumSubsteps},
-        {"marchSteps", 8, 512, &settings.marchSteps}};
-    for (const auto& item : integers)
-        if (!unsignedSetting(values, item.key, item.minimum, item.maximum, *item.target)) return invalid(item.key);
-    if (!values["sourceEnabled"].isBool()) return invalid("sourceEnabled");
-    settings.sourceEnabled = values["sourceEnabled"].boolean();
-    const std::pair<const char*, float*> numbers[] = {{"domainWidth", &settings.domainWidth},
-        {"domainHeight", &settings.domainHeight}, {"domainDepth", &settings.domainDepth}, {"maximumStep", &settings.maximumStep},
-        {"velocityDissipation", &settings.velocityDissipation}, {"densityDissipation", &settings.densityDissipation},
-        {"buoyancy", &settings.buoyancy}, {"vorticity", &settings.vorticity}, {"sourceX", &settings.sourceX},
-        {"sourceY", &settings.sourceY}, {"sourceZ", &settings.sourceZ}, {"sourceRadius", &settings.sourceRadius},
-        {"sourceAmount", &settings.sourceAmount}, {"sourceVelocityX", &settings.sourceVelocityX},
-        {"sourceVelocityY", &settings.sourceVelocityY}, {"sourceVelocityZ", &settings.sourceVelocityZ},
-        {"fuelBurnRate", &settings.fuelBurnRate}, {"ignitionTemperature", &settings.ignitionTemperature},
-        {"heatYield", &settings.heatYield}, {"coolingRate", &settings.coolingRate},
-        {"sourceTemperature", &settings.sourceTemperature}, {"gravity", &settings.gravity},
-        {"initialWaterLevel", &settings.initialWaterLevel}, {"maximumWaterSpeed", &settings.maximumWaterSpeed},
-        {"colorR", &settings.colorR}, {"colorG", &settings.colorG}, {"colorB", &settings.colorB}, {"colorA", &settings.colorA},
-        {"absorption", &settings.absorption}, {"emission", &settings.emission}, {"foam", &settings.foam},
-        {"publishThreshold", &settings.publishThreshold}};
-    for (const auto& [key, target] : numbers)
-        if (!floatSetting(values, key, *target)) return invalid(key);
-    if (values.has("exposureCompensation") && !floatSetting(values, "exposureCompensation", settings.exposureCompensation))
-        return invalid("exposureCompensation");
-    if (values.has("sourceSeconds") && !floatSetting(values, "sourceSeconds", settings.sourceSeconds)) return invalid("sourceSeconds");
-    if (values.has("light") && !light3D(reader, values["light"], where + ".light", settings.light)) return false;
-    if (!forces(reader, values, where + ".forces", settings.forces, settings.forceCount, true))
-        return false;
-    if (!gpu::validFluid3DSettings(settings)) return reader.fail(where, "Fluid 3D settings are outside supported limits", Result::UnsupportedBinary);
+    settings.version = 1;
+    settings.model = static_cast<std::uint32_t>(values.model);
+    if (!whole(values.width, 8, 256, settings.width) || !whole(values.height, 8, 256, settings.height) || !whole(values.depth, 8, 256, settings.depth) ||
+        !whole(values.pressureIterations, 1, 128, settings.pressureIterations) || !whole(values.maximumSubsteps, 1, 64, settings.maximumSubsteps) ||
+        !whole(values.marchSteps, 8, 512, settings.marchSteps))
+        return in.fail(where, "needs 8..256 cells an axis, 1..128 pressure iterations, 1..64 substeps and 8..512 march steps", Result::UnsupportedBinary);
+    settings.sourceEnabled = values.sourceEnabled != 0;
+    settings.exposureCompensation = values.exposureCompensation;
+    settings.sourceSeconds = values.sourceSeconds;
+    settings.domainWidth = values.domainWidth;
+    settings.domainHeight = values.domainHeight;
+    settings.domainDepth = values.domainDepth;
+    settings.maximumStep = values.maximumStep;
+    settings.velocityDissipation = values.velocityDissipation;
+    settings.densityDissipation = values.densityDissipation;
+    settings.buoyancy = values.buoyancy;
+    settings.vorticity = values.vorticity;
+    settings.sourceX = values.sourceX;
+    settings.sourceY = values.sourceY;
+    settings.sourceZ = values.sourceZ;
+    settings.sourceRadius = values.sourceRadius;
+    settings.sourceAmount = values.sourceAmount;
+    settings.sourceVelocityX = values.sourceVelocityX;
+    settings.sourceVelocityY = values.sourceVelocityY;
+    settings.sourceVelocityZ = values.sourceVelocityZ;
+    settings.fuelBurnRate = values.fuelBurnRate;
+    settings.ignitionTemperature = values.ignitionTemperature;
+    settings.heatYield = values.heatYield;
+    settings.coolingRate = values.coolingRate;
+    settings.sourceTemperature = values.sourceTemperature;
+    settings.gravity = values.gravity;
+    settings.initialWaterLevel = values.initialWaterLevel;
+    settings.maximumWaterSpeed = values.maximumWaterSpeed;
+    settings.colorR = values.colorR;
+    settings.colorG = values.colorG;
+    settings.colorB = values.colorB;
+    settings.colorA = values.colorA;
+    settings.absorption = values.absorption;
+    settings.emission = values.emission;
+    settings.foam = values.foam;
+    settings.publishThreshold = values.publishThreshold;
+    if (const auto* light = in.row(values.light)) light3D(*light, settings.light);
+    if (!forces(in, values.forces, where + ".forces", settings.forces, settings.forceCount)) return false;
+    if (!gpu::validFluid3DSettings(settings)) return in.fail(where, "Fluid 3D settings are outside supported limits", Result::UnsupportedBinary);
     return true;
 }
 
 // surfaceEvents: { set, points, amount, fromSpeed } for each Point Set that the water fills (#399).
-auto surfaceEvents(Reader& reader, const json::Value& entry, const std::string& where, const gpu::Fluid3DSettings& settings,
+auto surfaceEvents(const BlockReader& in, blocks::Rows<blocks::GpuSurfaceEventsRecord> rows, const std::string& where, const gpu::Fluid3DSettings& settings,
     std::vector<SurfaceEvents>& out) -> bool
 {
     out.clear();
-    const auto& list = entry["surfaceEvents"];
-    if (list.isNull()) return true;
-    if (!list.isArray() || list.size() == 0 || list.size() > kLbMaxPointSetPublishes) return reader.fail(where, "1 to 8 Point Sets");
-    for (auto index = 0u; index < list.size(); ++index)
+    const auto list = in.rows(rows);
+    if (list.size() > kLbMaxPointSetPublishes) return in.fail(where, "1 to 8 Point Sets");
+    for (auto index = std::size_t{}; index < list.size(); ++index)
     {
-        const auto& item = list.at(index);
+        const auto& item = list[index];
         const auto at = path(where, index);
+        if (item.set > 63 || !within(item.points, 1u, gpu_point_set::kLbMaxPoints))
+            return in.fail(at, "needs a set below 64, points, amount and fromSpeed");
         auto row = SurfaceEvents{};
-        auto set = std::int64_t{}, points = std::int64_t{};
-        if (!item.isObject() || !reader.whole(item["set"], 0, 63, set) || !reader.whole(item["points"], 1, gpu_point_set::kLbMaxPoints, points) ||
-            !floatSetting(item, "amount", row.events.amount) || !floatSetting(item, "fromSpeed", row.events.fromSpeed))
-            return reader.fail(at, "needs a set below 64, points, amount and fromSpeed");
-        row.events.set = row.publish.set = static_cast<std::uint32_t>(set);
-        if (!gpu::validFluid3DEvents(settings, row.events)) return reader.fail(at, "needs water, and an amount and a fromSpeed within their limits");
-        if (points != gpu::fluid3DEventPoints(settings)) return reader.fail(at, "a water gives one point for each block of 4 x 4 x 4 cells");
+        row.events.amount = item.amount;
+        row.events.fromSpeed = item.fromSpeed;
+        row.events.set = row.publish.set = item.set;
+        if (!gpu::validFluid3DEvents(settings, row.events)) return in.fail(at, "needs water, and an amount and a fromSpeed within their limits");
+        if (item.points != gpu::fluid3DEventPoints(settings)) return in.fail(at, "a water gives one point for each block of 4 x 4 x 4 cells");
         for (const auto& other : out)
-            if (other.publish.set == row.publish.set) return reader.fail(at, "publishes a Point Set twice");
-        row.publish.points = row.publish.slots = static_cast<std::uint32_t>(points);
+            if (other.publish.set == row.publish.set) return in.fail(at, "publishes a Point Set twice");
+        row.publish.points = row.publish.slots = item.points;
         row.publish.regionWords = static_cast<std::uint32_t>(gpu_point_set::regionWords(row.publish.points, 0));
         row.publish.scratchWords = static_cast<std::uint32_t>(gpu_point_set::scratchWords(row.publish.slots, 0));
         out.push_back(row);
@@ -273,41 +239,35 @@ auto surfaceEvents(Reader& reader, const json::Value& entry, const std::string& 
 } // namespace gpu_payload_fluid_detail
 using namespace gpu_payload_fluid_detail;
 
-auto fluid2D(Reader& reader, const json::Value& entry, const std::string& where, Fluid2D& out) -> bool
+auto fluid2D(const BlockReader& in, const blocks::GpuFluid2DRecord& entry, const std::string& where, Fluid2D& out) -> bool
 {
-    const auto& renderer = entry["renderer"];
-    if (!entry.isObject() || !nodeId(entry["nodeId"], out.nodeId) || !entry["settings"].isObject() || !renderer.isObject())
-        return reader.fail(where, "a Fluid 2D program needs nodeId, settings and renderer");
-    if (entry.has("automaticPlane"))
-    {
-        if (!entry["automaticPlane"].isBool()) return reader.fail(where + ".automaticPlane", "must be a boolean");
-        out.automaticPlane = entry["automaticPlane"].boolean();
-    }
-    if (!settings2D(reader, entry["settings"], where + ".settings", out.settings) || !pushedBy(reader, entry, where, out.settings) ||
-        !fieldGrid(reader, entry, where + ".fieldGrid", gpu::kLbFluid2DFieldGrid(out.settings),
+    out.nodeId = entry.nodeId;
+    out.automaticPlane = entry.automaticPlane != 0;
+    if (!settings2D(in, *in.row(entry.settings), where + ".settings", out.settings) || !pushedBy(in, entry, where, out.settings) ||
+        !fieldGrid(in, entry.fieldGrid, where + ".fieldGrid", gpu::kLbFluid2DFieldGrid(out.settings),
             gpu::kLbFluid2DFieldGrid(out.settings, gpu::kLbFluidFieldGpuLimit), out.field))
         return false;
-    out.texture = std::string(entry["texture"].string());
+    out.texture = in.string(entry.texture);
     if ((out.settings.model == 4) != !out.texture.empty() || (out.settings.model == 4 && (out.automaticPlane || out.settings.pushedBy >= 0)))
-        return reader.fail(where + ".texture", "a Flow Map, and nothing else, needs a texture; it is not drawn or pushed");
+        return in.fail(where + ".texture", "a Flow Map, and nothing else, needs a texture; it is not drawn or pushed");
     // The model's own built-in material.
     const auto* expected = out.settings.model == 3 ? "builtin:fluid-fire"
         : out.settings.model == 1 || out.settings.model == 2 ? "builtin:fluid-water" : "builtin:fluid-alpha";
-    out.material = std::string(renderer["material"].string());
-    if (out.material != expected) return reader.fail(where + ".renderer.material", std::string("expected ") + expected, Result::UnsupportedBinary);
-    if (!reader.finite(renderer["sizeScale"], out.sizeScale) || out.sizeScale <= 0 || out.sizeScale > 10000)
-        return reader.fail(where + ".renderer.sizeScale", "must be in (0, 10000]", Result::UnsupportedBinary);
+    const auto& look = *in.row(entry.look);
+    out.material = in.string(look.material);
+    if (out.material != expected) return in.fail(where + ".renderer.material", std::string("expected ") + expected, Result::UnsupportedBinary);
+    out.sizeScale = look.sizeScale;
+    if (out.sizeScale <= 0 || out.sizeScale > 10000) return in.fail(where + ".renderer.sizeScale", "must be in (0, 10000]", Result::UnsupportedBinary);
     return true;
 }
 
-auto fluid3D(Reader& reader, const json::Value& entry, const std::string& where, Fluid3D& out) -> bool
+auto fluid3D(const BlockReader& in, const blocks::GpuFluid3DRecord& entry, const std::string& where, Fluid3D& out) -> bool
 {
-    if (!entry.isObject() || !nodeId(entry["nodeId"], out.nodeId) || !entry["settings"].isObject())
-        return reader.fail(where, "a Fluid 3D program needs nodeId and settings");
-    return settings3D(reader, entry["settings"], where + ".settings", out.settings) && pushedBy(reader, entry, where, out.settings) &&
-        surfaceEvents(reader, entry, where + ".surfaceEvents", out.settings, out.surfaceEvents) &&
-        fieldSource(reader, entry, where + ".fieldSource", out.fieldSource) &&
-        fieldGrid(reader, entry, where + ".fieldGrid", gpu::kLbFluid3DFieldGrid(out.settings),
+    out.nodeId = entry.nodeId;
+    return settings3D(in, *in.row(entry.settings), where + ".settings", out.settings) && pushedBy(in, entry, where, out.settings) &&
+        surfaceEvents(in, entry.surfaceEvents, where + ".surfaceEvents", out.settings, out.surfaceEvents) &&
+        fieldSource(in, entry.fieldSource, where + ".fieldSource", out.fieldSource) &&
+        fieldGrid(in, entry.fieldGrid, where + ".fieldGrid", gpu::kLbFluid3DFieldGrid(out.settings),
             gpu::kLbFluid3DFieldGrid(out.settings, gpu::kLbFluidFieldGpuLimit), out.field);
 }
 

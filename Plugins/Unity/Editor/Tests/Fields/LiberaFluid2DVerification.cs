@@ -60,33 +60,24 @@ namespace LiberaFx.Unity.Editor
                 var json = File.ReadAllText(settingsPath);
                 var id = "11d00000-0000-4000-8000-000000000001";
                 var id2 = "11d00000-0000-4000-8000-000000000002";
-                var manifest = "{\"version\":1,\"programs\":[],\"fluidPrograms\":[{\"nodeId\":\"" + id +
-                    "\",\"settings\":" + json + ",\"renderer\":{\"material\":\"builtin:fluid-alpha\",\"sizeScale\":100}}]}";
-                var containers = "[{\"id\":\"" + id + "\"}]";
-                LiberaFxPreparedScope Prepare(string text, string snapshots = null) =>
-                    new LiberaFxUnityBindingLookup(null).Prepare("root", Array.Empty<byte>(),
-                        Encoding.UTF8.GetBytes(snapshots ?? containers), Encoding.UTF8.GetBytes(text), true);
-                var prepared = Prepare(manifest);
+                // The same settings as a block of a package, with this id.
+                var block = LiberaFluidTestManifest.Block(settingsPath);
+                LiberaFxPreparedScope Prepare(byte[] gpu) =>
+                    new LiberaFxUnityBindingLookup(null).Prepare("root", Array.Empty<byte>(), gpu, true);
+                var prepared = Prepare(block);
                 Require(prepared.fluidPrograms.Length == 1 && prepared.gpuPrograms.Length == 0, "Fluid scope preparation failed.");
-                Reject(() => Prepare(manifest.Replace("\"width\": 24", "\"width\": 7")));
-                Reject(() => Prepare(manifest.Replace("\"width\": 24", "\"width\": 24,\"width\":24")));
-                Reject(() => Prepare(manifest.Replace("\"sourceEnabled\": true,", "")));
-                Reject(() => Prepare(manifest.Replace("\"sourceEnabled\": true", "\"sourceEnabled\": 1")));
-                Reject(() => Prepare(manifest.Replace("builtin:fluid-alpha", "unknown")));
-                Reject(() => Prepare(manifest.Replace("\"programs\":[]", "\"programs\":[{\"nodeId\":\"" + id + "\"}]")));
-                Reject(() => Prepare(manifest.Replace(id, Guid.Empty.ToString()), "[{\"id\":\"" + Guid.Empty + "\"}]"));
-                Reject(() => Prepare(manifest, "[{\"id\":\"" + id2 + "\"}]"));
-                Reject(() => Prepare(manifest.Replace("\"fluidPrograms\"", "\"wrongFluidPrograms\"")));
-                var tooMany = new StringBuilder("{\"version\":1,\"programs\":[],\"fluidPrograms\":[");
-                for (var i = 0; i < 17; i++)
+                // Core refuses a damaged block here as in a package; its own tests (GpuPayloadTests, PackageBlockTests) have every rule.
+                byte[] Changed(int at, byte value)
                 {
-                    if (i != 0) tooMany.Append(',');
-                    tooMany.Append("{\"nodeId\":\"").Append(Guid.NewGuid().ToString("D"))
-                        .Append("\",\"settings\":").Append(json)
-                        .Append(",\"renderer\":{\"material\":\"builtin:fluid-alpha\",\"sizeScale\":100}}");
+                    var bytes = (byte[])block.Clone();
+                    bytes[at] = value;
+                    return bytes;
                 }
-                tooMany.Append("]}");
-                Reject(() => Prepare(tooMany.ToString()));
+                Reject(() => Prepare(Changed(0, (byte)'X')));
+                Reject(() => Prepare(Changed(4, 2)));
+                Reject(() => Prepare(Changed(12, 0xff)));
+                Reject(() => Prepare(block.Take(block.Length - 1).ToArray()));
+                Reject(() => Prepare(Encoding.UTF8.GetBytes(json)));
                 owner = new GameObject("Fluid verification owner") { layer = 8 };
                 var settings = prepared.fluidPrograms[0].settings;
                 var count = settings.width * settings.height;
@@ -380,7 +371,7 @@ namespace LiberaFx.Unity.Editor
                 Directory.CreateDirectory(folder);
                 created = true;
                 var mixedJson = File.ReadAllText(Path.Combine(fixtureDir, "mixed.json"));
-                LiberaFluidTestManifest.Validate(mixedJson);
+                LiberaFluidTestManifest.Validate(LiberaFluidTestManifest.Block(Path.Combine(fixtureDir, "mixed.json")));
                 var mixed = LiberaFluidTestManifest.Parse(mixedJson);
                 Require(mixed.programs.Length == 1 && mixed.fluidPrograms.Length == 1, "Expected mixed compiler output.");
                 var particle = mixed.programs[0];
@@ -413,23 +404,11 @@ namespace LiberaFx.Unity.Editor
                 foreach (var name in new[] { "fluid-only", "mixed", "nested" })
                 {
                     var text = File.ReadAllText(Path.Combine(fixtureDir, name + ".json"));
-                    LiberaFluidTestManifest.Validate(text);
+                    var gpu = LiberaFluidTestManifest.Block(Path.Combine(fixtureDir, name + ".json"));
+                    LiberaFluidTestManifest.Validate(gpu);
                     var manifest = LiberaFluidTestManifest.Parse(text);
-                    var ids = new StringBuilder("[");
-                    foreach (var item in manifest.programs)
-                    {
-                        if (ids.Length > 1) ids.Append(',');
-                        ids.Append("{\"id\":\"").Append(item.nodeId).Append("\"}");
-                    }
-                    foreach (var item in manifest.fluidPrograms)
-                    {
-                        if (ids.Length > 1) ids.Append(',');
-                        ids.Append("{\"id\":\"").Append(item.nodeId).Append("\"}");
-                    }
-                    ids.Append(']');
                     var prepared = new LiberaFxUnityBindingLookup(bindings).Prepare(name,
-                        Array.Empty<byte>(), Encoding.UTF8.GetBytes(ids.ToString()),
-                        Encoding.UTF8.GetBytes(text), name != "nested");
+                        Array.Empty<byte>(), gpu, name != "nested");
                     var scope = LiberaFxRenderScope.CreatePending(owner.transform, prepared,
                         name != "nested", null, 1, 0, 1);
                     try
@@ -597,7 +576,8 @@ namespace LiberaFx.Unity.Editor
                     !string.IsNullOrEmpty(outputDirectory) && Path.IsPathRooted(outputDirectory),
                     "Absolute compiler fixture/output paths required.");
                 var json = File.ReadAllText(Path.Combine(fixtureDir, "fluid-only.json"));
-                LiberaFluidTestManifest.Validate(json);
+                var gpu = LiberaFluidTestManifest.Block(Path.Combine(fixtureDir, "fluid-only.json"));
+                LiberaFluidTestManifest.Validate(gpu);
                 var manifest = LiberaFluidTestManifest.Parse(json);
                 owner = new GameObject("Fluid orientation owner") { layer = 8 };
                 cameraObject = new GameObject("Fluid orientation camera");
@@ -616,7 +596,7 @@ namespace LiberaFx.Unity.Editor
                 foreach (var mode in new[] { "velocity", "buoyancy" })
                 {
                     // Preserve compiler output and vary only the isolated test instance.
-                    var settings = LiberaFluidTestManifest.Settings(json);
+                    var settings = LiberaFluidTestManifest.Settings(gpu);
                     if (mode == "velocity") settings.buoyancy = 0;
                     else { settings.sourceVelocityX = 0; settings.sourceVelocityY = 0; }
                     fluid = new LiberaFluid2DInstance(owner.transform, new LiberaFxPreparedFluidProgram

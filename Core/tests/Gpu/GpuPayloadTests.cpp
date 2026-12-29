@@ -1,6 +1,8 @@
 // #139 GPU payloads (liberafx/engine/Gpu/LbGpuPayload.h): the codec, the LGPK validator and the scope rules on hand-built
 // payloads, and (with a fixture directory) every GPU scope of every compiled package there.
 #include "liberafx/engine/Gpu/LbGpuPayload.h"
+#include "GpuPayloadFixture.h"
+#include "../Package/PackageBlockEncoder.h"
 #include "../Procedural/PixelProgramBuilder.h"
 #include "liberafx/engine/Gpu/LbGpuInstructions.generated.h"
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
@@ -21,168 +23,41 @@
 namespace {
 using namespace liberafx;
 using namespace liberafx::gpu_payload;
-
-const std::string program1 = "11111111-1111-1111-1111-111111111111";
-const std::string fluid1 = "22222222-2222-2222-2222-222222222222";
-const std::string row1 = "33333333-3333-3333-3333-333333333333";
-const std::string spawnKernel = "44444444-4444-4444-4444-444444444444";
-const std::string updateKernel = "update-kernel";
-
-auto base64(const std::vector<std::uint8_t>& bytes) -> std::string
-{
-    static constexpr char alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    auto out = std::string{};
-    for (auto index = std::size_t{}; index < bytes.size(); index += 3)
-    {
-        const auto remaining = bytes.size() - index;
-        const auto bits = std::uint32_t{bytes[index]} << 16 | (remaining > 1 ? std::uint32_t{bytes[index + 1]} << 8 : 0u) |
-            (remaining > 2 ? std::uint32_t{bytes[index + 2]} : 0u);
-        out += alphabet[bits >> 18 & 63];
-        out += alphabet[bits >> 12 & 63];
-        out += remaining > 1 ? alphabet[bits >> 6 & 63] : '=';
-        out += remaining > 2 ? alphabet[bits & 63] : '=';
-    }
-    return out;
-}
-
-void put(std::vector<std::uint8_t>& bytes, std::size_t at, std::uint32_t value)
-{
-    for (auto lane = 0u; lane < 4u; ++lane) bytes[at + lane] = static_cast<std::uint8_t>(value >> (lane * 8));
-}
-
-// An empty simulation kernel: the header only (no instructions). Update kernels without an age store set the
-// default age flag.
-auto kernel(const std::string& id, std::uint32_t stage) -> std::vector<std::uint8_t>
-{
-    auto bytes = std::vector<std::uint8_t>(64);
-    std::memcpy(bytes.data(), "LGPK", 4);
-    put(bytes, 4, 1);
-    put(bytes, 8, 32);
-    put(bytes, 16, 1);
-    put(bytes, 20, stage);
-    put(bytes, 24, gpu::kLbGpuBuiltInPacketHash);
-    const auto key = kernelKey(id);
-    std::memcpy(bytes.data() + 32, key.data(), key.size());
-    put(bytes, 48, stage == 1 ? 1u : 0u);
-    return bytes;
-}
-
-// A Render-stage packet (#225 format) that stores one value into the first floats of the output row: a uniform read, or the
-// sum of two pool constants (one Float word, 0).
-auto renderPacket(std::uint32_t uniform = 0, std::uint32_t floats = 16) -> std::vector<std::uint8_t>
-{
-    auto bytes = std::vector<std::uint8_t>(64 + (1 + floats) * 32 + 16);
-    std::memcpy(bytes.data(), "LGPK", 4);
-    put(bytes, 4, 1);
-    put(bytes, 8, 32);
-    put(bytes, 12, 1 + floats);
-    put(bytes, 16, 1);
-    put(bytes, 20, 2);
-    put(bytes, 24, gpu::kLbGpuBuiltInPacketHash);
-    put(bytes, 28, 1);
-    constexpr auto constantZero = 0x80000000u; // pool word 0, Float
-    put(bytes, 64 + 0, uniform != 0 ? 2u : 3u);
-    put(bytes, 64 + 4, 0);
-    put(bytes, 64 + 8, uniform != 0 ? 0xffffffffu : constantZero);
-    put(bytes, 64 + 12, uniform != 0 ? 0xffffffffu : constantZero);
-    for (const auto at : {16u, 20u}) put(bytes, 64 + at, 0xffffffffu);
-    put(bytes, 64 + 24, uniform);
-    for (auto lane = 0u; lane < floats; ++lane)
-    {
-        const auto store = 96 + lane * 32;
-        put(bytes, store + 0, 18);
-        put(bytes, store + 4, 0xffffffffu);
-        put(bytes, store + 8, 0); // register word 0, Float
-        for (const auto at : {12u, 16u, 20u}) put(bytes, store + at, 0xffffffffu);
-        put(bytes, store + 24, lane);
-    }
-    return bytes;
-}
-
-auto replace(std::string text, const std::string& from, const std::string& to) -> std::string
-{
-    const auto at = text.find(from);
-    if (at == std::string::npos)
-    {
-        std::fprintf(stderr, "missing in fixture: %s\n", from.c_str());
-        std::abort();
-    }
-    return text.replace(at, from.size(), to);
-}
-
-const std::string spriteOutputs = R"([{"id":"position","offset":0,"width":3},{"id":"right","offset":3,"width":3},)"
-    R"({"id":"up","offset":6,"width":3},{"id":"size","offset":9,"width":2},{"id":"color","offset":11,"width":4},)"
-    R"({"id":"custom","offset":15,"width":1}])";
-
-// #294: the node packs and operator names beside every packet; the render packets use operators 2 or 3, and 18.
-const std::string packs = R"("operatorPacks":[{"id":"libera.nodes.gpu","table":")" +
-    operatorTableText(builtInOperatorTable()[0].table) + R"("}])";
-const std::string noOperators = packs + R"(,"operators":[])";
-const std::string renderOperators = packs +
-    R"(,"operators":[{"op":2,"name":"libera.nodes.gpu/ReadUniform"},{"op":3,"name":"libera.nodes.gpu/Add"},{"op":18,"name":"libera.nodes.gpu/WriteAttribute"}])";
-
-auto delivery() -> std::string
-{
-    const auto hash = sha256Hex(reinterpret_cast<const std::uint8_t*>("{}"), 2);
-    auto kernels = R"([{"id":")" + spawnKernel + R"(","stage":"Spawn","threadsX":64,"dispatchGroupsX":2},)"
-        R"({"id":")" + updateKernel + R"(","stage":"Update","threadsX":64,"dispatchGroupsX":2}])";
-    auto flow = R"([{"id":"spawn","kind":"Spawn","kernelId":")" + spawnKernel + R"("},{"id":"update","kind":"Update","kernelId":")" +
-        updateKernel + R"("},{"id":"render","kind":"RenderSprite","kernelId":null,"resourceId":null}])";
-    auto metadata = R"({"version":1,"purpose":"SourceExport","runtimeExecuted":false,"particleStride":80,"programId":"p",)"
-        R"("contentHash":")" + hash + R"(","capacity":100,"customFloatStride":0,"hasSpawnRate":true,"spawnRate":10,)"
-        R"("dynamicSpawnRate":false,"unknownKey":[1,2],"kernels":)" + kernels + R"(,"flow":)" + flow + R"(,"resources":[]})";
-    auto renderer = R"({"flowId":"render","renderer":"builtin:sprite","material":"builtin:default-sprite-alpha","sizeScale":2,)"
-        R"("frameBlend":true,"renderGraph":{"base64":")" + base64(renderPacket()) + R"(",)" + renderOperators + R"(,"stride":16,"outputs":)" + spriteOutputs +
-        R"(},"target":{"kind":"framebuffer","group":1,"order":3},"bounds":{"mode":"fixed","extent":[1,2,3]}})";
-    auto topology = R"([{"nodeId":")" + row1 + R"(","rule":"trail","trailPoints":8,"maxAge":1,"maxSegment":0,"tailWidth":0,)"
-        R"("tailAlpha":1,"minDistance":0,"subdivisions":1,"center":[0,0,0],"width":0.1,"tint":[1,1,1,1],"cameraFacing":true,)"
-        R"("crossRibbon":false,"up":[0,1,0],"uvMode":0,"uvParams":[0,0,0,0],"material":"builtin:engine-material","materials":[{"slot":0,"path":"res://ribbon.tres"}],)"
-        R"("sizeScale":1,"radius":0,"maxNeighbors":0,"maxDistance":0,"metric":0,"falloff":0,"aggregate":0,"passes":0,)"
-        R"("blendWeight":0,"includeSelf":false,"filterLength":0}])";
-    return R"({"programSequence":1,"nodeId":")" + program1 + R"(","metadata":)" + metadata +
-        R"(,"registerKernels":[{"id":")" + spawnKernel + R"(","stage":"Spawn",)" + noOperators + R"(,"base64":")" + base64(kernel(spawnKernel, 0)) +
-        R"("},{"id":")" + updateKernel + R"(","stage":"Update",)" + noOperators + R"(,"base64":")" + base64(kernel(updateKernel, 1)) +
-        R"("}],"resourceAssetPaths":{},"rendererBindingsVersion":1,"rendererBindings":[)" + renderer +
-        R"(],"topologyDraws":)" + topology + R"(,"fieldSource":{"tags":["Wind"],"cell":0.5,"slots":1024}})";
-}
-
-auto fluidSettings() -> std::string
-{
-    return R"({"version":1,"width":64,"height":64,"domainWidth":2,"domainHeight":2,"pressureIterations":20,)"
-        R"("maximumStep":0.0166,"maximumSubsteps":4,"velocityDissipation":0.1,"densityDissipation":0.2,"sourceEnabled":true,)"
-        R"("sourceX":0.5,"sourceY":0.2,"sourceRadius":0.1,"sourceDensity":10,"sourceVelocityX":0,"sourceVelocityY":2,)"
-        R"("buoyancy":1,"colorR":1,"colorG":1,"colorB":1,"colorA":1,"model":"Combustion"})";
-}
-
-struct Scope final {
-    std::string containers, programs, render;
-};
-
-auto scope() -> Scope
-{
-    auto out = Scope{};
-    out.containers = R"([{"id":")" + program1 + R"("},{"id":")" + fluid1 + R"("}])";
-    out.programs = R"({"version":1,"programs":[{"nodeId":")" + program1 + R"(","delivery":)" + delivery() +
-        R"(}],"fluidPrograms":[{"nodeId":")" + fluid1 + R"(","settings":)" + fluidSettings() +
-        R"(,"renderer":{"material":"builtin:fluid-fire","sizeScale":50},"automaticPlane":false}]})";
-    out.render = R"({"type":"render_config","renderView":"Minimap","sortGroups":[{"globalOrder":0},{"globalOrder":-5}],)"
-        R"("gpuDrawTransforms":[{"nodeId":")" + fluid1 + R"(","rowNodeIds":[")" + row1 + R"(",")" + row1 + R"(",")" + row1 +
-        R"(",")" + row1 + R"("]}],"gpuBurstTriggers":[{"nodeId":")" + program1 + R"(","countNodeId":")" + row1 +
-        R"(","valueNodeId":")" + row1 + R"("}]})";
-    return out;
-}
+using namespace liberafx_gpu_payload_fixture;
 
 auto read(const Scope& scope, ScopePayload& out, draw::DescribeError* error = nullptr, std::uint32_t featureLevel = 0) -> Result
 {
-    auto json = ScopeJson{};
-    json.featureLevel = featureLevel;
-    json.containers = reinterpret_cast<const std::uint8_t*>(scope.containers.data());
-    json.containerBytes = scope.containers.size();
-    json.programs = reinterpret_cast<const std::uint8_t*>(scope.programs.data());
-    json.programBytes = scope.programs.size();
-    json.renderConfiguration = reinterpret_cast<const std::uint8_t*>(scope.render.data());
-    json.renderConfigurationBytes = scope.render.size();
-    return readGpuPayload(json, out, error);
+    auto block = std::vector<std::uint8_t>{};
+    try
+    {
+        block = blocks::test::gpuBlock(scope.containers, scope.programs);
+    }
+    catch (const std::runtime_error& refused) // what the writer refuses never becomes a block
+    {
+        if (error) error->message = refused.what();
+        return Result::InvalidBinary;
+    }
+    auto source = ScopeSource{};
+    source.featureLevel = featureLevel;
+    source.gpu = block.data();
+    source.gpuBytes = block.size();
+    source.renderConfiguration = reinterpret_cast<const std::uint8_t*>(scope.render.data());
+    source.renderConfigurationBytes = scope.render.size();
+    return readGpuPayload(source, out, error);
+}
+
+auto readProgram(const std::string& delivery, gpu_payload::Program& out, draw::DescribeError& error) -> Result
+{
+    try
+    {
+        const auto block = blocks::test::programBlock(delivery);
+        return readGpuProgram(block.data(), block.size(), out, &error);
+    }
+    catch (const std::runtime_error& refused)
+    {
+        error.message = refused.what();
+        return Result::InvalidBinary;
+    }
 }
 
 void rejects(const Scope& scope, const char* expected = nullptr)
@@ -393,7 +268,14 @@ void operatorNames()
     require(builtIn.size() == 1 && builtIn[0].id == "libera.nodes.gpu");
     auto error = draw::DescribeError{};
     const auto resolve = [&](const std::string& carrier, std::vector<std::uint8_t>& bytes, const OperatorTable& table) {
-        return resolvePacketOperators(carrier.data(), carrier.size(), bytes, table, &error);
+        auto lists = json::Value{};
+        require(json::parse(carrier, lists));
+        auto names = PacketNames{};
+        for (const auto& item : lists["operators"].items())
+            names.operators.push_back({static_cast<std::uint32_t>(item["op"].integer()), item["name"].string()});
+        for (const auto& item : lists["operatorPacks"].items())
+            names.packs.push_back({item["id"].string(), item["table"].string(), item["version"].string(), item["source"].string()});
+        return resolvePacketOperators(names, bytes, table, &error);
     };
     const auto says = [&](const char* text) { return error.message.find(text) != std::string::npos; };
     require(packetTableHash({{"libera.nodes.gpu", builtIn[0].table}}) == gpu::kLbGpuBuiltInPacketHash);
@@ -490,7 +372,7 @@ void projectOperators()
     const auto load = [&](const std::string& text) {
         out = {};
         error = {};
-        return readGpuProgram(reinterpret_cast<const std::uint8_t*>(text.data()), text.size(), out, &error);
+        return readProgram(text, out, error);
     };
     require(load(program) == Result::UnsupportedBinary && says("'studio.nodes.fx' 1.2.0 is not in this game's shaders. Run LiberaFxConverter shaders"));
 
@@ -560,7 +442,6 @@ void rules()
     require(renderer.frameBlend && renderer.renderGraph.stride == 16 && renderer.renderGraph.slots[3] == 9 && renderer.renderGraph.slots[4] == 11);
     require(renderer.target.group == 1 && renderer.target.globalOrder == -5 && renderer.target.order == 3);
     require(renderer.bounds && renderer.bounds->mode == draw::BoundsMode::Fixed && renderer.bounds->extent[2] == 3);
-    require(renderer.json.find("\"flowId\":\"render\"") != std::string::npos);
     require(program.topologyDraws.size() == 1 && program.topologyDraws[0].rule == TopologyRule::Trail &&
         program.topologyDraws[0].trailPoints == 8 && program.topologyDraws[0].surface() &&
         program.topologyDraws[0].materials.size() == 1 && program.topologyDraws[0].materials[0].path == "res://ribbon.tres");
@@ -570,13 +451,13 @@ void rules()
     require(fluid.settings.model == 3 && fluid.settings.width == 64);
 
     // An empty scope reads empty.
-    require(readGpuPayload(ScopeJson{}, payload) == Result::Ok && payload.empty());
+    require(readGpuPayload(ScopeSource{}, payload) == Result::Ok && payload.empty());
 
     // Scope: containers, manifest and render configuration bindings.
     rejects(withPrograms(R"({"version":1,)", R"({"version":2,)"), "unsupported");
     auto missing = scope();
     missing.containers = R"([{"id":")" + program1 + R"("}])";
-    rejects(missing, "container snapshots");
+    rejects(missing, "do not match the containers");
     rejects(withPrograms(R"("nodeId":")" + program1 + R"(","delivery")", R"("nodeId":")" + row1 + R"(","delivery")"));
     rejects(withRender(R"("gpuBurstTriggers":[{"nodeId":")" + program1, R"("gpuBurstTriggers":[{"nodeId":")" + fluid1), "burst");
     rejects(withRender(R"("gpuDrawTransforms":[{"nodeId":")" + fluid1, R"("gpuDrawTransforms":[{"nodeId":")" + row1), "Matrix");
@@ -619,9 +500,9 @@ void rules()
     rejects(withPrograms(R"("resources":[]})", R"("resources":[],"constraints":[{"stretchTopology":"Links","bendTopology":"",)"
         R"("iterations":8,"substeps":1,"compliance":0,"bendCompliance":0,"damping":0,"breakStretch":0,"plane":[0,0,0,0],"idOffset":0,)"
         R"("prevOffset":0,"linkOffset":0,"restOffset":0,"invMassOffset":0,"restScaleOffset":-1,"tensionOffset":-1,)"
-        R"("scratchFloat4PerParticle":5,"linkWordsPerParticle":9}]})"), "solver words");
-    for (const auto* wrong : {"{}", "[]", "[1]"})
-        rejects(withPrograms(R"("resources":[]})", std::string(R"("resources":[],"constraints":)") + wrong + "}"), "expected");
+        R"("scratchFloat4PerParticle":5,"linkWordsPerParticle":9,"collideRadius":0,"collideFriction":0,"shapes":[]}]})"), "solver words");
+    for (const auto* wrong : {"{}", "[1]"})
+        rejects(withPrograms(R"("resources":[]})", std::string(R"("resources":[],"constraints":)") + wrong + "}"), "constraints is no");
     // The Emitter Position binding is gone (the Emitter Matrix replaced it): any entry rejects the scope.
     rejects(withRender(R"("gpuBurstTriggers")", R"("gpuEmitterPositions":[{"nodeId":")" + program1 + R"(","sourceNodeId":")" +
         row1 + R"("}],"gpuBurstTriggers")"), "Emitter Position");
@@ -637,7 +518,7 @@ void standalone()
     auto program = gpu_payload::Program{};
     auto error = draw::DescribeError{};
     const auto read = [&](const std::string& json) {
-        return readGpuProgram(reinterpret_cast<const std::uint8_t*>(json.data()), json.size(), program, &error);
+        return readProgram(json, program, error);
     };
     if (read(text) != Result::Ok)
     {
@@ -681,7 +562,6 @@ void rendererRules()
     rejects(withPrograms(R"("material":"builtin:default-sprite-alpha")", R"("material":"res://unknown.tres")"), "material");
     // #342: an older export with the blending on the card.
     rejects(withPrograms(R"("material":"builtin:default-sprite-alpha")", R"("material":"builtin:default-sprite-additive")"), "export the effect again");
-    rejects(withPrograms(R"("uvMode":0)", R"("additive":true,"uvMode":0)"), "export the effect again");
     rejects(withPrograms(R"("material":"builtin:default-sprite-alpha")", R"("material":"builtin:procedural-material")"), "procedural");
     rejects(withPrograms(R"("material":"builtin:default-sprite-alpha")", R"("material":"builtin:engine-material")"), "engine material");
     rejects(withPrograms(R"("sizeScale":2)", R"("sizeScale":0)"), "sizeScale");
@@ -700,12 +580,12 @@ void rendererRules()
     rejects(withPrograms(R"("flowId":"render")", R"("flowId":"spawn")"), "RenderSprite");
     rejects(withPrograms(R"("group":1,"order":3)", R"("group":2,"order":3)"), "Sort Group");
     rejects(withPrograms(R"("group":1,"order":3)", R"("group":1,"order":1048577)"));
-    rejects(withPrograms(R"("mode":"fixed","extent":[1,2,3])", R"("mode":"fixed")"), "extent");
-    rejects(withPrograms(R"("mode":"fixed","extent":[1,2,3])", R"("mode":"sometimes")"), "mode");
+    rejects(withPrograms(R"("mode":"fixed","center":[0,0,0],"extent":[1,2,3])", R"("mode":"fixed","center":[0,0,0])"), "extent");
+    rejects(withPrograms(R"("mode":"fixed","center":[0,0,0],"extent":[1,2,3])", R"("mode":"sometimes","center":[0,0,0],"extent":[1,2,3])"), "mode");
     {
         // #391: a renderer that is off at the Feature Level is never drawn, and a ribbon is gone; the program stays.
         auto off = withPrograms(R"("group":1,"order":3)", R"("group":1,"order":3,"levels":1)");
-        off.programs = replace(off.programs, R"("rule":"trail")", R"("rule":"trail","target":{"kind":"framebuffer","levels":0})");
+        off.programs = replace(off.programs, R"("rule":"trail")", R"("rule":"trail","target":{"kind":"framebuffer","group":0,"order":0,"levels":0})");
         off.render = replace(off.render, R"("renderView")", R"("drawLevels":{"entries":[[true,true,true,true,true],[true,true,true,true,true]],"offAt":[1,3]},"renderView")");
         for (auto level = 0u; level <= 3; ++level)
         {
@@ -741,7 +621,7 @@ void rendererRules()
             out.programs = replace(out.programs, R"("stride":16)", R"("stride":20)");
             out.programs = replace(out.programs, base64(renderPacket()), base64(renderPacket(0, 20)));
             out.programs = replace(out.programs, R"("renderer":"builtin:sprite")", R"("renderer":"builtin:model","model":{"assetPath":")" +
-                assetPath + R"(","materials":[)" + materials + R"(]})" + ids);
+                assetPath + R"(","materials":[)" + materials + R"(],"textures":[],"inputs":[]})" + ids);
             return out;
         };
         const auto shape = R"(,"proceduralModel":")" + row1 + R"(")";
@@ -891,8 +771,11 @@ void rendererRules()
         require(read(valued(R"([{"slot":4,"type":0},{"slot":8,"type":2},{"slot":65535,"type":0},{"slot":7,"type":3},{"slot":6,"type":0}])"), payload) == Result::Ok);
         const auto& draw = payload.programs[0].topologyDraws[0];
         require((draw.pointValues == std::vector<std::uint32_t>{4, 8 | 2 << 16, 65535, 7 | 3 << 16, 6}) && draw.valueRows == 3);
-        for (const auto* bad : {"[]", "{}", R"([{"slot":4}])", R"([{"slot":4,"type":1}])", R"([{"slot":0,"type":0}])", R"([{"slot":9,"type":0}])", R"([{"slot":65535,"type":4}])"})
+        for (const auto* bad : {"{}", R"([{"slot":4}])", R"([{"slot":4,"type":1}])", R"([{"slot":0,"type":0}])", R"([{"slot":9,"type":0}])", R"([{"slot":65535,"type":4}])"})
             rejects(valued(bad), "pointValues");
+        // A block has no empty list: it is the same as none.
+        require(read(valued("[]"), payload) == Result::Ok && payload.programs[0].topologyDraws[0].pointValues.empty() &&
+            payload.programs[0].topologyDraws[0].valueRows == 0);
         auto many = std::string(R"([{"slot":4,"type":0})");
         for (auto index = 1; index < 17; ++index) many += R"(,{"slot":4,"type":0})";
         rejects(valued(many + "]"), "pointValues");
@@ -918,8 +801,7 @@ void rendererRules()
     rejects(withPrograms(R"("rule":"trail","trailPoints":8)", R"("rule":"chain","trailPoints":8)"), "trail points");
     rejects(withPrograms(R"("rule":"trail","trailPoints":8)", R"("rule":"custom","trailPoints":0)"), "Custom Topology");
     rejects(withPrograms(R"("rule":"trail","trailPoints":8)", R"("rule":"spatial","trailPoints":0)"), "neighbour");
-    // #181: a GPU ribbon's look is its Material pin: no texture, exactly one engine material, or a procedural material.
-    rejects(withPrograms(R"("material":"builtin:engine-material",)", R"("texture":"res://ribbon.png","material":"builtin:engine-material",)"), "texture");
+    // #181: a GPU ribbon's look is its Material pin: exactly one engine material, or a procedural material.
     rejects(withPrograms(R"("materials":[{"slot":0,"path":"res://ribbon.tres"}])",
         R"("materials":[{"slot":0,"path":"res://a.tres"},{"slot":1,"path":"res://b.tres"}])"), "engine material");
     rejects(withPrograms(R"("material":"builtin:engine-material",)", R"("material":"builtin:procedural-material",)"), "procedural");
@@ -1118,16 +1000,16 @@ struct ProjectFixture final {
         std::abort();
     }
     // Refused by name without the interpreter; then the project's own is in place for the check that every package gets.
-    void before(const std::filesystem::path& package, const ScopeJson& json) const
+    void before(const std::filesystem::path& package, const ScopeSource& source) const
     {
         auto payload = ScopePayload{};
         auto error = draw::DescribeError{};
-        require(readGpuPayload(json, payload, &error) == Result::UnsupportedBinary);
+        require(readGpuPayload(source, payload, &error) == Result::UnsupportedBinary);
         require(error.message.find("GPU node pack 'studio.nodes.fx' 1.0.0 is not in this game's shaders. Run LiberaFxConverter shaders "
             "--project with the pack switched on.") != std::string::npos);
         const auto uses = [&](const char* folder, const char* version, bool changed) {
             use(package, folder);
-            if (readGpuPayload(json, payload, &error) != Result::Ok) { std::fprintf(stderr, "%s: %s\n", folder, error.message.c_str()); std::abort(); }
+            if (readGpuPayload(source, payload, &error) != Result::Ok) { std::fprintf(stderr, "%s: %s\n", folder, error.message.c_str()); std::abort(); }
             require(payload.programs.size() == 1 && payload.programs[0].nodePacks.size() == 1);
             const auto& pack = payload.programs[0].nodePacks[0];
             require(pack.id == "studio.nodes.fx" && pack.exported == "1.0.0" && pack.running == version && pack.changed == changed);
@@ -1153,17 +1035,15 @@ auto corpus(const std::filesystem::path& directory) -> int
         if (loadSpawnablePackage(bytes.data(), bytes.size(), package) != Result::Ok) continue; // not a current package
         ++packages;
         const auto project = ProjectFixture(entry.path());
-        auto check = [&](const std::vector<std::uint8_t>& containers, const std::vector<std::uint8_t>& manifest,
-                         const std::vector<std::uint8_t>& render, const char* scope) {
-            if (manifest.empty() && containers.empty()) return;
+        auto check = [&](const std::vector<std::uint8_t>& gpu, const std::vector<std::uint8_t>& render, const char* scope) {
             // The binary-format fixtures carry placeholder payloads, not compiler output.
-            if ((!manifest.empty() && manifest.front() != '{') || (!render.empty() && render.front() != '{')) return;
+            if (gpu.empty() || (!render.empty() && render.front() != '{')) return;
             ++scopes;
-            auto json = ScopeJson{containers.data(), containers.size(), manifest.data(), manifest.size(), render.data(), render.size()};
-            if (!project.interpreter.empty()) { project.before(entry.path(), json); ++projects; }
+            const auto source = ScopeSource{gpu.data(), gpu.size(), render.data(), render.size()};
+            if (!project.interpreter.empty()) { project.before(entry.path(), source); ++projects; }
             auto payload = ScopePayload{};
             auto error = draw::DescribeError{};
-            if (readGpuPayload(json, payload, &error) != Result::Ok)
+            if (readGpuPayload(source, payload, &error) != Result::Ok)
             {
                 std::fprintf(stderr, "%s (%s): %s\n", entry.path().string().c_str(), scope, error.message.c_str());
                 ++failures;
@@ -1177,9 +1057,9 @@ auto corpus(const std::filesystem::path& directory) -> int
                 topology += static_cast<int>(program.topologyDraws.size());
             }
         };
-        check(package.rootGpuContainersJson, package.rootGpuProgramsJson, package.rootRenderConfiguration, "root");
+        check(package.rootGpuBlock, package.rootRenderConfiguration, "root");
         for (const auto& item : package.templates)
-            check(item.gpuContainersJson, item.gpuProgramsJson, item.renderConfiguration, "template");
+            check(item.gpuBlock, item.renderConfiguration, "template");
     }
     std::printf("%d packages, %d GPU scopes: %d programs (%d renderers, %d topology draws), %d fluids, %d failures\n", packages,
         scopes, programs, renderers, topology, fluids, failures);

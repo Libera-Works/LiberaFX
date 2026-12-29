@@ -24,19 +24,14 @@ bool FLiberaGpuParticleSpriteTest::RunTest(const FString &parameters)
     FlushRenderingCommands();
     for (const auto layered : {false, true})
     {
-        FString json;
-        TSharedPtr<FJsonObject> root;
-        const auto name = layered ? TEXT("gpu-composition.json") : TEXT("gpu-sequence.json");
-        if (!FFileHelper::LoadFileToString(json, *FPaths::Combine(directory, name)) ||
-            !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(json), root))
+        auto source = TArray<uint8>{};
+        const auto name = layered ? TEXT("gpu-composition.lfxgpu") : TEXT("gpu-sequence.lfxgpu");
+        if (!FFileHelper::LoadFileToArray(source, *FPaths::Combine(directory, name)))
         {
             AddError(TEXT("Missing authored GPU fixture."));
             return false;
         }
-        const auto bundle = root->GetArrayField(TEXT("programs"))[0]->AsObject()->GetObjectField(TEXT("delivery"));
         // Sprites take their texture from their material: the diagnostic raster below samples the atlas itself.
-        FString source;
-        FJsonSerializer::Serialize(bundle.ToSharedRef(), TJsonWriterFactory<>::Create(&source));
         auto asset = NewObject<ULiberaGpuEffectAsset>();
         FString error;
         if (!asset->ImportBundle(source, error))

@@ -167,22 +167,19 @@ namespace LiberaFx.Unity
             NativeDescriptions.Require(LiberaNative.libera_gpu_payload_info(handle, ref Info), "libera_gpu_payload_info");
         }
 
-        /// <summary>Reads containers, the program manifest and the render configuration of one scope (any may be empty).</summary>
-        internal static NativeGpuPayload Read(byte[] containers, byte[] programs, byte[] renderConfiguration, uint featureLevel = 0)
+        /// <summary>Reads the GPU work (an LFGE block) and the render configuration of one scope; either may be empty.</summary>
+        internal static NativeGpuPayload Read(byte[] gpu, byte[] renderConfiguration, uint featureLevel = 0)
         {
             _ = LiberaFxProjectShaders.Current; // #327: Core knows the project's operators before a package names them
-            containers ??= Array.Empty<byte>();
-            programs ??= Array.Empty<byte>();
+            gpu ??= Array.Empty<byte>();
             renderConfiguration ??= Array.Empty<byte>();
             var message = stackalloc byte[1024];
             message[0] = 0;
             IntPtr handle;
             NativeResult result;
-            fixed (byte* c = containers)
-            fixed (byte* p = programs)
+            fixed (byte* g = gpu)
             fixed (byte* r = renderConfiguration)
-                result = LiberaNative.libera_gpu_payload_read(c, (ulong)containers.Length, p, (ulong)programs.Length, r,
-                    (ulong)renderConfiguration.Length, featureLevel, out handle, message, 1024);
+                result = LiberaNative.libera_gpu_payload_read(g, (ulong)gpu.Length, r, (ulong)renderConfiguration.Length, featureLevel, out handle, message, 1024);
             if (result != NativeDescriptions.Ok || handle == IntPtr.Zero)
                 throw new InvalidOperationException("GPU payload rejected by Core (" + result + "): " + NativeDescriptions.Message(message));
             return new NativeGpuPayload(handle);
@@ -201,17 +198,17 @@ namespace LiberaFx.Unity
             return new NativeGpuPayload(handle);
         }
 
-        /// <summary>One program delivery on its own (a programs[i].delivery object or a standalone .lfxgpu bundle).</summary>
-        internal static NativeGpuPayload ReadProgram(byte[] delivery)
+        /// <summary>One program on its own: the bytes of a .lfxgpu file.</summary>
+        internal static NativeGpuPayload ReadProgram(byte[] gpu)
         {
             _ = LiberaFxProjectShaders.Current;
-            delivery ??= Array.Empty<byte>();
+            gpu ??= Array.Empty<byte>();
             var message = stackalloc byte[1024];
             message[0] = 0;
             IntPtr handle;
             NativeResult result;
-            fixed (byte* d = delivery)
-                result = LiberaNative.libera_gpu_payload_read_program(d, (ulong)delivery.Length, out handle, message, 1024);
+            fixed (byte* g = gpu)
+                result = LiberaNative.libera_gpu_payload_read_program(g, (ulong)gpu.Length, out handle, message, 1024);
             if (result != NativeDescriptions.Ok || handle == IntPtr.Zero)
                 throw new InvalidOperationException("GPU program rejected by Core (" + result + "): " + NativeDescriptions.Message(message));
             return new NativeGpuPayload(handle);

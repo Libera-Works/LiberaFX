@@ -1,4 +1,5 @@
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
+#include "liberafx/engine/Package/LbPackageBlocks.generated.h"
 #include "liberafx/engine/Package/LbFormatVersions.h"
 #include "liberafx/engine/Host/LbEffectPlan.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
@@ -86,10 +87,7 @@ auto main(int argc, char** argv) -> int
             package.templates.size() == 2 && package.destroyRoutes.size() == 1 &&
             package.onStartNodeId.has_value() && package.autoDestroyWhenIdle &&
             !package.rootRenderConfiguration.empty() &&
-            package.rootGpuContainersJson == std::vector<std::uint8_t>{'[', ']'} &&
-            package.rootGpuProgramsJson == std::vector<std::uint8_t>{
-                '{', '"', 'v', 'e', 'r', 's', 'i', 'o', 'n', '"', ':', '1', ',', '"',
-                'p', 'r', 'o', 'g', 'r', 'a', 'm', 's', '"', ':', '[', ']', '}'},
+            package.rootGpuBlock.empty(),
             "Decoded LFXP lifecycle metadata is incomplete.");
         // Every input of the group a Destroy spawns is captured from the instance that ends.
         const auto target = std::find_if(package.templates.begin(), package.templates.end(), [&](const auto& item) {
@@ -120,9 +118,7 @@ auto main(int argc, char** argv) -> int
             metadata.destroyRoutes.size() == 1 && metadata.destroyRoutes[0].delayNodeId.has_value() &&
             metadata.signalRoutes.size() == 1 &&
             metadata.rootRenderConfiguration == std::vector<std::uint8_t>{11, 12} &&
-            metadata.rootGpuProgramsJson == std::vector<std::uint8_t>{
-                '{', '"', 'v', 'e', 'r', 's', 'i', 'o', 'n', '"', ':', '1', ',', '"',
-                'p', 'r', 'o', 'g', 'r', 'a', 'm', 's', '"', ':', '[', ']', '}'},
+            metadata.rootGpuBlock.empty(),
             "Decoded LFXP optional/runtime metadata is incomplete.");
 
         for (auto index : {3, 4})
@@ -137,20 +133,17 @@ auto main(int argc, char** argv) -> int
         auto gpu = liberafx::SpawnablePackage{};
         require(liberafx::loadSpawnablePackage(gpuBytes.data(), gpuBytes.size(), gpu) ==
             liberafx::Result::Ok && gpu.packageVersion == liberafx::formatVersions::kLbSpawnablePackage && gpu.templates.size() == 1 &&
-            gpu.rootGpuProgramsJson.size() > 0 && gpu.templates[0].gpuProgramsJson.size() > 0,
+            !gpu.rootGpuBlock.empty() && !gpu.templates[0].gpuBlock.empty(),
             "Could not decode the executable GPU package fixture.");
-        const auto gpuContainersText = std::string(
-            gpu.rootGpuContainersJson.begin(), gpu.rootGpuContainersJson.end());
-        const auto rootProgramsText = std::string(gpu.rootGpuProgramsJson.begin(), gpu.rootGpuProgramsJson.end());
-        const auto templateProgramsText = std::string(
-            gpu.templates[0].gpuProgramsJson.begin(), gpu.templates[0].gpuProgramsJson.end());
-        require(rootProgramsText.find("\"nodeId\"") != std::string::npos &&
-            templateProgramsText.find("\"nodeId\"") != std::string::npos &&
-            rootProgramsText.find("\"programs\":[") != std::string::npos &&
-            templateProgramsText.find("\"programs\":[") != std::string::npos &&
-            gpuContainersText.find("\"id\"") != std::string::npos &&
-            rootProgramsText.find("\"delivery\"") != std::string::npos &&
-            templateProgramsText.find("\"delivery\"") != std::string::npos,
+        const auto programs = [](const std::vector<std::uint8_t>& bytes) {
+            auto block = liberafx::blocks::Block{};
+            auto message = std::string{};
+            require(block.open(liberafx::blocks::kLbGpuBlock, bytes.data(), bytes.size(), message) == liberafx::blocks::BlockFault::None, message.c_str());
+            return block.table<liberafx::blocks::GpuProgramRecord>().size() != 0 && !block.table<liberafx::blocks::GpuContainerRecord>().empty()
+                ? block.table<liberafx::blocks::GpuProgramRecord>()[0].nodeId : liberafx::blocks::Id{};
+        };
+        require(programs(gpu.rootGpuBlock) != liberafx::blocks::Id{} && programs(gpu.templates[0].gpuBlock) != liberafx::blocks::Id{} &&
+            programs(gpu.rootGpuBlock) != programs(gpu.templates[0].gpuBlock),
             "Executable GPU programs were not kept separate by root/template scope.");
 
         const auto templateGameIoBytes = read(argv[6]);
@@ -183,19 +176,22 @@ auto main(int argc, char** argv) -> int
         require(liberafx::loadSpawnablePackage(unsupported.data(), unsupported.size(), package) ==
             liberafx::Result::UnsupportedBinary && package.parentBytecode == previous.parentBytecode,
             "Unknown LFXP version was accepted or changed the output package.");
-        auto invalidTemplateGpu = gpuBytes;
-        invalidTemplateGpu.back() = 0xff;
-        require(liberafx::loadSpawnablePackage(invalidTemplateGpu.data(), invalidTemplateGpu.size(), package) ==
-            liberafx::Result::InvalidBinary && package.rootRenderConfiguration == previous.rootRenderConfiguration,
-            "Invalid template GPU UTF-8 was accepted or changed the output package.");
-        auto invalidRootGpu = gpuBytes;
-        const auto programTailBytes = std::size_t{4} + gpu.rootGpuProgramsJson.size() +
-            std::size_t{4} + gpu.templates[0].gpuProgramsJson.size();
-        const auto rootProgramsOffset = invalidRootGpu.size() - programTailBytes + sizeof(std::uint32_t);
-        invalidRootGpu[rootProgramsOffset] = 0xff;
-        require(liberafx::loadSpawnablePackage(invalidRootGpu.data(), invalidRootGpu.size(), package) ==
-            liberafx::Result::InvalidBinary && package.rootGpuProgramsJson == previous.rootGpuProgramsJson,
-            "Invalid root GPU UTF-8 was accepted or changed the output package.");
+        // A block is checked when the package is loaded: the root's and the template's, wherever they stand in it.
+        for (const auto* block : {&gpu.rootGpuBlock, &gpu.templates[0].gpuBlock})
+        {
+            const auto at = static_cast<std::size_t>(std::search(gpuBytes.begin(), gpuBytes.end(), block->begin(), block->end()) - gpuBytes.begin());
+            require(at + block->size() <= gpuBytes.size(), "A GPU block does not stand in its package as it was read.");
+            const auto with = [&](std::size_t place, std::uint8_t value) {
+                auto changed = gpuBytes;
+                changed[at + place] = value;
+                return liberafx::loadSpawnablePackage(changed.data(), changed.size(), package);
+            };
+            require(with(16, 0xff) == liberafx::Result::InvalidBinary && with(24, 1) == liberafx::Result::InvalidBinary &&
+                with(0, 'X') == liberafx::Result::InvalidBinary && package.rootGpuBlock == previous.rootGpuBlock,
+                "A damaged GPU block was accepted or changed the output package.");
+            require(with(4, 2) == liberafx::Result::UnsupportedBinary && with(0, '{') == liberafx::Result::UnsupportedBinary &&
+                package.rootGpuBlock == previous.rootGpuBlock, "A GPU block of another tool was accepted or changed the output package.");
+        }
         auto mixed = bytes;
         mixed[4] = static_cast<std::uint8_t>(liberafx::formatVersions::kLbSpawnablePackage + 1);
         require(liberafx::loadSpawnablePackage(mixed.data(), mixed.size(), package) ==

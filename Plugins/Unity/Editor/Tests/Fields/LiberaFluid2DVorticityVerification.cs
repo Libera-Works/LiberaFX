@@ -16,12 +16,8 @@ namespace LiberaFx.Unity.Editor
             var exitCode = 0;
             try
             {
-                var json = File.ReadAllText(Environment.GetEnvironmentVariable("LIBERAFX_FLUID_SETTINGS"));
-                var id = Guid.NewGuid().ToString("D");
-                var manifest = "{\"version\":1,\"programs\":[],\"fluidPrograms\":[{\"nodeId\":\"" + id +
-                    "\",\"settings\":" + json + ",\"renderer\":{\"material\":\"builtin:fluid-alpha\",\"sizeScale\":1}}]}";
                 // Core reads and checks the settings (libera_gpu_payload_fluid2d_settings).
-                var settings = LiberaFluidTestManifest.Settings(manifest);
+                var settings = LiberaFluidTestManifest.Settings(LiberaFluidTestManifest.Block(Environment.GetEnvironmentVariable("LIBERAFX_FLUID_SETTINGS")));
                 Require(settings.vorticity > 0, "The compiler fixture must enable vorticity.");
 
                 var width = settings.width; var height = settings.height;

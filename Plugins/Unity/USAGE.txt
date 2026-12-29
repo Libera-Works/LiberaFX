@@ -384,10 +384,10 @@ directly, others are baked onto the binding asset in the editor.
 
 `GetTemplateCount`, `GetTemplateId` and `GetTemplatePayload` are available on
 the native host wrapper and component. Use the big-endian container ID from
-the template list or a Spawn event to copy RenderConfiguration or GpuContainers.
+the template list or a Spawn event to copy RenderConfiguration (JSON) or Gpu.
 The byte arrays are owned by the caller, not pointers into the host. Cache
 them during setup, not every frame. Payload bytes have no added terminator;
-GPU container snapshots remain JSON, not executable GPU programs.
+Gpu is the binary block that LiberaFx reads, empty for a scope without GPU work.
 `GetRootPayload` copies the corresponding root-level payload, using the same
 SpawnableTemplatePayloadKind selector. Ordinary Groups belong to the root;
 Spawnable contents remain in template payloads. The LFXP package (container and

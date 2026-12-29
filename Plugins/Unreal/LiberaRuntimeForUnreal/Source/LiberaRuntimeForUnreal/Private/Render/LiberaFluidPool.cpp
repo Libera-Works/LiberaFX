@@ -25,12 +25,11 @@ void AddKey(TArray<FLiberaFluidGridRequest>& requests, const FluidGridKey& key, 
 }
 
 // The grid sizes of one scope's fluids, read by Core (liberafx::gpu_payload::readGpuPayload).
-bool ReadFluidKeys(const std::vector<std::uint8_t>& containers, const std::vector<std::uint8_t>& programs,
-    const std::vector<std::uint8_t>& renderConfiguration, uint32 copies, TArray<FLiberaFluidGridRequest>& requests)
+bool ReadFluidKeys(const std::vector<std::uint8_t>& gpu, const std::vector<std::uint8_t>& renderConfiguration, uint32 copies,
+    TArray<FLiberaFluidGridRequest>& requests)
 {
     auto payload = liberafx::gpu_payload::ScopePayload{};
-    const auto scope = liberafx::gpu_payload::ScopeJson{containers.data(), containers.size(), programs.data(), programs.size(),
-        renderConfiguration.data(), renderConfiguration.size()};
+    const auto scope = liberafx::gpu_payload::ScopeSource{gpu.data(), gpu.size(), renderConfiguration.data(), renderConfiguration.size()};
     if (liberafx::gpu_payload::readGpuPayload(scope, payload) != liberafx::Result::Ok) return false;
     for (const auto& fluid : payload.fluids2D) AddKey(requests, liberafx::gpu::fluidGridKey(fluid.settings), copies);
     for (const auto& volume : payload.fluids3D) AddKey(requests, liberafx::gpu::fluidGridKey(volume.settings), copies);
@@ -49,11 +48,9 @@ int32 ULiberaFluidPoolLibrary::PrewarmFluids(ULiberaSpawnableAsset* Package, int
         return -1;
     const auto copies = uint32(FMath::Min(Copies, 64));
     auto requests = TArray<FLiberaFluidGridRequest>{};
-    if (!ReadFluidKeys(package.rootGpuContainersJson, package.rootGpuProgramsJson, package.rootRenderConfiguration, copies,
-            requests)) return -1;
+    if (!ReadFluidKeys(package.rootGpuBlock, package.rootRenderConfiguration, copies, requests)) return -1;
     for (const auto& entry : package.templates)
-        if (!ReadFluidKeys(entry.gpuContainersJson, entry.gpuProgramsJson, entry.renderConfiguration, copies, requests))
-            return -1;
+        if (!ReadFluidKeys(entry.gpuBlock, entry.renderConfiguration, copies, requests)) return -1;
     auto total = int32{};
     for (const auto& request : requests) total += int32(request.Count);
     ApplyLiberaFluidPoolProfile();

@@ -159,8 +159,8 @@ public static class DecalRendererTests
             (SpawnableGroupPackage.Compile(WithRendererParameter("maxAngle", "float", 45d)).RootGpuPrograms, 45d) })
         {
             var message = new byte[512];
-            var delivery = System.Text.Encoding.UTF8.GetBytes(JsonDocument.Parse(programs).RootElement.GetProperty("programs")[0]
-                .GetProperty("delivery").GetRawText());
+            var delivery = LiberaFx.Converter.Gpu.PackageBlock.WriteProgram(System.Text.Encoding.UTF8.GetBytes(JsonDocument.Parse(programs).RootElement
+                .GetProperty("programs")[0].GetProperty("delivery").GetRawText()));
             var result = read(delivery, (ulong)delivery.Length, out var payload, message, (ulong)message.Length);
             Require(result == 0, "Core reads the GPU decal program: " + System.Text.Encoding.UTF8.GetString(message).TrimEnd('\0'));
             var buffer = Marshal.AllocHGlobal(4096);
@@ -186,7 +186,7 @@ public static class DecalRendererTests
     }
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate int PayloadRead(byte[] delivery, ulong deliveryBytes, out IntPtr payload, byte[] message, ulong messageCapacity);
+    private delegate int PayloadRead(byte[] gpu, ulong gpuBytes, out IntPtr payload, byte[] message, ulong messageCapacity);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int RendererInfo(IntPtr payload, uint program, uint renderer, IntPtr info);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]

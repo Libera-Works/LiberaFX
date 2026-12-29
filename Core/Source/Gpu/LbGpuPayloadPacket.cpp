@@ -496,19 +496,19 @@ auto renderInstructions(const std::vector<std::uint8_t>& bytes, const Layout& la
 } // namespace gpu_payload_packet_detail
 using namespace gpu_payload_packet_detail;
 
-auto renderProgram(Reader& reader, const json::Value& graph, const std::string& where, RendererKind kind, bool ribbon,
+auto renderProgram(Reader& reader, GraphSource graph, const std::string& where, RendererKind kind, bool ribbon,
     RenderProgram& out, std::uint32_t customWords) -> bool
 {
     out = {};
-    if (!graph.isObject() || !graph["outputs"].isArray()) return reader.fail(where, "expected a compiled Render Graph");
-    auto stride = std::int64_t{};
-    if (!reader.whole(graph["stride"], 1, 64, stride)) return reader.fail(where + ".stride", "must be 1..64");
+    const auto stride = graph.stride;
+    if (stride < 1 || stride > 64) return reader.fail(where + ".stride", "must be 1..64");
     if (ribbon && stride != 12 && stride != 15)
         return reader.fail(where + ".stride", "a ribbon Render Graph has stride 12, or 15 with a Width Direction");
-    out.stride = static_cast<std::uint32_t>(stride);
-    if (!base64(graph["base64"], kLbMaxRenderPacketText, out.packet))
-        return reader.fail(where + ".base64", "missing or not canonical Base64 (at most 1 MiB)");
-    if (!resolveOperators(reader, graph, where, out.packet)) return false;
+    out.stride = stride;
+    out.packet = std::move(graph.packet);
+    if (out.packet.empty() || out.packet.size() > kLbMaxRenderPacket)
+        return reader.fail(where + ".packet", "missing, or larger than 768 KiB");
+    if (!resolveOperators(reader, graph.names, where, out.packet)) return false;
     auto layout = Layout{};
     if (!renderHeader(out.packet, layout) || (customWords && word(out.packet.data() + 52) != customWords))
         return reader.fail(where, "invalid Render-stage LGPK packet");
@@ -543,28 +543,27 @@ auto renderProgram(Reader& reader, const json::Value& graph, const std::string& 
         : kind == RendererKind::Metaball || kind == RendererKind::Light ? 4u : 5u;
     // Outputs have unique ids; the contract outputs have their widths. Sprite and model graphs may carry more
     // outputs (custom data); metaball, light and ribbon graphs only theirs.
-    const auto& outputs = graph["outputs"];
+    const auto& outputs = graph.outputs;
     auto ids = std::unordered_set<std::string_view>{};
     for (auto index = 0u; index < outputs.size(); ++index)
     {
-        const auto& output = outputs.at(index);
+        const auto& output = outputs[index];
         const auto at = path(where + ".outputs", index);
-        auto offset = std::int64_t{}, width = std::int64_t{};
-        if (!output.isObject() || !token(output["id"].string()) || !reader.whole(output["offset"], 0, 63, offset) ||
-            !reader.whole(output["width"], 1, 4, width) || offset + width > stride)
+        const auto offset = output.offset, width = output.width;
+        if (!token(output.id) || offset > 63 || width < 1 || width > 4 || offset + width > stride)
             return reader.fail(at, "an output needs an id, offset and width inside the stride");
-        if (!ids.insert(output["id"].string()).second) return reader.fail(at, "duplicate output id");
+        if (!ids.insert(output.id).second) return reader.fail(at, "duplicate output id");
         auto matched = false;
         for (auto slot = 0u; slot < count; ++slot)
         {
-            if (output["id"].string() != slots[slot].id) continue;
-            if (out.slots[slot] >= 0 || width != slots[slot].width || (slots[slot].offset >= 0 && offset != slots[slot].offset))
+            if (output.id != slots[slot].id) continue;
+            if (out.slots[slot] >= 0 || width != slots[slot].width || (slots[slot].offset >= 0 && offset != static_cast<std::uint32_t>(slots[slot].offset)))
                 return reader.fail(at, std::string("output ") + slots[slot].id + " does not match the renderer contract");
             out.slots[slot] = static_cast<std::int32_t>(offset);
             matched = true;
         }
         if (!matched && (ribbon || kind == RendererKind::Metaball || kind == RendererKind::Light))
-            return reader.fail(at, "output " + std::string(output["id"].string()) + " is not in the renderer contract");
+            return reader.fail(at, "output " + std::string(output.id) + " is not in the renderer contract");
     }
     for (auto slot = 0u; slot < count; ++slot)
         if (out.slots[slot] < 0)
@@ -573,39 +572,32 @@ auto renderProgram(Reader& reader, const json::Value& graph, const std::string& 
     return true;
 }
 
-auto customTopology(Reader& reader, const json::Value& value, const std::string& where, CustomTopology& out) -> bool
+auto customTopology(const BlockReader& in, const blocks::GpuCustomTopologyRecord& record, const std::string& where, CustomTopology& out) -> bool
 {
     out = {};
-    if (!value.isObject() || !value["inputs"].isArray()) return reader.fail(where, "expected a Custom Topology rule graph");
-    auto stride = std::int64_t{}, linkTo = std::int64_t{}, width = std::int64_t{}, color = std::int64_t{};
-    if (!reader.whole(value["stride"], 6, 64, stride) || !reader.whole(value["linkTo"], 0, stride - 1, linkTo) ||
-        !reader.whole(value["width"], 0, stride - 1, width) || !reader.whole(value["color"], 0, stride - 4, color) ||
-        !value["wrap"].isBool())
-        return reader.fail(where, "needs stride 6..64, linkTo, width and color inside it, and wrap");
-    out.stride = static_cast<std::uint32_t>(stride);
-    out.linkTo = static_cast<std::uint32_t>(linkTo);
-    out.width = static_cast<std::uint32_t>(width);
-    out.color = static_cast<std::uint32_t>(color);
-    out.wrap = value["wrap"].boolean();
-    const auto& inputs = value["inputs"];
+    auto& reader = in.reader;
+    if (!whole(record.stride, 6, 64, out.stride) || !whole(record.linkTo, 0, record.stride - 1, out.linkTo) ||
+        !whole(record.width, 0, record.stride - 1, out.width) || !whole(record.color, 0, record.stride - 4, out.color))
+        return reader.fail(where, "needs stride 6..64, and linkTo, width and color inside it");
+    out.wrap = record.wrap != 0;
+    const auto inputs = in.block.data<float>(record.inputs);
     if (inputs.size() % 4 != 0 || inputs.size() > 4u * kLbMaxCustomTopologyInputs)
         return reader.fail(where + ".inputs", "at most 32 inputs of 4 numbers");
-    for (auto index = 0u; index < inputs.size(); index += 4)
+    for (auto index = std::size_t{}; index < inputs.size(); index += 4)
     {
-        double values[4]{};
-        for (auto lane = 0u; lane < 4u; ++lane)
-            if (!reader.finite(inputs.at(index + lane), values[lane])) return reader.fail(where + ".inputs", "inputs must be finite");
+        const auto* values = &inputs[index];
         // Kinds 0..5 (LbRibbonTopologyCustom.cpp); nearest (2, 3): pick 0..2 and radius > 0; birth offset (4): |n| <= 65536.
         const auto kind = values[0], pick = values[1];
         const auto nearest = kind == 2 || kind == 3;
         if (std::floor(kind) != kind || kind < 0 || kind > 5 || std::floor(pick) != pick || pick < 0 || pick > 2 ||
-            (!nearest && pick != 0) || (nearest && !(values[2] > 0 && values[2] <= 1e15)) || (kind == 4 && std::fabs(values[2]) > 65536))
+            (!nearest && pick != 0) || (nearest && !(values[2] > 0 && values[2] <= 1e15f)) || (kind == 4 && std::fabs(values[2]) > 65536))
             return reader.fail(path(where + ".inputs", index / 4), "invalid Custom Topology input");
-        out.inputs.push_back({static_cast<float>(values[0]), static_cast<float>(values[1]), static_cast<float>(values[2]), 0.0f});
+        out.inputs.push_back({values[0], values[1], values[2], 0.0f});
     }
-    if (!base64(value["packet"], kLbMaxRenderPacketText, out.packet))
-        return reader.fail(where + ".packet", "missing or not canonical Base64 (at most 1 MiB)");
-    if (!resolveOperators(reader, value, where, out.packet)) return false;
+    const auto packet = in.block.data(record.packet);
+    if (packet.empty() || packet.size() > kLbMaxRenderPacket) return reader.fail(where + ".packet", "missing, or larger than 768 KiB");
+    out.packet.assign(packet.begin(), packet.end());
+    if (!resolveOperators(reader, packetNames(in, record.operators, record.operatorPacks), where, out.packet)) return false;
     auto layout = Layout{};
     if (!renderHeader(out.packet, layout)) return reader.fail(where + ".packet", "invalid Custom Topology packet");
     out.instructions = layout.count;

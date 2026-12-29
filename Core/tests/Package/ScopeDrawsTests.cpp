@@ -43,8 +43,7 @@ Template describe(LiberaSpawnableHostHandle host, const Id& container)
     auto result = Template{};
     char message[256]{};
     const auto render = payload(host, container, LIBERA_SPAWNABLE_RENDER_CONFIGURATION);
-    const auto containers = payload(host, container, LIBERA_SPAWNABLE_GPU_CONTAINERS);
-    const auto programs = payload(host, container, LIBERA_SPAWNABLE_GPU_PROGRAMS);
+    const auto block = payload(host, container, LIBERA_SPAWNABLE_GPU);
     if (!render.empty())
     {
         auto description = LiberaRenderDescriptionHandle{};
@@ -62,11 +61,10 @@ Template describe(LiberaSpawnableHostHandle host, const Id& container)
         }
         libera_render_description_destroy(description);
     }
-    if (!containers.empty() || !programs.empty())
+    if (!block.empty())
     {
         auto gpu = LiberaGpuPayloadHandle{};
-        LIBERAFX_CHECK(libera_gpu_payload_read(containers.data(), containers.size(), programs.data(), programs.size(), render.data(),
-                                               render.size(), 0, &gpu, message, sizeof(message)) == LIBERA_OK);
+        LIBERAFX_CHECK(libera_gpu_payload_read(block.data(), block.size(), render.data(), render.size(), 0, &gpu, message, sizeof(message)) == LIBERA_OK);
         auto info = LiberaGpuPayloadInfo{};
         info.structSize = sizeof(info);
         LIBERAFX_CHECK(libera_gpu_payload_info(gpu, &info) == LIBERA_OK);

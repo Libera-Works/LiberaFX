@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -24,22 +25,29 @@ namespace LiberaFx.Unity.Editor
             Require(Math.Abs(actual - expected) < .002f, message + ": " + actual + " expected " + expected);
         }
 
-        const string SpawnStep = "{\"id\":\"spawnStep\",\"kind\":\"Spawn\",\"kernelId\":\"spawn\",\"resourceId\":null}";
-        const string UpdateStep = "{\"id\":\"updateStep\",\"kind\":\"Update\",\"kernelId\":\"update\",\"resourceId\":null}";
-
-        // The delivery JSON with one exact piece replaced.
-        static string Mutated(string deliveryJson, string from, string to)
+        // The bundle with another hash for each instruction table that it names: 8 hex digits between two zeros.
+        static byte[] OtherTable(byte[] bundle)
         {
-            Require(deliveryJson.Contains(from), "The delivery fixture has no " + from);
-            return deliveryJson.Replace(from, to);
+            var text = System.Text.Encoding.GetEncoding(28591); // one character for each byte
+            var before = text.GetString(bundle);
+            var after = System.Text.RegularExpressions.Regex.Replace(before, "(?<=\0)[0-9a-f]{8}(?=\0)", "00000000");
+            Require(after != before, "The bundle fixture names no instruction table.");
+            return text.GetBytes(after);
         }
 
-        // Core reads the delivery (libera_gpu_payload_read_program) and rejects it.
-        static void RequireDeliveryRejection(string json, string message, string reason = "")
+        static byte[] Mutated(byte[] bundle, int at, byte value)
+        {
+            var changed = (byte[])bundle.Clone();
+            changed[at] = value;
+            return changed;
+        }
+
+        // Core reads the bundle (libera_gpu_payload_read_program) and refuses it.
+        static void RequireDeliveryRejection(byte[] bundle, string message, string reason = "")
         {
             try
             {
-                LiberaGpuProgram.Parse(json);
+                LiberaGpuProgram.Parse(bundle);
             }
             catch (ArgumentException exception)
             {
@@ -59,21 +67,19 @@ namespace LiberaFx.Unity.Editor
             try
             {
                 Require(SystemInfo.graphicsDeviceType == GraphicsDeviceType.Direct3D11, "D3D11 graphics required: " + SystemInfo.graphicsDeviceType);
-                var orangeDelivery = File.ReadAllText(Fixture("Emitter.delivery.json"));
+                var orangeDelivery = File.ReadAllBytes(Fixture("Emitter.lfxgpu"));
                 var program = LiberaGpuProgram.Parse(orangeDelivery);
-                var blue = LiberaGpuProgram.Parse(File.ReadAllText(Fixture("BlueEmitter.delivery.json")));
+                var blue = LiberaGpuProgram.Parse(File.ReadAllBytes(Fixture("BlueEmitter.lfxgpu")));
                 Require(program.HasRenderGraph && blue.HasRenderGraph, "Deliveries must carry the sprite Render Graph");
                 var shader = Shader.Find("Libera/Sprite");
                 Require(shader != null && !ShaderUtil.ShaderHasError(shader), "Sprite shader import error");
                 Require(program.Metadata.resources.Length == 0,
                     "A v6 sprite program declares no texture: its textures come through its material");
-                RequireDeliveryRejection(Mutated(orangeDelivery, SpawnStep + "," + UpdateStep, UpdateStep + "," + SpawnStep),
-                    "Update followed by Spawn was accepted");
-                RequireDeliveryRejection(Mutated(orangeDelivery, UpdateStep, UpdateStep.Replace("\"Update\"", "\"Spawn\"").Replace("\"update\"", "\"spawn\"")),
-                    "Two Spawn dispatches were accepted");
-                // #294: the deliveries above match this engine's instruction table; another table names the node pack.
-                RequireDeliveryRejection(System.Text.RegularExpressions.Regex.Replace(orangeDelivery,
-                    "\"table\":\\s*\"[0-9a-f]{8}\"", "\"table\":\"00000000\""), "Another instruction table was accepted",
+                // Core's tests have every rule for a damaged bundle (GpuPayloadTests, PackageBlockTests); these are the messages that reach a user.
+                RequireDeliveryRejection(Mutated(orangeDelivery, 4, 99), "Another block version was accepted", "export the effect again");
+                RequireDeliveryRejection(Mutated(orangeDelivery, 12, 0xff), "A damaged header was accepted", "damaged");
+                // #294: the bundles above match this engine's instruction table; another table names the node pack.
+                RequireDeliveryRejection(OtherTable(orangeDelivery), "Another instruction table was accepted",
                     "'libera.nodes.gpu' does not match this engine's shaders");
                 material = new Material(shader) { enableInstancing = true };
                 emitter = new GameObject("GPU verification emitter");
@@ -201,18 +207,13 @@ namespace LiberaFx.Unity.Editor
                 var bluePixel = image.GetPixel(64, 64);
                 File.WriteAllBytes(Output("blue.png"), image.EncodeToPNG());
                 Require(bluePixel.b > .4f && bluePixel.r < .1f, "Blue GPU framebuffer " + bluePixel);
-                RequireDeliveryRejection(Mutated(orangeDelivery, "\"version\":1,", "\"version\":99,"), "Unsupported metadata version accepted");
-                RequireDeliveryRejection(Mutated(orangeDelivery, "\"kind\":\"RenderSprite\"", "\"kind\":\"ComputePass\""),
-                    "Unsupported flow accepted");
-                RequireDeliveryRejection(Mutated(orangeDelivery, "\"particleStride\":80", "\"particleStride\":64"),
-                    "Invalid particle stride accepted");
                 rejected = false;
                 try { runtime.Configure(program, material, new[] { new LiberaGpuTextureBinding { resourceId = "undeclared", texture = Texture2D.whiteTexture } }); }
                 catch (ArgumentException) { rejected = true; }
                 Require(rejected && runtime.IsConfigured && runtime.SourceContentHash != hash, "Invalid rebind must preserve previous runtime");
                 rejected = false;
-                try { LiberaGpuProgram.Parse(orangeDelivery.Replace("sampleEmitter", "otherEmitter")); } catch (ArgumentException) { rejected = true; }
-                Require(rejected && runtime.IsConfigured, "Canonical IR that does not match its content hash must be rejected");
+                try { LiberaGpuProgram.Parse(orangeDelivery.Take(orangeDelivery.Length - 1).ToArray()); } catch (ArgumentException) { rejected = true; }
+                Require(rejected && runtime.IsConfigured, "A bundle that is cut off must be refused and leave the runtime as it is");
                 runtime.Dispose(); runtime.Dispose();
                 Require(!runtime.IsConfigured, "Dispose");
                 Require(LiberaGpuParticleRuntime.PendingRetirements > 0, "Submitted buffers must await retirement");

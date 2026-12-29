@@ -13,7 +13,7 @@ internal static class ParticleStayTests
     private const double Step = 1 / 60.0;
 
     [System.Runtime.InteropServices.DllImport("liberafx_native")]
-    private static extern int libera_gpu_payload_read_program(byte[] delivery, ulong deliveryBytes, out IntPtr payload, byte[] message, ulong messageCapacity);
+    private static extern int libera_gpu_payload_read_program(byte[] gpu, ulong gpuBytes, out IntPtr payload, byte[] message, ulong messageCapacity);
     [System.Runtime.InteropServices.DllImport("liberafx_native")]
     private static extern void libera_gpu_payload_destroy(IntPtr payload);
 
@@ -58,7 +58,7 @@ internal static class ParticleStayTests
             var stays = GpuStayLowering.Lower(program, 1);
             Require(GpuCompiler.Compile(stays).RegisterKernels.All(kernel => BitConverter.ToUInt32(kernel.SerializeLittleEndian(), 48) == (kernel.Stage == KernelStage.Update ? 2u : 0u)),
                 $"{update}: the shader knows that the Age is held, so the last part of a step (#562) ends no particle.");
-            var delivery = System.Text.Encoding.UTF8.GetBytes(UnrealGpuExporter.Serialize(UnrealGpuExporter.Compile(stays, new Dictionary<string, string>())));
+            var delivery = UnrealGpuExporter.Serialize(UnrealGpuExporter.Compile(stays, new Dictionary<string, string>()));
             var said = new byte[512];
             Require(libera_gpu_payload_read_program(delivery, (ulong)delivery.Length, out var payload, said, (ulong)said.Length) == 0,
                 $"{update}: Core reads the program: {System.Text.Encoding.UTF8.GetString(said).TrimEnd('\0')}");

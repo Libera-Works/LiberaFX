@@ -1,14 +1,9 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "LiberaGpuBundleRows.h"
 #include "LiberaGpuEffectAsset.h"
 #include "LiberaTestSkip.h"
-#include "Dom/JsonObject.h"
 #include "Misc/AutomationTest.h"
-#include "Policies/CondensedJsonPrintPolicy.h"
-#include "Serialization/JsonReader.h"
-#include "Serialization/JsonSerializer.h"
-#include "Serialization/JsonWriter.h"
-#include "Misc/Base64.h"
 #include "HAL/FileManager.h"
 #include "Interfaces/IPluginManager.h"
 #include "Misc/CommandLine.h"
@@ -19,45 +14,40 @@
 #include "UObject/Package.h"
 #include "UObject/SavePackage.h"
 
+namespace lbblocks = liberafx::blocks;
+
 namespace
 {
 // The canonical white emitter delivery (Spawn, Update and one sprite with sizeScale 100).
-FString Bundle()
+TArray<uint8> Bundle()
 {
     auto plugin = IPluginManager::Get().FindPlugin(TEXT("LiberaRuntimeForUnreal"));
-    FString json;
-    if (plugin) FFileHelper::LoadFileToString(json, *FPaths::Combine(plugin->GetBaseDir(),
+    auto bundle = TArray<uint8>{};
+    if (plugin) FFileHelper::LoadFileToArray(bundle, *FPaths::Combine(plugin->GetBaseDir(),
         TEXT("Source/LiberaGpuRuntime/Private/Tests/Fixtures/white-emitter.lfxgpu")));
-    return json;
+    return bundle;
 }
 
-// The delivery with one change applied to its JSON.
-FString Edited(TFunctionRef<void(FJsonObject&)> edit)
+// The bundle with one change to the first row of a table (liberafx/engine/Package/LbPackageBlocks.generated.h).
+template <typename Record>
+TArray<uint8> Edited(TFunctionRef<void(Record&)> edit)
 {
-    auto root = TSharedPtr<FJsonObject>{};
-    if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Bundle()), root) || !root) return {};
-    edit(*root);
-    auto text = FString{};
-    FJsonSerializer::Serialize(root.ToSharedRef(), TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&text));
-    return text;
+    auto bundle = Bundle();
+    if (auto* row = LiberaGpuBundle::Row<Record>(bundle)) edit(*row);
+    return bundle;
 }
 
 // The Spawn kernel's first instruction carries an opcode the interpreter does not know.
-FString UnknownOpcode()
+TArray<uint8> UnknownOpcode()
 {
-    return Edited([](FJsonObject& root)
+    auto bundle = Bundle();
+    if (const auto* kernel = LiberaGpuBundle::Row<lbblocks::GpuKernelRecord>(bundle); kernel && kernel->packet.bytes >= 68)
     {
-        auto kernel = root.GetArrayField(TEXT("registerKernels"))[0]->AsObject();
-        auto bytes = TArray<uint8>{};
-        FBase64::Decode(kernel->GetStringField(TEXT("base64")), bytes);
-        if (bytes.Num() >= 68) bytes[64] = 42, bytes[65] = bytes[66] = bytes[67] = 0;
-        kernel->SetStringField(TEXT("base64"), FBase64::Encode(bytes));
-    });
-}
-
-TSharedPtr<FJsonObject> Renderer(FJsonObject& root)
-{
-    return root.GetArrayField(TEXT("rendererBindings"))[0]->AsObject();
+        auto* opcode = bundle.GetData() + kernel->packet.offset + 64;
+        opcode[0] = 42;
+        opcode[1] = opcode[2] = opcode[3] = 0;
+    }
+    return bundle;
 }
 }
 
@@ -84,13 +74,15 @@ bool FLiberaGpuAssetImportTest::RunTest(const FString& parameters)
     TestNotNull(TEXT("Validated frontend bundle can create an in-memory asset without editor factory"), memoryAsset);
     TestNull(TEXT("Invalid in-memory replacement produces no playable asset"),
         ULiberaGpuEffectAsset::CreateInMemory(GetTransientPackage(), UnknownOpcode(), error));
-    const auto missingBinding = Edited([](FJsonObject& root)
-    {
-        root.SetObjectField(TEXT("resourceAssetPaths"), MakeShared<FJsonObject>());
-    });
-    TestFalse(TEXT("Missing declared texture binding is rejected"), asset->ImportBundle(missingBinding, error));
-    TestTrue(TEXT("Missing binding diagnostic names the required mapping"), error.Contains(TEXT("resourceAssetPaths")));
-    TestTrue(TEXT("Missing binding rejection preserves the working program"), asset->GetKernels()[0].Bytes == original);
+    auto cut = Bundle();
+    cut.SetNum(cut.Num() - 1);
+    TestFalse(TEXT("A bundle that is cut off is rejected"), asset->ImportBundle(cut, error));
+    TestTrue(TEXT("The message says that it is damaged"), error.Contains(TEXT("damaged")));
+    const auto json = FTCHARToUTF8(TEXT("{\"metadata\":{}}"));
+    TestFalse(TEXT("The JSON of an older tool is rejected"),
+        asset->ImportBundle({reinterpret_cast<const uint8*>(json.Get()), json.Length()}, error));
+    TestTrue(TEXT("The message says to export again"), error.Contains(TEXT("export the effect again")));
+    TestTrue(TEXT("The rejections preserve the working program"), asset->GetKernels()[0].Bytes == original);
     return true;
 }
 
@@ -137,7 +129,7 @@ bool FLiberaGpuBuiltinBindingTest::RunTest(const FString& parameters)
     TestTrue(TEXT("Builtin binding validates"), asset->ValidateProgram(error));
     TestEqual(TEXT("A sprite step references no texture"), asset->GetFlow().Last().Index, int32(INDEX_NONE));
     TestEqual(TEXT("Draw-size multiplier retained"), asset->GetFlow().Last().SizeScale, 100.f);
-    auto reject = [this, asset, &error](const FString& bundle, const TCHAR* diagnostic)
+    auto reject = [this, asset, &error](const TArray<uint8>& bundle, const TCHAR* diagnostic)
     {
         TestFalse(TEXT("Invalid binding is rejected atomically"), asset->ImportBundle(bundle, error));
         if (!TestTrue(TEXT("Actionable binding diagnostic"), error.Contains(diagnostic)))
@@ -145,44 +137,23 @@ bool FLiberaGpuBuiltinBindingTest::RunTest(const FString& parameters)
         TestTrue(TEXT("Working builtin asset survives rejection"), asset->ValidateProgram(error));
         TestEqual(TEXT("Working draw configuration survives rejection"), asset->GetFlow().Last().SizeScale, 100.f);
     };
-    const auto renderer = [](TFunctionRef<void(FJsonObject&)> edit)
-    {
-        return Edited([&](FJsonObject& root) { edit(*Renderer(root)); });
-    };
-    reject(renderer([](FJsonObject& item) { item.SetStringField(TEXT("material"), TEXT("/Game/FX/M_Test.M_Test")); }),
-        TEXT("unsupported material"));
-    reject(Edited([](FJsonObject& root)
-    {
-        root.GetObjectField(TEXT("metadata"))->GetArrayField(TEXT("flow")).Last()->AsObject()
-            ->SetStringField(TEXT("resourceId"), TEXT("billboardTexture"));
-    }), TEXT("does not reference a texture"));
-    reject(renderer([](FJsonObject& item) { item.SetStringField(TEXT("renderer"), TEXT("builtin:billboard")); }),
-        TEXT("builtin:sprite"));
-    reject(renderer([](FJsonObject& item) { item.RemoveField(TEXT("renderGraph")); }), TEXT("compiled Render Graph"));
-    reject(renderer([](FJsonObject& item) { item.GetObjectField(TEXT("renderGraph"))->SetNumberField(TEXT("stride"), 8); }),
-        TEXT("renderGraph"));
-    reject(renderer([](FJsonObject& item)
-    {
-        item.GetObjectField(TEXT("renderGraph"))->GetArrayField(TEXT("outputs"))[2]->AsObject()
-            ->SetStringField(TEXT("id"), TEXT("forward"));
-    }), TEXT("renderGraph"));
-    reject(renderer([](FJsonObject& item) { item.SetStringField(TEXT("flowId"), TEXT("missing")); }),
-        TEXT("names no RenderSprite step"));
-    reject(renderer([](FJsonObject& item) { item.SetNumberField(TEXT("sizeScale"), 0); }), TEXT("sizeScale"));
-    reject(renderer([](FJsonObject& item) { item.SetNumberField(TEXT("sizeScale"), 1e-100); }), TEXT("sizeScale"));
-    reject(renderer([](FJsonObject& item) { item.SetNumberField(TEXT("sizeScale"), 10001); }), TEXT("sizeScale"));
+    // Core's own tests (GpuPayloadTests, PackageBlockTests) have every rule; these are the ones that a bundle meets in the engine.
+    using Renderer = lbblocks::GpuRendererRecord;
+    reject(Edited<Renderer>([](Renderer& row) { row.sizeScale = 0; }), TEXT("sizeScale"));
+    reject(Edited<Renderer>([](Renderer& row) { row.sizeScale = 1e-100; }), TEXT("sizeScale"));
+    reject(Edited<Renderer>([](Renderer& row) { row.sizeScale = 10001; }), TEXT("sizeScale"));
+    reject(Edited<Renderer>([](Renderer& row) { row.material = row.flowId; }), TEXT("unsupported material"));
+    reject(Edited<Renderer>([](Renderer& row) { row.flowId = row.material; }), TEXT("names no RenderSprite step"));
+    reject(Edited<lbblocks::GpuRenderGraphRecord>([](lbblocks::GpuRenderGraphRecord& row) { row.stride = 8; }), TEXT("renderGraph"));
     // #294: a package compiled against another instruction table names the node pack; the valid bundle above matches.
-    reject(renderer([](FJsonObject& item)
-    {
-        item.GetObjectField(TEXT("renderGraph"))->GetArrayField(TEXT("operatorPacks"))[0]->AsObject()
-            ->SetStringField(TEXT("table"), TEXT("00000000"));
-    }), TEXT("'libera.nodes.gpu' does not match this engine's shaders"));
-    reject(Edited([](FJsonObject& root) { root.SetNumberField(TEXT("rendererBindingsVersion"), 2); }),
-        TEXT("renderer bindings version"));
-    // Prerelease: a sprite step without a Render Graph binding is not drawable.
-    TestNull(TEXT("A sprite step without a renderer binding is rejected"), ULiberaGpuEffectAsset::CreateInMemory(
-        GetTransientPackage(), Edited([](FJsonObject& root) { root.SetArrayField(TEXT("rendererBindings"), {}); }), error));
-    TestTrue(TEXT("Missing binding diagnostic"), error.Contains(TEXT("renderer binding")));
+    auto other = Bundle();
+    if (const auto* graph = LiberaGpuBundle::Row<lbblocks::GpuRenderGraphRecord>(other))
+        if (const auto* pack = LiberaGpuBundle::Row<lbblocks::GpuOperatorPackRecord>(other, graph->operatorPacks.first))
+        {
+            const auto names = reinterpret_cast<const lbblocks::BlockHeader*>(other.GetData())->nameOffset;
+            FMemory::Memset(other.GetData() + names + pack->table.offset, '0', 8);
+        }
+    reject(other, TEXT("'libera.nodes.gpu' does not match this engine's shaders"));
     return true;
 }
 
@@ -204,8 +175,9 @@ bool FLiberaGpuWriteBuiltinPackageTest::RunTest(const FString& parameters)
         return false;
     }
     auto plugin = IPluginManager::Get().FindPlugin(TEXT("LiberaRuntimeForUnreal"));
-    FString json, error;
-    if (!plugin || !FFileHelper::LoadFileToString(json, *FPaths::Combine(plugin->GetBaseDir(),
+    auto bundle = TArray<uint8>{};
+    FString error;
+    if (!plugin || !FFileHelper::LoadFileToArray(bundle, *FPaths::Combine(plugin->GetBaseDir(),
         TEXT("Source/LiberaGpuRuntime/Private/Tests/Fixtures/white-emitter.lfxgpu"))))
     {
         AddError(TEXT("Canonical default emitter fixture is missing."));
@@ -213,7 +185,7 @@ bool FLiberaGpuWriteBuiltinPackageTest::RunTest(const FString& parameters)
     }
     auto package = CreatePackage(*packageName);
     auto asset = NewObject<ULiberaGpuEffectAsset>(package, TEXT("FX_ExplicitWhite"), RF_Public | RF_Standalone);
-    if (!asset->ImportBundle(json, error)) { AddError(error); return false; }
+    if (!asset->ImportBundle(bundle, error)) { AddError(error); return false; }
     FSavePackageArgs args;
     args.TopLevelFlags = RF_Public | RF_Standalone;
     args.SaveFlags = SAVE_NoError;

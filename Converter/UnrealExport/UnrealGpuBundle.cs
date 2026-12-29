@@ -5,8 +5,8 @@ using LiberaFx.Converter.Gpu;
 namespace LiberaGpu.UnrealExport;
 
 /// <summary>
-/// A standalone .lfxgpu file: one GPU program delivery, the shape of a package's programs[i].delivery, which
-/// Core's gpu_payload::readGpuProgram (C ABI libera_gpu_payload_read_program) reads. Not a cooked Unreal asset or
+/// What a standalone .lfxgpu file holds: one GPU program delivery, as in a package's LFGE block. Core's
+/// gpu_payload::readGpuProgram (C ABI libera_gpu_payload_read_program) reads the file. Not a cooked Unreal asset or
 /// an executable shader: the packets run on the shared interpreter after the engine's importer has read them
 /// through Core.
 /// </summary>
@@ -112,10 +112,11 @@ public static class UnrealGpuExporter
         };
     }
 
-    public static string Serialize(UnrealGpuBundle bundle)
+    /// <summary>The .lfxgpu file: an LFGE block with this one program (docs/design/effect-ir.md 4.3).</summary>
+    public static byte[] Serialize(UnrealGpuBundle bundle)
     {
         ArgumentNullException.ThrowIfNull(bundle);
-        return JsonSerializer.Serialize(bundle, JsonOptions);
+        return PackageBlock.WriteProgram(JsonSerializer.SerializeToUtf8Bytes(bundle, JsonOptions));
     }
 
     private static bool IsObjectPath(string? path)

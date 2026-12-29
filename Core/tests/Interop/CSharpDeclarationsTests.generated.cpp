@@ -600,7 +600,7 @@ static_assert(offsetof(LiberaGpuAncestorProducer, nodeId) == 4, "LiberaGpuAncest
 static_assert(offsetof(LiberaGpuAncestorProducer, kind) == 20, "LiberaGpuAncestorProducer.kind");
 static_assert(offsetof(LiberaGpuAncestorProducer, hasContainer) == 24, "LiberaGpuAncestorProducer.hasContainer");
 static_assert(offsetof(LiberaGpuAncestorProducer, container) == 28, "LiberaGpuAncestorProducer.container");
-FUNCTION(libera_gpu_payload_read, LiberaResult, const uint8_t*, uint64_t, const uint8_t*, uint64_t, const uint8_t*, uint64_t, uint32_t, LiberaGpuPayloadHandle*, char*, uint64_t);
+FUNCTION(libera_gpu_payload_read, LiberaResult, const uint8_t*, uint64_t, const uint8_t*, uint64_t, uint32_t, LiberaGpuPayloadHandle*, char*, uint64_t);
 FUNCTION(libera_spawnable_host_gpu_payload, LiberaResult, LiberaSpawnableHostHandle, uint32_t, uint32_t, LiberaGpuPayloadHandle*, char*, uint64_t);
 FUNCTION(libera_gpu_payload_read_program, LiberaResult, const uint8_t*, uint64_t, LiberaGpuPayloadHandle*, char*, uint64_t);
 FUNCTION(libera_gpu_payload_destroy, void, LiberaGpuPayloadHandle);

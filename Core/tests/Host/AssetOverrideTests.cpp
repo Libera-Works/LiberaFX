@@ -34,7 +34,7 @@ void put(std::uint8_t* destination, std::uint64_t value, int size)
 // Header (24) + target engine + an empty package body (the bytes of InteropPackageInfoTests).
 auto package(const char* engine) -> std::vector<std::uint8_t>
 {
-    auto bytes = std::vector<std::uint8_t>(70, 0);
+    auto bytes = std::vector<std::uint8_t>(66, 0);
     std::memcpy(bytes.data(), "LFXP", 4);
     put(bytes.data() + 4, formatVersions::kLbSpawnablePackageBinary, 2);
     put(bytes.data() + 6, 24, 2);

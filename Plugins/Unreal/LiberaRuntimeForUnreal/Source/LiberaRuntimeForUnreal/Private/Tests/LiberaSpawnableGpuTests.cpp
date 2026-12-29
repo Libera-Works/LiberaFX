@@ -291,15 +291,13 @@ bool FLiberaSpawnableFluidFixtureTest::RunTest(const FString&)
         const auto importResult = asset->SetPackageBytes(bytes);
         if (importResult != ELiberaRuntimeResult::Ok)
         {
-            AddError(FString::Printf(TEXT("%s SetPackageBytes returned %d (root snapshots=%llu bytes, root manifest=%llu bytes, templates=%d)"),
+            AddError(FString::Printf(TEXT("%s SetPackageBytes returned %d (root GPU block=%llu bytes, templates=%d)"),
                 name, static_cast<int32>(importResult),
-                static_cast<uint64>(metadata.rootGpuContainersJson.size()),
-                static_cast<uint64>(metadata.rootGpuProgramsJson.size()),
+                static_cast<uint64>(metadata.rootGpuBlock.size()),
                 static_cast<int32>(metadata.templates.size())));
             for (auto index = 0; index < static_cast<int32>(metadata.templates.size()); ++index)
-                AddInfo(FString::Printf(TEXT("%s template%d GPU snapshot/manifest bytes=%llu/%llu"),
-                    name, index, static_cast<uint64>(metadata.templates[index].gpuContainersJson.size()),
-                    static_cast<uint64>(metadata.templates[index].gpuProgramsJson.size())));
+                AddInfo(FString::Printf(TEXT("%s template%d GPU block bytes=%llu"),
+                    name, index, static_cast<uint64>(metadata.templates[index].gpuBlock.size())));
             return false;
         }
         auto actor = world->SpawnActor<AActor>();
@@ -333,7 +331,7 @@ bool FLiberaSpawnableFluidFixtureTest::RunTest(const FString&)
         if (expectTemplateFluid)
         {
             TestTrue(TEXT("Spawnable template carries the fluid executable payload"),
-                !metadata.templates.empty() && !metadata.templates[0].gpuProgramsJson.empty());
+                !metadata.templates.empty() && !metadata.templates[0].gpuBlock.empty());
             TestTrue(TEXT("Single nested fixture has an authored root OnStart entry"),
                 metadata.onStartNodeId.has_value());
         }

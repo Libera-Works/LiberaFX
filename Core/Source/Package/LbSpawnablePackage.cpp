@@ -1,5 +1,6 @@
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include "liberafx/engine/Package/LbFormatVersions.h"
+#include "liberafx/engine/Package/LbPackageBlocks.generated.h"
 #include "liberafx/engine/Particles/LbCpuParticles.h"
 #include "LbPackageLibraries.h"
 #include <algorithm>
@@ -18,44 +19,6 @@ constexpr auto headerSize = std::size_t{24};
 constexpr auto maximumPackageBytes = std::size_t{512} * 1024 * 1024;
 constexpr auto maximumBlobBytes = std::size_t{256} * 1024 * 1024;
 constexpr auto maximumItems = std::uint32_t{100000};
-
-auto validUtf8(const std::uint8_t* bytes, std::size_t length) noexcept -> bool
-{
-    auto index = std::size_t{};
-    while (index < length) {
-        const auto first = bytes[index++];
-        if (first <= 0x7f) continue;
-        if (first >= 0xc2 && first <= 0xdf) {
-            if (index >= length || (bytes[index++] & 0xc0) != 0x80) return false;
-            continue;
-        }
-        if (first >= 0xe0 && first <= 0xef) {
-            if (length - index < 2) return false;
-            const auto second = bytes[index++];
-            const auto third = bytes[index++];
-            if ((third & 0xc0) != 0x80 ||
-                (first == 0xe0 ? second < 0xa0 || second > 0xbf :
-                 first == 0xed ? second < 0x80 || second > 0x9f :
-                     (second & 0xc0) != 0x80))
-                return false;
-            continue;
-        }
-        if (first >= 0xf0 && first <= 0xf4) {
-            if (length - index < 3) return false;
-            const auto second = bytes[index++];
-            const auto third = bytes[index++];
-            const auto fourth = bytes[index++];
-            if ((third & 0xc0) != 0x80 || (fourth & 0xc0) != 0x80 ||
-                (first == 0xf0 ? second < 0x90 || second > 0xbf :
-                 first == 0xf4 ? second < 0x80 || second > 0x8f :
-                     (second & 0xc0) != 0x80))
-                return false;
-            continue;
-        }
-        return false;
-    }
-    return true;
-}
 
 class Reader final {
 public:
@@ -163,7 +126,7 @@ public:
     auto readString(std::string& out) -> bool
     {
         auto blob = std::vector<std::uint8_t>{};
-        if (!readBlob(blob) || !validUtf8(blob.data(), blob.size())) return false;
+        if (!readBlob(blob) || !blocks::validUtf8(blob.data(), blob.size())) return false;
         if (blob.empty()) out.clear();
         else out.assign(reinterpret_cast<const char*>(blob.data()), blob.size());
         return true;
@@ -173,7 +136,7 @@ public:
     {
         auto length = std::uint32_t{};
         if (!readU32(length) || !length || length > maximum || length > remaining() ||
-            !validUtf8(bytes_ + offset_, length) ||
+            !blocks::validUtf8(bytes_ + offset_, length) ||
             std::memchr(bytes_ + offset_, 0, length))
             return false;
         out.assign(reinterpret_cast<const char*>(bytes_ + offset_), length);
@@ -274,12 +237,22 @@ auto readGlobal(Reader& reader, const std::vector<SpawnablePackageGameIoPort>& p
     return true;
 }
 
-auto readTemplate(Reader& reader, SpawnablePackageTemplate& out) -> bool
+// The GPU block of a scope, or nothing. result is why it was refused.
+auto readGpu(Reader& reader, std::vector<std::uint8_t>& out, Result& result) -> bool
+{
+    if (!reader.readBlob(out)) return false;
+    if (out.empty()) return true;
+    auto message = std::string{};
+    const auto fault = blocks::Block{}.open(blocks::kLbGpuBlock, out.data(), out.size(), message);
+    if (fault == blocks::BlockFault::Unsupported) result = Result::UnsupportedBinary;
+    return fault == blocks::BlockFault::None;
+}
+
+auto readTemplate(Reader& reader, SpawnablePackageTemplate& out, Result& result) -> bool
 {
     if (!reader.readGuid(out.containerId) || !reader.readGuid(out.signalTypeId) ||
         !reader.readBlob(out.bytecode) || !reader.readBlob(out.renderConfiguration) ||
-        !reader.readBlob(out.gpuContainersJson) ||
-        !validUtf8(out.gpuContainersJson.data(), out.gpuContainersJson.size()))
+        !readGpu(reader, out.gpuBlock, result))
         return false;
     if (!readList(reader, out.inputs, [&](SpawnablePackageInput& input) {
         auto width = std::int32_t{};
@@ -397,9 +370,10 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
         }))
             return Result::InvalidBinary;
 
+        auto refused = Result::InvalidBinary;
         if (!reader.readBlob(package.parentBytecode) ||
             !readList(reader, package.templates, [&](SpawnablePackageTemplate& item) {
-                return readTemplate(reader, item);
+                return readTemplate(reader, item, refused);
             }) ||
             !readList(reader, package.destroyRoutes, [&](SpawnablePackageDestroyRoute& route) {
                 return reader.readGuid(route.sourceContainerId) &&
@@ -414,22 +388,11 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
                     reader.readGuid(route.sourceNodeId) &&
                     reader.readGuid(route.targetNodeId);
             }))
-            return Result::InvalidBinary;
+            return refused;
         if (!reader.readBlob(package.rootRenderConfiguration) ||
-            !reader.readBlob(package.rootGpuContainersJson) ||
-            !spawnable_package_detail::validUtf8(package.rootGpuContainersJson.data(), package.rootGpuContainersJson.size()) ||
-            !reader.readBlob(package.rootGpuProgramsJson) ||
-            !spawnable_package_detail::validUtf8(package.rootGpuProgramsJson.data(), package.rootGpuProgramsJson.size()))
+            !readGpu(reader, package.rootGpuBlock, refused))
         {
-            return Result::InvalidBinary;
-        }
-        for (auto& item : package.templates)
-        {
-            if (!reader.readBlob(item.gpuProgramsJson) ||
-                !spawnable_package_detail::validUtf8(item.gpuProgramsJson.data(), item.gpuProgramsJson.size()))
-            {
-                return Result::InvalidBinary;
-            }
+            return refused;
         }
         if (!reader.readBlob(package.cpuPrograms))
         {
@@ -494,14 +457,12 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
                     continue;
                 }
                 if (bodies[index] >= index || bodies[bodies[index]] != kLbTemplateOwnBody || !item.bytecode.empty() ||
-                    !item.renderConfiguration.empty() || !item.gpuContainersJson.empty() ||
-                    !item.gpuProgramsJson.empty() || !item.cpuPrograms.empty())
+                    !item.renderConfiguration.empty() || !item.gpuBlock.empty() || !item.cpuPrograms.empty())
                     return Result::InvalidBinary;
                 const auto& body = package.templates[bodies[index]];
                 item.bytecode = body.bytecode;
                 item.renderConfiguration = body.renderConfiguration;
-                item.gpuContainersJson = body.gpuContainersJson;
-                item.gpuProgramsJson = body.gpuProgramsJson;
+                item.gpuBlock = body.gpuBlock;
                 item.cpuPrograms = body.cpuPrograms;
             }
         }
@@ -524,7 +485,7 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
                 auto reserved = std::array<std::uint8_t, 3>{};
                 if (!reader.readU8(entry.kind) ||
                     (entry.kind != kLbPackageLibrarySpriteAnimation && entry.kind != kLbPackageLibraryPointSet &&
-                        entry.kind != kLbPackageLibraryVertexAnimation) ||
+                        entry.kind != kLbPackageLibraryVertexAnimation && entry.kind != kLbPackageLibrarySpriteValues) ||
                     !reader.readU8(reserved[0]) || !reader.readU8(reserved[1]) || !reader.readU8(reserved[2]) ||
                     reserved[1] != 0 || reserved[2] != 0 ||
                     reserved[0] > (entry.kind == kLbPackageLibraryPointSet ? kLbPackageLibrarySoft : 0u) ||
@@ -660,7 +621,7 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
                 if (!reader.readU8(length)) return Result::InvalidBinary;
                 for (auto at = std::size_t{}; at < length; ++at)
                     if (!reader.readU8(name[at]) || name[at] < 0x20) return Result::InvalidBinary;
-                if (!spawnable_package_detail::validUtf8(name.data(), length)) return Result::InvalidBinary;
+                if (!blocks::validUtf8(name.data(), length)) return Result::InvalidBinary;
                 package.groupNames.push_back(length);
                 package.groupNames.insert(package.groupNames.end(), name.begin(), name.begin() + length);
             }

@@ -10,7 +10,7 @@ namespace LiberaFx.Unity
 {
     public enum SpawnableTemplatePayloadKind : uint
     {
-        RenderConfiguration, GpuContainers, GpuPrograms = 2
+        RenderConfiguration, Gpu = 1
     }
 
     public enum SpawnableHostEventKind : uint

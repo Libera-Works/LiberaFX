@@ -1,12 +1,11 @@
 using System;
-using System.Linq;
-using System.Text;
+using System.IO;
 using UnityEngine;
 
 namespace LiberaFx.Unity.Editor
 {
-    // A compiler GPU program manifest for the Fluid verifications. JsonUtility only finds node ids and binding values
-    // for the test's own setup; Core (libera_gpu_payload_read) reads and checks the manifest itself.
+    // The compiler's GPU work of one scope for the Fluid verifications, twice: name.json (JsonUtility finds node ids and binding values in it
+    // for the test's own setup) and name.lfge, the block of a package, which Core (libera_gpu_payload_read) reads and checks.
     internal static class LiberaFluidTestManifest
     {
         [Serializable] internal sealed class Manifest { public Program[] programs = Array.Empty<Program>(); public Fluid[] fluidPrograms = Array.Empty<Fluid>(); }
@@ -19,28 +18,18 @@ namespace LiberaFx.Unity.Editor
 
         internal static Manifest Parse(string json) => JsonUtility.FromJson<Manifest>(json);
 
-        // The container snapshots of one scope holding every program of the manifest.
-        internal static string Containers(string json)
-        {
-            var manifest = Parse(json);
-            return "[" + string.Join(",", manifest.programs.Select(item => item.nodeId)
-                .Concat(manifest.fluidPrograms.Select(item => item.nodeId))
-                .Select(id => "{\"id\":\"" + id + "\"}")) + "]";
-        }
+        internal static byte[] Block(string jsonPath) => File.ReadAllBytes(Path.ChangeExtension(jsonPath, ".lfge"));
 
-        // Core reads the manifest; throws InvalidOperationException when it rejects it.
-        internal static void Validate(string json)
+        // Core reads the block; throws InvalidOperationException when it refuses it.
+        internal static void Validate(byte[] block)
         {
-            using (Read(json)) { }
+            using (NativeGpuPayload.Read(block, null)) { }
         }
 
         // The first Fluid 2D program's settings as Core read them.
-        internal static LiberaFluid2DSettings Settings(string json)
+        internal static LiberaFluid2DSettings Settings(byte[] block)
         {
-            using (var payload = Read(json)) return LiberaFluid2DSettings.FromCore(payload.Fluid2DSettings(0));
+            using (var payload = NativeGpuPayload.Read(block, null)) return LiberaFluid2DSettings.FromCore(payload.Fluid2DSettings(0));
         }
-
-        private static NativeGpuPayload Read(string json) =>
-            NativeGpuPayload.Read(Encoding.UTF8.GetBytes(Containers(json)), Encoding.UTF8.GetBytes(json), null);
     }
 }

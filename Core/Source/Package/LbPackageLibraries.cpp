@@ -1,6 +1,7 @@
 #include "LbPackageLibraries.h"
 
 #include "liberafx/engine/Gpu/LbGpuPayload.h"
+#include "liberafx/engine/Package/LbPackageBlocks.generated.h"
 #include "liberafx/engine/Procedural/LbVertexAnimation.h"
 
 #include <algorithm>
@@ -177,19 +178,46 @@ auto expandBlob(const std::vector<Entry>& entries, std::vector<std::uint8_t>& js
     return true;
 }
 
+auto expandBlock(const std::vector<Entry>& entries, std::vector<std::uint8_t>& gpu, std::vector<bool>& used) -> bool
+{
+    using Record = blocks::GpuSpriteAnimationRecord;
+    if (gpu.empty()) return true;
+    auto block = blocks::Block{};
+    auto message = std::string{};
+    if (block.open(blocks::kLbGpuBlock, gpu.data(), gpu.size(), message) != blocks::BlockFault::None) return false;
+    const auto records = block.table<Record>();
+    // Which entry each record names.
+    auto places = std::vector<const Entry*>(records.size(), nullptr);
+    for (auto row = std::size_t{}; row < records.size(); ++row)
+    {
+        if (records[row].library == blocks::Id{}) continue;
+        const auto found = std::find_if(entries.begin(), entries.end(), [&](const Entry& entry) { return entry.key == records[row].library; });
+        if (found == entries.end() || found->kind != kLbPackageLibrarySpriteValues || records[row].values.bytes != 0) return false;
+        used[static_cast<std::size_t>(found - entries.begin())] = true;
+        places[row] = &*found;
+    }
+    if (std::all_of(places.begin(), places.end(), [](const Entry* entry) { return !entry; })) return true;
+    const auto first = static_cast<std::size_t>(reinterpret_cast<const std::uint8_t*>(records.data()) - block.bytes());
+    auto expanded = blocks::withData(block, [&](std::uint32_t table, std::uint32_t row, const blocks::FieldInfo&, blocks::Span<std::uint8_t> present) {
+        return table == Record::kLbTable && places[row] ? blocks::Span<std::uint8_t>{places[row]->payload.data(), places[row]->payload.size()} : present;
+    });
+    for (auto row = std::size_t{}; row < places.size(); ++row)
+        std::fill_n(expanded.begin() + static_cast<std::ptrdiff_t>(first + row * sizeof(Record) + offsetof(Record, library)), sizeof(blocks::Id), std::uint8_t{});
+    gpu = std::move(expanded);
+    // The values of an entry are checked with the block they are in.
+    return block.open(blocks::kLbGpuBlock, gpu.data(), gpu.size(), message) == blocks::BlockFault::None;
+}
+
 auto expand(const std::vector<Entry>& entries, SpawnablePackage& package) -> bool
 {
     auto used = std::vector<bool>(entries.size(), false);
-    if (!expandBlob(entries, package.rootRenderConfiguration, used) ||
-        !expandBlob(entries, package.rootGpuProgramsJson, used))
-        return false;
+    if (!expandBlob(entries, package.rootRenderConfiguration, used) || !expandBlock(entries, package.rootGpuBlock, used)) return false;
     for (auto& item : package.templates)
-        if (!expandBlob(entries, item.renderConfiguration, used) || !expandBlob(entries, item.gpuProgramsJson, used))
-            return false;
+        if (!expandBlob(entries, item.renderConfiguration, used) || !expandBlock(entries, item.gpuBlock, used)) return false;
     for (auto index = std::size_t{}; index < entries.size(); ++index)
     {
         const auto& entry = entries[index];
-        if (entry.kind == kLbPackageLibrarySpriteAnimation)
+        if (entry.kind == kLbPackageLibrarySpriteAnimation || entry.kind == kLbPackageLibrarySpriteValues)
         {
             if (!used[index]) return false;
         }

@@ -318,8 +318,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_root_f
     LiberaSpawnableHostHandle host, uint32_t* outFinished);
 enum {
     LIBERA_SPAWNABLE_RENDER_CONFIGURATION = 0,
-    LIBERA_SPAWNABLE_GPU_CONTAINERS = 1,
-    LIBERA_SPAWNABLE_GPU_PROGRAMS = 2
+    LIBERA_SPAWNABLE_GPU = 1 /* the LFGE block; no bytes: the scope has no GPU work */
 };
 /* Immutable template metadata is available before advance and after stop.
    IDs use compiler big-endian byte order. Payloads are opaque bytes, without

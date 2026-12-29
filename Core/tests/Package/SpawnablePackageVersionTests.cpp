@@ -29,7 +29,7 @@ void put(std::uint8_t* destination, std::uint64_t value, int size)
 int main()
 {
     // Header (24) + target engine string (u32 length 0) + the empty package body + the root keep-alive flag.
-    auto bytes = std::vector<std::uint8_t>(70, 0);
+    auto bytes = std::vector<std::uint8_t>(66, 0);
     std::memcpy(bytes.data(), "LFXP", 4);
     put(bytes.data() + 4, liberafx::formatVersions::kLbSpawnablePackageBinary, 2);
     put(bytes.data() + 6, 24, 2);
@@ -164,14 +164,14 @@ int main()
     // #369: header flag 8192: at least one value route, each from a template of the package.
     const auto withRoute = [&](std::int32_t count, std::uint8_t container, std::uint8_t source, std::uint8_t target,
                                std::int32_t width, int signal) {
-        constexpr auto kLbTemplates = std::size_t{41}, kLbTemplateSize = std::size_t{54}, kLbTail = std::size_t{9};
+        constexpr auto kLbTemplates = std::size_t{41}, kLbTemplateSize = std::size_t{54}, kLbTail = std::size_t{5};
         auto value = bytes;
         put(value.data() + 20, liberafx::kLbPackageHeaderValueRoutes, 4);
         put(value.data() + kLbTemplates, 1, 4);
         auto body = std::vector<std::uint8_t>(kLbTemplateSize, 0);
         body[0] = 7;
         value.insert(value.begin() + kLbTemplates + 4, body.begin(), body.end());
-        value.insert(value.end() - 1, kLbTail, 0); // the template's GPU programs, parent and CPU programs
+        value.insert(value.end() - 1, kLbTail, 0); // the template's parent and CPU programs
         value.push_back(0);                           // and its keep-alive flag
         const auto number = [&](std::int32_t item) {
             value.resize(value.size() + 4);
@@ -218,7 +218,7 @@ int main()
     require(liberafx::loadSpawnablePackage(lifeOnly.data(), lifeOnly.size(), package) == liberafx::Result::InvalidBinary);
     // #377: its bits for a placed effect with Fields of its own: 4, or 4 and 8; 8 alone and any other bit are refused.
     const auto withLife = [&](std::uint8_t bits) {
-        constexpr auto kLbTemplates = std::size_t{41}, kLbTemplateSize = std::size_t{54}, kLbTail = std::size_t{9};
+        constexpr auto kLbTemplates = std::size_t{41}, kLbTemplateSize = std::size_t{54}, kLbTail = std::size_t{5};
         auto value = bytes;
         put(value.data() + 20, liberafx::kLbPackageHeaderTemplateLife, 4);
         put(value.data() + kLbTemplates, 1, 4);

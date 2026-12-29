@@ -5,7 +5,7 @@
 #include "LiberaFxGodotSceneLight.h"
 #include "LiberaFxGodotGpuInternal.h"
 #include "LiberaFxGodotAssetOverride.h"
-#include "liberafx/engine/Package/LbJson.h"
+#include "liberafx/engine/Gpu/LbGpuPayload.h"
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include <godot_cpp/classes/rendering_device.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
@@ -87,46 +87,17 @@ void runOnRenderThread(std::function<void()> task)
     server->force_sync();
 }
 
-// The fluid grid keys of one GPU manifest (fluidPrograms and fluid3DPrograms settings). Prewarm only: entries it
-// cannot size are skipped; the scope's reader (Core, liberafx/engine/Gpu/LbGpuPayload.h) rejects them when it loads.
-void readKeys(const gpu_detail::Bytes& manifest, std::vector<FluidGridKey>& keys)
+// The fluid grids of one scope's GPU block. Prewarm only: a scope that Core refuses has none here; its reader says why when it plays.
+void readKeys(const gpu_detail::Bytes& gpu, const gpu_detail::Bytes& renderConfiguration, std::vector<FluidGridKey>& keys)
 {
-    auto root = liberafx::json::Value{};
-    if (manifest.empty() || !liberafx::json::parse(std::string_view(reinterpret_cast<const char*>(manifest.data()), manifest.size()), root))
+    auto payload = liberafx::gpu_payload::ScopePayload{};
+    if (liberafx::gpu_payload::readGpuPayload({gpu.data(), gpu.size(), renderConfiguration.data(), renderConfiguration.size()}, payload) !=
+        Result::Ok)
     {
         return;
     }
-    const auto size = [](const liberafx::json::Value& settings, const char* name, std::uint32_t& out) {
-        const auto& value = settings[name];
-        if (!value.isNumber() || value.number() < 0 || value.number() > 65536 || value.number() != static_cast<std::uint32_t>(value.number()))
-        {
-            return false;
-        }
-        out = static_cast<std::uint32_t>(value.number());
-        return true;
-    };
-    const auto read = [&](const char* field, FluidGridKind kind) {
-        for (const auto& entry : root[field].items())
-        {
-            const auto& settings = entry["settings"];
-            auto key = FluidGridKey{kind, 0, 0, 1};
-            if (!size(settings, "width", key.width) || !size(settings, "height", key.height) ||
-                (kind == FluidGridKind::Fluid3D && !size(settings, "depth", key.depth)))
-            {
-                continue;
-            }
-            const auto limit = kind == FluidGridKind::Fluid2D ? 1024u : 256u;
-            if (key.width < 8 || key.height < 8 || key.width > limit || key.height > limit ||
-                (kind == FluidGridKind::Fluid3D && (key.depth < 8 || key.depth > limit ||
-                    liberafx::gpu::fluidGridCells(key) > liberafx::gpu::kLbFluid3DMaximumCells)))
-            {
-                continue;
-            }
-            keys.push_back(key);
-        }
-    };
-    read("fluidPrograms", FluidGridKind::Fluid2D);
-    read("fluid3DPrograms", FluidGridKind::Fluid3D);
+    for (const auto& fluid : payload.fluids2D) keys.push_back(liberafx::gpu::fluidGridKey(fluid.settings));
+    for (const auto& volume : payload.fluids3D) keys.push_back(liberafx::gpu::fluidGridKey(volume.settings));
 }
 } // namespace
 
@@ -197,8 +168,8 @@ int LiberaFxFluidPool::prewarm(const PackedByteArray& packageBytes, int copies)
     if (liberafx::loadSpawnablePackage(played.bytes, played.count, package) != Result::Ok)
         return -1;
     auto keys = std::vector<FluidGridKey>{};
-    readKeys(package.rootGpuProgramsJson, keys);
-    for (const auto& entry : package.templates) readKeys(entry.gpuProgramsJson, keys);
+    readKeys(package.rootGpuBlock, package.rootRenderConfiguration, keys);
+    for (const auto& entry : package.templates) readKeys(entry.gpuBlock, entry.renderConfiguration, keys);
     // One set per node and copy: equal keys add up.
     auto demand = std::vector<std::pair<FluidGridKey, std::uint32_t>>{};
     for (const auto& key : keys)

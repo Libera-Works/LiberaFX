@@ -110,11 +110,12 @@
     },
     "generated-code": {
       "tier": "Docs",
-      "title": "The generated tables of the GPU record and of the VM and GPU instructions are up to date, and no code has a copy of its own; the limits header, the C# declarations of the C interface, the header of the post process modules, the blue noise, the vertex animation test data and the point file Shell.ply are as their scripts write them",
-      "readsFrom": ["Tools/Write-GpuLayout.py", "Tools/Write-VmOperations.py", "Tools/Write-VmFormulas.py", "Tools/Write-Rotations.py", "Tools/Write-LimitsHeader.py", "Tools/Write-CSharpDeclarations.py", "Tools/Write-PostProcessModules.py", "Tools/Write-BlueNoise.py", "Tools/Write-VertexAnimationData.py", "Tools/Write-ShellPointFile.py"],
+      "title": "The generated tables of the GPU record, of the binary blocks in a package and of the VM and GPU instructions are up to date, and no code has a copy of its own; the limits header, the C# declarations of the C interface, the header of the post process modules, the blue noise, the vertex animation test data and the point file Shell.ply are as their scripts write them",
+      "readsFrom": ["Tools/Write-GpuLayout.py", "Tools/Write-PackageBlocks.py", "Tools/Write-VmOperations.py", "Tools/Write-VmFormulas.py", "Tools/Write-Rotations.py", "Tools/Write-LimitsHeader.py", "Tools/Write-CSharpDeclarations.py", "Tools/Write-PostProcessModules.py", "Tools/Write-BlueNoise.py", "Tools/Write-VertexAnimationData.py", "Tools/Write-ShellPointFile.py"],
       "sideBySide": true,
       "steps": [
         { "run": ["{python}", "Tools/Write-GpuLayout.py", "--check"] },
+        { "run": ["{python}", "Tools/Write-PackageBlocks.py", "--check"] },
         { "run": ["{python}", "Tools/Write-VmOperations.py", "--check"] },
         { "run": ["{python}", "Tools/Write-VmFormulas.py", "--check"] },
         { "run": ["{python}", "Tools/Test-VmFormulas.py"] },
@@ -439,7 +440,7 @@
         "Editor/Models/Graph/**", "Editor/Models/Resources/**", "Editor/Models/Dependencies/**", "Editor/Services/Dependencies/**",
         "Editor/Assets/Nodes/**", "Editor/Assets/Enums/**", "Editor/Assets/Modules/**", "Editor/Assets/Polymorphism/**", "Editor/Assets/Tags/**", "Editor/Assets/Engines/**",
         "Converter/Gpu/**", "Converter/Gpu.Nodes/**", "Converter/Ir/**", "Converter/Cli/**", "Converter/Compiler/**", "Editor/LiberaFx.csproj", "LiberaFx.slnx", "SDK/*.json",
-        "Editor/Assets/Vm/**", "Tools/Write-VmOperations.py", "Core/Shared/Vm/**", "Tools/Write-VmFormulas.py", "Tools/Test-VmFormulas.py", "Tools/Write-Rotations.py", "Tools/Test-Rotations.py", "Tools/liberatools/gpu_operators.py", "Editor/Assets/Gpu/**", "Tools/Write-GpuLayout.py", "Tools/Write-PostProcessModules.py", "Editor/Services/Native/**", "Tools/Packaging/Native/**"
+        "Editor/Assets/Vm/**", "Tools/Write-VmOperations.py", "Core/Shared/Vm/**", "Tools/Write-VmFormulas.py", "Tools/Test-VmFormulas.py", "Tools/Write-Rotations.py", "Tools/Test-Rotations.py", "Tools/liberatools/gpu_operators.py", "Editor/Assets/Gpu/**", "Editor/Assets/Package/**", "Tools/Write-GpuLayout.py", "Tools/Write-PackageBlocks.py", "Tools/Write-PostProcessModules.py", "Editor/Services/Native/**", "Tools/Packaging/Native/**"
       ],
       "exclude": ["**/*.txt", "**/*.md"],
       "suites": ["@allButPackaging"]

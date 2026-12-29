@@ -196,13 +196,11 @@ namespace LiberaFx.Unity
             var keys = new List<LiberaFluidGridKey>();
             using (var host = new NativeSpawnableHost(packageBytes))
             {
-                AddKeys(Payload(host, null, SpawnableTemplatePayloadKind.GpuContainers), Payload(host, null, SpawnableTemplatePayloadKind.GpuPrograms),
-                    Payload(host, null, SpawnableTemplatePayloadKind.RenderConfiguration), keys);
+                AddKeys(Payload(host, null, SpawnableTemplatePayloadKind.Gpu), Payload(host, null, SpawnableTemplatePayloadKind.RenderConfiguration), keys);
                 if (host.GetTemplateCount(out var count) != NativeResult.Ok) return keys;
                 for (ulong index = 0; index < count; ++index)
                     if (host.GetTemplateId(index, out var id) == NativeResult.Ok)
-                        AddKeys(Payload(host, id, SpawnableTemplatePayloadKind.GpuContainers), Payload(host, id, SpawnableTemplatePayloadKind.GpuPrograms),
-                            Payload(host, id, SpawnableTemplatePayloadKind.RenderConfiguration), keys);
+                        AddKeys(Payload(host, id, SpawnableTemplatePayloadKind.Gpu), Payload(host, id, SpawnableTemplatePayloadKind.RenderConfiguration), keys);
             }
             return keys;
         }
@@ -213,10 +211,10 @@ namespace LiberaFx.Unity
             return result == NativeResult.Ok ? bytes : null;
         }
 
-        private static void AddKeys(byte[] containers, byte[] programs, byte[] render, List<LiberaFluidGridKey> keys)
+        private static void AddKeys(byte[] gpu, byte[] render, List<LiberaFluidGridKey> keys)
         {
-            if (programs == null || programs.Length == 0) return;
-            using (var payload = NativeGpuPayload.Read(containers, programs, render))
+            if (gpu == null || gpu.Length == 0) return;
+            using (var payload = NativeGpuPayload.Read(gpu, render))
             {
                 for (var index = 0u; index < payload.Info.fluid2DCount; ++index)
                 {

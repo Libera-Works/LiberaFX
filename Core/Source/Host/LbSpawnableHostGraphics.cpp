@@ -14,12 +14,11 @@ auto SpawnableHost::noGraphicsWarning() const -> std::string
         depth = depth || cpu && cpu->usesSceneDepth();
         points = points || cpu && cpu->readsGpuPointSets();
     };
-    const auto scope = [&](const std::vector<std::uint8_t>& containers, const std::vector<std::uint8_t>& programs,
-        const std::vector<std::uint8_t>& render) {
-        if (containers.empty() && programs.empty()) return;
+    const auto scope = [&](const std::vector<std::uint8_t>& gpu, const std::vector<std::uint8_t>& render) {
+        if (gpu.empty()) return;
         auto payload = gpu_payload::ScopePayload{};
-        const auto json = gpu_payload::ScopeJson{containers.data(), containers.size(), programs.data(), programs.size(), render.data(), render.size()};
-        if (gpu_payload::readGpuPayload(json, payload) != Result::Ok) return; // nothing of it runs here
+        const auto source = gpu_payload::ScopeSource{gpu.data(), gpu.size(), render.data(), render.size()};
+        if (gpu_payload::readGpuPayload(source, payload) != Result::Ok) return; // nothing of it runs here
         for (const auto& program : payload.programs)
         {
             particles = particles || program.fieldSource;
@@ -33,8 +32,8 @@ auto SpawnableHost::noGraphicsWarning() const -> std::string
         }
     };
     const auto& data = package();
-    scope(data.rootGpuContainersJson, data.rootGpuProgramsJson, data.rootRenderConfiguration);
-    for (const auto& entry : data.templates) scope(entry.gpuContainersJson, entry.gpuProgramsJson, entry.renderConfiguration);
+    scope(data.rootGpuBlock, data.rootRenderConfiguration);
+    for (const auto& entry : data.templates) scope(entry.gpuBlock, entry.renderConfiguration);
     world(impl_->cpuParticles.get());
     for (const auto& state : impl_->templates) world(state->cpuDescriptorWorld.get());
     auto text = std::string{};

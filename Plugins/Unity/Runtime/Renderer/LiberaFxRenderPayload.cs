@@ -137,7 +137,7 @@ namespace LiberaFx.Unity
         }
 
         /// <summary>
-        /// One package scope (#139): Core reads its GPU JSON (libera_gpu_payload_read: containers, programs, fluids and
+        /// One package scope (#139): Core reads its GPU work (libera_gpu_payload_read: containers, programs, fluids and
         /// the render configuration's GPU bindings) and its draws (libera_render_describe) once, with every
         /// engine-neutral rule applied, for all plays of the effect (#394: host and its scope, 0 the effect, 1 + i template i);
         /// Unity resolves the identity strings into its assets and creates nothing yet. renderBytes: kept for its lights and ribbons.
@@ -145,9 +145,9 @@ namespace LiberaFx.Unity
         public LiberaFxPreparedScope Prepare(string templateId, byte[] renderBytes, NativeSpawnableHost host, uint scope) =>
             Prepare(templateId, renderBytes, host.GpuPayload(scope), () => host.RenderDescription(scope, true));
 
-        /// <summary>The same of texts that no host plays.</summary>
-        public LiberaFxPreparedScope Prepare(string templateId, byte[] renderBytes, byte[] gpuContainerBytes, byte[] gpuProgramBytes, bool isRoot = false) =>
-            Prepare(templateId, renderBytes, NativeGpuPayload.Read(gpuContainerBytes, gpuProgramBytes, renderBytes),
+        /// <summary>The same of payloads that no host plays.</summary>
+        public LiberaFxPreparedScope Prepare(string templateId, byte[] renderBytes, byte[] gpuBytes, bool isRoot = false) =>
+            Prepare(templateId, renderBytes, NativeGpuPayload.Read(gpuBytes, renderBytes),
                 () => NativeRenderDescription.Describe(renderBytes, true));
 
         // describe: with the preview's draws; asked only when there is a render configuration.

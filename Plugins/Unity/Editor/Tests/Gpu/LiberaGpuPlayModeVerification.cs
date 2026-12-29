@@ -48,8 +48,8 @@ namespace LiberaFx.Unity.Editor
             {
                 Require(SystemInfo.graphicsDeviceType == GraphicsDeviceType.Direct3D11, "The verification requires D3D11");
                 VerifyScopeLifetime();
-                orangeProgram = LiberaGpuProgram.Parse(File.ReadAllText(Fixture("Emitter.delivery.json")));
-                blueProgram = LiberaGpuProgram.Parse(File.ReadAllText(Fixture("BlueEmitter.delivery.json")));
+                orangeProgram = LiberaGpuProgram.Parse(File.ReadAllBytes(Fixture("Emitter.lfxgpu")));
+                blueProgram = LiberaGpuProgram.Parse(File.ReadAllBytes(Fixture("BlueEmitter.lfxgpu")));
                 var shader = Shader.Find("Libera/Sprite");
                 Require(shader != null && shader.isSupported, "Missing sprite shader");
                 material = new Material(shader) { enableInstancing = true };

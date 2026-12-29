@@ -10,11 +10,11 @@ DEFINE_LOG_CATEGORY_STATIC(LogLiberaGpuImport, Log, All);
 
 namespace
 {
-bool ReadBundle(const FString& filename, FString& text)
+bool ReadBundle(const FString& filename, TArray<uint8>& bundle)
 {
     auto size = IFileManager::Get().FileSize(*filename);
     return size > 0 && size <= ULiberaGpuEffectAsset::MaximumBundleBytes &&
-        FFileHelper::LoadFileToString(text, *filename);
+        FFileHelper::LoadFileToArray(bundle, *filename);
 }
 
 void UpdateImportData(ULiberaGpuEffectAsset& asset, const FString& filename)
@@ -42,15 +42,16 @@ UObject* ULiberaGpuEffectFactory::FactoryCreateFile(UClass* inClass, UObject* in
     bool& outOperationCanceled)
 {
     outOperationCanceled = false;
-    FString text, error;
+    auto bundle = TArray<uint8>{};
+    FString error;
     if (!inClass || !inClass->IsChildOf(ULiberaGpuEffectAsset::StaticClass()) ||
-        !FactoryCanImport(filename) || !ReadBundle(filename, text))
+        !FactoryCanImport(filename) || !ReadBundle(filename, bundle))
     {
         UE_LOG(LogLiberaGpuImport, Error, TEXT("Cannot read GPU bundle: %s"), *filename);
         return nullptr;
     }
     auto asset = NewObject<ULiberaGpuEffectAsset>(inParent, inClass, inName, flags);
-    if (!asset->ImportBundle(text, error))
+    if (!asset->ImportBundle(bundle, error))
     {
         UE_LOG(LogLiberaGpuImport, Error, TEXT("Invalid GPU bundle %s: %s"), *filename, *error);
         asset->ClearFlags(RF_Public | RF_Standalone);
@@ -85,16 +86,17 @@ EReimportResult::Type ULiberaGpuEffectFactory::Reimport(UObject* object)
     auto asset = Cast<ULiberaGpuEffectAsset>(object);
     if (!asset || !asset->AssetImportData) return EReimportResult::Failed;
     auto filename = asset->AssetImportData->GetFirstFilename();
-    FString text, error;
-    if (!ReadBundle(filename, text)) return EReimportResult::Failed;
+    auto bundle = TArray<uint8>{};
+    FString error;
+    if (!ReadBundle(filename, bundle)) return EReimportResult::Failed;
     auto candidate = NewObject<ULiberaGpuEffectAsset>();
-    if (!candidate->ImportBundle(text, error))
+    if (!candidate->ImportBundle(bundle, error))
     {
         UE_LOG(LogLiberaGpuImport, Error, TEXT("GPU reimport rejected: %s"), *error);
         return EReimportResult::Failed;
     }
     asset->Modify();
-    if (!asset->ImportBundle(text, error))
+    if (!asset->ImportBundle(bundle, error))
     {
         UE_LOG(LogLiberaGpuImport, Error, TEXT("GPU reimport rejected: %s"), *error);
         return EReimportResult::Failed;

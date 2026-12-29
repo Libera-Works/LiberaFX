@@ -29,12 +29,11 @@
 namespace
 {
 // A scope's GPU work read by Core (liberafx::gpu_payload::readGpuPayload), as the runtime will read it at play.
-liberafx::Result LiberaReadGpuScope(const std::vector<std::uint8_t>& containers, const std::vector<std::uint8_t>& programs,
-    const std::vector<std::uint8_t>& renderConfiguration, liberafx::gpu_payload::ScopePayload& payload, FString& failure)
+liberafx::Result LiberaReadGpuScope(const std::vector<std::uint8_t>& gpu, const std::vector<std::uint8_t>& renderConfiguration,
+    liberafx::gpu_payload::ScopePayload& payload, FString& failure)
 {
     auto error = liberafx::draw::DescribeError{};
-    const auto scope = liberafx::gpu_payload::ScopeJson{containers.data(), containers.size(), programs.data(), programs.size(),
-        renderConfiguration.data(), renderConfiguration.size()};
+    const auto scope = liberafx::gpu_payload::ScopeSource{gpu.data(), gpu.size(), renderConfiguration.data(), renderConfiguration.size()};
     const auto result = liberafx::gpu_payload::readGpuPayload(scope, payload, &error);
     if (result != liberafx::Result::Ok) failure = UTF8_TO_TCHAR(error.message.c_str());
     return result;
@@ -183,8 +182,7 @@ auto ULiberaSpawnableAsset::ValidatePackageBuffer(TConstArrayView<uint8> bytes) 
     }
     auto failure = FString{};
     auto payload = liberafx::gpu_payload::ScopePayload{};
-    result = LiberaReadGpuScope(package.rootGpuContainersJson, package.rootGpuProgramsJson, package.rootRenderConfiguration,
-        payload, failure);
+    result = LiberaReadGpuScope(package.rootGpuBlock, package.rootRenderConfiguration, payload, failure);
     if (result != liberafx::Result::Ok)
     {
         UE_LOG(LogTemp, Error, TEXT("Libera GPU root scope rejected: %s"), *failure);
@@ -192,7 +190,7 @@ auto ULiberaSpawnableAsset::ValidatePackageBuffer(TConstArrayView<uint8> bytes) 
     }
     for (const auto& entry : package.templates)
     {
-        result = LiberaReadGpuScope(entry.gpuContainersJson, entry.gpuProgramsJson, entry.renderConfiguration, payload, failure);
+        result = LiberaReadGpuScope(entry.gpuBlock, entry.renderConfiguration, payload, failure);
         if (result != liberafx::Result::Ok)
         {
             UE_LOG(LogTemp, Error, TEXT("Libera GPU template scope rejected: %s"), *failure);
@@ -438,14 +436,13 @@ bool ReadLiberaPackageResourceDrawKeys(const std::vector<std::uint8_t>& bytes,
 
 // The engine resources of a scope's GPU work: textures of its Flow Maps, programs and Ribbon renderers, the Engine Materials of its
 // sprites and metaballs, and its models with their materials and textures (built-in identities ship with the plugin).
-bool ReadLiberaPackageResourceGpuKeys(const std::vector<std::uint8_t>& containers, const std::vector<std::uint8_t>& programs,
-    const std::vector<std::uint8_t>& renderConfiguration, TArray<FLiberaPackageResourceOverride>& keys,
-    TArray<FLiberaInstancedUse>* uses = nullptr)
+bool ReadLiberaPackageResourceGpuKeys(const std::vector<std::uint8_t>& gpu, const std::vector<std::uint8_t>& renderConfiguration,
+    TArray<FLiberaPackageResourceOverride>& keys, TArray<FLiberaInstancedUse>* uses = nullptr)
 {
     using EKind = ELiberaPackageResourceKind;
     auto payload = liberafx::gpu_payload::ScopePayload{};
     auto failure = FString{};
-    if (LiberaReadGpuScope(containers, programs, renderConfiguration, payload, failure) != liberafx::Result::Ok) return false;
+    if (LiberaReadGpuScope(gpu, renderConfiguration, payload, failure) != liberafx::Result::Ok) return false;
     const auto add = [&](const std::string& identity, EKind kind)
     {
         const auto text = FString(UTF8_TO_TCHAR(identity.c_str()));
@@ -503,13 +500,11 @@ bool ULiberaSpawnableAsset::GetPackageResourceKeys(TArray<FLiberaPackageResource
     auto valid = !PackageBytes.IsEmpty() &&
         liberafx::loadSpawnablePackage(PackageBytes.GetData(), PackageBytes.Num(), package) == liberafx::Result::Ok &&
         ReadLiberaPackageResourceDrawKeys(package.rootRenderConfiguration, candidate) &&
-        ReadLiberaPackageResourceGpuKeys(package.rootGpuContainersJson, package.rootGpuProgramsJson,
-            package.rootRenderConfiguration, candidate);
+        ReadLiberaPackageResourceGpuKeys(package.rootGpuBlock, package.rootRenderConfiguration, candidate);
     if (valid)
         for (const auto& entry : package.templates)
             if (!ReadLiberaPackageResourceDrawKeys(entry.renderConfiguration, candidate) ||
-                !ReadLiberaPackageResourceGpuKeys(entry.gpuContainersJson, entry.gpuProgramsJson, entry.renderConfiguration,
-                    candidate))
+                !ReadLiberaPackageResourceGpuKeys(entry.gpuBlock, entry.renderConfiguration, candidate))
             {
                 valid = false;
                 break;
@@ -537,12 +532,11 @@ TArray<FString> LiberaCheckInstancedMaterials(const ULiberaSpawnableAsset& asset
     auto keys = TArray<FLiberaPackageResourceOverride>{};
     auto uses = TArray<FLiberaInstancedUse>{};
     ReadLiberaPackageResourceDrawKeys(package.rootRenderConfiguration, keys, &uses);
-    ReadLiberaPackageResourceGpuKeys(package.rootGpuContainersJson, package.rootGpuProgramsJson, package.rootRenderConfiguration,
-        keys, &uses);
+    ReadLiberaPackageResourceGpuKeys(package.rootGpuBlock, package.rootRenderConfiguration, keys, &uses);
     for (const auto& entry : package.templates)
     {
         ReadLiberaPackageResourceDrawKeys(entry.renderConfiguration, keys, &uses);
-        ReadLiberaPackageResourceGpuKeys(entry.gpuContainersJson, entry.gpuProgramsJson, entry.renderConfiguration, keys, &uses);
+        ReadLiberaPackageResourceGpuKeys(entry.gpuBlock, entry.renderConfiguration, keys, &uses);
     }
     const auto resolve = [&](const FString& identity, EKind kind) -> UObject*
     {

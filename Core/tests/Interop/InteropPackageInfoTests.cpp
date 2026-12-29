@@ -22,7 +22,7 @@ void put(std::uint8_t* destination, std::uint64_t value, int size)
 // (the same bytes as SpawnablePackageVersionTests).
 auto package(const char* engine) -> std::vector<std::uint8_t>
 {
-    auto bytes = std::vector<std::uint8_t>(70, 0);
+    auto bytes = std::vector<std::uint8_t>(66, 0);
     std::memcpy(bytes.data(), "LFXP", 4);
     put(bytes.data() + 4, liberafx::formatVersions::kLbSpawnablePackageBinary, 2);
     put(bytes.data() + 6, 24, 2);

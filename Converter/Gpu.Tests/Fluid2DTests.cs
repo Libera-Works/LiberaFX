@@ -173,9 +173,17 @@ internal static partial class Program
     {
         Directory.CreateDirectory(directory);
         var settings = new Fluid2DSettings { Width = 24, Height = 40, PressureIterations = 39 };
-        File.WriteAllText(Path.Combine(directory, "fluid-settings.json"), Fluid2DCompiler.Serialize(settings));
-        File.WriteAllText(Path.Combine(directory, "fluid-vorticity-settings.json"),
-            Fluid2DCompiler.Serialize(settings with { Vorticity = 12.5f, DomainWidth = 2 }));
+        Export("fluid-settings", settings);
+        Export("fluid-vorticity-settings", settings with { Vorticity = 12.5f, DomainWidth = 2 });
+        // The settings as JSON, and as the GPU block of a scope that has one fluid with them.
+        void Export(string name, Fluid2DSettings value)
+        {
+            const string id = "11d00000-0000-4000-8000-000000000001";
+            var json = Fluid2DCompiler.Serialize(value);
+            File.WriteAllText(Path.Combine(directory, name + ".json"), json);
+            File.WriteAllBytes(Path.Combine(directory, name + ".lfge"), PackageBlock.Write(PackageBlocks.GpuBlock, System.Text.Encoding.UTF8.GetBytes(
+                $$$"""{"version":1,"containers":["{{{id}}}"],"programs":[],"fluidPrograms":[{"nodeId":"{{{id}}}","settings":{{{json}}},"renderer":{"material":"builtin:fluid-alpha","sizeScale":100}}]}""")));
+        }
         using var stream = File.Create(Path.Combine(directory, "fluid-contract.bin"));
         var bytes = new byte[4];
         void Write(uint value)

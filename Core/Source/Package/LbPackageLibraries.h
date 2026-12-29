@@ -26,14 +26,15 @@ auto key(std::uint8_t kind, const std::uint8_t* payload, std::size_t size) -> st
 // key repeats.
 auto validEntries(const std::vector<Entry>& entries) -> bool;
 
-// Replaces every {"$library":"<32 hex>"} in the package's render configurations and GPU programs with its entry's
-// payload. False when a reference names no entry (or an entry of another kind), or when a sprite entry is never used.
+// Replaces every {"$library":"<32 hex>"} in the package's render configurations with its entry's payload, and gives every sprite
+// animation of a GPU block that names an entry its values. False when a reference names no entry (or an entry of another kind), or when a sprite entry is never used.
 // #351: a reference to a Vertex Animation stays; the package gets its frames, read, by key.
 // #215: Point Set entries go to the package (held in the registry below); soft ones by key only.
 auto expand(const std::vector<Entry>& entries, SpawnablePackage& package) -> bool;
 
-// The same expansion over one JSON blob; used marks the entries it referenced.
+// The same expansion over one blob, a JSON text or a GPU block; used marks the entries it referenced.
 auto expandBlob(const std::vector<Entry>& entries, std::vector<std::uint8_t>& json, std::vector<bool>& used) -> bool;
+auto expandBlock(const std::vector<Entry>& entries, std::vector<std::uint8_t>& gpu, std::vector<bool>& used) -> bool;
 
 // #215 (shared-libraries.md §5.2/§5.3): the process library registry. A Point Set table entry of kind 17 names its
 // source by key; the source is a package's hard entry (held while a package that carries it lives) or a soft library

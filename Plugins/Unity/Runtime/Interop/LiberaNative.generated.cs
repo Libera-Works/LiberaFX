@@ -2667,7 +2667,6 @@ namespace LiberaFx
         internal const int LIBERA_GPU_STRING_RENDERER_MATERIAL = 10;
         internal const int LIBERA_GPU_STRING_RENDERER_TARGET_SLOT = 11;
         internal const int LIBERA_GPU_STRING_RENDERER_MODEL_ASSET = 12;
-        internal const int LIBERA_GPU_STRING_RENDERER_JSON = 13;
         internal const int LIBERA_GPU_STRING_TOPOLOGY_MATERIAL = 14;
         internal const int LIBERA_GPU_STRING_TOPOLOGY_TARGET_SLOT = 15;
         internal const int LIBERA_GPU_STRING_FIELD_SOURCE_TAG = 16;
@@ -2757,8 +2756,7 @@ namespace LiberaFx
         internal const int LIBERA_FRAME_ALL_STEPS = 1;
         internal const int LIBERA_FRAME_HOLD = 2;
         internal const int LIBERA_SPAWNABLE_RENDER_CONFIGURATION = 0;
-        internal const int LIBERA_SPAWNABLE_GPU_CONTAINERS = 1;
-        internal const int LIBERA_SPAWNABLE_GPU_PROGRAMS = 2;
+        internal const int LIBERA_SPAWNABLE_GPU = 1;
         internal const int LIBERA_BUDGET_RUN = 0;
         internal const int LIBERA_BUDGET_HIDDEN = 1;
         internal const int LIBERA_BUDGET_STOPPED = 2;
@@ -3278,11 +3276,11 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_gpu_particle_presentation(uint capacity, uint customStride, uint maxDimension, out uint outStride, out uint outColumns);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_gpu_payload_read(byte* containers, ulong containerBytes, byte* programs, ulong programBytes, byte* renderConfiguration, ulong renderConfigurationBytes, uint featureLevel, out IntPtr outPayload, byte* message, ulong messageCapacity);
+        internal static extern NativeResult libera_gpu_payload_read(byte* gpu, ulong gpuBytes, byte* renderConfiguration, ulong renderConfigurationBytes, uint featureLevel, out IntPtr outPayload, byte* message, ulong messageCapacity);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_gpu_payload(ulong host, uint scope, uint featureLevel, out IntPtr outPayload, byte* message, ulong messageCapacity);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_gpu_payload_read_program(byte* delivery, ulong deliveryBytes, out IntPtr outPayload, byte* message, ulong messageCapacity);
+        internal static extern NativeResult libera_gpu_payload_read_program(byte* gpu, ulong gpuBytes, out IntPtr outPayload, byte* message, ulong messageCapacity);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern void libera_gpu_payload_destroy(IntPtr payload);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]

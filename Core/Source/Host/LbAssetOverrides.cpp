@@ -73,8 +73,7 @@ private:
 };
 
 // One scope's draws and GPU programs.
-auto scopeAssets(const std::vector<std::uint8_t>& render, const std::vector<std::uint8_t>& containers,
-    const std::vector<std::uint8_t>& programs, AssetList& list, std::string* error) -> Result
+auto scopeAssets(const std::vector<std::uint8_t>& render, const std::vector<std::uint8_t>& gpu, AssetList& list, std::string* error) -> Result
 {
     auto failure = draw::DescribeError{};
     if (!render.empty()) {
@@ -94,10 +93,9 @@ auto scopeAssets(const std::vector<std::uint8_t>& render, const std::vector<std:
             if (item.model) list.addModel(*item.model);
         }
     }
-    if (containers.empty() && programs.empty()) return Result::Ok;
+    if (gpu.empty()) return Result::Ok;
     auto payload = gpu_payload::ScopePayload{};
-    const auto scope = gpu_payload::ScopeJson{containers.data(), containers.size(), programs.data(), programs.size(),
-        render.data(), render.size()};
+    const auto scope = gpu_payload::ScopeSource{gpu.data(), gpu.size(), render.data(), render.size()};
     const auto result = gpu_payload::readGpuPayload(scope, payload, &failure);
     if (result != Result::Ok) {
         if (error) *error = "A GPU scope does not read: " + failure.message;
@@ -119,11 +117,10 @@ auto engineAssets(const SpawnablePackage& package, std::vector<EngineAssetRefere
 {
     auto references = std::vector<EngineAssetReference>{};
     auto list = AssetList(references);
-    auto result = scopeAssets(package.rootRenderConfiguration, package.rootGpuContainersJson, package.rootGpuProgramsJson,
-        list, error);
+    auto result = scopeAssets(package.rootRenderConfiguration, package.rootGpuBlock, list, error);
     for (std::size_t index = 0; result == Result::Ok && index < package.templates.size(); ++index) {
         const auto& item = package.templates[index];
-        result = scopeAssets(item.renderConfiguration, item.gpuContainersJson, item.gpuProgramsJson, list, error);
+        result = scopeAssets(item.renderConfiguration, item.gpuBlock, list, error);
     }
     if (result == Result::Ok) out = std::move(references);
     return result;

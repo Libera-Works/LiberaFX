@@ -126,10 +126,9 @@ internal static class FluidSprayTests
         var programs = JsonNode.Parse(package.RootGpuPrograms)!;
         change(programs["fluid3DPrograms"]![0]!["surfaceEvents"]![0]!);
         var bytes = System.Text.Encoding.UTF8.GetBytes(programs.ToJsonString());
-        var containers = JsonSerializer.SerializeToUtf8Bytes(package.RootGpuContainers,
-            new JsonSerializerOptions(JsonSerializerDefaults.Web) { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } });
+        var block = SpawnableGroupPackageBinary.GpuBlock(package.RootGpuContainers, bytes);
         var message = new byte[512];
-        var result = Export<Read>("libera_gpu_payload_read")(containers, (ulong)containers.Length, bytes, (ulong)bytes.Length, package.RootRenderConfiguration,
+        var result = Export<Read>("libera_gpu_payload_read")(block, (ulong)block.Length, package.RootRenderConfiguration,
             (ulong)package.RootRenderConfiguration.Length, 0, out _, message, (ulong)message.Length);
         var text = System.Text.Encoding.UTF8.GetString(message).TrimEnd('\0');
         Require(result != 0 && text.Contains(reason, StringComparison.Ordinal), $"Core refuses it with '{reason}': {result} {text}");
@@ -150,6 +149,6 @@ internal static class FluidSprayTests
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Create(byte[] data, ulong bytes, uint active, ulong budget, uint events, uint instructions, out ulong host);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Release(ulong host);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Message(ulong host, byte[] text, uint capacity, out uint written);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Read(byte[]? containers, ulong containerBytes, byte[] programs, ulong programBytes,
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Read(byte[] gpu, ulong gpuBytes,
         byte[] render, ulong renderBytes, uint featureLevel, out nint payload, byte[] message, ulong messageCapacity);
 }

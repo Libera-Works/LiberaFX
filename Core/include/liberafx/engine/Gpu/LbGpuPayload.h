@@ -1,16 +1,15 @@
 #pragma once
 
-// #139 GPU payloads: Core reads one scope's packaged GPU JSON (the GPU container snapshots, the GPU program manifest
-// and the scope's render configuration) once and returns what the engine runs, with every engine-neutral rule
-// applied: strict Base64, LGPK packet validation, resource and Field contracts, renderer bindings
+// #139 GPU payloads: Core reads one scope's packaged GPU block (LFGE, docs/design/effect-ir.md 4.3) and the scope's render
+// configuration once and returns what the engine runs, with every engine-neutral rule applied: LGPK packet validation, resource and Field contracts, renderer bindings
 // (Render Graph contracts, Target and Sort Group, bounds), topology draws (Custom Topology and Ribbon Render Graph
 // packets), Field sources, Particle Fields, constraints, Fluid 2D / 3D programs, generated draw bindings, Local Field
 // ancestors and the per-program bindings of the render configuration (Draw / Emitter Matrix rows, dynamic spawn
 // rates, burst triggers, Owner Discontinuity rows). Adapters create buffers, dispatches and draws from a
-// ScopePayload; they do not parse the JSON.
+// ScopePayload; they do not read the block.
 //
 // Textures, materials and meshes stay identity strings (engine paths or builtin: tokens): the engine resolves them.
-// Malformed or out-of-range data is an error naming the JSON path; unknown keys are ignored. The C ABI view is
+// Malformed or out-of-range data is an error that names the place. The C ABI view is
 // liberafx/Gpu.h; docs/design/custom-engine-core.md lists the rules.
 
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
@@ -25,6 +24,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -147,8 +147,6 @@ struct Renderer final {
     std::optional<Id> proceduralModel;
     draw::Target target;              // Global Order resolved from the scope's Sort Groups
     std::optional<draw::Bounds> bounds; // absent: the engine's own bounds
-    // The binding object as UTF-8 JSON, for engines that still read engine-material specifics themselves.
-    std::string json;
 };
 
 enum class TopologyRule : std::uint32_t {
@@ -413,14 +411,12 @@ struct ScopePayload final {
     auto empty() const noexcept -> bool { return programs.empty() && fluids2D.empty() && fluids3D.empty(); }
 };
 
-// The UTF-8 JSON of one scope, as SpawnablePackage carries it (gpuContainersJson, gpuProgramsJson and
-// renderConfiguration; root or template). Empty spans are allowed: a scope without GPU work reads empty.
-struct ScopeJson final {
-    const std::uint8_t* containers = nullptr;
-    std::size_t containerBytes = 0;
-    const std::uint8_t* programs = nullptr;
-    std::size_t programBytes = 0;
-    const std::uint8_t* renderConfiguration = nullptr;
+// One scope, as SpawnablePackage carries it (gpu and renderConfiguration; root or template). Empty spans are allowed: a scope without
+// GPU work reads empty.
+struct ScopeSource final {
+    const std::uint8_t* gpu = nullptr; // the LFGE block
+    std::size_t gpuBytes = 0;
+    const std::uint8_t* renderConfiguration = nullptr; // UTF-8 JSON
     std::size_t renderConfigurationBytes = 0;
     // #391 the Feature Level of the renderer in use (SpawnableHost::featureLevel): the renderers that are off at it are left out.
     std::uint32_t featureLevel = levels::kLbNoFeatureLevel;
@@ -431,13 +427,13 @@ struct ScopeJson final {
 // Reads one scope. On failure out is unchanged and error (when given) says why: InvalidBinary for malformed or
 // out-of-range data, UnsupportedBinary for another format version, InsufficientWork when a program exceeds the GPU
 // memory budget.
-LIBERA_RUNTIME_CORE_API auto readGpuPayload(const ScopeJson& scope, ScopePayload& out,
+LIBERA_RUNTIME_CORE_API auto readGpuPayload(const ScopeSource& scope, ScopePayload& out,
     draw::DescribeError* error = nullptr) -> Result;
 
-// Reads one GPU program delivery on its own (a programs[i].delivery object, or a standalone .lfxgpu bundle) with the
+// Reads one GPU program on its own (a standalone .lfxgpu bundle: an LFGE block with one program and nothing else) with the
 // program rules of readGpuPayload. There is no scope: no container match, Sort Groups or render configuration
-// bindings (those members stay empty). nodeId is the delivery's (it must be a node id when present; absent: zero).
-LIBERA_RUNTIME_CORE_API auto readGpuProgram(const std::uint8_t* delivery, std::size_t byteCount, Program& out,
+// bindings (those members stay empty). nodeId may be zero.
+LIBERA_RUNTIME_CORE_API auto readGpuProgram(const std::uint8_t* gpu, std::size_t byteCount, Program& out,
     draw::DescribeError* error = nullptr) -> Result;
 
 // #294 (docs/design/shared-contracts.md 8.6): the GPU operators of an engine's shaders, by node pack. A pack's table
@@ -472,12 +468,19 @@ LIBERA_RUNTIME_CORE_API auto nodePackNotice(const NodePackUse& pack, const std::
 // LGPK header word 6 (kLbGpuBuiltInPacketHash for the built-in pack alone): FNV-1a over "id=table\n" of the packs (id, table hash) a packet uses, in ordinal order.
 LIBERA_RUNTIME_CORE_API auto packetTableHash(std::vector<std::pair<std::string, std::uint32_t>> packs) -> std::uint32_t;
 
-// Checks the "operatorPacks" and "operators" lists of carrier (the JSON object that holds a packet) against table and
-// the packet's header, then writes the table's numbers into the packet's instructions. readGpuPayload, readGpuProgram
-// and the draw description do this for every packet they read. A pack or an operator that is missing, or that is called in another
-// way: UnsupportedBinary, and the message names it.
-LIBERA_RUNTIME_CORE_API auto resolvePacketOperators(const char* carrier, std::size_t length,
-    std::vector<std::uint8_t>& packet, const OperatorTable& table, draw::DescribeError* error = nullptr) -> Result;
+// The names beside a packet: the numbers in its instructions with their full operator names, and the packs they come from.
+struct PacketNames final {
+    struct Operator final { std::uint32_t number = 0; std::string_view name; };
+    // table: the hash of the pack as the package has it. version and source: of a project's pack.
+    struct Pack final { std::string_view id, table, version, source; };
+    std::vector<Operator> operators;
+    std::vector<Pack> packs;
+};
+// Checks the names against table and the packet's header, then writes the table's numbers into the packet's instructions.
+// readGpuPayload, readGpuProgram and the draw description do this for every packet they read. A pack or an operator that is missing,
+// or that is called in another way: UnsupportedBinary, and the message names it.
+LIBERA_RUNTIME_CORE_API auto resolvePacketOperators(const PacketNames& names, std::vector<std::uint8_t>& packet,
+    const OperatorTable& table, draw::DescribeError* error = nullptr) -> Result;
 
 // What a simulation packet reads, per resource slot.
 struct PacketUse final {
