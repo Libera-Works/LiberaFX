@@ -889,6 +889,34 @@ namespace LiberaFx.Unity.Editor
                 .GetValue(preparedNode);
             Require(mappedProperties.Length == 5 && mappedProperties[4] == "_Color",
                 "Runtime lookup did not resolve the authored parameter name to Unity's shader property.");
+
+            // #613: without a mapping, exactly the same name and a fitting type; a near name is told and never used.
+            var unlit = material.shader;
+            material.shader = Shader.Find("Standard");
+            string Property(string name, int width)
+            {
+                node.inputs[4].width = width;
+                node.inputs[4].defaults = new double[width];
+                node.inputs[4].materialParameter.name = name;
+                node.inputs[4].materialParameter.kind = width == 1 ? "scalar" : "vector";
+                try
+                {
+                    var made = resolve.Invoke(lookup, new object[] { node, false, false, false });
+                    return ((string[])lookupTypeField(made, "materialParameterPropertyNames").GetValue(made))[4];
+                }
+                catch (TargetInvocationException error) { return error.InnerException.Message; }
+            }
+            void RequireProperty(string name, int width, params string[] told)
+            {
+                var got = Property(name, width);
+                Require(told.All(part => got.Contains(part, StringComparison.Ordinal)), $"The parameter '{name}' with {width} values: {got}");
+            }
+            Require(Property("_Glossiness", 1) == "_Glossiness", "Without a mapping the property of the same name is used: " + Property("_Glossiness", 1));
+            RequireProperty("Glossiness", 1, "'Glossiness'", "'" + material.name + "'", "Near names: '_Glossiness'");
+            RequireProperty("_Glossiness", 4, "incompatible");
+            RequireProperty("_Color", 4, "already belongs to another parameter");
+            material.shader = unlit;
+            proof.Add("same_name_without_mapping=PASS");
         }
 
         private static LiberaFxRenderInputPayload NodeInput(string id, params double[] defaults) =>

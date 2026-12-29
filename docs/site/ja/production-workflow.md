@@ -273,7 +273,7 @@ Unity の `Assets` 以下へ置くと `LiberaFxEffectAsset` としてインポ�
 
 それ以外のキーには、**Assets → Create → LiberaFx → Unity Bindings** で割り当てアセットを作ります。
 **Render Assets** の正確な `assetIdentity` に Mesh／Texture と必要な既定 Material を割り当て、
-必要に応じて **Materials** とシェーダープロパティの明示的対応付けを設定します。
+必要に応じて **Materials** を設定します。パラメーターとシェーダープロパティの名前が違うときは、対応付けも設定します（同じ名前なら不要です）。
 キーは単なる参照識別子であり、Unity のパスを名前から推測する仕組みではありません。
 割り当てアセットの値はインポーターの値より優先されます。GPU パーティクル専用の割り当ては要りません。
 

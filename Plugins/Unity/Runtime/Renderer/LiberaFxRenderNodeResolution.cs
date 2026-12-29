@@ -99,7 +99,7 @@ namespace LiberaFx.Unity
                     if (string.IsNullOrEmpty(texture.path)) continue;
                     if (!renderAssets.TryGetValue(texture.path, out var textureBinding) || !textureBinding.texture)
                         throw new InvalidOperationException("No Unity Texture binding exists for material texture '" + texture.path + "'.");
-                    var unityPropertyName = ResolveMappedProperty(slotZeroBinding, texture.name, 0, "texture");
+                    var unityPropertyName = ResolveMappedProperty(slotZeroBinding, planeMaterial, texture.name, 0, "texture");
                     ValidateMappedPropertyType(planeMaterial, unityPropertyName, texture.name, "texture");
                     planeTexParams.Add(new LiberaFxPreparedTextureParameter
                     {
@@ -122,7 +122,7 @@ namespace LiberaFx.Unity
                         input.materialParameter.kind != "scalar" && input.materialParameter.kind != "vector")
                         throw new InvalidOperationException("Ribbon material parameter type is unsupported by Unity.");
                     var propertyKind = input.materialParameter.kind == "scalar" ? "scalar" : "vector";
-                    var unityPropertyName = ResolveMappedProperty(slotZeroBinding, input.materialParameter.name, 0, propertyKind);
+                    var unityPropertyName = ResolveMappedProperty(slotZeroBinding, planeMaterial, input.materialParameter.name, 0, propertyKind);
                     ValidateMappedPropertyType(planeMaterial, unityPropertyName, input.materialParameter.name, propertyKind);
                     planeMatPropNames.Add(unityPropertyName);
                 }
@@ -210,7 +210,7 @@ namespace LiberaFx.Unity
                 if (reference.slot < 0 || reference.slot >= slots || reference.mainTexture)
                     throw new InvalidOperationException("Generated texture target slot is invalid.");
                 ValidateUnityAssociation(reference.association, reference.index);
-                var name = ResolveMappedProperty(materialBindings[reference.slot], reference.name, reference.slot, "texture");
+                var name = ResolveMappedProperty(materialBindings[reference.slot], resolvedMaterials[reference.slot], reference.name, reference.slot, "texture");
                 ValidateMappedPropertyType(resolvedMaterials[reference.slot], name, reference.name, "texture");
                 generatedParameters.Add(new LiberaFxGeneratedRenderTexturePayload { nodeId = reference.nodeId, producerNodeId = reference.producerNodeId,
                     output = reference.output, mainTexture = reference.mainTexture, slot = reference.slot, name = name,
@@ -227,7 +227,7 @@ namespace LiberaFx.Unity
                 if (!renderAssets.TryGetValue(texture.path, out var textureBinding) || !textureBinding.texture)
                     throw new InvalidOperationException("No Unity Texture binding exists for material texture '" + texture.path + "'.");
                 var targetMaterial = resolvedMaterials[texture.slot];
-                var unityPropertyName = ResolveMappedProperty(materialBindings[texture.slot],
+                var unityPropertyName = ResolveMappedProperty(materialBindings[texture.slot], targetMaterial,
                     texture.name, texture.slot, "texture");
                 ValidateMappedPropertyType(targetMaterial, unityPropertyName, texture.name, "texture");
                 textureParameters.Add(new LiberaFxPreparedTextureParameter
@@ -252,7 +252,7 @@ namespace LiberaFx.Unity
                     input.materialParameter.kind != "scalar" && input.materialParameter.kind != "vector")
                     throw new InvalidOperationException("Render material parameter type is unsupported by Unity.");
                 var propertyKind = input.materialParameter.kind == "scalar" ? "scalar" : "vector";
-                var unityPropertyName = ResolveMappedProperty(materialBindings[input.materialParameter.slot],
+                var unityPropertyName = ResolveMappedProperty(materialBindings[input.materialParameter.slot], material,
                     input.materialParameter.name, input.materialParameter.slot, propertyKind);
                 ValidateMappedPropertyType(material, unityPropertyName, input.materialParameter.name, propertyKind);
                 materialParameterPropertyNames[inputIndex] = unityPropertyName;
@@ -271,15 +271,31 @@ namespace LiberaFx.Unity
             };
         }
 
-        private string ResolveMappedProperty(LiberaFxUnityMaterialBinding binding,
+        // The Unity property of an authored parameter, once per prepared draw: its mapping, or without one the property with exactly the
+        // same name (#613), as in Unreal and Godot. ValidateMappedPropertyType checks the type of both. A near name is only told.
+        private string ResolveMappedProperty(LiberaFxUnityMaterialBinding binding, Material material,
             string authoredName, int slot, string propertyKind)
         {
-            if (binding == null ||
-                !materialPropertyMappings.TryGetValue(binding.assetIdentity, out var mappings) ||
-                !mappings.TryGetValue(authoredName, out var unityPropertyName))
-                throw new InvalidOperationException("Render material " + propertyKind + " '" + authoredName +
-                    "' in slot " + slot + " has no explicit Unity shader-property mapping.");
-            return unityPropertyName;
+            Dictionary<string, string> mappings = null;
+            if (binding != null) materialPropertyMappings.TryGetValue(binding.assetIdentity, out mappings);
+            if (mappings != null && mappings.TryGetValue(authoredName, out var unityPropertyName)) return unityPropertyName;
+            var start = "Render material " + propertyKind + " '" + authoredName + "' in slot " + slot + " has no explicit Unity shader-property mapping";
+            if (mappings != null && mappings.ContainsValue(authoredName))
+                throw new InvalidOperationException(start + ", and the property of that name already belongs to another parameter.");
+            if (!material || !material.shader) throw new InvalidOperationException(start + ".");
+            static string Letters(string name) => new string(name.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
+            var wanted = Letters(authoredName);
+            var near = new List<string>();
+            for (var index = 0; index < material.shader.GetPropertyCount(); ++index)
+            {
+                var name = material.shader.GetPropertyName(index);
+                if (name == authoredName) return name;
+                var letters = Letters(name);
+                if (letters == wanted) near.Insert(0, name);
+                else if (wanted.Length > 0 && letters.Length > 0 && (letters.Contains(wanted) || wanted.Contains(letters))) near.Add(name);
+            }
+            throw new InvalidOperationException(start + ", and Material '" + material.name + "' has no property of that name." +
+                (near.Count == 0 ? "" : " Near names: '" + string.Join("', '", near.Take(3)) + "'."));
         }
 
         private static void ValidateMappedPropertyType(Material material, string unityPropertyName,

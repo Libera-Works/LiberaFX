@@ -288,8 +288,9 @@ import settings replace or add others.
 
 For any other key, create **Assets → Create → LiberaFx → Unity Bindings**. In
 **Render Assets**, map each exact authored `assetIdentity` to its Unity
-Mesh/Texture and required default materials; use **Materials** and explicit
-shader property mappings where needed. These keys are opaque lookup keys, not
+Mesh/Texture and required default materials; use **Materials**, and a
+shader property mapping where a parameter has another name than the property
+(the same name needs none). These keys are opaque lookup keys, not
 guessed Unity asset paths, and the binding asset wins over the importer's
 values. GPU particles need no entry of their own.
 Attach `LiberaFxEffect` to a GameObject and assign **Package** (and

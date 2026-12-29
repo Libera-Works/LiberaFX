@@ -239,7 +239,7 @@ namespace LiberaFx.Unity
             {
                 if (texture == null || string.IsNullOrEmpty(texture.name) && string.IsNullOrEmpty(texture.path)) continue;
                 ValidateUnityAssociation(texture.association, texture.index);
-                var property = ResolveMappedProperty(binding, texture.name, texture.slot, "texture");
+                var property = ResolveMappedProperty(binding, binding.material, texture.name, texture.slot, "texture");
                 ValidateMappedPropertyType(binding.material, property, texture.name, "texture");
                 if (string.IsNullOrEmpty(texture.path)) continue;
                 if (!renderAssets.TryGetValue(texture.path, out var asset) || !asset.texture)
@@ -258,7 +258,7 @@ namespace LiberaFx.Unity
                 ValidateUnityAssociation(parameter.association, parameter.index);
                 var kind = parameter.kind == "scalar" || parameter.kind == "vector" ? parameter.kind
                     : input.defaults != null && input.defaults.Length == 1 ? "scalar" : "vector";
-                var property = ResolveMappedProperty(binding, parameter.name, parameter.slot, kind);
+                var property = ResolveMappedProperty(binding, binding.material, parameter.name, parameter.slot, kind);
                 ValidateMappedPropertyType(binding.material, property, parameter.name, kind);
                 var defaults = input.defaults ?? new[] { 0d };
                 var lanes = new float[kind == "scalar" ? 1 : 4];
@@ -281,7 +281,7 @@ namespace LiberaFx.Unity
                     reference.mainTexture || reference.slot != 0)
                     throw new InvalidOperationException(context + " has an invalid generated texture binding.");
                 ValidateUnityAssociation(reference.association, reference.index);
-                var name = ResolveMappedProperty(binding, reference.name, 0, "texture");
+                var name = ResolveMappedProperty(binding, binding.material, reference.name, 0, "texture");
                 ValidateMappedPropertyType(binding.material, name, reference.name, "texture");
                 mapped.Add(new LiberaFxGeneratedRenderTexturePayload { nodeId = reference.nodeId, producerNodeId = reference.producerNodeId,
                     output = reference.output, mainTexture = false, slot = 0, name = name,

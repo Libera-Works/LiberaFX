@@ -166,7 +166,7 @@ namespace LiberaFx.Unity
                 }
                 else
                 {
-                    property = ResolveMappedProperty(binding, texture.name, texture.slot, "texture");
+                    property = ResolveMappedProperty(binding, binding.material, texture.name, texture.slot, "texture");
                     ValidateMappedPropertyType(binding.material, property, texture.name, "texture");
                 }
                 if (string.IsNullOrEmpty(texture.path)) continue;
@@ -185,7 +185,7 @@ namespace LiberaFx.Unity
                 if (builtIn) throw new InvalidOperationException("The built-in sprite material has no parameters.");
                 var kind = input.defaults != null && input.defaults.Length == 1 ? "scalar" : "vector";
                 ValidateUnityAssociation(input.materialParameter.association, input.materialParameter.index);
-                var property = ResolveMappedProperty(binding, input.materialParameter.name, input.materialParameter.slot, kind);
+                var property = ResolveMappedProperty(binding, binding.material, input.materialParameter.name, input.materialParameter.slot, kind);
                 ValidateMappedPropertyType(binding.material, property, input.materialParameter.name, kind);
                 parameterIds.Add(Shader.PropertyToID(property));
                 parameterDefaults.Add((input.defaults ?? new[] { 0d }).Select(value =>

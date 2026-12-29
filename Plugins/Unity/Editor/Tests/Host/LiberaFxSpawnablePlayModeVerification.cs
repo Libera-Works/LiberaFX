@@ -182,8 +182,9 @@ namespace LiberaFx.Unity.Editor
                 settings = new SerializedObject(component);
                 settings.FindProperty("engineBindings").objectReferenceValue = bindingsAsset;
                 settings.ApplyModifiedPropertiesWithoutUndo();
-                VerifyRejectedPreflight("no explicit Unity shader-property mapping");
-                proof.Add("Missing authored material-property mapping rejected before native OnStart: PASS");
+                VerifyRejectedPreflight("'Color' in slot 0 has no explicit Unity shader-property mapping");
+                VerifyRejectedPreflight("Near names: '_Color'"); // told, never used by itself (#613)
+                proof.Add("A parameter without a mapping or a property of its name rejected before native OnStart: PASS");
                 SetMaterialPropertyMappings("Color", "_Color", "Color", "_Gain");
                 VerifyRejectedPreflight("duplicate authored name 'Color'");
                 proof.Add("Duplicate authored material-property mappings rejected before native OnStart: PASS");

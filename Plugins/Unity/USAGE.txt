@@ -315,11 +315,12 @@ counts are observations, not performance claims.
 
 Each `LiberaFxUnityMaterialBinding` can define `parameterMappings` entries with
 an exact `authoredName` and `unityPropertyName`, for example `Color` ->
-`_Color`. This mapping is local to that material identity; no automatic
-underscore prefixing or global name guessing is performed. Every authored
-scalar/vector/texture parameter used by a render node must have one mapping.
-Duplicate authored names or Unity targets, missing mappings, nonexistent
-shader properties, and scalar/vector/texture type mismatches fail preflight
+`_Color`. This mapping is local to that material identity. A parameter without
+a mapping uses the shader property with exactly the same name and a fitting
+type. No name is guessed: for `Color` the error only tells that `_Color` is near.
+Duplicate authored names or Unity targets, a parameter with neither a mapping
+nor a property of its name, nonexistent shader properties, and
+scalar/vector/texture type mismatches fail preflight
 before native OnStart. The package's authored parameter name remains unchanged;
 the mapping only selects the Unity property used by MaterialPropertyBlock.
 
