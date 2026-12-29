@@ -217,8 +217,10 @@ models and ribbons in their links. The points of a ribbon carry the attributes t
 - There is no reader for the old slot numbers. Compiling refuses them, and the attribute is chosen again by its name. A link that took
   several numbers at once needs one Float2 or Float3 attribute.
 
-Still open: Custom0..2 leave the fixed list (c). Nothing reads them by their place any more; a CPU sprite's upload has its instance
-random in Seed since #394.
+Part c is in: `Custom0..2` are out of the fixed list. The first named slot of a packet is 9, and lane 3 of `sizeRotation` and lanes 2
+and 3 of `seedAlive` are free. A new GPU Particle has no custom attribute until the author adds one. A project that lists
+`Custom0..2` has three named attributes with these names; their keys, and so its material links, stay as they are. The number check
+of a particle (it dies when a value is not finite) covers the fixed attributes only, as it always did for the named ones.
 
 **Limit:** 32 rows (512 bytes) a particle, `gpu-particle-stride` in `Editor/Assets/Limits/Limits.json`. The old plan said 256, but an
 existing test program has 83 named words (412 bytes today, 400 in the new layout). See question 2.
@@ -259,10 +261,10 @@ default), load a named value, store a row. No shader writes a row number or a by
   (`CpuSpriteGpuProgram::particleLayout`), so the package does not change. The word goes to the kernels as the constant
   `ParticleLayout`: the number of rows in the lowest four bits, then one bit for V and one for C. 0 is the full record of a GPU particle.
   - **The instance random value** has the lane of Seed. The seed of a CPU particle is never read there: its Render Graph reads Seed from
-    `CustomData`. So the word of Custom1 is free, which stage 3c needs.
+    `CustomData`. So no word of Custom1 is needed.
   - **Alive:** only living particles are uploaded, close together, so the shader does not look for it. A living CPU particle with a
     Lifetime of 0 keeps its value.
-  - **A packet that reads Seed, Alive or Custom0 to 2** cannot have an uploaded particle. The converter then leaves the draw on the CPU
+  - **A packet that reads Seed or Alive** cannot have an uploaded particle. The converter then leaves the draw on the CPU
     path and names the node in the reason; Core refuses such a package when it loads. All packages of our samples and tests load.
   - **A row that is absent** reads its default (Velocity and Rotation 0, Color 1). Nothing but the packet reads those attributes.
   - **Batches of several effects (#265):** all members of a batch run the same Render Graph packet, because its hash is part of the
@@ -482,7 +484,7 @@ not use them, tests included:
 |---|---|
 | Shaders (shared modules, Unity, Unreal) and Godot's hand-written GLSL | `LiberaParticleGet<Name>(p)`, `LiberaParticleSet<Name>(p, value)`, `LiberaParticleEmpty()`; `LiberaParticleAttribute(p, slot)` and `LiberaParticleSetAttribute(p, slot, bits)` for a slot number of a packet |
 | C++ (Core, Unreal, Godot, tests) | `readGpuParticle(buffer, index)`, `writeGpuParticle(buffer, index, values)`, `gpuParticleCount(bytes)` in `LbGpuLayout.generated.h` |
-| Unity C# | `LiberaGpuParticle` with the properties `Position`, `Velocity`, `Color`, `Size`, `Rotation`, `Age`, `Lifetime`, `Alive`, `Seed`, `Custom0`..`Custom2`; its fields are private |
+| Unity C# | `LiberaGpuParticle` with the properties `Position`, `Velocity`, `Color`, `Size`, `Rotation`, `Age`, `Lifetime`, `Alive`, `Seed`; its fields are private |
 | Godot smokes | `gpu_particles.generated.gd` |
 
 The old names, for code that has to move to the new ones:
@@ -496,10 +498,10 @@ The old names, for code that has to move to the new ones:
 | `color` | `Color` | `Color` | `color[4]` | `color()` |
 | `sizeRotation.xy` | `Size` | `Size` | `size[2]` | `size()` |
 | `sizeRotation.z` | `Rotation` | `Rotation` | `rotation` | `rotation()` |
-| `sizeRotation.w` | `Custom0` | `Custom0` | `custom0` | `custom0()` |
+| `sizeRotation.w` | (free since stage 3c) | | | |
 | `seed`, `seedAlive.x` | `Seed` | `Seed` | `seed` | `seed()` |
 | `alive`, `seedAlive.y` | `Alive` | `Alive` (bool) | `alive` (bool) | `alive()` |
-| `spare0`, `spare1`, `seedAlive.zw` | `Custom1`, `Custom2` | `Custom1`, `Custom2` | `custom1`, `custom2` | `custom1()`, `custom2()` |
+| `spare0`, `spare1`, `seedAlive.zw` | (free since stage 3c) | | | |
 
 `Position` and `Velocity` have three values now. A test that read the age or the lifetime as their fourth value gets 0 in
 Unity without an error (`Vector3` becomes `Vector4` by itself): read `Age` or `Lifetime`. In a C++ test, fill an
@@ -521,13 +523,13 @@ Each stage can land alone, with all tests passing on Unreal, Unity and Godot.
 | **0** | Baseline: the cases of §4.4 as repeatable runs (the script is ready), numbers for today's code | no | no |
 | **1** | `Layout.json` with **today's 80 bytes**, generator, instruction names in shaders; every struct copy and literal 80 / 68 in product code uses the generated names. This is #291 stage 1b | no | no |
 | **2** | All shaders read and write through the generated functions; one read helper for each engine's tests and readbacks | no | no |
-| **3** | Custom0..2 become named attributes (converter, editor, materials, Render Particle Custom, MCP, docs). Their three words stay unused in the record | packages | 1 |
+| **3** | Custom0..2 become named attributes (converter, editor, materials, Render Particle Custom, MCP, docs). Their three words stay unused in the record. **In** | packages | 1 |
 | **4** | The new rows: 64 bytes or less, Alive without a word, optional rows, the layout word. Named attributes still in `CustomData` | yes | no |
 | **5** | Named attributes join the record; `CustomData` goes away; solver, Fields, materials | yes | 2 |
 | **6** | Values nobody reads are not stored, if stage 0 and 4 numbers show it is worth it | yes | 3 |
 | **7** | Final timings, the column test (§3.7), limits page, docs in English and Japanese, operator skill | no | no |
 
-Stages 0, 1 and 2 can start now. Stage 4 needs stage 3, because it removes the words of Custom0..2.
+Stages 0, 1 and 2 can start now. Stage 4 needs stage 3, because it removes the words of Custom0..2; stage 3 is in.
 
 How we know a stage is right:
 - Stages 1 and 2: the buffers are equal byte for byte to the code before (existing readback tests), and

@@ -38,7 +38,7 @@ This uses the same instance kernel, the same engine paths and the same material 
 | 18 | particle lifetime in seconds | sprite |
 | 19 | particle random 0..1 (the seed procedural materials read) | sprite |
 | 20 | particle index (a procedural material's particle data row; Unreal and Unity, Godot uses the instance id) | sprite with a procedural material |
-| 20+ | raw words of the particle's attributes: Custom 0 to 2, then the named ones | Unreal, a GPU sprite whose Procedural Material reads them (#340) |
+| 20+ | raw words of the particle's named attributes | Unreal, a GPU sprite whose Procedural Material reads them (#340) |
 | 21-31 | otherwise reserved for the system | — |
 | 32+ | user channels (the existing particle material links) | user |
 

@@ -145,7 +145,7 @@ A GPU particle's ribbon (a **GPU Ribbon Renderer**, or a Direct Ribbon Renderer 
 | Material pin | How the ribbon is drawn |
 |---|---|
 | Nothing | The built-in strip shader: white, times the point color and Tint, blended as alpha. |
-| **Procedural Material** | The material runs in the strip's pixels ([what it reads](#procedural-material)). Of the Custom values it has Custom 0 to 2. The material decides the blending (**Additive** for a glow). |
+| **Procedural Material** | The material runs in the strip's pixels ([what it reads](#procedural-material)). The material decides the blending (**Additive** for a glow). |
 | **Engine Material** (exactly one material) | Every frame the strips are turned into triangles facing the camera (same width, facing, cross plane and UVs) and drawn with the material, like a GPU Metaball surface: each vertex has a position, a normal, the point color times Tint as its vertex color, and the ribbon UV. The material decides the blending. |
 
 A GPU particle ribbon is as wide as its particles' Size says: Size 1 is 1 m across, as for sprites and CPU ribbons. **Up to version 2026.12.583 it was drawn twice as wide, so existing GPU ribbons are now half as wide.** To get the old look back, double the card's **Width multiplier**.

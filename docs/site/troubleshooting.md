@@ -178,6 +178,7 @@ A custom attribute is now chosen by its name, not by a number. This concerns **R
 one. The error points at the card.
 
 * **GPU particles:** choose the attribute in the list: 0, 1 and 2 were `Custom0`, `Custom1` and `Custom2`.
+  These are attributes like your own now: you can rename or remove them, and a new GPU Particle does not have them.
 * **CPU particles:** add the attributes to the particle first ([Give particles values of your own](cpu-particles.md#custom-attributes)),
   then wire the new pins and place **Particle Custom Attribute** or **Set Particle Custom Attribute** instead of the old cards.
 

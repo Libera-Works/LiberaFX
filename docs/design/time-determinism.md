@@ -75,7 +75,7 @@ Built 2026-12-14.
     last step's dispatch) and *drawn*, which every draw-side kernel and material reads (Render Graph, sprite and
     model instances, metaball, sort, decal rows). After the steps the shader SDK kernel `gpu-particle-blend` writes
     drawn: a slot alive both times with the same seed and not younger mixes position, age, colour, size and rotation
-    (velocity, lifetime, Custom0 and the seed / alive words are the last step's); otherwise, or with a blend of 1, it
+    (velocity, lifetime and the seed / alive words are the last step's); otherwise, or with a blend of 1, it
     is the last step (Godot copies). Simulation-side readers (the simulation, constraints, published and link topologies,
     Field gather/reduce, Point Sets) read the particles. Unreal: `LiberaGpuParticleBlend.cpp`
     (`FLiberaGpuParticleResources::DrawnParticles`), driven by `IssueGpuFrame`; Godot: `LiberaFxGodotGpuBlend.cpp`

@@ -12,8 +12,8 @@ Numbers are marked: **measured** (timed), **counted** (from source, samples or p
 - **One node is one call. Several nodes never become one instruction.** A test in CI keeps the account of every node.
 - **There are two levels:** the *effect language* (what the author made, saved) and the *instruction IR* (what the optimiser works on,
   never saved). Today's three intermediate forms of the converter become the second one.
-- **#225 is further than its issue says.** The 32-byte instruction, the constant pool and the typed registers are in. Open is the
-  particle record: Custom0..2, the new rows, named attributes in the record.
+- **#225 is further than its issue says.** The 32-byte instruction, the constant pool and the typed registers are in. Its particle
+  record has no Custom0..2 any more. Open are the new rows and named attributes in the record.
 - **#589 is a change of the package only.** 65.5 % of the bytes of the sample packages are JSON (counted), and about a third of that is
   text that no game reads.
 - **Users convert and export once** if all changes of the package and of the file reach them in one release. The parts may land one by one
@@ -184,7 +184,7 @@ node (Power, Curl, Tiles, texture reads). Those may stay, as an operation that o
 | Unwritten named attributes are not stored | **in** (3a) |
 | Named attributes by name in Render Graphs and material links | **in** (3b), on GPU ribbons since #507 |
 | CPU particles uploaded with only the rows that are read | **in** (#394) |
-| Custom0..2 leave the fixed list | open (3c) |
+| Custom0..2 leave the fixed list | **in** (3c) |
 | Rows of 16 bytes, no word for Alive, at most 64 bytes for the fixed part | open (4) |
 | Named attributes in the record; the buffer `CustomData` goes | open (5) |
 | Values that nobody reads are not stored | open (6) |
@@ -206,7 +206,7 @@ The parts have the numbers of particle-layout.md; the stages those of section 6.
 
 | Part | Lands with | Why there |
 | --- | --- | --- |
-| 3b on ribbons (**in**), then 3c | stage P3, **before** stage 3 | needs no IR, only shaders and glue. It frees the word that part 4 needs |
+| 3b on ribbons, then 3c (both **in**) | stage P3, **before** stage 3 | needs no IR, only shaders and glue. It frees the word that part 4 needs |
 | 4: new rows | stage 3-GPU | the same code writes the instructions |
 | 5: named attributes in the record | stage 3-GPU, after 4 | the same readers again; one round of engine runs less |
 | The same record for CPU uploads | stage 3-CPU | the read set comes from the IR then |

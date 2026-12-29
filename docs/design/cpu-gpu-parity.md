@@ -267,14 +267,14 @@ worth having, and the project format would have to change after the RC. So d sho
 | Operators of a kernel | 55 | 25 | 1 | 0 | 0 |
 | Nodes in a Render Graph | 135 | 0 | 13 | 0 | 4 |
 | Render Particle of a sprite | 11 | 0 | 1 | 0 | 0 |
-| Attributes of a particle | 8 | 14 | 1 | 0 | 0 |
+| Attributes of a particle | 8 | 11 | 1 | 0 | 0 |
 | Values of the emitter and the step | 5 | 14 | 1 | 0 | 1 |
 | Types of a custom attribute | 5 | 0 | 3 | 0 | 1 |
 | Renderer cards | 6 | 0 | 0 | 0 | 0 |
 | Settings, pins and Render Outputs of the cards that both have | 137 | 5 | 1 | 0 | 6 |
 | Settings and pins of the particle card | 11 | 10 | 0 | 1 | 4 |
 | Standard modules | 70 | 0 | 0 | 0 | 1 |
-| **Together** | 595 | 78 | 37 | 12 | 29 |
+| **Together** | 595 | 75 | 37 | 12 | 29 |
 
 ### Item 3: Inputs from the Effect Graph, ages and phase (#561)
 
@@ -359,7 +359,6 @@ worth having, and the project format would have to change after the RC. So d sho
 | kernel | `Spring` | GPU | The node Spring. |
 | kernel | `WorldField` | GPU | The node World Field. |
 | attribute | `alive` | GPU | The node Kill, or Life. |
-| attribute | `custom0`, `custom1`, `custom2` | GPU | Attributes with a name. They go when the layout of the particle is free (#225). |
 | attribute | `home`, `invMass`, `orientation`, `restScale`, `sourceColor`, `target`, `targetColor`, `tension` | CPU | An attribute that the author adds under this name. Home and Source Color are then filled at birth. |
 | attribute | `id`, `stepDelta` | CPU | Read Uniform, Particle ID and Delta Time. |
 | emitter | `birthNumber` | GPU | Particle ID: the node, and the pin ID of Particle Stage Input. |
