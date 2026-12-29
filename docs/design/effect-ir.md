@@ -1,0 +1,377 @@
+# The effect's language, its instruction IR and its binary form (#395, #225, #589)
+
+Status: design, 2026-12-30, on main at bfee3c804a. Nothing here is built. The decisions are in the skill `liberafx-design-decisions`,
+`references/runtime.md` (2026-12-29); this page says how they are carried out.
+
+Numbers are marked: **measured** (timed), **counted** (from source, samples or packages), **calculated** (from counts), **guessed**.
+
+## In short
+
+- **The IR is the effect.** The graph is a view of it, the file is its text, and a package is its compiled form. What the optimiser
+  makes goes to the VMs and never back into the graph.
+- **One node is one call. Several nodes never become one instruction.** A test in CI keeps the account of every node.
+- **There are two levels:** the *effect language* (what the author made, saved) and the *instruction IR* (what the optimiser works on,
+  never saved). Today's three intermediate forms of the converter become the second one.
+- **#225 is further than its issue says.** The 32-byte instruction, the constant pool and the typed registers are in. Open is the
+  particle record: Custom0..2, the new rows, named attributes in the record.
+- **#589 is a change of the package only.** 65.5 % of the bytes of the sample packages are JSON (counted), and about a third of that is
+  text that no game reads.
+- **Users convert and export once** if all changes of the package and of the file reach them in one release. The parts may land one by one
+  before that, in any order that section 5 allows.
+
+## 1. The effect language and the file
+
+### 1.1 The file
+
+A project stays one JSON file. Each graph has its text and its look:
+
+```json
+{
+  "format": 1,
+  "graphs": {
+    "flow/update": {
+      "code": [
+        "place    = particle.position * 0.65",
+        "flow     = curlNoise(place, seed: 17, octaves: 3, gain: 0.5)",
+        "on update {",
+        "  particle.write(velocity: flow)",
+        "}"
+      ],
+      "layout": { "flow": { "x": 330, "y": 0, "title": "Curl Noise" } }
+    }
+  }
+}
+```
+
+| Part | Holds | Rule |
+| --- | --- | --- |
+| `code` | everything that counts for the result of the graph | a list of lines, so that a change of one node is one line in Git |
+| `layout` | places and an optional `title`, found by the name of the line | look only. A line without a place is arranged by itself; a place without a line is dropped |
+| JSON beside it | curves, references, settings, GPU attributes, spawn shape, renderer settings, comment cards | what is no calculation |
+
+- Child graphs are not nested. They stand in `graphs` under the path of line names, not of display names, so that renaming a card changes
+  one `title` and nothing else.
+- CPU or GPU is a value of the card (#562), beside the graph. The grammar does not know it.
+
+### 1.2 The grammar
+
+| Form | Meaning |
+| --- | --- |
+| `name = call(argument, pin: value)` | one node; the name is its name in the file |
+| `name = a * b` | one node for each of `+ - * /`. Everything else is called by name |
+| `call(…)` | a node whose value nobody can read (a renderer, Life Time) |
+| `name : input Float = 0` | an input of the graph, also a value that goes into a material |
+| `name : capture Vector3` | an input that is fixed at the spawn |
+| `signal Name : WorldPosition` | a Signal from the game |
+| `output name = value` | an output of the graph |
+| `on Name { … }` | what happens when a Signal comes |
+
+- Values: `1.6`, `(0, 7.4, 0)`, `true`, `'text'`, `.Across` (a choice). Text has single quotes, as double ones become `\"` in JSON.
+- A node with several outputs is read as `place.position`; without a name it is the first one.
+- Types are written at inputs and Signals only. All others follow.
+- **Order counts only inside `on`.** Outside, lines are values, and their order means nothing. All values that a program writes to a particle
+  stand in one `particle.write(…)`.
+- Nodes with state (Burst, Delay) stand inside `on`; their values may be read outside: `total = rate + initial`.
+- Nested expressions are allowed in GPU kernels and code nodes. Each operation in them is a node all the same, with the line as its place.
+- **What cannot be read stays as it is.** An unknown call or a broken line keeps its text, is a closed card, and stops only the export. The other
+  lines of the graph open.
+- **A code node** is `fade = code('Fade', age: particle.age)`. Its text is in `graphs`, in the same language. Its operations are
+  instructions of their own; the node is not one large instruction.
+- **Not shut out:** a program that runs for each cell of a grid, reads its neighbours, writes a second copy and runs several times a frame.
+  It needs a new kind of graph with calls for reading and writing cells. No rule above speaks of particles, except `particle.*`.
+
+Counted in a trial with three samples: every node could be written, and the files went from 29.7 to 7.4 KB, 31.7 to 6.3 KB and
+47.5 to 12.0 KB. There is no automatic round trip yet; the texts were made by hand and checked for their count of nodes and wires.
+
+### 1.3 The identity of a node
+
+Today a node has a GUID, and much depends on it: values that a game sets, the debugger, material links, ids that the converter derives.
+[file-conversion.md](file-conversion.md) promises that ids that can be seen from outside stay. In the text a node has only a name.
+
+- The package keeps 16-byte ids. For a new node, the id is made from the asset's id and the path of line names (as `NewId` does it).
+- **A converted node must keep its old id.** Otherwise every value that a game stores by id is lost. So the file has a small table `ids`
+  (path of the name → GUID) beside the graphs, only for nodes whose id is not the derived one.
+- Renaming a line in the editor writes the old id into that table. Renaming it in a text editor makes a new node. See section 7, question 1.
+
+## 2. The instruction IR
+
+### 2.1 Levels
+
+```text
+ file text  ⇄  effect language  ⇄  graph in the editor
+                     │  lower: one node → one or more instructions
+              instruction IR  → passes (once, for all)
+                     │  write: rules of the target
+        LFXB (CPU)   LGPK (GPU)   PFX1 (pixel)
+```
+
+It replaces three forms (counted):
+
+| Today | Where | What it knows about its nodes |
+| --- | --- | --- |
+| `ProgramIr`: one plan for each node | `Converter/Cpu/VfxProgram.Ir.cs`, passes in `VfxProgram.IrPasses.cs` | one plan is one node |
+| `KernelGraph`: nodes with text ids | `Converter/Gpu`, passes in `GpuUnreadValues.cs`, `RegisterBytecode.cs` | `InstructionMapping` (instruction → node) |
+| `PixelProgramValues` | `Converter/Cpu/PixelProgram*.cs` | `Owners`: a list, because steps are joined today |
+
+### 2.2 One instruction
+
+| Field | Content |
+| --- | --- |
+| `Op` | a number of the one operation table, with its types |
+| `Type` | the type of the result |
+| `Inputs` | for each: a value, and which lane of it; or a constant; or a parameter |
+| `Node` | the one node it comes from |
+| `SharedBy` | further nodes that calculated exactly the same. Only the sharing pass writes it |
+
+The table is `Editor/Assets/Vm/Operations.json`, extended by the GPU and pixel numbers. Flags of an operation: may fail, works lane by lane,
+reads the particle, reads outside, has an effect. The passes ask these flags and never the name of an operation.
+
+**Regions.** Values form pure regions. Between them stand writes, events, `on` blocks, branches, state and Spawnable Groups. They
+are in the IR in their order, and no pass moves or removes them. World Fields, Point Sets, depth, fluids, sorting and constraints are
+named calls. A pass does not look into them; an equal call to a pure one is made once.
+
+### 2.3 Passes and rules of the targets
+
+| Pass | CPU particles | Root, child, Render Graph on the CPU | GPU | Pixel |
+| --- | --- | --- | --- | --- |
+| Fold constants (new) | through Core, for its exact bits | no | yes; only 0.5 % more go (counted) | yes |
+| Calculate an equal value once | yes | no | yes (new) | yes |
+| Remove unread values | only those that cannot fail | no | all | all |
+| Read a lane directly | registers are lanes already | – | yes | yes |
+| Give out registers | yes | yes | yes, at most 512 words | yes, at most 8 |
+
+- The second column stays without passes because games set parameters there by node.
+- An unread CPU value that may fail stays, so errors stay where they were. A GPU operation cannot fail.
+- Multiply-add is an operation that the author places. On the CPU it rounds twice (`a * b`, then `+ c`), on the GPU it is held to a tolerance.
+  No pass makes it from Multiply and Add. The same goes for Saturate, Dot and so on.
+
+### 2.4 The owner rule and its test
+
+The rule: **an instruction belongs to one node.** The reasons: every way to build a graph costs the same, and each instruction leads
+back to its node for errors and for debugging.
+
+A list of owners alone does not prove it, as a pass that joins two nodes could simply forget one. So the test keeps an account. For all
+samples and all three targets:
+
+1. Every instruction names exactly one `Node`. More names are allowed only in `SharedBy`.
+2. Every node that was lowered is in exactly one of these states: *has instructions*, *unread*, *constant*, *shared with node X*, *is only a lane*.
+   The pass that takes a node's last instruction away writes the state. A node without instructions and without a state fails the test.
+3. For *shared with X*, the operation, the inputs and the constants of both are equal, compared before the pass.
+4. For *has instructions*, the operations are those that this node gives when it is lowered alone. This finds a node that took
+   over the work of another one.
+5. A counter-test: two passes made for the test, one that joins Multiply and Add and one that forgets an owner, must both be refused.
+
+**A lane read** is the one case that needs a word. `Component` makes no calculation; the operand of its reader names the lane. This is in on the
+GPU, and `Component` was 39 % of the GPU instructions (counted). By the letter of the rule, the reader now does what two nodes say.
+This design counts it as *where an operand stands*, the same for every operation. It is listed as a state of its own, so it can be
+taken back alone. See section 7, question 2.
+
+Two places break the rule today and go: `PixelProgramFusing.cs` (joins steps, and `Reorder` even changes the last bits), and the lifetime
+colour (`VfxProgram.CpuOptimization.cs`, `BatchStepKind::LifetimeColor`, operation `0x49`). Counted without them: 103 of 105
+samples convert as before, the other two fail with and without; materials have 16 % more steps (7 % by estimated weight), textures 17 %
+(2 %). None needs more than 8 registers, and six stand exactly at 8. **The time was not measured.** Of the 545 joined steps, 73 come from one
+node (Power, Curl, Tiles, texture reads). Those may stay, as an operation that one node lowers to.
+
+## 3. #225: the GPU format and the particle record
+
+### 3.1 What is in
+
+| Part | State in the code |
+| --- | --- |
+| A: 32-byte instructions, constant pool, typed registers in words, no barrier | **in** (batch 5). [vm-typed-values.md](vm-typed-values.md) has the format |
+| A lane needs no instruction; unread values are left out | **in** (#395) |
+| One definition `Editor/Assets/Gpu/Layout.json` and generated readers | **in** (stages 0 to 2 of [particle-layout.md](particle-layout.md)) |
+| Unwritten named attributes are not stored | **in** (3a) |
+| Named attributes by name in Render Graphs and material links | **in, except on ribbons** (3b) |
+| CPU particles uploaded with only the rows that are read | **in** (#394) |
+| Custom0..2 leave the fixed list | open (3c), needs ribbons first |
+| Rows of 16 bytes, no word for Alive, at most 64 bytes for the fixed part | open (4) |
+| Named attributes in the record; the buffer `CustomData` goes | open (5) |
+| Values that nobody reads are not stored | open (6) |
+
+Memory of the samples' particles (calculated): 9.77 MiB, then 7.95 with stages 4 and 5, then 6.19 with stage 6. Measured was only the other direction: 16 bytes
+**more** cost 6.4 % (Unity) and 11.1 % (Unreal) at 983,040 slots, and nothing that can be told apart in small scenes.
+
+### 3.2 What the IR adds
+
+- **The record is declared once, from the IR.** The set of written and read attributes is a result of the IR: `particle.write` names all writes, and reads
+  are instructions with the flag *reads the particle*. Today the GPU works this out from its own graph and the CPU upload from another place.
+- The converter writes the final word into each read and write, so nothing is looked up during play.
+- The LGPK header gets the layout word at byte 52. Offset 24 (the table hash) no longer covers a fixed stride of 80 bytes.
+- Core calculates the layout again from the packet and refuses one that does not match.
+
+### 3.3 In which part of stage 3 each lands
+
+The parts have the numbers of particle-layout.md; the stages those of section 6.
+
+| Part | Lands with | Why there |
+| --- | --- | --- |
+| 3b on ribbons, then 3c | stage P3, **before** stage 3 | needs no IR, only shaders and glue. It frees the word that part 4 needs |
+| 4: new rows | stage 3-GPU | the same code writes the instructions |
+| 5: named attributes in the record | stage 3-GPU, after 4 | the same readers again; one round of engine runs less |
+| The same record for CPU uploads | stage 3-CPU | the read set comes from the IR then |
+| 6: unread values | after stage 3-CPU, and only if a measurement shows a gain | it needs the read sets of both |
+
+Stage 3-GPU must be two changes that can be told apart: first the GPU on the new IR with **the same packets, byte for byte**, then the new record.
+Otherwise a wrong picture has two possible reasons.
+
+## 4. #589: no JSON during play
+
+### 4.1 What is JSON today
+
+Counted in the 309 packages of 103 samples and three engines, release 613: 36.0 MB, of it 23.6 MB JSON (65.5 %). By member, for one
+engine, of about 12 MB:
+
+| Member | MB | Read by a game? |
+| --- | --- | --- |
+| `proceduralResources[].definition` | 2.23 | yes: PFX1 or LFGP, but as base64 |
+| `cpuParticles[].renderGraph` | 1.48 | yes, as base64 |
+| `proceduralResources[].recipe` | 1.35 | **no reader** in Core or an engine; the converter and tests read it |
+| `programs[].delivery.canonicalJson` | 1.19 | only to check its hash; Unreal and the C ABI pass it on as text |
+| `cpuParticles[].gpuRenderGraph` | 0.73 | yes: 0.50 of it base64, the rest names and outputs |
+| the rest | about 0.9 | yes |
+
+So 2.5 MB can go without a new format, and base64 adds another 1.1 MB: **about 30 % of a package** (calculated).
+
+Time: 9 ms of a first play of 25 to 32 ms were JSON (measured once, Unity editor, one effect, no Prewarm, on a busy machine). A built
+game was not measured.
+
+### 4.2 Who reads it
+
+| Reader | What | When |
+| --- | --- | --- |
+| Core `LbEffectPlan` → `LbDrawDescription*`, `LbDrawLevels`, `LbMaterialParameters` | render configuration of a scope | load; parsed once for three readers |
+| Core `LbGpuPayload*` | GPU programs, fluids, topology, operator names | load |
+| Core `LbSpawnableHost*` (births, fixed step, tags, quality) | the same render configuration | load |
+| Core `LbSpawnableHostQualityStops`, `LbRenderTargetSlots` | feature levels, slots | load |
+| Core `LbGlobalGameIo` | the project's list of shared values | start of the game |
+| Unreal `LiberaSpawnableAsset`, `LiberaSpawnableRenderState`, `LiberaMixedGpuScene` | render configuration, with the engine's own JSON | load |
+| Unity `LiberaFxEngineAssetIdentity`, `LiberaFxProjectShaders` | GUID of an asset; list of shaders | load, start |
+| Godot `LiberaFxGodotProjectShader`, `LiberaFxGodotFluidPool` | list of shaders, fluids | load |
+| `LbLiveGame`, `LbPreviewMessages`, `LiberaEditorConnection` | live preview | **allowed**: talk with the editor |
+
+The render target slots in the glue are binary already ([slot-list-binary.md](slot-list-binary.md)).
+
+### 4.3 The binary form
+
+The LFXP container stays. Its three kinds of JSON blobs become blocks, and a list that belongs to the project becomes a file of its own:
+
+| Block | Replaces | Written by |
+| --- | --- | --- |
+| `LFDR`, one for each scope | render configuration, with births, tags, quality and slots in it | converter |
+| `LFGE`, one for each scope | GPU programs, fluid programs, GPU snapshots | converter |
+| `LFGI` | shared values of the project | editor and command line |
+| `LFSH` | shader list of the project | the importer of the engine |
+
+The rules are those of the slot list, for a block with more than one kind of record:
+
+- Header of 32 bytes: magic, version, total bytes, count of tables, offset of the names, bytes of the names, two words of zero. Then the directory: for each table its kind,
+  record size, count and offset. Then the tables, the names, the data.
+- Records have a fixed size and hold numbers, 16-byte ids, offsets into the names, and *offset + bytes* into the data. No pointers.
+- Data holds the present binary forms as they are: LFXB, LGPK, PFX1, LFGP, LFTP. No base64.
+- Little endian everywhere, floats as IEEE bits, GUIDs in RFC 4122 order as in the whole package. Tables start at a multiple of 16 bytes, so that a packet can be
+  handed to a GPU buffer without a copy.
+- **One definition**, `Editor/Assets/Package/Blocks.json`, and a generator beside `Write-GpuLayout.py`. It writes the C# writer, the C++ records with a `static_assert`
+  for each offset, the reader with its checks, and the byte swap. C# writes and C++ reads, so without it two lists would have to agree by hand.
+
+**Checked at load, once:** magic, version, total size, each table inside the block, record size, each offset, choices in their range, sums without overflow, ids that must exist. After that, playing
+code trusts the block. A refusal gives a reason and the place (*table 3, record 12, field material*), and leaves what was loaded before unchanged.
+
+| Found | Answer |
+| --- | --- |
+| Magic in reverse order | "made for the other byte order", a reason of its own |
+| Another version | "unsupported version, export again" |
+| `{` where a magic belongs | "made by an older tool, export again" |
+| Anything else | "damaged", with the place |
+
+- **Versions:** until the RC every format stays at version 1 ([format-versions.md](format-versions.md)). So the number cannot tell an old package from a new one;
+  the third row does. No reader for the JSON form stays behind.
+- **Core fills the same structures as today** (`RenderDescription`, `ScopePayload`). The engines notice nothing, except Unreal, which must first give up its
+  own reader. Using the block in place, without these structures, is a second step and needs a measurement.
+- **`canonicalJson` and `recipe` are not written.** The hash of the program stays, as a number to compare. The value `LIBERA_GPU_STRING_CANONICAL_JSON` leaves the C ABI.
+- **For people:** `LiberaFxConverter inspect <file>` prints a package as JSON, from the same definition. Tests that compare JSON today use it.
+- **The guard:** a test lists every file that includes a JSON reader (`LbJson.h`, `FJsonSerializer`, `JsonUtility`, Godot's `JSON`). A file in game code that is not in the table of exceptions fails.
+  It can start **now**, with today's readers in the table. The table may only become shorter.
+
+## 5. One export, one conversion
+
+### 5.1 What makes users act
+
+| Change | A project must be converted | A package must be exported again |
+| --- | --- | --- |
+| File form (section 1) | yes, by itself at opening | no |
+| Joining removed; operation `0x49` gone | no | yes |
+| Custom0..2, new rows, named attributes in the record | only links by number, which are refused already | yes |
+| Binary blocks | no | yes |
+| **A new GPU instruction**, multiply-add too | no | **yes**: the hash of the instruction table changes, and a runtime refuses another table |
+| Code node | no | no, if it uses existing instructions |
+| New IR with the same packets | no | no |
+
+### 5.2 The rule
+
+**All rows that say "yes" reach users in one release.** Our own samples and fixtures are exported at each step on the way; that is cheap.
+
+- So nothing of section 3.3 or 4.3 may be in a public release alone. The work lands on the branch of the batch, or on main while no release is made.
+- **Multiply-add must not come after this release.** It is the last instruction to be added, so other missing ones (Saturate, Dot for the CPU table and so on) are looked for once,
+  before, by comparing the operation tables.
+- The new file form may be released before or after. Better is the same release: people then see one report, once.
+- After the release: new operations are added at the end of the table, and the check becomes *the runtime knows every instruction of this package* instead of *the hashes are equal*. Then a new
+  instruction asks nobody to export again. This needs the change of the check **in** this release.
+
+## 6. Stages
+
+Sizes are guessed: S is about one work session of an agent, M two or three, L more. They say nothing about waiting for engine runs.
+
+| Stage | What | Size | Needs | Proof |
+| --- | --- | --- | --- | --- |
+| P1 | JSON guard with today's exceptions | S | – | the guard fails for a new reader |
+| P2 | `recipe` and `canonicalJson` out of the package | S | – | same pictures; packages about 21 % smaller (calculated) |
+| P3 | Ribbons read names; Custom0..2 leave the list (layout 3b, 3c) | M | – | ribbon samples in three engines |
+| 1 | Library without UI: reader, IR, passes, writers. Two of the converter's listed files name Avalonia today, and 236 of 333 entries come from `Editor/` (counted) | L | – | a test of its references; same packages, byte for byte |
+| 2 | Graph ⇄ language | L | 1 | all samples there and back: equal graph, equal package bytes |
+| 3-GPU | GPU onto the IR, with the owner test; then the new record (layout 4, 5) | L | 1, P3 | first equal packets, then equal values and pictures in three engines, then timing |
+| 3-CPU | CPU particles onto the IR; lifetime colour goes | M | 1 | equal bits; time of the samples |
+| 3-pixel | Pixel programs onto the IR; joining goes | M | 1 | pictures within one step of 8 bits; time of the largest |
+| B1 | Definition, generator and `LFDR`, `LFGE` | L | P2 | equal structures from both forms, for all samples; cut at each length, swapped, wrong offsets |
+| B2 | Unreal's own readers go; `LFGI`, `LFSH` | M | B1 | table of the guard is empty except for live preview |
+| 4 | Signals, state and groups in the language | L | 2 | all samples can be written |
+| 5 | The file form changes; a conversion step | M | 4 | every sample and past asset converts and gives equal packages |
+| 6 | Multiply-add with the relaxed table check; code node | M | all of 3 | parity test; standard modules measured before and after |
+| Release | all of it at once | S | 5, 6, B2 | one report, one export |
+
+**Side by side:** P1, P2, P3 and stage 1 can start at once. After stage 1, stage 2 and the three parts of 3 each have their own files, but those three share the passes, so the first of them (3-GPU) fixes the
+form of the passes. B1 touches the writers of the package and Core's readers, and not the optimiser, so it can run beside all of stage 3. Only the record's metadata meets
+3-GPU; B1 takes the definition as 3-GPU leaves it.
+
+**Not side by side:** 3-GPU and P3 (the same shaders). 4 and 5. B1 and #574 where both change the readers in Unreal.
+
+**When it is stopped halfway:** each row leaves a working state. After 3-GPU alone, the CPU and pixels keep their own forms, as today.
+
+**Speed.** The rule of #225 stays: no measured case may get slower. The removal of the joining may cost time in pixels, which is accepted by decision, but it is timed, and
+multiply-add in the standard modules (6) should win back a part. How much is not known.
+
+## 7. Open choices
+
+Recommendation first. **U** marks what users would notice.
+
+| # | | Question | Options | Recommendation |
+| --- | --- | --- | --- | --- |
+| 1 | **U** | How does a node keep its identity when a line is renamed? | (a) table `ids` for ids that are not derived; (b) an id at each line; (c) the name alone | (a). Text stays clean, games keep their values. (b) is noise in each line; (c) breaks values that games set |
+| 2 | | Does reading a lane directly agree with the owner rule? | (a) yes, as the place of an operand; (b) no, `Component` is an instruction again | (a). (b) costs up to 39 % of the GPU instructions (counted before the pass) |
+| 3 | **U** | Release the package change and the file form together? | (a) one release; (b) package first | (a). (b) is ready earlier, but asks twice |
+| 4 | | Drop `canonicalJson` and its C ABI value? | (a) drop; (b) keep in a debug export | (a). `inspect` shows the program |
+| 5 | | Check of the instruction table | (a) all instructions known; (b) equal hash as today | (a). With (b) each new instruction means exporting again |
+| 6 | | Structures or in place, in Core | (a) fill today's structures; (b) read in place | (a) first; (b) only after a measurement |
+| 7 | | Limit of a particle's record | (a) 512 bytes; (b) 256 | (a). A test program needs 412 bytes today |
+| 8 | **U** | A second Signal pin of a node | (a) an argument, `stop: name`; (b) a line for each pin | (a): one node, one line |
+| 9 | **U** | The same calculation written twice | (a) stays two nodes; (b) becomes one | (a). Calculating it once is the optimiser's work |
+| 10 | **U** | A constant | (a) as a node or directly as an argument; (b) only one of them | (a). Written directly, it is the value in the field of the card |
+| 11 | | Values that nobody reads (stage 6 of the layout) | (a) only if a measurement shows a gain; (b) always | (a) |
+
+## 8. Risks
+
+- **Six materials stand at 8 of 8 registers** without the joining. A small change of the order can push one over. The register pass must be tested with those six first.
+- **Ids.** Anything that derives an id, an order or a random number from a node's id changes a picture when the id changes. Stage 1 lists these places.
+- **GPU kernels in today's files keep places for source text that is not saved.** The names of their values are lost, so the conversion gives them new names.
+- **The spawn rate is stored twice** in today's files. The conversion must say which one counts, and report files where they differ.
+- **The generator is new code for refusing bad input.** It needs the tests of the slot list: fixed bytes, swapped bytes, a cut at every length.

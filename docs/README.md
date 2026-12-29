@@ -37,6 +37,7 @@ implementation contracts and development evidence for SDK contributors.
 
 ## Formats and authoring contracts
 
+- [The effect's language, its instruction IR and its binary form](design/effect-ir.md) (design)
 - [Bytecode format](design/bytecode.md), [built-in math nodes](design/builtin-math.md), [GPU backends](gpu-backends.md), and [math backend measurements](design/math-backend-measurements.md)
 - Runtime contracts: [Spawnable Group package and host](design/spawnable-group.md), [scoped lifecycle](design/scoped-lifecycle.md), [host quality and Signal values](design/host-signal-context.md), [instance Game I/O](design/instance-game-io.md), [Live Game sessions](design/live-game-sessions.md), [execution debugger](design/execution-debugger.md), [CPU topology](design/cpu-topology.md), [topology paths](design/topology-paths.md) and [ribbon profile](design/ribbon-profile.md)
 - GPU authoring and export: [GPU editor](design/gpu-editor.md), [GPU converter](design/converter-gpu.md) and [Unreal GPU export](design/converter-unreal-export.md)
