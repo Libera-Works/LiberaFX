@@ -113,7 +113,7 @@ The material runs in the ribbon's own pixels, as on a sprite or a model, and its
 - **To change the look along the ribbon, use U**, not Particle Normalized Age: with **Stretch**, U goes from 0 at one end to 1 at the other, whatever the particles' ages are.
 - The **Normalized Age of the card's Render Graph** is something else: there it is the place along the ribbon ([Ribbon contract](render-graph.md#ribbon-contract-direct-draw)).
 - A **Point List** and a **Point History** have no particles: the ages, Particle Life, Particle Seed and Particle Param are 0. A ribbon of a Field has the ages; Particle Seed and Particle Param are 0. A ribbon over a Point Set has none of them either, but in a net each link has its own Particle Seed.
-- **Particle values → Material** on the Ribbon card of a CPU or GPU Particle picks which particle value feeds each **Particle Param**, as on a Sprite card. A ribbon of GPU particles takes the built-in attributes and `Custom0`, `Custom1` and `Custom2`, not your other named ones. A Particle Param that is not linked is 0, unless a Set Material node of the CPU Particle writes its name.
+- **Particle values → Material** on the Ribbon card of a CPU or GPU Particle picks which particle value feeds each **Particle Param**, as on a Sprite card. On a CPU Particle, a Particle Param that is not linked is 0, unless a Set Material node writes its name. On a GPU Particle, it reads the attribute with its own name and number of values, and the export tells you when there is none. The material and the Render Graph of a GPU Particle's Ribbon card read at most 16 numbers of your own attributes together.
 
 ## Settings
 

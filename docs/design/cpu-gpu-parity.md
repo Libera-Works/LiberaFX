@@ -26,8 +26,8 @@ Read in the code, not tried in an engine.
 | Full buffer | New particles take the oldest slots; the CPU drops the new ones | limit `gpu-particle-capacity` in `Limits.json` | S, shader | choice 14 |
 | Warm-up | GPU particles start at the beginning | `LbSpawnableHostAdvance.cpp:198` | L, all engines | 7 |
 | Ribbon | Width and Tint take no wire | `RibbonRendererCompiler.cs:532` | M, shader | 6 |
-| Ribbon | Points have no velocity, rotation or attributes of the author | `GpuRenderGraph.cs:616` | M, shader | 6 |
-| Ribbon | Links to a material only for Custom0 to Custom2 | `ParticleMaterialBindings.cs:54` | S, after #225 | 6 |
+| Ribbon | Points have no velocity or rotation. The attributes of the author: **done** 2026-12-30 (#507) | `GpuRenderGraph.cs:616` | M, shader | 6 |
+| Ribbon | **Done** 2026-12-30: a material takes every attribute by its name, 16 numbers | `GpuRibbonValues.cs` | S | done |
 | Render Particle ID | An error, though the kernels know it | `GpuRenderGraph.cs:479` | S, shader | 5 |
 | First Update | **Done** 2026-12-26: a new particle has a step of 0 there on both; the GPU had a whole one. In the Spawn stage the GPU still has the whole step as Delta Time, the CPU 0 | `GpuParticle.lsl` | S, shader | done |
 | Birth by a Delay that ends on a step | The GPU particle is born one step earlier. The CPU is right, the GPU follows (decided 2026-12-26) | the emission of a GPU particle | S | before #562 is closed |

@@ -182,9 +182,9 @@ node (Power, Curl, Tiles, texture reads). Those may stay, as an operation that o
 | A lane needs no instruction; unread values are left out | **in** (#395) |
 | One definition `Editor/Assets/Gpu/Layout.json` and generated readers | **in** (stages 0 to 2 of [particle-layout.md](particle-layout.md)) |
 | Unwritten named attributes are not stored | **in** (3a) |
-| Named attributes by name in Render Graphs and material links | **in, except on ribbons** (3b) |
+| Named attributes by name in Render Graphs and material links | **in** (3b), on GPU ribbons since #507 |
 | CPU particles uploaded with only the rows that are read | **in** (#394) |
-| Custom0..2 leave the fixed list | open (3c), needs ribbons first |
+| Custom0..2 leave the fixed list | open (3c) |
 | Rows of 16 bytes, no word for Alive, at most 64 bytes for the fixed part | open (4) |
 | Named attributes in the record; the buffer `CustomData` goes | open (5) |
 | Values that nobody reads are not stored | open (6) |
@@ -206,7 +206,7 @@ The parts have the numbers of particle-layout.md; the stages those of section 6.
 
 | Part | Lands with | Why there |
 | --- | --- | --- |
-| 3b on ribbons, then 3c | stage P3, **before** stage 3 | needs no IR, only shaders and glue. It frees the word that part 4 needs |
+| 3b on ribbons (**in**), then 3c | stage P3, **before** stage 3 | needs no IR, only shaders and glue. It frees the word that part 4 needs |
 | 4: new rows | stage 3-GPU | the same code writes the instructions |
 | 5: named attributes in the record | stage 3-GPU, after 4 | the same readers again; one round of engine runs less |
 | The same record for CPU uploads | stage 3-CPU | the read set comes from the IR then |

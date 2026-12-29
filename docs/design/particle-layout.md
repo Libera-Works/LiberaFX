@@ -201,24 +201,24 @@ engines and through the Event Points reader:
   Influence stays and its value is 0.
 - The compiled metadata lists the names (`unwrittenAttributes`). The statistics, MCP and the attribute list in the Inspector show them.
 
-Part b is in, except for ribbons. Sprites, models, metaballs and decals read every named attribute in their Render Graph, and
-Procedural Materials of sprites and models in their links:
+Part b is in. Every card of a GPU Particle reads each named attribute in its Render Graph, and Procedural Materials of sprites,
+models and ribbons in their links. The points of a ribbon carry the attributes that are read
+([ribbon-materials.md](ribbon-materials.md), "GPU ribbons"):
 
 - Render Particle Custom on GPU particles keeps the **name** and the type of the attribute. Its pin has the attribute's type; a
   Bool is a Float, 1 or 0. It follows a rename and a change of type in the GPU Particle; wires that no longer fit go.
 - Whole numbers (Int, UInt) are not offered there and not passed to a model's material: the GPU evaluator has no operation that
-  makes a Float of them. A sprite's material shader can read them.
+  makes a Float of them. The materials of sprites and ribbons can read them.
 - A material link names its attribute by key (`GpuCustom:<key>`), Custom0..2 too. A model passes it through its Render Graph, up
   to 12 values (#337).
 - A parameter of a material without a link reads the attribute with its own name and number of values. When there is none,
   compiling refuses it and names the parameter. It never reads a word by its number, and never 0 without a message. A metaball's
-  material can have no such parameter. (Ribbons still read 0; this comes with their part.)
+  material can have no such parameter.
 - There is no reader for the old slot numbers. Compiling refuses them, and the attribute is chosen again by its name. A link that took
   several numbers at once needs one Float2 or Float3 attribute.
 
-Still open: Render Particle Custom and material values by name on GPU ribbons (the rest of b, after #341). Then Custom0..2 leave the
-fixed list (c): the topology kernels copy them from the record for a ribbon's material, so ribbons must read names first. A CPU
-sprite's upload keeps its instance random in the word of Custom1; it needs another place, for example Seed, which is free there.
+Still open: Custom0..2 leave the fixed list (c). Nothing reads them by their place any more; a CPU sprite's upload has its instance
+random in Seed since #394.
 
 **Limit:** 32 rows (512 bytes) a particle, `gpu-particle-stride` in `Editor/Assets/Limits/Limits.json`. The old plan said 256, but an
 existing test program has 83 named words (412 bytes today, 400 in the new layout). See question 2.

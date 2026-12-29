@@ -132,7 +132,7 @@ graph reads values, a row is four unused floats (the topology does not mix lane 
   of zeros. In C the graph's values need no call: `libera_ribbon_adapter_set_particle_values` is about the material.
 - The slots are places in the card's own particle. A card that draws the points of a list, a history, a Field, a Point Set or
   another particle is refused by the converter (`RibbonRendererSchema.Owner`).
-- A ribbon of GPU particles does not read them yet (#507).
+- A ribbon of GPU particles reads them from the lanes of section 4, "GPU ribbons" (#507).
 
 ### GPU ribbons
 
@@ -143,15 +143,21 @@ camera (#285). There the material runs in the **strip shader's** pixels (`topolo
 
 - `uv0.zw` of `LiberaTopologySurfaceVertex`, 0 today, hold `row` and `t`.
 - The rows go **behind the points in the same buffer**: `Points[PointCapacity * 3 + point * ValueRows + r]`, with
-  `ValueRows` 0, 1 (standard) or 2 (and custom0) in free bits of the `Planes` constant, as the push block is full at 128
+  `ValueRows` 0, 1 (standard) or 2 to 5 (and one to four rows of lanes) in free bits of the `Planes` constant, as the push block is full at 128
   bytes. `GpuTopology` and `GpuTopologyCustom` write a point's rows where they write the point. Existing indices and
   bindings do not move.
 - A Trail's recorded rows go behind its history in the same way.
 - Pixel access: Unity reads the buffer; Godot reads the texture its publish step copies the points into (the rows are copied
   with them as further points, so the shared kernel does not change); Unreal materials
   can only read textures, so one small kernel copies the rows into a float texture in the table's layout.
-- Custom values 0 to 2 are what the rows of a GPU ribbon hold. They do not carry named attributes; a GPU sprite's instances do
-  ([sprite-materials.md](sprite-materials.md)).
+- **Lanes (#225, #507).** The converter gives each number of a particle's attributes that the material or the Render Graph reads
+  a lane, four to a row, at most 16 (`GpuRibbonValues`, `pointValues` in the payload: the packet slot and the scalar type). The
+  kernels read the words from the record or from `CustomData` and write them as floats, so whole numbers and bools pass too
+  (`RibbonPointValues.lsl`). An attribute that nothing writes has slot 65535 and reads 0.
+- The material's lanes come first: lane n is its channel 8 + n. The Render Graph reads lane n as attribute word n
+  (`GpuTopologyRender`). A lane that both read is there once.
+- Without a reader there are no rows, and a ribbon costs what it did.
+- `GpuTopology` binds 10 storage buffers and `GpuTopologyCustom` 11, two more than before: `CustomData` and the list of lanes.
 
 ## 5. What changes in the look
 

@@ -264,12 +264,13 @@ Life は帯の長さなので、Normalized Age はいちばん新しい点で 0�
 進む向きに対して斜めでもよいので、刃や翼に沿ったリボンを作れます。長さは関係なく、向きだけを使います。
 ゼロでない点では、法線や Facing 設定より優先します。向きが自動で反転することはなく、きつい曲がりでも幅は細くなりません。
 リボンの途中で符号を変えないでください。変わったところでリボンが交差します。
-GPU パーティクルのリボンは、Topology を作ったあと、作った帯の点ごとに GPU でグラフを評価します。点は Position、Size（幅, 幅）、Color、Tangent をエフェクトのワールドで持つ Render Particle です。ノードは GPU の Render Graph で使えるものに限られ、Render Particle の ID と Seed、Render Particle Custom は使えません。既定のグラフは評価しません。
+GPU パーティクルのリボンは、Topology を作ったあと、作った帯の点ごとに GPU でグラフを評価します。点は Position、Size（幅, 幅）、Color、Tangent をエフェクトのワールドで持つ Render Particle です。ノードは GPU の Render Graph で使えるものに限られ、Render Particle の ID と Seed は使えません。既定のグラフは評価しません。
 
-**CPU Particle** の Ribbon カードでは、**描画パーティクルのカスタム属性**（Render Particle Custom）で、
+**CPU Particle** と **GPU Particle** の Ribbon カードでは、**描画パーティクルのカスタム属性**（Render Particle Custom）で、
 そのパーティクルのカスタム属性を読めます。たとえば、パーティクルごとに持たせた幅や向きを使えます。
 つながった 2 つのパーティクルの間では、値がなめらかに変わります。軌跡の点は、色と同じように、置かれたときの値を持ち続けます。
-リボンは、カードが入っている CPU パーティクルの粒をつなぐものにしてください。点リスト、点履歴、Field、Point Set、
+GPU Particle では、カードのマテリアルと Render Graph を合わせて数値 16 個まで読めます。描画パーティクルのカスタム属性では、整数の値は選べません。
+リボンは、カードが入っているパーティクルの粒をつなぐものにしてください。点リスト、点履歴、Field、Point Set、
 ほかのパーティクルをつなぐリボンにはこの値がなく、書き出すときにエラーで知らせます。
 
 <a id="ribbon-orientation"></a>

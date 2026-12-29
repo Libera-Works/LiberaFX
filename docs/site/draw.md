@@ -216,7 +216,7 @@ More: [Quality and LOD](quality-lod.md)
 
 Textures go into a material, never straight into a card.
 
-To use values of the particles in a **Procedural Material**, choose them in the card's Inspector under **Particle values → Material**. Their number is limited. A Model card takes 12 numbers (a value made of three numbers, such as a direction, counts as three). A GPU Ribbon card takes only `Custom0`, `Custom1` and `Custom2`. A GPU Model card takes no whole numbers. A Metaball card does not have this setting.
+To use values of the particles in a **Procedural Material**, choose them in the card's Inspector under **Particle values → Material**. Their number is limited. A Model card takes 12 numbers (a value made of three numbers, such as a direction, counts as three). A GPU Ribbon card takes 16 numbers, together with those its Render Graph reads. A GPU Model card takes no whole numbers. A Metaball card does not have this setting.
 
 ## Together with the other domains {#together}
 
