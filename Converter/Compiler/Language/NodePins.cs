@@ -5,7 +5,8 @@ namespace LiberaFx.Converter.Language;
 
 /// <summary>
 /// The pins of one node as the text names them. A pin that comes from the graph inside the node has the name of the line in there
-/// (<c>Life</c>, <c>spawn.Lift</c>, <c>ring.p2</c>), as the ids of the ports hold ids of nodes, which nobody could read or write.
+/// (<c>Life</c>, <c>spawn.Lift</c>, <c>ring.radius</c>), as the ids of the ports hold ids of nodes, which nobody could read or write.
+/// A name that could mean two things is not used: that pin shows its id.
 /// </summary>
 internal sealed partial class NodePins
 {
@@ -20,20 +21,24 @@ internal sealed partial class NodePins
     /// <summary>Null when the definition of the node is missing: its pins are then only known by their wires.</summary>
     public GraphNodeDefinition? Definition { get; }
 
+    /// <summary>The definition does not say which pins there are, as the renderer of this Render Output is not known. They keep their ids, like those of an unknown node.</summary>
+    public bool Open { get; }
+
     /// <param name="definition">With the pins that the parameters and the inner graph give (<see cref="Effective"/>).</param>
     /// <param name="line">The name of the line of a node in the inner graphs.</param>
     public NodePins(GraphNodeDefinition? definition, GraphSnapshot? child, Func<Guid, string?> line)
     {
         Definition = definition;
+        Open = definition?.Kind.Value == RenderGraphSchema.OutputKind && definition.InputPorts is null or { Count: 0 };
         Dictionary<Guid, string>? inside = null;
-        string Text(string port)
+        string Text(string port, string? call)
         {
-            if (child is null || !Id().Match(port).Success) return Words.Pin(port);
+            if (child is null || !Id().Match(port).Success) return Words.Pin(call ?? port);
             if (inside is null) Collect(child, "", inside = [], 0);
             var match = Id().Match(port);
             if (!Guid.TryParse(match.Value, out var id) || !inside.TryGetValue(id, out var path)) return Words.Pin(port);
             var rest = port[(match.Index + match.Length)..];
-            return rest.Length == 0 ? path : rest[0] is ':' or '_' && Words.IsPlain(rest[1..]) ? path + "." + Words.Pin(rest[1..]) : Words.Pin(port);
+            return rest.Length == 0 ? path : rest[0] is ':' or '_' && Words.IsPlain(rest[1..]) ? path + "." + Words.Pin(call ?? rest[1..]) : Words.Pin(port);
         }
         void Collect(GraphSnapshot graph, string path, Dictionary<Guid, string> into, int depth)
         {
@@ -45,18 +50,22 @@ internal sealed partial class NodePins
                 if (node.ChildGraph is { } inner && depth < 1) Collect(inner, text + ".", into, depth + 1);
             }
         }
-        void Add(IEnumerable<string> ports, Dictionary<string, string> byText, Dictionary<string, string> byPort)
+        void Add(IEnumerable<(string Id, string? Call)> ports, Dictionary<string, string> byText, Dictionary<string, string> byPort)
         {
+            var all = ports.ToArray();
+            var ids = all.Select(port => Words.Pin(port.Id)).ToHashSet(StringComparer.Ordinal);
             // The pins that the node itself has keep their names; one from the inner graph that has the same shows its id.
-            foreach (var port in ports.OrderBy(port => Id().IsMatch(port)))
+            foreach (var (port, call) in all.OrderBy(port => Id().IsMatch(port.Id)))
             {
-                var text = Text(port);
-                if (!byText.TryAdd(text, port)) byText.TryAdd(text = Words.Pin(port), port);
+                var (text, id) = (Text(port, call), Words.Pin(port));
+                // The id of another pin stays free for that one, and a value of the node is no pin.
+                if (text != id && (ids.Contains(text) || call is not null && definition!.Parameters.Any(parameter => Words.Pin(parameter.Id) == text)) || !byText.TryAdd(text, port))
+                    byText.TryAdd(text = id, port);
                 byPort.TryAdd(port, text);
             }
         }
-        Add(definition?.InputPorts?.Select(port => port.Id) ?? [], _inputs, _inputTexts);
-        Add(definition?.OutputPorts?.Select(port => port.Id) ?? [], _outputs, _outputTexts);
+        Add(definition?.InputPorts?.Select(port => (port.Id, port.Call)) ?? [], _inputs, _inputTexts);
+        Add(definition?.OutputPorts?.Select(port => (port.Id, (string?)null)) ?? [], _outputs, _outputTexts);
         foreach (var item in child?.ExposedItems ?? [])
         {
             var text = string.IsNullOrWhiteSpace(item.Name) || definition?.Parameters.Any(parameter => parameter.Id == item.Name) == true
@@ -76,6 +85,8 @@ internal sealed partial class NodePins
 
     public string? Input(string text) => _inputs.GetValueOrDefault(text);
     public string? Output(string text) => _outputs.GetValueOrDefault(text);
+    /// <summary>A pin that is gone, or whose name could mean two things, by the id that the printer gives it: nobody writes one of those by mistake.</summary>
+    public static bool IsId(string text) => Id().IsMatch(text);
     public Guid? Item(string text) => _items.TryGetValue(text, out var id) ? id : null;
     public IEnumerable<string> Inputs => _inputTexts.Values;
     public IEnumerable<string> Outputs => _outputTexts.Values;

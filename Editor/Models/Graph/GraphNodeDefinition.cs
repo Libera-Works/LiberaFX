@@ -1181,6 +1181,9 @@ public sealed record GraphInputPortDefinition(
     JsonElement? DefaultValue = null, string? GroupHeader = null)
 {
     private readonly string? _toolTip;
+    /// <summary>#395: the name of the pin in the effect language, where its id is no word that somebody could read: a value of an inner node, a case of an enum.
+    /// English, whatever language the editor has. Null: the id.</summary>
+    public string? Call { get; init; }
     public string? DisplayNameKey { get; init; }
     public bool Advanced { get; init; }
     // Internal wiring the compiler adds (shown only when something is connected, e.g. a legacy file).

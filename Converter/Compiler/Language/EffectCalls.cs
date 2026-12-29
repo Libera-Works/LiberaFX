@@ -19,7 +19,8 @@ public static class EffectCalls
         ("Topology", "topology"), ("Geometry", "geometry"), ("Render", "render"), ("Image", "image")
     ];
 
-    private sealed record Table(IReadOnlyDictionary<GraphNodeKind, string> Names, IReadOnlyDictionary<string, GraphNodeDefinition> Definitions);
+    private sealed record Table(IReadOnlyDictionary<GraphNodeKind, string> Names, IReadOnlyDictionary<string, GraphNodeDefinition> Definitions,
+        IReadOnlyList<(string Call, string Id)> Renderers);
     private static readonly ConditionalWeakTable<IReadOnlyList<GraphNodeDefinition>, Table> Tables = new();
     private static Table Now => Tables.GetValue(GraphNodeDefinition.All, Make);
 
@@ -27,6 +28,19 @@ public static class EffectCalls
     public static string? Name(GraphNodeKind kind) => Now.Names.GetValueOrDefault(kind);
     public static GraphNodeDefinition? Find(string call) => Now.Definitions.GetValueOrDefault(call);
     public static IEnumerable<string> All => Now.Definitions.Keys;
+
+    /// <summary>What <c>input</c> or <c>capture</c> calls the type of an input of the graph: the end of its kind, or of its call where that is an enum. Null for another node.</summary>
+    internal static string? TypeWord(GraphNodeDefinition definition, string prefix) => !definition.TypeName.StartsWith(prefix, StringComparison.Ordinal) ? null
+        : definition.Call is { } call && call.StartsWith(Lower(prefix) + ".", StringComparison.Ordinal) ? call[(prefix.Length + 1)..] : definition.TypeName[prefix.Length..];
+
+    // ---- Renderers
+
+    /// <summary>A Render Output says which renderer it belongs to by an id. In the text it is the call of that renderer.</summary>
+    internal static bool IsRenderer(GraphNodeDefinition? definition, string parameter) => definition?.Kind.Value == RenderGraphSchema.OutputKind && parameter == RenderGraphSchema.RendererTypeParameter;
+    /// <summary>The call of the renderer with this id; null when there is none, or when the text of the id is not the one that <see cref="RendererId"/> gives.</summary>
+    internal static string? Renderer(string id) => Renderers.FirstOrDefault(item => item.Id == id).Call;
+    internal static string? RendererId(string call) => Renderers.FirstOrDefault(item => item.Call == call).Id;
+    internal static IEnumerable<(string Call, string Id)> Renderers => Now.Renderers;
 
     private static Table Make(IReadOnlyList<GraphNodeDefinition> definitions)
     {
@@ -42,7 +56,8 @@ public static class EffectCalls
         }
         // The full name of a node is always understood.
         foreach (var definition in known) calls.TryAdd(definition.QualifiedName, definition);
-        return new(names, calls);
+        return new(names, calls, [.. known.Where(item => item.RenderGraph is not null).DistinctBy(item => item.TypeId).Select(item => (names[item.Kind], item.TypeId.ToString("D")))
+            .OrderBy(item => item.Item1, StringComparer.Ordinal)]);
     }
 
     private static string Made(GraphNodeDefinition definition)

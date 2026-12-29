@@ -114,6 +114,9 @@ public static class GraphEnumBranchSchema
         foreach (var enumeration in GraphEnumDefinition.All.Values)
         {
             var enumType = EnumPortType(enumeration.TypeId);
+            // #395: enumSelectFloat.LifecyclePhase, as a kind with an id in it is no word. The names of the enums are unique with their namespace.
+            var word = enumeration.Namespace == "LiberaFx" ? enumeration.Name : enumeration.QualifiedName;
+            string? Call(string name) => word.Split('.').All(GraphNodeDefinition.IsIdentifier) ? char.ToLowerInvariant(name[0]) + name[1..] + "." + word : null;
             var valueKind = Kind("EnumValue", enumeration.TypeId);
             var groupInputKind = Kind("GroupInputEnum", enumeration.TypeId);
             var groupOutputKind = Kind("GroupOutputEnum", enumeration.TypeId);
@@ -126,16 +129,16 @@ public static class GraphEnumBranchSchema
             with
             {
                 InputPorts = [new("value", "Enum", enumType, GraphPortCategory.Parameter)],
-                Places = NodePlaces.DefaultAndGpu
+                Places = NodePlaces.DefaultAndGpu, Call = Call("EnumValue")
             };
             var groupInput = Definition(groupInputKind, enumeration.TypeId, "Group Input (Enum)", enumType,
                 "Group boundary", [new NodeParameterDefinition("value", "Default", enumType,
                     JsonSerializer.SerializeToElement(enumeration.Values[0].Value))
                     { DisplayNameKey = "EnumBranches.Default" }],
                 [new("value", "Default", enumType, GraphPortCategory.Parameter) { DisplayNameKey = "EnumBranches.Default" }],
-                "EnumBranches.GroupInput") with { Places = NodePlaces.EffectLayer };
+                "EnumBranches.GroupInput") with { Places = NodePlaces.EffectLayer, Call = Call("GroupInput") };
             var groupOutput = Definition(groupOutputKind, enumeration.TypeId, "Group Output (Enum)", enumType,
-                "Group boundary", [], displayNameKey: "EnumBranches.GroupOutput") with { Places = NodePlaces.EffectLayer };
+                "Group boundary", [], displayNameKey: "EnumBranches.GroupOutput") with { Places = NodePlaces.EffectLayer, Call = Call("GroupOutput") };
             var selectors = new Dictionary<string, GraphNodeDefinition>(StringComparer.Ordinal);
             foreach (var outputType in new[] { "Float", "FloatX2", "FloatX3", "FloatX4", "Color" })
             {
@@ -146,7 +149,7 @@ public static class GraphEnumBranchSchema
                 };
                 ports.AddRange(enumeration.Values.Select(item => new GraphInputPortDefinition(
                     CasePortId(item.Value), item.Name, outputType, GraphPortCategory.Parameter,
-                    DefaultValue(outputType))));
+                    DefaultValue(outputType)) { Call = item.Name }));
                 ports.Add(new("default", "Default", outputType, GraphPortCategory.Parameter,
                     DefaultValue(outputType)));
                 var fallbackType = outputType switch
@@ -158,7 +161,7 @@ public static class GraphEnumBranchSchema
                 var selector = Definition(kind, enumeration.TypeId, $"Enum Select ({outputType})",
                     outputType, "Enum", [new NodeParameterDefinition("fallback", "Fallback", fallbackType, fallback)
                         { DisplayNameKey = "EnumBranches.Fallback" }], ports,
-                    $"EnumBranches.Select{outputType}") with { Places = NodePlaces.DefaultAndGpu };
+                    $"EnumBranches.Select{outputType}") with { Places = NodePlaces.DefaultAndGpu, Call = Call("EnumSelect" + outputType) };
                 selectors.Add(outputType, selector);
             }
             result.Add(enumeration.TypeId, new(enumeration, value, groupInput, groupOutput, selectors));

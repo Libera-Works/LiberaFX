@@ -122,6 +122,13 @@ public static class EffectReader
         : owner is { } kind && (CpuParticleSchema.IsContainer(kind) || CpuParticleSchema.IsStage(kind) || DirectDrawSchema.IsNode(kind) || GpuParticleEditorService.IsGpu(kind))
             ? "CpuParticleInput" : "GroupInput";
 
+    /// <summary>The input of the graph with this word for its type. An enum that is called like one of the types has only its call.</summary>
+    internal static GraphNodeDefinition? InputDefinition(string prefix, string type) => GraphNodeDefinition.Core.FirstOrDefault(item => item.Call is null && item.TypeName == prefix + type)
+        ?? GraphNodeDefinition.Core.FirstOrDefault(item => EffectCalls.TypeWord(item, prefix) == type);
+
+    /// <summary>What stands for a renderer as it is: an id, or nothing.</summary>
+    internal static bool IsRendererId(string text) => text.Length == 0 || Guid.TryParse(text, out _);
+
     internal static GraphNodeDefinition? OutputDefinition(string type) =>
         GraphNodeDefinition.Core.FirstOrDefault(item => GroupBoundarySchema.IsOutput(item.Kind) && item.PortType == type);
 
@@ -148,6 +155,17 @@ public static class EffectReader
     /// <summary>A node that must have a graph of its own (GraphValidator).</summary>
     internal static bool NeedsGraph(GraphNodeKind kind) => kind == GraphNodeKind.GraphGroup || kind == GraphNodeKind.SpawnableGroup ||
         CpuParticleSchema.HasChild(kind) || GraphLayers.IsHidden(kind);
+
+    /// <summary>In the settings of a graph: the name of the line that has an exposed value, in place of the id of its node.</summary>
+    internal const string TargetLine = "Line";
+    internal static IEnumerable<JsonObject> Targets(JsonObject settings) => (settings["ExposedItems"] as JsonArray ?? []).OfType<JsonObject>()
+        .SelectMany(item => item["Targets"] as JsonArray ?? []).OfType<JsonObject>().ToArray();
+
+    private static string List(IEnumerable<string> names)
+    {
+        var list = names.Distinct().ToArray();
+        return list.Length == 0 ? "nothing" : string.Join(", ", list.Take(16)) + (list.Length > 16 ? ", …" : "");
+    }
 
     private sealed class Reading(EffectFile file)
     {
@@ -198,7 +216,29 @@ public static class EffectReader
             _read.Add(path);
             var text = file.Graphs[path];
             var graph = new GraphReading(this, path, text, owner, depth).Run();
-            return path == EffectFile.Main ? graph : Settings(graph, text.Settings, $"graphs/{path}/settings");
+            return path == EffectFile.Main ? graph : Settings(graph, Named(path, graph, text.Settings), $"graphs/{path}/settings");
+        }
+
+        /// <summary>The settings of a graph with the ids of the lines that its exposed values name.</summary>
+        private JsonObject Named(string path, GraphSnapshot graph, JsonObject settings)
+        {
+            var named = (JsonObject)settings.DeepClone();
+            Dictionary<string, Guid>? lines = null;
+            foreach (var target in Targets(named))
+            {
+                if (!target.TryGetPropertyValue(TargetLine, out var saved)) continue;
+                if (saved is not JsonValue value || !value.TryGetValue(out string? line)) throw new InvalidDataException($"graphs/{path}/settings: the {TargetLine} of an exposed value is no text.");
+                lines ??= graph.Nodes.Where(node => _names.ContainsKey(node.Id)).ToDictionary(node => _names[node.Id], node => node.Id, StringComparer.Ordinal);
+                if (!lines.TryGetValue(line, out var id))
+                {
+                    _problems.Add(new(path, 0, 0, $"An exposed value belongs to the line '{line}', which is not there. There are: {List(lines.Keys)}.", EffectProblemKind.Wrong));
+                    // The id that a line of this name would get.
+                    id = DerivedId(file.AssetId, EffectFile.Path(path, line));
+                }
+                target.Remove(TargetLine);
+                target["NodeId"] = id.ToString("D");
+            }
+            return named;
         }
 
         /// <summary>The graph inside a line; null when the file has none.</summary>
@@ -390,9 +430,8 @@ public static class EffectReader
             var line = row.Line!;
             GraphNodeDefinition Typed(string prefix)
             {
-                var definition = GraphNodeDefinition.Core.FirstOrDefault(item => item.TypeName == prefix + line.Word);
-                if (definition is not null) return definition;
-                var types = GraphNodeDefinition.Core.Where(item => item.TypeName.StartsWith(prefix, StringComparison.Ordinal)).Select(item => item.TypeName[prefix.Length..]);
+                if (InputDefinition(prefix, line.Word) is { } definition) return definition;
+                var types = GraphNodeDefinition.Core.Select(item => EffectCalls.TypeWord(item, prefix)).OfType<string>().Where(Words.IsPlain);
                 throw LineParser.Error(line.WordColumn, $"There is no input of the type '{line.Word}' here. There are: {List(types)}.");
             }
             row.Definition = line.Form switch
@@ -493,6 +532,9 @@ public static class EffectReader
                 {
                     row.Node = Node(row, row.Definition, false);
                     row.Pins = new(row.Definition is null ? null : NodePins.Effective(row.Node), row.Child, all.Name);
+                    if (row.Pins.Open && RenderGraphSchema.RendererDefinition(row.Node.Parameters) is null && RenderGraphSchema.RendererType(row.Node.Parameters) is { } renderer)
+                        Note(row, row.Line!.Arguments.FirstOrDefault(item => item.Pin == RenderGraphSchema.RendererTypeParameter)?.Value.Column ?? row.Line.WordColumn,
+                            $"There is no renderer with the id {renderer:D}. It is kept. There are: {string.Join(", ", EffectCalls.Renderers.Select(item => item.Call))}.");
                     return;
                 }
                 catch (LineSyntaxException error) { Close(row, error.Column, error.Message); }
@@ -574,6 +616,13 @@ public static class EffectReader
                     Add(Choice(parameter, value.Json, value.Column), value.Column);
                     continue;
                 }
+                if (value is { Kind: LiteralKind.Text, Type: null } && EffectCalls.IsRenderer(definition, id) && JsonSerializer.Deserialize<string>(value.Json) is { } renderer && !IsRendererId(renderer))
+                {
+                    var found = EffectCalls.RendererId(renderer) ??
+                        throw LineParser.Error(value.Column, $"There is no renderer '{renderer}'. There are: {string.Join(", ", EffectCalls.Renderers.Select(item => item.Call))}.");
+                    Add(new(id, "string", JsonSerializer.SerializeToElement(found)), value.Column);
+                    continue;
+                }
                 // A calculation takes a number or a vector, whatever its own type is.
                 var type = value.Type ?? TypeOf(value, parameter?.Type) ?? (line.Form == LineForm.Infix && value.Kind is LiteralKind.Number or LiteralKind.Tuple ? TypeOf(value, null) : null)
                     ?? throw LineParser.Error(value.Column, $"{name} takes {Say(parameter!.Type)}, not {Say(TypeOf(value, null)!)}.");
@@ -637,12 +686,6 @@ public static class EffectReader
             _ => GraphEnumDefinition.TryGetTypeId(type, out _) ? "a choice (.Name)" : $"a value of the type {type}, which stands in the data (@)"
         };
 
-        private static string List(IEnumerable<string> names)
-        {
-            var list = names.Distinct().ToArray();
-            return list.Length == 0 ? "nothing" : string.Join(", ", list.Take(16)) + (list.Length > 16 ? ", …" : "");
-        }
-
         // ---- Wires
 
         private void Connect()
@@ -699,7 +742,7 @@ public static class EffectReader
                         var signal = row.Pins.Definition is { } definition && definition.GetInputPortCategory(input) == GraphPortCategory.Signal;
                         if (!_byName.TryGetValue(value.Name, out var source) || source.IsBlock) throw LineParser.Error(value.Column, $"There is no line '{value.Name}'.");
                         if (source == row) throw LineParser.Error(value.Column, "A line cannot use its own value.");
-                        var output = Output(source, value, signal, row.Pins.Definition is null);
+                        var output = Output(row, source, value, signal, row.Pins.Definition is null);
                         if (source.Pins.Definition is { } from && row.Pins.Definition is not null && from.GetOutputPortCategory(output) == GraphPortCategory.Signal != signal)
                             throw LineParser.Error(value.Column, signal ? $"This pin takes a Signal, and '{source.Name}' gives a value." : $"This pin takes a value, and '{source.Name}' gives a Signal.");
                         Wire(source, output, row, input, value.Column);
@@ -726,7 +769,7 @@ public static class EffectReader
             if (!_byName.TryGetValue(value.Name, out var source) || source.IsBlock) throw new BadTriggerException(value.Column, $"There is no line '{value.Name}'.");
             try
             {
-                var output = Output(source, value, true, false);
+                var output = Output(on, source, value, true, false);
                 if (source.Pins.Definition is { } definition && definition.GetOutputPortCategory(output) != GraphPortCategory.Signal)
                     throw LineParser.Error(value.Column, $"'{value.Name}' gives a value here, and 'on' needs a Signal.");
                 return (source, output);
@@ -734,7 +777,7 @@ public static class EffectReader
             catch (LineSyntaxException error) { throw new BadTriggerException(error.Column, error.Message); }
         }
 
-        private static string? Input(Row row, LineArgument argument, int index)
+        private string? Input(Row row, LineArgument argument, int index)
         {
             if (argument.Pin is not { } name)
             {
@@ -742,13 +785,17 @@ public static class EffectReader
                 if (row.Pins.Definition?.InputPorts is null)
                     return index == 0 ? null : throw LineParser.Error(argument.Column, "This node has one pin without a name.");
                 name = row.Pins.Positional(index)!;
-                if (row.Pins.Input(name) is null) throw LineParser.Error(argument.Column, $"This value needs the name of its pin. There are: {List(row.Pins.Inputs)}.");
+                if (row.Pins.Input(name) is null && !row.Pins.Open) throw LineParser.Error(argument.Column, $"This value needs the name of its pin. There are: {List(row.Pins.Inputs)}.");
             }
-            if (row.Pins.Definition is null || name == "``") return Words.Raw(name);
-            return row.Pins.Input(name) ?? throw LineParser.Error(argument.Column, $"This node has no pin {name}. It has: {List(row.Pins.Inputs)}.");
+            if (row.Pins.Definition is null || row.Pins.Open || name == "``") return Words.Raw(name);
+            if (row.Pins.Input(name) is { } input) return input;
+            var missing = $"This node has no pin {name}. It has: {List(row.Pins.Inputs)}.";
+            if (!NodePins.IsId(name)) throw LineParser.Error(argument.Column, missing);
+            Note(row, argument.Column, missing + " The wire is kept.");
+            return Words.Raw(name);
         }
 
-        private static string? Output(Row source, WireOperand value, bool signal, bool any)
+        private string? Output(Row reader, Row source, WireOperand value, bool signal, bool any)
         {
             if (value.Pin is null)
             {
@@ -757,7 +804,11 @@ public static class EffectReader
             }
             if (source.Closed is not null) return value.Pin; // word for word, as nobody knows what they mean
             if (source.Pins.Definition is null || value.Pin == "``") return Words.Raw(value.Pin);
-            return source.Pins.Output(value.Pin) ?? throw LineParser.Error(value.Column, $"'{value.Name}' has no output {value.Pin}. It has: {List(source.Pins.Outputs)}.");
+            if (source.Pins.Output(value.Pin) is { } output) return output;
+            var missing = $"'{value.Name}' has no output {value.Pin}. It has: {List(source.Pins.Outputs)}.";
+            if (!NodePins.IsId(value.Pin)) throw LineParser.Error(value.Column, missing);
+            Note(reader, value.Column, missing + " The wire is kept.");
+            return Words.Raw(value.Pin);
         }
 
         // ---- Types, places and the rest

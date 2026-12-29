@@ -705,6 +705,7 @@ public static class ProceduralResourceSchema
                         ports.Add(new(ScalarPort(id, j), slotName, "Float",
                             GroupHeader: firstScalar ? label : null)
                         {
+                            Call = ProceduralGraph.ParameterId(slotName), // as the node inside calls it
                             ToolTip = $"{label} · {slotName}"
                         });
                         firstScalar = false;

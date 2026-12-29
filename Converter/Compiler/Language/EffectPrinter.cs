@@ -261,6 +261,13 @@ public static class EffectPrinter
                 var key = EffectFile.Path(path, card.Name);
                 if (card.Node.Id != EffectReader.DerivedId(file.AssetId, key)) file.Ids[key] = card.Node.Id;
             }
+            // An exposed value names the line that has it. The id of a node that is gone stays.
+            foreach (var target in EffectReader.Targets(text.Settings))
+                if (target["NodeId"] is JsonValue saved && saved.TryGetValue(out string? words) && Guid.TryParse(words, out var id) && _byId.TryGetValue(id, out var card))
+                {
+                    target.Remove("NodeId");
+                    target.Insert(0, EffectReader.TargetLine, card.Name);
+                }
             foreach (var (node, index) in _graph.Nodes.Select((node, index) => (node, index)))
                 if (node.Kind == GraphNodeKind.Comment) text.Comments.Add(Comment(node, index));
             var types = new JsonObject(_cards.Where(card => card.Type is not null).Select(card => new KeyValuePair<string, JsonNode?>(card.Name, card.Type)));
@@ -356,8 +363,8 @@ public static class EffectPrinter
             if (isFirst && card.Definition is { } definition && GraphNodeDefinition.Core.Contains(definition))
             {
                 foreach (var (form, word) in new[] { (LineForm.Input, "input"), (LineForm.Capture, "capture") })
-                    if (EffectReader.InputPrefix(form, _owner) is var prefix && definition.TypeName.StartsWith(prefix, StringComparison.Ordinal) && Words.IsPlain(definition.TypeName[prefix.Length..]))
-                        return $"{name} : {word} {definition.TypeName[prefix.Length..]}{only}";
+                    if (EffectReader.InputPrefix(form, _owner) is var prefix && EffectCalls.TypeWord(definition, prefix) is { } type && Words.IsPlain(type) && EffectReader.InputDefinition(prefix, type) == definition)
+                        return $"{name} : {word} {type}{only}";
                 if (arguments.Count == 1 && node.Parameters![0].Value is var value && value.ValueKind switch
                 {
                     JsonValueKind.Number => kind == GraphNodeKind.Float,
@@ -400,7 +407,7 @@ public static class EffectPrinter
                     continue;
                 }
                 var infix = !card.Full && parameter.Id is "a" or "b";
-                var literal = Literal(parameter, card.Definition?.Parameters.FirstOrDefault(item => item.Id == parameter.Id)?.Type, card.Definition is not null, infix);
+                var literal = Literal(parameter, card.Definition, infix);
                 if (literal is null) values[name] = Typed(parameter);
                 arguments.Add(new(parameter.Id, name, literal ?? "@", false));
             }
@@ -460,9 +467,10 @@ public static class EffectPrinter
             static bool IsNumber(JsonElement value) => value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out var number) && double.IsFinite(number);
         }
 
-        /// <param name="wanted">The type of the pin; null when the node has none of this name.</param>
-        private static string? Literal(NodeParameterSnapshot parameter, string? wanted, bool known, bool infix)
+        private static string? Literal(NodeParameterSnapshot parameter, GraphNodeDefinition? definition, bool infix)
         {
+            // The type of the pin; null when the node has none of this name.
+            var wanted = definition?.Parameters.FirstOrDefault(item => item.Id == parameter.Id)?.Type;
             if (GraphEnumDefinition.TryGetTypeId(parameter.Type, out var id))
             {
                 if (parameter.Type != wanted || parameter.Value.ValueKind != JsonValueKind.Number || !parameter.Value.TryGetInt32(out var number)) return null;
@@ -470,7 +478,13 @@ public static class EffectPrinter
                 return name is not null ? "." + Words.Pin(name) : FormattableString.Invariant($".#{number}");
             }
             if (Constant(parameter.Value) is not { } constant) return null;
-            if ((known && wanted is null ? null : EffectReader.TypeOf(constant.Value, wanted)) == parameter.Type) return constant.Text;
+            if (EffectCalls.IsRenderer(definition, parameter.Id) && parameter.Type == "string" && parameter.Value.ValueKind == JsonValueKind.String)
+            {
+                var renderer = parameter.Value.GetString()!;
+                // What is no renderer and no id is said with its type, so that it is not looked for.
+                return EffectCalls.Renderer(renderer) is { } call ? Words.Text(call) : EffectReader.IsRendererId(renderer) ? constant.Text : "string " + constant.Text;
+            }
+            if ((definition is not null && wanted is null ? null : EffectReader.TypeOf(constant.Value, wanted)) == parameter.Type) return constant.Text;
             if (infix && wanted is not null && EffectReader.TypeOf(constant.Value, wanted) is null && EffectReader.TypeOf(constant.Value, null) == parameter.Type &&
                 constant.Value.Kind is LiteralKind.Number or LiteralKind.Tuple) return constant.Text;
             return Words.Types.Contains(parameter.Type) && EffectReader.TypeOf(constant.Value, parameter.Type) is not null ? $"{parameter.Type} {constant.Text}" : null;
