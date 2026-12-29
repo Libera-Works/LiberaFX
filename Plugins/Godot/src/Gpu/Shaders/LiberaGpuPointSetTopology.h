@@ -5,4 +5,6 @@ namespace liberafx::gpu::shaders {
 extern const char* const kLbGpuPointSetTopologyCount;
 extern const char* const kLbGpuPointSetTopologyScan;
 extern const char* const kLbGpuPointSetTopologyWrite;
+// The place of each resource in the module.
+enum class GpuPointSetTopologySlot : unsigned { Points, Segments, Counters, Region, Scratch };
 }

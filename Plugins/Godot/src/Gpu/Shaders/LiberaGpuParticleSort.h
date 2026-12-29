@@ -9,4 +9,6 @@ extern const char* const kLbGpuParticleSortDigits;
 extern const char* const kLbGpuParticleSortOffsets;
 extern const char* const kLbGpuParticleSortBases;
 extern const char* const kLbGpuParticleSortScatter;
+// The place of each resource in the module.
+enum class GpuParticleSortSlot : unsigned { Particles, Outputs, Keys, Plan, Digits, Counts };
 }

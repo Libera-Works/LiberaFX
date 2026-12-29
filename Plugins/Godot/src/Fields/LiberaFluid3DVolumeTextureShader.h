@@ -3,4 +3,6 @@
 // The text of each constant is in LiberaFluid3DVolumeTextureShader.cpp, generated with this header.
 namespace liberafx::gpu::shaders {
 extern const char* const kLbFluid3DVolumeTexture;
+// The place of each resource in the module.
+enum class Fluid3DTextureSlot : unsigned { Published, Fields, Heat };
 }

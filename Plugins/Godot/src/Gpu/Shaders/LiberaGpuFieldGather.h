@@ -4,4 +4,6 @@
 namespace liberafx::gpu::shaders {
 extern const char* const kLbGpuFieldGatherClear;
 extern const char* const kLbGpuFieldGatherGather;
+// The place of each resource in the module.
+enum class GpuFieldGatherSlot : unsigned { Particles, Cells };
 }

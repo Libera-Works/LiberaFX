@@ -1731,6 +1731,7 @@
         "Core/include/liberafx/engine/Gpu/LbGpuWork.h",
         "Core/Source/Gpu/LbGpuWork*",
         "Core/tests/Gpu/GpuWorkTests.cpp",
+        "Core/tests/Gpu/WorkListSlots.h",
         "Core/include/liberafx/GpuWork.h",
         "Core/Source/Interop/LbInteropGpuWork.cpp",
         "Core/tests/Interop/InteropGpuWorkTests.cpp",

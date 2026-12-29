@@ -1,6 +1,7 @@
 // Verification only: particle/fluid readback and fluid test controls.
 #include "LiberaFxGodotGpuPool.h"
 #include "LiberaFxGodotGpuImpl.h"
+#include "Shaders/LiberaGpuMetaball.h"
 #include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 
@@ -164,7 +165,7 @@ auto PackageGpuRenderer::testReadMetaball(std::size_t emitterIndex, godot::Dicti
     const auto result = impl_->runOnRenderThread([&]() {
         args = impl_->device->buffer_get_data(surface.drawArgs, 0, 16);
         bounds = impl_->device->buffer_get_data( // Bounds, which the work list makes
-            surface.work.get(*impl_->device, static_cast<std::uint32_t>(gpu_work::Module::Metaball), 3, 4, 16), 0, 64);
+            surface.work.get(*impl_->device, gpu_work::Module::Metaball, gpu::shaders::GpuMetaballSlot::Bounds, 4, 16), 0, 64);
         image = impl_->device->texture_get_data(surface.output, 0);
         return args.size() == 16 && bounds.size() == 64 &&
             image.size() >= static_cast<std::int64_t>(surface.rows + 1u) * 4096 * 16 ? Result::Ok : Result::NotReady;

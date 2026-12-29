@@ -3,4 +3,6 @@
 // The text of each constant is in LiberaGpuRenderGraphBatch.cpp, generated with this header.
 namespace liberafx::gpu::shaders {
 extern const char* const kLbGpuRenderGraphBatch;
+// The place of each resource in the module.
+enum class GpuRenderBatchSlot : unsigned { Particles, Instructions, Registers, Outputs, Segments, SegmentOf };
 }

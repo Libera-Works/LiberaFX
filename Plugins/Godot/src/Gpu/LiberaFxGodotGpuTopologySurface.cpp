@@ -8,6 +8,7 @@
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotMetaballShaders.h"
 #include "LiberaFxGodotRenderTargetLayers.h"
+#include "Shaders/LiberaGpuTopologySurface.h"
 
 #include <godot_cpp/classes/rd_shader_source.hpp>
 #include <godot_cpp/classes/rd_shader_spirv.hpp>
@@ -21,7 +22,6 @@ namespace liberafx::godot_adapter::gpu_detail {
 using namespace godot;
 
 namespace {
-constexpr auto kLbDrawArgsSlot = 3u, kLbVerticesSlot = 4u; // of GpuTopologySurface.shader.json
 }
 
 auto setupTopologySurface(RenderingDevice& device, const GpuTopologyPipelines& pipelines, const GpuTopologyDraw& draw,
@@ -61,9 +61,8 @@ auto recordTopologySurfaces(RenderingDevice& device, const GpuTopologyPipelines&
         input.widthToHost = topology.widthScale * std::sqrt(topology.surfaceRows[0] * topology.surfaceRows[0] +
             topology.surfaceRows[4] * topology.surfaceRows[4] + topology.surfaceRows[8] * topology.surfaceRows[8]);
         input.maxVertices = surface.maxVertices - surface.maxVertices % 6u;
-        const auto module = static_cast<std::uint32_t>(gpu_work::Module::TopologySurface);
-        surface.work.lend(module, kLbDrawArgsSlot, 4u * 4u, surface.drawArgs);
-        surface.work.lend(module, kLbVerticesSlot, std::uint64_t{surface.maxVertices} * 64u, surface.vertices);
+        surface.work.lend(gpu_work::Module::TopologySurface, gpu::shaders::GpuTopologySurfaceSlot::DrawArgs, 4u * 4u, surface.drawArgs);
+        surface.work.lend(gpu_work::Module::TopologySurface, gpu::shaders::GpuTopologySurfaceSlot::Vertices, std::uint64_t{surface.maxVertices} * 64u, surface.vertices);
         builder.reset();
         if (gpu_work::addTopologySurface(builder, input, 0, 1, 2).vertices == gpu_work::kLbUnbound) continue;
         const RID given[]{topology.points, topology.segments, topology.counters};

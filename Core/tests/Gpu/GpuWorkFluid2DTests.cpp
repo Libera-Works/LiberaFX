@@ -1,6 +1,7 @@
 // #574 (docs/design/fluid-lists.md): the work of a Fluid 2D as a list, against Core's plan (makeFluid2DPlan), with the repeat written out as an
 // executor runs it. What the kernels do is checked in the engines. GpuWorkFluidTests.cpp is the same for a Fluid 3D.
 #include "../TestCheck.h"
+#include "WorkListSlots.h"
 #include "liberafx/engine/Fields/LbFluidField.h"
 #include "liberafx/engine/Gpu/LbGpuWorkFluids.h"
 
@@ -129,7 +130,7 @@ void frames()
         // Every field starts as zeros, water stands, and all three textures are written before the first step.
         builder.reset();
         auto result = work::addFluid2DStep(builder, fluid, s, stepOf(delta));
-        auto list = builder.view();
+        auto list = liberafx::test::checkedSlots(builder.view());
         LIBERAFX_CHECK(result.valid == 1 && result.recorded == 1 && result.substeps == frame.substeps && list.readbackCount == 0);
         for (auto index = 0u; index < list.resourceCount; ++index)
             LIBERAFX_CHECK(list.resources[index].clear == (index < work::kLbFluid2DFields ? 1u : 0u));
@@ -152,7 +153,7 @@ void frames()
         LIBERAFX_CHECK(time > 0);
         builder.reset();
         LIBERAFX_CHECK(work::addFluid2DStep(builder, fluid, s, stepOf(delta)).recorded == 1);
-        list = builder.view();
+        list = liberafx::test::checkedSlots(builder.view());
         for (auto index = 0u; index < list.resourceCount; ++index) LIBERAFX_CHECK(list.resources[index].clear == 0);
         checkSteps(runsOf(list), 0, s, frame, time);
     }
@@ -205,7 +206,7 @@ void readers()
     step.cpuGridTag = 8;
     builder.reset();
     LIBERAFX_CHECK(work::addFluid2DStep(builder, fluid, s, step).substeps == 1);
-    const auto list = builder.view();
+    const auto list = liberafx::test::checkedSlots(builder.view());
     const auto runs = runsOf(list);
     auto plan = gpu::Fluid2DPlan{};
     LIBERAFX_CHECK(gpu::makeFluid2DPlan(s, plan));
@@ -224,7 +225,7 @@ void readers()
     // Without a Field that pushes, the kernel gets a word of the list.
     builder.reset();
     work::addFluid2DStep(builder, fluid, s, stepOf(.001));
-    const auto calm = builder.view();
+    const auto calm = liberafx::test::checkedSlots(builder.view());
     const auto words = calm.bindings[calm.dispatches[0].bindings + 5];
     LIBERAFX_CHECK(words != none && calm.resources[words].external == none && calm.resources[words].dataSize == 4);
 }

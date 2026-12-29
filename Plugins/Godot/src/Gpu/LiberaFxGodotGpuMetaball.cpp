@@ -3,6 +3,7 @@
 #include "LiberaFxGodotShaderCache.h"
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotMetaballShaders.h"
+#include "Shaders/LiberaGpuMetaball.h"
 #include "liberafx/engine/Renderer/LbMetaballMesher.h"
 
 #include <godot_cpp/classes/array_mesh.hpp>
@@ -25,7 +26,6 @@ using namespace godot;
 namespace {
 
 constexpr auto publishPushBytes = 16u;
-constexpr auto kLbDrawArgsSlot = 5u, kLbVerticesSlot = 6u; // GpuMetaball.shader.json
 constexpr auto imageWidth = metaball_shaders::kLbVerticesPerRow * metaball_shaders::kLbTexelsPerVertex;
 static_assert(metaball_shaders::kLbChunkVertices % 3u == 0u, "Mesh chunks hold whole triangles");
 
@@ -192,9 +192,8 @@ auto recordMetaball(RenderingDevice& device, const GpuMetaballPipelines& pipelin
     // Render Graph positions are in effect world (the Draw Matrix applied); the basis maps them to the host.
     const auto rows = anchoredRows(emitter); // relative to the sort anchor, where the node sits
     std::copy(rows.begin(), rows.end(), input.rows[0]);
-    const auto module = static_cast<std::uint32_t>(gpu_work::Module::Metaball);
-    resources.work.lend(module, kLbDrawArgsSlot, 4u * 4u, resources.drawArgs);
-    resources.work.lend(module, kLbVerticesSlot, std::uint64_t{resources.maxVertices} * 64u, resources.vertices);
+    resources.work.lend(gpu_work::Module::Metaball, gpu::shaders::GpuMetaballSlot::DrawArgs, 4u * 4u, resources.drawArgs);
+    resources.work.lend(gpu_work::Module::Metaball, gpu::shaders::GpuMetaballSlot::Vertices, std::uint64_t{resources.maxVertices} * 64u, resources.vertices);
     static thread_local auto builder = gpu_work::Builder{};
     builder.reset();
     if (gpu_work::addMetaballs(builder, input, {0, 1, 2}).vertices == gpu_work::kLbUnbound) return true;

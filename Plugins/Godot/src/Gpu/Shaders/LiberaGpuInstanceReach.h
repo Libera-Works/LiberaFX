@@ -4,4 +4,6 @@
 namespace liberafx::gpu::shaders {
 extern const char* const kLbGpuInstanceReachMeasure;
 extern const char* const kLbGpuInstanceReachMeasureWorld;
+// The place of each resource in the module.
+enum class GpuReachSlot : unsigned { Instances, Reach, Outputs };
 }

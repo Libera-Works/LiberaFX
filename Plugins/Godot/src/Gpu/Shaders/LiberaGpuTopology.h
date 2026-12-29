@@ -8,4 +8,6 @@ extern const char* const kLbGpuTopologySeed;
 extern const char* const kLbGpuTopologyRelax;
 extern const char* const kLbGpuTopologyBuild;
 extern const char* const kLbGpuTopologyArgs;
+// The place of each resource in the module.
+enum class GpuTopologySlot : unsigned { Particles, History, Meta, Points, Segments, Counters, PointRows, Drawn, PointValues };
 }

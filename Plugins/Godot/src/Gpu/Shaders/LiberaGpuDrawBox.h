@@ -3,4 +3,6 @@
 // The text of each constant is in LiberaGpuDrawBox.cpp, generated with this header.
 namespace liberafx::gpu::shaders {
 extern const char* const kLbGpuDrawBox;
+// The place of each resource in the module.
+enum class GpuDrawBoxSlot : unsigned { Instances, Box };
 }

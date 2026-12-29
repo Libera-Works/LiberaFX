@@ -571,6 +571,10 @@ Godot's texture for drawing has five texels a particle in an order of its own; i
   Render Graphs of uploaded CPU particles, and over the cases of §3.3 with each layout and seven sets of named attributes (all types; up to 28 Float4). The solver and the points of
   a ribbon ran the scenes of `liberafx_constraint_parity_tests` and `liberafx_ribbon_loop_tests`. All values, events and drawn rows had the same bits. `liberafx_gpu_named_attribute_tests`
   keeps what Core refuses.
+- **What that did not see (2026-12-30):** the rig gives a kernel its buffers by name, so it says nothing about what an engine binds. Godot lends its own buffers to a module by the
+  number of the resource, and two of those numbers were still the ones before `CustomData` went: the Render Graph wrote into a buffer that nothing read, and no sprite was drawn.
+  The numbers are now names out of the generated header of the module (`GpuRenderSlot::Outputs`), a plain number does not compile, and Core's tests check that a list binds
+  every buffer it makes at the place it names (`WorkListSlots.h`). Unity and Unreal take these buffers from the list and have no such numbers.
 
 Places with the size written by hand that the trial of §4.5 had to change too: `Write-VmOperations.py`, `Converter/Gpu/Model.cs`,
 `Renderer.h`, the words of a CPU sprite (also `Renderer.h`, and Unity's `LiberaFxNativeCpuSpriteGpu.cs`), and a few

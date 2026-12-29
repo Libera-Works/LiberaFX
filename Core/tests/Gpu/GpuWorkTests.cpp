@@ -1,6 +1,7 @@
 // #574 (docs/design/shared-plugin-code.md §2.1): the work list of a renderer's sort. Which kernels run, in which order, with which groups and
 // constants, and that every binding names a resource of the list. What the kernels do is checked in the engines (gpu-particle-sort.json).
 #include "../TestCheck.h"
+#include "WorkListSlots.h"
 #include "liberafx/engine/Gpu/LbGpuWork.h"
 #include "liberafx/renderer/Ribbon.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
@@ -56,7 +57,7 @@ int main()
 
     // Exact: Keys, then log2(256) * (log2(256) + 1) / 2 steps, k = 2 to 256 and j = k / 2 to 1.
     auto keys = work::addParticleSort(builder, input, 0, 1);
-    auto list = builder.view();
+    auto list = liberafx::test::checkedSlots(builder.view());
     checkList(list);
     LIBERAFX_CHECK(work::sortTableSize(200) == 256 && work::sortTableSize(256) == 256);
     LIBERAFX_CHECK(list.resources[keys].count == 256 && list.resources[keys].stride == 8);
@@ -79,7 +80,7 @@ int main()
     input.plan = plan.data();
     builder.reset();
     keys = work::addParticleSort(builder, input, 0, 1);
-    list = builder.view();
+    list = liberafx::test::checkedSlots(builder.view());
     checkList(list);
     LIBERAFX_CHECK(list.dispatchCount == 5 && list.resourceCount == 6);
     const std::uint32_t groups[] = {16, 16, 2, 1, 16};
@@ -98,7 +99,7 @@ int main()
     input.hasBox = 1;
     builder.reset();
     work::addParticleSort(builder, input, 0, 1);
-    list = builder.view();
+    list = liberafx::test::checkedSlots(builder.view());
     checkList(list);
     LIBERAFX_CHECK(list.dispatchCount == 5);
     auto camera = std::vector<float>(8);
@@ -140,7 +141,7 @@ int main()
     LIBERAFX_CHECK(liberafx::draw::materialParameterConstants(pass, constants));
     builder.reset();
     const auto channels = work::addInstanceParameters(builder, pass, 0, 1);
-    list = builder.view();
+    list = liberafx::test::checkedSlots(builder.view());
     LIBERAFX_CHECK(list.dispatchCount == 1 && list.resourceCount == 3 && list.bindingCount == 3 && list.bindings[2] == channels);
     LIBERAFX_CHECK(list.resources[0].external == 0 && list.resources[1].external == 1);
     LIBERAFX_CHECK(list.resources[channels].stride == 16 && list.resources[channels].count == 900);
@@ -184,7 +185,7 @@ int main()
     };
     builder.reset();
     const auto sprite = work::addSpriteInstances(builder, drawn, {0, 1, 2, 3});
-    list = builder.view();
+    list = liberafx::test::checkedSlots(builder.view());
     LIBERAFX_CHECK(list.dispatchCount == 1 && list.bindingCount == 7 && list.dispatches[0].groups[0] == 3);
     LIBERAFX_CHECK(whole({65, 14, 512, 0, 0, 3, 6, 0, 12, 9, 0, 0, 2, 1, 0, 1}, 160));
     LIBERAFX_CHECK(list.bindings[4] == sprite.channels && list.bindings[6] == sprite.drawnSlots);
@@ -196,14 +197,14 @@ int main()
     LIBERAFX_CHECK(builder.view().resources[builder.view().bindings[2]].external == 4);
     builder.reset();
     work::addModelInstances(builder, drawn, {0, 1, 2, 3});
-    list = builder.view();
+    list = liberafx::test::checkedSlots(builder.view());
     LIBERAFX_CHECK(list.dispatchCount == 1 && list.bindingCount == 4 && list.dispatches[0].groups[0] == 2);
     LIBERAFX_CHECK(whole({65, 14, 512, 0, 0, 3, 6, -1, 13, 9, 1, 0}, 144));
 
     // Groups written on the GPU: a resource of the list, not a binding; the groups stay the full number. Without them: none.
     LIBERAFX_CHECK(list.dispatches[0].indirect == work::kLbUnbound);
     const auto indirectOf = [&] {
-        list = builder.view();
+        list = liberafx::test::checkedSlots(builder.view());
         const auto& dispatch = list.dispatches[0];
         return list.dispatchCount == 1 && dispatch.indirect < list.resourceCount && list.resources[dispatch.indirect].external == 9 &&
             dispatch.indirectOffset == 12 && dispatch.groups[0] != 0;
@@ -243,7 +244,7 @@ int main()
     };
     builder.reset();
     const auto rowsOut = work::addRenderGraph(builder, graph, {0, 1});
-    list = builder.view();
+    list = liberafx::test::checkedSlots(builder.view());
     LIBERAFX_CHECK(list.dispatchCount == 1 && list.bindingCount == 4 && list.bindings[3] == rowsOut && list.dispatches[0].groups[0] == 2);
     LIBERAFX_CHECK(list.resources[rowsOut].count == 1400 && list.resources[rowsOut].clear == 0 && list.resources[list.bindings[2]].count == 600);
     LIBERAFX_CHECK(list.resources[list.bindings[1]].external == 1);
@@ -252,7 +253,7 @@ int main()
     LIBERAFX_CHECK(floatAt(43) == 0.1f && wordAt(44) == 77);
     builder.reset();
     work::addRenderGraph(builder, graph, {0, 1, 3, 4});
-    list = builder.view();
+    list = liberafx::test::checkedSlots(builder.view());
     LIBERAFX_CHECK(list.bindingCount == 6 && list.resources[list.bindings[4]].external == 3 && list.resources[list.bindings[5]].external == 4);
     LIBERAFX_CHECK(list.dispatches[0].constantsSize == 48 && floatAt(7) == 0.1f && wordAt(8) == 2 && wordAt(9) == 77);
     builder.reset();
@@ -272,7 +273,7 @@ int main()
     fromParticles.particleLayout = 67;
     builder.reset();
     work::addPointSetParticles(builder, fromParticles, {2, 1, 0});
-    list = builder.view();
+    list = liberafx::test::checkedSlots(builder.view());
     LIBERAFX_CHECK(list.dispatchCount == 3 && list.bindingCount == 3 && source({8200, 8000, 129, 3, 196, 0, 0, 0}));
     LIBERAFX_CHECK(list.resources[list.bindings[0]].external == 2 && list.resources[list.bindings[2]].external == 0);
     for (auto at = 0u; at < 3; ++at)
@@ -283,11 +284,11 @@ int main()
     fromTopology.primitives = 80;
     builder.reset();
     work::addPointSetTopology(builder, fromTopology, {0, 1, 2, 3, 4});
-    list = builder.view();
+    list = liberafx::test::checkedSlots(builder.view());
     LIBERAFX_CHECK(list.dispatchCount == 3 && list.bindingCount == 5 && source({100, 90, 80, 2}) && list.dispatches[2].groups[0] == 1);
     builder.reset();
     work::addPointSetInstall(builder, 7, 130, 0, 1);
-    list = builder.view();
+    list = liberafx::test::checkedSlots(builder.view());
     LIBERAFX_CHECK(list.dispatchCount == 1 && list.bindingCount == 2 && source({7, 130, 0, 0}) && list.dispatches[0].groups[0] == 3);
 
     // The box of a draw: six words that start as zeros, and the constants behind each other as in *.shader.json.
@@ -302,7 +303,7 @@ int main()
     instances.toBox[2][3] = 11;
     builder.reset();
     auto box = work::addDrawBox(builder, instances, 0);
-    list = builder.view();
+    list = liberafx::test::checkedSlots(builder.view());
     LIBERAFX_CHECK(list.dispatchCount == 1 && list.bindingCount == 2 && list.bindings[1] == box && list.dispatches[0].groups[0] == 2);
     LIBERAFX_CHECK(list.resources[box].count == 6 && list.resources[box].clear == 1 && word(list, list.dispatches[0], 0) == 65 && last(96) == 11);
     auto extent = 0.0f;
@@ -314,7 +315,7 @@ int main()
     strips.toBox[2][3] = 12;
     builder.reset();
     box = work::addStripBox(builder, strips, {0, 1, 2});
-    list = builder.view();
+    list = liberafx::test::checkedSlots(builder.view());
     LIBERAFX_CHECK(list.bindingCount == 4 && list.bindings[3] == box && list.dispatches[0].groups[0] == 1 && last(64) == 12);
     LIBERAFX_CHECK(word(list, list.dispatches[0], 0) == 64 && word(list, list.dispatches[0], 1) == 0x3f000000u);
     builder.reset();
@@ -343,7 +344,7 @@ int main()
     const auto external = [&](const work::Dispatch& dispatch, std::uint32_t slot) { return list.resources[list.bindings[dispatch.bindings + slot]].external; };
     builder.reset();
     work::addConstraintSolve(builder, settings, step, kept);
-    list = builder.view();
+    list = liberafx::test::checkedSlots(builder.view());
     LIBERAFX_CHECK(list.dispatchCount == 7);
     for (auto at = 0u; at < 7; ++at)
     {
@@ -359,7 +360,7 @@ int main()
     const work::ConstraintGather gathers[] = {{8, 9, 10, 640, 700, 0}, {11, 12, 13, 1, 2, 1}};
     builder.reset();
     work::addConstraintLinks(builder, settings, step, kept, gathers, 2);
-    list = builder.view();
+    list = liberafx::test::checkedSlots(builder.view());
     LIBERAFX_CHECK(list.dispatchCount == 4 && list.dispatches[0].kernel == 3 && list.dispatches[1].kernel == 4 && list.dispatches[2].kernel == 4 &&
         list.dispatches[3].kernel == 5);
     LIBERAFX_CHECK(external(list.dispatches[1], 3) == 8 && external(list.dispatches[2], 5) == 13 && external(list.dispatches[3], 3) == 4);
@@ -380,7 +381,7 @@ int main()
     // Fields: a table of cells the caller keeps; a grid that the list makes, cleared and then gathered into with the same constants.
     builder.reset();
     work::addFieldReduce(builder, {sizeof(work::FieldReduceInput), 100, 512, 0.5f}, 0, 1);
-    list = builder.view();
+    list = liberafx::test::checkedSlots(builder.view());
     LIBERAFX_CHECK(list.dispatchCount == 1 && list.dispatches[0].groups[0] == 2 && word(list, list.dispatches[0], 0) == 100 &&
         word(list, list.dispatches[0], 1) == 512 && number(list.dispatches[0], 2) == 0.5f && external(list.dispatches[0], 1) == 1);
     auto gather = work::FieldGatherInput{};
@@ -397,7 +398,7 @@ int main()
     gather.gridRows[2][3] = 7;
     builder.reset();
     const auto grid = work::addFieldGather(builder, gather, 0);
-    list = builder.view();
+    list = liberafx::test::checkedSlots(builder.view());
     LIBERAFX_CHECK(list.dispatchCount == 2 && list.resources[grid].count == 129 && list.resources[grid].stride == 4);
     for (auto at = 0u; at < 2; ++at)
     {
@@ -435,7 +436,7 @@ int main()
         constexpr auto interpolate = static_cast<std::uint32_t>(work::Module::TopologyInterpolate);
         builder.reset();
         work::addTopology(builder, strip, joins);
-        list = builder.view();
+        list = liberafx::test::checkedSlots(builder.view());
         LIBERAFX_CHECK(kernels(topology) == "1233345" && list.dispatchCount == 7);
         {
             // #225: no lanes: their list is one word of zero.
@@ -459,7 +460,7 @@ int main()
             valued.pointValueCount = 5;
             builder.reset();
             work::addTopology(builder, valued, joins);
-            list = builder.view();
+            list = liberafx::test::checkedSlots(builder.view());
             const auto& values = list.resources[list.bindings[list.dispatches[0].bindings + 8]];
             auto words = std::array<std::uint32_t, 8>{};
             LIBERAFX_CHECK(values.count == 8 && values.stride == 4 && values.dataSize == sizeof words);
@@ -470,12 +471,12 @@ int main()
         strip.stage = work::TopologyStage::Step;
         builder.reset();
         work::addTopology(builder, strip, joins);
-        list = builder.view();
+        list = liberafx::test::checkedSlots(builder.view());
         LIBERAFX_CHECK(kernels(topology) == "12333");
         strip.stage = work::TopologyStage::Frame;
         builder.reset();
         work::addTopology(builder, strip, joins);
-        list = builder.view();
+        list = liberafx::test::checkedSlots(builder.view());
         LIBERAFX_CHECK(kernels(topology) == "45");
         // Trail with Interpolate: the drawn set is made of the built one, and has the arguments.
         strip.stage = work::TopologyStage::All;
@@ -489,7 +490,7 @@ int main()
         drawn.starts = 11;
         builder.reset();
         work::addTopology(builder, strip, drawn);
-        list = builder.view();
+        list = liberafx::test::checkedSlots(builder.view());
         LIBERAFX_CHECK(kernels(topology) == "04" && kernels(interpolate) == "0123" && list.dispatchCount == 6);
         LIBERAFX_CHECK(list.dispatches[2].groups[0] == 1 && list.dispatches[3].groups[0] == 4 && word(list, list.dispatches[3], 1) == 800);
         LIBERAFX_CHECK(external(list.dispatches[3], 0) == 5 && external(list.dispatches[3], 5) == 10 && external(list.dispatches[3], 6) == 11);
@@ -507,7 +508,7 @@ int main()
         ranked.outputs = 13;
         builder.reset();
         work::addTopology(builder, strip, ranked);
-        list = builder.view();
+        list = liberafx::test::checkedSlots(builder.view());
         LIBERAFX_CHECK(kernels(custom) == "012" && kernels(topology) == "5" && external(list.dispatches[0], 3) == 12);
         LIBERAFX_CHECK(list.resources[list.bindings[list.dispatches[0].bindings + 2]].count == 300 && list.resources[list.bindings[list.dispatches[0].bindings + 1]].count == 4);
         LIBERAFX_CHECK(word(list, list.dispatches[0], 3) == 6 && word(list, list.dispatches[0], 7) == (1u | 2u | 2u << 2) && word(list, list.dispatches[0], 9) == 2);
@@ -517,11 +518,11 @@ int main()
         strip.stage = work::TopologyStage::Frame;
         builder.reset();
         work::addTopology(builder, strip, ranked);
-        list = builder.view();
+        list = liberafx::test::checkedSlots(builder.view());
         LIBERAFX_CHECK(kernels(custom) == "2" && list.bindings[list.dispatches[0].bindings + 2] == work::kLbUnbound);
         builder.reset();
         work::addTopology(builder, strip, joins); // no step has run yet
-        list = builder.view();
+        list = liberafx::test::checkedSlots(builder.view());
         LIBERAFX_CHECK(kernels(custom).empty() && kernels(topology) == "5");
         // A CPU ribbon's frame: its own dispatches and rules.
         const LiberaTopologyComputeDispatch steps[] = {{1, 77, 1, 0}, {3, 78, 2, 0}, {4, 79, 1, 0}};
@@ -532,7 +533,7 @@ int main()
         ribbon.dispatchCount = 3;
         builder.reset();
         work::addTopologyFrame(builder, ribbon, {0, 0, 1, 2, 3, 4, 5, 6});
-        list = builder.view();
+        list = liberafx::test::checkedSlots(builder.view());
         LIBERAFX_CHECK(kernels(topology) == "1334" && word(list, list.dispatches[2], 1) == 78 && list.dispatches[2].groups[0] == 2 && number(list.dispatches[3], 8) == 2.5f);
     }
     {
@@ -555,7 +556,7 @@ int main()
         LIBERAFX_CHECK(work::topologyRenders(ribbon));
         builder.reset();
         work::addTopologyRender(builder, ribbon, 0, 1);
-        list = builder.view();
+        list = liberafx::test::checkedSlots(builder.view());
         LIBERAFX_CHECK(list.dispatchCount == 3 && list.dispatches[2].kernel == 2 && list.dispatches[2].groups[0] == 3 && list.dispatches[2].constantsSize == 112);
         const auto& frame = list.dispatches[2];
         LIBERAFX_CHECK(word(list, frame, 0) == 130 && word(list, frame, 1) == 12 && number(frame, 2) == 1.5f && word(list, frame, 3) == 2 && number(frame, 4 + 14) == 8);
@@ -571,7 +572,7 @@ int main()
         surface.camera[3] = 1;
         builder.reset();
         const auto triangles = work::addTopologySurface(builder, surface, 0, 1, 2);
-        list = builder.view();
+        list = liberafx::test::checkedSlots(builder.view());
         const auto& expand = list.dispatches[0];
         LIBERAFX_CHECK(list.dispatchCount == 1 && expand.groups[0] == 2 && list.resources[triangles.vertices].count == 600 && list.resources[triangles.vertices].stride == 64);
         LIBERAFX_CHECK(list.bindings[expand.bindings + 3] == triangles.drawArgs && number(expand, 12) == 12 && number(expand, 19) == 1 && number(expand, 21) == 1);
@@ -589,7 +590,7 @@ int main()
         balls.rows[2][3] = 4;
         builder.reset();
         const auto surface = work::addMetaballs(builder, balls, {0, 1, 2});
-        list = builder.view();
+        list = liberafx::test::checkedSlots(builder.view());
         LIBERAFX_CHECK(list.dispatchCount == 7 && list.resources[surface.vertices].count == 300 && list.resources[surface.drawArgs].count == 4);
         const auto& march = list.dispatches[5];
         LIBERAFX_CHECK(march.kernel == 5 && march.groups[0] == 24 && march.groups[1] == 24 && march.groups[2] == 24);
@@ -607,7 +608,7 @@ int main()
         blend.alpha = 1.5f;
         builder.reset();
         work::addParticleBlend(builder, blend, 0, 1, 2);
-        list = builder.view();
+        list = liberafx::test::checkedSlots(builder.view());
         const auto& mix = list.dispatches[0];
         LIBERAFX_CHECK(list.dispatchCount == 1 && mix.groups[0] == 2 && list.resources[list.bindings[mix.bindings + 2]].external == 2);
         LIBERAFX_CHECK(word(list, mix, 0) == 65 && number(mix, 1) == 1 && word(list, mix, 2) == 640);
@@ -620,7 +621,7 @@ int main()
         drawnLive.parts = 0;
         builder.reset();
         work::addLiveInstances(builder, drawnLive, {0, 1, 2});
-        list = builder.view();
+        list = liberafx::test::checkedSlots(builder.view());
         LIBERAFX_CHECK(list.dispatchCount == 4 && list.bindingCount == 4 && list.dispatches[0].groups[0] == 3 && list.dispatches[1].groups[0] == 1);
         LIBERAFX_CHECK(list.dispatches[1].kernel == 1 && list.dispatches[2].kernel == 2 && list.dispatches[3].kernel == 3);
         LIBERAFX_CHECK(list.dispatches[2].step == list.dispatches[3].step && list.dispatches[1].step != list.dispatches[2].step);
@@ -630,7 +631,7 @@ int main()
         drawnLive.sorted = 1;
         builder.reset();
         work::addLiveInstances(builder, drawnLive, {0, 1, 2});
-        list = builder.view();
+        list = liberafx::test::checkedSlots(builder.view());
         LIBERAFX_CHECK(list.dispatchCount == 2 && list.dispatches[1].kernel == 2 && list.dispatches[0].groups[0] == 2);
         drawnLive.capacity = 0;
         builder.reset();
@@ -648,7 +649,7 @@ int main()
         LIBERAFX_CHECK(work::addReach(builder, far, 0, work::kLbUnbound) != work::kLbUnbound && builder.view().dispatchCount == 1);
         builder.reset();
         const auto reach = work::addReach(builder, far, 0, 1);
-        list = builder.view();
+        list = liberafx::test::checkedSlots(builder.view());
         const auto& measure = list.dispatches[0];
         const auto& world = list.dispatches[1];
         LIBERAFX_CHECK(list.dispatchCount == 2 && list.resources[reach].count == 2 && list.resources[reach].clear == 1 && world.kernel == 1);
@@ -677,7 +678,7 @@ int main()
 
         builder.reset();
         work::addParticleStep(builder, step, buffers);
-        list = builder.view();
+        list = liberafx::test::checkedSlots(builder.view());
         LIBERAFX_CHECK(list.dispatchCount == 2);
         const auto& spawn = list.dispatches[0];
         const auto& update = list.dispatches[1];
@@ -703,7 +704,7 @@ int main()
         step.spawnPerSlot = 1;
         builder.reset();
         work::addParticleStep(builder, step, buffers);
-        list = builder.view();
+        list = liberafx::test::checkedSlots(builder.view());
         LIBERAFX_CHECK(word(list, list.dispatches[0], 2) == 200 && word(list, list.dispatches[0], 8) == 0 && list.dispatches[0].groups[0] == 4);
 
         // In two parts, for the constraint solver; the first one alone clears.
@@ -712,7 +713,7 @@ int main()
         buffers.events = 10;
         builder.reset();
         const auto first = work::addParticleStep(builder, step, buffers, work::ParticleStepPart::Spawn);
-        list = builder.view();
+        list = liberafx::test::checkedSlots(builder.view());
         LIBERAFX_CHECK(list.dispatchCount == 1 && list.resources[first.events].clear == 1 && list.resources[first.events].external == 10);
         LIBERAFX_CHECK(list.resources[first.spawnState].clear == 1 && list.resources[first.fieldMappings].dataSize == 35 * 16);
         step.clearEvents = 0;
@@ -720,7 +721,7 @@ int main()
         buffers.fieldMappings = 12;
         builder.reset();
         work::addParticleStep(builder, step, buffers, work::ParticleStepPart::Update);
-        list = builder.view();
+        list = liberafx::test::checkedSlots(builder.view());
         LIBERAFX_CHECK(list.dispatchCount == 1 && list.dataSize == 128 && bound(list.dispatches[0], 5).external == 12);
         for (auto index = 0u; index < list.resourceCount; ++index)
             LIBERAFX_CHECK(list.resources[index].external != work::kLbUnbound && list.resources[index].clear == 0);
@@ -731,7 +732,7 @@ int main()
         step.takeEvents = 1;
         builder.reset();
         work::addParticleStep(builder, step, buffers);
-        list = builder.view();
+        list = liberafx::test::checkedSlots(builder.view());
         LIBERAFX_CHECK(list.dispatchCount == 3 && list.dispatches[0].kernel == 2 && list.dispatches[0].groups[0] == 1);
         LIBERAFX_CHECK(word(list, list.dispatches[0], 2) == (3u | 0x80000000u));
         LIBERAFX_CHECK(word(list, list.dispatches[1], 2) == 0xffffffffu && list.dispatches[1].groups[0] == 4 && word(list, list.dispatches[1], 8) == 0);
@@ -746,7 +747,7 @@ int main()
         work::addEventsClear(builder, 7, 0);
         LIBERAFX_CHECK(builder.view().dispatchCount == 0);
         work::addEventsClear(builder, 7, 400);
-        list = builder.view();
+        list = liberafx::test::checkedSlots(builder.view());
         const auto& zeros = list.dispatches[0];
         LIBERAFX_CHECK(list.dispatchCount == 1 && zeros.kernel == 1 && zeros.groups[0] == 7 && word(list, zeros, 0) == 200 && list.resourceCount == 1 &&
             list.resources[list.bindings[zeros.bindings + 4]].external == 7);
@@ -769,7 +770,7 @@ int main()
         const auto buffers = work::ParticleStepBuffers{0, work::kLbUnbound, 2, 3, 4, {5, 6, 7, 8}};
         builder.reset();
         work::addParticleBatch(builder, batch, buffers);
-        list = builder.view();
+        list = liberafx::test::checkedSlots(builder.view());
         LIBERAFX_CHECK(list.dispatchCount == 2);
         const auto& spawn = list.dispatches[0];
         const auto& update = list.dispatches[1];
@@ -799,7 +800,7 @@ int main()
         lights.cards = cards;
         builder.reset();
         work::addLightRows(builder, lights, 0, 1);
-        list = builder.view();
+        list = liberafx::test::checkedSlots(builder.view());
         LIBERAFX_CHECK(list.dispatchCount == 3 && list.dispatches[0].groups[0] == 2 && list.dispatches[1].groups[0] == 1 && list.dispatches[2].kernel == 1);
         LIBERAFX_CHECK(list.dispatches[0].step == 0 && list.dispatches[1].step == 1 && list.dispatches[2].step == 2); // they count in one buffer
         const auto& counts = list.resources[list.bindings[list.dispatches[0].bindings + 2]];

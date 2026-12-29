@@ -5,6 +5,7 @@
 #include "LiberaFxGodotGpuInstances.h"
 #include "LiberaFxGodotShaderCache.h"
 #include "LiberaFxGodotGpuTopology.h"
+#include "Shaders/LiberaGpuTopologyRender.h"
 
 #include <algorithm>
 #include <cmath>
@@ -71,10 +72,10 @@ auto setupTopologyRender(RenderingDevice& device, const GpuTopologyDraw& draw, G
 
 auto reserveTopologyRender(RenderingDevice& device, const GpuTopologyResources& topology, GpuKeptBuffers& work) -> bool
 {
-    constexpr auto module = static_cast<std::uint32_t>(gpu_work::Module::TopologyRender);
-    constexpr auto registers = 3u, outputs = 4u; // GpuTopologyRender.shader.json
-    return work.get(device, module, registers, 4, topology.pointCapacity * topology.renderRegisters).is_valid() &&
-        work.get(device, module, outputs, 4, topology.pointCapacity * topology.renderStride).is_valid();
+    using Slot = gpu::shaders::GpuTopologyRenderSlot;
+    constexpr auto module = gpu_work::Module::TopologyRender;
+    return work.get(device, module, Slot::Registers, 4, topology.pointCapacity * topology.renderRegisters).is_valid() &&
+        work.get(device, module, Slot::Outputs, 4, topology.pointCapacity * topology.renderStride).is_valid();
 }
 
 auto recordTopologyRender(RenderingDevice& device, const GpuTopologyPipelines& pipelines, const GpuTopologyRenderFrame& frame,

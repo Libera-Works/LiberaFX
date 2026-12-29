@@ -3,4 +3,6 @@
 // The text of each constant is in LiberaGpuFieldReduce.cpp, generated with this header.
 namespace liberafx::gpu::shaders {
 extern const char* const kLbGpuFieldReduce;
+// The place of each resource in the module.
+enum class GpuFieldReduceSlot : unsigned { Particles, Cells };
 }

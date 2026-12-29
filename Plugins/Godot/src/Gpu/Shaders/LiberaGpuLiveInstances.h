@@ -6,4 +6,6 @@ extern const char* const kLbGpuLiveInstancesMark;
 extern const char* const kLbGpuLiveInstancesBlocks;
 extern const char* const kLbGpuLiveInstancesFinish;
 extern const char* const kLbGpuLiveInstancesCompact;
+// The place of each resource in the module.
+enum class GpuLiveSlot : unsigned { Particles, Live, Order, Counts };
 }

@@ -153,6 +153,14 @@ internal static partial class ShaderSdkTests
         Require(godotSort.Output.Sources is [_, var table] && table.Content.Contains("made{kernels, 7, 6, 80, 80}", StringComparison.Ordinal) &&
             Regex.Matches(table.Content, @"::kLbGpuParticleSort(\w+)\}").Select(match => match.Groups[1].Value).SequenceEqual(godotSort.Module.Kernels.Select(kernel => kernel.Name)),
             "Godot's module file of the sort has the text of every kernel, in the module's order.");
+        // #225: Godot lends its own buffers to a module by the name of the resource. The names come with the module's header, in its order, and
+        // GpuKeptBuffers takes no number, so a plugin that was not changed with a module does not compile.
+        foreach (var item in shaders.Where(item => item.Backend.Id == "godot" && item.Output.Sources.Any(source => source.Path.EndsWith("Module.generated.cpp", StringComparison.Ordinal))))
+        {
+            var slots = Regex.Matches(item.Output.Content, @"^enum class (\w+)Slot : unsigned \{ (.+) \};$", RegexOptions.Multiline);
+            Require(slots.Count == 1 && slots[0].Groups[2].Value.Split(", ").SequenceEqual(item.Module.Resources.Select(resource => resource.Name)),
+                $"Godot's header of {item.Module.Id} names the place of every resource.");
+        }
         // The step of the particles reads textures, so Godot's table says what each slot is. A module of buffers has no such list.
         var godotStep = shaders.Single(item => item.Module.Id == "gpu-particle" && item.Backend.Id == "godot");
         Require(Regex.Match(godotStep.Output.Sources[^1].Content, @"GpuWorkSlot slots\[\]\{(.+?)\};").Groups[1].Value.Split(", ").SequenceEqual(

@@ -4,4 +4,6 @@
 namespace liberafx::gpu::shaders {
 extern const char* const kLbGpuInstanceParametersWrite;
 extern const char* const kLbGpuInstanceParametersWriteWorld;
+// The place of each resource in the module.
+enum class GpuParametersSlot : unsigned { Outputs, Order, Channels };
 }

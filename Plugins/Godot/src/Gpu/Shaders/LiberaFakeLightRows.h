@@ -4,4 +4,6 @@
 namespace liberafx::gpu::shaders {
 extern const char* const kLbFakeLightRowsCollect;
 extern const char* const kLbFakeLightRowsFinish;
+// The place of each resource in the module.
+enum class FakeLightRowsSlot : unsigned { Outputs, Lights, Counts };
 }

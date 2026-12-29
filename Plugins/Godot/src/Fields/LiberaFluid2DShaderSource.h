@@ -21,4 +21,6 @@ extern const char* const kLbFluid2DFlowMap;
 extern const char* const kLbFluid2DMoveWater;
 extern const char* const kLbFluid2DWaterNormal;
 extern const char* const kLbFluid2DSharpenWater;
+// The place of each resource in the module.
+enum class FluidSlot : unsigned { Read0, Read1, Write0, Write1, Output, WorldFieldData, SourceMapSampler, SourceMap };
 }

@@ -5,4 +5,6 @@ namespace liberafx::gpu::shaders {
 extern const char* const kLbGpuTopologyRenderMeasure;
 extern const char* const kLbGpuTopologyRenderEvaluate;
 extern const char* const kLbGpuTopologyRenderFrame;
+// The place of each resource in the module.
+enum class GpuTopologyRenderSlot : unsigned { Points, Counters, Instructions, Registers, Outputs };
 }

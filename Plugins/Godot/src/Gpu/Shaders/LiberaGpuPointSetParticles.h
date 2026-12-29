@@ -5,4 +5,6 @@ namespace liberafx::gpu::shaders {
 extern const char* const kLbGpuPointSetParticlesCount;
 extern const char* const kLbGpuPointSetParticlesScan;
 extern const char* const kLbGpuPointSetParticlesWrite;
+// The place of each resource in the module.
+enum class GpuPointSetParticlesSlot : unsigned { Particles, Region, Scratch };
 }

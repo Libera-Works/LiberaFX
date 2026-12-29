@@ -208,6 +208,7 @@ public sealed class GodotShaderBackend : BuiltInShaderBackend
             header.Append("extern const char* const ").Append(constant).Append(";\n");
             Raw(text, constant, content);
         }
+        if (output.ModulePath is not null && profile == ShaderProfiles.Compute) header.Append(GodotShaderModule.Slots(module));
         header.Append("}\n");
         text.Append("}\n");
         return new(output.Path, header.ToString(), bindings) 

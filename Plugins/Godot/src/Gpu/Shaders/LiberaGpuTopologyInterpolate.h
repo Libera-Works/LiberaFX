@@ -6,4 +6,6 @@ extern const char* const kLbGpuTopologyInterpolateBegin;
 extern const char* const kLbGpuTopologyInterpolatePlace;
 extern const char* const kLbGpuTopologyInterpolateFill;
 extern const char* const kLbGpuTopologyInterpolateSides;
+// The place of each resource in the module.
+enum class GpuTopologyInterpolateSlot : unsigned { BuiltPoints, BuiltSegments, BuiltCounters, Points, Segments, Counters, Starts };
 }

@@ -1,6 +1,7 @@
 // #574 (docs/design/fluid-lists.md): the work of a Fluid 3D as a list. The passes, buffers, groups and constants of a frame against Core's plan
 // (makeFluid3DPlan), with the repeat written out as an executor runs it. What the kernels do is checked in the engines.
 #include "../TestCheck.h"
+#include "WorkListSlots.h"
 #include "liberafx/engine/Fields/LbFluidField.h"
 #include "liberafx/engine/Gpu/LbGpuWorkFluids.h"
 
@@ -140,7 +141,7 @@ void frames()
 
     // The first frame: every buffer starts as zeros, the water stands, and the fields are out before the first step.
     auto result = work::addFluid3DStep(builder, fluid, s, stepOf(delta));
-    auto list = builder.view();
+    auto list = liberafx::test::checkedSlots(builder.view());
     auto runs = runsOf(list);
     LIBERAFX_CHECK(result.valid == 1 && result.recorded == 1 && result.substeps == frame.substeps && list.readbackCount == 0);
     for (auto index = 0u; index < work::kLbFluid3DFields; ++index)
@@ -160,7 +161,7 @@ void frames()
     LIBERAFX_CHECK(time > 0 && fluid.started == 1);
     builder.reset();
     LIBERAFX_CHECK(work::addFluid3DStep(builder, fluid, s, stepOf(delta)).recorded == 1);
-    list = builder.view();
+    list = liberafx::test::checkedSlots(builder.view());
     for (auto index = 0u; index < list.resourceCount; ++index) LIBERAFX_CHECK(list.resources[index].clear == 0);
     runs = runsOf(list);
     checkSteps(runs, 0, s, frame, time);
@@ -239,7 +240,7 @@ void readers()
     step.volumeFields = 40;
     step.volumeHeat = 41;
     LIBERAFX_CHECK(work::addFluid3DStep(builder, fluid, s, step).recorded == 1);
-    const auto list = builder.view();
+    const auto list = liberafx::test::checkedSlots(builder.view());
     const auto runs = runsOf(list);
     auto plan = gpu::Fluid3DPlan{};
     LIBERAFX_CHECK(gpu::makeFluid3DPlan(s, plan));

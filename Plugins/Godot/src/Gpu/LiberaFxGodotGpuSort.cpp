@@ -1,6 +1,7 @@
 // #168 GPU per-particle sort in Godot (LiberaFxGodotGpuSort.h, docs/design/particle-sort.md).
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotShaderCache.h"
+#include "Shaders/LiberaGpuParticleSort.h"
 
 #include <godot_cpp/classes/rd_texture_format.hpp>
 #include <godot_cpp/classes/rd_texture_view.hpp>
@@ -15,13 +16,12 @@ namespace liberafx::godot_adapter {
 namespace gpu_detail {
 using namespace godot;
 
-constexpr auto kLbSortKeysSlot = 2u; // GpuParticleSort.shader.json: Keys
 
 auto GpuParticleSortResources::prepare(RenderingDevice& device, bool sorted, std::uint32_t count) -> bool
 {
     size = sorted ? gpu_work::sortTableSize(count) : 0u;
     // The instance kernels' sets bind it once, so it has the full size from the start.
-    order = buffers.get(device, static_cast<std::uint32_t>(gpu_work::Module::ParticleSort), kLbSortKeysSlot, 8, std::max(1u, size));
+    order = buffers.get(device, gpu_work::Module::ParticleSort, gpu::shaders::GpuParticleSortSlot::Keys, 8, std::max(1u, size));
     return order.is_valid();
 }
 

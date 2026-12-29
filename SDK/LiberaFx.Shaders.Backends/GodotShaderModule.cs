@@ -8,6 +8,13 @@ namespace LiberaFx.Shaders.Backends;
 /// </summary>
 internal static class GodotShaderModule
 {
+    /// <summary>
+    /// The names of the module's resources, for a plugin that asks for the buffer of one or lends its own (GpuKeptBuffers). A number written by
+    /// hand stayed behind when a resource left the module (#225): the pass then wrote into a buffer that nothing read.
+    /// </summary>
+    public static string Slots(ShaderModule module) =>
+        $"// The place of each resource in the module.\nenum class {ShaderModuleLayout.NameOf(module)}Slot : unsigned {{ {string.Join(", ", module.Resources.Select(resource => resource.Name))} }};\n";
+
     public static string Write(ShaderModule module, ShaderProfileOutput output, IEnumerable<string> symbols, ShaderEmitContext context)
     {
         foreach (var resource in module.Resources)

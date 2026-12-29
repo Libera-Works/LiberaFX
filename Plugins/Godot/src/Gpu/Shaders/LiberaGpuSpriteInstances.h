@@ -3,4 +3,6 @@
 // The text of each constant is in LiberaGpuSpriteInstances.cpp, generated with this header.
 namespace liberafx::gpu::shaders {
 extern const char* const kLbGpuSpriteInstances;
+// The place of each resource in the module.
+enum class GpuSpriteSlot : unsigned { Particles, Outputs, Timeline, Instances, Custom, Order, DrawnSlots };
 }

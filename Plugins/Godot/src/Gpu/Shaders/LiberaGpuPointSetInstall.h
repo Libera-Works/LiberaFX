@@ -3,4 +3,6 @@
 // The text of each constant is in LiberaGpuPointSetInstall.cpp, generated with this header.
 namespace liberafx::gpu::shaders {
 extern const char* const kLbGpuPointSetInstall;
+// The place of each resource in the module.
+enum class GpuPointSetInstallSlot : unsigned { Region, WorldField };
 }

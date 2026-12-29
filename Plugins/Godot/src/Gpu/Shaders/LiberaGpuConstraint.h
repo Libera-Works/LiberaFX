@@ -8,4 +8,6 @@ extern const char* const kLbGpuConstraintFinish;
 extern const char* const kLbGpuConstraintReset;
 extern const char* const kLbGpuConstraintGather;
 extern const char* const kLbGpuConstraintLink;
+// The place of each resource in the module.
+enum class GpuConstraintSlot : unsigned { Particles, Positions, Links, TopologyPoints, TopologySegments, TopologyCounters, Events };
 }

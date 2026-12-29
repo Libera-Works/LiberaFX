@@ -4,6 +4,7 @@
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotRenderTargetLayers.h"
 #include "LiberaFxGodotRibbonMaterial.h"
+#include "Shaders/LiberaGpuTopologyCustom.h"
 #include "Shaders/LiberaGpuTopologyPublish.h"
 #include "Shaders/LiberaGpuTopologyStrip.h"
 
@@ -68,7 +69,6 @@ void putFloats(std::uint8_t* bytes, std::initializer_list<float> values)
 enum Given : std::uint32_t { Particles, Drawn, PointRows, History, Meta, Points, Segments, Counters, DrawnPoints, DrawnSegments, DrawnCounters, Starts, Ranks,
     Outputs, CustomProgram, GivenCount };
 constexpr auto kLbMostRegisterBytes = std::uint64_t{512} * 1024 * 1024;
-constexpr auto kLbCustomRegistersSlot = 2u; // GpuTopologyCustom.shader.json: Registers
 
 // Built once per process; released when the extension unloads.
 std::array<Ref<Shader>, 2> whiteTopologyShaders; // the second one for a slot that adds
@@ -236,7 +236,7 @@ auto setupTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipeli
             topology.customProgram = device.storage_buffer_create(static_cast<std::uint32_t>(draw.customPacket.size()), draw.customPacket);
             topology.customRanks = buffer(device, std::uint64_t{4} * sizes.ranks);
             topology.customOutputs = buffer(device, std::uint64_t{4} * sizes.outputs);
-            const auto registers = topology.work.get(device, static_cast<std::uint32_t>(gpu_work::Module::TopologyCustom), kLbCustomRegistersSlot, 4,
+            const auto registers = topology.work.get(device, gpu_work::Module::TopologyCustom, gpu::shaders::GpuTopologyCustomSlot::Registers, 4,
                 capacity * draw.customRegisters);
             if (!topology.customProgram.is_valid() || !topology.customRanks.is_valid() || !topology.customOutputs.is_valid() || !registers.is_valid())
                 return fail(error, "Could not allocate GPU Custom Topology buffers", Result::InsufficientWork);

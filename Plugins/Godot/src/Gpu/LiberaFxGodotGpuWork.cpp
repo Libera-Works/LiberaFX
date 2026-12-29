@@ -87,7 +87,7 @@ auto GpuWorkPrograms::create(RenderingDevice& device, gpu_work::Module name, Str
     return Result::Ok;
 }
 
-auto GpuKeptBuffers::get(RenderingDevice& device, std::uint32_t module, std::uint32_t slot, std::uint32_t stride, std::uint32_t count) -> RID
+auto GpuKeptBuffers::numbered(RenderingDevice& device, std::uint32_t module, std::uint32_t slot, std::uint32_t stride, std::uint32_t count) -> RID
 {
     auto bytes = std::uint64_t{stride} * std::max(1u, count);
     auto found = std::find_if(kept.begin(), kept.end(), [&](const Buffer& item) { return item.module == module && item.slot == slot; });
@@ -119,7 +119,7 @@ auto GpuKeptBuffers::get(RenderingDevice& device, std::uint32_t module, std::uin
     return made;
 }
 
-void GpuKeptBuffers::lend(std::uint32_t module, std::uint32_t slot, std::uint64_t bytes, const RID& buffer)
+void GpuKeptBuffers::lendNumbered(std::uint32_t module, std::uint32_t slot, std::uint64_t bytes, const RID& buffer)
 {
     auto found = std::find_if(kept.begin(), kept.end(), [&](const Buffer& item) { return item.module == module && item.slot == slot; });
     if (found == kept.end()) kept.push_back({module, slot, bytes, buffer, true});
@@ -171,7 +171,7 @@ auto GpuKeptBuffers::uniforms(RenderingDevice& device, const RID& shader, std::v
         const auto kind = slots ? slots[slot] : GpuWorkSlot::Buffer;
         if (kind == GpuWorkSlot::Sampler || buffers[slot].is_valid()) continue;
         buffers[slot] = kind == GpuWorkSlot::Texture ? texture(noTexture, RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT)
-            : kind == GpuWorkSlot::Image ? texture(noImage, RenderingDevice::TEXTURE_USAGE_STORAGE_BIT) : get(device, kLbStandInModule, 0, 16, 1);
+            : kind == GpuWorkSlot::Image ? texture(noImage, RenderingDevice::TEXTURE_USAGE_STORAGE_BIT) : numbered(device, kLbStandInModule, 0, 16, 1);
     }
     const auto found = std::find_if(sets.begin(), sets.end(),
         [&](const Set& item) { return item.shader == shader && item.parameters == parameters && item.buffers == buffers; });
@@ -365,7 +365,7 @@ auto prepareGpuWork(RenderingDevice& device, GpuWorkProgramSpan programs, const 
                 " (shader module ", resource.module, ", slot ", resource.slot, ").");
             return false;
         }
-        buffers.push_back(own ? kept.get(device, resource.module, resource.slot, resource.stride, resource.count) : given[resource.external]);
+        buffers.push_back(own ? kept.numbered(device, resource.module, resource.slot, resource.stride, resource.count) : given[resource.external]);
         if (!buffers.back().is_valid()) return false;
         if (resource.clear != 0 && device.buffer_clear(buffers[index], 0, resource.stride * resource.count) != OK) return false;
         if (!own || resource.dataSize == 0) continue;

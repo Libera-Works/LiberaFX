@@ -3,4 +3,6 @@
 // The text of each constant is in LiberaGpuStripBox.cpp, generated with this header.
 namespace liberafx::gpu::shaders {
 extern const char* const kLbGpuStripBox;
+// The place of each resource in the module.
+enum class GpuStripBoxSlot : unsigned { Points, Segments, Counters, Box };
 }

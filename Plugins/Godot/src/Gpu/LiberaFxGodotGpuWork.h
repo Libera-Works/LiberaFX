@@ -14,6 +14,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <type_traits>
 #include <vector>
 
 namespace liberafx::godot_adapter::gpu_detail {
@@ -79,9 +80,22 @@ class GpuKeptBuffers final {
 public:
     // The buffer of this name, with at least count entries. Not valid: no memory. A new one holds anything: every list writes a buffer before it
     // reads it, brings contents, or asks for a clear (Resource::clear). Large ones are asked for at setup, not in the first recorded frame.
-    auto get(godot::RenderingDevice& device, std::uint32_t module, std::uint32_t slot, std::uint32_t stride, std::uint32_t count) -> godot::RID;
+    // slot: a name out of the module's generated header (Shaders/<module>.h, for example GpuRenderSlot::Outputs), never a number.
+    template <typename Slot>
+    auto get(godot::RenderingDevice& device, gpu_work::Module module, Slot slot, std::uint32_t stride, std::uint32_t count) -> godot::RID
+    {
+        static_assert(std::is_enum_v<Slot>, "a slot is a name out of the module's generated header");
+        return numbered(device, static_cast<std::uint32_t>(module), static_cast<std::uint32_t>(slot), stride, count);
+    }
+    // The same by number: for the executor, which has it from the list.
+    auto numbered(godot::RenderingDevice& device, std::uint32_t module, std::uint32_t slot, std::uint32_t stride, std::uint32_t count) -> godot::RID;
     // Use this buffer for a name instead of making one: it stays the caller's. Before each list that uses it.
-    void lend(std::uint32_t module, std::uint32_t slot, std::uint64_t bytes, const godot::RID& buffer);
+    template <typename Slot>
+    void lend(gpu_work::Module module, Slot slot, std::uint64_t bytes, const godot::RID& buffer)
+    {
+        static_assert(std::is_enum_v<Slot>, "a slot is a name out of the module's generated header");
+        lendNumbered(static_cast<std::uint32_t>(module), static_cast<std::uint32_t>(slot), bytes, buffer);
+    }
     // Constants that are too many for push constants; number: which of the different ones in the list. Uploaded when they changed. Not inside a
     // compute list.
     auto constants(godot::RenderingDevice& device, std::uint32_t module, std::uint32_t number, const std::uint8_t* values, std::uint32_t bytes) -> godot::RID;
@@ -100,6 +114,8 @@ public:
     godot::RID sampler; // the caller's, linear and clamping, for modules with textures; set before each list
 
 private:
+    void lendNumbered(std::uint32_t module, std::uint32_t slot, std::uint64_t bytes, const godot::RID& buffer);
+
     struct Buffer {
         std::uint32_t module, slot;
         std::uint64_t bytes;

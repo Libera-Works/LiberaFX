@@ -3,4 +3,6 @@
 // The text of each constant is in LiberaGpuModelInstances.cpp, generated with this header.
 namespace liberafx::gpu::shaders {
 extern const char* const kLbGpuModelInstances;
+// The place of each resource in the module.
+enum class GpuModelSlot : unsigned { Particles, Outputs, Instances, Order };
 }

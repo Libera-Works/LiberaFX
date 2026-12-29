@@ -2,6 +2,7 @@
 #include "LiberaFxGodotGpuMaterialParameters.h"
 #include "LiberaFxGodotGpuCpuSpritesState.h"
 #include "LiberaFxGodotShaderCache.h"
+#include "Shaders/LiberaGpuInstanceParameters.h"
 #include "../Renderer/LiberaFxGodotMaterialParameters.h"
 #include "liberafx/engine/Math/LbCoordinateBasis.h"
 
@@ -15,8 +16,6 @@ using namespace gpu_runtime_detail;
 namespace {
 
 using material_parameters::kLbTextureWidth;
-constexpr auto kLbModule = static_cast<std::uint32_t>(gpu_work::Module::InstanceParameters);
-constexpr auto kLbChannelsSlot = 2u; // GpuInstanceParameters.shader.json: Channels
 
 // count rows of blocks texels each, from SourceStride apart to TargetStride apart.
 constexpr const char* kLbParameterCopySource = R"LFX(
@@ -191,7 +190,7 @@ auto recordMaterialParameters(RenderingDevice& device, GpuParameterPass& pass, c
         const auto made = gpu_work::addInstanceParameters(builder, from, 0, 1,
             live ? gpu_work::IndirectGroups{2, kLbLiveInstanceGroups} : gpu_work::IndirectGroups{});
         const RID given[]{draw.outputs, draw.order, live ? draw.live->counts : RID{}};
-        pass.work.lend(kLbModule, kLbChannelsSlot, std::uint64_t{state.scratchTexels} * 16, state.scratch);
+        pass.work.lend(gpu_work::Module::InstanceParameters, gpu::shaders::GpuParametersSlot::Channels, std::uint64_t{state.scratchTexels} * 16, state.scratch);
         auto channels = RID{};
         if (made == gpu_work::kLbUnbound || !recordGpuWork(device, state.programs, builder.view(), given, 3, pass.work, made, channels, &list)) return false;
     }

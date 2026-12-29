@@ -1,16 +1,16 @@
 // #574 the instances of sprites and models (LiberaFxGodotGpuInstances.h).
 #include "LiberaFxGodotGpuInstances.h"
 #include "LiberaFxGodotGpuDetail.h"
+#include "Shaders/LiberaGpuRenderGraph.h"
+#include "Shaders/LiberaGpuRenderGraphBatch.h"
+#include "Shaders/LiberaGpuSpriteInstances.h"
 
 #include <algorithm>
 
 namespace liberafx::godot_adapter::gpu_detail {
 using namespace godot;
 
-namespace {
-constexpr auto kLbChannelsSlot = 4u, kLbDrawnSlotsSlot = 6u; // GpuSpriteInstances.shader.json: Channels, DrawnSlots
-constexpr auto kLbRegistersSlot = 3u, kLbRowsSlot = 4u; // GpuRenderGraph.shader.json and GpuRenderGraphBatch.shader.json: Registers, Outputs
-}
+using namespace gpu::shaders;
 
 void spriteInstanceRows(gpu_work::InstancesInput& input, const float* effectToHost)
 {
@@ -28,9 +28,8 @@ auto recordInstances(RenderingDevice& device, const GpuWorkPrograms& programs, g
     const auto names = gpu_work::InstanceBuffers{0, 1, 2, 3, 4};
     if (module == gpu_work::Module::SpriteInstances)
     {
-        const auto number = static_cast<std::uint32_t>(module);
-        kept.lend(number, kLbChannelsSlot, std::uint64_t{buffers.room} * gpu::kLbSpriteChannelsBytes, buffers.channels);
-        kept.lend(number, kLbDrawnSlotsSlot, std::uint64_t{buffers.room} * 4, buffers.drawnSlots);
+        kept.lend(module, GpuSpriteSlot::Custom, std::uint64_t{buffers.room} * gpu::kLbSpriteChannelsBytes, buffers.channels);
+        kept.lend(module, GpuSpriteSlot::DrawnSlots, std::uint64_t{buffers.room} * 4, buffers.drawnSlots);
         gpu_work::addSpriteInstances(builder, input, names, indirect);
     }
     else gpu_work::addModelInstances(builder, input, names, indirect);
@@ -43,8 +42,8 @@ auto reserveGraph(RenderingDevice& device, GpuKeptBuffers& kept, std::uint32_t c
 {
     const auto words = std::uint64_t{count} * registers;
     if (words > 256ull * 1024 * 1024) return false; // as addRenderGraph
-    const auto buffer = kept.get(device, static_cast<std::uint32_t>(gpu_work::Module::RenderGraph), kLbRegistersSlot, 4, static_cast<std::uint32_t>(words));
-    kept.lend(static_cast<std::uint32_t>(gpu_work::Module::RenderGraphBatch), kLbRegistersSlot, words * 4, buffer);
+    const auto buffer = kept.get(device, gpu_work::Module::RenderGraph, GpuRenderSlot::Registers, 4, static_cast<std::uint32_t>(words));
+    kept.lend(gpu_work::Module::RenderGraphBatch, GpuRenderBatchSlot::Registers, words * 4, buffer);
     return buffer.is_valid();
 }
 
@@ -54,8 +53,8 @@ auto recordGraph(RenderingDevice& device, const GpuWorkPrograms& programs, const
     static thread_local auto builder = gpu_work::Builder{};
     builder.reset();
     const auto batch = buffers.segments.is_valid();
-    const auto module = batch ? gpu_work::Module::RenderGraphBatch : gpu_work::Module::RenderGraph;
-    kept.lend(static_cast<std::uint32_t>(module), kLbRowsSlot, buffers.outputBytes, buffers.outputs);
+    if (batch) kept.lend(gpu_work::Module::RenderGraphBatch, GpuRenderBatchSlot::Outputs, buffers.outputBytes, buffers.outputs);
+    else kept.lend(gpu_work::Module::RenderGraph, GpuRenderSlot::Outputs, buffers.outputBytes, buffers.outputs);
     auto names = gpu_work::RenderGraphBuffers{0, 1};
     if (batch)
     {

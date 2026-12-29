@@ -3,4 +3,6 @@
 // The text of each constant is in LiberaGpuTopologySurface.cpp, generated with this header.
 namespace liberafx::gpu::shaders {
 extern const char* const kLbGpuTopologySurface;
+// The place of each resource in the module.
+enum class GpuTopologySurfaceSlot : unsigned { Points, Segments, Counters, DrawArgs, Vertices };
 }
