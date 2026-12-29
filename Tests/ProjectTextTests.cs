@@ -51,7 +51,7 @@ internal static class ProjectTextTests
         Console.WriteLine("Projects as text: small changes, damaged files, closed lines, modules and the form before passed.");
     }
 
-    private static string[] Lines(byte[] file) => Encoding.UTF8.GetString(file).Split('\n');
+    private static string[] Lines(byte[] file) => Encoding.UTF8.GetString(file).ReplaceLineEndings("\n").Split('\n');
 
     // One node moved is one line, one value changed is one line, and a new title leaves the code as it is.
     private static void SmallChanges()
