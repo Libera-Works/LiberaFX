@@ -1,0 +1,911 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Gpu;
+
+namespace LiberaFx.Converter.Language;
+
+public enum EffectProblemKind
+{
+    /// <summary>The line cannot be read. It is kept as it is, as a closed card, and stops the export.</summary>
+    Closed,
+    /// <summary>The line is a node, but something about it is wrong, like the type of a wire. It is saved as it is.</summary>
+    Wrong,
+    /// <summary>Something that nobody uses.</summary>
+    Note
+}
+
+/// <summary>What is wrong and where: the graph, the line and the column, all from 1. Line 0 is the graph as a whole.</summary>
+public sealed record EffectProblem(string Graph, int Line, int Column, string Message, EffectProblemKind Kind)
+{
+    public override string ToString() => Line == 0 ? $"{Graph}: {Message}" : $"{Graph}, line {Line}, column {Column}: {Message}";
+}
+
+/// <summary>What was read. <see cref="Names"/> has the name of the line of each node, which the graph itself does not know: with them the printer gives
+/// the same names again. <see cref="Loose"/> has what no line belongs to, also for the printer; null when there is nothing.</summary>
+public sealed record EffectRead(GraphSnapshot Graph, IReadOnlyDictionary<Guid, string> Names, IReadOnlyList<EffectProblem> Problems, EffectFile? Loose)
+{
+    public bool HasClosedLines => Problems.Any(problem => problem.Kind == EffectProblemKind.Closed);
+}
+
+/// <summary>
+/// #395 stage 2: the effect language into today's graph. A line that cannot be read never stops the others: it becomes a closed card (a node of an unknown
+/// kind, #117) that has its text, and gives it back unchanged when the graph is printed. Damaged JSON around the code is refused (<see cref="EffectFile.Read"/>).
+/// </summary>
+public static class EffectReader
+{
+    /// <summary>The kind of a closed line. Unknown nodes of one kind share their pins, so each text has a kind of its own.</summary>
+    public const string ClosedPrefix = "UnreadLine:";
+    internal const string ClosedText = "text", ClosedData = "data";
+    /// <summary>For a closed line in an 'on' that no Signal reaches, and for a closed 'on': how many lines stand in it.</summary>
+    internal const string ClosedInside = "inside", ClosedLines = "lines";
+    private const string Unread = "unread";
+    // As GraphValidator has it.
+    internal const int MaximumDepth = 12;
+    internal static readonly JsonSerializerOptions Options = new() { Converters = { new JsonStringEnumConverter() }, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
+
+    public static bool IsClosed(GraphNodeKind kind) => kind.Value.StartsWith(ClosedPrefix, StringComparison.Ordinal);
+
+    public static EffectRead Read(EffectFile file)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        if (!file.Graphs.ContainsKey(EffectFile.Main)) throw new InvalidDataException($"The effect has no graph '{EffectFile.Main}'.");
+        return new Reading(file).Run();
+    }
+
+    /// <summary>The id of a node that nothing else gives an id (docs/design/effect-ir.md section 1.3).</summary>
+    public static Guid DerivedId(Guid? asset, string path) =>
+        new(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.line:{asset ?? Guid.Empty:D}:{path}")).AsSpan(0, 16));
+
+    /// <summary>The name of a line that cannot be read, so that others still find it.</summary>
+    internal static string? Guess(string raw)
+    {
+        var words = raw.Trim();
+        foreach (var lead in new[] { "output ", "signal " })
+            if (words.StartsWith(lead, StringComparison.Ordinal)) words = words[lead.Length..].TrimStart();
+        if (words.StartsWith('`'))
+        {
+            // A name in backticks can have any sign in it.
+            var at = 0;
+            try { return LineParser.Quoted(words, ref at, '`') is var name && !string.IsNullOrWhiteSpace(name) ? name : null; }
+            catch (LineSyntaxException) { return null; }
+        }
+        var end = words.IndexOfAny(['=', ':']);
+        return end > 0 && words[..end].TrimEnd() is var plain && Words.IsPlain(plain) ? plain : null;
+    }
+
+    /// <summary>The node that a closed line was, as far as it still says so: the graph inside it is read by that. Null when it does not.</summary>
+    internal static GraphNodeKind? KindIn(string raw)
+    {
+        var end = raw.IndexOf('(', StringComparison.Ordinal);
+        if (end < 0) return null;
+        var start = end;
+        while (start > 0 && (Words.IsPart(raw[start - 1]) || raw[start - 1] == '.')) start--;
+        return EffectCalls.Find(raw[start..end])?.Kind;
+    }
+
+    /// <summary>The names of the lines: those that say one come first, then the closed ones without, then the calls that nobody named. Null for 'on' and }.</summary>
+    internal static string?[] Names(IReadOnlyList<(string Raw, EffectLine? Line)> lines)
+    {
+        var names = new string?[lines.Count];
+        var taken = new HashSet<string>(StringComparer.Ordinal);
+        for (var index = 0; index < lines.Count; index++)
+            if (lines[index].Line?.Name is { } name && !string.IsNullOrWhiteSpace(name) && taken.Add(name)) names[index] = name;
+        foreach (var closed in new[] { true, false })
+            for (var index = 0; index < lines.Count; index++)
+            {
+                var (raw, line) = lines[index];
+                if (names[index] is not null || line?.Form is LineForm.On or LineForm.End || (line is null || line.Name is not null) != closed) continue;
+                var name = closed ? Guess(raw) ?? Unread : EffectCalls.Implied(line!.Word);
+                var unique = name;
+                for (var next = 2; !taken.Add(unique); next++) unique = name + next;
+                names[index] = unique;
+            }
+        return names;
+    }
+
+    /// <summary>A graph in which + - * / are the picture operators.</summary>
+    internal static bool IsPicture(GraphNodeKind? owner) => owner?.Value is "ProceduralTexture" or "ProceduralMaterial";
+
+    /// <summary>The definition behind an operator, by the base kind of its family.</summary>
+    internal static GraphNodeDefinition InfixDefinition(string sign, GraphNodeKind? owner)
+    {
+        var kind = sign switch { "+" => "Add", "-" => "Subtract", "*" => "Multiply", _ => "Divide" };
+        return GraphNodeDefinition.Find(new((IsPicture(owner) ? "Image" : "") + kind))!;
+    }
+
+    /// <summary>The kinds behind <c>input</c> and <c>capture</c>: the word for the type is the end of the kind.</summary>
+    internal static string InputPrefix(LineForm form, GraphNodeKind? owner) => form == LineForm.Capture ? "SpawnInput"
+        : owner is { } kind && (CpuParticleSchema.IsContainer(kind) || CpuParticleSchema.IsStage(kind) || DirectDrawSchema.IsNode(kind) || GpuParticleEditorService.IsGpu(kind))
+            ? "CpuParticleInput" : "GroupInput";
+
+    internal static GraphNodeDefinition? OutputDefinition(string type) =>
+        GraphNodeDefinition.Core.FirstOrDefault(item => GroupBoundarySchema.IsOutput(item.Kind) && item.PortType == type);
+
+    /// <summary>The type of a value that names none, or null when the pin does not take it. <paramref name="wanted"/> is the type of the pin, null when it is not known.</summary>
+    internal static string? TypeOf(LiteralOperand value, string? wanted) => (value.Kind, wanted) switch
+    {
+        (LiteralKind.Number, "float" or "int") => wanted,
+        (LiteralKind.Number, null) => "float",
+        (LiteralKind.Text, "string" or null) => "string",
+        (LiteralKind.Bool, "bool" or null) => "bool",
+        (LiteralKind.Tuple, "color") when value.Count == 4 => wanted,
+        (LiteralKind.Tuple, null) => "vector" + value.Count,
+        (LiteralKind.Tuple, _) when wanted == "vector" + value.Count => wanted,
+        (LiteralKind.Choice, { } type) when GraphEnumDefinition.TryGetTypeId(type, out _) => type,
+        _ => null
+    };
+
+    internal static JsonElement Element(string json)
+    {
+        using var document = JsonDocument.Parse(json, new() { MaxDepth = 128 });
+        return document.RootElement.Clone();
+    }
+
+    /// <summary>A node that must have a graph of its own (GraphValidator).</summary>
+    internal static bool NeedsGraph(GraphNodeKind kind) => kind == GraphNodeKind.GraphGroup || kind == GraphNodeKind.SpawnableGroup ||
+        CpuParticleSchema.HasChild(kind) || GraphLayers.IsHidden(kind);
+
+    private sealed class Reading(EffectFile file)
+    {
+        private readonly Dictionary<Guid, string> _names = [];
+        private readonly List<EffectProblem> _problems = [];
+        private readonly HashSet<string> _read = new(StringComparer.Ordinal);
+        private readonly HashSet<Guid> _ids = [];
+        private readonly Dictionary<string, EffectGraphText> _loose = new(StringComparer.Ordinal);
+
+        public EffectRead Run()
+        {
+            var root = Build(EffectFile.Main, null, 0);
+            root = Settings(root, file.Settings, "settings") with { AssetId = file.AssetId };
+            foreach (var (path, text) in file.Graphs)
+                if (!_read.Contains(path))
+                {
+                    _loose[path] = text;
+                    _problems.Add(new(path, 0, 0, "No line has this graph. It is kept, but nothing uses it.", EffectProblemKind.Note));
+                }
+            try { GraphValidator.ValidateDocument(root); }
+            catch (Exception error) when (error is InvalidDataException or ArgumentException)
+            {
+                // What a line did wrong is said there already.
+                if (_problems.All(problem => problem.Kind == EffectProblemKind.Note)) _problems.Add(new(EffectFile.Main, 0, 0, error.Message, EffectProblemKind.Wrong));
+            }
+            EffectFile? loose = null;
+            if (_loose.Count > 0 || file.Rest.Count > 0)
+            {
+                loose = new() { Rest = file.Rest };
+                foreach (var (path, text) in _loose) loose.Graphs.Add(path, text);
+            }
+            return new(root, _names, _problems, loose);
+        }
+
+        private static GraphSnapshot Settings(GraphSnapshot graph, JsonObject settings, string where)
+        {
+            if (settings.Count == 0) return graph;
+            var json = (JsonObject)settings.DeepClone();
+            foreach (var name in new[] { "Nodes", "Connections" })
+                if (json.ContainsKey(name)) throw new InvalidDataException($"{where} has {name}; those stand in the code.");
+            (json["Nodes"], json["Connections"]) = (new JsonArray(), new JsonArray());
+            try { return json.Deserialize<GraphSnapshot>(Options)! with { Nodes = graph.Nodes, Connections = graph.Connections }; }
+            catch (JsonException error) { throw new InvalidDataException($"{where} cannot be read: {error.Message}", error); }
+        }
+
+        private GraphSnapshot Build(string path, GraphNodeKind? owner, int depth)
+        {
+            _read.Add(path);
+            var text = file.Graphs[path];
+            var graph = new GraphReading(this, path, text, owner, depth).Run();
+            return path == EffectFile.Main ? graph : Settings(graph, text.Settings, $"graphs/{path}/settings");
+        }
+
+        /// <summary>The graph inside a line; null when the file has none.</summary>
+        internal GraphSnapshot? Inner(string path, string line, GraphNodeKind? owner, int depth)
+        {
+            var inner = EffectFile.Path(path, line);
+            return inner == EffectFile.Main || !file.Graphs.ContainsKey(inner) || _read.Contains(inner) ? null : Build(inner, owner, depth + 1);
+        }
+
+        internal bool HasInner(string path, string line) => EffectFile.Path(path, line) is var inner && inner != EffectFile.Main && file.Graphs.ContainsKey(inner);
+
+        internal Guid Id(string path, string line, out bool taken)
+        {
+            var key = EffectFile.Path(path, line);
+            var id = file.Ids.TryGetValue(key, out var saved) ? saved : DerivedId(file.AssetId, key);
+            taken = !_ids.Add(id);
+            for (var next = 2; taken && !_ids.Add(id = DerivedId(file.AssetId, $"{key}#{next}")); next++) { }
+            _names[id] = line;
+            return id;
+        }
+
+        internal Guid CommentId(JsonNode? saved, string path, int index)
+        {
+            var id = saved is JsonValue value && value.TryGetValue(out string? words) && Guid.TryParse(words, out var given) && given != Guid.Empty
+                ? given : DerivedId(file.AssetId, $"{path}#comment{index}");
+            for (var next = 2; !_ids.Add(id); next++) id = DerivedId(file.AssetId, $"{path}#comment{index}#{next}");
+            return id;
+        }
+
+        internal string? Name(Guid id) => _names.GetValueOrDefault(id);
+        internal void Report(IEnumerable<EffectProblem> problems) => _problems.AddRange(problems);
+
+        internal void Loose(string path, string line, JsonNode? data)
+        {
+            if (!_loose.TryGetValue(path, out var text)) _loose[path] = text = new();
+            text.Data[line] = data?.DeepClone();
+        }
+
+        internal void Loose(string path, JsonObject rest)
+        {
+            if (!_loose.TryGetValue(path, out var text)) _loose[path] = text = new();
+            foreach (var (name, value) in rest) text.Rest[name] = value?.DeepClone();
+        }
+    }
+
+    /// <summary>One line and the node it becomes.</summary>
+    private sealed class Row
+    {
+        public required int Number { get; init; }
+        public required string Raw { get; init; }
+        public EffectLine? Line { get; init; }
+        public string Name { get; set; } = "";
+        public Guid Id { get; set; } = Guid.NewGuid();
+        public GraphNodeKind Kind { get; set; }
+        /// <summary>Null when the kind is not known.</summary>
+        public GraphNodeDefinition? Definition { get; set; }
+        public GraphSnapshot? Child { get; set; }
+        public JsonObject Data { get; set; } = [];
+        public string? Closed { get; set; }
+        /// <summary>The <c>on</c> it stands in, and the line before it there.</summary>
+        public (Row On, Row? Before)? Trigger { get; set; }
+        /// <summary>An 'on' whose Signal is not there. Its lines are nodes that nothing starts.</summary>
+        public bool IsDead { get; set; }
+        public int Inside { get; set; }
+        /// <summary>The 'on' that this one stands in, where it cannot.</summary>
+        public Row? Nested { get; set; }
+        public GraphNodeSnapshot Node { get; set; } = null!;
+        public NodePins Pins { get; set; } = null!;
+        public bool IsBlock => Closed is null && Line?.Form is LineForm.On or LineForm.End;
+    }
+
+    private sealed class GraphReading(Reading all, string path, EffectGraphText text, GraphNodeKind? owner, int depth)
+    {
+        private readonly List<Row> _rows = [];
+        private readonly Dictionary<string, Row> _byName = new(StringComparer.Ordinal);
+        private readonly List<EffectProblem> _problems = [];
+        private readonly List<EffectProblem> _notes = [];
+        private List<GraphConnectionSnapshot> _wires = [];
+        private List<(Row Row, int Column)> _places = [];
+        private HashSet<string> _bare = [];
+        private bool _changed;
+
+        private void Close(Row row, int column, string message)
+        {
+            if (row.Closed is not null) return;
+            _changed = true;
+            row.Closed = message;
+            _problems.Add(new(path, row.Number, column, message, EffectProblemKind.Closed));
+        }
+
+        private void Note(Row row, int column, string message, EffectProblemKind kind = EffectProblemKind.Wrong) => _notes.Add(new(path, row.Number, column, message, kind));
+
+        public GraphSnapshot Run()
+        {
+            _bare = [.. (text.Today["noParameters"] as JsonArray ?? []).Select(Text).OfType<string>()];
+            Lines();
+            foreach (var row in _rows.Where(row => !row.IsBlock)) Open(row);
+            // A line that is closed changes what the others can do with it, so they are looked at again. Each turn closes at least one.
+            do
+            {
+                _changed = false;
+                _notes.Clear();
+                Blocks();
+                foreach (var row in _rows.Where(row => !row.IsBlock)) Make(row);
+                Connect();
+                // An 'on' or a } that is closed is a card too. They get their names last and in their order.
+                if (_changed) continue;
+                foreach (var row in _rows.Where(row => !row.IsBlock && row.Name.Length == 0))
+                {
+                    NameRow(row, Unread);
+                    row.Id = all.Id(path, row.Name, out _);
+                    row.Data = text.Data[row.Name] as JsonObject ?? [];
+                    _changed = true;
+                }
+            }
+            while (_changed);
+            var nodes = Finish();
+            foreach (var name in text.Data.Select(pair => pair.Key).Where(name => !_byName.TryGetValue(name, out var row) || row.IsBlock))
+            {
+                all.Loose(path, name, text.Data[name]);
+                _notes.Add(new(path, 0, 0, $"There is data for '{name}', but no such line. It is kept, but nothing uses it.", EffectProblemKind.Note));
+            }
+            if (text.Rest.Count > 0) all.Loose(path, text.Rest);
+            all.Report(_problems.Concat(_notes).OrderBy(problem => problem.Line).ThenBy(problem => problem.Column));
+            return nodes;
+        }
+
+        private static string? Text(JsonNode? node) => node is JsonValue value && value.TryGetValue(out string? words) ? words : null;
+
+        // ---- Lines and names
+
+        private void Lines()
+        {
+            for (var index = 0; index < text.Code.Count; index++)
+            {
+                var raw = text.Code[index];
+                if (string.IsNullOrWhiteSpace(raw)) continue;
+                EffectLine? line = null;
+                LineSyntaxException? wrong = null;
+                try { line = LineParser.Parse(raw); }
+                catch (LineSyntaxException error) { wrong = error; }
+                var row = new Row { Number = index + 1, Raw = raw, Line = line };
+                _rows.Add(row);
+                if (wrong is not null) Close(row, wrong.Column, wrong.Message);
+            }
+            foreach (var (row, name) in _rows.Zip(Names(_rows.Select(row => (row.Raw, row.Line)).ToArray())))
+                if (name is not null) _byName.Add(row.Name = name, row);
+            foreach (var row in _rows)
+                if (row.Line?.Name is { } name && name != row.Name)
+                    Close(row, 1, string.IsNullOrWhiteSpace(name) ? "The name of the line is empty." : $"The name '{name}' is taken by line {_byName[name].Number}.");
+        }
+
+        private void NameRow(Row row, string name)
+        {
+            var unique = name;
+            for (var next = 2; !_byName.TryAdd(unique, row); next++) unique = name + next;
+            row.Name = unique;
+        }
+
+        // ---- What each line is, and the graph inside it
+
+        private void Open(Row row)
+        {
+            row.Id = all.Id(path, row.Name, out var taken);
+            if (taken) Note(row, 1, "The id of this line belongs to another one already; it has a new one.");
+            row.Data = text.Data[row.Name] as JsonObject ?? [];
+            if (text.Data.ContainsKey(row.Name) && text.Data[row.Name] is not JsonObject)
+                throw new InvalidDataException($"graphs/{path}/data/{row.Name} is no object.");
+            if (row.Closed is null)
+                try { Identify(row); }
+                catch (LineSyntaxException error) { Close(row, error.Column, error.Message); }
+            var column = row.Line?.WordColumn ?? 1;
+            if (all.HasInner(path, row.Name))
+            {
+                if (depth >= MaximumDepth) Close(row, column, $"Graphs stand at most {MaximumDepth} deep in each other.");
+                else
+                {
+                    row.Child = all.Inner(path, row.Name, row.Closed is null ? row.Kind : KindIn(row.Raw), depth);
+                    if (row.Closed is null && row.Definition is { } known && !NeedsGraph(known.Kind) && !GpuParticleEditorService.IsGpu(known.Kind))
+                        Close(row, column, $"The file has a graph '{EffectFile.Path(path, row.Name)}', but this node has none inside.");
+                }
+            }
+            else if (row.Closed is null && row.Definition is { } definition && NeedsGraph(definition.Kind))
+                Close(row, column, $"The graph '{EffectFile.Path(path, row.Name)}' of this node is not in the file.");
+        }
+
+        private void Identify(Row row)
+        {
+            var line = row.Line!;
+            GraphNodeDefinition Typed(string prefix)
+            {
+                var definition = GraphNodeDefinition.Core.FirstOrDefault(item => item.TypeName == prefix + line.Word);
+                if (definition is not null) return definition;
+                var types = GraphNodeDefinition.Core.Where(item => item.TypeName.StartsWith(prefix, StringComparison.Ordinal)).Select(item => item.TypeName[prefix.Length..]);
+                throw LineParser.Error(line.WordColumn, $"There is no input of the type '{line.Word}' here. There are: {List(types)}.");
+            }
+            row.Definition = line.Form switch
+            {
+                LineForm.Infix => InfixDefinition(line.Word, owner),
+                LineForm.Input or LineForm.Capture => Typed(InputPrefix(line.Form, owner)),
+                LineForm.Signal => GraphNodeDefinition.Find(GraphNodeKind.InputSignal),
+                LineForm.Output => OutputDefinition("Float"), // the type follows from the value
+                LineForm.Value => GraphNodeDefinition.Find(line.Arguments[0].Value is LiteralOperand value ? value.Kind switch
+                {
+                    LiteralKind.Number => GraphNodeKind.Float,
+                    LiteralKind.Tuple => new("FloatX" + value.Count),
+                    LiteralKind.Bool => new("Bool"),
+                    _ => throw LineParser.Error(value.Column, "Only numbers, vectors, true and false can be a line of their own.")
+                } : default),
+                _ => EffectCalls.Find(line.Word)
+            };
+            if (row.Definition is { } known)
+            {
+                row.Kind = known.Kind;
+                return;
+            }
+            row.Kind = new(line.Word);
+            if (line.Word != EffectCalls.Unknown)
+            {
+                // Saved graphs find a node by other words too, and those would make this line a node that it does not say.
+                if (GraphNodeDefinition.TryFind(line.Word, out var near) && !UnknownNodes.IsUnknown(near!))
+                    throw LineParser.Error(line.WordColumn, $"There is no call '{line.Word}'. This node is called {EffectCalls.Name(near!.Kind)}.");
+                return;
+            }
+            if (line.Arguments.FirstOrDefault() is not { Pin: null, Value: LiteralOperand { Kind: LiteralKind.Text } kind } || JsonSerializer.Deserialize<string>(kind.Json) is not { } words ||
+                string.IsNullOrWhiteSpace(words))
+                throw LineParser.Error(line.WordColumn, "unknown('kind', …) names the kind of the node first.");
+            row.Kind = new(words);
+            // The definition may be there by now.
+            row.Definition = GraphNodeDefinition.All.FirstOrDefault(item => !UnknownNodes.IsUnknown(item) && item.Kind.Value == words)
+                ?? (GraphNodeDefinition.TryFind(words, out var other) && !UnknownNodes.IsUnknown(other!) ? other : null);
+            if (row.Definition is { } found) row.Kind = found.Kind;
+        }
+
+        /// <summary>The arguments without the kind of an unknown node.</summary>
+        private static IEnumerable<LineArgument> Arguments(Row row) => row.Line!.Form == LineForm.Call && row.Line.Word == EffectCalls.Unknown ? row.Line.Arguments.Skip(1)
+            : row.Line.Form == LineForm.On ? [] : row.Line.Arguments;
+
+        // ---- on … { … }
+
+        private void Blocks()
+        {
+            Row? on = null, before = null, dead = null;
+            foreach (var row in _rows)
+            {
+                row.Trigger = null;
+                if (row.IsDead)
+                {
+                    (dead, row.Inside) = (row, 0);
+                    continue;
+                }
+                if (dead is not null)
+                {
+                    var ends = row.Closed is null && row.Line!.Form == LineForm.End;
+                    if (ends || row.Closed is null && row.Line!.Form == LineForm.On) dead = null;
+                    else dead.Inside++;
+                    if (ends) continue;
+                }
+                if (row.Closed is null && row.Line!.Form == LineForm.On)
+                {
+                    if (on is null)
+                    {
+                        (on, before) = (row, null);
+                        continue;
+                    }
+                    row.Nested = on;
+                    Close(row, row.Line.WordColumn, $"An 'on' cannot stand inside another. Close the one of line {on.Number} with }} first.");
+                }
+                else if (row.Closed is null && row.Line!.Form == LineForm.End)
+                {
+                    if (on is not null)
+                    {
+                        if (before is null) Note(on, on.Line!.WordColumn, "Nothing happens on this Signal. The 'on' is left out.", EffectProblemKind.Note);
+                        on = null;
+                        continue;
+                    }
+                    Close(row, row.Line.WordColumn, "This } closes no 'on'.");
+                }
+                if (on is null) continue;
+                row.Trigger = (on, before);
+                before = row;
+            }
+            if (on is not null) Note(on, on.Line!.WordColumn, "The } of this 'on' is missing.");
+        }
+
+        // ---- Nodes
+
+        private void Make(Row row)
+        {
+            if (row.Closed is null)
+                try
+                {
+                    row.Node = Node(row, row.Definition, false);
+                    row.Pins = new(row.Definition is null ? null : NodePins.Effective(row.Node), row.Child, all.Name);
+                    return;
+                }
+                catch (LineSyntaxException error) { Close(row, error.Column, error.Message); }
+                catch (InvalidDataException error) { Close(row, row.Line!.WordColumn, error.Message); }
+            var parameters = new List<NodeParameterSnapshot> { new(ClosedText, "Json", JsonSerializer.SerializeToElement(row.Raw)) };
+            if (row.Data.Count > 0) parameters.Add(new(ClosedData, "Json", Element(row.Data.ToJsonString())));
+            row.Node = new(row.Id, new(ClosedPrefix), row.Name, 0, 0, "Float", GraphPortCategory.Parameter, ChildGraph: row.Child, Parameters: parameters);
+            row.Pins = new(null, null, all.Name);
+        }
+
+        /// <param name="typed">False while only the pins matter: a calculation does not know its type yet.</param>
+        private GraphNodeSnapshot Node(Row row, GraphNodeDefinition? definition, bool typed)
+        {
+            var line = row.Line!;
+            var values = row.Data["values"] as JsonObject ?? [];
+            var held = row.Data["held"] as JsonObject ?? [];
+            var used = new HashSet<string>(StringComparer.Ordinal);
+            var parameters = new List<NodeParameterSnapshot>();
+            var overrides = new List<GroupInstanceValue>();
+            var pins = new NodePins(definition, row.Child, all.Name);
+            void Add(NodeParameterSnapshot parameter, int column)
+            {
+                if (parameters.Any(item => item.Id == parameter.Id)) throw LineParser.Error(column, $"'{parameter.Id}' has two values.");
+                if (!(definition is null ? NodeParameter.IsValidValue(parameter.Type, parameter.Value) : RenderNodeSchema.IsValidParameterValue(definition, parameter)))
+                    throw LineParser.Error(column, $"'{parameter.Id}' does not take this value ({parameter.Type}).");
+                parameters.Add(parameter);
+            }
+            NodeParameterSnapshot Saved(JsonNode? node, string id, string part, int column) =>
+                node is JsonObject saved && Text(saved["type"]) is { } type && saved.ContainsKey("value")
+                    ? new(id, type, saved["value"] is { } value ? Element(value.ToJsonString()) : Element("null"))
+                    : throw LineParser.Error(column, $"The data of this line has no {part} for '{id}' ({{\"type\", \"value\"}}).");
+            if (line.Form == LineForm.Signal)
+            {
+                Add(new("name", "string", JsonSerializer.SerializeToElement(line.Name)), 1);
+                if (line.Word.Length > 0) Add(Choice(definition!.Parameters.First(item => item.Id == "valueType"), line.Word, line.WordColumn), line.WordColumn);
+            }
+            var index = -1;
+            foreach (var argument in Arguments(row))
+            {
+                index++;
+                var name = argument.Pin ?? (line.Form == LineForm.Infix ? index == 0 ? "a" : "b"
+                    : definition?.InputPorts is null || line.Form is not LineForm.Call ? definition?.Parameters.FirstOrDefault()?.Id is { } only && index == 0 ? Words.Pin(only) : null
+                    : pins.Positional(index));
+                if (argument.Value is WireOperand)
+                {
+                    // A value that stood here before the wire came; it is back when the wire goes.
+                    if (name is not null && used.Add("held " + name) && held.TryGetPropertyValue(name, out var under))
+                        Add(Saved(under, Known(definition, name)?.Id ?? Words.Raw(name) ?? "", "held value", argument.Column), argument.Column);
+                    continue;
+                }
+                var value = (LiteralOperand)argument.Value;
+                if (name is null) throw LineParser.Error(argument.Column, "A value needs the name of its pin here: 'pin: value'.");
+                var parameter = Known(definition, name);
+                if (parameter is null && value.Type is null && pins.Item(name) is { } item)
+                {
+                    used.Add(name);
+                    if (overrides.Any(other => other.ItemId == item)) throw LineParser.Error(argument.Column, $"{name} has two values.");
+                    overrides.Add(new(item, value.Kind switch
+                    {
+                        LiteralKind.Data => Components(values[name], name, argument.Column),
+                        LiteralKind.Choice => throw LineParser.Error(value.Column, "A choice of a module is written as its number."),
+                        _ => [new(Element(value.Json))]
+                    }));
+                    continue;
+                }
+                var id = parameter?.Id ?? Words.Raw(name) ?? throw LineParser.Error(argument.Column, "A pin without a name takes no value.");
+                if (value.Kind == LiteralKind.Data)
+                {
+                    used.Add(name);
+                    Add(Saved(values[name], id, "value", argument.Column), argument.Column);
+                    continue;
+                }
+                if (parameter is null && value.Type is null && definition is not null)
+                    throw LineParser.Error(argument.Column, pins.Input(name) is not null ? $"{name} takes the value of a line, not a fixed one."
+                        : $"This node has no {name}. It has: {List(definition.Parameters.Where(item => !item.Hidden).Select(item => Words.Pin(item.Id)).Concat(pins.Inputs).Concat(pins.Items))}.");
+                if (value.Kind == LiteralKind.Choice)
+                {
+                    if (parameter is null || !GraphEnumDefinition.TryGetTypeId(parameter.Type, out _)) throw LineParser.Error(value.Column, $"{name} is no choice.");
+                    Add(Choice(parameter, value.Json, value.Column), value.Column);
+                    continue;
+                }
+                // A calculation takes a number or a vector, whatever its own type is.
+                var type = value.Type ?? TypeOf(value, parameter?.Type) ?? (line.Form == LineForm.Infix && value.Kind is LiteralKind.Number or LiteralKind.Tuple ? TypeOf(value, null) : null)
+                    ?? throw LineParser.Error(value.Column, $"{name} takes {Say(parameter!.Type)}, not {Say(TypeOf(value, null)!)}.");
+                if (value.Type is not null && TypeOf(value, value.Type) is null) throw LineParser.Error(value.Column, $"This is no {value.Type}.");
+                Add(new(id, type, Element(value.Json)), value.Column);
+            }
+            foreach (var (name, _) in values)
+                if (!used.Contains(name)) throw LineParser.Error(line.WordColumn, $"The data of this line has a value for {name}, which the line does not name ('{name}: @').");
+            foreach (var (name, _) in held)
+                if (!used.Contains("held " + name)) throw LineParser.Error(line.WordColumn, $"The data of this line holds a value for {name}, but no wire ends there.");
+            if (typed && definition is not null) row.Kind = definition.Kind;
+            var made = new GraphNodeSnapshot(row.Id, row.Kind, row.Name, 0, 0, definition?.PortType ?? "Float", definition?.PortCategory ?? GraphPortCategory.Parameter,
+                ChildGraph: row.Child, Parameters: parameters.Count == 0 && _bare.Contains(row.Name) ? null : parameters);
+            var rest = new JsonObject(row.Data.Where(pair => pair.Key is not ("values" or "held")).Select(pair => new KeyValuePair<string, JsonNode?>(pair.Key, pair.Value?.DeepClone())));
+            if (rest.Count > 0)
+            {
+                foreach (var name in new[] { "Id", "Kind", "Name", "X", "Y", "ChildGraph", "Parameters" })
+                    if (rest.ContainsKey(name)) throw LineParser.Error(line.WordColumn, $"The data of this line has {name}, which stands in the code.");
+                rest["Id"] = made.Id.ToString("D");
+                rest["Kind"] = made.Kind.Value;
+                rest["Name"] = made.Name;
+                (rest["X"], rest["Y"]) = (0, 0);
+                if (!rest.ContainsKey("PortType")) rest["PortType"] = made.PortType;
+                if (!rest.ContainsKey("PortCategory")) rest["PortCategory"] = made.PortCategory.ToString();
+                try { made = rest.Deserialize<GraphNodeSnapshot>(Options)! with { ChildGraph = made.ChildGraph, Parameters = made.Parameters }; }
+                catch (Exception error) when (error is JsonException or InvalidOperationException or FormatException or InvalidDataException)
+                {
+                    throw LineParser.Error(line.WordColumn, $"The data of this line cannot be read: {error.Message}");
+                }
+            }
+            if (overrides.Count > 0) made = made with { GroupOverrides = overrides };
+            if (made.Kind == GraphNodeKind.FloatFCurve && made.Curve is null) throw LineParser.Error(line.WordColumn, "The curve of this line is missing in its data.");
+            return made;
+
+            static NodeParameterDefinition? Known(GraphNodeDefinition? definition, string name) => definition?.Parameters.FirstOrDefault(item => Words.Pin(item.Id) == name);
+        }
+
+        private static NodeParameterSnapshot Choice(NodeParameterDefinition parameter, string name, int column)
+        {
+            if (name.StartsWith('#'))
+                return int.TryParse(name.AsSpan(1), System.Globalization.CultureInfo.InvariantCulture, out var number) ? new(parameter.Id, parameter.Type, JsonSerializer.SerializeToElement(number))
+                    : throw LineParser.Error(column, "The number of a choice is a whole one.");
+            var values = GraphEnumDefinition.TryGetTypeId(parameter.Type, out var id) && GraphEnumDefinition.All.TryGetValue(id, out var definition) ? definition.Values : [];
+            return values.FirstOrDefault(item => item.Name == name) is { } value ? new(parameter.Id, parameter.Type, JsonSerializer.SerializeToElement(value.Value))
+                : throw LineParser.Error(column, $"There is no choice '{name}' for {Words.Pin(parameter.Id)}. There are: {List(values.Select(item => item.Name))}.");
+        }
+
+        private static IReadOnlyList<GroupInstanceComponent> Components(JsonNode? saved, string name, int column)
+        {
+            try { return (saved as JsonObject)?["components"]?.Deserialize<List<GroupInstanceComponent>>(Options) ?? throw new JsonException("no components"); }
+            catch (Exception error) when (error is JsonException or InvalidOperationException or FormatException)
+            {
+                throw LineParser.Error(column, $"The data of this line has no value for {name} that can be read: {error.Message}");
+            }
+        }
+
+        private static string Say(string type) => type switch
+        {
+            "float" => "a number", "int" => "a whole number", "string" => "a text", "bool" => "true or false", "vector2" => "two numbers", "vector3" => "three numbers",
+            "vector4" => "four numbers", "color" => "a colour (four numbers)",
+            _ => GraphEnumDefinition.TryGetTypeId(type, out _) ? "a choice (.Name)" : $"a value of the type {type}, which stands in the data (@)"
+        };
+
+        private static string List(IEnumerable<string> names)
+        {
+            var list = names.Distinct().ToArray();
+            return list.Length == 0 ? "nothing" : string.Join(", ", list.Take(16)) + (list.Length > 16 ? ", …" : "");
+        }
+
+        // ---- Wires
+
+        private void Connect()
+        {
+            _wires = [];
+            _places = [];
+            var signals = new HashSet<(Guid, string?)>();
+            var inputs = new HashSet<(Guid, string?)>();
+            void Wire(Row source, string? output, Row target, string? input, int column)
+            {
+                var wire = new GraphConnectionSnapshot(source.Id, target.Id, input, output);
+                var signal = target.Pins.Definition is { } to ? to.GetInputPortCategory(input) == GraphPortCategory.Signal
+                    : source.Pins.Definition is { } from && from.GetOutputPortCategory(output) == GraphPortCategory.Signal;
+                if (signal && !signals.Add((source.Id, output)))
+                    throw LineParser.Error(column, $"A Signal goes to one place, and that of '{source.Name}' goes somewhere already. A sequence gives it to several.");
+                if (!inputs.Add((target.Id, input)) && !signal && !(target.Kind.Value is "OutputProperty" or "OutputSignal" || SpawnableGroupSchema.IsOutput(target.Kind)) || _wires.Contains(wire))
+                    throw LineParser.Error(column, "This pin has a wire already.");
+                _wires.Add(wire);
+                _places.Add((target, column));
+            }
+            foreach (var row in _rows.Where(row => !row.IsBlock))
+            {
+                if (row.Trigger is { } trigger && !trigger.On.IsDead)
+                    try
+                    {
+                        var column = row.Line?.WordColumn ?? 1;
+                        var (source, output) = Trigger(trigger.On, trigger.Before);
+                        if (trigger.Before is null && signals.Contains((source.Id, output)))
+                            throw new BadTriggerException(trigger.On.Line!.Arguments[0].Column, $"A Signal goes to one place, and that of '{source.Name}' goes somewhere already. A sequence gives it to several.");
+                        var input = row.Closed is null ? row.Pins.MainSignal ?? throw LineParser.Error(column, "A Signal does not start this node. It stands outside of 'on'.") : "signal";
+                        Wire(source, output, row, input, column);
+                    }
+                    catch (LineSyntaxException error) { Close(row, error.Column, error.Message); }
+                    catch (BadTriggerException error)
+                    {
+                        Close(trigger.On, error.Column, error.Message);
+                        trigger.On.IsDead = true;
+                        // One that is closed holds nothing, so the next 'on' does not stand inside it.
+                        foreach (var inner in _rows.Where(item => item.Nested == trigger.On && !item.IsDead))
+                        {
+                            (inner.Closed, inner.Nested) = (null, null);
+                            _problems.RemoveAll(problem => problem.Line == inner.Number);
+                        }
+                    }
+                if (row.Closed is not null) continue;
+                var index = -1;
+                foreach (var argument in Arguments(row))
+                {
+                    index++;
+                    if (argument.Value is not WireOperand value) continue;
+                    try
+                    {
+                        var input = Input(row, argument, index);
+                        var signal = row.Pins.Definition is { } definition && definition.GetInputPortCategory(input) == GraphPortCategory.Signal;
+                        if (!_byName.TryGetValue(value.Name, out var source) || source.IsBlock) throw LineParser.Error(value.Column, $"There is no line '{value.Name}'.");
+                        if (source == row) throw LineParser.Error(value.Column, "A line cannot use its own value.");
+                        var output = Output(source, value, signal, row.Pins.Definition is null);
+                        if (source.Pins.Definition is { } from && row.Pins.Definition is not null && from.GetOutputPortCategory(output) == GraphPortCategory.Signal != signal)
+                            throw LineParser.Error(value.Column, signal ? $"This pin takes a Signal, and '{source.Name}' gives a value." : $"This pin takes a value, and '{source.Name}' gives a Signal.");
+                        Wire(source, output, row, input, value.Column);
+                    }
+                    catch (LineSyntaxException error)
+                    {
+                        Close(row, error.Column, error.Message);
+                        break;
+                    }
+                }
+            }
+        }
+
+        private sealed class BadTriggerException(int column, string message) : Exception(message)
+        {
+            public int Column { get; } = column;
+        }
+
+        private (Row Source, string? Output) Trigger(Row on, Row? before)
+        {
+            if (before is not null)
+                return before.Pins.First(true, out var next) ? (before, next) : throw LineParser.Error(1, $"'{before.Name}' gives no Signal to go on with. Only one line can follow it on its Signal.");
+            var value = (WireOperand)on.Line!.Arguments[0].Value;
+            if (!_byName.TryGetValue(value.Name, out var source) || source.IsBlock) throw new BadTriggerException(value.Column, $"There is no line '{value.Name}'.");
+            try
+            {
+                var output = Output(source, value, true, false);
+                if (source.Pins.Definition is { } definition && definition.GetOutputPortCategory(output) != GraphPortCategory.Signal)
+                    throw LineParser.Error(value.Column, $"'{value.Name}' gives a value here, and 'on' needs a Signal.");
+                return (source, output);
+            }
+            catch (LineSyntaxException error) { throw new BadTriggerException(error.Column, error.Message); }
+        }
+
+        private static string? Input(Row row, LineArgument argument, int index)
+        {
+            if (argument.Pin is not { } name)
+            {
+                if (row.Line!.Form == LineForm.Output) return null;
+                if (row.Pins.Definition?.InputPorts is null)
+                    return index == 0 ? null : throw LineParser.Error(argument.Column, "This node has one pin without a name.");
+                name = row.Pins.Positional(index)!;
+                if (row.Pins.Input(name) is null) throw LineParser.Error(argument.Column, $"This value needs the name of its pin. There are: {List(row.Pins.Inputs)}.");
+            }
+            if (row.Pins.Definition is null || name == "``") return Words.Raw(name);
+            return row.Pins.Input(name) ?? throw LineParser.Error(argument.Column, $"This node has no pin {name}. It has: {List(row.Pins.Inputs)}.");
+        }
+
+        private static string? Output(Row source, WireOperand value, bool signal, bool any)
+        {
+            if (value.Pin is null)
+            {
+                if (source.Pins.First(signal, out var first) || any && source.Pins.First(!signal, out first)) return first;
+                throw LineParser.Error(value.Column, signal ? $"'{value.Name}' gives no Signal." : $"'{value.Name}' gives no value.");
+            }
+            if (source.Closed is not null) return value.Pin; // word for word, as nobody knows what they mean
+            if (source.Pins.Definition is null || value.Pin == "``") return Words.Raw(value.Pin);
+            return source.Pins.Output(value.Pin) ?? throw LineParser.Error(value.Column, $"'{value.Name}' has no output {value.Pin}. It has: {List(source.Pins.Outputs)}.");
+        }
+
+        // ---- Types, places and the rest
+
+        private GraphSnapshot Finish()
+        {
+            var rows = _rows.Where(row => !row.IsBlock).ToArray();
+            foreach (var row in rows.Where(row => row.Closed is not null))
+            {
+                var ports = _wires.Where(wire => wire.TargetNodeId == row.Id).Select(wire => "in " + wire.TargetPortId)
+                    .Concat(_wires.Where(wire => wire.SourceNodeId == row.Id).Select(wire => "out " + wire.SourcePortId)).Distinct().Order(StringComparer.Ordinal);
+                row.Kind = new(ClosedPrefix + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(row.Raw + "\n" + string.Join('\n', ports)))[..16]));
+                row.Node = row.Node with { Kind = row.Kind };
+                if (row.Inside > 0) row.Node = row.Node with { Parameters = [.. row.Node.Parameters!, new(ClosedLines, "int", JsonSerializer.SerializeToElement(row.Inside))] };
+                if (row.Trigger is not null && _places.All(place => place.Row != row)) row.Node = row.Node with { Parameters = [.. row.Node.Parameters!, new(ClosedInside, "bool", Element("true"))] };
+            }
+            UnknownNodes.Register(rows.Select(row => (row.Id, row.Kind.Value)), _wires, rows.Select(row => row.Child));
+            foreach (var row in rows.Where(row => row.Closed is not null || row.Definition is null))
+            {
+                var guess = GraphNodeDefinition.Find(row.Kind)!;
+                if (row.Closed is not null || !row.Data.ContainsKey("PortType")) row.Node = row.Node with { PortType = guess.PortType };
+                if (row.Closed is not null || !row.Data.ContainsKey("PortCategory")) row.Node = row.Node with { PortCategory = guess.PortCategory };
+                if (row.Closed is null) Note(row, row.Line!.WordColumn, $"There is no node '{row.Kind.Value}'. The line is kept, but the effect cannot be exported.");
+            }
+            Types(rows);
+            var nodes = new List<GraphNodeSnapshot>(rows.Length);
+            var missing = new HashSet<Guid>();
+            foreach (var row in rows)
+            {
+                var place = text.Layout[row.Name] as JsonObject;
+                var node = row.Node;
+                if (Number(place?["x"]) is { } x && Number(place?["y"]) is { } y) node = node with { X = x, Y = y };
+                else missing.Add(node.Id);
+                if (Text(place?["title"]) is { } title && !string.IsNullOrWhiteSpace(title)) node = node with { Name = title };
+                nodes.Add(node);
+            }
+            if (missing.Count > 0) Arrange(nodes, missing);
+            Comments(nodes);
+            return new(nodes, Ordered(_wires));
+        }
+
+        private static double? Number(JsonNode? node) => node is JsonValue value && value.GetValueKind() == JsonValueKind.Number && value.TryGetValue(out double number) && double.IsFinite(number) ? number : null;
+
+        private void Types(Row[] rows)
+        {
+            var saved = text.Today["types"] as JsonObject ?? [];
+            GraphSnapshot Graph() => new(rows.Select(row => row.Node).ToArray(), _wires);
+            IReadOnlyDictionary<Guid, GraphNodeDefinition>? resolved = null;
+            try
+            {
+                foreach (var row in rows)
+                    if (row.Closed is null && GraphPolymorphism.TryFamily(row.Kind, out _)) row.Node = row.Node with { IsPolymorphic = true };
+                resolved = GraphPolymorphism.Resolve(Graph());
+                foreach (var row in rows)
+                {
+                    if (row.Closed is not null) continue;
+                    if (row.Line!.Form == LineForm.Output)
+                    {
+                        var wire = _wires.First(item => item.TargetNodeId == row.Id);
+                        if (resolved[wire.SourceNodeId].GetOutputPortType(wire.SourcePortId) is { } type && OutputDefinition(type) is { } output) row.Node = Node(row, output, true);
+                        continue;
+                    }
+                    if (!row.Node.IsPolymorphic || !GraphPolymorphism.TryFamily(row.Kind, out var family)) continue;
+                    var domain = family.DomainInputs.First();
+                    var variant = family.Variants[resolved[row.Id].GetInputPortType(domain)!];
+                    var isBase = variant.Kind == family.BaseKind;
+                    var choice = Text(saved[row.Name]);
+                    if (choice == "open" || !isBase && row.Line.Form == LineForm.Call && choice != "fixed") continue;
+                    if (isBase || row.Line.Form == LineForm.Call) row.Node = row.Node with { IsPolymorphic = false };
+                    else if (choice == "fixed" || Fits(row, variant, resolved)) row.Node = Node(row, variant, true);
+                }
+                resolved = GraphPolymorphism.Resolve(Graph());
+            }
+            catch (Exception error) when (error is InvalidDataException or KeyNotFoundException or InvalidOperationException)
+            {
+                _notes.Add(new(path, 0, 0, $"The types of this graph cannot be found: {error.Message}", EffectProblemKind.Wrong));
+                return;
+            }
+            var nodes = rows.ToDictionary(row => row.Id);
+            for (var index = 0; index < _wires.Count; index++)
+            {
+                var (wire, place) = (_wires[index], _places[index]);
+                var (source, target) = (nodes[wire.SourceNodeId], nodes[wire.TargetNodeId]);
+                if (source.Pins.Definition is null || target.Pins.Definition is null) continue;
+                var gives = resolved[source.Id].GetOutputPortType(wire.SourcePortId);
+                var takes = resolved[target.Id].GetInputPortType(wire.TargetPortId);
+                if (gives is null || takes is null || GraphMatrixTypes.Compatible(gives, takes) || GraphPolymorphism.CanBroadcast(target.Node, wire.TargetPortId, gives, takes)) continue;
+                Note(place.Row, place.Column, $"This pin takes {GraphNodeDefinition.DisplayPortType(takes)}, and '{source.Name}' gives {GraphNodeDefinition.DisplayPortType(gives)}.");
+            }
+        }
+
+        /// <summary>Everything in the calculation has the type already, so nothing has to follow a wire.</summary>
+        private bool Fits(Row row, GraphNodeDefinition variant, IReadOnlyDictionary<Guid, GraphNodeDefinition> resolved) =>
+            row.Line!.Arguments.Select((argument, index) => (argument, id: index == 0 ? "a" : "b")).All(item => item.argument.Value is LiteralOperand value
+                ? variant.Parameters.FirstOrDefault(parameter => parameter.Id == item.id) is { } parameter && TypeOf(value, parameter.Type) is not null
+                : _wires.Where(wire => wire.TargetNodeId == row.Id && wire.TargetPortId == item.id)
+                    .All(wire => resolved[wire.SourceNodeId].GetOutputPortType(wire.SourcePortId) == variant.GetInputPortType(item.id)));
+
+        /// <summary>Cards without a place: arranged among themselves, below the others.</summary>
+        private void Arrange(List<GraphNodeSnapshot> nodes, HashSet<Guid> missing)
+        {
+            IReadOnlyList<GraphNodeSnapshot> arranged;
+            try
+            {
+                arranged = Services.Project.SnapshotLayout.ArrangeAll(new(nodes.Where(node => missing.Contains(node.Id)).Select(node => node with { ChildGraph = null }).ToArray(),
+                    _wires.Where(wire => missing.Contains(wire.SourceNodeId) && missing.Contains(wire.TargetNodeId)).ToArray())).Nodes;
+            }
+            catch (Exception error) when (error is InvalidDataException or KeyNotFoundException or InvalidOperationException or NullReferenceException) { return; }
+            var places = arranged.ToDictionary(node => node.Id);
+            var below = nodes.Where(node => !missing.Contains(node.Id)).Select(node => node.Y + 240).DefaultIfEmpty(0).Max();
+            for (var index = 0; index < nodes.Count; index++)
+                if (places.TryGetValue(nodes[index].Id, out var place)) nodes[index] = nodes[index] with { X = place.X, Y = place.Y + below };
+        }
+
+        private void Comments(List<GraphNodeSnapshot> nodes)
+        {
+            var definition = GraphNodeDefinition.Find(GraphNodeKind.Comment)!;
+            var made = new List<(int Index, GraphNodeSnapshot Node)>();
+            for (var index = 0; index < text.Comments.Count; index++)
+            {
+                var where = $"graphs/{path}/comments: the comment {index + 1}";
+                if (text.Comments[index] is not JsonObject comment) throw new InvalidDataException($"{where} is no object.");
+                List<NodeParameterSnapshot>? parameters = null;
+                foreach (var (name, value) in comment["values"] as JsonObject ?? [])
+                {
+                    var type = definition.Parameters.FirstOrDefault(item => item.Id == name)?.Type;
+                    parameters ??= [];
+                    if (value is JsonArray lines && type == "string")
+                        parameters.Add(new(name, type, JsonSerializer.SerializeToElement(string.Join('\n', lines.Select(line => Text(line) ?? throw new InvalidDataException($"{where}: {name} has a line that is no text."))))));
+                    else if (value is JsonObject typed && Text(typed["type"]) is { } own && typed["value"] is { } given) parameters.Add(new(name, own, Element(given.ToJsonString())));
+                    else if (type is not null && value is not null) parameters.Add(new(name, type, Element(value.ToJsonString())));
+                    else throw new InvalidDataException($"{where}: {name} cannot be read.");
+                    if (!NodeParameter.IsValidValue(parameters[^1].Type, parameters[^1].Value)) throw new InvalidDataException($"{where}: {name} has a value that it does not take.");
+                }
+                if (parameters is null && comment.ContainsKey("values")) parameters = [];
+                made.Add(((int)Math.Clamp(Number(comment["index"]) ?? int.MaxValue, 0, int.MaxValue), new(all.CommentId(comment["id"], path, index), definition.Kind,
+                    Text(comment["title"]) is { } title && !string.IsNullOrWhiteSpace(title) ? title : definition.Name, Number(comment["x"]) ?? 0, Number(comment["y"]) ?? 0,
+                    definition.PortType, definition.PortCategory, Parameters: parameters)));
+            }
+            foreach (var (index, node) in made.OrderBy(item => item.Index)) nodes.Insert(Math.Min(index, nodes.Count), node);
+        }
+
+        /// <summary>The order that the wires had in the graph (<see cref="EffectGraphText.Today"/>), when it still belongs to these wires.</summary>
+        private IReadOnlyList<GraphConnectionSnapshot> Ordered(List<GraphConnectionSnapshot> wires)
+        {
+            if (text.Today["wires"] is not JsonArray order || order.Count != wires.Count) return wires;
+            var places = order.Select(item => item is JsonValue value && value.TryGetValue(out int index) ? index : -1).ToArray();
+            return places.Order().SequenceEqual(Enumerable.Range(0, wires.Count)) ? places.Select(index => wires[index]).ToArray() : wires;
+        }
+    }
+}
