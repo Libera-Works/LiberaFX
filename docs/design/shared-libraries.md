@@ -85,7 +85,7 @@ follows the dependency table and comes before the seeds and the asset id:
 ```
 u32 count (1 ≤ count ≤ 4096)
 count × {
-  u8   kind        1 = sprite animation (JSON text), 2 = Point Set (a Point Set table source, binary)
+  u8   kind        2 = Point Set (a Point Set table source, binary), 3 = Vertex Animation (its frames), 4 = the numbers of a sprite animation
   u8   reserved[3] 0
   16 B key         the first 16 bytes of SHA-256(kind byte ‖ payload)
   u32 + bytes      payload (≤ 64 MiB)
@@ -95,12 +95,11 @@ count × {
 - **Content-addressed.** The key is derived from the content, so the same content is stored once in the package no
   matter how many renderers, templates (Effect nodes) or sets use it, and whether it came from a library or is a
   local animation that happens to be equal. Core checks every key against its content and rejects duplicates.
-- **References inside the package.** A renderer's sprite timeline in a render configuration or a GPU program is
-  written as `"spriteAnimation":{"$library":"<32 hex>"}`. Core's package loader replaces every such object with the
-  payload of the entry before anything else reads the JSON, so describeRender, the GPU payload reader, asset
-  overrides and every engine are unchanged. The byte sequence `{"$library":"` cannot occur inside a JSON string
-  (quotes in strings are escaped), so a plain search over the compact JSON finds exactly the references. An unknown
-  key, a kind mismatch or an unused entry is `InvalidBinary`.
+- **References inside the package.** A renderer's sprite timeline in a render configuration (`LFDR`) or in the GPU work (`LFGE`)
+  has its part count and either its numbers or the key of a library entry of kind 4 (64-bit floats, little endian). Core's package
+  loader replaces the key by the numbers before anything else reads the block, so describeRender, the GPU payload reader, asset
+  overrides and every engine see one form. A Vertex Animation keeps the key of its entry of kind 3. An unknown key, a kind mismatch
+  or an unused entry is `InvalidBinary`.
 - A Point Set table entry whose source is a library writes source kind 17 + the 16-byte key; Core reads the entry's
   payload as that source (§5.2). Then come the user columns that the effect reads from it: u8 count, and for each its
   name (u8 length, ASCII) and u8 its place in the scope. The payload names the columns of its points (#447), so it is

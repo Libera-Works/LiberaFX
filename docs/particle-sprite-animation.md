@@ -21,7 +21,7 @@ prepares a flat timeline for the adapters. The artist-facing instructions are in
   keys per part. GPU export rejects timestamps that collapse at float precision.
   Source texture dimensions must match the authored sheet.
 
-CPU render metadata (`cpuParticleVersion: 1`) carries the prepared Sprite
+CPU render metadata carries the prepared Sprite
 timeline when present. The GPU executable payload (version 1) carries renderer
 bindings version 1. Existing particle buffers, compute packets, transport
 protocol and native ABI are unchanged. Use adapters and shaders from the same

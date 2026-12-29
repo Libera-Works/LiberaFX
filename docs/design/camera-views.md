@@ -131,7 +131,7 @@ policy:
   `discontinuityDeltaMatrix` (a Matrix, #182; the compiler lowers it to `discontinuityDeltaRow0..3`, slots 28-31). An unconnected input whose uniform the program reads is wired to an Owner
   Discontinuity node; a connected one wins (the snow's far-jump gate). After matrix lowering the values are composed into
   six FloatX4 rows (row 0 = Happened, Kind, Distance; row 1 = Offset; rows 2-5 = Delta Matrix, identity when unwired)
-  listed in render_config `gpuDiscontinuity` {nodeId, rowNodeIds[6]} (effect-package playback only). Engines read the six
+  listed in the render configuration, `gpuDiscontinuity` {nodeId, rowNodeIds[6]} (effect-package playback only). Engines read the six
   effect values each frame and write them to rows 16-21 of the GpuParticle module's `FieldMappings` buffer, after the
   4 × 4 texture-slot rows (`LiberaGpuDiscontinuityRow()`; the buffer holds 35 rows, then five #182 Emitter Delta rows and eight #437 birth rows; always six rows, zeros + identity
   when the effect has none). They share FieldMappings rather than adding a buffer, which keeps the kernel at 8 SRVs and

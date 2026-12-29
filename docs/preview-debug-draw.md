@@ -30,7 +30,7 @@ Preview Signal keys do **not** implicitly enable debug output.
 - Debug strings/model uses are not written to bytecode. Debug-only resource
   manifest uses/definitions are removed by exact instance scope and node ID.
   Shared ordinary assets are preserved. Source projects/history are not edited.
-- The existing `render_config` path carries explicit `previewOnly:true`,
+- The render configuration carries explicit `previewOnly:true`,
   `debugVersion:1` descriptors. Matrix lowering supplies four real row bindings.
   No Matrix is packed into a four-component runtime value.
 - Core `platform/LbDebugDrawQueue.h` owns bounded snapshots in caller-provided

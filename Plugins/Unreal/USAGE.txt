@@ -639,8 +639,8 @@ Validation sources
   separate validation requirements.
 
 CPU particle Sprite billboards
-  CPU packages use LFXP container version 1/package version 1 with
-  `cpuParticleVersion: 1`. Template CPU systems and nested Spawnables use the
+  CPU packages use LFXP container version 1/package version 1; the renderers
+  stand in the binary render configuration (`LFDR`). Template CPU systems and nested Spawnables use the
   same format.
   Play through the `ULiberaEffectComponent` package path; its internal helper owns one instanced native primitive per
   emitter and dynamic scope, not an instanced mesh component. Each live particle

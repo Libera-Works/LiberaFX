@@ -41,11 +41,11 @@ Status: rule in force, 2026-12-10. It applies to every file, package and binary 
 | LFXP container header | `FormatVersions.SpawnablePackageBinary` | `formatVersions::kLbSpawnablePackageBinary` |
 | VFX bytecode (LFXB header) | `FormatVersions.VfxProgram` | `formatVersions::kLbVfxProgram` |
 | CPU particle package payload | `FormatVersions.CpuParticlePackage` | `formatVersions::kLbCpuParticlePackage` |
-| CPU particle render configuration (`cpuParticleVersion`) | `FormatVersions.CpuParticleRenderConfiguration` | `formatVersions::kLbCpuParticleRenderConfiguration` |
 | GPU program metadata (`version`), and what `libera_gpu_layout` states | `FormatVersions.GpuMetadata` | `formatVersions::kLbGpuMetadata` |
 | GPU renderer bindings (`rendererBindingsVersion`), in the editor and the converter only | `FormatVersions.GpuRendererBindings` | — |
 | GPU executable payload (`{"version":1,"programs":[…]}`), in the editor and the converter only | `FormatVersions.GpuExecutablePayload` | — |
 | LFGE block: the GPU work of a scope in a package, and a `.lfxgpu` file ([effect-ir.md](effect-ir.md) 4.3) | `version` in `Editor/Assets/Package/Blocks.json`; `PackageBlocks.GpuBlock` is generated from it | `formatVersions::kLbGpuBlock`, and `blocks::kLbGpuBlock` from the same file |
+| LFDR block: the render configuration of a scope in a package ([effect-ir.md](effect-ir.md) 4.3) | `version` in `Editor/Assets/Package/Blocks.json`; `PackageBlocks.DrawBlock` is generated from it | `formatVersions::kLbDrawBlock`, and `blocks::kLbDrawBlock` from the same file |
 | LGPK register packet header | `FormatVersions.GpuPacket` | `formatVersions::kLbGpuPacket` |
 | LFBK baked data (`.lfxbake`) | `FormatVersions.BakedData` | `formatVersions::kLbBakedData` |
 | LFRS render target slot block ([slot-list-binary.md](slot-list-binary.md)); only Core writes and reads it | `FormatVersions.TargetSlotBlock` | `formatVersions::kLbTargetSlotBlock` |
@@ -100,4 +100,4 @@ All of these follow the same rule.
   reader or converter. The Constraint Solver and the shapes of
   a CPU particle sit in a `ParticleConstraintLayer` container of the particle's Connect (`ParticleConnectLayer`, #469), not in Update. The
   compiled package format did not change.
-- **Reserved `properties` section (#127 step 8).** The GPU executable payload and the render configuration may later gain a top-level `properties` member: inputs from external Properties to GPU Spawn / Update. Its shape is not fixed before RC. Today no package writes it. In the render configuration a reader looks members up by name, so a package that carries it stays readable. The GPU work is the `LFGE` block since #589, where a new table needs a new export.
+- **Reserved `properties` section (#127 step 8).** The GPU executable payload and the render configuration may later gain a top-level `properties` member: inputs from external Properties to GPU Spawn / Update. Its shape is not fixed before RC. Today no package writes it. Both are blocks since #589 (`LFGE`, `LFDR`), where a new table needs a new export.

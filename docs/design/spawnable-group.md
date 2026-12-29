@@ -356,9 +356,9 @@ trailing bytes. The .NET writer and portable C++ reader reject unknown
 container/package versions and preserve the decoded output on failure. Engine
 render/GPU adapters remain required for visual playback.
 The C ABI root/template payload-copy functions use kind 0 for render
-configuration and kind 1 for the GPU work, one `LFGE` block
-([effect-ir.md](effect-ir.md) 4.3) that `libera_gpu_payload_read` reads; it is
-empty for a scope without GPU work. Payload copies are owned bytes.
+configuration, one `LFDR` block that `libera_render_describe` reads, and kind 1
+for the GPU work, one `LFGE` block that `libera_gpu_payload_read` reads
+([effect-ir.md](effect-ir.md) 4.3); it is empty for a scope without GPU work. Payload copies are owned bytes.
 
 After the executable GPU blobs comes one length-prefixed root CPU-program blob
 (possibly empty). The CPU payload (version 1) is little-endian and contains:
@@ -421,7 +421,7 @@ GUIDs; Game I/O count and records (GUID, UTF-8 name, kind u8, width i32,
 isColor u8, runtime-node count i32 where -1 means null); parent bytecode blob;
 template count and records; Destroy route count and records; Signal route count
 and records; root render configuration blob; root GPU blob; then the CPU blobs and
-keep-alive flags described above. A GPU blob is an `LFGE` block ([effect-ir.md](effect-ir.md) 4.3),
+keep-alive flags described above. A render configuration is an `LFDR` block. A GPU blob is an `LFGE` block ([effect-ir.md](effect-ir.md) 4.3),
 or empty for a scope without GPU work. Each template record is container/type GUIDs, bytecode, render
 configuration, GPU blob, input count and records, then presence-flagged
 Outputs, LiveInputs, CapturedInputs, SignalInputs and SignalOutputs lists, then
@@ -467,5 +467,4 @@ runtime row IDs from the authored Matrix; it does not yet send this form.
 CPU executable payload
 
 CPU system payloads use version 1 for both mesh and non-mesh emitters; other
-versions are rejected. This binary payload version is separate from the
-cpuParticleVersion field (also 1) in render configuration JSON.
+versions are rejected.

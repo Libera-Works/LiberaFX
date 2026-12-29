@@ -136,7 +136,7 @@ draw under a slot draws into it while any camera's band draws it (and Unreal and
 
 ### 4.1 Package (format version stays 1)
 
-The scope's render configuration (`render_config` JSON, read by `libera_render_describe`) gains:
+The scope's render configuration gains this (the compiler's form; in a package it is the table `DrawLevels` of the `LFDR` block, read by `libera_render_describe`):
 
 ```json
 "drawLevels": {
@@ -403,7 +403,7 @@ the switch has gone, so an artist can fade one, the other, both or neither. It r
   (instance, view).
 - `transition(levels, entry, tier, state, window) -> LodTransition { drawn, fade, progress, direction }`: drawn = on in
   the current band, or going out inside the window; fade/progress/direction as in §8.2.1.
-- `LbDrawLevels` JSON: `"transition": 0.5` (seconds; absent = 0.5; 0..10).
+- `drawLevels`: `"transition": 0.5` (seconds; absent = 0.5; 0..10).
 - C: `libera_lod_look` steps a view's window, `libera_lod_sees` gives drawn and a double4 (fade, progress, direction, 0).
 
 ### 8.2.3 Editor and MCP

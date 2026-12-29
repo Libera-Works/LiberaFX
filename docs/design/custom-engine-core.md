@@ -113,7 +113,7 @@ Public `SpawnableHost` methods compared with `libera_spawnable_host_*`:
 ## Rules Core applies to GPU payloads (decided 2026-12-11)
 
 Where the engines' readers differed, Core takes the stricter rule. Unknown keys are ignored; values out of range are
-an error with the JSON path (the only optional default: a renderer's `sizeScale`, 1). An object that repeats a member
+an error with the place of the value (the only optional default: a renderer's `sizeScale`, 1). An object that repeats a member
 name is malformed JSON.
 
 - A program has exactly two kernels (Spawn, Update) and one or more RenderSprite steps; Core returns every renderer.
@@ -152,7 +152,7 @@ name is malformed JSON.
    takes its descriptions (CPU Sprite / Model / Metaball renderers, Ribbon renderers, targets, Sort Groups, Render View,
    bounds) and only resolves meshes, materials and textures, checks shader uniforms and rejects what Godot cannot
    draw; its GPU sprite materials and models reach the same resolvers as Core's types (`sprites::MaterialSource`,
-   `draw::Model`), so Godot parses no render configuration JSON. Unreal reads
+   `draw::Model`), so Godot reads no render configuration itself. Unreal reads
    both through Core since 2026-12-11: `ReadDraws` takes `describeRender`'s descriptions, and the Spawnable, package
    import, resource keys, fluid prewarm and the GPU effect asset (`readGpuProgram`) take `readGpuPayload`'s programs;
    Unreal only resolves assets, checks material parameters and picks engine materials. Procedural resources moved into
@@ -161,8 +161,9 @@ name is malformed JSON.
    PFX1), checks its inputs (ids 1..128 bytes and unique, three per pixel operation, for a model only the connected ones, finite defaults within 1e6, canonical source ids), material texture slots (Procedural Texture
    producers in the same configuration) and every draw reference (`proceduralModel` only on Model renderers, each
    naming a resource of its kind), and computes the constant identity and retained bytes (64 MiB per configuration without the pixels of textures,
-   else InsufficientWork; `proceduralVersion` above 1 is UnsupportedBinary). The `proceduralModel` scene node the
-   compiler no longer emits is rejected. Unreal, Godot and Unity build from it and read no procedural JSON.
+   else InsufficientWork). The `proceduralModel` scene node the
+   compiler no longer emits has no place in the block. Unreal, Godot and Unity build from it.
+   Since 2026-12-30 (#589) the render configuration of a scope is an `LFDR` block ([effect-ir.md](effect-ir.md) 4.3): the same functions take its bytes, and a game reads no JSON of an effect.
 2. Done 2026-12-11: Unreal, Godot and Unity use `FrameInputs`, `scopeEmissionWindow` and Core's sort stack; the box of a draw is `resolveBounds` in all three (since #571; only Auto in Unity adds its padding itself).
 3. Done 2026-12-11: `Core/examples/MinimalAdapter` (C, C ABI only) plays fixtures and compares its log with
    `expected/*.log`; `advanceFrame` / `libera_frame_inputs_advance` run publish → advance → drain in one call, with

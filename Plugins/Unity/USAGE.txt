@@ -449,8 +449,8 @@ project-local; automatic engine asset catalog discovery is not implemented.
 
 CPU particle Sprite billboards
 ------------------------------
-Whole-effect CPU packages use LFXP container version 1/package version 1 with
-`cpuParticleVersion: 1` and a `cpuParticles` render-configuration array.
+Whole-effect CPU packages use LFXP container version 1/package version 1; the
+renderers stand in the binary render configuration (`LFDR`).
 Template CPU systems and nested Spawnables use the same format.
 Each CPU Sprite renderer draws every live particle (and composition part) as
 one instance of the built-in unit quad by procedural instancing with its

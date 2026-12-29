@@ -319,12 +319,9 @@ game was not measured.
 
 ### 4.2 Who reads it
 
-| Reader | What | When |
+| Reader (today; the render configuration and the GPU work are blocks since B1) | What | When |
 | --- | --- | --- |
-| Core `LbEffectPlan` → `LbDrawDescription*`, `LbDrawLevels`, `LbMaterialParameters` | render configuration of a scope | load; parsed once for three readers |
-| Core `LbGpuPayload*` | GPU programs, fluids, topology, operator names | load |
-| Core `LbSpawnableHost*` (births, fixed step, tags, quality) | the same render configuration | load |
-| Core `LbSpawnableHostQualityStops`, `LbRenderTargetSlots` | feature levels, slots | load |
+| Core `LbGpuPayloadOperators` | the table of the project's own operators | start of the game |
 | Core `LbGlobalGameIo` | the project's list of shared values | start of the game |
 | Unity `LiberaFxEngineAssetIdentity` | GUID of an asset | **in the editor only**: a finished game does not have this code |
 | Unity `LiberaFxProjectShaders` | list of shaders | start |
@@ -339,7 +336,7 @@ The LFXP container stays. Its three kinds of JSON blobs become blocks, and a lis
 
 | Block | Replaces | Written by |
 | --- | --- | --- |
-| `LFDR`, one for each scope | render configuration, with births, tags, quality and slots in it | converter |
+| `LFDR`, one for each scope (**built**) | render configuration, with births, tags, quality and slots in it | converter |
 | `LFGE`, one for each scope with GPU work (**built**) | GPU programs, fluid programs, the ids of the GPU containers | converter |
 | `LFGI` | shared values of the project | editor and command line |
 | `LFSH` | shader list of the project | the importer of the engine |
@@ -376,6 +373,11 @@ code trusts the block. A refusal gives a reason and the place (*table 3, record 
   records, and a block has one valid form: a name twice, a gap or an unused byte is refused. A scope without GPU work has no block. The C# writer refuses a key that the definition does not know.
   The numbers of a sprite animation that several scopes share are entries of the package's library (kind 4). A `.lfxgpu` file is the same block with one program.
   Counted over the 309 packages of the bundled samples: 27.47 MB became 25.19 MB (8.31 to 8.06 with deflate); the 51 with GPU work 4.41 MB to 2.14 MB (0.97 to 0.73).
+- **As built** (2026-12-30, `LFDR`): the same definition file, generator, reader and writer, with 43 tables. The compiler keeps its JSON; the writer makes the block when a package is saved, and
+  the tools get JSON again when they read one. In the block, an entry of `drawLevels` is a mask of tiers, the bands of each tier and `offAt`; a Vertex Animation is the key of its library entry, and
+  the numbers of a sprite timeline lie in the block or are the library's kind 4, as in `LFGE` (kind 1, a timeline as text, is gone). Core checks the blocks of a package when it loads it, and the plan of
+  an effect opens each once for the births, tags, stops and draws. `cpuParticleVersion` and `proceduralVersion` are gone: the block has one version.
+  The same 309 packages: 25.25 MB became 21.30 MB (8.12 to 6.67 with deflate).
 - **For people** (not built): `LiberaFxConverter inspect <file>` prints a package as JSON, from the same definition. Tests that compare JSON today use it.
 - **The guard** (built): `Tools/Test-JsonReaders.py` searches the files of Core and of the plugins that are in a finished game for a JSON reader (`LbJson.h`, `FJsonSerializer`,
   `JsonUtility`, Godot's `JSON`). `Tools/json-readers.json` holds today's readers with their count, and says when each goes. A file that is not in it fails, and so does a count that is
@@ -421,7 +423,7 @@ Sizes are guessed: S is about one work session of an agent, M two or three, L mo
 | 3-CPU | CPU particles onto the IR; lifetime colour goes (**built 2026-12-30**, time not measured) | M | 1 | equal bits; time of the samples |
 | 3-pixel | Pixel programs onto the IR; joining goes (**built 2026-12-30**, pictures in engines and time not checked) | M | 1 | pictures within one step of 8 bits; time of the largest |
 | B1a (built) | Definition, generator and `LFGE` | L | P2 | equal structures from both forms, for all samples; cut at each length, swapped, wrong offsets |
-| B1b | `LFDR`. Unreal's own reader of the render configuration is gone (**built**) | L | B1a | the same |
+| B1b (built) | `LFDR`; Unreal's own reader of the render configuration went first | L | B1a | the same |
 | B2 | `LFGI`, `LFSH` | M | B1b | table of the guard is empty except for live preview |
 | 4 | Signals, state and groups in the language | L | 2 | all samples can be written |
 | 5 | The file form changes; a conversion step | M | 4 | every sample and past asset converts and gives equal packages |

@@ -141,7 +141,6 @@ The others keep their names, with two exceptions: `review-preflight` is one scri
 `Measure-VmBaseline`, `Measure-ParticleCommit`, `Run-UnityFountainComparison` and `RunGpuCanonical` take their engines along when they are killed. The three
 timing scripts end with 75 when an engine outside every lock kept them from measuring, and with 76 when one ran beside the measurement.
 
-- `CreateRibbonSmokeFixture`: the same packages as before, except for the order of the keys in one JSON object.
 - `RunGpuCanonical` takes the Godot lock for the comparison and makes its folder new itself; it refuses a folder that it did not make.
 - `New-LiveGameSessionRoot` works on Linux and macOS too (mode 0700). On Windows the rights are the same as before.
 - `Measure-VmBaseline` and `Measure-ParticleCommit` run the same programs with the same arguments and write the same tables. `Measure-ParticleCommit`
