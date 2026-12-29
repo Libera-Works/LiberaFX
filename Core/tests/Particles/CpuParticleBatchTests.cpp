@@ -103,8 +103,47 @@ void compareHeard(SpawnableHost& automatic, SpawnableHost& reference)
             std::equal(std::begin(a.position),std::end(a.position),std::begin(b.position)), "Batch changed a Signal of the graph, its value or its place.");
     }
 }
+// #395: an instruction belongs to one node. Every node of a batched stage that calculates a value has a step of its own: one, or one more after each Signal
+// that changes a gate's number it depends on. A node in a branch has none where that branch is closed.
+void requireStepForEachNode(const cpu_particle_detail::System& system, const char* path)
+{
+    for (const auto stage : {0u, 1u}) {
+        if (!system.stages[stage].batched) continue;
+        const auto& bytes = *system.tables->stages[stage].bytes;
+        const auto word = [&](std::size_t at) { auto value = std::uint32_t{}; std::memcpy(&value, bytes.data() + at, 4); return value; };
+        const auto count = word(8);
+        // Header, NODE (16 bytes a node), SMAP (16 bytes a node: the place of its instruction, and its kind at byte 9).
+        const auto map = std::size_t{32} + 8 + word(32 + 4) + 8;
+        auto steps = std::vector<int>(count, 0);
+        for (const auto& step : system.plan(stage).values) ++steps.at(step.node);
+        for (auto node = 0u; node < count; ++node) {
+            const auto kind = bytes[map + node * 16 + 9];
+            const auto inBranch = (word(map + node * 16 + 12) & 0xffffu) != 0xffffu;
+            if (word(map + node * 16) == 0xffffffffu || (kind != 0 && kind != 2 && kind != 5)) continue;
+            if (inBranch ? steps[node] > 1 : system.plan(stage).gates.empty() ? steps[node] != 1 : steps[node] < 1) throw std::runtime_error(std::string(path) + ": stage " + std::to_string(stage) + ", node " + std::to_string(node) +
+                " has " + std::to_string(steps[node]) + " steps.");
+        }
+    }
+}
+// #395: the number of the operation that five nodes were joined into stays unused.
+void requireNoLifetimeColor(const char* path)
+{
+    auto stream = std::ifstream(path, std::ios::binary);
+    require(stream.good(), "Could not read the fixture of the unused operation.");
+    const auto bytes = std::vector<std::uint8_t>(std::istreambuf_iterator<char>(stream), {});
+    auto package = SpawnablePackage{};
+    check(loadSpawnablePackage(bytes.data(), bytes.size(), package));
+    // The read of Age (0x15), as a program names it.
+    constexpr std::uint8_t kLbAge[16] = {0x7c, 0x7e, 0x10, 0x00, 0x25, 0x21, 0x4b, 0xdb, 0xb8, 0xa0, 0x21, 0, 0, 0, 0, 0x15};
+    auto& programs = package.cpuPrograms;
+    auto found = 0;
+    for (auto at = programs.begin(); (at = std::search(at, programs.end(), std::begin(kLbAge), std::end(kLbAge))) != programs.end(); ++found) at[15] = 0x49;
+    require(found != 0, "The fixture reads no Age.");
+    auto host = std::unique_ptr<SpawnableHost>{};
+    require(SpawnableHost::create(std::move(package), {}, host) == Result::UnknownCustomNode, "A package with operation 0x49 was not refused.");
+}
 void compare(const char* path, bool expectBatch, bool expectError = false, Result expectedFailure = Result::DivideByZero,
-    int errorFrame = 1, bool expectSpawn = true, int expectFusion = -1, const char* referencePath = nullptr, bool automaticBatching = true,
+    int errorFrame = 1, bool expectSpawn = true, const char* referencePath = nullptr, bool automaticBatching = true,
     bool anySelection = false)
 {
     auto stream = std::ifstream(path, std::ios::binary);
@@ -118,8 +157,8 @@ void compare(const char* path, bool expectBatch, bool expectError = false, Resul
         require(referenceStream.good(),"Could not read the unoptimized reference package.");
         const auto original=std::vector<std::uint8_t>(std::istreambuf_iterator<char>(referenceStream),{});
         check(loadSpawnablePackage(original.data(),original.size(),referencePackage));
-        require(package.cpuPrograms.size()<referencePackage.cpuPrograms.size(),
-            "Ahead-of-time compilation did not shrink the CPU binary.");
+        require(package.cpuPrograms.size()<=referencePackage.cpuPrograms.size(),
+            "The passes of the converter made the CPU binary larger.");
     }
     std::vector<std::unique_ptr<cpu_particle_detail::System>> systems;
     check(cpu_particle_detail::parse(package.cpuPrograms.data(), package.cpuPrograms.size(),systems));
@@ -155,12 +194,7 @@ void compare(const char* path, bool expectBatch, bool expectError = false, Resul
         // #270: what depends only on the Emitter Matrix runs once per step, not once per block.
         if (movingOwner) require(system->plan(0).frameSteps != 0 && !system->plan(0).sharedColumns.empty(),
             "The Spawn stage computes the Emitter Matrix work for every block.");
-        if (expectFusion>=0) {
-            const auto fused=std::count_if(system->plan(1).values.begin(),system->plan(1).values.end(),
-                [](const auto& step) { return step.kind==cpu_particle_detail::BatchStepKind::LifetimeColor; });
-            if (fused!=expectFusion) throw std::runtime_error(std::string(path)+": expected "+std::to_string(expectFusion)+
-                " fused lifetime operations, got "+std::to_string(fused));
-        }
+        if (expectBatch) requireStepForEachNode(*system, path);
     }
     auto automatic = std::unique_ptr<SpawnableHost>{}, reference = std::unique_ptr<SpawnableHost>{};
     auto options = SpawnableHostOptions{};
@@ -365,10 +399,9 @@ int runAll(int argc, char** argv)
     {
         try
         {
-            liberafx::cpu_particle_batch_tests::compare(argv[3], true, false,
-                liberafx::Result::DivideByZero, 1, true, 1, argv[2]);
-            liberafx::cpu_particle_batch_tests::compare(argv[3], true, false,
-                liberafx::Result::DivideByZero, 1, true, 1, argv[2], false);
+            for (const auto automatic : {true, false})
+                liberafx::cpu_particle_batch_tests::compare(argv[3], true, false,
+                    liberafx::Result::DivideByZero, 1, true, argv[2], automatic);
             std::cout << "AOT and reference CPU paths agree.\n";
             return 0;
         }
@@ -386,20 +419,19 @@ int runAll(int argc, char** argv)
                 if (index+2 >= argc-1) throw std::runtime_error("Supply original and preoptimized packages.");
                 const auto* original=argv[++index];
                 const auto* optimized=argv[++index];
-                liberafx::cpu_particle_batch_tests::compare(optimized,true,false,liberafx::Result::DivideByZero,1,true,1,original);
-                liberafx::cpu_particle_batch_tests::compare(optimized,true,false,liberafx::Result::DivideByZero,1,true,1,original,false);
+                for (const auto automatic : {true, false})
+                    liberafx::cpu_particle_batch_tests::compare(optimized,true,false,liberafx::Result::DivideByZero,1,true,original,automatic);
             } else if (mode == "--optimized") {
                 // The default compile (exports and the preview) against one without the optimizer, on both paths.
                 if (index+2 >= argc-1) throw std::runtime_error("Supply original and optimized packages.");
                 const auto* original=argv[++index];
                 const auto* optimized=argv[++index];
                 for (const auto automatic : {true, false})
-                    liberafx::cpu_particle_batch_tests::compare(optimized,true,false,liberafx::Result::DivideByZero,1,true,-1,
+                    liberafx::cpu_particle_batch_tests::compare(optimized,true,false,liberafx::Result::DivideByZero,1,true,
                         original,automatic,true);
-            } else if (mode == "--fused" || mode == "--unfused") {
-                if (++index >= argc-1) throw std::runtime_error("Supply the lifetime-color fixture.");
-                liberafx::cpu_particle_batch_tests::compare(argv[index],true,false,liberafx::Result::DivideByZero,1,true,
-                    mode=="--fused" ? 1 : 0);
+            } else if (mode == "--unused-operation") {
+                if (++index >= argc-1) throw std::runtime_error("Supply a fixture that reads Age.");
+                liberafx::cpu_particle_batch_tests::requireNoLifetimeColor(argv[index]);
             } else if (mode == "--spawn-fallback") {
                 if (++index >= argc-1) throw std::runtime_error("Supply the unsupported Spawn fixture.");
                 liberafx::cpu_particle_batch_tests::compare(argv[index],true,false,liberafx::Result::DivideByZero,1,false);
@@ -485,7 +517,7 @@ int runAll(int argc, char** argv)
             } else if (mode == "--any") {
                 // Any package (the samples): automatic and interpreter agree whether or not a stage is batched.
                 if (++index >= argc-1) throw std::runtime_error("Supply the package.");
-                liberafx::cpu_particle_batch_tests::compare(argv[index],false,false,liberafx::Result::DivideByZero,1,true,-1,
+                liberafx::cpu_particle_batch_tests::compare(argv[index],false,false,liberafx::Result::DivideByZero,1,true,
                     nullptr,true,true);
             } else liberafx::cpu_particle_batch_tests::compare(argv[index],true);
         }

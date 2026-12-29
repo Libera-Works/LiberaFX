@@ -107,9 +107,6 @@ public sealed partial class VfxProgram
     private readonly VfxCurveInstruction[] _curveInstructions;
     private readonly VfxTableInstruction[] _tableInstructions;
     private readonly GameIoPort[] _gameIoPorts;
-    // Only plain custom kernels (no curves, routes fanout, Game I/O, enum branches, logical events,
-    // Int32 or phase nodes) take the CPU kernel peephole optimizer.
-    private readonly bool _plainCustomKernel;
     private HashSet<Guid> _readByHost = [];
 
     public IReadOnlyList<VfxInstruction> Instructions { get; }
@@ -129,7 +126,7 @@ public sealed partial class VfxProgram
         _branchGuards.Length * 24);
 
     private VfxProgram(VfxInstruction[] instructions, VfxTypedInstruction[] typedInstructions,
-        VfxCustomInstruction[] customInstructions, VfxCurveInstruction[] curveInstructions, bool plainCustomKernel,
+        VfxCustomInstruction[] customInstructions, VfxCurveInstruction[] curveInstructions,
         IReadOnlyList<GameIoPort>? gameIoPorts = null,
         VfxEnumValueInstruction[]? enumValueInstructions = null,
         VfxEnumSelectInstruction[]? enumSelectInstructions = null,
@@ -152,7 +149,6 @@ public sealed partial class VfxProgram
         _valueTypes = valueTypes ?? [];
         _curveInstructions = curveInstructions;
         _gameIoPorts = gameIoPorts?.ToArray() ?? [];
-        _plainCustomKernel = plainCustomKernel;
         Instructions = Array.AsReadOnly(instructions);
         TypedInstructions = Array.AsReadOnly(typedInstructions);
         CustomInstructions = Array.AsReadOnly(customInstructions);

@@ -417,7 +417,6 @@ struct System::ParticleOps final
     static auto collideSceneDepth(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
     static auto worldField(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
     static auto neighbors(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
-    static auto lifetimeColor(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
     static auto deltaEmitterMatrixRow(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
     static auto deltaEmitterPosition(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
     static auto pointSetSample(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result;
@@ -580,21 +579,6 @@ auto System::ParticleOps::neighbors(System& system, const Callback& context, std
     const double scalars[5] = {neighbors.count, neighbors.found ? 1.0 : 0.0, neighbors.nearestId,
         neighbors.nearestDistance, neighbors.complete ? 1.0 : 0.0};
     call.outputs[0] = scalars[selector];
-    return Result::Ok;
-}
-
-auto System::ParticleOps::lifetimeColor(System& system, const Callback& context, std::uint32_t particle, CustomNodeInvocation& call) noexcept -> Result
-{
-    auto& particleData = system.particleData;
-    const auto operation = context.operation;
-    (void)particleData; (void)operation; (void)particle;
-    // The same float steps as the graph it replaces (Age / Lifetime, Clamp 0..1, 1 - x), so both agree bit for bit.
-    const auto age=static_cast<float>(particleData.age[particle]), life=static_cast<float>(particleData.life[particle]);
-    if (life==0) return Result::DivideByZero;
-    const auto ratio=age/life;
-    if (!std::isfinite(ratio)) return Result::NonFinite;
-    call.outputs[0]=call.inputs[0]; call.outputs[1]=call.inputs[4]; call.outputs[2]=call.inputs[8];
-    call.outputs[3]=1.0f-std::max(0.0f,std::min(ratio,1.0f));
     return Result::Ok;
 }
 
@@ -945,7 +929,6 @@ auto System::particleOperation(std::uint32_t operation) noexcept -> ParticleOper
     if (operation == 0x76) return &ParticleOps::collideSceneDepth;
     if (operation == 0x70 || operation == 0x72 || operation == 0x75) return &ParticleOps::worldField;
     if (operation >= 0x67 && operation <= 0x69) return &ParticleOps::neighbors;
-    if (operation == 0x49) return &ParticleOps::lifetimeColor;
     if (operation >= 0x5c && operation <= 0x5f) return &ParticleOps::deltaEmitterMatrixRow;
     if (operation == 0x60) return &ParticleOps::deltaEmitterPosition;
     if (operation == 0x90 || operation == 0x96) return &ParticleOps::pointSetSample;

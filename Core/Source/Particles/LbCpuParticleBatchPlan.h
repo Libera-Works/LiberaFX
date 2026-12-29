@@ -34,7 +34,6 @@ enum class BatchStepKind : std::uint8_t {
     Time,          // #389 the time of the system's owner, one value for the step
     Curve,         // F-Curve sample (aux = first key, auxCount = key count; one input, or none for the owner's time)
     Attribute,     // particle reads (op = particle operation 0x10..0x18; 0x19, an own attribute's number: aux = which)
-    LifetimeColor, // fused lifetime colour (particle operation 0x49)
     Call,          // a stateless custom parameter node called per particle (also particle operations with `current`)
     CallBatch,     // a custom node's functionBatch entry over the block
     OwnerPhase,    // #316 the phase of the system's owner (op 0: Current Phase, 1: Phase Time)
@@ -195,8 +194,6 @@ struct ParticleBatchPlan final {
     const CustomNodeBinding* bindings = nullptr;
     const std::uint8_t* curves = nullptr;  // the program's CURV keys
     const std::uint8_t* curveLuts = nullptr;  // #270: the program's CLUT payload
-    // Statistics for tests: lifetime-colour chains folded into one step.
-    std::uint32_t fusedLifetimeColors = 0;
     // #151: every call is a particle callback or a Core built-in, so blocks may run on several threads at once (a
     // host's own custom node may not be thread-safe).
     bool threadSafe = true;

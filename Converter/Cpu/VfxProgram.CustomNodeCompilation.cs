@@ -824,15 +824,8 @@ public sealed partial class VfxProgram
             ? new VfxNodeValueTypes(table.Outputs.Length == 0 ? GraphValueType.None : GraphType(table.Outputs[0].Type),
                 table.Inputs.Select(input => GraphType(input.Type)).ToArray())
             : CreateValueTypes(typedCode[index].Opcode, node, effective[node.Id])).ToArray();
-        var hasInt32 = valueTypes.Any(item => item.OutputType == GraphValueType.Int32 ||
-            item.InputTypes.Contains(GraphValueType.Int32));
-        var hasEnumBranches = enumValueCode.Count != 0 || enumSelectCode.Count != 0 || branchGuards.Count != 0;
-        var plainCustomKernel = !nodes.Any(node => node.Kind.Value is "CurrentPhase" or "PhaseTime" or
-            "EnterStart" or "EnterLoop" or "EnterEnd" or "LoopClock" or "QualityBranch" or "SignalCaptureVector4") &&
-            !hasInt32 && logicalCode.Count == 0 && !hasEnumBranches && gameIoPorts.Count == 0 &&
-            extraRoutes == 0 && curveCode.Count == 0;
         var program = new VfxProgram(legacy, typedCode, customCode.ToArray(), curveCode.ToArray(),
-            plainCustomKernel, gameIoPorts, enumValueCode.ToArray(), enumSelectCode.ToArray(), branchGuards.ToArray(),
+            gameIoPorts, enumValueCode.ToArray(), enumSelectCode.ToArray(), branchGuards.ToArray(),
             logicalCode.ToArray(), logicalSignalRoutes.ToArray(), valueTypes,
             order.Select((_, index) => tableCode.TryGetValue(index, out var table) ? table : default)
                 .Where(table => table.NodeId != Guid.Empty).ToArray())

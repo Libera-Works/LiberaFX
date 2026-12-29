@@ -700,7 +700,7 @@ auto System::buildTables(const CustomNodeDescriptor* registry, std::size_t regis
     add(0x42, 3, false, {3, 3}, false);
     add(0x43, 3, false, {3, 1}, false);
     add(0x44, 3, false, {3, 1}, false);
-    add(0x49, 4, false, {1, 1, 1}, false);
+    // 0x49 was one operation for the five nodes of a lifetime colour. It stays unused (#395): a program that has it is UnknownCustomNode.
     // Point Sets: sample {set, domain, index, stream}, read {location, attribute} by
     // width (2, 3, 4, color), count {set, domain}, Location read {slot} / write {slot, location}.
     add(0x90, 4, false, {1, 1, 1, 1}, false);

@@ -9,8 +9,8 @@ public static partial class CpuParticleCompilationTests
     // optimize each system's kernels and keep the systems in order.
     private static void VerifyMultiSystemOptimization()
     {
-        var graph = CreateFusableLifetimeFadeGraph();
-        var second = CreateFusableLifetimeFadeGraph().Nodes.Single(Cpu);
+        var graph = CreateLifetimeFadeGraph();
+        var second = CreateLifetimeFadeGraph().Nodes.Single(Cpu);
         Require(graph.Nodes.All(node => node.Id != second.Id), "The second CPU system must be a separate node.");
         var twoSystems = graph with { Nodes = [.. graph.Nodes, second with { Name = second.Name + " 2", X = second.X + 400 }] };
         var source = SpawnableGroupPackage.Compile(twoSystems, options: new VfxCompileOptions { OptimizeCpuParticleKernels = false });
@@ -18,7 +18,6 @@ public static partial class CpuParticleCompilationTests
         var optimized = SpawnableGroupPackage.Compile(twoSystems);
         Require(BinaryPrimitives.ReadInt32LittleEndian(optimized.CpuPrograms.AsSpan(4)) == 2,
             "Distribution compilation must keep both CPU systems.");
-        Require(optimized.CpuPrograms.Length < source.CpuPrograms.Length,
-            "Distribution compilation must fuse the lifetime colour in both CPU systems.");
+        Require(!optimized.CpuPrograms.SequenceEqual(source.CpuPrograms), "Distribution compilation must run its passes.");
     }
 }

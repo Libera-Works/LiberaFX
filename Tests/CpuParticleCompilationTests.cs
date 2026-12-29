@@ -11,7 +11,7 @@ namespace LiberaFx.Tests;
 
 public static partial class CpuParticleCompilationTests
 {
-    internal static GraphSnapshot CreateFusableLifetimeFadeGraph()
+    internal static GraphSnapshot CreateLifetimeFadeGraph()
     {
         var graph = ParticleSamples.Create("CpuFountain");
         var system = graph.Nodes.Single(Cpu);
@@ -48,14 +48,19 @@ public static partial class CpuParticleCompilationTests
 
     private static void VerifyAheadOfTimeKernels()
     {
-        var graph = CreateFusableLifetimeFadeGraph();
+        var graph = CreateLifetimeFadeGraph();
         var saved = JsonSerializer.Deserialize<GraphSnapshot>(JsonSerializer.Serialize(graph))!;
         var original = SpawnableGroupPackage.Compile(graph,
             options: new VfxCompileOptions { OptimizeCpuParticleKernels = false });
         var optimized = SpawnableGroupPackage.Compile(graph);
-        // #144: typed programs have variable-size instructions; the fused kernel must still make the binary smaller.
-        Require(optimized.CpuPrograms.Length < original.CpuPrograms.Length,
-            "Distribution compilation must remove the fused instructions.");
+        // #395: the nodes of a lifetime colour keep their own instructions: no pass joins them.
+        foreach (var program in new[] { original, optimized })
+        {
+            foreach (var type in new[] { "7c7e1000-2521-4bdb-b8a0-210000000014", "7c7e1000-2521-4bdb-b8a0-210000000015",
+                "74305ac1-91b2-4c33-8d44-000000000014", "74305ac1-91b2-4c33-8d44-00000000002f" })
+                Require(program.CpuPrograms.AsSpan().IndexOf(new Guid(type).ToByteArray(bigEndian: true)) >= 0, $"Lifetime, Age, Clamp and Compose keep their instructions: {type} is gone.");
+            Require(program.CpuPrograms.AsSpan().IndexOf(new Guid("7c7e1000-2521-4bdb-b8a0-210000000049").ToByteArray(bigEndian: true)) < 0, "The operation that joined them is gone.");
+        }
         Require(original.ParentBytecode.SequenceEqual(optimized.ParentBytecode),
             "CPU kernel optimization must preserve the outer effect program.");
         Require(GraphSnapshot.ContentEquals(graph, saved), "Offline optimization must preserve the editable source graph.");
@@ -71,7 +76,6 @@ public static partial class CpuParticleCompilationTests
         Require(BinaryPrimitives.ReadUInt32LittleEndian(mesh.CpuPrograms) == LiberaFx.Models.FormatVersions.CpuParticlePackage,
             "CPU payloads that read a Point Set use the same version.");
         VerifyPointSetVertexAndCounts();
-        // #144 stage 4: the offline package optimizer is gone; the batch planner fuses the same chain at load time.
         VerifyMultiSystemOptimization();
     }
 

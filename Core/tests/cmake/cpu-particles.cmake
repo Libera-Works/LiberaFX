@@ -11,7 +11,8 @@ if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
     add_test(NAME liberafx_cpu_particle_batch_tests COMMAND liberafx_cpu_particle_batch_tests
         --aot "${batch}/CpuFountain-1000.lfxp" "${batch}/CpuFountain-aot-1000.lfxp"
         --aot "${batch}/CpuFountain-retirement.lfxp" "${batch}/CpuFountain-aot-retirement.lfxp"
-        --fused "${batch}/CpuFountain-1000.lfxp" "${batch}/CpuFountain-retirement.lfxp"
+        --unused-operation "${batch}/CpuFountain-1000.lfxp"
+        "${batch}/CpuFountain-1000.lfxp" "${batch}/CpuFountain-retirement.lfxp"
         "${batch}/CpuMatrix-1000.lfxp" "${batch}/CpuFountain-move-1000.lfxp"
         "${batch}/comparison/engine-fountain-visual.lfxp" "${batch}/comparison/engine-fountain-sim-1k.lfxp"
         --moving "${batch}/comparison/engine-fountain-sim-1k.lfxp"
@@ -25,7 +26,7 @@ if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
         --count-error "${batch}/CpuLogical-late-error.lfxp"
         "${fallback}")
     add_test(NAME liberafx_cpu_particle_batch_event_tests COMMAND liberafx_cpu_particle_batch_tests
-        --unfused "${batch}/CpuBatch-math.lfxp" "${batch}/CpuBirth-zero-life.lfxp"
+        "${batch}/CpuBatch-math.lfxp" "${batch}/CpuBirth-zero-life.lfxp"
         --birth-divide "${batch}/CpuBirth-divide.lfxp" --birth-mixed "${batch}/CpuBirth-mixed.lfxp"
         "${batch}/CpuBirth-neighbor.lfxp" --spawn-fallback "${batch}/CpuBirth-unsupported.lfxp" --divide-zero "${batch}/CpuBatch-divide-zero.lfxp"
         --mixed-error "${batch}/CpuBatch-error-order.lfxp" --late-error "${batch}/CpuBatch-late-error.lfxp"

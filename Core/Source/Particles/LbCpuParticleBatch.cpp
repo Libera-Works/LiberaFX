@@ -66,74 +66,6 @@ auto signalRelay(const CustomNodeDescriptor* descriptor) noexcept -> bool
            descriptor->inputCount == 0 && descriptor->branchCount == 1;
 }
 
-// A Core builtin arithmetic node (`74305ac1-91b2-4c33-8d44-0000000000<id>`), not a host override of its UUID.
-auto builtinMath(const CustomNodeDescriptor* descriptor, std::uint8_t id) noexcept -> bool
-{
-    constexpr std::uint8_t prefix[15] = {0x74, 0x30, 0x5a, 0xc1, 0x91, 0xb2, 0x4c, 0x33, 0x8d, 0x44, 0, 0, 0, 0, 0};
-    if (descriptor == nullptr || std::memcmp(descriptor->typeId, prefix, sizeof(prefix)) != 0 || descriptor->typeId[15] != id) return false;
-    auto count = std::size_t{};
-    const auto* nodes = builtinNodes(count);
-    return std::any_of(nodes, nodes + count, [&](const CustomNodeDescriptor& node) { return &node == descriptor; });
-}
-
-// Lifetime colour: Age / Lifetime -> Clamp(0, 1) -> 1 - x -> Compose(r, g, b, x) becomes one step, as the compiler's
-// distribution peephole (VfxProgram.OptimizeCpuKernel) does for the interpreter. The step computes the same float
-// operations (particle operation 0x49), so the result is bit-identical; every removed value must have one consumer.
-// Returns the number of chains fused.
-auto fuseLifetimeColor(cpu_particle_detail::ParticleBatchPlan& plan, const std::vector<std::uint32_t>& constantColumns)
-    -> std::uint32_t
-{
-    using cpu_particle_detail::BatchStepKind;
-    auto uses = std::vector<std::uint32_t>(plan.columns, 0);
-    for (const auto column : plan.inputs) ++uses[column];
-    auto producer = std::vector<std::uint32_t>(plan.columns, kLbNoColumn);
-    for (auto index = 0u; index < plan.values.size(); ++index) producer[plan.values[index].output] = index;
-    const auto constant = [&](std::uint32_t column, float value) {
-        return std::find(constantColumns.begin(), constantColumns.end(), column) != constantColumns.end() &&
-               plan.initial[column] == value;
-    };
-    // The step that produces `column` alone, if its result has exactly one consumer.
-    const auto single = [&](std::uint32_t column) -> cpu_particle_detail::BatchStep* {
-        if (column >= plan.columns || uses[column] != 1 || producer[column] == kLbNoColumn) return nullptr;
-        return &plan.values[producer[column]];
-    };
-    const auto input = [&](const cpu_particle_detail::BatchStep& step, unsigned index) { return plan.inputs[step.firstInput + index]; };
-    const auto call = [&](const cpu_particle_detail::BatchStep* step, std::uint8_t id, unsigned inputs) {
-        return step && (step->kind == BatchStepKind::Call || step->kind == BatchStepKind::CallBatch) &&
-               step->inputCount == inputs && builtinMath(plan.bindings[step->node].descriptor, id);
-    };
-    std::vector<bool> removed(plan.values.size(), false);
-    auto fused = std::uint32_t{};
-    for (auto& compose : plan.values)
-    {
-        if (!call(&compose, 47, 4)) continue;
-        auto* subtract = single(input(compose, 3));
-        if (!subtract || subtract->kind != BatchStepKind::Table || subtract->op != static_cast<std::uint16_t>(vm::LbVmOp::SubtractF1) ||
-            !constant(input(*subtract, 0), 1.0f))
-            continue;
-        auto* clamp = single(input(*subtract, 1));
-        if (!call(clamp, 20, 3) || !constant(input(*clamp, 1), 0.0f) || !constant(input(*clamp, 2), 1.0f)) continue;
-        auto* divide = single(input(*clamp, 0));
-        if (!divide || divide->kind != BatchStepKind::Table || divide->op != static_cast<std::uint16_t>(vm::LbVmOp::DivideF1)) continue;
-        auto* age = single(input(*divide, 0));
-        auto* life = single(input(*divide, 1));
-        if (!age || !life || age->kind != BatchStepKind::Attribute || age->op != 0x15 || life->kind != BatchStepKind::Attribute ||
-            life->op != 0x14)
-            continue;
-        for (const auto* step : {subtract, clamp, divide, age, life}) removed[static_cast<std::size_t>(step - plan.values.data())] = true;
-        compose.kind = BatchStepKind::LifetimeColor;
-        compose.changes = cpu_particle_detail::ValueChange::Particle;
-        compose.op = 0x49;
-        compose.inputCount = 3;
-        ++fused;
-    }
-    auto kept = std::size_t{};
-    for (auto index = 0u; index < plan.values.size(); ++index)
-        if (!removed[index]) plan.values[kept++] = plan.values[index];
-    plan.values.resize(kept);
-    return fused;
-}
-
 // #270: puts the steps every particle shares first (constants, then this step's bound inputs) and lists the columns of
 // theirs that the remaining steps and the commands read. A step's class is at least that of its inputs and every result
 // has columns of its own, so the order within a class is enough.
@@ -551,7 +483,6 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
             {
                 const auto operation = callback->operation;
                 if (operation >= 0x10 && operation <= 0x18) step.kind = BatchStepKind::Attribute;
-                else if (operation == 0x49) step.kind = BatchStepKind::LifetimeColor;
                 else if (pureParticleOperation(operation))
                 {
                     step.kind = BatchStepKind::Call;
@@ -722,7 +653,6 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
         }
         case BatchStepKind::Curve:
         case BatchStepKind::Attribute:
-        case BatchStepKind::LifetimeColor:
         case BatchStepKind::Compare:
         case BatchStepKind::Gate:
         case BatchStepKind::Temporal: markFinite(0, outputCount); break;
@@ -903,13 +833,6 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
     }
     // A Signal node nothing reaches could be dispatched some other way.
     if (std::any_of(signalNodes.begin(), signalNodes.end(), [&](std::uint32_t index) { return !visited[index]; })) return F::SignalFlow;
-    auto constantColumns = std::vector<std::uint32_t>{};
-    for (const auto& cached : map.constants)
-    {
-        const auto uniform = std::any_of(plan.uniforms.begin(), plan.uniforms.end(),
-            [&](const BatchUniform& entry) { return entry.column == cached.second; });
-        if (!uniform) constantColumns.push_back(cached.second);
-    }
     // #437: which columns a spread birth fills for itself.
     for (const auto& io : stage.io)
     {
@@ -923,7 +846,6 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std:
                 uniform.emitterEntry = io.emitterRow * 4 + io.component + uniform.word - parameter.offset;
     }
     if (plan.extras) plan.extras->publishes = plan.extras->outputs.size() + plan.extras->signalOutputs.size();
-    plan.fusedLifetimeColors = fuseLifetimeColor(plan, constantColumns);
     gatherSharedSteps(plan);
     return F::None;
 }

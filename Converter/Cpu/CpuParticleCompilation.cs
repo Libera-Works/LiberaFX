@@ -293,12 +293,10 @@ public static partial class CpuParticleCompilation
                     throw new InvalidDataException("Particle stage graphs cannot contain Draw nodes; use CpuParticleSpriteDraw in the container.");
                 }
                 GuidId(writer, entry.SingleOrDefault()?.Id ?? Guid.Empty);
-                var optimize = io.Count == 0 && options?.OptimizeCpuParticleKernels != false && options?.IncludePreviewDebugDraw != true;
-                if (optimize) program = program.OptimizeCpuKernel();
                 // #144: optimized (non-live, non-debug) stage programs share value words between temporaries.
                 // #270: distribution builds (bound inputs included: their nodes are pinned) run the converter IR passes.
                 var irPasses = options?.OptimizeCpuParticleKernels != false && options?.IncludePreviewDebugDraw != true;
-                var bytes = program.ToPackageBinary(new VfxEncodeOptions(ShareValues: optimize,
+                var bytes = program.ToPackageBinary(new VfxEncodeOptions(ShareValues: irPasses && io.Count == 0,
                     PinnedNodes: io.Select(port => port.NodeId).ToHashSet(), Optimize: irPasses));
                 writer.Write(bytes.Length);
                 writer.Write(bytes);

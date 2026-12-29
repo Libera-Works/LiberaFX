@@ -744,26 +744,6 @@ auto System::runBatchSteps(BatchWork& work, std::size_t firstStep, std::size_t l
             if (!finiteWords(out, count, size, work.width)) return Result::NonFinite;
             break;
         }
-        case BatchStepKind::LifetimeColor:
-        {
-            // Particle operation 0x49: Age / Lifetime, Clamp 0..1, 1 - x, in float.
-            const auto* red = work.column(plan.inputs[step.firstInput]);
-            const auto* green = work.column(plan.inputs[step.firstInput + 1]);
-            const auto* blue = work.column(plan.inputs[step.firstInput + 2]);
-            for (auto p = std::size_t{}; p < size; ++p)
-            {
-                const auto age = static_cast<float>(data.age[particles[p]]), life = data.life[particles[p]];
-                if (life == 0) return Result::DivideByZero;
-                const auto ratio = age / life;
-                if (!std::isfinite(ratio)) return Result::NonFinite;
-                out[p] = red[p];
-                out[work.width + p] = green[p];
-                out[2 * work.width + p] = blue[p];
-                out[3 * work.width + p] = 1.0f - std::max(0.0f, std::min(ratio, 1.0f));
-            }
-            if (!finiteWords(out, 4, size, work.width)) return Result::NonFinite;
-            break;
-        }
         case BatchStepKind::Compare: compare(work, step, data, particles, size); break;
         case BatchStepKind::Gate: startGate(work, plan.gates[step.aux], data, particles, size); break;
         case BatchStepKind::GateSignal: status = signalGate(work, step, data, particles, size, quality); break;
