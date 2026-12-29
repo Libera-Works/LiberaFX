@@ -84,7 +84,8 @@ Safe independent text frontend, same typed IR:
   GpuSamples.CreateEmitter() includes spawn, gravity, motion and lifetime fade.
 
 Fixed-interpreter export:
-  RegisterKernels contain immutable typed SSA instructions. There is no
+  RegisterKernels contain the instructions of the shared IR (Converter/Ir,
+  effect-ir.md), each with the node it comes from. There is no
   interpreter in the managed compiler; Unreal has an engine-side interpreter.
   CompiledRegisterKernel.SerializeLittleEndian() exports bounded POD packets.
   Header64: LGPK@0, version1@4, instructionStride32@8, count@12,
@@ -119,8 +120,8 @@ replacement for Core or a second author-added effect entry point. The managed
 LiberaFx.Converter.Gpu compiler is tooling only.
 
 GPU ABI v1 binds 80-byte particle records and 48-byte uniform records. LGPK
-uses the bounded little-endian 64-byte header and instruction layout described
-in RegisterBytecode.cs. SourceExport never means the GPU executed. Unreal,
+uses the bounded little-endian 64-byte header described in RegisterBytecode.cs
+and the 32-byte instructions of GpuPacketEncoder.cs. SourceExport never means the GPU executed. Unreal,
 Unity and Godot run LGPK on the one interpreter generated from the shader SDK.
 All run every instruction; there is no list per engine (gpu-backends.md, #392).
 GpuProgramBudget checks what is the same everywhere: 512 register words per

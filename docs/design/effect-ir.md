@@ -110,8 +110,11 @@ It replaces three forms (counted):
 | Today | Where | What it knows about its nodes |
 | --- | --- | --- |
 | `ProgramIr`: one plan for each node | `Converter/Cpu/VfxProgram.Ir.cs`, passes in `VfxProgram.IrPasses.cs` | one plan is one node |
-| `KernelGraph`: nodes with text ids | `Converter/Gpu`, passes in `GpuUnreadValues.cs`, `RegisterBytecode.cs` | `InstructionMapping` (instruction → node) |
+| `KernelGraph`: nodes with text ids. **Replaced 2026-12-30** after its lowering (`GpuIr.cs`); it stays the form in which a kernel is written and saved | `Converter/Gpu` | each lowered operator has an owner |
 | `PixelProgramValues` | `Converter/Cpu/PixelProgram*.cs` | `Owners`: a list, because steps are joined today |
+
+**Built 2026-12-30** as a project of its own, `Converter/Ir`, which knows no graph, no packet and no operation by name. GPU particles, GPU Render Graphs, GPU
+ribbons, Custom Topologies and CPU sprites that the GPU draws go through it, with the same packets as before. CPU particles and pixel programs still have their own forms.
 
 ### 2.2 One instruction
 
@@ -122,6 +125,8 @@ It replaces three forms (counted):
 | `Inputs` | for each: a value, and which lane of it; or a constant; or a parameter |
 | `Node` | the one node it comes from |
 | `SharedBy` | further nodes that calculated exactly the same. Only the sharing pass writes it |
+| `Words` | the settings in exact bits (slot, index of a table, constant). The target binds them after the unread values are gone, as its tables hold only what is read |
+| `Region` | reads count as equal only inside one region |
 
 The table is `Editor/Assets/Vm/Operations.json`, extended by the GPU and pixel numbers. Flags of an operation: may fail, works lane by lane,
 reads the particle, reads outside, has an effect. The passes ask these flags and never the name of an operation.
@@ -140,6 +145,8 @@ named calls. A pass does not look into them; an equal call to a pure one is made
 | Read a lane directly | registers are lanes already | – | yes | yes |
 | Give out registers | yes | yes | yes, at most 512 words | yes, at most 8 |
 
+- The GPU does not fold constants yet. The pass is there (`IrPasses.FoldConstants`) and takes the calculation from the target; the converter has no exact one for GPU
+  operations, and folding changes the packets.
 - The second column stays without passes because games set parameters there by node.
 - An unread CPU value that may fail stays, so errors stay where they were. A GPU operation cannot fail.
 - Multiply-add is an operation that the author places. On the CPU it rounds twice (`a * b`, then `+ c`), on the GPU it is held to a tolerance.
@@ -160,6 +167,20 @@ samples and all three targets:
 4. For *has instructions*, the operations are those that this node gives when it is lowered alone. This finds a node that took
    over the work of another one.
 5. A counter-test: two passes made for the test, one that joins Multiply and Add and one that forgets an owner, must both be refused.
+
+**The test** is `--ir-owners` (`Tests/IrOwnerTests.cs`, all bundled samples); `IrTests` (`Converter/Gpu.Tests`) has the passes and thirteen kinds of wrong ones. How it does
+what is above:
+
+- `IrAccount` compares the instructions before and after the passes (points 1 to 3, and that nothing moved).
+- Point 4 is asked where a node becomes operators: each node is translated or lowered again and sees nothing of its inputs but their types and plain numbers. Variables and
+  the converter's own steps (spawn shape, goals, start values) are not asked; what such a step adds belongs to the step.
+- The last state is *only a place*, wider than *only a lane*: also a reroute, and a node that passes a value on as it is.
+- A value that the front end made once for two nodes is written down for both (`AlsoFor`) and taken away by the sharing pass.
+- The owner is the node as the last graph has it. Steps before the kernel (Graph Groups in kernels, Facing, SDF Collide, a shape by name) make new nodes with derived ids; the
+  way from those back to the author's node is not kept yet.
+
+Counted: 939 kernels in 105 samples, 46,953 instructions. Of the nodes, 37,560 have instructions, 5,004 are constants, 3,768 shared, 10,059 places and 2,679 unread. No
+instruction joins two nodes.
 
 **A lane read** is the one case that needs a word. `Component` makes no calculation; the operand of its reader names the lane. This is in on the
 GPU, and `Component` was 39 % of the GPU instructions (counted). By the letter of the rule, the reader now does what two nodes say.
@@ -334,7 +355,7 @@ Sizes are guessed: S is about one work session of an agent, M two or three, L mo
 | P3 | Ribbons read names; Custom0..2 leave the list (layout 3b, 3c) | M | – | ribbon samples in three engines |
 | 1 | Library without UI: reader, IR, passes, writers. **Built 2026-12-30** (`Converter/Compiler`, one-vm-source.md section 3.0) | L | – | a test of its references; same packages, byte for byte |
 | 2 | Graph ⇄ language | L | 1 | all samples there and back: equal graph, equal package bytes |
-| 3-GPU | GPU onto the IR, with the owner test; then the new record (layout 4, 5) | L | 1, P3 | first equal packets, then equal values and pictures in three engines, then timing |
+| 3-GPU | GPU onto the IR, with the owner test (**built 2026-12-30**); then the new record (layout 4, 5) | L | 1, P3 | first equal packets, then equal values and pictures in three engines, then timing |
 | 3-CPU | CPU particles onto the IR; lifetime colour goes | M | 1 | equal bits; time of the samples |
 | 3-pixel | Pixel programs onto the IR; joining goes | M | 1 | pictures within one step of 8 bits; time of the largest |
 | B1 | Definition, generator and `LFDR`, `LFGE` | L | P2 | equal structures from both forms, for all samples; cut at each length, swapped, wrong offsets |

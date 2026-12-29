@@ -245,6 +245,8 @@ For the constraints, in this order:
 
 ## 3. Stage 2: one IR in the converter
 
+**Built for the GPU (2026-12-30):** `Converter/Ir`, see [effect-ir.md](effect-ir.md), section 2. The CPU's and the pixels' forms follow.
+
 ### 3.0 First step: a library of its own (decided 2026-12-27)
 
 The models of a graph, their reading, the IR, the optimiser and the writers become one library that knows no user interface. The editor and the command-line converter call it.
