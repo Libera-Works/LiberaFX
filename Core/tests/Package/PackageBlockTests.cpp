@@ -128,7 +128,9 @@ void wrongWords()
             put(changed, at, value);
             if (open(changed).fault != BlockFault::None)
             {
-                LIBERAFX_CHECK(at < 8 || open(changed).fault == BlockFault::Damaged);
+                // The version, and which table an entry is or how large its records are while they fit: another tool wrote them.
+                const auto records = at >= sizeof(BlockHeader) && at < sizeof(BlockHeader) + word(bytes, 12) * sizeof(TableEntry) && at % sizeof(TableEntry) <= 4;
+                LIBERAFX_CHECK(at < 8 || records || open(changed).fault == BlockFault::Damaged);
                 continue;
             }
             LIBERAFX_CHECK(at >= sizeof(BlockHeader) + word(bytes, 12) * sizeof(TableEntry) || value == word(bytes, at));
@@ -165,6 +167,12 @@ void places()
     wrong(at(scope, offsetof(GpuScopeRecord, programs) + 4), 0xffffffffu, "field programs names rows at a wrong place");
     wrong(at(scope, offsetof(GpuScopeRecord, programs) + 4), 0, "has rows that nothing names");
     wrong(40, 2, "is at a wrong place or has a wrong size");
+    {
+        // Records of another size: the block of another version of the tool, as no format has another number yet.
+        auto changed = bytes;
+        put(changed, 36, word(bytes, 36) + 8);
+        refused(changed, "export the effect again", BlockFault::Unsupported);
+    }
     // An id of zeros, a number that is none, names that are no text.
     auto changed = bytes;
     std::fill_n(changed.begin() + static_cast<std::ptrdiff_t>(at(block.table<GpuContainerRecord>()[1], 0)), 16, std::uint8_t{});

@@ -225,9 +225,15 @@ auto Block::open(const BlockInfo& info, const std::uint8_t* bytes, std::size_t s
         const auto from = next(end);
         const auto length = std::uint64_t{entry.count} * entry.recordBytes;
         if (entry.table >= info.tableCount || (index != 0 && entry.table <= entries[index - 1].table) ||
-            entry.recordBytes != info.records[entry.table].bytes || entry.count == 0 || entry.offset != from || from > size || length > size - from ||
+            entry.count == 0 || entry.offset != from || from > size || length > size - from ||
             !zero(bytes, end, from))
             return damaged(message, block + "table " + std::to_string(index) + " is at a wrong place or has a wrong size");
+        // Until the first release every format is version 1, so records of another size are the sign of another tool.
+        if (entry.recordBytes != info.records[entry.table].bytes)
+        {
+            message = "The records of the " + block + "table " + std::to_string(index) + ", have another size than this runtime reads: export the effect again.";
+            return BlockFault::Unsupported;
+        }
         tables[entry.table] = {bytes + from, entry.count};
         check.counts[entry.table] = entry.count;
         end = from + length;
