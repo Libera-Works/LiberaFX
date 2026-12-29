@@ -558,7 +558,6 @@ void FPreparedCpuSprite::StartArrays(SIZE_T particleBytes)
     GivingTurns = FMath::Max(GivingTurns - 1, 0);
     const auto start = [give](auto& array) { if (give) array.Empty(); else array.Reset(); }; // empty: growing copies nothing
     start(Particles);
-    start(Custom);
     start(Materials);
     start(Extras);
     start(MaterialBytes);
