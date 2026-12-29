@@ -61,7 +61,7 @@ Parent/backend integration APIs (LiberaFx.Services):
   GpuProgramDeliveryService.Containers(GraphSnapshot)
   GpuProgramDeliveryService.Validate(GraphSnapshot) -> container+Core diagnostics
   GpuProgramDeliveryService.Create(graph,programSequence)
-    -> deliveries {programSequence,nodeId,canonicalJson,metadata,
+    -> deliveries {programSequence,nodeId,metadata,
                    registerKernels:[{id,stage,base64}],resourceAssetPaths}
 Metadata is Core GpuExportMetadata, including canonical contentHash, flow/kernel
 dispatch sizes and the 80-byte particle ABI. LGPK packets

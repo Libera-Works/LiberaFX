@@ -468,9 +468,6 @@ private:
     bool bDynamicSpawnRate = false;
 
     UPROPERTY()
-    FString CanonicalJson;
-
-    UPROPERTY()
     FString ContentHash;
 
     UPROPERTY()

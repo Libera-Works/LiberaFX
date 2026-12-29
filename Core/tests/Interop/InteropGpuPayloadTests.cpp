@@ -67,7 +67,6 @@ auto walk(LiberaGpuPayloadHandle handle) -> std::uint32_t
         // Programs that draw topologies keep a pass per instance (docs/design/gpu-children.md §5).
         require(program.topologyDrawCount == 0 || program.batchFallback == LIBERA_GPU_BATCH_FALLBACK_TOPOLOGY);
         require(text(handle, LIBERA_GPU_STRING_CONTENT_HASH, p, 0, 0).size() == 64);
-        require(!text(handle, LIBERA_GPU_STRING_CANONICAL_JSON, p, 0, 0).empty());
         auto constraints = LiberaGpuConstraints{};
         constraints.structSize = sizeof(constraints);
         for (auto c = 0u; c <= program.constraintCount; ++c)
@@ -326,7 +325,7 @@ auto delivery(const std::string& nodeId) -> std::string
     std::snprintf(table, sizeof(table), "%08x", liberafx::gpu::kLbGpuBuiltInTableHash);
     const auto packs = R"("operators":[],"operatorPacks":[{"id":"libera.nodes.gpu","table":")" +
         std::string(table) + R"("}],)";
-    return R"({"nodeId":")" + nodeId + R"(","canonicalJson":"{}","metadata":{"version":1,"purpose":"SourceExport",)"
+    return R"({"nodeId":")" + nodeId + R"(","metadata":{"version":1,"purpose":"SourceExport",)"
         R"("runtimeExecuted":false,"particleStride":80,"programId":"p","contentHash":)"
         R"("44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a","capacity":10,"customFloatStride":0,)"
         R"("hasSpawnRate":true,"spawnRate":5,"dynamicSpawnRate":false,"resources":[],"kernels":[{"id":")" + std::string(spawn) +

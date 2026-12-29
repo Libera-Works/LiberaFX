@@ -2,7 +2,7 @@
 
 // #139 GPU payloads: Core reads one scope's packaged GPU JSON (the GPU container snapshots, the GPU program manifest
 // and the scope's render configuration) once and returns what the engine runs, with every engine-neutral rule
-// applied: canonical hash, strict Base64, LGPK packet validation, resource and Field contracts, renderer bindings
+// applied: strict Base64, LGPK packet validation, resource and Field contracts, renderer bindings
 // (Render Graph contracts, Target and Sort Group, bounds), topology draws (Custom Topology and Ribbon Render Graph
 // packets), Field sources, Particle Fields, constraints, Fluid 2D / 3D programs, generated draw bindings, Local Field
 // ancestors and the per-program bindings of the render configuration (Draw / Emitter Matrix rows, dynamic spawn
@@ -312,7 +312,7 @@ struct NodePackUse final {
 
 struct Program final {
     Id nodeId{};
-    std::string programId, contentHash, canonicalJson;
+    std::string programId, contentHash;
     std::uint32_t capacity = 0, customFloatStride = 0;
     std::optional<double> spawnRate; // the authored rate (metadata.hasSpawnRate)
     // A rate wired from the graph (metadata.dynamicSpawnRate with the scope's gpuSpawnRates binding).
@@ -492,7 +492,7 @@ LIBERA_RUNTIME_CORE_API auto validateKernelPacket(const std::uint8_t* packet, st
 // 16 bytes of the SHA-256 of the id's UTF-8 text.
 LIBERA_RUNTIME_CORE_API auto kernelKey(const std::string& kernelId) -> Id;
 
-// SHA-256 of bytes as 64 lowercase hex digits (the canonicalJson / contentHash rule).
+// SHA-256 of bytes as 64 lowercase hex digits (the form of contentHash).
 LIBERA_RUNTIME_CORE_API auto sha256Hex(const std::uint8_t* bytes, std::size_t byteCount) -> std::string;
 
 // Strict canonical Base64 (standard alphabet, required padding, zero unused bits, no whitespace).

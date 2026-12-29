@@ -9,7 +9,7 @@ is not the removed raw LFXB effect asset. The APIs below also describe the
 internal helper and `.lfxgpu` GPU bundle for specialized GPU-only workflows.
 
 Import a .lfxgpu file: one GPU program delivery, the shape of a package's
-programs[i].delivery (canonicalJson/metadata/registerKernels[{id,stage,base64}]/
+programs[i].delivery (metadata/registerKernels[{id,stage,base64}]/
 resourceAssetPaths/rendererBindingsVersion/rendererBindings; nodeId and
 programSequence are optional). LiberaGpu.UnrealExport writes it and the frontend
 gpu_export_bundle tool returns it; ImportBundle reads it only through Core's
@@ -286,11 +286,11 @@ Live-preview owner integration (game thread, module dependency LiberaGpuRuntime)
   component->ConfigureEmitter(100, 1);
   component->Play();
 CreateInMemory accepts the same program delivery (gpu_export_bundle's result or
-a .lfxgpu file). It validates packets/source hashes/resources atomically,
+a .lfxgpu file). It validates packets/resources atomically,
 loads only typed texture dependencies on the game thread, and needs neither
 UFactory nor disk package creation. Component Effect holds the candidate as a
 hard reference. ValidateProgram(error), GetCapacity, GetKernels/GetFlow/
-GetTextures and GetContentHash/GetSourceHash are public. Engine frame/tick
+GetTextures and GetContentHash are public. Engine frame/tick
 ordering dispatches plain snapshots only; no UObject traversal occurs on RT.
 Changing an existing asset does not mutate the running snapshot: call
 ResetEffect or SetEffect+Play after an accepted update. The transport owner

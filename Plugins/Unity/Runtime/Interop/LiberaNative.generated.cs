@@ -2658,7 +2658,6 @@ namespace LiberaFx
         internal const int LIBERA_GPU_STRING_RENDER_VIEW = 0;
         internal const int LIBERA_GPU_STRING_PROGRAM_ID = 1;
         internal const int LIBERA_GPU_STRING_CONTENT_HASH = 2;
-        internal const int LIBERA_GPU_STRING_CANONICAL_JSON = 3;
         internal const int LIBERA_GPU_STRING_KERNEL_ID = 4;
         internal const int LIBERA_GPU_STRING_RESOURCE_ID = 6;
         internal const int LIBERA_GPU_STRING_RESOURCE_PATH = 7;

@@ -579,7 +579,7 @@ every operator LIBERA FX ships (by name only; moving the code is #293).
 
 | Place | Form |
 |---|---|
-| Graph JSON: a GPU node's `op` (projects, undo history, the program's `canonicalJson` in a package) | `"libera.nodes.gpu/Add"`, written and read by `GpuNode.Op`'s JSON converter. A name without a pack, or of a pack that is not there, is an error that names it |
+| Graph JSON: a GPU node's `op` (projects, undo history) | `"libera.nodes.gpu/Add"`, written and read by `GpuNode.Op`'s JSON converter. A name without a pack, or of a pack that is not there, is an error that names it |
 | Package: every JSON object that carries an LGPK packet (a program's kernels, GPU and CPU renderer Render Graphs, ribbon Render Graphs, Custom Topology) | `operators`: `[{ "op": 3, "name": "libera.nodes.gpu/Add" }]`, one entry per operator the packet uses; `operatorPacks`: `[{ "id": "libera.nodes.gpu", "table": "<8 hex digits>" }]` |
 | LGPK packet | the low 16 bits of an instruction are a key into `operators`, and byte 24 of the header is the **instruction table hash** (it held the particle stride, always 80, which the hash now covers) |
 

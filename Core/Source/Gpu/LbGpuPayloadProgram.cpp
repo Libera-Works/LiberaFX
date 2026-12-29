@@ -341,12 +341,10 @@ auto program(Reader& reader, const json::Value& delivery, const std::string& whe
         metadata["particleStride"].number() != gpu::kLbGpuParticleStrideBytes)
         return reader.fail(meta, "expected a SourceExport program with the 80-byte particle", Result::UnsupportedBinary);
     out.programId = std::string(metadata["programId"].string());
-    // canonicalJson is the program the packets were compiled from; contentHash is its SHA-256.
-    out.canonicalJson = std::string(delivery["canonicalJson"].string());
+    // The SHA-256 of the program that the packets were compiled from: a number to compare. The program itself is not in the package (#589).
     out.contentHash = std::string(metadata["contentHash"].string());
-    if (out.canonicalJson.empty() ||
-        sha256Hex(reinterpret_cast<const std::uint8_t*>(out.canonicalJson.data()), out.canonicalJson.size()) != out.contentHash)
-        return reader.fail(where + ".canonicalJson", "canonical hash mismatch");
+    if (out.contentHash.size() != 64 || out.contentHash.find_first_not_of("0123456789abcdef") != std::string::npos)
+        return reader.fail(meta + ".contentHash", "must be 64 lowercase hex digits");
     if (!metadata["dynamicSpawnRate"].isBool() || !metadata["hasSpawnRate"].isBool())
         return reader.fail(meta, "dynamicSpawnRate and hasSpawnRate must be booleans");
     out.dynamicSpawnRate = metadata["dynamicSpawnRate"].boolean();

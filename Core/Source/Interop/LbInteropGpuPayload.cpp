@@ -836,7 +836,6 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_string(LiberaGpuPayloadHandl
     case LIBERA_GPU_STRING_RENDER_VIEW: text = &scope.renderView; break;
     case LIBERA_GPU_STRING_PROGRAM_ID: text = item ? &item->programId : nullptr; break;
     case LIBERA_GPU_STRING_CONTENT_HASH: text = item ? &item->contentHash : nullptr; break;
-    case LIBERA_GPU_STRING_CANONICAL_JSON: text = item ? &item->canonicalJson : nullptr; break;
     case LIBERA_GPU_STRING_KERNEL_ID: text = item && index < 2 ? &item->kernels[index].id : nullptr; break;
     case LIBERA_GPU_STRING_RESOURCE_ID:
     case LIBERA_GPU_STRING_RESOURCE_PATH:

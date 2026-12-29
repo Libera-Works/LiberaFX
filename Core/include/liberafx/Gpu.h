@@ -144,7 +144,6 @@ enum {
     LIBERA_GPU_STRING_RENDER_VIEW = 0,               /* - */
     LIBERA_GPU_STRING_PROGRAM_ID = 1,                /* program */
     LIBERA_GPU_STRING_CONTENT_HASH = 2,              /* program */
-    LIBERA_GPU_STRING_CANONICAL_JSON = 3,            /* program */
     LIBERA_GPU_STRING_KERNEL_ID = 4,                 /* program, index = stage */
     LIBERA_GPU_STRING_RESOURCE_ID = 6,               /* program, index = resource */
     LIBERA_GPU_STRING_RESOURCE_PATH = 7,             /* program, index = resource (empty when generated) */

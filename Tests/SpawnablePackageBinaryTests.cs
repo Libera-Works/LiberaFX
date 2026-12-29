@@ -329,14 +329,14 @@ internal static class SpawnablePackageBinaryTests
         foreach (var item in rootPrograms.Concat(templatePrograms))
         {
             var delivery = item.GetProperty("delivery");
-            using var canonical = JsonDocument.Parse(delivery.GetProperty("canonicalJson").GetString()!);
             var metadata = delivery.GetProperty("metadata");
             // One delivery for every engine: register packets for the shared interpreter, no per-engine shader.
             Require(!item.TryGetProperty("unityMetadataJson", out _) && !item.TryGetProperty("unityShaderSource", out _) &&
                 !delivery.TryGetProperty("shaderSource", out _) && !metadata.TryGetProperty("sourceHash", out _) &&
-                canonical.RootElement.GetProperty("id").GetString() == metadata.GetProperty("programId").GetString() &&
+                metadata.GetProperty("programId").GetString() is { Length: > 0 } && metadata.GetProperty("contentHash").GetString() is { Length: 64 } &&
                 delivery.GetProperty("registerKernels").GetArrayLength() > 0,
                 "GPU programs must carry one engine-neutral delivery of register packets.");
+            Require(!delivery.TryGetProperty("canonicalJson", out _), "The program's own text is not in the package (#589).");
         }
         return Verify(package);
     }

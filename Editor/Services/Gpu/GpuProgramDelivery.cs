@@ -205,7 +205,7 @@ public sealed record GpuPointSetPublish(int Set, int Topology, int Points, int P
     public int Names { get; init; }
 }
 public sealed record GpuProgramDelivery(
-    long ProgramSequence, Guid NodeId, string CanonicalJson, GpuExportMetadata Metadata,
+    long ProgramSequence, Guid NodeId, GpuExportMetadata Metadata,
     IReadOnlyList<GpuKernelPacket> RegisterKernels,
     IReadOnlyDictionary<string, string> ResourceAssetPaths,
     int RendererBindingsVersion, IReadOnlyList<GpuRendererBinding> RendererBindings)
@@ -1114,7 +1114,7 @@ public static class GpuProgramDeliveryService
         // A sprite binding is a quad drawn with its material (default-sprite-alpha,
         // procedural-material or engine-material) and no texture resource; "builtin:model" carries its model.
         const int bindingsVersion = FormatVersions.GpuRendererBindings;
-        return new GpuProgramDelivery(programSequence, nodeId, compiled.CanonicalJson,
+        return new GpuProgramDelivery(programSequence, nodeId,
             compiled.GetExportMetadata(),
             compiled.RegisterKernels.Select(k => GpuKernelPacket.Of(k)).ToArray(),
             SceneDepthAssetPaths(state, compiled), bindingsVersion, rendererBindings)

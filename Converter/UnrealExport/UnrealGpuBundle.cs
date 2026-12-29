@@ -12,7 +12,6 @@ namespace LiberaGpu.UnrealExport;
 /// </summary>
 public sealed record UnrealGpuBundle
 {
-    public required string CanonicalJson { get; init; }
     public required GpuExportMetadata Metadata { get; init; }
     public required IReadOnlyList<UnrealGpuKernelPacket> RegisterKernels { get; init; }
     /// <summary>Every declared resource id → an engine object path or builtin:white.</summary>
@@ -106,7 +105,6 @@ public static class UnrealGpuExporter
             throw new ArgumentException("Missing RenderSprite renderer binding.", nameof(rendererBindings));
         return new()
         {
-            CanonicalJson = compiled.CanonicalJson,
             Metadata = compiled.GetExportMetadata(),
             RegisterKernels = Array.AsReadOnly(kernels),
             ResourceAssetPaths = paths.AsReadOnly(),

@@ -139,7 +139,7 @@ auto delivery() -> std::string
         R"("crossRibbon":false,"up":[0,1,0],"uvMode":0,"uvParams":[0,0,0,0],"material":"builtin:engine-material","materials":[{"slot":0,"path":"res://ribbon.tres"}],)"
         R"("sizeScale":1,"radius":0,"maxNeighbors":0,"maxDistance":0,"metric":0,"falloff":0,"aggregate":0,"passes":0,)"
         R"("blendWeight":0,"includeSelf":false,"filterLength":0}])";
-    return R"({"programSequence":1,"nodeId":")" + program1 + R"(","canonicalJson":"{}","metadata":)" + metadata +
+    return R"({"programSequence":1,"nodeId":")" + program1 + R"(","metadata":)" + metadata +
         R"(,"registerKernels":[{"id":")" + spawnKernel + R"(","stage":"Spawn",)" + noOperators + R"(,"base64":")" + base64(kernel(spawnKernel, 0)) +
         R"("},{"id":")" + updateKernel + R"(","stage":"Update",)" + noOperators + R"(,"base64":")" + base64(kernel(updateKernel, 1)) +
         R"("}],"resourceAssetPaths":{},"rendererBindingsVersion":1,"rendererBindings":[)" + renderer +
@@ -593,7 +593,9 @@ void rules()
     }
 
     // Metadata and kernels.
-    rejects(withPrograms(R"("canonicalJson":"{}")", R"("canonicalJson":"{ }")"), "hash");
+    rejects(withPrograms(R"("contentHash":")", R"("contentHash":"0)"), "contentHash");
+    rejects(withPrograms(R"("contentHash":"44)", R"("contentHash":"4G)"), "contentHash");
+    rejects(withPrograms(R"("contentHash")", R"("noHash")"), "contentHash");
     rejects(withPrograms(R"("capacity":100)", R"("capacity":1000001)"), "capacity");
     rejects(withPrograms(R"("capacity":100)", R"("capacity":100.5)"), "capacity");
     rejects(withPrograms(R"("spawnRate":10)", R"("spawnRate":-1)"), "spawnRate");

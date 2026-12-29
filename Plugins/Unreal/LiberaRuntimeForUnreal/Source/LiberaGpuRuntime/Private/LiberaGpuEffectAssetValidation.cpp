@@ -1,4 +1,4 @@
-// ULiberaGpuEffectAsset::ValidateProgram: a saved or imported program re-checked before it runs. Packets, the hash
+// ULiberaGpuEffectAsset::ValidateProgram: a saved or imported program re-checked before it runs. Packets
 // and the sprite timeline go through Core's rules (liberafx/engine/Gpu/LbGpuPayload.h); the rest is the asset's own shape.
 #include "LiberaGpuEffectAsset.h"
 #include "liberafx/engine/Renderer/LbParticleSprite.h"
@@ -29,14 +29,10 @@ bool ULiberaGpuEffectAsset::ValidateProgram(FString& error) const
         error = TEXT("Invalid GPU program limits: one Spawn and one Update kernel.");
         return false;
     }
+    if (ContentHash.Len() != 64)
     {
-        const auto canonical = FTCHARToUTF8(*CanonicalJson, CanonicalJson.Len());
-        const auto hash = lbgpu::sha256Hex(reinterpret_cast<const std::uint8_t*>(canonical.Get()), static_cast<std::size_t>(canonical.Length()));
-        if (ContentHash != FString(UTF8_TO_TCHAR(hash.c_str())))
-        {
-            error = TEXT("GPU program IR hash mismatch.");
-            return false;
-        }
+        error = TEXT("The GPU program has no hash.");
+        return false;
     }
     for (const auto& texture : Textures)
     {

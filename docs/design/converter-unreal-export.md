@@ -19,13 +19,13 @@ typed UObject references. Extra and missing mappings are rejected.
 The current UE interpreter's 256-register and 256 MiB combined particle/register
 storage limits are checked during export, before the file reaches Unreal.
 
-The JSON has camelCase properties: canonicalJson, metadata (Core's export
+The JSON has camelCase properties: metadata (Core's export
 metadata: version, purpose SourceExport, runtimeExecuted false, contentHash of
-canonicalJson, kernels, flow, resources), registerKernels (id, stage, base64 of
+the canonical IR, which is not in the file, kernels, flow, resources), registerKernels (id, stage, base64 of
 the LGPK packet), resourceAssetPaths (resource id -> object path or
 builtin:white), rendererBindingsVersion (1) and rendererBindings. Core checks
 every rule when it reads the file (one Spawn and one Update kernel, packets,
-hashes, resources, renderer bindings); the exporter writes nothing Core would
+resources, renderer bindings); the exporter writes nothing Core would
 reject for a valid program. This exporter neither installs shaders in UE nor
 implements an interpreter, GPU execution, rendering or cooking.
 
