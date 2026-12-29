@@ -1,6 +1,6 @@
 # The effect's language, its instruction IR and its binary form (#395, #225, #589)
 
-Status: design, 2026-12-30, on main at bfee3c804a. Built are only P1 and P2 of section 6. The decisions are in the skill `liberafx-design-decisions`,
+Status: design, 2026-12-30, on main at bfee3c804a. Built since: P1, P2, P3, stages 1 and 2, and the first half of 3-GPU (section 6); what stage 2 changed is in section 1.4. The decisions are in the skill `liberafx-design-decisions`,
 `references/runtime.md` (2026-12-29); this page says how they are carried out.
 
 Numbers are marked: **measured** (timed), **counted** (from source, samples or packages), **calculated** (from counts), **guessed**.
@@ -81,7 +81,7 @@ A project stays one JSON file. Each graph has its text and its look:
   It needs a new kind of graph with calls for reading and writing cells. No rule above speaks of particles, except `particle.*`.
 
 Counted in a trial with three samples: every node could be written, and the files went from 29.7 to 7.4 KB, 31.7 to 6.3 KB and
-47.5 to 12.0 KB. There is no automatic round trip yet; the texts were made by hand and checked for their count of nodes and wires.
+47.5 to 12.0 KB. Those texts were made by hand. Since stage 2 a printer makes them (section 1.4).
 
 ### 1.3 The identity of a node
 
@@ -92,6 +92,39 @@ Today a node has a GUID, and much depends on it: values that a game sets, the de
 - **A converted node must keep its old id.** Otherwise every value that a game stores by id is lost. So the file has a small table `ids`
   (path of the name → GUID) beside the graphs, only for nodes whose id is not the derived one.
 - Renaming a line in the editor writes the old id into that table. Renaming it in a text editor makes a new node. See section 7, question 1.
+
+### 1.4 What is built (stage 2, 2026-12-30)
+
+`Converter/Compiler/Language`, a part of the library. Nothing in the editor uses it, and the saved project is as before.
+
+| File | What |
+| --- | --- |
+| `EffectLine.cs` | one line: its words, its forms, its errors with their column. It never calls itself, so no line is too deep |
+| `EffectFile.cs` | the JSON around the code, and its one way to be written |
+| `EffectCalls.cs`, `NodePins.cs` | names of calls and pins, all from the node definitions. A node can choose its name with `"call"` in its JSON; the others get it from their kind (`ImageNoise` is `image.noise`) |
+| `EffectReader.cs` | text → graph. All problems at once, each with graph, line and column |
+| `EffectPrinter.cs` | graph → text. It reads its own text again before it gives it out, so what the language cannot say is an error and never a loss |
+
+`Tests --effect-language` (counted): all 105 samples, and each node of the catalog alone, come back as the same graph, with nodes, wires, values, ids and places. The 103 samples that
+export without a project give the same package bytes. A second print is the same text. Damaged text is tried with a fixed seed.
+
+**Signals, state and Spawnable Groups are in it already**, as every sample has them. For stage 4 remains what the graph model does not have.
+
+**Where the design had to bend:**
+
+- **The node of an event has its line**, `update = particle.stageEvent()`, and `on update { … }` is only its wire. One node is one line, and `on` alone could not hold its values and its place.
+- **In an `on`, each line hangs on the Signal of the line before it**, and the first on the Signal that `on` names. A Signal has one destination in the graph, so this says all of it. Another
+  output is `on sequence.then_1 {`; a second Signal pin is an argument (question 8).
+- **Particle attributes are read from their node**, `attributes.velocity` of `attributes = particle.read()`, and not from a word `particle` that has no line.
+- **Lines have the order of the nodes in the graph**, and 16 % of the wires (counted) read a line further down. An order by use would move lines when a wire changes.
+- **`x: @`** says that the value stands in `data`: curves, tables, long text. What a wire hides is kept there too (`held`), so that it is back when the wire goes.
+- **A value whose type is not that of its pin says so**, `mode: int 1`. Old samples have some, and also values for pins that are gone. The text shows them; the editor does not.
+- **A name that is no plain word has backticks**, `` `Hit position (captured)` ``. Pins of a group have the name of their line in the graph inside, never an id.
+- **`today`** holds what the graph model knows and the language does not: the order of the wires, a type that somebody fixed against its wires, a missing list of parameters. The meaning is
+  the same without it, but the bytes of a package are not. It goes in stage 5, when one rule gives the order.
+- **The title is not only look yet.** Names of nodes are in the packages, so another title gives other bytes in 101 of 103 samples (counted). It should become look only in stage 5.
+- **The state of a GPU particle is one value in `data`** until its kernels are nodes (#562).
+- A closed line gives its text back unchanged. Its place in an `on` is kept, and it is read again as soon as its neighbours let it.
 
 ## 2. The instruction IR
 
@@ -352,9 +385,9 @@ Sizes are guessed: S is about one work session of an agent, M two or three, L mo
 | --- | --- | --- | --- | --- |
 | P1 (built) | JSON guard with today's exceptions | S | – | the guard fails for a new reader |
 | P2 (built) | `recipe` and `canonicalJson` out of the package | S | – | same pictures; packages 23.8 % smaller (counted) |
-| P3 | Ribbons read names; Custom0..2 leave the list (layout 3b, 3c) | M | – | ribbon samples in three engines |
+| P3 (built) | Ribbons read names; Custom0..2 leave the list (layout 3b, 3c) | M | – | ribbon samples in three engines |
 | 1 | Library without UI: reader, IR, passes, writers. **Built 2026-12-30** (`Converter/Compiler`, one-vm-source.md section 3.0) | L | – | a test of its references; same packages, byte for byte |
-| 2 | Graph ⇄ language | L | 1 | all samples there and back: equal graph, equal package bytes |
+| 2 | Graph ⇄ language. **Built 2026-12-30** (section 1.4) | L | 1 | all samples there and back: equal graph, equal package bytes |
 | 3-GPU | GPU onto the IR, with the owner test (**built 2026-12-30**); then the new record (layout 4, 5) | L | 1, P3 | first equal packets, then equal values and pictures in three engines, then timing |
 | 3-CPU | CPU particles onto the IR; lifetime colour goes | M | 1 | equal bits; time of the samples |
 | 3-pixel | Pixel programs onto the IR; joining goes | M | 1 | pictures within one step of 8 bits; time of the largest |
