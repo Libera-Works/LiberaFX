@@ -66,7 +66,7 @@ public sealed class IrInstruction
 }
 
 /// <summary>Why an instruction is gone. The pass that takes it away writes it.</summary>
-/// <param name="By">Of a shared one: the instruction that stays.</param>
+/// <param name="By">The instruction that has its value: of a shared one the equal one, of a <see cref="IrFlags.PassesOn"/> the input that it passes on.</param>
 public readonly record struct IrFate(IrNodeState Why, IrInstruction? By = null);
 
 /// <summary>The instructions of one program in their order. An input stands before its reader.</summary>
@@ -74,11 +74,14 @@ public sealed class IrProgram
 {
     private readonly List<IrInstruction> _instructions = [];
     private readonly Dictionary<int, IrFate> _fates = [];
+    private readonly Dictionary<int, uint[]> _folded = [];
     private int _next;
 
     public IReadOnlyList<IrInstruction> Instructions => _instructions;
     /// <summary>What became of the instructions that are gone, by <see cref="IrInstruction.Id"/>.</summary>
     public IReadOnlyDictionary<int, IrFate> Fates => _fates;
+    /// <summary>The words of the instructions that <see cref="IrPasses.FoldConstants"/> made constants, by <see cref="IrInstruction.Id"/>, also of those that are gone since.</summary>
+    public IReadOnlyDictionary<int, uint[]> Folded => _folded;
 
     public IrInstruction Add(IrOperation operation, int type, IEnumerable<IrOperand> inputs, IrNode node, object? source = null, uint[]? words = null, int region = 0)
     {
@@ -89,6 +92,12 @@ public sealed class IrProgram
 
     /// <summary>The same calculation for another node, where the front end asked for it once. <see cref="IrPasses.ShareTwins"/> takes it away again.</summary>
     public void AddTwin(IrInstruction first, IrNode node) => _instructions.Add(new(_next++, first.Operation, first.Type, [.. first.Inputs], first.Source, first.Words, node, first.Region) { TwinOf = first });
+
+    internal void Fold(IrInstruction item, IrOperation constant, uint[] words)
+    {
+        (item.Operation, item.Inputs, item.Words) = (constant, [], words);
+        _folded.Add(item.Id, words);
+    }
 
     /// <summary>Takes instructions away; each needs its reason.</summary>
     internal void Remove(Func<IrInstruction, IrFate?> fate) => _instructions.RemoveAll(item =>
@@ -108,6 +117,7 @@ public sealed class IrProgram
                 item.Source, item.Words, item.Node, item.Region) { SharedBy = item.SharedBy, TwinOf = item.TwinOf is { } twin ? known.GetValueOrDefault(twin.Id) : null });
         // One that is gone can stand for another only by way of its own fate, so the object need not be in the copy.
         foreach (var (id, fate) in _fates) copy._fates.Add(id, fate.By is { } by && known.TryGetValue(by.Id, out var own) ? fate with { By = own } : fate);
+        foreach (var (id, words) in _folded) copy._folded.Add(id, words);
         return copy;
     }
 }

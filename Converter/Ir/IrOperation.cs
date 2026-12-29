@@ -22,7 +22,9 @@ public enum IrFlags
     /// <summary>It takes one lane out of a vector (the first of its words says which) and calculates nothing.</summary>
     Lane = 128,
     /// <summary>It gives no value, so it needs no register: a write.</summary>
-    NoValue = 256
+    NoValue = 256,
+    /// <summary>With some inputs its value is one of them as it is (x + 0, x * 1). The target says when.</summary>
+    PassesOn = 512
 }
 
 /// <summary>An operation of a target's table. Two with the same number are the same.</summary>

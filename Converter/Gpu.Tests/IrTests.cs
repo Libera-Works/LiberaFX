@@ -6,7 +6,8 @@ internal static class IrTests
     private const int Number = 0, Vector = 1;
     private static readonly IrOperation Constant = new(0, IrFlags.Constant), Lane = new(1, IrFlags.Lane), Read = new(2, IrFlags.ReadsParticle),
         Multiply = new(3, IrFlags.LaneByLane), Add = new(4, IrFlags.LaneByLane), MultiplyAdd = new(5, IrFlags.LaneByLane), Divide = new(6, IrFlags.LaneByLane | IrFlags.MayFail),
-        Signal = new(7, IrFlags.HasEffect), Store = new(8, IrFlags.HasEffect | IrFlags.NoValue), Event = new(9, IrFlags.HasEffect | IrFlags.Idempotent);
+        Signal = new(7, IrFlags.HasEffect), Store = new(8, IrFlags.HasEffect | IrFlags.NoValue), Event = new(9, IrFlags.HasEffect | IrFlags.Idempotent),
+        Offset = new(10, IrFlags.LaneByLane | IrFlags.PassesOn);
 
     private sealed class Maker
     {
@@ -63,6 +64,14 @@ internal static class IrTests
         var folded = After(known, program => IrPasses.FoldConstants(program, Constant, item => item.Operation == Multiply ? [item.Inputs[0].Value.Words![0] * item.Inputs[1].Value.Words![0]] : null), IrPasses.RemoveUnread);
         Check(Text(folded) == "six x open w" && folded.Instructions[0].Is(IrFlags.Constant) && folded.Instructions[0].Words is [6], "All inputs known: the value is");
         Check(Text(After(known, program => IrPasses.FoldConstants(program, Constant, _ => null))) == Text(known.Program), "A value that the target cannot tell exactly stays an instruction");
+
+        // x + 0 is x and 2 * 3 is 6, so a and b are equal in the end.
+        var same = new Maker().Make("zero", Constant).Make("two", Constant, word: 2).Make("three", Constant, word: 3).Make("six", Constant, word: 6).Make("x", Read).Make("product", Multiply, "two three")
+            .Make("offset", Offset, "x zero").Make("a", Multiply, "x six").Make("b", Multiply, "offset product").Make("w", Store, "a").Make("w2", Store, "b");
+        var one = After(same, program => IrPasses.FoldConstants(program, Constant, item => item.Operation == Multiply ? [item.Inputs[0].Value.Words![0] * item.Inputs[1].Value.Words![0]] : null),
+            program => Check(IrPasses.PassOn(program, item => item.Inputs[1].Value.Words is [0] ? item.Inputs[0].Value : null), "An instruction went"), IrPasses.ShareEqual, IrPasses.RemoveUnread);
+        Check(Text(one) == "six x a w w2" && one.Instructions[0].SharedBy.Single().Id == "product" && IrAccount.States(same.Nodes, [(same.Program, one)]).Single(item => item.Key.Id == "offset").Value == IrNodeState.Place,
+            "What passes a value on is a place, and a calculated constant equals a written one: " + Text(one));
     }
 
     private static void States()
@@ -116,9 +125,20 @@ internal static class IrTests
             by["product"].SharedBy = [by["sum"].Node];
             Gone(program, by["sum"], IrNodeState.Shared, by["product"]);
         });
-        Refused("a constant of values that are not known", (by, program) => { by["sum"].Operation = Constant; by["sum"].Inputs = []; Gone(program, by["product"], IrNodeState.Unread); });
+        Refused("a constant of values that are not known", (by, program) => { program.Fold(by["sum"], Constant, [0]); Gone(program, by["product"], IrNodeState.Unread); });
         Refused("other settings", (by, _) => by["z"].Words = [7]);
         Refused("another input", (by, _) => by["sum"].Inputs = [new(by["product"]), new(by["y"])]);
+        void PassedOn(string what, string by, Maker maker) => Refused(what, (all, program) => { all["w"].Inputs = [new(all[by])]; Gone(program, all["sum"], IrNodeState.Place, all[by]); }, maker);
+        PassedOn("a value as an input that it does not read", "z", new Maker().Make("x", Read).Make("z", Read, word: 1).Make("sum", Offset, "x x").Make("w", Store, "sum"));
+        PassedOn("a value as the input of its input", "x", new Maker().Make("x", Read).Make("inner", Offset, "x x").Make("sum", Offset, "inner inner").Make("w", Store, "sum"));
+        PassedOn("an operation that passes nothing on", "x", new Maker().Make("x", Read).Make("sum", Add, "x x").Make("w", Store, "sum"));
+        Refused("two unequal numbers as one", (by, program) =>
+        {
+            program.Fold(by["sum"], Constant, [5]);
+            by["six"].SharedBy = [by["sum"].Node];
+            by["w"].Inputs = [new(by["six"])];
+            Gone(program, by["sum"], IrNodeState.Shared, by["six"]);
+        }, new Maker().Make("two", Constant, word: 2).Make("six", Constant, word: 6).Make("sum", Add, "two two").Make("w", Store, "sum"));
         Refused("an effect that nobody reads", (by, program) => Gone(program, by["w"], IrNodeState.Unread));
         Refused("an error that nobody reads", (by, program) => Gone(program, by["may fail"], IrNodeState.Unread), new Maker().Make("x", Read).Make("may fail", Divide, "x x"));
         Refused("two Signals as one", (by, program) => { by["a"].SharedBy = [by["b"].Node]; Gone(program, by["b"], IrNodeState.Shared, by["a"]); },

@@ -34,7 +34,7 @@ public static class IrAccount
             {
                 if (now.TryGetValue(operand.Value.Id, out var stays)) return operand with { Value = stays };
                 if (!after.Fates.TryGetValue(operand.Value.Id, out var fate) || !old.TryGetValue(operand.Value.Id, out var gone)) return null;
-                if (fate is { Why: IrNodeState.Shared, By: { } by } && old.TryGetValue(by.Id, out var other)) operand = operand with { Value = other };
+                if (fate is { Why: IrNodeState.Shared or IrNodeState.Place, By: { } by } && old.TryGetValue(by.Id, out var other)) operand = operand with { Value = other };
                 else if (fate.Why == IrNodeState.Place && gone.Is(IrFlags.Lane)) operand = IrPasses.LaneOf(gone, operand.Lane);
                 else return null;
             }
@@ -46,7 +46,7 @@ public static class IrAccount
             if (!old.TryGetValue(item.Id, out var was)) continue;
             if (item.Is(IrFlags.Constant) && !was.Is(IrFlags.Constant))
             {
-                if (item.Type != was.Type || was.Inputs.Count == 0 || !was.Inputs.All(input => IsConstant(input.Value, old, now))) Fault(item, "became a constant, but not all that it reads is one");
+                if (item.Type != was.Type || was.Inputs.Count == 0 || !was.Inputs.All(input => IsConstant(input.Value, old, now, after.Fates))) Fault(item, "became a constant, but not all that it reads is one");
                 continue;
             }
             if (!IrPasses.SameValue.SameWork(was, item)) { Fault(item, $"does something else than its node said (operation {was.Operation.Number})"); continue; }
@@ -56,6 +56,9 @@ public static class IrAccount
                     Fault(item, $"does not read {was.Inputs[index].Value.Node} at input {index}, as its node said");
         }
 
+        uint[]? Known(IrInstruction was) => was.Is(IrFlags.Constant) ? was.Words
+            : after.Folded.TryGetValue(was.Id, out var words) && was.Inputs.Count > 0 && was.Inputs.All(input => IsConstant(input.Value, old, now, after.Fates)) ? words : null;
+
         foreach (var was in before.Instructions.Where(item => !now.ContainsKey(item.Id)))
         {
             if (!after.Fates.TryGetValue(was.Id, out var fate)) { Fault(was, "is gone, and no pass says why"); continue; }
@@ -64,8 +67,11 @@ public static class IrAccount
                 // That nobody reads it is proved above: every instruction that is left reads what its node said.
                 case IrNodeState.Unread when !was.Is(IrFlags.HasEffect | IrFlags.MayFail): break;
                 case IrNodeState.Place when was.Is(IrFlags.Lane): break;
+                // That the value is this input's is the target's knowledge; here only that it is no other one.
+                case IrNodeState.Place when was.Is(IrFlags.PassesOn) && fate.By is { } input && was.Inputs.Any(of => of.Lane == IrOperand.Whole && First(of.Value, after.Fates, old) == First(input, after.Fates, old)): break;
                 case IrNodeState.Shared when fate.By is { } by && old.TryGetValue(by.Id, out var other) && places[other.Id] < places[was.Id]:
-                    if (was.Is(IrFlags.HasEffect) && !was.Is(IrFlags.Idempotent) || !IrPasses.SameValue.SameWork(was, other) || !SameInputs(was, other, after.Fates, old))
+                    if (Known(was) is { } words && Known(other) is { } others ? was.Type != other.Type || !words.AsSpan().SequenceEqual(others)
+                        : was.Is(IrFlags.HasEffect) && !was.Is(IrFlags.Idempotent) || !IrPasses.SameValue.SameWork(was, other) || !SameInputs(was, other, after.Fates, old))
                         Fault(was, $"does not calculate the same as {other.Node}, which stands for it");
                     else
                     {
@@ -113,20 +119,20 @@ public static class IrAccount
         return result;
     }
 
-    private static bool IsConstant(IrInstruction value, Dictionary<int, IrInstruction> old, Dictionary<int, IrInstruction> now) =>
+    private static bool IsConstant(IrInstruction value, Dictionary<int, IrInstruction> old, Dictionary<int, IrInstruction> now, IReadOnlyDictionary<int, IrFate> fates) =>
+        fates.TryGetValue(value.Id, out var fate) && fate is { Why: IrNodeState.Place, By: { } by } ? IsConstant(by, old, now, fates) :
         value.Is(IrFlags.Constant) || now.TryGetValue(value.Id, out var stays) && stays.Is(IrFlags.Constant) ||
         old.TryGetValue(value.Id, out var was) && was.Inputs.Count > 0 && !was.Is(IrFlags.ReadsOutside | IrFlags.ReadsParticle | IrFlags.HasEffect) &&
-        was.Inputs.All(input => IsConstant(input.Value, old, now));
+        was.Inputs.All(input => IsConstant(input.Value, old, now, fates));
 
-    // Two inputs are the same when they are the same value, or when one was shared with the other.
-    private static bool SameInputs(IrInstruction a, IrInstruction b, IReadOnlyDictionary<int, IrFate> fates, Dictionary<int, IrInstruction> old)
+    // Two inputs are the same when they are the same value, or when one was shared with the other or passed it on.
+    private static bool SameInputs(IrInstruction a, IrInstruction b, IReadOnlyDictionary<int, IrFate> fates, Dictionary<int, IrInstruction> old) =>
+        a.Inputs.Count == b.Inputs.Count && a.Inputs.Zip(b.Inputs).All(pair => pair.First.Lane == pair.Second.Lane && First(pair.First.Value, fates, old) == First(pair.Second.Value, fates, old));
+
+    private static int First(IrInstruction value, IReadOnlyDictionary<int, IrFate> fates, Dictionary<int, IrInstruction> old)
     {
-        int First(IrInstruction value)
-        {
-            var id = value.Id;
-            while (fates.TryGetValue(id, out var fate) && fate is { Why: IrNodeState.Shared, By: { } by } && old.ContainsKey(by.Id)) id = by.Id;
-            return id;
-        }
-        return a.Inputs.Count == b.Inputs.Count && a.Inputs.Zip(b.Inputs).All(pair => pair.First.Lane == pair.Second.Lane && First(pair.First.Value) == First(pair.Second.Value));
+        var id = value.Id;
+        while (fates.TryGetValue(id, out var fate) && fate is { Why: IrNodeState.Shared or IrNodeState.Place, By: { } by } && old.ContainsKey(by.Id)) id = by.Id;
+        return id;
     }
 }

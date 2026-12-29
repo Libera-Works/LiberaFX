@@ -37,10 +37,24 @@ public static class IrPasses
         {
             if (item.Is(IrFlags.Constant | IrFlags.Lane | IrFlags.HasEffect | IrFlags.MayFail | IrFlags.ReadsOutside | IrFlags.ReadsParticle) ||
                 item.Inputs.Count == 0 || !item.Inputs.All(input => input.Value.Is(IrFlags.Constant)) || calculate(item) is not { } words) continue;
-            item.Operation = constant;
-            item.Inputs = [];
-            item.Words = words;
+            program.Fold(item, constant, words);
         }
+    }
+
+    /// <summary>
+    /// Takes away an instruction whose value is one of its inputs as it is (x + 0): its readers read that input. <paramref name="same"/> names the input, or null; it is asked
+    /// in the order of the program, for operations with <see cref="IrFlags.PassesOn"/> only. True if one went: then <see cref="FoldConstants"/> may find more.
+    /// </summary>
+    public static bool PassOn(IrProgram program, Func<IrInstruction, IrInstruction?> same)
+    {
+        var by = new Dictionary<IrInstruction, IrInstruction>();
+        foreach (var item in program.Instructions)
+        {
+            ReadInstead(item, by);
+            if (item.Is(IrFlags.PassesOn) && same(item) is { } stays) by.Add(item, stays);
+        }
+        if (by.Count > 0) program.Remove(item => by.TryGetValue(item, out var stays) ? new(IrNodeState.Place, stays) : null);
+        return by.Count > 0;
     }
 
     /// <summary>
@@ -75,13 +89,18 @@ public static class IrPasses
         var by = new Dictionary<IrInstruction, IrInstruction>();
         foreach (var item in program.Instructions)
         {
-            if (by.Count > 0 && item.Inputs.Any(input => by.ContainsKey(input.Value)))
-                item.Inputs = [.. item.Inputs.Select(input => by.TryGetValue(input.Value, out var stays) ? input with { Value = stays } : input)];
+            ReadInstead(item, by);
             if (equal(item) is not { } same) continue;
             by.Add(item, same);
             same.SharedBy = [.. same.SharedBy.Append(item.Node).Concat(item.SharedBy).Where(node => node != same.Node).Distinct()];
         }
         if (by.Count > 0) program.Remove(item => by.TryGetValue(item, out var stays) ? new(IrNodeState.Shared, stays) : null);
+    }
+
+    private static void ReadInstead(IrInstruction item, Dictionary<IrInstruction, IrInstruction> by)
+    {
+        if (by.Count > 0 && item.Inputs.Any(input => by.ContainsKey(input.Value)))
+            item.Inputs = [.. item.Inputs.Select(input => by.TryGetValue(input.Value, out var stays) ? input with { Value = stays } : input)];
     }
 
     /// <summary>Whether two instructions give the same value by what stands in them. Their inputs must be the same instructions already.</summary>
