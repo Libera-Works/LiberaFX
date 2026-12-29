@@ -21,6 +21,8 @@ Numbers are marked: **measured** (timed), **counted** (from source, samples or p
 
 ## 1. The effect language and the file
 
+The language is called **Carina** (user, 2026-12-30).
+
 ### 1.1 The file
 
 A project stays one JSON file. Each graph has its text and its look:
