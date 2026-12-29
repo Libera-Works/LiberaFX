@@ -47,11 +47,17 @@ public sealed partial class VfxProgram
     /// <summary>For the tests: sees every program that this flow of control compiles.</summary>
     internal static ICpuIrWatch? Watch { get => Watching.Value; set => Watching.Value = value; }
 
-    /// <summary>The program in the IR as it is lowered, without a pass.</summary>
-    internal CpuIrTrace LowerForTest()
+    /// <summary>For the tests: all that each node becomes, before a pass. A wire is only a wire, wherever it comes from.</summary>
+    internal IReadOnlyList<(Guid Node, string Work)> WorkOfNodes()
     {
         var ir = Lower(VfxEncodeOptions.Default, fixedNumbers: true);
-        return new([.. ir.Rows.Select(row => row.Node)], ir.Program, ir.Program);
+        string Number(Constant number) => $"{number.Type}/{number.Flags}/{string.Join(",", number.Bits().Select(word => word.ToString("x")))}";
+        var given = ir.Program.Instructions.Where(item => item.Operation.Number < (uint)IrPlace.Number).ToLookup(item => item.Node);
+        return [.. ir.Rows.Select(row => (_typedInstructions[row.Index].NodeId, string.Join(" ",
+            [$"kind {row.Kind}", .. given[row.Node].Select(item => $"{(VmOp)item.Operation.Number}:{item.Type}({string.Join(" ", row.Numbers.Select(number => number is null ? "wire" : Number(number)))})"),
+                row.TypeRecord < 0 ? "" : Convert.ToHexString(ir.TypeRecords[row.TypeRecord]),
+                .. row.Outputs.Select(output => $"-> {output.Type}/{output.Flags} " + (output.Place.Value.Source is Constant number ? Number(number) :
+                    output.Place.Value.Is(IrFlags.Lane) ? "word " + output.Place.Value.Words![0] : "at " + output.Place.Lane))])))];
     }
 
     private void ReportIr(VfxEncodeOptions options, ProgramIr ir, byte[] after)

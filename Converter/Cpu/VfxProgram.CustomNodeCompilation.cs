@@ -839,7 +839,7 @@ public sealed partial class VfxProgram
         {
             _readByHost = tableCode.Values.Any(table => IsSelect(table.Op)) ? ReadByHost(graph, byId.Keys.ToHashSet()) : []
         };
-        Watch?.Translated(program, order, connections, (others, wires) => CompileWithCustomNodes(graph with { Nodes = others, Connections = wires }, [.. others],
+        Watch?.Translated(program, nodes, connections, (others, wires) => CompileWithCustomNodes(graph with { Nodes = others, Connections = wires }, [.. others],
             definitions, [], signalTypeOverrides, new Dictionary<Guid, BranchLowering.Guard>(), matrixTypes));
         return program;
     }

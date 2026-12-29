@@ -1,3 +1,4 @@
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Converter.Ir;
 using LiberaFx.Models.Graph;
@@ -7,8 +8,8 @@ using LiberaFx.Services.Project;
 namespace LiberaFx.Tests;
 
 /// <summary>
-/// #395 (docs/design/effect-ir.md, section 2.4): an instruction belongs to one node, and several nodes never become one instruction. For the GPU programs of every
-/// bundled sample: each node becomes the operators that it becomes alone, no pass changes what an instruction does, and every node is accounted for. IrTests
+/// #395 (docs/design/effect-ir.md, section 2.4): an instruction belongs to one node, and several nodes never become one instruction. For the programs of every
+/// bundled sample, on the GPU here and on the CPU in CpuIrWatch: each node becomes the operators that it becomes alone, no pass changes what an instruction does, and every node is accounted for. IrTests
 /// (Converter/Gpu.Tests) has the passes and what the account refuses.
 /// </summary>
 internal static class IrOwnerTests
@@ -16,13 +17,16 @@ internal static class IrOwnerTests
     public static void Run()
     {
         JoinedOperatorsAreFound();
+        CpuIrWatch.JoinedNodesAreFound();
         var samples = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples"), "*.lfxproj", SearchOption.AllDirectories);
         var watch = new Watch();
+        var cpu = new CpuIrWatch();
         var skipped = 0;
         // Not on this thread, which is the user interface's: reading a project comes back to it.
         Task.Run(() => Parallel.ForEach(samples.Order(StringComparer.Ordinal), new ParallelOptions { MaxDegreeOfParallelism = 6 }, path =>
         {
             GpuIr.Watch = watch;
+            VfxProgram.Watch = cpu;
             try
             {
                 using var stream = File.OpenRead(path);
@@ -36,11 +40,12 @@ internal static class IrOwnerTests
             }
             // A sample that needs a project's names converts only there (NodePackSampleTests).
             catch (InvalidDataException error) when (error.Message.Contains("is not registered in this project", StringComparison.Ordinal)) { Interlocked.Increment(ref skipped); }
-            finally { GpuIr.Watch = null; }
+            finally { GpuIr.Watch = null; VfxProgram.Watch = null; }
         })).GetAwaiter().GetResult();
         Require(watch.Faults.Count == 0, $"{watch.Faults.Count} faults:\n  " + string.Join("\n  ", watch.Faults.Distinct().Take(40)));
         Require(watch.Kernels > 500 && watch.Translated > 5000 && watch.Lowered > 50 && samples.Length - skipped > 90, "The samples were compiled: " + watch);
-        Console.WriteLine($"PASS owners of the GPU's instructions: {samples.Length - skipped} samples, {watch}");
+        cpu.Check();
+        Console.WriteLine($"PASS owners of the GPU's instructions: {samples.Length - skipped} samples, {watch}\nPASS owners of the CPU's instructions: {cpu}");
     }
 
     /// <summary>A lowering that takes a Multiply into the Add that reads it, and one that keeps quiet about a node.</summary>
