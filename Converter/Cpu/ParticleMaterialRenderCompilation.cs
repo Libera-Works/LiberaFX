@@ -10,6 +10,7 @@ namespace LiberaFx.Converter.Cpu;
 /// <summary>Bakes renderer links into ordinary shared pixel programs; no adapter-specific mapping logic.</summary>
 internal static class ParticleMaterialRenderCompilation
 {
+    private const string Recipe = "recipe"; // as ProceduralProgramBindings.Resources names it
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     internal static Guid MaterialId(Guid renderer, string? flow, Guid material) => new(
         SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.MaterialLinks.v1:{renderer:D}:{flow}:{material:D}")).AsSpan(0, 16), true);
@@ -75,6 +76,17 @@ internal static class ParticleMaterialRenderCompilation
         return scene is null ? bytes : JsonSerializer.SerializeToUtf8Bytes(scene, Json);
     }
 
+    /// <summary>
+    /// #589: the steps of a resource ("recipe") stand in the scene only while it is made: a renderer's copy of a material is compiled from
+    /// them again (<see cref="Specialize"/>). A game reads "definition", so the package does not have them. Call it after the last copy.
+    /// </summary>
+    internal static byte[] WithoutRecipes(byte[] bytes)
+    {
+        if (bytes.Length == 0 || JsonNode.Parse(bytes) is not JsonObject scene || scene["proceduralResources"] is not JsonArray { Count: > 0 } resources) return bytes;
+        foreach (var resource in resources) resource!.AsObject().Remove(Recipe);
+        return JsonSerializer.SerializeToUtf8Bytes(scene, Json);
+    }
+
     internal static ParticleMaterialParameter[] DeclaredParameters(GraphSnapshot graph, Guid material)
     {
         var node = GroupBoundaryLowering.Lower(graph).Nodes.Single(n => n.Id == material);
@@ -84,7 +96,7 @@ internal static class ParticleMaterialRenderCompilation
     /// <summary>Refuses a material that reads a value which this CPU renderer's particles do not have: it was a silent 0 before.</summary>
     internal static void RequireValues(JsonObject scene, Guid material, GraphSnapshot graph, Guid renderer)
     {
-        var recipe = scene["proceduralResources"]?.AsArray().FirstOrDefault(resource => resource?["nodeId"]?.GetValue<Guid>() == material)?["recipe"]?.Deserialize<ProceduralRecipe>(Json);
+        var recipe = scene["proceduralResources"]?.AsArray().FirstOrDefault(resource => resource?["nodeId"]?.GetValue<Guid>() == material)?[Recipe]?.Deserialize<ProceduralRecipe>(Json);
         if (recipe?.Operations.FirstOrDefault(op => op.Kind == 38 && op.Values[3] == ParticleMaterialCompilation.NoValue) is not { } missing) return;
         static GraphNodeSnapshot? Find(GraphSnapshot scope, Guid id) => scope.Nodes.FirstOrDefault(node => node.Id == id)
             ?? scope.Nodes.Select(node => node.ChildGraph is { } child ? Find(child, id) : null).FirstOrDefault(node => node is not null);
@@ -103,7 +115,7 @@ internal static class ParticleMaterialRenderCompilation
         var source = resources.SingleOrDefault(r => r?["nodeId"]?.GetValue<Guid>() == material)
             ?? throw new InvalidDataException("Particle material definition is missing.");
         var clone = source.DeepClone().AsObject();
-        var recipe = clone["recipe"]!.Deserialize<ProceduralRecipe>(Json)!;
+        var recipe = clone[Recipe]!.Deserialize<ProceduralRecipe>(Json)!;
         var ops = recipe.Operations.ToArray();
         var declarations = (declaredParameters ?? ParticleMaterialBindings.Parameters(recipe)).ToDictionary(p => p.Id);
         foreach (var binding in bindings)
@@ -161,7 +173,7 @@ internal static class ParticleMaterialRenderCompilation
         ProceduralResourceSchema.Validate(recipe, "ProceduralMaterial");
         var id = MaterialId(renderer, flow, material);
         clone["nodeId"] = JsonValue.Create(id);
-        clone["recipe"] = JsonSerializer.SerializeToNode(recipe, Json);
+        clone[Recipe] = JsonSerializer.SerializeToNode(recipe, Json);
         // The effective recipe already contains full default blocks. Retained
         // inputs may have scalar widths, so they cannot be treated as Vector4s.
         var node = new GraphNodeSnapshot(id, new("ProceduralMaterial"), "Material", 0, 0, "Material", GraphPortCategory.Parameter);

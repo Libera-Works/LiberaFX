@@ -60,12 +60,9 @@ internal static class ParticleMaterialBindingTests
         {
             var resource = render.RootElement.GetProperty("proceduralResources").EnumerateArray()
                 .Single(r => r.GetProperty("nodeId").GetGuid() == draw.GetProperty("proceduralMaterial").GetGuid());
-            var values = resource.GetProperty("recipe").GetProperty("operations")[0].GetProperty("values");
-            Require(values[3].GetInt32() == 1 && values[4].GetInt32() == channels[0] && values[5].GetInt32() == channels[1],
-                "Renderer swizzles must be baked into shared pixel operations.");
             var definition = Convert.FromBase64String(resource.GetProperty("definition").GetString()!);
             var baked = PixelProgramCompilerTests.ParticleParam(definition);
-            Require(baked[3] == 1 && baked[4] == channels[0] && baked[5] == channels[1], "Native PFX1 definitions must contain the renderer mapping too.");
+            Require(baked[3] == 1 && baked[4] == channels[0] && baked[5] == channels[1], "Renderer swizzles must be baked into the pixel program.");
             Require(resource.GetProperty("inputs").GetArrayLength() == 0, "Without a wire no input may overwrite the mapping.");
         }
         var roundtrip = JsonSerializer.Deserialize<GraphSnapshot>(JsonSerializer.Serialize(snapshot))!;
@@ -207,9 +204,9 @@ internal static class ParticleMaterialBindingTests
         {
             using var json = JsonDocument.Parse(package.RootRenderConfiguration);
             var specialized = json.RootElement.GetProperty("proceduralResources").EnumerateArray().Where(r => r.GetProperty("nodeId").GetGuid() != material.Id)
-                .Select(r => r.GetProperty("recipe").GetProperty("operations").EnumerateArray().Where(op => op.GetProperty("kind").GetInt32() == 38).ToArray())
-                .First(ops => ops.Length == 2 && ops.All(op => op.GetProperty("values")[3].GetInt32() == 1));
-            Require(specialized[0].GetProperty("values")[4].GetInt32() == 1 && specialized[1].GetProperty("values")[4].GetInt32() == 6,
+                .Select(r => PixelProgramCompilerTests.ParticleParams(r.GetProperty("definition").GetBytesFromBase64()).ToArray())
+                .First(reads => reads.Length == 2 && reads.All(values => values[3] == 1));
+            Require(specialized.Select(values => values[4]).Order().SequenceEqual([1f, 6f]),
                 "Two same-named Param nodes need independent compiled renderer links.");
         }
         CheckPackage(SpawnableGroupPackage.Compile(snapshot));
@@ -354,8 +351,8 @@ internal static class ParticleMaterialBindingTests
         var package = SpawnableGroupPackage.Compile(graph);
         if (!typed) VerifyGpuUi(graph, gpu.Id, flow.Id, recipe.Operations[19].Id, links[19]);
         using var render = JsonDocument.Parse(package.RootRenderConfiguration);
-        Require(render.RootElement.GetProperty("proceduralResources").EnumerateArray().Any(r => r.GetProperty("recipe").GetProperty("operations").EnumerateArray()
-            .Any(op => op.GetProperty("kind").GetInt32() == 38 && op.GetProperty("values")[4].GetInt32() > 23)), "GPU material links must retain attributes beyond four Vector4 blocks.");
+        Require(render.RootElement.GetProperty("proceduralResources").EnumerateArray().Any(r => PixelProgramCompilerTests.ParticleParams(r.GetProperty("definition").GetBytesFromBase64())
+            .Any(values => values[4] > 23)), "GPU material links must retain attributes beyond four Vector4 blocks.");
         var old = attributes.Single(a => a.Id == (typed ? "Data19" : "Data00"));
         var renamed = attributes.Select(a => a.Id == old.Id ? a with { Id = "Renamed", Key = LiberaFx.Converter.Gpu.ParticleAbi.AttributeKey(a) } : a).ToArray();
         Require(ParticleMaterialBindings.ResolveGpuSource(links[0], ParticleMaterialBindings.GpuSources(Renamed(state.Program, old.Id, renamed))).Slot != links[0].Slot,

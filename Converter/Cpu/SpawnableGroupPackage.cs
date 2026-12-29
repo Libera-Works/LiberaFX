@@ -469,6 +469,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             render = CpuParticleCompilation.AddDraws(render, cpuSource, scopeResources, options);
             render = ParticleMaterialRenderCompilation.ApplyGpu(render, cpuSource);
             render = ParticleMaterialRenderCompilation.ApplyRibbons(render, cpuSource);
+            render = ParticleMaterialRenderCompilation.WithoutRecipes(render); // the last reader was the line above
             render = RenderTargetCompilation.AddSlots(render, cpuSource, sortGroups.For(ownerContainerId));
             render = DrawLevelsLowering.AddTo(render, drawLevels.For(ownerContainerId));
             render = RenderViews.AddTo(render, renderViews.GetValueOrDefault(ownerContainerId ?? Guid.Empty)); // #127: "renderView", Game unless the scope names another.

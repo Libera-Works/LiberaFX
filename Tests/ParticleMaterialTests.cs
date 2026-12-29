@@ -70,10 +70,11 @@ internal static class ParticleMaterialTests
         var descriptor = root.GetProperty("cpuParticles")[0];
         Require(!descriptor.TryGetProperty("flipbook", out _) && descriptor.GetProperty("proceduralMaterial").GetGuid() == material.Id,
             "Draw must use the explicit material without a legacy flipbook descriptor.");
-        var ops = root.GetProperty("proceduralResources")[0].GetProperty("recipe").GetProperty("operations");
-        var a = ops[0].GetProperty("values"); var b = ops[1].GetProperty("values");
-        Require(a[0].GetInt32() == 0 && a[1].GetInt32() == 0 && a[2].GetInt32() == 1 &&
-            b[0].GetInt32() == 0 && b[1].GetInt32() == 1 && b[2].GetInt32() == 3,
+        Require(root.GetProperty("proceduralResources").EnumerateArray().All(resource => !resource.TryGetProperty("recipe", out _)),
+            "The steps of a material are in its definition only (#589).");
+        var reads = PixelProgramCompilerTests.ParticleParams(root.GetProperty("proceduralResources")[0].GetProperty("definition").GetBytesFromBase64())
+            .OrderBy(values => values[1]).ToArray();
+        Require(reads.Length == 2 && reads[0][..3].SequenceEqual([0f, 0f, 1f]) && reads[1][..3].SequenceEqual([0f, 1f, 3f]),
             "Named scalar and Vector3 must occupy x and yzw in the same block.");
         var restored = SpawnableGroupPackage.Compile(JsonSerializer.Deserialize<GraphSnapshot>(JsonSerializer.Serialize(graph))!);
         Require(restored.CpuPrograms.SequenceEqual(package.CpuPrograms) && restored.RootRenderConfiguration.SequenceEqual(package.RootRenderConfiguration),
@@ -98,7 +99,8 @@ internal static class ParticleMaterialTests
         var flipbook = ProceduralResourceSchema.CreatePixel(39, 0) with { InputB = 3, Values = [2, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0] };
         var flipRecipe = new ProceduralRecipe { Operations = [age, scale, multiply, flipbook], OutputRegister = 4 };
         using var flipRender = JsonDocument.Parse(SpawnableGroupPackage.Compile(Graph(flipRecipe)).RootRenderConfiguration);
-        Require(flipRender.RootElement.GetProperty("proceduralResources")[0].GetProperty("recipe").GetProperty("operations").GetArrayLength() == 4,
+        var flipSteps = PixelProgramCompilerTests.StepKinds(flipRender.RootElement.GetProperty("proceduralResources")[0].GetProperty("definition").GetBytesFromBase64());
+        Require(flipSteps.Contains(LiberaFx.Converter.Cpu.PixelStepKind.FlipbookUv) && flipSteps.Contains(LiberaFx.Converter.Cpu.PixelStepKind.Particle),
             "Pruning must preserve the FlipbookUV phase input and its particle age dependency.");
         TypeOfTheCard();
         Console.WriteLine("Particle material packing, type checks and FlipbookUV compilation passed.");

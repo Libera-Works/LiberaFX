@@ -580,14 +580,20 @@ internal static class PixelProgramCompilerTests
     }
 
     /// <summary>The twelve values of a compiled material's first Particle Param.</summary>
-    internal static float[] ParticleParam(byte[] definition)
+    internal static float[] ParticleParam(byte[] definition) => ParticleParams(definition).First();
+
+    /// <summary>The same of each of them, in the order of the steps.</summary>
+    internal static IEnumerable<float[]> ParticleParams(byte[] definition)
     {
         float Number(int index) => BitConverter.ToSingle(definition, 48 + index * 4);
-        var steps = BitConverter.ToInt32(definition, 32);
-        var param = Enumerable.Range(0, steps).First(step => (int)Number(step * 8) == (int)PixelStepKind.ParticleParam);
-        var table = steps * 8 + (int)Number(param * 8 + 6) * 4;
-        return [.. Enumerable.Range(table, 12).Select(Number)];
+        var kinds = StepKinds(definition);
+        for (var step = 0; step < kinds.Length; ++step)
+            if (kinds[step] == PixelStepKind.ParticleParam)
+                yield return [.. Enumerable.Range(kinds.Length * 8 + (int)Number(step * 8 + 6) * 4, 12).Select(Number)];
     }
+
+    internal static PixelStepKind[] StepKinds(byte[] definition) =>
+        [.. Enumerable.Range(0, BitConverter.ToInt32(definition, 32)).Select(step => (PixelStepKind)(int)BitConverter.ToSingle(definition, 48 + step * 32))];
 
     private static void Refused(Action compile, string part)
     {

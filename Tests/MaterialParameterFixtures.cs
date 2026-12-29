@@ -528,7 +528,7 @@ internal static partial class MaterialParameterFixtures
             var binding = JsonDocument.Parse(package.RootGpuPrograms).RootElement.GetProperty("programs")[0].GetProperty("delivery").GetProperty("rendererBindings")[0];
             var material = JsonDocument.Parse(package.RootRenderConfiguration).RootElement.GetProperty("proceduralResources").EnumerateArray()
                 .Single(item => item.GetProperty("nodeId").GetGuid() == binding.GetProperty("proceduralMaterial").GetGuid());
-            return string.Join(",", material.GetProperty("recipe").GetProperty("operations")[0].GetProperty("values").EnumerateArray()) + ";" +
+            return string.Join(",", PixelProgramCompilerTests.ParticleParam(material.GetProperty("definition").GetBytesFromBase64())) + ";" +
                 Convert.ToHexString(binding.GetProperty("renderGraph").GetProperty("base64").GetBytesFromBase64().AsSpan(48)); // the header has the program's id
         }
         static string Names(JsonElement? list) => list is null ? "" : string.Join(",", list.Value.EnumerateArray()
