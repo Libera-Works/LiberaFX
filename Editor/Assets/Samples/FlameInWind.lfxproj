@@ -904,7 +904,7 @@
     },
     "localField": {
       "code": [
-        "`Air and smoke` = LiberaFx.Gpu.Fluid2D(drawMatrix: theMiddleOfTheAir, gpuState: @, pushedBy: 'Air')",
+        "`Air and smoke` = fluid2D(drawMatrix: theMiddleOfTheAir, gpuState: @, pushedBy: 'Air')",
         "theMiddleOfTheAir = transform(parent: ownerMatrix, position: (0, 1.2000000476837158, 0))",
         "ownerMatrix = ownerMatrix()"
       ],

@@ -3,6 +3,7 @@
   "typeId": "3c1f9a4e-82d7-4b6a-9f15-6e2d0a7b5c01",
   "namespace": "LiberaFx.Gpu",
   "kind": "Fluid2D",
+  "call": "fluid2D",
   "name": "Fluid 2D",
   "displayNameKey": "Fluid.Node",
   "groupNameKey": "Gpu.Group",

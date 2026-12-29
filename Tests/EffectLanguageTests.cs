@@ -41,6 +41,7 @@ internal static class EffectLanguageTests
             Require(EffectCalls.Find(call)?.Kind == definition.Kind, $"{call} is not the call of {definition.Kind.Value} alone.");
             Require(EffectCalls.Find(definition.QualifiedName)?.Kind == definition.Kind, $"{definition.QualifiedName} is not understood.");
             Require(!NodePins.IsId(call) && NodePins.Of(definition, null, _ => null) is var pins && !pins.Inputs.Concat(pins.Outputs).Any(NodePins.IsId), $"{call} or one of its pins shows an id.");
+            Require(!GraphNodeDefinition.Core.Contains(definition) || !call.StartsWith("LiberaFx.", StringComparison.Ordinal), $"{definition.Kind.Value} has only its long name; give it a \"call\".");
             Require(definition.Call is null || definition.Call == call, $"{definition.Kind.Value} asks for the call {definition.Call}, which another node has.");
         }
     }

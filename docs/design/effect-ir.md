@@ -101,7 +101,7 @@ Today a node has a GUID, and much depends on it: values that a game sets, the de
 | --- | --- |
 | `EffectLine.cs` | one line: its words, its forms, its errors with their column. It never calls itself, so no line is too deep |
 | `EffectFile.cs` | the JSON around the code, and its one way to be written |
-| `EffectCalls.cs`, `NodePins.cs` | names of calls and pins, all from the node definitions. A node can choose its name with `"call"` in its JSON; the others get it from their kind (`ImageNoise` is `image.noise`) |
+| `EffectCalls.cs`, `NodePins.cs` | names of calls and pins, all from the node definitions. A node can choose its name with `"call"` in its JSON; the others get it from their kind (`ImageNoise` is `image.noise`). Every built-in node has a short one; a node of a project has its namespace in front. The long name, such as `LiberaFx.Gpu.Fluid2D`, is always read too |
 | `EffectReader.cs` | text → graph. All problems at once, each with graph, line and column |
 | `EffectPrinter.cs` | graph → text. It reads its own text again before it gives it out, so what the language cannot say is an error and never a loss |
 
@@ -150,6 +150,8 @@ curve keys and comments from line and place. Two graphs are the same when these 
 find them. There the line takes its name from the title, so renaming such a card changes its line, the lines that read it and the paths of its graphs. The id stays.
 
 **Saving.** The printer reads its text again before it gives it out. The bytes go to a temporary file, are read back, and replace the old file only when they are the same effect. When either refuses, the old file stays and the message is shown.
+Only the state is taken on the window's thread; the text, the check, the writing and the reading back run beside it, and opening reads beside it too. Files are opened and saved one after the other, in the order in which they were asked for.
+A save that waits takes the state of the moment when its turn comes, and stands for every further one of that project until then. A tab and the program close after the saves that run. `Tests --project-save` checks it without a window.
 
 **Lines that cannot be read** (`EffectReader.ReadToOpen`). The line is a closed card, an unknown node of its own kind, with the text and the reason. When the graph around it cannot stand without it, such as a particle without its Update, the card around it is closed as well,
 until the rest is a graph. `GraphValidator` asks nothing of closed lines and of their wires, and nothing that seems to be missing beside one is added. Tried on 1062 projects with one damaged line each: all open in the editor, and each line is saved as it was.

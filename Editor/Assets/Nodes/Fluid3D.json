@@ -3,6 +3,7 @@
   "typeId": "3c1f9a4e-82d7-4b6a-9f15-6e2d0a7b5c03",
   "namespace": "LiberaFx.Gpu",
   "kind": "Fluid3D",
+  "call": "fluid3D",
   "name": "Fluid 3D",
   "displayNameKey": "Fluid3D.Node",
   "groupNameKey": "Gpu.Group",

@@ -52,7 +52,7 @@ def bundled() -> dict[str, Path]:
 def made_of(project: Path) -> list[str]:
     """CPU, GPU, both, or nothing for an effect without particles and fluids."""
     calls = {call for graph in json.loads(project.read_text('utf-8-sig'))['graphs'].values() for line in graph['code'] for call in CALL.findall(line)}
-    return [name for name, holders in (('CPU', {'particles'}), ('GPU', {'gpuParticles', 'Fluid2D', 'Fluid3D'})) if calls & holders]
+    return [name for name, holders in (('CPU', {'particles'}), ('GPU', {'gpuParticles', 'fluid2D', 'fluid3D'})) if calls & holders]
 
 
 def problems(kinds: list[dict], samples: dict[str, Path]) -> list[str]:

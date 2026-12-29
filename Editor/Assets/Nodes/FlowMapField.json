@@ -3,6 +3,7 @@
   "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c30",
   "namespace": "LiberaFx.Gpu",
   "kind": "FlowMapField",
+  "call": "flowMapField",
   "name": "Flow Map Field",
   "displayNameKey": "LocalField.FlowMap.Node",
   "groupNameKey": "Gpu.Group",
