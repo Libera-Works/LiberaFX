@@ -39,6 +39,7 @@ var _pem_edit: TextEdit
 
 var _candidates: Array = []
 var _shown_state := -1
+var _shown_status := ""
 var _preview_root: Node3D
 var _preview_player: Node
 var _preview_client: Node
@@ -266,7 +267,8 @@ func _discover() -> void:
 # the label until then.
 func _show_status() -> void:
 	_shown_state = _preview_client.get_state()
-	_status_label.text = _preview_client.status_text()
+	_shown_status = _preview_client.status_text()
+	_status_label.text = _shown_status
 	_candidates = _preview_client.get_found_editors()
 	_picker.visible = not _candidates.is_empty()
 	if _picker.visible:
@@ -287,7 +289,8 @@ func _process(delta: float) -> void:
 		if _quiet_frames > 10:
 			_quiet_frames = 0
 			_import_effects_of_pictures()
-	if _preview_client != null and _preview_client.get_state() != _shown_state:
+	if _preview_client != null and (_preview_client.get_state() != _shown_state
+			or _shown_state == LivePreviewScript.State.RECONNECTING and _preview_client.status_text() != _shown_status): # the next attempt
 		_show_status()
 	if _preview_root != null and is_instance_valid(_preview_root):
 		if _follow != null and is_instance_valid(_follow) and _follow.is_inside_tree():

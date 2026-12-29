@@ -6,7 +6,7 @@ extends RefCounted
 ## the package, then checks: the preview root is internal and ownerless under the editor viewport, outside the
 ## edited scene; the player sees the editor camera; the viewport shows the effect (pixels changed). Writes the
 ## result as JSON and quits the editor. Before it quits, the driver asks for preview pictures over the same connection
-## (#354) and writes pictures.done beside the result file.
+## (#354) and writes pictures.done beside the result file. Then it stops, and the dock has to count the attempts to connect again.
 
 const SETTLE_FRAMES := 45
 const DRAW_FRAMES := 90
@@ -51,6 +51,10 @@ func tick() -> void:
 				_verify()
 		"pictures":
 			if FileAccess.file_exists(_result_path.get_base_dir().path_join("pictures.done")):
+				_frame = 0 # the time limit starts again
+				_state = "reconnect"
+		"reconnect":
+			if str(_plugin.call("status_text")).contains("(2 of 5)"):
 				_finish(true, "")
 
 

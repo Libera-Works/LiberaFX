@@ -98,7 +98,15 @@ internal static class GodotEditorPreviewTests
             }, "--editor", "--path", projectRoot, "--resolution", "1280x800");
             var deadline = DateTime.UtcNow + TimeSpan.FromMinutes(4);
             var pictures = PicturesAsync(model, godot, projectRoot);
-            while (!godot.HasExited && DateTime.UtcNow < deadline) await Task.Delay(200);
+            var stopped = false;
+            while (!godot.HasExited && DateTime.UtcNow < deadline)
+            {
+                await Task.Delay(200);
+                if (stopped || !pictures.IsCompleted) continue;
+                stopped = true;
+                discovery.Dispose(); // the editor is gone with its pipe; the dock tells which attempt runs
+                await host.StopAsync();
+            }
             Require(godot.HasExited, "The Godot editor did not finish the preview check within 4 minutes.");
             Require(File.Exists(resultPath),
                 $"The Godot editor exited ({godot.ExitCode}) without a result.\n{log}");
@@ -109,7 +117,7 @@ internal static class GodotEditorPreviewTests
                 " (status: " + root.GetProperty("status").GetString() + ")\n" + log);
             await pictures;
             Console.WriteLine("Godot editor preview PASS: one-button discovery, pinned certificate, internal preview " +
-                "root in the editor viewport, editor camera, " +
+                "root in the editor viewport, editor camera, attempts counted in the dock, " +
                 root.GetProperty("checks").GetProperty("changed_pixels").GetInt32() + " changed pixels.");
         }
         finally
