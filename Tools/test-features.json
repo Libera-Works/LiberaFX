@@ -461,6 +461,24 @@
       }
     },
     {
+      "id": "effect-language",
+      "title": "Effect Language",
+      "group": "core",
+      "summary": "#395: a graph as text and back (docs/design/effect-ir.md): every node and every bundled sample gives the same graph and the same package bytes, and damaged text is an error with its place.",
+      "paths": [
+        "Converter/Compiler/Language/**",
+        "Tests/EffectLanguageTests.cs",
+        "docs/design/effect-ir.md"
+      ],
+      "dependsOn": ["graph-model", "vfx-program"],
+      "tests": {
+        "dotnet": ["--effect-language"]
+      },
+      "smoke": {
+        "dotnet": ["--effect-language"]
+      }
+    },
+    {
       "id": "converted-packages",
       "title": "Packages of the Command Line Converter",
       "group": "core",

@@ -1202,6 +1202,11 @@ internal static class Program
             LinkedStandardModuleTests.Run();
             return;
         }
+        if (args is ["--effect-language"])
+        {
+            EffectLanguageTests.Run();
+            return;
+        }
         if (args is ["--effect-binary"])
         {
             InitializeIsolatedUi();
