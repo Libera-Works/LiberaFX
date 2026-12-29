@@ -57,6 +57,8 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           python3 Tools/Select-Tests.py --check
           python3 Tools/Write-FeatureGraph.py --check
+      - name: No new place in a game reads JSON (#589)
+        run: python3 Tools/Test-JsonReaders.py
 
   authoring-acceptance:
     name: MCP authoring transitions (release gate)

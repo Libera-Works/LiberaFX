@@ -290,8 +290,9 @@ code trusts the block. A refusal gives a reason and the place (*table 3, record 
   own reader. Using the block in place, without these structures, is a second step and needs a measurement.
 - **`canonicalJson` and `recipe` are not written.** The hash of the program stays, as a number to compare. The value `LIBERA_GPU_STRING_CANONICAL_JSON` leaves the C ABI.
 - **For people:** `LiberaFxConverter inspect <file>` prints a package as JSON, from the same definition. Tests that compare JSON today use it.
-- **The guard:** a test lists every file that includes a JSON reader (`LbJson.h`, `FJsonSerializer`, `JsonUtility`, Godot's `JSON`). A file in game code that is not in the table of exceptions fails.
-  It can start **now**, with today's readers in the table. The table may only become shorter.
+- **The guard** (built): `Tools/Test-JsonReaders.py` searches the files of Core and of the plugins that are in a finished game for a JSON reader (`LbJson.h`, `FJsonSerializer`,
+  `JsonUtility`, Godot's `JSON`). `Tools/json-readers.json` holds today's readers with their count, and says when each goes. A file that is not in it fails, and so does a count that is
+  not right, so the table can only become shorter. It runs in the suite `docs-links` and on GitHub. A search for `"name":` in a text, made by hand, is not found.
 
 ## 5. One export, one conversion
 

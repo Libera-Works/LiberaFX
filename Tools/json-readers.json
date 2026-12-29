@@ -1,0 +1,88 @@
+{
+  "$comment": "#589: every file of a finished game that reads JSON, and how often it turns text into values (0: it takes values out of JSON that another file has read). Tools/Test-JsonReaders.py refuses a file that is not here and a count that is not right. The lists only get shorter; docs/design/effect-ir.md, section 4, says what replaces them.",
+  "groups": [
+    {
+      "why": "The render configuration of an effect. Goes with the block LFDR (stage B1).",
+      "files": {
+        "Core/Source/Host/LbEffectPlan.cpp": 1,
+        "Core/Source/Host/LbSpawnableHostApi.cpp": 0,
+        "Core/Source/Host/LbSpawnableHostBirthSpread.cpp": 0,
+        "Core/Source/Host/LbSpawnableHostFixedStep.cpp": 0,
+        "Core/Source/Host/LbSpawnableHostGameTags.cpp": 0,
+        "Core/Source/Host/LbSpawnableHostInternal.h": 0,
+        "Core/Source/Host/LbSpawnableHostQualityStops.cpp": 3,
+        "Core/Source/Renderer/LbDrawDescription.cpp": 1,
+        "Core/Source/Renderer/LbDrawDescriptionDetail.h": 0,
+        "Core/Source/Renderer/LbDrawDescriptionProcedural.cpp": 0,
+        "Core/Source/Renderer/LbDrawDescriptionProject.cpp": 0,
+        "Core/Source/Renderer/LbDrawDescriptionRibbon.cpp": 0,
+        "Core/Source/Renderer/LbDrawLevels.cpp": 0,
+        "Core/Source/Renderer/LbMaterialParameters.cpp": 0,
+        "Core/include/liberafx/engine/Renderer/LbDrawDescription.h": 0,
+        "Core/include/liberafx/engine/Renderer/LbDrawLevels.h": 0
+      }
+    },
+    {
+      "why": "The GPU programs of an effect, and the names of the GPU operators. Goes with the block LFGE (stage B1); the project's own table of operators with LFSH (stage B2).",
+      "files": {
+        "Core/Source/Gpu/LbGpuPayload.cpp": 1,
+        "Core/Source/Gpu/LbGpuPayloadCodec.cpp": 0,
+        "Core/Source/Gpu/LbGpuPayloadDetail.h": 0,
+        "Core/Source/Gpu/LbGpuPayloadFluid.cpp": 0,
+        "Core/Source/Gpu/LbGpuPayloadOperators.cpp": 2,
+        "Core/Source/Gpu/LbGpuPayloadPacket.cpp": 0,
+        "Core/Source/Gpu/LbGpuPayloadProgram.cpp": 0,
+        "Core/Source/Gpu/LbGpuPayloadTopology.cpp": 0,
+        "Core/include/liberafx/engine/Gpu/LbGpuPayload.h": 0
+      }
+    },
+    {
+      "why": "The shared values of a project. Goes with the block LFGI (stage B2).",
+      "files": {
+        "Core/Source/Host/LbGlobalGameIo.cpp": 1
+      }
+    },
+    {
+      "why": "The shader list of a project. Goes with the block LFSH (stage B2).",
+      "files": {
+        "Plugins/Godot/src/Gpu/LiberaFxGodotProjectShader.cpp": 1,
+        "Plugins/Unity/Runtime/Gpu/LiberaFxProjectShaders.cs": 2
+      }
+    },
+    {
+      "why": "Readers of the plugins beside Core's for the packages of effects. Go with stage B2.",
+      "files": {
+        "Plugins/Godot/src/Gpu/LiberaFxGodotFluidPool.cpp": 1,
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaMixedGpuScene.h": 0,
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderState.cpp": 2,
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderStateImpl.h": 0
+      }
+    },
+    {
+      "why": "Stays: the talk with the editor (live preview, a game that is edited while it runs).",
+      "files": {
+        "Core/Source/Live/LbLiveGame.cpp": 1,
+        "Core/Source/Live/Preview/LbPreviewMessages.cpp": 2,
+        "Plugins/Godot/liberafx_live_preview.gd": 1,
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaLivePreview/Private/LiberaEditorConnection.cpp": 2
+      }
+    },
+    {
+      "why": "Stays: runs in the engine's editor only, or converts there or in the command line; no finished game reads it.",
+      "files": {
+        "Core/Source/Renderer/LbRenderTargetSlots.cpp": 1,
+        "Plugins/Godot/liberafx_globals_inspector.gd": 1,
+        "Plugins/Godot/liberafx_resource_adapter.gd": 2,
+        "Plugins/Godot/samples/animations/humanoid_import.gd": 1,
+        "Plugins/Unity/Runtime/Renderer/LiberaFxEngineAssetIdentity.cs": 1,
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Assets/LiberaSpawnableAsset.cpp": 2
+      }
+    },
+    {
+      "why": "Core's JSON reader itself. Stays for what stays above.",
+      "files": {
+        "Core/Source/Package/LbJson.cpp": 0
+      }
+    }
+  ]
+}
