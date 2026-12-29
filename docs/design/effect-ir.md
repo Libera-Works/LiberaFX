@@ -1,6 +1,6 @@
 # The effect's language, its instruction IR and its binary form (#395, #225, #589)
 
-Status: design, 2026-12-30, on main at bfee3c804a. Built since: P1, P2, P3, stages 1 and 2, and the first half of 3-GPU (section 6); what stage 2 changed is in section 1.4. The decisions are in the skill `liberafx-design-decisions`,
+Status: design, 2026-12-30, on main at bfee3c804a. Built since: P1, P2, P3, stages 1, 2, 3-CPU and 3-pixel, and the first half of 3-GPU (section 6); what stage 2 changed is in section 1.4. The decisions are in the skill `liberafx-design-decisions`,
 `references/runtime.md` (2026-12-29); this page says how they are carried out.
 
 Numbers are marked: **measured** (timed), **counted** (from source, samples or packages), **calculated** (from counts), **guessed**.
@@ -410,7 +410,7 @@ Sizes are guessed: S is about one work session of an agent, M two or three, L mo
 | 2 | Graph ⇄ language. **Built 2026-12-30** (section 1.4) | L | 1 | all samples there and back: equal graph, equal package bytes |
 | 3-GPU | GPU onto the IR, with the owner test (**built 2026-12-30**); then the new record (layout 4, 5) | L | 1, P3 | first equal packets, then equal values and pictures in three engines, then timing |
 | 3-CPU | CPU particles onto the IR; lifetime colour goes (**built 2026-12-30**, time not measured) | M | 1 | equal bits; time of the samples |
-| 3-pixel | Pixel programs onto the IR; joining goes | M | 1 | pictures within one step of 8 bits; time of the largest |
+| 3-pixel | Pixel programs onto the IR; joining goes (**built 2026-12-30**, pictures in engines and time not checked) | M | 1 | pictures within one step of 8 bits; time of the largest |
 | B1 | Definition, generator and `LFDR`, `LFGE` | L | P2 | equal structures from both forms, for all samples; cut at each length, swapped, wrong offsets |
 | B2 | Unreal's own readers go; `LFGI`, `LFSH` | M | B1 | table of the guard is empty except for live preview |
 | 4 | Signals, state and groups in the language | L | 2 | all samples can be written |
