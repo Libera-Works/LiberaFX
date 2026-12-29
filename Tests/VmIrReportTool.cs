@@ -61,26 +61,6 @@ internal static class VmIrReportTool
 
     public static void Run(string directory)
     {
-        if (Environment.GetEnvironmentVariable("LIBERAFX_IR_COLUMNS") is { Length: > 0 })
-        {
-            // Per optimized program: estimated batch columns now and with column reuse, and the chunk width each allows.
-            static int Width(int columns) { var lanes = 32; while (lanes * 2 <= 1024 && columns * lanes * 2 * 4 <= 256 * 1024) lanes *= 2; return lanes; }
-            void Columns(string name, Action compile)
-            {
-                using (VfxProgram.CollectIrReports(report =>
-                {
-                    if (report.Optimized && report.InstructionsAfter > 0)
-                        Console.WriteLine($"{name},{report.InstructionsAfter},{report.BatchColumns},{Width(report.BatchColumns)}," +
-                                          $"{report.BatchColumnsReused},{Width(report.BatchColumnsReused)}");
-                })) compile();
-            }
-            Console.WriteLine("program,instructions,columns,width,columns_reused,width_reused");
-            foreach (var name in ParticleSamples.Names)
-                Columns(name, () => SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ParticleSamples.Create(name))));
-            Columns("benchmark", () => ParticleBenchmarkFixtures.Write(Path.Combine(directory, "bench")));
-            Columns("comparison", () => EngineComparisonFixtures.Write(Path.Combine(directory, "comparison")));
-            return;
-        }
         if (!Path.IsPathFullyQualified(directory) || Directory.Exists(directory))
             throw new ArgumentException("Use an absolute new scratch folder.");
         Console.WriteLine("group,programs,optimized,nodes,instructions_before,instructions_after,code_words_before," +

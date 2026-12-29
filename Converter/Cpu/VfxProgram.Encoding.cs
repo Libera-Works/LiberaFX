@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using LiberaFx.Converter.Ir;
 using LiberaFx.Models.Graph;
 
 namespace LiberaFx.Converter.Cpu;
@@ -22,47 +23,6 @@ public sealed partial class VfxProgram
     private const uint ConstantBit = 0x80000000u;
     private const uint NoOffset = 0xffffffffu;
 
-    private sealed class Operand
-    {
-        public int Node = -1;
-        public int Port;
-        public int Lane;
-        public int Constant = -1;
-    }
-
-    private sealed class Constant
-    {
-        public int Slot;
-        public VmType Type;
-        public byte Flags;
-        public double[] Values = [];
-        public bool Pmap;
-        public uint Offset;
-    }
-
-    private sealed class Output
-    {
-        public VmType Type;
-        public byte Flags;
-        public int Field;
-        // An alias: an operand of this node plus Field words, or a constant of this node.
-        public int AliasOperand = -1;
-        public int AliasConstant = -1;
-    }
-
-    private sealed class Plan
-    {
-        public byte Kind;
-        public VmOp Op;
-        public int ResultWords;
-        public byte Branches;
-        public int TypeRecord = -1;
-        public readonly List<Output> Outputs = [];
-        public readonly List<Operand> Sources = [];
-        public readonly List<Constant> Constants = [];
-        public bool HasCode => Kind != 1 && !(Kind == 0 && Op == VmOp.None);
-    }
-
     private static byte ValueFlags(GraphValueType type) =>
         (byte)(type == GraphValueType.Color ? 1 : type == GraphValueType.Enum ? 2 : 0);
 
@@ -80,25 +40,83 @@ public sealed partial class VfxProgram
 
     private byte[] Encode(VfxEncodeOptions options)
     {
-        var ir = BuildIr();
-        if (options.Optimize) RunIrPasses(ir, options);
+        var ir = Lower(options, fixedNumbers: options.Optimize);
+        var before = Watch is null ? null : ir.Program.Copy();
+        RunIrPasses(ir.Program, options.Optimize);
         var bytes = WriteIr(ir, options);
+        if (before is not null) Watch?.Encoded(this, new([.. ir.Rows.Select(row => row.Node)], before, ir.Program), bytes);
         if (t_irReports is not null) ReportIr(options, ir, bytes);
         return bytes;
+    }
+
+    /// <summary>
+    /// Where a value stands after the passes: in the result of an instruction (its row and the word), or in the constant pool. A node without an instruction points at
+    /// what stands for it, or at a zero that nobody reads.
+    /// </summary>
+    private readonly record struct Place(NodeRow? Row, Constant? Number, int Word);
+
+    private sealed class Places
+    {
+        private readonly ProgramIr _ir;
+        // For a node whose value nobody reads: a zero for each output.
+        private readonly Dictionary<IrInstruction, Constant[]> _zeros = [];
+        // An output that is a number, of a node that another one stands for.
+        private readonly Dictionary<Constant, Constant> _same = [];
+
+        public Places(ProgramIr ir)
+        {
+            _ir = ir;
+            foreach (var row in ir.Rows)
+            {
+                if (row.Call is not { } call || ir.HasCode(row)) continue;
+                row.Constants.Clear(); // the numbers of a node go with its instruction
+                if (ir.Program.Fates[call.Id].Why == IrNodeState.Unread)
+                {
+                    var zeros = row.Outputs.Select(output => output.Place.Value is { Source: Constant read } value && !ir.Program.Fates.ContainsKey(value.Id) ? read
+                        : new Constant { Type = output.Type, Values = new double[VmOperations.TypeWords[(int)output.Type]] }).ToArray();
+                    row.Constants.AddRange(zeros);
+                    _zeros.Add(call, zeros);
+                    continue;
+                }
+                while (ir.Program.Fates.TryGetValue(call.Id, out var fate)) call = fate.By!;
+                for (var port = 0; port < row.Outputs.Count; port++)
+                    if (row.Outputs[port].Place.Value.Source is Constant own) _same.Add(own, (Constant)((NodeRow)call.Source!).Outputs[port].Place.Value.Source!);
+            }
+        }
+
+        public Place Of(NodeRow row, int port) => row.Call is { } call && _zeros.TryGetValue(call, out var zeros) ? new(null, zeros[port], 0) : Of(row.Outputs[port].Place);
+
+        /// <summary>What an instruction reads. Its own numbers stay its own, though an equal one may stand for them in the IR.</summary>
+        public Place Input(NodeRow row, int input) => row.Numbers[input] is { } own ? new(null, own, 0) : Of(row.Call!.Inputs[input]);
+
+        private Place Of(IrOperand operand)
+        {
+            while (true)
+            {
+                if (operand.Value.Source is Constant number) return new(null, _same.GetValueOrDefault(number, number), operand.Lane);
+                if (!_ir.Program.Fates.TryGetValue(operand.Value.Id, out var fate)) return new((NodeRow)operand.Value.Source!, null, operand.Lane);
+                if (fate.Why == IrNodeState.Place) { operand = IrPasses.LaneOf(operand.Value, operand.Lane); continue; }
+                if (fate.Why == IrNodeState.Shared) { operand = operand with { Value = fate.By! }; continue; }
+                var gone = (NodeRow)operand.Value.Source!;
+                var port = gone.Outputs.FindLastIndex(output => output.Place.Value == operand.Value && output.Place.Lane <= operand.Lane);
+                return new(null, _zeros[operand.Value][port], operand.Lane - gone.Outputs[port].Place.Lane);
+            }
+        }
     }
 
     private byte[] WriteIr(ProgramIr ir, VfxEncodeOptions options)
     {
         var count = _typedInstructions.Length;
-        var plans = ir.Plans;
+        var rows = ir.Rows;
         var typeRecords = ir.TypeRecords;
         var indexById = ir.IndexById;
         var curveById = _curveInstructions.ToDictionary(item => item.NodeId);
+        var places = new Places(ir);
 
         // Constants: every entry gets aligned words in the pool.
         var constantWords = 0;
-        foreach (var plan in plans)
-            foreach (var constant in plan.Constants)
+        foreach (var row in rows)
+            foreach (var constant in row.Constants)
             {
                 var align = Alignment(constant.Type);
                 constantWords = (constantWords + align - 1) / align * align;
@@ -106,32 +124,23 @@ public sealed partial class VfxProgram
                 constantWords += VmOperations.TypeWords[(int)constant.Type];
             }
 
-        // Owners and liveness: an alias shares its source's owner; a table temporary is freed after its last reader.
-        var owners = new int[count][];
+        // Liveness: the words of a table temporary are free again after its last reader. What the host or a node with a slot of its own reads keeps its words.
         var lastUse = Enumerable.Repeat(-1, count).ToArray();
-        var pinned = new bool[count];
-        foreach (var id in options.PinnedNodes ?? new HashSet<Guid>())
-            if (indexById.TryGetValue(id, out var pinnedIndex)) pinned[pinnedIndex] = true;
-        foreach (var index in MetadataNodes(indexById)) pinned[index] = true;
-        int OwnerOf(Operand operand) => operand.Node < 0 ? -1 : owners[operand.Node][operand.Port];
-        for (var index = 0; index < count; index++)
+        var pinned = PinnedNodes(options, indexById);
+        foreach (var item in ir.Program.Instructions)
         {
-            var plan = plans[index];
-            foreach (var source in plan.Sources.Where(source => source.Node >= 0))
+            if (item.Source is not NodeRow && !item.Is(IrFlags.NoValue)) continue;
+            var reader = item.Source as NodeRow;
+            foreach (var input in item.Inputs)
             {
-                if (source.Node >= index || source.Port >= owners[source.Node].Length)
-                    throw new InvalidDataException($"Node {index} reads an invalid value.");
-                var owner = OwnerOf(source);
-                if (owner < 0) continue;
-                if (plan.Kind is not (0 or 1)) pinned[owner] = true;
-                if (plan.HasCode) lastUse[owner] = Math.Max(lastUse[owner], index);
+                if (input.Value.Source is not NodeRow owner) continue;
+                if (reader is not { Kind: 0 }) pinned[owner.Index] = true;
+                if (reader is not null) lastUse[owner.Index] = reader.Index;
             }
-            owners[index] = plan.Outputs.Select(output =>
-                output.AliasConstant >= 0 ? -1 : output.AliasOperand >= 0 ? OwnerOf(plan.Sources[output.AliasOperand]) : index).ToArray();
-            if (plan.Kind != 0) pinned[index] = true;
+            if (reader is { Kind: not 0 }) pinned[reader.Index] = true;
         }
 
-        var forSelect = ForSelect(plans, options, indexById);
+        var forSelect = ForSelect(ir, options);
 
         // Value words: aligned result blocks, reused only for unpinned table temporaries when sharing is on.
         var valueWords = 0;
@@ -159,102 +168,83 @@ public sealed partial class VfxProgram
             return result;
         }
 
-        var valueOffsets = new uint[count][];
         var code = new List<uint>();
         var smap = new byte[count * 16];
         var vals = new List<byte[]>();
         var pmap = new List<(int Node, int Slot, byte[] Record)>();
         var curves = new List<FCurveKey>();
         var curveLuts = new CurveLutPool();
-        uint Resolve(Operand operand)
+        uint Offset(Place place) => place.Number is { } number ? ConstantBit | (number.Offset + (uint)place.Word) : (uint)(block[place.Row!.Index] + place.Word);
+        foreach (var row in rows)
         {
-            if (operand.Constant >= 0) throw new InvalidOperationException();
-            return valueOffsets[operand.Node][operand.Port] + (uint)operand.Lane;
-        }
-        for (var index = 0; index < count; index++)
-        {
-            var plan = plans[index];
-            uint Operand(Operand operand) => operand.Constant >= 0
-                ? ConstantBit | plan.Constants[operand.Constant].Offset : Resolve(operand);
-            var dst = 0;
-            if (plan.HasCode && plan.ResultWords > 0)
-            {
-                var align = plan.ResultWords >= 3 ? 4 : plan.ResultWords == 2 ? 2 : 1;
-                dst = Allocate(plan.ResultWords, align);
-                block[index] = dst;
-            }
-            valueOffsets[index] = plan.Outputs.Select(output =>
-                output.AliasConstant >= 0 ? ConstantBit | plan.Constants[output.AliasConstant].Offset :
-                output.AliasOperand >= 0 ? Operand(plan.Sources[output.AliasOperand]) + (uint)output.Field :
-                (uint)(dst + output.Field)).ToArray();
+            var index = row.Index;
+            var hasCode = ir.HasCode(row);
             var codeOffset = NoOffset;
-            if (plan.HasCode)
+            if (hasCode)
             {
+                if (row.ResultWords > 0) block[index] = Allocate(row.ResultWords, row.ResultWords >= 3 ? 4 : row.ResultWords == 2 ? 2 : 1);
+                var dst = (uint)block[index];
+                var op = (VmOp)row.Call!.Operation.Number;
                 codeOffset = (uint)(code.Count * 4);
+                var inputs = Enumerable.Range(0, row.Call.Inputs.Count).Select(input => Offset(places.Input(row, input)));
                 var operands = new List<uint>();
-                switch (plan.Op)
+                switch (op)
                 {
                     case VmOp.Time or VmOp.PhaseTime or VmOp.CurrentPhase:
-                        operands.Add((uint)dst);
+                        operands.Add(dst);
                         break;
                     case VmOp.BranchTime:
-                        operands.Add((uint)dst);
-                        operands.Add(checked((uint)_typedInstructions[index].BranchGuardId));
+                        operands.AddRange([dst, checked((uint)_typedInstructions[index].BranchGuardId)]);
                         break;
                     case VmOp.Curve:
                     {
                         var curve = curveById[_typedInstructions[index].NodeId];
-                        operands.AddRange([(uint)dst, plan.Sources.Count == 0 ? NoOffset : Operand(plan.Sources[0]),
+                        operands.AddRange([dst, row.Call.Inputs.Count == 0 ? NoOffset : inputs.Single(),
                             (uint)index, (uint)curves.Count, (uint)curve.Keys.Length,
                             curve.Lut is null ? NoOffset : curveLuts.Add(curve.Lut)]);
                         curves.AddRange(curve.Keys);
                         break;
                     }
                     case VmOp.EnumSelect:
-                        operands.AddRange([(uint)dst, (uint)index]);
+                        operands.AddRange([dst, (uint)index]);
                         break;
                     case VmOp.CallParameter or VmOp.Logical:
-                        operands.AddRange([(uint)index, (uint)plan.TypeRecord, (uint)dst]);
-                        operands.AddRange(plan.Sources.Select(Operand));
+                        operands.AddRange([(uint)index, (uint)row.TypeRecord, dst, .. inputs]);
                         break;
                     case VmOp.CallSignal:
-                        operands.AddRange([(uint)index, (uint)plan.TypeRecord]);
-                        operands.AddRange(plan.Sources.Select(Operand));
+                        operands.AddRange([(uint)index, (uint)row.TypeRecord, .. inputs]);
                         break;
                     default:
-                        if (plan.Sources.Count != VmOperations.Table[(int)plan.Op].Inputs.Length)
-                            throw new InvalidDataException($"Operation {plan.Op} has the wrong operand count.");
-                        operands.Add((uint)dst);
-                        operands.AddRange(plan.Sources.Select(Operand));
+                        operands.AddRange([dst, .. inputs]);
                         break;
                 }
-                code.Add((uint)plan.Op | (forSelect[index] ? 1u << 16 : 0) | (uint)operands.Count << 24);
+                code.Add((uint)op | (forSelect[index] ? 1u << 16 : 0) | (uint)operands.Count << 24);
                 code.AddRange(operands);
             }
             // Free after the destination: an instruction never writes over its own sources.
             foreach (var dead in released[index])
-                free.Add((block[dead], plans[dead].ResultWords));
+                free.Add((block[dead], rows[dead].ResultWords));
 
             var record = smap.AsSpan(index * 16, 16);
             BinaryPrimitives.WriteUInt32LittleEndian(record, codeOffset);
-            BinaryPrimitives.WriteUInt32LittleEndian(record[4..], plan.Outputs.Count == 0 ? NoOffset : (uint)vals.Count);
-            record[8] = (byte)plan.Outputs.Count;
-            record[9] = plan.Kind;
-            record[10] = (byte)(plan.Outputs.Count != 0 && (plan.Outputs[0].Flags & 1) != 0 ? 1 : 0);
-            record[11] = plan.Branches;
+            BinaryPrimitives.WriteUInt32LittleEndian(record[4..], row.Outputs.Count == 0 ? NoOffset : (uint)vals.Count);
+            record[8] = (byte)row.Outputs.Count;
+            record[9] = hasCode ? row.Kind : (byte)1;
+            record[10] = (byte)(row.Outputs.Count != 0 && (row.Outputs[0].Flags & 1) != 0 ? 1 : 0);
+            record[11] = row.Branches;
             var guard = _typedInstructions[index].BranchGuardId;
             BinaryPrimitives.WriteUInt16LittleEndian(record[12..], guard < 0 ? (ushort)0xffff : checked((ushort)guard));
-            for (var port = 0; port < plan.Outputs.Count; port++)
+            for (var port = 0; port < row.Outputs.Count; port++)
             {
                 var value = new byte[12];
                 BinaryPrimitives.WriteUInt32LittleEndian(value, (uint)index);
                 value[4] = (byte)port;
-                value[5] = (byte)plan.Outputs[port].Type;
-                value[6] = plan.Outputs[port].Flags;
-                BinaryPrimitives.WriteUInt32LittleEndian(value.AsSpan(8), valueOffsets[index][port]);
+                value[5] = (byte)row.Outputs[port].Type;
+                value[6] = row.Outputs[port].Flags;
+                BinaryPrimitives.WriteUInt32LittleEndian(value.AsSpan(8), Offset(places.Of(row, port)));
                 vals.Add(value);
             }
-            foreach (var constant in plan.Constants.Where(constant => constant.Pmap))
+            foreach (var constant in row.Constants.Where(constant => constant.Pmap))
             {
                 var parameter = new byte[12];
                 BinaryPrimitives.WriteUInt32LittleEndian(parameter, (uint)index);
@@ -267,14 +257,13 @@ public sealed partial class VfxProgram
         }
 
         var pool = new byte[constantWords * 4];
-        foreach (var plan in plans)
-            foreach (var constant in plan.Constants)
-                for (var lane = 0; lane < constant.Values.Length; lane++)
-                {
-                    var span = pool.AsSpan((int)(constant.Offset + lane) * 4);
-                    if (constant.Type == VmType.Int32) BinaryPrimitives.WriteInt32LittleEndian(span, checked((int)constant.Values[lane]));
-                    else BinaryPrimitives.WriteSingleLittleEndian(span, (float)constant.Values[lane]);
-                }
+        foreach (var row in rows)
+            foreach (var constant in row.Constants)
+            {
+                var bits = constant.Bits();
+                for (var lane = 0; lane < bits.Length; lane++)
+                    BinaryPrimitives.WriteUInt32LittleEndian(pool.AsSpan((int)(constant.Offset + lane) * 4), bits[lane]);
+            }
         var curveBytes = new byte[curves.Count * CurveKeySize];
         for (var key = 0; key < curves.Count; key++)
         {
@@ -329,33 +318,48 @@ public sealed partial class VfxProgram
     /// the kind. Such a result may be no finite number: it does not stop the evaluation unless a Select chooses it, as if
     /// only the chosen input were computed (docs/design/value-logic.md).
     /// </summary>
-    private bool[] ForSelect(Plan[] plans, VfxEncodeOptions options, Dictionary<Guid, int> indexById)
+    private bool[] ForSelect(ProgramIr ir, VfxEncodeOptions options)
     {
-        var result = new bool[plans.Length];
-        if (!plans.Any(plan => IsSelect(plan.Op))) return result;
-        var read = new bool[plans.Length];
-        var needed = new bool[plans.Length];
-        foreach (var id in _readByHost.Concat(options.PinnedNodes ?? new HashSet<Guid>()))
-            if (indexById.TryGetValue(id, out var index)) needed[index] = true;
-        foreach (var index in MetadataNodes(indexById)) needed[index] = true;
-        for (var index = plans.Length - 1; index >= 0; index--)
+        var rows = ir.Rows;
+        var result = new bool[rows.Length];
+        bool Selects(NodeRow row) => ir.HasCode(row) && IsSelect((VmOp)row.Call!.Operation.Number);
+        if (!rows.Any(Selects)) return result;
+        var read = new bool[rows.Length];
+        var needed = PinnedNodes(options, ir.IndexById);
+        foreach (var id in _readByHost)
+            if (ir.IndexById.TryGetValue(id, out var index)) needed[index] = true;
+        for (var index = rows.Length - 1; index >= 0; index--)
         {
-            var plan = plans[index];
+            var row = rows[index];
+            var hasCode = ir.HasCode(row);
             var waits = read[index] && !needed[index];
-            result[index] = waits && plan.HasCode && plan.Kind is 0 or 2 or 5 && plan.Outputs.All(output => output.Type != VmType.Int32) &&
-                (plan.Kind != 0 || VmOperations.Table[(int)plan.Op].Outputs.All(type => type != VmType.Int32));
-            var passes = result[index] || waits && plan.Kind == 1;
-            for (var source = 0; source < plan.Sources.Count; source++)
+            result[index] = waits && hasCode && row.Kind is 0 or 2 or 5 && row.Outputs.All(output => output.Type != VmType.Int32) &&
+                (row.Kind != 0 || VmOperations.Table[(int)row.Call!.Operation.Number].Outputs.All(type => type != VmType.Int32));
+            var passes = result[index] || waits && !hasCode;
+            // A node that another one stands for reads that one.
+            var gone = !hasCode && row.Call is { } call ? ir.Program.Fates[call.Id] : default(IrFate?);
+            var sources = gone is { } fate ? fate.By is { } by ? [((NodeRow)by.Source!).Index] : [] : row.Reads;
+            for (var source = 0; source < sources.Count; source++)
             {
-                if (plan.Sources[source].Constant >= 0 || plan.Sources[source].Node < 0) continue;
-                read[plan.Sources[source].Node] = true;
-                if (!passes && !(plan.Kind == 0 && IsSelect(plan.Op) && source >= 2)) needed[plan.Sources[source].Node] = true;
+                if (sources[source] < 0) continue;
+                read[sources[source]] = true;
+                if (!passes && !(Selects(row) && row.Kind == 0 && source >= 2)) needed[sources[source]] = true;
             }
         }
         return result;
     }
 
     private static bool IsSelect(VmOp op) => op is >= VmOp.SelectF1 and <= VmOp.SelectM44;
+
+    // Nodes whose own value must stay where it is: named by the caller (bound inputs, Game I/O) or by the metadata tails.
+    private bool[] PinnedNodes(VfxEncodeOptions options, Dictionary<Guid, int> indexById)
+    {
+        var pinned = new bool[_typedInstructions.Length];
+        foreach (var id in options.PinnedNodes ?? new HashSet<Guid>())
+            if (indexById.TryGetValue(id, out var index)) pinned[index] = true;
+        foreach (var index in MetadataNodes(indexById)) pinned[index] = true;
+        return pinned;
+    }
 
     // Nodes the metadata tails (LFEB, LFIO, LFLE) name: their values keep their own words.
     private IEnumerable<int> MetadataNodes(Dictionary<Guid, int> indexById)

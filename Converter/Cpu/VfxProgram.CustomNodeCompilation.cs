@@ -831,7 +831,7 @@ public sealed partial class VfxProgram
             "EnterStart" or "EnterLoop" or "EnterEnd" or "LoopClock" or "QualityBranch" or "SignalCaptureVector4") &&
             !hasInt32 && logicalCode.Count == 0 && !hasEnumBranches && gameIoPorts.Count == 0 &&
             extraRoutes == 0 && curveCode.Count == 0;
-        return new VfxProgram(legacy, typedCode, customCode.ToArray(), curveCode.ToArray(),
+        var program = new VfxProgram(legacy, typedCode, customCode.ToArray(), curveCode.ToArray(),
             plainCustomKernel, gameIoPorts, enumValueCode.ToArray(), enumSelectCode.ToArray(), branchGuards.ToArray(),
             logicalCode.ToArray(), logicalSignalRoutes.ToArray(), valueTypes,
             order.Select((_, index) => tableCode.TryGetValue(index, out var table) ? table : default)
@@ -839,6 +839,9 @@ public sealed partial class VfxProgram
         {
             _readByHost = tableCode.Values.Any(table => IsSelect(table.Op)) ? ReadByHost(graph, byId.Keys.ToHashSet()) : []
         };
+        Watch?.Translated(program, order, connections, (others, wires) => CompileWithCustomNodes(graph with { Nodes = others, Connections = wires }, [.. others],
+            definitions, [], signalTypeOverrides, new Dictionary<Guid, BranchLowering.Guard>(), matrixTypes));
+        return program;
     }
 
     // The nodes that feed a renderer or another node outside the program: the host reads their values (#359).
