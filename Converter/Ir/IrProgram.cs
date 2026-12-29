@@ -28,7 +28,7 @@ public enum IrNodeState
     Place
 }
 
-/// <summary>Where an operand stands: the value of an instruction, or one lane of it.</summary>
+/// <summary>Where an operand stands: the value of an instruction, or one lane of it (on a target whose results have several values: the first lane that is read).</summary>
 public readonly record struct IrOperand(IrInstruction Value, int Lane = IrOperand.Whole)
 {
     public const int Whole = -1;

@@ -62,13 +62,13 @@ public static class IrPasses
         if (!program.Instructions.Any(item => item.Is(IrFlags.Lane))) return;
         foreach (var item in program.Instructions)
             if (item.Inputs.Any(input => input.Value.Is(IrFlags.Lane)))
-                item.Inputs = [.. item.Inputs.Select(input => input.Value.Is(IrFlags.Lane) ? LaneOf(input.Value) : input)];
+                item.Inputs = [.. item.Inputs.Select(input => input.Value.Is(IrFlags.Lane) ? LaneOf(input.Value, input.Lane) : input)];
         program.Remove(item => item.Is(IrFlags.Lane) ? new(IrNodeState.Place) : null);
     }
 
-    /// <summary>The place that a lane instruction names.</summary>
-    internal static IrOperand LaneOf(IrInstruction lane) => lane.Inputs[0].Lane == IrOperand.Whole
-        ? new(lane.Inputs[0].Value, (int)lane.Words![0]) : throw new InvalidOperationException("A lane has no lanes.");
+    /// <summary>The place that a lane instruction names. <paramref name="from"/>: the lane of it that is read, where a lane can be a vector of its own (a row of a matrix).</summary>
+    public static IrOperand LaneOf(IrInstruction lane, int from = IrOperand.Whole) =>
+        new(lane.Inputs[0].Value, Math.Max(lane.Inputs[0].Lane, 0) + (int)lane.Words![0] + Math.Max(from, 0));
 
     private static void Share(IrProgram program, Func<IrInstruction, IrInstruction?> equal)
     {

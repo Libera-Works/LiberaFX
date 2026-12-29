@@ -54,6 +54,8 @@ internal static class IrTests
         var lanes = new Maker().Make("v", Read, type: Vector).Make("y", Lane, "v", 1).Make("n", Constant, type: Vector).Make("nx", Lane, "n").Make("sum", Add, "y nx").Make("w", Store, "sum");
         var direct = After(lanes, IrPasses.ReadLanes);
         Check(Text(direct) == "v n sum w" && direct.Instructions[2].Inputs is [{ Lane: 1 }, { Lane: 0 }] && lanes.Program.Instructions.Count == 6, "A lane is a place, and the copy left the first program alone");
+        var rows = new Maker().Make("m", Read, type: Vector).Make("row", Lane, "m", 4, Vector).Make("lane", Lane, "row", 2).Make("w", Store, "lane");
+        Check(Text(After(rows, IrPasses.ReadLanes)) == "m w" && After(rows, IrPasses.ReadLanes).Instructions[1].Inputs is [{ Lane: 6 }], "A lane of a row is a place in the matrix");
         var registers = IrRegisters.Assign(direct, type => type == Vector ? 4 : 1, words => words);
         Check(registers.Words == 4 && registers[direct.Instructions[0]] == 0 && registers[direct.Instructions[2]] == 0, "The sum takes the place of the vector that it reads last");
 

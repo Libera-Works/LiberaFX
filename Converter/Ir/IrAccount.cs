@@ -35,7 +35,7 @@ public static class IrAccount
                 if (now.TryGetValue(operand.Value.Id, out var stays)) return operand with { Value = stays };
                 if (!after.Fates.TryGetValue(operand.Value.Id, out var fate) || !old.TryGetValue(operand.Value.Id, out var gone)) return null;
                 if (fate is { Why: IrNodeState.Shared, By: { } by } && old.TryGetValue(by.Id, out var other)) operand = operand with { Value = other };
-                else if (fate.Why == IrNodeState.Place && gone.Is(IrFlags.Lane) && operand.Lane == IrOperand.Whole) operand = IrPasses.LaneOf(gone);
+                else if (fate.Why == IrNodeState.Place && gone.Is(IrFlags.Lane)) operand = IrPasses.LaneOf(gone, operand.Lane);
                 else return null;
             }
             return null;
