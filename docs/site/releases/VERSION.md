@@ -289,10 +289,11 @@ Downloads: editor and converter for Windows x64 (`.zip` / `.msi`), Linux x64 and
 
 ## Verified for this release
 
-- TODO-VERIFIED: [Packaging run RUN](https://github.com/Libera-Works/LiberaFX/actions/runs/RUN), its jobs, for source revision `FULL_SHA`.
-- TODO-VERIFIED: what was inspected in the downloads, and where the Unreal binary plugins were built.
-- TODO-VERIFIED: the tests on the release machine: engine versions, number of tests, failed and skipped.
-- TODO-VERIFIED: what was not checked (macOS and Linux rendering, for example).
+- [Packaging run RUN](https://github.com/Libera-Works/LiberaFX/actions/runs/RUN) passed every job for source revision `FULL_SHA`.
+- The downloads were inspected: version and source revision, editor and converter entry points, licenses and third-party notices, native libraries, the SDK's source hashes, and that no file names the user or the folders of the release machine. The Unreal 5.8 and 5.9 binary plugins were built from the same revision on the release machine.
+- The packaged Windows editor starts, and the packaged converter converts the bundled samples. The two samples that read a shared Point Set need its name registered in a project first. Finished games were built with the packaged plugins and played: Unreal Engine 5.9 (Blueprint and C++), Unity 6.3 (built-in and URP, Mono and IL2CPP, Direct3D 11 and 12) and Godot 4.8 (Forward+, Mobile and Compatibility). The Unity and Godot games used build 2026.12.611, whose plugins differ from this release only in the version and source revision.
+- Engine tests on the release machine (Windows 11), none failed and none skipped: Unreal Engine 5.9 and 5.8, 252 each; Unity 6000.3.30f1, 183, and 7000.0.0a16, 184; Godot 4.8, 395 checks; and all editor, converter and native tests. They ran on the last commits before this one; what changed after them was tested again with the tests that cover it. The tests of Unreal 5.8 ran in three parts, because the engine's own Water plugin can crash 5.8 when a test removes its world.
+- Rendering on macOS and Linux was not checked.
 
 ## Downloads
 
