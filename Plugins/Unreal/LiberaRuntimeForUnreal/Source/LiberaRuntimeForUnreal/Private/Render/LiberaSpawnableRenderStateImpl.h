@@ -7,7 +7,6 @@
 #include "Misc/ScopeExit.h"
 #include "LiberaSpawnableRenderState.h"
 #include "LiberaScopedGpuKey.h"
-#include "LiberaMixedGpuScene.h"
 #include "LiberaGpuScopeRetirement.h"
 #include "LiberaGpuFrameBoundary.h"
 #include "LiberaDebugDrawScope.h"
@@ -32,7 +31,6 @@
 #include "liberafx/engine/Renderer/LbDrawVisibility.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
 #include "liberafx/engine/Renderer/LbDecalBox.h"
-#include "Misc/Base64.h"
 #include "Materials/Material.h"
 
 #include "LiberaSpawnableComponent.h"
@@ -45,7 +43,6 @@
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/StaticMeshComponent.h"
-#include "Dom/JsonObject.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture.h"
 #include "Engine/Texture2D.h"
@@ -62,9 +59,6 @@
 #if WITH_EDITOR
 #include "LevelEditorViewport.h"
 #endif
-#include "Serialization/JsonReader.h"
-#include "Serialization/JsonSerializer.h"
-#include "Serialization/JsonWriter.h"
 #include "UObject/StrongObjectPtr.h"
 #include "UObject/Package.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
@@ -230,13 +224,6 @@ template<class Batch, class Visit> void ForEachCopy(Batch& batch, Visit visit)
 }
 
 namespace LiberaSpawnableRender {
-inline auto Text(const std::vector<std::uint8_t>& bytes) -> FString
-{
-    if (bytes.empty()) return {};
-    auto converted = FUTF8ToTCHAR(reinterpret_cast<const ANSICHAR*>(bytes.data()), bytes.size());
-    return FString(converted.Length(), converted.Get());
-}
-
 inline auto Text(const std::string& text) -> FString
 {
     if (text.empty()) return {};
@@ -251,15 +238,6 @@ inline auto Guid(const std::array<std::uint8_t, 16>& bytes) -> FGuid
         for (auto lane = 0; lane < 4; ++lane)
             words[index] = (words[index] << 8) | bytes[index * 4 + lane];
     return FGuid(words[0], words[1], words[2], words[3]);
-}
-
-inline bool Integer(const TSharedPtr<FJsonObject>& object, const TCHAR* name, int32& value)
-{
-    auto number = double{};
-    if (!object->TryGetNumberField(name, number) || !FMath::IsFinite(number) ||
-        number < MIN_int32 || number > MAX_int32 || FMath::FloorToDouble(number) != number) return false;
-    value = static_cast<int32>(number);
-    return true;
 }
 
 struct FFluidProgram

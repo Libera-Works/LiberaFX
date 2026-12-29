@@ -154,7 +154,6 @@ bool FLiberaSpawnableRenderState::Prepare(const liberafx::host::EffectPlan& plan
 
 bool FLiberaSpawnableRenderState::PrepareMixedGpu(const liberafx::host::EffectPlan& plan)
 {
-    const auto& package = plan.package();
     check(IsInGameThread());
     const auto world = Impl->Owner.GetWorld();
     if (GIsEditor || !FPlatformProperties::RequiresCookedData() ||
@@ -164,29 +163,6 @@ bool FLiberaSpawnableRenderState::PrepareMixedGpu(const liberafx::host::EffectPl
     {
         return Impl->Fail(TEXT("Mixed CPU/GPU Ribbon requires a fresh render state and an immutable cooked Game package; PIE is unsupported."),
             ELiberaRuntimeResult::UnsupportedBinary);
-    }
-    const auto sceneValid = [this](const std::vector<std::uint8_t>& bytes)
-    {
-        auto scene = TSharedPtr<FJsonObject>{};
-        auto reader = TJsonReaderFactory<>::Create(Text(bytes));
-        auto error = FString{};
-        if (!FJsonSerializer::Deserialize(reader, scene) || !LiberaMixedGpuScene::Validate(scene, error))
-        {
-            return Impl->Fail(error.IsEmpty() ? TEXT("Mixed GPU scene JSON is invalid.") : error,
-                ELiberaRuntimeResult::UnsupportedBinary);
-        }
-        return true;
-    };
-    if (!sceneValid(package.rootRenderConfiguration))
-    {
-        return false;
-    }
-    for (const auto& entry : package.templates)
-    {
-        if (!sceneValid(entry.renderConfiguration))
-        {
-            return false;
-        }
     }
     if (!Prepare(plan))
     {

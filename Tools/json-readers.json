@@ -44,14 +44,6 @@
       }
     },
     {
-      "why": "Readers of the plugins beside Core's for the packages of effects. Go with stage B2.",
-      "files": {
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaMixedGpuScene.h": 0,
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderState.cpp": 2,
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderStateImpl.h": 0
-      }
-    },
-    {
       "why": "Stays: the talk with the editor (live preview, a game that is edited while it runs).",
       "files": {
         "Core/Source/Live/LbLiveGame.cpp": 1,
@@ -67,8 +59,7 @@
         "Plugins/Godot/liberafx_globals_inspector.gd": 1,
         "Plugins/Godot/liberafx_resource_adapter.gd": 2,
         "Plugins/Godot/samples/animations/humanoid_import.gd": 1,
-        "Plugins/Unity/Runtime/Renderer/LiberaFxEngineAssetIdentity.cs": 1,
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Assets/LiberaSpawnableAsset.cpp": 2
+        "Plugins/Unity/Runtime/Renderer/LiberaFxEngineAssetIdentity.cs": 1
       }
     },
     {

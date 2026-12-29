@@ -326,8 +326,7 @@ game was not measured.
 | Core `LbSpawnableHost*` (births, fixed step, tags, quality) | the same render configuration | load |
 | Core `LbSpawnableHostQualityStops`, `LbRenderTargetSlots` | feature levels, slots | load |
 | Core `LbGlobalGameIo` | the project's list of shared values | start of the game |
-| Unreal `LiberaSpawnableRenderState`, `LiberaMixedGpuScene` | render configuration, with the engine's own JSON | load |
-| Unreal `LiberaSpawnableAsset`, Unity `LiberaFxEngineAssetIdentity` | render configuration; GUID of an asset | **in the editor only**: a finished game does not have this code |
+| Unity `LiberaFxEngineAssetIdentity` | GUID of an asset | **in the editor only**: a finished game does not have this code |
 | Unity `LiberaFxProjectShaders` | list of shaders | start |
 | Godot `LiberaFxGodotProjectShader`, `LiberaFxGodotFluidPool` | list of shaders, fluids | load |
 | `LbLiveGame`, `LbPreviewMessages`, `LiberaEditorConnection` | live preview | **allowed**: talk with the editor |
@@ -368,8 +367,8 @@ code trusts the block. A refusal gives a reason and the place (*table 3, record 
 
 - **Versions:** until the RC every format stays at version 1 ([format-versions.md](format-versions.md)). So the number cannot tell an old package from a new one;
   the third row does. No reader for the JSON form stays behind.
-- **Core fills the same structures as today** (`RenderDescription`, `ScopePayload`). The engines notice nothing, except Unreal, which must first give up its
-  own reader. Using the block in place, without these structures, is a second step and needs a measurement.
+- **Core fills the same structures as today** (`RenderDescription`, `ScopePayload`). The engines notice nothing. Unreal had a reader of its own
+  for the render configuration; it asks Core now, as Unity and Godot do. Using the block in place, without these structures, is a second step and needs a measurement.
 - **`canonicalJson` and `recipe` are not written** (built). The hash of the program stays, as a number to compare; Core checks its form only. The value `LIBERA_GPU_STRING_CANONICAL_JSON` has
   left the C ABI, and its number 3 stays free. While a scene is compiled, `recipe` still stands in it, because a renderer's copy of a material is made from it (`WithoutRecipes`).
 - **As built** (2026-12-30, `LFGE`): `Tools/Write-PackageBlocks.py` writes `LbPackageBlocks.generated.h` (records, offsets, what a check needs) and `PackageBlocks.generated.cs` (the
@@ -422,7 +421,7 @@ Sizes are guessed: S is about one work session of an agent, M two or three, L mo
 | 3-CPU | CPU particles onto the IR; lifetime colour goes (**built 2026-12-30**, time not measured) | M | 1 | equal bits; time of the samples |
 | 3-pixel | Pixel programs onto the IR; joining goes (**built 2026-12-30**, pictures in engines and time not checked) | M | 1 | pictures within one step of 8 bits; time of the largest |
 | B1a (built) | Definition, generator and `LFGE` | L | P2 | equal structures from both forms, for all samples; cut at each length, swapped, wrong offsets |
-| B1b | `LFDR`, together with Unreal's own reader of the render configuration, which has to go first | L | B1a | the same |
+| B1b | `LFDR`. Unreal's own reader of the render configuration is gone (**built**) | L | B1a | the same |
 | B2 | `LFGI`, `LFSH` | M | B1b | table of the guard is empty except for live preview |
 | 4 | Signals, state and groups in the language | L | 2 | all samples can be written |
 | 5 | The file form changes; a conversion step | M | 4 | every sample and past asset converts and gives equal packages |

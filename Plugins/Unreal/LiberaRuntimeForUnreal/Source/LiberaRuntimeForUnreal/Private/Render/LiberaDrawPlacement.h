@@ -1,7 +1,6 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Dom/JsonObject.h"
 #include "PrimitiveComponentId.h"
 #include "liberafx/engine/Renderer/LbDrawPlacement.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
