@@ -24,8 +24,8 @@ Spawn/Update graphs.
   split the GPU Particle.
 - `gpu_create_particle` creates a valid starter; `gpu_open_workspace` opens the workspace for the user.
 - `gpu_compile`, `gpu_export_source` and `gpu_export_bundle` validate or return source for the caller; they do not
-  execute anything on the GPU. A particle's `gpu_export_bundle` result is one program delivery: saved as `.lfxgpu`, it
-  imports as an Unreal GPU effect asset.
+  execute anything on the GPU. With `lfxgpuPath`, `gpu_export_bundle` also writes a particle as a
+  `.lfxgpu` file, which imports as an Unreal GPU effect asset.
 - `gpu_runtime_status` reads the engine's last actual GPU feedback. Capacity is not a live particle count.
 - Goals on GPU (see `gpu_describe` → `goal`): declare custom attributes with `attribute-add` (`Target` Float3,
   `TargetColor` Float4, `Home` Float3) and write Target/TargetColor in the Spawn kernel; a declared `Home` records the

@@ -152,8 +152,7 @@ immediate containing Spawnable's published values and curves. Editing/reset
 changes that instance's overrides through undo/redo, not child template
 defaults; it does not navigate away or select an out-of-scope node.
 `SpawnableGroupPackage.Compile` emits the parent LFXB, separate template LFXBs,
-capture maps, per-template render configuration, GPU container snapshots and
-executable GPU programs.
+capture maps, per-template render configuration and the GPU work of each scope.
 The compiled package contract is package version 1 (LFXP container version 1);
 embedded programs use LFXB version 1. Hosts reject any other version (see
 docs/design/format-versions.md). The package carries lifecycle routing, root and
@@ -357,9 +356,9 @@ trailing bytes. The .NET writer and portable C++ reader reject unknown
 container/package versions and preserve the decoded output on failure. Engine
 render/GPU adapters remain required for visual playback.
 The C ABI root/template payload-copy functions use kind 0 for render
-configuration, kind 1 for the legacy GPU container snapshots and kind 2 for
-executable GPU programs. Values 0/1 retain their existing meaning. Payload
-copies are owned bytes; GPU program JSON stays opaque to the C++ Core.
+configuration and kind 1 for the GPU work, one `LFGE` block
+([effect-ir.md](effect-ir.md) 4.3) that `libera_gpu_payload_read` reads; it is
+empty for a scope without GPU work. Payload copies are owned bytes.
 
 After the executable GPU blobs comes one length-prefixed root CPU-program blob
 (possibly empty). The CPU payload (version 1) is little-endian and contains:
@@ -421,11 +420,10 @@ Payload field order is: target-engine string (at most 64 bytes); three u8 root f
 GUIDs; Game I/O count and records (GUID, UTF-8 name, kind u8, width i32,
 isColor u8, runtime-node count i32 where -1 means null); parent bytecode blob;
 template count and records; Destroy route count and records; Signal route count
-and records; root render configuration blob; root GPU snapshot JSON blob; the
-root executable GPU program JSON blob, then one executable GPU program JSON blob
-for each template in the existing template order; then the CPU blobs and
-keep-alive flags described above. Each template record is container/type GUIDs, bytecode, render
-configuration, GPU JSON blob, input count and records, then presence-flagged
+and records; root render configuration blob; root GPU blob; then the CPU blobs and
+keep-alive flags described above. A GPU blob is an `LFGE` block ([effect-ir.md](effect-ir.md) 4.3),
+or empty for a scope without GPU work. Each template record is container/type GUIDs, bytecode, render
+configuration, GPU blob, input count and records, then presence-flagged
 Outputs, LiveInputs, CapturedInputs, SignalInputs and SignalOutputs lists, then
 a lifecycle presence flag and its three nullable GUIDs. Each Destroy route is
 source/target GUIDs, nullable Delay GUID and captures. Each capture is target

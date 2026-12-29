@@ -412,7 +412,7 @@ GPU パーティクルは、エフェクトごとにシェーダーをコンパ�
 - 64 スレッド単位のディスパッチ：Spawn（ステージ 0）、Update（ステージ 1）、Render Graph とインスタンスのカーネル、描画の順。
 - GPU パーティクルが書く Field のための、必要に応じた読み戻し。
 
-GPU プログラムの JSON は自分でパースしないでください。`readGpuPayload` / `libera_gpu_payload_read` が、プログラムごとのカーネルのパケット、リソース（Scene Depth のスロット）、レンダラー（Render Graph のパケット、Target、バウンズつき）、Topology の描画、流体を、検査済みの状態で返します。Flow Map の Field は、動かない Fluid 2D（モデル 4）として、テクスチャのパスつきで届きます。読む相手ごとに 1 回だけ、そのグリッドを埋めてください。粒は、流体も Flow Map も、ほかの Field と同じように World Field のデータブロックから読みます。ここにも同じ Feature Level を渡してください。その段階でオフのレンダラーは、どのティアでも描画しないスプライトとして残ります。パーティクルは生き続けるからです。パッケージは GPU の演算を完全な名前（`libera.nodes.gpu/Add`）で持ちます。Core は読み込むときに一度だけ、その名前をインタープリターシェーダーの番号に直します。別の命令表で作ったパッケージは拒否し、メッセージにノードパックの名前を出します。シェーダーと Core は同じリリースからビルドしてください。段階（Admit、Advance、Submit、Retire）、リソースの寿命、基準となるテストは `docs/gpu-backends.md` にあります。いちばん短い完全な例は Godot のアダプター（`PackageGpuRenderer::advance`）です。まず CPU パーティクルを出してください。CPU パーティクルだけのエフェクトなら、ここは要りません。
+GPU のブロックは自分で読まないでください。`readGpuPayload` / `libera_gpu_payload_read` が、プログラムごとのカーネルのパケット、リソース（Scene Depth のスロット）、レンダラー（Render Graph のパケット、Target、バウンズつき）、Topology の描画、流体を、検査済みの状態で返します。Flow Map の Field は、動かない Fluid 2D（モデル 4）として、テクスチャのパスつきで届きます。読む相手ごとに 1 回だけ、そのグリッドを埋めてください。粒は、流体も Flow Map も、ほかの Field と同じように World Field のデータブロックから読みます。ここにも同じ Feature Level を渡してください。その段階でオフのレンダラーは、どのティアでも描画しないスプライトとして残ります。パーティクルは生き続けるからです。パッケージは GPU の演算を完全な名前（`libera.nodes.gpu/Add`）で持ちます。Core は読み込むときに一度だけ、その名前をインタープリターシェーダーの番号に直します。別の命令表で作ったパッケージは拒否し、メッセージにノードパックの名前を出します。シェーダーと Core は同じリリースからビルドしてください。段階（Admit、Advance、Submit、Retire）、リソースの寿命、基準となるテストは `docs/gpu-backends.md` にあります。いちばん短い完全な例は Godot のアダプター（`PackageGpuRenderer::advance`）です。まず CPU パーティクルを出してください。CPU パーティクルだけのエフェクトなら、ここは要りません。
 
 Procedural Material は[流体を読めます](fluid.md#bend-a-picture)。`LiberaProceduralResource.textureOutputs` が、テクスチャのスロットごとに中身を示します。0 は Procedural Texture、`LIBERA_GPU_OUTPUT_DYE` と `LIBERA_GPU_OUTPUT_FIELD` は、`textureProducers` が指す Fluid 2D の今の絵です。流体が作ったテクスチャを、そのフレームのステップの後に、そのまま渡してください。FIELD には符号があるので、浮動小数の形式が必要です。向きはプログラムが自分で合わせます。流体がオフのときや、まだテクスチャがないときは、黒くて透明なテクスチャを渡します。これが「動かない空気」です。DYE を読むマテリアルの描画は、そのとき省いてかまいません。FIELD だけを読む描画は残してください。
 
@@ -505,7 +505,7 @@ LIBERA FX はシミュレーション用のスレッドを自分では作りま�
 
 ## アダプターに残る部分 {#known-gaps}
 
-組み込みのアダプターどうしで、エンジンに依存しない規則を重複して持っている部分はもうありません。レンダー設定、Procedural のリソース、GPU プログラムの JSON は Core が記述して検査します（`describeRender`、`readGpuPayload` / `readGpuProgram`。C ABI では `libera_render_describe`、`libera_gpu_payload_read`）。フレームの流れ、ライブプレビュー、Live Game、リボン、流体、Render View の規則、スプライトのタイムライン、デバッグのフックも Core の呼び出しです。Unity はこれをすべて C ABI だけで使っているので、4 つ目のエンジンでも同じことができます。
+組み込みのアダプターどうしで、エンジンに依存しない規則を重複して持っている部分はもうありません。レンダー設定、Procedural のリソース、GPU プログラムは Core が記述して検査します（`describeRender`、`readGpuPayload` / `readGpuProgram`。C ABI では `libera_render_describe`、`libera_gpu_payload_read`）。フレームの流れ、ライブプレビュー、Live Game、リボン、流体、Render View の規則、スプライトのタイムライン、デバッグのフックも Core の呼び出しです。Unity はこれをすべて C ABI だけで使っているので、4 つ目のエンジンでも同じことができます。
 
 アダプターに残るのは、エンジン側の仕事だけです。
 

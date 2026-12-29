@@ -2,10 +2,10 @@ LiberaGpu.UnrealExport: portable .NET 10 writer of .lfxgpu files, not an Unreal 
 
   using LiberaGpu.UnrealExport;
   var bundle = UnrealGpuExporter.Compile(program, textureObjectPaths);
-  var json = UnrealGpuExporter.Serialize(bundle);
+  byte[] file = UnrealGpuExporter.Serialize(bundle);
 
-A .lfxgpu file is one GPU program delivery: the shape of a package's
-programs[i].delivery, which Core's gpu_payload::readGpuProgram (C ABI
+A .lfxgpu file is an LFGE block with one GPU program and nothing else: the
+binary block of a package's scope (effect-ir.md 4.3), which Core's gpu_payload::readGpuProgram (C ABI
 libera_gpu_payload_read_program, docs/design/custom-engine-core.md) reads. The
 Unreal GPU effect asset imports it only through that reader. There is no other
 bundle format.
@@ -19,11 +19,11 @@ typed UObject references. Extra and missing mappings are rejected.
 The current UE interpreter's 256-register and 256 MiB combined particle/register
 storage limits are checked during export, before the file reaches Unreal.
 
-The JSON has camelCase properties: metadata (Core's export
+The block holds, under the names of Editor/Assets/Package/Blocks.json, metadata (Core's export
 metadata: version, purpose SourceExport, runtimeExecuted false, contentHash of
-the canonical IR, which is not in the file, kernels, flow, resources), registerKernels (id, stage, base64 of
-the LGPK packet), resourceAssetPaths (resource id -> object path or
-builtin:white), rendererBindingsVersion (1) and rendererBindings. Core checks
+the canonical IR, which is not in the file, kernels, flow, resources), registerKernels (id, stage, the
+LGPK packet), resourceAssetPaths (resource id -> object path or
+builtin:white) and rendererBindings. Core checks
 every rule when it reads the file (one Spawn and one Update kernel, packets,
 resources, renderer bindings); the exporter writes nothing Core would
 reject for a valid program. This exporter neither installs shaders in UE nor

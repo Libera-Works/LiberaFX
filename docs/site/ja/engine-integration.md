@@ -237,9 +237,9 @@ Content Browser でコンパイル済み `.lfxp` パッケージを `ULiberaSpaw
 `OnSignal` と `OnPropertyChanged` で受け取ります。
 GPU 専用アセットは `ULiberaGpuEffectAsset` として引き続き利用でき、コンポーネントの
 **GpuEffect** スロットに割り当てます。エフェクト全体を使う場合は `.lfxp` を使います。
-GPU 専用アセットは `.lfxgpu` ファイルからインポートします。中身は GPU プログラムの配信ひとつ
-（MCP ツール `gpu_export_bundle` が GPU パーティクルに対して返すもの）で、Core の
-`readGpuProgram` で読み取ります。`.lfxp` と同じくメートルで再生され、コンポーネントが
+GPU 専用アセットは `.lfxgpu` ファイルからインポートします。中身は GPU プログラムひとつです。
+MCP ツール `gpu_export_bundle` に `lfxgpuPath` を渡すと GPU パーティクルから書き出し、Core の
+`readGpuProgram` が読み取ります。`.lfxp` と同じくメートルで再生され、コンポーネントが
 Unreal の単位と軸に変換します（[単位](engine-differences.md#units)）。
 
 **再生と停止。** `Play` は 0 秒から始めます。一時停止中なら続きから進め、再生中なら何もしません。

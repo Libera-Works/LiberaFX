@@ -252,8 +252,8 @@ plays the package automatically by default; inspect `LastError` if playback
 fails and use `OnSignal` and `OnPropertyChanged` to observe authored outputs. GPU-only assets remain available as
 `ULiberaGpuEffectAsset` through the component's **GpuEffect** slot; use `.lfxp`
 for complete compiled effects. A GPU-only asset is imported from a `.lfxgpu`
-file: one GPU program delivery, as the `gpu_export_bundle` MCP tool returns it
-for a GPU Particle, read through Core's `readGpuProgram`. It plays in metres
+file with one GPU program, which the `gpu_export_bundle` MCP tool writes for a
+GPU Particle when you give it `lfxgpuPath`; Core's `readGpuProgram` reads it. It plays in metres
 like a `.lfxp`: the component converts it to Unreal units and axes
 ([Units](engine-differences.md#units)).
 
