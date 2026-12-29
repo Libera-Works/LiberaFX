@@ -218,6 +218,8 @@ GPU_PACK = "libera.nodes.gpu"
 GPU_PACK_NUMBERS = 1024
 GPU_INSTRUCTION_BYTES = 32
 GPU_PARTICLE_STRIDE = 80
+# #395: what the converter's passes know about an operation, the flags of Converter/Ir/IrOperation.cs.
+IR_FLAGS = ("mayFail", "laneByLane", "readsParticle", "readsOutside", "hasEffect", "idempotent", "constant", "lane", "noValue")
 
 
 def gpu_table_hash(entries) -> str:
@@ -251,6 +253,8 @@ def parse_gpu(data):
             raise SystemExit(f"GPU opcode {entry['id']}: {entry['op']} is outside 0..{GPU_PACK_NUMBERS - 1}, the numbers of {GPU_PACK}")
         if "cpu" in entry and entry["cpu"] not in cpu:
             raise SystemExit(f"GPU opcode {entry['id']}: unknown CPU operation {entry['cpu']}")
+        if unknown := set(entry.get("flags", [])) - set(IR_FLAGS):
+            raise SystemExit(f"GPU opcode {entry['id']}: unknown flags {', '.join(sorted(unknown))}")
     return sorted(entries, key=lambda entry: entry["op"])
 
 
@@ -299,10 +303,17 @@ def instruction_names(entries) -> list[str]:
     return [names.get(number, '""') for number in range(entries[-1]["op"] + 1)]
 
 
+def instruction_flags(entries) -> list[str]:
+    flags = {entry["op"]: " | ".join(f"IrFlags.{flag[0].upper()}{flag[1:]}" for flag in entry.get("flags", [])) for entry in entries}
+    return [flags.get(number) or "IrFlags.None" for number in range(entries[-1]["op"] + 1)]
+
+
 def render_gpu_csharp() -> str:
     entries = parse_gpu(json.loads(SOURCE.read_text(encoding="utf-8")))
     lines = [
         "// Generated from Editor/Assets/Vm/Operations.json by Tools/Write-VmOperations.py. DO NOT EDIT.",
+        "using LiberaFx.Converter.Ir;",
+        "",
         "namespace LiberaFx.Converter.Gpu;",
         "",
         "/// <summary>#291 GPU packet (LGPK) instruction opcodes, as the GPU interpreters dispatch on them",
@@ -327,6 +338,12 @@ def render_gpu_csharp() -> str:
               "    internal static readonly string[] InstructionNames =",
               "    [",
               *(f"        {name}," for name in instruction_names(entries)),
+              "    ];",
+              "",
+              "    /// <summary>#395: what the passes know about every instruction, by number.</summary>",
+              "    internal static readonly IrFlags[] InstructionFlags =",
+              "    [",
+              *(f"        {flags}," for flags in instruction_flags(entries)),
               "    ];",
               "}", ""]
     return "\n".join(lines)

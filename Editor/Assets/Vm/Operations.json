@@ -318,63 +318,75 @@
     }
   ],
   "gpuInstructions": {
-    "comment": "#291 GPU packet instruction opcodes (LGPK, docs/design/shared-contracts.md): the numbers the GPU interpreters (Core/Shared/Shaders) dispatch on. The number is the contract; 'withoutInstruction' lists the numbers of the operators the converter replaces before packets, so no instruction may take them. Converter/Gpu.Nodes/operators.json has the rest of every operator's data (#318), by the same id; 'operator': false marks an instruction that is not an operator of its own. 'inPackets': false marks an instruction the packet encoder removes. 'cpu' links the instruction to the CPU VM operation (group or id above) it shares meaning with, for the CPU / GPU difference tests. Tools/Write-VmOperations.py writes Core/include/liberafx/engine/Gpu/LbGpuInstructions.generated.h, Converter/Gpu/GpuInstructionOpcode.generated.cs and Converter/Gpu/GpuOperators.generated.cs, and --check fails when a shader compares op with a number that is not listed here, or when operators.json and this table disagree.",
+    "comment": "#291 GPU packet instruction opcodes (LGPK, docs/design/shared-contracts.md): the numbers the GPU interpreters (Core/Shared/Shaders) dispatch on. The number is the contract; 'withoutInstruction' lists the numbers of the operators the converter replaces before packets, so no instruction may take them. Converter/Gpu.Nodes/operators.json has the rest of every operator's data (#318), by the same id; 'operator': false marks an instruction that is not an operator of its own. 'inPackets': false marks an instruction the packet encoder removes. 'cpu' links the instruction to the CPU VM operation (group or id above) it shares meaning with, for the CPU / GPU difference tests. 'flags' is what the converter's passes know about it (Converter/Ir/IrOperation.cs, IrFlags): an operation without one gives a value that its inputs alone decide. Tools/Write-VmOperations.py writes Core/include/liberafx/engine/Gpu/LbGpuInstructions.generated.h, Converter/Gpu/GpuInstructionOpcode.generated.cs and Converter/Gpu/GpuOperators.generated.cs, and --check fails when a shader compares op with a number that is not listed here, or when operators.json and this table disagree.",
     "opcodes": [
       {
         "op": 0,
         "id": "Constant",
+        "flags": ["constant"],
         "inPackets": false,
         "comment": "The packet encoder moves every constant into the constant pool (operands with the constant bit), so no packet carries this instruction."
       },
       {
         "op": 1,
-        "id": "ReadAttribute"
+        "id": "ReadAttribute",
+        "flags": ["readsParticle"]
       },
       {
         "op": 2,
-        "id": "ReadUniform"
+        "id": "ReadUniform",
+        "flags": ["readsOutside"]
       },
       {
         "op": 3,
         "id": "Add",
+        "flags": ["laneByLane"],
         "cpu": "Add"
       },
       {
         "op": 4,
         "id": "Sub",
+        "flags": ["laneByLane"],
         "cpu": "Subtract"
       },
       {
         "op": 5,
         "id": "Mul",
+        "flags": ["laneByLane"],
         "cpu": "Multiply"
       },
       {
         "op": 6,
         "id": "Div",
+        "flags": ["laneByLane"],
         "cpu": "Divide"
       },
       {
         "op": 7,
         "id": "Sin",
+        "flags": ["laneByLane"],
         "cpu": "Sin"
       },
       {
         "op": 8,
         "id": "Cos",
+        "flags": ["laneByLane"],
         "cpu": "Cos"
       },
       {
         "op": 9,
-        "id": "Clamp"
+        "id": "Clamp",
+        "flags": ["laneByLane"]
       },
       {
         "op": 10,
-        "id": "Min"
+        "id": "Min",
+        "flags": ["laneByLane"]
       },
       {
         "op": 11,
-        "id": "Max"
+        "id": "Max",
+        "flags": ["laneByLane"]
       },
       {
         "op": 12,
@@ -390,7 +402,8 @@
       },
       {
         "op": 15,
-        "id": "Select"
+        "id": "Select",
+        "flags": ["laneByLane"]
       },
       {
         "op": 16,
@@ -398,72 +411,88 @@
       },
       {
         "op": 17,
-        "id": "Component"
+        "id": "Component",
+        "flags": ["lane"]
       },
       {
         "op": 18,
         "id": "WriteAttribute",
+        "flags": ["hasEffect", "noValue"],
         "operator": false
       },
       {
         "op": 19,
-        "id": "Abs"
+        "id": "Abs",
+        "flags": ["laneByLane"]
       },
       {
         "op": 20,
-        "id": "Floor"
+        "id": "Floor",
+        "flags": ["laneByLane"]
       },
       {
         "op": 21,
-        "id": "Ceil"
+        "id": "Ceil",
+        "flags": ["laneByLane"]
       },
       {
         "op": 22,
-        "id": "Round"
+        "id": "Round",
+        "flags": ["laneByLane"]
       },
       {
         "op": 23,
-        "id": "Frac"
+        "id": "Frac",
+        "flags": ["laneByLane"]
       },
       {
         "op": 24,
-        "id": "Mod"
+        "id": "Mod",
+        "flags": ["laneByLane"]
       },
       {
         "op": 25,
-        "id": "Sign"
+        "id": "Sign",
+        "flags": ["laneByLane"]
       },
       {
         "op": 26,
         "id": "Pow",
+        "flags": ["laneByLane"],
         "cpu": "Pow"
       },
       {
         "op": 27,
         "id": "Sqrt",
+        "flags": ["laneByLane"],
         "cpu": "Sqrt"
       },
       {
         "op": 28,
         "id": "Exp",
+        "flags": ["laneByLane"],
         "cpu": "Exp"
       },
       {
         "op": 29,
         "id": "Log",
+        "flags": ["laneByLane"],
         "cpu": "Log"
       },
       {
         "op": 30,
-        "id": "Lerp"
+        "id": "Lerp",
+        "flags": ["laneByLane"]
       },
       {
         "op": 31,
-        "id": "Smoothstep"
+        "id": "Smoothstep",
+        "flags": ["laneByLane"]
       },
       {
         "op": 32,
-        "id": "Remap"
+        "id": "Remap",
+        "flags": ["laneByLane"]
       },
       {
         "op": 33,
@@ -479,7 +508,8 @@
       },
       {
         "op": 36,
-        "id": "Saturate"
+        "id": "Saturate",
+        "flags": ["laneByLane"]
       },
       {
         "op": 37,
@@ -499,11 +529,13 @@
       },
       {
         "op": 42,
-        "id": "GreaterThan"
+        "id": "GreaterThan",
+        "flags": ["laneByLane"]
       },
       {
         "op": 43,
-        "id": "LessThan"
+        "id": "LessThan",
+        "flags": ["laneByLane"]
       },
       {
         "op": 48,
@@ -512,29 +544,35 @@
       {
         "op": 54,
         "id": "WorldField",
+        "flags": ["readsOutside"],
         "comment": "Aux = index in the effect's Field table; Integer0 = output selector (0 influence … 19 capture order, 20 velocity)."
       },
       {
         "op": 55,
         "id": "SceneDepth",
+        "flags": ["readsOutside"],
         "comment": "Aux = the SceneDepth slot; Integer0 = output selector; Float0 = thickness (W7c)."
       },
       {
         "op": 56,
-        "id": "SceneCollide"
+        "id": "SceneCollide",
+        "flags": ["readsOutside"]
       },
       {
         "op": 57,
         "id": "PointSetSample",
+        "flags": ["readsParticle", "readsOutside"],
         "comment": "Aux = index in the scope's Point Set table (Sample, Count); Integer0 = domain or attribute; Float0 = random stream."
       },
       {
         "op": 58,
-        "id": "PointSetRead"
+        "id": "PointSetRead",
+        "flags": ["readsOutside"]
       },
       {
         "op": 59,
-        "id": "PointSetCount"
+        "id": "PointSetCount",
+        "flags": ["readsOutside"]
       },
       {
         "op": 66,
@@ -545,42 +583,50 @@
       {
         "op": 69,
         "id": "EmitEvent",
+        "flags": ["readsParticle", "hasEffect", "idempotent"],
         "comment": "#175: a = Float condition; records the particle into the Events buffer (header word 14)."
       },
       {
         "op": 70,
         "id": "FSin",
+        "flags": ["laneByLane"],
         "cpu": "FSin",
         "comment": "#144 Fast math, per float lane (b broadcast for FAtan2 and FPow, as Pow)."
       },
       {
         "op": 71,
         "id": "FCos",
+        "flags": ["laneByLane"],
         "cpu": "FCos"
       },
       {
         "op": 72,
         "id": "FTan",
+        "flags": ["laneByLane"],
         "cpu": "FTan"
       },
       {
         "op": 73,
         "id": "FExp",
+        "flags": ["laneByLane"],
         "cpu": "FExp"
       },
       {
         "op": 74,
         "id": "FLog",
+        "flags": ["laneByLane"],
         "cpu": "FLog"
       },
       {
         "op": 75,
         "id": "FAtan2",
+        "flags": ["laneByLane"],
         "cpu": "FAtan2"
       },
       {
         "op": 76,
         "id": "FPow",
+        "flags": ["laneByLane"],
         "cpu": "FPow"
       },
       {
