@@ -433,6 +433,38 @@ namespace LiberaFx.Unity.Editor
                 VerifyRuntimeLookup(createdBindingAsset, texture, mesh, material, textureIdentity, meshIdentity, materialIdentity);
                 proof.Add("delivery_matches_runtime_asset_lookup=PASS");
 
+                // The asset browser offers prefabs and imported models as models: they stand for their first mesh.
+                Binding SavePrefab(string name, Mesh shown)
+                {
+                    var made = new GameObject(name);
+                    if (shown) made.AddComponent<MeshFilter>().sharedMesh = shown;
+                    var prefab = PrefabUtility.SaveAsPrefabAsset(made, temporaryAssetFolder + "/" + name + ".prefab");
+                    UnityEngine.Object.DestroyImmediate(made);
+                    return new Binding
+                    {
+                        format = LiberaFxUnityResourceIdentityAdapter.AssetBindingFormat,
+                        value = LiberaFxUnityResourceIdentityAdapter.CreateAssetBinding(prefab)
+                    };
+                }
+                var prefabBinding = SavePrefab("PickedModel", mesh);
+                var prefabProbe = Probe(projectId, prefabBinding);
+                Require(prefabProbe.status == "Resolved" && prefabProbe.actualKind == "model",
+                    "A prefab with a mesh is a model: " + prefabProbe.status + " (" + prefabProbe.detail + ").");
+                Require(Probe(projectId, SavePrefab("NoModel", null)).status == "TypeMismatch", "A prefab without a mesh is no model.");
+                var deliveredPrefab = Send(new Request
+                {
+                    type = "resource_identity_deliver",
+                    projectId = projectId,
+                    resources = new[]
+                    {
+                        new DeliveryResource { resourceId = Guid.NewGuid().ToString("D"), kind = "model", binding = prefabBinding }
+                    }
+                });
+                Require(deliveredPrefab.status == "Resolved" && createdBindingAsset.RenderAssets.Any(item =>
+                        item.assetIdentity == CanonicalBinding(prefabBinding.value) && item.mesh == mesh),
+                    "The delivery of a prefab binds its mesh: " + deliveredPrefab.status + " (" + deliveredPrefab.detail + ").");
+                proof.Add("prefab_is_its_mesh=PASS");
+
                 AssetDatabase.DeleteAsset(BindingAssetPath);
                 bindingAssetCreated = false;
                 if (!string.IsNullOrEmpty(temporaryAssetFolder))

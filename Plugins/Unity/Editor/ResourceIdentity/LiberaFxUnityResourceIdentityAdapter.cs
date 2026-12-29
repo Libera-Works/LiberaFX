@@ -624,7 +624,8 @@ namespace LiberaFx.Unity
                     !Guid.TryParse(actualGuid, out var candidateGuid) || candidateGuid != expectedGuid ||
                     actualLocalId != localId)
                     continue;
-                asset = candidate;
+                // A prefab or an imported model stands for its first mesh, as in LiberaFxSpawnableImporter.
+                asset = candidate is GameObject prefab ? prefab.GetComponentInChildren<MeshFilter>()?.sharedMesh : candidate;
                 return null;
             }
             return new("Missing", message: "The registered local file ID is not present in the asset.");
