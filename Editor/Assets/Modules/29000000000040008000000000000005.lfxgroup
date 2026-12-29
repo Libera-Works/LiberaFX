@@ -1,21 +1,51 @@
 {
-  "FormatVersion": 1, "Id": "29000000-0000-4000-8000-000000000005", "Name": "F-Curve Vec2", "Revision": 1, "Locked": true,
-  "Graph": {
-    "Nodes": [
-      { "Id": "29050000-0000-4000-8000-000000000001", "Kind": "FloatFCurve", "Name": "X", "X": 0, "Y": 0, "PortType": "Float", "PortCategory": "Parameter", "Curve": { "Keys": [{ "Id": "29050000-0000-4000-8000-000000000011", "TimeSeconds": 0, "Value": 0, "InSlope": 0, "OutSlope": 0, "Interpolation": "Linear" }] } },
-      { "Id": "29050000-0000-4000-8000-000000000002", "Kind": "FloatFCurve", "Name": "Y", "X": 0, "Y": 156, "PortType": "Float", "PortCategory": "Parameter", "Curve": { "Keys": [{ "Id": "29050000-0000-4000-8000-000000000012", "TimeSeconds": 0, "Value": 0, "InSlope": 0, "OutSlope": 0, "Interpolation": "Linear" }] } },
-      { "Id": "29050000-0000-4000-8000-000000000005", "Kind": "ComposeVector4", "Name": "Compose", "X": 330, "Y": 66, "PortType": "FloatX4", "PortCategory": "Parameter" },
-      { "Id": "29050000-0000-4000-8000-000000000006", "Kind": "Vector4ToVector2", "Name": "To Vec2", "X": 700, "Y": 66, "PortType": "FloatX2", "PortCategory": "Parameter" },
-      { "Id": "29050000-0000-4000-8000-000000000007", "Kind": "GroupOutputVector2", "Name": "Value", "X": 1030, "Y": 66, "PortType": "FloatX2", "PortCategory": "Parameter" }
-    ],
-    "Connections": [
-      { "SourceNodeId": "29050000-0000-4000-8000-000000000001", "TargetNodeId": "29050000-0000-4000-8000-000000000005", "TargetPortId": "r" },
-      { "SourceNodeId": "29050000-0000-4000-8000-000000000002", "TargetNodeId": "29050000-0000-4000-8000-000000000005", "TargetPortId": "g" },
-      { "SourceNodeId": "29050000-0000-4000-8000-000000000005", "SourcePortId": "value", "TargetNodeId": "29050000-0000-4000-8000-000000000006", "TargetPortId": "a" },
-      { "SourceNodeId": "29050000-0000-4000-8000-000000000006", "TargetNodeId": "29050000-0000-4000-8000-000000000007" }
-    ],
-    "ExposedItems": [{ "Id": "29050000-0000-4000-8000-000000000009", "Name": "Vec2", "Description": "", "Category": "Curve", "Order": 0, "Editor": "vector2Curve", "Targets": [
-      { "NodeId": "29050000-0000-4000-8000-000000000001" }, { "NodeId": "29050000-0000-4000-8000-000000000002" }
-    ] }]
+  "format": 1,
+  "module": {
+    "name": "F-Curve Vec2",
+    "revision": 1,
+    "locked": true
+  },
+  "assetId": "29000000-0000-4000-8000-000000000005",
+  "settings": {
+    "ExposedItems": [
+      {
+        "Id": "29050000-0000-4000-8000-000000000009",
+        "Name": "Vec2",
+        "Description": "",
+        "Category": "Curve",
+        "Order": 0,
+        "Editor": "vector2Curve",
+        "Targets": [{"NodeId":"29050000-0000-4000-8000-000000000001"},{"NodeId":"29050000-0000-4000-8000-000000000002"}]
+      }
+    ]
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "x = curve()",
+        "y = curve()",
+        "compose = composeVector4(r: x, g: y)",
+        "toVec2 = vector4ToVector2(compose)",
+        "output Value = toVec2"
+      ],
+      "data": {
+        "x": {"Curve":{"Keys":[{"TimeSeconds":0,"Value":0,"InSlope":0,"OutSlope":0,"Interpolation":"Linear"}]}},
+        "y": {"Curve":{"Keys":[{"TimeSeconds":0,"Value":0,"InSlope":0,"OutSlope":0,"Interpolation":"Linear"}]}}
+      },
+      "layout": {
+        "x": {"x":0,"y":0,"title":"X"},
+        "y": {"x":0,"y":156,"title":"Y"},
+        "compose": {"x":330,"y":66,"title":"Compose"},
+        "toVec2": {"x":700,"y":66,"title":"To Vec2"},
+        "Value": {"x":1030,"y":66}
+      },
+      "ids": {
+        "x": "29050000-0000-4000-8000-000000000001",
+        "y": "29050000-0000-4000-8000-000000000002",
+        "compose": "29050000-0000-4000-8000-000000000005",
+        "toVec2": "29050000-0000-4000-8000-000000000006",
+        "Value": "29050000-0000-4000-8000-000000000007"
+      }
+    }
   }
 }

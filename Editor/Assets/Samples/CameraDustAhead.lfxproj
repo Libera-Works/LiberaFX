@@ -1,44 +1,304 @@
 {
-"FormatVersion":1,
-"AutoDestroyWhenIdle":false,
-"WarmupTime":0,
-"WarmupFps":60,
-"FixedStepRate":0,
-"FixedStepMaxSteps":4,
-"PreviewRange":null,
-"PreviewMotion":null,
-"Nodes":[
-{"Id":"e1cd3339-a10d-4052-bba4-aefcd0d32576","Name":"Current Camera","Kind":"CurrentCamera","X":0,"Y":0,"Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null},
-{"Id":"38f7f167-1b60-4b18-967f-7947c6dfc658","Name":"Follow the camera (position and yaw, 6 m ahead)","Kind":"CameraAnchor","X":496,"Y":36,"Curve":null,"ChildGraph":null,"Parameters":[{"Id":"rotation","Type":"enum:b17b0000-0000-4000-8000-000000000e10","Value":1},{"Id":"offset","Type":"vector3","Value":[0,0.5,6]}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null},
-{"Id":"c92dfad6-a829-4835-9af8-9945d4286f69","Name":"Dust","Kind":"CpuParticle","X":996,"Y":183,"Curve":null,"ChildGraph":{"Nodes":[{"Id":"3a7c8d13-2d4b-4609-ab62-0480d10dea80","Kind":"ParticleEmission","Name":"Emission","X":0,"Y":0,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":{"Nodes":[{"Id":"ef3183ee-1fe9-b0ee-b9d9-60ae84b1a99a","Kind":"EmissionStart","Name":"Emission Start","X":0,"Y":162,"PortType":"Signal","PortCategory":"Signal","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"b749dac0-1ca2-685d-62ca-9e4b90708f81","Kind":"EmissionBurst","Name":"Initial Burst","X":330,"Y":162,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"value","Type":"float","Value":300}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"37ee52af-d473-edb0-8223-615697e5c912","Kind":"EmitterRate","Name":"Emitter Rate","X":330,"Y":0,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"rate","Type":"float","Value":120}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"f9b4c53d-21f7-b0f7-651a-de0a54267b8a","Kind":"Add","Name":"Add","X":782,"Y":69,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"6bb83ddf-0ca8-b4a8-d348-7d116a924d4c","Kind":"GroupOutputFloat","Name":"Spawn requests","X":1152,"Y":69,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"}],"Connections":[{"SourceNodeId":"ef3183ee-1fe9-b0ee-b9d9-60ae84b1a99a","TargetNodeId":"b749dac0-1ca2-685d-62ca-9e4b90708f81","TargetPortId":"signal","SourcePortId":"then"},{"SourceNodeId":"37ee52af-d473-edb0-8223-615697e5c912","TargetNodeId":"f9b4c53d-21f7-b0f7-651a-de0a54267b8a","TargetPortId":"a","SourcePortId":"value"},{"SourceNodeId":"b749dac0-1ca2-685d-62ca-9e4b90708f81","TargetNodeId":"f9b4c53d-21f7-b0f7-651a-de0a54267b8a","TargetPortId":"b","SourcePortId":"value"},{"SourceNodeId":"f9b4c53d-21f7-b0f7-651a-de0a54267b8a","TargetNodeId":"6bb83ddf-0ca8-b4a8-d348-7d116a924d4c","TargetPortId":null,"SourcePortId":null}],"ExposedItems":null,"AutoDestroyWhenIdle":true,"WarmupTime":0,"WarmupFps":60,"FixedStepRate":0,"FixedStepMaxSteps":4,"FixedSeed":null,"GameTags":null,"CurveLut":null,"PreviewRange":null,"PreviewMotion":null,"ResourceIdentities":null,"TargetEngines":null,"SortGroups":null,"LodLevels":null,"RenderView":null,"AssetId":null,"EndWhenIdle":false},"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"f33a58e7-deb0-49c8-ace0-68235b679904","Kind":"CpuParticleSpawn","Name":"Spawn","X":0,"Y":276,"PortType":"Signal","PortCategory":"Signal","Curve":null,"ChildGraph":{"Nodes":[{"Id":"b534d8e4-45ac-4baa-bf51-86d3cdaae2c0","Kind":"CpuParticleStageEvent","Name":"Spawn","X":330,"Y":0,"PortType":"Signal","PortCategory":"Signal","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"4e775bfd-f3da-4a1d-a2e2-fb63dfa1d1dd","Kind":"CpuParticleAttributesOutput","Name":"Spawn output","X":812,"Y":396,"PortType":"Signal","PortCategory":"Signal","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"79bf9d9a-2865-4539-b21d-fc3477cf3a04","Kind":"EmitFromShape","Name":"Anywhere in the box","X":330,"Y":138,"PortType":"FloatX3","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"pointSet","Type":"string","Value":"Dust box"},{"Id":"pick","Type":"string","Value":"inside"},{"Id":"offset","Type":"vector3","Value":[0,0,0]},{"Id":"followEmitter","Type":"bool","Value":true}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"16a29649-dd4b-4707-a477-23ee83da791d","Kind":"FloatX3","Name":"Fall velocity","X":330,"Y":420,"PortType":"FloatX3","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"value","Type":"vector3","Value":[1.5,0.15,0]}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"03e6ec4d-278c-4609-a1f6-4adffbc0b128","Kind":"CpuParticleAttributesInput","Name":"Particle seed","X":0,"Y":724,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"a06134ac-a3b6-4260-91ae-917b48688a65","Kind":"RandomFloat","Name":"Random life","X":330,"Y":934,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"sampleIndex","Type":"float","Value":7},{"Id":"min","Type":"float","Value":3},{"Id":"max","Type":"float","Value":5}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"a57aca0a-9e6a-4092-bded-7e29fbfe9a3b","Kind":"FloatX2","Name":"Size","X":330,"Y":746,"PortType":"FloatX2","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"value","Type":"vector2","Value":[0.04,0.04]}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"ff297248-96b5-45af-bb7d-7c860dc3aad7","Kind":"554aaa8a-74a0-4620-9e28-d1e7bd20ffda","Name":"Colour","X":330,"Y":608,"PortType":"Color","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"value","Type":"color","Value":[0.9,0.8,0.6,0.7]}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"}],"Connections":[{"SourceNodeId":"b534d8e4-45ac-4baa-bf51-86d3cdaae2c0","TargetNodeId":"4e775bfd-f3da-4a1d-a2e2-fb63dfa1d1dd","TargetPortId":"signal","SourcePortId":"then"},{"SourceNodeId":"79bf9d9a-2865-4539-b21d-fc3477cf3a04","TargetNodeId":"4e775bfd-f3da-4a1d-a2e2-fb63dfa1d1dd","TargetPortId":"position","SourcePortId":"position"},{"SourceNodeId":"16a29649-dd4b-4707-a477-23ee83da791d","TargetNodeId":"4e775bfd-f3da-4a1d-a2e2-fb63dfa1d1dd","TargetPortId":"velocity","SourcePortId":null},{"SourceNodeId":"03e6ec4d-278c-4609-a1f6-4adffbc0b128","TargetNodeId":"a06134ac-a3b6-4260-91ae-917b48688a65","TargetPortId":"seed","SourcePortId":"seed"},{"SourceNodeId":"a06134ac-a3b6-4260-91ae-917b48688a65","TargetNodeId":"4e775bfd-f3da-4a1d-a2e2-fb63dfa1d1dd","TargetPortId":"life","SourcePortId":"value"},{"SourceNodeId":"a57aca0a-9e6a-4092-bded-7e29fbfe9a3b","TargetNodeId":"4e775bfd-f3da-4a1d-a2e2-fb63dfa1d1dd","TargetPortId":"size","SourcePortId":null},{"SourceNodeId":"ff297248-96b5-45af-bb7d-7c860dc3aad7","TargetNodeId":"4e775bfd-f3da-4a1d-a2e2-fb63dfa1d1dd","TargetPortId":"color","SourcePortId":null}],"ExposedItems":null,"AutoDestroyWhenIdle":true,"WarmupTime":0,"WarmupFps":60,"FixedStepRate":0,"FixedStepMaxSteps":4,"FixedSeed":null,"GameTags":null,"CurveLut":null,"PreviewRange":null,"PreviewMotion":null,"ResourceIdentities":null,"TargetEngines":null,"SortGroups":null,"LodLevels":null,"RenderView":null,"AssetId":null,"EndWhenIdle":false},"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"1aa2cddb-c8e7-4d42-9fff-60f741ec5544","Kind":"CpuParticleUpdate","Name":"Update","X":0,"Y":414,"PortType":"Signal","PortCategory":"Signal","Curve":null,"ChildGraph":{"Nodes":[{"Id":"d75518d3-6168-4e82-b573-62b5be3fae94","Kind":"CpuParticleStageEvent","Name":"Update","X":1264,"Y":165,"PortType":"Signal","PortCategory":"Signal","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"de92bb41-86c5-4b8f-90a8-dec16a6a743f","Kind":"CpuParticleAttributesInput","Name":"Particle attributes","X":0,"Y":240,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"a04d6f39-6ea1-4133-b673-f8515ed38314","Kind":"CpuParticleIntegrateMotion","Name":"Constant velocity","X":342,"Y":258,"PortType":"FloatX3","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"acceleration","Type":"vector3","Value":[0,0,0]}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"e4cd5af9-0a05-4f70-864c-4203beb18ae7","Kind":"CpuParticleAttributesOutput","Name":"Update output","X":1704,"Y":204,"PortType":"Signal","PortCategory":"Signal","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"bc2be4ad-2a3e-43e9-b8df-c0bfe41955b6","Kind":"CpuParticleInputFloat","Name":"Jump","X":342,"Y":492,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"516189fe-4ada-4f81-9346-6f0c24c042b9","Kind":"Step","Name":"Born before this step?","X":342,"Y":630,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"b","Type":"float","Value":1E-09}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"55837883-7862-4127-95ac-61dbc397229e","Kind":"Multiply","Name":"Jump gate","X":824,"Y":420,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"6072e8e9-2b19-4b5b-adb4-035d7b87c2ef","Kind":"CpuParticleEmitterInput","Name":"Emitter input","X":342,"Y":0,"PortType":"Matrix","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"95f728bd-c657-496a-bc0d-83beafcdde89","Kind":"TransformPoint","Name":"Moved with the emitter","X":824,"Y":258,"PortType":"FloatX3","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"d6dd638c-8680-499c-aa0b-ff755b0cde95","Kind":"LerpVector3","Name":"Relocate on a jump","X":1264,"Y":303,"PortType":"FloatX3","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"}],"Connections":[{"SourceNodeId":"de92bb41-86c5-4b8f-90a8-dec16a6a743f","TargetNodeId":"a04d6f39-6ea1-4133-b673-f8515ed38314","TargetPortId":"position","SourcePortId":"position"},{"SourceNodeId":"de92bb41-86c5-4b8f-90a8-dec16a6a743f","TargetNodeId":"a04d6f39-6ea1-4133-b673-f8515ed38314","TargetPortId":"velocity","SourcePortId":"velocity"},{"SourceNodeId":"de92bb41-86c5-4b8f-90a8-dec16a6a743f","TargetNodeId":"a04d6f39-6ea1-4133-b673-f8515ed38314","TargetPortId":"delta","SourcePortId":"stepDelta"},{"SourceNodeId":"d75518d3-6168-4e82-b573-62b5be3fae94","TargetNodeId":"e4cd5af9-0a05-4f70-864c-4203beb18ae7","TargetPortId":"signal","SourcePortId":"then"},{"SourceNodeId":"a04d6f39-6ea1-4133-b673-f8515ed38314","TargetNodeId":"e4cd5af9-0a05-4f70-864c-4203beb18ae7","TargetPortId":"velocity","SourcePortId":"velocity"},{"SourceNodeId":"de92bb41-86c5-4b8f-90a8-dec16a6a743f","TargetNodeId":"516189fe-4ada-4f81-9346-6f0c24c042b9","TargetPortId":"a","SourcePortId":"stepDelta"},{"SourceNodeId":"bc2be4ad-2a3e-43e9-b8df-c0bfe41955b6","TargetNodeId":"55837883-7862-4127-95ac-61dbc397229e","TargetPortId":"a","SourcePortId":null},{"SourceNodeId":"516189fe-4ada-4f81-9346-6f0c24c042b9","TargetNodeId":"55837883-7862-4127-95ac-61dbc397229e","TargetPortId":"b","SourcePortId":"value"},{"SourceNodeId":"6072e8e9-2b19-4b5b-adb4-035d7b87c2ef","TargetNodeId":"95f728bd-c657-496a-bc0d-83beafcdde89","TargetPortId":"matrix","SourcePortId":"deltaMatrix"},{"SourceNodeId":"a04d6f39-6ea1-4133-b673-f8515ed38314","TargetNodeId":"95f728bd-c657-496a-bc0d-83beafcdde89","TargetPortId":"point","SourcePortId":"position"},{"SourceNodeId":"a04d6f39-6ea1-4133-b673-f8515ed38314","TargetNodeId":"d6dd638c-8680-499c-aa0b-ff755b0cde95","TargetPortId":"a","SourcePortId":"position"},{"SourceNodeId":"95f728bd-c657-496a-bc0d-83beafcdde89","TargetNodeId":"d6dd638c-8680-499c-aa0b-ff755b0cde95","TargetPortId":"b","SourcePortId":"value"},{"SourceNodeId":"55837883-7862-4127-95ac-61dbc397229e","TargetNodeId":"d6dd638c-8680-499c-aa0b-ff755b0cde95","TargetPortId":"c","SourcePortId":null},{"SourceNodeId":"d6dd638c-8680-499c-aa0b-ff755b0cde95","TargetNodeId":"e4cd5af9-0a05-4f70-864c-4203beb18ae7","TargetPortId":"position","SourcePortId":"value"}],"ExposedItems":null,"AutoDestroyWhenIdle":true,"WarmupTime":0,"WarmupFps":60,"FixedStepRate":0,"FixedStepMaxSteps":4,"FixedSeed":null,"GameTags":null,"CurveLut":null,"PreviewRange":null,"PreviewMotion":null,"ResourceIdentities":null,"TargetEngines":null,"SortGroups":null,"LodLevels":null,"RenderView":null,"AssetId":null,"EndWhenIdle":false},"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"280d97d9-ad94-423c-9cad-bb355e223275","Kind":"CpuParticleInputMaterial","Name":"Material","X":0,"Y":138,"PortType":"Material","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"c4f2a73a-2a14-414e-b8ca-7bd9b609b073","Kind":"CpuParticleSpriteDraw","Name":"CPU Sprite Renderer","X":330,"Y":120,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":{"Nodes":[{"Id":"34af42a4-e554-4a06-95d6-4e89ecf51416","Kind":"RenderFacing","Name":"Facing","X":2180,"Y":0,"PortType":"FloatX3","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":null,"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"1ebd5a8d-f926-471f-a1a8-b31ae11499d8","Kind":"RenderRollAxes","Name":"Roll Axes","X":2640,"Y":36,"PortType":"FloatX3","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":null,"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"4920deb1-faa4-4e49-ba79-6cb68c3ec803","Kind":"RenderParticle","Name":"Render Particle","X":0,"Y":93,"PortType":"FloatX3","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":null,"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"5b0f46a7-d880-4563-a20d-51bd13e125a0","Kind":"RenderOutput","Name":"Render Output","X":3080,"Y":69,"PortType":"FloatX3","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"rendererType","Type":"string","Value":"7c7e1000-2521-4bdb-b8a0-210000000004"}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"87f40669-e56e-4efa-8eaf-330185032f7d","Kind":"Subtract","Name":"1 - age","X":330,"Y":435,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"a","Type":"float","Value":1}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"fd4392d3-68b4-4c38-b948-9b4cf1861f2e","Kind":"Min","Name":"Nearer end of the life","X":700,"Y":411,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"5950e3c0-d44d-444c-a7bf-44b198d7bdc7","Kind":"Multiply","Name":"\u00D7 8","X":1070,"Y":411,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"b","Type":"float","Value":8}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"9da837b8-fc3d-48f0-8125-a1558ef37466","Kind":"Saturate","Name":"Age fade","X":1440,"Y":411,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"b749d5ce-3d63-4950-88b6-3159473f94c5","Kind":"ColorToVector4","Name":"Particle colour","X":1070,"Y":201,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"bfcfaa84-43d0-4fee-851a-637ec91392b0","Kind":"BreakVector4","Name":"Colour lanes","X":1440,"Y":201,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"34efc77d-c459-480e-a127-3f2f95c4e957","Kind":"Multiply","Name":"Alpha \u00D7 fade","X":1810,"Y":330,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"2d563d1f-5261-43d2-afbd-7555ca7a0b27","Kind":"ComposeVector4","Name":"Faded colour","X":2180,"Y":258,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"d9df1498-934b-415b-9aa4-b68e0d06ab30","Kind":"Vector4ToColor","Name":"Colour","X":2640,"Y":222,"PortType":"Color","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"}],"Connections":[{"SourceNodeId":"4920deb1-faa4-4e49-ba79-6cb68c3ec803","TargetNodeId":"5b0f46a7-d880-4563-a20d-51bd13e125a0","TargetPortId":"position","SourcePortId":"position"},{"SourceNodeId":"4920deb1-faa4-4e49-ba79-6cb68c3ec803","TargetNodeId":"5b0f46a7-d880-4563-a20d-51bd13e125a0","TargetPortId":"size","SourcePortId":"size"},{"SourceNodeId":"34af42a4-e554-4a06-95d6-4e89ecf51416","TargetNodeId":"1ebd5a8d-f926-471f-a1a8-b31ae11499d8","TargetPortId":"right","SourcePortId":"right"},{"SourceNodeId":"34af42a4-e554-4a06-95d6-4e89ecf51416","TargetNodeId":"1ebd5a8d-f926-471f-a1a8-b31ae11499d8","TargetPortId":"up","SourcePortId":"up"},{"SourceNodeId":"4920deb1-faa4-4e49-ba79-6cb68c3ec803","TargetNodeId":"1ebd5a8d-f926-471f-a1a8-b31ae11499d8","TargetPortId":"angle","SourcePortId":"rotation"},{"SourceNodeId":"1ebd5a8d-f926-471f-a1a8-b31ae11499d8","TargetNodeId":"5b0f46a7-d880-4563-a20d-51bd13e125a0","TargetPortId":"right","SourcePortId":"right"},{"SourceNodeId":"1ebd5a8d-f926-471f-a1a8-b31ae11499d8","TargetNodeId":"5b0f46a7-d880-4563-a20d-51bd13e125a0","TargetPortId":"up","SourcePortId":"up"},{"SourceNodeId":"4920deb1-faa4-4e49-ba79-6cb68c3ec803","TargetNodeId":"87f40669-e56e-4efa-8eaf-330185032f7d","TargetPortId":"b","SourcePortId":"normalizedAge"},{"SourceNodeId":"4920deb1-faa4-4e49-ba79-6cb68c3ec803","TargetNodeId":"fd4392d3-68b4-4c38-b948-9b4cf1861f2e","TargetPortId":"a","SourcePortId":"normalizedAge"},{"SourceNodeId":"87f40669-e56e-4efa-8eaf-330185032f7d","TargetNodeId":"fd4392d3-68b4-4c38-b948-9b4cf1861f2e","TargetPortId":"b","SourcePortId":null},{"SourceNodeId":"fd4392d3-68b4-4c38-b948-9b4cf1861f2e","TargetNodeId":"5950e3c0-d44d-444c-a7bf-44b198d7bdc7","TargetPortId":"a","SourcePortId":"value"},{"SourceNodeId":"5950e3c0-d44d-444c-a7bf-44b198d7bdc7","TargetNodeId":"9da837b8-fc3d-48f0-8125-a1558ef37466","TargetPortId":"a","SourcePortId":null},{"SourceNodeId":"4920deb1-faa4-4e49-ba79-6cb68c3ec803","TargetNodeId":"b749d5ce-3d63-4950-88b6-3159473f94c5","TargetPortId":"a","SourcePortId":"color"},{"SourceNodeId":"b749d5ce-3d63-4950-88b6-3159473f94c5","TargetNodeId":"bfcfaa84-43d0-4fee-851a-637ec91392b0","TargetPortId":"a","SourcePortId":null},{"SourceNodeId":"bfcfaa84-43d0-4fee-851a-637ec91392b0","TargetNodeId":"34efc77d-c459-480e-a127-3f2f95c4e957","TargetPortId":"a","SourcePortId":"w"},{"SourceNodeId":"9da837b8-fc3d-48f0-8125-a1558ef37466","TargetNodeId":"34efc77d-c459-480e-a127-3f2f95c4e957","TargetPortId":"b","SourcePortId":"value"},{"SourceNodeId":"bfcfaa84-43d0-4fee-851a-637ec91392b0","TargetNodeId":"2d563d1f-5261-43d2-afbd-7555ca7a0b27","TargetPortId":"r","SourcePortId":"x"},{"SourceNodeId":"bfcfaa84-43d0-4fee-851a-637ec91392b0","TargetNodeId":"2d563d1f-5261-43d2-afbd-7555ca7a0b27","TargetPortId":"g","SourcePortId":"y"},{"SourceNodeId":"bfcfaa84-43d0-4fee-851a-637ec91392b0","TargetNodeId":"2d563d1f-5261-43d2-afbd-7555ca7a0b27","TargetPortId":"b","SourcePortId":"z"},{"SourceNodeId":"34efc77d-c459-480e-a127-3f2f95c4e957","TargetNodeId":"2d563d1f-5261-43d2-afbd-7555ca7a0b27","TargetPortId":"a","SourcePortId":null},{"SourceNodeId":"2d563d1f-5261-43d2-afbd-7555ca7a0b27","TargetNodeId":"d9df1498-934b-415b-9aa4-b68e0d06ab30","TargetPortId":"a","SourcePortId":"value"},{"SourceNodeId":"d9df1498-934b-415b-9aa4-b68e0d06ab30","TargetNodeId":"5b0f46a7-d880-4563-a20d-51bd13e125a0","TargetPortId":"color","SourcePortId":null}],"ExposedItems":null,"AutoDestroyWhenIdle":true,"WarmupTime":0,"WarmupFps":60,"FixedStepRate":0,"FixedStepMaxSteps":4,"FixedSeed":null,"GameTags":null,"CurveLut":null,"PreviewRange":null,"PreviewMotion":null,"ResourceIdentities":null,"TargetEngines":null,"SortGroups":null,"LodLevels":null,"RenderView":null,"AssetId":null,"EndWhenIdle":false},"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"}],"Connections":[{"SourceNodeId":"280d97d9-ad94-423c-9cad-bb355e223275","TargetNodeId":"c4f2a73a-2a14-414e-b8ca-7bd9b609b073","TargetPortId":"material","SourcePortId":"value"}],"ExposedItems":null,"AutoDestroyWhenIdle":true,"WarmupTime":0,"WarmupFps":60,"FixedStepRate":0,"FixedStepMaxSteps":4,"FixedSeed":null,"GameTags":null,"CurveLut":null,"PreviewRange":null,"PreviewMotion":null,"ResourceIdentities":null,"TargetEngines":null,"SortGroups":null,"LodLevels":null,"RenderView":null,"AssetId":null,"EndWhenIdle":false},"Parameters":[{"Id":"capacity","Type":"int","Value":2048}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null},
-{"Id":"6128cd12-f33b-4ee4-a4a6-ebcb3c0dc84e","Name":"Dust texture","Kind":"ProceduralTexture","X":0,"Y":210,"Curve":null,"ChildGraph":{"Nodes":[{"Id":"f8d4052a-4ef1-0a68-3a1b-d8312ea33360","Kind":"ImageRadial","Name":"Image Radial","X":0,"Y":0,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"centerU","Type":"float","Value":0.5},{"Id":"centerV","Type":"float","Value":0.5},{"Id":"scale","Type":"float","Value":2}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"4e31825b-045d-e131-863c-6d79d35d7ebd","Kind":"ImageInvert","Name":"Image Invert","X":330,"Y":0,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"aac79ae7-5535-6124-7dde-8e769c14c865","Kind":"ImageSaturate","Name":"Image Saturate","X":660,"Y":0,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"89adc28b-dd41-0cd7-6415-fbaae066f540","Kind":"ImageResult","Name":"Image Result","X":990,"Y":0,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"}],"Connections":[{"SourceNodeId":"f8d4052a-4ef1-0a68-3a1b-d8312ea33360","TargetNodeId":"4e31825b-045d-e131-863c-6d79d35d7ebd","TargetPortId":"a","SourcePortId":"value"},{"SourceNodeId":"4e31825b-045d-e131-863c-6d79d35d7ebd","TargetNodeId":"aac79ae7-5535-6124-7dde-8e769c14c865","TargetPortId":"a","SourcePortId":"value"},{"SourceNodeId":"aac79ae7-5535-6124-7dde-8e769c14c865","TargetNodeId":"89adc28b-dd41-0cd7-6415-fbaae066f540","TargetPortId":"color","SourcePortId":"value"}],"ExposedItems":null,"AutoDestroyWhenIdle":true,"WarmupTime":0,"WarmupFps":60,"FixedStepRate":0,"FixedStepMaxSteps":4,"FixedSeed":null,"GameTags":null,"CurveLut":null,"PreviewRange":null,"PreviewMotion":null,"ResourceIdentities":null,"TargetEngines":null,"SortGroups":null,"LodLevels":null,"RenderView":null,"AssetId":null,"EndWhenIdle":false},"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null},
-{"Id":"49419229-329d-4904-8b0c-518780550f3d","Name":"Dust material","Kind":"ProceduralMaterial","X":496,"Y":174,"Curve":null,"ChildGraph":{"Nodes":[{"Id":"23ac9568-d157-561f-42f4-39b8a1629203","Kind":"ImageTextureSample","Name":"Image Texture Sample","X":0,"Y":0,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"textureSlot","Type":"int","Value":0}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"10d9acc8-600d-517f-a159-5550ef9f02ea","Kind":"ImageResult","Name":"Image Result","X":330,"Y":0,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"}],"Connections":[{"SourceNodeId":"23ac9568-d157-561f-42f4-39b8a1629203","TargetNodeId":"10d9acc8-600d-517f-a159-5550ef9f02ea","TargetPortId":"color","SourcePortId":"value"}],"ExposedItems":null,"AutoDestroyWhenIdle":true,"WarmupTime":0,"WarmupFps":60,"FixedStepRate":0,"FixedStepMaxSteps":4,"FixedSeed":null,"GameTags":null,"CurveLut":null,"PreviewRange":null,"PreviewMotion":null,"ResourceIdentities":null,"TargetEngines":null,"SortGroups":null,"LodLevels":null,"RenderView":null,"AssetId":null,"EndWhenIdle":false},"Parameters":[{"Id":"blend","Type":"string","Value":"additive"}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null},
-{"Id":"a8c98994-1ee1-4458-b631-c8444adedbd0","Name":"Owner Discontinuity","Kind":"OwnerDiscontinuity","X":496,"Y":436,"Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null},
-{"Id":"01550e21-cfd1-4c33-b78d-a36468439127","Name":"Sample guide","Kind":"Comment","X":1589,"Y":0,"Curve":null,"ChildGraph":null,"Parameters":[{"Id":"text","Type":"string","Value":"Camera Dust Ahead \u00B7 world-space emission ahead of the camera\nCamera Anchor (Follow: Position and yaw, 6 m ahead) turns with where the camera looks but never tilts. On any Owner Discontinuity the existing motes move with the emitter\u0027s change (Update: Transform Point by the Emitter Delta Matrix), so the view keeps them.\n\u30AB\u30E1\u30E9\u306E\u524D\u65B9 6 m \u306B\u51FA\u3057\u307E\u3059\uFF08\u30E8\u30FC\u3060\u3051\u8FFD\u3046\uFF09\u3002\u6301\u3061\u4E3B\u304C\u8DF3\u3093\u3060\u3089\u3001\u4ECA\u3042\u308B\u30D1\u30FC\u30C6\u30A3\u30AF\u30EB\u3092\u30A8\u30DF\u30C3\u30BF\u30FC\u306E\u5909\u5316\u306E\u5206\u3060\u3051\u7F6E\u304D\u76F4\u3057\u307E\u3059\u3002"},{"Id":"width","Type":"float","Value":680},{"Id":"height","Type":"float","Value":220}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null},
-{"Id":"01757b4a-93d2-4797-9b55-35d442402ed7","Name":"Attribute Graph","Kind":"AttributeLayer","X":0,"Y":802,"Curve":null,"ChildGraph":{"Nodes":[{"Id":"b6f861ed-2f25-4ab7-9cb1-a491e79ab847","Kind":"ProceduralModel","Name":"Procedural Model","X":0,"Y":0,"PortType":"Model","PortCategory":"Parameter","Curve":null,"ChildGraph":{"Nodes":[{"Id":"a0a62ca7-e651-f1f2-d722-12b3a5a5fe04","Kind":"GeometryShape","Name":"Geometry Shape","X":0,"Y":0,"PortType":"Geometry","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"shape","Type":"string","Value":"Box"},{"Id":"segmentsU","Type":"int","Value":1},{"Id":"segmentsV","Type":"int","Value":1},{"Id":"size","Type":"vector3","Value":[12,3,12]},{"Id":"innerRadius","Type":"float","Value":0.6},{"Id":"sweepDegrees","Type":"float","Value":360},{"Id":"turns","Type":"float","Value":2},{"Id":"tubeRadius","Type":"float","Value":0.1},{"Id":"capped","Type":"bool","Value":true},{"Id":"pivotMode","Type":"string","Value":"Center"},{"Id":"pivot","Type":"vector3","Value":[0,0,0]},{"Id":"pivotVertex","Type":"int","Value":0}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"9a4eed53-a0ca-aa1f-ef17-435dbd29d6d5","Kind":"GeometryResult","Name":"Geometry Result","X":462,"Y":0,"PortType":"Geometry","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"}],"Connections":[{"SourceNodeId":"a0a62ca7-e651-f1f2-d722-12b3a5a5fe04","TargetNodeId":"9a4eed53-a0ca-aa1f-ef17-435dbd29d6d5","TargetPortId":"geometry","SourcePortId":"value"}],"ExposedItems":null,"AutoDestroyWhenIdle":true,"WarmupTime":0,"WarmupFps":60,"FixedStepRate":0,"FixedStepMaxSteps":4,"FixedSeed":null,"GameTags":null,"CurveLut":null,"PreviewRange":null,"PreviewMotion":null,"ResourceIdentities":null,"TargetEngines":null,"SortGroups":null,"LodLevels":null,"RenderView":null,"AssetId":null,"EndWhenIdle":false},"Parameters":[{"Id":"pointSetName","Type":"string","Value":"Dust box"}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"}],"Connections":[],"ExposedItems":null,"AutoDestroyWhenIdle":true,"WarmupTime":0,"WarmupFps":60,"FixedStepRate":0,"FixedStepMaxSteps":4,"FixedSeed":null,"GameTags":null,"CurveLut":null,"PreviewRange":null,"PreviewMotion":null,"ResourceIdentities":null,"TargetEngines":null,"SortGroups":null,"LodLevels":null,"RenderView":null,"AssetId":null,"EndWhenIdle":false},"Parameters":null,"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null}
-],
-"Connections":[
-{"SourceNodeId":"e1cd3339-a10d-4052-bba4-aefcd0d32576","TargetNodeId":"38f7f167-1b60-4b18-967f-7947c6dfc658","TargetPortId":"camera","SourcePortId":"matrix"},
-{"SourceNodeId":"38f7f167-1b60-4b18-967f-7947c6dfc658","TargetNodeId":"c92dfad6-a829-4835-9af8-9945d4286f69","TargetPortId":"emitterMatrix","SourcePortId":"matrix"},
-{"SourceNodeId":"6128cd12-f33b-4ee4-a4a6-ebcb3c0dc84e","TargetNodeId":"49419229-329d-4904-8b0c-518780550f3d","TargetPortId":"texture0","SourcePortId":"value"},
-{"SourceNodeId":"49419229-329d-4904-8b0c-518780550f3d","TargetNodeId":"c92dfad6-a829-4835-9af8-9945d4286f69","TargetPortId":"cpu:280d97d9-ad94-423c-9cad-bb355e223275","SourcePortId":"value"},
-{"SourceNodeId":"a8c98994-1ee1-4458-b631-c8444adedbd0","TargetNodeId":"c92dfad6-a829-4835-9af8-9945d4286f69","TargetPortId":"cpu:bc2be4ad-2a3e-43e9-b8df-c0bfe41955b6","SourcePortId":"active"}
-],
-"History":{
-"RootId":"c7f2abd3-f820-4ae1-b144-74d78b1ada75",
-"CurrentNodeId":"c7f2abd3-f820-4ae1-b144-74d78b1ada75",
-"TimelineRevisionId":"36e12241-e460-49db-b714-8710f2d0c981",
-"NextBranchNumber":1,
-"Entries":[
-{"Id":"c7f2abd3-f820-4ae1-b144-74d78b1ada75","Description":"Start","BranchName":"Main"}
-],
-"Archives":[]
-},
-"ResourceIdentities":null,
-"TargetEngines":null,
-"SortGroups":null,
-"LodLevels":null,
-"RenderView":null,
-"AssetId":"2847aeb9-4742-40d0-80ae-9b81a607bae7",
-"Dependencies":{"ToolVersion":"0.0.0-dev","ProjectFormatVersion":1,"PackageFormatVersion":1,"CustomNodes":[],"Groups":[],"EngineAssets":[]}
+  "format": 1,
+  "assetId": "2847aeb9-4742-40d0-80ae-9b81a607bae7",
+  "settings": {
+    "AutoDestroyWhenIdle": false
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "currentCamera = currentCamera()",
+        "followTheCameraPositionAndYaw6MAhead = cameraAnchor(camera: currentCamera, rotation: .PositionAndYaw, offset: (0, 0.5, 6))",
+        "Dust = particles(emitterMatrix: followTheCameraPositionAndYaw6MAhead, Material: `Dust material`, update.Jump: ownerDiscontinuity, capacity: 2048)",
+        "`Dust texture` = texture()",
+        "`Dust material` = material(texture0: `Dust texture`, blend: 'additive')",
+        "ownerDiscontinuity = ownerDiscontinuity()",
+        "attributeGraph = attributeLayer()"
+      ],
+      "layout": {
+        "currentCamera": {"x":0,"y":0,"title":"Current Camera"},
+        "followTheCameraPositionAndYaw6MAhead": {"x":496,"y":36,"title":"Follow the camera (position and yaw, 6 m ahead)"},
+        "Dust": {"x":996,"y":183},
+        "Dust texture": {"x":0,"y":210},
+        "Dust material": {"x":496,"y":174},
+        "ownerDiscontinuity": {"x":496,"y":436,"title":"Owner Discontinuity"},
+        "attributeGraph": {"x":0,"y":802,"title":"Attribute Graph"}
+      },
+      "comments": [
+        {
+          "title": "Sample guide",
+          "x": 1589,
+          "y": 0,
+          "values": {
+            "text": [
+              "Camera Dust Ahead · world-space emission ahead of the camera",
+              "Camera Anchor (Follow: Position and yaw, 6 m ahead) turns with where the camera looks but never tilts. On any Owner Discontinuity the existing motes move with the emitter's change (Update: Transform Point by the Emitter Delta Matrix), so the view keeps them.",
+              "カメラの前方 6 m に出します（ヨーだけ追う）。持ち主が跳んだら、今あるパーティクルをエミッターの変化の分だけ置き直します。"
+            ],
+            "width": 680,
+            "height": 220
+          }
+        }
+      ],
+      "ids": {
+        "currentCamera": "e1cd3339-a10d-4052-bba4-aefcd0d32576",
+        "followTheCameraPositionAndYaw6MAhead": "38f7f167-1b60-4b18-967f-7947c6dfc658",
+        "Dust": "c92dfad6-a829-4835-9af8-9945d4286f69",
+        "Dust texture": "6128cd12-f33b-4ee4-a4a6-ebcb3c0dc84e",
+        "Dust material": "49419229-329d-4904-8b0c-518780550f3d",
+        "ownerDiscontinuity": "a8c98994-1ee1-4458-b631-c8444adedbd0",
+        "attributeGraph": "01757b4a-93d2-4797-9b55-35d442402ed7"
+      }
+    },
+    "Dust": {
+      "code": [
+        "emission = emission()",
+        "spawn = particle.spawn()",
+        "update = particle.update()",
+        "Material : input Material",
+        "cpuSpriteRenderer = particle.spriteDraw(material: Material)"
+      ],
+      "layout": {
+        "emission": {"x":0,"y":0,"title":"Emission"},
+        "spawn": {"x":0,"y":276,"title":"Spawn"},
+        "update": {"x":0,"y":414,"title":"Update"},
+        "Material": {"x":0,"y":138},
+        "cpuSpriteRenderer": {"x":330,"y":120,"title":"CPU Sprite Renderer"}
+      },
+      "ids": {
+        "emission": "3a7c8d13-2d4b-4609-ab62-0480d10dea80",
+        "spawn": "f33a58e7-deb0-49c8-ace0-68235b679904",
+        "update": "1aa2cddb-c8e7-4d42-9fff-60f741ec5544",
+        "Material": "280d97d9-ad94-423c-9cad-bb355e223275",
+        "cpuSpriteRenderer": "c4f2a73a-2a14-414e-b8ca-7bd9b609b073"
+      }
+    },
+    "Dust/emission": {
+      "code": [
+        "emissionStart = emissionStart()",
+        "on emissionStart {",
+        "  initialBurst = burst(value: 300)",
+        "}",
+        "emitterRate = emitterRate(rate: 120)",
+        "add = emitterRate + initialBurst",
+        "output `Spawn requests` = add"
+      ],
+      "layout": {
+        "emissionStart": {"x":0,"y":162,"title":"Emission Start"},
+        "initialBurst": {"x":330,"y":162,"title":"Initial Burst"},
+        "emitterRate": {"x":330,"y":0,"title":"Emitter Rate"},
+        "add": {"x":782,"y":69,"title":"Add"},
+        "Spawn requests": {"x":1152,"y":69}
+      },
+      "ids": {
+        "emissionStart": "ef3183ee-1fe9-b0ee-b9d9-60ae84b1a99a",
+        "initialBurst": "b749dac0-1ca2-685d-62ca-9e4b90708f81",
+        "emitterRate": "37ee52af-d473-edb0-8223-615697e5c912",
+        "add": "f9b4c53d-21f7-b0f7-651a-de0a54267b8a",
+        "Spawn requests": "6bb83ddf-0ca8-b4a8-d348-7d116a924d4c"
+      }
+    },
+    "Dust/spawn": {
+      "code": [
+        "spawn = particle.stageEvent()",
+        "on spawn {",
+        "  particle.write(position: anywhereInTheBox, velocity: fallVelocity, color: colour, size: size, life: randomLife)",
+        "}",
+        "anywhereInTheBox = emitFromShape(pointSet: 'Dust box', pick: 'inside', offset: (0, 0, 0), followEmitter: true)",
+        "fallVelocity = (1.5, 0.15, 0)",
+        "particleSeed = particle.read()",
+        "randomLife = randomFloat(seed: particleSeed.seed, sampleIndex: 7, min: 3, max: 5)",
+        "size = (0.04, 0.04)",
+        "colour = color(value: (0.9, 0.8, 0.6, 0.7))"
+      ],
+      "layout": {
+        "spawn": {"x":330,"y":0,"title":"Spawn"},
+        "write": {"x":812,"y":396,"title":"Spawn output"},
+        "anywhereInTheBox": {"x":330,"y":138,"title":"Anywhere in the box"},
+        "fallVelocity": {"x":330,"y":420,"title":"Fall velocity"},
+        "particleSeed": {"x":0,"y":724,"title":"Particle seed"},
+        "randomLife": {"x":330,"y":934,"title":"Random life"},
+        "size": {"x":330,"y":746,"title":"Size"},
+        "colour": {"x":330,"y":608,"title":"Colour"}
+      },
+      "ids": {
+        "spawn": "b534d8e4-45ac-4baa-bf51-86d3cdaae2c0",
+        "write": "4e775bfd-f3da-4a1d-a2e2-fb63dfa1d1dd",
+        "anywhereInTheBox": "79bf9d9a-2865-4539-b21d-fc3477cf3a04",
+        "fallVelocity": "16a29649-dd4b-4707-a477-23ee83da791d",
+        "particleSeed": "03e6ec4d-278c-4609-a1f6-4adffbc0b128",
+        "randomLife": "a06134ac-a3b6-4260-91ae-917b48688a65",
+        "size": "a57aca0a-9e6a-4092-bded-7e29fbfe9a3b",
+        "colour": "ff297248-96b5-45af-bb7d-7c860dc3aad7"
+      }
+    },
+    "Dust/update": {
+      "code": [
+        "update = particle.stageEvent()",
+        "particleAttributes = particle.read()",
+        "constantVelocity = particle.integrateMotion(position: particleAttributes, velocity: particleAttributes.velocity, acceleration: (0, 0, 0), delta: particleAttributes.stepDelta)",
+        "on update {",
+        "  particle.write(position: relocateOnAJump, velocity: constantVelocity.velocity)",
+        "}",
+        "Jump : input Float",
+        "bornBeforeThisStep = step(particleAttributes.stepDelta, 1E-09)",
+        "jumpGate = Jump * bornBeforeThisStep",
+        "emitterInput = particle.emitterInput()",
+        "movedWithTheEmitter = transformPoint(matrix: emitterInput.deltaMatrix, point: constantVelocity)",
+        "relocateOnAJump = lerpVector3(constantVelocity, movedWithTheEmitter, jumpGate)"
+      ],
+      "layout": {
+        "update": {"x":1264,"y":165,"title":"Update"},
+        "particleAttributes": {"x":0,"y":240,"title":"Particle attributes"},
+        "constantVelocity": {"x":342,"y":258,"title":"Constant velocity"},
+        "write": {"x":1704,"y":204,"title":"Update output"},
+        "Jump": {"x":342,"y":492},
+        "bornBeforeThisStep": {"x":342,"y":630,"title":"Born before this step?"},
+        "jumpGate": {"x":824,"y":420,"title":"Jump gate"},
+        "emitterInput": {"x":342,"y":0,"title":"Emitter input"},
+        "movedWithTheEmitter": {"x":824,"y":258,"title":"Moved with the emitter"},
+        "relocateOnAJump": {"x":1264,"y":303,"title":"Relocate on a jump"}
+      },
+      "ids": {
+        "update": "d75518d3-6168-4e82-b573-62b5be3fae94",
+        "particleAttributes": "de92bb41-86c5-4b8f-90a8-dec16a6a743f",
+        "constantVelocity": "a04d6f39-6ea1-4133-b673-f8515ed38314",
+        "write": "e4cd5af9-0a05-4f70-864c-4203beb18ae7",
+        "Jump": "bc2be4ad-2a3e-43e9-b8df-c0bfe41955b6",
+        "bornBeforeThisStep": "516189fe-4ada-4f81-9346-6f0c24c042b9",
+        "jumpGate": "55837883-7862-4127-95ac-61dbc397229e",
+        "emitterInput": "6072e8e9-2b19-4b5b-adb4-035d7b87c2ef",
+        "movedWithTheEmitter": "95f728bd-c657-496a-bc0d-83beafcdde89",
+        "relocateOnAJump": "d6dd638c-8680-499c-aa0b-ff755b0cde95"
+      }
+    },
+    "Dust/cpuSpriteRenderer": {
+      "code": [
+        "facing = render.facing()",
+        "rollAxes = render.rollAxes(right: facing, up: facing.up, angle: renderParticle.rotation)",
+        "renderParticle = render.particle()",
+        "render.output(position: renderParticle, right: rollAxes, up: rollAxes.up, size: renderParticle.size, color: colour)",
+        "_1Age = 1 - renderParticle.normalizedAge",
+        "nearerEndOfTheLife = min(renderParticle.normalizedAge, _1Age)",
+        "_8 = nearerEndOfTheLife * 8",
+        "ageFade = saturate(_8)",
+        "particleColour = colorToVector4(renderParticle.color)",
+        "colourLanes = breakVector4(particleColour)",
+        "alphaFade = colourLanes.w * ageFade",
+        "fadedColour = composeVector4(r: colourLanes, g: colourLanes.y, b: colourLanes.z, a: alphaFade)",
+        "colour = vector4ToColor(fadedColour)"
+      ],
+      "layout": {
+        "facing": {"x":2180,"y":0,"title":"Facing"},
+        "rollAxes": {"x":2640,"y":36,"title":"Roll Axes"},
+        "renderParticle": {"x":0,"y":93,"title":"Render Particle"},
+        "output": {"x":3080,"y":69,"title":"Render Output"},
+        "_1Age": {"x":330,"y":435,"title":"1 - age"},
+        "nearerEndOfTheLife": {"x":700,"y":411,"title":"Nearer end of the life"},
+        "_8": {"x":1070,"y":411,"title":"× 8"},
+        "ageFade": {"x":1440,"y":411,"title":"Age fade"},
+        "particleColour": {"x":1070,"y":201,"title":"Particle colour"},
+        "colourLanes": {"x":1440,"y":201,"title":"Colour lanes"},
+        "alphaFade": {"x":1810,"y":330,"title":"Alpha × fade"},
+        "fadedColour": {"x":2180,"y":258,"title":"Faded colour"},
+        "colour": {"x":2640,"y":222,"title":"Colour"}
+      },
+      "ids": {
+        "facing": "34af42a4-e554-4a06-95d6-4e89ecf51416",
+        "rollAxes": "1ebd5a8d-f926-471f-a1a8-b31ae11499d8",
+        "renderParticle": "4920deb1-faa4-4e49-ba79-6cb68c3ec803",
+        "output": "5b0f46a7-d880-4563-a20d-51bd13e125a0",
+        "_1Age": "87f40669-e56e-4efa-8eaf-330185032f7d",
+        "nearerEndOfTheLife": "fd4392d3-68b4-4c38-b948-9b4cf1861f2e",
+        "_8": "5950e3c0-d44d-444c-a7bf-44b198d7bdc7",
+        "ageFade": "9da837b8-fc3d-48f0-8125-a1558ef37466",
+        "particleColour": "b749d5ce-3d63-4950-88b6-3159473f94c5",
+        "colourLanes": "bfcfaa84-43d0-4fee-851a-637ec91392b0",
+        "alphaFade": "34efc77d-c459-480e-a127-3f2f95c4e957",
+        "fadedColour": "2d563d1f-5261-43d2-afbd-7555ca7a0b27",
+        "colour": "d9df1498-934b-415b-9aa4-b68e0d06ab30"
+      }
+    },
+    "Dust texture": {
+      "code": [
+        "imageRadial = image.radial(centerU: 0.5, centerV: 0.5, scale: 2)",
+        "imageInvert = image.invert(imageRadial)",
+        "imageSaturate = image.saturate(imageInvert)",
+        "image.result(color: imageSaturate)"
+      ],
+      "layout": {
+        "imageRadial": {"x":0,"y":0,"title":"Image Radial"},
+        "imageInvert": {"x":330,"y":0,"title":"Image Invert"},
+        "imageSaturate": {"x":660,"y":0,"title":"Image Saturate"},
+        "result": {"x":990,"y":0,"title":"Image Result"}
+      },
+      "ids": {
+        "imageRadial": "f8d4052a-4ef1-0a68-3a1b-d8312ea33360",
+        "imageInvert": "4e31825b-045d-e131-863c-6d79d35d7ebd",
+        "imageSaturate": "aac79ae7-5535-6124-7dde-8e769c14c865",
+        "result": "89adc28b-dd41-0cd7-6415-fbaae066f540"
+      }
+    },
+    "Dust material": {
+      "code": [
+        "imageTextureSample = image.textureSample(textureSlot: 0)",
+        "image.result(color: imageTextureSample)"
+      ],
+      "layout": {
+        "imageTextureSample": {"x":0,"y":0,"title":"Image Texture Sample"},
+        "result": {"x":330,"y":0,"title":"Image Result"}
+      },
+      "ids": {
+        "imageTextureSample": "23ac9568-d157-561f-42f4-39b8a1629203",
+        "result": "10d9acc8-600d-517f-a159-5550ef9f02ea"
+      }
+    },
+    "attributeGraph": {
+      "code": [
+        "`Procedural Model` = model(pointSetName: 'Dust box')"
+      ],
+      "layout": {
+        "Procedural Model": {"x":0,"y":0}
+      },
+      "ids": {
+        "Procedural Model": "b6f861ed-2f25-4ab7-9cb1-a491e79ab847"
+      }
+    },
+    "attributeGraph/Procedural Model": {
+      "code": [
+        "geometryShape = geometry.shape(shape: 'Box', segmentsU: 1, segmentsV: 1, size: (12, 3, 12), innerRadius: 0.6, sweepDegrees: 360, turns: 2, tubeRadius: 0.1, capped: true, pivotMode: 'Center', pivot: (0, 0, 0), pivotVertex: 0)",
+        "geometry.result(geometry: geometryShape)"
+      ],
+      "layout": {
+        "geometryShape": {"x":0,"y":0,"title":"Geometry Shape"},
+        "result": {"x":462,"y":0,"title":"Geometry Result"}
+      },
+      "ids": {
+        "geometryShape": "a0a62ca7-e651-f1f2-d722-12b3a5a5fe04",
+        "result": "9a4eed53-a0ca-aa1f-ef17-435dbd29d6d5"
+      }
+    }
+  },
+  "dependencies": {
+    "ToolVersion": "0.0.0-dev",
+    "ProjectFormatVersion": 1,
+    "PackageFormatVersion": 1,
+    "CustomNodes": [],
+    "Groups": [],
+    "EngineAssets": []
+  },
+  "history": {
+    "RootId": "c7f2abd3-f820-4ae1-b144-74d78b1ada75",
+    "CurrentNodeId": "c7f2abd3-f820-4ae1-b144-74d78b1ada75",
+    "TimelineRevisionId": "36e12241-e460-49db-b714-8710f2d0c981",
+    "NextBranchNumber": 1,
+    "Entries": [
+      {
+        "Id": "c7f2abd3-f820-4ae1-b144-74d78b1ada75",
+        "Description": "Start",
+        "BranchName": "Main"
+      }
+    ],
+    "Archives": []
+  }
 }

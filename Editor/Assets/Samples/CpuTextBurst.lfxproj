@@ -1,38 +1,474 @@
 {
-"FormatVersion":1,
-"AutoDestroyWhenIdle":false,
-"WarmupTime":0,
-"WarmupFps":60,
-"FixedStepRate":0,
-"FixedStepMaxSteps":4,
-"PreviewRange":null,
-"PreviewMotion":null,
-"Nodes":[
-{"Id":"f11a7473-99e9-44e6-aa22-45ebdf97d667","Name":"Glint material","Kind":"ProceduralMaterial","X":0,"Y":138,"Curve":null,"ChildGraph":{"Nodes":[{"Id":"9d4529e4-c44d-a16f-2a5e-a10825c61abb","Kind":"ImageRadial","Name":"Image Radial","X":0,"Y":45,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"centerU","Type":"float","Value":0.5},{"Id":"centerV","Type":"float","Value":0.5},{"Id":"scale","Type":"float","Value":2}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"e3c10d58-7295-9c02-2d6c-e2d6ec0e4d32","Kind":"ImageInvert","Name":"Image Invert","X":330,"Y":45,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"fa097a4c-7f1d-1be1-c59c-e19996dd8b06","Kind":"ImagePower","Name":"Image Power","X":990,"Y":0,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"power","Type":"float","Value":14}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"e8f5e6a6-3cfb-985b-aaf0-35f5c2474334","Kind":"ImagePower","Name":"Image Power","X":660,"Y":90,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"power","Type":"float","Value":3}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"e4b20e0b-8bc5-add5-79bb-5ef7006dfa98","Kind":"ImageConstant","Name":"Image Constant","X":660,"Y":312,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"red","Type":"float","Value":0.05},{"Id":"green","Type":"float","Value":0.05},{"Id":"blue","Type":"float","Value":0.05},{"Id":"alpha","Type":"float","Value":0.05}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"e6df3db1-576d-3ff3-a3ff-2b1e35b97430","Kind":"ImageMultiply","Name":"Image Multiply","X":990,"Y":222,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"1084a368-7a87-d901-c271-788942bc31ca","Kind":"ImageTransformUV","Name":"Image Transform UV","X":0,"Y":534,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"scaleU","Type":"float","Value":1},{"Id":"scaleV","Type":"float","Value":26},{"Id":"offsetU","Type":"float","Value":0},{"Id":"offsetV","Type":"float","Value":0},{"Id":"angle","Type":"float","Value":0},{"Id":"centerU","Type":"float","Value":0.5},{"Id":"centerV","Type":"float","Value":0.5}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"96af76d6-5074-3f82-b96e-412156843e66","Kind":"ImageRadial","Name":"Image Radial","X":330,"Y":534,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"centerU","Type":"float","Value":0.5},{"Id":"centerV","Type":"float","Value":0.5},{"Id":"scale","Type":"float","Value":2}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"be18fed1-3008-8743-8ff0-d6beac29edcf","Kind":"ImageInvert","Name":"Image Invert","X":660,"Y":534,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"11bafbf7-b02a-f90f-259f-ddd08abec9a3","Kind":"ImagePower","Name":"Image Power","X":990,"Y":468,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"power","Type":"float","Value":3}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"c0d30c81-2b09-2139-3ef3-0f5cdf832fcb","Kind":"ImageConstant","Name":"Image Constant","X":990,"Y":690,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"red","Type":"float","Value":0.6},{"Id":"green","Type":"float","Value":0.6},{"Id":"blue","Type":"float","Value":0.6},{"Id":"alpha","Type":"float","Value":0.6}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"532d63dd-86e7-55c8-6514-9201dbd1dcf7","Kind":"ImageMultiply","Name":"Image Multiply","X":1320,"Y":456,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"9eeef2d3-1930-b2a9-1ace-8c199dac24d4","Kind":"ImageAdd","Name":"Image Add","X":1320,"Y":210,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"1ba26e51-a1de-659f-d9a9-404db6a971a5","Kind":"ImageAdd","Name":"Image Add","X":1650,"Y":321,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"5529a63b-b53a-51d9-8fa1-c8c0049795ca","Kind":"ImageSaturate","Name":"Image Saturate","X":1980,"Y":321,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"d07c2101-9725-513c-8ceb-f6eee5219122","Kind":"ImageConstant","Name":"Image Constant","X":1980,"Y":99,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"red","Type":"float","Value":1},{"Id":"green","Type":"float","Value":1},{"Id":"blue","Type":"float","Value":1},{"Id":"alpha","Type":"float","Value":1}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"0ba2b057-9560-5b42-680a-06438c8ffb43","Kind":"ImageAlphaMask","Name":"Image Alpha Mask","X":2310,"Y":198,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"e4217f24-72b8-ecb5-6ef8-d5a54474e823","Kind":"ImageResult","Name":"Image Result","X":2640,"Y":198,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"}],"Connections":[{"SourceNodeId":"9d4529e4-c44d-a16f-2a5e-a10825c61abb","TargetNodeId":"e3c10d58-7295-9c02-2d6c-e2d6ec0e4d32","TargetPortId":"a","SourcePortId":"value"},{"SourceNodeId":"e3c10d58-7295-9c02-2d6c-e2d6ec0e4d32","TargetNodeId":"fa097a4c-7f1d-1be1-c59c-e19996dd8b06","TargetPortId":"a","SourcePortId":"value"},{"SourceNodeId":"e3c10d58-7295-9c02-2d6c-e2d6ec0e4d32","TargetNodeId":"e8f5e6a6-3cfb-985b-aaf0-35f5c2474334","TargetPortId":"a","SourcePortId":"value"},{"SourceNodeId":"e8f5e6a6-3cfb-985b-aaf0-35f5c2474334","TargetNodeId":"e6df3db1-576d-3ff3-a3ff-2b1e35b97430","TargetPortId":"a","SourcePortId":"value"},{"SourceNodeId":"e4b20e0b-8bc5-add5-79bb-5ef7006dfa98","TargetNodeId":"e6df3db1-576d-3ff3-a3ff-2b1e35b97430","TargetPortId":"b","SourcePortId":"value"},{"SourceNodeId":"1084a368-7a87-d901-c271-788942bc31ca","TargetNodeId":"96af76d6-5074-3f82-b96e-412156843e66","TargetPortId":"uv","SourcePortId":"value"},{"SourceNodeId":"96af76d6-5074-3f82-b96e-412156843e66","TargetNodeId":"be18fed1-3008-8743-8ff0-d6beac29edcf","TargetPortId":"a","SourcePortId":"value"},{"SourceNodeId":"be18fed1-3008-8743-8ff0-d6beac29edcf","TargetNodeId":"11bafbf7-b02a-f90f-259f-ddd08abec9a3","TargetPortId":"a","SourcePortId":"value"},{"SourceNodeId":"11bafbf7-b02a-f90f-259f-ddd08abec9a3","TargetNodeId":"532d63dd-86e7-55c8-6514-9201dbd1dcf7","TargetPortId":"a","SourcePortId":"value"},{"SourceNodeId":"c0d30c81-2b09-2139-3ef3-0f5cdf832fcb","TargetNodeId":"532d63dd-86e7-55c8-6514-9201dbd1dcf7","TargetPortId":"b","SourcePortId":"value"},{"SourceNodeId":"fa097a4c-7f1d-1be1-c59c-e19996dd8b06","TargetNodeId":"9eeef2d3-1930-b2a9-1ace-8c199dac24d4","TargetPortId":"a","SourcePortId":"value"},{"SourceNodeId":"e6df3db1-576d-3ff3-a3ff-2b1e35b97430","TargetNodeId":"9eeef2d3-1930-b2a9-1ace-8c199dac24d4","TargetPortId":"b","SourcePortId":"value"},{"SourceNodeId":"9eeef2d3-1930-b2a9-1ace-8c199dac24d4","TargetNodeId":"1ba26e51-a1de-659f-d9a9-404db6a971a5","TargetPortId":"a","SourcePortId":"value"},{"SourceNodeId":"532d63dd-86e7-55c8-6514-9201dbd1dcf7","TargetNodeId":"1ba26e51-a1de-659f-d9a9-404db6a971a5","TargetPortId":"b","SourcePortId":"value"},{"SourceNodeId":"1ba26e51-a1de-659f-d9a9-404db6a971a5","TargetNodeId":"5529a63b-b53a-51d9-8fa1-c8c0049795ca","TargetPortId":"a","SourcePortId":"value"},{"SourceNodeId":"d07c2101-9725-513c-8ceb-f6eee5219122","TargetNodeId":"0ba2b057-9560-5b42-680a-06438c8ffb43","TargetPortId":"color","SourcePortId":"value"},{"SourceNodeId":"5529a63b-b53a-51d9-8fa1-c8c0049795ca","TargetNodeId":"0ba2b057-9560-5b42-680a-06438c8ffb43","TargetPortId":"mask","SourcePortId":"value"},{"SourceNodeId":"0ba2b057-9560-5b42-680a-06438c8ffb43","TargetNodeId":"e4217f24-72b8-ecb5-6ef8-d5a54474e823","TargetPortId":"color","SourcePortId":"value"}],"ExposedItems":null,"AutoDestroyWhenIdle":true,"WarmupTime":0,"WarmupFps":60,"FixedStepRate":0,"FixedStepMaxSteps":4,"FixedSeed":null,"GameTags":null,"CurveLut":null,"PreviewRange":null,"PreviewMotion":null,"ResourceIdentities":null,"TargetEngines":null,"SortGroups":null,"LodLevels":null,"RenderView":null,"AssetId":null,"EndWhenIdle":false},"Parameters":[{"Id":"resolution","Type":"int","Value":256},{"Id":"blend","Type":"string","Value":"additive"},{"Id":"emission","Type":"float","Value":1},{"Id":"doubleSided","Type":"bool","Value":true}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null},
-{"Id":"bbcf03b5-522c-449e-ad9f-0bb20330d8e8","Name":"Letters","Kind":"CpuParticle","X":371,"Y":45,"Curve":null,"ChildGraph":{"Nodes":[{"Id":"d8571dbe-b9da-49ea-9c25-fb0058263db7","Kind":"ParticleEmission","Name":"Emission","X":0,"Y":0,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":{"Nodes":[{"Id":"0ea1f704-2b7a-fea0-7745-2aeb19948b6a","Kind":"EmissionStart","Name":"Emission Start","X":0,"Y":105,"PortType":"Signal","PortCategory":"Signal","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"bb5cc8b0-a11d-50d6-ab92-ffe002720ffd","Kind":"EmissionBurst","Name":"Initial Burst","X":330,"Y":162,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"value","Type":"float","Value":0}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"73fecf4e-365a-6c8e-afa5-22d7b5d5f034","Kind":"EmitterRate","Name":"Emitter Rate","X":330,"Y":0,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"rate","Type":"float","Value":0}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"70aa8fac-ea0d-9965-3b15-6846e51d20fd","Kind":"Add","Name":"Add","X":782,"Y":69,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"50cb4038-16f4-483b-45c6-7eeb127bc465","Kind":"GroupOutputFloat","Name":"Spawn requests","X":1152,"Y":69,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"3060f558-f856-46f1-a9c4-ae766316b33f","Kind":"PointSetCount","Name":"One for each point","X":0,"Y":243,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"pointSet","Type":"string","Value":"Word"},{"Id":"domain","Type":"string","Value":"vertex"}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"}],"Connections":[{"SourceNodeId":"0ea1f704-2b7a-fea0-7745-2aeb19948b6a","TargetNodeId":"bb5cc8b0-a11d-50d6-ab92-ffe002720ffd","TargetPortId":"signal","SourcePortId":"then"},{"SourceNodeId":"73fecf4e-365a-6c8e-afa5-22d7b5d5f034","TargetNodeId":"70aa8fac-ea0d-9965-3b15-6846e51d20fd","TargetPortId":"a","SourcePortId":"value"},{"SourceNodeId":"bb5cc8b0-a11d-50d6-ab92-ffe002720ffd","TargetNodeId":"70aa8fac-ea0d-9965-3b15-6846e51d20fd","TargetPortId":"b","SourcePortId":"value"},{"SourceNodeId":"70aa8fac-ea0d-9965-3b15-6846e51d20fd","TargetNodeId":"50cb4038-16f4-483b-45c6-7eeb127bc465","TargetPortId":null,"SourcePortId":null},{"SourceNodeId":"3060f558-f856-46f1-a9c4-ae766316b33f","TargetNodeId":"bb5cc8b0-a11d-50d6-ab92-ffe002720ffd","TargetPortId":"value","SourcePortId":"value"}],"ExposedItems":null,"AutoDestroyWhenIdle":true,"WarmupTime":0,"WarmupFps":60,"FixedStepRate":0,"FixedStepMaxSteps":4,"FixedSeed":null,"GameTags":null,"CurveLut":null,"PreviewRange":null,"PreviewMotion":null,"ResourceIdentities":null,"TargetEngines":null,"SortGroups":null,"LodLevels":null,"RenderView":null,"AssetId":null,"EndWhenIdle":false},"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"71bda5f0-8a66-4c04-ab4e-d4fa121d989e","Kind":"CpuParticleSpawn","Name":"Spawn","X":0,"Y":276,"PortType":"Signal","PortCategory":"Signal","Curve":null,"ChildGraph":{"Nodes":[{"Id":"57d795fc-2746-4fdd-9da0-ac148289bb17","Kind":"CpuParticleStageEvent","Name":"Spawn","X":330,"Y":0,"PortType":"Signal","PortCategory":"Signal","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"6337626f-7263-445c-8241-d469124161a2","Kind":"CpuParticleAttributesOutput","Name":"Spawn output","X":790,"Y":234,"PortType":"Signal","PortCategory":"Signal","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"cb15387a-a2cb-4fc1-b4e6-1c4fcddd8049","Kind":"CpuParticleEmitterInput","Name":"Emitter Input","X":0,"Y":138,"PortType":"Matrix","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"33b09151-6ebf-4027-90f6-3ae19ad46500","Kind":"TransformPoint","Name":"Place at the emitter","X":330,"Y":138,"PortType":"FloatX3","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"point","Type":"vector3","Value":[0,0,0]}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"a5eba654-4e73-4cfa-8b62-49f70f8b2b77","Kind":"Float","Name":"Never dies","X":330,"Y":650,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"value","Type":"float","Value":1000000000}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"9ecb3fc0-52a7-4a8f-aad4-50925baa0723","Kind":"FloatX2","Name":"Light","X":330,"Y":462,"PortType":"FloatX2","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"value","Type":"vector2","Value":[0.13,0.13]}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"9382d94a-e145-4248-995f-3bc19b3c2e23","Kind":"554aaa8a-74a0-4620-9e28-d1e7bd20ffda","Name":"Not seen yet","X":330,"Y":324,"PortType":"Color","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"value","Type":"color","Value":[0,0,0,0]}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"}],"Connections":[{"SourceNodeId":"57d795fc-2746-4fdd-9da0-ac148289bb17","TargetNodeId":"6337626f-7263-445c-8241-d469124161a2","TargetPortId":"signal","SourcePortId":"then"},{"SourceNodeId":"cb15387a-a2cb-4fc1-b4e6-1c4fcddd8049","TargetNodeId":"33b09151-6ebf-4027-90f6-3ae19ad46500","TargetPortId":"matrix","SourcePortId":"matrix"},{"SourceNodeId":"33b09151-6ebf-4027-90f6-3ae19ad46500","TargetNodeId":"6337626f-7263-445c-8241-d469124161a2","TargetPortId":"position","SourcePortId":"value"},{"SourceNodeId":"a5eba654-4e73-4cfa-8b62-49f70f8b2b77","TargetNodeId":"6337626f-7263-445c-8241-d469124161a2","TargetPortId":"life","SourcePortId":null},{"SourceNodeId":"9ecb3fc0-52a7-4a8f-aad4-50925baa0723","TargetNodeId":"6337626f-7263-445c-8241-d469124161a2","TargetPortId":"size","SourcePortId":null},{"SourceNodeId":"9382d94a-e145-4248-995f-3bc19b3c2e23","TargetNodeId":"6337626f-7263-445c-8241-d469124161a2","TargetPortId":"color","SourcePortId":null}],"ExposedItems":null,"AutoDestroyWhenIdle":true,"WarmupTime":0,"WarmupFps":60,"FixedStepRate":0,"FixedStepMaxSteps":4,"FixedSeed":null,"GameTags":null,"CurveLut":null,"PreviewRange":null,"PreviewMotion":null,"ResourceIdentities":null,"TargetEngines":null,"SortGroups":null,"LodLevels":null,"RenderView":null,"AssetId":null,"EndWhenIdle":false},"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"585f2b92-da75-42fd-b286-17d73bd94fe6","Kind":"CpuParticleUpdate","Name":"Update","X":0,"Y":414,"PortType":"Signal","PortCategory":"Signal","Curve":null,"ChildGraph":{"Nodes":[{"Id":"5bb8d991-4ddb-48a1-8edc-d668078408e8","Kind":"CpuParticleStageEvent","Name":"Update","X":12131,"Y":120,"PortType":"Signal","PortCategory":"Signal","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"b1c1c9a2-a8f7-4276-bab8-8aea1e965931","Kind":"CpuParticleAttributesOutput","Name":"Update output","X":12461,"Y":208,"PortType":"Signal","PortCategory":"Signal","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"08509e0a-ccb6-431e-a052-a11d344d5822","Kind":"CpuParticleId","Name":"Particle ID","X":30,"Y":396,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"575a1085-d904-4320-a0fb-d953016a5901","Kind":"PointSetSample","Name":"Own point","X":360,"Y":378,"PortType":"Location","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"pointSet","Type":"string","Value":"Word"},{"Id":"domain","Type":"string","Value":"vertex"}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"5815aa8b-9c41-4d28-aff8-194e161d0678","Kind":"PointSetRead","Name":"Its place","X":730,"Y":147,"PortType":"FloatX3","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"b61bfc49-fb37-43c1-aeea-20850e49431c","Kind":"PointSetReadAttribute","Name":"Letter","X":730,"Y":396,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"attribute","Type":"string","Value":"Letter"},{"Id":"type","Type":"string","Value":"Float"}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"19d1849d-8886-4947-8620-6281c19ce913","Kind":"PointSetReadAttribute","Name":"LetterCenter","X":730,"Y":534,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"attribute","Type":"string","Value":"LetterCenter"},{"Id":"type","Type":"string","Value":"Float3"}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"d26f9a92-c9c4-42e5-99d8-e495d8a0c8e8","Kind":"Modulo","Name":"Time in this turn","X":1822,"Y":378,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"b","Type":"float","Value":8}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"c3108f9d-8e4b-453a-a85a-68a639dc63cd","Kind":"Multiply","Name":"Later for each letter","X":1822,"Y":144,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"b","Type":"float","Value":0.22}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"bc42c6e0-9f0e-49f9-8354-e2d843108b2d","Kind":"Subtract","Name":"Seconds since it comes","X":2192,"Y":120,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"a67475f4-f839-42fe-9064-7156f35182d3","Kind":"Subtract","Name":"Not all at once","X":2562,"Y":221,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"72000f9d-7b9a-4d18-ace5-c45dba40d54d","Kind":"RandomFloat","Name":"Own delay","X":2192,"Y":282,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"sampleIndex","Type":"float","Value":31},{"Id":"min","Type":"float","Value":0},{"Id":"max","Type":"float","Value":0.5}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"c205ddf2-c62e-47f8-8a2e-b632e0ba0c61","Kind":"Mad","Name":"Second of its burst","X":1822,"Y":660,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"b","Type":"float","Value":0.28},{"Id":"c","Type":"float","Value":3.4}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"6971854a-85d4-4740-8bb8-b512cfa8a36d","Kind":"Subtract","Name":"Seconds after the burst, or before it","X":2192,"Y":636,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"5c808631-3211-45b0-a15e-f04b60cd54e1","Kind":"Max","Name":"Seconds since the burst","X":2562,"Y":572,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"b","Type":"float","Value":0}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"8e90a2aa-cf98-4281-a9c7-3dc18f2e0f8c","Kind":"RandomVector3","Name":"Place in the cloud","X":3352,"Y":120,"PortType":"FloatX3","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"sampleIndex","Type":"float","Value":33},{"Id":"min","Type":"vector3","Value":[-1.6,-1.3,-1.6]},{"Id":"max","Type":"vector3","Value":[1.6,1.3,1.6]}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"1cb7578a-cd8d-46df-b7cc-b1b0bb271719","Kind":"AddVector3","Name":"Sum","X":3819,"Y":326,"PortType":"FloatX3","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"abbd6482-37ce-4785-a074-603fc4d68b37","Kind":"Smoothstep","Name":"On its way (0 to 1)","X":3819,"Y":488,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"b","Type":"float","Value":0},{"Id":"c","Type":"float","Value":1.3}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"e32fa1c4-8fb9-4241-a2c2-90bfb2db206d","Kind":"LerpVector3","Name":"Cloud \u2192 word","X":4266,"Y":384,"PortType":"FloatX3","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"ec75b135-8b3b-49fb-9758-1f24c7b2b7f7","Kind":"SubtractVector3","Name":"Out of the letter","X":6196,"Y":177,"PortType":"FloatX3","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"c607472c-9b45-477c-ba3a-b77c63d234d8","Kind":"RandomVector3","Name":"Each its own way","X":6196,"Y":339,"PortType":"FloatX3","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"sampleIndex","Type":"float","Value":35},{"Id":"min","Type":"vector3","Value":[-0.5,-0.2,-0.8]},{"Id":"max","Type":"vector3","Value":[0.5,0.9,0.8]}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"ff7efe3b-b6ec-4755-8cfa-bcb8f05ec5de","Kind":"AddVector3","Name":"Sum","X":6663,"Y":400,"PortType":"FloatX3","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"3902b9c0-9507-4bc4-bf29-8abca5e61ca5","Kind":"Add","Name":"Seconds \u002B 0.4","X":5456,"Y":717,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"b","Type":"float","Value":0.4}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"b3bc8c17-6c50-4b3e-854d-61f0cf3513ba","Kind":"Divide","Name":"Fast, then slower","X":5826,"Y":693,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"b3450925-dd51-4973-9b38-c9a80aa9f118","Kind":"Multiply","Name":"How far","X":6196,"Y":693,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"b","Type":"float","Value":2.2}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"9dc106c2-d030-4d3f-bc80-68e57b9025c8","Kind":"ScalarToVector3","Name":"How far \u00D73","X":6663,"Y":562,"PortType":"FloatX3","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"af01c63e-a332-4b47-9978-044e08ca9c6a","Kind":"MultiplyVector3","Name":"Thrown out","X":7110,"Y":476,"PortType":"FloatX3","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"5d644549-215f-4658-8cd9-e585a3475207","Kind":"Multiply","Name":"Seconds\u00B2","X":6196,"Y":879,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"ac62d948-3c7d-431d-be35-52bb2ddf3048","Kind":"Multiply","Name":"Falls","X":6663,"Y":700,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"b","Type":"float","Value":-0.55}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"2b37976d-35ef-405b-9200-0105ed4d62f3","Kind":"ComposeVector3","Name":"Down","X":7110,"Y":638,"PortType":"FloatX3","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"77e4ad69-a26c-4472-9913-aea1e5b390f0","Kind":"AddVector3","Name":"Sum","X":7557,"Y":546,"PortType":"FloatX3","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"7f5e7dd7-652d-41ee-995b-d13d1b48463b","Kind":"CpuParticleEmitterInput","Name":"Emitter Input","X":8004,"Y":206,"PortType":"Matrix","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"cfbe25cc-948f-4736-8177-9728f30c8a5d","Kind":"TransformPoint","Name":"In the world","X":8451,"Y":324,"PortType":"FloatX3","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"a33876fb-b161-4cad-ad50-1b4289a5ae91","Kind":"AddVector3","Name":"Sum","X":8004,"Y":464,"PortType":"FloatX3","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"ecdb79d3-e6b6-47d7-bbcf-5f6ee51e5690","Kind":"BreakVector2","Name":"Place across the word","X":9641,"Y":238,"PortType":"FloatX2","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"74c36fbe-7062-4b5b-8c7d-c52183e3aeab","Kind":"LerpVector4","Name":"Cyan \u2192 violet","X":9971,"Y":142,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"a","Type":"vector4","Value":[0.4,2.8,4.2,1]},{"Id":"b","Type":"vector4","Value":[3,0.6,4.4,1]}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"2d1f699a-97ad-4719-ae9e-7b339e1c6b55","Kind":"Smoothstep","Name":"Just burst","X":9971,"Y":376,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"b","Type":"float","Value":0},{"Id":"c","Type":"float","Value":0.12}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"f253879e-a1e4-4d79-9e5a-640d5d6ce20d","Kind":"LerpVector4","Name":"Word \u2192 ember","X":10511,"Y":282,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"b","Type":"vector4","Value":[6,1.5,0.25,1]}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"4227c931-9bbd-4407-aeeb-aad9c4695ec7","Kind":"Smoothstep","Name":"Comes into sight","X":10511,"Y":492,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"b","Type":"float","Value":0},{"Id":"c","Type":"float","Value":0.9}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"b9b143a6-0685-42f6-96f0-d9a43b4a8156","Kind":"Smoothstep","Name":"Goes out","X":11051,"Y":537,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"b","Type":"float","Value":0.3},{"Id":"c","Type":"float","Value":2.1}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"a96d9f6a-b18f-4277-9dbb-84a487ca1f10","Kind":"LerpVector4","Name":"From the dark","X":11051,"Y":327,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"a","Type":"vector4","Value":[0,0,0,0]}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"c1f69095-bf42-4313-b9d1-b5945a55a2ec","Kind":"LerpVector4","Name":"To the dark","X":11591,"Y":396,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"b","Type":"vector4","Value":[0,0,0,0]}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"12c1ed49-4a3d-47b1-889f-884f30c204e5","Kind":"Vector4ToColor","Name":"Light colour","X":12131,"Y":396,"PortType":"Color","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"58ba9b86-c508-494f-9e84-72b5f4f16760","Kind":"CpuParticleAttributesInput","Name":"Particle attributes","X":1480,"Y":147,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"c6d60580-0fb0-4470-b1d9-117fd01130f3","Kind":"NamedRerouteDeclaration","Name":"Named Reroute Declaration","X":1060,"Y":396,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"name","Type":"string","Value":"Letter"}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"54e965a5-47a1-4f3a-a05e-b2deadfb2288","Kind":"NamedRerouteUsage","Name":"Named Reroute Usage","X":1480,"Y":495,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"name","Type":"string","Value":"Letter"}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"cfcf6e4d-b58e-4316-bed1-449574afaddd","Kind":"NamedRerouteDeclaration","Name":"Named Reroute Declaration","X":1060,"Y":120,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"name","Type":"string","Value":"Its place"}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"80a68226-4645-4e1b-a7cc-1e605a4bd251","Kind":"NamedRerouteUsage","Name":"Named Reroute Usage","X":3352,"Y":474,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"name","Type":"string","Value":"Its place"}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"325c212c-34d7-416c-a9be-c08f435d980e","Kind":"NamedRerouteDeclaration","Name":"Named Reroute Declaration","X":2932,"Y":221,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"name","Type":"string","Value":"Not all at once"}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"22e607fd-e225-476b-a100-051888cc6286","Kind":"NamedRerouteUsage","Name":"Named Reroute Usage","X":3352,"Y":612,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"name","Type":"string","Value":"Not all at once"}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"fa0cc5f0-579c-4574-9a0c-d1f845472f51","Kind":"NamedRerouteUsage","Name":"Named Reroute Usage","X":5826,"Y":120,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"name","Type":"string","Value":"Its place"}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"424b5bd1-a44a-49f5-8f9e-5f38e110d02e","Kind":"NamedRerouteDeclaration","Name":"Named Reroute Declaration","X":1060,"Y":534,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"name","Type":"string","Value":"LetterCenter"}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"4a083968-c6bb-43e3-a5c8-5c051aa1b71b","Kind":"NamedRerouteUsage","Name":"Named Reroute Usage","X":5826,"Y":258,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"name","Type":"string","Value":"LetterCenter"}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"9dd058ed-eee0-450a-b74b-767080359d0c","Kind":"NamedRerouteDeclaration","Name":"Named Reroute Declaration","X":2932,"Y":572,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"name","Type":"string","Value":"Seconds since the burst"}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"40574e0d-8802-42f5-9010-ae9d76085f3d","Kind":"NamedRerouteUsage","Name":"Named Reroute Usage","X":5126,"Y":798,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"name","Type":"string","Value":"Seconds since the burst"}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"6787d15a-95c3-44d9-aa3c-29a43f1231b0","Kind":"NamedRerouteDeclaration","Name":"Named Reroute Declaration","X":4706,"Y":384,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"name","Type":"string","Value":"Cloud \u2192 word"}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"4d902519-9428-4914-bd94-1b91f88f73ac","Kind":"NamedRerouteUsage","Name":"Named Reroute Usage","X":7557,"Y":408,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"name","Type":"string","Value":"Cloud \u2192 word"}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"500ffab3-f8f6-4738-aa78-c932b0430a20","Kind":"NamedRerouteDeclaration","Name":"Named Reroute Declaration","X":8891,"Y":324,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"name","Type":"string","Value":"In the world"}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"b60b9480-78c4-452a-bcb8-51acf0e071f9","Kind":"NamedRerouteUsage","Name":"Named Reroute Usage","X":12131,"Y":258,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"name","Type":"string","Value":"In the world"}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"b63f1d48-ec73-447b-9584-48e3bc01da41","Kind":"NamedRerouteDeclaration","Name":"Named Reroute Declaration","X":1060,"Y":258,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"name","Type":"string","Value":"Its place (UV0)"}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"386c7b4e-0600-4e48-9cde-a505b27cf690","Kind":"NamedRerouteUsage","Name":"Named Reroute Usage","X":9311,"Y":238,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"name","Type":"string","Value":"Its place (UV0)"}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"218862d3-d5f2-4b52-a03a-0240783c0a6e","Kind":"NamedRerouteUsage","Name":"Named Reroute Usage","X":9641,"Y":456,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"name","Type":"string","Value":"Seconds since the burst"}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"d070c268-3acd-4876-bed2-fde364f2233f","Kind":"NamedRerouteUsage","Name":"Named Reroute Usage","X":9971,"Y":610,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"name","Type":"string","Value":"Not all at once"}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"945869f1-dc5a-4fa5-b057-7f5a6816e6cb","Kind":"Comment","Name":"Its point of the word","X":0,"Y":0,"PortType":"Comment","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"text","Type":"string","Value":"One particle for each point of the Text. Letter is its number in the word, LetterCenter the middle of that letter.\nText \u306E\u70B9\u3054\u3068\u306B\u7C92\u304C 1 \u3064\u3002Letter \u306F\u4F55\u6587\u5B57\u76EE\u304B\u3001LetterCenter \u306F\u305D\u306E\u6587\u5B57\u306E\u4E2D\u5FC3\u3067\u3059\u3002"},{"Id":"width","Type":"float","Value":1330},{"Id":"height","Type":"float","Value":678}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"042283e7-6676-4936-a31d-b35a78d73c69","Kind":"Comment","Name":"Time of the letter","X":1450,"Y":0,"PortType":"Comment","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"text","Type":"string","Value":"Each letter starts a little after the one before it.\n\u6587\u5B57\u3054\u3068\u306B\u3001\u524D\u306E\u6587\u5B57\u3088\u308A\u5C11\u3057\u9045\u308C\u3066\u59CB\u307E\u308A\u307E\u3059\u3002"},{"Id":"width","Type":"float","Value":1752},{"Id":"height","Type":"float","Value":894}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"1ba8fe99-2cee-4e14-984d-2eadc8b67653","Kind":"Comment","Name":"Gather","X":3322,"Y":0,"PortType":"Comment","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"text","Type":"string","Value":"From a loose cloud to its own point.\n\u6563\u3089\u3070\u3063\u305F\u6240\u304B\u3089\u3001\u81EA\u5206\u306E\u70B9\u3078\u96C6\u307E\u308A\u307E\u3059\u3002"},{"Id":"width","Type":"float","Value":1654},{"Id":"height","Type":"float","Value":750}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"ce8c800b-6272-4c57-a32c-f1abfbbed7b9","Kind":"Comment","Name":"Burst","X":5096,"Y":0,"PortType":"Comment","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"text","Type":"string","Value":"Away from the middle of its letter: fast, then slower, and it falls.\n\u6587\u5B57\u306E\u4E2D\u5FC3\u304B\u3089\u5916\u3078\u3002\u901F\u304F\u98DB\u3073\u51FA\u3057\u3001\u9045\u304F\u306A\u308A\u3001\u843D\u3061\u307E\u3059\u3002"},{"Id":"width","Type":"float","Value":4065},{"Id":"height","Type":"float","Value":1041}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"1add5ef2-8161-46a0-85dd-7029f0544534","Kind":"Comment","Name":"Light","X":9281,"Y":0,"PortType":"Comment","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"text","Type":"string","Value":"Cyan to violet across the word (UV0), an ember after the burst, then out.\n\u6587\u5B57\u5217\u306E\u5DE6\u304B\u3089\u53F3\u3078\u6C34\u8272\u304B\u3089\u7D2B\uFF08UV0\uFF09\u3002\u306F\u3058\u3051\u308B\u3068\u706B\u306E\u8272\u306B\u306A\u308A\u3001\u6D88\u3048\u307E\u3059\u3002"},{"Id":"width","Type":"float","Value":3450},{"Id":"height","Type":"float","Value":771}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"}],"Connections":[{"SourceNodeId":"5bb8d991-4ddb-48a1-8edc-d668078408e8","TargetNodeId":"b1c1c9a2-a8f7-4276-bab8-8aea1e965931","TargetPortId":"signal","SourcePortId":"then"},{"SourceNodeId":"08509e0a-ccb6-431e-a052-a11d344d5822","TargetNodeId":"575a1085-d904-4320-a0fb-d953016a5901","TargetPortId":"index","SourcePortId":"value"},{"SourceNodeId":"575a1085-d904-4320-a0fb-d953016a5901","TargetNodeId":"5815aa8b-9c41-4d28-aff8-194e161d0678","TargetPortId":"location","SourcePortId":"location"},{"SourceNodeId":"575a1085-d904-4320-a0fb-d953016a5901","TargetNodeId":"b61bfc49-fb37-43c1-aeea-20850e49431c","TargetPortId":"location","SourcePortId":"location"},{"SourceNodeId":"575a1085-d904-4320-a0fb-d953016a5901","TargetNodeId":"19d1849d-8886-4947-8620-6281c19ce913","TargetPortId":"location","SourcePortId":"location"},{"SourceNodeId":"58ba9b86-c508-494f-9e84-72b5f4f16760","TargetNodeId":"d26f9a92-c9c4-42e5-99d8-e495d8a0c8e8","TargetPortId":"a","SourcePortId":"age"},{"SourceNodeId":"b61bfc49-fb37-43c1-aeea-20850e49431c","TargetNodeId":"c6d60580-0fb0-4470-b1d9-117fd01130f3","TargetPortId":"in","SourcePortId":"value"},{"SourceNodeId":"54e965a5-47a1-4f3a-a05e-b2deadfb2288","TargetNodeId":"c3108f9d-8e4b-453a-a85a-68a639dc63cd","TargetPortId":"a","SourcePortId":"out"},{"SourceNodeId":"d26f9a92-c9c4-42e5-99d8-e495d8a0c8e8","TargetNodeId":"bc42c6e0-9f0e-49f9-8354-e2d843108b2d","TargetPortId":"a","SourcePortId":"value"},{"SourceNodeId":"c3108f9d-8e4b-453a-a85a-68a639dc63cd","TargetNodeId":"bc42c6e0-9f0e-49f9-8354-e2d843108b2d","TargetPortId":"b","SourcePortId":null},{"SourceNodeId":"bc42c6e0-9f0e-49f9-8354-e2d843108b2d","TargetNodeId":"a67475f4-f839-42fe-9064-7156f35182d3","TargetPortId":"a","SourcePortId":null},{"SourceNodeId":"72000f9d-7b9a-4d18-ace5-c45dba40d54d","TargetNodeId":"a67475f4-f839-42fe-9064-7156f35182d3","TargetPortId":"b","SourcePortId":"value"},{"SourceNodeId":"54e965a5-47a1-4f3a-a05e-b2deadfb2288","TargetNodeId":"c205ddf2-c62e-47f8-8a2e-b632e0ba0c61","TargetPortId":"a","SourcePortId":"out"},{"SourceNodeId":"d26f9a92-c9c4-42e5-99d8-e495d8a0c8e8","TargetNodeId":"6971854a-85d4-4740-8bb8-b512cfa8a36d","TargetPortId":"a","SourcePortId":"value"},{"SourceNodeId":"c205ddf2-c62e-47f8-8a2e-b632e0ba0c61","TargetNodeId":"6971854a-85d4-4740-8bb8-b512cfa8a36d","TargetPortId":"b","SourcePortId":"value"},{"SourceNodeId":"6971854a-85d4-4740-8bb8-b512cfa8a36d","TargetNodeId":"5c808631-3211-45b0-a15e-f04b60cd54e1","TargetPortId":"a","SourcePortId":null},{"SourceNodeId":"5815aa8b-9c41-4d28-aff8-194e161d0678","TargetNodeId":"cfcf6e4d-b58e-4316-bed1-449574afaddd","TargetPortId":"in","SourcePortId":"Position"},{"SourceNodeId":"80a68226-4645-4e1b-a7cc-1e605a4bd251","TargetNodeId":"1cb7578a-cd8d-46df-b7cc-b1b0bb271719","TargetPortId":"a","SourcePortId":"out"},{"SourceNodeId":"8e90a2aa-cf98-4281-a9c7-3dc18f2e0f8c","TargetNodeId":"1cb7578a-cd8d-46df-b7cc-b1b0bb271719","TargetPortId":"b","SourcePortId":"value"},{"SourceNodeId":"a67475f4-f839-42fe-9064-7156f35182d3","TargetNodeId":"325c212c-34d7-416c-a9be-c08f435d980e","TargetPortId":"in","SourcePortId":null},{"SourceNodeId":"22e607fd-e225-476b-a100-051888cc6286","TargetNodeId":"abbd6482-37ce-4785-a074-603fc4d68b37","TargetPortId":"a","SourcePortId":"out"},{"SourceNodeId":"1cb7578a-cd8d-46df-b7cc-b1b0bb271719","TargetNodeId":"e32fa1c4-8fb9-4241-a2c2-90bfb2db206d","TargetPortId":"a","SourcePortId":null},{"SourceNodeId":"80a68226-4645-4e1b-a7cc-1e605a4bd251","TargetNodeId":"e32fa1c4-8fb9-4241-a2c2-90bfb2db206d","TargetPortId":"b","SourcePortId":"out"},{"SourceNodeId":"abbd6482-37ce-4785-a074-603fc4d68b37","TargetNodeId":"e32fa1c4-8fb9-4241-a2c2-90bfb2db206d","TargetPortId":"c","SourcePortId":"value"},{"SourceNodeId":"fa0cc5f0-579c-4574-9a0c-d1f845472f51","TargetNodeId":"ec75b135-8b3b-49fb-9758-1f24c7b2b7f7","TargetPortId":"a","SourcePortId":"out"},{"SourceNodeId":"19d1849d-8886-4947-8620-6281c19ce913","TargetNodeId":"424b5bd1-a44a-49f5-8f9e-5f38e110d02e","TargetPortId":"in","SourcePortId":"value"},{"SourceNodeId":"4a083968-c6bb-43e3-a5c8-5c051aa1b71b","TargetNodeId":"ec75b135-8b3b-49fb-9758-1f24c7b2b7f7","TargetPortId":"b","SourcePortId":"out"},{"SourceNodeId":"ec75b135-8b3b-49fb-9758-1f24c7b2b7f7","TargetNodeId":"ff7efe3b-b6ec-4755-8cfa-bcb8f05ec5de","TargetPortId":"a","SourcePortId":null},{"SourceNodeId":"c607472c-9b45-477c-ba3a-b77c63d234d8","TargetNodeId":"ff7efe3b-b6ec-4755-8cfa-bcb8f05ec5de","TargetPortId":"b","SourcePortId":"value"},{"SourceNodeId":"5c808631-3211-45b0-a15e-f04b60cd54e1","TargetNodeId":"9dd058ed-eee0-450a-b74b-767080359d0c","TargetPortId":"in","SourcePortId":"value"},{"SourceNodeId":"40574e0d-8802-42f5-9010-ae9d76085f3d","TargetNodeId":"3902b9c0-9507-4bc4-bf29-8abca5e61ca5","TargetPortId":"a","SourcePortId":"out"},{"SourceNodeId":"40574e0d-8802-42f5-9010-ae9d76085f3d","TargetNodeId":"b3bc8c17-6c50-4b3e-854d-61f0cf3513ba","TargetPortId":"a","SourcePortId":"out"},{"SourceNodeId":"3902b9c0-9507-4bc4-bf29-8abca5e61ca5","TargetNodeId":"b3bc8c17-6c50-4b3e-854d-61f0cf3513ba","TargetPortId":"b","SourcePortId":null},{"SourceNodeId":"b3bc8c17-6c50-4b3e-854d-61f0cf3513ba","TargetNodeId":"b3450925-dd51-4973-9b38-c9a80aa9f118","TargetPortId":"a","SourcePortId":null},{"SourceNodeId":"b3450925-dd51-4973-9b38-c9a80aa9f118","TargetNodeId":"9dc106c2-d030-4d3f-bc80-68e57b9025c8","TargetPortId":"a","SourcePortId":null},{"SourceNodeId":"ff7efe3b-b6ec-4755-8cfa-bcb8f05ec5de","TargetNodeId":"af01c63e-a332-4b47-9978-044e08ca9c6a","TargetPortId":"a","SourcePortId":null},{"SourceNodeId":"9dc106c2-d030-4d3f-bc80-68e57b9025c8","TargetNodeId":"af01c63e-a332-4b47-9978-044e08ca9c6a","TargetPortId":"b","SourcePortId":null},{"SourceNodeId":"40574e0d-8802-42f5-9010-ae9d76085f3d","TargetNodeId":"5d644549-215f-4658-8cd9-e585a3475207","TargetPortId":"a","SourcePortId":"out"},{"SourceNodeId":"40574e0d-8802-42f5-9010-ae9d76085f3d","TargetNodeId":"5d644549-215f-4658-8cd9-e585a3475207","TargetPortId":"b","SourcePortId":"out"},{"SourceNodeId":"5d644549-215f-4658-8cd9-e585a3475207","TargetNodeId":"ac62d948-3c7d-431d-be35-52bb2ddf3048","TargetPortId":"a","SourcePortId":null},{"SourceNodeId":"ac62d948-3c7d-431d-be35-52bb2ddf3048","TargetNodeId":"2b37976d-35ef-405b-9200-0105ed4d62f3","TargetPortId":"y","SourcePortId":null},{"SourceNodeId":"af01c63e-a332-4b47-9978-044e08ca9c6a","TargetNodeId":"77e4ad69-a26c-4472-9913-aea1e5b390f0","TargetPortId":"a","SourcePortId":null},{"SourceNodeId":"2b37976d-35ef-405b-9200-0105ed4d62f3","TargetNodeId":"77e4ad69-a26c-4472-9913-aea1e5b390f0","TargetPortId":"b","SourcePortId":"value"},{"SourceNodeId":"e32fa1c4-8fb9-4241-a2c2-90bfb2db206d","TargetNodeId":"6787d15a-95c3-44d9-aa3c-29a43f1231b0","TargetPortId":"in","SourcePortId":"value"},{"SourceNodeId":"4d902519-9428-4914-bd94-1b91f88f73ac","TargetNodeId":"a33876fb-b161-4cad-ad50-1b4289a5ae91","TargetPortId":"a","SourcePortId":"out"},{"SourceNodeId":"77e4ad69-a26c-4472-9913-aea1e5b390f0","TargetNodeId":"a33876fb-b161-4cad-ad50-1b4289a5ae91","TargetPortId":"b","SourcePortId":null},{"SourceNodeId":"a33876fb-b161-4cad-ad50-1b4289a5ae91","TargetNodeId":"cfbe25cc-948f-4736-8177-9728f30c8a5d","TargetPortId":"point","SourcePortId":null},{"SourceNodeId":"7f5e7dd7-652d-41ee-995b-d13d1b48463b","TargetNodeId":"cfbe25cc-948f-4736-8177-9728f30c8a5d","TargetPortId":"matrix","SourcePortId":"matrix"},{"SourceNodeId":"cfbe25cc-948f-4736-8177-9728f30c8a5d","TargetNodeId":"500ffab3-f8f6-4738-aa78-c932b0430a20","TargetPortId":"in","SourcePortId":"value"},{"SourceNodeId":"b60b9480-78c4-452a-bcb8-51acf0e071f9","TargetNodeId":"b1c1c9a2-a8f7-4276-bab8-8aea1e965931","TargetPortId":"position","SourcePortId":"out"},{"SourceNodeId":"5815aa8b-9c41-4d28-aff8-194e161d0678","TargetNodeId":"b63f1d48-ec73-447b-9584-48e3bc01da41","TargetPortId":"in","SourcePortId":"UV0"},{"SourceNodeId":"386c7b4e-0600-4e48-9cde-a505b27cf690","TargetNodeId":"ecdb79d3-e6b6-47d7-bbcf-5f6ee51e5690","TargetPortId":"a","SourcePortId":"out"},{"SourceNodeId":"ecdb79d3-e6b6-47d7-bbcf-5f6ee51e5690","TargetNodeId":"74c36fbe-7062-4b5b-8c7d-c52183e3aeab","TargetPortId":"c","SourcePortId":"x"},{"SourceNodeId":"218862d3-d5f2-4b52-a03a-0240783c0a6e","TargetNodeId":"2d1f699a-97ad-4719-ae9e-7b339e1c6b55","TargetPortId":"a","SourcePortId":"out"},{"SourceNodeId":"74c36fbe-7062-4b5b-8c7d-c52183e3aeab","TargetNodeId":"f253879e-a1e4-4d79-9e5a-640d5d6ce20d","TargetPortId":"a","SourcePortId":"value"},{"SourceNodeId":"2d1f699a-97ad-4719-ae9e-7b339e1c6b55","TargetNodeId":"f253879e-a1e4-4d79-9e5a-640d5d6ce20d","TargetPortId":"c","SourcePortId":"value"},{"SourceNodeId":"d070c268-3acd-4876-bed2-fde364f2233f","TargetNodeId":"4227c931-9bbd-4407-aeeb-aad9c4695ec7","TargetPortId":"a","SourcePortId":"out"},{"SourceNodeId":"218862d3-d5f2-4b52-a03a-0240783c0a6e","TargetNodeId":"b9b143a6-0685-42f6-96f0-d9a43b4a8156","TargetPortId":"a","SourcePortId":"out"},{"SourceNodeId":"f253879e-a1e4-4d79-9e5a-640d5d6ce20d","TargetNodeId":"a96d9f6a-b18f-4277-9dbb-84a487ca1f10","TargetPortId":"b","SourcePortId":"value"},{"SourceNodeId":"4227c931-9bbd-4407-aeeb-aad9c4695ec7","TargetNodeId":"a96d9f6a-b18f-4277-9dbb-84a487ca1f10","TargetPortId":"c","SourcePortId":"value"},{"SourceNodeId":"a96d9f6a-b18f-4277-9dbb-84a487ca1f10","TargetNodeId":"c1f69095-bf42-4313-b9d1-b5945a55a2ec","TargetPortId":"a","SourcePortId":"value"},{"SourceNodeId":"b9b143a6-0685-42f6-96f0-d9a43b4a8156","TargetNodeId":"c1f69095-bf42-4313-b9d1-b5945a55a2ec","TargetPortId":"c","SourcePortId":"value"},{"SourceNodeId":"c1f69095-bf42-4313-b9d1-b5945a55a2ec","TargetNodeId":"12c1ed49-4a3d-47b1-889f-884f30c204e5","TargetPortId":"a","SourcePortId":"value"},{"SourceNodeId":"12c1ed49-4a3d-47b1-889f-884f30c204e5","TargetNodeId":"b1c1c9a2-a8f7-4276-bab8-8aea1e965931","TargetPortId":"color","SourcePortId":null}],"ExposedItems":null,"AutoDestroyWhenIdle":true,"WarmupTime":0,"WarmupFps":60,"FixedStepRate":0,"FixedStepMaxSteps":4,"FixedSeed":null,"GameTags":null,"CurveLut":null,"PreviewRange":null,"PreviewMotion":null,"ResourceIdentities":null,"TargetEngines":null,"SortGroups":null,"LodLevels":null,"RenderView":null,"AssetId":null,"EndWhenIdle":false},"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"cda3cbb5-e5dd-4d51-831c-58b3a1cf0d6c","Kind":"CpuParticleInputMaterial","Name":"Material","X":0,"Y":138,"PortType":"Material","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"20bd9581-48cc-4f75-9b55-78918f302b5d","Kind":"CpuParticleSpriteDraw","Name":"CPU Sprite Renderer","X":330,"Y":120,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":{"Nodes":[{"Id":"03ee5e3c-e4c6-4058-ac0c-43c420b1aa7e","Kind":"RenderFacing","Name":"Facing","X":0,"Y":348,"PortType":"FloatX3","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":null,"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"e8d57138-34a7-4548-8a66-0722256f843e","Kind":"RenderRollAxes","Name":"Roll Axes","X":460,"Y":195,"PortType":"FloatX3","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":null,"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"5f7169ec-fefe-4a5b-8823-1b512342bb0a","Kind":"RenderParticle","Name":"Render Particle","X":0,"Y":0,"PortType":"FloatX3","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":null,"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"82ff1b82-c8d2-4dd2-85c7-a275456d9eb5","Kind":"RenderOutput","Name":"Render Output","X":900,"Y":171,"PortType":"FloatX3","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"rendererType","Type":"string","Value":"7c7e1000-2521-4bdb-b8a0-210000000004"}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"}],"Connections":[{"SourceNodeId":"5f7169ec-fefe-4a5b-8823-1b512342bb0a","TargetNodeId":"82ff1b82-c8d2-4dd2-85c7-a275456d9eb5","TargetPortId":"position","SourcePortId":"position"},{"SourceNodeId":"5f7169ec-fefe-4a5b-8823-1b512342bb0a","TargetNodeId":"82ff1b82-c8d2-4dd2-85c7-a275456d9eb5","TargetPortId":"size","SourcePortId":"size"},{"SourceNodeId":"5f7169ec-fefe-4a5b-8823-1b512342bb0a","TargetNodeId":"82ff1b82-c8d2-4dd2-85c7-a275456d9eb5","TargetPortId":"color","SourcePortId":"color"},{"SourceNodeId":"03ee5e3c-e4c6-4058-ac0c-43c420b1aa7e","TargetNodeId":"e8d57138-34a7-4548-8a66-0722256f843e","TargetPortId":"right","SourcePortId":"right"},{"SourceNodeId":"03ee5e3c-e4c6-4058-ac0c-43c420b1aa7e","TargetNodeId":"e8d57138-34a7-4548-8a66-0722256f843e","TargetPortId":"up","SourcePortId":"up"},{"SourceNodeId":"5f7169ec-fefe-4a5b-8823-1b512342bb0a","TargetNodeId":"e8d57138-34a7-4548-8a66-0722256f843e","TargetPortId":"angle","SourcePortId":"rotation"},{"SourceNodeId":"e8d57138-34a7-4548-8a66-0722256f843e","TargetNodeId":"82ff1b82-c8d2-4dd2-85c7-a275456d9eb5","TargetPortId":"right","SourcePortId":"right"},{"SourceNodeId":"e8d57138-34a7-4548-8a66-0722256f843e","TargetNodeId":"82ff1b82-c8d2-4dd2-85c7-a275456d9eb5","TargetPortId":"up","SourcePortId":"up"}],"ExposedItems":null,"AutoDestroyWhenIdle":true,"WarmupTime":0,"WarmupFps":60,"FixedStepRate":0,"FixedStepMaxSteps":4,"FixedSeed":null,"GameTags":null,"CurveLut":null,"PreviewRange":null,"PreviewMotion":null,"ResourceIdentities":null,"TargetEngines":null,"SortGroups":null,"LodLevels":null,"RenderView":null,"AssetId":null,"EndWhenIdle":false},"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"}],"Connections":[{"SourceNodeId":"cda3cbb5-e5dd-4d51-831c-58b3a1cf0d6c","TargetNodeId":"20bd9581-48cc-4f75-9b55-78918f302b5d","TargetPortId":"material","SourcePortId":"value"}],"ExposedItems":null,"AutoDestroyWhenIdle":true,"WarmupTime":0,"WarmupFps":60,"FixedStepRate":0,"FixedStepMaxSteps":4,"FixedSeed":null,"GameTags":null,"CurveLut":null,"PreviewRange":null,"PreviewMotion":null,"ResourceIdentities":null,"TargetEngines":null,"SortGroups":null,"LodLevels":null,"RenderView":null,"AssetId":null,"EndWhenIdle":false},"Parameters":[{"Id":"capacity","Type":"int","Value":4096}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null},
-{"Id":"226245c0-ede7-4801-acb1-285bc5919e7b","Name":"Attribute Graph","Kind":"AttributeLayer","X":0,"Y":400,"Curve":null,"ChildGraph":{"Nodes":[{"Id":"3ddc6247-62f1-4528-95ef-67f86605c193","Kind":"PointSetText","Name":"LIBERA","X":0,"Y":0,"PortType":"Model","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"size","Type":"float","Value":1.5},{"Id":"letterSpacing","Type":"float","Value":0.05},{"Id":"spacing","Type":"float","Value":0.045}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"f0ba13b5-50d6-426a-82e9-ace558dcf02a","Kind":"PointSetOutput","Name":"Word","X":330,"Y":0,"PortType":"PointSetOutput","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"name","Type":"string","Value":"Word"}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"}],"Connections":[{"SourceNodeId":"3ddc6247-62f1-4528-95ef-67f86605c193","TargetNodeId":"f0ba13b5-50d6-426a-82e9-ace558dcf02a","TargetPortId":"model","SourcePortId":"points"}],"ExposedItems":null,"AutoDestroyWhenIdle":true,"WarmupTime":0,"WarmupFps":60,"FixedStepRate":0,"FixedStepMaxSteps":4,"FixedSeed":null,"GameTags":null,"CurveLut":null,"PreviewRange":null,"PreviewMotion":null,"ResourceIdentities":null,"TargetEngines":null,"SortGroups":null,"LodLevels":null,"RenderView":null,"AssetId":null,"EndWhenIdle":false},"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null},
-{"Id":"c33adf26-9138-47e2-a69a-9944f2eea000","Name":"Sample guide","Kind":"Comment","X":964.2,"Y":0,"Curve":null,"ChildGraph":null,"Parameters":[{"Id":"text","Type":"string","Value":"CpuTextBurst \u00B7 a word of particles (#116)\nThe Attribute Graph has a Text card; its points are the Point Set \u0022Word\u0022. The Emission takes Point Set Count, so each point gets one particle. In Update the particle reads its point: Letter delays it, so the letters come and burst one after the other, and LetterCenter is where it is thrown away from.\nFor another word: Edit text... on the Text card. Nothing else changes; with many letters, a larger Spacing or Capacity.\nAttribute Graph \u306B Text \u30AB\u30FC\u30C9\u304C\u3042\u308A\u3001\u305D\u306E\u70B9\u304C Point Set\u300CWord\u300D\u3067\u3059\u3002Emission \u306F Point Set Count \u3092\u4F7F\u3046\u306E\u3067\u3001\u70B9\u3054\u3068\u306B\u7C92\u304C 1 \u3064\u51FA\u307E\u3059\u3002Update \u3067\u306F\u7C92\u304C\u81EA\u5206\u306E\u70B9\u3092\u8AAD\u307F\u307E\u3059\u3002Letter \u306E\u5206\u3060\u3051\u9045\u308C\u308B\u306E\u3067\u3001\u6587\u5B57\u304C 1 \u3064\u305A\u3064\u96C6\u307E\u308A\u30011 \u3064\u305A\u3064\u306F\u3058\u3051\u307E\u3059\u3002LetterCenter \u304B\u3089\u5916\u3078\u98DB\u3073\u307E\u3059\u3002\n\u307B\u304B\u306E\u8A00\u8449\u306B\u3059\u308B\u306B\u306F\u3001Text \u30AB\u30FC\u30C9\u306E\u300C\u6587\u5B57\u3092\u7DE8\u96C6...\u300D\u3092\u62BC\u3057\u307E\u3059\u3002\u307B\u304B\u306F\u5909\u3048\u307E\u305B\u3093\u3002\u6587\u5B57\u304C\u591A\u3044\u3068\u304D\u306F\u3001\u9593\u9694\u304B Capacity \u3092\u5927\u304D\u304F\u3057\u307E\u3059\u3002"},{"Id":"width","Type":"float","Value":680},{"Id":"height","Type":"float","Value":220}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null},
-{"Id":"7b8fedfe-1745-4f53-0d14-a5dd901f7e55","Name":"Owner Matrix","Kind":"OwnerMatrix","X":0,"Y":0,"Curve":null,"ChildGraph":null,"Parameters":null,"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null}
-],
-"Connections":[
-{"SourceNodeId":"f11a7473-99e9-44e6-aa22-45ebdf97d667","TargetNodeId":"bbcf03b5-522c-449e-ad9f-0bb20330d8e8","TargetPortId":"cpu:cda3cbb5-e5dd-4d51-831c-58b3a1cf0d6c","SourcePortId":"value"},
-{"SourceNodeId":"7b8fedfe-1745-4f53-0d14-a5dd901f7e55","TargetNodeId":"bbcf03b5-522c-449e-ad9f-0bb20330d8e8","TargetPortId":"emitterMatrix","SourcePortId":"value"}
-],
-"History":{
-"RootId":"558e3e11-d6ee-4318-a9a5-d6421da566f1",
-"CurrentNodeId":"558e3e11-d6ee-4318-a9a5-d6421da566f1",
-"TimelineRevisionId":"58b83198-38bd-460c-9328-fa52f4db075d",
-"NextBranchNumber":1,
-"Entries":[
-{"Id":"558e3e11-d6ee-4318-a9a5-d6421da566f1","Description":"CpuTextBurst","BranchName":"Main"}
-],
-"Archives":[]
-},
-"ResourceIdentities":null,
-"TargetEngines":null,
-"SortGroups":null,
-"LodLevels":null,
-"RenderView":null,
-"AssetId":null,
-"Dependencies":null
+  "format": 1,
+  "settings": {
+    "AutoDestroyWhenIdle": false
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "`Glint material` = material(resolution: 256, blend: 'additive', emission: 1, doubleSided: true)",
+        "Letters = particles(emitterMatrix: ownerMatrix, Material: `Glint material`, capacity: 4096)",
+        "attributeGraph = attributeLayer()",
+        "ownerMatrix = ownerMatrix()"
+      ],
+      "layout": {
+        "Glint material": {"x":0,"y":138},
+        "Letters": {"x":371,"y":45},
+        "attributeGraph": {"x":0,"y":400,"title":"Attribute Graph"},
+        "ownerMatrix": {"x":0,"y":0,"title":"Owner Matrix"}
+      },
+      "comments": [
+        {
+          "title": "Sample guide",
+          "x": 964.2,
+          "y": 0,
+          "values": {
+            "text": [
+              "CpuTextBurst · a word of particles (#116)",
+              "The Attribute Graph has a Text card; its points are the Point Set \"Word\". The Emission takes Point Set Count, so each point gets one particle. In Update the particle reads its point: Letter delays it, so the letters come and burst one after the other, and LetterCenter is where it is thrown away from.",
+              "For another word: Edit text... on the Text card. Nothing else changes; with many letters, a larger Spacing or Capacity.",
+              "Attribute Graph に Text カードがあり、その点が Point Set「Word」です。Emission は Point Set Count を使うので、点ごとに粒が 1 つ出ます。Update では粒が自分の点を読みます。Letter の分だけ遅れるので、文字が 1 つずつ集まり、1 つずつはじけます。LetterCenter から外へ飛びます。",
+              "ほかの言葉にするには、Text カードの「文字を編集...」を押します。ほかは変えません。文字が多いときは、間隔か Capacity を大きくします。"
+            ],
+            "width": 680,
+            "height": 220
+          }
+        }
+      ],
+      "ids": {
+        "Glint material": "f11a7473-99e9-44e6-aa22-45ebdf97d667",
+        "Letters": "bbcf03b5-522c-449e-ad9f-0bb20330d8e8",
+        "attributeGraph": "226245c0-ede7-4801-acb1-285bc5919e7b",
+        "ownerMatrix": "7b8fedfe-1745-4f53-0d14-a5dd901f7e55"
+      }
+    },
+    "Glint material": {
+      "code": [
+        "imageRadial = image.radial(centerU: 0.5, centerV: 0.5, scale: 2)",
+        "imageInvert = image.invert(imageRadial)",
+        "imagePower = image.power(imageInvert, power: 14)",
+        "imagePower2 = image.power(imageInvert, power: 3)",
+        "imageConstant = image.constant(red: 0.05, green: 0.05, blue: 0.05, alpha: 0.05)",
+        "imageMultiply = imagePower2 * imageConstant",
+        "imageTransformUV = image.transformUV(scaleU: 1, scaleV: 26, offsetU: 0, offsetV: 0, angle: 0, centerU: 0.5, centerV: 0.5)",
+        "imageRadial2 = image.radial(uv: imageTransformUV, centerU: 0.5, centerV: 0.5, scale: 2)",
+        "imageInvert2 = image.invert(imageRadial2)",
+        "imagePower3 = image.power(imageInvert2, power: 3)",
+        "imageConstant2 = image.constant(red: 0.6, green: 0.6, blue: 0.6, alpha: 0.6)",
+        "imageMultiply2 = imagePower3 * imageConstant2",
+        "imageAdd = imagePower + imageMultiply",
+        "imageAdd2 = imageAdd + imageMultiply2",
+        "imageSaturate = image.saturate(imageAdd2)",
+        "imageConstant3 = image.constant(red: 1, green: 1, blue: 1, alpha: 1)",
+        "imageAlphaMask = image.alphaMask(color: imageConstant3, mask: imageSaturate)",
+        "image.result(color: imageAlphaMask)"
+      ],
+      "layout": {
+        "imageRadial": {"x":0,"y":45,"title":"Image Radial"},
+        "imageInvert": {"x":330,"y":45,"title":"Image Invert"},
+        "imagePower": {"x":990,"y":0,"title":"Image Power"},
+        "imagePower2": {"x":660,"y":90,"title":"Image Power"},
+        "imageConstant": {"x":660,"y":312,"title":"Image Constant"},
+        "imageMultiply": {"x":990,"y":222,"title":"Image Multiply"},
+        "imageTransformUV": {"x":0,"y":534,"title":"Image Transform UV"},
+        "imageRadial2": {"x":330,"y":534,"title":"Image Radial"},
+        "imageInvert2": {"x":660,"y":534,"title":"Image Invert"},
+        "imagePower3": {"x":990,"y":468,"title":"Image Power"},
+        "imageConstant2": {"x":990,"y":690,"title":"Image Constant"},
+        "imageMultiply2": {"x":1320,"y":456,"title":"Image Multiply"},
+        "imageAdd": {"x":1320,"y":210,"title":"Image Add"},
+        "imageAdd2": {"x":1650,"y":321,"title":"Image Add"},
+        "imageSaturate": {"x":1980,"y":321,"title":"Image Saturate"},
+        "imageConstant3": {"x":1980,"y":99,"title":"Image Constant"},
+        "imageAlphaMask": {"x":2310,"y":198,"title":"Image Alpha Mask"},
+        "result": {"x":2640,"y":198,"title":"Image Result"}
+      },
+      "ids": {
+        "imageRadial": "9d4529e4-c44d-a16f-2a5e-a10825c61abb",
+        "imageInvert": "e3c10d58-7295-9c02-2d6c-e2d6ec0e4d32",
+        "imagePower": "fa097a4c-7f1d-1be1-c59c-e19996dd8b06",
+        "imagePower2": "e8f5e6a6-3cfb-985b-aaf0-35f5c2474334",
+        "imageConstant": "e4b20e0b-8bc5-add5-79bb-5ef7006dfa98",
+        "imageMultiply": "e6df3db1-576d-3ff3-a3ff-2b1e35b97430",
+        "imageTransformUV": "1084a368-7a87-d901-c271-788942bc31ca",
+        "imageRadial2": "96af76d6-5074-3f82-b96e-412156843e66",
+        "imageInvert2": "be18fed1-3008-8743-8ff0-d6beac29edcf",
+        "imagePower3": "11bafbf7-b02a-f90f-259f-ddd08abec9a3",
+        "imageConstant2": "c0d30c81-2b09-2139-3ef3-0f5cdf832fcb",
+        "imageMultiply2": "532d63dd-86e7-55c8-6514-9201dbd1dcf7",
+        "imageAdd": "9eeef2d3-1930-b2a9-1ace-8c199dac24d4",
+        "imageAdd2": "1ba26e51-a1de-659f-d9a9-404db6a971a5",
+        "imageSaturate": "5529a63b-b53a-51d9-8fa1-c8c0049795ca",
+        "imageConstant3": "d07c2101-9725-513c-8ceb-f6eee5219122",
+        "imageAlphaMask": "0ba2b057-9560-5b42-680a-06438c8ffb43",
+        "result": "e4217f24-72b8-ecb5-6ef8-d5a54474e823"
+      }
+    },
+    "Letters": {
+      "code": [
+        "emission = emission()",
+        "spawn = particle.spawn()",
+        "update = particle.update()",
+        "Material : input Material",
+        "cpuSpriteRenderer = particle.spriteDraw(material: Material)"
+      ],
+      "layout": {
+        "emission": {"x":0,"y":0,"title":"Emission"},
+        "spawn": {"x":0,"y":276,"title":"Spawn"},
+        "update": {"x":0,"y":414,"title":"Update"},
+        "Material": {"x":0,"y":138},
+        "cpuSpriteRenderer": {"x":330,"y":120,"title":"CPU Sprite Renderer"}
+      },
+      "ids": {
+        "emission": "d8571dbe-b9da-49ea-9c25-fb0058263db7",
+        "spawn": "71bda5f0-8a66-4c04-ab4e-d4fa121d989e",
+        "update": "585f2b92-da75-42fd-b286-17d73bd94fe6",
+        "Material": "cda3cbb5-e5dd-4d51-831c-58b3a1cf0d6c",
+        "cpuSpriteRenderer": "20bd9581-48cc-4f75-9b55-78918f302b5d"
+      }
+    },
+    "Letters/emission": {
+      "code": [
+        "emissionStart = emissionStart()",
+        "on emissionStart {",
+        "  initialBurst = burst(value: oneForEachPoint)",
+        "}",
+        "emitterRate = emitterRate(rate: 0)",
+        "add = emitterRate + initialBurst",
+        "output `Spawn requests` = add",
+        "oneForEachPoint = pointSet.count(pointSet: 'Word', domain: 'vertex')"
+      ],
+      "data": {
+        "initialBurst": {"held":{"value":{"type":"float","value":0}}}
+      },
+      "layout": {
+        "emissionStart": {"x":0,"y":105,"title":"Emission Start"},
+        "initialBurst": {"x":330,"y":162,"title":"Initial Burst"},
+        "emitterRate": {"x":330,"y":0,"title":"Emitter Rate"},
+        "add": {"x":782,"y":69,"title":"Add"},
+        "Spawn requests": {"x":1152,"y":69},
+        "oneForEachPoint": {"x":0,"y":243,"title":"One for each point"}
+      },
+      "ids": {
+        "emissionStart": "0ea1f704-2b7a-fea0-7745-2aeb19948b6a",
+        "initialBurst": "bb5cc8b0-a11d-50d6-ab92-ffe002720ffd",
+        "emitterRate": "73fecf4e-365a-6c8e-afa5-22d7b5d5f034",
+        "add": "70aa8fac-ea0d-9965-3b15-6846e51d20fd",
+        "Spawn requests": "50cb4038-16f4-483b-45c6-7eeb127bc465",
+        "oneForEachPoint": "3060f558-f856-46f1-a9c4-ae766316b33f"
+      }
+    },
+    "Letters/spawn": {
+      "code": [
+        "spawn = particle.stageEvent()",
+        "on spawn {",
+        "  particle.write(position: placeAtTheEmitter, color: notSeenYet, size: light, life: neverDies)",
+        "}",
+        "emitterInput = particle.emitterInput()",
+        "placeAtTheEmitter = transformPoint(matrix: emitterInput, point: (0, 0, 0))",
+        "neverDies = 1000000000",
+        "light = (0.13, 0.13)",
+        "notSeenYet = color(value: (0, 0, 0, 0))"
+      ],
+      "layout": {
+        "spawn": {"x":330,"y":0,"title":"Spawn"},
+        "write": {"x":790,"y":234,"title":"Spawn output"},
+        "emitterInput": {"x":0,"y":138,"title":"Emitter Input"},
+        "placeAtTheEmitter": {"x":330,"y":138,"title":"Place at the emitter"},
+        "neverDies": {"x":330,"y":650,"title":"Never dies"},
+        "light": {"x":330,"y":462,"title":"Light"},
+        "notSeenYet": {"x":330,"y":324,"title":"Not seen yet"}
+      },
+      "ids": {
+        "spawn": "57d795fc-2746-4fdd-9da0-ac148289bb17",
+        "write": "6337626f-7263-445c-8241-d469124161a2",
+        "emitterInput": "cb15387a-a2cb-4fc1-b4e6-1c4fcddd8049",
+        "placeAtTheEmitter": "33b09151-6ebf-4027-90f6-3ae19ad46500",
+        "neverDies": "a5eba654-4e73-4cfa-8b62-49f70f8b2b77",
+        "light": "9ecb3fc0-52a7-4a8f-aad4-50925baa0723",
+        "notSeenYet": "9382d94a-e145-4248-995f-3bc19b3c2e23"
+      }
+    },
+    "Letters/update": {
+      "code": [
+        "update = particle.stageEvent()",
+        "on update {",
+        "  particle.write(position: namedRerouteUsage8, color: lightColour)",
+        "}",
+        "particleID = particle.id()",
+        "ownPoint = pointSet.sample(index: particleID, pointSet: 'Word', domain: 'vertex')",
+        "itsPlace = pointSet.read(location: ownPoint)",
+        "letter = pointSet.readAttribute(location: ownPoint, attribute: 'Letter', type: 'Float')",
+        "letterCenter = pointSet.readAttribute(location: ownPoint, attribute: 'LetterCenter', type: 'Float3')",
+        "timeInThisTurn = modulo(particleAttributes.age, 8)",
+        "laterForEachLetter = namedRerouteUsage * 0.22",
+        "secondsSinceItComes = timeInThisTurn - laterForEachLetter",
+        "notAllAtOnce = secondsSinceItComes - ownDelay",
+        "ownDelay = randomFloat(sampleIndex: 31, min: 0, max: 0.5)",
+        "secondOfItsBurst = mad(namedRerouteUsage, 0.28, 3.4)",
+        "secondsAfterTheBurstOrBeforeIt = timeInThisTurn - secondOfItsBurst",
+        "secondsSinceTheBurst = max(secondsAfterTheBurstOrBeforeIt, 0)",
+        "placeInTheCloud = randomVector3(sampleIndex: 33, min: (-1.6, -1.3, -1.6), max: (1.6, 1.3, 1.6))",
+        "sum = namedRerouteUsage2 + placeInTheCloud",
+        "onItsWay0To1 = smoothstep(namedRerouteUsage3, 0, 1.3)",
+        "cloudWord = lerpVector3(sum, namedRerouteUsage2, onItsWay0To1)",
+        "outOfTheLetter = namedRerouteUsage4 - namedRerouteUsage5",
+        "eachItsOwnWay = randomVector3(sampleIndex: 35, min: (-0.5, -0.2, -0.8), max: (0.5, 0.9, 0.8))",
+        "sum2 = outOfTheLetter + eachItsOwnWay",
+        "seconds04 = namedRerouteUsage6 + 0.4",
+        "fastThenSlower = namedRerouteUsage6 / seconds04",
+        "howFar = fastThenSlower * 2.2",
+        "howFar3 = scalarToVector3(howFar)",
+        "thrownOut = sum2 * howFar3",
+        "seconds = namedRerouteUsage6 * namedRerouteUsage6",
+        "falls = seconds * -0.55",
+        "down = composeVector3(y: falls)",
+        "sum3 = thrownOut + down",
+        "emitterInput = particle.emitterInput()",
+        "inTheWorld = transformPoint(matrix: emitterInput, point: sum4)",
+        "sum4 = namedRerouteUsage7 + sum3",
+        "placeAcrossTheWord = breakVector2(namedRerouteUsage9)",
+        "cyanViolet = lerpVector4((0.4, 2.8, 4.2, 1), (3, 0.6, 4.4, 1), placeAcrossTheWord)",
+        "justBurst = smoothstep(namedRerouteUsage10, 0, 0.12)",
+        "wordEmber = lerpVector4(cyanViolet, (6, 1.5, 0.25, 1), justBurst)",
+        "comesIntoSight = smoothstep(namedRerouteUsage11, 0, 0.9)",
+        "goesOut = smoothstep(namedRerouteUsage10, 0.3, 2.1)",
+        "fromTheDark = lerpVector4((0, 0, 0, 0), wordEmber, comesIntoSight)",
+        "toTheDark = lerpVector4(fromTheDark, (0, 0, 0, 0), goesOut)",
+        "lightColour = vector4ToColor(toTheDark)",
+        "particleAttributes = particle.read()",
+        "namedRerouteDeclaration(in: letter, name: 'Letter')",
+        "namedRerouteUsage = namedRerouteUsage(name: 'Letter')",
+        "namedRerouteDeclaration2 = namedRerouteDeclaration(in: itsPlace, name: 'Its place')",
+        "namedRerouteUsage2 = namedRerouteUsage(name: 'Its place')",
+        "namedRerouteDeclaration3 = namedRerouteDeclaration(in: notAllAtOnce, name: 'Not all at once')",
+        "namedRerouteUsage3 = namedRerouteUsage(name: 'Not all at once')",
+        "namedRerouteUsage4 = namedRerouteUsage(name: 'Its place')",
+        "namedRerouteDeclaration4 = namedRerouteDeclaration(in: letterCenter, name: 'LetterCenter')",
+        "namedRerouteUsage5 = namedRerouteUsage(name: 'LetterCenter')",
+        "namedRerouteDeclaration5 = namedRerouteDeclaration(in: secondsSinceTheBurst, name: 'Seconds since the burst')",
+        "namedRerouteUsage6 = namedRerouteUsage(name: 'Seconds since the burst')",
+        "namedRerouteDeclaration6 = namedRerouteDeclaration(in: cloudWord, name: 'Cloud → word')",
+        "namedRerouteUsage7 = namedRerouteUsage(name: 'Cloud → word')",
+        "namedRerouteDeclaration7 = namedRerouteDeclaration(in: inTheWorld, name: 'In the world')",
+        "namedRerouteUsage8 = namedRerouteUsage(name: 'In the world')",
+        "namedRerouteDeclaration8 = namedRerouteDeclaration(in: itsPlace.UV0, name: 'Its place (UV0)')",
+        "namedRerouteUsage9 = namedRerouteUsage(name: 'Its place (UV0)')",
+        "namedRerouteUsage10 = namedRerouteUsage(name: 'Seconds since the burst')",
+        "namedRerouteUsage11 = namedRerouteUsage(name: 'Not all at once')"
+      ],
+      "layout": {
+        "update": {"x":12131,"y":120,"title":"Update"},
+        "write": {"x":12461,"y":208,"title":"Update output"},
+        "particleID": {"x":30,"y":396,"title":"Particle ID"},
+        "ownPoint": {"x":360,"y":378,"title":"Own point"},
+        "itsPlace": {"x":730,"y":147,"title":"Its place"},
+        "letter": {"x":730,"y":396,"title":"Letter"},
+        "letterCenter": {"x":730,"y":534,"title":"LetterCenter"},
+        "timeInThisTurn": {"x":1822,"y":378,"title":"Time in this turn"},
+        "laterForEachLetter": {"x":1822,"y":144,"title":"Later for each letter"},
+        "secondsSinceItComes": {"x":2192,"y":120,"title":"Seconds since it comes"},
+        "notAllAtOnce": {"x":2562,"y":221,"title":"Not all at once"},
+        "ownDelay": {"x":2192,"y":282,"title":"Own delay"},
+        "secondOfItsBurst": {"x":1822,"y":660,"title":"Second of its burst"},
+        "secondsAfterTheBurstOrBeforeIt": {"x":2192,"y":636,"title":"Seconds after the burst, or before it"},
+        "secondsSinceTheBurst": {"x":2562,"y":572,"title":"Seconds since the burst"},
+        "placeInTheCloud": {"x":3352,"y":120,"title":"Place in the cloud"},
+        "sum": {"x":3819,"y":326,"title":"Sum"},
+        "onItsWay0To1": {"x":3819,"y":488,"title":"On its way (0 to 1)"},
+        "cloudWord": {"x":4266,"y":384,"title":"Cloud → word"},
+        "outOfTheLetter": {"x":6196,"y":177,"title":"Out of the letter"},
+        "eachItsOwnWay": {"x":6196,"y":339,"title":"Each its own way"},
+        "sum2": {"x":6663,"y":400,"title":"Sum"},
+        "seconds04": {"x":5456,"y":717,"title":"Seconds + 0.4"},
+        "fastThenSlower": {"x":5826,"y":693,"title":"Fast, then slower"},
+        "howFar": {"x":6196,"y":693,"title":"How far"},
+        "howFar3": {"x":6663,"y":562,"title":"How far ×3"},
+        "thrownOut": {"x":7110,"y":476,"title":"Thrown out"},
+        "seconds": {"x":6196,"y":879,"title":"Seconds²"},
+        "falls": {"x":6663,"y":700,"title":"Falls"},
+        "down": {"x":7110,"y":638,"title":"Down"},
+        "sum3": {"x":7557,"y":546,"title":"Sum"},
+        "emitterInput": {"x":8004,"y":206,"title":"Emitter Input"},
+        "inTheWorld": {"x":8451,"y":324,"title":"In the world"},
+        "sum4": {"x":8004,"y":464,"title":"Sum"},
+        "placeAcrossTheWord": {"x":9641,"y":238,"title":"Place across the word"},
+        "cyanViolet": {"x":9971,"y":142,"title":"Cyan → violet"},
+        "justBurst": {"x":9971,"y":376,"title":"Just burst"},
+        "wordEmber": {"x":10511,"y":282,"title":"Word → ember"},
+        "comesIntoSight": {"x":10511,"y":492,"title":"Comes into sight"},
+        "goesOut": {"x":11051,"y":537,"title":"Goes out"},
+        "fromTheDark": {"x":11051,"y":327,"title":"From the dark"},
+        "toTheDark": {"x":11591,"y":396,"title":"To the dark"},
+        "lightColour": {"x":12131,"y":396,"title":"Light colour"},
+        "particleAttributes": {"x":1480,"y":147,"title":"Particle attributes"},
+        "namedRerouteDeclaration": {"x":1060,"y":396,"title":"Named Reroute Declaration"},
+        "namedRerouteUsage": {"x":1480,"y":495,"title":"Named Reroute Usage"},
+        "namedRerouteDeclaration2": {"x":1060,"y":120,"title":"Named Reroute Declaration"},
+        "namedRerouteUsage2": {"x":3352,"y":474,"title":"Named Reroute Usage"},
+        "namedRerouteDeclaration3": {"x":2932,"y":221,"title":"Named Reroute Declaration"},
+        "namedRerouteUsage3": {"x":3352,"y":612,"title":"Named Reroute Usage"},
+        "namedRerouteUsage4": {"x":5826,"y":120,"title":"Named Reroute Usage"},
+        "namedRerouteDeclaration4": {"x":1060,"y":534,"title":"Named Reroute Declaration"},
+        "namedRerouteUsage5": {"x":5826,"y":258,"title":"Named Reroute Usage"},
+        "namedRerouteDeclaration5": {"x":2932,"y":572,"title":"Named Reroute Declaration"},
+        "namedRerouteUsage6": {"x":5126,"y":798,"title":"Named Reroute Usage"},
+        "namedRerouteDeclaration6": {"x":4706,"y":384,"title":"Named Reroute Declaration"},
+        "namedRerouteUsage7": {"x":7557,"y":408,"title":"Named Reroute Usage"},
+        "namedRerouteDeclaration7": {"x":8891,"y":324,"title":"Named Reroute Declaration"},
+        "namedRerouteUsage8": {"x":12131,"y":258,"title":"Named Reroute Usage"},
+        "namedRerouteDeclaration8": {"x":1060,"y":258,"title":"Named Reroute Declaration"},
+        "namedRerouteUsage9": {"x":9311,"y":238,"title":"Named Reroute Usage"},
+        "namedRerouteUsage10": {"x":9641,"y":456,"title":"Named Reroute Usage"},
+        "namedRerouteUsage11": {"x":9971,"y":610,"title":"Named Reroute Usage"}
+      },
+      "comments": [
+        {
+          "title": "Its point of the word",
+          "x": 0,
+          "y": 0,
+          "values": {
+            "text": [
+              "One particle for each point of the Text. Letter is its number in the word, LetterCenter the middle of that letter.",
+              "Text の点ごとに粒が 1 つ。Letter は何文字目か、LetterCenter はその文字の中心です。"
+            ],
+            "width": 1330,
+            "height": 678
+          }
+        },
+        {
+          "title": "Time of the letter",
+          "x": 1450,
+          "y": 0,
+          "values": {"text":["Each letter starts a little after the one before it.","文字ごとに、前の文字より少し遅れて始まります。"],"width":1752,"height":894}
+        },
+        {"title":"Gather","x":3322,"y":0,"values":{"text":["From a loose cloud to its own point.","散らばった所から、自分の点へ集まります。"],"width":1654,"height":750}},
+        {
+          "title": "Burst",
+          "x": 5096,
+          "y": 0,
+          "values": {"text":["Away from the middle of its letter: fast, then slower, and it falls.","文字の中心から外へ。速く飛び出し、遅くなり、落ちます。"],"width":4065,"height":1041}
+        },
+        {
+          "title": "Light",
+          "x": 9281,
+          "y": 0,
+          "values": {"text":["Cyan to violet across the word (UV0), an ember after the burst, then out.","文字列の左から右へ水色から紫（UV0）。はじけると火の色になり、消えます。"],"width":3450,"height":771}
+        }
+      ],
+      "ids": {
+        "update": "5bb8d991-4ddb-48a1-8edc-d668078408e8",
+        "write": "b1c1c9a2-a8f7-4276-bab8-8aea1e965931",
+        "particleID": "08509e0a-ccb6-431e-a052-a11d344d5822",
+        "ownPoint": "575a1085-d904-4320-a0fb-d953016a5901",
+        "itsPlace": "5815aa8b-9c41-4d28-aff8-194e161d0678",
+        "letter": "b61bfc49-fb37-43c1-aeea-20850e49431c",
+        "letterCenter": "19d1849d-8886-4947-8620-6281c19ce913",
+        "timeInThisTurn": "d26f9a92-c9c4-42e5-99d8-e495d8a0c8e8",
+        "laterForEachLetter": "c3108f9d-8e4b-453a-a85a-68a639dc63cd",
+        "secondsSinceItComes": "bc42c6e0-9f0e-49f9-8354-e2d843108b2d",
+        "notAllAtOnce": "a67475f4-f839-42fe-9064-7156f35182d3",
+        "ownDelay": "72000f9d-7b9a-4d18-ace5-c45dba40d54d",
+        "secondOfItsBurst": "c205ddf2-c62e-47f8-8a2e-b632e0ba0c61",
+        "secondsAfterTheBurstOrBeforeIt": "6971854a-85d4-4740-8bb8-b512cfa8a36d",
+        "secondsSinceTheBurst": "5c808631-3211-45b0-a15e-f04b60cd54e1",
+        "placeInTheCloud": "8e90a2aa-cf98-4281-a9c7-3dc18f2e0f8c",
+        "sum": "1cb7578a-cd8d-46df-b7cc-b1b0bb271719",
+        "onItsWay0To1": "abbd6482-37ce-4785-a074-603fc4d68b37",
+        "cloudWord": "e32fa1c4-8fb9-4241-a2c2-90bfb2db206d",
+        "outOfTheLetter": "ec75b135-8b3b-49fb-9758-1f24c7b2b7f7",
+        "eachItsOwnWay": "c607472c-9b45-477c-ba3a-b77c63d234d8",
+        "sum2": "ff7efe3b-b6ec-4755-8cfa-bcb8f05ec5de",
+        "seconds04": "3902b9c0-9507-4bc4-bf29-8abca5e61ca5",
+        "fastThenSlower": "b3bc8c17-6c50-4b3e-854d-61f0cf3513ba",
+        "howFar": "b3450925-dd51-4973-9b38-c9a80aa9f118",
+        "howFar3": "9dc106c2-d030-4d3f-bc80-68e57b9025c8",
+        "thrownOut": "af01c63e-a332-4b47-9978-044e08ca9c6a",
+        "seconds": "5d644549-215f-4658-8cd9-e585a3475207",
+        "falls": "ac62d948-3c7d-431d-be35-52bb2ddf3048",
+        "down": "2b37976d-35ef-405b-9200-0105ed4d62f3",
+        "sum3": "77e4ad69-a26c-4472-9913-aea1e5b390f0",
+        "emitterInput": "7f5e7dd7-652d-41ee-995b-d13d1b48463b",
+        "inTheWorld": "cfbe25cc-948f-4736-8177-9728f30c8a5d",
+        "sum4": "a33876fb-b161-4cad-ad50-1b4289a5ae91",
+        "placeAcrossTheWord": "ecdb79d3-e6b6-47d7-bbcf-5f6ee51e5690",
+        "cyanViolet": "74c36fbe-7062-4b5b-8c7d-c52183e3aeab",
+        "justBurst": "2d1f699a-97ad-4719-ae9e-7b339e1c6b55",
+        "wordEmber": "f253879e-a1e4-4d79-9e5a-640d5d6ce20d",
+        "comesIntoSight": "4227c931-9bbd-4407-aeeb-aad9c4695ec7",
+        "goesOut": "b9b143a6-0685-42f6-96f0-d9a43b4a8156",
+        "fromTheDark": "a96d9f6a-b18f-4277-9dbb-84a487ca1f10",
+        "toTheDark": "c1f69095-bf42-4313-b9d1-b5945a55a2ec",
+        "lightColour": "12c1ed49-4a3d-47b1-889f-884f30c204e5",
+        "particleAttributes": "58ba9b86-c508-494f-9e84-72b5f4f16760",
+        "namedRerouteDeclaration": "c6d60580-0fb0-4470-b1d9-117fd01130f3",
+        "namedRerouteUsage": "54e965a5-47a1-4f3a-a05e-b2deadfb2288",
+        "namedRerouteDeclaration2": "cfcf6e4d-b58e-4316-bed1-449574afaddd",
+        "namedRerouteUsage2": "80a68226-4645-4e1b-a7cc-1e605a4bd251",
+        "namedRerouteDeclaration3": "325c212c-34d7-416c-a9be-c08f435d980e",
+        "namedRerouteUsage3": "22e607fd-e225-476b-a100-051888cc6286",
+        "namedRerouteUsage4": "fa0cc5f0-579c-4574-9a0c-d1f845472f51",
+        "namedRerouteDeclaration4": "424b5bd1-a44a-49f5-8f9e-5f38e110d02e",
+        "namedRerouteUsage5": "4a083968-c6bb-43e3-a5c8-5c051aa1b71b",
+        "namedRerouteDeclaration5": "9dd058ed-eee0-450a-b74b-767080359d0c",
+        "namedRerouteUsage6": "40574e0d-8802-42f5-9010-ae9d76085f3d",
+        "namedRerouteDeclaration6": "6787d15a-95c3-44d9-aa3c-29a43f1231b0",
+        "namedRerouteUsage7": "4d902519-9428-4914-bd94-1b91f88f73ac",
+        "namedRerouteDeclaration7": "500ffab3-f8f6-4738-aa78-c932b0430a20",
+        "namedRerouteUsage8": "b60b9480-78c4-452a-bcb8-51acf0e071f9",
+        "namedRerouteDeclaration8": "b63f1d48-ec73-447b-9584-48e3bc01da41",
+        "namedRerouteUsage9": "386c7b4e-0600-4e48-9cde-a505b27cf690",
+        "namedRerouteUsage10": "218862d3-d5f2-4b52-a03a-0240783c0a6e",
+        "namedRerouteUsage11": "d070c268-3acd-4876-bed2-fde364f2233f"
+      }
+    },
+    "Letters/cpuSpriteRenderer": {
+      "code": [
+        "facing = render.facing()",
+        "rollAxes = render.rollAxes(right: facing, up: facing.up, angle: renderParticle.rotation)",
+        "renderParticle = render.particle()",
+        "render.output(position: renderParticle, right: rollAxes, up: rollAxes.up, size: renderParticle.size, color: renderParticle.color)"
+      ],
+      "layout": {
+        "facing": {"x":0,"y":348,"title":"Facing"},
+        "rollAxes": {"x":460,"y":195,"title":"Roll Axes"},
+        "renderParticle": {"x":0,"y":0,"title":"Render Particle"},
+        "output": {"x":900,"y":171,"title":"Render Output"}
+      },
+      "ids": {
+        "facing": "03ee5e3c-e4c6-4058-ac0c-43c420b1aa7e",
+        "rollAxes": "e8d57138-34a7-4548-8a66-0722256f843e",
+        "renderParticle": "5f7169ec-fefe-4a5b-8823-1b512342bb0a",
+        "output": "82ff1b82-c8d2-4dd2-85c7-a275456d9eb5"
+      }
+    },
+    "attributeGraph": {
+      "code": [
+        "libera = pointSet.text(size: 1.5, letterSpacing: 0.05, spacing: 0.045)",
+        "pointSet.output(model: libera, name: 'Word')"
+      ],
+      "layout": {
+        "libera": {"x":0,"y":0,"title":"LIBERA"},
+        "output": {"x":330,"y":0,"title":"Word"}
+      },
+      "ids": {
+        "libera": "3ddc6247-62f1-4528-95ef-67f86605c193",
+        "output": "f0ba13b5-50d6-426a-82e9-ace558dcf02a"
+      }
+    }
+  },
+  "history": {
+    "RootId": "558e3e11-d6ee-4318-a9a5-d6421da566f1",
+    "CurrentNodeId": "558e3e11-d6ee-4318-a9a5-d6421da566f1",
+    "TimelineRevisionId": "58b83198-38bd-460c-9328-fa52f4db075d",
+    "NextBranchNumber": 1,
+    "Entries": [
+      {
+        "Id": "558e3e11-d6ee-4318-a9a5-d6421da566f1",
+        "Description": "CpuTextBurst",
+        "BranchName": "Main"
+      }
+    ],
+    "Archives": []
+  }
 }

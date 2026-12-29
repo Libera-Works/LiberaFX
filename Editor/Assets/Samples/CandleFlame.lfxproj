@@ -1,37 +1,623 @@
 {
-"FormatVersion":1,
-"AutoDestroyWhenIdle":false,
-"WarmupTime":0,
-"WarmupFps":60,
-"FixedStepRate":0,
-"FixedStepMaxSteps":4,
-"PreviewRange":null,
-"PreviewMotion":null,
-"Nodes":[
-{"Id":"b0af508f-0d2d-4681-923d-308e262e4ca0","Name":"Flame material","Kind":"ProceduralMaterial","X":0,"Y":138,"Curve":null,"ChildGraph":{"Nodes":[{"Id":"400793f4-e7e2-656f-f306-c090e6544a24","Kind":"ImageUV","Name":"UV","X":30,"Y":486,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"f054796c-2985-97b9-69b5-fb8df5559f82","Kind":"ImageTransformUV","Name":"UV from the base","X":360,"Y":486,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"scaleU","Type":"float","Value":1},{"Id":"scaleV","Type":"float","Value":-1},{"Id":"offsetU","Type":"float","Value":0},{"Id":"offsetV","Type":"float","Value":0},{"Id":"angle","Type":"float","Value":0},{"Id":"centerU","Type":"float","Value":0.5},{"Id":"centerV","Type":"float","Value":0.5}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"fea3c911-2d7a-b8d5-5b35-31e7273a6027","Kind":"ImageLinear","Name":"Up","X":690,"Y":486,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"directionU","Type":"float","Value":0},{"Id":"directionV","Type":"float","Value":1},{"Id":"offset","Type":"float","Value":0}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"50816925-acb7-b12c-6866-565ff80eeed5","Kind":"ImageParticleParam","Name":"Own place","X":360,"Y":768,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"parameterName","Type":"string","Value":"Own place"},{"Id":"parameterWidth","Type":"int","Value":1},{"Id":"link","Type":"string","Value":"00000004-0357-0000-0000-00000000002a"},{"Id":"source","Type":"vector4","Value":[0,0,1,0]},{"Id":"lanes","Type":"vector4","Value":[0,0,0,0]},{"Id":"laneComponents","Type":"vector4","Value":[0,0,0,0]}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"87ef8bb7-bde8-c093-4e0c-9cffb3c11b83","Kind":"ImageAdd","Name":"Own place in the noise","X":690,"Y":744,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"82275cb3-7701-6444-66ec-693bb23a4492","Kind":"ImageLinear","Name":"Across","X":690,"Y":120,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"directionU","Type":"float","Value":1},{"Id":"directionV","Type":"float","Value":0},{"Id":"offset","Type":"float","Value":0}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"03b7ec73-ead7-7582-45dd-d8491d4a19a7","Kind":"ImageCurve","Name":"Side to side","X":1020,"Y":120,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"curve","Type":"curve","Value":[{"time":0,"value":-2,"in":6.451612903225807,"out":6.451612903225807},{"time":0.31,"value":0,"in":6.5,"out":6.5},{"time":0.4,"value":0.6,"in":5.2631578947368425,"out":5.2631578947368425},{"time":0.5,"value":1},{"time":0.6,"value":0.6,"in":-5.263157894736843,"out":-5.263157894736843},{"time":0.69,"value":0,"in":-6.5,"out":-6.5},{"time":1,"value":-2,"in":-6.451612903225805,"out":-6.451612903225805}]},{"Id":"outside","Type":"string","Value":"hold"}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"590c6b92-45df-d22e-7172-379ff6203651","Kind":"ImageCurve","Name":"Thin upwards","X":1020,"Y":378,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"curve","Type":"curve","Value":[{"time":0,"value":2.4,"in":-11.499999999999998,"out":-11.499999999999998},{"time":0.1,"value":1.25,"in":-11.124999999999998,"out":-11.124999999999998},{"time":0.16,"value":0.62,"in":-7.642857142857144,"out":-7.642857142857144},{"time":0.24,"value":0.18,"in":-3.6470588235294117,"out":-3.6470588235294117},{"time":0.33,"value":0,"in":-0.0833333333333333,"out":-0.0833333333333333},{"time":0.48,"value":0.16,"in":1.6129032258064517,"out":1.6129032258064517},{"time":0.64,"value":0.5,"in":2.3571428571428568,"out":2.3571428571428568},{"time":0.76,"value":0.82,"in":2.7619047619047628,"out":2.7619047619047628},{"time":0.85,"value":1.08,"in":4.916666666666668,"out":4.916666666666668},{"time":1,"value":2,"in":6.133333333333332,"out":6.133333333333332}]},{"Id":"outside","Type":"string","Value":"hold"}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"d54b7b91-2bba-8508-26c1-699ffb45d88b","Kind":"ImageSubtract","Name":"Body","X":1350,"Y":237,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"9560b5b4-4f81-3567-471d-278dd7920baa","Kind":"ImageCurve","Name":"Loose at the top","X":1020,"Y":636,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"curve","Type":"curve","Value":[{"time":0,"value":0},{"time":0.16,"value":0,"in":0.6666666666666666,"out":0.6666666666666666},{"time":0.45,"value":0.3,"in":1.1904761904761905,"out":1.1904761904761905},{"time":1,"value":1,"in":1.2727272727272725,"out":1.2727272727272725}]},{"Id":"outside","Type":"string","Value":"hold"}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"84f58c4f-48c8-60dc-b97a-d658b6b55f0e","Kind":"ImageTransformUV","Name":"Lean, a part","X":1770,"Y":144,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"scaleU","Type":"float","Value":1},{"Id":"scaleV","Type":"float","Value":0.06},{"Id":"offsetU","Type":"float","Value":0},{"Id":"offsetV","Type":"float","Value":0},{"Id":"angle","Type":"float","Value":0},{"Id":"centerU","Type":"float","Value":0.5},{"Id":"centerV","Type":"float","Value":0.5}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"5f5814a3-300e-3ecc-5cee-d71ab6683681","Kind":"ImageScrollUV","Name":"Lean rises","X":2100,"Y":144,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"turnsU","Type":"int","Value":0},{"Id":"turnsV","Type":"int","Value":-1},{"Id":"seconds","Type":"float","Value":23}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"cac22829-5d4d-6867-391b-5b6642ff6119","Kind":"ImageNoise","Name":"Lean","X":2430,"Y":126,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"scaleU","Type":"int","Value":1},{"Id":"scaleV","Type":"int","Value":8},{"Id":"turnsU","Type":"int","Value":0},{"Id":"turnsV","Type":"int","Value":0},{"Id":"octaves","Type":"int","Value":2},{"Id":"gain","Type":"float","Value":0.5},{"Id":"noiseDistance","Type":"enum:4a94e882-39e8-4efb-92c7-357000000001","Value":0},{"Id":"angle","Type":"float","Value":0},{"Id":"frequency","Type":"float","Value":2},{"Id":"spread","Type":"float","Value":0},{"Id":"seconds","Type":"float","Value":10},{"Id":"noise","Type":"string","Value":"perlin"},{"Id":"stretch","Type":"bool","Value":true},{"Id":"seed","Type":"int","Value":3}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"45b295f2-5a3f-d77a-c0d2-20c7e70a4020","Kind":"ImageTransformUV","Name":"Flicker, a part","X":2100,"Y":444,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"scaleU","Type":"float","Value":1},{"Id":"scaleV","Type":"float","Value":0.1},{"Id":"offsetU","Type":"float","Value":0},{"Id":"offsetV","Type":"float","Value":0},{"Id":"angle","Type":"float","Value":0},{"Id":"centerU","Type":"float","Value":0.5},{"Id":"centerV","Type":"float","Value":0.5}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"8885fa27-6b24-1a88-30d3-814ef62b650c","Kind":"ImageScrollUV","Name":"Flicker rises","X":2430,"Y":444,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"turnsU","Type":"int","Value":0},{"Id":"turnsV","Type":"int","Value":-1},{"Id":"seconds","Type":"float","Value":7.7}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"df7dd8fe-2e21-bb89-63f7-cc9204af7812","Kind":"ImageNoise","Name":"Flicker","X":2760,"Y":426,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"scaleU","Type":"int","Value":1},{"Id":"scaleV","Type":"int","Value":10},{"Id":"turnsU","Type":"int","Value":0},{"Id":"turnsV","Type":"int","Value":0},{"Id":"octaves","Type":"int","Value":1},{"Id":"gain","Type":"float","Value":0.5},{"Id":"noiseDistance","Type":"enum:4a94e882-39e8-4efb-92c7-357000000001","Value":0},{"Id":"angle","Type":"float","Value":0},{"Id":"frequency","Type":"float","Value":2},{"Id":"spread","Type":"float","Value":0},{"Id":"seconds","Type":"float","Value":10},{"Id":"noise","Type":"string","Value":"perlin"},{"Id":"stretch","Type":"bool","Value":true},{"Id":"seed","Type":"int","Value":8}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"9ec57703-7b7f-341b-8e7b-569b2c7e43b8","Kind":"ImageDisplace","Name":"Leans","X":2760,"Y":120,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"strength","Type":"float","Value":0.8},{"Id":"direction","Type":"float","Value":0},{"Id":"readMapAs","Type":"string","Value":"amount"}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"670eacf0-9d8e-33a3-ccde-b0b4f4dad31c","Kind":"ImageDisplace","Name":"Flickers","X":3090,"Y":270,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"strength","Type":"float","Value":0.22},{"Id":"direction","Type":"float","Value":90},{"Id":"readMapAs","Type":"string","Value":"amount"}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"d186ddd8-7df3-5e44-2624-e42d0efa2215","Kind":"ImageColorRamp","Name":"Yellow light","X":3510,"Y":120,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"startRed","Type":"float","Value":0},{"Id":"startGreen","Type":"float","Value":0},{"Id":"startBlue","Type":"float","Value":0},{"Id":"startAlpha","Type":"float","Value":1},{"Id":"endRed","Type":"float","Value":3},{"Id":"endGreen","Type":"float","Value":2.3},{"Id":"endBlue","Type":"float","Value":1.1},{"Id":"endAlpha","Type":"float","Value":1},{"Id":"lower","Type":"float","Value":0},{"Id":"upper","Type":"float","Value":1},{"Id":"keys","Type":"colorKeys","Value":[{"position":0.08,"color":[0.25,0.06,0.01,1]},{"position":0.25,"color":[1.5,0.7,0.16,1]},{"position":0.6,"color":[2.6,1.7,0.62,1]}]}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"f391a3d3-1241-3ab3-be8f-3ceb8218653e","Kind":"ImageColorRamp","Name":"Dim around the wick","X":3510,"Y":378,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"startRed","Type":"float","Value":0},{"Id":"startGreen","Type":"float","Value":0},{"Id":"startBlue","Type":"float","Value":0},{"Id":"startAlpha","Type":"float","Value":1},{"Id":"endRed","Type":"float","Value":0.5},{"Id":"endGreen","Type":"float","Value":0.5},{"Id":"endBlue","Type":"float","Value":0.5},{"Id":"endAlpha","Type":"float","Value":1},{"Id":"lower","Type":"float","Value":0},{"Id":"upper","Type":"float","Value":1},{"Id":"keys","Type":"colorKeys","Value":[{"position":0.17,"color":[0.02,0.006,0.001,1]},{"position":0.27,"color":[0.085,0.04,0.011,1]},{"position":0.36,"color":[0.32,0.22,0.12,1]},{"position":0.48,"color":[0.85,0.8,0.72,1]},{"position":0.58,"color":[1,1,1,1]}]},{"Id":"between","Type":"string","Value":"linear"}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"ae481a1f-443a-c0de-b582-fcb3d020764e","Kind":"ImageColorRamp","Name":"Blue rim","X":3510,"Y":636,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"startRed","Type":"float","Value":0},{"Id":"startGreen","Type":"float","Value":0},{"Id":"startBlue","Type":"float","Value":0},{"Id":"startAlpha","Type":"float","Value":1},{"Id":"endRed","Type":"float","Value":0.006},{"Id":"endGreen","Type":"float","Value":0.006},{"Id":"endBlue","Type":"float","Value":0.012},{"Id":"endAlpha","Type":"float","Value":1},{"Id":"lower","Type":"float","Value":0},{"Id":"upper","Type":"float","Value":1},{"Id":"keys","Type":"colorKeys","Value":[{"position":0.14,"color":[0.015,0.05,0.2,1]},{"position":0.4,"color":[0.008,0.018,0.065,1]}]}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"529593bc-177d-6a48-1c2c-d797744eeca9","Kind":"ImageCurve","Name":"Only below","X":3510,"Y":894,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"curve","Type":"curve","Value":[{"time":0,"value":1},{"time":0.2,"value":1,"in":-2.5,"out":-2.5},{"time":0.36,"value":0.1,"in":-4.545454545454546,"out":-4.545454545454546},{"time":0.42,"value":0,"in":-0.15625,"out":-0.15625},{"time":1,"value":0}]},{"Id":"outside","Type":"string","Value":"hold"}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"78bb4cf4-1ca9-b3d4-0978-78c884797c50","Kind":"ImageMultiply","Name":"Blue at the base","X":3840,"Y":636,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"f601bb63-8350-7352-ac75-e831c7f3cd6d","Kind":"ImageMultiply","Name":"Light","X":3840,"Y":354,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"f9dece3f-6831-b757-9334-e2910d5b2696","Kind":"ImageAdd","Name":"Flame","X":4170,"Y":483,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"255d97de-ac7c-8458-046c-247550556e8f","Kind":"ImageConstant","Name":"Opacity: at most 1","X":4170,"Y":765,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"red","Type":"float","Value":1000},{"Id":"green","Type":"float","Value":1000},{"Id":"blue","Type":"float","Value":1000},{"Id":"alpha","Type":"float","Value":1}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"54a9340b-e4dd-7e93-564b-101f9bd31ea6","Kind":"ImageClamp","Name":"Opacity 0 to 1","X":4500,"Y":588,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"b","Type":"float","Value":0},{"Id":"c","Type":"float","Value":1}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"d1224011-2fd2-a78a-fab1-cc52451e893a","Kind":"ImageResult","Name":"Image Result","X":4870,"Y":588,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"c5410a07-1a01-4e7d-a54d-d9c68c12c5aa","Kind":"Comment","Name":"1. The shape of the flame","X":0,"Y":0,"PortType":"Comment","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"text","Type":"string","Value":"A Curve of the way across minus a Curve of the height: thin at the wick, wide, then a point.\n\u6A2A\u65B9\u5411\u306E\u30AB\u30FC\u30D6\u304B\u3089\u9AD8\u3055\u306E\u30AB\u30FC\u30D6\u3092\u5F15\u3044\u305F\u5F62\u3067\u3059\u3002\u82AF\u306E\u6240\u306F\u7D30\u304F\u3001\u5E83\u304C\u3063\u3066\u3001\u5148\u304C\u3068\u304C\u308A\u307E\u3059\u3002"},{"Id":"width","Type":"float","Value":1620},{"Id":"height","Type":"float","Value":1026}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"c779f6a3-d98b-4474-aaca-e0f6f0d77b65","Kind":"Comment","Name":"2. Calm air","X":1740,"Y":0,"PortType":"Comment","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"text","Type":"string","Value":"Lean is so slow that the flame leans only now and then. Flicker makes the tip long and short. Each candle has its own place in both.\n\u300CLean\u300D\u306F\u3068\u3066\u3082\u9045\u3044\u306E\u3067\u3001\u708E\u306F\u3068\u304D\u3069\u304D\u50BE\u304F\u3060\u3051\u3067\u3059\u3002\u300CFlicker\u300D\u306F\u5148\u3092\u9577\u304F\u77ED\u304F\u3057\u307E\u3059\u3002\u308D\u3046\u305D\u304F\u3054\u3068\u306B\u4F7F\u3046\u5834\u6240\u304C\u9055\u3044\u307E\u3059\u3002"},{"Id":"width","Type":"float","Value":1620},{"Id":"height","Type":"float","Value":726}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"607a74ac-a28c-466c-a600-995be9adbed6","Kind":"Comment","Name":"3. Light","X":3480,"Y":0,"PortType":"Comment","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"text","Type":"string","Value":"Yellow light above, dim and orange around the wick, and a blue rim at the base.\n\u4E0A\u306F\u9EC4\u8272\u3044\u5149\u3001\u82AF\u306E\u307E\u308F\u308A\u306F\u6697\u3044\u30AA\u30EC\u30F3\u30B8\u3001\u6839\u5143\u306E\u7E01\u306F\u9752\u3067\u3059\u3002"},{"Id":"width","Type":"float","Value":1660},{"Id":"height","Type":"float","Value":1152}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"}],"Connections":[{"SourceNodeId":"400793f4-e7e2-656f-f306-c090e6544a24","TargetNodeId":"f054796c-2985-97b9-69b5-fb8df5559f82","TargetPortId":"uv","SourcePortId":"value"},{"SourceNodeId":"f054796c-2985-97b9-69b5-fb8df5559f82","TargetNodeId":"fea3c911-2d7a-b8d5-5b35-31e7273a6027","TargetPortId":"uv","SourcePortId":"value"},{"SourceNodeId":"f054796c-2985-97b9-69b5-fb8df5559f82","TargetNodeId":"87ef8bb7-bde8-c093-4e0c-9cffb3c11b83","TargetPortId":"a","SourcePortId":"value"},{"SourceNodeId":"50816925-acb7-b12c-6866-565ff80eeed5","TargetNodeId":"87ef8bb7-bde8-c093-4e0c-9cffb3c11b83","TargetPortId":"b","SourcePortId":"value"},{"SourceNodeId":"f054796c-2985-97b9-69b5-fb8df5559f82","TargetNodeId":"82275cb3-7701-6444-66ec-693bb23a4492","TargetPortId":"uv","SourcePortId":"value"},{"SourceNodeId":"82275cb3-7701-6444-66ec-693bb23a4492","TargetNodeId":"03b7ec73-ead7-7582-45dd-d8491d4a19a7","TargetPortId":"a","SourcePortId":"value"},{"SourceNodeId":"fea3c911-2d7a-b8d5-5b35-31e7273a6027","TargetNodeId":"590c6b92-45df-d22e-7172-379ff6203651","TargetPortId":"a","SourcePortId":"value"},{"SourceNodeId":"03b7ec73-ead7-7582-45dd-d8491d4a19a7","TargetNodeId":"d54b7b91-2bba-8508-26c1-699ffb45d88b","TargetPortId":"a","SourcePortId":"value"},{"SourceNodeId":"590c6b92-45df-d22e-7172-379ff6203651","TargetNodeId":"d54b7b91-2bba-8508-26c1-699ffb45d88b","TargetPortId":"b","SourcePortId":"value"},{"SourceNodeId":"fea3c911-2d7a-b8d5-5b35-31e7273a6027","TargetNodeId":"9560b5b4-4f81-3567-471d-278dd7920baa","TargetPortId":"a","SourcePortId":"value"},{"SourceNodeId":"87ef8bb7-bde8-c093-4e0c-9cffb3c11b83","TargetNodeId":"84f58c4f-48c8-60dc-b97a-d658b6b55f0e","TargetPortId":"uv","SourcePortId":"value"},{"SourceNodeId":"84f58c4f-48c8-60dc-b97a-d658b6b55f0e","TargetNodeId":"5f5814a3-300e-3ecc-5cee-d71ab6683681","TargetPortId":"uv","SourcePortId":"value"},{"SourceNodeId":"5f5814a3-300e-3ecc-5cee-d71ab6683681","TargetNodeId":"cac22829-5d4d-6867-391b-5b6642ff6119","TargetPortId":"uv","SourcePortId":"value"},{"SourceNodeId":"87ef8bb7-bde8-c093-4e0c-9cffb3c11b83","TargetNodeId":"45b295f2-5a3f-d77a-c0d2-20c7e70a4020","TargetPortId":"uv","SourcePortId":"value"},{"SourceNodeId":"45b295f2-5a3f-d77a-c0d2-20c7e70a4020","TargetNodeId":"8885fa27-6b24-1a88-30d3-814ef62b650c","TargetPortId":"uv","SourcePortId":"value"},{"SourceNodeId":"8885fa27-6b24-1a88-30d3-814ef62b650c","TargetNodeId":"df7dd8fe-2e21-bb89-63f7-cc9204af7812","TargetPortId":"uv","SourcePortId":"value"},{"SourceNodeId":"d54b7b91-2bba-8508-26c1-699ffb45d88b","TargetNodeId":"9ec57703-7b7f-341b-8e7b-569b2c7e43b8","TargetPortId":"picture","SourcePortId":"value"},{"SourceNodeId":"cac22829-5d4d-6867-391b-5b6642ff6119","TargetNodeId":"9ec57703-7b7f-341b-8e7b-569b2c7e43b8","TargetPortId":"map","SourcePortId":"value"},{"SourceNodeId":"9560b5b4-4f81-3567-471d-278dd7920baa","TargetNodeId":"9ec57703-7b7f-341b-8e7b-569b2c7e43b8","TargetPortId":"mask","SourcePortId":"value"},{"SourceNodeId":"9ec57703-7b7f-341b-8e7b-569b2c7e43b8","TargetNodeId":"670eacf0-9d8e-33a3-ccde-b0b4f4dad31c","TargetPortId":"picture","SourcePortId":"value"},{"SourceNodeId":"df7dd8fe-2e21-bb89-63f7-cc9204af7812","TargetNodeId":"670eacf0-9d8e-33a3-ccde-b0b4f4dad31c","TargetPortId":"map","SourcePortId":"value"},{"SourceNodeId":"9560b5b4-4f81-3567-471d-278dd7920baa","TargetNodeId":"670eacf0-9d8e-33a3-ccde-b0b4f4dad31c","TargetPortId":"mask","SourcePortId":"value"},{"SourceNodeId":"670eacf0-9d8e-33a3-ccde-b0b4f4dad31c","TargetNodeId":"d186ddd8-7df3-5e44-2624-e42d0efa2215","TargetPortId":"a","SourcePortId":"value"},{"SourceNodeId":"fea3c911-2d7a-b8d5-5b35-31e7273a6027","TargetNodeId":"f391a3d3-1241-3ab3-be8f-3ceb8218653e","TargetPortId":"a","SourcePortId":"value"},{"SourceNodeId":"670eacf0-9d8e-33a3-ccde-b0b4f4dad31c","TargetNodeId":"ae481a1f-443a-c0de-b582-fcb3d020764e","TargetPortId":"a","SourcePortId":"value"},{"SourceNodeId":"fea3c911-2d7a-b8d5-5b35-31e7273a6027","TargetNodeId":"529593bc-177d-6a48-1c2c-d797744eeca9","TargetPortId":"a","SourcePortId":"value"},{"SourceNodeId":"ae481a1f-443a-c0de-b582-fcb3d020764e","TargetNodeId":"78bb4cf4-1ca9-b3d4-0978-78c884797c50","TargetPortId":"a","SourcePortId":"value"},{"SourceNodeId":"529593bc-177d-6a48-1c2c-d797744eeca9","TargetNodeId":"78bb4cf4-1ca9-b3d4-0978-78c884797c50","TargetPortId":"b","SourcePortId":"value"},{"SourceNodeId":"d186ddd8-7df3-5e44-2624-e42d0efa2215","TargetNodeId":"f601bb63-8350-7352-ac75-e831c7f3cd6d","TargetPortId":"a","SourcePortId":"value"},{"SourceNodeId":"f391a3d3-1241-3ab3-be8f-3ceb8218653e","TargetNodeId":"f601bb63-8350-7352-ac75-e831c7f3cd6d","TargetPortId":"b","SourcePortId":"value"},{"SourceNodeId":"f601bb63-8350-7352-ac75-e831c7f3cd6d","TargetNodeId":"f9dece3f-6831-b757-9334-e2910d5b2696","TargetPortId":"a","SourcePortId":"value"},{"SourceNodeId":"78bb4cf4-1ca9-b3d4-0978-78c884797c50","TargetNodeId":"f9dece3f-6831-b757-9334-e2910d5b2696","TargetPortId":"b","SourcePortId":"value"},{"SourceNodeId":"f9dece3f-6831-b757-9334-e2910d5b2696","TargetNodeId":"54a9340b-e4dd-7e93-564b-101f9bd31ea6","TargetPortId":"a","SourcePortId":"value"},{"SourceNodeId":"255d97de-ac7c-8458-046c-247550556e8f","TargetNodeId":"54a9340b-e4dd-7e93-564b-101f9bd31ea6","TargetPortId":"c","SourcePortId":"value"},{"SourceNodeId":"54a9340b-e4dd-7e93-564b-101f9bd31ea6","TargetNodeId":"d1224011-2fd2-a78a-fab1-cc52451e893a","TargetPortId":"color","SourcePortId":"value"}],"ExposedItems":null,"AutoDestroyWhenIdle":true,"WarmupTime":0,"WarmupFps":60,"FixedStepRate":0,"FixedStepMaxSteps":4,"GameTags":null,"CurveLut":null,"PreviewRange":null,"PreviewMotion":null,"ResourceIdentities":null,"TargetEngines":null,"SortGroups":null,"LodLevels":null,"RenderView":null,"AssetId":null,"EndWhenIdle":false},"Parameters":[{"Id":"resolution","Type":"int","Value":256},{"Id":"blend","Type":"string","Value":"additive"},{"Id":"emission","Type":"float","Value":1},{"Id":"doubleSided","Type":"bool","Value":true}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null},
-{"Id":"47fe21d5-e101-4710-b31a-681570883a70","Name":"Flame","Kind":"CpuParticle","X":371,"Y":45,"Curve":null,"ChildGraph":{"Nodes":[{"Id":"314d9e1f-4a06-499f-b54b-c8ef59e1cb1b","Kind":"ParticleEmission","Name":"Emission","X":0,"Y":0,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":{"Nodes":[{"Id":"1b27db22-4bfb-beba-a8a1-e54533b1ae0b","Kind":"EmissionStart","Name":"Emission Start","X":0,"Y":162,"PortType":"Signal","PortCategory":"Signal","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"b3603e87-2475-18d6-fc01-25d3901e8fff","Kind":"EmissionBurst","Name":"Initial Burst","X":330,"Y":162,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"value","Type":"float","Value":1}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"bc99a877-82da-2334-6ee0-14782515dcfb","Kind":"EmitterRate","Name":"Emitter Rate","X":330,"Y":0,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"rate","Type":"float","Value":0}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"f9001ed0-cb6e-ed21-97e2-4710af8cd9e8","Kind":"Add","Name":"Add","X":782,"Y":69,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"16982293-bd38-bb82-4054-bbd5130d6e8c","Kind":"GroupOutputFloat","Name":"Spawn requests","X":1152,"Y":69,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"}],"Connections":[{"SourceNodeId":"1b27db22-4bfb-beba-a8a1-e54533b1ae0b","TargetNodeId":"b3603e87-2475-18d6-fc01-25d3901e8fff","TargetPortId":"signal","SourcePortId":"then"},{"SourceNodeId":"bc99a877-82da-2334-6ee0-14782515dcfb","TargetNodeId":"f9001ed0-cb6e-ed21-97e2-4710af8cd9e8","TargetPortId":"a","SourcePortId":"value"},{"SourceNodeId":"b3603e87-2475-18d6-fc01-25d3901e8fff","TargetNodeId":"f9001ed0-cb6e-ed21-97e2-4710af8cd9e8","TargetPortId":"b","SourcePortId":"value"},{"SourceNodeId":"f9001ed0-cb6e-ed21-97e2-4710af8cd9e8","TargetNodeId":"16982293-bd38-bb82-4054-bbd5130d6e8c","TargetPortId":null,"SourcePortId":null}],"ExposedItems":null,"AutoDestroyWhenIdle":true,"WarmupTime":0,"WarmupFps":60,"FixedStepRate":0,"FixedStepMaxSteps":4,"GameTags":null,"CurveLut":null,"PreviewRange":null,"PreviewMotion":null,"ResourceIdentities":null,"TargetEngines":null,"SortGroups":null,"LodLevels":null,"RenderView":null,"AssetId":null,"EndWhenIdle":false},"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"d3dc20c7-c086-48bd-afb4-edb3fffc42de","Kind":"CpuParticleSpawn","Name":"Spawn","X":0,"Y":276,"PortType":"Signal","PortCategory":"Signal","Curve":null,"ChildGraph":{"Nodes":[{"Id":"c4f97592-d57f-4c66-91fd-33f42939df06","Kind":"CpuParticleStageEvent","Name":"Spawn","X":1357,"Y":120,"PortType":"Signal","PortCategory":"Signal","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"f148be0d-9b10-4d3c-a401-3732c7c8e72e","Kind":"CpuParticleAttributesOutput","Name":"Spawn output","X":1687,"Y":316,"PortType":"Signal","PortCategory":"Signal","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"d2da8901-1c0d-48f9-ae0a-474abe2bb61c","Kind":"RandomVector3","Name":"Its place","X":30,"Y":378,"PortType":"FloatX3","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"sampleIndex","Type":"float","Value":3},{"Id":"min","Type":"vector3","Value":[0,0.045,0]},{"Id":"max","Type":"vector3","Value":[0,0.045,0]}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"19802c8b-ed75-4eda-810a-58cd23cddb62","Kind":"CpuParticleEmitterInput","Name":"Emitter Input","X":30,"Y":120,"PortType":"Matrix","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"1e8cce94-d567-434c-9fc2-4d77259e8d54","Kind":"TransformPoint","Name":"Place at the emitter","X":497,"Y":237,"PortType":"FloatX3","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"point","Type":"vector3","Value":[0,0,0]}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"a642f1ad-db57-496a-a444-9df578d531d0","Kind":"GraphGroup","Name":"Initialize Particle","X":30,"Y":1026,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":{"Nodes":[{"Id":"add438a8-9578-34c8-0bfe-f907903fb091","Kind":"GroupInputFloat","Name":"Life Min","X":0,"Y":1095,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"value","Type":"float","Value":1}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"fbc3814a-e01b-7e41-6bc7-87945ff5faf4","Kind":"GroupInputFloat","Name":"Life Max","X":0,"Y":1233,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"value","Type":"float","Value":2}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"f8ceab09-31fe-4871-0470-885bccd2f0cc","Kind":"GroupInputVector2","Name":"Size","X":1070,"Y":0,"PortType":"FloatX2","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"value","Type":"vector2","Value":[0.2,0.2]}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"b34293cb-c421-4535-0092-23a526ad5b45","Kind":"GroupInputFloat","Name":"Size Random","X":0,"Y":182,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"value","Type":"float","Value":0}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"985a11b0-252a-2670-e11d-029431f58a24","Kind":"GroupInputColor","Name":"Color","X":0,"Y":1386,"PortType":"Color","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"value","Type":"color","Value":[1,1,1,1]}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"bf1a2290-f4bc-a45e-53c7-9903320472b5","Kind":"GroupInputFloat","Name":"Rotation Min (deg)","X":0,"Y":668,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"value","Type":"float","Value":0}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"2fcb7e2b-da37-cf68-86c6-2837f9181498","Kind":"GroupInputFloat","Name":"Rotation Max (deg)","X":0,"Y":806,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"value","Type":"float","Value":0}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"4ed7b3b7-eb5b-6254-8be5-4e9fa421ecf8","Kind":"GroupInputFloat","Name":"Mass","X":0,"Y":944,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"value","Type":"float","Value":1}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"9724416c-a3a7-f408-a0c6-a6bd569e5905","Kind":"CpuParticleAttributesInput","Name":"Particle Seed","X":0,"Y":320,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"2987c642-fa83-e898-30cd-e99e868a5b11","Kind":"RandomFloat","Name":"Random Life","X":330,"Y":1080,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"sampleIndex","Type":"float","Value":1000}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"a38549c4-7f97-5135-fa75-5b88511639fd","Kind":"Subtract","Name":"Size Variation Low","X":330,"Y":129,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"a","Type":"float","Value":1}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"8aa1f355-18f3-9fcc-585d-c8caab493ab8","Kind":"Add","Name":"Size Variation High","X":330,"Y":315,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"a","Type":"float","Value":1}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"e22db8df-90ca-c10b-2c86-a799ebd2dcce","Kind":"RandomFloat","Name":"Random Size Scale","X":700,"Y":138,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"sampleIndex","Type":"float","Value":1001}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"cd42d0fe-3ddf-14c2-4e58-2951dea09db6","Kind":"ScalarToVector2","Name":"Start Size \u00D72","X":1070,"Y":138,"PortType":"FloatX2","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"81d50335-e030-ddeb-6f2f-8e8b53d5ecd0","Kind":"MultiplyVector2","Name":"Start Size","X":1447,"Y":57,"PortType":"FloatX2","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"8d46f10c-c70b-342e-d72e-ca9a8cf438dc","Kind":"RandomFloat","Name":"Random Rotation","X":330,"Y":599,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"sampleIndex","Type":"float","Value":1002}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"6ba2c292-dd1a-c6a5-274f-0c9ca835efda","Kind":"Multiply","Name":"Rotation (rad)","X":700,"Y":599,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"b","Type":"float","Value":0.017453292519943295}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"2374e685-ba0b-615c-cc79-818e2f2a0761","Kind":"Max","Name":"Safe Mass","X":330,"Y":894,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"b","Type":"float","Value":1E-06}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"4094791e-95a4-966c-05ca-a6fadd38fe23","Kind":"Divide","Name":"1 / Mass","X":700,"Y":846,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"a","Type":"float","Value":1}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"2f9232be-f355-9bc5-ffe1-f8b6bc38f202","Kind":"GroupOutputFloat","Name":"Life","X":700,"Y":1080,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"c1486929-79d5-0d0b-fe70-2280826744df","Kind":"GroupOutputVector2","Name":"Size","X":1824,"Y":57,"PortType":"FloatX2","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"273c84e7-abee-09c5-098b-2a044cd8a987","Kind":"GroupOutputColor","Name":"Color","X":330,"Y":1386,"PortType":"Color","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"7d4c31c0-79f3-b49a-9aea-6b08134b0e79","Kind":"GroupOutputFloat","Name":"Rotation","X":1070,"Y":599,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"7a8b3b1e-65bf-a611-5e48-30be69c79c59","Kind":"GroupOutputFloat","Name":"Inverse Mass","X":1070,"Y":846,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"}],"Connections":[{"SourceNodeId":"9724416c-a3a7-f408-a0c6-a6bd569e5905","TargetNodeId":"2987c642-fa83-e898-30cd-e99e868a5b11","TargetPortId":"seed","SourcePortId":"seed"},{"SourceNodeId":"add438a8-9578-34c8-0bfe-f907903fb091","TargetNodeId":"2987c642-fa83-e898-30cd-e99e868a5b11","TargetPortId":"min","SourcePortId":null},{"SourceNodeId":"fbc3814a-e01b-7e41-6bc7-87945ff5faf4","TargetNodeId":"2987c642-fa83-e898-30cd-e99e868a5b11","TargetPortId":"max","SourcePortId":null},{"SourceNodeId":"b34293cb-c421-4535-0092-23a526ad5b45","TargetNodeId":"a38549c4-7f97-5135-fa75-5b88511639fd","TargetPortId":"b","SourcePortId":null},{"SourceNodeId":"b34293cb-c421-4535-0092-23a526ad5b45","TargetNodeId":"8aa1f355-18f3-9fcc-585d-c8caab493ab8","TargetPortId":"b","SourcePortId":null},{"SourceNodeId":"9724416c-a3a7-f408-a0c6-a6bd569e5905","TargetNodeId":"e22db8df-90ca-c10b-2c86-a799ebd2dcce","TargetPortId":"seed","SourcePortId":"seed"},{"SourceNodeId":"a38549c4-7f97-5135-fa75-5b88511639fd","TargetNodeId":"e22db8df-90ca-c10b-2c86-a799ebd2dcce","TargetPortId":"min","SourcePortId":null},{"SourceNodeId":"8aa1f355-18f3-9fcc-585d-c8caab493ab8","TargetNodeId":"e22db8df-90ca-c10b-2c86-a799ebd2dcce","TargetPortId":"max","SourcePortId":null},{"SourceNodeId":"e22db8df-90ca-c10b-2c86-a799ebd2dcce","TargetNodeId":"cd42d0fe-3ddf-14c2-4e58-2951dea09db6","TargetPortId":"a","SourcePortId":"value"},{"SourceNodeId":"f8ceab09-31fe-4871-0470-885bccd2f0cc","TargetNodeId":"81d50335-e030-ddeb-6f2f-8e8b53d5ecd0","TargetPortId":"a","SourcePortId":null},{"SourceNodeId":"cd42d0fe-3ddf-14c2-4e58-2951dea09db6","TargetNodeId":"81d50335-e030-ddeb-6f2f-8e8b53d5ecd0","TargetPortId":"b","SourcePortId":null},{"SourceNodeId":"9724416c-a3a7-f408-a0c6-a6bd569e5905","TargetNodeId":"8d46f10c-c70b-342e-d72e-ca9a8cf438dc","TargetPortId":"seed","SourcePortId":"seed"},{"SourceNodeId":"bf1a2290-f4bc-a45e-53c7-9903320472b5","TargetNodeId":"8d46f10c-c70b-342e-d72e-ca9a8cf438dc","TargetPortId":"min","SourcePortId":null},{"SourceNodeId":"2fcb7e2b-da37-cf68-86c6-2837f9181498","TargetNodeId":"8d46f10c-c70b-342e-d72e-ca9a8cf438dc","TargetPortId":"max","SourcePortId":null},{"SourceNodeId":"8d46f10c-c70b-342e-d72e-ca9a8cf438dc","TargetNodeId":"6ba2c292-dd1a-c6a5-274f-0c9ca835efda","TargetPortId":"a","SourcePortId":"value"},{"SourceNodeId":"4ed7b3b7-eb5b-6254-8be5-4e9fa421ecf8","TargetNodeId":"2374e685-ba0b-615c-cc79-818e2f2a0761","TargetPortId":"a","SourcePortId":null},{"SourceNodeId":"2374e685-ba0b-615c-cc79-818e2f2a0761","TargetNodeId":"4094791e-95a4-966c-05ca-a6fadd38fe23","TargetPortId":"b","SourcePortId":"value"},{"SourceNodeId":"2987c642-fa83-e898-30cd-e99e868a5b11","TargetNodeId":"2f9232be-f355-9bc5-ffe1-f8b6bc38f202","TargetPortId":null,"SourcePortId":"value"},{"SourceNodeId":"81d50335-e030-ddeb-6f2f-8e8b53d5ecd0","TargetNodeId":"c1486929-79d5-0d0b-fe70-2280826744df","TargetPortId":null,"SourcePortId":null},{"SourceNodeId":"985a11b0-252a-2670-e11d-029431f58a24","TargetNodeId":"273c84e7-abee-09c5-098b-2a044cd8a987","TargetPortId":null,"SourcePortId":null},{"SourceNodeId":"6ba2c292-dd1a-c6a5-274f-0c9ca835efda","TargetNodeId":"7d4c31c0-79f3-b49a-9aea-6b08134b0e79","TargetPortId":null,"SourcePortId":null},{"SourceNodeId":"4094791e-95a4-966c-05ca-a6fadd38fe23","TargetNodeId":"7a8b3b1e-65bf-a611-5e48-30be69c79c59","TargetPortId":null,"SourcePortId":null}],"ExposedItems":[{"Id":"2a619be2-ee79-b42c-fca0-9257dabf2fb0","Name":"Life Min","Description":"","Category":"Settings","Order":0,"Editor":"parameter","Targets":[{"NodeId":"add438a8-9578-34c8-0bfe-f907903fb091","ParameterId":"value"}],"Minimum":null,"Maximum":null,"Step":null,"Presentation":null},{"Id":"f27a0d6c-8162-10e1-0781-137e0696c941","Name":"Life Max","Description":"","Category":"Settings","Order":1,"Editor":"parameter","Targets":[{"NodeId":"fbc3814a-e01b-7e41-6bc7-87945ff5faf4","ParameterId":"value"}],"Minimum":null,"Maximum":null,"Step":null,"Presentation":null},{"Id":"2851ae11-de7a-e365-482b-65717c3c86ce","Name":"Size","Description":"","Category":"Settings","Order":2,"Editor":"parameter","Targets":[{"NodeId":"f8ceab09-31fe-4871-0470-885bccd2f0cc","ParameterId":"value"}],"Minimum":null,"Maximum":null,"Step":null,"Presentation":null},{"Id":"6f234532-14df-76f6-f7fc-0e9f0f3b83e2","Name":"Size Random","Description":"","Category":"Settings","Order":3,"Editor":"parameter","Targets":[{"NodeId":"b34293cb-c421-4535-0092-23a526ad5b45","ParameterId":"value"}],"Minimum":null,"Maximum":null,"Step":null,"Presentation":null},{"Id":"941ec3b1-6c94-2669-96a8-9e6a26ec2feb","Name":"Color","Description":"","Category":"Settings","Order":4,"Editor":"parameter","Targets":[{"NodeId":"985a11b0-252a-2670-e11d-029431f58a24","ParameterId":"value"}],"Minimum":null,"Maximum":null,"Step":null,"Presentation":null},{"Id":"54f03380-d28e-5cf0-61b6-69beddc06671","Name":"Rotation Min (deg)","Description":"","Category":"Settings","Order":5,"Editor":"parameter","Targets":[{"NodeId":"bf1a2290-f4bc-a45e-53c7-9903320472b5","ParameterId":"value"}],"Minimum":null,"Maximum":null,"Step":null,"Presentation":null},{"Id":"09895b43-b0d4-894b-66a0-411fcd6c2582","Name":"Rotation Max (deg)","Description":"","Category":"Settings","Order":6,"Editor":"parameter","Targets":[{"NodeId":"2fcb7e2b-da37-cf68-86c6-2837f9181498","ParameterId":"value"}],"Minimum":null,"Maximum":null,"Step":null,"Presentation":null},{"Id":"114cafce-1f53-6e02-c36d-8814b13d8abe","Name":"Mass","Description":"","Category":"Settings","Order":7,"Editor":"parameter","Targets":[{"NodeId":"4ed7b3b7-eb5b-6254-8be5-4e9fa421ecf8","ParameterId":"value"}],"Minimum":null,"Maximum":null,"Step":null,"Presentation":null}],"AutoDestroyWhenIdle":true,"WarmupTime":0,"WarmupFps":60,"FixedStepRate":0,"FixedStepMaxSteps":4,"GameTags":null,"CurveLut":null,"PreviewRange":null,"PreviewMotion":null,"ResourceIdentities":null,"TargetEngines":null,"SortGroups":null,"LodLevels":null,"RenderView":null,"AssetId":null,"EndWhenIdle":false},"Parameters":null,"GroupAsset":{"Id":"29000000-0000-4000-8000-000000000018","Revision":1,"Locked":true},"IsPolymorphic":false,"GroupOverrides":[{"ItemId":"2a619be2-ee79-b42c-fca0-9257dabf2fb0","Components":[{"Value":1000000,"Curve":null}]},{"ItemId":"f27a0d6c-8162-10e1-0781-137e0696c941","Components":[{"Value":1000000,"Curve":null}]},{"ItemId":"2851ae11-de7a-e365-482b-65717c3c86ce","Components":[{"Value":[0.07,0.12],"Curve":null}]},{"ItemId":"6f234532-14df-76f6-f7fc-0e9f0f3b83e2","Components":[{"Value":0,"Curve":null}]},{"ItemId":"941ec3b1-6c94-2669-96a8-9e6a26ec2feb","Components":[{"Value":[1,1,1,1],"Curve":null}]}],"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"56f0f2d9-91d2-45d0-b83d-0d685cec7bb9","Kind":"RandomFloat","Name":"Any part of the noise","X":1687,"Y":648,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"sampleIndex","Type":"float","Value":5},{"Id":"min","Type":"float","Value":0},{"Id":"max","Type":"float","Value":1}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"6b705498-63cb-47fd-af4a-7f0e7224e589","Kind":"CpuParticleSetMaterial","Name":"Tell the material","X":2057,"Y":479,"PortType":"Signal","PortCategory":"Signal","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"parameterName","Type":"string","Value":"Own place"}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"07dc1d4c-14a3-43f9-bc4e-a2148e7a18fb","Kind":"NamedRerouteDeclaration","Name":"Named Reroute Declaration","X":937,"Y":237,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"name","Type":"string","Value":"Place at the emitter"}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"94d91494-93d1-4817-a152-c4b007aaf693","Kind":"NamedRerouteUsage","Name":"Named Reroute Usage","X":1357,"Y":258,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"name","Type":"string","Value":"Place at the emitter"}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"ac776798-71fb-4fbc-8602-27b527449e00","Kind":"NamedRerouteDeclaration","Name":"Named Reroute Declaration","X":482,"Y":912,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"name","Type":"string","Value":"Initialize Particle"}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"5ccfbc68-eb16-48de-8561-5ae733510e38","Kind":"NamedRerouteUsage","Name":"Named Reroute Usage","X":1357,"Y":672,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"name","Type":"string","Value":"Initialize Particle"}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"6d70440a-d2c8-405e-ab63-9260b3a8d9eb","Kind":"NamedRerouteDeclaration","Name":"Named Reroute Declaration","X":482,"Y":1050,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"name","Type":"string","Value":"Initialize Particle (o_c148692979d50d0bfe702280826744df)"}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"7253fc62-79cc-4edf-80de-dc9237f691b0","Kind":"NamedRerouteUsage","Name":"Named Reroute Usage","X":1357,"Y":534,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"name","Type":"string","Value":"Initialize Particle (o_c148692979d50d0bfe702280826744df)"}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"0207533d-54c1-4d84-b9aa-43db1d18c386","Kind":"NamedRerouteDeclaration","Name":"Named Reroute Declaration","X":482,"Y":1188,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"name","Type":"string","Value":"Initialize Particle (o_273c84e7abee09c5098b2a044cd8a987)"}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"ca26a2bf-cbde-42a9-8660-5d04b154801b","Kind":"NamedRerouteUsage","Name":"Named Reroute Usage","X":1357,"Y":396,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"name","Type":"string","Value":"Initialize Particle (o_273c84e7abee09c5098b2a044cd8a987)"}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"f43bfd92-204b-402a-b5e0-1116c90b69d2","Kind":"Comment","Name":"Place","X":0,"Y":0,"PortType":"Comment","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"text","Type":"string","Value":"The middle of the sprite: the wick is 1.5 cm above the owner.\n\u30B9\u30D7\u30E9\u30A4\u30C8\u306E\u4E2D\u5FC3\u3067\u3059\u3002\u82AF\u306F\u3001\u6301\u3061\u4E3B\u306E 1.5 cm \u4E0A\u306B\u3042\u308A\u307E\u3059\u3002"},{"Id":"width","Type":"float","Value":1207},{"Id":"height","Type":"float","Value":732}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"2c655df9-6c3d-4671-876e-3bfcb8746c76","Kind":"Comment","Name":"Size, and how long","X":0,"Y":792,"PortType":"Comment","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"text","Type":"string","Value":"It burns as long as the effect plays.\n\u30A8\u30D5\u30A7\u30AF\u30C8\u3092\u518D\u751F\u3057\u3066\u3044\u308B\u9593\u3001\u71C3\u3048\u7D9A\u3051\u307E\u3059\u3002"},{"Id":"width","Type":"float","Value":752},{"Id":"height","Type":"float","Value":570}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"f8b4391f-c02c-4424-88c1-dabd31b38536","Kind":"Comment","Name":"Its own noise","X":1327,"Y":0,"PortType":"Comment","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"text","Type":"string","Value":"A random number for each particle of each copy. The material adds it to the place where it reads its noises.\n\u7C92\u3054\u3068\u3001\u7F6E\u3044\u305F\u30A8\u30D5\u30A7\u30AF\u30C8\u3054\u3068\u306B\u9055\u3046\u4E71\u6570\u3067\u3059\u3002\u30DE\u30C6\u30EA\u30A2\u30EB\u306F\u3001\u30CE\u30A4\u30BA\u3092\u8AAD\u3080\u5834\u6240\u306B\u3053\u306E\u6570\u3092\u8DB3\u3057\u307E\u3059\u3002"},{"Id":"width","Type":"float","Value":1040},{"Id":"height","Type":"float","Value":1002}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"}],"Connections":[{"SourceNodeId":"c4f97592-d57f-4c66-91fd-33f42939df06","TargetNodeId":"f148be0d-9b10-4d3c-a401-3732c7c8e72e","TargetPortId":"signal","SourcePortId":"then"},{"SourceNodeId":"19802c8b-ed75-4eda-810a-58cd23cddb62","TargetNodeId":"1e8cce94-d567-434c-9fc2-4d77259e8d54","TargetPortId":"matrix","SourcePortId":"matrix"},{"SourceNodeId":"d2da8901-1c0d-48f9-ae0a-474abe2bb61c","TargetNodeId":"1e8cce94-d567-434c-9fc2-4d77259e8d54","TargetPortId":"point","SourcePortId":"value"},{"SourceNodeId":"1e8cce94-d567-434c-9fc2-4d77259e8d54","TargetNodeId":"07dc1d4c-14a3-43f9-bc4e-a2148e7a18fb","TargetPortId":"in","SourcePortId":"value"},{"SourceNodeId":"94d91494-93d1-4817-a152-c4b007aaf693","TargetNodeId":"f148be0d-9b10-4d3c-a401-3732c7c8e72e","TargetPortId":"position","SourcePortId":"out"},{"SourceNodeId":"a642f1ad-db57-496a-a444-9df578d531d0","TargetNodeId":"ac776798-71fb-4fbc-8602-27b527449e00","TargetPortId":"in","SourcePortId":"o_2f9232bef3559bc5ffe1f8b6bc38f202"},{"SourceNodeId":"5ccfbc68-eb16-48de-8561-5ae733510e38","TargetNodeId":"f148be0d-9b10-4d3c-a401-3732c7c8e72e","TargetPortId":"life","SourcePortId":"out"},{"SourceNodeId":"a642f1ad-db57-496a-a444-9df578d531d0","TargetNodeId":"6d70440a-d2c8-405e-ab63-9260b3a8d9eb","TargetPortId":"in","SourcePortId":"o_c148692979d50d0bfe702280826744df"},{"SourceNodeId":"7253fc62-79cc-4edf-80de-dc9237f691b0","TargetNodeId":"f148be0d-9b10-4d3c-a401-3732c7c8e72e","TargetPortId":"size","SourcePortId":"out"},{"SourceNodeId":"a642f1ad-db57-496a-a444-9df578d531d0","TargetNodeId":"0207533d-54c1-4d84-b9aa-43db1d18c386","TargetPortId":"in","SourcePortId":"o_273c84e7abee09c5098b2a044cd8a987"},{"SourceNodeId":"ca26a2bf-cbde-42a9-8660-5d04b154801b","TargetNodeId":"f148be0d-9b10-4d3c-a401-3732c7c8e72e","TargetPortId":"color","SourcePortId":"out"},{"SourceNodeId":"f148be0d-9b10-4d3c-a401-3732c7c8e72e","TargetNodeId":"6b705498-63cb-47fd-af4a-7f0e7224e589","TargetPortId":"signal","SourcePortId":"then"},{"SourceNodeId":"56f0f2d9-91d2-45d0-b83d-0d685cec7bb9","TargetNodeId":"6b705498-63cb-47fd-af4a-7f0e7224e589","TargetPortId":"value","SourcePortId":"value"}],"ExposedItems":null,"AutoDestroyWhenIdle":true,"WarmupTime":0,"WarmupFps":60,"FixedStepRate":0,"FixedStepMaxSteps":4,"GameTags":null,"CurveLut":null,"PreviewRange":null,"PreviewMotion":null,"ResourceIdentities":null,"TargetEngines":null,"SortGroups":null,"LodLevels":null,"RenderView":null,"AssetId":null,"EndWhenIdle":false},"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"4358d9cc-be48-4c36-81c8-39c3128b4162","Kind":"CpuParticleUpdate","Name":"Update","X":0,"Y":414,"PortType":"Signal","PortCategory":"Signal","Curve":null,"ChildGraph":{"Nodes":[{"Id":"2d949bc5-cbe3-4067-9a05-b3139eff9e9e","Kind":"CpuParticleStageEvent","Name":"Update","X":372,"Y":120,"PortType":"Signal","PortCategory":"Signal","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"3b8c7815-9a6c-4c03-9e9c-87f2492aa7b0","Kind":"CpuParticleAttributesOutput","Name":"Update output","X":812,"Y":159,"PortType":"Signal","PortCategory":"Signal","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"f777f138-5df4-4f52-a1e6-121b8a6c8bcb","Kind":"CpuParticleAttributesInput","Name":"Particle attributes","X":30,"Y":378,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"0cd7e3ba-ecf0-4861-8028-e59eb3e0853b","Kind":"TransformPoint","Name":"Moved like the owner","X":372,"Y":258,"PortType":"FloatX3","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"132d12a6-c40e-43e3-9741-f35efb63a32d","Kind":"CpuParticleEmitterInput","Name":"Emitter Input","X":30,"Y":120,"PortType":"Matrix","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"f334d57e-5ad7-43bb-9a8c-c1f5cf942d1d","Kind":"Comment","Name":"Goes with its owner","X":0,"Y":0,"PortType":"Comment","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"text","Type":"string","Value":"Delta Matrix is how the owner moved since the last step.\nDelta Matrix \u306F\u3001\u6301\u3061\u4E3B\u304C\u524D\u306E\u30B9\u30C6\u30C3\u30D7\u304B\u3089\u52D5\u3044\u305F\u5206\u3067\u3059\u3002"},{"Id":"width","Type":"float","Value":1082},{"Id":"height","Type":"float","Value":726}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"}],"Connections":[{"SourceNodeId":"2d949bc5-cbe3-4067-9a05-b3139eff9e9e","TargetNodeId":"3b8c7815-9a6c-4c03-9e9c-87f2492aa7b0","TargetPortId":"signal","SourcePortId":"then"},{"SourceNodeId":"132d12a6-c40e-43e3-9741-f35efb63a32d","TargetNodeId":"0cd7e3ba-ecf0-4861-8028-e59eb3e0853b","TargetPortId":"matrix","SourcePortId":"deltaMatrix"},{"SourceNodeId":"f777f138-5df4-4f52-a1e6-121b8a6c8bcb","TargetNodeId":"0cd7e3ba-ecf0-4861-8028-e59eb3e0853b","TargetPortId":"point","SourcePortId":"position"},{"SourceNodeId":"0cd7e3ba-ecf0-4861-8028-e59eb3e0853b","TargetNodeId":"3b8c7815-9a6c-4c03-9e9c-87f2492aa7b0","TargetPortId":"position","SourcePortId":"value"}],"ExposedItems":null,"AutoDestroyWhenIdle":true,"WarmupTime":0,"WarmupFps":60,"FixedStepRate":0,"FixedStepMaxSteps":4,"GameTags":null,"CurveLut":null,"PreviewRange":null,"PreviewMotion":null,"ResourceIdentities":null,"TargetEngines":null,"SortGroups":null,"LodLevels":null,"RenderView":null,"AssetId":null,"EndWhenIdle":false},"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"78c4c90e-607c-4cfb-a45c-9ab5290ca6fd","Kind":"CpuParticleInputMaterial","Name":"Material","X":0,"Y":138,"PortType":"Material","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"fb1af5bd-5690-4feb-96a2-c76d5b1ad371","Kind":"CpuParticleSpriteDraw","Name":"CPU Sprite Renderer","X":330,"Y":120,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":{"Nodes":[{"Id":"8d4bd234-fe56-4237-bca4-08ea2c5d1679","Kind":"RenderFacing","Name":"Facing","X":0,"Y":348,"PortType":"FloatX3","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"mode","Type":"int","Value":2},{"Id":"axis","Type":"vector3","Value":[0,1,0]}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"0b103e87-bfb9-42c9-9b67-a5865ecabed7","Kind":"RenderRollAxes","Name":"Roll Axes","X":460,"Y":195,"PortType":"FloatX3","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":null,"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"60c72b46-961a-4433-b376-218ca1d543d9","Kind":"RenderParticle","Name":"Render Particle","X":0,"Y":0,"PortType":"FloatX3","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":null,"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"4ea8d782-04e6-4878-b0da-e3a6f8364bdd","Kind":"RenderOutput","Name":"Render Output","X":900,"Y":171,"PortType":"FloatX3","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"rendererType","Type":"string","Value":"7c7e1000-2521-4bdb-b8a0-210000000004"}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"}],"Connections":[{"SourceNodeId":"60c72b46-961a-4433-b376-218ca1d543d9","TargetNodeId":"4ea8d782-04e6-4878-b0da-e3a6f8364bdd","TargetPortId":"position","SourcePortId":"position"},{"SourceNodeId":"60c72b46-961a-4433-b376-218ca1d543d9","TargetNodeId":"4ea8d782-04e6-4878-b0da-e3a6f8364bdd","TargetPortId":"size","SourcePortId":"size"},{"SourceNodeId":"60c72b46-961a-4433-b376-218ca1d543d9","TargetNodeId":"4ea8d782-04e6-4878-b0da-e3a6f8364bdd","TargetPortId":"color","SourcePortId":"color"},{"SourceNodeId":"8d4bd234-fe56-4237-bca4-08ea2c5d1679","TargetNodeId":"0b103e87-bfb9-42c9-9b67-a5865ecabed7","TargetPortId":"right","SourcePortId":"right"},{"SourceNodeId":"8d4bd234-fe56-4237-bca4-08ea2c5d1679","TargetNodeId":"0b103e87-bfb9-42c9-9b67-a5865ecabed7","TargetPortId":"up","SourcePortId":"up"},{"SourceNodeId":"60c72b46-961a-4433-b376-218ca1d543d9","TargetNodeId":"0b103e87-bfb9-42c9-9b67-a5865ecabed7","TargetPortId":"angle","SourcePortId":"rotation"},{"SourceNodeId":"0b103e87-bfb9-42c9-9b67-a5865ecabed7","TargetNodeId":"4ea8d782-04e6-4878-b0da-e3a6f8364bdd","TargetPortId":"right","SourcePortId":"right"},{"SourceNodeId":"0b103e87-bfb9-42c9-9b67-a5865ecabed7","TargetNodeId":"4ea8d782-04e6-4878-b0da-e3a6f8364bdd","TargetPortId":"up","SourcePortId":"up"}],"ExposedItems":null,"AutoDestroyWhenIdle":true,"WarmupTime":0,"WarmupFps":60,"FixedStepRate":0,"FixedStepMaxSteps":4,"GameTags":null,"CurveLut":null,"PreviewRange":null,"PreviewMotion":null,"ResourceIdentities":null,"TargetEngines":null,"SortGroups":null,"LodLevels":null,"RenderView":null,"AssetId":null,"EndWhenIdle":false},"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"}],"Connections":[{"SourceNodeId":"78c4c90e-607c-4cfb-a45c-9ab5290ca6fd","TargetNodeId":"fb1af5bd-5690-4feb-96a2-c76d5b1ad371","TargetPortId":"material","SourcePortId":"value"}],"ExposedItems":null,"AutoDestroyWhenIdle":true,"WarmupTime":0,"WarmupFps":60,"FixedStepRate":0,"FixedStepMaxSteps":4,"GameTags":null,"CurveLut":null,"PreviewRange":null,"PreviewMotion":null,"ResourceIdentities":null,"TargetEngines":null,"SortGroups":null,"LodLevels":null,"RenderView":null,"AssetId":null,"EndWhenIdle":false},"Parameters":[{"Id":"capacity","Type":"int","Value":4}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null},
-{"Id":"ab31c1d2-53ac-4d8d-9670-1620226d495e","Name":"Sample guide","Kind":"Comment","X":964.2,"Y":0,"Curve":null,"ChildGraph":null,"Parameters":[{"Id":"text","Type":"string","Value":"CandleFlame (loops)\nThe flame of a candle, 7 cm high: one sprite and one Procedural Material, no texture. Put the effect where the wick comes out of the wax. Every copy leans and flickers at its own time, and no repeat is seen. The wax, the wick and the light on the table belong to your scene.\n\u308D\u3046\u305D\u304F\u306E\u708E\u3067\u3059\u3002\u9AD8\u3055\u306F 7 cm\u3002\u30B9\u30D7\u30E9\u30A4\u30C8 1 \u679A\u3068 Procedural Material 1 \u3064\u3060\u3051\u3067\u3001\u30C6\u30AF\u30B9\u30C1\u30E3\u306F\u4F7F\u3044\u307E\u305B\u3093\u3002\u82AF\u304C\u308D\u3046\u304B\u3089\u51FA\u308B\u6240\u306B\u7F6E\u3044\u3066\u304F\u3060\u3055\u3044\u3002\u7F6E\u3044\u305F\u3082\u306E\u3054\u3068\u306B\u3001\u9055\u3046\u6642\u306B\u50BE\u304D\u3001\u3086\u3089\u304E\u307E\u3059\u3002\u7E70\u308A\u8FD4\u3057\u306F\u898B\u3048\u307E\u305B\u3093\u3002\u308D\u3046\u30FB\u82AF\u30FB\u673A\u306B\u5F53\u305F\u308B\u5149\u306F\u3001\u30B7\u30FC\u30F3\u306E\u5074\u3067\u7528\u610F\u3057\u307E\u3059\u3002"},{"Id":"width","Type":"float","Value":680},{"Id":"height","Type":"float","Value":220}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null},
-{"Id":"259a8fc5-45fd-7a39-7f3c-25df518009a7","Name":"Owner Matrix","Kind":"OwnerMatrix","X":0,"Y":0,"Curve":null,"ChildGraph":null,"Parameters":null,"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null}
-],
-"Connections":[
-{"SourceNodeId":"b0af508f-0d2d-4681-923d-308e262e4ca0","TargetNodeId":"47fe21d5-e101-4710-b31a-681570883a70","TargetPortId":"cpu:78c4c90e-607c-4cfb-a45c-9ab5290ca6fd","SourcePortId":"value"},
-{"SourceNodeId":"259a8fc5-45fd-7a39-7f3c-25df518009a7","TargetNodeId":"47fe21d5-e101-4710-b31a-681570883a70","TargetPortId":"emitterMatrix","SourcePortId":"value"}
-],
-"History":{
-"RootId":"8de029a1-f46c-4efc-8855-68de8965922d",
-"CurrentNodeId":"8de029a1-f46c-4efc-8855-68de8965922d",
-"TimelineRevisionId":"d21dbae0-ce79-4e5a-9685-ba894a293f5c",
-"NextBranchNumber":1,
-"Entries":[
-{"Id":"8de029a1-f46c-4efc-8855-68de8965922d","Description":"Start","BranchName":"Main"}
-],
-"Archives":[]
-},
-"ResourceIdentities":null,
-"TargetEngines":null,
-"SortGroups":null,
-"LodLevels":null,
-"RenderView":null,
-"AssetId":"b5ef1ed0-c102-48a8-a1ec-1c3462c72074",
-"Dependencies":{"ToolVersion":"0.0.0-dev","ProjectFormatVersion":1,"PackageFormatVersion":1,"CustomNodes":[],"Groups":[{"Id":"29000000-0000-4000-8000-000000000018","Revision":1}],"EngineAssets":[]}
+  "format": 1,
+  "assetId": "b5ef1ed0-c102-48a8-a1ec-1c3462c72074",
+  "settings": {
+    "AutoDestroyWhenIdle": false
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "`Flame material` = material(resolution: 256, blend: 'additive', emission: 1, doubleSided: true)",
+        "Flame = particles(emitterMatrix: ownerMatrix, Material: `Flame material`, capacity: 4)",
+        "ownerMatrix = ownerMatrix()"
+      ],
+      "layout": {
+        "Flame material": {"x":0,"y":138},
+        "Flame": {"x":371,"y":45},
+        "ownerMatrix": {"x":0,"y":0,"title":"Owner Matrix"}
+      },
+      "comments": [
+        {
+          "title": "Sample guide",
+          "x": 964.2,
+          "y": 0,
+          "values": {
+            "text": [
+              "CandleFlame (loops)",
+              "The flame of a candle, 7 cm high: one sprite and one Procedural Material, no texture. Put the effect where the wick comes out of the wax. Every copy leans and flickers at its own time, and no repeat is seen. The wax, the wick and the light on the table belong to your scene.",
+              "ろうそくの炎です。高さは 7 cm。スプライト 1 枚と Procedural Material 1 つだけで、テクスチャは使いません。芯がろうから出る所に置いてください。置いたものごとに、違う時に傾き、ゆらぎます。繰り返しは見えません。ろう・芯・机に当たる光は、シーンの側で用意します。"
+            ],
+            "width": 680,
+            "height": 220
+          }
+        }
+      ],
+      "ids": {
+        "Flame material": "b0af508f-0d2d-4681-923d-308e262e4ca0",
+        "Flame": "47fe21d5-e101-4710-b31a-681570883a70",
+        "ownerMatrix": "259a8fc5-45fd-7a39-7f3c-25df518009a7"
+      }
+    },
+    "Flame material": {
+      "code": [
+        "uv = image.uv()",
+        "uvFromTheBase = image.transformUV(uv: uv, scaleU: 1, scaleV: -1, offsetU: 0, offsetV: 0, angle: 0, centerU: 0.5, centerV: 0.5)",
+        "up = image.linear(uv: uvFromTheBase, directionU: 0, directionV: 1, offset: 0)",
+        "ownPlace = image.particleParam(parameterName: 'Own place', parameterWidth: 1, source: (0, 0, 1, 0), lanes: (0, 0, 0, 0), laneComponents: (0, 0, 0, 0))",
+        "ownPlaceInTheNoise = uvFromTheBase + ownPlace",
+        "across = image.linear(uv: uvFromTheBase, directionU: 1, directionV: 0, offset: 0)",
+        "sideToSide = image.curve(across, curve: @, outside: 'hold')",
+        "thinUpwards = image.curve(up, curve: @, outside: 'hold')",
+        "body = sideToSide - thinUpwards",
+        "looseAtTheTop = image.curve(up, curve: @, outside: 'hold')",
+        "leanAPart = image.transformUV(uv: ownPlaceInTheNoise, scaleU: 1, scaleV: 0.06, offsetU: 0, offsetV: 0, angle: 0, centerU: 0.5, centerV: 0.5)",
+        "leanRises = image.scrollUV(uv: leanAPart, turnsU: 0, turnsV: -1, seconds: 23)",
+        "lean = image.noise(uv: leanRises, scaleU: 1, scaleV: 8, turnsU: 0, turnsV: 0, octaves: 2, gain: 0.5, noiseDistance: .Euclidean, angle: 0, frequency: 2, spread: 0, seconds: 10, noise: 'perlin', stretch: true, seed: 3)",
+        "flickerAPart = image.transformUV(uv: ownPlaceInTheNoise, scaleU: 1, scaleV: 0.1, offsetU: 0, offsetV: 0, angle: 0, centerU: 0.5, centerV: 0.5)",
+        "flickerRises = image.scrollUV(uv: flickerAPart, turnsU: 0, turnsV: -1, seconds: 7.7)",
+        "flicker = image.noise(uv: flickerRises, scaleU: 1, scaleV: 10, turnsU: 0, turnsV: 0, octaves: 1, gain: 0.5, noiseDistance: .Euclidean, angle: 0, frequency: 2, spread: 0, seconds: 10, noise: 'perlin', stretch: true, seed: 8)",
+        "leans = image.displace(picture: body, map: lean, mask: looseAtTheTop, strength: 0.8, direction: 0, readMapAs: 'amount')",
+        "flickers = image.displace(picture: leans, map: flicker, mask: looseAtTheTop, strength: 0.22, direction: 90, readMapAs: 'amount')",
+        "yellowLight = image.colorRamp(flickers, startRed: 0, startGreen: 0, startBlue: 0, startAlpha: 1, endRed: 3, endGreen: 2.3, endBlue: 1.1, endAlpha: 1, lower: 0, upper: 1, keys: @)",
+        "dimAroundTheWick = image.colorRamp(up, startRed: 0, startGreen: 0, startBlue: 0, startAlpha: 1, endRed: 0.5, endGreen: 0.5, endBlue: 0.5, endAlpha: 1, lower: 0, upper: 1, keys: @, between: 'linear')",
+        "blueRim = image.colorRamp(flickers, startRed: 0, startGreen: 0, startBlue: 0, startAlpha: 1, endRed: 0.006, endGreen: 0.006, endBlue: 0.012, endAlpha: 1, lower: 0, upper: 1, keys: @)",
+        "onlyBelow = image.curve(up, curve: @, outside: 'hold')",
+        "blueAtTheBase = blueRim * onlyBelow",
+        "light = yellowLight * dimAroundTheWick",
+        "flame = light + blueAtTheBase",
+        "opacityAtMost1 = image.constant(red: 1000, green: 1000, blue: 1000, alpha: 1)",
+        "opacity0To1 = image.clamp(flame, 0, opacityAtMost1)",
+        "image.result(color: opacity0To1)"
+      ],
+      "data": {
+        "sideToSide": {
+          "values": {
+            "curve": {
+              "type": "curve",
+              "value": [
+                {"time":0,"value":-2,"in":6.451612903225807,"out":6.451612903225807},
+                {"time":0.31,"value":0,"in":6.5,"out":6.5},
+                {"time":0.4,"value":0.6,"in":5.2631578947368425,"out":5.2631578947368425},
+                {"time":0.5,"value":1},
+                {"time":0.6,"value":0.6,"in":-5.263157894736843,"out":-5.263157894736843},
+                {"time":0.69,"value":0,"in":-6.5,"out":-6.5},
+                {"time":1,"value":-2,"in":-6.451612903225805,"out":-6.451612903225805}
+              ]
+            }
+          }
+        },
+        "thinUpwards": {
+          "values": {
+            "curve": {
+              "type": "curve",
+              "value": [
+                {"time":0,"value":2.4,"in":-11.499999999999998,"out":-11.499999999999998},
+                {"time":0.1,"value":1.25,"in":-11.124999999999998,"out":-11.124999999999998},
+                {"time":0.16,"value":0.62,"in":-7.642857142857144,"out":-7.642857142857144},
+                {"time":0.24,"value":0.18,"in":-3.6470588235294117,"out":-3.6470588235294117},
+                {"time":0.33,"value":0,"in":-0.0833333333333333,"out":-0.0833333333333333},
+                {"time":0.48,"value":0.16,"in":1.6129032258064517,"out":1.6129032258064517},
+                {"time":0.64,"value":0.5,"in":2.3571428571428568,"out":2.3571428571428568},
+                {"time":0.76,"value":0.82,"in":2.7619047619047628,"out":2.7619047619047628},
+                {"time":0.85,"value":1.08,"in":4.916666666666668,"out":4.916666666666668},
+                {"time":1,"value":2,"in":6.133333333333332,"out":6.133333333333332}
+              ]
+            }
+          }
+        },
+        "looseAtTheTop": {
+          "values": {
+            "curve": {
+              "type": "curve",
+              "value": [
+                {"time":0,"value":0},
+                {"time":0.16,"value":0,"in":0.6666666666666666,"out":0.6666666666666666},
+                {"time":0.45,"value":0.3,"in":1.1904761904761905,"out":1.1904761904761905},
+                {"time":1,"value":1,"in":1.2727272727272725,"out":1.2727272727272725}
+              ]
+            }
+          }
+        },
+        "yellowLight": {
+          "values": {
+            "keys": {"type":"colorKeys","value":[{"position":0.08,"color":[0.25,0.06,0.01,1]},{"position":0.25,"color":[1.5,0.7,0.16,1]},{"position":0.6,"color":[2.6,1.7,0.62,1]}]}
+          }
+        },
+        "dimAroundTheWick": {
+          "values": {
+            "keys": {
+              "type": "colorKeys",
+              "value": [
+                {"position":0.17,"color":[0.02,0.006,0.001,1]},
+                {"position":0.27,"color":[0.085,0.04,0.011,1]},
+                {"position":0.36,"color":[0.32,0.22,0.12,1]},
+                {"position":0.48,"color":[0.85,0.8,0.72,1]},
+                {"position":0.58,"color":[1,1,1,1]}
+              ]
+            }
+          }
+        },
+        "blueRim": {"values":{"keys":{"type":"colorKeys","value":[{"position":0.14,"color":[0.015,0.05,0.2,1]},{"position":0.4,"color":[0.008,0.018,0.065,1]}]}}},
+        "onlyBelow": {
+          "values": {
+            "curve": {
+              "type": "curve",
+              "value": [
+                {"time":0,"value":1},
+                {"time":0.2,"value":1,"in":-2.5,"out":-2.5},
+                {"time":0.36,"value":0.1,"in":-4.545454545454546,"out":-4.545454545454546},
+                {"time":0.42,"value":0,"in":-0.15625,"out":-0.15625},
+                {"time":1,"value":0}
+              ]
+            }
+          }
+        },
+        "opacity0To1": {"held":{"c":{"type":"float","value":1}}}
+      },
+      "layout": {
+        "uv": {"x":30,"y":486,"title":"UV"},
+        "uvFromTheBase": {"x":360,"y":486,"title":"UV from the base"},
+        "up": {"x":690,"y":486,"title":"Up"},
+        "ownPlace": {"x":360,"y":768,"title":"Own place"},
+        "ownPlaceInTheNoise": {"x":690,"y":744,"title":"Own place in the noise"},
+        "across": {"x":690,"y":120,"title":"Across"},
+        "sideToSide": {"x":1020,"y":120,"title":"Side to side"},
+        "thinUpwards": {"x":1020,"y":378,"title":"Thin upwards"},
+        "body": {"x":1350,"y":237,"title":"Body"},
+        "looseAtTheTop": {"x":1020,"y":636,"title":"Loose at the top"},
+        "leanAPart": {"x":1770,"y":144,"title":"Lean, a part"},
+        "leanRises": {"x":2100,"y":144,"title":"Lean rises"},
+        "lean": {"x":2430,"y":126,"title":"Lean"},
+        "flickerAPart": {"x":2100,"y":444,"title":"Flicker, a part"},
+        "flickerRises": {"x":2430,"y":444,"title":"Flicker rises"},
+        "flicker": {"x":2760,"y":426,"title":"Flicker"},
+        "leans": {"x":2760,"y":120,"title":"Leans"},
+        "flickers": {"x":3090,"y":270,"title":"Flickers"},
+        "yellowLight": {"x":3510,"y":120,"title":"Yellow light"},
+        "dimAroundTheWick": {"x":3510,"y":378,"title":"Dim around the wick"},
+        "blueRim": {"x":3510,"y":636,"title":"Blue rim"},
+        "onlyBelow": {"x":3510,"y":894,"title":"Only below"},
+        "blueAtTheBase": {"x":3840,"y":636,"title":"Blue at the base"},
+        "light": {"x":3840,"y":354,"title":"Light"},
+        "flame": {"x":4170,"y":483,"title":"Flame"},
+        "opacityAtMost1": {"x":4170,"y":765,"title":"Opacity: at most 1"},
+        "opacity0To1": {"x":4500,"y":588,"title":"Opacity 0 to 1"},
+        "result": {"x":4870,"y":588,"title":"Image Result"}
+      },
+      "comments": [
+        {
+          "title": "1. The shape of the flame",
+          "x": 0,
+          "y": 0,
+          "values": {
+            "text": ["A Curve of the way across minus a Curve of the height: thin at the wick, wide, then a point.","横方向のカーブから高さのカーブを引いた形です。芯の所は細く、広がって、先がとがります。"],
+            "width": 1620,
+            "height": 1026
+          }
+        },
+        {
+          "title": "2. Calm air",
+          "x": 1740,
+          "y": 0,
+          "values": {
+            "text": [
+              "Lean is so slow that the flame leans only now and then. Flicker makes the tip long and short. Each candle has its own place in both.",
+              "「Lean」はとても遅いので、炎はときどき傾くだけです。「Flicker」は先を長く短くします。ろうそくごとに使う場所が違います。"
+            ],
+            "width": 1620,
+            "height": 726
+          }
+        },
+        {
+          "title": "3. Light",
+          "x": 3480,
+          "y": 0,
+          "values": {"text":["Yellow light above, dim and orange around the wick, and a blue rim at the base.","上は黄色い光、芯のまわりは暗いオレンジ、根元の縁は青です。"],"width":1660,"height":1152}
+        }
+      ],
+      "ids": {
+        "uv": "400793f4-e7e2-656f-f306-c090e6544a24",
+        "uvFromTheBase": "f054796c-2985-97b9-69b5-fb8df5559f82",
+        "up": "fea3c911-2d7a-b8d5-5b35-31e7273a6027",
+        "ownPlace": "50816925-acb7-b12c-6866-565ff80eeed5",
+        "ownPlaceInTheNoise": "87ef8bb7-bde8-c093-4e0c-9cffb3c11b83",
+        "across": "82275cb3-7701-6444-66ec-693bb23a4492",
+        "sideToSide": "03b7ec73-ead7-7582-45dd-d8491d4a19a7",
+        "thinUpwards": "590c6b92-45df-d22e-7172-379ff6203651",
+        "body": "d54b7b91-2bba-8508-26c1-699ffb45d88b",
+        "looseAtTheTop": "9560b5b4-4f81-3567-471d-278dd7920baa",
+        "leanAPart": "84f58c4f-48c8-60dc-b97a-d658b6b55f0e",
+        "leanRises": "5f5814a3-300e-3ecc-5cee-d71ab6683681",
+        "lean": "cac22829-5d4d-6867-391b-5b6642ff6119",
+        "flickerAPart": "45b295f2-5a3f-d77a-c0d2-20c7e70a4020",
+        "flickerRises": "8885fa27-6b24-1a88-30d3-814ef62b650c",
+        "flicker": "df7dd8fe-2e21-bb89-63f7-cc9204af7812",
+        "leans": "9ec57703-7b7f-341b-8e7b-569b2c7e43b8",
+        "flickers": "670eacf0-9d8e-33a3-ccde-b0b4f4dad31c",
+        "yellowLight": "d186ddd8-7df3-5e44-2624-e42d0efa2215",
+        "dimAroundTheWick": "f391a3d3-1241-3ab3-be8f-3ceb8218653e",
+        "blueRim": "ae481a1f-443a-c0de-b582-fcb3d020764e",
+        "onlyBelow": "529593bc-177d-6a48-1c2c-d797744eeca9",
+        "blueAtTheBase": "78bb4cf4-1ca9-b3d4-0978-78c884797c50",
+        "light": "f601bb63-8350-7352-ac75-e831c7f3cd6d",
+        "flame": "f9dece3f-6831-b757-9334-e2910d5b2696",
+        "opacityAtMost1": "255d97de-ac7c-8458-046c-247550556e8f",
+        "opacity0To1": "54a9340b-e4dd-7e93-564b-101f9bd31ea6",
+        "result": "d1224011-2fd2-a78a-fab1-cc52451e893a"
+      },
+      "links": {
+        "ownPlace": "00000004-0357-0000-0000-00000000002a"
+      }
+    },
+    "Flame": {
+      "code": [
+        "emission = emission()",
+        "spawn = particle.spawn()",
+        "update = particle.update()",
+        "Material : input Material",
+        "cpuSpriteRenderer = particle.spriteDraw(material: Material)"
+      ],
+      "layout": {
+        "emission": {"x":0,"y":0,"title":"Emission"},
+        "spawn": {"x":0,"y":276,"title":"Spawn"},
+        "update": {"x":0,"y":414,"title":"Update"},
+        "Material": {"x":0,"y":138},
+        "cpuSpriteRenderer": {"x":330,"y":120,"title":"CPU Sprite Renderer"}
+      },
+      "ids": {
+        "emission": "314d9e1f-4a06-499f-b54b-c8ef59e1cb1b",
+        "spawn": "d3dc20c7-c086-48bd-afb4-edb3fffc42de",
+        "update": "4358d9cc-be48-4c36-81c8-39c3128b4162",
+        "Material": "78c4c90e-607c-4cfb-a45c-9ab5290ca6fd",
+        "cpuSpriteRenderer": "fb1af5bd-5690-4feb-96a2-c76d5b1ad371"
+      }
+    },
+    "Flame/emission": {
+      "code": [
+        "emissionStart = emissionStart()",
+        "on emissionStart {",
+        "  initialBurst = burst(value: 1)",
+        "}",
+        "emitterRate = emitterRate(rate: 0)",
+        "add = emitterRate + initialBurst",
+        "output `Spawn requests` = add"
+      ],
+      "layout": {
+        "emissionStart": {"x":0,"y":162,"title":"Emission Start"},
+        "initialBurst": {"x":330,"y":162,"title":"Initial Burst"},
+        "emitterRate": {"x":330,"y":0,"title":"Emitter Rate"},
+        "add": {"x":782,"y":69,"title":"Add"},
+        "Spawn requests": {"x":1152,"y":69}
+      },
+      "ids": {
+        "emissionStart": "1b27db22-4bfb-beba-a8a1-e54533b1ae0b",
+        "initialBurst": "b3603e87-2475-18d6-fc01-25d3901e8fff",
+        "emitterRate": "bc99a877-82da-2334-6ee0-14782515dcfb",
+        "add": "f9001ed0-cb6e-ed21-97e2-4710af8cd9e8",
+        "Spawn requests": "16982293-bd38-bb82-4054-bbd5130d6e8c"
+      }
+    },
+    "Flame/spawn": {
+      "code": [
+        "spawn = particle.stageEvent()",
+        "on spawn {",
+        "  spawnOutput = particle.write(position: namedRerouteUsage, color: namedRerouteUsage4, size: namedRerouteUsage3, life: namedRerouteUsage2)",
+        "}",
+        "itsPlace = randomVector3(sampleIndex: 3, min: (0, 0.045, 0), max: (0, 0.045, 0))",
+        "emitterInput = particle.emitterInput()",
+        "placeAtTheEmitter = transformPoint(matrix: emitterInput, point: itsPlace)",
+        "initializeParticle = group(`Life Min`: 1000000, `Life Max`: 1000000, Size: (0.07, 0.12), `Size Random`: 0, Color: (1, 1, 1, 1))",
+        "anyPartOfTheNoise = randomFloat(sampleIndex: 5, min: 0, max: 1)",
+        "on spawnOutput {",
+        "  particle.setMaterial(value: anyPartOfTheNoise, parameterName: 'Own place')",
+        "}",
+        "namedRerouteDeclaration(in: placeAtTheEmitter, name: 'Place at the emitter')",
+        "namedRerouteUsage = namedRerouteUsage(name: 'Place at the emitter')",
+        "namedRerouteDeclaration2 = namedRerouteDeclaration(in: initializeParticle, name: 'Initialize Particle')",
+        "namedRerouteUsage2 = namedRerouteUsage(name: 'Initialize Particle')",
+        "namedRerouteDeclaration3 = namedRerouteDeclaration(in: initializeParticle.Size2, name: 'Initialize Particle (o_c148692979d50d0bfe702280826744df)')",
+        "namedRerouteUsage3 = namedRerouteUsage(name: 'Initialize Particle (o_c148692979d50d0bfe702280826744df)')",
+        "namedRerouteDeclaration4 = namedRerouteDeclaration(in: initializeParticle.Color2, name: 'Initialize Particle (o_273c84e7abee09c5098b2a044cd8a987)')",
+        "namedRerouteUsage4 = namedRerouteUsage(name: 'Initialize Particle (o_273c84e7abee09c5098b2a044cd8a987)')"
+      ],
+      "data": {
+        "placeAtTheEmitter": {"held":{"point":{"type":"vector3","value":[0,0,0]}}},
+        "initializeParticle": {"GroupAsset":{"Id":"29000000-0000-4000-8000-000000000018","Revision":1,"Locked":true}}
+      },
+      "layout": {
+        "spawn": {"x":1357,"y":120,"title":"Spawn"},
+        "spawnOutput": {"x":1687,"y":316,"title":"Spawn output"},
+        "itsPlace": {"x":30,"y":378,"title":"Its place"},
+        "emitterInput": {"x":30,"y":120,"title":"Emitter Input"},
+        "placeAtTheEmitter": {"x":497,"y":237,"title":"Place at the emitter"},
+        "initializeParticle": {"x":30,"y":1026,"title":"Initialize Particle"},
+        "anyPartOfTheNoise": {"x":1687,"y":648,"title":"Any part of the noise"},
+        "setMaterial": {"x":2057,"y":479,"title":"Tell the material"},
+        "namedRerouteDeclaration": {"x":937,"y":237,"title":"Named Reroute Declaration"},
+        "namedRerouteUsage": {"x":1357,"y":258,"title":"Named Reroute Usage"},
+        "namedRerouteDeclaration2": {"x":482,"y":912,"title":"Named Reroute Declaration"},
+        "namedRerouteUsage2": {"x":1357,"y":672,"title":"Named Reroute Usage"},
+        "namedRerouteDeclaration3": {"x":482,"y":1050,"title":"Named Reroute Declaration"},
+        "namedRerouteUsage3": {"x":1357,"y":534,"title":"Named Reroute Usage"},
+        "namedRerouteDeclaration4": {"x":482,"y":1188,"title":"Named Reroute Declaration"},
+        "namedRerouteUsage4": {"x":1357,"y":396,"title":"Named Reroute Usage"}
+      },
+      "comments": [
+        {
+          "title": "Place",
+          "x": 0,
+          "y": 0,
+          "values": {"text":["The middle of the sprite: the wick is 1.5 cm above the owner.","スプライトの中心です。芯は、持ち主の 1.5 cm 上にあります。"],"width":1207,"height":732}
+        },
+        {"title":"Size, and how long","x":0,"y":792,"values":{"text":["It burns as long as the effect plays.","エフェクトを再生している間、燃え続けます。"],"width":752,"height":570}},
+        {
+          "title": "Its own noise",
+          "x": 1327,
+          "y": 0,
+          "values": {
+            "text": [
+              "A random number for each particle of each copy. The material adds it to the place where it reads its noises.",
+              "粒ごと、置いたエフェクトごとに違う乱数です。マテリアルは、ノイズを読む場所にこの数を足します。"
+            ],
+            "width": 1040,
+            "height": 1002
+          }
+        }
+      ],
+      "ids": {
+        "spawn": "c4f97592-d57f-4c66-91fd-33f42939df06",
+        "spawnOutput": "f148be0d-9b10-4d3c-a401-3732c7c8e72e",
+        "itsPlace": "d2da8901-1c0d-48f9-ae0a-474abe2bb61c",
+        "emitterInput": "19802c8b-ed75-4eda-810a-58cd23cddb62",
+        "placeAtTheEmitter": "1e8cce94-d567-434c-9fc2-4d77259e8d54",
+        "initializeParticle": "a642f1ad-db57-496a-a444-9df578d531d0",
+        "anyPartOfTheNoise": "56f0f2d9-91d2-45d0-b83d-0d685cec7bb9",
+        "setMaterial": "6b705498-63cb-47fd-af4a-7f0e7224e589",
+        "namedRerouteDeclaration": "07dc1d4c-14a3-43f9-bc4e-a2148e7a18fb",
+        "namedRerouteUsage": "94d91494-93d1-4817-a152-c4b007aaf693",
+        "namedRerouteDeclaration2": "ac776798-71fb-4fbc-8602-27b527449e00",
+        "namedRerouteUsage2": "5ccfbc68-eb16-48de-8561-5ae733510e38",
+        "namedRerouteDeclaration3": "6d70440a-d2c8-405e-ab63-9260b3a8d9eb",
+        "namedRerouteUsage3": "7253fc62-79cc-4edf-80de-dc9237f691b0",
+        "namedRerouteDeclaration4": "0207533d-54c1-4d84-b9aa-43db1d18c386",
+        "namedRerouteUsage4": "ca26a2bf-cbde-42a9-8660-5d04b154801b"
+      }
+    },
+    "Flame/spawn/initializeParticle": {
+      "code": [
+        "`Life Min` : input Float = 1",
+        "`Life Max` : input Float = 2",
+        "Size : input Vector2 = (0.2, 0.2)",
+        "`Size Random` : input Float = 0",
+        "Color : input Color = (1, 1, 1, 1)",
+        "`Rotation Min (deg)` : input Float = 0",
+        "`Rotation Max (deg)` : input Float = 0",
+        "Mass : input Float = 1",
+        "particleSeed = particle.read()",
+        "randomLife = randomFloat(seed: particleSeed.seed, sampleIndex: 1000, min: `Life Min`, max: `Life Max`)",
+        "sizeVariationLow = 1 - `Size Random`",
+        "sizeVariationHigh = 1 + `Size Random`",
+        "randomSizeScale = randomFloat(seed: particleSeed.seed, sampleIndex: 1001, min: sizeVariationLow, max: sizeVariationHigh)",
+        "startSize2 = scalarToVector2(randomSizeScale)",
+        "startSize = Size * startSize2",
+        "randomRotation = randomFloat(seed: particleSeed.seed, sampleIndex: 1002, min: `Rotation Min (deg)`, max: `Rotation Max (deg)`)",
+        "rotationRad = randomRotation * 0.017453292519943295",
+        "safeMass = max(Mass, 1E-06)",
+        "_1Mass = 1 / safeMass",
+        "output Life = randomLife",
+        "output Size2 = startSize",
+        "output Color2 = Color",
+        "output Rotation = rotationRad",
+        "output `Inverse Mass` = _1Mass"
+      ],
+      "settings": {
+        "ExposedItems": [
+          {
+            "Id": "2a619be2-ee79-b42c-fca0-9257dabf2fb0",
+            "Name": "Life Min",
+            "Description": "",
+            "Category": "Settings",
+            "Order": 0,
+            "Editor": "parameter",
+            "Targets": [{"Line":"Life Min","ParameterId":"value"}]
+          },
+          {
+            "Id": "f27a0d6c-8162-10e1-0781-137e0696c941",
+            "Name": "Life Max",
+            "Description": "",
+            "Category": "Settings",
+            "Order": 1,
+            "Editor": "parameter",
+            "Targets": [{"Line":"Life Max","ParameterId":"value"}]
+          },
+          {
+            "Id": "2851ae11-de7a-e365-482b-65717c3c86ce",
+            "Name": "Size",
+            "Description": "",
+            "Category": "Settings",
+            "Order": 2,
+            "Editor": "parameter",
+            "Targets": [{"Line":"Size","ParameterId":"value"}]
+          },
+          {
+            "Id": "6f234532-14df-76f6-f7fc-0e9f0f3b83e2",
+            "Name": "Size Random",
+            "Description": "",
+            "Category": "Settings",
+            "Order": 3,
+            "Editor": "parameter",
+            "Targets": [{"Line":"Size Random","ParameterId":"value"}]
+          },
+          {
+            "Id": "941ec3b1-6c94-2669-96a8-9e6a26ec2feb",
+            "Name": "Color",
+            "Description": "",
+            "Category": "Settings",
+            "Order": 4,
+            "Editor": "parameter",
+            "Targets": [{"Line":"Color","ParameterId":"value"}]
+          },
+          {
+            "Id": "54f03380-d28e-5cf0-61b6-69beddc06671",
+            "Name": "Rotation Min (deg)",
+            "Description": "",
+            "Category": "Settings",
+            "Order": 5,
+            "Editor": "parameter",
+            "Targets": [{"Line":"Rotation Min (deg)","ParameterId":"value"}]
+          },
+          {
+            "Id": "09895b43-b0d4-894b-66a0-411fcd6c2582",
+            "Name": "Rotation Max (deg)",
+            "Description": "",
+            "Category": "Settings",
+            "Order": 6,
+            "Editor": "parameter",
+            "Targets": [{"Line":"Rotation Max (deg)","ParameterId":"value"}]
+          },
+          {
+            "Id": "114cafce-1f53-6e02-c36d-8814b13d8abe",
+            "Name": "Mass",
+            "Description": "",
+            "Category": "Settings",
+            "Order": 7,
+            "Editor": "parameter",
+            "Targets": [{"Line":"Mass","ParameterId":"value"}]
+          }
+        ]
+      },
+      "layout": {
+        "Life Min": {"x":0,"y":1095},
+        "Life Max": {"x":0,"y":1233},
+        "Size": {"x":1070,"y":0},
+        "Size Random": {"x":0,"y":182},
+        "Color": {"x":0,"y":1386},
+        "Rotation Min (deg)": {"x":0,"y":668},
+        "Rotation Max (deg)": {"x":0,"y":806},
+        "Mass": {"x":0,"y":944},
+        "particleSeed": {"x":0,"y":320,"title":"Particle Seed"},
+        "randomLife": {"x":330,"y":1080,"title":"Random Life"},
+        "sizeVariationLow": {"x":330,"y":129,"title":"Size Variation Low"},
+        "sizeVariationHigh": {"x":330,"y":315,"title":"Size Variation High"},
+        "randomSizeScale": {"x":700,"y":138,"title":"Random Size Scale"},
+        "startSize2": {"x":1070,"y":138,"title":"Start Size ×2"},
+        "startSize": {"x":1447,"y":57,"title":"Start Size"},
+        "randomRotation": {"x":330,"y":599,"title":"Random Rotation"},
+        "rotationRad": {"x":700,"y":599,"title":"Rotation (rad)"},
+        "safeMass": {"x":330,"y":894,"title":"Safe Mass"},
+        "_1Mass": {"x":700,"y":846,"title":"1 / Mass"},
+        "Life": {"x":700,"y":1080},
+        "Size2": {"x":1824,"y":57,"title":"Size"},
+        "Color2": {"x":330,"y":1386,"title":"Color"},
+        "Rotation": {"x":1070,"y":599},
+        "Inverse Mass": {"x":1070,"y":846}
+      },
+      "ids": {
+        "Life Min": "add438a8-9578-34c8-0bfe-f907903fb091",
+        "Life Max": "fbc3814a-e01b-7e41-6bc7-87945ff5faf4",
+        "Size": "f8ceab09-31fe-4871-0470-885bccd2f0cc",
+        "Size Random": "b34293cb-c421-4535-0092-23a526ad5b45",
+        "Color": "985a11b0-252a-2670-e11d-029431f58a24",
+        "Rotation Min (deg)": "bf1a2290-f4bc-a45e-53c7-9903320472b5",
+        "Rotation Max (deg)": "2fcb7e2b-da37-cf68-86c6-2837f9181498",
+        "Mass": "4ed7b3b7-eb5b-6254-8be5-4e9fa421ecf8",
+        "particleSeed": "9724416c-a3a7-f408-a0c6-a6bd569e5905",
+        "randomLife": "2987c642-fa83-e898-30cd-e99e868a5b11",
+        "sizeVariationLow": "a38549c4-7f97-5135-fa75-5b88511639fd",
+        "sizeVariationHigh": "8aa1f355-18f3-9fcc-585d-c8caab493ab8",
+        "randomSizeScale": "e22db8df-90ca-c10b-2c86-a799ebd2dcce",
+        "startSize2": "cd42d0fe-3ddf-14c2-4e58-2951dea09db6",
+        "startSize": "81d50335-e030-ddeb-6f2f-8e8b53d5ecd0",
+        "randomRotation": "8d46f10c-c70b-342e-d72e-ca9a8cf438dc",
+        "rotationRad": "6ba2c292-dd1a-c6a5-274f-0c9ca835efda",
+        "safeMass": "2374e685-ba0b-615c-cc79-818e2f2a0761",
+        "_1Mass": "4094791e-95a4-966c-05ca-a6fadd38fe23",
+        "Life": "2f9232be-f355-9bc5-ffe1-f8b6bc38f202",
+        "Size2": "c1486929-79d5-0d0b-fe70-2280826744df",
+        "Color2": "273c84e7-abee-09c5-098b-2a044cd8a987",
+        "Rotation": "7d4c31c0-79f3-b49a-9aea-6b08134b0e79",
+        "Inverse Mass": "7a8b3b1e-65bf-a611-5e48-30be69c79c59"
+      }
+    },
+    "Flame/update": {
+      "code": [
+        "update = particle.stageEvent()",
+        "on update {",
+        "  particle.write(position: movedLikeTheOwner)",
+        "}",
+        "particleAttributes = particle.read()",
+        "movedLikeTheOwner = transformPoint(matrix: emitterInput.deltaMatrix, point: particleAttributes)",
+        "emitterInput = particle.emitterInput()"
+      ],
+      "layout": {
+        "update": {"x":372,"y":120,"title":"Update"},
+        "write": {"x":812,"y":159,"title":"Update output"},
+        "particleAttributes": {"x":30,"y":378,"title":"Particle attributes"},
+        "movedLikeTheOwner": {"x":372,"y":258,"title":"Moved like the owner"},
+        "emitterInput": {"x":30,"y":120,"title":"Emitter Input"}
+      },
+      "comments": [
+        {
+          "title": "Goes with its owner",
+          "x": 0,
+          "y": 0,
+          "values": {"text":["Delta Matrix is how the owner moved since the last step.","Delta Matrix は、持ち主が前のステップから動いた分です。"],"width":1082,"height":726}
+        }
+      ],
+      "ids": {
+        "update": "2d949bc5-cbe3-4067-9a05-b3139eff9e9e",
+        "write": "3b8c7815-9a6c-4c03-9e9c-87f2492aa7b0",
+        "particleAttributes": "f777f138-5df4-4f52-a1e6-121b8a6c8bcb",
+        "movedLikeTheOwner": "0cd7e3ba-ecf0-4861-8028-e59eb3e0853b",
+        "emitterInput": "132d12a6-c40e-43e3-9741-f35efb63a32d"
+      }
+    },
+    "Flame/cpuSpriteRenderer": {
+      "code": [
+        "facing = render.facing(mode: int 2, axis: (0, 1, 0))",
+        "rollAxes = render.rollAxes(right: facing, up: facing.up, angle: renderParticle.rotation)",
+        "renderParticle = render.particle()",
+        "render.output(position: renderParticle, right: rollAxes, up: rollAxes.up, size: renderParticle.size, color: renderParticle.color)"
+      ],
+      "layout": {
+        "facing": {"x":0,"y":348,"title":"Facing"},
+        "rollAxes": {"x":460,"y":195,"title":"Roll Axes"},
+        "renderParticle": {"x":0,"y":0,"title":"Render Particle"},
+        "output": {"x":900,"y":171,"title":"Render Output"}
+      },
+      "ids": {
+        "facing": "8d4bd234-fe56-4237-bca4-08ea2c5d1679",
+        "rollAxes": "0b103e87-bfb9-42c9-9b67-a5865ecabed7",
+        "renderParticle": "60c72b46-961a-4433-b376-218ca1d543d9",
+        "output": "4ea8d782-04e6-4878-b0da-e3a6f8364bdd"
+      }
+    }
+  },
+  "dependencies": {
+    "ToolVersion": "0.0.0-dev",
+    "ProjectFormatVersion": 1,
+    "PackageFormatVersion": 1,
+    "CustomNodes": [],
+    "Groups": [
+      {
+        "Id": "29000000-0000-4000-8000-000000000018",
+        "Revision": 1
+      }
+    ],
+    "EngineAssets": []
+  },
+  "history": {
+    "RootId": "8de029a1-f46c-4efc-8855-68de8965922d",
+    "CurrentNodeId": "8de029a1-f46c-4efc-8855-68de8965922d",
+    "TimelineRevisionId": "d21dbae0-ce79-4e5a-9685-ba894a293f5c",
+    "NextBranchNumber": 1,
+    "Entries": [
+      {
+        "Id": "8de029a1-f46c-4efc-8855-68de8965922d",
+        "Description": "Start",
+        "BranchName": "Main"
+      }
+    ],
+    "Archives": []
+  }
 }

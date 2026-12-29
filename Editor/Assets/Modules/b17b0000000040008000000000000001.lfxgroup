@@ -1,3520 +1,12 @@
 {
-  "FormatVersion": 1,
-  "Id": "b17b0000-0000-4000-8000-000000000001",
-  "Name": "World Look At",
-  "Revision": 1,
-  "Locked": true,
-  "Graph": {
-    "Nodes": [
-      {
-        "Id": "c370adbd-6411-0669-9146-f0db6f673d65",
-        "Kind": "GroupInputVector3",
-        "Name": "Position",
-        "X": 30,
-        "Y": 420,
-        "PortType": "FloatX3",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "value",
-            "Type": "vector3",
-            "Value": [
-              0,
-              0,
-              0
-            ]
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "dcbb4ee2-b7eb-a993-1373-d766ef7cf954",
-        "Kind": "GroupInputVector3",
-        "Name": "Target",
-        "X": 30,
-        "Y": 120,
-        "PortType": "FloatX3",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "value",
-            "Type": "vector3",
-            "Value": [
-              1,
-              0,
-              0
-            ]
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "0467399f-5416-1249-e739-fd920c0fd35e",
-        "Kind": "GroupInputVector3",
-        "Name": "World Up",
-        "X": 30,
-        "Y": 282,
-        "PortType": "FloatX3",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "value",
-            "Type": "vector3",
-            "Value": [
-              0,
-              0,
-              1
-            ]
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "78790f6b-90c3-cd7c-b2a7-3f03efca32e6",
-        "Kind": "GroupInputVector3",
-        "Name": "Local Forward",
-        "X": 30,
-        "Y": 1072,
-        "PortType": "FloatX3",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "value",
-            "Type": "vector3",
-            "Value": [
-              1,
-              0,
-              0
-            ]
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "4de6343f-79cb-de39-13bb-a789e04749a7",
-        "Kind": "GroupInputVector3",
-        "Name": "Local Up",
-        "X": 30,
-        "Y": 1231,
-        "PortType": "FloatX3",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "value",
-            "Type": "vector3",
-            "Value": [
-              0,
-              0,
-              1
-            ]
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "02eea385-4d71-5ff5-6eaa-87fbf310866b",
-        "Kind": "GroupInputVector3",
-        "Name": "Scale",
-        "X": 477,
-        "Y": 1988,
-        "PortType": "FloatX3",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "value",
-            "Type": "vector3",
-            "Value": [
-              1,
-              1,
-              1
-            ]
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "1c375c74-4999-0207-8566-a53dddf8502a",
-        "Kind": "GroupInputVector3",
-        "Name": "Pivot",
-        "X": 30,
-        "Y": 1802,
-        "PortType": "FloatX3",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "value",
-            "Type": "vector3",
-            "Value": [
-              0,
-              0,
-              0
-            ]
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "46bd40ba-5bf9-5fdb-1c57-0aa5bc771089",
-        "Kind": "GroupInputFloat",
-        "Name": "Tolerance",
-        "X": 7998,
-        "Y": 396,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "value",
-            "Type": "float",
-            "Value": 1E-06
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "b9a2ac90-2a0d-a97b-0993-10b77bf8e1e6",
-        "Kind": "Max",
-        "Name": "minimum tolerance",
-        "X": 8328,
-        "Y": 396,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "b",
-            "Type": "float",
-            "Value": 1E-12
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "3cbf4308-3938-cd32-879d-e4426cb2590f",
-        "Kind": "SubtractVector3",
-        "Name": "target direction",
-        "X": 477,
-        "Y": 120,
-        "PortType": "FloatX3",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "cd707faa-7c66-0949-06e1-3c7eab8a6837",
-        "Kind": "NormalizeVector3",
-        "Name": "unit world up",
-        "X": 477,
-        "Y": 282,
-        "PortType": "FloatX3",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "c0ff0857-095e-aa92-9184-15946a6a4cbc",
-        "Kind": "NormalizeVector3",
-        "Name": "world: forward",
-        "X": 4571,
-        "Y": 363,
-        "PortType": "FloatX3",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "7253cc0e-2a15-9218-7e5b-c0c24e2437b7",
-        "Kind": "NormalizeVector3",
-        "Name": "world: unit up",
-        "X": 4571,
-        "Y": 225,
-        "PortType": "FloatX3",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "c6a07353-76a5-dfcc-51f3-8de1ef88b6dc",
-        "Kind": "CrossVector3",
-        "Name": "world: cross",
-        "X": 5011,
-        "Y": 282,
-        "PortType": "FloatX3",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "ce62410e-cf1c-61e9-24ce-501673102257",
-        "Kind": "NormalizeVector3",
-        "Name": "world: right",
-        "X": 5451,
-        "Y": 411,
-        "PortType": "FloatX3",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "3cc2ce4c-676c-1df1-e1ea-4865b0b6da7b",
-        "Kind": "CrossVector3",
-        "Name": "world: up",
-        "X": 5891,
-        "Y": 492,
-        "PortType": "FloatX3",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "fc7d7361-cb58-3c5d-e206-bc6508ec47c8",
-        "Kind": "BreakVector3",
-        "Name": "world: column 0",
-        "X": 6331,
-        "Y": 120,
-        "PortType": "FloatX3",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "793a3a1d-0310-a1c1-93d1-3a016d62c2f6",
-        "Kind": "BreakVector3",
-        "Name": "world: column 1",
-        "X": 6331,
-        "Y": 306,
-        "PortType": "FloatX3",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "98474620-fad5-c57f-410a-5e6bf6dd4a5f",
-        "Kind": "BreakVector3",
-        "Name": "world: column 2",
-        "X": 6331,
-        "Y": 492,
-        "PortType": "FloatX3",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "60eac58e-c7e8-ce57-6fe4-e771dfc69110",
-        "Kind": "BreakVector3",
-        "Name": "world: column 3",
-        "X": 6331,
-        "Y": 678,
-        "PortType": "FloatX3",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "457e7774-76c9-c0f1-662e-4ec49d3ffb40",
-        "Kind": "MatrixCompose",
-        "Name": "world: matrix",
-        "X": 7031,
-        "Y": 363,
-        "PortType": "Matrix",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "a8d2976f-ed95-83ae-98bf-2e844c0037d3",
-        "Kind": "ComposeVector4",
-        "Name": "world: row 0",
-        "X": 6661,
-        "Y": 177,
-        "PortType": "FloatX4",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "2bc193f0-3cf6-8f3c-5f18-b22bfa89ee90",
-        "Kind": "ComposeVector4",
-        "Name": "world: row 1",
-        "X": 6661,
-        "Y": 387,
-        "PortType": "FloatX4",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "e7637738-d359-d3b5-0176-2882978f1fbc",
-        "Kind": "ComposeVector4",
-        "Name": "world: row 2",
-        "X": 6661,
-        "Y": 597,
-        "PortType": "FloatX4",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "02057a28-4822-fe64-3239-25bd34781361",
-        "Kind": "LengthVector3",
-        "Name": "world: direction valid: length",
-        "X": 8768,
-        "Y": 137,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "8ccd2bf8-b6ff-eec9-4690-c360404727e8",
-        "Kind": "Subtract",
-        "Name": "world: direction valid: excess",
-        "X": 9208,
-        "Y": 171,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "5bdb76f6-2ee8-2137-1af2-c4d5e50c5c20",
-        "Kind": "Sign",
-        "Name": "world: direction valid: sign",
-        "X": 9578,
-        "Y": 183,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "8c50760e-3671-6264-fa3f-d9e51d93f4a8",
-        "Kind": "Max",
-        "Name": "world: direction valid",
-        "X": 9948,
-        "Y": 205,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "b",
-            "Type": "float",
-            "Value": 0
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "2e7b03a5-d9d8-b354-43c4-4b1dac952d7a",
-        "Kind": "LengthVector3",
-        "Name": "world: up valid: length",
-        "X": 8328,
-        "Y": 258,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "af38a617-703a-7d05-dfd0-0e33b594f8af",
-        "Kind": "Subtract",
-        "Name": "world: up valid: excess",
-        "X": 8768,
-        "Y": 275,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "cf0e3ef6-e717-f03d-1d04-b14383e9bd32",
-        "Kind": "Sign",
-        "Name": "world: up valid: sign",
-        "X": 9208,
-        "Y": 333,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "3252e767-df80-512c-3d37-f4e26c95c1bf",
-        "Kind": "Max",
-        "Name": "world: up valid",
-        "X": 9578,
-        "Y": 321,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "b",
-            "Type": "float",
-            "Value": 0
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "1540a8de-c917-fe40-5843-00a49b4dba93",
-        "Kind": "LengthVector3",
-        "Name": "world: cross valid: length",
-        "X": 8328,
-        "Y": 582,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "07f23934-8ff2-6719-9462-a0e1e5cd29e6",
-        "Kind": "Subtract",
-        "Name": "world: cross valid: excess",
-        "X": 8768,
-        "Y": 575,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "44880540-d243-0fbe-d0e5-9c9a1817c238",
-        "Kind": "Sign",
-        "Name": "world: cross valid: sign",
-        "X": 9208,
-        "Y": 507,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "1f897184-c17f-1ec0-7cbb-0bfce5578104",
-        "Kind": "Max",
-        "Name": "world: cross valid",
-        "X": 9578,
-        "Y": 507,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "b",
-            "Type": "float",
-            "Value": 0
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "03e7ef76-7842-44ce-53e9-560b42fe0ef2",
-        "Kind": "Multiply",
-        "Name": "world: up and cross valid",
-        "X": 9948,
-        "Y": 391,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "60e61d39-8c18-75a1-c44e-cfca9c12d1bc",
-        "Kind": "Multiply",
-        "Name": "world: valid",
-        "X": 10318,
-        "Y": 286,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "3176538b-b656-3555-f053-ad8a9727b48e",
-        "Kind": "FloatX3",
-        "Name": "origin",
-        "X": 1797,
-        "Y": 1434,
-        "PortType": "FloatX3",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "value",
-            "Type": "vector3",
-            "Value": [
-              0,
-              0,
-              0
-            ]
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "54fa37e5-1bff-22b6-672b-080f4d93e29c",
-        "Kind": "NormalizeVector3",
-        "Name": "local: forward",
-        "X": 477,
-        "Y": 1231,
-        "PortType": "FloatX3",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "e68c3889-fbe4-1ab3-9bc3-a2bd479c8033",
-        "Kind": "NormalizeVector3",
-        "Name": "local: unit up",
-        "X": 477,
-        "Y": 1093,
-        "PortType": "FloatX3",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "5e1f8c41-7fa9-2a53-e106-a84b9c25357c",
-        "Kind": "CrossVector3",
-        "Name": "local: cross",
-        "X": 917,
-        "Y": 1172,
-        "PortType": "FloatX3",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "80b44d7c-2fd6-e288-17a8-8b10a898b285",
-        "Kind": "NormalizeVector3",
-        "Name": "local: right",
-        "X": 1357,
-        "Y": 1103,
-        "PortType": "FloatX3",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "1ff8c8f2-3114-7126-89c8-c77721224622",
-        "Kind": "CrossVector3",
-        "Name": "local: up",
-        "X": 1797,
-        "Y": 1248,
-        "PortType": "FloatX3",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "26d94a9c-a240-3e0f-9b27-045f8549817f",
-        "Kind": "BreakVector3",
-        "Name": "local: column 0",
-        "X": 2244,
-        "Y": 876,
-        "PortType": "FloatX3",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "af69848f-3b88-1e0f-0828-5e6dc7fef41e",
-        "Kind": "BreakVector3",
-        "Name": "local: column 1",
-        "X": 2244,
-        "Y": 1062,
-        "PortType": "FloatX3",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "56141b87-c777-9961-297d-b3e3065169f0",
-        "Kind": "BreakVector3",
-        "Name": "local: column 2",
-        "X": 2244,
-        "Y": 1248,
-        "PortType": "FloatX3",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "f9c5516e-1896-d7d9-deea-408872a7ab36",
-        "Kind": "BreakVector3",
-        "Name": "local: column 3",
-        "X": 2244,
-        "Y": 1434,
-        "PortType": "FloatX3",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "cad4f07b-ee91-eabd-8526-300f4e65f6b6",
-        "Kind": "MatrixCompose",
-        "Name": "local: matrix",
-        "X": 2944,
-        "Y": 1119,
-        "PortType": "Matrix",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "e2f6dcf7-9e6c-751f-c74a-bf2af5c91347",
-        "Kind": "ComposeVector4",
-        "Name": "local: row 0",
-        "X": 2574,
-        "Y": 933,
-        "PortType": "FloatX4",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "0b5b2f9a-bcc3-0e82-090d-ff3014dd98cf",
-        "Kind": "ComposeVector4",
-        "Name": "local: row 1",
-        "X": 2574,
-        "Y": 1143,
-        "PortType": "FloatX4",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "5c18a113-2b19-9e44-1c6e-41adf54df492",
-        "Kind": "ComposeVector4",
-        "Name": "local: row 2",
-        "X": 2574,
-        "Y": 1353,
-        "PortType": "FloatX4",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "b1bf0816-fd68-6ba2-d5a4-9e9d0a8c9db3",
-        "Kind": "LengthVector3",
-        "Name": "local: direction valid: length",
-        "X": 11878,
-        "Y": 339,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "b132b48f-6a40-ddb6-00f6-7a96103ffb05",
-        "Kind": "Subtract",
-        "Name": "local: direction valid: excess",
-        "X": 12318,
-        "Y": 333,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "bfafb2c9-bc66-357b-96b8-3d152f974974",
-        "Kind": "Sign",
-        "Name": "local: direction valid: sign",
-        "X": 12688,
-        "Y": 345,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "4546df28-cd80-0c5b-1b8b-9aeb09294606",
-        "Kind": "Max",
-        "Name": "local: direction valid",
-        "X": 13058,
-        "Y": 366,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "b",
-            "Type": "float",
-            "Value": 0
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "f15ec056-b945-670e-49f8-0a47c8fee9ea",
-        "Kind": "LengthVector3",
-        "Name": "local: up valid: length",
-        "X": 11438,
-        "Y": 534,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "8ec3952a-7d48-6133-8406-ce59e98af2e5",
-        "Kind": "Subtract",
-        "Name": "local: up valid: excess",
-        "X": 11878,
-        "Y": 495,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "d10b7e37-9304-dba9-1518-45703abd97db",
-        "Kind": "Sign",
-        "Name": "local: up valid: sign",
-        "X": 12318,
-        "Y": 495,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "ec88455e-f220-487c-ade3-99851a228dfe",
-        "Kind": "Max",
-        "Name": "local: up valid",
-        "X": 12688,
-        "Y": 483,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "b",
-            "Type": "float",
-            "Value": 0
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "ca8af466-dd6a-2272-f840-11f9f99acc95",
-        "Kind": "LengthVector3",
-        "Name": "local: cross valid: length",
-        "X": 11438,
-        "Y": 672,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "26f435f8-301f-7ef3-32aa-09da1945ebff",
-        "Kind": "Subtract",
-        "Name": "local: cross valid: excess",
-        "X": 11878,
-        "Y": 669,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "e4d40d81-2a8e-61df-a3bd-5d6ba34d486e",
-        "Kind": "Sign",
-        "Name": "local: cross valid: sign",
-        "X": 12318,
-        "Y": 669,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "2c729bb6-a261-0f49-6cc4-1e20cb487a7d",
-        "Kind": "Max",
-        "Name": "local: cross valid",
-        "X": 12688,
-        "Y": 669,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "b",
-            "Type": "float",
-            "Value": 0
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "3b1c9038-0a04-4d07-c7c8-99eddf3b456b",
-        "Kind": "Multiply",
-        "Name": "local: up and cross valid",
-        "X": 13058,
-        "Y": 552,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "e6d328de-5567-9051-f3cc-869fb326c51f",
-        "Kind": "Multiply",
-        "Name": "local: valid",
-        "X": 13428,
-        "Y": 447,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "5736b536-de91-e7de-42e3-b2b23c766996",
-        "Kind": "MatrixInverse",
-        "Name": "inverse local axes",
-        "X": 3491,
-        "Y": 1119,
-        "PortType": "Matrix",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "b9e0fecf-e286-859e-536c-d875ddf7da23",
-        "Kind": "MatrixMultiply",
-        "Name": "world facing",
-        "X": 14918,
-        "Y": 177,
-        "PortType": "Matrix",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "7c25450c-1882-b059-975a-27a5313f8dda",
-        "Kind": "MultiplyVector3",
-        "Name": "negative pivot",
-        "X": 477,
-        "Y": 1802,
-        "PortType": "FloatX3",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "b",
-            "Type": "vector3",
-            "Value": [
-              -1,
-              -1,
-              -1
-            ]
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "6ceba846-a814-9967-216f-1907c208d89c",
-        "Kind": "MultiplyVector3",
-        "Name": "scaled negative pivot",
-        "X": 944,
-        "Y": 1871,
-        "PortType": "FloatX3",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "e889b570-06bc-80eb-8cdf-b5b077b7fc86",
-        "Kind": "Transform",
-        "Name": "local pivot and scale",
-        "X": 1391,
-        "Y": 1847,
-        "PortType": "Matrix",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "979965d4-d810-934d-49d5-e3e44ac7f7e0",
-        "Kind": "MatrixMultiply",
-        "Name": "world with pivot and scale",
-        "X": 15288,
-        "Y": 254,
-        "PortType": "Matrix",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "203979e2-befb-243a-d4b1-05f00c7bdef6",
-        "Kind": "NormalizeVector3",
-        "Name": "unit local forward",
-        "X": 11438,
-        "Y": 120,
-        "PortType": "FloatX3",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "db1f8062-bf35-4662-c593-3610a9ad17b7",
-        "Kind": "NormalizeVector3",
-        "Name": "unit local up",
-        "X": 11438,
-        "Y": 258,
-        "PortType": "FloatX3",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "a642e23a-c1b6-b349-6391-567a5b81d6f3",
-        "Kind": "DotVector3",
-        "Name": "local axes dot",
-        "X": 11878,
-        "Y": 177,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "60d51d0d-51e6-05fa-d201-1af4ec92265e",
-        "Kind": "Abs",
-        "Name": "absolute local dot",
-        "X": 12318,
-        "Y": 183,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "b0e43791-fae3-b6e7-94dd-ab4e091cd138",
-        "Kind": "Subtract",
-        "Name": "local orthogonality error",
-        "X": 12688,
-        "Y": 183,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "028d8cd2-985f-bd68-d892-dfe2440aa3aa",
-        "Kind": "Sign",
-        "Name": "local axes skewed: sign",
-        "X": 13058,
-        "Y": 187,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "43b71bcc-2d96-0cae-6f8c-c6d57cf4467b",
-        "Kind": "Max",
-        "Name": "local axes skewed",
-        "X": 13428,
-        "Y": 187,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "b",
-            "Type": "float",
-            "Value": 0
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "0ead3bfe-ecb0-db75-8814-ea1755be6fa8",
-        "Kind": "Subtract",
-        "Name": "local axes orthogonal",
-        "X": 13798,
-        "Y": 139,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "a",
-            "Type": "float",
-            "Value": 1
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "06e731ea-5b7a-75f8-ed83-36f9af421415",
-        "Kind": "Multiply",
-        "Name": "both frames valid",
-        "X": 14918,
-        "Y": 477,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "e89757fe-6981-dab9-f3e6-5d755f7fd1cb",
-        "Kind": "Multiply",
-        "Name": "combined validity",
-        "X": 15288,
-        "Y": 538,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "64af0d0b-ef44-59d7-e9cd-ee20dc8c77b3",
-        "Kind": "MatrixBreak",
-        "Name": "world rows",
-        "X": 15658,
-        "Y": 254,
-        "PortType": "FloatX4",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "d3d3401b-e919-78eb-c054-d344d4218522",
-        "Kind": "ScalarToVector4",
-        "Name": "validity row mask",
-        "X": 15658,
-        "Y": 464,
-        "PortType": "FloatX4",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "f4738379-74f8-2d4f-5085-a3907ccb1082",
-        "Kind": "MatrixCompose",
-        "Name": "finite valid world matrix",
-        "X": 16515,
-        "Y": 329,
-        "PortType": "Matrix",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "1280a668-f87f-c105-c22d-392d2fe482d1",
-        "Kind": "MultiplyVector4",
-        "Name": "valid world row 0",
-        "X": 15988,
-        "Y": 122,
-        "PortType": "FloatX4",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "94598cd9-0e52-b0e6-3460-d69bc11b8884",
-        "Kind": "MultiplyVector4",
-        "Name": "valid world row 1",
-        "X": 15988,
-        "Y": 284,
-        "PortType": "FloatX4",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "42a45232-a393-d873-b02a-bd45d86f2314",
-        "Kind": "MultiplyVector4",
-        "Name": "valid world row 2",
-        "X": 15988,
-        "Y": 446,
-        "PortType": "FloatX4",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "53585149-3467-3a7e-a4d5-aad0be065201",
-        "Kind": "MultiplyVector4",
-        "Name": "valid world row 3",
-        "X": 15988,
-        "Y": 608,
-        "PortType": "FloatX4",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "899fa098-eb1d-47ec-4eac-a8cb3ed1fd25",
-        "Kind": "GroupOutputMatrix",
-        "Name": "World Matrix",
-        "X": 17042,
-        "Y": 329,
-        "PortType": "Matrix",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "ad9c90d9-0b6a-0186-28d7-6c37074a296e",
-        "Kind": "GroupOutputFloat",
-        "Name": "Valid",
-        "X": 15658,
-        "Y": 612,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "8b9ea784-a98f-5ced-ec20-2d9109c1ff0d",
-        "Kind": "NamedRerouteDeclaration",
-        "Name": "Named Reroute Declaration",
-        "X": 924,
-        "Y": 120,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "name",
-            "Type": "string",
-            "Value": "target direction"
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "fd294878-245f-e8d1-f799-c5fa4340bb63",
-        "Kind": "NamedRerouteUsage",
-        "Name": "Named Reroute Usage",
-        "X": 4241,
-        "Y": 363,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "name",
-            "Type": "string",
-            "Value": "target direction"
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "14d68003-ba94-76b5-3b3f-456555d91a29",
-        "Kind": "NamedRerouteDeclaration",
-        "Name": "Named Reroute Declaration",
-        "X": 477,
-        "Y": 420,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "name",
-            "Type": "string",
-            "Value": "World Up"
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "03728278-53fc-c466-7bc9-a5672ccdbe6e",
-        "Kind": "NamedRerouteUsage",
-        "Name": "Named Reroute Usage",
-        "X": 4241,
-        "Y": 225,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "name",
-            "Type": "string",
-            "Value": "World Up"
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "09b795d2-042e-df79-edf8-7c31fa0fe503",
-        "Kind": "NamedRerouteDeclaration",
-        "Name": "Named Reroute Declaration",
-        "X": 477,
-        "Y": 558,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "name",
-            "Type": "string",
-            "Value": "Position"
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "3d2277fb-8a59-e838-c60f-42b1182f9bfc",
-        "Kind": "NamedRerouteUsage",
-        "Name": "Named Reroute Usage",
-        "X": 5891,
-        "Y": 678,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "name",
-            "Type": "string",
-            "Value": "Position"
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "0a69e251-90c6-f7f9-966a-c6a22fa87b5f",
-        "Kind": "NamedRerouteUsage",
-        "Name": "Named Reroute Usage",
-        "X": 8328,
-        "Y": 120,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "name",
-            "Type": "string",
-            "Value": "target direction"
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "a2489997-ec81-f474-814d-619bf288947b",
-        "Kind": "NamedRerouteUsage",
-        "Name": "Named Reroute Usage",
-        "X": 7998,
-        "Y": 258,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "name",
-            "Type": "string",
-            "Value": "World Up"
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "204a1f1a-1cb8-5434-5952-50f33d2e3c2a",
-        "Kind": "NamedRerouteDeclaration",
-        "Name": "Named Reroute Declaration",
-        "X": 5451,
-        "Y": 154,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "name",
-            "Type": "string",
-            "Value": "world: cross"
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "d9dec679-9e63-0399-20df-ab610472d707",
-        "Kind": "NamedRerouteUsage",
-        "Name": "Named Reroute Usage",
-        "X": 7998,
-        "Y": 582,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "name",
-            "Type": "string",
-            "Value": "world: cross"
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "ff21e3cf-bfc0-57e3-e2df-81c97e1cc508",
-        "Kind": "NamedRerouteDeclaration",
-        "Name": "Named Reroute Declaration",
-        "X": 477,
-        "Y": 913,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "name",
-            "Type": "string",
-            "Value": "Local Forward"
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "4b6ccfe1-3ca9-4ebe-3ab8-2980ae39895b",
-        "Kind": "NamedRerouteUsage",
-        "Name": "Named Reroute Usage",
-        "X": 11108,
-        "Y": 230,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "name",
-            "Type": "string",
-            "Value": "Local Forward"
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "0a6b59b8-a0e6-12ff-6c0f-16c6bfa2d4ba",
-        "Kind": "NamedRerouteDeclaration",
-        "Name": "Named Reroute Declaration",
-        "X": 8768,
-        "Y": 437,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "name",
-            "Type": "string",
-            "Value": "minimum tolerance"
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "ff6a9fd4-3a68-fa66-aef3-49983bcd7d35",
-        "Kind": "NamedRerouteUsage",
-        "Name": "Named Reroute Usage",
-        "X": 11438,
-        "Y": 396,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "name",
-            "Type": "string",
-            "Value": "minimum tolerance"
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "bd34e565-634b-2874-6367-4ebc075a4927",
-        "Kind": "NamedRerouteDeclaration",
-        "Name": "Named Reroute Declaration",
-        "X": 477,
-        "Y": 1369,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "name",
-            "Type": "string",
-            "Value": "Local Up"
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "278157c4-6d22-edc5-d511-e568a3249e3d",
-        "Kind": "NamedRerouteUsage",
-        "Name": "Named Reroute Usage",
-        "X": 11108,
-        "Y": 396,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "name",
-            "Type": "string",
-            "Value": "Local Up"
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "70cfc6eb-699c-7513-ea31-6607e24a694d",
-        "Kind": "NamedRerouteDeclaration",
-        "Name": "Named Reroute Declaration",
-        "X": 1357,
-        "Y": 1241,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "name",
-            "Type": "string",
-            "Value": "local: cross"
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "2a3d2ea9-e781-f67d-07fd-5dd775484d14",
-        "Kind": "NamedRerouteUsage",
-        "Name": "Named Reroute Usage",
-        "X": 11108,
-        "Y": 672,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "name",
-            "Type": "string",
-            "Value": "local: cross"
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "0ad54012-b2e8-3c29-24a3-dc92e9d9b5d7",
-        "Kind": "NamedRerouteDeclaration",
-        "Name": "Named Reroute Declaration",
-        "X": 7578,
-        "Y": 363,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "name",
-            "Type": "string",
-            "Value": "world: matrix"
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "cc3db6c5-9333-c541-0e30-0f7f677eb74b",
-        "Kind": "NamedRerouteUsage",
-        "Name": "Named Reroute Usage",
-        "X": 14588,
-        "Y": 120,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "name",
-            "Type": "string",
-            "Value": "world: matrix"
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "15d28b0e-4b6c-d23c-cd71-9c43c5fa744a",
-        "Kind": "NamedRerouteDeclaration",
-        "Name": "Named Reroute Declaration",
-        "X": 3821,
-        "Y": 1119,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "name",
-            "Type": "string",
-            "Value": "inverse local axes"
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "99064fb5-0364-1b44-b144-88aba3274fe7",
-        "Kind": "NamedRerouteUsage",
-        "Name": "Named Reroute Usage",
-        "X": 14588,
-        "Y": 258,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "name",
-            "Type": "string",
-            "Value": "inverse local axes"
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "0aeaf3e9-7363-b86b-d7df-2d094196002b",
-        "Kind": "NamedRerouteDeclaration",
-        "Name": "Named Reroute Declaration",
-        "X": 1858,
-        "Y": 1847,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "name",
-            "Type": "string",
-            "Value": "local pivot and scale"
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "b60579aa-4638-dfb9-933b-0418e352324e",
-        "Kind": "NamedRerouteUsage",
-        "Name": "Named Reroute Usage",
-        "X": 14918,
-        "Y": 339,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "name",
-            "Type": "string",
-            "Value": "local pivot and scale"
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "cb7301e6-0f46-6525-0c92-8532adf56307",
-        "Kind": "NamedRerouteDeclaration",
-        "Name": "Named Reroute Declaration",
-        "X": 10688,
-        "Y": 286,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "name",
-            "Type": "string",
-            "Value": "world: valid"
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "9029396e-57a2-a388-f5a6-40b147baff01",
-        "Kind": "NamedRerouteUsage",
-        "Name": "Named Reroute Usage",
-        "X": 14588,
-        "Y": 420,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "name",
-            "Type": "string",
-            "Value": "world: valid"
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "6757ad37-6283-be90-9fe3-d2d1a8d0de97",
-        "Kind": "NamedRerouteDeclaration",
-        "Name": "Named Reroute Declaration",
-        "X": 13798,
-        "Y": 447,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "name",
-            "Type": "string",
-            "Value": "local: valid"
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "cc3900d0-0347-c860-fa80-01efb545827c",
-        "Kind": "NamedRerouteUsage",
-        "Name": "Named Reroute Usage",
-        "X": 14588,
-        "Y": 558,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "name",
-            "Type": "string",
-            "Value": "local: valid"
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "121e3740-460d-9210-2c7c-df9c02f034f6",
-        "Kind": "NamedRerouteDeclaration",
-        "Name": "Named Reroute Declaration",
-        "X": 14168,
-        "Y": 139,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "name",
-            "Type": "string",
-            "Value": "local axes orthogonal"
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "2af49ca5-7b1c-bc4c-240a-fbc13f00e4ba",
-        "Kind": "NamedRerouteUsage",
-        "Name": "Named Reroute Usage",
-        "X": 14918,
-        "Y": 639,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "name",
-            "Type": "string",
-            "Value": "local axes orthogonal"
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "fdc45199-0bc1-0d7c-7ffa-9e9f5d43db36",
-        "Kind": "Comment",
-        "Name": "Direction to the target",
-        "X": 0,
-        "Y": 0,
-        "PortType": "Comment",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "text",
-            "Type": "string",
-            "Value": "From Position to Target.\nPosition \u304B\u3089 Target \u3078\u306E\u5411\u304D\u3067\u3059\u3002"
-          },
-          {
-            "Id": "width",
-            "Type": "float",
-            "Value": 1194
-          },
-          {
-            "Id": "height",
-            "Type": "float",
-            "Value": 696
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "05abc0a1-0c1a-b6f8-5c8d-4b89cabbefb5",
-        "Kind": "Comment",
-        "Name": "World axes",
-        "X": 4211,
-        "Y": 0,
-        "PortType": "Comment",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "text",
-            "Type": "string",
-            "Value": "Forward, right and up at right angles, and the place, as one matrix.\n\u76F4\u89D2\u306B\u4EA4\u308F\u308B\u524D\u3001\u53F3\u3001\u4E0A\u306E\u8EF8\u3068\u5834\u6240\u3092\u30011 \u3064\u306E\u884C\u5217\u306B\u3057\u307E\u3059\u3002"
-          },
-          {
-            "Id": "width",
-            "Type": "float",
-            "Value": 3637
-          },
-          {
-            "Id": "height",
-            "Type": "float",
-            "Value": 864
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "4f58e904-f0a2-aaca-51e4-d5c2704e18cb",
-        "Kind": "Comment",
-        "Name": "Are the world axes valid?",
-        "X": 7968,
-        "Y": 0,
-        "PortType": "Comment",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "text",
-            "Type": "string",
-            "Value": "1 when every axis is longer than Tolerance, else 0.\n\u3069\u306E\u8EF8\u3082 Tolerance \u3088\u308A\u9577\u3051\u308C\u3070 1\u3001\u305D\u3046\u3067\u306A\u3051\u308C\u3070 0 \u3067\u3059\u3002"
-          },
-          {
-            "Id": "width",
-            "Type": "float",
-            "Value": 2990
-          },
-          {
-            "Id": "height",
-            "Type": "float",
-            "Value": 737
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "b49b1921-d8d9-5a5e-a4fc-3585bd83740b",
-        "Kind": "Comment",
-        "Name": "Mesh axes",
-        "X": 0,
-        "Y": 756,
-        "PortType": "Comment",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "text",
-            "Type": "string",
-            "Value": "The same from Local Forward and Local Up. Its inverse turns the mesh back first.\nLocal Forward \u3068 Local Up \u304B\u3089\u3082\u540C\u3058\u3088\u3046\u306B\u4F5C\u308A\u307E\u3059\u3002\u9006\u884C\u5217\u3067\u3001\u5148\u306B\u30E1\u30C3\u30B7\u30E5\u306E\u5411\u304D\u3092\u623B\u3057\u307E\u3059\u3002"
-          },
-          {
-            "Id": "width",
-            "Type": "float",
-            "Value": 4091
-          },
-          {
-            "Id": "height",
-            "Type": "float",
-            "Value": 866
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "3642ded8-a340-9fa5-c316-2e81778f86a9",
-        "Kind": "Comment",
-        "Name": "Are the mesh axes valid?",
-        "X": 11078,
-        "Y": 0,
-        "PortType": "Comment",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "text",
-            "Type": "string",
-            "Value": "The same check, and whether Local Forward and Local Up are at a right angle.\n\u540C\u3058\u78BA\u8A8D\u3068\u3001Local Forward \u3068 Local Up \u304C\u76F4\u89D2\u304B\u3069\u3046\u304B\u3067\u3059\u3002"
-          },
-          {
-            "Id": "width",
-            "Type": "float",
-            "Value": 3360
-          },
-          {
-            "Id": "height",
-            "Type": "float",
-            "Value": 855
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "abae1915-63db-bb71-7133-c5ae297929dc",
-        "Kind": "Comment",
-        "Name": "Pivot and scale",
-        "X": 0,
-        "Y": 1682,
-        "PortType": "Comment",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "text",
-            "Type": "string",
-            "Value": "The Pivot of the mesh comes to Position.\n\u30E1\u30C3\u30B7\u30E5\u306E Pivot \u304C Position \u306B\u6765\u307E\u3059\u3002"
-          },
-          {
-            "Id": "width",
-            "Type": "float",
-            "Value": 2128
-          },
-          {
-            "Id": "height",
-            "Type": "float",
-            "Value": 444
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      },
-      {
-        "Id": "ccd47a87-6419-33d0-14c5-37f54ab32922",
-        "Kind": "Comment",
-        "Name": "The matrix, or zero",
-        "X": 14558,
-        "Y": 0,
-        "PortType": "Comment",
-        "PortCategory": "Parameter",
-        "Curve": null,
-        "ChildGraph": null,
-        "Parameters": [
-          {
-            "Id": "text",
-            "Type": "string",
-            "Value": "All rows are 0 when something is not valid.\n\u6B63\u3057\u304F\u306A\u3044\u3082\u306E\u304C\u3042\u308C\u3070\u3001\u5168\u90E8\u306E\u884C\u304C 0 \u306B\u306A\u308A\u307E\u3059\u3002"
-          },
-          {
-            "Id": "width",
-            "Type": "float",
-            "Value": 2754
-          },
-          {
-            "Id": "height",
-            "Type": "float",
-            "Value": 777
-          }
-        ],
-        "GroupAsset": null,
-        "IsPolymorphic": false,
-        "GroupOverrides": null,
-        "SignalKeys": null,
-        "KindDomain": "Cpu"
-      }
-    ],
-    "Connections": [
-      {
-        "SourceNodeId": "46bd40ba-5bf9-5fdb-1c57-0aa5bc771089",
-        "TargetNodeId": "b9a2ac90-2a0d-a97b-0993-10b77bf8e1e6",
-        "TargetPortId": "a",
-        "SourcePortId": null
-      },
-      {
-        "SourceNodeId": "dcbb4ee2-b7eb-a993-1373-d766ef7cf954",
-        "TargetNodeId": "3cbf4308-3938-cd32-879d-e4426cb2590f",
-        "TargetPortId": "a",
-        "SourcePortId": null
-      },
-      {
-        "SourceNodeId": "c370adbd-6411-0669-9146-f0db6f673d65",
-        "TargetNodeId": "3cbf4308-3938-cd32-879d-e4426cb2590f",
-        "TargetPortId": "b",
-        "SourcePortId": null
-      },
-      {
-        "SourceNodeId": "0467399f-5416-1249-e739-fd920c0fd35e",
-        "TargetNodeId": "cd707faa-7c66-0949-06e1-3c7eab8a6837",
-        "TargetPortId": "a",
-        "SourcePortId": null
-      },
-      {
-        "SourceNodeId": "3cbf4308-3938-cd32-879d-e4426cb2590f",
-        "TargetNodeId": "8b9ea784-a98f-5ced-ec20-2d9109c1ff0d",
-        "TargetPortId": "in",
-        "SourcePortId": null
-      },
-      {
-        "SourceNodeId": "fd294878-245f-e8d1-f799-c5fa4340bb63",
-        "TargetNodeId": "c0ff0857-095e-aa92-9184-15946a6a4cbc",
-        "TargetPortId": "a",
-        "SourcePortId": "out"
-      },
-      {
-        "SourceNodeId": "0467399f-5416-1249-e739-fd920c0fd35e",
-        "TargetNodeId": "14d68003-ba94-76b5-3b3f-456555d91a29",
-        "TargetPortId": "in",
-        "SourcePortId": null
-      },
-      {
-        "SourceNodeId": "03728278-53fc-c466-7bc9-a5672ccdbe6e",
-        "TargetNodeId": "7253cc0e-2a15-9218-7e5b-c0c24e2437b7",
-        "TargetPortId": "a",
-        "SourcePortId": "out"
-      },
-      {
-        "SourceNodeId": "7253cc0e-2a15-9218-7e5b-c0c24e2437b7",
-        "TargetNodeId": "c6a07353-76a5-dfcc-51f3-8de1ef88b6dc",
-        "TargetPortId": "a",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "c0ff0857-095e-aa92-9184-15946a6a4cbc",
-        "TargetNodeId": "c6a07353-76a5-dfcc-51f3-8de1ef88b6dc",
-        "TargetPortId": "b",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "c6a07353-76a5-dfcc-51f3-8de1ef88b6dc",
-        "TargetNodeId": "ce62410e-cf1c-61e9-24ce-501673102257",
-        "TargetPortId": "a",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "c0ff0857-095e-aa92-9184-15946a6a4cbc",
-        "TargetNodeId": "3cc2ce4c-676c-1df1-e1ea-4865b0b6da7b",
-        "TargetPortId": "a",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "ce62410e-cf1c-61e9-24ce-501673102257",
-        "TargetNodeId": "3cc2ce4c-676c-1df1-e1ea-4865b0b6da7b",
-        "TargetPortId": "b",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "c0ff0857-095e-aa92-9184-15946a6a4cbc",
-        "TargetNodeId": "fc7d7361-cb58-3c5d-e206-bc6508ec47c8",
-        "TargetPortId": "a",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "ce62410e-cf1c-61e9-24ce-501673102257",
-        "TargetNodeId": "793a3a1d-0310-a1c1-93d1-3a016d62c2f6",
-        "TargetPortId": "a",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "3cc2ce4c-676c-1df1-e1ea-4865b0b6da7b",
-        "TargetNodeId": "98474620-fad5-c57f-410a-5e6bf6dd4a5f",
-        "TargetPortId": "a",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "c370adbd-6411-0669-9146-f0db6f673d65",
-        "TargetNodeId": "09b795d2-042e-df79-edf8-7c31fa0fe503",
-        "TargetPortId": "in",
-        "SourcePortId": null
-      },
-      {
-        "SourceNodeId": "3d2277fb-8a59-e838-c60f-42b1182f9bfc",
-        "TargetNodeId": "60eac58e-c7e8-ce57-6fe4-e771dfc69110",
-        "TargetPortId": "a",
-        "SourcePortId": "out"
-      },
-      {
-        "SourceNodeId": "fc7d7361-cb58-3c5d-e206-bc6508ec47c8",
-        "TargetNodeId": "a8d2976f-ed95-83ae-98bf-2e844c0037d3",
-        "TargetPortId": "r",
-        "SourcePortId": "x"
-      },
-      {
-        "SourceNodeId": "793a3a1d-0310-a1c1-93d1-3a016d62c2f6",
-        "TargetNodeId": "a8d2976f-ed95-83ae-98bf-2e844c0037d3",
-        "TargetPortId": "g",
-        "SourcePortId": "x"
-      },
-      {
-        "SourceNodeId": "98474620-fad5-c57f-410a-5e6bf6dd4a5f",
-        "TargetNodeId": "a8d2976f-ed95-83ae-98bf-2e844c0037d3",
-        "TargetPortId": "b",
-        "SourcePortId": "x"
-      },
-      {
-        "SourceNodeId": "60eac58e-c7e8-ce57-6fe4-e771dfc69110",
-        "TargetNodeId": "a8d2976f-ed95-83ae-98bf-2e844c0037d3",
-        "TargetPortId": "a",
-        "SourcePortId": "x"
-      },
-      {
-        "SourceNodeId": "a8d2976f-ed95-83ae-98bf-2e844c0037d3",
-        "TargetNodeId": "457e7774-76c9-c0f1-662e-4ec49d3ffb40",
-        "TargetPortId": "row0",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "fc7d7361-cb58-3c5d-e206-bc6508ec47c8",
-        "TargetNodeId": "2bc193f0-3cf6-8f3c-5f18-b22bfa89ee90",
-        "TargetPortId": "r",
-        "SourcePortId": "y"
-      },
-      {
-        "SourceNodeId": "793a3a1d-0310-a1c1-93d1-3a016d62c2f6",
-        "TargetNodeId": "2bc193f0-3cf6-8f3c-5f18-b22bfa89ee90",
-        "TargetPortId": "g",
-        "SourcePortId": "y"
-      },
-      {
-        "SourceNodeId": "98474620-fad5-c57f-410a-5e6bf6dd4a5f",
-        "TargetNodeId": "2bc193f0-3cf6-8f3c-5f18-b22bfa89ee90",
-        "TargetPortId": "b",
-        "SourcePortId": "y"
-      },
-      {
-        "SourceNodeId": "60eac58e-c7e8-ce57-6fe4-e771dfc69110",
-        "TargetNodeId": "2bc193f0-3cf6-8f3c-5f18-b22bfa89ee90",
-        "TargetPortId": "a",
-        "SourcePortId": "y"
-      },
-      {
-        "SourceNodeId": "2bc193f0-3cf6-8f3c-5f18-b22bfa89ee90",
-        "TargetNodeId": "457e7774-76c9-c0f1-662e-4ec49d3ffb40",
-        "TargetPortId": "row1",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "fc7d7361-cb58-3c5d-e206-bc6508ec47c8",
-        "TargetNodeId": "e7637738-d359-d3b5-0176-2882978f1fbc",
-        "TargetPortId": "r",
-        "SourcePortId": "z"
-      },
-      {
-        "SourceNodeId": "793a3a1d-0310-a1c1-93d1-3a016d62c2f6",
-        "TargetNodeId": "e7637738-d359-d3b5-0176-2882978f1fbc",
-        "TargetPortId": "g",
-        "SourcePortId": "z"
-      },
-      {
-        "SourceNodeId": "98474620-fad5-c57f-410a-5e6bf6dd4a5f",
-        "TargetNodeId": "e7637738-d359-d3b5-0176-2882978f1fbc",
-        "TargetPortId": "b",
-        "SourcePortId": "z"
-      },
-      {
-        "SourceNodeId": "60eac58e-c7e8-ce57-6fe4-e771dfc69110",
-        "TargetNodeId": "e7637738-d359-d3b5-0176-2882978f1fbc",
-        "TargetPortId": "a",
-        "SourcePortId": "z"
-      },
-      {
-        "SourceNodeId": "e7637738-d359-d3b5-0176-2882978f1fbc",
-        "TargetNodeId": "457e7774-76c9-c0f1-662e-4ec49d3ffb40",
-        "TargetPortId": "row2",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "0a69e251-90c6-f7f9-966a-c6a22fa87b5f",
-        "TargetNodeId": "02057a28-4822-fe64-3239-25bd34781361",
-        "TargetPortId": "a",
-        "SourcePortId": "out"
-      },
-      {
-        "SourceNodeId": "02057a28-4822-fe64-3239-25bd34781361",
-        "TargetNodeId": "8ccd2bf8-b6ff-eec9-4690-c360404727e8",
-        "TargetPortId": "a",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "b9a2ac90-2a0d-a97b-0993-10b77bf8e1e6",
-        "TargetNodeId": "8ccd2bf8-b6ff-eec9-4690-c360404727e8",
-        "TargetPortId": "b",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "8ccd2bf8-b6ff-eec9-4690-c360404727e8",
-        "TargetNodeId": "5bdb76f6-2ee8-2137-1af2-c4d5e50c5c20",
-        "TargetPortId": "a",
-        "SourcePortId": null
-      },
-      {
-        "SourceNodeId": "5bdb76f6-2ee8-2137-1af2-c4d5e50c5c20",
-        "TargetNodeId": "8c50760e-3671-6264-fa3f-d9e51d93f4a8",
-        "TargetPortId": "a",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "a2489997-ec81-f474-814d-619bf288947b",
-        "TargetNodeId": "2e7b03a5-d9d8-b354-43c4-4b1dac952d7a",
-        "TargetPortId": "a",
-        "SourcePortId": "out"
-      },
-      {
-        "SourceNodeId": "2e7b03a5-d9d8-b354-43c4-4b1dac952d7a",
-        "TargetNodeId": "af38a617-703a-7d05-dfd0-0e33b594f8af",
-        "TargetPortId": "a",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "b9a2ac90-2a0d-a97b-0993-10b77bf8e1e6",
-        "TargetNodeId": "af38a617-703a-7d05-dfd0-0e33b594f8af",
-        "TargetPortId": "b",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "af38a617-703a-7d05-dfd0-0e33b594f8af",
-        "TargetNodeId": "cf0e3ef6-e717-f03d-1d04-b14383e9bd32",
-        "TargetPortId": "a",
-        "SourcePortId": null
-      },
-      {
-        "SourceNodeId": "cf0e3ef6-e717-f03d-1d04-b14383e9bd32",
-        "TargetNodeId": "3252e767-df80-512c-3d37-f4e26c95c1bf",
-        "TargetPortId": "a",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "c6a07353-76a5-dfcc-51f3-8de1ef88b6dc",
-        "TargetNodeId": "204a1f1a-1cb8-5434-5952-50f33d2e3c2a",
-        "TargetPortId": "in",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "d9dec679-9e63-0399-20df-ab610472d707",
-        "TargetNodeId": "1540a8de-c917-fe40-5843-00a49b4dba93",
-        "TargetPortId": "a",
-        "SourcePortId": "out"
-      },
-      {
-        "SourceNodeId": "1540a8de-c917-fe40-5843-00a49b4dba93",
-        "TargetNodeId": "07f23934-8ff2-6719-9462-a0e1e5cd29e6",
-        "TargetPortId": "a",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "b9a2ac90-2a0d-a97b-0993-10b77bf8e1e6",
-        "TargetNodeId": "07f23934-8ff2-6719-9462-a0e1e5cd29e6",
-        "TargetPortId": "b",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "07f23934-8ff2-6719-9462-a0e1e5cd29e6",
-        "TargetNodeId": "44880540-d243-0fbe-d0e5-9c9a1817c238",
-        "TargetPortId": "a",
-        "SourcePortId": null
-      },
-      {
-        "SourceNodeId": "44880540-d243-0fbe-d0e5-9c9a1817c238",
-        "TargetNodeId": "1f897184-c17f-1ec0-7cbb-0bfce5578104",
-        "TargetPortId": "a",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "3252e767-df80-512c-3d37-f4e26c95c1bf",
-        "TargetNodeId": "03e7ef76-7842-44ce-53e9-560b42fe0ef2",
-        "TargetPortId": "a",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "1f897184-c17f-1ec0-7cbb-0bfce5578104",
-        "TargetNodeId": "03e7ef76-7842-44ce-53e9-560b42fe0ef2",
-        "TargetPortId": "b",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "8c50760e-3671-6264-fa3f-d9e51d93f4a8",
-        "TargetNodeId": "60e61d39-8c18-75a1-c44e-cfca9c12d1bc",
-        "TargetPortId": "a",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "03e7ef76-7842-44ce-53e9-560b42fe0ef2",
-        "TargetNodeId": "60e61d39-8c18-75a1-c44e-cfca9c12d1bc",
-        "TargetPortId": "b",
-        "SourcePortId": null
-      },
-      {
-        "SourceNodeId": "78790f6b-90c3-cd7c-b2a7-3f03efca32e6",
-        "TargetNodeId": "54fa37e5-1bff-22b6-672b-080f4d93e29c",
-        "TargetPortId": "a",
-        "SourcePortId": null
-      },
-      {
-        "SourceNodeId": "4de6343f-79cb-de39-13bb-a789e04749a7",
-        "TargetNodeId": "e68c3889-fbe4-1ab3-9bc3-a2bd479c8033",
-        "TargetPortId": "a",
-        "SourcePortId": null
-      },
-      {
-        "SourceNodeId": "e68c3889-fbe4-1ab3-9bc3-a2bd479c8033",
-        "TargetNodeId": "5e1f8c41-7fa9-2a53-e106-a84b9c25357c",
-        "TargetPortId": "a",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "54fa37e5-1bff-22b6-672b-080f4d93e29c",
-        "TargetNodeId": "5e1f8c41-7fa9-2a53-e106-a84b9c25357c",
-        "TargetPortId": "b",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "5e1f8c41-7fa9-2a53-e106-a84b9c25357c",
-        "TargetNodeId": "80b44d7c-2fd6-e288-17a8-8b10a898b285",
-        "TargetPortId": "a",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "54fa37e5-1bff-22b6-672b-080f4d93e29c",
-        "TargetNodeId": "1ff8c8f2-3114-7126-89c8-c77721224622",
-        "TargetPortId": "a",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "80b44d7c-2fd6-e288-17a8-8b10a898b285",
-        "TargetNodeId": "1ff8c8f2-3114-7126-89c8-c77721224622",
-        "TargetPortId": "b",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "54fa37e5-1bff-22b6-672b-080f4d93e29c",
-        "TargetNodeId": "26d94a9c-a240-3e0f-9b27-045f8549817f",
-        "TargetPortId": "a",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "80b44d7c-2fd6-e288-17a8-8b10a898b285",
-        "TargetNodeId": "af69848f-3b88-1e0f-0828-5e6dc7fef41e",
-        "TargetPortId": "a",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "1ff8c8f2-3114-7126-89c8-c77721224622",
-        "TargetNodeId": "56141b87-c777-9961-297d-b3e3065169f0",
-        "TargetPortId": "a",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "3176538b-b656-3555-f053-ad8a9727b48e",
-        "TargetNodeId": "f9c5516e-1896-d7d9-deea-408872a7ab36",
-        "TargetPortId": "a",
-        "SourcePortId": null
-      },
-      {
-        "SourceNodeId": "26d94a9c-a240-3e0f-9b27-045f8549817f",
-        "TargetNodeId": "e2f6dcf7-9e6c-751f-c74a-bf2af5c91347",
-        "TargetPortId": "r",
-        "SourcePortId": "x"
-      },
-      {
-        "SourceNodeId": "af69848f-3b88-1e0f-0828-5e6dc7fef41e",
-        "TargetNodeId": "e2f6dcf7-9e6c-751f-c74a-bf2af5c91347",
-        "TargetPortId": "g",
-        "SourcePortId": "x"
-      },
-      {
-        "SourceNodeId": "56141b87-c777-9961-297d-b3e3065169f0",
-        "TargetNodeId": "e2f6dcf7-9e6c-751f-c74a-bf2af5c91347",
-        "TargetPortId": "b",
-        "SourcePortId": "x"
-      },
-      {
-        "SourceNodeId": "f9c5516e-1896-d7d9-deea-408872a7ab36",
-        "TargetNodeId": "e2f6dcf7-9e6c-751f-c74a-bf2af5c91347",
-        "TargetPortId": "a",
-        "SourcePortId": "x"
-      },
-      {
-        "SourceNodeId": "e2f6dcf7-9e6c-751f-c74a-bf2af5c91347",
-        "TargetNodeId": "cad4f07b-ee91-eabd-8526-300f4e65f6b6",
-        "TargetPortId": "row0",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "26d94a9c-a240-3e0f-9b27-045f8549817f",
-        "TargetNodeId": "0b5b2f9a-bcc3-0e82-090d-ff3014dd98cf",
-        "TargetPortId": "r",
-        "SourcePortId": "y"
-      },
-      {
-        "SourceNodeId": "af69848f-3b88-1e0f-0828-5e6dc7fef41e",
-        "TargetNodeId": "0b5b2f9a-bcc3-0e82-090d-ff3014dd98cf",
-        "TargetPortId": "g",
-        "SourcePortId": "y"
-      },
-      {
-        "SourceNodeId": "56141b87-c777-9961-297d-b3e3065169f0",
-        "TargetNodeId": "0b5b2f9a-bcc3-0e82-090d-ff3014dd98cf",
-        "TargetPortId": "b",
-        "SourcePortId": "y"
-      },
-      {
-        "SourceNodeId": "f9c5516e-1896-d7d9-deea-408872a7ab36",
-        "TargetNodeId": "0b5b2f9a-bcc3-0e82-090d-ff3014dd98cf",
-        "TargetPortId": "a",
-        "SourcePortId": "y"
-      },
-      {
-        "SourceNodeId": "0b5b2f9a-bcc3-0e82-090d-ff3014dd98cf",
-        "TargetNodeId": "cad4f07b-ee91-eabd-8526-300f4e65f6b6",
-        "TargetPortId": "row1",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "26d94a9c-a240-3e0f-9b27-045f8549817f",
-        "TargetNodeId": "5c18a113-2b19-9e44-1c6e-41adf54df492",
-        "TargetPortId": "r",
-        "SourcePortId": "z"
-      },
-      {
-        "SourceNodeId": "af69848f-3b88-1e0f-0828-5e6dc7fef41e",
-        "TargetNodeId": "5c18a113-2b19-9e44-1c6e-41adf54df492",
-        "TargetPortId": "g",
-        "SourcePortId": "z"
-      },
-      {
-        "SourceNodeId": "56141b87-c777-9961-297d-b3e3065169f0",
-        "TargetNodeId": "5c18a113-2b19-9e44-1c6e-41adf54df492",
-        "TargetPortId": "b",
-        "SourcePortId": "z"
-      },
-      {
-        "SourceNodeId": "f9c5516e-1896-d7d9-deea-408872a7ab36",
-        "TargetNodeId": "5c18a113-2b19-9e44-1c6e-41adf54df492",
-        "TargetPortId": "a",
-        "SourcePortId": "z"
-      },
-      {
-        "SourceNodeId": "5c18a113-2b19-9e44-1c6e-41adf54df492",
-        "TargetNodeId": "cad4f07b-ee91-eabd-8526-300f4e65f6b6",
-        "TargetPortId": "row2",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "78790f6b-90c3-cd7c-b2a7-3f03efca32e6",
-        "TargetNodeId": "ff21e3cf-bfc0-57e3-e2df-81c97e1cc508",
-        "TargetPortId": "in",
-        "SourcePortId": null
-      },
-      {
-        "SourceNodeId": "4b6ccfe1-3ca9-4ebe-3ab8-2980ae39895b",
-        "TargetNodeId": "b1bf0816-fd68-6ba2-d5a4-9e9d0a8c9db3",
-        "TargetPortId": "a",
-        "SourcePortId": "out"
-      },
-      {
-        "SourceNodeId": "b1bf0816-fd68-6ba2-d5a4-9e9d0a8c9db3",
-        "TargetNodeId": "b132b48f-6a40-ddb6-00f6-7a96103ffb05",
-        "TargetPortId": "a",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "b9a2ac90-2a0d-a97b-0993-10b77bf8e1e6",
-        "TargetNodeId": "0a6b59b8-a0e6-12ff-6c0f-16c6bfa2d4ba",
-        "TargetPortId": "in",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "ff6a9fd4-3a68-fa66-aef3-49983bcd7d35",
-        "TargetNodeId": "b132b48f-6a40-ddb6-00f6-7a96103ffb05",
-        "TargetPortId": "b",
-        "SourcePortId": "out"
-      },
-      {
-        "SourceNodeId": "b132b48f-6a40-ddb6-00f6-7a96103ffb05",
-        "TargetNodeId": "bfafb2c9-bc66-357b-96b8-3d152f974974",
-        "TargetPortId": "a",
-        "SourcePortId": null
-      },
-      {
-        "SourceNodeId": "bfafb2c9-bc66-357b-96b8-3d152f974974",
-        "TargetNodeId": "4546df28-cd80-0c5b-1b8b-9aeb09294606",
-        "TargetPortId": "a",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "4de6343f-79cb-de39-13bb-a789e04749a7",
-        "TargetNodeId": "bd34e565-634b-2874-6367-4ebc075a4927",
-        "TargetPortId": "in",
-        "SourcePortId": null
-      },
-      {
-        "SourceNodeId": "278157c4-6d22-edc5-d511-e568a3249e3d",
-        "TargetNodeId": "f15ec056-b945-670e-49f8-0a47c8fee9ea",
-        "TargetPortId": "a",
-        "SourcePortId": "out"
-      },
-      {
-        "SourceNodeId": "f15ec056-b945-670e-49f8-0a47c8fee9ea",
-        "TargetNodeId": "8ec3952a-7d48-6133-8406-ce59e98af2e5",
-        "TargetPortId": "a",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "ff6a9fd4-3a68-fa66-aef3-49983bcd7d35",
-        "TargetNodeId": "8ec3952a-7d48-6133-8406-ce59e98af2e5",
-        "TargetPortId": "b",
-        "SourcePortId": "out"
-      },
-      {
-        "SourceNodeId": "8ec3952a-7d48-6133-8406-ce59e98af2e5",
-        "TargetNodeId": "d10b7e37-9304-dba9-1518-45703abd97db",
-        "TargetPortId": "a",
-        "SourcePortId": null
-      },
-      {
-        "SourceNodeId": "d10b7e37-9304-dba9-1518-45703abd97db",
-        "TargetNodeId": "ec88455e-f220-487c-ade3-99851a228dfe",
-        "TargetPortId": "a",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "5e1f8c41-7fa9-2a53-e106-a84b9c25357c",
-        "TargetNodeId": "70cfc6eb-699c-7513-ea31-6607e24a694d",
-        "TargetPortId": "in",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "2a3d2ea9-e781-f67d-07fd-5dd775484d14",
-        "TargetNodeId": "ca8af466-dd6a-2272-f840-11f9f99acc95",
-        "TargetPortId": "a",
-        "SourcePortId": "out"
-      },
-      {
-        "SourceNodeId": "ca8af466-dd6a-2272-f840-11f9f99acc95",
-        "TargetNodeId": "26f435f8-301f-7ef3-32aa-09da1945ebff",
-        "TargetPortId": "a",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "ff6a9fd4-3a68-fa66-aef3-49983bcd7d35",
-        "TargetNodeId": "26f435f8-301f-7ef3-32aa-09da1945ebff",
-        "TargetPortId": "b",
-        "SourcePortId": "out"
-      },
-      {
-        "SourceNodeId": "26f435f8-301f-7ef3-32aa-09da1945ebff",
-        "TargetNodeId": "e4d40d81-2a8e-61df-a3bd-5d6ba34d486e",
-        "TargetPortId": "a",
-        "SourcePortId": null
-      },
-      {
-        "SourceNodeId": "e4d40d81-2a8e-61df-a3bd-5d6ba34d486e",
-        "TargetNodeId": "2c729bb6-a261-0f49-6cc4-1e20cb487a7d",
-        "TargetPortId": "a",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "ec88455e-f220-487c-ade3-99851a228dfe",
-        "TargetNodeId": "3b1c9038-0a04-4d07-c7c8-99eddf3b456b",
-        "TargetPortId": "a",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "2c729bb6-a261-0f49-6cc4-1e20cb487a7d",
-        "TargetNodeId": "3b1c9038-0a04-4d07-c7c8-99eddf3b456b",
-        "TargetPortId": "b",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "4546df28-cd80-0c5b-1b8b-9aeb09294606",
-        "TargetNodeId": "e6d328de-5567-9051-f3cc-869fb326c51f",
-        "TargetPortId": "a",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "3b1c9038-0a04-4d07-c7c8-99eddf3b456b",
-        "TargetNodeId": "e6d328de-5567-9051-f3cc-869fb326c51f",
-        "TargetPortId": "b",
-        "SourcePortId": null
-      },
-      {
-        "SourceNodeId": "cad4f07b-ee91-eabd-8526-300f4e65f6b6",
-        "TargetNodeId": "5736b536-de91-e7de-42e3-b2b23c766996",
-        "TargetPortId": "matrix",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "457e7774-76c9-c0f1-662e-4ec49d3ffb40",
-        "TargetNodeId": "0ad54012-b2e8-3c29-24a3-dc92e9d9b5d7",
-        "TargetPortId": "in",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "cc3db6c5-9333-c541-0e30-0f7f677eb74b",
-        "TargetNodeId": "b9e0fecf-e286-859e-536c-d875ddf7da23",
-        "TargetPortId": "parent",
-        "SourcePortId": "out"
-      },
-      {
-        "SourceNodeId": "5736b536-de91-e7de-42e3-b2b23c766996",
-        "TargetNodeId": "15d28b0e-4b6c-d23c-cd71-9c43c5fa744a",
-        "TargetPortId": "in",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "99064fb5-0364-1b44-b144-88aba3274fe7",
-        "TargetNodeId": "b9e0fecf-e286-859e-536c-d875ddf7da23",
-        "TargetPortId": "local",
-        "SourcePortId": "out"
-      },
-      {
-        "SourceNodeId": "1c375c74-4999-0207-8566-a53dddf8502a",
-        "TargetNodeId": "7c25450c-1882-b059-975a-27a5313f8dda",
-        "TargetPortId": "a",
-        "SourcePortId": null
-      },
-      {
-        "SourceNodeId": "7c25450c-1882-b059-975a-27a5313f8dda",
-        "TargetNodeId": "6ceba846-a814-9967-216f-1907c208d89c",
-        "TargetPortId": "a",
-        "SourcePortId": null
-      },
-      {
-        "SourceNodeId": "02eea385-4d71-5ff5-6eaa-87fbf310866b",
-        "TargetNodeId": "6ceba846-a814-9967-216f-1907c208d89c",
-        "TargetPortId": "b",
-        "SourcePortId": null
-      },
-      {
-        "SourceNodeId": "6ceba846-a814-9967-216f-1907c208d89c",
-        "TargetNodeId": "e889b570-06bc-80eb-8cdf-b5b077b7fc86",
-        "TargetPortId": "position",
-        "SourcePortId": null
-      },
-      {
-        "SourceNodeId": "02eea385-4d71-5ff5-6eaa-87fbf310866b",
-        "TargetNodeId": "e889b570-06bc-80eb-8cdf-b5b077b7fc86",
-        "TargetPortId": "scale",
-        "SourcePortId": null
-      },
-      {
-        "SourceNodeId": "b9e0fecf-e286-859e-536c-d875ddf7da23",
-        "TargetNodeId": "979965d4-d810-934d-49d5-e3e44ac7f7e0",
-        "TargetPortId": "parent",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "e889b570-06bc-80eb-8cdf-b5b077b7fc86",
-        "TargetNodeId": "0aeaf3e9-7363-b86b-d7df-2d094196002b",
-        "TargetPortId": "in",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "b60579aa-4638-dfb9-933b-0418e352324e",
-        "TargetNodeId": "979965d4-d810-934d-49d5-e3e44ac7f7e0",
-        "TargetPortId": "local",
-        "SourcePortId": "out"
-      },
-      {
-        "SourceNodeId": "4b6ccfe1-3ca9-4ebe-3ab8-2980ae39895b",
-        "TargetNodeId": "203979e2-befb-243a-d4b1-05f00c7bdef6",
-        "TargetPortId": "a",
-        "SourcePortId": "out"
-      },
-      {
-        "SourceNodeId": "278157c4-6d22-edc5-d511-e568a3249e3d",
-        "TargetNodeId": "db1f8062-bf35-4662-c593-3610a9ad17b7",
-        "TargetPortId": "a",
-        "SourcePortId": "out"
-      },
-      {
-        "SourceNodeId": "203979e2-befb-243a-d4b1-05f00c7bdef6",
-        "TargetNodeId": "a642e23a-c1b6-b349-6391-567a5b81d6f3",
-        "TargetPortId": "a",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "db1f8062-bf35-4662-c593-3610a9ad17b7",
-        "TargetNodeId": "a642e23a-c1b6-b349-6391-567a5b81d6f3",
-        "TargetPortId": "b",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "a642e23a-c1b6-b349-6391-567a5b81d6f3",
-        "TargetNodeId": "60d51d0d-51e6-05fa-d201-1af4ec92265e",
-        "TargetPortId": "a",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "60d51d0d-51e6-05fa-d201-1af4ec92265e",
-        "TargetNodeId": "b0e43791-fae3-b6e7-94dd-ab4e091cd138",
-        "TargetPortId": "a",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "ff6a9fd4-3a68-fa66-aef3-49983bcd7d35",
-        "TargetNodeId": "b0e43791-fae3-b6e7-94dd-ab4e091cd138",
-        "TargetPortId": "b",
-        "SourcePortId": "out"
-      },
-      {
-        "SourceNodeId": "b0e43791-fae3-b6e7-94dd-ab4e091cd138",
-        "TargetNodeId": "028d8cd2-985f-bd68-d892-dfe2440aa3aa",
-        "TargetPortId": "a",
-        "SourcePortId": null
-      },
-      {
-        "SourceNodeId": "028d8cd2-985f-bd68-d892-dfe2440aa3aa",
-        "TargetNodeId": "43b71bcc-2d96-0cae-6f8c-c6d57cf4467b",
-        "TargetPortId": "a",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "43b71bcc-2d96-0cae-6f8c-c6d57cf4467b",
-        "TargetNodeId": "0ead3bfe-ecb0-db75-8814-ea1755be6fa8",
-        "TargetPortId": "b",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "60e61d39-8c18-75a1-c44e-cfca9c12d1bc",
-        "TargetNodeId": "cb7301e6-0f46-6525-0c92-8532adf56307",
-        "TargetPortId": "in",
-        "SourcePortId": null
-      },
-      {
-        "SourceNodeId": "9029396e-57a2-a388-f5a6-40b147baff01",
-        "TargetNodeId": "06e731ea-5b7a-75f8-ed83-36f9af421415",
-        "TargetPortId": "a",
-        "SourcePortId": "out"
-      },
-      {
-        "SourceNodeId": "e6d328de-5567-9051-f3cc-869fb326c51f",
-        "TargetNodeId": "6757ad37-6283-be90-9fe3-d2d1a8d0de97",
-        "TargetPortId": "in",
-        "SourcePortId": null
-      },
-      {
-        "SourceNodeId": "cc3900d0-0347-c860-fa80-01efb545827c",
-        "TargetNodeId": "06e731ea-5b7a-75f8-ed83-36f9af421415",
-        "TargetPortId": "b",
-        "SourcePortId": "out"
-      },
-      {
-        "SourceNodeId": "06e731ea-5b7a-75f8-ed83-36f9af421415",
-        "TargetNodeId": "e89757fe-6981-dab9-f3e6-5d755f7fd1cb",
-        "TargetPortId": "a",
-        "SourcePortId": null
-      },
-      {
-        "SourceNodeId": "0ead3bfe-ecb0-db75-8814-ea1755be6fa8",
-        "TargetNodeId": "121e3740-460d-9210-2c7c-df9c02f034f6",
-        "TargetPortId": "in",
-        "SourcePortId": null
-      },
-      {
-        "SourceNodeId": "2af49ca5-7b1c-bc4c-240a-fbc13f00e4ba",
-        "TargetNodeId": "e89757fe-6981-dab9-f3e6-5d755f7fd1cb",
-        "TargetPortId": "b",
-        "SourcePortId": "out"
-      },
-      {
-        "SourceNodeId": "979965d4-d810-934d-49d5-e3e44ac7f7e0",
-        "TargetNodeId": "64af0d0b-ef44-59d7-e9cd-ee20dc8c77b3",
-        "TargetPortId": "matrix",
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "e89757fe-6981-dab9-f3e6-5d755f7fd1cb",
-        "TargetNodeId": "d3d3401b-e919-78eb-c054-d344d4218522",
-        "TargetPortId": "a",
-        "SourcePortId": null
-      },
-      {
-        "SourceNodeId": "64af0d0b-ef44-59d7-e9cd-ee20dc8c77b3",
-        "TargetNodeId": "1280a668-f87f-c105-c22d-392d2fe482d1",
-        "TargetPortId": "a",
-        "SourcePortId": "row0"
-      },
-      {
-        "SourceNodeId": "d3d3401b-e919-78eb-c054-d344d4218522",
-        "TargetNodeId": "1280a668-f87f-c105-c22d-392d2fe482d1",
-        "TargetPortId": "b",
-        "SourcePortId": null
-      },
-      {
-        "SourceNodeId": "1280a668-f87f-c105-c22d-392d2fe482d1",
-        "TargetNodeId": "f4738379-74f8-2d4f-5085-a3907ccb1082",
-        "TargetPortId": "row0",
-        "SourcePortId": null
-      },
-      {
-        "SourceNodeId": "64af0d0b-ef44-59d7-e9cd-ee20dc8c77b3",
-        "TargetNodeId": "94598cd9-0e52-b0e6-3460-d69bc11b8884",
-        "TargetPortId": "a",
-        "SourcePortId": "row1"
-      },
-      {
-        "SourceNodeId": "d3d3401b-e919-78eb-c054-d344d4218522",
-        "TargetNodeId": "94598cd9-0e52-b0e6-3460-d69bc11b8884",
-        "TargetPortId": "b",
-        "SourcePortId": null
-      },
-      {
-        "SourceNodeId": "94598cd9-0e52-b0e6-3460-d69bc11b8884",
-        "TargetNodeId": "f4738379-74f8-2d4f-5085-a3907ccb1082",
-        "TargetPortId": "row1",
-        "SourcePortId": null
-      },
-      {
-        "SourceNodeId": "64af0d0b-ef44-59d7-e9cd-ee20dc8c77b3",
-        "TargetNodeId": "42a45232-a393-d873-b02a-bd45d86f2314",
-        "TargetPortId": "a",
-        "SourcePortId": "row2"
-      },
-      {
-        "SourceNodeId": "d3d3401b-e919-78eb-c054-d344d4218522",
-        "TargetNodeId": "42a45232-a393-d873-b02a-bd45d86f2314",
-        "TargetPortId": "b",
-        "SourcePortId": null
-      },
-      {
-        "SourceNodeId": "42a45232-a393-d873-b02a-bd45d86f2314",
-        "TargetNodeId": "f4738379-74f8-2d4f-5085-a3907ccb1082",
-        "TargetPortId": "row2",
-        "SourcePortId": null
-      },
-      {
-        "SourceNodeId": "64af0d0b-ef44-59d7-e9cd-ee20dc8c77b3",
-        "TargetNodeId": "53585149-3467-3a7e-a4d5-aad0be065201",
-        "TargetPortId": "a",
-        "SourcePortId": "row3"
-      },
-      {
-        "SourceNodeId": "d3d3401b-e919-78eb-c054-d344d4218522",
-        "TargetNodeId": "53585149-3467-3a7e-a4d5-aad0be065201",
-        "TargetPortId": "b",
-        "SourcePortId": null
-      },
-      {
-        "SourceNodeId": "53585149-3467-3a7e-a4d5-aad0be065201",
-        "TargetNodeId": "f4738379-74f8-2d4f-5085-a3907ccb1082",
-        "TargetPortId": "row3",
-        "SourcePortId": null
-      },
-      {
-        "SourceNodeId": "f4738379-74f8-2d4f-5085-a3907ccb1082",
-        "TargetNodeId": "899fa098-eb1d-47ec-4eac-a8cb3ed1fd25",
-        "TargetPortId": null,
-        "SourcePortId": "value"
-      },
-      {
-        "SourceNodeId": "e89757fe-6981-dab9-f3e6-5d755f7fd1cb",
-        "TargetNodeId": "ad9c90d9-0b6a-0186-28d7-6c37074a296e",
-        "TargetPortId": null,
-        "SourcePortId": null
-      }
-    ],
+  "format": 1,
+  "module": {
+    "name": "World Look At",
+    "revision": 1,
+    "locked": true
+  },
+  "assetId": "b17b0000-0000-4000-8000-000000000001",
+  "settings": {
     "ExposedItems": [
       {
         "Id": "5140450f-ab32-1cb6-d407-08e303708f05",
@@ -3523,16 +15,7 @@
         "Category": "Orientation",
         "Order": 0,
         "Editor": "parameter",
-        "Targets": [
-          {
-            "NodeId": "c370adbd-6411-0669-9146-f0db6f673d65",
-            "ParameterId": "value"
-          }
-        ],
-        "Minimum": null,
-        "Maximum": null,
-        "Step": null,
-        "Presentation": null
+        "Targets": [{"NodeId":"c370adbd-6411-0669-9146-f0db6f673d65","ParameterId":"value"}]
       },
       {
         "Id": "493c58ca-f673-4470-ab7f-473ac203e601",
@@ -3541,16 +24,7 @@
         "Category": "Orientation",
         "Order": 1,
         "Editor": "parameter",
-        "Targets": [
-          {
-            "NodeId": "dcbb4ee2-b7eb-a993-1373-d766ef7cf954",
-            "ParameterId": "value"
-          }
-        ],
-        "Minimum": null,
-        "Maximum": null,
-        "Step": null,
-        "Presentation": null
+        "Targets": [{"NodeId":"dcbb4ee2-b7eb-a993-1373-d766ef7cf954","ParameterId":"value"}]
       },
       {
         "Id": "f56e59b8-08a2-c5ff-0bb1-bbf5d8fed1fc",
@@ -3559,16 +33,7 @@
         "Category": "Orientation",
         "Order": 2,
         "Editor": "parameter",
-        "Targets": [
-          {
-            "NodeId": "0467399f-5416-1249-e739-fd920c0fd35e",
-            "ParameterId": "value"
-          }
-        ],
-        "Minimum": null,
-        "Maximum": null,
-        "Step": null,
-        "Presentation": null
+        "Targets": [{"NodeId":"0467399f-5416-1249-e739-fd920c0fd35e","ParameterId":"value"}]
       },
       {
         "Id": "ada6a81d-5a14-b2a3-6770-6adf1894d9be",
@@ -3577,16 +42,7 @@
         "Category": "Orientation",
         "Order": 3,
         "Editor": "parameter",
-        "Targets": [
-          {
-            "NodeId": "78790f6b-90c3-cd7c-b2a7-3f03efca32e6",
-            "ParameterId": "value"
-          }
-        ],
-        "Minimum": null,
-        "Maximum": null,
-        "Step": null,
-        "Presentation": null
+        "Targets": [{"NodeId":"78790f6b-90c3-cd7c-b2a7-3f03efca32e6","ParameterId":"value"}]
       },
       {
         "Id": "e7664201-6f7c-7fde-c8a9-75e158da8f81",
@@ -3595,16 +51,7 @@
         "Category": "Orientation",
         "Order": 4,
         "Editor": "parameter",
-        "Targets": [
-          {
-            "NodeId": "4de6343f-79cb-de39-13bb-a789e04749a7",
-            "ParameterId": "value"
-          }
-        ],
-        "Minimum": null,
-        "Maximum": null,
-        "Step": null,
-        "Presentation": null
+        "Targets": [{"NodeId":"4de6343f-79cb-de39-13bb-a789e04749a7","ParameterId":"value"}]
       },
       {
         "Id": "b707af54-7300-190c-945e-46a7c1582139",
@@ -3613,16 +60,7 @@
         "Category": "Orientation",
         "Order": 5,
         "Editor": "parameter",
-        "Targets": [
-          {
-            "NodeId": "02eea385-4d71-5ff5-6eaa-87fbf310866b",
-            "ParameterId": "value"
-          }
-        ],
-        "Minimum": null,
-        "Maximum": null,
-        "Step": null,
-        "Presentation": null
+        "Targets": [{"NodeId":"02eea385-4d71-5ff5-6eaa-87fbf310866b","ParameterId":"value"}]
       },
       {
         "Id": "9a15e588-d23c-f0cd-51b2-5ebc7dac1d18",
@@ -3631,16 +69,7 @@
         "Category": "Orientation",
         "Order": 6,
         "Editor": "parameter",
-        "Targets": [
-          {
-            "NodeId": "1c375c74-4999-0207-8566-a53dddf8502a",
-            "ParameterId": "value"
-          }
-        ],
-        "Minimum": null,
-        "Maximum": null,
-        "Step": null,
-        "Presentation": null
+        "Targets": [{"NodeId":"1c375c74-4999-0207-8566-a53dddf8502a","ParameterId":"value"}]
       },
       {
         "Id": "899d1f52-df5a-a544-e208-8b3529ee882d",
@@ -3649,33 +78,425 @@
         "Category": "Orientation",
         "Order": 7,
         "Editor": "parameter",
-        "Targets": [
-          {
-            "NodeId": "46bd40ba-5bf9-5fdb-1c57-0aa5bc771089",
-            "ParameterId": "value"
-          }
-        ],
-        "Minimum": 1E-12,
-        "Maximum": null,
-        "Step": null,
-        "Presentation": null
+        "Targets": [{"NodeId":"46bd40ba-5bf9-5fdb-1c57-0aa5bc771089","ParameterId":"value"}],
+        "Minimum": 1E-12
       }
-    ],
-    "AutoDestroyWhenIdle": true,
-    "WarmupTime": 0,
-    "WarmupFps": 60,
-    "FixedStepRate": 0,
-    "FixedStepMaxSteps": 4,
-    "GameTags": null,
-    "CurveLut": null,
-    "PreviewRange": null,
-    "PreviewMotion": null,
-    "ResourceIdentities": null,
-    "TargetEngines": null,
-    "SortGroups": null,
-    "LodLevels": null,
-    "RenderView": null,
-    "AssetId": null,
-    "EndWhenIdle": false
+    ]
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "Position : input Vector3 = (0, 0, 0)",
+        "Target : input Vector3 = (1, 0, 0)",
+        "`World Up` : input Vector3 = (0, 0, 1)",
+        "`Local Forward` : input Vector3 = (1, 0, 0)",
+        "`Local Up` : input Vector3 = (0, 0, 1)",
+        "Scale : input Vector3 = (1, 1, 1)",
+        "Pivot : input Vector3 = (0, 0, 0)",
+        "Tolerance : input Float = 1E-06",
+        "minimumTolerance = max(Tolerance, 1E-12)",
+        "targetDirection = Target - Position",
+        "normalizeVector3(`World Up`)",
+        "worldForward = normalizeVector3(namedRerouteUsage)",
+        "worldUnitUp = normalizeVector3(namedRerouteUsage2)",
+        "worldCross = crossVector3(worldUnitUp, worldForward)",
+        "worldRight = normalizeVector3(worldCross)",
+        "worldUp = crossVector3(worldForward, worldRight)",
+        "worldColumn0 = breakVector3(worldForward)",
+        "worldColumn1 = breakVector3(worldRight)",
+        "worldColumn2 = breakVector3(worldUp)",
+        "worldColumn3 = breakVector3(namedRerouteUsage3)",
+        "worldMatrix = matrixCompose(row0: worldRow0, row1: worldRow1, row2: worldRow2)",
+        "worldRow0 = composeVector4(r: worldColumn0, g: worldColumn1, b: worldColumn2, a: worldColumn3)",
+        "worldRow1 = composeVector4(r: worldColumn0.y, g: worldColumn1.y, b: worldColumn2.y, a: worldColumn3.y)",
+        "worldRow2 = composeVector4(r: worldColumn0.z, g: worldColumn1.z, b: worldColumn2.z, a: worldColumn3.z)",
+        "worldDirectionValidLength = lengthVector3(namedRerouteUsage4)",
+        "worldDirectionValidExcess = worldDirectionValidLength - minimumTolerance",
+        "worldDirectionValidSign = sign(worldDirectionValidExcess)",
+        "worldDirectionValid = max(worldDirectionValidSign, 0)",
+        "worldUpValidLength = lengthVector3(namedRerouteUsage5)",
+        "worldUpValidExcess = worldUpValidLength - minimumTolerance",
+        "worldUpValidSign = sign(worldUpValidExcess)",
+        "worldUpValid = max(worldUpValidSign, 0)",
+        "worldCrossValidLength = lengthVector3(namedRerouteUsage6)",
+        "worldCrossValidExcess = worldCrossValidLength - minimumTolerance",
+        "worldCrossValidSign = sign(worldCrossValidExcess)",
+        "worldCrossValid = max(worldCrossValidSign, 0)",
+        "worldUpAndCrossValid = worldUpValid * worldCrossValid",
+        "worldValid = worldDirectionValid * worldUpAndCrossValid",
+        "origin = (0, 0, 0)",
+        "localForward = normalizeVector3(`Local Forward`)",
+        "localUnitUp = normalizeVector3(`Local Up`)",
+        "localCross = crossVector3(localUnitUp, localForward)",
+        "localRight = normalizeVector3(localCross)",
+        "localUp = crossVector3(localForward, localRight)",
+        "localColumn0 = breakVector3(localForward)",
+        "localColumn1 = breakVector3(localRight)",
+        "localColumn2 = breakVector3(localUp)",
+        "localColumn3 = breakVector3(origin)",
+        "localMatrix = matrixCompose(row0: localRow0, row1: localRow1, row2: localRow2)",
+        "localRow0 = composeVector4(r: localColumn0, g: localColumn1, b: localColumn2, a: localColumn3)",
+        "localRow1 = composeVector4(r: localColumn0.y, g: localColumn1.y, b: localColumn2.y, a: localColumn3.y)",
+        "localRow2 = composeVector4(r: localColumn0.z, g: localColumn1.z, b: localColumn2.z, a: localColumn3.z)",
+        "localDirectionValidLength = lengthVector3(namedRerouteUsage7)",
+        "localDirectionValidExcess = localDirectionValidLength - namedRerouteUsage8",
+        "localDirectionValidSign = sign(localDirectionValidExcess)",
+        "localDirectionValid = max(localDirectionValidSign, 0)",
+        "localUpValidLength = lengthVector3(namedRerouteUsage9)",
+        "localUpValidExcess = localUpValidLength - namedRerouteUsage8",
+        "localUpValidSign = sign(localUpValidExcess)",
+        "localUpValid = max(localUpValidSign, 0)",
+        "localCrossValidLength = lengthVector3(namedRerouteUsage10)",
+        "localCrossValidExcess = localCrossValidLength - namedRerouteUsage8",
+        "localCrossValidSign = sign(localCrossValidExcess)",
+        "localCrossValid = max(localCrossValidSign, 0)",
+        "localUpAndCrossValid = localUpValid * localCrossValid",
+        "localValid = localDirectionValid * localUpAndCrossValid",
+        "inverseLocalAxes = matrixInverse(matrix: localMatrix)",
+        "worldFacing = matrixMultiply(parent: namedRerouteUsage11, local: namedRerouteUsage12)",
+        "negativePivot = multiplyVector3(Pivot, (-1, -1, -1))",
+        "scaledNegativePivot = negativePivot * Scale",
+        "localPivotAndScale = transform(position: scaledNegativePivot, scale: Scale)",
+        "worldWithPivotAndScale = matrixMultiply(parent: worldFacing, local: namedRerouteUsage13)",
+        "unitLocalForward = normalizeVector3(namedRerouteUsage7)",
+        "unitLocalUp = normalizeVector3(namedRerouteUsage9)",
+        "localAxesDot = dotVector3(unitLocalForward, unitLocalUp)",
+        "absoluteLocalDot = abs(localAxesDot)",
+        "localOrthogonalityError = absoluteLocalDot - namedRerouteUsage8",
+        "localAxesSkewedSign = sign(localOrthogonalityError)",
+        "localAxesSkewed = max(localAxesSkewedSign, 0)",
+        "localAxesOrthogonal = 1 - localAxesSkewed",
+        "bothFramesValid = namedRerouteUsage14 * namedRerouteUsage15",
+        "combinedValidity = bothFramesValid * namedRerouteUsage16",
+        "worldRows = matrixBreak(matrix: worldWithPivotAndScale)",
+        "validityRowMask = scalarToVector4(combinedValidity)",
+        "finiteValidWorldMatrix = matrixCompose(row0: validWorldRow0, row1: validWorldRow1, row2: validWorldRow2, row3: validWorldRow3)",
+        "validWorldRow0 = worldRows * validityRowMask",
+        "validWorldRow1 = worldRows.row1 * validityRowMask",
+        "validWorldRow2 = worldRows.row2 * validityRowMask",
+        "validWorldRow3 = worldRows.row3 * validityRowMask",
+        "output `World Matrix` = finiteValidWorldMatrix",
+        "output Valid = combinedValidity",
+        "namedRerouteDeclaration(in: targetDirection, name: 'target direction')",
+        "namedRerouteUsage = namedRerouteUsage(name: 'target direction')",
+        "namedRerouteDeclaration2 = namedRerouteDeclaration(in: `World Up`, name: 'World Up')",
+        "namedRerouteUsage2 = namedRerouteUsage(name: 'World Up')",
+        "namedRerouteDeclaration3 = namedRerouteDeclaration(in: Position, name: 'Position')",
+        "namedRerouteUsage3 = namedRerouteUsage(name: 'Position')",
+        "namedRerouteUsage4 = namedRerouteUsage(name: 'target direction')",
+        "namedRerouteUsage5 = namedRerouteUsage(name: 'World Up')",
+        "namedRerouteDeclaration4 = namedRerouteDeclaration(in: worldCross, name: 'world: cross')",
+        "namedRerouteUsage6 = namedRerouteUsage(name: 'world: cross')",
+        "namedRerouteDeclaration5 = namedRerouteDeclaration(in: `Local Forward`, name: 'Local Forward')",
+        "namedRerouteUsage7 = namedRerouteUsage(name: 'Local Forward')",
+        "namedRerouteDeclaration6 = namedRerouteDeclaration(in: minimumTolerance, name: 'minimum tolerance')",
+        "namedRerouteUsage8 = namedRerouteUsage(name: 'minimum tolerance')",
+        "namedRerouteDeclaration7 = namedRerouteDeclaration(in: `Local Up`, name: 'Local Up')",
+        "namedRerouteUsage9 = namedRerouteUsage(name: 'Local Up')",
+        "namedRerouteDeclaration8 = namedRerouteDeclaration(in: localCross, name: 'local: cross')",
+        "namedRerouteUsage10 = namedRerouteUsage(name: 'local: cross')",
+        "namedRerouteDeclaration9 = namedRerouteDeclaration(in: worldMatrix, name: 'world: matrix')",
+        "namedRerouteUsage11 = namedRerouteUsage(name: 'world: matrix')",
+        "namedRerouteDeclaration10 = namedRerouteDeclaration(in: inverseLocalAxes, name: 'inverse local axes')",
+        "namedRerouteUsage12 = namedRerouteUsage(name: 'inverse local axes')",
+        "namedRerouteDeclaration11 = namedRerouteDeclaration(in: localPivotAndScale, name: 'local pivot and scale')",
+        "namedRerouteUsage13 = namedRerouteUsage(name: 'local pivot and scale')",
+        "namedRerouteDeclaration12 = namedRerouteDeclaration(in: worldValid, name: 'world: valid')",
+        "namedRerouteUsage14 = namedRerouteUsage(name: 'world: valid')",
+        "namedRerouteDeclaration13 = namedRerouteDeclaration(in: localValid, name: 'local: valid')",
+        "namedRerouteUsage15 = namedRerouteUsage(name: 'local: valid')",
+        "namedRerouteDeclaration14 = namedRerouteDeclaration(in: localAxesOrthogonal, name: 'local axes orthogonal')",
+        "namedRerouteUsage16 = namedRerouteUsage(name: 'local axes orthogonal')"
+      ],
+      "layout": {
+        "Position": {"x":30,"y":420},
+        "Target": {"x":30,"y":120},
+        "World Up": {"x":30,"y":282},
+        "Local Forward": {"x":30,"y":1072},
+        "Local Up": {"x":30,"y":1231},
+        "Scale": {"x":477,"y":1988},
+        "Pivot": {"x":30,"y":1802},
+        "Tolerance": {"x":7998,"y":396},
+        "minimumTolerance": {"x":8328,"y":396,"title":"minimum tolerance"},
+        "targetDirection": {"x":477,"y":120,"title":"target direction"},
+        "normalizeVector3": {"x":477,"y":282,"title":"unit world up"},
+        "worldForward": {"x":4571,"y":363,"title":"world: forward"},
+        "worldUnitUp": {"x":4571,"y":225,"title":"world: unit up"},
+        "worldCross": {"x":5011,"y":282,"title":"world: cross"},
+        "worldRight": {"x":5451,"y":411,"title":"world: right"},
+        "worldUp": {"x":5891,"y":492,"title":"world: up"},
+        "worldColumn0": {"x":6331,"y":120,"title":"world: column 0"},
+        "worldColumn1": {"x":6331,"y":306,"title":"world: column 1"},
+        "worldColumn2": {"x":6331,"y":492,"title":"world: column 2"},
+        "worldColumn3": {"x":6331,"y":678,"title":"world: column 3"},
+        "worldMatrix": {"x":7031,"y":363,"title":"world: matrix"},
+        "worldRow0": {"x":6661,"y":177,"title":"world: row 0"},
+        "worldRow1": {"x":6661,"y":387,"title":"world: row 1"},
+        "worldRow2": {"x":6661,"y":597,"title":"world: row 2"},
+        "worldDirectionValidLength": {"x":8768,"y":137,"title":"world: direction valid: length"},
+        "worldDirectionValidExcess": {"x":9208,"y":171,"title":"world: direction valid: excess"},
+        "worldDirectionValidSign": {"x":9578,"y":183,"title":"world: direction valid: sign"},
+        "worldDirectionValid": {"x":9948,"y":205,"title":"world: direction valid"},
+        "worldUpValidLength": {"x":8328,"y":258,"title":"world: up valid: length"},
+        "worldUpValidExcess": {"x":8768,"y":275,"title":"world: up valid: excess"},
+        "worldUpValidSign": {"x":9208,"y":333,"title":"world: up valid: sign"},
+        "worldUpValid": {"x":9578,"y":321,"title":"world: up valid"},
+        "worldCrossValidLength": {"x":8328,"y":582,"title":"world: cross valid: length"},
+        "worldCrossValidExcess": {"x":8768,"y":575,"title":"world: cross valid: excess"},
+        "worldCrossValidSign": {"x":9208,"y":507,"title":"world: cross valid: sign"},
+        "worldCrossValid": {"x":9578,"y":507,"title":"world: cross valid"},
+        "worldUpAndCrossValid": {"x":9948,"y":391,"title":"world: up and cross valid"},
+        "worldValid": {"x":10318,"y":286,"title":"world: valid"},
+        "origin": {"x":1797,"y":1434},
+        "localForward": {"x":477,"y":1231,"title":"local: forward"},
+        "localUnitUp": {"x":477,"y":1093,"title":"local: unit up"},
+        "localCross": {"x":917,"y":1172,"title":"local: cross"},
+        "localRight": {"x":1357,"y":1103,"title":"local: right"},
+        "localUp": {"x":1797,"y":1248,"title":"local: up"},
+        "localColumn0": {"x":2244,"y":876,"title":"local: column 0"},
+        "localColumn1": {"x":2244,"y":1062,"title":"local: column 1"},
+        "localColumn2": {"x":2244,"y":1248,"title":"local: column 2"},
+        "localColumn3": {"x":2244,"y":1434,"title":"local: column 3"},
+        "localMatrix": {"x":2944,"y":1119,"title":"local: matrix"},
+        "localRow0": {"x":2574,"y":933,"title":"local: row 0"},
+        "localRow1": {"x":2574,"y":1143,"title":"local: row 1"},
+        "localRow2": {"x":2574,"y":1353,"title":"local: row 2"},
+        "localDirectionValidLength": {"x":11878,"y":339,"title":"local: direction valid: length"},
+        "localDirectionValidExcess": {"x":12318,"y":333,"title":"local: direction valid: excess"},
+        "localDirectionValidSign": {"x":12688,"y":345,"title":"local: direction valid: sign"},
+        "localDirectionValid": {"x":13058,"y":366,"title":"local: direction valid"},
+        "localUpValidLength": {"x":11438,"y":534,"title":"local: up valid: length"},
+        "localUpValidExcess": {"x":11878,"y":495,"title":"local: up valid: excess"},
+        "localUpValidSign": {"x":12318,"y":495,"title":"local: up valid: sign"},
+        "localUpValid": {"x":12688,"y":483,"title":"local: up valid"},
+        "localCrossValidLength": {"x":11438,"y":672,"title":"local: cross valid: length"},
+        "localCrossValidExcess": {"x":11878,"y":669,"title":"local: cross valid: excess"},
+        "localCrossValidSign": {"x":12318,"y":669,"title":"local: cross valid: sign"},
+        "localCrossValid": {"x":12688,"y":669,"title":"local: cross valid"},
+        "localUpAndCrossValid": {"x":13058,"y":552,"title":"local: up and cross valid"},
+        "localValid": {"x":13428,"y":447,"title":"local: valid"},
+        "inverseLocalAxes": {"x":3491,"y":1119,"title":"inverse local axes"},
+        "worldFacing": {"x":14918,"y":177,"title":"world facing"},
+        "negativePivot": {"x":477,"y":1802,"title":"negative pivot"},
+        "scaledNegativePivot": {"x":944,"y":1871,"title":"scaled negative pivot"},
+        "localPivotAndScale": {"x":1391,"y":1847,"title":"local pivot and scale"},
+        "worldWithPivotAndScale": {"x":15288,"y":254,"title":"world with pivot and scale"},
+        "unitLocalForward": {"x":11438,"y":120,"title":"unit local forward"},
+        "unitLocalUp": {"x":11438,"y":258,"title":"unit local up"},
+        "localAxesDot": {"x":11878,"y":177,"title":"local axes dot"},
+        "absoluteLocalDot": {"x":12318,"y":183,"title":"absolute local dot"},
+        "localOrthogonalityError": {"x":12688,"y":183,"title":"local orthogonality error"},
+        "localAxesSkewedSign": {"x":13058,"y":187,"title":"local axes skewed: sign"},
+        "localAxesSkewed": {"x":13428,"y":187,"title":"local axes skewed"},
+        "localAxesOrthogonal": {"x":13798,"y":139,"title":"local axes orthogonal"},
+        "bothFramesValid": {"x":14918,"y":477,"title":"both frames valid"},
+        "combinedValidity": {"x":15288,"y":538,"title":"combined validity"},
+        "worldRows": {"x":15658,"y":254,"title":"world rows"},
+        "validityRowMask": {"x":15658,"y":464,"title":"validity row mask"},
+        "finiteValidWorldMatrix": {"x":16515,"y":329,"title":"finite valid world matrix"},
+        "validWorldRow0": {"x":15988,"y":122,"title":"valid world row 0"},
+        "validWorldRow1": {"x":15988,"y":284,"title":"valid world row 1"},
+        "validWorldRow2": {"x":15988,"y":446,"title":"valid world row 2"},
+        "validWorldRow3": {"x":15988,"y":608,"title":"valid world row 3"},
+        "World Matrix": {"x":17042,"y":329},
+        "Valid": {"x":15658,"y":612},
+        "namedRerouteDeclaration": {"x":924,"y":120,"title":"Named Reroute Declaration"},
+        "namedRerouteUsage": {"x":4241,"y":363,"title":"Named Reroute Usage"},
+        "namedRerouteDeclaration2": {"x":477,"y":420,"title":"Named Reroute Declaration"},
+        "namedRerouteUsage2": {"x":4241,"y":225,"title":"Named Reroute Usage"},
+        "namedRerouteDeclaration3": {"x":477,"y":558,"title":"Named Reroute Declaration"},
+        "namedRerouteUsage3": {"x":5891,"y":678,"title":"Named Reroute Usage"},
+        "namedRerouteUsage4": {"x":8328,"y":120,"title":"Named Reroute Usage"},
+        "namedRerouteUsage5": {"x":7998,"y":258,"title":"Named Reroute Usage"},
+        "namedRerouteDeclaration4": {"x":5451,"y":154,"title":"Named Reroute Declaration"},
+        "namedRerouteUsage6": {"x":7998,"y":582,"title":"Named Reroute Usage"},
+        "namedRerouteDeclaration5": {"x":477,"y":913,"title":"Named Reroute Declaration"},
+        "namedRerouteUsage7": {"x":11108,"y":230,"title":"Named Reroute Usage"},
+        "namedRerouteDeclaration6": {"x":8768,"y":437,"title":"Named Reroute Declaration"},
+        "namedRerouteUsage8": {"x":11438,"y":396,"title":"Named Reroute Usage"},
+        "namedRerouteDeclaration7": {"x":477,"y":1369,"title":"Named Reroute Declaration"},
+        "namedRerouteUsage9": {"x":11108,"y":396,"title":"Named Reroute Usage"},
+        "namedRerouteDeclaration8": {"x":1357,"y":1241,"title":"Named Reroute Declaration"},
+        "namedRerouteUsage10": {"x":11108,"y":672,"title":"Named Reroute Usage"},
+        "namedRerouteDeclaration9": {"x":7578,"y":363,"title":"Named Reroute Declaration"},
+        "namedRerouteUsage11": {"x":14588,"y":120,"title":"Named Reroute Usage"},
+        "namedRerouteDeclaration10": {"x":3821,"y":1119,"title":"Named Reroute Declaration"},
+        "namedRerouteUsage12": {"x":14588,"y":258,"title":"Named Reroute Usage"},
+        "namedRerouteDeclaration11": {"x":1858,"y":1847,"title":"Named Reroute Declaration"},
+        "namedRerouteUsage13": {"x":14918,"y":339,"title":"Named Reroute Usage"},
+        "namedRerouteDeclaration12": {"x":10688,"y":286,"title":"Named Reroute Declaration"},
+        "namedRerouteUsage14": {"x":14588,"y":420,"title":"Named Reroute Usage"},
+        "namedRerouteDeclaration13": {"x":13798,"y":447,"title":"Named Reroute Declaration"},
+        "namedRerouteUsage15": {"x":14588,"y":558,"title":"Named Reroute Usage"},
+        "namedRerouteDeclaration14": {"x":14168,"y":139,"title":"Named Reroute Declaration"},
+        "namedRerouteUsage16": {"x":14918,"y":639,"title":"Named Reroute Usage"}
+      },
+      "comments": [
+        {"title":"Direction to the target","x":0,"y":0,"values":{"text":["From Position to Target.","Position から Target への向きです。"],"width":1194,"height":696}},
+        {
+          "title": "World axes",
+          "x": 4211,
+          "y": 0,
+          "values": {"text":["Forward, right and up at right angles, and the place, as one matrix.","直角に交わる前、右、上の軸と場所を、1 つの行列にします。"],"width":3637,"height":864}
+        },
+        {
+          "title": "Are the world axes valid?",
+          "x": 7968,
+          "y": 0,
+          "values": {"text":["1 when every axis is longer than Tolerance, else 0.","どの軸も Tolerance より長ければ 1、そうでなければ 0 です。"],"width":2990,"height":737}
+        },
+        {
+          "title": "Mesh axes",
+          "x": 0,
+          "y": 756,
+          "values": {
+            "text": ["The same from Local Forward and Local Up. Its inverse turns the mesh back first.","Local Forward と Local Up からも同じように作ります。逆行列で、先にメッシュの向きを戻します。"],
+            "width": 4091,
+            "height": 866
+          }
+        },
+        {
+          "title": "Are the mesh axes valid?",
+          "x": 11078,
+          "y": 0,
+          "values": {"text":["The same check, and whether Local Forward and Local Up are at a right angle.","同じ確認と、Local Forward と Local Up が直角かどうかです。"],"width":3360,"height":855}
+        },
+        {
+          "title": "Pivot and scale",
+          "x": 0,
+          "y": 1682,
+          "values": {"text":["The Pivot of the mesh comes to Position.","メッシュの Pivot が Position に来ます。"],"width":2128,"height":444}
+        },
+        {
+          "title": "The matrix, or zero",
+          "x": 14558,
+          "y": 0,
+          "values": {"text":["All rows are 0 when something is not valid.","正しくないものがあれば、全部の行が 0 になります。"],"width":2754,"height":777}
+        }
+      ],
+      "ids": {
+        "Position": "c370adbd-6411-0669-9146-f0db6f673d65",
+        "Target": "dcbb4ee2-b7eb-a993-1373-d766ef7cf954",
+        "World Up": "0467399f-5416-1249-e739-fd920c0fd35e",
+        "Local Forward": "78790f6b-90c3-cd7c-b2a7-3f03efca32e6",
+        "Local Up": "4de6343f-79cb-de39-13bb-a789e04749a7",
+        "Scale": "02eea385-4d71-5ff5-6eaa-87fbf310866b",
+        "Pivot": "1c375c74-4999-0207-8566-a53dddf8502a",
+        "Tolerance": "46bd40ba-5bf9-5fdb-1c57-0aa5bc771089",
+        "minimumTolerance": "b9a2ac90-2a0d-a97b-0993-10b77bf8e1e6",
+        "targetDirection": "3cbf4308-3938-cd32-879d-e4426cb2590f",
+        "normalizeVector3": "cd707faa-7c66-0949-06e1-3c7eab8a6837",
+        "worldForward": "c0ff0857-095e-aa92-9184-15946a6a4cbc",
+        "worldUnitUp": "7253cc0e-2a15-9218-7e5b-c0c24e2437b7",
+        "worldCross": "c6a07353-76a5-dfcc-51f3-8de1ef88b6dc",
+        "worldRight": "ce62410e-cf1c-61e9-24ce-501673102257",
+        "worldUp": "3cc2ce4c-676c-1df1-e1ea-4865b0b6da7b",
+        "worldColumn0": "fc7d7361-cb58-3c5d-e206-bc6508ec47c8",
+        "worldColumn1": "793a3a1d-0310-a1c1-93d1-3a016d62c2f6",
+        "worldColumn2": "98474620-fad5-c57f-410a-5e6bf6dd4a5f",
+        "worldColumn3": "60eac58e-c7e8-ce57-6fe4-e771dfc69110",
+        "worldMatrix": "457e7774-76c9-c0f1-662e-4ec49d3ffb40",
+        "worldRow0": "a8d2976f-ed95-83ae-98bf-2e844c0037d3",
+        "worldRow1": "2bc193f0-3cf6-8f3c-5f18-b22bfa89ee90",
+        "worldRow2": "e7637738-d359-d3b5-0176-2882978f1fbc",
+        "worldDirectionValidLength": "02057a28-4822-fe64-3239-25bd34781361",
+        "worldDirectionValidExcess": "8ccd2bf8-b6ff-eec9-4690-c360404727e8",
+        "worldDirectionValidSign": "5bdb76f6-2ee8-2137-1af2-c4d5e50c5c20",
+        "worldDirectionValid": "8c50760e-3671-6264-fa3f-d9e51d93f4a8",
+        "worldUpValidLength": "2e7b03a5-d9d8-b354-43c4-4b1dac952d7a",
+        "worldUpValidExcess": "af38a617-703a-7d05-dfd0-0e33b594f8af",
+        "worldUpValidSign": "cf0e3ef6-e717-f03d-1d04-b14383e9bd32",
+        "worldUpValid": "3252e767-df80-512c-3d37-f4e26c95c1bf",
+        "worldCrossValidLength": "1540a8de-c917-fe40-5843-00a49b4dba93",
+        "worldCrossValidExcess": "07f23934-8ff2-6719-9462-a0e1e5cd29e6",
+        "worldCrossValidSign": "44880540-d243-0fbe-d0e5-9c9a1817c238",
+        "worldCrossValid": "1f897184-c17f-1ec0-7cbb-0bfce5578104",
+        "worldUpAndCrossValid": "03e7ef76-7842-44ce-53e9-560b42fe0ef2",
+        "worldValid": "60e61d39-8c18-75a1-c44e-cfca9c12d1bc",
+        "origin": "3176538b-b656-3555-f053-ad8a9727b48e",
+        "localForward": "54fa37e5-1bff-22b6-672b-080f4d93e29c",
+        "localUnitUp": "e68c3889-fbe4-1ab3-9bc3-a2bd479c8033",
+        "localCross": "5e1f8c41-7fa9-2a53-e106-a84b9c25357c",
+        "localRight": "80b44d7c-2fd6-e288-17a8-8b10a898b285",
+        "localUp": "1ff8c8f2-3114-7126-89c8-c77721224622",
+        "localColumn0": "26d94a9c-a240-3e0f-9b27-045f8549817f",
+        "localColumn1": "af69848f-3b88-1e0f-0828-5e6dc7fef41e",
+        "localColumn2": "56141b87-c777-9961-297d-b3e3065169f0",
+        "localColumn3": "f9c5516e-1896-d7d9-deea-408872a7ab36",
+        "localMatrix": "cad4f07b-ee91-eabd-8526-300f4e65f6b6",
+        "localRow0": "e2f6dcf7-9e6c-751f-c74a-bf2af5c91347",
+        "localRow1": "0b5b2f9a-bcc3-0e82-090d-ff3014dd98cf",
+        "localRow2": "5c18a113-2b19-9e44-1c6e-41adf54df492",
+        "localDirectionValidLength": "b1bf0816-fd68-6ba2-d5a4-9e9d0a8c9db3",
+        "localDirectionValidExcess": "b132b48f-6a40-ddb6-00f6-7a96103ffb05",
+        "localDirectionValidSign": "bfafb2c9-bc66-357b-96b8-3d152f974974",
+        "localDirectionValid": "4546df28-cd80-0c5b-1b8b-9aeb09294606",
+        "localUpValidLength": "f15ec056-b945-670e-49f8-0a47c8fee9ea",
+        "localUpValidExcess": "8ec3952a-7d48-6133-8406-ce59e98af2e5",
+        "localUpValidSign": "d10b7e37-9304-dba9-1518-45703abd97db",
+        "localUpValid": "ec88455e-f220-487c-ade3-99851a228dfe",
+        "localCrossValidLength": "ca8af466-dd6a-2272-f840-11f9f99acc95",
+        "localCrossValidExcess": "26f435f8-301f-7ef3-32aa-09da1945ebff",
+        "localCrossValidSign": "e4d40d81-2a8e-61df-a3bd-5d6ba34d486e",
+        "localCrossValid": "2c729bb6-a261-0f49-6cc4-1e20cb487a7d",
+        "localUpAndCrossValid": "3b1c9038-0a04-4d07-c7c8-99eddf3b456b",
+        "localValid": "e6d328de-5567-9051-f3cc-869fb326c51f",
+        "inverseLocalAxes": "5736b536-de91-e7de-42e3-b2b23c766996",
+        "worldFacing": "b9e0fecf-e286-859e-536c-d875ddf7da23",
+        "negativePivot": "7c25450c-1882-b059-975a-27a5313f8dda",
+        "scaledNegativePivot": "6ceba846-a814-9967-216f-1907c208d89c",
+        "localPivotAndScale": "e889b570-06bc-80eb-8cdf-b5b077b7fc86",
+        "worldWithPivotAndScale": "979965d4-d810-934d-49d5-e3e44ac7f7e0",
+        "unitLocalForward": "203979e2-befb-243a-d4b1-05f00c7bdef6",
+        "unitLocalUp": "db1f8062-bf35-4662-c593-3610a9ad17b7",
+        "localAxesDot": "a642e23a-c1b6-b349-6391-567a5b81d6f3",
+        "absoluteLocalDot": "60d51d0d-51e6-05fa-d201-1af4ec92265e",
+        "localOrthogonalityError": "b0e43791-fae3-b6e7-94dd-ab4e091cd138",
+        "localAxesSkewedSign": "028d8cd2-985f-bd68-d892-dfe2440aa3aa",
+        "localAxesSkewed": "43b71bcc-2d96-0cae-6f8c-c6d57cf4467b",
+        "localAxesOrthogonal": "0ead3bfe-ecb0-db75-8814-ea1755be6fa8",
+        "bothFramesValid": "06e731ea-5b7a-75f8-ed83-36f9af421415",
+        "combinedValidity": "e89757fe-6981-dab9-f3e6-5d755f7fd1cb",
+        "worldRows": "64af0d0b-ef44-59d7-e9cd-ee20dc8c77b3",
+        "validityRowMask": "d3d3401b-e919-78eb-c054-d344d4218522",
+        "finiteValidWorldMatrix": "f4738379-74f8-2d4f-5085-a3907ccb1082",
+        "validWorldRow0": "1280a668-f87f-c105-c22d-392d2fe482d1",
+        "validWorldRow1": "94598cd9-0e52-b0e6-3460-d69bc11b8884",
+        "validWorldRow2": "42a45232-a393-d873-b02a-bd45d86f2314",
+        "validWorldRow3": "53585149-3467-3a7e-a4d5-aad0be065201",
+        "World Matrix": "899fa098-eb1d-47ec-4eac-a8cb3ed1fd25",
+        "Valid": "ad9c90d9-0b6a-0186-28d7-6c37074a296e",
+        "namedRerouteDeclaration": "8b9ea784-a98f-5ced-ec20-2d9109c1ff0d",
+        "namedRerouteUsage": "fd294878-245f-e8d1-f799-c5fa4340bb63",
+        "namedRerouteDeclaration2": "14d68003-ba94-76b5-3b3f-456555d91a29",
+        "namedRerouteUsage2": "03728278-53fc-c466-7bc9-a5672ccdbe6e",
+        "namedRerouteDeclaration3": "09b795d2-042e-df79-edf8-7c31fa0fe503",
+        "namedRerouteUsage3": "3d2277fb-8a59-e838-c60f-42b1182f9bfc",
+        "namedRerouteUsage4": "0a69e251-90c6-f7f9-966a-c6a22fa87b5f",
+        "namedRerouteUsage5": "a2489997-ec81-f474-814d-619bf288947b",
+        "namedRerouteDeclaration4": "204a1f1a-1cb8-5434-5952-50f33d2e3c2a",
+        "namedRerouteUsage6": "d9dec679-9e63-0399-20df-ab610472d707",
+        "namedRerouteDeclaration5": "ff21e3cf-bfc0-57e3-e2df-81c97e1cc508",
+        "namedRerouteUsage7": "4b6ccfe1-3ca9-4ebe-3ab8-2980ae39895b",
+        "namedRerouteDeclaration6": "0a6b59b8-a0e6-12ff-6c0f-16c6bfa2d4ba",
+        "namedRerouteUsage8": "ff6a9fd4-3a68-fa66-aef3-49983bcd7d35",
+        "namedRerouteDeclaration7": "bd34e565-634b-2874-6367-4ebc075a4927",
+        "namedRerouteUsage9": "278157c4-6d22-edc5-d511-e568a3249e3d",
+        "namedRerouteDeclaration8": "70cfc6eb-699c-7513-ea31-6607e24a694d",
+        "namedRerouteUsage10": "2a3d2ea9-e781-f67d-07fd-5dd775484d14",
+        "namedRerouteDeclaration9": "0ad54012-b2e8-3c29-24a3-dc92e9d9b5d7",
+        "namedRerouteUsage11": "cc3db6c5-9333-c541-0e30-0f7f677eb74b",
+        "namedRerouteDeclaration10": "15d28b0e-4b6c-d23c-cd71-9c43c5fa744a",
+        "namedRerouteUsage12": "99064fb5-0364-1b44-b144-88aba3274fe7",
+        "namedRerouteDeclaration11": "0aeaf3e9-7363-b86b-d7df-2d094196002b",
+        "namedRerouteUsage13": "b60579aa-4638-dfb9-933b-0418e352324e",
+        "namedRerouteDeclaration12": "cb7301e6-0f46-6525-0c92-8532adf56307",
+        "namedRerouteUsage14": "9029396e-57a2-a388-f5a6-40b147baff01",
+        "namedRerouteDeclaration13": "6757ad37-6283-be90-9fe3-d2d1a8d0de97",
+        "namedRerouteUsage15": "cc3900d0-0347-c860-fa80-01efb545827c",
+        "namedRerouteDeclaration14": "121e3740-460d-9210-2c7c-df9c02f034f6",
+        "namedRerouteUsage16": "2af49ca5-7b1c-bc4c-240a-fbc13f00e4ba"
+      }
+    }
   }
 }

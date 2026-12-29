@@ -1,408 +1,12 @@
 {
-  "FormatVersion": 1,
-  "Id": "37000000-0000-4000-8000-000000000001",
-  "Name": "Start / Loop / End",
-  "Revision": 3,
-  "Locked": true,
-  "Graph": {
-    "Nodes": [
-      {
-        "Id": "37010000-0000-4000-8000-000000000001",
-        "Kind": "CurrentPhase",
-        "Name": "Instance Phase",
-        "X": 1370,
-        "Y": 0,
-        "PortType": "enum:4a94e882-39e8-4efb-92c7-180000000030",
-        "PortCategory": "Parameter"
-      },
-      {
-        "Id": "37010000-0000-4000-8000-000000000002",
-        "Kind": "PhaseTime",
-        "Name": "Phase Time",
-        "X": 0,
-        "Y": 312,
-        "PortType": "Float",
-        "PortCategory": "Parameter"
-      },
-      {
-        "Id": "37010000-0000-4000-8000-000000000003",
-        "Kind": "GroupInputFloat",
-        "Name": "Start Length",
-        "X": 0,
-        "Y": 124,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Parameters": [
-          {
-            "Id": "value",
-            "Type": "float",
-            "Value": 1
-          }
-        ]
-      },
-      {
-        "Id": "37010000-0000-4000-8000-000000000004",
-        "Kind": "GroupInputFloat",
-        "Name": "Loop Length",
-        "X": 330,
-        "Y": 574,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Parameters": [
-          {
-            "Id": "value",
-            "Type": "float",
-            "Value": 1
-          }
-        ]
-      },
-      {
-        "Id": "37010000-0000-4000-8000-000000000005",
-        "Kind": "GroupInputFloat",
-        "Name": "Loop Count",
-        "X": 330,
-        "Y": 712,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Parameters": [
-          {
-            "Id": "value",
-            "Type": "float",
-            "Value": 3
-          }
-        ]
-      },
-      {
-        "Id": "37010000-0000-4000-8000-000000000006",
-        "Kind": "GroupInputBool",
-        "Name": "Limit Loop Count",
-        "X": 0,
-        "Y": 850,
-        "PortType": "Bool",
-        "PortCategory": "Parameter",
-        "Parameters": [
-          {
-            "Id": "value",
-            "Type": "bool",
-            "Value": true
-          }
-        ]
-      },
-      {
-        "Id": "37010000-0000-4000-8000-000000000020",
-        "Kind": "BoolToFloat",
-        "Name": "Limit Flag",
-        "X": 330,
-        "Y": 850,
-        "PortType": "Float",
-        "PortCategory": "Parameter"
-      },
-      {
-        "Id": "37010000-0000-4000-8000-000000000007",
-        "Kind": "GroupInputFloat",
-        "Name": "End Length",
-        "X": 0,
-        "Y": 450,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Parameters": [
-          {
-            "Id": "value",
-            "Type": "float",
-            "Value": 1
-          }
-        ]
-      },
-      {
-        "Id": "37010000-0000-4000-8000-000000000008",
-        "Kind": "GroupInputSignal",
-        "Name": "End Request (Loop only)",
-        "X": 330,
-        "Y": 988,
-        "PortType": "Signal",
-        "PortCategory": "Signal"
-      },
-      {
-        "Id": "37010000-0000-4000-8000-000000000009",
-        "Kind": "e9778c40-209b-4ce8-918d-35c000000001",
-        "Name": "Start Complete",
-        "X": 330,
-        "Y": 100,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Parameters": [
-          {
-            "Id": "operation",
-            "Type": "enum:e9778c40-209b-4ce8-918d-35c000000010",
-            "Value": 4
-          },
-          {
-            "Id": "mode",
-            "Type": "enum:e9778c40-209b-4ce8-918d-35c000000011",
-            "Value": 1
-          }
-        ]
-      },
-      {
-        "Id": "37010000-0000-4000-8000-000000000010",
-        "Kind": "EnterLoop",
-        "Name": "Enter Loop",
-        "X": 660,
-        "Y": 135,
-        "PortType": "Signal",
-        "PortCategory": "Signal"
-      },
-      {
-        "Id": "37010000-0000-4000-8000-000000000011",
-        "Kind": "LoopClock",
-        "Name": "Loop Clock",
-        "X": 660,
-        "Y": 687,
-        "PortType": "FloatX4",
-        "PortCategory": "Parameter"
-      },
-      {
-        "Id": "37010000-0000-4000-8000-000000000012",
-        "Kind": "EnterEnd",
-        "Name": "Enter End",
-        "X": 1370,
-        "Y": 711,
-        "PortType": "Signal",
-        "PortCategory": "Signal"
-      },
-      {
-        "Id": "37010000-0000-4000-8000-000000000013",
-        "Kind": "e9778c40-209b-4ce8-918d-35c000000001",
-        "Name": "End Complete",
-        "X": 330,
-        "Y": 406,
-        "PortType": "Float",
-        "PortCategory": "Parameter",
-        "Parameters": [
-          {
-            "Id": "operation",
-            "Type": "enum:e9778c40-209b-4ce8-918d-35c000000010",
-            "Value": 4
-          },
-          {
-            "Id": "mode",
-            "Type": "enum:e9778c40-209b-4ce8-918d-35c000000011",
-            "Value": 0
-          }
-        ]
-      },
-      {
-        "Id": "37010000-0000-4000-8000-000000000021",
-        "Kind": "BoolToFloat",
-        "Name": "Start Complete Flag",
-        "X": 660,
-        "Y": 273,
-        "PortType": "Float",
-        "PortCategory": "Parameter"
-      },
-      {
-        "Id": "37010000-0000-4000-8000-000000000014",
-        "Kind": "ComposeVector4",
-        "Name": "Start Data",
-        "X": 1370,
-        "Y": 138,
-        "PortType": "FloatX4",
-        "PortCategory": "Parameter"
-      },
-      {
-        "Id": "37010000-0000-4000-8000-000000000022",
-        "Kind": "BoolToFloat",
-        "Name": "End Complete Flag",
-        "X": 660,
-        "Y": 549,
-        "PortType": "Float",
-        "PortCategory": "Parameter"
-      },
-      {
-        "Id": "37010000-0000-4000-8000-000000000015",
-        "Kind": "ComposeVector4",
-        "Name": "End Data",
-        "X": 1370,
-        "Y": 396,
-        "PortType": "FloatX4",
-        "PortCategory": "Parameter"
-      },
-      {
-        "Id": "37010000-0000-4000-8000-000000000016",
-        "Kind": "EnumSelectFloatX4_4a94e88239e84efb92c7180000000030",
-        "Name": "Active Phase Only",
-        "X": 1740,
-        "Y": 146,
-        "PortType": "FloatX4",
-        "PortCategory": "Parameter"
-      },
-      {
-        "Id": "37010000-0000-4000-8000-000000000017",
-        "Kind": "GroupOutputVector4",
-        "Name": "Time / Index / Boundaries / Complete",
-        "X": 2267,
-        "Y": 146,
-        "PortType": "FloatX4",
-        "PortCategory": "Parameter"
-      },
-      {
-        "Id": "37010000-0000-4000-8000-000000000018",
-        "Kind": "GroupOutputFloat",
-        "Name": "Phase Time",
-        "X": 330,
-        "Y": 268,
-        "PortType": "Float",
-        "PortCategory": "Parameter"
-      },
-      {
-        "Id": "37010000-0000-4000-8000-000000000019",
-        "Kind": "GroupOutputSignal",
-        "Name": "End Complete (no implicit destruction)",
-        "X": 660,
-        "Y": 411,
-        "PortType": "Signal",
-        "PortCategory": "Signal"
-      }
-    ],
-    "Connections": [
-      {
-        "SourceNodeId": "37010000-0000-4000-8000-000000000001",
-        "TargetNodeId": "37010000-0000-4000-8000-000000000016",
-        "SourcePortId": "phase",
-        "TargetPortId": "selector"
-      },
-      {
-        "SourceNodeId": "37010000-0000-4000-8000-000000000002",
-        "TargetNodeId": "37010000-0000-4000-8000-000000000009",
-        "TargetPortId": "a"
-      },
-      {
-        "SourceNodeId": "37010000-0000-4000-8000-000000000003",
-        "TargetNodeId": "37010000-0000-4000-8000-000000000009",
-        "TargetPortId": "b"
-      },
-      {
-        "SourceNodeId": "37010000-0000-4000-8000-000000000009",
-        "TargetNodeId": "37010000-0000-4000-8000-000000000010",
-        "SourcePortId": "event",
-        "TargetPortId": "signal"
-      },
-      {
-        "SourceNodeId": "37010000-0000-4000-8000-000000000002",
-        "TargetNodeId": "37010000-0000-4000-8000-000000000011",
-        "TargetPortId": "time"
-      },
-      {
-        "SourceNodeId": "37010000-0000-4000-8000-000000000004",
-        "TargetNodeId": "37010000-0000-4000-8000-000000000011",
-        "TargetPortId": "length"
-      },
-      {
-        "SourceNodeId": "37010000-0000-4000-8000-000000000005",
-        "TargetNodeId": "37010000-0000-4000-8000-000000000011",
-        "TargetPortId": "count"
-      },
-      {
-        "SourceNodeId": "37010000-0000-4000-8000-000000000006",
-        "TargetNodeId": "37010000-0000-4000-8000-000000000020",
-        "TargetPortId": "a"
-      },
-      {
-        "SourceNodeId": "37010000-0000-4000-8000-000000000020",
-        "TargetNodeId": "37010000-0000-4000-8000-000000000011",
-        "TargetPortId": "bounded"
-      },
-      {
-        "SourceNodeId": "37010000-0000-4000-8000-000000000008",
-        "TargetNodeId": "37010000-0000-4000-8000-000000000011",
-        "TargetPortId": "arm"
-      },
-      {
-        "SourceNodeId": "37010000-0000-4000-8000-000000000011",
-        "TargetNodeId": "37010000-0000-4000-8000-000000000012",
-        "SourcePortId": "complete",
-        "TargetPortId": "signal"
-      },
-      {
-        "SourceNodeId": "37010000-0000-4000-8000-000000000011",
-        "TargetNodeId": "37010000-0000-4000-8000-000000000012",
-        "SourcePortId": "armedBoundary",
-        "TargetPortId": "signal"
-      },
-      {
-        "SourceNodeId": "37010000-0000-4000-8000-000000000002",
-        "TargetNodeId": "37010000-0000-4000-8000-000000000013",
-        "TargetPortId": "a"
-      },
-      {
-        "SourceNodeId": "37010000-0000-4000-8000-000000000007",
-        "TargetNodeId": "37010000-0000-4000-8000-000000000013",
-        "TargetPortId": "b"
-      },
-      {
-        "SourceNodeId": "37010000-0000-4000-8000-000000000002",
-        "TargetNodeId": "37010000-0000-4000-8000-000000000014",
-        "TargetPortId": "r"
-      },
-      {
-        "SourceNodeId": "37010000-0000-4000-8000-000000000009",
-        "TargetNodeId": "37010000-0000-4000-8000-000000000021",
-        "SourcePortId": "condition",
-        "TargetPortId": "a"
-      },
-      {
-        "SourceNodeId": "37010000-0000-4000-8000-000000000021",
-        "TargetNodeId": "37010000-0000-4000-8000-000000000014",
-        "TargetPortId": "a"
-      },
-      {
-        "SourceNodeId": "37010000-0000-4000-8000-000000000002",
-        "TargetNodeId": "37010000-0000-4000-8000-000000000015",
-        "TargetPortId": "r"
-      },
-      {
-        "SourceNodeId": "37010000-0000-4000-8000-000000000013",
-        "TargetNodeId": "37010000-0000-4000-8000-000000000022",
-        "SourcePortId": "condition",
-        "TargetPortId": "a"
-      },
-      {
-        "SourceNodeId": "37010000-0000-4000-8000-000000000022",
-        "TargetNodeId": "37010000-0000-4000-8000-000000000015",
-        "TargetPortId": "a"
-      },
-      {
-        "SourceNodeId": "37010000-0000-4000-8000-000000000014",
-        "TargetNodeId": "37010000-0000-4000-8000-000000000016",
-        "SourcePortId": "value",
-        "TargetPortId": "case_0"
-      },
-      {
-        "SourceNodeId": "37010000-0000-4000-8000-000000000011",
-        "TargetNodeId": "37010000-0000-4000-8000-000000000016",
-        "SourcePortId": "value",
-        "TargetPortId": "case_1"
-      },
-      {
-        "SourceNodeId": "37010000-0000-4000-8000-000000000015",
-        "TargetNodeId": "37010000-0000-4000-8000-000000000016",
-        "SourcePortId": "value",
-        "TargetPortId": "case_2"
-      },
-      {
-        "SourceNodeId": "37010000-0000-4000-8000-000000000016",
-        "TargetNodeId": "37010000-0000-4000-8000-000000000017"
-      },
-      {
-        "SourceNodeId": "37010000-0000-4000-8000-000000000002",
-        "TargetNodeId": "37010000-0000-4000-8000-000000000018"
-      },
-      {
-        "SourceNodeId": "37010000-0000-4000-8000-000000000013",
-        "TargetNodeId": "37010000-0000-4000-8000-000000000019",
-        "SourcePortId": "event"
-      }
-    ],
+  "format": 1,
+  "module": {
+    "name": "Start / Loop / End",
+    "revision": 3,
+    "locked": true
+  },
+  "assetId": "37000000-0000-4000-8000-000000000001",
+  "settings": {
     "ExposedItems": [
       {
         "Id": "3701ffff-0000-4000-8000-000000000001",
@@ -411,12 +15,7 @@
         "Category": "Lifecycle",
         "Order": 0,
         "Editor": "parameter",
-        "Targets": [
-          {
-            "NodeId": "37010000-0000-4000-8000-000000000003",
-            "ParameterId": "value"
-          }
-        ]
+        "Targets": [{"NodeId":"37010000-0000-4000-8000-000000000003","ParameterId":"value"}]
       },
       {
         "Id": "3701ffff-0000-4000-8000-000000000002",
@@ -425,12 +24,7 @@
         "Category": "Lifecycle",
         "Order": 1,
         "Editor": "parameter",
-        "Targets": [
-          {
-            "NodeId": "37010000-0000-4000-8000-000000000004",
-            "ParameterId": "value"
-          }
-        ]
+        "Targets": [{"NodeId":"37010000-0000-4000-8000-000000000004","ParameterId":"value"}]
       },
       {
         "Id": "3701ffff-0000-4000-8000-000000000003",
@@ -439,12 +33,7 @@
         "Category": "Lifecycle",
         "Order": 2,
         "Editor": "parameter",
-        "Targets": [
-          {
-            "NodeId": "37010000-0000-4000-8000-000000000005",
-            "ParameterId": "value"
-          }
-        ]
+        "Targets": [{"NodeId":"37010000-0000-4000-8000-000000000005","ParameterId":"value"}]
       },
       {
         "Id": "3701ffff-0000-4000-8000-000000000004",
@@ -453,12 +42,7 @@
         "Category": "Lifecycle",
         "Order": 3,
         "Editor": "parameter",
-        "Targets": [
-          {
-            "NodeId": "37010000-0000-4000-8000-000000000006",
-            "ParameterId": "value"
-          }
-        ]
+        "Targets": [{"NodeId":"37010000-0000-4000-8000-000000000006","ParameterId":"value"}]
       },
       {
         "Id": "3701ffff-0000-4000-8000-000000000005",
@@ -467,14 +51,91 @@
         "Category": "Lifecycle",
         "Order": 4,
         "Editor": "parameter",
-        "Targets": [
-          {
-            "NodeId": "37010000-0000-4000-8000-000000000007",
-            "ParameterId": "value"
-          }
-        ]
+        "Targets": [{"NodeId":"37010000-0000-4000-8000-000000000007","ParameterId":"value"}]
       }
     ],
     "AutoDestroyWhenIdle": false
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "instancePhase = currentPhase()",
+        "phaseTime = phaseTime()",
+        "`Start Length` : input Float = 1",
+        "`Loop Length` : input Float = 1",
+        "`Loop Count` : input Float = 3",
+        "`Limit Loop Count` : input Bool = true",
+        "limitFlag = boolToFloat(`Limit Loop Count`)",
+        "`End Length` : input Float = 1",
+        "`End Request (Loop only)` : input Signal",
+        "startComplete = compare(phaseTime, `Start Length`, operation: .GreaterOrEqual, mode: .EachUpdate)",
+        "on startComplete {",
+        "  enterLoop()",
+        "}",
+        "on `End Request (Loop only)` {",
+        "  loopClock = loopClock(time: phaseTime, length: `Loop Length`, count: `Loop Count`, bounded: limitFlag)",
+        "}",
+        "on loopClock.armedBoundary {",
+        "  enterEnd(signal: loopClock.complete)",
+        "}",
+        "endComplete = compare(phaseTime, `End Length`, operation: .GreaterOrEqual, mode: .Edge)",
+        "startCompleteFlag = boolToFloat(startComplete)",
+        "startData = composeVector4(r: phaseTime, a: startCompleteFlag)",
+        "endCompleteFlag = boolToFloat(endComplete)",
+        "endData = composeVector4(r: phaseTime, a: endCompleteFlag)",
+        "activePhaseOnly = enumSelectFloatX4.LifecyclePhase(selector: instancePhase, Start: startData, Loop: loopClock, End: endData)",
+        "output `Time / Index / Boundaries / Complete` = activePhaseOnly",
+        "output `Phase Time` = phaseTime",
+        "`End Complete (no implicit destruction)` = groupOutputSignal(endComplete)"
+      ],
+      "layout": {
+        "instancePhase": {"x":1370,"y":0,"title":"Instance Phase"},
+        "phaseTime": {"x":0,"y":312,"title":"Phase Time"},
+        "Start Length": {"x":0,"y":124},
+        "Loop Length": {"x":330,"y":574},
+        "Loop Count": {"x":330,"y":712},
+        "Limit Loop Count": {"x":0,"y":850},
+        "limitFlag": {"x":330,"y":850,"title":"Limit Flag"},
+        "End Length": {"x":0,"y":450},
+        "End Request (Loop only)": {"x":330,"y":988},
+        "startComplete": {"x":330,"y":100,"title":"Start Complete"},
+        "enterLoop": {"x":660,"y":135,"title":"Enter Loop"},
+        "loopClock": {"x":660,"y":687,"title":"Loop Clock"},
+        "enterEnd": {"x":1370,"y":711,"title":"Enter End"},
+        "endComplete": {"x":330,"y":406,"title":"End Complete"},
+        "startCompleteFlag": {"x":660,"y":273,"title":"Start Complete Flag"},
+        "startData": {"x":1370,"y":138,"title":"Start Data"},
+        "endCompleteFlag": {"x":660,"y":549,"title":"End Complete Flag"},
+        "endData": {"x":1370,"y":396,"title":"End Data"},
+        "activePhaseOnly": {"x":1740,"y":146,"title":"Active Phase Only"},
+        "Time / Index / Boundaries / Complete": {"x":2267,"y":146},
+        "Phase Time": {"x":330,"y":268},
+        "End Complete (no implicit destruction)": {"x":660,"y":411}
+      },
+      "ids": {
+        "instancePhase": "37010000-0000-4000-8000-000000000001",
+        "phaseTime": "37010000-0000-4000-8000-000000000002",
+        "Start Length": "37010000-0000-4000-8000-000000000003",
+        "Loop Length": "37010000-0000-4000-8000-000000000004",
+        "Loop Count": "37010000-0000-4000-8000-000000000005",
+        "Limit Loop Count": "37010000-0000-4000-8000-000000000006",
+        "limitFlag": "37010000-0000-4000-8000-000000000020",
+        "End Length": "37010000-0000-4000-8000-000000000007",
+        "End Request (Loop only)": "37010000-0000-4000-8000-000000000008",
+        "startComplete": "37010000-0000-4000-8000-000000000009",
+        "enterLoop": "37010000-0000-4000-8000-000000000010",
+        "loopClock": "37010000-0000-4000-8000-000000000011",
+        "enterEnd": "37010000-0000-4000-8000-000000000012",
+        "endComplete": "37010000-0000-4000-8000-000000000013",
+        "startCompleteFlag": "37010000-0000-4000-8000-000000000021",
+        "startData": "37010000-0000-4000-8000-000000000014",
+        "endCompleteFlag": "37010000-0000-4000-8000-000000000022",
+        "endData": "37010000-0000-4000-8000-000000000015",
+        "activePhaseOnly": "37010000-0000-4000-8000-000000000016",
+        "Time / Index / Boundaries / Complete": "37010000-0000-4000-8000-000000000017",
+        "Phase Time": "37010000-0000-4000-8000-000000000018",
+        "End Complete (no implicit destruction)": "37010000-0000-4000-8000-000000000019"
+      }
+    }
   }
 }

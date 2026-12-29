@@ -1,23 +1,61 @@
 {
-  "FormatVersion": 1, "Id": "29000000-0000-4000-8000-000000000007", "Name": "F-Curve Vec4", "Revision": 1, "Locked": true,
-  "Graph": {
-    "Nodes": [
-      { "Id": "29070000-0000-4000-8000-000000000001", "Kind": "FloatFCurve", "Name": "X", "X": 0, "Y": 0, "PortType": "Float", "PortCategory": "Parameter", "Curve": { "Keys": [{ "Id": "29070000-0000-4000-8000-000000000011", "TimeSeconds": 0, "Value": 0, "InSlope": 0, "OutSlope": 0, "Interpolation": "Linear" }] } },
-      { "Id": "29070000-0000-4000-8000-000000000002", "Kind": "FloatFCurve", "Name": "Y", "X": 0, "Y": 156, "PortType": "Float", "PortCategory": "Parameter", "Curve": { "Keys": [{ "Id": "29070000-0000-4000-8000-000000000012", "TimeSeconds": 0, "Value": 0, "InSlope": 0, "OutSlope": 0, "Interpolation": "Linear" }] } },
-      { "Id": "29070000-0000-4000-8000-000000000003", "Kind": "FloatFCurve", "Name": "Z", "X": 0, "Y": 312, "PortType": "Float", "PortCategory": "Parameter", "Curve": { "Keys": [{ "Id": "29070000-0000-4000-8000-000000000013", "TimeSeconds": 0, "Value": 0, "InSlope": 0, "OutSlope": 0, "Interpolation": "Linear" }] } },
-      { "Id": "29070000-0000-4000-8000-000000000004", "Kind": "FloatFCurve", "Name": "W", "X": 0, "Y": 468, "PortType": "Float", "PortCategory": "Parameter", "Curve": { "Keys": [{ "Id": "29070000-0000-4000-8000-000000000014", "TimeSeconds": 0, "Value": 0, "InSlope": 0, "OutSlope": 0, "Interpolation": "Linear" }] } },
-      { "Id": "29070000-0000-4000-8000-000000000005", "Kind": "ComposeVector4", "Name": "Compose", "X": 330, "Y": 198, "PortType": "FloatX4", "PortCategory": "Parameter" },
-      { "Id": "29070000-0000-4000-8000-000000000007", "Kind": "GroupOutputVector4", "Name": "Value", "X": 700, "Y": 198, "PortType": "FloatX4", "PortCategory": "Parameter" }
-    ],
-    "Connections": [
-      { "SourceNodeId": "29070000-0000-4000-8000-000000000001", "TargetNodeId": "29070000-0000-4000-8000-000000000005", "TargetPortId": "r" },
-      { "SourceNodeId": "29070000-0000-4000-8000-000000000002", "TargetNodeId": "29070000-0000-4000-8000-000000000005", "TargetPortId": "g" },
-      { "SourceNodeId": "29070000-0000-4000-8000-000000000003", "TargetNodeId": "29070000-0000-4000-8000-000000000005", "TargetPortId": "b" },
-      { "SourceNodeId": "29070000-0000-4000-8000-000000000004", "TargetNodeId": "29070000-0000-4000-8000-000000000005", "TargetPortId": "a" },
-      { "SourceNodeId": "29070000-0000-4000-8000-000000000005", "SourcePortId": "value", "TargetNodeId": "29070000-0000-4000-8000-000000000007" }
-    ],
-    "ExposedItems": [{ "Id": "29070000-0000-4000-8000-000000000009", "Name": "Vec4", "Description": "", "Category": "Curve", "Order": 0, "Editor": "vector4Curve", "Targets": [
-      { "NodeId": "29070000-0000-4000-8000-000000000001" }, { "NodeId": "29070000-0000-4000-8000-000000000002" }, { "NodeId": "29070000-0000-4000-8000-000000000003" }, { "NodeId": "29070000-0000-4000-8000-000000000004" }
-    ] }]
+  "format": 1,
+  "module": {
+    "name": "F-Curve Vec4",
+    "revision": 1,
+    "locked": true
+  },
+  "assetId": "29000000-0000-4000-8000-000000000007",
+  "settings": {
+    "ExposedItems": [
+      {
+        "Id": "29070000-0000-4000-8000-000000000009",
+        "Name": "Vec4",
+        "Description": "",
+        "Category": "Curve",
+        "Order": 0,
+        "Editor": "vector4Curve",
+        "Targets": [
+          {"NodeId":"29070000-0000-4000-8000-000000000001"},
+          {"NodeId":"29070000-0000-4000-8000-000000000002"},
+          {"NodeId":"29070000-0000-4000-8000-000000000003"},
+          {"NodeId":"29070000-0000-4000-8000-000000000004"}
+        ]
+      }
+    ]
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "x = curve()",
+        "y = curve()",
+        "z = curve()",
+        "w = curve()",
+        "compose = composeVector4(r: x, g: y, b: z, a: w)",
+        "output Value = compose"
+      ],
+      "data": {
+        "x": {"Curve":{"Keys":[{"TimeSeconds":0,"Value":0,"InSlope":0,"OutSlope":0,"Interpolation":"Linear"}]}},
+        "y": {"Curve":{"Keys":[{"TimeSeconds":0,"Value":0,"InSlope":0,"OutSlope":0,"Interpolation":"Linear"}]}},
+        "z": {"Curve":{"Keys":[{"TimeSeconds":0,"Value":0,"InSlope":0,"OutSlope":0,"Interpolation":"Linear"}]}},
+        "w": {"Curve":{"Keys":[{"TimeSeconds":0,"Value":0,"InSlope":0,"OutSlope":0,"Interpolation":"Linear"}]}}
+      },
+      "layout": {
+        "x": {"x":0,"y":0,"title":"X"},
+        "y": {"x":0,"y":156,"title":"Y"},
+        "z": {"x":0,"y":312,"title":"Z"},
+        "w": {"x":0,"y":468,"title":"W"},
+        "compose": {"x":330,"y":198,"title":"Compose"},
+        "Value": {"x":700,"y":198}
+      },
+      "ids": {
+        "x": "29070000-0000-4000-8000-000000000001",
+        "y": "29070000-0000-4000-8000-000000000002",
+        "z": "29070000-0000-4000-8000-000000000003",
+        "w": "29070000-0000-4000-8000-000000000004",
+        "compose": "29070000-0000-4000-8000-000000000005",
+        "Value": "29070000-0000-4000-8000-000000000007"
+      }
+    }
   }
 }

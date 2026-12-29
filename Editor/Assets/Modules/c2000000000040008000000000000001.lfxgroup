@@ -1,112 +1,42 @@
 {
-  "FormatVersion": 1,
-  "Id": "c2000000-0000-4000-8000-000000000001",
-  "Name": "Sphere Glow Texture",
-  "Revision": 1,
-  "Locked": true,
-  "Graph": {
-    "Nodes": [
-      {
-        "Id": "c2010000-0000-4000-8000-000000000001",
-        "Kind": "ProceduralTexture",
-        "Name": "Sphere Glow",
-        "X": 0,
-        "Y": 0,
-        "PortType": "ProceduralTexture",
-        "PortCategory": "Parameter",
-        "ChildGraph": {
-          "Nodes": [
-            {
-              "Id": "7d5ee555-1f22-c392-04c9-83f638c00829",
-              "Kind": "ImageRadial",
-              "Name": "Image Radial",
-              "X": 0,
-              "Y": 0,
-              "PortType": "FloatX4",
-              "PortCategory": "Parameter",
-              "Curve": null,
-              "ChildGraph": null,
-              "Parameters": [
-                {
-                  "Id": "centerU",
-                  "Type": "float",
-                  "Value": 0.5
-                },
-                {
-                  "Id": "centerV",
-                  "Type": "float",
-                  "Value": 0.5
-                },
-                {
-                  "Id": "scale",
-                  "Type": "float",
-                  "Value": 0.5
-                }
-              ],
-              "GroupAsset": null,
-              "IsPolymorphic": false,
-              "GroupOverrides": null,
-              "SignalKeys": null
-            },
-            {
-              "Id": "490bdfa1-e7c6-8273-8393-cf61eaceb629",
-              "Kind": "ImageInvert",
-              "Name": "Image Invert",
-              "X": 330,
-              "Y": 0,
-              "PortType": "FloatX4",
-              "PortCategory": "Parameter",
-              "Curve": null,
-              "ChildGraph": null,
-              "Parameters": [],
-              "GroupAsset": null,
-              "IsPolymorphic": false,
-              "GroupOverrides": null,
-              "SignalKeys": null
-            },
-            {
-              "Id": "c7cb0b5b-3887-35df-5ba2-9b3dd87165cd",
-              "Kind": "ImageResult",
-              "Name": "Image Result",
-              "X": 660,
-              "Y": 0,
-              "PortType": "FloatX4",
-              "PortCategory": "Parameter",
-              "Curve": null,
-              "ChildGraph": null,
-              "Parameters": [],
-              "GroupAsset": null,
-              "IsPolymorphic": false,
-              "GroupOverrides": null,
-              "SignalKeys": null
-            }
-          ],
-          "Connections": [
-            {
-              "SourceNodeId": "7d5ee555-1f22-c392-04c9-83f638c00829",
-              "TargetNodeId": "490bdfa1-e7c6-8273-8393-cf61eaceb629",
-              "TargetPortId": "a",
-              "SourcePortId": "value"
-            },
-            {
-              "SourceNodeId": "490bdfa1-e7c6-8273-8393-cf61eaceb629",
-              "TargetNodeId": "c7cb0b5b-3887-35df-5ba2-9b3dd87165cd",
-              "TargetPortId": "color",
-              "SourcePortId": "value"
-            }
-          ]
-        },
-        "Parameters": [
-          {
-            "Id": "resolution",
-            "Type": "int",
-            "Value": 256
-          }
-        ]
+  "format": 1,
+  "module": {
+    "name": "Sphere Glow Texture",
+    "revision": 1,
+    "locked": true
+  },
+  "assetId": "c2000000-0000-4000-8000-000000000001",
+  "settings": {
+    "ExposedItems": []
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "`Sphere Glow` = texture(resolution: 256)"
+      ],
+      "layout": {
+        "Sphere Glow": {"x":0,"y":0}
+      },
+      "ids": {
+        "Sphere Glow": "c2010000-0000-4000-8000-000000000001"
       }
-    ],
-    "Connections": [],
-    "ExposedItems": [],
-    "AutoDestroyWhenIdle": true
+    },
+    "Sphere Glow": {
+      "code": [
+        "imageRadial = image.radial(centerU: 0.5, centerV: 0.5, scale: 0.5)",
+        "imageInvert = image.invert(imageRadial)",
+        "image.result(color: imageInvert)"
+      ],
+      "layout": {
+        "imageRadial": {"x":0,"y":0,"title":"Image Radial"},
+        "imageInvert": {"x":330,"y":0,"title":"Image Invert"},
+        "result": {"x":660,"y":0,"title":"Image Result"}
+      },
+      "ids": {
+        "imageRadial": "7d5ee555-1f22-c392-04c9-83f638c00829",
+        "imageInvert": "490bdfa1-e7c6-8273-8393-cf61eaceb629",
+        "result": "c7cb0b5b-3887-35df-5ba2-9b3dd87165cd"
+      }
+    }
   }
 }

@@ -1,40 +1,286 @@
 {
-"FormatVersion":1,
-"AutoDestroyWhenIdle":false,
-"WarmupTime":0,
-"WarmupFps":60,
-"FixedStepRate":0,
-"FixedStepMaxSteps":4,
-"PreviewRange":null,
-"PreviewMotion":null,
-"Nodes":[
-{"Id":"0842fe20-2ca8-4321-aa12-ad63c52b4f79","Name":"Rain","Kind":"CpuParticle","X":719,"Y":45,"Curve":null,"ChildGraph":{"Nodes":[{"Id":"37e4e420-71c6-40b6-b2e5-48fdbd3247fd","Kind":"ParticleEmission","Name":"Emission","X":0,"Y":0,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":{"Nodes":[{"Id":"9d636fc5-80d8-9ec1-e51c-6e556ed280ab","Kind":"EmissionStart","Name":"Emission Start","X":0,"Y":162,"PortType":"Signal","PortCategory":"Signal","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"b58059e0-0212-19c0-9c25-97ecad06888f","Kind":"EmissionBurst","Name":"Initial Burst","X":330,"Y":162,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"value","Type":"float","Value":4000}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"a409cf1f-0bea-2f7a-908b-00dd4c2a3a2a","Kind":"EmitterRate","Name":"Emitter Rate","X":330,"Y":0,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"rate","Type":"float","Value":1500}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"1fb72d83-8f50-cb84-fa00-08e09962f506","Kind":"Add","Name":"Add","X":782,"Y":69,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"cc2932f9-225e-9113-57f8-364a1df45cba","Kind":"GroupOutputFloat","Name":"Spawn requests","X":1152,"Y":69,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"}],"Connections":[{"SourceNodeId":"9d636fc5-80d8-9ec1-e51c-6e556ed280ab","TargetNodeId":"b58059e0-0212-19c0-9c25-97ecad06888f","TargetPortId":"signal","SourcePortId":"then"},{"SourceNodeId":"a409cf1f-0bea-2f7a-908b-00dd4c2a3a2a","TargetNodeId":"1fb72d83-8f50-cb84-fa00-08e09962f506","TargetPortId":"a","SourcePortId":"value"},{"SourceNodeId":"b58059e0-0212-19c0-9c25-97ecad06888f","TargetNodeId":"1fb72d83-8f50-cb84-fa00-08e09962f506","TargetPortId":"b","SourcePortId":"value"},{"SourceNodeId":"1fb72d83-8f50-cb84-fa00-08e09962f506","TargetNodeId":"cc2932f9-225e-9113-57f8-364a1df45cba","TargetPortId":null,"SourcePortId":null}],"ExposedItems":null,"AutoDestroyWhenIdle":true,"WarmupTime":0,"WarmupFps":60,"FixedStepRate":0,"FixedStepMaxSteps":4,"FixedSeed":null,"GameTags":null,"CurveLut":null,"PreviewRange":null,"PreviewMotion":null,"ResourceIdentities":null,"TargetEngines":null,"SortGroups":null,"LodLevels":null,"RenderView":null,"AssetId":null,"EndWhenIdle":false},"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"ce457289-afda-43e5-b04d-7bf4590329a1","Kind":"CpuParticleSpawn","Name":"Spawn","X":0,"Y":276,"PortType":"Signal","PortCategory":"Signal","Curve":null,"ChildGraph":{"Nodes":[{"Id":"6160ccd6-1b90-48c1-9284-73dd53bd08fe","Kind":"CpuParticleStageEvent","Name":"Spawn","X":330,"Y":0,"PortType":"Signal","PortCategory":"Signal","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"e171855b-8b5c-450b-92ca-98841bb99237","Kind":"CpuParticleAttributesOutput","Name":"Spawn output","X":812,"Y":396,"PortType":"Signal","PortCategory":"Signal","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"024748d0-d1e4-4b34-8965-7a55e91fa52c","Kind":"EmitFromShape","Name":"Anywhere in the box","X":330,"Y":138,"PortType":"FloatX3","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"pointSet","Type":"string","Value":"Rain box"},{"Id":"pick","Type":"string","Value":"inside"},{"Id":"offset","Type":"vector3","Value":[0,0,0]},{"Id":"followEmitter","Type":"bool","Value":false}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"751d72cf-cd05-449c-8633-1806df708c83","Kind":"FloatX3","Name":"Fall velocity","X":330,"Y":420,"PortType":"FloatX3","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"value","Type":"vector3","Value":[0.6,-11,0]}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"15494992-e54c-4f4e-88c5-ddfd71f1788d","Kind":"CpuParticleAttributesInput","Name":"Particle seed","X":0,"Y":724,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"6024c031-9120-4b51-8748-55bd643fca57","Kind":"RandomFloat","Name":"Random life","X":330,"Y":934,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"sampleIndex","Type":"float","Value":7},{"Id":"min","Type":"float","Value":2},{"Id":"max","Type":"float","Value":4}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"cb5c868e-3766-4c5e-a206-42044ad626bd","Kind":"FloatX2","Name":"Size","X":330,"Y":746,"PortType":"FloatX2","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"value","Type":"vector2","Value":[0.015,0.45]}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"4d21da4a-f8e5-4d9e-a08a-8cbab8e2416c","Kind":"554aaa8a-74a0-4620-9e28-d1e7bd20ffda","Name":"Colour","X":330,"Y":608,"PortType":"Color","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"value","Type":"color","Value":[0.7,0.8,1,0.55]}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"}],"Connections":[{"SourceNodeId":"6160ccd6-1b90-48c1-9284-73dd53bd08fe","TargetNodeId":"e171855b-8b5c-450b-92ca-98841bb99237","TargetPortId":"signal","SourcePortId":"then"},{"SourceNodeId":"024748d0-d1e4-4b34-8965-7a55e91fa52c","TargetNodeId":"e171855b-8b5c-450b-92ca-98841bb99237","TargetPortId":"position","SourcePortId":"position"},{"SourceNodeId":"751d72cf-cd05-449c-8633-1806df708c83","TargetNodeId":"e171855b-8b5c-450b-92ca-98841bb99237","TargetPortId":"velocity","SourcePortId":null},{"SourceNodeId":"15494992-e54c-4f4e-88c5-ddfd71f1788d","TargetNodeId":"6024c031-9120-4b51-8748-55bd643fca57","TargetPortId":"seed","SourcePortId":"seed"},{"SourceNodeId":"6024c031-9120-4b51-8748-55bd643fca57","TargetNodeId":"e171855b-8b5c-450b-92ca-98841bb99237","TargetPortId":"life","SourcePortId":"value"},{"SourceNodeId":"cb5c868e-3766-4c5e-a206-42044ad626bd","TargetNodeId":"e171855b-8b5c-450b-92ca-98841bb99237","TargetPortId":"size","SourcePortId":null},{"SourceNodeId":"4d21da4a-f8e5-4d9e-a08a-8cbab8e2416c","TargetNodeId":"e171855b-8b5c-450b-92ca-98841bb99237","TargetPortId":"color","SourcePortId":null}],"ExposedItems":null,"AutoDestroyWhenIdle":true,"WarmupTime":0,"WarmupFps":60,"FixedStepRate":0,"FixedStepMaxSteps":4,"FixedSeed":null,"GameTags":null,"CurveLut":null,"PreviewRange":null,"PreviewMotion":null,"ResourceIdentities":null,"TargetEngines":null,"SortGroups":null,"LodLevels":null,"RenderView":null,"AssetId":null,"EndWhenIdle":false},"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"a1d817f1-d7bd-42e3-ba78-6c52823c5702","Kind":"CpuParticleUpdate","Name":"Update","X":0,"Y":414,"PortType":"Signal","PortCategory":"Signal","Curve":null,"ChildGraph":{"Nodes":[{"Id":"98744f6a-3f5d-420c-b5e2-c2e7d68ec6e5","Kind":"CpuParticleStageEvent","Name":"Update","X":342,"Y":0,"PortType":"Signal","PortCategory":"Signal","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"ef9b010a-de9e-44e7-b9a2-ddcccfa6ffff","Kind":"CpuParticleAttributesInput","Name":"Particle attributes","X":0,"Y":120,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"5d572c0b-517e-4de6-98c1-c800e0ea1d80","Kind":"CpuParticleIntegrateMotion","Name":"Constant velocity","X":342,"Y":138,"PortType":"FloatX3","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"acceleration","Type":"vector3","Value":[0,0,0]}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"fa364619-c3ec-4beb-85df-a2d1f9fa85ab","Kind":"CpuParticleAttributesOutput","Name":"Update output","X":824,"Y":39,"PortType":"Signal","PortCategory":"Signal","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"}],"Connections":[{"SourceNodeId":"ef9b010a-de9e-44e7-b9a2-ddcccfa6ffff","TargetNodeId":"5d572c0b-517e-4de6-98c1-c800e0ea1d80","TargetPortId":"position","SourcePortId":"position"},{"SourceNodeId":"ef9b010a-de9e-44e7-b9a2-ddcccfa6ffff","TargetNodeId":"5d572c0b-517e-4de6-98c1-c800e0ea1d80","TargetPortId":"velocity","SourcePortId":"velocity"},{"SourceNodeId":"ef9b010a-de9e-44e7-b9a2-ddcccfa6ffff","TargetNodeId":"5d572c0b-517e-4de6-98c1-c800e0ea1d80","TargetPortId":"delta","SourcePortId":"stepDelta"},{"SourceNodeId":"98744f6a-3f5d-420c-b5e2-c2e7d68ec6e5","TargetNodeId":"fa364619-c3ec-4beb-85df-a2d1f9fa85ab","TargetPortId":"signal","SourcePortId":"then"},{"SourceNodeId":"5d572c0b-517e-4de6-98c1-c800e0ea1d80","TargetNodeId":"fa364619-c3ec-4beb-85df-a2d1f9fa85ab","TargetPortId":"velocity","SourcePortId":"velocity"},{"SourceNodeId":"5d572c0b-517e-4de6-98c1-c800e0ea1d80","TargetNodeId":"fa364619-c3ec-4beb-85df-a2d1f9fa85ab","TargetPortId":"position","SourcePortId":"position"}],"ExposedItems":null,"AutoDestroyWhenIdle":true,"WarmupTime":0,"WarmupFps":60,"FixedStepRate":0,"FixedStepMaxSteps":4,"FixedSeed":null,"GameTags":null,"CurveLut":null,"PreviewRange":null,"PreviewMotion":null,"ResourceIdentities":null,"TargetEngines":null,"SortGroups":null,"LodLevels":null,"RenderView":null,"AssetId":null,"EndWhenIdle":false},"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"75159fa9-f688-468a-b952-2eaba9e61b3e","Kind":"CpuParticleInputMaterial","Name":"Material","X":0,"Y":138,"PortType":"Material","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"2d1e2093-32c7-475c-94c2-24dc60eecde8","Kind":"CpuParticleSpriteDraw","Name":"CPU Sprite Renderer","X":330,"Y":120,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":{"Nodes":[{"Id":"d7849228-ee6c-47aa-8a69-d2f89b0d2d2d","Kind":"RenderFacing","Name":"Facing","X":2650,"Y":0,"PortType":"FloatX3","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"mode","Type":"enum:4e7d6a10-5c1f-4b7e-9a10-000000000e01","Value":1}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"4455076f-e6ea-499e-b73c-72149176b2f0","Kind":"RenderRollAxes","Name":"Roll Axes","X":3110,"Y":36,"PortType":"FloatX3","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":null,"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"f5b2dee6-4832-4376-8cfd-142c235b4657","Kind":"RenderParticle","Name":"Render Particle","X":0,"Y":100,"PortType":"FloatX3","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":null,"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"affabbc6-67f5-44a3-ac96-ceffc2bb907b","Kind":"RenderOutput","Name":"Render Output","X":3550,"Y":69,"PortType":"FloatX3","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"rendererType","Type":"string","Value":"7c7e1000-2521-4bdb-b8a0-210000000004"}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"f148f72c-3244-45ca-89d5-dca99ad63647","Kind":"RenderCameraWrap","Name":"Camera Wrap (rain box)","X":1440,"Y":54,"PortType":"FloatX3","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"size","Type":"vector3","Value":[24,14,24]},{"Id":"fade","Type":"float","Value":2}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"b094d3d7-0509-4ba5-acdb-c98213281807","Kind":"Multiply","Name":"Edge fade \u00D7 age fade","X":1910,"Y":411,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"ab50bd32-abff-4bab-8523-30eab9bd7dd7","Kind":"Subtract","Name":"1 - age","X":330,"Y":459,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"a","Type":"float","Value":1}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"c2202a4f-317b-4456-9cfd-677b533e7c8c","Kind":"Min","Name":"Nearer end of the life","X":700,"Y":435,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"f5c46745-0267-4304-94b2-853a8a2e0717","Kind":"Multiply","Name":"\u00D7 8","X":1070,"Y":435,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"b","Type":"float","Value":8}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"dafa0f30-2e42-473e-8787-930b19e4c2fb","Kind":"Saturate","Name":"Age fade","X":1440,"Y":435,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"2d34d4c3-da1f-40bb-8df0-c341c2dba0f1","Kind":"ColorToVector4","Name":"Particle colour","X":1440,"Y":216,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"4bcc1cbf-4b84-4885-acc3-07fb8c541a91","Kind":"BreakVector4","Name":"Colour lanes","X":1910,"Y":201,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"09da6765-6b9a-4e1a-be78-bf1cd36f2067","Kind":"Multiply","Name":"Alpha \u00D7 fade","X":2280,"Y":330,"PortType":"Float","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"177e3e9d-8377-4471-a2f9-df986e1721f7","Kind":"ComposeVector4","Name":"Faded colour","X":2650,"Y":258,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"77767823-6ebf-4603-bc7c-11c1466da199","Kind":"Vector4ToColor","Name":"Colour","X":3110,"Y":222,"PortType":"Color","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"}],"Connections":[{"SourceNodeId":"f5b2dee6-4832-4376-8cfd-142c235b4657","TargetNodeId":"affabbc6-67f5-44a3-ac96-ceffc2bb907b","TargetPortId":"size","SourcePortId":"size"},{"SourceNodeId":"d7849228-ee6c-47aa-8a69-d2f89b0d2d2d","TargetNodeId":"4455076f-e6ea-499e-b73c-72149176b2f0","TargetPortId":"right","SourcePortId":"right"},{"SourceNodeId":"d7849228-ee6c-47aa-8a69-d2f89b0d2d2d","TargetNodeId":"4455076f-e6ea-499e-b73c-72149176b2f0","TargetPortId":"up","SourcePortId":"up"},{"SourceNodeId":"f5b2dee6-4832-4376-8cfd-142c235b4657","TargetNodeId":"4455076f-e6ea-499e-b73c-72149176b2f0","TargetPortId":"angle","SourcePortId":"rotation"},{"SourceNodeId":"4455076f-e6ea-499e-b73c-72149176b2f0","TargetNodeId":"affabbc6-67f5-44a3-ac96-ceffc2bb907b","TargetPortId":"right","SourcePortId":"right"},{"SourceNodeId":"4455076f-e6ea-499e-b73c-72149176b2f0","TargetNodeId":"affabbc6-67f5-44a3-ac96-ceffc2bb907b","TargetPortId":"up","SourcePortId":"up"},{"SourceNodeId":"f5b2dee6-4832-4376-8cfd-142c235b4657","TargetNodeId":"f148f72c-3244-45ca-89d5-dca99ad63647","TargetPortId":"position","SourcePortId":"position"},{"SourceNodeId":"f148f72c-3244-45ca-89d5-dca99ad63647","TargetNodeId":"affabbc6-67f5-44a3-ac96-ceffc2bb907b","TargetPortId":"position","SourcePortId":"position"},{"SourceNodeId":"f148f72c-3244-45ca-89d5-dca99ad63647","TargetNodeId":"d7849228-ee6c-47aa-8a69-d2f89b0d2d2d","TargetPortId":"position","SourcePortId":"position"},{"SourceNodeId":"f148f72c-3244-45ca-89d5-dca99ad63647","TargetNodeId":"b094d3d7-0509-4ba5-acdb-c98213281807","TargetPortId":"a","SourcePortId":"fade"},{"SourceNodeId":"f5b2dee6-4832-4376-8cfd-142c235b4657","TargetNodeId":"ab50bd32-abff-4bab-8523-30eab9bd7dd7","TargetPortId":"b","SourcePortId":"normalizedAge"},{"SourceNodeId":"f5b2dee6-4832-4376-8cfd-142c235b4657","TargetNodeId":"c2202a4f-317b-4456-9cfd-677b533e7c8c","TargetPortId":"a","SourcePortId":"normalizedAge"},{"SourceNodeId":"ab50bd32-abff-4bab-8523-30eab9bd7dd7","TargetNodeId":"c2202a4f-317b-4456-9cfd-677b533e7c8c","TargetPortId":"b","SourcePortId":null},{"SourceNodeId":"c2202a4f-317b-4456-9cfd-677b533e7c8c","TargetNodeId":"f5c46745-0267-4304-94b2-853a8a2e0717","TargetPortId":"a","SourcePortId":"value"},{"SourceNodeId":"f5c46745-0267-4304-94b2-853a8a2e0717","TargetNodeId":"dafa0f30-2e42-473e-8787-930b19e4c2fb","TargetPortId":"a","SourcePortId":null},{"SourceNodeId":"dafa0f30-2e42-473e-8787-930b19e4c2fb","TargetNodeId":"b094d3d7-0509-4ba5-acdb-c98213281807","TargetPortId":"b","SourcePortId":"value"},{"SourceNodeId":"f5b2dee6-4832-4376-8cfd-142c235b4657","TargetNodeId":"2d34d4c3-da1f-40bb-8df0-c341c2dba0f1","TargetPortId":"a","SourcePortId":"color"},{"SourceNodeId":"2d34d4c3-da1f-40bb-8df0-c341c2dba0f1","TargetNodeId":"4bcc1cbf-4b84-4885-acc3-07fb8c541a91","TargetPortId":"a","SourcePortId":null},{"SourceNodeId":"4bcc1cbf-4b84-4885-acc3-07fb8c541a91","TargetNodeId":"09da6765-6b9a-4e1a-be78-bf1cd36f2067","TargetPortId":"a","SourcePortId":"w"},{"SourceNodeId":"b094d3d7-0509-4ba5-acdb-c98213281807","TargetNodeId":"09da6765-6b9a-4e1a-be78-bf1cd36f2067","TargetPortId":"b","SourcePortId":null},{"SourceNodeId":"4bcc1cbf-4b84-4885-acc3-07fb8c541a91","TargetNodeId":"177e3e9d-8377-4471-a2f9-df986e1721f7","TargetPortId":"r","SourcePortId":"x"},{"SourceNodeId":"4bcc1cbf-4b84-4885-acc3-07fb8c541a91","TargetNodeId":"177e3e9d-8377-4471-a2f9-df986e1721f7","TargetPortId":"g","SourcePortId":"y"},{"SourceNodeId":"4bcc1cbf-4b84-4885-acc3-07fb8c541a91","TargetNodeId":"177e3e9d-8377-4471-a2f9-df986e1721f7","TargetPortId":"b","SourcePortId":"z"},{"SourceNodeId":"09da6765-6b9a-4e1a-be78-bf1cd36f2067","TargetNodeId":"177e3e9d-8377-4471-a2f9-df986e1721f7","TargetPortId":"a","SourcePortId":null},{"SourceNodeId":"177e3e9d-8377-4471-a2f9-df986e1721f7","TargetNodeId":"77767823-6ebf-4603-bc7c-11c1466da199","TargetPortId":"a","SourcePortId":"value"},{"SourceNodeId":"77767823-6ebf-4603-bc7c-11c1466da199","TargetNodeId":"affabbc6-67f5-44a3-ac96-ceffc2bb907b","TargetPortId":"color","SourcePortId":null}],"ExposedItems":null,"AutoDestroyWhenIdle":true,"WarmupTime":0,"WarmupFps":60,"FixedStepRate":0,"FixedStepMaxSteps":4,"FixedSeed":null,"GameTags":null,"CurveLut":null,"PreviewRange":null,"PreviewMotion":null,"ResourceIdentities":null,"TargetEngines":null,"SortGroups":null,"LodLevels":null,"RenderView":null,"AssetId":null,"EndWhenIdle":false},"Parameters":[{"Id":"boundsMode","Type":"string","Value":"Camera"},{"Id":"boundsExtent","Type":"vector3","Value":[12,7,12]},{"Id":"boundsPadding","Type":"float","Value":0.5}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"}],"Connections":[{"SourceNodeId":"75159fa9-f688-468a-b952-2eaba9e61b3e","TargetNodeId":"2d1e2093-32c7-475c-94c2-24dc60eecde8","TargetPortId":"material","SourcePortId":"value"}],"ExposedItems":null,"AutoDestroyWhenIdle":true,"WarmupTime":0,"WarmupFps":60,"FixedStepRate":0,"FixedStepMaxSteps":4,"FixedSeed":null,"GameTags":null,"CurveLut":null,"PreviewRange":null,"PreviewMotion":null,"ResourceIdentities":null,"TargetEngines":null,"SortGroups":null,"LodLevels":null,"RenderView":null,"AssetId":null,"EndWhenIdle":false},"Parameters":[{"Id":"capacity","Type":"int","Value":6000}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null},
-{"Id":"c8769fad-2930-4fab-accf-ec84ea48a52a","Name":"Rain texture","Kind":"ProceduralTexture","X":0,"Y":138,"Curve":null,"ChildGraph":{"Nodes":[{"Id":"14316d96-7319-b9f9-14ab-76ccd7e96411","Kind":"ImageRadial","Name":"Image Radial","X":0,"Y":0,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"centerU","Type":"float","Value":0.5},{"Id":"centerV","Type":"float","Value":0.5},{"Id":"scale","Type":"float","Value":2}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"db5a0e43-6904-bfea-9b0b-9c978877ba9d","Kind":"ImageInvert","Name":"Image Invert","X":330,"Y":0,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"52f2494a-1a6f-a609-f093-922b7192185e","Kind":"ImageSaturate","Name":"Image Saturate","X":660,"Y":0,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"f65b986b-265e-21d9-af9f-df6efa610f68","Kind":"ImageResult","Name":"Image Result","X":990,"Y":0,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"}],"Connections":[{"SourceNodeId":"14316d96-7319-b9f9-14ab-76ccd7e96411","TargetNodeId":"db5a0e43-6904-bfea-9b0b-9c978877ba9d","TargetPortId":"a","SourcePortId":"value"},{"SourceNodeId":"db5a0e43-6904-bfea-9b0b-9c978877ba9d","TargetNodeId":"52f2494a-1a6f-a609-f093-922b7192185e","TargetPortId":"a","SourcePortId":"value"},{"SourceNodeId":"52f2494a-1a6f-a609-f093-922b7192185e","TargetNodeId":"f65b986b-265e-21d9-af9f-df6efa610f68","TargetPortId":"color","SourcePortId":"value"}],"ExposedItems":null,"AutoDestroyWhenIdle":true,"WarmupTime":0,"WarmupFps":60,"FixedStepRate":0,"FixedStepMaxSteps":4,"FixedSeed":null,"GameTags":null,"CurveLut":null,"PreviewRange":null,"PreviewMotion":null,"ResourceIdentities":null,"TargetEngines":null,"SortGroups":null,"LodLevels":null,"RenderView":null,"AssetId":null,"EndWhenIdle":false},"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null},
-{"Id":"87f8db37-a8c6-4b22-b918-c1d97e13dc91","Name":"Rain material","Kind":"ProceduralMaterial","X":356,"Y":138,"Curve":null,"ChildGraph":{"Nodes":[{"Id":"69564496-c274-4797-b30e-518cfbad6713","Kind":"ImageTextureSample","Name":"Image Texture Sample","X":0,"Y":0,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"textureSlot","Type":"int","Value":0}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"8766eb7d-f68d-bf68-d7ce-2b61a4491d58","Kind":"ImageResult","Name":"Image Result","X":330,"Y":0,"PortType":"FloatX4","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"}],"Connections":[{"SourceNodeId":"69564496-c274-4797-b30e-518cfbad6713","TargetNodeId":"8766eb7d-f68d-bf68-d7ce-2b61a4491d58","TargetPortId":"color","SourcePortId":"value"}],"ExposedItems":null,"AutoDestroyWhenIdle":true,"WarmupTime":0,"WarmupFps":60,"FixedStepRate":0,"FixedStepMaxSteps":4,"FixedSeed":null,"GameTags":null,"CurveLut":null,"PreviewRange":null,"PreviewMotion":null,"ResourceIdentities":null,"TargetEngines":null,"SortGroups":null,"LodLevels":null,"RenderView":null,"AssetId":null,"EndWhenIdle":false},"Parameters":[{"Id":"blend","Type":"string","Value":"additive"}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null},
-{"Id":"3db4be09-60a4-417b-86e4-fdb6cff336a2","Name":"Sample guide","Kind":"Comment","X":1312,"Y":0,"Curve":null,"ChildGraph":null,"Parameters":[{"Id":"text","Type":"string","Value":"Camera Rain Volume \u00B7 camera-relative wrap volume\nThe rain falls in a fixed 24 \u00D7 14 \u00D7 24 m box; its Render Graph\u0027s Camera Wrap draws every drop around the camera (wrapped by the box size), so the volume is endless, never follows and needs no reaction to jumps. Edge Fade hides the faces; Facing (Velocity) stretches the drops along their fall. Bounds: Camera.\n\u30AB\u30E1\u30E9\u76F8\u5BFE\u306E\u6298\u308A\u8FD4\u3057\u30DC\u30EA\u30E5\u30FC\u30E0\u3002\u30B7\u30DF\u30E5\u30EC\u30FC\u30B7\u30E7\u30F3\u306F\u539F\u70B9\u306E\u7BB1\u306E\u307E\u307E\u3001\u63CF\u304F\u3068\u304D\u306B\u30AB\u30E1\u30E9\u306E\u307E\u308F\u308A\u3078\u6298\u308A\u8FD4\u3057\u307E\u3059\u3002"},{"Id":"width","Type":"float","Value":680},{"Id":"height","Type":"float","Value":220}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null},
-{"Id":"1dad622b-7ee4-eb88-79f7-3f259e724866","Name":"Owner Matrix","Kind":"OwnerMatrix","X":356,"Y":0,"Curve":null,"ChildGraph":null,"Parameters":null,"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null},
-{"Id":"bdd87845-5986-424b-84f0-a998d353e55a","Name":"Attribute Graph","Kind":"AttributeLayer","X":0,"Y":386,"Curve":null,"ChildGraph":{"Nodes":[{"Id":"07aaf535-2552-46c3-adc8-39b1964d8522","Kind":"ProceduralModel","Name":"Procedural Model","X":0,"Y":0,"PortType":"Model","PortCategory":"Parameter","Curve":null,"ChildGraph":{"Nodes":[{"Id":"6267c5ae-083d-5239-597b-33415bb6a8c6","Kind":"GeometryShape","Name":"Geometry Shape","X":0,"Y":0,"PortType":"Geometry","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[{"Id":"shape","Type":"string","Value":"Box"},{"Id":"segmentsU","Type":"int","Value":1},{"Id":"segmentsV","Type":"int","Value":1},{"Id":"size","Type":"vector3","Value":[24,14,24]},{"Id":"innerRadius","Type":"float","Value":0.6},{"Id":"sweepDegrees","Type":"float","Value":360},{"Id":"turns","Type":"float","Value":2},{"Id":"tubeRadius","Type":"float","Value":0.1},{"Id":"capped","Type":"bool","Value":true},{"Id":"pivotMode","Type":"string","Value":"Center"},{"Id":"pivot","Type":"vector3","Value":[0,0,0]},{"Id":"pivotVertex","Type":"int","Value":0}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"},{"Id":"afb483b8-0c99-cdfe-def7-c52551a9197c","Kind":"GeometryResult","Name":"Geometry Result","X":462,"Y":0,"PortType":"Geometry","PortCategory":"Parameter","Curve":null,"ChildGraph":null,"Parameters":[],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"}],"Connections":[{"SourceNodeId":"6267c5ae-083d-5239-597b-33415bb6a8c6","TargetNodeId":"afb483b8-0c99-cdfe-def7-c52551a9197c","TargetPortId":"geometry","SourcePortId":"value"}],"ExposedItems":null,"AutoDestroyWhenIdle":true,"WarmupTime":0,"WarmupFps":60,"FixedStepRate":0,"FixedStepMaxSteps":4,"FixedSeed":null,"GameTags":null,"CurveLut":null,"PreviewRange":null,"PreviewMotion":null,"ResourceIdentities":null,"TargetEngines":null,"SortGroups":null,"LodLevels":null,"RenderView":null,"AssetId":null,"EndWhenIdle":false},"Parameters":[{"Id":"pointSetName","Type":"string","Value":"Rain box"}],"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null,"KindDomain":"Cpu"}],"Connections":[],"ExposedItems":null,"AutoDestroyWhenIdle":true,"WarmupTime":0,"WarmupFps":60,"FixedStepRate":0,"FixedStepMaxSteps":4,"FixedSeed":null,"GameTags":null,"CurveLut":null,"PreviewRange":null,"PreviewMotion":null,"ResourceIdentities":null,"TargetEngines":null,"SortGroups":null,"LodLevels":null,"RenderView":null,"AssetId":null,"EndWhenIdle":false},"Parameters":null,"GroupAsset":null,"IsPolymorphic":false,"GroupOverrides":null,"SignalKeys":null}
-],
-"Connections":[
-{"SourceNodeId":"c8769fad-2930-4fab-accf-ec84ea48a52a","TargetNodeId":"87f8db37-a8c6-4b22-b918-c1d97e13dc91","TargetPortId":"texture0","SourcePortId":"value"},
-{"SourceNodeId":"87f8db37-a8c6-4b22-b918-c1d97e13dc91","TargetNodeId":"0842fe20-2ca8-4321-aa12-ad63c52b4f79","TargetPortId":"cpu:75159fa9-f688-468a-b952-2eaba9e61b3e","SourcePortId":"value"},
-{"SourceNodeId":"1dad622b-7ee4-eb88-79f7-3f259e724866","TargetNodeId":"0842fe20-2ca8-4321-aa12-ad63c52b4f79","TargetPortId":"emitterMatrix","SourcePortId":"value"}
-],
-"History":{
-"RootId":"68f05cc3-146e-40ac-b241-70231ca40013",
-"CurrentNodeId":"68f05cc3-146e-40ac-b241-70231ca40013",
-"TimelineRevisionId":"32312902-1d35-416d-860b-940a0941f156",
-"NextBranchNumber":1,
-"Entries":[
-{"Id":"68f05cc3-146e-40ac-b241-70231ca40013","Description":"Start","BranchName":"Main"}
-],
-"Archives":[]
-},
-"ResourceIdentities":null,
-"TargetEngines":null,
-"SortGroups":null,
-"LodLevels":null,
-"RenderView":null,
-"AssetId":"1de2a400-41fe-466d-8e5e-1d3f8374d238",
-"Dependencies":{"ToolVersion":"0.0.0-dev","ProjectFormatVersion":1,"PackageFormatVersion":1,"CustomNodes":[],"Groups":[],"EngineAssets":[]}
+  "format": 1,
+  "assetId": "1de2a400-41fe-466d-8e5e-1d3f8374d238",
+  "settings": {
+    "AutoDestroyWhenIdle": false
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "Rain = particles(emitterMatrix: ownerMatrix, Material: `Rain material`, capacity: 6000)",
+        "`Rain texture` = texture()",
+        "`Rain material` = material(texture0: `Rain texture`, blend: 'additive')",
+        "ownerMatrix = ownerMatrix()",
+        "attributeGraph = attributeLayer()"
+      ],
+      "layout": {
+        "Rain": {"x":719,"y":45},
+        "Rain texture": {"x":0,"y":138},
+        "Rain material": {"x":356,"y":138},
+        "ownerMatrix": {"x":356,"y":0,"title":"Owner Matrix"},
+        "attributeGraph": {"x":0,"y":386,"title":"Attribute Graph"}
+      },
+      "comments": [
+        {
+          "title": "Sample guide",
+          "x": 1312,
+          "y": 0,
+          "values": {
+            "text": [
+              "Camera Rain Volume · camera-relative wrap volume",
+              "The rain falls in a fixed 24 × 14 × 24 m box; its Render Graph's Camera Wrap draws every drop around the camera (wrapped by the box size), so the volume is endless, never follows and needs no reaction to jumps. Edge Fade hides the faces; Facing (Velocity) stretches the drops along their fall. Bounds: Camera.",
+              "カメラ相対の折り返しボリューム。シミュレーションは原点の箱のまま、描くときにカメラのまわりへ折り返します。"
+            ],
+            "width": 680,
+            "height": 220
+          }
+        }
+      ],
+      "ids": {
+        "Rain": "0842fe20-2ca8-4321-aa12-ad63c52b4f79",
+        "Rain texture": "c8769fad-2930-4fab-accf-ec84ea48a52a",
+        "Rain material": "87f8db37-a8c6-4b22-b918-c1d97e13dc91",
+        "ownerMatrix": "1dad622b-7ee4-eb88-79f7-3f259e724866",
+        "attributeGraph": "bdd87845-5986-424b-84f0-a998d353e55a"
+      }
+    },
+    "Rain": {
+      "code": [
+        "emission = emission()",
+        "spawn = particle.spawn()",
+        "update = particle.update()",
+        "Material : input Material",
+        "cpuSpriteRenderer = particle.spriteDraw(material: Material, boundsMode: 'Camera', boundsExtent: (12, 7, 12), boundsPadding: 0.5)"
+      ],
+      "layout": {
+        "emission": {"x":0,"y":0,"title":"Emission"},
+        "spawn": {"x":0,"y":276,"title":"Spawn"},
+        "update": {"x":0,"y":414,"title":"Update"},
+        "Material": {"x":0,"y":138},
+        "cpuSpriteRenderer": {"x":330,"y":120,"title":"CPU Sprite Renderer"}
+      },
+      "ids": {
+        "emission": "37e4e420-71c6-40b6-b2e5-48fdbd3247fd",
+        "spawn": "ce457289-afda-43e5-b04d-7bf4590329a1",
+        "update": "a1d817f1-d7bd-42e3-ba78-6c52823c5702",
+        "Material": "75159fa9-f688-468a-b952-2eaba9e61b3e",
+        "cpuSpriteRenderer": "2d1e2093-32c7-475c-94c2-24dc60eecde8"
+      }
+    },
+    "Rain/emission": {
+      "code": [
+        "emissionStart = emissionStart()",
+        "on emissionStart {",
+        "  initialBurst = burst(value: 4000)",
+        "}",
+        "emitterRate = emitterRate(rate: 1500)",
+        "add = emitterRate + initialBurst",
+        "output `Spawn requests` = add"
+      ],
+      "layout": {
+        "emissionStart": {"x":0,"y":162,"title":"Emission Start"},
+        "initialBurst": {"x":330,"y":162,"title":"Initial Burst"},
+        "emitterRate": {"x":330,"y":0,"title":"Emitter Rate"},
+        "add": {"x":782,"y":69,"title":"Add"},
+        "Spawn requests": {"x":1152,"y":69}
+      },
+      "ids": {
+        "emissionStart": "9d636fc5-80d8-9ec1-e51c-6e556ed280ab",
+        "initialBurst": "b58059e0-0212-19c0-9c25-97ecad06888f",
+        "emitterRate": "a409cf1f-0bea-2f7a-908b-00dd4c2a3a2a",
+        "add": "1fb72d83-8f50-cb84-fa00-08e09962f506",
+        "Spawn requests": "cc2932f9-225e-9113-57f8-364a1df45cba"
+      }
+    },
+    "Rain/spawn": {
+      "code": [
+        "spawn = particle.stageEvent()",
+        "on spawn {",
+        "  particle.write(position: anywhereInTheBox, velocity: fallVelocity, color: colour, size: size, life: randomLife)",
+        "}",
+        "anywhereInTheBox = emitFromShape(pointSet: 'Rain box', pick: 'inside', offset: (0, 0, 0), followEmitter: false)",
+        "fallVelocity = (0.6, -11, 0)",
+        "particleSeed = particle.read()",
+        "randomLife = randomFloat(seed: particleSeed.seed, sampleIndex: 7, min: 2, max: 4)",
+        "size = (0.015, 0.45)",
+        "colour = color(value: (0.7, 0.8, 1, 0.55))"
+      ],
+      "layout": {
+        "spawn": {"x":330,"y":0,"title":"Spawn"},
+        "write": {"x":812,"y":396,"title":"Spawn output"},
+        "anywhereInTheBox": {"x":330,"y":138,"title":"Anywhere in the box"},
+        "fallVelocity": {"x":330,"y":420,"title":"Fall velocity"},
+        "particleSeed": {"x":0,"y":724,"title":"Particle seed"},
+        "randomLife": {"x":330,"y":934,"title":"Random life"},
+        "size": {"x":330,"y":746,"title":"Size"},
+        "colour": {"x":330,"y":608,"title":"Colour"}
+      },
+      "ids": {
+        "spawn": "6160ccd6-1b90-48c1-9284-73dd53bd08fe",
+        "write": "e171855b-8b5c-450b-92ca-98841bb99237",
+        "anywhereInTheBox": "024748d0-d1e4-4b34-8965-7a55e91fa52c",
+        "fallVelocity": "751d72cf-cd05-449c-8633-1806df708c83",
+        "particleSeed": "15494992-e54c-4f4e-88c5-ddfd71f1788d",
+        "randomLife": "6024c031-9120-4b51-8748-55bd643fca57",
+        "size": "cb5c868e-3766-4c5e-a206-42044ad626bd",
+        "colour": "4d21da4a-f8e5-4d9e-a08a-8cbab8e2416c"
+      }
+    },
+    "Rain/update": {
+      "code": [
+        "update = particle.stageEvent()",
+        "particleAttributes = particle.read()",
+        "constantVelocity = particle.integrateMotion(position: particleAttributes, velocity: particleAttributes.velocity, acceleration: (0, 0, 0), delta: particleAttributes.stepDelta)",
+        "on update {",
+        "  particle.write(position: constantVelocity, velocity: constantVelocity.velocity)",
+        "}"
+      ],
+      "layout": {
+        "update": {"x":342,"y":0,"title":"Update"},
+        "particleAttributes": {"x":0,"y":120,"title":"Particle attributes"},
+        "constantVelocity": {"x":342,"y":138,"title":"Constant velocity"},
+        "write": {"x":824,"y":39,"title":"Update output"}
+      },
+      "ids": {
+        "update": "98744f6a-3f5d-420c-b5e2-c2e7d68ec6e5",
+        "particleAttributes": "ef9b010a-de9e-44e7-b9a2-ddcccfa6ffff",
+        "constantVelocity": "5d572c0b-517e-4de6-98c1-c800e0ea1d80",
+        "write": "fa364619-c3ec-4beb-85df-a2d1f9fa85ab"
+      }
+    },
+    "Rain/cpuSpriteRenderer": {
+      "code": [
+        "facing = render.facing(position: cameraWrapRainBox, mode: .Velocity)",
+        "rollAxes = render.rollAxes(right: facing, up: facing.up, angle: renderParticle.rotation)",
+        "renderParticle = render.particle()",
+        "render.output(position: cameraWrapRainBox, right: rollAxes, up: rollAxes.up, size: renderParticle.size, color: colour)",
+        "cameraWrapRainBox = render.cameraWrap(position: renderParticle, size: (24, 14, 24), fade: 2)",
+        "edgeFadeAgeFade = cameraWrapRainBox.fade * ageFade",
+        "_1Age = 1 - renderParticle.normalizedAge",
+        "nearerEndOfTheLife = min(renderParticle.normalizedAge, _1Age)",
+        "_8 = nearerEndOfTheLife * 8",
+        "ageFade = saturate(_8)",
+        "particleColour = colorToVector4(renderParticle.color)",
+        "colourLanes = breakVector4(particleColour)",
+        "alphaFade = colourLanes.w * edgeFadeAgeFade",
+        "fadedColour = composeVector4(r: colourLanes, g: colourLanes.y, b: colourLanes.z, a: alphaFade)",
+        "colour = vector4ToColor(fadedColour)"
+      ],
+      "layout": {
+        "facing": {"x":2650,"y":0,"title":"Facing"},
+        "rollAxes": {"x":3110,"y":36,"title":"Roll Axes"},
+        "renderParticle": {"x":0,"y":100,"title":"Render Particle"},
+        "output": {"x":3550,"y":69,"title":"Render Output"},
+        "cameraWrapRainBox": {"x":1440,"y":54,"title":"Camera Wrap (rain box)"},
+        "edgeFadeAgeFade": {"x":1910,"y":411,"title":"Edge fade × age fade"},
+        "_1Age": {"x":330,"y":459,"title":"1 - age"},
+        "nearerEndOfTheLife": {"x":700,"y":435,"title":"Nearer end of the life"},
+        "_8": {"x":1070,"y":435,"title":"× 8"},
+        "ageFade": {"x":1440,"y":435,"title":"Age fade"},
+        "particleColour": {"x":1440,"y":216,"title":"Particle colour"},
+        "colourLanes": {"x":1910,"y":201,"title":"Colour lanes"},
+        "alphaFade": {"x":2280,"y":330,"title":"Alpha × fade"},
+        "fadedColour": {"x":2650,"y":258,"title":"Faded colour"},
+        "colour": {"x":3110,"y":222,"title":"Colour"}
+      },
+      "ids": {
+        "facing": "d7849228-ee6c-47aa-8a69-d2f89b0d2d2d",
+        "rollAxes": "4455076f-e6ea-499e-b73c-72149176b2f0",
+        "renderParticle": "f5b2dee6-4832-4376-8cfd-142c235b4657",
+        "output": "affabbc6-67f5-44a3-ac96-ceffc2bb907b",
+        "cameraWrapRainBox": "f148f72c-3244-45ca-89d5-dca99ad63647",
+        "edgeFadeAgeFade": "b094d3d7-0509-4ba5-acdb-c98213281807",
+        "_1Age": "ab50bd32-abff-4bab-8523-30eab9bd7dd7",
+        "nearerEndOfTheLife": "c2202a4f-317b-4456-9cfd-677b533e7c8c",
+        "_8": "f5c46745-0267-4304-94b2-853a8a2e0717",
+        "ageFade": "dafa0f30-2e42-473e-8787-930b19e4c2fb",
+        "particleColour": "2d34d4c3-da1f-40bb-8df0-c341c2dba0f1",
+        "colourLanes": "4bcc1cbf-4b84-4885-acc3-07fb8c541a91",
+        "alphaFade": "09da6765-6b9a-4e1a-be78-bf1cd36f2067",
+        "fadedColour": "177e3e9d-8377-4471-a2f9-df986e1721f7",
+        "colour": "77767823-6ebf-4603-bc7c-11c1466da199"
+      }
+    },
+    "Rain texture": {
+      "code": [
+        "imageRadial = image.radial(centerU: 0.5, centerV: 0.5, scale: 2)",
+        "imageInvert = image.invert(imageRadial)",
+        "imageSaturate = image.saturate(imageInvert)",
+        "image.result(color: imageSaturate)"
+      ],
+      "layout": {
+        "imageRadial": {"x":0,"y":0,"title":"Image Radial"},
+        "imageInvert": {"x":330,"y":0,"title":"Image Invert"},
+        "imageSaturate": {"x":660,"y":0,"title":"Image Saturate"},
+        "result": {"x":990,"y":0,"title":"Image Result"}
+      },
+      "ids": {
+        "imageRadial": "14316d96-7319-b9f9-14ab-76ccd7e96411",
+        "imageInvert": "db5a0e43-6904-bfea-9b0b-9c978877ba9d",
+        "imageSaturate": "52f2494a-1a6f-a609-f093-922b7192185e",
+        "result": "f65b986b-265e-21d9-af9f-df6efa610f68"
+      }
+    },
+    "Rain material": {
+      "code": [
+        "imageTextureSample = image.textureSample(textureSlot: 0)",
+        "image.result(color: imageTextureSample)"
+      ],
+      "layout": {
+        "imageTextureSample": {"x":0,"y":0,"title":"Image Texture Sample"},
+        "result": {"x":330,"y":0,"title":"Image Result"}
+      },
+      "ids": {
+        "imageTextureSample": "69564496-c274-4797-b30e-518cfbad6713",
+        "result": "8766eb7d-f68d-bf68-d7ce-2b61a4491d58"
+      }
+    },
+    "attributeGraph": {
+      "code": [
+        "`Procedural Model` = model(pointSetName: 'Rain box')"
+      ],
+      "layout": {
+        "Procedural Model": {"x":0,"y":0}
+      },
+      "ids": {
+        "Procedural Model": "07aaf535-2552-46c3-adc8-39b1964d8522"
+      }
+    },
+    "attributeGraph/Procedural Model": {
+      "code": [
+        "geometryShape = geometry.shape(shape: 'Box', segmentsU: 1, segmentsV: 1, size: (24, 14, 24), innerRadius: 0.6, sweepDegrees: 360, turns: 2, tubeRadius: 0.1, capped: true, pivotMode: 'Center', pivot: (0, 0, 0), pivotVertex: 0)",
+        "geometry.result(geometry: geometryShape)"
+      ],
+      "layout": {
+        "geometryShape": {"x":0,"y":0,"title":"Geometry Shape"},
+        "result": {"x":462,"y":0,"title":"Geometry Result"}
+      },
+      "ids": {
+        "geometryShape": "6267c5ae-083d-5239-597b-33415bb6a8c6",
+        "result": "afb483b8-0c99-cdfe-def7-c52551a9197c"
+      }
+    }
+  },
+  "dependencies": {
+    "ToolVersion": "0.0.0-dev",
+    "ProjectFormatVersion": 1,
+    "PackageFormatVersion": 1,
+    "CustomNodes": [],
+    "Groups": [],
+    "EngineAssets": []
+  },
+  "history": {
+    "RootId": "68f05cc3-146e-40ac-b241-70231ca40013",
+    "CurrentNodeId": "68f05cc3-146e-40ac-b241-70231ca40013",
+    "TimelineRevisionId": "32312902-1d35-416d-860b-940a0941f156",
+    "NextBranchNumber": 1,
+    "Entries": [
+      {
+        "Id": "68f05cc3-146e-40ac-b241-70231ca40013",
+        "Description": "Start",
+        "BranchName": "Main"
+      }
+    ],
+    "Archives": []
+  }
 }

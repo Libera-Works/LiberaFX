@@ -1,23 +1,55 @@
 {
-  "FormatVersion": 1, "Id": "29000000-0000-4000-8000-000000000006", "Name": "F-Curve Vec3", "Revision": 1, "Locked": true,
-  "Graph": {
-    "Nodes": [
-      { "Id": "29060000-0000-4000-8000-000000000001", "Kind": "FloatFCurve", "Name": "X", "X": 0, "Y": 0, "PortType": "Float", "PortCategory": "Parameter", "Curve": { "Keys": [{ "Id": "29060000-0000-4000-8000-000000000011", "TimeSeconds": 0, "Value": 0, "InSlope": 0, "OutSlope": 0, "Interpolation": "Linear" }] } },
-      { "Id": "29060000-0000-4000-8000-000000000002", "Kind": "FloatFCurve", "Name": "Y", "X": 0, "Y": 156, "PortType": "Float", "PortCategory": "Parameter", "Curve": { "Keys": [{ "Id": "29060000-0000-4000-8000-000000000012", "TimeSeconds": 0, "Value": 0, "InSlope": 0, "OutSlope": 0, "Interpolation": "Linear" }] } },
-      { "Id": "29060000-0000-4000-8000-000000000003", "Kind": "FloatFCurve", "Name": "Z", "X": 0, "Y": 312, "PortType": "Float", "PortCategory": "Parameter", "Curve": { "Keys": [{ "Id": "29060000-0000-4000-8000-000000000013", "TimeSeconds": 0, "Value": 0, "InSlope": 0, "OutSlope": 0, "Interpolation": "Linear" }] } },
-      { "Id": "29060000-0000-4000-8000-000000000005", "Kind": "ComposeVector4", "Name": "Compose", "X": 330, "Y": 132, "PortType": "FloatX4", "PortCategory": "Parameter" },
-      { "Id": "29060000-0000-4000-8000-000000000006", "Kind": "Vector4ToVector3", "Name": "To Vec3", "X": 700, "Y": 132, "PortType": "FloatX3", "PortCategory": "Parameter" },
-      { "Id": "29060000-0000-4000-8000-000000000007", "Kind": "GroupOutputVector3", "Name": "Value", "X": 1030, "Y": 132, "PortType": "FloatX3", "PortCategory": "Parameter" }
-    ],
-    "Connections": [
-      { "SourceNodeId": "29060000-0000-4000-8000-000000000001", "TargetNodeId": "29060000-0000-4000-8000-000000000005", "TargetPortId": "r" },
-      { "SourceNodeId": "29060000-0000-4000-8000-000000000002", "TargetNodeId": "29060000-0000-4000-8000-000000000005", "TargetPortId": "g" },
-      { "SourceNodeId": "29060000-0000-4000-8000-000000000003", "TargetNodeId": "29060000-0000-4000-8000-000000000005", "TargetPortId": "b" },
-      { "SourceNodeId": "29060000-0000-4000-8000-000000000005", "SourcePortId": "value", "TargetNodeId": "29060000-0000-4000-8000-000000000006", "TargetPortId": "a" },
-      { "SourceNodeId": "29060000-0000-4000-8000-000000000006", "TargetNodeId": "29060000-0000-4000-8000-000000000007" }
-    ],
-    "ExposedItems": [{ "Id": "29060000-0000-4000-8000-000000000009", "Name": "Vec3", "Description": "", "Category": "Curve", "Order": 0, "Editor": "vector3Curve", "Targets": [
-      { "NodeId": "29060000-0000-4000-8000-000000000001" }, { "NodeId": "29060000-0000-4000-8000-000000000002" }, { "NodeId": "29060000-0000-4000-8000-000000000003" }
-    ] }]
+  "format": 1,
+  "module": {
+    "name": "F-Curve Vec3",
+    "revision": 1,
+    "locked": true
+  },
+  "assetId": "29000000-0000-4000-8000-000000000006",
+  "settings": {
+    "ExposedItems": [
+      {
+        "Id": "29060000-0000-4000-8000-000000000009",
+        "Name": "Vec3",
+        "Description": "",
+        "Category": "Curve",
+        "Order": 0,
+        "Editor": "vector3Curve",
+        "Targets": [{"NodeId":"29060000-0000-4000-8000-000000000001"},{"NodeId":"29060000-0000-4000-8000-000000000002"},{"NodeId":"29060000-0000-4000-8000-000000000003"}]
+      }
+    ]
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "x = curve()",
+        "y = curve()",
+        "z = curve()",
+        "compose = composeVector4(r: x, g: y, b: z)",
+        "toVec3 = vector4ToVector3(compose)",
+        "output Value = toVec3"
+      ],
+      "data": {
+        "x": {"Curve":{"Keys":[{"TimeSeconds":0,"Value":0,"InSlope":0,"OutSlope":0,"Interpolation":"Linear"}]}},
+        "y": {"Curve":{"Keys":[{"TimeSeconds":0,"Value":0,"InSlope":0,"OutSlope":0,"Interpolation":"Linear"}]}},
+        "z": {"Curve":{"Keys":[{"TimeSeconds":0,"Value":0,"InSlope":0,"OutSlope":0,"Interpolation":"Linear"}]}}
+      },
+      "layout": {
+        "x": {"x":0,"y":0,"title":"X"},
+        "y": {"x":0,"y":156,"title":"Y"},
+        "z": {"x":0,"y":312,"title":"Z"},
+        "compose": {"x":330,"y":132,"title":"Compose"},
+        "toVec3": {"x":700,"y":132,"title":"To Vec3"},
+        "Value": {"x":1030,"y":132}
+      },
+      "ids": {
+        "x": "29060000-0000-4000-8000-000000000001",
+        "y": "29060000-0000-4000-8000-000000000002",
+        "z": "29060000-0000-4000-8000-000000000003",
+        "compose": "29060000-0000-4000-8000-000000000005",
+        "toVec3": "29060000-0000-4000-8000-000000000006",
+        "Value": "29060000-0000-4000-8000-000000000007"
+      }
+    }
   }
 }

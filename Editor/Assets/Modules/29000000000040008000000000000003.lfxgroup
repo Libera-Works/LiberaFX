@@ -1,29 +1,12 @@
 {
-  "FormatVersion": 1,
-  "Id": "29000000-0000-4000-8000-000000000003",
-  "Name": "Initial Velocity from Direction and Speed",
-  "Revision": 1,
-  "Locked": true,
-  "Graph": {
-    "Nodes": [
-      { "Id": "29030000-0000-4000-8000-000000000001", "Kind": "GroupInputVector3", "Name": "Direction", "X": 330, "Y": 0, "PortType": "FloatX3", "PortCategory": "Parameter" },
-      { "Id": "29030000-0000-4000-8000-000000000002", "Kind": "GroupInputFloat", "Name": "Speed", "X": 0, "Y": 81, "PortType": "Float", "PortCategory": "Parameter" },
-      { "Id": "29030000-0000-4000-8000-000000000010", "Kind": "Float", "Name": "Speed Scale", "X": 0, "Y": 219, "PortType": "Float", "PortCategory": "Parameter", "Parameters": [{ "Id": "value", "Type": "float", "Value": 1.0 }] },
-      { "Id": "29030000-0000-4000-8000-000000000011", "Kind": "Multiply", "Name": "Scale Speed", "X": 330, "Y": 138, "PortType": "Float", "PortCategory": "Parameter" },
-      { "Id": "29030000-0000-4000-8000-000000000012", "Kind": "ScalarToVector3", "Name": "Speed Vector", "X": 777, "Y": 138, "PortType": "FloatX3", "PortCategory": "Parameter" },
-      { "Id": "29030000-0000-4000-8000-000000000013", "Kind": "NormalizeVector3", "Name": "Unit Direction", "X": 777, "Y": 0, "PortType": "FloatX3", "PortCategory": "Parameter" },
-      { "Id": "29030000-0000-4000-8000-000000000014", "Kind": "MultiplyVector3", "Name": "Velocity", "X": 1217, "Y": 57, "PortType": "FloatX3", "PortCategory": "Parameter" },
-      { "Id": "29030000-0000-4000-8000-000000000020", "Kind": "GroupOutputVector3", "Name": "Velocity", "X": 1664, "Y": 57, "PortType": "FloatX3", "PortCategory": "Parameter" }
-    ],
-    "Connections": [
-      { "SourceNodeId": "29030000-0000-4000-8000-000000000001", "TargetNodeId": "29030000-0000-4000-8000-000000000013", "TargetPortId": "a" },
-      { "SourceNodeId": "29030000-0000-4000-8000-000000000002", "TargetNodeId": "29030000-0000-4000-8000-000000000011", "TargetPortId": "a" },
-      { "SourceNodeId": "29030000-0000-4000-8000-000000000010", "TargetNodeId": "29030000-0000-4000-8000-000000000011", "TargetPortId": "b" },
-      { "SourceNodeId": "29030000-0000-4000-8000-000000000011", "TargetNodeId": "29030000-0000-4000-8000-000000000012", "TargetPortId": "a" },
-      { "SourceNodeId": "29030000-0000-4000-8000-000000000013", "TargetNodeId": "29030000-0000-4000-8000-000000000014", "TargetPortId": "a", "SourcePortId": "value" },
-      { "SourceNodeId": "29030000-0000-4000-8000-000000000012", "TargetNodeId": "29030000-0000-4000-8000-000000000014", "TargetPortId": "b" },
-      { "SourceNodeId": "29030000-0000-4000-8000-000000000014", "TargetNodeId": "29030000-0000-4000-8000-000000000020" }
-    ],
+  "format": 1,
+  "module": {
+    "name": "Initial Velocity from Direction and Speed",
+    "revision": 1,
+    "locked": true
+  },
+  "assetId": "29000000-0000-4000-8000-000000000003",
+  "settings": {
     "ExposedItems": [
       {
         "Id": "2903ffff-0000-4000-8000-000000000001",
@@ -32,13 +15,46 @@
         "Category": "Motion",
         "Order": 0,
         "Editor": "parameter",
-        "Targets": [{ "NodeId": "29030000-0000-4000-8000-000000000010", "ParameterId": "value" }],
+        "Targets": [{"NodeId":"29030000-0000-4000-8000-000000000010","ParameterId":"value"}],
         "Minimum": 0,
         "Maximum": 5,
         "Step": 0.05,
         "Presentation": "slider"
       }
-    ],
-    "AutoDestroyWhenIdle": true
+    ]
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "Direction : input Vector3",
+        "Speed : input Float",
+        "speedScale = 1.0",
+        "scaleSpeed = Speed * speedScale",
+        "speedVector = scalarToVector3(scaleSpeed)",
+        "unitDirection = normalizeVector3(Direction)",
+        "velocity = unitDirection * speedVector",
+        "output Velocity = velocity"
+      ],
+      "layout": {
+        "Direction": {"x":330,"y":0},
+        "Speed": {"x":0,"y":81},
+        "speedScale": {"x":0,"y":219,"title":"Speed Scale"},
+        "scaleSpeed": {"x":330,"y":138,"title":"Scale Speed"},
+        "speedVector": {"x":777,"y":138,"title":"Speed Vector"},
+        "unitDirection": {"x":777,"y":0,"title":"Unit Direction"},
+        "velocity": {"x":1217,"y":57,"title":"Velocity"},
+        "Velocity": {"x":1664,"y":57}
+      },
+      "ids": {
+        "Direction": "29030000-0000-4000-8000-000000000001",
+        "Speed": "29030000-0000-4000-8000-000000000002",
+        "speedScale": "29030000-0000-4000-8000-000000000010",
+        "scaleSpeed": "29030000-0000-4000-8000-000000000011",
+        "speedVector": "29030000-0000-4000-8000-000000000012",
+        "unitDirection": "29030000-0000-4000-8000-000000000013",
+        "velocity": "29030000-0000-4000-8000-000000000014",
+        "Velocity": "29030000-0000-4000-8000-000000000020"
+      }
+    }
   }
 }

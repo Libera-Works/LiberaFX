@@ -1,25 +1,64 @@
 {
-  "FormatVersion": 1, "Id": "29000000-0000-4000-8000-000000000008", "Name": "F-Curve Color", "Revision": 1, "Locked": true,
-  "Graph": {
-    "Nodes": [
-      { "Id": "29080000-0000-4000-8000-000000000001", "Kind": "FloatFCurve", "Name": "R", "X": 0, "Y": 0, "PortType": "Float", "PortCategory": "Parameter", "Curve": { "Keys": [{ "Id": "29080000-0000-4000-8000-000000000011", "TimeSeconds": 0, "Value": 1, "InSlope": 0, "OutSlope": 0, "Interpolation": "Linear" }] } },
-      { "Id": "29080000-0000-4000-8000-000000000002", "Kind": "FloatFCurve", "Name": "G", "X": 0, "Y": 156, "PortType": "Float", "PortCategory": "Parameter", "Curve": { "Keys": [{ "Id": "29080000-0000-4000-8000-000000000012", "TimeSeconds": 0, "Value": 1, "InSlope": 0, "OutSlope": 0, "Interpolation": "Linear" }] } },
-      { "Id": "29080000-0000-4000-8000-000000000003", "Kind": "FloatFCurve", "Name": "B", "X": 0, "Y": 312, "PortType": "Float", "PortCategory": "Parameter", "Curve": { "Keys": [{ "Id": "29080000-0000-4000-8000-000000000013", "TimeSeconds": 0, "Value": 1, "InSlope": 0, "OutSlope": 0, "Interpolation": "Linear" }] } },
-      { "Id": "29080000-0000-4000-8000-000000000004", "Kind": "FloatFCurve", "Name": "A", "X": 0, "Y": 468, "PortType": "Float", "PortCategory": "Parameter", "Curve": { "Keys": [{ "Id": "29080000-0000-4000-8000-000000000014", "TimeSeconds": 0, "Value": 1, "InSlope": 0, "OutSlope": 0, "Interpolation": "Linear" }] } },
-      { "Id": "29080000-0000-4000-8000-000000000005", "Kind": "ComposeVector4", "Name": "Compose", "X": 330, "Y": 198, "PortType": "FloatX4", "PortCategory": "Parameter" },
-      { "Id": "29080000-0000-4000-8000-000000000006", "Kind": "Vector4ToColor", "Name": "To Color", "X": 700, "Y": 198, "PortType": "Color", "PortCategory": "Parameter" },
-      { "Id": "29080000-0000-4000-8000-000000000007", "Kind": "GroupOutputColor", "Name": "Color", "X": 1030, "Y": 198, "PortType": "Color", "PortCategory": "Parameter" }
-    ],
-    "Connections": [
-      { "SourceNodeId": "29080000-0000-4000-8000-000000000001", "TargetNodeId": "29080000-0000-4000-8000-000000000005", "TargetPortId": "r" },
-      { "SourceNodeId": "29080000-0000-4000-8000-000000000002", "TargetNodeId": "29080000-0000-4000-8000-000000000005", "TargetPortId": "g" },
-      { "SourceNodeId": "29080000-0000-4000-8000-000000000003", "TargetNodeId": "29080000-0000-4000-8000-000000000005", "TargetPortId": "b" },
-      { "SourceNodeId": "29080000-0000-4000-8000-000000000004", "TargetNodeId": "29080000-0000-4000-8000-000000000005", "TargetPortId": "a" },
-      { "SourceNodeId": "29080000-0000-4000-8000-000000000005", "SourcePortId": "value", "TargetNodeId": "29080000-0000-4000-8000-000000000006", "TargetPortId": "a" },
-      { "SourceNodeId": "29080000-0000-4000-8000-000000000006", "TargetNodeId": "29080000-0000-4000-8000-000000000007" }
-    ],
-    "ExposedItems": [{ "Id": "29080000-0000-4000-8000-000000000009", "Name": "Color", "Description": "", "Category": "Curve", "Order": 0, "Editor": "colorCurve", "Targets": [
-      { "NodeId": "29080000-0000-4000-8000-000000000001" }, { "NodeId": "29080000-0000-4000-8000-000000000002" }, { "NodeId": "29080000-0000-4000-8000-000000000003" }, { "NodeId": "29080000-0000-4000-8000-000000000004" }
-    ] }]
+  "format": 1,
+  "module": {
+    "name": "F-Curve Color",
+    "revision": 1,
+    "locked": true
+  },
+  "assetId": "29000000-0000-4000-8000-000000000008",
+  "settings": {
+    "ExposedItems": [
+      {
+        "Id": "29080000-0000-4000-8000-000000000009",
+        "Name": "Color",
+        "Description": "",
+        "Category": "Curve",
+        "Order": 0,
+        "Editor": "colorCurve",
+        "Targets": [
+          {"NodeId":"29080000-0000-4000-8000-000000000001"},
+          {"NodeId":"29080000-0000-4000-8000-000000000002"},
+          {"NodeId":"29080000-0000-4000-8000-000000000003"},
+          {"NodeId":"29080000-0000-4000-8000-000000000004"}
+        ]
+      }
+    ]
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "r = curve()",
+        "g = curve()",
+        "b = curve()",
+        "a = curve()",
+        "compose = composeVector4(r: r, g: g, b: b, a: a)",
+        "toColor = vector4ToColor(compose)",
+        "output Color = toColor"
+      ],
+      "data": {
+        "r": {"Curve":{"Keys":[{"TimeSeconds":0,"Value":1,"InSlope":0,"OutSlope":0,"Interpolation":"Linear"}]}},
+        "g": {"Curve":{"Keys":[{"TimeSeconds":0,"Value":1,"InSlope":0,"OutSlope":0,"Interpolation":"Linear"}]}},
+        "b": {"Curve":{"Keys":[{"TimeSeconds":0,"Value":1,"InSlope":0,"OutSlope":0,"Interpolation":"Linear"}]}},
+        "a": {"Curve":{"Keys":[{"TimeSeconds":0,"Value":1,"InSlope":0,"OutSlope":0,"Interpolation":"Linear"}]}}
+      },
+      "layout": {
+        "r": {"x":0,"y":0,"title":"R"},
+        "g": {"x":0,"y":156,"title":"G"},
+        "b": {"x":0,"y":312,"title":"B"},
+        "a": {"x":0,"y":468,"title":"A"},
+        "compose": {"x":330,"y":198,"title":"Compose"},
+        "toColor": {"x":700,"y":198,"title":"To Color"},
+        "Color": {"x":1030,"y":198}
+      },
+      "ids": {
+        "r": "29080000-0000-4000-8000-000000000001",
+        "g": "29080000-0000-4000-8000-000000000002",
+        "b": "29080000-0000-4000-8000-000000000003",
+        "a": "29080000-0000-4000-8000-000000000004",
+        "compose": "29080000-0000-4000-8000-000000000005",
+        "toColor": "29080000-0000-4000-8000-000000000006",
+        "Color": "29080000-0000-4000-8000-000000000007"
+      }
+    }
   }
 }

@@ -1,31 +1,12 @@
 {
-  "FormatVersion": 1,
-  "Id": "29000000-0000-4000-8000-000000000001",
-  "Name": "Euler Position Step",
-  "Revision": 1,
-  "Locked": true,
-  "Graph": {
-    "Nodes": [
-      { "Id": "29010000-0000-4000-8000-000000000001", "Kind": "GroupInputVector3", "Name": "Previous Position", "X": 1147, "Y": 0, "PortType": "FloatX3", "PortCategory": "Parameter" },
-      { "Id": "29010000-0000-4000-8000-000000000002", "Kind": "GroupInputVector3", "Name": "Velocity", "X": 700, "Y": 81, "PortType": "FloatX3", "PortCategory": "Parameter" },
-      { "Id": "29010000-0000-4000-8000-000000000003", "Kind": "GroupInputFloat", "Name": "Delta Time (seconds)", "X": 0, "Y": 162, "PortType": "Float", "PortCategory": "Parameter" },
-      { "Id": "29010000-0000-4000-8000-000000000010", "Kind": "Float", "Name": "Time Scale", "X": 0, "Y": 300, "PortType": "Float", "PortCategory": "Parameter", "Parameters": [{ "Id": "value", "Type": "float", "Value": 1.0 }] },
-      { "Id": "29010000-0000-4000-8000-000000000011", "Kind": "Multiply", "Name": "Scale Delta Time", "X": 330, "Y": 219, "PortType": "Float", "PortCategory": "Parameter" },
-      { "Id": "29010000-0000-4000-8000-000000000012", "Kind": "ScalarToVector3", "Name": "Time Vector", "X": 700, "Y": 219, "PortType": "FloatX3", "PortCategory": "Parameter" },
-      { "Id": "29010000-0000-4000-8000-000000000013", "Kind": "MultiplyVector3", "Name": "Velocity Delta", "X": 1147, "Y": 138, "PortType": "FloatX3", "PortCategory": "Parameter" },
-      { "Id": "29010000-0000-4000-8000-000000000014", "Kind": "AddVector3", "Name": "Next Position", "X": 1594, "Y": 57, "PortType": "FloatX3", "PortCategory": "Parameter" },
-      { "Id": "29010000-0000-4000-8000-000000000020", "Kind": "GroupOutputVector3", "Name": "Next Position", "X": 2041, "Y": 57, "PortType": "FloatX3", "PortCategory": "Parameter" }
-    ],
-    "Connections": [
-      { "SourceNodeId": "29010000-0000-4000-8000-000000000001", "TargetNodeId": "29010000-0000-4000-8000-000000000014", "TargetPortId": "a" },
-      { "SourceNodeId": "29010000-0000-4000-8000-000000000003", "TargetNodeId": "29010000-0000-4000-8000-000000000011", "TargetPortId": "a" },
-      { "SourceNodeId": "29010000-0000-4000-8000-000000000010", "TargetNodeId": "29010000-0000-4000-8000-000000000011", "TargetPortId": "b" },
-      { "SourceNodeId": "29010000-0000-4000-8000-000000000011", "TargetNodeId": "29010000-0000-4000-8000-000000000012", "TargetPortId": "a" },
-      { "SourceNodeId": "29010000-0000-4000-8000-000000000002", "TargetNodeId": "29010000-0000-4000-8000-000000000013", "TargetPortId": "a" },
-      { "SourceNodeId": "29010000-0000-4000-8000-000000000012", "TargetNodeId": "29010000-0000-4000-8000-000000000013", "TargetPortId": "b" },
-      { "SourceNodeId": "29010000-0000-4000-8000-000000000013", "TargetNodeId": "29010000-0000-4000-8000-000000000014", "TargetPortId": "b" },
-      { "SourceNodeId": "29010000-0000-4000-8000-000000000014", "TargetNodeId": "29010000-0000-4000-8000-000000000020" }
-    ],
+  "format": 1,
+  "module": {
+    "name": "Euler Position Step",
+    "revision": 1,
+    "locked": true
+  },
+  "assetId": "29000000-0000-4000-8000-000000000001",
+  "settings": {
     "ExposedItems": [
       {
         "Id": "2901ffff-0000-4000-8000-000000000001",
@@ -34,13 +15,49 @@
         "Category": "Timing",
         "Order": 0,
         "Editor": "parameter",
-        "Targets": [{ "NodeId": "29010000-0000-4000-8000-000000000010", "ParameterId": "value" }],
+        "Targets": [{"NodeId":"29010000-0000-4000-8000-000000000010","ParameterId":"value"}],
         "Minimum": 0,
         "Maximum": 5,
         "Step": 0.05,
         "Presentation": "slider"
       }
-    ],
-    "AutoDestroyWhenIdle": true
+    ]
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "`Previous Position` : input Vector3",
+        "Velocity : input Vector3",
+        "`Delta Time (seconds)` : input Float",
+        "timeScale = 1.0",
+        "scaleDeltaTime = `Delta Time (seconds)` * timeScale",
+        "timeVector = scalarToVector3(scaleDeltaTime)",
+        "velocityDelta = Velocity * timeVector",
+        "nextPosition = `Previous Position` + velocityDelta",
+        "output `Next Position` = nextPosition"
+      ],
+      "layout": {
+        "Previous Position": {"x":1147,"y":0},
+        "Velocity": {"x":700,"y":81},
+        "Delta Time (seconds)": {"x":0,"y":162},
+        "timeScale": {"x":0,"y":300,"title":"Time Scale"},
+        "scaleDeltaTime": {"x":330,"y":219,"title":"Scale Delta Time"},
+        "timeVector": {"x":700,"y":219,"title":"Time Vector"},
+        "velocityDelta": {"x":1147,"y":138,"title":"Velocity Delta"},
+        "nextPosition": {"x":1594,"y":57,"title":"Next Position"},
+        "Next Position": {"x":2041,"y":57}
+      },
+      "ids": {
+        "Previous Position": "29010000-0000-4000-8000-000000000001",
+        "Velocity": "29010000-0000-4000-8000-000000000002",
+        "Delta Time (seconds)": "29010000-0000-4000-8000-000000000003",
+        "timeScale": "29010000-0000-4000-8000-000000000010",
+        "scaleDeltaTime": "29010000-0000-4000-8000-000000000011",
+        "timeVector": "29010000-0000-4000-8000-000000000012",
+        "velocityDelta": "29010000-0000-4000-8000-000000000013",
+        "nextPosition": "29010000-0000-4000-8000-000000000014",
+        "Next Position": "29010000-0000-4000-8000-000000000020"
+      }
+    }
   }
 }
