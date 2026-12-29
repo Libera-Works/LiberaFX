@@ -9,7 +9,7 @@ namespace LiberaFx.Tests;
 
 /// <summary>
 /// #395 (docs/design/effect-ir.md, section 2.4): an instruction belongs to one node, and several nodes never become one instruction. For the programs of every
-/// bundled sample, on the GPU here and on the CPU in CpuIrWatch: each node becomes the operators that it becomes alone, no pass changes what an instruction does, and every node is accounted for. IrTests
+/// bundled sample, on the GPU and in the pictures here, and on the CPU in CpuIrWatch: each node becomes the operators that it becomes alone, no pass changes what an instruction does, and every node is accounted for. IrTests
 /// (Converter/Gpu.Tests) has the passes and what the account refuses.
 /// </summary>
 internal static class IrOwnerTests
@@ -17,15 +17,17 @@ internal static class IrOwnerTests
     public static void Run()
     {
         JoinedOperatorsAreFound();
+        JoinedStepsAreFound();
         CpuIrWatch.JoinedNodesAreFound();
         var samples = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples"), "*.lfxproj", SearchOption.AllDirectories);
         var watch = new Watch();
         var cpu = new CpuIrWatch();
+        var pictures = new PictureWatch();
         var skipped = 0;
         // Not on this thread, which is the user interface's: reading a project comes back to it.
         Task.Run(() => Parallel.ForEach(samples.Order(StringComparer.Ordinal), new ParallelOptions { MaxDegreeOfParallelism = 6 }, path =>
         {
-            GpuIr.Watch = watch;
+            (GpuIr.Watch, PixelIr.Watch) = (watch, pictures);
             VfxProgram.Watch = cpu;
             try
             {
@@ -40,12 +42,105 @@ internal static class IrOwnerTests
             }
             // A sample that needs a project's names converts only there (NodePackSampleTests).
             catch (InvalidDataException error) when (error.Message.Contains("is not registered in this project", StringComparison.Ordinal)) { Interlocked.Increment(ref skipped); }
-            finally { GpuIr.Watch = null; VfxProgram.Watch = null; }
+            finally { (GpuIr.Watch, PixelIr.Watch) = (null, null); VfxProgram.Watch = null; }
         })).GetAwaiter().GetResult();
         Require(watch.Faults.Count == 0, $"{watch.Faults.Count} faults:\n  " + string.Join("\n  ", watch.Faults.Distinct().Take(40)));
         Require(watch.Kernels > 500 && watch.Translated > 5000 && watch.Lowered > 50 && samples.Length - skipped > 90, "The samples were compiled: " + watch);
+        Require(pictures.Faults.Count == 0, $"{pictures.Faults.Count} faults of pictures:\n  " + string.Join("\n  ", pictures.Faults.Distinct().Take(40)));
+        Require(pictures.Pictures > 300 && pictures.Lowered > 3000, "The pictures of the samples were compiled: " + pictures);
+        Console.WriteLine($"PASS owners of the GPU's instructions: {samples.Length - skipped} samples, {watch}");
+        Console.WriteLine($"PASS owners of the pictures' steps: {pictures}");
         cpu.Check();
-        Console.WriteLine($"PASS owners of the GPU's instructions: {samples.Length - skipped} samples, {watch}\nPASS owners of the CPU's instructions: {cpu}");
+        Console.WriteLine($"PASS owners of the CPU's instructions: {cpu}");
+    }
+
+    /// <summary>x * y + z of three nodes, compiled and then joined by a pass, or by the lowering of the Add, or with a step in the packet that no instruction gives.</summary>
+    private static void JoinedStepsAreFound()
+    {
+        PictureNode Node(PictureKind kind, params int[] inputs) => new(Guid.NewGuid(), kind, inputs, new float[12]);
+        PictureNode[] nodes = [Node(PictureKind.ParticleColor), Node(PictureKind.LodFade), Node(PictureKind.Multiply, 1, 2), Node(PictureKind.Add, 3, 1), Node(PictureKind.Uv)];
+        PictureWatch Watched(Action<SeenPicture> change)
+        {
+            var (first, watch) = (new Recorder(), new PictureWatch());
+            PixelIr.Watch = first;
+            try { PixelProgramCompiler.Compile(nodes, 4); }
+            finally { PixelIr.Watch = null; }
+            var seen = first.Seen!;
+            change(seen);
+            ((IPixelIrWatch)watch).Compiled(seen.Nodes, seen.Before, seen.After, seen.Steps);
+            return watch;
+        }
+        Require(Watched(_ => { }) is { Faults.Count: 0, Pictures: 1 } right && right.State(IrNodeState.Unread) == 1, "A picture as the converter makes it is accepted.");
+        var joined = Watched(seen =>
+        {
+            var add = seen.After.Instructions.Single(item => item.IsStep && item.Kind == PixelStepKind.Add);
+            var product = add.Inputs[0].Value;
+            add.Operation = PixelIr.Operation(PixelStepKind.MultiplyAdd);
+            add.Inputs = [.. product.Inputs, add.Inputs[1]];
+            seen.After.Remove(item => item == product ? new(IrNodeState.Unread) : null);
+        });
+        Require(joined.Faults.Any(fault => fault.StartsWith(nodes[3].Id.ToString(), StringComparison.Ordinal)), "A pass that joins a Multiply and an Add must be found.");
+        var written = Watched(seen => seen.Steps[^1] = seen.Steps[^1] with { Written = seen.Steps[^1].Written with { Kind = PixelStepKind.MultiplyAdd } });
+        Require(written.Faults.Count > 0, "A step in the packet that is not its instruction must be found.");
+        var forgotten = Watched(seen => seen.Nodes.Add(new("forgotten")));
+        Require(forgotten.Faults.Any(fault => fault.StartsWith("forgotten: is lost", StringComparison.Ordinal)), "A node that is forgotten must be found.");
+        var lowering = new PictureWatch();
+        ((IPixelIrWatch)lowering).Lowered(new("sum"), [PixelStepKind.MultiplyAdd], [PixelStepKind.Add]);
+        Require(lowering.Faults.Count == 1, "A lowering that looks at what a node reads must be found.");
+    }
+
+    private sealed record SeenPicture(List<IrNode> Nodes, IrProgram Before, IrProgram After, List<(IrInstruction Made, PixelStep Written)> Steps);
+
+    private sealed class Recorder : IPixelIrWatch
+    {
+        public SeenPicture? Seen { get; private set; }
+        public void Lowered(IrNode node, IReadOnlyList<PixelStepKind> here, IReadOnlyList<PixelStepKind> alone) { }
+        public void Compiled(IReadOnlyCollection<IrNode> nodes, IrProgram before, IrProgram after, IReadOnlyList<(IrInstruction Made, PixelStep Written)> steps) =>
+            Seen = new([.. nodes], before, after, [.. steps]);
+    }
+
+    private sealed class PictureWatch : IPixelIrWatch
+    {
+        private readonly Lock _lock = new();
+        private readonly Dictionary<IrNodeState, int> _states = [];
+        private int _steps;
+        public List<string> Faults { get; } = [];
+        public int Pictures { get; private set; }
+        public int Lowered { get; private set; }
+        public int State(IrNodeState state) => _states.GetValueOrDefault(state);
+        public override string ToString() => $"{Pictures} pictures, {_steps} steps, {Lowered} nodes lowered alone; " + string.Join(", ", _states.OrderBy(item => item.Key).Select(item => $"{item.Key} {item.Value}"));
+
+        void IPixelIrWatch.Lowered(IrNode node, IReadOnlyList<PixelStepKind> here, IReadOnlyList<PixelStepKind> alone)
+        {
+            lock (_lock)
+            {
+                Lowered++;
+                if (!here.SequenceEqual(alone)) Faults.Add($"{node}: becomes [{string.Join(" ", here)}] here and [{string.Join(" ", alone)}] alone");
+            }
+        }
+
+        void IPixelIrWatch.Compiled(IReadOnlyCollection<IrNode> nodes, IrProgram before, IrProgram after, IReadOnlyList<(IrInstruction Made, PixelStep Written)> steps)
+        {
+            var faults = IrAccount.Compare(before, after).ToList();
+            var there = after.Instructions.ToHashSet();
+            foreach (var (made, written) in steps)
+                if (!there.Contains(made) || made.Kind != written.Kind || made.Variant != written.Variant || Enumerable.Range(0, 4).Any(input => made.Input(input) is null != (Input(written, input) == PixelProgram.NoInput)))
+                    faults.Add($"{made.Node}: its instruction {made.Kind} is written as {written}");
+            // One step may stand there twice (it is calculated again when the registers are full), but every instruction does.
+            faults.AddRange(PixelIr.Steps(after).Except(steps.Select(step => step.Made)).Select(item => $"{item.Node}: its instruction {item.Kind} is not written"));
+            var states = IrAccount.States(nodes, [(before, after)]);
+            faults.AddRange(states.Keys.Where(node => !node.FromStep).Except(nodes).Select(node => $"{node}: gives steps, but is no node of the picture"));
+            faults.AddRange(nodes.Where(node => !states.ContainsKey(node)).Select(node => $"{node}: is lost: it has no step, and nothing says why"));
+            lock (_lock)
+            {
+                Pictures++;
+                _steps += PixelIr.Steps(after).Count();
+                foreach (var state in nodes.Where(states.ContainsKey).Select(node => states[node])) _states[state] = _states.GetValueOrDefault(state) + 1;
+                Faults.AddRange(faults);
+            }
+        }
+
+        private static int Input(PixelStep step, int input) => input switch { 0 => step.A, 1 => step.B, 2 => step.C, _ => step.D };
     }
 
     /// <summary>A lowering that takes a Multiply into the Add that reads it, and one that keeps quiet about a node.</summary>

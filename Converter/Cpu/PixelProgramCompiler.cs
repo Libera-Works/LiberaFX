@@ -108,12 +108,16 @@ internal sealed class PixelProgramCompiler
         public IEnumerator<(int Node, IrInstruction Uv)> Steps => steps;
         public IrInstruction Result { get; set; } = null!;
         public bool MadeSteps { get; set; }
+        public bool Waits { get; set; }
+        /// <summary>For the test of the owner rule: the steps that were asked for, and the answers of other nodes.</summary>
+        public List<PixelStepKind> Asked { get; } = [];
+        public List<IrInstruction> Answers { get; } = [];
     }
 
     private PixelProgramCompiler(IReadOnlyList<PictureNode> nodes, bool optimise)
     {
         (_nodes, _optimise, _picture) = (nodes, optimise, new(_tables));
-        _owners = nodes.Select(node => node.Id).Distinct().ToDictionary(id => id, id => new IrNode(id.ToString()));
+        _owners = nodes.Select(node => node.Id).Distinct().ToDictionary(id => id, id => new IrNode(id.ToString()) { Lowered = IrNodeState.Unread });
         _ids = _owners.ToDictionary(item => item.Value, item => item.Key);
     }
 
@@ -220,11 +224,14 @@ internal sealed class PixelProgramCompiler
             if (!waiting.Add((asked, at))) throw new InvalidDataException("The nodes of a picture are wired in a circle.");
             open.Push(new(asked, at, Make(_nodes[row - 1], PixelSource.Output((uint)asked), at).GetEnumerator()));
         }
+        var watch = PixelIr.Watch;
         Open(node, _picture.Uv);
         while (open.Count > 0)
         {
             _asking = open.Peek();
-            if (_asking.Steps.MoveNext())
+            // Every question but the first has its answer now.
+            if (_asking.Waits) _asking.Answers.Add(_answer);
+            if (_asking.Waits = _asking.Steps.MoveNext())
             {
                 var (asked, at) = _asking.Steps.Current;
                 Open(asked, at);
@@ -235,12 +242,32 @@ internal sealed class PixelProgramCompiler
             waiting.Remove((_asking.Node, _asking.Uv));
             _answer = _results[(_asking.Node, _asking.Uv)] = _asking.Result;
             var ran = (int)PixelSource.Row((uint)_asking.Node);
+            var owner = _owners[_nodes[ran - 1].Id];
+            // What it says of itself counts only if it gave no instruction.
+            owner.Lowered = IrNodeState.Place;
+            watch?.Lowered(owner, _asking.Asked, Alone(_nodes[ran - 1], PixelSource.Output((uint)_asking.Node), _asking));
             if (_picture.Made >= PixelProgram.MaximumRows / 2)
                 throw Limit($"The picture runs more than {PixelProgram.MaximumRows / 2} steps. Pictures that are moved by themselves double " +
                     "their steps each time: make one of them a texture." + LimitRegistry.Cite("pixel-program-rows"), _nodes[ran - 1]);
             if (_asking.MadeSteps && _counted.Add((ran, _asking.Uv))) CountRun(_nodes[ran - 1].Id, _asking.Uv);
         }
         return _answer;
+    }
+
+    // The steps of a node that sees nothing of the values it reads but which are equal, and rows and the pixel's UV as they are.
+    private List<PixelStepKind> Alone(PictureNode node, int output, Asking asked)
+    {
+        var compiler = new PixelProgramCompiler([node], _optimise);
+        var outside = new IrNode("outside", fromStep: true);
+        var known = new Dictionary<IrInstruction, IrInstruction> { [_picture.Uv] = compiler._picture.Uv };
+        IrInstruction StandIn(IrInstruction value) => known.TryGetValue(value, out var same) ? same : known[value] = value.IsStep
+            ? compiler._picture.Step(outside, new(PixelStepKind.Particle, Variant: 100 + known.Count)).Value
+            : compiler._picture.Row(outside, _tables[_picture.BlockOf(value)] is var (rows, wires, links) ? compiler._tables.Rows(rows, wires, links) : 0);
+        var uv = StandIn(asked.Uv);
+        var alone = compiler._asking = new(1, uv, null!);
+        var answers = 0;
+        foreach (var _ in compiler.Make(node, output, uv)) compiler._answer = StandIn(asked.Answers[answers++]);
+        return alone.Asked;
     }
 
     private void CountRun(Guid node, IrInstruction uv)
@@ -272,6 +299,7 @@ internal sealed class PixelProgramCompiler
         {
             var (value, added) = _picture.Step(owner, new(kind, a, b, c, d, table, variant));
             _asking.MadeSteps |= added;
+            _asking.Asked.Add(kind);
             return value;
         }
         IrInstruction Row(Lane x, Lane y = default, Lane z = default, Lane w = default) => _picture.Row(owner, Table(node, [[x, y, z, w]]));
@@ -701,6 +729,7 @@ internal sealed class PixelProgramCompiler
     {
         _picture.Finish(output);
         var program = _picture.Program;
+        var before = PixelIr.Watch is null ? null : program.Copy();
         IrPasses.ShareTwins(program);
         IrPasses.RemoveUnread(program);
         // What the author's nodes ask for, before a pass finds that some of it is known.
@@ -746,6 +775,7 @@ internal sealed class PixelProgramCompiler
                 step.Table < 0 ? 0 : Start(step.Table), step.Variant);
         }
         if (form.Output < 0) outputRegister = Row(form.Result);
+        if (before is not null) PixelIr.Watch?.Compiled(_owners.Values, before, program, [.. steps.Select((step, at) => (form.Items[step.Value], result[at]))]);
         var written = new PixelProgram(result, [.. rows], outputRegister, used, [.. bindings], Cost(form, steps, owners));
         return written.Rows <= PixelProgram.MaximumRows ? written
             : throw Limit($"The picture's program has {written.Rows} rows; a program can have {PixelProgram.MaximumRows}." + LimitRegistry.Cite("pixel-program-rows"), null);

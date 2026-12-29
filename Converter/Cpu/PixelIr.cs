@@ -38,12 +38,25 @@ internal readonly record struct PixelCall(PixelStepKind Kind, IrInstruction? A =
     public IrInstruction? this[int input] => input switch { 0 => A, 1 => B, 2 => C, _ => D };
 }
 
+/// <summary>#395: what the test of the owner rule sees of a picture.</summary>
+internal interface IPixelIrWatch
+{
+    /// <summary>A node made its steps: those that it asked for here, and those that it asks for when each of its inputs is a value about which nothing is known.</summary>
+    void Lowered(IrNode node, IReadOnlyList<PixelStepKind> here, IReadOnlyList<PixelStepKind> alone);
+    /// <summary>The passes are through and the steps have their registers.</summary>
+    void Compiled(IReadOnlyCollection<IrNode> nodes, IrProgram before, IrProgram after, IReadOnlyList<(IrInstruction Made, PixelStep Written)> steps);
+}
+
 /// <summary>
 /// #395 (docs/design/effect-ir.md, section 2): a picture in the shared instruction IR. A step is one instruction, a constant row that a step reads another one, and so are the
 /// UV of the pixel and the end that names the result. A step that two nodes ask for is made once and written down for both; the sharing pass takes the second one away.
 /// </summary>
 internal sealed class PixelIr
 {
+    private static readonly AsyncLocal<IPixelIrWatch?> Watching = new();
+    /// <summary>For the tests: sees every picture that this flow of control compiles.</summary>
+    public static IPixelIrWatch? Watch { get => Watching.Value; set => Watching.Value = value; }
+
     // Numbers that no step has.
     private static readonly IrOperation UvOperation = new(0x10000, IrFlags.ReadsOutside), Wired = new(0x10002, IrFlags.ReadsOutside), End = new(0x10003, IrFlags.HasEffect | IrFlags.NoValue);
     /// <summary>A row whose numbers are known now.</summary>
