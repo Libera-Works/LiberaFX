@@ -105,8 +105,8 @@ Today a node has a GUID, and much depends on it: values that a game sets, the de
 | `EffectReader.cs` | text → graph. All problems at once, each with graph, line and column |
 | `EffectPrinter.cs` | graph → text. It reads its own text again before it gives it out, so what the language cannot say is an error and never a loss |
 
-`Tests --effect-language` (counted): all 105 samples, and each node of the catalog alone, come back as the same graph, with nodes, wires, values, ids and places. The 103 samples that
-export without a project give the same package bytes. A second print is the same text. Damaged text is tried with a fixed seed.
+`Tests --effect-language` (counted): all 105 samples, and each node of the catalog alone, come back as the same graph, with nodes, wires, values, ids and places, and the
+samples give the same package bytes. A second print is the same text. Damaged text is tried with a fixed seed.
 
 **Signals, state and Spawnable Groups are in it already**, as every sample has them. For stage 4 remains what the graph model does not have.
 
@@ -122,7 +122,7 @@ export without a project give the same package bytes. A second print is the same
 - **A name that is no plain word has backticks**, `` `Hit position (captured)` ``. Pins of a group have the name of their line in the graph inside, never an id.
 - **`today`** holds what the graph model knows and the language does not: the order of the wires, a type that somebody fixed against its wires, a missing list of parameters. The meaning is
   the same without it, but the bytes of a package are not. It goes in stage 5, when one rule gives the order.
-- **The title is not only look yet.** Names of nodes are in the packages, so another title gives other bytes in 101 of 103 samples (counted). It should become look only in stage 5.
+- **The title is not only look yet.** Names of nodes are in the packages, so another title gives other bytes in nearly all samples (101 of 103 tried). It should become look only in stage 5.
 - **The state of a GPU particle is one value in `data`** until its kernels are nodes (#562).
 - A closed line gives its text back unchanged. Its place in an `on` is kept, and it is read again as soon as its neighbours let it.
 

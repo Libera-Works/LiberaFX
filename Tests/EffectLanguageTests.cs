@@ -70,7 +70,6 @@ internal static class EffectLanguageTests
                 var graph = ProjectDocumentReader.LoadAsync(stream, false).GetAwaiter().GetResult().Graph;
                 var read = RoundTrip(graph, name);
                 Require(read.Problems.All(problem => problem.Kind == EffectProblemKind.Note), $"{name}: {read.Problems.FirstOrDefault()}");
-                // A sample that needs names of a project does not export here; then it says the same after the round trip.
                 var (before, after) = (Packages(graph, file), Packages(read.Graph, file));
                 Require(before.Error == after.Error, $"{name}: the export says '{after.Error}' instead of '{before.Error}'.");
                 Require(before.Files.Keys.SequenceEqual(after.Files.Keys), $"{name}: the export has other files.");
@@ -80,8 +79,8 @@ internal static class EffectLanguageTests
             catch (Exception error) { problems.Add($"{name}: {error.Message}"); }
         });
         Require(problems.IsEmpty, string.Join('\n', problems.Order(StringComparer.Ordinal)));
-        Require(exported >= files.Length - 2, $"Only {exported} of {files.Length} samples were exported.");
-        Console.WriteLine($"{files.Length} samples are the same graph again, {exported} of them give the same package bytes, the others do not export either way.");
+        Require(exported == files.Length, $"Only {exported} of {files.Length} samples were exported.");
+        Console.WriteLine($"{files.Length} samples are the same graph again and give the same package bytes.");
     }
 
     private static (SortedDictionary<string, byte[]> Files, string? Error) Packages(GraphSnapshot graph, string file)
