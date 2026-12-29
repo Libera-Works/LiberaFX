@@ -419,7 +419,7 @@ internal static class Converter
             var probe = ResourceIdentitySnapshotProbe.Read(snapshotStream);
             bytes = output.EndsWith(EffectBinary.FileExtension, StringComparison.OrdinalIgnoreCase)
                 ? ResourceIdentityExport.CompileMappedBinary(graph, map, export.Project, probe)
-                : ResourceIdentityExport.CreateManifest(graph, map, export.Project, probe);
+                : ResourceIdentityExport.CreateManifest(graph, map, export.Project, probe, refuseGpuParticles: true);
             if (output.EndsWith(EffectBinary.FileExtension, StringComparison.OrdinalIgnoreCase))
             {
                 PackageLoadCheck.Require(bytes, Path.GetFileNameWithoutExtension(output), export.Project.Engine);

@@ -121,12 +121,6 @@ public static class ProjectSettingsFile
         WriteIndented = true
     };
 
-#if !LIBERAFX_CONVERTER
-    /// <summary>The file a project uses: its Project settings file, else the local default in <paramref name="localRoot"/>.</summary>
-    public static string PathOf(TeamProfile profile, string localRoot) =>
-        profile.SettingsFile is { Length: > 0 } path ? path : DefaultPath(localRoot);
-#endif
-
     /// <summary>The one local default file (used while no Project settings file is set; not shared).</summary>
     public static string DefaultPath(string localRoot) => Path.Combine(localRoot, DefaultFileName);
 

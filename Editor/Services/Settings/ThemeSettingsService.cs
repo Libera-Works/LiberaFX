@@ -383,9 +383,9 @@ public sealed class ThemeSettingsService
         double Caption(double less) => Math.Max(size - less, Math.Min(size, ThemeSettings.LeastCaptionSize));
         var family = string.IsNullOrWhiteSpace(settings.FontFamily) ? FontFamily.Default : new FontFamily(settings.FontFamily);
         resources["EditorFontFamily"] = family;
-        resources["EditorInputPadding"] = InputSize.PaddingFor(family, size);
-        resources["EditorAxisPadding"] = InputSize.AxisPadding(InputSize.PaddingFor(family, size));
-        resources["EditorInputGrownHeight"] = InputSize.HeightFor(family, size);
+        resources["EditorInputPadding"] = InputPadding.For(family, size);
+        resources["EditorAxisPadding"] = InputPadding.OfAxis(InputPadding.For(family, size));
+        resources["EditorInputGrownHeight"] = InputPadding.HeightFor(family, size);
         resources["EditorCommentFontFamily"] = string.IsNullOrWhiteSpace(settings.CommentFontFamily)
             ? family : new FontFamily(settings.CommentFontFamily);
         resources["EditorCommentFontSize"] = settings.CommentFontSize;

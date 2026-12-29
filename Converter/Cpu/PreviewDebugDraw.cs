@@ -13,6 +13,8 @@ public sealed record VfxCompileOptions
     public bool UsePreviewValues { get; init; }
     public bool OptimizeCpuParticleKernels { get; init; } = true;
     public IReadOnlySet<Guid>? HiddenPreviewNodeIds { get; init; }
+    // The command-line converter: a bare program has no place for a GPU system, which would be missing without a word.
+    public bool RefuseGpuParticles { get; init; }
     // World Field (#82 W2): the document's World Field graph, read before layers are stripped.
     public WorldFieldTable? WorldFields { get; init; }
     // The Attribute Graph's Point Sets, which CPU particles read by name.

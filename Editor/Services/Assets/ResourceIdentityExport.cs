@@ -135,7 +135,7 @@ public static class ResourceIdentityExport
     }
 
     public static byte[] CreateManifest(GraphSnapshot graph, ResourceIdentityDocument document,
-        EngineProjectIdentity project, ResourceIdentitySnapshotProbe probe)
+        EngineProjectIdentity project, ResourceIdentitySnapshotProbe probe, bool refuseGpuParticles = false)
     {
         var (merged, resolver, cleanedGraph, context) = PrepareContext(graph, document, project, probe);
         graph = cleanedGraph;
@@ -155,7 +155,7 @@ public static class ResourceIdentityExport
             // #290: the bare program has no place that says which ports are global.
             if (GlobalGameIoLowering.HasGlobals(graph))
                 throw new InvalidDataException("A resource manifest cannot carry an effect with Global Game I/O unless it has CPU particles or Spawnable Groups. Export a package for the engine instead.");
-            bytecode = VfxProgram.Compile(graph, out renderBytes, context).ToBinary();
+            bytecode = VfxProgram.Compile(graph, out renderBytes, context, refuseGpuParticles ? new() { RefuseGpuParticles = true } : null).ToBinary();
         }
 
         static OpaqueBinding Require(ResourceResolution result)

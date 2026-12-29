@@ -238,7 +238,7 @@ public sealed class TeamProfilesService : ObservableObject
     }, "Messages.TargetRenderersSaved");
 
     /// <summary>The project settings file a profile reads (#216): its Project settings file, else the local default.</summary>
-    public string ProjectSettingsPath(TeamProfile profile) => ProjectSettingsFile.PathOf(profile, _localRoot);
+    public string ProjectSettingsPath(TeamProfile profile) => profile.SettingsFile is { Length: > 0 } path ? path : ProjectSettingsFile.DefaultPath(_localRoot);
 
     /// <summary>The local default file, used while a project has no Project settings file (not shared).</summary>
     public string DefaultProjectSettingsPath => ProjectSettingsFile.DefaultPath(_localRoot);

@@ -78,6 +78,7 @@
     <Compile Include="..\..\Editor\Services\Materials\MaterialParameterFiles.Unity.cs" Link="Services\MaterialParameterFiles.Unity.cs" />
     <Compile Include="..\..\Editor\Services\Materials\MaterialParameterFiles.Godot.cs" Link="Services\MaterialParameterFiles.Godot.cs" />
     <Compile Include="..\..\Editor\Services\Settings\ProjectSettingsFile.cs" Link="Services\ProjectSettingsFile.cs" />
+    <Compile Include="..\..\Editor\Services\Settings\HostTexts.cs" Link="Services\HostTexts.cs" />
     <Compile Include="..\..\Editor\Models\Graph\DrawOrder.cs" Link="Models\DrawOrder.cs" />
     <Compile Include="..\..\Editor\Models\Graph\QualityLevels.cs" Link="Models\QualityLevels.cs" />
     <Compile Include="..\..\Editor\Models\Graph\DrawLevels.cs" Link="Models\DrawLevels.cs" />
@@ -265,7 +266,7 @@
     <Compile Include="..\..\Editor\Services\Project\FileUpgrade.cs" Link="Services\FileUpgrade.cs" />
     <Compile Include="..\..\Editor\Services\Project\ProjectDocumentReader.cs" Link="Services\ProjectDocumentReader.cs" />
     <Compile Include="..\..\Editor\Services\Project\CardSize.cs" Link="Services\CardSize.cs" />
-    <Compile Include="..\..\Editor\Models\Appearance\InputSize.Height.cs" Link="Models\InputSize.Height.cs" />
+    <Compile Include="..\..\Editor\Models\Appearance\InputSize.cs" Link="Models\Appearance\InputSize.cs" />
     <Compile Include="..\..\Editor\Services\Project\GraphColumns.cs" Link="Services\GraphColumns.cs" />
     <Compile Include="..\..\Editor\Services\Project\GraphBlocks.cs" Link="Services\GraphBlocks.cs" />
     <Compile Include="..\..\Editor\Services\Project\SnapshotLayout.cs" Link="Services\SnapshotLayout.cs" />

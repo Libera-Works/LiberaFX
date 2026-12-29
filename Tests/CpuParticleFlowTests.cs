@@ -11,6 +11,7 @@ using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Assets;
+using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Mcp;
 using LiberaFx.Services.Project;
 using LiberaFx.Services.Settings;
@@ -53,7 +54,7 @@ internal static class CpuParticleFlowTests
         {
             var history = new UndoRedoManager();
             var graph = new GraphWorkspaceViewModel(history);
-            var particle = kind == "CpuParticle" ? graph.CreateNode(new GraphNodeKind(kind), 80, 80).Id : LiberaFx.Services.Gpu.GpuParticleEditorService.Create(graph).Id;
+            var particle = kind == "CpuParticle" ? graph.CreateNode(new GraphNodeKind(kind), 80, 80).Id : GpuParticleEditorService.Create(graph).Id;
             var editor = new GraphEditorView { DataContext = graph };
             var window = new Window { Width = 1000, Height = 1600, Content = editor };
             window.Show();

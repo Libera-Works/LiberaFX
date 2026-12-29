@@ -1498,6 +1498,7 @@
         "Converter/UnrealExport/**",
         "Converter/UnrealExport.Tests/**",
         "Editor/Services/Gpu/GpuParticleEditorService.cs",
+        "Editor/Services/Gpu/GpuParticleEditing.cs",
         "Editor/Services/Gpu/GpuProgramDelivery.cs",
         "Editor/Services/Gpu/GpuGraphLayout.cs",
         "Editor/Views/Gpu/GpuConnectionCurve.cs",

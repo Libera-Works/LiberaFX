@@ -86,7 +86,7 @@ internal static class InputHeightPictures
             boxes.Children.AddRange([number, spinner, bare]);
             var window = new Window { Width = 190, Height = 125, Content = boxes };
             if (font.Length > 0) window.FontFamily = font == "Inter" ? new FontFamily("fonts:Inter#Inter") : new FontFamily(font);
-            if (font.Length > 0) window.Resources["EditorInputPadding"] = InputSize.PaddingFor(window.FontFamily, ThemeSettings.DefaultFontSize);
+            if (font.Length > 0) window.Resources["EditorInputPadding"] = InputPadding.For(window.FontFamily, ThemeSettings.DefaultFontSize);
             window.Show();
             try
             {
@@ -119,7 +119,7 @@ internal static class InputHeightPictures
                 if (font.Length > 0)
                 {
                     window.FontFamily = new FontFamily(font);
-                    window.Resources["EditorInputPadding"] = InputSize.PaddingFor(window.FontFamily, ThemeSettings.DefaultFontSize);
+                    window.Resources["EditorInputPadding"] = InputPadding.For(window.FontFamily, ThemeSettings.DefaultFontSize);
                 }
                 window.Show();
                 try

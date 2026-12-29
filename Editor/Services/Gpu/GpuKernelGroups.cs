@@ -12,7 +12,7 @@ namespace LiberaFx.Services.Gpu;
 /// kernel (GpuGroupCards) holds the wires. Before anything else reads a program, <see cref="Expand(GraphSnapshot)"/> puts the operators of
 /// the group in the place of its card, with the translations of the GPU Render Graph.
 /// </summary>
-public static partial class GpuKernelGroups
+public static class GpuKernelGroups
 {
     private static readonly IReadOnlyDictionary<Guid, NodePlace> None = new Dictionary<Guid, NodePlace>();
 
@@ -33,7 +33,7 @@ public static partial class GpuKernelGroups
     internal static GraphSnapshot WithoutGroups(GraphNodeSnapshot node) => node.Kind != GpuParticleEditorService.Kind || !node.ChildGraph!.Nodes.Any(IsGroup)
         ? node.ChildGraph! : node.ChildGraph with { Nodes = node.ChildGraph.Nodes.Where(item => !IsGroup(item)).ToArray() };
 
-    private static bool IsGroup(GraphNodeSnapshot node) => node.Kind == GraphNodeKind.GraphGroup;
+    internal static bool IsGroup(GraphNodeSnapshot node) => node.Kind == GraphNodeKind.GraphGroup;
 
     /// <summary>The input pins of a group that a kernel can wire: numbers, vectors, colours and Bools.</summary>
     public static IReadOnlyList<GraphInputPortDefinition> Inputs(GraphNodeSnapshot group) => Effective(group).InputPorts!.Where(port => Type(port.PortType) is not null).ToArray();
@@ -46,7 +46,7 @@ public static partial class GpuKernelGroups
         "Int32" => GpuType.Float, _ => null // #562: a whole number is a Float in a kernel
     };
 
-    private static bool Fits(GpuType source, GpuType pin) => source == pin || source == GpuType.Float && pin is GpuType.Float2 or GpuType.Float3 or GpuType.Float4;
+    internal static bool Fits(GpuType source, GpuType pin) => source == pin || source == GpuType.Float && pin is GpuType.Float2 or GpuType.Float3 or GpuType.Float4;
 
     public static GraphSnapshot Expand(GraphSnapshot graph)
     {
