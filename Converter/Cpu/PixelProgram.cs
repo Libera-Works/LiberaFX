@@ -11,7 +11,8 @@ internal enum PixelStepKind
 {
     // The shared table (GpuInstructionOpcode), on four lanes.
     Add = 3, Subtract = 4, Multiply = 5, Divide = 6, Sin = 7, Cos = 8, Clamp = 9, Min = 10, Max = 11, Abs = 19, Floor = 20, Round = 22, Frac = 23, Power = 26, Lerp = 30, Smoothstep = 31, Saturate = 36, Less = 43,
-    // Several of them in one step, on four lanes (FusedPixelOperation in LbPixelProgram.h). Until #395 the converter joined steps to these; packages from before have them.
+    // Several of them in one step, on four lanes (FusedPixelOperation in LbPixelProgram.h). PowerPositive is the step of a Power node.
+    // Until #395 the converter joined the steps of several nodes to the others; packages from before have them.
     MultiplyAdd = 1000, MultiplyDifference, Product3, Product4, Sum, Maximum, PowerPositive,
     PixelSize = 1024, Time, TransformUv, MoveUv, ScrollUv, FlipbookUv,
     Linear, Radial, Ring, Stripes, Checker, Noise, Curl, DistortionRing, TextureSample,

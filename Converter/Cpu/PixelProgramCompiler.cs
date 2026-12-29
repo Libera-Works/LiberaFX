@@ -289,6 +289,9 @@ internal sealed class PixelProgramCompiler
             3 => Length2(Pick(Length2(value), value, null, [0, 2, -1, -1])),
             _ => Length2(Pick(Length2(value), Length2(Pick(value, value, null, [2, 3, -1, -1])), null, [0, 0, -1, -1]))
         };
+        // The power of what is above 0. One step has no limit inside, so a UV or a wired number, which may be above the range of a register, is limited by a step of its own.
+        IrInstruction Power(IrInstruction value, IrInstruction exponent) => value.IsStep ? Step(PixelStepKind.PowerPositive, value, exponent)
+            : Step(PixelStepKind.Power, Step(PixelStepKind.Max, value, Splat(1e-6f)), exponent);
         var one = new Lane(1f);
         // For a step that reads one lane: a noise's number need not be spread over all lanes first.
         IrInstruction First(IrInstruction value) => value.IsStep && value.Call is { Kind: PixelStepKind.Swizzle, A: { } first, B: { } lanes } && lanes.Row == default(PixelRow) ? first : value;
@@ -339,9 +342,8 @@ internal sealed class PixelProgramCompiler
             case PictureKind.Lerp: result = Step(PixelStepKind.Lerp, In(0), In(1), Splat(V(0))); break;
             case PictureKind.Power:
             {
-                var positive = Step(PixelStepKind.Max, In(0), Splat(1e-6f));
                 var exponent = IsWired(node, 0) ? Step(PixelStepKind.Clamp, Splat(V(0)), Splat(-32), Splat(32)) : Splat(Math.Clamp(node.Values[0], -32, 32));
-                result = Step(PixelStepKind.Power, positive, exponent);
+                result = Power(In(0), exponent);
                 break;
             }
             case PictureKind.Saturate: result = Step(PixelStepKind.Saturate, In(0)); break;
@@ -366,8 +368,8 @@ internal sealed class PixelProgramCompiler
                 if (wired)
                 {
                     // The keys between keep their places between the ends, wherever a wire puts the ends.
-                    var span = Step(PixelStepKind.Max, Step(PixelStepKind.Subtract, Splat(last), Splat(first)), Splat(1e-6f));
-                    position = Step(PixelStepKind.Multiply, Step(PixelStepKind.Subtract, Lanes(position, 0), Splat(first)), Step(PixelStepKind.Power, span, Splat(-1)));
+                    var span = Step(PixelStepKind.Subtract, Splat(last), Splat(first));
+                    position = Step(PixelStepKind.Multiply, Step(PixelStepKind.Subtract, Lanes(position, 0), Splat(first)), Power(span, Splat(-1)));
                 }
                 float Place(float at) => !wired ? at : high > low ? (at - low) / (high - low) : .5f;
                 if (!wired && low == high) low -= MathF.Max(1e-6f, MathF.Abs(low) * 2.5e-7f); // as Lower
@@ -390,7 +392,7 @@ internal sealed class PixelProgramCompiler
                 if (!fluid.Straight) break;
                 // The dye is the colour times its opacity.
                 var alpha = Lanes(result, 3);
-                var whole = Step(PixelStepKind.Multiply, result, Step(PixelStepKind.Power, Step(PixelStepKind.Max, alpha, Splat(1e-6f)), Splat(-1)));
+                var whole = Step(PixelStepKind.Multiply, result, Power(alpha, Splat(-1)));
                 result = Step(PixelStepKind.OutputChannels, whole, whole, whole, result, Table(node, [[0, 1, 2, 3], [0, 0, 0, 0]]));
                 break;
             }

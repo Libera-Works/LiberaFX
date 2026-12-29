@@ -82,7 +82,8 @@ internal static class PixelProgramOptimiserTests
         Makes("nothing to do", [a, Number(1), Number(0), Two(PictureKind.Multiply, 1, 2), Two(PictureKind.Add, 3, 4), Node(PictureKind.Saturate, [5])], "Noise");
         Makes("a product of four", [a, b, c, Two(PictureKind.Multiply, 1, 2), Two(PictureKind.Multiply, 4, 3), Number(.3f), Two(PictureKind.Multiply, 5, 6)], "Noise", "Noise", "Noise", "Multiply", "Multiply", "Multiply");
         Makes("the largest of three", [a, b, c, Two(PictureKind.Max, 1, 2), Two(PictureKind.Max, 3, 4)], "Noise", "Noise", "Noise", "Max", "Max");
-        Makes("a power", [a, Node(PictureKind.Power, [1], 3)], "Noise", "Max", "Power");
+        Makes("a power", [a, Node(PictureKind.Power, [1], 3)], "Noise", "PowerPositive");
+        Makes("a power of the UV", [Node(PictureKind.Power, [0], 3)], "Max", "Power");
         // Step is 1 - Less, and Invert does not look at what the node before it does.
         Makes("an inverted Step", [a, Node(PictureKind.Step, [1, 0], .3f), Node(PictureKind.Invert, [2])], "Noise", "Less", "Subtract", "Subtract");
         Makes("inverted twice", [a, Node(PictureKind.Invert, [1]), Node(PictureKind.Invert, [2])], "Noise", "Subtract", "Subtract");
@@ -154,7 +155,7 @@ internal static class PixelProgramOptimiserTests
     // Pictures that need more registers than they get.
     private static void Again(Sample sample)
     {
-        var searched = 0;
+        var (searched, refused) = (0, 0);
         foreach (var size in new[] { 32, 64, 120 })
             for (var seed = 1; seed <= 25; ++seed)
             {
@@ -162,7 +163,10 @@ internal static class PixelProgramOptimiserTests
                 var plain = PixelProgramCompiler.Compile(nodes, output, 1024, false);
                 foreach (var registers in new[] { 8, 16 })
                 {
-                    var made = PixelProgramCompiler.Compile(nodes, output, registers);
+                    PixelProgram made;
+                    try { made = PixelProgramCompiler.Compile(nodes, output, registers); }
+                    // Its sums stay as they were drawn (#395), so a few of the largest need more than 8 values at one time.
+                    catch (InvalidDataException error) when (size == 120 && registers == 8 && PixelProgramCompiler.IsLimit(error, out _)) { ++refused; continue; }
                     Rules(made);
                     Require(made.Registers <= registers, "Too many registers.");
                     Same(sample, $"Drawn {size} {seed} with {registers}", made, plain);
@@ -174,6 +178,7 @@ internal static class PixelProgramOptimiserTests
                     SameNames($"Drawn {size} {seed}", made, plain);
                 }
             }
+        Require(refused <= 2, $"{refused} of 25 random graphs of 120 nodes do not fit.");
         Require(searched > 50, "The graphs must need values again to prove something.");
     }
 

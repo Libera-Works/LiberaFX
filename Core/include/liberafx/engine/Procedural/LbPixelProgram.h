@@ -113,8 +113,8 @@ enum class PixelOperation : std::uint32_t
 inline constexpr std::uint32_t kPixelMaximumLinePieces = 4096;
 inline constexpr std::uint32_t kPixelMaximumLineCells = 64; // a side
 
-// Two to four operations of the shared table in one step, on all four lanes. The compiler puts them together
-// (PixelProgramFusing.cs). L limits a running result to +-65504 as the result of a separate step is, so one step gives the same
+// Two to four operations of the shared table in one step, on all four lanes. PowerPositive is the step of a Power node. The converter
+// joined the steps of several nodes to the others until #395; packages from before have them. L limits a running result to +-65504 as the result of a separate step is, so one step gives the same
 // bits as the separate steps. The inputs under an L are registers or constants within +-65504.
 enum class FusedPixelOperation : std::uint32_t
 {
