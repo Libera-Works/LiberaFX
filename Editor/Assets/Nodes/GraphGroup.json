@@ -3,6 +3,7 @@
   "typeId": "149e6e41-9976-4b69-a74c-3f6e6b254e5a",
   "namespace": "LiberaFx",
   "kind": "GraphGroup",
+  "call": "group",
   "name": "Graph Group",
   "displayNameKey": "Editor.Node.GraphGroup",
   "groupNameKey": "Editor.NodeGroup.Graphs",

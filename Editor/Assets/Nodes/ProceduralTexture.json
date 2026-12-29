@@ -3,6 +3,7 @@
   "typeId": "89e9b18d-9ea2-48c0-bb26-a89000000002",
   "namespace": "LiberaFx",
   "kind": "ProceduralTexture",
+  "call": "texture",
   "name": "Procedural Texture",
   "displayNameKey": "Procedural.ProceduralTexture",
   "descriptionKey": "Procedural.Description.ProceduralTexture",

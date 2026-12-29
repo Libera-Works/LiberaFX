@@ -514,6 +514,8 @@ public sealed record GraphNodeDefinition(
     public string? GroupNameKey { get; init; }
     /// <summary>#230: other words the node menu finds this node by (node JSON "keywords"), e.g. "Make Transform", "TRS".</summary>
     public IReadOnlyList<string> Keywords { get; init; } = [];
+    /// <summary>#395: the name of the node's call in the effect language (node JSON "call", e.g. particle.write); null: made from its kind (EffectCalls).</summary>
+    public string? Call { get; init; }
     public string? RendererTarget { get; init; }
     /// <summary>#302: the name a project's own drawing code registers for this card (node JSON "renderer", ProjectRenderers). Null: not such a card.</summary>
     public string? Renderer { get; init; }
@@ -979,6 +981,7 @@ public sealed record GraphNodeDefinition(
             DescriptionKey = node.DescriptionKey,
             GroupNameKey = node.GroupNameKey,
             Keywords = ParseKeywords(node.Keywords),
+            Call = node.Call is null || node.Call.Split('.').All(IsIdentifier) ? node.Call : throw new InvalidDataException("Invalid \"call\" of a node definition."),
             RendererTarget = node.RendererTarget,
             Renderer = node.Renderer,
             PixelOperator = node.PixelOperator,
@@ -1059,6 +1062,7 @@ public sealed record GraphNodeDefinition(
         public string? Renderer { get; set; }
         public string? PixelOperator { get; set; }
         public string? SharedNode { get; set; }
+        public string? Call { get; set; }
         public string? GeometryOperator { get; set; }
         public bool Calculation { get; set; }
         public JsonElement Places { get; set; }

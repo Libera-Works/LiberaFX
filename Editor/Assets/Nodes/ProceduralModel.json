@@ -3,6 +3,7 @@
   "typeId": "89e9b18d-9ea2-48c0-bb26-a89000000001",
   "namespace": "LiberaFx",
   "kind": "ProceduralModel",
+  "call": "model",
   "name": "Procedural Model",
   "displayNameKey": "Procedural.ProceduralModel",
   "descriptionKey": "Procedural.Description.ProceduralModel",

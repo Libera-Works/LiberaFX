@@ -3,6 +3,7 @@
   "typeId": "e9778c40-209b-4ce8-918d-35c000000008",
   "namespace": "LiberaFx",
   "kind": "EmissionBurst",
+  "call": "burst",
   "name": "Burst",
   "displayNameKey": "Emission.Node.EmissionBurst",
   "descriptionKey": "Emission.Help.Burst",

@@ -1,0 +1,97 @@
+using System.Text.RegularExpressions;
+using LiberaFx.Models.Graph;
+
+namespace LiberaFx.Converter.Language;
+
+/// <summary>
+/// The pins of one node as the text names them. A pin that comes from the graph inside the node has the name of the line in there
+/// (<c>Life</c>, <c>spawn.Lift</c>, <c>ring.p2</c>), as the ids of the ports hold ids of nodes, which nobody could read or write.
+/// </summary>
+internal sealed partial class NodePins
+{
+    private readonly Dictionary<string, string> _inputs = new(StringComparer.Ordinal), _outputs = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _inputTexts = new(StringComparer.Ordinal), _outputTexts = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Guid> _items = new(StringComparer.Ordinal);
+    private readonly Dictionary<Guid, string> _itemTexts = [];
+
+    [GeneratedRegex("[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}", RegexOptions.CultureInvariant)]
+    private static partial Regex Id();
+
+    /// <summary>Null when the definition of the node is missing: its pins are then only known by their wires.</summary>
+    public GraphNodeDefinition? Definition { get; }
+
+    /// <param name="definition">With the pins that the parameters and the inner graph give (<see cref="Effective"/>).</param>
+    /// <param name="line">The name of the line of a node in the inner graphs.</param>
+    public NodePins(GraphNodeDefinition? definition, GraphSnapshot? child, Func<Guid, string?> line)
+    {
+        Definition = definition;
+        Dictionary<Guid, string>? inside = null;
+        string Text(string port)
+        {
+            if (child is null || !Id().Match(port).Success) return Words.Pin(port);
+            if (inside is null) Collect(child, "", inside = [], 0);
+            var match = Id().Match(port);
+            if (!Guid.TryParse(match.Value, out var id) || !inside.TryGetValue(id, out var path)) return Words.Pin(port);
+            var rest = port[(match.Index + match.Length)..];
+            return rest.Length == 0 ? path : rest[0] is ':' or '_' && Words.IsPlain(rest[1..]) ? path + "." + Words.Pin(rest[1..]) : Words.Pin(port);
+        }
+        void Collect(GraphSnapshot graph, string path, Dictionary<Guid, string> into, int depth)
+        {
+            foreach (var node in graph.Nodes)
+            {
+                if (line(node.Id) is not { } name) continue;
+                var text = path + Words.Pin(name);
+                into.TryAdd(node.Id, text);
+                if (node.ChildGraph is { } inner && depth < 1) Collect(inner, text + ".", into, depth + 1);
+            }
+        }
+        void Add(IEnumerable<string> ports, Dictionary<string, string> byText, Dictionary<string, string> byPort)
+        {
+            // The pins that the node itself has keep their names; one from the inner graph that has the same shows its id.
+            foreach (var port in ports.OrderBy(port => Id().IsMatch(port)))
+            {
+                var text = Text(port);
+                if (!byText.TryAdd(text, port)) byText.TryAdd(text = Words.Pin(port), port);
+                byPort.TryAdd(port, text);
+            }
+        }
+        Add(definition?.InputPorts?.Select(port => port.Id) ?? [], _inputs, _inputTexts);
+        Add(definition?.OutputPorts?.Select(port => port.Id) ?? [], _outputs, _outputTexts);
+        foreach (var item in child?.ExposedItems ?? [])
+        {
+            var text = string.IsNullOrWhiteSpace(item.Name) || definition?.Parameters.Any(parameter => parameter.Id == item.Name) == true
+                ? Words.Pin(item.Id.ToString("D")) : Words.Pin(item.Name);
+            if (!_items.TryAdd(text, item.Id)) _items.TryAdd(text = Words.Pin(item.Id.ToString("D")), item.Id);
+            _itemTexts.TryAdd(item.Id, text);
+        }
+    }
+
+    /// <summary>The definition with the pins that its parameters and its inner graph give. Throws InvalidDataException for parameters that say nonsense.</summary>
+    public static GraphNodeDefinition Effective(GraphNodeSnapshot node) => GraphPolymorphism.Resolve(new GraphSnapshot([node], []))[node.Id];
+
+    /// <summary>The words of the text for a port, null for the one that has no id.</summary>
+    public string InputText(string port) => _inputTexts.GetValueOrDefault(port) ?? Words.Pin(port);
+    public string OutputText(string port) => _outputTexts.GetValueOrDefault(port) ?? Words.Pin(port);
+    public string ItemText(Guid item) => _itemTexts.GetValueOrDefault(item) ?? Words.Pin(item.ToString("D"));
+
+    public string? Input(string text) => _inputs.GetValueOrDefault(text);
+    public string? Output(string text) => _outputs.GetValueOrDefault(text);
+    public Guid? Item(string text) => _items.TryGetValue(text, out var id) ? id : null;
+    public IEnumerable<string> Inputs => _inputTexts.Values;
+    public IEnumerable<string> Outputs => _outputTexts.Values;
+    public IEnumerable<string> Items => _itemTexts.Values;
+
+    /// <summary>The input that starts the node when it stands in an <c>on</c>; null when it has none.</summary>
+    public string? MainSignal => Definition is null ? "signal" : Definition.InputPorts?.FirstOrDefault(port => port.Category == GraphPortCategory.Signal)?.Id;
+    /// <summary>The input of a value without a name: a, b, c … of a calculation, whatever the order in the definition is, or the only one, which has no id (null).</summary>
+    public string? Positional(int index) => Definition?.InputPorts is null ? null : ((char)('a' + index)).ToString();
+
+    /// <summary>The output that the name of the line alone means. False when there is none of this category.</summary>
+    public bool First(bool signal, out string? port)
+    {
+        port = null;
+        if (Definition?.OutputPorts is not { } ports) return Definition is null || (Definition.PortCategory == GraphPortCategory.Signal) == signal;
+        port = ports.FirstOrDefault(item => (item.Category == GraphPortCategory.Signal) == signal)?.Id;
+        return port is not null;
+    }
+}

@@ -3,6 +3,7 @@
   "typeId": "57980d8e-701f-443c-91f6-8db56a09d2fc",
   "namespace": "LiberaFx.Gpu",
   "kind": "GpuParticle",
+  "call": "gpuParticles",
   "name": "GPU Particle",
   "displayNameKey": "Gpu.Node",
   "descriptionKey": "Gpu.Help.Container",

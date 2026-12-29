@@ -3,6 +3,7 @@
   "typeId": "89e9b18d-9ea2-48c0-bb26-a89000000003",
   "namespace": "LiberaFx",
   "kind": "ProceduralMaterial",
+  "call": "material",
   "name": "Procedural Material",
   "displayNameKey": "Procedural.ProceduralMaterial",
   "descriptionKey": "Procedural.Description.ProceduralMaterial",

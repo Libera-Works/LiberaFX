@@ -3,6 +3,7 @@
   "typeId": "c0bc50ea-c514-41a2-9b28-9c2c931d2821",
   "namespace": "LiberaFx",
   "kind": "SpawnableGroup",
+  "call": "spawn",
   "name": "Spawnable Group",
   "displayNameKey": "Editor.Node.SpawnableGroup",
   "descriptionKey": "Editor.NodeHelp.SpawnableGroup",
