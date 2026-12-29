@@ -210,6 +210,7 @@ CPU, GPU and pictures now use the same formulas, so the last digits of many resu
 - URP: LIBERA FX's exposure, lights, scene depth and fluids need no Renderer Feature of LIBERA FX, also in a built game. Post Process does.
 - All effects share World Fields, points and budget; the switch for shared simulation is gone.
 - The Timeline track needs the package `com.unity.timeline`.
+- A material parameter works without a mapping when the shader has a property with exactly the same name. A mapping still comes first.
 - The live preview connects again by itself, up to five times, and is in the Unity editor only.
 
 ### Godot
@@ -219,7 +220,7 @@ CPU, GPU and pictures now use the same formulas, so the last digits of many resu
 - The CPU parts of an effect play in the Compatibility renderer, and the import names the parts that cannot.
 - Shaders of GPU particles are kept between starts of the game, so the next start waits less.
 - An asset that you pick from a connected Godot project is recorded for it. If the project has an identity from an older version, choose **Keep shared identity** once in **Window → Content → Resource identity**.
-- The live preview connects again by itself, up to five times, and is not part of a release export.
+- The live preview connects again by itself, up to five times, and its dock shows which attempt runs. It is not part of a release export.
 
 ### C interface and your own engine
 
@@ -249,11 +250,14 @@ These faults were in earlier releases too:
 - **An effect that starts particles after a Delay** never ended by itself.
 - **Paused effects:** a burst that is triggered while an effect is paused is now born when time moves again, for GPU particles as it always was for CPU particles. Several bursts of one pause are born together. Unity: particles born from GPU events are no longer lost when the effect is paused right after the event.
 - **A picked material with parameters** stopped the preview and the export in Unreal and Unity.
+- **Keep shared identity** in **Window → Content → Resource identity** could not be pressed for a cloned project, so the assets you picked were not recorded for it.
 - **Copied Procedural Materials**, and those inside a placed effect, lost their particle values.
 - **GPU ribbons** showed single dark or bright pixels between two pieces. A CPU ribbon that faces the camera stopped the effect when there was no camera.
 - **Fluid 3D:** white patches on the walls where the box cuts the water.
 - **Unreal and Godot:** rain or snow around the camera was missing for the second player in split screen.
 - **Unreal and Unity:** reading a place by name added the origin of the effect twice. Take out a correction that your script makes for it.
+- **Unity:** an asset picked from the project was not recorded for it and did not show in the preview. A picked prefab or imported model now stands for its first mesh.
+- **Unreal:** the picture of the live preview stood still while the LIBERA FX editor was in front, with Unreal's default setting **Use Less CPU when in Background**. It moves now, and you can leave the setting on.
 - **Unreal:** a Procedural Material on a GPU Sprite did not get your own particle attributes.
 - **Godot:** two or more CPU sprite effects of one kind that draw into one render target slot appeared in the scene instead. A ribbon near a lamp made Godot draw the lamp's shadow map again in every frame. A script with `_ready` or `_process` on the effect's node stopped the effect.
 
@@ -268,9 +272,11 @@ Downloads: editor and converter for Windows x64 (`.zip` / `.msi`), Linux x64 and
 
 ## Known problems
 
-- **Unity:** an effect with a picked material plays its parameters only when each one has a shader property in the mapping ([#613](https://github.com/Libera-Works/LiberaFX/issues/613)).
+- **Unity:** a picked model does not bring its material. Assign the material as well, or the effect does not show ("No Unity Material binding exists for render material slot 0").
+- **Unity:** a material parameter whose name differs from the shader property still needs a mapping, or the effect does not play ([#613](https://github.com/Libera-Works/LiberaFX/issues/613)).
 - **Unity:** bright additive colours look white or grey when HDR is off in the URP asset or on the camera.
 - **Unity:** the first effect can stop a built game for several seconds when the game runs for the first time on a PC ([#579](https://github.com/Libera-Works/LiberaFX/issues/579)).
+- **Unreal:** when you open the Content list for the first time, Unreal can stand still for minutes while it compiles shaders for the thumbnails.
 - **Opaque and Masked** materials do not cast shadows yet.
 - **Lights** have no shadows and go through walls. Some renderers draw engine lights instead of fake ones; see [Limits of the engine](../light-renderer.md#limits-of-the-engine).
 - **Vertex Animation** is not tested yet with Unreal's Forward and Mobile renderers.
