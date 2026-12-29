@@ -245,7 +245,7 @@ For the constraints, in this order:
 
 ## 3. Stage 2: one IR in the converter
 
-**Built for the GPU (2026-12-30):** `Converter/Ir`, see [effect-ir.md](effect-ir.md), section 2. The CPU's and the pixels' forms follow.
+**Built for the GPU (2026-12-30):** `Converter/Ir`, see [effect-ir.md](effect-ir.md), section 2, and for the pictures on the same day. The CPU's form follows.
 
 ### 3.0 First step: a library of its own (decided 2026-12-27)
 
@@ -268,7 +268,7 @@ Open: how a new library reaches the user, how it is checked before it is loaded,
 ### 3.1 What fits
 
 The GPU side has nearly the right form: `KernelGraph`, a list of typed values without side effects. The CPU's `ProgramIr` also carries records of nodes, ports and
-debugging; the pixel compiler has `PixelProgramValues`.
+debugging; the pixel compiler had `PixelProgramValues`.
 
 | | In the shared IR? |
 | --- | --- |
@@ -281,7 +281,7 @@ debugging; the pixel compiler has `PixelProgramValues`.
 | Root and child Effect Graphs, CPU Render Graphs | They may use the IR's form, but no pass: games change parameters by node |
 
 Each operation carries flags from the one table: may fail, works lane by lane, reads outside. Each target sets rules: the CPU keeps an unread value that may fail, the GPU
-does not need to; only the pixel program may fuse and reorder. So a pass is written once, and three writers (LFXB, LGPK, pixel packet) follow. The **formats do not change**.
+does not need to; no target joins the work of two nodes or gives a node other inputs (#395). So a pass is written once, and three writers (LFXB, LGPK, pixel packet) follow. The **formats do not change**.
 
 ### 3.2 What one optimiser finds at once
 

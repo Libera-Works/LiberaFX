@@ -235,9 +235,11 @@ Above the limit the compiler **drops a value and computes it again**. What that 
 | Bundled pictures (479) | 0, at most 4 registers | 1.00 | 0 |
 | The two flames | 0, 8 registers | 1.00 | 0 |
 | Six graphs as a designer makes them, 42 to 397 plain steps | 1 | 1.35 for that one | 0 |
-| 100 random graphs of 32 nodes | 90 | median 1.13, most 2.19 | 0 |
-| 100 random graphs of 120 nodes | 100 | median 5.1, most 29 | 0 |
-| 100 random graphs of 200 nodes | 100 | median 12.5 | 38 |
+| 100 random graphs of 32 nodes | 90 | median 1.17, most 2.82 | 0 |
+| 100 random graphs of 120 nodes | 100 | median 6.5, most 39 | 3 |
+| 100 random graphs of 200 nodes | 100 | median 12.5 | 61 |
+
+The rows of the random graphs are counted again without the joining and the reordering (#395); with them it was 1.13, 5.1 and 12.5, and 0, 0 and 38 were refused. The rows above are from before.
 
 Random graphs read any earlier node anywhere, which nobody draws by hand. The one designer graph over the limit has 12
 patterns, and each is read for the colour and again for the edge. Nothing in it reads the particle, so any pattern, or all of
@@ -249,19 +251,18 @@ The message names the node where it happens and the node to make a texture.
 
 ### Fewer steps
 
-The compiler joins steps before it gives out registers (`PixelProgramFusing.cs`). The operations 1000 to 1006 of
-`LbPixelProgram.h` do two to four plain steps at once, and a bit in the destination limits a result to 0..1. The editor's
-costs and errors still name the author's nodes: nodes that share a step share its weight.
+Each step belongs to one node, and no step does the work of two (#395, [effect-ir.md](effect-ir.md), section 2.4). Until 2026-12-30 the compiler
+joined steps (operations 1000 to 1005 of `LbPixelProgram.h`, and a bit in the destination that limits a result to 0..1). It makes none of them any more, and the
+shaders still draw them for packages from before.
 
-- **What changes nothing is left out**: x + 0, x * 1, a Saturate of a noise, sums of constants.
-- **Joined**: multiply and add; a times (b - c); products and sums of three and four; the largest of three and four; a power
-  with its limit. Each keeps the limits between its steps, so the result has the same bits.
-- **Only when a value must be computed again**: long sums and products in another order, and several orders of all steps. The
-  cheapest wins. The number of tries is fixed and never a time, so one graph gives the same bytes on every machine. This may
-  change the last bits of a result.
+- **What changes nothing is left out** (`PixelIrPasses.cs`): x + 0, x * 1, a Saturate of a noise, sums of constants. The result has the same bits.
+- **A power** is one step with its limit (operation 1006), as one node asks for it.
+- **Only when a value must be computed again**: several orders of all steps. The cheapest wins. The number of tries is fixed and never a time, so one graph gives
+  the same bytes on every machine. No result changes.
 
-The bundled pictures run 1,205 steps instead of 1,537. `PixelProgramOptimiserTests.cs` draws all of them, and 1,500 small
-graphs with infinite, huge and tiny numbers, with and without this, in Core's CPU form: the numbers are equal.
+Counted over the bundled samples, with the joining and without: textures 1,209 → 1,416 steps (weight 527 → 537), materials 2,386 → 2,651 (289 → 302). No picture is
+refused, and no material needs more than 8 registers. Time was not measured. `PixelProgramOptimiserTests.cs` draws all pictures, and 1,500 small graphs with infinite,
+huge and tiny numbers, with and without what is left out, in Core's CPU form: the numbers are equal.
 
 **Two things we do not do:**
 

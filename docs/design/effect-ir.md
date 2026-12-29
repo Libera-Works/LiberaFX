@@ -144,11 +144,12 @@ It replaces three forms (counted):
 | --- | --- | --- |
 | `ProgramIr`: one plan for each node. **Replaced 2026-12-30**; what is left beside the instructions is the row of each node in the package | `Converter/Cpu/VfxProgram.Ir.cs` | one plan is one node |
 | `KernelGraph`: nodes with text ids. **Replaced 2026-12-30** after its lowering (`GpuIr.cs`); it stays the form in which a kernel is written and saved | `Converter/Gpu` | each lowered operator has an owner |
-| `PixelProgramValues` | `Converter/Cpu/PixelProgram*.cs` | `Owners`: a list, because steps are joined today |
+| `PixelProgramValues`. **Replaced 2026-12-30** (`PixelIr.cs`, `PixelIrPasses.cs`) | `Converter/Cpu` | one step has one node |
 
 **Built 2026-12-30** as a project of its own, `Converter/Ir`, which knows no graph, no packet and no operation by name. GPU particles, GPU Render Graphs, GPU
 ribbons, Custom Topologies and CPU sprites that the GPU draws go through it, with the same packets as before. So do all CPU programs (particle stages, root, child, Render Graphs on the CPU), with the same packages
-byte for byte. Pixel programs still have their own form.
+byte for byte. Pictures (procedural textures and materials) go through it as well,
+without the joining of steps.
 
 The CPU keeps its own way to give out words of the value block, as it frees the words of an operand only after the result has its own; `IrRegisters` can
 put the result where an operand stood.
@@ -229,9 +230,18 @@ same instruction, with the same numbers and outputs. The bytes of the package ar
 program, in a pass and in the package. Counted: 2,601 programs (three engines), 90,201 instructions; of the nodes, 91,056 have instructions or a place that the host reads, 3,282 are
 shared, 1,482 places and 834 unread. In Core, `liberafx_cpu_particle_batch_tests` holds that every node of a batched stage has its own step.
 
-Two places broke the rule. The lifetime colour (converter, `fuseLifetimeColor` in Core, operation `0x49`) **is gone since 2026-12-30**: no bundled sample had it, in the converter or
-at load, and the fountain fixtures that had it give the same bits. The number stays unused and Core refuses it. `PixelProgramFusing.cs` (joins steps, and `Reorder` even
-changes the last bits) goes with the pixel programs. Counted without them: 103 of 105
+**Pictures (built 2026-12-30).** `--ir-owners` has them as well: 1,032 pictures of the samples, 13,761 times a node lowered alone. A step, a row of numbers and the pixel's UV are
+instructions; a wired row reads outside, as a wire may write any number. Two rules came with them:
+
+- **A value passed on** (`IrPasses.PassOn`, flag `passes on`): x + 0, x * 1, x * 0, Min(x, x), a Lerp by 0, a Saturate of what is from 0 to 1 already. The readers read the input itself, bit for bit
+  the same, and the node is *only a place*. The account wants a direct input; a look through one node at the next is refused. So `1 - (1 - x)`, a Step that is inverted, stays two steps.
+- **No other order of sums and products.** It gave a node inputs that its author never wired. A picture that needs more than 8 registers may try orders of its *steps*, which changes no step.
+
+Only a Power (`PowerPositive`) still uses one of the seven steps that were made for joining, as one node asks for it.
+
+Two places broke the rule, and both **are gone since 2026-12-30**. The lifetime colour (converter, `fuseLifetimeColor` in Core, operation `0x49`): no bundled sample had it, in the converter or
+at load, and the fountain fixtures that had it give the same bits. The number stays unused and Core refuses it. `PixelProgramFusing.cs`: it joined steps, and its `Reorder` even
+changed the last bits. Counted without them: 103 of 105
 samples convert as before, the other two fail with and without; materials have 16 % more steps (7 % by estimated weight), textures 17 %
 (2 %). None needs more than 8 registers, and six stand exactly at 8. **The time was not measured.** Of the 545 joined steps, 73 come from one
 node (Power, Curl, Tiles, texture reads). Those may stay, as an operation that one node lowers to.
