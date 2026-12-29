@@ -92,6 +92,12 @@ void wholeBlock()
         put(cut, 8, static_cast<std::uint32_t>(size));
         LIBERAFX_CHECK(open(cut).fault == BlockFault::Damaged);
     }
+    // The end is before the place where the first data have to begin: nothing behind the end is read, whatever stands there.
+    const auto namesEnd = std::size_t{word(bytes, 16)} + word(bytes, 20);
+    LIBERAFX_CHECK(namesEnd % 16 != 0);
+    auto early = Bytes(bytes.begin(), bytes.begin() + static_cast<std::ptrdiff_t>(namesEnd));
+    put(early, 8, static_cast<std::uint32_t>(namesEnd));
+    refused(early, "has its data at a wrong place");
     auto longer = bytes;
     longer.push_back(0);
     refused(longer, "bytes, not");

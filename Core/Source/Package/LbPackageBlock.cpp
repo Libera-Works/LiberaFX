@@ -102,7 +102,7 @@ struct Check final {
             const auto data = read<Data>(at);
             if (data.bytes == 0) return data.offset == 0 ? nullptr : "has no data, but a place for it";
             const auto from = next(dataEnd);
-            if (data.offset != from || data.bytes > header.bytes - from) return "has its data at a wrong place";
+            if (data.offset != from || from > header.bytes || data.bytes > header.bytes - from) return "has its data at a wrong place";
             if (!zero(bytes, dataEnd, from)) return "has something in front of its data";
             dataEnd = from + data.bytes;
             if ((field.type == FieldType::DataF32 && !finiteData<float>(data)) || (field.type == FieldType::DataF64 && !finiteData<double>(data)))
