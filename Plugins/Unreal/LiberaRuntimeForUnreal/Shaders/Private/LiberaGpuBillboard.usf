@@ -38,7 +38,6 @@ struct VertexOutput
     float2 uv : TEXCOORD0;
     float4 color : COLOR0;
     float4 standard : TEXCOORD2;
-    float4 custom0 : TEXCOORD3;
     nointerpolation uint particleIndex : TEXCOORD4;
 };
 
@@ -74,7 +73,6 @@ VertexOutput MainVS(uint vertexId : SV_VertexID, uint instanceId : SV_InstanceID
     output.position = valid ? mul(float4(world, 1), ViewProjection) : float4(0, 0, 0, 0);
     output.uv = LiberaParticleSpriteUv(corner, spriteUv);
     output.color = color;
-    output.custom0 = float4(LiberaParticleGetCustom0(particle), LiberaParticleGetCustom1(particle), LiberaParticleGetCustom2(particle), 0);
     output.particleIndex = instanceId;
     output.standard = ParticleMaterialStandard(LiberaParticleGetAge(particle), LiberaParticleGetLifetime(particle), float(LiberaParticleGetSeed(particle) >> 8) / 16777215.0);
     return output;
@@ -90,8 +88,7 @@ float4 MainPS(VertexOutput input) : SV_Target0
         ParticleMaterialValues particle;
         particle.index = float(input.particleIndex);
         particle.standard = input.standard; particle.color = input.color;
-        particle.custom0 = input.custom0;
-        particle.custom1 = particle.custom2 = particle.custom3 = float4(0,0,0,0);
+        particle.custom0 = particle.custom1 = particle.custom2 = particle.custom3 = float4(0,0,0,0);
         particle.spriteCurrent = particle.spriteNext = particle.spriteTime = float4(0,0,0,0);
         // This post-process billboard pass reads no scene depth: Depth Fade and Camera Fade are 1.
         particle.view = float4(65504.0, 65504.0, 0, 0);

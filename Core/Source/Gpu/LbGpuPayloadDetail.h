@@ -69,7 +69,7 @@ struct ProjectOperators final {
 auto projectOperators() -> std::shared_ptr<const ProjectOperators>;
 
 // A Render-stage packet ({base64, stride, outputs}) for a renderer kind, or the Ribbon layout when ribbon is set.
-// customWords: the CustomData words per particle the packet may read as attributes 12.. (a CPU sprite's customStride,
+// customWords: the CustomData words per particle the packet may read as named attributes (a CPU sprite's customStride,
 // #151 2b, the named attributes of a GPU program, or a ribbon's point values, #225); the packet header must declare the same count. 0: only the particle attributes 0..11.
 auto renderProgram(Reader& reader, const json::Value& graph, const std::string& where, RendererKind kind, bool ribbon,
     RenderProgram& out, std::uint32_t customWords = 0) -> bool;

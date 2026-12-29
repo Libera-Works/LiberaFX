@@ -102,15 +102,15 @@ public static partial class ParticleSamples
             @Lifetime = 2 + random(@Seed + 2u) * 0.8;
             @Size = float2(0.45, 0.45);
             @Color = float4(1, 1, 1, 1);
-            @Custom0 = random(@Seed + 3u);
+            @Twinkle = random(@Seed + 3u);
             """), """
             @Velocity = @Velocity * exp(-1.75 * dt) + float3(0, -4.8, 0) * dt;
             @Position += @Velocity * dt;
             let part = saturate(@Age / @Lifetime);
             @Color.a = 1 - part * part;
-            let turns = @Age * 3 + @Custom0;
+            let turns = @Age * 3 + @Twinkle;
             let fired = emitEvent(floor(turns) - floor(turns - dt * 3));
-            """);
+            """, new AttributeDeclaration("Twinkle", GpuType.Float));
         root.SetParameter(stars, TopologyLayer.ProducerParameter, "string", "Stars");
         var glitter = FireGpu(root, "Glitter", 2048, OnEvents("Sparkle", 1), """
             let at = pointSetSample("Sparkle:vertex", floor(spawnIndex));
@@ -148,11 +148,14 @@ public static partial class ParticleSamples
             ParticleEmission.Create(Guid.NewGuid(), 0, 0) with { ChildGraph = Emission(0, set, each) };
     }
 
-    private static Guid FireGpu(Builder root, string name, uint capacity, GraphNodeSnapshot emission, string spawn, string update)
+    private static Guid FireGpu(Builder root, string name, uint capacity, GraphNodeSnapshot emission, string spawn, string update, params AttributeDeclaration[] own)
     {
+        List<AttributeDeclaration> attributes = [.. ParticleAbi.Attributes, .. own];
+        var options = new DslLoweringOptions { AttributeDeclarations = attributes };
         var program = GpuSamples.CreateEmitter(capacity) with
         {
-            Id = "fireworks" + name, Kernels = [GpuDsl.Compile(spawn, "spawn", KernelStage.Spawn), GpuDsl.Compile(update, "update", KernelStage.Update)]
+            Id = "fireworks" + name, Attributes = attributes,
+            Kernels = [GpuDsl.Compile(spawn, "spawn", KernelStage.Spawn, options: options), GpuDsl.Compile(update, "update", KernelStage.Update, options: options)]
         };
         var child = new GraphSnapshot([emission], []);
         var state = GpuParticleEditorService.WithEmissionDefaults(new GpuEditorState { Program = program, RendererSettings = new() { ["renderStep"] = new(SizeScale: 1) } }, child);

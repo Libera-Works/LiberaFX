@@ -334,7 +334,7 @@ namespace LiberaFx
         internal uint structSize, particleStrideBytes, uniformBufferBytes, instructionBytes, kernelThreadsX, maxRegisterWords;
         internal uint maxParticlesPerPlayer, maxFlowSteps, maxTextureSlots, maxFlowBytes, flowHeaderBytes, fieldMappingRowsPerSlot;
         internal uint discontinuityRow, discontinuityRowCount, fieldMappingRowCount, packetVersion, metadataVersion, attributeCount;
-        internal fixed uint attributeTypes[12];
+        internal fixed uint attributeTypes[9];
         internal uint uniformCount;
         internal fixed uint uniformByteOffsets[10];
         internal uint reserved;

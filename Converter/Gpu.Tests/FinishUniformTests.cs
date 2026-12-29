@@ -11,7 +11,7 @@ internal static partial class Program
             code.Where(item => item.Opcode == GpuInstructionOpcode.ReadUniform).Select(item => item.Aux).Where(aux => aux >= 64).Order();
         var program = GpuSamples.CreateEmitter() with
         {
-            Kernels = [GpuDsl.Compile("@Custom0 = isFinishing;", "spawn", KernelStage.Spawn),
+            Kernels = [GpuDsl.Compile("@Rotation = isFinishing;", "spawn", KernelStage.Spawn),
                 GpuDsl.Compile("@Color = float4(isFinishing, timeSinceFinish, finishProgress, 1);", "update", KernelStage.Update)]
         };
         var compiled = GpuCompiler.Compile(program);

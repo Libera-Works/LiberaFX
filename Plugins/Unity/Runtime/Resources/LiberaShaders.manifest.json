@@ -1558,7 +1558,7 @@
       "moduleVersion": 10,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuParticle.compute",
-      "textHash": "f722de40d7564e9cc2f75501db307c1d3c437d34acd68a9b502c7dc17b6f6d75",
+      "textHash": "6467559633bf85c2700770c1ddf7144b71363faa332bb28528a155106e48359c",
       "sources": [
         "Runtime/Resources/LiberaGpuParticleD3D12.compute",
         "Runtime/Gpu/Modules/LiberaGpuParticleModule.generated.cs"

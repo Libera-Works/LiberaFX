@@ -311,6 +311,7 @@ internal static class TimelineTests
         var gpuProgram = new LiberaFx.Converter.Gpu.GpuProgram
         {
             Id = "custom-age-test",
+            Attributes = [.. LiberaFx.Converter.Gpu.ParticleAbi.Attributes, new("Scale", LiberaFx.Converter.Gpu.GpuType.Float), new("Kept", LiberaFx.Converter.Gpu.GpuType.Float)],
             Flow = [new() { Id = "updateStep", Kind = LiberaFx.Converter.Gpu.FlowKind.Update, Kernel = "update" }],
             Kernels =
             [
@@ -322,15 +323,15 @@ internal static class TimelineTests
                     [
                         new() { Id = "age", Op = LiberaFx.Converter.Gpu.GpuOp.ReadAttribute, Type = LiberaFx.Converter.Gpu.GpuType.Float, Attribute = "Age" },
                         new() { Id = "dt", Op = LiberaFx.Converter.Gpu.GpuOp.ReadUniform, Type = LiberaFx.Converter.Gpu.GpuType.Float, Uniform = "deltaTime" },
-                        new() { Id = "scale", Op = LiberaFx.Converter.Gpu.GpuOp.ReadAttribute, Type = LiberaFx.Converter.Gpu.GpuType.Float, Attribute = "Custom0" },
-                        new() { Id = "c1", Op = LiberaFx.Converter.Gpu.GpuOp.ReadAttribute, Type = LiberaFx.Converter.Gpu.GpuType.Float, Attribute = "Custom1" },
+                        new() { Id = "scale", Op = LiberaFx.Converter.Gpu.GpuOp.ReadAttribute, Type = LiberaFx.Converter.Gpu.GpuType.Float, Attribute = "Scale" },
+                        new() { Id = "c1", Op = LiberaFx.Converter.Gpu.GpuOp.ReadAttribute, Type = LiberaFx.Converter.Gpu.GpuType.Float, Attribute = "Kept" },
                         new() { Id = "scaled", Op = LiberaFx.Converter.Gpu.GpuOp.Mul, Type = LiberaFx.Converter.Gpu.GpuType.Float, Inputs = ["dt", "scale"] },
                         new() { Id = "nextAge", Op = LiberaFx.Converter.Gpu.GpuOp.Add, Type = LiberaFx.Converter.Gpu.GpuType.Float, Inputs = ["age", "scaled"] }
                     ],
                     Writes =
                     [
                         new("w_age", "Age", "nextAge"),
-                        new("w_c1", "Custom1", "c1")
+                        new("w_c1", "Kept", "c1")
                     ]
                 }
             ]

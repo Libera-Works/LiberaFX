@@ -47,7 +47,6 @@ class FLiberaGpuModelSceneWriterCS : public FGlobalShader
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaParameters)
         SHADER_PARAMETER(uint32, LiberaParameterVectors)
         SHADER_PARAMETER(uint32, LiberaFirstParameterVector)
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaWordParticles)
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaWordCustom)
         SHADER_PARAMETER(uint32, LiberaWordParticleBase)
         SHADER_PARAMETER(uint32, LiberaWordStride)
@@ -151,7 +150,7 @@ void AddLiberaGpuInstanceSceneWrite(FRDGBuilder& graph, const FGPUSceneWriteDele
     write->LiberaInstances = graph.CreateSRV(instances);
     write->LiberaExtra = graph.CreateSRV(extra ? extra : instances);
     write->LiberaExtraVectors = extra ? liberafx::gpu::kLbSpriteChannelsRowCount : 0u;
-    const auto hasWords = words.Vectors > 0 && words.Slots && words.Particles;
+    const auto hasWords = words.Vectors > 0 && words.Slots;
     const auto noSlots = [&graph]
     {
         return CreateStructuredBuffer(graph, TEXT("LiberaGpu.NoDrawnSlots"), sizeof(uint32), 1, &kLbNoDrawnSlot, sizeof(kLbNoDrawnSlot));
@@ -166,7 +165,6 @@ void AddLiberaGpuInstanceSceneWrite(FRDGBuilder& graph, const FGPUSceneWriteDele
     }
     if (hasWords)
     {
-        write->LiberaWordParticles = words.Particles;
         write->LiberaWordCustom = words.Custom ? words.Custom : graph.CreateSRV(noSlots());
         write->LiberaWordParticleBase = words.ParticleBase;
         write->LiberaWordStride = words.Custom ? words.Stride : 0u;
@@ -424,7 +422,6 @@ FLiberaGpuBuiltInstances BuildLiberaGpuInstances(FRDGBuilder& graph, const FLibe
             parts, rows, built.Instances, order, sorted, false, work.WordVectors > 0 ? &built.Words.Slots : nullptr, particleBase, stages);
         if (built.Words.Slots)
         {
-            built.Words.Particles = particles;
             built.Words.Custom = customData;
             built.Words.ParticleBase = particleBase;
             built.Words.Stride = state->CustomFloatStride;

@@ -489,10 +489,10 @@ internal static partial class WorldFieldTests
         var read = kernel.Nodes.Single(node => node.Op == GpuOp.WorldField);
         Require(read.Resource == "Pull" && read.ComponentIndex == 10 && read.Type == GpuType.Float3, "worldField parses a Field and an output.");
         Require(GpuDsl.Emit(kernel).Text.Contains("worldField(\"Pull:force\", ", StringComparison.Ordinal), "worldField prints back.");
-        var influence = GpuDsl.Compile("@Custom0 = worldField(\"Ki\", @Position);", "update", KernelStage.Update)
+        var influence = GpuDsl.Compile("@Rotation = worldField(\"Ki\", @Position);", "update", KernelStage.Update)
             .Nodes.Single(node => node.Op == GpuOp.WorldField);
         Require(influence.ComponentIndex == 0 && influence.Type == GpuType.Float, "A bare Field name reads its influence.");
-        try { GpuDsl.Compile("@Custom0 = worldField(\"Ki:speed\", @Position);", "update", KernelStage.Update); throw new InvalidOperationException("An unknown output parsed."); }
+        try { GpuDsl.Compile("@Rotation = worldField(\"Ki:speed\", @Position);", "update", KernelStage.Update); throw new InvalidOperationException("An unknown output parsed."); }
         catch (GpuValidationException error) when (error.Diagnostics.Any(d => d.Message.Contains("worldField needs", StringComparison.Ordinal))) { }
 
         var graph = WithGpuReader(Crystal());

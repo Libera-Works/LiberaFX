@@ -96,8 +96,8 @@ struct FTestParticle
         result.PositionAge = FVector4f(p.position[0], p.position[1], p.position[2], p.age);
         result.VelocityLifetime = FVector4f(p.velocity[0], p.velocity[1], p.velocity[2], p.lifetime);
         result.Color = FVector4f(p.color[0], p.color[1], p.color[2], p.color[3]);
-        result.SizeRotation = FVector4f(p.size[0], p.size[1], p.rotation, p.custom0);
-        result.SeedAlive = FUintVector4(p.seed, p.alive ? 1 : 0, FMath::AsUInt(p.custom1), FMath::AsUInt(p.custom2));
+        result.SizeRotation = FVector4f(p.size[0], p.size[1], p.rotation, 0);
+        result.SeedAlive = FUintVector4(p.seed, p.alive ? 1 : 0, 0, 0);
         return result;
     }
     void Write(void* buffer, int32 index = 0) const
@@ -112,13 +112,10 @@ struct FTestParticle
         p.size[0] = SizeRotation.X;
         p.size[1] = SizeRotation.Y;
         p.rotation = SizeRotation.Z;
-        p.custom0 = SizeRotation.W;
         p.age = PositionAge.W;
         p.lifetime = VelocityLifetime.W;
         p.seed = SeedAlive.X;
         p.alive = SeedAlive.Y != 0;
-        p.custom1 = FMath::AsFloat(SeedAlive.Z);
-        p.custom2 = FMath::AsFloat(SeedAlive.W);
         liberafx::gpu::writeGpuParticle(buffer, index, p);
     }
 };

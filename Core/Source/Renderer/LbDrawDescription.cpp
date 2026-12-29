@@ -347,15 +347,15 @@ auto cpuRendererGpu(Reader& reader, const json::Value& item, const std::string& 
     auto stride = std::int64_t{};
     if (!reader.whole(graph["customStride"], 0, 64, stride)) return reader.fail(where + ".customStride", "must be 0..64");
     out.customStride = static_cast<std::uint32_t>(stride);
-    // The packet reads the CPU values (seed, id, normalized age, Custom) as the CustomData attributes 12...
+    // The packet reads the CPU values (seed, id, normalized age, Custom) as the CustomData attributes, from the first named slot on
     auto program = std::make_shared<gpu_payload::RenderProgram>();
     if (!gpu_payload::detail::renderProgram(reader, graph, where, kind, false, *program,
             out.customStride))
         return false;
-    // #394: an uploaded CPU particle has no Seed, Alive or Custom0..2 of its own (docs/design/particle-layout.md, "Uploaded CPU particles"):
+    // #394: an uploaded CPU particle has no Seed or Alive of its own (docs/design/particle-layout.md, "Uploaded CPU particles"):
     // its seed and Custom values are CustomData words, and another value uses the place.
     if (program->reads & ~gpu::kLbGpuUploadReads)
-        return reader.fail(where, "the packet reads Seed, Alive or a Custom value from the particle, where a CPU particle has none");
+        return reader.fail(where, "the packet reads Seed or Alive from the particle, where a CPU particle has none");
     out.particleLayout = gpu::gpuUploadLayout(program->reads);
     const auto& inputs = graph["cpuInputs"];
     if (!inputs.isArray()) return reader.fail(where + ".cpuInputs", "must be an array");

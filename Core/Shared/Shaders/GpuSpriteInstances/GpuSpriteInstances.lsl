@@ -5,7 +5,7 @@
 // part as its own instance (Parts instances per particle slot), placed and sized by its timeline: the part turns as
 // a rigid rectangle (the CPU Sprite Renderer's rule; #151 fixed a shear of non-square sprites).
 // MoreSlots.z set (#151 fix 2b, a CPU sprite drawn here): instances are part-major (every particle's part 0, then
-// part 1, ...) and channel 19 is the CPU instance random, in Custom1 (LbCpuSpriteGpu.h).
+// part 1, ...) and channel 19 is the CPU instance random, in Seed (LbCpuSpriteGpu.h).
 // Besides the transform and color (channels 0-3) each instance gets the system custom-data
 // channels 4-19 the material helpers read: current rect, next rect, blend / frame position /
 // frame count / phase, age / normalized age / lifetime / random. Portable Libera shader source: docs/design/shader-sdk.md.

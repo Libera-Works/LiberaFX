@@ -105,8 +105,7 @@ namespace LiberaFx.Unity.Editor
                 Mixed("Age", last.Age, now.Age, shown.Age);
                 Mixed("Rotation", last.Rotation, now.Rotation, shown.Rotation);
                 Require(shown.Velocity.Equals(now.Velocity) && shown.Lifetime.Equals(now.Lifetime) && shown.Alive == now.Alive &&
-                    shown.Seed == now.Seed && shown.Custom0.Equals(now.Custom0) && shown.Custom1.Equals(now.Custom1) &&
-                    shown.Custom2.Equals(now.Custom2), $"Slot {slot}: the values that do not mix are drawn as the last step.");
+                    shown.Seed == now.Seed, $"Slot {slot}: the values that do not mix are drawn as the last step.");
             }
             Require(mixedSlots > 10, $"Interpolating 144 fps mixes the live particles ({mixedSlots}).");
             return $"Interpolating 144 fps: blend {blended.Blend:F6}, {mixedSlots} slots mixed\n";

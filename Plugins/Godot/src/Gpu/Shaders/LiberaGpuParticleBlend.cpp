@@ -61,14 +61,14 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
 // The GPU particle record (docs/design/particle-layout.md).
 // The packet slot of a program's first named attribute word.
-#define LIBERA_PARTICLE_NAMED_SLOT 12u
+#define LIBERA_PARTICLE_NAMED_SLOT 9u
 struct LiberaParticle
 {
     vec4 positionAge; // Position xyz, Age w
     vec4 velocityLifetime; // Velocity xyz, Lifetime w
     vec4 color; // Color xyzw
-    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
-    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+    vec4 sizeRotation; // Size xy, Rotation z
+    uvec4 seedAlive; // Seed x, Alive y
 };
 // A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
 #define LiberaParticle_ROWS 5u
@@ -100,7 +100,7 @@ LiberaParticle LiberaParticleFromUpload(uvec4 row0, uvec4 row1, uvec4 row2, uvec
 #endif
 // #250 fixed-step render interpolation: each slot drawn between its previous step and its last step by Alpha. A slot
 // that holds another particle than before (dead then, dead now, another seed, or younger: the slot was reused) draws
-// its last step as it is. Position, age, colour, size and rotation are mixed; velocity, lifetime, Custom0 (size.w) and
+// its last step as it is. Position, age, colour, size and rotation are mixed; velocity, lifetime and
 // the seed / alive words are the last step's. Portable Libera shader source: see docs/design/shader-sdk.md.
 layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { uvec4 _Particles[]; };
 layout(set=0,binding=1,std430) readonly buffer PreviousBlock { uvec4 _Previous[]; };
@@ -141,12 +141,6 @@ uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
 void LiberaEventSetNames(inout LiberaParticle p, uint names) { p.seedAlive.y = names; }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
-float LiberaParticleGetCustom0(LiberaParticle p) { return p.sizeRotation.w; }
-void LiberaParticleSetCustom0(inout LiberaParticle p, float value) { p.sizeRotation.w = value; }
-float LiberaParticleGetCustom1(LiberaParticle p) { return asfloat(p.seedAlive.z); }
-void LiberaParticleSetCustom1(inout LiberaParticle p, float value) { p.seedAlive.z = asuint(value); }
-float LiberaParticleGetCustom2(LiberaParticle p) { return asfloat(p.seedAlive.w); }
-void LiberaParticleSetCustom2(inout LiberaParticle p, float value) { p.seedAlive.w = asuint(value); }
 // All bytes zero: no particle.
 LiberaParticle LiberaParticleEmpty()
 {
@@ -169,9 +163,6 @@ uvec4 LiberaParticleAttribute(LiberaParticle p, uint slot)
     if (slot == 5u) return asuint(vec4(p.positionAge.w, 0.0, 0.0, 0.0));
     if (slot == 6u) return asuint(vec4(p.velocityLifetime.w, 0.0, 0.0, 0.0));
     if (slot == 7u) return uvec4(p.seedAlive.y != 0u ? 1u : 0u, 0u, 0u, 0u);
-    if (slot == 9u) return asuint(vec4(p.sizeRotation.w, 0.0, 0.0, 0.0));
-    if (slot == 10u) return uvec4(p.seedAlive.z, 0u, 0u, 0u);
-    if (slot == 11u) return uvec4(p.seedAlive.w, 0u, 0u, 0u);
     return uvec4(p.seedAlive.x, 0u, 0u, 0u);
 }
 void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
@@ -185,9 +176,6 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
     else if (slot == 5u) p.positionAge.w = v.x;
     else if (slot == 6u) p.velocityLifetime.w = v.x;
     else if (slot == 7u) p.seedAlive.y = bits.x != 0u ? 1u : 0u;
-    else if (slot == 9u) p.sizeRotation.w = v.x;
-    else if (slot == 10u) p.seedAlive.z = bits.x;
-    else if (slot == 11u) p.seedAlive.w = bits.x;
     else p.seedAlive.x = bits.x;
 }
 #endif
@@ -209,8 +197,7 @@ void BlendMain(uvec3 id)
         LiberaParticleGetAge(q) <= LiberaParticleGetAge(p))
     {
         float alpha = pc.Alpha;
-)LFX"
-R"LFX(        LiberaParticleSetPosition(p, LiberaBlend3(LiberaParticleGetPosition(q), LiberaParticleGetPosition(p), alpha));
+        LiberaParticleSetPosition(p, LiberaBlend3(LiberaParticleGetPosition(q), LiberaParticleGetPosition(p), alpha));
         LiberaParticleSetAge(p, LiberaBlend1(LiberaParticleGetAge(q), LiberaParticleGetAge(p), alpha));
         LiberaParticleSetColor(p, LiberaBlend4(LiberaParticleGetColor(q), LiberaParticleGetColor(p), alpha));
         LiberaParticleSetSize(p, LiberaBlend2(LiberaParticleGetSize(q), LiberaParticleGetSize(p), alpha));

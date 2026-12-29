@@ -61,14 +61,14 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
 // The GPU particle record (docs/design/particle-layout.md).
 // The packet slot of a program's first named attribute word.
-#define LIBERA_PARTICLE_NAMED_SLOT 12u
+#define LIBERA_PARTICLE_NAMED_SLOT 9u
 struct LiberaParticle
 {
     vec4 positionAge; // Position xyz, Age w
     vec4 velocityLifetime; // Velocity xyz, Lifetime w
     vec4 color; // Color xyzw
-    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
-    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+    vec4 sizeRotation; // Size xy, Rotation z
+    uvec4 seedAlive; // Seed x, Alive y
 };
 // A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
 #define LiberaParticle_ROWS 5u
@@ -105,7 +105,7 @@ LiberaParticle LiberaParticleFromUpload(uvec4 row0, uvec4 row1, uvec4 row2, uvec
 // part as its own instance (Parts instances per particle slot), placed and sized by its timeline: the part turns as
 // a rigid rectangle (the CPU Sprite Renderer's rule; #151 fixed a shear of non-square sprites).
 // MoreSlots.z set (#151 fix 2b, a CPU sprite drawn here): instances are part-major (every particle's part 0, then
-// part 1, ...) and channel 19 is the CPU instance random, in Custom1 (LbCpuSpriteGpu.h).
+// part 1, ...) and channel 19 is the CPU instance random, in Seed (LbCpuSpriteGpu.h).
 // Besides the transform and color (channels 0-3) each instance gets the system custom-data
 // channels 4-19 the material helpers read: current rect, next rect, blend / frame position /
 // frame count / phase, age / normalized age / lifetime / random. Portable Libera shader source: docs/design/shader-sdk.md.
@@ -157,12 +157,6 @@ uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
 void LiberaEventSetNames(inout LiberaParticle p, uint names) { p.seedAlive.y = names; }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
-float LiberaParticleGetCustom0(LiberaParticle p) { return p.sizeRotation.w; }
-void LiberaParticleSetCustom0(inout LiberaParticle p, float value) { p.sizeRotation.w = value; }
-float LiberaParticleGetCustom1(LiberaParticle p) { return asfloat(p.seedAlive.z); }
-void LiberaParticleSetCustom1(inout LiberaParticle p, float value) { p.seedAlive.z = asuint(value); }
-float LiberaParticleGetCustom2(LiberaParticle p) { return asfloat(p.seedAlive.w); }
-void LiberaParticleSetCustom2(inout LiberaParticle p, float value) { p.seedAlive.w = asuint(value); }
 // All bytes zero: no particle.
 LiberaParticle LiberaParticleEmpty()
 {
@@ -185,9 +179,6 @@ uvec4 LiberaParticleAttribute(LiberaParticle p, uint slot)
     if (slot == 5u) return asuint(vec4(p.positionAge.w, 0.0, 0.0, 0.0));
     if (slot == 6u) return asuint(vec4(p.velocityLifetime.w, 0.0, 0.0, 0.0));
     if (slot == 7u) return uvec4(p.seedAlive.y != 0u ? 1u : 0u, 0u, 0u, 0u);
-    if (slot == 9u) return asuint(vec4(p.sizeRotation.w, 0.0, 0.0, 0.0));
-    if (slot == 10u) return uvec4(p.seedAlive.z, 0u, 0u, 0u);
-    if (slot == 11u) return uvec4(p.seedAlive.w, 0u, 0u, 0u);
     return uvec4(p.seedAlive.x, 0u, 0u, 0u);
 }
 void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
@@ -201,10 +192,6 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
     else if (slot == 5u) p.positionAge.w = v.x;
     else if (slot == 6u) p.velocityLifetime.w = v.x;
     else if (slot == 7u) p.seedAlive.y = bits.x != 0u ? 1u : 0u;
-    else if (slot == 9u) p.sizeRotation.w = v.x;
-)LFX"
-R"LFX(    else if (slot == 10u) p.seedAlive.z = bits.x;
-    else if (slot == 11u) p.seedAlive.w = bits.x;
     else p.seedAlive.x = bits.x;
 }
 #endif
@@ -217,7 +204,8 @@ R"LFX(    else if (slot == 10u) p.seedAlive.z = bits.x;
 // LiberaMathF*: the Fast functions behind the FSin family of nodes. Core runs this text too (#395): LbFastMath.cpp calls the C++
 // that Core/Source/Math/FastMathCpp.cmake makes of it, so the CPU and an IEEE device have the same bits. After a change run
 // cmake -P Core/Source/Math/FastMathCpp.cmake and the same with Core/Source/Procedural/PixelShaderCpp.cmake.
-// LiberaMath* (no F): the accurate functions, float-only twins of Core's LbDeterministicMath.cpp (which evaluates in
+)LFX"
+R"LFX(// LiberaMath* (no F): the accurate functions, float-only twins of Core's LbDeterministicMath.cpp (which evaluates in
 // double): higher-degree polynomials and a three-part reduction, within the tolerance the design doc states.
 // GPUs may flush subnormals and divide with a small error; the measured tolerance covers that.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
@@ -505,8 +493,7 @@ float LiberaMathAtan2With(float y, float x, bool fast)
     if (ay == 0.0) angle = xNegative ? 3.14159265 : 0.0;
     else if (!LiberaMathFinite(ax) && !LiberaMathFinite(ay)) angle = xNegative ? 2.35619449 : 0.785398163;
     else if (!LiberaMathFinite(ax)) angle = xNegative ? 3.14159265 : 0.0;
-)LFX"
-R"LFX(    else if (!LiberaMathFinite(ay) || ax == 0.0) angle = 1.57079633;
+    else if (!LiberaMathFinite(ay) || ax == 0.0) angle = 1.57079633;
     else
     {
         float t = ay > ax ? ax / ay : ay / ax;
@@ -522,7 +509,8 @@ float LiberaMathAtan2(float y, float x) { return LiberaMathAtan2With(y, x, false
 float LiberaMathAtan(float x) { return LiberaMathAtan2(x, 1.0); }
 float LiberaMathAsin(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(x, sqrt((1.0 - x) * (1.0 + x))); }
 float LiberaMathAcos(float x) { return x < -1.0 || x > 1.0 ? LiberaMathNaN() : LiberaMathAtan2(sqrt((1.0 - x) * (1.0 + x)), x); }
-vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
+)LFX"
+R"LFX(vec3 LiberaMathPow3(vec3 x, vec3 y) { return vec3(LiberaMathPow(x.x, y.x), LiberaMathPow(x.y, y.y), LiberaMathPow(x.z, y.z)); }
 #endif
 
 #ifndef LIBERA_IMPORT_RANDOM
@@ -753,8 +741,7 @@ void InstancesMain(uvec3 id)
     uint rank = cpuSprite ? i % pc.Capacity : i / parts;
     uint part = cpuSprite ? i / pc.Capacity : i - rank * parts;
     // #168: with a Sort Mode the rank-th entry of the sorted table names the slot drawn (dead slots sort last).
-)LFX"
-R"LFX(    uint slot = info.w != 0u ? _Order[rank].y : rank;
+    uint slot = info.w != 0u ? _Order[rank].y : rank;
     _DrawnSlots[i]=slot;
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
     LiberaParticle p = LiberaLoad__Particles(pc.ParticleBase + slot);
@@ -774,7 +761,8 @@ R"LFX(    uint slot = info.w != 0u ? _Order[rank].y : rank;
     float age = LiberaParticleGetAge(p);
     float lifetime = LiberaParticleGetLifetime(p);
     vec4 current = vec4(0.0, 0.0, 1.0, 1.0);
-    vec4 next = current;
+)LFX"
+R"LFX(    vec4 next = current;
     float blend = 0.0;
     float framePosition = 0.0;
     float frameCount = 1.0;

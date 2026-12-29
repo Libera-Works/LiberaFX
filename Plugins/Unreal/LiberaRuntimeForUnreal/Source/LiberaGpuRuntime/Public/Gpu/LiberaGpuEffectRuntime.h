@@ -295,7 +295,7 @@ public:
     /// evaluated for this camera (host world; cameraProjection in Unreal units, LiberaCameraProjection.h) and every
     /// particle slot becomes one instance; dead slots are hidden. Call once per frame on the game thread, after the
     /// frame's simulation. #340: wordVectors float4 of a sprite's custom data from the vector wordFirstVector on get its
-    /// particle's attribute words (Custom0 to Custom2, then the named attributes). #413: with a place the box of the drawn
+    /// particle's attribute words (those of its named attributes). #413: with a place the box of the drawn
     /// instances is measured (an editor's preview only).
     bool WriteModelInstances(FSceneInterface* scene, FPrimitiveSceneDesc* primitive, const FString& flowId,
         const FMatrix& cameraInverseView, const FVector& cameraOrigin, const FVector4d& cameraProjection, float time,

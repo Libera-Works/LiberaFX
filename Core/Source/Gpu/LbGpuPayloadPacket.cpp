@@ -459,7 +459,7 @@ auto renderHeader(const std::vector<std::uint8_t>& bytes, Layout& out) noexcept 
 
 // The instructions every Render-stage kernel runs: opcodes 1..36, 42, 43, 48 (Ease), 66 (Decompose Transform, #182),
 // 70..76 (the Fast ops, #144; #252), 77 (CurveLut, #270: a CPU sprite's F-Curve table), 88 (Ease with speeds, #448);
-// operands that name written register words or pool constants (#225); attribute reads 0..11, and 12.. inside the
+// operands that name written register words or pool constants (#225); attribute reads of the fixed slots, and named slots inside the
 // customWords CustomData words (a CPU sprite, #151 2b); stores inside the output row. uniform decides which uniform
 // inputs (op 2) the kernel provides. written: a bit for each float of the output row that has a store. There are no jumps, so each
 // living particle runs every store.
@@ -467,6 +467,7 @@ template <typename Uniform>
 auto renderInstructions(const std::vector<std::uint8_t>& bytes, const Layout& layout, std::uint32_t stride,
     const Uniform& uniform, std::uint32_t customWords, std::uint64_t& written, std::uint32_t& reads) -> bool
 {
+    constexpr auto fixedSlots = static_cast<std::uint32_t>(gpu::kLbGpuAttributeTypes.size());
     written = 0;
     reads = 0;
     auto words = Words(bytes.data() + kHeader + std::size_t{kInstruction} * layout.count, layout.constants, layout.registers);
@@ -483,11 +484,11 @@ auto renderInstructions(const std::vector<std::uint8_t>& bytes, const Layout& la
         if (!((op >= 1 && op <= 36) || op == 42 || op == 43 || op == 48 || op == 66 || (op >= 70 && op <= 77) || op == 88) || !references ||
             type > 6 ||
             (op == 18) != (instruction.dst == detail::kLbMissingRegister) ||
-            (op == 1 && aux > 11 && aux + width > 12 + customWords) || (op == 2 && !uniform(aux, type)) || (op == 18 && aux + width > stride))
+            (op == 1 && aux >= fixedSlots && aux + width > fixedSlots + customWords) || (op == 2 && !uniform(aux, type)) || (op == 18 && aux + width > stride))
             return false;
         if (op != 18 && !words.write(instruction.dst, type)) return false;
         if (op == 18) written |= ((std::uint64_t{1} << width) - 1) << aux;
-        if (op == 1 && aux <= 11) reads |= 1u << aux;
+        if (op == 1 && aux < fixedSlots) reads |= 1u << aux;
     }
     return true;
 }

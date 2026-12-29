@@ -30,7 +30,7 @@ struct FSurface
     bool bDoubleSided = true;
 };
 FSurface Surface(const TSharedPtr<FLiberaProceduralDefinition>& definition, const FString& materialId);
-// #340: how many attribute words of its GPU particle a Procedural Material reads, up to the last one: Custom0 to Custom2, then the
+// #340: how many attribute words of its GPU particle a Procedural Material reads, up to the last one: the
 // words of the named attributes (its links name them, ParticleMaterialBindings.cs).
 int32 AttributeWords(const TSharedPtr<FLiberaProceduralDefinition>& definition, const FString& materialId);
 }

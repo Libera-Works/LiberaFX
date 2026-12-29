@@ -248,7 +248,7 @@ void LiberaGpuInstanceRows(const FLiberaGpuRenderView& render, bool sprite, FVec
 struct FLiberaGpuInstanceWords
 {
     FRDGBufferRef Slots = nullptr;
-    FRDGBufferSRVRef Particles = nullptr, Custom = nullptr;
+    FRDGBufferSRVRef Custom = nullptr; // no buffer: every word reads 0
     uint32 ParticleBase = 0, Stride = 0;
     int32 FirstVector = 0, Vectors = 0; // of the instance's custom data; no vectors: none are written
 };

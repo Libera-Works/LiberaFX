@@ -219,7 +219,7 @@ public partial class GpuWorkspaceView : UserControl
             var stored = tier < n.Value.Count ? n.Value[tier] : 0d;
             return NumberText.Read(box.Text, stored, CultureInfo.InvariantCulture, out var parsed) ? parsed : stored;
         }).ToList();
-        var attr = new ComboBox { ItemsSource = ParticleAbi.Attributes.Select(a => a.Id).ToArray(), SelectedItem = n.Attribute };
+        var attr = new ComboBox { ItemsSource = vm.State.Program.Attributes.Select(a => a.Id).ToArray(), SelectedItem = n.Attribute };
         if (n.Op is GpuOp.ReadAttribute or GpuOp.ReadAttributeById) NodeInspector.Children.Add(attr);
         var uniform = new ComboBox { ItemsSource = ParticleAbi.Uniforms.Keys.ToArray(), SelectedItem = n.Uniform };
         if (n.Op == GpuOp.ReadUniform) NodeInspector.Children.Add(uniform);
@@ -412,7 +412,7 @@ public partial class GpuWorkspaceView : UserControl
                     ParticleAbi.Uniforms.TryGetValue(chosenUniform, out var uniformType) ? uniformType
                 : n.Op == GpuOp.PointSetSample ? GpuType.Float4
                 : n.Op == GpuOp.PointSetCount ? GpuType.Float
-                : n.Op == GpuOp.ReadAttributeById && nextAttr is not null
+                : nextAttr is not null && (n.Op == GpuOp.ReadAttributeById || n.Op == GpuOp.ReadAttribute && nextAttr != n.Attribute)
                     ? vm.State.Program.Attributes.FirstOrDefault(a => a.Id == nextAttr)?.Type ?? n.Type
                     : type.SelectedItem as GpuType? ?? n.Type;
             var updated = n with
@@ -528,64 +528,6 @@ public partial class GpuWorkspaceView : UserControl
             Margin = new Thickness(0, 6, 0, 2),
             FontWeight = FontWeight.SemiBold
         });
-        var customSlots = new[] { "Custom0", "Custom1", "Custom2" };
-        foreach (var slot in customSlots)
-        {
-            var slotId = slot;
-            var isActive = _visibleOutputAttributes.Contains(slotId) ||
-                           k.Writes.Any(w => w.Attribute == slotId) ||
-                           k.Nodes.Any(n => n.Op == GpuOp.ReadAttribute && n.Attribute == slotId);
-            if (!isActive) continue;
-            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), ColumnSpacing = 6 };
-            var labelBox = new TextBox
-            {
-                Text = _customAttributeLabels.TryGetValue(slotId, out var customLabel) ? customLabel : "",
-                PlaceholderText = slotId,
-                IsEnabled = !vm.Graph.IsReadOnly
-            };
-            labelBox.LostFocus += (_, _) =>
-            {
-                var trimmed = labelBox.Text?.Trim() ?? "";
-                if (string.IsNullOrEmpty(trimmed)) _customAttributeLabels.Remove(slotId);
-                else _customAttributeLabels[slotId] = trimmed;
-                if (Workspace?.Kernel is { } current)
-                {
-                    RebuildStageOutput(Workspace, current);
-                    _anchorsDirty = true;
-                    ScheduleFrame();
-                }
-            };
-            Grid.SetColumn(labelBox, 0);
-            row.Children.Add(labelBox);
-            var typeLabel = new TextBlock
-            {
-                Text = $"({slotId} : {GpuTypeLabel(GpuType.Float)})",
-                VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
-            };
-            Grid.SetColumn(typeLabel, 1);
-            row.Children.Add(typeLabel);
-            var removeCustom = Button("×", () =>
-            {
-                _visibleOutputAttributes.Remove(slotId);
-                _customAttributeLabels.Remove(slotId);
-                var write = k.Writes.FirstOrDefault(w => w.Attribute == slotId);
-                if (write is not null)
-                {
-                    vm.Edit(new GpuEdit { Action = "write-remove", KernelId = k.Id, NodeId = write.Id });
-                }
-                else if (Workspace?.Kernel is { } current)
-                {
-                    RebuildStageOutput(Workspace, current);
-                    _anchorsDirty = true;
-                    ScheduleFrame();
-                    BuildWrites();
-                }
-            });
-            removeCustom.IsEnabled = !vm.Graph.IsReadOnly;
-            Grid.SetColumn(removeCustom, 2);
-            row.Children.Add(removeCustom);
-            WritesPanel.Children.Add(row);
-        }
         var storedAttributes = GpuStoredAttributes.Of(vm.ExpandedState.Program);
         foreach (var customAttr in vm.State.Program.Attributes.Where(a => !ParticleAbi.IsBuiltinAttribute(a.Id)))
         {

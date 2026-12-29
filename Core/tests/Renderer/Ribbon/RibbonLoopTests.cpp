@@ -564,7 +564,7 @@ void gpuParticleValues()
         c.Particles.assign(c.Capacity, LiberaParticle{});
         // #225: the lanes, by the slots of attributes: a fixed one, words of the named ones (two a particle) as a whole number and
         // as a bool, one that nothing writes, and from the next row on the second word as it is.
-        c.PointValues = {2, 9, 12 | 1 << 16, 13 | 3 << 16, 65535, 13, 65535, 65535, 65535};
+        c.PointValues = {2, 4, LIBERA_PARTICLE_NAMED_SLOT | 1 << 16, (LIBERA_PARTICLE_NAMED_SLOT + 1) | 3 << 16, 65535, LIBERA_PARTICLE_NAMED_SLOT + 1, 65535, 65535, 65535};
         c.CustomData.assign(c.Capacity * 2, 0);
         c.PointRows = {float4(1, 0, 0, 0), float4(0, 1, 0, 0), float4(0, 0, 1, 0)};
         c.Meta.assign(c.Capacity, uint4(0, 0, 0, 0));
@@ -579,7 +579,7 @@ void gpuParticleValues()
         LiberaParticleSetColor(p, float4(1, 1, 1, 1));
         LiberaParticleSetSeed(p, 100 + slot);
         LiberaParticleSetAlive(p, true);
-        LiberaParticleSetCustom0(p, float(custom));
+        LiberaParticleSetRotation(p, float(custom));
         c.CustomData[slot * 2] = std::uint32_t(-int(custom));
         c.CustomData[slot * 2 + 1] = asuint(custom + 0.5);
     };

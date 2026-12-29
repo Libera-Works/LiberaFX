@@ -160,7 +160,7 @@ public static partial class GpuRenderGraph
     }
 
     /// <summary>
-    /// #394: a CPU particle is uploaded without its Seed, Alive and Custom0 to 2 (Layout.json, upload). A node that would read
+    /// #394: a CPU particle is uploaded without its Seed and Alive (Layout.json, upload). A node that would read
     /// one keeps the draw on the CPU path, with its name in the reason; the runtime refuses a packet that reads one.
     /// </summary>
     internal static void RequireUploaded(string attribute, string node)

@@ -791,7 +791,7 @@ void rendererRules()
     }
 
     {
-        // #225: a renderer's Render Graph reads the program's named attributes (12 and up), and nothing past them.
+        // #225: a renderer's Render Graph reads the program's named attributes (9 and up), and nothing past them.
         const auto reads = [](std::uint32_t attribute, std::uint32_t words) {
             auto bytes = renderPacket(13);
             put(bytes, 52, words);
@@ -814,17 +814,17 @@ void rendererRules()
         };
         auto payload = ScopePayload{};
         auto error = draw::DescribeError{};
-        const auto last = read(program(reads(13, 2)), payload, &error);
+        const auto last = read(program(reads(10, 2)), payload, &error);
         if (last != Result::Ok) std::fprintf(stderr, "%s\n", error.message.c_str());
         require(last == Result::Ok);
-        rejects(program(reads(14, 2)), "unsupported instruction");
-        rejects(program(reads(12, 1)), "invalid Render-stage");
-        rejects(withPrograms(base64(renderPacket()), reads(12, 1)), "renderGraph");
+        rejects(program(reads(11, 2)), "unsupported instruction");
+        rejects(program(reads(9, 1)), "invalid Render-stage");
+        rejects(withPrograms(base64(renderPacket()), reads(9, 1)), "renderGraph");
     }
 
     {
         // #562 Particle ID: Spawn reads the number of the birth (14, or 15 as a whole number to store it), Update the stored one
-        // (Integer0 = its attribute slot). The packets store what they read into the one named attribute (slot 12).
+        // (Integer0 = its attribute slot). The packets store what they read into the one named attribute (slot 9).
         const auto storing = [](const std::string& id, std::uint32_t stage, std::uint32_t uniform, std::uint32_t type, std::uint32_t integer) {
             auto bytes = renderPacket(uniform, 1);
             const auto head = kernel(id, stage);
@@ -834,7 +834,7 @@ void rendererRules()
             put(bytes, 64 + 28, integer);
             put(bytes, 96 + 0, 18u | type << 16);
             put(bytes, 96 + 8, type << 24);
-            put(bytes, 96 + 24, 12);
+            put(bytes, 96 + 24, 9);
             return bytes;
         };
         const auto reads = [&](std::uint32_t spawnUniform, std::uint32_t spawnType, std::uint32_t updateUniform, std::uint32_t integer) {
@@ -852,15 +852,15 @@ void rendererRules()
         auto error = draw::DescribeError{};
         for (const auto& [uniform, type] : {std::pair{14u, 0u}, std::pair{15u, 2u}})
         {
-            const auto result = read(reads(uniform, type, 14, 12), payload, &error);
+            const auto result = read(reads(uniform, type, 14, 9), payload, &error);
             if (result != Result::Ok) std::fprintf(stderr, "%s\n", error.message.c_str());
             require(result == Result::Ok);
         }
-        rejects(reads(15, 2, 14, 13), "invalid operand type");
+        rejects(reads(15, 2, 14, 10), "invalid operand type");
         rejects(reads(15, 2, 14, 0), "invalid operand type");
-        rejects(reads(15, 0, 14, 12), "invalid operand type");
+        rejects(reads(15, 0, 14, 9), "invalid operand type");
         rejects(reads(15, 2, 15, 0), "invalid operand type");
-        rejects(reads(15, 2, 12, 12), "nonzero inactive");
+        rejects(reads(15, 2, 12, 9), "nonzero inactive");
     }
 
     {
@@ -888,13 +888,13 @@ void rendererRules()
             return withPrograms(R"("rule":"trail")", R"("rule":"trail","pointValues":)" + values + more);
         };
         auto payload = ScopePayload{};
-        require(read(valued(R"([{"slot":9,"type":0},{"slot":8,"type":2},{"slot":65535,"type":0},{"slot":7,"type":3},{"slot":6,"type":0}])"), payload) == Result::Ok);
+        require(read(valued(R"([{"slot":4,"type":0},{"slot":8,"type":2},{"slot":65535,"type":0},{"slot":7,"type":3},{"slot":6,"type":0}])"), payload) == Result::Ok);
         const auto& draw = payload.programs[0].topologyDraws[0];
-        require((draw.pointValues == std::vector<std::uint32_t>{9, 8 | 2 << 16, 65535, 7 | 3 << 16, 6}) && draw.valueRows == 3);
-        for (const auto* bad : {"[]", "{}", R"([{"slot":9}])", R"([{"slot":9,"type":1}])", R"([{"slot":0,"type":0}])", R"([{"slot":12,"type":0}])", R"([{"slot":65535,"type":4}])"})
+        require((draw.pointValues == std::vector<std::uint32_t>{4, 8 | 2 << 16, 65535, 7 | 3 << 16, 6}) && draw.valueRows == 3);
+        for (const auto* bad : {"[]", "{}", R"([{"slot":4}])", R"([{"slot":4,"type":1}])", R"([{"slot":0,"type":0}])", R"([{"slot":9,"type":0}])", R"([{"slot":65535,"type":4}])"})
             rejects(valued(bad), "pointValues");
-        auto many = std::string(R"([{"slot":9,"type":0})");
-        for (auto index = 1; index < 17; ++index) many += R"(,{"slot":9,"type":0})";
+        auto many = std::string(R"([{"slot":4,"type":0})");
+        for (auto index = 1; index < 17; ++index) many += R"(,{"slot":4,"type":0})";
         rejects(valued(many + "]"), "pointValues");
         // Its Render Graph reads lane n as attribute word n, and no more of them than there are.
         const auto graph = [&](std::uint32_t attribute, std::uint32_t words) {
@@ -902,13 +902,13 @@ void rendererRules()
             put(bytes, 52, words);
             put(bytes, 64 + 0, 1);
             put(bytes, 64 + 24, attribute);
-            return valued(R"([{"slot":9,"type":0}])", R"(,"renderGraph":{"base64":")" + base64(bytes) + R"(",)" + packs +
+            return valued(R"([{"slot":4,"type":0}])", R"(,"renderGraph":{"base64":")" + base64(bytes) + R"(",)" + packs +
                 R"(,"operators":[{"op":1,"name":"libera.nodes.gpu/ReadAttribute"},{"op":18,"name":"libera.nodes.gpu/WriteAttribute"}],"stride":12,"outputs":[)"
                 R"({"id":"position","offset":0,"width":3},{"id":"size","offset":3,"width":2},{"id":"color","offset":5,"width":4},{"id":"normal","offset":9,"width":3}]})");
         };
-        require(read(graph(12, 1), payload) == Result::Ok);
-        rejects(graph(13, 1), "unsupported instruction");
-        rejects(graph(12, 2), "invalid Render-stage");
+        require(read(graph(9, 1), payload) == Result::Ok);
+        rejects(graph(10, 1), "unsupported instruction");
+        rejects(graph(9, 2), "invalid Render-stage");
     }
 
     // Topology draws.
@@ -949,7 +949,7 @@ void rendererRules()
                 R"(","kind":"ProceduralMaterial","definition":")" + base64(program.packet()) + R"(","inputs":[],"textures":[]}]})";
             return own;
         };
-        const auto lane = std::string(R"("pointValues":[{"slot":9,"type":0}],)");
+        const auto lane = std::string(R"("pointValues":[{"slot":4,"type":0}],)");
         const auto rows = [&](PixelOperation operation, std::uint32_t variant = 0, const std::string& values = "") {
             const auto own = description(operation, variant, values);
             auto payload = ScopePayload{};

@@ -98,7 +98,7 @@ internal static class ScalabilityTests
         }
         finally { QualityLevels.Tiers = savedTiers; }
         // GPU programs: the Scalability op lowers to the qualityTier uniform (slot 22), and the MCP description lists both.
-        var gpuUpdate = LiberaFx.Converter.Gpu.GpuDsl.Compile("@Custom0 = scalability(1, 2, 3, 4, 5);", "update", LiberaFx.Converter.Gpu.KernelStage.Update);
+        var gpuUpdate = LiberaFx.Converter.Gpu.GpuDsl.Compile("@Rotation = scalability(1, 2, 3, 4, 5);", "update", LiberaFx.Converter.Gpu.KernelStage.Update);
         var gpuSample = LiberaFx.Converter.Gpu.GpuSamples.CreateEmitter();
         var gpuCompiled = LiberaFx.Converter.Gpu.GpuCompiler.Compile(gpuSample with { Kernels = [gpuSample.Kernels[0], gpuUpdate] });
         if (!gpuCompiled.RegisterKernels.Single(k => k.Stage == LiberaFx.Converter.Gpu.KernelStage.Update).Instructions.Any(i =>

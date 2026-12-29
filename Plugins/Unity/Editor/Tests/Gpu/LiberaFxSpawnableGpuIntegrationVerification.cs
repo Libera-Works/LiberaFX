@@ -294,8 +294,7 @@ namespace LiberaFx.Unity.Editor
                     !left.Velocity.Equals(right.Velocity) ||
                     !left.Color.Equals(right.Color) || !left.Size.Equals(right.Size) ||
                     !left.Rotation.Equals(right.Rotation) || !left.Age.Equals(right.Age) || !left.Lifetime.Equals(right.Lifetime) ||
-                    left.Seed != right.Seed || left.Alive != right.Alive || !left.Custom0.Equals(right.Custom0) ||
-                    !left.Custom1.Equals(right.Custom1) || !left.Custom2.Equals(right.Custom2))
+                    left.Seed != right.Seed || left.Alive != right.Alive)
                     return false;
             }
             return true;

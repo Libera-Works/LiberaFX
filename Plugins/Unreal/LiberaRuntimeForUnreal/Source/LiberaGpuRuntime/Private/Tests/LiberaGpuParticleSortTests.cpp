@@ -66,7 +66,7 @@ bool FLiberaGpuParticleSortTest::RunTest(const FString& parameters)
         if (item.HasTypedField<EJson::Array>(TEXT("plan")))
             for (const auto word : numbers(item, TEXT("plan"))) plan.Add(uint32(word));
         step.SortMethod = item.HasField(TEXT("method")) ? int32(item.GetNumberField(TEXT("method"))) : 0;
-        // A fixture particle: Position, Age, Velocity, Lifetime, Color, Size, Rotation, Custom0; alive is a list of its own.
+        // A fixture particle: Position, Age, Velocity, Lifetime, Color, Size, Rotation, one free; alive is a list of its own.
         auto particles = TArray<uint8>{};
         particles.SetNumZeroed(capacity * liberafx::gpu::kLbGpuParticleStrideBytes);
         for (auto slot = 0; slot < capacity; ++slot)
@@ -84,7 +84,6 @@ bool FLiberaGpuParticleSortTest::RunTest(const FString& parameters)
             p.size[0] = number(12);
             p.size[1] = number(13);
             p.rotation = number(14);
-            p.custom0 = number(15);
             p.alive = alive[slot] != 0;
             liberafx::gpu::writeGpuParticle(particles.GetData(), slot, p);
         }

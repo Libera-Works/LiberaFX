@@ -251,8 +251,7 @@ public static class ParticleAbi
     {
         new AttributeDeclaration("Position", GpuType.Float3), new("Velocity", GpuType.Float3),
         new("Color", GpuType.Float4), new("Size", GpuType.Float2), new("Rotation", GpuType.Float),
-        new("Age", GpuType.Float), new("Lifetime", GpuType.Float), new("Alive", GpuType.Bool), new("Seed", GpuType.UInt),
-        new("Custom0", GpuType.Float), new("Custom1", GpuType.Float), new("Custom2", GpuType.Float)
+        new("Age", GpuType.Float), new("Lifetime", GpuType.Float), new("Alive", GpuType.Bool), new("Seed", GpuType.UInt)
     });
     /// <summary>
     /// The uniforms an authored kernel reads (DSL names, editor Emitter State Input). The emitter matrices are Matrix

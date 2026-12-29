@@ -1,6 +1,6 @@
 // #250 fixed-step render interpolation: each slot drawn between its previous step and its last step by Alpha. A slot
 // that holds another particle than before (dead then, dead now, another seed, or younger: the slot was reused) draws
-// its last step as it is. Position, age, colour, size and rotation are mixed; velocity, lifetime, Custom0 (size.w) and
+// its last step as it is. Position, age, colour, size and rotation are mixed; velocity, lifetime and
 // the seed / alive words are the last step's. Portable Libera shader source: see docs/design/shader-sdk.md.
 LIBERA_DECLARATIONS
 

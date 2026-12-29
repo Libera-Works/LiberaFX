@@ -62,7 +62,7 @@ internal static class CpuSpriteGpuCurveTests
         foreach (var attribute in GpuParticleLayout.Attributes.Select(item => item.Id).Append(CpuSpriteAttribute.Seed))
             try { GpuRenderGraph.RequireUploaded(attribute, "My node"); }
             catch (CpuSpriteFallbackException exception) when (exception.Message.Contains("'My node'") && exception.Message.Contains(attribute)) { refused.Add(attribute); }
-        Require(refused.SequenceEqual(["Alive", "Seed", "Custom0", "Custom1", "Custom2"]), $"A CPU sprite's graph cannot read {string.Join(", ", refused)}.");
+        Require(refused.SequenceEqual(["Alive", "Seed"]), $"A CPU sprite's graph cannot read {string.Join(", ", refused)}.");
         Console.WriteLine($"CPU sprite F-Curve on the GPU path: worst relative error {worst:E2} (tolerance {Tolerance:E0}).");
         PositionSources();
         SampleCoverage();

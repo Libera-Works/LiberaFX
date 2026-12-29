@@ -2,14 +2,14 @@
 // GpuLayout.generated.lsl for the native tests that compile shader modules as C++. Include it in the
 // namespace that has float2, float3, float4, uint4 and asuint of a float4.
 // The packet slot of a program's first named attribute word.
-#define LIBERA_PARTICLE_NAMED_SLOT 12u
+#define LIBERA_PARTICLE_NAMED_SLOT 9u
 struct LiberaParticle
 {
     float4 positionAge; // Position xyz, Age w
     float4 velocityLifetime; // Velocity xyz, Lifetime w
     float4 color; // Color xyzw
-    float4 sizeRotation; // Size xy, Rotation z, Custom0 w
-    uint4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+    float4 sizeRotation; // Size xy, Rotation z
+    uint4 seedAlive; // Seed x, Alive y
 };
 // Every reader and writer of the record uses these functions; only they know its rows.
 inline float3 LiberaParticleGetPosition(LiberaParticle p) { return p.positionAge.xyz; }
@@ -35,12 +35,6 @@ uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
 void LiberaEventSetNames(LiberaParticle& p, uint names) { p.seedAlive.y = names; }
 inline uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 inline void LiberaParticleSetSeed(LiberaParticle& p, uint value) { p.seedAlive.x = value; }
-inline float LiberaParticleGetCustom0(LiberaParticle p) { return p.sizeRotation.w; }
-inline void LiberaParticleSetCustom0(LiberaParticle& p, float value) { p.sizeRotation.w = value; }
-inline float LiberaParticleGetCustom1(LiberaParticle p) { return asfloat(p.seedAlive.z); }
-inline void LiberaParticleSetCustom1(LiberaParticle& p, float value) { p.seedAlive.z = asuint(value); }
-inline float LiberaParticleGetCustom2(LiberaParticle p) { return asfloat(p.seedAlive.w); }
-inline void LiberaParticleSetCustom2(LiberaParticle& p, float value) { p.seedAlive.w = asuint(value); }
 // All bytes zero: no particle.
 inline LiberaParticle LiberaParticleEmpty()
 {
@@ -63,8 +57,5 @@ inline uint4 LiberaParticleAttribute(LiberaParticle p, uint slot)
     if (slot == 5u) return asuint(float4(p.positionAge.w, 0.0, 0.0, 0.0));
     if (slot == 6u) return asuint(float4(p.velocityLifetime.w, 0.0, 0.0, 0.0));
     if (slot == 7u) return uint4(p.seedAlive.y != 0u ? 1u : 0u, 0u, 0u, 0u);
-    if (slot == 9u) return asuint(float4(p.sizeRotation.w, 0.0, 0.0, 0.0));
-    if (slot == 10u) return uint4(p.seedAlive.z, 0u, 0u, 0u);
-    if (slot == 11u) return uint4(p.seedAlive.w, 0u, 0u, 0u);
     return uint4(p.seedAlive.x, 0u, 0u, 0u);
 }

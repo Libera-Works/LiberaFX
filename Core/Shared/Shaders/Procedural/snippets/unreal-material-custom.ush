@@ -1,8 +1,6 @@
 float ParticleMaterialCustom(ParticleMaterialValues particle, uint channel, uint kind LIBERA_CONTEXT_PARAMS)
 {
 #if LIBERA_GPU_PARTICLE_CUSTOM
-    if(channel<3u) return particle.custom0[channel];
-    channel-=3u;
     if(channel>=PixelCustomStride) return 0.0;
     uint raw=PixelCustomData[uint(particle.index)*PixelCustomStride+channel];
     return ParticleCustomDecodeBits(raw,kind);

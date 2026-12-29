@@ -21,9 +21,6 @@ const OFFSETS := {
 	"Lifetime": 28,
 	"Alive": 68,
 	"Seed": 64,
-	"Custom0": 60,
-	"Custom1": 72,
-	"Custom2": 76,
 }
 
 
@@ -61,15 +58,3 @@ static func alive(bytes: PackedByteArray, index: int) -> bool:
 
 static func seed(bytes: PackedByteArray, index: int) -> int:
 	return bytes.decode_u32(index * STRIDE + 64)
-
-
-static func custom0(bytes: PackedByteArray, index: int) -> float:
-	return bytes.decode_float(index * STRIDE + 60)
-
-
-static func custom1(bytes: PackedByteArray, index: int) -> float:
-	return bytes.decode_float(index * STRIDE + 72)
-
-
-static func custom2(bytes: PackedByteArray, index: int) -> float:
-	return bytes.decode_float(index * STRIDE + 76)

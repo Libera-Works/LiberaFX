@@ -124,10 +124,10 @@ internal static class ParticleMaterialBindingTests
                 var definition = Convert.FromBase64String(resource.GetProperty("definition").GetString()!);
                 return (id, reads ? PixelProgramCompilerTests.ParticleParam(definition) : null);
             }
-            // On the CPU a value that nothing provides is refused, so a colour stands in for it where the link is not the point.
-            var other = engine == "cpu" ? ProceduralResourceSchema.CreatePixel(37, 0) : read;
+            // A parameter without a link takes the attribute with its name, so a colour stands in for it where the link is not the point.
+            var other = ProceduralResourceSchema.CreatePixel(37, 0);
             var unlinked = MaterialParameterFixtures.RibbonGraph(engine, "TopologyChain", new ProceduralRecipe { Operations = [other], OutputRegister = 1 });
-            Require(Material(unlinked, engine == "gpu").Draw == unlinked.Nodes.Single(node => ProceduralResourceSchema.Name(node.Kind) == "ProceduralMaterial").Id,
+            Require(Material(unlinked, reads: false).Draw == unlinked.Nodes.Single(node => ProceduralResourceSchema.Name(node.Kind) == "ProceduralMaterial").Id,
                 "A Ribbon card without links draws the Procedural Material itself.");
             if (engine == "cpu")
             {
@@ -139,9 +139,8 @@ internal static class ParticleMaterialBindingTests
             // A parameter that reaches no pixel keeps its link, and the draw names a material that the package holds.
             var spare = read with { Id = Guid.NewGuid(), ParameterName = "Spare" };
             var both = new ProceduralRecipe { Operations = [other, spare], OutputRegister = 1 };
-            var unread = Material(MaterialParameterFixtures.Linked(MaterialParameterFixtures.RibbonGraph(engine, "TopologyChain", both),
-                new() { Operations = [spare], OutputRegister = 1 }), engine == "gpu");
-            Require(engine == "cpu" || unread.Values![3] == 2, "A link to a parameter that no pixel reads changes nothing.");
+            Material(MaterialParameterFixtures.Linked(MaterialParameterFixtures.RibbonGraph(engine, "TopologyChain", both),
+                new() { Operations = [spare], OutputRegister = 1 }), reads: false);
             SpriteHoldsItsMaterial(engine, both, spare);
             var card = linked.Nodes.SelectMany(node => node.ChildGraph?.Nodes ?? []).Single(node => RibbonRendererSchema.Is(node.Kind));
             Require(ParticleMaterialBindingAuthoring.Resolve(linked, card.Id) is { Parameters.Length: 1, Topology: null } context && context.IsGpu == (engine == "gpu"),
@@ -152,9 +151,12 @@ internal static class ParticleMaterialBindingTests
                     .RootElement.GetProperty("cpuParticles").EnumerateArray().Single(item => item.TryGetProperty("ribbon", out _)).GetProperty("materialCustomSlots")[0].GetInt32() == 60,
                     "A CPU ribbon packs a high channel into a free lane.");
             else Rejected(MaterialParameterFixtures.Linked(plain, recipe, "Custom3"));
-            if (engine == "gpu") // a name that nothing has, and one a strip point does not carry yet
-                foreach (var attribute in new[] { "GpuCustom:" + Guid.NewGuid().ToString("N"), ParticleMaterialBindings.GpuAttribute(new("Look", LiberaFx.Converter.Gpu.GpuType.Float3)) })
-                    Rejected(MaterialParameterFixtures.Linked(plain, recipe, attribute));
+            if (engine == "gpu") // a name that nothing has, and #225: any named attribute, which the strip's points carry
+            {
+                Rejected(MaterialParameterFixtures.Linked(plain, recipe, "GpuCustom:" + Guid.NewGuid().ToString("N")));
+                Require(Material(MaterialParameterFixtures.Linked(plain, recipe, ParticleMaterialBindings.GpuAttribute(new("Look", LiberaFx.Converter.Gpu.GpuType.Float3)))).Draw != material,
+                    "A GPU ribbon's link takes a named attribute.");
+            }
         }
         var direct = MaterialParameterFixtures.RibbonGraph("direct", "", recipe);
         var directCard = direct.Nodes.SelectMany(node => node.ChildGraph?.Nodes ?? []).Single(node => RibbonRendererSchema.Is(node.Kind));
@@ -252,7 +254,9 @@ internal static class ParticleMaterialBindingTests
     private static void VerifyGpu(GraphNodeSnapshot material, Guid parameter)
     {
         var state = new GpuEditorState();
-        state = state with { ResourceAssetPaths = state.Program.Resources.ToDictionary(r => r.Id, _ => "builtin:white") };
+        List<LiberaFx.Converter.Gpu.AttributeDeclaration> attributes = [.. state.Program.Attributes, new("Custom0", LiberaFx.Converter.Gpu.GpuType.Float), new("Custom2", LiberaFx.Converter.Gpu.GpuType.Float)];
+        var options = new LiberaFx.Converter.Gpu.DslLoweringOptions { AttributeDeclarations = attributes };
+        state = state with { ResourceAssetPaths = state.Program.Resources.ToDictionary(r => r.Id, _ => "builtin:white"), Program = state.Program with { Attributes = attributes } };
         var flow = state.Program.Flow.Single(f => f.Kind == LiberaFx.Converter.Gpu.FlowKind.RenderSprite);
         var gpu = WithGpuLinks(Node("GpuParticle", new NodeParameterSnapshot(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))),
             [new(parameter, ParticleMaterialBindings.GpuAttribute(new("Custom0", LiberaFx.Converter.Gpu.GpuType.Float)), 0, "XX")], flow.Id);
@@ -272,8 +276,8 @@ internal static class ParticleMaterialBindingTests
                 @Size = float2(0.8, 0.8);
                 @Color = float4(1, 1, 1, 1);
                 @Custom2 = 0.75;
-                """, "spawn", LiberaFx.Converter.Gpu.KernelStage.Spawn);
-            var update = LiberaFx.Converter.Gpu.GpuDsl.Compile("@Velocity = float3(0, 0, 0);", "update", LiberaFx.Converter.Gpu.KernelStage.Update);
+                """, "spawn", LiberaFx.Converter.Gpu.KernelStage.Spawn, options: options);
+            var update = LiberaFx.Converter.Gpu.GpuDsl.Compile("@Velocity = float3(0, 0, 0);", "update", LiberaFx.Converter.Gpu.KernelStage.Update, options: options);
             var gpuState = state with { Program = state.Program with
             {
                 Capacity = 8, InitialBurst = 0, SpawnRate = 0, Kernels = [spawn, update]
@@ -376,9 +380,9 @@ internal static class ParticleMaterialBindingTests
         var compiled = LiberaFx.Converter.Gpu.GpuCompiler.Compile(rope);
         var sources = ParticleMaterialBindings.GpuSources(rope);
         var stored = compiled.GetExportMetadata().CustomAttributes!.ToDictionary(item => item.Id, item => item.FloatOffset);
-        Require(!stored.ContainsKey("Heat") && sources.Single(item => item.Label == "Heat").Slot == 3 + compiled.CustomFloatStride,
+        Require(!stored.ContainsKey("Heat") && sources.Single(item => item.Label == "Heat").Slot == compiled.CustomFloatStride,
             "A link to an attribute nothing writes reads past the particle's last word.");
-        Require(stored[tension.Id] > 0 && sources.Single(item => item.Label == tension.Id).Slot == 3 + stored[tension.Id],
+        Require(stored[tension.Id] > 0 && sources.Single(item => item.Label == tension.Id).Slot == stored[tension.Id],
             "A link to Tension reads the word the solver writes.");
     }
 

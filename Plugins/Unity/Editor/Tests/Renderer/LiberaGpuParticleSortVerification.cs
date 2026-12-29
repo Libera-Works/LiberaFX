@@ -99,7 +99,7 @@ namespace LiberaFx.Unity.Editor
             internal Work(SortCase item)
             {
                 this.item = item;
-                // A fixture particle: Position, Age, Velocity, Lifetime, Color, Size, Rotation, Custom0; alive is a list of its own.
+                // A fixture particle: Position, Age, Velocity, Lifetime, Color, Size, Rotation, one free; alive is a list of its own.
                 var values = new LiberaGpuParticle[item.capacity];
                 for (var slot = 0; slot < item.capacity; ++slot)
                 {
@@ -109,7 +109,7 @@ namespace LiberaFx.Unity.Editor
                         Position = new Vector3(Value(0), Value(1), Value(2)), Age = Value(3),
                         Velocity = new Vector3(Value(4), Value(5), Value(6)), Lifetime = Value(7),
                         Color = new Vector4(Value(8), Value(9), Value(10), Value(11)),
-                        Size = new Vector2(Value(12), Value(13)), Rotation = Value(14), Custom0 = Value(15),
+                        Size = new Vector2(Value(12), Value(13)), Rotation = Value(14),
                         Alive = item.alive[slot] != 0,
                     };
                 }

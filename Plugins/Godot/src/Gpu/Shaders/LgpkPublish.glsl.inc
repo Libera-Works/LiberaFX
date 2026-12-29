@@ -38,9 +38,9 @@ void main() {
     imageStore(particleOutput, base, vec4(LiberaParticleGetPosition(p), LiberaParticleGetAge(p)));
     imageStore(particleOutput, base + ivec2(1,0), vec4(LiberaParticleGetVelocity(p), LiberaParticleGetLifetime(p)));
     imageStore(particleOutput, base + ivec2(2,0), LiberaParticleGetColor(p));
-    imageStore(particleOutput, base + ivec2(3,0), vec4(LiberaParticleGetSize(p), LiberaParticleGetRotation(p), LiberaParticleGetCustom0(p)));
+    imageStore(particleOutput, base + ivec2(3,0), vec4(LiberaParticleGetSize(p), LiberaParticleGetRotation(p), 0.0));
     imageStore(particleOutput, base + ivec2(4,0), vec4(particleRandom(LiberaParticleGetSeed(p)),
-        LiberaParticleGetAlive(p) ? 1.0 : 0.0,LiberaParticleGetCustom1(p),LiberaParticleGetCustom2(p)));
+        LiberaParticleGetAlive(p) ? 1.0 : 0.0, 0.0, 0.0));
     for(uint block=0u;block<(publish.customStride+1u)/2u;++block) {
         vec4 value=vec4(0.0);
         for(uint c=0u;c<2u;++c) if(block*2u+c<publish.customStride) {

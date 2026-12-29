@@ -31,11 +31,11 @@ func run() -> void:
 		var capacity: int = item["capacity"]
 		var particles := PackedByteArray()
 		particles.resize(capacity * GpuParticles.STRIDE)
-		# A fixture particle: Position, Age, Velocity, Lifetime, Color, Size, Rotation, Custom0; alive is a list of its own.
+		# A fixture particle: Position, Age, Velocity, Lifetime, Color, Size, Rotation, one free; alive is a list of its own.
 		for slot in capacity:
 			var at := slot * GpuParticles.STRIDE
 			var lane := slot * 16
-			for spec in [["Position", 3], ["Age", 1], ["Velocity", 3], ["Lifetime", 1], ["Color", 4], ["Size", 2], ["Rotation", 1], ["Custom0", 1]]:
+			for spec in [["Position", 3], ["Age", 1], ["Velocity", 3], ["Lifetime", 1], ["Color", 4], ["Size", 2], ["Rotation", 1]]:
 				for component in spec[1]:
 					particles.encode_float(at + GpuParticles.OFFSETS[spec[0]] + component * 4, item["particles"][lane])
 					lane += 1

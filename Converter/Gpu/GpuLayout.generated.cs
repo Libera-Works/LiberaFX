@@ -13,9 +13,6 @@ public enum GpuAttributeSlot : uint
     Lifetime = 6,
     Alive = 7,
     Seed = 8,
-    Custom0 = 9,
-    Custom1 = 10,
-    Custom2 = 11,
 }
 
 /// <summary>The GPU particle record (docs/design/particle-layout.md), in bytes.</summary>
@@ -24,7 +21,7 @@ public static class GpuParticleLayout
     public const int Stride = 80;
     public const int Words = 20;
     /// <summary>The packet slot of a program's first named attribute word.</summary>
-    public const uint NamedSlot = 12;
+    public const uint NamedSlot = 9;
     public const int PositionOffset = 0;
     public const int VelocityOffset = 16;
     public const int ColorOffset = 32;
@@ -34,9 +31,6 @@ public static class GpuParticleLayout
     public const int LifetimeOffset = 28;
     public const int AliveOffset = 68;
     public const int SeedOffset = 64;
-    public const int Custom0Offset = 60;
-    public const int Custom1Offset = 72;
-    public const int Custom2Offset = 76;
 
     /// <summary>The fixed attributes in slot order.</summary>
     public static IReadOnlyList<AttributeDeclaration> Attributes { get; } = Array.AsReadOnly(new AttributeDeclaration[]
@@ -50,9 +44,6 @@ public static class GpuParticleLayout
         new("Lifetime", GpuType.Float),
         new("Alive", GpuType.Bool),
         new("Seed", GpuType.UInt),
-        new("Custom0", GpuType.Float),
-        new("Custom1", GpuType.Float),
-        new("Custom2", GpuType.Float),
     });
 
     /// <summary>The fixed attributes a CPU particle has when it is drawn on the GPU (#394). A packet for it reads no other.</summary>

@@ -1,5 +1,5 @@
 {
-  "comment": "#291 stage 1b / #225 (docs/design/particle-layout.md): the one definition of the GPU particle record. Tools/Write-GpuLayout.py writes every declaration of it (C++, shaders, C#, the engine plugins); run it after editing this file. record: the rows in order, 16 bytes each. attributes: the fixed attributes; slot is the number in an LGPK packet (a named attribute has slot (number of fixed attributes) + its CustomData word), type the authoring type, and lane the first of its 4-byte lanes in the row. A Float in a uint4 row is stored as its bits. instance and spriteChannels: the rows of a drawn instance (docs/design/shared-plugin-code.md, 2.9), 16 bytes each.",
+  "comment": "#291 stage 1b / #225 (docs/design/particle-layout.md): the one definition of the GPU particle record. Tools/Write-GpuLayout.py writes every declaration of it (C++, shaders, C#, the engine plugins); run it after editing this file. record: the rows in order, 16 bytes each. attributes: the fixed attributes; slot is the number in an LGPK packet (a named attribute has slot (number of fixed attributes) + its CustomData word), type the authoring type, and lane the first of its 4-byte lanes in the row. A Float in a uint4 row is stored as its bits. The lanes that no attribute has are free (sizeRotation 3, seedAlive 2 and 3). instance and spriteChannels: the rows of a drawn instance (docs/design/shared-plugin-code.md, 2.9), 16 bytes each.",
   "record": [
     { "name": "positionAge", "type": "float4" },
     { "name": "velocityLifetime", "type": "float4" },
@@ -16,10 +16,7 @@
     { "slot": 5, "id": "Age", "type": "Float", "row": "positionAge", "lane": 3 },
     { "slot": 6, "id": "Lifetime", "type": "Float", "row": "velocityLifetime", "lane": 3 },
     { "slot": 7, "id": "Alive", "type": "Bool", "row": "seedAlive", "lane": 1 },
-    { "slot": 8, "id": "Seed", "type": "UInt", "row": "seedAlive", "lane": 0 },
-    { "slot": 9, "id": "Custom0", "type": "Float", "row": "sizeRotation", "lane": 3 },
-    { "slot": 10, "id": "Custom1", "type": "Float", "row": "seedAlive", "lane": 2 },
-    { "slot": 11, "id": "Custom2", "type": "Float", "row": "seedAlive", "lane": 3 }
+    { "slot": 8, "id": "Seed", "type": "UInt", "row": "seedAlive", "lane": 0 }
   ],
   "uploadComment": "#394: the rows a CPU particle is uploaded with, dense. A row with a name is there only when the draw's packet reads an attribute of it; without it the shader reads the default. An attribute with a use holds another value, so no packet may read it; what is not listed has no place at all. An uploaded particle is alive.",
   "upload": [

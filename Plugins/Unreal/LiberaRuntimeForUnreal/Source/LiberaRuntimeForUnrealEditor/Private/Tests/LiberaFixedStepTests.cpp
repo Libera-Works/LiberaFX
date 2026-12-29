@@ -269,9 +269,6 @@ bool FLiberaFixedStepTest::RunTest(const FString &)
         compare(previous.velocity, current.velocity, drawn.velocity, false);
         compare(previous.lifetime, current.lifetime, drawn.lifetime, false);
         compare(previous.seed, current.seed, drawn.seed, false);
-        compare(previous.custom0, current.custom0, drawn.custom0, false);
-        compare(previous.custom1, current.custom1, drawn.custom1, false);
-        compare(previous.custom2, current.custom2, drawn.custom2, false);
         if (current.alive != drawn.alive) worst = FMath::Max(worst, 1.0f);
         mixedSlots += same && FMemory::Memcmp(previous.position, current.position, sizeof(current.position)) != 0;
     }

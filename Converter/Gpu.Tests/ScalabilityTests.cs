@@ -11,8 +11,8 @@ internal static partial class Program
         var values = new[] { 0.25, 0.5, 1.0, 2.0, 4.0 };
         var update = GpuDsl.Compile("""
             let s = scalability(0.25, 0.5, 1, 2, 4);
-            @Custom0 = s;
-            @Custom1 = qualityTier;
+            @Rotation = s;
+            @Lifetime = qualityTier;
             """, "update", KernelStage.Update);
         var node = update.Nodes.Single(n => n.Op == GpuOp.Scalability);
         Check(node.Type == GpuType.Float && node.Value.SequenceEqual(values), "scalability() parses five literals.");
@@ -24,10 +24,10 @@ internal static partial class Program
         var reparsed = GpuDsl.Compile(printed, "update", KernelStage.Update);
         Check(reparsed.Nodes.Single(n => n.Op == GpuOp.Scalability).Value.SequenceEqual(values), "Printed Scalability parses back.");
         // Negative literals are allowed; anything that is not five number literals is rejected.
-        Check(GpuDsl.Compile("@Custom0 = scalability(-1, 0, 1, 2, 3);", "k", KernelStage.Update).Nodes
+        Check(GpuDsl.Compile("@Rotation = scalability(-1, 0, 1, 2, 3);", "k", KernelStage.Update).Nodes
             .Single(n => n.Op == GpuOp.Scalability).Value[0] == -1, "Negative tier values parse.");
-        DslReject("@Custom0 = scalability(1, 2, 3, 4);");
-        DslReject("@Custom0 = scalability(1, 2, 3, 4, @Age);");
+        DslReject("@Rotation = scalability(1, 2, 3, 4);");
+        DslReject("@Rotation = scalability(1, 2, 3, 4, @Age);");
 
         // Packets: lowered to existing opcodes, the tier read is uniform slot 22.
         var program = GpuSamples.CreateEmitter() with { Id = "scalability", Kernels = [GpuSamples.CreateEmitter().Kernels[0], update] };
@@ -48,13 +48,13 @@ internal static partial class Program
             // The interpreter's read of slot 22 (GpuParticle.lsl): 0 -> 2, otherwise min(constant - 1, 4).
             var tier = constant == 0 ? GpuScalabilityLowering.DefaultTier : (int)Math.Min(constant - 1, 4);
             var outputs = EvaluateTier(lowered, tier);
-            Check(outputs["Custom0"] == (float)values[tier], $"QualityTier constant {constant} selects tier {tier} ({outputs["Custom0"]}).");
-            Check(outputs["Custom1"] == tier, $"qualityTier reads {tier}.");
+            Check(outputs["Rotation"] == (float)values[tier], $"QualityTier constant {constant} selects tier {tier} ({outputs["Rotation"]}).");
+            Check(outputs["Lifetime"] == tier, $"qualityTier reads {tier}.");
             Check(GpuScalabilityLowering.Select(values, tier) == values[tier], "Select matches the lowered graph.");
         }
 
         // Equal values fold to one constant; no tier read is emitted.
-        var flat = GpuDsl.Compile("@Custom0 = scalability(3, 3, 3, 3, 3);", "update", KernelStage.Update);
+        var flat = GpuDsl.Compile("@Rotation = scalability(3, 3, 3, 3, 3);", "update", KernelStage.Update);
         var flatKernel = GpuCompiler.Compile(program with { Kernels = [program.Kernels[0], flat] }).RegisterKernels.Single(k => k.Stage == KernelStage.Update);
         Check(!flatKernel.Instructions.Any(i => i.Opcode == GpuInstructionOpcode.ReadUniform), "Equal tier values need no tier read.");
 

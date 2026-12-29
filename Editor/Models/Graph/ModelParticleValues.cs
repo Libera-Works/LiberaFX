@@ -21,8 +21,8 @@ public static class ModelParticleValues
     /// <summary>What one renderer passes: its Render Graph, and the custom slot of each lane (negative = not passed).</summary>
     public sealed record Passed(GraphNodeSnapshot Renderer, IReadOnlyList<int> Slots);
 
-    /// <param name="gpuSources">The GPU Particle's named attributes, or null for a CPU renderer. A slot is then 0 to 2 for Custom0 to
-    /// Custom2, and 3 + the word of another attribute; the Render Graph turns it into a float (GpuRenderGraph.CustomWord). Every
+    /// <param name="gpuSources">The GPU Particle's named attributes, or null for a CPU renderer. A slot is then a word of
+    /// the particle; the Render Graph turns it into a float (GpuRenderGraph.CustomWord). Every
     /// parameter then has a link (ParticleMaterialBindings.GpuLinks).</param>
     public static Passed Prepare(GraphNodeSnapshot renderer, ProceduralRecipe material, IReadOnlyList<ParticleMaterialBinding> links,
         IReadOnlyList<ParticleMaterialCustomSource>? gpuSources = null)
@@ -56,7 +56,7 @@ public static class ModelParticleValues
             }
         }
         // A linked slot keeps its own lane when it has one; the others take a free lane.
-        var own = gpu ? 3 : CustomLanes; // a GPU slot from 3 on is a word of the particle, not a lane
+        var own = gpu ? 0 : CustomLanes; // a GPU slot is a word of the particle, not a lane
         foreach (var slot in linked.Where(slot => slot < own)) slots[slot] = slot;
         foreach (var slot in linked.Where(slot => slot >= own).Distinct())
         {

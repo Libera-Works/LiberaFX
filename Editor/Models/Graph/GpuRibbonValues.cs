@@ -45,7 +45,9 @@ public sealed class GpuRibbonValues
         var slots = new List<int>();
         foreach (var op in material.Operations.Where(op => op.Kind == 38).DistinctBy(op => op.Link))
         {
-            var link = ParticleMaterialBindings.ResolveGpuSource(values.Links.Single(item => item.ParameterId == op.Link), sources);
+            ParticleMaterialBinding link;
+            try { link = ParticleMaterialBindings.ResolveGpuSource(values.Links.Single(item => item.ParameterId == op.Link), sources); }
+            catch (InvalidDataException error) { throw new InvalidDataException($"Ribbon renderer '{card.Name}', '{op.ParameterName}': {error.Message}", error); }
             foreach (var channel in ParticleMaterialBindings.Channels(link, op.ParameterWidth, gpu: true).Where(channel => channel >= 8))
             {
                 if (slots.Contains(channel - 8)) continue;
@@ -67,14 +69,10 @@ public sealed class GpuRibbonValues
         return lane >= 0 ? lane : Add(attribute.Id, component);
     }
 
-    private GpuPointValue Value(string name, int component)
-    {
-        if (ParticleAbi.IsBuiltinAttribute(name)) // Custom0 to Custom2, until they leave the fixed list
-            return new((int)Enum.Parse<GpuAttributeSlot>(name), (int)GpuType.Float);
-        return ParticleAbi.ComputeExtendedLayout(Stored).Offsets.TryGetValue(name, out var place)
+    private GpuPointValue Value(string name, int component) =>
+        ParticleAbi.ComputeExtendedLayout(Stored).Offsets.TryGetValue(name, out var place)
             ? new((int)GpuParticleLayout.NamedSlot + place.FloatOffset + component, place.Type <= GpuType.Bool ? (int)place.Type : (int)GpuType.Float)
             : new(NotStored, (int)GpuType.Float);
-    }
 
     private int Add(string name, int component)
     {

@@ -49,8 +49,7 @@ public static class RenderParticleCustomSchema
     public static IEnumerable<AttributeDeclaration> Choices(GpuProgram program) =>
         program.Attributes.Where(attribute => IsNamed(attribute.Id) && PortType(attribute.Type) is not null);
 
-    /// <summary>Custom0 to Custom2 are still in the fixed list, but an author uses them as named attributes.</summary>
-    public static bool IsNamed(string id) => !ParticleAbi.IsBuiltinAttribute(id) || id is "Custom0" or "Custom1" or "Custom2";
+    public static bool IsNamed(string id) => !ParticleAbi.IsBuiltinAttribute(id);
 
     public static IReadOnlyList<NodeParameterSnapshot> Choose(IReadOnlyList<NodeParameterSnapshot>? parameters, string name, GpuType type) =>
     [

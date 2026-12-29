@@ -9,5 +9,5 @@ uint LiberaGpuParticleCustomRaw(float index, uint lane)
 {
     return lane<LiberaGpuCustomStride?LiberaGpuCustomBuffer[(_LiberaParticleBase+uint(index))*LiberaGpuCustomStride+lane]:0u;
 }
-#define LIBERA_PARTICLE_CUSTOM_READ(particle,channel,kind) ((channel)<3u?particle.custom0[channel]:ParticleCustomDecodeBits(LiberaGpuParticleCustomRaw(particle.index,(channel)-3u),kind))
+#define LIBERA_PARTICLE_CUSTOM_READ(particle,channel,kind) ParticleCustomDecodeBits(LiberaGpuParticleCustomRaw(particle.index,channel),kind)
 #endif

@@ -25,9 +25,6 @@ namespace LiberaFx.Unity
         internal const int LifetimeOffset = 28;
         internal const int AliveOffset = 68;
         internal const int SeedOffset = 64;
-        internal const int Custom0Offset = 60;
-        internal const int Custom1Offset = 72;
-        internal const int Custom2Offset = 76;
         /// <summary>The rows of an instance, RowStride each: Vector4 in a buffer.</summary>
         internal const int InstanceRows = 4, InstanceTransform0 = 0, InstanceTransform1 = 1, InstanceTransform2 = 2, InstanceColor = 3;
         /// <summary>The rows of the second buffer of a sprite, RowStride each: Vector4 in a buffer.</summary>
@@ -88,21 +85,6 @@ namespace LiberaFx.Unity
         {
             readonly get => seedAliveX;
             set => seedAliveX = value;
-        }
-        public float Custom0
-        {
-            readonly get => sizeRotation.w;
-            set => sizeRotation.w = value;
-        }
-        public float Custom1
-        {
-            readonly get => BitConverter.Int32BitsToSingle((int)seedAliveZ);
-            set => seedAliveZ = (uint)BitConverter.SingleToInt32Bits(value);
-        }
-        public float Custom2
-        {
-            readonly get => BitConverter.Int32BitsToSingle((int)seedAliveW);
-            set => seedAliveW = (uint)BitConverter.SingleToInt32Bits(value);
         }
     }
 }

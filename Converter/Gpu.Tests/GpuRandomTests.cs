@@ -24,8 +24,8 @@ internal static partial class Program
         // sample 0 and stream 0.
         var spawn = GpuDsl.Compile("""
             @Lifetime = random(@Seed, 1000u);
-            @Custom0 = random(@Seed, 7u, 2u);
-            @Custom1 = random(@Seed);
+            @Rotation = random(@Seed, 7u, 2u);
+            @Age = random(@Seed);
             """, "spawn", KernelStage.Spawn);
         var randoms = spawn.Nodes.Where(n => n.Op == GpuOp.Random).ToArray();
         Check(randoms.Length == 3 && randoms.Select(n => n.Inputs.Count).SequenceEqual([2, 3, 1]), "random() takes seed, sample and stream.");

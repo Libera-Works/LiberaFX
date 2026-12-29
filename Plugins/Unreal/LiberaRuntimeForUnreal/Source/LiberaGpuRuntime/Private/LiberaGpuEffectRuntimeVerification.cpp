@@ -274,14 +274,12 @@ bool ULiberaGpuEffectRuntime::VerifyGpuSmoke(FString& report)
         return false;
     }
     auto alive = 0;
-    auto firstCustom2 = 0.0f;
     for (auto i = 0; i < sampleCount; ++i)
     {
         uint32 live = 0;
         FMemory::Memcpy(&live, bytes.GetData() + i * kLbGpuParticleStrideBytes + kLbGpuParticleAliveOffset, sizeof(live));
         if (live == 0) continue;
         ++alive;
-        if (alive == 1) FMemory::Memcpy(&firstCustom2, bytes.GetData() + i * kLbGpuParticleStrideBytes + kLbGpuParticleCustom2Offset, sizeof(firstCustom2));
         for (auto offset = 0; offset < 64; offset += 4)
         {
             uint32 bits = 0;
@@ -293,8 +291,8 @@ bool ULiberaGpuEffectRuntime::VerifyGpuSmoke(FString& report)
             }
         }
     }
-    report = FString::Printf(TEXT("GpuRegisterInterpreter capacity=%d sampled=%d alive=%d nativeTextures=%d custom2=%.3f pixelCount=%u"),
-        state->Capacity, sampleCount, alive, state->Textures.Num(), firstCustom2, state->PixelCount);
+    report = FString::Printf(TEXT("GpuRegisterInterpreter capacity=%d sampled=%d alive=%d nativeTextures=%d pixelCount=%u"),
+        state->Capacity, sampleCount, alive, state->Textures.Num(), state->PixelCount);
     return alive > 0;
 }
 

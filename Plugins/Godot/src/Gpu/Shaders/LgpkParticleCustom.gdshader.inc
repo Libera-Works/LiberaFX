@@ -11,5 +11,5 @@ uint GpuParticleCustomBits(float index, uint lane) {
     uint bits=uint(packed[c])|(uint(packed[c+1u])<<16u);
     return bits;
 }
-#define LIBERA_PARTICLE_CUSTOM_READ(particle,channel,kind) ((channel)<3u?particle.custom0[channel]:ParticleCustomDecodeBits(GpuParticleCustomBits(particle.index,(channel)-3u),kind))
+#define LIBERA_PARTICLE_CUSTOM_READ(particle,channel,kind) ParticleCustomDecodeBits(GpuParticleCustomBits(particle.index,channel),kind)
 )LGPK"

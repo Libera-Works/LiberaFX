@@ -18,12 +18,12 @@ internal static class TwinFixtures
             @Lifetime = 1000000;
             @Size = float2(0.09, 0.09);
             @Color = float4(3, 2.4, 1.2, 1);
-            @Custom0 = particleId;
+            @Number = particleId;
             """, """
-            let a = time * 1.7 + @Custom0 * 1.0472;
+            let a = time * 1.7 + @Number * 1.0472;
             let r = 1.6 + 0.4 * sin(a * 3);
-            @Position = float3(cos(a) * r, 1 + 0.6 * sin(a * 2 + @Custom0), sin(a) * r);
-            """);
+            @Position = float3(cos(a) * r, 1 + 0.6 * sin(a * 2 + @Number), sin(a) * r);
+            """, new LiberaFx.Converter.Gpu.AttributeDeclaration("Number", LiberaFx.Converter.Gpu.GpuType.Float));
         var gpuSparks = GlowGpuParticle(root, "Sparks", capacity: 1024, rate: 120, burst: 0, """
             let k = floor(random(@Seed + 3u) * 6);
             let a = time * 1.7 + k * 1.0472;

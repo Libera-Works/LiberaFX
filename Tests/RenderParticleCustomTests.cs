@@ -16,7 +16,7 @@ internal static class RenderParticleCustomTests
     internal static void Run()
     {
         // The pin has the attribute's type, and the program reads the attribute.
-        foreach (var (name, type, port) in new[] { ("Glow", GpuType.Float, "Float"), ("Heat", GpuType.Float3, "FloatX3"), ("Hot", GpuType.Bool, "Float"), ("Custom1", GpuType.Float, "Float") })
+        foreach (var (name, type, port) in new[] { ("Glow", GpuType.Float, "Float"), ("Heat", GpuType.Float3, "FloatX3"), ("Hot", GpuType.Bool, "Float") })
         {
             var read = Read(name, type);
             Require(Port(read) == port, $"{name}: the Value pin is {port}");
@@ -25,11 +25,11 @@ internal static class RenderParticleCustomTests
         }
         // Nothing writes Spare: it is not stored and reads 0.
         GpuRenderGraph.Compile(Renderer(Read("Spare", GpuType.Float2)), State());
-        Refused(Read("Gone", GpuType.Float), "does not have (it has: Custom0, Custom1, Custom2, Glow, Heat, Hot, Count, Spare)");
+        Refused(Read("Gone", GpuType.Float), "does not have (it has: Glow, Heat, Hot, Count, Spare)");
         Refused(Read("Count", GpuType.Int), "cannot read whole numbers");
         Refused(Read("Heat", GpuType.Float), "it is Float3");
         Refused(Node() with { Parameters = [new("slot", "int", JsonSerializer.SerializeToElement(1))] }, "choose the attribute by its name");
-        Require(RenderParticleCustomSchema.Choices(State().Program).Select(item => item.Id).SequenceEqual(["Custom0", "Custom1", "Custom2", "Glow", "Heat", "Hot", "Spare"]),
+        Require(RenderParticleCustomSchema.Choices(State().Program).Select(item => item.Id).SequenceEqual(["Glow", "Heat", "Hot", "Spare"]),
             "the list has the named attributes without whole numbers");
 
         Require(ParticleMaterialBindings.GpuAttribute(new("Custom0", GpuType.Float)) == "GpuCustom:15dbd6463a43efe33b8e449f7ac2fa63",

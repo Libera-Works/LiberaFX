@@ -6,9 +6,12 @@ internal static partial class Program
     private static void VerifyLifetimeBounds()
     {
         const string Move = "@Position += @Velocity * dt;";
+        List<AttributeDeclaration> attributes = [.. ParticleAbi.Attributes, new("Power", GpuType.Float)];
+        var options = new DslLoweringOptions { AttributeDeclarations = attributes };
         double Bound(string spawn, string update = Move) => GpuLifetimeBound.Of(GpuSamples.CreateEmitter() with
         {
-            Kernels = [GpuDsl.Compile(spawn, "spawn", KernelStage.Spawn), GpuDsl.Compile(update, "update", KernelStage.Update)]
+            Attributes = attributes,
+            Kernels = [GpuDsl.Compile(spawn, "spawn", KernelStage.Spawn, options: options), GpuDsl.Compile(update, "update", KernelStage.Update, options: options)]
         });
         void Seconds(double expected, double actual, string what) =>
             Check(actual >= expected && actual <= expected + Math.Max(expected, 1) * 1e-3, $"{what}: {actual} s, expected {expected} s.");
@@ -27,7 +30,7 @@ internal static partial class Program
         Seconds(5, Bound("@Lifetime = clamp(time * 3, 1, 5);"), "clamp bounds a value that has none");
         Seconds(4, Bound("@Lifetime = scalability(0.25, 0.5, 1, 2, 4);"), "The longest tier of Scalability");
         Seconds(6, Bound("@Lifetime = select(greaterthan(random(@Seed), 0.5), 2, 6);"), "Both branches of select");
-        Seconds(2, Bound("@Custom0 = random(@Seed) * 2;\n@Lifetime = 2;", "@Lifetime = max(@Custom0, 0.5);\n" + Move), "Lifetime from a custom attribute");
+        Seconds(2, Bound("@Power = random(@Seed) * 2;\n@Lifetime = 2;", "@Lifetime = max(@Power, 0.5);\n" + Move), "Lifetime from a custom attribute");
         None(Bound("@Lifetime = time;"), "Lifetime from the effect time");
         None(Bound("@Lifetime = 1 / random(@Seed);"), "Division by a value that can be near 0");
         // Update changes Lifetime.

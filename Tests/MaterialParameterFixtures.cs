@@ -339,7 +339,7 @@ internal static partial class MaterialParameterFixtures
     {
         var program = new GpuEditorState().Program;
         var flow = program.Flow.Single(item => item.Kind == FlowKind.RenderSprite);
-        List<AttributeDeclaration> attributes = [.. program.Attributes, Look, Tint, Flag, Count];
+        List<AttributeDeclaration> attributes = [.. program.Attributes, new(Custom, GpuType.Float), Look, Tint, Flag, Count];
         var options = new DslLoweringOptions { AttributeDeclarations = attributes };
         var state = new GpuEditorState() with
         {

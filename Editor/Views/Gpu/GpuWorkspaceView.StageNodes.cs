@@ -64,14 +64,11 @@ public partial class GpuWorkspaceView
     private (string Key, bool IsUniform, GpuType Type, Button Pin, IPointer Pointer, GpuConnectionCurve Preview, Point Start, Point Latest)? _stageInputDrag;
     private readonly List<OutputWireVisual> _outputWires = [];
     private readonly List<InputWireVisual> _inputWires = [];
-    private readonly Dictionary<string, string> _customAttributeLabels = [];
     private readonly HashSet<string> _visibleOutputAttributes =
         ["Position", "Velocity", "Color", "Size", "Rotation", "Age", "Lifetime"];
 
     private string AttributePinLabel(string attrId) =>
-        _customAttributeLabels.TryGetValue(attrId, out var customName) && !string.IsNullOrWhiteSpace(customName)
-            ? customName
-            : LocalizationService.Shared.GetOrDefault("Gpu.Attribute." + attrId, attrId);
+        LocalizationService.Shared.GetOrDefault("Gpu.Attribute." + attrId, attrId);
 
     private void ClearStageOutput()
     {
@@ -251,7 +248,7 @@ public partial class GpuWorkspaceView
         var particleItems = new List<(string Key, string Label, GpuType Type, bool IsUniform)>();
         foreach (var attr in vm.State.Program.Attributes)
         {
-            if (attr.Id is "Alive" or "Custom0" or "Custom1" or "Custom2" &&
+            if (attr.Id == "Alive" &&
                 !_visibleOutputAttributes.Contains(attr.Id) &&
                 !k.Nodes.Any(n => n.Op == GpuOp.ReadAttribute && n.Attribute == attr.Id) &&
                 !k.Writes.Any(w => w.Attribute == attr.Id))

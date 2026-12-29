@@ -39,7 +39,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuParticleLayout {
     uint32_t fieldMappingRowCount;
     uint32_t packetVersion, metadataVersion;
     uint32_t attributeCount;          /* built-in LGPK slots */
-    uint32_t attributeTypes[12];      /* the value type of each built-in slot */
+    uint32_t attributeTypes[9];      /* the value type of each built-in slot */
     uint32_t uniformCount;
     uint32_t uniformByteOffsets[10];  /* capacity, count, spawnStart, spawnCount, deltaTime, time, emitterSeed,
                                          spawnTotal (#213), emitterPosition, padding */

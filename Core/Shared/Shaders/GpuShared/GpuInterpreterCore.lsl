@@ -15,7 +15,7 @@ bool LiberaGpuFiniteParticle(LiberaParticle p)
     return LiberaGpuIsFinite(float4(LiberaParticleGetPosition(p), LiberaParticleGetAge(p))) &&
         LiberaGpuIsFinite(float4(LiberaParticleGetVelocity(p), LiberaParticleGetLifetime(p))) &&
         LiberaGpuIsFinite(LiberaParticleGetColor(p)) &&
-        LiberaGpuIsFinite(float4(LiberaParticleGetSize(p), LiberaParticleGetRotation(p), LiberaParticleGetCustom0(p)));
+        LiberaGpuIsFinite(float4(LiberaParticleGetSize(p), LiberaParticleGetRotation(p), 0.0));
 }
 
 uint LiberaGpuInstructionCount() { return LIBERA_LOAD(Instructions, 0u).w; }

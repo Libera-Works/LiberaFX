@@ -104,12 +104,15 @@ public static partial class ParticleSamples
     }
 
     // A GPU Particle with the given Spawn and Update programs, an Emission (rate + burst) and one Sprite renderer.
-    internal static Guid GlowGpuParticle(Builder root, string name, uint capacity, double rate, double burst, string spawn, string update)
+    internal static Guid GlowGpuParticle(Builder root, string name, uint capacity, double rate, double burst, string spawn, string update, params AttributeDeclaration[] own)
     {
+        List<AttributeDeclaration> attributes = [.. ParticleAbi.Attributes, .. own];
+        var options = new DslLoweringOptions { AttributeDeclarations = attributes };
         var program = GpuSamples.CreateEmitter(capacity) with
         {
+            Attributes = attributes,
             Id = "glow" + name.Replace(" ", string.Empty, StringComparison.Ordinal),
-            Kernels = [GpuDsl.Compile(spawn, "spawn", KernelStage.Spawn), GpuDsl.Compile(update, "update", KernelStage.Update)]
+            Kernels = [GpuDsl.Compile(spawn, "spawn", KernelStage.Spawn, options: options), GpuDsl.Compile(update, "update", KernelStage.Update, options: options)]
         };
         var state = new GpuEditorState
         {

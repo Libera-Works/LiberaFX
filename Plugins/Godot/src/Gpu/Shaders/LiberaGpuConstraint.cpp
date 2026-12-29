@@ -61,14 +61,14 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
 // The GPU particle record (docs/design/particle-layout.md).
 // The packet slot of a program's first named attribute word.
-#define LIBERA_PARTICLE_NAMED_SLOT 12u
+#define LIBERA_PARTICLE_NAMED_SLOT 9u
 struct LiberaParticle
 {
     vec4 positionAge; // Position xyz, Age w
     vec4 velocityLifetime; // Velocity xyz, Lifetime w
     vec4 color; // Color xyzw
-    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
-    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+    vec4 sizeRotation; // Size xy, Rotation z
+    uvec4 seedAlive; // Seed x, Alive y
 };
 // A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
 #define LiberaParticle_ROWS 5u
@@ -177,12 +177,6 @@ uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
 void LiberaEventSetNames(inout LiberaParticle p, uint names) { p.seedAlive.y = names; }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
-float LiberaParticleGetCustom0(LiberaParticle p) { return p.sizeRotation.w; }
-void LiberaParticleSetCustom0(inout LiberaParticle p, float value) { p.sizeRotation.w = value; }
-float LiberaParticleGetCustom1(LiberaParticle p) { return asfloat(p.seedAlive.z); }
-void LiberaParticleSetCustom1(inout LiberaParticle p, float value) { p.seedAlive.z = asuint(value); }
-float LiberaParticleGetCustom2(LiberaParticle p) { return asfloat(p.seedAlive.w); }
-void LiberaParticleSetCustom2(inout LiberaParticle p, float value) { p.seedAlive.w = asuint(value); }
 // All bytes zero: no particle.
 LiberaParticle LiberaParticleEmpty()
 {
@@ -205,9 +199,6 @@ uvec4 LiberaParticleAttribute(LiberaParticle p, uint slot)
     if (slot == 5u) return asuint(vec4(p.positionAge.w, 0.0, 0.0, 0.0));
     if (slot == 6u) return asuint(vec4(p.velocityLifetime.w, 0.0, 0.0, 0.0));
     if (slot == 7u) return uvec4(p.seedAlive.y != 0u ? 1u : 0u, 0u, 0u, 0u);
-    if (slot == 9u) return asuint(vec4(p.sizeRotation.w, 0.0, 0.0, 0.0));
-    if (slot == 10u) return uvec4(p.seedAlive.z, 0u, 0u, 0u);
-    if (slot == 11u) return uvec4(p.seedAlive.w, 0u, 0u, 0u);
     return uvec4(p.seedAlive.x, 0u, 0u, 0u);
 }
 void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
@@ -216,15 +207,11 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
     if (slot == 0u) p.positionAge.xyz = v.xyz;
     else if (slot == 1u) p.velocityLifetime.xyz = v.xyz;
     else if (slot == 2u) p.color = v;
-)LFX"
-R"LFX(    else if (slot == 3u) p.sizeRotation.xy = v.xy;
+    else if (slot == 3u) p.sizeRotation.xy = v.xy;
     else if (slot == 4u) p.sizeRotation.z = v.x;
     else if (slot == 5u) p.positionAge.w = v.x;
     else if (slot == 6u) p.velocityLifetime.w = v.x;
     else if (slot == 7u) p.seedAlive.y = bits.x != 0u ? 1u : 0u;
-    else if (slot == 9u) p.sizeRotation.w = v.x;
-    else if (slot == 10u) p.seedAlive.z = bits.x;
-    else if (slot == 11u) p.seedAlive.w = bits.x;
     else p.seedAlive.x = bits.x;
 }
 #endif
@@ -249,7 +236,8 @@ void LiberaConstraintStoreWord(uint slot, uint offset, uint value)
 // non-finite value pins it (0).
 float LiberaConstraintInvMass(uint slot)
 {
-    float w = asfloat(LiberaConstraintWord(slot, pc.InvMassOffset));
+)LFX"
+R"LFX(    float w = asfloat(LiberaConstraintWord(slot, pc.InvMassOffset));
     return isfinite(w) && w > 0.0 ? w : 0.0;
 }
 
@@ -486,8 +474,7 @@ void SolveMain(uvec3 id)
         _Positions[targetIndex]=vec4(xi, 1.0);
         return;
     }
-)LFX"
-R"LFX(    uint iterations = max(pc.Iterations, 1u);
+    uint iterations = max(pc.Iterations, 1u);
     bool firstIteration = passIndex % iterations == 0u;
     bool lastIteration = passIndex % iterations == iterations - 1u;
     bool lastPass = passIndex + 1u >= iterations * max(pc.Substeps, 1u);
@@ -499,7 +486,8 @@ R"LFX(    uint iterations = max(pc.Iterations, 1u);
     vec4 highLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(3u, i)];
     float multipliers[8];
     multipliers[0] = lowLinks.x; multipliers[1] = lowLinks.y; multipliers[2] = lowLinks.z; multipliers[3] = lowLinks.w;
-    multipliers[4] = highLinks.x; multipliers[5] = highLinks.y; multipliers[6] = highLinks.z; multipliers[7] = highLinks.w;
+)LFX"
+R"LFX(    multipliers[4] = highLinks.x; multipliers[5] = highLinks.y; multipliers[6] = highLinks.z; multipliers[7] = highLinks.w;
     vec3 updated = LiberaParticleGetPosition(LiberaLoad__Particles(i));
     float wi = LiberaConstraintInvMass(i);
     float scaleI = LiberaConstraintRestScale(i);
@@ -740,8 +728,7 @@ void LinkMain(uvec3 id)
                     if (!given) bend = oldWord[m] >> 31;
                 }
             word = best | (bend << 31);
-)LFX"
-R"LFX(            if (rest < -0.5 && rest > -1.5 && max(best, boundId) >= pc.FirstNew)
+            if (rest < -0.5 && rest > -1.5 && max(best, boundId) >= pc.FirstNew)
             {
                 float born = length(LiberaConstraintStepStart(i) - LiberaConstraintStepStart((best - 1u) % capacity));
                 if (isfinite(born)) rest = born;
@@ -820,14 +807,14 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
 // The GPU particle record (docs/design/particle-layout.md).
 // The packet slot of a program's first named attribute word.
-#define LIBERA_PARTICLE_NAMED_SLOT 12u
+#define LIBERA_PARTICLE_NAMED_SLOT 9u
 struct LiberaParticle
 {
     vec4 positionAge; // Position xyz, Age w
     vec4 velocityLifetime; // Velocity xyz, Lifetime w
     vec4 color; // Color xyzw
-    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
-    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+    vec4 sizeRotation; // Size xy, Rotation z
+    uvec4 seedAlive; // Seed x, Alive y
 };
 // A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
 #define LiberaParticle_ROWS 5u
@@ -936,12 +923,6 @@ uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
 void LiberaEventSetNames(inout LiberaParticle p, uint names) { p.seedAlive.y = names; }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
-float LiberaParticleGetCustom0(LiberaParticle p) { return p.sizeRotation.w; }
-void LiberaParticleSetCustom0(inout LiberaParticle p, float value) { p.sizeRotation.w = value; }
-float LiberaParticleGetCustom1(LiberaParticle p) { return asfloat(p.seedAlive.z); }
-void LiberaParticleSetCustom1(inout LiberaParticle p, float value) { p.seedAlive.z = asuint(value); }
-float LiberaParticleGetCustom2(LiberaParticle p) { return asfloat(p.seedAlive.w); }
-void LiberaParticleSetCustom2(inout LiberaParticle p, float value) { p.seedAlive.w = asuint(value); }
 // All bytes zero: no particle.
 LiberaParticle LiberaParticleEmpty()
 {
@@ -964,9 +945,6 @@ uvec4 LiberaParticleAttribute(LiberaParticle p, uint slot)
     if (slot == 5u) return asuint(vec4(p.positionAge.w, 0.0, 0.0, 0.0));
     if (slot == 6u) return asuint(vec4(p.velocityLifetime.w, 0.0, 0.0, 0.0));
     if (slot == 7u) return uvec4(p.seedAlive.y != 0u ? 1u : 0u, 0u, 0u, 0u);
-    if (slot == 9u) return asuint(vec4(p.sizeRotation.w, 0.0, 0.0, 0.0));
-    if (slot == 10u) return uvec4(p.seedAlive.z, 0u, 0u, 0u);
-    if (slot == 11u) return uvec4(p.seedAlive.w, 0u, 0u, 0u);
     return uvec4(p.seedAlive.x, 0u, 0u, 0u);
 }
 void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
@@ -975,15 +953,11 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
     if (slot == 0u) p.positionAge.xyz = v.xyz;
     else if (slot == 1u) p.velocityLifetime.xyz = v.xyz;
     else if (slot == 2u) p.color = v;
-)LFX"
-R"LFX(    else if (slot == 3u) p.sizeRotation.xy = v.xy;
+    else if (slot == 3u) p.sizeRotation.xy = v.xy;
     else if (slot == 4u) p.sizeRotation.z = v.x;
     else if (slot == 5u) p.positionAge.w = v.x;
     else if (slot == 6u) p.velocityLifetime.w = v.x;
     else if (slot == 7u) p.seedAlive.y = bits.x != 0u ? 1u : 0u;
-    else if (slot == 9u) p.sizeRotation.w = v.x;
-    else if (slot == 10u) p.seedAlive.z = bits.x;
-    else if (slot == 11u) p.seedAlive.w = bits.x;
     else p.seedAlive.x = bits.x;
 }
 #endif
@@ -1008,7 +982,8 @@ void LiberaConstraintStoreWord(uint slot, uint offset, uint value)
 // non-finite value pins it (0).
 float LiberaConstraintInvMass(uint slot)
 {
-    float w = asfloat(LiberaConstraintWord(slot, pc.InvMassOffset));
+)LFX"
+R"LFX(    float w = asfloat(LiberaConstraintWord(slot, pc.InvMassOffset));
     return isfinite(w) && w > 0.0 ? w : 0.0;
 }
 
@@ -1245,8 +1220,7 @@ void SolveMain(uvec3 id)
         _Positions[targetIndex]=vec4(xi, 1.0);
         return;
     }
-)LFX"
-R"LFX(    uint iterations = max(pc.Iterations, 1u);
+    uint iterations = max(pc.Iterations, 1u);
     bool firstIteration = passIndex % iterations == 0u;
     bool lastIteration = passIndex % iterations == iterations - 1u;
     bool lastPass = passIndex + 1u >= iterations * max(pc.Substeps, 1u);
@@ -1258,7 +1232,8 @@ R"LFX(    uint iterations = max(pc.Iterations, 1u);
     vec4 highLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(3u, i)];
     float multipliers[8];
     multipliers[0] = lowLinks.x; multipliers[1] = lowLinks.y; multipliers[2] = lowLinks.z; multipliers[3] = lowLinks.w;
-    multipliers[4] = highLinks.x; multipliers[5] = highLinks.y; multipliers[6] = highLinks.z; multipliers[7] = highLinks.w;
+)LFX"
+R"LFX(    multipliers[4] = highLinks.x; multipliers[5] = highLinks.y; multipliers[6] = highLinks.z; multipliers[7] = highLinks.w;
     vec3 updated = LiberaParticleGetPosition(LiberaLoad__Particles(i));
     float wi = LiberaConstraintInvMass(i);
     float scaleI = LiberaConstraintRestScale(i);
@@ -1499,8 +1474,7 @@ void LinkMain(uvec3 id)
                     if (!given) bend = oldWord[m] >> 31;
                 }
             word = best | (bend << 31);
-)LFX"
-R"LFX(            if (rest < -0.5 && rest > -1.5 && max(best, boundId) >= pc.FirstNew)
+            if (rest < -0.5 && rest > -1.5 && max(best, boundId) >= pc.FirstNew)
             {
                 float born = length(LiberaConstraintStepStart(i) - LiberaConstraintStepStart((best - 1u) % capacity));
                 if (isfinite(born)) rest = born;
@@ -1579,14 +1553,14 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
 // The GPU particle record (docs/design/particle-layout.md).
 // The packet slot of a program's first named attribute word.
-#define LIBERA_PARTICLE_NAMED_SLOT 12u
+#define LIBERA_PARTICLE_NAMED_SLOT 9u
 struct LiberaParticle
 {
     vec4 positionAge; // Position xyz, Age w
     vec4 velocityLifetime; // Velocity xyz, Lifetime w
     vec4 color; // Color xyzw
-    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
-    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+    vec4 sizeRotation; // Size xy, Rotation z
+    uvec4 seedAlive; // Seed x, Alive y
 };
 // A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
 #define LiberaParticle_ROWS 5u
@@ -1695,12 +1669,6 @@ uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
 void LiberaEventSetNames(inout LiberaParticle p, uint names) { p.seedAlive.y = names; }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
-float LiberaParticleGetCustom0(LiberaParticle p) { return p.sizeRotation.w; }
-void LiberaParticleSetCustom0(inout LiberaParticle p, float value) { p.sizeRotation.w = value; }
-float LiberaParticleGetCustom1(LiberaParticle p) { return asfloat(p.seedAlive.z); }
-void LiberaParticleSetCustom1(inout LiberaParticle p, float value) { p.seedAlive.z = asuint(value); }
-float LiberaParticleGetCustom2(LiberaParticle p) { return asfloat(p.seedAlive.w); }
-void LiberaParticleSetCustom2(inout LiberaParticle p, float value) { p.seedAlive.w = asuint(value); }
 // All bytes zero: no particle.
 LiberaParticle LiberaParticleEmpty()
 {
@@ -1723,9 +1691,6 @@ uvec4 LiberaParticleAttribute(LiberaParticle p, uint slot)
     if (slot == 5u) return asuint(vec4(p.positionAge.w, 0.0, 0.0, 0.0));
     if (slot == 6u) return asuint(vec4(p.velocityLifetime.w, 0.0, 0.0, 0.0));
     if (slot == 7u) return uvec4(p.seedAlive.y != 0u ? 1u : 0u, 0u, 0u, 0u);
-    if (slot == 9u) return asuint(vec4(p.sizeRotation.w, 0.0, 0.0, 0.0));
-    if (slot == 10u) return uvec4(p.seedAlive.z, 0u, 0u, 0u);
-    if (slot == 11u) return uvec4(p.seedAlive.w, 0u, 0u, 0u);
     return uvec4(p.seedAlive.x, 0u, 0u, 0u);
 }
 void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
@@ -1734,15 +1699,11 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
     if (slot == 0u) p.positionAge.xyz = v.xyz;
     else if (slot == 1u) p.velocityLifetime.xyz = v.xyz;
     else if (slot == 2u) p.color = v;
-)LFX"
-R"LFX(    else if (slot == 3u) p.sizeRotation.xy = v.xy;
+    else if (slot == 3u) p.sizeRotation.xy = v.xy;
     else if (slot == 4u) p.sizeRotation.z = v.x;
     else if (slot == 5u) p.positionAge.w = v.x;
     else if (slot == 6u) p.velocityLifetime.w = v.x;
     else if (slot == 7u) p.seedAlive.y = bits.x != 0u ? 1u : 0u;
-    else if (slot == 9u) p.sizeRotation.w = v.x;
-    else if (slot == 10u) p.seedAlive.z = bits.x;
-    else if (slot == 11u) p.seedAlive.w = bits.x;
     else p.seedAlive.x = bits.x;
 }
 #endif
@@ -1767,7 +1728,8 @@ void LiberaConstraintStoreWord(uint slot, uint offset, uint value)
 // non-finite value pins it (0).
 float LiberaConstraintInvMass(uint slot)
 {
-    float w = asfloat(LiberaConstraintWord(slot, pc.InvMassOffset));
+)LFX"
+R"LFX(    float w = asfloat(LiberaConstraintWord(slot, pc.InvMassOffset));
     return isfinite(w) && w > 0.0 ? w : 0.0;
 }
 
@@ -2004,8 +1966,7 @@ void SolveMain(uvec3 id)
         _Positions[targetIndex]=vec4(xi, 1.0);
         return;
     }
-)LFX"
-R"LFX(    uint iterations = max(pc.Iterations, 1u);
+    uint iterations = max(pc.Iterations, 1u);
     bool firstIteration = passIndex % iterations == 0u;
     bool lastIteration = passIndex % iterations == iterations - 1u;
     bool lastPass = passIndex + 1u >= iterations * max(pc.Substeps, 1u);
@@ -2017,7 +1978,8 @@ R"LFX(    uint iterations = max(pc.Iterations, 1u);
     vec4 highLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(3u, i)];
     float multipliers[8];
     multipliers[0] = lowLinks.x; multipliers[1] = lowLinks.y; multipliers[2] = lowLinks.z; multipliers[3] = lowLinks.w;
-    multipliers[4] = highLinks.x; multipliers[5] = highLinks.y; multipliers[6] = highLinks.z; multipliers[7] = highLinks.w;
+)LFX"
+R"LFX(    multipliers[4] = highLinks.x; multipliers[5] = highLinks.y; multipliers[6] = highLinks.z; multipliers[7] = highLinks.w;
     vec3 updated = LiberaParticleGetPosition(LiberaLoad__Particles(i));
     float wi = LiberaConstraintInvMass(i);
     float scaleI = LiberaConstraintRestScale(i);
@@ -2258,8 +2220,7 @@ void LinkMain(uvec3 id)
                     if (!given) bend = oldWord[m] >> 31;
                 }
             word = best | (bend << 31);
-)LFX"
-R"LFX(            if (rest < -0.5 && rest > -1.5 && max(best, boundId) >= pc.FirstNew)
+            if (rest < -0.5 && rest > -1.5 && max(best, boundId) >= pc.FirstNew)
             {
                 float born = length(LiberaConstraintStepStart(i) - LiberaConstraintStepStart((best - 1u) % capacity));
                 if (isfinite(born)) rest = born;
@@ -2338,14 +2299,14 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
 // The GPU particle record (docs/design/particle-layout.md).
 // The packet slot of a program's first named attribute word.
-#define LIBERA_PARTICLE_NAMED_SLOT 12u
+#define LIBERA_PARTICLE_NAMED_SLOT 9u
 struct LiberaParticle
 {
     vec4 positionAge; // Position xyz, Age w
     vec4 velocityLifetime; // Velocity xyz, Lifetime w
     vec4 color; // Color xyzw
-    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
-    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+    vec4 sizeRotation; // Size xy, Rotation z
+    uvec4 seedAlive; // Seed x, Alive y
 };
 // A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
 #define LiberaParticle_ROWS 5u
@@ -2454,12 +2415,6 @@ uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
 void LiberaEventSetNames(inout LiberaParticle p, uint names) { p.seedAlive.y = names; }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
-float LiberaParticleGetCustom0(LiberaParticle p) { return p.sizeRotation.w; }
-void LiberaParticleSetCustom0(inout LiberaParticle p, float value) { p.sizeRotation.w = value; }
-float LiberaParticleGetCustom1(LiberaParticle p) { return asfloat(p.seedAlive.z); }
-void LiberaParticleSetCustom1(inout LiberaParticle p, float value) { p.seedAlive.z = asuint(value); }
-float LiberaParticleGetCustom2(LiberaParticle p) { return asfloat(p.seedAlive.w); }
-void LiberaParticleSetCustom2(inout LiberaParticle p, float value) { p.seedAlive.w = asuint(value); }
 // All bytes zero: no particle.
 LiberaParticle LiberaParticleEmpty()
 {
@@ -2482,9 +2437,6 @@ uvec4 LiberaParticleAttribute(LiberaParticle p, uint slot)
     if (slot == 5u) return asuint(vec4(p.positionAge.w, 0.0, 0.0, 0.0));
     if (slot == 6u) return asuint(vec4(p.velocityLifetime.w, 0.0, 0.0, 0.0));
     if (slot == 7u) return uvec4(p.seedAlive.y != 0u ? 1u : 0u, 0u, 0u, 0u);
-    if (slot == 9u) return asuint(vec4(p.sizeRotation.w, 0.0, 0.0, 0.0));
-    if (slot == 10u) return uvec4(p.seedAlive.z, 0u, 0u, 0u);
-    if (slot == 11u) return uvec4(p.seedAlive.w, 0u, 0u, 0u);
     return uvec4(p.seedAlive.x, 0u, 0u, 0u);
 }
 void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
@@ -2493,15 +2445,11 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
     if (slot == 0u) p.positionAge.xyz = v.xyz;
     else if (slot == 1u) p.velocityLifetime.xyz = v.xyz;
     else if (slot == 2u) p.color = v;
-)LFX"
-R"LFX(    else if (slot == 3u) p.sizeRotation.xy = v.xy;
+    else if (slot == 3u) p.sizeRotation.xy = v.xy;
     else if (slot == 4u) p.sizeRotation.z = v.x;
     else if (slot == 5u) p.positionAge.w = v.x;
     else if (slot == 6u) p.velocityLifetime.w = v.x;
     else if (slot == 7u) p.seedAlive.y = bits.x != 0u ? 1u : 0u;
-    else if (slot == 9u) p.sizeRotation.w = v.x;
-    else if (slot == 10u) p.seedAlive.z = bits.x;
-    else if (slot == 11u) p.seedAlive.w = bits.x;
     else p.seedAlive.x = bits.x;
 }
 #endif
@@ -2526,7 +2474,8 @@ void LiberaConstraintStoreWord(uint slot, uint offset, uint value)
 // non-finite value pins it (0).
 float LiberaConstraintInvMass(uint slot)
 {
-    float w = asfloat(LiberaConstraintWord(slot, pc.InvMassOffset));
+)LFX"
+R"LFX(    float w = asfloat(LiberaConstraintWord(slot, pc.InvMassOffset));
     return isfinite(w) && w > 0.0 ? w : 0.0;
 }
 
@@ -2763,8 +2712,7 @@ void SolveMain(uvec3 id)
         _Positions[targetIndex]=vec4(xi, 1.0);
         return;
     }
-)LFX"
-R"LFX(    uint iterations = max(pc.Iterations, 1u);
+    uint iterations = max(pc.Iterations, 1u);
     bool firstIteration = passIndex % iterations == 0u;
     bool lastIteration = passIndex % iterations == iterations - 1u;
     bool lastPass = passIndex + 1u >= iterations * max(pc.Substeps, 1u);
@@ -2776,7 +2724,8 @@ R"LFX(    uint iterations = max(pc.Iterations, 1u);
     vec4 highLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(3u, i)];
     float multipliers[8];
     multipliers[0] = lowLinks.x; multipliers[1] = lowLinks.y; multipliers[2] = lowLinks.z; multipliers[3] = lowLinks.w;
-    multipliers[4] = highLinks.x; multipliers[5] = highLinks.y; multipliers[6] = highLinks.z; multipliers[7] = highLinks.w;
+)LFX"
+R"LFX(    multipliers[4] = highLinks.x; multipliers[5] = highLinks.y; multipliers[6] = highLinks.z; multipliers[7] = highLinks.w;
     vec3 updated = LiberaParticleGetPosition(LiberaLoad__Particles(i));
     float wi = LiberaConstraintInvMass(i);
     float scaleI = LiberaConstraintRestScale(i);
@@ -3017,8 +2966,7 @@ void LinkMain(uvec3 id)
                     if (!given) bend = oldWord[m] >> 31;
                 }
             word = best | (bend << 31);
-)LFX"
-R"LFX(            if (rest < -0.5 && rest > -1.5 && max(best, boundId) >= pc.FirstNew)
+            if (rest < -0.5 && rest > -1.5 && max(best, boundId) >= pc.FirstNew)
             {
                 float born = length(LiberaConstraintStepStart(i) - LiberaConstraintStepStart((best - 1u) % capacity));
                 if (isfinite(born)) rest = born;
@@ -3097,14 +3045,14 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
 // The GPU particle record (docs/design/particle-layout.md).
 // The packet slot of a program's first named attribute word.
-#define LIBERA_PARTICLE_NAMED_SLOT 12u
+#define LIBERA_PARTICLE_NAMED_SLOT 9u
 struct LiberaParticle
 {
     vec4 positionAge; // Position xyz, Age w
     vec4 velocityLifetime; // Velocity xyz, Lifetime w
     vec4 color; // Color xyzw
-    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
-    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+    vec4 sizeRotation; // Size xy, Rotation z
+    uvec4 seedAlive; // Seed x, Alive y
 };
 // A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
 #define LiberaParticle_ROWS 5u
@@ -3213,12 +3161,6 @@ uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
 void LiberaEventSetNames(inout LiberaParticle p, uint names) { p.seedAlive.y = names; }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
-float LiberaParticleGetCustom0(LiberaParticle p) { return p.sizeRotation.w; }
-void LiberaParticleSetCustom0(inout LiberaParticle p, float value) { p.sizeRotation.w = value; }
-float LiberaParticleGetCustom1(LiberaParticle p) { return asfloat(p.seedAlive.z); }
-void LiberaParticleSetCustom1(inout LiberaParticle p, float value) { p.seedAlive.z = asuint(value); }
-float LiberaParticleGetCustom2(LiberaParticle p) { return asfloat(p.seedAlive.w); }
-void LiberaParticleSetCustom2(inout LiberaParticle p, float value) { p.seedAlive.w = asuint(value); }
 // All bytes zero: no particle.
 LiberaParticle LiberaParticleEmpty()
 {
@@ -3241,9 +3183,6 @@ uvec4 LiberaParticleAttribute(LiberaParticle p, uint slot)
     if (slot == 5u) return asuint(vec4(p.positionAge.w, 0.0, 0.0, 0.0));
     if (slot == 6u) return asuint(vec4(p.velocityLifetime.w, 0.0, 0.0, 0.0));
     if (slot == 7u) return uvec4(p.seedAlive.y != 0u ? 1u : 0u, 0u, 0u, 0u);
-    if (slot == 9u) return asuint(vec4(p.sizeRotation.w, 0.0, 0.0, 0.0));
-    if (slot == 10u) return uvec4(p.seedAlive.z, 0u, 0u, 0u);
-    if (slot == 11u) return uvec4(p.seedAlive.w, 0u, 0u, 0u);
     return uvec4(p.seedAlive.x, 0u, 0u, 0u);
 }
 void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
@@ -3252,15 +3191,11 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
     if (slot == 0u) p.positionAge.xyz = v.xyz;
     else if (slot == 1u) p.velocityLifetime.xyz = v.xyz;
     else if (slot == 2u) p.color = v;
-)LFX"
-R"LFX(    else if (slot == 3u) p.sizeRotation.xy = v.xy;
+    else if (slot == 3u) p.sizeRotation.xy = v.xy;
     else if (slot == 4u) p.sizeRotation.z = v.x;
     else if (slot == 5u) p.positionAge.w = v.x;
     else if (slot == 6u) p.velocityLifetime.w = v.x;
     else if (slot == 7u) p.seedAlive.y = bits.x != 0u ? 1u : 0u;
-    else if (slot == 9u) p.sizeRotation.w = v.x;
-    else if (slot == 10u) p.seedAlive.z = bits.x;
-    else if (slot == 11u) p.seedAlive.w = bits.x;
     else p.seedAlive.x = bits.x;
 }
 #endif
@@ -3285,7 +3220,8 @@ void LiberaConstraintStoreWord(uint slot, uint offset, uint value)
 // non-finite value pins it (0).
 float LiberaConstraintInvMass(uint slot)
 {
-    float w = asfloat(LiberaConstraintWord(slot, pc.InvMassOffset));
+)LFX"
+R"LFX(    float w = asfloat(LiberaConstraintWord(slot, pc.InvMassOffset));
     return isfinite(w) && w > 0.0 ? w : 0.0;
 }
 
@@ -3522,8 +3458,7 @@ void SolveMain(uvec3 id)
         _Positions[targetIndex]=vec4(xi, 1.0);
         return;
     }
-)LFX"
-R"LFX(    uint iterations = max(pc.Iterations, 1u);
+    uint iterations = max(pc.Iterations, 1u);
     bool firstIteration = passIndex % iterations == 0u;
     bool lastIteration = passIndex % iterations == iterations - 1u;
     bool lastPass = passIndex + 1u >= iterations * max(pc.Substeps, 1u);
@@ -3535,7 +3470,8 @@ R"LFX(    uint iterations = max(pc.Iterations, 1u);
     vec4 highLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(3u, i)];
     float multipliers[8];
     multipliers[0] = lowLinks.x; multipliers[1] = lowLinks.y; multipliers[2] = lowLinks.z; multipliers[3] = lowLinks.w;
-    multipliers[4] = highLinks.x; multipliers[5] = highLinks.y; multipliers[6] = highLinks.z; multipliers[7] = highLinks.w;
+)LFX"
+R"LFX(    multipliers[4] = highLinks.x; multipliers[5] = highLinks.y; multipliers[6] = highLinks.z; multipliers[7] = highLinks.w;
     vec3 updated = LiberaParticleGetPosition(LiberaLoad__Particles(i));
     float wi = LiberaConstraintInvMass(i);
     float scaleI = LiberaConstraintRestScale(i);
@@ -3776,8 +3712,7 @@ void LinkMain(uvec3 id)
                     if (!given) bend = oldWord[m] >> 31;
                 }
             word = best | (bend << 31);
-)LFX"
-R"LFX(            if (rest < -0.5 && rest > -1.5 && max(best, boundId) >= pc.FirstNew)
+            if (rest < -0.5 && rest > -1.5 && max(best, boundId) >= pc.FirstNew)
             {
                 float born = length(LiberaConstraintStepStart(i) - LiberaConstraintStepStart((best - 1u) % capacity));
                 if (isfinite(born)) rest = born;
@@ -3856,14 +3791,14 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
 // The GPU particle record (docs/design/particle-layout.md).
 // The packet slot of a program's first named attribute word.
-#define LIBERA_PARTICLE_NAMED_SLOT 12u
+#define LIBERA_PARTICLE_NAMED_SLOT 9u
 struct LiberaParticle
 {
     vec4 positionAge; // Position xyz, Age w
     vec4 velocityLifetime; // Velocity xyz, Lifetime w
     vec4 color; // Color xyzw
-    vec4 sizeRotation; // Size xy, Rotation z, Custom0 w
-    uvec4 seedAlive; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+    vec4 sizeRotation; // Size xy, Rotation z
+    uvec4 seedAlive; // Seed x, Alive y
 };
 // A particle buffer has rows of 16 bytes as its elements. Shaders load and store whole particles with these.
 #define LiberaParticle_ROWS 5u
@@ -3972,12 +3907,6 @@ uint LiberaEventGetNames(LiberaParticle p) { return p.seedAlive.y; }
 void LiberaEventSetNames(inout LiberaParticle p, uint names) { p.seedAlive.y = names; }
 uint LiberaParticleGetSeed(LiberaParticle p) { return p.seedAlive.x; }
 void LiberaParticleSetSeed(inout LiberaParticle p, uint value) { p.seedAlive.x = value; }
-float LiberaParticleGetCustom0(LiberaParticle p) { return p.sizeRotation.w; }
-void LiberaParticleSetCustom0(inout LiberaParticle p, float value) { p.sizeRotation.w = value; }
-float LiberaParticleGetCustom1(LiberaParticle p) { return asfloat(p.seedAlive.z); }
-void LiberaParticleSetCustom1(inout LiberaParticle p, float value) { p.seedAlive.z = asuint(value); }
-float LiberaParticleGetCustom2(LiberaParticle p) { return asfloat(p.seedAlive.w); }
-void LiberaParticleSetCustom2(inout LiberaParticle p, float value) { p.seedAlive.w = asuint(value); }
 // All bytes zero: no particle.
 LiberaParticle LiberaParticleEmpty()
 {
@@ -4000,9 +3929,6 @@ uvec4 LiberaParticleAttribute(LiberaParticle p, uint slot)
     if (slot == 5u) return asuint(vec4(p.positionAge.w, 0.0, 0.0, 0.0));
     if (slot == 6u) return asuint(vec4(p.velocityLifetime.w, 0.0, 0.0, 0.0));
     if (slot == 7u) return uvec4(p.seedAlive.y != 0u ? 1u : 0u, 0u, 0u, 0u);
-    if (slot == 9u) return asuint(vec4(p.sizeRotation.w, 0.0, 0.0, 0.0));
-    if (slot == 10u) return uvec4(p.seedAlive.z, 0u, 0u, 0u);
-    if (slot == 11u) return uvec4(p.seedAlive.w, 0u, 0u, 0u);
     return uvec4(p.seedAlive.x, 0u, 0u, 0u);
 }
 void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
@@ -4011,15 +3937,11 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
     if (slot == 0u) p.positionAge.xyz = v.xyz;
     else if (slot == 1u) p.velocityLifetime.xyz = v.xyz;
     else if (slot == 2u) p.color = v;
-)LFX"
-R"LFX(    else if (slot == 3u) p.sizeRotation.xy = v.xy;
+    else if (slot == 3u) p.sizeRotation.xy = v.xy;
     else if (slot == 4u) p.sizeRotation.z = v.x;
     else if (slot == 5u) p.positionAge.w = v.x;
     else if (slot == 6u) p.velocityLifetime.w = v.x;
     else if (slot == 7u) p.seedAlive.y = bits.x != 0u ? 1u : 0u;
-    else if (slot == 9u) p.sizeRotation.w = v.x;
-    else if (slot == 10u) p.seedAlive.z = bits.x;
-    else if (slot == 11u) p.seedAlive.w = bits.x;
     else p.seedAlive.x = bits.x;
 }
 #endif
@@ -4044,7 +3966,8 @@ void LiberaConstraintStoreWord(uint slot, uint offset, uint value)
 // non-finite value pins it (0).
 float LiberaConstraintInvMass(uint slot)
 {
-    float w = asfloat(LiberaConstraintWord(slot, pc.InvMassOffset));
+)LFX"
+R"LFX(    float w = asfloat(LiberaConstraintWord(slot, pc.InvMassOffset));
     return isfinite(w) && w > 0.0 ? w : 0.0;
 }
 
@@ -4281,8 +4204,7 @@ void SolveMain(uvec3 id)
         _Positions[targetIndex]=vec4(xi, 1.0);
         return;
     }
-)LFX"
-R"LFX(    uint iterations = max(pc.Iterations, 1u);
+    uint iterations = max(pc.Iterations, 1u);
     bool firstIteration = passIndex % iterations == 0u;
     bool lastIteration = passIndex % iterations == iterations - 1u;
     bool lastPass = passIndex + 1u >= iterations * max(pc.Substeps, 1u);
@@ -4294,7 +4216,8 @@ R"LFX(    uint iterations = max(pc.Iterations, 1u);
     vec4 highLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(3u, i)];
     float multipliers[8];
     multipliers[0] = lowLinks.x; multipliers[1] = lowLinks.y; multipliers[2] = lowLinks.z; multipliers[3] = lowLinks.w;
-    multipliers[4] = highLinks.x; multipliers[5] = highLinks.y; multipliers[6] = highLinks.z; multipliers[7] = highLinks.w;
+)LFX"
+R"LFX(    multipliers[4] = highLinks.x; multipliers[5] = highLinks.y; multipliers[6] = highLinks.z; multipliers[7] = highLinks.w;
     vec3 updated = LiberaParticleGetPosition(LiberaLoad__Particles(i));
     float wi = LiberaConstraintInvMass(i);
     float scaleI = LiberaConstraintRestScale(i);
@@ -4535,8 +4458,7 @@ void LinkMain(uvec3 id)
                     if (!given) bend = oldWord[m] >> 31;
                 }
             word = best | (bend << 31);
-)LFX"
-R"LFX(            if (rest < -0.5 && rest > -1.5 && max(best, boundId) >= pc.FirstNew)
+            if (rest < -0.5 && rest > -1.5 && max(best, boundId) >= pc.FirstNew)
             {
                 float born = length(LiberaConstraintStepStart(i) - LiberaConstraintStepStart((best - 1u) % capacity));
                 if (isfinite(born)) rest = born;

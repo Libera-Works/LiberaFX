@@ -25,9 +25,6 @@ inline constexpr std::uint32_t kLbGpuParticleAgeOffset = 12u;
 inline constexpr std::uint32_t kLbGpuParticleLifetimeOffset = 28u;
 inline constexpr std::uint32_t kLbGpuParticleAliveOffset = 68u;
 inline constexpr std::uint32_t kLbGpuParticleSeedOffset = 64u;
-inline constexpr std::uint32_t kLbGpuParticleCustom0Offset = 60u;
-inline constexpr std::uint32_t kLbGpuParticleCustom1Offset = 72u;
-inline constexpr std::uint32_t kLbGpuParticleCustom2Offset = 76u;
 
 // The packet slot of each fixed attribute.
 inline constexpr std::uint32_t kLbGpuParticlePositionSlot = 0u;
@@ -39,21 +36,18 @@ inline constexpr std::uint32_t kLbGpuParticleAgeSlot = 5u;
 inline constexpr std::uint32_t kLbGpuParticleLifetimeSlot = 6u;
 inline constexpr std::uint32_t kLbGpuParticleAliveSlot = 7u;
 inline constexpr std::uint32_t kLbGpuParticleSeedSlot = 8u;
-inline constexpr std::uint32_t kLbGpuParticleCustom0Slot = 9u;
-inline constexpr std::uint32_t kLbGpuParticleCustom1Slot = 10u;
-inline constexpr std::uint32_t kLbGpuParticleCustom2Slot = 11u;
 
-// Value types by packet slot: Position, Velocity, Color, Size, Rotation, Age, Lifetime, Alive, Seed, Custom0, Custom1, Custom2.
-inline constexpr std::array<std::uint32_t, 12> kLbGpuAttributeTypes = {
-    5u, 5u, 6u, 4u, 0u, 0u, 0u, 3u, 2u, 0u, 0u, 0u
+// Value types by packet slot: Position, Velocity, Color, Size, Rotation, Age, Lifetime, Alive, Seed.
+inline constexpr std::array<std::uint32_t, 9> kLbGpuAttributeTypes = {
+    5u, 5u, 6u, 4u, 0u, 0u, 0u, 3u, 2u
 };
 
 struct LbGpuParticle final {
     float positionAge[4]; // Position xyz, Age w
     float velocityLifetime[4]; // Velocity xyz, Lifetime w
     float color[4]; // Color xyzw
-    float sizeRotation[4]; // Size xy, Rotation z, Custom0 w
-    std::uint32_t seedAlive[4]; // Seed x, Alive y, Custom1 z (float bits), Custom2 w (float bits)
+    float sizeRotation[4]; // Size xy, Rotation z
+    std::uint32_t seedAlive[4]; // Seed x, Alive y
 };
 static_assert(sizeof(LbGpuParticle) == kLbGpuParticleStrideBytes);
 
@@ -69,9 +63,6 @@ struct LbGpuParticleValues final {
     float lifetime{};
     bool alive{};
     std::uint32_t seed{};
-    float custom0{};
-    float custom1{};
-    float custom2{};
 };
 inline std::size_t gpuParticleCount(std::size_t bytes) { return bytes / kLbGpuParticleStrideBytes; }
 inline LbGpuParticleValues readGpuParticle(const void* buffer, std::size_t index) {
@@ -88,9 +79,6 @@ inline LbGpuParticleValues readGpuParticle(const void* buffer, std::size_t index
     std::memcpy(&word, at + kLbGpuParticleAliveOffset, sizeof(word));
     p.alive = word != 0u;
     std::memcpy(&p.seed, at + kLbGpuParticleSeedOffset, sizeof(p.seed));
-    std::memcpy(&p.custom0, at + kLbGpuParticleCustom0Offset, sizeof(p.custom0));
-    std::memcpy(&p.custom1, at + kLbGpuParticleCustom1Offset, sizeof(p.custom1));
-    std::memcpy(&p.custom2, at + kLbGpuParticleCustom2Offset, sizeof(p.custom2));
     return p;
 }
 inline void writeGpuParticle(void* buffer, std::size_t index, const LbGpuParticleValues& p) {
@@ -105,9 +93,6 @@ inline void writeGpuParticle(void* buffer, std::size_t index, const LbGpuParticl
     const std::uint32_t word = p.alive ? 1u : 0u;
     std::memcpy(at + kLbGpuParticleAliveOffset, &word, sizeof(word));
     std::memcpy(at + kLbGpuParticleSeedOffset, &p.seed, sizeof(p.seed));
-    std::memcpy(at + kLbGpuParticleCustom0Offset, &p.custom0, sizeof(p.custom0));
-    std::memcpy(at + kLbGpuParticleCustom1Offset, &p.custom1, sizeof(p.custom1));
-    std::memcpy(at + kLbGpuParticleCustom2Offset, &p.custom2, sizeof(p.custom2));
 }
 // #347: the names of an event copy (LiberaEventGetNames, LiberaEventSetNames in the shaders).
 inline std::uint32_t gpuEventNames(const void* buffer, std::size_t index) {

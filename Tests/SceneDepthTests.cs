@@ -32,7 +32,7 @@ internal static class SceneDepthTests
             collides.Select(node => node.ComponentIndex).Order().SequenceEqual([0, 1, 2]) &&
             collides.Single(node => node.ComponentIndex == 2).Type == GpuType.Float, "collide parses a Scene Depth Field and an output.");
         Require(GpuDsl.Emit(update).Text.Contains("collide(\"Scene:velocity\", ", StringComparison.Ordinal), "collide prints back.");
-        Require(GpuDsl.Compile("@Custom0 = sceneDepth(\"Scene:distance\", @Position);", "update", KernelStage.Update)
+        Require(GpuDsl.Compile("@Rotation = sceneDepth(\"Scene:distance\", @Position);", "update", KernelStage.Update)
             .Nodes.Single(node => node.Op == GpuOp.SceneDepth).ComponentIndex == 2, "sceneDepth parses an output.");
         try { GpuDsl.Compile("@Position = collide(\"Scene:force\", @Position, @Velocity, float3(0, 0, 0));", "update", KernelStage.Update); throw new InvalidOperationException("An unknown output parsed."); }
         catch (GpuValidationException error) when (error.Diagnostics.Any(d => d.Message.Contains("collide needs", StringComparison.Ordinal))) { }

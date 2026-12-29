@@ -24,9 +24,7 @@ public static class ParticleMaterialBindings
     {
         var layout = LiberaFx.Converter.Gpu.ParticleAbi.ComputeExtendedLayout(stored);
         // #225: the words after a particle's last one read 0 in every engine's material, as an attribute that nothing writes does.
-        // Custom0 to Custom2 are words 0 to 2 until they leave the fixed list.
-        int Place(string id) => LiberaFx.Converter.Gpu.ParticleAbi.IsBuiltinAttribute(id) ? id[^1] - '0'
-            : 3 + (layout.Offsets.TryGetValue(id, out var place) ? place.FloatOffset : layout.FloatStride);
+        int Place(string id) => layout.Offsets.TryGetValue(id, out var place) ? place.FloatOffset : layout.FloatStride;
         return attributes.Where(a => RenderParticleCustomSchema.IsNamed(a.Id)).Select(a => new ParticleMaterialCustomSource(
             GpuAttribute(a), Place(a.Id),
             LiberaFx.Converter.Gpu.ParticleAbi.FloatComponentCount(a.Type), a.Id, (int)a.Type <= 3 ? (int)a.Type : 0)).ToArray();

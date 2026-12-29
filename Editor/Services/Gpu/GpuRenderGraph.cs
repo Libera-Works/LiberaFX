@@ -396,12 +396,11 @@ public static partial class GpuRenderGraph
                 : Attribute(attribute.Id, type);
         }
 
-        /// <summary>One word of a model material's link (ModelParticleValues): Custom0 to Custom2, then the particle's named words.</summary>
+        /// <summary>One word of a model material's link (ModelParticleValues), among the named words of the particle.</summary>
         private string CustomWord(int slot)
         {
-            if (slot < 3) return Attribute($"Custom{slot}", GpuType.Float);
             foreach (var (id, place) in ParticleAbi.ComputeExtendedLayout(attributes!).Offsets)
-                if (slot - 3 - place.FloatOffset is var lane and >= 0 && lane < Width(place.Type))
+                if (slot - place.FloatOffset is var lane and >= 0 && lane < Width(place.Type))
                     return Component(Stored(attributes!.First(item => item.Id == id)), lane);
             return Scalar(0);
         }
