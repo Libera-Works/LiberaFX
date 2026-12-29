@@ -168,7 +168,7 @@ samples and all three targets:
    over the work of another one.
 5. A counter-test: two passes made for the test, one that joins Multiply and Add and one that forgets an owner, must both be refused.
 
-**The test** is `--ir-owners` (`Tests/IrOwnerTests.cs`, all bundled samples); `IrTests` (`Converter/Gpu.Tests`) has the passes and thirteen kinds of wrong ones. How it does
+**The test** is `--ir-owners` (`Tests/IrOwnerTests.cs`, all bundled samples); `IrTests` (`Converter/Gpu.Tests`) has the passes and twelve kinds of wrong ones that the account must refuse. How it does
 what is above:
 
 - `IrAccount` compares the instructions before and after the passes (points 1 to 3, and that nothing moved).
