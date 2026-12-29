@@ -48,7 +48,7 @@ LEFT_OUT_OF_THE_WEB = {
     **{f'liberafx_{name}_tests': THREADS for name in ('execution_debugger', 'scope_record', 'stop', 'state_signal',
         'prepared_execution', 'metaball_surface', 'render_queue', 'spawnable_host_pool', 'profile_recorder', 'thread_provider', 'runtime',
         'deliveries', 'view_boxes')},
-    **{f'liberafx_{name}_generated': 'it runs a Python program and no Core' for name in ('gpu_layout', 'vm_operations', 'vm_formulas')},
+    **{f'liberafx_{name}_generated': 'it runs a Python program and no Core' for name in ('gpu_layout', 'package_blocks', 'vm_operations', 'vm_formulas')},
     'liberafx_live_game_tests': 'the Live Preview talks to a game through files, which a web page does not have'}
 
 
