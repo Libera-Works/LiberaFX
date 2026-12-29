@@ -70,7 +70,10 @@ public sealed partial class VfxProgram
             {
                 if (row.Call is not { } call || ir.HasCode(row)) continue;
                 row.Constants.Clear(); // the numbers of a node go with its instruction
-                if (ir.Program.Fates[call.Id].Why == IrNodeState.Unread)
+                // The one that stands for an equal node can be unread as well: then nobody reads either of them.
+                var stands = call;
+                while (ir.Program.Fates.TryGetValue(stands.Id, out var fate) && fate.By is { } by) stands = by;
+                if (ir.Program.Fates.ContainsKey(stands.Id))
                 {
                     var zeros = row.Outputs.Select(output => output.Place.Value is { Source: Constant read } value && !ir.Program.Fates.ContainsKey(value.Id) ? read
                         : new Constant { Type = output.Type, Values = new double[VmOperations.TypeWords[(int)output.Type]] }).ToArray();
@@ -78,9 +81,8 @@ public sealed partial class VfxProgram
                     _zeros.Add(call, zeros);
                     continue;
                 }
-                while (ir.Program.Fates.TryGetValue(call.Id, out var fate)) call = fate.By!;
                 for (var port = 0; port < row.Outputs.Count; port++)
-                    if (row.Outputs[port].Place.Value.Source is Constant own) _same.Add(own, (Constant)((NodeRow)call.Source!).Outputs[port].Place.Value.Source!);
+                    if (row.Outputs[port].Place.Value.Source is Constant own) _same.Add(own, (Constant)((NodeRow)stands.Source!).Outputs[port].Place.Value.Source!);
             }
         }
 
