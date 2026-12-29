@@ -98,21 +98,48 @@ public sealed record GraphNodeDefinition(
     string Group)
 {
     private static readonly JsonSerializerOptions SerializerOptions = new() { PropertyNameCaseInsensitive = true };
-    private sealed record KindIndex(IReadOnlyList<GraphNodeDefinition> Of, Dictionary<GraphNodeKind, GraphNodeDefinition> ByKind);
-    private static KindIndex? _kindIndex;
-    private static Dictionary<GraphNodeKind, GraphNodeDefinition> Index
+    /// <summary>The definitions of one state of the registry, by their kinds and by all words that <see cref="TryFind"/> knows them by.</summary>
+    private sealed class DefinitionIndex
+    {
+        public readonly IReadOnlyList<GraphNodeDefinition> Of;
+        public readonly Dictionary<GraphNodeKind, GraphNodeDefinition> ByKind;
+        private readonly Lazy<(Dictionary<string, GraphNodeDefinition> Words, Dictionary<string, GraphNodeDefinition?> Names)> _words;
+
+        public DefinitionIndex(IReadOnlyList<GraphNodeDefinition> of)
+        {
+            (Of, ByKind) = (of, of.ToDictionary(d => d.Kind));
+            _words = new(() =>
+            {
+                var words = new Dictionary<string, GraphNodeDefinition>(StringComparer.OrdinalIgnoreCase);
+                var names = new Dictionary<string, GraphNodeDefinition?>(StringComparer.OrdinalIgnoreCase);
+                foreach (var item in Of)
+                {
+                    if (item.Kind.Value is { } kind) words.TryAdd(kind, item);
+                    words.TryAdd(item.QualifiedName, item);
+                    words.TryAdd(item.TypeId.ToString("D"), item);
+                    if (!names.TryAdd(item.Name, item)) names[item.Name] = null; // two have it, so it names none
+                }
+                return (words, names);
+            });
+        }
+
+        public GraphNodeDefinition? Find(string word) => _words.Value.Words.GetValueOrDefault(word) ?? _words.Value.Names.GetValueOrDefault(word);
+    }
+
+    private static DefinitionIndex? _index;
+    private static DefinitionIndex Index
     {
         get
         {
             var all = All;
-            if (Volatile.Read(ref _kindIndex) is { } index && ReferenceEquals(index.Of, all)) return index.ByKind;
-            index = new(all, all.ToDictionary(d => d.Kind));
-            Volatile.Write(ref _kindIndex, index);
-            return index.ByKind;
+            if (Volatile.Read(ref _index) is { } index && ReferenceEquals(index.Of, all)) return index;
+            index = new(all);
+            Volatile.Write(ref _index, index);
+            return index;
         }
     }
-    public static IReadOnlyDictionary<GraphNodeKind, GraphNodeDefinition> ByKind => Index;
-    public static GraphNodeDefinition? Find(GraphNodeKind kind) => Index.GetValueOrDefault(kind);
+    public static IReadOnlyDictionary<GraphNodeKind, GraphNodeDefinition> ByKind => Index.ByKind;
+    public static GraphNodeDefinition? Find(GraphNodeKind kind) => Index.ByKind.GetValueOrDefault(kind);
     private static readonly Dictionary<Guid, string> BuiltInIds = GeometryNodeCatalog.WithBuiltInIds(ImageNodeCatalog.WithBuiltInIds(CpuParticleNodeCatalog.WithBuiltInIds(QuaternionRandomNodeCatalog.WithBuiltInIds(new()
     {
         [Guid.Parse("65db6000-5d15-4f11-83da-650000000001")] = "DebugText",
@@ -605,14 +632,18 @@ public sealed record GraphNodeDefinition(
     public static bool TryFind(string? value, out GraphNodeDefinition? definition,
         IEnumerable<GraphNodeDefinition>? available = null)
     {
-        var definitions = available ?? All;
-        definition = definitions.FirstOrDefault(item =>
+        if (available is null)
+        {
+            definition = value is null ? null : Index.Find(value);
+            return definition is not null;
+        }
+        definition = available.FirstOrDefault(item =>
             string.Equals(item.Kind.Value, value, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(item.QualifiedName, value, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(item.TypeId.ToString("D"), value, StringComparison.OrdinalIgnoreCase));
         if (definition is null)
         {
-            var matches = definitions.Where(item => string.Equals(item.Name, value, StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
+            var matches = available.Where(item => string.Equals(item.Name, value, StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
             if (matches.Length == 1) definition = matches[0];
         }
         return definition is not null;
