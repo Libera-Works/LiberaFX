@@ -1,5 +1,7 @@
 extends SceneTree
 
+const GpuParticles := preload("res://gpu_particles.generated.gd")
+
 # GPU Event Points (#175, docs/design/event-points.md §6), as Unreal's Libera.Runtime.GpuEventPoints and Unity's
 # LiberaGpuEventPointsVerification: GPU "Sparks" (64 slots, 16 still sparks at (0.25 i - 2, 1, 0)) fire Emit Event once
 # older than 0.1 s and die at 0.2 + 0.01 i s. "Spark deaths" (deaths) and "Spark emits" (Emit Event) are their Event
@@ -140,16 +142,16 @@ func run() -> void:
 	var tinted: Dictionary = player.call("_test_read_gpu_particles", glitter_copy)
 	if not check(tinted.get("result", -1) == 0, "Glitter copy readback"):
 		return
-	var velocity: PackedFloat32Array = tinted["state"]
-	if not check(Vector2(velocity[0], velocity[1]).length() < 1e-3 and absf(fposmod(velocity[2], 2.0) - 1.0) < 1e-2,
-			"Glitter copy reads the Velocity (0, 0, i + 1) of an even spark: %s" % velocity.slice(0, 3)):
+	# The copy's Position is the Velocity that it read.
+	var velocity := GpuParticles.position((tinted["state"] as PackedFloat32Array).to_byte_array(), 0)
+	if not check(Vector2(velocity.x, velocity.y).length() < 1e-3 and absf(fposmod(velocity.z, 2.0) - 1.0) < 1e-2,
+			"Glitter copy reads the Velocity (0, 0, i + 1) of an even spark: %s" % velocity):
 		return
 	# Copy: particle 0 sits on the first death of some frame + (0, 1, 0) (read on the GPU, one frame late).
 	var copied: Dictionary = player.call("_test_read_gpu_particles", copy)
 	if not check(copied.get("result", -1) == 0, "Copy readback"):
 		return
-	var state: PackedFloat32Array = copied["state"]
-	var at0 := Vector3(state[0], state[1], state[2])
+	var at0 := GpuParticles.position((copied["state"] as PackedFloat32Array).to_byte_array(), 0)
 	var spark0 := roundi((at0.x + 2.0) / 0.25)
 	if not check(at0.distance_to(Vector3(0.25 * spark0 - 2.0, 2, 0)) < 1e-4, "Copy particle 0 sits on a death + (0, 1, 0): %s" % at0):
 		return

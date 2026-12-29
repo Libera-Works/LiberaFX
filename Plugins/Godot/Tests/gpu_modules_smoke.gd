@@ -1,6 +1,7 @@
 extends SceneTree
 
 const GpuParticles := preload("res://gpu_particles.generated.gd")
+const Blocks := preload("res://package_blocks.generated.gd")
 
 # #175 box 5 GPU standard modules in Godot, same expectations as Unreal's Libera.Runtime.GpuModules and Unity's
 # LiberaGpuModulesVerification: the GpuStandardModules sample runs the same module stack (Initialize Particle, Point
@@ -107,7 +108,7 @@ func run() -> void:
 			print("OBS: GPU ", position, " color ", color, " size ", size, "; CPU ",
 				Vector3(cpu[at + 1], cpu[at + 2], cpu[at + 3]), " color ", [cpu[at + 4], cpu[at + 5], cpu[at + 6], cpu[at + 7]])
 		matched += 1
-	print("OBS: %d GPU particles; worst position %.2e m, color %.2e, size %.2e" % [matched, worst_position, worst_color, worst_size])
+	print("OBS: %d GPU particles; worst position %.7f m, color %.7f, size %.7f" % [matched, worst_position, worst_color, worst_size])
 	if not check(matched == 16, "16 GPU particles alive (%d)" % matched):
 		return
 	if not check(worst_position < 2e-3 and worst_color < 2e-3 and worst_size < 1e-3,
@@ -141,15 +142,7 @@ func variables_are(player: Variant, cpu_system: String, effect_system: String, v
 # #294: the package played above matches this engine's instruction table; with another table hash it must not play.
 func refuses_another_table(bytes: PackedByteArray) -> bool:
 	var other := bytes.duplicate()
-	var key := "\"table\":\"".to_ascii_buffer()
-	var changed := 0
-	var at := other.find(key[0])
-	while at >= 0 and at + key.size() + 8 <= other.size():
-		if other.slice(at, at + key.size()) == key:
-			for digit in 8:
-				other[at + key.size() + digit] = 48
-			changed += 1
-		at = other.find(key[0], at + 1)
+	var changed := Blocks.rename(other, Blocks.LFGE, "GpuOperatorPack", "table", "00000000")
 	var holder := Node3D.new()
 	root.add_child(holder)
 	var player: Variant = ClassDB.instantiate("LiberaFxEffect")

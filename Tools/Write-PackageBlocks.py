@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write both sides of the package's binary blocks from Editor/Assets/Package/Blocks.json (#589, docs/design/effect-ir.md 4.3): the C++
 records with their checks (Core reads a block with Core/Source/Package/LbPackageBlock.cpp) and the tables of the C# writer
-(Converter/Gpu/PackageBlock.cs).
+(Converter/Gpu/PackageBlock.cs). The Godot smokes get the places of the fields, for a test that changes a package.
 
 Run after editing Blocks.json. --check (ctest liberafx_package_blocks_generated) fails when an output is out of date.
 """
@@ -15,7 +15,8 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "Editor" / "Assets" / "Package" / "Blocks.json"
 CPP = "Core/include/liberafx/engine/Package/LbPackageBlocks.generated.h"
 CSHARP = "Converter/Gpu/PackageBlocks.generated.cs"
-TARGETS = [CPP, CSHARP]
+GODOT_TESTS = "Plugins/Godot/Tests/package_blocks.generated.gd"
+TARGETS = [CPP, CSHARP, GODOT_TESTS]
 BANNER = "Generated from Editor/Assets/Package/Blocks.json by Tools/Write-PackageBlocks.py. DO NOT EDIT."
 # type: bytes of one, C++ type, FieldType in both languages
 SCALARS = {"u32": (4, "std::uint32_t", "U32"), "i32": (4, "std::int32_t", "I32"), "f32": (4, "float", "F32"), "f64": (8, "double", "F64"),
@@ -197,11 +198,70 @@ def csharp_text(blocks: list[dict], enums: dict) -> str:
     return "\n".join(out + ["}", ""])
 
 
+GDSCRIPT = '''
+
+# Where `field` of each record stands in all blocks of this kind that the package has.
+static func places(package: PackedByteArray, block: Dictionary, record: String, field: String) -> PackedInt64Array:
+	var found := PackedInt64Array()
+	var entry: Array = block.records[record]
+	for start in starts(package, block):
+		for table in package.decode_u32(start + 12):
+			var at := start + HEADER_BYTES + table * ENTRY_BYTES
+			if package.decode_u32(at) != entry[0]:
+				continue
+			for index in package.decode_u32(at + 8):
+				found.append(start + package.decode_u32(at + 12) + index * package.decode_u32(at + 4) + entry[1][field])
+	return found
+
+
+# Writes another text of the same length over each name in `field`, and returns how many there were. Records can share a name.
+static func rename(package: PackedByteArray, block: Dictionary, record: String, field: String, text: String) -> int:
+	var changed := 0
+	var other := text.to_utf8_buffer()
+	for start in starts(package, block):
+		var bytes := package.slice(start, start + package.decode_u32(start + 8))
+		for place in places(bytes, block, record, field):
+			var at := start + package.decode_u32(start + 16) + bytes.decode_u32(place)
+			if package[at + other.size()] != 0 or package.slice(at, at + other.size()).has(0):
+				push_error("%s.%s has another length than '%s'" % [record, field, text])
+				return 0
+			for index in other.size():
+				package[at + index] = other[index]
+			changed += 1
+	return changed
+
+
+static func starts(package: PackedByteArray, block: Dictionary) -> PackedInt64Array:
+	var found := PackedInt64Array()
+	var magic: PackedByteArray = block.magic.to_ascii_buffer()
+	var at := package.find(magic[0])
+	while at >= 0 and at + HEADER_BYTES <= package.size():
+		if package.slice(at, at + 4) == magic and package.decode_u32(at + 4) == block.version and package.decode_u32(at + 8) <= package.size() - at:
+			found.append(at)
+			at += package.decode_u32(at + 8) - 1
+		at = package.find(magic[0], at + 1)
+	return found
+'''
+
+
+def gdscript_text(blocks: list[dict]) -> str:
+    out = [f"# {BANNER}", "# The places of the fields in a package's binary blocks, for a smoke that changes a package before it plays it. Load it with",
+           '# preload("res://package_blocks.generated.gd").', "extends RefCounted", "", "const HEADER_BYTES := 32", "const ENTRY_BYTES := 16"]
+    for block in blocks:
+        out += [f"# {block['magic']}: its records, each with the number of its table and the offsets of its fields.", f"const {block['magic']} := {{",
+                f"\t\"magic\": \"{block['magic']}\", \"version\": {block['version']},", "\t\"records\": {"]
+        for table, record in enumerate(block["records"]):
+            fields = ", ".join(f"{quote(field['name'])}: {field['offset']}" for field in record["fields"])
+            out.append(f"\t\t{quote(record['name'])}: [{table}, {{{fields}}}],")
+        out += ["\t},", "}"]
+    return "\n".join(out) + "\n" + GDSCRIPT
+
+
 def outputs() -> dict[str, str]:
     definition = json.loads(SOURCE.read_text(encoding="utf-8"))
     enums = definition["enums"]
     blocks = [read_block(block, enums) for block in definition["blocks"]]
-    return {CPP: cpp_text(blocks, enums), CSHARP: csharp_text(blocks, enums)}
+    return {CPP: cpp_text(blocks, enums), CSHARP: csharp_text(blocks, enums), GODOT_TESTS: gdscript_text(blocks)}
 
 
 def reads() -> list[str]:

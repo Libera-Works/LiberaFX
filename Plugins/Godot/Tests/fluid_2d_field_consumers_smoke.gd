@@ -1,5 +1,7 @@
 extends "res://fluid_2d_gpu_smoke.gd"
 
+const GpuParticles := preload("res://gpu_particles.generated.gd")
+
 
 func run() -> void:
 	const EXTENSION := "res://liberafx.gdextension"
@@ -22,26 +24,28 @@ func run() -> void:
 		var particles: Dictionary = player._test_read_gpu_particles(0)
 		if not check(fields.get("result", -1) == 0 and particles.get("result", -1) == 0, "Test-only field and particle readbacks succeed"):
 			return
-		var state: PackedFloat32Array = particles.state
+		var state: PackedByteArray = (particles.state as PackedFloat32Array).to_byte_array()
 		if mode == "generated-fields":
 			var expected := Vector2(sample(fields.velocity, .5, .2, 0), sample(fields.velocity, .5, .2, 1)) * 100
-			var actual := Vector2(state[4], state[5])
-			if not check((actual - expected).length() < .02 and absf(state[6]) < .00001, "Particle samples same-frame raw velocity and applies plane draw scale: " + str([expected, actual])):
+			var velocity := GpuParticles.velocity(state, 0)
+			var actual := Vector2(velocity.x, velocity.y)
+			if not check((actual - expected).length() < .02 and absf(velocity.z) < .00001, "Particle samples same-frame raw velocity and applies plane draw scale: " + str([expected, actual])):
 				return
 			# Color x, y: Field Inside at the particle and 1000 m beside it. Rotation: the F-Curve table at y -30.
-			if not check(state[8] == 1 and state[9] == 0, "Field Inside is true in the plane and false beside it: " + str([state[8], state[9]])):
+			var color := GpuParticles.color(state, 0)
+			if not check(color.x == 1 and color.y == 0, "Field Inside is true in the plane and false beside it: " + str(color)):
 				return
-			if not check(absf(state[14] - .5) < .001, "The F-Curve table gives 0.5 at the particle: " + str(state[14])):
+			if not check(absf(GpuParticles.rotation(state, 0) - .5) < .001, "The F-Curve table gives 0.5 at the particle: " + str(GpuParticles.rotation(state, 0))):
 				return
 		else:
 			var density := sample(fields.dye, .5, .2, 3)
-			if not check((state[17] != 0) == (density > .01), "Particle Alive matches the raw density threshold mask: " + str(density)):
+			if not check(GpuParticles.alive(state, 0) == (density > .01), "Particle Alive matches the raw density threshold mask: " + str(density)):
 				return
 		player.stop()
 		if not check(player._play_package(FileAccess.get_file_as_bytes("res://" + mode + ".lfxp")) == 0 and player._advance(0.0) == 0, "Field consumer restarts cleanly"):
 			return
 		var restarted: Dictionary = player._test_read_gpu_particles(0)
-		if not check(restarted.state[17] == 0, "Restart clears particle storage"):
+		if not check(not GpuParticles.alive((restarted.state as PackedFloat32Array).to_byte_array(), 0), "Restart clears particle storage"):
 			return
 		player.stop()
 		print("PASS same-scope generated field consumer: ", mode)

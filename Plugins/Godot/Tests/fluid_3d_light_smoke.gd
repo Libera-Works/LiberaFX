@@ -6,6 +6,7 @@ extends "res://fluid_2d_gpu_smoke.gd"
 # With LIBERAFX_FLUID_LIGHT_PICTURES=1 it also saves sequences: the smoke moves, the light turns, the camera turns (also unlit).
 # Stage Fluid3DThickSmoke.lfxp and Fluid3DExplosion.lfxp (ParticleSamplesTests) next to this script.
 
+const Blocks := preload("res://package_blocks.generated.gd")
 const CENTRE := Vector3(0.5, 0.7, -0.5) # of the smoke: the box starts at the origin, and Godot looks along -Z
 
 var viewport: SubViewport
@@ -51,14 +52,11 @@ func halves(image: Image) -> Vector2:
 func start(sample: String, frames: int, lit: bool = true) -> bool:
 	var bytes := FileAccess.get_file_as_bytes("res://" + sample + ".lfxp")
 	if not lit:
-		var on := "\"source\":\"Scene\"".to_ascii_buffer()
-		var off := "\"source\":\"None\" ".to_ascii_buffer() # the same length
-		var at := bytes.find(on[0])
-		while at >= 0:
-			if bytes.slice(at, at + on.size()) == on:
-				for index in off.size():
-					bytes[at + index] = off[index]
-			at = bytes.find(on[0], at + 1)
+		var places := Blocks.places(bytes, Blocks.LFGE, "GpuFluidLight", "source")
+		if not check(not places.is_empty(), sample + " has a light to switch off"):
+			return false
+		for place in places:
+			bytes.encode_u32(place, 0) # None
 	if not check(player._play_package(bytes) == 0, sample + " loads: " + player.get_gpu_error()):
 		return false
 	player.set_process_internal(false)

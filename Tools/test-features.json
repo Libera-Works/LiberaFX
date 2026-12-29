@@ -1557,6 +1557,7 @@
         "Core/tests/Gpu/GpuPayloadFixture.h",
         "Editor/Assets/Package/Blocks.json",
         "Tools/Write-PackageBlocks.py",
+        "Plugins/Godot/Tests/package_blocks.generated.gd",
         "Core/include/liberafx/engine/Package/LbPackageBlock.h",
         "Core/include/liberafx/engine/Package/LbPackageBlocks.generated.h",
         "Core/Source/Package/LbPackageBlock.cpp",

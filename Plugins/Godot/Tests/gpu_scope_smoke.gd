@@ -1,5 +1,7 @@
 extends SceneTree
 
+const GpuParticles := preload("res://gpu_particles.generated.gd")
+
 
 func _initialize() -> void:
 	run.call_deferred()
@@ -38,10 +40,10 @@ func run() -> void:
 	if not check(child_fields.get("ownership_contract", false),
 			"Config copy, owner move/assignment, relocation and partial-scope cleanup contract"):
 		return
-	var child_state: PackedFloat32Array = child_fields.state
+	var child_state: PackedByteArray = (child_fields.state as PackedFloat32Array).to_byte_array()
 	# Sprites are quad instances (sprite-materials.md): the kernel writes the Draw Matrix placed transform.
 	var center := live_instance_origin(draw)
-	if not check(child_state[17] != 0.0 and absf(center.x - 250.0) < 10.0 and gpu_root.visible, "Draw Matrix placed the child particles"):
+	if not check(GpuParticles.alive(child_state, 0) and absf(center.x - 250.0) < 10.0 and gpu_root.visible, "Draw Matrix placed the child particles"):
 		return
 	var camera := Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
