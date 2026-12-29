@@ -20,6 +20,10 @@ internal static class EffectLanguageTests
         WrittenByHand();
         Errors();
         UnknownNode();
+        PinsOfNodesInside();
+        PinsThatCouldMeanTwoThings();
+        Renderers();
+        ExposedValues();
         ClosedLinesComeBack();
         DamagedFile();
         DeepNesting();
@@ -36,6 +40,7 @@ internal static class EffectLanguageTests
             var call = EffectCalls.Name(definition.Kind) ?? throw new InvalidOperationException($"{definition.Kind.Value} has no call.");
             Require(EffectCalls.Find(call)?.Kind == definition.Kind, $"{call} is not the call of {definition.Kind.Value} alone.");
             Require(EffectCalls.Find(definition.QualifiedName)?.Kind == definition.Kind, $"{definition.QualifiedName} is not understood.");
+            Require(!NodePins.IsId(call) && new NodePins(definition, null, _ => null) is var pins && !pins.Inputs.Concat(pins.Outputs).Any(NodePins.IsId), $"{call} or one of its pins shows an id.");
             Require(definition.Call is null || definition.Call == call, $"{definition.Kind.Value} asks for the call {definition.Call}, which another node has.");
         }
     }
@@ -73,6 +78,7 @@ internal static class EffectLanguageTests
                 var (before, after) = (Packages(graph, file), Packages(read.Graph, file));
                 Require(before.Error == after.Error, $"{name}: the export says '{after.Error}' instead of '{before.Error}'.");
                 Require(before.Files.Keys.SequenceEqual(after.Files.Keys), $"{name}: the export has other files.");
+                OnlyKnownIds(EffectPrinter.Print(graph), name);
                 foreach (var (part, bytes) in before.Files) Require(bytes.AsSpan().SequenceEqual(after.Files[part]), $"{name}: {part} has other bytes.");
                 if (before.Error is null) Interlocked.Increment(ref exported);
             }
@@ -300,6 +306,156 @@ internal static class EffectLanguageTests
             var printed = EffectPrinter.Print(read.Graph, read.Names, read.Loose);
             Require(printed.Graphs.Count == file.Graphs.Count, $"{depth} graphs in each other lose some.");
         }
+    }
+
+    // ---- Names in place of ids
+
+    /// <summary>Ids that a line still shows: the link of a particle parameter, a point set of another file, and a name that somebody gave.</summary>
+    private static void OnlyKnownIds(EffectFile file, string sample)
+    {
+        foreach (var (path, graph) in file.Graphs)
+        {
+            foreach (var line in graph.Code.Where(line => NodePins.IsId(line) || System.Text.RegularExpressions.Regex.IsMatch(line, @"\.p[0-9]+: |\bcase_m?[0-9]+: ")))
+                Require(line.Contains("image.particleParam(", StringComparison.Ordinal) || line.Contains("pointSet.externalPoints(", StringComparison.Ordinal) || line.Contains("namedReroute", StringComparison.Ordinal),
+                    $"{sample}, {path}: a line shows an id: {line}");
+            Require(EffectReader.Targets(graph.Settings).All(target => !target.ContainsKey("NodeId")), $"{sample}, {path}: an exposed value shows the id of its node.");
+        }
+    }
+
+    /// <summary>The same graph and the same text, whatever is wrong in it.</summary>
+    private static EffectRead Unchanged(EffectFile file, string what)
+    {
+        var read = EffectReader.Read(EffectFile.Read(file.Write()));
+        var printed = EffectPrinter.Print(read.Graph, read.Names, read.Loose);
+        foreach (var (path, graph) in file.Graphs)
+            Require(printed.Graphs[path].Code.SequenceEqual(graph.Code), $"{what}: the text of '{path}' is another one:\n{string.Join('\n', printed.Graphs[path].Code)}");
+        Require(Same(read.Graph, EffectReader.Read(EffectFile.Read(printed.Write())).Graph), $"{what}: the graph is another one after it was printed.");
+        return read;
+    }
+
+    private static EffectFile Material(string pins)
+    {
+        const string constant = "image.constant(red: 1, green: 1, blue: 1, alpha: 1, exposed: 'red,blue')";
+        var file = File("strength = 2", $"picture = material({pins})");
+        // Names that are words of the language, that need quotes, and that look like a pin of another line.
+        file.Graphs["picture"] = new() { Code = [$"`true` = {constant}", $"`two words` = {constant}", $"`a.red` = {constant}", $"a = {constant}", $"光 = {constant}",
+            "both = `true` + a", "image.result(color: both)"] };
+        return file;
+    }
+
+    private static void PinsOfNodesInside()
+    {
+        const string all = "true.red: strength, `two words`.blue: strength, `a.red`.red: strength, a.red: strength, 光.blue: strength";
+        var read = Unchanged(Material(all), "Pins of the nodes inside");
+        Require(read.Problems.Count == 0, $"Pins of the nodes inside: {read.Problems.FirstOrDefault()}");
+        Require(read.Graph.Connections.Count == 5 && read.Graph.Connections.All(wire => ProceduralResourceSchema.TryParseScalarPort(wire.TargetPortId, out _, out var index) && index is 0 or 2),
+            "A pin of a node inside does not keep its key.");
+        foreach (var wrong in new[] { "a.rad: strength", "a.green: strength", "a.p0: strength", "nobody.red: strength" })
+        {
+            read = Unchanged(Material(wrong), wrong);
+            Require(read.Problems.Any(item => item is { Graph: EffectFile.Main, Line: 2, Column: 20, Kind: EffectProblemKind.Closed } && item.Message.Contains("a.red, a.blue", StringComparison.Ordinal)),
+                $"'{wrong}' is not refused with the names that there are: {read.Problems.FirstOrDefault()}");
+        }
+        // The pin is gone, and the wire is still there.
+        read = EffectReader.Read(Material("a.red: strength"));
+        var gone = read.Graph with { Nodes = read.Graph.Nodes.Select(node => node.ChildGraph is not { } child ? node : node with { ChildGraph = child with { Nodes = child.Nodes.Select(inner =>
+            inner with { Parameters = inner.Parameters?.Where(item => item.Id != "exposed").ToArray() }).ToArray() } }).ToArray() };
+        var text = EffectPrinter.Print(gone, read.Names);
+        Require(text.Graphs[EffectFile.Main].Code[1].Contains(gone.Connections[0].TargetPortId + ": strength", StringComparison.Ordinal), "A pin that is gone does not keep its id.");
+        read = Unchanged(text, "A pin that is gone");
+        Require(Same(read.Graph, gone) && !read.HasClosedLines && read.Problems.Any(item => item is { Line: 2, Column: 20, Kind: EffectProblemKind.Wrong }), "A wire to a pin that is gone is lost, or nobody says it.");
+    }
+
+    /// <summary>A name that two pins or a value would share belongs to none of them, and each pin has a text of its own that leads back to it.</summary>
+    private static void PinsThatCouldMeanTwoThings()
+    {
+        var definition = GraphNodeDefinition.All.First(item => item.Kind.Value.StartsWith("EnumSelectFloat_", StringComparison.Ordinal));
+        GraphInputPortDefinition Case(int value, string name) => new(GraphEnumBranchSchema.CasePortId(value), name, "Float", GraphPortCategory.Parameter) { Call = name };
+        var pins = new NodePins(definition with { InputPorts = [Case(1, "selector"), Case(2, "case_3"), Case(3, "fallback"), Case(4, "Two Words"), Case(5, "on"), Case(-6, "Same"), Case(7, "Same"),
+            new("selector", "Enum", "Float", GraphPortCategory.Parameter)] }, null, _ => null);
+        var expected = new Dictionary<string, string>
+        {
+            ["case_1"] = "case_1", ["case_2"] = "case_2", ["case_3"] = "case_3", ["case_4"] = "`Two Words`", ["case_5"] = "on", ["case_m6"] = "Same", ["case_7"] = "case_7", ["selector"] = "selector"
+        };
+        foreach (var (port, text) in expected)
+            Require(pins.InputText(port) == text && pins.Input(text) == port, $"The pin {port} is called {pins.InputText(port)} and not {text}.");
+        // Each enum has its own words, and a call or an input of the graph gives the same node again.
+        foreach (var kind in GraphEnumDefinition.All.Keys.SelectMany(id => new[] { GraphEnumBranchSchema.ValueKind(id), GraphEnumBranchSchema.GroupInputKind(id), GraphEnumBranchSchema.GroupOutputKind(id) }))
+            Require(EffectCalls.Name(new(kind)) is { } call && call.Contains('.') && EffectCalls.Find(call)?.Kind.Value == kind, $"{kind} has no call that leads back to it.");
+        var file = File("choice = group(Phase: phase)", "phase = enumValue.LifecyclePhase(value: .Loop)", "speed = enumSelectFloat.LifecyclePhase(selector: phase, Start: number, End: number)", "number = 2");
+        file.Graphs["choice"] = new() { Code = ["Phase : input LifecyclePhase = .End"] };
+        var read = Unchanged(file, "Enums");
+        Require(read.Problems.Count == 0 && read.Graph.Connections.Count == 4, $"Enums: {read.Problems.FirstOrDefault()}");
+    }
+
+    private static void Renderers()
+    {
+        using var stream = System.IO.File.OpenRead(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples", "CpuFountain.lfxproj"));
+        var good = EffectPrinter.Print(ProjectDocumentReader.LoadAsync(stream, false).GetAwaiter().GetResult().Graph).Write();
+        var (path, index) = EffectFile.Read(good).Graphs.SelectMany(pair => pair.Value.Code.Select((line, at) => (pair.Key, at, line))).Where(item => item.line.Contains("rendererType: ", StringComparison.Ordinal))
+            .Select(item => (item.Key, item.at)).First();
+        (EffectFile File, int Column) With(string value)
+        {
+            var file = EffectFile.Read(good);
+            var line = file.Graphs[path].Code[index];
+            var start = line.IndexOf("rendererType: ", StringComparison.Ordinal) + "rendererType: ".Length;
+            var length = line[(start + 1)..].IndexOf('\'') + 2;
+            file.Graphs[path].Code[index] = line[..start] + value + line[(start + length)..];
+            return (file, start + 1);
+        }
+        static GraphNodeSnapshot Output(GraphSnapshot graph, string wanted) => All(graph).First(node => node.Kind.Value == RenderGraphSchema.OutputKind &&
+            node.Parameters!.Any(item => item.Id == RenderGraphSchema.RendererTypeParameter && item.Value.GetString() == wanted));
+        static IEnumerable<GraphNodeSnapshot> All(GraphSnapshot graph) => graph.Nodes.SelectMany(node => node.ChildGraph is { } child ? All(child).Prepend(node) : [node]);
+        var wires = EffectReader.Read(EffectFile.Read(good)).Graph is var graph ? Wires(graph) : 0;
+        static int Wires(GraphSnapshot graph) => graph.Connections.Count + graph.Nodes.Sum(node => node.ChildGraph is { } child ? Wires(child) : 0);
+
+        // Nobody knows the order of the pins without a renderer, so the wires come after the values when it is printed.
+        static EffectRead Unordered(EffectFile file)
+        {
+            var read = EffectReader.Read(file);
+            Require(Same(read.Graph, Unchanged(EffectPrinter.Print(read.Graph, read.Names), "A renderer that is not known").Graph), "A renderer that is not known makes another graph.");
+            return read;
+        }
+
+        // Every renderer has a name of its own.
+        foreach (var definition in GraphNodeDefinition.All.Where(item => item.RenderGraph is not null && !UnknownNodes.IsUnknown(item)))
+            Require(EffectCalls.Renderer(definition.TypeId.ToString("D")) is { } call && call == EffectCalls.Name(definition.Kind) && EffectCalls.RendererId(call) == definition.TypeId.ToString("D"),
+                $"The renderer {definition.Kind.Value} has no name that leads back to it.");
+        // One that nobody knows keeps its id and its wires; an id in another writing stays as it is.
+        const string unknown = "12345678-1234-4234-8234-123456789abc";
+        var (file, column) = With($"'{unknown}'");
+        var read = Unordered(file);
+        Output(read.Graph, unknown);
+        Require(Wires(read.Graph) == wires && !read.HasClosedLines, "A renderer that is not known loses a wire.");
+        Require(read.Problems.Any(item => item.Graph == path && item.Line == index + 1 && item.Column == column && item.Kind == EffectProblemKind.Wrong && item.Message.Contains("particle.spriteDraw", StringComparison.Ordinal)),
+            $"A renderer that is not known is not said: {string.Join("; ", read.Problems)}");
+        var known = EffectCalls.RendererId("particle.spriteDraw")!;
+        read = Unchanged(With($"'{known.ToUpperInvariant()}'").File, "An id in capitals");
+        Output(read.Graph, known.ToUpperInvariant());
+        read = Unordered(With("string 'particle.spriteDraw'").File);
+        Output(read.Graph, "particle.spriteDraw");
+        (file, column) = With("'particle.spritDraw'");
+        read = EffectReader.Read(file);
+        Require(EffectPrinter.Print(read.Graph, read.Names).Graphs[path].Code.Contains(file.Graphs[path].Code[index]), "A line with a wrong renderer is lost.");
+        Require(read.Problems.Any(item => item.Graph == path && item.Line == index + 1 && item.Column == column && item.Kind == EffectProblemKind.Closed && item.Message.Contains("particle.spriteDraw", StringComparison.Ordinal)),
+            $"A renderer with a wrong name is not said: {string.Join("; ", read.Problems)}");
+    }
+
+    private static void ExposedValues()
+    {
+        EffectFile Group(string line)
+        {
+            var file = File("lamp = group()");
+            file.Graphs["lamp"] = new() { Code = ["`on` = 1", "other = 2"], Settings = (JsonObject)JsonNode.Parse(
+                $$"""{"ExposedItems":[{"Id":"39500000-0000-4000-8000-000000000002","Name":"Light","Description":"","Category":"","Order":0,"Editor":"parameter","Targets":[{"Line":"{{line}}","ParameterId":"value"}]}]}""")! };
+            return file;
+        }
+        var read = Unchanged(Group("on"), "An exposed value");
+        var child = read.Graph.Nodes[0].ChildGraph!;
+        Require(read.Problems.Count == 0 && child.ExposedItems![0].Targets[0].NodeId == child.Nodes[0].Id, $"An exposed value does not find its line: {read.Problems.FirstOrDefault()}");
+        Require((string?)EffectReader.Targets(EffectPrinter.Print(read.Graph, read.Names).Graphs["lamp"].Settings).Single()["Line"] == "on", "An exposed value does not name its line.");
+        read = Unchanged(Group("nobody"), "An exposed value without its line");
+        Require(read.Problems.Any(item => item.Graph == "lamp" && item.Message.Contains("'nobody'", StringComparison.Ordinal) && item.Message.Contains("on, other", StringComparison.Ordinal)), "An exposed value without its line is not said.");
     }
 
     // ---- Tools
