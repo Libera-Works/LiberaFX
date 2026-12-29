@@ -1,6 +1,6 @@
 # The effect's language, its instruction IR and its binary form (#395, #225, #589)
 
-Status: design, 2026-12-30, on main at bfee3c804a. Built since: P1, P2, P3, B1a, stages 1, 2, 3-CPU and 3-pixel, and the first half of 3-GPU (section 6); what stage 2 changed is in section 1.4. The decisions are in the skill `liberafx-design-decisions`,
+Status: design, 2026-12-30, on main at bfee3c804a. Built since: P1, P2, P3, B1a, stages 1, 2, 3-CPU and 3-pixel, the first half of 3-GPU, 4 and 5 (section 6); what stage 2 changed is in section 1.4, and the saved file in 1.5. The decisions are in the skill `liberafx-design-decisions`,
 `references/runtime.md` (2026-12-29); this page says how they are carried out.
 
 Numbers are marked: **measured** (timed), **counted** (from source, samples or packages), **calculated** (from counts), **guessed**.
@@ -50,7 +50,7 @@ A project stays one JSON file. Each graph has its text and its look:
 | JSON beside it | curves, references, settings, GPU attributes, spawn shape, renderer settings, comment cards | what is no calculation |
 
 - Child graphs are not nested. They stand in `graphs` under the path of line names, not of display names, so that renaming a card changes
-  one `title` and nothing else.
+  one `title` and nothing else. The exceptions are in section 1.5.
 - CPU or GPU is a value of the card (#562), beside the graph. The grammar does not know it.
 
 ### 1.2 The grammar
@@ -95,7 +95,7 @@ Today a node has a GUID, and much depends on it: values that a game sets, the de
 
 ### 1.4 What is built (stage 2, 2026-12-30)
 
-`Converter/Compiler/Language`, a part of the library. Nothing in the editor uses it, and the saved project is as before.
+`Converter/Compiler/Language`, a part of the library. Since stage 5 every project and module is written and read with it.
 
 | File | What |
 | --- | --- |
@@ -125,11 +125,40 @@ samples give the same package bytes. A second print is the same text. Damaged te
   `enumSelectFloat.LifecyclePhase`, its input `Phase : input LifecyclePhase`; an exposed value in `settings` names its `Line`. A name that could mean two things is not used, and that pin
   shows its id. A renderer or a pin that nobody knows keeps its id and its wires, and the reader says so.
   Still shown (counted in the 105 samples): `link` of a particle parameter (14), `shared` of a point set of another file (2), and 8 names of reroutes that have an id in them (Candle Flame, Simple Flame).
-- **`today`** holds what the graph model knows and the language does not: the order of the wires, a type that somebody fixed against its wires, a missing list of parameters. The meaning is
-  the same without it, but the bytes of a package are not. It goes in stage 5, when one rule gives the order.
-- **The title is not only look yet.** Names of nodes are in the packages, so another title gives other bytes in nearly all samples (101 of 103 tried). It should become look only in stage 5.
+- **The order of wires, polymorphic types and missing lists of parameters** were kept in a block `today` until stage 5. Now `EffectForm.Of` gives a graph its one form (section 1.5).
 - **The state of a GPU particle is one value in `data`** until its kernels are nodes (#562).
 - A closed line gives its text back unchanged. Its place in an `on` is kept, and it is read again as soon as its neighbours let it.
+
+### 1.5 The saved file (stage 5, 2026-12-30)
+
+| Member | Holds |
+| --- | --- |
+| `format`, `assetId`, `settings` | the number (1), the id of the effect, the settings of the effect that are not at their default |
+| `module` | only in a `.lfxgroup`: name, revision, locked |
+| `graphs` | by the path of line names: `code`, `settings`, `data` (what does not fit into a line), `layout`, `comments`, `ids`, `links` |
+| `dependencies`, `history` | as before; the Undo states stay packed JSON graphs |
+
+A member that this version does not know is kept and written back.
+
+**One writer, one reader.** `ProjectDocumentWriter` writes projects and modules, `ProjectDocumentReader` and `GroupAssetLibrary` read them. The form before is read by `EarlierForm` alone, which belongs to the upgrade path
+([file-conversion.md](file-conversion.md)).
+
+**One form of a graph.** `EffectForm.Of` gives the form that is written: wires in the order of the node where they end, there the Signal first and then its pins in their order; every member of a polymorphic family as its base, typed by its wires; ids of
+curve keys and comments from line and place. Two graphs are the same when these forms are.
+
+**Which name counts.** Packages use the name of the line, and the title is look only, with one exception: the names of materials, textures, models, vertex animations, Spawnable Groups, particle systems and fluids are the names under which engines import and games
+find them. There the line takes its name from the title, so renaming such a card changes its line, the lines that read it and the paths of its graphs. The id stays.
+
+**Saving.** The printer reads its text again before it gives it out. The bytes go to a temporary file, are read back, and replace the old file only when they are the same effect. When either refuses, the old file stays and the message is shown.
+
+**Lines that cannot be read** (`EffectReader.ReadToOpen`). The line is a closed card, an unknown node of its own kind, with the text and the reason. When the graph around it cannot stand without it, such as a particle without its Update, the card around it is closed as well,
+until the rest is a graph. `GraphValidator` asks nothing of closed lines and of their wires, and nothing that seems to be missing beside one is added. Tried on 1062 projects with one damaged line each: all open in the editor, and each line is saved as it was.
+A file that is no whole JSON does not open, and the message says at which line.
+
+**Not in it:** the Undo states and the clipboard stay JSON graphs. States are packed as differences and have to open quickly, a pasted node has no line yet, and the conversion steps work on that form.
+
+**Counted** (105 samples): 16.9 MB became 8.6 MB, and 169,144 lines. Of 309 packages 294 are the same bytes as before; the other 15, of five samples, differ only in the order of instructions and registers, and play the same particle values (241 frames in Core, no
+record of 4.0 million differs).
 
 ## 2. The instruction IR
 
@@ -425,8 +454,8 @@ Sizes are guessed: S is about one work session of an agent, M two or three, L mo
 | B1a (built) | Definition, generator and `LFGE` | L | P2 | equal structures from both forms, for all samples; cut at each length, swapped, wrong offsets |
 | B1b (built) | `LFDR`; Unreal's own reader of the render configuration went first | L | B1a | the same |
 | B2 | `LFGI`, `LFSH` | M | B1b | table of the guard is empty except for live preview |
-| 4 | Signals, state and groups in the language | L | 2 | all samples can be written |
-| 5 | The file form changes; a conversion step | M | 4 | every sample and past asset converts and gives equal packages |
+| 4 | Signals, state and groups in the language (**built 2026-12-30**, with 2 and 5) | L | 2 | all samples can be written |
+| 5 | The file form changes; a conversion step. **Built 2026-12-30** (section 1.5) | M | 4 | every sample and past asset converts and gives equal packages |
 | 6 | Multiply-add with the relaxed table check; code node | M | all of 3 | parity test; standard modules measured before and after |
 | Release | all of it at once | S | 5, 6, B2 | one report, one export |
 

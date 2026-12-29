@@ -666,8 +666,10 @@ one person who saves without the history removes it for all.
 If a part of the saved history is damaged, the effect still opens. The editor
 leaves the damaged entries out, says how many, and undo goes to the last good
 state. A project with undo steps from before this version opens without them, and a
-message says so. The file keeps them until you save it, so make a copy first if you
-still need them in the earlier version.
+message says so. When you save, [the original stays beside the new file](authoring.md#open-a-project-from-an-earlier-version), with them.
+
+Two people who both saved the same effect get a merge conflict in its undo history. **Do not save the history** avoids that
+([the project file and version control](authoring.md#the-project-file)).
 
 ### Servers and projects
 

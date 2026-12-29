@@ -12,7 +12,8 @@ project files ("past assets") and compares what the current build makes of them 
 
 ```
 Tests/PastAssets/<Name>/
-  <Name>.lfxproj   the project exactly as it was saved; never edited or re-saved (the exceptions are below)
+  <Name>.lfxproj   the project exactly as it was saved; never edited or re-saved (the exceptions are below). All are still in the
+                   form before the text (#395), so they test the upgrade path; `--project-text` prints each as text and reads it again
   asset.json       where it came from (source, frozen date, commit) and what it covers; never rewritten. Also the shared names
                    that the effect reads (sharedPointNames): that list belongs to the team's project, not to the effect's file
   expected.json    the recorded summary; rewritten only by --past-assets-update

@@ -134,6 +134,17 @@ can show the card as it was last built. To check whether that is what you see, t
 (Unreal), **Skip Unseen Draws** (Unity) or `skip_unseen_draws` (Godot). Each engine lists every card's state, including
 `skipped (not visible)`; see [Draws the engine did not draw](engine-integration.md#unseen-draws).
 
+## A card says "Line that cannot be read" {#line-not-read}
+
+A line of [the project file](authoring.md#the-project-file) is wrong, for example after an edit in a text editor or a merge. The project opens all the same:
+the card shows the line and the reason, and the Log names the graph and the line number. Everything else works, but **Export VFX** stops at this card.
+When a node cannot do without that line, its own card is closed as well.
+
+Saving keeps the line as it is. Correct it in a text editor and open the file again, or delete the card and build that part anew.
+
+If the whole file is not valid, for example because its end is missing or a merge left conflict markers in it, it does not open. The message names the line.
+Correct it there, or take the last good file from version control.
+
 ## A node shows "Unknown node"
 
 The project uses a node whose definition is not installed here, for example a

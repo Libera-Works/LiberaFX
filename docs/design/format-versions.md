@@ -12,6 +12,8 @@ Status: rule in force, 2026-12-10. It applies to every file, package and binary 
   - C++: `Core/include/liberafx/engine/Package/LbFormatVersions.h` (`liberafx::formatVersions`).
   - Engine glue: compares against these constants, or against the literal `1` where it cannot include the header.
   - SDK: `SDK/compatibility.json` records the same numbers.
+- **One exception, the form before the text (#395, 2026-12-30).** Projects and modules used to be JSON graphs with a `FormatVersion`. They are recognised by that member, as both forms have number 1, and
+  read only inside the upgrade path (`Editor/Services/Project/EarlierForm.cs`). Nothing writes them.
 - **Graph-shape migrations are not version readers.** Loaders still normalise some graph shapes, for example `ParticleEmission.Migrate` and `TopologyLayer.Migrate`. Those steps depend on what the graph contains, not on a version number.
 
 ## After the first release
@@ -32,8 +34,8 @@ Status: rule in force, 2026-12-10. It applies to every file, package and binary 
 
 | Format | Where the number lives (C#) | Where the number lives (C++) |
 | --- | --- | --- |
-| Project JSON `.lfxproj` (`FormatVersion`) | `FormatVersions.Project` | — |
-| Group asset `.lfxgroup` (`FormatVersion`) | `FormatVersions.GroupAsset` | — |
+| Project `.lfxproj` (`format`; [effect-ir.md](effect-ir.md) 1.1) | `FormatVersions.Project` | — |
+| Group asset `.lfxgroup` (`format`, with a `module` member) | `FormatVersions.GroupAsset` | — |
 | Topology settings JSON on nodes (`version` + `kind`) | `FormatVersions.ParticleTopology` | — |
 | Material slot schema JSON on render nodes | `FormatVersions.MaterialSchema` | — |
 | Inspector plugin preferences | `FormatVersions.InspectorPreferences` | — |
@@ -73,7 +75,7 @@ All of these follow the same rule.
 - **GPU operators (#294)** are stored by full name (`libera.nodes.gpu/Add`) in GPU graphs, and beside every LGPK packet in
   `operators` and `operatorPacks`. LGPK offset 24 holds the instruction table hash; a runtime whose table differs refuses
   the package and names the node pack. Rules: [shared-contracts.md](shared-contracts.md) §8.6. A project with bare names
-  is converted with `python Tools/Convert-GpuOperatorNames.py <project or folder>`.
+  is converted with `python Tools/Convert-GpuOperatorNames.py <project or folder>`, before it is saved as text.
 - **Custom attributes (#225, #359)** are stored by name: `attribute` and `type` in Render Particle Custom, `GpuCustom:<key>`
   (GPU) or `attribute:<name>` (CPU) in material links, `attributes` on a CPU particle and its stage cards. A number is
   refused when compiling: choose the attribute again ([particle-attributes.md](particle-attributes.md)).

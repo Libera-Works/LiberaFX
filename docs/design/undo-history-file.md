@@ -34,13 +34,11 @@ UTF-8 JSON. A whole state stands at the start and after every 100 states. A chan
 `wires`, each only when it differs. Nodes and wires are runs of the list before (`from`, `count`) and new parts. A changed node is
 written whole, but its child graph has a change of its own.
 
-The rest of the project file has no indentation any more, but a line for each property, node, wire and history entry. Version
-control then still shows and merges single nodes.
+The rest of the project file is text with a line for each node ([effect-ir.md](effect-ir.md) 1.5).
 
 There is one form only. Before it, each entry had its graph as text (`State`). Nothing reads that: a file with more than one such
-entry opens with its graph and without its undo steps, and the status line, the log and the MCP answer say so. It does not count
-as changed, so nothing writes it by itself, and it keeps the steps until somebody saves it. MCP does not save it over itself
-without a change. A file with a single entry has nothing to leave out, because the current state is always the project's graph.
+entry opens with its graph and without its undo steps, and the status line, the log and the MCP answer say so. Such a
+file is always one of the form before the text, so its original stays beside the new one, with the steps. A file with a single entry has nothing to leave out, because the current state is always the project's graph.
 
 ## Damage
 

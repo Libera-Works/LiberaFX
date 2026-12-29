@@ -16,7 +16,10 @@ unsaved changes; it is **not** a reload-from-disk operation.
 - A destination owned by another open document is rejected even with permission to overwrite.
 - These tools are unavailable inside graph-scoped in-editor chat. Report that restriction and use an authorized
   external MCP client or the editor's own UI.
-- Older files are upgraded by the editor when opened; do not hand-edit format versions.
+- Older files are upgraded by the editor when opened, which marks them as changed; the first save keeps the original as
+  `<name>.v1.lfxproj~`. Do not hand-edit format versions.
+- `problems` in the answer lists lines of the file that could not be read. Each is a closed card, stops the export and is
+  saved as it was. Say so; do not delete such a card without being asked.
 - Every save records dependencies (custom nodes, groups, engine assets, tool and format versions); opening logs what
   is missing. File → Export Archive gathers project + groups + custom node definitions into one empty folder, with or
   without the undo history.

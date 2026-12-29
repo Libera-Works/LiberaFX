@@ -4,6 +4,12 @@ Edit > Compare graph files compares two local .lfxproj or .lfxgroup files
 with the same side-by-side graph display. No version control plugin is needed,
 and neither file nor the active editor document is modified.
 
+Projects and modules are text: each node is one line, so a line diff in any
+tool shows which nodes changed. Files of the form before that can be compared
+with new ones here, as both are read as graphs. The Undo history in a project
+is packed and cannot be merged; for shared effects, turn it off for everyone
+in the project settings.
+
 In Settings > Plugins > Extensions, enable and trust the desired provider,
 then restart the editor. Bundled DLLs are discovered but not run by default.
 The bundled RGB inspector follows the same opt-in flow under Plugins >

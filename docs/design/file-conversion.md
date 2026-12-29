@@ -103,6 +103,18 @@ tool's own is refused with "made with a newer version of LIBERA FX", and nothing
 - On the day of the RC our own files are converted for the last time with `upgrade`, their Undo histories too, the past assets are converted once and frozen again as version 1,
   and the practice steps are deleted. A test then makes sure that no file of ours has a sealed card. From then on only the number decides.
 
+## The change to text (#395, built 2026-12-30)
+
+Projects and modules became JSON around the code of the effect ([effect-ir.md](effect-ir.md) 1.1). This is not a step of the chain, as it changes no node: `EarlierForm` runs the chain on the old bytes, reads them,
+takes out values that nothing reads any more, and reports the file as converted. So it opens, asks to be saved and keeps its original like every other old file.
+
+- **The steps still work on raw JSON of nodes.** For a file that is text, `EarlierForm.Steps` gives them the graph in that form after it was read, and only when the chain has steps. A step for a text file therefore needs its
+  old nodes to be readable as unknown nodes. Whether steps should see the text itself is open; it is decided with the frozen list of nodes for the RC.
+- **What the text does not hold is reported.** Values of the list `Gone` are named with node and value as *changed*. A member of the JSON that this version does not know is named as *please check*. The original has both.
+- **The window with the report opens only when there is more to say** than that the file is text now.
+- **Undo states and the clipboard stay JSON graphs.** A state is packed as the difference to the one before and has to be opened quickly, a pasted node has no line yet, and the steps work on that form anyway.
+- **Point Set and Sprite Animation libraries stay JSON.** They hold no graph.
+
 ## Opening and saving
 
 - The frame works in memory. The project is marked as changed, and a window lists the report: first *could not convert*, then

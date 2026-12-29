@@ -109,17 +109,60 @@ it is the identity matrix.
 
 ## Open a project from an earlier version
 
-Make a copy of the project first. This version opens projects of 2026.12.583 as they are: it has no steps that convert old nodes.
+Projects and modules are saved in [a form that you can read](#the-project-file). A file of an earlier version is converted when you open it.
 
-- **The file on disk stays as it was until you save.** Saving writes over it, and no copy of the old file is kept beside it.
+- **The file on disk stays as it was until you save.** The title of the project shows that it has a change to save.
+- **The first save keeps the original beside the new file**, as `<name>.v1.lfxproj~` (a module: `.v1.lfxgroup~`). It is never written over.
+  To go back, rename it. If your projects are in version control, add `*.lfxproj~` and `*.lfxgroup~` to its ignore file.
+- **An earlier version of LIBERA FX cannot open the new file.** Move everyone who works on the same effects at the same time. To convert a whole folder at once, use
+  [`upgrade`](batch-conversion.md#upgrade).
 - **Nodes that no longer exist** open as [unknown nodes](troubleshooting.md#a-node-shows-unknown-node). They keep their settings, their
   wires and everything inside, also when you save. You cannot export the effect until you replace or delete them. The
   [release notes](release-notes.md) of each version say what to use instead.
-- **A setting that no longer exists** on a node that is still there has no effect, and no message names it. The release notes list these too.
-- **The Undo history of 2026.12.583 and earlier is left out**, and a message says so. The file keeps it until you save, so the copy
-  still has it for the old version.
+- **Values that nothing reads any more** are taken out, and a list of them opens with the project. The effect plays as before.
+- **Undo steps from 2026.12.583 and earlier are left out**, and a message says so. The original beside the new file still has them for the old version.
 
 A project from a newer version does not open. The message says so.
+
+## The project file and version control {#the-project-file}
+
+A project (`.lfxproj`) and a module (`.lfxgroup`) are JSON files in which every graph is a list of lines. **One node is one line:**
+
+```json
+"main": {
+  "code": [
+    "time = time()",
+    "oneHitEveryTwoSeconds = time * 0.5",
+    "timeSinceTheHit01 = fraction(oneHitEveryTwoSeconds)"
+  ],
+  "layout": {
+    "time": {"x":-1500,"y":560,"title":"Time"},
+    "oneHitEveryTwoSeconds": {"x":-1240,"y":560,"title":"One hit every two seconds"}
+  }
+}
+```
+
+| Part | What it holds |
+|---|---|
+| `code` | The nodes, their values and their wires. The name before `=` is the name of the line; another line uses it to take the value |
+| `layout` | Where the card stands and its title |
+| `data` | What does not fit into a line, such as curves and long text |
+| `comments` | The comments of the graph |
+| `ids` | The ids by which a game and the engine plugins find a node. Leave them as they are |
+
+A graph inside a node stands under the path of the names, such as `Fountain/update`.
+
+**Compare in Git.** A changed value is one changed line in `code`, and a moved card is one changed line in `layout`. For a picture of both graphs use
+[Revision history and graph diff](editor-reference.md#revision-history-and-graph-diff).
+
+**Merge in Git.** Changes in different lines usually merge by themselves. The Undo history in the file does not: two people who saved the same effect always get a conflict there.
+For shared effects choose **Do not save the history** under **For everyone in this project** ([Undo history](editor-reference.md#undo-history)).
+A file that still has conflict markers does not open, and the message names their line. Solve the conflict in a text editor and open the file again.
+
+**Edit in a text editor.** You can change a value or a wire in `code`. Two things to know:
+
+- Another name before `=` makes a new node, and a value that a game sets on the old one is not found any more. To change only what the card says, change its `title`.
+- A line that LIBERA FX cannot read opens as [a closed card](troubleshooting.md#line-not-read) and is saved as you wrote it.
 
 ## Move from graph to engine
 

@@ -146,11 +146,8 @@ also prevents deleted or renamed effects from lingering in distribution.
 
 ## Bring files of an earlier version into today's form {#upgrade}
 
-**In this version `upgrade` changes nothing:** it has no conversion steps yet, so it counts files of 2026.12.583 as current. It does not
-look for nodes that no longer exist; `convert` and `batch` refuse an effect that has one.
-[Open a project from an earlier version](authoring.md#open-a-project-from-an-earlier-version) says what to do with them.
-
-The command is there for later versions that change the form of the files:
+`upgrade` writes files of an earlier version in today's form, as [opening and saving them in the editor](authoring.md#open-a-project-from-an-earlier-version) does.
+The effects stay the same. Commit or copy your files first, and convert when nobody else is working on them, as earlier versions of LIBERA FX cannot open the new files.
 
 ```powershell
 .\LiberaFxConverter.exe upgrade "C:\FX\Source" --check
@@ -159,7 +156,8 @@ The command is there for later versions that change the form of the files:
 
 - It takes one file, or a folder with everything below it: projects, modules (`.lfxgroup`) and the Point Set and Sprite Animation
   libraries.
-- `--check` writes nothing. `--report` writes a JSON file with the result for every file.
+- The original stays beside each converted file, as `<name>.v1.lfxproj~`.
+- `--check` writes nothing and says which files would change. `--report` writes a JSON file with the result for every file.
 - The program ends with 0 when all files are current, and with 1 when a file cannot be read or is from a newer version.
 
 ## Bake fields, SDFs, flow maps and point sets
