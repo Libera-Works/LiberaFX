@@ -1,6 +1,6 @@
 # The effect's language, its instruction IR and its binary form (#395, #225, #589)
 
-Status: design, 2026-12-30, on main at bfee3c804a. Nothing here is built. The decisions are in the skill `liberafx-design-decisions`,
+Status: design, 2026-12-30, on main at bfee3c804a. Built are only P1 and P2 of section 6. The decisions are in the skill `liberafx-design-decisions`,
 `references/runtime.md` (2026-12-29); this page says how they are carried out.
 
 Numbers are marked: **measured** (timed), **counted** (from source, samples or packages), **calculated** (from counts), **guessed**.
@@ -226,12 +226,14 @@ engine, of about 12 MB:
 | --- | --- | --- |
 | `proceduralResources[].definition` | 2.23 | yes: PFX1 or LFGP, but as base64 |
 | `cpuParticles[].renderGraph` | 1.48 | yes, as base64 |
-| `proceduralResources[].recipe` | 1.35 | **no reader** in Core or an engine; the converter and tests read it |
-| `programs[].delivery.canonicalJson` | 1.19 | only to check its hash; Unreal and the C ABI pass it on as text |
+| `proceduralResources[].recipe` | 1.35 | **no reader** in Core or an engine; the converter and tests read it. Out of the package (P2) |
+| `programs[].delivery.canonicalJson` | 1.19 | only to check its hash; Unreal and the C ABI passed it on as text. Out of the package (P2) |
 | `cpuParticles[].gpuRenderGraph` | 0.73 | yes: 0.50 of it base64, the rest names and outputs |
 | the rest | about 0.9 | yes |
 
-So 2.5 MB can go without a new format, and base64 adds another 1.1 MB: **about 30 % of a package** (calculated).
+**Without the two** (P2, counted over the same 309 packages): 36.04 MB became 27.47 MB, 23.8 % less, and 15.05 MB of it is JSON. Everything else in the packages is equal byte for byte.
+
+As calculated before: 2.5 MB can go without a new format, and base64 adds another 1.1 MB: **about 30 % of a package** (calculated).
 
 Time: 9 ms of a first play of 25 to 32 ms were JSON (measured once, Unity editor, one effect, no Prewarm, on a busy machine). A built
 game was not measured.
@@ -245,8 +247,9 @@ game was not measured.
 | Core `LbSpawnableHost*` (births, fixed step, tags, quality) | the same render configuration | load |
 | Core `LbSpawnableHostQualityStops`, `LbRenderTargetSlots` | feature levels, slots | load |
 | Core `LbGlobalGameIo` | the project's list of shared values | start of the game |
-| Unreal `LiberaSpawnableAsset`, `LiberaSpawnableRenderState`, `LiberaMixedGpuScene` | render configuration, with the engine's own JSON | load |
-| Unity `LiberaFxEngineAssetIdentity`, `LiberaFxProjectShaders` | GUID of an asset; list of shaders | load, start |
+| Unreal `LiberaSpawnableRenderState`, `LiberaMixedGpuScene` | render configuration, with the engine's own JSON | load |
+| Unreal `LiberaSpawnableAsset`, Unity `LiberaFxEngineAssetIdentity` | render configuration; GUID of an asset | **in the editor only**: a finished game does not have this code |
+| Unity `LiberaFxProjectShaders` | list of shaders | start |
 | Godot `LiberaFxGodotProjectShader`, `LiberaFxGodotFluidPool` | list of shaders, fluids | load |
 | `LbLiveGame`, `LbPreviewMessages`, `LiberaEditorConnection` | live preview | **allowed**: talk with the editor |
 
@@ -288,7 +291,8 @@ code trusts the block. A refusal gives a reason and the place (*table 3, record 
   the third row does. No reader for the JSON form stays behind.
 - **Core fills the same structures as today** (`RenderDescription`, `ScopePayload`). The engines notice nothing, except Unreal, which must first give up its
   own reader. Using the block in place, without these structures, is a second step and needs a measurement.
-- **`canonicalJson` and `recipe` are not written.** The hash of the program stays, as a number to compare. The value `LIBERA_GPU_STRING_CANONICAL_JSON` leaves the C ABI.
+- **`canonicalJson` and `recipe` are not written** (built). The hash of the program stays, as a number to compare; Core checks its form only. The value `LIBERA_GPU_STRING_CANONICAL_JSON` has
+  left the C ABI, and its number 3 stays free. While a scene is compiled, `recipe` still stands in it, because a renderer's copy of a material is made from it (`WithoutRecipes`).
 - **For people:** `LiberaFxConverter inspect <file>` prints a package as JSON, from the same definition. Tests that compare JSON today use it.
 - **The guard** (built): `Tools/Test-JsonReaders.py` searches the files of Core and of the plugins that are in a finished game for a JSON reader (`LbJson.h`, `FJsonSerializer`,
   `JsonUtility`, Godot's `JSON`). `Tools/json-readers.json` holds today's readers with their count, and says when each goes. A file that is not in it fails, and so does a count that is
@@ -325,8 +329,8 @@ Sizes are guessed: S is about one work session of an agent, M two or three, L mo
 
 | Stage | What | Size | Needs | Proof |
 | --- | --- | --- | --- | --- |
-| P1 | JSON guard with today's exceptions | S | – | the guard fails for a new reader |
-| P2 | `recipe` and `canonicalJson` out of the package | S | – | same pictures; packages about 21 % smaller (calculated) |
+| P1 (built) | JSON guard with today's exceptions | S | – | the guard fails for a new reader |
+| P2 (built) | `recipe` and `canonicalJson` out of the package | S | – | same pictures; packages 23.8 % smaller (counted) |
 | P3 | Ribbons read names; Custom0..2 leave the list (layout 3b, 3c) | M | – | ribbon samples in three engines |
 | 1 | Library without UI: reader, IR, passes, writers. **Built 2026-12-30** (`Converter/Compiler`, one-vm-source.md section 3.0) | L | – | a test of its references; same packages, byte for byte |
 | 2 | Graph ⇄ language | L | 1 | all samples there and back: equal graph, equal package bytes |
