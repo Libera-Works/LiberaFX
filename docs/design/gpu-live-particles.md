@@ -20,7 +20,7 @@ One thread per particle **slot**, 64 a group, on all three engines, whatever is 
 | Render Graph | Capacity, per system and view | `LiberaGpuRenderPasses.cpp` | `LiberaFxGodotGpuRenderGraphs.cpp` | `LiberaGpuParticleRuntime.cs` (`EvaluateRenderGraph`) |
 
 What a thread of a dead slot does: Spawn reads the particle and leaves unless the slot is in the spawn range. Update
-reads the particle (80 bytes) and leaves; it writes nothing, not even an event. The Render Graph reads the particle and
+reads the particle (80 bytes when this was measured, 32 to 64 since #225 stage 4) and leaves; it writes nothing, not even an event. The Render Graph reads the particle and
 writes zeros into its whole Outputs row (#175: the decal readback and other readers of the whole buffer rely on it).
 
 Unreal's Outputs are new and cleared for every evaluation. Godot's and Unity's stay from frame to frame.

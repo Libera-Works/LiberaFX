@@ -489,8 +489,8 @@ GPU RenderSprite cards also select declared typed custom attributes and source
 components. Stable attribute keys preserve links through renames. Custom storage
 is a GPU-owned uint sidecar (raw Float/Int/UInt/Bool bits), not a CPU readback.
 Program metadata (version 1) always declares its stride; the LGPK header stores it
-at byte 52. The shared
-80-byte particle and 48-byte uniform ABIs remain compatible. Program instruction,
+in the upper half of byte 52; the lower half says which rows of 16 bytes a
+particle has (32 to 64 bytes). Program instruction,
 work-memory and device resource limits still apply. Update compiler, native Core
 and engine adapters together, and re-export packages.
 See docs/particle-material.md in the source repository for contracts and evidence.

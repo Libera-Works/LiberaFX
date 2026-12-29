@@ -604,9 +604,8 @@ shader bug fix does not refuse packages. A new built-in operator does change it:
 runtime release ([format-versions.md](format-versions.md)). The shaders themselves carry no hash: they ship with the Core
 whose table is generated from the same file, and `Write-VmOperations.py --check` (a native test) compares the two.
 
-**Room for #225.** #225 replaces the fixed 80-byte particle record with a declared layout, whose stride differs per
-program. It must then take the stride out of the hashed text and store it in header byte 8 (the instruction size, always
-32, which the hash already covers).
+**The record of #225** differs per program, so its size is not in the hashed text. Each packet has the layout word of its particles
+at header byte 52 ([particle-layout.md](particle-layout.md) §3.1).
 
 **Owner prefix.** A project's pack ids use the same owner as its material parameters (#300): the top-level `owner` in
 `project.lfxsettings` is the one setting. #293 must read it, not add a second one.

@@ -38,7 +38,7 @@ Uniform ABI (the interpreter's 48-byte uniform record):
  32 emitterPosition float3; 44 padding uint
 Editable ReadUniform ops: deltaTime, time, emitterPosition.
 Host must initially zero particle storage, supply finite uniforms, bind the actual
-80-byte StructuredBuffer, and dispatch ordered flow with required UAV barriers.
+particle buffer (rows of 16 bytes, particle-layout.md), and dispatch ordered flow with required UAV barriers.
 numthreads(64,1,1), capacity-based ceil(capacity/64) dispatch-group metadata.
 Spawn bounds by actual/capacity and spawnStart/spawnCount (overflow-safe).
 Spawn touches only dead slots and initializes Position=emitterPosition, Age=0,
@@ -119,7 +119,7 @@ and instance lifetimes, and timing. A GPU adapter is a host extension, not a
 replacement for Core or a second author-added effect entry point. The managed
 LiberaFx.Converter.Gpu compiler is tooling only.
 
-GPU ABI v1 binds 80-byte particle records and 48-byte uniform records. LGPK
+GPU ABI v1 binds particle records of 32 to 64 bytes (particle-layout.md) and 48-byte uniform records. LGPK
 uses the bounded little-endian 64-byte header described in RegisterBytecode.cs
 and the 32-byte instructions of GpuPacketEncoder.cs. SourceExport never means the GPU executed. Unreal,
 Unity and Godot run LGPK on the one interpreter generated from the shader SDK.

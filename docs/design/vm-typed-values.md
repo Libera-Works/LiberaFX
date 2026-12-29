@@ -811,10 +811,11 @@ This fixes the open details of the two sections above. It is built in two parts 
 | 12 | instruction count |
 | 16 | register **words** (at most 512, limit `gpu-registers`) |
 | 20 | stage (0 Spawn, 1 Update, 2 Render) |
-| 24 | instruction table hash (#294, [shared-contracts.md](shared-contracts.md) §8.6; it covers the 80-byte particle stride, so part B must store the layout's stride elsewhere) |
+| 24 | instruction table hash (#294, [shared-contracts.md](shared-contracts.md) §8.6; it does not cover the size of a particle, which byte 52 says) |
 | 28 | constant words |
 | 32 | kernel GUID (big-endian) |
-| 48, 52, 56, 60 | default-age flag, custom float stride, records-events flag, system Seed (unchanged) |
+| 48, 56, 60 | default-age flag, records-events flag, system Seed (unchanged) |
+| 52 | lower half: the layout word of the particle, 0 in a Render packet ([particle-layout.md](particle-layout.md) §3.1); upper half: custom float stride |
 
 - The instructions follow the 64-byte header. The constant pool follows the instructions, padded to 16 bytes, so it is
   `Instructions[4 + 2 × count + k / 4][k % 4]` in the `uint4` view.

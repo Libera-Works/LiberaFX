@@ -264,7 +264,7 @@ node (Power, Curl, Tiles, texture reads). Those may stay, as an operation that o
 | Named attributes by name in Render Graphs and material links | **in** (3b), on GPU ribbons since #507 |
 | CPU particles uploaded with only the rows that are read | **in** (#394) |
 | Custom0..2 leave the fixed list | **in** (3c) |
-| Rows of 16 bytes, no word for Alive, at most 64 bytes for the fixed part | open (4) |
+| Rows of 16 bytes, no word for Alive, at most 64 bytes for the fixed part | **in** (4), time not measured |
 | Named attributes in the record; the buffer `CustomData` goes | open (5) |
 | Values that nobody reads are not stored | open (6) |
 
@@ -276,7 +276,7 @@ Memory of the samples' particles (calculated): 9.77 MiB, then 7.95 with stages 4
 - **The record is declared once, from the IR.** The set of written and read attributes is a result of the IR: `particle.write` names all writes, and reads
   are instructions with the flag *reads the particle*. Today the GPU works this out from its own graph and the CPU upload from another place.
 - The converter writes the final word into each read and write, so nothing is looked up during play.
-- The LGPK header gets the layout word at byte 52. Offset 24 (the table hash) no longer covers a fixed stride of 80 bytes.
+- The LGPK header has the layout word at byte 52 (built with part 4). Offset 24 (the table hash) no longer covers a fixed stride of 80 bytes.
 - Core calculates the layout again from the packet and refuses one that does not match.
 
 ### 3.3 In which part of stage 3 each lands
@@ -418,7 +418,7 @@ Sizes are guessed: S is about one work session of an agent, M two or three, L mo
 | P3 (built) | Ribbons read names; Custom0..2 leave the list (layout 3b, 3c) | M | – | ribbon samples in three engines |
 | 1 | Library without UI: reader, IR, passes, writers. **Built 2026-12-30** (`Converter/Compiler`, one-vm-source.md section 3.0) | L | – | a test of its references; same packages, byte for byte |
 | 2 | Graph ⇄ language. **Built 2026-12-30** (section 1.4) | L | 1 | all samples there and back: equal graph, equal package bytes |
-| 3-GPU | GPU onto the IR, with the owner test (**built 2026-12-30**); then the new record (layout 4, 5) | L | 1, P3 | first equal packets, then equal values and pictures in three engines, then timing |
+| 3-GPU | GPU onto the IR, with the owner test (**built 2026-12-30**); then the new record (layout 4 **built 2026-12-30**; 5 open) | L | 1, P3 | first equal packets, then equal values and pictures in three engines, then timing |
 | 3-CPU | CPU particles onto the IR; lifetime colour goes (**built 2026-12-30**, time not measured) | M | 1 | equal bits; time of the samples |
 | 3-pixel | Pixel programs onto the IR; joining goes (**built 2026-12-30**, pictures in engines and time not checked) | M | 1 | pictures within one step of 8 bits; time of the largest |
 | B1a (built) | Definition, generator and `LFGE` | L | P2 | equal structures from both forms, for all samples; cut at each length, swapped, wrong offsets |

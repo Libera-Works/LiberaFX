@@ -118,8 +118,8 @@ HLSL の書き方を基本に、GLSL / gdshader と共通に書ける範囲に�
 | 捨てる | `LIBERA_DISCARD;`（ピクセルのコード） | GLSL の頂点の段では空（使われないピクセル関数もコンパイルされるため）。同じ理由で、画面の微分 `ddx`・`ddy`・`fwidth` は頂点の段では 0 になる |
 | 置き場所 | `LIBERA_DECLARATIONS`（ここにリソース宣言）、`LIBERA_INSERT(name)`（断片の差し込み）、`LIBERA_KERNELS`（以降は compute だけ） | — |
 | 同じリソースの繰り返し | リソース宣言の `"repeat": "<Limits.json の id>"` と名前の `#`、本文の `LIBERA_EACH(Name_#){…}`（#356） | 番号付きのリソースと、番号ごとの同じ文になる。数は `Limits.json` の `count` だけにある |
-| 行のバッファ | リソース宣言の `"rows": true`（#394） | 16 バイトの行でできた構造体のバッファ。エンジンのバッファの要素は `uint4` になる。本文の `LIBERA_LOAD` / `LIBERA_STORE` は構造体のまま。型の側が `LIBERA_DECLARATIONS` より前に `<型>_ROWS`、`<型>_LOAD(rows, index)`、`<型>_STORE(rows, index, value)` を定義する |
-| 行の並びが変わるバッファ | `"rows": true` に加えて `"layout": "<uint の定数の名前>"` | 要素ごとの行の数と中身を定数が決める。読むだけ。型の側は `<型>_RETURN_LAYOUT(rows, index, layout)`（要素を返す関数の本体）を定義する |
+| 行のバッファ | リソース宣言の `"rows": true` と `"layout"`（#394、#225） | 16 バイトの行でできた構造体のバッファ。エンジンのバッファの要素は `uint4` になる。本文の `LIBERA_LOAD` / `LIBERA_STORE` / `LIBERA_COUNT` は構造体のまま。どの行があるかはレイアウトの語が決め、読み書きの両方に使える。型の側が `LIBERA_DECLARATIONS` より前に `<型>_ROWS(layout)`（行の数）、`<型>_LOAD(rows, index, layout)`（要素を返す関数の本体）、`<型>_STORE(rows, index, value, layout)` を定義する |
+| レイアウトの語の場所 | `"layout": "<場所>"` | uint か float の定数の名前（`ParticleLayout`）、定数の配列か読み取り専用バッファの要素（`Header[3]`）、その 1 成分（`Header[3].y`）、または `full`（型の `<型>_FULL_LAYOUT`。すべての行がある）。float なら値が整数。`"rows": true` には必ず要る |
 
 GLSL 系に無い HLSL の関数（`saturate`、`fmod`、`asuint`、`asint`、`asfloat`、`isfinite`）は、バックエンドの前置きが HLSL と同じ意味で定義する。`fmod` は float の 1〜4 成分、`asuint` / `asint` / `asfloat` は float / int / uint の 1〜4 成分のどれからでも使える。
 

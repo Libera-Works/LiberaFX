@@ -16,7 +16,7 @@ identity of an allocation.
 
 Declarations distinguish storage buffers, particle buffers, Texture2D,
 Texture3D and render targets. Format and dimensions determine the byte count.
-Particle buffers use the existing 80-byte particle format. A storage buffer
+A particle buffer counts 64 bytes a particle, one with every row. A storage buffer
 uses `Width` as its element count and has height/depth 1.
 
 - Persistent resources survive substeps/frames and are released with their

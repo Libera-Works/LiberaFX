@@ -20,7 +20,7 @@ It says where the code is and what it must keep. Whether something was checked i
 
 | Capability / Limit | Shared Spec (`LbGpuParticleLayout.h`) | Unity | Unreal | Godot |
 | :--- | :--- | :--- | :--- | :--- |
-| **Particle Stride / Uniform ABI** | 80 bytes / 48 bytes (`10` uniforms) | Enforced in `LiberaGpuMetadata.Parse` | Enforced in `LiberaGpuEffectRuntime` | Enforced in Core `readGpuPayload` |
+| **Particle Stride / Uniform ABI** | 32 to 64 bytes, by the program / 48 bytes (`10` uniforms) | Enforced in `LiberaGpuMetadata.Parse` | Enforced in `LiberaGpuEffectRuntime` | Enforced in Core `readGpuPayload` |
 | **LGPK Packet / Max Registers** | Version `1`, `128` registers | Compute shader source export | Compute shader USF + LGPK | LGPK v1, max `128` registers |
 | **Max Particle Capacity** | `1,000,000` (Core) / `3,355,443` (Unity) | `1..3,355,443` | `1..1,000,000` | `1..1,000,000` |
 | **Fluid 2D Settings** | `LbFluid2D.h` (`validFluid2DSettings`) | `LiberaFluid2DManifestValidation.cs` | Core `readGpuPayload` + `validFluid2DSettings` | Core `readGpuPayload` + `validFluid2DSettings` |

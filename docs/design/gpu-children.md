@@ -40,7 +40,7 @@ Target shape (stage 2):
 
 - **Pool.** One particle buffer (and custom-data, register buffers) per batch of `slots × capacity` particles. Slot s
   owns the contiguous slice `[s × capacity, (s + 1) × capacity)`. Every slice of a (renderer, template, system) pool
-  has the same particle record (80 bytes, `LiberaParticle`) and the same custom-attribute stride, so a draw kernel
+  has a particle record of the same rows (its layout word, `LiberaParticle`) and the same custom-attribute stride, so a draw kernel
   reads any slice the same way.
 - **Instance rows.** A per-instance row table indexed by slot holds the slice's base, capacity and alive-count
   offset (#265 reads these) next to the simulation rows of §4. A draw kernel maps instance → its slice through it.

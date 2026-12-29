@@ -148,7 +148,7 @@ Built 2026-12-14.
        they differ by at most one step of the movement (more when a frame runs several steps).
     3. Max Length. The CPU cuts the tail every frame, measured from the drawn particle; the GPU once per step, measured from
        the last step. Between steps a GPU trail is up to one step of the movement shorter than Max Length.
-  - *Storage buffers of the Build kernels.* `gpu-topology`: 8 (7 before): 3 read, 5 written. `gpu-topology-custom`: 9
+  - *Storage buffers of the Build kernels.* `gpu-topology`: 8 (7 before): 3 read, 5 written (since #225 3b 10 and 11 for the two; [particle-layout.md](particle-layout.md) §7). `gpu-topology-custom`: 9
     declared (8 before): 3 read, 6 written; its Build uses 7. Unity and Unreal bind them as 3 SRVs and 5 or 6 UAVs, within
     the limits we keep (8 UAVs in Unity on Direct3D 11, 64 SRVs in Unreal SM5); Godot as 8 and 9 storage buffers in one
     set. We keep no limit of our own for storage buffers per stage. `gpu-particle` already declares more than either, so a

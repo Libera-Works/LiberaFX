@@ -195,7 +195,7 @@ The supplied billboard shader is unlit, alpha blended, supports HDR tint,
 texture, per-particle size, rotation and color, and uses camera-facing quads.
 It works with the built-in pipeline and was also exercised with Unity 7 alpha's
 URP 17.7. Other render pipelines may require a compatible material/shader using
-the same _LiberaParticles 80-byte layout. Rendering is queued per camera by
+the same _LiberaParticles rows (LiberaGpuLayout.generated.hlsl). Rendering is queued per camera by
 Unity, not a headless or CPU renderer.
 
 The low-level checks load two programs, Emitter.lfxgpu and

@@ -349,8 +349,8 @@ state texture, sampled directly by the billboard vertex shader. Normal
 simulation and drawing do not read particles back to the CPU or rewrite
 per-particle instance transforms. One MultiMesh draw per emitter contains
 fixed identity instances; the shader discards dead particles. The extra state
-texture uses 80 bytes per capacity slot, in addition to the 80-byte particle
-buffer. Aggregate live capacity remains limited to 16384 slots per player.
+texture uses 80 bytes per capacity slot, in addition to the particle buffer
+(32 to 64 bytes a slot). Aggregate live capacity remains limited to 16384 slots per player.
 Because positions remain on the GPU, emitter draws bypass CPU bounds culling;
 this trades additional vertex work for removing synchronous state readback.
 Dispatch currently synchronizes main/render-thread command processing, not a
@@ -846,8 +846,8 @@ GPU backend. GPU RenderSprite cards also select declared typed custom attributes
 components. Stable attribute keys preserve links through renames. Custom storage
 is a GPU-owned uint sidecar (raw Float/Int/UInt/Bool bits), not a CPU readback.
 Program metadata (version 1) always declares its stride; the LGPK header stores it
-at byte 52. The shared
-80-byte particle and 48-byte uniform ABIs remain compatible. Program instruction,
+in the upper half of byte 52; the lower half says which rows of 16 bytes a
+particle has (32 to 64 bytes). Program instruction,
 work-memory and device resource limits still apply. Update compiler, native Core
 and engine adapters together, and re-export generated Unity compute artifacts.
 See docs/particle-material.md in the source repository for contracts and evidence.
