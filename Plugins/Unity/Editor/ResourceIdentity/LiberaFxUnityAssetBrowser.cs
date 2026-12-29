@@ -464,6 +464,8 @@ namespace LiberaFx.UnityIntegration.Editor
               .Append(",\"engine\":\"Unity\"")
               .Append(",\"width\":").Append(entry.width.ToString(CultureInfo.InvariantCulture))
               .Append(",\"height\":").Append(entry.height.ToString(CultureInfo.InvariantCulture))
+              .Append(",\"resourceBinding\":{\"format\":\"").Append(Escape(entry.resourceBinding.format))
+              .Append("\",\"value\":\"").Append(Escape(entry.resourceBinding.value)).Append("\"}")
               .Append(",\"materials\":[");
             for (var s = 0; s < entry.materials.Length; s++)
             {

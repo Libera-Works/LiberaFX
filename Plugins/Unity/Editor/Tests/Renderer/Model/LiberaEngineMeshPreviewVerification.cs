@@ -8,6 +8,7 @@ namespace LiberaFx.Unity.Editor
     /// <summary>
     /// #103 Engine Mesh preview over the engine connection, as Unreal's Libera.Editor.EngineMeshPreview: asset_mesh
     /// returns a mesh asset's positions, normals and triangles in mesh space with Unity's basis (axes 1,2,3, metres).
+    /// asset_details carries the reference (GUID and local ID) that the editor records for a picked mesh, prefab or material.
     /// Run LiberaFx.Unity.Editor.LiberaEngineMeshPreviewVerification.Run; it exits the Editor.
     /// </summary>
     public static class LiberaEngineMeshPreviewVerification
@@ -19,13 +20,25 @@ namespace LiberaFx.Unity.Editor
             public int[] axes;
             public double unitsPerMetre;
             public int sourceTriangles;
+            public Asset asset;
         }
+
+        [Serializable]
+        private sealed class Asset
+        {
+            public string path;
+            public Binding resourceBinding;
+        }
+
+        [Serializable]
+        private sealed class Binding { public string format, value; }
 
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "engine-mesh-preview-verification.txt");
 
         public static void Run()
         {
             const string path = "Assets/LiberaEngineMeshPreviewCube.asset";
+            const string prefab = "Assets/LiberaEngineMeshPreviewCube.prefab", material = "Assets/LiberaEngineMeshPreviewCube.mat";
             var exit = 1;
             try
             {
@@ -43,16 +56,28 @@ namespace LiberaFx.Unity.Editor
                 Require(normals.Length == positions.Length && Mathf.Approximately(extent, .5f), "Positions and normals in metres: " + report);
                 Require(reply.axes.Length == 3 && reply.axes[0] == 1 && reply.axes[1] == 2 && reply.axes[2] == 3 && reply.unitsPerMetre == 1, "Unity basis: " + report);
                 Require(!string.IsNullOrEmpty(Ask("Assets/NoSuchMesh.asset").error), "A missing mesh is an error.");
+                var scene = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                AssetDatabase.CreateAsset(new Material(scene.GetComponent<Renderer>().sharedMaterial), material);
+                PrefabUtility.SaveAsPrefabAsset(scene, prefab);
+                UnityEngine.Object.DestroyImmediate(scene);
+                foreach (var picked in new[] { path, prefab, material })
+                {
+                    var details = Ask(picked, "asset_details");
+                    Require(string.IsNullOrEmpty(details.error) && details.asset.path == picked, "Details: " + details.error);
+                    var expected = LiberaFxUnityResourceIdentityAdapter.CreateAssetBinding(AssetDatabase.LoadMainAssetAtPath(picked));
+                    Require(details.asset.resourceBinding?.format == "unity.asset-guid-local-id.v1" && details.asset.resourceBinding.value == expected,
+                        $"The details of {picked} carry its reference {expected}, not '{details.asset.resourceBinding?.value}'.");
+                }
                 File.WriteAllText(ResultPath, report + "PASS: Unity Engine Mesh preview matches Unreal\n");
                 exit = 0;
             }
             catch (Exception error) { File.WriteAllText(ResultPath, "FAIL: " + error + "\n"); }
-            finally { AssetDatabase.DeleteAsset(path); }
+            finally { foreach (var made in new[] { path, prefab, material }) AssetDatabase.DeleteAsset(made); }
             LiberaVerification.End(exit);
         }
 
-        static Reply Ask(string path) => JsonUtility.FromJson<Reply>(LiberaFx.UnityIntegration.Editor.LiberaFxUnityAssetBrowser.ProcessRequest(
-            "{\"type\":\"asset_mesh\",\"requestId\":\"7a1d3c52-9f0e-4b8a-a1c2-3d4e5f607182\",\"path\":\"" + path + "\"}"));
+        static Reply Ask(string path, string type = "asset_mesh") => JsonUtility.FromJson<Reply>(LiberaFx.UnityIntegration.Editor.LiberaFxUnityAssetBrowser.ProcessRequest(
+            "{\"type\":\"" + type + "\",\"requestId\":\"7a1d3c52-9f0e-4b8a-a1c2-3d4e5f607182\",\"path\":\"" + path + "\"}"));
 
         static float[] Floats(string base64)
         {
