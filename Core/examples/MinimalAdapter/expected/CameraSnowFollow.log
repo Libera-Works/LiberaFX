@@ -1,8 +1,8 @@
 renderer text
 root
   draw 0 sprite node=5fe721b7 target=0 group=0 order=0 bounds=0
-  procedural 0 texture node=3447b12f resolution=256 inputs=0 constant=1 identity=152 bytes=540768
-  procedural 1 material node=e6a0844a resolution=256 inputs=0 constant=1 identity=340 bytes=16512 texture0=3447b12f
+  procedural 0 texture node=3447b12f resolution=256 inputs=0 constant=1 identity=184 bytes=540800
+  procedural 1 material node=e6a0844a resolution=256 inputs=0 constant=1 identity=372 bytes=16512 texture0=3447b12f
 frame 0 t=0.0000 scopes=1 active=1200 5fe721b7=1200
 frame 10 t=0.1667 scopes=1 active=1225 5fe721b7=1225
 frame 20 t=0.3333 scopes=1 active=1250 5fe721b7=1250
