@@ -5,7 +5,7 @@
 Builds the test program and the native benchmarks in Release, writes fresh fixtures (--particle-benchmark-fixtures), then runs
 liberafx_particle_host_benchmarks over:
   CpuFountain-<n>         reference compile (no kernel optimisation)
-  CpuFountain-aot-<n>     distribution compile (C# kernel optimisation, "AOT")
+  CpuFountain-aot-<n>     distribution compile (the passes of the converter, "AOT")
   CpuFountain-move-<n>    the same Fountain with Particle Move instead of Integrate Motion (the 2026-11 graph shape)
   CpuMatrix-<n>           matrix-heavy Update (TRS build, multiply, inverse, two point transforms, decompose)
 each automatic (the batch plan where the package allows it) and on the interpreter, and liberafx_math_backend_benchmarks once.

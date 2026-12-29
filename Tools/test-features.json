@@ -400,6 +400,7 @@
         "Tests/LfxbReader.cs",
         "Tests/VmIrReportTool.cs",
         "Tests/VmIrPassTests.cs",
+        "Tests/CpuIrWatch.cs",
         "Converter/Cpu/EffectBinary.cs",
         "Converter/Cpu/RerouteLowering.cs",
         "Converter/Cpu/TimeOutputLowering.cs",

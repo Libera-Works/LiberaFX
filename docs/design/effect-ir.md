@@ -142,12 +142,16 @@ It replaces three forms (counted):
 
 | Today | Where | What it knows about its nodes |
 | --- | --- | --- |
-| `ProgramIr`: one plan for each node | `Converter/Cpu/VfxProgram.Ir.cs`, passes in `VfxProgram.IrPasses.cs` | one plan is one node |
+| `ProgramIr`: one plan for each node. **Replaced 2026-12-30**; what is left beside the instructions is the row of each node in the package | `Converter/Cpu/VfxProgram.Ir.cs` | one plan is one node |
 | `KernelGraph`: nodes with text ids. **Replaced 2026-12-30** after its lowering (`GpuIr.cs`); it stays the form in which a kernel is written and saved | `Converter/Gpu` | each lowered operator has an owner |
 | `PixelProgramValues` | `Converter/Cpu/PixelProgram*.cs` | `Owners`: a list, because steps are joined today |
 
 **Built 2026-12-30** as a project of its own, `Converter/Ir`, which knows no graph, no packet and no operation by name. GPU particles, GPU Render Graphs, GPU
-ribbons, Custom Topologies and CPU sprites that the GPU draws go through it, with the same packets as before. CPU particles and pixel programs still have their own forms.
+ribbons, Custom Topologies and CPU sprites that the GPU draws go through it, with the same packets as before. So do all CPU programs (particle stages, root, child, Render Graphs on the CPU), with the same packages
+byte for byte. Pixel programs still have their own form.
+
+The CPU keeps its own way to give out words of the value block, as it frees the words of an operand only after the result has its own; `IrRegisters` can
+put the result where an operand stood.
 
 ### 2.2 One instruction
 
@@ -220,8 +224,14 @@ GPU, and `Component` was 39 % of the GPU instructions (counted). By the letter o
 This design counts it as *where an operand stands*, the same for every operation. It is listed as a state of its own, so it can be
 taken back alone. See section 7, question 2.
 
-Two places break the rule today and go: `PixelProgramFusing.cs` (joins steps, and `Reorder` even changes the last bits), and the lifetime
-colour (`VfxProgram.CpuOptimization.cs`, `BatchStepKind::LifetimeColor`, operation `0x49`). Counted without them: 103 of 105
+**The CPU's part** (`CpuIrWatch`) asks the same of every CPU program of the samples. Each node is translated again with plain values as its sources and must become the
+same instruction, with the same numbers and outputs. The bytes of the package are read too: each instruction stands at its own node. A joined Multiply and Add is found in the
+program, in a pass and in the package. Counted: 2,601 programs (three engines), 90,201 instructions; of the nodes, 91,056 have instructions or a place that the host reads, 3,282 are
+shared, 1,482 places and 834 unread. In Core, `liberafx_cpu_particle_batch_tests` holds that every node of a batched stage has its own step.
+
+Two places broke the rule. The lifetime colour (converter, `fuseLifetimeColor` in Core, operation `0x49`) **is gone since 2026-12-30**: no bundled sample had it, in the converter or
+at load, and the fountain fixtures that had it give the same bits. The number stays unused and Core refuses it. `PixelProgramFusing.cs` (joins steps, and `Reorder` even
+changes the last bits) goes with the pixel programs. Counted without them: 103 of 105
 samples convert as before, the other two fail with and without; materials have 16 % more steps (7 % by estimated weight), textures 17 %
 (2 %). None needs more than 8 registers, and six stand exactly at 8. **The time was not measured.** Of the 545 joined steps, 73 come from one
 node (Power, Curl, Tiles, texture reads). Those may stay, as an operation that one node lowers to.
@@ -389,7 +399,7 @@ Sizes are guessed: S is about one work session of an agent, M two or three, L mo
 | 1 | Library without UI: reader, IR, passes, writers. **Built 2026-12-30** (`Converter/Compiler`, one-vm-source.md section 3.0) | L | – | a test of its references; same packages, byte for byte |
 | 2 | Graph ⇄ language. **Built 2026-12-30** (section 1.4) | L | 1 | all samples there and back: equal graph, equal package bytes |
 | 3-GPU | GPU onto the IR, with the owner test (**built 2026-12-30**); then the new record (layout 4, 5) | L | 1, P3 | first equal packets, then equal values and pictures in three engines, then timing |
-| 3-CPU | CPU particles onto the IR; lifetime colour goes | M | 1 | equal bits; time of the samples |
+| 3-CPU | CPU particles onto the IR; lifetime colour goes (**built 2026-12-30**, time not measured) | M | 1 | equal bits; time of the samples |
 | 3-pixel | Pixel programs onto the IR; joining goes | M | 1 | pictures within one step of 8 bits; time of the largest |
 | B1 | Definition, generator and `LFDR`, `LFGE` | L | P2 | equal structures from both forms, for all samples; cut at each length, swapped, wrong offsets |
 | B2 | Unreal's own readers go; `LFGI`, `LFSH` | M | B1 | table of the guard is empty except for live preview |

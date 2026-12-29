@@ -234,7 +234,7 @@ matrix fixture is bound by the matrix ops' own arithmetic (decompose, inverse, c
 Phase timers (fountain, 1 lane): Update 0.490 → 0.290 ms; Compose calls 252 → 128 kcycles, Clamp 129 → 65.
 
 LifetimeColor after D (`CpuFountain-10000`, 1 lane, interleaved): fused 0.094 ms, fusion off 0.107 ms (+14 %). Not
-yet at least as fast; the fusion stays.
+yet at least as fast; the fusion stayed until #395 took it out.
 
 #### Cost split and per-particle Calls (2026-12-17)
 
@@ -457,12 +457,14 @@ the four fixtures and the samples in ms per frame under the measure lock, and th
 
 ### Converter IR: built (2026-12-18, passes 1 and 2)
 
-`VfxProgram.Encode` is `BuildIr` → passes → `WriteIr` (`VfxProgram.Ir.cs`, `VfxProgram.IrPasses.cs`). With no pass
+Since #395 the passes are the shared ones of `Converter/Ir` ([effect-ir.md](effect-ir.md)), with the same packages.
+`VfxProgram.Encode` is `Lower` → passes → `WriteIr` (`VfxProgram.Ir.cs`, `VfxProgram.IrPasses.cs`). With no pass
 the writer gives the old encoder's bytes for every program (checked program by program over every sample, game
 template, benchmark and comparison fixture). The passes run on distribution CPU particle stages
 (`VfxEncodeOptions.Optimize`; bound inputs pinned); live preview and the debugger keep every node. A node a pass
 removes becomes an alias (of the earlier value, or of a zero constant when nothing reads it), so node ids, indices
-and the metadata tails never move. `LIBERAFX_IR_PASSES` limits the passes for measurement.
+and the metadata tails never move. `LIBERAFX_IR_PASSES` limits the passes for measurement: 0 none, 1 only the sharing of equal
+values (both points below), unset also the removal of unread ones.
 
 - Pass 1: a particle attribute read (operations 0x10–0x19) or the evaluation time that an earlier node already read,
   with the same inputs and branch guard, becomes an alias. Writes are Signal commands, which run after every value,
@@ -632,14 +634,10 @@ Select and branches, And / Or / Signal to Number / Quality Branch, Current Phase
 
 ## Existing code these rules affect
 
-`VfxProgram.CpuOptimization.cs` folds one node pattern (the lifetime-colour chain) into an internal instruction,
-`LifetimeColor`. That is a superinstruction that only that wiring gets. Proposal: remove it once C/D make the generic
-path at least as fast, measured on `CpuMatrix-10000` and the fountain (it accounts for 7.5 cycles per particle
-there). The decision is the coordinator's.
-
-After C (2026-12-17, `CpuFountain-10000`, 1 lane, interleaved): fused 0.173 ms per frame, the same graph with the
-fusion off 0.188 ms (+9 %). The generic chain (Age, Lifetime, Divide, Clamp, Subtract, Compose) still pays the
-per-call setup of two built-in calls per block, so the fusion stays until D divides that setup by the chunk.
+The converter and the batch planner joined one node pattern (the lifetime-colour chain) into an internal instruction,
+`LifetimeColor`. **Removed with #395**: an instruction belongs to one node ([effect-ir.md](effect-ir.md), section 2.4). Only the fountain
+fixtures had the pattern, no bundled sample. Before that, the chain took 0.107 ms per frame against 0.094 ms joined
+(`CpuFountain-10000`, 1 lane, after D); not measured again since.
 
 <a id="outside-the-vm"></a>
 ## Outside the VM: the World Field work of a frame (#298)

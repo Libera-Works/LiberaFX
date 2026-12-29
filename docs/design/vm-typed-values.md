@@ -45,7 +45,7 @@ The script does the following:
 | Fixture | What it is |
 |---|---|
 | `CpuFountain-<n>` | Reference compile (`OptimizeCpuParticleKernels = false`). Movement, gravity and lifetime colour fade. One burst of n particles; all stay alive. |
-| `CpuFountain-aot-<n>` | Distribution compile: the C# kernel peephole (lifetime colour into custom op `0x49`). This is the "AOT" path. There are no generated native kernels today. |
+| `CpuFountain-aot-<n>` | Distribution compile. Until #395 it joined the lifetime colour into custom op `0x49`; now it runs only the passes of the IR. This is the "AOT" path. There are no generated native kernels. |
 | `CpuFountain-binary-<n>` | The reference package optimised offline by `CpuParticleBinaryOptimizer` (removed in stage 4). |
 | `CpuFountain-move-<n>` | The reference Fountain with the Particle Move signal command in place of Integrate Motion feeding the attribute card: the November graph shape (1,000 and 10,000 only). Written by `ParticleBenchmarkFixtures.MoveVariant`. See "Regression since November". |
 | `CpuMatrix-<n>` | New for #144. A matrix-heavy Update. Per particle it does: Transform (TRS from position and velocity), Matrix Multiply with a constant parent, Matrix Inverse, two Transform Points (to local and back), and Decompose (its scale multiplies the velocity). It sets position and velocity. Written by `ParticleBenchmarkFixtures.MatrixVariant`. |
@@ -737,7 +737,7 @@ Signals, branches and phases keep their current semantics but use the same opera
 
 **"AOT"**
 - The C# peephole optimizer (`OptimizeCpuKernel`) works on typed instructions.
-- `LifetimeColor` stays a fused op in the table.
+- `LifetimeColor` stays a fused op in the table. (Both removed with #395: an instruction belongs to one node.)
 - `CpuParticleBinaryOptimizer` was removed in stage 4 instead: the batch planner fuses the same chain at load time, so an
   unoptimized package runs as fast as an optimized one in automatic mode (Progress). No native code generation is added.
 

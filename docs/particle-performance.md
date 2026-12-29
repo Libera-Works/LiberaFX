@@ -253,6 +253,9 @@ under AddressSanitizer in the release gate.
 
 ## Compact execution records and fused numeric work
 
+**The lifetime-colour fusion of this section is gone (#395):** an instruction belongs to one node, and no step joins several. The numbers below are
+from the time when it was there.
+
 The in-memory particle execution format now separates hot operations from cold
 constants and source IDs. Each hot instruction is 12 bytes: an operation, width,
 output register and four 16-bit operand addresses. A tagged operand addresses
@@ -297,43 +300,16 @@ package definitions and broader precompiled kernels remain further work. A
 compact file by itself does not remove execution dispatch or per-instance
 state initialization; these need separate measurements.
 
-## Ahead-of-time CPU binary optimization
+## Distribution compilation of CPU stages
 
-Distribution compilation now performs lifetime-color fusion **before writing**
-the CPU stage bytecode. The optimized V3 program contains an internal CPU kernel
-instruction (`7c7e1000-2521-4bdb-b8a0-210000000049`) in place of five intermediate
-nodes. Numeric references and Signal destinations are relocated to the new node
-indices. This uses the existing registered-instruction mechanism rather than a
-new editor node, package envelope or LFXB record size.
+A distribution export calculates an equal value once and leaves out what nobody reads
+([vm-speed.md](design/vm-speed.md), "Converter IR"). `VfxCompileOptions.OptimizeCpuParticleKernels = false` turns this
+off; live transfer to the preview never does it, so every node can be stepped.
 
-The editable graph is preserved. Live debug transfer keeps original source
-instructions for stepping. Set `VfxCompileOptions.OptimizeCpuParticleKernels`
-to `false` for an explicit unoptimized export. Unknown callbacks, IO boundaries,
-shared intermediate consumers, guards and newer bytecode formats retain the
-ordinary code. Previously exported files remain loadable; newly optimized
-exports need the matching updated native runtime/engine SDK, which supplies the
-internal kernel descriptor. Older runtimes cannot execute this new instruction.
-
-For the 10,000-particle Fountain fixture the full package shrank from 5,399 to
-4,119 bytes (1,280 bytes, approximately 24%). This optimization benefits the
-ordinary VM too: paired interpreter-only runs measured roughly 13.0–13.2 ms
-Update before and 9.3–9.4 ms after for eight hosts. Automatic compact/batched
-execution remains around 0.7 ms for the same fixture. These are CPU simulation
-measurements without drawing, not universal speed or instantiation guarantees.
-
-Tests compare **two different binaries**, unoptimized and ahead-of-time optimized,
-with automatic batching both enabled and disabled. All particle snapshot bytes,
-IDs, timing, events, retirement/reuse, pause/slow and Stop must agree over 300
-frames. The release gate also checks that export reduces the binary while
-preserving the source graph and live-debug code. The release gate compares the
-source-compiled optimized packages against the unoptimized interpreter.
-
-The offline package optimizer (`LiberaFxConverter optimize`,
-`CpuParticleBinaryOptimizer`) was removed in #144 stage 4: the batch planner now
-fuses the same lifetime-colour chain when it loads an unoptimized stage, so a
-reference package and its optimized form run at the same speed in automatic mode
-(10,000 particles, one host, three runs: 0.22-0.25 and 0.21-0.25 ms). Only the interpreter still
-gains from the compile-time fusion.
+Until #395 it also joined five nodes (Age / Lifetime, Clamp, 1 - x, Compose) into the operation
+`7c7e1000-2521-4bdb-b8a0-210000000049`, and the batch planner did the same when a package loaded. Both are gone. The
+number stays unused: Core refuses a package that has it (`UnknownCustomNode`), so such a package must be exported again.
+The particles of the fountain have the same bits without it. No bundled sample had the pattern.
 
 ## Typed batch kernels and float storage (#144 stage 4)
 
@@ -350,7 +326,7 @@ columns, one column per value word:
 - every VM table operation, including the matrix and quaternion operations:
   column loops for arithmetic, moves, broadcasts and conversions, and the
   interpreter's reference function per particle for the rest;
-- Time, F-Curves, the particle attribute reads and the fused lifetime colour;
+- Time, F-Curves and the particle attribute reads;
 - stateless custom Parameter nodes: `functionBatch` over the block when the
   node has one (all Core arithmetic nodes do), otherwise `function` per
   particle; the pure particle reads (random shapes, emitter deltas, Read Particle
