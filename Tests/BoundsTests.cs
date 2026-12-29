@@ -266,8 +266,8 @@ public static class BoundsTests
         var rule = GraphNodeDefinition.Find(TopologyLayer.TrailKind)!;
         var trail = new GraphNodeSnapshot(Guid.NewGuid(), rule.Kind, rule.Name, 0, 0, rule.PortType, rule.PortCategory);
         var draw = TopologyLayerTests.GpuTopologyDraws(TopologyLayerTests.GpuParticles(trail), out _).EnumerateArray().Single();
-        // #155: the GPU Ribbon Renderer is a GPU renderer: Fixed with the GPU padding (0) by default, which a block does not write.
-        RequireBounds(draw, """{"center":[0,0,0],"extent":[5,5,5],"mode":"fixed"}""", "A GPU Ribbon Renderer (Fixed)");
+        // #155: the GPU Ribbon Renderer is a GPU renderer: Fixed with the GPU padding (0) by default.
+        RequireBounds(draw, """{"mode":"fixed","padding":0,"center":[0,0,0],"extent":[5,5,5]}""", "A GPU Ribbon Renderer (Fixed)");
         RequireRejected(() => TopologyLayerTests.GpuTopologyDraws(
                 WithBounds(TopologyLayerTests.GpuParticles(trail), (RendererBounds.ModeParameterId, "string", RendererBounds.Auto)), out _),
             "drawn by GPU particles", "An Auto GPU Ribbon Renderer");
