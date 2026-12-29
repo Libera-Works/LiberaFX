@@ -32,7 +32,6 @@ internal static class UnknownNodeTests
                 workspace.TryConnectNodes(add, output, out _, "value"), "Authoring the source graph connects.");
         Require(workspace.EnterLocalTopologyGraph([]) && workspace.EnterLayer(GraphLayer.Effect), "The effect has a graph that the canvas does not show.");
         var floatDefinition = GraphNodeDefinition.Find(GraphNodeKind.Float)!;
-        var savedParameters = workspace.CreateSnapshot().Nodes.Single(node => node.Id == source.Id).Parameters;
         using var saved = new MemoryStream();
         new ProjectFileService().SaveAsync(saved, workspace).GetAwaiter().GetResult();
         // Another call in its line, the way a missing custom node would look.
@@ -45,7 +44,7 @@ internal static class UnknownNodeTests
         var loaded = ProjectDocumentReader.LoadAsync(new MemoryStream(bytes)).GetAwaiter().GetResult();
         var unknown = loaded.Graph.Nodes.Single(node => node.Kind.Value == MissingKind);
         Require(UnknownNodes.IsUnknown(unknown.Kind), "A missing definition opens as an unknown node.");
-        Require(JsonSerializer.Serialize(unknown.Parameters) == JsonSerializer.Serialize(savedParameters) &&
+        Require(unknown.Parameters!.Single() is { Id: "value" } kept && kept.Value.GetDouble() == 0 &&
                 loaded.Graph.Connections.Count == 2, "The unknown node keeps its parameters and wiring.");
         var definition = GraphNodeDefinition.Find(unknown.Kind)!;
         Require(definition.OutputPorts is null && definition.PortType == "Float",

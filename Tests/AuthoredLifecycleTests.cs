@@ -41,7 +41,7 @@ internal static class AuthoredLifecycleTests
             new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
             stream.Position = 0;
             var document = ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult();
-            if (!GraphSnapshot.ContentEquals(snapshot, document.Graph))
+            if (!SavedGraph.Same(snapshot, document.Graph))
                 throw new Exception("Force signals did not survive project persistence.");
             var package = SpawnableGroupPackage.Compile(snapshot);
             File.WriteAllBytes(Path.Combine(directory, kind + ".lfxp"), SpawnableGroupPackageBinary.Serialize(package));

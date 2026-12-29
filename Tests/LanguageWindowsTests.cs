@@ -70,6 +70,8 @@ internal static class LanguageWindowsTests
                     (stale.TryGetValue(word, out var places) ? places : stale[word] = []).Add($"{name}, {where}");
             });
             if (!seen.SetEquals(made.Keys.Select(key => key.Screen))) throw new InvalidOperationException("The two editors did not show the same screens.");
+            // The list of fonts gets longer when a text needs another face, so it is asked once more.
+            foreach (var font in ThemeSettingsService.InstalledFontFamilies()) stale.Remove(font);
             if (stale.Count != 0)
                 throw new InvalidOperationException($"{stale.Count} text(s) stay in the old language, or a choice is lost:" + Environment.NewLine + string.Join(Environment.NewLine,
                     stale.OrderBy(item => item.Value[0], StringComparer.Ordinal).Select(item => $"  {string.Join(" | ", item.Value.Take(3))} ({item.Value.Count}): {item.Key.ReplaceLineEndings(" / ")}")));

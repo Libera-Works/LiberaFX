@@ -288,7 +288,7 @@ internal static class StandardModuleTests
             var metadata = catalog.Metadata(id)
                 ?? throw new InvalidOperationException($"Billboard metadata for {kind} was not loaded.");
             if (asset.Name != expectedName ||
-                !GraphSnapshot.ContentEquals(asset.Graph, BillboardGraphLibrary.Create(kind)) ||
+                !SavedGraph.Same(asset.Graph, BillboardGraphLibrary.Create(kind)) ||
                 asset.Graph.ExposedItems?.Count != 8 || metadata.Parameters.Count != 8 ||
                 !metadata.Parameters.Select(item => item.ItemId).ToHashSet()
                     .SetEquals(asset.Graph.ExposedItems!.Select(item => item.Id)) ||
