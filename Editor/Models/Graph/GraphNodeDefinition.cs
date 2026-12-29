@@ -98,11 +98,21 @@ public sealed record GraphNodeDefinition(
     string Group)
 {
     private static readonly JsonSerializerOptions SerializerOptions = new() { PropertyNameCaseInsensitive = true };
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IReadOnlyList<GraphNodeDefinition>,
-        Dictionary<GraphNodeKind, GraphNodeDefinition>> KindIndexes = new();
-    public static IReadOnlyDictionary<GraphNodeKind, GraphNodeDefinition> ByKind =>
-        KindIndexes.GetValue(All, static definitions => definitions.ToDictionary(d => d.Kind));
-    public static GraphNodeDefinition? Find(GraphNodeKind kind) => ByKind.GetValueOrDefault(kind);
+    private sealed record KindIndex(IReadOnlyList<GraphNodeDefinition> Of, Dictionary<GraphNodeKind, GraphNodeDefinition> ByKind);
+    private static KindIndex? _kindIndex;
+    private static Dictionary<GraphNodeKind, GraphNodeDefinition> Index
+    {
+        get
+        {
+            var all = All;
+            if (Volatile.Read(ref _kindIndex) is { } index && ReferenceEquals(index.Of, all)) return index.ByKind;
+            index = new(all, all.ToDictionary(d => d.Kind));
+            Volatile.Write(ref _kindIndex, index);
+            return index.ByKind;
+        }
+    }
+    public static IReadOnlyDictionary<GraphNodeKind, GraphNodeDefinition> ByKind => Index;
+    public static GraphNodeDefinition? Find(GraphNodeKind kind) => Index.GetValueOrDefault(kind);
     private static readonly Dictionary<Guid, string> BuiltInIds = GeometryNodeCatalog.WithBuiltInIds(ImageNodeCatalog.WithBuiltInIds(CpuParticleNodeCatalog.WithBuiltInIds(QuaternionRandomNodeCatalog.WithBuiltInIds(new()
     {
         [Guid.Parse("65db6000-5d15-4f11-83da-650000000001")] = "DebugText",

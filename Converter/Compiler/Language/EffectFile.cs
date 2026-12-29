@@ -74,37 +74,84 @@ public sealed class EffectFile
     /// <summary>The same file always gives the same text.</summary>
     public string Write()
     {
-        var root = new JsonObject { ["format"] = 1 };
-        if (Module is not null) root["module"] = Module.DeepClone();
-        if (AssetId is { } id) root["assetId"] = id.ToString("D");
-        if (Settings.Count > 0) root["settings"] = Settings.DeepClone();
-        var graphs = new JsonObject();
-        foreach (var (path, graph) in Graphs)
-        {
-            var item = new JsonObject { ["code"] = new JsonArray([.. graph.Code.Select(line => (JsonNode?)JsonValue.Create(line))]) };
-            void Add(string name, JsonNode node, int count)
-            {
-                if (count > 0) item[name] = node.DeepClone();
-            }
-            Add("settings", graph.Settings, graph.Settings.Count);
-            Add("data", graph.Data, graph.Data.Count);
-            Add("layout", graph.Layout, graph.Layout.Count);
-            Add("comments", graph.Comments, graph.Comments.Count);
-            Add("ids", Table(graph.Ids), graph.Ids.Count);
-            Add("links", Table(graph.Links), graph.Links.Count);
-            foreach (var (name, value) in graph.Rest) item[name] = value?.DeepClone();
-            graphs[path] = item;
-        }
-        root["graphs"] = graphs;
-        if (Dependencies is not null) root["dependencies"] = Dependencies.DeepClone();
-        foreach (var (name, value) in Rest) root[name] = value?.DeepClone();
-        if (History is not null) root["history"] = History.DeepClone();
         var text = new StringBuilder();
-        Write(text, root, 0);
+        var first = true;
+        Member(text, 0, ref first, "format").Append('1');
+        void Add(string name, JsonNode? node, bool there)
+        {
+            if (there) Write(Member(text, 0, ref first, name), node, 1);
+        }
+        Add("module", Module, Module is not null);
+        if (AssetId is { } id) Id(Member(text, 0, ref first, "assetId"), id);
+        Add("settings", Settings, Settings.Count > 0);
+        Member(text, 0, ref first, "graphs");
+        var firstGraph = true;
+        foreach (var (path, graph) in Graphs) Write(Member(text, 1, ref firstGraph, path), graph);
+        if (firstGraph) text.Append("{}");
+        else Close(text, 1, '}');
+        Add("dependencies", Dependencies, Dependencies is not null);
+        foreach (var (name, value) in Rest) Add(name, value, true);
+        Add("history", History, History is not null);
+        Close(text, 0, '}');
         return text.Append('\n').ToString();
     }
 
-    private static JsonObject Table(Dictionary<string, Guid> ids) => new(ids.Select(pair => new KeyValuePair<string, JsonNode?>(pair.Key, pair.Value.ToString("D"))));
+    private static void Write(StringBuilder text, EffectGraphText graph)
+    {
+        var first = true;
+        Member(text, 2, ref first, "code");
+        if (graph.Code.Count == 0) text.Append("[]");
+        else
+        {
+            text.Append('[');
+            var firstLine = true;
+            foreach (var line in graph.Code)
+            {
+                Indent(text, 4, ref firstLine);
+                Quote(text, line);
+            }
+            Close(text, 3, ']');
+        }
+        void Add(string name, JsonNode? node, bool there)
+        {
+            if (there) Write(Member(text, 2, ref first, name), node, 3);
+        }
+        void Table(string name, Dictionary<string, Guid> ids)
+        {
+            if (ids.Count == 0) return;
+            Member(text, 2, ref first, name);
+            var firstId = true;
+            foreach (var (line, id) in ids) Id(Member(text, 3, ref firstId, line), id);
+            Close(text, 3, '}');
+        }
+        Add("settings", graph.Settings, graph.Settings.Count > 0);
+        Add("data", graph.Data, graph.Data.Count > 0);
+        Add("layout", graph.Layout, graph.Layout.Count > 0);
+        Add("comments", graph.Comments, graph.Comments.Count > 0);
+        Table("ids", graph.Ids);
+        Table("links", graph.Links);
+        foreach (var (name, value) in graph.Rest) Add(name, value, true);
+        Close(text, 2, '}');
+    }
+
+    /// <summary>The name of a member of the object that stands at this depth; the first one opens it.</summary>
+    private static StringBuilder Member(StringBuilder text, int depth, ref bool first, string name)
+    {
+        if (first) text.Append('{');
+        Indent(text, depth + 1, ref first);
+        Quote(text, name);
+        return text.Append(": ");
+    }
+
+    private static void Id(StringBuilder text, Guid id) => text.Append(System.Globalization.CultureInfo.InvariantCulture, $"\"{id:D}\"");
+
+    private static readonly System.Buffers.SearchValues<char> Simple = System.Buffers.SearchValues.Create([.. Enumerable.Range(' ', '~' - ' ' + 1).Select(c => (char)c).Where(c => c is not ('"' or '\\'))]);
+    /// <summary>A text as JSON has it. Most have no sign that needs another form.</summary>
+    private static void Quote(StringBuilder text, string words)
+    {
+        if (words.AsSpan().ContainsAnyExcept(Simple)) text.Append(JsonSerializer.Serialize(words, Plain));
+        else text.Append('"').Append(words).Append('"');
+    }
 
     private static void Write(StringBuilder text, JsonNode? node, int depth)
     {
@@ -114,14 +161,8 @@ public sealed class EffectFile
         var open = depth < 4 || flat.Length > width;
         if (open && node is JsonObject { Count: > 0 } members)
         {
-            text.Append('{');
             var first = true;
-            foreach (var (name, value) in members)
-            {
-                Indent(text, depth + 1, ref first);
-                text.Append(JsonSerializer.Serialize(name, Plain)).Append(": ");
-                Write(text, value, depth + 1);
-            }
+            foreach (var (name, value) in members) Write(Member(text, depth, ref first, name), value, depth + 1);
             Close(text, depth, '}');
         }
         else if (open && node is JsonArray { Count: > 0 } items && items.Any(item => item is not JsonValue value || value.GetValueKind() != JsonValueKind.Number))
@@ -179,7 +220,6 @@ public sealed class EffectFile
         {
             var where = $"graphs/{path}/";
             var item = value as JsonObject ?? throw new InvalidDataException($"graphs/{path} is no object.");
-            item = (JsonObject)item.DeepClone();
             var code = Member<JsonArray>(item, "code", where) ?? throw new InvalidDataException($"{where}code is missing.");
             file.Graphs.Add(path, new()
             {

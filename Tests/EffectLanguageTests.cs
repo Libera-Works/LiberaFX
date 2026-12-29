@@ -40,7 +40,7 @@ internal static class EffectLanguageTests
             var call = EffectCalls.Name(definition.Kind) ?? throw new InvalidOperationException($"{definition.Kind.Value} has no call.");
             Require(EffectCalls.Find(call)?.Kind == definition.Kind, $"{call} is not the call of {definition.Kind.Value} alone.");
             Require(EffectCalls.Find(definition.QualifiedName)?.Kind == definition.Kind, $"{definition.QualifiedName} is not understood.");
-            Require(!NodePins.IsId(call) && new NodePins(definition, null, _ => null) is var pins && !pins.Inputs.Concat(pins.Outputs).Any(NodePins.IsId), $"{call} or one of its pins shows an id.");
+            Require(!NodePins.IsId(call) && NodePins.Of(definition, null, _ => null) is var pins && !pins.Inputs.Concat(pins.Outputs).Any(NodePins.IsId), $"{call} or one of its pins shows an id.");
             Require(definition.Call is null || definition.Call == call, $"{definition.Kind.Value} asks for the call {definition.Call}, which another node has.");
         }
     }
@@ -371,7 +371,7 @@ internal static class EffectLanguageTests
     {
         var definition = GraphNodeDefinition.All.First(item => item.Kind.Value.StartsWith("EnumSelectFloat_", StringComparison.Ordinal));
         GraphInputPortDefinition Case(int value, string name) => new(GraphEnumBranchSchema.CasePortId(value), name, "Float", GraphPortCategory.Parameter) { Call = name };
-        var pins = new NodePins(definition with { InputPorts = [Case(1, "selector"), Case(2, "case_3"), Case(3, "fallback"), Case(4, "Two Words"), Case(5, "on"), Case(-6, "Same"), Case(7, "Same"),
+        var pins = NodePins.Of(definition with { InputPorts = [Case(1, "selector"), Case(2, "case_3"), Case(3, "fallback"), Case(4, "Two Words"), Case(5, "on"), Case(-6, "Same"), Case(7, "Same"),
             new("selector", "Enum", "Float", GraphPortCategory.Parameter)] }, null, _ => null);
         var expected = new Dictionary<string, string>
         {

@@ -134,7 +134,7 @@ public static class UnknownNodes
         foreach (var graph in graphs)
             if (graph is not null) Collect(graph);
 
-        var missing = all.Where(kind => !string.IsNullOrWhiteSpace(kind) && !GraphNodeDefinition.TryFind(kind, out _))
+        var missing = all.Where(kind => !string.IsNullOrWhiteSpace(kind) && GraphNodeDefinition.Find(new(kind)) is null && !GraphNodeDefinition.TryFind(kind, out _))
             .ToArray();
         if (missing.Length == 0) return;
         foreach (var kind in missing)

@@ -103,7 +103,7 @@ public static class SpawnableGroupSchema
             port.Id != InstanceMatrixLowering.PortId || EffectNodeSchema.MatrixInput(child) is null));
         foreach (var node in child.Nodes.Where(node => IsInput(node.Kind)))
         {
-            var inputDefinition = GraphNodeDefinition.All.Single(item => item.Kind == node.Kind);
+            var inputDefinition = GraphNodeDefinition.Find(node.Kind)!;
             // A Matrix input has no default value: unconnected, it is identity.
             var value = node.Parameters?.FirstOrDefault(item => item.Id == "value")?.Value
                 ?? inputDefinition.Parameters.SingleOrDefault(item => item.Id == "value")?.DefaultValue;

@@ -53,13 +53,16 @@ public static class EffectReader
 
     public static bool IsClosed(GraphNodeKind kind) => kind.Value.StartsWith(ClosedPrefix, StringComparison.Ordinal);
 
-    public static EffectRead Read(EffectFile file) => Read(file, new Dictionary<(string, int), (int, string)>());
+    public static EffectRead Read(EffectFile file) => Read(file, []);
 
-    private static EffectRead Read(EffectFile file, IReadOnlyDictionary<(string Graph, int Line), (int Column, string Message)> close)
+    /// <summary>As <see cref="Read(EffectFile)"/>, for the printer: it compares every node and wire with those that it wrote, so nothing else about them has to be asked.</summary>
+    internal static EffectRead ReadAgain(EffectFile file) => Read(file, [], false);
+
+    private static EffectRead Read(EffectFile file, Dictionary<(string Graph, int Line), (int Column, string Message)> close, bool validate = true)
     {
         ArgumentNullException.ThrowIfNull(file);
         if (!file.Graphs.ContainsKey(EffectFile.Main)) throw new InvalidDataException($"The effect has no graph '{EffectFile.Main}'.");
-        return new Reading(file, close).Run();
+        return new Reading(file, close, validate).Run();
     }
 
     /// <summary>As <see cref="Read(EffectFile)"/>, for a document that has to open: when a line that is wrong or closed leaves a graph that is none, like a particle
@@ -149,14 +152,18 @@ public static class EffectReader
             ? "CpuParticleInput" : "GroupInput";
 
     /// <summary>The input of the graph with this word for its type. An enum that is called like one of the types has only its call.</summary>
-    internal static GraphNodeDefinition? InputDefinition(string prefix, string type) => GraphNodeDefinition.Core.FirstOrDefault(item => item.Call is null && item.TypeName == prefix + type)
-        ?? GraphNodeDefinition.Core.FirstOrDefault(item => EffectCalls.TypeWord(item, prefix) == type);
+    internal static GraphNodeDefinition? InputDefinition(string prefix, string type) => InputDefinitions[prefix].GetValueOrDefault(type);
+    private static readonly Dictionary<string, Dictionary<string, GraphNodeDefinition>> InputDefinitions = new[] { "SpawnInput", "CpuParticleInput", "GroupInput" }.ToDictionary(prefix => prefix, prefix =>
+        GraphNodeDefinition.Core.Where(item => item.Call is null && item.TypeName.StartsWith(prefix, StringComparison.Ordinal)).Select(item => (Word: item.TypeName[prefix.Length..], item))
+            .Concat(GraphNodeDefinition.Core.Select(item => (Word: EffectCalls.TypeWord(item, prefix)!, item)).Where(pair => pair.Word is not null))
+            .DistinctBy(pair => pair.Word).ToDictionary(pair => pair.Word, pair => pair.item, StringComparer.Ordinal));
 
     /// <summary>What stands for a renderer as it is: an id, or nothing.</summary>
     internal static bool IsRendererId(string text) => text.Length == 0 || Guid.TryParse(text, out _);
 
-    internal static GraphNodeDefinition? OutputDefinition(string type) =>
-        GraphNodeDefinition.Core.FirstOrDefault(item => GroupBoundarySchema.IsOutput(item.Kind) && item.PortType == type);
+    internal static GraphNodeDefinition? OutputDefinition(string type) => OutputDefinitions.GetValueOrDefault(type);
+    private static readonly Dictionary<string, GraphNodeDefinition> OutputDefinitions = GraphNodeDefinition.Core.Where(item => GroupBoundarySchema.IsOutput(item.Kind))
+        .DistinctBy(item => item.PortType).ToDictionary(item => item.PortType, StringComparer.Ordinal);
 
     /// <summary>The type of a value that names none, or null when the pin does not take it. <paramref name="wanted"/> is the type of the pin, null when it is not known.</summary>
     internal static string? TypeOf(LiteralOperand value, string? wanted) => (value.Kind, wanted) switch
@@ -193,7 +200,7 @@ public static class EffectReader
         return list.Length == 0 ? "nothing" : string.Join(", ", list.Take(16)) + (list.Length > 16 ? ", …" : "");
     }
 
-    private sealed class Reading(EffectFile file, IReadOnlyDictionary<(string Graph, int Line), (int Column, string Message)> close)
+    private sealed class Reading(EffectFile file, IReadOnlyDictionary<(string Graph, int Line), (int Column, string Message)> close, bool validate)
     {
         private readonly Dictionary<Guid, string> _names = [];
         private readonly List<EffectProblem> _problems = [];
@@ -216,8 +223,8 @@ public static class EffectReader
             try
             {
                 // A module is the graph inside a group, not a document.
-                if (file.Module is null) GraphValidator.ValidateDocument(root);
-                else GraphValidator.Validate(root);
+                if (validate && file.Module is null) GraphValidator.ValidateDocument(root);
+                else if (validate) GraphValidator.Validate(root);
             }
             catch (Exception error) when (error is InvalidDataException or ArgumentException or KeyNotFoundException)
             {
@@ -571,7 +578,7 @@ public static class EffectReader
                 try
                 {
                     row.Node = Node(row, row.Definition, false);
-                    row.Pins = new(row.Definition is null ? null : NodePins.Effective(row.Node), row.Child, all.Name);
+                    row.Pins = NodePins.Of(row.Definition is null ? null : NodePins.Effective(row.Node), row.Child, all.Name);
                     if (row.Pins.Open && RenderGraphSchema.RendererDefinition(row.Node.Parameters) is null && RenderGraphSchema.RendererType(row.Node.Parameters) is { } renderer)
                         Note(row, row.Line!.Arguments.FirstOrDefault(item => item.Pin == RenderGraphSchema.RendererTypeParameter)?.Value.Column ?? row.Line.WordColumn,
                             $"There is no renderer with the id {renderer:D}. It is kept. There are: {string.Join(", ", EffectCalls.Renderers.Select(item => item.Call))}.");
@@ -582,7 +589,7 @@ public static class EffectReader
             var parameters = new List<NodeParameterSnapshot> { new(ClosedText, "Json", JsonSerializer.SerializeToElement(row.Raw)) };
             if (row.Data.Count > 0) parameters.Add(new(ClosedData, "Json", Element(row.Data.ToJsonString())));
             row.Node = new(row.Id, new(ClosedPrefix), row.Name, 0, 0, "Float", GraphPortCategory.Parameter, ChildGraph: row.Child, Parameters: parameters);
-            row.Pins = new(null, null, all.Name);
+            row.Pins = NodePins.Of(null, null, all.Name);
         }
 
         /// <param name="typed">False while only the pins matter: a calculation does not know its type yet.</param>
@@ -595,7 +602,8 @@ public static class EffectReader
             var used = new HashSet<string>(StringComparer.Ordinal);
             var parameters = new List<NodeParameterSnapshot>();
             var overrides = new List<GroupInstanceValue>();
-            var pins = new NodePins(definition, row.Child, all.Name);
+            NodePins? own = null;
+            NodePins Pins() => own ??= NodePins.Of(definition, row.Child, all.Name);
             void Add(NodeParameterSnapshot parameter, int column)
             {
                 if (parameters.Any(item => item.Id == parameter.Id)) throw LineParser.Error(column, $"'{parameter.Id}' has two values.");
@@ -618,7 +626,7 @@ public static class EffectReader
                 index++;
                 var name = argument.Pin ?? (line.Form == LineForm.Infix ? index == 0 ? "a" : "b"
                     : definition?.InputPorts is null || line.Form is not LineForm.Call ? definition?.Parameters.FirstOrDefault()?.Id is { } only && index == 0 ? Words.Pin(only) : null
-                    : pins.Positional(index));
+                    : Pins().Positional(index));
                 if (argument.Value is WireOperand)
                 {
                     // A value that stood here before the wire came; it is back when the wire goes.
@@ -629,7 +637,7 @@ public static class EffectReader
                 var value = (LiteralOperand)argument.Value;
                 if (name is null) throw LineParser.Error(argument.Column, "A value needs the name of its pin here: 'pin: value'.");
                 var parameter = Known(definition, name);
-                if (parameter is null && value.Type is null && pins.Item(name) is { } item)
+                if (parameter is null && value.Type is null && Pins().Item(name) is { } item)
                 {
                     used.Add(name);
                     if (overrides.Any(other => other.ItemId == item)) throw LineParser.Error(argument.Column, $"{name} has two values.");
@@ -649,8 +657,8 @@ public static class EffectReader
                     continue;
                 }
                 if (parameter is null && value.Type is null && definition is not null)
-                    throw LineParser.Error(argument.Column, pins.Input(name) is not null ? $"{name} takes the value of a line, not a fixed one."
-                        : $"This node has no {name}. It has: {List(definition.Parameters.Where(item => !item.Hidden).Select(item => Words.Pin(item.Id)).Concat(pins.Inputs).Concat(pins.Items))}.");
+                    throw LineParser.Error(argument.Column, Pins().Input(name) is not null ? $"{name} takes the value of a line, not a fixed one."
+                        : $"This node has no {name}. It has: {List(definition.Parameters.Where(item => !item.Hidden).Select(item => Words.Pin(item.Id)).Concat(Pins().Inputs).Concat(Pins().Items))}.");
                 if (value.Kind == LiteralKind.Choice)
                 {
                     if (parameter is null || !GraphEnumDefinition.TryGetTypeId(parameter.Type, out _)) throw LineParser.Error(value.Column, $"{name} is no choice.");
@@ -881,7 +889,7 @@ public static class EffectReader
                 if (row.Inside > 0) row.Node = row.Node with { Parameters = [.. row.Node.Parameters!, new(ClosedLines, "int", JsonSerializer.SerializeToElement(row.Inside))] };
                 if (row.Trigger is not null && _places.All(place => place.Row != row)) row.Node = row.Node with { Parameters = [.. row.Node.Parameters!, new(ClosedInside, "bool", Element("true"))] };
             }
-            UnknownNodes.Register(rows.Select(row => (row.Id, row.Kind.Value)), _wires, rows.Select(row => row.Child));
+            UnknownNodes.Register(rows.Select(row => (row.Id, row.Kind.Value)), _wires, []); // those of the graphs inside are there since those were read
             foreach (var row in rows.Where(row => row.Closed is not null || row.Definition is null))
             {
                 var guess = GraphNodeDefinition.Find(row.Kind)!;
@@ -918,12 +926,13 @@ public static class EffectReader
                 foreach (var row in rows)
                     if (row.Closed is null && GraphPolymorphism.TryFamily(row.Kind, out _)) row.Node = row.Node with { IsPolymorphic = true };
                 resolved = GraphPolymorphism.Resolve(Graph());
-                foreach (var row in rows.Where(row => row.Closed is null && row.Line!.Form == LineForm.Output))
+                var outputs = rows.Where(row => row.Closed is null && row.Line!.Form == LineForm.Output).ToArray();
+                foreach (var row in outputs)
                 {
                     var wire = _wires.First(item => item.TargetNodeId == row.Id);
                     if (resolved[wire.SourceNodeId].GetOutputPortType(wire.SourcePortId) is { } type && OutputDefinition(type) is { } output) row.Node = Node(row, output, true);
                 }
-                resolved = GraphPolymorphism.Resolve(Graph());
+                if (outputs.Length > 0) resolved = GraphPolymorphism.Resolve(Graph());
             }
             catch (Exception error) when (error is InvalidDataException or KeyNotFoundException or InvalidOperationException)
             {

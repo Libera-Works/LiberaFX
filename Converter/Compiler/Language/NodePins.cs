@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using LiberaFx.Models.Graph;
 
@@ -24,9 +25,16 @@ internal sealed partial class NodePins
     /// <summary>The definition does not say which pins there are, as the renderer of this Render Output is not known. They keep their ids, like those of an unknown node.</summary>
     public bool Open { get; }
 
+    private static readonly ConditionalWeakTable<GraphNodeDefinition, NodePins> Plain = new();
+
+    /// <summary>The pins of a node. Those without a graph inside follow from the definition alone, so a definition of the catalog has them once.</summary>
+    public static NodePins Of(GraphNodeDefinition? definition, GraphSnapshot? child, Func<Guid, string?> line) =>
+        definition is not null && child is null && ReferenceEquals(GraphNodeDefinition.Find(definition.Kind), definition)
+            ? Plain.GetValue(definition, static own => new(own, null, static _ => null)) : new(definition, child, line);
+
     /// <param name="definition">With the pins that the parameters and the inner graph give (<see cref="Effective"/>).</param>
     /// <param name="line">The name of the line of a node in the inner graphs.</param>
-    public NodePins(GraphNodeDefinition? definition, GraphSnapshot? child, Func<Guid, string?> line)
+    private NodePins(GraphNodeDefinition? definition, GraphSnapshot? child, Func<Guid, string?> line)
     {
         Definition = definition;
         Open = definition?.Kind.Value == RenderGraphSchema.OutputKind && definition.InputPorts is null or { Count: 0 };
@@ -76,7 +84,7 @@ internal sealed partial class NodePins
     }
 
     /// <summary>The definition with the pins that its parameters and its inner graph give. Throws InvalidDataException for parameters that say nonsense.</summary>
-    public static GraphNodeDefinition Effective(GraphNodeSnapshot node) => GraphPolymorphism.Resolve(new GraphSnapshot([node], []))[node.Id];
+    public static GraphNodeDefinition Effective(GraphNodeSnapshot node) => GraphPolymorphism.ResolveAlone(node);
 
     /// <summary>The words of the text for a port, null for the one that has no id.</summary>
     public string InputText(string port) => _inputTexts.GetValueOrDefault(port) ?? Words.Pin(port);

@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -42,10 +43,10 @@ public static class EffectPrinter
             }
             // A closed line may well be readable by now, as somebody changed the lines around it. Whether everything else is said right shows with a mark in its place.
             var marked = Write(true);
-            var again = EffectReader.Read(EffectFile.Read(marked.Write()));
+            var again = EffectReader.ReadAgain(EffectFile.Read(marked.Write()));
             // What the shorter form of a line does not say is said in full, and then it is read once more.
             if (root.Check(again.Graph, again.Names, EffectFile.Main)) continue;
-            if (!JsonNode.DeepEquals(Settings(again.Graph), Settings(graph)) || again.Graph.AssetId != graph.AssetId)
+            if (!SameSettings(again.Graph, graph) || again.Graph.AssetId != graph.AssetId)
                 throw new InvalidDataException("The settings of the effect cannot be written in the effect language.");
             var file = root.HasClosed ? Write(false) : marked;
             if (root.Renamed && turn < 8) continue;
@@ -74,7 +75,12 @@ public static class EffectPrinter
         return json;
     }
 
-    private static JsonObject Changed(GraphSnapshot graph) => new(Settings(graph).Where(pair => !JsonNode.DeepEquals(pair.Value, NoSettings[pair.Key]))
+    private static readonly GraphSnapshot Nothing = new([], []);
+    /// <summary>True for a graph that has nothing but nodes and wires, as nearly all have.</summary>
+    private static bool HasNoSettings(GraphSnapshot graph) => graph with { Nodes = Nothing.Nodes, Connections = Nothing.Connections, AssetId = null, Lines = null } == Nothing;
+    private static bool SameSettings(GraphSnapshot a, GraphSnapshot b) => HasNoSettings(a) && HasNoSettings(b) || JsonNode.DeepEquals(Settings(a), Settings(b));
+
+    private static JsonObject Changed(GraphSnapshot graph) => HasNoSettings(graph) ? [] : new(Settings(graph).Where(pair => !JsonNode.DeepEquals(pair.Value, NoSettings[pair.Key]))
         .Select(pair => new KeyValuePair<string, JsonNode?>(pair.Key, pair.Value?.DeepClone())));
 
     private static JsonNode? Json(JsonElement value) => JsonNode.Parse(value.GetRawText(), documentOptions: new() { MaxDepth = 128 });
@@ -150,7 +156,7 @@ public static class EffectPrinter
             file.Graphs.Add(path, text);
             foreach (var card in _cards)
             {
-                card.Pins = new(card.Definition is null ? null : NodePins.Effective(card.Node), card.Node.ChildGraph, names.GetValueOrDefault);
+                card.Pins = NodePins.Of(card.Definition is null ? null : NodePins.Effective(card.Node), card.Node.ChildGraph, names.GetValueOrDefault);
                 card.Trigger = null;
                 card.Wires.Clear();
             }
@@ -388,6 +394,9 @@ public static class EffectPrinter
         private static void Rest(Card card, JsonObject data)
         {
             var node = card.Node with { ChildGraph = null, Parameters = null, GroupOverrides = Overrides(card) is null ? card.Node.GroupOverrides : null };
+            // Most nodes have nothing more than what their definition says.
+            if (card.Definition is { } own && node with { IsPolymorphic = false } == new GraphNodeSnapshot(node.Id, node.Kind, node.Name, node.X, node.Y, own.PortType, own.PortCategory) &&
+                (!node.IsPolymorphic || GraphPolymorphism.TryFamily(node.Kind, out _))) return;
             var json = (JsonObject)JsonSerializer.SerializeToNode(node, Strict)!;
             foreach (var name in new[] { "Id", "Kind", "Name", "X", "Y", "KindDomain" }) json.Remove(name);
             var definition = GraphNodeDefinition.Find(node.Kind);
@@ -479,15 +488,15 @@ public static class EffectPrinter
                 var (card, node) = (_cards[index], made[index]);
                 if (names.GetValueOrDefault(node.Id) is { } name && name != card.Name)
                     throw Lost(card.Node, $"its line is called '{name}' when it is read, and not '{card.Name}'");
-                if (card.Closed ? EffectReader.IsClosed(node.Kind) && Bare(node) == Bare(card.Node) : Text(node) == Text(card.Node)) continue;
+                if (card.Closed ? EffectReader.IsClosed(node.Kind) && Bare(node) == Bare(card.Node) : Same(node, card.Node)) continue;
                 changed = true;
                 if (!card.Closed && !card.Full) card.Full = true;
                 else throw Lost(card.Node, $"it is read as {Difference(card.Node, node)}");
             }
             if (changed) return true;
             for (var index = 0; index < read.Nodes.Count; index++)
-                if (!EffectReader.IsClosed(_graph.Nodes[index].Kind) && Text(read.Nodes[index]) != Text(_graph.Nodes[index])) throw Lost(_graph.Nodes[index], $"it is read as {Difference(_graph.Nodes[index], read.Nodes[index])}");
-            if (path != EffectFile.Main && !JsonNode.DeepEquals(Settings(read), Settings(_graph))) throw new InvalidDataException($"The settings of the graph '{path}' cannot be written in the effect language.");
+                if (!EffectReader.IsClosed(_graph.Nodes[index].Kind) && !Same(read.Nodes[index], _graph.Nodes[index])) throw Lost(_graph.Nodes[index], $"it is read as {Difference(_graph.Nodes[index], read.Nodes[index])}");
+            if (path != EffectFile.Main && !SameSettings(read, _graph)) throw new InvalidDataException($"The settings of the graph '{path}' cannot be written in the effect language.");
             if (!read.Connections.SequenceEqual(_graph.Connections))
             {
                 var all = read.Connections.ToHashSet();
@@ -508,6 +517,19 @@ public static class EffectPrinter
         {
             Id = node.Kind == GraphNodeKind.Comment ? Guid.Empty : node.Id, ChildGraph = node.ChildGraph is null ? null : new([], [])
         }, Strict);
+
+        /// <summary>Whether two nodes have the same text. Nearly all are the same member by member, which is seen without writing them.</summary>
+        private static bool Same(GraphNodeSnapshot a, GraphNodeSnapshot b)
+        {
+            if (a.Parameters is { } left && b.Parameters is { } right && left.Count == right.Count && a.ChildGraph is null == b.ChildGraph is null &&
+                a with { Parameters = null, ChildGraph = null } == b with { Parameters = null, ChildGraph = null })
+            {
+                var index = 0;
+                while (index < left.Count && left[index].Id == right[index].Id && left[index].Type == right[index].Type && JsonMarshal.GetRawUtf8Value(left[index].Value).SequenceEqual(JsonMarshal.GetRawUtf8Value(right[index].Value))) index++;
+                if (index == left.Count) return true;
+            }
+            return Text(a) == Text(b);
+        }
 
         private static string Difference(GraphNodeSnapshot node, GraphNodeSnapshot read)
         {

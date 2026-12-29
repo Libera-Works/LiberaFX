@@ -24,7 +24,7 @@ public static class GroupBoundarySchema
         foreach (var node in child?.Nodes ?? [])
         {
             if (!IsInput(node.Kind) && !IsOutput(node.Kind)) continue;
-            var boundary = GraphNodeDefinition.All.SingleOrDefault(item => item.Kind == node.Kind);
+            var boundary = GraphNodeDefinition.Find(node.Kind);
             var label = node.Name;
             if (boundary is not null && node.Name == boundary.Name)
             {

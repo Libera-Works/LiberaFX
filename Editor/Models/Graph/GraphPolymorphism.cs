@@ -120,20 +120,33 @@ public static class GraphPolymorphism
 
     public static GraphNodeDefinition BroadcastConverter(string targetType) => Data.Value.Converters[targetType];
 
+    private static bool IsAnyReroute(GraphNodeKind kind) => kind.Value is "Reroute" or "NamedRerouteDeclaration" or "NamedRerouteUsage";
+
+    /// <summary>The definition with the pins that the parameters and the inner graph of the node give, before its wires say anything.</summary>
+    private static GraphNodeDefinition Pins(GraphNodeDefinition definition, GraphNodeSnapshot node) =>
+        GroupBoundarySchema.Effective(SpawnableGroupSchema.Effective(
+            DynamicPinSchema.Effective(SequenceSchema.Effective(GameIoSchema.Effective(
+                RenderNodeSchema.Effective(definition, node.Parameters), node.Parameters), node.Parameters),
+                node.Parameters),
+            node.ChildGraph), node.ChildGraph);
+
+    /// <summary>As <see cref="Resolve(GraphSnapshot)"/> gives it for a graph of this node alone.</summary>
+    public static GraphNodeDefinition ResolveAlone(GraphNodeSnapshot node)
+    {
+        if (SelectSchema.IsNode(node.Kind) || IsAnyReroute(node.Kind)) return Resolve(new GraphSnapshot([node], []))[node.Id];
+        var definition = GraphNodeDefinition.ByKind[node.Kind];
+        var pins = Pins(definition, node);
+        // Without a wire a family has its fallback type, and the variant of that one is the definition itself (Load).
+        return ReferenceEquals(pins, definition) || !node.IsPolymorphic || !TryFamily(node.Kind, out _) ? pins : Resolve(new GraphSnapshot([node], []))[node.Id];
+    }
+
     public static IReadOnlyDictionary<Guid, GraphNodeDefinition> Resolve(GraphSnapshot graph)
     {
         var all = GraphNodeDefinition.ByKind;
         var nodes = graph.Nodes.ToDictionary(item => item.Id);
-        var result = graph.Nodes.ToDictionary(item => item.Id,
-            item => GroupBoundarySchema.Effective(SpawnableGroupSchema.Effective(
-                DynamicPinSchema.Effective(SequenceSchema.Effective(GameIoSchema.Effective(
-                    RenderNodeSchema.Effective(all[item.Kind], item.Parameters), item.Parameters), item.Parameters),
-                    item.Parameters),
-                item.ChildGraph), item.ChildGraph));
+        var result = graph.Nodes.ToDictionary(item => item.Id, item => Pins(all[item.Kind], item));
         var incoming = graph.Connections.ToLookup(edge => edge.TargetNodeId);
         var outgoing = graph.Connections.ToLookup(edge => edge.SourceNodeId);
-        static bool IsAnyReroute(GraphNodeKind kind) =>
-            kind.Value is "Reroute" or "NamedRerouteDeclaration" or "NamedRerouteUsage";
         static string GetRerouteName(GraphNodeSnapshot node) =>
             node.Parameters?.FirstOrDefault(parameter => parameter.Id == "name")?.Value is
                 { ValueKind: System.Text.Json.JsonValueKind.String } value

@@ -11,6 +11,8 @@ namespace LiberaFx.Models.Graph;
 public static class GraphEnumBranchSchema
 {
     private static readonly IReadOnlyDictionary<Guid, EnumGraphDefinitions> Definitions = Build();
+    private static readonly Dictionary<GraphNodeKind, (GraphNodeDefinition Definition, bool IsInput)> Boundaries = Definitions.Values
+        .SelectMany(item => new[] { (item.GroupInput, IsInput: true), (item.GroupOutput, IsInput: false) }).ToDictionary(item => item.Item1.Kind);
 
     public static GraphNodeDefinition BranchTime { get; } =
         new(new GraphNodeKind("EnumBranchTime"), StableId("EnumBranchTime/v1"), "LiberaFx",
@@ -57,24 +59,9 @@ public static class GraphEnumBranchSchema
     public static bool TryGetBoundaryDefinition(GraphNodeKind kind, out GraphNodeDefinition definition,
         out bool isInput)
     {
-        foreach (var item in Definitions.Values)
-        {
-            if (item.GroupInput.Kind == kind)
-            {
-                definition = item.GroupInput;
-                isInput = true;
-                return true;
-            }
-            if (item.GroupOutput.Kind == kind)
-            {
-                definition = item.GroupOutput;
-                isInput = false;
-                return true;
-            }
-        }
-        definition = null!;
-        isInput = false;
-        return false;
+        var found = Boundaries.TryGetValue(kind, out var boundary);
+        (definition, isInput) = boundary;
+        return found;
     }
 
     public static bool TryGetSelector(GraphNodeKind kind, out Guid enumTypeId,

@@ -31,7 +31,8 @@ public static class ProjectDocumentReader
         ProjectDependencies? dependencies;
         ConvertedFile conversion;
         IReadOnlyList<EffectProblem> problems = [];
-        if (EffectFile.Is(bytes.Span))
+        var isText = EffectFile.Is(bytes.Span);
+        if (isText)
         {
             var file = EffectFile.Read(bytes.Span);
             if (file.Module is not null) throw new InvalidDataException("This is a module of a library, not a project.");
@@ -49,8 +50,10 @@ public static class ProjectDocumentReader
             saved = withHistory ? document.History : null;
             dependencies = document.Dependencies;
         }
-        graph = Normalize(graph);
-        ValidateGraph(graph);
+        var normal = Normalize(graph);
+        // A graph from text was checked when it was read; only what the conversion or the normal form changed is new.
+        ValidateGraph(normal, !isText || !ReferenceEquals(normal.Nodes, graph.Nodes) || !ReferenceEquals(normal.Connections, graph.Connections));
+        graph = normal;
 
         // Undo steps in the form before the compressed one are not read. A single state is the graph itself, so nothing is left out then.
         var oldSteps = saved is { Entries.Count: > 1 } && saved.Entries.Any(entry => entry.HadStateAsText);
@@ -94,9 +97,9 @@ public static class ProjectDocumentReader
         return ParticleEmission.Migrate(graph);
     }
 
-    private static void ValidateGraph(GraphSnapshot snapshot)
+    private static void ValidateGraph(GraphSnapshot snapshot, bool nodes)
     {
-        try { GraphValidator.ValidateDocument(snapshot); }
+        try { if (nodes) GraphValidator.ValidateDocument(snapshot); }
         catch (ArgumentNullException ex)
         {
             throw new InvalidDataException("The project contains an incomplete graph snapshot.", ex);
