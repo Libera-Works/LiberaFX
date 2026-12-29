@@ -121,8 +121,8 @@ def gallery(root: Path) -> None:
     write(root, {'docs/site/samples.md': page, 'docs/site/ja/samples.md': page, 'docs/site/a.md': '# A\n',
                  'docs/site/_data/navigation.json': json.dumps({'groups': [{'items': [{'path': 'a.html', 'en': 'Page A', 'ja': '頁'}]}]}),
                  'docs/site/images/samples/One.jpg': 'x', 'docs/site/images/samples/Plain.jpg': 'x',
-                 'Editor/Assets/Samples/One.lfxproj': '{"Nodes": [{"Kind": "Group", "ChildGraph": {"Nodes": [{"Kind": "CpuParticle"}, {"Kind": "Fluid2D"}]}}]}',
-                 'Editor/Assets/Samples/Plain.lfxproj': '{"Nodes": []}'})
+                 'Editor/Assets/Samples/One.lfxproj': json.dumps({'graphs': {'main': {'code': ['group = group()']}, 'group': {'code': ['`My dots` = particles(rate: 3)', "LiberaFx.Gpu.Fluid2D(name: 'gpuParticles(')"]}}}),
+                 'Editor/Assets/Samples/Plain.lfxproj': '{"graphs": {"main": {"code": []}}}'})
 
     def result(kinds: list[dict], *arguments: str) -> tuple[int, str]:
         write(root, {'Editor/Assets/Samples/Samples.json': json.dumps({'kinds': kinds})})

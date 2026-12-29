@@ -115,7 +115,12 @@ public sealed record GraphSnapshot(
 
     /// <param name="ignorePlaces">Where the nodes stand does not count either: a copy of a module that was arranged
     /// again since is still the same module (#358).</param>
-    public static bool EquivalentIgnoringIds(GraphSnapshot left, GraphSnapshot right, bool ignorePlaces = false)
+    public static bool EquivalentIgnoringIds(GraphSnapshot left, GraphSnapshot right, bool ignorePlaces = false) =>
+        AlikeIgnoringIds(left, right, ignorePlaces) ||
+        // #395: one of them may come from a file, which has one form for what can be stored in two ways.
+        AlikeIgnoringIds(LiberaFx.Converter.Language.EffectForm.Of(left), LiberaFx.Converter.Language.EffectForm.Of(right), ignorePlaces);
+
+    private static bool AlikeIgnoringIds(GraphSnapshot left, GraphSnapshot right, bool ignorePlaces)
     {
         if (left.AutoDestroyWhenIdle != right.AutoDestroyWhenIdle || left.EndWhenIdle != right.EndWhenIdle ||
             !left.WarmupTime.Equals(right.WarmupTime) ||
@@ -143,7 +148,7 @@ public sealed record GraphSnapshot(
                 (a.Curve is null) != (b.Curve is null) ||
                 (a.Curve is not null && !a.Curve.SameKeys(b.Curve!, ignoreIds: true)) ||
                 (a.ChildGraph is null) != (b.ChildGraph is null) ||
-                (a.ChildGraph is not null && !EquivalentIgnoringIds(a.ChildGraph, b.ChildGraph!, ignorePlaces)))
+                (a.ChildGraph is not null && !AlikeIgnoringIds(a.ChildGraph, b.ChildGraph!, ignorePlaces)))
                 return false;
         }
         if (!GroupExposedItems.Equal(left.ExposedItems, right.ExposedItems, ids) || !Graph.GroupPlaces.Equal(left, right)) return false;

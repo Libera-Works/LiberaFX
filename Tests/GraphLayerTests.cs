@@ -117,7 +117,7 @@ internal static class GraphLayerTests
         new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
         stream.Position = 0;
         var loaded = ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult();
-        Require(GraphSnapshot.ContentEquals(loaded.Graph, snapshot), "Save and load keep the Field Graph, effect tags and node tags.");
+        Require(SavedGraph.Same(loaded.Graph, snapshot), "Save and load keep the Field Graph, effect tags and node tags.");
         var reopened = new GraphWorkspaceViewModel(new UndoRedoManager());
         reopened.InitializeFromSnapshot(loaded.Graph);
         Require(reopened.Nodes.Count == 1 && reopened.EnterLayer(GraphLayer.Field) && reopened.Nodes.Count == 1, "A reopened document shows each graph's nodes.");

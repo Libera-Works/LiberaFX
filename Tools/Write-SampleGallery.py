@@ -17,6 +17,7 @@ its picture (Pillow is needed for this alone). "picture" in Samples.json chooses
 """
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -25,6 +26,7 @@ from liberatools import engine_run, files, paths
 LANGUAGES = {'en': '', 'ja': 'ja/'}
 PICTURE_BYTES, ALL_BYTES = 40_000, 2_000_000   # of one picture, and of all together: they stay in the history of the repository
 QUALITY = 82
+CALL = re.compile(r"^\s*(?:(?:`[^`]*`|\w+) = )?(?:\w+\.)*(\w+)\(")   # the node that a line of a project makes
 BEGIN, END = '<!-- samples:begin -->', '<!-- samples:end -->'
 FUNCTION = {'en': 'Samples that show one function', 'ja': '機能を 1 つ見せるサンプル'}
 FUNCTION_TEXT = {'en': 'These are plain on purpose: each is there to show how one function works.', 'ja': 'わざと飾りのない形にしています。機能の働きを 1 つずつ見るためのものです。'}
@@ -49,16 +51,8 @@ def bundled() -> dict[str, Path]:
 
 def made_of(project: Path) -> list[str]:
     """CPU, GPU, both, or nothing for an effect without particles and fluids."""
-    kinds, waiting = set(), [json.loads(project.read_text('utf-8-sig'))]
-    while waiting:
-        value = waiting.pop()
-        if isinstance(value, dict):
-            if isinstance(value.get('Kind'), str):
-                kinds.add(value['Kind'])
-            waiting += value.values()
-        elif isinstance(value, list):
-            waiting += value
-    return [name for name, holders in (('CPU', {'CpuParticle'}), ('GPU', {'GpuParticle', 'Fluid2D', 'Fluid3D'})) if kinds & holders]
+    calls = {call for graph in json.loads(project.read_text('utf-8-sig'))['graphs'].values() for line in graph['code'] for call in CALL.findall(line)}
+    return [name for name, holders in (('CPU', {'particles'}), ('GPU', {'gpuParticles', 'Fluid2D', 'Fluid3D'})) if calls & holders]
 
 
 def problems(kinds: list[dict], samples: dict[str, Path]) -> list[str]:

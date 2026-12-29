@@ -37,7 +37,7 @@ internal static class ConversionChainTests
                 node.Remove("value");
                 var made = level.NewId(Guid.Parse((string)node["Id"]!), "value");
                 level.Nodes.Add(new JsonObject { ["Id"] = made.ToString("D"), ["Kind"] = "Value", ["Name"] = "Value", ["X"] = 0, ["Y"] = 0, ["of"] = value.DeepClone(),
-                    ["ChildGraph"] = new JsonObject { ["Nodes"] = new JsonArray(new JsonObject { ["Id"] = level.NewId(made, "inner").ToString("D"), ["Kind"] = from, ["Name"] = "Made", ["X"] = 0, ["Y"] = 0 }) } });
+                    ["ChildGraph"] = new JsonObject { ["Nodes"] = new JsonArray(new JsonObject { ["Id"] = level.NewId(made, "inner").ToString("D"), ["Kind"] = from, ["Name"] = "Made", ["X"] = 0, ["Y"] = 0 }), ["Connections"] = new JsonArray() } });
                 level.Connections.Add(new JsonObject { ["SourceNodeId"] = made.ToString("D"), ["TargetNodeId"] = (string)node["Id"]!, ["TargetPortId"] = "value" });
             }
             switch (repaired ? null : (string?)node["trouble"])
@@ -327,10 +327,16 @@ internal static class ConversionChainTests
         workspace.InitializeFromSnapshot(graph);
         using var saved = new MemoryStream();
         new ProjectFileService().SaveAsync(saved, workspace).GetAwaiter().GetResult();
-        JsonNode Raw(ReadOnlyMemory<byte> file) => Parse(file)["Nodes"]!.AsArray().Single(node => (string?)node!["Id"] == First.ToString("D"))!["Parameters"]![0]!["Value"]!;
-        Require(Raw(saved.ToArray()).ToJsonString() == Raw(converted.Bytes).ToJsonString(), "saving changes the raw node in the card.");
-        var opened = Practice(new TestStep(repaired: true)).Convert(saved.ToArray());
-        Require(opened.Result.Changed && Parse(opened.Bytes)["Nodes"]!.AsArray().Any(node => (string?)node!["Id"] == First.ToString("D") && (string?)node["Kind"] == "New"), "after a save, the repaired step does not open the card.");
+        var raw = Parse(converted.Bytes)["Nodes"]!.AsArray().Single(node => (string?)node!["Id"] == First.ToString("D"))!["Parameters"]![0]!["Value"]!;
+        Require(Load(saved.ToArray()).Graph.Nodes.Single(node => node.Id == First).Parameters!.Single().Value.GetRawText() == raw.ToJsonString(), "saving changes the raw node in the card.");
+        var before = FileConversion.Chain;
+        try
+        {
+            FileConversion.Chain = Practice(new TestStep(repaired: true));
+            var opened = Load(saved.ToArray());
+            Require(opened.Conversion is { Result.Changed: true } && opened.Graph.Nodes.Any(node => node.Id == First && node.Kind.Value == "New"), "after a save, the repaired step does not open the card.");
+        }
+        finally { FileConversion.Chain = before; }
     }
 
     private static void ReferencesNothing()

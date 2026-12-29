@@ -136,7 +136,7 @@ public static class PolymorphicMathTests
         }
         var library = new GroupAssetLibrary(Path.Combine(AppDataDirectory.Root, "poly-group-tests"));
         var group = library.Create("Invalid generic graph", invalid);
-        Require(GraphSnapshot.ContentEquals(library.Load(group.Id).Graph, invalid),
+        Require(SavedGraph.Same(library.Load(group.Id).Graph, invalid),
             "Group assets must retain generic markers and incompatible wires.");
         try { VfxProgram.Compile(invalid); throw new InvalidOperationException("Invalid graph compiled."); }
         catch (InvalidDataException ex) { Require(ex.Message.Contains(originalId.ToString()), "Error must identify its node."); }

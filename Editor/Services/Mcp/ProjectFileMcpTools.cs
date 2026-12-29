@@ -47,7 +47,7 @@ public sealed class ProjectFileMcpTools
     }
 
     [McpServerTool(Name = "libera_graph_open_project", Destructive = false, OpenWorld = false)]
-    [Description("Open and activate an absolute local .lfxproj path without a file dialog. Preserves other open documents and their unsaved edits. Reopening an already open file activates it without discarding changes. Validates the project and restores its full history. converted in the answer: the file was from an earlier version; tell the user its lines. problems: lines of the file that could not be read or are wrong. Unavailable to graph-scoped chat requests.")]
+    [Description("Open and activate an absolute local .lfxproj path without a file dialog. Preserves other open documents and their unsaved edits. Reopening an already open file activates it without discarding changes. Validates the project and restores its full history. converted in the answer: the file was from an earlier version; tell the user its lines. problems: its wrong lines. Unavailable to graph-scoped chat requests.")]
     public static Task<string> Open(MainViewModel documents,
         [Description("Absolute local .lfxproj file path. Relative paths, network shares and URIs are rejected.")] string path) =>
         Execute(() => documents.OpenLocalProjectAsync(path));
@@ -57,15 +57,7 @@ public sealed class ProjectFileMcpTools
     public static Task<string> Save(MainViewModel documents,
         [Description("Absolute local .lfxproj destination path.")] string path,
         [Description("Explicit permission to replace an existing destination file. Defaults to false.")] bool overwrite = false) =>
-        Execute(() =>
-        {
-            // #417: opening and saving a row of files must not remove their old undo steps by the way.
-            if (documents.ActiveDocument is { FileHoldsOldHistory: true, IsDirty: false } document &&
-                Path.IsPathFullyQualified(path) && document.FileKey == new Uri(Path.GetFullPath(path)).AbsoluteUri)
-                throw new InvalidOperationException("Not saved: nothing was changed, and saving would remove the undo steps of an earlier " +
-                    "version that this file still holds. Change the effect first, or save it to another path.");
-            return documents.SaveLocalProjectAsync(path, overwrite);
-        });
+        Execute(() => documents.SaveLocalProjectAsync(path, overwrite));
 
     [McpServerTool(Name = "libera_files_upgrade", Destructive = true, OpenWorld = false)]
     [Description("Convert files of an earlier version on disk: a project, module or library, or a folder with all below it. Only looks unless write=true. In the help: what is kept, and what the answer says.")]

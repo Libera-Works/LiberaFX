@@ -1207,6 +1207,12 @@ internal static class Program
             EffectLanguageTests.Run();
             return;
         }
+        if (args is ["--project-text"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.ProjectTextTests.Run();
+            return;
+        }
         if (args is ["--effect-binary"])
         {
             InitializeIsolatedUi();

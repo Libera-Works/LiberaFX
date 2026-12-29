@@ -148,7 +148,6 @@ public partial class MainViewModel
                 : project.History is null ? "Messages.ProjectHistoryUnreadable" : "Messages.ProjectHistoryDamaged";
             SetFileStatus(message, name, project.LostHistoryEntries);
             document.HistoryNote = LocalizationService.Shared.Get(message, name, project.LostHistoryEntries);
-            document.FileHoldsOldHistory = project.HistoryInOldForm;
             Log.Add("Project", document.HistoryNote);
         }
         if (project.Conversion is { Result.Changed: true } conversion) TellConversion(document, conversion);

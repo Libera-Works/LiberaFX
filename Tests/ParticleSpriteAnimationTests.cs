@@ -286,7 +286,7 @@ internal static class ParticleSpriteAnimationTests
                 var id = node.Id; node = graph.GetNode(id);
                 var after = graph.CreateSnapshot();
                 var restored = JsonSerializer.Deserialize<GraphSnapshot>(JsonSerializer.Serialize(after))!;
-                Require(GraphSnapshot.ContentEquals(after, restored), "Particle sprite document did not roundtrip.");
+                Require(SavedGraph.Same(after, restored), "Particle sprite document did not roundtrip.");
                 Require(graph.History.Undo() && GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()) &&
                     graph.History.Redo() && GraphSnapshot.ContentEquals(after, graph.CreateSnapshot()), "Particle sprite edit was not atomic/undoable.");
                 var saved = ParticleSpriteAuthoring.Read(graph.GetNode(id));

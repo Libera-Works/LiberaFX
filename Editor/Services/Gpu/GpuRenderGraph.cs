@@ -100,6 +100,7 @@ public static partial class GpuRenderGraph
     public static GraphSnapshot Synchronize(GraphSnapshot? child, GpuEditorState state, Guid owner, GpuEditorState? before = null)
     {
         child ??= new GraphSnapshot([], []);
+        if (UnknownNodes.HasUnread(child)) return child; // what is missing may be in the line that cannot be read
         if (!state.IsFluid) child = GpuKernelGroups.Synchronize(RenderParticleCustomSchema.Synchronize(child, state.Program, before?.Program), state.Program); // #225, #360
         var flows = SpriteFlows(state).ToArray();
         // Renderers of steps that are only suspended (fluid mode, shared Ribbon sprite) keep their graphs.

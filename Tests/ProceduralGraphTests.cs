@@ -322,7 +322,7 @@ internal static class ProceduralGraphTests
         graph.CreateNode(new GraphNodeKind("ProceduralTexture"), 0, 0);
         using var stream = new MemoryStream();
         new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
-        var text = System.Text.Encoding.UTF8.GetString(stream.ToArray()).Replace("\"ImageInvert\"", "\"11400000-0000-4000-8000-0000000000aa\"", StringComparison.Ordinal);
+        var text = System.Text.Encoding.UTF8.GetString(stream.ToArray()).Replace("image.invert(", "unknown('11400000-0000-4000-8000-0000000000aa', ", StringComparison.Ordinal);
         using var changed = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(text));
         var loaded = ProjectDocumentReader.LoadAsync(changed).GetAwaiter().GetResult().Graph;
         var kept = loaded.Nodes.Single().ChildGraph!.Nodes.Single(node => node.Kind.Value.StartsWith("11400000", StringComparison.Ordinal));

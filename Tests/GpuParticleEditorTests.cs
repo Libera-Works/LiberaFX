@@ -352,7 +352,7 @@ internal static class GpuParticleEditorTests
         {
             new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult(); stream.Position = 0;
             var loaded = ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph;
-            Check(GraphSnapshot.ContentEquals(after, loaded), "Renderer names must survive save/load.");
+            Check(SavedGraph.Same(after, loaded), "Renderer names must survive save/load.");
         }
         try { GpuParticleEditorService.SetRendererName(graph, node.Id, flow.Id, "bad\nname"); throw new Exception("Control characters accepted."); }
         catch (ArgumentException) { }

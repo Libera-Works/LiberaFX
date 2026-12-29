@@ -97,8 +97,8 @@ internal static class ParticleSamplesTests
             RequireNoBareDecal(name, graph);
             using var saved = new MemoryStream();
             ParticleSamples.SaveAsync(saved, name).GetAwaiter().GetResult();
-            if (JsonSerializer.Deserialize<LiberaFx.Models.Project.EarlierProject>(saved.ToArray(),
-                    new JsonSerializerOptions { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } })!.Seed != graph.Seed)
+            saved.Position = 0;
+            if (LiberaFx.Services.Project.ProjectDocumentReader.LoadAsync(saved).GetAwaiter().GetResult().Graph.Seed != graph.Seed)
                 throw new InvalidOperationException(name + " loses its seed when it is written.");
             // MCP libera_create_particle_sample pastes the sample into the open graph.
             var workspace = new LiberaFx.ViewModels.Graph.GraphWorkspaceViewModel(new LiberaFx.Models.Commands.UndoRedoManager());

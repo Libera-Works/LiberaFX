@@ -38,7 +38,7 @@ internal static class ProjectFileMcpTests
                 var placeholder = replacing.ActiveDocument!;
                 Complete(Task.Run(() => ProjectFileMcpTools.Open(replacing, path)));
                 Require(replacing.Documents.Single() == replacing.ActiveDocument && replacing.ActiveDocument != placeholder &&
-                    GraphSnapshot.ContentEquals(expected, replacing.ActiveDocument!.Workspace.CreateSnapshot()) && replacing.ActiveDocument.Workspace.History.CanRedo,
+                    SavedGraph.Same(expected, replacing.ActiveDocument!.Workspace.CreateSnapshot()) && replacing.ActiveDocument.Workspace.History.CanRedo,
                     "A file must take the place of the untouched Untitled, with its graph and history.");
             }
             finally { replacing.DisposeStorageFiles(); }
@@ -49,7 +49,7 @@ internal static class ProjectFileMcpTests
             Complete(Task.Run(() => ProjectFileMcpTools.Open(second, path)));
             var opened = second.ActiveDocument!;
             Require(second.Documents.Count == count + 1 && second.Documents.Contains(initial) &&
-                GraphSnapshot.ContentEquals(expected, opened.Workspace.CreateSnapshot()) && opened.Workspace.History.CanRedo,
+                SavedGraph.Same(expected, opened.Workspace.CreateSnapshot()) && opened.Workspace.History.CanRedo,
                 "Opening must retain other documents and restore the saved graph and history.");
             Require(opened.Workspace.History.Redo(), "Opened history must support Redo.");
             var restoredNode = opened.Workspace.GetNode(node.Id);

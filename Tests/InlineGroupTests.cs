@@ -109,7 +109,7 @@ internal static class InlineGroupTests
         new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
         stream.Position = 0;
         var loaded = ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult();
-        Require(GraphSnapshot.ContentEquals(graph.CreateSnapshot(), loaded.Graph),
+        Require(SavedGraph.Same(graph.CreateSnapshot(), loaded.Graph),
             "Inline dimensions/nested edits did not persist through the existing project format.");
         graph.SetSelection([graph.GetNode(groupId)]);
         graph.PasteSnapshot(graph.CreateSelectionSnapshot(), 1400, 100);

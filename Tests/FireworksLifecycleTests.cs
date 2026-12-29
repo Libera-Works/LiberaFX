@@ -48,7 +48,7 @@ internal static class FireworksLifecycleTests
             File.WriteAllBytes(sample, stream.ToArray());
         }
         using (var stream = new MemoryStream(File.ReadAllBytes(sample)))
-            Require(GraphSnapshot.ContentEquals(graph, files.LoadAsync(stream).GetAwaiter().GetResult().Graph), "Project persistence changed template IDs or routes.");
+            Require(SavedGraph.Same(graph, files.LoadAsync(stream).GetAwaiter().GetResult().Graph), "Project persistence changed template IDs or routes.");
         var package = SpawnableGroupPackage.Compile(graph);
         Require(package.Templates.Count == 2 && package.DestroyRoutes.Count == 1 && package.OnStartNodeId is not null, "Lifecycle package incomplete.");
         var binaryPackage = SpawnablePackageBinaryTests.Verify(package);

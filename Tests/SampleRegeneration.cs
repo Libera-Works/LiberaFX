@@ -100,13 +100,19 @@ internal static class SampleRegeneration
             {
                 var asset = LiberaFx.Services.Assets.GroupAssetLibrary.ReadAsset(stream);
                 var arranged = Visit(asset.Graph);
+                Check(asset.Graph, arranged);
                 if (graphs > 0) File.WriteAllBytes(file, LiberaFx.Services.Assets.GroupAssetLibrary.SerializeAsset(asset with { Graph = arranged }));
             }
             else
             {
                 var project = ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult();
                 var arranged = Visit(project.Graph);
+                Check(project.Graph, arranged);
                 if (graphs > 0) File.WriteAllBytes(file, ProjectDocumentWriter.Project(arranged, project.History?.Pack(), project.Dependencies, out _));
+            }
+            void Check(GraphSnapshot before, GraphSnapshot after)
+            {
+                if (!GraphSnapshot.SameModule(before, after)) throw new InvalidOperationException($"{Path.GetFileName(file)} was not written: more than the arrangement would change.");
             }
             if (graphs > 0) Console.WriteLine($"{Path.GetFileNameWithoutExtension(file)}: {graphs} graphs");
 

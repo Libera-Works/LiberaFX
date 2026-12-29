@@ -215,7 +215,7 @@
   "Messages.MathPrecisionSaved": "Saved the maths precision of {0}.",
   "Messages.ProjectHistorySaved": "Saved the undo history choice of {0}.",
   "Messages.ProjectHistoryUnreadable": "{0}: the undo history could not be read. The effect itself is complete; undo starts anew from here.",
-  "Messages.ProjectHistoryOldForm": "{0}: The undo steps in this file are in the form of an earlier version and were left out. The effect itself is complete. The file keeps them until you save it.",
+  "Messages.ProjectHistoryOldForm": "{0}: The undo steps in this file are in the form of an earlier version and were left out. The effect itself is complete. When you save, the original file stays beside the new one, with them.",
   "Messages.ProjectHistoryDamaged": "{0}: {1} undo history entries were damaged and left out. The effect itself is complete; undo goes to the last good state.",
   "Messages.ProjectHistoryNotSaved": "{0} was saved without its undo history, as the settings say. Undo works until you close it.",
   "Messages.ProjectUnreadLines": "{0}: {1} lines of the file cannot be read. They are closed cards and stay in the file as they are. The first: {2}",

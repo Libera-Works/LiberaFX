@@ -40,7 +40,7 @@ internal static class ResourceIdentityProjectHistoryTests
         var result = new ProjectFileService().SaveAsync(saved, workspace).GetAwaiter().GetResult();
         saved.Position = 0;
         var loaded = ProjectDocumentReader.LoadAsync(saved).GetAwaiter().GetResult();
-        Require(GraphSnapshot.ContentEquals(result.Graph, loaded.Graph),
+        Require(SavedGraph.Same(result.Graph, loaded.Graph),
             "Project save/load changed graph or resource identity state.");
         Require(loaded.History is not null &&
             loaded.History.Entries.Any(entry => entry.State.ResourceIdentities is null) &&

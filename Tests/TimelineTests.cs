@@ -99,7 +99,7 @@ internal static class TimelineTests
         new ProjectFileService().SaveAsync(project, graph).GetAwaiter().GetResult();
         project.Position = 0;
         var loaded = ProjectDocumentReader.LoadAsync(project).GetAwaiter().GetResult();
-        if (!loaded.Graph.Nodes.Single().Curve!.Keys.SequenceEqual(retimed.Keys))
+        if (!loaded.Graph.Nodes.Single().Curve!.SameKeys(retimed, ignoreIds: true))
             throw new InvalidOperationException("Retimed graph curves did not persist.");
         active.SetGraph(new GraphWorkspaceViewModel(new UndoRedoManager()));
         if (timeline.Tracks.Count != 0)

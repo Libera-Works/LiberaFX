@@ -96,7 +96,7 @@ internal static class TwoPointTransformTests
         new ProjectFileService().SaveAsync(stream, workspace).GetAwaiter().GetResult();
         stream.Position = 0;
         var loaded = ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph;
-        Require(GraphSnapshot.ContentEquals(graph, loaded), "The nodes and their parameters must survive save/load.");
+        Require(SavedGraph.Same(graph, loaded), "The nodes and their parameters must survive save/load.");
     }
 
     // The documented rule, written independently of the lowering (double precision).

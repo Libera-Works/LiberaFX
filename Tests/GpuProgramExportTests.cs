@@ -159,7 +159,7 @@ internal static class GpuProgramExportTests
             "another instruction table is refused by pack name");
 
         // A project saved with bare names: the error gives the GPU Particle, its node, the name and the command.
-        var sample = File.ReadAllText(Path.Combine(repositoryRoot, "Editor", "Assets", "Samples", "GpuCurl100k.lfxproj"))
+        var sample = File.ReadAllText(Path.Combine(repositoryRoot, "Tests", "PastAssets", "GpuCurl100k", "GpuCurl100k.lfxproj"))
             .Replace("\"libera.nodes.gpu/", "\"", StringComparison.Ordinal);
         var shown = "";
         try

@@ -276,7 +276,7 @@ internal static class ParticleAttributeTests
         using var stream = new MemoryStream();
         new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
         stream.Position = 0;
-        Require(GraphSnapshot.ContentEquals(graph.CreateSnapshot(), ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph), "Attributes survive save and load.");
+        Require(SavedGraph.Same(graph.CreateSnapshot(), ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph), "Attributes survive save and load.");
         graph.SetParameter(At(0), "attributes", JsonSerializer.SerializeToElement("[{\"name\":\"Heat\",\"type\":\"Bool\"}]"));
         Require(graph.AttributeParticle(At(0)) is { } set && ParticleAttributeSchema.Read(set.Parameters).SequenceEqual([new("Heat", "Bool")]) && At(0).Definition.GetOutputPortType("attribute:Heat") == "Bool",
             "Setting the list as a parameter goes to the particle and its cards too.");

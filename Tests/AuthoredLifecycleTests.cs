@@ -173,7 +173,7 @@ internal static class AuthoredLifecycleTests
             using var stream = new MemoryStream();
             new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
             stream.Position = 0;
-            if (!GraphSnapshot.ContentEquals(snapshot,
+            if (!SavedGraph.Same(snapshot,
                 ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph))
                 throw new Exception("Authored phases did not survive project persistence.");
             var program = VfxProgram.Compile(snapshot);

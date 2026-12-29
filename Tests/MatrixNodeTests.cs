@@ -144,7 +144,7 @@ internal static class MatrixNodeTests
         new ProjectFileService().SaveAsync(stream, workspace).GetAwaiter().GetResult();
         stream.Position = 0;
         var loaded = ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult();
-        Require(GraphSnapshot.ContentEquals(beforeSave, loaded.Graph),
+        Require(SavedGraph.Same(beforeSave, loaded.Graph),
             "Named Matrix connections must survive project round-trip.");
         var restored = new GraphWorkspaceViewModel(new UndoRedoManager());
         restored.InitializeFromSnapshot(loaded.Graph);
@@ -294,7 +294,7 @@ internal static class MatrixNodeTests
         using var stream = new MemoryStream();
         new ProjectFileService().SaveAsync(stream, workspace).GetAwaiter().GetResult();
         stream.Position = 0;
-        Require(GraphSnapshot.ContentEquals(workspace.CreateSnapshot(), ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph),
+        Require(SavedGraph.Same(workspace.CreateSnapshot(), ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph),
             "Transform order must persist in the project and its history.");
         workspace.SetSelection([workspace.GetNode(transform.Id)]);
         workspace.PasteSnapshot(workspace.CreateSelectionSnapshot(), 500, 300);
@@ -337,7 +337,7 @@ internal static class MatrixNodeTests
         new ProjectFileService().SaveAsync(stream, workspace).GetAwaiter().GetResult();
         stream.Position = 0;
         var loaded = ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph;
-        Require(GraphSnapshot.ContentEquals(graph, loaded),
+        Require(SavedGraph.Same(graph, loaded),
             "Point operations and their named wiring must survive project save/load.");
 
         var still = Node("Transform", "default rotation");
@@ -404,7 +404,7 @@ internal static class MatrixNodeTests
         new ProjectFileService().SaveAsync(stream, workspace).GetAwaiter().GetResult();
         stream.Position = 0;
         var loaded = ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult();
-        Require(GraphSnapshot.ContentEquals(snapshot, loaded.Graph),
+        Require(SavedGraph.Same(snapshot, loaded.Graph),
             "Project persistence must retain Matrix node IDs, parameters and named ports.");
         var provider = new ActiveGraphProvider(workspace);
         var task = LiberaFxMcpTools.DescribeRuntimeOutputs(provider, transform.Id.ToString("D"));
@@ -527,7 +527,7 @@ internal static class MatrixNodeTests
         using var stream = new MemoryStream();
         new ProjectFileService().SaveAsync(stream, workspace).GetAwaiter().GetResult();
         stream.Position = 0;
-        Require(GraphSnapshot.ContentEquals(workspace.CreateSnapshot(), ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph),
+        Require(SavedGraph.Same(workspace.CreateSnapshot(), ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph),
             "Parent connection must persist.");
         workspace.SetSelection([workspace.GetNode(a.Id), workspace.GetNode(b.Id)]);
         workspace.PasteSnapshot(workspace.CreateSelectionSnapshot(), 500, 300);

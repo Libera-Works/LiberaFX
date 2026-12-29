@@ -111,7 +111,7 @@ internal static class ProjectArchiveTests
                 await model.ExportArchiveAsync(graph, folder, "Steps", withHistory);
                 var file = File.ReadAllBytes(Path.Combine(folder, "Steps.lfxproj"));
                 using var json = JsonDocument.Parse(file);
-                Require((json.RootElement.TryGetProperty("History", out var history) && history.ValueKind == JsonValueKind.Object) == withHistory, $"Archive with history {withHistory}: the file says otherwise.");
+                Require((json.RootElement.TryGetProperty("history", out var history) && history.ValueKind == JsonValueKind.Object) == withHistory, $"Archive with history {withHistory}: the file says otherwise.");
                 var loaded = await ProjectDocumentReader.LoadAsync(new MemoryStream(file), withHistory: true);
                 Require(loaded.Graph.Nodes.Count == graph.CreateSnapshot().Nodes.Count, "The archived effect is complete.");
             }

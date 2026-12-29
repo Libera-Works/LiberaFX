@@ -38,7 +38,7 @@ internal static class ResourceIdentityExportTests
         new ProjectFileService().SaveAsync(serialized, workspace).GetAwaiter().GetResult();
         serialized.Position = 0;
         var loaded = ProjectDocumentReader.LoadAsync(serialized).GetAwaiter().GetResult().Graph;
-        Require(GraphSnapshot.ContentEquals(graph, loaded), "Opaque identity metadata did not survive project loading.");
+        Require(SavedGraph.Same(graph, loaded), "Opaque identity metadata did not survive project loading.");
         var original = JsonSerializer.Serialize(loaded);
         var map = new ResourceIdentityDocument(1, [new(id, "model", "Asset")],
             [new(target, id, "model", binding)], [], [], []);

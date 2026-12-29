@@ -74,7 +74,7 @@ internal static class ModelDrawTests
         using (var stream = new MemoryStream(File.ReadAllBytes(Path.Combine(directory, name + ".lfxproj"))))
         {
             var loaded = new ProjectFileService().LoadAsync(stream).GetAwaiter().GetResult();
-            Require(GraphSnapshot.ContentEquals(snapshot, loaded.Graph), "Model graph changed during project persistence.");
+            Require(SavedGraph.Same(snapshot, loaded.Graph), "Model graph changed during project persistence.");
             var restored = new GraphWorkspaceViewModel(new UndoRedoManager());
             restored.InitializeFromSnapshot(loaded.Graph);
             snapshot = restored.CreateSnapshot();

@@ -786,7 +786,9 @@ public sealed partial class GraphNodeViewModel : ObservableObject
             (CpuParticleSchema.HasChild(definition.Kind) || GpuParticleEditorService.IsGpu(definition.Kind))
             ? childGraph ?? (ProceduralGraph.IsOwner(definition.Kind) ? ProceduralGraph.CreateDefault(definition.Kind, Id) :
                 CpuParticleSchema.HasChild(definition.Kind) ? CpuParticleSchema.CreateChild(definition.Kind) :
-                definition.Kind == GraphNodeKind.SpawnableGroup ? GraphDefaults.CreateEffect() : new GraphSnapshot([], [])) : null;
+                definition.Kind == GraphNodeKind.SpawnableGroup ? GraphDefaults.CreateEffect() : new GraphSnapshot([], []))
+            // What an unknown node holds is kept as it is.
+            : UnknownNodes.IsUnknown(definition) ? childGraph : null;
         if (ParticleEmission.IsContainer(definition.Kind))
             ChildGraph = ParticleEmission.Migrate(new GraphSnapshot([new GraphNodeSnapshot(Id, definition.Kind, name, x, y, definition.PortType, definition.PortCategory, ChildGraph: ChildGraph, Parameters: parameters)], [])).Nodes[0].ChildGraph;
         if (GpuParticleEditorService.IsGpu(definition.Kind))

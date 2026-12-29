@@ -48,7 +48,7 @@ public static class AssetReferenceFolderScanner
                         sources.Add(new(resource, project.Graph, LocalPath: file.Path));
                     }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or
-                                                   System.Text.Json.JsonException or ArgumentException or InvalidOperationException)
+                                                   System.Text.Json.JsonException or InvalidDataException or ArgumentException or InvalidOperationException)
                     { errors.Add($"{file.Name}: {ex.Message}"); }
                 }
             }

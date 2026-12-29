@@ -180,7 +180,7 @@ internal static class ResourcePlanAuthoringTests
             {
                 new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
                 stream.Position = 0;
-                Require(GraphSnapshot.ContentEquals(saved, ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph),
+                Require(SavedGraph.Same(saved, ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph),
                     "Resource declarations, external bindings and pass versions must survive project/history storage.");
             }
             Require(graph.History.Undo() && vm.State.ResourcePlanDraft is null && graph.History.Redo(),

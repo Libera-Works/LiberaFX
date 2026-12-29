@@ -8,6 +8,7 @@ public static class GraphValidator
 {
     public static void Validate(GraphSnapshot snapshot)
     {
+        snapshot = UnknownNodes.WithoutUnread(snapshot);
         var nodeIds = new HashSet<Guid>();
         Validate(snapshot, nodeIds, 0);
         ValidateTopologyIdentities(snapshot, nodeIds);
@@ -16,6 +17,7 @@ public static class GraphValidator
 
     public static void ValidateDocument(GraphSnapshot snapshot)
     {
+        snapshot = UnknownNodes.WithoutUnread(snapshot);
         var nodeIds = new HashSet<Guid>();
         Validate(snapshot, nodeIds, 0, false, null, true);
         ValidateTopologyIdentities(snapshot, nodeIds);
@@ -46,7 +48,7 @@ public static class GraphValidator
     /// <summary>Checks a graph that is not in the document yet. <paramref name="parent"/>: the kind of node it will be
     /// inside; some nodes, like Owner Matrix, belong only inside certain kinds.</summary>
     public static void Validate(GraphSnapshot snapshot, HashSet<Guid> allIds, int depth, GraphNodeKind? parent = null) =>
-        Validate(snapshot, allIds, depth, false, parent, false);
+        Validate(UnknownNodes.WithoutUnread(snapshot), allIds, depth, false, parent, false);
 
     private static void Validate(GraphSnapshot snapshot, HashSet<Guid> allIds, int depth, bool insideSpawnable,
         GraphNodeKind? parentKind, bool isDocumentRoot)
@@ -171,8 +173,13 @@ public static class GraphValidator
             (target.Kind.Value is "OutputProperty" or "OutputSignal" || SpawnableGroupSchema.IsOutput(target.Kind)) &&
             snapshot.Connections.Where(edge => edge.TargetNodeId == target.Id && edge.TargetPortId == port).Count(edge => !InnerGameIoLowering.ComesFromSpawnable(snapshot, edge)) <= (InnerGameIoLowering.IsSignalValue(target) ? 1 : 0);
         var occupiedSignalOutputs = new HashSet<(Guid SourceId, string? PortId)>();
+        var unread = snapshot.Nodes.Where(node => UnknownNodes.IsUnreadLine(node.Kind)).Select(node => node.Id).ToHashSet();
         foreach (var connection in snapshot.Connections)
         {
+            // Nobody knows the pins of a line that could not be read (#395). Its wires are kept, and it stops the export.
+            if (unread.Count > 0 && connection is not null && connection.SourceNodeId != connection.TargetNodeId && (unread.Contains(connection.SourceNodeId) || unread.Contains(connection.TargetNodeId)) &&
+                nodes.TryGetValue(connection.SourceNodeId, out var one) && nodes.TryGetValue(connection.TargetNodeId, out var other) && one.Kind != GraphNodeKind.Comment && other.Kind != GraphNodeKind.Comment)
+                continue;
             if (connection is null ||
                 !nodes.TryGetValue(connection.SourceNodeId, out var source) ||
                 !nodes.TryGetValue(connection.TargetNodeId, out var target) ||
@@ -223,7 +230,7 @@ public static class GraphValidator
             var name = GetRerouteName(node);
             if (!string.IsNullOrWhiteSpace(name))
             {
-                if (!namedDeclarations.Contains(name))
+                if (!namedDeclarations.Contains(name) && unread.Count == 0)
                 {
                     throw new InvalidDataException($"Named reroute declaration '{name}' was not found.");
                 }

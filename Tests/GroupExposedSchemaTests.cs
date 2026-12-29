@@ -25,7 +25,7 @@ internal static class GroupExposedSchemaTests
         var child = source.CreateSnapshot() with { ExposedItems = [item, orphan, curveItem] };
         var library = new GroupAssetLibrary(Path.Combine(AppDataDirectory.Root, "exposed-schema-tests"));
         var asset = library.Create("Exposed schema", child);
-        if (!GraphSnapshot.ContentEquals(child, library.Load(asset.Id).Graph))
+        if (!SavedGraph.Same(child, library.Load(asset.Id).Graph))
             throw new InvalidOperationException("The group asset lost exposed item metadata.");
 
         var group = GraphNodeDefinition.All.Single(definition => definition.Kind == GraphNodeKind.GraphGroup);
@@ -58,10 +58,10 @@ internal static class GroupExposedSchemaTests
         new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
         stream.Position = 0;
         var loaded = ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult();
-        if (!GraphSnapshot.ContentEquals(graph.CreateSnapshot(), loaded.Graph))
+        if (!SavedGraph.Same(graph.CreateSnapshot(), loaded.Graph))
             throw new InvalidOperationException("Project persistence lost exposed metadata.");
         var downgraded = JsonNode.Parse(stream.ToArray())!.AsObject();
-        downgraded["FormatVersion"] = 2;
+        downgraded["format"] = 2;
         using var oldStream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(downgraded.ToJsonString()));
         try
         {
@@ -195,7 +195,7 @@ internal static class GroupExposedSchemaTests
         new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
         stream.Position = 0;
         var loaded = ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult();
-        if (!GraphSnapshot.ContentEquals(loaded.Graph, graph.CreateSnapshot()))
+        if (!SavedGraph.Same(loaded.Graph, graph.CreateSnapshot()))
             throw new InvalidOperationException("Instance values did not survive project persistence.");
         var resolved = new GroupCompilationResolver([library]).Resolve(loaded.Graph);
         var resolvedProgram = VfxProgram.Compile(resolved);

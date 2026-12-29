@@ -35,7 +35,7 @@ public static class ProjectDocumentReader
         {
             var file = EffectFile.Read(bytes.Span);
             if (file.Module is not null) throw new InvalidDataException("This is a module of a library, not a project.");
-            var read = EffectReader.Read(file);
+            var read = EffectReader.ReadToOpen(file);
             (graph, problems) = (read.Graph, read.Problems);
             conversion = new(bytes, CurrentFormatVersion, new(false, []));
             if (EarlierForm.Steps(graph) is { } steps) (graph, conversion) = (steps.Graph, conversion with { Result = steps.Result });
@@ -50,7 +50,7 @@ public static class ProjectDocumentReader
             dependencies = document.Dependencies;
         }
         graph = Normalize(graph);
-        ValidateGraph(graph, problems);
+        ValidateGraph(graph);
 
         // Undo steps in the form before the compressed one are not read. A single state is the graph itself, so nothing is left out then.
         var oldSteps = saved is { Entries.Count: > 1 } && saved.Entries.Any(entry => entry.HadStateAsText);
@@ -94,16 +94,12 @@ public static class ProjectDocumentReader
         return ParticleEmission.Migrate(graph);
     }
 
-    private static void ValidateGraph(GraphSnapshot snapshot, IReadOnlyList<EffectProblem> problems)
+    private static void ValidateGraph(GraphSnapshot snapshot)
     {
         try { GraphValidator.ValidateDocument(snapshot); }
         catch (ArgumentNullException ex)
         {
             throw new InvalidDataException("The project contains an incomplete graph snapshot.", ex);
-        }
-        catch (InvalidDataException ex) when (problems.FirstOrDefault(problem => problem.Kind != EffectProblemKind.Note) is { } problem && !ex.Message.Contains(problem.Message, StringComparison.Ordinal))
-        {
-            throw new InvalidDataException($"{ex.Message} ({problem})", ex);
         }
         if (snapshot.ResourceIdentities is { } resourceIdentities)
             ResourceIdentityStore.Validate(resourceIdentities);

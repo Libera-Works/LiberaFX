@@ -286,7 +286,7 @@ public static partial class QualityLodTests
             "The effect's LOD bands (preset id and copy) are saved with the document.");
         Require(DrawLevels.Membership(loaded.Nodes.Single(node => node.Id == debris.Id))[1].IsNever,
             "A Spawnable Group's row membership is saved.");
-        Require(GraphSnapshot.ContentEquals(loaded, loaded with { LodLevels = DrawLevels.ParseScope(DrawLevels.SerializeScope(loaded.LodLevels)) }) &&
-            !GraphSnapshot.ContentEquals(loaded, loaded with { LodLevels = null }), "Content equality compares the LOD bands.");
+        Require(SavedGraph.Same(loaded, loaded with { LodLevels = DrawLevels.ParseScope(DrawLevels.SerializeScope(loaded.LodLevels)) }) &&
+            !SavedGraph.Same(loaded, loaded with { LodLevels = null }), "Content equality compares the LOD bands.");
     }
 }

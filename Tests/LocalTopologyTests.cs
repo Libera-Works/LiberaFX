@@ -119,7 +119,7 @@ internal static class LocalTopologyTests
         Require(GraphLayers.LocalTopology(saved)?.ChildGraph?.Nodes.Any(node => node.Id == source!.Id) == true, "The card is saved in the container.");
         var reloaded = new GraphWorkspaceViewModel(new UndoRedoManager());
         reloaded.InitializeFromSnapshot(saved);
-        Require(GraphSnapshot.ContentEquals(reloaded.CreateSnapshot(), saved), "Save and load keep the Local Topology graph.");
+        Require(SavedGraph.Same(reloaded.CreateSnapshot(), saved), "Save and load keep the Local Topology graph.");
         history.Undo();
         history.Undo();
         Require(GraphSnapshot.ContentEquals(workspace.CreateSnapshot(), before), "Undo removes the card and then the container.");

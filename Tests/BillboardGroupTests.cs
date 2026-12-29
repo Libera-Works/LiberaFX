@@ -224,7 +224,7 @@ internal static class BillboardGroupTests
         using var stream = new MemoryStream();
         new ProjectFileService().SaveAsync(stream, workspace).GetAwaiter().GetResult();
         stream.Position = 0;
-        Require(GraphSnapshot.ContentEquals(workspace.CreateSnapshot(), ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph),
+        Require(SavedGraph.Same(workspace.CreateSnapshot(), ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph),
             "Billboard exposed axes and Group history must survive project storage.");
         _ = VfxProgram.Compile(workspace.CreateSnapshot());
         var nested = new GraphSnapshot([new(Guid.NewGuid(), definition.Kind, "Parent", 0, 0,

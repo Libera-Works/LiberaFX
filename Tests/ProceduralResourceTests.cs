@@ -263,7 +263,7 @@ internal static class ProceduralResourceTests
             using var stream = new MemoryStream();
             new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult(); stream.Position = 0;
             var loaded = new ProjectFileService().LoadAsync(stream).GetAwaiter().GetResult();
-            Require(GraphSnapshot.ContentEquals(loaded.Graph, graph.CreateSnapshot()), "Procedural graphs must round-trip through project files.");
+            Require(SavedGraph.Same(loaded.Graph, graph.CreateSnapshot()), "Procedural graphs must round-trip through project files.");
             var workspace = new ProceduralWorkspaceView();
             var window = new Window { Content = workspace, Width = 1100, Height = 760 }; window.Show(); workspace.Open(graph, model.Id); Dispatcher.UIThread.RunJobs();
             Require(workspace.Title.Contains(LocalizationService.Shared.Get("Procedural.ProceduralModel")), "Flow titles must use the active catalog.");

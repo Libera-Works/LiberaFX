@@ -120,7 +120,7 @@ public static class ParticleEmission
         var nodes = graph.Nodes.Select(original =>
         {
             var node = original;
-            if (IsContainer(node.Kind) && Stage(node.ChildGraph) is null &&
+            if (IsContainer(node.Kind) && Stage(node.ChildGraph) is null && !UnknownNodes.HasUnread(node.ChildGraph) &&
                 (!GpuParticleEditorService.IsGpu(node.Kind) || !GpuParticleEditorService.ReadState(node).IsFluid))
             {
                 double Value(string id, double fallback) => node.Parameters?.FirstOrDefault(p => p.Id == id)?.Value.GetDouble() ?? fallback;

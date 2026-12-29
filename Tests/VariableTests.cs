@@ -93,7 +93,7 @@ internal static class VariableTests
         using var stream = new MemoryStream();
         new ProjectFileService().SaveAsync(stream, workspace).GetAwaiter().GetResult();
         stream.Position = 0;
-        Require(GraphSnapshot.ContentEquals(workspace.CreateSnapshot(), ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph), "Variables survive save and load.");
+        Require(SavedGraph.Same(workspace.CreateSnapshot(), ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph), "Variables survive save and load.");
         workspace.DeleteNode(workspace.Nodes.Single(node => NameOf(node) == "wind" && node.IsVariable));
         stream.SetLength(0);
         new ProjectFileService().SaveAsync(stream, workspace).GetAwaiter().GetResult();

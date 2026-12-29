@@ -92,7 +92,7 @@ internal static class ContainingSpawnableInspectorTests
             new ProjectFileService().SaveAsync(project, graph).GetAwaiter().GetResult();
             project.Position = 0;
             var loaded = ProjectDocumentReader.LoadAsync(project).GetAwaiter().GetResult();
-            if (!GraphSnapshot.ContentEquals(graph.CreateSnapshot(), loaded.Graph))
+            if (!SavedGraph.Same(graph.CreateSnapshot(), loaded.Graph))
                 throw new InvalidOperationException("Containing instance edits did not persist.");
             graph.EnterGraph(graph.GetNode(ownerId));
             var curve = graph.CreateNode(GraphNodeKind.FloatFCurve);

@@ -64,9 +64,6 @@ public sealed class GraphDocumentViewModel : Document, IDisposable
     /// <summary>#395: what was wrong in the text of the file when it was opened.</summary>
     internal IReadOnlyList<LiberaFx.Converter.Language.EffectProblem> FileProblems { get; set; } = [];
 
-    /// <summary>The file still holds undo steps of an earlier version, which the next save removes.</summary>
-    internal bool FileHoldsOldHistory { get; set; }
-
     public void MarkSaved(
         string fileName,
         string fileKey,

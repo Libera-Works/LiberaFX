@@ -100,7 +100,7 @@ internal static class EmissionGraphTests
         workspace.SetParameter(burst, "value", JsonSerializer.SerializeToElement(7d));
         var changed = workspace.CreateSnapshot();
         Require(history.Undo(), "Emission edits must support Undo.");
-        Require(GraphSnapshot.ContentEquals(workspace.CreateSnapshot(), loaded), "Undo must restore the emission graph.");
+        Require(SavedGraph.Same(workspace.CreateSnapshot(), loaded), "Undo must restore the emission graph.");
         Require(history.Redo() && GraphSnapshot.ContentEquals(workspace.CreateSnapshot(), changed), "Redo must restore the edit.");
         var input = workspace.CreateNode(new GraphNodeKind("GroupInputFloat"));
         input.Name = "Game intensity";
@@ -115,7 +115,7 @@ internal static class EmissionGraphTests
         files.SaveAsync(stream, workspace).GetAwaiter().GetResult();
         stream.Position = 0;
         var reloaded = files.LoadAsync(stream).GetAwaiter().GetResult();
-        Require(GraphSnapshot.ContentEquals(workspace.CreateSnapshot(), reloaded.Graph), "Emission must survive project save/load.");
+        Require(SavedGraph.Same(workspace.CreateSnapshot(), reloaded.Graph), "Emission must survive project save/load.");
         workspace.PasteDocument(reloaded.Graph, 400, 0);
         GraphValidator.ValidateDocument(workspace.CreateSnapshot());
     }

@@ -67,7 +67,7 @@ internal static class SelectNodeTests
         using var stream = new MemoryStream();
         new ProjectFileService().SaveAsync(stream, workspace).GetAwaiter().GetResult();
         stream.Position = 0;
-        Require(GraphSnapshot.ContentEquals(workspace.CreateSnapshot(), ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph), "A Select survives save and load.");
+        Require(SavedGraph.Same(workspace.CreateSnapshot(), ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph), "A Select survives save and load.");
         var definition = GraphNodeDefinition.Find(new("Select"))!;
         foreach (var word in new[] { "select", "if", "switch" })
             Require(definition.Keywords.Contains(word) && GpuNodeCards.SearchTerms(GpuOp.Choose).Contains(word), $"The search finds Select by '{word}'.");

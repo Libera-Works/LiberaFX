@@ -255,7 +255,7 @@ internal static class CpuParticleFlowTests
             new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
             stream.Position = 0;
             var project = ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult();
-            Require(GraphSnapshot.ContentEquals(flowSnapshot, project.Graph), "CPU Flow must preserve the project format.");
+            Require(SavedGraph.Same(flowSnapshot, project.Graph), "CPU Flow must preserve the project format.");
 
             // Test auto-exposed Material Pin and + Add Sprite Renderer / Remove in CPU Particle Flow
             graph.NavigateToGraph(0);

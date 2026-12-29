@@ -63,10 +63,10 @@ internal static class TemporalGraphTests
             var workspace = new GraphWorkspaceViewModel(new UndoRedoManager()); workspace.InitializeFromSnapshot(graph);
             using var stream = new MemoryStream(); var files = new ProjectFileService();
             files.SaveAsync(stream, workspace).GetAwaiter().GetResult();
-            Require(JsonDocument.Parse(stream.ToArray()).RootElement.GetProperty("FormatVersion").GetInt32() == LiberaFx.Models.FormatVersions.Project, "Temporal graphs save as format 1.");
-            stream.Position = 0; Require(GraphSnapshot.ContentEquals(workspace.CreateSnapshot(), files.LoadAsync(stream).GetAwaiter().GetResult().Graph), "Context must survive save/load.");
+            Require(JsonDocument.Parse(stream.ToArray()).RootElement.GetProperty("format").GetInt32() == LiberaFx.Models.FormatVersions.Project, "Temporal graphs save as format 1.");
+            stream.Position = 0; Require(SavedGraph.Same(workspace.CreateSnapshot(), files.LoadAsync(stream).GetAwaiter().GetResult().Graph), "Context must survive save/load.");
             File.WriteAllBytes(Path.Combine(directory, sample + "-context.lfxproj"), stream.ToArray());
-            var outdated = System.Text.Json.Nodes.JsonNode.Parse(stream.ToArray())!; outdated["FormatVersion"] = 2;
+            var outdated = System.Text.Json.Nodes.JsonNode.Parse(stream.ToArray())!; outdated["format"] = 2;
             using var oldStream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(outdated.ToJsonString()));
             try { files.LoadAsync(oldStream).GetAwaiter().GetResult(); throw new Exception("A project of an unsupported format version was accepted."); }
             catch (InvalidDataException) { }

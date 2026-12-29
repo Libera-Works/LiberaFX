@@ -91,7 +91,7 @@ internal static class PreviewDebugDrawTests
         new ProjectFileService().SaveAsync(project, workspace).GetAwaiter().GetResult();
         project.Position = 0;
         var restored = ProjectDocumentReader.LoadAsync(project).GetAwaiter().GetResult().Graph;
-        Require(GraphSnapshot.ContentEquals(restored, workspace.CreateSnapshot()), "Stable IDs, text and enabled state persist.");
+        Require(SavedGraph.Same(restored, workspace.CreateSnapshot()), "Stable IDs, text and enabled state persist.");
         workspace.SetSelection([workspace.GetNode(text.Id), workspace.GetNode(model.Id), workspace.GetNode(transform.Id)]);
         workspace.PasteSnapshot(workspace.CreateSelectionSnapshot(), 500, 300);
         Require(workspace.Nodes.Count(node => node.Definition.Kind.Value == "DebugText") == 2,

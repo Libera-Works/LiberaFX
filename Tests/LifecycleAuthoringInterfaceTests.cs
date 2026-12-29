@@ -115,7 +115,7 @@ internal static class LifecycleAuthoringInterfaceTests
             using var stream = new MemoryStream();
             new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
             stream.Position = 0;
-            Require(GraphSnapshot.ContentEquals(after,
+            Require(SavedGraph.Same(after,
                 ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph),
                 "The value edited in the visible Group inspector must survive project storage.");
         }

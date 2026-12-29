@@ -49,7 +49,7 @@ internal static class AuthoredQualityTests
         using var stream = new MemoryStream();
         new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
         stream.Position = 0;
-        if (!GraphSnapshot.ContentEquals(snapshot,
+        if (!SavedGraph.Same(snapshot,
             ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph))
             throw new Exception("Quality/value Signals did not survive persistence.");
         var package = SpawnableGroupPackage.Compile(snapshot);

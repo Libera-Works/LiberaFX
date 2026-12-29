@@ -114,7 +114,7 @@ internal static class ProjectNodeCatalogTests
                 new ProjectFileService().SaveAsync(project, graph).GetAwaiter().GetResult();
                 project.Position = 0;
                 var loaded = ProjectDocumentReader.LoadAsync(project).GetAwaiter().GetResult();
-                if (!GraphSnapshot.ContentEquals(bothProjects, loaded.Graph))
+                if (!SavedGraph.Same(bothProjects, loaded.Graph))
                     throw new InvalidOperationException("A graph containing retained project types could not round-trip.");
             }
             var listTypes = LiberaFxMcpTools.ListNodeTypes(provider, kinds: [firstType.ToString("D"), secondType.ToString("D")]);
@@ -415,7 +415,7 @@ internal static class ProjectNodeCatalogTests
             new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
             stream.Position = 0;
             var loaded = ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult();
-            if (!GraphSnapshot.ContentEquals(saved, loaded.Graph))
+            if (!SavedGraph.Same(saved, loaded.Graph))
                 throw new InvalidOperationException("Advanced edits did not round-trip.");
         }
         if (!graph.History.Undo() || graph.Connections.Count != 0 ||

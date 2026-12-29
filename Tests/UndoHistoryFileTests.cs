@@ -241,12 +241,12 @@ internal static class UndoHistoryFileTests
         workspace.InitializeFromSnapshot(new([], []));
         for (var step = 0; step < 5; step++) workspace.CreateNode(GraphNodeKind.Float);
         var file = JsonNode.Parse(Save(workspace))!;
-        file["History"]!["Archives"]![0]!["Data"] = "no base64 !";
+        file["history"]!["Archives"]![0]!["Data"] = "no base64 !";
         var project = Load(Encoding.UTF8.GetBytes(file.ToJsonString()));
         Require(project.LostHistoryEntries == 5 && project.Graph.Nodes.Count == 5 && project.History!.Entries.Count == 1, "The graph opens without its damaged history.");
         foreach (var broken in new[] { "{}", "{\"Entries\":null}", "{\"Entries\":[null],\"Archives\":[null,{}]}", "5", "[]", "{\"Entries\":7}", "{\"RootId\":\"x\",\"Entries\":[{\"Id\":3}]}" })
         {
-            file["History"] = JsonNode.Parse(broken);
+            file["history"] = JsonNode.Parse(broken);
             Require(Load(Encoding.UTF8.GetBytes(file.ToJsonString())) is { History: null, LostHistoryEntries: > 0, Graph.Nodes.Count: 5 }, $"History {broken}: the graph opens.");
         }
         Require(LocalizationService.Shared.Get("Messages.ProjectHistoryDamaged", "x", 5) is { } text && text.Contains('5') && !text.StartsWith("Messages."), "The message has a text.");
@@ -273,13 +273,13 @@ internal static class UndoHistoryFileTests
         UndoHistoryPreferences.MaximumSavedEntries = 0;
         Require(Entries() == 31, "Save all.");
         UndoHistoryPreferences.MaximumSavedEntries = 10;
-        var limited = JsonNode.Parse(Save(workspace))!["History"]!;
+        var limited = JsonNode.Parse(Save(workspace))!["history"]!;
         Require(limited["Entries"]!.AsArray().Count == 10 && limited["Archives"]!.AsArray().Count == 1 &&
                 limited["Entries"]!.AsArray().Count(entry => entry!["ArchiveId"] is not null) == 9, "The last ten, compressed; the current one is the graph.");
         Require(workspace.History.GetStats().TotalEntries == 31, "The open effect keeps all.");
         UndoHistoryPreferences.MaximumSavedEntries = UndoHistoryPreferences.SaveNone;
         var none = Save(workspace);
-        Require(!JsonNode.Parse(none)!.AsObject().ContainsKey("History"), "\"Do not save\" writes no history field.");
+        Require(!JsonNode.Parse(none)!.AsObject().ContainsKey("history"), "\"Do not save\" writes no history field.");
         var loaded = Load(none);
         Require(loaded.History is null && loaded.LostHistoryEntries == 0 && loaded.Graph.Nodes.Count == 30, "Such a file opens, and nothing counts as lost.");
         Require(workspace.History.Undo() && workspace.History.Redo(), "Undo goes on in the open effect.");
@@ -293,8 +293,8 @@ internal static class UndoHistoryFileTests
         UndoHistoryPreferences.ProjectMaximumSavedEntries = null;
 
         var file = Encoding.UTF8.GetString(Save(workspace));
-        Require(file.Split('\n').Count(line => line.StartsWith("{\"Id\":", StringComparison.Ordinal)) >= 30 + 31 && !file.Contains("\n  "),
-            "Each node and each entry has a line, without indentation.");
+        Require(JsonNode.Parse(file)!["history"]!["Entries"]!.AsArray().Count == 31 && JsonNode.Parse(file)!["graphs"]!["main"]!["code"]!.AsArray().Count == 30 && file.Split('\n').Length > 60,
+            "Each node has a line.");
     }
 
     private static void ProjectSetting()
@@ -368,10 +368,12 @@ internal static class UndoHistoryFileTests
     private static byte[] OldForm(byte[] saved, int entries)
     {
         var file = JsonNode.Parse(saved)!;
-        var list = file["History"]!["Entries"]!.AsArray();
-        while (list.Count > entries) list.RemoveAt(list[0]!["Id"]!.GetValue<string>() == file["History"]!["CurrentNodeId"]!.GetValue<string>() ? 1 : 0);
+        var list = file["history"]!["Entries"]!.AsArray();
+        while (list.Count > entries) list.RemoveAt(list[0]!["Id"]!.GetValue<string>() == file["history"]!["CurrentNodeId"]!.GetValue<string>() ? 1 : 0);
         foreach (var entry in list) { entry!.AsObject().Remove("ArchiveId"); entry["State"] = new JsonObject { ["Nodes"] = new JsonArray(), ["Connections"] = new JsonArray() }; }
-        return Encoding.UTF8.GetBytes(file.ToJsonString());
+        var earlier = JsonNode.Parse(SavedGraph.EarlierBytes(Load(saved).Graph))!;
+        earlier["History"] = file["history"]!.DeepClone();
+        return Encoding.UTF8.GetBytes(earlier.ToJsonString());
     }
 
     private static void OldFormOpensWithoutItsSteps(MainViewModel main, string folder, byte[] saved)
@@ -387,12 +389,10 @@ internal static class UndoHistoryFileTests
         var document = main.ActiveDocument!;
         Require(document.FileName == "old.lfxproj" && document.Workspace.CreateSnapshot().Nodes.Count == 5 && !document.Workspace.History.CanUndo,
             "The graph opens, without its steps.");
-        Require(answer["historyNote"]!.GetValue<string>() == note && !answer["isDirty"]!.GetValue<bool>() && main.FileStatus == note &&
+        Require(answer["historyNote"]!.GetValue<string>() == note && answer["isDirty"]!.GetValue<bool>() &&
                 main.Log.Entries.Any(entry => entry.Message.Contains(note)), "The status line, the log and the MCP answer say so.");
         for (var turn = 0; turn < 20; turn++) { Dispatcher.UIThread.RunJobs(); Thread.Sleep(5); }
-        Require(!document.IsDirty && Untouched(), "It does not count as changed, and the file is as it was.");
-        try { Wait(ProjectFileMcpTools.Save(main, path, overwrite: true)); throw new InvalidOperationException("Opening and saving removed the steps by the way."); }
-        catch (McpException error) { Require(error.Message.Contains("undo steps") && Untouched(), "Without a change the file is not written, and the reason is said."); }
+        Require(Untouched(), "Opening changed the file.");
         Wait(ProjectFileMcpTools.Save(main, Path.Combine(folder, "copy.lfxproj")));
         Require(Untouched() && Load(File.ReadAllBytes(Path.Combine(folder, "copy.lfxproj"))) is { HistoryInOldForm: false, Graph.Nodes.Count: 5 }, "Another path is free.");
 
@@ -400,6 +400,7 @@ internal static class UndoHistoryFileTests
         document.Workspace.CreateNode(GraphNodeKind.Float);
         answer = JsonNode.Parse(Wait(ProjectFileMcpTools.Save(main, path, overwrite: true)))!;
         Require(answer["historyNote"] is null && Load(File.ReadAllBytes(path)) is { HistoryInOldForm: false, LostHistoryEntries: 0, Graph.Nodes.Count: 6 }, "An edit is saved.");
+        Require(File.ReadAllBytes(Path.Combine(folder, "old.v1.lfxproj~")).AsSpan().SequenceEqual(old), "The file with the old steps is not beside the new one.");
         Require(Load(OldForm(saved, 1)) is { HistoryInOldForm: false, LostHistoryEntries: 0, History.Entries.Count: 1, Graph.Nodes.Count: 5 }, "A file with one state has nothing to leave out.");
     }
 
@@ -407,7 +408,7 @@ internal static class UndoHistoryFileTests
     {
         var path = Path.Combine(folder, "damaged.lfxproj");
         var file = JsonNode.Parse(saved)!;
-        file["History"] = "gone";
+        file["history"] = "gone";
         File.WriteAllText(path, file.ToJsonString());
         var document = Wait(main.OpenLocalProjectAsync(path));
         Require(document.Workspace.CreateSnapshot().Nodes.Count == 5 &&
@@ -501,7 +502,7 @@ internal static class UndoHistoryFileTests
                     Text(entry.State with { AssetId = null }) == Text(loaded[entry.Id].State with { AssetId = null })), "A state is not identical.");
             Console.WriteLine($"all {original.Count} states identical");
         }
-        var history = JsonNode.Parse(bytes)!["History"]!;
+        var history = JsonNode.Parse(bytes)!["history"]!;
         Console.WriteLine($"history {history.ToJsonString().Length / 1e6:F2} MB, of it blocks {history["Archives"]!.ToJsonString().Length / 1e6:F2} MB in {history["Archives"]!.AsArray().Count}");
         UndoHistoryPreferences.MaximumSavedEntries = UndoHistoryPreferences.SaveNone;
         try { Console.WriteLine($"not saved: {Save(workspace).Length / 1e6:F2} MB"); }

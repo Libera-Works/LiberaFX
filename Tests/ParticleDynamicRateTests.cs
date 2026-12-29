@@ -106,7 +106,7 @@ internal static class ParticleDynamicRateTests
             Complete(files.SaveAsync(stream, graph));
             stream.Position = 0;
             var project = Complete(files.LoadAsync(stream));
-            Require(GraphSnapshot.ContentEquals(connected, project.Graph), "Project save/load changed an existing connection.");
+            Require(SavedGraph.Same(connected, project.Graph), "Project save/load changed an existing connection.");
         }
         Require(history.Undo() && GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()), "Existing connection undo failed.");
         Require(history.Redo() && GraphSnapshot.ContentEquals(connected, graph.CreateSnapshot()), "Existing connection redo failed.");

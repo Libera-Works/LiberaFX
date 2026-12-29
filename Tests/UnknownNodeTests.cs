@@ -35,10 +35,11 @@ internal static class UnknownNodeTests
         var savedParameters = workspace.CreateSnapshot().Nodes.Single(node => node.Id == source.Id).Parameters;
         using var saved = new MemoryStream();
         new ProjectFileService().SaveAsync(saved, workspace).GetAwaiter().GetResult();
-        // Rename the type everywhere (graph and history) the way a missing custom node would look.
+        // Another call in its line, the way a missing custom node would look.
+        var line = workspace.Lines!.Names[source.Id];
         var text = System.Text.Encoding.UTF8.GetString(saved.ToArray())
-            .Replace($"\"Kind\": \"{floatDefinition.Kind.Value}\"", $"\"Kind\": \"{MissingKind}\"")
-            .Replace($"\"Kind\":\"{floatDefinition.Kind.Value}\"", $"\"Kind\":\"{MissingKind}\"");
+            .Replace($"{line} = float()\"", $"{line} = {MissingKind}(value: 0)\"", StringComparison.Ordinal);
+        Require(text.Contains(MissingKind, StringComparison.Ordinal), "The line of the Float is not found: " + text);
         var bytes = System.Text.Encoding.UTF8.GetBytes(text);
 
         var loaded = ProjectDocumentReader.LoadAsync(new MemoryStream(bytes)).GetAwaiter().GetResult();
@@ -70,7 +71,7 @@ internal static class UnknownNodeTests
         using var resaved = new MemoryStream();
         new ProjectFileService().SaveAsync(resaved, reopened).GetAwaiter().GetResult();
         var again = ProjectDocumentReader.LoadAsync(new MemoryStream(resaved.ToArray())).GetAwaiter().GetResult();
-        Require(GraphSnapshot.ContentEquals(loaded.Graph, again.Graph), "Saving an unknown node loses nothing.");
+        Require(SavedGraph.Same(loaded.Graph, again.Graph), "Saving an unknown node loses nothing.");
         // #117 dependencies: the save records the missing custom node; opening reports it; an archive lists it.
         Require(again.Dependencies is { } deps && deps.CustomNodes.Any(item => item.Kind == MissingKind) &&
                 deps.ProjectFormatVersion == ProjectDocumentReader.CurrentFormatVersion && deps.ToolVersion.Length > 0,

@@ -160,7 +160,7 @@ public sealed class GroupAssetLibrary
         bool locked;
         try { (name, revision, locked) = ((string?)module["name"], (long?)module["revision"] ?? 0, (bool?)module["locked"] ?? false); }
         catch (Exception error) when (error is InvalidOperationException or FormatException) { throw new InvalidDataException("Invalid group asset metadata.", error); }
-        var read = EffectReader.Read(file);
+        var read = EffectReader.ReadToOpen(file);
         var (graph, conversion) = (read.Graph, new LiberaFx.Conversion.ConversionResult(false, []));
         if (Project.EarlierForm.Steps(graph) is { } steps) (graph, conversion) = steps;
         return (new(CurrentFormatVersion, id, name ?? "", revision, locked, graph with { AssetId = null }), new(bytes, CurrentFormatVersion, conversion));

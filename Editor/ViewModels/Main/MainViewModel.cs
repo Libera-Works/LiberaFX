@@ -444,7 +444,7 @@ public partial class MainViewModel : ViewModelBase
             document.ToldHistoryNotSaved = true;
             Log.Add("Project", LocalizationService.Shared.Get("Messages.ProjectHistoryNotSaved", document.FileName));
         }
-        (document.HistoryNote, document.FileHoldsOldHistory) = (null, false);
+        document.HistoryNote = null;
         document.Workspace.RebaseEffectLinks(previousPath);
         foreach (var other in Documents.Where(other => !ReferenceEquals(other, document)).ToArray())
             RefreshEffectNodes(other);

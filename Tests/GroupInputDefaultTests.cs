@@ -85,7 +85,7 @@ internal static class GroupInputDefaultTests
         using var stream = new MemoryStream();
         new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
         stream.Position = 0;
-        Require(GraphSnapshot.ContentEquals(graph.CreateSnapshot(), ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph), "The default survives save and load.");
+        Require(SavedGraph.Same(graph.CreateSnapshot(), ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph), "The default survives save and load.");
     }
 
     // Every type takes a card of its own type.

@@ -182,7 +182,7 @@ internal static class McpAuthoringTransitionTests
             using var stream = new MemoryStream();
             await new ProjectFileService().SaveAsync(stream, graph);
             stream.Position = 0;
-            Require(GraphSnapshot.ContentEquals(snapshot, (await ProjectDocumentReader.LoadAsync(stream)).Graph),
+            Require(SavedGraph.Same(snapshot, (await ProjectDocumentReader.LoadAsync(stream)).Graph),
                 "MCP transition results must survive save and reload.");
             Console.WriteLine("MCP authoring transitions passed: " + JsonSerializer.Serialize(timings));
         }

@@ -55,7 +55,7 @@ internal static class SpawnableGroupTests
         var snapshot = workspace.CreateSnapshot();
         var encoded = JsonSerializer.Serialize(snapshot);
         var loaded = JsonSerializer.Deserialize<GraphSnapshot>(encoded)!;
-        if (!GraphSnapshot.ContentEquals(snapshot, loaded))
+        if (!SavedGraph.Same(snapshot, loaded))
             throw new InvalidOperationException("Spawnable Group child graph did not round-trip.");
         workspace.NavigateToGraph(0);
         group = workspace.Nodes.Single();
@@ -81,7 +81,7 @@ internal static class SpawnableGroupTests
             files.SaveAsync(stream, workspace).GetAwaiter().GetResult();
             stream.Position = 0;
             var project = files.LoadAsync(stream).GetAwaiter().GetResult();
-            if (!GraphSnapshot.ContentEquals(snapshot, project.Graph) || project.History is null)
+            if (!SavedGraph.Same(snapshot, project.Graph) || project.History is null)
                 throw new InvalidOperationException("Project save/load lost the Spawnable Group or shared history.");
         }
 
@@ -181,7 +181,7 @@ internal static class SpawnableGroupTests
         new ProjectFileService().SaveAsync(project, graph).GetAwaiter().GetResult();
         project.Position = 0;
         var loaded = ProjectDocumentReader.LoadAsync(project).GetAwaiter().GetResult();
-        if (!GraphSnapshot.ContentEquals(before, loaded.Graph))
+        if (!SavedGraph.Same(before, loaded.Graph))
             throw new InvalidOperationException("Saving from inside a Spawnable discarded custom signal routes.");
         graph.DeleteNode(graph.GetNode(output.Id));
         var remaining = graph.CreateSnapshot().Connections;

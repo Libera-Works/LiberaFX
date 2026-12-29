@@ -59,7 +59,7 @@ internal static class GraphFlowLayoutTests
             new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
             stream.Position = 0;
             var loaded = new ProjectFileService().LoadAsync(stream).GetAwaiter().GetResult();
-            Require(GraphSnapshot.ContentEquals(loaded.Graph, graph.CreateSnapshot()), "Layout coordinates did not persist.");
+            Require(SavedGraph.Same(loaded.Graph, graph.CreateSnapshot()), "Layout coordinates did not persist.");
         }
         VerifyPlanAndGeometry();
         VerifyPlanBlocks();

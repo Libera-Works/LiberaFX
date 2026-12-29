@@ -102,7 +102,7 @@ internal static class LogicalSignalTests
         new ProjectFileService().SaveAsync(project, workspace).GetAwaiter().GetResult();
         project.Position = 0;
         var loaded = ProjectDocumentReader.LoadAsync(project).GetAwaiter().GetResult();
-        Require(GraphSnapshot.ContentEquals(snapshot, loaded.Graph),
+        Require(SavedGraph.Same(snapshot, loaded.Graph),
             "Project save/load changed logical modes, types or named connections.");
 
         var provider = new ActiveGraphProvider(workspace);
@@ -228,7 +228,7 @@ internal static class LogicalSignalTests
             new ProjectFileService().SaveAsync(groupProject, groupWorkspace).GetAwaiter().GetResult();
             groupProjectBytes = groupProject.ToArray();
             groupProject.Position = 0;
-            Require(GraphSnapshot.ContentEquals(groupGraph,
+            Require(SavedGraph.Same(groupGraph,
                     ProjectDocumentReader.LoadAsync(groupProject).GetAwaiter().GetResult().Graph),
                 "Logical nodes or named ports inside Group snapshots changed during project persistence.");
         }

@@ -79,7 +79,7 @@ internal static class PastAssetTests
 
     /// <summary>Tests/PastAssets: the argument, LIBERAFX_PAST_ASSETS, the nearest one above the working folder,
     /// or (read only) the copy next to the test binary.</summary>
-    private static string Resolve(string? folder, bool update)
+    internal static string Resolve(string? folder, bool update)
     {
         if (folder is { Length: > 0 }) return Path.GetFullPath(folder);
         if (Environment.GetEnvironmentVariable("LIBERAFX_PAST_ASSETS") is { Length: > 0 } variable) return Path.GetFullPath(variable);

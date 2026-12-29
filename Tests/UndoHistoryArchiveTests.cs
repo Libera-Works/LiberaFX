@@ -97,7 +97,7 @@ internal static class UndoHistoryArchiveTests
         var target = restored.Entries[100];
         Require(loaded.NavigateTo(target.Id) && GraphSnapshot.ContentEquals(current, State(100)),
             "Navigating an archived entry must restore its exact graph after save/reload.");
-        Require(loaded.Undo() && GraphSnapshot.ContentEquals(current, State(99)) &&
+        Require(loaded.Undo() && SavedGraph.Same(current, State(99)) &&
             loaded.Redo() && GraphSnapshot.ContentEquals(current, State(100)), "Undo/Redo failed across an archive.");
         loaded.Execute(new Change(() => current = State(999)));
         Require(loaded.GetItems().Count == 452, "Branching from archived history discarded existing futures.");

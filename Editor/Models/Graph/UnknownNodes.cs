@@ -28,6 +28,23 @@ public static class UnknownNodes
     /// <summary>#395: a line of the file that could not be read. The card has its text, and saving writes it back as it was.</summary>
     public static bool IsUnreadLine(GraphNodeKind kind) => LiberaFx.Converter.Language.EffectReader.IsClosed(kind);
 
+    /// <summary>The graph without what stands inside such lines: nobody knows what it is part of. The same graph when there is none.</summary>
+    internal static GraphSnapshot WithoutUnread(GraphSnapshot graph)
+    {
+        GraphNodeSnapshot[]? nodes = null;
+        for (var index = 0; index < graph.Nodes?.Count; index++)
+        {
+            var node = graph.Nodes[index];
+            if (node?.ChildGraph is not { } child) continue;
+            var inside = IsUnreadLine(node.Kind) ? null : WithoutUnread(child);
+            if (!ReferenceEquals(inside, child)) (nodes ??= graph.Nodes.ToArray())[index] = node with { ChildGraph = inside };
+        }
+        return nodes is null ? graph : graph with { Nodes = nodes };
+    }
+
+    /// <summary>Whether this graph itself has a line that could not be read: nothing is added in place of what seems to be missing then.</summary>
+    internal static bool HasUnread(GraphSnapshot? graph) => graph?.Nodes.Any(node => IsUnreadLine(node.Kind)) == true;
+
     /// <summary>The text of such a line, and why it could not be read.</summary>
     public static (string Text, string Reason) AboutUnreadLine(IReadOnlyList<NodeParameterSnapshot>? parameters)
     {

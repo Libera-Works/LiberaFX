@@ -143,7 +143,7 @@ internal static class PreviewMotionGraphTests
         new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
         stream.Position = 0;
         var loaded = ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph;
-        Require(GraphSnapshot.ContentEquals(PreviewMotionGraph.Find(loaded)!.ChildGraph!, graph.MotionGraph!), "The file keeps the graph.");
+        Require(SavedGraph.Same(PreviewMotionGraph.Find(loaded)!.ChildGraph!, graph.MotionGraph!), "The file keeps the graph.");
         while (graph.PreviewMotion?.Kind != PreviewMotionKind.Circle) graph.History.Undo();
         Require(graph.MotionGraph is null, "Undo takes the graph away again.");
         var container = PreviewMotionGraph.Container(PreviewMotionGraph.CreateDefault());

@@ -177,7 +177,7 @@ internal static class SolarSystemSampleTests
     {
         using var bundled = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples", ParticleSamples.SolarSystemName + ".lfxproj"));
         var saved = Task.Run(() => ProjectDocumentReader.LoadAsync(bundled)).GetAwaiter().GetResult().Graph;
-        Require(Normalize(saved) == Normalize(ParticleSamples.Create(ParticleSamples.SolarSystemName)), "The bundled SolarSystem.lfxproj must match its code (--regenerate-samples).");
+        Require(Normalize(LiberaFx.Converter.Language.EffectForm.Of(saved)) == Normalize(LiberaFx.Converter.Language.EffectForm.Of(ParticleSamples.Create(ParticleSamples.SolarSystemName))), "The bundled SolarSystem.lfxproj must match its code (--regenerate-samples).");
         var graph = GraphSnapshot.WithoutArrangement(saved);
         Guid Named(string name) => graph.Nodes.Single(node => node.Name == name).Id;
         var draws = graph.Nodes.Where(node => node.Kind.Value == DirectDrawSchema.KindName).ToArray();

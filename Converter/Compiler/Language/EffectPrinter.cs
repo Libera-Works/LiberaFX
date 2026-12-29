@@ -301,7 +301,8 @@ public static class EffectPrinter
                 if (arguments.Count == 1) return $"signal {name}";
                 return arguments[1].Port == "valueType" && arguments[1].Text.StartsWith('.') && !arguments[1].Text.StartsWith(".#", StringComparison.Ordinal) ? $"signal {name} : {arguments[1].Text[1..]}" : null;
             }
-            if (arguments.Count == 1 && arguments[0] is { IsWire: true, Port: null } && EffectReader.OutputDefinition(node.PortType)?.Kind == kind) return $"output {name}{only}";
+            // An output says a value; a Signal that leaves a group needs the call.
+            if (arguments.Count == 1 && arguments[0] is { IsWire: true, Port: null } && node.PortCategory != GraphPortCategory.Signal && EffectReader.OutputDefinition(node.PortType)?.Kind == kind) return $"output {name}{only}";
             if (isFirst && card.Definition is { } definition && GraphNodeDefinition.Core.Contains(definition))
             {
                 foreach (var (form, word) in new[] { (LineForm.Input, "input"), (LineForm.Capture, "capture") })

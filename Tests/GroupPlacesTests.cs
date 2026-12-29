@@ -65,7 +65,7 @@ internal static class GroupPlacesTests
             new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
             stream.Position = 0;
             var loaded = ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph;
-            Require(GraphSnapshot.ContentEquals(graph.CreateSnapshot(), loaded) && loaded.Nodes.Single().ChildGraph!.GroupPlaces!.Count == 2, "The choice survives save and load.");
+            Require(SavedGraph.Same(graph.CreateSnapshot(), loaded) && loaded.Nodes.Single().ChildGraph!.GroupPlaces!.Count == 2, "The choice survives save and load.");
         }
         // Editing inside keeps the choice.
         Require(graph.EnterGraph(graph.GetNode(id)), "The group opens.");

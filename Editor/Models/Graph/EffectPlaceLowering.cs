@@ -163,7 +163,7 @@ internal static class EffectPlaceLowering
                 }
                 var source = new Source(edge.SourceNodeId, edge.SourcePortId);
                 if (from != World.None) source = Move(source, from, inward: true);
-                if (to != World.None) source = Move(source, to, inward: false);
+                if (to != World.None) source = Move(source, to, inward: false, type: TakenType(target, edge.TargetPortId));
                 _edges[index] = edge with { SourceNodeId = source.Node, SourcePortId = source.Port };
             }
             foreach (var node in authored)
@@ -246,7 +246,7 @@ internal static class EffectPlaceLowering
             if (index >= 0) source = new(_edges[index].SourceNodeId, _edges[index].SourcePortId);
             else if (_context.Routes.Any(item => RowOf(output, item.Route.TargetNodeId) is not null)) return; // the group moves it
             else source = output.PortType != "FloatX3" ? _build.Op("Transform", "origin") : _isEffect && Marked(output) == World.Place && _placed is not null ? Place() : _build.Vector3("zero", [0, 0, 0]);
-            foreach (var shift in shifts) source = Move(source, World.Place, shift.Inward, shift.Effect);
+            foreach (var shift in shifts) source = Move(source, World.Place, shift.Inward, shift.Effect, output.PortType);
             if (index >= 0) _edges.RemoveAt(index);
             _build.Wire(source, output.Id, port);
         }
@@ -344,12 +344,20 @@ internal static class EffectPlaceLowering
             }
         }
 
-        // The value counted from D (inward) or from O; D of this effect or of one around it.
-        private Source Move(Source source, World kind, bool inward, Scope? effect = null)
+        // What a port that takes a place takes: a position or a matrix. The node before it may take the type of its inputs, like Add.
+        private static string TakenType(GraphNodeSnapshot node, string? port)
+        {
+            if (node.Kind.Value == "InstanceOutputProperty") return "FloatX3";
+            if (SpawnableGroupSchema.IsOutput(node.Kind)) return node.PortType;
+            return node.ChildGraph?.Nodes.FirstOrDefault(item => SpawnableGroupSchema.IsInput(item.Kind) && SpawnableGroupSchema.PortId(item.Id) == port || GroupBoundarySchema.InputPortId(item.Id) == port)?.PortType ?? "Matrix";
+        }
+
+        // The value counted from D (inward) or from O; D of this effect or of one around it. A type that is not given is that of the output.
+        private Source Move(Source source, World kind, bool inward, Scope? effect = null, string? type = null)
         {
             var node = _nodes.Single(item => item.Id == source.Node);
             var role = $"{(inward ? "in" : "out")}:{source.Node:N}:{source.Port}{Of(effect)}";
-            if (kind == World.Place && PortType(node, source.Port) == "FloatX3")
+            if (kind == World.Place && (type ?? PortType(node, source.Port)) == "FloatX3")
                 return _build.Op(inward ? "SubtractVector3" : "AddVector3", role, ("a", source), ("b", Place(effect)));
             var full = node.Parameters?.Any(item => item.Id == SpawnInputMatrixLowering.FullMark.Id) == true;
             var moved = _build.Op("MatrixMultiply", role, ("parent", Matrix(inward, full, effect)), ("local", source));

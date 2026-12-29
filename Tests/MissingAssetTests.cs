@@ -97,7 +97,7 @@ internal static class MissingAssetTests
         var reopened = new GraphWorkspaceViewModel(new LiberaFx.Models.Commands.UndoRedoManager());
         reopened.InitializeFromSnapshot(loaded.Graph);
         var again = ProjectDocumentReader.LoadAsync(new MemoryStream(Save(reopened))).GetAwaiter().GetResult();
-        Require(GraphSnapshot.ContentEquals(loaded.Graph, again.Graph) &&
+        Require(SavedGraph.Same(loaded.Graph, again.Graph) &&
                 MissingAssets.Missing(again.Graph).Single().Uses.Count == 3,
             "Opening and saving keep a missing reference exactly as authored.");
 

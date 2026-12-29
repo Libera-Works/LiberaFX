@@ -31,7 +31,7 @@ public static class EffectForm
         }
         Follow(nodes, graph.Connections);
         var wires = Wires(nodes, graph.Connections, node => Effective(node));
-        nodes.AddRange(graph.Nodes.Where(node => node.Kind == GraphNodeKind.Comment));
+        nodes.AddRange(graph.Nodes.Where(node => node.Kind == GraphNodeKind.Comment).Select(node => node.Parameters is null ? node with { Parameters = [] } : node));
         return graph with { Nodes = nodes, Connections = wires };
     }
 

@@ -61,7 +61,7 @@ public static class VectorArithmeticTests
             "Project saves must retain all Break output pin identities.");
         var library = new GroupAssetLibrary(Path.Combine(AppDataDirectory.Root, "break-pin-groups"));
         var asset = library.Create("Named output pins", graph.CreateSnapshot());
-        Require(GraphSnapshot.ContentEquals(library.Load(asset.Id).Graph, graph.CreateSnapshot()),
+        Require(SavedGraph.Same(library.Load(asset.Id).Graph, graph.CreateSnapshot()),
             "Reusable groups must retain their named output connections.");
         graph.SetSelection(graph.Nodes.ToArray());
         graph.PasteSnapshot(graph.CreateSelectionSnapshot(), 900, 0);
@@ -129,7 +129,7 @@ public static class VectorArithmeticTests
         {
             Converters = { new JsonStringEnumConverter() }
         })!;
-        Require(GraphSnapshot.ContentEquals(graph, loaded) && loaded.Connections.Single(connection =>
+        Require(SavedGraph.Same(graph, loaded) && loaded.Connections.Single(connection =>
                 connection.TargetNodeId == scalar.Id).SourcePortId == "w",
             "Multi-output connection IDs must survive snapshot serialization.");
         var code = VfxProgram.Compile(loaded).TypedInstructions;

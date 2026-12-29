@@ -62,7 +62,7 @@ internal static class SpriteCompositionTests
         new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
         stream.Position = 0;
         var restored = ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph;
-        Require(GraphSnapshot.ContentEquals(original, restored), "Project JSON roundtrip");
+        Require(SavedGraph.Same(original, restored), "Project JSON roundtrip");
         var read = ParticleSpriteAuthoring.Read(graph.GetNode(node.Id));
         Require(read.Composition?.Tracks[2].PoseAt(1.5) == front.PoseAt(1.5) && read.Path == asset.Path,
             "Composition JSON roundtrip");

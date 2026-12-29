@@ -71,7 +71,7 @@ internal static class GroupBoundaryTests
         new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
         stream.Position = 0;
         var loaded = ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph;
-        if (!GraphSnapshot.ContentEquals(graph.CreateSnapshot(), loaded))
+        if (!SavedGraph.Same(graph.CreateSnapshot(), loaded))
             throw new InvalidOperationException("Saving changed the Signal connection order.");
         var destroyGraph = new GraphWorkspaceViewModel(new UndoRedoManager());
         var parent = destroyGraph.CreateNode(GraphNodeKind.SpawnableGroup);
@@ -247,7 +247,7 @@ internal static class GroupBoundaryTests
         new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
         stream.Position = 0;
         var loaded = ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult();
-        if (!GraphSnapshot.ContentEquals(saved, loaded.Graph))
+        if (!SavedGraph.Same(saved, loaded.Graph))
             throw new InvalidOperationException("Group boundary connections did not survive project persistence.");
         var copy = new GraphWorkspaceViewModel(new UndoRedoManager());
         copy.PasteSnapshot(saved, 100, 100);
@@ -596,7 +596,7 @@ internal static class GroupBoundaryTests
         using var stream = new MemoryStream();
         new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
         stream.Position = 0;
-        if (!GraphSnapshot.ContentEquals(snapshot, ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph))
+        if (!SavedGraph.Same(snapshot, ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph))
             throw new InvalidOperationException("Matrix boundaries did not survive project persistence.");
         graph.DisconnectConnection(graph.Connections.Single(edge => edge.Target == group));
         VerifyNativeNumeric(VfxProgram.Compile(graph.CreateSnapshot()).ToPackageBinary(), point.Id, [1d, 0d, 0d]);

@@ -348,7 +348,6 @@
         "Tests/UndoHistoryArchiveTests.cs",
         "Tests/UndoHistoryFileTests.cs",
         "Editor/ViewModels/Main/ProjectHistorySettings.cs",
-        "Tools/Resave-Samples.py",
         "Tools/Relayout-Samples.py",
         "Tests/GraphLayerTests.cs",
         "Tests/EnumCatalogTests.cs",
@@ -471,11 +470,16 @@
       "paths": [
         "Converter/Compiler/Language/**",
         "Tests/EffectLanguageTests.cs",
+        "Tests/ProjectTextTests.cs",
+        "Tests/SavedGraph.cs",
+        "Editor/Models/Project/EarlierProject.cs",
+        "Editor/Services/Project/EarlierForm.cs",
+        "Editor/Services/Project/ProjectDocumentWriter.cs",
         "docs/design/effect-ir.md"
       ],
       "dependsOn": ["graph-model", "vfx-program"],
       "tests": {
-        "dotnet": ["--effect-language"]
+        "dotnet": ["--effect-language", "--project-text"]
       },
       "smoke": {
         "dotnet": ["--effect-language"]

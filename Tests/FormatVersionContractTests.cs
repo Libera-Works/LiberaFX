@@ -54,7 +54,7 @@ internal static class FormatVersionContractTests
         {
             using var document = JsonDocument.Parse(File.ReadAllText(path));
             var expected = path.EndsWith(".lfxproj", StringComparison.OrdinalIgnoreCase) ? FormatVersions.Project : FormatVersions.GroupAsset;
-            if (!document.RootElement.TryGetProperty("FormatVersion", out var version) || version.GetInt64() != expected)
+            if (!document.RootElement.TryGetProperty("format", out var version) || version.GetInt64() != expected)
                 stale.Add(Path.GetRelativePath(root, path));
         }
         Require(stale.Count == 0, $"Every stored project and group asset is at the current format: {string.Join(", ", stale)}.");

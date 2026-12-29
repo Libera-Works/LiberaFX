@@ -18,6 +18,7 @@ import argparse
 import json
 import math
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -94,18 +95,15 @@ def sort_sprites(project: Path) -> None:
     """Gives every GPU sprite renderer of the project the sort mode View Depth."""
     described = json.loads(project.read_text(encoding='utf-8-sig'))
     found = 0
-    graphs = [described]
-    while graphs:
-        for node in graphs.pop()['Nodes']:
-            if node.get('ChildGraph'):
-                graphs.append(node['ChildGraph'])
-            if node['Kind'] == 'GpuParticleSpriteRenderer':
-                others = [parameter for parameter in node['Parameters'] or [] if parameter['Id'] != 'sortMode']
-                node['Parameters'] = [*others, {'Id': 'sortMode', 'Type': 'string', 'Value': 'ViewDepth'}]
+    for graph in described['graphs'].values():
+        for index, line in enumerate(graph['code']):
+            if match := re.search(r'\bgpuParticle\.spriteRenderer\((.*)\)$', line):
+                others = re.sub(r"(, )?\bsortMode: '[^']*'", '', match[1]).removeprefix(', ')
+                graph['code'][index] = f"{line[:match.start(1)]}{others}{', ' if others else ''}sortMode: 'ViewDepth')"
                 found += 1
     if not found:
         raise PackagingFailed(f'{project.name} has no GPU sprites to sort')
-    project.write_text(json.dumps(described), encoding='utf-8')
+    project.write_text(json.dumps(described, ensure_ascii=False), encoding='utf-8')
 
 
 def cells() -> list[tuple[float, float, tuple[int, int, int, int]]]:

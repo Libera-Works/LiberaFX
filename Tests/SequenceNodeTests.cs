@@ -135,7 +135,7 @@ internal static class SequenceNodeTests
             new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
             stream.Position = 0;
             var loaded = ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult();
-            Require(GraphSnapshot.ContentEquals(snapshot, loaded.Graph), "Sequence did not persist.");
+            Require(SavedGraph.Same(snapshot, loaded.Graph), "Sequence did not persist.");
             if (directory is not null)
             {
                 Directory.CreateDirectory(directory);

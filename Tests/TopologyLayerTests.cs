@@ -130,7 +130,7 @@ public static partial class TopologyLayerTests
         Require(Format(stream) == LiberaFx.Models.FormatVersions.Project, "Named topologies save as format 1.");
         stream.Position = 0;
         var loaded = ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult();
-        Require(GraphSnapshot.ContentEquals(loaded.Graph, workspace.CreateSnapshot()), "Save and load keep the topology names.");
+        Require(SavedGraph.Same(loaded.Graph, workspace.CreateSnapshot()), "Save and load keep the topology names.");
     }
 
     // W3-2: a CPU particle system as the Source, Trail / Chain in the Topology Graph.
@@ -647,7 +647,7 @@ public static partial class TopologyLayerTests
         using var stream = new MemoryStream();
         new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
         stream.Position = 0;
-        Require(GraphSnapshot.ContentEquals(ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph, snapshot),
+        Require(SavedGraph.Same(ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph, snapshot),
             "Save and load keep a particle's Topology Graph.");
         while (history.CanUndo) history.Undo();
         Require(graph.CreateSnapshot().Nodes.Count == 0, "Undo walks back to an empty document.");
@@ -787,7 +787,7 @@ public static partial class TopologyLayerTests
     private static int Format(MemoryStream stream)
     {
         using var document = JsonDocument.Parse(stream.ToArray());
-        return document.RootElement.EnumerateObject().First(property => property.Name.Equals("formatVersion", StringComparison.OrdinalIgnoreCase)).Value.GetInt32();
+        return document.RootElement.EnumerateObject().First(property => property.Name is "format" or "formatVersion").Value.GetInt32();
     }
 
     private static GraphNodeSnapshot Node(string typeId, params NodeParameterSnapshot[] parameters)

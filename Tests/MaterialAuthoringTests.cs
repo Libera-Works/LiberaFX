@@ -101,7 +101,7 @@ internal static class MaterialAuthoringTests
         new ProjectFileService().SaveAsync(saved, graph).GetAwaiter().GetResult();
         saved.Position = 0;
         var loaded = new ProjectFileService().LoadAsync(saved).GetAwaiter().GetResult();
-        Require(GraphSnapshot.ContentEquals(graph.CreateSnapshot(), loaded.Graph), "Material slots must survive project persistence.");
+        Require(SavedGraph.Same(graph.CreateSnapshot(), loaded.Graph), "Material slots must survive project persistence.");
         var copied = new GraphWorkspaceViewModel(new UndoRedoManager());
         copied.PasteSnapshot(loaded.Graph, 1000, 1000);
         var copy = copied.Nodes.Single(node => node.Definition.TypeName == "EngineModel");

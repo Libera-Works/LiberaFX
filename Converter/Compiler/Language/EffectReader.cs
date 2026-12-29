@@ -28,6 +28,10 @@ public sealed record EffectProblem(string Graph, int Line, int Column, string Me
 /// the same names again. <see cref="Loose"/> has what no line belongs to, also for the printer; null when there is nothing.</summary>
 public sealed record EffectRead(GraphSnapshot Graph, IReadOnlyDictionary<Guid, string> Names, IReadOnlyList<EffectProblem> Problems, EffectFile? Loose)
 {
+    /// <summary>Why this is no graph that the editor can open, or null.</summary>
+    internal Exception? Invalid { get; init; }
+    /// <summary>The line that each graph stands in.</summary>
+    internal IReadOnlyDictionary<string, (string Graph, int Line)> Owners { get; init; } = new Dictionary<string, (string, int)>();
     public bool HasClosedLines => Problems.Any(problem => problem.Kind == EffectProblemKind.Closed);
 }
 
@@ -49,11 +53,33 @@ public static class EffectReader
 
     public static bool IsClosed(GraphNodeKind kind) => kind.Value.StartsWith(ClosedPrefix, StringComparison.Ordinal);
 
-    public static EffectRead Read(EffectFile file)
+    public static EffectRead Read(EffectFile file) => Read(file, new Dictionary<(string, int), (int, string)>());
+
+    private static EffectRead Read(EffectFile file, IReadOnlyDictionary<(string Graph, int Line), (int Column, string Message)> close)
     {
         ArgumentNullException.ThrowIfNull(file);
         if (!file.Graphs.ContainsKey(EffectFile.Main)) throw new InvalidDataException($"The effect has no graph '{EffectFile.Main}'.");
-        return new Reading(file).Run();
+        return new Reading(file, close).Run();
+    }
+
+    /// <summary>As <see cref="Read(EffectFile)"/>, for a document that has to open: when a line that is wrong or closed leaves a graph that is none, like a particle
+    /// without its Update, the wrong lines and then the cards around the closed ones are closed too. Throws InvalidDataException when that does not help.</summary>
+    public static EffectRead ReadToOpen(EffectFile file)
+    {
+        var close = new Dictionary<(string Graph, int Line), (int Column, string Message)>();
+        while (true)
+        {
+            var read = Read(file, close);
+            if (read.Invalid is not { } invalid) return read;
+            var before = close.Count;
+            foreach (var wrong in read.Problems.Where(problem => problem is { Kind: EffectProblemKind.Wrong, Line: > 0 })) close.TryAdd((wrong.Graph, wrong.Line), (wrong.Column, wrong.Message));
+            if (close.Count == before)
+                foreach (var inside in read.Problems.Where(problem => problem.Kind == EffectProblemKind.Closed).GroupBy(problem => problem.Graph).OrderByDescending(group => group.Key.Count(sign => sign == '/')))
+                    if (read.Owners.TryGetValue(inside.Key, out var owner) && close.TryAdd(owner, (1, $"A line of the graph inside cannot be read ({inside.First()})"))) break;
+            if (close.Count > before) continue;
+            var first = read.Problems.FirstOrDefault(problem => problem.Kind != EffectProblemKind.Note && !invalid.Message.Contains(problem.Message, StringComparison.Ordinal));
+            throw new InvalidDataException(first is null ? invalid.Message : $"{invalid.Message} ({first})", invalid);
+        }
     }
 
     /// <summary>The id of a node that nothing else gives an id (docs/design/effect-ir.md section 1.3).</summary>
@@ -167,12 +193,13 @@ public static class EffectReader
         return list.Length == 0 ? "nothing" : string.Join(", ", list.Take(16)) + (list.Length > 16 ? ", …" : "");
     }
 
-    private sealed class Reading(EffectFile file)
+    private sealed class Reading(EffectFile file, IReadOnlyDictionary<(string Graph, int Line), (int Column, string Message)> close)
     {
         private readonly Dictionary<Guid, string> _names = [];
         private readonly List<EffectProblem> _problems = [];
         private readonly HashSet<string> _read = new(StringComparer.Ordinal);
         private readonly HashSet<Guid> _ids = [];
+        private readonly Dictionary<string, (string Graph, int Line)> _owners = new(StringComparer.Ordinal);
         private readonly Dictionary<string, EffectGraphText> _loose = new(StringComparer.Ordinal);
 
         public EffectRead Run()
@@ -185,9 +212,16 @@ public static class EffectReader
                     _loose[path] = text;
                     _problems.Add(new(path, 0, 0, "No line has this graph. It is kept, but nothing uses it.", EffectProblemKind.Note));
                 }
-            try { GraphValidator.ValidateDocument(root); }
-            catch (Exception error) when (error is InvalidDataException or ArgumentException)
+            Exception? invalid = null;
+            try
             {
+                // A module is the graph inside a group, not a document.
+                if (file.Module is null) GraphValidator.ValidateDocument(root);
+                else GraphValidator.Validate(root);
+            }
+            catch (Exception error) when (error is InvalidDataException or ArgumentException or KeyNotFoundException)
+            {
+                invalid = error;
                 // What a line did wrong is said there already.
                 if (_problems.All(problem => problem.Kind == EffectProblemKind.Note)) _problems.Add(new(EffectFile.Main, 0, 0, error.Message, EffectProblemKind.Wrong));
             }
@@ -197,7 +231,7 @@ public static class EffectReader
                 loose = new() { Rest = file.Rest };
                 foreach (var (path, text) in _loose) loose.Graphs.Add(path, text);
             }
-            return new(root with { AssetId = file.AssetId, Lines = new(_names, loose) }, _names, _problems, loose);
+            return new(root with { AssetId = file.AssetId, Lines = new(_names, loose) }, _names, _problems, loose) { Invalid = invalid, Owners = _owners };
         }
 
         private static GraphSnapshot Settings(GraphSnapshot graph, JsonObject settings, string where)
@@ -242,9 +276,10 @@ public static class EffectReader
         }
 
         /// <summary>The graph inside a line; null when the file has none.</summary>
-        internal GraphSnapshot? Inner(string path, string line, GraphNodeKind? owner, int depth)
+        internal GraphSnapshot? Inner(string path, string line, int number, GraphNodeKind? owner, int depth)
         {
             var inner = EffectFile.Path(path, line);
+            _owners.TryAdd(inner, (path, number));
             return inner == EffectFile.Main || !file.Graphs.ContainsKey(inner) || _read.Contains(inner) ? null : Build(inner, owner, depth + 1);
         }
 
@@ -269,6 +304,8 @@ public static class EffectReader
             return id;
         }
 
+        /// <summary>Why this line is closed although it can be read, or null.</summary>
+        internal (int Column, string Message)? Closed(string path, int line) => close.TryGetValue((path, line), out var why) ? why : null;
         internal string? Name(Guid id) => _names.GetValueOrDefault(id);
         internal void Report(IEnumerable<EffectProblem> problems) => _problems.AddRange(problems);
 
@@ -385,6 +422,7 @@ public static class EffectReader
                 var row = new Row { Number = index + 1, Raw = raw, Line = line };
                 _rows.Add(row);
                 if (wrong is not null) Close(row, wrong.Column, wrong.Message);
+                else if (all.Closed(path, index + 1) is { } why) Close(row, why.Column, why.Message);
             }
             foreach (var (row, name) in _rows.Zip(Names(_rows.Select(row => (row.Raw, row.Line)).ToArray())))
                 if (name is not null) _byName.Add(row.Name = name, row);
@@ -418,7 +456,7 @@ public static class EffectReader
                 if (depth >= MaximumDepth) Close(row, column, $"Graphs stand at most {MaximumDepth} deep in each other.");
                 else
                 {
-                    row.Child = all.Inner(path, row.Name, row.Closed is null ? row.Kind : KindIn(row.Raw), depth);
+                    row.Child = all.Inner(path, row.Name, row.Number, row.Closed is null ? row.Kind : KindIn(row.Raw), depth);
                     if (row.Closed is null && row.Definition is { } known && !NeedsGraph(known.Kind) && !GpuParticleEditorService.IsGpu(known.Kind))
                         Close(row, column, $"The file has a graph '{EffectFile.Path(path, row.Name)}', but this node has none inside.");
                 }

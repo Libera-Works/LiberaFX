@@ -173,7 +173,7 @@ internal static class RuntimeEnumBranchTests
         new ProjectFileService().SaveAsync(stream, workspace).GetAwaiter().GetResult();
         stream.Position = 0;
         var restored = ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult();
-        if (!GraphSnapshot.ContentEquals(snapshot, restored.Graph))
+        if (!SavedGraph.Same(snapshot, restored.Graph))
             throw new InvalidOperationException("Typed Enum Group boundaries/overrides did not survive project persistence.");
         workspace.SetSelection([workspace.GetNode(group.Id), workspace.GetNode(source.Id), workspace.GetNode(select.Id)]);
         workspace.PasteSnapshot(workspace.CreateSelectionSnapshot(), 800, 400);
@@ -190,7 +190,7 @@ internal static class RuntimeEnumBranchTests
             var asset = library.Create("Enum boundary", workspace.GetNode(group.Id).ChildGraph!);
             var revision = library.Save(asset.Id, asset.Revision, asset.Name, asset.Graph);
             if (revision.Revision != asset.Revision + 1 ||
-                !GraphSnapshot.ContentEquals(asset.Graph, library.Load(asset.Id).Graph))
+                !SavedGraph.Same(asset.Graph, library.Load(asset.Id).Graph))
                 throw new InvalidOperationException("Enum Group assets lost their typed graph across a revision.");
         }
     }

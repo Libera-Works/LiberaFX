@@ -25,7 +25,7 @@ func _initialize() -> void:
 		if file.get_extension() in ["gd", "cfg", "png", "gdextension"]:
 			copy(addon.path_join(file), target.path_join(file))
 	var trail: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(arguments[0].path_join("Editor/Assets/Samples/SwordTrail.lfxproj")))
-	var blade: Dictionary = trail["Nodes"].filter(func(node: Dictionary) -> bool: return node["Name"] == "Blade")[0]
+	var blade: String = trail["graphs"]["main"]["ids"]["Blade"]
 	copy("res://animation_sample_play.gd", project.path_join("play.gd"))
 	var file := FileAccess.open(project.path_join("project.godot"), FileAccess.WRITE)
 	file.store_string(PROJECT)
@@ -40,7 +40,7 @@ func _initialize() -> void:
 		push_error("FAIL: the add-on and its sample import without an error")
 	for rate: String in ["60", "30", "47"]:
 		output = []
-		var code: int = load("res://liberafx_test_child.gd").run(["--headless", "--path", project, "--fixed-fps", rate, "--script", "res://play.gd", "--", blade["Id"]], output)
+		var code: int = load("res://liberafx_test_child.gd").run(["--headless", "--path", project, "--fixed-fps", rate, "--script", "res://play.gd", "--", blade], output)
 		var said := "\n".join(output)
 		print("--- %s frames a second (%d)\n%s" % [rate, code, said])
 		if code != 0 or not "PASS" in said or "ERROR" in said:

@@ -155,7 +155,7 @@ internal static class ConversionOpeningTests
     }
 
     private static HashSet<string> Blocks(byte[] file) =>
-        JsonNode.Parse(file)!["History"]!["Archives"]!.AsArray().Select(block => (string)block!["Data"]!).ToHashSet();
+        JsonNode.Parse(file)!["history"]!["Archives"]!.AsArray().Select(block => (string)block!["Data"]!).ToHashSet();
 
     private static void Sealed(string directory, string? pictures)
     {
@@ -178,7 +178,7 @@ internal static class ConversionOpeningTests
         catch (InvalidDataException ex) { Require(ex.Message.Contains("'old thirteen' (version 1): Thirteen is gone.", StringComparison.Ordinal), ex.Message); }
         if (pictures is not null) Pictures(document, card, pictures);
         Wait(main.SaveLocalProjectAsync(path, overwrite: true));
-        Require(JsonNode.Parse(File.ReadAllBytes(path))!["Dependencies"]!["CustomNodes"]!.AsArray().Count == 0, "a sealed card is listed as a missing custom node.");
+        Require(JsonNode.Parse(File.ReadAllBytes(path))!["dependencies"]!["CustomNodes"]!.AsArray().Count == 0, "a sealed card is listed as a missing custom node.");
         var again = new MainViewModel();
         Require(!Wait(again.OpenLocalProjectAsync(path)).IsDirty, "a card that stays closed marks the project as changed.");
         Steps(new NameStep(repaired: true));

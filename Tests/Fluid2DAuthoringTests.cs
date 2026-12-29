@@ -98,7 +98,7 @@ internal static class Fluid2DAuthoringTests
                 new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
                 stream.Position = 0;
                 var loaded = ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult();
-                Require(GraphSnapshot.ContentEquals(authored, loaded.Graph), "Fluid state must survive project/history storage.");
+                Require(SavedGraph.Same(authored, loaded.Graph), "Fluid state must survive project/history storage.");
             }
             using (var payload = JsonDocument.Parse(GpuProgramDeliveryService.CreateExecutablePayload(authored)))
             {
@@ -425,7 +425,7 @@ internal static class Fluid2DAuthoringTests
             using var stream = new MemoryStream();
             new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
             stream.Position = 0;
-            Require(GraphSnapshot.ContentEquals(snapshot, ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph),
+            Require(SavedGraph.Same(snapshot, ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph),
                 "Models, force nodes and ordinary draw references must survive project save/load.");
         }
     }
@@ -540,7 +540,7 @@ internal static class Fluid2DAuthoringTests
         {
             new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
             stream.Position = 0;
-            Require(GraphSnapshot.ContentEquals(current, ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph),
+            Require(SavedGraph.Same(current, ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph),
                 "Fields and Fluid 2D nodes survive project save/load.");
         }
         fluidGraph.DeleteNode(fluidGraph.GetNode(producer.Id));
@@ -577,7 +577,7 @@ internal static class Fluid2DAuthoringTests
         {
             new ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
             stream.Position = 0;
-            Require(GraphSnapshot.ContentEquals(snapshot, ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph),
+            Require(SavedGraph.Same(snapshot, ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph),
                 "Generated bindings must survive project persistence.");
         }
         try

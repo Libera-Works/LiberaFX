@@ -86,7 +86,7 @@ public static class GraphConversionRegistryTests
         {
             new ProjectFileService().SaveAsync(stream, workspace).GetAwaiter().GetResult();
             stream.Position = 0;
-            Require(GraphSnapshot.ContentEquals(snapshot,
+            Require(SavedGraph.Same(snapshot,
                 ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph),
                 "Explicit conversion identity must survive project/history persistence.");
         }
