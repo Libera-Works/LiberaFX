@@ -256,7 +256,8 @@ Unity exposes `Assets/` and `Packages/` to **Window → Content**, and also supp
    editor, and **Read project identity**. Choose the node and resource location,
    paste the exact GUID/local-file-ID binding, and **Query this exact binding**.
 4. On success, use **Register and assign selected location**. For materials,
-   read the exact schema and explicitly bind properties; names are not guessed.
+   read the exact schema and bind each property whose name differs from the
+   parameter. The same name needs no binding, and a near name is not guessed.
 
 Assets picked from this Unity editor are recorded with their Unity GUID
 references, and **Export VFX...** writes them into `Name.unity.lfxp`; the
