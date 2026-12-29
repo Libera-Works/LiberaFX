@@ -12,8 +12,8 @@ internal static class WeatherSampleTests
 
     public static void Run()
     {
-        // A material runs for each pixel of a card. The first clouds had 43 and 299 steps, most of the 299 computed again.
-        Steps(ParticleSamples.WeatherRainName, 12);
+        // A material runs for each pixel of a card. The first clouds had 43 and 299 steps, most of the 299 computed again. The mist had 12 while steps were joined (#395).
+        Steps(ParticleSamples.WeatherRainName, 14);
         Steps(ParticleSamples.WeatherSnowName, 12);
         Steps(ParticleSamples.WeatherCloudsName, 8);
         Steps(ParticleSamples.WeatherCloudsOpenName, 32);
