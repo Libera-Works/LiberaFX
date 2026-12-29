@@ -2105,7 +2105,7 @@
     },
     {
       "module": "gpu-topology-custom",
-      "moduleVersion": 3,
+      "moduleVersion": 4,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuTopologyCustom.compute",
       "sources": [
@@ -2155,6 +2155,16 @@
         {
           "name": "Drawn",
           "engineName": "_Drawn",
+          "slot": -1
+        },
+        {
+          "name": "CustomData",
+          "engineName": "_CustomData",
+          "slot": -1
+        },
+        {
+          "name": "PointValues",
+          "engineName": "_PointValues",
           "slot": -1
         },
         {
@@ -2400,7 +2410,7 @@
     },
     {
       "module": "gpu-topology-render",
-      "moduleVersion": 6,
+      "moduleVersion": 7,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuTopologyRender.compute",
       "sources": [
@@ -2475,6 +2485,11 @@
         {
           "name": "CurvePieces",
           "engineName": "_CurvePieces",
+          "slot": -1
+        },
+        {
+          "name": "ValueRows",
+          "engineName": "_ValueRows",
           "slot": -1
         }
       ]
@@ -2562,7 +2577,7 @@
     },
     {
       "module": "gpu-topology",
-      "moduleVersion": 3,
+      "moduleVersion": 4,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuTopology.compute",
       "sources": [
@@ -2607,6 +2622,16 @@
         {
           "name": "Drawn",
           "engineName": "_Drawn",
+          "slot": -1
+        },
+        {
+          "name": "CustomData",
+          "engineName": "_CustomData",
+          "slot": -1
+        },
+        {
+          "name": "PointValues",
+          "engineName": "_PointValues",
           "slot": -1
         },
         {

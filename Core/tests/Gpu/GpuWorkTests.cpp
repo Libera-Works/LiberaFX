@@ -5,6 +5,7 @@
 #include "liberafx/renderer/Ribbon.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
 
+#include <array>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -444,6 +445,11 @@ int main()
         work::addTopology(builder, strip, joins);
         list = builder.view();
         LIBERAFX_CHECK(kernels(topology) == "1233345" && list.dispatchCount == 7);
+        {
+            // #225: no lanes: one word of zero is both of their buffers.
+            const auto* bound = list.bindings + list.dispatches[0].bindings;
+            LIBERAFX_CHECK(bound[8] == bound[9] && list.resources[bound[8]].external == work::kLbUnbound && list.resources[bound[8]].count == 1);
+        }
         LIBERAFX_CHECK(word(list, list.dispatches[0], 1) == (4u | 1u << 8 | 1u << 14 | 1u << 15 | 3u << 16));
         LIBERAFX_CHECK(word(list, list.dispatches[4], 1) == (4u | 1u << 8 | 1u << 14 | 1u << 15 | 3u << 16 | 2u << 24));
         LIBERAFX_CHECK(list.dispatches[5].groups[0] == 2 && list.dispatches[6].groups[0] == 1 && list.dispatches[5].constantsSize == 128);
@@ -452,6 +458,25 @@ int main()
         LIBERAFX_CHECK(external(list.dispatches[5], 0) == 0 && external(list.dispatches[5], 1) == 3 && external(list.dispatches[5], 6) == 2 && external(list.dispatches[5], 7) == 1);
         auto sizes = work::topologySizes(strip);
         LIBERAFX_CHECK(sizes.history == 1800 && sizes.meta == 100 && sizes.points == 1000 && sizes.segments == 200 && sizes.counters == 116 && sizes.starts == 0 && sizes.ranks == 0);
+        {
+            // The words of a particle, then a word a lane, whole rows.
+            const std::uint32_t lanes[] = {9, 14 | 2 << 16, 12, 13, 12};
+            auto valued = strip;
+            valued.valueRows = 3;
+            valued.pointValues = lanes;
+            valued.pointValueCount = 5;
+            valued.customStride = 4;
+            auto named = joins;
+            named.customData = 14;
+            builder.reset();
+            work::addTopology(builder, valued, named);
+            list = builder.view();
+            const auto& values = list.resources[list.bindings[list.dispatches[0].bindings + 9]];
+            auto words = std::array<std::uint32_t, 9>{};
+            LIBERAFX_CHECK(external(list.dispatches[0], 8) == 14 && values.count == 9 && values.stride == 4 && values.dataSize == sizeof words);
+            std::memcpy(words.data(), list.data + values.dataOffset, sizeof words);
+            LIBERAFX_CHECK((words == std::array<std::uint32_t, 9>{4, 9, 14 | 2 << 16, 12, 13, 12, 65535, 65535, 65535}));
+        }
         // #277: a step joins, a frame builds.
         strip.stage = work::TopologyStage::Step;
         builder.reset();
@@ -530,6 +555,7 @@ int main()
         ribbon.outputStride = 12;
         ribbon.qualityTier = 2;
         ribbon.curvePieces = 4;
+        ribbon.valueRows = 5;
         ribbon.packet = graph;
         LIBERAFX_CHECK(!work::topologyRenders(ribbon));
         ribbon.packetSize = sizeof graph;
@@ -544,7 +570,7 @@ int main()
         LIBERAFX_CHECK(list.dispatchCount == 3 && list.dispatches[2].kernel == 2 && list.dispatches[2].groups[0] == 3 && list.dispatches[2].constantsSize == 112);
         const auto& frame = list.dispatches[2];
         LIBERAFX_CHECK(word(list, frame, 0) == 130 && word(list, frame, 1) == 12 && number(frame, 2) == 1.5f && word(list, frame, 3) == 2 && number(frame, 4 + 14) == 8);
-        LIBERAFX_CHECK(number(frame, 21) == 9 && number(frame, 25) == 0.5f && word(list, frame, 26) == 4);
+        LIBERAFX_CHECK(number(frame, 21) == 9 && number(frame, 25) == 0.5f && word(list, frame, 26) == 4 && word(list, frame, 27) == 5);
         LIBERAFX_CHECK(list.resources[list.bindings[frame.bindings + 3]].count == 650 && list.resources[list.bindings[frame.bindings + 4]].clear == 0);
         auto surface = work::TopologySurfaceInput{};
         surface.crossRibbon = 1;

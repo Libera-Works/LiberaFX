@@ -177,7 +177,8 @@ enum {
     LIBERA_GPU_VALUES_TOPOLOGY_CUSTOM_PACKET = 5,    /* uint8: program, index = topology draw */
     LIBERA_GPU_VALUES_TOPOLOGY_CUSTOM_INPUTS = 6,    /* float, 4 per input: program, index = topology draw */
     LIBERA_GPU_VALUES_TOPOLOGY_RENDER_GRAPH = 7,     /* uint8: program, index = topology draw */
-    LIBERA_GPU_VALUES_RENDERER_MATERIAL_PARAMETERS = 8 /* #300 LiberaMaterialParameterBlock: program, index = renderer */
+    LIBERA_GPU_VALUES_RENDERER_MATERIAL_PARAMETERS = 8, /* #300 LiberaMaterialParameterBlock: program, index = renderer */
+    LIBERA_GPU_VALUES_TOPOLOGY_POINT_VALUES = 9      /* #225 uint32: program, index = topology draw */
 };
 
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuPayloadInfo {
@@ -314,7 +315,8 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuTopologyInfo {
     uint32_t constraint, group;
     /* #479 Surface Edges: the Point Set (its index in the scope) whose edges join the particles; -1 for the other rules. */
     int32_t surfaceSet;
-    uint32_t reserved;
+    /* The float4 rows of particle values behind each point and trail point (#341, #225; LIBERA_GPU_VALUES_TOPOLOGY_POINT_VALUES). */
+    uint32_t valueRows;
 } LiberaGpuTopologyInfo;
 
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuParticleField {

@@ -356,7 +356,7 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     float TopologyTime = 0; // the time of the last step that built or advanced the topologies
     // Every topology's passes of one stage, at the Draw Matrices of now (LiberaGpuParticleBlend.cpp).
     // linkGroup: the link topologies that are built behind that many Constraints (#469); INDEX_NONE: all the other topologies.
-    void AddTopologyPasses(FRDGBuilder& graph, FRDGBufferRef particles, FRDGBufferRef drawn, float time, ELiberaGpuTopologyStage stage,
+    void AddTopologyPasses(FRDGBuilder& graph, FRDGBufferRef particles, FRDGBufferRef drawn, FRDGBufferRef customData, float time, ELiberaGpuTopologyStage stage,
         int32 linkGroup = INDEX_NONE);
 
     // One simulation step: every pass of it is in one RDG graph.

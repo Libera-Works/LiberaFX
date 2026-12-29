@@ -147,6 +147,7 @@ auto topologyDraw(const payload::TopologyDraw& in, std::uint32_t capacity, const
     // #181: the Material pin; the player resolves an Engine Material with the other renderers' (PackageGpuRenderer::create).
     out.materialSource = sprites::materialSource(in);
     out.valueRows = in.valueRows; // #341
+    out.pointValues = in.pointValues; // #225
     out.surfaceVertices = in.surface() ? in.surfaceVertices(capacity) : 0u;
     return Result::Ok;
 }

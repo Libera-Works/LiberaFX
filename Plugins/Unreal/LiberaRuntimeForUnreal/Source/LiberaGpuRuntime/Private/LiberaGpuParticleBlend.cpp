@@ -23,7 +23,7 @@ void FLiberaGpuState::CaptureRenderPrevious(FRHICommandListImmediate& commandLis
     graph.Execute();
 }
 
-void FLiberaGpuState::AddTopologyPasses(FRDGBuilder& graph, FRDGBufferRef particles, FRDGBufferRef drawn, float time,
+void FLiberaGpuState::AddTopologyPasses(FRDGBuilder& graph, FRDGBufferRef particles, FRDGBufferRef drawn, FRDGBufferRef customData, float time,
     ELiberaGpuTopologyStage stage, int32 linkGroup)
 {
     if (Topologies.IsEmpty()) return;
@@ -36,7 +36,7 @@ void FLiberaGpuState::AddTopologyPasses(FRDGBuilder& graph, FRDGBufferRef partic
         if ((topology.Draw.Links != 0 ? int32(topology.Draw.Group) : INDEX_NONE) != linkGroup) continue;
         if (topology.Draw.bPublishOnly && stage == ELiberaGpuTopologyStage::Frame) continue; // whole after its step
         topology.PointsToEffect = topology.Draw.bDirect ? topology.OwnDraw : topology.OwnDraw * systemDraw;
-        AddLiberaGpuTopologyBuildPasses(graph, topology, particles, drawn, Capacity, time, stage, *ProfileName);
+        AddLiberaGpuTopologyBuildPasses(graph, topology, particles, drawn, customData, CustomFloatStride, Capacity, time, stage, *ProfileName);
     }
 }
 
@@ -49,7 +49,7 @@ void FLiberaGpuState::BlendRender(FRHICommandListImmediate& commandList, float a
     // A system with topologies is never pooled (CanJoin), so both buffers start at its particle 0.
     FRDGBuilder graph(commandList);
     AddTopologyPasses(graph, graph.RegisterExternalBuffer(resources->Particles), graph.RegisterExternalBuffer(resources->DrawnParticles()),
-        TopologyTime, ELiberaGpuTopologyStage::Frame);
+        resources->CustomData ? graph.RegisterExternalBuffer(resources->CustomData) : nullptr, TopologyTime, ELiberaGpuTopologyStage::Frame);
     graph.Execute();
 }
 

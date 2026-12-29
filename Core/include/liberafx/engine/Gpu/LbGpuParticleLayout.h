@@ -58,6 +58,20 @@ inline constexpr auto validGpuAttribute(std::uint32_t slot, std::uint32_t type, 
     const auto offset = slot - static_cast<std::uint32_t>(kLbGpuAttributeTypes.size());
     return type <= 6 && offset < customStride && gpuAttributeComponents(type) <= customStride - offset;
 }
+// #225: what a GPU ribbon's points hold of their particles (GpuShared/RibbonPointValues.lsl): at most 16 lanes, each the slot of
+// a scalar attribute or of one word of a named one, with its type (0 to 3) from bit 16. An attribute that nothing writes
+// has no word: its slot is kLbGpuPointValueNone, and the lane is 0.
+inline constexpr std::uint32_t kLbGpuMaxPointValues = 16u;
+inline constexpr std::uint32_t kLbGpuPointValueNone = 65535u;
+inline constexpr auto gpuPointValue(std::uint32_t slot, std::uint32_t type) -> std::uint32_t { return slot | type << 16; }
+inline constexpr auto validGpuPointValue(std::uint32_t value, std::uint32_t customStride) -> bool
+{
+    const auto slot = value & 65535u, type = value >> 16;
+    if (type > 3) return false;
+    const auto fixed = static_cast<std::uint32_t>(kLbGpuAttributeTypes.size());
+    return slot == kLbGpuPointValueNone || (slot < fixed ? kLbGpuAttributeTypes[slot] == type : slot - fixed < customStride);
+}
+inline constexpr auto gpuPointValueRows(std::size_t values) -> std::uint32_t { return values ? 1u + (static_cast<std::uint32_t>(values) + 3u) / 4u : 0u; }
 inline constexpr auto gpuParticleStorageBytes(std::uint32_t capacity, std::uint32_t customStride) -> std::uint64_t
 {
     return std::uint64_t{capacity} * (kLbGpuParticleStrideBytes + std::uint64_t{customStride} * sizeof(float));

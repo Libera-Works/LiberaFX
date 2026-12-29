@@ -87,6 +87,7 @@ auto recordTopologyRender(RenderingDevice& device, const GpuTopologyPipelines& p
     input.registers = topology.renderRegisters;
     input.qualityTier = frame.qualityTier;
     input.curvePieces = topology.curvePieces;
+    input.valueRows = topology.valueRows;
     input.time = frame.time;
     input.finishTime = frame.finish[0];
     input.finishProgress = frame.finish[1];

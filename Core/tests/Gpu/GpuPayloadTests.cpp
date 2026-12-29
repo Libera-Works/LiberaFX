@@ -882,6 +882,35 @@ void rendererRules()
         rejects(ribbon("13", ""), "stride");
     }
 
+    {
+        // #225: the attributes that a ribbon's points hold: each a slot and its scalar type, of the program's particles.
+        const auto valued = [](const std::string& values, const std::string& more = "") {
+            return withPrograms(R"("rule":"trail")", R"("rule":"trail","pointValues":)" + values + more);
+        };
+        auto payload = ScopePayload{};
+        require(read(valued(R"([{"slot":9,"type":0},{"slot":8,"type":2},{"slot":65535,"type":0},{"slot":7,"type":3},{"slot":6,"type":0}])"), payload) == Result::Ok);
+        const auto& draw = payload.programs[0].topologyDraws[0];
+        require((draw.pointValues == std::vector<std::uint32_t>{9, 8 | 2 << 16, 65535, 7 | 3 << 16, 6}) && draw.valueRows == 3);
+        for (const auto* bad : {"[]", "{}", R"([{"slot":9}])", R"([{"slot":9,"type":1}])", R"([{"slot":0,"type":0}])", R"([{"slot":12,"type":0}])", R"([{"slot":65535,"type":4}])"})
+            rejects(valued(bad), "pointValues");
+        auto many = std::string(R"([{"slot":9,"type":0})");
+        for (auto index = 1; index < 17; ++index) many += R"(,{"slot":9,"type":0})";
+        rejects(valued(many + "]"), "pointValues");
+        // Its Render Graph reads lane n as attribute word n, and no more of them than there are.
+        const auto graph = [&](std::uint32_t attribute, std::uint32_t words) {
+            auto bytes = renderPacket(1, 12);
+            put(bytes, 52, words);
+            put(bytes, 64 + 0, 1);
+            put(bytes, 64 + 24, attribute);
+            return valued(R"([{"slot":9,"type":0}])", R"(,"renderGraph":{"base64":")" + base64(bytes) + R"(",)" + packs +
+                R"(,"operators":[{"op":1,"name":"libera.nodes.gpu/ReadAttribute"},{"op":18,"name":"libera.nodes.gpu/WriteAttribute"}],"stride":12,"outputs":[)"
+                R"({"id":"position","offset":0,"width":3},{"id":"size","offset":3,"width":2},{"id":"color","offset":5,"width":4},{"id":"normal","offset":9,"width":3}]})");
+        };
+        require(read(graph(12, 1), payload) == Result::Ok);
+        rejects(graph(13, 1), "unsupported instruction");
+        rejects(graph(12, 2), "invalid Render-stage");
+    }
+
     // Topology draws.
     rejects(withPrograms(R"("rule":"trail")", R"("rule":"braid")"), "rule");
     rejects(withPrograms(R"("trailPoints":8)", R"("trailPoints":1)"), "trail");
@@ -908,16 +937,21 @@ void rendererRules()
         using liberafx::pixel_program_test::ProgramBuilder;
         using liberafx::pixel_program_test::kLbNone;
         using liberafx::procedural::PixelOperation;
-        const auto rows = [&](PixelOperation operation, std::uint32_t variant = 0) {
+        const auto description = [&](PixelOperation operation, std::uint32_t variant, const std::string& values) {
             auto program = ProgramBuilder{};
             // a Particle Param of one component, from its own Custom slot
             const auto table = operation == PixelOperation::ParticleParam ? program.table({{0, 0, 1, 0}, {}, {}}) : 0u;
             program.step(operation, 0, kLbNone, kLbNone, kLbNone, kLbNone, table, variant);
             auto own = withPrograms(R"("material":"builtin:engine-material","materials":[{"slot":0,"path":"res://ribbon.tres"}],)",
-                R"("material":"builtin:procedural-material","proceduralMaterial":")" + material + R"(",)");
+                values + R"("material":"builtin:procedural-material","proceduralMaterial":")" + material + R"(",)");
             own.render.pop_back();
             own.render += R"(,"proceduralVersion":1,"proceduralResources":[{"nodeId":")" + material +
                 R"(","kind":"ProceduralMaterial","definition":")" + base64(program.packet()) + R"(","inputs":[],"textures":[]}]})";
+            return own;
+        };
+        const auto lane = std::string(R"("pointValues":[{"slot":9,"type":0}],)");
+        const auto rows = [&](PixelOperation operation, std::uint32_t variant = 0, const std::string& values = "") {
+            const auto own = description(operation, variant, values);
             auto payload = ScopePayload{};
             auto error = draw::DescribeError{};
             if (read(own, payload, &error) != Result::Ok) std::fprintf(stderr, "%s\n", error.message.c_str());
@@ -925,7 +959,8 @@ void rendererRules()
             return payload.programs[0].topologyDraws[0].valueRows;
         };
         require(rows(PixelOperation::Time) == 0 && rows(PixelOperation::Particle, 1) == 0 && rows(PixelOperation::Particle) == 1 &&
-            rows(PixelOperation::ParticleParam) == 2);
+            rows(PixelOperation::ParticleParam, 0, lane) == 2 && rows(PixelOperation::Time, 0, lane) == 2);
+        rejects(description(PixelOperation::ParticleParam, 0, ""), "pointValues");
     }
     {
         // #285: a ribbon's "viewDependent" (absent = 0) passes through; only whole ViewDependence bits are accepted.

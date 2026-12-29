@@ -306,7 +306,7 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
     // The topologies between Constraint `constraint` and the one above it, built where the particles are now, then its links.
     const auto linkConstraint = [&](int32 constraint)
     {
-        AddTopologyPasses(graph, particles, nullptr, frame.Time, ELiberaGpuTopologyStage::All, constraint);
+        AddTopologyPasses(graph, particles, nullptr, customData, frame.Time, ELiberaGpuTopologyStage::All, constraint);
         AddLiberaGpuConstraintLinkPasses(graph, Constraints, constraint, constraintBuffers, constraintStep, Topologies);
     };
     // Spawn and Update, with the solver between and behind them.
@@ -368,7 +368,7 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
     }
     if (eventSpawn && frame.EventSpawnDrops) resourceOwner->ReadEventSpawnDrops(graph, spawnState, *frame.EventSpawnDrops); // #399
     TopologyTime = frame.Time;
-    AddTopologyPasses(graph, particles, nullptr, frame.Time,
+    AddTopologyPasses(graph, particles, nullptr, customData, frame.Time,
         bBlendsRender ? ELiberaGpuTopologyStage::Step : ELiberaGpuTopologyStage::All); // #277
     if (FieldReadback) FieldReadback->AddPasses(commandList, graph, particles, Capacity, *ProfileName);
     for (const auto& field : ParticleFields)

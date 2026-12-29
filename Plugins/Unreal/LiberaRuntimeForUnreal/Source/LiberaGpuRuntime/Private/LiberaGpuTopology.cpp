@@ -28,6 +28,8 @@ static liberafx::gpu_work::TopologyInput TopologyInputOf(const FLiberaGpuTopolog
     input.crossRibbon = draw.bCrossRibbon;
     input.loop = draw.bLoop;
     input.valueRows = draw.ValueRows;
+    input.pointValues = draw.PointValues.GetData();
+    input.pointValueCount = uint32(draw.PointValues.Num());
     input.uvMode = draw.UvMode;
     input.time = time;
     input.maxAge = draw.MaxAge;
@@ -59,7 +61,7 @@ static liberafx::gpu_work::TopologyInput TopologyInputOf(const FLiberaGpuTopolog
 }
 
 void AddLiberaGpuTopologyBuildPasses(FRDGBuilder& graph, FLiberaGpuTopology& topology,
-    FRDGBufferRef particles, FRDGBufferRef drawn, int32 capacity, float time, ELiberaGpuTopologyStage stage, const TCHAR* profileName)
+    FRDGBufferRef particles, FRDGBufferRef drawn, FRDGBufferRef customData, uint32 customStride, int32 capacity, float time, ELiberaGpuTopologyStage stage, const TCHAR* profileName)
 {
     const auto& draw = topology.Draw;
     if (capacity <= 0 || !particles) return;
@@ -72,7 +74,8 @@ void AddLiberaGpuTopologyBuildPasses(FRDGBuilder& graph, FLiberaGpuTopology& top
     if (!step && !topology.Meta) return; // no step has run yet
     if (step || !drawn) drawn = particles;
     RDG_EVENT_SCOPE(graph, "LiberaGpu.Topology");
-    const auto input = TopologyInputOf(topology, capacity, time, stage);
+    auto input = TopologyInputOf(topology, capacity, time, stage);
+    input.customStride = customData ? customStride : 0;
     const auto sizes = liberafx::gpu_work::topologySizes(input);
     const auto interpolate = sizes.starts != 0; // #409: the build then writes a set of its own
     const auto persistent = [&](TRefCountPtr<FRDGPooledBuffer>& stored, uint32 stride, uint32 count, const TCHAR* name, bool clear)
@@ -124,6 +127,7 @@ void AddLiberaGpuTopologyBuildPasses(FRDGBuilder& graph, FLiberaGpuTopology& top
     auto given = TArray<FLiberaGpuWorkInput, TInlineAllocator<16, FRDGArrayAllocator>>{};
     const auto give = [&](FRDGBufferRef buffer) { return uint32(given.Add({buffer, nullptr})); };
     for (const auto buffer : {particles, drawn, pointRows, history, meta, points, segments, counters}) give(buffer);
+    if (input.customStride != 0 && !draw.PointValues.IsEmpty()) buffers.customData = give(customData); // #225
     if (sizes.ranks != 0 && (step || (topology.CustomRanks && topology.CustomOutputs)))
     {
         // #277: a frame takes the ranks and outputs of its step.
@@ -180,6 +184,7 @@ FRDGBufferRef AddLiberaGpuTopologyRenderPasses(FRDGBuilder& graph, const FLibera
     input.outputStride = draw.RenderStride;
     input.qualityTier = render.QualityTier;
     input.curvePieces = draw.CurvePieces(); // #409
+    input.valueRows = draw.ValueRows; // #225: behind the points
     input.packet = draw.RenderPacket.GetData();
     input.packetSize = uint32(draw.RenderPacket.Num());
     input.time = topology.Time;
@@ -191,8 +196,8 @@ FRDGBufferRef AddLiberaGpuTopologyRenderPasses(FRDGBuilder& graph, const FLibera
     for (auto lane = 0; lane < 4; ++lane) input.projection[lane] = render.Projection[lane];
     if (!liberafx::gpu_work::topologyRenders(input)) return nullptr;
     RDG_EVENT_SCOPE(graph, "LiberaGpu.TopologyRender");
-    auto points = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, input.pointCapacity * 3), TEXT("LiberaGpu.TopologyRenderPoints"));
-    AddCopyBufferPass(graph, points, 0, graph.RegisterExternalBuffer(topology.Points), 0, uint64(input.pointCapacity) * 3 * 16);
+    auto points = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, input.pointCapacity * (3 + draw.ValueRows)), TEXT("LiberaGpu.TopologyRenderPoints"));
+    AddCopyBufferPass(graph, points, 0, graph.RegisterExternalBuffer(topology.Points), 0, uint64(input.pointCapacity) * (3 + draw.ValueRows) * 16);
     static auto builder = liberafx::gpu_work::Builder{}; // render thread; keeps its memory
     builder.reset();
     liberafx::gpu_work::addTopologyRender(builder, input, 0, 1);

@@ -41,7 +41,12 @@ auto ribbonValueRows(Reader& reader, const json::Value& render, ScopePayload& sc
             if (!parsed && !draw::detail::procedural(reader, render, resources)) return false;
             parsed = true;
             if (const auto* resource = draw::findProcedural(resources, *draw.proceduralMaterial))
-                draw.valueRows = procedural_adapter::particleRows(resource->definition);
+            {
+                const auto rows = procedural_adapter::particleRows(resource->definition);
+                if (rows > 1 && draw.pointValues.empty())
+                    return reader.fail("topologyDraws", "a ribbon whose material reads particle attributes needs pointValues");
+                draw.valueRows = std::max(draw.valueRows, rows);
+            }
         }
     return true;
 }

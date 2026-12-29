@@ -383,8 +383,8 @@ vec3 LiberaTopologyStripSpare(uint bitsA, uint bitsB, float t)
 #ifndef LIBERA_IMPORT_RIBBONMATERIALVALUES
 #define LIBERA_IMPORT_RIBBONMATERIALVALUES
 // #341 (docs/design/ribbon-materials.md): the particle values a Procedural Material reads on a ribbon. Every strip point has a
-// row per value: 0 standard (normalized age, age, lifetime, random), 1 custom0. A vertex carries row, the first point of its
-// segment, and t, 0 to 1 along it; the pixel reads rows row and row + 1 and mixes them here, in every engine. No bindings.
+// row per value: 0 standard (normalized age, age, lifetime, random), then the custom lanes, four to a row. A vertex carries row, the first point of its
+// segment, and t, 0 to 1 along it; the pixel reads those of points row and row + 1 and mixes them here, in every engine. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
 // Random is the older particle's (the segment's first point) over the whole segment, as it is no quantity to mix.
@@ -472,10 +472,10 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
 #endif
 
 
-uint LiberaInterpolateBuilt()
-{
 )LFX"
-R"LFX(    return min(_BuiltCounters[0u], pc.BuiltCapacity);
+R"LFX(uint LiberaInterpolateBuilt()
+{
+    return min(_BuiltCounters[0u], pc.BuiltCapacity);
 }
 
 vec3 LiberaInterpolatePosition(uint i)
@@ -567,8 +567,8 @@ void LiberaInterpolateStore(uint i, uint first, uint last, bool closed, uint sta
     uint to = pc.PointCapacity * 3u + index * rows;
     if (rows > 0u)
         _Points[to]=LiberaRibbonStandard(_BuiltPoints[from + i * rows], _BuiltPoints[from + b * rows], t);
-    if (rows > 1u)
-        _Points[to + 1u]=LiberaRibbonCustom(_BuiltPoints[from + i * rows + 1u], _BuiltPoints[from + b * rows + 1u], t);
+    for (uint row = 1u; row < rows; ++row)
+        _Points[to + row]=LiberaRibbonCustom(_BuiltPoints[from + i * rows + row], _BuiltPoints[from + b * rows + row], t);
 }
 
 
@@ -1030,8 +1030,8 @@ vec3 LiberaTopologyStripSpare(uint bitsA, uint bitsB, float t)
 #ifndef LIBERA_IMPORT_RIBBONMATERIALVALUES
 #define LIBERA_IMPORT_RIBBONMATERIALVALUES
 // #341 (docs/design/ribbon-materials.md): the particle values a Procedural Material reads on a ribbon. Every strip point has a
-// row per value: 0 standard (normalized age, age, lifetime, random), 1 custom0. A vertex carries row, the first point of its
-// segment, and t, 0 to 1 along it; the pixel reads rows row and row + 1 and mixes them here, in every engine. No bindings.
+// row per value: 0 standard (normalized age, age, lifetime, random), then the custom lanes, four to a row. A vertex carries row, the first point of its
+// segment, and t, 0 to 1 along it; the pixel reads those of points row and row + 1 and mixes them here, in every engine. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
 // Random is the older particle's (the segment's first point) over the whole segment, as it is no quantity to mix.
@@ -1119,10 +1119,10 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
 #endif
 
 
-uint LiberaInterpolateBuilt()
-{
 )LFX"
-R"LFX(    return min(_BuiltCounters[0u], pc.BuiltCapacity);
+R"LFX(uint LiberaInterpolateBuilt()
+{
+    return min(_BuiltCounters[0u], pc.BuiltCapacity);
 }
 
 vec3 LiberaInterpolatePosition(uint i)
@@ -1214,8 +1214,8 @@ void LiberaInterpolateStore(uint i, uint first, uint last, bool closed, uint sta
     uint to = pc.PointCapacity * 3u + index * rows;
     if (rows > 0u)
         _Points[to]=LiberaRibbonStandard(_BuiltPoints[from + i * rows], _BuiltPoints[from + b * rows], t);
-    if (rows > 1u)
-        _Points[to + 1u]=LiberaRibbonCustom(_BuiltPoints[from + i * rows + 1u], _BuiltPoints[from + b * rows + 1u], t);
+    for (uint row = 1u; row < rows; ++row)
+        _Points[to + row]=LiberaRibbonCustom(_BuiltPoints[from + i * rows + row], _BuiltPoints[from + b * rows + row], t);
 }
 
 
@@ -1677,8 +1677,8 @@ vec3 LiberaTopologyStripSpare(uint bitsA, uint bitsB, float t)
 #ifndef LIBERA_IMPORT_RIBBONMATERIALVALUES
 #define LIBERA_IMPORT_RIBBONMATERIALVALUES
 // #341 (docs/design/ribbon-materials.md): the particle values a Procedural Material reads on a ribbon. Every strip point has a
-// row per value: 0 standard (normalized age, age, lifetime, random), 1 custom0. A vertex carries row, the first point of its
-// segment, and t, 0 to 1 along it; the pixel reads rows row and row + 1 and mixes them here, in every engine. No bindings.
+// row per value: 0 standard (normalized age, age, lifetime, random), then the custom lanes, four to a row. A vertex carries row, the first point of its
+// segment, and t, 0 to 1 along it; the pixel reads those of points row and row + 1 and mixes them here, in every engine. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
 // Random is the older particle's (the segment's first point) over the whole segment, as it is no quantity to mix.
@@ -1766,10 +1766,10 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
 #endif
 
 
-uint LiberaInterpolateBuilt()
-{
 )LFX"
-R"LFX(    return min(_BuiltCounters[0u], pc.BuiltCapacity);
+R"LFX(uint LiberaInterpolateBuilt()
+{
+    return min(_BuiltCounters[0u], pc.BuiltCapacity);
 }
 
 vec3 LiberaInterpolatePosition(uint i)
@@ -1861,8 +1861,8 @@ void LiberaInterpolateStore(uint i, uint first, uint last, bool closed, uint sta
     uint to = pc.PointCapacity * 3u + index * rows;
     if (rows > 0u)
         _Points[to]=LiberaRibbonStandard(_BuiltPoints[from + i * rows], _BuiltPoints[from + b * rows], t);
-    if (rows > 1u)
-        _Points[to + 1u]=LiberaRibbonCustom(_BuiltPoints[from + i * rows + 1u], _BuiltPoints[from + b * rows + 1u], t);
+    for (uint row = 1u; row < rows; ++row)
+        _Points[to + row]=LiberaRibbonCustom(_BuiltPoints[from + i * rows + row], _BuiltPoints[from + b * rows + row], t);
 }
 
 
@@ -2324,8 +2324,8 @@ vec3 LiberaTopologyStripSpare(uint bitsA, uint bitsB, float t)
 #ifndef LIBERA_IMPORT_RIBBONMATERIALVALUES
 #define LIBERA_IMPORT_RIBBONMATERIALVALUES
 // #341 (docs/design/ribbon-materials.md): the particle values a Procedural Material reads on a ribbon. Every strip point has a
-// row per value: 0 standard (normalized age, age, lifetime, random), 1 custom0. A vertex carries row, the first point of its
-// segment, and t, 0 to 1 along it; the pixel reads rows row and row + 1 and mixes them here, in every engine. No bindings.
+// row per value: 0 standard (normalized age, age, lifetime, random), then the custom lanes, four to a row. A vertex carries row, the first point of its
+// segment, and t, 0 to 1 along it; the pixel reads those of points row and row + 1 and mixes them here, in every engine. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
 // Random is the older particle's (the segment's first point) over the whole segment, as it is no quantity to mix.
@@ -2413,10 +2413,10 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
 #endif
 
 
-uint LiberaInterpolateBuilt()
-{
 )LFX"
-R"LFX(    return min(_BuiltCounters[0u], pc.BuiltCapacity);
+R"LFX(uint LiberaInterpolateBuilt()
+{
+    return min(_BuiltCounters[0u], pc.BuiltCapacity);
 }
 
 vec3 LiberaInterpolatePosition(uint i)
@@ -2508,8 +2508,8 @@ void LiberaInterpolateStore(uint i, uint first, uint last, bool closed, uint sta
     uint to = pc.PointCapacity * 3u + index * rows;
     if (rows > 0u)
         _Points[to]=LiberaRibbonStandard(_BuiltPoints[from + i * rows], _BuiltPoints[from + b * rows], t);
-    if (rows > 1u)
-        _Points[to + 1u]=LiberaRibbonCustom(_BuiltPoints[from + i * rows + 1u], _BuiltPoints[from + b * rows + 1u], t);
+    for (uint row = 1u; row < rows; ++row)
+        _Points[to + row]=LiberaRibbonCustom(_BuiltPoints[from + i * rows + row], _BuiltPoints[from + b * rows + row], t);
 }
 
 

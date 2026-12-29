@@ -32,6 +32,10 @@ namespace LiberaFx.Unity
         public uint links;
         public uint constraint, group; // #469: of one, the Constraint it feeds, and the Constraints that run before it is built
         public int surfaceSet = -1; // #479 Surface Edges: the Point Set of the scope whose edges join the particles
+        // #341, #225: the rows of particle values behind every point and trail point (GpuShared/RibbonMaterialValues.lsl), and
+        // what the lanes of all but the first hold (LIBERA_GPU_VALUES_TOPOLOGY_POINT_VALUES).
+        public uint valueRows;
+        public uint[] pointValues = Array.Empty<uint>();
         // #89: LIBERA_RIBBON_UV_* (0 stretch, 1 tile, 2 3-Slice Length, 3 3-Slice Ratio) and the shader's Uv
         // constant (GpuShared/GpuRibbonUv.lsl): Tile (repeat length, 0, 0, 0); 3-Slice (head, tail, head U, tail U).
         public uint uvMode;
@@ -145,11 +149,11 @@ namespace LiberaFx.Unity
             LiberaGpuModules.Topology.Load();
             if (draw.Custom) LiberaGpuModules.TopologyCustom.Load();
             if (draw.subdivisions > 1) LiberaGpuModules.TopologyInterpolate.Load();
-            if (surfaceMaterial != null) surface = new LiberaGpuTopologySurface((int)draw.surfaceVertices, surfaceMaterial);
+            if (surfaceMaterial != null) surface = new LiberaGpuTopologySurface((int)draw.surfaceVertices, surfaceMaterial, draw.valueRows);
             var shader = Shader.Find("Hidden/LiberaFx/GpuTopologyDraw");
             if (!shader || !shader.isSupported)
                 throw new InvalidOperationException("The GPU topology shader (Hidden/LiberaFx/GpuTopologyDraw) is unavailable.");
-            if (draw.RenderWords != null) renderPass = new LiberaGpuTopologyRenderPass(draw.RenderWords, draw.RenderRegisters, draw.RenderStride);
+            if (draw.RenderWords != null) renderPass = new LiberaGpuTopologyRenderPass(draw.RenderWords, draw.RenderRegisters, draw.RenderStride, draw.valueRows);
             // Blend "dynamic": a ribbon without a material draws as alpha (#342); a slot draw sets the slot's blend on its
             // copy (LiberaFxRenderTargetBlending).
             const float destination = (float)BlendMode.OneMinusSrcAlpha;
@@ -161,20 +165,18 @@ namespace LiberaFx.Unity
                 new LiberaFxSharedMaterials.Constant(DstBlendAlphaId, destination));
         }
 
-        // #341: the rows behind every point and trail point for the Procedural Material (GpuShared/RibbonMaterialValues.lsl).
-        uint ValueRows => surface?.ValueRows ?? 0u;
-
         internal uint SegmentCapacity => segments == null ? 0u : (uint)segments.count;
 
         /// <summary>
         /// Records Trail / Neighbors / Seed / Relax (by rule), Build, the Ribbon renderer's Render Graph (#128) and Args after
         /// the interpreter wrote particles this step. camera, effectToWorld and qualityTier (tier + 1) are the Render
         /// Graph's view and tier, as the sprite Render Graph takes them. stage: the part of it; drawn: the particles the
-        /// points show (null: particles).
+        /// points show (null: particles). customData: the program's named attributes, customStride words a particle.
         /// </summary>
         internal void Build(ComputeBuffer particles, int particleCapacity, float time, Matrix4x4 systemDraw,
             Camera camera = null, Matrix4x4? effectToWorld = null, int qualityTier = 0, Vector2 finish = default,
-            LiberaGpuTopologyStage stage = LiberaGpuTopologyStage.All, ComputeBuffer drawn = null)
+            LiberaGpuTopologyStage stage = LiberaGpuTopologyStage.All, ComputeBuffer drawn = null, ComputeBuffer customData = null,
+            int customStride = 0)
         {
             if (particles == null || particleCapacity <= 0) return;
             if (PublishOnly)
@@ -217,7 +219,12 @@ namespace LiberaFx.Unity
             if (step) BuiltCounters.SetData(zeroCounters);
             else BuiltCounters.SetData(zeroCounters, 0, 0, 2);
             LiberaGpuWork.Clear(); // an exception may have left some
-            ref var item = ref LiberaGpuWork.AddTopology(work, settings, draw.custom?.Inputs);
+            ref var item = ref LiberaGpuWork.AddTopology(work, settings, draw.custom?.Inputs, draw.pointValues);
+            if (customData != null && customStride > 0 && draw.pointValues.Length != 0)
+            {
+                item.customData = LiberaGpuWork.Give(customData);
+                item.customDataStride = (uint)customStride;
+            }
             item.particles = LiberaGpuWork.Give(particles);
             item.drawn = LiberaGpuWork.Give(drawn ?? particles); // #277: what this build's points show
             item.pointRows = LiberaGpuWork.Give(pointRows);
@@ -262,7 +269,7 @@ namespace LiberaFx.Unity
                 stage = (uint)stage, capacity = (uint)particleCapacity, builtCapacity = draw.BuiltCapacity(particleCapacity), rule = draw.rule, metric = draw.metric,
                 falloff = draw.falloff, aggregate = draw.aggregate, passes = draw.passes, includeSelf = draw.includeSelf ? 1u : 0u, links = draw.links,
                 trailPoints = draw.trailPoints, maxNeighbors = draw.maxNeighbors, subdivisions = draw.subdivisions, curve = draw.curve,
-                crossRibbon = draw.crossRibbon ? 1u : 0u, loop = draw.loop ? 1u : 0u, valueRows = ValueRows, uvMode = draw.uvMode, time = time,
+                crossRibbon = draw.crossRibbon ? 1u : 0u, loop = draw.loop ? 1u : 0u, valueRows = draw.valueRows, uvMode = draw.uvMode, time = time,
                 maxAge = draw.maxAge, minDistance = draw.minDistance, maxSegment = draw.maxSegment, maxLength = draw.maxLength, tailWidth = draw.tailWidth,
                 tailAlpha = draw.tailAlpha, width = draw.width, radius = draw.radius, maxDistance = draw.maxDistance, blendWeight = draw.blendWeight,
                 filterLength = draw.filterLength

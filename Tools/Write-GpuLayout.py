@@ -419,9 +419,9 @@ def render_lsl(rows, attributes) -> str:
 def render_native_tests(rows, attributes) -> str:
     """The .lsl as C++ for the native tests that compile shader modules; they include it inside their own float4, uint4."""
     functions = function_lines(rows, attributes, HLSL)
-    functions = functions[:next(i for i, line in enumerate(functions) if "by its slot" in line)]   # no kernel there reads a slot
+    functions = functions[:next(i for i, line in enumerate(functions) if line.startswith("void LiberaParticleSetAttribute("))]   # no kernel there writes a slot
     text = "\n".join([f"// {BANNER}", "// GpuLayout.generated.lsl for the native tests that compile shader modules as C++. Include it in the",
-                      "// namespace that has float2, float3, float4 and uint4.", *struct_lines(rows, attributes, "float4", "uint4"), *functions, ""])
+                      "// namespace that has float2, float3, float4, uint4 and asuint of a float4.", *slot_lines(attributes), *struct_lines(rows, attributes, "float4", "uint4"), *functions, ""])
     text = re.sub(r"(?m)^(\w+ LiberaParticle\w+\()", r"inline \1", text)
     return text.replace("inout LiberaParticle p", "LiberaParticle& p")
 

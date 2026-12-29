@@ -1,6 +1,6 @@
 // #341 (docs/design/ribbon-materials.md): the particle values a Procedural Material reads on a ribbon. Every strip point has a
-// row per value: 0 standard (normalized age, age, lifetime, random), 1 custom0. A vertex carries row, the first point of its
-// segment, and t, 0 to 1 along it; the pixel reads rows row and row + 1 and mixes them here, in every engine. No bindings.
+// row per value: 0 standard (normalized age, age, lifetime, random), then the custom lanes, four to a row. A vertex carries row, the first point of its
+// segment, and t, 0 to 1 along it; the pixel reads those of points row and row + 1 and mixes them here, in every engine. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
 // Random is the older particle's (the segment's first point) over the whole segment, as it is no quantity to mix.

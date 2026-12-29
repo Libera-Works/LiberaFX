@@ -209,8 +209,11 @@ struct TopologyDraw final {
     // built strips as a surface with that material.
     std::string material = "builtin:default-ribbon";
     std::optional<Id> proceduralMaterial;
-    // #341: the particle values that material reads (libera_procedural_pixel_particle_rows of it in the scope's render
-    // configuration): float4 rows GpuTopology writes behind the points, one set a point. 0 none, 1 standard, 2 Custom too.
+    // #225: the attributes that material and the Render Graph read, a lane each (gpu::kLbGpuPointValue...): the slot, and its
+    // scalar type from bit 16. The material's channel 8 + n and the graph's attribute word n are lane n.
+    std::vector<std::uint32_t> pointValues;
+    // #341: the float4 rows GpuTopology writes behind the points, one set a point: 0 none, 1 the standard values (which
+    // libera_procedural_pixel_particle_rows finds in the material), then a row per four lanes of pointValues.
     std::uint32_t valueRows = 0;
     std::vector<draw::MaterialSlot> materials;
     std::vector<draw::Texture> textures;

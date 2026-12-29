@@ -352,7 +352,7 @@ auto PackageGpuRenderer::handleEvent(const SpawnableHostEvent& event, godot::Str
                 auto result = impl_->runOnRenderThread([&]() {
                     const auto setup = setupEmitter(*impl_->device, impl_->publishShader, impl_->publishPipeline, emitter, error);
                     auto topologies = setup != Result::Ok ? setup : setupTopologies(*impl_->device, impl_->topologyPipelines,
-                        emitter.particles, emitter.drawParticles(), emitter.capacity, emitter.topologyDraws, emitter.topologies, error);
+                        emitter.particles, emitter.drawParticles(), emitter.customStorage, emitter.customFloatStride, emitter.capacity, emitter.topologyDraws, emitter.topologies, error);
                     if (topologies == Result::Ok && emitter.metaball)
                         topologies = setupMetaball(*impl_->device, impl_->metaballPipelines,
                             emitter.metaballMaxGridResolution, emitter.metaballSurface, error);

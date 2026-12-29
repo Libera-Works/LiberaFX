@@ -366,6 +366,9 @@ struct TopologyInput {
     float radius = 0, maxDistance = 0, blendWeight = 0, filterLength = 0;
     float uv[4] = {}, tint[4] = {}, center[3] = {};
     float pointRows[3][4] = {};      // simulation space to effect world (#92)
+    // #225: gpu::TopologyDraw::pointValues, the lanes of the value rows behind the first, and the words a particle has in customData.
+    const std::uint32_t* pointValues = nullptr;
+    std::uint32_t pointValueCount = 0, customStride = 0;
     CustomTopologyInput custom;
 };
 // How many elements the buffers have; 0: the topology has no such buffer. Points and history: float4. Meta: uint4. The rest: words.
@@ -381,6 +384,7 @@ struct TopologyBuffers {
     std::uint32_t history = 0, meta = 0, points = 0, segments = 0, counters = 0;
     std::uint32_t drawnPoints = kLbUnbound, drawnSegments = kLbUnbound, drawnCounters = kLbUnbound, starts = kLbUnbound;
     std::uint32_t ranks = kLbUnbound, outputs = kLbUnbound;
+    std::uint32_t customData = kLbUnbound; // the program's named attributes; needed only for pointValues that name one
 };
 
 LIBERA_RUNTIME_CORE_API auto topologySizes(const TopologyInput& input) noexcept -> TopologySizes;
@@ -397,6 +401,7 @@ struct TopologyRenderInput {
     std::uint32_t structSize = sizeof(TopologyRenderInput);
     std::uint32_t pointCapacity = 0, outputStride = 0, qualityTier = 0;
     std::uint32_t curvePieces = 1;        // gpu::TopologyDraw::curvePieces
+    std::uint32_t valueRows = 0;          // gpu::TopologyDraw::valueRows, behind the points
     const std::uint8_t* packet = nullptr; // the ribbon's Render Graph
     std::uint32_t packetSize = 0;
     float time = 0, finishTime = 0, finishProgress = 0;
@@ -406,7 +411,7 @@ struct TopologyRenderInput {
 };
 // Whether the ribbon has a Render Graph that can run.
 LIBERA_RUNTIME_CORE_API auto topologyRenders(const TopologyRenderInput& input) noexcept -> bool;
-// Evaluates it in place. points: an external copy of the built points (3 float4 each), so that every camera starts from the same ones.
+// Evaluates it in place. points: an external copy of the built points (3 float4 each) and their value rows, so that every camera starts from the same ones.
 LIBERA_RUNTIME_CORE_API void addTopologyRender(Builder& builder, const TopologyRenderInput& input, std::uint32_t points, std::uint32_t counters);
 
 struct TopologySurfaceInput {

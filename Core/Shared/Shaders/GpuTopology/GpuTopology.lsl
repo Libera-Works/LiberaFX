@@ -128,18 +128,19 @@ bool LiberaTopologyLinked(uint a, uint b)
     return limit <= 0.0 || distance(LiberaParticleGetPosition(LiberaTopologyLoad(a)), LiberaParticleGetPosition(LiberaTopologyLoad(b))) <= limit;
 }
 
-// #341 Planes bits 9-10: the value rows of a strip point, for a Procedural Material that reads particle values (0 none,
-// 1 standard, 2 and custom0; GpuShared/RibbonMaterialValues.lsl). They lie behind the points, from PointCapacity * 3; a
-// trail's recorded ones behind its history, from Capacity * TrailPoints * 3.
+// #341 Planes bits 9-11: the value rows of a strip point, for a Procedural Material or a Render Graph that reads particle
+// values (0 none, 1 standard, then one per four lanes of PointValues; GpuShared/RibbonMaterialValues.lsl). They lie behind the
+// points, from PointCapacity * 3; a trail's recorded ones behind its history, from Capacity * TrailPoints * 3.
 uint LiberaTopologyValueRows()
 {
-    return (LIBERA_CONST(Planes) >> 9u) & 3u;
+    return (LIBERA_CONST(Planes) >> 9u) & 7u;
 }
 
-float4 LiberaTopologyParticleValue(LiberaParticle p, uint row)
+// p: the particle in slot `source`.
+float4 LiberaTopologyParticleValue(LiberaParticle p, uint source, uint row)
 {
     if (row == 0u) return LiberaRibbonParticleStandard(LiberaParticleGetAge(p), LiberaParticleGetLifetime(p), LiberaParticleGetSeed(p));
-    return float4(LiberaParticleGetCustom0(p), LiberaParticleGetCustom1(p), LiberaParticleGetCustom2(p), 0.0);
+    return LiberaRibbonPointLanes(p, source, row - 1u);
 }
 
 // One point of slot `slot`'s strip: index `j` of `count` (rule-specific source).
@@ -171,7 +172,7 @@ void LiberaTopologyStoreValues(uint index, uint source, uint recorded)
     {
         float4 value = float4(0.0, 0.0, 0.0, 0.0);
         if (recorded != 0u) value = LIBERA_LOAD(History, LiberaTopologyRecordedIndex(recorded - 1u, row));
-        else value = LiberaTopologyParticleValue(LIBERA_LOAD(Drawn, source), row);
+        else value = LiberaTopologyParticleValue(LIBERA_LOAD(Drawn, source), source, row);
         LIBERA_STORE(Points, LIBERA_CONST(PointCapacity) * 3u + index * rows + row, value);
     }
 }
@@ -246,7 +247,7 @@ uint4 LiberaTopologyCutToLength(uint slot, uint4 meta, LiberaParticle p)
         {
             uint recorded = LiberaTopologyRecordedIndex(index / 3u, valueRow);
             float4 older = LIBERA_LOAD(History, recorded);
-            float4 newer = LiberaTopologyParticleValue(p, valueRow);
+            float4 newer = LiberaTopologyParticleValue(p, slot, valueRow);
             if (committed) newer = LIBERA_LOAD(History, LiberaTopologyRecordedIndex(nextIndex / 3u, valueRow));
             float4 mixed = LiberaRibbonCustom(older, newer, t);
             if (valueRow == 0u) mixed = LiberaRibbonStandard(older, newer, t);
@@ -554,7 +555,7 @@ void TrailMain(uint3 id)
         LIBERA_STORE(History, index + 1u, LiberaParticleGetColor(p));
         LIBERA_STORE(History, index + 2u, float4(LiberaParticleGetSize(p).x, emitted, 0.0, 0.0));
         LIBERA_LOOP for (uint valueRow = 0u; valueRow < LiberaTopologyValueRows(); ++valueRow)
-            LIBERA_STORE(History, LiberaTopologyRecordedIndex(index / 3u, valueRow), LiberaTopologyParticleValue(p, valueRow));
+            LIBERA_STORE(History, LiberaTopologyRecordedIndex(index / 3u, valueRow), LiberaTopologyParticleValue(p, slot, valueRow));
         meta.y += 1u;
         meta.w |= 4u;
     }

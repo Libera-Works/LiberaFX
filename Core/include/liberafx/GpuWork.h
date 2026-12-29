@@ -333,11 +333,15 @@ typedef struct LiberaGpuWorkTopology {
     uint32_t customProgram;            /* external: the words of the rule graph's packet */
     uint32_t customRegisters, customStride, customLinkTo, customWidth, customColor, customWrap;
     uint32_t customInputCount;         /* at most 32 */
+    /* #225 LIBERA_GPU_VALUES_TOPOLOGY_POINT_VALUES, for valueRows above 1. customData: external, the named attributes of the particles,
+       customDataStride words each; else UNBOUND. */
+    uint32_t customData, customDataStride, pointValueCount;
     float time, maxAge, minDistance, maxSegment, maxLength, tailWidth, tailAlpha, width;
     float radius, maxDistance, blendWeight, filterLength;
     float uv[4], tint[4], center[3];
     float toEffect[12];                /* 3 x 4 row-major: simulation space to effect world */
     const float* customInputs;         /* four each */
+    const uint32_t* pointValues;
 } LiberaGpuWorkTopology;
 
 /* The elements of a topology's buffers: history and points float4, meta uint4, the rest words. 0: there is no such buffer. The draw arguments
@@ -358,6 +362,7 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkTopologyRender {
     uint32_t pointCapacity, outputStride;
     uint32_t qualityTier;              /* tier + 1; 0: not given */
     uint32_t curvePieces;              /* subdivisions with Catmull-Rom, else 1 */
+    uint32_t valueRows;                /* of the topology: they lie behind the points, in a camera's copy too */
     float time, finishTime, finishProgress;
     float view[16];                    /* as in LiberaGpuWorkGraph */
     float projection[4];

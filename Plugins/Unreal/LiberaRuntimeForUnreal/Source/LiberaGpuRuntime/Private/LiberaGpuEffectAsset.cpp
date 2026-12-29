@@ -326,7 +326,8 @@ bool ULiberaGpuEffectAsset::ImportProgram(const liberafx::gpu_payload::Program& 
     {
         auto draw = TopologyDraw(source);
         draw.bSurface = !source.publishOnly && source.surface();
-        draw.ValueRows = draw.bSurface ? source.valueRows : 0u;
+        draw.ValueRows = source.valueRows;
+        draw.PointValues = TArray<uint32>(source.pointValues.data(), static_cast<int32>(source.pointValues.size()));
         draw.SurfaceVertices = draw.bSurface ? source.surfaceVertices(program.capacity) : 0u;
         newTopologyDraws.Add(MoveTemp(draw));
     }

@@ -509,7 +509,7 @@ auto program(Reader& reader, const json::Value& delivery, const std::string& whe
             return reader.fail(path(where + ".rendererBindings", index), "the binding names no RenderSprite step, or one already bound");
         out.renderers[static_cast<std::size_t>(step - renderSteps.begin())] = std::move(binding);
     }
-    return topologyDraws(reader, delivery, where + ".topologyDraws", out.capacity, out.topologyDraws) &&
+    return topologyDraws(reader, delivery, where + ".topologyDraws", out.capacity, out.customFloatStride, out.topologyDraws) &&
         fieldSource(reader, delivery, where + ".fieldSource", out.fieldSource) &&
         particleFields(reader, delivery, where + ".particleFields", out.customFloatStride, out.particleFields) &&
         pointSetPublishes(reader, delivery, where + ".pointSetPublishes", out.capacity, out.topologyDraws, out.pointSetPublishes) &&

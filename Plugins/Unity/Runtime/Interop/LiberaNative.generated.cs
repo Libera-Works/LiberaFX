@@ -434,7 +434,7 @@ namespace LiberaFx
         internal float exposureCompensation;
         internal uint curve, renderStride, constraint, group;
         internal int surfaceSet;
-        internal uint reserved;
+        internal uint valueRows;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -1378,7 +1378,7 @@ namespace LiberaFx
         internal uint links, trailPoints, maxNeighbors, subdivisions, curve, crossRibbon, loop, valueRows, uvMode, particles, drawn;
         internal uint pointRows, history, meta, points, segments, counters, drawnPoints, drawnSegments, drawnCounters, starts, ranks;
         internal uint outputs, customProgram, customRegisters, customStride, customLinkTo, customWidth, customColor, customWrap;
-        internal uint customInputCount;
+        internal uint customInputCount, customData, customDataStride, pointValueCount;
         internal float time, maxAge, minDistance, maxSegment, maxLength, tailWidth, tailAlpha, width, radius, maxDistance, blendWeight;
         internal float filterLength;
         internal fixed float uv[4];
@@ -1386,6 +1386,7 @@ namespace LiberaFx
         internal fixed float center[3];
         internal fixed float toEffect[12];
         internal float* customInputs;
+        internal uint* pointValues;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -1399,6 +1400,7 @@ namespace LiberaFx
     internal unsafe partial struct NativeGpuWorkTopologyRender
     {
         internal uint structSize, owner, points, counters, program, registers, pointCapacity, outputStride, qualityTier, curvePieces;
+        internal uint valueRows;
         internal float time, finishTime, finishProgress;
         internal fixed float view[16];
         internal fixed float projection[4];
@@ -2688,6 +2690,7 @@ namespace LiberaFx
         internal const int LIBERA_GPU_VALUES_TOPOLOGY_CUSTOM_INPUTS = 6;
         internal const int LIBERA_GPU_VALUES_TOPOLOGY_RENDER_GRAPH = 7;
         internal const int LIBERA_GPU_VALUES_RENDERER_MATERIAL_PARAMETERS = 8;
+        internal const int LIBERA_GPU_VALUES_TOPOLOGY_POINT_VALUES = 9;
 
         // liberafx/Package.h
         internal const int LIBERA_PACKAGE_NEEDS_GPU_PARTICLES = 1;

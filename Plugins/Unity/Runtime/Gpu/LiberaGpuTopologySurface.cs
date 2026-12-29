@@ -43,13 +43,15 @@ namespace LiberaFx.Unity
         internal int DrawCount { get; private set; }
         internal Material Material => material?.material;
         internal MaterialPropertyBlock Properties => properties;
-        /// <summary>#341: the value rows the topology writes behind its points for the material (0: it reads none).</summary>
-        internal uint ValueRows => material.ParticleRows;
+        /// <summary>#341: the value rows behind the topology's points, when the material reads them (else 0).</summary>
+        internal uint ValueRows { get; }
 
         // maxVertices: the payload's surface vertex capacity (TopologyDraw::surfaceVertices), whole quads.
-        internal LiberaGpuTopologySurface(int maxVertices, LiberaFxMetaballMaterialInstance material)
+        // valueRows: those of the topology (LiberaGpuTopologyDrawPayload).
+        internal LiberaGpuTopologySurface(int maxVertices, LiberaFxMetaballMaterialInstance material, uint valueRows)
         {
             this.material = material ?? throw new ArgumentNullException(nameof(material));
+            ValueRows = material.ParticleRows != 0 ? valueRows : 0;
             MaxVertices = maxVertices - maxVertices % 6;
             if (MaxVertices <= 0) throw new ArgumentOutOfRangeException(nameof(maxVertices));
             try

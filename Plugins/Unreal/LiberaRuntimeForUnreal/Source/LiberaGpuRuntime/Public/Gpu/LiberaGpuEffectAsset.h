@@ -382,8 +382,10 @@ struct FLiberaGpuTopologyDraw
     // #181, #341: a material on the card's Material pin: the spawnable component draws the strips as a surface with it
     // (ULiberaGpuEffectRuntime::WriteTopologySurface) and the strip pass skips it. Otherwise the strip pass draws it white.
     UPROPERTY() bool bSurface = false;
-    // #341: the rows of particle values behind every point and trail point that a Procedural Material reads (0 to 2).
+    // #341: the rows of particle values behind every point and trail point, for the Procedural Material and the Render Graph
+    // (gpu::TopologyDraw::valueRows), and #225 the attributes that the lanes of all but the first hold (pointValues).
     UPROPERTY() uint32 ValueRows = 0;
+    UPROPERTY() TArray<uint32> PointValues;
     // #181: the triangles' vertex capacity of a surface (TopologyDraw::surfaceVertices).
     UPROPERTY() uint32 SurfaceVertices = 0;
     uint32 Planes() const { return bCrossRibbon ? 2u : 1u; }

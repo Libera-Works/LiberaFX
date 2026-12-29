@@ -5,10 +5,10 @@
   // Points / Segments / Counters buffers, which GpuTopology's Args and GpuTopologyDraw then use.
   "schemaVersion": 1,
   "id": "gpu-topology-custom",
-  "version": 3,
+  "version": 4,
   "prefix": "LiberaGpuTopologyCustom",
   "source": "GpuTopologyCustom.lsl",
-  "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/RibbonMaterialValues.lsl", "../GpuShared/RibbonParticleRows.lsl", "../GpuShared/VmFormulas.generated.lsl", "../GpuShared/GradientNoise.lsl", "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/GpuInterpreterCore.lsl", "../GpuShared/GpuRibbonUv.lsl" ],
+  "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/RibbonMaterialValues.lsl", "../GpuShared/RibbonParticleRows.lsl", "../GpuShared/VmFormulas.generated.lsl", "../GpuShared/GradientNoise.lsl", "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/RibbonPointValues.lsl", "../GpuShared/GpuInterpreterCore.lsl", "../GpuShared/GpuRibbonUv.lsl" ],
   "resources": [
     { "name": "Particles", "kind": "buffer", "type": "LiberaParticle", "rows": true },
     { "name": "Instructions", "kind": "buffer", "type": "uint4" },
@@ -22,8 +22,11 @@
     { "name": "Segments", "kind": "rwBuffer", "type": "uint" },
     { "name": "Counters", "kind": "rwBuffer", "type": "uint" },
     // #277: as gpu-topology's Drawn: the particles the built points show. Only Build reads it; Rank, Evaluate and the link
-    // come from Particles. Declared: 9 storage buffers (Unreal and Unity: 3 SRVs and 6 UAVs, of 64 and 8); Build uses 7.
-    { "name": "Drawn", "kind": "buffer", "type": "LiberaParticle", "rows": true }
+    // come from Particles. Declared: 11 storage buffers (Unreal and Unity: 5 SRVs and 6 UAVs, of 64 and 8); Build uses 9.
+    { "name": "Drawn", "kind": "buffer", "type": "LiberaParticle", "rows": true },
+    // #225: as gpu-topology's.
+    { "name": "CustomData", "kind": "buffer", "type": "uint" },
+    { "name": "PointValues", "kind": "buffer", "type": "uint" }
   ],
   "constants": [
     { "name": "Capacity", "type": "uint" },
@@ -31,7 +34,7 @@
     { "name": "SegmentCapacity", "type": "uint" },
     { "name": "OutputStride", "type": "uint" },
     // x Link To, y Width, z Color: offsets in the output row; w bit 0 wraps Link To around, bit 1 (#193) identifies:
-    // lane y of every built point's third vector holds its source slot (a Constraint's link topology). Bits 2-3 (#341): ValueRows, as in gpu-topology's Planes bits 9-10.
+    // lane y of every built point's third vector holds its source slot (a Constraint's link topology). Bits 2-4 (#341): ValueRows, as in gpu-topology's Planes bits 9-11.
     { "name": "Layout", "type": "uint4" },
     // #89: as gpu-topology's UvMode / Uv (GpuShared/GpuRibbonUv.lsl).
     { "name": "UvMode", "type": "uint" },

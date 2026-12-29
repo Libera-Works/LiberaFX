@@ -70,6 +70,7 @@ struct float4 {
     float4() = default;
     float4(float a, float b, float c, float d) : x(a), y(b), z(c), w(d) {}
     float4(float3 v, float d) : x(v.x), y(v.y), z(v.z), w(d) {}
+    float4(float2 v, float c, float d) : x(v.x), y(v.y), z(c), w(d) {}
 };
 inline float4 operator+(float4 a, float4 b) { return {a.x + b.x, a.y + b.y, a.z + b.z, a.w + b.w}; }
 inline float4 operator*(float4 a, float s) { return {a.x * s, a.y * s, a.z * s, a.w * s}; }
@@ -84,6 +85,7 @@ inline float dot(float3 a, float3 b) { return a.x * b.x + a.y * b.y + a.z * b.z;
 inline float saturate(float v) { return v < 0 ? 0.0f : (v > 1 ? 1.0f : v); }
 inline float asfloat(uint v) { float f; std::memcpy(&f, &v, sizeof f); return f; }
 inline uint asuint(float v) { uint u; std::memcpy(&u, &v, sizeof u); return u; }
+inline uint4 asuint(float4 v) { return {asuint(v.x), asuint(v.y), asuint(v.z), asuint(v.w)}; }
 inline uint liberaAtomicAdd(uint& word, uint value) { const auto old = word; word += value; return old; }
 
 #include "../Gpu/GpuLayoutShader.generated.h"

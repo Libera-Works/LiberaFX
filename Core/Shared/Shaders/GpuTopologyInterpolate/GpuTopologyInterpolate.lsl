@@ -102,8 +102,8 @@ void LiberaInterpolateStore(uint i, uint first, uint last, bool closed, uint sta
     uint to = LIBERA_CONST(PointCapacity) * 3u + index * rows;
     if (rows > 0u)
         LIBERA_STORE(Points, to, LiberaRibbonStandard(LIBERA_LOAD(BuiltPoints, from + i * rows), LIBERA_LOAD(BuiltPoints, from + b * rows), t));
-    if (rows > 1u)
-        LIBERA_STORE(Points, to + 1u, LiberaRibbonCustom(LIBERA_LOAD(BuiltPoints, from + i * rows + 1u), LIBERA_LOAD(BuiltPoints, from + b * rows + 1u), t));
+    LIBERA_LOOP for (uint row = 1u; row < rows; ++row)
+        LIBERA_STORE(Points, to + row, LiberaRibbonCustom(LIBERA_LOAD(BuiltPoints, from + i * rows + row), LIBERA_LOAD(BuiltPoints, from + b * rows + row), t));
 }
 
 LIBERA_KERNELS

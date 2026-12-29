@@ -56,6 +56,7 @@ struct float4 {
     float4() : x(0), y(0), z(0), w(0) {}
     float4(double a, double b, double c, double d) : x(float(a)), y(float(b)), z(float(c)), w(float(d)) {}
     float4(float3 v, double d) : x(v.x), y(v.y), z(v.z), w(float(d)) {}
+    float4(float2 v, double c, double d) : x(v.x), y(v.y), z(float(c)), w(float(d)) {}
 };
 inline float4 operator+(float4 a, float4 b) { return {a.x + b.x, a.y + b.y, a.z + b.z, a.w + b.w}; }
 inline float4 operator-(float4 a, float4 b) { return {a.x - b.x, a.y - b.y, a.z - b.z, a.w - b.w}; }
@@ -90,6 +91,8 @@ inline float asfloat(uint v) { float f; std::memcpy(&f, &v, sizeof f); return f;
 inline float4 asfloat(uint4 v) { return {asfloat(v.x), asfloat(v.y), asfloat(v.z), asfloat(v.w)}; }
 inline uint asuint(float v) { uint u; std::memcpy(&u, &v, sizeof u); return u; }
 inline uint asuint(double v) { return asuint(float(v)); }
+inline uint4 asuint(float4 v) { return {asuint(v.x), asuint(v.y), asuint(v.z), asuint(v.w)}; }
+inline std::int32_t asint(uint v) { return static_cast<std::int32_t>(v); }
 
 #include "../Gpu/GpuLayoutShader.generated.h"
 #define LIBERA_DECLARATIONS                                                                                 \
@@ -97,7 +100,7 @@ inline uint asuint(double v) { return asuint(float(v)); }
         std::vector<LiberaParticle> Particles, Drawn;                                                       \
         std::vector<float4> History, Points, PointRows;                                                     \
         std::vector<uint4> Meta;                                                                            \
-        std::vector<uint> Segments, Counters;                                                               \
+        std::vector<uint> Segments, Counters, CustomData, PointValues;                                      \
         uint Capacity = 0, Rule = 0, TrailPoints = 0, PointCapacity = 0, SegmentCapacity = 0;               \
         uint Planes = 1, UvMode = 0, Reset = 0;                                                             \
         float Time = 0, MaxAge = 0, MinDistance = 0, MaxSegment = 0, TailWidth = 1, TailAlpha = 1;          \
@@ -129,15 +132,22 @@ inline uint atomicCompareExchange(uint& target, uint compare, uint value)
 #include "../../Shared/Shaders/GpuTopologyStrip/GpuTopologyStrip.lsl"
 // The SDK puts imports after the declarations; here the context follows them, so Points goes through a function.
 inline float4& pointsAt(uint index);
+inline uint loadCustomData(uint index);
+inline uint loadPointValues(uint index);
 #define LIBERA_LOAD(resource, index) pointsAt(index)
 #define LIBERA_STORE(resource, index, value) (pointsAt(index) = (value))
 #include "../../Shared/Shaders/GpuShared/GpuRibbonSpare.lsl"
+#undef LIBERA_LOAD
+#define LIBERA_LOAD(resource, index) load##resource(index)
+#include "../../Shared/Shaders/GpuShared/RibbonPointValues.lsl"
 #undef LIBERA_LOAD
 #undef LIBERA_STORE
 #define LIBERA_LOAD(resource, index) (g->resource.at(index))
 #define LIBERA_STORE(resource, index, value) (g->resource.at(index) = (value))
 #include "../../Shared/Shaders/GpuTopology/GpuTopology.lsl"
 inline float4& pointsAt(uint index) { return g->Points.at(index); }
+inline uint loadCustomData(uint index) { return g->CustomData.at(index); }
+inline uint loadPointValues(uint index) { return g->PointValues.at(index); }
 #undef out
 #undef LIBERA_DECLARATIONS
 #undef LIBERA_KERNELS

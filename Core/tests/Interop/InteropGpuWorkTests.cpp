@@ -601,6 +601,7 @@ int main()
     evaluated.pointCapacity = 2000;
     evaluated.outputStride = 12;
     evaluated.view[6] = 5;
+    evaluated.valueRows = 2;
     auto surface = LiberaGpuWorkTopologySurface{};
     surface.structSize = sizeof surface;
     surface.maxVertices = 1200;
@@ -617,13 +618,26 @@ int main()
     };
     LIBERAFX_CHECK(list.dispatches[0].module == LIBERA_GPU_WORK_MODULE_TOPOLOGY && list.dispatches[1].kernel == 4 && real(list.dispatches[1], 14) == 3);
     LIBERAFX_CHECK(list.dispatches[2].module == LIBERA_GPU_WORK_MODULE_TOPOLOGY_INTERPOLATE && word(list.dispatches[2], 1) == 2000);
-    LIBERAFX_CHECK(list.dispatches[6].module == LIBERA_GPU_WORK_MODULE_TOPOLOGY_RENDER && real(list.dispatches[6], 10) == 5 &&
+    LIBERAFX_CHECK(list.dispatches[6].module == LIBERA_GPU_WORK_MODULE_TOPOLOGY_RENDER && real(list.dispatches[6], 10) == 5 && word(list.dispatches[6], 27) == 2 &&
         list.resources[list.bindings[list.dispatches[6].bindings + 2]].external == 20 && list.resources[list.bindings[list.dispatches[6].bindings + 3]].count == 12000);
     LIBERAFX_CHECK(list.dispatches[9].module == LIBERA_GPU_WORK_MODULE_TOPOLOGY_SURFACE && real(list.dispatches[9], 12) == 9 && list.resources[surface.vertices].count == 1200);
+    // #225: the particle's attributes that its points hold.
+    const std::uint32_t lanes[] = {9, 13};
+    topology.valueRows = 2;
+    topology.customData = 22;
+    topology.customDataStride = 3;
+    topology.pointValueCount = 2;
+    LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
+    topology.pointValues = lanes;
+    LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK);
+    const auto* bound = list.bindings + list.dispatches[0].bindings;
+    LIBERAFX_CHECK(list.resources[bound[8]].external == 22 && list.resources[bound[9]].count == 5 &&
+        std::memcmp(list.data + list.resources[bound[9]].dataOffset + 4, lanes, sizeof lanes) == 0);
     surface.maxVertices = 7;
     LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
     inputs.topologyRenderCount = inputs.topologySurfaceCount = 0;
     topology.rule = 7;
+    topology.valueRows = 0;
     topology.subdivisions = 1;
     topology.customProgram = 21;
     topology.customRegisters = 5;

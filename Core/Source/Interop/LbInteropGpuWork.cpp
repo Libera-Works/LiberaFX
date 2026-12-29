@@ -3,6 +3,7 @@
 #include "LbInteropMaterialParameters.h"
 #include "liberafx/LiberaFX.h"
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
+#include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
 #include "liberafx/engine/Gpu/LbGpuWork.h"
 #include "liberafx/engine/Gpu/LbGpuWorkFluids.h"
 
@@ -438,6 +439,9 @@ auto topologyInput(const LiberaGpuWorkTopology& item) -> work::TopologyInput
     input.custom.wrap = item.customWrap;
     input.custom.inputCount = item.customInputCount;
     input.custom.inputs = item.customInputs;
+    input.pointValues = item.pointValues;
+    input.pointValueCount = item.pointValueCount;
+    input.customStride = item.customDataStride;
     return input;
 }
 
@@ -458,6 +462,7 @@ void addTopology(work::Builder& builder, const LiberaGpuWorkTopology& item)
     buffers.starts = item.starts;
     buffers.ranks = item.ranks;
     buffers.outputs = item.outputs;
+    buffers.customData = item.customData;
     builder.owner = item.owner;
     work::addTopology(builder, topologyInput(item), buffers);
 }
@@ -469,6 +474,7 @@ void addTopologyRender(work::Builder& builder, const LiberaGpuWorkTopologyRender
     input.outputStride = item.outputStride;
     input.qualityTier = item.qualityTier;
     input.curvePieces = item.curvePieces;
+    input.valueRows = item.valueRows;
     input.program = item.program;
     input.registers = item.registers;
     input.time = item.time;
@@ -503,7 +509,8 @@ void addTopologySurface(work::Builder& builder, LiberaGpuWorkTopologySurface& it
 bool topologyReadable(const LiberaGpuWorkTopology& item)
 {
     return item.structSize == sizeof item && item.stage <= LIBERA_GPU_WORK_TOPOLOGY_FRAME && item.subdivisions != 0 &&
-        (item.customInputCount == 0 || item.customInputs) && item.customInputCount <= work::kLbTopologyInputs;
+        (item.customInputCount == 0 || item.customInputs) && item.customInputCount <= work::kLbTopologyInputs &&
+        item.valueRows <= liberafx::gpu::gpuPointValueRows(liberafx::gpu::kLbGpuMaxPointValues) && (item.pointValueCount == 0 || item.pointValues);
 }
 
 // The records are the C++ ones (above), so nothing is copied and a frame allocates nothing (#388).

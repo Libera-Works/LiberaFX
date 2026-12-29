@@ -1,6 +1,8 @@
 // Generated from Editor/Assets/Gpu/Layout.json by Tools/Write-GpuLayout.py. DO NOT EDIT.
 // GpuLayout.generated.lsl for the native tests that compile shader modules as C++. Include it in the
-// namespace that has float2, float3, float4 and uint4.
+// namespace that has float2, float3, float4, uint4 and asuint of a float4.
+// The packet slot of a program's first named attribute word.
+#define LIBERA_PARTICLE_NAMED_SLOT 12u
 struct LiberaParticle
 {
     float4 positionAge; // Position xyz, Age w
@@ -49,4 +51,20 @@ inline LiberaParticle LiberaParticleEmpty()
     p.sizeRotation = float4(0.0, 0.0, 0.0, 0.0);
     p.seedAlive = uint4(0u, 0u, 0u, 0u);
     return p;
+}
+// A fixed attribute by its slot in an LGPK packet, as the bits of its lanes (unused lanes zero).
+inline uint4 LiberaParticleAttribute(LiberaParticle p, uint slot)
+{
+    if (slot == 0u) return asuint(float4(p.positionAge.xyz, 0.0));
+    if (slot == 1u) return asuint(float4(p.velocityLifetime.xyz, 0.0));
+    if (slot == 2u) return asuint(p.color);
+    if (slot == 3u) return asuint(float4(p.sizeRotation.xy, 0.0, 0.0));
+    if (slot == 4u) return asuint(float4(p.sizeRotation.z, 0.0, 0.0, 0.0));
+    if (slot == 5u) return asuint(float4(p.positionAge.w, 0.0, 0.0, 0.0));
+    if (slot == 6u) return asuint(float4(p.velocityLifetime.w, 0.0, 0.0, 0.0));
+    if (slot == 7u) return uint4(p.seedAlive.y != 0u ? 1u : 0u, 0u, 0u, 0u);
+    if (slot == 9u) return asuint(float4(p.sizeRotation.w, 0.0, 0.0, 0.0));
+    if (slot == 10u) return uint4(p.seedAlive.z, 0u, 0u, 0u);
+    if (slot == 11u) return uint4(p.seedAlive.w, 0u, 0u, 0u);
+    return uint4(p.seedAlive.x, 0u, 0u, 0u);
 }

@@ -44,7 +44,8 @@ namespace LiberaFx.Unity
             StringFluid2DTexture = 26;
         internal const uint ValuesParentScopes = 1, ValuesKernelPacket = 2, ValuesRendererRenderGraph = 3,
             ValuesRendererSpriteAnimation = 4, ValuesTopologyCustomPacket = 5, ValuesTopologyCustomInputs = 6,
-            ValuesTopologyRenderGraph = 7, ValuesRendererMaterialParameters = 8; // #300
+            ValuesTopologyRenderGraph = 7, ValuesRendererMaterialParameters = 8, // #300
+            ValuesTopologyPointValues = 9; // #225
 
         // LIBERA_DRAW_* (Renderer.h)
         internal const uint DrawSprite = 0, DrawModel = 1, DrawMetaball = 2, DrawRibbon = 3, DrawDebugText = 4, DrawDebugModel = 5, DrawDecal = 6,

@@ -4,6 +4,7 @@
 #include "LbGpuPayloadDetail.h"
 #include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
 #include "liberafx/engine/Gpu/LbGpuEventSpawn.h"
+#include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
 #include "liberafx/engine/Fields/LbParticleField.h"
 #include "liberafx/engine/Renderer/LbRibbonUv.h"
 #include "liberafx/renderer/Ribbon.h"
@@ -26,8 +27,27 @@ auto in(double value, double minimum, double maximum) noexcept -> bool
     return std::isfinite(value) && value >= minimum && value <= maximum;
 }
 
+// #225 pointValues: [{ slot, type }], a lane each.
+auto pointValues(Reader& reader, const json::Value& entries, const std::string& where, std::uint32_t customStride, TopologyDraw& draw) -> bool
+{
+    if (entries.isNull()) return true;
+    if (!entries.isArray() || entries.size() < 1 || entries.size() > gpu::kLbGpuMaxPointValues || draw.publishOnly)
+        return reader.fail(where, "a drawn ribbon's points hold 1 to 16 particle values");
+    for (auto index = 0u; index < entries.size(); ++index)
+    {
+        const auto& entry = entries.at(index);
+        auto slot = std::int64_t{}, type = std::int64_t{};
+        if (!entry.isObject() || !reader.whole(entry["slot"], 0, gpu::kLbGpuPointValueNone, slot) || !reader.whole(entry["type"], 0, 3, type) ||
+            !gpu::validGpuPointValue(gpu::gpuPointValue(static_cast<std::uint32_t>(slot), static_cast<std::uint32_t>(type)), customStride))
+            return reader.fail(path(where, index), "expected the slot and the type of a scalar attribute, or of a word of a named one");
+        draw.pointValues.push_back(gpu::gpuPointValue(static_cast<std::uint32_t>(slot), static_cast<std::uint32_t>(type)));
+    }
+    draw.valueRows = gpu::gpuPointValueRows(draw.pointValues.size());
+    return true;
+}
+
 auto topologyDraw(Reader& reader, const json::Value& entry, const std::string& where, std::uint32_t capacity,
-    TopologyDraw& draw) -> bool
+    std::uint32_t customStride, TopologyDraw& draw) -> bool
 {
     if (!entry.isObject() || !nodeId(entry["nodeId"], draw.nodeId)) return reader.fail(where + ".nodeId", "expected a node id");
     static const char* const rules[] = {"chain", "trail", "radial", "spatial", "shortestPath", "propagation", "sequential", "custom", nullptr, "surfaceEdges"};
@@ -148,10 +168,12 @@ auto topologyDraw(Reader& reader, const json::Value& entry, const std::string& w
         draw.custom.emplace();
         if (!customTopology(reader, entry["custom"], where + ".custom", *draw.custom)) return false;
     }
+    if (!pointValues(reader, entry["pointValues"], where + ".pointValues", customStride, draw)) return false;
     if (entry.has("renderGraph"))
     {
         draw.renderGraph.emplace();
-        if (!renderProgram(reader, entry["renderGraph"], where + ".renderGraph", RendererKind::Sprite, true, *draw.renderGraph))
+        if (!renderProgram(reader, entry["renderGraph"], where + ".renderGraph", RendererKind::Sprite, true, *draw.renderGraph,
+                static_cast<std::uint32_t>(draw.pointValues.size())))
             return false;
     }
     if (entry.has("drawMatrixRowNodeIds"))
@@ -167,7 +189,7 @@ auto topologyDraw(Reader& reader, const json::Value& entry, const std::string& w
 using namespace gpu_payload_topology_detail;
 
 auto topologyDraws(Reader& reader, const json::Value& delivery, const std::string& where, std::uint32_t capacity,
-    std::vector<TopologyDraw>& out) -> bool
+    std::uint32_t customStride, std::vector<TopologyDraw>& out) -> bool
 {
     out.clear();
     const auto& entries = delivery["topologyDraws"];
@@ -176,7 +198,7 @@ auto topologyDraws(Reader& reader, const json::Value& delivery, const std::strin
     for (auto index = 0u; index < entries.size(); ++index)
     {
         auto draw = TopologyDraw{};
-        if (!topologyDraw(reader, entries.at(index), path(where, index), capacity, draw)) return false;
+        if (!topologyDraw(reader, entries.at(index), path(where, index), capacity, customStride, draw)) return false;
         for (const auto& other : out)
             if (other.nodeId == draw.nodeId) return reader.fail(path(where, index), "duplicate topology draw");
         out.push_back(std::move(draw));

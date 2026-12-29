@@ -72,7 +72,8 @@ struct GpuTopologyDraw {
     sprites::MaterialSource materialSource;
     sprites::MaterialChoice materialChoice;
     std::uint32_t surfaceVertices = 0;
-    std::uint32_t valueRows = 0; // #341 particle values the Procedural Material reads (gpu::TopologyDraw::valueRows)
+    std::uint32_t valueRows = 0; // #341 particle values the Procedural Material and the Render Graph read (gpu::TopologyDraw::valueRows)
+    std::vector<std::uint32_t> pointValues; // #225: of the program's attributes (gpu::TopologyDraw::pointValues)
     // Custom Topology (rule 7): the rule graph's Render-stage register packet, its output row
     // (Link To, Width, Color offsets), wrap and per input (kind, pick, parameter, 0).
     godot::PackedByteArray customPacket;
@@ -158,7 +159,7 @@ struct GpuTopologyResources {
     godot::RID renderProgram; // #128 Render Graph: the packet
     std::uint32_t pointCapacity = 0, width = 1, texels = 0;
     std::uint32_t curvePieces = 1; // GpuTopologyDraw::curvePieces
-    std::uint32_t renderRegisters = 0, renderStride = 0; // as in GpuTopologyDraw
+    std::uint32_t renderRegisters = 0, renderStride = 0, valueRows = 0; // as in GpuTopologyDraw
     // Three float4 a point, then the value rows (#341), rounded up to whole points: what the points buffer holds.
     std::uint32_t pointTriples = 0;
     auto pointBytes() const -> std::uint64_t { return std::uint64_t{48} * pointTriples; }
@@ -176,6 +177,8 @@ struct GpuTopologyResources {
     godot::PackedByteArray cornerRows;
     bool surfaceStale = false;
     std::array<godot::RID, 2> sources{};
+    godot::RID customData; // #225: the program's named attributes, customStride words a particle
+    std::uint32_t customStride = 0;
     std::array<float, 12> pointsToEffect{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
     // #181: a surface draw's triangles (GpuTopologySurface Expand) and the image its material reads, as a metaball's.
     GpuMetaballResources surface;
@@ -253,9 +256,10 @@ void setTopologySurfaceView(std::vector<GpuTopologyResources>& resources, const 
     const float* viewRows, bool orthographic);
 
 // Allocates every draw's buffers and image for the emitter's particle buffer. drawn: the particles its
-// drawn ribbons show (Emitter::drawParticles; the particles themselves without a fixed step).
+// drawn ribbons show (Emitter::drawParticles; the particles themselves without a fixed step). customData: their named attributes.
 auto setupTopologies(godot::RenderingDevice& device, const GpuTopologyPipelines& pipelines, const godot::RID& particles,
-    const godot::RID& drawn, std::uint32_t capacity, const std::vector<GpuTopologyDraw>& draws, std::vector<GpuTopologyResources>& out,
+    const godot::RID& drawn, const godot::RID& customData, std::uint32_t customStride, std::uint32_t capacity,
+    const std::vector<GpuTopologyDraw>& draws, std::vector<GpuTopologyResources>& out,
     godot::String& error) -> Result;
 
 // Records the topology (a list of Core, #574), the ribbon Render Graph (#128) and Publish after the

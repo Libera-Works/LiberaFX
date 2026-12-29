@@ -17,21 +17,22 @@ namespace LiberaFx.Unity
         readonly int stride;
 
         readonly uint[] words;
-        readonly uint registerCount;
+        readonly uint registerCount, valueRows;
         readonly double[] projection = new double[4];
         readonly LiberaGpuKeptBuffers work = new LiberaGpuKeptBuffers(); // its registers and output rows
         GraphicsBuffer program;
 
-        internal LiberaGpuTopologyRenderPass(uint[] words, uint registerCount, uint stride)
+        internal LiberaGpuTopologyRenderPass(uint[] words, uint registerCount, uint stride, uint valueRows)
         {
             this.stride = checked((int)stride);
             this.words = words ?? throw new ArgumentNullException(nameof(words));
             this.registerCount = registerCount;
+            this.valueRows = valueRows;
             LiberaGpuModules.TopologyRender.Load(); // here, not in the first step
         }
 
         /// <summary>
-        /// Evaluates the Render Graph for the points built this step (points: 3 float4 per point, counters[0] = built)
+        /// Evaluates the Render Graph for the points built this step (points: 3 float4 per point and the value rows behind them, counters[0] = built)
         /// and writes them back. camera / effectToWorld give the view in effect world, as the sprite Render Graph.
         /// </summary>
         internal unsafe void Run(GraphicsBuffer points, GraphicsBuffer counters, uint pointCapacity, int curvePieces, float time, int qualityTier,
@@ -54,6 +55,7 @@ namespace LiberaFx.Unity
             item.outputStride = (uint)stride;
             item.qualityTier = (uint)qualityTier; // #109: the same tier + 1 as the simulation and the sprite Render Graph (0 = not provided)
             item.curvePieces = (uint)curvePieces; // #409
+            item.valueRows = valueRows; // #225
             item.time = time;
             item.finishTime = finish.x; // #290
             item.finishProgress = finish.y;

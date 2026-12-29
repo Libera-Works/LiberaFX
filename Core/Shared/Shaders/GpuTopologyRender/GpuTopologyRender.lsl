@@ -94,6 +94,16 @@ uint4 LiberaRenderUniform(uint aux, float3 tangent)
     return uint4(0u, 0u, 0u, 0u);
 }
 
+// #225: a lane of a built point's value rows (0 past the last).
+uint4 LiberaRenderPointLane(uint index, uint lane)
+{
+    uint rows = LIBERA_CONST(ValueRows);
+    uint row = 1u + lane / 4u;
+    if (row >= rows) return uint4(0u, 0u, 0u, 0u);
+    float4 lanes = LIBERA_LOAD(Points, LIBERA_CONST(PointCapacity) * 3u + index * rows + row);
+    return uint4(asuint(lanes[lane % 4u]), 0u, 0u, 0u);
+}
+
 LIBERA_KERNELS
 
 // One thread per strip (its first point's).
@@ -145,7 +155,11 @@ void EvaluateMain(uint3 id)
         uint4 d = LiberaGpuLoadOperand(second.y, LIBERA_CONST(PointCapacity), i);
         uint4 result = uint4(0u, 0u, 0u, 0u);
         if (LiberaGpuPureOperation(op, type, first4, second, a, b, c, d, result)) { }
-        else if (op == 1u) result = aux < LIBERA_PARTICLE_NAMED_SLOT ? LiberaParticleAttribute(p, aux) : uint4(0u, 0u, 0u, 0u);
+        else if (op == 1u)
+        {
+            if (aux < LIBERA_PARTICLE_NAMED_SLOT) result = LiberaParticleAttribute(p, aux);
+            else result = LiberaRenderPointLane(self, aux - LIBERA_PARTICLE_NAMED_SLOT);
+        }
         else if (op == 2u) result = LiberaRenderUniform(aux, tangent);
         else if (op == 18u)
         {

@@ -539,7 +539,7 @@ void gpuBuildParity()
     }
 }
 
-// #341 the value rows of GpuTopology (Planes bits 9-10): behind the points of a looped Chain each point has its particle's
+// #341 the value rows of GpuTopology (Planes bits 9-11): behind the points of a looped Chain each point has its particle's
 // values and the seam the first point's; without the bits nothing is written there. A Trail keeps the values of the moment a
 // point was laid, the cut tail point lies between its neighbours (Random is the older one's), and the head has those of now.
 void gpuParticleValues()
@@ -562,6 +562,10 @@ void gpuParticleValues()
         c.Planes = 1u | (rows << 9u);
         c.Tint = float4(1, 1, 1, 1);
         c.Particles.assign(c.Capacity, LiberaParticle{});
+        // #225: the lanes, by the slots of attributes: a fixed one, words of the named ones (two a particle) as a whole number and
+        // as a bool, one that nothing writes, and from the next row on the second word as it is.
+        c.PointValues = {2, 9, 12 | 1 << 16, 13 | 3 << 16, 65535, 13, 65535, 65535, 65535};
+        c.CustomData.assign(c.Capacity * 2, 0);
         c.PointRows = {float4(1, 0, 0, 0), float4(0, 1, 0, 0), float4(0, 0, 1, 0)};
         c.Meta.assign(c.Capacity, uint4(0, 0, 0, 0));
     };
@@ -576,8 +580,8 @@ void gpuParticleValues()
         LiberaParticleSetSeed(p, 100 + slot);
         LiberaParticleSetAlive(p, true);
         LiberaParticleSetCustom0(p, float(custom));
-        LiberaParticleSetCustom1(p, float(custom + 0.25));
-        LiberaParticleSetCustom2(p, float(custom + 0.5));
+        c.CustomData[slot * 2] = std::uint32_t(-int(custom));
+        c.CustomData[slot * 2 + 1] = asuint(custom + 0.5);
     };
     const auto clear = [](Context& c, std::uint32_t rows)
     {
@@ -586,7 +590,7 @@ void gpuParticleValues()
         c.Counters.assign(16, 0);
     };
 
-    for (const auto rows : {0u, 1u, 2u})
+    for (const auto rows : {0u, 1u, 2u, 3u})
     {
         auto c = Context{};
         setup(c, 0, rows);
@@ -594,7 +598,7 @@ void gpuParticleValues()
         place(c, 0, float3(0, 0, 0), 4, 1);
         place(c, 1, float3(1, 0, 0), 3, 2);
         place(c, 2, float3(1, 1, 0), 2, 3);
-        clear(c, 2); // room for two rows, to see that fewer stay inside theirs
+        clear(c, 3); // room for three rows, to see that fewer stay inside theirs
         run(c, BuildMain);
         LIBERAFX_CHECK(c.Counters[0] == 4 && c.Counters[1] == 3);
         for (auto point = 0u; point < 4; ++point)
@@ -603,7 +607,8 @@ void gpuParticleValues()
             const auto base = c.PointCapacity * 3 + point * rows;
             if (rows > 0)
                 LIBERAFX_CHECK(same(c.Points[base], float4((4.0 - slot) / 8, 4.0 - slot, 8, random(100 + slot))));
-            if (rows > 1) LIBERAFX_CHECK(same(c.Points[base + 1], float4(1.0 + slot, 1.25 + slot, 1.5 + slot, 0)));
+            if (rows > 1) LIBERAFX_CHECK(same(c.Points[base + 1], float4(1.0 + slot, -1.0 - slot, 1, 0)));
+            if (rows > 2) LIBERAFX_CHECK(same(c.Points[base + 2], float4(1.5 + slot, 0, 0, 0)));
         }
         for (auto index = c.PointCapacity * 3 + 4 * rows; index < c.Points.size(); ++index) LIBERAFX_CHECK(c.Points[index].x == -7);
     }
@@ -634,7 +639,7 @@ void gpuParticleValues()
     LIBERAFX_CHECK(near(c.Points[0].x, 0.75) && near(c.Points[3].x, 1) && near(c.Points[6].x, 2) && near(c.Points[9].x, 2.25));
     // Cut twice, at 0.5 and at 0.75: each time between the point and the next one.
     LIBERAFX_CHECK(same(c.Points[base], float4(0.75 / 8, 0.75, 8, seed)));
-    LIBERAFX_CHECK(same(c.Points[base + 1], float4(7.5, 7.75, 8, 0)));
+    LIBERAFX_CHECK(same(c.Points[base + 1], float4(7.5, -7.5, 1, 0)));
     LIBERAFX_CHECK(same(c.Points[base + 2], float4(1.0 / 8, 1, 8, seed)) && near(c.Points[base + 3].x, 10));
     LIBERAFX_CHECK(same(c.Points[base + 4], float4(2.0 / 8, 2, 8, seed)) && near(c.Points[base + 5].x, 20));
     LIBERAFX_CHECK(same(c.Points[base + 6], float4(3.0 / 8, 3, 8, seed)) && near(c.Points[base + 7].x, 30));

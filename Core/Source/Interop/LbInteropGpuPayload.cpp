@@ -547,6 +547,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_topology(
     full.constraint = draw->constraint;
     full.group = draw->group;
     full.surfaceSet = draw->surfaceSet;
+    full.valueRows = draw->valueRows;
     full.maxNeighbors = draw->maxNeighbors;
     full.metric = draw->metric;
     full.falloff = draw->falloff;
@@ -953,6 +954,12 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_values(LiberaGpuPayloadHandl
         if (which == LIBERA_GPU_VALUES_TOPOLOGY_RENDER_GRAPH) return bytes(draw->renderGraph ? draw->renderGraph->packet : nothing);
         const auto count = draw->custom ? draw->custom->inputs.size() * 4 : 0u;
         return copyBytes(count ? draw->custom->inputs.data() : nullptr, count, sizeof(float), destination, capacity, outCount);
+    }
+    case LIBERA_GPU_VALUES_TOPOLOGY_POINT_VALUES:
+    {
+        const auto* draw = topology(payload, owner, index);
+        if (!draw) break;
+        return copyBytes(draw->pointValues.data(), draw->pointValues.size(), sizeof(std::uint32_t), destination, capacity, outCount);
     }
     default: break;
     }
