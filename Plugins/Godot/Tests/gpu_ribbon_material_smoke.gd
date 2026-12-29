@@ -69,6 +69,7 @@ func capture(path: String, engine: bool) -> bool:
 	picture.save_png("res://" + label + ".png")
 	var red := 0
 	var lit := 0
+	var blue := 0
 	for y in picture.get_height():
 		for x in picture.get_width():
 			var color := picture.get_pixel(x, y)
@@ -76,11 +77,16 @@ func capture(path: String, engine: bool) -> bool:
 				red += 1
 			if color.r + color.g + color.b > 0.12:
 				lit += 1
-	print("OBS: ", label, " lit=", lit, " red=", red)
+			if color.b > 0.3:
+				blue += 1
+	print("OBS: ", label, " lit=", lit, " red=", red, " blue=", blue)
 	if not check(player.get_gpu_error() == "", label + ": no GPU error: " + player.get_gpu_error()):
 		return false
 	if engine:
 		if not check(red > 50, label + ": the Engine Material draws the ribbon surface"):
+			return false
+		# The effect draws its particles as blue sprites too, on instances that the GPU builds; the ribbon has no blue.
+		if not check(blue > 100, label + ": the sprites on the ribbon's points are visible (%d blue pixels)" % blue):
 			return false
 	elif not check(lit > 50, label + ": the Procedural Material's ribbon is visible"):
 		return false
