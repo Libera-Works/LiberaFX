@@ -46,6 +46,8 @@ public sealed record GraphSnapshot(
     // the document carries it, so a game can tell which of its assets a transferred package overrides. Null until
     // the document is saved or exported once.
     public Guid? AssetId { get; init; }
+    // #395 the names of the lines of a saved text (root only, kept as AssetId): what it was read from, for the next save. Never a part of the graph.
+    [JsonIgnore] public LiberaFx.Converter.Language.EffectLines? Lines { get; init; }
     // #180 (a Spawnable Group's child graph only): the scope is an Effect node's copy of another effect; each instance
     // ends naturally once idle, as that effect's root does with End automatically when idle (EffectNodeSchema).
     public bool EndWhenIdle { get; init; }
@@ -137,9 +139,9 @@ public sealed record GraphSnapshot(
                 b with { Id = Guid.Empty, Curve = null, ChildGraph = null, Parameters = null, GroupOverrides = null, SignalKeys = null } ||
                 !SignalTimeline.Equal(a.SignalKeys, b.SignalKeys) ||
                 !ParametersEqual(a.Parameters, b.Parameters) ||
-                !GroupExposedItems.OverridesEqual(a.GroupOverrides, b.GroupOverrides) ||
+                !GroupExposedItems.OverridesEqual(a.GroupOverrides, b.GroupOverrides, ignoreKeyIds: true) ||
                 (a.Curve is null) != (b.Curve is null) ||
-                (a.Curve is not null && !a.Curve.Keys.SequenceEqual(b.Curve!.Keys)) ||
+                (a.Curve is not null && !a.Curve.SameKeys(b.Curve!, ignoreIds: true)) ||
                 (a.ChildGraph is null) != (b.ChildGraph is null) ||
                 (a.ChildGraph is not null && !EquivalentIgnoringIds(a.ChildGraph, b.ChildGraph!, ignorePlaces)))
                 return false;

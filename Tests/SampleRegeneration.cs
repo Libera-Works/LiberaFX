@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Project;
@@ -34,7 +33,7 @@ internal static class SampleRegeneration
         var ids = new List<(Guid Made, Guid Saved)>();
         var before = new ProjectFileService().LoadAsync(stream).GetAwaiter().GetResult().Graph;
         Match(made, before);
-        return WithIds(made, ids) with { AssetId = before.AssetId };
+        return WithIds(made, ids) with { AssetId = before.AssetId, Lines = before.Lines };
 
         void Match(GraphSnapshot graph, GraphSnapshot saved)
         {
@@ -90,54 +89,46 @@ internal static class SampleRegeneration
     /// </summary>
     public static void Relayout(string samples)
     {
-        var (options, standard) = (Options, new LiberaFx.Services.Assets.StandardGroupAssetLibrary());
+        var standard = new LiberaFx.Services.Assets.StandardGroupAssetLibrary();
         foreach (var file in Directory.GetFiles(samples, "*.lfx*").Order())
         {
-            var text = File.ReadAllText(file);
-            var document = JsonNode.Parse(text)!;
+            var isModule = Path.GetExtension(file) == LiberaFx.Services.Assets.GroupAssetLibrary.FileExtension;
+            if (!isModule && Path.GetExtension(file) != ProjectFileService.FileExtension) continue;
+            using var stream = new MemoryStream(File.ReadAllBytes(file));
             var graphs = 0;
-            Visit(document);
-            if (graphs == 0) continue;
-            // A project in the form of today (a line for each node, #417) stays in it.
-            if (text.Split('\n', 3)[1].StartsWith('"')) File.WriteAllBytes(file, ProjectFileService.Lines(JsonSerializer.SerializeToUtf8Bytes(document)));
-            else File.WriteAllText(file, document.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
-            Console.WriteLine($"{Path.GetFileNameWithoutExtension(file)}: {graphs} graphs");
-
-            void Visit(JsonNode? json)
+            if (isModule)
             {
-                if (json is JsonArray array) { foreach (var item in array) Visit(item); return; }
-                if (json is not JsonObject value) return;
-                if (value["GroupAsset"] is JsonObject && value["ChildGraph"] is JsonObject copy &&
-                    ArrangedModule(value.Deserialize<GraphNodeSnapshot>(options)!, standard) is { } module)
-                {
-                    var arranged = JsonSerializer.SerializeToNode(module, options)!;
-                    foreach (var part in new[] { "Nodes", "Connections" }) copy[part] = arranged[part]!.DeepClone();
-                    graphs++;
-                }
-                foreach (var item in value.ToArray()) Visit(item.Value);
-                if (value["Nodes"] is not JsonArray nodes || value["Connections"] is not JsonArray edges) return;
-                var (before, wires) = (nodes.Deserialize<GraphNodeSnapshot[]>(options)!, edges.Deserialize<GraphConnectionSnapshot[]>(options)!);
-                var placed = SnapshotLayout.Arrange(before, wires, Frames(before, wires));
-                var changed = false;
-                for (var i = 0; i < placed.Length; i++)
-                {
-                    if (placed[i].X != before[i].X || placed[i].Y != before[i].Y)
-                    {
-                        (nodes[i]!["X"], nodes[i]!["Y"]) = (placed[i].X, placed[i].Y);
-                        changed = true;
-                    }
-                    // A frame fits its cards.
-                    foreach (var size in placed[i].Kind == GraphNodeKind.Comment ? placed[i].Parameters ?? [] : [])
-                        if (size.Id is "width" or "height" &&
-                            (nodes[i]!["Parameters"] as JsonArray)?.FirstOrDefault(entry => (string?)entry!["Id"] == size.Id) is { } stored &&
-                            stored["Value"]!.GetValue<double>() != size.Value.GetDouble())
-                        {
-                            stored["Value"] = JsonNode.Parse(size.Value.GetRawText());
-                            changed = true;
-                        }
-                }
-                if (changed) graphs++;
+                var asset = LiberaFx.Services.Assets.GroupAssetLibrary.ReadAsset(stream);
+                var arranged = Visit(asset.Graph);
+                if (graphs > 0) File.WriteAllBytes(file, LiberaFx.Services.Assets.GroupAssetLibrary.SerializeAsset(asset with { Graph = arranged }));
             }
+            else
+            {
+                var project = ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult();
+                var arranged = Visit(project.Graph);
+                if (graphs > 0) File.WriteAllBytes(file, ProjectDocumentWriter.Project(arranged, project.History?.Pack(), project.Dependencies, out _));
+            }
+            if (graphs > 0) Console.WriteLine($"{Path.GetFileNameWithoutExtension(file)}: {graphs} graphs");
+
+            GraphSnapshot Visit(GraphSnapshot graph)
+            {
+                var nodes = graph.Nodes.Select(node =>
+                {
+                    if (ArrangedModule(node, standard) is { } module)
+                    {
+                        node = node with { ChildGraph = node.ChildGraph! with { Nodes = module.Nodes, Connections = module.Connections } };
+                        graphs++;
+                    }
+                    return node.ChildGraph is { } child ? node with { ChildGraph = Visit(child) } : node;
+                }).ToArray();
+                var wires = graph.Connections.ToArray();
+                var placed = SnapshotLayout.Arrange(nodes, wires, Frames(nodes, wires));
+                // A frame fits its cards.
+                if (placed.Zip(nodes).Any(pair => pair.First.X != pair.Second.X || pair.First.Y != pair.Second.Y || !Sizes(pair.First).SequenceEqual(Sizes(pair.Second)))) graphs++;
+                return graph with { Nodes = placed };
+            }
+            static IEnumerable<string> Sizes(GraphNodeSnapshot node) => node.Kind != GraphNodeKind.Comment ? []
+                : (node.Parameters ?? []).Where(item => item.Id is "width" or "height").Select(item => item.Id + item.Value.GetRawText());
         }
     }
 

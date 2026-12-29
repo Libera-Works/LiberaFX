@@ -39,7 +39,7 @@ public static class EffectReader
 {
     /// <summary>The kind of a closed line. Unknown nodes of one kind share their pins, so each text has a kind of its own.</summary>
     public const string ClosedPrefix = "UnreadLine:";
-    internal const string ClosedText = "text", ClosedData = "data";
+    internal const string ClosedText = "text", ClosedData = "data", ClosedReason = "reason";
     /// <summary>For a closed line in an 'on' that no Signal reaches, and for a closed 'on': how many lines stand in it.</summary>
     internal const string ClosedInside = "inside", ClosedLines = "lines";
     private const string Unread = "unread";
@@ -178,7 +178,7 @@ public static class EffectReader
         public EffectRead Run()
         {
             var root = Build(EffectFile.Main, null, 0);
-            root = Settings(root, file.Settings, "settings") with { AssetId = file.AssetId };
+            root = Settings(root, file.Settings, "settings");
             foreach (var (path, text) in file.Graphs)
                 if (!_read.Contains(path))
                 {
@@ -197,7 +197,7 @@ public static class EffectReader
                 loose = new() { Rest = file.Rest };
                 foreach (var (path, text) in _loose) loose.Graphs.Add(path, text);
             }
-            return new(root, _names, _problems, loose);
+            return new(root with { AssetId = file.AssetId, Lines = new(_names, loose) }, _names, _problems, loose);
         }
 
         private static GraphSnapshot Settings(GraphSnapshot graph, JsonObject settings, string where)
@@ -253,17 +253,18 @@ public static class EffectReader
         internal Guid Id(string path, string line, out bool taken)
         {
             var key = EffectFile.Path(path, line);
-            var id = file.Ids.TryGetValue(key, out var saved) ? saved : DerivedId(file.AssetId, key);
+            var id = file.Graphs[path].Ids.TryGetValue(line, out var saved) ? saved : DerivedId(file.AssetId, key);
             taken = !_ids.Add(id);
             for (var next = 2; taken && !_ids.Add(id = DerivedId(file.AssetId, $"{key}#{next}")); next++) { }
             _names[id] = line;
             return id;
         }
 
-        internal Guid CommentId(JsonNode? saved, string path, int index)
+        internal Guid KeyId(string path, string line, int index) => DerivedId(file.AssetId, $"{EffectFile.Path(path, line)}#key{index}");
+
+        internal Guid CommentId(string path, int index)
         {
-            var id = saved is JsonValue value && value.TryGetValue(out string? words) && Guid.TryParse(words, out var given) && given != Guid.Empty
-                ? given : DerivedId(file.AssetId, $"{path}#comment{index}");
+            var id = DerivedId(file.AssetId, $"{path}#comment{index}");
             for (var next = 2; !_ids.Add(id); next++) id = DerivedId(file.AssetId, $"{path}#comment{index}#{next}");
             return id;
         }
@@ -306,6 +307,8 @@ public static class EffectReader
         /// <summary>The 'on' that this one stands in, where it cannot.</summary>
         public Row? Nested { get; set; }
         public GraphNodeSnapshot Node { get; set; } = null!;
+        /// <summary>How many keys of curves have their ids.</summary>
+        public int Keys { get; set; }
         public NodePins Pins { get; set; } = null!;
         public bool IsBlock => Closed is null && Line?.Form is LineForm.On or LineForm.End;
     }
@@ -318,7 +321,7 @@ public static class EffectReader
         private readonly List<EffectProblem> _notes = [];
         private List<GraphConnectionSnapshot> _wires = [];
         private List<(Row Row, int Column)> _places = [];
-        private HashSet<string> _bare = [];
+        private readonly GraphNodeDefinition? _owner = owner is { } card ? GraphNodeDefinition.Find(card) : null;
         private bool _changed;
 
         private void Close(Row row, int column, string message)
@@ -333,7 +336,6 @@ public static class EffectReader
 
         public GraphSnapshot Run()
         {
-            _bare = [.. (text.Today["noParameters"] as JsonArray ?? []).Select(Text).OfType<string>()];
             Lines();
             foreach (var row in _rows.Where(row => !row.IsBlock)) Open(row);
             // A line that is closed changes what the others can do with it, so they are looked at again. Each turn closes at least one.
@@ -549,6 +551,7 @@ public static class EffectReader
         private GraphNodeSnapshot Node(Row row, GraphNodeDefinition? definition, bool typed)
         {
             var line = row.Line!;
+            row.Keys = 0;
             var values = row.Data["values"] as JsonObject ?? [];
             var held = row.Data["held"] as JsonObject ?? [];
             var used = new HashSet<string>(StringComparer.Ordinal);
@@ -594,7 +597,7 @@ public static class EffectReader
                     if (overrides.Any(other => other.ItemId == item)) throw LineParser.Error(argument.Column, $"{name} has two values.");
                     overrides.Add(new(item, value.Kind switch
                     {
-                        LiteralKind.Data => Components(values[name], name, argument.Column),
+                        LiteralKind.Data => Components(values[name], name, argument.Column, row),
                         LiteralKind.Choice => throw LineParser.Error(value.Column, "A choice of a module is written as its number."),
                         _ => [new(Element(value.Json))]
                     }));
@@ -633,14 +636,20 @@ public static class EffectReader
                 if (!used.Contains(name)) throw LineParser.Error(line.WordColumn, $"The data of this line has a value for {name}, which the line does not name ('{name}: @').");
             foreach (var (name, _) in held)
                 if (!used.Contains("held " + name)) throw LineParser.Error(line.WordColumn, $"The data of this line holds a value for {name}, but no wire ends there.");
+            IReadOnlyList<NodeParameterSnapshot> given = parameters;
+            if (EffectCalls.IsRenderer(definition, RenderGraphSchema.RendererTypeParameter)) given = EffectForm.WithRenderer(given, _owner);
+            if (definition is not null && EffectForm.IsLinked(definition.Kind) && text.Links.TryGetValue(row.Name, out var link)) given = EffectForm.WithLink(given, link.ToString("D"));
             if (typed && definition is not null) row.Kind = definition.Kind;
             var made = new GraphNodeSnapshot(row.Id, row.Kind, row.Name, 0, 0, definition?.PortType ?? "Float", definition?.PortCategory ?? GraphPortCategory.Parameter,
-                ChildGraph: row.Child, Parameters: parameters.Count == 0 && _bare.Contains(row.Name) ? null : parameters);
+                ChildGraph: row.Child, Parameters: given);
             var rest = new JsonObject(row.Data.Where(pair => pair.Key is not ("values" or "held")).Select(pair => new KeyValuePair<string, JsonNode?>(pair.Key, pair.Value?.DeepClone())));
             if (rest.Count > 0)
             {
                 foreach (var name in new[] { "Id", "Kind", "Name", "X", "Y", "ChildGraph", "Parameters" })
                     if (rest.ContainsKey(name)) throw LineParser.Error(line.WordColumn, $"The data of this line has {name}, which stands in the code.");
+                AddKeyIds(rest, row);
+                foreach (var item in rest["GroupOverrides"] as JsonArray ?? [])
+                    foreach (var component in item?["Components"] as JsonArray ?? []) AddKeyIds(component, row);
                 rest["Id"] = made.Id.ToString("D");
                 rest["Kind"] = made.Kind.Value;
                 rest["Name"] = made.Name;
@@ -670,8 +679,17 @@ public static class EffectReader
                 : throw LineParser.Error(column, $"There is no choice '{name}' for {Words.Pin(parameter.Id)}. There are: {List(values.Select(item => item.Name))}.");
         }
 
-        private static IReadOnlyList<GroupInstanceComponent> Components(JsonNode? saved, string name, int column)
+        /// <summary>The keys of a curve have no ids in the text.</summary>
+        private void AddKeyIds(JsonNode? curved, Row row)
         {
+            foreach (var key in curved?["Curve"]?["Keys"] as JsonArray ?? [])
+                if (key is JsonObject saved && !saved.ContainsKey("Id")) saved["Id"] = all.KeyId(path, row.Name, row.Keys++).ToString("D");
+        }
+
+        private IReadOnlyList<GroupInstanceComponent> Components(JsonNode? saved, string name, int column, Row row)
+        {
+            saved = saved?.DeepClone();
+            foreach (var component in (saved as JsonObject)?["components"] as JsonArray ?? []) AddKeyIds(component, row);
             try { return (saved as JsonObject)?["components"]?.Deserialize<List<GroupInstanceComponent>>(Options) ?? throw new JsonException("no components"); }
             catch (Exception error) when (error is JsonException or InvalidOperationException or FormatException)
             {
@@ -821,7 +839,7 @@ public static class EffectReader
                 var ports = _wires.Where(wire => wire.TargetNodeId == row.Id).Select(wire => "in " + wire.TargetPortId)
                     .Concat(_wires.Where(wire => wire.SourceNodeId == row.Id).Select(wire => "out " + wire.SourcePortId)).Distinct().Order(StringComparer.Ordinal);
                 row.Kind = new(ClosedPrefix + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(row.Raw + "\n" + string.Join('\n', ports)))[..16]));
-                row.Node = row.Node with { Kind = row.Kind };
+                row.Node = row.Node with { Kind = row.Kind, Parameters = [.. row.Node.Parameters!, new(ClosedReason, "Json", JsonSerializer.SerializeToElement(row.Closed))] };
                 if (row.Inside > 0) row.Node = row.Node with { Parameters = [.. row.Node.Parameters!, new(ClosedLines, "int", JsonSerializer.SerializeToElement(row.Inside))] };
                 if (row.Trigger is not null && _places.All(place => place.Row != row)) row.Node = row.Node with { Parameters = [.. row.Node.Parameters!, new(ClosedInside, "bool", Element("true"))] };
             }
@@ -847,14 +865,14 @@ public static class EffectReader
             }
             if (missing.Count > 0) Arrange(nodes, missing);
             Comments(nodes);
-            return new(nodes, Ordered(_wires));
+            var byId = rows.ToDictionary(row => row.Id, row => row.Pins.Definition);
+            return new(nodes, EffectForm.Wires(nodes, _wires, node => byId.GetValueOrDefault(node.Id)));
         }
 
         private static double? Number(JsonNode? node) => node is JsonValue value && value.GetValueKind() == JsonValueKind.Number && value.TryGetValue(out double number) && double.IsFinite(number) ? number : null;
 
         private void Types(Row[] rows)
         {
-            var saved = text.Today["types"] as JsonObject ?? [];
             GraphSnapshot Graph() => new(rows.Select(row => row.Node).ToArray(), _wires);
             IReadOnlyDictionary<Guid, GraphNodeDefinition>? resolved = null;
             try
@@ -862,23 +880,10 @@ public static class EffectReader
                 foreach (var row in rows)
                     if (row.Closed is null && GraphPolymorphism.TryFamily(row.Kind, out _)) row.Node = row.Node with { IsPolymorphic = true };
                 resolved = GraphPolymorphism.Resolve(Graph());
-                foreach (var row in rows)
+                foreach (var row in rows.Where(row => row.Closed is null && row.Line!.Form == LineForm.Output))
                 {
-                    if (row.Closed is not null) continue;
-                    if (row.Line!.Form == LineForm.Output)
-                    {
-                        var wire = _wires.First(item => item.TargetNodeId == row.Id);
-                        if (resolved[wire.SourceNodeId].GetOutputPortType(wire.SourcePortId) is { } type && OutputDefinition(type) is { } output) row.Node = Node(row, output, true);
-                        continue;
-                    }
-                    if (!row.Node.IsPolymorphic || !GraphPolymorphism.TryFamily(row.Kind, out var family)) continue;
-                    var domain = family.DomainInputs.First();
-                    var variant = family.Variants[resolved[row.Id].GetInputPortType(domain)!];
-                    var isBase = variant.Kind == family.BaseKind;
-                    var choice = Text(saved[row.Name]);
-                    if (choice == "open" || !isBase && row.Line.Form == LineForm.Call && choice != "fixed") continue;
-                    if (isBase || row.Line.Form == LineForm.Call) row.Node = row.Node with { IsPolymorphic = false };
-                    else if (choice == "fixed" || Fits(row, variant, resolved)) row.Node = Node(row, variant, true);
+                    var wire = _wires.First(item => item.TargetNodeId == row.Id);
+                    if (resolved[wire.SourceNodeId].GetOutputPortType(wire.SourcePortId) is { } type && OutputDefinition(type) is { } output) row.Node = Node(row, output, true);
                 }
                 resolved = GraphPolymorphism.Resolve(Graph());
             }
@@ -900,13 +905,6 @@ public static class EffectReader
             }
         }
 
-        /// <summary>Everything in the calculation has the type already, so nothing has to follow a wire.</summary>
-        private bool Fits(Row row, GraphNodeDefinition variant, IReadOnlyDictionary<Guid, GraphNodeDefinition> resolved) =>
-            row.Line!.Arguments.Select((argument, index) => (argument, id: index == 0 ? "a" : "b")).All(item => item.argument.Value is LiteralOperand value
-                ? variant.Parameters.FirstOrDefault(parameter => parameter.Id == item.id) is { } parameter && TypeOf(value, parameter.Type) is not null
-                : _wires.Where(wire => wire.TargetNodeId == row.Id && wire.TargetPortId == item.id)
-                    .All(wire => resolved[wire.SourceNodeId].GetOutputPortType(wire.SourcePortId) == variant.GetInputPortType(item.id)));
-
         /// <summary>Cards without a place: arranged among themselves, below the others.</summary>
         private void Arrange(List<GraphNodeSnapshot> nodes, HashSet<Guid> missing)
         {
@@ -926,7 +924,6 @@ public static class EffectReader
         private void Comments(List<GraphNodeSnapshot> nodes)
         {
             var definition = GraphNodeDefinition.Find(GraphNodeKind.Comment)!;
-            var made = new List<(int Index, GraphNodeSnapshot Node)>();
             for (var index = 0; index < text.Comments.Count; index++)
             {
                 var where = $"graphs/{path}/comments: the comment {index + 1}";
@@ -943,20 +940,10 @@ public static class EffectReader
                     else throw new InvalidDataException($"{where}: {name} cannot be read.");
                     if (!NodeParameter.IsValidValue(parameters[^1].Type, parameters[^1].Value)) throw new InvalidDataException($"{where}: {name} has a value that it does not take.");
                 }
-                if (parameters is null && comment.ContainsKey("values")) parameters = [];
-                made.Add(((int)Math.Clamp(Number(comment["index"]) ?? int.MaxValue, 0, int.MaxValue), new(all.CommentId(comment["id"], path, index), definition.Kind,
+                nodes.Add(new(all.CommentId(path, index), definition.Kind,
                     Text(comment["title"]) is { } title && !string.IsNullOrWhiteSpace(title) ? title : definition.Name, Number(comment["x"]) ?? 0, Number(comment["y"]) ?? 0,
-                    definition.PortType, definition.PortCategory, Parameters: parameters)));
+                    definition.PortType, definition.PortCategory, Parameters: parameters ?? []));
             }
-            foreach (var (index, node) in made.OrderBy(item => item.Index)) nodes.Insert(Math.Min(index, nodes.Count), node);
-        }
-
-        /// <summary>The order that the wires had in the graph (<see cref="EffectGraphText.Today"/>), when it still belongs to these wires.</summary>
-        private IReadOnlyList<GraphConnectionSnapshot> Ordered(List<GraphConnectionSnapshot> wires)
-        {
-            if (text.Today["wires"] is not JsonArray order || order.Count != wires.Count) return wires;
-            var places = order.Select(item => item is JsonValue value && value.TryGetValue(out int index) ? index : -1).ToArray();
-            return places.Order().SequenceEqual(Enumerable.Range(0, wires.Count)) ? places.Select(index => wires[index]).ToArray() : wires;
         }
     }
 }

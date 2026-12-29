@@ -1,8 +1,12 @@
+using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using LiberaFx.Conversion;
+using LiberaFx.Converter.Language;
+using LiberaFx.Models;
 using LiberaFx.Models.Commands;
+using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.PointSets;
 using LiberaFx.Services.Sprite;
@@ -23,8 +27,8 @@ public sealed record UpgradedFile(string Path, UpgradeState State, int FromVersi
     public bool HasSealedNodes => Notes.Any(note => note.Kind == ConversionNoteKind.CouldNotConvert);
 }
 
-/// <summary>#564: converts projects, modules and libraries on disk for good, with every step of their Undo histories. It changes the raw
-/// JSON, so nothing that the reader does not know is lost, and opens the result once in memory before it writes it.</summary>
+/// <summary>#564: converts projects, modules and libraries on disk for good, with every step of their Undo histories. It opens the result once in memory
+/// before it writes it, and says in the report what of the old file it did not know.</summary>
 public static class FileUpgrade
 {
     private const string Project = ".lfxproj";
@@ -65,16 +69,9 @@ public static class FileUpgrade
     private static async Task<UpgradedFile> OneAsync(string path, bool write, Func<string, string?>? refuse)
     {
         var original = await File.ReadAllBytesAsync(path);
-        var file = FileConversion.Chain.Convert(original); // also without a step: a file of a newer version is not current
-        var report = new UpgradedFile(path, UpgradeState.Current, file.FromVersion, file.Result.Notes);
-        // A file in today's form may still hold old blocks: opening and saving it does not convert them.
-        var document = FileConversion.Chain.HasSteps ? JsonNode.Parse(file.Bytes.Span, null, new() { MaxDepth = 256 })!.AsObject() : null;
-        var history = document is not null && ConvertHistory(document, ref report);
-        if (!file.Result.Changed && !history) return report;
-
+        var (bytes, report) = Path.GetExtension(path).ToLowerInvariant() is Project or GroupAssetLibrary.FileExtension ? AsText(path, original) : Library(path, original);
+        if (bytes is null) return report;
         report = report with { State = UpgradeState.Converted };
-        var indented = original.AsSpan(0, Math.Min(original.Length, 8)).IndexOf((byte)'\n') >= 0;
-        var bytes = JsonSerializer.SerializeToUtf8Bytes(document, new JsonSerializerOptions { MaxDepth = 256, WriteIndented = indented, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
         await RequireOpensAsync(path, bytes);
         if (!write) return report;
         if (refuse?.Invoke(path) is { } reason) throw new IOException(reason);
@@ -82,19 +79,81 @@ public static class FileUpgrade
         try
         {
             await File.WriteAllBytesAsync(temporary, bytes);
+            var written = await File.ReadAllBytesAsync(temporary);
+            if (!bytes.AsSpan().SequenceEqual(written)) throw new IOException("The file on the disk is not what was written. The old file was left as it is.");
             var now = await File.ReadAllBytesAsync(path);
             if (!original.AsSpan().SequenceEqual(now)) throw new IOException("The file changed while it was converted. Run this again.");
-            var kept = FileConversion.KeepOriginal(path, file.FromVersion);
+            var kept = FileConversion.KeepOriginal(path, report.FromVersion);
             File.Move(temporary, path, overwrite: true);
             return report with { KeptAs = kept };
         }
         finally { File.Delete(temporary); }
     }
 
-    // A block with a sealed card in it is looked at each time; it counts only when something in it changes.
-    private static bool ConvertHistory(JsonObject document, ref UpgradedFile report)
+    /// <summary>#395: a project or a module, whose graphs are text now. Null when nothing in it is old.</summary>
+    private static (byte[]? Bytes, UpgradedFile Report) AsText(string path, byte[] original)
     {
-        if (document["History"] is not JsonObject history || history["Archives"] is not JsonArray blocks) return false;
+        var isProject = Path.GetExtension(path).Equals(Project, StringComparison.OrdinalIgnoreCase);
+        EffectFile text;
+        ConvertedFile conversion;
+        var lost = 0;
+        if (EffectFile.Is(original))
+        {
+            text = EffectFile.Read(original);
+            var read = EffectReader.Read(text);
+            conversion = new(original, FormatVersions.Project, new(false, []));
+            if (EarlierForm.Steps(read.Graph) is { } steps)
+            {
+                conversion = conversion with { Result = steps.Result };
+                if (steps.Result.Changed) text = Beside(EffectPrinter.Print(steps.Graph), text);
+            }
+        }
+        else
+        {
+            var raw = JsonNode.Parse(original, null, new() { MaxDepth = 256 })!.AsObject();
+            GraphSnapshot graph;
+            if (isProject) (graph, _, conversion) = EarlierForm.Project(original);
+            else
+            {
+                (var module, conversion) = EarlierForm.Module(original);
+                graph = module.Graph with { AssetId = module.Id };
+            }
+            text = EffectPrinter.Print(graph);
+            if (!isProject) text.Module = new() { ["name"] = raw["Name"]?.DeepClone(), ["revision"] = raw["Revision"]?.DeepClone(), ["locked"] = raw["Locked"]?.DeepClone() ?? false };
+            text.Dependencies = raw["Dependencies"]?.DeepClone();
+            // Undo steps of the form before the compressed one are not read, so they go, as with a save; the original has them.
+            var steps = raw["History"]?["Entries"] as JsonArray ?? [];
+            if (steps.All(entry => entry is not JsonObject step || !step.ContainsKey("State"))) text.History = raw["History"]?.DeepClone();
+            else if (steps.Count > 1) lost = steps.Count;
+        }
+        var report = new UpgradedFile(path, UpgradeState.Current, conversion.FromVersion, conversion.Result.Notes);
+        // A file in today's form may still hold old blocks: opening and saving it does not convert them.
+        var old = FileConversion.Chain.HasSteps && ConvertHistory(text.History as JsonObject, ref report);
+        if (lost > 0) report = report with { LostSteps = lost };
+        return (conversion.Result.Changed || old ? Encoding.UTF8.GetBytes(text.Write()) : null, report);
+    }
+
+    private static EffectFile Beside(EffectFile file, EffectFile before)
+    {
+        (file.Module, file.Dependencies, file.History) = (before.Module, before.Dependencies, before.History);
+        return file;
+    }
+
+    /// <summary>A library of points or sprites: its graph is JSON.</summary>
+    private static (byte[]? Bytes, UpgradedFile Report) Library(string path, byte[] original)
+    {
+        var file = FileConversion.Chain.Convert(original); // also without a step: a file of a newer version is not current
+        var report = new UpgradedFile(path, UpgradeState.Current, file.FromVersion, file.Result.Notes);
+        if (!file.Result.Changed) return (null, report);
+        var indented = original.AsSpan(0, Math.Min(original.Length, 8)).IndexOf((byte)'\n') >= 0;
+        return (JsonSerializer.SerializeToUtf8Bytes(JsonNode.Parse(file.Bytes.Span, null, new() { MaxDepth = 256 }),
+            new JsonSerializerOptions { MaxDepth = 256, WriteIndented = indented, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }), report);
+    }
+
+    // A block with a sealed card in it is looked at each time; it counts only when something in it changes.
+    private static bool ConvertHistory(JsonObject? history, ref UpgradedFile report)
+    {
+        if (history?["Archives"] is not JsonArray blocks) return false;
         var (changed, steps, lost) = (0, 0, 0);
         for (var index = 0; index < blocks.Count; index++)
         {

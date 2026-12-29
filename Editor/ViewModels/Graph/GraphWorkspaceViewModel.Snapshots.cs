@@ -11,6 +11,9 @@ public sealed partial class GraphWorkspaceViewModel
     // takes it away, and every snapshot carries it.
     public Guid? AssetId { get; set; }
 
+    // #395: the names of the lines in the project's file, outside the undo history in the same way.
+    public LiberaFx.Converter.Language.EffectLines? Lines { get; set; }
+
     public GraphSnapshot CreateSnapshot()
     {
         if (!ReferenceEquals(_document, this))
@@ -40,7 +43,8 @@ public sealed partial class GraphWorkspaceViewModel
             CurveLut = _rootSnapshot.CurveLut,
             PreviewRange = _rootSnapshot.PreviewRange,
             PreviewMotion = _rootSnapshot.PreviewMotion,
-            AssetId = AssetId
+            AssetId = AssetId,
+            Lines = Lines
         };
         return _rootSnapshot;
     }
@@ -373,6 +377,7 @@ public sealed partial class GraphWorkspaceViewModel
         _hierarchyCache.Clear();
         _rootSnapshot = snapshot;
         AssetId = snapshot.AssetId;
+        Lines = snapshot.Lines;
         _graphPath.Clear();
         RestoreCurrentGraph(snapshot);
         RefreshBreadcrumbs();

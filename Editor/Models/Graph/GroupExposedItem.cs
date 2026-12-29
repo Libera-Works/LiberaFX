@@ -61,7 +61,7 @@ public static class GroupExposedItems
         }
     }
 
-    public static bool OverridesEqual(IReadOnlyList<GroupInstanceValue>? left, IReadOnlyList<GroupInstanceValue>? right)
+    public static bool OverridesEqual(IReadOnlyList<GroupInstanceValue>? left, IReadOnlyList<GroupInstanceValue>? right, bool ignoreKeyIds = false)
     {
         if (left is null || right is null) return left is null && right is null;
         if (left.Count != right.Count) return false;
@@ -71,7 +71,7 @@ public static class GroupExposedItems
                 (component.First.Value is null && component.Second.Value is null ||
                  component.First.Value is { } a && component.Second.Value is { } b && JsonElement.DeepEquals(a, b)) &&
                 (component.First.Curve is null && component.Second.Curve is null ||
-                 component.First.Curve is { } c && component.Second.Curve is { } d && c.Keys.SequenceEqual(d.Keys))));
+                 component.First.Curve is { } c && component.Second.Curve is { } d && c.SameKeys(d, ignoreKeyIds))));
     }
 
     /// <summary>The names of a use's own values that have no place in a newer version of its group: the exposed item is

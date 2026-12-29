@@ -19,7 +19,7 @@ public static class ProjectDependencyCollector
             {
                 if (node.GroupAsset is { } group)
                     groups[group.Id] = Math.Max(groups.GetValueOrDefault(group.Id), group.Revision);
-                if (!core.Contains(node.Kind) && !UnknownNodes.IsSealed(node.Kind) && !custom.ContainsKey(node.Kind.Value))
+                if (!core.Contains(node.Kind) && !UnknownNodes.IsSealed(node.Kind) && !UnknownNodes.IsUnreadLine(node.Kind) && !custom.ContainsKey(node.Kind.Value))
                 {
                     var definition = GraphNodeDefinition.Find(node.Kind);
                     custom[node.Kind.Value] = definition is null || UnknownNodes.IsUnknown(definition)

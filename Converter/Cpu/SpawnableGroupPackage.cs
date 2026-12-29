@@ -192,7 +192,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
 
     public static SpawnableGroupPackage Compile(GraphSnapshot graph, bool includePreviewSignalKeys = false,
         IRenderResourceBindingContext? resourceContext = null, VfxCompileOptions? options = null) =>
-        CompileCore(graph, includePreviewSignalKeys, resourceContext, options);
+        CompileCore(LiberaFx.Converter.Language.EffectForm.Of(graph), includePreviewSignalKeys, resourceContext, options); // #395: the same before and after it was saved
 
     private static void RefuseGroupWarmup(GraphSnapshot graph)
     {

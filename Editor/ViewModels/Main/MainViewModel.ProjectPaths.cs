@@ -124,7 +124,7 @@ public partial class MainViewModel
                      catch (Exception ex) when (ex is IOException or InvalidDataException or KeyNotFoundException or UnauthorizedAccessException or InvalidOperationException) { return null; }
                  }))
             Log.Add("Project", LocalizationService.Shared.Get("Messages.ProjectDependencyIssue", name, issue));
-        var unknown = UnknownNodes.Find(project.Graph).Count(node => !UnknownNodes.IsSealed(node.Kind));
+        var unknown = UnknownNodes.Find(project.Graph).Count(node => !UnknownNodes.IsSealed(node.Kind) && !UnknownNodes.IsUnreadLine(node.Kind));
         if (unknown > 0) Log.Add("Project", LocalizationService.Shared.Get("Messages.ProjectUnknownNodes", name, unknown));
         var operators = GpuParticleEditorService.MissingOperators(project.Graph).Select(item => GpuOperatorNames.FullName(item.Node.Op)).ToArray();
         if (operators.Length > 0)
@@ -152,6 +152,7 @@ public partial class MainViewModel
             Log.Add("Project", document.HistoryNote);
         }
         if (project.Conversion is { Result.Changed: true } conversion) TellConversion(document, conversion);
+        if (project.Problems.Count > 0) TellProblems(document, project.Problems);
         return document;
     }
 }

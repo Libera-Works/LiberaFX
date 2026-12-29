@@ -278,11 +278,11 @@ internal static class GlobalGameIoTests
     internal static void WriteProject(string path, GraphSnapshot graph)
     {
         var state = Guid.NewGuid();
-        var document = new LiberaFx.Models.Project.LiberaFxProjectDocument
+        var document = new LiberaFx.Models.Project.EarlierProject
         {
-            Nodes = graph.Nodes.Select(node => new LiberaFx.Models.Project.LiberaFxProjectNode(node.Id, node.Name, node.Kind.ToString(), node.X, node.Y,
+            Nodes = graph.Nodes.Select(node => new LiberaFx.Models.Project.EarlierNode(node.Id, node.Name, node.Kind.ToString(), node.X, node.Y,
                 node.Curve, node.ChildGraph, node.Parameters, node.GroupAsset, node.IsPolymorphic, node.GroupOverrides)).ToList(),
-            Connections = graph.Connections.Select(edge => new LiberaFx.Models.Project.LiberaFxProjectConnection(edge.SourceNodeId, edge.TargetNodeId, edge.TargetPortId, edge.SourcePortId)).ToList(),
+            Connections = graph.Connections.Select(edge => new LiberaFx.Models.Project.EarlierConnection(edge.SourceNodeId, edge.TargetNodeId, edge.TargetPortId, edge.SourcePortId)).ToList(),
             AssetId = graph.AssetId, AutoDestroyWhenIdle = graph.AutoDestroyWhenIdle,
             History = new(state, state, Guid.NewGuid(), 1, [new(state, null, null, Path.GetFileName(path), "Main", false, graph)])
         };

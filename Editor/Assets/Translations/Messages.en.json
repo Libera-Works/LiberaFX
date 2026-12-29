@@ -218,6 +218,7 @@
   "Messages.ProjectHistoryOldForm": "{0}: The undo steps in this file are in the form of an earlier version and were left out. The effect itself is complete. The file keeps them until you save it.",
   "Messages.ProjectHistoryDamaged": "{0}: {1} undo history entries were damaged and left out. The effect itself is complete; undo goes to the last good state.",
   "Messages.ProjectHistoryNotSaved": "{0} was saved without its undo history, as the settings say. Undo works until you close it.",
+  "Messages.ProjectUnreadLines": "{0}: {1} lines of the file cannot be read. They are closed cards and stay in the file as they are. The first: {2}",
   "Messages.ProjectUnknownNodes": "{0}: {1} unknown node(s) whose definition is missing. They are kept; export is refused until they are installed or replaced.",
   "Messages.ConvertingHistory": "Converting the Undo history of an earlier version: {0} of {1} steps...",
   "Messages.ProjectConverted": "{0} was in the form of an earlier version and is converted here: {1} changed, {2} to check, {3} could not be converted. The file changes when you save it; the original is then kept beside it.",

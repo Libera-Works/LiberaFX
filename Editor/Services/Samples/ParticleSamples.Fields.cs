@@ -142,7 +142,7 @@ public static partial class ParticleSamples
         var particle = new Builder();
         particle.AddChild("CpuParticleSpawn", "Spawn", spawn.Graph);
         particle.AddChild("CpuParticleUpdate", "Update", update.Graph);
-        var draw = particle.Add("CpuParticleSpriteDraw", "Sprite", ("assetPath", "string", ""), ("textureSource", "enum:ab42721e-d2c3-43e9-a96d-c80000000001", 0));
+        var draw = particle.Add("CpuParticleSpriteDraw", "Sprite");
         particle.Wire(particle.Add("CpuParticleInputMaterial", "Material"), draw, "material", "value");
         return particle.Graph;
     }
@@ -228,8 +228,7 @@ public static partial class ParticleSamples
         var draw = stretch > 0
             ? particle.AddChild("CpuParticleSpriteDraw", "Glow", WithStretch(RenderGraphPresets.Apply(
                 GraphNodeDefinition.All.Single(item => item.TypeName == "CpuParticleSpriteDraw").Kind, null, RenderGraphPresets.StretchBySpeed), stretch))
-            : particle.Add("CpuParticleSpriteDraw", "Glow", ("assetPath", "string", ""),
-                ("textureSource", "enum:ab42721e-d2c3-43e9-a96d-c80000000001", 0));
+            : particle.Add("CpuParticleSpriteDraw", "Glow");
         particle.Wire(material, draw, "material", "value");
         return particle.Graph;
     }

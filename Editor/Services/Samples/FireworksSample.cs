@@ -30,21 +30,8 @@ public static class FireworksSample
         "Execution: editor-native C++ lifecycle; UE renders evaluated values.";
     public static Task SaveAsync(Stream stream)
     {
-        var graph = Create();
-        var stateId = Guid.NewGuid();
-        var document = new LiberaFxProjectDocument
-        {
-            Nodes = graph.Nodes.Select(node => new LiberaFxProjectNode(node.Id, node.Name, node.Kind.Value,
-                node.X, node.Y, node.Curve, node.ChildGraph, node.Parameters, node.GroupAsset, node.IsPolymorphic)).ToList(),
-            Connections = graph.Connections.Select(edge => new LiberaFxProjectConnection(edge.SourceNodeId,
-                edge.TargetNodeId, edge.TargetPortId, edge.SourcePortId)).ToList(),
-            History = new(stateId, stateId, Guid.NewGuid(), 1,
-                [new(stateId, null, null, "Fireworks: native Launch -> Destroy -> Burst", "Main", false, graph)])
-        };
-        return JsonSerializer.SerializeAsync(stream, document, new JsonSerializerOptions
-        {
-            WriteIndented = true, Converters = { new JsonStringEnumConverter() }
-        });
+        stream.Write(Project.ProjectDocumentWriter.Project(Create(), null, null, out _));
+        return Task.CompletedTask;
     }
     public static GraphSnapshot Create()
     {

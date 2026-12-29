@@ -126,7 +126,7 @@ public static partial class CpuParticleModuleLibrary
         var safeLife = b.Node("Max", "Safe Life", ("b", "float", 1e-6));
         b.Connect(life, safeLife, "a");
         var ratio = b.Binary("Divide", age, safeLife, "Age / Life");
-        var clamped = b.Node("Clamp", "Clamp 0-1", ("min", "float", 0d), ("max", "float", 1d));
+        var clamped = b.Node("Clamp", "Clamp 0-1");
         b.Connect(ratio, clamped, "a");
         b.OutputFloat("Normalized Age", clamped);
         return b.Build();

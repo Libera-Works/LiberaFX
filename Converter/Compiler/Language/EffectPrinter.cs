@@ -16,13 +16,19 @@ public static class EffectPrinter
     private static readonly JsonSerializerOptions Strict = new(EffectReader.Options) { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
     private static readonly JsonObject NoSettings = Settings(new GraphSnapshot([], []));
 
-    /// <param name="names">The names of the lines from <see cref="EffectRead.Names"/>. A node without one gets a name from its title.</param>
-    /// <param name="loose">What no line belonged to (<see cref="EffectRead.Loose"/>); it is written again.</param>
+    /// <param name="lines">The names of the lines, and what no line belonged to. Null takes those that the graph was opened with (<see cref="GraphSnapshot.Lines"/>). A node without
+    /// a name gets one from its title.</param>
     /// <exception cref="InvalidDataException">The graph has something that the language cannot say. The message names the node.</exception>
-    public static EffectFile Print(GraphSnapshot graph, IReadOnlyDictionary<Guid, string>? names = null, EffectFile? loose = null)
+    public static EffectFile Print(GraphSnapshot graph, EffectLines? lines = null) => Print(graph, lines, out _);
+
+    /// <param name="read">The graph as the text gives it back, with the names of its lines.</param>
+    public static EffectFile Print(GraphSnapshot graph, EffectLines? known, out GraphSnapshot read)
     {
         ArgumentNullException.ThrowIfNull(graph);
-        var root = new Scope(graph, null, names ?? new Dictionary<Guid, string>(), 0);
+        known ??= graph.Lines;
+        var loose = known?.Loose;
+        graph = EffectForm.Of(graph);
+        var root = new Scope(graph, null, known?.Names ?? new Dictionary<Guid, string>(), 0);
         var lines = new Dictionary<Guid, string>();
         for (var turn = 0; ; turn++)
         {
@@ -36,14 +42,15 @@ public static class EffectPrinter
             }
             // A closed line may well be readable by now, as somebody changed the lines around it. Whether everything else is said right shows with a mark in its place.
             var marked = Write(true);
-            var read = EffectReader.Read(EffectFile.Read(marked.Write()));
+            var again = EffectReader.Read(EffectFile.Read(marked.Write()));
             // What the shorter form of a line does not say is said in full, and then it is read once more.
-            if (root.Check(read.Graph, read.Names, EffectFile.Main)) continue;
-            if (!JsonNode.DeepEquals(Settings(read.Graph), Settings(graph)) || read.Graph.AssetId != graph.AssetId)
+            if (root.Check(again.Graph, again.Names, EffectFile.Main)) continue;
+            if (!JsonNode.DeepEquals(Settings(again.Graph), Settings(graph)) || again.Graph.AssetId != graph.AssetId)
                 throw new InvalidDataException("The settings of the effect cannot be written in the effect language.");
             var file = root.HasClosed ? Write(false) : marked;
             if (root.Renamed && turn < 8) continue;
             if (loose is not null) Add(file, loose);
+            read = again.Graph;
             return file;
         }
     }
@@ -84,8 +91,6 @@ public static class EffectPrinter
         public Scope? Child { get; init; }
         public NodePins Pins { get; set; } = null!;
         public bool Full { get; set; }
-        /// <summary>"open" or "fixed" when the types of the wires do not say it.</summary>
-        public string? Type { get; set; }
         public GraphConnectionSnapshot? Trigger { get; set; }
         public List<GraphConnectionSnapshot> Wires { get; } = [];
     }
@@ -94,10 +99,9 @@ public static class EffectPrinter
     {
         private readonly GraphSnapshot _graph;
         private readonly GraphNodeKind? _owner;
+        private readonly string? _renderer;
         private readonly List<Card> _cards = [];
         private readonly Dictionary<Guid, Card> _byId = [];
-        private int[]? _order;
-        private int _orders;
         private bool _renamed;
 
         public bool HasClosed => _cards.Any(card => card.Closed || card.Child?.HasClosed == true);
@@ -108,6 +112,7 @@ public static class EffectPrinter
         {
             if (depth > EffectReader.MaximumDepth) throw new InvalidDataException($"Graphs stand at most {EffectReader.MaximumDepth} deep in each other.");
             (_graph, _owner) = (graph, owner);
+            _renderer = owner is { } inside ? EffectForm.RendererOf(GraphNodeDefinition.Find(inside)) : null;
             foreach (var (node, index) in graph.Nodes.Select((node, index) => (node, index)))
             {
                 if (node.Kind == GraphNodeKind.Comment) continue;
@@ -115,7 +120,8 @@ public static class EffectPrinter
                 if (!_byId.TryAdd(node.Id, card)) throw new InvalidDataException($"The id of '{node.Name}' belongs to two nodes.");
                 _cards.Add(card);
             }
-            Name(names, depth == 0);
+            var lines = LineNames.Of(_cards.Select(card => (card.Node, card.Closed)).ToArray(), graph.Connections, names, depth == 0);
+            for (var index = 0; index < _cards.Count; index++) _cards[index].Name = lines[index];
         }
 
         private static GraphNodeKind? Was(GraphNodeSnapshot node) =>
@@ -123,66 +129,7 @@ public static class EffectPrinter
 
         // ---- Names
 
-        private void Name(IReadOnlyDictionary<Guid, string> names, bool root)
-        {
-            var taken = new HashSet<string>(StringComparer.Ordinal);
-            // The graph of a line 'main' would be the outermost one.
-            if (root) taken.Add(EffectFile.Main);
-            foreach (var card in _cards)
-                if ((names.GetValueOrDefault(card.Node.Id) ?? (card.Closed ? card.Node.Name : null)) is { } name && !string.IsNullOrWhiteSpace(name) && taken.Add(name)) card.Name = name;
-            var read = _graph.Connections.Select(wire => wire.SourceNodeId).ToHashSet();
-            foreach (var card in _cards.Where(card => card.Name.Length == 0).OrderBy(card => Own(card) is null))
-            {
-                var name = Own(card);
-                if (name is null)
-                {
-                    var implied = EffectCalls.Implied(Call(card));
-                    name = !read.Contains(card.Node.Id) && card.Child is null && Words.IsPlain(implied) ? implied : Made(card.Node.Name, implied);
-                }
-                var unique = name;
-                for (var next = 2; !taken.Add(unique); next++) unique = name + (char.IsAsciiDigit(name[^1]) ? "_" : "") + next;
-                card.Name = unique;
-            }
-        }
-
-        /// <summary>The inputs and outputs of a graph are what others see of it: they keep the name that the user gave them.</summary>
-        private static string? Own(Card card)
-        {
-            var kind = card.Node.Kind;
-            var name = kind == GraphNodeKind.InputSignal ? Parameter(card, "name") ?? card.Node.Name
-                : GroupBoundarySchema.IsInput(kind) || GroupBoundarySchema.IsOutput(kind) || SpawnableGroupSchema.IsInput(kind) || SpawnableGroupSchema.IsOutput(kind) ||
-                  SpawnableGroupSchema.IsSignalInput(kind) || SpawnableGroupSchema.IsSignalOutput(kind) || kind.Value.StartsWith("CpuParticleInput", StringComparison.Ordinal) ||
-                  kind.Value.StartsWith("SpawnInput", StringComparison.Ordinal) ? card.Node.Name : null;
-            return string.IsNullOrWhiteSpace(name) ? null : name;
-        }
-
-        private static string? Parameter(Card card, string id) =>
-            card.Node.Parameters?.FirstOrDefault(item => item.Id == id)?.Value is { ValueKind: JsonValueKind.String } value ? value.GetString() : null;
-
-        /// <summary>"Random In Sphere" is randomInSphere.</summary>
-        private static string Made(string title, string implied)
-        {
-            var words = new List<string>();
-            var word = new StringBuilder();
-            foreach (var c in title + " ")
-                if (char.IsLetterOrDigit(c)) word.Append(c);
-                else if (word.Length > 0)
-                {
-                    words.Add(word.ToString());
-                    word.Clear();
-                }
-            if (words.Count == 0) return Words.IsPlain(implied) ? implied : "node";
-            var name = EffectCalls.Lower(words[0]) + string.Concat(words.Skip(1).Select(item => char.ToUpperInvariant(item[0]) + item[1..]));
-            if (!Words.IsStart(name[0])) name = "_" + name;
-            return Words.IsKept(name) ? name + "_" : name;
-        }
-
-        private static string Call(Card card)
-        {
-            if (EffectCalls.Name(card.Node.Kind) is { } call) return call;
-            var kind = card.Node.Kind.Value;
-            return kind.Split('.').All(Words.IsPlain) && kind != EffectCalls.Unknown && EffectCalls.Find(kind) is null ? kind : EffectCalls.Unknown;
-        }
+        private static string? Parameter(Card card, string id) => LineNames.Parameter(card.Node, id);
 
         /// <summary>The names of all lines, as the pins of a node have those of the graph inside it.</summary>
         public void Collect(Dictionary<Guid, string> lines)
@@ -259,7 +206,8 @@ public static class EffectPrinter
                 if (card.Node.Name != card.Name) place["title"] = card.Node.Name;
                 text.Layout[card.Name] = place;
                 var key = EffectFile.Path(path, card.Name);
-                if (card.Node.Id != EffectReader.DerivedId(file.AssetId, key)) file.Ids[key] = card.Node.Id;
+                if (card.Node.Id != EffectReader.DerivedId(file.AssetId, key)) text.Ids[card.Name] = card.Node.Id;
+                if (EffectForm.LinkOf(card.Node) is { } link) text.Links[card.Name] = Guid.Parse(link);
             }
             // An exposed value names the line that has it. The id of a node that is gone stays.
             foreach (var target in EffectReader.Targets(text.Settings))
@@ -268,13 +216,7 @@ public static class EffectPrinter
                     target.Remove("NodeId");
                     target.Insert(0, EffectReader.TargetLine, card.Name);
                 }
-            foreach (var (node, index) in _graph.Nodes.Select((node, index) => (node, index)))
-                if (node.Kind == GraphNodeKind.Comment) text.Comments.Add(Comment(node, index));
-            var types = new JsonObject(_cards.Where(card => card.Type is not null).Select(card => new KeyValuePair<string, JsonNode?>(card.Name, card.Type)));
-            if (types.Count > 0) text.Today["types"] = types;
-            var bare = new JsonArray([.. _cards.Where(card => card.Node.Parameters is null).Select(card => (JsonNode?)JsonValue.Create(card.Name))]);
-            if (bare.Count > 0) text.Today["noParameters"] = bare;
-            if (_order is not null) text.Today["wires"] = new JsonArray([.. _order.Select(index => (JsonNode?)JsonValue.Create(index))]);
+            foreach (var node in _graph.Nodes.Where(node => node.Kind == GraphNodeKind.Comment)) text.Comments.Add(Comment(node));
             foreach (var card in _cards) card.Child?.Write(file, EffectFile.Path(path, card.Name), names, marks);
         }
 
@@ -337,7 +279,7 @@ public static class EffectPrinter
             if (data.Count > 0) text.Data[card.Name] = data;
             var name = Words.Name(card.Name);
             if (!card.Full && Short(card, name, arguments) is { } line) return (line, null);
-            var call = Call(card);
+            var call = LineNames.Call(card.Node.Kind);
             var positional = 0;
             if (card.Definition?.InputPorts is not null)
                 while (positional < arguments.Count && arguments[positional].Port == ((char)('a' + positional)).ToString()) positional++;
@@ -375,8 +317,7 @@ public static class EffectPrinter
             }
             if (arguments.Count == 2 && arguments[0].Port == "a" && arguments[1].Port == "b" && arguments.All(item => item.Text != "@"))
                 foreach (var sign in new[] { "+", "-", "*", "/" })
-                    if (EffectReader.InfixDefinition(sign, _owner) is var infix && (infix.Kind == kind ||
-                        GraphPolymorphism.TryFamily(infix.Kind, out var family) && family.Variants.Values.Any(variant => variant.Kind == kind)))
+                    if (EffectReader.InfixDefinition(sign, _owner).Kind == kind)
                         return $"{name} = {arguments[0].Text} {sign} {arguments[1].Text}";
             return null;
         }
@@ -397,6 +338,9 @@ public static class EffectPrinter
             }
             foreach (var parameter in card.Node.Parameters ?? [])
             {
+                // What the place of the line says already, and what stands in a table of its own.
+                if (_renderer is not null && EffectCalls.IsRenderer(card.Definition, parameter.Id) && parameter is { Type: "string", Value.ValueKind: JsonValueKind.String } && parameter.Value.GetString() == _renderer ||
+                    parameter.Id == EffectForm.Link && EffectForm.LinkOf(card.Node) is not null) continue;
                 var name = Words.Pin(parameter.Id);
                 var over = free.FindIndex(wire => wire.TargetPortId == parameter.Id && card.Pins.InputText(parameter.Id) == name);
                 if (over >= 0)
@@ -416,7 +360,12 @@ public static class EffectPrinter
                 {
                     var name = card.Pins.ItemText(item.ItemId);
                     var literal = item.Components is [{ Curve: null, Value: { } value }] ? Constant(value)?.Text : null;
-                    if (literal is null) values[name] = new JsonObject { ["components"] = JsonSerializer.SerializeToNode(item.Components, Strict) };
+                    if (literal is null)
+                    {
+                        var components = JsonSerializer.SerializeToNode(item.Components, Strict)!;
+                        foreach (var component in components.AsArray()) DropKeyIds(component);
+                        values[name] = new JsonObject { ["components"] = components };
+                    }
                     arguments.Add(new("", name, literal ?? "@", false));
                 }
             // The wires stand where their pins are on the card, between the values, which keep their order.
@@ -444,7 +393,15 @@ public static class EffectPrinter
             if (node.PortType == definition?.PortType) json.Remove("PortType");
             if (node.PortCategory == definition?.PortCategory) json.Remove("PortCategory");
             if (!node.IsPolymorphic || GraphPolymorphism.TryFamily(node.Kind, out _)) json.Remove("IsPolymorphic");
+            DropKeyIds(json);
+            foreach (var item in json["GroupOverrides"] as JsonArray ?? [])
+                foreach (var component in item?["Components"] as JsonArray ?? []) DropKeyIds(component);
             foreach (var (name, value) in json) data[name] = value?.DeepClone();
+        }
+
+        private static void DropKeyIds(JsonNode? curved)
+        {
+            foreach (var key in curved?["Curve"]?["Keys"] as JsonArray ?? []) (key as JsonObject)?.Remove("Id");
         }
 
         // ---- Values
@@ -490,12 +447,12 @@ public static class EffectPrinter
             return Words.Types.Contains(parameter.Type) && EffectReader.TypeOf(constant.Value, parameter.Type) is not null ? $"{parameter.Type} {constant.Text}" : null;
         }
 
-        private static JsonObject Comment(GraphNodeSnapshot node, int index)
+        private static JsonObject Comment(GraphNodeSnapshot node)
         {
             var definition = GraphNodeDefinition.Find(GraphNodeKind.Comment)!;
-            var comment = new JsonObject { ["id"] = node.Id.ToString("D") };
+            var comment = new JsonObject();
             if (node.Name != definition.Name) comment["title"] = node.Name;
-            (comment["x"], comment["y"], comment["index"]) = (node.X, node.Y, index);
+            (comment["x"], comment["y"]) = (node.X, node.Y);
             if (node.Parameters is null) return comment;
             var values = new JsonObject();
             foreach (var parameter in node.Parameters)
@@ -513,7 +470,7 @@ public static class EffectPrinter
         public bool Check(GraphSnapshot read, IReadOnlyDictionary<Guid, string> names, string path)
         {
             InvalidDataException Lost(GraphNodeSnapshot node, string what) => new($"'{node.Name}' ({node.Kind.Value}) in the graph '{path}' cannot be written in the effect language: {what}.");
-            var (again, changed) = (false, false);
+            var changed = false;
             if (read.Nodes.Count != _graph.Nodes.Count) throw new InvalidDataException($"The graph '{path}' cannot be written in the effect language: it has {_graph.Nodes.Count} nodes and gives {read.Nodes.Count}.");
             var made = read.Nodes.Where(node => node.Kind != GraphNodeKind.Comment).ToArray();
             for (var index = 0; index < _cards.Count; index++)
@@ -523,9 +480,7 @@ public static class EffectPrinter
                     throw Lost(card.Node, $"its line is called '{name}' when it is read, and not '{card.Name}'");
                 if (card.Closed ? EffectReader.IsClosed(node.Kind) && Bare(node) == Bare(card.Node) : Text(node) == Text(card.Node)) continue;
                 changed = true;
-                if (!card.Closed && card.Type is null && GraphPolymorphism.TryFamily(card.Node.Kind, out _) && node.IsPolymorphic != card.Node.IsPolymorphic) card.Type = card.Node.IsPolymorphic ? "open" : "fixed";
-                else if (!card.Closed && card.Type is null && node.IsPolymorphic) card.Type = "fixed";
-                else if (!card.Closed && !card.Full) card.Full = true;
+                if (!card.Closed && !card.Full) card.Full = true;
                 else throw Lost(card.Node, $"it is read as {Difference(card.Node, node)}");
             }
             if (changed) return true;
@@ -534,16 +489,12 @@ public static class EffectPrinter
             if (path != EffectFile.Main && !JsonNode.DeepEquals(Settings(read), Settings(_graph))) throw new InvalidDataException($"The settings of the graph '{path}' cannot be written in the effect language.");
             if (!read.Connections.SequenceEqual(_graph.Connections))
             {
-                var places = read.Connections.Select((wire, index) => (wire, index)).ToDictionary(item => item.wire, item => item.index);
-                if (_orders > 3 || places.Count != _graph.Connections.Count || _graph.Connections.Any(wire => !places.ContainsKey(wire)))
-                    throw new InvalidDataException($"A wire in the graph '{path}' cannot be written in the effect language: " +
-                        (_graph.Connections.FirstOrDefault(wire => !places.ContainsKey(wire)) is { } missing
-                            ? $"from '{_byId[missing.SourceNodeId].Node.Name}' ({missing.SourcePortId}) to '{_byId[missing.TargetNodeId].Node.Name}' ({missing.TargetPortId})." : "their order."));
-                // A line that is said in another way by now can give its wires in another order, so the old one is no help.
-                _order = _order is null ? _graph.Connections.Select(wire => places[wire]).ToArray() : null;
-                _orders++;
-                again = true;
+                var all = read.Connections.ToHashSet();
+                throw new InvalidDataException($"A wire in the graph '{path}' cannot be written in the effect language: " +
+                    (_graph.Connections.FirstOrDefault(wire => !all.Contains(wire)) is { } missing
+                        ? $"from '{_byId[missing.SourceNodeId].Node.Name}' ({missing.SourcePortId}) to '{_byId[missing.TargetNodeId].Node.Name}' ({missing.TargetPortId})." : "their order."));
             }
+            var again = false;
             for (var index = 0; index < _cards.Count; index++)
                 if (_cards[index].Child is { } child) again |= child.Check(made[index].ChildGraph!, names, EffectFile.Path(path, _cards[index].Name));
             return again;
@@ -551,7 +502,11 @@ public static class EffectPrinter
 
         /// <summary>A closed line without its text, which a mark took the place of.</summary>
         private static string Bare(GraphNodeSnapshot node) => Text(node with { Kind = new(EffectReader.ClosedPrefix), PortType = "", Parameters = null, PortCategory = default });
-        private static string Text(GraphNodeSnapshot node) => JsonSerializer.Serialize(node with { ChildGraph = node.ChildGraph is null ? null : new([], []) }, Strict);
+        /// <summary>The ids of comments and of the keys of curves are not saved: they follow from their places.</summary>
+        private static string Text(GraphNodeSnapshot node) => JsonSerializer.Serialize(EffectForm.WithKeys(node, _ => Guid.Empty) with
+        {
+            Id = node.Kind == GraphNodeKind.Comment ? Guid.Empty : node.Id, ChildGraph = node.ChildGraph is null ? null : new([], [])
+        }, Strict);
 
         private static string Difference(GraphNodeSnapshot node, GraphNodeSnapshot read)
         {

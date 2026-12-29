@@ -374,9 +374,9 @@ internal static class DependencyGraphTests
     {
         var path = Path.Combine(folder, name);
         var stateId = Guid.NewGuid();
-        var document = new LiberaFxProjectDocument
+        var document = new EarlierProject
         {
-            Nodes = graph.Nodes.Select(node => new LiberaFxProjectNode(node.Id, node.Name, node.Kind.ToString(), node.X, node.Y,
+            Nodes = graph.Nodes.Select(node => new EarlierNode(node.Id, node.Name, node.Kind.ToString(), node.X, node.Y,
                 node.Curve, node.ChildGraph, node.Parameters, node.GroupAsset, node.IsPolymorphic, node.GroupOverrides)).ToList(),
             Connections = [],
             AssetId = graph.AssetId,

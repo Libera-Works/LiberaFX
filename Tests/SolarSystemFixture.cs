@@ -19,11 +19,11 @@ internal static class SolarSystemFixture
     private static async Task SaveSnapshotAsync(Stream stream, GraphSnapshot snapshot, string description)
     {
         var historyId = Guid.NewGuid();
-        var document = new LiberaFxProjectDocument
+        var document = new EarlierProject
         {
-            Nodes = snapshot.Nodes.Select(node => new LiberaFxProjectNode(node.Id, node.Name,
+            Nodes = snapshot.Nodes.Select(node => new EarlierNode(node.Id, node.Name,
                 node.Kind.ToString(), node.X, node.Y, ChildGraph: node.ChildGraph, Parameters: node.Parameters)).ToList(),
-            Connections = snapshot.Connections.Select(connection => new LiberaFxProjectConnection(
+            Connections = snapshot.Connections.Select(connection => new EarlierConnection(
                 connection.SourceNodeId, connection.TargetNodeId, connection.TargetPortId, connection.SourcePortId)).ToList(),
             History = new(historyId, historyId, Guid.NewGuid(), 1,
                 [new(historyId, null, null, description, "Main", false, snapshot)])

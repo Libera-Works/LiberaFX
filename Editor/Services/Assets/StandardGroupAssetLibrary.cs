@@ -102,18 +102,21 @@ public sealed class StandardGroupAssetLibrary
             var graph = BillboardGraphLibrary.Create("Billboard");
             var generated = new GroupAsset(GroupAssetLibrary.CurrentFormatVersion, id, "Billboard", 1, true, graph) { Origin = GroupAssetOrigin.Standard };
             ValidateDefinition(new(generated, metadata));
-            return generated;
+            return AsInFiles(generated);
         }
         if (CpuParticleModuleLibrary.TryCreate(id, out var cpuModule))
         {
             ValidateDefinition(new(cpuModule, metadata));
-            return cpuModule;
+            return AsInFiles(cpuModule);
         }
         var asset = _assets.Load(id);
         if (!asset.Locked)
             throw new InvalidDataException($"Standard group asset {id} must be shipped locked.");
         return asset with { Origin = GroupAssetOrigin.Standard };
     }
+
+    /// <summary>#395: a module made in code is in the one form that files have, so a copy that was saved in a project is still the same module.</summary>
+    private static GroupAsset AsInFiles(GroupAsset asset) => asset with { Graph = LiberaFx.Converter.Language.EffectForm.Of(asset.Graph) };
 
     public GroupAsset LoadRevision(Guid id, long revision)
     {
@@ -125,7 +128,7 @@ public sealed class StandardGroupAssetLibrary
         }
         if (!ReadMetadata().ContainsKey(id)) throw new FileNotFoundException($"Standard group asset {id} is not registered.");
         if (id == BillboardGraphLibrary.AssetId && revision == 1) return Load(id);
-        if (CpuParticleModuleLibrary.TryCreateRevision(id, revision, out var module)) return module;
+        if (CpuParticleModuleLibrary.TryCreateRevision(id, revision, out var module)) return AsInFiles(module);
         var asset = _assets.LoadRevision(id, revision);
         if (!asset.Locked)
             throw new InvalidDataException($"Standard group asset {id} revision {revision} must be shipped locked.");
@@ -159,7 +162,7 @@ public sealed class StandardGroupAssetLibrary
         {
             GroupAssetLibrary.RegisterStandardAssetId(definition.Asset.Id);
             registered.Add(definition.Asset.Id,
-                definition with { Asset = definition.Asset with { Origin = GroupAssetOrigin.Standard } });
+                definition with { Asset = AsInFiles(definition.Asset) with { Origin = GroupAssetOrigin.Standard } });
         }
         _registeredModules = registered;
     }

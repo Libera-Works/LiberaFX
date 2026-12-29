@@ -101,7 +101,12 @@ public sealed class FCurveKeyJsonConverter : JsonConverter<FCurveKey>
     }
 }
 
-public sealed record FCurveSnapshot(IReadOnlyList<FCurveKey> Keys);
+public sealed record FCurveSnapshot(IReadOnlyList<FCurveKey> Keys)
+{
+    /// <param name="ignoreIds">The ids of the keys are not in a file (#395), so two copies of one curve may have others.</param>
+    public bool SameKeys(FCurveSnapshot other, bool ignoreIds) =>
+        ignoreIds ? Keys.Select(key => key with { Id = Guid.Empty }).SequenceEqual(other.Keys.Select(key => key with { Id = Guid.Empty })) : Keys.SequenceEqual(other.Keys);
+}
 
 public static class FCurve
 {

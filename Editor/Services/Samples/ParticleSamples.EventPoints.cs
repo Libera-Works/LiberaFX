@@ -193,8 +193,7 @@ public static partial class ParticleSamples
         particle.AddChild("CpuParticleSpawn", "Spawn", spawn.Graph);
         particle.AddChild("CpuParticleUpdate", "Update", update.Graph);
         var material = particle.Add("CpuParticleInputMaterial", "Material");
-        var draw = particle.Add("CpuParticleSpriteDraw", "Procedural glow", ("assetPath", "string", ""),
-            ("textureSource", "enum:ab42721e-d2c3-43e9-a96d-c80000000001", 0));
+        var draw = particle.Add("CpuParticleSpriteDraw", "Procedural glow");
         particle.Wire(material, draw, "material", "value");
         var system = root.AddChild("CpuParticle", name, particle.Graph, ("capacity", "int", 4096));
         var texture = root.Add("ProceduralTexture", name + " texture");

@@ -47,7 +47,7 @@ public sealed class ProjectFileMcpTools
     }
 
     [McpServerTool(Name = "libera_graph_open_project", Destructive = false, OpenWorld = false)]
-    [Description("Open and activate an absolute local .lfxproj path without a file dialog. Preserves other open documents and their unsaved edits. Reopening an already open file activates it without discarding changes. Validates the project and restores its full history. converted in the answer: the file was from an earlier version; tell the user its lines. Unavailable to graph-scoped chat requests.")]
+    [Description("Open and activate an absolute local .lfxproj path without a file dialog. Preserves other open documents and their unsaved edits. Reopening an already open file activates it without discarding changes. Validates the project and restores its full history. converted in the answer: the file was from an earlier version; tell the user its lines. problems: lines of the file that could not be read or are wrong. Unavailable to graph-scoped chat requests.")]
     public static Task<string> Open(MainViewModel documents,
         [Description("Absolute local .lfxproj file path. Relative paths, network shares and URIs are rejected.")] string path) =>
         Execute(() => documents.OpenLocalProjectAsync(path));
@@ -126,6 +126,8 @@ public sealed class ProjectFileMcpTools
                         changed = converted.Result.Notes.Count(note => note.Kind == LiberaFx.Conversion.ConversionNoteKind.Changed),
                         lines = Lines(converted.Result.Notes)
                     } : null,
+                    // #395: lines of the text that could not be read (Closed: a card that stops the export and is saved as it was) or that are wrong.
+                    problems = document.FileProblems.Take(50).Select(problem => new { kind = problem.Kind.ToString(), graph = problem.Graph, line = problem.Line, column = problem.Column, message = problem.Message }),
                     historyNote = document.HistoryNote // undo steps that were left out when it was opened
                 });
             });

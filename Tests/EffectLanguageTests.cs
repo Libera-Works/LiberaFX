@@ -134,9 +134,9 @@ internal static class EffectLanguageTests
         Require(read.Graph.Nodes.Select(node => (node.X, node.Y)).Distinct().Count() == 5, "Cards without a place stand on each other.");
         // The same text gives the same ids, and the names stay when it is printed.
         Require(Same(read.Graph, EffectReader.Read(file).Graph), "The same text gives another graph.");
-        var printed = EffectPrinter.Print(read.Graph, read.Names, read.Loose);
+        var printed = EffectPrinter.Print(read.Graph);
         Require(printed.Graphs[EffectFile.Main].Code.SequenceEqual(file.Graphs[EffectFile.Main].Code), "The printer changes text that was right:\n" + string.Join('\n', printed.Graphs[EffectFile.Main].Code));
-        Require(printed.Ids.Count == 0, "An id that follows from its line is written.");
+        Require(printed.Graphs[EffectFile.Main].Ids.Count == 0, "An id that follows from its line is written.");
     }
 
     private static void Errors()
@@ -234,7 +234,7 @@ internal static class EffectLanguageTests
             }
             var damaged = file.Write();
             var read = EffectReader.Read(EffectFile.Read(damaged));
-            var printed = EffectPrinter.Print(read.Graph, read.Names, read.Loose);
+            var printed = EffectPrinter.Print(read.Graph);
             var lines = printed.Graphs.Values.SelectMany(item => item.Code).ToHashSet(StringComparer.Ordinal);
             foreach (var problem in read.Problems.Where(item => item.Kind == EffectProblemKind.Closed))
                 Require(lines.Contains(file.Graphs[problem.Graph].Code[problem.Line - 1]), $"{sample}, seed {seed}, turn {turn}: a closed line is lost: {problem}");
@@ -243,7 +243,7 @@ internal static class EffectLanguageTests
                     Require(printed.Graphs.TryGetValue(path, out var after) && after.Data.ContainsKey(name), $"{sample}, seed {seed}, turn {turn}: the data of '{name}' in '{path}' is lost.");
             var again = EffectReader.Read(EffectFile.Read(printed.Write()));
             Require(Same(read.Graph, again.Graph), $"{sample}, seed {seed}, turn {turn}: a damaged effect is another one after it was printed.");
-            Require(EffectPrinter.Print(again.Graph, again.Names, again.Loose).Write() == printed.Write(), $"{sample}, seed {seed}, turn {turn}: a damaged effect is printed in another way the second time.");
+            Require(EffectPrinter.Print(again.Graph).Write() == printed.Write(), $"{sample}, seed {seed}, turn {turn}: a damaged effect is printed in another way the second time.");
             // A card beside a closed line is deleted: the rest can still be written, with the closed lines in it.
             var gone = read.Graph.Nodes.Count == 0 ? Guid.Empty : read.Graph.Nodes[random.Next(read.Graph.Nodes.Count)].Id;
             var fewer = read.Graph with
@@ -251,7 +251,7 @@ internal static class EffectLanguageTests
                 Nodes = read.Graph.Nodes.Where(node => node.Id != gone).ToArray(),
                 Connections = read.Graph.Connections.Where(wire => wire.SourceNodeId != gone && wire.TargetNodeId != gone).ToArray()
             };
-            var rest = EffectPrinter.Print(fewer, read.Names, read.Loose);
+            var rest = EffectPrinter.Print(fewer);
             foreach (var node in fewer.Nodes.Where(node => EffectReader.IsClosed(node.Kind)))
                 Require(rest.Graphs[EffectFile.Main].Code.Contains(node.Parameters![0].Value.GetString()!), $"{sample}, seed {seed}, turn {turn}: a closed line is lost when a card beside it is deleted.");
             EffectReader.Read(EffectFile.Read(rest.Write()));
@@ -265,7 +265,7 @@ internal static class EffectLanguageTests
         foreach (var text in new[]
         {
             "[]", "{}", "{\"format\":2,\"graphs\":{}}", "{\"format\":1}", "{\"format\":1,\"graphs\":[]}", "{\"format\":1,\"graphs\":{\"main\":{}}}", "{\"format\":1,\"graphs\":{\"main\":{\"code\":[1]}}}",
-            "{\"format\":1,\"graphs\":{\"main\":{\"code\":[]},\"main\":{\"code\":[]}}}", "{\"format\":1,\"assetId\":\"x\",\"graphs\":{\"main\":{\"code\":[]}}}", "{\"format\":1,\"graphs\":{\"main\":{\"code\":[]}},\"ids\":{\"a\":1}}"
+            "{\"format\":1,\"graphs\":{\"main\":{\"code\":[]},\"main\":{\"code\":[]}}}", "{\"format\":1,\"assetId\":\"x\",\"graphs\":{\"main\":{\"code\":[]}}}", "{\"format\":1,\"graphs\":{\"main\":{\"code\":[],\"ids\":{\"a\":1}}}}"
         }) Refused(() => EffectFile.Read(text), $"{text} is read.");
         Refused(() => EffectReader.Read(EffectFile.Read("{\"format\":1,\"graphs\":{\"other\":{\"code\":[]}}}")), "An effect without its outermost graph is read.");
 
@@ -275,7 +275,7 @@ internal static class EffectLanguageTests
         root["graphs"]!["main"]!["later"] = "b";
         root["graphs"]!["nobody"] = new JsonObject { ["code"] = new JsonArray("x = 1") };
         var read = EffectReader.Read(EffectFile.Read(root.ToJsonString()));
-        var back = (JsonObject)JsonNode.Parse(EffectPrinter.Print(read.Graph, read.Names, read.Loose).Write())!;
+        var back = (JsonObject)JsonNode.Parse(EffectPrinter.Print(read.Graph).Write())!;
         Require(JsonNode.DeepEquals(back["future"], root["future"]) && (string?)back["graphs"]!["main"]!["later"] == "b" && JsonNode.DeepEquals(back["graphs"]!["nobody"], root["graphs"]!["nobody"]),
             "Something that this version does not know is lost.");
         Require(read.Problems.Any(item => item.Graph == "nobody"), "A graph that nothing uses is not said.");
@@ -303,7 +303,7 @@ internal static class EffectLanguageTests
             file.Graphs[path] = new() { Code = ["a = 1"] };
             var read = EffectReader.Read(file);
             Require(read.HasClosedLines == depth > EffectReader.MaximumDepth, $"{depth} graphs in each other: {string.Join("; ", read.Problems.Take(3))}");
-            var printed = EffectPrinter.Print(read.Graph, read.Names, read.Loose);
+            var printed = EffectPrinter.Print(read.Graph);
             Require(printed.Graphs.Count == file.Graphs.Count, $"{depth} graphs in each other lose some.");
         }
     }
@@ -326,7 +326,7 @@ internal static class EffectLanguageTests
     private static EffectRead Unchanged(EffectFile file, string what)
     {
         var read = EffectReader.Read(EffectFile.Read(file.Write()));
-        var printed = EffectPrinter.Print(read.Graph, read.Names, read.Loose);
+        var printed = EffectPrinter.Print(read.Graph);
         foreach (var (path, graph) in file.Graphs)
             Require(printed.Graphs[path].Code.SequenceEqual(graph.Code), $"{what}: the text of '{path}' is another one:\n{string.Join('\n', printed.Graphs[path].Code)}");
         Require(Same(read.Graph, EffectReader.Read(EffectFile.Read(printed.Write())).Graph), $"{what}: the graph is another one after it was printed.");
@@ -360,7 +360,7 @@ internal static class EffectLanguageTests
         read = EffectReader.Read(Material("a.red: strength"));
         var gone = read.Graph with { Nodes = read.Graph.Nodes.Select(node => node.ChildGraph is not { } child ? node : node with { ChildGraph = child with { Nodes = child.Nodes.Select(inner =>
             inner with { Parameters = inner.Parameters?.Where(item => item.Id != "exposed").ToArray() }).ToArray() } }).ToArray() };
-        var text = EffectPrinter.Print(gone, read.Names);
+        var text = EffectPrinter.Print(gone);
         Require(text.Graphs[EffectFile.Main].Code[1].Contains(gone.Connections[0].TargetPortId + ": strength", StringComparison.Ordinal), "A pin that is gone does not keep its id.");
         read = Unchanged(text, "A pin that is gone");
         Require(Same(read.Graph, gone) && !read.HasClosedLines && read.Problems.Any(item => item is { Line: 2, Column: 20, Kind: EffectProblemKind.Wrong }), "A wire to a pin that is gone is lost, or nobody says it.");
@@ -392,16 +392,16 @@ internal static class EffectLanguageTests
     {
         using var stream = System.IO.File.OpenRead(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples", "CpuFountain.lfxproj"));
         var good = EffectPrinter.Print(ProjectDocumentReader.LoadAsync(stream, false).GetAwaiter().GetResult().Graph).Write();
-        var (path, index) = EffectFile.Read(good).Graphs.SelectMany(pair => pair.Value.Code.Select((line, at) => (pair.Key, at, line))).Where(item => item.line.Contains("rendererType: ", StringComparison.Ordinal))
+        Require(!good.Contains("rendererType", StringComparison.Ordinal), "A renderer is said inside its own card.");
+        var (path, index) = EffectFile.Read(good).Graphs.SelectMany(pair => pair.Value.Code.Select((line, at) => (pair.Key, at, line))).Where(item => item.line.Contains("render.output(", StringComparison.Ordinal))
             .Select(item => (item.Key, item.at)).First();
         (EffectFile File, int Column) With(string value)
         {
             var file = EffectFile.Read(good);
             var line = file.Graphs[path].Code[index];
-            var start = line.IndexOf("rendererType: ", StringComparison.Ordinal) + "rendererType: ".Length;
-            var length = line[(start + 1)..].IndexOf('\'') + 2;
-            file.Graphs[path].Code[index] = line[..start] + value + line[(start + length)..];
-            return (file, start + 1);
+            var start = line.IndexOf("render.output(", StringComparison.Ordinal) + "render.output(".Length;
+            file.Graphs[path].Code[index] = $"{line[..start]}rendererType: {value}, {line[start..]}";
+            return (file, start + "rendererType: ".Length + 1);
         }
         static GraphNodeSnapshot Output(GraphSnapshot graph, string wanted) => All(graph).First(node => node.Kind.Value == RenderGraphSchema.OutputKind &&
             node.Parameters!.Any(item => item.Id == RenderGraphSchema.RendererTypeParameter && item.Value.GetString() == wanted));
@@ -413,7 +413,7 @@ internal static class EffectLanguageTests
         static EffectRead Unordered(EffectFile file)
         {
             var read = EffectReader.Read(file);
-            Require(Same(read.Graph, Unchanged(EffectPrinter.Print(read.Graph, read.Names), "A renderer that is not known").Graph), "A renderer that is not known makes another graph.");
+            Require(Same(read.Graph, Unchanged(EffectPrinter.Print(read.Graph), "A renderer that is not known").Graph), "A renderer that is not known makes another graph.");
             return read;
         }
 
@@ -430,13 +430,13 @@ internal static class EffectLanguageTests
         Require(read.Problems.Any(item => item.Graph == path && item.Line == index + 1 && item.Column == column && item.Kind == EffectProblemKind.Wrong && item.Message.Contains("particle.spriteDraw", StringComparison.Ordinal)),
             $"A renderer that is not known is not said: {string.Join("; ", read.Problems)}");
         var known = EffectCalls.RendererId("particle.spriteDraw")!;
-        read = Unchanged(With($"'{known.ToUpperInvariant()}'").File, "An id in capitals");
+        read = Unordered(With($"'{known.ToUpperInvariant()}'").File);
         Output(read.Graph, known.ToUpperInvariant());
         read = Unordered(With("string 'particle.spriteDraw'").File);
         Output(read.Graph, "particle.spriteDraw");
         (file, column) = With("'particle.spritDraw'");
         read = EffectReader.Read(file);
-        Require(EffectPrinter.Print(read.Graph, read.Names).Graphs[path].Code.Contains(file.Graphs[path].Code[index]), "A line with a wrong renderer is lost.");
+        Require(EffectPrinter.Print(read.Graph).Graphs[path].Code.Contains(file.Graphs[path].Code[index]), "A line with a wrong renderer is lost.");
         Require(read.Problems.Any(item => item.Graph == path && item.Line == index + 1 && item.Column == column && item.Kind == EffectProblemKind.Closed && item.Message.Contains("particle.spriteDraw", StringComparison.Ordinal)),
             $"A renderer with a wrong name is not said: {string.Join("; ", read.Problems)}");
     }
@@ -453,7 +453,7 @@ internal static class EffectLanguageTests
         var read = Unchanged(Group("on"), "An exposed value");
         var child = read.Graph.Nodes[0].ChildGraph!;
         Require(read.Problems.Count == 0 && child.ExposedItems![0].Targets[0].NodeId == child.Nodes[0].Id, $"An exposed value does not find its line: {read.Problems.FirstOrDefault()}");
-        Require((string?)EffectReader.Targets(EffectPrinter.Print(read.Graph, read.Names).Graphs["lamp"].Settings).Single()["Line"] == "on", "An exposed value does not name its line.");
+        Require((string?)EffectReader.Targets(EffectPrinter.Print(read.Graph).Graphs["lamp"].Settings).Single()["Line"] == "on", "An exposed value does not name its line.");
         read = Unchanged(Group("nobody"), "An exposed value without its line");
         Require(read.Problems.Any(item => item.Graph == "lamp" && item.Message.Contains("'nobody'", StringComparison.Ordinal) && item.Message.Contains("on, other", StringComparison.Ordinal)), "An exposed value without its line is not said.");
     }
@@ -471,21 +471,30 @@ internal static class EffectLanguageTests
     {
         var text = EffectPrinter.Print(graph).Write();
         var read = EffectReader.Read(EffectFile.Read(text));
-        Require(Same(graph, read.Graph) && GraphSnapshot.ContentEquals(graph, read.Graph), $"{name} is another graph after it was printed and read.");
+        Require(Same(EffectForm.Of(graph), read.Graph), $"{name} is another graph after it was printed and read.");
         Require(EffectPrinter.Print(graph).Write() == text, $"{name} is not printed in the same way each time.");
-        Require(EffectPrinter.Print(read.Graph, read.Names, read.Loose).Write() == text, $"{name} is printed in another way after it was read.");
+        Require(EffectPrinter.Print(read.Graph).Write() == text, $"{name} is printed in another way after it was read.");
         return read;
     }
 
     private static void Kept(EffectFile file, EffectRead read, string line)
     {
-        var printed = EffectPrinter.Print(read.Graph, read.Names, read.Loose);
+        var printed = EffectPrinter.Print(read.Graph);
         Require(printed.Graphs[EffectFile.Main].Code.Contains(line), $"'{Cut(line)}' does not come back:\n{Cut(string.Join('\n', printed.Graphs[EffectFile.Main].Code))}");
         Require(Same(read.Graph, EffectReader.Read(EffectFile.Read(printed.Write())).Graph), $"'{Cut(line)}' is something else after it was printed.");
     }
 
     private static string Cut(string text) => text.Length <= 400 ? text : text[..400] + "…";
-    private static bool Same(GraphSnapshot left, GraphSnapshot right) => JsonSerializer.Serialize(left, Json) == JsonSerializer.Serialize(right, Json);
+    private static bool Same(GraphSnapshot left, GraphSnapshot right) => JsonSerializer.Serialize(Bare(left), Json) == JsonSerializer.Serialize(Bare(right), Json);
+
+    /// <summary>Without the ids that are not saved, those of comments and of the keys of curves.</summary>
+    internal static GraphSnapshot Bare(GraphSnapshot graph) => graph with
+    {
+        Nodes = graph.Nodes.Select(node => EffectForm.WithKeys(node, _ => Guid.Empty) with
+        {
+            Id = node.Kind == GraphNodeKind.Comment ? Guid.Empty : node.Id, ChildGraph = node.ChildGraph is { } child ? Bare(child) : null
+        }).ToArray()
+    };
 
     private static void Refused(Action action, string message)
     {

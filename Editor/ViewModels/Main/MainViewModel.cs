@@ -692,6 +692,9 @@ public partial class MainViewModel : ViewModelBase
                 tempStream.Flush(flushToDisk: true); // before the old file goes, also when the power does
             }
 
+            // #395: the old file goes only when the new one is on the disk as it was meant.
+            if (!(await File.ReadAllBytesAsync(temporary)).AsSpan().SequenceEqual(bytes.Span))
+                throw new IOException("The file on the disk is not what was written. The old file was left as it is.");
             beforeReplacing?.Invoke();
             File.Move(temporary, localPath, overwrite);
             temporary = null;

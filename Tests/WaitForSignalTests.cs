@@ -217,11 +217,11 @@ internal static class WaitForSignalTests
     internal static void Write(string path, GraphSnapshot graph)
     {
         var state = Guid.NewGuid();
-        var document = new LiberaFxProjectDocument
+        var document = new EarlierProject
         {
-            Nodes = graph.Nodes.Select(node => new LiberaFxProjectNode(node.Id, node.Name, node.Kind.ToString(), node.X, node.Y,
+            Nodes = graph.Nodes.Select(node => new EarlierNode(node.Id, node.Name, node.Kind.ToString(), node.X, node.Y,
                 node.Curve, node.ChildGraph, node.Parameters, node.GroupAsset, node.IsPolymorphic, node.GroupOverrides)).ToList(),
-            Connections = graph.Connections.Select(edge => new LiberaFxProjectConnection(edge.SourceNodeId, edge.TargetNodeId, edge.TargetPortId, edge.SourcePortId)).ToList(),
+            Connections = graph.Connections.Select(edge => new EarlierConnection(edge.SourceNodeId, edge.TargetNodeId, edge.TargetPortId, edge.SourcePortId)).ToList(),
             AssetId = graph.AssetId, AutoDestroyWhenIdle = graph.AutoDestroyWhenIdle, Seed = graph.Seed,
             History = new(state, state, Guid.NewGuid(), 1, [new(state, null, null, Path.GetFileName(path), "Main", false, graph)])
         };

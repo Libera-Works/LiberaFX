@@ -61,7 +61,7 @@ internal static class ResourceIdentityProjectHistoryTests
         // and does not become an ID or a binding merely because it looks like an engine path.
         var legacyDefinition = GraphNodeDefinition.All.Single(item => item.TypeName == "EngineModel");
         var legacyId = Guid.NewGuid();
-        var legacyNode = new LiberaFx.Models.Project.LiberaFxProjectNode(legacyId, "Model",
+        var legacyNode = new LiberaFx.Models.Project.EarlierNode(legacyId, "Model",
             legacyDefinition.Kind.Value, 0, 0, Parameters:
             [new("assetPath", "string", JsonSerializer.SerializeToElement("/Game/Old/Old.Old"))]);
         var legacyState = new GraphSnapshot(
@@ -71,7 +71,7 @@ internal static class ResourceIdentityProjectHistoryTests
                 Parameters: legacyNode.Parameters)
         ], []);
         var historyId = Guid.NewGuid();
-        var legacy = new LiberaFx.Models.Project.LiberaFxProjectDocument
+        var legacy = new LiberaFx.Models.Project.EarlierProject
         {
             FormatVersion = LiberaFx.Models.FormatVersions.Project,
             Nodes = [legacyNode],

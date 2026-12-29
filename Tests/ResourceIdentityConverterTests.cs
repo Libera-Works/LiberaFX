@@ -28,7 +28,7 @@ internal static class ResourceIdentityConverterTests
             var drawId = Guid.NewGuid();
             var drawChild = DirectDrawSchema.CreateModelChild(out var modelPin, out _);
             var stateId = Guid.NewGuid();
-            List<LiberaFxProjectNode> nodes =
+            List<EarlierNode> nodes =
                 [new(nodeId, "Model", DrawJson.EngineModelKind.Value, 0, 0, Parameters:
                     [
                         new("assetPath", "string", JsonSerializer.SerializeToElement("/Game/Old/Old.Old")),
@@ -44,7 +44,7 @@ internal static class ResourceIdentityConverterTests
                 return new GraphNodeSnapshot(node.Id, definition.Kind, node.Name, node.X, node.Y, definition.PortType,
                     definition.PortCategory, ChildGraph: node.ChildGraph, Parameters: node.Parameters);
             }).ToArray(), [new(nodeId, drawId, modelPin, "value")]);
-            var project = new LiberaFxProjectDocument
+            var project = new EarlierProject
             {
                 FormatVersion = 1,
                 Nodes = nodes,

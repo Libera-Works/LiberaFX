@@ -24,7 +24,19 @@ public sealed partial class MainViewModel
         Log.Add("Project", message);
         foreach (var note in conversion.Result.Notes.Where(note => note.Kind != ConversionNoteKind.Changed))
             Log.Add("Project", $"{LocalizationService.Shared.Get("Conversion." + note.Kind)}: {note.Path}: {note.Text}");
-        ShowConversionReport?.Invoke(document);
+        // That the file is text from now on (#395) needs no window; it is the same effect.
+        if (conversion.Result.Notes.Any(note => note.NodeId != Guid.Empty)) ShowConversionReport?.Invoke(document);
+    }
+
+    /// <summary>#395: what the reader said about the text of the file. The lines that it could not read are closed cards.</summary>
+    private void TellProblems(GraphDocumentViewModel document, IReadOnlyList<LiberaFx.Converter.Language.EffectProblem> problems)
+    {
+        document.FileProblems = problems;
+        const int shown = 50;
+        foreach (var problem in problems.Take(shown)) Log.Add("Project", $"{document.FileName}: {problem}");
+        if (problems.Count > shown) Log.Add("Project", $"{document.FileName}: +{problems.Count - shown}");
+        var closed = problems.Count(problem => problem.Kind == LiberaFx.Converter.Language.EffectProblemKind.Closed);
+        if (closed > 0) SetFileStatus("Messages.ProjectUnreadLines", document.FileName, closed, problems.First(problem => problem.Kind == LiberaFx.Converter.Language.EffectProblemKind.Closed).ToString());
     }
 
     // In another folder the paths of Effect nodes change, in every state. Old blocks with such nodes are converted for that, which can take long.

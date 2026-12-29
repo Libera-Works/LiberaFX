@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Collections.Concurrent;
+using LiberaFx.Converter.Language;
 using LiberaFx.Models;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Gpu;
@@ -26,12 +27,6 @@ public sealed class GroupAssetLibrary
     private const long MaxFileBytes = 16 * 1024 * 1024;
     private static readonly ConcurrentDictionary<Guid, byte> StandardAssetIds = new();
     private readonly string _directory;
-    private static readonly JsonSerializerOptions Options = new()
-    {
-        Converters = { new JsonStringEnumConverter() },
-        WriteIndented = true
-    };
-
     public GroupAssetLibrary(string directory)
     {
         if (string.IsNullOrWhiteSpace(directory) || !Path.IsPathFullyQualified(directory))
@@ -103,7 +98,7 @@ public sealed class GroupAssetLibrary
     {
         ArgumentNullException.ThrowIfNull(asset);
         Validate(asset);
-        var bytes = JsonSerializer.SerializeToUtf8Bytes(asset, Options);
+        var bytes = Project.ProjectDocumentWriter.Module(asset);
         if (bytes.LongLength > MaxFileBytes) throw new InvalidDataException("Group asset is too large.");
         return bytes;
     }
@@ -117,7 +112,8 @@ public sealed class GroupAssetLibrary
         var current = Load(id);
         if (current.Locked) throw new InvalidOperationException("The group asset is locked.");
         if (current.Revision != expectedRevision) throw new InvalidOperationException("The group asset changed; reload it first.");
-        var updated = current with { FormatVersion = CurrentFormatVersion, Name = name.Trim(), Revision = checked(current.Revision + 1), Graph = graph };
+        var updated = current with { FormatVersion = CurrentFormatVersion, Name = name.Trim(), Revision = checked(current.Revision + 1),
+            Graph = graph with { Lines = graph.Lines ?? current.Graph.Lines } };
         Validate(updated);
         Archive(current);
         Write(updated, true);
@@ -141,24 +137,33 @@ public sealed class GroupAssetLibrary
         return ReadAsset(stream);
     }
 
-    internal static GroupAsset ReadAsset(Stream stream)
+    internal static GroupAsset ReadAsset(Stream stream) => ReadAsset(stream, out _);
+
+    internal static GroupAsset ReadAsset(Stream stream, out LiberaFx.Conversion.ConvertedFile conversion)
     {
         if (stream.Length > MaxFileBytes) throw new InvalidDataException("Group asset is too large.");
         GroupAsset asset;
-        try
-        {
-            var bytes = new byte[stream.Length];
-            stream.ReadExactly(bytes);
-            asset = JsonSerializer.Deserialize<GroupAsset>(Project.FileConversion.Convert(bytes).Bytes.Span, Options)
-                ?? throw new InvalidDataException("Group asset is empty.");
-        }
-        catch (JsonException ex)
-        {
-            throw new InvalidDataException("Group asset contains invalid JSON.", ex);
-        }
-        if (asset.Graph is not null) asset = asset with { Graph = ProceduralGraph.Complete(asset.Graph) };
+        var bytes = new byte[stream.Length];
+        stream.ReadExactly(bytes);
+        try { (asset, conversion) = EffectFile.Is(bytes) ? ReadText(bytes) : Project.EarlierForm.Module(bytes); }
+        catch (JsonException ex) { throw new InvalidDataException("Group asset contains invalid JSON.", ex); }
         Validate(asset);
         return asset;
+    }
+
+    private static (GroupAsset, LiberaFx.Conversion.ConvertedFile) ReadText(byte[] bytes)
+    {
+        var file = EffectFile.Read(bytes);
+        if (file.Module is not { } module || file.AssetId is not { } id) throw new InvalidDataException("This is no module of a library.");
+        string? name;
+        long revision;
+        bool locked;
+        try { (name, revision, locked) = ((string?)module["name"], (long?)module["revision"] ?? 0, (bool?)module["locked"] ?? false); }
+        catch (Exception error) when (error is InvalidOperationException or FormatException) { throw new InvalidDataException("Invalid group asset metadata.", error); }
+        var read = EffectReader.Read(file);
+        var (graph, conversion) = (read.Graph, new LiberaFx.Conversion.ConversionResult(false, []));
+        if (Project.EarlierForm.Steps(graph) is { } steps) (graph, conversion) = steps;
+        return (new(CurrentFormatVersion, id, name ?? "", revision, locked, graph with { AssetId = null }), new(bytes, CurrentFormatVersion, conversion));
     }
 
     private static void Validate(GroupAsset asset)
@@ -181,6 +186,9 @@ public sealed class GroupAssetLibrary
         {
             var bytes = SerializeAsset(asset);
             File.WriteAllBytes(temporary, bytes);
+            if (!File.ReadAllBytes(temporary).AsSpan().SequenceEqual(bytes)) throw new IOException("The module on the disk is not what was written. The old file was left as it is.");
+            // #564: the first time that a module of an earlier form is written.
+            if (overwrite && File.Exists(path) && !EffectFile.Is(File.ReadAllBytes(path))) Project.FileConversion.KeepOriginal(path, CurrentFormatVersion);
             File.Move(temporary, path, overwrite);
         }
         finally

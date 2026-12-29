@@ -218,6 +218,7 @@
   "Messages.ProjectHistoryOldForm": "{0}：このファイルのUndo履歴は以前の版の形なので除きました。エフェクト本体は無事です。保存するまで、ファイルには残っています。",
   "Messages.ProjectHistoryDamaged": "{0}：Undo履歴の {1} 件が壊れていたので除きました。エフェクト本体は無事です。Undoは最後の正しい状態に戻ります。",
   "Messages.ProjectHistoryNotSaved": "{0} を設定どおりUndo履歴なしで保存しました。閉じるまではUndoできます。",
+  "Messages.ProjectUnreadLines": "{0}：ファイルの {1} 行が読めません。閉じたカードになり、ファイルにはそのまま残ります。最初の行：{2}",
   "Messages.ProjectUnknownNodes": "{0}：定義が見つからない不明なノードが {1} 個あります。ノードは残ります。定義を入れるか差し替えるまで書き出せません。",
   "Messages.ConvertingHistory": "以前の版の Undo 履歴を変換しています：{0} / {1} 個…",
   "Messages.ProjectConverted": "{0} は以前の版の形だったので、変換して開きました：変更 {1}、確認が必要 {2}、変換できない {3}。ファイルは保存した時に変わり、元のファイルは隣に残ります。",

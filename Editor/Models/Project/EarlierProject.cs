@@ -5,7 +5,8 @@ using LiberaFx.Services.Assets;
 
 namespace LiberaFx.Models.Project;
 
-public sealed record LiberaFxProjectDocument
+/// <summary>A project in the form before #395: its nodes and wires as JSON. Only <see cref="Services.Project.EarlierForm"/> reads it.</summary>
+internal sealed record EarlierProject
 {
     public int FormatVersion { get; init; } = FormatVersions.Project;
 
@@ -39,9 +40,9 @@ public sealed record LiberaFxProjectDocument
     public PreviewMotion? PreviewMotion { get; init; }
 
     // Null when the file has none: then it is no project file.
-    public List<LiberaFxProjectNode>? Nodes { get; init; }
+    public List<EarlierNode>? Nodes { get; init; }
 
-    public List<LiberaFxProjectConnection>? Connections { get; init; } = [];
+    public List<EarlierConnection>? Connections { get; init; } = [];
 
     // #417: the undo history, only its changes and compressed; missing when the project or the person does not save it.
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
@@ -71,7 +72,7 @@ public sealed record LiberaFxProjectDocument
     public ProjectDependencies? Dependencies { get; init; }
 }
 
-public sealed record LiberaFxProjectNode(
+internal sealed record EarlierNode(
     Guid Id,
     string Name,
     string Kind,
@@ -87,30 +88,5 @@ public sealed record LiberaFxProjectNode(
     public IReadOnlyList<SignalTimelineKey>? SignalKeys { get; init; }
 }
 
-public sealed record LiberaFxProjectConnection(
+internal sealed record EarlierConnection(
     Guid SourceNodeId, Guid TargetNodeId, string? TargetPortId = null, string? SourcePortId = null);
-
-public sealed record LoadedLiberaFxProject(
-    GraphSnapshot Graph,
-    UndoRedoHistorySnapshot? History)
-{
-    /// <summary>#117: the dependency list the project was saved with (null for a project saved before it existed).</summary>
-    public ProjectDependencies? Dependencies { get; init; }
-
-    /// <summary>#564: what was converted when the file was opened, and from which version.</summary>
-    public LiberaFx.Conversion.ConvertedFile? Conversion { get; init; }
-
-    /// <summary>#417: entries of the undo history that were damaged and left out.</summary>
-    public int LostHistoryEntries { get; init; }
-
-    /// <summary>They are whole, but in the form of an earlier version; the file holds them until it is saved.</summary>
-    public bool HistoryInOldForm { get; init; }
-}
-
-public sealed record SavedLiberaFxProject(
-    GraphSnapshot Graph,
-    UndoRedoHistorySnapshot History)
-{
-    /// <summary>#417: false when the settings say that a project is saved without its undo history.</summary>
-    public bool HistoryWritten { get; init; } = true;
-}

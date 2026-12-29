@@ -499,7 +499,7 @@ internal static class GroupBoundaryTests
         var child = graph.CreateCurrentSnapshot();
         GraphValidator.Validate(child);
         var rootNode = child.Nodes.Single();
-        var document = new LiberaFxProjectDocument
+        var document = new EarlierProject
         {
             FormatVersion = 1,
             Nodes = [new(rootNode.Id, rootNode.Name, rootNode.Kind.Value, rootNode.X, rootNode.Y,

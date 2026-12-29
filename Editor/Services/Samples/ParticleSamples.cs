@@ -324,8 +324,7 @@ public static partial class ParticleSamples
         particle.AddChild("CpuParticleSpawn", "Spawn", spawn.Graph);
         particle.AddChild("CpuParticleUpdate", "Update", update.Graph);
         var material = particle.Add("CpuParticleInputMaterial", "Material");
-        var draw = particle.Add("CpuParticleSpriteDraw", "Glow", ("assetPath", "string", ""),
-            ("textureSource", "enum:ab42721e-d2c3-43e9-a96d-c80000000001", 0));
+        var draw = particle.Add("CpuParticleSpriteDraw", "Glow");
         particle.Wire(material, draw, "material", "value");
         return particle.Graph;
     }
@@ -435,21 +434,8 @@ public static partial class ParticleSamples
 
     public static Task SaveAsync(Stream stream, string name)
     {
-        var graph = Create(name);
-        var state = Guid.NewGuid();
-        var document = new LiberaFxProjectDocument
-        {
-            FormatVersion = LiberaFx.Models.FormatVersions.Project,
-            AutoDestroyWhenIdle = graph.AutoDestroyWhenIdle,
-            Seed = graph.Seed,
-            Nodes = graph.Nodes.Select(node => new LiberaFxProjectNode(node.Id, node.Name, node.Kind.Value,
-                node.X, node.Y, node.Curve, node.ChildGraph, node.Parameters)).ToList(),
-            Connections = graph.Connections.Select(edge => new LiberaFxProjectConnection(edge.SourceNodeId,
-                edge.TargetNodeId, edge.TargetPortId, edge.SourcePortId)).ToList(),
-            History = new(state, state, Guid.NewGuid(), 1, [new(state, null, null, name, "Main", false, graph)])
-        };
-        return JsonSerializer.SerializeAsync(stream, document, new JsonSerializerOptions
-        { WriteIndented = true, Converters = { new JsonStringEnumConverter() } });
+        stream.Write(Project.ProjectDocumentWriter.Project(Create(name), null, null, out _));
+        return Task.CompletedTask;
     }
 
     internal sealed class Builder
@@ -734,8 +720,7 @@ public static partial class ParticleSamples
             particle.AddChild("CpuParticleSpawn", "Spawn", spawn.Graph);
             particle.AddChild("CpuParticleUpdate", "Update", update.Graph);
             var inputMat = particle.Add("CpuParticleInputMaterial", "Material");
-            var drawId = particle.Add("CpuParticleSpriteDraw", "Procedural glow", ("assetPath", "string", ""),
-                ("textureSource", "enum:ab42721e-d2c3-43e9-a96d-c80000000001", 0));
+            var drawId = particle.Add("CpuParticleSpriteDraw", "Procedural glow");
             particle.Wire(inputMat, drawId, "material", "value");
             var cpuNode = AddChild("CpuParticle", name ?? (fountain ? "Fountain" : "Radial burst"), particle.Graph,
                 ("capacity", "int", 4096), ("burst", "int", burst), ("rate", "float", rate));
