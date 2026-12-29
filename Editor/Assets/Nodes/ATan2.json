@@ -3,6 +3,7 @@
   "typeId": "74305ac1-91b2-4c33-8d44-00000000000d",
   "namespace": "LiberaFx",
   "kind": "ATan2",
+  "call": "atan2",
   "name": "ATan2",
   "descriptionKey": "ScalarMath.Help.ATan2",
   "group": "Math",

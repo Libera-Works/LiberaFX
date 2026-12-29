@@ -3,6 +3,7 @@
   "typeId": "74305ac1-91b2-4c33-8d44-00000000000c",
   "namespace": "LiberaFx",
   "kind": "ATan",
+  "call": "atan",
   "name": "ATan",
   "group": "Math",
   "portType": "Float",
