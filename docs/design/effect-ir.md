@@ -352,7 +352,7 @@ multiply-add in the standard modules (6) should win back a part. How much is not
 
 ## 7. Open choices
 
-Recommendation first. **U** marks what users would notice.
+**Decided (user, 2026-12-30): 1 to 3 as recommended.** The others go as recommended unless the work shows a reason against it. **U** marks what users would notice.
 
 | # | | Question | Options | Recommendation |
 | --- | --- | --- | --- | --- |
