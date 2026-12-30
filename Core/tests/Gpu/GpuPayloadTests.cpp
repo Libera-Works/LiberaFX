@@ -946,7 +946,7 @@ struct ProjectFixture final {
     static void use(const std::filesystem::path& package, const std::string& folder)
     {
         if (folder.empty()) { setProjectOperators(nullptr, 0); return; }
-        const auto file = package.parent_path() / folder / "libera-interpreter.json";
+        const auto file = package.parent_path() / folder / "libera-interpreter.lfxshaders";
         const auto text = readFile(file);
         auto error = draw::DescribeError{};
         if (!text.empty() && setProjectOperators(reinterpret_cast<const char*>(text.data()), text.size(), &error) == Result::Ok) return;

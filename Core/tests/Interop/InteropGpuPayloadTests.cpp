@@ -385,7 +385,7 @@ void setProjectOperators(const std::filesystem::path& list)
     if (block.empty()) return;
     char shipped[65], table[9];
     require(libera_gpu_project_shaders_identity(block.data(), block.size(), shipped, sizeof(shipped), table, sizeof(table), message, sizeof(message)) == LIBERA_OK &&
-        std::strlen(shipped) == 64 && std::strlen(table) == 8);
+        std::strlen(shipped) == 64 && std::strlen(table) == 0); // a list for Godot: the table is Unity's
     require(libera_gpu_project_shaders_identity(block.data(), block.size(), shipped, 64, table, sizeof(table), nullptr, 0) == LIBERA_INSUFFICIENT_WORK);
 }
 
@@ -500,7 +500,7 @@ auto corpus(const std::filesystem::path& directory) -> int
             char message[512];
             // #329: the sample project's packages, beside the interpreter that was written with its pack.
             const auto sample = entry.path().parent_path().filename() == "node-pack-sample";
-            if (sample) setProjectOperators(entry.path().parent_path() / "godot" / "libera-interpreter.json");
+            if (sample) setProjectOperators(entry.path().parent_path() / "godot" / "libera-interpreter.lfxshaders");
             const auto result = libera_gpu_payload_read(gpu.data(), gpu.size(),
                 render.data(), render.size(), 0, &handle, message, sizeof(message));
             if (sample) setProjectOperators({});
@@ -511,7 +511,7 @@ auto corpus(const std::filesystem::path& directory) -> int
                 require(result == LIBERA_UNSUPPORTED_BINARY && !handle);
                 require(std::strstr(message, "GPU node pack 'studio.nodes.fx' 1.0.0 is not in this game's shaders. Run LiberaFxConverter "
                     "shaders --project with the pack switched on."));
-                const auto list = [&](const char* version) { return directory / "project-shader" / version / "libera-interpreter.json"; };
+                const auto list = [&](const char* version) { return directory / "project-shader" / version / "libera-interpreter.lfxshaders"; };
                 const auto again = [&](const char* version, const char* running, const char* notice) {
                     setProjectOperators(list(version));
                     require(libera_gpu_payload_read(gpu.data(), gpu.size(),
