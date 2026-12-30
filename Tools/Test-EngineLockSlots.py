@@ -113,8 +113,23 @@ class Holder:
         if self.spec['child']:
             subprocess.Popen(self.spec['child'], **processes.hidden_window())
         if self.spec['releases']:
-            self.file('.releasing').touch()
-            locks.exit(self.spec['lock'])
+            path_type = type(self.marker)
+            real_unlink = path_type.unlink
+
+            def checked_unlink(path: Path, *args, **kwargs) -> None:
+                try:
+                    real_unlink(path, *args, **kwargs)
+                except PermissionError:
+                    if not self.file('.blocked').exists():
+                        self.file('.blocked').touch()
+                    raise
+
+            path_type.unlink = checked_unlink
+            try:
+                self.file('.releasing').touch()
+                locks.exit(self.spec['lock'])
+            finally:
+                path_type.unlink = real_unlink
         self.marker.touch()
         while True:
             self.moment(0.5)
@@ -266,7 +281,7 @@ class Case:
                 lines.append(f'    {file.name}: unreadable, {error}')
         for spec in sorted(self.markers.glob('*.json')):
             name = spec.stem
-            flags = ' '.join(flag for flag in ('hold', 'held', 'paused', 'go', 'releasing') if self.has(f'{name}.{flag}'))
+            flags = ' '.join(flag for flag in ('hold', 'held', 'paused', 'go', 'releasing', 'blocked') if self.has(f'{name}.{flag}'))
             lines.append(f"    {name}: process {self.pid(name)} "
                          f"{'running' if processes.is_running(self.pid(name)) else 'ended'}, holds {self.has(name)}, "
                          f"waits {self.length(f'{name}.polls')}, clock +{self.length(f'{name}.clock')} min, flags: {flags}")
@@ -349,14 +364,13 @@ def stale(case: Case) -> None:
 
 def release(case: Case) -> None:
     # A waiter may be reading the lock file when its owner releases it, which blocks the delete on Windows: the release must
-    # not give up silently while the owner lives on. (If this machine is so slow that the delete starts after the reader
-    # closed, the check passes without having tested it; it cannot fail wrongly.)
+    # not give up silently while the owner lives on.
     case.start('godotDone', 'godot', wait_go=True, releases=True)
     case.wait_lock('godot', 'godotDone', 'a Godot job to hold its slot')
     with open(case.lock_file('godot'), 'rb'):
         case.flag('godotDone.go')
-        case.wait_holds('godotDone.releasing', 'the Godot job to release its slot')
-        time.sleep(0.5)
+        case.wait_for(lambda: case.has('godotDone') or case.has('godotDone.blocked'),
+                      'the Godot job to try releasing its slot while the lock file is open')
     case.wait_holds('godotDone', 'the release to return')
     if case.lock_file('godot').exists():
         case.failures.append(f'[{case.label}] A slot stayed held after its release, because another process was reading the lock file.')
