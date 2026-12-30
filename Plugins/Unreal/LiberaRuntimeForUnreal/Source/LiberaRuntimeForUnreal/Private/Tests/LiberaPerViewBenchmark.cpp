@@ -10,6 +10,7 @@
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableComponent.h"
 #include "LiberaTestFrame.h"
+#include "LiberaTestWorld.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -86,7 +87,7 @@ bool FLiberaPerViewBenchmark::RunTest(const FString&)
             {
                 for (auto* effect : effects) effect->Stop();
                 FlushRenderingCommands();
-                world->DestroyWorld(false);
+                LiberaTestWorld::Destroy(world);
                 GEngine->DestroyWorldContext(world);
             };
             TArray<USceneCaptureComponent2D*> views;

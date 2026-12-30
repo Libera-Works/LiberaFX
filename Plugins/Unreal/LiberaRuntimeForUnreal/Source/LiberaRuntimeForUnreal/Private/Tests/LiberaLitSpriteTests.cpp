@@ -19,6 +19,7 @@
 #include "LiberaTestCapture.h"
 #include "LiberaTestFrame.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestWorld.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionConstant.h"
 #include "Misc/AutomationTest.h"
@@ -74,7 +75,7 @@ bool FLiberaLitSpriteTest::RunTest(const FString&)
     {
         for (auto* effect : effects) effect->Stop();
         FlushRenderingCommands();
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         GEngine->DestroyWorldContext(world);
     };
     const auto eye = FVector(-1600, 0, 100);

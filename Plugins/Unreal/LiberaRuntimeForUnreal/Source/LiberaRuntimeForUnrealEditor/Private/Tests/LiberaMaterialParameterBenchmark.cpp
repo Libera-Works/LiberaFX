@@ -20,6 +20,7 @@
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableComponent.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestWorld.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
 #if __has_include("MaterialExpressionLiberaParameter.h")
@@ -223,7 +224,7 @@ private:
         for (auto* effect : Effects) effect->Stop();
         Effects.Reset();
         FlushRenderingCommands();
-        World->DestroyWorld(false);
+        LiberaTestWorld::Destroy(World);
         GEngine->DestroyWorldContext(World);
         World = nullptr;
         CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);

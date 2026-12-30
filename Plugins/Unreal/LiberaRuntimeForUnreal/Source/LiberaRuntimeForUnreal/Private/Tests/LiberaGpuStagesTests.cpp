@@ -11,6 +11,7 @@
 #include "LiberaSpawnableComponent.h"
 #include "LiberaTestFrame.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestWorld.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -71,7 +72,7 @@ bool FLiberaGpuStagesTest::RunTest(const FString&)
         {
             for (auto* effect : effects) effect->Stop();
             FlushRenderingCommands();
-            world->DestroyWorld(false);
+            LiberaTestWorld::Destroy(world);
             GEngine->DestroyWorldContext(world);
         };
         auto views = TArray<USceneCaptureComponent2D*>{};
@@ -237,7 +238,7 @@ bool FLiberaGpuStagesSlotTest::RunTest(const FString&)
         ULiberaGpuEffectRuntime::SetGpuStaged(true);
         for (auto* effect : effects) effect->Stop();
         FlushRenderingCommands();
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         GEngine->DestroyWorldContext(world);
     };
     const auto makeTarget = [](UObject* owner)

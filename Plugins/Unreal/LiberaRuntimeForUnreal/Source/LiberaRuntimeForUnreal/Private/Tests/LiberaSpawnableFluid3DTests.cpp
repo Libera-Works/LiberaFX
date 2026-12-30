@@ -4,6 +4,7 @@
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestFrame.h"
+#include "LiberaTestWorld.h"
 #include "LiberaEffectComponent.h"
 #include "LiberaGpuEffectRuntime.h"
 #include "DynamicRHI.h"
@@ -357,7 +358,7 @@ bool FLiberaSpawnableFluid3DSamplesTest::RunTest(const FString&)
     success &= runSample(TEXT("Fluid3DWorldField"));
     success &= runSample(TEXT("FieldFluidCarry"));
     success &= FluidFollowsTheLight(*this, *world, directory);
-    world->DestroyWorld(false);
+    LiberaTestWorld::Destroy(world);
     return success && !HasAnyErrors();
 }
 
@@ -439,7 +440,7 @@ bool FLiberaSpawnableFluid3DLargeWorldFieldTest::RunTest(const FString&)
     else if (!report.IsEmpty()) AddError(report);
     component->Stop();
     component->DestroyComponent();
-    world->DestroyWorld(false);
+    LiberaTestWorld::Destroy(world);
     return success && !HasAnyErrors();
 }
 

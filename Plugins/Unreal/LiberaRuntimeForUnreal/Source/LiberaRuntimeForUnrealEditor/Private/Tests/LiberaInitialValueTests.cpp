@@ -4,6 +4,7 @@
 #include "IPropertyRowGenerator.h"
 #include "LiberaEffectComponentDetails.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestWorld.h"
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
 #include "Modules/ModuleManager.h"
@@ -146,7 +147,7 @@ bool FLiberaInitialValueTest::RunTest(const FString&)
     auto scene = FGameScene{*this};
     scene.World = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
     if (!TestNotNull(TEXT("Isolated game world"), scene.World)) return false;
-    ON_SCOPE_EXIT { scene.World->DestroyWorld(false); };
+    ON_SCOPE_EXIT { LiberaTestWorld::Destroy(scene.World); };
     auto* asset = scene.Read(FPaths::Combine(FPaths::GetPath(gameIo), TEXT("InitialValues.lfxp")));
     if (!asset) return false;
     Plays(scene, asset);

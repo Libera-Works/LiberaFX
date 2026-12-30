@@ -44,6 +44,7 @@
 #include "LiberaTestCapture.h"
 #include "LiberaTestFrame.h"
 #include "LiberaTestRenderer.h"
+#include "LiberaTestWorld.h"
 #include "TextureResource.h"
 
 namespace LiberaNativeRenderRhiTests
@@ -77,7 +78,7 @@ inline void DestroyWorld(UWorld*& world)
 {
     if (world)
     {
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         if (GEngine)
         {
             GEngine->DestroyWorldContext(world);

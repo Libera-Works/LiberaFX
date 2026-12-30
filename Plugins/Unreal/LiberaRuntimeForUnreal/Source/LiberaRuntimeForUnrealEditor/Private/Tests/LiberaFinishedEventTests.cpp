@@ -4,6 +4,7 @@
 #include "Engine/GameInstance.h"
 #include "LiberaEffectActor.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestWorld.h"
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
 #include "UObject/StrongObjectPtr.h"
@@ -156,7 +157,7 @@ bool FLiberaFinishedEventTest::RunTest(const FString&)
     scene.World->SetGameInstance(instance);
     ON_SCOPE_EXIT
     {
-        scene.World->DestroyWorld(false);
+        LiberaTestWorld::Destroy(scene.World);
         instance->Shutdown();
         instance->RemoveFromRoot();
     };

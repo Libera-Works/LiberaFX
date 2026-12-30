@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
+#include "LiberaTestWorld.h"
 #include "Components/SceneComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Engine/Engine.h"
@@ -92,7 +93,7 @@ bool LiberaDrawBatchPixels(FAutomationTestBase& test, const FString& path, bool 
     GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
     ON_SCOPE_EXIT
     {
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         GEngine->DestroyWorldContext(world);
     };
 
@@ -360,7 +361,7 @@ void LiberaDrawBatchDeadParticles(FAutomationTestBase& test, const FString& path
     GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
     ON_SCOPE_EXIT
     {
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         GEngine->DestroyWorldContext(world);
     };
     auto* cameraActor = world->SpawnActor<AActor>();

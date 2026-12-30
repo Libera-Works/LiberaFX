@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestWorld.h"
 #include "Components/SceneComponent.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
@@ -50,7 +51,7 @@ bool FLiberaSharedSimulationTest::RunTest(const FString &)
     }
     ON_SCOPE_EXIT
     {
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
     };
     // CPU Sprite materials are explicit engine bindings, independent of the
     // portable simulation package. Supply the documented contract for this test.

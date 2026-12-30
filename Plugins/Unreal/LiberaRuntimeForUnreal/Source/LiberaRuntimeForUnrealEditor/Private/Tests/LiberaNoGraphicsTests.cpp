@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "LiberaGameApiScene.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestWorld.h"
 #include "Engine/Engine.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -110,7 +111,7 @@ bool FLiberaNoGraphicsTest::RunTest(const FString&)
     auto scene = FGameScene{*this};
     scene.World = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
     if (!TestNotNull(TEXT("Isolated game world"), scene.World)) return false;
-    ON_SCOPE_EXIT { scene.World->DestroyWorld(false); };
+    ON_SCOPE_EXIT { LiberaTestWorld::Destroy(scene.World); };
     const FRow rows[] = {
         {TEXT("effect-node/scope-life.lfxp"), 0, TEXT(""), {}, 45, TEXT("12:innerGone 16:played 30:heldEnded 36:outerGone 41:afterGone")},
         {TEXT("gameio/SignalBindings.lfxp"), 4, TEXT("Ping"), {}, 10, TEXT("1:One 1:Two 5:Pong")},

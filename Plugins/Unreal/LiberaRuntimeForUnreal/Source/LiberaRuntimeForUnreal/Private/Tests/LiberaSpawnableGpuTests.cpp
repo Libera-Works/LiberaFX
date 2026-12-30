@@ -2,6 +2,7 @@
 
 #include "LiberaSpawnableAsset.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestWorld.h"
 #include "LiberaEffectComponent.h"
 #include "LiberaGpuEffectRuntime.h"
 #include "DynamicRHI.h"
@@ -133,7 +134,7 @@ bool FLiberaSpawnableGpuFixtureTest::RunTest(const FString&)
     emitters = FindGpuRuntimes(actor, false);
     TestTrue(TEXT("Component destruction releases owned GPU runtime state"),
         !emitters.ContainsByPredicate([](const auto* item) { return item->HasRuntimeState(); }));
-    world->DestroyWorld(false);
+    LiberaTestWorld::Destroy(world);
     return true;
 }
 
@@ -174,7 +175,7 @@ bool FLiberaSpawnableRootGpuFixtureTest::RunTest(const FString&)
         uint32(bytes[24]) | uint32(bytes[25]) << 8 | uint32(bytes[26]) << 16 | uint32(bytes[27]) << 24 : 0u;
     if (!TestTrue(TEXT("The fixture holds AutoDestroyWhenIdle"), engineLength <= 64 && 28 + int32(engineLength) < bytes.Num()))
     {
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         return false;
     }
     // #290: End automatically when idle with GPU particles at the root plays: their longest lifetime is known here
@@ -247,7 +248,7 @@ bool FLiberaSpawnableRootGpuFixtureTest::RunTest(const FString&)
         TestEqual(TEXT("Standalone Stop no longer counts a cached but retired runtime"),
             component->GetGpuInstanceCount(), 0);
     }
-    world->DestroyWorld(false);
+    LiberaTestWorld::Destroy(world);
     return true;
 }
 
@@ -503,7 +504,7 @@ bool FLiberaSpawnableFluidFixtureTest::RunTest(const FString&)
     success &= runFixture(TEXT("generated-fields"), true, false);
     // Local Field: B (spawned by A, spawned by the root) reads the root's and A's fluids through its parent instances.
     success &= runFixture(TEXT("local-field-nested"), true, false);
-    world->DestroyWorld(false);
+    LiberaTestWorld::Destroy(world);
     return success;
 }
 

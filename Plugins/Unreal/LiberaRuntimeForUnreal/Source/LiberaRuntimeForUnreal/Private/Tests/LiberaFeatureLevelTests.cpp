@@ -5,6 +5,7 @@
 #include "LiberaSpawnableComponent.h"
 #include "LiberaTestFrame.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestWorld.h"
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -84,7 +85,7 @@ bool FLiberaFluidOffAtLevelTest::RunTest(const FString&)
 #endif
         effect->Stop();
         effect->DestroyComponent();
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
     }
     return !HasAnyErrors();
 }
@@ -118,7 +119,7 @@ bool FLiberaGpuBelowSm5Test::RunTest(const FString&)
         if (!runs) TestTrue(FString::Printf(TEXT("%s: it says why (%s)"), *name, *fluid->LastError), fluid->LastError.Contains(TEXT("Shader Model 5")));
         fluid->Stop();
         fluid.Reset();
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
     }
     return !HasAnyErrors();
 }
@@ -208,7 +209,7 @@ bool FLiberaRendererChangesTest::RunTest(const FString&)
     TestFalse(TEXT("A stopped effect does not begin again"), effect->bIsPlaying);
     world->SetFeatureLevel(full);
     effect->DestroyComponent();
-    world->DestroyWorld(false);
+    LiberaTestWorld::Destroy(world);
     return !HasAnyErrors();
 }
 #endif

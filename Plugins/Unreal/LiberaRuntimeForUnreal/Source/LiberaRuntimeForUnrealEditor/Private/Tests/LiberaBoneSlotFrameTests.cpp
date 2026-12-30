@@ -11,6 +11,7 @@
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableComponent.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestWorld.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -69,7 +70,7 @@ struct FBoneWalkStage
 
     ~FBoneWalkStage()
     {
-        World->DestroyWorld(false);
+        LiberaTestWorld::Destroy(World);
         GEngine->DestroyWorldContext(World);
         FlushRenderingCommands();
     }

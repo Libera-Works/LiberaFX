@@ -36,6 +36,7 @@
 #include "ShaderCompiler.h"
 #include "LiberaTestCapture.h"
 #include "LiberaTestFrame.h"
+#include "LiberaTestWorld.h"
 #include "Materials/MaterialFunction.h"
 #include "UObject/Package.h"
 
@@ -123,7 +124,7 @@ bool FLiberaLodViewTest::RunTest(const FString&)
         LiberaLodViews::SetDistanceOverride(-1);
         if (effect) effect->Stop();
         FlushRenderingCommands();
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         GEngine->DestroyWorldContext(world);
     };
     TArray<uint8> bytes;

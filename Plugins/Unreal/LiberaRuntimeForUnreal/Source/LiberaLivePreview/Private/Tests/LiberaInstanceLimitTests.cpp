@@ -7,6 +7,7 @@
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "liberafx/engine/Host/LbEffectMemory.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestWorld.h"
 #include "Engine/World.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
@@ -49,7 +50,7 @@ bool FLiberaInstanceLimitTest::RunTest(const FString&)
     auto component = actor ? NewObject<ULiberaEffectComponent>(actor) : nullptr;
     if (!TestNotNull(TEXT("Effect component"), component))
     {
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         return false;
     }
     component->bAutoPlay = false;
@@ -114,7 +115,7 @@ bool FLiberaInstanceLimitTest::RunTest(const FString&)
         TestEqual(TEXT("The count goes on"), rejected(), 11);
     }
     component->Stop();
-    world->DestroyWorld(false);
+    LiberaTestWorld::Destroy(world);
     return true;
 }
 
@@ -203,7 +204,7 @@ bool FLiberaFullEventQueueTest::RunTest(const FString&)
             TestEqual(TEXT("Those shots spawned too"), alive(), 3 * kShots);
         }
         component->Stop();
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
     }
     return true;
 }
@@ -266,7 +267,7 @@ bool FLiberaSharedModelMemoryTest::RunTest(const FString&)
         }
     }
     component->Stop();
-    world->DestroyWorld(false);
+    LiberaTestWorld::Destroy(world);
     return true;
 }
 
@@ -319,7 +320,7 @@ bool FLiberaFluidMemoryTest::RunTest(const FString&)
             if (!item.bFits) TestTrue(TEXT("It says why: ") + component->LastError, component->LastError.Contains(expected));
         }
         component->Stop();
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
     }
     return !HasAnyErrors();
 }

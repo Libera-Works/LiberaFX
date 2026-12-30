@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "LiberaLiveGameSession.h"
+#include "LiberaTestWorld.h"
 #include "LiberaLiveGameEndpointComponent.h"
 #include "LiberaEffectComponent.h"
 #include "Engine/World.h"
@@ -44,7 +45,7 @@ bool FLiberaLiveGameSessionTest::RunTest(const FString&)
     ON_SCOPE_EXIT
     {
         GEngine->DestroyWorldContext(world);
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
     };
     auto* actor = world->SpawnActor<AActor>();
     if (!TestNotNull(TEXT("Isolated endpoint owner"), actor)) return false;

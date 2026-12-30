@@ -29,6 +29,7 @@
 #include "UObject/Package.h"
 #include "UObject/StrongObjectPtr.h"
 #include "LiberaTestCapture.h"
+#include "LiberaTestWorld.h"
 #include "TextureResource.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaResourceIdentityTest,
@@ -280,7 +281,7 @@ bool FLiberaResourceIdentityTest::RunTest(const FString&)
         {
             return false;
         }
-        ON_SCOPE_EXIT { world->DestroyWorld(false); };
+        ON_SCOPE_EXIT { LiberaTestWorld::Destroy(world); };
         auto* actor = world->SpawnActor<AActor>();
         auto* effect = NewObject<ULiberaSpawnableComponent>(actor);
         effect->bAutoPlay = false;

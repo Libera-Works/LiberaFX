@@ -15,6 +15,7 @@
 #include "LiberaTestCapture.h"
 #include "LiberaTestFrame.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestWorld.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -52,7 +53,7 @@ bool FLiberaFluid2DPlaceTest::RunTest(const FString&)
         ULiberaQualityLibrary::SetLiberaQualityTier(previousTier);
         if (effect) effect->Stop();
         FlushRenderingCommands();
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         GEngine->DestroyWorldContext(world);
     };
     auto* captureActor = world->SpawnActor<ASceneCapture2D>();

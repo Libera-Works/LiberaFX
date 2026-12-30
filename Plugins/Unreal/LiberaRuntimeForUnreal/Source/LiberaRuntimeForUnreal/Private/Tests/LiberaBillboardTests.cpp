@@ -17,6 +17,7 @@
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "LiberaTestCapture.h"
+#include "LiberaTestWorld.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaBillboardWorldTest,
     "Libera.Runtime.Matrix.WorldBillboards",
@@ -130,7 +131,7 @@ bool FLiberaBillboardWorldTest::RunTest(const FString&)
             [](const auto& pixel) { return pixel.R > 16 || pixel.G > 16 || pixel.B > 16; }));
     }
     component->Stop();
-    world->DestroyWorld(false);
+    LiberaTestWorld::Destroy(world);
     return !HasAnyErrors();
 }
 #endif

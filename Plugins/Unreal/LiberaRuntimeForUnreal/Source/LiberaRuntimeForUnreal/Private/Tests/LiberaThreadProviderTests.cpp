@@ -6,6 +6,7 @@
 #include "Camera/CameraComponent.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestFrame.h"
+#include "LiberaTestWorld.h"
 #include "Components/SceneComponent.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
@@ -94,7 +95,7 @@ static FRun Run(FAutomationTestBase& test, const TArray<FEffect>& effects, const
         run.Ok = false;
         return run;
     }
-    ON_SCOPE_EXIT { world->DestroyWorld(false); };
+    ON_SCOPE_EXIT { LiberaTestWorld::Destroy(world); };
     TArray<ULiberaSpawnableComponent*> components;
     for (auto index = 0; index < kinds.Num(); ++index)
     {

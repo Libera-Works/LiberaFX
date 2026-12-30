@@ -17,6 +17,7 @@
 #include "LiberaTestFrame.h"
 #include "LiberaTestRenderer.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestWorld.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionConstant3Vector.h"
 #include "Misc/AutomationTest.h"
@@ -176,7 +177,7 @@ bool FLiberaFakeLightTest::RunTest(const FString&)
     {
         ULiberaQualityLibrary::SetFakeLightResolution(was);
         FlushRenderingCommands();
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         GEngine->DestroyWorldContext(world);
     };
 

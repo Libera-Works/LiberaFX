@@ -17,6 +17,7 @@
 #include "LiberaTestCapture.h"
 #include "LiberaTestFrame.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestWorld.h"
 #include "MaterialShared.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionConstant.h"
@@ -181,7 +182,7 @@ bool FLiberaDecalPictureTest::RunTest(const FString&)
         GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
         ON_SCOPE_EXIT
         {
-            world->DestroyWorld(false);
+            LiberaTestWorld::Destroy(world);
             GEngine->DestroyWorldContext(world);
         };
         auto* actor = world->SpawnActor<AActor>();

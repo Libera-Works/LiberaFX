@@ -3,6 +3,7 @@
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestFrame.h"
+#include "LiberaTestWorld.h"
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -108,7 +109,7 @@ bool FLiberaGpuPointSetSourceTest::RunTest(const FString &)
     }
     ON_SCOPE_EXIT
     {
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
     };
     auto *actor = world->SpawnActor<AActor>();
     auto *root = NewObject<USceneComponent>(actor);

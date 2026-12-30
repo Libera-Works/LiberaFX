@@ -3,6 +3,7 @@
 #include "Components/LiberaPointSourceComponent.h"
 #include "LiberaTestFrame.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestWorld.h"
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -105,7 +106,7 @@ bool FLiberaSharedChainsTest::RunTest(const FString &)
     if (!TestNotNull(TEXT("Isolated game world"), world)) return false;
     ON_SCOPE_EXIT
     {
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
     };
     auto *actor = world->SpawnActor<AActor>();
     auto *root = NewObject<USceneComponent>(actor);

@@ -1,6 +1,7 @@
 #include "LiberaGameApiScene.h"
 #if WITH_DEV_AUTOMATION_TESTS
 #include "LiberaTestSkip.h"
+#include "LiberaTestWorld.h"
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
 #include "UObject/StrongObjectPtr.h"
@@ -120,7 +121,7 @@ bool FLiberaGameValueTest::RunTest(const FString&)
     auto scene = FGameScene{*this};
     scene.World = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
     if (!TestNotNull(TEXT("Isolated game world"), scene.World)) return false;
-    ON_SCOPE_EXIT { scene.World->DestroyWorld(false); };
+    ON_SCOPE_EXIT { LiberaTestWorld::Destroy(scene.World); };
     const auto values = TStrongObjectPtr<ULiberaSpawnableAsset>(scene.Read(FPaths::Combine(FPaths::GetPath(gameIo), TEXT("InitialValues.lfxp"))));
     const auto born = TStrongObjectPtr<ULiberaSpawnableAsset>(scene.Read(FPaths::Combine(FPaths::GetPath(gameIo), TEXT("BornWith.lfxp"))));
     if (!values || !born) return false;

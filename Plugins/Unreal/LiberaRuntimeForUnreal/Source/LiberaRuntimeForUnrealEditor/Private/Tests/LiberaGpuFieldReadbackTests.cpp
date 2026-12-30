@@ -2,6 +2,7 @@
 #include "Camera/CameraComponent.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestFrame.h"
+#include "LiberaTestWorld.h"
 #include "Components/SceneComponent.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
@@ -107,7 +108,7 @@ bool FLiberaGpuFieldReadbackTest::RunTest(const FString &)
     }
     ON_SCOPE_EXIT
     {
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
     };
     // The CPU particle material contract: two-sided, instanced static meshes, the blend mode
     // and a Texture parameter (as in Libera.Runtime.WorldField).

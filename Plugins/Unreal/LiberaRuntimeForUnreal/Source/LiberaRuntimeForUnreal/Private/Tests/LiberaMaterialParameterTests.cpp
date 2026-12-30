@@ -28,6 +28,7 @@
 #include "LiberaMaterialParameterScene.h"
 #include "LiberaTestCapture.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestWorld.h"
 #include "MaterialShared.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionAdd.h"
@@ -269,7 +270,7 @@ bool Show(FAutomationTestBase& test, const FString& path, UMaterialInterface* ma
     GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
     ON_SCOPE_EXIT
     {
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         GEngine->DestroyWorldContext(world);
     };
     const auto size = pose.bPair ? 512 : kLbSize;
@@ -542,7 +543,7 @@ ELiberaRuntimeResult PlayOnce(const FString& path, FString& error)
     error = effect->LastError;
     effect->Stop();
     FlushRenderingCommands();
-    world->DestroyWorld(false);
+    LiberaTestWorld::Destroy(world);
     GEngine->DestroyWorldContext(world);
     return result;
 }

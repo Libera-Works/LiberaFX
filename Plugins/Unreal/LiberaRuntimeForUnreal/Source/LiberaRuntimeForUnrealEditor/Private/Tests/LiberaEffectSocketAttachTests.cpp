@@ -2,6 +2,7 @@
 #include "Camera/CameraComponent.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestFrame.h"
+#include "LiberaTestWorld.h"
 #include "Components/PoseableMeshComponent.h"
 #include "Components/SceneComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -73,7 +74,7 @@ bool FLiberaEffectSocketAttachDirectTest::RunTest(const FString&)
     GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
     ON_SCOPE_EXIT
     {
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         GEngine->DestroyWorldContext(world);
     };
     auto* cameraActor = world->SpawnActor<AActor>();

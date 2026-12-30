@@ -3,6 +3,7 @@
 #include "LiberaSpawnableAsset.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestFrame.h"
+#include "LiberaTestWorld.h"
 #include "LiberaEffectComponent.h"
 #include "LiberaGpuEffectRuntime.h"
 #include "DynamicRHI.h"
@@ -123,7 +124,7 @@ bool FLiberaSpawnableFluidWindTest::RunTest(const FString&)
         TestTrue(TEXT("The Breeze Field pushes the air along +X"), windy.VelocityX > still.VelocityX + 0.05);
         TestTrue(TEXT("The wind carries the smoke to the right"), windy.CentroidX > still.CentroidX + 0.03);
     }
-    world->DestroyWorld(false);
+    LiberaTestWorld::Destroy(world);
     return still.bValid && windy.bValid;
 }
 

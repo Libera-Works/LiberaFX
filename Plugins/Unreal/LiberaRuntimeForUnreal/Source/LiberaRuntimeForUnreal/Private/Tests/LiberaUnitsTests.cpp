@@ -2,6 +2,7 @@
 #include "HAL/IConsoleManager.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestFrame.h"
+#include "LiberaTestWorld.h"
 #include "Camera/CameraComponent.h"
 #include "Components/DecalComponent.h"
 #include "Components/SceneComponent.h"
@@ -76,7 +77,7 @@ bool FLiberaUnitsTest::RunTest(const FString&)
     GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
     ON_SCOPE_EXIT
     {
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         GEngine->DestroyWorldContext(world);
     };
     // Effect (x, y, z) metres is Unreal (z, x, y) x 100 cm.
@@ -198,7 +199,7 @@ bool FLiberaUnitsDecalTest::RunTest(const FString&)
     GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
     ON_SCOPE_EXIT
     {
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         GEngine->DestroyWorldContext(world);
     };
     auto* actor = world->SpawnActor<AActor>();

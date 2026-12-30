@@ -16,6 +16,7 @@
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableComponent.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestWorld.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
@@ -85,7 +86,7 @@ static bool play(FAutomationTestBase& test, const FLiberaHumanoidTable& table, c
     ON_SCOPE_EXIT
     {
         FlushRenderingCommands();
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         GEngine->DestroyWorldContext(world);
     };
     world->UpdateWorldComponents(true, false);

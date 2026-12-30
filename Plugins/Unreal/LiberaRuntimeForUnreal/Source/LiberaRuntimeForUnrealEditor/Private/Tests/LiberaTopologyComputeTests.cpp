@@ -2,6 +2,7 @@
 #include "Camera/CameraComponent.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestFrame.h"
+#include "LiberaTestWorld.h"
 #include "Components/SceneComponent.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
@@ -44,7 +45,7 @@ bool FLiberaTopologyComputeTest::RunTest(const FString &)
                     .ShouldSimulatePhysics(false);
     auto *world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
     if (!TestNotNull(TEXT("Isolated game world"), world)) return false;
-    ON_SCOPE_EXIT { world->DestroyWorld(false); };
+    ON_SCOPE_EXIT { LiberaTestWorld::Destroy(world); };
     auto *material = NewObject<UMaterial>(GetTransientPackage(), NAME_None, RF_Transient);
     material->BlendMode = BLEND_Additive;
     material->TwoSided = true;

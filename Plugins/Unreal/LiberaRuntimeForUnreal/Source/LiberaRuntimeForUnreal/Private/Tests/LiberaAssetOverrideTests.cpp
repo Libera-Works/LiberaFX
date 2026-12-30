@@ -3,6 +3,7 @@
 // the asset afterwards play it, running ones keep their package, a revoke restores the asset's own package, and the
 // game refuses engine assets it does not have.
 #include "LiberaAssetOverride.h"
+#include "LiberaTestWorld.h"
 #include "LiberaLiveGameEndpointComponent.h"
 #include "LiberaLiveGameSession.h"
 #include "LiberaEffectComponent.h"
@@ -59,7 +60,7 @@ bool FLiberaAssetOverrideTest::RunTest(const FString&)
     ON_SCOPE_EXIT
     {
         GEngine->DestroyWorldContext(world);
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
     };
     auto* actor = world->SpawnActor<AActor>();
     if (!TestNotNull(TEXT("Game actor"), actor)) return false;

@@ -8,6 +8,7 @@
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableRenderState.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestWorld.h"
 #include "LiberaEffectComponent.h"
 #include "LiberaGpuEffectRuntime.h"
 #include "DynamicMeshBuilder.h"
@@ -123,7 +124,7 @@ bool FLiberaMetaballFixtureTest::RunTest(const FString&)
         LiberaTestSkip::Skip(*this, TEXT("rhi:sm5"), TEXT("the GPU metaball half needs a real SM5 GPU"));
     else
         success &= run(TEXT("gpu-metaball"), true);
-    world->DestroyWorld(false);
+    LiberaTestWorld::Destroy(world);
     return success;
 }
 

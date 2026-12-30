@@ -2,6 +2,7 @@
 
 #include "LiberaSpawnableAsset.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestWorld.h"
 #include "LiberaEffectComponent.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/World.h"
@@ -51,7 +52,7 @@ bool FLiberaSpawnableComponentFixtureTest::RunTest(const FString&)
     auto actor = world->SpawnActor<AActor>();
     if (!TestNotNull(TEXT("Spawnable fixture actor"), actor))
     {
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         return false;
     }
     auto root = NewObject<USceneComponent>(actor);
@@ -148,7 +149,7 @@ bool FLiberaSpawnableComponentFixtureTest::RunTest(const FString&)
     const auto persistentPath = FPaths::Combine(FPaths::GetPath(fixture), FPaths::GetBaseFilename(fixture) + TEXT(".persistent.lfxp"));
     if (!FFileHelper::LoadFileToArray(persistent, *persistentPath))
     {
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         return LiberaTestSkip::Skip(*this, TEXT("fixture:persistent"),
             TEXT("no .persistent.lfxp beside the fixture: overlapping instances are not checked"));
     }
@@ -178,7 +179,7 @@ bool FLiberaSpawnableComponentFixtureTest::RunTest(const FString&)
         TestEqual(TEXT("Stop releases overlapping instances"), component->LastResult, ELiberaRuntimeResult::Ok);
         TestEqual(TEXT("No renderer survives Stop"), component->GetRenderObjectCount(), 0);
     }
-    world->DestroyWorld(false);
+    LiberaTestWorld::Destroy(world);
     return true;
 }
 
@@ -256,7 +257,7 @@ bool FLiberaOpaqueBatchRenderingTest::RunTest(const FString&)
         !TestNotNull(TEXT("Opaque cube fixture"), opaqueMesh) ||
         !TestNotNull(TEXT("Transparent cube fixture"), transparentMesh))
     {
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         return false;
     }
     component->AssetBindings.Add({TEXT("/Engine/BasicShapes/Cube.Cube"), opaqueMesh});
@@ -264,7 +265,7 @@ bool FLiberaOpaqueBatchRenderingTest::RunTest(const FString&)
 
     if (!TestEqual(TEXT("Opaque batch fixture starts"), component->Play(), ELiberaRuntimeResult::Ok))
     {
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         return false;
     }
     for (auto tick = 0; tick < 4; ++tick)
@@ -301,7 +302,7 @@ bool FLiberaOpaqueBatchRenderingTest::RunTest(const FString&)
     if (!TestEqual(TEXT("Transparent batch-exclusion fixture restarts"),
         component->Play(), ELiberaRuntimeResult::Ok))
     {
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         return false;
     }
     for (auto tick = 0; tick < 4; ++tick)
@@ -322,7 +323,7 @@ bool FLiberaOpaqueBatchRenderingTest::RunTest(const FString&)
     root->SetRelativeScale3D(FVector(-1.0, 1.0, 1.0));
     if (!TestEqual(TEXT("Mirrored opaque fixture restarts"), component->Play(), ELiberaRuntimeResult::Ok))
     {
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         return false;
     }
     for (auto tick = 0; tick < 4; ++tick)
@@ -337,7 +338,7 @@ bool FLiberaOpaqueBatchRenderingTest::RunTest(const FString&)
         cpuParticleBatches == 2 && opaqueBatches == 0 && nativePrimitives == 2);
     component->Stop();
     root->SetRelativeScale3D(FVector::OneVector);
-    world->DestroyWorld(false);
+    LiberaTestWorld::Destroy(world);
     return true;
 }
 
@@ -407,7 +408,7 @@ bool FLiberaCpuSpriteRenderingTest::RunTest(const FString&)
         material->GetBlendMode() == BLEND_Translucent && material->IsTwoSided() &&
         material->CheckMaterialUsage(MATUSAGE_InstancedStaticMeshes)))
     {
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         return false;
     }
     component->AssetBindings.Add({TEXT("builtin:cpu-particle-alpha"), material});
@@ -416,7 +417,7 @@ bool FLiberaCpuSpriteRenderingTest::RunTest(const FString&)
         static_cast<int32>(playResult), *component->LastError),
         playResult == ELiberaRuntimeResult::Ok))
     {
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         return false;
     }
     for (auto tick = 0; tick < 4; ++tick)
@@ -444,7 +445,7 @@ bool FLiberaCpuSpriteRenderingTest::RunTest(const FString&)
         cpuParticleBatches, liveCpuParticles, allocatedInstanceCapacity, submittedBytes);
     TestTrue(TEXT("Stop releases CPU Sprite render state"),
         logicalRenderObjects == 0 && nativePrimitives == 0 && cpuParticleBatches == 0);
-    world->DestroyWorld(false);
+    LiberaTestWorld::Destroy(world);
     return true;
 }
 
@@ -556,7 +557,7 @@ bool FLiberaSpawnableGameIoRenderTest::RunTest(const FString&)
     TestEqual(TEXT("Whole-effect force duplicate"), component->Stop(), ELiberaRuntimeResult::Ok);
     TestEqual(TEXT("Public Play restarts after force"), component->Play(), ELiberaRuntimeResult::Ok);
     component->Stop();
-    world->DestroyWorld(false);
+    LiberaTestWorld::Destroy(world);
     return true;
 }
 

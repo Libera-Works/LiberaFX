@@ -33,6 +33,7 @@
 #include "RenderingThread.h"
 #include "ShaderCompiler.h"
 #include "LiberaTestCapture.h"
+#include "LiberaTestWorld.h"
 #include "TextureResource.h"
 
 // Unlit; emissive = PerInstanceCustomData 0-2 (the Render Graph colour). The "Color" parameter the graph also drives is
@@ -106,7 +107,7 @@ static bool RunCpuModelRoute(FAutomationTestBase& test, const TArray<uint8>& byt
     GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
     ON_SCOPE_EXIT
     {
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         GEngine->DestroyWorldContext(world);
     };
     auto actor = world->SpawnActor<ALiberaEffectActor>();

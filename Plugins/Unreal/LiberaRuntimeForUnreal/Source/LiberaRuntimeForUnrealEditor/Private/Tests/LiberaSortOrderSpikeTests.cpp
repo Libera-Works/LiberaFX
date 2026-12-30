@@ -29,6 +29,7 @@
 #include "StaticMeshSceneProxyDesc.h"
 #include <atomic>
 #include "LiberaTestCapture.h"
+#include "LiberaTestWorld.h"
 #include "StaticMeshResources.h"
 #include "TextureResource.h"
 
@@ -193,7 +194,7 @@ bool FLiberaSortOrderSpikeTest::RunTest(const FString&)
     GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
     ON_SCOPE_EXIT
     {
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         GEngine->DestroyWorldContext(world);
     };
     auto* owner = world->SpawnActor<AActor>();

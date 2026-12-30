@@ -8,6 +8,7 @@
 #include "LiberaProjectFactory.h"
 #include "LiberaRandom.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestWorld.h"
 #include "Misc/ScopeExit.h"
 #include "Render/LiberaRenderTargets.h"
 #include "UObject/StrongObjectPtr.h"
@@ -52,7 +53,7 @@ struct FGame
     void Leave()
     {
         Effects.Reset();
-        if (World) World->DestroyWorld(false);
+        LiberaTestWorld::Destroy(World);
         World = nullptr;
     }
     void Travel()
@@ -393,7 +394,7 @@ static void LevelsAndGames(FAutomationTestBase& test, const FFixture& fixture)
     // The editor and its previews have none.
     auto* preview = UWorld::CreateWorld(EWorldType::EditorPreview, false);
     test.TestNull(TEXT("A preview has no globals of a game"), ULiberaGlobals::Get(preview));
-    preview->DestroyWorld(false);
+    LiberaTestWorld::Destroy(preview);
 }
 
 // #416 (docs/design/game-seed.md §4): who takes a seed of the game, and which. The numbers are the same in every engine.
@@ -433,7 +434,7 @@ static void Seeds(FAutomationTestBase& test, const FFixture& fixture)
     test.TestTrue(TEXT("Override Seed stands in for its number"), mixed->SetSeed(77) == kLbOk && mixed->Restart() == kLbOk && mixed->GetInstanceSeed() == 77 && once());
     auto* preview = UWorld::CreateWorld(EWorldType::EditorPreview, false);
     test.TestTrue(TEXT("A preview has no source of a game"), !ULiberaRandom::Get(preview) && ULiberaRandom::NextShared(preview) == 0);
-    preview->DestroyWorld(false);
+    LiberaTestWorld::Destroy(preview);
 }
 
 // #352, #574: an effect that goes takes its Signals with it, also when its level goes: here in a handler of the frame that sent them.

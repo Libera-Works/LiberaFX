@@ -1,5 +1,6 @@
 #pragma once
 #include "Animation/AnimData/IAnimationDataController.h"
+#include "LiberaTestWorld.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
 #include "Animation/AnimSequence.h"
@@ -85,7 +86,7 @@ struct FStage
 
     void Close()
     {
-        World->DestroyWorld(false);
+        LiberaTestWorld::Destroy(World);
         GEngine->DestroyWorldContext(World);
         World = nullptr;
     }

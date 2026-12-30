@@ -13,6 +13,7 @@
 #include "LiberaSpawnableComponent.h"
 #include "LiberaTestFrame.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestWorld.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionConstant3Vector.h"
 #include "Misc/AutomationTest.h"
@@ -64,7 +65,7 @@ bool FLiberaGpuOnlyInstancesTest::RunTest(const FString&)
         blue.Reset();
         if (effect) effect->Stop();
         FlushRenderingCommands();
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         GEngine->DestroyWorldContext(world);
     };
     const auto origin = FVector(200, 100, 50);

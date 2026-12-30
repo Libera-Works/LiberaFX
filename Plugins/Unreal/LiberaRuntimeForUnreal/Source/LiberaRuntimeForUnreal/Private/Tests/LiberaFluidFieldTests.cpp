@@ -2,6 +2,7 @@
 #include "LiberaSpawnableAsset.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestFrame.h"
+#include "LiberaTestWorld.h"
 #include "LiberaEffectComponent.h"
 #include "LiberaSpawnableComponent.h"
 #include "LiberaGpuEffectRuntime.h"
@@ -109,7 +110,7 @@ bool FLiberaFluidFieldTest::RunTest(const FString&)
         TestEqual(TEXT("Both tagged fluids are Fluid Field sources"), fluids, 2);
         component->Stop();
         component->DestroyComponent();
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         return success;
     };
     for (auto index = 0; index < FMath::Max(1, repeat); ++index)
@@ -230,7 +231,7 @@ bool FLiberaGpuFluidTest::RunTest(const FString&)
         seen.Leaf = FVector(leaf.X, leaf.Y, leaf.Z);
         component->Stop();
         component->DestroyComponent();
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         return success;
     };
     for (const auto& line : lines)
@@ -344,7 +345,7 @@ bool FLiberaFlowMapTest::RunTest(const FString&)
         TestEqual(FString::Printf(TEXT("%s: every group has its Flow Map"), name), seen, fields);
         component->Stop();
         component->DestroyComponent();
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
     };
     play(TEXT("flow-map-many"), 60, 0, 20, 1);
     play(TEXT("flow-map-many"), 60, 20, 20, 1);
@@ -416,7 +417,7 @@ bool FLiberaFluidOffAndOnTest::RunTest(const FString&)
         TestTrue(FString::Printf(TEXT("%s has no error (%s)"), name, *component->LastError), component->LastError.IsEmpty());
         component->Stop();
         component->DestroyComponent();
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
     };
     const auto readerOf = [&](const TCHAR* name, FGuid& system)
     {

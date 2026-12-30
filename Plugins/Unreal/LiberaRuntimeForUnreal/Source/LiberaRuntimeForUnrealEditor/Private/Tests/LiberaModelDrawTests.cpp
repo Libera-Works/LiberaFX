@@ -35,6 +35,7 @@
 #include "UObject/SavePackage.h"
 #include "UObject/UObjectGlobals.h"
 #include "LiberaTestCapture.h"
+#include "LiberaTestWorld.h"
 #include "TextureResource.h"
 
 // An unlit material whose emissive is the exposed "Color" vector parameter, the slot the ModelDraw graph drives.
@@ -146,7 +147,7 @@ bool FLiberaModelDrawTest::RunTest(const FString& parameters)
     GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
     ON_SCOPE_EXIT
     {
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         GEngine->DestroyWorldContext(world);
     };
     auto actor = world->SpawnActor<ALiberaEffectActor>();

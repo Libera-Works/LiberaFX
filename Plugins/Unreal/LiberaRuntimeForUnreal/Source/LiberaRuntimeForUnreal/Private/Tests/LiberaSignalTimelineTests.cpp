@@ -2,6 +2,7 @@
 
 #include "LiberaEffectComponent.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestWorld.h"
 #include "LiberaSpawnableAsset.h"
 #include "Engine/World.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
@@ -92,7 +93,7 @@ bool FLiberaSignalTimelineTest::RunTest(const FString&)
         auto actor = world->SpawnActor<AActor>();
         if (!TestNotNull(TEXT("Timeline owner"), actor))
         {
-            world->DestroyWorld(false);
+            LiberaTestWorld::Destroy(world);
             return false;
         }
         auto component = NewObject<ULiberaEffectComponent>(actor);
@@ -119,7 +120,7 @@ bool FLiberaSignalTimelineTest::RunTest(const FString&)
         component->Stop();
         TestFalse(TEXT("Stop cancels playback"), component->IsPlaying());
         TestEqual(TEXT("Stop leaves no renderer"), component->GetRenderObjectCount(), 0);
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
     }
     return true;
 }

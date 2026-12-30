@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "LiberaNativeRenderPrimitives.h"
+#include "LiberaTestWorld.h"
 #include "LiberaSpawnableComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -36,7 +37,7 @@ bool FLiberaNativeRenderPrimitiveTest::RunTest(const FString&)
     if (!TestNotNull(TEXT("Instanced StaticMesh fixture"), mesh) ||
         !TestNotNull(TEXT("Native scene material fixture"), material))
     {
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         return false;
     }
     material->SetShadingModel(MSM_Unlit);
@@ -118,7 +119,7 @@ bool FLiberaNativeRenderPrimitiveTest::RunTest(const FString&)
         primitive.Reset();
     }
 
-    world->DestroyWorld(false);
+    LiberaTestWorld::Destroy(world);
     return true;
 }
 

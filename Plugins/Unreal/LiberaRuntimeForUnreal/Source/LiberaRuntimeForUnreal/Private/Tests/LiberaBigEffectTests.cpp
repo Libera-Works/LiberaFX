@@ -8,6 +8,7 @@
 #include "Camera/CameraComponent.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestFrame.h"
+#include "LiberaTestWorld.h"
 #include "Components/LiberaPointSourceComponent.h"
 #include "Components/SceneComponent.h"
 #include "Engine/Texture2D.h"
@@ -102,7 +103,7 @@ static FRun Run(FAutomationTestBase& test, ULiberaSpawnableAsset* package, const
         run.Ok = false;
         return run;
     }
-    ON_SCOPE_EXIT { world->DestroyWorld(false); };
+    ON_SCOPE_EXIT { LiberaTestWorld::Destroy(world); };
     auto* actor = world->SpawnActor<AActor>();
     auto* root = NewObject<USceneComponent>(actor);
     actor->SetRootComponent(root);

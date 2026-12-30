@@ -2,6 +2,7 @@
 #include "LiberaSpawnableComponent.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaTestDebugger.h"
+#include "LiberaTestWorld.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -56,7 +57,7 @@ bool FLiberaPackageDebuggerWorkerTest::RunTest(const FString&)
         true, ERHIFeatureLevel::Num, &init);
     if (!TestNotNull(TEXT("Isolated game world"), world)) return false;
     GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
-    ON_SCOPE_EXIT { world->DestroyWorld(false); GEngine->DestroyWorldContext(world); };
+    ON_SCOPE_EXIT { LiberaTestWorld::Destroy(world); GEngine->DestroyWorldContext(world); };
     auto* actor = world->SpawnActor<AActor>();
     if (!TestNotNull(TEXT("Debugger test owner"), actor)) return false;
     auto* asset = NewObject<ULiberaSpawnableAsset>(actor);

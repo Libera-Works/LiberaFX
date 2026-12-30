@@ -10,6 +10,7 @@
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableComponent.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestWorld.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -49,7 +50,7 @@ bool FLiberaPackageDebuggerResumeTest::RunTest(const FString&)
         .ShouldSimulatePhysics(false).SetTransactional(false);
     auto* world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
     world->SetGameInstance(game);
-    ON_SCOPE_EXIT { world->DestroyWorld(false); game->Shutdown(); game->RemoveFromRoot(); };
+    ON_SCOPE_EXIT { LiberaTestWorld::Destroy(world); game->Shutdown(); game->RemoveFromRoot(); };
     auto* globals = ULiberaGlobals::Get(world);
     if (!TestTrue(TEXT("The game's globals"), globals && globals->SetList(list) == ok)) return false;
     auto* actor = world->SpawnActor<AActor>();

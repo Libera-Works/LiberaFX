@@ -3,6 +3,7 @@
 #include "Render/LiberaGraphics.h"
 #include "LiberaQualityLibrary.h"
 #include "LiberaTestRenderer.h"
+#include "LiberaTestWorld.h"
 #include "Async/Async.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -22,7 +23,7 @@ bool FLiberaRendererInUseTest::RunTest(const FString&)
     auto* world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
     if (!TestNotNull(TEXT("A world as every test makes it"), world)) return false;
     TestEqual(TEXT("Renderer of a new world"), FString(UTF8_TO_TCHAR(LiberaRendererId(world).c_str())), wanted);
-    world->DestroyWorld(false);
+    LiberaTestWorld::Destroy(world);
     return !HasAnyErrors();
 }
 

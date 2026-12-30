@@ -3,6 +3,7 @@
 #include "LiberaSpawnableAsset.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestFrame.h"
+#include "LiberaTestWorld.h"
 #include "LiberaEffectComponent.h"
 #include "LiberaGpuEffectRuntime.h"
 #include "DynamicRHI.h"
@@ -126,7 +127,7 @@ bool FLiberaSpawnableFluidWaterAmountTest::RunTest(const FString&)
 
     runSample(TEXT("RockingWater"), true);
     runSample(TEXT("RockingTank"), false);
-    world->DestroyWorld(false);
+    LiberaTestWorld::Destroy(world);
     return !HasAnyErrors();
 }
 

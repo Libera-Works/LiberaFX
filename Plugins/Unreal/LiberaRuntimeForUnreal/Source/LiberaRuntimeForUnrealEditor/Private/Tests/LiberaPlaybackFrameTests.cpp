@@ -12,6 +12,7 @@
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableComponent.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestWorld.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -67,7 +68,7 @@ struct FScene
     {
         if (!World) return;
         if (Last.IsTickFunctionRegistered()) Last.UnRegisterTickFunction();
-        World->DestroyWorld(false);
+        LiberaTestWorld::Destroy(World);
         GEngine->DestroyWorldContext(World);
         World = nullptr;
         FlushRenderingCommands();

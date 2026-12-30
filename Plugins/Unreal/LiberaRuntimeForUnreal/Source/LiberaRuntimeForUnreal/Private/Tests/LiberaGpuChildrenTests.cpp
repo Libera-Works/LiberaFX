@@ -10,6 +10,7 @@
 #include "Camera/CameraComponent.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestFrame.h"
+#include "LiberaTestWorld.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/SceneComponent.h"
 #include "Engine/SceneCapture2D.h"
@@ -75,7 +76,7 @@ bool FLiberaGpuChildrenTest::RunTest(const FString&)
         {
             if (effect) effect->Stop();
             FlushRenderingCommands();
-            world->DestroyWorld(false);
+            LiberaTestWorld::Destroy(world);
             GEngine->DestroyWorldContext(world);
         };
         auto* actor = world->SpawnActor<AActor>();
@@ -278,7 +279,7 @@ bool FLiberaGpuChildrenBatchedTest::RunTest(const FString&)
         {
             if (effect) effect->Stop();
             FlushRenderingCommands();
-            world->DestroyWorld(false);
+            LiberaTestWorld::Destroy(world);
             GEngine->DestroyWorldContext(world);
         };
         auto* actor = world->SpawnActor<AActor>();
@@ -404,7 +405,7 @@ bool FLiberaGpuChildrenReleaseTest::RunTest(const FString&)
     {
         if (destroyed) return;
         FlushRenderingCommands();
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         GEngine->DestroyWorldContext(world);
     };
     auto effects = TArray<ULiberaSpawnableComponent*>{};
@@ -447,7 +448,7 @@ bool FLiberaGpuChildrenReleaseTest::RunTest(const FString&)
     FlushRenderingCommands();
     const auto stopped = LiberaGpuReadDispatchCounts().LiveParticleResources;
     destroyed = true;
-    world->DestroyWorld(false);
+    world->DestroyWorld(false);   // on purpose: no EndPlay, as LiberaTestWorld::Destroy would send it
     GEngine->DestroyWorldContext(world);
     FlushRenderingCommands();
     const auto after = LiberaGpuReadDispatchCounts().LiveParticleResources;

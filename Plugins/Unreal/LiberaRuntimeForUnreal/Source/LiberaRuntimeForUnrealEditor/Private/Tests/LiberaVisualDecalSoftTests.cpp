@@ -35,6 +35,7 @@
 #include "Render/LiberaWaterExtent.h"
 #include "ShaderCompiler.h"
 #include "LiberaTestCapture.h"
+#include "LiberaTestWorld.h"
 #include "TextureResource.h"
 #include "Engine/Texture2D.h"
 #include "UObject/Package.h"
@@ -252,7 +253,7 @@ bool FLiberaVisualDecalSoftTest::RunTest(const FString&)
     GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
     ON_SCOPE_EXIT
     {
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         GEngine->DestroyWorldContext(world);
     };
 

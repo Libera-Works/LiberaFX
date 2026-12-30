@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "LiberaEditorConnectionComponent.h"
+#include "LiberaTestWorld.h"
 #include "LiberaEffectComponent.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableComponent.h"
@@ -76,7 +77,7 @@ bool FLiberaPreviewMotionInstancesTest::RunTest(const FString&)
     GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
     ON_SCOPE_EXIT
     {
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         GEngine->DestroyWorldContext(world);
     };
     auto* actor = world->SpawnActor<AActor>();
@@ -176,7 +177,7 @@ bool FLiberaPreviewMotionWorldFieldsTest::RunTest(const FString&)
     GEngine->CreateNewWorldContext(EWorldType::EditorPreview).SetCurrentWorld(world);
     ON_SCOPE_EXIT
     {
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         GEngine->DestroyWorldContext(world);
     };
     auto* actor = world->SpawnActor<AActor>();
@@ -256,7 +257,7 @@ bool FLiberaPreviewWarmupTest::RunTest(const FString&)
     GEngine->CreateNewWorldContext(EWorldType::EditorPreview).SetCurrentWorld(world);
     ON_SCOPE_EXIT
     {
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         GEngine->DestroyWorldContext(world);
     };
     auto* actor = world->SpawnActor<AActor>();
@@ -306,7 +307,7 @@ bool FLiberaPreviewAfterFailureTest::RunTest(const FString&)
     GEngine->CreateNewWorldContext(EWorldType::EditorPreview).SetCurrentWorld(world);
     ON_SCOPE_EXIT
     {
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         GEngine->DestroyWorldContext(world);
     };
     auto* actor = world->SpawnActor<AActor>();

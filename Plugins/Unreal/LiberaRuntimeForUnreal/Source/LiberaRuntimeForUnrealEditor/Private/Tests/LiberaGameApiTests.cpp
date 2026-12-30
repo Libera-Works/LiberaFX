@@ -4,6 +4,7 @@
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableComponent.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestWorld.h"
 #include "Async/Async.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -467,7 +468,7 @@ bool FLiberaGameApiTest::RunTest(const FString&)
     auto scene = FGameScene{*this};
     scene.World = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
     if (!TestNotNull(TEXT("Isolated game world"), scene.World)) return false;
-    ON_SCOPE_EXIT { scene.World->DestroyWorld(false); };
+    ON_SCOPE_EXIT { LiberaTestWorld::Destroy(scene.World); };
     auto* asset = scene.Read(gameIo);
     auto* rockets = scene.Read(FPaths::Combine(finish, TEXT("finish-cpu-rockets.lfxp")));
     auto* launch = scene.Read(FPaths::Combine(finish, TEXT("finish-launch.lfxp")));

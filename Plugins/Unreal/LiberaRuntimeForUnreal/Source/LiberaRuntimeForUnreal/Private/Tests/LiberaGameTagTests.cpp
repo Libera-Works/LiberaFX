@@ -16,6 +16,7 @@
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestWorld.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 
 // #289 game tags and the time source (docs/design/instance-tags-and-time.md) with -LiberaThreadFixture=<batch dir>:
@@ -51,7 +52,7 @@ bool FLiberaGameTagTest::RunTest(const FString&)
     GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
     ON_SCOPE_EXIT
     {
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         GEngine->DestroyWorldContext(world);
     };
     auto spawn = [&](ULiberaSpawnableAsset* asset, TArray<FString> tags) -> ULiberaSpawnableComponent*
@@ -254,7 +255,7 @@ bool FLiberaGamePauseTest::RunTest(const FString&)
     GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
     ON_SCOPE_EXIT
     {
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         GEngine->DestroyWorldContext(world);
     };
     // No game mode here: initialize the actors and begin play the way a game world does, so the world's own Tick (and

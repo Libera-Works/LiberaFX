@@ -12,6 +12,7 @@
 #include "LiberaSpawnableComponent.h"
 #include "LiberaTestCapture.h"
 #include "LiberaTestFrame.h"
+#include "LiberaTestWorld.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/ScopeExit.h"
@@ -91,7 +92,7 @@ bool FLiberaProceduralMeshTest::RunTest(const FString&)
         kept.Reset();
         fresh.Reset();
         FlushRenderingCommands();
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         GEngine->DestroyWorldContext(world);
     };
     auto* actor = world->SpawnActor<AActor>();

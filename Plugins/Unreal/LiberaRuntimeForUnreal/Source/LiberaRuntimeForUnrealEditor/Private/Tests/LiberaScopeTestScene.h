@@ -22,6 +22,7 @@
 #include "LiberaSpawnableComponent.h"
 #include "LiberaTestCapture.h"
 #include "LiberaTestFrame.h"
+#include "LiberaTestWorld.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionConstant.h"
 #include "Materials/MaterialExpressionConstant3Vector.h"
@@ -56,7 +57,7 @@ struct FScopeScene
     ~FScopeScene()
     {
         if (Effect) Effect->Stop();
-        World->DestroyWorld(false);
+        LiberaTestWorld::Destroy(World);
         GEngine->DestroyWorldContext(World);
     }
 

@@ -3,6 +3,7 @@
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestFrame.h"
+#include "LiberaTestWorld.h"
 #include "Components/SceneComponent.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
@@ -165,7 +166,7 @@ bool FLiberaPointSetTextureTest::RunTest(const FString&)
     if (!TestNotNull(TEXT("Isolated game world"), world)) return false;
     ON_SCOPE_EXIT
     {
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
     };
     auto* texture = TextureMake();
 

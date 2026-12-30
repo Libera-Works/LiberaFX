@@ -16,6 +16,7 @@
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableComponent.h"
 #include "LiberaTestFrame.h"
+#include "LiberaTestWorld.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -87,7 +88,7 @@ struct FLbPoolScopeScene
         FlushRenderingCommands();
         if (World)
         {
-            World->DestroyWorld(false);
+            LiberaTestWorld::Destroy(World);
             GEngine->DestroyWorldContext(World);
         }
         World = nullptr;
@@ -281,7 +282,7 @@ bool FLiberaGpuPoolScopeReleaseTest::RunTest(const FString&)
         AddInfo(FString::Printf(TEXT("after 4 stops: %d GPU runtimes in the world, %d hold a state"), runtimes, withState));
     }
     scene.Effects.Reset();
-    scene.World->DestroyWorld(false);
+    scene.World->DestroyWorld(false);   // on purpose: no EndPlay, as LiberaTestWorld::Destroy would send it
     GEngine->DestroyWorldContext(scene.World);
     scene.World = nullptr;
     FlushRenderingCommands();

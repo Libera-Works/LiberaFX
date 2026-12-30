@@ -23,6 +23,7 @@
 #include "ShaderCompiler.h"
 #include "LiberaTestCapture.h"
 #include "LiberaTestFrame.h"
+#include "LiberaTestWorld.h"
 #include "TextureResource.h"
 
 // Draw order (#130, docs/design/sort-order.md §2) and bounds (#133, docs/design/bounds.md) in Unreal.
@@ -117,7 +118,7 @@ bool FLiberaDrawOrderTest::RunTest(const FString&)
     GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
     ON_SCOPE_EXIT
     {
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         GEngine->DestroyWorldContext(world);
     };
     const auto spawn = [&](const FVector& location, ULiberaSpawnableAsset* package)

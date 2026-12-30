@@ -2,6 +2,7 @@
 #include "Components/SceneComponent.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestFrame.h"
+#include "LiberaTestWorld.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "LiberaSpawnableAsset.h"
@@ -43,7 +44,7 @@ bool FLiberaBudgetTest::RunTest(const FString &)
                     .CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false);
     auto *world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
     if (!TestNotNull(TEXT("Isolated game world"), world)) return false;
-    ON_SCOPE_EXIT { world->DestroyWorld(false); };
+    ON_SCOPE_EXIT { LiberaTestWorld::Destroy(world); };
 
     ULiberaSpawnableComponent *effects[2] = {};
     for (auto i = 0; i < 2; ++i)

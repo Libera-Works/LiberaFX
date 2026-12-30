@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "LiberaEffectComponent.h"
+#include "LiberaTestWorld.h"
 #include "LiberaEditorConnectionStatistics.h"
 #include "LiberaSpawnableAsset.h"
 #include "Engine/World.h"
@@ -50,7 +51,7 @@ bool FLiberaSignalValueTest::RunTest(const FString&)
     auto component = actor ? NewObject<ULiberaEffectComponent>(actor) : nullptr;
     if (!TestNotNull(TEXT("Effect component"), component))
     {
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         return false;
     }
     component->bAutoPlay = false;
@@ -60,7 +61,7 @@ bool FLiberaSignalValueTest::RunTest(const FString&)
     const auto finish = [&](bool passed)
     {
         component->Stop();
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         return passed;
     };
     if (!TestEqual(TEXT("The package plays"), component->Play(), ELiberaRuntimeResult::Ok)) return finish(false);

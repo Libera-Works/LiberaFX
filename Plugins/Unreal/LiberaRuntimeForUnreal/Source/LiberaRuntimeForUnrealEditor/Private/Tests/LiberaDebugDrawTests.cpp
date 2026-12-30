@@ -20,6 +20,7 @@
 #include "Misc/ScopeExit.h"
 #include "RenderingThread.h"
 #include "LiberaTestCapture.h"
+#include "LiberaTestWorld.h"
 #include "TextureResource.h"
 #include "liberafx/engine/Package/LbPackageBlocks.generated.h"
 #include <cstring>
@@ -80,7 +81,7 @@ bool FLiberaDebugDrawCleanupTest::RunTest(const FString&)
         .ShouldSimulatePhysics(false).SetTransactional(false);
     auto world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
     if (!TestNotNull(TEXT("Isolated debug-render world"), world)) return false;
-    ON_SCOPE_EXIT { world->DestroyWorld(false); };
+    ON_SCOPE_EXIT { LiberaTestWorld::Destroy(world); };
     auto actor = world->SpawnActor<AActor>();
     if (!TestNotNull(TEXT("Isolated scope owner"), actor)) return false;
     const auto render = LiberaDebugTextBlock();
@@ -148,7 +149,7 @@ bool FLiberaDebugLiveDisconnectTest::RunTest(const FString&)
     auto* world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
     if (!TestNotNull(TEXT("Isolated disconnect world"), world)) return false;
     GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
-    ON_SCOPE_EXIT { GEngine->DestroyWorldContext(world); world->DestroyWorld(false); };
+    ON_SCOPE_EXIT { GEngine->DestroyWorldContext(world); LiberaTestWorld::Destroy(world); };
     auto* actor = world->SpawnActor<AActor>();
     auto session = FLiberaLiveGameSession::Create(true, actor, {});
     if (!TestTrue(TEXT("Development session"), static_cast<bool>(session))) return false;
@@ -223,7 +224,7 @@ bool FLiberaDebugEngineAssetPreviewTest::RunTest(const FString&)
     auto* world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
     if (!TestNotNull(TEXT("Isolated engine-asset debug world"), world)) return false;
     GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
-    ON_SCOPE_EXIT { GEngine->DestroyWorldContext(world); world->DestroyWorld(false); };
+    ON_SCOPE_EXIT { GEngine->DestroyWorldContext(world); LiberaTestWorld::Destroy(world); };
 
     auto* owner = world->SpawnActor<AActor>();
     auto session = FLiberaLiveGameSession::Create(true, owner, {});

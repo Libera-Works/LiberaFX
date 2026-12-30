@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "LiberaEffectComponent.h"
+#include "LiberaTestWorld.h"
 #include "liberafx/engine/Vm/LbVfxRuntime.h"
 #include "LiberaSpawnableAsset.h"
 #include "Engine/World.h"
@@ -122,7 +123,7 @@ bool FLiberaInstanceGameIoFacadeTest::RunTest(const FString&)
     auto actor = world->SpawnActor<AActor>();
     if (!TestNotNull(TEXT("Facade owner actor"), actor))
     {
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         return false;
     }
 
@@ -134,7 +135,7 @@ bool FLiberaInstanceGameIoFacadeTest::RunTest(const FString&)
     if (!TestEqual(TEXT("Public effect component starts the package"),
         component->Play(), ELiberaRuntimeResult::Ok))
     {
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         return false;
     }
 
@@ -156,7 +157,7 @@ bool FLiberaInstanceGameIoFacadeTest::RunTest(const FString&)
         if (component->SendSignal(rootSignalName) != ELiberaRuntimeResult::Ok)
         {
             component->Stop();
-            world->DestroyWorld(false);
+            LiberaTestWorld::Destroy(world);
             return false;
         }
         targets = collectTargets();
@@ -164,7 +165,7 @@ bool FLiberaInstanceGameIoFacadeTest::RunTest(const FString&)
     if (!TestTrue(TEXT("Two sibling instances resolve through the public facade"), targets.Num() >= 2))
     {
         component->Stop();
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         return false;
     }
 
@@ -183,7 +184,7 @@ bool FLiberaInstanceGameIoFacadeTest::RunTest(const FString&)
         firstBefore.Num() == inputWidth && secondBefore.Num() == inputWidth))
     {
         component->Stop();
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         return false;
     }
 
@@ -196,7 +197,7 @@ bool FLiberaInstanceGameIoFacadeTest::RunTest(const FString&)
         ELiberaRuntimeResult::Ok))
     {
         component->Stop();
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         return false;
     }
 
@@ -248,7 +249,7 @@ bool FLiberaInstanceGameIoFacadeTest::RunTest(const FString&)
             siblingAfterSignal[lane], secondBefore[lane]);
 
     component->Stop();
-    world->DestroyWorld(false);
+    LiberaTestWorld::Destroy(world);
     return true;
 }
 

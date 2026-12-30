@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Animation/LiberaClipSubsystem.h"
+#include "LiberaTestWorld.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -81,7 +82,7 @@ bool FLiberaClipFrameTest::RunTest(const FString&)
         step(1);
         TestEqual(TEXT("and it is removed"), clips->NumSpawned(), 0);
     }
-    world->DestroyWorld(false);
+    LiberaTestWorld::Destroy(world);
     GEngine->DestroyWorldContext(world);
     return !HasAnyErrors();
 }

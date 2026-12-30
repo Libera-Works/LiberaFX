@@ -4,6 +4,7 @@
 #include "Engine/GameInstance.h"
 #include "LiberaGlobalGameIo.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestWorld.h"
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
 #include "UObject/StrongObjectPtr.h"
@@ -321,7 +322,7 @@ bool FLiberaPlaybackTableTest::RunTest(const FString&)
     player.World->SetGameInstance(instance);
     ON_SCOPE_EXIT
     {
-        player.World->DestroyWorld(false);
+        LiberaTestWorld::Destroy(player.World);
         instance->Shutdown();
         instance->RemoveFromRoot();
     };

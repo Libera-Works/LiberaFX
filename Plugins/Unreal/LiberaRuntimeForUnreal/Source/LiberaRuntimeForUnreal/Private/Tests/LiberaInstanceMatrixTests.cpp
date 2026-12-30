@@ -23,6 +23,7 @@
 #include "ShaderCompiler.h"
 #include "liberafx/engine/Math/LbCoordinateBasis.h"
 #include "LiberaTestCapture.h"
+#include "LiberaTestWorld.h"
 
 // #262 (docs/design/instance-matrix.md): each Spawnable instance sorts, centres its bounds and measures its LOD distance
 // at its own Instance Matrix, never at the owner. Fixture (-LiberaDrawOrderFixtures=<dir>, `CommentImageSmokeTests
@@ -74,7 +75,7 @@ bool FLiberaInstanceMatrixTest::RunTest(const FString&)
         SetLiberaQualityTier(previousTier);
         if (effect) effect->Stop();
         FlushRenderingCommands();
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         GEngine->DestroyWorldContext(world);
     };
     TArray<uint8> bytes;

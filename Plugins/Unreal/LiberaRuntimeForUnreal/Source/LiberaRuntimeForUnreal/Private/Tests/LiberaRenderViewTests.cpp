@@ -24,6 +24,7 @@
 #include "ShaderCompiler.h"
 #include "LiberaTestCapture.h"
 #include "LiberaTestFrame.h"
+#include "LiberaTestWorld.h"
 
 // #128 per-view drawing (docs/design/camera-views.md "Drawing per view") in Unreal.
 //  - Tokens: one per view name, stable, distinct, never a real primitive id.
@@ -101,7 +102,7 @@ bool FLiberaRenderViewTest::RunTest(const FString&)
     {
         for (auto* effect : effects) effect->Stop();
         FlushRenderingCommands();
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         GEngine->DestroyWorldContext(world);
     };
     const auto load = [&](const TCHAR* file) -> ULiberaSpawnableAsset*

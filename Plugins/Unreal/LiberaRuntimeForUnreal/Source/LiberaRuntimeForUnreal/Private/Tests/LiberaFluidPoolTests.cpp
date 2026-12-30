@@ -2,6 +2,7 @@
 
 #include "LiberaSpawnableAsset.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestWorld.h"
 #include "LiberaEffectComponent.h"
 #include "LiberaFluidPool.h"
 #include "LiberaGpuFluidPool.h"
@@ -138,7 +139,7 @@ bool FLiberaFluidPoolPrewarmTest::RunTest(const FString&)
     if (!directory2D.IsEmpty()) runSample(directory2D, TEXT("FluidSmoke"));
     if (!directory3D.IsEmpty()) runSample(directory3D, TEXT("Fluid3DSmoke"));
     LiberaTrimFluidPool();
-    world->DestroyWorld(false);
+    LiberaTestWorld::Destroy(world);
     return !HasAnyErrors();
 }
 

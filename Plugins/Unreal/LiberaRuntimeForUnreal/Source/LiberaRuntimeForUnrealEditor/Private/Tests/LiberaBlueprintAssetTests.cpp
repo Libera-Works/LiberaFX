@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Components/LiberaEffectComponent.h"
+#include "LiberaTestWorld.h"
 #include "EdGraph/EdGraph.h"
 #include "UObject/Script.h"
 #include "EdGraphSchema_K2.h"
@@ -144,7 +145,7 @@ bool FLiberaBlueprintAssetTest::RunTest(const FString&)
         .CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false);
     auto* world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
     if (!TestNotNull(TEXT("Isolated game world"), world)) return false;
-    ON_SCOPE_EXIT { world->DestroyWorld(false); };
+    ON_SCOPE_EXIT { LiberaTestWorld::Destroy(world); };
     auto* actor = world->SpawnActor<AActor>(loaded->GeneratedClass.Get());
     if (!TestNotNull(TEXT("Spawn the Blueprint actor"), actor)) return false;
     auto* component = NewObject<ULiberaEffectComponent>(actor);

@@ -42,6 +42,7 @@
 #include "ImageUtils.h"
 #include "ImageCore.h"
 #include "LiberaTestCapture.h"
+#include "LiberaTestWorld.h"
 #include "TextureResource.h"
 #include "UObject/Package.h"
 
@@ -319,7 +320,7 @@ bool FLiberaRenderTargetTest::RunTest(const FString&)
         GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
         ON_SCOPE_EXIT
         {
-            world->DestroyWorld(false);
+            LiberaTestWorld::Destroy(world);
             GEngine->DestroyWorldContext(world);
         };
         auto* targets = ULiberaRenderTargetSubsystem::Find(world);

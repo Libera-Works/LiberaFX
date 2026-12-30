@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "LiberaEffectActor.h"
+#include "LiberaTestWorld.h"
 #include "LiberaEffectComponent.h"
 #include "LiberaSpawnableComponent.h"
 #include "LiberaEffectActorFactory.h"
@@ -58,7 +59,7 @@ bool FLiberaEffectPlacementTest::RunTest(const FString&)
             !actor->EffectComponent->IsPlaying());
         actor->Destroy();
     }
-    world->DestroyWorld(false);
+    LiberaTestWorld::Destroy(world);
     GEngine->DestroyWorldContext(world);
     return true;
 }

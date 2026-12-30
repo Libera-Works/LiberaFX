@@ -5,6 +5,7 @@
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableComponent.h"
 #include "LiberaTestFrame.h"
+#include "LiberaTestWorld.h"
 #include "Camera/CameraComponent.h"
 #include "Components/DecalComponent.h"
 #include "Components/SceneComponent.h"
@@ -49,7 +50,7 @@ UWorld* CreateTestWorld()
 
 void DestroyTestWorld(UWorld* world)
 {
-    world->DestroyWorld(false);
+    LiberaTestWorld::Destroy(world);
     GEngine->DestroyWorldContext(world);
 }
 }

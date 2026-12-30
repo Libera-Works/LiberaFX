@@ -9,6 +9,7 @@
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableComponent.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestWorld.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -89,7 +90,7 @@ bool FLiberaEarlyAdvanceTest::RunTest(const FString&)
             TestEqual(name(TEXT("the frames that arrive in the same frame")), moved, kLbFrames);
         }
         last.UnRegisterTickFunction();
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         GEngine->DestroyWorldContext(world);
         FlushRenderingCommands();
     }
@@ -143,7 +144,7 @@ bool FLiberaQueueAfterRestartTest::RunTest(const FString&)
     FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, kLbDelta);
     TestEqual(TEXT("The world advances the last play once"), static_cast<double>(effect->GetEffectTime()), static_cast<double>(kLbDelta), 1e-6);
     effect->Stop();
-    world->DestroyWorld(false);
+    LiberaTestWorld::Destroy(world);
     GEngine->DestroyWorldContext(world);
     FlushRenderingCommands();
     return !HasAnyErrors();

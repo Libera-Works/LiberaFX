@@ -15,6 +15,7 @@
 #include "LiberaSpawnableComponent.h"
 #include "LiberaTestCapture.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestWorld.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionPerInstanceCustomData.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
@@ -96,7 +97,7 @@ bool Run(FAutomationTestBase& test, const FString& root, const FCase& item)
     GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
     ON_SCOPE_EXIT
     {
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         GEngine->DestroyWorldContext(world);
     };
     auto* stage = world->SpawnActor<AActor>();

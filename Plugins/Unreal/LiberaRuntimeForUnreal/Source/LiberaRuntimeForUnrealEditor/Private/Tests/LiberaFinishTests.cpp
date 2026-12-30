@@ -13,6 +13,7 @@
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableComponent.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestWorld.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -455,7 +456,7 @@ bool FLiberaFinishTest::RunTest(const FString&)
     LiberaFinishTest::Rockets(scene);
     LiberaFinishTest::Launch(scene);
     LiberaFinishTest::FinishAndStop(scene);
-    world->DestroyWorld(false);
+    LiberaTestWorld::Destroy(world);
     GEngine->DestroyWorldContext(world);
     return !HasAnyErrors();
 }

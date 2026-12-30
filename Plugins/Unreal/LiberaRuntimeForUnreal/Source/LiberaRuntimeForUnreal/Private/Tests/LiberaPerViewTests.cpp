@@ -14,6 +14,7 @@
 #include "LiberaOwnMaterials.h"
 #include "LiberaTestCapture.h"
 #include "LiberaTestFrame.h"
+#include "LiberaTestWorld.h"
 #include "MaterialDomain.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
@@ -97,7 +98,7 @@ bool FLiberaPerViewTest::RunTest(const FString&)
         gpuPath->Set(previousPath, ECVF_SetByCode);
         if (effect) effect->Stop();
         FlushRenderingCommands();
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         GEngine->DestroyWorldContext(world);
     };
     const auto origin = FVector(200, 100, 50);

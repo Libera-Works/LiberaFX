@@ -2,6 +2,7 @@
 #include "Camera/CameraComponent.h"
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestWorld.h"
 #include "Components/LiberaFieldComponents.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -83,7 +84,7 @@ bool FLiberaFieldGlueTest::RunTest(const FString &)
     }
     ON_SCOPE_EXIT
     {
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
     };
     auto *material = NewObject<UMaterial>(GetTransientPackage(), NAME_None, RF_Transient);
     material->BlendMode = BLEND_Additive;

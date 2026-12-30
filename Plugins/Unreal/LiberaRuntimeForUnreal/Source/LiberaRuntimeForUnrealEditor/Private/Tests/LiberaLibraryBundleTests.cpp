@@ -9,6 +9,7 @@
 #include "Misc/PackageName.h"
 #include "UObject/SavePackage.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestWorld.h"
 #include "LiberaLibraryAsset.h"
 #include "LiberaLibraryBinding.h"
 #include "LiberaSpawnableAsset.h"
@@ -173,7 +174,7 @@ struct FLiberaPendingPlayState
     {
         if (World)
         {
-            World->DestroyWorld(false);
+            LiberaTestWorld::Destroy(World);
             GEngine->DestroyWorldContext(World);
         }
         FPackageName::UnRegisterMountPoint(Mount, Folder);

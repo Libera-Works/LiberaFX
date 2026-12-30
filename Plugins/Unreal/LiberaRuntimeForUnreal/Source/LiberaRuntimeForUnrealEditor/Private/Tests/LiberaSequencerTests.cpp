@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Engine/Engine.h"
+#include "LiberaTestWorld.h"
 #include "Engine/World.h"
 #include "GameFramework/WorldSettings.h"
 #include "LevelSequence.h"
@@ -53,7 +54,7 @@ struct FStage
 
     void CloseWorld()
     {
-        World->DestroyWorld(false);
+        LiberaTestWorld::Destroy(World);
         GEngine->DestroyWorldContext(World);
         World = nullptr;
     }

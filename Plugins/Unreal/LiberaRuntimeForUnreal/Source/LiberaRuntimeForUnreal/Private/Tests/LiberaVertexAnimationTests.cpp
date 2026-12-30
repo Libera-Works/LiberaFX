@@ -15,6 +15,7 @@
 #include "LiberaTestCapture.h"
 #include "LiberaTestFrame.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestWorld.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
@@ -297,7 +298,7 @@ bool FLiberaVertexAnimationTest::RunTest(const FString&)
     ON_SCOPE_EXIT
     {
         FlushRenderingCommands();
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         GEngine->DestroyWorldContext(world);
     };
     auto* actor = world->SpawnActor<AActor>();

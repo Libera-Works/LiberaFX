@@ -90,6 +90,7 @@
       "Plugins/Unity/Editor/Tests/LiberaVerification.cs",
       "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/LiberaTestCapture.h",
       "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/LiberaTestFrame.h",
+      "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/LiberaTestWorld.h",
       "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/LiberaTestSkip.h",
       "Plugins/Godot/USAGE.txt",
       "Plugins/Godot/build_profile.json",

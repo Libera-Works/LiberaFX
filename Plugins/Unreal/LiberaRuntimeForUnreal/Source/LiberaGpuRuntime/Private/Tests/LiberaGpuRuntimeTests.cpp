@@ -12,6 +12,7 @@
 #include "ImageUtils.h"
 #include "LiberaGpuBundleRows.h"
 #include "LiberaTestCapture.h"
+#include "LiberaTestWorld.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Dom/JsonObject.h"
@@ -614,7 +615,7 @@ bool FLiberaGpuDefaultEmitterRendererTest::RunTest(const FString& parameters)
     auto world = UWorld::CreateWorld(EWorldType::Game, false, FName(TEXT("LiberaGpuStarterRenderWorld")),
         nullptr, true, ERHIFeatureLevel::Num, &init);
     auto actor = world->SpawnActor<AActor>();
-    if (!actor) { world->DestroyWorld(false); return false; }
+    if (!actor) { LiberaTestWorld::Destroy(world); return false; }
     auto runtime = NewObject<ULiberaGpuEffectRuntime>(actor);
     runtime->Initialize(actor);
     TestTrue(TEXT("Actual GPU runtime accepts the canonical default starter"), runtime->SetEffect(asset));
@@ -625,7 +626,7 @@ bool FLiberaGpuDefaultEmitterRendererTest::RunTest(const FString& parameters)
     {
         AddError(runtime->LastError);
         runtime->Stop();
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         return false;
     }
     auto copied = false;
@@ -765,7 +766,7 @@ bool FLiberaGpuDefaultEmitterRendererTest::RunTest(const FString& parameters)
     TestFalse(TEXT("Stop detaches the render state on the game thread"), runtime->HasRuntimeState());
     FlushRenderingCommands();
     TestFalse(TEXT("Stopped render state is released after queued rendering drains"), finalState.IsValid());
-    world->DestroyWorld(false);
+    LiberaTestWorld::Destroy(world);
     FlushRenderingCommands();
     AddInfo(FString::Printf(TEXT("Canonical starter GPU render: size0.1 scale100=%d pixels, legacy scale1=%d; pause/resume verified"),
         litPixels[0], litPixels[1]));
@@ -1006,7 +1007,7 @@ bool FLiberaGpuFluid2DExecutionTest::RunTest(const FString& parameters)
         runtime->VerifyFluid2DReadback(pixels, readbackReport)))
     {
         AddInfo(readbackReport);
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         return false;
     }
     TestTrue(TEXT("Zero delta produces an entirely blank output"),
@@ -1018,7 +1019,7 @@ bool FLiberaGpuFluid2DExecutionTest::RunTest(const FString& parameters)
         runtime->VerifyFluid2DReadback(pixels, readbackReport)))
     {
         AddInfo(readbackReport);
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         return false;
     }
     auto injectedAlpha = 0.0f;
@@ -1198,7 +1199,7 @@ bool FLiberaGpuFluid2DExecutionTest::RunTest(const FString& parameters)
     runtime->Stop();
     second->Stop();
     FlushRenderingCommands();
-    world->DestroyWorld(false);
+    LiberaTestWorld::Destroy(world);
     AddInfo(TEXT("Fluid2D tested with 24x40 RGBA16F, odd/even Jacobi pressure buffers, source disable, capped delta, live field readback and native plane raster."));
     return true;
 }
@@ -1265,7 +1266,7 @@ bool FLiberaGpuFluid2DVorticityTest::RunTest(const FString& parameters)
     baseline->Stop();
     confined->Stop();
     FlushRenderingCommands();
-    world->DestroyWorld(false);
+    LiberaTestWorld::Destroy(world);
     return true;
 }
 
@@ -1448,7 +1449,7 @@ bool FLiberaGpuFluid2DModelsTest::RunTest(const FString& parameters)
         }));
     }
     runtime->Stop();
-    world->DestroyWorld(false);
+    LiberaTestWorld::Destroy(world);
     if (GEngine)
     {
         GEngine->DestroyWorldContext(world);

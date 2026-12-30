@@ -2,6 +2,7 @@
 #include "Camera/CameraComponent.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestFrame.h"
+#include "LiberaTestWorld.h"
 #include "Components/PoseableMeshComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/SplineComponent.h"
@@ -87,7 +88,7 @@ bool FLiberaEngineContentSocketAttachTest::RunTest(const FString&)
     GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
     ON_SCOPE_EXIT
     {
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         GEngine->DestroyWorldContext(world);
     };
     auto* cameraActor = world->SpawnActor<AActor>();
@@ -207,7 +208,7 @@ bool FLiberaEngineContentSplineFollowTest::RunTest(const FString&)
     GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
     ON_SCOPE_EXIT
     {
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         GEngine->DestroyWorldContext(world);
     };
     auto* actor = world->SpawnActor<AActor>();
@@ -318,7 +319,7 @@ bool FLiberaEngineContentBlueprintCallsTest::RunTest(const FString&)
     if (!TestEqual(TEXT("Accept SignalValueGameIo.lfxp"), asset->SetPackageBytes(packageBytes), ELiberaRuntimeResult::Ok)) return false;
     auto* world = CreateTestWorld();
     if (!TestNotNull(TEXT("Isolated game world"), world)) return false;
-    ON_SCOPE_EXIT { world->DestroyWorld(false); };
+    ON_SCOPE_EXIT { LiberaTestWorld::Destroy(world); };
     auto* actor = world->SpawnActor<AActor>();
     auto* component = NewObject<ULiberaEffectComponent>(actor);
     component->bAutoPlay = false;

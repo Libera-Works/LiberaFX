@@ -3,6 +3,7 @@
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestFrame.h"
+#include "LiberaTestWorld.h"
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -97,7 +98,7 @@ bool FLiberaPointSetEngineMeshTest::RunTest(const FString &)
     if (!TestNotNull(TEXT("Isolated game world"), world)) return false;
     ON_SCOPE_EXIT
     {
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
     };
 
     // CPU: the 256-particle burst starts on the cube's faces and moves outward at 3 m/s.

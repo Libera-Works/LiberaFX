@@ -12,6 +12,7 @@
 #include "AssetCompilingManager.h"
 #include "LiberaTestCapture.h"
 #include "LiberaTestFrame.h"
+#include "LiberaTestWorld.h"
 #include "ShaderCompiler.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionTextureSampleParameter2D.h"
@@ -51,7 +52,7 @@ bool FLiberaDirectModelTest::RunTest(const FString& parameters)
     GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
     ON_SCOPE_EXIT
     {
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         GEngine->DestroyWorldContext(world);
     };
     auto actor = world->SpawnActor<ALiberaEffectActor>();
@@ -182,7 +183,7 @@ bool FLiberaDirectRibbonTest::RunTest(const FString& parameters)
         .ShouldSimulatePhysics(false).SetTransactional(false);
     auto world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
     if (!TestNotNull(TEXT("Isolated world"), world)) return false;
-    ON_SCOPE_EXIT { world->DestroyWorld(false); };
+    ON_SCOPE_EXIT { LiberaTestWorld::Destroy(world); };
     auto* material = NewObject<UMaterial>(GetTransientPackage(), NAME_None, RF_Transient);
     material->BlendMode = BLEND_Additive;
     material->TwoSided = true;

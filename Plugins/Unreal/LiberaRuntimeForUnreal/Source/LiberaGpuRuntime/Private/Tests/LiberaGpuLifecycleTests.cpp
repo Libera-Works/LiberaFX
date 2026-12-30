@@ -2,6 +2,7 @@
 
 #include "Engine/Texture2D.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestWorld.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "HAL/PlatformTime.h"
@@ -30,7 +31,7 @@ public:
             Runtime->RemoveFromRoot();
         }
         FlushRenderingCommands();
-        if (World) World->DestroyWorld(false);
+        LiberaTestWorld::Destroy(World);
         FlushRenderingCommands();
     }
 
@@ -123,7 +124,7 @@ bool FLiberaGpuNativeAssetLifecycleTest::RunTest(const FString& parameters)
     auto actor = world->SpawnActor<AActor>();
     if (!actor)
     {
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         AddError(TEXT("Could not construct isolated GPU gameplay actor."));
         return false;
     }

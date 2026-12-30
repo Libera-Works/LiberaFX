@@ -22,6 +22,7 @@
 #include "ShaderCompiler.h"
 #include "UObject/UObjectIterator.h"
 #include "LiberaTestCapture.h"
+#include "LiberaTestWorld.h"
 #include "TextureResource.h"
 #include "UObject/Package.h"
 
@@ -76,7 +77,7 @@ bool RunGpuModelCapture(FAutomationTestBase& test, const FGpuCaptureCase& use)
     GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
     ON_SCOPE_EXIT
     {
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         GEngine->DestroyWorldContext(world);
     };
     auto capture = world->SpawnActor<ASceneCapture2D>();
@@ -244,7 +245,7 @@ bool FLiberaGpuModelDrivenMaterialTest::RunTest(const FString& parameters)
     GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
     ON_SCOPE_EXIT
     {
-        world->DestroyWorld(false);
+        LiberaTestWorld::Destroy(world);
         GEngine->DestroyWorldContext(world);
     };
     // builtin:unlit-color: an unlit material with a white "Color" vector parameter.
