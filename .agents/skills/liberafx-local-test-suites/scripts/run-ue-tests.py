@@ -263,7 +263,8 @@ def run_all(options: argparse.Namespace) -> int:
     test_captures.complete_all(options.capture_name, failed)
     problems = [problem for run in runs for problem in report(run, run is first, options)]
     if 'Libera.EngineTests' in first.outcome.completed:
-        problems += engine_tests.wrong_answers(REPOSITORY_ROOT, options.output / OUTPUTS['LiberaEngineTestsOutput'])
+        problems += engine_tests.wrong_answers(REPOSITORY_ROOT, options.output / OUTPUTS['LiberaEngineTestsOutput'],
+                                               expect=[f"unreal.{options.renderer or 'deferred'}"])
     for problem in problems:
         print(f'FAIL: {problem}')
     return 1 if problems else 0

@@ -1,9 +1,13 @@
 """Tools/Engine-Tests.py without an engine: right records pass, wrong ones and missing ones do not (#602)."""
+import contextlib
 import copy
+import importlib.util
+import io
 import json
 import sys
 import tempfile
 from pathlib import Path
+from unittest import mock
 
 from liberatools import engine_tests
 from liberatools.engine_tests import Record, Scene, Test, must
@@ -65,6 +69,58 @@ def main() -> int:
     tests = engine_tests.load(Path(__file__).resolve().parents[1] / 'Tests/Engines')
     if len(tests) < 4:
         failures.append(f'only {len(tests)} tests in Tests/Engines')
+
+    all_pass = Test('t', 'q?', test.scenes, two_live, {})
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+
+        def write_record(column: str) -> None:
+            place = root / column
+            place.mkdir(exist_ok=True)
+            (place / 't.one.json').write_text(json.dumps(right), encoding='utf-8')
+
+        def checked(what: str, wanted_code: int, expect_arg: str | None = None, *must_have: str) -> None:
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = engine_tests.check_records([all_pass], root, engine_tests.parse_expect(expect_arg))
+            text = out.getvalue()
+            if code != wanted_code or any(part not in text for part in must_have):
+                failures.append(f'{what}: exit {code} (expected {wanted_code}), expected {must_have} in:\n{text}')
+
+        write_record('godot.mobile')
+        write_record('unity.builtin')
+        checked('missing engine', 1, None, 'FAIL', 'unreal')
+        (root / 'unreal.deferred').mkdir()
+        checked('empty folder', 1, None, 'FAIL', 'unreal.deferred')
+        write_record('unreal.deferred')
+        checked('everything present', 0, None, 'OK:')
+        (root / 'other.renderer').mkdir()
+        checked('unknown folder', 1, None, 'FAIL', 'other.renderer')
+        (root / 'other.renderer').rmdir()
+        checked('unexpected folder with --expect', 1, 'unreal.deferred', 'FAIL', 'godot.mobile', 'unity.builtin')
+        checked('missing expected renderer with --expect', 1, 'unreal.deferred,unity.urp', 'FAIL', 'unity.urp')
+        checked('unknown renderer in --expect', 1, 'unreal.bogus', 'FAIL', 'unreal.bogus')
+
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        (root / 'unreal.deferred').mkdir()
+        (root / 'unreal.deferred' / 't.one.json').write_text(json.dumps(right), encoding='utf-8')
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = engine_tests.check_records([all_pass], root, engine_tests.parse_expect('unreal.deferred'))
+        if code != 0 or 'OK:' not in out.getvalue():
+            failures.append(f'one engine alone with --expect: exit {code}\n{out.getvalue()}')
+
+        (root / 'unreal.deferred' / 't.one.json').unlink()
+        spec = importlib.util.spec_from_file_location('engine_tests_cli', Path(__file__).with_name('Engine-Tests.py'))
+        cli = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cli)
+        cli_out = io.StringIO()
+        with mock.patch.object(sys, 'argv', ['Engine-Tests.py', 'check', str(root), '--expect', 'unreal.deferred']), contextlib.redirect_stdout(cli_out):
+            cli_code = cli.main()
+        if cli_code != 1 or 'FAIL' not in cli_out.getvalue() or 'unreal.deferred' not in cli_out.getvalue():
+            failures.append(f'CLI --expect on empty folder: exit {cli_code}\n{cli_out.getvalue()}')
+
     print(*[f'FAIL: {failure}' for failure in failures] or [f'OK: the judge of the tests for every engine; {len(tests)} tests load.'], sep='\n')
     return 1 if failures else 0
 

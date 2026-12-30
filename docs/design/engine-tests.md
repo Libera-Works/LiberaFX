@@ -64,6 +64,12 @@ One question is one row, one renderer of an engine is one column, and a cell is 
 `NONE` (this renderer is not asked). A
 missing record is a `FAIL`: an engine that did not play a scene has not passed.
 
+`Tools/Engine-Tests.py check <records>` takes `--expect <r1,r2,...>` with the renderers that must answer (`godot.forward_plus`,
+`godot.mobile`, `godot.gl_compatibility`, `unity.builtin`, `unity.urp`, `unreal.deferred`, `unreal.forward`, `unreal.mobile`). When `--expect`
+is left out, at least one renderer of each engine (`godot`, `unity`, `unreal`) must answer. An expected renderer without a folder or with an
+empty one, an unknown folder, or a folder not named in `--expect` is a `FAIL`. A run of one engine alone passes `--expect` with its
+renderer.
+
 ## One feature, one question, one place
 
 A test that each engine has under its own name gets forgotten in one of them. So, as far as it can be, **one feature has one test, and it is

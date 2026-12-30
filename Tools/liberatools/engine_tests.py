@@ -131,6 +131,12 @@ class View:
         return {name: list(value) if isinstance(value, tuple) else value for name, value in dataclasses.asdict(self).items()}
 
 
+ENGINES = ('godot', 'unity', 'unreal')
+RENDERERS = (
+    'godot.forward_plus', 'godot.mobile', 'godot.gl_compatibility',
+    'unity.builtin', 'unity.urp',
+    'unreal.deferred', 'unreal.forward', 'unreal.mobile',
+)
 # Renderers without GPU particles and moving textures. They play only the scenes that name them in also.
 LIMITED = ('godot.gl_compatibility', 'unreal.mobile')
 
@@ -717,15 +723,79 @@ def _answer(test: Test, column: str, folder: Path) -> tuple[str, str]:
 SCENES = 'scenes.json'
 
 
+def parse_expect(text: str | None) -> list[str] | None:
+    """Comma-separated renderer folder names from --expect, or None when omitted."""
+    if text is None:
+        return None
+    return list(dict.fromkeys(name.strip() for name in text.split(',') if name.strip()))
+
+
+def _folder_columns(output: Path, expect: list[str] | tuple[str, ...] | None = None,
+                    require_all_engines: bool = True) -> tuple[list[str], list[str]]:
+    """Checks renderer folders in output and returns (valid columns, problem lines)."""
+    existing = sorted(folder.name for folder in output.iterdir() if folder.is_dir()) if output.is_dir() else []
+    columns, problems = [], []
+    expected = list(dict.fromkeys(expect)) if expect is not None else None
+    if expected is not None:
+        if not expected:
+            problems.append('--expect needs at least one renderer')
+        for name in expected:
+            if name not in RENDERERS:
+                problems.append(f'unknown expected renderer {name}')
+    for name in existing:
+        if name not in RENDERERS:
+            problems.append(f'unknown renderer folder {name}')
+        elif expected is not None and name not in expected:
+            problems.append(f'unexpected renderer folder {name}')
+        elif not any((output / name).iterdir()):
+            problems.append(f'empty renderer folder {name}')
+        else:
+            columns.append(name)
+    if expected is not None:
+        for name in expected:
+            if name in RENDERERS and name not in existing:
+                problems.append(f'missing expected renderer folder {name}')
+    elif require_all_engines:
+        for engine in ENGINES:
+            if not any(name.startswith(f'{engine}.') for name in columns):
+                if any(name.startswith(f'{engine}.') for name in existing):
+                    problems.append(f'missing answered renderer for engine {engine}')
+                else:
+                    problems.append(f'missing engine {engine}')
+    return columns, problems
+
+
+def check_records(tests: list[Test], records: Path, expect: list[str] | tuple[str, ...] | None = None) -> int:
+    """Judges the records in records/<engine>.<renderer>/, prints the table and summary, and returns 0 or 1."""
+    columns, folder_problems = _folder_columns(records, expect)
+    folder_fails = [f'FAIL {problem}' for problem in folder_problems]
+    wrong, apart = [], []
+    if columns:
+        wide = max((len(test.name) for test in tests), default=0)
+        print(' ' * wide, *columns, sep='  ')
+        for test in tests:
+            results = [judge(test, column, records / column) for column in columns]
+            print(test.name.ljust(wide), *(result.ljust(len(column)) for (result, _), column in zip(results, columns)), sep='  ')
+            right = [column for (result, _), column in zip(results, columns) if result == 'PASS']
+            apart += [f'FAIL {text}' for text in engines_apart(test, records, right)]
+            wrong += [f'FAIL {test.name} in {column}: {text}' for (result, text), column in zip(results, columns) if result == 'FAIL']
+    if folder_fails or wrong or apart:
+        print(*folder_fails, *wrong, *apart, sep='\n')
+    asked = len(tests) * len(columns)
+    failed = bool(folder_fails or wrong or apart)
+    print(f"{'FAIL' if failed else 'OK'}: {asked - len(wrong)} of {asked} answers are right ({len(tests)} questions, {len(columns)} renderers); {len(apart)} differ between engines.")
+    return 1 if failed else 0
+
+
 def prepare(repository: Path, output: Path, fixtures: Path) -> None:
     """The scenes for a player, in the folder that it writes its records into (<engine>.<renderer>/ below it)."""
     write_scenes(load(repository / 'Tests/Engines'), output / SCENES, Path(fixtures))
 
 
-def wrong_answers(repository: Path, output: Path) -> list[str]:
+def wrong_answers(repository: Path, output: Path, expect: list[str] | tuple[str, ...] | None = None) -> list[str]:
     """What is wrong with the records of one player's run."""
-    columns = sorted(folder.name for folder in output.iterdir() if folder.is_dir()) if output.is_dir() else []
-    if not columns:
+    if not output.is_dir() or not any(folder.is_dir() for folder in output.iterdir()):
         return [f'the player of the shared tests wrote nothing into {output}']
+    columns, problems = _folder_columns(output, expect=expect, require_all_engines=False)
     judged = [(test.name, column, *judge(test, column, output / column)) for test in load(repository / 'Tests/Engines') for column in columns]
-    return [f'{name} in {column}: {text}' for name, column, result, text in judged if result == 'FAIL']
+    return problems + [f'{name} in {column}: {text}' for name, column, result, text in judged if result == 'FAIL']
