@@ -126,7 +126,8 @@ namespace LiberaFx.Unity
         internal static long SimulationDispatches => LiberaGpuModules.Particle.dispatches[0];
         internal static long PoolDispatches { get; private set; } // of those, the pool rounds' (#278 timings)
         internal static long SimulationGroups => LiberaGpuModules.Particle.groups[0]; // #309: their thread groups (64 particle slots)
-        static double Now => Time.realtimeSinceStartupAsDouble;
+        // Not Unity's clock: that one goes back when the editor leaves Play, and an emptied chunk would never be old enough.
+        static double Now => System.Diagnostics.Stopwatch.GetTimestamp() / (double)System.Diagnostics.Stopwatch.Frequency;
 
         // A slot for a system of this program, its particles dead; null when the program
         // cannot be pooled.
