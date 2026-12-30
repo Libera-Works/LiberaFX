@@ -37,7 +37,7 @@ internal static class UnknownNodeTests
         // Another call in its line, the way a missing custom node would look.
         var line = workspace.Lines!.Names[source.Id];
         var text = System.Text.Encoding.UTF8.GetString(saved.ToArray())
-            .Replace($"{line} = float()\"", $"{line} = {MissingKind}(value: 0)\"", StringComparison.Ordinal);
+            .Replace($"{line} = scalar()\"", $"{line} = {MissingKind}(value: 0)\"", StringComparison.Ordinal);
         Require(text.Contains(MissingKind, StringComparison.Ordinal), "The line of the Float is not found: " + text);
         var bytes = System.Text.Encoding.UTF8.GetBytes(text);
 
