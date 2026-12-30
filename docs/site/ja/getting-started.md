@@ -24,7 +24,7 @@ title: 導入と最初の起動
 | macOS・Apple Silicon | ZIPを展開し、`.app` を開きます。Previewのアプリは未署名・未公証です。macOS がアプリを一度認識すると、`.lfxproj` が専用アイコンで表示され、ダブルクリックで開きます。 |
 | Linux x64 | tarballを展開し、デスクトップ環境で `Editor/LiberaFx` を起動します。 |
 
-エンジンへの SDK 導入については [SDKの導入](engine-integration.md) を参照してください。
+対応プラットフォーム（スマートフォンと Web にはまだ対応していません）とエンジンへの SDK 導入については [SDKの導入](engine-integration.md#platforms) を参照してください。
 
 ## 2. サンプルを開き、自分用のコピーを保存する
 

@@ -23,7 +23,7 @@ when updating an existing project.
 | macOS, Apple Silicon | Extract the ZIP and open the `.app`. The Preview app is unsigned and not notarized. Once macOS has seen the app, `.lfxproj` files open in it with their own icon. |
 | Linux x64 | Extract the tarball and run `Editor/LiberaFx` in a desktop environment with standard system graphics libraries. |
 
-For engine SDK setup, see [SDK installation](engine-integration.md).
+For supported platforms (phones and the web are not supported yet) and engine SDK setup, see [SDK installation](engine-integration.md#platforms).
 
 ## 2. Open a sample and save a copy
 

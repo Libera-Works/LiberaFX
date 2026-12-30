@@ -91,7 +91,7 @@ A sheet of pictures can show the same flame. LIBERA writes one for you. Each way
 | Graphics memory | None | About 5 MB for 64 pictures of 96 × 160, less when the engine compresses them |
 | Another colour | Change *Colours* | Write the sheet again, or only tint it |
 
-Use the nodes for a candle on a table. Use a sheet for a phone, or for hundreds of candles far away.
+Use the nodes for a candle on a table. Use a sheet on slower graphics hardware, or for hundreds of candles far away.
 
 ![The live candle on the left, and on the right the same candle from a sheet](images/simple-flame-flipbook.jpg)
 

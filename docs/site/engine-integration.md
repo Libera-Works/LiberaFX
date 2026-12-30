@@ -17,6 +17,18 @@ and offline gameplay. See [Batch conversion](batch-conversion.md) for automation
 
 See [engine and file terms](glossary.md#engine) for SDK, runtime, editable projects, and compiled effects.
 
+### Supported platforms {#platforms}
+
+Effects run on desktop computers today. Phones and the web are not supported yet.
+
+| Engine | Desktop today | Android | iOS | Web |
+| --- | --- | --- | --- | --- |
+| Unreal Engine | Windows x64 (prebuilt Win64 plugin or source plugin; macOS and Linux rendering is not verified) | Not yet | Not yet | Not yet |
+| Unity | Windows x64, macOS arm64 and Linux x64 (native libraries in the package; macOS and Linux rendering is not verified) | Not yet | Not yet | Not yet |
+| Godot | Windows x64, macOS arm64 and Linux x64 (GDExtension libraries in the package; macOS and Linux rendering is not verified) | Not yet | Not yet | Not yet |
+
+For Unreal, whose Core is compiled with the game and whose `.uplugin` lists no platform filter, nobody has tried it on a phone.
+
 Download the matching SDK from the latest [Preview release](https://github.com/Libera-Works/LiberaFX/releases).
 Use the editor, converter and SDK from the same release. Production playback and Live Preview use the compiled `.lfxp` package format. Preserve the editable `.lfxproj` and re-export it with the matching converter when updating an effect; renaming a file does not convert its contents. Unity import validation also requires the matching native plugin.
 Close the engine before installing. Extract the archive and copy only the
@@ -65,8 +77,8 @@ compilation or import tests alone are not visual acceptance.
   version is checked. All on Windows x64.
 - **Verified by CI:** builds and CPU/runtime tests. CI has no GPU, so it does not
   check rendering.
-- **Not yet verified:** exported players on non-Windows platforms, consoles and
-  mobile.
+- **Not yet verified:** exported players on macOS and Linux, and console SDKs.
+- **Not supported yet:** Android, iOS and Web.
 
 ### Engine differences
 

@@ -35,8 +35,10 @@ but not checked yet · \* read in the plugin's code, not shown by a test of its 
 Both tables use the same marks. **✓ and △ stand for a test that runs in the engine
 itself**, not for code that only compiles. A mark with \* comes from reading the
 plugin's code. Where nobody has checked, the mark is **?**: try that feature in your
-own project before you rely on it. The tests run on Windows; for other platforms
-see [Verification boundaries](engine-integration.md#verification-boundaries).
+own project before you rely on it. The tests run on Windows; see
+[Supported platforms](engine-integration.md#platforms) for which platforms
+effects run on, and [Verification boundaries](engine-integration.md#verification-boundaries)
+for what is checked.
 
 ## What each renderer can draw {#renderers}
 
@@ -146,7 +148,7 @@ An engine of your own states its renderers in the
   Unreal draws its default material there. Shader code in a **Custom** node is not looked into. It also warns for decals when the project
   uses Forward Shading without **DBuffer Decals**.
 * **Godot** warns at the import when the project uses Compatibility, when it does so only for Android and iOS, and for Web when the
-  project has an export preset for it.
+  project has an export preset for it (Android, iOS and Web are [not supported yet](engine-integration.md#platforms)).
 
 ### Check your renderers {#check-renderers}
 
@@ -244,14 +246,14 @@ table, look there.
   Depth do not work there either. An effect with a
   Procedural Texture that no file shows does not start there. The editor's
   preview of the mobile renderer shows the same: an effect that plays begins again
-  when the preview changes. We test it on a Windows computer, not on a phone.
+  when the preview changes. We test it on a Windows computer; phones are not supported yet (nobody has tried Unreal on a phone).
 * **Compatibility renderer, Godot:** use Forward+ or Mobile. In Compatibility GPU
   particles, fluids and what shows a fluid's texture are left out, Scene Depth
   cannot be captured, and the other parts of the effect play. A Procedural Material
   that reads only the `FieldOutput` of a fluid stays, in still air. For headless runs see
   [A server without graphics](engine-integration.md#no-graphics).
   The import of an effect with such parts warns when the project uses
-  Compatibility, also when only its Android, iOS or Web exports do, and names
+  Compatibility, also when only its Android, iOS or Web export presets do (Android, iOS and Web are not supported yet), and names
   them. The game warns when it plays one, and says when the computer fell back
   to Compatibility. An effect with
   a Procedural Texture that no file shows does not start there.
@@ -311,7 +313,7 @@ table, look there.
   built-in pipeline and in URP with the features of **Add Post Process**; HDRP is not supported. Godot draws it
   in Forward+ and Mobile, not in Compatibility. On Mobile light above 2 is cut,
   because the picture keeps no more, unless **HDR 2D** is on; below that both
-  renderers show the same. The cost on a phone has not been measured.
+  renderers show the same. Godot's Mobile renderer was tested on Windows; phones are not supported yet.
 * **Render targets:** Unreal and Unity (built-in pipeline and URP with
   `LiberaFxPostProcessFeature`) draw CPU, GPU and Direct sprites with a
   Procedural or default material into their slot, and the
@@ -327,7 +329,7 @@ table, look there.
   through a layer view (their own Godot materials; signed values and the depth
   test need Forward+; a lit material, such as the built-in metaball surface,
   gets the directional, omni and spot lights the camera sees, but no ambient light). Godot runs the module Distortion in Forward+ and
-  Mobile; its cost on a phone has not been measured. All three keep **InUse** slots
+  Mobile on desktop; phones are not supported yet. All three keep **InUse** slots
   while something draws into them. Framebuffer renderers draw as usual
   everywhere.
 * **Draw order:** Global Order becomes Unreal's translucency sort priority,

@@ -201,7 +201,7 @@ Unity を終了し、`LiberaForUnity` の `works.libera.liberafx` を
 配布用フォルダーには Windows x64・Linux x64・macOS arm64 用のネイティブプラグインが同梱されています。
 `Assets` に同じプラグインを重複導入しないでください。
 Unity を開き直し、パッケージ・native 読込エラーを先に解消します。
-他 OS／CPU には対応する native binary が必要です。[導入の詳細](engine-integration.md)も参照してください。
+[対応プラットフォームと導入の詳細](engine-integration.md#platforms)も参照してください（Android・iOS・Web にはまだ対応していません）。
 
 ### 2. LIBERA FX を起動して接続
 
@@ -298,8 +298,7 @@ Unity シーン・割り当てアセット・Player ビルドは生成しませ�
 
 Godot を終了し、`LiberaForGodot` の `liberafx` を `<Project>\addons\liberafx` へコピーします。
 `.gdextension` と `bin` をセットで維持してください。
-同梱版は **Godot 4.8** 向け（Windows x64 / Linux x64 / macOS ARM64 対応）で、
-それ以外の環境では対応するビルドが必要です。Godot を開き直し、
+同梱版は **Godot 4.8** 向け（Windows x64 / Linux x64 / macOS ARM64 対応。[対応プラットフォーム](engine-integration.md#platforms)を参照。Android・iOS・Web にはまだ対応していません）です。Godot を開き直し、
 **プロジェクト → プロジェクト設定 → プラグイン** で **LIBERA FX** を有効にして、
 `LiberaFxEffect` ノードが使えることを確認します。
 このプラグインが `.lfxp` をインポートし、ライブプレビュー用の下部パネル **LIBERA FX** を追加します。

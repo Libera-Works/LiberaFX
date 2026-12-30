@@ -81,6 +81,10 @@ python Plugins/Unreal/Install-LiberaRuntimeForUnreal.py --project-path "C:/YourP
 <h3 align="center">Unity · Unreal Engine · Godot</h3>
 
 <p align="center">
+  <a href="docs/site/engine-integration.md#platforms">Supported platforms</a>: desktop today (phones and the web are not supported yet).
+</p>
+
+<p align="center">
   <a href="https://github.com/Libera-Works/LiberaFX/releases">Downloads</a> ·
   Documentation for the latest release:
   <a href="https://libera-works.github.io/LiberaFX/" lang="en">English</a> /
