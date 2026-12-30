@@ -2,16 +2,12 @@
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 #include "LiberaFxGodotTopologyCompute.h"
 #include "../../Gpu/LiberaFxGodotShaderCache.h"
-#include "../../Gpu/Shaders/LiberaGpuTopology.h"
+#include "../../Gpu/LiberaFxGodotGpuWork.h"
 
-#include <godot_cpp/classes/rd_shader_source.hpp>
-#include <godot_cpp/classes/rd_shader_spirv.hpp>
-#include <godot_cpp/classes/rd_uniform.hpp>
 #include <godot_cpp/classes/rendering_device.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/core/memory.hpp>
 #include <godot_cpp/variant/packed_byte_array.hpp>
-#include <godot_cpp/variant/typed_array.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 
 #include <algorithm>
@@ -25,7 +21,7 @@ using namespace godot;
 class TopologyComputeDevice final {
 public:
     RenderingDevice* device = nullptr;
-    RID shaders[5], pipelines[5];
+    gpu_detail::GpuWorkPrograms programs;
 
     // Shared while any Ribbon renderer holds it (freed with the last one, never at static teardown); a device that
     // could not be made is not tried again.
@@ -63,33 +59,18 @@ private:
         auto* server = RenderingServer::get_singleton();
         device = server ? server->create_local_rendering_device() : nullptr;
         if (!device) return false;
-        const char* sources[5] = {liberafx::gpu::shaders::kLbGpuTopologyTrail, liberafx::gpu::shaders::kLbGpuTopologyNeighbors,
-            liberafx::gpu::shaders::kLbGpuTopologySeed, liberafx::gpu::shaders::kLbGpuTopologyRelax,
-            liberafx::gpu::shaders::kLbGpuTopologyBuild};
-        for (auto kernel = 0; kernel < 5; ++kernel)
+        auto error = String{};
+        constexpr auto kernels = (2u << LIBERA_TOPOLOGY_KERNEL_BUILD) - 1; // the ones that Core lists for a CPU topology
+        if (programs.create(*device, gpu_work::Module::Topology, error, kernels) != Result::Ok)
         {
-            auto error = String{};
-            if (!liberafx::godot_adapter::sharedCompute(*device, sources[kernel], "LiberaTopologyCompute", shaders[kernel], pipelines[kernel], error))
-            {
-                UtilityFunctions::push_warning("Libera topology compute: topologies stay on the CPU. ", error);
-                return false;
-            }
+            UtilityFunctions::push_warning("Libera topology compute: topologies stay on the CPU. ", error);
+            return false;
         }
         return true;
     }
 };
 
 namespace {
-auto storage(std::int32_t binding, const RID& resource) -> Ref<RDUniform>
-{
-    auto uniform = Ref<RDUniform>{};
-    uniform.instantiate();
-    uniform->set_uniform_type(RenderingDevice::UNIFORM_TYPE_STORAGE_BUFFER);
-    uniform->set_binding(binding);
-    uniform->add_id(resource);
-    return uniform;
-}
-
 auto bytesOf(const void* data, std::uint64_t size) -> PackedByteArray
 {
     auto bytes = PackedByteArray{};
@@ -150,63 +131,37 @@ auto TopologyCompute::run(const LiberaTopologyComputeFrame& frame, LiberaTopolog
     const RID segments = device_->buffer(std::uint64_t{4} * segmentCount);
     const RID counters = device_->buffer(std::uint64_t{4} * counterCount, zeros(std::uint64_t{4} * counterCount));
     const RID rows = device_->buffer(sizeof(frame.pointRows), bytesOf(frame.pointRows, sizeof(frame.pointRows)));
-    const RID pointValues = device_->buffer(4, zeros(4)); // #225: a CPU topology has no value rows, but Godot needs every binding
-    const RID history = history_, meta = meta_;
     auto result = LIBERA_INTERNAL_ERROR;
-    RID sets[5];
-    if (particles.is_valid() && points.is_valid() && segments.is_valid() && counters.is_valid() && rows.is_valid() && pointValues.is_valid() &&
-        history.is_valid() && meta.is_valid())
+    auto kept = gpu_detail::GpuKeptBuffers{}; // what Core binds besides these buffers
+    if (particles.is_valid() && points.is_valid() && segments.is_valid() && counters.is_valid() && rows.is_valid() &&
+        history_.is_valid() && meta_.is_valid())
     {
-        auto valid = true;
-        for (auto kernel = 0; kernel < 5; ++kernel)
+        static auto builder = gpu_work::Builder{}; // main thread; keeps its memory
+        builder.reset();
+        gpu_work::addTopologyFrame(builder, frame, {0, 0, 1, 2, 3, 4, 5, 6}); // #277: the points show the same particles
+        const RID given[]{particles, rows, history_, meta_, points, segments, counters};
+        auto unused = RID{};
+        auto valid = gpu_detail::recordGpuWork(device, device_->programs, builder.view(), given, 7, kept, gpu_work::kLbUnbound, unused);
+        if (valid)
         {
-            auto bindings = TypedArray<RDUniform>{};
-            const RID resources[9] = {particles, history, meta, points, segments, counters, rows, particles, pointValues}; // #277 Drawn
-            for (auto binding = 0; binding < 9; ++binding) bindings.append(storage(binding, resources[binding]));
-            sets[kernel] = device.uniform_set_create(bindings, device_->shaders[kernel], 0);
-            valid = valid && sets[kernel].is_valid();
-        }
-        auto push = bytesOf(&frame.constants, sizeof(frame.constants));
-        const auto groups = std::max(1u, (frame.constants.capacity + LIBERA_TOPOLOGY_COMPUTE_THREADS - 1u) / LIBERA_TOPOLOGY_COMPUTE_THREADS);
-        const auto list = valid ? device.compute_list_begin() : -1;
-        if (list >= 0)
-        {
-            for (auto index = 0u; index < frame.dispatchCount; ++index)
-            {
-                const auto& dispatch = frame.dispatches[index];
-                if (dispatch.kernel > LIBERA_TOPOLOGY_KERNEL_BUILD) { valid = false; break; }
-                std::memcpy(push.ptrw() + 4, &dispatch.rule, 4);
-                for (auto repeat = 0u; repeat < dispatch.repeat; ++repeat)
-                {
-                    device.compute_list_bind_compute_pipeline(list, device_->pipelines[dispatch.kernel]);
-                    device.compute_list_bind_uniform_set(list, sets[dispatch.kernel], 0);
-                    device.compute_list_set_push_constant(list, push, static_cast<std::uint32_t>(push.size()));
-                    device.compute_list_dispatch(list, groups, 1, 1);
-                    device.compute_list_add_barrier(list);
-                }
-            }
-            device.compute_list_end();
             device.submit();
             device.sync();
-            if (valid)
+            const auto counterBytes = device.buffer_get_data(counters, 0, 4);
+            const auto used = counterBytes.size() == 4 ? *reinterpret_cast<const std::uint32_t*>(counterBytes.ptr()) : 0u;
+            counters_.assign(1, used);
+            const auto floats = std::min<std::uint64_t>(std::uint64_t{used} * 12u, std::uint64_t{pointCount} * 4u);
+            points_.resize(static_cast<std::size_t>(floats));
+            if (floats)
             {
-                const auto counterBytes = device.buffer_get_data(counters, 0, 4);
-                const auto used = counterBytes.size() == 4 ? *reinterpret_cast<const std::uint32_t*>(counterBytes.ptr()) : 0u;
-                counters_.assign(1, used);
-                const auto floats = std::min<std::uint64_t>(std::uint64_t{used} * 12u, std::uint64_t{pointCount} * 4u);
-                points_.resize(static_cast<std::size_t>(floats));
-                if (floats)
-                {
-                    const auto data = device.buffer_get_data(points, 0, static_cast<std::uint32_t>(floats * 4u));
-                    if (static_cast<std::uint64_t>(data.size()) == floats * 4u) std::memcpy(points_.data(), data.ptr(), data.size());
-                    else valid = false;
-                }
-                result = valid && counterBytes.size() == 4 ? LIBERA_OK : LIBERA_INTERNAL_ERROR;
+                const auto data = device.buffer_get_data(points, 0, static_cast<std::uint32_t>(floats * 4u));
+                if (static_cast<std::uint64_t>(data.size()) == floats * 4u) std::memcpy(points_.data(), data.ptr(), data.size());
+                else valid = false;
             }
+            result = valid && counterBytes.size() == 4 ? LIBERA_OK : LIBERA_INTERNAL_ERROR;
         }
     }
-    for (auto& set : sets) if (set.is_valid()) device.free_rid(set);
-    for (const auto& buffer : {particles, points, segments, counters, rows, pointValues}) if (buffer.is_valid()) device.free_rid(buffer);
+    kept.release(device);
+    for (const auto& buffer : {particles, points, segments, counters, rows}) if (buffer.is_valid()) device.free_rid(buffer);
     if (result != LIBERA_OK) return result;
     readback = {};
     readback.structSize = sizeof(readback);

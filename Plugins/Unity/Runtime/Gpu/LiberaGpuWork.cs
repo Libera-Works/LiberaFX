@@ -98,6 +98,7 @@ namespace LiberaFx.Unity
         static NativeGpuWorkTopology[] topologies = new NativeGpuWorkTopology[4];
         static Vector4[] topologyInputs = new Vector4[32]; // of all custom topologies, one after the other
         static uint[] topologyPointValues = new uint[32]; // #225, in the same way
+        static NativeGpuWorkTopologyFrame[] topologyFrames = new NativeGpuWorkTopologyFrame[1];
         static NativeGpuWorkTopologyRender[] topologyRenders = new NativeGpuWorkTopologyRender[4];
         static NativeGpuWorkTopologySurface[] topologySurfaces = new NativeGpuWorkTopologySurface[4];
         static NativeGpuWorkEventsClear[] eventsClears = new NativeGpuWorkEventsClear[4];
@@ -134,7 +135,7 @@ namespace LiberaFx.Unity
         static int graphCount, sortCount, instancesCount, parametersCount, blockCount, ownerCount, givenCount, blendCount, metaballsCount, boxCount,
             reachCount, pointSetCount, installCount, constraintCount, linkCount, reduceCount, gatherCount,
             topologyCount, topologyInputCount, topologyPointValueCount, topologyRenderCount, topologySurfaceCount, eventsClearCount, stepCount, stepBatchCount, stepMemberCount,
-            fluid3DCount, fluid2DCount, lightsCount, lightCardCount;
+            fluid3DCount, fluid2DCount, lightsCount, lightCardCount, topologyFrameCount;
         static ulong maker;
 
         /// <summary>Tests: lists run and their dispatches since the start.</summary>
@@ -510,6 +511,15 @@ namespace LiberaFx.Unity
             return ref item;
         }
 
+        /// <summary>Asks for the strips between CPU particles, as Core lists them (#88). frame stays where it is until Run has ended. The caller
+        /// gives the buffers.</summary>
+        internal static ref NativeGpuWorkTopologyFrame AddTopologyFrame(LiberaGpuKeptBuffers kept, NativeTopologyComputeFrame* frame)
+        {
+            ref var item = ref Next(ref topologyFrames, ref topologyFrameCount);
+            item = new NativeGpuWorkTopologyFrame { structSize = (uint)sizeof(NativeGpuWorkTopologyFrame), owner = Owner(kept), frame = frame };
+            return ref item;
+        }
+
         /// <summary>Asks for the Render Graph of a ribbon's points, evaluated in place. The caller fills the rest of the record.</summary>
         internal static ref NativeGpuWorkTopologyRender AddTopologyRender(LiberaGpuKeptBuffers kept, GraphicsBuffer points, GraphicsBuffer counters,
             GraphicsBuffer program)
@@ -566,14 +576,14 @@ namespace LiberaFx.Unity
             pointSetCount = installCount = constraintCount = linkCount = reduceCount = gatherCount = 0;
             topologyCount = topologyInputCount = topologyPointValueCount = topologyRenderCount = topologySurfaceCount = 0;
             eventsClearCount = stepCount = stepBatchCount = stepMemberCount = fluid3DCount = fluid2DCount = 0;
-            lightsCount = lightCardCount = 0;
+            lightsCount = lightCardCount = topologyFrameCount = 0;
             simulation = null;
         }
 
         /// <summary>Nothing is asked for.</summary>
         internal static bool Empty => graphCount + sortCount + instancesCount + parametersCount + blendCount + metaballsCount + boxCount + reachCount +
             pointSetCount + installCount + constraintCount + reduceCount + gatherCount + topologyCount + topologyRenderCount + topologySurfaceCount +
-            eventsClearCount + stepCount + stepBatchCount + fluid3DCount + fluid2DCount + lightsCount == 0;
+            eventsClearCount + stepCount + stepBatchCount + fluid3DCount + fluid2DCount + lightsCount + topologyFrameCount == 0;
 
         // The maker of the lists and the stand-ins, until the end.
         static void Start()
@@ -616,6 +626,7 @@ namespace LiberaFx.Unity
                 fixed (NativeGpuWorkTopology* firstTopology = topologies)
                 fixed (Vector4* topologyInput = topologyInputs)
                 fixed (uint* topologyPointValue = topologyPointValues)
+                fixed (NativeGpuWorkTopologyFrame* firstTopologyFrame = topologyFrames)
                 fixed (NativeGpuWorkTopologyRender* firstTopologyRender = topologyRenders)
                 fixed (NativeGpuWorkTopologySurface* firstTopologySurface = topologySurfaces)
                 fixed (NativeGpuWorkEventsClear* firstEventsClear = eventsClears)
@@ -682,7 +693,8 @@ namespace LiberaFx.Unity
                         eventsClearCount = (uint)eventsClearCount, eventsClears = firstEventsClear, stepCount = (uint)stepCount, steps = firstStep,
                         stepBatchCount = (uint)stepBatchCount, stepBatches = firstStepBatch,
                         fluid3DCount = (uint)fluid3DCount, fluid3Ds = firstFluid3D, fluid2DCount = (uint)fluid2DCount, fluid2Ds = firstFluid2D,
-                        lightsCount = (uint)lightsCount, lights = firstLights
+                        lightsCount = (uint)lightsCount, lights = firstLights,
+                        topologyFrameCount = (uint)topologyFrameCount, topologyFrames = firstTopologyFrame
                     };
                     var list = new NativeGpuWorkList { structSize = (uint)sizeof(NativeGpuWorkList) };
                     Require(LiberaNative.libera_gpu_work_make(maker, &inputs, &list));

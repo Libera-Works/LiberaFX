@@ -669,6 +669,34 @@ int main()
     LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
     inputs.topologyCount = 0;
 
+    // The strips between CPU particles: every kernel gets all of its nine buffers, also the ones that a plugin does not name.
+    {
+        const LiberaTopologyComputeDispatch dispatches[] = {{LIBERA_TOPOLOGY_KERNEL_TRAIL, 5, 1}, {LIBERA_TOPOLOGY_KERNEL_BUILD, 6, 2}};
+        auto frame = LiberaTopologyComputeFrame{};
+        frame.structSize = sizeof frame;
+        frame.version = LIBERA_TOPOLOGY_COMPUTE_VERSION;
+        frame.constants.capacity = 130;
+        frame.constants.particleLayout = 67;
+        frame.dispatchCount = 2;
+        frame.dispatches = dispatches;
+        auto item = LiberaGpuWorkTopologyFrame{sizeof(LiberaGpuWorkTopologyFrame), 3, &frame, 30, 31, 32, 33, 34, 35, 36, 0};
+        inputs.topologyFrameCount = 1;
+        inputs.topologyFrames = &item;
+        LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && list.dispatchCount == 3);
+        LIBERAFX_CHECK(list.dispatches[0].module == LIBERA_GPU_WORK_MODULE_TOPOLOGY && list.dispatches[2].kernel == LIBERA_TOPOLOGY_KERNEL_BUILD &&
+            list.dispatches[2].groups[0] == 3 && word(list.dispatches[0], 1) == 5 && word(list.dispatches[2], 1) == 6);
+        const auto* slots = list.bindings + list.dispatches[0].bindings;
+        const std::uint32_t expected[] = {30, 32, 33, 34, 35, 36, 31, 30};
+        for (auto slot = 0; slot < 8; ++slot) LIBERAFX_CHECK(list.resources[slots[slot]].external == expected[slot]);
+        LIBERAFX_CHECK(slots[8] < list.resourceCount && list.resources[slots[8]].external == LIBERA_GPU_WORK_UNBOUND && list.resources[slots[8]].owner == 3);
+        frame.version = 0;
+        LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
+        frame.version = LIBERA_TOPOLOGY_COMPUTE_VERSION;
+        item.frame = nullptr;
+        LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
+        inputs.topologyFrameCount = 0;
+    }
+
     // The steps of the particles: the records are the C++ ones, so it is enough that each arrives.
     {
         const auto none = LIBERA_GPU_WORK_UNBOUND;

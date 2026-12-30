@@ -469,6 +469,13 @@ void addTopology(work::Builder& builder, const LiberaGpuWorkTopology& item)
     work::addTopology(builder, topologyInput(item), buffers);
 }
 
+void addTopologyFrame(work::Builder& builder, const LiberaGpuWorkTopologyFrame& item)
+{
+    builder.owner = item.owner;
+    work::addTopologyFrame(builder, *item.frame,
+        {item.particles, item.particles, item.pointRows, item.history, item.meta, item.points, item.segments, item.counters});
+}
+
 void addTopologyRender(work::Builder& builder, const LiberaGpuWorkTopologyRender& item)
 {
     auto input = work::TopologyRenderInput{};
@@ -508,11 +515,23 @@ void addTopologySurface(work::Builder& builder, LiberaGpuWorkTopologySurface& it
     item.drawArgs = made.drawArgs;
 }
 
+// A word that says which rows a particle has, of a program or of uploaded CPU particles.
+bool layoutKnown(std::uint32_t layout) { return liberafx::gpu::gpuParticleLayoutKnown(layout) || liberafx::gpu::gpuUploadLayoutKnown(layout); }
+
 bool topologyReadable(const LiberaGpuWorkTopology& item)
 {
     return item.structSize == sizeof item && item.stage <= LIBERA_GPU_WORK_TOPOLOGY_FRAME && item.subdivisions != 0 &&
         (item.customInputCount == 0 || item.customInputs) && item.customInputCount <= work::kLbTopologyInputs &&
         item.valueRows <= liberafx::gpu::gpuPointValueRows(liberafx::gpu::kLbGpuMaxPointValues) && (item.pointValueCount == 0 || item.pointValues);
+}
+
+bool topologyFrameReadable(const LiberaGpuWorkTopologyFrame& item)
+{
+    if (!item.frame || item.frame->structSize < sizeof *item.frame || item.frame->version != LIBERA_TOPOLOGY_COMPUTE_VERSION ||
+        !layoutKnown(item.frame->constants.particleLayout) || (item.frame->dispatchCount != 0 && !item.frame->dispatches)) return false;
+    for (auto index = 0u; index < item.frame->dispatchCount; ++index)
+        if (item.frame->dispatches[index].kernel > LIBERA_TOPOLOGY_KERNEL_BUILD) return false;
+    return true;
 }
 
 // The records are the C++ ones (above), so nothing is copied and a frame allocates nothing (#388).
@@ -558,6 +577,7 @@ void addStep(work::Builder& builder, const LiberaGpuWorkInputs& inputs)
     }
     addParticles(builder, inputs);
     for (auto index = 0u; index < inputs.topologyCount; ++index) addTopology(builder, inputs.topologies[index]);
+    for (auto index = 0u; index < inputs.topologyFrameCount; ++index) addTopologyFrame(builder, inputs.topologyFrames[index]);
     for (auto index = 0u; index < inputs.topologyRenderCount; ++index) addTopologyRender(builder, inputs.topologyRenders[index]);
     for (auto index = 0u; index < inputs.constraintCount; ++index) addConstraint(builder, inputs.constraints[index]);
     for (auto index = 0u; index < inputs.reduceCount; ++index)
@@ -573,9 +593,6 @@ void addStep(work::Builder& builder, const LiberaGpuWorkInputs& inputs)
     }
     for (auto index = 0u; index < inputs.gatherCount; ++index) addGather(builder, inputs.gathers[index]);
 }
-
-// A word that says which rows a particle has, of a program or of uploaded CPU particles.
-bool layoutKnown(std::uint32_t layout) { return liberafx::gpu::gpuParticleLayoutKnown(layout) || liberafx::gpu::gpuUploadLayoutKnown(layout); }
 
 template <typename Item, typename = void>
 struct HasParticleLayout : std::false_type {};
@@ -646,10 +663,12 @@ bool stepReadable(const LiberaGpuWorkInputs& inputs)
     if (!sized(inputs.pointSets, inputs.pointSetCount) || !sized(inputs.installs, inputs.installCount) ||
         !sized(inputs.constraints, inputs.constraintCount) || !sized(inputs.reduces, inputs.reduceCount) || !sized(inputs.gathers, inputs.gatherCount) ||
         !sized(inputs.topologies, inputs.topologyCount) || !sized(inputs.topologyRenders, inputs.topologyRenderCount) ||
-        !sized(inputs.topologySurfaces, inputs.topologySurfaceCount))
+        !sized(inputs.topologySurfaces, inputs.topologySurfaceCount) || !sized(inputs.topologyFrames, inputs.topologyFrameCount))
         return false;
     for (auto index = 0u; index < inputs.topologyCount; ++index)
         if (!topologyReadable(inputs.topologies[index])) return false;
+    for (auto index = 0u; index < inputs.topologyFrameCount; ++index)
+        if (!topologyFrameReadable(inputs.topologyFrames[index])) return false;
     for (auto index = 0u; index < inputs.topologyRenderCount; ++index)
         if (inputs.topologyRenders[index].registers == 0 || inputs.topologyRenders[index].outputStride == 0) return false;
     for (auto index = 0u; index < inputs.topologySurfaceCount; ++index)

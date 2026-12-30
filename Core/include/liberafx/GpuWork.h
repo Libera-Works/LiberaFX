@@ -8,6 +8,7 @@
 #include "liberafx/Base.h"
 #include "liberafx/Fields.h"
 #include "liberafx/renderer/Draw.h"
+#include "liberafx/renderer/Ribbon.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -346,6 +347,18 @@ typedef struct LiberaGpuWorkTopology {
     const uint32_t* pointValues;
 } LiberaGpuWorkTopology;
 
+/* The strips between CPU particles (#88): the kernels that a frame of libera_ribbon_topology_compute_prepare lists, and its buffers. Core
+   binds whatever else the kernels want. The counters are all zero before it, and so are history and meta without frame->keepState. */
+typedef struct LiberaGpuWorkTopologyFrame {
+    uint32_t structSize;
+    uint32_t owner;
+    const LiberaTopologyComputeFrame* frame;
+    uint32_t particles;                /* external: frame->particles; the points show the same ones */
+    uint32_t pointRows;                /* external: frame->pointRows */
+    uint32_t history, meta, points, segments, counters; /* external: as large as the frame says */
+    uint32_t reserved;
+} LiberaGpuWorkTopologyFrame;
+
 /* The elements of a topology's buffers: history and points float4, meta uint4, the rest words. 0: there is no such buffer. The draw arguments
    are words 4 to 7 of the counters that are drawn. */
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkTopologySizes {
@@ -539,7 +552,7 @@ typedef struct LiberaGpuWorkLights {
 #define LIBERA_GPU_WORK_LIGHT_COUNT_WORDS 12
 
 /* Everything that the engine asks for in one call. The kinds that belong to a step of the particles come first in the list, in this order:
-   point sets, installs, events clears, steps, step batches, topologies, topology renders, constraints, reduces, gathers. Zero the record first, so that parts added later stay empty. */
+   point sets, installs, events clears, steps, step batches, topologies, topology frames, topology renders, constraints, reduces, gathers. Zero the record first, so that parts added later stay empty. */
 typedef struct LiberaGpuWorkInputs {
     uint32_t structSize;
     uint32_t sortCount;
@@ -575,8 +588,9 @@ typedef struct LiberaGpuWorkInputs {
     uint32_t fluid3DCount, fluid2DCount;
     LiberaGpuWorkFluid3D* fluid3Ds;
     LiberaGpuWorkFluid2D* fluid2Ds;
-    uint32_t lightsCount, reserved;
+    uint32_t lightsCount, topologyFrameCount;
     const LiberaGpuWorkLights* lights; /* after everything else */
+    const LiberaGpuWorkTopologyFrame* topologyFrames;
 } LiberaGpuWorkInputs;
 
 /* Of the record only what decides the sizes is read: no buffers and no values of the step. */

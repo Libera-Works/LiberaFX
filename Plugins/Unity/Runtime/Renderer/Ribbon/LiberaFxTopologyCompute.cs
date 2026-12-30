@@ -37,19 +37,10 @@ namespace LiberaFx.Unity
     /// </summary>
     internal sealed unsafe class LiberaFxTopologyCompute : IDisposable
     {
-        static readonly int ParticleLayoutId = Shader.PropertyToID("_ParticleLayout"), ParticlesId = Shader.PropertyToID("_Particles"), HistoryId = Shader.PropertyToID("_History"),
-            MetaId = Shader.PropertyToID("_Meta"), PointsId = Shader.PropertyToID("_Points"), SegmentsId = Shader.PropertyToID("_Segments"),
-            CountersId = Shader.PropertyToID("_Counters"), PointRowsId = Shader.PropertyToID("_PointRows"), DrawnId = Shader.PropertyToID("_Drawn"),
-            PointValuesId = Shader.PropertyToID("_PointValues");
-        static readonly int[] ConstantIds = Array.ConvertAll(new[] { "_Capacity", "_Rule", "_TrailPoints", "_PointCapacity",
-            "_SegmentCapacity", "_Planes", "_UvMode", "_Reset", "_Time", "_MaxAge", "_MinDistance", "_MaxSegment",
-            "_TailWidth", "_TailAlpha", "_WidthScale" }, Shader.PropertyToID);
-        static readonly int[] VectorIds = Array.ConvertAll(new[] { "_Uv", "_Tint", "_Center", "_Neighbors" }, Shader.PropertyToID);
         static readonly NativeTopologyComputeRun RunCallback = RunNative;
         static readonly IntPtr RunPointer = Marshal.GetFunctionPointerForDelegate(RunCallback);
 
-        readonly ComputeShader shader;
-        readonly int[] kernels = new int[5];
+        readonly LiberaGpuKeptBuffers work = new LiberaGpuKeptBuffers(); // what Core binds besides the buffers here
         GCHandle self;
         ComputeBuffer history, meta;
         uint[] particleWords = Array.Empty<uint>(), counterWords = new uint[1];
@@ -60,18 +51,12 @@ namespace LiberaFx.Unity
         internal static LiberaFxTopologyCompute TryCreate()
         {
             if (!SystemInfo.supportsComputeShaders) return null;
-            var source = Resources.Load<ComputeShader>("LiberaGpuTopology");
-            return source ? new LiberaFxTopologyCompute(source) : null;
+            if (!Resources.Load<ComputeShader>("LiberaGpuTopology")) return null;
+            LiberaGpuModules.Topology.Load(); // here, not in the first frame that builds
+            return new LiberaFxTopologyCompute();
         }
 
-        LiberaFxTopologyCompute(ComputeShader source)
-        {
-            shader = LiberaComputeClone.Of(source);
-            shader.hideFlags = HideFlags.HideAndDontSave;
-            var names = new[] { "Trail", "Neighbors", "Seed", "Relax", "Build" };
-            for (var kernel = 0; kernel < 5; ++kernel) kernels[kernel] = shader.FindKernel(names[kernel]);
-            self = GCHandle.Alloc(this);
-        }
+        LiberaFxTopologyCompute() => self = GCHandle.Alloc(this);
 
         internal NativeTopologyComputeExecutor Executor => new NativeTopologyComputeExecutor
         {
@@ -128,41 +113,21 @@ namespace LiberaFx.Unity
             var segments = new ComputeBuffer(segmentCount, 4);
             var counters = new ComputeBuffer(counterCount, 4);
             var pointRows = new ComputeBuffer(3, 16);
-            var pointValues = new ComputeBuffer(1, 4); // #225: a CPU topology has no value rows, but every buffer of a kernel must be set
             try
             {
                 particles.SetData(particleWords, 0, 0, wordCount);
                 counters.SetData(new uint[counterCount]);
                 pointRows.SetData(rows);
-                pointValues.SetData(new uint[1]);
-                var constants = (uint*)&frame->constants; // in the shader's order
-                for (var lane = 0; lane < 8; ++lane) shader.SetInt(ConstantIds[lane], (int)constants[lane]);
-                for (var lane = 8; lane < 15; ++lane) shader.SetFloat(ConstantIds[lane], AsFloat(constants[lane]));
-                shader.SetInt(ParticleLayoutId, (int)layout);
-                for (var vector = 0; vector < 4; ++vector)
-                    shader.SetVector(VectorIds[vector], new Vector4(AsFloat(constants[16 + vector * 4]), AsFloat(constants[17 + vector * 4]),
-                        AsFloat(constants[18 + vector * 4]), AsFloat(constants[19 + vector * 4])));
-                foreach (var kernel in kernels)
-                {
-                    shader.SetBuffer(kernel, ParticlesId, particles);
-                    shader.SetBuffer(kernel, HistoryId, history);
-                    shader.SetBuffer(kernel, MetaId, meta);
-                    shader.SetBuffer(kernel, PointsId, pointBuffer);
-                    shader.SetBuffer(kernel, SegmentsId, segments);
-                    shader.SetBuffer(kernel, CountersId, counters);
-                    shader.SetBuffer(kernel, PointRowsId, pointRows);
-                    shader.SetBuffer(kernel, DrawnId, particles); // #277: the points show the same particles
-                    shader.SetBuffer(kernel, PointValuesId, pointValues);
-                }
-                var groups = (int)Math.Max(1u, (frame->constants.capacity + 63u) / 64u);
-                var dispatches = (NativeTopologyComputeDispatch*)frame->dispatches;
-                for (var index = 0u; index < frame->dispatchCount; ++index)
-                {
-                    var dispatch = dispatches[index];
-                    if (dispatch.kernel > 4) return NativeResult.InvalidArgument;
-                    shader.SetInt(ConstantIds[1], (int)dispatch.rule);
-                    for (var repeat = 0u; repeat < dispatch.repeat; ++repeat) shader.Dispatch(kernels[dispatch.kernel], groups, 1, 1);
-                }
+                LiberaGpuWork.Clear(); // an exception may have left some
+                ref var item = ref LiberaGpuWork.AddTopologyFrame(work, frame);
+                item.particles = LiberaGpuWork.Give(particles); // #277: the points show the same ones
+                item.pointRows = LiberaGpuWork.Give(pointRows);
+                item.history = LiberaGpuWork.Give(history);
+                item.meta = LiberaGpuWork.Give(meta);
+                item.points = LiberaGpuWork.Give(pointBuffer);
+                item.segments = LiberaGpuWork.Give(segments);
+                item.counters = LiberaGpuWork.Give(counters);
+                LiberaGpuWork.Run();
                 counters.GetData(counterWords, 0, 0, 1);
                 var floats = (int)Math.Min((long)counterWords[0] * 12, (long)pointCount * 4);
                 if (points.Length < Math.Max(floats, 1))
@@ -187,11 +152,8 @@ namespace LiberaFx.Unity
                 segments.Release();
                 counters.Release();
                 pointRows.Release();
-                pointValues.Release();
             }
         }
-
-        static float AsFloat(uint bits) => *(float*)&bits;
 
         public void Dispose()
         {
@@ -201,7 +163,7 @@ namespace LiberaFx.Unity
             if (pinnedCounters.IsAllocated) pinnedCounters.Free();
             if (pinnedPoints.IsAllocated) pinnedPoints.Free();
             if (self.IsAllocated) self.Free();
-            if (shader) UnityEngine.Object.DestroyImmediate(shader);
+            work.Dispose();
         }
     }
 }
