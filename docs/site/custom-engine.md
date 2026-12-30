@@ -2,13 +2,15 @@
 title: Integrate into your own engine
 ---
 
-[Documentation home](index.md) · [SDK and runtime reference](engine-integration.md) · [Engine differences](engine-differences.md)
+[Documentation home](index.md) · [How an effect runs](how-effects-run.md) · [SDK and runtime reference](engine-integration.md) · [Engine differences](engine-differences.md)
 
 # Integrate into your own engine
 
-> **Audience:** engine programmers who want LIBERA FX effects in an in-house or other engine that has no ready-made adapter. This page assumes you know your engine's renderer, asset pipeline and job system.
+> **Audience:** engine programmers who want LIBERA FX effects in an engine that has no ready-made plugin. This page assumes you know your engine's renderer, asset pipeline and job system.
 
-LIBERA FX ships adapters for Unreal Engine, Unity and Godot, but none of them is special. All three sit on the same portable runtime, **Core**: a C++17 library without engine, JSON or third-party dependencies. Core simulates, evaluates every graph and Render Graph, and owns the package format. An adapter is **glue**: it feeds Core the engine's inputs (time, owner transform, cameras, meshes), turns Core's outputs into draw calls, and connects assets. This page is the map for writing that glue for a fourth engine.
+LIBERA FX is a standalone authoring tool that belongs to no engine. The plugins for Unreal Engine, Unity and Godot are **reference implementations** of the runtime plugin. All three sit on the same portable runtime, **Core**: a C++17 library with no engine, JSON or third-party dependencies.
+
+Core does almost everything. It simulates effects, evaluates graphs, validates render descriptions and GPU payloads, and plans every GPU pass of a frame as one plain list. Your plugin follows one rule: **ask Core, then turn the list into your engine's commands**. Read [How an effect runs](how-effects-run.md) first for how a frame moves through the runtime.
 
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
@@ -18,96 +20,129 @@ LIBERA FX ships adapters for Unreal Engine, Unity and Godot, but none of them is
 
 </details>
 
-## What Core does and what you write
+## What Core does and what you write {#core-and-adapter}
+
+Core owns every engine-neutral rule and calculation. Your adapter connects Core to your engine's files, inputs, RHI and renderer.
+
+```text
++-------------------+      inputs (time, transforms, cameras, meshes, depth)
+|    Your engine    | ------------------------------------------------------+
++-------------------+                                                       v
+         ^                                                           +------------+
+         |  draw calls, materials,                                   |    Core    |
+         |  sorter & culler                                          +------------+
+         |                                                             |        |
++-------------------+   LiberaGpuWorkList (buffers, dispatches)        |        |
+| Your GPU executor | <------------------------------------------------+        |
++-------------------+                                                           |
+         ^                                 draw descriptions, order keys,       |
+         +--------------------------- CPU particles, events & Game I/O ---------+
+```
 
 | Core (portable, shared) | Your adapter (per engine) |
 | --- | --- |
-| Loading `.lfxp` packages (`loadSpawnablePackage`) | Reading the file through your asset system |
-| Signals, lifecycle, Spawnable Groups, Game I/O | Calling `advance` once a frame; forwarding game values and signals |
-| CPU particles, Fields, Topology, Point Sets, Fluids (CPU side) | Publishing engine data Core cannot see: owner matrix, cameras, meshes, skins, splines |
-| Render Graph evaluation (per renderer × view × particle) | Building vertex/instance buffers and submitting draws |
-| Draw order keys, per-view rules, unseen-draw skipping (`LbRenderViews.h`, `LbDrawVisibility.h`) | Sorting and culling with your scene's bounds |
-| Shader modules in a portable language (`.lsl`, Shader SDK) | A shader backend that emits your shading language, or use of an existing output |
-| GPU particle program packets (one interpreter shader) | GPU buffers, dispatches and synchronisation on your RHI |
+| Loading `.lfxp` packages (`loadSpawnablePackage`, `Package.h`) | Reading package bytes and resolving engine assets |
+| Playback state, Signals, lifecycle, Spawnable Groups, Game I/O (`Player.h`, `GameIo.h`) | Calling the stage or `advance` each frame; forwarding game values and Signals |
+| CPU Particles, Fields, Topology, Point Sets, Render Graph evaluation | Supplying engine data Core cannot see: owner matrix, cameras, scene depth, meshes, skins, splines |
+| Binary render descriptions, draw order keys, per-view rules, unseen-draw skipping (`Renderer.h`, `LbRenderViews.h`, `LbDrawVisibility.h`) | Copying results into vertex/instance buffers and textures, submitting draws with your materials, and feeding your sorter and culler |
+| Planning all GPU work of a frame as one `LiberaGpuWorkList` (`GpuWork.h`) | One GPU executor that creates buffers, binds resources and records dispatches on your RHI |
+| Portable shader modules (`.lsl`, Shader SDK) | Reusing an HLSL/GLSL output or writing a shader backend for your language |
+| Live preview, Live Game and asset override protocols (`Live.h`, `LivePreview.h`) | TLS WebSocket callbacks and development-build hooks (optional) |
 
-Rule of thumb: when you are about to write *logic* in the adapter (a formula, a rule about which particle is drawn, an evaluation order), look for it in Core first. [What stays in the adapter](#known-gaps) lists the engine work that is left to you.
+Rule of thumb: when you are about to write *logic* in your adapter (a formula, a rule about which particle is drawn, an evaluation or dispatch order), look for it in Core first. [What stays in the adapter](#known-gaps) lists the engine work left to you.
 
-## Step 0: choose the API
+## The three stages {#stages}
+
+Build your integration in three stages. You get working particles on screen at the end of Stage 1, without writing any GPU executor. Stage 2 adds one executor that unlocks every GPU feature one by one. Stage 3 adds authoring tools and can be left out completely.
+
+| Stage | What you see at the end | What you write | Headers needed |
+| --- | --- | --- | --- |
+| **Stage 1: first particles** | Loaded `.lfxp` effects playing and drawing CPU sprites in your engine. No GPU work list is needed. | Build Core, register the engine, play effects each frame, draw CPU sprites, pass CPU engine data. | `Base.h`, `Package.h`, `Playback.h`, `Player.h`, `GameIo.h`, `GlobalGameIo.h`, `StateSignals.h`, `Particles.h`, `Renderer.h`, `Math.h` (or `LiberaFX.h`) |
+| **Stage 2: GPU** | GPU sorting, GPU particles, Fields, Constraints, metaballs, ribbons, fluids and procedural pictures, added feature by feature. | Shader output or backend, one executor for `LiberaGpuWorkList`, and GPU payload/feature wiring as you enable each feature. | Add `Gpu.h`, `GpuWork.h`, `Fields.h`, `PointSets.h`, `Constraints.h`, `Collision.h`, `Statistics.h` |
+| **Stage 3: tools** | Live preview in the editor, Live Game in development builds, and live asset overrides. Can be left out. | TLS WebSocket callbacks for live preview, Live Game playback callbacks, and override lookups before host creation. | Add `Live.h`, `LivePreview.h` (links `liberafx_live_preview` in development builds only) |
+
+In the three plugins the file of the executor has between about 240 and 950 lines. An engine may adopt Stage 2 features one after another, keeping the same executor throughout.
+
+## Stage 1: first particles {#stage-1}
+
+At the end of this stage your engine loads an exported `.lfxp` package, advances it on your game's threads, and draws CPU particles with your own materials and sorter.
+
+### Choose the API {#choose-api}
 
 Core has two public surfaces:
 
-- **C++** (`Core/include/liberafx/engine/`, in the same feature folders as Core's sources): `Host/LbSpawnableHost.h`, `Package/LbSpawnablePackage.h`, `Renderer/LbRenderGraph.h`, `Particles/LbCpuParticles.h`, `Renderer/LbRenderViews.h` and the other helpers there. The Unreal and Godot adapters use it. Choose it when your engine is C++ and compiles Core in; these headers may change between versions.
-- **C ABI** (`liberafx/LiberaFX.h`, which includes every entry below; include only the entries you use if you prefer), exported by the shared library `liberafx_native`. The Unity adapter uses only this. Choose it for a managed or scripting host, or when you need a stable binary boundary. Every call returns a `LiberaResult`; handles are opaque 64-bit values; check `libera_abi_version` at startup.
+- **C++** (`Core/include/liberafx/engine/`, arranged by feature): `Host/LbSpawnableHost.h`, `Package/LbSpawnablePackage.h`, `Renderer/LbRenderGraph.h`, `Particles/LbCpuParticles.h`, `Renderer/LbRenderViews.h` and related helpers. The Unreal Engine and Godot reference implementations use it. Choose it when your engine is C++ and compiles Core in; these headers may change between versions.
+- **C ABI** (`liberafx/LiberaFX.h`, which includes every entry below, or include individual headers), exported by `liberafx_native`. The Unity reference implementation uses only this. Choose it for a managed or scripting host, or when you want a stable binary boundary. Every call returns a `LiberaResult`; handles are opaque 64-bit values; check `libera_abi_version` at startup. Each header under `liberafx/` compiles alone as C99.
 
-The C ABI covers the spawnable host, Game I/O, events, CPU particle readback, Point Set inputs, Fields, the Render Graph, sprite and ribbon helpers, post process and statistics. Since #139 it also covers what used to be C++ only. Its declarations are split by feature into entries under `liberafx/`; each compiles alone as C99 and includes the entries it needs:
+<details markdown="1">
+<summary>All C ABI headers under <code>liberafx/</code></summary>
 
 | Entry | What it gives a C ABI adapter |
-|---|---|
-| `Base.h` | the export and calling macros, handles, result codes (`LIBERA_OK` …), values (`LiberaValue`) and `libera_abi_version` |
-| `Package.h` | reading packages, bundles and libraries (`libera_package_read_info` …), asset overrides (`libera_asset_override_*`) and platform profiles (`.lfxprofile`, `libera_runtime_profile_*`) |
-| `Playback.h` | the spawnable host and its pool, effect worlds, time, quality, fixed steps, finishing, events, templates, budgets; the prepared playback cache (`libera_prepared_cache_*`, including compatible acquires), effect world options with your engine's job system (`libera_effect_world_create_ex`, stats) and every host option (`LiberaSpawnableHostOptions`, `libera_spawnable_host_create_ex`); applying a platform profile to a host or world |
-| `Player.h` | the playback of a running game: start, stop, restart, finish, pause and errors, the frame of all effects, and the order of the events ([below](#playback)) |
-| `GameIo.h` | Game I/O properties and signals, frame inputs (`libera_frame_inputs_*`) and game tags |
-| `GlobalGameIo.h` | the values and Signals all effects share ([below](#global-game-io)) |
+| --- | --- |
+| `Base.h` | Export and calling macros, handles, result codes (`LIBERA_OK` …), values (`LiberaValue`) and `libera_abi_version` |
+| `Package.h` | Reading packages, bundles and libraries (`libera_package_read_info` …), asset overrides (`libera_asset_override_*`) and platform profiles (`.lfxprofile`, `libera_runtime_profile_*`) |
+| `Playback.h` | Spawnable host and pool, effect worlds, time, quality, fixed steps, finishing, events, templates, budgets; prepared playback cache (`libera_prepared_cache_*`, including compatible acquires); effect world options with your job system (`libera_effect_world_create_ex`, stats); all host options (`LiberaSpawnableHostOptions`, `libera_spawnable_host_create_ex`); applying platform profiles |
+| `Player.h` | Playback of a running game: start, stop, restart, finish, pause and errors, the frame of all effects, and event order ([below](#playback)) |
+| `GameIo.h` | Game I/O properties and Signals, frame inputs (`libera_frame_inputs_*`) and game tags |
+| `GlobalGameIo.h` | Values and Signals shared by all effects ([below](#global-game-io)) |
+| `StateSignals.h` | Lifecycle and state notifications (`LIBERA_STATE_GONE`, `_HIDDEN`, `_SHOWN`, `_PAUSED`, `_RESUMED`) without graph nodes ([below](#state-signals)) |
 | `Particles.h` | CPU particle counts, reads, timings and events |
 | `PointSets.h` | Point Set inputs (meshes, skins, morphs, curves, points, textures), shared Point Sets and GPU Point Sets |
-| `Fields.h` | World Fields, external shapes and field queries, GPU, fluid and particle field sources, the settings, light and draw of Fluid 2D / 3D, the Fluid Field grid and the fluid grid pool (the step itself is in `GpuWork.h`) |
-| `Constraints.h` | the constraint data of a GPU program |
-| `Collision.h` | the scene depth CPU particles collide with |
-| `Renderer.h` | drawing: includes every part below (one file per renderer under `liberafx/renderer/`; a new renderer is a new file there) |
-| `renderer/RenderGraph.h` | the Render Graph and the draw order of particles (sorting) |
-| `renderer/Draw.h` | what every renderer shares: draw descriptions, LOD and levels, visibility, Render View rules (names, camera lists, stereo centre, same view), draw bounds, post process entries |
-| `renderer/Sprite.h` | sprites, sprite animation sampling (`libera_particle_sprite_animation_*`, including the material flipbook channels) and CPU sprites on your GPU sprite path (#151: `libera_render_description_draw_cpu_sprite_gpu`, `libera_cpu_sprite_gpu_pack`, the Auto bounds helpers) |
-| `renderer/Procedural.h` | procedural models and pixels and their constant identity (`libera_render_description_procedural*`, `libera_procedural_adapter_*`), geometry plans, particle material values |
-| `renderer/Metaball.h` | metaball meshes |
-| `renderer/VertexAnimation.h` | models that move from a texture: the file and its frames |
-| `renderer/Ribbon.h` | ribbons (`libera_ribbon_*`; `libera_ribbon_adapter_*` builds ribbon geometry from a draw description and a host, and after an update `libera_ribbon_adapter_build_view` builds the strip again for each further camera, up to 15, when the draw's `viewDependent` is not 0; for a ribbon that no camera sees, `libera_ribbon_adapter_set_build_mesh` leaves the strip out and `libera_ribbon_adapter_build_pending` builds it in the same frame after all; `libera_ribbon_adapter_set_surface_normals` and `libera_ribbon_adapter_surface_normals` give a normal for each vertex, for a material that reads it; `libera_ribbon_adapter_camera` places your camera in the ribbon's space, `libera_ribbon_adapter_decide_strip` says whether an update needs a new strip, and `libera_ribbon_adapter_write_strip` writes the finished vertices, indices and box straight into your own buffers) and ribbons along topology (`libera_ribbon_topology_*`, `LiberaTopologyComputeExecutor`) |
-| `renderer/Decal.h` | the boxes of decals from the Render Graph's rows of CPU or GPU particles (`libera_decal_boxes`): you place one decal of your engine in each |
-| `renderer/Project.h` | a project's own renderer: one frame of a draw of kind `LIBERA_DRAW_PROJECT` as arrays in your axes and units (`libera_renderer_frame_*`), and the renderers that game code registers by name (`libera_renderers_register`, `libera_renderers_find`) |
-| `Gpu.h` | GPU payloads, batches, the GPU particle layout and pure GPU operations |
-| `GpuWork.h` | The GPU work of a frame as one list: buffers, dispatches and constants for your executor (today Render Graphs, the sort, sprite and model instances, material parameters, metaballs, the mix of particles between two steps, what is measured of a draw, Point Set sources, constraints, Field sources, the strips of ribbons, and the whole step of a Fluid 2D or 3D: start, substeps, spray, the grids for its readers, stop) |
-| `Vm.h` | programs, instances and generators below the spawnable host, and Core's own values for tools: one VM operation by number (`libera_vm_operation_info`, `libera_vm_evaluate`) and a stateless built-in node (`libera_builtin_node_evaluate`) |
-| `Math.h` | coordinate bases (`libera_coordinate_convert`), an authored F-Curve at given times (`libera_curve_sample`) and with its weighted segments split as packages hold it (`libera_curve_expand_weighted`), the shared random rule (`libera_random_*`) and the determinism check (`libera_math_determinism_check`): call it once in a test of your build. Core's CPU results are bit-identical on every platform only without fast-math and without fused multiply-add; a mismatch means your compiler flags differ from those in `Core/CMakeLists.txt` |
-| `CustomNodes.h` | runtime custom node registration (`libera_custom_nodes_register`). Custom node ABI v2: values are `float`; each port has a type (`LiberaVmType`: Float to Float4, Int32, Matrix3x3/3x4/4x4, a matrix is one row-major value), up to 16 inputs and 8 outputs, located by `inputSlots` / `outputSlots`; an optional `functionBatch` entry takes SoA columns. The field `time` is what the node **Time** gives where the custom node stands: the seconds of the effect or Spawnable instance, also in a particle stage (up to 2026.12.583 it was the particle's age there; take the age as an input, from **Particle Age**). `lanes` + `parallelFor` + `parallelForUser`, or `workerThreads`, give a host advancing on its own the game's threads for one large CPU particle system's Update (see [Threads](#threads)) |
-| `Statistics.h` | counters, limits, cost timings and profiling markers |
-| `Live.h` | Live Game, the live preview protocol (frames, sequence cursor, dispatch to your callbacks, preview clock, invitations, live restart check: `libera_preview_*`) and execution debug hooks on every platform |
-| `LivePreview.h` | the whole live preview: find the editor, check it, connect, receive (`libera_live_preview_*`). Not in `LiberaFX.h` and not in `liberafx_native`: a library of its own, `liberafx_live_preview`, for your editor and your development builds. A shipped game does not link it |
+| `Fields.h` | World Fields, external shapes and field queries, GPU, fluid and particle field sources, Fluid 2D / 3D settings, lighting and drawing, Fluid Field grid and fluid grid pool (the GPU step itself is in `GpuWork.h`) |
+| `Constraints.h` | Constraint data of a GPU program |
+| `Collision.h` | Scene depth that CPU particles collide with |
+| `Renderer.h` | Drawing: includes every file under `liberafx/renderer/` (one file per renderer kind) |
+| `renderer/RenderGraph.h` | Render Graph evaluation and particle draw order (sorting) |
+| `renderer/Draw.h` | Shared draw data: draw descriptions, LOD and Feature Levels, visibility, Render View rules (names, camera lists, stereo centre, same view), draw bounds, post-process entries |
+| `renderer/Sprite.h` | Sprites, sprite animation sampling (`libera_particle_sprite_animation_*`, including material flipbook channels) and CPU sprites on your GPU sprite path (`libera_render_description_draw_cpu_sprite_gpu`, `libera_cpu_sprite_gpu_pack`, Auto bounds helpers) |
+| `renderer/Procedural.h` | Procedural models and pixels and their constant identity (`libera_render_description_procedural*`, `libera_procedural_adapter_*`), geometry plans, particle material values |
+| `renderer/Metaball.h` | Metaball meshes |
+| `renderer/VertexAnimation.h` | Vertex-animated model files and frames |
+| `renderer/Ribbon.h` | Ribbons (`libera_ribbon_*`; `libera_ribbon_adapter_*` builds geometry from a draw description and host; `libera_ribbon_adapter_build_view` rebuilds strips for up to 15 extra cameras when `viewDependent` is non-zero; `libera_ribbon_adapter_set_build_mesh` and `libera_ribbon_adapter_build_pending` skip unseen strips and build on demand; `libera_ribbon_adapter_set_surface_normals` and `libera_ribbon_adapter_surface_normals` supply per-vertex normals; `libera_ribbon_adapter_camera`, `libera_ribbon_adapter_decide_strip` and `libera_ribbon_adapter_write_strip` write vertices, indices and bounds into your buffers) and ribbons along topology (`libera_ribbon_topology_*`, `LiberaTopologyComputeExecutor`) |
+| `renderer/Decal.h` | Decal boxes from Render Graph rows of CPU or GPU particles (`libera_decal_boxes`): place one engine decal in each |
+| `renderer/Project.h` | Project-defined renderers: one frame of a `LIBERA_DRAW_PROJECT` draw as arrays in your axes and units (`libera_renderer_frame_*`), and registration by name (`libera_renderers_register`, `libera_renderers_find`) |
+| `Gpu.h` | GPU payloads, batches, GPU particle layout (`libera_gpu_particle_storage_bytes`) and pure GPU operations |
+| `GpuWork.h` | All GPU work of a frame as one list: resources, dispatches, constants, repeats and read-backs for your executor (Render Graphs, sorting, sprite and model instances, material parameters, metaballs, fixed-step particle blending, draw bounds and reach, Point Set sources, constraints, Field sources, GPU and CPU-compute ribbon topologies, Fluid 2D / 3D steps and light grids, fake lights, Procedural Texture bands) |
+| `Vm.h` | Programs, instances and generators below the spawnable host, plus tool helpers (`libera_vm_operation_info`, `libera_vm_evaluate`, `libera_builtin_node_evaluate`) |
+| `Math.h` | Coordinate bases (`libera_coordinate_convert`), F-Curve sampling (`libera_curve_sample`, `libera_curve_expand_weighted`), shared random rules (`libera_random_*`) and determinism check (`libera_math_determinism_check`): call it once in a build test. Core's CPU results are bit-identical across platforms only without fast-math and without fused multiply-add; a mismatch means your compiler flags differ from `Core/CMakeLists.txt` |
+| `CustomNodes.h` | Runtime custom node registration (`libera_custom_nodes_register`). ABI v2: values are `float`; each port has a `LiberaVmType` (Float to Float4, Int32, row-major Matrix3x3/3x4/4x4), up to 16 inputs and 8 outputs located by `inputSlots` / `outputSlots`; optional `functionBatch` takes SoA columns. `time` is the seconds of the effect or Spawnable instance (also in a particle stage; pass particle age as an input from **Particle Age**). `lanes` + `parallelFor` + `parallelForUser`, or `workerThreads`, give a standalone host your game's threads for large CPU particle updates ([Threads](#threads)) |
+| `Statistics.h` | Counters, limits, cost timings and profiling markers |
+| `Live.h` | Live Game, live preview protocol (frames, sequence cursor, callback dispatch, preview clock, invitations, live restart check: `libera_preview_*`) and execution debug hooks |
+| `LivePreview.h` | Complete live preview client: discover, verify, connect and receive (`libera_live_preview_*`). Separate library `liberafx_live_preview`, not in `LiberaFX.h` or `liberafx_native`; link in editor and development builds only |
 
-## Step 1: build Core
+</details>
 
-There are three ways. In none of them do you set a definition.
+### Build Core {#build-core}
+
+There are three ways to build Core. None requires you to set a preprocessor definition.
 
 | Way | Choose it when | You link |
 | --- | --- | --- |
-| [The DLL](#build-dll) | your host is a managed or scripting language, or you want to replace Core without building your engine | `liberafx_native` |
-| [Static, with CMake](#build-static) | your engine is built with CMake | `liberafx_static` |
-| [The sources in your project](#build-sources) | your engine has a build system of its own, for example a Visual Studio solution | nothing: Core is a part of your module |
+| [The DLL](#build-dll) | Your host is a managed or scripting language, or you want to replace Core without rebuilding your engine | `liberafx_native` |
+| [Static, with CMake](#build-static) | Your engine is built with CMake | `liberafx_static` |
+| [The sources in your project](#build-sources) | Your engine uses its own build system, such as a Visual Studio solution | Nothing: Core compiles into your module |
 
-### The DLL {#build-dll}
+#### The DLL {#build-dll}
 
 ```sh
 cmake -S Core -B build
 cmake --build build --config Release --target liberafx_native
 ```
 
-Include path `Core/include`. On Windows, link `build/Release/liberafx_native.lib` and put `liberafx_native.dll` beside your program. It has the C interface only.
+Add `Core/include` to your include paths. On Windows, link `build/Release/liberafx_native.lib` and place `liberafx_native.dll` beside your executable. The DLL exposes the C ABI only.
 
-### The DLL in C# {#csharp}
+#### The DLL in C# {#csharp}
 
-You do not write `DllImport` lines yourself. Copy one file into your project,
-`Plugins/Unity/Runtime/Interop/LiberaNative.generated.cs`: it has every function, record and enum of the C interface, is generated from the headers
-and uses nothing of Unity. It needs C# 9 and `AllowUnsafeBlocks`. Take the file and the library from the same version.
+You do not need to write `DllImport` declarations yourself. Copy `Plugins/Unity/Runtime/Interop/LiberaNative.generated.cs` into your project: it contains every function, struct and enum of the C ABI, is generated from the headers, and has no Unity dependency. It requires C# 9 and `AllowUnsafeBlocks`. Take the file and the native library from the same release.
 
 ```csharp
 fixed (byte* bytes = package)
     LiberaNative.libera_spawnable_host_create(bytes, (ulong)package.Length, 0, 0, 128, 10000, out var host);
 ```
 
-The names are those of the headers, with `Native` for `Libera` in front of a type, so the comments in the headers are its manual. A call copies and allocates
-nothing. `Samples/OwnEngine.CSharp` is a console program that plays an effect with it. Define `LIBERA_NATIVE_INTERNAL` when the library is linked
-into your program, as on iOS.
+Names match the C headers, with `Native` replacing `Libera` on types, so the header comments document every call. Calls neither copy nor allocate. `Samples/OwnEngine.CSharp` is a console program that plays an effect with it. Define `LIBERA_NATIVE_INTERNAL` when the library is linked statically into your executable, as on iOS.
 
-### Static, with CMake {#build-static}
+#### Static, with CMake {#build-static}
 
 ```cmake
 set(LIBERAFX_BUILD_INTEROP OFF)   # leaves out the DLL
@@ -115,11 +150,11 @@ add_subdirectory(<path>/Core liberafx)
 target_link_libraries(my_engine PRIVATE liberafx_static)
 ```
 
-Your project needs the languages C and CXX. `liberafx_static` holds all of Core: the C++ classes and the C interface.
+Your project needs both C and CXX languages enabled. `liberafx_static` contains all of Core: the C++ classes and the C ABI.
 
-### The sources in your project {#build-sources}
+#### The sources in your project {#build-sources}
 
-Add every `.cpp` file below `Core/Source`, except `Gpu/LbInteropGpuReference.cpp`: it needs a file that CMake makes, and has one function for tools (`libera_gpu_pure_operation`). Then set:
+Add every `.cpp` file under `Core/Source` except `Gpu/LbInteropGpuReference.cpp` (which requires a CMake-generated file and holds only one tool function, `libera_gpu_pure_operation`). Then set:
 
 | | Visual Studio | GCC, Clang |
 | --- | --- | --- |
@@ -128,11 +163,11 @@ Add every `.cpp` file below `Core/Source`, except `Gpu/LbInteropGpuReference.cpp
 | Floating point | `/fp:precise`, the default | `-ffp-contract=off -fno-fast-math` |
 | Link | `advapi32.lib` | threads |
 
-With fast floating point, effects would look different on different computers. In Visual Studio, `/fp:fast` stops the build with a message.
+With fast floating point, effects differ across machines. In Visual Studio, `/fp:fast` stops the build with an error.
 
-When your own **shared** module contains Core and has to export its C functions, define `LIBERA_INTEROP_API` as your export macro for the whole module. The Unreal plugin does this. `LIBERA_INTEROP_BUILD` is only for building `liberafx_native`.
+When your own **shared** module contains Core and must export its C functions, define `LIBERA_INTEROP_API` as your module's export macro (as the Unreal Engine reference implementation does). `LIBERA_INTEROP_BUILD` is only for building `liberafx_native`.
 
-### Check the build
+#### Check the build {#check-build}
 
 ```c
 #include <liberafx/LiberaFX.h>
@@ -140,7 +175,7 @@ When your own **shared** module contains Core and has to export its C functions,
 int main(void) { printf("%u\n", (unsigned)libera_abi_version()); return 0; }
 ```
 
-If this links and prints a number, the way you chose works. On a new compiler or platform, run Core's own tests next. They need no engine:
+If this links and prints a number, your build works. On a new compiler or platform, run Core's own tests next; they need no engine:
 
 ```sh
 cmake -S Core -B build -DLIBERAFX_BUILD_TESTS=ON
@@ -148,11 +183,11 @@ cmake --build build --config Release
 ctest --test-dir build -C Release
 ```
 
-Other options for CMake: `LIBERAFX_PROJECT_NODE_SOURCES` (your project's C++ nodes), `LIBERAFX_BUILD_BENCHMARKS`, `LIBERAFX_MATH_FORCE_SCALAR` (no SIMD, for unusual targets) and `LIBERAFX_CXX_STANDARD` (`17`, or `20` to build Core as C++20).
+Other CMake options: `LIBERAFX_PROJECT_NODE_SOURCES` (your project's C++ nodes), `LIBERAFX_BUILD_BENCHMARKS`, `LIBERAFX_MATH_FORCE_SCALAR` (disables SIMD for unusual targets) and `LIBERAFX_CXX_STANDARD` (`17`, or `20` to compile Core as C++20).
 
-## Step 2: register the engine in the editor {#engine-definition}
+### Register the engine in the editor {#engine-definition}
 
-The editor learns about engines from JSON files. The built-in ones are `Assets/Engines/unreal.json`, `unity.json` and `godot.json`; add yours to `%LOCALAPPDATA%\LiberaFx\Engines\` (or `<LIBERAFX_DATA_ROOT>\LiberaFx\Engines\`):
+The editor discovers target engines from JSON files. The reference definitions are `Assets/Engines/unreal.json`, `unity.json` and `godot.json`; place yours in `%LOCALAPPDATA%\LiberaFx\Engines\` (or `<LIBERAFX_DATA_ROOT>\LiberaFx\Engines\`):
 
 ```json
 { "id": "MyEngine", "displayName": "My Engine", "fileSuffix": "myengine",
@@ -168,34 +203,37 @@ The editor learns about engines from JSON files. The built-in ones are `Assets/E
   "preview": { "capability": "myenginePackagePreview", "framing": "package", "signalControl": "myengine_preview_signals" } }
 ```
 
-- `id` is the engine name your adapter reports when it connects (see [Live preview](#live-preview)).
-- `fileSuffix` names exported packages: `Fire.myengine.lfxp`. A package records its target engine; your importer should refuse packages made for another engine, as the three built-in importers do. Read it with `libera_package_read_info` (`Package.h`: target engine, package version, template and Game I/O port counts, flags such as `LIBERA_PACKAGE_AUTO_DESTROY_WHEN_IDLE` and `LIBERA_PACKAGE_ROOT_EMISSION_KEEP_ALIVE`, which says the root stays alive while its emission can continue) or, in C++, from `loadSpawnablePackage`'s `targetEngine`; do not parse the header yourself. `libera_package_read_needs` (`readPackageNeeds` in C++) says what a package needs of a renderer, such as a depth texture or decals: compare it with the project's settings at the import, and warn.
-- `binding` is `path` (assets are referenced by a path string, with `pathPrefix`) or `engine` (the engine resolves an opaque identity).
-- `coordinates` (required) is your engine's space, the one place it is written. `axes` names the engine axis that the effect's X (right), Y (up) and Z (forward) become: 1, 2 or 3 for your X, Y, Z, negative to flip, each once. `unitsPerMetre` is how many of your units one metre is (1e-9 to 1e9). The example is a Z-up, left-handed engine in centimetres: effect up is your +Z and effect forward your −Y. The editor refuses a broken basis, works out the handedness and shows it (`libera_target_engines`), and converts the Engine Meshes your adapter sends with it; your `asset_mesh` replies may then leave out `axes` and `unitsPerMetre`. If a reply does name them and they differ, the editor uses the reply's values for that mesh and writes a warning to its log. At run time, give Core the same values with `setCoordinateBasis` (Step 3); a game with its own space may set others there ([Units](engine-differences.md#units)).
-- `renderers` (required, at least one) names the renderers of your engine and what each can draw. See [below](#renderers).
-- `preview` (optional) is how [live preview](#live-preview) reaches your engine: `capability` is the hello capability that asks for package preview; `framing` is `package` (each Program frame is the package) or `packageWithBindings` (`LFXU`, then the resource bindings JSON, then the package); `signalControl` names the Editor Send control message; `projectResources: false` says your engine cannot resolve project-scoped resources; `parameterDeltaCapability` limits parameter deltas to clients that also announce it. Without it, the editor sends your engine no packages.
+- `id`: the engine name your adapter reports when connecting to [Live preview](#live-preview).
+- `fileSuffix`: names exported packages, e.g. `Fire.myengine.lfxp`. Your importer should refuse packages built for another engine, as the three reference implementations do. Read package metadata with `libera_package_read_info` (`Package.h`: target engine, package version, template and Game I/O port counts, flags such as `LIBERA_PACKAGE_AUTO_DESTROY_WHEN_IDLE` and `LIBERA_PACKAGE_ROOT_EMISSION_KEEP_ALIVE`) or `loadSpawnablePackage`'s `targetEngine` in C++; do not parse the header yourself. Call `libera_package_read_needs` (`readPackageNeeds` in C++) at import to see what the package needs from a renderer (such as a depth texture or decals) and warn if the project lacks it.
+- `binding`: `path` (assets referenced by path string with `pathPrefix`) or `engine` (your engine resolves an opaque identity).
+- `coordinates` (required): your engine's coordinate space. `axes` maps effect X (right), Y (up) and Z (forward) to your engine's axes (`1`, `2`, `3` for X, Y, Z; negative to flip; each once). `unitsPerMetre` is your units per metre (`1e-9` to `1e9`). The example above is Z-up, left-handed, in centimetres (effect up is `+Z`, effect forward is `−Y`). The editor rejects invalid bases, derives handedness (`libera_target_engines`) and converts Engine Meshes your adapter sends (so `asset_mesh` replies may omit `axes` and `unitsPerMetre`; if a reply provides differing values, the editor uses them for that mesh and logs a warning). Pass the same values to Core at runtime with `setCoordinateBasis` ([Units](engine-differences.md#units)).
+- `renderers` (required, at least one): your engine's renderers and what each supports ([below](#renderers)).
+- `preview` (optional): enables [live preview](#live-preview). `capability` is the hello capability requesting package preview; `framing` is `package` (Program frame is the package) or `packageWithBindings` (`LFXU`, resource bindings JSON, then package); `signalControl` names the Editor Send control message; `projectResources: false` marks engines without project-scoped resource resolution; `parameterDeltaCapability` restricts parameter deltas to clients announcing it. Without `preview`, the editor sends no packages.
 
-### Renderers {#renderers}
+Export packages from the editor or converter ([Batch conversion](batch-conversion.md)). Effects reference engine materials, meshes and textures as opaque **identity strings** that your adapter resolves (see `docs/design/engine-resources.md` and `docs/asset-references.md`).
 
-Name the renderers that a game can use with your engine. For most engines Deferred and Forward are enough; Forward+ counts as Forward. If your engine has only one, or one of another name, list just that.
+#### Renderers {#renderers}
 
-- `id` is what projects and effects save, so keep it. `name` is shown behind the engine's name. `engineName` is your engine's own name of it.
-- `featureLevel` is required: 3 (full), 2 (reduced) or 1 (minimal). This Feature Level is LIBERA FX's own scale, not the feature level of your engine or of Direct3D. It groups renderers for the project, which can choose another one; it does not say what a renderer can draw.
-- `usual: true` on one renderer: a new project starts with it checked. `note`: a sentence shown beside it in the settings. Both are optional.
-- `features` says what the renderer does with each feature. A feature that you leave out is unknown, so a short file claims nothing. The features: `cpuSprites`, `cpuModels`, `cpuRibbons`, `cpuMetaballs`, `gpuParticles`, `gpuSurfaceMaterials`, `fluids`, `stillTextures`, `movingTextures`, `proceduralMaterials`, `openOpacity`, `depthFade`, `decals`, `decalFluidTextures`, `sceneDepth`, `postProcess`, `renderTargets`, `renderTargetModels`, `distortion`. The table on the [engine differences](engine-differences.md#renderers) page shows what they mean.
-- `is`: `yes`, `limited`, `no` or `unknown`. `from`: `run` when you have seen it in the engine, `code` when you only know it from the code. `check` can name your test for a `run`.
-- `then` is required for `no`: `leftOut` when the rest of the effect plays, `effectDoesNotStart` when it does not.
-- `why` is a sentence for the author: the limit, the reason or the setting that is needed.
+List the renderers a game can use with your engine (typically Deferred and Forward; Forward+ counts as Forward). If your engine has only one, list just that. The editor refuses a file with any unknown feature or field and names it.
 
-The editor refuses a file with an unknown feature or field and names it.
+<details markdown="1">
+<summary>Renderer fields and feature keys</summary>
 
-Packages are made with the editor's export or the converter ([Batch conversion](batch-conversion.md)). Effects reference engine assets (materials, meshes, textures) by **identity strings** the package keeps opaque; your adapter resolves them. See `docs/design/engine-resources.md` and `docs/asset-references.md` in the repository.
+- `id`: saved in projects and effects; keep it stable. `name` appears beside the engine name; `engineName` is your engine's internal name.
+- `featureLevel` (required): `3` (full), `2` (reduced) or `1` (minimal). This is LIBERA FX's own scale for grouping renderers (projects can override it), not Direct3D's feature level, and does not declare individual capabilities.
+- `usual: true` (optional): checked by default in new projects. `note` (optional): one sentence shown in settings.
+- `features`: declares support per feature. Any omitted feature is `unknown`, so a minimal file makes no false claims. Valid keys: `cpuSprites`, `cpuModels`, `cpuRibbons`, `cpuMetaballs`, `gpuParticles`, `gpuSurfaceMaterials`, `fluids`, `stillTextures`, `movingTextures`, `proceduralMaterials`, `openOpacity`, `depthFade`, `decals`, `decalFluidTextures`, `sceneDepth`, `postProcess`, `renderTargets`, `renderTargetModels`, `distortion` ([meanings](engine-differences.md#renderers)).
+- `is`: `yes`, `limited`, `no` or `unknown`. `from`: `run` (verified in engine) or `code` (from code inspection); `check` may name a test for `run`.
+- `then` (required when `is` is `no`): `leftOut` (the rest of the effect plays) or `effectDoesNotStart`.
+- `why`: one sentence for authors explaining the limit, reason or required setting.
 
-## Step 3: play an effect
+</details>
 
-The minimum: load the package, create a host, advance it every frame.
+### Play an effect {#play-effect}
 
-**Start from the minimal adapter.** `Core/examples/MinimalAdapter/MinimalAdapter.c` plays an exported package with no engine, in C against the C ABI only: it describes each scope's draws, procedural resources and GPU payload (`libera_render_describe`, `libera_render_description_procedural*`, `libera_gpu_payload_read`), runs the frame loop below, opens and closes scopes from the lifecycle events, and logs particle counts where an engine would fill its buffers. Build it with the native tests (`liberafx_minimal_adapter <package.lfxp> [frames] [fps]`) and replace each logged step with your engine's code.
+Load a `.lfxp` package, create a host and advance it each frame.
+
+**Start from the minimal adapter.** `Core/examples/MinimalAdapter/MinimalAdapter.c` plays an exported package with no engine using only the C ABI: it reads each scope's draw descriptions, procedural resources and GPU payload (`libera_render_describe`, `libera_render_description_procedural*`, `libera_gpu_payload_read`), runs the frame loop, opens and closes scopes from lifecycle events, and logs particle counts where an engine fills buffers. Build it with the native tests (`liberafx_minimal_adapter <package.lfxp> [frames] [fps]`) and replace each logged step with your engine's code.
 
 ```cpp
 #include <liberafx/engine/Package/LbSpawnablePackage.h>
@@ -209,78 +247,77 @@ liberafx::SpawnableHost::create(std::move(package), options, host);
 host->advance(0.0, 0.0);                 // the first frame starts the root at time 0
 ```
 
-With the C ABI the same is `libera_spawnable_host_create(bytes, size, maxActivePerTemplate, memoryBudgetBytes, eventCapacity, instructionBudget, &host)` and `libera_spawnable_host_advance(host, time, delta)`.
+Through the C ABI, the same calls are `libera_spawnable_host_create(bytes, size, maxActivePerTemplate, memoryBudgetBytes, eventCapacity, instructionBudget, &host)` and `libera_spawnable_host_advance(host, time, delta)`.
 
-The memory budget is per Spawnable template (4 MiB by default). It pays for the instance slots, usually 1 to 3 KiB each (the effect's values plus its inputs). Slots are added as instances need them, as many again as there are (1, 2, 4, 8, ...), so the memory in use can be up to twice what the live instances need; the budget and `maxActivePerTemplate` still cap it. The event queues start small and grow as needed, so `eventCapacity` takes no memory by itself: it is the number of unread events at which `advance` asks the game to read them. A spawn past either limit is left out and counted, and the effect goes on: `libera_spawnable_host_counters` has the counts, `libera_spawnable_host_instance_limit_report` the group that left out the most, and `libera_spawnable_host_copy_group_name` its name with its owners ("Rocket / Burst").
+The memory budget applies per Spawnable template (4 MiB by default). Instance slots typically take 1 to 3 KiB each and double as needed (1, 2, 4, 8, …), so active memory can reach up to twice the live instance count while still capped by the budget and `maxActivePerTemplate`. Event queues start small and grow on demand; `eventCapacity` sets the unread event threshold at which `advance` asks you to drain. Spawns past either limit are skipped and counted without stopping the effect (`libera_spawnable_host_counters`, `libera_spawnable_host_instance_limit_report`, `libera_spawnable_host_copy_group_name`).
 
-### Many effects: let Core keep the plays {#playback}
+#### Many effects: let Core keep the plays {#playback}
 
-A game has many components that play effects. For them, use the **stage** and the **player** of `liberafx/Player.h`. Core then decides what Start, Stop, Restart, Finish, Pause and an error do, advances all effects together, and tells the game what happened, always in the same order. The Unreal, Unity and Godot plugins work this way.
+When a game plays many effects across components, use the **stage** and **player** in `liberafx/Player.h`. Core manages Start, Stop, Restart, Finish, Pause and errors, advances all effects together, and delivers events in a consistent order. All three reference implementations work this way.
 
 | | How many | What it is |
 | --- | --- | --- |
-| Stage (`LiberaStageHandle`) | one for each running game | the frame of all effects, and the list of events |
-| Player (`LiberaPlayerHandle`) | one for each component | the state of its play: idle, loading, playing, ending, finished or failed |
+| Stage (`LiberaStageHandle`) | One per running game | The frame of all effects and the event queue |
+| Player (`LiberaPlayerHandle`) | One per component | Playback state: idle, loading, playing, ending, finished or failed |
 
-**Start.** `libera_player_play` says whether a new play needs a host. If it does, create the host, set the seed, the quality and the Input Properties, and give it to `libera_player_begin`. The player owns the host from then on, so do not release it. If the package does not load, call `libera_player_fail`. To restart, call `libera_player_stop` first.
+**Start.** `libera_player_play` reports whether a new play needs a host. If so, create the host, set its seed, quality and Input Properties, and hand it to `libera_player_begin` (the player owns the host from then on; do not release it). Call `libera_player_fail` if loading fails. Call `libera_player_stop` before restarting.
 
-**The frame.** Make these calls in every frame of the game, also when nothing plays or the game is paused:
+**The frame.** Call these in order every frame, including when nothing is playing or the game is paused:
 
 | | Call | What you do |
 | ---: | --- | --- |
-| 1 | `libera_stage_add` | once for each component, with its seconds and its speed. Core leaves out a component that does not play or is paused |
-| 2 | `libera_stage_begin_frame` | write the inputs of each player that it returns: owner, cameras, poses |
-| 3 | `libera_stage_advance` | nothing. You may call it on another thread |
-| 4 | `libera_stage_scopes` | make and remove what you draw for Spawnable instances, then draw |
-| 5 | `libera_stage_next_event`, until there is none | call the game's handlers. A handler may start, stop and release effects |
-| 6 | `libera_stage_end_frame` | nothing. Call it also when a handler threw an exception |
+| 1 | `libera_stage_add` | Once per component with its delta seconds and time scale. Core skips idle and paused components |
+| 2 | `libera_stage_begin_frame` | Write inputs for each returned player: owner transform, cameras, poses |
+| 3 | `libera_stage_advance` | Nothing. May run on another thread |
+| 4 | `libera_stage_scopes` | Create and remove render state for Spawnable instances, then draw |
+| 5 | `libera_stage_next_event`, until empty | Invoke game handlers. Handlers may start, stop or release effects |
+| 6 | `libera_stage_end_frame` | Nothing. Call even if a handler threw an exception |
 
-A player tells you of instances, Signals, properties, errors and the end only after `libera_player_set_heard`. For Gone, Hidden, Shown, Paused and Resumed, give the stage a [store for them](#state-signals).
+A player emits instances, Signals, properties, errors and completion events only after `libera_player_set_heard`. For Gone, Hidden, Shown, Paused and Resumed events, attach a [state signal store](#state-signals) to the stage. `Core/examples/MinimalAdapter/PlaybackAdapter.c` (`liberafx_playback_adapter <package.lfxp>`) shows a complete two-component example. You may still advance hosts directly; if you do, your adapter manages these states itself.
 
-`Core/examples/MinimalAdapter/PlaybackAdapter.c` is a whole small game in this form, with two components that start, pause, restart and finish. The tests build it as `liberafx_playback_adapter <package.lfxp>`.
+#### The frame loop {#frame-loop}
 
-You can still advance hosts yourself, as described next. Then your adapter decides all of this alone.
-
-### The frame loop
-
-All three adapters run the same order every frame. Keep it:
+Keep the same per-frame order used by the reference implementations:
 
 1. **Publish inputs** before advancing:
-   - the owner matrix, camera views and owner discontinuities through **`FrameInputs`** (`liberafx/engine/Host/LbFrameInputs.h`; C ABI `libera_frame_inputs_*`). Each frame call `beginFrame`, give it each view's camera (`cameraViews` lists the views the package reads) and the owner's transform with the identity of what it hangs from, then `publish`. Core decides camera cuts (your engine's own cut flag, or a jump past `cameraCutDistance`), teleports, re-attachments and game-reported discontinuities, writes the `__LFX_CAMERA*` and `__LFX_DISCONTINUITY*` inputs, and writes the Owner Matrix only when the package reads it. Publishing twice in one frame writes the same values. Effects are authored in metres, X right, Y up, Z forward; tell Core your engine's signed axes and units once with `setCoordinateBasis` instead of converting yourself ([Coordinates and units](engine-integration.md#coordinates-and-units));
-   - skeletal poses and morph weights for skinned Point Sets, splines and game points;
-   - quality level and time scale (`setHostQuality`, `setTimeScale`);
-   - the renderer in use, once before the first advance and again when it changes: `setRenderer(id)` (`libera_spawnable_host_set_renderer`), with the `id` from your engine definition, not your engine's own name for it. Core turns it into the Feature Level and stops what is off there. When the effect does not know the id, nothing is switched off; log the sentence of `rendererWarning()` (`libera_spawnable_host_copy_renderer_warning`) once per effect. In the hello of the live preview send the same id as `renderer`;
-   - the seed of the play, once before the first advance (`setSeed`, C ABI `libera_spawnable_host_set_seed`). At the Play call ask `libera_package_seed_source` where it comes from: `LIBERA_SEED_FIXED`: set none, the effect has its own; `LIBERA_SEED_SHARED`: the next `libera_random_play_seed(gameSeed, counter++)` of your game, which starts with `libera_random_initial_game_seed()`; `LIBERA_SEED_TRULY_RANDOM`: `libera_random_truly_random_seed`. A seed that the game sets on the placed effect wins ([the seeds of the game](time-and-determinism.md#game-seed)). `instanceSeed()` (`libera_spawnable_host_instance_seed`) returns the seed in use. Give it to the root's GPU programs as their `EmitterSeed`, and give each spawned instance's GPU programs the `seed` of its Spawn event, so GPU particles draw what CPU particles draw. A particle system can have a setting of its own: pass each of these seeds through `systemSeed(nodeId, seed)` (`libera_spawnable_host_system_seed`) first, with the node id of the program. When `libera_package_seed_source` says `takesTrulyRandom`, draw one `libera_random_truly_random_seed` for the play and give it to `setTrulyRandomSeed` (`libera_spawnable_host_set_truly_random_seed`) after `setSeed` ([GPU random numbers](gpu-particles.md#random)).
-2. **Advance** with monotonic, unscaled time and the unscaled frame delta: `advance(time, delta)`. If it returns `QueueRejected`, it has done nothing because `eventCapacity` events or more wait for you: drain events and advance again at the same time, at most 16 times: `host::advanceRetrying(host, time, delta, drain)` does exactly that, and `host::advanceFrame(host, inputs, time, delta, drain)` (C ABI `libera_frame_inputs_advance`) runs steps 1 to 3 in one call: publish, advance with the retry, then drain. Through the C ABI, `drain` runs outside the library's lock, so it may call back into the API. GPU particles take their births from `host::scopeEmissionWindow` (`libera_spawnable_host_emission_window`), which applies each scope's emission end.
-3. **Drain outputs**: `popEvent` (lifecycle, spawns, ends) and `popGameIoEvent` (Output Signals and properties for gameplay code), CPU particle events, statistics.
-4. **Render**: read each scope's particles and draw them (next step). Read the post-process entries if your engine has a post stack.
-5. **End**: the game's own soft end is `finish(seconds)` (`libera_spawnable_host_finish`), its hard one `stop()` ([Finish and Stop](signals-and-lifecycle.md#finish)). When the root reports finished, release or return the host to a pool. `finishState()` (`libera_spawnable_host_finish_state`) has the values of **Finish State** nodes: pass them to your GPU kernels' `FinishTime` (time + 1 while finishing, else 0) and `FinishProgress`, and to `libera_render_graph_set_finish_state`, every frame. Its `requested` (the first C value is 2) means the game called Finish: from then on do not set the take-events bit for the event spawns of root GPU systems.
+   - Owner matrix, cameras and discontinuities via **`FrameInputs`** (`liberafx/engine/Host/LbFrameInputs.h`; C ABI `libera_frame_inputs_*`). Call `beginFrame`, pass each camera listed by `cameraViews` and the owner transform with its attachment identity, then `publish`. Core detects camera cuts (engine cut flag or jump past `cameraCutDistance`), teleports, re-attachments and game discontinuities, writes `__LFX_CAMERA*` and `__LFX_DISCONTINUITY*`, and writes Owner Matrix only when the package reads it. Effects are authored in metres, X right, Y up, Z forward; set your signed axes and units once with `setCoordinateBasis` ([Coordinates and units](engine-integration.md#coordinates-and-units)).
+   - Skeletal poses, morph weights, splines and game points ([Engine data](#engine-data)).
+   - Quality tier and time scale (`setHostQuality`, `setTimeScale`).
+   - Active renderer, once before the first advance and whenever it changes: `setRenderer(id)` (`libera_spawnable_host_set_renderer`) with the `id` from your engine definition. Core maps it to a Feature Level and disables features that are off there. If the effect does not recognise the `id`, nothing is disabled; log `rendererWarning()` (`libera_spawnable_host_copy_renderer_warning`) once per effect. Send the same `id` as `renderer` in live preview's hello.
+   - Play seed, once before the first advance (`setSeed`, C ABI `libera_spawnable_host_set_seed`). Ask `libera_package_seed_source`: `LIBERA_SEED_FIXED` (set none), `LIBERA_SEED_SHARED` (next `libera_random_play_seed(gameSeed, counter++)` starting from `libera_random_initial_game_seed()`), or `LIBERA_SEED_TRULY_RANDOM` (`libera_random_truly_random_seed`). A seed explicitly set on a placed effect wins ([Game seed](time-and-determinism.md#game-seed)). Pass `instanceSeed()` (`libera_spawnable_host_instance_seed`) to root GPU programs as `EmitterSeed`, and each Spawn event's `seed` to spawned GPU programs, passing each through `systemSeed(nodeId, seed)` (`libera_spawnable_host_system_seed`) first. When `takesTrulyRandom` is set, draw one `libera_random_truly_random_seed` and call `setTrulyRandomSeed` (`libera_spawnable_host_set_truly_random_seed`) after `setSeed` ([GPU random numbers](gpu-particles.md#random)).
+2. **Advance** with monotonic, unscaled time and unscaled frame delta: `advance(time, delta)`. If it returns `QueueRejected`, `eventCapacity` or more events are unread and nothing advanced; drain events and retry at the same time, up to 16 times. `host::advanceRetrying(host, time, delta, drain)` does this, and `host::advanceFrame(host, inputs, time, delta, drain)` (C ABI `libera_frame_inputs_advance`) runs steps 1–3 in one call (in the C ABI, `drain` runs outside the library lock). GPU particle births come from `host::scopeEmissionWindow` (`libera_spawnable_host_emission_window`).
+3. **Drain outputs**: `popEvent` (lifecycle, spawns, ends), `popGameIoEvent` (Output Signals and properties), CPU particle events and statistics.
+4. **Render**: read each scope's particles, execute GPU work in Stage 2, draw renderers and read post-process entries if your engine has a post stack.
+5. **End**: soft end with `finish(seconds)` (`libera_spawnable_host_finish`), hard end with `stop()` ([Finish and Stop](signals-and-lifecycle.md#finish)). Release or return the host to a pool when the root reports finished. Read `finishState()` (`libera_spawnable_host_finish_state`) every frame for **Finish State** nodes: pass `FinishTime` (time + 1 while finishing, else 0) and `FinishProgress` to GPU kernels and `libera_render_graph_set_finish_state`. When `requested` (first C value is 2) is set, stop setting the take-events bit on root GPU event spawns.
 
-Ownership: ordinary calls are owner-thread only and never concurrent. A host may be handed to a worker between input and publication boundaries (shared simulation), which is how the adapters spread many effects over cores; start single-threaded.
+Ordinary host calls are owner-thread only and never concurrent; see [Threads](#threads) to share simulation across cores.
 
-### Control one effect from the game {#game-api}
+#### Control one effect from the game {#game-api}
 
-All of these are in `GameIo.h` and `Playback.h`.
+Game code inspects ports, sets properties, fires Signals and controls stepping through `GameIo.h` and `Playback.h`.
 
-- **Options at creation.** Fill `LiberaInstanceOptions` (`size = sizeof`, the game tags, and `flags` for each of seed, time scale, budget priority, start hidden and start frozen that you set) and call `libera_spawnable_host_pool_acquire_with_options`.
-- **Properties.** `libera_spawnable_host_set_game_property` also works before the first advance, so a burst at time 0 sees the value. `libera_spawnable_host_get_game_property` reads an Input Property (the value that holds now) or an Output Property (the last completed step). `libera_spawnable_host_clear_game_property` puts the start value back: the package's Initial value, or your own.
-- **Start values.** `libera_package_read_game_io_port` reads the ports of a package before it plays, each with its name, kind, width and Initial value: enough for a list in your inspector. For a port with `LIBERA_GAME_IO_PORT_SETTABLE`, `libera_spawnable_host_set_start_game_property` gives one placed effect a value of its own in place of the Initial value; call it before the first advance. The value that the game sets counts before both.
-- **Names as numbers.** For a call in every frame, get the number of the name once with `libera_name_id` and use the function that ends in `_by_id`: set, get and clear a property, send a Signal, stop with a Signal, and the same for one spawned instance. The number needs no effect and is the same for every effect. Do not save it in a file. 0 is no name.
+<details markdown="1">
+<summary>Options, properties, numeric IDs and manual stepping</summary>
+
+- **Creation options.** Fill `LiberaInstanceOptions` (`size = sizeof`, game tags, and `flags` for seed, time scale, budget priority, start hidden, start frozen) and call `libera_spawnable_host_pool_acquire_with_options`.
+- **Properties.** `libera_spawnable_host_set_game_property` works before the first advance so bursts at time 0 see it. `libera_spawnable_host_get_game_property` reads an Input Property (current value) or Output Property (last completed step). `libera_spawnable_host_clear_game_property` restores the start value.
+- **Start values.** `libera_package_read_game_io_port` reads port names, kinds, widths and initial values before playback for inspectors. For ports with `LIBERA_GAME_IO_PORT_SETTABLE`, call `libera_spawnable_host_set_start_game_property` before the first advance to override the initial value for one placed effect. Runtime game values override both.
+- **Names as numbers.** For per-frame calls, resolve a name once with `libera_name_id` and call the `_by_id` variant (set/get/clear property, send Signal, stop with Signal, and per-instance variants). IDs need no host, match across all effects, and must not be saved to disk (`0` means no name):
   ```c
   uint64_t speed = libera_name_id("Speed", 5);                                        /* once */
   libera_spawnable_host_set_game_property_by_id(host, speed, &value, 1);              /* every frame */
   ```
-- **Shared names as numbers.** Effects and the game share the tags of World Fields. Get the number of a tag with `libera_shared_name`, once, and use `libera_effect_world_set_external_shape_by_id`, `libera_effect_world_query_fields_by_id`, `libera_spawnable_host_set_gpu_field_source_by_id` or `libera_spawnable_host_set_fluid_field_source_by_id`. The same number is for Shared Points, slots and meshes of Point Sets: `libera_effect_world_set_shared_points_by_id` and the `_by_id` functions in `PointSets.h`. If two names have the same number, the second one gets 0 and connects to nothing, and `libera_spawnable_host_point_set_message` tells you both. This is very rare. Rename one of them.
-- **First advance.** A Signal before the first advance returns `LIBERA_NOT_READY`.
-- **State.** `libera_spawnable_host_game_state` returns bits: hidden, frozen, and one of stopped, ending or finished. Stop and Finish on an effect that is already over return `LIBERA_OK`.
-- **Advance by hand.** To thin out far effects, give an effect `LIBERA_FRAME_HOLD` in most frames of `libera_effect_world_advance`: nothing is simulated, and its Fields stay in the world. In every Nth frame give it `LIBERA_FRAME_ALL_STEPS` with the time that piled up as `delta`: every step runs and no time is dropped. `libera_spawnable_host_advance_by(host, seconds)` does the same without a world. One call takes at most 10 seconds (`LIBERA_ADVANCE_BY_MAXIMUM_SECONDS`); to play as if the effect had started 25 seconds ago, call it three times after the first advance.
-- **World delta.** The last argument of `libera_effect_world_advance` is the time that passed in the world, normally your frame delta. Lingering World Fields age by it, whatever time a single effect catches up. In a frame without effects call `libera_effect_world_pass_time(world, delta, &left)` instead; once `left` is 0 you can leave it out until the next advance.
+- **Shared names as numbers.** Resolve World Field tags and Point Set Shared Points, slots and meshes once with `libera_shared_name` and use the `_by_id` functions: `libera_effect_world_set_external_shape_by_id`, `libera_effect_world_query_fields_by_id`, `libera_effect_world_set_shared_points_by_id`, `libera_spawnable_host_set_gpu_field_source_by_id`, `libera_spawnable_host_set_fluid_field_source_by_id` and those in `PointSets.h`. On a hash collision (very rare), the second name gets `0`, connects to nothing, and `libera_spawnable_host_point_set_message` names both so you can rename one.
+- **First advance & state.** A Signal before the first advance returns `LIBERA_NOT_READY`. `libera_spawnable_host_game_state` returns bits for hidden, frozen, and stopped/ending/finished. Stop and Finish on an ended effect return `LIBERA_OK`.
+- **Advance by hand.** To thin out distant effects, pass `LIBERA_FRAME_HOLD` to `libera_effect_world_advance` on skipped frames (its Fields stay in the world) and `LIBERA_FRAME_ALL_STEPS` with the accumulated `delta` every Nth frame. Without a world, use `libera_spawnable_host_advance_by(host, seconds)` (at most 10 seconds per call, `LIBERA_ADVANCE_BY_MAXIMUM_SECONDS`; call multiple times to pre-roll further).
+- **World delta.** The last argument of `libera_effect_world_advance` is the world's elapsed time (normally frame delta), which ages lingering World Fields regardless of individual catch-up steps. On frames with no effects, call `libera_effect_world_pass_time(world, delta, &left)` until `left` reaches `0`.
+- **Fixed step.** With a fixed step, the same total time produces identical particles regardless of how frames are split, provided inputs change at the same times. Without one, a single long advance runs as one long step.
 
-With a **fixed step**, the same total time gives the same particles however you split it, as long as the inputs change at the same times. Without one, one long advance is one long step, and the result differs.
+</details>
 
-### Values and Signals for all effects {#global-game-io}
+#### Values and Signals for all effects {#global-game-io}
 
-`GlobalGameIo.h` has the store behind [Global Game I/O](game-io.md#global-game-io). Create one for each running game, and another for each preview.
+`GlobalGameIo.h` provides the store for [Global Game I/O](game-io.md#global-game-io). Create one store per running game and a separate one per preview.
 
 ```c
 LiberaGlobalIoHandle globals;
@@ -289,25 +326,23 @@ libera_global_io_load_list(globals, settingsJson, settingsByteCount); /* project
 libera_effect_world_set_global_io(world, globals);                    /* one store may serve several worlds */
 ```
 
-- **Which effects hear it.** Those advanced by a world that has the store. A host you advance alone gets it with `libera_spawnable_host_set_global_io`. An effect without a store plays the values in its package.
-- **Set and fire.** `libera_global_io_set_property`, `_get_property`, `_clear_property` and `_fire_signal` take the 16-byte id. The converter's [`globals` command](batch-conversion.md#globals) writes the ids and typed functions into a C header.
-- **When it arrives.** An advance takes the values and Signals when it starts: values first, then the Signals in the order of the calls. Everything set during an advance belongs to the next one, and all effects of one advance see the same. A frame with `LIBERA_FRAME_HOLD` takes neither. In a frame in which no effect advances, call `libera_effect_world_skip_global_signals`; otherwise an effect that starts later hears the Signals of that time. When you resume a paused host that you advance alone, call `libera_spawnable_host_skip_global_signals`; otherwise it hears the Signals of the pause. A world that does not advance keeps the newest 1024 Signals and drops older ones; `droppedSignals` in `libera_global_io_statistics` counts them.
-- **Threads.** You may set, fire and receive from any thread at any time; a call never waits for an advance.
-- **Receive.** Call `libera_global_io_next_signal` until `has` is 0, once after each advance. The events come in the order of the effects in the frame, then in the order each effect sent them. `LiberaGlobalSignal` has the id, the host (0 when it is already released), the effect time, the value and the position.
-- **Signals after the last advance.** Signals reach the store with an advance. When a call of the game ends an effect that will not advance again, `libera_spawnable_host_hand_over_global_signals` hands over what it sent.
-- **Only when needed.** `libera_spawnable_host_uses_global_io` tells whether an effect has a global, so that a game without them needs no store. `libera_global_io_describe` gives the kind, type and name of an id.
-- **Fix mistakes early.** `libera_global_io_statistics` counts ports whose type differs from the list; `libera_spawnable_host_global_io_mismatches` names the number for one host. Such an effect keeps its package's value until it is exported again.
+<details markdown="1">
+<summary>Global Game I/O delivery, threading and mismatch checks</summary>
 
-Every `LiberaGameIoEvent` and `LiberaGlobalSignal` has `position[3]`, in effect coordinates and absolute (the instance origin is included): [where the Signal was sent](game-io.md#signal-position). Convert it to your engine's coordinates as you do for a World Position.
+- **Scope.** Effects advanced by a world with the store (or a standalone host via `libera_spawnable_host_set_global_io`) hear it; others use package values.
+- **Set and fire.** `libera_global_io_set_property`, `_get_property`, `_clear_property` and `_fire_signal` take the 16-byte ID. The converter's [`globals` command](batch-conversion.md#globals) generates the IDs and typed C wrappers.
+- **Timing.** An advance snapshots values first, then Signals in call order; changes during an advance apply to the next one. `LIBERA_FRAME_HOLD` takes neither. Call `libera_effect_world_skip_global_signals` on frames with no advancing effects and `libera_spawnable_host_skip_global_signals` when resuming a paused standalone host. An idle world retains the newest 1024 Signals and counts older ones in `droppedSignals` (`libera_global_io_statistics`).
+- **Threads.** Set, fire and receive from any thread at any time without waiting for an advance.
+- **Receive.** Drain `libera_global_io_next_signal` until `has` is `0` after each advance. Events arrive in frame effect order, then per-effect send order. `LiberaGlobalSignal` carries the ID, host (`0` if released), effect time, value and `position[3]`.
+- **Ending effects.** When a game call ends an effect that will not advance again, call `libera_spawnable_host_hand_over_global_signals` to flush its outgoing Signals.
+- **Optional use & checks.** `libera_spawnable_host_uses_global_io` tells whether a store is needed; `libera_global_io_describe` inspects an ID. `libera_global_io_statistics` and `libera_spawnable_host_global_io_mismatches` report type mismatches (mismatched effects keep package values until re-exported).
+- **Signal position.** Every `LiberaGameIoEvent` and `LiberaGlobalSignal` carries `position[3]` in absolute effect coordinates ([where the Signal was sent](game-io.md#signal-position)); convert it like a World Position.
 
-### Which effect it was, and that it is gone {#state-signals}
+</details>
 
-Every `LiberaGameIoEvent` and `LiberaGlobalSignal` has two numbers that say who sent it:
+#### Which effect it was, and that it is gone {#state-signals}
 
-- `effectId` names one Play of an effect. It is never used again while the program runs, also when a prepared host plays again. `libera_spawnable_host_effect_id` gives it for a host.
-- `instanceNumber` names the instance of a Spawnable Group that sent the Signal, counted over all groups of the effect. `0` is the effect itself. The number stays with a Signal that leaves its group and goes to an Output Signal at once; after a wait outside the group, for example in a Delay, it is `0`.
-
-`StateSignals.h` tells your game what happens to these effects, without a node in the graph. Create one store for each running game, and give it to each host when its Play begins:
+Every `LiberaGameIoEvent` and `LiberaGlobalSignal` carries `effectId` (unique per Play for the life of the process, also readable via `libera_spawnable_host_effect_id`) and `instanceNumber` (the Spawnable Group instance across the effect, or `0` for the effect itself or after a delay outside the group). `StateSignals.h` notifies your game when plays or instances end, hide or pause, with no graph nodes required.
 
 ```c
 LiberaStateSignalsHandle states;
@@ -322,21 +357,25 @@ libera_state_signals_collect(states);
 /* 3. libera_state_signals_next_gone until there is none */
 ```
 
+<details markdown="1">
+<summary>State signal types and rules</summary>
+
 | Type | When |
 | --- | --- |
-| `LIBERA_STATE_GONE` | The Play is over, or one instance of it. It comes once, and nothing with this ID comes after it. |
-| `LIBERA_STATE_HIDDEN`, `_SHOWN` | The whole effect is not drawn any more, or again: by the game or by the budget. |
-| `LIBERA_STATE_PAUSED`, `_RESUMED` | The effect's own time stands still, or goes on. |
+| `LIBERA_STATE_GONE` | The Play or one instance ended. Emitted once; nothing with that ID follows it. |
+| `LIBERA_STATE_HIDDEN`, `_SHOWN` | The whole effect stopped or resumed drawing, due to the game or the budget. |
+| `LIBERA_STATE_PAUSED`, `_RESUMED` | The effect's own time stopped or resumed. |
 
-- **Ignore what you do not know.** Later versions may have more types and reasons.
-- **Reasons.** A Gone has one: ended by itself, stopped, its object is gone, failed, or switched off (instances only). Call `libera_spawnable_host_end_play` before you release a host that still runs, to give the reason. Without it, its object is gone. A host that has stopped, finished or failed keeps its own reason.
-- **Instances.** You hear of an instance only when it had sent a Signal. When the whole effect goes, there is one Gone with the instance number `0` for everything in it.
-- **What only your engine knows.** Tell with `libera_spawnable_host_set_owner_state` that the object of the effect is hidden, or that you do not advance the effect because the game paused it.
-- **From ID to effect.** `libera_state_signals_find` gives the host, or 0 once the Play is over.
+- **Ignore unknown values.** Future versions may add types and reasons.
+- **Reasons.** Gone carries a reason (ended naturally, stopped, owner object gone, failed, or switched off for instances). Call `libera_spawnable_host_end_play` before releasing a still-running host to set the reason; otherwise it reports owner object gone.
+- **Instances.** Only instances that previously sent a Signal emit Gone. When the whole effect ends, one Gone with `instanceNumber == 0` covers everything in it.
+- **Engine state & lookup.** Report hidden owners or game-paused hosts with `libera_spawnable_host_set_owner_state`. Map an ID back to a live host with `libera_state_signals_find` (`0` once gone).
 
-### Output Properties with a Signal {#signal-properties}
+</details>
 
-Read the [Output Properties that came with an Output Signal](game-io.md#signal-properties) from its event, by name:
+#### Output Properties with a Signal {#signal-properties}
+
+Read [Output Properties attached to an Output Signal](game-io.md#signal-properties) directly from the event by name:
 
 ```c
 double values[16];
@@ -345,190 +384,351 @@ libera_spawnable_host_game_io_event_property(host, &event, "Strength", values, &
 libera_global_io_signal_property(globals, &signal, "Strength", values, &width); /* a global Output Signal */
 ```
 
-- `libera_spawnable_host_get_game_property` gives the value of the last step of the advance. The event gives that of the step in which its Signal was sent, and of the instance that sent it.
-- The values stay until the first advance after you took the event, for a global Signal the first advance of its effect's world. You may take all events first and read afterwards, also after a stop. After that advance the result is `LIBERA_NOT_READY`.
-- `LIBERA_NODE_NOT_FOUND`: the effect has no such Output Property. `LIBERA_QUEUE_REJECTED`: too many Signals with properties were unread ([limit](limits-and-costs.md)); take all events each frame.
-- `libera_spawnable_host_copy_output_signal_names` lists the names that the Output Signals of a host can have, one per line, those of its Spawnable Groups included. Use it to refuse a wrong name when a game asks for one Signal.
-- `libera_spawnable_host_copy_no_graphics_warning` is for a server without graphics. It gives the warning to log when the CPU part of the effect reads values that come back from the GPU, and nothing when it reads none.
-- An effect without Output Properties, or without Output Signals, copies nothing. Others copy their Output Properties once for each step and sender with a Signal.
+<details markdown="1">
+<summary>Lifetime, errors and headless server warnings</summary>
 
-### What a package needs {#dependencies}
+- Unlike `libera_spawnable_host_get_game_property` (last step of the advance), the event returns the value from the exact step and instance that sent the Signal.
+- Values remain valid until the first advance after popping the event (for a global Signal, the first advance of its world), including after a stop; after that, calls return `LIBERA_NOT_READY`.
+- `LIBERA_NODE_NOT_FOUND` means no such Output Property exists; `LIBERA_QUEUE_REJECTED` means too many unread Signals with properties accumulated ([limits](limits-and-costs.md)).
+- `libera_spawnable_host_copy_output_signal_names` lists every Output Signal name of a host (one per line, including Spawnable Groups) to validate game queries.
+- `libera_spawnable_host_copy_no_graphics_warning` returns a warning for headless servers when CPU logic depends on GPU read-backs (empty otherwise).
+- Effects without both Output Properties and Output Signals copy nothing; others copy once per step and sender that fires a Signal.
 
-A package lists what it depends on. `libera_package_read_info` fills `dependencyCount` (0 for most packages), and `libera_package_read_dependency(bytes, size, index, &entry)` reads one entry (`LiberaPackageDependency`; set `structSize` first, like every struct of the C ABI):
+</details>
+
+#### What a package needs {#dependencies}
+
+`libera_package_read_info` fills `dependencyCount`, and `libera_package_read_dependency(bytes, size, index, &entry)` reads each `LiberaPackageDependency` (set `structSize` first) so your importer or loader can check missing assets before play.
+
+<details markdown="1">
+<summary>Dependency kinds and strengths</summary>
 
 | `kind` | Meaning | `id` | `name` |
-|---|---|---|---|
-| `LIBERA_PACKAGE_DEPENDENCY_EMBEDDED_EFFECT` | An effect played inside this one. Its content is already in the package; the entry tells you which effect it was. | its asset id | its name |
-| `LIBERA_PACKAGE_DEPENDENCY_RESOURCE` | An engine asset or resource the package uses. | the resource id | its name |
-| `LIBERA_PACKAGE_DEPENDENCY_READ` | A tag the effect reads (`category`: particles, fields, fluids or game). Soft: with no publisher it stays empty. | zero | the tag |
-| `LIBERA_PACKAGE_DEPENDENCY_PUBLISH` | A tag the effect publishes. | zero | the tag |
+| --- | --- | --- | --- |
+| `LIBERA_PACKAGE_DEPENDENCY_EMBEDDED_EFFECT` | An effect played inside this one. Its content is already in the package; the entry records which effect it was. | Its asset ID | Its name |
+| `LIBERA_PACKAGE_DEPENDENCY_RESOURCE` | An engine asset or resource used by the package. | The resource ID | Its name |
+| `LIBERA_PACKAGE_DEPENDENCY_READ` | A tag read by the effect (`category`: particles, fields, fluids or game). Soft: stays empty with no publisher. | Zero | The tag |
+| `LIBERA_PACKAGE_DEPENDENCY_PUBLISH` | A tag published by the effect. | Zero | The tag |
 
-`strength` is `LIBERA_DEPENDENCY_HARD` (needed to play), `SOFT` (plays without it) or `COPY` (copied in at authoring time). Effects that read each other see each other's previous frame, so the order you advance hosts in never changes the result. A malformed table makes the whole package invalid (`LIBERA_INVALID_BINARY`).
+`strength` is `LIBERA_DEPENDENCY_HARD` (required to play), `SOFT` (plays without it) or `COPY` (copied at authoring time). Effects reading each other observe the previous frame, so advance order never changes results. A malformed table invalidates the package (`LIBERA_INVALID_BINARY`).
 
-## Step 4: draw CPU particles
+</details>
 
-Core does not hand you draw calls; it hands you **data and rules**:
+### Draw CPU particles {#draw-cpu}
 
-- Each scope's **render configuration** (per renderer: kind, blend mode, material identity, textures, Render Graph, sprite animation, model, ribbon settings) comes from the package as one binary block, `LFDR` (`copy_root_payload` / `copy_template_payload` in the C ABI; `renderConfiguration` in C++). Do not read it yourself: hand it to **`describeRender`** (`LbDrawDescription.h`) or **`libera_render_describe`** (`Renderer.h`). You get one description per renderer with the shared rules already applied: the Target and its Sort Group's Global Order, the order rank, checked bounds, blend, metaball settings, the Render Graph (loaded, with the offsets of the outputs the renderer kind needs), material slots, textures and inputs, and for Model renderers the model after the Material pin merge. Malformed or out-of-range data is an error with a message naming the place, never a silent fallback. Pass the Feature Level of the renderer in use, `featureLevel()` (`libera_spawnable_host_feature_level`) after `setRenderer`, or `featureLevelOf(package, id)` before there is a host: draws and resources that are off at it are then not in the description. With 0 everything is there; an engine whose renderer can change while an effect plays reads it so and asks `libera_render_description_level_off_at`.
-- **Particles**: `cpuParticleRead` / `libera_spawnable_host_scoped_cpu_particle_read` pages through the live particles (position, colour, size, rotation, custom data).
-- **Two ids**: a draw's `nodeId` is its renderer's card and is its own; `systemNodeId` is the CPU Particle or Direct Draw whose particles it shows. Give `systemNodeId` to the particle count and read calls. Several renderers in one system share it. Read the particles once and evaluate each renderer's Render Graph.
-- **Render Graph**: create one evaluator per renderer (`LbRenderGraph.h`, `libera_render_graph_*`), set the view and context, and evaluate per particle. It produces the per-instance values your material reads: facing, size, colour and up to 32 custom channels.
-- **Several cameras** (split screen, a mirror): simulate once, then look at each draw's `viewDependent` (`LiberaDrawInfo`, `LiberaGpuRendererInfo`, `LiberaGpuTopologyInfo`; `LIBERA_VIEW_DEPENDENT_*`). 0 means that no camera changes the draw: evaluate it once and share it. Otherwise evaluate it for each camera that draws it: `libera_render_graph_set_view` with that camera, then evaluate, and give `libera_particle_sort` the same camera. A ribbon gets each further camera's strip from `libera_ribbon_adapter_build_view`. A decal is usually one object of your engine: evaluate it for one camera. `liberafx_minimal_adapter --two-cameras <package.lfxp>` shows the calls.
+Core hands you checked descriptions, particle rows and rules rather than draw calls:
 
-Then draw by renderer kind:
+- **Render description**: each scope's render configuration is a **binary block** (not JSON). Do not parse it; pass it to **`libera_render_describe`** (`Renderer.h`; C++ `describeRender` in `LbDrawDescription.h`). Core returns one checked description per renderer with Target and Sort Group Global Order, order rank, checked bounds, blend mode, metaball settings, loaded Render Graph (with output offsets for the renderer kind), material slots, textures and inputs, and merged Model materials. Malformed or out-of-range data returns an error with a message, never a silent fallback. Pass the active Feature Level (`libera_spawnable_host_feature_level` after `setRenderer`, or `featureLevelOf(package, id)` before creating a host) so disabled draws and resources are omitted; describe again when the level has changed. `0` describes everything.
+- **Particles and two IDs**: read live particles with `libera_spawnable_host_scoped_cpu_particle_read` (`cpuParticleRead` in C++). A draw's `nodeId` identifies the renderer card; `systemNodeId` identifies the CPU Particle or Direct Draw whose particles it shows. Pass `systemNodeId` to particle count and read calls; when several renderers share one system, read the particles once and evaluate each renderer's Render Graph.
+- **Render Graph**: create one evaluator per renderer (`LbRenderGraph.h`, `libera_render_graph_*`), set the view and context, and evaluate per particle to get facing, size, colour and up to 32 custom channels.
+- **Several cameras** (split screen, mirrors): simulate once, then inspect `viewDependent` (`LiberaDrawInfo`, `LiberaGpuRendererInfo`, `LiberaGpuTopologyInfo`; `LIBERA_VIEW_DEPENDENT_*`). When `0`, evaluate once and share across cameras; otherwise call `libera_render_graph_set_view` and `libera_particle_sort` per camera, call `libera_ribbon_adapter_build_view` for extra ribbon cameras, and evaluate decals for one camera (`liberafx_minimal_adapter --two-cameras <package.lfxp>`).
+
+Draw each renderer kind with your engine's pipeline:
 
 | Renderer | What you build | Notes |
 | --- | --- | --- |
-| Sprite | One unit quad, instanced | Channels 0-3 colour, then flipbook data (`cur/next/blend`); textures come through the material, never the renderer. |
-| Model | Instances of the engine mesh | Send the Render Graph colour and custom values as per-instance custom data (the three adapters use their engine's per-instance custom data slot). |
-| Ribbon | Triangle strips | `libera_ribbon_generate` builds them from points; `ribbon_adapter::HistoryScope` keeps point history per instance. See [Ribbon geometry in a custom host](engine-integration.md#ribbon-geometry-in-a-custom-host). |
-| Metaball | A surface mesh | `libera_metaball_build`. `libera_metaball_memory_must_build` says whether anything changed since the last mesh, so balls at rest cost no new one. `libera_metaball_memory_build` and `libera_metaball_memory_read` then give the same surface with shared vertices and indices, built on the threads of `libera_metaball_memory_set_threads`. `libera_metaball_memory_same` tells you that a second renderer can draw the mesh of the first one. |
+| Sprite | One unit quad, instanced | Channels 0–3 are colour, followed by flipbook data (`cur/next/blend`); textures come through the material, never the renderer. |
+| Model | Instances of the engine mesh | Pass Render Graph colour and custom channels as per-instance custom data. |
+| Ribbon | Triangle strips | `libera_ribbon_generate` builds strips from points; `ribbon_adapter::HistoryScope` keeps per-instance history ([Ribbon geometry](engine-integration.md#ribbon-geometry-in-a-custom-host)). |
+| Metaball | A surface mesh | `libera_metaball_build`. Use `libera_metaball_memory_must_build` to skip unchanged balls, `libera_metaball_memory_build` and `libera_metaball_memory_read` for indexed shared-vertex meshes built on `libera_metaball_memory_set_threads`, and `libera_metaball_memory_same` to share a mesh across renderers. |
 | Fluid, post process, render targets | Textures and full-screen passes | Optional; start without them. |
 
-**Order and culling:** use the draw order keys and the per-view rules from Core (`LbRenderViews.h`, `LbDrawVisibility.h`, [Draw order](draw-order.md)). Unseen draws can be skipped with the visibility API instead of drawing everything.
+- **Order and culling**: pass Core's draw order keys and per-view rules (`LbRenderViews.h`, `LbDrawVisibility.h`, [Draw order](draw-order.md)) to your engine's sorter and culler, and skip unseen draws with the visibility API.
+- **Instance anchor**: the root sorts, measures LOD and centres bounds at the owner; each Spawnable instance uses its group's Instance Matrix anchor ([Groups](groups.md)). Query it each frame with `libera_spawnable_host_instance_position(host, container, instanceId, out[3])` (host coordinates, origin added) or `libera_spawnable_host_instance_matrix(host, container, instanceId, out[16])` (effect space; identity when unconnected).
 
-**Where each instance is:** the effect's root sorts, measures LOD and centres its bounds at the owner; each Spawnable instance does so at its own anchor, the position of its group's Instance Matrix ([Groups](groups.md)). Ask for it every frame with `SpawnableHost::instancePosition` / `libera_spawnable_host_instance_position(host, container, instanceId, out[3])` (host coordinates, O already added), or for the whole matrix in effect space with `instanceMatrix` / `libera_spawnable_host_instance_matrix(host, container, instanceId, out[16])`. An unconnected pin answers identity: the effect's world origin.
+### Engine data {#engine-data}
 
-## Step 5: shaders and materials
+Supply scene data Core cannot see when the package asks for it:
 
-Every runtime shader is a portable module (`Core/Shared/Shaders/<Module>/<Module>.shader.json` + `.lsl`). The converter's `shaders` command turns them into each engine's language through **backends** (`LiberaFx.Shaders.Backends`): Unreal USF, Unity HLSL/compute, Godot GLSL. For your engine you either
+- **Engine meshes (Point Sets)**: `pointSetMeshIdentities` lists required meshes. Supply vertices (18 floats: position, normal, tangent, UV0, UV1, colour) and 32-bit indices with `setPointSetMesh`, plus optional `setPointSetMeshSections` (first triangle and material slot name), `setPointSetMeshSkin` (4 bones and weights per vertex, bone names) and `setPointSetMeshMorphs`. Update skinned meshes each frame with `setPointSetMeshPose` and `setPointSetMeshMorphWeights`.
+- **Splines and game points**: `setPointSetCurve` and `setPointSetPoints` by slot.
+- **Scene depth for CPU collision**: when `libera_spawnable_host_uses_scene_depth` is non-zero, pass a small linear depth image to `libera_effect_world_set_scene_depth` (`Collision.h`).
+- **Materials, textures and meshes for drawing**: resolve opaque identity strings from the render description.
 
-- reuse an output that already fits (the HLSL or GLSL outputs are plain shader code with a binding manifest, `LiberaShaders.manifest.json`; the Godot GLSL comes as a C++ header that declares one constant per kernel and a `.cpp` beside it that holds the text, listed under `sources` in the manifest), or
-- write a backend: implement `IShaderBackend` (`LiberaFx.Shaders.Abstractions`), give it an id like `mycompany.myengine`, and load it with `LiberaFxConverter shaders --plugins <dir>`. See [Libera Shader Language (.lsl)](shader-language.md) and `docs/design/shader-sdk.md`.
+See the `*PointSets*` files in the three reference implementations for what to bake at import and what to send each frame.
 
-Your materials then include the generated helpers, the same way the Unity and Godot sprite materials include theirs ([Engine materials](engine-integration.md#engine-materials)).
+### Threads {#threads}
 
-## Step 6: GPU particles (optional)
+LIBERA FX starts no simulation threads of its own; hand over your engine's threads in one of two ways (`Playback.h`). Without either, everything runs on the calling thread. Results are bit-identical for any thread count and execution order.
 
-GPU particles do not compile a shader per effect. Every GPU program runs in **one interpreter shader** (`GpuParticle` module) that reads a program packet. Your adapter owns:
+- **A parallel-for callback**: set `LiberaEffectWorldOptions.lanes` (maximum concurrent threads, caller included) and `parallelFor(user, count, task, context)` to invoke `task(context, i)` once for every `i` in `0 .. count - 1` and return when all finish (as Unreal's `ParallelFor` and Godot's WorkerThreadPool do).
+- **Advance on a task**: to overlap simulation with game work, call `libera_effect_world_claim_owner_thread(world)` (C++ `EffectWorld::claimOwnerThread()`) on the worker task, run `libera_effect_world_advance` there, wait for the task, and reclaim the owner thread on the game thread before draining events or reading render data. Meanwhile, game-thread calls on that world return `LIBERA_BUSY`. Advance frames containing a non-worker-safe host (`libera_spawnable_host_worker_safe`) on the game thread.
+- **Dedicated worker threads**: call `libera_worker_threads_create(workers, &threads)`, start `workers` threads running `libera_worker_threads_main(threads, index)` (blocking), and pass the handle in `LiberaEffectWorldOptions.workerThreads`, `libera_effect_world_create` or `LiberaSpawnableHostOptions.workerThreads`. On shutdown, call `libera_worker_threads_stop`, join the threads, and call `libera_worker_threads_release` (as the Unity reference implementation does).
+- **Prepared-host pools**: pass a `LiberaThreads` (`structSize`, `lanes` + `parallelFor` + `parallelForUser`, or `workerThreads`) to `libera_prepared_cache_set_threads` or `libera_spawnable_host_pool_create_ex`. Its optional `runInBackground(user, task, context)` runs `task(context, 0)` once later on another thread and returns `1` (or `0` if declined) so pool growth and trimmed host destruction do not stall a frame; it may be called under the library lock, so only enqueue the job. Leave `runInBackground` unset when using `workerThreads` (idle workers run these jobs).
 
-- read/write buffers: particles, registers, trace. A particle has 32 to 512 bytes, with its custom attributes in it: `LiberaGpuProgramInfo.particleLayout` says which rows of 16 bytes it has, and `libera_gpu_particle_storage_bytes` gives the size of the buffers. Give the same word to every kernel with a `ParticleLayout` constant. Copies of events always have 64 bytes;
-- read-only buffers: the instruction packet, the World Field data block (`worldFieldGpuData`, which also carries Point Sets), field mappings, the depth picture of a program that reads Scene Depth;
-- dispatches of 64 threads: spawn (stage 0), then update (stage 1), then the Render Graph and instance kernels, then draws;
-- optional readback for Fields that GPU particles write.
+The effect world schedules small effects one task each, longest first (by package cost weight until measured, then by measured time; both appear in `LiberaEffectStatistics` as `scheduleWeight` and `scheduleCostNs`). One large effect runs alone using the threads as particle lanes. The two never nest.
 
-Do not read the GPU block yourself: `readGpuPayload` / `libera_gpu_payload_read` hand you each program's kernel packets, resources (Scene Depth slots), renderers (with their Render Graph packets, targets and bounds), topology draws and fluids, already checked. A Flow Map Field comes as a Fluid 2D that stands still (model 4) with the path of its texture: fill its grid once for each of its readers. Particles read a fluid and a Flow Map from the World Field data block, like every other Field. Pass the same Feature Level here: a renderer that is off at it stays as a sprite that no tier draws, because its particles live on. Packages name GPU operators in full (`libera.nodes.gpu/Add`); Core turns the names into the numbers your interpreter shader uses once, at load, and refuses a package made for another instruction table, with the node pack in the message. Build the shaders and Core from the same release. The phases (Admit, Advance, Submit, Retire), resource lifetimes and the canonical fixtures are in `docs/gpu-backends.md`. The Godot adapter (`PackageGpuRenderer::advance`) is the shortest complete example. Ship CPU particles first; an effect with only CPU particles needs none of this.
+## Stage 2: GPU {#stage-2}
 
-A Procedural Material can [read a fluid](fluid.md#bend-a-picture). `LiberaProceduralResource.textureOutputs` says for each texture slot what feeds it: 0 is a Procedural Texture, `LIBERA_GPU_OUTPUT_DYE` and `LIBERA_GPU_OUTPUT_FIELD` are the live pictures of the Fluid 2D that `textureProducers` names. Bind the textures as your fluid made them, the field with its sign (a float format), after the fluid's step of the frame. The program turns them the right way round itself. While the fluid is off or has no texture yet, bind a black, transparent one: that is still air. A draw whose material reads the dye may then be left out; one that reads only the field must stay.
+Stage 2 adds shaders and **one executor** for `LiberaGpuWorkList`. Once the executor runs, every GPU feature—sorting, GPU particles, Fields, Constraints, metaballs, ribbons, fluids, fake lights and procedural pictures—uses the same path. Add features one at a time.
 
-A Fluid 3D can [take the light of the scene](fluid.md#light). Find your main directional light, and give it to `updateFluid3DLight` / `libera_fluid3d_light` with the matrix of the fluid's box, once per frame and lit fluid. Core answers with every constant, the size of the light grid and a `version`. Keep that plan with the fluid. Run the `Light` pass again when `version` is not the number your grid was made from, or when the fluid has made a step. A fluid that is not lit needs none of this.
+### Shaders and materials {#shaders}
 
-### CPU particle topologies on compute (optional) {#topology-backend}
+Every runtime shader is a portable module (`Core/Shared/Shaders/<Module>/<Module>.shader.json` + `.lsl`). The converter's `shaders` command compiles them through **backends** (`LiberaFx.Shaders.Backends`: Unreal USF, Unity HLSL/compute, Godot GLSL). Either:
 
-A host created with `LiberaSpawnableHostOptions::topologyBackend = LIBERA_TOPOLOGY_BACKEND_COMPUTE_ONLY`
-(C++ `SpawnableHostOptions::topologyBackend`) builds CPU particle topologies with the same compute kernels as GPU
-particles (`GpuTopology` module), if you give each ribbon adapter an executor:
-`libera_ribbon_adapter_set_topology_compute` with a `LiberaTopologyComputeExecutor` (`Renderer.h`). Core
-calls it inside the adapter's update with a `LiberaTopologyComputeFrame`: the particles to upload, the buffer sizes,
-the 128-byte constant block and the dispatch list (kernel, rule word, repeat; `ceil(capacity / 64)` groups each).
-Bind the particle buffer as `Particles` and as `Drawn`.
-Keep History and Meta between calls when `keepState` is 1, zero Counters first, run the list, then return Counters
-and the used Points in the `LiberaTopologyComputeReadback` before you return. Core builds the strips from them, the
-same as the CPU would. Without an executor, or when it fails, the CPU builds them;
-`libera_ribbon_adapter_topology_status` says which and why (`libera_topology_fallback_name`).
+- **Reuse an existing output**: the HLSL and GLSL outputs are plain shader code with a binding manifest (`LiberaShaders.manifest.json`; the Godot GLSL output is a C++ header declaring one constant per kernel plus a `.cpp` holding the source text, listed under `sources` in the manifest), or
+- **Write a shader backend**: implement `IShaderBackend` (`LiberaFx.Shaders.Abstractions`), give it an ID such as `mycompany.myengine`, and load it with `LiberaFxConverter shaders --plugins <dir>` ([Libera Shader Language (.lsl)](shader-language.md) and `docs/design/shader-sdk.md`).
 
-## Step 7: engine data
+Your materials then include the generated helpers ([Engine materials](engine-integration.md#engine-materials)).
 
-Effects can read what only your engine knows. Each is a call on the host, made when Core asks for it:
+### Run the list of GPU work {#gpu-work}
 
-- **Engine meshes** (Point Sets): `pointSetMeshIdentities` lists what the effect needs; answer with `setPointSetMesh` (vertices of 18 floats: position, normal, tangent, UV0, UV1, colour; 32-bit indices), then optionally `setPointSetMeshSections` (first triangle and material slot name of each section), `setPointSetMeshSkin` (4 bones and weights a vertex, bone names), `setPointSetMeshMorphs`. Every frame, `setPointSetMeshPose` and `setPointSetMeshMorphWeights` for skinned meshes.
-- **Splines and game points**: `setPointSetCurve`, `setPointSetPoints` by slot.
-- **Fields**: GPU and fluid field sources, scene depth.
-  - Register a source with `setGpuFieldSource`, `setFluidFieldSource` or `setParticleFieldSource`, then call `setFieldSourceScope` / `libera_spawnable_host_set_field_source_scope` **once** with the container and instance that the particles or the fluid play in. An effect placed with an [Effect node](groups.md#effect-nodes) has Fields of its own, and this call is how Core knows whose the source is. If you leave it out, nothing fails: the source counts for the outer effect, so the placed effect's **Exclude this effect** does not leave it out and its Particle Fields stay empty. Core writes one line to stderr when that can happen.
-  - For a **fluid**, `fluidFieldSourceReaders` / `libera_spawnable_host_fluid_field_source_readers` says who read it in the last advance: the CPU, the GPU, or nobody. Reduce the grid only while somebody does, and read it back only for the CPU. Core keeps the order of the read-backs for you: `gpu::FluidReadback` (`LbFluidReadback.h`) / `libera_fluid_readback_*`. Ask it for a slot after the steps, copy the grid, and tell it when the bytes are there. It gives you the newest grid with its matrix once, and drops what belongs to a fluid that began anew.
-  - For **GPU readers of a fluid**, keep the grid on the GPU. Call `setFluidGrid` / `libera_spawnable_host_set_fluid_grid` once, after you register the source: it gives the grid a number. The words of a reader then name the grids that they need (`world_field_pack::fluidGrid` / `libera_world_field_fluid_grids`), and the buffer of the words must be as large as `blockWords` says. This grid is finer than the one for the CPU: `libera_fluid2d_field_grid` / `libera_fluid3d_field_grid` give its size, and the `FIELD_GRID_GPU` pass makes it. When both read the fluid, make the CPU's grid first and record its read-back before you make the other over it. When the fluids of the frame have stepped, call `placeFluidGrid` / `libera_world_field_place_fluid_grid` with the matrix of the grid that you copy, upload the words, and copy the grid to its place in the buffer. When `otherEffect` is set, or the reader is a fluid, copy the grid of the frame before, because effects have no order. In C++, `gpu::FluidGridShare` (`LbFluidGridShare.h`) keeps this table for you. If you leave all this out, fluids stand still for GPU particles.
-  - For a **Particle Field**, ask `fieldOrigin` / `libera_spawnable_host_field_origin` for the same scope and subtract it from the translation of the system's Draw Matrix before you make the rows of the gather pass (`liberafx::particle_field::gridFromSimulation`). It is 0, 0, 0 except in a placed effect.
-  - Remove a source (no tags, or null cells) when its instance is gone. Its scope goes with it. Drop readbacks that are still in flight for that instance; do not hand them over under an id that another instance uses.
-- **Materials, textures, meshes for drawing**: resolved by identity from the render configuration.
+Core plans every GPU pass of a frame in `liberafx/GpuWork.h`. Your executor knows no effect feature: it only creates buffers, binds resources and records dispatches from a `LiberaGpuWorkList`.
 
-The Unreal, Unity and Godot code for each of these lives in files named `*PointSets*` in their adapters; they are good references for what to bake at import time and what to send each frame.
+Create one maker handle once with `libera_gpu_work_create` (release it on shutdown with `libera_gpu_work_release`). It retains its working memory so steady frames allocate nothing; use one handle from one thread at a time. Each frame, zero `LiberaGpuWorkInputs`, set `structSize`, fill whichever feature arrays your engine uses, and call `libera_gpu_work_make`:
 
-## Step 8: live preview {#live-preview}
+```c
+/* once at startup */
+LiberaGpuWorkHandle work;
+libera_gpu_work_create(&work);
 
-The editor previews effects in a running engine over a local, authenticated WebSocket link (an invitation with a TLS fingerprint; on Windows the editor is discovered through a named pipe). Your engine connects, sends a hello naming its engine `id` and capabilities, and then receives compiled packages and scene commands (asset catalog, thumbnails, parameter deltas). The library `liberafx_live_preview` does all of this (`liberafx/LivePreview.h`). Your engine gives it a table of callbacks, calls `libera_live_preview_tick` once a frame, and never waits for it:
+/* every frame */
+LiberaGpuWorkInputs inputs;
+memset(&inputs, 0, sizeof inputs);
+inputs.structSize = sizeof inputs;
+/* fill the arrays for the features you run, e.g. inputs.graphs, inputs.sorts, inputs.steps ... */
 
-1. **The socket is yours**, because your engine has one with TLS already: `open`, `send` and `close` for the library, and `libera_live_preview_socket_opened`, `_socket_received` and `_socket_closed` from you, from any thread. Use TLS 1.2 or later and follow no redirect.
-2. **During the TLS handshake give the certificate of the editor to `libera_live_preview_check_certificate`.** Only for the invited editor do you get the access token, which goes into the header `X-LiberaFx-Preview-Token`. For any other, end the handshake. An engine whose socket cannot show the certificate sets `LIBERA_LIVE_PREVIEW_NEEDS_CERTIFICATE`: `open` then gets the certificate as text, already checked, and must trust only this one.
-3. `libera_live_preview_discover` finds the editor on this PC (Windows), or `libera_live_preview_connect_invitation` takes what the user pasted.
-4. `acceptPackage`, `setPlayback` and `applyParameters` play the effect. The library has checked the order of the frames and asks for a new package by itself when one is missing. Values, statistics and answers go back through `readValues`, `readStatistics` and `libera_live_preview_send`.
+LiberaGpuWorkList list;
+if (libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK)
+    executeGpuWorkList(&list);
+```
 
-A lost connection is tried again five times, after 1, 2, 4, 8 and 16 seconds, only with the same editor and with every check again, and never after `libera_live_preview_disconnect`. An editor that hangs without closing its socket is not a lost connection: the preview waits, and goes on when the editor does.
+The returned `LiberaGpuWorkList` stays valid until the next call on the same handle; after an error, the list is empty. A list with `dispatchCount == 0` may still contain a clear or a read-back.
 
-The rest of this step describes what the callbacks get, and what a client without the library has to do. The Godot script `liberafx_live_preview.gd` is the smallest client to read.
+What the list contains:
 
-Package frames form one sequence: a Playback frame builds on the frame before it, and Core's sequence cursor (`libera_preview_*`) reports anything else as a resync, after which your client sends `{"type":"resync"}` once and waits for a fresh Program. Control frames (Editor Send, `preview_motion`, `preview_quality`, `preview_reset`) carry sequence 0 and stand outside that sequence: do not record them as the last frame. `preview_quality` (`tier` 0 Low … 4 Cinematic, -1 = the engine's own setting) arrives before the Program it applies to; keep it, apply it to the previewed effect when that Program starts, and drop it when the connection closes. `preview_motion` places the previewed owners ([preview motion](editor-reference.md#preview-motion)): `matrices` is one flat array of 16 numbers per instance, 1 to 64 instances, each a row-major, column-vector owner matrix in effect space and metres (last row 0 0 0 1, every number within ±1000). Convert each with Core's coordinate conversion (Transform kind) and apply it in the owner's own frame. Instance 0 is the previewed effect; every further instance is another instance of the same package playing the same time. Step them like game instances: every preview step advances all of them in one `libera_effect_world_advance` call of the same effect world, so they write to and read from World Fields together (advancing each host on its own gives each one only its own Fields). When the count changes, start every instance again from the start of the package and catch them up together; `preview_reset` removes them. A control frame carries at most 32 KiB of JSON.
+- **Resources (`list.resources[0 .. resourceCount - 1]`, `LiberaGpuWorkResource`)**:
+  - **External or executor-made**: `external` is the index of a buffer or texture your engine owns, or `LIBERA_GPU_WORK_UNBOUND` when the executor creates the structured buffer (`stride` bytes per element, `count` elements).
+  - **Kept between frames**: previous contents of an executor-made buffer do not matter unless `clear` is `1`, so keep and reuse buffers across frames keyed by `(owner, module, slot)` (unique within a list; a kept buffer may be larger than `count`).
+  - **First data**: when `dataSize > 0`, upload `dataSize` bytes from `list.data + dataOffset` before the first dispatch, for every list that sets `dataSize`.
+  - **Clear**: when `clear == 1`, zero the buffer once before the first dispatch. This applies to external resources too (`stride * count` bytes).
+  - **Kind texture**: `kind == 0` is a structured buffer. `kind == 1` is a texture, always external, mip 0, with `stride` and `count` equal to `0`; the shader module defines whether it is sampled or written.
+- **Bindings (`list.bindings[0 .. bindingCount - 1]`)**: a flat array of indices into `list.resources`. Each dispatch starts at `dispatch.bindings` and gives one index per resource slot of `dispatch.module` (in the order of the module's `*.shader.json` / manifest), or `LIBERA_GPU_WORK_UNBOUND` when the kernel does not use that slot.
+- **Dispatches (`list.dispatches[0 .. dispatchCount - 1]`, `LiberaGpuWorkDispatch`)**:
+  - Run in list order; each may read what earlier dispatches wrote.
+  - **Stage and step**: dispatches sharing the same `(stage, step)` never read what another of them writes, so you only need barriers when `(stage, step)` changes and may overlap work within the same step.
+  - **Constants**: `list.data + dispatch.constants` (`dispatch.constantsSize` bytes), laid out as in the shader module (vectors and arrays aligned to 16 bytes).
+  - **Groups and indirect**: `groups[3]` gives the `(x, y, z)` thread-group counts. When `indirect != LIBERA_GPU_WORK_UNBOUND`, dispatch indirectly using the three `uint32_t` group counts at byte offset `indirectOffset` in `list.resources[indirect]` (`groups` is the full fallback count). If your executor does not support indirect dispatch, refuse the list with a message and record nothing.
+- **Repeats (`list.repeats[0 .. repeatCount - 1]`, `LiberaGpuWorkRepeat`)**: runs `count` dispatches starting at `first` for `rounds` iterations, finishing all `count` dispatches of round `r` before round `r + 1`. In round `r`, add `r * constantsStride` bytes to each dispatch's `constants` offset (`constantsStride` is a multiple of 16, or `0` to reuse the same constants). Always place a barrier between rounds (`step` orders only within a round). Repeats are in ascending order, never overlap and never include indirect dispatches.
+- **Read-backs (`list.readbacks[0 .. readbackCount - 1]`, `LiberaGpuWorkReadback`)**: copies `bytes` from the start of `list.resources[resource]` (`0` = the whole buffer) back to the CPU, which may arrive frames later. Each read-back sees everything written by the first `after` dispatches and nothing after them. Entries are in ascending order and never strictly inside a repeat (at a repeat's end, the read-back runs after all rounds). `tag` and the resource's `owner` identify the caller.
+- **Refuse anything unknown**: validate the list before recording commands. If the list contains anything your executor does not support—an unknown resource `kind`, an unknown `module` or `kernel`, a `repeat`, a `readback`, an `indirect` dispatch, or `clear` on an external resource—**refuse the whole list with a message and record nothing**. Never leave an item out silently.
 
-Live preview is optional: an adapter that only plays exported `.lfxp` files is complete. [What stays in the adapter](#known-gaps) lists the engine work a fourth engine still writes itself.
+Executor loop in pseudocode:
 
-## Step 9: Live Game {#live-game}
+```c
+if (!validate(list)) return ERROR; /* refuse anything unsupported */
+for (uint32_t i = 0; i < list.resourceCount; ++i) {
+    LiberaGpuWorkResource r = list.resources[i];
+    res[i] = (r.external != LIBERA_GPU_WORK_UNBOUND)
+        ? externalResource(r.external, r.kind)
+        : acquireBuffer(r.owner, r.module, r.slot, r.stride, r.count);
+    if (r.clear)        clearToZero(res[i], r.stride * r.count);
+    if (r.dataSize > 0) upload(res[i], list.data + r.dataOffset, r.dataSize);
+}
+barrier();
+uint32_t d = 0, rep = 0, rb = 0;
+while (d < list.dispatchCount) {
+    while (rb < list.readbackCount && list.readbacks[rb].after == d)
+        { LiberaGpuWorkReadback b = list.readbacks[rb++]; barrierAndReadback(res[b.resource], b); }
+    uint32_t count = 1, rounds = 1, stride = 0;
+    if (rep < list.repeatCount && list.repeats[rep].first == d) {
+        LiberaGpuWorkRepeat p = list.repeats[rep++];
+        count = p.count; rounds = p.rounds; stride = p.constantsStride;
+    }
+    for (uint32_t r = 0; r < rounds; ++r) {
+        if (r > 0) barrier();
+        for (uint32_t k = 0; k < count; ++k) {
+            LiberaGpuWorkDispatch disp = list.dispatches[d + k];
+            if (stageOrStepChanged(disp)) barrier();
+            bind(disp.module, disp.kernel, list.bindings + disp.bindings, res);
+            uploadConstants(list.data + disp.constants + r * stride, disp.constantsSize);
+            if (disp.indirect != LIBERA_GPU_WORK_UNBOUND)
+                dispatchIndirect(res[disp.indirect], disp.indirectOffset);
+            else
+                dispatch(disp.groups[0], disp.groups[1], disp.groups[2]);
+        }
+    }
+    d += count;
+}
+while (rb < list.readbackCount)
+    { LiberaGpuWorkReadback b = list.readbacks[rb++]; barrierAndReadback(res[b.resource], b); }
+```
 
-Live preview shows the effect being edited in the engine's editor. **Live Game** sends it to a running development build of the game instead, so you can tune it against the real lighting, post-processing and backgrounds. The experience is the same (edit, send, look); only the destination differs.
+<details markdown="1">
+<summary>All input arrays in <code>LiberaGpuWorkInputs</code></summary>
 
-Core owns the whole protocol: the session (slots, generations, a bounded request queue, completions, byte budgets, which replacements are allowed) and the isolated local spool endpoint (`endpoint.json`, `request.json`, `response.json` in a private folder; no network port). Your engine only makes and counts playbacks:
+Core orders passes inside one list automatically: fluids run first (so Point Sets in the same call can read spray records), followed by particle-step work (Point Sets, installs, events clears, steps, step batches, topologies, topology frames, topology renders, constraints, reduces, gathers), then render preparation (blends, Render Graphs, sorts, instances, material parameters, metaballs, topology surfaces, draw boxes, reach), then fake lights, and last the light grids of Fluid 3D and Procedural Textures. Use `LIBERA_GPU_WORK_ROWS_OF | graphIndex` where an input takes Render Graph rows produced earlier in the same list.
 
-- C++: implement `host::LiveGameEngine` (`create` a playback from package bytes, hidden; `commit` shows it) and `host::LiveGamePlayback` (`naturalEnd`, `finished`, `renderCount`, `clearDebugDraw`), then call `LiveGameEndpoint::open(root, "<engine>", session, processId)` once and `pump(engine)` every frame (`liberafx/engine/Live/LbLiveGame.h`).
-- C ABI: fill a `LiberaLiveGameEngine` callback table and use `libera_live_game_create`, `libera_live_game_endpoint_open` and `libera_live_game_endpoint_pump` (`liberafx/Live.h`). Core calls your callbacks only from `process`, `pump` and shutdown, on the owner thread, never under a lock.
+| Input field | Record type | What it runs |
+| --- | --- | --- |
+| `fluid3Ds`, `fluid2Ds` | `LiberaGpuWorkFluid3D`, `LiberaGpuWorkFluid2D` | Fluid start, substeps, spray, World Field / CPU / GPU grids, volume or 2D textures, stop. Check `libera_gpu_work_fluid2d_needs_step` before stepping a stationary Flow Map |
+| `fluid3DLights` | `LiberaGpuWorkFluid3DLight` | Light grid of a lit Fluid 3D; submit when the plan `version` differs from the grid's or the smoke moved |
+| `pointSets`, `installs`, `eventsClears` | `LiberaGpuWorkPointSet`, `LiberaGpuWorkInstall`, `LiberaGpuWorkEventsClear` | GPU Point Set regions from particles/topologies, copying regions into readers' World Fields, clearing recorded events |
+| `steps`, `stepBatches` | `LiberaGpuWorkStep`, `LiberaGpuWorkStepBatch` | GPU particle Spawn and Update (split into `SPAWN` and `UPDATE` when Constraints sit between them), or batched systems in one pool |
+| `topologies`, `topologyRenders`, `topologySurfaces` | `LiberaGpuWorkTopology`, `LiberaGpuWorkTopologyRender`, `LiberaGpuWorkTopologySurface` | Ribbon topology build (`libera_gpu_work_topology_sizes` gives buffer element counts), in-place ribbon Render Graph, camera-facing triangle strips |
+| `topologyFrames` | `LiberaGpuWorkTopologyFrame` | Ribbon compute for CPU particles on hosts created with `LIBERA_TOPOLOGY_BACKEND_COMPUTE_ONLY` |
+| `constraints` | `LiberaGpuWorkConstraint` | Constraint solver passes (`BEGIN`, `LINKS`, `SOLVE`) in the order given |
+| `reduces`, `gathers` | `LiberaGpuWorkFieldReduce`, `LiberaGpuWorkFieldGather` | Coarse World Field cells and Particle Field grids from GPU particles |
+| `blends` | `LiberaGpuWorkBlend` | Fixed-step particle interpolation between the last two steps |
+| `graphs`, `sorts`, `instances`, `parameters` | `LiberaGpuWorkGraph`, `LiberaGpuWorkSort`, `LiberaGpuWorkInstances`, `LiberaGpuWorkParameters` | Per-camera Render Graph rows, particle draw order, sprite/model instance transforms and material parameters |
+| `metaballs` | `LiberaGpuWorkMetaballs` | Fused triangle surface and indirect draw arguments (`libera_metaball_tri_table`) |
+| `boxes`, `reaches` | `LiberaGpuWorkBox`, `LiberaGpuWorkReach` | Measured draw bounds (`libera_drawn_box_add`) and reach / longest World Offset read-backs |
+| `lights` | `LiberaGpuWorkLights` | GPU Light Renderer fake lights appended after CPU fake lights (`libera_fake_light_rows`) |
+| `procedurals` | `LiberaGpuWorkProcedural` | A band of lines of a Procedural Texture; split long bakes into several bands, one call and one submission each, using `libera_procedural_pixel_bake_lines` |
 
-Run it only in development builds, after an explicit opt-in, with an existing private absolute folder. `docs/design/live-game-sessions.md` has the trust boundary and the rules; the Godot node `LiberaLiveGameEndpoint` (`src/Live/LiberaFxGodotLiveGame.cpp`) is the shortest engine side to read.
+</details>
 
-### Asset overrides (tune while playing) {#asset-overrides}
+<details markdown="1">
+<summary>Shader module numbers</summary>
 
-The same link carries a second operation. **Transfer** sends the whole open asset, and the game keeps it as an override of that asset until the process exits (or the editor revokes it). Effects your game creates from the asset afterwards play the transferred package; effects already playing are not touched, and game code does not change. Every exported package names its asset (an identity written on the first save), so Core finds the override from the bytes your engine already loads. Core keeps the registry (process-wide, thread-safe, at most 64 overrides, 16 MiB each, 256 MiB in all) and checks every transfer like any `.lfxp`. It also checks that the target engine matches and that the game project has every engine asset the package references. The endpoint answers `asset-override`, `asset-revoke` and `asset-revoke-all`. Engine glue, development builds only:
+Numbers are only ever added at the end. Kernels, resources and constants are indexed by their position in each module's `*.shader.json` and the generated shader manifest.
 
-1. **Before creating a host from an asset**, ask for the override and play its bytes when there is one. C++: `host::processAssetOverrides().find(bytes, count)` returns the override's package (hold the `shared_ptr` while you read it). C ABI: `libera_asset_override_copy_for_package(bytes, count, destination, capacity, &size)` (`LIBERA_NODE_NOT_FOUND` = play your own bytes; `liberafx/Package.h`). Do the same where you prewarm or pool for an asset, so the warmed package is the one the next effect plays.
-2. **Answer the missing-asset check**: implement `LiveGameEngine::hasAsset(kind, identity)` (C ABI: the `hasAsset` callback at the end of `LiberaLiveGameEngine`; tables without it accept everything). Resolve the identity as your renderer does. If you answer false, the transfer is refused with a message that names the asset; assets themselves are never transferred.
-3. **Show that an override is active**: while `processAssetOverrides().size()` (C ABI `libera_asset_override_count`) is non-zero, put a marker on screen in development builds. `revision()` changes with every transfer or revoke.
+| Number | Module | Purpose |
+| ---: | --- | --- |
+| 0 | `LIBERA_GPU_WORK_MODULE_PARTICLE_SORT` | Particle draw-order sort |
+| 1 | `LIBERA_GPU_WORK_MODULE_INSTANCE_PARAMETERS` | Per-instance material parameters |
+| 2 | `LIBERA_GPU_WORK_MODULE_SPRITE_INSTANCES` | Sprite instance transforms and animation |
+| 3 | `LIBERA_GPU_WORK_MODULE_MODEL_INSTANCES` | Model instance transforms |
+| 4 | `LIBERA_GPU_WORK_MODULE_RENDER_GRAPH` | Per-camera Render Graph evaluation |
+| 5 | `LIBERA_GPU_WORK_MODULE_RENDER_GRAPH_BATCH` | Batched Render Graph evaluation |
+| 6 | `LIBERA_GPU_WORK_MODULE_POINT_SET_PARTICLES` | Point Set from GPU particles |
+| 7 | `LIBERA_GPU_WORK_MODULE_POINT_SET_TOPOLOGY` | Point Set from topology |
+| 8 | `LIBERA_GPU_WORK_MODULE_POINT_SET_INSTALL` | Install Point Set region into World Fields |
+| 9 | `LIBERA_GPU_WORK_MODULE_DRAW_BOX` | Drawn instance bounding box |
+| 10 | `LIBERA_GPU_WORK_MODULE_STRIP_BOX` | Drawn ribbon strip bounding box |
+| 11 | `LIBERA_GPU_WORK_MODULE_CONSTRAINT` | Constraint solver |
+| 12 | `LIBERA_GPU_WORK_MODULE_FIELD_REDUCE` | World Field cells from GPU particles |
+| 13 | `LIBERA_GPU_WORK_MODULE_FIELD_GATHER` | Particle Field grid from GPU particles |
+| 14 | `LIBERA_GPU_WORK_MODULE_TOPOLOGY` | Ribbon topology build |
+| 15 | `LIBERA_GPU_WORK_MODULE_TOPOLOGY_CUSTOM` | Custom topology rule graph |
+| 16 | `LIBERA_GPU_WORK_MODULE_TOPOLOGY_INTERPOLATE` | Topology curve subdivision |
+| 17 | `LIBERA_GPU_WORK_MODULE_TOPOLOGY_RENDER` | Ribbon Render Graph evaluation |
+| 18 | `LIBERA_GPU_WORK_MODULE_TOPOLOGY_SURFACE` | Camera-facing ribbon triangles |
+| 19 | `LIBERA_GPU_WORK_MODULE_METABALL` | GPU metaball surface |
+| 20 | `LIBERA_GPU_WORK_MODULE_PARTICLE_BLEND` | Fixed-step particle interpolation |
+| 21 | `LIBERA_GPU_WORK_MODULE_REACH` | Instance reach and longest World Offset |
+| 22 | `LIBERA_GPU_WORK_MODULE_PARTICLES` | GPU particle interpreter (`GpuParticle`) |
+| 24 | `LIBERA_GPU_WORK_MODULE_FAKE_LIGHT_ROWS` | GPU fake light rows |
+| 32 | `LIBERA_GPU_WORK_MODULE_FLUID3D` | Fluid 3D simulation |
+| 33 | `LIBERA_GPU_WORK_MODULE_FLUID3D_SURFACE_EVENTS` | Fluid 3D spray and surface events |
+| 34 | `LIBERA_GPU_WORK_MODULE_FLUID3D_VOLUME_TEXTURE` | Fluid 3D volume textures |
+| 35 | `LIBERA_GPU_WORK_MODULE_FLUID2D` | Fluid 2D simulation and Flow Maps |
+| 36 | `LIBERA_GPU_WORK_MODULE_FLUID3D_LIGHT` | Fluid 3D light grid |
+| 37 | `LIBERA_GPU_WORK_MODULE_PROCEDURAL` | Procedural Texture band bake |
 
-Shipping builds skip all three steps. The minimal adapter's `--asset-override` mode (expected log `AssetOverride.log`) shows the three hosts: one before the transfer, one after it, one after the revoke.
+</details>
 
-The Godot extension is a complete example (`src/Live/LiberaFxGodotAssetOverride.cpp`). It runs only when `OS.is_debug_build()` is true (the editor and debug export templates). `LiberaFxEffect.play`, `prewarm` and `LiberaFxFluidPool.prewarm` play the override's bytes. `LiberaLiveGameEndpoint` answers the asset check from its `resource_bindings`, the bindings of any `LiberaFxEffect` in the scene, then a `res://` resource of the right kind. A scene-root node shows the marker and prints every change. The smoke test `Tests/live_game_asset_override_smoke.gd` checks all of it through the real endpoint.
+### Connect GPU features {#gpu-features}
 
-The Unity adapter does the same through the C ABI alone (`Runtime/Live/LiberaFxAssetOverride.cs`), in the editor and in Development Builds. `LiberaFxEffect.Play`, `Prewarm` and `LiberaFxFluidPool.Prewarm` play the override's bytes. The `hasAsset` callback appended to the session's engine table resolves an identity the way the renderers do: the endpoint's bindings, every loaded effect asset's resolved bindings and resource overrides, every loaded binding asset, then (in the editor) the identity as the importer reads it. If a transferred package names an asset the effect's own import never resolved, Play adds that asset to its bindings. The marker is an on-screen label plus a log line on each change, and it stays across scene loads. `LiberaFxAssetOverrideVerification` checks it through the real endpoint.
+Enable GPU features one by one on top of your executor:
 
-## Threads {#threads}
+- **Read the scope's GPU payload.** Each scope holds its GPU data in one payload, `LIBERA_SPAWNABLE_GPU`. Pass it together with the scope's binary render configuration to:
+  ```c
+  libera_gpu_payload_read(gpu, gpuBytes, render, renderBytes, level, &payload, message, sizeof message);
+  ```
+  (C++ `readGpuPayload`). Core validates and returns every program's kernel packets, resources (Scene Depth slots), renderers (Render Graph packets, targets and bounds), topology draws and fluids. Pass the active Feature Level: a renderer disabled at that level stays as a sprite that no tier draws, because its particles keep running. Packages store GPU operators by full name (`libera.nodes.gpu/Add`); Core resolves them to interpreter opcodes once at load and refuses a package built for another instruction table (naming the node pack in the error). Always build shaders and Core from the same release. See `docs/gpu-backends.md` for phases (Admit, Advance, Submit, Retire), lifetimes and canonical fixtures, and `PackageGpuRenderer::advance` in the Godot reference implementation for the shortest complete example.
+- **GPU particle buffers.** GPU particles do not compile a shader per effect; every program runs in one interpreter shader (`GpuParticle`, 64 threads per group). A GPU particle has **32 to 512 bytes**, with its custom attributes stored inside it. `LiberaGpuProgramInfo.particleLayout` states which 16-byte rows it has, and `libera_gpu_particle_storage_bytes` gives the buffer sizes to allocate. Copies of events always have **64 bytes**. Alongside particle buffers, allocate registers, instruction packets, the World Field data block (`worldFieldGpuData`, which also carries Point Sets), field mappings, and the Scene Depth texture for programs that read Scene Depth.
+- **Fluid 2D, Flow Maps and Procedural Materials.** A Flow Map Field arrives as a stationary Fluid 2D (model 4) with its texture path: fill its grid once per reader. Particles read fluids and Flow Maps from the World Field data block like any other Field. A Procedural Material can [read a fluid](fluid.md#bend-a-picture): `LiberaProceduralResource.textureOutputs` states what feeds each texture slot (`0` is a Procedural Texture; `LIBERA_GPU_OUTPUT_DYE` and `LIBERA_GPU_OUTPUT_FIELD` are the live textures of the Fluid 2D named by `textureProducers`). Bind them after the fluid's step of the frame, using a signed float format for the field; the shader handles orientation itself. While the fluid is off or has no texture yet, bind a black, transparent texture (still air): draws reading the dye may be skipped, while draws reading only the field must still run.
+- **Lit Fluid 3D.** A Fluid 3D can [take scene lighting](fluid.md#light). Pass your main directional light and the fluid box matrix to `libera_fluid3d_light` (`updateFluid3DLight` in C++) once per frame per lit fluid. Core returns the plan (all constants, light grid size and `version`). Keep the plan with the fluid, and submit a `LiberaGpuWorkFluid3DLight` entry in `inputs.fluid3DLights` (module 36, `Fluid3DLight`) whenever `version` differs from the one the grid was made from, or when the smoke moved.
+- **Procedural Textures.** Submit a `LiberaGpuWorkProcedural` entry in `inputs.procedurals` (module 37, `Procedural`) to bake a band of lines of a Procedural Texture. Split a long bake into several bands—one `libera_gpu_work_make` call and one GPU submission per band—using `libera_procedural_pixel_bake_lines`.
 
-LIBERA FX never starts simulation threads; your engine hands them over in one of two forms (`Playback.h`).
+#### GPU Field sources and fluid grids {#gpu-fields}
 
-- **A parallel-for function.** `LiberaEffectWorldOptions.lanes` (how many threads may run at once, yours included) and `parallelFor(user, count, task, context)`. It must run `task(context, i)` once for every `i` from 0 to `count - 1` on any threads and return when all have run. Unreal's `ParallelFor` and Godot's WorkerThreadPool group tasks work this way.
-- **Advance on a task (#256).** To overlap the advance with your game's work, call
-  `libera_effect_world_claim_owner_thread(world)` on the task, then `libera_effect_world_advance` there. The hosts stay
-  your game thread's. Wait for the task, then call `libera_effect_world_claim_owner_thread(world)` again on the game
-  thread before you touch the world or a host of that frame, and complete the effects there (events, render data). In
-  between, every other call on that world from the game thread returns `LIBERA_BUSY`. A host that is not worker safe
-  (`libera_spawnable_host_worker_safe`) runs its callbacks on the owner, so advance a frame with one of those on the
-  game thread. C++: `EffectWorld::claimOwnerThread()`.
-- **Your own threads.** `libera_worker_threads_create(workers, &threads)`, then start `workers` threads that each call `libera_worker_threads_main(threads, index)`. The call blocks and runs LIBERA FX work. Pass the handle as `LiberaEffectWorldOptions.workerThreads`, as `libera_effect_world_create(maximum, threads, &world)`, or in `LiberaSpawnableHostOptions.workerThreads`. To shut down, call `libera_worker_threads_stop`, join your threads, then call `libera_worker_threads_release`. Unity's adapter does this with managed threads.
+When GPU particles or fluids act as Field sources for other effects, register the source on the host and share its grid or read-back through Core.
 
-- **Prepared-host pools (#259).** Pools prepare hosts on the same threads. Hand them over with a `LiberaThreads`
-  (`structSize`, `lanes` + `parallelFor` + `parallelForUser`, or `workerThreads`) in
-  `libera_prepared_cache_set_threads(cache, &threads)` or `libera_spawnable_host_pool_create_ex`. Its optional
-  `runInBackground(user, task, context)` runs `task(context, 0)` exactly once on another thread, later, and returns
-  1 (or 0 when it will not; the task then never runs). The pools grow there, and free the hosts a trim removed, so
-  neither holds up a frame. It may be called with the library lock held: only hand the job over. With your own
-  threads (`workerThreads`), an idle worker runs these jobs and you leave `runInBackground` unset. Without it, a pool
-  grows in the acquire that finds no host free and frees trimmed hosts in the trim call, on your thread.
+<details markdown="1">
+<summary>Field source scopes, fluid read-backs, GPU fluid grids and Particle Field origin</summary>
 
-Give neither and everything runs on the calling thread. Results are bit-identical for any number of threads and any order. The effect world runs small effects as one task each, longest first. Until an effect has been timed, its order comes from the cost weight the compiler wrote into its package; after that, from its measured time. `LiberaEffectStatistics` gives both (`scheduleWeight`, `scheduleCostNs`) when your `structSize` includes them. A big effect runs alone, with the threads as its particle systems' lanes. The two never nest.
+- **Source scope.** After registering a source with `setGpuFieldSource`, `setFluidFieldSource` or `setParticleFieldSource`, call `libera_spawnable_host_set_field_source_scope` (`setFieldSourceScope`) **once** with the container and instance that play the particles or fluid. Core uses this to scope Fields inside [Effect nodes](groups.md#effect-nodes). Omitting it does not fail, but **Exclude this effect** will not exclude it and its Particle Fields stay empty (Core logs one line to stderr when that can happen).
+- **Fluid readers and CPU read-backs.** `libera_spawnable_host_fluid_field_source_readers` (`fluidFieldSourceReaders`) reports who read the fluid in the last advance (CPU, GPU or nobody). Reduce the grid only while somebody reads it, and read it back only for the CPU. Use `libera_fluid_readback_*` (`gpu::FluidReadback` in `LbFluidReadback.h`) to keep read-backs in order, return the newest grid with its matrix once, and drop stale read-backs after a restart.
+- **GPU fluid grids.** For GPU readers, keep the grid on the GPU. Call `libera_spawnable_host_set_fluid_grid` (`setFluidGrid`) once after registering the source to assign it a grid ID. Reader blocks list needed grids (`libera_world_field_fluid_grids` / `world_field_pack::fluidGrid`) and require a buffer of `blockWords`. Query the finer GPU grid size with `libera_fluid2d_field_grid` / `libera_fluid3d_field_grid`; `FIELD_GRID_GPU` builds it (when both CPU and GPU read the fluid, build and record the CPU grid read-back before overwriting it with the GPU grid). After stepping the frame's fluids, call `libera_world_field_place_fluid_grid` (`placeFluidGrid`) with the copied grid's matrix, upload the words, and copy the grid into place. When `otherEffect` is set or the reader is a fluid, copy the previous frame's grid so effect order never matters (`gpu::FluidGridShare` in `LbFluidGridShare.h` manages this table in C++).
+- **Particle Field origin.** Query `libera_spawnable_host_field_origin` (`fieldOrigin`) for the same scope and subtract it from the system's Draw Matrix translation before computing gather rows (`liberafx::particle_field::gridFromSimulation`). It is `(0, 0, 0)` outside placed effects.
+- **Cleanup.** Remove a source (no tags, or null cells) when its instance ends; its scope goes with it. Drop any in-flight read-backs for that instance so they are never delivered under a reused ID.
 
-## Verify your adapter
+</details>
 
-- **Native tests** (`ctest`) on your compiler and platform.
-- **Logs of the minimal adapter**: with `LIBERAFX_RUNTIME_FIXTURE_ROOT` set, `ctest` plays fixtures through the minimal adapter and compares each log with `Core/examples/MinimalAdapter/expected/*.log` (each scope's draws, procedural resources and GPU programs, renderers, resources and fluids; then events, scopes and particle counts per frame). Log the same values from your adapter to compare with it; after an intended change, rewrite the expected log with `CompareLog.cmake -DUPDATE=1`.
-- **Fixtures**: the test program writes packages for every feature (`--spawnable-adapter-fixtures`, `--cpu-particle-fixture`, `--draw-order-fixtures`, `--bounds-fixtures`, `--point-set-fixtures`, `--render-target-fixtures` and more; `Tests/Program.cs`). The three adapters play the same fixtures and compare against the same expectations, so yours can too.
-- **GPU canonical tests** (`Converter/Gpu.Tests`) define what the interpreter must produce.
-- `Tools/test-features.json` maps every feature to the tests that cover it in each engine; use it as a checklist.
+#### CPU particle topologies on compute {#topology-backend}
 
-A practical bring-up order: Core tests → play a CPU sprite fixture → owner matrix and coordinates → Game I/O and events → sorting and bounds → models and ribbons → engine meshes → shaders through your backend → GPU particles → live preview.
+A host created with `LiberaSpawnableHostOptions::topologyBackend = LIBERA_TOPOLOGY_BACKEND_COMPUTE_ONLY` (C++ `SpawnableHostOptions::topologyBackend`) builds CPU particle topologies on the GPU through your executor instead of the CPU. Give each ribbon adapter a `LiberaTopologyComputeExecutor` via `libera_ribbon_adapter_set_topology_compute` (`Renderer.h`), Core calls it inside the adapter's update with a `LiberaTopologyComputeFrame`. Submit that frame through `LiberaGpuWorkInputs.topologyFrames` (`LiberaGpuWorkTopologyFrame`), wait for the result, and return the Counters and used Points in `LiberaTopologyComputeReadback` before the call ends. Core builds the strips from them. Without an executor, or when it fails, Core falls back to the CPU; `libera_ribbon_adapter_topology_status` (`libera_topology_fallback_name`) reports which backend ran and why.
+
+## Stage 3: tools {#stage-3}
+
+Everything in Stage 3 is optional and runs in editor or development builds only. An adapter that only plays exported `.lfxp` files is complete without it.
+
+### Live preview {#live-preview}
+
+The editor previews effects in a running engine over a local, authenticated WebSocket link (an invitation with a TLS fingerprint; on Windows the editor is discovered through a named pipe). Your engine sends a hello naming its engine `id`, active `renderer` and capabilities, then receives compiled packages and scene commands.
+
+Link the separate library `liberafx_live_preview` (`liberafx/LivePreview.h`) in editor and development builds only. Give it a callback table, call `libera_live_preview_tick` once a frame, and never block:
+
+1. **Supply your engine's TLS socket**: provide `open`, `send` and `close` callbacks, and call `libera_live_preview_socket_opened`, `_socket_received` and `_socket_closed` from any thread. Use TLS 1.2 or later and follow no redirects.
+2. **Verify the editor during the TLS handshake**: pass the editor's certificate to `libera_live_preview_check_certificate`. Only the invited editor yields the access token for the `X-LiberaFx-Preview-Token` header; terminate the handshake for any other certificate. If your socket cannot expose the peer certificate during handshake, set `LIBERA_LIVE_PREVIEW_NEEDS_CERTIFICATE`: `open` receives the verified certificate text and must trust only that certificate.
+3. **Connect**: call `libera_live_preview_discover` on Windows to find a local editor, or `libera_live_preview_connect_invitation` with a pasted invitation.
+4. **Play and reply**: handle `acceptPackage`, `setPlayback` and `applyParameters` (frame order and resync requests are handled by the library), and return state through `readValues`, `readStatistics` and `libera_live_preview_send`.
+
+A dropped connection retries five times—after 1, 2, 4, 8 and 16 seconds—to the same editor with all checks repeated, and never after `libera_live_preview_disconnect`. A hung editor that keeps its socket open waits and resumes without reconnecting.
+
+<details markdown="1">
+<summary>Protocol details and preview motion</summary>
+
+The Godot script `liberafx_live_preview.gd` is the smallest client to read if you inspect the raw messages.
+
+- **Sequence and resync**: package frames form one sequence. Each Playback frame builds on the previous frame; Core's sequence cursor (`libera_preview_*`) flags gaps as a resync, after which a manual client sends `{"type":"resync"}` once and waits for a fresh Program.
+- **Control frames**: Editor Send, `preview_motion`, `preview_quality` and `preview_reset` carry sequence `0` outside the package sequence (do not record them as the last frame) and hold at most 32 KiB of JSON.
+- **`preview_quality`**: carries `tier` (`0` Low … `4` Cinematic, `-1` engine setting) before the Program it applies to; keep it, apply when that Program starts, and clear it on disconnect.
+- **`preview_motion`**: places 1 to 64 preview instances ([preview motion](editor-reference.md#preview-motion)). `matrices` is a flat array of 16 numbers per instance—row-major, column-vector owner matrices in effect space and metres (last row `0 0 0 1`, values within `±1000`). Convert each with Core's Transform coordinate conversion and apply in the owner's frame. Instance `0` is the previewed effect; additional instances play the same package at the same time. Advance all of them together in one `libera_effect_world_advance` call of the same effect world so they share World Fields. When the count changes, restart every instance together and catch up; `preview_reset` removes the extra instances.
+
+</details>
+
+### Live Game {#live-game}
+
+**Live Game** sends an edited effect directly to a running development build of your game so you can tune it against real lighting, post-processing and scenes. Core owns the entire protocol—sessions, slots, generations, bounded request queues, completions, byte budgets, replacement rules and the isolated local spool folder (`endpoint.json`, `request.json`, `response.json`; no network port). Your engine only creates and counts playbacks:
+
+- **C++** (`liberafx/engine/Live/LbLiveGame.h`): implement `host::LiveGameEngine` (`create` a hidden playback from package bytes, `commit` shows it) and `host::LiveGamePlayback` (`naturalEnd`, `finished`, `renderCount`, `clearDebugDraw`), then call `LiveGameEndpoint::open(root, "<engine>", session, processId)` once and `pump(engine)` every frame.
+- **C ABI** (`liberafx/Live.h`): fill `LiberaLiveGameEngine` and use `libera_live_game_create`, `libera_live_game_endpoint_open` and `libera_live_game_endpoint_pump`. Core invokes callbacks only during `process`, `pump` and shutdown, on the owner thread, never under a lock.
+
+Enable Live Game only in development builds after an explicit opt-in, using an existing private absolute folder. See `docs/design/live-game-sessions.md` for trust boundaries and `src/Live/LiberaFxGodotLiveGame.cpp` in the Godot reference implementation for the shortest engine side.
+
+#### Asset overrides {#asset-overrides}
+
+The Live Game endpoint also supports **Transfer**, which sends the open asset so the running game overrides that asset until exit or revocation. New plays of the asset use the transferred package; already-playing effects and game code are untouched. Core holds the process-wide, thread-safe registry (at most 64 overrides, 16 MiB each, 256 MiB total), validates every transfer like any `.lfxp` (including target engine and referenced assets), and handles `asset-override`, `asset-revoke` and `asset-revoke-all`.
+
+Add three hooks in development builds only (shipping builds skip all three):
+
+1. **Check for an override before creating a host or prewarming/pooling**: in C++, call `host::processAssetOverrides().find(bytes, count)` (keep the `shared_ptr` while reading); in C ABI, call `libera_asset_override_copy_for_package(bytes, count, destination, capacity, &size)` (`Package.h`; `LIBERA_NODE_NOT_FOUND` means play the original bytes).
+2. **Answer missing-asset checks**: implement `LiveGameEngine::hasAsset(kind, identity)` (C ABI: `hasAsset` at the end of `LiberaLiveGameEngine`; tables without it accept everything) using your renderer's lookup. Returning false refuses the transfer with a message naming the asset; assets themselves are never transferred.
+3. **Show an active-override marker**: while `processAssetOverrides().size()` (C ABI `libera_asset_override_count`) is non-zero, display an on-screen indicator (`revision()` changes on every transfer or revoke).
+
+The minimal adapter's `--asset-override` mode (`AssetOverride.log`) demonstrates a host before transfer, after transfer and after revoke.
+
+<details markdown="1">
+<summary>How the Godot and Unity reference implementations wire asset overrides</summary>
+
+- **Godot** (`src/Live/LiberaFxGodotAssetOverride.cpp`, active only when `OS.is_debug_build()` is true): `LiberaFxEffect.play`, `prewarm` and `LiberaFxFluidPool.prewarm` load override bytes. `LiberaLiveGameEndpoint` resolves `hasAsset` through its `resource_bindings`, any scene `LiberaFxEffect` bindings, and matching `res://` resources. A scene-root node displays the marker and logs changes; `Tests/live_game_asset_override_smoke.gd` tests it through the real endpoint.
+- **Unity** (`Runtime/Live/LiberaFxAssetOverride.cs`, C ABI only, active in editor and Development Builds): `LiberaFxEffect.Play`, `Prewarm` and `LiberaFxFluidPool.Prewarm` load override bytes. `hasAsset` checks endpoint bindings, loaded effect assets' resolved bindings and overrides, loaded binding assets, and (in the editor) the importer's lookup; `Play` adds newly referenced assets to bindings. An on-screen label persists across scene loads and logs changes; `LiberaFxAssetOverrideVerification` tests it through the real endpoint.
+
+</details>
+
+## Verify your adapter {#verify}
+
+- **Native tests**: run `ctest` on your compiler and platform, and call `libera_math_determinism_check` in a build test.
+- **Minimal adapter logs**: with `LIBERAFX_RUNTIME_FIXTURE_ROOT` set, `ctest` plays fixtures through `liberafx_minimal_adapter` and compares output with `Core/examples/MinimalAdapter/expected/*.log`. Log the same values from your adapter to compare; after an intentional change, update expected logs with `CompareLog.cmake -DUPDATE=1`.
+- **Fixtures**: `Tests/Program.cs` generates packages for every feature (`--spawnable-adapter-fixtures`, `--cpu-particle-fixture`, `--draw-order-fixtures`, `--bounds-fixtures`, `--point-set-fixtures`, `--render-target-fixtures` and more). The three reference implementations run the same fixtures against the same expectations.
+- **GPU canonical tests**: `Converter/Gpu.Tests` defines the exact output expected from the interpreter.
+- **Feature checklist**: `Tools/test-features.json` maps every feature to the tests covering it across the reference implementations.
+
+A practical bring-up order: Core tests → play a CPU sprite fixture → owner matrix and coordinates → Game I/O and events → sorting and bounds → models and ribbons → engine meshes → shaders → GPU work executor → GPU particles, fluids and procedural textures → live preview and Live Game.
 
 ## What stays in the adapter {#known-gaps}
 
-No engine-neutral rule is duplicated across the built-in adapters any more: render configurations, procedural resources and GPU programs are described and checked by Core (`describeRender`, `readGpuPayload` / `readGpuProgram`; C ABI `libera_render_describe`, `libera_gpu_payload_read`), and the frame flow, live preview, Live Game, ribbons, fluids, Render View rules, sprite timelines and debug hooks are Core calls. Unity reaches all of it through the C ABI alone, so a fourth engine can too.
+Core holds every engine-neutral rule—binary render descriptions, procedural resources, GPU payloads, frame flow, GPU work planning, ribbons, fluids, Render View rules, sprite timelines, live preview, Live Game and debug hooks—and every part is reachable through the C ABI alone.
 
-What remains in an adapter is engine work only:
+Only your engine's own work stays in the adapter:
 
-- **Resolving identities to engine assets.** Textures, materials and meshes arrive as identity strings; your engine finds or creates the asset.
-- **Handing draw order and bounds to the engine's sorter and culler.** The rules behind them (the sort stack offset, the bounds box), camera views, owner discontinuities, the `QueueRejected` retry and the emission window are in Core (`FrameInputs`, `LbDrawPlacement.h`); the adapter only passes the results on.
-- **GPU resources and dispatch.** Creating buffers and textures and issuing the dispatches Core plans (including the fluid grid pool's allocate / destroy callbacks).
+- **Finding assets**: resolving opaque identity strings into your engine's materials, meshes and textures.
+- **Reading the scene's depth**: capturing the depth buffer for GPU Scene Depth and reading back a small copy for CPU collision.
+- **Copying results into your engine's buffers and textures**: running the GPU work executor (and fluid grid pool allocate/destroy callbacks) and placing GPU or CPU results into your vertex buffers, instance buffers and textures.
+- **Submitting draws with your engine's materials**: issuing draw calls, full-screen passes and post-process passes on your renderer.
+- **Your sorter and culler**: passing Core's draw order keys, per-view rules and bounds (`FrameInputs`, `LbDrawPlacement.h`, `LbRenderViews.h`, `LbDrawVisibility.h`) to your engine's sorter and culler.
 
-For Core contributors: the Unreal build compiles Core through per-file wrappers. When you add a Core `.cpp`, add its wrapper too (the CMake build alone does not show a missing one); build with `-DLIBERAFX_CXX_STANDARD=20` to catch C++20-only breakage before the Unreal build does.
-
+For Core contributors: the Unreal Engine build compiles Core through per-file wrappers. When adding a Core `.cpp`, add its wrapper too (CMake alone does not catch a missing wrapper) and build with `-DLIBERAFX_CXX_STANDARD=20` to catch C++20-only issues early.
