@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "AssetCompilingManager.h"
 #include "Assets/LiberaTextureAssets.h"
+#include "LiberaTestShaders.h"
 #include "LiberaTestRenderer.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestFrame.h"
@@ -186,13 +187,7 @@ UMaterial* MakeGround()
 
 void WaitForShaders()
 {
-    const auto deadline = FPlatformTime::Seconds() + 300;
-    while (GShaderCompilingManager && GShaderCompilingManager->IsCompiling() && FPlatformTime::Seconds() < deadline)
-    {
-        GShaderCompilingManager->ProcessAsyncResults(0.01f, false);
-        FAssetCompilingManager::Get().ProcessAsyncTasks(true);
-        FPlatformProcess::Sleep(0.01f);
-    }
+    LiberaTestShaders::Wait();
 }
 }
 

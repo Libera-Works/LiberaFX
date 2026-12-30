@@ -18,6 +18,7 @@
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
+#include "LiberaTestShaders.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableComponent.h"
 #include "LiberaTestCapture.h"
@@ -113,13 +114,7 @@ struct FScopeScene
 
 inline void WaitForShaders()
 {
-    const auto deadline = FPlatformTime::Seconds() + 300;
-    while (GShaderCompilingManager && GShaderCompilingManager->IsCompiling() && FPlatformTime::Seconds() < deadline)
-    {
-        GShaderCompilingManager->ProcessAsyncResults(0.01f, false);
-        FAssetCompilingManager::Get().ProcessAsyncTasks(true);
-        FPlatformProcess::Sleep(0.01f);
-    }
+    LiberaTestShaders::Wait();
 }
 
 // The receiver ground of Libera.Runtime.VisualDecalSoft: black, rough, no specular. It shows nothing itself.

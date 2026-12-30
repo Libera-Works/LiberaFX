@@ -12,6 +12,7 @@
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
+#include "LiberaTestShaders.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableComponent.h"
 #include "LiberaTestCapture.h"
@@ -57,13 +58,7 @@ void Compile(UMaterial& material)
 
 void WaitForShaders()
 {
-    const auto deadline = FPlatformTime::Seconds() + 300;
-    while (GShaderCompilingManager && GShaderCompilingManager->IsCompiling() && FPlatformTime::Seconds() < deadline)
-    {
-        GShaderCompilingManager->ProcessAsyncResults(0.01f, false);
-        FAssetCompilingManager::Get().ProcessAsyncTasks(true);
-        FPlatformProcess::Sleep(0.01f);
-    }
+    LiberaTestShaders::Wait();
 }
 
 UMaterialExpressionConstant* Constant(UMaterial& material, float value)

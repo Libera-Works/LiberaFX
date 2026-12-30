@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Gpu/LiberaGpuCpuSprites.h"
 #include "Camera/CameraComponent.h"
+#include "LiberaTestShaders.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestFrame.h"
 #include "Components/SceneCaptureComponent2D.h"
@@ -425,12 +426,7 @@ bool FLiberaRenderTargetTest::RunTest(const FString&)
                 LiberaTestFrame::End();
             }
             // Sprite materials compile their instanced-mesh shaders on first use.
-            const auto deadline = FPlatformTime::Seconds() + 300;
-            while (GShaderCompilingManager && GShaderCompilingManager->IsCompiling() && FPlatformTime::Seconds() < deadline)
-            {
-                GShaderCompilingManager->ProcessAsyncResults(0.01f, false);
-                FPlatformProcess::Sleep(0.01f);
-            }
+            LiberaTestShaders::Wait();
         };
 
         TArray<FFloat16Color> flatBefore, patternBefore, scene, slot;

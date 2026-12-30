@@ -487,6 +487,9 @@ def unreal(root: Path) -> None:
     bench.run(*arguments, '--renderer', 'forward')
     check('Automation RunTests Libera.Runtime.RendererInUse' in bench.calls()[-1]['words'][-1] and 'StartsWith' not in bench.calls()[-1]['words'][-1],
           'Unreal: without a filter the definition gives the tests')
+    bench.run(*arguments, '--sm5')   # #543
+    words = bench.calls()[-1]['words']
+    check('-sm5' in words and 'RendererInUse+Libera.EngineTests+' in words[-1], f'Unreal: --sm5 starts with Shader Model 5 and has tests of its own: {words}')
     bench.play([{'when': '.', 'silent': True}])
     code, text = bench.run(*arguments, '--filter', 'Libera.A')
     check(code == 1 and 'never started its tests' in text, f'Unreal: an editor that writes no log is not judged by the last one: {text}')

@@ -21,6 +21,7 @@
 #include "RenderingThread.h"
 #include "ShaderCompiler.h"
 #include "UObject/UObjectIterator.h"
+#include "LiberaTestShaders.h"
 #include "LiberaTestCapture.h"
 #include "LiberaTestWorld.h"
 #include "TextureResource.h"
@@ -146,18 +147,20 @@ bool RunGpuModelCapture(FAutomationTestBase& test, const FGpuCaptureCase& use)
         component->Play(), ELiberaRuntimeResult::Ok)) return false;
     auto after = 0;
     auto ticks = 0;
-    const auto deadline = FPlatformTime::Seconds() + 30;
+    auto deadline = FPlatformTime::Seconds() + 30;
     do
     {
         ++ticks;
         component->TickComponent(0.1f, LEVELTICK_All, nullptr);
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 0.1f);
         FAssetCompilingManager::Get().ProcessAsyncTasks(true);
-        if (GShaderCompilingManager) GShaderCompilingManager->ProcessAsyncResults(false, false);
+        if (!LiberaTestShaders::Wait()) return false;
         if (!test.TestTrue(*FString::Printf(TEXT("Capture while playing: %s"), *component->LastError), covered(after)))
             return false;
         // A ribbon that is measured needs particles above and below the line, and its material compiled.
         if (after > 50 && (!use.Width || (ticks >= 30 && line > 0 && !(GShaderCompilingManager && GShaderCompilingManager->IsCompiling())))) break;
+        // The 30 s are for the effect, not for its shaders (#543).
+        if (GShaderCompilingManager && GShaderCompilingManager->IsCompiling()) deadline = FPlatformTime::Seconds() + 30;
         FPlatformProcess::Sleep(0.01f);
     } while (FPlatformTime::Seconds() < deadline);
     LiberaTestCapture::Save(FPaths::GetBaseFilename(source), target, pixels); // a picture for each package

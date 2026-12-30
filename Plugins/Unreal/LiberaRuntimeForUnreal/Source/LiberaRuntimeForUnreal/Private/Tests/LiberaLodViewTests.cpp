@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Render/LiberaMaterialLodFade.h"
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
+#include "LiberaTestShaders.h"
 #include "LiberaOwnMaterials.h"
 #include "LiberaProceduralMaterial.h"
 #include "LiberaSpriteMaterials.h"
@@ -149,12 +150,7 @@ bool FLiberaLodViewTest::RunTest(const FString&)
             FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
             LiberaTestFrame::End();
         }
-        const auto deadline = FPlatformTime::Seconds() + 300;
-        while (GShaderCompilingManager && GShaderCompilingManager->IsCompiling() && FPlatformTime::Seconds() < deadline)
-        {
-            GShaderCompilingManager->ProcessAsyncResults(0.01f, false);
-            FPlatformProcess::Sleep(0.01f);
-        }
+        LiberaTestShaders::Wait();
     };
     // Both captures frame the same 4.4 m wide strip: the far one with a narrower field of view.
     const auto capture = [&](double metres) -> USceneCaptureComponent2D*

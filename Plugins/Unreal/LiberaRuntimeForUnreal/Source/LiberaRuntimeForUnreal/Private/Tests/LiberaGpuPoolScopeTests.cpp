@@ -13,6 +13,7 @@
 #include "GameFramework/Actor.h"
 #include "Gpu/LiberaGpuEffectRuntime.h"
 #include "HAL/PlatformTime.h"
+#include "LiberaTestShaders.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableComponent.h"
 #include "LiberaTestFrame.h"
@@ -127,12 +128,7 @@ struct FLbPoolScopeScene
 
 void WaitForShaders()
 {
-    const auto deadline = FPlatformTime::Seconds() + 300;
-    while (GShaderCompilingManager && GShaderCompilingManager->IsCompiling() && FPlatformTime::Seconds() < deadline)
-    {
-        GShaderCompilingManager->ProcessAsyncResults(0.01f, false);
-        FPlatformProcess::Sleep(0.01f);
-    }
+    LiberaTestShaders::Wait();
 }
 }
 

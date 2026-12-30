@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Components/SceneCaptureComponent2D.h"
+#include "LiberaTestShaders.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestFrame.h"
 #include "Components/SceneComponent.h"
@@ -107,12 +108,7 @@ bool FLiberaInstanceMatrixTest::RunTest(const FString&)
             FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
             LiberaTestFrame::End();
         }
-        const auto deadline = FPlatformTime::Seconds() + 300;
-        while (GShaderCompilingManager && GShaderCompilingManager->IsCompiling() && FPlatformTime::Seconds() < deadline)
-        {
-            GShaderCompilingManager->ProcessAsyncResults(0.01f, false);
-            FPlatformProcess::Sleep(0.01f);
-        }
+        LiberaTestShaders::Wait();
     };
     tick(4);
 

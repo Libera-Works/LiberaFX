@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "HAL/IConsoleManager.h"
+#include "LiberaTestShaders.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestFrame.h"
 #include "LiberaTestWorld.h"
@@ -114,12 +115,7 @@ bool FLiberaUnitsTest::RunTest(const FString&)
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
         LiberaTestFrame::End();
     }
-    const auto deadline = FPlatformTime::Seconds() + 300;
-    while (GShaderCompilingManager && GShaderCompilingManager->IsCompiling() && FPlatformTime::Seconds() < deadline)
-    {
-        GShaderCompilingManager->ProcessAsyncResults(0.01f, false);
-        FPlatformProcess::Sleep(0.01f);
-    }
+    LiberaTestShaders::Wait();
     // Field readings: the particle colour, as Core gives it under both bases.
     uint32 count = 0;
     if (!TestEqual(TEXT("Probe count reads"), effect->ReadCpuParticleCount(system, count), ELiberaRuntimeResult::Ok) ||

@@ -3,6 +3,7 @@
 // Shared helpers of the real-RHI render tests: a world, an effect actor, a scene capture and pixel checks.
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 
+#include "LiberaTestShaders.h"
 #include "LiberaEffectComponent.h"
 #include "LiberaNativeRenderPrimitives.h"
 #include "LiberaProceduralMaterial.h"
@@ -200,18 +201,7 @@ inline auto HasAnyBrightPixels(const TArray<FColor>& pixels) -> bool
 
 inline auto WaitForShaderCompilation(FAutomationTestBase& test, const TCHAR* label, double timeoutSeconds = 120.0) -> bool
 {
-    // A cold shader cache (fresh project, new engine) can take longer: -LiberaShaderCompileTimeout=<seconds>.
-    FParse::Value(FCommandLine::Get(), TEXT("LiberaShaderCompileTimeout="), timeoutSeconds);
-    const auto deadline = FPlatformTime::Seconds() + timeoutSeconds;
-    while (GShaderCompilingManager && GShaderCompilingManager->IsCompiling() &&
-        FPlatformTime::Seconds() < deadline)
-    {
-        GShaderCompilingManager->ProcessAsyncResults(0.01f, false);
-        FPlatformProcess::Sleep(0.01f);
-    }
-    const auto complete = GShaderCompilingManager && !GShaderCompilingManager->IsCompiling();
-    return test.TestTrue(FString::Printf(TEXT("%s shaders compile within %.0f seconds"),
-        label, timeoutSeconds), complete);
+    return test.TestTrue(FString::Printf(TEXT("%s shaders are compiled"), label), LiberaTestShaders::Wait(timeoutSeconds));
 }
 
 inline auto CreateTexture(UObject& outer) -> UTexture2D*

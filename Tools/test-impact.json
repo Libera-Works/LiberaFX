@@ -327,6 +327,20 @@
         }
       ]
     },
+    "unreal-sm5": {
+      "parallel": true,
+      "tier": "L3",
+      "engine": "Unreal",
+      "title": "What draws with shaders of the plugin and the tests of every engine, on Shader Model 5 in the project of the unreal suite (#543); 40 s, and 14 minutes the first time, for the shaders",
+      "requires": ["fixtures-regen"],
+      "steps": [
+        { "run": ["{python}", "Tools/Invoke-WithEngineLock.py", "--engine", "compile", "--purpose", "Unreal plugin build (Select-Tests)", "--", "{ueEngineRoot}/Engine/Build/BatchFiles/Build.bat", "{ueProjectName}Editor", "Win64", "Development", "-Project={ueProject}", "-WaitMutex", "-Log={work}/ue-build-sm5/Log.txt"] },
+        {
+          "run": ["{python}", ".agents/skills/liberafx-local-test-suites/scripts/run-ue-tests.py", "--project", "{ueProject}", "--fixtures", "{fixtures}", "--output", "{work}/ue-out-sm5", "--engine", "{ueEngineRoot}", "--sm5", "--capture-name", "unreal-sm5"],
+          "failPattern": "Result=\\{Fail\\}|^Success: 0\\s*$"
+        }
+      ]
+    },
     "unreal-ship-clean": {
       "parallel": true,
       "tier": "L3",
@@ -421,6 +435,11 @@
       "name": "Which renderer Unreal uses, and what each can do",
       "globs": ["Editor/Assets/Engines/unreal.json", "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaGraphics.*"],
       "suites": ["unreal-forward", "unreal-mobile"]
+    },
+    {
+      "name": "Shaders that Unreal compiles: Shader Model 5 makes other code of them (#543)",
+      "globs": ["Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/**", "Core/Shared/Shaders/**"],
+      "suites": ["unreal-sm5"]
     },
     {
       "name": "Shared native Core and public headers",

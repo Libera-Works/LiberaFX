@@ -9,6 +9,7 @@
 #include "GameFramework/Actor.h"
 #include "ImageCore.h"
 #include "ImageUtils.h"
+#include "LiberaTestShaders.h"
 #include "LiberaDrawPlacement.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableComponent.h"
@@ -204,12 +205,7 @@ bool FLiberaDrawOrderTest::RunTest(const FString&)
             FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
             LiberaTestFrame::End();
         }
-        const auto deadline = FPlatformTime::Seconds() + 300;
-        while (GShaderCompilingManager && GShaderCompilingManager->IsCompiling() && FPlatformTime::Seconds() < deadline)
-        {
-            GShaderCompilingManager->ProcessAsyncResults(0.01f, false);
-            FPlatformProcess::Sleep(0.01f);
-        }
+        LiberaTestShaders::Wait();
     };
     const auto play = [&](ULiberaSpawnableAsset* package, const FVector& location) -> ULiberaSpawnableComponent*
     {

@@ -8,6 +8,7 @@
 // thread and the GPU after it. Libera.Runtime.GpuChildren.Batched: the particles of 16 children
 // are the same bytes batched and unbatched.
 #include "Camera/CameraComponent.h"
+#include "LiberaTestShaders.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestFrame.h"
 #include "LiberaTestWorld.h"
@@ -154,12 +155,7 @@ bool FLiberaGpuChildrenTest::RunTest(const FString&)
                 tick(1);
             }
             tick(5);
-            const auto deadline = FPlatformTime::Seconds() + 300;
-            while (GShaderCompilingManager && GShaderCompilingManager->IsCompiling() && FPlatformTime::Seconds() < deadline)
-            {
-                GShaderCompilingManager->ProcessAsyncResults(0.01f, false);
-                FPlatformProcess::Sleep(0.01f);
-            }
+            LiberaTestShaders::Wait();
             const auto fullTimings = timed || LiberaTestFrame::FullTimings();
             tick(!fullTimings ? 4 : FMath::Max(150, timed ? FCString::Atoi(*FPlatformMisc::GetEnvironmentVariable(TEXT("LIBERAFX_GPU_LIVE_WARMUP"))) : 0)); // past the 2 s particle life: the steady state
             const auto Frames = fullTimings ? 120 : 4;

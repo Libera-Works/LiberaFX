@@ -23,6 +23,8 @@ bool FLiberaRendererInUseTest::RunTest(const FString&)
     auto* world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
     if (!TestNotNull(TEXT("A world as every test makes it"), world)) return false;
     TestEqual(TEXT("Renderer of a new world"), FString(UTF8_TO_TCHAR(LiberaRendererId(world).c_str())), wanted);
+    if (FParse::Param(FCommandLine::Get(), TEXT("sm5"))) // #543: run-ue-tests.py --sm5
+        TestEqual(TEXT("Shader Model of a new world"), int32(world->GetFeatureLevel()), int32(ERHIFeatureLevel::SM5));
     LiberaTestWorld::Destroy(world);
     return !HasAnyErrors();
 }
