@@ -20,14 +20,15 @@ internal static class FormulaReferenceCases
         var folder = Path.Combine(AppContext.BaseDirectory, "Formulas");
         var tolerances = new Dictionary<string, int>();
         var fixedInputs = new Dictionary<string, float>();
-        HashSet<string> formulas = [], onlyCpu = [];
+        HashSet<string> formulas = [], onlyCpu = [], ownRule = [];
         var name = "";
         foreach (var line in File.ReadLines(Path.Combine(folder, "Formulas.lsl")))
         {
-            if (Regex.Match(line, @"^// operation (\w+): (?:no node$|nodes? )") is { Success: true } operation) name = operation.Groups[1].Value;
+            if (Regex.Match(line, @"^// operation (\w+): (?:no node$|table operation$|nodes? )") is { Success: true } operation) name = operation.Groups[1].Value;
             if (Regex.Match(line, @"^// tolerance: (\d+)$") is { Success: true } steps) tolerances.Add(name, int.Parse(steps.Groups[1].Value, CultureInfo.InvariantCulture));
             if (line == "// gpu: formula") formulas.Add(name);
             if (line == "// gpu: none") onlyCpu.Add(name);
+            if (line == "// rule: own") ownRule.Add(name);
             // An input that the GPU instruction does not have: only the cases with the number that the GPU takes for it. It stands last.
             if (Regex.Match(line, @"^// packet: .+ = ([\d.]+)$") is { Success: true } without) fixedInputs.Add(name, float.Parse(without.Groups[1].Value, CultureInfo.InvariantCulture));
         }
@@ -40,6 +41,7 @@ internal static class FormulaReferenceCases
             // An error on the CPU is 0 on the graphics card. After ~ stands the size of a sum's terms; where they are too large for a float, a card
             // that rounds once less may still have a result.
             var values = group.Select(words => (Words: words, At: System.Array.IndexOf(words, "=")))
+                .Where(line => !ownRule.Contains(group.Key) || line.Words[line.At + 1].Length == 8) // only Div gives 0 for an error of the CPU
                 .Select(line => (Inputs: line.Words[1..line.At].Select(Number).ToArray(), Results: line.Words[(line.At + 1)..].TakeWhile(word => word != "~").Select(word => word.Length == 8 ? Number(word) : 0).ToArray(),
                     Terms: line.Words[^2] == "~" ? Number(line.Words[^1]) : 0))
                 .Where(value => float.IsFinite(value.Terms) && value.Inputs.All(input => float.IsFinite(input) && (input == 0 || float.IsNormal(input)))).ToArray();

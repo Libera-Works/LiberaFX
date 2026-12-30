@@ -496,6 +496,14 @@ bool LiberaFinite(vec3 v) { return LiberaFinite(v.x) && LiberaFinite(v.y) && Lib
 )LFX"
 R"LFX(bool LiberaFinite(vec4 v) { return LiberaFinite(v.x) && LiberaFinite(v.y) && LiberaFinite(v.z) && LiberaFinite(v.w); }
 
+float LiberaFormulaAdd(float x, float y) { return x + y; }
+
+float LiberaFormulaSub(float x, float y) { return x - y; }
+
+float LiberaFormulaMul(float x, float y) { return x * y; }
+
+float LiberaFormulaDiv(float x, float y) { return x / y; }
+
 float LiberaFormulaAbs(float x) { return abs(x); }
 float LiberaGpuAbs(float x)
 {
@@ -801,12 +809,12 @@ float LiberaGpuMad(float x, float y, float z)
 // loops: an interpreter inlines many noise opcodes in one shader, and unrolling overwhelms FXC.
 vec3 LiberaGpuLatticeGradient(ivec3 cell, uint seed)
 {
-    uint h = LiberaGpuHash(uint(cell.x) ^ LiberaGpuHash(uint(cell.y) ^ 0x9e3779b9u) ^ LiberaGpuHash(uint(cell.z) ^ 0x85ebca6bu) ^ LiberaGpuHash(seed));
+)LFX"
+R"LFX(    uint h = LiberaGpuHash(uint(cell.x) ^ LiberaGpuHash(uint(cell.y) ^ 0x9e3779b9u) ^ LiberaGpuHash(uint(cell.z) ^ 0x85ebca6bu) ^ LiberaGpuHash(seed));
     uint direction = h % 6u;
     float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     if (direction < 2u) return vec3(signValue, 0.0, 0.0);
-)LFX"
-R"LFX(    if (direction < 4u) return vec3(0.0, signValue, 0.0);
+    if (direction < 4u) return vec3(0.0, signValue, 0.0);
     return vec3(0.0, 0.0, signValue);
 }
 // NaN fails every comparison, and infinity is beyond the bound.
@@ -974,6 +982,10 @@ bool LiberaGpuIsFinite(vec2 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFin
 bool LiberaGpuIsFinite(vec3 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y) && LiberaGpuIsFinite(a.z); }
 bool LiberaGpuIsFinite(vec4 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y) && LiberaGpuIsFinite(a.z) && LiberaGpuIsFinite(a.w); }
 float LiberaGpuFiniteOrZero(float a) { return LiberaGpuIsFinite(a) ? a : 0.0; }
+// A sum or product that is too large stays infinite: these run too often for a test of their result.
+vec4 LiberaGpuAdd(vec4 a, vec4 b) { return vec4(LiberaFormulaAdd(a.x, b.x), LiberaFormulaAdd(a.y, b.y), LiberaFormulaAdd(a.z, b.z), LiberaFormulaAdd(a.w, b.w)); }
+vec4 LiberaGpuSub(vec4 a, vec4 b) { return vec4(LiberaFormulaSub(a.x, b.x), LiberaFormulaSub(a.y, b.y), LiberaFormulaSub(a.z, b.z), LiberaFormulaSub(a.w, b.w)); }
+vec4 LiberaGpuMul(vec4 a, vec4 b) { return vec4(LiberaFormulaMul(a.x, b.x), LiberaFormulaMul(a.y, b.y), LiberaFormulaMul(a.z, b.z), LiberaFormulaMul(a.w, b.w)); }
 int LiberaGpuDiv(int a, int b) { if (b == 0) return 0; if (a == (-2147483647 - 1) && b == -1) return (-2147483647 - 1); return a / b; }
 uint LiberaGpuDiv(uint a, uint b) { return b == 0u ? 0u : a / b; }
 // #562: a graphics card may give a quotient that is a whole number as the number just below it (180 / 30 = 5.9999995), and Floor
@@ -981,7 +993,7 @@ uint LiberaGpuDiv(uint a, uint b) { return b == 0u ? 0u : a / b; }
 float LiberaGpuDiv(float a, float b)
 {
     if (b == 0.0) return 0.0;
-    float quotient = a / b;
+    float quotient = LiberaFormulaDiv(a, b);
     float whole = round(quotient);
     return whole * b == a ? whole : quotient;
 }
@@ -1007,7 +1019,8 @@ int LiberaGpuMod(int a, int b) { if (b == 0 || (a == (-2147483647 - 1) && b == -
 uint LiberaGpuMod(uint a, uint b) { return b == 0u ? 0u : a % b; }
 
 // #182 Decompose Transform (interpreter opcode 66): the CPU Decompose Transform (Core/Source/Math/LbTypedRotation.cpp
-// decompose, then quaternionFromEuler) on a matrix given as its rows (column vectors, translation in w). The columns are
+)LFX"
+R"LFX(// decompose, then quaternionFromEuler) on a matrix given as its rows (column vectors, translation in w). The columns are
 // scaled by a power of two, each must be longer than 2^-20 of the longest, the axes orthogonal within 2^-12 and the
 // determinant +-1; a reflection goes onto the X scale; the angles must rebuild the matrix. selector: 0 position,
 // 1 rotation (degrees: X roll, Y pitch, Z yaw), 2 quaternion (x, y, z, w), 3 scale, 4 valid. A failure reads zero
@@ -1021,8 +1034,7 @@ vec4 LiberaGpuQuaternionMultiply(vec4 a, vec4 b)
 {
     return vec4(((a.w * b.x + a.x * b.w) + a.y * b.z) - a.z * b.y,
         ((a.w * b.y - a.x * b.z) + a.y * b.w) + a.z * b.x,
-)LFX"
-R"LFX(        ((a.w * b.z + a.x * b.y) - a.y * b.x) + a.z * b.w,
+        ((a.w * b.z + a.x * b.y) - a.y * b.x) + a.z * b.w,
         ((a.w * b.w - a.x * b.x) - a.y * b.y) - a.z * b.z);
 }
 vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selector)
@@ -1228,7 +1240,8 @@ uint LiberaGpuConstantWord(uint k)
 }
 
 // BEGIN CurveLut (#270 F-Curve tables, docs/design/vm-speed.md "F-Curve tables"; compiled as C++ by
-// liberafx_curve_lut_tests): Core's curveLutLookup (Core/Source/Math/LbCurveLut.h) and GpuCurveTable.Lookup operation for
+)LFX"
+R"LFX(// liberafx_curve_lut_tests): Core's curveLutLookup (Core/Source/Math/LbCurveLut.h) and GpuCurveTable.Lookup operation for
 // operation. Samples are 8, 16 or 24 bit levels packed low bits first into the constant words from `first`;
 // header = (time min, steps per second, unit, bias). The integer interpolation, the integer round to float and the
 // multiply by the power-of-two unit are exact, so the only rounding is the final add and a compiler that fuses
@@ -1243,8 +1256,7 @@ uint LiberaGpuCurveLutLevel(uint first, uint bits, uint index)
     return value & ((1u << bits) - 1u);
 }
 
-)LFX"
-R"LFX(// value rounded to the nearest float, ties to even, with integer operations (exact below 2^24); the top bit comes from
+// value rounded to the nearest float, ties to even, with integer operations (exact below 2^24); the top bit comes from
 // the converted float's exponent, corrected by an integer check, so the conversion's own rounding never matters.
 float LiberaGpuCurveLutRound(uint value)
 {
@@ -1408,9 +1420,9 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             vec4 z = vec4(0.0, 0.0, 0.0, 0.0);
             if (op == 9u || op == 89u) z = LiberaGpuFloatInput(c, second.x, type);
             vec4 r;
-            if (op == 3u) r = x + y;
-            else if (op == 4u) r = x - y;
-            else if (op == 5u) r = x * y;
+            if (op == 3u) r = LiberaGpuAdd(x, y);
+            else if (op == 4u) r = LiberaGpuSub(x, y);
+            else if (op == 5u) r = LiberaGpuMul(x, y);
             else if (op == 6u) r = LiberaGpuDiv(x, y);
             else if (op == 9u) r = LiberaGpuClamp(x, y, z);
             else if (op == 10u) r = LiberaGpuMin(x, y);
@@ -1484,7 +1496,8 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     else if (op == 77u) result = uvec4(asuint(LiberaGpuCurveLut(asfloat(a.x), asfloat(d), aux, second.w)), 0u, 0u, 0u);
     else if (op == 37u) result = uvec4(asuint(LiberaGpuGradientNoise3D(asfloat(a).xyz, b.x)), 0u, 0u, 0u);
     else if (op == 38u) result = uvec4(asuint(LiberaGpuFbm(asfloat(a).xyz, b.x, asint(c.x), asfloat(d.x))), 0u, 0u, 0u);
-    else if (op == 39u) result = uvec4(asuint(LiberaGpuTurbulence(asfloat(a).xyz, b.x, asint(c.x), asfloat(d.x))), 0u, 0u, 0u);
+)LFX"
+R"LFX(    else if (op == 39u) result = uvec4(asuint(LiberaGpuTurbulence(asfloat(a).xyz, b.x, asint(c.x), asfloat(d.x))), 0u, 0u, 0u);
     else if (op == 40u) result = asuint(vec4(LiberaGpuCurlNoise(asfloat(a).xyz, b.x, asint(c.x), asfloat(d.x)), 0.0));
     else if (op == 42u) result = uvec4(asfloat(a.x) > asfloat(b.x) ? 1u : 0u, 0u, 0u, 0u);
     else if (op == 43u) result = uvec4(asfloat(a.x) < asfloat(b.x) ? 1u : 0u, 0u, 0u, 0u);
@@ -1498,8 +1511,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
 #ifndef LIBERA_IMPORT_GPURENDERGRAPHEVAL
 #define LIBERA_IMPORT_GPURENDERGRAPHEVAL
 // The Render Graph interpreter body shared by GpuRenderGraph and GpuRenderGraphBatch (#265). The including module
-)LFX"
-R"LFX(// declares Particles, Instructions, Registers, Outputs and the constants Capacity, OutputStride, Time and
+// declares Particles, Instructions, Registers, Outputs and the constants Capacity, OutputStride, Time and
 // ViewProjection. Portable Libera shader source: see docs/design/shader-sdk.md.
 
 uvec4 LiberaGpuRenderAttribute(LiberaParticle p, uint slot, uint particle, uint type)

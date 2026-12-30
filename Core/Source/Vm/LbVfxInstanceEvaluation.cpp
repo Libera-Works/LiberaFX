@@ -4,6 +4,7 @@
 #include "../Host/LbTicks.h"
 #include "../Host/LbPhaseTimers.h"
 
+#include "LbVmFormulas.generated.h"
 #include "LbVmReference.h"
 
 namespace liberafx::vfx_evaluation_detail
@@ -20,23 +21,15 @@ inline auto finite(const float* values, unsigned count) noexcept -> bool
     return true;
 }
 
-enum class Arith
-{
-    Add,
-    Subtract,
-    Multiply,
-    Divide
-};
-
 // Lane counts are compile-time constants; bWidth is 1 for the scalar forms (F2F1 ...).
-template <Arith op, unsigned width, unsigned bWidth>
+template <typename Formula, unsigned width, unsigned bWidth>
 inline auto arithmetic(float* out, const float* a, const float* b) noexcept -> Result
 {
-    if constexpr (op == Arith::Divide)
+    if constexpr (Formula::kLimited)
     {
         for (auto lane = 0u; lane < bWidth; ++lane)
         {
-            if (b[lane] == 0.0f) return Result::DivideByZero;
+            if (!Formula::allowed(0.0f, b[lane])) return Formula::kError;
         }
     }
     float result[width];
@@ -44,10 +37,7 @@ inline auto arithmetic(float* out, const float* a, const float* b) noexcept -> R
     {
         const auto x = a[lane];
         const auto y = b[bWidth == 1 ? 0 : lane];
-        if constexpr (op == Arith::Add) result[lane] = x + y;
-        if constexpr (op == Arith::Subtract) result[lane] = x - y;
-        if constexpr (op == Arith::Multiply) result[lane] = x * y;
-        if constexpr (op == Arith::Divide) result[lane] = x / y;
+        result[lane] = Formula::value(x, y);
     }
     if (!finite(result, width)) return Result::NonFinite;
     for (auto lane = 0u; lane < width; ++lane) out[lane] = result[lane];
@@ -118,28 +108,28 @@ inline auto execute(std::uint16_t opcode, const std::uint32_t* operands, float* 
     const auto op = static_cast<LbVmOp>(opcode);
     switch (op)
     {
-    case LbVmOp::AddF1: return arithmetic<Arith::Add, 1, 1>(out, source(0), source(1));
-    case LbVmOp::AddF2: return arithmetic<Arith::Add, 2, 2>(out, source(0), source(1));
-    case LbVmOp::AddF3: return arithmetic<Arith::Add, 3, 3>(out, source(0), source(1));
-    case LbVmOp::AddF4: return arithmetic<Arith::Add, 4, 4>(out, source(0), source(1));
-    case LbVmOp::SubtractF1: return arithmetic<Arith::Subtract, 1, 1>(out, source(0), source(1));
-    case LbVmOp::SubtractF2: return arithmetic<Arith::Subtract, 2, 2>(out, source(0), source(1));
-    case LbVmOp::SubtractF3: return arithmetic<Arith::Subtract, 3, 3>(out, source(0), source(1));
-    case LbVmOp::SubtractF4: return arithmetic<Arith::Subtract, 4, 4>(out, source(0), source(1));
-    case LbVmOp::MultiplyF1: return arithmetic<Arith::Multiply, 1, 1>(out, source(0), source(1));
-    case LbVmOp::MultiplyF2: return arithmetic<Arith::Multiply, 2, 2>(out, source(0), source(1));
-    case LbVmOp::MultiplyF3: return arithmetic<Arith::Multiply, 3, 3>(out, source(0), source(1));
-    case LbVmOp::MultiplyF4: return arithmetic<Arith::Multiply, 4, 4>(out, source(0), source(1));
-    case LbVmOp::MultiplyF2F1: return arithmetic<Arith::Multiply, 2, 1>(out, source(0), source(1));
-    case LbVmOp::MultiplyF3F1: return arithmetic<Arith::Multiply, 3, 1>(out, source(0), source(1));
-    case LbVmOp::MultiplyF4F1: return arithmetic<Arith::Multiply, 4, 1>(out, source(0), source(1));
-    case LbVmOp::DivideF1: return arithmetic<Arith::Divide, 1, 1>(out, source(0), source(1));
-    case LbVmOp::DivideF2: return arithmetic<Arith::Divide, 2, 2>(out, source(0), source(1));
-    case LbVmOp::DivideF3: return arithmetic<Arith::Divide, 3, 3>(out, source(0), source(1));
-    case LbVmOp::DivideF4: return arithmetic<Arith::Divide, 4, 4>(out, source(0), source(1));
-    case LbVmOp::DivideF2F1: return arithmetic<Arith::Divide, 2, 1>(out, source(0), source(1));
-    case LbVmOp::DivideF3F1: return arithmetic<Arith::Divide, 3, 1>(out, source(0), source(1));
-    case LbVmOp::DivideF4F1: return arithmetic<Arith::Divide, 4, 1>(out, source(0), source(1));
+    case LbVmOp::AddF1: return arithmetic<vm_formula::Add, 1, 1>(out, source(0), source(1));
+    case LbVmOp::AddF2: return arithmetic<vm_formula::Add, 2, 2>(out, source(0), source(1));
+    case LbVmOp::AddF3: return arithmetic<vm_formula::Add, 3, 3>(out, source(0), source(1));
+    case LbVmOp::AddF4: return arithmetic<vm_formula::Add, 4, 4>(out, source(0), source(1));
+    case LbVmOp::SubtractF1: return arithmetic<vm_formula::Sub, 1, 1>(out, source(0), source(1));
+    case LbVmOp::SubtractF2: return arithmetic<vm_formula::Sub, 2, 2>(out, source(0), source(1));
+    case LbVmOp::SubtractF3: return arithmetic<vm_formula::Sub, 3, 3>(out, source(0), source(1));
+    case LbVmOp::SubtractF4: return arithmetic<vm_formula::Sub, 4, 4>(out, source(0), source(1));
+    case LbVmOp::MultiplyF1: return arithmetic<vm_formula::Mul, 1, 1>(out, source(0), source(1));
+    case LbVmOp::MultiplyF2: return arithmetic<vm_formula::Mul, 2, 2>(out, source(0), source(1));
+    case LbVmOp::MultiplyF3: return arithmetic<vm_formula::Mul, 3, 3>(out, source(0), source(1));
+    case LbVmOp::MultiplyF4: return arithmetic<vm_formula::Mul, 4, 4>(out, source(0), source(1));
+    case LbVmOp::MultiplyF2F1: return arithmetic<vm_formula::Mul, 2, 1>(out, source(0), source(1));
+    case LbVmOp::MultiplyF3F1: return arithmetic<vm_formula::Mul, 3, 1>(out, source(0), source(1));
+    case LbVmOp::MultiplyF4F1: return arithmetic<vm_formula::Mul, 4, 1>(out, source(0), source(1));
+    case LbVmOp::DivideF1: return arithmetic<vm_formula::Div, 1, 1>(out, source(0), source(1));
+    case LbVmOp::DivideF2: return arithmetic<vm_formula::Div, 2, 2>(out, source(0), source(1));
+    case LbVmOp::DivideF3: return arithmetic<vm_formula::Div, 3, 3>(out, source(0), source(1));
+    case LbVmOp::DivideF4: return arithmetic<vm_formula::Div, 4, 4>(out, source(0), source(1));
+    case LbVmOp::DivideF2F1: return arithmetic<vm_formula::Div, 2, 1>(out, source(0), source(1));
+    case LbVmOp::DivideF3F1: return arithmetic<vm_formula::Div, 3, 1>(out, source(0), source(1));
+    case LbVmOp::DivideF4F1: return arithmetic<vm_formula::Div, 4, 1>(out, source(0), source(1));
     case LbVmOp::AddI32:
     case LbVmOp::SubtractI32:
     case LbVmOp::MultiplyI32:

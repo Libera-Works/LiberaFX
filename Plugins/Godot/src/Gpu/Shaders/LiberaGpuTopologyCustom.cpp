@@ -533,6 +533,14 @@ bool LiberaFinite(float x) { return (asuint(x) & 0x7f800000u) != 0x7f800000u; }
 bool LiberaFinite(vec3 v) { return LiberaFinite(v.x) && LiberaFinite(v.y) && LiberaFinite(v.z); }
 bool LiberaFinite(vec4 v) { return LiberaFinite(v.x) && LiberaFinite(v.y) && LiberaFinite(v.z) && LiberaFinite(v.w); }
 
+float LiberaFormulaAdd(float x, float y) { return x + y; }
+
+float LiberaFormulaSub(float x, float y) { return x - y; }
+
+float LiberaFormulaMul(float x, float y) { return x * y; }
+
+float LiberaFormulaDiv(float x, float y) { return x / y; }
+
 float LiberaFormulaAbs(float x) { return abs(x); }
 float LiberaGpuAbs(float x)
 {
@@ -796,12 +804,12 @@ float LiberaFormulaEase(float t, float type)
     }
     float place = k == 28 ? 1.0 - x : (k == 29 ? x : (first ? 1.0 - 2.0 * x : 2.0 * x - 1.0));
     float rise = 0.0;
-    if (place >= 2.5 / 2.75) { place = place - 2.625 / 2.75; rise = 0.984375; }
+)LFX"
+R"LFX(    if (place >= 2.5 / 2.75) { place = place - 2.625 / 2.75; rise = 0.984375; }
     else if (place >= 2.0 / 2.75) { place = place - 2.25 / 2.75; rise = 0.9375; }
     else if (place >= 1.0 / 2.75) { place = place - 1.5 / 2.75; rise = 0.75; }
     float value = 7.5625 * place * place + rise;
-)LFX"
-R"LFX(    return k == 28 ? 1.0 - value : (k == 29 ? value : (first ? (1.0 - value) * 0.5 : (1.0 + value) * 0.5));
+    return k == 28 ? 1.0 - value : (k == 29 ? value : (first ? (1.0 - value) * 0.5 : (1.0 + value) * 0.5));
 }
 float LiberaGpuEase(float t, float type)
 {
@@ -1011,6 +1019,11 @@ bool LiberaGpuIsFinite(vec2 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFin
 bool LiberaGpuIsFinite(vec3 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y) && LiberaGpuIsFinite(a.z); }
 bool LiberaGpuIsFinite(vec4 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y) && LiberaGpuIsFinite(a.z) && LiberaGpuIsFinite(a.w); }
 float LiberaGpuFiniteOrZero(float a) { return LiberaGpuIsFinite(a) ? a : 0.0; }
+// A sum or product that is too large stays infinite: these run too often for a test of their result.
+vec4 LiberaGpuAdd(vec4 a, vec4 b) { return vec4(LiberaFormulaAdd(a.x, b.x), LiberaFormulaAdd(a.y, b.y), LiberaFormulaAdd(a.z, b.z), LiberaFormulaAdd(a.w, b.w)); }
+vec4 LiberaGpuSub(vec4 a, vec4 b) { return vec4(LiberaFormulaSub(a.x, b.x), LiberaFormulaSub(a.y, b.y), LiberaFormulaSub(a.z, b.z), LiberaFormulaSub(a.w, b.w)); }
+)LFX"
+R"LFX(vec4 LiberaGpuMul(vec4 a, vec4 b) { return vec4(LiberaFormulaMul(a.x, b.x), LiberaFormulaMul(a.y, b.y), LiberaFormulaMul(a.z, b.z), LiberaFormulaMul(a.w, b.w)); }
 int LiberaGpuDiv(int a, int b) { if (b == 0) return 0; if (a == (-2147483647 - 1) && b == -1) return (-2147483647 - 1); return a / b; }
 uint LiberaGpuDiv(uint a, uint b) { return b == 0u ? 0u : a / b; }
 // #562: a graphics card may give a quotient that is a whole number as the number just below it (180 / 30 = 5.9999995), and Floor
@@ -1018,14 +1031,13 @@ uint LiberaGpuDiv(uint a, uint b) { return b == 0u ? 0u : a / b; }
 float LiberaGpuDiv(float a, float b)
 {
     if (b == 0.0) return 0.0;
-    float quotient = a / b;
+    float quotient = LiberaFormulaDiv(a, b);
     float whole = round(quotient);
     return whole * b == a ? whole : quotient;
 }
 vec2 LiberaGpuDiv(vec2 a, vec2 b) { return vec2(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y)); }
 vec3 LiberaGpuDiv(vec3 a, vec3 b) { return vec3(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y), LiberaGpuDiv(a.z, b.z)); }
-)LFX"
-R"LFX(vec4 LiberaGpuDiv(vec4 a, vec4 b) { return vec4(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y), LiberaGpuDiv(a.z, b.z), LiberaGpuDiv(a.w, b.w)); }
+vec4 LiberaGpuDiv(vec4 a, vec4 b) { return vec4(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y), LiberaGpuDiv(a.z, b.z), LiberaGpuDiv(a.w, b.w)); }
 int LiberaGpuAbs(int a) { return a == (-2147483647 - 1) ? a : abs(a); }
 uint LiberaGpuAbs(uint a) { return a; }
 int LiberaGpuSign(int a) { return a > 0 ? 1 : (a < 0 ? -1 : 0); }
@@ -1211,7 +1223,8 @@ uvec4 LiberaParticleAttribute(LiberaParticle p, uint slot)
     if (slot == 1u) return asuint(vec4(p.velocityLifetime.xyz, 0.0));
     if (slot == 2u) return asuint(p.color);
     if (slot == 3u) return asuint(vec4(p.sizeRotation.xy, 0.0, 0.0));
-    if (slot == 4u) return asuint(vec4(p.sizeRotation.z, 0.0, 0.0, 0.0));
+)LFX"
+R"LFX(    if (slot == 4u) return asuint(vec4(p.sizeRotation.z, 0.0, 0.0, 0.0));
     if (slot == 5u) return asuint(vec4(p.positionAge.w, 0.0, 0.0, 0.0));
     if (slot == 6u) return asuint(vec4(p.velocityLifetime.w, 0.0, 0.0, 0.0));
     if (slot == 7u) return uvec4(p.seedAlive.y != 0u ? 1u : 0u, 0u, 0u, 0u);
@@ -1234,8 +1247,7 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 
 #ifndef LIBERA_IMPORT_RIBBONPOINTVALUES
 #define LIBERA_IMPORT_RIBBONPOINTVALUES
-)LFX"
-R"LFX(// #225: the lanes a GPU ribbon's strip point gets of its particle's declared attributes, for its Procedural Material and its
+// #225: the lanes a GPU ribbon's strip point gets of its particle's declared attributes, for its Procedural Material and its
 // Render Graph. The module declares Particles and PointValues: a word per lane, four to a value row: the attribute's packet
 // slot, and from bit 16 its kind (0 float, 1 int, 2 uint, 3 bool). A slot past the particle's last word is an attribute that
 // nothing writes: 0. A named one comes from the last step, also when p is drawn between two (#277).
@@ -1473,7 +1485,8 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
                 else r = asuint(max(asint(x), asint(y)));
             }
             else if (op == 9u) r = min(max(x, y), z);
-            else if (op == 10u) r = min(x, y);
+)LFX"
+R"LFX(            else if (op == 10u) r = min(x, y);
             else r = max(x, y);
             result = uvec4(r, 0u, 0u, 0u);
         }
@@ -1484,9 +1497,9 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             vec4 z = vec4(0.0, 0.0, 0.0, 0.0);
             if (op == 9u || op == 89u) z = LiberaGpuFloatInput(c, second.x, type);
             vec4 r;
-            if (op == 3u) r = x + y;
-            else if (op == 4u) r = x - y;
-            else if (op == 5u) r = x * y;
+            if (op == 3u) r = LiberaGpuAdd(x, y);
+            else if (op == 4u) r = LiberaGpuSub(x, y);
+            else if (op == 5u) r = LiberaGpuMul(x, y);
             else if (op == 6u) r = LiberaGpuDiv(x, y);
             else if (op == 9u) r = LiberaGpuClamp(x, y, z);
             else if (op == 10u) r = LiberaGpuMin(x, y);
@@ -1498,8 +1511,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     else if (op == 12u || op == 13u)
     {
         // An operand's unused lanes are 0, as the formulas of vectors want them.
-)LFX"
-R"LFX(        if (op == 13u) result = uvec4(asuint(LiberaGpuLength(asfloat(a))), 0u, 0u, 0u);
+        if (op == 13u) result = uvec4(asuint(LiberaGpuLength(asfloat(a))), 0u, 0u, 0u);
         else result = asuint(LiberaGpuNormalize(asfloat(a)));
     }
     else if (op == 14u) result = uvec4(a.x, b.x, c.x, d.x);
@@ -1754,7 +1766,8 @@ void EvaluateMain(uvec3 id)
             uint base = i * pc.OutputStride + aux;
             _Outputs[base]=v.x;
             if (width > 1u) _Outputs[base + 1u]=v.y;
-            if (width > 2u) _Outputs[base + 2u]=v.z;
+)LFX"
+R"LFX(            if (width > 2u) _Outputs[base + 2u]=v.z;
             if (width > 3u) _Outputs[base + 3u]=v.w;
         }
         if (op != 18u) LiberaGpuStoreResult(first.y, type, pc.Capacity, i, result);
@@ -1780,8 +1793,7 @@ void LiberaCustomStore(uint index, uint slot, float u, float along, uint first)
     uint row = slot * pc.OutputStride;
     uvec4 rowLayout = pc.Layout;
     float scale = _Outputs[row + rowLayout.y];
-)LFX"
-R"LFX(    float width = LiberaParticleGetSize(p).x * (LiberaGpuIsFinite(scale) && scale >= 0.0 ? scale : 0.0) * pc.WidthScale;
+    float width = LiberaParticleGetSize(p).x * (LiberaGpuIsFinite(scale) && scale >= 0.0 ? scale : 0.0) * pc.WidthScale;
     vec4 color = vec4(_Outputs[row + rowLayout.z], _Outputs[row + rowLayout.z + 1u],
         _Outputs[row + rowLayout.z + 2u], _Outputs[row + rowLayout.z + 3u]);
     if (!LiberaGpuIsFinite(color)) color = vec4(1.0, 1.0, 1.0, 1.0);
@@ -2362,6 +2374,14 @@ bool LiberaFinite(float x) { return (asuint(x) & 0x7f800000u) != 0x7f800000u; }
 bool LiberaFinite(vec3 v) { return LiberaFinite(v.x) && LiberaFinite(v.y) && LiberaFinite(v.z); }
 bool LiberaFinite(vec4 v) { return LiberaFinite(v.x) && LiberaFinite(v.y) && LiberaFinite(v.z) && LiberaFinite(v.w); }
 
+float LiberaFormulaAdd(float x, float y) { return x + y; }
+
+float LiberaFormulaSub(float x, float y) { return x - y; }
+
+float LiberaFormulaMul(float x, float y) { return x * y; }
+
+float LiberaFormulaDiv(float x, float y) { return x / y; }
+
 float LiberaFormulaAbs(float x) { return abs(x); }
 float LiberaGpuAbs(float x)
 {
@@ -2625,12 +2645,12 @@ float LiberaFormulaEase(float t, float type)
     }
     float place = k == 28 ? 1.0 - x : (k == 29 ? x : (first ? 1.0 - 2.0 * x : 2.0 * x - 1.0));
     float rise = 0.0;
-    if (place >= 2.5 / 2.75) { place = place - 2.625 / 2.75; rise = 0.984375; }
+)LFX"
+R"LFX(    if (place >= 2.5 / 2.75) { place = place - 2.625 / 2.75; rise = 0.984375; }
     else if (place >= 2.0 / 2.75) { place = place - 2.25 / 2.75; rise = 0.9375; }
     else if (place >= 1.0 / 2.75) { place = place - 1.5 / 2.75; rise = 0.75; }
     float value = 7.5625 * place * place + rise;
-)LFX"
-R"LFX(    return k == 28 ? 1.0 - value : (k == 29 ? value : (first ? (1.0 - value) * 0.5 : (1.0 + value) * 0.5));
+    return k == 28 ? 1.0 - value : (k == 29 ? value : (first ? (1.0 - value) * 0.5 : (1.0 + value) * 0.5));
 }
 float LiberaGpuEase(float t, float type)
 {
@@ -2840,6 +2860,11 @@ bool LiberaGpuIsFinite(vec2 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFin
 bool LiberaGpuIsFinite(vec3 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y) && LiberaGpuIsFinite(a.z); }
 bool LiberaGpuIsFinite(vec4 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y) && LiberaGpuIsFinite(a.z) && LiberaGpuIsFinite(a.w); }
 float LiberaGpuFiniteOrZero(float a) { return LiberaGpuIsFinite(a) ? a : 0.0; }
+// A sum or product that is too large stays infinite: these run too often for a test of their result.
+vec4 LiberaGpuAdd(vec4 a, vec4 b) { return vec4(LiberaFormulaAdd(a.x, b.x), LiberaFormulaAdd(a.y, b.y), LiberaFormulaAdd(a.z, b.z), LiberaFormulaAdd(a.w, b.w)); }
+vec4 LiberaGpuSub(vec4 a, vec4 b) { return vec4(LiberaFormulaSub(a.x, b.x), LiberaFormulaSub(a.y, b.y), LiberaFormulaSub(a.z, b.z), LiberaFormulaSub(a.w, b.w)); }
+)LFX"
+R"LFX(vec4 LiberaGpuMul(vec4 a, vec4 b) { return vec4(LiberaFormulaMul(a.x, b.x), LiberaFormulaMul(a.y, b.y), LiberaFormulaMul(a.z, b.z), LiberaFormulaMul(a.w, b.w)); }
 int LiberaGpuDiv(int a, int b) { if (b == 0) return 0; if (a == (-2147483647 - 1) && b == -1) return (-2147483647 - 1); return a / b; }
 uint LiberaGpuDiv(uint a, uint b) { return b == 0u ? 0u : a / b; }
 // #562: a graphics card may give a quotient that is a whole number as the number just below it (180 / 30 = 5.9999995), and Floor
@@ -2847,14 +2872,13 @@ uint LiberaGpuDiv(uint a, uint b) { return b == 0u ? 0u : a / b; }
 float LiberaGpuDiv(float a, float b)
 {
     if (b == 0.0) return 0.0;
-    float quotient = a / b;
+    float quotient = LiberaFormulaDiv(a, b);
     float whole = round(quotient);
     return whole * b == a ? whole : quotient;
 }
 vec2 LiberaGpuDiv(vec2 a, vec2 b) { return vec2(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y)); }
 vec3 LiberaGpuDiv(vec3 a, vec3 b) { return vec3(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y), LiberaGpuDiv(a.z, b.z)); }
-)LFX"
-R"LFX(vec4 LiberaGpuDiv(vec4 a, vec4 b) { return vec4(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y), LiberaGpuDiv(a.z, b.z), LiberaGpuDiv(a.w, b.w)); }
+vec4 LiberaGpuDiv(vec4 a, vec4 b) { return vec4(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y), LiberaGpuDiv(a.z, b.z), LiberaGpuDiv(a.w, b.w)); }
 int LiberaGpuAbs(int a) { return a == (-2147483647 - 1) ? a : abs(a); }
 uint LiberaGpuAbs(uint a) { return a; }
 int LiberaGpuSign(int a) { return a > 0 ? 1 : (a < 0 ? -1 : 0); }
@@ -3040,7 +3064,8 @@ uvec4 LiberaParticleAttribute(LiberaParticle p, uint slot)
     if (slot == 1u) return asuint(vec4(p.velocityLifetime.xyz, 0.0));
     if (slot == 2u) return asuint(p.color);
     if (slot == 3u) return asuint(vec4(p.sizeRotation.xy, 0.0, 0.0));
-    if (slot == 4u) return asuint(vec4(p.sizeRotation.z, 0.0, 0.0, 0.0));
+)LFX"
+R"LFX(    if (slot == 4u) return asuint(vec4(p.sizeRotation.z, 0.0, 0.0, 0.0));
     if (slot == 5u) return asuint(vec4(p.positionAge.w, 0.0, 0.0, 0.0));
     if (slot == 6u) return asuint(vec4(p.velocityLifetime.w, 0.0, 0.0, 0.0));
     if (slot == 7u) return uvec4(p.seedAlive.y != 0u ? 1u : 0u, 0u, 0u, 0u);
@@ -3063,8 +3088,7 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 
 #ifndef LIBERA_IMPORT_RIBBONPOINTVALUES
 #define LIBERA_IMPORT_RIBBONPOINTVALUES
-)LFX"
-R"LFX(// #225: the lanes a GPU ribbon's strip point gets of its particle's declared attributes, for its Procedural Material and its
+// #225: the lanes a GPU ribbon's strip point gets of its particle's declared attributes, for its Procedural Material and its
 // Render Graph. The module declares Particles and PointValues: a word per lane, four to a value row: the attribute's packet
 // slot, and from bit 16 its kind (0 float, 1 int, 2 uint, 3 bool). A slot past the particle's last word is an attribute that
 // nothing writes: 0. A named one comes from the last step, also when p is drawn between two (#277).
@@ -3302,7 +3326,8 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
                 else r = asuint(max(asint(x), asint(y)));
             }
             else if (op == 9u) r = min(max(x, y), z);
-            else if (op == 10u) r = min(x, y);
+)LFX"
+R"LFX(            else if (op == 10u) r = min(x, y);
             else r = max(x, y);
             result = uvec4(r, 0u, 0u, 0u);
         }
@@ -3313,9 +3338,9 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             vec4 z = vec4(0.0, 0.0, 0.0, 0.0);
             if (op == 9u || op == 89u) z = LiberaGpuFloatInput(c, second.x, type);
             vec4 r;
-            if (op == 3u) r = x + y;
-            else if (op == 4u) r = x - y;
-            else if (op == 5u) r = x * y;
+            if (op == 3u) r = LiberaGpuAdd(x, y);
+            else if (op == 4u) r = LiberaGpuSub(x, y);
+            else if (op == 5u) r = LiberaGpuMul(x, y);
             else if (op == 6u) r = LiberaGpuDiv(x, y);
             else if (op == 9u) r = LiberaGpuClamp(x, y, z);
             else if (op == 10u) r = LiberaGpuMin(x, y);
@@ -3327,8 +3352,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     else if (op == 12u || op == 13u)
     {
         // An operand's unused lanes are 0, as the formulas of vectors want them.
-)LFX"
-R"LFX(        if (op == 13u) result = uvec4(asuint(LiberaGpuLength(asfloat(a))), 0u, 0u, 0u);
+        if (op == 13u) result = uvec4(asuint(LiberaGpuLength(asfloat(a))), 0u, 0u, 0u);
         else result = asuint(LiberaGpuNormalize(asfloat(a)));
     }
     else if (op == 14u) result = uvec4(a.x, b.x, c.x, d.x);
@@ -3583,7 +3607,8 @@ void EvaluateMain(uvec3 id)
             uint base = i * pc.OutputStride + aux;
             _Outputs[base]=v.x;
             if (width > 1u) _Outputs[base + 1u]=v.y;
-            if (width > 2u) _Outputs[base + 2u]=v.z;
+)LFX"
+R"LFX(            if (width > 2u) _Outputs[base + 2u]=v.z;
             if (width > 3u) _Outputs[base + 3u]=v.w;
         }
         if (op != 18u) LiberaGpuStoreResult(first.y, type, pc.Capacity, i, result);
@@ -3609,8 +3634,7 @@ void LiberaCustomStore(uint index, uint slot, float u, float along, uint first)
     uint row = slot * pc.OutputStride;
     uvec4 rowLayout = pc.Layout;
     float scale = _Outputs[row + rowLayout.y];
-)LFX"
-R"LFX(    float width = LiberaParticleGetSize(p).x * (LiberaGpuIsFinite(scale) && scale >= 0.0 ? scale : 0.0) * pc.WidthScale;
+    float width = LiberaParticleGetSize(p).x * (LiberaGpuIsFinite(scale) && scale >= 0.0 ? scale : 0.0) * pc.WidthScale;
     vec4 color = vec4(_Outputs[row + rowLayout.z], _Outputs[row + rowLayout.z + 1u],
         _Outputs[row + rowLayout.z + 2u], _Outputs[row + rowLayout.z + 3u]);
     if (!LiberaGpuIsFinite(color)) color = vec4(1.0, 1.0, 1.0, 1.0);
@@ -4191,6 +4215,14 @@ bool LiberaFinite(float x) { return (asuint(x) & 0x7f800000u) != 0x7f800000u; }
 bool LiberaFinite(vec3 v) { return LiberaFinite(v.x) && LiberaFinite(v.y) && LiberaFinite(v.z); }
 bool LiberaFinite(vec4 v) { return LiberaFinite(v.x) && LiberaFinite(v.y) && LiberaFinite(v.z) && LiberaFinite(v.w); }
 
+float LiberaFormulaAdd(float x, float y) { return x + y; }
+
+float LiberaFormulaSub(float x, float y) { return x - y; }
+
+float LiberaFormulaMul(float x, float y) { return x * y; }
+
+float LiberaFormulaDiv(float x, float y) { return x / y; }
+
 float LiberaFormulaAbs(float x) { return abs(x); }
 float LiberaGpuAbs(float x)
 {
@@ -4454,12 +4486,12 @@ float LiberaFormulaEase(float t, float type)
     }
     float place = k == 28 ? 1.0 - x : (k == 29 ? x : (first ? 1.0 - 2.0 * x : 2.0 * x - 1.0));
     float rise = 0.0;
-    if (place >= 2.5 / 2.75) { place = place - 2.625 / 2.75; rise = 0.984375; }
+)LFX"
+R"LFX(    if (place >= 2.5 / 2.75) { place = place - 2.625 / 2.75; rise = 0.984375; }
     else if (place >= 2.0 / 2.75) { place = place - 2.25 / 2.75; rise = 0.9375; }
     else if (place >= 1.0 / 2.75) { place = place - 1.5 / 2.75; rise = 0.75; }
     float value = 7.5625 * place * place + rise;
-)LFX"
-R"LFX(    return k == 28 ? 1.0 - value : (k == 29 ? value : (first ? (1.0 - value) * 0.5 : (1.0 + value) * 0.5));
+    return k == 28 ? 1.0 - value : (k == 29 ? value : (first ? (1.0 - value) * 0.5 : (1.0 + value) * 0.5));
 }
 float LiberaGpuEase(float t, float type)
 {
@@ -4669,6 +4701,11 @@ bool LiberaGpuIsFinite(vec2 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFin
 bool LiberaGpuIsFinite(vec3 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y) && LiberaGpuIsFinite(a.z); }
 bool LiberaGpuIsFinite(vec4 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y) && LiberaGpuIsFinite(a.z) && LiberaGpuIsFinite(a.w); }
 float LiberaGpuFiniteOrZero(float a) { return LiberaGpuIsFinite(a) ? a : 0.0; }
+// A sum or product that is too large stays infinite: these run too often for a test of their result.
+vec4 LiberaGpuAdd(vec4 a, vec4 b) { return vec4(LiberaFormulaAdd(a.x, b.x), LiberaFormulaAdd(a.y, b.y), LiberaFormulaAdd(a.z, b.z), LiberaFormulaAdd(a.w, b.w)); }
+vec4 LiberaGpuSub(vec4 a, vec4 b) { return vec4(LiberaFormulaSub(a.x, b.x), LiberaFormulaSub(a.y, b.y), LiberaFormulaSub(a.z, b.z), LiberaFormulaSub(a.w, b.w)); }
+)LFX"
+R"LFX(vec4 LiberaGpuMul(vec4 a, vec4 b) { return vec4(LiberaFormulaMul(a.x, b.x), LiberaFormulaMul(a.y, b.y), LiberaFormulaMul(a.z, b.z), LiberaFormulaMul(a.w, b.w)); }
 int LiberaGpuDiv(int a, int b) { if (b == 0) return 0; if (a == (-2147483647 - 1) && b == -1) return (-2147483647 - 1); return a / b; }
 uint LiberaGpuDiv(uint a, uint b) { return b == 0u ? 0u : a / b; }
 // #562: a graphics card may give a quotient that is a whole number as the number just below it (180 / 30 = 5.9999995), and Floor
@@ -4676,14 +4713,13 @@ uint LiberaGpuDiv(uint a, uint b) { return b == 0u ? 0u : a / b; }
 float LiberaGpuDiv(float a, float b)
 {
     if (b == 0.0) return 0.0;
-    float quotient = a / b;
+    float quotient = LiberaFormulaDiv(a, b);
     float whole = round(quotient);
     return whole * b == a ? whole : quotient;
 }
 vec2 LiberaGpuDiv(vec2 a, vec2 b) { return vec2(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y)); }
 vec3 LiberaGpuDiv(vec3 a, vec3 b) { return vec3(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y), LiberaGpuDiv(a.z, b.z)); }
-)LFX"
-R"LFX(vec4 LiberaGpuDiv(vec4 a, vec4 b) { return vec4(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y), LiberaGpuDiv(a.z, b.z), LiberaGpuDiv(a.w, b.w)); }
+vec4 LiberaGpuDiv(vec4 a, vec4 b) { return vec4(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y), LiberaGpuDiv(a.z, b.z), LiberaGpuDiv(a.w, b.w)); }
 int LiberaGpuAbs(int a) { return a == (-2147483647 - 1) ? a : abs(a); }
 uint LiberaGpuAbs(uint a) { return a; }
 int LiberaGpuSign(int a) { return a > 0 ? 1 : (a < 0 ? -1 : 0); }
@@ -4869,7 +4905,8 @@ uvec4 LiberaParticleAttribute(LiberaParticle p, uint slot)
     if (slot == 1u) return asuint(vec4(p.velocityLifetime.xyz, 0.0));
     if (slot == 2u) return asuint(p.color);
     if (slot == 3u) return asuint(vec4(p.sizeRotation.xy, 0.0, 0.0));
-    if (slot == 4u) return asuint(vec4(p.sizeRotation.z, 0.0, 0.0, 0.0));
+)LFX"
+R"LFX(    if (slot == 4u) return asuint(vec4(p.sizeRotation.z, 0.0, 0.0, 0.0));
     if (slot == 5u) return asuint(vec4(p.positionAge.w, 0.0, 0.0, 0.0));
     if (slot == 6u) return asuint(vec4(p.velocityLifetime.w, 0.0, 0.0, 0.0));
     if (slot == 7u) return uvec4(p.seedAlive.y != 0u ? 1u : 0u, 0u, 0u, 0u);
@@ -4892,8 +4929,7 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 
 #ifndef LIBERA_IMPORT_RIBBONPOINTVALUES
 #define LIBERA_IMPORT_RIBBONPOINTVALUES
-)LFX"
-R"LFX(// #225: the lanes a GPU ribbon's strip point gets of its particle's declared attributes, for its Procedural Material and its
+// #225: the lanes a GPU ribbon's strip point gets of its particle's declared attributes, for its Procedural Material and its
 // Render Graph. The module declares Particles and PointValues: a word per lane, four to a value row: the attribute's packet
 // slot, and from bit 16 its kind (0 float, 1 int, 2 uint, 3 bool). A slot past the particle's last word is an attribute that
 // nothing writes: 0. A named one comes from the last step, also when p is drawn between two (#277).
@@ -5131,7 +5167,8 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
                 else r = asuint(max(asint(x), asint(y)));
             }
             else if (op == 9u) r = min(max(x, y), z);
-            else if (op == 10u) r = min(x, y);
+)LFX"
+R"LFX(            else if (op == 10u) r = min(x, y);
             else r = max(x, y);
             result = uvec4(r, 0u, 0u, 0u);
         }
@@ -5142,9 +5179,9 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             vec4 z = vec4(0.0, 0.0, 0.0, 0.0);
             if (op == 9u || op == 89u) z = LiberaGpuFloatInput(c, second.x, type);
             vec4 r;
-            if (op == 3u) r = x + y;
-            else if (op == 4u) r = x - y;
-            else if (op == 5u) r = x * y;
+            if (op == 3u) r = LiberaGpuAdd(x, y);
+            else if (op == 4u) r = LiberaGpuSub(x, y);
+            else if (op == 5u) r = LiberaGpuMul(x, y);
             else if (op == 6u) r = LiberaGpuDiv(x, y);
             else if (op == 9u) r = LiberaGpuClamp(x, y, z);
             else if (op == 10u) r = LiberaGpuMin(x, y);
@@ -5156,8 +5193,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     else if (op == 12u || op == 13u)
     {
         // An operand's unused lanes are 0, as the formulas of vectors want them.
-)LFX"
-R"LFX(        if (op == 13u) result = uvec4(asuint(LiberaGpuLength(asfloat(a))), 0u, 0u, 0u);
+        if (op == 13u) result = uvec4(asuint(LiberaGpuLength(asfloat(a))), 0u, 0u, 0u);
         else result = asuint(LiberaGpuNormalize(asfloat(a)));
     }
     else if (op == 14u) result = uvec4(a.x, b.x, c.x, d.x);
@@ -5412,7 +5448,8 @@ void EvaluateMain(uvec3 id)
             uint base = i * pc.OutputStride + aux;
             _Outputs[base]=v.x;
             if (width > 1u) _Outputs[base + 1u]=v.y;
-            if (width > 2u) _Outputs[base + 2u]=v.z;
+)LFX"
+R"LFX(            if (width > 2u) _Outputs[base + 2u]=v.z;
             if (width > 3u) _Outputs[base + 3u]=v.w;
         }
         if (op != 18u) LiberaGpuStoreResult(first.y, type, pc.Capacity, i, result);
@@ -5438,8 +5475,7 @@ void LiberaCustomStore(uint index, uint slot, float u, float along, uint first)
     uint row = slot * pc.OutputStride;
     uvec4 rowLayout = pc.Layout;
     float scale = _Outputs[row + rowLayout.y];
-)LFX"
-R"LFX(    float width = LiberaParticleGetSize(p).x * (LiberaGpuIsFinite(scale) && scale >= 0.0 ? scale : 0.0) * pc.WidthScale;
+    float width = LiberaParticleGetSize(p).x * (LiberaGpuIsFinite(scale) && scale >= 0.0 ? scale : 0.0) * pc.WidthScale;
     vec4 color = vec4(_Outputs[row + rowLayout.z], _Outputs[row + rowLayout.z + 1u],
         _Outputs[row + rowLayout.z + 2u], _Outputs[row + rowLayout.z + 3u]);
     if (!LiberaGpuIsFinite(color)) color = vec4(1.0, 1.0, 1.0, 1.0);

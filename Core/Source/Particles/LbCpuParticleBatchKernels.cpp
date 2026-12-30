@@ -8,6 +8,7 @@
 #include "LbCpuParticlesInternal.h"
 #include "../Vm/LbVfxRuntimeValueInternal.h"
 #include "../Math/LbCurveLut.h"
+#include "../Vm/LbVmFormulas.generated.h"
 #include "../Vm/LbVmReference.h"
 #include "LbCpuParticleBatchKernels.h"
 
@@ -20,30 +21,22 @@ using cpu_particle_detail::kLbNoMask;
 using cpu_particle_detail::ParticleStorage;
 using vm::LbVmOp;
 
-enum class Arith { Add, Subtract, Multiply, Divide };
-
 // The interpreter's arithmetic<op, width, bWidth>: divisors are checked first, then every result must be finite.
-template <Arith op, unsigned width, unsigned bWidth>
+template <typename Formula, unsigned width, unsigned bWidth>
 auto arithmetic(float* out, const float* a, const float* b, std::size_t size, std::size_t stride) noexcept -> Result
 {
-    if constexpr (op == Arith::Divide)
+    if constexpr (Formula::kLimited)
     {
         for (auto word = 0u; word < bWidth; ++word)
             for (auto p = std::size_t{}; p < size; ++p)
-                if (b[word * stride + p] == 0.0f) return Result::DivideByZero;
+                if (!Formula::allowed(0.0f, b[word * stride + p])) return Formula::kError;
     }
     for (auto word = 0u; word < width; ++word)
     {
         float* __restrict o = out + word * stride;
         const float* __restrict x = a + word * stride;
         const float* __restrict y = b + (bWidth == 1 ? 0u : word) * stride;
-        for (auto p = std::size_t{}; p < size; ++p)
-        {
-            if constexpr (op == Arith::Add) o[p] = x[p] + y[p];
-            if constexpr (op == Arith::Subtract) o[p] = x[p] - y[p];
-            if constexpr (op == Arith::Multiply) o[p] = x[p] * y[p];
-            if constexpr (op == Arith::Divide) o[p] = x[p] / y[p];
-        }
+        for (auto p = std::size_t{}; p < size; ++p) o[p] = Formula::value(x[p], y[p]);
     }
     return finiteWords(out, width, size, stride) ? Result::Ok : Result::NonFinite;
 }
@@ -99,28 +92,28 @@ auto tableColumns(BatchWork& work, const BatchStep& step, std::size_t size) noex
         in[input] = work.column(plan.inputs[step.firstInput + input]);
     switch (op)
     {
-    case LbVmOp::AddF1: return arithmetic<Arith::Add, 1, 1>(out, in[0], in[1], size, stride);
-    case LbVmOp::AddF2: return arithmetic<Arith::Add, 2, 2>(out, in[0], in[1], size, stride);
-    case LbVmOp::AddF3: return arithmetic<Arith::Add, 3, 3>(out, in[0], in[1], size, stride);
-    case LbVmOp::AddF4: return arithmetic<Arith::Add, 4, 4>(out, in[0], in[1], size, stride);
-    case LbVmOp::SubtractF1: return arithmetic<Arith::Subtract, 1, 1>(out, in[0], in[1], size, stride);
-    case LbVmOp::SubtractF2: return arithmetic<Arith::Subtract, 2, 2>(out, in[0], in[1], size, stride);
-    case LbVmOp::SubtractF3: return arithmetic<Arith::Subtract, 3, 3>(out, in[0], in[1], size, stride);
-    case LbVmOp::SubtractF4: return arithmetic<Arith::Subtract, 4, 4>(out, in[0], in[1], size, stride);
-    case LbVmOp::MultiplyF1: return arithmetic<Arith::Multiply, 1, 1>(out, in[0], in[1], size, stride);
-    case LbVmOp::MultiplyF2: return arithmetic<Arith::Multiply, 2, 2>(out, in[0], in[1], size, stride);
-    case LbVmOp::MultiplyF3: return arithmetic<Arith::Multiply, 3, 3>(out, in[0], in[1], size, stride);
-    case LbVmOp::MultiplyF4: return arithmetic<Arith::Multiply, 4, 4>(out, in[0], in[1], size, stride);
-    case LbVmOp::MultiplyF2F1: return arithmetic<Arith::Multiply, 2, 1>(out, in[0], in[1], size, stride);
-    case LbVmOp::MultiplyF3F1: return arithmetic<Arith::Multiply, 3, 1>(out, in[0], in[1], size, stride);
-    case LbVmOp::MultiplyF4F1: return arithmetic<Arith::Multiply, 4, 1>(out, in[0], in[1], size, stride);
-    case LbVmOp::DivideF1: return arithmetic<Arith::Divide, 1, 1>(out, in[0], in[1], size, stride);
-    case LbVmOp::DivideF2: return arithmetic<Arith::Divide, 2, 2>(out, in[0], in[1], size, stride);
-    case LbVmOp::DivideF3: return arithmetic<Arith::Divide, 3, 3>(out, in[0], in[1], size, stride);
-    case LbVmOp::DivideF4: return arithmetic<Arith::Divide, 4, 4>(out, in[0], in[1], size, stride);
-    case LbVmOp::DivideF2F1: return arithmetic<Arith::Divide, 2, 1>(out, in[0], in[1], size, stride);
-    case LbVmOp::DivideF3F1: return arithmetic<Arith::Divide, 3, 1>(out, in[0], in[1], size, stride);
-    case LbVmOp::DivideF4F1: return arithmetic<Arith::Divide, 4, 1>(out, in[0], in[1], size, stride);
+    case LbVmOp::AddF1: return arithmetic<vm_formula::Add, 1, 1>(out, in[0], in[1], size, stride);
+    case LbVmOp::AddF2: return arithmetic<vm_formula::Add, 2, 2>(out, in[0], in[1], size, stride);
+    case LbVmOp::AddF3: return arithmetic<vm_formula::Add, 3, 3>(out, in[0], in[1], size, stride);
+    case LbVmOp::AddF4: return arithmetic<vm_formula::Add, 4, 4>(out, in[0], in[1], size, stride);
+    case LbVmOp::SubtractF1: return arithmetic<vm_formula::Sub, 1, 1>(out, in[0], in[1], size, stride);
+    case LbVmOp::SubtractF2: return arithmetic<vm_formula::Sub, 2, 2>(out, in[0], in[1], size, stride);
+    case LbVmOp::SubtractF3: return arithmetic<vm_formula::Sub, 3, 3>(out, in[0], in[1], size, stride);
+    case LbVmOp::SubtractF4: return arithmetic<vm_formula::Sub, 4, 4>(out, in[0], in[1], size, stride);
+    case LbVmOp::MultiplyF1: return arithmetic<vm_formula::Mul, 1, 1>(out, in[0], in[1], size, stride);
+    case LbVmOp::MultiplyF2: return arithmetic<vm_formula::Mul, 2, 2>(out, in[0], in[1], size, stride);
+    case LbVmOp::MultiplyF3: return arithmetic<vm_formula::Mul, 3, 3>(out, in[0], in[1], size, stride);
+    case LbVmOp::MultiplyF4: return arithmetic<vm_formula::Mul, 4, 4>(out, in[0], in[1], size, stride);
+    case LbVmOp::MultiplyF2F1: return arithmetic<vm_formula::Mul, 2, 1>(out, in[0], in[1], size, stride);
+    case LbVmOp::MultiplyF3F1: return arithmetic<vm_formula::Mul, 3, 1>(out, in[0], in[1], size, stride);
+    case LbVmOp::MultiplyF4F1: return arithmetic<vm_formula::Mul, 4, 1>(out, in[0], in[1], size, stride);
+    case LbVmOp::DivideF1: return arithmetic<vm_formula::Div, 1, 1>(out, in[0], in[1], size, stride);
+    case LbVmOp::DivideF2: return arithmetic<vm_formula::Div, 2, 2>(out, in[0], in[1], size, stride);
+    case LbVmOp::DivideF3: return arithmetic<vm_formula::Div, 3, 3>(out, in[0], in[1], size, stride);
+    case LbVmOp::DivideF4: return arithmetic<vm_formula::Div, 4, 4>(out, in[0], in[1], size, stride);
+    case LbVmOp::DivideF2F1: return arithmetic<vm_formula::Div, 2, 1>(out, in[0], in[1], size, stride);
+    case LbVmOp::DivideF3F1: return arithmetic<vm_formula::Div, 3, 1>(out, in[0], in[1], size, stride);
+    case LbVmOp::DivideF4F1: return arithmetic<vm_formula::Div, 4, 1>(out, in[0], in[1], size, stride);
     case LbVmOp::AddI32:
     case LbVmOp::SubtractI32:
     case LbVmOp::MultiplyI32:

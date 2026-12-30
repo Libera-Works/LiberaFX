@@ -22,8 +22,8 @@ NOTE = "// Generated from Core/Shared/Vm/Formulas.lsl by Tools/Write-VmFormulas.
 MAX_INPUTS = 5
 ERRORS = ("InvalidArgument", "DivideByZero", "NonFinite")
 
-OPERATION = re.compile(r"^// operation (\w+): (?:no node|nodes? (\d+(?:, \d+)*))$")
-FIELD = re.compile(r"^// (gpu|packet|shared|precision|allowed|error|result|terms|tolerance): (.+)$")
+OPERATION = re.compile(r"^// operation (\w+): (?:(no node|table operation)|nodes? (\d+(?:, \d+)*))$")
+FIELD = re.compile(r"^// (gpu|rule|packet|shared|precision|allowed|error|result|terms|tolerance): (.+)$")
 FUNCTION = re.compile(r"^(float[34]?) LiberaFormula(\w+)\(([^)]*)\)")
 LANES = {"float": 1, "float3": 3, "float4": 4}
 FLOAT = re.compile(r"(?<![\w.])(\d+\.\d+(?:e[-+]?\d+)?)(?![\w.])")
@@ -50,7 +50,7 @@ def parse(text: str, gpu_numbers: dict[str, int]) -> list[dict]:
         if match := OPERATION.match(line):
             if current:
                 raise Problem(f"{current['name']}: no function follows its description")
-            current = {"name": match[1], "nodes": [int(node) for node in (match[2] or "0").split(", ")]}
+            current = {"name": match[1], "nodes": [int(node) for node in (match[3] or "0").split(", ")], "table": match[2] == "table operation"}
         elif current is not None and (match := FIELD.match(line)):
             if match[1] in current:
                 raise Problem(f"{current['name']}: {match[1]} is given twice")
@@ -134,8 +134,10 @@ def finish(operation: dict, result: str, parameters: str, gpu_numbers: dict[str,
                       f"no GPU instruction of that name in {OPERATIONS.name}; say `gpu: formula` or `gpu: none`"))
     if "gpu" in operation and "packet" in operation:
         raise Problem(f"{name}: packet is only for a GPU instruction")
+    if operation.get("rule", "own") != "own" or "rule" in operation and ("gpu" in operation or "packet" in operation):
+        raise Problem(f"{name}: rule can only be `own`, for a GPU instruction with the function's own inputs")
     graph = None
-    if operation.get("gpu") == "formula" or fixed or operation["nodes"] == [0]:
+    if operation.get("gpu") == "formula" or fixed or operation["nodes"] == [0] and not operation["table"]:
         graph = graph_text(name, operation["body"], inputs)
     return operation | {"type": vector, "lanes": lanes, "resultLanes": LANES[result], "inputs": inputs, "packet": packet, "fixed": fixed, "operands": operands, "graph": graph, "gpu": gpu_numbers.get(name), "tolerance": int(operation["tolerance"])}
 
@@ -259,7 +261,7 @@ def render_cpu(operations: list[dict]) -> str:
               "    std::uint8_t narrow[2]; // the nodes for 2 and 3 lanes, else 0",
               "    std::uint8_t inputCount;", "    std::uint8_t operandCount;",
               f"    std::uint8_t packet[{MAX_INPUTS}];", "    std::uint8_t inputsPerOperand[4]; // 2: the input and the next one are the operand's x and y", "    std::uint8_t fixedInput;", "    float fixedValue;", "    bool finite;", "    Result error;",
-              "    float (*terms)(const float* inputs) noexcept;", "    std::uint32_t gpuTolerance;", "};",
+              "    float (*terms)(const float* inputs) noexcept;", "    std::uint32_t gpuTolerance;", "    bool ownRule; // the GPU does not give 0 for each error of the CPU", "};",
               f"inline constexpr LbVmFormulaInfo kLbVmFormulas[{len(operations)}] = {{"]
     for operation in operations:
         order = [str(operation["inputs"].index(names[0])) for names in operation["operands"]]
@@ -267,7 +269,7 @@ def render_cpu(operations: list[dict]) -> str:
         lines.append(f'    {{"{operation["name"]}", {operation["nodes"][-1]}, {"kLbVmNoInstruction" if operation["gpu"] is None else operation["gpu"]}, {operation["lanes"]}, {operation["resultLanes"]}, '
                      f'{{{", ".join(map(str, operation["nodes"][:-1] or [0, 0]))}}}, {len(operation["inputs"])}, {len(order)}, {{{", ".join(order)}}}, {{{", ".join(str(len(names)) for names in operation["operands"][:4])}}}, '
                      f'{fixed[0][0]}, {fixed[0][1]}, {"true" if "result" in operation else "false"}, '
-                     f'Result::{operation.get("error", ERRORS[0])}, {operation["name"] + "::termsOf" if "terms" in operation else "nullptr"}, {operation["tolerance"]}}},')
+                     f'Result::{operation.get("error", ERRORS[0])}, {operation["name"] + "::termsOf" if "terms" in operation else "nullptr"}, {operation["tolerance"]}, {"true" if "rule" in operation else "false"}}},')
     return "\n".join(lines + ["};", "} // namespace liberafx::vm_formula", ""])
 
 
@@ -279,6 +281,9 @@ def render_gpu(operations: list[dict]) -> str:
              "bool LiberaFinite(float4 v) { return LiberaFinite(v.x) && LiberaFinite(v.y) && LiberaFinite(v.z) && LiberaFinite(v.w); }"]
     for operation in operations:
         if "gpu" not in operation or operation["gpu"] is None:
+            continue
+        if "rule" in operation:
+            lines += ["", *operation["body"]]
             continue
         allowed = [f"LiberaFinite({name})" for name in operation["packet"]]
         if "allowed" in operation:

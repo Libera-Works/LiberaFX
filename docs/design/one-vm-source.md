@@ -156,7 +156,7 @@ allowed inputs and the tolerance. `Tools/Write-VmFormulas.py` writes `LbVmFormul
 | Multiply-add | Mad | one source; an instruction on both sides (GPU: 89) |
 | CPU only | ATan, ATan2, NormalizeRad, NormalizeDeg | in the same file, `gpu: none` |
 | Random | the mixer, the random word, the seeds of instances and particles | one source: `Random.lsl`, which `RandomCpp.cmake` writes as C++ (`LbRandom.generated.h`); same bits |
-| Table operations | Add, Subtract, Multiply, Divide | open |
+| Table operations | Add, Subtract, Multiply, Divide | one source; the CPU's two loops, the GPU VM and the pixel program call it. The GPU keeps its own rules around it (`rule: own`): a sum that is too large stays infinite, and Divide finds a quotient that is a whole number |
 | Constraints | contacts, friction, the step of a link | open, after the extension below |
 
 What the second group added to a description: `packet: x, size = 1.0` (the CPU's Floor has a step, the GPU's has not), `shared` (Lerp has one factor for all

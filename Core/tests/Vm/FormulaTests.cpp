@@ -57,11 +57,15 @@ auto sameBits(const float* left, const float* right, unsigned count) -> bool { r
 auto nodeOf(const LbVmFormulaInfo& formula, unsigned id) -> const CustomNodeDescriptor&
 {
     // An operation that only the GPU has as one: as a node of its own here, so the same tests run.
-    static const auto remap = vm_formula::descriptor<vm_formula::Remap>(0);
+    // So are the operations of the CPU's table, which have no node; the table itself is tested by liberafx_runtime_tests.
+    static const std::pair<std::string, CustomNodeDescriptor> others[] = {{"Remap", vm_formula::descriptor<vm_formula::Remap>(0)},
+        {"Add", vm_formula::descriptor<vm_formula::Add>(0)}, {"Sub", vm_formula::descriptor<vm_formula::Sub>(0)},
+        {"Mul", vm_formula::descriptor<vm_formula::Mul>(0)}, {"Div", vm_formula::descriptor<vm_formula::Div>(0)}};
     if (id == 0)
     {
-        LIBERAFX_CHECK(std::string{formula.name} == "Remap");
-        return remap;
+        const auto* other = std::find_if(std::begin(others), std::end(others), [&](const auto& entry) { return entry.first == formula.name; });
+        LIBERAFX_CHECK(other != std::end(others));
+        return other->second;
     }
     const std::uint8_t prefix[] = {0x74, 0x30, 0x5a, 0xc1, 0x91, 0xb2, 0x4c, 0x33, 0x8d, 0x44, 0, 0, 0, 0, 0};
     auto count = std::size_t{};
@@ -352,6 +356,7 @@ auto compareShader(const LbVmFormulaInfo& formula, const Case& entry) -> bool
     // LiberaFx.Converter.Gpu.Tests compares what the converter makes of other instructions with the record.
     if (formula.gpuInstruction == vm_formula::kLbVmNoInstruction) return true;
     if (formula.fixedInput != vm_formula::kLbVmNoInput && entry.inputs[formula.fixedInput] != formula.fixedValue) return true;
+    if (formula.ownRule && entry.status != Result::Ok) return true;
     const auto shader = shaderValues(formula, entry);
     const auto terms = formula.terms == nullptr ? 0.0 : double{formula.terms(entry.inputs)};
     for (auto lane = 0u; lane < formula.resultLanes; ++lane)

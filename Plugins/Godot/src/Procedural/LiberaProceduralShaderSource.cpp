@@ -470,6 +470,14 @@ bool LiberaFinite(float x) { return (asuint(x) & 0x7f800000u) != 0x7f800000u; }
 bool LiberaFinite(vec3 v) { return LiberaFinite(v.x) && LiberaFinite(v.y) && LiberaFinite(v.z); }
 bool LiberaFinite(vec4 v) { return LiberaFinite(v.x) && LiberaFinite(v.y) && LiberaFinite(v.z) && LiberaFinite(v.w); }
 
+float LiberaFormulaAdd(float x, float y) { return x + y; }
+
+float LiberaFormulaSub(float x, float y) { return x - y; }
+
+float LiberaFormulaMul(float x, float y) { return x * y; }
+
+float LiberaFormulaDiv(float x, float y) { return x / y; }
+
 float LiberaFormulaAbs(float x) { return abs(x); }
 float LiberaGpuAbs(float x)
 {
@@ -543,7 +551,8 @@ float LiberaGpuFrac(float x)
 }
 
 float LiberaFormulaCeil(float x) { return ceil(x); }
-float LiberaGpuCeil(float x)
+)LFX"
+R"LFX(float LiberaGpuCeil(float x)
 {
     return LiberaFinite(x) ? LiberaFormulaCeil(x) : 0.0;
 }
@@ -552,8 +561,7 @@ float LiberaFormulaSmoothstep(float x, float low, float high)
 {
     float t = (x - low) / (high - low);
     t = t > 0.0 ? (t < 1.0 ? t : 1.0) : 0.0;
-)LFX"
-R"LFX(    return t * t * (3.0 - 2.0 * t);
+    return t * t * (3.0 - 2.0 * t);
 }
 float LiberaGpuSmoothstep(float low, float high, float x)
 {
@@ -827,9 +835,9 @@ vec2 LiberaDistortionOffset(vec2 quadUv, vec2 screenRight, vec2 screenUp, vec2 n
 
 #ifndef LIBERA_IMPORT_EXPOSURE
 #define LIBERA_IMPORT_EXPOSURE
-// Light that does not depend on the camera's exposure (#284, docs/design/fluid-3d.md, "exposure compensation"): the one formula of every
 )LFX"
-R"LFX(// exposure compensation in a material. light x a mix of 1 and 1 / exposure, by compensation: 0 follows the exposure, 1 looks the same
+R"LFX(// Light that does not depend on the camera's exposure (#284, docs/design/fluid-3d.md, "exposure compensation"): the one formula of every
+// exposure compensation in a material. light x a mix of 1 and 1 / exposure, by compensation: 0 follows the exposure, 1 looks the same
 // at every exposure. exposure is what the engine multiplies this view's light by; 0 or less is a view that has none, as 1.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 vec3 LiberaExposureCompensation(vec3 light, float exposure, float compensation)
@@ -1094,11 +1102,11 @@ vec4 LiberaNoise(vec2 uv, uint kind, vec2 scale, uint seed, uint metric, uint oc
 // Tiles: 0 Hexagons, 1 Bricks, 2 Triangles, 3 Rhombuses. repeat.x is the number of tiles in a row, repeat.y the number of rows.
 
 // How far the middle of a tile is from its nearest edge, in the picture's width: the distance that counts as 1.
-float LiberaTileRadius(uint kind, vec2 repeat)
+)LFX"
+R"LFX(float LiberaTileRadius(uint kind, vec2 repeat)
 {
     if (kind == 1u) return 0.5 / max(repeat.x, repeat.y);
-)LFX"
-R"LFX(    if (kind == 2u) return 1.0 / (repeat.y + 2.0 * length(vec2(repeat.x, repeat.y * 0.5)));
+    if (kind == 2u) return 1.0 / (repeat.y + 2.0 * length(vec2(repeat.x, repeat.y * 0.5)));
     if (kind == 3u) return 0.5 / length(repeat);
     return 0.5 / max(repeat.x, length(vec2(repeat.x * 0.5, repeat.y * 0.75)));
 }
@@ -1312,9 +1320,9 @@ vec4 LiberaSphereTiles(vec2 uv, float parts, uint seed)
     float value = LiberaNoiseUnit(LiberaNoiseHash(vec2(column, ring), vec2(10.0 * parts, 4.0 * parts), seed ^ 0x68bc21ebu));
     // The middle: the arcs of the grid's point back to a direction.
     vec3 arcs = whole * (1.10714872 / parts);
-    vec3 middle = first * LiberaMathSin(arcs.x) + second * LiberaMathSin(arcs.y) + third * LiberaMathSin(arcs.z);
 )LFX"
-R"LFX(    float outward = length(vec2(middle.x, middle.z));
+R"LFX(    vec3 middle = first * LiberaMathSin(arcs.x) + second * LiberaMathSin(arcs.y) + third * LiberaMathSin(arcs.z);
+    float outward = length(vec2(middle.x, middle.z));
     float middleU = (sector + 0.5) * 0.2 - (low ? 0.1 : 0.0);
     if (outward > 0.00001) middleU = middleU + side * LiberaMathAtan2(middle.z, middle.x) * 0.159154943;
     float middleV = LiberaMathAtan2(outward, -middle.y) * 0.318309886;
@@ -1548,10 +1556,10 @@ float PixelScalar(uint op, float a, float b, float c)
         a = max(a, 0.000001);
         op = 26u;
     }
-    if (op == 6u) return b == 0.0 ? 0.0 : a / b;
-    if (op == 7u) return LiberaFormulaSin(a);
 )LFX"
-R"LFX(    if (op == 8u) return LiberaFormulaCos(a);
+R"LFX(    if (op == 6u) return b == 0.0 ? 0.0 : LiberaFormulaDiv(a, b);
+    if (op == 7u) return LiberaFormulaSin(a);
+    if (op == 8u) return LiberaFormulaCos(a);
     if (op == 22u) return LiberaFormulaRound(a);
     if (op == 24u) return b == 0.0 ? 0.0 : LiberaFormulaMod(a, b);
     if (op == 25u) return LiberaFormulaSign(a);
@@ -1825,10 +1833,10 @@ vec4 PixelLines(vec2 uv, uint table, bool isRound)
             uint ends = uint(how.z);
             for (uint side = 0u; side < 4u; ++side)
             {
-                if (side < 2u || (ends & (side == 2u ? 1u : 2u)) != 0u)
-                {
 )LFX"
-R"LFX(                    vec2 a = side == 0u ? left.xy : side == 1u ? right.xy : side == 2u ? left.xy : left.zw;
+R"LFX(                if (side < 2u || (ends & (side == 2u ? 1u : 2u)) != 0u)
+                {
+                    vec2 a = side == 0u ? left.xy : side == 1u ? right.xy : side == 2u ? left.xy : left.zw;
                     vec2 b = side == 0u ? left.zw : side == 1u ? right.zw : side == 2u ? right.xy : right.zw;
                     vec2 nearest = PixelLineNear(p, a, b);
                     float fall = side == 2u ? how.x : side == 3u ? how.y : mix(how.x, how.y, nearest.y);
@@ -2060,9 +2068,9 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
 // What a Procedural Material's Blend does with a pixel's opacity (docs/design/opaque-masked.md), one rule for every engine.
 // surface: procedural_adapter::surfaceValue (LbProceduralAdapter.h): -2 Alpha or Additive, -1 Opaque, else a masked
 // material's cutoff. Portable Libera shader source: see docs/design/shader-sdk.md.
-// Whether a masked material leaves the pixel out: it draws where the opacity is the cutoff or more.
 )LFX"
-R"LFX(bool LiberaSurfaceCut(float opacity, float surface) { return surface >= 0.0 && !(opacity >= surface); }
+R"LFX(// Whether a masked material leaves the pixel out: it draws where the opacity is the cutoff or more.
+bool LiberaSurfaceCut(float opacity, float surface) { return surface >= 0.0 && !(opacity >= surface); }
 // What is blended: an opaque material, and what a masked one keeps, covers all of the pixel.
 float LiberaSurfaceOpacity(float opacity, float surface) { return surface > -1.5 ? 1.0 : opacity; }
 #endif

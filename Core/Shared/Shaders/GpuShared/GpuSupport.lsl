@@ -9,6 +9,10 @@ bool LiberaGpuIsFinite(float2 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsF
 bool LiberaGpuIsFinite(float3 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y) && LiberaGpuIsFinite(a.z); }
 bool LiberaGpuIsFinite(float4 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y) && LiberaGpuIsFinite(a.z) && LiberaGpuIsFinite(a.w); }
 float LiberaGpuFiniteOrZero(float a) { return LiberaGpuIsFinite(a) ? a : 0.0; }
+// A sum or product that is too large stays infinite: these run too often for a test of their result.
+float4 LiberaGpuAdd(float4 a, float4 b) { return float4(LiberaFormulaAdd(a.x, b.x), LiberaFormulaAdd(a.y, b.y), LiberaFormulaAdd(a.z, b.z), LiberaFormulaAdd(a.w, b.w)); }
+float4 LiberaGpuSub(float4 a, float4 b) { return float4(LiberaFormulaSub(a.x, b.x), LiberaFormulaSub(a.y, b.y), LiberaFormulaSub(a.z, b.z), LiberaFormulaSub(a.w, b.w)); }
+float4 LiberaGpuMul(float4 a, float4 b) { return float4(LiberaFormulaMul(a.x, b.x), LiberaFormulaMul(a.y, b.y), LiberaFormulaMul(a.z, b.z), LiberaFormulaMul(a.w, b.w)); }
 int LiberaGpuDiv(int a, int b) { if (b == 0) return 0; if (a == (-2147483647 - 1) && b == -1) return (-2147483647 - 1); return a / b; }
 uint LiberaGpuDiv(uint a, uint b) { return b == 0u ? 0u : a / b; }
 // #562: a graphics card may give a quotient that is a whole number as the number just below it (180 / 30 = 5.9999995), and Floor
@@ -16,7 +20,7 @@ uint LiberaGpuDiv(uint a, uint b) { return b == 0u ? 0u : a / b; }
 float LiberaGpuDiv(float a, float b)
 {
     if (b == 0.0) return 0.0;
-    float quotient = a / b;
+    float quotient = LiberaFormulaDiv(a, b);
     float whole = round(quotient);
     return whole * b == a ? whole : quotient;
 }

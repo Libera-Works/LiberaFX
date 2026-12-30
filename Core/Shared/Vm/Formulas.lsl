@@ -8,9 +8,11 @@
 // each lane of a vector. A function of float4 (or float3) is for whole vectors; a node with fewer lanes gives 0 for the others.
 // Above each function:
 //   operation NAME: id of the CPU node (of float4: the nodes for 2, 3 and 4 lanes); the GPU instruction has the same name in
-//              Editor/Assets/Vm/Operations.json. `no node`: only the GPU has the operation as one
+//              Editor/Assets/Vm/Operations.json. `no node`: only the GPU has the operation as one. `table operation`: the CPU has it as
+//              operations of its table (LbCpuParticleBatchKernels.cpp, LbVfxInstanceEvaluation.cpp), which call the function
 //   gpu:       for a node without a GPU instruction. `formula`: the converter makes it of other instructions, so the function is one
 //              expression. `none`: only the CPU has the node
+//   rule:      `own`: the function LiberaGpuNAME around it is written by hand in GpuSupport.lsl, because its rule for errors is another one
 //   packet:    the parameters in the order of the GPU instruction's operands, if it is another order. NAME = NUMBER: the
 //              instruction has no such operand, and the GPU always calculates with that number. (LOW, HIGH): one operand, a float2
 //   shared:    the last parameter, when the node has one number of it for all lanes of a vector
@@ -26,6 +28,29 @@
 //   terms:     for a sum: the size of its terms. The float steps are then those of this size, because two large terms can leave a
 //              small result, and a card may round them once less (a fused multiply-add)
 // The CPU gives the recorded bits exactly. A changed result is a changed operation: it needs a decision and a release note.
+
+// The four operations that nearly every program has. The GPU does not look whether a sum or a product is finite.
+// operation Add: table operation
+// rule: own
+// tolerance: 0
+float LiberaFormulaAdd(float x, float y) { return x + y; }
+
+// operation Sub: table operation
+// rule: own
+// tolerance: 0
+float LiberaFormulaSub(float x, float y) { return x - y; }
+
+// operation Mul: table operation
+// rule: own
+// tolerance: 0
+float LiberaFormulaMul(float x, float y) { return x * y; }
+
+// operation Div: table operation
+// rule: own
+// allowed: y != 0.0
+// error: DivideByZero
+// tolerance: 3
+float LiberaFormulaDiv(float x, float y) { return x / y; }
 
 // operation Abs: node 1
 // result: finite

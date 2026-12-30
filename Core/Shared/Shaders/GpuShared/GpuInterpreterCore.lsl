@@ -219,9 +219,9 @@ bool LiberaGpuPureOperation(uint op, uint type, uint4 first, uint4 second,
             float4 z = float4(0.0, 0.0, 0.0, 0.0);
             if (op == 9u || op == 89u) z = LiberaGpuFloatInput(c, second.x, type);
             float4 r;
-            if (op == 3u) r = x + y;
-            else if (op == 4u) r = x - y;
-            else if (op == 5u) r = x * y;
+            if (op == 3u) r = LiberaGpuAdd(x, y);
+            else if (op == 4u) r = LiberaGpuSub(x, y);
+            else if (op == 5u) r = LiberaGpuMul(x, y);
             else if (op == 6u) r = LiberaGpuDiv(x, y);
             else if (op == 9u) r = LiberaGpuClamp(x, y, z);
             else if (op == 10u) r = LiberaGpuMin(x, y);

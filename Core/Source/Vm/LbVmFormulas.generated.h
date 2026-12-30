@@ -30,6 +30,58 @@ inline bool LiberaFinite(float x) noexcept { return (gpu_reference::asuint(x) & 
 inline float LiberaRounded(float x) noexcept { return x; }
 inline float LiberaRounded(double x) noexcept { return math::deterministic::toFloat(x); }
 
+inline float LiberaFormulaAdd(float x, float y) { return x + y; }
+struct Add final
+{
+    static constexpr unsigned kInputs = 2;
+    static constexpr bool kLimited = false;
+    static constexpr bool kFinite = false;
+    static constexpr bool kVector = false;
+    static constexpr bool kShared = false;
+    static constexpr Result kError = Result::InvalidArgument;
+    static bool allowed(float, float) noexcept { return true; }
+    template <typename... Inputs> static float value(Inputs... inputs) noexcept { return LiberaFormulaAdd(inputs...); }
+};
+
+inline float LiberaFormulaSub(float x, float y) { return x - y; }
+struct Sub final
+{
+    static constexpr unsigned kInputs = 2;
+    static constexpr bool kLimited = false;
+    static constexpr bool kFinite = false;
+    static constexpr bool kVector = false;
+    static constexpr bool kShared = false;
+    static constexpr Result kError = Result::InvalidArgument;
+    static bool allowed(float, float) noexcept { return true; }
+    template <typename... Inputs> static float value(Inputs... inputs) noexcept { return LiberaFormulaSub(inputs...); }
+};
+
+inline float LiberaFormulaMul(float x, float y) { return x * y; }
+struct Mul final
+{
+    static constexpr unsigned kInputs = 2;
+    static constexpr bool kLimited = false;
+    static constexpr bool kFinite = false;
+    static constexpr bool kVector = false;
+    static constexpr bool kShared = false;
+    static constexpr Result kError = Result::InvalidArgument;
+    static bool allowed(float, float) noexcept { return true; }
+    template <typename... Inputs> static float value(Inputs... inputs) noexcept { return LiberaFormulaMul(inputs...); }
+};
+
+inline float LiberaFormulaDiv(float x, float y) { return x / y; }
+struct Div final
+{
+    static constexpr unsigned kInputs = 2;
+    static constexpr bool kLimited = true;
+    static constexpr bool kFinite = false;
+    static constexpr bool kVector = false;
+    static constexpr bool kShared = false;
+    static constexpr Result kError = Result::DivideByZero;
+    static bool allowed(float, float y) noexcept { return y != 0.0f; }
+    template <typename... Inputs> static float value(Inputs... inputs) noexcept { return LiberaFormulaDiv(inputs...); }
+};
+
 inline float LiberaFormulaAbs(float x) { return abs(x); }
 struct Abs final
 {
@@ -707,46 +759,51 @@ struct LbVmFormulaInfo final
     Result error;
     float (*terms)(const float* inputs) noexcept;
     std::uint32_t gpuTolerance;
+    bool ownRule; // the GPU does not give 0 for each error of the CPU
 };
-inline constexpr LbVmFormulaInfo kLbVmFormulas[39] = {
-    {"Abs", 1, 19, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0},
-    {"Sign", 4, 25, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0},
-    {"Floor", 2, 20, 1, 1, {0, 0}, 2, 1, {0}, {1}, 1, 1.0f, false, Result::DivideByZero, nullptr, 0},
-    {"Round", 3, 22, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0},
-    {"Sqrt", 5, 27, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::NonFinite, nullptr, 4},
-    {"Min", 18, 10, 1, 1, {0, 0}, 2, 2, {0, 1}, {1, 1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0},
-    {"Max", 19, 11, 1, 1, {0, 0}, 2, 2, {0, 1}, {1, 1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0},
-    {"Clamp", 20, 9, 1, 1, {0, 0}, 3, 3, {0, 1, 2}, {1, 1, 1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0},
-    {"Lerp", 21, 30, 1, 1, {0, 0}, 3, 3, {0, 1, 2}, {1, 1, 1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, Lerp::termsOf, 4},
-    {"Frac", 49, 23, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 1},
-    {"Ceil", 50, 21, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0},
-    {"Smoothstep", 53, 31, 1, 1, {0, 0}, 3, 3, {1, 2, 0}, {1, 1, 1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 8},
-    {"EaseSpeeds", 66, 88, 1, 1, {0, 0}, 3, 3, {0, 1, 2}, {1, 1, 1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, EaseSpeeds::termsOf, 4},
-    {"Saturate", 55, 36, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0},
-    {"Dot", 32, 33, 4, 1, {26, 29}, 2, 2, {0, 1}, {1, 1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, Dot::termsOf, 4},
-    {"Cross", 34, 34, 3, 3, {0, 0}, 2, 2, {0, 1}, {1, 1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, Cross::termsOf, 4},
-    {"Length", 31, 13, 4, 1, {25, 28}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, nullptr, 8},
-    {"Normalize", 33, 12, 4, 4, {27, 30}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 12},
-    {"Mod", 48, 24, 1, 1, {0, 0}, 2, 2, {0, 1}, {1, 1}, kLbVmNoInput, 0.0f, true, Result::DivideByZero, nullptr, 0},
-    {"Sin", 9, 7, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, Sin::termsOf, 4},
-    {"Cos", 10, 8, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, Cos::termsOf, 4},
-    {"Exp", 51, 28, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, nullptr, 8},
-    {"Log", 7, 29, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::NonFinite, Log::termsOf, 8},
-    {"Pow", 6, 26, 1, 1, {0, 0}, 2, 2, {0, 1}, {1, 1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, nullptr, 256},
-    {"Ease", 58, 48, 1, 1, {0, 0}, 2, 2, {0, 1}, {1, 1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, Ease::termsOf, 32},
-    {"Remap", 0, 32, 1, 1, {0, 0}, 5, 3, {0, 1, 3}, {1, 2, 2}, kLbVmNoInput, 0.0f, false, Result::DivideByZero, Remap::termsOf, 8},
-    {"InverseLerp", 54, kLbVmNoInstruction, 1, 1, {0, 0}, 3, 3, {0, 1, 2}, {1, 1, 1}, kLbVmNoInput, 0.0f, false, Result::DivideByZero, nullptr, 4},
-    {"Step", 56, kLbVmNoInstruction, 1, 1, {0, 0}, 2, 2, {0, 1}, {1, 1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0},
-    {"Truncate", 57, kLbVmNoInstruction, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0},
-    {"Mad", 22, 89, 1, 1, {0, 0}, 3, 3, {0, 1, 2}, {1, 1, 1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, Mad::termsOf, 2},
-    {"DegToRad", 14, kLbVmNoInstruction, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 1},
-    {"RadToDeg", 15, kLbVmNoInstruction, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, nullptr, 1},
-    {"Tan", 11, kLbVmNoInstruction, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, Tan::termsOf, 16},
-    {"Exp2", 52, kLbVmNoInstruction, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, nullptr, 256},
-    {"Log10", 8, kLbVmNoInstruction, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::NonFinite, Log10::termsOf, 8},
-    {"ATan", 12, kLbVmNoInstruction, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0},
-    {"ATan2", 13, kLbVmNoInstruction, 1, 1, {0, 0}, 2, 2, {0, 1}, {1, 1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0},
-    {"NormalizeRad", 16, kLbVmNoInstruction, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0},
-    {"NormalizeDeg", 17, kLbVmNoInstruction, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0},
+inline constexpr LbVmFormulaInfo kLbVmFormulas[43] = {
+    {"Add", 0, 3, 1, 1, {0, 0}, 2, 2, {0, 1}, {1, 1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, nullptr, 0, true},
+    {"Sub", 0, 4, 1, 1, {0, 0}, 2, 2, {0, 1}, {1, 1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, nullptr, 0, true},
+    {"Mul", 0, 5, 1, 1, {0, 0}, 2, 2, {0, 1}, {1, 1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, nullptr, 0, true},
+    {"Div", 0, 6, 1, 1, {0, 0}, 2, 2, {0, 1}, {1, 1}, kLbVmNoInput, 0.0f, false, Result::DivideByZero, nullptr, 3, true},
+    {"Abs", 1, 19, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0, false},
+    {"Sign", 4, 25, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0, false},
+    {"Floor", 2, 20, 1, 1, {0, 0}, 2, 1, {0}, {1}, 1, 1.0f, false, Result::DivideByZero, nullptr, 0, false},
+    {"Round", 3, 22, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0, false},
+    {"Sqrt", 5, 27, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::NonFinite, nullptr, 4, false},
+    {"Min", 18, 10, 1, 1, {0, 0}, 2, 2, {0, 1}, {1, 1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0, false},
+    {"Max", 19, 11, 1, 1, {0, 0}, 2, 2, {0, 1}, {1, 1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0, false},
+    {"Clamp", 20, 9, 1, 1, {0, 0}, 3, 3, {0, 1, 2}, {1, 1, 1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0, false},
+    {"Lerp", 21, 30, 1, 1, {0, 0}, 3, 3, {0, 1, 2}, {1, 1, 1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, Lerp::termsOf, 4, false},
+    {"Frac", 49, 23, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 1, false},
+    {"Ceil", 50, 21, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0, false},
+    {"Smoothstep", 53, 31, 1, 1, {0, 0}, 3, 3, {1, 2, 0}, {1, 1, 1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 8, false},
+    {"EaseSpeeds", 66, 88, 1, 1, {0, 0}, 3, 3, {0, 1, 2}, {1, 1, 1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, EaseSpeeds::termsOf, 4, false},
+    {"Saturate", 55, 36, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0, false},
+    {"Dot", 32, 33, 4, 1, {26, 29}, 2, 2, {0, 1}, {1, 1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, Dot::termsOf, 4, false},
+    {"Cross", 34, 34, 3, 3, {0, 0}, 2, 2, {0, 1}, {1, 1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, Cross::termsOf, 4, false},
+    {"Length", 31, 13, 4, 1, {25, 28}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, nullptr, 8, false},
+    {"Normalize", 33, 12, 4, 4, {27, 30}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 12, false},
+    {"Mod", 48, 24, 1, 1, {0, 0}, 2, 2, {0, 1}, {1, 1}, kLbVmNoInput, 0.0f, true, Result::DivideByZero, nullptr, 0, false},
+    {"Sin", 9, 7, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, Sin::termsOf, 4, false},
+    {"Cos", 10, 8, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, Cos::termsOf, 4, false},
+    {"Exp", 51, 28, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, nullptr, 8, false},
+    {"Log", 7, 29, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::NonFinite, Log::termsOf, 8, false},
+    {"Pow", 6, 26, 1, 1, {0, 0}, 2, 2, {0, 1}, {1, 1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, nullptr, 256, false},
+    {"Ease", 58, 48, 1, 1, {0, 0}, 2, 2, {0, 1}, {1, 1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, Ease::termsOf, 32, false},
+    {"Remap", 0, 32, 1, 1, {0, 0}, 5, 3, {0, 1, 3}, {1, 2, 2}, kLbVmNoInput, 0.0f, false, Result::DivideByZero, Remap::termsOf, 8, false},
+    {"InverseLerp", 54, kLbVmNoInstruction, 1, 1, {0, 0}, 3, 3, {0, 1, 2}, {1, 1, 1}, kLbVmNoInput, 0.0f, false, Result::DivideByZero, nullptr, 4, false},
+    {"Step", 56, kLbVmNoInstruction, 1, 1, {0, 0}, 2, 2, {0, 1}, {1, 1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0, false},
+    {"Truncate", 57, kLbVmNoInstruction, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0, false},
+    {"Mad", 22, 89, 1, 1, {0, 0}, 3, 3, {0, 1, 2}, {1, 1, 1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, Mad::termsOf, 2, false},
+    {"DegToRad", 14, kLbVmNoInstruction, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 1, false},
+    {"RadToDeg", 15, kLbVmNoInstruction, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, nullptr, 1, false},
+    {"Tan", 11, kLbVmNoInstruction, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, Tan::termsOf, 16, false},
+    {"Exp2", 52, kLbVmNoInstruction, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, nullptr, 256, false},
+    {"Log10", 8, kLbVmNoInstruction, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::NonFinite, Log10::termsOf, 8, false},
+    {"ATan", 12, kLbVmNoInstruction, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0, false},
+    {"ATan2", 13, kLbVmNoInstruction, 1, 1, {0, 0}, 2, 2, {0, 1}, {1, 1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0, false},
+    {"NormalizeRad", 16, kLbVmNoInstruction, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0, false},
+    {"NormalizeDeg", 17, kLbVmNoInstruction, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0, false},
 };
 } // namespace liberafx::vm_formula

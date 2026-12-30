@@ -39,16 +39,26 @@ class Formulas(unittest.TestCase):
         self.assertIn("inline float LiberaFormulaHalf(float x) { return x * 0.5f; }", cpu)
         self.assertIn("static bool allowed(float) noexcept { return true; }", cpu)
         self.assertIn("static bool allowed(float, float edge) noexcept { return edge != 1.0e-3f; }", cpu)
-        self.assertIn('{"Step", 2, 8, 1, 1, {0, 0}, 2, 2, {1, 0}, {1, 1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, nullptr, 4},', cpu)
+        self.assertIn('{"Step", 2, 8, 1, 1, {0, 0}, 2, 2, {1, 0}, {1, 1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, nullptr, 4, false},', cpu)
         self.assertIn("float LiberaGpuStep(float edge, float x)", gpu)
         self.assertIn("float value = LiberaFinite(edge) && LiberaFinite(x) && edge != 1.0e-3 ? LiberaFormulaStep(x, edge) : 0.0;", gpu)
         self.assertIn("return LiberaFinite(value) ? value : 0.0;", gpu)
         self.assertNotIn("0.5f", gpu)
 
+    def test_an_operation_of_the_cpu_table(self):
+        text = "// operation Half: table operation\n// rule: own\n// tolerance: 0\nfloat LiberaFormulaHalf(float x) { return x * 0.5; }\n"
+        operations = tool.parse(text, NUMBERS)
+        gpu = tool.render_gpu(operations)
+        self.assertIn("float LiberaFormulaHalf(float x)", gpu)
+        self.assertNotIn("LiberaGpuHalf", gpu)
+        self.assertNotIn("Half", tool.render_graph(operations))
+        self.assertIn("nullptr, 0, true},", tool.render_cpu(operations))
+        self.refuse(text.replace("rule: own", "rule: other"), "rule can only be `own`")
+
     def test_an_input_that_the_gpu_does_not_have(self):
         operations = tool.parse(MIX, NUMBERS)
         cpu, gpu = tool.render_cpu(operations), tool.render_gpu(operations)
-        self.assertIn('{"Mix", 3, 9, 1, 1, {0, 0}, 3, 2, {0, 1}, {1, 1}, 2, 0.5f, false, Result::DivideByZero, Mix::termsOf, 2},', cpu)
+        self.assertIn('{"Mix", 3, 9, 1, 1, {0, 0}, 3, 2, {0, 1}, {1, 1}, 2, 0.5f, false, Result::DivideByZero, Mix::termsOf, 2, false},', cpu)
         self.assertIn("static constexpr bool kShared = true;", cpu)
         self.assertIn("static float terms(float x, float y, float t) noexcept { return abs(x) + abs(y * t); }", cpu)
         self.assertIn("float LiberaGpuMix(float x, float y)\n{\n    float t = 0.5;\n", gpu)
@@ -65,8 +75,8 @@ class Formulas(unittest.TestCase):
     def test_vectors(self):
         operations = tool.parse(SUM + "\n" + TURN, NUMBERS)
         cpu, gpu = tool.render_cpu(operations), tool.render_gpu(operations)
-        self.assertIn('{"Sum", 6, 10, 4, 1, {4, 5}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, Sum::termsOf, 1},', cpu)
-        self.assertIn('{"Turn", 7, 11, 3, 3, {0, 0}, 2, 2, {0, 1}, {1, 1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0},', cpu)
+        self.assertIn('{"Sum", 6, 10, 4, 1, {4, 5}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, Sum::termsOf, 1, false},', cpu)
+        self.assertIn('{"Turn", 7, 11, 3, 3, {0, 0}, 2, 2, {0, 1}, {1, 1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0, false},', cpu)
         self.assertIn("static float4 value(const float4& v) noexcept { return float4(LiberaFormulaSum(v), 0.0f, 0.0f, 0.0f); }", cpu)
         self.assertIn("return terms(float4(inputs[0], inputs[1], inputs[2], inputs[3]));", cpu)
         self.assertIn("float LiberaGpuSum(float4 v)", gpu)

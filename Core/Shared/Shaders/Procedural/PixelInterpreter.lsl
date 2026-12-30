@@ -178,7 +178,7 @@ float PixelScalar(uint op, float a, float b, float c)
         a = max(a, 0.000001);
         op = 26u;
     }
-    if (op == 6u) return b == 0.0 ? 0.0 : a / b;
+    if (op == 6u) return b == 0.0 ? 0.0 : LiberaFormulaDiv(a, b);
     if (op == 7u) return LiberaFormulaSin(a);
     if (op == 8u) return LiberaFormulaCos(a);
     if (op == 22u) return LiberaFormulaRound(a);
