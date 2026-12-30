@@ -156,6 +156,10 @@
 - Making cards beforehand in idle time gained nothing in a release build.
 - Open: the longest pause of a first visit is about 0.1 s, and about half of it is the garbage collector. Only fewer controls in a card make that smaller; another size of its first generation did not in a short trial.
 
+## Names of nodes and pins in help texts (#576)
+
+- **A help text holds the key of a node, pin or setting, not its name; the name in the chosen node language is put in when the text is shown (user, 2026-12-30).** *Why:* the language of the node names is chosen apart from that of the window, so a name written in the text would not match the screen, and a renamed node would leave old names behind.
+
 ## Formula in a number field (#621, after the release)
 
 - **A number field takes numbers only until its row is switched to a formula (user, 2026-12-30).** One `fx` button for each row, never one for each of X, Y, Z and W. *Why:* numbers and text always mixed confuse, and four buttons in a row are a nuisance.
