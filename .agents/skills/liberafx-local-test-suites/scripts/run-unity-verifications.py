@@ -114,6 +114,12 @@ class Timings:
             pass
 
 
+def lost_memory(log: Path) -> str:
+    """What Unity says at its end about buffers that nobody released (and only then; the line has the number of them)."""
+    found = re.search(r'Leak Detected : (\w+ allocates \d+ individual allocations)', log.read_text(encoding='utf-8', errors='replace')) if log.is_file() else None
+    return f'memory was left behind: {found[1]}' if found else ''
+
+
 class Runner:
     def __init__(self, options: argparse.Namespace):
         self.options, self.repo, self.output, self.project = options, options.repo, options.output, options.unity_project
@@ -263,6 +269,8 @@ class Runner:
         if not ended.passed:
             result.detail = {'': f'{ended.text()}; {log}', 'timeout': f'timeout after {seconds}s; {log}',
                              'shaders': f'timeout while compiling shaders after {seconds}s (the warm-up missed a variant); {log}'}[ended.why]
+        elif lost := lost_memory(log):
+            result.result, result.detail = 'FAIL', f'exit 0, but {lost}; {log}'
         else:
             self.look_for_skip(result, log)
         reports = self.keep_reports(ready.short, [file for file, state in text_files(project, ready.artifacts).items() if before.get(file) != state])
@@ -317,11 +325,16 @@ class Runner:
             part.write_text('\n'.join(lines) + '\n', encoding='utf-8')
             test_captures.complete_capture(one.captures, not outcome.passed)
             why[method] = [] if outcome.passed else self.explain(method, part, outcome.reports)
-        red = not all(outcome.passed for outcome in outcomes.values())
+        lost = lost_memory(log)   # one of them, so each runs again alone
+        if lost:
+            print(f'Group {number}: {lost}; {log}')
+        red = bool(lost) or not all(outcome.passed for outcome in outcomes.values())
         print(f"Group {number}: {'RED, each one runs again alone' if red else 'green'}, {time.monotonic() - begin:.0f}s")
         for place, method in enumerate(methods):
             if not given or method == methods[-1]:
                 self.judge(method, methods[:place], outcomes[method], red, why[method], given)
+        if lost and not any(result.test in methods and result.result == 'FAIL' for result in self.results):
+            self.add(Result(f'(group {number})', 'FAIL', detail=f'{lost}, but no member alone; {log}'), f'_group-{number}')
 
     def judge(self, method: str, before: list[str], outcome: unity_groups.Outcome, red: bool, why: list[str], given: str) -> None:
         short = short_name(method)

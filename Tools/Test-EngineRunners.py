@@ -347,6 +347,18 @@ def unity(root: Path) -> None:
           'Unity: a warm-up with import errors marks the template broken and drops the Library')
 
 
+def unity_lost_memory(root: Path) -> None:
+    """Buffers that nobody released: Unity says it at its end and passes all the same."""
+    repo, project = root / 'repo', unity_files(root)
+    write(repo / 'Plugins/Unity/Editor/Tests/verifications.json', json.dumps({'verifications': {'N.Good.Run': {}, 'N.Lost.Run': {}}}))
+    bench = Bench(root / 'bench', 'run-unity-verifications', [
+        {'when': 'N.Lost.Run', 'out': ['Leak Detected : Persistent allocates 80 individual allocations. To find out more ...']}, {'when': '.'}])
+    code, _ = bench.run('--unity-exe', root / 'Unity', '--unity-project', project, '--fixtures', root / 'fixtures', '--repo', repo, '--output', root / 'out', '--no-warmup')
+    check(code == 1, 'Unity: a verification that leaves memory behind is no pass')
+    expect('Unity, memory', results(root / 'out', 'Method'), {
+        'N.Good.Run': ('PASS', '^$'), 'N.Lost.Run': ('FAIL', '^exit 0, but memory was left behind: Persistent allocates 80 ')})
+
+
 def unity_shards(root: Path) -> None:
     """How the entries are split; the children themselves are the same script with one worker."""
     module = load('run-unity-verifications')
@@ -747,7 +759,7 @@ def left_over(folder: Path) -> None:
 def main() -> int:
     root = Path(tempfile.mkdtemp(prefix='liberafx-runners-', dir=paths.scratch_root()))
     try:
-        for case in (memory_numbers, waits_for_memory, left_over, godot, unity, unity_shards, unity_staging, unreal, unreal_staging, dotnet, fixture_writers, fixture_second_attempt, gpu_canonical):
+        for case in (memory_numbers, waits_for_memory, left_over, godot, unity, unity_lost_memory, unity_shards, unity_staging, unreal, unreal_staging, dotnet, fixture_writers, fixture_second_attempt, gpu_canonical):
             (root / case.__name__).mkdir()
             case(root / case.__name__)
     finally:
