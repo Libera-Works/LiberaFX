@@ -351,6 +351,11 @@
           "ja": "SDK・ランタイムの詳細"
         },
         {
+          "path": "how-effects-run.html",
+          "en": "How an effect runs",
+          "ja": "エフェクトが動くしくみ"
+        },
+        {
           "path": "custom-engine.html",
           "en": "Integrate into your own engine",
           "ja": "独自エンジンへの組み込み"

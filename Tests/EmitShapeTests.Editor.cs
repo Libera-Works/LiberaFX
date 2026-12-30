@@ -189,6 +189,8 @@ internal static partial class EmitShapeTests
     private static void Capture(string directory)
     {
         Directory.CreateDirectory(directory);
+        var appearance = new ThemeSettingsService();
+        appearance.Apply(appearance.Current with { ColorScheme = ThemeSettingsService.SmokyQuartz });
         // Projects for the command line converter: a leaf from its inside (refused) and from its surface.
         foreach (var pick in new[] { "inside", "surface" })
         {

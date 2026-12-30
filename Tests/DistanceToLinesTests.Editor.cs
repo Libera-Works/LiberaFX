@@ -21,6 +21,11 @@ internal static partial class DistanceToLinesTests
     {
         var text = LocalizationService.Shared;
         var original = text.SelectedLanguage;
+        if (captureDirectory is not null) // the pictures of the documentation have the default colours
+        {
+            var appearance = new ThemeSettingsService();
+            appearance.Apply(appearance.Current with { ColorScheme = ThemeSettingsService.SmokyQuartz });
+        }
         try
         {
             text.SelectedLanguage = text.Languages.Single(item => item.Id == "en");
