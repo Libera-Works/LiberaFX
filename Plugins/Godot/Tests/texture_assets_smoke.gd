@@ -9,6 +9,8 @@ extends SceneTree
 
 const FIRST := "effects/fire_Slash_Procedural_Texture.exr"
 const EFFECT := "effects/fire.lfxp"
+# Not more: each Godot draws on the same GPU, and a slow one must keep up.
+const SIDE_BY_SIDE := 3
 
 var original: PackedByteArray
 var changed: PackedByteArray
@@ -16,6 +18,8 @@ var renamed: PackedByteArray
 var two: PackedByteArray
 var work: String
 var failures := 0
+var cases: Array[Callable] = []
+var mutex := Mutex.new()
 
 
 func _initialize() -> void:
@@ -28,20 +32,32 @@ func run() -> void:
 	renamed = FileAccess.get_file_as_bytes("res://TextureImportRenamed.lfxp")
 	two = FileAccess.get_file_as_bytes("res://TextureImportTwo.lfxp")
 	work = OS.get_cmdline_user_args()[0]
-	first_import_and_move()
-	compatibility()
-	effect_moved()
-	new_folder()
-	edited_and_deleted()
-	older_project_and_names()
-	equal_names()
-	two_effects()
-	open_editor()
-	settings()
+	cases = [open_editor, effect_moved, settings, first_import_and_move, two_effects, edited_and_deleted, older_project_and_names, compatibility, equal_names, new_folder]
+	var workers: Array[Thread] = []
+	for index in SIDE_BY_SIDE:
+		workers.append(Thread.new())
+		workers[-1].start(work_off)
+	for worker in workers:
+		while worker.is_alive():
+			await process_frame
+		worker.wait_to_finish()
 	await drawn()
 	if failures == 0:
 		print("PASS: Godot textures of an effect as files")
 	quit(0 if failures == 0 else 1)
+
+
+# Every case has projects of its own and mostly waits for a Godot that it started (about 75 in all, one after the other three minutes).
+func work_off() -> void:
+	while true:
+		mutex.lock()
+		var case: Variant = cases.pop_front()
+		mutex.unlock()
+		if case == null:
+			return
+		var begin := Time.get_ticks_msec()
+		(case as Callable).call()
+		print("CASE %s: %.0f s" % [(case as Callable).get_method(), (Time.get_ticks_msec() - begin) / 1000.0])
 
 
 func first_import_and_move() -> void:
@@ -508,6 +524,8 @@ func remove_tree(folder: String) -> void:
 func check(condition: bool, label: String) -> bool:
 	print(("ok   " if condition else "FAIL ") + label)
 	if not condition:
+		mutex.lock()
 		failures += 1
+		mutex.unlock()
 		push_error(label)
 	return condition
