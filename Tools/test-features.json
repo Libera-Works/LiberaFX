@@ -2340,12 +2340,15 @@
         "Editor/Services/Samples/ParticleSamples.TextReveal.cs",
         "Editor/Assets/Samples/CpuTextReveal.lfxproj",
         "Tests/TextPointTests.cs",
-        "Tests/PointSetCompilationTests.Text.cs"
+        "Tests/PointSetCompilationTests.Text.cs",
+        "Editor/Models/Graph/TextCapacityHints.cs",
+        "Editor/ViewModels/Graph/GraphWorkspaceViewModel.TextCapacity.cs",
+        "Tests/TextCapacityHintTests.cs"
       ],
       "dependsOn": ["point-sets"],
       "ui": ["--text-points"],
       "tests": {
-        "dotnet": ["--text-points", "--particle-samples", "--emit-shapes"]
+        "dotnet": ["--text-points", "--text-capacity-hints", "--particle-samples", "--emit-shapes"]
       },
       "alsoAsks": ["point_set_texture"]
     },

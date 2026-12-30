@@ -1820,6 +1820,12 @@ internal static class Program
             LiberaFx.Tests.CurveUniformHintTests.Run();
             return;
         }
+        if (args is ["--text-capacity-hints"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.TextCapacityHintTests.Run();
+            return;
+        }
         if (args is ["--emitter-matrix-hints"])
         {
             InitializeIsolatedUi();

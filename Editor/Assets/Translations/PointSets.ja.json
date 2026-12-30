@@ -149,6 +149,7 @@
   "PointSet.Domain.Curve": "曲線（u の位置）",
   "PointSet.Domain.Sweep": "曲線スイープ（時間で進む）",
   "PointSet.UniformWithRate": "{0}：「曲線に等間隔（バースト向け）」は、1 ステップで発生したパーティクルを曲線に等分します。{1} の Emission にはレートがあり、1 ステップに生まれるのは数個だけなので、いつも曲線の同じ数か所から出ます。レートで出すときは、曲線のどこからでも出る「表面（面積で選ぶ）」か、曲線をなぞる「曲線スイープ（時間で進む）」を選んでください。",
+  "PointSet.TextCapacity": "{0}：Text の Point Set「{1}」の点の数（{2} 個）が、このシステムの Capacity（{3}）を超えています。上限を超えた分は生まれないため、文字の一部が欠けます。Capacity を {2} 以上にするか、Text カードの「間隔」を大きくしてください。",
   "PointSet.Domain.Uniform": "曲線に等間隔（バースト向け）",
   "PointSet.Duration": "スイープの秒数",
   "PointSet.Attribute.Binormal": "従法線",
