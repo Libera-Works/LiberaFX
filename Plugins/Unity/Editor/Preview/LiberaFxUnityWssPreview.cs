@@ -308,7 +308,7 @@ namespace LiberaFx.Unity
         {
             foreach (var instance in Instances())
             {
-                UnityEngine.Object.DestroyImmediate(instance.gameObject);
+                LiberaFxEditModeEffects.Destroy(instance.gameObject);
             }
             copies.Clear();
             effect = null;

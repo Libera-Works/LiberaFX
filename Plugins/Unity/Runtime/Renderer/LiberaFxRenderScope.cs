@@ -876,9 +876,8 @@ namespace LiberaFx.Unity
             if (scopeObject) scopeObject.SetActive(false);
             foreach (var gpu in gpuPrograms)
             {
-                if (!gpu) continue;
-                gpu.StopSimulation();
-                gpu.Dispose();
+                if (gpu) gpu.StopSimulation();
+                gpu?.Dispose(); // also one whose object is gone: in edit mode Unity did not tell it
             }
             foreach (var producer in proceduralResources.Values) producer.Dispose();
             proceduralResources.Clear();

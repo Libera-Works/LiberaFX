@@ -62,6 +62,27 @@ namespace LiberaFx.Unity.Editor
             LiberaVerification.End(failure == null ? 0 : 1);
         }
 
+        // An effect that plays in edit mode, whose object the user deletes in the Hierarchy.
+        static void PlayAndDelete(byte[] package, Camera camera, string label)
+        {
+            var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
+            asset.SetPackageBytes(package);
+            var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
+            var owner = new GameObject("Deleted effect");
+            owner.SetActive(false);
+            var effect = owner.AddComponent<LiberaFxEffect>();
+            Require(effect.ConfigureForSession(asset, bindings, true) == NativeResult.Ok, label + ": " + effect.LastError);
+            effect.EffectCameraOverride = camera;
+            owner.SetActive(true);
+            Require(effect.Play() == NativeResult.Ok, label + ": " + effect.LastError);
+            Check(LiberaFxEditModeEffects.Count == 1, label + ": an effect that plays in edit mode is known.");
+            Object.DestroyImmediate(owner);
+            LiberaFxEditModeEffects.ReleaseDestroyed(); // the editor does it in its next update
+            Check(LiberaFxEditModeEffects.Count == 0 && effect.PlayingHost == null, label + ": a deleted effect was not released.");
+            Object.DestroyImmediate(asset);
+            Object.DestroyImmediate(bindings);
+        }
+
         static void Verify(byte[] package, string label)
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -126,6 +147,9 @@ namespace LiberaFx.Unity.Editor
             foreach (var gameObject in Resources.FindObjectsOfTypeAll<GameObject>())
                 if (gameObject.name.StartsWith("LIBERA FX", StringComparison.Ordinal)) left++;
             Check(left == 0, label + ": Dispose left " + left + " preview GameObjects.");
+            // In edit mode Unity calls no OnDestroy, so the buffers of an effect stay unless somebody releases them.
+            Check(LiberaFxEditModeEffects.Count == 0, label + ": " + LiberaFxEditModeEffects.Count + " effects of the preview were not released.");
+            PlayAndDelete(package, camera, label);
             Object.DestroyImmediate(camera.gameObject);
         }
 

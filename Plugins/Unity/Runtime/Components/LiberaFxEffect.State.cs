@@ -128,6 +128,9 @@ namespace LiberaFx.Unity
             failedWhenOff = false;
             if (player != 0) return NativeResult.Ok;
             inGame = game;
+#if UNITY_EDITOR
+            if (!Application.isPlaying) LiberaFxEditModeEffects.Add(this);
+#endif
             stage = game ? LiberaFxStage.Game : LiberaFxStage.Preview;
             heard = 0;
             if (game) LiberaFxSharedSimulation.KeepAlive(); // its frame tells the end, also of a play that cannot begin

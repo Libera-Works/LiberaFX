@@ -127,8 +127,8 @@ namespace LiberaFx.Unity
                 none.SetData(new Vector4[1]);
                 Application.quitting += Release;
 #if UNITY_EDITOR
-                UnityEditor.AssemblyReloadEvents.beforeAssemblyReload += Release;
-                UnityEditor.EditorApplication.quitting += Release;
+                UnityEditor.AssemblyReloadEvents.beforeAssemblyReload += ReleaseNow; // also on the way into Play
+                UnityEditor.EditorApplication.quitting += ReleaseNow; // it can quit in Play
 #endif
             }
             Shader.SetGlobalBuffer(BufferId, none);
@@ -143,6 +143,11 @@ namespace LiberaFx.Unity
             // Leaving Play raises Application.quitting too, and edit-mode draws still read the stand-in.
             if (UnityEditor.EditorApplication.isPlaying) return;
 #endif
+            ReleaseNow();
+        }
+
+        private static void ReleaseNow()
+        {
             none?.Release();
             none = null;
         }

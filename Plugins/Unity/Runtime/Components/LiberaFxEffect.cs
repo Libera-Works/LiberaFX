@@ -820,7 +820,19 @@ namespace LiberaFx.Unity
             ReleasePlayer(); // a failed effect stays Failed
         }
 
-        private void OnDestroy()
+        private void OnDestroy() => ReleaseEverything();
+
+#if UNITY_EDITOR
+        /// <summary>What OnDisable and OnDestroy do in a game, also for an object that is deleted already.</summary>
+        internal void ReleaseInEditMode()
+        {
+            LiberaFxEditModeEffects.Remove(this);
+            LiberaFxRenderViewFilter.RegisterMapper(this, false);
+            ReleaseEverything();
+        }
+#endif
+
+        private void ReleaseEverything()
         {
             ReleasePlayer();
             drawVisibility.Dispose();
