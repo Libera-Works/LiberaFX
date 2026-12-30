@@ -13,7 +13,7 @@
 namespace liberafx {
 namespace global_list_convert_detail {
 
-using Record = blocks::GlobalListEntryRecord;
+using EntryRecord = blocks::GlobalListEntryRecord;
 
 constexpr std::string_view kLbKinds[]{"inputProperty", "inputSignal", "outputSignal"};
 constexpr std::string_view kLbTypes[]{"Float", "Vector2", "Vector3", "Vector4", "Color", "Matrix", "Bool", "WorldPosition"};
@@ -69,7 +69,7 @@ auto initial(const json::Value& value, std::uint8_t type, std::array<double, 16>
 }
 
 // What is wrong with an entry, or nothing. Its name is not written here.
-auto read(const json::Value& entry, Record& out) noexcept -> const char*
+auto read(const json::Value& entry, EntryRecord& out) noexcept -> const char*
 {
     if (!entry.isObject()) return "is no object";
     if (!parseId(entry["id"].string(), out.id)) return "has no valid id";
@@ -92,7 +92,7 @@ void append(std::vector<std::uint8_t>& out, const void* bytes, std::size_t size)
     out.insert(out.end(), from, from + size);
 }
 
-auto write(const std::vector<Record>& records, const std::string& names) -> std::vector<std::uint8_t>
+auto write(const std::vector<EntryRecord>& records, const std::string& names) -> std::vector<std::uint8_t>
 {
     using blocks::BlockHeader;
     using blocks::TableEntry;
@@ -101,12 +101,12 @@ auto write(const std::vector<Record>& records, const std::string& names) -> std:
     root.globals.count = static_cast<std::uint32_t>(records.size());
     const auto tables = records.empty() ? 1u : 2u;
     const auto rootAt = next(sizeof(BlockHeader) + tables * sizeof(TableEntry)), entriesAt = next(rootAt + sizeof root);
-    const auto recordBytes = records.size() * sizeof(Record);
+    const auto recordBytes = records.size() * sizeof(EntryRecord);
     const auto namesAt = records.empty() ? rootAt + sizeof root : entriesAt + recordBytes;
     const auto header = BlockHeader{blocks::kLbGlobalBlock.magic, blocks::kLbGlobalBlock.version, static_cast<std::uint32_t>(namesAt + names.size()), tables,
         static_cast<std::uint32_t>(namesAt), static_cast<std::uint32_t>(names.size()), {}};
     const auto first = TableEntry{0, sizeof root, 1, static_cast<std::uint32_t>(rootAt)};
-    const auto second = TableEntry{1, sizeof(Record), root.globals.count, static_cast<std::uint32_t>(entriesAt)};
+    const auto second = TableEntry{1, sizeof(EntryRecord), root.globals.count, static_cast<std::uint32_t>(entriesAt)};
     auto out = std::vector<std::uint8_t>{};
     append(out, &header, sizeof header);
     append(out, &first, sizeof first);
@@ -132,7 +132,7 @@ auto convertGlobalList(std::string_view json, std::vector<std::uint8_t>& out, st
     const auto& list = document["globalGameIo"];
     if (!list.isNull() && !list.isArray()) return fail("\"globalGameIo\" is no list.");
     if (list.size() > kLbMaxGlobals) return fail("A project has at most " + std::to_string(kLbMaxGlobals) + " globals, not " + std::to_string(list.size()) + ".");
-    auto records = std::vector<Record>(list.size());
+    auto records = std::vector<EntryRecord>(list.size());
     auto names = std::string(1, '\0');
     auto known = std::map<std::string, std::uint32_t, std::less<>>{};
     auto ids = std::set<GlobalId>{};
