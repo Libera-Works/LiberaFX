@@ -1,15 +1,19 @@
 #include "LiberaFxGodotFluid3DLight.h"
-#include "../Gpu/LiberaFxGodotShaderCache.h"
-#include "LiberaFluid3DLightShader.h"
+#include "../Gpu/LiberaFxGodotGpuWork.h"
+#include "liberafx/engine/Gpu/LbGpuWorkFluids.h"
 #include <godot_cpp/classes/rd_sampler_state.hpp>
 #include <godot_cpp/classes/rd_texture_format.hpp>
 #include <godot_cpp/classes/rd_texture_view.hpp>
-#include <godot_cpp/classes/rd_uniform.hpp>
-#include <godot_cpp/variant/packed_byte_array.hpp>
-#include <godot_cpp/variant/typed_array.hpp>
-#include <cstring>
 
 namespace liberafx::godot_adapter::fluid3d {
+struct LightWork final {
+    gpu_detail::GpuWorkPrograms programs;
+    gpu_detail::GpuKeptBuffers kept;
+    gpu_work::Builder builder;
+    gpu_work::Fluid3DLightTextures textures;
+    godot::RID given[6], sampler, unread, unwritten;
+};
+
 namespace {
 using namespace godot;
 
@@ -29,42 +33,20 @@ auto texture(RenderingDevice& device, std::uint32_t x, std::uint32_t y, std::uin
     return device.texture_create(format, view);
 }
 
-struct Program final {
-    RID shader, pipeline;
-};
-
-// One program per kernel, shared by every fluid (#311).
-auto program(RenderingDevice& device, bool embers, Program& out, String& error) -> bool
-{
-    namespace shaders = liberafx::gpu::shaders;
-    return sharedCompute(device, embers ? shaders::kLbFluid3DLightEmbers : shaders::kLbFluid3DLightLight, "LiberaFX Fluid 3D light",
-        out.shader, out.pipeline, error);
-}
-
-// fluid-3d-light bindings: 0 Fields, 1 Heat, 2 Embers (sampler3D), 3 EmbersOut, 4 LightGrid (images).
-auto uniformSet(RenderingDevice& device, const RID& shader, const RID& sampler, const RID (&textures)[5]) -> RID
-{
-    auto bindings = TypedArray<RDUniform>{};
-    for (auto binding = 0; binding < 5; ++binding)
-    {
-        auto uniform = Ref<RDUniform>{};
-        uniform.instantiate();
-        uniform->set_uniform_type(binding < 3 ? RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE : RenderingDevice::UNIFORM_TYPE_IMAGE);
-        uniform->set_binding(binding);
-        if (binding < 3) uniform->add_id(sampler);
-        uniform->add_id(textures[binding]);
-        bindings.append(uniform);
-    }
-    return device.uniform_set_create(bindings, shader, 0);
-}
 } // namespace
 
 auto createLightGrid(RenderingDevice& device, const liberafx::gpu::Fluid3DSettings& settings, const RID& fields, const RID& heat,
     LightGrid& out, String& error) -> bool
 {
     const auto fire = settings.model == 1 && settings.light.fireStrength > 0;
-    auto light = Program{}, ember = Program{};
-    if (!program(device, false, light, error) || (fire && !program(device, true, ember, error))) return false;
+    out.work = std::make_shared<LightWork>();
+    auto& work = *out.work;
+    // Fluid3DLight.shader.json: kernel 0 Embers, 1 Light.
+    if (work.programs.create(device, gpu_work::Module::Fluid3DLight, error, fire ? 3u : 2u) != Result::Ok)
+    {
+        out = LightGrid{};
+        return false;
+    }
     const auto cells = liberafx::gpu::fluid3DLightCells(settings);
     auto state = Ref<RDSamplerState>{};
     state.instantiate();
@@ -73,18 +55,24 @@ auto createLightGrid(RenderingDevice& device, const liberafx::gpu::Fluid3DSettin
     state->set_repeat_u(RenderingDevice::SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE);
     state->set_repeat_v(RenderingDevice::SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE);
     state->set_repeat_w(RenderingDevice::SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE);
-    out.sampler = device.sampler_create(state);
+    work.sampler = work.kept.sampler = device.sampler_create(state);
     out.grid = texture(device, cells[0], cells[1], cells[2]);
     // One texel each: what a kernel declares and does not use. A texture is never read and written in one dispatch.
-    out.standIn = texture(device, 1, 1, 1);
-    out.output = texture(device, 1, 1, 1);
+    work.unread = texture(device, 1, 1, 1);
+    work.unwritten = texture(device, 1, 1, 1);
     if (fire) out.embers = texture(device, cells[0], cells[1], cells[2]);
-    if (out.sampler.is_valid() && out.grid.is_valid() && out.standIn.is_valid() && out.output.is_valid() && (!fire || out.embers.is_valid()))
+    if (work.sampler.is_valid() && out.grid.is_valid() && work.unread.is_valid() && work.unwritten.is_valid() && (!fire || out.embers.is_valid()))
     {
-        out.lightSet = uniformSet(device, light.shader, out.sampler, {fields, heat, fire ? out.embers : out.standIn, out.output, out.grid});
-        if (fire) out.emberSet = uniformSet(device, ember.shader, out.sampler, {fields, heat, out.standIn, out.embers, out.output});
+        const RID given[]{fields, heat, out.grid, work.unread, work.unwritten, out.embers};
+        for (auto index = 0; index < 6; ++index) work.given[index] = given[index];
+        work.textures.fields = 0;
+        work.textures.heat = 1;
+        work.textures.grid = 2;
+        work.textures.unread = 3;
+        work.textures.unwritten = 4;
+        if (fire) work.textures.embers = 5;
+        return true;
     }
-    if (out.lightSet.is_valid() && (!fire || out.emberSet.is_valid())) return true;
     releaseLightGrid(device, out);
     error = "Could not allocate the light grid of a Fluid 3D";
     return false;
@@ -92,33 +80,24 @@ auto createLightGrid(RenderingDevice& device, const liberafx::gpu::Fluid3DSettin
 
 auto dispatchLightGrid(RenderingDevice& device, const LightGrid& light, const liberafx::gpu::Fluid3DLightPlan& plan) -> bool
 {
-    auto push = PackedByteArray{};
-    push.resize(sizeof(plan.grid));
-    std::memcpy(push.ptrw(), plan.grid.data(), sizeof(plan.grid));
-    const auto groups = [](std::uint32_t cells) { return (cells + 3) / 4; };
-    auto error = String{};
-    for (const auto embers : {true, false})
-    {
-        if (embers && (plan.embers == 0 || !light.emberSet.is_valid())) continue;
-        auto kernel = Program{};
-        if (!program(device, embers, kernel, error)) return false;
-        const auto list = device.compute_list_begin();
-        if (list < 0) return false;
-        device.compute_list_bind_compute_pipeline(list, kernel.pipeline);
-        device.compute_list_bind_uniform_set(list, embers ? light.emberSet : light.lightSet, 0);
-        device.compute_list_set_push_constant(list, push, static_cast<std::uint32_t>(push.size()));
-        device.compute_list_dispatch(list, groups(plan.cells[0]), groups(plan.cells[1]), groups(plan.cells[2]));
-        device.compute_list_end();
-    }
-    return true;
+    if (!light.work) return false;
+    auto& work = *light.work;
+    work.builder.reset();
+    auto unused = RID{};
+    return gpu_work::addFluid3DLight(work.builder, plan, work.textures) &&
+        gpu_detail::recordGpuWork(device, work.programs, work.builder.view(), work.given, 6, work.kept, gpu_work::kLbUnbound, unused);
 }
 
 void releaseLightGrid(RenderingDevice& device, LightGrid& light)
 {
-    for (auto* set : {&light.emberSet, &light.lightSet})
-        if (set->is_valid() && device.uniform_set_is_valid(*set)) device.free_rid(*set);
-    for (auto* rid : {&light.grid, &light.embers, &light.standIn, &light.output, &light.sampler})
-        if (rid->is_valid()) device.free_rid(*rid);
+    if (light.work)
+    {
+        light.work->kept.release(device);
+        for (const auto& rid : {light.work->unread, light.work->unwritten, light.work->sampler})
+            if (rid.is_valid()) device.free_rid(rid);
+    }
+    for (const auto& rid : {light.grid, light.embers})
+        if (rid.is_valid()) device.free_rid(rid);
     light = LightGrid{};
 }
 

@@ -1,10 +1,9 @@
 // The light grid of a lit Fluid 3D (docs/design/fluid-3d-light.md, #349).
 #include "LiberaGpuFluid3DLight.h"
-#include "RHIStaticStates.h"
+#include "LiberaGpuWork.h"
 #include "SystemTextures.h"
+#include "liberafx/engine/Gpu/LbGpuWorkFluids.h"
 
-IMPLEMENT_GLOBAL_SHADER(FLiberaFluid3DLightEmbersCS, "/LiberaGpu/Private/LiberaFluid3DLight.usf", "Embers", SF_Compute);
-IMPLEMENT_GLOBAL_SHADER(FLiberaFluid3DLightCS, "/LiberaGpu/Private/LiberaFluid3DLight.usf", "Light", SF_Compute);
 IMPLEMENT_GLOBAL_SHADER(FLiberaFluid3DLitVS, "/LiberaGpu/Private/LiberaFluid3DVolumeLit.usf", "VolumeVS", SF_Vertex);
 IMPLEMENT_GLOBAL_SHADER(FLiberaFluid3DLitPS, "/LiberaGpu/Private/LiberaFluid3DVolumeLit.usf", "VolumePS", SF_Pixel);
 
@@ -28,37 +27,22 @@ bool FLiberaFluid3DLight::Update(FRDGBuilder& graph, const liberafx::gpu::Fluid3
             TexCreate_ShaderResource | TexCreate_UAV), name);
     };
     lightGrid = kept ? graph.RegisterExternalTexture(Grid) : texture(size, TEXT("LiberaFluid3D.LightGrid"));
-    // Each kernel declares all textures of the module; what it does not use is one texel.
-    const auto unread = GSystemTextures.GetVolumetricBlackDummy(graph);
-    const auto embers = plan.embers ? texture(size, TEXT("LiberaFluid3D.Embers")) : unread;
-    const auto unwritten = texture(FIntVector(1, 1, 1), TEXT("LiberaFluid3D.LightUnwritten"));
-    const auto parameters = [&](FRDGTextureRef read, FRDGTextureRef embersOut, FRDGTextureRef gridOut)
-    {
-        auto* p = graph.AllocParameters<FLiberaFluid3DLightParameters>();
-        p->LiberaFluid3DLightFields = fields;
-        p->LiberaFluid3DLightHeat = heat;
-        p->LiberaFluid3DLightEmbers = read;
-        p->LiberaFluid3DLightLinear = TStaticSamplerState<SF_Trilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
-        p->LiberaFluid3DLightEmbersOut = graph.CreateUAV(embersOut);
-        p->LiberaFluid3DLightLightGrid = graph.CreateUAV(gridOut);
-        const auto vector = [&](int32 index) { const auto& v = plan.grid[index]; return FVector4f(v[0], v[1], v[2], v[3]); };
-        p->LiberaFluid3DLightGrid = vector(0);
-        p->LiberaFluid3DLightDomain = vector(1);
-        p->LiberaFluid3DLightLightCells = vector(2);
-        p->LiberaFluid3DLightLightDirection = vector(3);
-        p->LiberaFluid3DLightLook = vector(4);
-        p->LiberaFluid3DLightFireColor = vector(5);
-        p->LiberaFluid3DLightGlow = vector(6);
-        return p;
-    };
-    const auto groups = FIntVector(FMath::DivideAndRoundUp(size.X, 4), FMath::DivideAndRoundUp(size.Y, 4), FMath::DivideAndRoundUp(size.Z, 4));
-    auto* shaders = GetGlobalShaderMap(GMaxRHIFeatureLevel);
+    auto inputs = TArray<FLiberaGpuWorkInput, TInlineAllocator<5>>{};
+    const auto read = [](FRDGTextureRef from) { return FLiberaGpuWorkInput{nullptr, nullptr, nullptr, nullptr, from}; };
+    auto textures = liberafx::gpu_work::Fluid3DLightTextures{}; // unwritten: none, the executor leaves out what a kernel does not use
+    textures.fields = uint32(inputs.Add(read(fields)));
+    textures.heat = uint32(inputs.Add(read(heat)));
+    textures.unread = uint32(inputs.Add(read(GSystemTextures.GetVolumetricBlackDummy(graph))));
+    textures.grid = uint32(inputs.Add({nullptr, nullptr, nullptr, graph.CreateUAV(lightGrid)}));
     if (plan.embers)
-        FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LiberaFluid3D.Embers"), TShaderMapRef<FLiberaFluid3DLightEmbersCS>(shaders),
-            parameters(unread, embers, unwritten), groups);
-    const auto unwrittenEmbers = texture(FIntVector(1, 1, 1), TEXT("LiberaFluid3D.EmbersUnwritten"));
-    FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LiberaFluid3D.Light"), TShaderMapRef<FLiberaFluid3DLightCS>(shaders),
-        parameters(embers, unwrittenEmbers, lightGrid), groups);
+    {
+        const auto embers = texture(size, TEXT("LiberaFluid3D.Embers"));
+        textures.embers = uint32(inputs.Add({nullptr, nullptr, nullptr, graph.CreateUAV(embers), embers}));
+    }
+    static auto builder = liberafx::gpu_work::Builder{}; // render thread; keeps its memory
+    builder.reset();
+    addFluid3DLight(builder, plan, textures);
+    AddLiberaGpuWork(graph, builder.view(), inputs, nullptr);
     if (!kept) Grid = graph.ConvertToExternalTexture(lightGrid);
     MadeFrom = plan.version;
     return true;

@@ -1,33 +1,32 @@
 #include "LiberaFxGodotProceduralGpu.h"
-#include "../Gpu/LiberaFxGodotShaderCache.h"
-#include "LiberaProceduralShaderSource.h"
+#include "../Gpu/LiberaFxGodotGpuWork.h"
 #include "LiberaFxGodotRenderTaskQueue.h"
-#include <godot_cpp/classes/rd_shader_source.hpp>
-#include <godot_cpp/classes/rd_shader_spirv.hpp>
 #include <godot_cpp/classes/rd_texture_format.hpp>
 #include <godot_cpp/classes/rd_texture_view.hpp>
 #include <godot_cpp/classes/rd_sampler_state.hpp>
-#include <godot_cpp/classes/rd_uniform.hpp>
 #include <godot_cpp/classes/rendering_device.hpp>
 #include <godot_cpp/variant/packed_byte_array.hpp>
 #include <godot_cpp/variant/typed_array.hpp>
+#include <godot_cpp/variant/utility_functions.hpp>
 #include <algorithm>
 #include <atomic>
 #include <cstring>
 #include <memory>
+#include <vector>
 
 namespace liberafx::godot_adapter {
 using namespace godot;
 namespace procedural_gpu_detail {
-// #268: the procedural compute shader, its pipeline, the sampler and the 1x1 white texture are the same for every
+// #268: the procedural compute program, the sampler and the 1x1 white texture are the same for every
 // procedural texture: made once per RenderingDevice and shared while any texture uses them (render thread only).
 struct Shared final
 {
     RenderingDevice* device = nullptr;
-    RID shader, pipeline, sampler, white;
+    gpu_detail::GpuWorkPrograms programs; // sharedCompute owns them (#304)
+    RID sampler, white;
     ~Shared()
     {
-        for (const auto& rid : {sampler, white}) // sharedCompute owns the shader and its pipeline (#304)
+        for (const auto& rid : {sampler, white})
         {
             if (device && rid.is_valid())
             {
@@ -41,9 +40,9 @@ auto sharedSlot() -> std::weak_ptr<Shared>&
     static auto slot = std::weak_ptr<Shared>{};
     return slot;
 }
-auto program(RenderingDevice& device, RID& shader, RID& pipeline, String& detail) -> bool
+auto program(RenderingDevice& device, gpu_detail::GpuWorkPrograms& programs, String& detail) -> bool
 {
-    return sharedCompute(device, procedural_shader::kLbSource, "Libera FX procedural", shader, pipeline, detail);
+    return programs.create(device, gpu_work::Module::Procedural, detail) == Result::Ok;
 }
 auto makeShared(RenderingDevice& device, String& detail) -> std::shared_ptr<Shared>
 {
@@ -53,7 +52,7 @@ auto makeShared(RenderingDevice& device, String& detail) -> std::shared_ptr<Shar
     }
     auto shared = std::make_shared<Shared>();
     shared->device = &device;
-    if (!program(device, shared->shader, shared->pipeline, detail))
+    if (!program(device, shared->programs, detail))
     {
         return {};
     }
@@ -73,7 +72,7 @@ auto makeShared(RenderingDevice& device, String& detail) -> std::shared_ptr<Shar
     sampler->set_repeat_u(RenderingDevice::SAMPLER_REPEAT_MODE_REPEAT);
     sampler->set_repeat_v(RenderingDevice::SAMPLER_REPEAT_MODE_REPEAT);
     shared->sampler = device.sampler_create(sampler);
-    if (!shared->pipeline.is_valid() || !shared->white.is_valid() || !shared->sampler.is_valid())
+    if (!shared->white.is_valid() || !shared->sampler.is_valid())
     {
         detail = "Cannot create the procedural GPU shader.";
         return {};
@@ -84,8 +83,8 @@ auto makeShared(RenderingDevice& device, String& detail) -> std::shared_ptr<Shar
 } // namespace procedural_gpu_detail
 auto createProceduralTextureProgram(RenderingDevice& device, String& detail) -> bool
 {
-    RID shader, pipeline;
-    return procedural_gpu_detail::program(device, shader, pipeline, detail);
+    auto programs = gpu_detail::GpuWorkPrograms{};
+    return procedural_gpu_detail::program(device, programs, detail);
 }
 struct ProceduralGpu::State
 {
@@ -93,7 +92,12 @@ struct ProceduralGpu::State
     Ref<Texture2DRD> output;
     RenderingDevice* device = nullptr;
     std::shared_ptr<procedural_gpu_detail::Shared> shared;
-    RID buffer, image, uniformSet;
+    RID buffer, image;
+    // Render thread: the rows, the picture, the white texture and those of the slots that have one, for Core's list.
+    std::vector<RID> given;
+    std::array<std::uint32_t, LIBERA_PIXEL_MAX_TEXTURES> slots{};
+    gpu_detail::GpuKeptBuffers kept;
+    gpu_work::Builder builder;
     Textures dependencies;
     std::uint32_t steps = 0, resolution = 0, bandLines = 0;
     std::int32_t result = 0;
@@ -106,13 +110,31 @@ struct ProceduralGpu::State
     };
     std::array<Upload, 3> uploads;
     std::atomic<bool> failed{false};
+    // The list of one band of lines.
+    auto band(std::uint32_t line, float time) -> gpu_work::List
+    {
+        auto input = gpu_work::ProceduralBandInput{};
+        input.stepCount = steps;
+        input.result = result;
+        input.resolution = resolution;
+        input.localTime = time;
+        input.firstLine = line;
+        input.lines = bandLines;
+        input.rows = 0;
+        input.output = 1;
+        input.textures = slots.data();
+        builder.reset();
+        gpu_work::addProceduralBand(builder, input);
+        return builder.view();
+    }
     void release()
     {
         if (!device)
         {
             return;
         }
-        for (const auto& rid : {uniformSet, buffer, image})
+        kept.release(*device);
+        for (const auto& rid : {buffer, image})
         {
             if (rid.is_valid())
             {
@@ -200,24 +222,19 @@ auto ProceduralGpu::initialize(const procedural_adapter::Definition& definition,
                 state->resolution, static_cast<std::int64_t>(state->resolution) * state->resolution / 128);
             return;
         }
-        auto uniforms = TypedArray<RDUniform>{};
-        auto storage = Ref<RDUniform>{}; storage.instantiate(); storage->set_binding(0);
-        storage->set_uniform_type(RenderingDevice::UNIFORM_TYPE_STORAGE_BUFFER); storage->add_id(state->buffer); uniforms.append(storage);
-        auto image = Ref<RDUniform>{}; image.instantiate(); image->set_binding(1);
-        image->set_uniform_type(RenderingDevice::UNIFORM_TYPE_IMAGE); image->add_id(state->image); uniforms.append(image);
+        state->given = {state->buffer, state->image, state->shared->white};
         for (auto i = 0; i < LIBERA_PIXEL_MAX_TEXTURES; ++i)
         {
-            auto texture = Ref<RDUniform>{}; texture.instantiate(); texture->set_binding(i + 2);
-            texture->set_uniform_type(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE); texture->add_id(state->shared->sampler);
             const auto baked = Ref<Texture2DRD>(state->dependencies[i]);
             // #357: a dependency can be an asset, which has its RenderingDevice texture in the RenderingServer.
             const auto source = baked.is_valid() ? baked->get_texture_rd_rid() :
                 state->dependencies[i].is_valid() ? server->texture_get_rd_texture(state->dependencies[i]->get_rid()) : RID{};
-            texture->add_id(source.is_valid() ? source : state->shared->white);
-            uniforms.append(texture);
+            state->slots[i] = source.is_valid() ? static_cast<std::uint32_t>(state->given.size()) : 2u;
+            if (source.is_valid()) state->given.push_back(source);
         }
-        state->uniformSet = device->uniform_set_create(uniforms, state->shared->shader, 0);
-        if (!state->buffer.is_valid() || !state->image.is_valid() || !state->uniformSet.is_valid())
+        state->kept.sampler = state->shared->sampler;
+        if (!state->buffer.is_valid() || !gpu_detail::prepareGpuWork(*device, state->shared->programs, state->band(0, 0), state->given.data(),
+                static_cast<std::uint32_t>(state->given.size()), state->kept))
         {
             *detail = "Cannot allocate procedural GPU resources.";
         }
@@ -260,18 +277,13 @@ auto ProceduralGpu::update(const std::vector<float>& rows, double time) -> bool
             // A long bake is several dispatches, each a band of lines, so that none holds the GPU too long.
             for (auto line = 0u; line < state->resolution; line += state->bandLines)
             {
-                auto push = PackedByteArray{}; push.resize(20); // exactly Procedural.shader.json's constants
-                auto* bytes = push.ptrw();
-                std::memcpy(bytes, &state->steps, 4); std::memcpy(bytes + 4, &state->result, 4);
-                std::memcpy(bytes + 8, &state->resolution, 4); std::memcpy(bytes + 12, &upload.time, 4);
-                std::memcpy(bytes + 16, &line, 4);
-                const auto list = state->device->compute_list_begin();
-                state->device->compute_list_bind_compute_pipeline(list, state->shared->pipeline);
-                state->device->compute_list_bind_uniform_set(list, state->uniformSet, 0);
-                state->device->compute_list_set_push_constant(list, push, push.size());
-                state->device->compute_list_dispatch(list, (state->resolution + 7) / 8,
-                    (std::min(state->bandLines, state->resolution - line) + 7) / 8, 1);
-                state->device->compute_list_end();
+                auto unused = RID{};
+                if (!gpu_detail::recordGpuWork(*state->device, state->shared->programs, state->band(line, upload.time), state->given.data(),
+                        static_cast<std::uint32_t>(state->given.size()), state->kept, gpu_work::kLbUnbound, unused))
+                {
+                    UtilityFunctions::push_error("LiberaFX: a Procedural Texture could not be filled.");
+                    break;
+                }
             }
             upload.busy = false;
         });

@@ -4,4 +4,6 @@
 namespace liberafx::gpu::shaders {
 extern const char* const kLbFluid3DLightEmbers;
 extern const char* const kLbFluid3DLightLight;
+// The place of each resource in the module.
+enum class Fluid3DLightSlot : unsigned { Fields, Heat, Embers, Linear, EmbersOut, LightGrid };
 }

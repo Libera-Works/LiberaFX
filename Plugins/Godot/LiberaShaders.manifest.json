@@ -318,7 +318,8 @@
       "profile": "compute",
       "path": "src/Fields/LiberaFluid3DLightShader.h",
       "sources": [
-        "src/Fields/LiberaFluid3DLightShader.cpp"
+        "src/Fields/LiberaFluid3DLightShader.cpp",
+        "src/Gpu/Modules/LiberaFluid3DLightModule.generated.cpp"
       ],
       "bindings": [
         {
@@ -2921,7 +2922,8 @@
       "profile": "compute",
       "path": "src/Procedural/LiberaProceduralShaderSource.h",
       "sources": [
-        "src/Procedural/LiberaProceduralShaderSource.cpp"
+        "src/Procedural/LiberaProceduralShaderSource.cpp",
+        "src/Gpu/Modules/LiberaProceduralModule.generated.cpp"
       ],
       "bindings": [
         {

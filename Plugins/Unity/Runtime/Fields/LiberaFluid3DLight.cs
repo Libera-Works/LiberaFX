@@ -6,20 +6,15 @@ namespace LiberaFx.Unity
 {
     /// <summary>
     /// The light on one Fluid 3D (docs/design/fluid-3d-light.md, #349): the grid of the SDK module Fluid3DLight
-    /// (Resources/LiberaFluid3DLight.compute) and the constants of the lit draw (Resources/LiberaFluid3DVolumeLit.shader).
+    /// (Resources/LiberaFluid3DLight.compute), which a list of Core's fills (LiberaGpuWork), and the constants of the lit draw
+    /// (Resources/LiberaFluid3DVolumeLit.shader).
     /// The first camera that draws the fluid after a step or after the light changed makes the grid; every camera reads it.
     /// A fluid without light has none of this.
     /// </summary>
     internal sealed unsafe class LiberaFluid3DLight : IDisposable
     {
-        static readonly int FieldsId = Shader.PropertyToID("_Fields"), HeatId = Shader.PropertyToID("_Heat"),
-            EmbersId = Shader.PropertyToID("_Embers"), EmbersOutId = Shader.PropertyToID("_EmbersOut"), GridTextureId = Shader.PropertyToID("_LightGrid");
+        static readonly int GridTextureId = Shader.PropertyToID("_LightGrid");
         // The constants in NativeFluid3DLightPlan order.
-        static readonly int[] GridIds =
-        {
-            Shader.PropertyToID("_Grid"), Shader.PropertyToID("_Domain"), Shader.PropertyToID("_LightCells"),
-            Shader.PropertyToID("_LightDirection"), Shader.PropertyToID("_Look"), Shader.PropertyToID("_FireColor"), Shader.PropertyToID("_Glow")
-        };
         static readonly int[] DrawIds =
         {
             Shader.PropertyToID("_SunDirection"), Shader.PropertyToID("_Sun"), Shader.PropertyToID("_Ambient"),
@@ -28,11 +23,9 @@ namespace LiberaFx.Unity
 
         readonly LiberaFluid3DSettings settings;
         readonly LiberaFxEffect effect;
-        readonly int embersKernel, lightKernel;
-        ComputeShader compute;
         NativeFluid3DLightPlan plan;
         uint madeFrom; // the plan's version that the grid was made from; 0 after a step: the smoke moved
-        RenderTexture lightGrid, embers, unwritten, unwrittenGrid;
+        RenderTexture lightGrid, embers, unwritten;
 
         /// <summary>Null when the settings have no light. effect: its Fluid Light, when it names one, is the light.</summary>
         internal static LiberaFluid3DLight Create(LiberaFluid3DSettings settings, Transform owner)
@@ -55,19 +48,13 @@ namespace LiberaFx.Unity
         {
             this.settings = settings;
             this.effect = effect;
-            var source = Resources.Load<ComputeShader>("LiberaFluid3DLight");
-            if (!source) throw new InvalidOperationException("The trusted Fluid 3D light shader is missing.");
-            compute = LiberaComputeClone.Of(source);
-            compute.hideFlags = HideFlags.DontSave;
-            embersKernel = compute.FindKernel("Embers");
-            lightKernel = compute.FindKernel("Light");
+            LiberaGpuModules.Fluid3DLight.Load(); // here, not in the first frame that is drawn
             Update(settings, default, Matrix4x4.identity, ref plan);
             int x = (int)plan.cells[0], y = (int)plan.cells[1], z = (int)plan.cells[2];
             lightGrid = LiberaFluid3DVolumeSource.Volume(x, y, z, "LiberaFluid3D.LightGrid");
             if (plan.embers != 0) embers = LiberaFluid3DVolumeSource.Volume(x, y, z, "LiberaFluid3D.Embers");
-            // One texel each: what a kernel declares and does not write.
+            // One texel: what a kernel declares and does not write.
             unwritten = LiberaFluid3DVolumeSource.Volume(1, 1, 1, "LiberaFluid3D.LightUnwritten");
-            unwrittenGrid = LiberaFluid3DVolumeSource.Volume(1, 1, 1, "LiberaFluid3D.LightUnwrittenGrid");
         }
 
         static void Update(LiberaFluid3DSettings settings, NativeFluid3DSceneLight scene, Matrix4x4 domainToWorld, ref NativeFluid3DLightPlan plan)
@@ -90,23 +77,21 @@ namespace LiberaFx.Unity
                 for (var index = 0; index < DrawIds.Length; index++) properties.SetVector(DrawIds[index], Vector(draw, index));
             if (madeFrom != plan.version)
             {
-                fixed (float* grid = plan.grid)
-                    for (var index = 0; index < GridIds.Length; index++) compute.SetVector(GridIds[index], Vector(grid, index));
-                if (embers) Dispatch(embersKernel, volume, null, embers, unwrittenGrid);
-                Dispatch(lightKernel, volume, embers, unwritten, lightGrid);
+                LiberaGpuWork.Clear(); // an exception may have left some
+                fixed (NativeFluid3DLightPlan* now = &plan)
+                {
+                    ref var item = ref LiberaGpuWork.AddFluid3DLight(now);
+                    item.fields = LiberaGpuWork.Give(volume.Fields);
+                    item.heat = LiberaGpuWork.Give(volume.Heat ? volume.Heat : LiberaFluid3DVolumeSource.Black);
+                    if (embers) item.embers = LiberaGpuWork.Give(embers);
+                    item.grid = LiberaGpuWork.Give(lightGrid);
+                    item.unread = LiberaGpuWork.Give(LiberaFluid3DVolumeSource.Black);
+                    item.unwritten = LiberaGpuWork.Give(unwritten);
+                    LiberaGpuWork.Run();
+                }
                 madeFrom = plan.version;
             }
             properties.SetTexture(GridTextureId, lightGrid);
-        }
-
-        void Dispatch(int kernel, LiberaFluid3DVolumeSource volume, Texture read, RenderTexture embersOut, RenderTexture gridOut)
-        {
-            compute.SetTexture(kernel, FieldsId, volume.Fields);
-            compute.SetTexture(kernel, HeatId, volume.Heat ? volume.Heat : LiberaFluid3DVolumeSource.Black);
-            compute.SetTexture(kernel, EmbersId, read ? read : LiberaFluid3DVolumeSource.Black);
-            compute.SetTexture(kernel, EmbersOutId, embersOut);
-            compute.SetTexture(kernel, GridTextureId, gridOut);
-            compute.Dispatch(kernel, (lightGrid.width + 3) / 4, (lightGrid.height + 3) / 4, (lightGrid.volumeDepth + 3) / 4);
         }
 
         static Vector4 Vector(float* vectors, int index) =>
@@ -114,10 +99,8 @@ namespace LiberaFx.Unity
 
         public void Dispose()
         {
-            var textures = new[] { lightGrid, embers, unwritten, unwrittenGrid };
-            var shader = compute;
-            lightGrid = embers = unwritten = unwrittenGrid = null;
-            compute = null;
+            var textures = new[] { lightGrid, embers, unwritten };
+            lightGrid = embers = unwritten = null;
             LiberaGpuRetirement.Retire(() =>
             {
                 foreach (var texture in textures)
@@ -125,7 +108,6 @@ namespace LiberaFx.Unity
                     if (texture) texture.Release();
                     LiberaFluid3DVolumeSource.Destroy(texture);
                 }
-                LiberaFluid3DVolumeSource.Destroy(shader);
             });
         }
     }

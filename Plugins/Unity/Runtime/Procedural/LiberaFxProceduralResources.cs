@@ -82,18 +82,13 @@ namespace LiberaFx.Unity
         // #162: 1 / the basis' units per metre, for the soft-particle depths (LiberaSceneView.hlsl).
         private readonly float metresPerUnit = 1f;
         // #272: one ComputeShader for every procedural texture (no per-instance clone, which the editor compiled on its own);
-        // each dispatch binds its own buffer, output and inputs right before it, and Dispatch takes them as they are then.
-        private static ComputeShader sharedCompute;
-        private static int sharedKernel;
+        // each list binds its own buffer, output and inputs right before a dispatch, which takes them as they are then.
         internal static int ComputeShaderLoads { get; private set; }
-        private static ComputeShader SharedCompute()
+        private static void LoadCompute()
         {
-            if (sharedCompute) return sharedCompute;
-            sharedCompute = Resources.Load<ComputeShader>("LiberaProcedural");
-            if (!sharedCompute) throw new InvalidOperationException("Shipped procedural compute shader is missing.");
-            sharedKernel = sharedCompute.FindKernel("Generate");
+            if (LiberaGpuModules.Procedural.shader) return;
+            LiberaGpuModules.Procedural.Load();
             ++ComputeShaderLoads;
-            return sharedCompute;
         }
         private ComputeBuffer rowBuffer;
         private Vector4[] rows; // the pixel program: two rows a step, then the constant rows
@@ -158,7 +153,7 @@ namespace LiberaFx.Unity
                     ReadProgram(true);
                     if (!SystemInfo.supportsComputeShaders || !SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGBHalf))
                         throw new NotSupportedException("Procedural textures require compute shaders and RGBA16F output.");
-                    SharedCompute();
+                    LoadCompute();
                     rowBuffer = new ComputeBuffer(Math.Max(1, rows.Length), 16, ComputeBufferType.Structured);
                     rowBuffer.SetData(rows);
                     if (definition.kind != "ProceduralTexture") return; // every draw runs a material's program in its pixels (#341)
@@ -262,28 +257,36 @@ namespace LiberaFx.Unity
             previousTime = time;
             if (changed && texture)
             {
-                var compute = SharedCompute();
-                compute.SetBuffer(sharedKernel, RowsId, rowBuffer); compute.SetTexture(sharedKernel, OutputId, texture);
-                compute.SetInt(StepCountId, stepCount); compute.SetInt(ResultInputId, resultInput);
-                compute.SetInt(ResolutionId, definition.resolution);
-                for (var slot = 0; slot < fragmentTextures.Length; ++slot)
-                    compute.SetTexture(sharedKernel, TextureIds[slot], fragmentTextures[slot] ? fragmentTextures[slot] : Texture2D.whiteTexture);
-                compute.SetFloat(LocalTimeId, (float)time);
                 // A long bake is several submissions, each a band of lines, so that none holds the GPU too long.
                 for (var line = 0; line < texture.height; line += bandLines)
                 {
                     if (line != 0) GL.Flush();
-                    compute.SetInt(FirstLineId, line);
-                    compute.Dispatch(sharedKernel, (texture.width + 7) / 8, (Math.Min(bandLines, texture.height - line) + 7) / 8, 1);
+                    Bake(line, (float)time);
                 }
             }
         }
+        private unsafe void Bake(int line, float time)
+        {
+            LoadCompute(); // the editor may have thrown it away since
+            LiberaGpuWork.Clear(); // an exception may have left some
+            ref var item = ref LiberaGpuWork.AddProcedural();
+            item.stepCount = (uint)stepCount;
+            item.result = resultInput;
+            item.resolution = (uint)definition.resolution;
+            item.localTime = time;
+            item.firstLine = (uint)line;
+            item.lines = (uint)bandLines;
+            item.rows = LiberaGpuWork.Give(rowBuffer);
+            item.output = LiberaGpuWork.Give(texture);
+            for (var slot = 0; slot < fragmentTextures.Length; ++slot)
+                item.textures[slot] = LiberaGpuWork.Give(fragmentTextures[slot] ? fragmentTextures[slot] : Texture2D.whiteTexture);
+            LiberaGpuWork.Run();
+        }
         private static readonly int MetresPerUnitId = Shader.PropertyToID("_LiberaMetresPerUnit"),
             UsePixelProgramId = Shader.PropertyToID("_UsePixelProgram"), EmissionId = Shader.PropertyToID("_Emission");
-        private static readonly int RowsId = Shader.PropertyToID("_Rows"), OutputId = Shader.PropertyToID("_Output"),
+        private static readonly int RowsId = Shader.PropertyToID("_Rows"),
             StepCountId = Shader.PropertyToID("_StepCount"), ResultInputId = Shader.PropertyToID("_ResultInput"),
-            FirstLineId = Shader.PropertyToID("_FirstLine"),
-            ResolutionId = Shader.PropertyToID("_Resolution"), LocalTimeId = Shader.PropertyToID("_LocalTime");
+            LocalTimeId = Shader.PropertyToID("_LocalTime");
         private static readonly int[] TextureIds = Enumerable.Range(0, LiberaProceduralNative.MaxMaterialTextures)
             .Select(slot => Shader.PropertyToID("_Texture_" + slot)).ToArray();
         /// <summary>#265 draw batching: what BindFragment puts in a draw's property block (the pixel program with this frame's

@@ -5,6 +5,7 @@
 
 #include "liberafx/engine/Fields/LbFluid2D.h"
 #include "liberafx/engine/Fields/LbFluid3DEvents.h"
+#include "liberafx/engine/Fields/LbFluid3DLight.h"
 #include "liberafx/engine/Gpu/LbGpuWork.h"
 
 #include <array>
@@ -60,6 +61,21 @@ LIBERA_RUNTIME_CORE_API auto addFluid3DStep(Builder& builder, Fluid3DWork& work,
 
 // The fluid stops: the next step starts it anew. Adds what clears its spray; input: only fields, sprays and sprayCount are read.
 LIBERA_RUNTIME_CORE_API void addFluid3DStop(Builder& builder, Fluid3DWork& work, const gpu::Fluid3DSettings& settings, const Fluid3DStep& input);
+
+// The external textures of the light on a Fluid 3D (docs/design/fluid-3d-light.md).
+struct Fluid3DLightTextures {
+    std::uint32_t structSize = sizeof(Fluid3DLightTextures);
+    std::uint32_t fields = 0, heat = 0;  // the volume textures of the draw
+    std::uint32_t embers = kLbUnbound;   // written, then read: needed when the plan has embers
+    std::uint32_t grid = 0;              // written
+    // One texel for what a kernel declares and does not use: a black volume to read, and one to write that nobody reads. No texture is ever read
+    // and written in one dispatch. unwritten may be kLbUnbound for an executor that leaves out what a kernel does not use.
+    std::uint32_t unread = 0, unwritten = kLbUnbound;
+};
+
+// Adds what fills the light grid: Embers when the plan has them, then Light. The engine asks when Fluid3DLightPlan::version is not the one that the
+// grid was made from, or the smoke moved. False: nothing was added, as the plan has no cells or its embers have no texture.
+LIBERA_RUNTIME_CORE_API auto addFluid3DLight(Builder& builder, const gpu::Fluid3DLightPlan& plan, const Fluid3DLightTextures& textures) -> bool;
 
 inline constexpr std::uint32_t kLbFluid2DFields = 7; // gpu::Fluid2DField without None
 

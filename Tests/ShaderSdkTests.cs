@@ -173,6 +173,19 @@ internal static partial class ShaderSdkTests
         var stale = ShaderGenerator.Write(root, shaders, verify: true);
         Require(stale.Count == 0, "Committed shaders match the modules. Run: LiberaFxConverter shaders\n" + string.Join("\n", stale));
 
+        // Textures of a list: a volume that an earlier dispatch wrote belongs to Unreal's graph, and a sampler repeats when its name says so.
+        string Table(string id, string backend) => shaders.Single(item => item.Module.Id == id && item.Backend.Id == backend && item.Profile == ShaderProfiles.Compute)
+            .Output.Sources.Single(source => source.Path.Contains("Module.generated.", StringComparison.Ordinal)).Content;
+        Require(Table("fluid-3d-light", "unreal").Contains("SHADER_PARAMETER_RDG_TEXTURE(Texture3D, LiberaFluid3DLightEmbers)", StringComparison.Ordinal) &&
+            Table("fluid-3d-light", "unreal").Contains("TEXT(\"LiberaFluid3DLight.Embers\"), FLiberaGpuModule::EKind::GraphTexture}", StringComparison.Ordinal) &&
+            Table("fluid-3d-light", "unreal").Contains("FLiberaGpuModule::EKind::Sampler}", StringComparison.Ordinal) &&
+            Table("fluid-3d-light", "godot").Contains("GpuWorkSlot::Texture, GpuWorkSlot::Texture, GpuWorkSlot::Texture, GpuWorkSlot::Sampler, GpuWorkSlot::Image, GpuWorkSlot::Image", StringComparison.Ordinal),
+            "The light grid's tables have its volumes.");
+        Require(Table("procedural", "unreal").Contains("SHADER_PARAMETER_SAMPLER(SamplerState, sampler_linear_repeat)", StringComparison.Ordinal) &&
+            Table("procedural", "unreal").Contains("FLiberaGpuModule::EKind::SamplerRepeat}", StringComparison.Ordinal) &&
+            Table("procedural", "unity").Contains("\"_Texture_11\"", StringComparison.Ordinal) && Table("procedural", "godot").Contains(", 32, 20, slots}", StringComparison.Ordinal),
+            "The procedural tables have the textures of every slot, a repeating sampler and the declared constants.");
+
         LineEnds(root);
         LayoutKeys(listed.Select(item => (item.Module, item.Output)));
         var raster = Raster(root);

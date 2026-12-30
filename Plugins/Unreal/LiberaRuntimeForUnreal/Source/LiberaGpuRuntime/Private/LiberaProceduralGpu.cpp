@@ -1,41 +1,17 @@
 #include "LiberaProceduralGpu.h"
+#include "LiberaGpuWork.h"
 #include "liberafx/engine/Procedural/LbProceduralAdapter.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "TextureResource.h"
-#include "GlobalShader.h"
 #include "GlobalRenderResources.h"
 #include "RenderGraphBuilder.h"
 #include "RenderGraphUtils.h"
 #include "RenderCommandFence.h"
 #include "RHIGlobals.h"
-#include "RHIStaticStates.h"
 #include "RHIStats.h"
 #include "DynamicRHI.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
-#include "ShaderParameterStruct.h"
 #include "UObject/Package.h"
-
-class FLiberaProceduralCS final : public FGlobalShader
-{
-    DECLARE_GLOBAL_SHADER(FLiberaProceduralCS);
-    SHADER_USE_PARAMETER_STRUCT(FLiberaProceduralCS, FGlobalShader);
-    BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
-        SHADER_PARAMETER(uint32, LiberaProceduralStepCount)
-        SHADER_PARAMETER(int32, LiberaProceduralResultInput)
-        SHADER_PARAMETER(uint32, LiberaProceduralResolution)
-        SHADER_PARAMETER(float, LiberaProceduralLocalTime)
-        SHADER_PARAMETER(uint32, LiberaProceduralFirstLine)
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaProceduralRows)
-        SHADER_PARAMETER_RDG_TEXTURE_UAV(RWTexture2D<float4>, LiberaProceduralOutput)
-        SHADER_PARAMETER_RDG_TEXTURE_ARRAY(Texture2D, LiberaProceduralTexture, [LIBERA_PIXEL_MAX_TEXTURES])
-        SHADER_PARAMETER_SAMPLER(SamplerState, sampler_linear_repeat)
-    END_SHADER_PARAMETER_STRUCT()
-    static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters)
-    {
-        return IsFeatureLevelSupported(parameters.Platform, ERHIFeatureLevel::SM5);
-    }
-};
-IMPLEMENT_GLOBAL_SHADER(FLiberaProceduralCS, "/LiberaGpu/Private/LiberaProcedural.usf", "Generate", SF_Compute);
 
 struct FLiberaProceduralGpu::FState
 {
@@ -150,6 +126,7 @@ bool FLiberaProceduralGpu::Update(TConstArrayView<float> rows, double time)
             return;
         }
         const auto& values = state->Uploads[slot].Values;
+        static auto builder = liberafx::gpu_work::Builder{}; // render thread; keeps its memory
         // A long bake is several submissions, each a band of lines, so that none holds the GPU too long.
         for (auto line = 0u; line < state->Resolution; line += state->BandLines)
         {
@@ -158,21 +135,23 @@ bool FLiberaProceduralGpu::Update(TConstArrayView<float> rows, double time)
                 graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, values.Num() / 4), TEXT("LiberaProcedural.Rows"));
             if (line == 0) graph.QueueBufferUpload(buffer, values.GetData(), values.Num() * sizeof(float), ERDGInitialDataFlags::NoCopy);
             auto* output = graph.RegisterExternalTexture(CreateRenderTarget(state->Output, TEXT("LiberaProcedural.Output")));
-            auto* parameters = graph.AllocParameters<FLiberaProceduralCS::FParameters>();
-            parameters->LiberaProceduralStepCount = state->Steps; parameters->LiberaProceduralResultInput = state->Result;
-            parameters->LiberaProceduralResolution = state->Resolution; parameters->LiberaProceduralLocalTime = static_cast<float>(time);
-            parameters->LiberaProceduralFirstLine = line;
-            parameters->LiberaProceduralRows = graph.CreateSRV(buffer); parameters->LiberaProceduralOutput = graph.CreateUAV(output);
+            auto inputs = TArray<FLiberaGpuWorkInput, TInlineAllocator<2 + LIBERA_PIXEL_MAX_TEXTURES>>{};
+            uint32 textures[LIBERA_PIXEL_MAX_TEXTURES];
+            auto band = liberafx::gpu_work::ProceduralBandInput{};
+            band.stepCount = state->Steps;
+            band.result = state->Result;
+            band.resolution = state->Resolution;
+            band.localTime = static_cast<float>(time);
+            band.firstLine = line;
+            band.lines = state->BandLines;
+            band.rows = uint32(inputs.Add({buffer}));
+            band.output = uint32(inputs.Add({nullptr, nullptr, nullptr, graph.CreateUAV(output)}));
+            band.textures = textures;
             for (auto texture = 0; texture < LIBERA_PIXEL_MAX_TEXTURES; ++texture)
-            {
-                const auto same = texture > 0 && state->Textures[texture] == state->Textures[texture - 1]; // the unused slots share one white texture
-                parameters->LiberaProceduralTexture[texture] = same ? parameters->LiberaProceduralTexture[texture - 1] :
-                    graph.RegisterExternalTexture(CreateRenderTarget(state->Textures[texture], TEXT("LiberaProcedural.Texture")));
-            }
-            parameters->sampler_linear_repeat = TStaticSamplerState<SF_Bilinear, AM_Wrap, AM_Wrap, AM_Wrap>::GetRHI();
-            TShaderMapRef<FLiberaProceduralCS> shader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
-            FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LiberaProcedural.Generate"), shader, parameters,
-                FIntVector((state->Resolution + 7) / 8, (FMath::Min(state->BandLines, state->Resolution - line) + 7) / 8, 1));
+                textures[texture] = uint32(inputs.Add({nullptr, nullptr, state->Textures[texture].GetReference()}));
+            builder.reset();
+            liberafx::gpu_work::addProceduralBand(builder, band);
+            AddLiberaGpuWork(graph, builder.view(), inputs, nullptr);
             graph.QueueBufferExtraction(buffer, &state->Rows);
             graph.Execute();
             if (line + state->BandLines < state->Resolution) commandList.ImmediateFlush(EImmediateFlushType::DispatchToRHIThread);

@@ -70,7 +70,7 @@ one struct for C++ and C with `structSize`.
 
 | Fits | Fits partly | Does not fit |
 | --- | --- | --- |
-| step, sort, topology, Constraints, Point Sets, gather and reduce of Fields, metaball surface, draw boxes, fluid steps, light grid, spray | fake lights: the compute part is on the list, the raster passes stay in the plugin (§3.5) | draws through engine materials (sprites, models, ribbons, decals), blur and distortion, the draw of the fluid volume, asset textures, the read-back call, the engine's main light |
+| step, sort, topology, Constraints, Point Sets, gather and reduce of Fields, metaball surface, draw boxes, fluid steps, light grid, spray, the picture of a Procedural Texture | fake lights: the compute part is on the list, the raster passes stay in the plugin (§3.5) | draws through engine materials (sprites, models, ribbons, decals), blur and distortion, the draw of the fluid volume, asset textures, the read-back call, the engine's main light |
 
 *Stays in the plugin:* the executor (limit 500 lines, §3.3), making buffers, hand-over to the scene. In Unreal the shader SDK generates parameter structs and shader classes; the
 render graph still sees every resource and sets the barriers. In Godot a renderer without a compute device has no GPU particles today, and that does not change.
@@ -249,7 +249,8 @@ Gone, from the plugins and from Core (decided 2026-12-26; step 2 of §4 is done)
 | --- | --- |
 | Constant block of material parameters; vertex step of a Vertex Animation | #574 |
 | Render target slots; then the decisions, numbers and order of post process passes | #556 |
-| Light of a lit fluid | #349 |
+| Light of a lit fluid: constants and grid size, and what fills the grid as a list (`gpu_work::addFluid3DLight`) | #349, #574 |
+| Picture of a Procedural Texture: one band of lines a list (`gpu_work::addProceduralBand`) | #574 |
 | Fake lights: the numbers of all passes; the compute passes are on the list (§3.5) | #150, #574 |
 | Fluids: constants of the draw, read-back of the coarse grid; the order of the frame waits for the trial | #574 |
 | Boxes and culling | #571 |
@@ -402,7 +403,7 @@ Live instances in Godot (`LiberaFxGodotGpuLive`) are a list too (`addLiveInstanc
 **On lists in Unreal** (`LbGpuWork.h` and `Core/Source/Gpu/LbGpuWork*.cpp`; the plugin keeps the buffers that live between frames): the sort; the material parameters, instances
 and Render Graph of sprites and models; the snapshot and copy of Point Sets; the boxes of draws; the Constraints; the gathers of Fields; the strips between particles with the Render Graph and the surface of ribbons; the metaball surface; the mix of particles between two steps; the reach of instances that is read back for bounds; the fake lights of GPU particles. The step of one
 GPU system and of the systems of one pool (`addParticleStep`, `addParticleBatch`): births, clears, rows of instances and groups. When Constraints stand between Spawn and Update, the step comes in two lists,
-and what the first one made is an external buffer of the second. A list may bind textures to read (`kLbTexture`), which the caller gives; the executor sets the linear, clamping sampler. Where a system's particles live is decided by
+and what the first one made is an external buffer of the second. A list may bind textures to read (`kLbTexture`), which the caller gives; the executor sets the linear sampler, which clamps, or repeats when the `bindingName` in the shader module ends with `_repeat`. For a volume that a kernel declares and does not use, the caller gives one texel to read and another to write, so no dispatch reads and writes the same texture. Where a system's particles live is decided by
 `gpu_pool::ParticlePools` (`LbGpuPool.h`, for Unity `liberafx/GpuPool.h`; rules in [gpu-children.md](gpu-children.md) §8.3): `take` answers with pool, chunk and slot and says whether the engine has to make a chunk or to clear a slot; `release` gives a slot back;
 `trim` names the chunks whose buffers go. The engine keeps an array of buffers by chunk number. It allocates only when a chunk is made or goes.
 Which systems share a step, and in what order steps, copies and mixes run, is `gpu_batch::StepOrder` (`LbGpuStepOrder.h`, [gpu-children.md](gpu-children.md) §8.2); the plugin reports and runs. All three engines use both.

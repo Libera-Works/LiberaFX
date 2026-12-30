@@ -27,7 +27,8 @@ enum class Module : std::uint32_t { ParticleSort = 0, InstanceParameters = 1, Sp
     DrawBox = 9, StripBox = 10, Constraint = 11, FieldReduce = 12, FieldGather = 13,
     Topology = 14, TopologyCustom = 15, TopologyInterpolate = 16, TopologyRender = 17, TopologySurface = 18, Metaball = 19, ParticleBlend = 20, Reach = 21, Particles = 22, LiveInstances = 23,
     FakeLightRows = 24,
-    Fluid3D = 32, Fluid3DSurfaceEvents = 33, Fluid3DVolumeTexture = 34, Fluid2D = 35 };
+    Fluid3D = 32, Fluid3DSurfaceEvents = 33, Fluid3DVolumeTexture = 34, Fluid2D = 35, Fluid3DLight = 36,
+    Procedural = 37 };
 
 // The dispatches of one stage and step never read what another of them writes, so an executor may record those of several systems together (#336).
 // None: work that is never shared.
@@ -490,6 +491,23 @@ struct LightRowsInput {
 // lights: external, 2 float4 each (FakeLight.shader.json); the particles come behind the CPU's. counts: external, kLbLightCountWords words, which the
 // list clears; afterwards it holds the arguments of both draws.
 LIBERA_RUNTIME_CORE_API void addLightRows(Builder& builder, const LightRowsInput& input, std::uint32_t lights, std::uint32_t counts);
+
+// ---- The picture of a Procedural Texture (Procedural.lsl, compute profile) ----
+
+// One band of lines. A long bake is several bands (libera_procedural_pixel_bake_lines), a list for each, and the engine submits every list by
+// itself, so that none holds the GPU too long.
+struct ProceduralBandInput {
+    std::uint32_t structSize = sizeof(ProceduralBandInput);
+    std::uint32_t stepCount = 0;
+    std::int32_t result = 0;                       // a register, or -1 - n for constant row n
+    std::uint32_t resolution = 0;                  // of the square picture
+    float localTime = 0;
+    std::uint32_t firstLine = 0, lines = 0;        // lines may reach past the end of the picture
+    std::uint32_t rows = 0, output = 0;            // external: the program, and the texture to write
+    const std::uint32_t* textures = nullptr;       // external: LIBERA_PIXEL_MAX_TEXTURES of them; a slot without one has a white texture
+};
+// The sampler of the textures is linear and repeats: its binding is kLbUnbound. Adds nothing for a band without lines.
+LIBERA_RUNTIME_CORE_API void addProceduralBand(Builder& builder, const ProceduralBandInput& input);
 
 // ---- A step of GPU particle systems (GpuParticle.lsl) ----
 

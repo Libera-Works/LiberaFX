@@ -8,6 +8,7 @@
 #include "liberafx/Base.h"
 #include "liberafx/Fields.h"
 #include "liberafx/renderer/Draw.h"
+#include "liberafx/renderer/Procedural.h"
 #include "liberafx/renderer/Ribbon.h"
 
 #ifdef __cplusplus
@@ -37,7 +38,8 @@ enum {
     LIBERA_GPU_WORK_MODULE_PARTICLES = 22, LIBERA_GPU_WORK_MODULE_FAKE_LIGHT_ROWS = 24,
     /* The fluids. */
     LIBERA_GPU_WORK_MODULE_FLUID3D = 32, LIBERA_GPU_WORK_MODULE_FLUID3D_SURFACE_EVENTS = 33, LIBERA_GPU_WORK_MODULE_FLUID3D_VOLUME_TEXTURE = 34,
-    LIBERA_GPU_WORK_MODULE_FLUID2D = 35
+    LIBERA_GPU_WORK_MODULE_FLUID2D = 35, LIBERA_GPU_WORK_MODULE_FLUID3D_LIGHT = 36,
+    LIBERA_GPU_WORK_MODULE_PROCEDURAL = 37
 };
 
 /* A structured buffer. external is the index of a buffer the engine has, or UNBOUND: then the executor makes it. What it held before
@@ -551,6 +553,33 @@ typedef struct LiberaGpuWorkLights {
 } LiberaGpuWorkLights;
 #define LIBERA_GPU_WORK_LIGHT_COUNT_WORDS 12
 
+/* What fills the light grid of a lit Fluid 3D: ask when the plan's version is not the one that the grid was made from, or the smoke moved.
+   All are external textures. No dispatch reads and writes the same one. */
+typedef struct LiberaGpuWorkFluid3DLight {
+    uint32_t structSize;
+    uint32_t reserved;
+    const LiberaFluid3DLightPlan* plan; /* of libera_fluid3d_light, for a fluid that is lit */
+    uint32_t fields, heat;             /* the volume textures of the draw */
+    uint32_t embers;                   /* written, then read; UNBOUND: the plan has none */
+    uint32_t grid;                     /* written */
+    uint32_t unread;                   /* one black texel, a volume, for what a kernel declares and does not read */
+    uint32_t unwritten;                /* the same to write, or UNBOUND when the engine needs none; nobody reads it */
+} LiberaGpuWorkFluid3DLight;
+
+/* A band of lines of a Procedural Texture's picture. A long bake is several bands (libera_procedural_pixel_bake_lines): one call and one
+   submission for each, so that none holds the GPU too long. */
+typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkProcedural {
+    uint32_t structSize;
+    uint32_t stepCount;                /* of the pixel program, as LiberaProceduralPixelProgram */
+    int32_t result;                    /* its output */
+    uint32_t resolution;
+    float localTime;
+    uint32_t firstLine, lines;         /* lines may reach past the end of the picture */
+    uint32_t rows;                     /* external: the rows of the program */
+    uint32_t output;                   /* external: the texture to write */
+    uint32_t textures[LIBERA_PIXEL_MAX_TEXTURES]; /* external: every slot has one, white when the program has none there */
+} LiberaGpuWorkProcedural;
+
 /* Everything that the engine asks for in one call. The kinds that belong to a step of the particles come first in the list, in this order:
    point sets, installs, events clears, steps, step batches, topologies, topology frames, topology renders, constraints, reduces, gathers. Zero the record first, so that parts added later stay empty. */
 typedef struct LiberaGpuWorkInputs {
@@ -591,6 +620,9 @@ typedef struct LiberaGpuWorkInputs {
     uint32_t lightsCount, topologyFrameCount;
     const LiberaGpuWorkLights* lights; /* after everything else */
     const LiberaGpuWorkTopologyFrame* topologyFrames;
+    uint32_t fluid3DLightCount, proceduralCount;
+    const LiberaGpuWorkFluid3DLight* fluid3DLights; /* these two last */
+    const LiberaGpuWorkProcedural* procedurals;
 } LiberaGpuWorkInputs;
 
 /* Of the record only what decides the sizes is read: no buffers and no values of the step. */

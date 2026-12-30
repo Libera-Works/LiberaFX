@@ -342,6 +342,58 @@ void spray()
     LIBERAFX_CHECK(builder.view().dispatchCount == 0);
 }
 
+// The light grid: Embers only for a fire that lights its smoke, and no texture that one dispatch reads and writes.
+void light()
+{
+    auto s = gpu::Fluid3DSettings{};
+    s.model = 1;
+    s.light.source = 1;
+    s.light.fireStrength = 1;
+    const double box[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    for (const auto fire : {true, false})
+    {
+        if (!fire) s.light.fireStrength = 0;
+        auto plan = gpu::Fluid3DLightPlan{};
+        LIBERAFX_CHECK(gpu::updateFluid3DLight(s, gpu::Fluid3DSceneLight{}, box, plan) && (plan.embers != 0) == fire);
+        for (const auto unwritten : {25u, none})
+        {
+            auto textures = work::Fluid3DLightTextures{};
+            textures.fields = 20;
+            textures.heat = 21;
+            textures.embers = fire ? 22 : none;
+            textures.grid = 23;
+            textures.unread = 24;
+            textures.unwritten = unwritten;
+            auto builder = work::Builder{};
+            LIBERAFX_CHECK(work::addFluid3DLight(builder, plan, textures));
+            const auto list = liberafx::test::checkedSlots(builder.view());
+            LIBERAFX_CHECK(list.dispatchCount == (fire ? 2u : 1u));
+            for (auto index = 0u; index < list.resourceCount; ++index) LIBERAFX_CHECK(list.resources[index].kind == work::kLbTexture);
+            for (auto index = 0u; index < list.dispatchCount; ++index)
+            {
+                const auto& dispatch = list.dispatches[index];
+                const auto embers = fire && index == 0;
+                LIBERAFX_CHECK(dispatch.module == static_cast<std::uint32_t>(work::Module::Fluid3DLight) && dispatch.kernel == (embers ? 0u : 1u));
+                LIBERAFX_CHECK(index == 0 || dispatch.step != list.dispatches[index - 1].step); // Light reads what Embers wrote
+                LIBERAFX_CHECK(dispatch.constantsSize == 112 && std::memcmp(list.data + dispatch.constants, plan.grid.data(), 112) == 0);
+                for (auto axis = 0; axis < 3; ++axis) LIBERAFX_CHECK(dispatch.groups[axis] == (plan.cells[axis] + 3) / 4);
+                auto bound = std::vector<std::uint32_t>{};
+                for (auto slot = 0u; slot < 6; ++slot)
+                {
+                    const auto resource = list.bindings[dispatch.bindings + slot];
+                    bound.push_back(resource == none ? none : list.resources[resource].external);
+                }
+                LIBERAFX_CHECK(bound == (embers ? std::vector<std::uint32_t>{20, 21, 24, none, 22, unwritten}
+                    : std::vector<std::uint32_t>{20, 21, fire ? 22u : 24u, none, unwritten, 23}));
+            }
+        }
+        if (!fire) continue;
+        auto builder = work::Builder{};
+        LIBERAFX_CHECK(!work::addFluid3DLight(builder, plan, {}) && builder.view().resourceCount == 0); // no texture for its embers
+        LIBERAFX_CHECK(!work::addFluid3DLight(builder, {}, {}) && builder.view().resourceCount == 0);   // not lit
+    }
+}
+
 } // namespace
 
 int main()
@@ -350,6 +402,7 @@ int main()
     refusals();
     readers();
     spray();
+    light();
     std::printf("Fluid 3D work lists: ok\n");
     return 0;
 }

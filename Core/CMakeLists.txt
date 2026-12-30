@@ -71,6 +71,7 @@ add_library(liberafx_runtime STATIC
     Source/Gpu/LbGpuWorkMetaballs.cpp
     Source/Gpu/LbGpuWorkParticles.cpp
     Source/Gpu/LbGpuWorkPointSets.cpp
+    Source/Gpu/LbGpuWorkProcedural.cpp
     Source/Gpu/LbGpuPayloadTopology.cpp
     Source/Host/LbFrameInputs.cpp
     Source/Renderer/LbDrawPlacement.cpp

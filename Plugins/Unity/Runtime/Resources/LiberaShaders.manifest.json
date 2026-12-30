@@ -308,6 +308,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaFluid3DLight.compute",
+      "sources": [
+        "Runtime/Gpu/Modules/LiberaFluid3DLightModule.generated.cs"
+      ],
       "bindings": [
         {
           "name": "Fields",
@@ -2745,6 +2748,9 @@
       "moduleVersion": 2,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaProcedural.compute",
+      "sources": [
+        "Runtime/Gpu/Modules/LiberaProceduralModule.generated.cs"
+      ],
       "bindings": [
         {
           "name": "Rows",

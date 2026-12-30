@@ -13,7 +13,9 @@ class FRHIGPUBufferReadback;
 struct FLiberaGpuModule
 {
     struct FCopy { uint16 To, From, Size; };    // constants of a list -> the parameter struct
-    enum class EKind : uint8 { Buffer, Texture, Sampler, Image }; // a sampler is linear and clamps; a list has kLbUnbound for it. Image: written
+    // A sampler is linear; it clamps or repeats, and a list has kLbUnbound for it. GraphTexture: read, and passes of the graph may have written it.
+    // Image: written.
+    enum class EKind : uint8 { Buffer, Texture, Sampler, Image, GraphTexture, SamplerRepeat };
     struct FBinding { uint16 Offset; bool bWrite; const TCHAR* Name; EKind Kind = EKind::Buffer; };
     struct FKernel { FShaderType* Type; const TCHAR* Name; }; // Name: a literal, graph passes keep the pointer
     const FShaderParametersMetadata* Parameters = nullptr;
@@ -68,15 +70,18 @@ const FLiberaGpuModule& LiberaFluidModule(); // Fluid 2D
 const FLiberaGpuModule& LiberaFluid3DModule();
 const FLiberaGpuModule& LiberaFluid3DSurfaceEventsModule();
 const FLiberaGpuModule& LiberaFluid3DTextureModule();
+const FLiberaGpuModule& LiberaFluid3DLightModule();
+const FLiberaGpuModule& LiberaProceduralModule();
 
 // A buffer that the caller gives, in the order of Resource::external. View: a view it has already, else null. Texture: for a texture to read.
-// Image: for a texture to write.
+// Image: for a texture to write. GraphTexture: for a volume to read; one that the list writes and then reads has both.
 struct FLiberaGpuWorkInput
 {
     FRDGBufferRef Buffer = nullptr;
     FRDGBufferSRVRef View = nullptr;
     FRHITexture* Texture = nullptr;
     FRDGTextureUAVRef Image = nullptr;
+    FRDGTextureRef GraphTexture = nullptr;
 };
 
 // Records the list and returns its buffers by resource index, in the memory of the graph. Render thread. profile: goes before the names of its passes.

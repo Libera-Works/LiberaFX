@@ -99,7 +99,9 @@ static_assert(sizeof(LiberaGpuWorkFluid2DState) == sizeof(work::Fluid2DWork) &&
 static_assert(LIBERA_GPU_WORK_MODULE_FLUID3D == static_cast<int>(work::Module::Fluid3D) &&
     LIBERA_GPU_WORK_MODULE_FLUID3D_SURFACE_EVENTS == static_cast<int>(work::Module::Fluid3DSurfaceEvents) &&
     LIBERA_GPU_WORK_MODULE_FLUID3D_VOLUME_TEXTURE == static_cast<int>(work::Module::Fluid3DVolumeTexture) &&
-    LIBERA_GPU_WORK_MODULE_FLUID2D == static_cast<int>(work::Module::Fluid2D));
+    LIBERA_GPU_WORK_MODULE_FLUID2D == static_cast<int>(work::Module::Fluid2D) &&
+    LIBERA_GPU_WORK_MODULE_FLUID3D_LIGHT == static_cast<int>(work::Module::Fluid3DLight) &&
+    LIBERA_GPU_WORK_MODULE_PROCEDURAL == static_cast<int>(work::Module::Procedural));
 static_assert(LIBERA_GPU_WORK_UNBOUND == work::kLbUnbound);
 static_assert(LIBERA_GPU_WORK_MODULE_PARTICLE_SORT == static_cast<int>(work::Module::ParticleSort) &&
     LIBERA_GPU_WORK_MODULE_INSTANCE_PARAMETERS == static_cast<int>(work::Module::InstanceParameters) &&
@@ -839,6 +841,52 @@ void addLights(work::Builder& builder, const LiberaGpuWorkLights& item)
     work::addLightRows(builder, input, item.lights, item.counts);
 }
 
+bool picturesReadable(const LiberaGpuWorkInputs& inputs)
+{
+    if (!sized(inputs.fluid3DLights, inputs.fluid3DLightCount) || !sized(inputs.procedurals, inputs.proceduralCount)) return false;
+    for (auto index = 0u; index < inputs.fluid3DLightCount; ++index)
+    {
+        const auto& item = inputs.fluid3DLights[index];
+        if (!item.plan || item.plan->structSize != sizeof *item.plan || item.plan->cells[0] == 0 || item.plan->cells[1] == 0 || item.plan->cells[2] == 0 ||
+            (item.plan->embers != 0 && item.embers == LIBERA_GPU_WORK_UNBOUND)) return false;
+    }
+    for (auto index = 0u; index < inputs.proceduralCount; ++index)
+        if (inputs.procedurals[index].firstLine >= inputs.procedurals[index].resolution || inputs.procedurals[index].lines == 0) return false;
+    return true;
+}
+
+void addFluid3DLight(work::Builder& builder, const LiberaGpuWorkFluid3DLight& item)
+{
+    auto plan = liberafx::gpu::Fluid3DLightPlan{};
+    std::copy(item.plan->cells, item.plan->cells + 3, plan.cells);
+    plan.embers = item.plan->embers;
+    static_assert(sizeof plan.grid == sizeof item.plan->grid);
+    std::memcpy(plan.grid.data(), item.plan->grid, sizeof plan.grid);
+    auto textures = work::Fluid3DLightTextures{};
+    textures.fields = item.fields;
+    textures.heat = item.heat;
+    textures.embers = item.embers;
+    textures.grid = item.grid;
+    textures.unread = item.unread;
+    textures.unwritten = item.unwritten;
+    work::addFluid3DLight(builder, plan, textures);
+}
+
+void addProcedural(work::Builder& builder, const LiberaGpuWorkProcedural& item)
+{
+    auto input = work::ProceduralBandInput{};
+    input.stepCount = item.stepCount;
+    input.result = item.result;
+    input.resolution = item.resolution;
+    input.localTime = item.localTime;
+    input.firstLine = item.firstLine;
+    input.lines = item.lines;
+    input.rows = item.rows;
+    input.output = item.output;
+    input.textures = item.textures;
+    work::addProceduralBand(builder, input);
+}
+
 } // namespace interop_gpu_work_detail
 using namespace interop_gpu_work_detail;
 
@@ -895,7 +943,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_make(LiberaGpuWorkHandle handle
     if (!inputs || inputs->structSize != sizeof(LiberaGpuWorkInputs)) return LIBERA_INVALID_ARGUMENT;
     if (!sized(inputs->sorts, inputs->sortCount) || !sized(inputs->graphs, inputs->graphCount) || !sized(inputs->blends, inputs->blendCount) ||
         !sized(inputs->metaballs, inputs->metaballsCount) || !sized(inputs->boxes, inputs->boxCount) || !sized(inputs->reaches, inputs->reachCount) ||
-        !stepReadable(*inputs) || !fluidsReadable(*inputs) || !lightsReadable(*inputs))
+        !stepReadable(*inputs) || !fluidsReadable(*inputs) || !lightsReadable(*inputs) || !picturesReadable(*inputs))
         return LIBERA_INVALID_ARGUMENT;
     if (!readable(*inputs, inputs->instances, inputs->instancesCount) || !readable(*inputs, inputs->parameters, inputs->parametersCount))
         return LIBERA_INVALID_ARGUMENT;
@@ -928,6 +976,8 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_make(LiberaGpuWorkHandle handle
         for (auto index = 0u; index < inputs->boxCount; ++index) addBox(*builder, inputs->boxes[index]);
         for (auto index = 0u; index < inputs->reachCount; ++index) addReach(*builder, *inputs, inputs->reaches[index]);
         for (auto index = 0u; index < inputs->lightsCount; ++index) addLights(*builder, inputs->lights[index]);
+        for (auto index = 0u; index < inputs->fluid3DLightCount; ++index) addFluid3DLight(*builder, inputs->fluid3DLights[index]);
+        for (auto index = 0u; index < inputs->proceduralCount; ++index) addProcedural(*builder, inputs->procedurals[index]);
     }
     catch (const std::bad_alloc&) { return LIBERA_OUT_OF_MEMORY; }
     const auto list = builder->view();

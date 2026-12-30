@@ -33,9 +33,9 @@
     "compute": {
       "inserts": { "registers": "snippets/registers-bake.lsl", "pixelTexture": "snippets/pixel-texture.lsl", "customRead": "snippets/custom-read.lsl", "spriteCell": "snippets/sprite-cell.lsl" },
       "outputs": {
-        "unreal": { "path": "Shaders/Private/LiberaProcedural.usf" },
-        "unity": { "path": "Runtime/Resources/LiberaProcedural.compute" },
-        "godot": { "path": "src/Procedural/LiberaProceduralShaderSource.h", "cppNamespace": "liberafx::godot_adapter::procedural_shader", "cppSymbol": "source" }
+        "unreal": { "path": "Shaders/Private/LiberaProcedural.usf", "modulePath": "Source/LiberaGpuRuntime/Private/Modules/LiberaProceduralModule.generated.cpp" },
+        "unity": { "path": "Runtime/Resources/LiberaProcedural.compute", "modulePath": "Runtime/Gpu/Modules/LiberaProceduralModule.generated.cs" },
+        "godot": { "path": "src/Procedural/LiberaProceduralShaderSource.h", "modulePath": "src/Gpu/Modules/LiberaProceduralModule.generated.cpp", "cppNamespace": "liberafx::godot_adapter::procedural_shader", "cppSymbol": "source" }
       }
     },
     // The interpreter as a function library for engine particle/sprite materials.

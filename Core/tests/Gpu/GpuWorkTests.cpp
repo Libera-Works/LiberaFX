@@ -3,6 +3,7 @@
 #include "../TestCheck.h"
 #include "WorkListSlots.h"
 #include "liberafx/engine/Gpu/LbGpuWork.h"
+#include "liberafx/renderer/Procedural.h"
 #include "liberafx/renderer/Ribbon.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
 
@@ -815,6 +816,49 @@ int main()
         lights.cardCount = 0;
         builder.reset();
         work::addLightRows(builder, lights, 0, 1);
+        LIBERAFX_CHECK(builder.view().dispatchCount == 0 && builder.view().resourceCount == 0);
+    }
+    {
+        // The last band of a Procedural Texture: 20 lines are left of its 32.
+        std::uint32_t textures[LIBERA_PIXEL_MAX_TEXTURES];
+        for (auto& texture : textures) texture = 9;
+        textures[1] = 5;
+        auto band = work::ProceduralBandInput{};
+        band.stepCount = 7;
+        band.result = -3;
+        band.resolution = 100;
+        band.localTime = 1.5f;
+        band.firstLine = 80;
+        band.lines = 32;
+        band.rows = 3;
+        band.output = 4;
+        band.textures = textures;
+        builder.reset();
+        work::addProceduralBand(builder, band);
+        list = liberafx::test::checkedSlots(builder.view());
+        LIBERAFX_CHECK(list.dispatchCount == 1 && list.bindingCount == LIBERA_PIXEL_MAX_TEXTURES + 3u);
+        const auto& run = list.dispatches[0];
+        LIBERAFX_CHECK(run.module == static_cast<std::uint32_t>(work::Module::Procedural) && run.kernel == 0 && run.constantsSize == 32);
+        LIBERAFX_CHECK(run.groups[0] == 13 && run.groups[1] == 3 && run.groups[2] == 1);
+        LIBERAFX_CHECK(word(list, run, 0) == 7 && word(list, run, 1) == static_cast<std::uint32_t>(-3) && word(list, run, 2) == 100 && number(run, 3) == 1.5f &&
+            word(list, run, 4) == 80);
+        const auto bound = [&](std::uint32_t slot) -> const work::Resource& { return list.resources[list.bindings[run.bindings + slot]]; };
+        LIBERAFX_CHECK(bound(0).external == 3 && bound(0).kind == 0 && bound(1).external == 4 && bound(1).kind == work::kLbTexture);
+        for (auto slot = 0u; slot < LIBERA_PIXEL_MAX_TEXTURES; ++slot)
+            LIBERAFX_CHECK(bound(2 + slot).external == textures[slot] && bound(2 + slot).kind == work::kLbTexture);
+        LIBERAFX_CHECK(list.bindings[run.bindings + 2 + LIBERA_PIXEL_MAX_TEXTURES] == work::kLbUnbound); // the sampler
+        // A whole picture in bands has every line once.
+        auto lines = 0u;
+        for (band.firstLine = 0; band.firstLine < band.resolution; band.firstLine += band.lines)
+        {
+            builder.reset();
+            work::addProceduralBand(builder, band);
+            LIBERAFX_CHECK(builder.view().dispatchCount == 1);
+            lines += builder.view().dispatches[0].groups[1] * 8;
+        }
+        LIBERAFX_CHECK(band.firstLine == 128 && lines == 3 * 32 + 8);
+        builder.reset();
+        work::addProceduralBand(builder, band); // past the end
         LIBERAFX_CHECK(builder.view().dispatchCount == 0 && builder.view().resourceCount == 0);
     }
     std::puts("GPU work lists: ok");

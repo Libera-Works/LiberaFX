@@ -396,6 +396,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "Shaders/Private/LiberaFluid3DLight.usf",
+      "sources": [
+        "Source/LiberaGpuRuntime/Private/Modules/LiberaFluid3DLightModule.generated.cpp"
+      ],
       "bindings": [
         {
           "name": "Fields",
@@ -2804,6 +2807,9 @@
       "moduleVersion": 2,
       "profile": "compute",
       "path": "Shaders/Private/LiberaProcedural.usf",
+      "sources": [
+        "Source/LiberaGpuRuntime/Private/Modules/LiberaProceduralModule.generated.cpp"
+      ],
       "bindings": [
         {
           "name": "Rows",

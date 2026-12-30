@@ -26,10 +26,16 @@ internal static class UnrealShaderModule
     private static string KindOf(ShaderResource resource) => resource.Kind switch
     {
         ShaderResourceKind.Texture2D => ", FLiberaGpuModule::EKind::Texture",
-        ShaderResourceKind.Sampler => ", FLiberaGpuModule::EKind::Sampler",
+        ShaderResourceKind.Texture3D => ", FLiberaGpuModule::EKind::GraphTexture",
+        // As in Unity, which makes the sampler from this name.
+        ShaderResourceKind.Sampler => resource.BindingName?.EndsWith("_repeat", StringComparison.Ordinal) == true
+            ? ", FLiberaGpuModule::EKind::SamplerRepeat" : ", FLiberaGpuModule::EKind::Sampler",
         ShaderResourceKind.RwTexture2D or ShaderResourceKind.RwTexture3D => ", FLiberaGpuModule::EKind::Image",
         _ => ""
     };
+
+    // The name in the shader text (UnrealDialect.ResourceName).
+    private static string NameOf(ShaderModule module, ShaderResource resource) => resource.BindingName ?? module.Prefix + resource.Name;
 
     public static string Write(ShaderModule module, ShaderProfileOutput output, ShaderEmitContext context)
     {
@@ -44,13 +50,14 @@ internal static class UnrealShaderModule
         foreach (var resource in module.Resources)
             text.Append(resource.Kind switch
             {
-                ShaderResourceKind.Buffer => $"    SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<{resource.ElementType}>, {prefix}{resource.Name})\n",
-                ShaderResourceKind.RwBuffer => $"    SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<{resource.ElementType}>, {prefix}{resource.Name})\n",
-                ShaderResourceKind.Texture2D => $"    SHADER_PARAMETER_TEXTURE(Texture2D, {prefix}{resource.Name})\n",
-                ShaderResourceKind.Sampler => $"    SHADER_PARAMETER_SAMPLER(SamplerState, {prefix}{resource.Name})\n",
-                ShaderResourceKind.RwTexture2D => $"    SHADER_PARAMETER_RDG_TEXTURE_UAV(RWTexture2D<float4>, {prefix}{resource.Name})\n",
-                ShaderResourceKind.RwTexture3D => $"    SHADER_PARAMETER_RDG_TEXTURE_UAV(RWTexture3D<float4>, {prefix}{resource.Name})\n",
-                _ => throw new InvalidDataException($"Shader module '{module.Id}': modulePath knows buffers, 2D textures to read, textures to write and samplers, not {resource.Kind} '{resource.Name}'.")
+                ShaderResourceKind.Buffer => $"    SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<{resource.ElementType}>, {NameOf(module, resource)})\n",
+                ShaderResourceKind.RwBuffer => $"    SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<{resource.ElementType}>, {NameOf(module, resource)})\n",
+                ShaderResourceKind.Texture2D => $"    SHADER_PARAMETER_TEXTURE(Texture2D, {NameOf(module, resource)})\n",
+                ShaderResourceKind.Texture3D => $"    SHADER_PARAMETER_RDG_TEXTURE(Texture3D, {NameOf(module, resource)})\n", // an earlier pass of the graph may write it
+                ShaderResourceKind.Sampler => $"    SHADER_PARAMETER_SAMPLER(SamplerState, {NameOf(module, resource)})\n",
+                ShaderResourceKind.RwTexture2D => $"    SHADER_PARAMETER_RDG_TEXTURE_UAV(RWTexture2D<float4>, {NameOf(module, resource)})\n",
+                ShaderResourceKind.RwTexture3D => $"    SHADER_PARAMETER_RDG_TEXTURE_UAV(RWTexture3D<float4>, {NameOf(module, resource)})\n",
+                _ => throw new InvalidDataException($"Shader module '{module.Id}': modulePath knows buffers, textures to read, textures to write and samplers, not {resource.Kind} '{resource.Name}'.")
             });
         var copies = new StringBuilder();
         var (constants, size) = ShaderModuleLayout.Of(module);
@@ -77,7 +84,7 @@ internal static class UnrealShaderModule
         text.Append($"        made.Stage = F{prefix}Stage::FTypeInfo::GetStructMetadata();\n        made.Stride = sizeof(FParameters);\n");
         text.Append("        made.Bindings = {\n");
         foreach (var resource in module.Resources)
-            text.Append($"            {{STRUCT_OFFSET(FParameters, {prefix}{resource.Name}), {(resource.IsWritable ? "true" : "false")}, TEXT(\"{label}.{resource.Name}\"){KindOf(resource)}}},\n");
+            text.Append($"            {{STRUCT_OFFSET(FParameters, {NameOf(module, resource)}), {(resource.IsWritable ? "true" : "false")}, TEXT(\"{label}.{resource.Name}\"){KindOf(resource)}}},\n");
         text.Append("        };\n        made.Copies = {\n").Append(copies).Append("        };\n");
         text.Append($"        made.ConstantsSize = {size};\n        made.Kernels = {{\n");
         foreach (var kernel in module.Kernels) text.Append($"            {{&F{prefix}{kernel.Name}WorkCS::GetStaticType(), TEXT(\"{label}.{kernel.Name}\")}},\n");

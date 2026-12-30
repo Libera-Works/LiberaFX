@@ -3,4 +3,6 @@
 // The text of each constant is in LiberaProceduralShaderSource.cpp, generated with this header.
 namespace liberafx::godot_adapter::procedural_shader {
 extern const char* const kLbSource;
+// The place of each resource in the module.
+enum class ProceduralSlot : unsigned { Rows, Output, Texture_0, Texture_1, Texture_2, Texture_3, Texture_4, Texture_5, Texture_6, Texture_7, Texture_8, Texture_9, Texture_10, Texture_11, LinearRepeat };
 }

@@ -1,4 +1,4 @@
-// The work of a Fluid 3D as a list (docs/design/fluid-lists.md, #574; Fluid3D.lsl, Fluid3DSurfaceEvents.lsl, Fluid3DVolumeTexture.lsl).
+// The work of a Fluid 3D as a list (docs/design/fluid-lists.md, #574; Fluid3D.lsl, Fluid3DSurfaceEvents.lsl, Fluid3DVolumeTexture.lsl, Fluid3DLight.lsl).
 #include "LbGpuWorkBuild.h"
 #include "liberafx/engine/Fields/LbFluidField.h"
 #include "liberafx/engine/Gpu/LbGpuWorkFluids.h"
@@ -228,6 +228,36 @@ void addFluid3DStop(Builder& builder, Fluid3DWork& work, const gpu::Fluid3DSetti
         recorder.spray(work, input, columnsOf(input.domainToEffect), 0);
     }
     work = {};
+}
+
+auto addFluid3DLight(Builder& builder, const gpu::Fluid3DLightPlan& plan, const Fluid3DLightTextures& textures) -> bool
+{
+    if (plan.cells[0] == 0 || plan.cells[1] == 0 || plan.cells[2] == 0 || (plan.embers != 0 && textures.embers == kLbUnbound)) return false;
+    // Fluid3DLight.shader.json: Fields, Heat, Embers, Linear, EmbersOut, LightGrid; kernels Embers, Light.
+    constexpr auto module = Module::Fluid3DLight;
+    const auto texture = [&](std::uint32_t external, std::uint32_t slot)
+    {
+        if (external == kLbUnbound) return kLbUnbound;
+        const auto index = given(builder, external, module, slot);
+        builder.resources[index].kind = kLbTexture;
+        return index;
+    };
+    const auto fields = texture(textures.fields, 0), heat = texture(textures.heat, 1), unread = texture(textures.unread, 2);
+    const auto unwritten = texture(textures.unwritten, 4), grid = texture(textures.grid, 5);
+    const auto constants = append(builder.data, plan.grid.data(), sizeof plan.grid);
+    const auto add = [&](std::uint32_t kernel, std::uint32_t bound)
+    {
+        addDispatch(builder, module, kernel, Stage::None, kernel, bound, constants, sizeof plan.grid, 1); // a step each: Light reads the embers
+        for (auto axis = 0; axis < 3; ++axis) builder.dispatches.back().groups[axis] = (plan.cells[axis] + 3) / 4;
+    };
+    auto embers = unread;
+    if (plan.embers != 0)
+    {
+        embers = texture(textures.embers, 4);
+        add(0, bind(builder, {fields, heat, unread, kLbUnbound, embers, unwritten}));
+    }
+    add(1, bind(builder, {fields, heat, embers, kLbUnbound, unwritten, grid}));
+    return true;
 }
 
 } // namespace liberafx::gpu_work

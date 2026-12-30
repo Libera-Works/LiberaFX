@@ -895,6 +895,65 @@ int main()
         inputs.sortCount = sortsBefore;
     }
 
+    // The light grid of a fluid and a band of a Procedural Texture, behind everything else.
+    {
+        auto plan = LiberaFluid3DLightPlan{};
+        plan.structSize = sizeof plan;
+        plan.cells[0] = 9;
+        plan.cells[1] = 8;
+        plan.cells[2] = 4;
+        plan.embers = 1;
+        plan.grid[6][3] = 5;
+        auto light = LiberaGpuWorkFluid3DLight{sizeof(LiberaGpuWorkFluid3DLight), 0, &plan, 10, 11, 12, 13, 14, 15};
+        auto band = LiberaGpuWorkProcedural{};
+        band.structSize = sizeof band;
+        band.stepCount = 3;
+        band.result = -1;
+        band.resolution = 64;
+        band.localTime = 2;
+        band.firstLine = 16;
+        band.lines = 16;
+        band.rows = 20;
+        band.output = 21;
+        for (auto slot = 0u; slot < LIBERA_PIXEL_MAX_TEXTURES; ++slot) band.textures[slot] = 30 + slot;
+        const auto sortsBefore = inputs.sortCount;
+        inputs.sortCount = 0;
+        inputs.fluid3DLightCount = inputs.proceduralCount = 1;
+        inputs.fluid3DLights = &light;
+        inputs.procedurals = &band;
+        LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && list.dispatchCount == 3);
+        const auto external = [&](uint32_t dispatch, uint32_t slot) { return list.resources[list.bindings[list.dispatches[dispatch].bindings + slot]].external; };
+        LIBERAFX_CHECK(list.dispatches[0].module == LIBERA_GPU_WORK_MODULE_FLUID3D_LIGHT && list.dispatches[0].kernel == 0 && list.dispatches[1].kernel == 1);
+        LIBERAFX_CHECK(list.dispatches[1].groups[0] == 3 && list.dispatches[1].groups[1] == 2 && list.dispatches[1].groups[2] == 1);
+        LIBERAFX_CHECK(external(0, 0) == 10 && external(0, 1) == 11 && external(0, 2) == 14 && external(0, 4) == 12 && external(0, 5) == 15);
+        LIBERAFX_CHECK(external(1, 2) == 12 && external(1, 4) == 15 && external(1, 5) == 13);
+        auto last = 0.0f;
+        std::memcpy(&last, list.data + list.dispatches[1].constants + 108, 4);
+        LIBERAFX_CHECK(last == 5);
+        LIBERAFX_CHECK(list.dispatches[2].module == LIBERA_GPU_WORK_MODULE_PROCEDURAL && list.dispatches[2].groups[0] == 8 && list.dispatches[2].groups[1] == 2);
+        LIBERAFX_CHECK(word(list.dispatches[2], 0) == 3 && word(list.dispatches[2], 1) == UINT32_MAX && word(list.dispatches[2], 4) == 16);
+        LIBERAFX_CHECK(external(2, 0) == 20 && external(2, 1) == 21 && external(2, 2) == 30 && external(2, 1 + LIBERA_PIXEL_MAX_TEXTURES) == 29 + LIBERA_PIXEL_MAX_TEXTURES);
+
+        const auto refused = [&] { return libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT && list.dispatchCount == 0; };
+        light.embers = LIBERA_GPU_WORK_UNBOUND; // the plan has embers
+        LIBERAFX_CHECK(refused());
+        plan.embers = 0;
+        LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && list.dispatchCount == 2 && external(0, 2) == 14);
+        plan.cells[1] = 0; // not lit
+        LIBERAFX_CHECK(refused());
+        plan.cells[1] = 8;
+        light.plan = nullptr;
+        LIBERAFX_CHECK(refused());
+        light.plan = &plan;
+        band.firstLine = 64; // past the end
+        LIBERAFX_CHECK(refused());
+        band.firstLine = 0;
+        band.structSize = 4;
+        LIBERAFX_CHECK(refused());
+        inputs.fluid3DLightCount = inputs.proceduralCount = 0;
+        inputs.sortCount = sortsBefore;
+    }
+
     // Nothing asked for, and errors: an empty list.
     inputs.sortCount = 0;
     LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && list.dispatchCount == 0 && list.resourceCount == 0);

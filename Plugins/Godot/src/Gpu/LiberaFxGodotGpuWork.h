@@ -61,6 +61,8 @@ auto gpuParticleModule() -> const GpuWorkModule&;
 auto fluid3DModule() -> const GpuWorkModule&;
 auto fluid3DSurfaceEventsModule() -> const GpuWorkModule&;
 auto fluid3DTextureModule() -> const GpuWorkModule&;
+auto fluid3DLightModule() -> const GpuWorkModule&;
+auto proceduralModule() -> const GpuWorkModule&;
 auto fluidModule() -> const GpuWorkModule&;
 auto gpuLiveModule() -> const GpuWorkModule&;
 
@@ -100,7 +102,7 @@ public:
     // compute list.
     auto constants(godot::RenderingDevice& device, std::uint32_t module, std::uint32_t number, const std::uint8_t* values, std::uint32_t bytes) -> godot::RID;
     // The set of a kernel; parameters: its uniform buffer, if it has one. A buffer or texture that is not valid is one the kernel does not read;
-    // Godot wants one all the same.
+    // Godot wants one all the same. The stand-ins for textures are 2D: a list names its own for a volume.
     auto uniforms(godot::RenderingDevice& device, const godot::RID& shader, std::vector<godot::RID>& buffers, const godot::RID& parameters = {},
         const GpuWorkSlot* slots = nullptr) -> godot::RID;
     auto bytes() const -> std::uint64_t; // of the buffers it made
@@ -111,7 +113,7 @@ public:
     std::vector<godot::RID> listBuffers, listSets, bound;
     std::vector<std::uint32_t> listConstants; // where the different constants of the list that have a uniform buffer lie in its data
     godot::PackedByteArray push, upload;
-    godot::RID sampler; // the caller's, linear and clamping, for modules with textures; set before each list
+    godot::RID sampler; // the caller's, for modules with textures: linear, and it clamps or repeats as the module wants; set before each list
 
 private:
     void lendNumbered(std::uint32_t module, std::uint32_t slot, std::uint64_t bytes, const godot::RID& buffer);

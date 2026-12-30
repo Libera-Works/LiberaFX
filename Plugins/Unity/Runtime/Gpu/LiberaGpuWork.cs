@@ -108,6 +108,8 @@ namespace LiberaFx.Unity
         static NativeGpuWorkFluid2D[] fluid2Ds = new NativeGpuWorkFluid2D[2];
         static NativeGpuWorkLights[] lights = new NativeGpuWorkLights[1];
         static NativeGpuWorkLightCard[] lightCards = new NativeGpuWorkLightCard[4]; // of all cameras, one after the other
+        static NativeGpuWorkFluid3DLight[] fluid3DLights = new NativeGpuWorkFluid3DLight[1];
+        static NativeGpuWorkProcedural[] procedurals = new NativeGpuWorkProcedural[1];
         // Of all batches, one after the other: their members, and what each of these does.
         static NativeGpuWorkStepMember[] stepMembers = new NativeGpuWorkStepMember[32];
         static NativeGpuWorkStepValues[] stepValues = new NativeGpuWorkStepValues[32];
@@ -135,7 +137,7 @@ namespace LiberaFx.Unity
         static int graphCount, sortCount, instancesCount, parametersCount, blockCount, ownerCount, givenCount, blendCount, metaballsCount, boxCount,
             reachCount, pointSetCount, installCount, constraintCount, linkCount, reduceCount, gatherCount,
             topologyCount, topologyInputCount, topologyPointValueCount, topologyRenderCount, topologySurfaceCount, eventsClearCount, stepCount, stepBatchCount, stepMemberCount,
-            fluid3DCount, fluid2DCount, lightsCount, lightCardCount, topologyFrameCount;
+            fluid3DCount, fluid2DCount, lightsCount, lightCardCount, topologyFrameCount, fluid3DLightCount, proceduralCount;
         static ulong maker;
 
         /// <summary>Tests: lists run and their dispatches since the start.</summary>
@@ -566,6 +568,23 @@ namespace LiberaFx.Unity
             return ref card;
         }
 
+        /// <summary>Asks for the light grid of a lit Fluid 3D. plan stays where it is until Run has ended. The caller gives the textures.</summary>
+        internal static ref NativeGpuWorkFluid3DLight AddFluid3DLight(NativeFluid3DLightPlan* plan)
+        {
+            ref var item = ref Next(ref fluid3DLights, ref fluid3DLightCount);
+            item = new NativeGpuWorkFluid3DLight { structSize = (uint)sizeof(NativeGpuWorkFluid3DLight), plan = plan, embers = NativeGpuWork.Unbound };
+            return ref item;
+        }
+
+        /// <summary>Asks for a band of lines of a Procedural Texture. The caller fills the rest of the record, with Give for its buffer and
+        /// textures.</summary>
+        internal static ref NativeGpuWorkProcedural AddProcedural()
+        {
+            ref var item = ref Next(ref procedurals, ref proceduralCount);
+            item = new NativeGpuWorkProcedural { structSize = (uint)sizeof(NativeGpuWorkProcedural) };
+            return ref item;
+        }
+
         /// <summary>Forgets what was asked for and has not run.</summary>
         internal static void Clear()
         {
@@ -576,14 +595,14 @@ namespace LiberaFx.Unity
             pointSetCount = installCount = constraintCount = linkCount = reduceCount = gatherCount = 0;
             topologyCount = topologyInputCount = topologyPointValueCount = topologyRenderCount = topologySurfaceCount = 0;
             eventsClearCount = stepCount = stepBatchCount = stepMemberCount = fluid3DCount = fluid2DCount = 0;
-            lightsCount = lightCardCount = topologyFrameCount = 0;
+            lightsCount = lightCardCount = topologyFrameCount = fluid3DLightCount = proceduralCount = 0;
             simulation = null;
         }
 
         /// <summary>Nothing is asked for.</summary>
         internal static bool Empty => graphCount + sortCount + instancesCount + parametersCount + blendCount + metaballsCount + boxCount + reachCount +
             pointSetCount + installCount + constraintCount + reduceCount + gatherCount + topologyCount + topologyRenderCount + topologySurfaceCount +
-            eventsClearCount + stepCount + stepBatchCount + fluid3DCount + fluid2DCount + lightsCount + topologyFrameCount == 0;
+            eventsClearCount + stepCount + stepBatchCount + fluid3DCount + fluid2DCount + lightsCount + topologyFrameCount + fluid3DLightCount + proceduralCount == 0;
 
         // The maker of the lists and the stand-ins, until the end.
         static void Start()
@@ -639,6 +658,8 @@ namespace LiberaFx.Unity
                 fixed (NativeGpuWorkFluid2D* firstFluid2D = fluid2Ds)
                 fixed (NativeGpuWorkLights* firstLights = lights)
                 fixed (NativeGpuWorkLightCard* firstLightCard = lightCards)
+                fixed (NativeGpuWorkFluid3DLight* firstFluid3DLight = fluid3DLights)
+                fixed (NativeGpuWorkProcedural* firstProcedural = procedurals)
                 {
                     var nextCard = firstLightCard;
                     for (var index = 0; index < lightsCount; ++index)
@@ -694,7 +715,9 @@ namespace LiberaFx.Unity
                         stepBatchCount = (uint)stepBatchCount, stepBatches = firstStepBatch,
                         fluid3DCount = (uint)fluid3DCount, fluid3Ds = firstFluid3D, fluid2DCount = (uint)fluid2DCount, fluid2Ds = firstFluid2D,
                         lightsCount = (uint)lightsCount, lights = firstLights,
-                        topologyFrameCount = (uint)topologyFrameCount, topologyFrames = firstTopologyFrame
+                        topologyFrameCount = (uint)topologyFrameCount, topologyFrames = firstTopologyFrame,
+                        fluid3DLightCount = (uint)fluid3DLightCount, fluid3DLights = firstFluid3DLight,
+                        proceduralCount = (uint)proceduralCount, procedurals = firstProcedural
                     };
                     var list = new NativeGpuWorkList { structSize = (uint)sizeof(NativeGpuWorkList) };
                     Require(LiberaNative.libera_gpu_work_make(maker, &inputs, &list));

@@ -39,6 +39,8 @@ const FLiberaGpuModule& ModuleOf(uint32 index)
     case liberafx::gpu_work::Module::Fluid3D: return LiberaFluid3DModule();
     case liberafx::gpu_work::Module::Fluid3DSurfaceEvents: return LiberaFluid3DSurfaceEventsModule();
     case liberafx::gpu_work::Module::Fluid3DVolumeTexture: return LiberaFluid3DTextureModule();
+    case liberafx::gpu_work::Module::Fluid3DLight: return LiberaFluid3DLightModule();
+    case liberafx::gpu_work::Module::Procedural: return LiberaProceduralModule();
     default: check(index == uint32(liberafx::gpu_work::Module::ParticleSort)); return LiberaGpuParticleSortModule();
     }
 }
@@ -126,7 +128,7 @@ TArrayView<FRDGBufferRef> AddLiberaGpuWork(FRDGBuilder& graph, const liberafx::g
     {
         const auto& resource = list.resources[index];
         const auto* input = resource.external != liberafx::gpu_work::kLbUnbound ? &inputs[int32(resource.external)] : nullptr;
-        checkf(resource.kind == 0 ? resource.clear == 0 || !input || input->Buffer : resource.kind == liberafx::gpu_work::kLbTexture && resource.clear == 0 && input && (input->Texture || input->Image),
+        checkf(resource.kind == 0 ? resource.clear == 0 || !input || input->Buffer : resource.kind == liberafx::gpu_work::kLbTexture && resource.clear == 0 && input && (input->Texture || input->Image || input->GraphTexture),
             TEXT("LIBERA FX: a GPU work list has a resource that this executor does not know, or clears a buffer that was given as a view."));
     }
     const auto* shaders = GetGlobalShaderMap(featureLevel);
@@ -146,8 +148,10 @@ TArrayView<FRDGBufferRef> AddLiberaGpuWork(FRDGBuilder& graph, const liberafx::g
             const auto& binding = module.Bindings[slot];
             auto& parameter = *reinterpret_cast<void**>(parameters + binding.Offset);
             if (binding.Kind == FLiberaGpuModule::EKind::Sampler) parameter = TStaticSamplerState<SF_Bilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
+            else if (binding.Kind == FLiberaGpuModule::EKind::SamplerRepeat) parameter = TStaticSamplerState<SF_Bilinear, AM_Wrap, AM_Wrap, AM_Wrap>::GetRHI();
             else if (resource == liberafx::gpu_work::kLbUnbound) continue;
             else if (binding.Kind == FLiberaGpuModule::EKind::Texture) parameter = inputs[int32(list.resources[resource].external)].Texture;
+            else if (binding.Kind == FLiberaGpuModule::EKind::GraphTexture) parameter = inputs[int32(list.resources[resource].external)].GraphTexture;
             else if (binding.Kind == FLiberaGpuModule::EKind::Image) parameter = inputs[int32(list.resources[resource].external)].Image;
             else parameter = buffers.View(resource, binding.bWrite);
         }

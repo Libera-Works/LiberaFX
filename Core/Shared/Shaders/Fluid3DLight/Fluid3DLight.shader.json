@@ -35,9 +35,9 @@
   "profiles": {
     "compute": {
       "outputs": {
-        "unreal": { "path": "Shaders/Private/LiberaFluid3DLight.usf" },
-        "unity": { "path": "Runtime/Resources/LiberaFluid3DLight.compute" },
-        "godot": { "path": "src/Fields/LiberaFluid3DLightShader.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "fluid3DLight" }
+        "unreal": { "path": "Shaders/Private/LiberaFluid3DLight.usf", "modulePath": "Source/LiberaGpuRuntime/Private/Modules/LiberaFluid3DLightModule.generated.cpp" },
+        "unity": { "path": "Runtime/Resources/LiberaFluid3DLight.compute", "modulePath": "Runtime/Gpu/Modules/LiberaFluid3DLightModule.generated.cs" },
+        "godot": { "path": "src/Fields/LiberaFluid3DLightShader.h", "modulePath": "src/Gpu/Modules/LiberaFluid3DLightModule.generated.cpp", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "fluid3DLight" }
       }
     }
   }

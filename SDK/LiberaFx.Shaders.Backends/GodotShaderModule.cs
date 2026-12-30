@@ -18,9 +18,9 @@ internal static class GodotShaderModule
     public static string Write(ShaderModule module, ShaderProfileOutput output, IEnumerable<string> symbols, ShaderEmitContext context)
     {
         foreach (var resource in module.Resources)
-            if (resource.Kind is not (ShaderResourceKind.Buffer or ShaderResourceKind.RwBuffer or ShaderResourceKind.Texture2D or ShaderResourceKind.Sampler or
+            if (resource.Kind is not (ShaderResourceKind.Buffer or ShaderResourceKind.RwBuffer or ShaderResourceKind.Texture2D or ShaderResourceKind.Texture3D or ShaderResourceKind.Sampler or
                 ShaderResourceKind.RwTexture2D or ShaderResourceKind.RwTexture3D))
-                throw new InvalidDataException($"Shader module '{module.Id}': modulePath knows buffers, 2D textures to read, textures to write and samplers, not {resource.Kind} '{resource.Name}'.");
+                throw new InvalidDataException($"Shader module '{module.Id}': modulePath knows buffers, textures to read, textures to write and samplers, not {resource.Kind} '{resource.Name}'.");
         var layout = ShaderModuleLayout.Of(module);
         if ((GlslDialect.ConstantBlockSize(module) + 15) / 16 * 16 != layout.Size)
             throw new InvalidDataException($"Shader module '{module.Id}': its constants do not lie as in a work list.");
@@ -41,7 +41,7 @@ internal static class GodotShaderModule
         if (!buffers)
             text.Append($"    static constexpr GpuWorkSlot slots[]{{{string.Join(", ", module.Resources.Select(resource => "GpuWorkSlot::" + resource.Kind switch
             {
-                ShaderResourceKind.Texture2D => "Texture", ShaderResourceKind.Sampler => "Sampler",
+                ShaderResourceKind.Texture2D or ShaderResourceKind.Texture3D => "Texture", ShaderResourceKind.Sampler => "Sampler",
                 ShaderResourceKind.RwTexture2D or ShaderResourceKind.RwTexture3D => "Image", _ => "Buffer"
             }))}}};\n");
         text.Append($"    static const GpuWorkModule made{{kernels, {module.Kernels.Count}, {module.Resources.Count}, {layout.Size}, {declared}{(buffers ? "" : ", slots")}}};\n");
