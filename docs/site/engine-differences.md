@@ -121,10 +121,10 @@ handled, so it is not grey for that renderer either.
 13. With a Max angle of 90 or more a decal shows on every surface in its box. An Engine Material gives its textures and its color, not its shader.
 14. Godot draws at most 8 decals on one mesh here: more need a floor of several meshes. With a Max angle of 90 or more a decal shows on every surface in its box. An Engine Material gives its textures and its color, not its shader.
 15. The decal draws without the fluid.
-16. While MSAA is on, a Fake Light is an engine light.
-17. Without Mobile Deferred a Fake Light is drawn after translucent things and lights them too. An Engine Light needs a project setting.
+16. While MSAA is on, a Fake light is an engine light.
+17. Without Mobile Deferred a Fake light is drawn after translucent things and lights them too. An Engine Light needs a project setting.
 18. An Engine Light gets weaker with the distance a little differently there: darker close to it, brighter towards the end.
-19. A Fake Light is an engine light there.
+19. A Fake light is an engine light there.
 20. The URP renderer needs the LIBERA FX Post Process feature.
 21. Light above 2 is cut.
 22. Only unlit or translucent materials draw into the target.

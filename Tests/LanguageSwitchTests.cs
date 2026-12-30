@@ -113,6 +113,14 @@ internal static class LanguageSwitchTests
             var jaSettingsResource = Application.Current!.Resources.TryGetResource("Text.Editor.SettingsTitle", null, out var resJa)
                 ? resJa?.ToString()
                 : null;
+            var enNodeOutputSignal = localization.GetEnglishOrDefault("Editor.Node.OutputSignal", "");
+            var sentSignalsBeforeNodeSwitch = localization.Get("SentSignals.None");
+            var sentSignalsResBeforeNodeSwitch = Application.Current!.Resources.TryGetResource("Text.SentSignals.None", null, out var resSigBefore)
+                ? resSigBefore?.ToString()
+                : null;
+            Require(sentSignalsBeforeNodeSwitch.Contains(enNodeOutputSignal, StringComparison.Ordinal)
+                    && sentSignalsResBeforeNodeSwitch == sentSignalsBeforeNodeSwitch,
+                $"Referenced node name did not follow English SelectedNodeLanguage under Japanese UI: '{sentSignalsBeforeNodeSwitch}' / resource '{sentSignalsResBeforeNodeSwitch}'");
             Require(jaSettingsResource == localization.Get("Editor.SettingsTitle") && jaSettingsResource != enSettingsResource,
                 $"DynamicResource Text.Editor.SettingsTitle did not update to Japanese: '{jaSettingsResource}'");
             Require(jaMenuTitle != enMenuTitle && !string.IsNullOrWhiteSpace(jaMenuTitle),
@@ -128,15 +136,29 @@ internal static class LanguageSwitchTests
             var totalNodeJaMs = sw.Elapsed.TotalMilliseconds;
             var timingsNodeJa = localization.LastSwitchTimings!;
             Console.WriteLine(
-                $"[NodeLangBench EN->JA] save={timingsNodeJa.SaveMs:F2}ms notify={timingsNodeJa.NotifyHandlersMs:F2}ms flush={totalNodeJaMs - afterNodeSetMs:F2}ms total={totalNodeJaMs:F2}ms | top: {localization.LastSlowHandlersSummary}");
+                $"[NodeLangBench EN->JA] save={timingsNodeJa.SaveMs:F2}ms apply={timingsNodeJa.ApplyResourcesMs:F2}ms notify={timingsNodeJa.NotifyHandlersMs:F2}ms flush={totalNodeJaMs - afterNodeSetMs:F2}ms total={totalNodeJaMs:F2}ms | top: {localization.LastSlowHandlersSummary}");
 
             Require(gpuGraphNote.OriginalNodeName != enGpuNodeTitle && procGraphNote.OriginalNodeName != enProcNodeTitle,
                 $"Node titles did not update to Japanese: gpu='{gpuGraphNote.OriginalNodeName}', proc='{procGraphNote.OriginalNodeName}'");
+            var jaNodeOutputSignal = localization.GetNodeLabel("Editor.Node.OutputSignal", "");
+            var sentSignalsAfterNodeSwitch = localization.Get("SentSignals.None");
+            var sentSignalsResAfterNodeSwitch = Application.Current!.Resources.TryGetResource("Text.SentSignals.None", null, out var resSigAfter)
+                ? resSigAfter?.ToString()
+                : null;
+            Require(jaNodeOutputSignal != enNodeOutputSignal
+                    && sentSignalsAfterNodeSwitch.Contains(jaNodeOutputSignal, StringComparison.Ordinal)
+                    && sentSignalsResAfterNodeSwitch == sentSignalsAfterNodeSwitch,
+                $"Referenced node name did not update live to Japanese SelectedNodeLanguage: '{sentSignalsAfterNodeSwitch}' / resource '{sentSignalsResAfterNodeSwitch}'");
 
             localization.SelectedNodeLanguage = en;
             Dispatcher.UIThread.RunJobs();
             Require(gpuGraphNote.OriginalNodeName == enGpuNodeTitle && procGraphNote.OriginalNodeName == enProcNodeTitle,
                 $"Node titles did not restore to English: gpu='{gpuGraphNote.OriginalNodeName}', proc='{procGraphNote.OriginalNodeName}'");
+            var sentSignalsRestored = Application.Current!.Resources.TryGetResource("Text.SentSignals.None", null, out var resSigRestored)
+                ? resSigRestored?.ToString()
+                : null;
+            Require(sentSignalsRestored == sentSignalsBeforeNodeSwitch,
+                $"Referenced node name resource did not restore to English SelectedNodeLanguage: '{sentSignalsRestored}'");
 
             // Measure JA -> EN
             sw.Restart();

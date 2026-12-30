@@ -37,7 +37,7 @@
   "WritePictures.Brightness": "光が絵に入る明るさを超えています。スプライトの色に {0} を掛けてください。",
   "WritePictures.Sprite": "スプライトの大きさ：{0} x {1} m。",
   "WritePictures.Cut": "流体が絵の端に届き、そこで切れています。",
-  "WritePictures.Moved": "この流体は Field に押されています。Draw Matrix を使わず、エフェクトの原点で描きました。そこでの風は違うことがあります。",
+  "WritePictures.Moved": "この流体は Field に押されています。[[RenderGraph.Port.DrawMatrix]] を使わず、エフェクトの原点で描きました。そこでの風は違うことがあります。",
   "WritePictures.NoEngine": "この絵を描けるエンジンが接続されていません。Godot エディターを接続してから、もう一度試してください。",
   "WritePictures.NoFolder": "このコンピューターのフォルダーを選んでください。",
   "WritePictures.Timeout": "エンジンから絵が届かなくなりました。コマを減らすか、小さくしてください。",

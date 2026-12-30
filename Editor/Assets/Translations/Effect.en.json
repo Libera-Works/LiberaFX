@@ -16,7 +16,7 @@
   "Effect.Missing": "Effect node '{0}': the file '{1}' was not found.",
   "Effect.NotEffect": "Select an Effect node.",
   "Effect.NotAProject": "An Effect node plays an effect file (.lfxproj).",
-  "Effect.ReadOnly": "'{0}' is an Effect node: its content belongs to another file. Open that file to edit it, or Make Unique to copy it here.",
+  "Effect.ReadOnly": "'{0}' is an Effect node: its content belongs to another file. Open that file to edit it, or [[Effect.MakeUnique]] to copy it here.",
   "Effect.DropHint": "Drop an effect (.lfxproj) to play it inside this one",
   "Effect.CatalogGroup": "Effects",
   "Effect.MakeUniqueMissing": "Effect node '{0}': its file is missing, so there is no content to copy.",

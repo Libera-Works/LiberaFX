@@ -110,7 +110,7 @@
   "PictureNodes.Cost.TotalHelp": "What runs for each pixel of this picture. A card that runs more than once counts each time.",
   "PictureNodes.Cost.HeavyHelp": "It can be slow on some machines. Nothing is stopped.",
   "PictureNodes.Cost.HeavyHelpTexture": "It can be slow on some machines. Nothing is stopped. As a texture it is computed once, or once a frame if it moves.",
-  "PictureNodes.Cost.NormalMapHelp": "Most of this is the height of the Normal Map \"{0}\", which is evaluated four times. With the height as a texture, it is only read at the four places.",
+  "PictureNodes.Cost.NormalMapHelp": "Most of this is the height of the [[Procedural.Pixel.NormalMap]] \"{0}\", which is evaluated four times. With the height as a texture, it is only read at the four places.",
   "PictureNodes.Cost.Again": "{0} % computed again",
   "PictureNodes.Cost.AgainHelp": "{0} % of this is values that are computed again, because the picture needs more of them at one time than the shader can hold.",
   "PictureNodes.Cost.AgainHelpNode": "It helps most to make \"{0}\" a texture: that saves about {1} % of the whole.",

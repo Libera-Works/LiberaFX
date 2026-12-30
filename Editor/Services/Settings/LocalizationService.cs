@@ -137,10 +137,12 @@ public sealed class LocalizationService : ObservableObject
             _selectedNodeLanguage = value;
             OnPropertyChanged();
             Status = string.Empty;
+            var applyStart = totalWatch.Elapsed.TotalMilliseconds;
+            ApplyResources();
             var notifyStart = totalWatch.Elapsed.TotalMilliseconds;
             InvokeLanguageChanged();
             var notifyMs = totalWatch.Elapsed.TotalMilliseconds - notifyStart;
-            LastSwitchTimings = new(saveMs, 0, notifyMs);
+            LastSwitchTimings = new(saveMs, notifyStart - applyStart, notifyMs);
         }
     }
 
@@ -178,24 +180,85 @@ public sealed class LocalizationService : ObservableObject
         Shared = new LocalizationService(application);
     }
 
+    internal const string ReferencePrefix = "[[";
+    internal const string ReferenceSuffix = "]]";
+
     public string Get(string key, params object?[] args)
     {
         var translated = _translations[_selectedLanguage.Id].GetValueOrDefault(key)
             ?? _translations["en"].GetValueOrDefault(key)
             ?? key;
+        translated = ResolveReferences(translated, _selectedNodeLanguage.Id);
         return args.Length == 0 ? translated : string.Format(CultureInfo.GetCultureInfo(_selectedLanguage.Id), translated, args);
     }
 
-    public string GetOrDefault(string? key, string fallback) =>
-        string.IsNullOrEmpty(key) ? fallback :
-        _translations[_selectedLanguage.Id].GetValueOrDefault(key) ?? _translations["en"].GetValueOrDefault(key) ?? fallback;
+    public string GetOrDefault(string? key, string fallback)
+    {
+        if (string.IsNullOrEmpty(key))
+        {
+            return fallback;
+        }
+        var translated = _translations[_selectedLanguage.Id].GetValueOrDefault(key)
+            ?? _translations["en"].GetValueOrDefault(key);
+        return translated is null ? fallback : ResolveReferences(translated, _selectedNodeLanguage.Id);
+    }
 
-    public string GetEnglishOrDefault(string? key, string fallback) =>
-        string.IsNullOrEmpty(key) ? fallback : _translations["en"].GetValueOrDefault(key) ?? fallback;
+    public string GetEnglishOrDefault(string? key, string fallback)
+    {
+        if (string.IsNullOrEmpty(key))
+        {
+            return fallback;
+        }
+        var translated = _translations["en"].GetValueOrDefault(key);
+        return translated is null ? fallback : ResolveReferences(translated, "en");
+    }
 
-    public string GetNodeLabel(string? key, string fallback) =>
-        string.IsNullOrEmpty(key) ? fallback :
-        _translations[_selectedNodeLanguage.Id].GetValueOrDefault(key) ?? GetEnglishOrDefault(key, fallback);
+    public string GetNodeLabel(string? key, string fallback)
+    {
+        if (string.IsNullOrEmpty(key))
+        {
+            return fallback;
+        }
+        var translated = _translations[_selectedNodeLanguage.Id].GetValueOrDefault(key)
+            ?? _translations["en"].GetValueOrDefault(key);
+        return translated is null ? fallback : ResolveReferences(translated, _selectedNodeLanguage.Id);
+    }
+
+    private string ResolveReferences(string text, string nodeLanguageId) =>
+        ResolveReferences(text, _translations[nodeLanguageId], _translations["en"]);
+
+    internal static string ResolveReferences(
+        string text,
+        IReadOnlyDictionary<string, string> nodeTranslations,
+        IReadOnlyDictionary<string, string> englishTranslations)
+    {
+        var start = text.IndexOf(ReferencePrefix, StringComparison.Ordinal);
+        if (start < 0)
+        {
+            return text;
+        }
+
+        var builder = new System.Text.StringBuilder(text.Length);
+        var cursor = 0;
+        while (start >= 0)
+        {
+            var end = text.IndexOf(ReferenceSuffix, start + ReferencePrefix.Length, StringComparison.Ordinal);
+            if (end < 0)
+            {
+                break;
+            }
+            builder.Append(text, cursor, start - cursor);
+            var referenceKey = text[(start + ReferencePrefix.Length)..end];
+            var resolved = nodeTranslations.GetValueOrDefault(referenceKey)
+                ?? englishTranslations.GetValueOrDefault(referenceKey)
+                ?? referenceKey;
+            builder.Append(resolved);
+            cursor = end + ReferenceSuffix.Length;
+            start = text.IndexOf(ReferencePrefix, cursor, StringComparison.Ordinal);
+        }
+        builder.Append(text, cursor, text.Length - cursor);
+        return builder.ToString();
+    }
 
     /// <summary>What a tooltip says beside the name of this key (see <see cref="ParameterNames"/>), or null.</summary>
     public string? GetHint(string? key, string? fallback = null) =>
@@ -211,7 +274,7 @@ public sealed class LocalizationService : ObservableObject
             return fallback;
         }
         return string.Join(" ", new[] { fallback }
-            .Concat(_translations.Values.Select(strings => strings.GetValueOrDefault(key)))
+            .Concat(_translations.Select(language => language.Value.GetValueOrDefault(key) is { } text ? ResolveReferences(text, language.Key) : null))
             .Append(_formerWords.GetValueOrDefault(key))
             .Where(value => !string.IsNullOrWhiteSpace(value))
             .Distinct(StringComparer.Ordinal));
@@ -259,14 +322,15 @@ public sealed class LocalizationService : ObservableObject
 
     private void ApplyResources()
     {
-        if (!_resourceDictionaries.TryGetValue(_selectedLanguage.Id, out var next))
+        var cacheKey = _selectedLanguage.Id + "|" + _selectedNodeLanguage.Id;
+        if (!_resourceDictionaries.TryGetValue(cacheKey, out var next))
         {
             next = new ResourceDictionary();
             foreach (var key in _translations["en"].Keys)
             {
                 next["Text." + key] = Get(key);
             }
-            _resourceDictionaries[_selectedLanguage.Id] = next;
+            _resourceDictionaries[cacheKey] = next;
         }
 
         if (ReferenceEquals(_activeResources, next))

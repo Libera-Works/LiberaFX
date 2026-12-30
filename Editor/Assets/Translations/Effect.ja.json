@@ -16,7 +16,7 @@
   "Effect.Missing": "Effect ノード '{0}': ファイル '{1}' が見つかりません。",
   "Effect.NotEffect": "Effect ノードを選択してください。",
   "Effect.NotAProject": "Effect ノードはエフェクトファイル（.lfxproj）を再生します。",
-  "Effect.ReadOnly": "'{0}' は Effect ノードです。中身は別のファイルのものです。編集するにはそのファイルを開くか、Make Unique でここにコピーしてください。",
+  "Effect.ReadOnly": "'{0}' は Effect ノードです。中身は別のファイルのものです。編集するにはそのファイルを開くか、[[Effect.MakeUnique]] でここにコピーしてください。",
   "Effect.DropHint": "エフェクト（.lfxproj）をドロップすると、このエフェクトの中で再生します",
   "Effect.CatalogGroup": "エフェクト",
   "Effect.MakeUniqueMissing": "Effect ノード '{0}'：ファイルが見つからないので、コピーする中身がありません。",

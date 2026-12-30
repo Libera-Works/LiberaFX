@@ -17,6 +17,8 @@ import re
 import sys
 from pathlib import Path
 
+from liberatools.doc_links import read_translations
+
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / 'Editor/Assets'
 PAGES = {'en': ROOT / 'docs/site/engine-differences.md', 'ja': ROOT / 'docs/site/ja/engine-differences.md'}
@@ -114,7 +116,7 @@ def main():
     stale = []
     for language, page in PAGES.items():
         text = page.read_text(encoding='utf-8')
-        block = table(language, engines, features, load(ASSETS / 'Translations' / f'EngineFeature.{language}.json'))
+        block = table(language, engines, features, read_translations(ASSETS / 'Translations', language))
         updated = replace(text, 'renderer-table', block, page)
         updated = replace(updated, 'engine-table', differences(language, names, rows), page)
         if updated != text:

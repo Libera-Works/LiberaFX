@@ -621,46 +621,39 @@ internal static class Program
             LiberaFx.Tests.Fluid2DAuthoringTests.WriteFixtures(fluidDirectory);
             return;
         }
-        if (args is ["--fluid-2d-documentation", var fluidDocumentation])
+        if (args is ["--fluid-2d-documentation"] or ["--fluid-2d-documentation", _])
         {
-            InitializeIsolatedUi();
-            LiberaFx.Tests.Fluid2DAuthoringTests.Capture(fluidDocumentation);
+            RunDocumentationCapture(args.Length > 1 ? args[1] : null, LiberaFx.Tests.Fluid2DAuthoringTests.Capture);
             return;
         }
-        if (args is ["--gpu-documentation", var gpuDocumentationDirectory])
+        if (args is ["--gpu-documentation"] or ["--gpu-documentation", _])
         {
-            InitializeIsolatedUi();
-            GpuDocumentationCapture.Capture(gpuDocumentationDirectory);
+            RunDocumentationCapture(args.Length > 1 ? args[1] : null, GpuDocumentationCapture.Capture);
             return;
         }
-        if (args is ["--point-set-documentation", var pointSetDocumentationDirectory])
+        if (args is ["--point-set-documentation"] or ["--point-set-documentation", _])
         {
-            InitializeIsolatedUi();
-            PointSetDocumentationCapture.Capture(pointSetDocumentationDirectory);
+            RunDocumentationCapture(args.Length > 1 ? args[1] : null, PointSetDocumentationCapture.Capture);
             return;
         }
-        if (args is ["--ribbon-documentation", var ribbonDocumentationDirectory])
+        if (args is ["--ribbon-documentation"] or ["--ribbon-documentation", _])
         {
-            InitializeIsolatedUi();
-            RibbonDocumentationCapture.Capture(ribbonDocumentationDirectory);
+            RunDocumentationCapture(args.Length > 1 ? args[1] : null, RibbonDocumentationCapture.Capture);
             return;
         }
-        if (args is ["--editor-documentation", var editorDocumentationDirectory])
+        if (args is ["--editor-documentation"] or ["--editor-documentation", _])
         {
-            InitializeIsolatedUi();
-            EditorDocumentationCapture.Capture(editorDocumentationDirectory);
+            RunDocumentationCapture(args.Length > 1 ? args[1] : null, EditorDocumentationCapture.Capture);
             return;
         }
-        if (args is ["--cpu-particle-documentation", var cpuDocumentationDirectory])
+        if (args is ["--cpu-particle-documentation"] or ["--cpu-particle-documentation", _])
         {
-            InitializeIsolatedUi();
-            CpuParticleDocumentationCapture.Capture(cpuDocumentationDirectory);
+            RunDocumentationCapture(args.Length > 1 ? args[1] : null, CpuParticleDocumentationCapture.Capture);
             return;
         }
-        if (args is ["--procedural-documentation", var proceduralDocumentationDirectory])
+        if (args is ["--procedural-documentation"] or ["--procedural-documentation", _])
         {
-            InitializeIsolatedUi();
-            ProceduralDocumentationCapture.Capture(proceduralDocumentationDirectory);
+            RunDocumentationCapture(args.Length > 1 ? args[1] : null, ProceduralDocumentationCapture.Capture);
             return;
         }
         if (args is ["--spark-portal"])
@@ -2301,6 +2294,52 @@ internal static class Program
         {
             CompleteTestApplication();
             if (Directory.Exists(dataRoot)) Directory.Delete(dataRoot, recursive: true);
+        }
+    }
+
+    private static void RunDocumentationCapture(string? directory, Action<string> capture)
+    {
+        string? temporaryDirectory = null;
+        var targetDirectory = directory ?? (temporaryDirectory = Path.Combine(
+            Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT") ?? Path.GetTempPath(),
+            "liberafx-docs-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            InitializeIsolatedUi();
+            capture(targetDirectory);
+        }
+        finally
+        {
+            if (temporaryDirectory is not null && Directory.Exists(temporaryDirectory))
+                Directory.Delete(temporaryDirectory, recursive: true);
+        }
+    }
+
+    private static void RunStartupLanguageModes()
+    {
+        var processPath = Environment.ProcessPath
+            ?? throw new InvalidOperationException("Cannot locate test runner executable.");
+        var needsAssemblyArg = string.Equals(
+            Path.GetFileNameWithoutExtension(processPath),
+            "dotnet",
+            StringComparison.OrdinalIgnoreCase);
+        string[] modes = ["ja", "invalid", "unsupported", "save-failure"];
+        foreach (var mode in modes)
+        {
+            var startInfo = new System.Diagnostics.ProcessStartInfo(processPath)
+            {
+                UseShellExecute = false
+            };
+            if (needsAssemblyArg)
+                startInfo.ArgumentList.Add(typeof(Program).Assembly.Location);
+            startInfo.ArgumentList.Add("--language-startup");
+            startInfo.ArgumentList.Add(mode);
+            using var process = System.Diagnostics.Process.Start(startInfo)
+                ?? throw new InvalidOperationException($"Failed to start --language-startup {mode}.");
+            process.WaitForExit();
+            if (process.ExitCode != 0)
+                throw new InvalidOperationException(
+                    $"--language-startup {mode} failed with exit code {process.ExitCode}.");
         }
     }
 
