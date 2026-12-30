@@ -39,7 +39,8 @@ namespace LiberaFx.Unity
     {
         static readonly int ParticleLayoutId = Shader.PropertyToID("_ParticleLayout"), ParticlesId = Shader.PropertyToID("_Particles"), HistoryId = Shader.PropertyToID("_History"),
             MetaId = Shader.PropertyToID("_Meta"), PointsId = Shader.PropertyToID("_Points"), SegmentsId = Shader.PropertyToID("_Segments"),
-            CountersId = Shader.PropertyToID("_Counters"), PointRowsId = Shader.PropertyToID("_PointRows"), DrawnId = Shader.PropertyToID("_Drawn");
+            CountersId = Shader.PropertyToID("_Counters"), PointRowsId = Shader.PropertyToID("_PointRows"), DrawnId = Shader.PropertyToID("_Drawn"),
+            PointValuesId = Shader.PropertyToID("_PointValues");
         static readonly int[] ConstantIds = Array.ConvertAll(new[] { "_Capacity", "_Rule", "_TrailPoints", "_PointCapacity",
             "_SegmentCapacity", "_Planes", "_UvMode", "_Reset", "_Time", "_MaxAge", "_MinDistance", "_MaxSegment",
             "_TailWidth", "_TailAlpha", "_WidthScale" }, Shader.PropertyToID);
@@ -127,11 +128,13 @@ namespace LiberaFx.Unity
             var segments = new ComputeBuffer(segmentCount, 4);
             var counters = new ComputeBuffer(counterCount, 4);
             var pointRows = new ComputeBuffer(3, 16);
+            var pointValues = new ComputeBuffer(1, 4); // #225: a CPU topology has no value rows, but every buffer of a kernel must be set
             try
             {
                 particles.SetData(particleWords, 0, 0, wordCount);
                 counters.SetData(new uint[counterCount]);
                 pointRows.SetData(rows);
+                pointValues.SetData(new uint[1]);
                 var constants = (uint*)&frame->constants; // in the shader's order
                 for (var lane = 0; lane < 8; ++lane) shader.SetInt(ConstantIds[lane], (int)constants[lane]);
                 for (var lane = 8; lane < 15; ++lane) shader.SetFloat(ConstantIds[lane], AsFloat(constants[lane]));
@@ -149,6 +152,7 @@ namespace LiberaFx.Unity
                     shader.SetBuffer(kernel, CountersId, counters);
                     shader.SetBuffer(kernel, PointRowsId, pointRows);
                     shader.SetBuffer(kernel, DrawnId, particles); // #277: the points show the same particles
+                    shader.SetBuffer(kernel, PointValuesId, pointValues);
                 }
                 var groups = (int)Math.Max(1u, (frame->constants.capacity + 63u) / 64u);
                 var dispatches = (NativeTopologyComputeDispatch*)frame->dispatches;
@@ -183,6 +187,7 @@ namespace LiberaFx.Unity
                 segments.Release();
                 counters.Release();
                 pointRows.Release();
+                pointValues.Release();
             }
         }
 

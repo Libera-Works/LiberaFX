@@ -150,18 +150,19 @@ auto TopologyCompute::run(const LiberaTopologyComputeFrame& frame, LiberaTopolog
     const RID segments = device_->buffer(std::uint64_t{4} * segmentCount);
     const RID counters = device_->buffer(std::uint64_t{4} * counterCount, zeros(std::uint64_t{4} * counterCount));
     const RID rows = device_->buffer(sizeof(frame.pointRows), bytesOf(frame.pointRows, sizeof(frame.pointRows)));
+    const RID pointValues = device_->buffer(4, zeros(4)); // #225: a CPU topology has no value rows, but Godot needs every binding
     const RID history = history_, meta = meta_;
     auto result = LIBERA_INTERNAL_ERROR;
     RID sets[5];
-    if (particles.is_valid() && points.is_valid() && segments.is_valid() && counters.is_valid() && rows.is_valid() &&
+    if (particles.is_valid() && points.is_valid() && segments.is_valid() && counters.is_valid() && rows.is_valid() && pointValues.is_valid() &&
         history.is_valid() && meta.is_valid())
     {
         auto valid = true;
         for (auto kernel = 0; kernel < 5; ++kernel)
         {
             auto bindings = TypedArray<RDUniform>{};
-            const RID resources[8] = {particles, history, meta, points, segments, counters, rows, particles}; // #277 Drawn
-            for (auto binding = 0; binding < 8; ++binding) bindings.append(storage(binding, resources[binding]));
+            const RID resources[9] = {particles, history, meta, points, segments, counters, rows, particles, pointValues}; // #277 Drawn
+            for (auto binding = 0; binding < 9; ++binding) bindings.append(storage(binding, resources[binding]));
             sets[kernel] = device.uniform_set_create(bindings, device_->shaders[kernel], 0);
             valid = valid && sets[kernel].is_valid();
         }
@@ -205,7 +206,7 @@ auto TopologyCompute::run(const LiberaTopologyComputeFrame& frame, LiberaTopolog
         }
     }
     for (auto& set : sets) if (set.is_valid()) device.free_rid(set);
-    for (const auto& buffer : {particles, points, segments, counters, rows}) if (buffer.is_valid()) device.free_rid(buffer);
+    for (const auto& buffer : {particles, points, segments, counters, rows, pointValues}) if (buffer.is_valid()) device.free_rid(buffer);
     if (result != LIBERA_OK) return result;
     readback = {};
     readback.structSize = sizeof(readback);
