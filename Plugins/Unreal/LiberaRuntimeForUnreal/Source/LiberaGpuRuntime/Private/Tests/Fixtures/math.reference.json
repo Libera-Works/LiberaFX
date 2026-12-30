@@ -2396,7 +2396,7 @@
       "inputColor": [
         0,
         -2,
-        0,
+        -0,
         -4
       ],
       "outputAttribute": "Position",
@@ -2423,7 +2423,7 @@
       "inputColor": [
         0,
         -2,
-        0,
+        -0,
         -4
       ],
       "outputAttribute": "Position",
@@ -2450,7 +2450,7 @@
       "inputColor": [
         0,
         -2,
-        0,
+        -0,
         -4
       ],
       "outputAttribute": "Position",
@@ -2477,7 +2477,7 @@
       "inputColor": [
         0,
         -2,
-        0,
+        -0,
         -4
       ],
       "outputAttribute": "Rotation",
@@ -2502,7 +2502,7 @@
       "inputColor": [
         0,
         -2,
-        0,
+        -0,
         -4
       ],
       "outputAttribute": "Color",
@@ -85024,831 +85024,6 @@
     {
       "kernelId": "madEdges",
       "inputPosition": [
-        0,
-        0.5,
-        -0.5
-      ],
-      "inputVelocity": [
-        0,
-        0,
-        0
-      ],
-      "inputColor": [
-        0,
-        0,
-        0,
-        0
-      ],
-      "outputAttribute": "Rotation",
-      "expected": [
-        -0.5
-      ],
-      "absoluteTolerance": 1.1920929E-07,
-      "relativeTolerance": 2.3841858E-07
-    },
-    {
-      "kernelId": "madEdges",
-      "inputPosition": [
-        -0,
-        0.5,
-        -0.5
-      ],
-      "inputVelocity": [
-        0,
-        0,
-        0
-      ],
-      "inputColor": [
-        0,
-        0,
-        0,
-        0
-      ],
-      "outputAttribute": "Rotation",
-      "expected": [
-        -0.5
-      ],
-      "absoluteTolerance": 1.1920929E-07,
-      "relativeTolerance": 2.3841858E-07
-    },
-    {
-      "kernelId": "madEdges",
-      "inputPosition": [
-        1,
-        0.5,
-        -0.5
-      ],
-      "inputVelocity": [
-        0,
-        0,
-        0
-      ],
-      "inputColor": [
-        0,
-        0,
-        0,
-        0
-      ],
-      "outputAttribute": "Rotation",
-      "expected": [
-        0
-      ],
-      "absoluteTolerance": 2.3841858E-07,
-      "relativeTolerance": 2.3841858E-07
-    },
-    {
-      "kernelId": "madEdges",
-      "inputPosition": [
-        -1,
-        0.5,
-        -0.5
-      ],
-      "inputVelocity": [
-        0,
-        0,
-        0
-      ],
-      "inputColor": [
-        0,
-        0,
-        0,
-        0
-      ],
-      "outputAttribute": "Rotation",
-      "expected": [
-        -1
-      ],
-      "absoluteTolerance": 2.3841858E-07,
-      "relativeTolerance": 2.3841858E-07
-    },
-    {
-      "kernelId": "madEdges",
-      "inputPosition": [
-        0.5,
-        0.5,
-        -0.5
-      ],
-      "inputVelocity": [
-        0,
-        0,
-        0
-      ],
-      "inputColor": [
-        0,
-        0,
-        0,
-        0
-      ],
-      "outputAttribute": "Rotation",
-      "expected": [
-        -0.25
-      ],
-      "absoluteTolerance": 1.7881393E-07,
-      "relativeTolerance": 2.3841858E-07
-    },
-    {
-      "kernelId": "madEdges",
-      "inputPosition": [
-        -0.5,
-        0.5,
-        -0.5
-      ],
-      "inputVelocity": [
-        0,
-        0,
-        0
-      ],
-      "inputColor": [
-        0,
-        0,
-        0,
-        0
-      ],
-      "outputAttribute": "Rotation",
-      "expected": [
-        -0.75
-      ],
-      "absoluteTolerance": 1.7881393E-07,
-      "relativeTolerance": 2.3841858E-07
-    },
-    {
-      "kernelId": "madEdges",
-      "inputPosition": [
-        2.5,
-        0.5,
-        -0.5
-      ],
-      "inputVelocity": [
-        0,
-        0,
-        0
-      ],
-      "inputColor": [
-        0,
-        0,
-        0,
-        0
-      ],
-      "outputAttribute": "Rotation",
-      "expected": [
-        0.75
-      ],
-      "absoluteTolerance": 4.172325E-07,
-      "relativeTolerance": 2.3841858E-07
-    },
-    {
-      "kernelId": "madEdges",
-      "inputPosition": [
-        0,
-        -0.5,
-        -0.5
-      ],
-      "inputVelocity": [
-        0,
-        0,
-        0
-      ],
-      "inputColor": [
-        0,
-        0,
-        0,
-        0
-      ],
-      "outputAttribute": "Rotation",
-      "expected": [
-        -0.5
-      ],
-      "absoluteTolerance": 1.1920929E-07,
-      "relativeTolerance": 2.3841858E-07
-    },
-    {
-      "kernelId": "madEdges",
-      "inputPosition": [
-        -0,
-        -0.5,
-        -0.5
-      ],
-      "inputVelocity": [
-        0,
-        0,
-        0
-      ],
-      "inputColor": [
-        0,
-        0,
-        0,
-        0
-      ],
-      "outputAttribute": "Rotation",
-      "expected": [
-        -0.5
-      ],
-      "absoluteTolerance": 1.1920929E-07,
-      "relativeTolerance": 2.3841858E-07
-    },
-    {
-      "kernelId": "madEdges",
-      "inputPosition": [
-        1,
-        -0.5,
-        -0.5
-      ],
-      "inputVelocity": [
-        0,
-        0,
-        0
-      ],
-      "inputColor": [
-        0,
-        0,
-        0,
-        0
-      ],
-      "outputAttribute": "Rotation",
-      "expected": [
-        -1
-      ],
-      "absoluteTolerance": 2.3841858E-07,
-      "relativeTolerance": 2.3841858E-07
-    },
-    {
-      "kernelId": "madEdges",
-      "inputPosition": [
-        -1,
-        -0.5,
-        -0.5
-      ],
-      "inputVelocity": [
-        0,
-        0,
-        0
-      ],
-      "inputColor": [
-        0,
-        0,
-        0,
-        0
-      ],
-      "outputAttribute": "Rotation",
-      "expected": [
-        0
-      ],
-      "absoluteTolerance": 2.3841858E-07,
-      "relativeTolerance": 2.3841858E-07
-    },
-    {
-      "kernelId": "madEdges",
-      "inputPosition": [
-        0.5,
-        -0.5,
-        -0.5
-      ],
-      "inputVelocity": [
-        0,
-        0,
-        0
-      ],
-      "inputColor": [
-        0,
-        0,
-        0,
-        0
-      ],
-      "outputAttribute": "Rotation",
-      "expected": [
-        -0.75
-      ],
-      "absoluteTolerance": 1.7881393E-07,
-      "relativeTolerance": 2.3841858E-07
-    },
-    {
-      "kernelId": "madEdges",
-      "inputPosition": [
-        -0.5,
-        -0.5,
-        -0.5
-      ],
-      "inputVelocity": [
-        0,
-        0,
-        0
-      ],
-      "inputColor": [
-        0,
-        0,
-        0,
-        0
-      ],
-      "outputAttribute": "Rotation",
-      "expected": [
-        -0.25
-      ],
-      "absoluteTolerance": 1.7881393E-07,
-      "relativeTolerance": 2.3841858E-07
-    },
-    {
-      "kernelId": "madEdges",
-      "inputPosition": [
-        2.5,
-        -0.5,
-        -0.5
-      ],
-      "inputVelocity": [
-        0,
-        0,
-        0
-      ],
-      "inputColor": [
-        0,
-        0,
-        0,
-        0
-      ],
-      "outputAttribute": "Rotation",
-      "expected": [
-        -1.75
-      ],
-      "absoluteTolerance": 4.172325E-07,
-      "relativeTolerance": 2.3841858E-07
-    },
-    {
-      "kernelId": "madEdges",
-      "inputPosition": [
-        0,
-        2.5,
-        -0.5
-      ],
-      "inputVelocity": [
-        0,
-        0,
-        0
-      ],
-      "inputColor": [
-        0,
-        0,
-        0,
-        0
-      ],
-      "outputAttribute": "Rotation",
-      "expected": [
-        -0.5
-      ],
-      "absoluteTolerance": 1.1920929E-07,
-      "relativeTolerance": 2.3841858E-07
-    },
-    {
-      "kernelId": "madEdges",
-      "inputPosition": [
-        -0,
-        2.5,
-        -0.5
-      ],
-      "inputVelocity": [
-        0,
-        0,
-        0
-      ],
-      "inputColor": [
-        0,
-        0,
-        0,
-        0
-      ],
-      "outputAttribute": "Rotation",
-      "expected": [
-        -0.5
-      ],
-      "absoluteTolerance": 1.1920929E-07,
-      "relativeTolerance": 2.3841858E-07
-    },
-    {
-      "kernelId": "madEdges",
-      "inputPosition": [
-        1,
-        2.5,
-        -0.5
-      ],
-      "inputVelocity": [
-        0,
-        0,
-        0
-      ],
-      "inputColor": [
-        0,
-        0,
-        0,
-        0
-      ],
-      "outputAttribute": "Rotation",
-      "expected": [
-        2
-      ],
-      "absoluteTolerance": 7.1525574E-07,
-      "relativeTolerance": 2.3841858E-07
-    },
-    {
-      "kernelId": "madEdges",
-      "inputPosition": [
-        -1,
-        2.5,
-        -0.5
-      ],
-      "inputVelocity": [
-        0,
-        0,
-        0
-      ],
-      "inputColor": [
-        0,
-        0,
-        0,
-        0
-      ],
-      "outputAttribute": "Rotation",
-      "expected": [
-        -3
-      ],
-      "absoluteTolerance": 7.1525574E-07,
-      "relativeTolerance": 2.3841858E-07
-    },
-    {
-      "kernelId": "madEdges",
-      "inputPosition": [
-        0.5,
-        2.5,
-        -0.5
-      ],
-      "inputVelocity": [
-        0,
-        0,
-        0
-      ],
-      "inputColor": [
-        0,
-        0,
-        0,
-        0
-      ],
-      "outputAttribute": "Rotation",
-      "expected": [
-        0.75
-      ],
-      "absoluteTolerance": 4.172325E-07,
-      "relativeTolerance": 2.3841858E-07
-    },
-    {
-      "kernelId": "madEdges",
-      "inputPosition": [
-        -0.5,
-        2.5,
-        -0.5
-      ],
-      "inputVelocity": [
-        0,
-        0,
-        0
-      ],
-      "inputColor": [
-        0,
-        0,
-        0,
-        0
-      ],
-      "outputAttribute": "Rotation",
-      "expected": [
-        -1.75
-      ],
-      "absoluteTolerance": 4.172325E-07,
-      "relativeTolerance": 2.3841858E-07
-    },
-    {
-      "kernelId": "madEdges",
-      "inputPosition": [
-        2.5,
-        2.5,
-        -0.5
-      ],
-      "inputVelocity": [
-        0,
-        0,
-        0
-      ],
-      "inputColor": [
-        0,
-        0,
-        0,
-        0
-      ],
-      "outputAttribute": "Rotation",
-      "expected": [
-        5.75
-      ],
-      "absoluteTolerance": 1.6093254E-06,
-      "relativeTolerance": 2.3841858E-07
-    },
-    {
-      "kernelId": "madEdges",
-      "inputPosition": [
-        0,
-        0,
-        2.5
-      ],
-      "inputVelocity": [
-        0,
-        0,
-        0
-      ],
-      "inputColor": [
-        0,
-        0,
-        0,
-        0
-      ],
-      "outputAttribute": "Rotation",
-      "expected": [
-        2.5
-      ],
-      "absoluteTolerance": 5.9604645E-07,
-      "relativeTolerance": 2.3841858E-07
-    },
-    {
-      "kernelId": "madEdges",
-      "inputPosition": [
-        -0,
-        0,
-        2.5
-      ],
-      "inputVelocity": [
-        0,
-        0,
-        0
-      ],
-      "inputColor": [
-        0,
-        0,
-        0,
-        0
-      ],
-      "outputAttribute": "Rotation",
-      "expected": [
-        2.5
-      ],
-      "absoluteTolerance": 5.9604645E-07,
-      "relativeTolerance": 2.3841858E-07
-    },
-    {
-      "kernelId": "madEdges",
-      "inputPosition": [
-        1,
-        0,
-        2.5
-      ],
-      "inputVelocity": [
-        0,
-        0,
-        0
-      ],
-      "inputColor": [
-        0,
-        0,
-        0,
-        0
-      ],
-      "outputAttribute": "Rotation",
-      "expected": [
-        2.5
-      ],
-      "absoluteTolerance": 5.9604645E-07,
-      "relativeTolerance": 2.3841858E-07
-    },
-    {
-      "kernelId": "madEdges",
-      "inputPosition": [
-        -1,
-        0,
-        2.5
-      ],
-      "inputVelocity": [
-        0,
-        0,
-        0
-      ],
-      "inputColor": [
-        0,
-        0,
-        0,
-        0
-      ],
-      "outputAttribute": "Rotation",
-      "expected": [
-        2.5
-      ],
-      "absoluteTolerance": 5.9604645E-07,
-      "relativeTolerance": 2.3841858E-07
-    },
-    {
-      "kernelId": "madEdges",
-      "inputPosition": [
-        0.5,
-        0,
-        2.5
-      ],
-      "inputVelocity": [
-        0,
-        0,
-        0
-      ],
-      "inputColor": [
-        0,
-        0,
-        0,
-        0
-      ],
-      "outputAttribute": "Rotation",
-      "expected": [
-        2.5
-      ],
-      "absoluteTolerance": 5.9604645E-07,
-      "relativeTolerance": 2.3841858E-07
-    },
-    {
-      "kernelId": "madEdges",
-      "inputPosition": [
-        -0.5,
-        0,
-        2.5
-      ],
-      "inputVelocity": [
-        0,
-        0,
-        0
-      ],
-      "inputColor": [
-        0,
-        0,
-        0,
-        0
-      ],
-      "outputAttribute": "Rotation",
-      "expected": [
-        2.5
-      ],
-      "absoluteTolerance": 5.9604645E-07,
-      "relativeTolerance": 2.3841858E-07
-    },
-    {
-      "kernelId": "madEdges",
-      "inputPosition": [
-        2.5,
-        0,
-        2.5
-      ],
-      "inputVelocity": [
-        0,
-        0,
-        0
-      ],
-      "inputColor": [
-        0,
-        0,
-        0,
-        0
-      ],
-      "outputAttribute": "Rotation",
-      "expected": [
-        2.5
-      ],
-      "absoluteTolerance": 5.9604645E-07,
-      "relativeTolerance": 2.3841858E-07
-    },
-    {
-      "kernelId": "madEdges",
-      "inputPosition": [
-        0,
-        -0,
-        2.5
-      ],
-      "inputVelocity": [
-        0,
-        0,
-        0
-      ],
-      "inputColor": [
-        0,
-        0,
-        0,
-        0
-      ],
-      "outputAttribute": "Rotation",
-      "expected": [
-        2.5
-      ],
-      "absoluteTolerance": 5.9604645E-07,
-      "relativeTolerance": 2.3841858E-07
-    },
-    {
-      "kernelId": "madEdges",
-      "inputPosition": [
-        -0,
-        -0,
-        2.5
-      ],
-      "inputVelocity": [
-        0,
-        0,
-        0
-      ],
-      "inputColor": [
-        0,
-        0,
-        0,
-        0
-      ],
-      "outputAttribute": "Rotation",
-      "expected": [
-        2.5
-      ],
-      "absoluteTolerance": 5.9604645E-07,
-      "relativeTolerance": 2.3841858E-07
-    },
-    {
-      "kernelId": "madEdges",
-      "inputPosition": [
-        1,
-        -0,
-        2.5
-      ],
-      "inputVelocity": [
-        0,
-        0,
-        0
-      ],
-      "inputColor": [
-        0,
-        0,
-        0,
-        0
-      ],
-      "outputAttribute": "Rotation",
-      "expected": [
-        2.5
-      ],
-      "absoluteTolerance": 5.9604645E-07,
-      "relativeTolerance": 2.3841858E-07
-    },
-    {
-      "kernelId": "madEdges",
-      "inputPosition": [
-        -1,
-        -0,
-        2.5
-      ],
-      "inputVelocity": [
-        0,
-        0,
-        0
-      ],
-      "inputColor": [
-        0,
-        0,
-        0,
-        0
-      ],
-      "outputAttribute": "Rotation",
-      "expected": [
-        2.5
-      ],
-      "absoluteTolerance": 5.9604645E-07,
-      "relativeTolerance": 2.3841858E-07
-    },
-    {
-      "kernelId": "madEdges",
-      "inputPosition": [
-        0.5,
-        -0,
-        2.5
-      ],
-      "inputVelocity": [
-        0,
-        0,
-        0
-      ],
-      "inputColor": [
-        0,
-        0,
-        0,
-        0
-      ],
-      "outputAttribute": "Rotation",
-      "expected": [
-        2.5
-      ],
-      "absoluteTolerance": 5.9604645E-07,
-      "relativeTolerance": 2.3841858E-07
-    },
-    {
-      "kernelId": "madEdges",
-      "inputPosition": [
         -0.5,
         -0,
         2.5
@@ -85875,6 +85050,56 @@
       "kernelId": "madEdges",
       "inputPosition": [
         2.5,
+        -0,
+        2.5
+      ],
+      "inputVelocity": [
+        0,
+        0,
+        0
+      ],
+      "inputColor": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "outputAttribute": "Rotation",
+      "expected": [
+        2.5
+      ],
+      "absoluteTolerance": 5.9604645E-07,
+      "relativeTolerance": 2.3841858E-07
+    },
+    {
+      "kernelId": "madEdges",
+      "inputPosition": [
+        3.4028235E+38,
+        -0,
+        2.5
+      ],
+      "inputVelocity": [
+        0,
+        0,
+        0
+      ],
+      "inputColor": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "outputAttribute": "Rotation",
+      "expected": [
+        2.5
+      ],
+      "absoluteTolerance": 5.9604645E-07,
+      "relativeTolerance": 2.3841858E-07
+    },
+    {
+      "kernelId": "madEdges",
+      "inputPosition": [
+        -3.4028235E+38,
         -0,
         2.5
       ],
@@ -86424,6 +85649,56 @@
     {
       "kernelId": "madEdges",
       "inputPosition": [
+        3.4028235E+38,
+        0.5,
+        2.5
+      ],
+      "inputVelocity": [
+        0,
+        0,
+        0
+      ],
+      "inputColor": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "outputAttribute": "Rotation",
+      "expected": [
+        1.7014117E+38
+      ],
+      "absoluteTolerance": 4.0564817E+31,
+      "relativeTolerance": 2.3841858E-07
+    },
+    {
+      "kernelId": "madEdges",
+      "inputPosition": [
+        -3.4028235E+38,
+        0.5,
+        2.5
+      ],
+      "inputVelocity": [
+        0,
+        0,
+        0
+      ],
+      "inputColor": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "outputAttribute": "Rotation",
+      "expected": [
+        -1.7014117E+38
+      ],
+      "absoluteTolerance": 4.0564817E+31,
+      "relativeTolerance": 2.3841858E-07
+    },
+    {
+      "kernelId": "madEdges",
+      "inputPosition": [
         0,
         -0.5,
         2.5
@@ -86594,6 +85869,56 @@
         1.25
       ],
       "absoluteTolerance": 8.940697E-07,
+      "relativeTolerance": 2.3841858E-07
+    },
+    {
+      "kernelId": "madEdges",
+      "inputPosition": [
+        3.4028235E+38,
+        -0.5,
+        2.5
+      ],
+      "inputVelocity": [
+        0,
+        0,
+        0
+      ],
+      "inputColor": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "outputAttribute": "Rotation",
+      "expected": [
+        -1.7014117E+38
+      ],
+      "absoluteTolerance": 4.0564817E+31,
+      "relativeTolerance": 2.3841858E-07
+    },
+    {
+      "kernelId": "madEdges",
+      "inputPosition": [
+        -3.4028235E+38,
+        -0.5,
+        2.5
+      ],
+      "inputVelocity": [
+        0,
+        0,
+        0
+      ],
+      "inputColor": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "outputAttribute": "Rotation",
+      "expected": [
+        1.7014117E+38
+      ],
+      "absoluteTolerance": 4.0564817E+31,
       "relativeTolerance": 2.3841858E-07
     },
     {
@@ -86775,6 +86100,206 @@
       "kernelId": "madEdges",
       "inputPosition": [
         0,
+        3.4028235E+38,
+        2.5
+      ],
+      "inputVelocity": [
+        0,
+        0,
+        0
+      ],
+      "inputColor": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "outputAttribute": "Rotation",
+      "expected": [
+        2.5
+      ],
+      "absoluteTolerance": 5.9604645E-07,
+      "relativeTolerance": 2.3841858E-07
+    },
+    {
+      "kernelId": "madEdges",
+      "inputPosition": [
+        -0,
+        3.4028235E+38,
+        2.5
+      ],
+      "inputVelocity": [
+        0,
+        0,
+        0
+      ],
+      "inputColor": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "outputAttribute": "Rotation",
+      "expected": [
+        2.5
+      ],
+      "absoluteTolerance": 5.9604645E-07,
+      "relativeTolerance": 2.3841858E-07
+    },
+    {
+      "kernelId": "madEdges",
+      "inputPosition": [
+        0.5,
+        3.4028235E+38,
+        2.5
+      ],
+      "inputVelocity": [
+        0,
+        0,
+        0
+      ],
+      "inputColor": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "outputAttribute": "Rotation",
+      "expected": [
+        1.7014117E+38
+      ],
+      "absoluteTolerance": 4.0564817E+31,
+      "relativeTolerance": 2.3841858E-07
+    },
+    {
+      "kernelId": "madEdges",
+      "inputPosition": [
+        -0.5,
+        3.4028235E+38,
+        2.5
+      ],
+      "inputVelocity": [
+        0,
+        0,
+        0
+      ],
+      "inputColor": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "outputAttribute": "Rotation",
+      "expected": [
+        -1.7014117E+38
+      ],
+      "absoluteTolerance": 4.0564817E+31,
+      "relativeTolerance": 2.3841858E-07
+    },
+    {
+      "kernelId": "madEdges",
+      "inputPosition": [
+        0,
+        -3.4028235E+38,
+        2.5
+      ],
+      "inputVelocity": [
+        0,
+        0,
+        0
+      ],
+      "inputColor": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "outputAttribute": "Rotation",
+      "expected": [
+        2.5
+      ],
+      "absoluteTolerance": 5.9604645E-07,
+      "relativeTolerance": 2.3841858E-07
+    },
+    {
+      "kernelId": "madEdges",
+      "inputPosition": [
+        -0,
+        -3.4028235E+38,
+        2.5
+      ],
+      "inputVelocity": [
+        0,
+        0,
+        0
+      ],
+      "inputColor": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "outputAttribute": "Rotation",
+      "expected": [
+        2.5
+      ],
+      "absoluteTolerance": 5.9604645E-07,
+      "relativeTolerance": 2.3841858E-07
+    },
+    {
+      "kernelId": "madEdges",
+      "inputPosition": [
+        0.5,
+        -3.4028235E+38,
+        2.5
+      ],
+      "inputVelocity": [
+        0,
+        0,
+        0
+      ],
+      "inputColor": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "outputAttribute": "Rotation",
+      "expected": [
+        -1.7014117E+38
+      ],
+      "absoluteTolerance": 4.0564817E+31,
+      "relativeTolerance": 2.3841858E-07
+    },
+    {
+      "kernelId": "madEdges",
+      "inputPosition": [
+        -0.5,
+        -3.4028235E+38,
+        2.5
+      ],
+      "inputVelocity": [
+        0,
+        0,
+        0
+      ],
+      "inputColor": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "outputAttribute": "Rotation",
+      "expected": [
+        1.7014117E+38
+      ],
+      "absoluteTolerance": 4.0564817E+31,
+      "relativeTolerance": 2.3841858E-07
+    },
+    {
+      "kernelId": "madEdges",
+      "inputPosition": [
+        0,
         0,
         1
       ],
@@ -86900,6 +86425,56 @@
       "kernelId": "madEdges",
       "inputPosition": [
         1.0000001,
+        0,
+        1
+      ],
+      "inputVelocity": [
+        0,
+        0,
+        0
+      ],
+      "inputColor": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "outputAttribute": "Rotation",
+      "expected": [
+        1
+      ],
+      "absoluteTolerance": 2.3841858E-07,
+      "relativeTolerance": 2.3841858E-07
+    },
+    {
+      "kernelId": "madEdges",
+      "inputPosition": [
+        -3.4E+38,
+        0,
+        1
+      ],
+      "inputVelocity": [
+        0,
+        0,
+        0
+      ],
+      "inputColor": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "outputAttribute": "Rotation",
+      "expected": [
+        1
+      ],
+      "absoluteTolerance": 2.3841858E-07,
+      "relativeTolerance": 2.3841858E-07
+    },
+    {
+      "kernelId": "madEdges",
+      "inputPosition": [
+        3.4E+38,
         0,
         1
       ],
@@ -87069,6 +86644,56 @@
         0.99999994
       ],
       "absoluteTolerance": 2.3841856E-07,
+      "relativeTolerance": 2.3841858E-07
+    },
+    {
+      "kernelId": "madEdges",
+      "inputPosition": [
+        -3.4E+38,
+        1,
+        0
+      ],
+      "inputVelocity": [
+        0,
+        0,
+        0
+      ],
+      "inputColor": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "outputAttribute": "Rotation",
+      "expected": [
+        -3.4E+38
+      ],
+      "absoluteTolerance": 8.1062316E+31,
+      "relativeTolerance": 2.3841858E-07
+    },
+    {
+      "kernelId": "madEdges",
+      "inputPosition": [
+        3.4E+38,
+        1,
+        0
+      ],
+      "inputVelocity": [
+        0,
+        0,
+        0
+      ],
+      "inputColor": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "outputAttribute": "Rotation",
+      "expected": [
+        3.4E+38
+      ],
+      "absoluteTolerance": 8.1062316E+31,
       "relativeTolerance": 2.3841858E-07
     },
     {
@@ -87674,6 +87299,131 @@
     {
       "kernelId": "madEdges",
       "inputPosition": [
+        -3.4E+38,
+        1,
+        1
+      ],
+      "inputVelocity": [
+        0,
+        0,
+        0
+      ],
+      "inputColor": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "outputAttribute": "Rotation",
+      "expected": [
+        -3.4E+38
+      ],
+      "absoluteTolerance": 8.1062316E+31,
+      "relativeTolerance": 2.3841858E-07
+    },
+    {
+      "kernelId": "madEdges",
+      "inputPosition": [
+        3.4E+38,
+        1,
+        1
+      ],
+      "inputVelocity": [
+        0,
+        0,
+        0
+      ],
+      "inputColor": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "outputAttribute": "Rotation",
+      "expected": [
+        3.4E+38
+      ],
+      "absoluteTolerance": 8.1062316E+31,
+      "relativeTolerance": 2.3841858E-07
+    },
+    {
+      "kernelId": "madEdges",
+      "inputPosition": [
+        0,
+        0,
+        -0
+      ],
+      "inputVelocity": [
+        0,
+        0,
+        0
+      ],
+      "inputColor": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "outputAttribute": "Rotation",
+      "expected": [
+        0
+      ],
+      "absoluteTolerance": 1.1754944E-38,
+      "relativeTolerance": 2.3841858E-07
+    },
+    {
+      "kernelId": "madEdges",
+      "inputPosition": [
+        -0,
+        0,
+        -0
+      ],
+      "inputVelocity": [
+        0,
+        0,
+        0
+      ],
+      "inputColor": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "outputAttribute": "Rotation",
+      "expected": [
+        -0
+      ],
+      "absoluteTolerance": 1.1754944E-38,
+      "relativeTolerance": 2.3841858E-07
+    },
+    {
+      "kernelId": "madEdges",
+      "inputPosition": [
+        0,
+        0,
+        -0
+      ],
+      "inputVelocity": [
+        0,
+        0,
+        0
+      ],
+      "inputColor": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "outputAttribute": "Rotation",
+      "expected": [
+        0
+      ],
+      "absoluteTolerance": 1.1754944E-38,
+      "relativeTolerance": 2.3841858E-07
+    },
+    {
+      "kernelId": "madEdges",
+      "inputPosition": [
         0,
         0,
         -0
@@ -87774,7 +87524,7 @@
     {
       "kernelId": "madEdges",
       "inputPosition": [
-        -0,
+        -3.4E+38,
         0,
         -0
       ],
@@ -87799,32 +87549,7 @@
     {
       "kernelId": "madEdges",
       "inputPosition": [
-        0,
-        0,
-        -0
-      ],
-      "inputVelocity": [
-        0,
-        0,
-        0
-      ],
-      "inputColor": [
-        0,
-        0,
-        0,
-        0
-      ],
-      "outputAttribute": "Rotation",
-      "expected": [
-        0
-      ],
-      "absoluteTolerance": 1.1754944E-38,
-      "relativeTolerance": 2.3841858E-07
-    },
-    {
-      "kernelId": "madEdges",
-      "inputPosition": [
-        0,
+        3.4E+38,
         0,
         -0
       ],
@@ -88049,6 +87774,56 @@
     {
       "kernelId": "madEdges",
       "inputPosition": [
+        -3.4E+38,
+        1,
+        1.0000001
+      ],
+      "inputVelocity": [
+        0,
+        0,
+        0
+      ],
+      "inputColor": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "outputAttribute": "Rotation",
+      "expected": [
+        -3.4E+38
+      ],
+      "absoluteTolerance": 8.1062316E+31,
+      "relativeTolerance": 2.3841858E-07
+    },
+    {
+      "kernelId": "madEdges",
+      "inputPosition": [
+        3.4E+38,
+        1,
+        1.0000001
+      ],
+      "inputVelocity": [
+        0,
+        0,
+        0
+      ],
+      "inputColor": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "outputAttribute": "Rotation",
+      "expected": [
+        3.4E+38
+      ],
+      "absoluteTolerance": 8.1062316E+31,
+      "relativeTolerance": 2.3841858E-07
+    },
+    {
+      "kernelId": "madEdges",
+      "inputPosition": [
         1.0000001,
         1.0000001,
         1
@@ -88244,6 +88019,56 @@
         2.0000002
       ],
       "absoluteTolerance": 4.768372E-07,
+      "relativeTolerance": 2.3841858E-07
+    },
+    {
+      "kernelId": "madEdges",
+      "inputPosition": [
+        -3.4E+38,
+        1.0000001,
+        1
+      ],
+      "inputVelocity": [
+        0,
+        0,
+        0
+      ],
+      "inputColor": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "outputAttribute": "Rotation",
+      "expected": [
+        -3.4000004E+38
+      ],
+      "absoluteTolerance": 8.1062325E+31,
+      "relativeTolerance": 2.3841858E-07
+    },
+    {
+      "kernelId": "madEdges",
+      "inputPosition": [
+        3.4E+38,
+        1.0000001,
+        1
+      ],
+      "inputVelocity": [
+        0,
+        0,
+        0
+      ],
+      "inputColor": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "outputAttribute": "Rotation",
+      "expected": [
+        3.4000004E+38
+      ],
+      "absoluteTolerance": 8.1062325E+31,
       "relativeTolerance": 2.3841858E-07
     },
     {
@@ -88319,6 +88144,131 @@
         1.1754944E-38
       ],
       "absoluteTolerance": 1.1754946E-38,
+      "relativeTolerance": 2.3841858E-07
+    },
+    {
+      "kernelId": "madEdges",
+      "inputPosition": [
+        -3.4E+38,
+        0,
+        1.1754944E-38
+      ],
+      "inputVelocity": [
+        0,
+        0,
+        0
+      ],
+      "inputColor": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "outputAttribute": "Rotation",
+      "expected": [
+        1.1754944E-38
+      ],
+      "absoluteTolerance": 1.1754946E-38,
+      "relativeTolerance": 2.3841858E-07
+    },
+    {
+      "kernelId": "madEdges",
+      "inputPosition": [
+        3.4E+38,
+        0,
+        1.1754944E-38
+      ],
+      "inputVelocity": [
+        0,
+        0,
+        0
+      ],
+      "inputColor": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "outputAttribute": "Rotation",
+      "expected": [
+        1.1754944E-38
+      ],
+      "absoluteTolerance": 1.1754946E-38,
+      "relativeTolerance": 2.3841858E-07
+    },
+    {
+      "kernelId": "madEdges",
+      "inputPosition": [
+        0,
+        -3E+38,
+        3E+38
+      ],
+      "inputVelocity": [
+        0,
+        0,
+        0
+      ],
+      "inputColor": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "outputAttribute": "Rotation",
+      "expected": [
+        3E+38
+      ],
+      "absoluteTolerance": 7.1525574E+31,
+      "relativeTolerance": 2.3841858E-07
+    },
+    {
+      "kernelId": "madEdges",
+      "inputPosition": [
+        0,
+        3E+38,
+        -3E+38
+      ],
+      "inputVelocity": [
+        0,
+        0,
+        0
+      ],
+      "inputColor": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "outputAttribute": "Rotation",
+      "expected": [
+        -3E+38
+      ],
+      "absoluteTolerance": 7.1525574E+31,
+      "relativeTolerance": 2.3841858E-07
+    },
+    {
+      "kernelId": "madEdges",
+      "inputPosition": [
+        0,
+        -1.5E+38,
+        1.5E+38
+      ],
+      "inputVelocity": [
+        0,
+        0,
+        0
+      ],
+      "inputColor": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "outputAttribute": "Rotation",
+      "expected": [
+        1.5E+38
+      ],
+      "absoluteTolerance": 3.5762787E+31,
       "relativeTolerance": 2.3841858E-07
     },
     {
@@ -88769,6 +88719,56 @@
         2E-20
       ],
       "absoluteTolerance": 4.7683714E-27,
+      "relativeTolerance": 2.3841858E-07
+    },
+    {
+      "kernelId": "madEdges",
+      "inputPosition": [
+        -3.4E+38,
+        1E-20,
+        2E-20
+      ],
+      "inputVelocity": [
+        0,
+        0,
+        0
+      ],
+      "inputColor": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "outputAttribute": "Rotation",
+      "expected": [
+        -3.3999997E+18
+      ],
+      "absoluteTolerance": 8.106231E+11,
+      "relativeTolerance": 2.3841858E-07
+    },
+    {
+      "kernelId": "madEdges",
+      "inputPosition": [
+        3.4E+38,
+        1E-20,
+        2E-20
+      ],
+      "inputVelocity": [
+        0,
+        0,
+        0
+      ],
+      "inputColor": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "outputAttribute": "Rotation",
+      "expected": [
+        3.3999997E+18
+      ],
+      "absoluteTolerance": 8.106231E+11,
       "relativeTolerance": 2.3841858E-07
     },
     {
