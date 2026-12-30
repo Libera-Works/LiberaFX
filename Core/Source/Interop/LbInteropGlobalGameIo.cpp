@@ -5,9 +5,12 @@
 #include "liberafx/engine/Host/LbEffectWorld.h"
 #include "liberafx/engine/Host/LbGlobalGameIo.h"
 
+#include <algorithm>
 #include <cstring>
 #include <shared_mutex>
+#include <string>
 #include <unordered_map>
+#include <vector>
 
 using namespace liberafx::interop_detail;
 auto effectWorldFind(LiberaEffectWorldHandle world, liberafx::EffectWorld*& out) -> LiberaResult;
@@ -59,6 +62,14 @@ auto idOf(const std::uint8_t id[16]) noexcept -> liberafx::GlobalId
     return out;
 }
 
+void tell(const std::string& error, char* message, uint64_t capacity) noexcept
+{
+    if (!message || !capacity) return;
+    const auto length = static_cast<std::size_t>(std::min<uint64_t>(error.size(), capacity - 1));
+    std::memcpy(message, error.data(), length);
+    message[length] = '\0';
+}
+
 auto validKind(std::uint32_t kind) noexcept -> bool
 {
     return kind == LIBERA_SIGNAL_VALUE_NUMERIC || liberafx::hostSpatialKind(static_cast<liberafx::SpatialValueKind>(kind));
@@ -99,12 +110,40 @@ LiberaResult LIBERA_INTEROP_CALL libera_global_io_release(LiberaGlobalIoHandle g
     return LIBERA_OK;
 }
 
-LiberaResult LIBERA_INTEROP_CALL libera_global_io_load_list(LiberaGlobalIoHandle globals, const uint8_t* json,
-                                                            uint64_t byteCount)
+LiberaResult LIBERA_INTEROP_CALL libera_global_io_convert_list(const uint8_t* json, uint64_t byteCount, uint8_t* block,
+    uint64_t capacity, uint64_t* outSize, char* message, uint64_t messageCapacity)
 {
-    if (!json && byteCount) return LIBERA_INVALID_ARGUMENT;
+    if (message && messageCapacity) message[0] = '\0';
+    if (!outSize) return LIBERA_INVALID_ARGUMENT;
+    *outSize = 0;
+    if (!json || byteCount > SIZE_MAX || (capacity && !block)) return LIBERA_INVALID_ARGUMENT;
+    try
+    {
+        auto bytes = std::vector<std::uint8_t>{};
+        auto error = std::string{};
+        if (!liberafx::convertGlobalList({reinterpret_cast<const char*>(json), static_cast<std::size_t>(byteCount)}, bytes, error))
+        {
+            tell(error, message, messageCapacity);
+            return LIBERA_INVALID_ARGUMENT;
+        }
+        *outSize = bytes.size();
+        if (bytes.size() > capacity) return LIBERA_INSUFFICIENT_WORK;
+        std::memcpy(block, bytes.data(), bytes.size());
+        return LIBERA_OK;
+    }
+    catch (...) { return LIBERA_OUT_OF_MEMORY; }
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_global_io_load_list(LiberaGlobalIoHandle globals, const uint8_t* block, uint64_t byteCount,
+    char* message, uint64_t messageCapacity)
+{
+    if (message && messageCapacity) message[0] = '\0';
+    if ((!block && byteCount) || byteCount > SIZE_MAX) return LIBERA_INVALID_ARGUMENT;
     return withStore(globals, [&](liberafx::GlobalGameIo& store) {
-        return toLiberaResult(store.loadList(reinterpret_cast<const char*>(json), static_cast<std::size_t>(byteCount)));
+        auto error = std::string{};
+        const auto result = store.loadList(block, static_cast<std::size_t>(byteCount), &error);
+        tell(error, message, messageCapacity);
+        return toLiberaResult(result);
     });
 }
 

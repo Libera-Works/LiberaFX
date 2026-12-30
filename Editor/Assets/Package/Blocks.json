@@ -41,7 +41,11 @@
     "DrawProceduralKind": ["ProceduralModel", "ProceduralTexture", "ProceduralMaterial", "VertexAnimation"],
     "DrawTextureOutput": ["", "DyeOutput", "FieldOutput"],
     "DrawStopKind": ["spawnable", "cpu", "gpu"],
-    "DrawOverBudget": ["hide", "stop", "never"]
+    "DrawOverBudget": ["hide", "stop", "never"],
+    "GlobalListKind": ["inputProperty", "inputSignal", "outputSignal"],
+    "GlobalListType": ["", "Float", "Vector2", "Vector3", "Vector4", "Color", "Matrix", "Bool", "WorldPosition"],
+    "ShaderListPolicy": ["FloatUnary", "FloatBroadcast"],
+    "ShaderListType": ["Float"]
   },
   "blocks": [
     {
@@ -973,6 +977,70 @@
           "fields": [
             {"name": "tag", "type": "name", "max": 255}
           ]}
+      ]
+    },
+    {
+      "magic": "LFGI", "name": "GlobalBlock", "version": 1,
+      "about": "The global values and Signals of a project, from its project.lfxsettings. It is a file of its own or a part of an engine's asset; Core writes it (LbGlobalListConvert.cpp).",
+      "subject": "The project's list of globals", "again": "convert project.lfxsettings again",
+      "records": [
+        {
+          "name": "GlobalList", "about": "The project; the only record of its table.",
+          "fields": [{ "name": "globals", "type": "rows:GlobalListEntry", "json": "globalGameIo", "optional": true, "max": 4096 }]
+        },
+        {
+          "name": "GlobalListEntry", "about": "A value that the game sets, or a Signal. type: nothing for a Signal without a value.",
+          "fields": [
+            { "name": "initial", "type": "f64[16]", "absent": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
+            { "name": "id", "type": "id" },
+            { "name": "name", "type": "name" },
+            { "name": "kind", "type": "enum:GlobalListKind" },
+            { "name": "type", "type": "enum:GlobalListType", "absent": "" }
+          ]
+        }
+      ]
+    },
+    {
+      "magic": "LFSH", "name": "ShaderBlock", "version": 1,
+      "about": "The project's own GPU interpreter: the operators of its node packs, and what it was made from. LiberaFxConverter shaders --project writes it.",
+      "subject": "The project's shader list", "again": "run LiberaFxConverter shaders --project again",
+      "records": [
+        {
+          "name": "ShaderList", "about": "shipped: the hash of the plugin's own shader. table: the hash of this list, for Unity. simulate: the text of the shader, for Godot.",
+          "fields": [
+            { "name": "shipped", "type": "name", "max": 64 },
+            { "name": "table", "type": "name", "absent": "", "max": 8 },
+            { "name": "simulate", "type": "data", "absent": "" },
+            { "name": "files", "type": "rows:ShaderListFile", "optional": true },
+            { "name": "packs", "type": "rows:ShaderListPack", "max": 256 }
+          ]
+        },
+        {
+          "name": "ShaderListFile", "about": "A shader file of a node pack, for the compiler's messages.", "value": "path",
+          "fields": [{ "name": "path", "type": "name" }]
+        },
+        {
+          "name": "ShaderListPack", "about": "A node pack with shader functions. source: the hash of its files.",
+          "fields": [
+            { "name": "id", "type": "name", "max": 128 },
+            { "name": "version", "type": "name", "max": 64 },
+            { "name": "source", "type": "name", "max": 8 },
+            { "name": "operators", "type": "rows:ShaderListOperator", "max": 65536 }
+          ]
+        },
+        {
+          "name": "ShaderListOperator", "about": "An operator: its number in the shader, and how it is called.",
+          "fields": [
+            { "name": "op", "type": "u32" },
+            { "name": "id", "type": "name", "max": 128 },
+            { "name": "typePolicy", "type": "enum:ShaderListPolicy" },
+            { "name": "inputs", "type": "rows:ShaderListInput", "max": 4 }
+          ]
+        },
+        {
+          "name": "ShaderListInput", "about": "An input of an operator.",
+          "fields": [{ "name": "id", "type": "name", "max": 128 }, { "name": "type", "type": "enum:ShaderListType" }]
+        }
       ]
     }
   ]

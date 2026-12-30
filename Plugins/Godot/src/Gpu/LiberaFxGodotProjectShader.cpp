@@ -1,7 +1,6 @@
 // #326: the project's own GPU particle interpreter (LiberaFxGodotProjectShader.h).
 #include "LiberaFxGodotProjectShader.h"
 #include "Shaders/LiberaGpuParticle.h"
-#include "liberafx/engine/Package/LbJson.h"
 
 #include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/classes/project_settings.hpp>
@@ -44,29 +43,30 @@ auto read(const String& path) -> std::shared_ptr<const Interpreter>
         report(String("the project interpreter ") + path + " (" + kLbInterpreterSetting + ") is missing or empty.");
         return nullptr;
     }
-    const auto* text = reinterpret_cast<const char*>(bytes.ptr());
     const auto length = static_cast<std::size_t>(bytes.size());
-    auto root = json::Value{};
-    auto result = std::make_shared<Interpreter>();
-    if (json::parse(std::string_view(text, length), root))
+    auto error = draw::DescribeError{};
+    auto list = gpu_payload::ProjectShaders{};
+    if (gpu_payload::readProjectShaders(bytes.ptr(), length, list, &error) != Result::Ok)
     {
-        result->simulate = root["simulate"].string();
-        for (const auto& file : root["files"].items()) result->files.emplace_back(file.string());
+        report(path + String(": ") + String::utf8(error.message.c_str()));
+        return nullptr;
     }
     // Made from the same interpreter as this plugin's: other bindings or packet fields would draw nonsense without an error.
     // String(const char*) reads Latin-1: the text has other characters in its comments, and the hash would never match.
     const auto shipped = String::utf8(liberafx::gpu::shaders::kLbGpuParticleSimulate).sha256_text().utf8();
-    if (result->simulate.empty() || root["shipped"].string() != std::string_view(shipped.get_data(), static_cast<std::size_t>(shipped.length())))
+    if (list.simulate.empty() || list.shipped != std::string_view(shipped.get_data(), static_cast<std::size_t>(shipped.length())))
     {
         report(path + String(" was made for another version of this plugin; run LiberaFxConverter shaders --project again."));
         return nullptr;
     }
-    auto error = draw::DescribeError{};
-    if (gpu_payload::setProjectOperators(text, length, &error) != Result::Ok)
+    if (gpu_payload::setProjectOperators(bytes.ptr(), length, &error) != Result::Ok)
     {
         report(path + String(": ") + String::utf8(error.message.c_str()) + String("."));
         return nullptr;
     }
+    auto result = std::make_shared<Interpreter>();
+    result->simulate = std::move(list.simulate);
+    result->files = std::move(list.files);
     return result;
 }
 

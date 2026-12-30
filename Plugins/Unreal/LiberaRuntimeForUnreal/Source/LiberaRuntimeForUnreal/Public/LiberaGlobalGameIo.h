@@ -1,7 +1,6 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Engine/DeveloperSettings.h"
 #include "Engine/EngineTypes.h"
 #include "HAL/CriticalSection.h"
 #include "LiberaRuntimeTypes.h"
@@ -19,20 +18,6 @@ class SpawnableHost;
 struct CoordinateBasis;
 struct GlobalSignalEvent;
 }
-
-/** Project Settings > Plugins > Libera Global Game I/O. */
-UCLASS(Config = Game, DefaultConfig, meta = (DisplayName = "Libera Global Game I/O"))
-class LIBERARUNTIMEFORUNREAL_API ULiberaGlobalGameIoSettings final : public UDeveloperSettings
-{
-    GENERATED_BODY()
-
-public:
-    /** The editor's project.lfxsettings: the names, types and initial values of the project's globals. A relative path is
-        relative to the project directory. A packaged game needs the file too: put it in a folder below Content that is in
-        "Additional Non-Asset Directories to Package". Empty: each effect brings its own globals with it. */
-    UPROPERTY(Config, EditAnywhere, Category = "Global Game I/O")
-    FFilePath ListFile;
-};
 
 /** #290 (docs/design/game-api.md §9.2): the values and Signals that a running game shares with every effect in it, one for each
     running game: it stays over a level change, and each Play In Editor client has its own. Every call but the ones for handlers
@@ -130,10 +115,13 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Globals", meta = (DisplayName = "Find Effect By Id"))
     ULiberaEffectComponent* FindEffect(int64 EffectId) const;
 
-    /** The project's list in place of the settings' file: the text of a project.lfxsettings. For a game that brings it another
-        way, and for tests. Values that were set stay. InvalidArgument: it is not a valid list; nothing changes. */
-    ELiberaRuntimeResult SetList(const FString& Json);
+    /** The project's list in place of the one of the project asset (Project Settings > Plugins > Libera Render Targets > Project Asset):
+        ULiberaProjectAsset::GetGlobals of another asset, or what `LiberaFxConverter globals-list` of the same version of LIBERA FX wrote. For a
+        game that brings it another way, and for tests. Values that were set stay. InvalidArgument: it is not a valid list; nothing
+        changes. */
+    ELiberaRuntimeResult SetList(TConstArrayView<uint8> Block);
 
+    virtual void Initialize(FSubsystemCollectionBase& Collection) override;
     virtual void Deinitialize() override;
 
     // ---- For the plugin ----
@@ -165,6 +153,7 @@ private:
     TArray<FBinding> Bindings;
     mutable FCriticalSection Lock; // of what follows, up to the empty line
     std::shared_ptr<liberafx::GlobalGameIo> Made;
+    TArray<uint8> List; // of the project asset (#589), taken when the game starts: the first use may be on another thread
     bool bHasList = false;
     bool bEnded = false;
     TSet<FGuid> Told; // the ids that a log line was written about

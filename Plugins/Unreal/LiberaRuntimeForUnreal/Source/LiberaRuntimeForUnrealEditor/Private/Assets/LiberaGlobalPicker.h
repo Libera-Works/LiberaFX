@@ -6,8 +6,8 @@
 #include "Widgets/SCompoundWidget.h"
 
 // #290 (docs/design/game-api.md §9.3): choose a global of the project by its name, in the details of a property of the type
-// FLiberaGlobalId and on a Blueprint pin of that type. The names come from the list file of the project settings
-// (Libera Global Game I/O); what is stored is the id alone, so a rename changes nothing in the game.
+// FLiberaGlobalId and on a Blueprint pin of that type. The names come from the project.lfxsettings
+// that the settings' Project Asset was imported from (Libera Render Targets); what is stored is the id alone, so a rename changes nothing in the game.
 // Only some kinds: meta = (LiberaGlobalKind = "InputProperty"), "InputSignal" or "OutputSignal", on the property, the
 // function's parameter or the function.
 struct FLiberaGlobalEntry

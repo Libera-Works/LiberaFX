@@ -1,25 +1,6 @@
 {
-  "$comment": "#589: every file of a finished game that reads JSON, and how often it turns text into values (0: it takes values out of JSON that another file has read). Tools/Test-JsonReaders.py refuses a file that is not here and a count that is not right. The lists only get shorter; docs/design/effect-ir.md, section 4, says what replaces them.",
+  "$comment": "#589: every file of a finished game that reads JSON, and how often it turns text into values (0: it takes values out of JSON that another file has read). Tools/Test-JsonReaders.py refuses a file that is not here and a count that is not right. What is left stays (docs/design/effect-ir.md, section 4): a new one needs a very good reason.",
   "groups": [
-    {
-      "why": "The project's own table of operators. Goes with the block LFSH (stage B2).",
-      "files": {
-        "Core/Source/Gpu/LbGpuPayloadOperators.cpp": 1
-      }
-    },
-    {
-      "why": "The shared values of a project. Goes with the block LFGI (stage B2).",
-      "files": {
-        "Core/Source/Host/LbGlobalGameIo.cpp": 1
-      }
-    },
-    {
-      "why": "The shader list of a project. Goes with the block LFSH (stage B2).",
-      "files": {
-        "Plugins/Godot/src/Gpu/LiberaFxGodotProjectShader.cpp": 1,
-        "Plugins/Unity/Runtime/Gpu/LiberaFxProjectShaders.cs": 2
-      }
-    },
     {
       "why": "Stays: the talk with the editor (live preview, a game that is edited while it runs).",
       "files": {
@@ -32,6 +13,7 @@
     {
       "why": "Stays: runs in the engine's editor only, or converts there or in the command line; no finished game reads it.",
       "files": {
+        "Core/Source/Host/LbGlobalListConvert.cpp": 1,
         "Core/Source/Renderer/LbRenderTargetSlots.cpp": 1,
         "Plugins/Godot/liberafx_globals_inspector.gd": 1,
         "Plugins/Godot/liberafx_resource_adapter.gd": 2,

@@ -55,7 +55,7 @@ namespace LiberaFx.Unity.Editor
         }
     }
 
-    // The list as the imported asset has it now.
+    // The list of the project.lfxsettings that the game uses. The imported asset has what a game needs; names and notes for people are in the file.
     internal static class LiberaFxGlobalChoices
     {
         [Serializable] internal sealed class Entry { public string id, name, kind, type, note; }
@@ -69,9 +69,11 @@ namespace LiberaFx.Unity.Editor
         private static Entry[] Entries()
         {
             var asset = Resources.Load<LiberaFxGlobalsList>("project");
-            var text = asset ? asset.Text : null;
-            if (entries != null && text == read) return entries;
-            read = text;
+            var path = asset ? AssetDatabase.GetAssetPath(asset) : null;
+            var now = path == null ? null : path + " " + AssetDatabase.GetAssetDependencyHash(path);
+            if (entries != null && now == read) return entries;
+            read = now;
+            var text = path == null ? null : System.IO.File.ReadAllText(path);
             entries = Array.Empty<Entry>();
             why = text == null ? "No list of globals. Put project.lfxsettings into a folder named Resources." : null;
             if (text == null) return entries;

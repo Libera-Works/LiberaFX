@@ -45,7 +45,7 @@ internal static class NodePackSampleTests
             "Pulse is made of built-in operators, so it needs nothing in the game: " + string.Join(", ", pulse));
         var wobble = Operators(output, "Wobble").Where(name => name.StartsWith(Pack, StringComparison.Ordinal)).ToArray();
         Require(wobble.SequenceEqual([Pack + "Wobble"]), "Wobble calls the shader function only: " + string.Join(", ", wobble));
-        foreach (var (engine, folder, file) in new[] { ("godot", "godot", "libera-interpreter.json"), ("unity", "Assets/Resources", "LiberaProjectInterpreter.json") })
+        foreach (var (engine, folder, file) in new[] { ("godot", "godot", "libera-interpreter.lfxshaders"), ("unity", "Assets/Resources", "LiberaProjectShaders.bytes") })
         {
             Converter(0, "shaders", "--project", settings, "--nodes", nodes, "--engine", engine, "--outdir", Path.Combine(root, folder));
             Require(File.ReadAllText(Path.Combine(root, folder, file)).Contains("Wobble", StringComparison.Ordinal), $"{engine}: the list names the function's node");

@@ -45,6 +45,10 @@ enum class DrawProceduralKind : std::uint32_t { ProceduralModel, ProceduralTextu
 enum class DrawTextureOutput : std::uint32_t { None, DyeOutput, FieldOutput };
 enum class DrawStopKind : std::uint32_t { Spawnable, Cpu, Gpu };
 enum class DrawOverBudget : std::uint32_t { Hide, Stop, Never };
+enum class GlobalListKind : std::uint32_t { InputProperty, InputSignal, OutputSignal };
+enum class GlobalListType : std::uint32_t { None, Float, Vector2, Vector3, Vector4, Color, Matrix, Bool, WorldPosition };
+enum class ShaderListPolicy : std::uint32_t { FloatUnary, FloatBroadcast };
+enum class ShaderListType : std::uint32_t { Float };
 
 // LFGE: The GPU work of one scope: its programs, fluids and their draws. A scope without any has no block.
 
@@ -1774,7 +1778,8 @@ inline constexpr RecordInfo kLbGpuBlockRecords[] = {
     {"GpuAncestorProducer", 36u, 0u, 3u, kLbGpuAncestorProducerFields},
     {"GpuParentScope", 16u, 0u, 1u, kLbGpuParentScopeFields},
 };
-inline constexpr BlockInfo kLbGpuBlock{{'L', 'F', 'G', 'E'}, 1u, 51u, kLbGpuBlockRecords};
+inline constexpr BlockInfo kLbGpuBlock{{'L', 'F', 'G', 'E'}, 1u, 51u, kLbGpuBlockRecords,
+    "The package", "export the effect again"};
 
 // LFDR: What one scope draws, with the bindings of its GPU systems; the root also has the levels, stops, budget and tags of the effect.
 
@@ -3002,6 +3007,167 @@ inline constexpr RecordInfo kLbDrawBlockRecords[] = {
     {"DrawBudget", 12u, 0u, 3u, kLbDrawBudgetFields},
     {"DrawGameTag", 4u, 0u, 1u, kLbDrawGameTagFields},
 };
-inline constexpr BlockInfo kLbDrawBlock{{'L', 'F', 'D', 'R'}, 1u, 43u, kLbDrawBlockRecords};
+inline constexpr BlockInfo kLbDrawBlock{{'L', 'F', 'D', 'R'}, 1u, 43u, kLbDrawBlockRecords,
+    "The package", "export the effect again"};
+
+// LFGI: The global values and Signals of a project, from its project.lfxsettings. It is a file of its own or a part of an engine's asset; Core writes it (LbGlobalListConvert.cpp).
+
+struct GlobalListRecord;
+struct GlobalListEntryRecord;
+
+// The project; the only record of its table.
+struct GlobalListRecord final
+{
+    static constexpr std::uint32_t kLbTable = 0;
+    Rows<GlobalListEntryRecord> globals;
+};
+static_assert(sizeof(GlobalListRecord) == 8 && alignof(GlobalListRecord) == 4 && std::is_trivially_copyable_v<GlobalListRecord>);
+static_assert(offsetof(GlobalListRecord, globals) == 0);
+inline constexpr FieldInfo kLbGlobalListFields[] = {
+    {"globalGameIo", FieldType::Rows, true, 1u, 0u, 1u, 4096u},
+};
+
+// A value that the game sets, or a Signal. type: nothing for a Signal without a value.
+struct GlobalListEntryRecord final
+{
+    static constexpr std::uint32_t kLbTable = 1;
+    std::array<double, 16> initial;
+    Id id;
+    Name name;
+    GlobalListKind kind;
+    GlobalListType type;
+    std::uint32_t zero;
+};
+static_assert(sizeof(GlobalListEntryRecord) == 160 && alignof(GlobalListEntryRecord) == 8 && std::is_trivially_copyable_v<GlobalListEntryRecord>);
+static_assert(offsetof(GlobalListEntryRecord, initial) == 0);
+static_assert(offsetof(GlobalListEntryRecord, id) == 128);
+static_assert(offsetof(GlobalListEntryRecord, name) == 144);
+static_assert(offsetof(GlobalListEntryRecord, kind) == 148);
+static_assert(offsetof(GlobalListEntryRecord, type) == 152);
+inline constexpr FieldInfo kLbGlobalListEntryFields[] = {
+    {"initial", FieldType::F64, false, 16u, 0u, 0u, 0u},
+    {"id", FieldType::Id, false, 1u, 128u, 0u, 0u},
+    {"name", FieldType::Name, false, 1u, 144u, 1024u, 0u},
+    {"kind", FieldType::Enum, false, 1u, 148u, 3u, 0u},
+    {"type", FieldType::Enum, false, 1u, 152u, 9u, 0u},
+};
+
+inline constexpr RecordInfo kLbGlobalBlockRecords[] = {
+    {"GlobalList", 8u, 0u, 1u, kLbGlobalListFields},
+    {"GlobalListEntry", 160u, 4u, 5u, kLbGlobalListEntryFields},
+};
+inline constexpr BlockInfo kLbGlobalBlock{{'L', 'F', 'G', 'I'}, 1u, 2u, kLbGlobalBlockRecords,
+    "The project's list of globals", "convert project.lfxsettings again"};
+
+// LFSH: The project's own GPU interpreter: the operators of its node packs, and what it was made from. LiberaFxConverter shaders --project writes it.
+
+struct ShaderListRecord;
+struct ShaderListFileRecord;
+struct ShaderListPackRecord;
+struct ShaderListOperatorRecord;
+struct ShaderListInputRecord;
+
+// shipped: the hash of the plugin's own shader. table: the hash of this list, for Unity. simulate: the text of the shader, for Godot.
+struct ShaderListRecord final
+{
+    static constexpr std::uint32_t kLbTable = 0;
+    Name shipped;
+    Name table;
+    Data simulate;
+    Rows<ShaderListFileRecord> files;
+    Rows<ShaderListPackRecord> packs;
+};
+static_assert(sizeof(ShaderListRecord) == 32 && alignof(ShaderListRecord) == 4 && std::is_trivially_copyable_v<ShaderListRecord>);
+static_assert(offsetof(ShaderListRecord, shipped) == 0);
+static_assert(offsetof(ShaderListRecord, table) == 4);
+static_assert(offsetof(ShaderListRecord, simulate) == 8);
+static_assert(offsetof(ShaderListRecord, files) == 16);
+static_assert(offsetof(ShaderListRecord, packs) == 24);
+inline constexpr FieldInfo kLbShaderListFields[] = {
+    {"shipped", FieldType::Name, false, 1u, 0u, 64u, 64u},
+    {"table", FieldType::Name, false, 1u, 4u, 8u, 8u},
+    {"simulate", FieldType::Bytes, false, 1u, 8u, 0u, 0u},
+    {"files", FieldType::Rows, true, 1u, 16u, 1u, 4294967295u},
+    {"packs", FieldType::Rows, false, 1u, 24u, 2u, 256u},
+};
+
+// A shader file of a node pack, for the compiler's messages.
+struct ShaderListFileRecord final
+{
+    static constexpr std::uint32_t kLbTable = 1;
+    Name path;
+};
+static_assert(sizeof(ShaderListFileRecord) == 4 && alignof(ShaderListFileRecord) == 4 && std::is_trivially_copyable_v<ShaderListFileRecord>);
+static_assert(offsetof(ShaderListFileRecord, path) == 0);
+inline constexpr FieldInfo kLbShaderListFileFields[] = {
+    {"path", FieldType::Name, false, 1u, 0u, 1024u, 0u},
+};
+
+// A node pack with shader functions. source: the hash of its files.
+struct ShaderListPackRecord final
+{
+    static constexpr std::uint32_t kLbTable = 2;
+    Name id;
+    Name version;
+    Name source;
+    Rows<ShaderListOperatorRecord> operators;
+};
+static_assert(sizeof(ShaderListPackRecord) == 20 && alignof(ShaderListPackRecord) == 4 && std::is_trivially_copyable_v<ShaderListPackRecord>);
+static_assert(offsetof(ShaderListPackRecord, id) == 0);
+static_assert(offsetof(ShaderListPackRecord, version) == 4);
+static_assert(offsetof(ShaderListPackRecord, source) == 8);
+static_assert(offsetof(ShaderListPackRecord, operators) == 12);
+inline constexpr FieldInfo kLbShaderListPackFields[] = {
+    {"id", FieldType::Name, false, 1u, 0u, 128u, 128u},
+    {"version", FieldType::Name, false, 1u, 4u, 64u, 64u},
+    {"source", FieldType::Name, false, 1u, 8u, 8u, 8u},
+    {"operators", FieldType::Rows, false, 1u, 12u, 3u, 65536u},
+};
+
+// An operator: its number in the shader, and how it is called.
+struct ShaderListOperatorRecord final
+{
+    static constexpr std::uint32_t kLbTable = 3;
+    std::uint32_t op;
+    Name id;
+    ShaderListPolicy typePolicy;
+    Rows<ShaderListInputRecord> inputs;
+};
+static_assert(sizeof(ShaderListOperatorRecord) == 20 && alignof(ShaderListOperatorRecord) == 4 && std::is_trivially_copyable_v<ShaderListOperatorRecord>);
+static_assert(offsetof(ShaderListOperatorRecord, op) == 0);
+static_assert(offsetof(ShaderListOperatorRecord, id) == 4);
+static_assert(offsetof(ShaderListOperatorRecord, typePolicy) == 8);
+static_assert(offsetof(ShaderListOperatorRecord, inputs) == 12);
+inline constexpr FieldInfo kLbShaderListOperatorFields[] = {
+    {"op", FieldType::U32, false, 1u, 0u, 0u, 0u},
+    {"id", FieldType::Name, false, 1u, 4u, 128u, 128u},
+    {"typePolicy", FieldType::Enum, false, 1u, 8u, 2u, 0u},
+    {"inputs", FieldType::Rows, false, 1u, 12u, 4u, 4u},
+};
+
+// An input of an operator.
+struct ShaderListInputRecord final
+{
+    static constexpr std::uint32_t kLbTable = 4;
+    Name id;
+    ShaderListType type;
+};
+static_assert(sizeof(ShaderListInputRecord) == 8 && alignof(ShaderListInputRecord) == 4 && std::is_trivially_copyable_v<ShaderListInputRecord>);
+static_assert(offsetof(ShaderListInputRecord, id) == 0);
+static_assert(offsetof(ShaderListInputRecord, type) == 4);
+inline constexpr FieldInfo kLbShaderListInputFields[] = {
+    {"id", FieldType::Name, false, 1u, 0u, 128u, 128u},
+    {"type", FieldType::Enum, false, 1u, 4u, 1u, 0u},
+};
+
+inline constexpr RecordInfo kLbShaderBlockRecords[] = {
+    {"ShaderList", 32u, 0u, 5u, kLbShaderListFields},
+    {"ShaderListFile", 4u, 0u, 1u, kLbShaderListFileFields},
+    {"ShaderListPack", 20u, 0u, 4u, kLbShaderListPackFields},
+    {"ShaderListOperator", 20u, 0u, 4u, kLbShaderListOperatorFields},
+    {"ShaderListInput", 8u, 0u, 2u, kLbShaderListInputFields},
+};
+inline constexpr BlockInfo kLbShaderBlock{{'L', 'F', 'S', 'H'}, 1u, 5u, kLbShaderBlockRecords,
+    "The project's shader list", "run LiberaFxConverter shaders --project again"};
 
 } // namespace liberafx::blocks

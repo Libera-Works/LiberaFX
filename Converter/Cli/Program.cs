@@ -31,7 +31,7 @@ internal static class Converter
         }
         if (args is ["parameters", .. var parameterOptions]) return ParametersCommand.Run(parameterOptions);
         if (args is ["globals", .. var globalOptions]) return GlobalsCommand.Run(globalOptions);
-        if (args is ["slots", .. var slotOptions]) return SlotsCommand.Run(slotOptions);
+        if (args is [("slots" or "globals-list") and var blockCommand, .. var blockOptions]) return ProjectBlockCommand.Run(blockCommand, blockOptions);
         if (args is ["upgrade", var upgradeInput, .. var upgradeOptions]) return await UpgradeCommand.RunAsync(upgradeInput, upgradeOptions);
         if (args is ["bake", var bakeInput, var bakeOutput, .. var bakeOptions])
         {
@@ -291,6 +291,8 @@ internal static class Converter
         writer.WriteLine("Globals: write the ids and typed functions of the project's Global Game I/O for game code; --verify as above.");
         writer.WriteLine("       LiberaFxConverter slots --project <project.lfxsettings> --output <file> [--verify]");
         writer.WriteLine("Slots: write the project's render target slots as the binary block that a game reads; --verify as above.");
+        writer.WriteLine("       LiberaFxConverter globals-list --project <project.lfxsettings> --output <file> [--verify]");
+        writer.WriteLine("Globals list: the same for the project's Global Game I/O (names, types and initial values).");
         writer.WriteLine("Shaders: generate engine shaders from Core/Shared/Shaders modules (Libera Shader SDK); --verify only reports stale files.");
     }
 

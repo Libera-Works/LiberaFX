@@ -85,7 +85,7 @@ func fail(message: String) -> void:
 func play(folder: String, interpreter: bool) -> String:
 	for child in ["bin", "effects", "fx", "addons/liberafx", ".godot"]:
 		DirAccess.make_dir_recursive_absolute(folder.path_join(child))
-	var setting := "shaders/project_interpreter=\"res://fx/libera-interpreter.json\"\n" if interpreter else ""
+	var setting := "shaders/project_interpreter=\"res://fx/libera-interpreter.lfxshaders\"\n" if interpreter else ""
 	write(folder, "project.godot", "config_version=5\n[application]\nconfig/name=\"exported\"\nrun/main_scene=\"res://main.tscn\"\n[rendering]\nrenderer/rendering_method=\"mobile\"\n[libera_fx]\nruntime/keep_compute_shaders=false\n%s[editor_plugins]\nenabled=PackedStringArray(\"res://addons/liberafx/plugin.cfg\")\n" % setting)
 	# Effects go into the pack as USAGE.txt tells: the non-resource filter. The interpreter needs no filter.
 	write(folder, "export_presets.cfg", "[preset.0]\nname=\"pack\"\nplatform=\"Windows Desktop\"\nrunnable=true\nexport_filter=\"all_resources\"\ninclude_filter=\"*.lfxp\"\nexclude_filter=\"\"\n[preset.0.options]\n")
@@ -96,7 +96,7 @@ func play(folder: String, interpreter: bool) -> String:
 	write(folder, "addons/liberafx/plugin.gd", "@tool\nextends EditorPlugin\nvar it: EditorExportPlugin\nfunc _enter_tree() -> void:\n\tit = preload(\"liberafx_export_plugin.gd\").new()\n\tadd_export_plugin(it)\nfunc _exit_tree() -> void:\n\tremove_export_plugin(it)\n")
 	for pair in [["liberafx_export_plugin.gd", "addons/liberafx/liberafx_export_plugin.gd"], ["liberafx.gdextension", "liberafx.gdextension"], ["icon.png", "icon.png"],
 			["bin/liberafx_godot.dll", "bin/liberafx_godot.dll"], ["gpu_particles.generated.gd", "gpu_particles.generated.gd"],
-			["project-own.lfxp", "effects/game-own.lfxp"], ["project-plain.lfxp", "effects/game-plain.lfxp"], ["project-good.json", "fx/libera-interpreter.json"]]:
+			["project-own.lfxp", "effects/game-own.lfxp"], ["project-plain.lfxp", "effects/game-plain.lfxp"], ["project-good.lfxshaders", "fx/libera-interpreter.lfxshaders"]]:
 		var file := FileAccess.open(folder.path_join(pair[1]), FileAccess.WRITE)
 		file.store_buffer(FileAccess.get_file_as_bytes("res://" + pair[0]))
 		file.close()

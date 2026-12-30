@@ -979,16 +979,41 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_draw_levels_entry(
     return LIBERA_OK;
 }
 
-LiberaResult LIBERA_INTEROP_CALL libera_gpu_set_project_operators(const uint8_t* json, uint64_t byteCount, char* message,
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_set_project_operators(const uint8_t* block, uint64_t byteCount, char* message,
     uint64_t messageCapacity)
 {
     if (message && messageCapacity) message[0] = '\0';
-    if ((!json && byteCount) || byteCount > SIZE_MAX) return LIBERA_INVALID_ARGUMENT;
+    if ((!block && byteCount) || byteCount > SIZE_MAX) return LIBERA_INVALID_ARGUMENT;
     auto error = liberafx::draw::DescribeError{};
     try
     {
-        const auto result = setProjectOperators(reinterpret_cast<const char*>(json), static_cast<std::size_t>(byteCount), &error);
+        const auto result = setProjectOperators(block, static_cast<std::size_t>(byteCount), &error);
         if (result != liberafx::Result::Ok) writeMessage(error.message, message, messageCapacity);
+        return static_cast<LiberaResult>(result);
+    }
+    catch (...)
+    {
+        return LIBERA_OUT_OF_MEMORY;
+    }
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_project_shaders_identity(const uint8_t* block, uint64_t byteCount, char* shipped,
+    uint64_t shippedCapacity, char* table, uint64_t tableCapacity, char* message, uint64_t messageCapacity)
+{
+    if (message && messageCapacity) message[0] = '\0';
+    if (!block || byteCount > SIZE_MAX || !shipped || !table) return LIBERA_INVALID_ARGUMENT;
+    try
+    {
+        auto error = liberafx::draw::DescribeError{};
+        auto list = ProjectShaders{};
+        const auto result = readProjectShaders(block, static_cast<std::size_t>(byteCount), list, &error);
+        if (result != liberafx::Result::Ok) writeMessage(error.message, message, messageCapacity);
+        else if (list.shipped.size() >= shippedCapacity || list.table.size() >= tableCapacity) return LIBERA_INSUFFICIENT_WORK;
+        else
+        {
+            writeMessage(list.shipped, shipped, shippedCapacity);
+            writeMessage(list.table, table, tableCapacity);
+        }
         return static_cast<LiberaResult>(result);
     }
     catch (...)

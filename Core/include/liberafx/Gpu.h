@@ -497,9 +497,14 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_values(
 
 /* #327: the operators of the project's own shaders, from the list that "LiberaFxConverter shaders --project" writes beside
    them. For the whole process: payloads read afterwards may use them, and a payload read before keeps the numbers it got.
-   NULL with 0 bytes: none, only the shipped shaders run. On failure nothing changes and message says why, as above. */
+   NULL with 0 bytes: none, only the shipped shaders run. On failure nothing changes and message says why, as above. No JSON is read (#589). */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_set_project_operators(
-    const uint8_t* json, uint64_t byteCount, char* message, uint64_t messageCapacity);
+    const uint8_t* block, uint64_t byteCount, char* message, uint64_t messageCapacity);
+/* What the same list was made from, to know that it fits before it is used: the hash of the shipped shader's text, and the hash of the
+   list itself. Texts end with NUL; 65 and 9 bytes are enough. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_project_shaders_identity(
+    const uint8_t* block, uint64_t byteCount, char* shipped, uint64_t shippedCapacity, char* table, uint64_t tableCapacity,
+    char* message, uint64_t messageCapacity);
 /* #327: the log line for a program that runs functions of a node pack which changed since its export (gpu_payload::
    nodePackNotice), with the name the engine gives the effect; empty when they did not change. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_node_pack_notice(

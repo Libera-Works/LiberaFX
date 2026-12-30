@@ -6,6 +6,7 @@
 #include "GameFramework/Actor.h"
 #include "LiberaFinishTestListener.h"
 #include "LiberaGlobalGameIo.h"
+#include "LiberaProjectFactory.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableComponent.h"
 #include "LiberaTestSkip.h"
@@ -26,11 +27,12 @@ bool FLiberaPackageDebuggerResumeTest::RunTest(const FString&)
 {
     auto directory = FString{};
     auto bytes = TArray<uint8>{};
-    auto list = FString{};
+    auto json = TArray<uint8>{}, list = TArray<uint8>{};
+    auto error = FString{};
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaRootGameIoFixture="), directory)) return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaRootGameIoFixture"));
     directory = FPaths::GetPath(directory);
     if (!TestTrue(TEXT("Read the effect and the list of globals"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, TEXT("GlobalSignals.lfxp"))) &&
-        FFileHelper::LoadFileToString(list, *FPaths::Combine(directory, TEXT("GlobalSignals.lfxsettings")))))
+        FFileHelper::LoadFileToArray(json, *FPaths::Combine(directory, TEXT("GlobalSignals.lfxsettings"))) && ConvertLiberaGlobals(json, list, error)))
         return false;
     constexpr auto ok = ELiberaRuntimeResult::Ok;
     constexpr auto step = 1.0f / 60;

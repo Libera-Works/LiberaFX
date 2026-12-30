@@ -7,16 +7,17 @@
 #include "Engine/World.h"
 #include "LiberaEffectComponent.h"
 #include "LiberaNativeState.h"
+#include "LiberaProjectAsset.h"
 #include "LiberaSharedEffectWorld.h"
 #include "LiberaStage.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableComponent.h"
 #include "Misc/ConfigCacheIni.h"
-#include "Misc/FileHelper.h"
-#include "Misc/Paths.h"
 #include "Misc/ScopeLock.h"
+#include "Render/LiberaRenderTargets.h"
 #include "liberafx/engine/Host/LbGlobalGameIo.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
+#include <string>
 
 DEFINE_LOG_CATEGORY_STATIC(LogLiberaGlobals, Log, All);
 
@@ -46,52 +47,39 @@ TArray<double> Numbers(const FTransform& transform)
     return values;
 }
 
-#if WITH_EDITOR
-// A packaged game has the file only when its folder is staged as it is.
-bool IsPackaged(const FString& path)
+bool Load(liberafx::GlobalGameIo& store, TConstArrayView<uint8> block, liberafx::Result& result)
 {
-    auto file = FPaths::ConvertRelativePathToFull(path);
-    for (const auto* key : {TEXT("DirectoriesToAlwaysStageAsUFS"), TEXT("DirectoriesToAlwaysStageAsNonUFS")})
-    {
-        auto folders = TArray<FString>{};
-        GConfig->GetArray(TEXT("/Script/UnrealEd.ProjectPackagingSettings"), key, folders, GGameIni);
-        for (const auto& folder : folders)
-        {
-            auto name = FString{};
-            if (FParse::Value(*folder, TEXT("Path="), name) &&
-                FPaths::IsUnderDirectory(file, FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectContentDir(), name))))
-                return true;
-        }
-    }
-    return false;
+    auto error = std::string{};
+    result = store.loadList(block.GetData(), static_cast<std::size_t>(block.Num()), &error);
+    if (result != liberafx::Result::Ok) UE_LOG(LogLiberaGlobals, Error, TEXT("LIBERA FX: this list of globals cannot be used. %s"), UTF8_TO_TCHAR(error.c_str()));
+    return result == liberafx::Result::Ok;
 }
-#endif
 
-bool LoadSettingsList(liberafx::GlobalGameIo& store)
+// The globals of the project asset. Empty: each effect brings its own with it.
+TArray<uint8> ProjectList()
 {
-    auto path = GetDefault<ULiberaGlobalGameIoSettings>()->ListFile.FilePath;
-    if (path.IsEmpty()) return false;
-    if (FPaths::IsRelative(path)) path = FPaths::Combine(FPaths::ProjectDir(), path);
-    auto json = FString{};
-    if (!FFileHelper::LoadFileToString(json, *path))
+    const auto& setting = GetDefault<ULiberaRenderTargetSettings>()->ProjectAsset;
+    if (setting.IsNull())
     {
-        UE_LOG(LogLiberaGlobals, Error, TEXT("LIBERA FX: cannot read the project's list of globals '%s' (Project Settings > Plugins > "
-            "Libera Global Game I/O). A packaged game has it only when it is in a folder below Content that is in \"Additional Non-Asset "
-            "Directories to Package\". Without it each effect brings its own globals with it."), *path);
-        return false;
-    }
-    const auto text = FTCHARToUTF8(*json);
-    if (store.loadList(text.Get(), static_cast<std::size_t>(text.Length())) != liberafx::Result::Ok)
-    {
-        UE_LOG(LogLiberaGlobals, Error, TEXT("LIBERA FX: '%s' is not a valid list of globals. Save the project settings in the editor again."), *path);
-        return false;
-    }
 #if WITH_EDITOR
-    if (!IsPackaged(path))
-        UE_LOG(LogLiberaGlobals, Warning, TEXT("LIBERA FX: a packaged game will not have the list of globals '%s'. Put it in a folder below "
-            "Content and add that folder to \"Additional Non-Asset Directories to Package\" (Project Settings > Packaging)."), *path);
+        // The setting of the versions that read the file in the game.
+        auto old = FString{};
+        if (GConfig->GetString(TEXT("/Script/LiberaRuntimeForUnreal.LiberaGlobalGameIoSettings"), TEXT("ListFile"), old, GGameIni) && old.Contains(TEXT(".")))
+            UE_LOG(LogLiberaGlobals, Warning, TEXT("LIBERA FX: the List File of Libera Global Game I/O is no longer read. Import that project.lfxsettings "
+                "into the Content Browser and choose the asset in Project Settings > Plugins > Libera Render Targets > Project Asset. Until then each "
+                "effect brings its own globals with it."));
 #endif
-    return true;
+        return {};
+    }
+    const auto* asset = setting.LoadSynchronous();
+    if (!asset || asset->GetGlobals().IsEmpty())
+    {
+        UE_LOG(LogLiberaGlobals, Warning, TEXT("LIBERA FX: %s '%s' (Project Settings > Plugins > Libera Render Targets > Project Asset), so each effect "
+            "brings its own globals with it. %s"), asset ? TEXT("there is no list of globals in") : TEXT("there is no asset"), *setting.ToString(),
+            asset ? TEXT("Reimport the asset.") : TEXT(""));
+        return {};
+    }
+    return TArray<uint8>(asset->GetGlobals());
 }
 }
 
@@ -112,7 +100,8 @@ std::shared_ptr<liberafx::GlobalGameIo> ULiberaGlobals::Store()
     if (liberafx::GlobalGameIo::create(store) != liberafx::Result::Ok ||
         store->setCoordinateBasis(liberafx::CoordinateBasis::unreal()) != liberafx::Result::Ok)
         return nullptr;
-    bHasList = LiberaGlobalsDetail::LoadSettingsList(*store);
+    auto result = liberafx::Result::Ok;
+    bHasList = !List.IsEmpty() && LiberaGlobalsDetail::Load(*store, List, result);
     return Made = MoveTemp(store);
 }
 
@@ -122,15 +111,21 @@ bool ULiberaGlobals::HasStore() const
     return Made != nullptr;
 }
 
-ELiberaRuntimeResult ULiberaGlobals::SetList(const FString& Json)
+ELiberaRuntimeResult ULiberaGlobals::SetList(TConstArrayView<uint8> Block)
 {
     const auto store = Store();
     if (!store) return ELiberaRuntimeResult::NotReady;
-    const auto text = FTCHARToUTF8(*Json);
-    const auto result = ToLiberaResult(store->loadList(text.Get(), static_cast<std::size_t>(text.Length())));
+    auto result = liberafx::Result::Ok;
+    const auto loaded = LiberaGlobalsDetail::Load(*store, Block, result);
     const FScopeLock lock(&Lock);
-    bHasList = bHasList || result == ELiberaRuntimeResult::Ok;
-    return result;
+    bHasList = bHasList || loaded;
+    return ToLiberaResult(result);
+}
+
+void ULiberaGlobals::Initialize(FSubsystemCollectionBase& Collection)
+{
+    Super::Initialize(Collection);
+    List = LiberaGlobalsDetail::ProjectList();
 }
 
 void ULiberaGlobals::Deinitialize()

@@ -17,6 +17,7 @@ public abstract class BuiltInShaderBackend : IShaderBackend
     public IReadOnlySet<string> Profiles { get; } = new HashSet<string> { ShaderProfiles.Compute, ShaderProfiles.Material, ShaderProfiles.Raster };
     public abstract string PluginRoot { get; }
     public virtual string ManifestPath => ShaderSdk.ManifestFileName;
+    public virtual string? FingerprintPath(ShaderOutput output) => null;
     public abstract ShaderOutput Emit(ShaderModule module, string profile, ShaderEmitContext context);
 
     /// <summary>Where the shipped output of a module goes, relative to <see cref="PluginRoot"/>.</summary>
@@ -56,6 +57,7 @@ public sealed class UnityShaderBackend : BuiltInShaderBackend
     public override string PluginRoot => "Plugins/Unity";
     // Unity packages need a .meta per file; this one is committed next to the manifest.
     public override string ManifestPath => "Runtime/Resources/" + ShaderSdk.ManifestFileName;
+    public override string? FingerprintPath(ShaderOutput output) => Path.ChangeExtension(output.Path, ".hash.txt");
 
     public override ShaderOutput Emit(ShaderModule module, string profile, ShaderEmitContext context)
     {

@@ -159,7 +159,9 @@ int main(int count, char** arguments)
         if (auto file = std::ifstream(folder / "list.lfxsettings", std::ios::binary); file.good())
         {
             const auto text = std::string{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
-            LIBERAFX_CHECK(globals->loadList(text.data(), text.size()) == Result::Ok);
+            auto block = std::vector<std::uint8_t>{};
+            auto error = std::string{};
+            LIBERAFX_CHECK(convertGlobalList(text, block, error) && globals->loadList(block.data(), block.size()) == Result::Ok);
         }
     for (const auto& folder : folders)
         for (const auto& entry : std::filesystem::recursive_directory_iterator(folder))

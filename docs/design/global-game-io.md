@@ -189,8 +189,9 @@ pickers for ids are its step 3 (built).
   effect over.
 - **Delivery** is at the end of the engine's frame, after every effect's own events, also for effects that advance alone.
   A frame in which no effect advances calls `skip_global_signals`.
-- **The list** is `project.lfxsettings` as it is, packed with the game: a project setting in Unreal and Godot, a Resources
-  folder in Unity.
+- **The list** comes from `project.lfxsettings` as the block `LFGI` ([effect-ir.md](effect-ir.md) 4.3); a game reads no JSON. Unity: the importer makes it, for the file in a Resources
+  folder. Unreal: the asset that the project settings name (Libera Render Targets, Project Asset). Godot: the export plugin, for the file of the project setting. Other engines:
+  `LiberaFxConverter globals-list --project <file> --output <file>` or `libera_global_io_convert_list`.
 
 ## 5. The generated files
 

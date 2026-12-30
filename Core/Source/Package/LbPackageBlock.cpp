@@ -125,9 +125,9 @@ struct Check final {
     }
 };
 
-auto damaged(std::string& message, const std::string& what) -> BlockFault
+auto damaged(std::string& message, const char* subject, const std::string& what) -> BlockFault
 {
-    message = "The package is damaged: " + what + ".";
+    message = std::string(subject) + " is damaged: " + what + ".";
     return BlockFault::Damaged;
 }
 
@@ -188,14 +188,14 @@ auto Block::open(const BlockInfo& info, const std::uint8_t* bytes, std::size_t s
     const auto magicText = std::string(info.magic.begin(), info.magic.end());
     if (!bytes || size < info.magic.size() || !std::equal(info.magic.begin(), info.magic.end(), bytes))
     {
-        const auto unsupported = [&](const char* text) { message = text; return BlockFault::Unsupported; };
+        const auto unsupported = [&](const std::string& text) { message = info.subject + text; return BlockFault::Unsupported; };
         if (bytes && size >= info.magic.size() && std::equal(info.magic.rbegin(), info.magic.rend(), bytes))
-            return unsupported("The package was made for the other byte order.");
-        if (bytes && looksLikeJson(bytes, size)) return unsupported("The package was made by an older tool: export the effect again.");
-        return damaged(message, "there is no " + magicText + " block");
+            return unsupported(" was made for the other byte order.");
+        if (bytes && looksLikeJson(bytes, size)) return unsupported(std::string(" was made by an older tool: ") + info.again + ".");
+        return damaged(message, info.subject, "there is no " + magicText + " block");
     }
     const auto block = magicText + " block, ";
-    if (size < sizeof(BlockHeader)) return damaged(message, block + "it is cut off in its header");
+    if (size < sizeof(BlockHeader)) return damaged(message, info.subject, block + "it is cut off in its header");
     if (reinterpret_cast<std::uintptr_t>(bytes) % kLbReadAlignment != 0)
     {
         copy_.resize((size + sizeof(std::uint64_t) - 1) / sizeof(std::uint64_t));
@@ -205,15 +205,15 @@ auto Block::open(const BlockInfo& info, const std::uint8_t* bytes, std::size_t s
     const auto& header = *reinterpret_cast<const BlockHeader*>(bytes);
     if (header.version != info.version)
     {
-        message = "The package has version " + std::to_string(header.version) + " of the " + magicText + " block, and this runtime reads version " +
-            std::to_string(info.version) + ": export the effect again.";
+        message = std::string(info.subject) + " has version " + std::to_string(header.version) + " of the " + magicText + " block, and this runtime reads version " +
+            std::to_string(info.version) + ": " + info.again + ".";
         return BlockFault::Unsupported;
     }
-    if (header.bytes != size) return damaged(message, block + "it has " + std::to_string(size) + " bytes, not " + std::to_string(header.bytes));
+    if (header.bytes != size) return damaged(message, info.subject, block + "it has " + std::to_string(size) + " bytes, not " + std::to_string(header.bytes));
     const auto directoryEnd = sizeof(BlockHeader) + std::uint64_t{header.tableCount} * sizeof(TableEntry);
     if (header.tableCount == 0 || header.tableCount > info.tableCount || info.tableCount > kLbMaxBlockTables || directoryEnd > size ||
         header.zero != std::array<std::uint32_t, 2>{})
-        return damaged(message, block + "its header is wrong");
+        return damaged(message, info.subject, block + "its header is wrong");
 
     auto check = Check{info, bytes, header};
     auto tables = decltype(tables_){};
@@ -227,21 +227,21 @@ auto Block::open(const BlockInfo& info, const std::uint8_t* bytes, std::size_t s
         if (entry.table >= info.tableCount || (index != 0 && entry.table <= entries[index - 1].table) ||
             entry.count == 0 || entry.offset != from || from > size || length > size - from ||
             !zero(bytes, end, from))
-            return damaged(message, block + "table " + std::to_string(index) + " is at a wrong place or has a wrong size");
+            return damaged(message, info.subject, block + "table " + std::to_string(index) + " is at a wrong place or has a wrong size");
         // Until the first release every format is version 1, so records of another size are the sign of another tool.
         if (entry.recordBytes != info.records[entry.table].bytes)
         {
-            message = "The records of the " + block + "table " + std::to_string(index) + ", have another size than this runtime reads: export the effect again.";
+            message = "The records of the " + block + "table " + std::to_string(index) + ", have another size than this runtime reads: " + info.again + ".";
             return BlockFault::Unsupported;
         }
         tables[entry.table] = {bytes + from, entry.count};
         check.counts[entry.table] = entry.count;
         end = from + length;
     }
-    if (check.counts[0] != 1) return damaged(message, block + "its first table does not have one record");
+    if (check.counts[0] != 1) return damaged(message, info.subject, block + "its first table does not have one record");
     if (header.nameOffset != end || header.nameBytes == 0 || header.nameBytes > size - end || bytes[end] != 0 || bytes[end + header.nameBytes - 1] != 0 ||
         !validUtf8(bytes + end, header.nameBytes) || emptyName(bytes + end, header.nameBytes))
-        return damaged(message, block + "its names are wrong");
+        return damaged(message, info.subject, block + "its names are wrong");
     check.dataEnd = end + header.nameBytes;
     check.cursors[0] = 1;
 
@@ -250,7 +250,7 @@ auto Block::open(const BlockInfo& info, const std::uint8_t* bytes, std::size_t s
         const auto& record = info.records[table];
         // Every record that names this table stood before it, so its rows are known to belong to someone.
         if (check.cursors[table] != check.counts[table])
-            return damaged(message, block + "table " + std::to_string(table) + " (" + record.name + ") has rows that nothing names");
+            return damaged(message, info.subject, block + "table " + std::to_string(table) + " (" + record.name + ") has rows that nothing names");
         for (auto row = std::uint32_t{}; row < check.counts[table]; ++row)
         {
             const auto* at = tables[table].records + std::size_t{row} * record.bytes;
@@ -260,12 +260,12 @@ auto Block::open(const BlockInfo& info, const std::uint8_t* bytes, std::size_t s
                 const auto& field = record.fields[index];
                 for (auto lane = std::uint32_t{}; lane < field.lanes; ++lane)
                     if (const auto* wrong = check.wrong(field, at + field.offset + std::size_t{lane} * laneBytes(field.type)))
-                        return damaged(message, place() + ", field " + field.name + " " + wrong);
+                        return damaged(message, info.subject, place() + ", field " + field.name + " " + wrong);
             }
-            if (!zero(at, record.bytes - record.padding, record.bytes)) return damaged(message, place() + ": its end is not zero");
+            if (!zero(at, record.bytes - record.padding, record.bytes)) return damaged(message, info.subject, place() + ": its end is not zero");
         }
     }
-    if (check.dataEnd != size) return damaged(message, block + "it has bytes behind its data");
+    if (check.dataEnd != size) return damaged(message, info.subject, block + "it has bytes behind its data");
     info_ = &info;
     bytes_ = bytes;
     tables_ = tables;

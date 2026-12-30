@@ -376,20 +376,25 @@ void program()
 void setProjectOperators(const std::filesystem::path& list)
 {
     auto file = std::ifstream(list, std::ios::binary);
-    const auto json = std::vector<std::uint8_t>{std::istreambuf_iterator<char>(file), {}};
+    const auto block = std::vector<std::uint8_t>{std::istreambuf_iterator<char>(file), {}};
     char message[512];
-    require(list.empty() != !json.empty());
-    const auto result = libera_gpu_set_project_operators(json.data(), json.size(), message, sizeof(message));
+    require(list.empty() != !block.empty());
+    const auto result = libera_gpu_set_project_operators(block.data(), block.size(), message, sizeof(message));
     if (result != LIBERA_OK) std::fprintf(stderr, "%s\n", message);
     require(result == LIBERA_OK && message[0] == '\0');
+    if (block.empty()) return;
+    char shipped[65], table[9];
+    require(libera_gpu_project_shaders_identity(block.data(), block.size(), shipped, sizeof(shipped), table, sizeof(table), message, sizeof(message)) == LIBERA_OK &&
+        std::strlen(shipped) == 64 && std::strlen(table) == 8);
+    require(libera_gpu_project_shaders_identity(block.data(), block.size(), shipped, 64, table, sizeof(table), nullptr, 0) == LIBERA_INSUFFICIENT_WORK);
 }
 
 void projectOperators()
 {
     char message[128];
     const auto* broken = "{}";
-    require(libera_gpu_set_project_operators(reinterpret_cast<const std::uint8_t*>(broken), 2, message, sizeof(message)) == LIBERA_INVALID_BINARY);
-    require(std::strstr(message, "expected 1 to 256 packs"));
+    require(libera_gpu_set_project_operators(reinterpret_cast<const std::uint8_t*>(broken), 2, message, sizeof(message)) == LIBERA_UNSUPPORTED_BINARY);
+    require(std::strstr(message, "The project's shader list was made by an older tool"));
     require(libera_gpu_set_project_operators(nullptr, 1, nullptr, 0) == LIBERA_INVALID_ARGUMENT);
     require(libera_gpu_set_project_operators(nullptr, 0, nullptr, 0) == LIBERA_OK);
 }

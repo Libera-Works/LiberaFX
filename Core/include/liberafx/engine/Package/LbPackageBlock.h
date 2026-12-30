@@ -48,6 +48,8 @@ struct BlockInfo final {
     std::array<std::uint8_t, 4> magic;
     std::uint32_t version, tableCount;
     const RecordInfo* records; // [table]; table 0 has one record, and a record stands behind those that name it
+    const char* subject;       // "The package": how a message names what holds the block
+    const char* again;         // "export the effect again": what to do about a block of another version
 };
 
 struct BlockHeader final {

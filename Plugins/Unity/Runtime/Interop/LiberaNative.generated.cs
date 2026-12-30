@@ -3361,7 +3361,9 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_gpu_payload_values(IntPtr payload, uint which, uint owner, uint index, IntPtr destination, ulong capacity, out ulong outCount);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_gpu_set_project_operators(byte* json, ulong byteCount, byte* message, ulong messageCapacity);
+        internal static extern NativeResult libera_gpu_set_project_operators(byte* block, ulong byteCount, byte* message, ulong messageCapacity);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_gpu_project_shaders_identity(byte* block, ulong byteCount, byte* shipped, ulong shippedCapacity, byte* table, ulong tableCapacity, byte* message, ulong messageCapacity);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_gpu_payload_node_pack_notice(IntPtr payload, uint program, uint index, byte* effect, byte* destination, ulong capacity, out ulong outByteCount);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
@@ -3907,7 +3909,9 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_global_io_release(ulong globals);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_global_io_load_list(ulong globals, byte* json, ulong byteCount);
+        internal static extern NativeResult libera_global_io_convert_list(byte* json, ulong byteCount, byte* block, ulong capacity, out ulong outSize, byte* message, ulong messageCapacity);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_global_io_load_list(ulong globals, byte* block, ulong byteCount, byte* message, ulong messageCapacity);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_global_io_set_coordinate_basis(ulong globals, NativeCoordinateBasis* basis);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]

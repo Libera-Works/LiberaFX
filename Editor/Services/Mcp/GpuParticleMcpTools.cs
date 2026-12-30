@@ -35,6 +35,7 @@ public sealed class GpuParticleMcpTools
         trailChain = ParticleAuthoringCapabilities.TrailChain,
         gpuRibbons = "Draw a GPU Particle's particles as a ribbon from a Topology: put its Source name in a Trail, Chain or Radial and draw it with a GPU Ribbon Renderer card (" + LiberaFx.Models.Graph.RibbonRendererSchema.GpuKindName + ") in the GPU Particle. Trail maxLength caps a trail's length; the card's uvMode 4 (Tile (World)) pins the texture to the world. Its Material pin on the GPU Particle ('<renderer>: Material'): nothing draws the built-in white strip (blended as alpha), a Procedural Material puts its texture on the strip and decides the blend (additive for a glow), an Engine Material (exactly one material) draws the strips as a camera-facing surface with that material (in Godot it must include libera_metaball.gdshaderinc, as for a GPU Metaball).",
         futureUnsupported = new[] { "RenderStartTexture", "ComputePass", "Quaternion" },
+        multiplyAdd = "mad(a, b, c) -> a * b + c as one instruction, on scalars and vectors. It is never made of a multiply and an add by itself: write it where you mean it.",
         goal = new
         {
             summary = "Particle Goal (#99): per-particle targets with Spring and Arrive. Declare custom attributes with attribute-add: " +

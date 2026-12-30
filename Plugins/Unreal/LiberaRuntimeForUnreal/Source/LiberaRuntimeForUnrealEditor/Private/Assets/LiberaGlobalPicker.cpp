@@ -5,13 +5,15 @@
 #include "EdGraph/EdGraphPin.h"
 #include "EdGraph/EdGraphSchema.h"
 #include "EdGraphSchema_K2.h"
+#include "EditorFramework/AssetImportData.h"
 #include "Framework/MultiBox/MultiBoxBuilder.h"
 #include "HAL/FileManager.h"
 #include "K2Node_CallFunction.h"
 #include "LiberaGlobalGameIo.h"
+#include "LiberaProjectAsset.h"
 #include "Misc/FileHelper.h"
-#include "Misc/Paths.h"
 #include "PropertyHandle.h"
+#include "Render/LiberaRenderTargets.h"
 #include "SGraphPin.h"
 #include "ScopedTransaction.h"
 #include "Serialization/JsonReader.h"
@@ -45,8 +47,9 @@ void FLiberaGlobalList::Refresh(bool now)
     const auto time = FPlatformTime::Seconds();
     if (!now && Looked >= 0 && time - Looked < 0.5) return;
     Looked = time;
-    auto path = GetDefault<ULiberaGlobalGameIoSettings>()->ListFile.FilePath;
-    if (!path.IsEmpty() && FPaths::IsRelative(path)) path = FPaths::Combine(FPaths::ProjectDir(), path);
+    // The asset has what a game needs; the names and notes for people are in the file.
+    const auto* asset = GetDefault<ULiberaRenderTargetSettings>()->ProjectAsset.LoadSynchronous();
+    const auto path = asset && asset->AssetImportData ? asset->AssetImportData->GetFirstFilename() : FString{};
     const auto written = path.IsEmpty() ? FDateTime{} : IFileManager::Get().GetTimeStamp(*path);
     const auto size = path.IsEmpty() ? int64{0} : IFileManager::Get().FileSize(*path);
     if (!now && path == Path && written == Written && size == Size) return;
@@ -57,7 +60,7 @@ void FLiberaGlobalList::Refresh(bool now)
     Why = {};
     if (path.IsEmpty())
     {
-        Why = LOCTEXT("NoList", "No list of globals. Set Project Settings > Plugins > Libera Global Game I/O > List File.");
+        Why = LOCTEXT("NoList", "No list of globals. Import project.lfxsettings and choose the asset in Project Settings > Plugins > Libera Render Targets > Project Asset.");
         return;
     }
     auto json = FString{};

@@ -17,6 +17,8 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <string_view>
+#include <vector>
 
 namespace liberafx {
 
@@ -33,6 +35,10 @@ inline constexpr std::uint8_t kLbGlobalTypeBool = 6, kLbGlobalTypeWorldPosition 
 inline constexpr std::uint8_t kLbGlobalNoType = 255; // a Signal without a value
 inline constexpr std::size_t kLbMaxGlobals = 4096;
 auto LIBERA_RUNTIME_CORE_API globalTypeWidth(std::uint8_t type) noexcept -> std::uint8_t;
+
+// For the tools of an engine, when it imports or exports (#589): the block that a game loads from the text of a project.lfxsettings
+// ("globalGameIo"; none is an empty list). False: out is empty, and error names the entry that is wrong.
+LIBERA_RUNTIME_CORE_API auto convertGlobalList(std::string_view json, std::vector<std::uint8_t>& out, std::string& error) -> bool;
 
 // One firing of a global Output Signal. Values are in effect coordinates, a World Position absolute.
 struct GlobalSignalEvent final {
@@ -75,9 +81,9 @@ public:
     GlobalGameIo(const GlobalGameIo&) = delete;
     GlobalGameIo& operator=(const GlobalGameIo&) = delete;
 
-    // The project's list: the text of project.lfxsettings ("globalGameIo"). Values the game has set stay, unless the
-    // entry has another type now. Nothing changes when the text is not a valid list.
-    Result loadList(const char* json, std::size_t byteCount) noexcept;
+    // The project's list, a block of convertGlobalList. Values the game has set stay, unless the entry has another type now.
+    // Nothing changes when it is not a valid block; error says why.
+    Result loadList(const void* block, std::size_t byteCount, std::string* error = nullptr) noexcept;
     // The host axes and unit of the spatial calls; effect coordinates until it is set. Places that the game set or sent before,
     // and no advance has taken as a Signal yet, are converted again: they stay where they are in the host's world.
     Result setCoordinateBasis(const CoordinateBasis& basis) noexcept;

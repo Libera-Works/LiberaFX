@@ -152,7 +152,8 @@ allowed inputs and the tolerance. `Tools/Write-VmFormulas.py` writes `LbVmFormul
 | Whole numbers | Mod | one source, exact; also in the pixel program |
 | Noises | Gradient Noise, FBM, Turbulence, Curl | one text for all shaders (`GradientNoise.lsl`); Core keeps its own form for four numbers at a time, a pair within 2e-6 (`liberafx_gpu_reference_tests`) |
 | Remap | Remap | one source; the CPU has no such operation, and the converter makes it there of the same text |
-| Made by the converter | DegToRad, RadToDeg, Tan, Truncate, InverseLerp, Step, Exp2, Log10, Mad, and Floor's step | one source; the GPU has no instruction, and the converter makes them of others by the text (`VmFormulas.generated.cs`) |
+| Made by the converter | DegToRad, RadToDeg, Tan, Truncate, InverseLerp, Step, Exp2, Log10, and Floor's step | one source; the GPU has no instruction, and the converter makes them of others by the text (`VmFormulas.generated.cs`) |
+| Multiply-add | Mad | one source; an instruction on both sides (GPU: 89) |
 | CPU only | ATan, ATan2, NormalizeRad, NormalizeDeg | in the same file, `gpu: none` |
 | Random | the mixer, the random word, the seeds of instances and particles | one source: `Random.lsl`, which `RandomCpp.cmake` writes as C++ (`LbRandom.generated.h`); same bits |
 | Table operations | Add, Subtract, Multiply, Divide | open |

@@ -100,10 +100,66 @@ void listAndPackage(const Fixtures& data)
     require(last(host.events(), "WindNow") == vec(4, 5, 6) &&
             libera_spawnable_host_global_io_mismatches(host.value, &mismatches) == LIBERA_OK && mismatches == 0, "the effect reads it again");
     // A broken list changes nothing.
-    const auto broken = std::string("{\"globalGameIo\":[{\"id\":\"x\"}]}");
-    require(libera_global_io_load_list(globals.value, reinterpret_cast<const std::uint8_t*>(broken.data()), broken.size()) == LIBERA_INVALID_ARGUMENT, "a broken list");
+    char message[256]{};
+    require(libera_global_io_load_list(globals.value, data.list.data(), data.list.size(), message, sizeof message) == LIBERA_INVALID_ARGUMENT &&
+            std::string(message) == "The project's list of globals was made by an older tool: convert project.lfxsettings again.", "a game reads no JSON");
+    const auto block = converted(data.list);
+    for (auto size = std::size_t{}; size < block.size(); ++size)
+        require(libera_global_io_load_list(globals.value, block.data(), size, nullptr, 0) == LIBERA_INVALID_ARGUMENT, "a block that is cut off");
     world.step({host.value});
     require(last(host.events(), "WindNow").empty(), "nothing changed");
+}
+
+// What the conversion refuses, and says; the values of a type come out as they went in.
+void conversion(const Fixtures&)
+{
+    const auto entry = [](const std::string& rest, const char* id = "a1b2c3d4-e5f6-4789-8abc-def012345678") {
+        return "{\"id\":\"" + std::string(id) + "\"" + rest + "}";
+    };
+    const auto convert = [](const std::string& text, Bytes& block, std::string& message) {
+        char said[256]{};
+        auto size = std::uint64_t{};
+        block.assign(4096, 0);
+        const auto result = libera_global_io_convert_list(reinterpret_cast<const std::uint8_t*>(text.data()), text.size(), block.data(), block.size(), &size, said, sizeof said);
+        block.resize(size);
+        message = said;
+        return result;
+    };
+    const auto list = [](const std::string& entries) { return "{\"globalGameIo\":[" + entries + "]}"; };
+    const auto wind = std::string(R"(,"name":"Wind","kind":"inputProperty","type":"Vector3")");
+    auto block = Bytes{};
+    auto message = std::string{};
+    for (const auto& [text, says] : std::vector<std::pair<std::string, std::string>>{
+             {"{", "not valid JSON"}, {"[]", "not valid JSON"}, {R"({"globalGameIo":{}})", "is no list"}, {list("1"), "Entry 1 of the globals is no object."},
+             {list(entry(wind, "x")), "'Wind', has no valid id"}, {list(entry(wind, "00000000-0000-0000-0000-000000000000")), "has no valid id"},
+             {list(entry(R"(,"kind":"inputSignal")")), "has no valid name"}, {list(entry(R"(,"name":"A","kind":"other")")), "neither an Input Property nor a Signal"},
+             {list(entry(R"(,"name":"A","kind":"inputProperty")")), "has no type"}, {list(entry(R"(,"name":"A","kind":"inputSignal","type":"Text")")), "has an unknown type"},
+             {list(entry(wind + R"(,"initial":[1,2])")), "does not fit its type"}, {list(entry(wind + R"(,"initial":[1,2,1e60])")), "does not fit its type"},
+             {list(entry(wind) + "," + entry(wind)), "Entry 2 of the globals, 'Wind', has the id of another one."}})
+        require(convert(text, block, message) == LIBERA_INVALID_ARGUMENT && block.empty() && message.find(says) != std::string::npos, text + ": " + message);
+    require(convert("{}", block, message) == LIBERA_OK, "a project without globals");
+    require(libera_global_io_load_list(Globals().value, block.data(), block.size(), nullptr, 0) == LIBERA_OK, "and its empty list");
+
+    // One of each type, with and without an initial value.
+    const auto types = std::vector<std::pair<std::string, Bytes>>{{"Float", {5}}, {"Vector2", {5, 6}}, {"Vector3", {5, 6, 7}}, {"Vector4", {5, 6, 7, 8}},
+        {"Color", {5, 6, 7, 8}}, {"Matrix", {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16}}, {"Bool", {1}}, {"WorldPosition", {5, 6, 7}}};
+    for (const auto& [type, values] : types)
+        for (const auto given : {true, false})
+        {
+            auto initial = std::string{};
+            for (const auto value : values) initial += (initial.empty() ? "" : ",") + std::to_string(value);
+            if (type == "Bool") initial = "true";
+            else if (values.size() > 1) initial = "[" + initial + "]";
+            const auto text = list(entry(R"(,"name":"Wert \u00fc","kind":"inputProperty","type":")" + type + "\"" + (given ? ",\"initial\":" + initial : "")));
+            require(convert(text, block, message) == LIBERA_OK, type + ": " + message);
+            auto globals = Globals();
+            require(libera_global_io_load_list(globals.value, block.data(), block.size(), nullptr, 0) == LIBERA_OK, type);
+            double now[16]{};
+            auto width = std::uint32_t{};
+            require(libera_global_io_get_property(globals.value, kLbWind.data(), kLbNumeric, now, &width) == LIBERA_OK && width == values.size(), type + ": its width");
+            for (auto lane = std::size_t{}; lane < values.size(); ++lane)
+                require(now[lane] == (given ? values[lane] : type == "Matrix" && lane % 5 == 0 ? 1 : 0), type + ": its initial value");
+        }
 }
 
 void refusals(const Fixtures& data)
@@ -698,7 +754,7 @@ int main(int count, char** arguments)
         const auto data = Fixtures{read(path / "Globals.lfxp"), read(path / "SmallGlobal.lfxp"), read(path / "list.lfxsettings"),
                                    read(path / "Positions.lfxp"), read(path / "Forced.lfxp"), read(path / "GlobalSignals.lfxp")};
         const std::pair<const char*, void (*)(const Fixtures&)> tests[] = {
-            {"valueBeforeBirth", valueBeforeBirth}, {"listAndPackage", listAndPackage}, {"refusals", refusals},
+            {"valueBeforeBirth", valueBeforeBirth}, {"listAndPackage", listAndPackage}, {"conversion", conversion}, {"refusals", refusals},
             {"signals", signals}, {"manySignals", manySignals}, {"pausedAndFrozen", pausedAndFrozen}, {"held", held}, {"worldsAndStores", worldsAndStores},
             {"alone", alone}, {"worldPosition", worldPosition}, {"anotherBasis", anotherBasis}, {"positions", positions}, {"properties", properties}, {"propertyLimit", propertyLimit}, {"lanes", lanes}, {"growingEvents", growingEvents},
             {"endsByOwnSignal", [](const Fixtures& item) { endsItself(item, EndedBy::OwnSignal); }},

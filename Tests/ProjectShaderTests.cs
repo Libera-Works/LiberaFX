@@ -129,13 +129,13 @@ internal static class ProjectShaderTests
         string settings = Path.Combine(root, "project.lfxsettings"), output = Path.Combine(root, "shader");
         File.WriteAllText(settings, """{ "version": 1, "owner": "studio" }""");
         RunConverter(0, "--root", repository, "--project", settings, "--nodes", Path.Combine(root, "first"), "--outdir", output);
-        using var file = JsonDocument.Parse(File.ReadAllText(Path.Combine(output, "libera-interpreter.json")));
+        using var file = JsonDocument.Parse(PackageBlock.Read(PackageBlocks.ShaderBlock, File.ReadAllBytes(Path.Combine(output, "libera-interpreter.lfxshaders"))));
         var plugin = File.ReadAllText(Path.Combine(repository, "Plugins/Godot/src/Gpu/Shaders/LiberaGpuParticle.cpp")).Replace("\r\n", "\n");
         var start = plugin.IndexOf("kLbGpuParticleSimulate", StringComparison.Ordinal);
         var embedded = string.Concat(Regex.Matches(plugin[start..plugin.IndexOf("const char*", start, StringComparison.Ordinal)], "R\"LFX\\((.*?)\\)LFX\"", RegexOptions.Singleline).Select(piece => piece.Groups[1].Value));
         Require(embedded.Length > 1000 && file.RootElement.GetProperty("shipped").GetString() == Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(embedded))),
             "The file names the plugin's own text");
-        Require(file.RootElement.GetProperty("simulate").GetString()!.Contains("#line 1 1\n// The same curve", StringComparison.Ordinal), "A message of the compiler names the project's line");
+        Require(Encoding.UTF8.GetString(file.RootElement.GetProperty("simulate").GetBytesFromBase64()).Contains("#line 1 1\n// The same curve", StringComparison.Ordinal), "A message of the compiler names the project's line");
         var pack = file.RootElement.GetProperty("packs")[0];
         Require(pack.GetProperty("version").GetString() == "1.0.0" && pack.GetProperty("source").GetString() == source, "The file has the version and the source of a package");
         var step = pack.GetProperty("operators")[0];
@@ -161,15 +161,14 @@ internal static class ProjectShaderTests
             RunConverter(exitCode, "--project", settings, "--nodes", Path.Combine(root, pack), "--engine", "unity", "--outdir", to ?? output);
         JsonElement Read(string path)
         {
-            using var file = JsonDocument.Parse(File.ReadAllText(path));
+            using var file = JsonDocument.Parse(PackageBlock.Read(PackageBlocks.ShaderBlock, File.ReadAllBytes(path)));
             return file.RootElement.Clone();
         }
         Require(Write("first", 1, Path.Combine(root, "Shaders")).Contains("named Resources", StringComparison.Ordinal), "Unity finds the files in a Resources folder only");
         Write("first");
         var package = Path.Combine(GodotPackagePreviewTests.FindRepositoryRoot(), "Plugins/Unity/Runtime/Resources");
-        var list = Read(Path.Combine(output, "LiberaProjectInterpreter.json"));
-        Require(Read(Path.Combine(package, "LiberaShaders.manifest.json")).GetProperty("shaders").EnumerateArray().Single(entry => entry.TryGetProperty("textHash", out _))
-            .GetProperty("textHash").GetString() == list.GetProperty("shipped").GetString(), "The list names the package's own shader");
+        var list = Read(Path.Combine(output, "LiberaProjectShaders.bytes"));
+        Require(File.ReadAllText(Path.Combine(package, "LiberaGpuParticle.hash.txt")) == list.GetProperty("shipped").GetString(), "The list names the package's own shader");
         var table = list.GetProperty("table").GetString()!;
         var path = Path.Combine(output, "LiberaProjectGpuParticle.compute");
         var text = File.ReadAllText(path);
@@ -190,7 +189,7 @@ internal static class ProjectShaderTests
         var printed = Write("newer");
         Require(printed.Split("unchanged:").Length == 3 && printed.Contains("wrote:", StringComparison.Ordinal), "A new version number alone writes the list only: " + printed);
         Write("changed");
-        Require(Read(Path.Combine(output, "LiberaProjectInterpreter.json")).GetProperty("table").GetString() != table, "Another function gives the kernel another name");
+        Require(Read(Path.Combine(output, "LiberaProjectShaders.bytes")).GetProperty("table").GetString() != table, "Another function gives the kernel another name");
         var none = Directory.CreateDirectory(Path.Combine(root, "none")).Name;
         Require(Write(none).Split("no longer needed").Length == 4 && Directory.GetFiles(output).Length == 3, "Files that nobody needs are named, not deleted");
     }
@@ -250,7 +249,7 @@ internal static class ProjectShaderTests
         converter.WaitForExit();
         Require(converter.ExitCode == 0, "shaders --project with a DLL: " + printed.Result + error);
         Require(!File.Exists(ran), "No code of the DLL has run");
-        using var file = JsonDocument.Parse(File.ReadAllText(Path.Combine(output, "libera-interpreter.json")));
+        using var file = JsonDocument.Parse(PackageBlock.Read(PackageBlocks.ShaderBlock, File.ReadAllBytes(Path.Combine(output, "libera-interpreter.lfxshaders"))));
         Require(file.RootElement.GetProperty("packs")[0].GetProperty("operators").EnumerateArray().Single().GetProperty("id").GetString() == "Step", "The shader operator is there, and only it");
     }
 

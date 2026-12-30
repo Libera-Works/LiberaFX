@@ -140,7 +140,8 @@ def cpp_text(blocks: list[dict], enums: dict) -> str:
         for record in block["records"]:
             out.append(f'    {{"{record["name"]}", {record["size"]}u, {record["padding"]}u, {len(record["fields"])}u, kLb{record["name"]}Fields}},')
         magic = ", ".join(f"'{letter}'" for letter in block["magic"])
-        out += ["};", f"inline constexpr BlockInfo kLb{block['name']}{{{{{magic}}}, {block['version']}u, {len(block['records'])}u, kLb{block['name']}Records}};"]
+        out += ["};", f"inline constexpr BlockInfo kLb{block['name']}{{{{{magic}}}, {block['version']}u, {len(block['records'])}u, kLb{block['name']}Records,",
+                f'    {quote(block.get("subject", "The package"))}, {quote(block.get("again", "export the effect again"))}}};']
     return "\n".join(out + ["", "} // namespace liberafx::blocks", ""])
 
 

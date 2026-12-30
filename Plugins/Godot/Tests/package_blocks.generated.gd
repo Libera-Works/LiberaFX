@@ -111,6 +111,25 @@ const LFDR := {
 		"DrawGameTag": [42, {"tag": 0}],
 	},
 }
+# LFGI: its records, each with the number of its table and the offsets of its fields.
+const LFGI := {
+	"magic": "LFGI", "version": 1,
+	"records": {
+		"GlobalList": [0, {"globals": 0}],
+		"GlobalListEntry": [1, {"initial": 0, "id": 128, "name": 144, "kind": 148, "type": 152}],
+	},
+}
+# LFSH: its records, each with the number of its table and the offsets of its fields.
+const LFSH := {
+	"magic": "LFSH", "version": 1,
+	"records": {
+		"ShaderList": [0, {"shipped": 0, "table": 4, "simulate": 8, "files": 16, "packs": 24}],
+		"ShaderListFile": [1, {"path": 0}],
+		"ShaderListPack": [2, {"id": 0, "version": 4, "source": 8, "operators": 12}],
+		"ShaderListOperator": [3, {"op": 0, "id": 4, "typePolicy": 8, "inputs": 12}],
+		"ShaderListInput": [4, {"id": 0, "type": 4}],
+	},
+}
 
 
 # Where `field` of each record stands in all blocks of this kind that the package has.

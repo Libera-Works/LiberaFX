@@ -2,8 +2,8 @@
 #include "LiberaFxGodotGameIoEvent.h"
 #include "LiberaFxGodotGameValue.h"
 #include "LiberaFxGodotPlayer.h"
+#include "LiberaFxGodotProjectFile.h"
 #include <godot_cpp/classes/engine.hpp>
-#include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/classes/project_settings.hpp>
 #include <godot_cpp/classes/scene_tree.hpp>
 #include <godot_cpp/classes/window.hpp>
@@ -25,6 +25,15 @@ std::optional<SpatialValueKind> spatialKind(const GlobalEntry& entry)
     return std::nullopt;
 }
 constexpr auto kLbColor = std::uint8_t{4};
+
+bool convert(const godot::String& json, godot::PackedByteArray& out, std::string& error)
+{
+    const auto text = json.utf8();
+    auto bytes = std::vector<std::uint8_t>{};
+    if (!convertGlobalList({text.get_data(), static_cast<std::size_t>(text.length())}, bytes, error)) return false;
+    out = packed(bytes);
+    return true;
+}
 } // namespace
 
 void LiberaFxGlobals::initialize()
@@ -58,14 +67,14 @@ std::shared_ptr<GlobalGameIo> LiberaFxGlobals::store()
     if (store_ || godot::Engine::get_singleton()->is_editor_hint()) return store_; // no game runs in the editor
     auto made = std::shared_ptr<GlobalGameIo>{};
     if (GlobalGameIo::create(made) != Result::Ok || made->setCoordinateBasis(CoordinateBasis::godot()) != Result::Ok) return nullptr;
-    const auto path = static_cast<godot::String>(godot::ProjectSettings::get_singleton()->get_setting(kLbProjectSettingsFileSetting, ""));
-    if (!path.is_empty()) {
-        const auto text = godot::FileAccess::get_file_as_string(path).utf8();
-        hasList_ = text.length() > 0 && made->loadList(text.get_data(), static_cast<std::size_t>(text.length())) == Result::Ok;
+    if (const auto path = projectFile(); !path.is_empty()) {
+        auto block = godot::PackedByteArray{};
+        auto error = std::string{};
+        hasList_ = readProjectBlock(path, kLbGlobalBlockExtension, convert, block, error) &&
+            made->loadList(block.ptr(), static_cast<std::size_t>(block.size()), &error) == Result::Ok;
         if (!hasList_)
-            godot::UtilityFunctions::push_error("LIBERA FX: ", path, " (", kLbProjectSettingsFileSetting, ") is ",
-                text.length() > 0 ? "not a valid list of globals. Save the project settings in the editor again."
-                                  : "missing. Without it each effect brings its own globals with it.");
+            godot::UtilityFunctions::push_error("LIBERA FX: the globals of ", path, " (", kLbProjectSettingsFileSetting,
+                ") cannot be used, so each effect brings its own with it: ", godot::String::utf8(error.c_str()));
     }
     return store_ = std::move(made);
 }
@@ -76,12 +85,22 @@ bool LiberaFxGlobals::has_store()
     return store_ != nullptr;
 }
 
-int LiberaFxGlobals::set_list(const godot::String& json)
+godot::PackedByteArray LiberaFxGlobals::convert_list(const godot::String& json)
+{
+    auto block = godot::PackedByteArray{};
+    auto error = std::string{};
+    if (convert(json, block, error)) return block;
+    godot::UtilityFunctions::push_error("LIBERA FX: this list of globals cannot be used. ", godot::String::utf8(error.c_str()));
+    return {};
+}
+
+int LiberaFxGlobals::set_list(const godot::PackedByteArray& block)
 {
     const auto globals = store();
     if (!globals) return number(Result::NotReady);
-    const auto text = json.utf8();
-    const auto result = globals->loadList(text.get_data(), static_cast<std::size_t>(text.length()));
+    auto error = std::string{};
+    const auto result = globals->loadList(block.is_empty() ? nullptr : block.ptr(), static_cast<std::size_t>(block.size()), &error);
+    if (result != Result::Ok) godot::UtilityFunctions::push_error("LIBERA FX: this list of globals cannot be used. ", godot::String::utf8(error.c_str()));
     const auto lock = std::lock_guard(mutex_);
     hasList_ = hasList_ || result == Result::Ok;
     return number(result);
@@ -287,7 +306,8 @@ void LiberaFxGlobals::_bind_methods()
     ClassDB::bind_method(D_METHOD("send_signal_spatial", "id", "kind", "values"), &LiberaFxGlobals::send_signal_spatial);
     ClassDB::bind_method(D_METHOD("bind_signal", "id", "handler"), &LiberaFxGlobals::bind_signal);
     ClassDB::bind_method(D_METHOD("unbind_signal", "id", "handler"), &LiberaFxGlobals::unbind_signal);
-    ClassDB::bind_method(D_METHOD("set_list", "json"), &LiberaFxGlobals::set_list);
+    ClassDB::bind_method(D_METHOD("set_list", "block"), &LiberaFxGlobals::set_list);
+    ClassDB::bind_static_method(get_class_static(), D_METHOD("convert_list", "json"), &LiberaFxGlobals::convert_list);
     bindStateMethods();
     ClassDB::bind_method(D_METHOD("_has_store"), &LiberaFxGlobals::has_store); // tests
     ADD_SIGNAL(godot::MethodInfo("signal_received", godot::PropertyInfo(godot::Variant::OBJECT, "event", godot::PROPERTY_HINT_RESOURCE_TYPE,

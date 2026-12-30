@@ -24,6 +24,13 @@
 				Back to the initial value.
 			</description>
 		</method>
+		<method name="convert_list" qualifiers="static">
+			<return type="PackedByteArray" />
+			<param index="0" name="json" type="String" />
+			<description>
+				Makes the list for [method set_list] from the text of the LIBERA editor's [code]project.lfxsettings[/code], for the tools of a project. Empty, with an error, when an entry is wrong. An exported game reads no JSON: the export plugin makes the list of the project setting.
+			</description>
+		</method>
 		<method name="find_effect" qualifiers="const">
 			<return type="LiberaFxEffect" />
 			<param index="0" name="effect_id" type="int" />
@@ -57,9 +64,9 @@
 		</method>
 		<method name="set_list">
 			<return type="int" />
-			<param index="0" name="json" type="String" />
+			<param index="0" name="block" type="PackedByteArray" />
 			<description>
-				Takes the text of a [code]project.lfxsettings[/code] as the project's list, for a game that brings it another way than the project setting. Values that were set stay.
+				Takes another list of the project's globals, for a game that brings it another way than the project setting: what [method convert_list] or [code]LiberaFxConverter globals-list[/code] of the same version of LIBERA FX made. Values that were set stay.
 			</description>
 		</method>
 		<method name="set_property">

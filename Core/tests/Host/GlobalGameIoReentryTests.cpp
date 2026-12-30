@@ -60,11 +60,14 @@ void run(const std::filesystem::path& folder)
 {
     const auto bytes = read(folder / "Called.lfxp");
     const auto list = read(folder / "list.lfxsettings");
+    auto block = std::vector<std::uint8_t>{};
+    auto error = std::string{};
+    require(convertGlobalList({reinterpret_cast<const char*>(list.data()), list.size()}, block, error), "the list");
     const auto strike = GlobalId{0xb1, 0xb2, 0xc3, 0xd4, 0xe5, 0xf6, 0x47, 0x89, 0x8a, 0xbc, 0xde, 0xf0, 0x12, 0x34, 0x56, 0x78};
     auto first = std::shared_ptr<GlobalGameIo>{}, second = first, third = first;
     for (auto* store : {&first, &second, &third})
         require(GlobalGameIo::create(*store) == Result::Ok &&
-                    (*store)->loadList(reinterpret_cast<const char*>(list.data()), list.size()) == Result::Ok, "a store");
+                    (*store)->loadList(block.data(), block.size()) == Result::Ok, "a store");
     auto world = std::unique_ptr<EffectWorld>{};
     require(EffectWorld::create({}, world) == Result::Ok && world->setGlobalGameIo(third) == Result::Ok, "a world");
 

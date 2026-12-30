@@ -344,23 +344,35 @@ void operatorNames()
 void projectOperators()
 {
     auto error = draw::DescribeError{};
-    const auto set = [&](const std::string& text) { return setProjectOperators(text.data(), text.size(), &error); };
+    const auto block = [](const std::string& text) { return blocks::test::encode(blocks::kLbShaderBlock, text); };
+    const auto set = [&](const std::string& text) {
+        const auto bytes = block(text);
+        return setProjectOperators(bytes.data(), bytes.size(), &error);
+    };
     const auto says = [&](const char* text) {
         if (error.message.find(text) == std::string::npos) std::fprintf(stderr, "'%s' is not in: %s\n", text, error.message.c_str());
         return error.message.find(text) != std::string::npos;
     };
     const auto list = [](const std::string& operators, const char* version = "1.3.0", const char* source = "c40a7e19") {
-        return std::string(R"({"packs":[{"id":"studio.nodes.fx","version":")") + version + R"(","source":")" + source + R"(","operators":[)" + operators + "]}]}";
+        return std::string(R"({"shipped":"00ff","files":["studio.nodes.fx/step.lsl"],"packs":[{"id":"studio.nodes.fx","version":")") + version + R"(","source":")" + source + R"(","operators":[)" + operators + "]}]}";
     };
     const auto entry = [](int number, const char* id, const char* policy, const char* inputs) {
         return R"({"op":)" + std::to_string(number) + R"(,"id":")" + id + R"(","typePolicy":")" + policy + R"(","inputs":[)" + inputs + "]}";
     };
     constexpr auto two = R"({"id":"edge","type":"Float"},{"id":"value","type":"Float"})";
     const auto step = entry(1024, "Step", "FloatBroadcast", two);
-    for (const auto& bad : {std::string("{"), std::string("{}"), list(step, ""), list(step, "1.3.0", "123"), list(step, "1.3.0", "C40A7E19"),
-             list(entry(1025, "Step", "FloatBroadcast", two)), list(entry(1024, "Step", "FloatBroadcast", "")), list(entry(1024, "Step", "Dot", two)),
-             list(entry(1024, "Step", "FloatBroadcast", R"({"id":"edge","type":"Float3"})")), replace(list(step), "studio.nodes.fx", "libera.nodes.gpu")})
-        require(set(bad) != Result::Ok && engineOperatorTable().size() == 1);
+    for (const auto& bad : {std::string(R"({"shipped":"00ff","packs":[]})"), list(step, ""), list(step, "1.3.0", "123"), list(step, "1.3.0", "C40A7E19"),
+             list(entry(1025, "Step", "FloatBroadcast", two)), list(entry(1024, "Step", "FloatBroadcast", "")), list(entry(1024, "", "FloatUnary", two)),
+             replace(list(step), R"("id":"studio.nodes.fx")", R"("id":"libera.nodes.gpu")")})
+        require(set(bad) == Result::InvalidBinary && says("The project's shader list is damaged") && engineOperatorTable().size() == 1);
+    // #589: the JSON of an older converter, a block that is cut off, and what an engine reads beside the operators.
+    const auto json = list(step);
+    require(setProjectOperators(json.data(), json.size(), &error) == Result::UnsupportedBinary && says("run LiberaFxConverter shaders --project again"));
+    auto whole = block(replace(json, R"("files")", R"("table":"0a1b2c3d","simulate":"dm9pZA==","files")"));
+    for (auto size = std::size_t{1}; size < whole.size(); ++size) require(setProjectOperators(whole.data(), size) != Result::Ok);
+    auto shaders = ProjectShaders{};
+    require(readProjectShaders(whole.data(), whole.size(), shaders) == Result::Ok && shaders.shipped == "00ff" && shaders.table == "0a1b2c3d" &&
+        shaders.simulate == "void" && shaders.files == std::vector<std::string>{"studio.nodes.fx/step.lsl"});
 
     // The example that the converter's test has too (ProjectShaderTests.SharedExample): a rule changed on one side only fails there.
     constexpr auto exampleTable = 0x83b095d9u;

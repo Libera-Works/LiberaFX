@@ -14,11 +14,7 @@ namespace LiberaFx.Unity
     /// </summary>
     internal static class LiberaFxProjectShaders
     {
-        [Serializable] sealed class List { public string shipped = "", table = ""; }
-        [Serializable] sealed class Manifest { public Entry[] shaders = Array.Empty<Entry>(); }
-        [Serializable] sealed class Entry { public string module = "", textHash = ""; }
-
-        const string ListName = "LiberaProjectInterpreter", Again = " Run LiberaFxConverter shaders --project again.";
+        const string ListName = "LiberaProjectShaders", Again = " Run LiberaFxConverter shaders --project again.";
         static readonly HashSet<string> noted = new HashSet<string>(StringComparer.Ordinal); // packs
         static bool read;
         static string current;
@@ -47,27 +43,24 @@ namespace LiberaFx.Unity
 
         static string Read(TextAsset asset)
         {
-            var list = new List();
-            try { JsonUtility.FromJsonOverwrite(asset.text, list); }
-            catch (ArgumentException) { } // reported below as made for another version
-            if (string.IsNullOrEmpty(list.table) || list.shipped != ShippedHash())
+            var block = asset.bytes;
+            var error = NativeGpuPayload.ProjectShadersIdentity(block, out var shipped, out var table);
+            if (error == null && (table.Length == 0 || shipped != ShippedHash()))
             {
                 Report(ListName + " was made for another version of this package." + Again);
                 return null;
             }
-            var error = NativeGpuPayload.SetProjectOperators(asset.bytes);
-            if (error == null) return list.table;
+            error = error ?? NativeGpuPayload.SetProjectOperators(block);
+            if (error == null) return table;
             Report(ListName + ": " + error + ".");
             return null;
         }
 
-        // The text of this package's shader (ProjectShaderCommand.cs): other bindings or packet fields would draw nonsense without an error.
+        // Of the text of this package's shader (ProjectShaderCommand.cs): other bindings or packet fields would draw nonsense without an error.
         static string ShippedHash()
         {
-            var manifest = new Manifest();
-            var asset = Resources.Load<TextAsset>("LiberaShaders.manifest");
-            if (asset) JsonUtility.FromJsonOverwrite(asset.text, manifest);
-            return Array.Find(manifest.shaders, entry => entry.module == "gpu-particle")?.textHash;
+            var asset = Resources.Load<TextAsset>(ShippedName + ".hash");
+            return asset ? asset.text : null;
         }
 
         internal const string ShaderName = "LiberaProjectGpuParticle", Direct3D12Name = ShaderName + Direct3D12;

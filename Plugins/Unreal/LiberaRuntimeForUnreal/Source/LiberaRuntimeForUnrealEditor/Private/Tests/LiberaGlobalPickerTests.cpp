@@ -2,6 +2,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "EdGraph/EdGraph.h"
 #include "EdGraphSchema_K2.h"
+#include "EditorFramework/AssetImportData.h"
 #include "Engine/Blueprint.h"
 #include "Engine/BlueprintGeneratedClass.h"
 #include "HAL/FileManager.h"
@@ -14,12 +15,15 @@
 #include "LiberaGlobalGameIo.h"
 #include "LiberaGlobalPicker.h"
 #include "LiberaGlobalPickerTestObject.h"
+#include "LiberaProjectAsset.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
 #include "NodeFactory.h"
 #include "PropertyEditorModule.h"
+#include "Render/LiberaRenderTargets.h"
 #include "SGraphPin.h"
+#include "UObject/StrongObjectPtr.h"
 #include "UObject/UnrealType.h"
 
 // #290 (docs/design/game-api.md §9.3): choose a global in the details and on a Blueprint pin, an id that the list does not have,
@@ -133,17 +137,20 @@ static void Pin(FAutomationTestBase& test)
 bool FLiberaGlobalPickerTest::RunTest(const FString&)
 {
     using namespace LiberaGlobalPickerTest;
-    auto* settings = GetMutableDefault<ULiberaGlobalGameIoSettings>();
-    const auto before = settings->ListFile.FilePath;
+    auto* settings = GetMutableDefault<ULiberaRenderTargetSettings>();
+    const auto before = settings->ProjectAsset;
     const auto path = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("LiberaGlobalPicker.lfxsettings")));
     ON_SCOPE_EXIT
     {
-        settings->ListFile.FilePath = before;
+        settings->ProjectAsset = before;
         FLiberaGlobalList::Get().Refresh(true);
         IFileManager::Get().Delete(*path);
     };
     if (!TestTrue(TEXT("Write the list"), Write(path, TEXT("Wind")))) return false;
-    settings->ListFile.FilePath = path;
+    const auto project = TStrongObjectPtr<ULiberaProjectAsset>(NewObject<ULiberaProjectAsset>());
+    project->AssetImportData = NewObject<UAssetImportData>(project.Get());
+    project->AssetImportData->UpdateFilenameOnly(path);
+    settings->ProjectAsset = project.Get();
     FLiberaGlobalList::Get().Refresh(true);
 
     auto* object = NewObject<ULiberaGlobalPickerTestObject>();

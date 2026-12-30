@@ -4,9 +4,13 @@
 #include "Engine/GameInstance.h"
 #include "LiberaGameIoEventLibrary.h"
 #include "LiberaGlobalGameIo.h"
+#include "LiberaProjectAsset.h"
+#include "LiberaProjectFactory.h"
 #include "LiberaRandom.h"
 #include "LiberaTestSkip.h"
 #include "Misc/ScopeExit.h"
+#include "Render/LiberaRenderTargets.h"
+#include "UObject/StrongObjectPtr.h"
 #include "Engine/Engine.h"
 
 // #290 (docs/design/game-api.md §9.2): the globals of a running game. GlobalSignals.lfxp and its list: Tests/GlobalGameIoTests.cs,
@@ -110,7 +114,8 @@ struct FFixture
     ULiberaSpawnableAsset* Shared = nullptr;
     ULiberaSpawnableAsset* TrulyRandom = nullptr;
     ULiberaSpawnableAsset* TrulyRandomSystem = nullptr; // a seed of its own, a particle system set to Truly Random
-    FString List;
+    TArray<uint8> List; // the block that a game reads
+    FString ListFile;
 };
 
 static double Float(const FLiberaGameIoEvent& event, const TCHAR* name)
@@ -129,12 +134,33 @@ static void OnlyWhenUsed(FAutomationTestBase& test, const FFixture& fixture)
     test.TestTrue(TEXT("The first effect with a global makes it"), game.Globals()->HasStore());
 }
 
+// #589: the asset of the project settings, imported from project.lfxsettings, gives a game its list.
+static void ProjectAsset(FAutomationTestBase& test, const FFixture& fixture)
+{
+    const auto known = [&] { auto game = FGame(test); return game.Globals()->SetPropertyFloat(kLbLevel, 1); };
+    auto* settings = GetMutableDefault<ULiberaRenderTargetSettings>();
+    const auto before = settings->ProjectAsset;
+    ON_SCOPE_EXIT { settings->ProjectAsset = before; };
+    settings->ProjectAsset.Reset();
+    test.TestEqual(TEXT("Without the asset"), known(), ELiberaRuntimeResult::NodeNotFound);
+    auto cancelled = false;
+    const auto asset = TStrongObjectPtr<ULiberaProjectAsset>(Cast<ULiberaProjectAsset>(NewObject<ULiberaProjectFactory>()->FactoryCreateFile(
+        ULiberaProjectAsset::StaticClass(), GetTransientPackage(), NAME_None, RF_Transient, fixture.ListFile, nullptr, GWarn, cancelled)));
+    if (!test.TestTrue(TEXT("Import the project settings"), asset.IsValid())) return;
+    settings->ProjectAsset = asset.Get();
+    test.TestEqual(TEXT("With the asset"), known(), kLbOk);
+    test.AddExpectedMessage(TEXT("there is no list of globals in"), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 1);
+    asset->SetGlobals({}); // one of an earlier version
+    test.TestEqual(TEXT("An asset without globals"), known(), ELiberaRuntimeResult::NodeNotFound);
+}
+
 static void EveryType(FAutomationTestBase& test, const FFixture& fixture)
 {
     auto game = FGame(test);
     auto& globals = *game.Globals();
     test.TestEqual(TEXT("The list"), globals.SetList(fixture.List), kLbOk);
-    test.TestEqual(TEXT("Not a list"), globals.SetList(TEXT("{ no")), ELiberaRuntimeResult::InvalidArgument);
+    test.AddExpectedError(TEXT("this list of globals cannot be used"), EAutomationExpectedErrorFlags::Contains, 1);
+    test.TestEqual(TEXT("Not a list"), globals.SetList({}), ELiberaRuntimeResult::InvalidArgument);
     const auto color = FLinearColor(0.25f, 0.5f, 0.75f, 1);
     const auto place = FVector(100, 200, 300);
     const auto frame = FTransform(FRotator(0, 90, 0), FVector(10, 20, 30), FVector(1, 2, 3));
@@ -539,10 +565,14 @@ bool FLiberaGlobalsTest::RunTest(const FString&)
     const auto folder = FPaths::GetPath(gameIo);
     auto reader = LiberaGameApiTest::FGameScene{*this};
     auto fixture = FFixture{};
+    fixture.ListFile = FPaths::Combine(folder, TEXT("GlobalSignals.lfxsettings"));
+    auto json = TArray<uint8>{};
+    auto error = FString{};
     const auto asset = TStrongObjectPtr<ULiberaSpawnableAsset>(reader.Read(FPaths::Combine(folder, TEXT("GlobalSignals.lfxp"))));
     const auto without = TStrongObjectPtr<ULiberaSpawnableAsset>(reader.Read(FPaths::Combine(folder, TEXT("SignalBindings.lfxp"))));
     const auto system = TStrongObjectPtr<ULiberaSpawnableAsset>(reader.Read(FPaths::Combine(folder, TEXT("TrulyRandomSystem.lfxp"))));
-    if (!asset || !without || !system || !TestTrue(TEXT("Read the list"), FFileHelper::LoadFileToString(fixture.List, *FPaths::Combine(folder, TEXT("GlobalSignals.lfxsettings")))))
+    if (!asset || !without || !system || !TestTrue(TEXT("Read the list"), FFileHelper::LoadFileToArray(json, *fixture.ListFile)) ||
+        !TestTrue(TEXT("Convert the list"), ConvertLiberaGlobals(json, fixture.List, error)))
         return false;
     fixture.Asset = asset.Get();
     fixture.Without = without.Get();
@@ -562,6 +592,7 @@ bool FLiberaGlobalsTest::RunTest(const FString&)
     fixture.Shared = sharedSeed.Get();
     fixture.TrulyRandom = trulyRandom.Get();
     OnlyWhenUsed(*this, fixture);
+    ProjectAsset(*this, fixture);
     EveryType(*this, fixture);
     RotationAndLength(*this, fixture);
     Handlers(*this, fixture);

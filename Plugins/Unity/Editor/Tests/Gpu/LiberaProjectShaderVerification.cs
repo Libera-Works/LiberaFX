@@ -26,7 +26,7 @@ namespace LiberaFx.Unity.Editor
     /// </summary>
     public static class LiberaProjectShaderVerification
     {
-        const string AssetFolder = "Assets/LiberaProjectShaderTest", Shaders = AssetFolder + "/Resources", List = Shaders + "/LiberaProjectInterpreter.json";
+        const string AssetFolder = "Assets/LiberaProjectShaderTest", Shaders = AssetFolder + "/Resources", List = Shaders + "/LiberaProjectShaders.bytes";
         const string Pack = "studio.nodes.fx";
 
         static string directory;
@@ -126,19 +126,17 @@ namespace LiberaFx.Unity.Editor
             }
 
             // A later version of the pack: only the list differs here, so that no shader compiles again.
-            var text = File.ReadAllText(List);
-            var source = JsonUtility.FromJson<Edited>(text).packs[0].source;
-            Write(text.Replace("\"source\": \"" + source + "\"", "\"source\": \"00000001\"").Replace("\"version\": \"1.0.0\"", "\"version\": \"1.3.0\""));
+            var list = File.ReadAllBytes(List);
+            Write(Renamed(Renamed(list, name => name.Length == 8 && name.All(Uri.IsHexDigit) && !LiberaFxProjectShaders.Current.Equals(name), "00000001"), name => name == "1.0.0", "1.3.0"));
             log.Clear();
             Same(own, Particles("own.lfxp", out packs), "The package plays with the changed pack");
             Require(packs.Count == 1 && packs[0].ExportedVersion == "1.0.0" && packs[0].Version == "1.3.0" && packs[0].Changed, "The statistics mark the changed pack.");
             Particles("own.lfxp", out _);
             Require(Told("GPU node pack '" + Pack + "': ") == 1 && Told("this game's shaders have 1.3.0") == 1, "One log line for the changed pack: " + string.Join("\n", log));
 
-            Write(text.Replace("\"id\": \"Step\"", "\"id\": \"Stair\""));
+            Write(Renamed(list, name => name == "Step", "Rise"));
             Refused("own.lfxp", "has no operator 'Step'", "exported with 1.0.0");
-            var shippedText = JsonUtility.FromJson<Edited>(text).shipped;
-            Write(text.Replace(shippedText, new string('0', shippedText.Length)));
+            Write(Renamed(list, name => name.Length == 64 && name.All(Uri.IsHexDigit), new string('0', 64)));
             log.Clear();
             Refused("own.lfxp", Pack, "not in this game's shaders");
             Require(Told("made for another version of this package") == 1, "One error for files of another version: " + string.Join("\n", log));
@@ -171,8 +169,21 @@ namespace LiberaFx.Unity.Editor
             Require(LiberaFxProjectShaderBuild.Needed(Slow, ShaderCompilerPlatform.D3D, twelve, false), "An export without the file for Direct3D 12 keeps its shader in a player.");
         }
 
-        [Serializable] sealed class Edited { public string shipped = ""; public EditedPack[] packs = Array.Empty<EditedPack>(); }
-        [Serializable] sealed class EditedPack { public string source = ""; }
+        // The block with another name of the same length in the place of the one that is meant. Its names stand between zeros.
+        static byte[] Renamed(byte[] block, Func<string, bool> which, string to)
+        {
+            int at = BitConverter.ToInt32(block, 16), end = at + BitConverter.ToInt32(block, 20), found = 0;
+            var changed = (byte[])block.Clone();
+            for (var next = at; at < end; at = next + 1)
+            {
+                next = Array.IndexOf(block, (byte)0, at);
+                if (!which(System.Text.Encoding.UTF8.GetString(block, at, next - at))) continue;
+                Require(next - at == to.Length && ++found == 1, "One name of the same length as " + to);
+                System.Text.Encoding.UTF8.GetBytes(to, 0, to.Length, changed, at);
+            }
+            Require(found == 1, "The list has the name that becomes " + to);
+            return changed;
+        }
 
         // What the package itself reports. Each refused start also logs its own error, which repeats the reason.
         static int Told(string part) => log.Count(line => line.StartsWith("LIBERA FX: ", StringComparison.Ordinal) && line.Contains(part));
@@ -188,9 +199,9 @@ namespace LiberaFx.Unity.Editor
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
         }
 
-        static void Write(string list)
+        static void Write(byte[] list)
         {
-            File.WriteAllText(List, list);
+            File.WriteAllBytes(List, list);
             AssetDatabase.ImportAsset(List, ImportAssetOptions.ForceSynchronousImport);
         }
 

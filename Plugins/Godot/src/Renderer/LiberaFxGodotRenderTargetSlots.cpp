@@ -4,13 +4,10 @@
 #include "LiberaFxGodotRenderTarget.h"
 #include "LiberaFxGodotPostProcess.h"
 #include "LiberaFxGodotScreenValues.h"
-#include "../Player/LiberaFxGodotGlobals.h"
+#include "../Player/LiberaFxGodotProjectFile.h"
 #include "liberafx/engine/Renderer/LbTargetSlotBlock.h"
 
 #include <godot_cpp/classes/camera3d.hpp>
-#include <godot_cpp/classes/file_access.hpp>
-#include <godot_cpp/classes/os.hpp>
-#include <godot_cpp/classes/project_settings.hpp>
 #include <godot_cpp/classes/viewport.hpp>
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
@@ -63,30 +60,19 @@ auto convert(const godot::String& json, godot::PackedByteArray& out, std::string
     auto slots = std::vector<SlotDefinition>{};
     auto bytes = std::vector<std::uint8_t>{};
     if (!draw::readTargetSlots(json.utf8().get_data(), slots, error) || !draw::writeTargetSlots(slots, bytes, error)) return false;
-    out.resize(static_cast<std::int64_t>(bytes.size()));
-    std::copy(bytes.begin(), bytes.end(), out.ptrw());
+    out = packed(bytes);
     return true;
 }
 
-// The slots of the project's project.lfxsettings. An exported game has them as a block beside it (liberafx_export_plugin.gd); one that runs
-// from the editor converts them here, as nothing was exported.
+// The slots of the project's project.lfxsettings.
 auto projectSlots() -> std::vector<SlotDefinition>
 {
     auto slots = std::vector<SlotDefinition>{};
     auto error = std::string{};
-    const auto path = static_cast<godot::String>(godot::ProjectSettings::get_singleton()->get_setting(kLbProjectSettingsFileSetting, ""));
-    if (!path.is_empty())
+    if (const auto path = projectFile(); !path.is_empty())
     {
         auto block = godot::PackedByteArray{};
-        const auto exported = path + godot::String(kLbSlotBlockExtension);
-        if (!godot::OS::get_singleton()->has_feature("editor"))
-        {
-            block = godot::FileAccess::get_file_as_bytes(exported);
-            if (block.is_empty()) error = "the exported game has no list of them. Export it with the LIBERA FX plugin enabled";
-        }
-        else if (const auto text = godot::FileAccess::get_file_as_string(path); text.is_empty()) error = "the file is missing or empty";
-        else convert(text, block, error);
-        if (error.empty() && readBlock(block, slots, error)) return slots;
+        if (readProjectBlock(path, kLbSlotBlockExtension, convert, block, error) && readBlock(block, slots, error)) return slots;
         godot::UtilityFunctions::push_error("LIBERA FX: the render target slots of ", path, " (", kLbProjectSettingsFileSetting,
             ") cannot be used, so the default slot is: ", godot::String::utf8(error.c_str()));
     }

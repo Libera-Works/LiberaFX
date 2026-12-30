@@ -6,6 +6,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
+#include "liberafx/engine/Host/LbGlobalGameIo.h"
 #include "liberafx/engine/Renderer/LbTargetSlotBlock.h"
 #include <string>
 #include <string_view>
@@ -15,11 +16,22 @@ DEFINE_LOG_CATEGORY_STATIC(LogLiberaProjectImport, Log, All);
 
 namespace LiberaProjectImport
 {
-bool Read(const FString& filename, TArray<uint8>& block)
+struct FBlocks
+{
+    TArray<uint8> Slots, Globals;
+    void Give(ULiberaProjectAsset& asset)
+    {
+        asset.SetRenderTargetSlots(MoveTemp(Slots));
+        asset.SetGlobals(MoveTemp(Globals));
+    }
+};
+
+bool Read(const FString& filename, FBlocks& blocks)
 {
     auto json = TArray<uint8>{};
     auto error = FString(TEXT("The file cannot be read."));
-    if (FFileHelper::LoadFileToArray(json, *filename, FILEREAD_Silent) && ConvertLiberaRenderTargetSlots(json, block, error)) return true;
+    if (FFileHelper::LoadFileToArray(json, *filename, FILEREAD_Silent) && ConvertLiberaRenderTargetSlots(json, blocks.Slots, error) &&
+        ConvertLiberaGlobals(json, blocks.Globals, error)) return true;
     UE_LOG(LogLiberaProjectImport, Error, TEXT("Cannot import the LIBERA FX project settings '%s': %s"), *filename, *error);
     return false;
 }
@@ -46,6 +58,20 @@ bool ConvertLiberaRenderTargetSlots(TConstArrayView<uint8> Json, TArray<uint8>& 
     return true;
 }
 
+bool ConvertLiberaGlobals(TConstArrayView<uint8> Json, TArray<uint8>& OutBlock, FString& OutError)
+{
+    OutBlock.Reset();
+    auto block = std::vector<std::uint8_t>{};
+    auto error = std::string{};
+    if (!liberafx::convertGlobalList(std::string_view(reinterpret_cast<const char*>(Json.GetData()), Json.Num()), block, error))
+    {
+        OutError = UTF8_TO_TCHAR(error.c_str());
+        return false;
+    }
+    OutBlock.Append(block.data(), int32(block.size()));
+    return true;
+}
+
 void CookLiberaProjectAsset(TArray<UE::Cook::FPackageCookRule>& Rules)
 {
     const auto& setting = GetDefault<ULiberaRenderTargetSettings>()->ProjectAsset;
@@ -53,7 +79,7 @@ void CookLiberaProjectAsset(TArray<UE::Cook::FPackageCookRule>& Rules)
     if (!FPackageName::DoesPackageExist(setting.GetLongPackageName()))
     {
         UE_LOG(LogLiberaProjectImport, Error, TEXT("There is no asset '%s' (Project Settings > Plugins > Libera Render Targets > Project Asset): the "
-            "game would have no render target slots."), *setting.ToString());
+            "game would have no render target slots and no globals of effects that do not play."), *setting.ToString());
         return;
     }
     auto& rule = Rules.AddDefaulted_GetRef();
@@ -79,15 +105,15 @@ UObject* ULiberaProjectFactory::FactoryCreateFile(UClass* inClass, UObject* inPa
     const FString& filename, const TCHAR*, FFeedbackContext*, bool& outOperationCanceled)
 {
     outOperationCanceled = false;
-    auto block = TArray<uint8>{};
-    if (!inClass || !inClass->IsChildOf(ULiberaProjectAsset::StaticClass()) || !LiberaProjectImport::Read(filename, block)) return nullptr;
+    auto blocks = LiberaProjectImport::FBlocks{};
+    if (!inClass || !inClass->IsChildOf(ULiberaProjectAsset::StaticClass()) || !LiberaProjectImport::Read(filename, blocks)) return nullptr;
     auto* asset = NewObject<ULiberaProjectAsset>(inParent, inClass, inName, flags);
-    asset->SetRenderTargetSlots(MoveTemp(block));
+    blocks.Give(*asset);
     asset->AssetImportData = NewObject<UAssetImportData>(asset, TEXT("AssetImportData"));
     asset->AssetImportData->Update(filename);
     if (GetDefault<ULiberaRenderTargetSettings>()->ProjectAsset.IsNull())
         UE_LOG(LogLiberaProjectImport, Display, TEXT("Choose %s in Project Settings > Plugins > Libera Render Targets > Project Asset, so that games use its render "
-            "target slots."), *asset->GetPathName());
+            "target slots and globals."), *asset->GetPathName());
     LiberaProjectImport::Changed(*asset);
     return asset;
 }
@@ -113,10 +139,10 @@ EReimportResult::Type ULiberaProjectFactory::Reimport(UObject* object)
     auto* asset = Cast<ULiberaProjectAsset>(object);
     if (!asset || !asset->AssetImportData) return EReimportResult::Failed;
     const auto filename = asset->AssetImportData->GetFirstFilename();
-    auto block = TArray<uint8>{};
-    if (!LiberaProjectImport::Read(filename, block)) return EReimportResult::Failed;
+    auto blocks = LiberaProjectImport::FBlocks{};
+    if (!LiberaProjectImport::Read(filename, blocks)) return EReimportResult::Failed;
     asset->Modify();
-    asset->SetRenderTargetSlots(MoveTemp(block));
+    blocks.Give(*asset);
     asset->AssetImportData->Update(filename);
     asset->MarkPackageDirty();
     LiberaProjectImport::Changed(*asset);

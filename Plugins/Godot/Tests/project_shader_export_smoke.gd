@@ -5,7 +5,7 @@ extends SceneTree
 # With liberafx_export_plugin.gd the file must arrive in both; what happens without it is printed. #537: the same for a platform
 # profile, which no setting names; one in a folder with .gdignore stays out. #589: the render target slots of the project file, as a block.
 
-const FILE := "libera-interpreter.json"
+const FILE := "libera-interpreter.lfxshaders"
 const SETTINGS := '{"version":1,"renderTargetSlots":[{"name":"Glow","channels":[{},{},{},{}],"blend":"Add","clear":[0,0,0,0]}]}'
 const PROFILE := "[limits]\nmaxEffects = 7\n"
 
@@ -30,7 +30,7 @@ func export_and_look(folder: String, filter: String, plugin: bool) -> String:
 	write(folder, "project.godot", "config_version=5\n[application]\nconfig/name=\"export\"\nrun/main_scene=\"res://main.tscn\"\n[libera_fx]\nruntime/keep_compute_shaders=false\nshaders/project_interpreter=\"res://fx/%s\"\nruntime/project_settings_file=\"res://fx/project.lfxsettings\"\n%s" % [FILE, enabled])
 	write(folder, "export_presets.cfg", "[preset.0]\nname=\"pack\"\nplatform=\"Windows Desktop\"\nrunnable=true\nexport_filter=\"%s\"\nexport_files=PackedStringArray(\"res://main.tscn\")\ninclude_filter=\"\"\nexclude_filter=\"\"\n[preset.0.options]\n" % filter)
 	write(folder, "main.tscn", "[gd_scene load_steps=2 format=3]\n[ext_resource type=\"Script\" path=\"res://main.gd\" id=\"1\"]\n[node name=\"Main\" type=\"Node\"]\nscript = ExtResource(\"1\")\n")
-	write(folder, "main.gd", "extends Node\nfunc _ready() -> void:\n\tprint(\"FILE=\", FileAccess.get_file_as_string(\"res://fx/%s\").md5_text())\n\tprint(\"PROFILE=\", FileAccess.get_file_as_string(\"res://fx/limits/Handheld.lfxprofile\").md5_text())\n\tprint(\"IGNORED=\", FileAccess.file_exists(\"res://notes/Old.lfxprofile\"))\n\tprint(\"SLOTS=\", FileAccess.get_file_as_bytes(\"res://fx/project.lfxsettings.slots\").hex_encode())\n\tget_tree().quit()\n" % FILE)
+	write(folder, "main.gd", "extends Node\nfunc _ready() -> void:\n\tprint(\"FILE=\", FileAccess.get_file_as_string(\"res://fx/%s\").md5_text())\n\tprint(\"PROFILE=\", FileAccess.get_file_as_string(\"res://fx/limits/Handheld.lfxprofile\").md5_text())\n\tprint(\"IGNORED=\", FileAccess.file_exists(\"res://notes/Old.lfxprofile\"))\n\tprint(\"SLOTS=\", FileAccess.get_file_as_bytes(\"res://fx/project.lfxsettings.slots\").hex_encode())\n\tprint(\"GLOBALS=\", FileAccess.get_file_as_bytes(\"res://fx/project.lfxsettings.globals\").hex_encode())\n\tprint(\"JSON=\", FileAccess.file_exists(\"res://fx/project.lfxsettings\"))\n\tget_tree().quit()\n" % FILE)
 	DirAccess.make_dir_recursive_absolute(folder.path_join("fx"))
 	var text := "{ \"simulate\": \"#version 450\\n\" }\n"
 	write(folder, "fx/" + FILE, text)
@@ -56,6 +56,10 @@ func export_and_look(folder: String, filter: String, plugin: bool) -> String:
 	if said.contains("FILE=" + text.md5_text()):
 		if not said.contains("PROFILE=" + PROFILE.md5_text()):
 			return "no profile"
+		if not said.contains("GLOBALS=" + "LFGI".to_ascii_buffer().hex_encode()):
+			return "no globals"
+		if not said.contains("JSON=false"):
+			return "the project file itself is in the game"
 		return "same" if said.contains("SLOTS=" + "LFRS".to_ascii_buffer().hex_encode()) and said.contains("Glow".to_ascii_buffer().hex_encode()) else "no slots"
 	if said.contains("FILE=" + "".md5_text()):
 		return "missing"

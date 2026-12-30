@@ -57,6 +57,16 @@ void typeChanges(const Fixtures& data);
 void farBehind(const Fixtures& data);
 namespace {
 
+auto converted(const Bytes& list) -> Bytes
+{
+    char message[256]{};
+    auto size = std::uint64_t{};
+    require(libera_global_io_convert_list(list.data(), list.size(), nullptr, 0, &size, message, sizeof message) == LIBERA_INSUFFICIENT_WORK, message);
+    auto block = Bytes(size);
+    require(libera_global_io_convert_list(list.data(), list.size(), block.data(), size, &size, message, sizeof message) == LIBERA_OK, message);
+    return block;
+}
+
 struct Globals final {
     LiberaGlobalIoHandle value = 0;
     Globals() { require(libera_global_io_create(&value) == LIBERA_OK, "create"); }
@@ -64,7 +74,12 @@ struct Globals final {
     ~Globals() { libera_global_io_release(value); }
     Globals(const Globals&) = delete;
     Globals& operator=(const Globals&) = delete;
-    void load(const Bytes& list) { require(libera_global_io_load_list(value, list.data(), list.size()) == LIBERA_OK, "list"); }
+    // The JSON of project.lfxsettings, as a tool of an engine converts it for the game.
+    void load(const Bytes& list)
+    {
+        const auto block = converted(list);
+        require(libera_global_io_load_list(value, block.data(), block.size(), nullptr, 0) == LIBERA_OK, "list");
+    }
     auto set(const Id& id, const Vector& to) -> LiberaResult
     {
         return libera_global_io_set_property(value, id.data(), kLbNumeric, to.data(), 3);

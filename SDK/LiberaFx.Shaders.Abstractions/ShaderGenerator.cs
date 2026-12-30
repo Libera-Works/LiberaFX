@@ -141,6 +141,8 @@ public static class ShaderGenerator
     {
         var files = shaders.SelectMany(item => item.Files.Select(file => (Path: item.FullPath(repositoryRoot, file.Path), file.Content)))
             .Concat(Manifests(shaders).Select(item => (Path: Path.GetFullPath(Path.Combine(repositoryRoot, item.Key)), Content: item.Value)))
+            .Concat(shaders.Where(item => item.Module.Fingerprint && item.Backend.FingerprintPath(item.Output) is not null)
+                .Select(item => (Path: item.FullPath(repositoryRoot, item.Backend.FingerprintPath(item.Output)!), Content: TextHash(item.Output.Content))))
             .ToArray();
         var duplicate = files.GroupBy(file => file.Path, StringComparer.OrdinalIgnoreCase).FirstOrDefault(group => group.Count() > 1);
         if (duplicate is not null) throw new InvalidDataException($"Two shaders write {duplicate.Key}.");

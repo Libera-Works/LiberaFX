@@ -74,8 +74,8 @@ All of these follow the same rule.
 - **GPU metadata** always carries `particleStride`, `hasSpawnRate` and `dynamicSpawnRate`. LGPK offset 52 of a Spawn or Update packet holds the layout word of a particle
   ([particle-layout.md](particle-layout.md) §3.1), and that of a Render packet the same word, or 0 where the reader gives it.
 - **GPU operators (#294)** are stored by full name (`libera.nodes.gpu/Add`) in GPU graphs, and beside every LGPK packet in
-  `operators` and `operatorPacks`. LGPK offset 24 holds the instruction table hash; a runtime whose table differs refuses
-  the package and names the node pack. Rules: [shared-contracts.md](shared-contracts.md) §8.6. A project with bare names
+  `operators` and `operatorPacks`. LGPK offset 24 holds a hash of the layout and the contract of the instructions; a runtime that differs refuses
+  the package and names the node pack, and one that does not know an instruction names it. Rules: [shared-contracts.md](shared-contracts.md) §8.6. A project with bare names
   is converted with `python Tools/Convert-GpuOperatorNames.py <project or folder>`, before it is saved as text.
 - **Custom attributes (#225, #359)** are stored by name: `attribute` and `type` in Render Particle Custom, `GpuCustom:<key>`
   (GPU) or `attribute:<name>` (CPU) in material links, `attributes` on a CPU particle and its stage cards. A number is

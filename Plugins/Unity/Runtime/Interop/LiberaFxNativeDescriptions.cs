@@ -219,9 +219,24 @@ namespace LiberaFx.Unity
         {
             var message = stackalloc byte[1024];
             message[0] = 0;
-            fixed (byte* json = list)
-                return LiberaNative.libera_gpu_set_project_operators(json, (ulong)(list?.Length ?? 0), message, 1024) == NativeDescriptions.Ok
+            fixed (byte* block = list)
+                return LiberaNative.libera_gpu_set_project_operators(block, (ulong)(list?.Length ?? 0), message, 1024) == NativeDescriptions.Ok
                     ? null : NativeDescriptions.Message(message);
+        }
+
+        /// <summary>#589: the hashes of the shipped shader that a project's list was made from, and of the list itself. Returns Core's reason, or null.</summary>
+        internal static string ProjectShadersIdentity(byte[] list, out string shipped, out string table)
+        {
+            byte* message = stackalloc byte[1024], first = stackalloc byte[65], second = stackalloc byte[9];
+            message[0] = first[0] = second[0] = 0;
+            NativeResult result;
+            fixed (byte* block = list)
+                result = LiberaNative.libera_gpu_project_shaders_identity(block, (ulong)(list?.Length ?? 0), first, 65, second, 9, message, 1024);
+            shipped = NativeDescriptions.Message(first);
+            table = NativeDescriptions.Message(second);
+            if (result == NativeDescriptions.Ok) return null;
+            var reason = NativeDescriptions.Message(message);
+            return reason.Length > 0 ? reason : result.ToString();
         }
 
         /// <summary>#327: the project's node packs whose functions a program runs. effect: its name in the log line.</summary>

@@ -52,11 +52,17 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGlobalIoStatistics {
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_global_io_create(LiberaGlobalIoHandle* outGlobals);
 /* Worlds and hosts that use it keep their values until they get another store or are released. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_global_io_release(LiberaGlobalIoHandle globals);
-/* The project's list: the UTF-8 text of project.lfxsettings. Values the game has set stay, unless their type is another
-   now. INVALID_ARGUMENT changes nothing. Without a list an effect's globals still work, with the initial values of its
-   package. */
+/* For the tools of an engine, when it imports or exports: makes the block that a game loads from the UTF-8 text of a project.lfxsettings.
+   *outSize is always set. LIBERA_INVALID_ARGUMENT: message (may be null) names the entry that is wrong. LIBERA_INSUFFICIENT_WORK: capacity is
+   smaller than *outSize, nothing is written; call it with 0 to get the size. Do not keep a block for another version of LIBERA FX: convert the
+   list again. "LiberaFxConverter globals-list" writes the same bytes. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_global_io_convert_list(const uint8_t* json, uint64_t byteCount,
+    uint8_t block[], uint64_t capacity, uint64_t* outSize, char* message, uint64_t messageCapacity);
+/* The project's list, a block of libera_global_io_convert_list; no JSON is read. Values the game has set stay, unless their type is another
+   now. LIBERA_INVALID_ARGUMENT changes nothing, and message (may be null) says why. Without a list an effect's globals still work, with the
+   initial values of its package. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_global_io_load_list(
-    LiberaGlobalIoHandle globals, const uint8_t* json, uint64_t byteCount);
+    LiberaGlobalIoHandle globals, const uint8_t* block, uint64_t byteCount, char* message, uint64_t messageCapacity);
 /* The axes and unit of the calls below with a spatial kind. Places that were set or fired before stay where they are in the
    host's world: they are converted again, but for Signals that an advance has taken. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_global_io_set_coordinate_basis(

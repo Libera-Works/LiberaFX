@@ -455,9 +455,17 @@ using OperatorTable = std::vector<OperatorPack>;
 // The operators every shipped shader runs: the one pack libera.nodes.gpu (LbGpuInstructions.generated.h).
 LIBERA_RUNTIME_CORE_API auto builtInOperatorTable() -> const OperatorTable&;
 // #326 (docs/design/shared-contracts.md 8.7): the operators a project's own interpreter runs besides the shipped ones.
-// json is the file written with that interpreter (libera-interpreter.json); null or empty removes them. Called by an engine that has such an
-// interpreter, before it reads packages. A file that is not valid changes nothing.
-LIBERA_RUNTIME_CORE_API auto setProjectOperators(const char* json, std::size_t length, draw::DescribeError* error = nullptr) -> Result;
+// block is the list written with that interpreter (LFSH, #589); null or empty removes them. Called by an engine that has such an
+// interpreter, before it reads packages. A list that is not valid changes nothing.
+LIBERA_RUNTIME_CORE_API auto setProjectOperators(const void* block, std::size_t length, draw::DescribeError* error = nullptr) -> Result;
+// What an engine needs of the same list to know that it fits, and for its compiler.
+struct ProjectShaders final {
+    std::string shipped;            // the hash of the plugin's own shader that it was made from
+    std::string table;              // the hash of the list (Unity: the shader has a kernel of that name)
+    std::string simulate;           // the text of the shader (Godot)
+    std::vector<std::string> files; // the project's shader files, for the compiler's messages: "ERROR: 2:14" is line 14 of files[1]
+};
+LIBERA_RUNTIME_CORE_API auto readProjectShaders(const void* block, std::size_t length, ProjectShaders& out, draw::DescribeError* error = nullptr) -> Result;
 // The shipped operators and the project's: what readGpuPayload and readGpuProgram resolve names against.
 LIBERA_RUNTIME_CORE_API auto engineOperatorTable() -> OperatorTable;
 // Whether a packet has an instruction of a project's operator (after its names were resolved).

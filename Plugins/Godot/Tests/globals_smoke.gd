@@ -22,7 +22,7 @@ var TICK := id(0x32)
 var DONE := id(0x33)
 
 var globals: Object
-var list := ""
+var list := PackedByteArray()
 var failures := 0
 var bound: Array = []
 var order := ""
@@ -40,9 +40,10 @@ func run() -> void:
 			quit(1)
 			return
 	globals = Engine.get_singleton("LiberaFxGlobals")
-	list = FileAccess.get_file_as_string("res://GlobalSignals.lfxsettings")
+	var text := FileAccess.get_file_as_string("res://GlobalSignals.lfxsettings")
+	list = ClassDB.class_call_static("LiberaFxGlobals", "convert_list", text)
 	only_when_used()
-	check(globals.set_list(list) == 0 and globals.set_list("{ no") == INVALID_ARGUMENT, "the list, and what is not one")
+	check(globals.set_list(list) == 0 and globals.set_list(text.to_utf8_buffer()) == INVALID_ARGUMENT, "the list, and what is not one: a game reads no JSON")
 	every_type()
 	rotation_and_length()
 	await handlers()

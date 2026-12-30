@@ -88,16 +88,31 @@ func refused(file: String, parts: Array) -> bool:
 	return true
 
 
-# The good interpreter with another text in its list of packs, as a later version of the pack gives.
+# The good interpreter with another name in its list of packs, as a later version of the pack gives. The names of a block stand between zeros.
 func use_edited(from: String, to: String) -> bool:
-	var text := FileAccess.get_file_as_string("res://project-good.json")
-	if not check(text.count(from) == 1 and text.count("\"version\": \"1.0.0\"") == 1, "The interpreter has " + from):
+	var bytes := FileAccess.get_file_as_bytes("res://project-good.lfxshaders")
+	if not check(rename(bytes, from, to) and rename(bytes, "1.0.0", "1.3.0"), "The interpreter has once " + from):
 		return false
-	var path := "user://project-%s.json" % to.md5_text().left(8)
+	var path := "user://project-%s.lfxshaders" % to.md5_text().left(8)
 	var file := FileAccess.open(path, FileAccess.WRITE)
-	file.store_string(text.replace(from, to).replace("\"version\": \"1.0.0\"", "\"version\": \"1.3.0\""))
+	file.store_buffer(bytes)
 	file.close()
 	ProjectSettings.set_setting(SETTING, path)
+	return true
+
+
+func rename(bytes: PackedByteArray, from: String, to: String) -> bool:
+	var name := from.to_utf8_buffer()
+	var found := []
+	var at := bytes.find(name[0])
+	while at > 0 and at + name.size() < bytes.size():
+		if bytes[at - 1] == 0 and bytes[at + name.size()] == 0 and bytes.slice(at, at + name.size()) == name:
+			found.append(at)
+		at = bytes.find(name[0], at + 1)
+	if found.size() != 1 or to.length() != name.size():
+		return false
+	for index in name.size():
+		bytes[found[0] + index] = to.unicode_at(index)
 	return true
 
 
@@ -115,14 +130,14 @@ func run() -> void:
 		return
 	var shipped: PackedByteArray = await particles("project-plain.lfxp")
 
-	ProjectSettings.set_setting(SETTING, "res://project-good.json")
+	ProjectSettings.set_setting(SETTING, "res://project-good.lfxshaders")
 	var own: PackedByteArray = await particles("project-own.lfxp")
 	if not check(node_packs == [{"id": "studio.nodes.fx", "exported_version": "1.0.0", "version": "1.0.0", "changed": false}], "The statistics name the pack: " + str(node_packs)):
 		return
 	var plain: PackedByteArray = await particles("project-plain.lfxp")
 	if not check(node_packs.is_empty(), "No pack in the statistics of an effect without the operator: " + str(node_packs)):
 		return
-	ProjectSettings.set_setting(SETTING, "res://project-changed.json")
+	ProjectSettings.set_setting(SETTING, "res://project-changed.lfxshaders")
 	var changed: PackedByteArray = await particles("project-own.lfxp")
 	if not check(node_packs == [{"id": "studio.nodes.fx", "exported_version": "1.0.0", "version": "1.3.0", "changed": true}], "The statistics mark the changed pack: " + str(node_packs)):
 		return
@@ -153,12 +168,12 @@ func run() -> void:
 
 	if not check(worst_changed < 1e-5, "The package plays with the changed function, which gives 1 - the curve"):
 		return
-	if not use_edited("\"id\": \"Step\"", "\"id\": \"Stair\"") or not refused("project-own.lfxp", ["(1.3.0) has no operator 'Step'", "exported with 1.0.0"]):
+	if not use_edited("Step", "Rise") or not refused("project-own.lfxp", ["(1.3.0) has no operator 'Step'", "exported with 1.0.0"]):
 		return
-	if not use_edited("\"id\": \"value\"", "\"id\": \"amount\"") or not refused("project-own.lfxp",
+	if not use_edited("value", "width") or not refused("project-own.lfxp",
 			["The inputs of 'studio.nodes.fx/Step' changed", "exported with pack version 1.0.0", "shaders have 1.3.0"]):
 		return
-	ProjectSettings.set_setting(SETTING, "res://project-broken.json")
+	ProjectSettings.set_setting(SETTING, "res://project-broken.lfxshaders")
 	if not refused("project-broken.lfxp", ["studio.nodes.fx/shaders/step.lsl, line 4", "missing"]):
 		return
 	var after: PackedByteArray = await particles("project-plain.lfxp")

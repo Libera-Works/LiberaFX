@@ -19,12 +19,12 @@ namespace LiberaFx.Unity
 #endif
     public static unsafe partial class LiberaFxGlobals
     {
-        // From any thread, under it: whether a game runs, its store, the list's text and the ids that were reported.
+        // From any thread, under it: whether a game runs, its store, the list's block (#589) and the ids that were reported.
         private static readonly object gate = new object();
         private static readonly HashSet<LiberaFxGlobalId> told = new HashSet<LiberaFxGlobalId>();
         private static bool running, hasList;
         private static ulong store;
-        private static string list;
+        private static byte[] list;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void Begin()
@@ -40,7 +40,7 @@ namespace LiberaFx.Unity
         private static void ReadList()
         {
             var asset = Resources.Load<LiberaFxGlobalsList>("project");
-            lock (gate) list = asset ? asset.Text : null;
+            lock (gate) list = asset ? asset.Globals : null;
         }
 
         private static void End()
@@ -64,7 +64,7 @@ namespace LiberaFx.Unity
         // The first use or the first effect with a global makes it. 0: no game runs.
         private static ulong Store()
         {
-            string text;
+            string error;
             ulong made;
             lock (gate)
             {
@@ -72,35 +72,63 @@ namespace LiberaFx.Unity
                 if (LiberaNative.libera_global_io_create(out made) != NativeResult.Ok) return 0;
                 var basis = CoordinateBasis.Unity;
                 LiberaNative.libera_global_io_set_coordinate_basis(made, (NativeCoordinateBasis*)&basis);
-                text = list;
-                hasList = text != null && Load(made, text) == NativeResult.Ok;
+                error = null;
+                hasList = list != null && Load(made, list, out error) == NativeResult.Ok;
                 store = made;
-                if (hasList || text == null) return made;
+                if (hasList || list == null) return made;
             }
-            Debug.LogError("LIBERA FX: the project.lfxsettings in Resources is not a valid list of globals. Save the project settings in the editor again.");
+            Debug.LogError("LIBERA FX: the globals of project.lfxsettings in Resources cannot be used. Import the file again. " + error);
             return made;
         }
 
         internal static bool HasStore => StoreInUse != 0;
         internal static ulong StoreInUse { get { lock (gate) return store; } }
 
-        /// <summary>The project's list in place of the one in Resources: the text of a project.lfxsettings. For a game that brings
-        /// it another way. Values that were set stay. InvalidArgument: it is not a valid list; nothing changes.</summary>
-        public static NativeResult SetList(string json)
+        /// <summary>The project's list in place of the one in Resources: an imported project.lfxsettings, for a game that brings it
+        /// another way. Values that were set stay. InvalidArgument: it has no valid list; nothing changes.</summary>
+        public static NativeResult SetList(LiberaFxGlobalsList project) => SetList(project ? project.Globals : null);
+
+        /// <summary>The same with the bytes of a list: LiberaFxGlobalList.Convert in the editor, or LiberaFxConverter globals-list, of the same
+        /// version of LIBERA FX. No JSON is read while the game runs.</summary>
+        public static NativeResult SetList(byte[] block)
         {
             var globals = Store();
             if (globals == 0) return NativeResult.NotReady;
-            var result = Load(globals, json ?? "");
+            var result = Load(globals, block ?? Array.Empty<byte>(), out var error);
+            if (result != NativeResult.Ok) Debug.LogError("LIBERA FX: this list of globals cannot be used. " + error);
             if (result == NativeResult.Ok) lock (gate) hasList = true;
             return result;
         }
 
-        private static NativeResult Load(ulong globals, string json)
+        private static NativeResult Load(ulong globals, byte[] list, out string error)
         {
-            var bytes = Encoding.UTF8.GetBytes(json);
-            if (bytes.Length == 0) return NativeResult.InvalidArgument;
-            fixed (byte* text = bytes) return LiberaNative.libera_global_io_load_list(globals, text, (ulong)bytes.Length);
+            var message = stackalloc byte[1024];
+            message[0] = 0;
+            NativeResult result;
+            fixed (byte* block = list) result = LiberaNative.libera_global_io_load_list(globals, block, (ulong)list.Length, message, 1024);
+            error = NativeDescriptions.Message(message);
+            return result;
         }
+
+#if UNITY_EDITOR
+        // For LiberaFxGlobalList in the editor assembly, which has no unsafe code. A game reads no JSON.
+        internal static byte[] Convert(string json)
+        {
+            var text = Encoding.UTF8.GetBytes(json);
+            var message = stackalloc byte[1024];
+            message[0] = 0;
+            fixed (byte* source = text)
+            {
+                var result = LiberaNative.libera_global_io_convert_list(source, (ulong)text.Length, null, 0, out var size, message, 1024);
+                var block = new byte[size];
+                if (result == NativeResult.InsufficientWork)
+                    fixed (byte* target = block) result = LiberaNative.libera_global_io_convert_list(source, (ulong)text.Length, target, size, out size, message, 1024);
+                if (result == NativeResult.Ok) return block;
+                var error = NativeDescriptions.Message(message);
+                throw new InvalidOperationException(error.Length > 0 ? error : "The list of globals cannot be read (" + result + ").");
+            }
+        }
+#endif
 
         // ---- Properties ----
 

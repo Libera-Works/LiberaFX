@@ -22,8 +22,10 @@ namespace liberafx::godot_adapter {
 class LiberaFxEffect;
 class LiberaSharedEffectWorld;
 
-// Project Settings > Libera Fx > Runtime > Project Settings File: the editor's project.lfxsettings. The export plugin adds it to the game.
+// Project Settings > Libera Fx > Runtime > Project Settings File: the editor's project.lfxsettings. The export plugin adds what a game needs of it, as blocks (#589).
 inline constexpr auto kLbProjectSettingsFileSetting = "libera_fx/runtime/project_settings_file";
+// An exported game has the globals of its project.lfxsettings in a file of that name and this behind it. liberafx_export_plugin.gd has it too.
+inline constexpr auto kLbGlobalBlockExtension = ".globals";
 
 class LiberaFxGlobals final : public godot::Object {
     GDCLASS(LiberaFxGlobals, godot::Object)
@@ -40,7 +42,9 @@ public:
     int clear_property(const godot::String& id);
     int send_signal(const godot::String& id, const godot::Variant& value = {});
     int send_signal_spatial(const godot::String& id, int kind, const godot::PackedFloat64Array& values);
-    int set_list(const godot::String& json);
+    // #589: what convert_list or "LiberaFxConverter globals-list" made, of the same version of LIBERA FX.
+    int set_list(const godot::PackedByteArray& block);
+    static godot::PackedByteArray convert_list(const godot::String& json); // a project.lfxsettings. Empty, with an error, when it is not valid.
 
     // Main thread.
     int bind_signal(const godot::String& id, const godot::Callable& handler);

@@ -30,7 +30,7 @@ func run() -> void:
 			return
 	if not check(DisplayServer.get_name() != "headless", "A real display backend is required"):
 		return
-	ProjectSettings.set_setting("libera_fx/shaders/project_interpreter", "res://node-pack-sample.json")
+	ProjectSettings.set_setting("libera_fx/shaders/project_interpreter", "res://node-pack-sample.lfxshaders")
 	var viewport := SubViewport.new()
 	viewport.size = SIZE
 	viewport.world_3d = World3D.new()

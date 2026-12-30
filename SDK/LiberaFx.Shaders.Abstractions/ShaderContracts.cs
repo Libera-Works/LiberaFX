@@ -37,6 +37,9 @@ public interface IShaderBackend
     string PluginRoot { get; }
     // Where LiberaShaders.manifest.json goes, relative to PluginRoot.
     string ManifestPath => ShaderSdk.ManifestFileName;
+    // A file with nothing but the hash of an output's text, for a module with "fingerprint", relative to PluginRoot: a game compares it without
+    // reading the manifest. Null: none.
+    string? FingerprintPath(ShaderOutput output) => null;
     ShaderOutput Emit(ShaderModule module, string profile, ShaderEmitContext context);
 }
 

@@ -54,8 +54,8 @@ The contract is `docs/design/shader-sdk.md`; read it before changing a module. T
 - **Engine binding.**
   - After generating, wire the new kernel in each engine's glue (UE first, then Godot and Unity).
   - A new GPU instruction takes the next free number in `Editor/Assets/Vm/Operations.json` (0..1023, never reused or changed) and, as
-    an operator, an entry in `Converter/Gpu.Nodes/operators.json` (inputs, defaults, type policy, #318), then `python Tools/Write-VmOperations.py`. This changes the instruction table hash, so every package must be exported again
-    and the packet fixtures regenerated (#294, `docs/design/shared-contracts.md` §8.6).
+    an operator, an entry in `Converter/Gpu.Nodes/operators.json` (inputs, defaults, type policy, #318), then `python Tools/Write-VmOperations.py`. Packages stay valid; an older runtime refuses one that uses
+    the new instruction, by name. Raise `GPU_CONTRACT` there only when an instruction that exists gets another meaning: then every package must be exported again (`docs/design/shared-contracts.md` §8.6).
   - Unreal also needs any new opcode in `LiberaGpuEffectAssetValidation.cpp`, and `builtin:*` resource tokens are skipped in resource keys.
   - Unreal materials that read `PerInstanceCustomData` in the pixel shader must pass it through a `VertexInterpolator` (one output, index 0); see `Procedural/LiberaProceduralMaterial.cpp`.
 - **Verification.** Prove each engine with its automation (see `liberafx-local-test-suites`), not just compilation. Compare numeric results across engines at a fixed timestep.

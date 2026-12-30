@@ -7,16 +7,16 @@ namespace LiberaFx.Unity
     /// <see cref="LiberaFxRenderTargetSlots"/> the slots, also in a build.</summary>
     public sealed class LiberaFxGlobalsList : ScriptableObject
     {
-        [SerializeField, HideInInspector] private string text = "";
+        [SerializeField, HideInInspector] private byte[] globals; // #589: the block of LiberaFxGlobals
         [SerializeField, HideInInspector] private byte[] renderTargetSlots; // #589: the block of LiberaFxRenderTargetSlots
 
-        public string Text => text;
+        internal byte[] Globals => globals;
         internal byte[] RenderTargetSlots => renderTargetSlots;
 
-        public static LiberaFxGlobalsList Create(string json, byte[] renderTargetSlots = null)
+        internal static LiberaFxGlobalsList Create(byte[] globals, byte[] renderTargetSlots)
         {
             var list = CreateInstance<LiberaFxGlobalsList>();
-            list.text = json;
+            list.globals = globals;
             list.renderTargetSlots = renderTargetSlots;
             return list;
         }

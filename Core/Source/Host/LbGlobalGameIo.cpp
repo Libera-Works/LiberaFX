@@ -1,6 +1,6 @@
 // Global Game I/O (#290): the store. What effects take from it: LbGlobalGameIoReader.cpp.
 #include "LbGlobalGameIoInternal.h"
-#include "liberafx/engine/Package/LbJson.h"
+#include "liberafx/engine/Package/LbPackageBlocks.generated.h"
 
 #include <algorithm>
 #include <cmath>
@@ -13,14 +13,13 @@
 namespace liberafx {
 using namespace global_game_io_detail;
 
+static_assert(blocks::kLbGlobalListFields[0].maximum == kLbMaxGlobals);
+
 namespace global_game_io_detail {
 
 constexpr std::size_t kLbSpareBlocks = 4; // emptied property blocks a store keeps for their memory
 
-constexpr const char* kTypeNames[]{"Float", "Vector2", "Vector3", "Vector4", "Color", "Matrix", "Bool", "WorldPosition"};
 constexpr std::uint8_t kTypeWidths[]{1, 2, 3, 4, 4, 16, 1, 3};
-constexpr const char* kKindNames[]{"inputProperty", "inputSignal", "outputSignal"};
-
 inline auto lower(char value) noexcept -> char { return value >= 'A' && value <= 'Z' ? static_cast<char>(value + 32) : value; }
 
 auto sameName(std::string_view left, std::string_view right) noexcept -> bool
@@ -29,79 +28,25 @@ auto sameName(std::string_view left, std::string_view right) noexcept -> bool
         std::equal(left.begin(), left.end(), right.begin(), [](char a, char b) { return lower(a) == lower(b); });
 }
 
-template <std::size_t Count>
-auto indexOf(const char* const (&names)[Count], std::string_view name) noexcept -> std::optional<std::uint8_t>
-{
-    for (auto index = std::size_t{}; index < Count; ++index)
-        if (name == names[index]) return static_cast<std::uint8_t>(index);
-    return std::nullopt;
-}
-
-// "00112233-4455-6677-8899-aabbccddeeff" (the dashes may be missing) as the bytes in that order.
-auto parseId(std::string_view text, GlobalId& out) noexcept -> bool
-{
-    auto digits = std::size_t{};
-    out = {};
-    for (const auto letter : text)
-    {
-        if (letter == '-') continue;
-        const auto low = lower(letter);
-        const auto value = low >= '0' && low <= '9' ? low - '0' : low >= 'a' && low <= 'f' ? low - 'a' + 10 : -1;
-        if (value < 0 || digits >= 32) return false;
-        out[digits / 2] = static_cast<std::uint8_t>(out[digits / 2] << 4 | value);
-        ++digits;
-    }
-    return digits == 32 && out != GlobalId{};
-}
-
 auto finite(const double* values, std::size_t width) noexcept -> bool
 {
     return std::all_of(values, values + width,
                        [](double value) { return std::isfinite(value) && std::isfinite(static_cast<float>(value)); });
 }
 
-auto parseInitial(const json::Value& value, Slot& slot) noexcept -> bool
+// An entry of a block that was checked: what the check cannot know.
+auto readEntry(const blocks::Block& block, const blocks::GlobalListEntryRecord& from, Slot& slot) -> bool
 {
-    slot.initial = {};
-    if (value.isNull())
-    {
-        if (slot.width == 16)
-            for (auto axis = 0; axis < 4; ++axis) slot.initial[axis * 5] = 1;
-        return true;
-    }
-    if (slot.type == kLbGlobalTypeBool)
-    {
-        slot.initial[0] = value.boolean() ? 1 : 0;
-        return value.isBool();
-    }
-    if (slot.width == 1)
-    {
-        slot.initial[0] = value.number();
-        return value.isNumber() && finite(slot.initial.data(), 1);
-    }
-    if (!value.isArray() || value.size() != slot.width) return false;
-    for (auto lane = std::size_t{}; lane < slot.width; ++lane)
-    {
-        if (!value.at(lane).isNumber()) return false;
-        slot.initial[lane] = value.at(lane).number();
-    }
-    return finite(slot.initial.data(), slot.width);
-}
-
-auto parseEntry(const json::Value& entry, Slot& slot) -> bool
-{
-    if (!entry.isObject() || !parseId(entry["id"].string(), slot.id)) return false;
-    const auto kind = indexOf(kKindNames, entry["kind"].string());
-    slot.name = std::string(entry["name"].string());
-    if (!kind || slot.name.empty()) return false;
-    slot.kind = static_cast<GlobalKind>(*kind);
+    slot.id = from.id;
+    slot.kind = static_cast<GlobalKind>(from.kind);
+    slot.name = std::string(block.text(from.name));
     slot.listed = true;
-    if (entry["type"].isNull()) return slot.kind != GlobalKind::InputProperty;
-    const auto type = indexOf(kTypeNames, entry["type"].string());
-    if (!type) return false;
-    slot.type = *type;
-    slot.width = kTypeWidths[*type];
-    return slot.kind != GlobalKind::InputProperty || parseInitial(entry["initial"], slot);
+    if (slot.name.empty()) return false;
+    if (from.type == blocks::GlobalListType::None) return slot.kind != GlobalKind::InputProperty;
+    slot.type = static_cast<std::uint8_t>(static_cast<std::uint32_t>(from.type) - 1);
+    slot.width = kTypeWidths[slot.type];
+    std::copy_n(from.initial.begin(), slot.width, slot.initial.begin());
+    return finite(slot.initial.data(), slot.width);
 }
 
 } // namespace global_game_io_detail
@@ -236,21 +181,24 @@ auto GlobalGameIo::Impl::fire(const GlobalId& id, const SpatialValueKind* kind, 
     return Result::Ok;
 }
 
-auto GlobalGameIo::loadList(const char* json, std::size_t byteCount) noexcept -> Result
+auto GlobalGameIo::loadList(const void* bytes, std::size_t byteCount, std::string* error) noexcept -> Result
 {
-    if (!json && byteCount) return Result::InvalidArgument;
+    if (!bytes && byteCount) return Result::InvalidArgument;
     try
     {
-        auto document = json::Value{};
-        if (!json::parse({json, byteCount}, document) || !document.isObject()) return Result::InvalidArgument;
-        const auto& list = document["globalGameIo"];
-        if ((!list.isNull() && !list.isArray()) || list.size() > kLbMaxGlobals) return Result::InvalidArgument;
+        auto block = blocks::Block{};
+        auto message = std::string{};
+        const auto refuse = [&] { if (error) *error = std::move(message); return Result::InvalidArgument; };
+        if (block.open(blocks::kLbGlobalBlock, static_cast<const std::uint8_t*>(bytes), byteCount, message) != blocks::BlockFault::None) return refuse();
+        const auto list = block.table<blocks::GlobalListEntryRecord>();
         auto entries = std::vector<Slot>(list.size());
         auto ids = std::unordered_set<GlobalId, IdHash>{};
         for (auto index = std::size_t{}; index < entries.size(); ++index)
-        {
-            if (!parseEntry(list.at(index), entries[index]) || !ids.insert(entries[index].id).second) return Result::InvalidArgument;
-        }
+            if (!readEntry(block, list[index], entries[index]) || !ids.insert(entries[index].id).second)
+            {
+                message = "Entry " + std::to_string(index + 1) + " of the project's list of globals is wrong.";
+                return refuse();
+            }
         const auto lock = std::lock_guard<std::mutex>(impl_->mutex);
         impl_->slots.reserve(impl_->slots.size() + entries.size());
         for (auto& slot : impl_->slots)

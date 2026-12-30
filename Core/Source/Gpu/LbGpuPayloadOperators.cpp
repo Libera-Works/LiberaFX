@@ -2,7 +2,7 @@
 // are keys into the operator list beside it; they become the engine's own numbers here, once, at load
 // (docs/design/shared-contracts.md 8.6).
 #include "LbGpuPayloadDetail.h"
-#include "liberafx/engine/Package/LbJson.h"
+#include "liberafx/engine/Package/LbPackageBlocks.generated.h"
 #include "liberafx/engine/Gpu/LbGpuInstructions.generated.h"
 #include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
 
@@ -238,68 +238,75 @@ auto resolveOperators(Reader& reader, const PacketNames& given, const std::strin
 
 } // namespace detail
 
-auto setProjectOperators(const char* text, std::size_t length, draw::DescribeError* error) -> Result
+// The block of a project's shader list. False: error says why.
+static auto openShaderList(const void* bytes, std::size_t size, blocks::Block& block, draw::DescribeError* error) -> Result
+{
+    auto message = std::string{};
+    const auto fault = block.open(blocks::kLbShaderBlock, static_cast<const std::uint8_t*>(bytes), size, message);
+    if (fault == blocks::BlockFault::None) return Result::Ok;
+    const auto result = fault == blocks::BlockFault::Unsupported ? Result::UnsupportedBinary : Result::InvalidBinary;
+    if (error) *error = {result, std::move(message)};
+    return result;
+}
+
+auto readProjectShaders(const void* bytes, std::size_t size, ProjectShaders& out, draw::DescribeError* error) -> Result
+{
+    out = {};
+    auto block = blocks::Block{};
+    if (const auto result = openShaderList(bytes, size, block, error); result != Result::Ok) return result;
+    const auto& list = block.table<blocks::ShaderListRecord>()[0];
+    const auto simulate = block.data(list.simulate);
+    out.shipped = block.text(list.shipped);
+    out.table = block.text(list.table);
+    out.simulate.assign(reinterpret_cast<const char*>(simulate.data()), simulate.size());
+    for (const auto& file : block.rows(list.files)) out.files.emplace_back(block.text(file.path));
+    return Result::Ok;
+}
+
+auto setProjectOperators(const void* bytes, std::size_t size, draw::DescribeError* error) -> Result
 {
     namespace names = detail::gpu_payload_operators_detail;
     auto next = std::make_shared<detail::ProjectOperators>();
-    auto reader = detail::Reader{};
-    if (text && length != 0)
+    if (bytes && size != 0)
     {
-        auto root = json::Value{};
-        auto ok = json::parse(std::string_view(text, length), root) && root.isObject() ? true : reader.fail("table", "expected a JSON object");
-        const auto& packs = root["packs"];
-        if (ok && (!packs.isArray() || packs.size() == 0 || packs.size() > 256)) ok = reader.fail("table.packs", "expected 1 to 256 packs");
-        for (auto index = std::size_t{}; ok && index < packs.size(); ++index)
+        auto block = blocks::Block{};
+        if (const auto result = openShaderList(bytes, size, block, error); result != Result::Ok) return result;
+        const auto fail = [&](const std::string& what) {
+            if (error) *error = {Result::InvalidBinary, "The project's shader list is damaged: " + what + "."};
+            return Result::InvalidBinary;
+        };
+        const auto packs = block.rows(block.table<blocks::ShaderListRecord>()[0].packs);
+        if (packs.empty()) return fail("it has no node pack");
+        for (const auto& from : packs)
         {
-            const auto at = detail::path("table.packs", index);
             auto pack = OperatorPack{};
-            pack.id = std::string(packs.at(index)["id"].string());
-            pack.version = std::string(packs.at(index)["version"].string());
-            pack.source = std::string(packs.at(index)["source"].string());
+            pack.id = block.text(from.id);
+            pack.version = block.text(from.version);
+            pack.source = block.text(from.source);
             if (!detail::token(pack.id) || pack.id == gpu::kLbGpuBuiltInPack || !names::versionText(pack.version) || !names::hashText(pack.source) ||
                 std::any_of(next->packs.begin(), next->packs.end(), [&](const auto& item) { return item.id == pack.id; }))
+                return fail("invalid or duplicate node pack '" + pack.id + "'");
+            for (const auto& item : block.rows(from.operators))
             {
-                ok = reader.fail(at, "invalid or duplicate node pack");
-                break;
-            }
-            const auto& operators = packs.at(index)["operators"];
-            if (!operators.isArray()) ok = reader.fail(at + ".operators", "expected a list");
-            for (auto k = std::size_t{}; ok && k < operators.size(); ++k)
-            {
-                const auto where = detail::path(at + ".operators", k);
-                const auto id = std::string(operators.at(k)["id"].string());
-                const auto policy = operators.at(k)["typePolicy"].string();
-                const auto& inputs = operators.at(k)["inputs"];
-                const auto& numbered = operators.at(k)["op"];
-                const auto whole = numbered.isNumber() && numbered.number() >= 0 && numbered.number() <= 0xffff && numbered.number() == std::floor(numbered.number());
-                const auto number = whole ? static_cast<std::int64_t>(numbered.number()) : -1;
-                auto call = id + " " + std::string(policy);
-                auto floats = inputs.isArray() && inputs.size() >= 1 && inputs.size() <= 4;
-                for (auto input = std::size_t{}; floats && input < inputs.size(); ++input)
+                const auto id = std::string(block.text(item.id));
+                const auto inputs = block.rows(item.inputs);
+                auto call = id + (item.typePolicy == blocks::ShaderListPolicy::FloatUnary ? " FloatUnary" : " FloatBroadcast");
+                auto valid = detail::token(id) && !inputs.empty();
+                for (const auto& input : inputs)
                 {
-                    const auto name = inputs.at(input)["id"].string(), type = inputs.at(input)["type"].string();
-                    floats = detail::token(name) && type == "Float";
-                    call += " " + std::string(name) + ":" + std::string(type);
+                    const auto name = std::string(block.text(input.id));
+                    valid = valid && detail::token(name);
+                    call += " " + name + ":Float"; // the one type there is
                 }
                 // Numbers without a gap, so that the shader's branches and the list cannot disagree on one.
-                if (!detail::token(id) || !whole || !floats ||
-                    (policy != "FloatUnary" && policy != "FloatBroadcast") ||
-                    number != static_cast<std::int64_t>(gpu::kLbGpuPackNumbers + next->operators.size()) ||
-                    std::any_of(pack.operators.begin(), pack.operators.end(), [&](const auto& item) { return item.first == id; }))
-                {
-                    ok = reader.fail(where, "invalid operator, or a number out of order");
-                    break;
-                }
-                pack.operators.emplace_back(id, static_cast<std::uint32_t>(number));
-                next->operators.push_back({static_cast<std::uint32_t>(number), static_cast<std::uint32_t>(inputs.size()), pack.id, call});
+                if (!valid || item.op != gpu::kLbGpuPackNumbers + next->operators.size() || item.op > 0xffff ||
+                    std::any_of(pack.operators.begin(), pack.operators.end(), [&](const auto& other) { return other.first == id; }))
+                    return fail("invalid operator '" + pack.id + "/" + id + "', or a number out of order");
+                pack.operators.emplace_back(id, item.op);
+                next->operators.push_back({item.op, static_cast<std::uint32_t>(inputs.size()), pack.id, call});
                 pack.calls.push_back(std::move(call));
             }
             next->packs.push_back(std::move(pack));
-        }
-        if (!ok)
-        {
-            if (error) *error = reader.error;
-            return reader.error.result;
         }
     }
     auto& state = detail::gpu_payload_operators_detail::projectState();

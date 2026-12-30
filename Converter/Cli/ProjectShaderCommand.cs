@@ -14,9 +14,11 @@ using LiberaFx.Shaders.Backends;
 /// </summary>
 internal static partial class ProjectShaderCommand
 {
-    public const string FileName = "libera-interpreter.json";
+    public const string FileName = "libera-interpreter.lfxshaders";
     /// <summary>What Unity loads by name (LiberaFxProjectShaders.cs): the list of operators, and the shipped shader with "Project" in its name.</summary>
-    public const string UnityList = "LiberaProjectInterpreter.json";
+    public const string UnityList = "LiberaProjectShaders.bytes";
+    // The lists of converters before #589, in JSON: no engine reads them any more.
+    private static readonly string[] Old = ["libera-interpreter.json", "LiberaProjectInterpreter.json"];
     public static string UnityName(string shipped) => "LiberaProject" + Path.GetFileName(shipped)["Libera".Length..];
     /// <summary>The same shader for Direct3D 12, where Unity can use its fast compiler.</summary>
     public static string UnityDirect3D12Name(string shipped) => Path.GetFileNameWithoutExtension(UnityName(shipped)) + "D3D12.compute";
@@ -57,7 +59,7 @@ internal static partial class ProjectShaderCommand
             // Not deleted: the folder is the project's.
             string[] present = Directory.Exists(outdir) ? Directory.GetFiles(outdir) : [];
             foreach (var old in present.Order(StringComparer.Ordinal))
-                if (Path.GetFileName(old) is var name && (name == FileName || name == UnityList || name.StartsWith("LiberaProject", StringComparison.Ordinal) && name.EndsWith(".compute", StringComparison.Ordinal)))
+                if (Path.GetFileName(old) is var name && (name == FileName || name == UnityList || Old.Contains(name) || name.StartsWith("LiberaProject", StringComparison.Ordinal) && name.EndsWith(".compute", StringComparison.Ordinal)))
                     Console.WriteLine($"no longer needed, delete it: {old}");
             return 0;
         }
@@ -79,6 +81,7 @@ internal static partial class ProjectShaderCommand
             var output = BuiltInShaderBackends.CreateRegistry().Get(engine).Emit(Compose(shipped, functions), ShaderProfiles.Compute, ShaderEmitContext.Current);
             Write(outdir, Path.GetFileName(output.Path), output.Content);
         }
+        foreach (var old in Old.Select(name => Path.Combine(outdir, name)).Where(File.Exists)) Console.WriteLine($"no longer needed, delete it: {old}");
         Console.WriteLine($"{packs.Sum(pack => pack.Operators.Count)} operator(s) of {packs.Count} node pack(s).");
         return 0;
     }
@@ -96,7 +99,15 @@ internal static partial class ProjectShaderCommand
         Console.WriteLine($"wrote: {path}");
     }
 
-    private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
+    // The list as the block LFSH (Editor/Assets/Package/Blocks.json): a game reads no JSON (#589).
+    private static void WriteList(string outdir, string name, object list)
+    {
+        var path = Path.Combine(outdir, name);
+        var block = PackageBlock.Write(PackageBlocks.ShaderBlock, JsonSerializer.SerializeToUtf8Bytes(list));
+        var same = File.Exists(path) && File.ReadAllBytes(path).AsSpan().SequenceEqual(block);
+        if (!same) File.WriteAllBytes(path, block);
+        Console.WriteLine($"{(same ? "unchanged" : "wrote")}: {path}");
+    }
 
     // What Core needs to know of the packs (setProjectOperators), the same for every engine.
     private static object[] List(IReadOnlyList<ProjectShaderPack> packs) => [.. packs.Select(pack => new
@@ -114,15 +125,14 @@ internal static partial class ProjectShaderCommand
     {
         var backend = new GodotShaderBackend();
         string Kernel(ShaderModule module) => backend.Kernel(module, module.Kernels.Single(kernel => kernel.Name == "Simulate")).Text.Replace("\r\n", "\n");
-        Write(outdir, FileName, JsonSerializer.Serialize(new
+        WriteList(outdir, FileName, new
         {
-            schemaVersion = 1,
             // The plugin's own text, as it is compiled into it: another plugin has other bindings or another packet layout.
             shipped = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes("\n" + Kernel(shipped)))),
             files,
             packs = List(packs),
-            simulate = Lines(Kernel(Compose(shipped, functions)), index => index.ToString(), "0")
-        }, Indented) + "\n");
+            simulate = Encoding.UTF8.GetBytes(Lines(Kernel(Compose(shipped, functions)), index => index.ToString(), "0"))
+        });
     }
 
     // Unity imports a compute shader as an asset of its own, so the list is a file beside it. "table" is the hash of the list, and the
@@ -132,7 +142,7 @@ internal static partial class ProjectShaderCommand
         if (Path.GetFileName(outdir) != "Resources") throw new InvalidDataException($"{outdir}: Unity loads the files by name, so --outdir must be a folder named Resources under the project's Assets.");
         var backend = new UnityShaderBackend();
         string Emit(ShaderModule module) => backend.Emit(module, ShaderProfiles.Compute, ShaderEmitContext.Current).Content;
-        var fingerprint = ShaderGenerator.TextHash(Emit(shipped)); // as "textHash" in LiberaShaders.manifest.json of the Unity package
+        var fingerprint = ShaderGenerator.TextHash(Emit(shipped)); // as LiberaGpuParticle.hash.txt in the Unity package
         var list = List(packs);
         // Without the packs' versions: a new number alone must not start the shader compiler.
         var table = ShaderGenerator.TextHash(fingerprint + string.Concat(packs.Select(pack => $"{pack.Pack.Id} {pack.Pack.ShaderSource}\n" +
@@ -144,7 +154,7 @@ internal static partial class ProjectShaderCommand
         // cannot limit the pragma to Direct3D 12, and on Direct3D 11 such a shader does nothing without an error.
         foreach (var (file, compiler) in new[] { (UnityName(output), ""), (UnityDirect3D12Name(output), UnityShaderBackend.UseDxc) })
             Write(outdir, file, Lines(compiler + text, index => $"\"{files[index - 1]}\"", $"\"{file}\""));
-        Write(outdir, UnityList, JsonSerializer.Serialize(new { schemaVersion = 1, shipped = fingerprint, table, packs = list }, Indented) + "\n");
+        WriteList(outdir, UnityList, new { shipped = fingerprint, table, packs = list });
     }
 
     // The shipped source has no place for this, so that the shipped shaders do not change; both places must be found once.

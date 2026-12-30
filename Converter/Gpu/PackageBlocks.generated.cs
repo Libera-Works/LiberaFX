@@ -39,6 +39,10 @@ public static class PackageBlocks
     private static readonly string[] DrawTextureOutput = ["", "DyeOutput", "FieldOutput"];
     private static readonly string[] DrawStopKind = ["spawnable", "cpu", "gpu"];
     private static readonly string[] DrawOverBudget = ["hide", "stop", "never"];
+    private static readonly string[] GlobalListKind = ["inputProperty", "inputSignal", "outputSignal"];
+    private static readonly string[] GlobalListType = ["", "Float", "Vector2", "Vector3", "Vector4", "Color", "Matrix", "Bool", "WorldPosition"];
+    private static readonly string[] ShaderListPolicy = ["FloatUnary", "FloatBroadcast"];
+    private static readonly string[] ShaderListType = ["Float"];
 
     /// <summary>LFGE: The GPU work of one scope: its programs, fluids and their draws. A scope without any has no block.</summary>
     public static readonly PackageBlockInfo GpuBlock = new("LFGE", 1,
@@ -963,5 +967,58 @@ public static class PackageBlocks
         [
             new("tag", PackageFieldType.Name, 0) { Limit = 255 },
         ]) { Value = "tag" },
+    ]);
+
+    /// <summary>LFGI: The global values and Signals of a project, from its project.lfxsettings. It is a file of its own or a part of an engine's asset; Core writes it (LbGlobalListConvert.cpp).</summary>
+    public static readonly PackageBlockInfo GlobalBlock = new("LFGI", 1,
+    [
+        new("GlobalList", 8,
+        [
+            new("globalGameIo", PackageFieldType.Rows, 0) { Optional = true, Limit = 1, Max = 4096 },
+        ]),
+        new("GlobalListEntry", 160,
+        [
+            new("initial", PackageFieldType.F64, 0) { Absent = "[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]", Lanes = 16 },
+            new("id", PackageFieldType.Id, 128),
+            new("name", PackageFieldType.Name, 144) { Limit = 1024 },
+            new("kind", PackageFieldType.Enum, 148) { Choices = GlobalListKind },
+            new("type", PackageFieldType.Enum, 152) { Absent = "\"\"", Choices = GlobalListType },
+        ]),
+    ]);
+
+    /// <summary>LFSH: The project's own GPU interpreter: the operators of its node packs, and what it was made from. LiberaFxConverter shaders --project writes it.</summary>
+    public static readonly PackageBlockInfo ShaderBlock = new("LFSH", 1,
+    [
+        new("ShaderList", 32,
+        [
+            new("shipped", PackageFieldType.Name, 0) { Limit = 64 },
+            new("table", PackageFieldType.Name, 4) { Absent = "\"\"", Limit = 8 },
+            new("simulate", PackageFieldType.Bytes, 8) { Absent = "\"\"" },
+            new("files", PackageFieldType.Rows, 16) { Optional = true, Limit = 1 },
+            new("packs", PackageFieldType.Rows, 24) { Limit = 2, Max = 256 },
+        ]),
+        new("ShaderListFile", 4,
+        [
+            new("path", PackageFieldType.Name, 0) { Limit = 1024 },
+        ]) { Value = "path" },
+        new("ShaderListPack", 20,
+        [
+            new("id", PackageFieldType.Name, 0) { Limit = 128 },
+            new("version", PackageFieldType.Name, 4) { Limit = 64 },
+            new("source", PackageFieldType.Name, 8) { Limit = 8 },
+            new("operators", PackageFieldType.Rows, 12) { Limit = 3, Max = 65536 },
+        ]),
+        new("ShaderListOperator", 20,
+        [
+            new("op", PackageFieldType.U32, 0),
+            new("id", PackageFieldType.Name, 4) { Limit = 128 },
+            new("typePolicy", PackageFieldType.Enum, 8) { Choices = ShaderListPolicy },
+            new("inputs", PackageFieldType.Rows, 12) { Limit = 4, Max = 4 },
+        ]),
+        new("ShaderListInput", 8,
+        [
+            new("id", PackageFieldType.Name, 0) { Limit = 128 },
+            new("type", PackageFieldType.Enum, 4) { Choices = ShaderListType },
+        ]),
     ]);
 }

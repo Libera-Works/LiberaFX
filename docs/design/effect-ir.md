@@ -352,13 +352,9 @@ game was not measured.
 
 ### 4.2 Who reads it
 
-| Reader (today; the render configuration and the GPU work are blocks since B1) | What | When |
+| Reader (what is left since B2, 2026-12-30) | What | When |
 | --- | --- | --- |
-| Core `LbGpuPayloadOperators` | the table of the project's own operators | start of the game |
-| Core `LbGlobalGameIo` | the project's list of shared values | start of the game |
 | Unity `LiberaFxEngineAssetIdentity` | GUID of an asset | **in the editor only**: a finished game does not have this code |
-| Unity `LiberaFxProjectShaders` | list of shaders | start |
-| Godot `LiberaFxGodotProjectShader`, `LiberaFxGodotFluidPool` | list of shaders, fluids | load |
 | `LbLiveGame`, `LbPreviewMessages`, `LiberaEditorConnection` | live preview | **allowed**: talk with the editor |
 
 The render target slots in the glue are binary already ([slot-list-binary.md](slot-list-binary.md)).
@@ -371,8 +367,8 @@ The LFXP container stays. Its three kinds of JSON blobs become blocks, and a lis
 | --- | --- | --- |
 | `LFDR`, one for each scope (**built**) | render configuration, with births, tags, quality and slots in it | converter |
 | `LFGE`, one for each scope with GPU work (**built**) | GPU programs, fluid programs, the ids of the GPU containers | converter |
-| `LFGI` | shared values of the project | editor and command line |
-| `LFSH` | shader list of the project | the importer of the engine |
+| `LFGI` (**built**) | shared values of the project | Core, called by the importer or export of an engine and by the command line |
+| `LFSH` (**built**) | shader list of the project | converter (`shaders --project`) |
 
 The rules are those of the slot list, for a block with more than one kind of record:
 
@@ -411,10 +407,15 @@ code trusts the block. A refusal gives a reason and the place (*table 3, record 
   the numbers of a sprite timeline lie in the block or are the library's kind 4, as in `LFGE` (kind 1, a timeline as text, is gone). Core checks the blocks of a package when it loads it, and the plan of
   an effect opens each once for the births, tags, stops and draws. `cpuParticleVersion` and `proceduralVersion` are gone: the block has one version.
   The same 309 packages: 25.25 MB became 21.30 MB (8.12 to 6.67 with deflate).
+- **As built** (2026-12-30, `LFGI` and `LFSH`): the same definition, generator and reader. `LFGI` holds the globals of `project.lfxsettings`. Core writes it
+  (`convertGlobalList`, `LbGlobalListConvert.cpp`), so its rules stand once: an entry that is wrong is named when the file is imported, not when the game starts. Unity keeps it in the imported asset, Unreal in
+  `ULiberaProjectAsset`, both beside the block of the render target slots; Godot's export writes `<project file>.globals`; own engines use `libera_global_io_convert_list` or
+  `LiberaFxConverter globals-list`. A game no longer gets the project file itself. `LFSH` holds the list of a project's own interpreter, with the shader text for Godot
+  ([shared-contracts.md](shared-contracts.md) 8.7). Unity compares the hash of the shipped shader with `LiberaGpuParticle.hash.txt`, a file of the shader generator with nothing else in it.
 - **For people** (not built): `LiberaFxConverter inspect <file>` prints a package as JSON, from the same definition. Tests that compare JSON today use it.
 - **The guard** (built): `Tools/Test-JsonReaders.py` searches the files of Core and of the plugins that are in a finished game for a JSON reader (`LbJson.h`, `FJsonSerializer`,
-  `JsonUtility`, Godot's `JSON`). `Tools/json-readers.json` holds today's readers with their count, and says when each goes. A file that is not in it fails, and so does a count that is
-  not right, so the table can only become shorter. It runs in the suite `docs-links` and on GitHub. A search for `"name":` in a text, made by hand, is not found.
+  `JsonUtility`, Godot's `JSON`). `Tools/json-readers.json` holds the readers that stay, with their count: the talk with the editor, what runs in an engine's editor only, and Core's
+  JSON reader for these two. A file that is not in it fails, and so does a count that is not right. It runs in the suite `docs-links` and on GitHub. A search for `"name":` in a text, made by hand, is not found.
 
 ## 5. One export, one conversion
 
@@ -426,7 +427,8 @@ code trusts the block. A refusal gives a reason and the place (*table 3, record 
 | Joining removed; operation `0x49` gone | no | yes |
 | Custom0..2, new rows, named attributes in the record | only links by number, which are refused already | yes |
 | Binary blocks | no | yes |
-| **A new GPU instruction**, multiply-add too | no | **yes**: the hash of the instruction table changes, and a runtime refuses another table |
+| The relaxed check of the instruction table (section 5.2), with multiply-add | no | yes, this once |
+| **A new GPU instruction** after that | no | no. An older runtime refuses a package that uses it, and names it |
 | Code node | no | no, if it uses existing instructions |
 | New IR with the same packets | no | no |
 
@@ -435,11 +437,10 @@ code trusts the block. A refusal gives a reason and the place (*table 3, record 
 **All rows that say "yes" reach users in one release.** Our own samples and fixtures are exported at each step on the way; that is cheap.
 
 - So nothing of section 3.3 or 4.3 may be in a public release alone. The work lands on the branch of the batch, or on main while no release is made.
-- **Multiply-add must not come after this release.** It is the last instruction to be added, so other missing ones (Saturate, Dot for the CPU table and so on) are looked for once,
-  before, by comparing the operation tables.
+- **Multiply-add comes with it** (built, operation 89). Others may come later, because of the last rule here.
 - The new file form may be released before or after. Better is the same release: people then see one report, once.
-- After the release: new operations are added at the end of the table, and the check becomes *the runtime knows every instruction of this package* instead of *the hashes are equal*. Then a new
-  instruction asks nobody to export again. This needs the change of the check **in** this release.
+- **The check is now** *the runtime knows every instruction of this package* instead of *the hashes are equal* (**built 2026-12-30**, [shared-contracts.md](shared-contracts.md) 8.6). New operations are added at the end of the
+  table, and a new instruction asks nobody to export again.
 
 ## 6. Stages
 
@@ -457,10 +458,10 @@ Sizes are guessed: S is about one work session of an agent, M two or three, L mo
 | 3-pixel | Pixel programs onto the IR; joining goes (**built 2026-12-30**, pictures in engines and time not checked) | M | 1 | pictures within one step of 8 bits; time of the largest |
 | B1a (built) | Definition, generator and `LFGE` | L | P2 | equal structures from both forms, for all samples; cut at each length, swapped, wrong offsets |
 | B1b (built) | `LFDR`; Unreal's own reader of the render configuration went first | L | B1a | the same |
-| B2 | `LFGI`, `LFSH` | M | B1b | table of the guard is empty except for live preview |
+| B2 (built) | `LFGI`, `LFSH` | M | B1b | table of the guard has only what stays |
 | 4 | Signals, state and groups in the language (**built 2026-12-30**, with 2 and 5) | L | 2 | all samples can be written |
 | 5 | The file form changes; a conversion step. **Built 2026-12-30** (section 1.5) | M | 4 | every sample and past asset converts and gives equal packages |
-| 6 | Multiply-add with the relaxed table check; code node | M | all of 3 | parity test; standard modules measured before and after |
+| 6 | Multiply-add with the relaxed table check (**built 2026-12-30**); code node (open, after the release) | M | all of 3 | parity test; standard modules measured before and after |
 | Release | all of it at once | S | 5, 6, B2 | one report, one export |
 
 **Side by side:** P1, P2, P3 and stage 1 can start at once. After stage 1, stage 2 and the three parts of 3 each have their own files, but those three share the passes, so the first of them (3-GPU) fixes the

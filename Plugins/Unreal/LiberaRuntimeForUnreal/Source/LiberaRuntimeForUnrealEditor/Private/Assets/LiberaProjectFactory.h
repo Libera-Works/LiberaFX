@@ -10,6 +10,9 @@
     the editor's rules. False with OutError when a slot is not valid. */
 bool ConvertLiberaRenderTargetSlots(TConstArrayView<uint8> Json, TArray<uint8>& OutBlock, FString& OutError);
 
+/** #589: the globals of a project.lfxsettings as the block that a game reads. False with OutError when one is not valid. */
+bool ConvertLiberaGlobals(TConstArrayView<uint8> Json, TArray<uint8>& OutBlock, FString& OutError);
+
 /** The Project Asset of the settings goes into every cooked game (UE::Cook::FDelegates::ModifyCook). The engine happens to cook what a
     config names, but promises it nowhere, and it says nothing when the asset is gone: this fails the cook then. */
 void CookLiberaProjectAsset(TArray<UE::Cook::FPackageCookRule>& Rules);

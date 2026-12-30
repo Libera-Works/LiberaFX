@@ -90,7 +90,8 @@ namespace LiberaFx.Unity.Editor
             for (var frame = 0; frame < 2; ++frame) yield return null; // until frames have the length set above
             var first = OnlyWhenUsed();
             while (first.MoveNext()) yield return null;
-            Require(Ok(LiberaFxGlobals.SetList(list)) && LiberaFxGlobals.SetList("{ no") == NativeResult.InvalidArgument, "The list, and what is not one.");
+            Require(Ok(LiberaFxGlobals.SetList(LiberaFxGlobalList.Convert(list))) &&
+                LiberaFxGlobals.SetList(System.Text.Encoding.UTF8.GetBytes(list)) == NativeResult.InvalidArgument, "The list, and what is not one: a game reads no JSON.");
             foreach (var part in new[] { EveryType(), RotationAndLength(), Handlers(), SeveralEffects(), FramesWithoutEffects(), ResumeInDebugger(), StateSignals(), Scenes(), Threads(), Seeds() })
             {
                 while (part.MoveNext()) yield return null;

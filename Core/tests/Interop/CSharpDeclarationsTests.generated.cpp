@@ -625,6 +625,7 @@ FUNCTION(libera_gpu_payload_ancestor_producer, LiberaResult, LiberaGpuPayloadHan
 FUNCTION(libera_gpu_payload_string, LiberaResult, LiberaGpuPayloadHandle, uint32_t, uint32_t, uint32_t, uint32_t, uint8_t*, uint64_t, uint64_t*);
 FUNCTION(libera_gpu_payload_values, LiberaResult, LiberaGpuPayloadHandle, uint32_t, uint32_t, uint32_t, void*, uint64_t, uint64_t*);
 FUNCTION(libera_gpu_set_project_operators, LiberaResult, const uint8_t*, uint64_t, char*, uint64_t);
+FUNCTION(libera_gpu_project_shaders_identity, LiberaResult, const uint8_t*, uint64_t, char*, uint64_t, char*, uint64_t, char*, uint64_t);
 FUNCTION(libera_gpu_payload_node_pack_notice, LiberaResult, LiberaGpuPayloadHandle, uint32_t, uint32_t, const char*, uint8_t*, uint64_t, uint64_t*);
 FUNCTION(libera_gpu_pure_operation, LiberaResult, const uint32_t*, const uint32_t*, const uint32_t*, uint32_t, uint32_t*);
 static_assert(sizeof(LiberaGpuConstraints) == 332, "LiberaGpuConstraints");
@@ -1459,7 +1460,8 @@ static_assert(offsetof(LiberaGlobalIoStatistics, droppedProperties) == 32, "Libe
 static_assert(offsetof(LiberaGlobalIoStatistics, droppedSignals) == 40, "LiberaGlobalIoStatistics.droppedSignals");
 FUNCTION(libera_global_io_create, LiberaResult, LiberaGlobalIoHandle*);
 FUNCTION(libera_global_io_release, LiberaResult, LiberaGlobalIoHandle);
-FUNCTION(libera_global_io_load_list, LiberaResult, LiberaGlobalIoHandle, const uint8_t*, uint64_t);
+FUNCTION(libera_global_io_convert_list, LiberaResult, const uint8_t*, uint64_t, uint8_t*, uint64_t, uint64_t*, char*, uint64_t);
+FUNCTION(libera_global_io_load_list, LiberaResult, LiberaGlobalIoHandle, const uint8_t*, uint64_t, char*, uint64_t);
 FUNCTION(libera_global_io_set_coordinate_basis, LiberaResult, LiberaGlobalIoHandle, const LiberaCoordinateBasis*);
 FUNCTION(libera_global_io_find, LiberaResult, LiberaGlobalIoHandle, const char*, uint32_t, uint8_t*);
 FUNCTION(libera_global_io_describe, LiberaResult, LiberaGlobalIoHandle, const uint8_t*, uint32_t*, uint32_t*, uint32_t*, char*, uint64_t, uint64_t*);

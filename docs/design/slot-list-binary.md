@@ -118,7 +118,7 @@ Decided (coordinator, 2026-12-27):
      silent when the asset is gone. The hook makes that an error of the cook.
    - **In memory at game start:** the runtime plugin loads it when the engine has started, before the first level. So the first play loads nothing.
    - **Checked** by `Tools/Check-UnrealPackagedSlots.py`: it packages a very small Shipping game, starts it without a window and reads which slots it found.
-2. **One imported asset for the project,** with the slots and the globals as separate blocks. Each block has its own magic, version and size, so one can change without the other. A reader takes the block with its magic and does not
+2. **One imported asset for the project,** with the slots and the globals as separate blocks (both built; the globals are `LFGI`, 2026-12-30). Each block has its own magic, version and size, so one can change without the other. A reader takes the block with its magic and does not
    look into the others.
 3. **The preview of the editor may go through the same block.** It then draws from what a game gets. It is not needed for the requests below.
 

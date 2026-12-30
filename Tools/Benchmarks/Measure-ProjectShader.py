@@ -17,6 +17,7 @@ import hashlib
 import json
 import os
 import re
+import struct
 import subprocess
 import sys
 import time
@@ -28,6 +29,15 @@ from liberatools import benchmarks, engine_lock, engine_run, files, processes  #
 
 SHIPPED = 'Plugins/Godot/src/Gpu/Shaders/LiberaGpuParticle.cpp'
 VARIANTS = ('shipped', 'one', 'many')
+
+
+def shader_list(block: bytes) -> tuple[str, bytes]:
+    """The hash of the shipped shader and the project's shader text in the block LFSH (Editor/Assets/Package/Blocks.json, ShaderList)."""
+    if block[:4] != b'LFSH' or struct.unpack_from('<I', block, 4) != (1,):
+        raise engine_run.RunError('The project\'s shader list is no LFSH block of version 1.')
+    names, record = struct.unpack_from('<I', block, 16)[0], struct.unpack_from('<I', block, 32 + 12)[0]  # the first table is ShaderList
+    shipped, _, simulate, count = struct.unpack_from('<4I', block, record)
+    return block[names + shipped:block.index(b'\0', names + shipped)].decode(), block[simulate:simulate + count]
 
 
 def prepare(options: argparse.Namespace) -> None:
@@ -45,10 +55,10 @@ def prepare(options: argparse.Namespace) -> None:
         for engine in ('godot', 'unity'):
             benchmarks.run(f'shaders --project ({name}, {engine})', [options.converter, 'shaders', '--root', ROOT, '--project', made / name / 'project.lfxsettings',
                 '--nodes', made / name, '--engine', engine, '--outdir', work / f'{name}-{engine}' / ('Resources' if engine == 'unity' else '')], work / f'{name}-{engine}.log')
-        own = json.loads((work / f'{name}-godot/libera-interpreter.json').read_text(encoding='utf-8'))
-        if own['shipped'] != hashlib.sha256(shipped.encode()).hexdigest():
+        own, simulate = shader_list((work / f'{name}-godot/libera-interpreter.lfxshaders').read_bytes())
+        if own != hashlib.sha256(shipped.encode()).hexdigest():
             raise engine_run.RunError(f'{SHIPPED} and the interpreter "{name}" are not of the same source.')
-        (work / f'{name}.glsl').write_text(own['simulate'], encoding='utf-8', newline='\n')
+        (work / f'{name}.glsl').write_bytes(simulate)
         (work / f'{name}.compute').write_bytes((work / f'{name}-unity/Resources/LiberaProjectGpuParticle.compute').read_bytes())
     project = work / 'compile-project'
     project.mkdir(exist_ok=True)
@@ -94,7 +104,7 @@ def run_times(options: argparse.Namespace) -> None:
         print(f'\n== Interpreter "{name}" against the shipped one', flush=True)
         ended = subprocess.run([sys.executable, str(ROOT / 'Tools/Benchmarks/measure-gpu-live.py'), '--work', str(options.work / f'run-{name}'), '--engines', 'godot', '--runs', str(options.runs),
             '--test-bin', str(options.test_bin), '--fixtures', str(options.fixtures), '--godot-exe', str(options.godot_exe), '--godot-build', str(options.godot_build),
-            '--packages', f'curve={made / f"{name}.lfxp"}:10,{others}', '--interpreter', str(options.work / f'{name}-godot/libera-interpreter.json'),
+            '--packages', f'curve={made / f"{name}.lfxp"}:10,{others}', '--interpreter', str(options.work / f'{name}-godot/libera-interpreter.lfxshaders'),
             '--base', str(ROOT), '--base-test-bin', str(options.test_bin), '--base-fixtures', str(options.fixtures), '--base-godot-build', str(options.godot_build),
             '--base-packages', f'curve={made / "curve-builtin.lfxp"}'], env=dict(os.environ, LIBERAFX_GPU_LIVE_LOCKED='1'))
         if ended.returncode:

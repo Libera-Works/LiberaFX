@@ -594,14 +594,13 @@ a new operator takes the next free one (the numbers in `withoutInstruction` are 
 1024, numbered by pack id, then operator id (ordinal order), up to 65535 (the packet's 16 bits). A pack's numbers may
 therefore change when a project adds another pack; names make packages survive that.
 
-**The hash.** A pack's table hash is the first 32 bits of the SHA-256 of a text: the pack id, the instruction size, the
-particle stride, then `number id` per instruction. For a project pack the number in this text is the operator's position
-in the pack (its id order), not its engine number, so another pack does not change it. The built-in one is generated into C++ and C# beside the table. The
+**The hash.** The built-in pack's table hash is the first 32 bits of the SHA-256 of a text: the pack id, the instruction size, the
+particle stride and `GPU_CONTRACT`, a number in `Write-VmOperations.py`. **It has no list of the instructions** (since 2026-12-30): names are resolved at load, and a runtime that
+does not know one refuses the package and names it. So a new instruction asks nobody to export again. `GPU_CONTRACT` goes up when an instruction that exists gets another meaning. A project's pack has a hash of its calls (§8.8). The built-in one is generated into C++ and C# beside the table. The
 header's hash is FNV-1a (32 bits) over `id=table` lines of the packs the packet uses, in ordinal order (the built-in pack
 is always one of them). Core compares it with its own; a package that does not match is refused, and the message names
-the pack whose `table` differs or is missing. The hash covers the contract (numbers, names, layout), not the maths: a
-shader bug fix does not refuse packages. A new built-in operator does change it: packages are exported again for each
-runtime release ([format-versions.md](format-versions.md)). The shaders themselves carry no hash: they ship with the Core
+the pack whose `table` differs or is missing. The hash covers the layout and the contract, not the maths: a
+shader bug fix does not refuse packages. The shaders themselves carry no hash: they ship with the Core
 whose table is generated from the same file, and `Write-VmOperations.py --check` (a native test) compares the two.
 
 **The record of #225** differs per program, so its size is not in the hashed text. Each packet has the layout word of its particles
@@ -643,7 +642,7 @@ pays for the larger shader, also one that uses no project operator. This is meas
    stay byte-identical.** Five modules have a copy of the interpreter (simulation, Render Graph and its batched form, two topology ones). The trial
    writes the simulation's only; an operator in a Render Graph is refused.
 3. *Converter:* `LiberaFxConverter shaders --project <file> --nodes <folder> --engine godot --outdir <folder>` writes one file,
-   `libera-interpreter.json`: the shader text, the packs with their versions, operators and numbers, and the hash of the shipped text it was made from. One file, because
+   `libera-interpreter.lfxshaders` (the block `LFSH`, [effect-ir.md](effect-ir.md) 4.3; a `.json` before 2026-12-30): the shader text, the packs with their versions, operators and numbers, and the hash of the shipped text it was made from. One file, because
    text and numbers must fit together; not `.glsl`, because Godot imports that by itself. Numbers follow §8.6. What a package records about the pack, and when it is refused, is §8.8.
 4. *Package:* `operatorPacks` names the project's pack only when a packet uses one. Other packages stay byte-identical.
 5. *Core:* the operator table becomes data that an engine can extend with that file, and packet validation takes number of inputs and types of a project
@@ -709,10 +708,10 @@ Unity goes first: its risk can be measured in one step, and nothing in it can st
 
 **Unity, as built (#327).** `shaders --project --engine unity --outdir <a folder named Resources>` writes three files, found by name, without a setting:
 
-- `LiberaProjectGpuParticle.compute`: the shipped simulation with the project's functions. `#line` names the pack's file. `LiberaProjectInterpreter.json`: the list for `setProjectOperators`.
+- `LiberaProjectGpuParticle.compute`: the shipped simulation with the project's functions. `#line` names the pack's file. `LiberaProjectShaders.bytes`: the list for `setProjectOperators` (the block `LFSH`).
 - `LiberaProjectGpuParticleD3D12.compute`: the same text with `#pragma use_dxc`, for Direct3D 12 only (decided by the user, 2026-12-23; see point 2 below).
-- `shipped` in the list is the hash of the shipped shader's text. The package has the same hash in `LiberaShaders.manifest.json` (`textHash`, for a module with `"fingerprint": true`), so a built
-  player can compare too. Another one: an error that names the command.
+- `shipped` in the list is the hash of the shipped shader's text. The package has the same hash in `LiberaGpuParticle.hash.txt` (for a module with `"fingerprint": true`), so a built
+  player can compare too, without JSON. Another one: an error that names the command.
 - `table` in the list is a hash of the shipped text, the functions and the numbers; the shader has an empty kernel `LiberaTable_<table>`. Two files of different runs (a half copied
   folder, a merge) are found that way. A new pack version alone changes the list only, and a file with the same text is not written again, so the shader compiler does not start.
 - `LiberaFxProjectShaders` (runtime) falls back as Godot does: one error, the shipped shader, and only effects with the project's operators are refused, by pack name. In the editor the files are read again
@@ -807,7 +806,7 @@ shaders. So a package cannot hold half of an old function; what can differ is th
 - `table`: for a project pack, FNV-1a (32 bits, as the packet header) over one line for each operator **this packet uses**, by operator id in ordinal order:
   `<id> <typePolicy> <input id>:<type> ...`. The built-in pack keeps its generated hash.
 - The 64-byte packet header does not change: its hash runs over `id=table` as before. No header flag, no new format version.
-- `libera-interpreter.json` gets each pack's `version` and `source`, and for each operator `typePolicy` and the inputs with id and type instead of their number. Core
+- The list gets each pack's `version` and `source`, and for each operator `typePolicy` and the inputs with id and type instead of their number. Core
   works out the same line from it, so the engine needs no hash from the converter. One example of the hashed text is in the tests of both sides (`ProjectShaderTests.SharedExample` and
   `projectOperators` in `GpuPayloadTests.cpp`); the first also checks that the second has the same one.
 

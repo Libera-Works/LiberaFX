@@ -3416,8 +3416,8 @@
           "to": "node-pack-wobble.lfxp"
         },
         {
-          "from": "node-pack-sample/godot/libera-interpreter.json",
-          "to": "node-pack-sample.json"
+          "from": "node-pack-sample/godot/libera-interpreter.lfxshaders",
+          "to": "node-pack-sample.lfxshaders"
         }
       ],
       "repoFiles": [],
@@ -3464,16 +3464,16 @@
           "to": "project-plain.lfxp"
         },
         {
-          "from": "project-shader/good/libera-interpreter.json",
-          "to": "project-good.json"
+          "from": "project-shader/good/libera-interpreter.lfxshaders",
+          "to": "project-good.lfxshaders"
         },
         {
-          "from": "project-shader/broken/libera-interpreter.json",
-          "to": "project-broken.json"
+          "from": "project-shader/broken/libera-interpreter.lfxshaders",
+          "to": "project-broken.lfxshaders"
         },
         {
-          "from": "project-shader/changed/libera-interpreter.json",
-          "to": "project-changed.json"
+          "from": "project-shader/changed/libera-interpreter.lfxshaders",
+          "to": "project-changed.lfxshaders"
         }
       ],
       "repoFiles": [],
@@ -3498,8 +3498,8 @@
           "to": "project-plain.lfxp"
         },
         {
-          "from": "project-shader/good/libera-interpreter.json",
-          "to": "project-good.json"
+          "from": "project-shader/good/libera-interpreter.lfxshaders",
+          "to": "project-good.lfxshaders"
         }
       ],
       "repoFiles": [],

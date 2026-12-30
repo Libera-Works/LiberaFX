@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Reflection;
 using System.Text.Json;
 using LiberaFx.Converter.Cpu;
+using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Globals;
@@ -423,6 +424,28 @@ internal static class GlobalGameIoTests
         finally { GlobalGameIo.Current = before; }
     }
 
+    /// <summary>#589: the list as the block that a game reads; the file has an entry without an id. Core's tests check what is in a block.</summary>
+    private static void ListForAGame(string converter, string root, string settings, string block)
+    {
+        string Exits(int code, string label, params string[] more)
+        {
+            var (actual, text) = Start(converter, root, ["globals-list", "--project", settings, "--output", block, .. more]);
+            Require(actual == code, $"globals-list, {label}: exit code {actual}, expected {code}. {text}");
+            return text;
+        }
+        Require(Exits(1, "an entry without an id").Contains("Wind") && !File.Exists(block), "a wrong entry is named, and nothing is written");
+        ProjectSettingsFile.Save(settings, ProjectSettings.Empty with { GlobalGameIo = List() });
+        Exits(1, "--verify without a file", "--verify");
+        Exits(0, "write");
+        using var written = JsonDocument.Parse(PackageBlock.Read(PackageBlocks.GlobalBlock, File.ReadAllBytes(block)));
+        Require(written.RootElement.GetProperty("globalGameIo").EnumerateArray().Select(item => item.GetProperty("name").GetString()).SequenceEqual(List().Select(item => item.Name)),
+            "the block has the globals of the project, in their order");
+        Exits(0, "--verify", "--verify");
+        ProjectSettingsFile.Save(settings, ProjectSettings.Empty);
+        Exits(1, "--verify after a change", "--verify");
+        Exits(0, "a project without globals");
+    }
+
     private static void Command(string root)
     {
         var converter = TestEnvironment.ConverterExecutable();
@@ -460,6 +483,7 @@ internal static class GlobalGameIoTests
         Exits(1, "a missing project", "--project", settings + "x", "--plugin", "c", "--outdir", output);
         File.WriteAllText(settings, """{ "globalGameIo": [ { "name": "Wind", "kind": "inputProperty", "type": "Float" } ] }""");
         Exits(1, "an entry without an id", Arguments("c"));
+        ListForAGame(converter, root, settings, Path.Combine(root, "game", "globals.bytes"));
         // An effect with globals converts for every engine, and its packages name them.
         ProjectSettingsFile.Save(settings, ProjectSettings.Empty with { GlobalGameIo = List() });
         var effect = Path.Combine(root, "storm.lfxproj");

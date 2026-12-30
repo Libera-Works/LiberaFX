@@ -66,7 +66,8 @@ class LIBERARUNTIMEFORUNREAL_API ULiberaRenderTargetSettings final : public UDev
     GENERATED_BODY()
 
 public:
-    /** The project's slots when they differ from the default ones: import the LIBERA editor's project.lfxsettings into the Content
+    /** What the project's games need of its settings: the render target slots when they differ from the default ones, and the globals (Global
+        Game I/O). Import the LIBERA editor's project.lfxsettings into the Content
         Browser and choose the asset here. Reimport it after a change. The plugin cooks it and loads it when the game starts. None, or a
         project file without a slot list: the default slots (Distortion). */
     UPROPERTY(Config, EditAnywhere, Category = "Render Targets")
