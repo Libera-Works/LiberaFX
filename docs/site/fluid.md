@@ -106,7 +106,7 @@ What a Texture node gives for each output:
 * **When the fluid is off** in a quality tier or Feature Level, a material that reads only `FieldOutput` stays and reads still air: a flame without wind is still a flame. A draw that reads `ColorOutput` or `DyeOutput` goes off with the fluid, because it has nothing to show. In the first moment, before the fluid has moved, the air is still and there is no color.
 * Several materials can read one fluid. Each instance of a Spawnable Group reads its own. A fluid and its material belong to the same scope.
 * A **Sprite Flipbook** node cannot read a fluid, and a texture takes either a Procedural Texture or one fluid. The export stops and names the material.
-* On some phones the graphics chip cannot smooth between the cells of `FieldOutput`. The bend then goes in small steps. A finer grid hides them. The same is true of Engine Materials.
+* Some graphics chips cannot smooth between the cells of `FieldOutput`. The bend then goes in small steps. A finer grid hides them. The same is true of Engine Materials.
 
 ## Exposure compensation {#exposure-compensation}
 

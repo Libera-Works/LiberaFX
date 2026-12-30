@@ -211,8 +211,7 @@ Close Unity. Extract `LiberaForUnity` and copy `works.libera.liberafx` to
 `<Project>\Packages\works.libera.liberafx`. The copy-ready package already includes
 the native plugin for Windows x64, Linux x64 and macOS arm64; do not install a
 second copy under `Assets`. Reopen Unity and resolve package/native-load errors
-first. Other OS/CPU targets need matching native binaries. See
-[installation](engine-integration.md).
+first. See [supported platforms and installation](engine-integration.md#platforms) (Android, iOS and Web are not supported yet).
 
 ### 2. Launch and pair the editors
 
@@ -317,7 +316,7 @@ Unity scenes, binding assets or Player builds.
 Close Godot. Extract `LiberaForGodot` and copy `liberafx` to
 `<Project>\addons\liberafx`. Keep the `.gdextension` and its `bin` folder together.
 The supplied extension targets **Godot 4.8** with Windows x64, Linux x64 and
-macOS ARM64 binaries; other platforms need a matching build. Reopen Godot,
+macOS ARM64 binaries ([supported platforms](engine-integration.md#platforms); Android, iOS and Web are not supported yet). Reopen Godot,
 enable **LIBERA FX** under **Project → Project Settings → Plugins**, and
 confirm that the `LiberaFxEffect` node is available. The
 plugin imports `.lfxp` files and adds the **LIBERA FX** bottom panel for live preview.

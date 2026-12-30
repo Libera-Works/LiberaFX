@@ -88,7 +88,7 @@ The converter never combines several nodes into one instruction. So each instruc
 
 ## Three VMs and one interpreter {#vms}
 
-An effect needs no C++ build and no shader compile of its own. A new export plays at once in Live Preview, and no executable code is generated on the player's device, which consoles and iOS forbid.
+An effect needs no C++ build and no shader compile of its own. A new export plays at once in Live Preview, and no executable code is generated on the player's device.
 
 This works because effects run on a **VM** through an **interpreter**. A **VM** (virtual machine) is a small software engine that runs a fixed set of simple instructions instead of native machine code. An **interpreter** is the program inside the runtime that reads those instructions one by one and carries them out. Every effect runs on the same interpreter shipped in the plugin.
 

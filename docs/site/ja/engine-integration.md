@@ -16,6 +16,18 @@ title: SDK・ランタイムの詳細
 
 SDK、ランタイム、編集用プロジェクト、配布用バイナリーの意味は[エンジンとファイルの用語](glossary.md#engine)を参照してください。
 
+### 対応プラットフォーム {#platforms}
+
+いまエフェクトが動くのはデスクトップ環境です。スマートフォンと Web にはまだ対応していません。
+
+| エンジン | デスクトップ（現在） | Android | iOS | Web |
+| --- | --- | --- | --- | --- |
+| Unreal Engine | Windows x64（Win64 ビルド済みプラグインまたはソースプラグイン。macOS と Linux の描画は未検証） | 未対応 | 未対応 | 未対応 |
+| Unity | Windows x64・macOS arm64・Linux x64（パッケージにネイティブライブラリを同梱。macOS と Linux の描画は未検証） | 未対応 | 未対応 | 未対応 |
+| Godot | Windows x64・macOS arm64・Linux x64（パッケージに GDExtension ライブラリを同梱。macOS と Linux の描画は未検証） | 未対応 | 未対応 | 未対応 |
+
+Unreal は Core をゲームと一緒にビルドし、`.uplugin` にプラットフォームの制限も書いていませんが、スマートフォンではまだ誰も試していません。
+
 [最新 Preview](https://github.com/Libera-Works/LiberaFX/releases)
 から対応する SDK をダウンロードします。エンジンを閉じて ZIP を展開し、
 以下に示すインストール用フォルダーだけをプロジェクトにコピーします。
@@ -64,7 +76,8 @@ GPU パーティクルと流体には GPU の描画バックエンドが必要�
   サポートしているすべてのバージョンを確認します。いずれも Windows x64。
 - **CI で確認:** ビルドと CPU・ランタイムのテスト。CI には GPU がないため、描画は
   確認しません。
-- **未検証:** Windows 以外の書き出し済みプレイヤー、コンソール、モバイル。
+- **未検証:** macOS と Linux の書き出し済みプレイヤー、コンソール SDK。
+- **まだ対応していません:** Android、iOS、Web。
 
 ### エンジンごとの違い
 

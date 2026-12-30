@@ -140,7 +140,7 @@ fixed (byte* bytes = package)
     LiberaNative.libera_spawnable_host_create(bytes, (ulong)package.Length, 0, 0, 128, 10000, out var host);
 ```
 
-名前はヘッダーと同じで、型だけ先頭の `Libera` が `Native` に変わります。使い方はヘッダーのコメントがそのままリファレンスになります。呼び出し時のコピーやメモリ確保はありません。`Samples/OwnEngine.CSharp` に再生するコンソールサンプルがあります。iOS などで静的リンクする場合は `LIBERA_NATIVE_INTERNAL` を定義してください。
+名前はヘッダーと同じで、型だけ先頭の `Libera` が `Native` に変わります。使い方はヘッダーのコメントがそのままリファレンスになります。呼び出し時のコピーやメモリ確保はありません。`Samples/OwnEngine.CSharp` に再生するコンソールサンプルがあります。ライブラリを実行ファイルへ静的リンクする場合は `LIBERA_NATIVE_INTERNAL` を定義してください。
 
 #### 静的リンク（CMake） {#build-static}
 

@@ -140,7 +140,7 @@ fixed (byte* bytes = package)
     LiberaNative.libera_spawnable_host_create(bytes, (ulong)package.Length, 0, 0, 128, 10000, out var host);
 ```
 
-Names match the C headers, with `Native` replacing `Libera` on types, so the header comments document every call. Calls neither copy nor allocate. `Samples/OwnEngine.CSharp` is a console program that plays an effect with it. Define `LIBERA_NATIVE_INTERNAL` when the library is linked statically into your executable, as on iOS.
+Names match the C headers, with `Native` replacing `Libera` on types, so the header comments document every call. Calls neither copy nor allocate. `Samples/OwnEngine.CSharp` is a console program that plays an effect with it. Define `LIBERA_NATIVE_INTERNAL` when the library is linked statically into your executable.
 
 #### Static, with CMake {#build-static}
 
