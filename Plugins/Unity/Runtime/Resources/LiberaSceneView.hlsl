@@ -41,6 +41,13 @@ float4 LiberaSceneView(float4 svPosition, float3 viewPosition)
         float raw = _CameraDepthTexture.SampleLevel(libera_point_clamp_sampler, uv, 0).r;
 #endif
         float scene = 1.0 / (_ZBufferParams.z * raw + _ZBufferParams.w);
+        if (unity_OrthoParams.w > 0.5) // without perspective the depth grows evenly from the near plane to the far one
+        {
+#if UNITY_REVERSED_Z
+            raw = 1.0 - raw;
+#endif
+            scene = lerp(_ProjectionParams.y, _ProjectionParams.z, raw);
+        }
         behind = max(scene + viewPosition.z, 0.0);
     }
     float metres = _LiberaMetresPerUnit > 0.0 ? _LiberaMetresPerUnit : 1.0;
