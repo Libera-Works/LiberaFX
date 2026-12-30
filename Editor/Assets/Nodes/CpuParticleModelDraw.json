@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "typeId": "7c7e1000-2521-4bdb-b8a0-210000000080",
   "namespace": "LiberaFx",
-  "kind": "CpuParticleModelDraw",
+  "kind": "CpuParticleModelDraw", "call": "particle.modelRenderer",
   "name": "CPU Particle Model Draw",
   "displayNameKey": "Editor.Node.CpuParticleModelDraw",
   "group": "Rendering",

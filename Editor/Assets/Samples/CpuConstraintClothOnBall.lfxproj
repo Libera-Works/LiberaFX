@@ -55,7 +55,7 @@
         "spawn = particle.spawn()",
         "update = particle.update()",
         "Material : input Material",
-        "proceduralGlow = particle.spriteDraw(material: Material)",
+        "proceduralGlow = particle.spriteRenderer(material: Material)",
         "connect = particleConnectLayer()",
         "cpuRibbonRenderer = particle.ribbonRenderer(material: `Particle Input Material`, topology: 'Cloth links', width: 0.016)",
         "`Particle Input Material` : input Material"
@@ -463,7 +463,7 @@
     },
     "ball": {
       "code": [
-        "directModelRenderer = particle.modelDraw(model: `Particle Input Model`, material: `Particle Input Material`)",
+        "directModelRenderer = particle.modelRenderer(model: `Particle Input Model`, material: `Particle Input Material`)",
         "`Particle Input Model` : input Model",
         "`Particle Input Material` : input Material"
       ],

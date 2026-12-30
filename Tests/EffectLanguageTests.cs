@@ -428,17 +428,17 @@ internal static class EffectLanguageTests
         var read = Unordered(file);
         Output(read.Graph, unknown);
         Require(Wires(read.Graph) == wires && !read.HasClosedLines, "A renderer that is not known loses a wire.");
-        Require(read.Problems.Any(item => item.Graph == path && item.Line == index + 1 && item.Column == column && item.Kind == EffectProblemKind.Wrong && item.Message.Contains("particle.spriteDraw", StringComparison.Ordinal)),
+        Require(read.Problems.Any(item => item.Graph == path && item.Line == index + 1 && item.Column == column && item.Kind == EffectProblemKind.Wrong && item.Message.Contains("particle.spriteRenderer", StringComparison.Ordinal)),
             $"A renderer that is not known is not said: {string.Join("; ", read.Problems)}");
-        var known = EffectCalls.RendererId("particle.spriteDraw")!;
+        var known = EffectCalls.RendererId("particle.spriteRenderer")!;
         read = Unordered(With($"'{known.ToUpperInvariant()}'").File);
         Output(read.Graph, known.ToUpperInvariant());
-        read = Unordered(With("string 'particle.spriteDraw'").File);
-        Output(read.Graph, "particle.spriteDraw");
+        read = Unordered(With("string 'particle.spriteRenderer'").File);
+        Output(read.Graph, "particle.spriteRenderer");
         (file, column) = With("'particle.spritDraw'");
         read = EffectReader.Read(file);
         Require(EffectPrinter.Print(read.Graph).Graphs[path].Code.Contains(file.Graphs[path].Code[index]), "A line with a wrong renderer is lost.");
-        Require(read.Problems.Any(item => item.Graph == path && item.Line == index + 1 && item.Column == column && item.Kind == EffectProblemKind.Closed && item.Message.Contains("particle.spriteDraw", StringComparison.Ordinal)),
+        Require(read.Problems.Any(item => item.Graph == path && item.Line == index + 1 && item.Column == column && item.Kind == EffectProblemKind.Closed && item.Message.Contains("particle.spriteRenderer", StringComparison.Ordinal)),
             $"A renderer with a wrong name is not said: {string.Join("; ", read.Problems)}");
     }
 

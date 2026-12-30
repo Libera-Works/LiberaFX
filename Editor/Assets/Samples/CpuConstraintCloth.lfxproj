@@ -44,7 +44,7 @@
         "spawn = particle.spawn()",
         "update = particle.update()",
         "Material : input Material",
-        "proceduralGlow = particle.spriteDraw(material: Material)",
+        "proceduralGlow = particle.spriteRenderer(material: Material)",
         "connect = particleConnectLayer()",
         "cpuRibbonRenderer = particle.ribbonRenderer(material: `Particle Input Material`, topology: 'Cloth links', width: 0.045)",
         "`Particle Input Material` : input Material"

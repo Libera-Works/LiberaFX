@@ -123,7 +123,7 @@ samples give the same package bytes. A second print is the same text. Damaged te
 - **A value whose type is not that of its pin says so**, `mode: int 1`. Old samples have some, and also values for pins that are gone. The text shows them; the editor does not.
 - **A name that is no plain word has backticks**, `` `Hit position (captured)` ``. Pins of a group have the name of their line in the graph inside, never an id.
 - **Names stand in place of ids** (a preparation for stage 5; the saved project and its packages keep their keys). They come from the definitions: a pin of a node inside is
-  `gone.directionU`, the word of that node, or the `Call` of a port, such as the case `End:` of an enum; a renderer is its call, `rendererType: 'particle.spriteDraw'`; a node of an enum is
+  `gone.directionU`, the word of that node, or the `Call` of a port, such as the case `End:` of an enum; a renderer is its call, `rendererType: 'particle.spriteRenderer'`; a node of an enum is
   `enumSelectFloat.LifecyclePhase`, its input `Phase : input LifecyclePhase`; an exposed value in `settings` names its `Line`. A name that could mean two things is not used, and that pin
   shows its id. A renderer or a pin that nobody knows keeps its id and its wires, and the reader says so.
   Still shown (counted in the 105 samples): `link` of a particle parameter (14), `shared` of a point set of another file (2), and 8 names of reroutes that have an id in them (Candle Flame, Simple Flame).

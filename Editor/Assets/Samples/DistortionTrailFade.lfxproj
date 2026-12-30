@@ -95,7 +95,7 @@
     },
     "fadeQuad": {
       "code": [
-        "directSpriteRenderer = particle.spriteDraw(material: `Particle Input Material`, renderTarget: 'Distortion', targetBlend: 'Multiply', sortOrder: 0)",
+        "directSpriteRenderer = particle.spriteRenderer(material: `Particle Input Material`, renderTarget: 'Distortion', targetBlend: 'Multiply', sortOrder: 0)",
         "`Particle Input Material` : input Material"
       ],
       "layout": {
@@ -168,7 +168,7 @@
     },
     "trailQuad": {
       "code": [
-        "directSpriteRenderer = particle.spriteDraw(material: `Particle Input Material`, renderTarget: 'Distortion', sortOrder: 1)",
+        "directSpriteRenderer = particle.spriteRenderer(material: `Particle Input Material`, renderTarget: 'Distortion', sortOrder: 1)",
         "`Particle Input Material` : input Material"
       ],
       "layout": {

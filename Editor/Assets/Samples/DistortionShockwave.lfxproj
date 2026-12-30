@@ -38,7 +38,7 @@
         "emission = emission()",
         "spawn = particle.spawn()",
         "update = particle.update()",
-        "cpuSpriteRenderer = particle.spriteDraw(material: `Particle Input Material`, renderTarget: 'Distortion', sortOrder: 0)",
+        "cpuSpriteRenderer = particle.spriteRenderer(material: `Particle Input Material`, renderTarget: 'Distortion', sortOrder: 0)",
         "`Particle Input Material` : input Material"
       ],
       "layout": {

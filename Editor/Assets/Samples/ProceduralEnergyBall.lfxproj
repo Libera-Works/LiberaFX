@@ -201,7 +201,7 @@
     },
     "energyBall": {
       "code": [
-        "directModelRenderer = particle.modelDraw(model: `Particle Input Model`, material: `Particle Input Material`)",
+        "directModelRenderer = particle.modelRenderer(model: `Particle Input Model`, material: `Particle Input Material`)",
         "`Particle Input Model` : input Model",
         "`Particle Input Material` : input Material"
       ],

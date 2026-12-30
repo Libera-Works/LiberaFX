@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "typeId": "0a613e91-1039-478e-9ca7-b8555a67f988",
   "namespace": "LiberaFx",
-  "kind": "FloatX4",
+  "kind": "FloatX4", "call": "vector4",
   "name": "Vector4",
   "displayNameKey": "Editor.Node.Vector4",
   "groupNameKey": "Editor.NodeGroup.Parameters",

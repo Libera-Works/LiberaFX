@@ -136,7 +136,7 @@
         "spawn = particle.spawn()",
         "update = particle.update()",
         "Material : input Material",
-        "cpuSpriteRenderer = particle.spriteDraw(material: Material)"
+        "cpuSpriteRenderer = particle.spriteRenderer(material: Material)"
       ],
       "layout": {
         "emission": {"x":0,"y":0,"title":"Emission"},
@@ -775,7 +775,7 @@
         "spawn = particle.spawn()",
         "update = particle.update()",
         "Material : input Material",
-        "cpuSpriteRenderer = particle.spriteDraw(material: Material)"
+        "cpuSpriteRenderer = particle.spriteRenderer(material: Material)"
       ],
       "layout": {
         "emission": {"x":0,"y":0,"title":"Emission"},
@@ -1513,7 +1513,7 @@
         "spawn = particle.spawn()",
         "update = particle.update()",
         "Material : input Material",
-        "cpuSpriteRenderer = particle.spriteDraw(material: Material)"
+        "cpuSpriteRenderer = particle.spriteRenderer(material: Material)"
       ],
       "layout": {
         "emission": {"x":0,"y":0,"title":"Emission"},
@@ -2219,7 +2219,7 @@
         "spawn = particle.spawn()",
         "update = particle.update()",
         "Material : input Material",
-        "cpuSpriteRenderer = particle.spriteDraw(material: Material)"
+        "cpuSpriteRenderer = particle.spriteRenderer(material: Material)"
       ],
       "layout": {
         "emission": {"x":0,"y":0,"title":"Emission"},
@@ -3000,7 +3000,7 @@
         "spawn = particle.spawn()",
         "update = particle.update()",
         "Material : input Material",
-        "cpuSpriteRenderer = particle.spriteDraw(material: Material)"
+        "cpuSpriteRenderer = particle.spriteRenderer(material: Material)"
       ],
       "layout": {
         "emission": {"x":0,"y":0,"title":"Emission"},

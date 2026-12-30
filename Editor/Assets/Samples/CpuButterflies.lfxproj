@@ -73,7 +73,7 @@
         "update = particle.update()",
         "Model : input Model",
         "Material : input Material",
-        "cpuModelRenderer = particle.modelDraw(model: Model, material: Material)"
+        "cpuModelRenderer = particle.modelRenderer(model: Model, material: Material)"
       ],
       "layout": {
         "emission": {"x":0,"y":0,"title":"Emission"},

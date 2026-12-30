@@ -50,7 +50,7 @@
         "spawn = particle.spawn()",
         "update = particle.update()",
         "Material : input Material",
-        "cpuSpriteRenderer = particle.spriteDraw(material: Material, boundsMode: 'Camera', boundsExtent: (12, 7, 12), boundsPadding: 0.5)"
+        "cpuSpriteRenderer = particle.spriteRenderer(material: Material, boundsMode: 'Camera', boundsExtent: (12, 7, 12), boundsPadding: 0.5)"
       ],
       "layout": {
         "emission": {"x":0,"y":0,"title":"Emission"},

@@ -447,7 +447,7 @@
         "emission = emission()",
         "spawn = particle.spawn()",
         "update = particle.update()",
-        "cpuSpriteRenderer = particle.spriteDraw(material: `Particle Input Material`)",
+        "cpuSpriteRenderer = particle.spriteRenderer(material: `Particle Input Material`)",
         "`Particle Input Material` : input Material"
       ],
       "layout": {

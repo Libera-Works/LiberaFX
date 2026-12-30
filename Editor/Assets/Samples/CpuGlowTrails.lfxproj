@@ -62,7 +62,7 @@
         "spawn = particle.spawn()",
         "update = particle.update()",
         "Material : input Material",
-        "headGlow = particle.spriteDraw(material: Material)",
+        "headGlow = particle.spriteRenderer(material: Material)",
         "connect = particleConnectLayer()",
         "cpuRibbonRenderer = particle.ribbonRenderer(material: `Particle Input Material`, topology: 'Glow', width: 0.92, uvMode: .TileWorld, repeatLength: 0.6)",
         "`Particle Input Material` : input Material"
@@ -318,7 +318,7 @@
         "spawn = particle.spawn()",
         "update = particle.update()",
         "Material : input Material",
-        "proceduralGlow = particle.spriteDraw(material: Material)"
+        "proceduralGlow = particle.spriteRenderer(material: Material)"
       ],
       "layout": {
         "emission": {"x":0,"y":0,"title":"Emission"},

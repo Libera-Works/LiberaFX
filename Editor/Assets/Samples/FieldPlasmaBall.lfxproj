@@ -57,7 +57,7 @@
         "spawn = particle.spawn()",
         "update = particle.update()",
         "Material : input Material",
-        "glow = particle.spriteDraw(material: Material)",
+        "glow = particle.spriteRenderer(material: Material)",
         "connect = particleConnectLayer()",
         "filaments = particle.ribbonRenderer(material: `Particle Input Material`, topology: 'Filaments', width: 1)",
         "`Particle Input Material` : input Material"
@@ -576,7 +576,7 @@
         "emission = emission()",
         "spawn = particle.spawn()",
         "update = particle.update()",
-        "sprite = particle.spriteDraw(material: Material)",
+        "sprite = particle.spriteRenderer(material: Material)",
         "Material : input Material"
       ],
       "layout": {

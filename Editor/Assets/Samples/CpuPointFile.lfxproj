@@ -47,7 +47,7 @@
         "spawn = particle.spawn()",
         "update = particle.update()",
         "Material : input Material",
-        "dots = particle.spriteDraw(material: Material)"
+        "dots = particle.spriteRenderer(material: Material)"
       ],
       "layout": {
         "emission": {"x":0,"y":0,"title":"Emission"},
