@@ -90,6 +90,14 @@ internal static class EngineRendererTests
                     if (support.From != EngineFeatureSupport.Run) continue;
                     var where = $"{id} {renderer.Name}, {feature}";
                     var parts = support.Check?.Split(':', 2);
+                    if (parts is ["shared", var question])   // asked in all three engines (docs/design/engine-tests.md)
+                    {
+                        var file = Path.Combine(root, "Tests", "Engines", question + ".py");
+                        Require(File.Exists(file), $"{where}: there is no test {support.Check}.");
+                        var without = Regex.Match(File.ReadAllText(file), @"^WITHOUT = \{(.*?)\}", RegexOptions.Multiline | RegexOptions.Singleline).Groups[1].Value;
+                        Require(support.Is == "no" || !Regex.IsMatch(without, $"'{id.ToLowerInvariant()}(\\.{Regex.Escape(renderer.Id)})?':"), $"{where}: {support.Check} does not ask it.");
+                        continue;
+                    }
                     Require(parts is { Length: 2 } && parts[0] == id.ToLowerInvariant(), $"{where} says run and names no test of {id}.");
                     var runs = RunsWith(parts![0], parts[1]);
                     Require(runs is not null, $"{where}: there is no test {support.Check}.");

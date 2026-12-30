@@ -282,7 +282,11 @@ class Runner:
 
     def wrong_answers(self, method: str, ready: Prepared) -> str:
         """#602: what the shared tests say about the records of their player."""
-        wrong = engine_tests.wrong_answers(self.repo, ready.artifacts) if self.entries[method].get('sharedTests') else []
+        if not self.entries[method].get('sharedTests'):
+            return ''
+        tests = engine_tests.load(self.repo / 'Tests/Engines')
+        renderers = ['unity.builtin', 'unity.urp'] if any(scene.view for test in tests for scene in test.scenes.values()) else ['unity.builtin']
+        wrong = engine_tests.wrong_answers(self.repo, ready.artifacts, expect=renderers)
         return f"{len(wrong)} wrong answer(s): {' / '.join(wrong)}" if wrong else ''
 
     def verify(self, method: str) -> None:

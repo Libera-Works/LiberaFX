@@ -53,7 +53,7 @@
         "cpuSprites": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaMaterialParameterVerification.Run" },
         "cpuModels": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaMaterialParameterVerification.Run" },
         "vertexAnimations": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaEngineTests.Run" },
-        "cpuRibbons": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunRibbonPackage" },
+        "cpuRibbons": { "is": "yes", "from": "run", "check": "shared:ribbon_drawn" },
         "cpuMetaballs": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaMetaballVerification.Run" },
         "gpuParticles": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaMaterialParameterVerification.Run" },
         "gpuSurfaceMaterials": { "is": "yes", "from": "run", "check": "unity:LiberaFx.Unity.Editor.LiberaGpuRibbonMaterialVerification.Run" },

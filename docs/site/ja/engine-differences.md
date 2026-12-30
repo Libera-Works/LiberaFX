@@ -64,7 +64,7 @@ title: エンジンごとの違い
 | [CPU のメタボール](render-graph.md) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | [GPU Particle](gpu-particles.md) | ✓ | ✓ | ✗ (1) | ✓ | ✓ | ✓ | ✓ | ✗ |
 | [GPU のメタボールやリボンに付けた Engine Material](engine-integration.md#engine-materials) | ✓ | ✓ | ✗\* (1) | ✓ | ✓ | △ (2) | △ (2) | ✗\* |
-| [流体](fluid.md) | △ (3) | △ (3) | ✗ (1) | ✓ | ✓ | ✓ | ✓ | ✗ |
+| [流体](fluid.md) | △ (3) | △ (3) | ✗\* (1) | ✓ | ✓ | ✓ | ✓ | ✗ |
 | [変化しない Procedural Texture](procedural-resources.md) | ✓ | ✓ | ✓ (4) | ✓ | ✓ | ✓ | ✓ | ✓ (4) |
 | [動く Procedural Texture](procedural-resources.md) | ✓ | ✓ | ✗ (5) | ✓ | ✓ | ✓ | ✓ | ✗ (5) |
 | [Procedural Material](procedural-resources.md) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |

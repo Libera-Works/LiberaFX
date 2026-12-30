@@ -210,6 +210,11 @@ class Runner:
         variables = {key: expand(value) for key, value in entry.get('env', {}).items()}
         self.measure(name, entry, label, f'{name}.{label}', self.logs / f'{name}.{label}.log', command, variables, driver)
 
+    def wrong_answers(self, records: Path, label: str) -> list[str]:
+        """#602: the renderers before this one left their folders beside its own."""
+        earlier = [folder.name for folder in records.iterdir() if folder.is_dir()] if records.is_dir() else []
+        return engine_tests.wrong_answers(self.repo, records, expect=[*earlier, f"godot.{label.split('.')[0]}"])
+
     def measure(self, name: str, entry: dict, label: str, capture: str, log: Path, command: list[str], variables: dict, driver: str = '') -> None:
         seconds = entry.get('timeoutSeconds') or 180
         # #279: the smoke's images go to <captures>/godot/<smoke>.<renderer>; timed smokes never capture.
@@ -228,7 +233,7 @@ class Runner:
         elif reported := engine_errors(Path(f'{log}.err'), entry.get('engineErrors', [])):
             result.result = 'FAIL'
             result.detail = (f"exit 0, but Godot reported {len(reported)} error(s) that smokes.json does not expect: {' / '.join(reported[:3])}; {log}.err")
-        elif entry.get('sharedTests') and (wrong := engine_tests.wrong_answers(self.repo, self.artifacts / name)):
+        elif entry.get('sharedTests') and (wrong := self.wrong_answers(self.artifacts / name, label)):
             result.result, result.detail = 'FAIL', f"{len(wrong)} wrong answer(s): {' / '.join(wrong)}"
         if result.result == 'FAIL':
             result.detail += child_crash(log)
