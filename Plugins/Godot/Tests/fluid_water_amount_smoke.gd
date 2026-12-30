@@ -29,6 +29,8 @@ func run() -> void:
 			for frame in 60:
 				if not check(player._advance(1.0 / 60.0) == 0, sample + " advances: " + player.get_gpu_error()):
 					return
+				if frame % 5 == 4: # not all steps in one frame: see fluid_2d_place_smoke.gd
+					await process_frame
 			var now := water(player, sample)
 			if now.is_empty():
 				return

@@ -28,7 +28,7 @@
     },
     {
       "name": "fluid-2d-place",
-      "title": "The plane of a Fluid 2D under a matrix, two samples and the spray of water: place.txt, 256 x 256, the same camera in every engine",
+      "title": "The plane of a Fluid 2D under a matrix: place.txt, 256 x 256, the same camera in every engine",
       "tests": {
         "unreal": "Libera.Runtime.Spawnable.Fluid2DPlace",
         "unity": "LiberaFluid2DPlaceVerification.Run",
@@ -40,7 +40,18 @@
         "place-flat-source": "The same with a source near one corner",
         "place-flat-light": "Top-down water seen from where it sends the light to",
         "place-flat-orthographic": "The same with an orthographic camera",
-        "place-flat-over": "The same water turned over: no highlight",
+        "place-flat-over": "The same water turned over: no highlight"
+      }
+    },
+    {
+      "name": "fluid-2d-place-materials",
+      "title": "The same list: materials that read a Fluid 2D",
+      "tests": {
+        "unreal": "Libera.Runtime.Spawnable.Fluid2DPlace",
+        "unity": "LiberaFluid2DPlaceVerification.Run",
+        "godot": "fluid_2d_place_material_smoke.forward_plus"
+      },
+      "images": {
         "material-right": "A ball that the flow of a fluid moves to the right (#488)",
         "material-left": "to the left",
         "material-up": "upwards",
@@ -50,9 +61,33 @@
         "material-color": "The straight colour, at the upper left",
         "material-off": "The fluid is off in this quality tier: the ball stays in its place",
         "material-two": "Two materials read one fluid, with opposite strengths",
-        "material-group": "The same in a Spawnable Group with two instances",
+        "material-group": "The same in a Spawnable Group with two instances"
+      }
+    },
+    {
+      "name": "fluid-2d-place-samples",
+      "title": "The same list: two samples and the spray of water",
+      "tests": {
+        "unreal": "Libera.Runtime.Spawnable.Fluid2DPlace",
+        "unity": "LiberaFluid2DPlaceVerification.Run",
+        "godot": "fluid_2d_place_samples_smoke.forward_plus"
+      },
+      "images": {
         "FluidSmoke": "",
         "FluidShallowWater": "",
+        "FluidSprayFirst": "#399: the first drops of a jet that hits a pool: the same in every engine",
+        "FluidSprayLook": "#399: the same jet after 2.5 s: as many drops, but at other places, as rounding differences of the water have grown"
+      }
+    },
+    {
+      "name": "fluid-3d-place-lit",
+      "title": "The same list: the two lit Fluid 3D samples",
+      "tests": {
+        "unreal": "Libera.Runtime.Spawnable.Fluid2DPlace",
+        "unity": "LiberaFluid2DPlaceVerification.Run",
+        "godot": "fluid_3d_place_lit_smoke.forward_plus"
+      },
+      "images": {
         "lit-smoke-right": "#349: Fluid3DThickSmoke, the scene's light from the right; the light from all around is the fluid's own in Unreal and the same one from the scene in the others",
         "lit-smoke-left": "from the left",
         "lit-smoke-front": "from behind the camera",
@@ -60,9 +95,7 @@
         "lit-smoke-no-sun": "without a directional light",
         "lit-explosion-15": "#349: Fluid3DExplosion after a quarter of a second",
         "lit-explosion-30": "after half a second",
-        "lit-explosion-60": "after a second",
-        "FluidSprayFirst": "#399: the first drops of a jet that hits a pool: the same in every engine",
-        "FluidSprayLook": "#399: the same jet after 2.5 s: as many drops, but at other places, as rounding differences of the water have grown"
+        "lit-explosion-60": "after a second"
       }
     },
     {

@@ -27,7 +27,7 @@ func pictures() -> void:
 	look(0.0)
 	for sample: String in ["Fluid3DThickSmoke", "Fluid3DExplosion"]:
 		for kind: String in ["unlit", "lit", "turning", "unlit", "lit", "turning"]:
-			if not start(sample, 60, kind != "unlit"):
+			if not await start(sample, 60, kind != "unlit"):
 				return
 			turn_sun(sun, 20.0)
 			print("OBS: %s %s: %.3f ms per frame" % [sample, kind, await measure(kind == "turning")])

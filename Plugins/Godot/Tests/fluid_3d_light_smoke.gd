@@ -60,7 +60,11 @@ func start(sample: String, frames: int, lit: bool = true) -> bool:
 	if not check(player._play_package(bytes) == 0, sample + " loads: " + player.get_gpu_error()):
 		return false
 	player.set_process_internal(false)
-	return advance(frames)
+	for step in range(0, frames, 5): # not all steps in one frame: see fluid_2d_place_smoke.gd
+		if not advance(mini(5, frames - step)):
+			return false
+		await process_frame
+	return true
 
 
 func advance(frames: int, delta: float = 1.0 / 60.0) -> bool:
@@ -92,7 +96,7 @@ func run() -> void:
 	look(0.0)
 	turn_sun(sun, 0.0)
 	player = load_player(viewport)
-	if not start("Fluid3DThickSmoke", 50):
+	if not await start("Fluid3DThickSmoke", 50):
 		return
 	var passed := await sides()
 	passed = await turning() and passed
@@ -173,11 +177,11 @@ func pictures() -> void:
 	for sample: String in ["Fluid3DThickSmoke", "Fluid3DExplosion"]:
 		turn_sun(sun, 20.0)
 		look(0.0)
-		start(sample, 1)
+		await start(sample, 1)
 		for step in 30:
 			advance(4)
 			await shot("%s-moves-%02d" % [sample, step])
-		start(sample, 50 if sample == "Fluid3DThickSmoke" else 30)
+		await start(sample, 50 if sample == "Fluid3DThickSmoke" else 30)
 		for step in 30:
 			turn_sun(sun, 20.0 + step * 4.0)
 			advance(1, 0.0)
@@ -185,7 +189,7 @@ func pictures() -> void:
 		for step in 30:
 			look(step * 1.0)
 			await shot("%s-camera-%02d" % [sample, step])
-		start(sample, 50 if sample == "Fluid3DThickSmoke" else 30, false) # what of the change is not the light's
+		await start(sample, 50 if sample == "Fluid3DThickSmoke" else 30, false) # what of the change is not the light's
 		for step in 30:
 			look(step * 1.0)
 			await shot("%s-unlit-%02d" % [sample, step])

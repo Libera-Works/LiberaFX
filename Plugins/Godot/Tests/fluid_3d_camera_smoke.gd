@@ -71,6 +71,8 @@ func run() -> void:
 	for frame in range(66):
 		if not check(player._advance(1.0 / 30.0) == 0, "The sample advances: " + player.get_gpu_error()):
 			return
+		if frame % 5 == 4: # not all steps in one frame: see fluid_2d_place_smoke.gd
+			await process_frame
 	var passed := await colour()
 	passed = await parallel_rays() and passed
 	if not check(passed, "a Fluid 3D is drawn as its settings and its camera say"):

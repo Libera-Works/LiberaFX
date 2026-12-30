@@ -28,6 +28,8 @@ func run() -> void:
 	for frame in range(66):
 		if not check(player._advance(1.0 / 30.0) == 0, "Advances: " + player.get_gpu_error()):
 			return
+		if frame % 5 == 4: # not all steps in one frame: see fluid_2d_place_smoke.gd
+			await process_frame
 	var fields: Dictionary = player._test_read_fluid_3d()
 	if not check(int(fields.get("result", -1)) == 0, "Published readback: " + str(fields.get("error", ""))):
 		return

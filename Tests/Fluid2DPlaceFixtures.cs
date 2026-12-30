@@ -16,7 +16,7 @@ namespace LiberaFx.Tests;
 /// place-*.lfxp and place.txt: where the plane of a Fluid 2D stands, and which way round. Water at rest under a Transform that
 /// moves, turns and scales it, so that every point of the plane is known to be water or not. The three engines play the same list
 /// and look at the same points: Unreal Libera.Runtime.Spawnable.Fluid2DPlace, Unity LiberaFluid2DPlaceVerification, Godot
-/// fluid_2d_place_smoke. Lines of place.txt, all in effect space (X right, Y up, Z forward, metres):
+/// fluid_2d_place_smoke and the three smokes that extend it. Lines of place.txt, all in effect space (X right, Y up, Z forward, metres):
 /// camera (eye, look, vertical field of view in degrees), orthographic (eye, look, height of the view in metres), play (file, frames of 1/60 s; the camera has nothing else to see),
 /// picture (its name), wet and dry (a point that shows water or the black background), moved (a point, then three others: the
 /// picture has changed since the one before it, and nearest to the first), brighter (a point whose red and green light, linear, is
@@ -33,6 +33,7 @@ internal static class Fluid2DPlaceFixtures
     public static void Write(string directory)
     {
         var lines = new StringBuilder("camera -1.5 2.6 -4 0.5 0.4 0.3 40\n");
+        var parts = new List<int>();
         void Point(string kind, bool flat, params (double U, double V)[] places)
         {
             lines.Append(kind);
@@ -92,7 +93,9 @@ internal static class Fluid2DPlaceFixtures
         lines.Append("play place-flat-over.lfxp 6\npicture place-flat-over\n");
         Point("wet", true, (.5, .5));
         lines.Append("dim ").AppendJoin(' ', middle.Append(.5).Select(value => value.ToString("0.#####", CultureInfo.InvariantCulture))).Append('\n');
+        parts.Add(lines.Length);
         FluidMaterialFixtures.Write(directory, lines);
+        parts.Add(lines.Length);
         // Two samples for the comparison of the engines' pictures: a plane that stands and one that lies.
         foreach (var (sample, frames, camera) in new[] { ("FluidSmoke", 150, "-1.8 1.2 -3.2 0 0 0 45"), ("FluidShallowWater", 60, "-7 6 -11 0 0 0 50") })
         {
@@ -105,8 +108,15 @@ internal static class Fluid2DPlaceFixtures
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ParticleSamples.FluidSprayLook())));
         // Frame 36, just after the first impact: the same drops in every engine. Later the rounding of the water has grown.
         lines.Append("camera 1 1.3 -3 1 0.8 1 22\nplay FluidSprayLook.lfxp 36\npicture FluidSprayFirst\nplay FluidSprayLook.lfxp 150\npicture FluidSprayLook\n");
+        parts.Add(lines.Length);
         LitFluidFixtures.Write(directory, lines);
-        File.WriteAllText(Path.Combine(directory, "place.txt"), lines.ToString());
+        var all = lines.ToString();
+        File.WriteAllText(Path.Combine(directory, "place.txt"), all);
+        // The same list in four parts, for Godot, which plays each in a process of its own. Tier 2 is what the materials leave behind.
+        File.WriteAllText(Path.Combine(directory, "place-planes.txt"), all[..parts[0]]);
+        File.WriteAllText(Path.Combine(directory, "place-materials.txt"), all[parts[0]..parts[1]]);
+        File.WriteAllText(Path.Combine(directory, "place-samples.txt"), "tier 2 0\n" + all[parts[1]..parts[2]]);
+        File.WriteAllText(Path.Combine(directory, "place-lit.txt"), "tier 2 0\n" + all[parts[2]..]);
 
         void Save(string name, Fluid2DSettings water, double[]? rotation = null)
         {

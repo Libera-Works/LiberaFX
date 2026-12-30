@@ -1,7 +1,10 @@
 extends SceneTree
 
 # Where the plane of a Fluid 2D stands and which way round, by the list place.txt (Tests/Fluid2DPlaceFixtures.cs says what its
-# lines mean). Unreal and Unity check the same list.
+# lines mean). Unreal and Unity check the same list. Here it comes in four parts, each a smoke of its own (smokes.json says which
+# part is its place.txt): fluid_2d_place_material_smoke, fluid_2d_place_samples_smoke and fluid_3d_place_lit_smoke extend this one.
+# A frame is drawn every few steps, as in a game: all steps of a sample in one frame are one long piece of work for the GPU.
+const STEPS_PER_FRAME := 5
 const SIZE := 256
 var failures := 0
 
@@ -42,6 +45,7 @@ func run() -> void:
 	var before: Image = null
 	var picture: Image = null
 	var checks := 0
+	var plays := 0
 	for line in FileAccess.get_file_as_string("res://place.txt").split("\n", false):
 		var words := line.split(" ", false)
 		match words[0]:
@@ -63,15 +67,26 @@ func run() -> void:
 					fail("%s does not play: %s" % [words[1], player.get_gpu_error()])
 					break
 				player.set_process_internal(false)
+				print("play %s, %s steps" % [words[1], words[2]])
+				plays += 1
+				var began := Time.get_ticks_msec()
+				var slowest := 0
+				var last := began
 				for frame in int(words[2]):
 					if player._advance(1.0 / 60.0) != 0:
 						fail("%s does not advance: %s" % [words[1], player.get_gpu_error()])
 						break
+					if frame % STEPS_PER_FRAME == STEPS_PER_FRAME - 1:
+						await process_frame
+						slowest = maxi(slowest, Time.get_ticks_msec() - last)
+						last = Time.get_ticks_msec()
 				for frame in 3:
 					await process_frame
 				await RenderingServer.frame_post_draw
 				before = picture
 				picture = viewport.get_texture().get_image()
+				print("  %d ms, slowest %d steps %d ms, video memory %d MB" % [Time.get_ticks_msec() - began, STEPS_PER_FRAME, slowest,
+					RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576])
 			"tier":
 				ClassDB.class_call_static("LiberaFxQuality", "set_tier", int(words[1]))
 				if int(words[2]) > 0:
@@ -144,10 +159,10 @@ func run() -> void:
 			_:
 				fail("unknown line in place.txt: " + line)
 	ClassDB.class_call_static("LiberaFxQuality", "set_tier", -1)
-	if checks <= 20:
-		fail("the list has points")
+	if plays == 0:
+		fail("the list plays nothing")
 	if failures == 0:
-		print("PASS: the plane of a Fluid 2D stands where its matrix puts it (%d checks)" % checks)
+		print("PASS: the plane of a Fluid 2D stands where its matrix puts it (%d plays, %d checks)" % [plays, checks])
 	quit(0 if failures == 0 else 1)
 
 
