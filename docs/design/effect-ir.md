@@ -13,7 +13,7 @@ Numbers are marked: **measured** (timed), **counted** (from source, samples or p
 - **There are two levels:** the *effect language* (what the author made, saved) and the *instruction IR* (what the optimiser works on,
   never saved). Today's three intermediate forms of the converter become the second one.
 - **#225 is further than its issue says.** The 32-byte instruction, the constant pool and the typed registers are in. Its particle
-  record has no Custom0..2 any more. Open are the new rows and named attributes in the record.
+  record has rows of 16 bytes and holds the named attributes. Open is only their time, which is not measured.
 - **#589 is a change of the package only.** 65.5 % of the bytes of the sample packages are JSON (counted), and about a third of that is
   text that no game reads.
 - **Users convert and export once** if all changes of the package and of the file reach them in one release. The parts may land one by one
