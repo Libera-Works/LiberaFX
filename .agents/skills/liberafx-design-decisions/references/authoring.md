@@ -161,4 +161,5 @@
 - **A number field takes numbers only until its row is switched to a formula (user, 2026-12-30).** One `fx` button for each row, never one for each of X, Y, Z and W. *Why:* numbers and text always mixed confuse, and four buttons in a row are a nuisance.
 - **No curve inside the field (user, 2026-12-30, from a mock-up).** *Why:* it is in the way of the text. A small curve stands below, beside the value now, only while the row is hovered or edited.
 - **Values are shown by the digits that count, at any size (user, 2026-12-30):** 5273, 5.88, 0.00038, never 0.00 for a small one. Each axis has a scale of its own with its range as numbers, and a colour may go above 1.
-- Proposed with it, not decided: `=` typed in one component makes a formula of that one alone; while a formula is wrong, the last good one plays on.
+- **`=` typed first in the field of one component makes a Carina formula of that one alone (user, 2026-12-30).** The others stay numbers, and no button is added. *Why:* often only one axis is to move.
+- Proposed with it, not decided: while a formula is wrong, the last good one plays on.
