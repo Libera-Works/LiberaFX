@@ -119,6 +119,12 @@ public sealed partial class GraphWorkspaceViewModel
                         FixedStepMaxSteps = before.FixedStepMaxSteps, Seed = before.Seed, GameTags = before.GameTags, CurveLut = before.CurveLut, PreviewRange = before.PreviewRange,
                         PreviewMotion = before.PreviewMotion };
                 }
+                after = Converter.Language.ExpressionNodes.DropInvalidMarks(after);
+                if (command is not ReplaceGraphSnapshotCommand &&
+                    GraphAt(after, _graphPath) is { } normalizedLevel)
+                {
+                    SyncExpressionMarks(normalizedLevel);
+                }
                 updatedResourceIdentities ??= _document.TakePendingResourceIdentities();
                 if (updatedResourceIdentities is not null)
                 {

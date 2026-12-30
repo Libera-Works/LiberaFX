@@ -378,7 +378,7 @@ public sealed partial class GraphWorkspaceViewModel
             throw new InvalidOperationException("A graph can only be initialized once while empty.");
         }
 
-        snapshot = ParticleEmission.Migrate(snapshot);
+        snapshot = Converter.Language.ExpressionNodes.DropInvalidMarks(ParticleEmission.Migrate(snapshot));
         ValidateSnapshot(snapshot);
         _hierarchyCache.Clear();
         _rootSnapshot = snapshot;
@@ -423,7 +423,7 @@ public sealed partial class GraphWorkspaceViewModel
     // Undo, redo and a jump in the history come here, and so does every edit that makes a new snapshot of the whole graph.
     private void RestoreState(GraphSnapshot snapshot, bool fromHistory = false)
     {
-        snapshot = ExpandForHistory(ParticleEmission.Migrate(snapshot));
+        snapshot = Converter.Language.ExpressionNodes.DropInvalidMarks(ExpandForHistory(ParticleEmission.Migrate(snapshot)));
         ValidateSnapshot(snapshot);
         _hierarchyCache.Clear();
         _rootSnapshot = snapshot;
@@ -491,9 +491,12 @@ public sealed partial class GraphWorkspaceViewModel
         var snapshotById = snapshot.Nodes.ToDictionary(n => n.Id);
         foreach (var node in cached.Nodes)
         {
-            if (snapshotById.TryGetValue(node.Id, out var spec) && spec.ChildGraph is not null)
+            if (snapshotById.TryGetValue(node.Id, out var spec))
             {
-                node.SetChildGraphValue(spec.ChildGraph);
+                if (spec.ChildGraph is not null)
+                    node.SetChildGraphValue(spec.ChildGraph);
+                if (!Equals(node.ExpressionOwner, spec.ExpressionOwner))
+                    node.ExpressionOwner = spec.ExpressionOwner;
             }
         }
         _restoringGraph = true;
@@ -519,6 +522,7 @@ public sealed partial class GraphWorkspaceViewModel
         RefreshAdvancedConnections();
         RefreshSelectedConnections();
         RefreshSignalOrder();
+        RefreshExpressionInputWires();
         RefreshTypeDiagnostics();
         foreach (var refresh in cached.Missed)
             foreach (var node in cached.Nodes) refresh(node);
@@ -626,6 +630,7 @@ public sealed partial class GraphWorkspaceViewModel
         RefreshAdvancedConnections();
         RefreshSelectedConnections();
         RefreshSignalOrder();
+        RefreshExpressionInputWires();
         RefreshTypeDiagnostics();
         // A card that stays may offer names that another node, or another graph of the effect, has: Point Sets, variables, Fields.
         foreach (var node in nodes.Where(node => ReferenceEquals(shown.GetValueOrDefault(node.Id), node)))

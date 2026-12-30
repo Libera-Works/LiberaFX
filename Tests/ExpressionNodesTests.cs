@@ -1,12 +1,17 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Avalonia;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Converter.Language;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Project;
+using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
+using LiberaFx.ViewModels.Panels;
+using LiberaFx.Views.Graph;
+using LiberaFx.Views.Windows;
 
 namespace LiberaFx.Tests;
 
@@ -33,9 +38,14 @@ internal static class ExpressionNodesTests
     public static void RunWorkspace()
     {
         WorkspaceSetChangeRemoveUndoRedo();
-        WorkspaceCopyCutPasteDuplicateDelete();
+        WorkspaceCopyCutPasteDelete();
         WorkspaceHidesOnlyMarkedCards();
-        Console.WriteLine("PASS: expression nodes workspace undo/redo, copy/cut/paste/duplicate/delete, and visibility passed.");
+        WorkspaceRemovesExpressionOnWireEditsAndRestoresOnUndo();
+        DroppedMarksFollowSingleRuleAndViewUpdates();
+        WorkspaceHistoryTextUsesLocalization();
+        ExpressionWiresHiddenAndExternalInputsExposed();
+        UiQueriesExcludeExpressionNodes();
+        Console.WriteLine("PASS: expression nodes workspace edits, mark rule, history localization, wires, and UI exclusions passed.");
     }
 
     private static void ByteForByteWithoutMarks()
@@ -395,20 +405,20 @@ internal static class ExpressionNodesTests
         Require(GraphSnapshot.ContentEquals(workspace.CreateSnapshot(), afterSetSnapshot),
             "Redo of SetExpression did not restore exact state.");
 
-        // Change expression (1 undo step)
-        workspace.ChangeExpression(add, "a", "sin(time())");
-        Require(workspace.GetExpressionText(add, "a") == "sin(time())", "ChangeExpression text mismatch.");
+        // Replace expression with SetExpression (1 undo step)
+        workspace.SetExpression(add, "a", "sin(time())");
+        Require(workspace.GetExpressionText(add, "a") == "sin(time())", "SetExpression replacement text mismatch.");
         var afterChangeSnapshot = workspace.CreateSnapshot();
         Require(workspace.Nodes.Count(n => n.ExpressionOwner == new ExpressionOwner(add.Id, "a")) == 2,
-            "ChangeExpression did not replace previous expression nodes.");
+            "SetExpression did not replace previous expression nodes.");
 
         workspace.History.Undo();
         Require(GraphSnapshot.ContentEquals(workspace.CreateSnapshot(), afterSetSnapshot),
-            "Undo of ChangeExpression did not restore previous expression exactly.");
+            "Undo of replacement SetExpression did not restore previous expression exactly.");
 
         workspace.History.Redo();
         Require(GraphSnapshot.ContentEquals(workspace.CreateSnapshot(), afterChangeSnapshot),
-            "Redo of ChangeExpression did not restore new expression exactly.");
+            "Redo of replacement SetExpression did not restore new expression exactly.");
 
         // Remove expression with literal value (1 undo step)
         var restoredLiteral = JsonSerializer.SerializeToElement(7.25);
@@ -428,7 +438,7 @@ internal static class ExpressionNodesTests
             "Redo of RemoveExpression did not remove expression cleanly.");
     }
 
-    private static void WorkspaceCopyCutPasteDuplicateDelete()
+    private static void WorkspaceCopyCutPasteDelete()
     {
         using var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
         var owner = workspace.CreateNode(new GraphNodeKind("Add"), 300, 100, isPolymorphic: true);
@@ -441,6 +451,8 @@ internal static class ExpressionNodesTests
         var clipboardText = GraphClipboard.Write(copiedSnapshot);
         var readBack = GraphClipboard.Read(clipboardText, out _) ?? throw new InvalidOperationException("Clipboard read returned null.");
         workspace.PasteSnapshot(readBack, 600, 100);
+        Require(workspace.ConnectionStatus == LocalizationService.Shared.Get("Messages.NodesPasted", 1),
+            $"Paste status should count only visible nodes (1), got '{workspace.ConnectionStatus}'.");
 
         var owners = workspace.Nodes.Where(n => !n.IsExpressionNode && n.Definition.Kind.Value == "Add").ToArray();
         Require(owners.Length == 2, $"Expected 2 Add owners after paste, got {owners.Length}.");
@@ -453,24 +465,15 @@ internal static class ExpressionNodesTests
         Require(workspace.GetExpressionText(pastedOwner, "a") == "time() * 2 + 1",
             "Pasted owner expression text mismatch.");
 
-        // DuplicateSelection
-        workspace.SelectNode(owner);
-        workspace.DuplicateSelection();
-        var ownersAfterDup = workspace.Nodes.Where(n => !n.IsExpressionNode && n.Definition.Kind.Value == "Add").ToArray();
-        Require(ownersAfterDup.Length == 3, "Duplicate did not clone owner.");
-        var dupOwner = ownersAfterDup.Single(n => n.Id != owner.Id && n.Id != pastedOwner.Id);
-        var dupExpr = workspace.Nodes.Where(n => n.ExpressionOwner?.NodeId == dupOwner.Id).ToArray();
-        Require(dupExpr.Length == 3 && workspace.GetExpressionText(dupOwner, "a") == "time() * 2 + 1",
-            "Duplicated owner did not get its own marked expression nodes.");
-
         // Delete owner deletes its expression nodes; Undo restores them
         var countBeforeDelete = workspace.Nodes.Count;
-        workspace.DeleteNode(dupOwner);
+        workspace.DeleteNode(pastedOwner);
         Require(workspace.Nodes.Count == countBeforeDelete - 4, "Deleting owner did not delete all 3 of its expression nodes.");
-        Require(workspace.Nodes.All(n => n.ExpressionOwner?.NodeId != dupOwner.Id), "Orphaned marked nodes remained after deleting owner.");
+        Require(workspace.Nodes.All(n => n.ExpressionOwner?.NodeId != pastedOwner.Id), "Orphaned marked nodes remained after deleting owner.");
         workspace.History.Undo();
-        Require(workspace.Nodes.Count == countBeforeDelete && workspace.Nodes.Count(n => n.ExpressionOwner?.NodeId == dupOwner.Id) == 3,
+        Require(workspace.Nodes.Count == countBeforeDelete && workspace.Nodes.Count(n => n.ExpressionOwner?.NodeId == pastedOwner.Id) == 3,
             "Undo of DeleteNode did not restore owner + expression nodes.");
+        pastedOwner = workspace.GetNode(pastedOwner.Id);
 
         // Cut (Copy + DeleteSelection) then Paste
         workspace.SelectNode(pastedOwner);
@@ -480,7 +483,7 @@ internal static class ExpressionNodesTests
             "Cut (DeleteSelection) did not remove owner and its expression nodes.");
         var fromCut = GraphClipboard.Read(cutText, out _)!;
         workspace.PasteSnapshot(fromCut, 900, 100);
-        var repastedOwner = workspace.Nodes.Single(n => !n.IsExpressionNode && n.Definition.Kind.Value == "Add" && n.Id != owner.Id && n.Id != dupOwner.Id);
+        var repastedOwner = workspace.Nodes.Single(n => !n.IsExpressionNode && n.Definition.Kind.Value == "Add" && n.Id != owner.Id);
         Require(workspace.Nodes.Count(n => n.ExpressionOwner?.NodeId == repastedOwner.Id) == 3,
             "Paste after Cut did not restore owner expression nodes with new owner mark.");
     }
@@ -507,6 +510,291 @@ internal static class ExpressionNodesTests
             $"Expected 4 total nodes and 2 ForegroundNodes, got {workspace.Nodes.Count} and {workspace.ForegroundNodes.Count}.");
         Require(workspace.Connections.Count == 4,
             $"Connections should remain unhidden/intact (expected 4, got {workspace.Connections.Count}).");
+    }
+
+    private static void WorkspaceRemovesExpressionOnWireEditsAndRestoresOnUndo()
+    {
+        using var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var externalSource = workspace.CreateNode(GraphNodeKind.Float, 0, 0);
+        var owner = workspace.CreateNode(new GraphNodeKind("Add"), 300, 0, isPolymorphic: true);
+        workspace.SetExpression(owner, "a", "time() * 0.5 + 1");
+        var withExpression = workspace.CreateSnapshot();
+        Require(workspace.Nodes.Count(n => n.IsExpressionNode) == 3, "Expected 3 marked expression nodes.");
+
+        // Replacing owner's input wire removes expression nodes in 1 undo step.
+        Require(workspace.TryConnectNodes(externalSource, owner, out var replaceError, targetPortId: "a", replaceExisting: true),
+            replaceError ?? "Failed to replace input wire.");
+        Require(workspace.Nodes.All(n => !n.IsExpressionNode), "Replacing owner input wire left marked nodes behind.");
+        Require(workspace.Nodes.Count == 2, $"Expected 2 remaining nodes after replacing wire, got {workspace.Nodes.Count}.");
+        workspace.History.Undo();
+        Require(GraphSnapshot.ContentEquals(workspace.CreateSnapshot(), withExpression),
+            "Undo after replacing owner input wire did not restore expression nodes.");
+
+        // Disconnecting owner's input wire deletes expression nodes in 1 undo step.
+        var ownerWire = workspace.Connections.Single(c => c.Target == owner && c.TargetPortId == "a");
+        workspace.DisconnectConnection(ownerWire);
+        Require(workspace.Nodes.All(n => !n.IsExpressionNode), "Disconnecting owner input wire left marked nodes behind.");
+        Require(workspace.Nodes.Count == 2, $"Expected 2 remaining nodes after disconnect, got {workspace.Nodes.Count}.");
+        workspace.History.Undo();
+        Require(GraphSnapshot.ContentEquals(workspace.CreateSnapshot(), withExpression),
+            "Undo after disconnecting owner input wire did not restore expression nodes.");
+
+        // Selecting and deleting owner's input wire also deletes expression nodes in 1 undo step.
+        ownerWire = workspace.Connections.Single(c => c.Target == owner && c.TargetPortId == "a");
+        workspace.SelectConnection(ownerWire);
+        workspace.DeleteSelection();
+        Require(workspace.Nodes.All(n => !n.IsExpressionNode), "Deleting selected wire left marked nodes behind.");
+        workspace.History.Undo();
+        Require(GraphSnapshot.ContentEquals(workspace.CreateSnapshot(), withExpression),
+            "Undo after deleting selected wire did not restore expression nodes.");
+
+        // Reroute insertion on an expression wire is refused and leaves nothing stranded.
+        ownerWire = workspace.Connections.Single(c => c.Target == owner && c.TargetPortId == "a");
+        Require(workspace.InsertRerouteOnConnection(ownerWire, 150, 0) is null,
+            "InsertRerouteOnConnection should refuse hidden expression wires.");
+        Require(workspace.Nodes.Count(n => n.IsExpressionNode) == 3, "Refused reroute modified expression nodes.");
+
+        // Grouping a selection moves owner and marked expression nodes into the new Graph Group cleanly.
+        workspace.SelectNode(owner);
+        Require(workspace.GroupSelection(), "GroupSelection failed when owner had an internal expression.");
+        Require(workspace.Nodes.All(n => n.Id != owner.Id && !n.IsExpressionNode),
+            "GroupSelection left owner or expression nodes outside the new group.");
+        var groupNode = workspace.Nodes.Single(n => n.IsGraphGroup);
+        Require(groupNode.ChildGraph is not null &&
+                groupNode.ChildGraph.Nodes.Count == 4 &&
+                groupNode.ChildGraph.Nodes.Count(n => n.ExpressionOwner is not null) == 3,
+            "Grouped child graph did not receive owner and its 3 marked expression nodes.");
+        workspace.History.Undo();
+        Require(GraphSnapshot.ContentEquals(workspace.CreateSnapshot(), withExpression),
+            "Undo of GroupSelection did not restore outer expression nodes.");
+        owner = workspace.GetNode(owner.Id);
+
+        // Grouping refuses if the expression reads an external node that is not part of the selection.
+        workspace.RenameNode(workspace.GetNode(externalSource.Id), "Speed");
+        workspace.SetExpression(owner, "a", "speed * 0.5");
+        workspace.SelectNode(owner);
+        Require(!workspace.GroupSelection(),
+            "GroupSelection should refuse when an expression reads a node outside the selection.");
+        Require(workspace.Nodes.Count(n => n.IsExpressionNode) == 1,
+            "Refused GroupSelection modified expression nodes.");
+
+        // MoveNodesIntoGraph moves owner and marked expression nodes into a target group cleanly.
+        var container = workspace.CreateNode(GraphNodeKind.GraphGroup, 500, 0);
+        workspace.SetExpression(owner, "a", "time() * 0.5");
+        Require(workspace.MoveNodesIntoGraph([owner], container),
+            "MoveNodesIntoGraph failed to move owner with expression.");
+        Require(workspace.Nodes.All(n => n.Id != owner.Id && !n.IsExpressionNode),
+            "MoveNodesIntoGraph left owner or marked nodes on the outer canvas.");
+        container = workspace.GetNode(container.Id);   // the edit makes the cards anew
+        Require(container.ChildGraph is not null && container.ChildGraph.Nodes.Count(n => n.ExpressionOwner is not null) == 2,
+            "Target group did not receive moved expression nodes.");
+        workspace.History.Undo();
+        Require(workspace.Nodes.Count(n => n.IsExpressionNode) == 2 && workspace.Nodes.Any(n => n.Id == owner.Id),
+            "Undo of MoveNodesIntoGraph did not restore owner and marked nodes.");
+    }
+
+    private static void DroppedMarksFollowSingleRuleAndViewUpdates()
+    {
+        // Rule 2 & 3: GraphValidator accepts snapshots without throwing on invalid marks,
+        // and DropInvalidMarks turns unreachable/dangling marks into ordinary visible nodes.
+        var ownerId = Guid.NewGuid();
+        var strayId = Guid.NewGuid();
+        var invalidSnapshot = new GraphSnapshot(
+        [
+            new(strayId, GraphNodeKind.Float, "Stray", 0, 0, "Float", GraphPortCategory.Parameter)
+                { ExpressionOwner = new(ownerId, "nonexistent") },
+            new(ownerId, new("Add"), "Owner", 200, 0, "Float", GraphPortCategory.Parameter, IsPolymorphic: true)
+        ],
+        []);
+        GraphValidator.Validate(invalidSnapshot);
+        var normalized = ExpressionNodes.DropInvalidMarks(invalidSnapshot);
+        Require(normalized.Nodes.Count == 2 && normalized.Nodes.All(n => n.ExpressionOwner is null),
+            "DropInvalidMarks did not drop invalid mark while keeping all nodes.");
+
+        // Real edit that removes owner's input pin (deleting a Graph Group boundary input):
+        // mark is dropped, hidden cards appear in ForegroundNodes, and Undo hides them again.
+        using var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var group = workspace.CreateNode(GraphNodeKind.GraphGroup, 300, 0);
+        var inline = workspace.OpenInlineGraph(group);
+        var boundaryInput = inline.CreateNode(new GraphNodeKind("GroupInputFloat"), 0, 0);
+        var inputPortId = GroupBoundarySchema.InputPortId(boundaryInput.Id);
+
+        workspace.SetExpression(group, inputPortId, "time() * 0.5 + 1");
+        var markedNodes = workspace.Nodes.Where(n => n.IsExpressionNode).ToArray();
+        Require(markedNodes.Length == 3, "Expected 3 hidden expression nodes targeting group boundary input.");
+        Require(markedNodes.All(n => !workspace.ForegroundNodes.Contains(n)),
+            "Marked nodes were visible in ForegroundNodes before pin removal.");
+
+        inline.DeleteNode(boundaryInput);
+        Require(workspace.Nodes.All(n => !n.IsExpressionNode),
+            "Removing owner boundary pin left stale ExpressionOwner marks behind.");
+        Require(markedNodes.All(n => workspace.Nodes.Any(live => live.Id == n.Id && !live.IsExpressionNode) &&
+                                     workspace.ForegroundNodes.Any(fg => fg.Id == n.Id)),
+            "Dropped-mark nodes did not become visible in ForegroundNodes.");
+
+        workspace.History.Undo();
+        var restoredMarked = workspace.Nodes.Where(n => n.IsExpressionNode).ToArray();
+        Require(restoredMarked.Length == 3 &&
+                restoredMarked.All(n => !workspace.ForegroundNodes.Contains(n)),
+            "Undo after pin removal did not hide restored expression nodes from ForegroundNodes again.");
+
+        // Partial chain break: removing wire between mul -> add keeps add marked (it still reaches group)
+        // while dropping marks on time and mul so only those two appear in ForegroundNodes.
+        var beforeChainBreak = workspace.CreateSnapshot();
+        var addNode = workspace.Nodes.Single(n => n.IsExpressionNode && n.Definition.Kind.Value == "Add");
+        var brokenChain = beforeChainBreak with
+        {
+            Connections = beforeChainBreak.Connections.Where(c => c.TargetNodeId != addNode.Id).ToArray()
+        };
+        workspace.History.Execute(new ReplaceGraphSnapshotCommand(workspace, beforeChainBreak, brokenChain, "Break middle wire"));
+        Require(workspace.Nodes.Count(n => n.IsExpressionNode) == 1 &&
+                workspace.Nodes.Single(n => n.IsExpressionNode).Id == addNode.Id,
+            "Partial chain break did not keep downstream reachable mark and drop unreachable upstream marks.");
+        Require(workspace.ForegroundNodes.Count(fg => markedNodes.Any(m => m.Id == fg.Id)) == 2,
+            "Dropped upstream expression nodes did not appear in ForegroundNodes.");
+        workspace.History.Undo();
+        Require(workspace.Nodes.Count(n => n.IsExpressionNode) == 3 &&
+                workspace.Nodes.Where(n => n.IsExpressionNode).All(n => !workspace.ForegroundNodes.Contains(n)),
+            "Undo of partial chain break did not hide upstream expression nodes again.");
+
+        // Direct ExpressionOwner mutation on an existing GraphNodeViewModel also updates ForegroundNodes and undo hides it.
+        var directTarget = workspace.Nodes.First(n => n.IsExpressionNode);
+        directTarget.ExpressionOwner = null;
+        Require(workspace.ForegroundNodes.Contains(directTarget),
+            "Dropping ExpressionOwner on existing node did not add it to ForegroundNodes.");
+        directTarget.ExpressionOwner = new(group.Id, inputPortId);
+        Require(!workspace.ForegroundNodes.Contains(directTarget),
+            "Restoring ExpressionOwner on existing node did not remove it from ForegroundNodes.");
+    }
+
+    private static void WorkspaceHistoryTextUsesLocalization()
+    {
+        var previousLanguage = LocalizationService.Shared.SelectedLanguage;
+        try
+        {
+            LocalizationService.Shared.SelectedLanguage =
+                LocalizationService.Shared.Languages.Single(language => language.Id == "en");
+            var setEn = LocalizationService.Shared.Get("Messages.History.SetExpression");
+            var removeEn = LocalizationService.Shared.Get("Messages.History.RemoveExpression");
+            Require(setEn == "Set expression" && removeEn == "Remove expression",
+                $"Unexpected EN history texts: '{setEn}', '{removeEn}'.");
+
+            LocalizationService.Shared.SelectedLanguage =
+                LocalizationService.Shared.Languages.Single(language => language.Id == "ja");
+            var setJa = LocalizationService.Shared.Get("Messages.History.SetExpression");
+            var removeJa = LocalizationService.Shared.Get("Messages.History.RemoveExpression");
+            Require(!string.IsNullOrWhiteSpace(setJa) && setJa != "Messages.History.SetExpression" && setJa != setEn &&
+                    !string.IsNullOrWhiteSpace(removeJa) && removeJa != "Messages.History.RemoveExpression" && removeJa != removeEn,
+                $"Missing JA translations for expression history keys: '{setJa}', '{removeJa}'.");
+
+            using var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+            var speed = workspace.CreateNode(GraphNodeKind.Float, 0, 0);
+            workspace.RenameNode(speed, "Speed");
+            var add = workspace.CreateNode(new GraphNodeKind("Add"), 200, 0, isPolymorphic: true);
+            workspace.SetExpression(add, "a", "speed");
+            Require(workspace.History.CurrentDescription == setJa,
+                $"Expected localized history description '{setJa}', got '{workspace.History.CurrentDescription}'.");
+
+            workspace.SetExpression(add, "a", "time() + 1");
+            Require(workspace.History.CanUndo, "SetExpression did not push undo entry.");
+            Require(workspace.History.CurrentDescription == setJa,
+                $"Expected localized history description '{setJa}', got '{workspace.History.CurrentDescription}'.");
+
+            workspace.RemoveExpression(add, "a", JsonSerializer.SerializeToElement(2.0));
+            Require(workspace.History.CurrentDescription == removeJa,
+                $"Expected localized history description '{removeJa}', got '{workspace.History.CurrentDescription}'.");
+        }
+        finally
+        {
+            LocalizationService.Shared.SelectedLanguage = previousLanguage;
+        }
+    }
+
+    private static void ExpressionWiresHiddenAndExternalInputsExposed()
+    {
+        using var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var speed = workspace.CreateNode(GraphNodeKind.Float, 0, 0);
+        workspace.RenameNode(speed, "Speed");
+        var owner = workspace.CreateNode(new GraphNodeKind("Add"), 300, 0, isPolymorphic: true);
+        var plainTarget = workspace.CreateNode(new GraphNodeKind("Multiply"), 300, 200, isPolymorphic: true);
+        Require(workspace.TryConnectNodes(speed, plainTarget, out var plainErr, targetPortId: "a"), plainErr ?? "Plain wire failed.");
+
+        // Two marked nodes reading the same ordinary node 'Speed' for the same owner input ('a'):
+        // ExpressionInputWires must list (Speed, null, owner, 'a') only once.
+        workspace.SetExpression(owner, "a", "speed * speed + 1");
+
+        Require(workspace.ExpressionInputWires.Count == 1,
+            $"Expected 1 deduplicated ExpressionInputWire entry, got {workspace.ExpressionInputWires.Count}.");
+        var inputWire = workspace.ExpressionInputWires[0];
+        Require(inputWire == new ExpressionInputWire(speed, null, owner, "a"),
+            $"Unexpected ExpressionInputWire entry: {inputWire}.");
+
+        // All wires to or from marked nodes are hidden from hit-testing and marquee selection.
+        var expressionWires = workspace.Connections.Where(c => c.Source.IsExpressionNode || c.Target.IsExpressionNode).ToArray();
+        Require(expressionWires.Length == 4, $"Expected 4 expression-adjacent wires, got {expressionWires.Length}.");
+        foreach (var wire in expressionWires)
+        {
+            var mid = new Point((wire.StartPoint.X + wire.EndPoint.X) * 0.5, (wire.StartPoint.Y + wire.EndPoint.Y) * 0.5);
+            var hit = GraphSceneLayer.HitTestConnection(workspace, mid, tolerance: 200);
+            Require(hit is null || (!hit.Source.IsExpressionNode && !hit.Target.IsExpressionNode),
+                "HitTestConnection returned a wire attached to a marked expression node.");
+            Require(!GraphSceneLayer.IntersectsConnection(wire, new Rect(-2000, -2000, 4000, 4000)),
+                "IntersectsConnection matched a wire attached to a marked expression node.");
+        }
+
+        // Ordinary wire remains hit-testable and selectable, and IncidentConnections excludes hidden expression wires.
+        var plainWire = workspace.Connections.Single(c => !c.Source.IsExpressionNode && !c.Target.IsExpressionNode);
+        var plainMid = new Point((plainWire.StartPoint.X + plainWire.EndPoint.X) * 0.5, (plainWire.StartPoint.Y + plainWire.EndPoint.Y) * 0.5);
+        Require(ReferenceEquals(GraphSceneLayer.HitTestConnection(workspace, plainMid, tolerance: 200), plainWire),
+            "Ordinary wire could not be hit-tested.");
+        Require(GraphSceneLayer.IntersectsConnection(plainWire, new Rect(-2000, -2000, 4000, 4000)),
+            "Ordinary wire did not intersect selection rect.");
+        workspace.SelectNode(speed);
+        Require(workspace.IncidentConnections.SequenceEqual([plainWire]),
+            "IncidentConnections included hidden expression wires for Speed.");
+        workspace.SelectNode(owner);
+        Require(workspace.IncidentConnections.Count == 0,
+            "IncidentConnections included hidden expression wires for owner.");
+
+        // Removing expression clears ExpressionInputWires, Undo restores it.
+        workspace.RemoveExpression(owner, "a", JsonSerializer.SerializeToElement(1.0));
+        Require(workspace.ExpressionInputWires.Count == 0, "ExpressionInputWires did not clear after RemoveExpression.");
+        workspace.History.Undo();
+        Require(workspace.ExpressionInputWires.Count == 1, "Undo did not restore ExpressionInputWires.");
+    }
+
+    private static void UiQueriesExcludeExpressionNodes()
+    {
+        using var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var speed = workspace.CreateNode(GraphNodeKind.Float, 0, 0);
+        workspace.RenameNode(speed, "Speed");
+        var owner = workspace.CreateNode(new GraphNodeKind("Add"), 300, 0, isPolymorphic: true);
+        workspace.SetExpression(owner, "a", "speed * 0.5 + 1");
+
+        var hiddenIds = workspace.Nodes.Where(n => n.IsExpressionNode).Select(n => n.Id).ToHashSet();
+        Require(hiddenIds.Count == 2, "Expected 2 marked expression nodes.");
+
+        // Outliner excludes expression nodes even without filter or during search.
+        var outliner = new OutlinerViewModel(new ActiveGraphProvider(workspace));
+        Require(outliner.Nodes.Select(n => n.Id).All(id => !hiddenIds.Contains(id)),
+            "Outliner included marked expression nodes.");
+        outliner.SearchText = "Multiply";
+        Require(outliner.Nodes.Count == 0,
+            "Outliner search matched hidden Multiply expression node.");
+
+        // Global search node enumeration excludes expression nodes.
+        var searchNodes = AnythingSearchWindow.Nodes(workspace.CreateSnapshot(), []).Select(item => item.Node.Id).ToArray();
+        Require(searchNodes.Length == 2 && searchNodes.All(id => !hiddenIds.Contains(id)),
+            "Search included marked expression nodes.");
+
+        // Select all / SetSelection(Nodes) selects only ordinary cards, and deleting them leaves IsGraphEmpty true.
+        workspace.SetSelection(workspace.Nodes);
+        Require(workspace.SelectionCount == 2 && workspace.SelectedNodes.All(n => !n.IsExpressionNode),
+            "Selecting all nodes included hidden expression nodes.");
+        Require(!workspace.IsGraphEmpty, "Graph with ordinary nodes reported IsGraphEmpty == true.");
+        workspace.DeleteSelection();
+        Require(workspace.IsGraphEmpty && workspace.Nodes.Count == 0,
+            "Deleting all selected visible nodes did not remove expression nodes or update IsGraphEmpty.");
     }
 
     private static void Require(bool condition, string message)

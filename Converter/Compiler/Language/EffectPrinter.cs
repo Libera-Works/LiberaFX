@@ -28,7 +28,7 @@ public static class EffectPrinter
         ArgumentNullException.ThrowIfNull(graph);
         known ??= graph.Lines;
         var loose = known?.Loose;
-        graph = EffectForm.Of(graph);
+        graph = ExpressionNodes.DropInvalidMarks(EffectForm.Of(graph));
         var root = new Scope(graph, null, known?.Names ?? new Dictionary<Guid, string>(), 0);
         var lines = new Dictionary<Guid, string>();
         for (var turn = 0; ; turn++)
@@ -64,7 +64,7 @@ public static class EffectPrinter
         GraphNodeKind? ownerKind,
         IReadOnlyDictionary<Guid, string>? known)
     {
-        graph = EffectForm.Of(graph);
+        graph = ExpressionNodes.DropInvalidMarks(EffectForm.Of(graph));
         var scope = new Scope(graph, ownerKind, known ?? graph.Lines?.Names ?? new Dictionary<Guid, string>(), ownerKind is null ? 0 : 1);
         var names = new Dictionary<Guid, string>();
         scope.Collect(names);

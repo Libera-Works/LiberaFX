@@ -52,6 +52,7 @@ public sealed class GraphInteractionOverlay : Control
         }
         foreach (var connection in _connections)
         {
+            if (connection.Source.IsExpressionNode || connection.Target.IsExpressionNode) continue;
             if (editor.GraphPointToOverlay(connection.StartPoint, this) is { } start &&
                 editor.GraphPointToOverlay(connection.EndPoint, this) is { } end)
             {

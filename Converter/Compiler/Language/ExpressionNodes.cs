@@ -50,7 +50,7 @@ internal static class ExpressionNodes
         var nonComments = baseNodes.Where(node => node.Kind != GraphNodeKind.Comment)
             .Select(node => (node, EffectReader.IsClosed(node.Kind))).ToArray();
         var lineNames = LineNames.Of(nonComments, baseWires,
-            knownNames ?? graph.Lines?.Names ?? new Dictionary<Guid, string>(), root: graphOwner is null);
+            knownNames ?? graph.Lines?.Names ?? new Dictionary<Guid, string>(), root: graphOwner is null, nameUnwired: true);
         var idToName = new Dictionary<Guid, string>(nonComments.Length);
         var takenNames = new HashSet<string>(lineNames, StringComparer.Ordinal);
         for (var index = 0; index < nonComments.Length; index++)
@@ -227,6 +227,121 @@ internal static class ExpressionNodes
         while (added);
         return ids;
     }
+
+    public static GraphSnapshot DropInvalidMarks(GraphSnapshot snapshot, bool dropChildren = true)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        var changed = false;
+        var nodes = snapshot.Nodes;
+        if (dropChildren && nodes.Any(node => node.ChildGraph is not null))
+        {
+            var updatedChildren = new GraphNodeSnapshot[nodes.Count];
+            for (var index = 0; index < nodes.Count; index++)
+            {
+                var node = nodes[index];
+                if (node.ChildGraph is not null)
+                {
+                    var normalizedChild = DropInvalidMarks(node.ChildGraph, dropChildren: true);
+                    if (!ReferenceEquals(normalizedChild, node.ChildGraph))
+                    {
+                        node = node with { ChildGraph = normalizedChild };
+                        changed = true;
+                    }
+                }
+                updatedChildren[index] = node;
+            }
+            if (changed) nodes = updatedChildren;
+        }
+
+        if (!nodes.Any(node => node.ExpressionOwner is not null))
+            return changed ? snapshot with { Nodes = nodes } : snapshot;
+
+        var byId = nodes.ToDictionary(node => node.Id);
+        var effectiveDefinitions = new Dictionary<Guid, GraphNodeDefinition>(nodes.Count);
+        foreach (var node in nodes)
+        {
+            if (GraphNodeDefinition.TryFind(node.Kind.Value, out var definition) && definition is not null)
+                effectiveDefinitions[node.Id] = EffectiveDefinition(definition, node);
+        }
+
+        var incomingByTarget = snapshot.Connections.ToLookup(edge => edge.TargetNodeId);
+        var validMarkedIds = new HashSet<Guid>();
+        var candidateOwners = nodes
+            .Select(node => node.ExpressionOwner)
+            .OfType<ExpressionOwner>()
+            .Distinct()
+            .ToArray();
+
+        bool IsEligibleMarkedNode(Guid nodeId, ExpressionOwner mark) =>
+            nodeId != mark.NodeId &&
+            byId.TryGetValue(nodeId, out var candidate) &&
+            candidate.ExpressionOwner == mark &&
+            candidate.Kind != GraphNodeKind.Comment &&
+            (!effectiveDefinitions.TryGetValue(candidate.Id, out var candidateDefinition) ||
+             !UnknownNodes.IsUnknown(candidateDefinition));
+
+        foreach (var mark in candidateOwners)
+        {
+            if (mark.NodeId == Guid.Empty ||
+                !byId.TryGetValue(mark.NodeId, out var owner) ||
+                owner.Kind == GraphNodeKind.Comment ||
+                !effectiveDefinitions.TryGetValue(owner.Id, out var ownerDefinition) ||
+                UnknownNodes.IsUnknown(ownerDefinition) ||
+                !GraphValidator.HasExpressionInput(ownerDefinition, mark.PortId))
+                continue;
+
+            var queue = new Queue<Guid>();
+            foreach (var edge in incomingByTarget[owner.Id])
+            {
+                if (edge.TargetPortId == mark.PortId &&
+                    IsEligibleMarkedNode(edge.SourceNodeId, mark) &&
+                    validMarkedIds.Add(edge.SourceNodeId))
+                {
+                    queue.Enqueue(edge.SourceNodeId);
+                }
+            }
+
+            while (queue.Count > 0)
+            {
+                var current = queue.Dequeue();
+                foreach (var edge in incomingByTarget[current])
+                {
+                    if (IsEligibleMarkedNode(edge.SourceNodeId, mark) &&
+                        validMarkedIds.Add(edge.SourceNodeId))
+                    {
+                        queue.Enqueue(edge.SourceNodeId);
+                    }
+                }
+            }
+        }
+
+        var dropped = false;
+        var resultNodes = new GraphNodeSnapshot[nodes.Count];
+        for (var index = 0; index < nodes.Count; index++)
+        {
+            var node = nodes[index];
+            if (node.ExpressionOwner is not null && !validMarkedIds.Contains(node.Id))
+            {
+                resultNodes[index] = node with { ExpressionOwner = null };
+                dropped = true;
+            }
+            else
+            {
+                resultNodes[index] = node;
+            }
+        }
+
+        if (!dropped)
+            return changed ? snapshot with { Nodes = nodes } : snapshot;
+        return snapshot with { Nodes = resultNodes };
+    }
+
+    private static GraphNodeDefinition EffectiveDefinition(GraphNodeDefinition definition, GraphNodeSnapshot node) =>
+        GroupBoundarySchema.Effective(SpawnableGroupSchema.Effective(
+            DynamicPinSchema.Effective(SequenceSchema.Effective(GameIoSchema.Effective(
+                RenderNodeSchema.Effective(definition, node.Parameters), node.Parameters), node.Parameters),
+                node.Parameters),
+            node.ChildGraph), node.ChildGraph);
 
     private static (GraphNodeSnapshot Node, NodePins Pins, bool Closed) ResolveSource(
         WireOperand value,

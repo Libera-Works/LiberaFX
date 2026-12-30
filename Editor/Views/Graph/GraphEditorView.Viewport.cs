@@ -63,6 +63,7 @@ public partial class GraphEditorView : UserControl
 
         foreach (var connection in graph.Connections)
         {
+            if (connection.Source.IsExpressionNode || connection.Target.IsExpressionNode) continue;
             var start = connection.StartPoint;
             var end = connection.EndPoint;
             var offset = Math.Max(48, Math.Abs(end.X - start.X) * 0.5);
@@ -262,12 +263,12 @@ public partial class GraphEditorView : UserControl
     {
         if (DataContext is not GraphWorkspaceViewModel graph) return;
         InitializeViewport();
-        FrameNodes(graph.Nodes);
+        FrameNodes(graph.Nodes.Where(node => !node.IsExpressionNode));
     }
 
     private void FrameNodes(IEnumerable<GraphNodeViewModel> nodes, double maximumZoom = double.MaxValue)
     {
-        var selected = nodes.ToHashSet();
+        var selected = nodes.Where(node => !node.IsExpressionNode).ToHashSet();
         if (selected.Count == 0) return;
         var views = GraphCanvas.GetVisualDescendants().OfType<GraphNodeView>()
             .Where(view => view.DataContext is GraphNodeViewModel node && selected.Contains(node)).ToArray();

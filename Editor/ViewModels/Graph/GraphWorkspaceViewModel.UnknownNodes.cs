@@ -22,7 +22,7 @@ public sealed partial class GraphWorkspaceViewModel
         var current = CreateCurrentSnapshot();
         var before = CreateSnapshot();
         var updated = UnknownNodes.Replace(current, node.Id, definition, out var dropped);
-        var after = ReplaceGraph(before, _graphPath, 0, updated);
+        var after = Converter.Language.ExpressionNodes.DropInvalidMarks(ReplaceGraph(before, _graphPath, 0, updated));
         ValidateSnapshot(after);
         ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after,
             LocalizationService.Shared.Get("Editor.UnknownNode.ReplaceHistory")));

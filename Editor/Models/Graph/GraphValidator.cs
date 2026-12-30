@@ -203,15 +203,6 @@ public static class GraphValidator
                 throw new InvalidDataException("A Signal output can have only one destination. Use a Sequence node to branch.");
         }
 
-        foreach (var node in snapshot.Nodes)
-        {
-            if (node.ExpressionOwner is not { } exprOwner) continue;
-            if (exprOwner.NodeId == Guid.Empty || exprOwner.NodeId == node.Id ||
-                !nodes.TryGetValue(exprOwner.NodeId, out _) ||
-                !HasExpressionInput(effectiveDefinitions[exprOwner.NodeId], exprOwner.PortId))
-                throw new InvalidDataException($"The project contains an invalid expression owner on '{node.Name}'.");
-        }
-
         static string GetRerouteName(GraphNodeSnapshot node) =>
             node.Parameters?.FirstOrDefault(parameter => parameter.Id == "name")?.Value is
                 { ValueKind: System.Text.Json.JsonValueKind.String } value

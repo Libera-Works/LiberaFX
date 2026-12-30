@@ -2,11 +2,61 @@ using System.Text.Json;
 using LiberaFx.Converter.Language;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Settings;
 
 namespace LiberaFx.ViewModels.Graph;
 
+public sealed record ExpressionInputWire(
+    GraphNodeViewModel SourceNode,
+    string? SourcePortId,
+    GraphNodeViewModel OwnerNode,
+    string? OwnerPortId);
+
 public sealed partial class GraphWorkspaceViewModel
 {
+    private IReadOnlyList<ExpressionInputWire> _expressionInputWires = [];
+
+    /// <summary>Unique (source, source port, owner, owner input) entries for wires from ordinary nodes into marked expression nodes.</summary>
+    public IReadOnlyList<ExpressionInputWire> ExpressionInputWires => _expressionInputWires;
+
+    private void RefreshExpressionInputWires()
+    {
+        if (Connections.Count == 0 || Nodes.Count == 0)
+        {
+            if (_expressionInputWires.Count == 0) return;
+            _expressionInputWires = [];
+            OnPropertyChanged(nameof(ExpressionInputWires));
+            return;
+        }
+        var byId = Nodes.ToDictionary(node => node.Id);
+        var list = new List<ExpressionInputWire>();
+        var seen = new HashSet<ExpressionInputWire>();
+        foreach (var connection in Connections)
+        {
+            if (connection.Source.IsExpressionNode ||
+                connection.Target.ExpressionOwner is not { } ownerRef ||
+                !byId.TryGetValue(ownerRef.NodeId, out var owner))
+            {
+                continue;
+            }
+            var item = new ExpressionInputWire(connection.Source, connection.SourcePortId, owner, ownerRef.PortId);
+            if (seen.Add(item))
+                list.Add(item);
+        }
+        if (_expressionInputWires.SequenceEqual(list)) return;
+        _expressionInputWires = list.AsReadOnly();
+        OnPropertyChanged(nameof(ExpressionInputWires));
+    }
+
+    internal void SyncExpressionMarks(GraphSnapshot normalizedLevel)
+    {
+        var byId = normalizedLevel.Nodes.ToDictionary(node => node.Id, node => node.ExpressionOwner);
+        foreach (var node in Nodes)
+        {
+            if (byId.TryGetValue(node.Id, out var owner))
+                node.ExpressionOwner = owner;
+        }
+    }
     public string? GetExpressionText(GraphNodeViewModel owner, string? portId)
     {
         if (!Nodes.Contains(owner)) return null;
@@ -81,16 +131,12 @@ public sealed partial class GraphWorkspaceViewModel
 
         if (commands.Count > 0)
         {
-            ExecuteEdit(commands.Count == 1
-                ? commands[0]
-                : new CompositeUndoableCommand("Set expression", commands));
+            ExecuteEdit(new CompositeUndoableCommand(
+                LocalizationService.Shared.Get("Messages.History.SetExpression"), commands));
         }
         RefreshTypeDiagnostics();
         if (Nodes.Contains(owner)) SelectNode(owner);
     }
-
-    public void ChangeExpression(GraphNodeViewModel owner, string? portId, string text) =>
-        SetExpression(owner, portId, text);
 
     public void RemoveExpression(GraphNodeViewModel owner, string? portId, JsonElement literalValue)
     {
@@ -127,9 +173,8 @@ public sealed partial class GraphWorkspaceViewModel
         }
 
         if (commands.Count == 0) return;
-        ExecuteEdit(commands.Count == 1
-            ? commands[0]
-            : new CompositeUndoableCommand("Remove expression", commands));
+        ExecuteEdit(new CompositeUndoableCommand(
+            LocalizationService.Shared.Get("Messages.History.RemoveExpression"), commands));
         RefreshTypeDiagnostics();
         if (Nodes.Contains(owner)) SelectNode(owner);
     }

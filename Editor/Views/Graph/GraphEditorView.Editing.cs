@@ -94,7 +94,7 @@ public partial class GraphEditorView : UserControl
         }
         else if (shortcuts.Matches("graph.all", e))
         {
-            graph.SetSelection(graph.Nodes);
+            graph.SetSelection(graph.Nodes.Where(node => !node.IsExpressionNode));
             e.Handled = true;
         }
         else if (shortcuts.Matches("graph.delete", e))

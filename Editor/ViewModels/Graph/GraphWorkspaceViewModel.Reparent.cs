@@ -12,9 +12,10 @@ public sealed partial class GraphWorkspaceViewModel
         if (!Nodes.Contains(owner) || owner.ChildGraph is null || moved.Length == 0 ||
             moved.Any(node => !Nodes.Contains(node) || ReferenceEquals(node, owner))) return false;
         var childWorkspace = OpenInlineGraph(owner);
-        if (childWorkspace.IsReadOnly || moved.Any(node => !childWorkspace.CanCreateNode(node.BaseDefinition.Kind, out _)))
+        var ids = ExpandWithOwnedExpressions(moved.Select(node => node.Id));
+        var movingNodes = Nodes.Where(node => ids.Contains(node.Id)).ToArray();
+        if (childWorkspace.IsReadOnly || movingNodes.Any(node => !childWorkspace.CanCreateNode(node.BaseDefinition.Kind, out _)))
             throw new InvalidOperationException(LocalizationService.Shared.Get("Inline.DropNotAllowed"));
-        var ids = moved.Select(node => node.Id).ToHashSet();
         var current = CreateCurrentSnapshot();
         if (current.Connections.Any(edge => ids.Contains(edge.SourceNodeId) != ids.Contains(edge.TargetNodeId)))
             throw new InvalidOperationException(LocalizationService.Shared.Get("Inline.DropExternalConnections"));

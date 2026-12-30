@@ -737,7 +737,9 @@ public static class EffectReader
             Uses(rows, nodes);
             Comments(nodes);
             var byId = rows.ToDictionary(row => row.Id, row => row.Pins.Definition);
-            return new(nodes, EffectForm.Wires(nodes, _wires, node => byId.GetValueOrDefault(node.Id)));
+            return ExpressionNodes.DropInvalidMarks(
+                new(nodes, EffectForm.Wires(nodes, _wires, node => byId.GetValueOrDefault(node.Id))),
+                dropChildren: false);
         }
 
         /// <summary>

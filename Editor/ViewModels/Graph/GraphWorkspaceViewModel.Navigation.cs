@@ -290,15 +290,16 @@ public sealed partial class GraphWorkspaceViewModel
             return false;
         }
         var selected = _selectedNodes.ToArray();
-        var ids = selected.Select(node => node.Id).ToHashSet();
+        var ids = ExpandWithOwnedExpressions(selected.Select(node => node.Id));
         if (Connections.Any(connection => ids.Contains(connection.Source.Id) != ids.Contains(connection.Target.Id)))
         {
             SetConnectionStatus("Messages.CannotGroupExternalConnections");
             return false;
         }
+        var deleted = Nodes.Where(node => ids.Contains(node.Id)).ToArray();
         var selection = CreateSelectionSnapshot();
-        var minX = selection.Nodes.Min(node => node.X);
-        var minY = selection.Nodes.Min(node => node.Y);
+        var minX = selected.Min(node => node.X);
+        var minY = selected.Min(node => node.Y);
         var child = selection with
         {
             Nodes = selection.Nodes.Select(node => node with { X = node.X - minX + 80, Y = node.Y - minY + 80 }).ToArray()
@@ -311,8 +312,8 @@ public sealed partial class GraphWorkspaceViewModel
         }
         var definition = GraphNodeDefinition.All.Single(item => item.Kind == GraphNodeKind.GraphGroup);
         var group = new GraphNodeViewModel(this, definition, definition.Name, minX, minY, childGraph: child);
-        var commands = selected.Select(node => (IUndoableCommand)new DeleteGraphNodeCommand(this, node)).ToList();
-        commands.Add(new AddGraphNodeCommand(this, group, Nodes.Count));
+        var commands = deleted.Select(node => (IUndoableCommand)new DeleteGraphNodeCommand(this, node)).ToList();
+        commands.Add(new AddGraphNodeCommand(this, group, Nodes.Count - deleted.Length));
         ExecuteEdit(new CompositeUndoableCommand(LocalizationService.Shared.Get("Messages.History.GroupNodes"), commands));
         SetConnectionStatus("Messages.NodesGrouped", selected.Length);
         return true;

@@ -40,7 +40,7 @@ public sealed partial class GraphWorkspaceViewModel
             connection.IsSelected = true;
             SelectedConnections.Add(connection);
         }
-        var selection = nodes.Where(Nodes.Contains).Distinct().ToArray();
+        var selection = nodes.Where(node => Nodes.Contains(node) && !node.IsExpressionNode).Distinct().ToArray();
         if (SelectedNode is not null)
         {
             SelectedNode.PropertyChanged -= OnSelectedNodePropertyChanged;
@@ -88,7 +88,11 @@ public sealed partial class GraphWorkspaceViewModel
 
     public void DeleteSelection()
     {
-        var selectedIds = ExpandWithOwnedExpressions(_selectedNodes.Where(Nodes.Contains).Select(node => node.Id));
+        var wireOwnedIds = SelectedConnections.Where(Connections.Contains)
+            .SelectMany(edge => CollectOwnedExpressionNodes(edge.Target.Id, edge.TargetPortId))
+            .Select(node => node.Id);
+        var selectedIds = ExpandWithOwnedExpressions(
+            _selectedNodes.Where(Nodes.Contains).Select(node => node.Id).Concat(wireOwnedIds));
         var nodes = Nodes.Where(node => selectedIds.Contains(node.Id)).ToArray();
         var wires = SelectedConnections.Where(Connections.Contains)
             .Where(edge => !selectedIds.Contains(edge.Source.Id) && !selectedIds.Contains(edge.Target.Id)).ToArray();
@@ -113,16 +117,6 @@ public sealed partial class GraphWorkspaceViewModel
         {
             ResourceIdentities = CopySelectedResourceIdentities(ids)
         };
-    }
-
-    public void DuplicateSelection(double offsetX = 40, double offsetY = 40)
-    {
-        if (IsReadOnly || !double.IsFinite(offsetX) || !double.IsFinite(offsetY)) return;
-        var snapshot = CreateSelectionSnapshot();
-        if (snapshot.Nodes.Count == 0) return;
-        var minX = snapshot.Nodes.Min(node => node.X);
-        var minY = snapshot.Nodes.Min(node => node.Y);
-        PasteSnapshot(snapshot, minX + offsetX, minY + offsetY);
     }
 
     private HashSet<Guid> ExpandWithOwnedExpressions(IEnumerable<Guid> rootIds)
@@ -319,7 +313,7 @@ public sealed partial class GraphWorkspaceViewModel
             updatedResourceIdentities: pastedIdentities);
         _nextNodeIndex += snapshot.Nodes.Count;
         SetSelection(snapshot.Nodes.Select(node => nodesByOldId[node.Id]).Where(node => !node.IsExpressionNode));
-        SetConnectionStatus("Messages.NodesPasted", snapshot.Nodes.Count);
+        SetConnectionStatus("Messages.NodesPasted", snapshot.Nodes.Count(node => node.ExpressionOwner is null));
         return pastedNodeIds;
     }
 

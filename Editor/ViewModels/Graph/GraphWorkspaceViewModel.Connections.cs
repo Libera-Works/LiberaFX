@@ -136,14 +136,20 @@ public sealed partial class GraphWorkspaceViewModel
             return true;
         }
         var commands = new List<IUndoableCommand>();
+        var owned = Array.Empty<GraphNodeViewModel>();
         if (replaceExisting &&
             (target.IsReroute || target.IsNamedRerouteDeclaration ||
              target.Definition.GetInputPortCategory(targetPortId) != GraphPortCategory.Signal))
         {
+            owned = CollectOwnedExpressionNodes(target.Id, targetPortId);
+            var ownedIds = owned.Select(node => node.Id).ToHashSet();
             var existing = Connections.Where(connection =>
-                connection.Target == target && connection.TargetPortId == targetPortId).ToArray();
+                connection.Target == target && connection.TargetPortId == targetPortId &&
+                !ownedIds.Contains(connection.Source.Id) && !ownedIds.Contains(connection.Target.Id)).ToArray();
             foreach (var old in existing)
                 commands.Add(new RemoveGraphConnectionCommand(this, old));
+            foreach (var oldNode in owned)
+                commands.Add(new DeleteGraphNodeCommand(this, oldNode));
         }
 
         if (allowAutoConversion &&
@@ -159,7 +165,7 @@ public sealed partial class GraphWorkspaceViewModel
                 midX,
                 midY,
                 id: Guid.NewGuid());
-            commands.Add(new AddGraphNodeCommand(this, converter, Nodes.Count));
+            commands.Add(new AddGraphNodeCommand(this, converter, Nodes.Count - owned.Length));
             commands.Add(new AddGraphConnectionCommand(this, source, converter,
                 targetPortId: conversionRule.InputPortId, sourcePortId: sourcePortId));
             commands.Add(new AddGraphConnectionCommand(this, converter, target,
@@ -248,6 +254,11 @@ public sealed partial class GraphWorkspaceViewModel
                 scene.Connections.Any(connection => connection.Target == target && connection.TargetPortId == targetPortId))
             {
                 error = InputTaken;
+                return error;
+            }
+            if (replaceExisting && CollectOwnedExpressionNodes(target.Id, targetPortId).Contains(source))
+            {
+                error = "A node of the replaced expression cannot be the new source.";
                 return error;
             }
         }
@@ -354,11 +365,26 @@ public sealed partial class GraphWorkspaceViewModel
 
     public void DisconnectConnection(GraphConnectionViewModel connection)
     {
-        if (Connections.Contains(connection))
+        if (!Connections.Contains(connection)) return;
+        var owned = CollectOwnedExpressionNodes(connection.Target.Id, connection.TargetPortId);
+        if (owned.Length == 0)
         {
             ExecuteEdit(new RemoveGraphConnectionCommand(this, connection));
-            SetConnectionStatus("Messages.ConnectionRemoved");
         }
+        else
+        {
+            var ownedIds = owned.Select(node => node.Id).ToHashSet();
+            var commands = new List<IUndoableCommand>();
+            var remove = new RemoveGraphConnectionCommand(this, connection);
+            if (!ownedIds.Contains(connection.Source.Id) && !ownedIds.Contains(connection.Target.Id))
+                commands.Add(remove);
+            foreach (var oldNode in owned)
+                commands.Add(new DeleteGraphNodeCommand(this, oldNode));
+            ExecuteEdit(commands.Count == 1
+                ? commands[0]
+                : new CompositeUndoableCommand(remove.Description, commands));
+        }
+        SetConnectionStatus("Messages.ConnectionRemoved");
     }
 
     /// <summary>#359: a Select without a wire takes the type of its first one (<see cref="SelectSchema"/>); its chooser takes a number or a Bool.</summary>
@@ -439,7 +465,8 @@ public sealed partial class GraphWorkspaceViewModel
         }
 
         foreach (var connection in Connections.Where(connection =>
-                     connection.Source == SelectedNode || connection.Target == SelectedNode))
+                     !connection.Source.IsExpressionNode && !connection.Target.IsExpressionNode &&
+                     (connection.Source == SelectedNode || connection.Target == SelectedNode)))
         {
             IncidentConnections.Add(connection);
         }
@@ -475,7 +502,8 @@ public sealed partial class GraphWorkspaceViewModel
 
     public GraphNodeViewModel? InsertRerouteOnConnection(GraphConnectionViewModel connection, double x, double y)
     {
-        if (IsReadOnly || !Connections.Contains(connection))
+        if (IsReadOnly || !Connections.Contains(connection) ||
+            connection.Source.IsExpressionNode || connection.Target.IsExpressionNode)
         {
             SetConnectionStatus("Messages.RerouteUnavailable");
             return null;
@@ -503,7 +531,9 @@ public sealed partial class GraphWorkspaceViewModel
 
     public void InsertReroutesOnConnections(IEnumerable<GraphConnectionViewModel> connections)
     {
-        var selected = connections.Where(Connections.Contains).Distinct().ToArray();
+        var selected = connections.Where(connection =>
+            Connections.Contains(connection) && !connection.Source.IsExpressionNode && !connection.Target.IsExpressionNode)
+            .Distinct().ToArray();
         if (selected.Length == 0)
         {
             return;
