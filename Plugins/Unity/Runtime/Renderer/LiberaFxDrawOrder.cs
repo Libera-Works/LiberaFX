@@ -218,7 +218,7 @@ namespace LiberaFx.Unity
             if (!Sorts(material) || !camera) return trueBox;
             // #162: one stack position is 1 mm in the basis' units (Core's sortOffset).
             // Far from the world's origin a float holds larger steps than that: at 20 km 2 mm, and the shift would be lost.
-            var farthest = Mathf.Max(Mathf.Abs(anchor.x), Mathf.Abs(anchor.y), Mathf.Abs(anchor.z));
+            var farthest = Mathf.Max(Mathf.Max(Mathf.Abs(anchor.x), Mathf.Abs(anchor.y)), Mathf.Abs(anchor.z)); // with three values Max makes an array
             var center = anchor + Toward(camera, anchor) * (order * Mathf.Max(Epsilon * unitsPerMetre, farthest * FloatStep));
             var extents = Vector3.Max(Abs(trueBox.max - center), Abs(trueBox.min - center));
             return new Bounds(center, extents * 2);
