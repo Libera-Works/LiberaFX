@@ -156,7 +156,7 @@ def engine_marks(_: Path) -> None:
         check(wanted in problems(unknown, godot), f'Marks: {godot} gives {problems(unknown, godot)!r}')
     check('no difference' in problems({'is': 'yes', 'from': 'code'}, {'is': 'yes', 'check': 'godot:known'}), 'Marks: a row that works everywhere')
     names = table.engine_tests()
-    check({name.partition(':')[0] for name in names} == {'unreal', 'unity', 'godot'}, f'Marks: {len(names)} engine tests found')
+    check({name.partition(':')[0] for name in names} == {'shared', 'unreal', 'unity', 'godot'}, f'Marks: {len(names)} engine tests found')
 
 
 # Plays the test program: one picture per suite, its data folder empty and its own.
