@@ -160,6 +160,7 @@
         { "run": ["{python}", "Tools/Test-LiveGameTools.py"] },
         { "run": ["{python}", "Tools/Test-EngineRunners.py"] },
         { "run": ["{python}", "Tools/Test-UnityGroups.py"] },
+        { "run": ["{python}", "Tools/Test-EngineTests.py"] },
         { "run": ["{python}", "Tools/Test-CompareEngineCaptures.py"] },
         { "run": ["{python}", "Tools/Test-ConvertGpuOperatorNames.py"] },
         { "run": ["{python}", "Tools/Test-GpuOperators.py"] },
@@ -677,7 +678,7 @@
     },
     {
       "name": "The check of the test suite runners (#315)",
-      "globs": ["Tools/Test-EngineRunners.py", "Tools/Test-UnityGroups.py", "Tools/liberatools/unity_groups.py", "Plugins/Unity/Editor/Tests/verifications.json", "Plugins/Unity/Editor/Tests/LiberaVerification.cs", "Tools/liberatools/engine_run.py", ".agents/skills/liberafx-local-test-suites/scripts/*.py"],
+      "globs": ["Tools/Test-EngineRunners.py", "Tools/Test-EngineTests.py", "Tools/Engine-Tests.py", "Tools/liberatools/engine_tests.py", "Tests/Engines/**", "Tools/Test-UnityGroups.py", "Tools/liberatools/unity_groups.py", "Plugins/Unity/Editor/Tests/verifications.json", "Plugins/Unity/Editor/Tests/LiberaVerification.cs", "Tools/liberatools/engine_run.py", ".agents/skills/liberafx-local-test-suites/scripts/*.py"],
       "suites": ["docs-links"]
     },
     {

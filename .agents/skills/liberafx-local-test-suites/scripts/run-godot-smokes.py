@@ -30,7 +30,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / 'Tools'))
-from liberatools import crash_dialogs, engine_lock, engine_run, files, memory_watch, paths, processes, quiet, test_captures, test_skips
+from liberatools import crash_dialogs, engine_lock, engine_run, engine_tests, files, memory_watch, paths, processes, quiet, test_captures, test_skips
 from liberatools.engine_run import Exit, Result, RunError
 
 GODOT = Path('Plugins/Godot')
@@ -163,6 +163,8 @@ class Runner:
         if missing:
             self.results.append(Result(name, 'FAIL', detail=f"fixture missing: {', '.join(missing)}", variant='-'))
             return
+        if entry.get('sharedTests'):
+            engine_tests.prepare(self.repo, engine_run.new_folder(artifacts))
         values = {'{fixtures}': self.options.fixtures, '{artifacts}': artifacts, '{repo}': self.repo, '{project}': root,
                   '{godot}': self.options.godot_exe, '{dll}': self.project / 'bin' / EXTENSION}
 
@@ -226,6 +228,8 @@ class Runner:
         elif reported := engine_errors(Path(f'{log}.err'), entry.get('engineErrors', [])):
             result.result = 'FAIL'
             result.detail = (f"exit 0, but Godot reported {len(reported)} error(s) that smokes.json does not expect: {' / '.join(reported[:3])}; {log}.err")
+        elif entry.get('sharedTests') and (wrong := engine_tests.wrong_answers(self.repo, self.artifacts / name)):
+            result.result, result.detail = 'FAIL', f"{len(wrong)} wrong answer(s): {' / '.join(wrong)}"
         if result.result == 'FAIL':
             result.detail += child_crash(log)
         test_captures.complete_capture(folder, result.result == 'FAIL')

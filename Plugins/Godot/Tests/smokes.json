@@ -1414,6 +1414,24 @@
       "timeoutSeconds": 180,
       "testHooks": true
     },
+    "engine_tests": {
+      "$comment": "#602: plays the scenes of Tests/Engines (docs/design/engine-tests.md); Tools/Engine-Tests.py judges the records.",
+      "sharedTests": true,
+      "files": [],
+      "repoFiles": [],
+      "testHooks": true,
+      "renderers": [
+        "forward_plus",
+        "mobile"
+      ],
+      "window": true,
+      "env": {},
+      "args": [
+        "{fixtures}",
+        "{artifacts}"
+      ],
+      "timeoutSeconds": 300
+    },
     "spread_births_smoke": {
       "files": [
         {

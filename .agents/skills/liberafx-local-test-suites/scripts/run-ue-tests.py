@@ -27,14 +27,16 @@ from collections.abc import Callable
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / 'Tools'))
-from liberatools import crash_dialogs, engine_lock, engine_run, files, memory_watch, processes, quiet, test_captures, test_skips, ue_automation_log
+from liberatools import crash_dialogs, engine_lock, engine_run, engine_tests, files, memory_watch, processes, quiet, test_captures, test_skips, ue_automation_log
 from liberatools.engine_run import Exit
 
 DEFAULT_ENGINE = 'C:/Program Files/Epic Games/UE_5.9' if processes.WINDOWS else None
+REPOSITORY_ROOT = Path(__file__).resolve().parents[4]
 EDITOR = 'Win64/UnrealEditor-Cmd.exe' if processes.WINDOWS else 'Mac/UnrealEditor-Cmd' if processes.MAC else 'Linux/UnrealEditor-Cmd'
 
 # Every fixture argument, with its file or folder in the output of regen-fixtures.
 FIXTURES = {
+    'LiberaEngineTestsFixtures': '.',
     'LiberaParticleSpriteFixtures': 'particle-sprite',
     'LiberaOpaqueBatchFixture': 'rhi/OpaqueBatch.lfxp',
     'LiberaRibbonFixture': 'rhi/Ribbon.lfxp',
@@ -119,6 +121,7 @@ GAME = ['-game', '-featureleveles31']
 RENDERER_IN_USE = 'Libera.Runtime.RendererInUse'
 # Where tests write, in the work folder.
 OUTPUTS = {
+    'LiberaEngineTestsOutput': 'engine-tests',
     'LiberaRealRenderOutput': 'rr',
     'LiberaLiveSessionRoot': 'live',
     'LiberaProceduralOutput': 'proc',
@@ -264,12 +267,15 @@ def once_more_after_a_stop(options: argparse.Namespace, editors: Callable[[], li
 def run_all(options: argparse.Namespace) -> int:
     for place in OUTPUTS.values():
         (options.output / place).mkdir(parents=True, exist_ok=True)
+    engine_tests.prepare(REPOSITORY_ROOT, options.output / OUTPUTS['LiberaEngineTestsOutput'])
     first, = once_more_after_a_stop(options, lambda: [run_editor(options, options.filter, options.log or options.output / 'ue.log', [])])
     runs = [first, *once_more_after_a_stop(options, lambda: two_step_runs(options, first)),
             *once_more_after_a_stop(options, lambda: no_graphics_run(options, first))]
     failed = [test for run in runs for test in [*run.outcome.failed, run.outcome.crash_test] if test]
     test_captures.complete_all(options.capture_name, failed)
     problems = [problem for run in runs for problem in report(run, run is first, options)]
+    if 'Libera.EngineTests' in first.outcome.completed:
+        problems += engine_tests.wrong_answers(REPOSITORY_ROOT, options.output / OUTPUTS['LiberaEngineTestsOutput'])
     for problem in problems:
         print(f'FAIL: {problem}')
     return 1 if problems else 0

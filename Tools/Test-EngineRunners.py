@@ -350,13 +350,14 @@ def unity(root: Path) -> None:
 def unity_lost_memory(root: Path) -> None:
     """Buffers that nobody released: Unity says it at its end and passes all the same."""
     repo, project = root / 'repo', unity_files(root)
-    write(repo / 'Plugins/Unity/Editor/Tests/verifications.json', json.dumps({'verifications': {'N.Good.Run': {}, 'N.Lost.Run': {}}}))
+    write(repo / 'Plugins/Unity/Editor/Tests/verifications.json', json.dumps({'verifications': {'N.Good.Run': {}, 'N.Lost.Run': {}, 'N.Shared.Run': {'sharedTests': True}}}))
     bench = Bench(root / 'bench', 'run-unity-verifications', [
         {'when': 'N.Lost.Run', 'out': ['Leak Detected : Persistent allocates 80 individual allocations. To find out more ...']}, {'when': '.'}])
     code, _ = bench.run('--unity-exe', root / 'Unity', '--unity-project', project, '--fixtures', root / 'fixtures', '--repo', repo, '--output', root / 'out', '--no-warmup')
     check(code == 1, 'Unity: a verification that leaves memory behind is no pass')
     expect('Unity, memory', results(root / 'out', 'Method'), {
-        'N.Good.Run': ('PASS', '^$'), 'N.Lost.Run': ('FAIL', '^exit 0, but memory was left behind: Persistent allocates 80 ')})
+        'N.Good.Run': ('PASS', '^$'), 'N.Lost.Run': ('FAIL', '^exit 0, but memory was left behind: Persistent allocates 80 '),
+        'N.Shared.Run': ('FAIL', '^1 wrong answer.*wrote nothing')})   # #602: the player of the shared tests ended with 0, but there is no record
 
 
 def unity_shards(root: Path) -> None:

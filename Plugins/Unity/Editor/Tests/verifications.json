@@ -474,6 +474,18 @@
       "timeoutSeconds": 600,
       "$comment": "#465: particles that stay until the effect ends, on the CPU and the GPU, beside others that disappear."
     },
+    "LiberaFx.Unity.Editor.LiberaEngineTests.Run": {
+      "sharedTests": true,
+      "group": true,
+      "loop": true,
+      "env": {
+        "LIBERAFX_ENGINE_TESTS_FIXTURES": "{fixtures}",
+        "LIBERAFX_ENGINE_TESTS_OUTPUT": "{artifacts}"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "$comment": "#602: plays the scenes of Tests/Engines (docs/design/engine-tests.md); Tools/Engine-Tests.py judges the records."
+    },
     "LiberaFx.Unity.Editor.LiberaSpreadBirthsVerification.Run": {
       "group": true,
       "loop": true,

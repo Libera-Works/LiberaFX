@@ -2195,6 +2195,24 @@
       }
     },
     {
+      "id": "shared-engine-tests",
+      "title": "Tests that are written once for every engine",
+      "group": "tooling",
+      "summary": "#602 (docs/design/engine-tests.md): a test in Tests/Engines says which effects are played and what must be true of what is read. A small player in each engine plays the scenes in one start; Tools/liberatools/engine_tests.py judges, and compares the engines with each other.",
+      "paths": [
+        "Tests/Engines/**", "Tools/Engine-Tests.py", "Tools/Test-EngineTests.py", "Tools/liberatools/engine_tests.py",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaEngineTests.cpp",
+        "Plugins/Godot/Tests/engine_tests.gd",
+        "Plugins/Unity/Editor/Tests/Host/LiberaEngineTests.cs"
+      ],
+      "dependsOn": ["runtime-host", "finish", "gpu-event-spawn", "spawn-timing", "spread-births", "particle-stay", "gpu-emitter-delta", "particle-goal", "constraints", "gpu-particles"],
+      "tests": {
+        "unreal": ["Libera.EngineTests"],
+        "godot": ["engine_tests"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run"]
+      }
+    },
+    {
       "id": "spread-births",
       "title": "Births along the way of a moving emitter",
       "group": "particles",

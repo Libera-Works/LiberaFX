@@ -37,7 +37,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / 'Tools'))
-from liberatools import crash_dialogs, engine_lock, engine_run, files, memory_watch, paths, processes, test_captures, test_skips, unity_groups, unity_project, unity_template
+from liberatools import crash_dialogs, engine_lock, engine_run, engine_tests, files, memory_watch, paths, processes, test_captures, test_skips, unity_groups, unity_project, unity_template
 from liberatools.engine_run import Exit, Result, RunError
 
 MANIFEST = 'Plugins/Unity/Editor/Tests/verifications.json'
@@ -238,6 +238,8 @@ class Runner:
         if entry.get('skip'):
             return Result(method, 'SKIP', detail=entry['skip'], condition='manifest')
         artifacts = engine_run.new_folder(self.artifacts / short)   # some entries refuse folders a previous run left
+        if entry.get('sharedTests'):
+            engine_tests.prepare(self.repo, artifacts)
         first = entry.get('after')
         if first and not any(result.test == first and result.result == 'PASS' for result in self.results):
             return Result(method, 'FAIL', detail=f'needs {first} to pass first')
@@ -271,10 +273,17 @@ class Runner:
                              'shaders': f'timeout while compiling shaders after {seconds}s (the warm-up missed a variant); {log}'}[ended.why]
         elif lost := lost_memory(log):
             result.result, result.detail = 'FAIL', f'exit 0, but {lost}; {log}'
+        elif wrong := self.wrong_answers(method, ready):
+            result.result, result.detail = 'FAIL', wrong
         else:
             self.look_for_skip(result, log)
         reports = self.keep_reports(ready.short, [file for file, state in text_files(project, ready.artifacts).items() if before.get(file) != state])
         return result, [] if ended.passed else self.explain(method, log, reports)
+
+    def wrong_answers(self, method: str, ready: Prepared) -> str:
+        """#602: what the shared tests say about the records of their player."""
+        wrong = engine_tests.wrong_answers(self.repo, ready.artifacts) if self.entries[method].get('sharedTests') else []
+        return f"{len(wrong)} wrong answer(s): {' / '.join(wrong)}" if wrong else ''
 
     def verify(self, method: str) -> None:
         result, why = self.alone(method)
@@ -318,6 +327,9 @@ class Runner:
             last = [outcome for outcome in outcomes.values() if outcome.state == 'ended'][-1:]
             for outcome in [during] if during else last:
                 outcome.state, outcome.why = 'begun', 'timeout' if ended.why else f'the editor ended: {ended.text()}'
+        for method, outcome in outcomes.items():
+            if outcome.passed and self.wrong_answers(method, ready[method]):
+                outcome.code = 1
         why = {}
         for method, lines in unity_groups.split_log(log, methods).items():
             one, outcome = ready[method], outcomes[method]
