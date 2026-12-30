@@ -28,7 +28,7 @@ public static class EffectPrinter
         ArgumentNullException.ThrowIfNull(graph);
         known ??= graph.Lines;
         var loose = known?.Loose;
-        graph = EffectForm.Of(graph);
+        graph = ExpressionNodes.DropInvalidMarks(EffectForm.Of(graph));
         var root = new Scope(graph, null, known?.Names ?? new Dictionary<Guid, string>(), 0);
         var lines = new Dictionary<Guid, string>();
         for (var turn = 0; ; turn++)
@@ -54,6 +54,21 @@ public static class EffectPrinter
             read = again.Graph;
             return file;
         }
+    }
+
+    /// <summary>Turns marked nodes of one input into parsed Carina lines and the root operand (#621).</summary>
+    internal static (IReadOnlyDictionary<string, EffectLine> Lines, WireOperand Result)? ExpressionLines(
+        GraphSnapshot graph,
+        Guid ownerId,
+        string? portId,
+        GraphNodeKind? ownerKind,
+        IReadOnlyDictionary<Guid, string>? known)
+    {
+        graph = ExpressionNodes.DropInvalidMarks(EffectForm.Of(graph));
+        var scope = new Scope(graph, ownerKind, known ?? graph.Lines?.Names ?? new Dictionary<Guid, string>(), ownerKind is null ? 0 : 1);
+        var names = new Dictionary<Guid, string>();
+        scope.Collect(names);
+        return scope.ExpressionLines(ownerId, portId, names);
     }
 
     private static void Add(EffectFile file, EffectFile loose)
@@ -160,11 +175,8 @@ public static class EffectPrinter
 
         // ---- The text
 
-        public void Write(EffectFile file, string path, Dictionary<Guid, string> names, bool marks)
+        private void PrepareWires(Dictionary<Guid, string> names)
         {
-            _renamed = false;
-            var text = new EffectGraphText { Settings = path == EffectFile.Main ? [] : Changed(_graph) };
-            file.Graphs.Add(path, text);
             foreach (var card in _cards)
             {
                 card.Pins = NodePins.Of(card.Definition is null ? null : NodePins.Effective(card.Node), card.Node.ChildGraph, names.GetValueOrDefault);
@@ -178,6 +190,41 @@ public static class EffectPrinter
                 if (target.Trigger is null && Starts(wire, target)) target.Trigger = wire;
                 else if (!target.Closed) target.Wires.Add(wire);
             }
+        }
+
+        public (IReadOnlyDictionary<string, EffectLine> Lines, WireOperand Result)? ExpressionLines(Guid ownerId, string? portId, Dictionary<Guid, string> names)
+        {
+            PrepareWires(names);
+            var rootWire = _wires.FirstOrDefault(wire => wire.TargetNodeId == ownerId && wire.TargetPortId == portId);
+            if (rootWire is null || !_byId.TryGetValue(rootWire.SourceNodeId, out var rootSource) || !_byId.TryGetValue(ownerId, out var ownerCard))
+                return null;
+            var lines = new Dictionary<string, EffectLine>(StringComparer.Ordinal);
+            var read = new HashSet<Guid>();
+            var mark = new ExpressionOwner(ownerId, portId);
+            foreach (var card in _cards)
+            {
+                if (card.Node.ExpressionOwner != mark) continue;
+                if (card.Closed || card.Trigger is not null)
+                    throw new InvalidOperationException($"'{card.Name}' cannot be written inside an expression.");
+                var data = new EffectGraphText();
+                var (lineText, _) = Line(card, data, read, false);
+                if (data.Data.TryGetPropertyValue(card.Name, out var nodeData) && nodeData is JsonObject obj &&
+                    obj.Any(pair => pair.Key != "held"))
+                    throw new InvalidOperationException($"'{card.Name}' has data that cannot be written inside an expression.");
+                lines[card.Name] = LineParser.Parse(lineText);
+            }
+            var sourceAny = ownerCard.Pins.Definition is null;
+            var bare = (rootSource.Pins.First(false, out var first) || sourceAny && rootSource.Pins.First(true, out first)) && first == rootWire.SourcePortId;
+            var pin = bare ? null : (rootWire.SourcePortId is not { } port ? "``" : rootSource.Closed && Words.IsPath(port) ? port : rootSource.Pins.OutputText(port));
+            return (lines, new WireOperand(rootSource.Name, pin, 1));
+        }
+
+        public void Write(EffectFile file, string path, Dictionary<Guid, string> names, bool marks)
+        {
+            _renamed = false;
+            var text = new EffectGraphText { Settings = path == EffectFile.Main ? [] : Changed(_graph) };
+            file.Graphs.Add(path, text);
+            PrepareWires(names);
             // In an 'on' that is closed no other can stand, so there the wire is an argument.
             var inside = 0;
             foreach (var card in _cards)
@@ -222,6 +269,12 @@ public static class EffectPrinter
                 var place = new JsonObject { ["x"] = card.Node.X, ["y"] = card.Node.Y };
                 if (card.Node.Name != card.Name) place["title"] = card.Node.Name;
                 if (IsNamed(card) && Parameter(card, NamedValues.Name) is var given && given != card.Name) place[NamedValues.Name] = given;
+                if (card.Node.ExpressionOwner is { } exprOwner && _byId.TryGetValue(exprOwner.NodeId, out var ownerCard) && !ownerCard.Closed)
+                    place[EffectReader.ExpressionKey] = new JsonObject
+                    {
+                        ["node"] = ownerCard.Name,
+                        ["pin"] = exprOwner.PortId is { } portId ? ownerCard.Pins.InputText(portId) : ""
+                    };
                 text.Layout[card.Name] = place;
                 var key = EffectFile.Path(path, card.Name);
                 if (card.Node.Id != EffectReader.DerivedId(file.AssetId, key)) text.Ids[card.Name] = card.Node.Id;
@@ -433,7 +486,7 @@ public static class EffectPrinter
         /// <summary>What a line does not say: a curve, the module that a group came from, and whatever a node gets in future.</summary>
         private static void Rest(Card card, JsonObject data)
         {
-            var node = card.Node with { ChildGraph = null, Parameters = null, GroupOverrides = Overrides(card) is null ? card.Node.GroupOverrides : null };
+            var node = card.Node with { ChildGraph = null, Parameters = null, ExpressionOwner = null, GroupOverrides = Overrides(card) is null ? card.Node.GroupOverrides : null };
             // Most nodes have nothing more than what their definition says.
             if (card.Definition is { } own && node with { IsPolymorphic = false } == new GraphNodeSnapshot(node.Id, node.Kind, node.Name, node.X, node.Y, own.PortType, own.PortCategory) &&
                 (!node.IsPolymorphic || GraphPolymorphism.TryFamily(node.Kind, out _))) return;

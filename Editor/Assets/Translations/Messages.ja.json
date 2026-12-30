@@ -198,6 +198,8 @@
   "Messages.History.SortGroupGlobalOrder": "Global Order を変更",
   "Messages.History.SortGroupRemove": "Sort Group を削除",
   "Messages.History.DeleteNodes": "ノードを削除",
+  "Messages.History.SetExpression": "数式を設定",
+  "Messages.History.RemoveExpression": "数式を削除",
   "Messages.History.GroupNodes": "ノードを Group 化",
   "Messages.History.MoveNodes": "ノードを移動",
   "Messages.History.CommentSize": "コメントのサイズ",

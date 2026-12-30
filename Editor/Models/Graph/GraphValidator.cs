@@ -242,6 +242,11 @@ public static class GraphValidator
         }
     }
 
+    internal static bool HasExpressionInput(GraphNodeDefinition definition, string? portId) =>
+        definition.InputPorts is null
+            ? portId is null && definition.GetInputPortType(null) is not null
+            : portId is not null && definition.InputPorts.Any(port => port.Id == portId);
+
     // #445: which parameter the node's saved list has wrong, and its value; null when none is.
     private static string? ParameterProblem(GraphNodeDefinition definition, IReadOnlyList<NodeParameterSnapshot> parameters)
     {

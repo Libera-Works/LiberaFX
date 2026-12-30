@@ -14,7 +14,8 @@ internal static class LineNames
     /// <param name="nodes">The nodes without the comments, and which of them are closed lines.</param>
     /// <param name="known">The names that lines have already.</param>
     /// <param name="root">The graph of a line 'main' would be the outermost one, so there no line has this name.</param>
-    public static string[] Of(IReadOnlyList<(GraphNodeSnapshot Node, bool Closed)> nodes, IReadOnlyList<GraphConnectionSnapshot> wires, IReadOnlyDictionary<Guid, string> known, bool root)
+    /// <param name="nameUnwired">True to derive names from node titles even when no wire currently reads them.</param>
+    public static string[] Of(IReadOnlyList<(GraphNodeSnapshot Node, bool Closed)> nodes, IReadOnlyList<GraphConnectionSnapshot> wires, IReadOnlyDictionary<Guid, string> known, bool root, bool nameUnwired = false)
     {
         var names = new string?[nodes.Count];
         var taken = new HashSet<string>(StringComparer.Ordinal);
@@ -34,7 +35,7 @@ internal static class LineNames
             if (name is null)
             {
                 var implied = EffectCalls.Implied(Call(node.Kind));
-                name = !read.Contains(node.Id) && node.ChildGraph is null && Words.IsPlain(implied) ? implied : Made(node.Name, implied);
+                name = !nameUnwired && !read.Contains(node.Id) && node.ChildGraph is null && Words.IsPlain(implied) ? implied : Made(node.Name, implied);
             }
             var unique = name;
             for (var next = 2; !taken.Add(unique); next++) unique = Numbered(name, next);

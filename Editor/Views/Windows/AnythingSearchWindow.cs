@@ -197,11 +197,12 @@ public sealed class AnythingSearchWindow : Window
         aliases + " " + LocalizationService.Shared.GetEnglishOrDefault(category, category),
         () => { action(); return Task.CompletedTask; });
 
-    private static IEnumerable<(GraphNodeSnapshot Node, Guid[] Parent, string Detail)> Nodes(
+    internal static IEnumerable<(GraphNodeSnapshot Node, Guid[] Parent, string Detail)> Nodes(
         GraphSnapshot graph, Guid[] parent, string prefix = "")
     {
         foreach (var node in graph.Nodes)
         {
+            if (node.ExpressionOwner is not null) continue;
             yield return (node, parent, prefix + node.Name);
             if (node.ChildGraph is null || ProceduralGraph.IsOwner(node.Kind)) continue;
             foreach (var nested in Nodes(node.ChildGraph, [.. parent, node.Id], prefix + node.Name + " / "))

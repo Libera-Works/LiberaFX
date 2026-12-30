@@ -75,7 +75,7 @@ public sealed partial class GraphWorkspaceViewModel
         node.Parameters,
         node.GroupAsset,
         node.IsPolymorphic,
-        node.GroupOverrides) { SignalKeys = node.SignalKeys };
+        node.GroupOverrides) { SignalKeys = node.SignalKeys, ExpressionOwner = node.ExpressionOwner };
 
     public GraphSnapshot CreateCurrentSnapshot()
     {
@@ -177,11 +177,17 @@ public sealed partial class GraphWorkspaceViewModel
         Collect(source);
         GraphSnapshot Clone(GraphSnapshot graph)
         {
+            var clonedChildren = graph.Nodes.ToDictionary(node => node.Id, node => node.ChildGraph is null ? null : Clone(node.ChildGraph));
             var nodes = graph.Nodes.Select(node => node with
             {
                 Id = ids[node.Id], Parameters = ParticleTopology.CloneIdentity(CpuSpriteTopology.RemapReferences(
                     GpuParticleEditorService.RemapReferences(node, ids, cloneRendererIdentity: true), ids)),
-                ChildGraph = node.ChildGraph is null ? null : Clone(node.ChildGraph)
+                ChildGraph = clonedChildren[node.Id],
+                ExpressionOwner = node.ExpressionOwner is { } eo && ids.TryGetValue(eo.NodeId, out var newOwnerId)
+                    ? new ExpressionOwner(newOwnerId, graph.Nodes.FirstOrDefault(item => item.Id == eo.NodeId) is { } ownerSpec
+                        ? SpawnableGroupSchema.RemapPort(ownerSpec, clonedChildren[ownerSpec.Id], eo.PortId)
+                        : eo.PortId)
+                    : node.ExpressionOwner
             }).ToArray();
             return graph with
             {
@@ -372,7 +378,7 @@ public sealed partial class GraphWorkspaceViewModel
             throw new InvalidOperationException("A graph can only be initialized once while empty.");
         }
 
-        snapshot = ParticleEmission.Migrate(snapshot);
+        snapshot = Converter.Language.ExpressionNodes.DropInvalidMarks(ParticleEmission.Migrate(snapshot));
         ValidateSnapshot(snapshot);
         _hierarchyCache.Clear();
         _rootSnapshot = snapshot;
@@ -417,7 +423,7 @@ public sealed partial class GraphWorkspaceViewModel
     // Undo, redo and a jump in the history come here, and so does every edit that makes a new snapshot of the whole graph.
     private void RestoreState(GraphSnapshot snapshot, bool fromHistory = false)
     {
-        snapshot = ExpandForHistory(ParticleEmission.Migrate(snapshot));
+        snapshot = Converter.Language.ExpressionNodes.DropInvalidMarks(ExpandForHistory(ParticleEmission.Migrate(snapshot)));
         ValidateSnapshot(snapshot);
         _hierarchyCache.Clear();
         _rootSnapshot = snapshot;
@@ -485,9 +491,12 @@ public sealed partial class GraphWorkspaceViewModel
         var snapshotById = snapshot.Nodes.ToDictionary(n => n.Id);
         foreach (var node in cached.Nodes)
         {
-            if (snapshotById.TryGetValue(node.Id, out var spec) && spec.ChildGraph is not null)
+            if (snapshotById.TryGetValue(node.Id, out var spec))
             {
-                node.SetChildGraphValue(spec.ChildGraph);
+                if (spec.ChildGraph is not null)
+                    node.SetChildGraphValue(spec.ChildGraph);
+                if (!Equals(node.ExpressionOwner, spec.ExpressionOwner))
+                    node.ExpressionOwner = spec.ExpressionOwner;
             }
         }
         _restoringGraph = true;
@@ -513,6 +522,7 @@ public sealed partial class GraphWorkspaceViewModel
         RefreshAdvancedConnections();
         RefreshSelectedConnections();
         RefreshSignalOrder();
+        RefreshExpressionInputWires();
         RefreshTypeDiagnostics();
         foreach (var refresh in cached.Missed)
             foreach (var node in cached.Nodes) refresh(node);
@@ -560,7 +570,7 @@ public sealed partial class GraphWorkspaceViewModel
                 specification.Parameters,
                 specification.GroupAsset,
                 specification.IsPolymorphic,
-                specification.GroupOverrides, specification.SignalKeys)
+                specification.GroupOverrides, specification.SignalKeys, specification.ExpressionOwner)
             {
                 IsDetailsExpanded = expandedNodes.Contains(specification.Id)
             };
@@ -620,6 +630,7 @@ public sealed partial class GraphWorkspaceViewModel
         RefreshAdvancedConnections();
         RefreshSelectedConnections();
         RefreshSignalOrder();
+        RefreshExpressionInputWires();
         RefreshTypeDiagnostics();
         // A card that stays may offer names that another node, or another graph of the effect, has: Point Sets, variables, Fields.
         foreach (var node in nodes.Where(node => ReferenceEquals(shown.GetValueOrDefault(node.Id), node)))

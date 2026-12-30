@@ -153,7 +153,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
     public bool HasAnySelection => _selectedNodes.Count > 0 || SelectedConnections.Count > 0;
     public ObservableCollection<GraphProblemViewModel> TypeProblems { get; } = [];
     public bool HasTypeProblems => TypeProblems.Count > 0;
-    public bool IsGraphEmpty => Nodes.Count == 0 && CommentNodes.Count == 0;
+    public bool IsGraphEmpty => ForegroundNodes.Count == 0 && CommentNodes.Count == 0;
 
     public IReadOnlyList<GraphNodeViewModel> SelectedNodes => _selectedNodes;
 
@@ -601,7 +601,6 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         _document = document ?? this;
         _graphPath.AddRange(path);
         TypeProblems.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasTypeProblems));
-        Nodes.CollectionChanged += (_, _) => OnPropertyChanged(nameof(IsGraphEmpty));
         if (document is not null)
         {
             _rootSnapshot = document._rootSnapshot;
@@ -683,6 +682,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
             RefreshSelectedConnections();
             RefreshTypeDiagnostics();
             RefreshSignalOrder();
+            RefreshExpressionInputWires();
         };
         if (document is null)
         {
@@ -858,13 +858,23 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
     /// <summary>Whether the node is in the level that is open; the others are kept for when their level opens again.</summary>
     internal bool IsOpen(GraphNodeViewModel node) => (_openNodes ??= [.. Nodes]).Contains(node);
 
+    private readonly HashSet<GraphNodeViewModel> _observedWorkspaceNodes = [];
+
     private void OnNodesChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
         _openNodes = null;
         if (e.Action is NotifyCollectionChangedAction.Reset or NotifyCollectionChangedAction.Move)
         {
+            foreach (var existing in _observedWorkspaceNodes)
+                existing.PropertyChanged -= OnWorkspaceNodePropertyChanged;
+            _observedWorkspaceNodes.Clear();
+            foreach (var node in Nodes)
+            {
+                if (_observedWorkspaceNodes.Add(node))
+                    node.PropertyChanged += OnWorkspaceNodePropertyChanged;
+            }
             var comments = Nodes.Where(node => node.IsComment).ToArray();
-            var others = Nodes.Where(node => !node.IsComment).ToArray();
+            var others = Nodes.Where(node => !node.IsComment && !node.IsExpressionNode).ToArray();
             if (_hierarchyCache.TryGetValue(CurrentHierarchyKey, out var kept) && kept.Comments.SequenceEqual(comments) && kept.Others.SequenceEqual(others))
                 (CommentNodes, ForegroundNodes) = (kept.Comments, kept.Others);
             else
@@ -874,13 +884,18 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
             }
             OnPropertyChanged(nameof(CommentNodes));
             OnPropertyChanged(nameof(ForegroundNodes));
+            OnPropertyChanged(nameof(IsGraphEmpty));
+            if (!_restoringGraph) RefreshExpressionInputWires();
             return;
         }
         if (e.OldItems is not null)
         {
             foreach (GraphNodeViewModel node in e.OldItems)
             {
-                (node.IsComment ? CommentNodes : ForegroundNodes).Remove(node);
+                if (_observedWorkspaceNodes.Remove(node))
+                    node.PropertyChanged -= OnWorkspaceNodePropertyChanged;
+                if (node.IsComment) CommentNodes.Remove(node);
+                else if (!node.IsExpressionNode) ForegroundNodes.Remove(node);
             }
         }
 
@@ -888,10 +903,44 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         {
             foreach (GraphNodeViewModel node in e.NewItems)
             {
+                if (_observedWorkspaceNodes.Add(node))
+                    node.PropertyChanged += OnWorkspaceNodePropertyChanged;
+                if (!node.IsComment && node.IsExpressionNode) continue;
                 var target = node.IsComment ? CommentNodes : ForegroundNodes;
-                var index = Nodes.TakeWhile(item => item != node).Count(item => item.IsComment == node.IsComment);
+                var index = Nodes.TakeWhile(item => item != node).Count(item =>
+                    node.IsComment ? item.IsComment : !item.IsComment && !item.IsExpressionNode);
                 target.Insert(index, node);
             }
+        }
+        OnPropertyChanged(nameof(IsGraphEmpty));
+        if (!_restoringGraph) RefreshExpressionInputWires();
+    }
+
+    private void OnWorkspaceNodePropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (sender is not GraphNodeViewModel node) return;
+        if (e.PropertyName == nameof(GraphNodeViewModel.IsExpressionNode))
+        {
+            if (!node.IsComment && Nodes.Contains(node))
+            {
+                if (node.IsExpressionNode)
+                {
+                    ForegroundNodes.Remove(node);
+                    if (_selectedNodes.Contains(node))
+                        SetSelection(_selectedNodes.Where(selected => selected != node).ToArray(), SelectedConnections.ToArray());
+                }
+                else if (!ForegroundNodes.Contains(node))
+                {
+                    var index = Nodes.TakeWhile(item => item != node).Count(item => !item.IsComment && !item.IsExpressionNode);
+                    ForegroundNodes.Insert(index, node);
+                }
+                OnPropertyChanged(nameof(IsGraphEmpty));
+            }
+            if (!_restoringGraph) RefreshExpressionInputWires();
+        }
+        else if (e.PropertyName == nameof(GraphNodeViewModel.ExpressionOwner) && !_restoringGraph)
+        {
+            RefreshExpressionInputWires();
         }
     }
 

@@ -101,13 +101,22 @@ public sealed partial class GraphWorkspaceViewModel
         var before = _document.CreateSnapshot();
         var graph = GraphAt(before, _graphPath)!;
         if (replaceExisting && target.Definition.GetInputPortCategory(targetPortId) != GraphPortCategory.Signal)
-            graph = graph with { Connections = graph.Connections.Where(edge => edge.TargetNodeId != target.Id || edge.TargetPortId != targetPortId).ToArray() };
+        {
+            var ownedIds = Converter.Language.ExpressionNodes.CollectOwnedExpressionIds(graph.Nodes, target.Id, targetPortId);
+            graph = graph with
+            {
+                Nodes = graph.Nodes.Where(node => !ownedIds.Contains(node.Id)).ToArray(),
+                Connections = graph.Connections.Where(edge =>
+                    !ownedIds.Contains(edge.SourceNodeId) && !ownedIds.Contains(edge.TargetNodeId) &&
+                    (edge.TargetNodeId != target.Id || edge.TargetPortId != targetPortId)).ToArray()
+            };
+        }
         var result = BoundaryRetype.Apply(ReplaceGraph(before, _graphPath, 0, graph), _graphPath, taken.Node.Id, taken.Type);
         graph = GraphAt(result.Graph, _graphPath)!;
-        var after = ReplaceGraph(result.Graph, _graphPath, 0, graph with
+        var after = Converter.Language.ExpressionNodes.DropInvalidMarks(ReplaceGraph(result.Graph, _graphPath, 0, graph with
         {
             Connections = [.. graph.Connections, new(source.Id, target.Id, taken.TargetPortId, taken.SourcePortId)]
-        });
+        }));
         ValidateSnapshot(after);
         ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, $"Connect {source.Name} to {target.Name}"));
         ReportBoundaryType(taken.Node.Id, taken.Type, result);

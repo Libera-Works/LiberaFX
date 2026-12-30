@@ -150,10 +150,12 @@ public sealed class GraphSceneLayer : Control
             if (_hiddenConnections?.Contains(connection) == true) continue;
             DrawConnection(context, connection);
         }
-        foreach (var connection in _workspace.Connections.Where(item => item.SignalOrder > 0))
+        foreach (var connection in _workspace.Connections.Where(item =>
+                     item.SignalOrder > 0 && !item.Source.IsExpressionNode && !item.Target.IsExpressionNode))
             DrawSignalOrder(context, connection);
         foreach (var node in _workspace.Nodes)
         {
+            if (node.IsExpressionNode) continue;
             var active = node.Id == _workspace.ExecutionDebugFrame?.Node;
             var breakpoint = _workspace.ExecutionDebugBreakpoints.Contains(node.Id);
             var failed = _workspace.FailedNodes.Contains(node.Id);
@@ -228,6 +230,7 @@ public sealed class GraphSceneLayer : Control
 
     private void DrawConnection(DrawingContext context, GraphConnectionViewModel connection)
     {
+        if (connection.Source.IsExpressionNode || connection.Target.IsExpressionNode) return;
         var isSignal = connection.Source.Definition.GetOutputPortCategory(connection.SourcePortId) ==
             Models.Graph.GraphPortCategory.Signal;
         var current = _workspace?.ExecutionDebugFrame;
@@ -264,6 +267,7 @@ public sealed class GraphSceneLayer : Control
         var bestDistance = maxDistanceSquared;
         foreach (var connection in workspace.Connections)
         {
+            if (connection.Source.IsExpressionNode || connection.Target.IsExpressionNode) continue;
             var start = connection.StartPoint;
             var end = connection.EndPoint;
             const int segments = 24;
@@ -293,6 +297,7 @@ public sealed class GraphSceneLayer : Control
 
     internal static bool IntersectsConnection(GraphConnectionViewModel connection, Rect rect)
     {
+        if (connection.Source.IsExpressionNode || connection.Target.IsExpressionNode) return false;
         var previous = connection.StartPoint;
         for (var step = 1; step <= 32; step++)
         {

@@ -342,7 +342,7 @@ public partial class GraphEditorView : UserControl
     private void OnNodePositionChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(GraphNodeViewModel.DisplayX) or nameof(GraphNodeViewModel.DisplayY) or
-            nameof(GraphNodeViewModel.CommentHeight))
+            nameof(GraphNodeViewModel.CommentHeight) or nameof(GraphNodeViewModel.IsExpressionNode))
             UpdateCanvasExtent();
         else if (e.PropertyName is nameof(GraphNodeViewModel.RenderedWidth))
             QueueCanvasExtent(); // all cards of a level say it when its connections come
@@ -367,22 +367,23 @@ public partial class GraphEditorView : UserControl
     internal void UpdateCanvasExtent()
     {
         if (GraphCanvas is null) return;
-        var minX = _observedNodes.Select(n => n.DisplayX).DefaultIfEmpty(0).Min();
-        var minY = _observedNodes.Select(n => n.DisplayY).DefaultIfEmpty(0).Min();
+        var visibleNodes = _observedNodes.Where(n => !n.IsExpressionNode).ToArray();
+        var minX = visibleNodes.Select(n => n.DisplayX).DefaultIfEmpty(0).Min();
+        var minY = visibleNodes.Select(n => n.DisplayY).DefaultIfEmpty(0).Min();
         var shiftX = Math.Max(0, Math.Ceiling((-minX - _graphOrigin.X + 200) / OriginStep) * OriginStep);
         var shiftY = Math.Max(0, Math.Ceiling((-minY - _graphOrigin.Y + 200) / OriginStep) * OriginStep);
         if (shiftX > 0 || shiftY > 0) ShiftOrigin(shiftX, shiftY);
         // This runs for every card that moves or changes its size, and the width of a card is slow to reckon: only a card that
         // can reach over the edge is asked (#364).
         var width = Math.Max(GraphCanvas.Width, _graphOrigin.X + 1600);
-        foreach (var node in _observedNodes)
+        foreach (var node in visibleNodes)
         {
             var left = _graphOrigin.X + node.DisplayX + 200;
             if (node.IsComment || node.IsInlineExpanded || left + GraphNodeViewModel.MaxCardWidth > width) width = Math.Max(width, left + node.RenderedWidth);
         }
         GraphCanvas.Width = width;
         GraphCanvas.Height = Math.Max(GraphCanvas.Height,
-            _graphOrigin.Y + Math.Max(1000, _observedNodes.Select(n => n.DisplayY + n.RenderedHeight + 200).DefaultIfEmpty(1000).Max()));
+            _graphOrigin.Y + Math.Max(1000, visibleNodes.Select(n => n.DisplayY + n.RenderedHeight + 200).DefaultIfEmpty(1000).Max()));
         UpdateZoomExtent();
     }
 

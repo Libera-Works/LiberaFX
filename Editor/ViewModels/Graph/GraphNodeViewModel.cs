@@ -50,6 +50,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     private bool _isAdvancedExpanded;
     private FCurveSnapshot? _curve;
     private IReadOnlyList<SignalTimelineKey>? _signalKeys;
+    private ExpressionOwner? _expressionOwner;
     private IReadOnlyList<NodeParameterSnapshot>? _parameters;
     private string _diagnosticText = string.Empty;
     private readonly Dictionary<NodeParameterEditorViewModel, string> _advancedEditorErrors = [];
@@ -64,6 +65,18 @@ public sealed partial class GraphNodeViewModel : ObservableObject
 
     public FCurveSnapshot? Curve => _curve;
     public IReadOnlyList<SignalTimelineKey>? SignalKeys => _signalKeys;
+    public ExpressionOwner? ExpressionOwner
+    {
+        get => _expressionOwner;
+        internal set
+        {
+            if (Equals(_expressionOwner, value)) return;
+            _expressionOwner = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsExpressionNode));
+        }
+    }
+    public bool IsExpressionNode => _expressionOwner is not null;
     public IReadOnlyList<NodeParameterSnapshot>? Parameters => _parameters;
     public GraphSnapshot? ChildGraph { get; private set; }
     public IReadOnlyList<GroupInstanceValue>? GroupOverrides { get; private set; }
@@ -770,7 +783,8 @@ public sealed partial class GraphNodeViewModel : ObservableObject
         GroupAssetReference? groupAsset = null,
         bool isPolymorphic = false,
         IReadOnlyList<GroupInstanceValue>? groupOverrides = null,
-        IReadOnlyList<SignalTimelineKey>? signalKeys = null)
+        IReadOnlyList<SignalTimelineKey>? signalKeys = null,
+        ExpressionOwner? expressionOwner = null)
     {
         _workspace = workspace;
         _baseDefinition = definition;
@@ -782,6 +796,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
         _y = y;
         _curve = definition.Kind == GraphNodeKind.FloatFCurve ? curve ?? FCurve.CreateDefault() : null;
         _signalKeys = signalKeys;
+        _expressionOwner = expressionOwner;
         ChildGraph = definition.Kind == GraphNodeKind.GraphGroup || definition.Kind == GraphNodeKind.SpawnableGroup ||
             (CpuParticleSchema.HasChild(definition.Kind) || GpuParticleEditorService.IsGpu(definition.Kind))
             ? childGraph ?? (ProceduralGraph.IsOwner(definition.Kind) ? ProceduralGraph.CreateDefault(definition.Kind, Id) :

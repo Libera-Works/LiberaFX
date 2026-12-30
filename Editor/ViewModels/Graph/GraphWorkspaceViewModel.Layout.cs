@@ -23,7 +23,7 @@ public sealed partial class GraphWorkspaceViewModel
         var layout = GraphFlowLayout.ParseMode(mode);
         var snapshot = CreateCurrentSnapshot();
         var moves = GraphFlowLayout.Arrange(nodes, snapshot.Connections,
-            Nodes.Where(node => !selectedIds.Contains(node.Id)).ToArray(), fixedIds, layout,
+            Nodes.Where(node => !selectedIds.Contains(node.Id) && !node.IsExpressionNode).ToArray(), fixedIds, layout,
             new Point(originX ?? nodes.Min(node => node.X), originY ?? nodes.Min(node => node.Y)));
         var warnings = new List<string>();
         if (Nodes.Any(node => node.IsComment)) warnings.Add("A comment frame moves with the cards inside it and is not resized; other comments stay fixed.");

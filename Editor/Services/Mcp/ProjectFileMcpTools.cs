@@ -109,7 +109,7 @@ public sealed class ProjectFileMcpTools
                     path = new Uri(document.FileKey!).LocalPath,
                     fileName = document.FileName,
                     isDirty = document.IsDirty,
-                    nodeCount = document.Workspace.CreateSnapshot().Nodes.Count,
+                    nodeCount = document.Workspace.CreateSnapshot().Nodes.Count(node => node.ExpressionOwner is null),
                     historyNodeId = document.Workspace.History.CurrentNodeId,
                     // #564: the file was in the form of an earlier version. It is converted here and stays as it is on disk until it is saved.
                     converted = document.Converted is { } converted ? new

@@ -256,7 +256,20 @@ public sealed partial class GraphWorkspaceViewModel
                 }
                 edges.Add(mapped);
             }
-            return graph with { Nodes = nodes, Connections = edges };
+            var mappedNodes = nodes.Select(node =>
+            {
+                if (node.ExpressionOwner is { } exprOwner && exprOwner.PortId is { } exprPort &&
+                    maps.TryGetValue(exprOwner.NodeId, out var ownerMap) &&
+                    ownerMap.TryGetValue(exprPort, out var mappedPort))
+                {
+                    return node with
+                    {
+                        ExpressionOwner = mappedPort is null ? null : exprOwner with { PortId = mappedPort }
+                    };
+                }
+                return node;
+            }).ToArray();
+            return graph with { Nodes = mappedNodes, Connections = edges };
         }
         GraphSnapshot RewriteNewChildren(GraphSnapshot graph, HashSet<Guid> ancestors)
         {
@@ -353,6 +366,7 @@ public sealed partial class GraphWorkspaceViewModel
             return null;
         }
 
+        after = Converter.Language.ExpressionNodes.DropInvalidMarks(after);
         ValidateSnapshot(after);
         return new PreparedGroupUpdates(before, after, count);
     }

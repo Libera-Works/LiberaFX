@@ -162,6 +162,7 @@ public sealed partial class OutlinerViewModel : Tool
         var result = new List<OutlinerNode>();
         foreach (var node in graph.Nodes)
         {
+            if (node.ExpressionOwner is not null) continue;
             var children = node.ChildGraph is null || ProceduralGraph.IsOwner(node.Kind) // its card editor shows the stages
                 ? []
                 : BuildNodes(node.ChildGraph, [.. path, node.Id], search, current);

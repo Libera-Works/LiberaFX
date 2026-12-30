@@ -40,7 +40,7 @@ public sealed partial class GraphWorkspaceViewModel
             connection.IsSelected = true;
             SelectedConnections.Add(connection);
         }
-        var selection = nodes.Where(Nodes.Contains).Distinct().ToArray();
+        var selection = nodes.Where(node => Nodes.Contains(node) && !node.IsExpressionNode).Distinct().ToArray();
         if (SelectedNode is not null)
         {
             SelectedNode.PropertyChanged -= OnSelectedNodePropertyChanged;
@@ -88,9 +88,14 @@ public sealed partial class GraphWorkspaceViewModel
 
     public void DeleteSelection()
     {
-        var nodes = _selectedNodes.Where(Nodes.Contains).ToArray();
+        var wireOwnedIds = SelectedConnections.Where(Connections.Contains)
+            .SelectMany(edge => CollectOwnedExpressionNodes(edge.Target.Id, edge.TargetPortId))
+            .Select(node => node.Id);
+        var selectedIds = ExpandWithOwnedExpressions(
+            _selectedNodes.Where(Nodes.Contains).Select(node => node.Id).Concat(wireOwnedIds));
+        var nodes = Nodes.Where(node => selectedIds.Contains(node.Id)).ToArray();
         var wires = SelectedConnections.Where(Connections.Contains)
-            .Where(edge => !nodes.Contains(edge.Source) && !nodes.Contains(edge.Target)).ToArray();
+            .Where(edge => !selectedIds.Contains(edge.Source.Id) && !selectedIds.Contains(edge.Target.Id)).ToArray();
         if (nodes.Length == 0 && wires.Length == 0)
         {
             return;
@@ -98,12 +103,12 @@ public sealed partial class GraphWorkspaceViewModel
         var commands = wires.Select(edge => (IUndoableCommand)new RemoveGraphConnectionCommand(this, edge)).ToList();
         commands.AddRange(nodes.Select(node => new DeleteGraphNodeCommand(this, node)));
         ExecuteEdit(new CompositeUndoableCommand(LocalizationService.Shared.Get("Messages.History.DeleteSelection"), commands),
-            updatedResourceIdentities: RemoveSelectedResourceUses(nodes.Select(node => node.Id).ToHashSet()));
+            updatedResourceIdentities: RemoveSelectedResourceUses(selectedIds));
     }
 
     public GraphSnapshot CreateSelectionSnapshot()
     {
-        var ids = _selectedNodes.Select(node => node.Id).ToHashSet();
+        var ids = ExpandWithOwnedExpressions(_selectedNodes.Select(node => node.Id));
         var snapshot = CreateCurrentSnapshot();
         return new GraphSnapshot(
             snapshot.Nodes.Where(node => ids.Contains(node.Id)).ToArray(),
@@ -112,6 +117,23 @@ public sealed partial class GraphWorkspaceViewModel
         {
             ResourceIdentities = CopySelectedResourceIdentities(ids)
         };
+    }
+
+    private HashSet<Guid> ExpandWithOwnedExpressions(IEnumerable<Guid> rootIds)
+    {
+        var ids = rootIds.ToHashSet();
+        bool added;
+        do
+        {
+            added = false;
+            foreach (var node in Nodes)
+            {
+                if (node.ExpressionOwner is { } exprOwner && ids.Contains(exprOwner.NodeId) && ids.Add(node.Id))
+                    added = true;
+            }
+        }
+        while (added);
+        return ids;
     }
 
     /// <summary>
@@ -176,7 +198,9 @@ public sealed partial class GraphWorkspaceViewModel
             Id = ids[node.Id],
             Parameters = ParticleTopology.CloneIdentity(CpuSpriteTopology.RemapReferences(
                 GpuParticleEditorService.RemapReferences(node, ids, cloneRendererIdentity: true), ids)),
-            ChildGraph = node.ChildGraph is { } child ? RemapGraph(child, ids) : null
+            ChildGraph = node.ChildGraph is { } child ? RemapGraph(child, ids) : null,
+            ExpressionOwner = node.ExpressionOwner is { } eo && ids.TryGetValue(eo.NodeId, out var newOwnerId)
+                ? eo with { NodeId = newOwnerId } : node.ExpressionOwner
         }).ToArray(),
         Connections = graph.Connections.Select(edge => edge with
         {
@@ -223,7 +247,7 @@ public sealed partial class GraphWorkspaceViewModel
                 curve: specification.Curve, childGraph: specification.ChildGraph is null ? null : CloneGraph(specification.ChildGraph, nestedIds),
                 parameters: specification.Parameters, groupAsset: specification.GroupAsset,
                 isPolymorphic: specification.IsPolymorphic, groupOverrides: specification.GroupOverrides,
-                signalKeys: specification.SignalKeys);
+                signalKeys: specification.SignalKeys, expressionOwner: specification.ExpressionOwner);
             nodesByOldId.Add(specification.Id, node);
             commands.Add(new AddGraphNodeCommand(this, node, Nodes.Count + commands.Count));
         }
@@ -248,6 +272,7 @@ public sealed partial class GraphWorkspaceViewModel
             };
         }
         var links = IsCardGraph ? Nodes.Select(node => ProceduralPixelGraph.LinkOf(node.Parameters)).OfType<Guid>().ToHashSet() : [];
+        var snapshotById = snapshot.Nodes.ToDictionary(node => node.Id);
         foreach (var original in snapshot.Nodes)
         {
             var replacement = nodesByOldId[original.Id];
@@ -255,6 +280,18 @@ public sealed partial class GraphWorkspaceViewModel
                 GpuParticleEditorService.RemapReferences(original, pastedNodeIds, cloneRendererIdentity: true), pastedNodeIds)), links));
             if (original.ChildGraph is { } oldChild && replacement.ChildGraph is { } newChild)
                 replacement.SetChildGraphValue(RewriteNested(oldChild, newChild));
+            if (original.ExpressionOwner is { } eo)
+            {
+                if (nodesByOldId.TryGetValue(eo.NodeId, out var newOwner))
+                {
+                    var remappedPort = SpawnableGroupSchema.RemapPort(snapshotById[eo.NodeId], newOwner.ChildGraph, eo.PortId);
+                    replacement.ExpressionOwner = new ExpressionOwner(newOwner.Id, remappedPort);
+                }
+                else
+                {
+                    replacement.ExpressionOwner = null;
+                }
+            }
             WithParticleAttributes(replacement);
         }
         WithFreeSeeds(nodesByOldId.Values);
@@ -275,14 +312,15 @@ public sealed partial class GraphWorkspaceViewModel
         ExecuteEdit(new CompositeUndoableCommand(LocalizationService.Shared.Get("Messages.History.PasteNodes"), commands),
             updatedResourceIdentities: pastedIdentities);
         _nextNodeIndex += snapshot.Nodes.Count;
-        SetSelection(snapshot.Nodes.Select(node => nodesByOldId[node.Id]));
-        SetConnectionStatus("Messages.NodesPasted", snapshot.Nodes.Count);
+        SetSelection(snapshot.Nodes.Select(node => nodesByOldId[node.Id]).Where(node => !node.IsExpressionNode));
+        SetConnectionStatus("Messages.NodesPasted", snapshot.Nodes.Count(node => node.ExpressionOwner is null));
         return pastedNodeIds;
     }
 
     public void DeleteNodes(IEnumerable<GraphNodeViewModel> nodes)
     {
-        var selected = nodes.Where(Nodes.Contains).Distinct().ToArray();
+        var selectedIds = ExpandWithOwnedExpressions(nodes.Where(Nodes.Contains).Select(node => node.Id));
+        var selected = Nodes.Where(node => selectedIds.Contains(node.Id)).ToArray();
         if (selected.Length == 0)
         {
             return;
@@ -291,7 +329,7 @@ public sealed partial class GraphWorkspaceViewModel
         ExecuteEdit(new CompositeUndoableCommand(
             LocalizationService.Shared.Get("Messages.History.DeleteNodes"),
             selected.Select(node => new DeleteGraphNodeCommand(this, node))),
-            updatedResourceIdentities: RemoveSelectedResourceUses(selected.Select(node => node.Id).ToHashSet()));
+            updatedResourceIdentities: RemoveSelectedResourceUses(selectedIds));
     }
 
     public void DeleteNode(GraphNodeViewModel node)
@@ -301,8 +339,14 @@ public sealed partial class GraphWorkspaceViewModel
             throw new InvalidOperationException("The node is not in this graph.");
         }
 
-        ExecuteEdit(new DeleteGraphNodeCommand(this, node),
-            updatedResourceIdentities: RemoveSelectedResourceUses(new HashSet<Guid> { node.Id }));
+        var ids = ExpandWithOwnedExpressions([node.Id]);
+        var targets = Nodes.Where(item => ids.Contains(item.Id)).ToArray();
+        var command = targets.Length == 1
+            ? (IUndoableCommand)new DeleteGraphNodeCommand(this, node)
+            : new CompositeUndoableCommand(
+                LocalizationService.Shared.Get("Messages.History.DeleteNodes"),
+                targets.Select(item => new DeleteGraphNodeCommand(this, item)));
+        ExecuteEdit(command, updatedResourceIdentities: RemoveSelectedResourceUses(ids));
     }
 
     private void DeleteSelectedNode()

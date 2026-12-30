@@ -107,8 +107,9 @@ internal static partial class Words
     }
 }
 
-/// <summary>Reads one line. There are no expressions inside others in a graph, so nothing here calls itself and no line is too deep.</summary>
-internal sealed class LineParser
+/// <summary>Reads one line. There are no expressions inside others in a graph, so nothing here calls itself and no line is too deep.
+/// Only the text of a number field has them (LineParser.Expression.cs), with a limit.</summary>
+internal sealed partial class LineParser
 {
     private enum Kind { Word, Name, Text, Number, Sign, End }
     private readonly record struct Token(Kind Kind, string Text, int Column)

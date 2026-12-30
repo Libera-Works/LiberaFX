@@ -198,6 +198,8 @@
   "Messages.History.SortGroupGlobalOrder": "Change Global Order",
   "Messages.History.SortGroupRemove": "Remove Sort Group",
   "Messages.History.DeleteNodes": "Delete nodes",
+  "Messages.History.SetExpression": "Set expression",
+  "Messages.History.RemoveExpression": "Remove expression",
   "Messages.History.GroupNodes": "Group nodes",
   "Messages.History.MoveNodes": "Move nodes",
   "Messages.History.CommentSize": "comment size",
