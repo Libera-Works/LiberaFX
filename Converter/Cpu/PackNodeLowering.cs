@@ -76,6 +76,8 @@ internal static class PackNodeLowering
                 case GpuOp.Add: return Add(Widen(v[0], width), Widen(v[1], width));
                 case GpuOp.Sub: return Subtract(Widen(v[0], width), Widen(v[1], width));
                 case GpuOp.Mul: return Multiply(Widen(v[0], width), Widen(v[1], width));
+                case GpuOp.Mad: return width == 1 ? Node("Mad", 1, ("a", v[0]), ("b", v[1]), ("c", v[2]))
+                    : Add(Multiply(Widen(v[0], width), Widen(v[1], width)), Widen(v[2], width));
                 case GpuOp.Min: return Wide("Min", Widen(v[0], width), Widen(v[1], width));
                 case GpuOp.Max: return Wide("Max", Widen(v[0], width), Widen(v[1], width));
                 case GpuOp.Div when v[1].Constant?.All(number => (float)number != 0) == true: return Wide("Divide", Widen(v[0], width), Widen(v[1], width));

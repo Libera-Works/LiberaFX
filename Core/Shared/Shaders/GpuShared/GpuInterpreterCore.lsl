@@ -189,7 +189,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uint4 first, uint4 second,
     uint4 a, uint4 b, uint4 c, uint4 d, inout uint4 result)
 {
     uint aux = second.z;
-    if ((op >= 3u && op <= 6u) || (op >= 9u && op <= 11u))
+    if ((op >= 3u && op <= 6u) || (op >= 9u && op <= 11u) || op == 89u)
     {
         if (type == 1u || type == 2u)
         {
@@ -217,7 +217,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uint4 first, uint4 second,
             float4 x = LiberaGpuFloatInput(a, first.z, type);
             float4 y = LiberaGpuFloatInput(b, first.w, type);
             float4 z = float4(0.0, 0.0, 0.0, 0.0);
-            if (op == 9u) z = LiberaGpuFloatInput(c, second.x, type);
+            if (op == 9u || op == 89u) z = LiberaGpuFloatInput(c, second.x, type);
             float4 r;
             if (op == 3u) r = x + y;
             else if (op == 4u) r = x - y;
@@ -225,6 +225,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uint4 first, uint4 second,
             else if (op == 6u) r = LiberaGpuDiv(x, y);
             else if (op == 9u) r = LiberaGpuClamp(x, y, z);
             else if (op == 10u) r = LiberaGpuMin(x, y);
+            else if (op == 89u) r = LiberaGpuMad(x, y, z);
             else r = LiberaGpuMax(x, y);
             result = asuint(r);
         }

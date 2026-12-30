@@ -76,6 +76,7 @@ public enum GpuInstructionOpcode : uint
     /// <summary>#270 F-Curve table: a = time, immediate = (time min, steps per second, unit, bias); Aux = the kernel's table index, which the packet encoder turns into the first word of the table's samples in the constant pool; Integer0 = samples | bits &lt;&lt; 16 | steps &lt;&lt; 24 (step markers follow the levels).</summary>
     CurveLut = 77,
     EaseSpeeds = 88,
+    Mad = 89,
 }
 
 /// <summary>#294: the pack the shipped operators belong to by name, the first number of other packs, and the
@@ -84,7 +85,7 @@ public static class GpuBuiltInPack
 {
     public const string Id = "libera.nodes.gpu";
     public const uint Numbers = 1024;
-    public const uint TableHash = 0x058c1befu;
+    public const uint TableHash = 0xe2df0bc3u;
 
     /// <summary>The full name of every instruction, by number; empty where there is none.</summary>
     internal static readonly string[] InstructionNames =
@@ -178,6 +179,7 @@ public static class GpuBuiltInPack
         "",
         "",
         "libera.nodes.gpu/EaseSpeeds",
+        "libera.nodes.gpu/Mad",
     ];
 
     /// <summary>#395: what the passes know about every instruction, by number.</summary>
@@ -272,5 +274,6 @@ public static class GpuBuiltInPack
         IrFlags.None,
         IrFlags.None,
         IrFlags.None,
+        IrFlags.LaneByLane,
     ];
 }

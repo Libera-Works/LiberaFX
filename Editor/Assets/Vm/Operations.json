@@ -656,6 +656,13 @@
       {
         "op": 88,
         "id": "EaseSpeeds"
+      },
+      {
+        "op": 89,
+        "id": "Mad",
+        "flags": [
+          "laneByLane"
+        ]
       }
     ],
     "withoutInstruction": [

@@ -818,6 +818,13 @@ float LiberaGpuRemap(float x, vec2 lowToHigh, vec2 toLowToToHigh)
     float value = LiberaFinite(x) && LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(toLow) && LiberaFinite(toHigh) && low != high ? LiberaFormulaRemap(x, low, high, toLow, toHigh) : 0.0;
     return LiberaFinite(value) ? value : 0.0;
 }
+
+float LiberaFormulaMad(float x, float y, float z) { return x * y + z; }
+float LiberaGpuMad(float x, float y, float z)
+{
+    float value = LiberaFinite(x) && LiberaFinite(y) && LiberaFinite(z) ? LiberaFormulaMad(x, y, z) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}
 #endif
 
 #ifndef LIBERA_IMPORT_GRADIENTNOISE
@@ -1017,11 +1024,11 @@ float LiberaGpuDiv(float a, float b)
 }
 vec2 LiberaGpuDiv(vec2 a, vec2 b) { return vec2(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y)); }
 vec3 LiberaGpuDiv(vec3 a, vec3 b) { return vec3(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y), LiberaGpuDiv(a.z, b.z)); }
-vec4 LiberaGpuDiv(vec4 a, vec4 b) { return vec4(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y), LiberaGpuDiv(a.z, b.z), LiberaGpuDiv(a.w, b.w)); }
+)LFX"
+R"LFX(vec4 LiberaGpuDiv(vec4 a, vec4 b) { return vec4(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y), LiberaGpuDiv(a.z, b.z), LiberaGpuDiv(a.w, b.w)); }
 int LiberaGpuAbs(int a) { return a == (-2147483647 - 1) ? a : abs(a); }
 uint LiberaGpuAbs(uint a) { return a; }
-)LFX"
-R"LFX(int LiberaGpuSign(int a) { return a > 0 ? 1 : (a < 0 ? -1 : 0); }
+int LiberaGpuSign(int a) { return a > 0 ? 1 : (a < 0 ? -1 : 0); }
 uint LiberaGpuSign(uint a) { return a > 0u ? 1u : 0u; }
 // The interpreter runs these four lanes at once.
 vec4 LiberaGpuMin(vec4 a, vec4 b) { return vec4(LiberaGpuMin(a.x, b.x), LiberaGpuMin(a.y, b.y), LiberaGpuMin(a.z, b.z), LiberaGpuMin(a.w, b.w)); }
@@ -1029,6 +1036,10 @@ vec4 LiberaGpuMax(vec4 a, vec4 b) { return vec4(LiberaGpuMax(a.x, b.x), LiberaGp
 vec4 LiberaGpuClamp(vec4 a, vec4 low, vec4 high)
 {
     return vec4(LiberaGpuClamp(a.x, low.x, high.x), LiberaGpuClamp(a.y, low.y, high.y), LiberaGpuClamp(a.z, low.z, high.z), LiberaGpuClamp(a.w, low.w, high.w));
+}
+vec4 LiberaGpuMad(vec4 a, vec4 b, vec4 c)
+{
+    return vec4(LiberaGpuMad(a.x, b.x, c.x), LiberaGpuMad(a.y, b.y, c.y), LiberaGpuMad(a.z, b.z, c.z), LiberaGpuMad(a.w, b.w, c.w));
 }
 int LiberaGpuMod(int a, int b) { if (b == 0 || (a == (-2147483647 - 1) && b == -1)) return 0; return a % b; }
 uint LiberaGpuMod(uint a, uint b) { return b == 0u ? 0u : a % b; }
@@ -1223,11 +1234,11 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 
 #ifndef LIBERA_IMPORT_RIBBONPOINTVALUES
 #define LIBERA_IMPORT_RIBBONPOINTVALUES
-// #225: the lanes a GPU ribbon's strip point gets of its particle's declared attributes, for its Procedural Material and its
+)LFX"
+R"LFX(// #225: the lanes a GPU ribbon's strip point gets of its particle's declared attributes, for its Procedural Material and its
 // Render Graph. The module declares Particles and PointValues: a word per lane, four to a value row: the attribute's packet
 // slot, and from bit 16 its kind (0 float, 1 int, 2 uint, 3 bool). A slot past the particle's last word is an attribute that
-)LFX"
-R"LFX(// nothing writes: 0. A named one comes from the last step, also when p is drawn between two (#277).
+// nothing writes: 0. A named one comes from the last step, also when p is drawn between two (#277).
 // After GpuLayout.generated.lsl. Portable Libera shader source: see docs/design/shader-sdk.md.
 
 float LiberaRibbonPointLane(LiberaParticle p, uint source, uint lane)
@@ -1443,7 +1454,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     uvec4 a, uvec4 b, uvec4 c, uvec4 d, inout uvec4 result)
 {
     uint aux = second.z;
-    if ((op >= 3u && op <= 6u) || (op >= 9u && op <= 11u))
+    if ((op >= 3u && op <= 6u) || (op >= 9u && op <= 11u) || op == 89u)
     {
         if (type == 1u || type == 2u)
         {
@@ -1471,7 +1482,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             vec4 x = LiberaGpuFloatInput(a, first.z, type);
             vec4 y = LiberaGpuFloatInput(b, first.w, type);
             vec4 z = vec4(0.0, 0.0, 0.0, 0.0);
-            if (op == 9u) z = LiberaGpuFloatInput(c, second.x, type);
+            if (op == 9u || op == 89u) z = LiberaGpuFloatInput(c, second.x, type);
             vec4 r;
             if (op == 3u) r = x + y;
             else if (op == 4u) r = x - y;
@@ -1479,6 +1490,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             else if (op == 6u) r = LiberaGpuDiv(x, y);
             else if (op == 9u) r = LiberaGpuClamp(x, y, z);
             else if (op == 10u) r = LiberaGpuMin(x, y);
+            else if (op == 89u) r = LiberaGpuMad(x, y, z);
             else r = LiberaGpuMax(x, y);
             result = asuint(r);
         }
@@ -1486,15 +1498,15 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     else if (op == 12u || op == 13u)
     {
         // An operand's unused lanes are 0, as the formulas of vectors want them.
-        if (op == 13u) result = uvec4(asuint(LiberaGpuLength(asfloat(a))), 0u, 0u, 0u);
+)LFX"
+R"LFX(        if (op == 13u) result = uvec4(asuint(LiberaGpuLength(asfloat(a))), 0u, 0u, 0u);
         else result = asuint(LiberaGpuNormalize(asfloat(a)));
     }
     else if (op == 14u) result = uvec4(a.x, b.x, c.x, d.x);
     else if (op == 15u) result = a.x != 0u ? b : c;
     else if (op == 16u) result = uvec4(asuint(LiberaRandomUnit(a.x, b.x, c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
     else if (op == 17u) result = uvec4(a[aux], 0u, 0u, 0u);
-)LFX"
-R"LFX(    else if (op == 7u || op == 8u || (op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u) || op == 88u)
+    else if (op == 7u || op == 8u || (op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u) || op == 88u)
     {
         if (type == 1u)
         {
@@ -1768,14 +1780,14 @@ void LiberaCustomStore(uint index, uint slot, float u, float along, uint first)
     uint row = slot * pc.OutputStride;
     uvec4 rowLayout = pc.Layout;
     float scale = _Outputs[row + rowLayout.y];
-    float width = LiberaParticleGetSize(p).x * (LiberaGpuIsFinite(scale) && scale >= 0.0 ? scale : 0.0) * pc.WidthScale;
+)LFX"
+R"LFX(    float width = LiberaParticleGetSize(p).x * (LiberaGpuIsFinite(scale) && scale >= 0.0 ? scale : 0.0) * pc.WidthScale;
     vec4 color = vec4(_Outputs[row + rowLayout.z], _Outputs[row + rowLayout.z + 1u],
         _Outputs[row + rowLayout.z + 2u], _Outputs[row + rowLayout.z + 3u]);
     if (!LiberaGpuIsFinite(color)) color = vec4(1.0, 1.0, 1.0, 1.0);
     _Points[index * 3u]=vec4(LiberaParticleGetPosition(p), width);
     _Points[index * 3u + 1u]=color * pc.Tint;
-)LFX"
-R"LFX(    // #193 identify (Layout.w bit 1, a Constraint's link topology): lane y holds the point's source slot.
+    // #193 identify (Layout.w bit 1, a Constraint's link topology): lane y holds the point's source slot.
     float source = (rowLayout.w & 2u) != 0u ? float(slot) : 0.0;
     _Points[index * 3u + 2u]=vec4(u, source, asfloat(first), asfloat(first + 1u));
     // #341 Layout.w bits 2-4: the point's value rows behind the points (GpuShared/RibbonMaterialValues.lsl).
@@ -2635,6 +2647,13 @@ float LiberaGpuRemap(float x, vec2 lowToHigh, vec2 toLowToToHigh)
     float value = LiberaFinite(x) && LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(toLow) && LiberaFinite(toHigh) && low != high ? LiberaFormulaRemap(x, low, high, toLow, toHigh) : 0.0;
     return LiberaFinite(value) ? value : 0.0;
 }
+
+float LiberaFormulaMad(float x, float y, float z) { return x * y + z; }
+float LiberaGpuMad(float x, float y, float z)
+{
+    float value = LiberaFinite(x) && LiberaFinite(y) && LiberaFinite(z) ? LiberaFormulaMad(x, y, z) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}
 #endif
 
 #ifndef LIBERA_IMPORT_GRADIENTNOISE
@@ -2834,11 +2853,11 @@ float LiberaGpuDiv(float a, float b)
 }
 vec2 LiberaGpuDiv(vec2 a, vec2 b) { return vec2(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y)); }
 vec3 LiberaGpuDiv(vec3 a, vec3 b) { return vec3(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y), LiberaGpuDiv(a.z, b.z)); }
-vec4 LiberaGpuDiv(vec4 a, vec4 b) { return vec4(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y), LiberaGpuDiv(a.z, b.z), LiberaGpuDiv(a.w, b.w)); }
+)LFX"
+R"LFX(vec4 LiberaGpuDiv(vec4 a, vec4 b) { return vec4(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y), LiberaGpuDiv(a.z, b.z), LiberaGpuDiv(a.w, b.w)); }
 int LiberaGpuAbs(int a) { return a == (-2147483647 - 1) ? a : abs(a); }
 uint LiberaGpuAbs(uint a) { return a; }
-)LFX"
-R"LFX(int LiberaGpuSign(int a) { return a > 0 ? 1 : (a < 0 ? -1 : 0); }
+int LiberaGpuSign(int a) { return a > 0 ? 1 : (a < 0 ? -1 : 0); }
 uint LiberaGpuSign(uint a) { return a > 0u ? 1u : 0u; }
 // The interpreter runs these four lanes at once.
 vec4 LiberaGpuMin(vec4 a, vec4 b) { return vec4(LiberaGpuMin(a.x, b.x), LiberaGpuMin(a.y, b.y), LiberaGpuMin(a.z, b.z), LiberaGpuMin(a.w, b.w)); }
@@ -2846,6 +2865,10 @@ vec4 LiberaGpuMax(vec4 a, vec4 b) { return vec4(LiberaGpuMax(a.x, b.x), LiberaGp
 vec4 LiberaGpuClamp(vec4 a, vec4 low, vec4 high)
 {
     return vec4(LiberaGpuClamp(a.x, low.x, high.x), LiberaGpuClamp(a.y, low.y, high.y), LiberaGpuClamp(a.z, low.z, high.z), LiberaGpuClamp(a.w, low.w, high.w));
+}
+vec4 LiberaGpuMad(vec4 a, vec4 b, vec4 c)
+{
+    return vec4(LiberaGpuMad(a.x, b.x, c.x), LiberaGpuMad(a.y, b.y, c.y), LiberaGpuMad(a.z, b.z, c.z), LiberaGpuMad(a.w, b.w, c.w));
 }
 int LiberaGpuMod(int a, int b) { if (b == 0 || (a == (-2147483647 - 1) && b == -1)) return 0; return a % b; }
 uint LiberaGpuMod(uint a, uint b) { return b == 0u ? 0u : a % b; }
@@ -3040,11 +3063,11 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 
 #ifndef LIBERA_IMPORT_RIBBONPOINTVALUES
 #define LIBERA_IMPORT_RIBBONPOINTVALUES
-// #225: the lanes a GPU ribbon's strip point gets of its particle's declared attributes, for its Procedural Material and its
+)LFX"
+R"LFX(// #225: the lanes a GPU ribbon's strip point gets of its particle's declared attributes, for its Procedural Material and its
 // Render Graph. The module declares Particles and PointValues: a word per lane, four to a value row: the attribute's packet
 // slot, and from bit 16 its kind (0 float, 1 int, 2 uint, 3 bool). A slot past the particle's last word is an attribute that
-)LFX"
-R"LFX(// nothing writes: 0. A named one comes from the last step, also when p is drawn between two (#277).
+// nothing writes: 0. A named one comes from the last step, also when p is drawn between two (#277).
 // After GpuLayout.generated.lsl. Portable Libera shader source: see docs/design/shader-sdk.md.
 
 float LiberaRibbonPointLane(LiberaParticle p, uint source, uint lane)
@@ -3260,7 +3283,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     uvec4 a, uvec4 b, uvec4 c, uvec4 d, inout uvec4 result)
 {
     uint aux = second.z;
-    if ((op >= 3u && op <= 6u) || (op >= 9u && op <= 11u))
+    if ((op >= 3u && op <= 6u) || (op >= 9u && op <= 11u) || op == 89u)
     {
         if (type == 1u || type == 2u)
         {
@@ -3288,7 +3311,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             vec4 x = LiberaGpuFloatInput(a, first.z, type);
             vec4 y = LiberaGpuFloatInput(b, first.w, type);
             vec4 z = vec4(0.0, 0.0, 0.0, 0.0);
-            if (op == 9u) z = LiberaGpuFloatInput(c, second.x, type);
+            if (op == 9u || op == 89u) z = LiberaGpuFloatInput(c, second.x, type);
             vec4 r;
             if (op == 3u) r = x + y;
             else if (op == 4u) r = x - y;
@@ -3296,6 +3319,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             else if (op == 6u) r = LiberaGpuDiv(x, y);
             else if (op == 9u) r = LiberaGpuClamp(x, y, z);
             else if (op == 10u) r = LiberaGpuMin(x, y);
+            else if (op == 89u) r = LiberaGpuMad(x, y, z);
             else r = LiberaGpuMax(x, y);
             result = asuint(r);
         }
@@ -3303,15 +3327,15 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     else if (op == 12u || op == 13u)
     {
         // An operand's unused lanes are 0, as the formulas of vectors want them.
-        if (op == 13u) result = uvec4(asuint(LiberaGpuLength(asfloat(a))), 0u, 0u, 0u);
+)LFX"
+R"LFX(        if (op == 13u) result = uvec4(asuint(LiberaGpuLength(asfloat(a))), 0u, 0u, 0u);
         else result = asuint(LiberaGpuNormalize(asfloat(a)));
     }
     else if (op == 14u) result = uvec4(a.x, b.x, c.x, d.x);
     else if (op == 15u) result = a.x != 0u ? b : c;
     else if (op == 16u) result = uvec4(asuint(LiberaRandomUnit(a.x, b.x, c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
     else if (op == 17u) result = uvec4(a[aux], 0u, 0u, 0u);
-)LFX"
-R"LFX(    else if (op == 7u || op == 8u || (op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u) || op == 88u)
+    else if (op == 7u || op == 8u || (op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u) || op == 88u)
     {
         if (type == 1u)
         {
@@ -3585,14 +3609,14 @@ void LiberaCustomStore(uint index, uint slot, float u, float along, uint first)
     uint row = slot * pc.OutputStride;
     uvec4 rowLayout = pc.Layout;
     float scale = _Outputs[row + rowLayout.y];
-    float width = LiberaParticleGetSize(p).x * (LiberaGpuIsFinite(scale) && scale >= 0.0 ? scale : 0.0) * pc.WidthScale;
+)LFX"
+R"LFX(    float width = LiberaParticleGetSize(p).x * (LiberaGpuIsFinite(scale) && scale >= 0.0 ? scale : 0.0) * pc.WidthScale;
     vec4 color = vec4(_Outputs[row + rowLayout.z], _Outputs[row + rowLayout.z + 1u],
         _Outputs[row + rowLayout.z + 2u], _Outputs[row + rowLayout.z + 3u]);
     if (!LiberaGpuIsFinite(color)) color = vec4(1.0, 1.0, 1.0, 1.0);
     _Points[index * 3u]=vec4(LiberaParticleGetPosition(p), width);
     _Points[index * 3u + 1u]=color * pc.Tint;
-)LFX"
-R"LFX(    // #193 identify (Layout.w bit 1, a Constraint's link topology): lane y holds the point's source slot.
+    // #193 identify (Layout.w bit 1, a Constraint's link topology): lane y holds the point's source slot.
     float source = (rowLayout.w & 2u) != 0u ? float(slot) : 0.0;
     _Points[index * 3u + 2u]=vec4(u, source, asfloat(first), asfloat(first + 1u));
     // #341 Layout.w bits 2-4: the point's value rows behind the points (GpuShared/RibbonMaterialValues.lsl).
@@ -4452,6 +4476,13 @@ float LiberaGpuRemap(float x, vec2 lowToHigh, vec2 toLowToToHigh)
     float value = LiberaFinite(x) && LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(toLow) && LiberaFinite(toHigh) && low != high ? LiberaFormulaRemap(x, low, high, toLow, toHigh) : 0.0;
     return LiberaFinite(value) ? value : 0.0;
 }
+
+float LiberaFormulaMad(float x, float y, float z) { return x * y + z; }
+float LiberaGpuMad(float x, float y, float z)
+{
+    float value = LiberaFinite(x) && LiberaFinite(y) && LiberaFinite(z) ? LiberaFormulaMad(x, y, z) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}
 #endif
 
 #ifndef LIBERA_IMPORT_GRADIENTNOISE
@@ -4651,11 +4682,11 @@ float LiberaGpuDiv(float a, float b)
 }
 vec2 LiberaGpuDiv(vec2 a, vec2 b) { return vec2(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y)); }
 vec3 LiberaGpuDiv(vec3 a, vec3 b) { return vec3(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y), LiberaGpuDiv(a.z, b.z)); }
-vec4 LiberaGpuDiv(vec4 a, vec4 b) { return vec4(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y), LiberaGpuDiv(a.z, b.z), LiberaGpuDiv(a.w, b.w)); }
+)LFX"
+R"LFX(vec4 LiberaGpuDiv(vec4 a, vec4 b) { return vec4(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y), LiberaGpuDiv(a.z, b.z), LiberaGpuDiv(a.w, b.w)); }
 int LiberaGpuAbs(int a) { return a == (-2147483647 - 1) ? a : abs(a); }
 uint LiberaGpuAbs(uint a) { return a; }
-)LFX"
-R"LFX(int LiberaGpuSign(int a) { return a > 0 ? 1 : (a < 0 ? -1 : 0); }
+int LiberaGpuSign(int a) { return a > 0 ? 1 : (a < 0 ? -1 : 0); }
 uint LiberaGpuSign(uint a) { return a > 0u ? 1u : 0u; }
 // The interpreter runs these four lanes at once.
 vec4 LiberaGpuMin(vec4 a, vec4 b) { return vec4(LiberaGpuMin(a.x, b.x), LiberaGpuMin(a.y, b.y), LiberaGpuMin(a.z, b.z), LiberaGpuMin(a.w, b.w)); }
@@ -4663,6 +4694,10 @@ vec4 LiberaGpuMax(vec4 a, vec4 b) { return vec4(LiberaGpuMax(a.x, b.x), LiberaGp
 vec4 LiberaGpuClamp(vec4 a, vec4 low, vec4 high)
 {
     return vec4(LiberaGpuClamp(a.x, low.x, high.x), LiberaGpuClamp(a.y, low.y, high.y), LiberaGpuClamp(a.z, low.z, high.z), LiberaGpuClamp(a.w, low.w, high.w));
+}
+vec4 LiberaGpuMad(vec4 a, vec4 b, vec4 c)
+{
+    return vec4(LiberaGpuMad(a.x, b.x, c.x), LiberaGpuMad(a.y, b.y, c.y), LiberaGpuMad(a.z, b.z, c.z), LiberaGpuMad(a.w, b.w, c.w));
 }
 int LiberaGpuMod(int a, int b) { if (b == 0 || (a == (-2147483647 - 1) && b == -1)) return 0; return a % b; }
 uint LiberaGpuMod(uint a, uint b) { return b == 0u ? 0u : a % b; }
@@ -4857,11 +4892,11 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 
 #ifndef LIBERA_IMPORT_RIBBONPOINTVALUES
 #define LIBERA_IMPORT_RIBBONPOINTVALUES
-// #225: the lanes a GPU ribbon's strip point gets of its particle's declared attributes, for its Procedural Material and its
+)LFX"
+R"LFX(// #225: the lanes a GPU ribbon's strip point gets of its particle's declared attributes, for its Procedural Material and its
 // Render Graph. The module declares Particles and PointValues: a word per lane, four to a value row: the attribute's packet
 // slot, and from bit 16 its kind (0 float, 1 int, 2 uint, 3 bool). A slot past the particle's last word is an attribute that
-)LFX"
-R"LFX(// nothing writes: 0. A named one comes from the last step, also when p is drawn between two (#277).
+// nothing writes: 0. A named one comes from the last step, also when p is drawn between two (#277).
 // After GpuLayout.generated.lsl. Portable Libera shader source: see docs/design/shader-sdk.md.
 
 float LiberaRibbonPointLane(LiberaParticle p, uint source, uint lane)
@@ -5077,7 +5112,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     uvec4 a, uvec4 b, uvec4 c, uvec4 d, inout uvec4 result)
 {
     uint aux = second.z;
-    if ((op >= 3u && op <= 6u) || (op >= 9u && op <= 11u))
+    if ((op >= 3u && op <= 6u) || (op >= 9u && op <= 11u) || op == 89u)
     {
         if (type == 1u || type == 2u)
         {
@@ -5105,7 +5140,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             vec4 x = LiberaGpuFloatInput(a, first.z, type);
             vec4 y = LiberaGpuFloatInput(b, first.w, type);
             vec4 z = vec4(0.0, 0.0, 0.0, 0.0);
-            if (op == 9u) z = LiberaGpuFloatInput(c, second.x, type);
+            if (op == 9u || op == 89u) z = LiberaGpuFloatInput(c, second.x, type);
             vec4 r;
             if (op == 3u) r = x + y;
             else if (op == 4u) r = x - y;
@@ -5113,6 +5148,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             else if (op == 6u) r = LiberaGpuDiv(x, y);
             else if (op == 9u) r = LiberaGpuClamp(x, y, z);
             else if (op == 10u) r = LiberaGpuMin(x, y);
+            else if (op == 89u) r = LiberaGpuMad(x, y, z);
             else r = LiberaGpuMax(x, y);
             result = asuint(r);
         }
@@ -5120,15 +5156,15 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     else if (op == 12u || op == 13u)
     {
         // An operand's unused lanes are 0, as the formulas of vectors want them.
-        if (op == 13u) result = uvec4(asuint(LiberaGpuLength(asfloat(a))), 0u, 0u, 0u);
+)LFX"
+R"LFX(        if (op == 13u) result = uvec4(asuint(LiberaGpuLength(asfloat(a))), 0u, 0u, 0u);
         else result = asuint(LiberaGpuNormalize(asfloat(a)));
     }
     else if (op == 14u) result = uvec4(a.x, b.x, c.x, d.x);
     else if (op == 15u) result = a.x != 0u ? b : c;
     else if (op == 16u) result = uvec4(asuint(LiberaRandomUnit(a.x, b.x, c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
     else if (op == 17u) result = uvec4(a[aux], 0u, 0u, 0u);
-)LFX"
-R"LFX(    else if (op == 7u || op == 8u || (op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u) || op == 88u)
+    else if (op == 7u || op == 8u || (op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u) || op == 88u)
     {
         if (type == 1u)
         {
@@ -5402,14 +5438,14 @@ void LiberaCustomStore(uint index, uint slot, float u, float along, uint first)
     uint row = slot * pc.OutputStride;
     uvec4 rowLayout = pc.Layout;
     float scale = _Outputs[row + rowLayout.y];
-    float width = LiberaParticleGetSize(p).x * (LiberaGpuIsFinite(scale) && scale >= 0.0 ? scale : 0.0) * pc.WidthScale;
+)LFX"
+R"LFX(    float width = LiberaParticleGetSize(p).x * (LiberaGpuIsFinite(scale) && scale >= 0.0 ? scale : 0.0) * pc.WidthScale;
     vec4 color = vec4(_Outputs[row + rowLayout.z], _Outputs[row + rowLayout.z + 1u],
         _Outputs[row + rowLayout.z + 2u], _Outputs[row + rowLayout.z + 3u]);
     if (!LiberaGpuIsFinite(color)) color = vec4(1.0, 1.0, 1.0, 1.0);
     _Points[index * 3u]=vec4(LiberaParticleGetPosition(p), width);
     _Points[index * 3u + 1u]=color * pc.Tint;
-)LFX"
-R"LFX(    // #193 identify (Layout.w bit 1, a Constraint's link topology): lane y holds the point's source slot.
+    // #193 identify (Layout.w bit 1, a Constraint's link topology): lane y holds the point's source slot.
     float source = (rowLayout.w & 2u) != 0u ? float(slot) : 0.0;
     _Points[index * 3u + 2u]=vec4(u, source, asfloat(first), asfloat(first + 1u));
     // #341 Layout.w bits 2-4: the point's value rows behind the points (GpuShared/RibbonMaterialValues.lsl).

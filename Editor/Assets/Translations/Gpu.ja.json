@@ -203,6 +203,7 @@
   "Gpu.OpDesc.Lerp": "Amount（0〜1）で A と B を線形補間します。",
   "Gpu.OpDesc.Smoothstep": "Edge 0〜Edge 1 の間を滑らかに補間します。",
   "Gpu.OpDesc.EaseSpeeds": "T が 0〜1 に進む間に 0 から 1 へ進みます。始まりと終わりの速さを決められます。0 は止まった状態、1 は直線と同じ速さです。",
+  "Gpu.OpDesc.Mad": "A × B + C を 1 回の命令で計算します。",
   "Gpu.OpDesc.Remap": "値を変換元範囲から変換先範囲へリマップします。",
   "Gpu.OpDesc.Dot": "2つのベクトルの内積を計算します。",
   "Gpu.OpDesc.Cross": "2つの Float3 ベクトルの外積を計算します。",

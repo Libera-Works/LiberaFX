@@ -335,7 +335,6 @@ float LiberaFormulaStep(float x, float edge) { return x < edge ? 0.0 : 1.0; }
 float LiberaFormulaTruncate(float x) { return trunc(x); }
 
 // operation Mad: node 22
-// gpu: formula
 // terms: abs(x * y) + abs(z)
 // tolerance: 2
 float LiberaFormulaMad(float x, float y, float z) { return x * y + z; }

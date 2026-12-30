@@ -738,7 +738,7 @@ inline constexpr LbVmFormulaInfo kLbVmFormulas[39] = {
     {"InverseLerp", 54, kLbVmNoInstruction, 1, 1, {0, 0}, 3, 3, {0, 1, 2}, {1, 1, 1}, kLbVmNoInput, 0.0f, false, Result::DivideByZero, nullptr, 4},
     {"Step", 56, kLbVmNoInstruction, 1, 1, {0, 0}, 2, 2, {0, 1}, {1, 1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0},
     {"Truncate", 57, kLbVmNoInstruction, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 0},
-    {"Mad", 22, kLbVmNoInstruction, 1, 1, {0, 0}, 3, 3, {0, 1, 2}, {1, 1, 1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, Mad::termsOf, 2},
+    {"Mad", 22, 89, 1, 1, {0, 0}, 3, 3, {0, 1, 2}, {1, 1, 1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, Mad::termsOf, 2},
     {"DegToRad", 14, kLbVmNoInstruction, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, true, Result::InvalidArgument, nullptr, 1},
     {"RadToDeg", 15, kLbVmNoInstruction, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, nullptr, 1},
     {"Tan", 11, kLbVmNoInstruction, 1, 1, {0, 0}, 1, 1, {0}, {1}, kLbVmNoInput, 0.0f, false, Result::InvalidArgument, Tan::termsOf, 16},

@@ -15,8 +15,6 @@ public static partial class VmFormulas
             [new(GpuOp.LessThan, 0, [0, 1]), new(GpuOp.Constant, 0.0, []), new(GpuOp.Constant, 1.0, []), new(GpuOp.Select, 0, [2, 3, 4])]),
         ("Truncate", ["x"], "select(greaterthan(x, 0.0), floor(x), ceil(x))",
             [new(GpuOp.Constant, 0.0, []), new(GpuOp.GreaterThan, 0, [0, 1]), new(GpuOp.Floor, 0, [0]), new(GpuOp.Ceil, 0, [0]), new(GpuOp.Select, 0, [2, 3, 4])]),
-        ("Mad", ["x", "y", "z"], "x * y + z",
-            [new(GpuOp.Mul, 0, [0, 1]), new(GpuOp.Add, 0, [3, 2])]),
         ("DegToRad", ["x"], "x * 0.0174532924",
             [new(GpuOp.Constant, 0.0174532924, []), new(GpuOp.Mul, 0, [0, 1])]),
         ("RadToDeg", ["x"], "x * 57.2957764",

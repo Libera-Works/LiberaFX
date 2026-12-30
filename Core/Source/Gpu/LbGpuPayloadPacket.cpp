@@ -151,7 +151,7 @@ auto arity(std::uint32_t op, std::uint32_t type) noexcept -> std::uint32_t
     if (basicMath) return 2;
     if (op == 24 || op == 26 || (op >= 33 && op <= 35) || op == 37 || op == 42 || op == 43 || op == 48 || op == 75 || op == 76)
         return 2;
-    if ((op >= 30 && op <= 32) || op == 88) return 3;
+    if ((op >= 30 && op <= 32) || op == 88 || op == 89) return 3;
     if ((op >= 38 && op <= 40) || op == 66) return 4;
     if (op == 54 || op == 55 || op == 58 || op == 77) return 1;
     if (op == 57) return 2; // Point Set Sample(index, curve), #116: curve optional
@@ -209,10 +209,10 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
             return failed(message, "LGPK instruction " + std::to_string(i) + ": " + what, code);
         };
         // Opcodes 1..43, 48 (Ease, #99), 52..59, 66 (Decompose Transform, #182), 69 (Emit Event, #175), 70..76 (the
-        // Fast ops, #144; #252), 77 (CurveLut, #270) and 88 (Ease with speeds, #448). #225: no Constant (0); constants are pool operands.
+        // Fast ops, #144; #252), 77 (CurveLut, #270), 88 (Ease with speeds, #448) and 89 (Mad, #395). #225: no Constant (0); constants are pool operands.
         const auto* own = ownOperators->find(op);
         if (own) ownCalls[own->pack].insert(own->call);
-        if (op == 0 || op == 41 || (!own && op > 43 && op != 48 && (op < 54 || op > 59) && op != 66 && (op < 69 || op > 77) && op != 88) || type > 6 ||
+        if (op == 0 || op == 41 || (!own && op > 43 && op != 48 && (op < 54 || op > 59) && op != 66 && (op < 69 || op > 77) && op != 88 && op != 89) || type > 6 ||
             instruction.flags != 0)
             return invalid("unsupported opcode " + std::to_string(op) + " or type " + std::to_string(type), Result::UnsupportedBinary);
         const auto basicMath = (op >= 3 && op <= 6) || (op >= 9 && op <= 11);
@@ -269,7 +269,7 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
             if (aux == 14) valid = type == 0 && (stage == 0 ? instruction.integer == 0 : gpu::validGpuAttribute(instruction.integer, 2, use.particleLayout));
             if (aux == 15) valid = type == 2 && stage == 0;
         }
-        else if (own || basicMath || op == 24 || op == 26 || op == 30 || op == 31 || op == 48 || op == 75 || op == 76)
+        else if (own || basicMath || op == 24 || op == 26 || op == 30 || op == 31 || op == 48 || op == 75 || op == 76 || op == 89)
         {
             // 75 FAtan2 and 76 FPow (#252): float lanes, b broadcast from a Float, as Pow.
             valid = aux == 0 && ((own || op == 26 || op == 30 || op == 31 || op == 48 || op >= 75) ? isFloat(type) : type != 3);
@@ -460,7 +460,7 @@ auto renderHeader(const std::vector<std::uint8_t>& bytes, Layout& out) noexcept 
 }
 
 // The instructions every Render-stage kernel runs: opcodes 1..36, 42, 43, 48 (Ease), 66 (Decompose Transform, #182),
-// 70..76 (the Fast ops, #144; #252), 77 (CurveLut, #270: a CPU sprite's F-Curve table), 88 (Ease with speeds, #448);
+// 70..76 (the Fast ops, #144; #252), 77 (CurveLut, #270: a CPU sprite's F-Curve table), 88 (Ease with speeds, #448), 89 (Mad, #395);
 // operands that name written register words or pool constants (#225); attribute reads of the fixed slots, and named slots that
 // `named` allows (first word, numbers); stores inside the output row. uniform decides which uniform
 // inputs (op 2) the kernel provides. written: a bit for each float of the output row that has a store. There are no jumps, so each
@@ -483,7 +483,7 @@ auto renderInstructions(const std::vector<std::uint8_t>& bytes, const Layout& la
         for (const auto operand : instruction.args)
             references &= operand == detail::kLbMissingRegister || (words.valid(operand) && validConstants(words, operand));
         const auto width = type >= 4 && type <= 6 ? type - 2 : 1u;
-        if (!((op >= 1 && op <= 36) || op == 42 || op == 43 || op == 48 || op == 66 || (op >= 70 && op <= 77) || op == 88) || !references ||
+        if (!((op >= 1 && op <= 36) || op == 42 || op == 43 || op == 48 || op == 66 || (op >= 70 && op <= 77) || op == 88 || op == 89) || !references ||
             type > 6 ||
             (op == 18) != (instruction.dst == detail::kLbMissingRegister) ||
             (op == 1 && aux >= fixedSlots && !named(aux - fixedSlots, width)) || (op == 2 && !uniform(aux, type)) || (op == 18 && aux + width > stride))

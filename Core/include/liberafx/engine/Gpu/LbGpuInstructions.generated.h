@@ -68,15 +68,16 @@ enum class LbGpuInstruction : std::uint32_t {
     FPow = 76,
     CurveLut = 77,
     EaseSpeeds = 88,
+    Mad = 89,
 };
 
-inline constexpr std::uint32_t kLbGpuInstructionLimit = 89;
+inline constexpr std::uint32_t kLbGpuInstructionLimit = 90;
 
 // #294: the pack these operators belong to by name, the first number of other packs, and this table's hash.
 inline constexpr char kLbGpuBuiltInPack[] = "libera.nodes.gpu";
 inline constexpr std::uint32_t kLbGpuPackNumbers = 1024;
-inline constexpr std::uint32_t kLbGpuBuiltInTableHash = 0x058c1befu;
-inline constexpr std::uint32_t kLbGpuBuiltInPacketHash = 0xcdb458b0u; // LGPK header word 6
+inline constexpr std::uint32_t kLbGpuBuiltInTableHash = 0xe2df0bc3u;
+inline constexpr std::uint32_t kLbGpuBuiltInPacketHash = 0x721e4031u; // LGPK header word 6
 inline constexpr std::uint32_t kLbGpuTableInstructionBytes = 32;
 
 // The CPU VM operation (group or id in Editor/Assets/Vm/Operations.json) an instruction shares its meaning with.
@@ -86,7 +87,7 @@ struct LbGpuInstructionInfo final {
     const char* cpu; // empty when there is no CPU twin
 };
 
-inline constexpr LbGpuInstructionInfo kLbGpuInstructions[61] = {
+inline constexpr LbGpuInstructionInfo kLbGpuInstructions[62] = {
     {LbGpuInstruction::Constant, "Constant", ""},
     {LbGpuInstruction::ReadAttribute, "ReadAttribute", ""},
     {LbGpuInstruction::ReadUniform, "ReadUniform", ""},
@@ -148,6 +149,7 @@ inline constexpr LbGpuInstructionInfo kLbGpuInstructions[61] = {
     {LbGpuInstruction::FPow, "FPow", "FPow"},
     {LbGpuInstruction::CurveLut, "CurveLut", ""},
     {LbGpuInstruction::EaseSpeeds, "EaseSpeeds", ""},
+    {LbGpuInstruction::Mad, "Mad", ""},
 };
 
 } // namespace liberafx::gpu

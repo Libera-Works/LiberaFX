@@ -162,7 +162,7 @@ int main() {
             return 1;
         }
     }
-    if (static_cast<std::uint32_t>(LbGpuInstruction::WriteAttribute) != 18u || kLbGpuInstructionLimit != 89u)
+    if (static_cast<std::uint32_t>(LbGpuInstruction::WriteAttribute) != 18u || kLbGpuInstructionLimit != 90u)
     {
         std::cerr << "GPU opcode numbers changed\n";
         return 1;

@@ -115,6 +115,8 @@ public enum GpuOp
     GroupOutput = 87,
     /// <summary>#448: the shape Speeds of the Ease node.</summary>
     EaseSpeeds = 88,
+    /// <summary>#395: A * B + C, one instruction for the node Mad. No pass makes it from Mul and Add.</summary>
+    Mad = 89,
 }
 
 public static partial class GpuOperationRegistry
@@ -218,6 +220,8 @@ public static partial class GpuOperationRegistry
             [In("t", GpuType.Float, 0), In("type", GpuType.Float, 0)], []),
         Op(GpuOp.EaseSpeeds, "libera.nodes.gpu/EaseSpeeds", "Ease with Speeds", "easespeeds", 3, 3, TypePolicy.FloatBroadcast,
             [In("t", GpuType.Float, 0), In("startSpeed", GpuType.Float, 0), In("endSpeed", GpuType.Float, 0)], []),
+        Op(GpuOp.Mad, "libera.nodes.gpu/Mad", "Multiply, then Add", "mad", 3, 3, TypePolicy.FloatBroadcast,
+            [In("a", GpuType.Float, 0), In("b", GpuType.Float, 1), In("c", GpuType.Float, 0)], []),
         Op(GpuOp.FSin, "libera.nodes.gpu/FSin", "FSin", "fsin", 1, 1, TypePolicy.FloatUnary,
             [In("value", GpuType.Float, 0)], []),
         Op(GpuOp.FCos, "libera.nodes.gpu/FCos", "FCos", "fcos", 1, 1, TypePolicy.FloatUnary,
@@ -336,7 +340,8 @@ public static partial class GpuOperationRegistry
         GpuOp.FLog or
         GpuOp.FAtan2 or
         GpuOp.FPow or
-        GpuOp.EaseSpeeds;
+        GpuOp.EaseSpeeds or
+        GpuOp.Mad;
 
     /// <summary>The nodes of a GPU Render Graph that are one operator: kind, operator, the input ports it takes.</summary>
     public static (string Node, GpuOp Op, string[] Inputs)[] RenderNodes() =>
@@ -398,6 +403,7 @@ public static partial class GpuOperationRegistry
         ("DotVector4", GpuOp.Dot, ["a", "b"]),
         ("CrossVector3", GpuOp.Cross, ["a", "b"]),
         ("Saturate", GpuOp.Saturate, ["a"]),
+        ("Mad", GpuOp.Mad, ["a", "b", "c"]),
         ("MathRuntimeFastSin", GpuOp.FSin, ["a"]),
         ("MathRuntimeFastCos", GpuOp.FCos, ["a"]),
         ("MathRuntimeFastTan", GpuOp.FTan, ["a"]),

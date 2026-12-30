@@ -781,6 +781,13 @@ float LiberaGpuRemap(float x, vec2 lowToHigh, vec2 toLowToToHigh)
     float value = LiberaFinite(x) && LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(toLow) && LiberaFinite(toHigh) && low != high ? LiberaFormulaRemap(x, low, high, toLow, toHigh) : 0.0;
     return LiberaFinite(value) ? value : 0.0;
 }
+
+float LiberaFormulaMad(float x, float y, float z) { return x * y + z; }
+float LiberaGpuMad(float x, float y, float z)
+{
+    float value = LiberaFinite(x) && LiberaFinite(y) && LiberaFinite(z) ? LiberaFormulaMad(x, y, z) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}
 #endif
 
 #ifndef LIBERA_IMPORT_DISTORTION
@@ -820,11 +827,11 @@ vec2 LiberaDistortionRing(vec2 quadUv, float ringRadius, float ringWidth)
 //                normal-map sampling already returns -1..1 pass rg * 0.5 + 0.5.
 //   hasNormal    true when the card's Engine Material has a Normal texture; false draws the built-in
 //                shock-wave ring.
-//   strength     the card's Strength (UV units) and alpha the Render Graph colour's alpha.
+)LFX"
+R"LFX(//   strength     the card's Strength (UV units) and alpha the Render Graph colour's alpha.
 //   ringRadius   the ring's radius as a fraction of the quad's half size (0..1) and ringWidth its half
 //                width in the same units (> 0).
-)LFX"
-R"LFX(// The ring pushes outwards from the quad centre with a smooth bump at ringRadius; the composite samples
+// The ring pushes outwards from the quad centre with a smooth bump at ringRadius; the composite samples
 // the scene at uv - offset, so the scene behind the ring appears pushed outwards. A normal map's RG
 // (* 2 - 1) gives the offset direction in the quad's Right / Up basis; a flat texel gives no offset.
 vec2 LiberaDistortionOffset(vec2 quadUv, vec2 screenRight, vec2 screenUp, vec2 normalRG, bool hasNormal,
@@ -1083,15 +1090,15 @@ vec4 LiberaNoise(vec2 uv, uint kind, vec2 scale, uint seed, uint metric, uint oc
         result = LiberaNoiseCells(p, period, seed, kind == 7u ? 0u : metric, kind - 4u);
         float size = kind == 7u ? 2.0 : kind == 5u ? 0.75 : 1.0;
         if (metric == 1u && kind != 7u) size = size * 0.75;
-        result = vec4(saturate(result.x * size), result.y, result.z / period.x, result.w / period.y);
+)LFX"
+R"LFX(        result = vec4(saturate(result.x * size), result.y, result.z / period.x, result.w / period.y);
     }
     else
     {
         float value = 0.0;
         if (kind == 0u) value = LiberaNoiseWhite(p, period, seed);
         else if (kind == 1u) value = LiberaNoiseValue(p, period, seed);
-)LFX"
-R"LFX(        else if (kind == 3u) value = 0.5 + 0.5 * LiberaNoiseSimplex(p, period, seed);
+        else if (kind == 3u) value = 0.5 + 0.5 * LiberaNoiseSimplex(p, period, seed);
         else if (kind == 8u) value = 0.5 + 0.35 * LiberaNoiseGabor(p, period, seed, shape);
         else
         {
@@ -1312,13 +1319,13 @@ vec4 LiberaSphereTiles(vec2 uv, float parts, uint seed)
     weights = weights * (parts / (weights.x + weights.y + weights.z));
     // The nearest point of the grid: whole numbers whose sum is parts. The one that was rounded most makes up the sum.
     vec3 whole = floor(weights + 0.5);
-    vec3 rounded = abs(whole - weights);
+)LFX"
+R"LFX(    vec3 rounded = abs(whole - weights);
     float left = parts - whole.x - whole.y - whole.z;
     if (rounded.x >= rounded.y && rounded.x >= rounded.z) whole.x = whole.x + left;
     else if (rounded.y >= rounded.z) whole.y = whole.y + left;
     else whole.z = whole.z + left;
-)LFX"
-R"LFX(    vec3 off = weights - whole;
+    vec3 off = weights - whole;
     float edge = 1.0 - max(abs(off.x - off.y), max(abs(off.y - off.z), abs(off.z - off.x)));
     // A whole number for each cell, the same from every face that has a part of it: the ring from the pole, and the place in the
     // ring in half cells.
@@ -1532,12 +1539,12 @@ vec4 PixelBendNormal(ParticleMaterialValues particle, vec3 value, bool world, ve
     return vec4(dot(bent, particle.axisX), dot(bent, particle.axisY), dot(bent, particle.axisZ), 1.0);
 }
 // In LIBERA's axes of the world, or in those of the camera that draws. bent: the normal of the material, or 0 for the surface's own.
-vec4 PixelSurfaceNormal(ParticleMaterialValues particle, vec3 bent, bool camera)
+)LFX"
+R"LFX(vec4 PixelSurfaceNormal(ParticleMaterialValues particle, vec3 bent, bool camera)
 {
     vec3 normal = dot(bent, bent) > 0.0 ? PixelFromWorld(particle, bent) : PixelSeenNormal(particle);
     if (camera) return vec4(dot(normal, particle.cameraX), dot(normal, particle.cameraY), dot(normal, particle.cameraZ), 1.0);
-)LFX"
-R"LFX(    return vec4(dot(normal, particle.axisX), dot(normal, particle.axisY), dot(normal, particle.axisZ), 1.0);
+    return vec4(dot(normal, particle.axisX), dot(normal, particle.axisY), dot(normal, particle.axisZ), 1.0);
 }
 // 0 where the surface faces the camera and 1 at its rim; both sides of a surface give the same (#410).
 float PixelFresnel(vec3 normal, vec3 toward, float exponent, bool middle)
@@ -1807,15 +1814,15 @@ vec2 PixelRoundPiece(vec2 p, vec2 a, vec2 b, float radiusA, float radiusB)
     vec2 from = p - a;
     float side = abs(from.x * along.y - from.y * along.x);
     float forward = dot(from, along);
-    float lean = narrower / size;
+)LFX"
+R"LFX(    float lean = narrower / size;
     float straight = sqrt(1.0 - lean * lean);
     float place = (forward * straight - side * lean) / (straight * size);
     if (place <= 0.0) return vec2(atA, 0.0);
     if (place >= 1.0) return vec2(atB, 1.0);
     return vec2(radiusA - side * straight - forward * lean, place);
 }
-)LFX"
-R"LFX(// The four distances at a place. table: PixelOperation::Lines in LbPixelProgram.h. isRound: its ends and corners.
+// The four distances at a place. table: PixelOperation::Lines in LbPixelProgram.h. isRound: its ends and corners.
 vec4 PixelLines(vec2 uv, uint table, bool isRound)
 {
     vec4 head = PixelRow(table);
@@ -2048,13 +2055,13 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
 {
     // Taken once, outside the loop: a pixel shader may only ask for it here.
     vec2 pixelSize = LIBERA_PIXEL_SIZE(uv);
-    vec4 slope = LIBERA_PIXEL_SLOPE(uv);
+)LFX"
+R"LFX(    vec4 slope = LIBERA_PIXEL_SLOPE(uv);
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
     LIBERA_PIXEL_REGISTERS(uv)
     uint steps = (pc.ProgramInfo.x-1u);
     // More steps than any program may have (kPixelMaximumSteps): a constant that nobody set, or one less than none. Without this
-)LFX"
-R"LFX(    // the loop would run for seconds and the system would take the graphics device away.
+    // the loop would run for seconds and the system would take the graphics device away.
     if (steps > 32768u) return vec4(0.0, 0.0, 0.0, 0.0);
     uint firstConstant = steps * 2u;
     // One call site for each large body (#195): inlined copies made every shader that includes this take minutes to compile.
@@ -3033,6 +3040,13 @@ float LiberaGpuRemap(float x, vec2 lowToHigh, vec2 toLowToToHigh)
     float value = LiberaFinite(x) && LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(toLow) && LiberaFinite(toHigh) && low != high ? LiberaFormulaRemap(x, low, high, toLow, toHigh) : 0.0;
     return LiberaFinite(value) ? value : 0.0;
 }
+
+float LiberaFormulaMad(float x, float y, float z) { return x * y + z; }
+float LiberaGpuMad(float x, float y, float z)
+{
+    float value = LiberaFinite(x) && LiberaFinite(y) && LiberaFinite(z) ? LiberaFormulaMad(x, y, z) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}
 #endif
 
 #ifndef LIBERA_IMPORT_DISTORTION
@@ -3072,11 +3086,11 @@ vec2 LiberaDistortionRing(vec2 quadUv, float ringRadius, float ringWidth)
 //                normal-map sampling already returns -1..1 pass rg * 0.5 + 0.5.
 //   hasNormal    true when the card's Engine Material has a Normal texture; false draws the built-in
 //                shock-wave ring.
-//   strength     the card's Strength (UV units) and alpha the Render Graph colour's alpha.
+)LFX"
+R"LFX(//   strength     the card's Strength (UV units) and alpha the Render Graph colour's alpha.
 //   ringRadius   the ring's radius as a fraction of the quad's half size (0..1) and ringWidth its half
 //                width in the same units (> 0).
-)LFX"
-R"LFX(// The ring pushes outwards from the quad centre with a smooth bump at ringRadius; the composite samples
+// The ring pushes outwards from the quad centre with a smooth bump at ringRadius; the composite samples
 // the scene at uv - offset, so the scene behind the ring appears pushed outwards. A normal map's RG
 // (* 2 - 1) gives the offset direction in the quad's Right / Up basis; a flat texel gives no offset.
 vec2 LiberaDistortionOffset(vec2 quadUv, vec2 screenRight, vec2 screenUp, vec2 normalRG, bool hasNormal,
@@ -3335,15 +3349,15 @@ vec4 LiberaNoise(vec2 uv, uint kind, vec2 scale, uint seed, uint metric, uint oc
         result = LiberaNoiseCells(p, period, seed, kind == 7u ? 0u : metric, kind - 4u);
         float size = kind == 7u ? 2.0 : kind == 5u ? 0.75 : 1.0;
         if (metric == 1u && kind != 7u) size = size * 0.75;
-        result = vec4(saturate(result.x * size), result.y, result.z / period.x, result.w / period.y);
+)LFX"
+R"LFX(        result = vec4(saturate(result.x * size), result.y, result.z / period.x, result.w / period.y);
     }
     else
     {
         float value = 0.0;
         if (kind == 0u) value = LiberaNoiseWhite(p, period, seed);
         else if (kind == 1u) value = LiberaNoiseValue(p, period, seed);
-)LFX"
-R"LFX(        else if (kind == 3u) value = 0.5 + 0.5 * LiberaNoiseSimplex(p, period, seed);
+        else if (kind == 3u) value = 0.5 + 0.5 * LiberaNoiseSimplex(p, period, seed);
         else if (kind == 8u) value = 0.5 + 0.35 * LiberaNoiseGabor(p, period, seed, shape);
         else
         {
@@ -3564,13 +3578,13 @@ vec4 LiberaSphereTiles(vec2 uv, float parts, uint seed)
     weights = weights * (parts / (weights.x + weights.y + weights.z));
     // The nearest point of the grid: whole numbers whose sum is parts. The one that was rounded most makes up the sum.
     vec3 whole = floor(weights + 0.5);
-    vec3 rounded = abs(whole - weights);
+)LFX"
+R"LFX(    vec3 rounded = abs(whole - weights);
     float left = parts - whole.x - whole.y - whole.z;
     if (rounded.x >= rounded.y && rounded.x >= rounded.z) whole.x = whole.x + left;
     else if (rounded.y >= rounded.z) whole.y = whole.y + left;
     else whole.z = whole.z + left;
-)LFX"
-R"LFX(    vec3 off = weights - whole;
+    vec3 off = weights - whole;
     float edge = 1.0 - max(abs(off.x - off.y), max(abs(off.y - off.z), abs(off.z - off.x)));
     // A whole number for each cell, the same from every face that has a part of it: the ring from the pole, and the place in the
     // ring in half cells.
@@ -3784,12 +3798,12 @@ vec4 PixelBendNormal(ParticleMaterialValues particle, vec3 value, bool world, ve
     return vec4(dot(bent, particle.axisX), dot(bent, particle.axisY), dot(bent, particle.axisZ), 1.0);
 }
 // In LIBERA's axes of the world, or in those of the camera that draws. bent: the normal of the material, or 0 for the surface's own.
-vec4 PixelSurfaceNormal(ParticleMaterialValues particle, vec3 bent, bool camera)
+)LFX"
+R"LFX(vec4 PixelSurfaceNormal(ParticleMaterialValues particle, vec3 bent, bool camera)
 {
     vec3 normal = dot(bent, bent) > 0.0 ? PixelFromWorld(particle, bent) : PixelSeenNormal(particle);
     if (camera) return vec4(dot(normal, particle.cameraX), dot(normal, particle.cameraY), dot(normal, particle.cameraZ), 1.0);
-)LFX"
-R"LFX(    return vec4(dot(normal, particle.axisX), dot(normal, particle.axisY), dot(normal, particle.axisZ), 1.0);
+    return vec4(dot(normal, particle.axisX), dot(normal, particle.axisY), dot(normal, particle.axisZ), 1.0);
 }
 // 0 where the surface faces the camera and 1 at its rim; both sides of a surface give the same (#410).
 float PixelFresnel(vec3 normal, vec3 toward, float exponent, bool middle)
@@ -4059,15 +4073,15 @@ vec2 PixelRoundPiece(vec2 p, vec2 a, vec2 b, float radiusA, float radiusB)
     vec2 from = p - a;
     float side = abs(from.x * along.y - from.y * along.x);
     float forward = dot(from, along);
-    float lean = narrower / size;
+)LFX"
+R"LFX(    float lean = narrower / size;
     float straight = sqrt(1.0 - lean * lean);
     float place = (forward * straight - side * lean) / (straight * size);
     if (place <= 0.0) return vec2(atA, 0.0);
     if (place >= 1.0) return vec2(atB, 1.0);
     return vec2(radiusA - side * straight - forward * lean, place);
 }
-)LFX"
-R"LFX(// The four distances at a place. table: PixelOperation::Lines in LbPixelProgram.h. isRound: its ends and corners.
+// The four distances at a place. table: PixelOperation::Lines in LbPixelProgram.h. isRound: its ends and corners.
 vec4 PixelLines(vec2 uv, uint table, bool isRound)
 {
     vec4 head = PixelRow(table);
@@ -4300,13 +4314,13 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
 {
     // Taken once, outside the loop: a pixel shader may only ask for it here.
     vec2 pixelSize = LIBERA_PIXEL_SIZE(uv);
-    vec4 slope = LIBERA_PIXEL_SLOPE(uv);
+)LFX"
+R"LFX(    vec4 slope = LIBERA_PIXEL_SLOPE(uv);
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
     LIBERA_PIXEL_REGISTERS(uv)
     uint steps = (pc.ProgramInfo.x-1u);
     // More steps than any program may have (kPixelMaximumSteps): a constant that nobody set, or one less than none. Without this
-)LFX"
-R"LFX(    // the loop would run for seconds and the system would take the graphics device away.
+    // the loop would run for seconds and the system would take the graphics device away.
     if (steps > 32768u) return vec4(0.0, 0.0, 0.0, 0.0);
     uint firstConstant = steps * 2u;
     // One call site for each large body (#195): inlined copies made every shader that includes this take minutes to compile.

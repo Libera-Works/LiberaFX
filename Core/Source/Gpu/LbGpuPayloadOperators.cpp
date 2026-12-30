@@ -203,7 +203,8 @@ auto resolveOperators(Reader& reader, const PacketNames& given, const std::strin
                 std::string(name.substr(slash + 1, 256)) + "'; the effect was exported with " +
                 std::string(declared->entry->version) + ".", Result::UnsupportedBinary);
         if (entry == pack->operators.end())
-            return reader.fail(at, "unknown GPU operator '" + std::string(name.substr(0, 256)) + "'", Result::UnsupportedBinary);
+            return reader.fail(at, "unknown GPU operator '" + std::string(name.substr(0, 256)) + "': this engine's plugin is older than the LIBERA FX that exported the effect, or "
+                "the operator is gone. Update the plugin or export the effect again", Result::UnsupportedBinary);
         if (!numbers.emplace(operators[index].number, entry->second).second) return reader.fail(at, "duplicate operator number");
         if (!declared->project()) continue;
         declared->names.insert(entry->first);

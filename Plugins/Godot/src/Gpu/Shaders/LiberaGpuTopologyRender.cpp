@@ -783,6 +783,13 @@ float LiberaGpuRemap(float x, vec2 lowToHigh, vec2 toLowToToHigh)
     float value = LiberaFinite(x) && LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(toLow) && LiberaFinite(toHigh) && low != high ? LiberaFormulaRemap(x, low, high, toLow, toHigh) : 0.0;
     return LiberaFinite(value) ? value : 0.0;
 }
+
+float LiberaFormulaMad(float x, float y, float z) { return x * y + z; }
+float LiberaGpuMad(float x, float y, float z)
+{
+    float value = LiberaFinite(x) && LiberaFinite(y) && LiberaFinite(z) ? LiberaFormulaMad(x, y, z) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}
 #endif
 
 #ifndef LIBERA_IMPORT_GRADIENTNOISE
@@ -795,12 +802,12 @@ float LiberaGpuRemap(float x, vec2 lowToHigh, vec2 toLowToToHigh)
 // Gradient lattice uses six unit axis directions; convex interpolation bounds value to [-1,1].
 // Quintic interpolation and its exact derivative give a C2 scalar potential. Octave loops stay
 // loops: an interpreter inlines many noise opcodes in one shader, and unrolling overwhelms FXC.
-vec3 LiberaGpuLatticeGradient(ivec3 cell, uint seed)
+)LFX"
+R"LFX(vec3 LiberaGpuLatticeGradient(ivec3 cell, uint seed)
 {
     uint h = LiberaGpuHash(uint(cell.x) ^ LiberaGpuHash(uint(cell.y) ^ 0x9e3779b9u) ^ LiberaGpuHash(uint(cell.z) ^ 0x85ebca6bu) ^ LiberaGpuHash(seed));
     uint direction = h % 6u;
-)LFX"
-R"LFX(    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
+    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     if (direction < 2u) return vec3(signValue, 0.0, 0.0);
     if (direction < 4u) return vec3(0.0, signValue, 0.0);
     return vec3(0.0, 0.0, signValue);
@@ -995,6 +1002,10 @@ vec4 LiberaGpuClamp(vec4 a, vec4 low, vec4 high)
 {
     return vec4(LiberaGpuClamp(a.x, low.x, high.x), LiberaGpuClamp(a.y, low.y, high.y), LiberaGpuClamp(a.z, low.z, high.z), LiberaGpuClamp(a.w, low.w, high.w));
 }
+vec4 LiberaGpuMad(vec4 a, vec4 b, vec4 c)
+{
+    return vec4(LiberaGpuMad(a.x, b.x, c.x), LiberaGpuMad(a.y, b.y, c.y), LiberaGpuMad(a.z, b.z, c.z), LiberaGpuMad(a.w, b.w, c.w));
+}
 int LiberaGpuMod(int a, int b) { if (b == 0 || (a == (-2147483647 - 1) && b == -1)) return 0; return a % b; }
 uint LiberaGpuMod(uint a, uint b) { return b == 0u ? 0u : a % b; }
 
@@ -1003,7 +1014,8 @@ uint LiberaGpuMod(uint a, uint b) { return b == 0u ? 0u : a % b; }
 // scaled by a power of two, each must be longer than 2^-20 of the longest, the axes orthogonal within 2^-12 and the
 // determinant +-1; a reflection goes onto the X scale; the angles must rebuild the matrix. selector: 0 position,
 // 1 rotation (degrees: X roll, Y pitch, Z yaw), 2 quaternion (x, y, z, w), 3 scale, 4 valid. A failure reads zero
-// (the quaternion identity). The tools read this function compiled into Core (libera_gpu_pure_operation, #291).
+)LFX"
+R"LFX(// (the quaternion identity). The tools read this function compiled into Core (libera_gpu_pure_operation, #291).
 float LiberaGpuWrapDegrees(float radians)
 {
     float degrees = radians * 57.29577951308232;
@@ -1014,8 +1026,7 @@ vec4 LiberaGpuQuaternionMultiply(vec4 a, vec4 b)
     return vec4(((a.w * b.x + a.x * b.w) + a.y * b.z) - a.z * b.y,
         ((a.w * b.y - a.x * b.z) + a.y * b.w) + a.z * b.x,
         ((a.w * b.z + a.x * b.y) - a.y * b.x) + a.z * b.w,
-)LFX"
-R"LFX(        ((a.w * b.w - a.x * b.x) - a.y * b.y) - a.z * b.z);
+        ((a.w * b.w - a.x * b.x) - a.y * b.y) - a.z * b.z);
 }
 vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selector)
 {
@@ -1224,7 +1235,8 @@ uint LiberaGpuConstantWord(uint k)
 // operation. Samples are 8, 16 or 24 bit levels packed low bits first into the constant words from `first`;
 // header = (time min, steps per second, unit, bias). The integer interpolation, the integer round to float and the
 // multiply by the power-of-two unit are exact, so the only rounding is the final add and a compiler that fuses
-// multiply-add gives the same bits.
+)LFX"
+R"LFX(// multiply-add gives the same bits.
 uint LiberaGpuCurveLutLevel(uint first, uint bits, uint index)
 {
     uint bit = index * bits;
@@ -1236,8 +1248,7 @@ uint LiberaGpuCurveLutLevel(uint first, uint bits, uint index)
 }
 
 // value rounded to the nearest float, ties to even, with integer operations (exact below 2^24); the top bit comes from
-)LFX"
-R"LFX(// the converted float's exponent, corrected by an integer check, so the conversion's own rounding never matters.
+// the converted float's exponent, corrected by an integer check, so the conversion's own rounding never matters.
 float LiberaGpuCurveLutRound(uint value)
 {
     if (value < 16777216u) return float(value);
@@ -1370,7 +1381,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     uvec4 a, uvec4 b, uvec4 c, uvec4 d, inout uvec4 result)
 {
     uint aux = second.z;
-    if ((op >= 3u && op <= 6u) || (op >= 9u && op <= 11u))
+    if ((op >= 3u && op <= 6u) || (op >= 9u && op <= 11u) || op == 89u)
     {
         if (type == 1u || type == 2u)
         {
@@ -1398,7 +1409,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             vec4 x = LiberaGpuFloatInput(a, first.z, type);
             vec4 y = LiberaGpuFloatInput(b, first.w, type);
             vec4 z = vec4(0.0, 0.0, 0.0, 0.0);
-            if (op == 9u) z = LiberaGpuFloatInput(c, second.x, type);
+            if (op == 9u || op == 89u) z = LiberaGpuFloatInput(c, second.x, type);
             vec4 r;
             if (op == 3u) r = x + y;
             else if (op == 4u) r = x - y;
@@ -1406,6 +1417,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             else if (op == 6u) r = LiberaGpuDiv(x, y);
             else if (op == 9u) r = LiberaGpuClamp(x, y, z);
             else if (op == 10u) r = LiberaGpuMin(x, y);
+            else if (op == 89u) r = LiberaGpuMad(x, y, z);
             else r = LiberaGpuMax(x, y);
             result = asuint(r);
         }
@@ -1480,7 +1492,8 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     else if (op == 42u) result = uvec4(asfloat(a.x) > asfloat(b.x) ? 1u : 0u, 0u, 0u, 0u);
     else if (op == 43u) result = uvec4(asfloat(a.x) < asfloat(b.x) ? 1u : 0u, 0u, 0u, 0u);
     // #182 Decompose Transform: a, b, c, d = the matrix rows; aux = output.
-    else if (op == 66u) result = asuint(LiberaGpuDecompose(asfloat(a), asfloat(b), asfloat(c), asfloat(d), aux));
+)LFX"
+R"LFX(    else if (op == 66u) result = asuint(LiberaGpuDecompose(asfloat(a), asfloat(b), asfloat(c), asfloat(d), aux));
     else return false;
     return true;
 }
@@ -1491,8 +1504,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
 // The strip geometry of a GPU topology draw (#82 W6-2 / W8-4), shared by every engine's draw:
 // which quad corner a vertex is, the strip's direction at a built point and the direction
 // across the strip. A quad runs between two stored points, and a corner depends on its point alone, so two neighbouring
-)LFX"
-R"LFX(// quads share their edge bit by bit (#408). The functions read nothing: the including shader loads the points (from
+// quads share their edge bit by bit (#408). The functions read nothing: the including shader loads the points (from
 // buffers or a texture) and supplies its own camera and matrices.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -1694,7 +1706,8 @@ uint LiberaTopologyStripEdge(uint right, uint plane, bool given, vec3 x, vec3 y,
 // #301: a point without a Normal holds its spare direction in the same lanes as a float in [2, 4) instead.
 float LiberaTopologyStripSignNotZero(float value)
 {
-    return value >= 0.0 ? 1.0 : -1.0;
+)LFX"
+R"LFX(    return value >= 0.0 ? 1.0 : -1.0;
 }
 
 uint LiberaTopologyStripPackNormal(vec3 normal)
@@ -1710,8 +1723,7 @@ uint LiberaTopologyStripPackNormal(vec3 normal)
         y = (1.0 - abs(n.x)) * LiberaTopologyStripSignNotZero(n.y);
     }
     uint qx = uint(round((clamp(x, -1.0, 1.0) * 0.5 + 0.5) * 4095.0));
-)LFX"
-R"LFX(    uint qy = uint(round((clamp(y, -1.0, 1.0) * 0.5 + 0.5) * 2047.0));
+    uint qy = uint(round((clamp(y, -1.0, 1.0) * 0.5 + 0.5) * 2047.0));
     return 1065353216u | (qx << 11u) | qy;
 }
 
@@ -1972,7 +1984,8 @@ uvec4 LiberaRenderUniform(uint aux, vec3 tangent)
     if (aux == 18u) return asuint(vec4(0.0, 1.0, 0.0, 0.0));
     if (aux == 19u) return asuint(vec4(0.0, 0.0, 1.0, 0.0));
     if (aux == 20u) return asuint(vec4(0.0, 0.0, 0.0, 1.0));
-    if (aux == 22u) return asuint(vec4(pc.QualityTier == 0u ? 2.0 : float(min(pc.QualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
+)LFX"
+R"LFX(    if (aux == 22u) return asuint(vec4(pc.QualityTier == 0u ? 2.0 : float(min(pc.QualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
     if (aux == 23u) return asuint(pc.ViewProjection);
     if (aux == 24u) return asuint(vec4(tangent, 0.0));
     if (aux >= 64u) return LiberaGpuFinishUniform(aux, pc.FinishTime, pc.FinishProgress);
@@ -1983,8 +1996,7 @@ uvec4 LiberaRenderUniform(uint aux, vec3 tangent)
 uvec4 LiberaRenderPointLane(uint index, uint lane)
 {
     uint rows = pc.ValueRows;
-)LFX"
-R"LFX(    uint row = 1u + lane / 4u;
+    uint row = 1u + lane / 4u;
     if (row >= rows) return uvec4(0u, 0u, 0u, 0u);
     vec4 lanes = _Points[pc.PointCapacity * 3u + index * rows + row];
     return uvec4(asuint(lanes[lane % 4u]), 0u, 0u, 0u);
@@ -2916,6 +2928,13 @@ float LiberaGpuRemap(float x, vec2 lowToHigh, vec2 toLowToToHigh)
     float value = LiberaFinite(x) && LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(toLow) && LiberaFinite(toHigh) && low != high ? LiberaFormulaRemap(x, low, high, toLow, toHigh) : 0.0;
     return LiberaFinite(value) ? value : 0.0;
 }
+
+float LiberaFormulaMad(float x, float y, float z) { return x * y + z; }
+float LiberaGpuMad(float x, float y, float z)
+{
+    float value = LiberaFinite(x) && LiberaFinite(y) && LiberaFinite(z) ? LiberaFormulaMad(x, y, z) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}
 #endif
 
 #ifndef LIBERA_IMPORT_GRADIENTNOISE
@@ -2928,12 +2947,12 @@ float LiberaGpuRemap(float x, vec2 lowToHigh, vec2 toLowToToHigh)
 // Gradient lattice uses six unit axis directions; convex interpolation bounds value to [-1,1].
 // Quintic interpolation and its exact derivative give a C2 scalar potential. Octave loops stay
 // loops: an interpreter inlines many noise opcodes in one shader, and unrolling overwhelms FXC.
-vec3 LiberaGpuLatticeGradient(ivec3 cell, uint seed)
+)LFX"
+R"LFX(vec3 LiberaGpuLatticeGradient(ivec3 cell, uint seed)
 {
     uint h = LiberaGpuHash(uint(cell.x) ^ LiberaGpuHash(uint(cell.y) ^ 0x9e3779b9u) ^ LiberaGpuHash(uint(cell.z) ^ 0x85ebca6bu) ^ LiberaGpuHash(seed));
     uint direction = h % 6u;
-)LFX"
-R"LFX(    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
+    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     if (direction < 2u) return vec3(signValue, 0.0, 0.0);
     if (direction < 4u) return vec3(0.0, signValue, 0.0);
     return vec3(0.0, 0.0, signValue);
@@ -3128,6 +3147,10 @@ vec4 LiberaGpuClamp(vec4 a, vec4 low, vec4 high)
 {
     return vec4(LiberaGpuClamp(a.x, low.x, high.x), LiberaGpuClamp(a.y, low.y, high.y), LiberaGpuClamp(a.z, low.z, high.z), LiberaGpuClamp(a.w, low.w, high.w));
 }
+vec4 LiberaGpuMad(vec4 a, vec4 b, vec4 c)
+{
+    return vec4(LiberaGpuMad(a.x, b.x, c.x), LiberaGpuMad(a.y, b.y, c.y), LiberaGpuMad(a.z, b.z, c.z), LiberaGpuMad(a.w, b.w, c.w));
+}
 int LiberaGpuMod(int a, int b) { if (b == 0 || (a == (-2147483647 - 1) && b == -1)) return 0; return a % b; }
 uint LiberaGpuMod(uint a, uint b) { return b == 0u ? 0u : a % b; }
 
@@ -3136,7 +3159,8 @@ uint LiberaGpuMod(uint a, uint b) { return b == 0u ? 0u : a % b; }
 // scaled by a power of two, each must be longer than 2^-20 of the longest, the axes orthogonal within 2^-12 and the
 // determinant +-1; a reflection goes onto the X scale; the angles must rebuild the matrix. selector: 0 position,
 // 1 rotation (degrees: X roll, Y pitch, Z yaw), 2 quaternion (x, y, z, w), 3 scale, 4 valid. A failure reads zero
-// (the quaternion identity). The tools read this function compiled into Core (libera_gpu_pure_operation, #291).
+)LFX"
+R"LFX(// (the quaternion identity). The tools read this function compiled into Core (libera_gpu_pure_operation, #291).
 float LiberaGpuWrapDegrees(float radians)
 {
     float degrees = radians * 57.29577951308232;
@@ -3147,8 +3171,7 @@ vec4 LiberaGpuQuaternionMultiply(vec4 a, vec4 b)
     return vec4(((a.w * b.x + a.x * b.w) + a.y * b.z) - a.z * b.y,
         ((a.w * b.y - a.x * b.z) + a.y * b.w) + a.z * b.x,
         ((a.w * b.z + a.x * b.y) - a.y * b.x) + a.z * b.w,
-)LFX"
-R"LFX(        ((a.w * b.w - a.x * b.x) - a.y * b.y) - a.z * b.z);
+        ((a.w * b.w - a.x * b.x) - a.y * b.y) - a.z * b.z);
 }
 vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selector)
 {
@@ -3357,7 +3380,8 @@ uint LiberaGpuConstantWord(uint k)
 // operation. Samples are 8, 16 or 24 bit levels packed low bits first into the constant words from `first`;
 // header = (time min, steps per second, unit, bias). The integer interpolation, the integer round to float and the
 // multiply by the power-of-two unit are exact, so the only rounding is the final add and a compiler that fuses
-// multiply-add gives the same bits.
+)LFX"
+R"LFX(// multiply-add gives the same bits.
 uint LiberaGpuCurveLutLevel(uint first, uint bits, uint index)
 {
     uint bit = index * bits;
@@ -3369,8 +3393,7 @@ uint LiberaGpuCurveLutLevel(uint first, uint bits, uint index)
 }
 
 // value rounded to the nearest float, ties to even, with integer operations (exact below 2^24); the top bit comes from
-)LFX"
-R"LFX(// the converted float's exponent, corrected by an integer check, so the conversion's own rounding never matters.
+// the converted float's exponent, corrected by an integer check, so the conversion's own rounding never matters.
 float LiberaGpuCurveLutRound(uint value)
 {
     if (value < 16777216u) return float(value);
@@ -3503,7 +3526,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     uvec4 a, uvec4 b, uvec4 c, uvec4 d, inout uvec4 result)
 {
     uint aux = second.z;
-    if ((op >= 3u && op <= 6u) || (op >= 9u && op <= 11u))
+    if ((op >= 3u && op <= 6u) || (op >= 9u && op <= 11u) || op == 89u)
     {
         if (type == 1u || type == 2u)
         {
@@ -3531,7 +3554,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             vec4 x = LiberaGpuFloatInput(a, first.z, type);
             vec4 y = LiberaGpuFloatInput(b, first.w, type);
             vec4 z = vec4(0.0, 0.0, 0.0, 0.0);
-            if (op == 9u) z = LiberaGpuFloatInput(c, second.x, type);
+            if (op == 9u || op == 89u) z = LiberaGpuFloatInput(c, second.x, type);
             vec4 r;
             if (op == 3u) r = x + y;
             else if (op == 4u) r = x - y;
@@ -3539,6 +3562,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             else if (op == 6u) r = LiberaGpuDiv(x, y);
             else if (op == 9u) r = LiberaGpuClamp(x, y, z);
             else if (op == 10u) r = LiberaGpuMin(x, y);
+            else if (op == 89u) r = LiberaGpuMad(x, y, z);
             else r = LiberaGpuMax(x, y);
             result = asuint(r);
         }
@@ -3613,7 +3637,8 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     else if (op == 42u) result = uvec4(asfloat(a.x) > asfloat(b.x) ? 1u : 0u, 0u, 0u, 0u);
     else if (op == 43u) result = uvec4(asfloat(a.x) < asfloat(b.x) ? 1u : 0u, 0u, 0u, 0u);
     // #182 Decompose Transform: a, b, c, d = the matrix rows; aux = output.
-    else if (op == 66u) result = asuint(LiberaGpuDecompose(asfloat(a), asfloat(b), asfloat(c), asfloat(d), aux));
+)LFX"
+R"LFX(    else if (op == 66u) result = asuint(LiberaGpuDecompose(asfloat(a), asfloat(b), asfloat(c), asfloat(d), aux));
     else return false;
     return true;
 }
@@ -3624,8 +3649,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
 // The strip geometry of a GPU topology draw (#82 W6-2 / W8-4), shared by every engine's draw:
 // which quad corner a vertex is, the strip's direction at a built point and the direction
 // across the strip. A quad runs between two stored points, and a corner depends on its point alone, so two neighbouring
-)LFX"
-R"LFX(// quads share their edge bit by bit (#408). The functions read nothing: the including shader loads the points (from
+// quads share their edge bit by bit (#408). The functions read nothing: the including shader loads the points (from
 // buffers or a texture) and supplies its own camera and matrices.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -3827,7 +3851,8 @@ uint LiberaTopologyStripEdge(uint right, uint plane, bool given, vec3 x, vec3 y,
 // #301: a point without a Normal holds its spare direction in the same lanes as a float in [2, 4) instead.
 float LiberaTopologyStripSignNotZero(float value)
 {
-    return value >= 0.0 ? 1.0 : -1.0;
+)LFX"
+R"LFX(    return value >= 0.0 ? 1.0 : -1.0;
 }
 
 uint LiberaTopologyStripPackNormal(vec3 normal)
@@ -3843,8 +3868,7 @@ uint LiberaTopologyStripPackNormal(vec3 normal)
         y = (1.0 - abs(n.x)) * LiberaTopologyStripSignNotZero(n.y);
     }
     uint qx = uint(round((clamp(x, -1.0, 1.0) * 0.5 + 0.5) * 4095.0));
-)LFX"
-R"LFX(    uint qy = uint(round((clamp(y, -1.0, 1.0) * 0.5 + 0.5) * 2047.0));
+    uint qy = uint(round((clamp(y, -1.0, 1.0) * 0.5 + 0.5) * 2047.0));
     return 1065353216u | (qx << 11u) | qy;
 }
 
@@ -4105,7 +4129,8 @@ uvec4 LiberaRenderUniform(uint aux, vec3 tangent)
     if (aux == 18u) return asuint(vec4(0.0, 1.0, 0.0, 0.0));
     if (aux == 19u) return asuint(vec4(0.0, 0.0, 1.0, 0.0));
     if (aux == 20u) return asuint(vec4(0.0, 0.0, 0.0, 1.0));
-    if (aux == 22u) return asuint(vec4(pc.QualityTier == 0u ? 2.0 : float(min(pc.QualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
+)LFX"
+R"LFX(    if (aux == 22u) return asuint(vec4(pc.QualityTier == 0u ? 2.0 : float(min(pc.QualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
     if (aux == 23u) return asuint(pc.ViewProjection);
     if (aux == 24u) return asuint(vec4(tangent, 0.0));
     if (aux >= 64u) return LiberaGpuFinishUniform(aux, pc.FinishTime, pc.FinishProgress);
@@ -4116,8 +4141,7 @@ uvec4 LiberaRenderUniform(uint aux, vec3 tangent)
 uvec4 LiberaRenderPointLane(uint index, uint lane)
 {
     uint rows = pc.ValueRows;
-)LFX"
-R"LFX(    uint row = 1u + lane / 4u;
+    uint row = 1u + lane / 4u;
     if (row >= rows) return uvec4(0u, 0u, 0u, 0u);
     vec4 lanes = _Points[pc.PointCapacity * 3u + index * rows + row];
     return uvec4(asuint(lanes[lane % 4u]), 0u, 0u, 0u);
@@ -5049,6 +5073,13 @@ float LiberaGpuRemap(float x, vec2 lowToHigh, vec2 toLowToToHigh)
     float value = LiberaFinite(x) && LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(toLow) && LiberaFinite(toHigh) && low != high ? LiberaFormulaRemap(x, low, high, toLow, toHigh) : 0.0;
     return LiberaFinite(value) ? value : 0.0;
 }
+
+float LiberaFormulaMad(float x, float y, float z) { return x * y + z; }
+float LiberaGpuMad(float x, float y, float z)
+{
+    float value = LiberaFinite(x) && LiberaFinite(y) && LiberaFinite(z) ? LiberaFormulaMad(x, y, z) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}
 #endif
 
 #ifndef LIBERA_IMPORT_GRADIENTNOISE
@@ -5061,12 +5092,12 @@ float LiberaGpuRemap(float x, vec2 lowToHigh, vec2 toLowToToHigh)
 // Gradient lattice uses six unit axis directions; convex interpolation bounds value to [-1,1].
 // Quintic interpolation and its exact derivative give a C2 scalar potential. Octave loops stay
 // loops: an interpreter inlines many noise opcodes in one shader, and unrolling overwhelms FXC.
-vec3 LiberaGpuLatticeGradient(ivec3 cell, uint seed)
+)LFX"
+R"LFX(vec3 LiberaGpuLatticeGradient(ivec3 cell, uint seed)
 {
     uint h = LiberaGpuHash(uint(cell.x) ^ LiberaGpuHash(uint(cell.y) ^ 0x9e3779b9u) ^ LiberaGpuHash(uint(cell.z) ^ 0x85ebca6bu) ^ LiberaGpuHash(seed));
     uint direction = h % 6u;
-)LFX"
-R"LFX(    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
+    float signValue = (direction & 1u) == 0u ? 1.0 : -1.0;
     if (direction < 2u) return vec3(signValue, 0.0, 0.0);
     if (direction < 4u) return vec3(0.0, signValue, 0.0);
     return vec3(0.0, 0.0, signValue);
@@ -5261,6 +5292,10 @@ vec4 LiberaGpuClamp(vec4 a, vec4 low, vec4 high)
 {
     return vec4(LiberaGpuClamp(a.x, low.x, high.x), LiberaGpuClamp(a.y, low.y, high.y), LiberaGpuClamp(a.z, low.z, high.z), LiberaGpuClamp(a.w, low.w, high.w));
 }
+vec4 LiberaGpuMad(vec4 a, vec4 b, vec4 c)
+{
+    return vec4(LiberaGpuMad(a.x, b.x, c.x), LiberaGpuMad(a.y, b.y, c.y), LiberaGpuMad(a.z, b.z, c.z), LiberaGpuMad(a.w, b.w, c.w));
+}
 int LiberaGpuMod(int a, int b) { if (b == 0 || (a == (-2147483647 - 1) && b == -1)) return 0; return a % b; }
 uint LiberaGpuMod(uint a, uint b) { return b == 0u ? 0u : a % b; }
 
@@ -5269,7 +5304,8 @@ uint LiberaGpuMod(uint a, uint b) { return b == 0u ? 0u : a % b; }
 // scaled by a power of two, each must be longer than 2^-20 of the longest, the axes orthogonal within 2^-12 and the
 // determinant +-1; a reflection goes onto the X scale; the angles must rebuild the matrix. selector: 0 position,
 // 1 rotation (degrees: X roll, Y pitch, Z yaw), 2 quaternion (x, y, z, w), 3 scale, 4 valid. A failure reads zero
-// (the quaternion identity). The tools read this function compiled into Core (libera_gpu_pure_operation, #291).
+)LFX"
+R"LFX(// (the quaternion identity). The tools read this function compiled into Core (libera_gpu_pure_operation, #291).
 float LiberaGpuWrapDegrees(float radians)
 {
     float degrees = radians * 57.29577951308232;
@@ -5280,8 +5316,7 @@ vec4 LiberaGpuQuaternionMultiply(vec4 a, vec4 b)
     return vec4(((a.w * b.x + a.x * b.w) + a.y * b.z) - a.z * b.y,
         ((a.w * b.y - a.x * b.z) + a.y * b.w) + a.z * b.x,
         ((a.w * b.z + a.x * b.y) - a.y * b.x) + a.z * b.w,
-)LFX"
-R"LFX(        ((a.w * b.w - a.x * b.x) - a.y * b.y) - a.z * b.z);
+        ((a.w * b.w - a.x * b.x) - a.y * b.y) - a.z * b.z);
 }
 vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selector)
 {
@@ -5490,7 +5525,8 @@ uint LiberaGpuConstantWord(uint k)
 // operation. Samples are 8, 16 or 24 bit levels packed low bits first into the constant words from `first`;
 // header = (time min, steps per second, unit, bias). The integer interpolation, the integer round to float and the
 // multiply by the power-of-two unit are exact, so the only rounding is the final add and a compiler that fuses
-// multiply-add gives the same bits.
+)LFX"
+R"LFX(// multiply-add gives the same bits.
 uint LiberaGpuCurveLutLevel(uint first, uint bits, uint index)
 {
     uint bit = index * bits;
@@ -5502,8 +5538,7 @@ uint LiberaGpuCurveLutLevel(uint first, uint bits, uint index)
 }
 
 // value rounded to the nearest float, ties to even, with integer operations (exact below 2^24); the top bit comes from
-)LFX"
-R"LFX(// the converted float's exponent, corrected by an integer check, so the conversion's own rounding never matters.
+// the converted float's exponent, corrected by an integer check, so the conversion's own rounding never matters.
 float LiberaGpuCurveLutRound(uint value)
 {
     if (value < 16777216u) return float(value);
@@ -5636,7 +5671,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     uvec4 a, uvec4 b, uvec4 c, uvec4 d, inout uvec4 result)
 {
     uint aux = second.z;
-    if ((op >= 3u && op <= 6u) || (op >= 9u && op <= 11u))
+    if ((op >= 3u && op <= 6u) || (op >= 9u && op <= 11u) || op == 89u)
     {
         if (type == 1u || type == 2u)
         {
@@ -5664,7 +5699,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             vec4 x = LiberaGpuFloatInput(a, first.z, type);
             vec4 y = LiberaGpuFloatInput(b, first.w, type);
             vec4 z = vec4(0.0, 0.0, 0.0, 0.0);
-            if (op == 9u) z = LiberaGpuFloatInput(c, second.x, type);
+            if (op == 9u || op == 89u) z = LiberaGpuFloatInput(c, second.x, type);
             vec4 r;
             if (op == 3u) r = x + y;
             else if (op == 4u) r = x - y;
@@ -5672,6 +5707,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             else if (op == 6u) r = LiberaGpuDiv(x, y);
             else if (op == 9u) r = LiberaGpuClamp(x, y, z);
             else if (op == 10u) r = LiberaGpuMin(x, y);
+            else if (op == 89u) r = LiberaGpuMad(x, y, z);
             else r = LiberaGpuMax(x, y);
             result = asuint(r);
         }
@@ -5746,7 +5782,8 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     else if (op == 42u) result = uvec4(asfloat(a.x) > asfloat(b.x) ? 1u : 0u, 0u, 0u, 0u);
     else if (op == 43u) result = uvec4(asfloat(a.x) < asfloat(b.x) ? 1u : 0u, 0u, 0u, 0u);
     // #182 Decompose Transform: a, b, c, d = the matrix rows; aux = output.
-    else if (op == 66u) result = asuint(LiberaGpuDecompose(asfloat(a), asfloat(b), asfloat(c), asfloat(d), aux));
+)LFX"
+R"LFX(    else if (op == 66u) result = asuint(LiberaGpuDecompose(asfloat(a), asfloat(b), asfloat(c), asfloat(d), aux));
     else return false;
     return true;
 }
@@ -5757,8 +5794,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
 // The strip geometry of a GPU topology draw (#82 W6-2 / W8-4), shared by every engine's draw:
 // which quad corner a vertex is, the strip's direction at a built point and the direction
 // across the strip. A quad runs between two stored points, and a corner depends on its point alone, so two neighbouring
-)LFX"
-R"LFX(// quads share their edge bit by bit (#408). The functions read nothing: the including shader loads the points (from
+// quads share their edge bit by bit (#408). The functions read nothing: the including shader loads the points (from
 // buffers or a texture) and supplies its own camera and matrices.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -5960,7 +5996,8 @@ uint LiberaTopologyStripEdge(uint right, uint plane, bool given, vec3 x, vec3 y,
 // #301: a point without a Normal holds its spare direction in the same lanes as a float in [2, 4) instead.
 float LiberaTopologyStripSignNotZero(float value)
 {
-    return value >= 0.0 ? 1.0 : -1.0;
+)LFX"
+R"LFX(    return value >= 0.0 ? 1.0 : -1.0;
 }
 
 uint LiberaTopologyStripPackNormal(vec3 normal)
@@ -5976,8 +6013,7 @@ uint LiberaTopologyStripPackNormal(vec3 normal)
         y = (1.0 - abs(n.x)) * LiberaTopologyStripSignNotZero(n.y);
     }
     uint qx = uint(round((clamp(x, -1.0, 1.0) * 0.5 + 0.5) * 4095.0));
-)LFX"
-R"LFX(    uint qy = uint(round((clamp(y, -1.0, 1.0) * 0.5 + 0.5) * 2047.0));
+    uint qy = uint(round((clamp(y, -1.0, 1.0) * 0.5 + 0.5) * 2047.0));
     return 1065353216u | (qx << 11u) | qy;
 }
 
@@ -6238,7 +6274,8 @@ uvec4 LiberaRenderUniform(uint aux, vec3 tangent)
     if (aux == 18u) return asuint(vec4(0.0, 1.0, 0.0, 0.0));
     if (aux == 19u) return asuint(vec4(0.0, 0.0, 1.0, 0.0));
     if (aux == 20u) return asuint(vec4(0.0, 0.0, 0.0, 1.0));
-    if (aux == 22u) return asuint(vec4(pc.QualityTier == 0u ? 2.0 : float(min(pc.QualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
+)LFX"
+R"LFX(    if (aux == 22u) return asuint(vec4(pc.QualityTier == 0u ? 2.0 : float(min(pc.QualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
     if (aux == 23u) return asuint(pc.ViewProjection);
     if (aux == 24u) return asuint(vec4(tangent, 0.0));
     if (aux >= 64u) return LiberaGpuFinishUniform(aux, pc.FinishTime, pc.FinishProgress);
@@ -6249,8 +6286,7 @@ uvec4 LiberaRenderUniform(uint aux, vec3 tangent)
 uvec4 LiberaRenderPointLane(uint index, uint lane)
 {
     uint rows = pc.ValueRows;
-)LFX"
-R"LFX(    uint row = 1u + lane / 4u;
+    uint row = 1u + lane / 4u;
     if (row >= rows) return uvec4(0u, 0u, 0u, 0u);
     vec4 lanes = _Points[pc.PointCapacity * 3u + index * rows + row];
     return uvec4(asuint(lanes[lane % 4u]), 0u, 0u, 0u);

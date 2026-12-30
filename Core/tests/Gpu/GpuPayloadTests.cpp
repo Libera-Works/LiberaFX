@@ -288,6 +288,18 @@ void operatorNames()
     other[0].table ^= 1u;
     require(resolve("{" + renderOperators + "}", bytes, other) == Result::UnsupportedBinary &&
         says("'libera.nodes.gpu' does not match this engine's shaders"));
+    // #395: an engine that lacks an instruction plays every packet without it, and says which one it lacks.
+    auto& operators = other[0].operators;
+    other = builtIn;
+    const auto lacks = [&](const char* name) {
+        other = builtIn;
+        operators.erase(std::remove_if(operators.begin(), operators.end(), [&](const auto& item) { return item.first == name; }), operators.end());
+        require(operators.size() + 1 == builtIn[0].operators.size());
+    };
+    lacks("Mad");
+    require(resolve("{" + renderOperators + "}", bytes, other) == Result::Ok && bytes == renderPacket());
+    lacks("Add");
+    require(resolve("{" + renderOperators + "}", bytes, other) == Result::UnsupportedBinary && says("libera.nodes.gpu/Add") && says("Update the plugin"));
     put(bytes, 24, 80);
     require(resolve("{" + renderOperators + "}", bytes, builtIn) == Result::UnsupportedBinary && says("libera.nodes.gpu"));
     auto use = PacketUse{};

@@ -177,6 +177,7 @@ public static class GpuLifetimeBound
             [GpuOp.Add] = Each(x => new(x(0).Low + x(1).Low, x(0).High + x(1).High)),
             [GpuOp.Sub] = Each(x => new(x(0).Low - x(1).High, x(0).High - x(1).Low)),
             [GpuOp.Mul] = Each(x => Multiply(x(0), x(1))),
+            [GpuOp.Mad] = Each(x => Sum(Multiply(x(0), x(1)), x(2))),
             [GpuOp.Div] = Each(x => Divide(x(0), x(1))),
             [GpuOp.Min] = Each(x => new(Math.Min(x(0).Low, x(1).Low), Math.Min(x(0).High, x(1).High))),
             [GpuOp.Max] = Each(x => new(Math.Max(x(0).Low, x(1).Low), Math.Max(x(0).High, x(1).High))),

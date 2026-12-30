@@ -754,6 +754,13 @@ float LiberaGpuRemap(float x, float2 lowToHigh, float2 toLowToToHigh)
     float value = LiberaFinite(x) && LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(toLow) && LiberaFinite(toHigh) && low != high ? LiberaFormulaRemap(x, low, high, toLow, toHigh) : 0.0;
     return LiberaFinite(value) ? value : 0.0;
 }
+
+float LiberaFormulaMad(float x, float y, float z) { return x * y + z; }
+float LiberaGpuMad(float x, float y, float z)
+{
+    float value = LiberaFinite(x) && LiberaFinite(y) && LiberaFinite(z) ? LiberaFormulaMad(x, y, z) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}
 #endif
 
 #ifndef LIBERA_IMPORT_GRADIENTNOISE
@@ -964,6 +971,10 @@ float4 LiberaGpuMax(float4 a, float4 b) { return float4(LiberaGpuMax(a.x, b.x), 
 float4 LiberaGpuClamp(float4 a, float4 low, float4 high)
 {
     return float4(LiberaGpuClamp(a.x, low.x, high.x), LiberaGpuClamp(a.y, low.y, high.y), LiberaGpuClamp(a.z, low.z, high.z), LiberaGpuClamp(a.w, low.w, high.w));
+}
+float4 LiberaGpuMad(float4 a, float4 b, float4 c)
+{
+    return float4(LiberaGpuMad(a.x, b.x, c.x), LiberaGpuMad(a.y, b.y, c.y), LiberaGpuMad(a.z, b.z, c.z), LiberaGpuMad(a.w, b.w, c.w));
 }
 int LiberaGpuMod(int a, int b) { if (b == 0 || (a == (-2147483647 - 1) && b == -1)) return 0; return a % b; }
 uint LiberaGpuMod(uint a, uint b) { return b == 0u ? 0u : a % b; }
@@ -1338,7 +1349,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uint4 first, uint4 second,
     uint4 a, uint4 b, uint4 c, uint4 d, inout uint4 result)
 {
     uint aux = second.z;
-    if ((op >= 3u && op <= 6u) || (op >= 9u && op <= 11u))
+    if ((op >= 3u && op <= 6u) || (op >= 9u && op <= 11u) || op == 89u)
     {
         if (type == 1u || type == 2u)
         {
@@ -1366,7 +1377,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uint4 first, uint4 second,
             float4 x = LiberaGpuFloatInput(a, first.z, type);
             float4 y = LiberaGpuFloatInput(b, first.w, type);
             float4 z = float4(0.0, 0.0, 0.0, 0.0);
-            if (op == 9u) z = LiberaGpuFloatInput(c, second.x, type);
+            if (op == 9u || op == 89u) z = LiberaGpuFloatInput(c, second.x, type);
             float4 r;
             if (op == 3u) r = x + y;
             else if (op == 4u) r = x - y;
@@ -1374,6 +1385,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uint4 first, uint4 second,
             else if (op == 6u) r = LiberaGpuDiv(x, y);
             else if (op == 9u) r = LiberaGpuClamp(x, y, z);
             else if (op == 10u) r = LiberaGpuMin(x, y);
+            else if (op == 89u) r = LiberaGpuMad(x, y, z);
             else r = LiberaGpuMax(x, y);
             result = asuint(r);
         }

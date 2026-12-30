@@ -237,14 +237,16 @@ def render_csharp() -> str:
 GPU_PACK = "libera.nodes.gpu"
 GPU_PACK_NUMBERS = 1024
 GPU_INSTRUCTION_BYTES = 32
+# Raise it when an instruction that exists changes its meaning, its operands or its place: every package must then be exported again. A new
+# instruction does not count: a packet names the operators it uses, and an engine that lacks one says which (#395).
+GPU_CONTRACT = 1
 # #395: what the converter's passes know about an operation, the flags of Converter/Ir/IrOperation.cs.
 IR_FLAGS = ("mayFail", "laneByLane", "readsParticle", "readsOutside", "hasEffect", "idempotent", "constant", "lane", "noValue")
 
 
-def gpu_table_hash(entries) -> str:
-    """The instruction table hash of the built-in pack: 8 hex digits over the contract (numbers, names, layout)."""
-    text = f"{GPU_PACK}\ninstruction {GPU_INSTRUCTION_BYTES}\n"
-    text += "".join(f"{entry['op']} {entry['id']}\n" for entry in entries)
+def gpu_table_hash() -> str:
+    """The instruction table hash of the built-in pack: 8 hex digits over the version of the contract and the layout."""
+    text = f"{GPU_PACK}\ninstruction {GPU_INSTRUCTION_BYTES}\ncontract {GPU_CONTRACT}\n"
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:8]
 
 
@@ -297,8 +299,8 @@ def render_gpu() -> str:
               "// #294: the pack these operators belong to by name, the first number of other packs, and this table's hash.",
               f'inline constexpr char kLbGpuBuiltInPack[] = "{GPU_PACK}";',
               f"inline constexpr std::uint32_t kLbGpuPackNumbers = {GPU_PACK_NUMBERS};",
-              f"inline constexpr std::uint32_t kLbGpuBuiltInTableHash = 0x{gpu_table_hash(entries)}u;",
-              f"inline constexpr std::uint32_t kLbGpuBuiltInPacketHash = 0x{gpu_packet_hash(gpu_table_hash(entries))}u; // LGPK header word 6",
+              f"inline constexpr std::uint32_t kLbGpuBuiltInTableHash = 0x{gpu_table_hash()}u;",
+              f"inline constexpr std::uint32_t kLbGpuBuiltInPacketHash = 0x{gpu_packet_hash(gpu_table_hash())}u; // LGPK header word 6",
               f"inline constexpr std::uint32_t kLbGpuTableInstructionBytes = {GPU_INSTRUCTION_BYTES};",
               "",
               "// The CPU VM operation (group or id in Editor/Assets/Vm/Operations.json) an instruction shares its meaning with.",
@@ -349,7 +351,7 @@ def render_gpu_csharp() -> str:
               "{",
               f'    public const string Id = "{GPU_PACK}";',
               f"    public const uint Numbers = {GPU_PACK_NUMBERS};",
-              f"    public const uint TableHash = 0x{gpu_table_hash(entries)}u;",
+              f"    public const uint TableHash = 0x{gpu_table_hash()}u;",
               "",
               "    /// <summary>The full name of every instruction, by number; empty where there is none.</summary>",
               "    internal static readonly string[] InstructionNames =",

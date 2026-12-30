@@ -46,6 +46,12 @@ internal static partial class Program
             Check(LiberaFx.Converter.Gpu.GpuCompiler.Validate(p).Count == 0, "Math fixture validates");
             var c = LiberaFx.Converter.Gpu.GpuCompiler.Compile(p);
             Check(c.Kernels.Count == 18 + 2 + 7 + 5 + 23, "All common math extension operations, Sin, Cos, the seven Fast ops, the five Decompose Transform outputs and the edges of 23 shared formulas");
+            // #395: one instruction where the author places Mad; Mul and Add stay the two that they are.
+            var words = (string formula) => LiberaFx.Converter.Gpu.GpuCompiler.Compile(p with { Kernels = [LiberaFx.Converter.Gpu.GpuDsl.Compile(
+                $"@Color = {formula}; @Age = 0; @Lifetime = 100;", "abs", LiberaFx.Converter.Gpu.KernelStage.Update)] }).RegisterKernels[0].Instructions
+                .Select(instruction => instruction.Opcode.ToString()).Where(name => name is "Mad" or "Mul" or "Add").ToArray();
+            Check(words("mad(@Color, @Rotation, @Color)") is ["Mad"], "Mad is one instruction, for four lanes too");
+            Check(words("@Color * @Rotation + @Color") is ["Mul", "Add"], "Multiply and Add are never joined");
             foreach (var op in LiberaFx.Converter.Gpu.GpuOperationRegistry.Operations.Keys.Where(o => (int)o >= 19 && o is not (LiberaFx.Converter.Gpu.GpuOp.ReadAttributeById or LiberaFx.Converter.Gpu.GpuOp.WorldField or LiberaFx.Converter.Gpu.GpuOp.SceneDepth or LiberaFx.Converter.Gpu.GpuOp.SceneCollide or LiberaFx.Converter.Gpu.GpuOp.CollideShape or LiberaFx.Converter.Gpu.GpuOp.PointSetRead or LiberaFx.Converter.Gpu.GpuOp.DecomposeTransform or
                 LiberaFx.Converter.Gpu.GpuOp.Group or LiberaFx.Converter.Gpu.GpuOp.GroupOutput)))
             {

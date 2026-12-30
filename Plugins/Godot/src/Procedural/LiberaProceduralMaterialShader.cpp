@@ -798,6 +798,13 @@ float LiberaGpuRemap(float x, vec2 lowToHigh, vec2 toLowToToHigh)
     float value = LiberaFinite(x) && LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(toLow) && LiberaFinite(toHigh) && low != high ? LiberaFormulaRemap(x, low, high, toLow, toHigh) : 0.0;
     return LiberaFinite(value) ? value : 0.0;
 }
+
+float LiberaFormulaMad(float x, float y, float z) { return x * y + z; }
+float LiberaGpuMad(float x, float y, float z)
+{
+    float value = LiberaFinite(x) && LiberaFinite(y) && LiberaFinite(z) ? LiberaFormulaMad(x, y, z) : 0.0;
+    return LiberaFinite(value) ? value : 0.0;
+}
 #endif
 
 #ifndef LIBERA_IMPORT_DISTORTION
@@ -806,7 +813,8 @@ float LiberaGpuRemap(float x, vec2 lowToHigh, vec2 toLowToToHigh)
 // Procedural module) and the screen offset of one fragment of a distortion quad.
 // Portable Libera shader source: see docs/design/shader-sdk.md and docs/design/post-process.md section 1.4.
 
-// A unit 2D direction, or the fallback when the projected axis has (almost) no length on screen
+)LFX"
+R"LFX(// A unit 2D direction, or the fallback when the projected axis has (almost) no length on screen
 // (a quad seen edge-on).
 vec2 LiberaDistortionAxis(vec2 axis, vec2 fallback)
 {
@@ -814,8 +822,7 @@ vec2 LiberaDistortionAxis(vec2 axis, vec2 fallback)
     return len > 0.000001 ? axis / len : fallback;
 }
 
-)LFX"
-R"LFX(// The shock-wave ring at one quad UV (0..1, top-left origin): the offset direction and amount in the quad's
+// The shock-wave ring at one quad UV (0..1, top-left origin): the offset direction and amount in the quad's
 // Right / Up basis (x along Right, y along Up), pushing outwards from the quad centre with a smooth bump at
 // ringRadius (a fraction of the quad's half size) of half width ringWidth, faded out at the quad's edge.
 vec2 LiberaDistortionRing(vec2 quadUv, float ringRadius, float ringWidth)
@@ -1050,7 +1057,8 @@ float LiberaNoiseGabor(vec2 p, vec2 period, uint seed, vec3 shape)
 // Layers of Perlin noise. mode 0 fBm, 1 Turbulence, 2 Ridged multifractal; the contrast stays about the same with any
 // number of octaves. Turned layers follow the whole-number matrix (2, -1; 1, 2), which tiles only when both periods are
 // equal; the others are doubled.
-float LiberaNoiseOctaves(vec2 p, vec2 period, uint seed, uint octaves, float gain, uint mode)
+)LFX"
+R"LFX(float LiberaNoiseOctaves(vec2 p, vec2 period, uint seed, uint octaves, float gain, uint mode)
 {
     bool turned = period.x == period.y;
     vec2 at = p;
@@ -1058,8 +1066,7 @@ float LiberaNoiseOctaves(vec2 p, vec2 period, uint seed, uint octaves, float gai
     float sum = 0.0;
     float weight = 1.0;
     float squares = 0.0;
-)LFX"
-R"LFX(    float carried = 1.0;
+    float carried = 1.0;
     for (uint i = 0u; i < octaves; i++)
     {
         float n = LiberaNoisePerlin(at, size, seed + i * 7u);
@@ -1298,11 +1305,11 @@ vec4 LiberaSphereTiles(vec2 uv, float parts, uint seed)
     float sector = floor(around * 5.0);
     float inside = around * 5.0 - sector - 0.5;
     float side = inside < 0.0 ? -1.0 : 1.0;
-    float turn = abs(inside) * 1.25663706;
+)LFX"
+R"LFX(    float turn = abs(inside) * 1.25663706;
     vec3 place = vec3(reach * LiberaMathCos(turn), abs(height), reach * LiberaMathSin(turn));
     // The face, and the weights of its three corners: that at the pole, the two between the equator and the pole, two below the equator.
-)LFX"
-R"LFX(    vec3 weights = vec3(place.y - 0.618033989 * place.x, 0.690983006 * place.x - 0.951056516 * place.z, 0.690983006 * place.x + 0.951056516 * place.z);
+    vec3 weights = vec3(place.y - 0.618033989 * place.x, 0.690983006 * place.x - 0.951056516 * place.z, 0.690983006 * place.x + 0.951056516 * place.z);
     vec3 first = vec3(0.0, 1.0, 0.0);
     vec3 second = vec3(0.723606798, 0.447213595, -0.525731112);
     vec3 third = vec3(0.723606798, 0.447213595, 0.525731112);
@@ -1525,13 +1532,13 @@ vec3 PixelLengthOne(vec3 value)
     return size > 0.0 ? value / sqrt(size) : vec3(0.0, 0.0, 0.0);
 }
 // The normal of the material (#490): what its Normal slot says, in LIBERA's axes of the world. slope: how the UV changes to the next pixel, x and y
-// in one direction of the screen, z and w in the other, as acrossX and acrossY do for the place. All turns between spaces are here.
+)LFX"
+R"LFX(// in one direction of the screen, z and w in the other, as acrossX and acrossY do for the place. All turns between spaces are here.
 vec4 PixelBendNormal(ParticleMaterialValues particle, vec3 value, bool world, vec4 slope)
 {
     vec3 surface = PixelSeenNormal(particle);
     vec3 bent = surface;
-)LFX"
-R"LFX(    if (world) bent = PixelLengthOne(PixelFromWorld(particle, value));
+    if (world) bent = PixelLengthOne(PixelFromWorld(particle, value));
     else
     {
         // The ways along U and along V on the surface. Whichever way the screen, the UV or the owner is turned round is in both changes, so it is
@@ -1787,14 +1794,14 @@ vec4 PixelCurl(vec2 uv, vec4 scale, vec4 shape)
     for (uint i = 0u; i < 4u; ++i)
     {
         vec2 offset = vec2(i == 2u ? 0.015625 : i == 3u ? -0.015625 : 0.0, i == 0u ? 0.015625 : i == 1u ? -0.015625 : 0.0);
-        around = PixelWithLane(around, i, LiberaNoiseOctaves(uv * period + offset, period, seed, uint(clamp(shape.x, 1.0, 16.0)),
+)LFX"
+R"LFX(        around = PixelWithLane(around, i, LiberaNoiseOctaves(uv * period + offset, period, seed, uint(clamp(shape.x, 1.0, 16.0)),
             clamp(shape.y, 0.0, 1.0), 0u));
     }
     return vec4((around.x - around.y) * 32.0, (around.w - around.z) * 32.0, 0.0, 1.0);
 }
 
-)LFX"
-R"LFX(// ---- Distance to lines (#405), in a bake only: a material has no such operation, and its shader does not carry the code.
+// ---- Distance to lines (#405), in a bake only: a material has no such operation, and its shader does not carry the code.
 #ifdef LIBERA_PIXEL_BAKE
 // The squared distance to a line from a to b, and where the nearest point is on it, 0 to 1.
 vec2 PixelLineNear(vec2 p, vec2 a, vec2 b)
@@ -2048,11 +2055,11 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
     return v;
 }
 // ---- The registers, in one of two forms. LIBERA_PIXEL_ARRAY (the `registers` snippet of a profile) is the size of an array, or
-// 0 for eight variables, which every graphics card reads faster. These three macros are all that differs: an operation never
+)LFX"
+R"LFX(// 0 for eight variables, which every graphics card reads faster. These three macros are all that differs: an operation never
 // sees them. A material has the variables, and Core refuses a material that needs more (kPixelRegisters in LbPixelProgram.h).
 #if LIBERA_PIXEL_ARRAY > 0
-)LFX"
-R"LFX(#define LIBERA_PIXEL_REGISTERS(uv) vec4 regs[LIBERA_PIXEL_ARRAY]; regs[0] = vec4(uv, 0.0, 1.0);
+#define LIBERA_PIXEL_REGISTERS(uv) vec4 regs[LIBERA_PIXEL_ARRAY]; regs[0] = vec4(uv, 0.0, 1.0);
 #define LIBERA_PIXEL_READ(to, at) if (at < LIBERA_PIXEL_ARRAY) to = regs[at];
 #define LIBERA_PIXEL_WRITE(at, value) regs[min(at, uint(LIBERA_PIXEL_ARRAY - 1))] = value;
 #else

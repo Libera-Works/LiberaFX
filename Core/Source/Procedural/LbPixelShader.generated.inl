@@ -643,6 +643,13 @@ float LiberaGpuRemap(float x, float2 lowToHigh, float2 toLowToToHigh)
     return LiberaFinite(value) ? value : 0.0f;
 }
 
+float LiberaFormulaMad(float x, float y, float z) { return x * y + z; }
+float LiberaGpuMad(float x, float y, float z)
+{
+    float value = LiberaFinite(x) && LiberaFinite(y) && LiberaFinite(z) ? LiberaFormulaMad(x, y, z) : 0.0f;
+    return LiberaFinite(value) ? value : 0.0f;
+}
+
 // ==== Distortion/Distortion.lsl
 // Distortion: the shock-wave ring of builtin:distortion-ring (a Procedural Material operation, imported by the
 // Procedural module) and the screen offset of one fragment of a distortion quad.

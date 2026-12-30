@@ -160,6 +160,11 @@
       "comment": "#448: the shape Speeds of the Ease node."
     },
     {
+      "id": "Mad", "displayName": "Multiply, then Add", "typePolicy": "FloatBroadcast", "renderGraph": true, "renderNodes": ["Mad"],
+      "inputs": [{ "id": "a", "type": "Float" }, { "id": "b", "type": "Float", "default": 1 }, { "id": "c", "type": "Float" }],
+      "comment": "#395: A * B + C, one instruction for the node Mad. No pass makes it from Mul and Add."
+    },
+    {
       "id": "FSin", "typePolicy": "FloatUnary", "renderGraph": true,
       "renderNodes": ["MathRuntimeFastSin"],
       "inputs": [{ "id": "value", "type": "Float" }],
