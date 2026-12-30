@@ -3,8 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using System.Text;
-using System.Text.RegularExpressions;
 using UnityEditor;
 using UnityEditor.Rendering;
 using UnityEngine;
@@ -233,10 +231,10 @@ namespace LiberaFx.Unity.Editor
                 var bytes = File.ReadAllBytes(Path.Combine(directory, file));
                 bytes[28] = 0; // root GPU particles need a manually ended root, as in LiberaSpawnTimingVerification
                 // The binding that an import writes for the effect's GPU particle. Its id is new in each fixture: read it from the package.
-                var program = Regex.Match(Encoding.UTF8.GetString(bytes), @"""programs"":\[\{""nodeId"":""([0-9a-f-]{36})""");
-                Require(program.Success, file + " names its GPU particle.");
+                var programs = LiberaTestGpuPrograms.NodeIds(bytes);
+                Require(programs.Count != 0, file + " names its GPU particle.");
                 typeof(LiberaFxUnityBindingAsset).GetField("gpuPrograms", BindingFlags.NonPublic | BindingFlags.Instance)
-                    .SetValue(bindings, new[] { new LiberaFxUnityGpuProgramBinding { nodeId = program.Groups[1].Value, sizeScale = 1 } });
+                    .SetValue(bindings, new[] { new LiberaFxUnityGpuProgramBinding { nodeId = programs[0], sizeScale = 1 } });
                 asset.SetPackageBytes(bytes);
                 owner.SetActive(false);
                 var effect = owner.AddComponent<LiberaFxEffect>();

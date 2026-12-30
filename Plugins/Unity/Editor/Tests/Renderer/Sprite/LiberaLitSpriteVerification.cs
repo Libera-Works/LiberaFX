@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using System.Text.RegularExpressions;
 using UnityEditor;
 using UnityEngine;
 using Debug = UnityEngine.Debug;
@@ -121,9 +120,9 @@ ENDCG } } }
                 void Set(string field, object value) =>
                     typeof(LiberaFxUnityBindingAsset).GetField(field, BindingFlags.NonPublic | BindingFlags.Instance).SetValue(bindings, value);
                 Set("materials", new[] { new LiberaFxUnityMaterialBinding { assetIdentity = "/Game/LiberaTests/M_Parameters", material = material } });
-                var program = Regex.Match(System.Text.Encoding.UTF8.GetString(bytes), @"""programs"":\[\{""nodeId"":""([0-9a-f-]{36})""");
-                if (program.Success)
-                    Set("gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = program.Groups[1].Value, spawnRate = 1, sizeScale = 1 } });
+                var programs = LiberaTestGpuPrograms.NodeIds(bytes);
+                if (programs.Count != 0)
+                    Set("gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = programs[0], spawnRate = 1, sizeScale = 1 } });
                 var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                 asset.SetPackageBytes(bytes);
                 var owner = new GameObject(names[column]);

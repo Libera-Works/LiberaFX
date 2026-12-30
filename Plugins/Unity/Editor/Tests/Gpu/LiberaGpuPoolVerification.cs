@@ -508,12 +508,10 @@ namespace LiberaFx.Unity.Editor
             asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(bytes);
             bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
-            var programs = System.Text.RegularExpressions.Regex.Matches(System.Text.Encoding.UTF8.GetString(bytes),
-                @"""programs"":\[\{""nodeId"":""([0-9a-f-]{36})""");
+            var programs = LiberaTestGpuPrograms.NodeIds(bytes);
             Require(programs.Count != 0, "The package names its GPU programs: " + path);
             typeof(LiberaFxUnityBindingAsset).GetField("gpuPrograms", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
-                .SetValue(bindings, programs.Cast<System.Text.RegularExpressions.Match>()
-                    .Select(match => new LiberaFxUnityGpuProgramBinding { nodeId = match.Groups[1].Value, sizeScale = 1 }).ToArray());
+                .SetValue(bindings, programs.Select(id => new LiberaFxUnityGpuProgramBinding { nodeId = id, sizeScale = 1 }).ToArray());
         }
 
         // Edit Mode runs no lifecycle callbacks of a non-ExecuteAlways MonoBehaviour: release the effect as OnDestroy does in a

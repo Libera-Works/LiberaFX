@@ -84,10 +84,9 @@ namespace LiberaFx.Unity.Editor
                 var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
                 // A model program needs no material binding and binds no texture.
                 // The fixture's GPU Particle id is fresh per compile: read it from the package manifest.
-                var program = System.Text.RegularExpressions.Regex.Match(System.Text.Encoding.UTF8.GetString(File.ReadAllBytes(path)),
-                    @"""programs"":\[\{""nodeId"":""([0-9a-f-]{36})""");
-                Require(program.Success, "The GPU model fixture has no GPU program.");
-                Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = program.Groups[1].Value, spawnRate = 100, sizeScale = 1 } });
+                var programs = LiberaTestGpuPrograms.NodeIds(File.ReadAllBytes(path));
+                Require(programs.Count != 0, "The GPU model fixture has no GPU program.");
+                Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = programs[0], spawnRate = 100, sizeScale = 1 } });
                 // A Procedural Model needs no binding: its mesh comes from the effect's scope.
                 if (!procedural)
                     Set(bindings, "renderAssets", new[] { new LiberaFxUnityRenderAssetBinding { assetIdentity = "/Engine/BasicShapes/Cube.Cube",
@@ -159,10 +158,9 @@ namespace LiberaFx.Unity.Editor
                 var mesh = primitive.GetComponent<MeshFilter>().sharedMesh;
                 UnityEngine.Object.Destroy(primitive);
                 var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
-                var program = System.Text.RegularExpressions.Regex.Match(System.Text.Encoding.UTF8.GetString(File.ReadAllBytes(path)),
-                    @"""programs"":\[\{""nodeId"":""([0-9a-f-]{36})""");
-                Require(program.Success, "The driven GPU model fixture has no GPU program.");
-                Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = program.Groups[1].Value, spawnRate = 100, sizeScale = 1 } });
+                var programs = LiberaTestGpuPrograms.NodeIds(File.ReadAllBytes(path));
+                Require(programs.Count != 0, "The driven GPU model fixture has no GPU program.");
+                Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = programs[0], spawnRate = 100, sizeScale = 1 } });
                 Set(bindings, "renderAssets", new[] { new LiberaFxUnityRenderAssetBinding { assetIdentity = "/Engine/BasicShapes/Cube.Cube",
                     mesh = mesh, defaultMaterials = new[] { modelDefault } } });
                 Set(bindings, "materials", new[] { new LiberaFxUnityMaterialBinding { assetIdentity = "builtin:unlit-color",

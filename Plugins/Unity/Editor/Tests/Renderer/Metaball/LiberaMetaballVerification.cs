@@ -134,10 +134,9 @@ namespace LiberaFx.Unity.Editor
                     phase = 1;
                     var path = Path.Combine(directory, "gpu-metaball.lfxp");
                     // The fixture's GPU Particle id is fresh per compile: read it from the package manifest.
-                    var program = System.Text.RegularExpressions.Regex.Match(System.Text.Encoding.UTF8.GetString(File.ReadAllBytes(path)),
-                        @"""programs"":\[\{""nodeId"":""([0-9a-f-]{36})""");
-                    Require(program.Success, "The GPU metaball fixture has no GPU program.");
-                    Start(path, program.Groups[1].Value);
+                    var programs = LiberaTestGpuPrograms.NodeIds(File.ReadAllBytes(path));
+                    Require(programs.Count != 0, "The GPU metaball fixture has no GPU program.");
+                    Start(path, programs[0]);
                     return;
                 }
                 var gpu = effect.GetComponentsInChildren<LiberaGpuParticleRuntime>();

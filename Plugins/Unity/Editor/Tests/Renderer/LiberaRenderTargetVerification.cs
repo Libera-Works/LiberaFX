@@ -3,8 +3,6 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
-using System.Text;
-using System.Text.RegularExpressions;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -170,9 +168,9 @@ namespace LiberaFx.Unity.Editor
             var bytes = File.ReadAllBytes(path);
             var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
             // The fixture's GPU Particle id is fresh per compile: read it from the package manifest.
-            var program = Regex.Match(Encoding.UTF8.GetString(bytes), @"""programs"":\[\{""nodeId"":""([0-9a-f-]{36})""");
-            if (program.Success)
-                Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = program.Groups[1].Value, spawnRate = 1, sizeScale = 1 } });
+            var programs = LiberaTestGpuPrograms.NodeIds(bytes);
+            if (programs.Count != 0)
+                Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = programs[0], spawnRate = 1, sizeScale = 1 } });
             MeshBindings(name, bindings);
             var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(bytes);

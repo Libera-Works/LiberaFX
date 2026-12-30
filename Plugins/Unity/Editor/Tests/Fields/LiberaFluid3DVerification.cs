@@ -2,8 +2,6 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using System.Text;
-using System.Text.RegularExpressions;
 using UnityEditor;
 using UnityEngine;
 
@@ -62,12 +60,12 @@ namespace LiberaFx.Unity.Editor
                     asset.SetPackageBytes(bytes);
                     // GPU particles beside the volume need a Unity GPU binding (the manifest's particle programs).
                     var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
-                    var programs = Regex.Matches(Encoding.UTF8.GetString(bytes), @"""programs"":\[\{""nodeId"":""([0-9a-f-]{36})""");
+                    var programs = LiberaTestGpuPrograms.NodeIds(bytes);
                     if (programs.Count != 0)
                         typeof(LiberaFxUnityBindingAsset).GetField("gpuPrograms", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(bindings,
-                            programs.Cast<Match>().Select(match => new LiberaFxUnityGpuProgramBinding
+                            programs.Select(id => new LiberaFxUnityGpuProgramBinding
                             {
-                                nodeId = match.Groups[1].Value, spawnRate = 1, sizeScale = 1
+                                nodeId = id, spawnRate = 1, sizeScale = 1
                             }).ToArray());
                     // Far apart: one sample's Fields must not reach another.
                     var owner = new GameObject(Names[i]);
