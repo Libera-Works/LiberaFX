@@ -106,6 +106,9 @@ namespace LiberaFx.Unity
         static long serial;
         static bool dirty;
 
+        // The members leave when Play ends, and no frame follows that would drop their batches.
+        static LiberaFxCpuSpriteBatches() => LiberaGpuRetirement.Ending += DropAll;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStaticState()
         {
