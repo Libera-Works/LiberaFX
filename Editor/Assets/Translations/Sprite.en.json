@@ -118,7 +118,7 @@
   "Sprite.Library.Used": "The renderer now uses library animation \"{0}\".",
   "Sprite.Library.MadeLocal": "The renderer keeps its animation as a local copy.",
   "Sprite.Library.Choose": "Choose a library animation first.",
-  "Sprite.Library.NoFolder": "Choose the Group library directory in Settings / Project / Projects and Folders first; Sprite Animation library assets are kept there too.",
+  "Sprite.Library.NoFolder": "Choose the Group library directory in Settings / Project / Projects and Folders first; [[Assets.SpriteAnimation]] library assets are kept there too.",
   "Sprite.Library.Revision": "Saved library animation \"{0}\" as revision {1}; open effects that use it were updated.",
   "Sprite.DarkFrame": "Dark frame",
   "Sprite.DarkFrame.Hint": "Adds a frame that shows nothing after the selected one. It uses an empty place of the sheet.",

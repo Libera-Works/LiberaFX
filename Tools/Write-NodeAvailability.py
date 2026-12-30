@@ -17,6 +17,8 @@ import re
 import sys
 from pathlib import Path
 
+from liberatools.doc_links import read_translations
+
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "Editor/Assets"
 PAGES = ("render-graph.md",)
@@ -103,8 +105,7 @@ def nodes():
 
 
 def translations(language):
-    return {key: value for path in sorted((ASSETS / "Translations").glob(f"*.{language}.json"))
-            for key, value in load(path).items()}
+    return read_translations(ASSETS / "Translations", language)
 
 
 def listing(place, language):

@@ -87,6 +87,25 @@ def menus(root: Path) -> None:
     check(len(found) == 2 and 'Window → Nowhere' in found[0] and 'ウィンドウ → どこにもない' in found[1], f'Menus: {found}')
 
 
+def translation_references(root: Path) -> None:
+    """[[Key]] references in translation files resolve in the node language, do not recurse, and show unknown keys."""
+    translations = root / 'Editor/Assets/Translations'
+    write(root, {
+        'Editor/Assets/Translations/A.en.json': json.dumps({
+            'Node.Name': 'Engine Material', 'Node.Nested': '[[Node.Name]]',
+            'Help.Text': 'Use [[Node.Name]], [[Node.Nested]] and [[Missing.Key]].',
+        }),
+        'Editor/Assets/Translations/A.ja.json': json.dumps({
+            'Node.Name': 'エンジンマテリアル', 'Node.Nested': '[[Node.Name]]',
+            'Help.Text': '[[Node.Name]] と [[Node.Nested]] と [[Missing.Key]] を使用。',
+        }),
+    })
+    resolved_ja = doc_links.read_translations(translations, 'ja')
+    check(resolved_ja['Help.Text'] == 'エンジンマテリアル と [[Node.Name]] と Missing.Key を使用。', f'Refs JA: {resolved_ja}')
+    resolved_mixed = doc_links.read_translations(translations, 'en', node_language='ja')
+    check(resolved_mixed['Help.Text'] == 'Use エンジンマテリアル, [[Node.Name]] and Missing.Key.', f'Refs mixed: {resolved_mixed}')
+
+
 def guides(root: Path) -> None:
     guides_that_differ = load('Test-DocumentationLinks.py').guides_that_differ
     rows = '| Old | Here | How |\n| --- | --- | --- |\n| A | ✓ Same idea | ✗ x |\n| B | {} | b |\n'
@@ -319,7 +338,7 @@ def site(root: Path) -> None:
 def main() -> int:
     root = Path(tempfile.mkdtemp(prefix='liberafx-documentation-', dir=paths.scratch_root()))
     try:
-        for case in (links, menus, guides, anchors, gallery, engine_marks, screenshots, private_capture, site):
+        for case in (links, menus, translation_references, guides, anchors, gallery, engine_marks, screenshots, private_capture, site):
             (root / case.__name__ / 'x').mkdir(parents=True)
             case(root / case.__name__ / 'x')
     finally:

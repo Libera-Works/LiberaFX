@@ -152,8 +152,7 @@ def load(path):
 
 
 def translations(language):
-    return {key: value for path in sorted((ASSETS / "Translations").glob(f"*.{language}.json"))
-            for key, value in load(path).items()}
+    return AVAILABILITY.translations(language)
 
 
 def label(definition, strings):

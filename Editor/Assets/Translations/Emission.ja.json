@@ -3,7 +3,7 @@
   "Emission.Node.EmissionStart": "Emission Start",
   "Emission.Node.EmissionBurst": "Burst",
   "Emission.Detail": "ホスト側のグラフで Rate と Burst を組み立てます。Group 入力で外側のグラフと接続できます。",
-  "Emission.Help.Graph": "CPU／GPU Particle 共通のホスト側グラフです。累積生成数を合流して Spawn requests に渡します。Group Input ノードを置くと Particle 本体に入力ピンが現れます。",
+  "Emission.Help.Graph": "CPU／GPU Particle 共通のホスト側グラフです。累積生成数を合流して Spawn requests に渡します。[[Editor.Node.GroupInput]] ノードを置くと Particle 本体に入力ピンが現れます。",
   "Emission.Help.Start": "Emitter のスコープが開始したときに Then を一度送ります。生成個数が 0 の場合も送られます。",
   "Emission.Help.Burst": "Emit を受け取るたびに Count を読み、Requested total に加算します。Then は各 Emit に対して一度送られます。Requested total を Emission グラフの出力に加算してください。",
   "Emission.Node.PreviousValue": "Previous Value",

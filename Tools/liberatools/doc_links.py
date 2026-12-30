@@ -135,13 +135,29 @@ _MENU_TAG, _MENU_PATH = re.compile(r'<(/?)MenuItem\b([^>]*?)(/?)>', re.DOTALL), 
 _ENGINE_MENUS = {'Window → LIBERA FX', 'Window → LIBERA FX Preview', 'Edit → Plugins'}
 
 
+def read_translations(directory: Path, language: str, node_language: str | None = None) -> dict[str, str]:
+    """Loads translations for one language and resolves [[key]] node references once in node_language (non-recursive)."""
+    def catalog(lang: str) -> dict[str, str]:
+        entries: dict[str, str] = {}
+        for path in sorted(directory.glob(f'*.{lang}.json')):
+            entries.update(json.loads(path.read_text(encoding='utf-8-sig')))
+        return entries
+
+    english = catalog('en')
+    texts = english if language == 'en' else {**english, **catalog(language)}
+    node_lang = node_language or language
+    node_texts = texts if node_lang == language else (english if node_lang == 'en' else {**english, **catalog(node_lang)})
+    return {
+        key: (re.sub(r'\[\[([^\[\]\n]*?)\]\]', lambda match: node_texts.get(match.group(1), english.get(match.group(1), match.group(1))), value)
+              if '[[' in value else value)
+        for key, value in texts.items()
+    }
+
+
 def unknown_menus(repository: Path) -> list[str]:
     """The menu paths of the manual (**Window → Content**) that the editor's main menu does not have, in English or Japanese."""
-    texts: list[dict[str, str]] = []
-    for language in ('en', 'ja'):
-        texts.append({})
-        for file in (repository / 'Editor/Assets/Translations').glob(f'*.{language}.json'):
-            texts[-1].update(json.loads(file.read_text(encoding='utf-8-sig')))
+    directory = repository / 'Editor/Assets/Translations'
+    texts = [read_translations(directory, language) for language in ('en', 'ja')]
     plain = lambda text: re.sub(r'\(_\w\)|_|\.\.\.$|…$', '', text.strip()).casefold()
     known, open_menus = {item.casefold() for item in _ENGINE_MENUS}, []
     for closing, attributes, alone in _MENU_TAG.findall((repository / 'Editor/Views/Windows/MainWindow.axaml').read_text(encoding='utf-8')):

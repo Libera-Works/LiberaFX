@@ -10,16 +10,17 @@ internal static class LanguageTexts
     public static void Follow(Visual view, Action write)
     {
         var localization = LocalizationService.Shared;
-        var written = localization.SelectedLanguage;
+        var written = (localization.SelectedLanguage, localization.SelectedNodeLanguage);
         void Changed(object? sender, EventArgs e)
         {
-            written = localization.SelectedLanguage;
+            written = (localization.SelectedLanguage, localization.SelectedNodeLanguage);
             write();
         }
         void Begin()
         {
             localization.LanguageChanged += Changed;
-            if (written != localization.SelectedLanguage) Changed(null, EventArgs.Empty);
+            if (written != (localization.SelectedLanguage, localization.SelectedNodeLanguage))
+                Changed(null, EventArgs.Empty);
         }
         void End() => localization.LanguageChanged -= Changed;
         if (view is Window window)

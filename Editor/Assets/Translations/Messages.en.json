@@ -74,7 +74,7 @@
   "Messages.UnknownEnumValue": "Unknown ({0})",
   "Messages.EnterValidNumber": "Enter a valid number.",
   "Messages.EnterValidJson": "Enter valid JSON.",
-  "Messages.SelectCurveNode": "Select a Scalar F-Curve node in the graph.",
+  "Messages.SelectCurveNode": "Select a [[Editor.Node.FloatFCurve]] node in the graph.",
   "Messages.CurveKeyAdded": "Key added.",
   "Messages.EnterFiniteNumber": "Enter a finite number.",
   "Messages.CurveKeyUpdated": "Key updated.",

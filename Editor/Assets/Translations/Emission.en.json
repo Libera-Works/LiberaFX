@@ -3,7 +3,7 @@
   "Emission.Node.EmissionStart": "Emission Start",
   "Emission.Node.EmissionBurst": "Burst",
   "Emission.Detail": "Host graph: combine rate and event-driven bursts. Group inputs connect to the outer graph.",
-  "Emission.Help.Graph": "A host-side graph shared by CPU and GPU particles. Combine cumulative counts into Spawn requests. Group Input nodes expose inputs on the Particle node.",
+  "Emission.Help.Graph": "A host-side graph shared by CPU and GPU particles. Combine cumulative counts into Spawn requests. [[Editor.Node.GroupInput]] nodes expose inputs on the Particle node.",
   "Emission.Help.Start": "Sends Then once when the emitter scope starts, including when the requested particle count is zero.",
   "Emission.Help.Burst": "Each Emit samples Count and adds it to Requested total. Then is sent once for each incoming Emit. Add Requested total to the Emission graph output.",
   "Emission.Node.PreviousValue": "Previous Value",
