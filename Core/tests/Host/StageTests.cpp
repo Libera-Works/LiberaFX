@@ -3,6 +3,7 @@
 #include "../CountingAllocator.h"
 #include "../Package/ScopeLifePackages.h"
 #include "../TestCheck.h"
+#include "../../Source/Host/LbTicks.h"
 #include "liberafx/engine/Host/LbEffectWorld.h"
 #include "liberafx/engine/Host/LbPreparedPlayback.h"
 #include "liberafx/engine/Host/LbStage.h"
@@ -185,6 +186,41 @@ void plays()
     same(game.frame(), "a3.spawn", "again");
     LIBERAFX_CHECK(a.setPaused(true) == Result::Ok && a.finish(0) == Result::Ok);
     same(game.frame(), "a3.stop a3.gone a3.ended", "finished at once while it is paused");
+}
+
+// The same frame rate is the same time, whether the engine gives a float or a double (#623).
+void frameLengths()
+{
+    for (const auto rate : {24, 25, 30, 50, 60, 90, 120, 144, 240})
+    {
+        auto single32 = Game{1}, single64 = Game{1};
+        LIBERAFX_CHECK(single32.start(0) == Result::Ok && single64.start(0) == Result::Ok);
+        const auto step = ticks::kLbTicksPerSecond / static_cast<std::uint64_t>(rate);
+        LIBERAFX_CHECK(step * static_cast<std::uint64_t>(rate) == ticks::kLbTicksPerSecond);
+        for (auto count = std::uint64_t{1}; count <= 12; ++count)
+        {
+            single32.frame(static_cast<double>(1.0f / static_cast<float>(rate)));
+            single64.frame(1.0 / rate);
+            const auto wanted = ticks::secondsFromTicks(step * count);
+            LIBERAFX_CHECK(single32[0].realTime() == wanted && single64[0].realTime() == wanted);
+        }
+    }
+    // What a game measures is uneven: no frame may change by more than a tick, and an hour of them stays an hour.
+    auto length = ticks::FrameLength{};
+    LIBERAFX_CHECK(length(0) == 0 && length(-1) == -1 && std::isnan(length(std::nan(""))) && length(0) == 0);
+    auto random = std::uint32_t{1};
+    auto given = 0.0, counted = 0.0;
+    while (given < 3600)
+    {
+        random = random * 1664525u + 1013904223u;
+        const auto seconds = static_cast<double>(0.004f + 0.027f * static_cast<float>(random >> 8) / 16777216.0f);
+        const auto read = length(seconds);
+        LIBERAFX_CHECK(std::abs(read - seconds) * static_cast<double>(ticks::kLbTicksPerSecond) <= 1.0 + 1e-6);
+        given += seconds;
+        counted = ticks::add(counted, read);
+    }
+    std::printf("stage: an hour of uneven frames is %.9f s off\n", counted - given);
+    LIBERAFX_CHECK(std::abs(counted - given) < 1e-5);
 }
 
 // An error, from the engine and from the time of a frame.
@@ -680,6 +716,7 @@ void teardown()
 int main()
 {
     plays();
+    frameLengths();
     errors();
     order();
     handlers();

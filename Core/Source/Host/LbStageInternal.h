@@ -3,6 +3,7 @@
 // What a Stage holds. LbStage.cpp has the frame, LbStageEvents.cpp the list of events.
 
 #include "LbSignalProperties.h"
+#include "LbTicks.h"
 #include "liberafx/engine/Host/LbEffectWorld.h"
 #include "liberafx/engine/Host/LbStage.h"
 
@@ -166,6 +167,7 @@ struct Stage::Impl final {
     // The frame.
     EffectWorld* world = nullptr;
     double worldDelta = 0;
+    ticks::FrameLength frameLength; // #623: every length that an engine gives goes through it, here and nowhere else
     bool open = false;
     int depth = 0;             // 2 and more: a step by hand inside a handler
     std::size_t stepBegin = 0; // the items of this step; those before it have advanced

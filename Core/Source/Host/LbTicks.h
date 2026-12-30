@@ -37,4 +37,23 @@ LIBERA_RUNTIME_CORE_API auto elapsedSeconds(double later, double earlier) noexce
 // at + duration for a grid time and a grid duration (an elapsedSeconds or snapDuration result), added in ticks.
 // Non-finite or negative inputs fall back to the double sum (an infinite Life Time stays infinite).
 LIBERA_RUNTIME_CORE_API auto add(double at, double duration) noexcept -> double;
+
+// The length of a frame as an engine gives it, on the grid. Many engines give a float: that of 1/60 stands for exactly 1/60, as a
+// duration does (durationTicks), so the same frame rate gives the same steps everywhere (#623). The last length is kept, because
+// durationTicks tries denominators and most frames are as long as the one before.
+class FrameLength final {
+public:
+    auto operator()(double seconds) noexcept -> double
+    {
+        if (seconds != given_)
+        {
+            given_ = seconds;
+            grid_ = snapDuration(seconds);
+        }
+        return grid_;
+    }
+
+private:
+    double given_ = 0, grid_ = 0;
+};
 } // namespace liberafx::ticks
