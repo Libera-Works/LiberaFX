@@ -25,7 +25,7 @@ def particle(key: int, x: float) -> list[float]:
 
 
 def main() -> int:
-    test = Test('t', 'q?', {'one': Scene('a/a.lfxp', cpu=('a',), gpu={'b': 0}).step(2, move=(1, 0, 0)).read('end')}, two_live, {'godot.gl_compatibility': 'no GPU particles'})
+    test = Test('t', 'q?', {'one': Scene('a/a.lfxp', cpu=('a',), gpu={'b': 0}).step(2, move=(1, 0, 0)).read('end')}, two_live, {'unreal': 'no such node'})
     right = {'error': '', 'reads': {'end': {'effects': [{'playing': True, 'error': '', 'time': 0, 'blend': 1, 'together': 1, 'values': {}, 'nodes': {}, 'drawn': 0, 'unborn': 0, 'particles': 0, 'fluids': [], 'points': [], 'gathers': [], 'simulated': [], 'ribbons': '', 'joined': [0, 0]}], 'shared': {}, 'dangling': [], 'heard': [], 'signals': [], 'published': {}, 'instances': {}, 'topologies': {}, 'blended': {}, 'felt': {}, 'pushes': 0, 'births': {}, 'cpu': {'a': [particle(1, 0), particle(2, 5)]}, 'gpu': {'b': [particle(1, 0), particle(2, 5)]}}}, 'frames': {}}
     with tempfile.TemporaryDirectory() as folder:
         def judged(record: dict | str | None, column: str = 'godot.mobile') -> tuple[str, str]:
@@ -49,7 +49,10 @@ def main() -> int:
         expect('one side has another particle', judged(changed(lambda r: r['reads']['end']['gpu']['b'].pop())), 'FAIL', 'only on the CPU [2]')
         expect('both have one', judged(changed(lambda r: (r['reads']['end']['gpu']['b'].pop(), r['reads']['end']['cpu']['a'].pop()))), 'FAIL', 'two live')
         expect('an ID twice', judged(changed(lambda r: r['reads']['end']['cpu']['a'].append(particle(1, 0)))), 'FAIL', 'twice')
-        expect('not asked', judged(None, 'godot.gl_compatibility'), 'NONE', 'no GPU particles')
+        expect('not asked', judged(None, 'godot.gl_compatibility'), 'NONE', 'needs the GPU particles')
+        expect('no such feature, nothing played', judged(None, 'unreal.sm6'), 'OK', 'no such node')
+        expect('no such feature, a wrong answer', judged(changed(lambda r: r['reads'].clear()), 'unreal.sm6'), 'OK', 'no such node')
+        expect('the feature has come', judged(right, 'unreal.sm6'), 'FAIL', 'take that line out')
         judged(right, 'unity.builtin')
         judged(right)
         apart = engine_tests.engines_apart(test, Path(folder), ['godot.mobile', 'unity.builtin'])

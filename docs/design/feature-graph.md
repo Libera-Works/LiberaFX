@@ -22,6 +22,9 @@ the draw description, frame inputs, JSON and the engine plugin manifests, are li
 To add a feature, add it to `Tools/test-features.json` with its files, dependencies and tests, then
 run `python Tools/Write-FeatureGraph.py`.
 
+What the engines are asked is a table in each feature: a question is written once and every engine plays it, or it says why not
+([engine-tests.md](engine-tests.md)). 213 questions to the engines about 85 features: 95 written once for all, 118 by hand with a reason, 0 still to be shared; 42 time(s) an engine is not asked yet.
+
 ```mermaid
 flowchart LR
   subgraph core_group ["Core: graph model, compiler, package and runtime host"]
@@ -539,7 +542,10 @@ Portable .lsl shader modules and the generator/backends that emit HLSL, Unreal .
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--shader-sdk` (smoke) |
-| Engine | Unreal | `Libera.GPU.Compute.InterpreterShaderCompilation` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `gpu_arithmetic` | `gpu_canonical` | `LiberaGpuMathNoiseVerification.Run` | `Libera.GPU.Compute.InterpreterShaderCompilation`, `Libera.GPU.Compute.ExtendedMathCanonicalReferences`, `Libera.GPU.Compute.NoiseCanonicalReferencesAndCurlDivergence` | by hand: a kernel alone, without an effect |
 
 #### VFX Program Compiler and VM (`vfx-program`)
 
@@ -553,7 +559,8 @@ Lowers a graph to the bytecode VfxProgram (custom nodes, time outputs, reroutes,
 | --- | --- | --- |
 | Logic | .NET | `--effect-binary` (smoke), `--int32`, `--custom-node-compilation`, `--time-contract`, `--editor-checks` |
 | Native | ctest | `liberafx_runtime_tests` (smoke), `liberafx_int32_tests`, `liberafx_program_layout_validation_tests` (smoke), `liberafx_program_inputs_tests`, `liberafx_program_inputs_fixture_tests` |
-| Engine | Godot | `smoke` (smoke) |
+
+Also asks: `package_plays` (smoke)
 
 #### Effect Language (`effect-language`)
 
@@ -578,9 +585,13 @@ Lowers a graph to the bytecode VfxProgram (custom nodes, time outputs, reroutes,
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--effect-binary`, `--linked-standard-modules` |
-| Engine | Unreal | `Libera.Runtime.ConvertedPackages` |
-| Engine | Godot | `smoke`, `node_pack_sample_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaConvertedPackagesVerification.Run` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `converted_packages` | **not asked yet**: nothing imports in Godot what `LiberaFxConverter batch` writes | `LiberaConvertedPackagesVerification.Run` | `Libera.Runtime.ConvertedPackages` | by hand: each engine's own importer and assets |
+| `node_pack_sample` | `node_pack_sample_smoke` | **not asked yet**: the sample with nodes of its own is played in Godot only | no such feature: Unreal has no project operators yet | by hand: each engine's own importer and assets |
+
+Also asks: `package_plays`
 
 #### Built-in Math Nodes (`builtin-nodes`)
 
@@ -595,8 +606,8 @@ Scalar, vector, integer, quaternion and random nodes with their native implement
 | --- | --- | --- |
 | Logic | .NET | `--quaternion-random` (smoke), `--noise-nodes`, `--math-precision`, `--ease-speeds` |
 | Native | ctest | `liberafx_builtin_math_tests` (smoke), `liberafx_vector_math_tests`, `liberafx_quaternion_random_tests`, `liberafx_noise_node_tests` |
-| Engine | Unreal | `Libera.GPU.Compute.ExtendedMathCanonicalReferences`, `Libera.GPU.Compute.NoiseCanonicalReferencesAndCurlDivergence` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaGpuMathNoiseVerification.Run` |
+
+Also asks: `gpu_arithmetic`
 
 #### VM Typed Math and Determinism (`vm-typed-math`)
 
@@ -611,7 +622,10 @@ Scalar, vector, integer, quaternion and random nodes with their native implement
 | --- | --- | --- |
 | Logic | .NET | `--shader-sdk`, `--curve-lut` |
 | Native | ctest | `liberafx_deterministic_math_tests` (smoke), `liberafx_typed_math_tests` (smoke), `liberafx_vm_operations_generated`, `liberafx_gpu_math_parity_tests`, `liberafx_fast_math_current`, `liberafx_random_current`, `liberafx_curve_lut_tests`, `liberafx_interop_math_tests`, `liberafx_gpu_reference_tests`, `liberafx_vm_formulas_generated`, `liberafx_formula_tests` |
-| Engine | Unreal | `Libera.Runtime.MathDeterminism` (smoke) |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `math_determinism` (smoke) | `math_determinism_smoke` | `LiberaFxLargeWorldVerification.RunMathDeterminism` | `Libera.Runtime.MathDeterminism` | by hand: a kernel alone, without an effect |
 
 #### Large Worlds and Exact Time (`large-worlds`)
 
@@ -619,15 +633,18 @@ Scalar, vector, integer, quaternion and random nodes with their native implement
 
 - Depends on: `runtime-host`, `game-io`, `world-field`
 - Used by: nothing
-- Files: `Core/tests/cmake/large-worlds.cmake`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuEffectRuntimeOrigin.cpp`, `Core/Source/Host/LbTicks.h`, `Core/Source/Host/LbTicks.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealTicks.cpp`, `Core/Source/Host/LbSpawnableHostAdvance.cpp`, `Core/Source/Host/LbSpawnableHostInputs.cpp`, `Core/Source/Host/LbNamedIoProperties.cpp`, `Core/Source/Host/LbEffectWorld.cpp`, `Core/Source/Renderer/LbRenderGraphSpace.cpp`, `Core/tests/Host/LargeWorldTests.cpp`, `Tests/SignalTimelineTests.cs`, `Plugins/Unity/Runtime/Interop/LiberaFxNativeOrigin.cs`, `Plugins/Unity/Editor/Tests/Host/LiberaFxLargeWorldVerification.cs`, `Plugins/Godot/Tests/far_origin_smoke.gd`, `Plugins/Godot/Tests/math_determinism_smoke.gd`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaLargeWorldTests.cpp`
+- Files: `Core/tests/cmake/large-worlds.cmake`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuEffectRuntimeOrigin.cpp`, `Core/Source/Host/LbTicks.h`, `Core/Source/Host/LbTicks.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealTicks.cpp`, `Core/Source/Host/LbSpawnableHostAdvance.cpp`, `Core/Source/Host/LbSpawnableHostInputs.cpp`, `Core/Source/Host/LbNamedIoProperties.cpp`, `Core/Source/Host/LbEffectWorld.cpp`, `Core/Source/Renderer/LbRenderGraphSpace.cpp`, `Core/tests/Host/LargeWorldTests.cpp`, `Tests/SignalTimelineTests.cs`, `Plugins/Unity/Runtime/Interop/LiberaFxNativeOrigin.cs`, `Plugins/Unity/Editor/Tests/Host/LiberaFxLargeWorldVerification.cs`, `Plugins/Godot/Tests/math_determinism_smoke.gd`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--game-io`, `--world-fields`, `--signal-timeline`, `--editor-checks` |
 | Native | ctest | `liberafx_large_world_tests` (smoke) |
-| Engine | Unreal | `Libera.Runtime.LargeWorld.FarOriginPlacement`, `Libera.Runtime.LargeWorld.GpuFarOriginPlacement`, `Libera.Runtime.MathDeterminism`, `Libera.EngineTests` |
-| Engine | Godot | `far_origin_smoke`, `math_determinism_smoke`, `engine_tests` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxLargeWorldVerification.Run`, `LiberaFx.Unity.Editor.LiberaFxLargeWorldVerification.RunMathDeterminism`, `LiberaFx.Unity.Editor.LiberaEngineTests.Run` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `far_origin` | the same test | the same test | the same test | [Tests/Engines/far_origin.py](../../Tests/Engines/far_origin.py) |
+
+Also asks: `math_determinism`, `placed_pictures`
 
 #### Matrices and Transforms (`matrix-transforms`)
 
@@ -635,16 +652,19 @@ Matrix nodes, coordinate bases, Owner Matrix / Spawn Input Matrix lowering and w
 
 - Depends on: `builtin-nodes`, `runtime-host`
 - Used by: `camera-weather`, `engine-content`
-- Files: `Core/tests/cmake/matrix-transforms.cmake`, `Core/tests/Math/UnitsBasisParityTests.cpp`, `Editor/Models/Graph/EmitterMatrixHints.cs`, `Editor/Models/Graph/WorldOriginLowering.cs`, `Editor/Models/Graph/GraphMatrixLowering.cs`, `Editor/Models/Graph/GraphTypedMatrixLowering.cs`, `Editor/Models/Graph/GraphMatrixTypes.cs`, `Editor/Assets/Enums/MatrixType.json`, `Editor/Assets/Nodes/ToMatrix*.json`, `Editor/Models/Graph/OwnerMatrixLowering.cs`, `Editor/Models/Graph/SpawnInputMatrixLowering.cs`, `Converter/Cpu/CpuEmitterMatrixLowering.cs`, `Editor/Services/Samples/ParticleSamples.SolarSystem.cs`, `Editor/Services/Samples/MatrixGraphAuthoring.cs`, `Editor/Services/Samples/SampleOwnerWiring.cs`, `Editor/Services/Assets/BillboardGraphLibrary.cs`, `Core/Source/Math/LbMatrixMath.cpp`, `Core/Source/Math/LbCoordinateBasis.cpp`, `Core/Source/Interop/LbInteropCoordinates.cpp`, `Core/Source/Math/LbMatrixMath.h`, `Core/include/liberafx/engine/Math/LbCoordinateBasis.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Math/LbUnrealMatrixMath.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Math/LbUnrealCoordinateBasis.cpp`, `Plugins/Unity/Runtime/Interop/LiberaFxCoordinates*.cs`, `Plugins/Godot/src/Renderer/LiberaFxGodotCoordinates.h`, `Tests/EmitterMatrixHintTests.cs`, `Tests/MatrixNodeTests.cs`, `Tests/MatrixDecomposeParityTests.cs`, `Tests/TypedMatrixCompilationTests.cs`, `Tests/TransformInputTests.cs`, `Tests/TypedOutputChecks.cs`, `Tests/MatrixInterfaceTests.cs`, `Tests/SolarSystemFixture.cs`, `Tests/SolarSystemSampleTests.cs`, `Tests/BillboardGroupTests.cs`, `Core/tests/Host/CoordinateTimeTests.cpp`, `Core/tests/Math/SolarSystemMatrixTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaBillboardTests.cpp`, `Plugins/Unity/Editor/Tests/Renderer/Sprite/LiberaFxBillboardVerification.cs`, `Tests/DecalFixtures.cs`, `Tests/WorldFieldTests.Units.cs`, `Plugins/Godot/Tests/units_smoke.gd`, `Plugins/Unity/Editor/Tests/Host/LiberaUnitsVerification.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaUnitsTests.cpp`, `docs/design/units.md`, `Editor/Assets/Nodes/Matrix*.json`, `Editor/Assets/Nodes/Transform*.json`, `Editor/Assets/Nodes/DecomposeTransform.json`, `Editor/Assets/Nodes/ExtractTRMatrix.json`, `Editor/Assets/Nodes/OwnerMatrix.json`, `Editor/Assets/Nodes/TwoPointTransform.json`, `Editor/Assets/Enums/TwoPointLengthAxis.json`, `Editor/Assets/Enums/TwoPointPivot.json`, `Converter/Cpu/TwoPointTransformLowering.cs`, `Converter/Cpu/HostReadOutputLowering.cs`, `Tests/HostReadOutputTests*.cs`, `Tests/TwoPointTransformTests.cs`, `Editor/Services/Samples/ParticleSamples.ReferenceBeam.cs`, `Editor/Assets/Samples/ReferenceBeam.lfxproj`, `docs/design/two-point-transform.md`
+- Files: `Core/tests/cmake/matrix-transforms.cmake`, `Core/tests/Math/UnitsBasisParityTests.cpp`, `Editor/Models/Graph/EmitterMatrixHints.cs`, `Editor/Models/Graph/WorldOriginLowering.cs`, `Editor/Models/Graph/GraphMatrixLowering.cs`, `Editor/Models/Graph/GraphTypedMatrixLowering.cs`, `Editor/Models/Graph/GraphMatrixTypes.cs`, `Editor/Assets/Enums/MatrixType.json`, `Editor/Assets/Nodes/ToMatrix*.json`, `Editor/Models/Graph/OwnerMatrixLowering.cs`, `Editor/Models/Graph/SpawnInputMatrixLowering.cs`, `Converter/Cpu/CpuEmitterMatrixLowering.cs`, `Editor/Services/Samples/ParticleSamples.SolarSystem.cs`, `Editor/Services/Samples/MatrixGraphAuthoring.cs`, `Editor/Services/Samples/SampleOwnerWiring.cs`, `Editor/Services/Assets/BillboardGraphLibrary.cs`, `Core/Source/Math/LbMatrixMath.cpp`, `Core/Source/Math/LbCoordinateBasis.cpp`, `Core/Source/Interop/LbInteropCoordinates.cpp`, `Core/Source/Math/LbMatrixMath.h`, `Core/include/liberafx/engine/Math/LbCoordinateBasis.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Math/LbUnrealMatrixMath.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Math/LbUnrealCoordinateBasis.cpp`, `Plugins/Unity/Runtime/Interop/LiberaFxCoordinates*.cs`, `Plugins/Godot/src/Renderer/LiberaFxGodotCoordinates.h`, `Tests/EmitterMatrixHintTests.cs`, `Tests/MatrixNodeTests.cs`, `Tests/MatrixDecomposeParityTests.cs`, `Tests/TypedMatrixCompilationTests.cs`, `Tests/TransformInputTests.cs`, `Tests/TypedOutputChecks.cs`, `Tests/MatrixInterfaceTests.cs`, `Tests/SolarSystemFixture.cs`, `Tests/SolarSystemSampleTests.cs`, `Tests/BillboardGroupTests.cs`, `Core/tests/Host/CoordinateTimeTests.cpp`, `Core/tests/Math/SolarSystemMatrixTests.cpp`, `Tests/DecalFixtures.cs`, `Tests/WorldFieldTests.Units.cs`, `Plugins/Unity/Editor/Tests/Host/LiberaUnitsVerification.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaUnitsTests.cpp`, `docs/design/units.md`, `Editor/Assets/Nodes/Matrix*.json`, `Editor/Assets/Nodes/Transform*.json`, `Editor/Assets/Nodes/DecomposeTransform.json`, `Editor/Assets/Nodes/ExtractTRMatrix.json`, `Editor/Assets/Nodes/OwnerMatrix.json`, `Editor/Assets/Nodes/TwoPointTransform.json`, `Editor/Assets/Enums/TwoPointLengthAxis.json`, `Editor/Assets/Enums/TwoPointPivot.json`, `Converter/Cpu/TwoPointTransformLowering.cs`, `Converter/Cpu/HostReadOutputLowering.cs`, `Tests/HostReadOutputTests*.cs`, `Tests/TwoPointTransformTests.cs`, `Editor/Services/Samples/ParticleSamples.ReferenceBeam.cs`, `Editor/Assets/Samples/ReferenceBeam.lfxproj`, `docs/design/two-point-transform.md`
 - Translations: `TransformOrder.*`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--emitter-matrix-hints`, `--matrix-nodes` (smoke), `--transform-inputs`, `--two-point-transform`, `--host-read-outputs`, `--solar-system`, `--billboard-groups`, `--engine-resources` |
 | Native | ctest | `liberafx_coordinate_time_tests` (smoke), `liberafx_units_basis_parity_tests`, `liberafx_two_point_transform_tests`, `liberafx_solar_system_tests`, `liberafx_solar_system_spin_tests`, `liberafx_matrix_rows_tests` |
-| Engine | Unreal | `Libera.Runtime.Matrix.WorldBillboards` (smoke), `Libera.Runtime.Units`, `Libera.Runtime.DecalUnits` |
-| Engine | Godot | `units_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxBillboardVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaFxBillboardVerification.RunPoses`, `LiberaFx.Unity.Editor.LiberaUnitsVerification.Run` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `units` | the same test | the same test | the same test | [Tests/Engines/units.py](../../Tests/Engines/units.py) |
+| `units_of_the_world` | **not asked yet**: a place of the effect in the world of the engine | `LiberaUnitsVerification.Run` | `Libera.Runtime.DecalUnits` | by hand: every engine has its own call for a place of the effect in its world; Unity can also count 100 units for a metre |
+| `billboards` (smoke) | the same test | the same test | the same test | [Tests/Engines/billboards.py](../../Tests/Engines/billboards.py) |
 
 #### Spawnable Package (`spawnable-package`)
 
@@ -652,13 +672,15 @@ Compiles a Spawnable Group (nested spawnables, sequences, scoped CPU programs) i
 
 - Depends on: `vfx-program`, `format-versions`
 - Used by: `bake`, `converted-packages`, `dependency-graph`, `effect-node`, `engine-resources`, `gpu-particles`, `host-point-sets`, `import-assets`, `live-preview`, `past-assets`, `project-renderers`, `runtime-host`, `shared-libraries`
-- Files: `Converter/Cpu/PackageGpuContainers.cs`, `Converter/Cpu/SpawnableGroupPackage.cs`, `Converter/Cpu/SpawnableGroupPackageBinary.cs`, `Editor/Models/Graph/SpawnableGroupSchema.cs`, `Editor/Models/Graph/SequenceSchema.cs`, `Core/Source/Package/LbSpawnablePackage.cpp`, `Core/include/liberafx/engine/Package/LbSpawnablePackage.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Package/LbUnrealSpawnablePackage.cpp`, `Tests/SpawnableGroupTests.cs`, `Tests/SpawnableHierarchyTests.cs`, `Tests/SpawnablePackageBinaryTests.cs`, `Tests/SequenceNodeTests.cs`, `Tests/ContainingSpawnableInspectorTests.cs`, `Tests/RootLifecycleInspectorTests.cs`, `Editor/ViewModels/Panels/NodePropertiesPaneViewModel.Lifecycle.cs`, `Tests/LifecycleNodePresentationTests.cs`, `Tests/SpawnableAdapterFixtureTests.cs`, `Core/tests/Package/SpawnablePackageTests.cpp`, `Core/tests/Host/NestedSpawnableTests.cpp`, `Plugins/Unity/Editor/Tests/Host/LiberaFxHierarchyVerification.cs`, `Plugins/Godot/Tests/nested_cpu_render_smoke.gd`, `Editor/Assets/Nodes/Spawn*.json`, `Editor/Assets/Nodes/Sequence.json`, `Editor/Assets/Nodes/Source.json`
+- Files: `Converter/Cpu/PackageGpuContainers.cs`, `Converter/Cpu/SpawnableGroupPackage.cs`, `Converter/Cpu/SpawnableGroupPackageBinary.cs`, `Editor/Models/Graph/SpawnableGroupSchema.cs`, `Editor/Models/Graph/SequenceSchema.cs`, `Core/Source/Package/LbSpawnablePackage.cpp`, `Core/include/liberafx/engine/Package/LbSpawnablePackage.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Package/LbUnrealSpawnablePackage.cpp`, `Tests/SpawnableGroupTests.cs`, `Tests/SpawnableHierarchyTests.cs`, `Tests/SpawnablePackageBinaryTests.cs`, `Tests/SequenceNodeTests.cs`, `Tests/ContainingSpawnableInspectorTests.cs`, `Tests/RootLifecycleInspectorTests.cs`, `Editor/ViewModels/Panels/NodePropertiesPaneViewModel.Lifecycle.cs`, `Tests/LifecycleNodePresentationTests.cs`, `Tests/SpawnableAdapterFixtureTests.cs`, `Core/tests/Package/SpawnablePackageTests.cpp`, `Core/tests/Host/NestedSpawnableTests.cpp`, `Editor/Assets/Nodes/Spawn*.json`, `Editor/Assets/Nodes/Sequence.json`, `Editor/Assets/Nodes/Source.json`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--spawnable-group`, `--spawnable-hierarchy` (smoke), `--spawnable-package-binary`, `--sequence` |
-| Engine | Godot | `nested_cpu_render_smoke` (smoke) |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxHierarchyVerification.Run` (smoke) |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `nested_scopes` (smoke) | the same test | the same test | the same test | [Tests/Engines/nested_scopes.py](../../Tests/Engines/nested_scopes.py) |
 
 #### Runtime Host and Engine Adapters (`runtime-host`)
 
@@ -671,9 +693,15 @@ Spawnable host, host pool, generator pool, instance sessions, scheduling and the
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Native | ctest | `liberafx_public_entries_c`, `liberafx_public_entries_dll_c`, `liberafx_spawnable_host_pool_tests` (smoke), `liberafx_effect_plan_tests`, `liberafx_spawnable_host_pool_fixture_tests` (smoke), `liberafx_prepared_pool_memory_tests`, `liberafx_generator_pool_tests`, `liberafx_scoped_termination_tests`, `liberafx_interop_scoped_termination_tests`, `liberafx_interop_host_pool_tests`, `liberafx_interop_host_pool_fixture_tests`, `liberafx_spawnable_package_fixture_tests`, `liberafx_spawnable_host_fixture_tests`, `liberafx_nested_spawnable_fixture_tests`, `liberafx_interop_package_cpu_tests` (smoke), `liberafx_interop_package_debug_tests`, `liberafx_effect_world_tests`, `liberafx_effect_world_fixture_tests`, `liberafx_scoped_termination_fixture_tests`, `liberafx_steady_frames_fixture_tests` |
-| Engine | Unreal | `Libera.Runtime.Adapters.EngineTasks`, `Libera.Runtime.Adapters.RenderThreadSnapshot`, `Libera.Runtime.Spawnable.ComponentFixture` (smoke), `Libera.Runtime.SharedSimulation` |
-| Engine | Godot | `package_smoke` (smoke), `advance_failure_smoke`, `world_swap_control_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxSpawnablePlayModeVerification.Run` (smoke) |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `package_plays` (smoke) | `smoke`, `package_smoke`, `material_smoke` | `LiberaFxSpawnablePlayModeVerification.Run`, `LiberaFxSpawnableGpuIntegrationVerification.Run`, `LiberaGpuPlayModeVerification.Run`, `LiberaGpuVerification.Run` | `Libera.Runtime.Spawnable.ComponentFixture`, `Libera.Runtime.Spawnable.GpuFixture`, `Libera.Runtime.Spawnable.RootGpuFixture`, `Libera.GPU.Compute.SpawnUpdateReadback` | by hand: how an asset is imported, a package that is refused or replaced while it plays, and the bindings, scopes and buffers of the plugin; what is played is asked by every shared test |
+| `failed_advance` | `advance_failure_smoke` | **not asked yet**: one player whose advance fails, beside one that goes on | **not asked yet**: one player whose advance fails, beside one that goes on | by hand: it makes one player fail inside the code of the plugin |
+| `test_control` | `world_swap_control_smoke`, `test_pixels_smoke` | no such feature: tests of the test tools | no such feature: tests of the test tools | by hand: tests of the test tools |
+| `engine_tasks` | no such feature: Unreal task graph | no such feature: Unreal task graph | `Libera.Runtime.Adapters.EngineTasks`, `Libera.Runtime.Profiling.IndependentRecording` | by hand: runs in the engine's own threads and frame |
+| `frame_snapshots` | no such feature: Unreal render thread | no such feature: Unreal render thread | `Libera.Runtime.Adapters.RenderThreadSnapshot`, `Libera.Runtime.KeptRenderData`, `Libera.Runtime.Quality.GameThreadSnapshot` | by hand: runs in the engine's own threads and frame |
+| `shared_simulation` | **not asked yet**: the shared pool against a host of its own | **not asked yet**: the shared pool against a host of its own | `Libera.Runtime.SharedSimulation` | by hand: it counts the work and reads the buffers of each engine; the picture is the same |
 
 #### Lifecycle, Signals and Time (`lifecycle-signals`)
 
@@ -689,8 +717,10 @@ Effect lifecycle phases, signals, logical/enum branches, delays, temporal values
 | UI | .NET | `--lifecycle-authoring-ui` |
 | Logic | .NET | `--warmup`, `--logical-signals` (smoke), `--value-logic`, `--select-node`, `--branch`, `--runtime-enum-branches`, `--authored-lifecycle`, `--fireworks-lifecycle`, `--fixed-step` |
 | Native | ctest | `liberafx_enum_branch_tests`, `liberafx_logical_node_tests`, `liberafx_logical_node_fixture_tests`, `liberafx_emission_context_fixture_tests`, `liberafx_host_signal_context_tests`, `liberafx_effect_lifecycle_tests` (smoke), `liberafx_effect_lifecycle_fixture_tests` (smoke), `liberafx_phase_primitives_tests`, `liberafx_lifetime_tests`, `liberafx_host_signal_context_fixture_tests` |
-| Engine | Unreal | `Libera.Runtime.Lifecycle.AuthoredPhaseRender` (smoke) |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxAuthoredRuntimeVerification.RunBatch` (smoke) |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `authored_phases` (smoke) | the same test | the same test | the same test | [Tests/Engines/authored_phases.py](../../Tests/Engines/authored_phases.py) |
 
 #### Game I/O (`game-io`)
 
@@ -705,9 +735,16 @@ Named game inputs/outputs, instance properties and signals and scene bindings ex
 | --- | --- | --- |
 | Logic | .NET | `--initial-value`, `--game-io` (smoke), `--inner-game-io` (smoke), `--inner-game-io-played`, `--signal-positions`, `--signal-properties`, `--particle-signals`, `--state-signals`, `--source-batch-contracts`, `--editor-checks` |
 | Native | ctest | `liberafx_stage_tests`, `liberafx_name_id_tests`, `liberafx_shared_name_tests`, `liberafx_instance_game_io_tests` (smoke), `liberafx_inner_signal_tests`, `liberafx_deliveries_tests`, `liberafx_deliveries_fixture_tests`, `liberafx_late_signal_tests`, `liberafx_state_signal_tests`, `liberafx_scene_binding_tests`, `liberafx_global_game_io_tests`, `liberafx_global_game_io_reentry_tests` |
-| Engine | Unreal | `Libera.Runtime.Spawnable.GameIoRendering`, `Libera.Runtime.Spawnable.InstanceGameIoFacade` (smoke), `Libera.Runtime.Spawnable.SignalValues` (smoke), `Libera.Runtime.Spawnable.InstanceLimit` (smoke), `Libera.Runtime.Spawnable.FullEventQueue` (smoke), `Libera.Runtime.Spawnable.SharedModelMemory` (smoke), `Libera.Runtime.Spawnable.FluidMemory` (smoke) |
-| Engine | Godot | `instance_property_smoke` (smoke), `signal_value_smoke` (smoke), `instance_limit_smoke` (smoke) |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunInstanceGameIoPlayModeBatch`, `LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunSignalValueEditorBatch` (smoke), `LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunInstanceLimitEditorBatch` (smoke), `LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunInstanceGameIoEditorBatch` (smoke), `LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunSynchronousRegressionBatch` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `instance_values` | the same test | the same test | the same test | [Tests/Engines/instance_values.py](../../Tests/Engines/instance_values.py) |
+| `instance_limit` (smoke) | `instance_limit_smoke` | `LiberaFxSourceBatchAcceptanceVerification.RunInstanceLimitEditorBatch` | `Libera.Runtime.Spawnable.InstanceLimit` | by hand: it uses the calls that a game makes, in the language of each engine |
+| `signal_values` (smoke) | `signal_value_smoke` | `LiberaFxSourceBatchAcceptanceVerification.RunSignalValueEditorBatch` | `Libera.Runtime.Spawnable.SignalValues` | by hand: it uses the calls that a game makes, in the language of each engine |
+| `instance_io` (smoke) | `instance_property_smoke` | `LiberaFxSourceBatchAcceptanceVerification.RunInstanceGameIoEditorBatch`, `LiberaFxSourceBatchAcceptanceVerification.RunInstanceGameIoPlayModeBatch` | `Libera.Runtime.Spawnable.InstanceGameIoFacade`, `Libera.Runtime.Spawnable.GameIoRendering` | by hand: it uses the calls that a game makes, in the language of each engine |
+| `batch_of_tests` | no such feature: runs other tests again | `LiberaFxSourceBatchAcceptanceVerification.RunSynchronousRegressionBatch` | no such feature: runs other tests again | by hand: runs other tests again in one editor |
+| `full_event_queue` (smoke) | no such feature: the size of its queue cannot be set | `LiberaFxSourceBatchAcceptanceVerification.RunSynchronousRegressionBatch` | `Libera.Runtime.Spawnable.FullEventQueue` | by hand: a game cannot fill it: the test takes a tiny queue and calls the host behind the plugin |
+| `memory_of_an_effect` (smoke) | **not asked yet**: many shots with one model, and fluids counted by memory | **not asked yet**: many shots with one model, and fluids counted by memory | `Libera.Runtime.Spawnable.SharedModelMemory`, `Libera.Runtime.Spawnable.FluidMemory` | by hand: it counts the work and reads the buffers of each engine; the picture is the same |
 
 #### Finish (the soft end) (`finish`)
 
@@ -721,9 +758,11 @@ Finish and Finish(seconds) in Core, the C ABI and the engines, the longest lifet
 | --- | --- | --- |
 | Logic | .NET | `--finish` (smoke), `--lifecycle-authoring-ui` |
 | Native | ctest | `liberafx_finish_tests` (smoke), `liberafx_scope_record_tests` (smoke), `liberafx_stop_tests` (smoke) |
-| Engine | Unreal | `Libera.Runtime.Finish` (smoke) |
-| Engine | Godot | `finish_smoke` (smoke) |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaFinishVerification.Run` (smoke) |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `finish` | the same test | the same test | the same test | [Tests/Engines/finish.py](../../Tests/Engines/finish.py) |
+| `finish_drawn` (smoke) | `finish_smoke` | `LiberaFinishVerification.Run` | `Libera.Runtime.Finish` | by hand: calls and scripts of each engine's own language |
 
 #### Clips: effects in animations and cutscenes (`clips`)
 
@@ -736,9 +775,13 @@ Finish and Finish(seconds) in Core, the C ABI and the engines, the longest lifet
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--shipped-samples` |
-| Engine | Unreal | `Libera.Runtime.Clips` (smoke), `Libera.Runtime.ClipCases`, `Libera.Runtime.ClipFrame`, `Libera.Runtime.ClipPlayInEditor`, `Libera.Editor.ClipPreview`, `Libera.Runtime.ClipSampleShipped`, `Libera.Runtime.SequencerTrack` |
-| Engine | Godot | `clip_smoke` (smoke), `animation_sample_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaClipVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaAnimationSampleVerification.Run` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `clips` (smoke) | `clip_smoke` | `LiberaClipVerification.Run` | `Libera.Runtime.Clips`, `Libera.Runtime.SequencerTrack` | by hand: each engine's own animation and skeleton |
+| `clip_sample` | `animation_sample_smoke` | `LiberaAnimationSampleVerification.Run` | `Libera.Runtime.ClipSampleShipped` | by hand: each engine's own animation and skeleton |
+| `clip_in_game` | **not asked yet**: blended states, a level that goes, a stop during a fade | **not asked yet**: blended states, a scene that goes, a stop during a fade | `Libera.Runtime.ClipFrame`, `Libera.Runtime.ClipCases`, `Libera.Runtime.ClipPlayInEditor` | by hand: each engine's own animation and skeleton |
+| `clip_preview` | **not asked yet**: the time of an animation moved by hand in the editor | **not asked yet**: the time of a Timeline moved by hand in the editor | `ClipPreview` | by hand: each engine's own editor window |
 
 #### Threads from the game (parallel-for or engine workers) (`thread-provider`)
 
@@ -752,9 +795,13 @@ Finish and Finish(seconds) in Core, the C ABI and the engines, the longest lifet
 | --- | --- | --- |
 | Logic | .NET | `--package-cost-weight` (smoke) |
 | Native | ctest | `liberafx_thread_provider_tests` (smoke), `liberafx_thread_provider_fixture_tests`, `liberafx_no_core_threads`, `liberafx_effect_world_tests`, `liberafx_effect_world_fixture_tests`, `liberafx_interop_playback_tests` |
-| Engine | Unreal | `Libera.Runtime.ThreadProvider` (smoke), `Libera.Runtime.ThreadLanes`, `Libera.Runtime.EarlyAdvance`, `Libera.Runtime.QueueAfterRestart`, `Libera.Runtime.SharedSimulation`, `Libera.Runtime.BigEffect` |
-| Engine | Godot | `thread_provider_smoke` (smoke) |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaThreadProviderVerification.Run` (smoke) |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `threads` (smoke) | `thread_provider_smoke` | `LiberaThreadProviderVerification.Run` | `Libera.Runtime.ThreadProvider`, `Libera.Runtime.BigEffect` | by hand: a process of its own, or a debugger, a window or a game at the other end |
+| `threads_during_ticks` | no such feature: Unreal ticks actors beside the world | no such feature: Unreal ticks actors beside the world | `Libera.Runtime.EarlyAdvance`, `Libera.Runtime.QueueAfterRestart`, `Libera.Runtime.ThreadLanes` | by hand: runs in the engine's own threads and frame |
+
+Also asks: `shared_simulation`
 
 #### Emit without new effects (launchers, valued signals, point-fed bullets) (`emit-patterns`)
 
@@ -768,9 +815,10 @@ Finish and Finish(seconds) in Core, the C ABI and the engines, the longest lifet
 | --- | --- | --- |
 | Logic | .NET | `--particle-samples` (smoke), `--emit-patterns` (smoke), `--limits`, `--scalability` |
 | Native | ctest | `liberafx_emit_pattern_fixture_tests`, `liberafx_runtime_profile_tests` (smoke) |
-| Engine | Unreal | `Libera.EngineTests` |
-| Engine | Godot | `engine_tests` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaEngineTests.Run` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `emit_from_shape` | the same test | the same test | the same test | [Tests/Engines/emit_from_shape.py](../../Tests/Engines/emit_from_shape.py) |
 
 #### Instance groups (a Spawnable's instance worlds advance together) (`instance-groups`)
 
@@ -796,9 +844,18 @@ Finish and Finish(seconds) in Core, the C ABI and the engines, the longest lifet
 | --- | --- | --- |
 | Logic | .NET | `--playback-table` |
 | Native | ctest | `liberafx_interop_game_api_tests` (smoke), `liberafx_stage_tests`, `liberafx_playback_adapter_GameIo`, `liberafx_playback_adapter_nested-cpu-retention` |
-| Engine | Unreal | `Libera.Runtime.GameApi` (smoke), `Libera.Runtime.InitialValues`, `Libera.Runtime.FinishedEvent`, `Libera.Runtime.PlaybackTable`, `Libera.Runtime.PlaybackFrame`, `Libera.Runtime.GameValues` |
-| Engine | Godot | `game_api_smoke` (smoke), `initial_values_smoke`, `node_script_smoke`, `finished_event_smoke`, `playback_table_smoke`, `playback_frame_smoke`, `game_values_smoke`, `game_api_handlers_smoke`, `reparent_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaGameApiVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaPlaybackTableVerification.Run`, `LiberaFx.Unity.Editor.LiberaPlaybackFrameVerification.Run` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `game_values` | the same test | the same test | the same test | [Tests/Engines/game_values.py](../../Tests/Engines/game_values.py) |
+| `reparent` | `reparent_smoke` | no such feature: a node of Godot changes its parent | no such feature: a node of Godot changes its parent | by hand: calls and scripts of each engine's own language |
+| `script_api` (smoke) | `game_api_smoke`, `game_api_handlers_smoke` | `LiberaGameApiVerification.Run` | `Libera.Runtime.GameApi`, `Libera.Runtime.EngineContent.BlueprintCalls`, `Libera.Runtime.EngineContent.BlueprintAsset` | by hand: calls and scripts of each engine's own language |
+| `initial_values_saved` | `initial_values_smoke` | `LiberaGameApiVerification.Run` | `Libera.Runtime.InitialValues` | by hand: calls and scripts of each engine's own language |
+| `game_values_types` | `game_values_smoke` | `LiberaGameApiVerification.Run` | `Libera.Runtime.GameValues` | by hand: calls and scripts of each engine's own language |
+| `node_script` | `node_script_smoke` | no such feature: a script on a Godot node | no such feature: a script on a Godot node | by hand: calls and scripts of each engine's own language |
+| `finished_event` | `finished_event_smoke` | `LiberaGameApiVerification.Run` | `Libera.Runtime.FinishedEvent` | by hand: calls and scripts of each engine's own language |
+| `playback_table` | `playback_table_smoke` | `LiberaPlaybackTableVerification.Run` | `Libera.Runtime.PlaybackTable` | by hand: it uses the calls that a game makes, in the language of each engine |
+| `playback_frame` | `playback_frame_smoke` | `LiberaPlaybackFrameVerification.Run` | `Libera.Runtime.PlaybackFrame` | by hand: runs in the engine's own threads and frame |
 
 #### Effects without graphics (`no-graphics`)
 
@@ -811,9 +868,10 @@ Finish and Finish(seconds) in Core, the C ABI and the engines, the longest lifet
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Native | ctest | `liberafx_interop_game_api_tests` |
-| Engine | Unreal | `Libera.Runtime.NoGraphics` (smoke) |
-| Engine | Godot | `no_graphics_smoke` (smoke), `no_graphics_drawn_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaNoGraphicsVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaNoGraphicsVerification.RunDrawn` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `no_graphics` (smoke) | `no_graphics_smoke`, `no_graphics_drawn_smoke` | `LiberaNoGraphicsVerification.Run`, `LiberaNoGraphicsVerification.RunDrawn` | `Libera.Runtime.NoGraphics` | by hand: a process of its own, or a debugger, a window or a game at the other end |
 
 #### Hear one Signal by name (`game-api-signals`)
 
@@ -823,11 +881,9 @@ Finish and Finish(seconds) in Core, the C ABI and the engines, the longest lifet
 - Used by: nothing
 - Files: `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGameApiSignalTests.cpp`, `Plugins/Godot/src/Player/LiberaFxGodotPlayerSignals.cpp`, `Plugins/Godot/Tests/game_api_signals_smoke.gd`, `Plugins/Unity/Runtime/Components/LiberaFxEffect.SignalBindings.cs`, `Plugins/Unity/Editor/Tests/Host/LiberaGameApiVerification.Signals.cs`
 
-| Layer | Kind | Tests |
-| --- | --- | --- |
-| Engine | Unreal | `Libera.Runtime.GameApi` |
-| Engine | Godot | `game_api_signals_smoke` (smoke) |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaGameApiVerification.Run` |
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `signals_in_order` (smoke) | `game_api_signals_smoke` | `LiberaGameApiVerification.Run` | `Libera.Runtime.GameApi` | by hand: calls and scripts of each engine's own language |
 
 #### Global Game I/O (`global-game-io`)
 
@@ -842,9 +898,11 @@ Finish and Finish(seconds) in Core, the C ABI and the engines, the longest lifet
 | --- | --- | --- |
 | Logic | .NET | `--global-game-io` (smoke), `--global-game-io-ui`, `--material-parameters`, `--project-settings` |
 | Native | ctest | `liberafx_global_game_io_tests` (smoke) |
-| Engine | Unreal | `Libera.Runtime.Globals` (smoke), `Libera.Runtime.GlobalPicker` |
-| Engine | Godot | `globals_smoke` (smoke), `globals_picker_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaGlobalsVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaGlobalPickerVerification.Run` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `globals_picker` | `globals_picker_smoke` | `LiberaGlobalPickerVerification.Run` | `Libera.Runtime.GlobalPicker` | by hand: each engine's own editor window |
+| `globals` (smoke) | `globals_smoke` | `LiberaGlobalsVerification.Run` | `Libera.Runtime.Globals` | by hand: calls and scripts of each engine's own language |
 
 #### C# Declarations (`csharp-declarations`)
 
@@ -887,9 +945,13 @@ Opens files of earlier versions: one step for each version on the raw JSON, run 
 | --- | --- | --- |
 | Logic | .NET | `--effect-node` (smoke), `--effect-node-plays`, `--inner-on-destroy`, `--inner-particle-signal`, `--root-delay`, `--wait-for-signal` |
 | Native | ctest | `liberafx_scope_draws_tests`, `liberafx_scope_life_tests` |
-| Engine | Unreal | `Libera.EngineTests` |
-| Engine | Godot | `engine_tests` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaEngineTests.Run` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `effect_nodes` | the same test | the same test | the same test | [Tests/Engines/effect_nodes.py](../../Tests/Engines/effect_nodes.py) |
+| `scope_draws` | the same test | the same test | the same test | [Tests/Engines/scope_draws.py](../../Tests/Engines/scope_draws.py) |
+| `placed_pictures` | the same test | the same test | the same test | [Tests/Engines/placed_pictures.py](../../Tests/Engines/placed_pictures.py) |
+| `waiting_launchers` | the same test | the same test | the same test | [Tests/Engines/waiting_launchers.py](../../Tests/Engines/waiting_launchers.py) |
 
 #### Dependency graph (`dependency-graph`)
 
@@ -1017,12 +1079,16 @@ Hit marks as a game has them (#354): a plain hit, fire and a critical hit, all o
 
 - Depends on: `cpu-particles`, `live-preview`
 - Used by: nothing
-- Files: `Editor/Services/Samples/ParticleSamples.HitMarks.cs`, `Editor/Assets/Samples/HitMark*.lfxproj`, `Editor/Services/Samples/ParticleSamples.HitShield.cs`, `Editor/Assets/Samples/HitShield.lfxproj`, `Plugins/Godot/Tests/hit_marks_smoke.gd`, `Plugins/Godot/Tests/hit_shield_smoke.gd`
+- Files: `Editor/Services/Samples/ParticleSamples.HitMarks.cs`, `Editor/Assets/Samples/HitMark*.lfxproj`, `Editor/Services/Samples/ParticleSamples.HitShield.cs`, `Editor/Assets/Samples/HitShield.lfxproj`, `Plugins/Godot/Tests/hit_marks_smoke.gd`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--particle-samples` |
-| Engine | Godot | `hit_marks_smoke` (smoke), `hit_shield_smoke` (smoke) |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `hit_shield` (smoke) | the same test | the same test | the same test | [Tests/Engines/hit_shield.py](../../Tests/Engines/hit_shield.py) |
+| `sample_pictures` (smoke) | `hit_marks_smoke`, `breath_lightning_smoke`, `flame_samples_smoke` | no such feature: pictures of samples, in one engine for a person | no such feature: pictures of samples, in one engine for a person | by hand: pictures for a person to look at |
 
 #### Fire Breath and Lightning Samples (`breath-lightning-samples`)
 
@@ -1035,7 +1101,8 @@ A stream of fire that burns until Finish, and a lightning strike in two looks (#
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--breath-lightning-samples` (smoke), `--particle-samples` |
-| Engine | Godot | `breath_lightning_smoke` (smoke) |
+
+Also asks: `sample_pictures` (smoke)
 
 #### Flame Samples (`flame-samples`)
 
@@ -1048,7 +1115,8 @@ Flames drawn by image nodes on sprites (#357), soft, in flat colours, as a candl
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--flame-samples` (smoke), `--small-flames` (smoke), `--particle-samples` |
-| Engine | Godot | `flame_samples_smoke` (smoke) |
+
+Also asks: `sample_pictures` (smoke)
 
 #### Reference Effects (`reference-effects`)
 
@@ -1061,9 +1129,10 @@ The everyday effects of other engines built with the Effect Graph only (#163): f
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--particle-samples` (smoke) |
-| Engine | Unreal | `Libera.EngineTests` (smoke) |
-| Engine | Godot | `engine_tests` (smoke) |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaEngineTests.Run` (smoke) |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `reference_effects` | the same test | the same test | the same test | [Tests/Engines/reference_effects.py](../../Tests/Engines/reference_effects.py) |
 
 ### Particles and simulation
 
@@ -1081,9 +1150,11 @@ CPU particle emitters, update stages, custom attributes, modules and the native 
 | UI | .NET | `--emission-ui`, `--standard-modules-ui` |
 | Logic | .NET | `--variables`, `--particle-attributes`, `--cpu-particles` (smoke), `--emitter-input`, `--emission-graphs`, `--burst-signals`, `--particle-dynamic-rate`, `--standard-modules`, `--linked-standard-modules`, `--procedural-program-bytes` |
 | Native | ctest | `liberafx_cpu_particle_tests` (smoke), `liberafx_cpu_particle_fixture_tests` (smoke), `liberafx_cpu_particle_material_fixture_tests` (smoke), `liberafx_cpu_particle_material_z_fixture_tests` (smoke), `liberafx_cpu_particle_material_high_fixture_tests` (smoke), `liberafx_cpu_particle_material_dynamic_fixture_tests` (smoke), `liberafx_cpu_particle_batch_tests`, `liberafx_cpu_particle_batch_logic_tests`, `liberafx_cpu_particle_batch_event_tests`, `liberafx_cpu_particle_batch_signal_tests`, `liberafx_cpu_particle_batch_group_tests`, `liberafx_cpu_particle_phase_tests`, `liberafx_cpu_particle_stage_time_tests` |
-| Engine | Unreal | `Libera.Runtime.SortOrderSpike` |
-| Engine | Godot | `cpu_render_submission_smoke` (smoke), `sort_order_spike_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunCpuPackage` (smoke), `LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunCpuParticleLifecycle`, `LiberaFx.Unity.Editor.LiberaSortOrderVerification.RunSpike` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `cpu_render_submission` (smoke) | `cpu_render_submission_smoke` | `LiberaFxRenderSubmissionVerification.RunCpuPackage`, `LiberaFxRenderSubmissionVerification.RunCpuParticleLifecycle` | `Libera.Runtime.Rendering.CpuSpriteNativePrimitive` | by hand: it counts the work and reads the buffers of each engine; the picture is the same |
+| `engine_sorting` | `sort_order_spike_smoke` | `LiberaSortOrderVerification.RunSpike` | `Libera.Runtime.SortOrderSpike` | by hand: shaders and draws that each plugin writes for its engine |
 
 #### GPU Particles (`gpu-particles`)
 
@@ -1099,9 +1170,20 @@ GPU particle compiler (LiberaFx.Converter.Gpu), GPU editor workspace, program de
 | UI | .NET | `--gpu-editor` (smoke) |
 | Logic | .NET | `--engine-parity`, `--gpu-program-export`, `--checked-in-gpu-programs`, `--gpu-fast-math`, `--ir-owners` |
 | Native | ctest | `liberafx_gpu_contract_parity_tests` (smoke), `liberafx_gpu_layout_generated`, `liberafx_gpu_payload_tests` (smoke), `liberafx_gpu_particle_record_tests`, `liberafx_gpu_named_attribute_tests`, `liberafx_package_block_tests` (smoke), `liberafx_package_blocks_generated`, `liberafx_pack_operator_node_tests`, `liberafx_gpu_payload_fixture_tests`, `liberafx_interop_gpu_payload_tests`, `liberafx_interop_gpu_payload_fixture_tests` |
-| Engine | Unreal | `Libera.GPU.Assets.ExplicitBuiltinRendererBindings`, `Libera.GPU.Assets.NativePackageGameplayLifecycle`, `Libera.GPU.Assets.SaveExplicitBuiltinPackage`, `Libera.GPU.Assets.TransactionalPacketValidation`, `Libera.GPU.Compute.SpawnUpdateReadback` (smoke), `Libera.GPU.Compute.SpawnIndexAcrossWrap`, `Libera.GPU.Compute.InterpreterShaderCompilation`, `Libera.GPU.Render.AuthoredDefaultEmitterBuiltinWhite`, `Libera.GPU.Render.BillboardFramebuffer`, `Libera.GPU.Scope.Lifetime`, `Libera.Runtime.Gpu.EffectScopedSystemKeys`, `Libera.Runtime.Gpu.MixedSceneBoundary`, `Libera.Runtime.Gpu.NonadvancingBoundary`, `Libera.Runtime.Gpu.ScopedHostRetirementPlan`, `Libera.Runtime.Spawnable.GpuFixture`, `Libera.Runtime.Spawnable.RootGpuFixture` |
-| Engine | Godot | `gpu_canonical` (smoke), `gpu_scope_smoke`, `compatibility_smoke`, `shader_cache_smoke`, `gpu_start_programs_smoke`, `compute_files_smoke`, `shared_programs_smoke`, `leftovers_smoke`, `node_pack_sample_smoke`, `pack_operator_node_smoke`, `project_shader_smoke`, `project_shader_export_smoke`, `project_shader_game_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaGpuVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaGpuPlayModeVerification.Run`, `LiberaFx.Unity.Editor.LiberaGpuScopedVerification.Run`, `LiberaFx.Unity.Editor.LiberaFxSpawnableGpuIntegrationVerification.Run`, `LiberaFx.Unity.Editor.LiberaGpuMathNoiseVerification.Run`, `LiberaFx.Unity.Editor.LiberaProjectShaderVerification.Run`, `LiberaFx.Unity.Editor.LiberaProjectShaderVerification.RunDirect3D12` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `pack_operator` | `pack_operator_node_smoke` | **not asked yet**: a pack's formula operator is compared in Godot only | no such feature: Unreal has no project operators yet | by hand: shaders and draws that each plugin writes for its engine |
+| `project_shader` | `project_shader_smoke` | `LiberaProjectShaderVerification.Run`, `LiberaProjectShaderVerification.RunDirect3D12` | no such feature: Unreal has no project operators yet | by hand: shaders and draws that each plugin writes for its engine |
+| `project_shader_in_game` | `project_shader_game_smoke`, `project_shader_export_smoke` | **not asked yet**: nothing builds a Unity game with a project's shader function | no such feature: Unreal has no project operators yet | by hand: each engine's own importer and assets |
+| `compatibility` | `compatibility_smoke` | **not asked yet**: a part that the renderer cannot play is left out | `Libera.Runtime.GpuPartBelowSm5`, `Libera.Runtime.FluidOffAtLevel` | by hand: a process of its own, or a debugger, a window or a game at the other end |
+| `shader_reuse` | `compute_files_smoke`, `shared_programs_smoke`, `gpu_start_programs_smoke`, `shader_cache_smoke` | no such feature: Godot compiles compute shaders itself | no such feature: Godot compiles compute shaders itself | by hand: what each engine allocates and frees |
+| `leftovers` | `leftovers_smoke` | `LiberaGpuEndOfGameVerification.Run` | `Libera.Runtime.GpuChildren.ReleaseOnStop`, `Libera.Runtime.GpuPoolScope.ReleaseOnDestroy` | by hand: what each engine allocates and frees |
+| `gpu_scopes` | `gpu_scope_smoke` | `LiberaGpuScopedVerification.Run` | `Libera.GPU.Scope.Lifetime`, `Libera.Runtime.Gpu.EffectScopedSystemKeys`, `Libera.Runtime.Gpu.ScopedHostRetirementPlan` | by hand: what each engine allocates and frees |
+| `gpu_asset` | no such feature: Unreal's asset of a GPU program | no such feature: Unreal's asset of a GPU program | `Libera.GPU.Assets.TransactionalPacketValidation`, `Libera.GPU.Assets.ExplicitBuiltinRendererBindings`, `Libera.GPU.Assets.SaveExplicitBuiltinPackage`, `Libera.GPU.Assets.NativePackageGameplayLifecycle`, `Libera.GPU.Assets.LinksWithoutConstraints` | by hand: each engine's own importer and assets |
+| `render_thread_boundary` | no such feature: Unreal render thread | no such feature: Unreal render thread | `Libera.Runtime.Gpu.NonadvancingBoundary`, `Libera.Runtime.Gpu.MixedSceneBoundary` | by hand: runs in the engine's own threads and frame |
+
+Also asks: `gpu_arithmetic` (smoke), `node_pack_sample`, `birth_slots`
 
 #### GPU Children of One Template (`gpu-children`)
 
@@ -1109,15 +1191,21 @@ GPU particle compiler (LiberaFx.Converter.Gpu), GPU editor workspace, program de
 
 - Depends on: `gpu-particles`, `emit-patterns`
 - Used by: nothing
-- Files: `Core/include/liberafx/engine/Gpu/LbGpuBatch.h`, `Core/Source/Gpu/LbGpuBatch.cpp`, `Core/include/liberafx/engine/Gpu/LbGpuPool.h`, `Core/Source/Gpu/LbGpuPool.cpp`, `Core/include/liberafx/engine/Gpu/LbGpuStepOrder.h`, `Core/include/liberafx/engine/Gpu/LbGpuSpawnClock.h`, `Core/tests/Gpu/GpuSpawnClockTests.cpp`, `Core/Source/Gpu/LbGpuStepOrder.cpp`, `Core/tests/Gpu/GpuStepOrderTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Gpu/LbUnrealGpuStepOrder.cpp`, `Core/include/liberafx/GpuPool.h`, `Core/Source/Interop/LbInteropGpuPool.cpp`, `Core/tests/Gpu/GpuPoolTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Gpu/LbUnrealGpuPool.cpp`, `Core/include/liberafx/engine/Gpu/LbGpuWork.h`, `Core/Source/Gpu/LbGpuWork*`, `Core/tests/Gpu/GpuWorkTests.cpp`, `Core/tests/Gpu/WorkListSlots.h`, `Core/include/liberafx/GpuWork.h`, `Core/Source/Interop/LbInteropGpuWork.cpp`, `Core/tests/Interop/InteropGpuWorkTests.cpp`, `Plugins/Unity/Runtime/Interop/LiberaFxNativeGpuWork.cs`, `Plugins/Unity/Runtime/Gpu/LiberaGpuWork.cs`, `Plugins/Unity/Runtime/Gpu/LiberaGpuModule.cs`, `Plugins/Unity/Runtime/Gpu/Modules/**`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuWork.*`, `Plugins/Godot/src/Gpu/Modules/**`, `SDK/LiberaFx.Shaders.Backends/ShaderModuleLayout.cs`, `SDK/LiberaFx.Shaders.Backends/GodotShaderModule.cs`, `SDK/LiberaFx.Shaders.Backends/UnityShaderModule.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Gpu/LbUnrealGpuWork*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuWork.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/Modules/**`, `SDK/LiberaFx.Shaders.Backends/UnrealShaderModule.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Gpu/LbUnrealGpuBatch.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuBatchDispatch.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuParticleStep.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaGpuChildrenTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaGpuOnlyInstanceTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaGpuPoolScopeTests.cpp`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuBatch.*`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuWorldBatch.*`, `Plugins/Godot/Tests/gpu_children_smoke.gd`, `Plugins/Godot/Tests/gpu_pool_scope_smoke.gd`, `Core/Shared/Shaders/GpuLiveInstances/**`, `Plugins/Godot/src/Gpu/Shaders/LiberaGpuLiveInstances.*`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuLive.*`, `Plugins/Godot/Tests/gpu_birth_slots_smoke.gd`, `Plugins/Godot/Tests/gpu_live_instances_smoke.gd`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuPool.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuPool.*`, `Plugins/Unity/Runtime/Gpu/LiberaGpuPool.cs`, `Plugins/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Pool.cs`, `Plugins/Unity/Editor/Tests/Gpu/LiberaGpuPoolVerification.cs`, `Plugins/Unity/Editor/Tests/Gpu/LiberaGpuEndOfGameVerification.cs`, `Plugins/Unity/Editor/Tests/Gpu/LiberaGpuStagesVerification.cs`, `Plugins/Unity/Runtime/Gpu/LiberaGpuDrawStages.cs`, `Plugins/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Stages.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuStages.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaGpuStagesTests.cpp`, `Editor/Services/Preview/GpuBatchReport.cs`, `Editor/Services/Preview/GpuInstructionReport.cs`, `Editor/Services/Preview/GpuUnwrittenReport.cs`, `Editor/Services/Preview/MaterialMergeReport.cs`, `Tests/DrawOrderTests.GpuChildren.cs`, `Core/tests/Gpu/GpuBatchTests.cpp`, `Core/tests/cmake/gpu-children.cmake`, `docs/design/gpu-children.md`, `docs/design/gpu-live-particles.md`, `docs/design/gpu-small-systems.md`
+- Files: `Core/include/liberafx/engine/Gpu/LbGpuBatch.h`, `Core/Source/Gpu/LbGpuBatch.cpp`, `Core/include/liberafx/engine/Gpu/LbGpuPool.h`, `Core/Source/Gpu/LbGpuPool.cpp`, `Core/include/liberafx/engine/Gpu/LbGpuStepOrder.h`, `Core/include/liberafx/engine/Gpu/LbGpuSpawnClock.h`, `Core/tests/Gpu/GpuSpawnClockTests.cpp`, `Core/Source/Gpu/LbGpuStepOrder.cpp`, `Core/tests/Gpu/GpuStepOrderTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Gpu/LbUnrealGpuStepOrder.cpp`, `Core/include/liberafx/GpuPool.h`, `Core/Source/Interop/LbInteropGpuPool.cpp`, `Core/tests/Gpu/GpuPoolTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Gpu/LbUnrealGpuPool.cpp`, `Core/include/liberafx/engine/Gpu/LbGpuWork.h`, `Core/Source/Gpu/LbGpuWork*`, `Core/tests/Gpu/GpuWorkTests.cpp`, `Core/tests/Gpu/WorkListSlots.h`, `Core/include/liberafx/GpuWork.h`, `Core/Source/Interop/LbInteropGpuWork.cpp`, `Core/tests/Interop/InteropGpuWorkTests.cpp`, `Plugins/Unity/Runtime/Interop/LiberaFxNativeGpuWork.cs`, `Plugins/Unity/Runtime/Gpu/LiberaGpuWork.cs`, `Plugins/Unity/Runtime/Gpu/LiberaGpuModule.cs`, `Plugins/Unity/Runtime/Gpu/Modules/**`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuWork.*`, `Plugins/Godot/src/Gpu/Modules/**`, `SDK/LiberaFx.Shaders.Backends/ShaderModuleLayout.cs`, `SDK/LiberaFx.Shaders.Backends/GodotShaderModule.cs`, `SDK/LiberaFx.Shaders.Backends/UnityShaderModule.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Gpu/LbUnrealGpuWork*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuWork.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/Modules/**`, `SDK/LiberaFx.Shaders.Backends/UnrealShaderModule.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Gpu/LbUnrealGpuBatch.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuBatchDispatch.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuParticleStep.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaGpuChildrenTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaGpuOnlyInstanceTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaGpuPoolScopeTests.cpp`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuBatch.*`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuWorldBatch.*`, `Plugins/Godot/Tests/gpu_children_smoke.gd`, `Plugins/Godot/Tests/gpu_pool_scope_smoke.gd`, `Core/Shared/Shaders/GpuLiveInstances/**`, `Plugins/Godot/src/Gpu/Shaders/LiberaGpuLiveInstances.*`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuLive.*`, `Plugins/Godot/Tests/gpu_live_instances_smoke.gd`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuPool.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuPool.*`, `Plugins/Unity/Runtime/Gpu/LiberaGpuPool.cs`, `Plugins/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Pool.cs`, `Plugins/Unity/Editor/Tests/Gpu/LiberaGpuPoolVerification.cs`, `Plugins/Unity/Editor/Tests/Gpu/LiberaGpuEndOfGameVerification.cs`, `Plugins/Unity/Editor/Tests/Gpu/LiberaGpuStagesVerification.cs`, `Plugins/Unity/Runtime/Gpu/LiberaGpuDrawStages.cs`, `Plugins/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Stages.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuStages.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaGpuStagesTests.cpp`, `Editor/Services/Preview/GpuBatchReport.cs`, `Editor/Services/Preview/GpuInstructionReport.cs`, `Editor/Services/Preview/GpuUnwrittenReport.cs`, `Editor/Services/Preview/MaterialMergeReport.cs`, `Tests/DrawOrderTests.GpuChildren.cs`, `Core/tests/Gpu/GpuBatchTests.cpp`, `Core/tests/cmake/gpu-children.cmake`, `docs/design/gpu-children.md`, `docs/design/gpu-live-particles.md`, `docs/design/gpu-small-systems.md`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--statistics` (smoke) |
 | Native | ctest | `liberafx_interop_gpu_payload_tests`, `liberafx_gpu_batch_tests`, `liberafx_gpu_pool_tests`, `liberafx_gpu_step_order_tests`, `liberafx_gpu_spawn_clock_tests`, `liberafx_gpu_work_tests`, `liberafx_interop_gpu_work_tests` |
-| Engine | Unreal | `Libera.Runtime.GpuChildren.Batched` (smoke), `Libera.Runtime.GpuChildren.ReleaseOnStop`, `Libera.GPU.Compute.SpawnIndexAcrossWrap`, `Libera.Runtime.GpuPoolScope.Equal` (smoke), `Libera.Runtime.GpuPoolScope.ReleaseOnDestroy`, `Libera.Runtime.GpuPoolScope.HoldEmptyPool`, `Libera.Runtime.GpuOnlyInstances`, `Libera.Runtime.GpuStages.Scene`, `Libera.Runtime.GpuStages.Slot` |
-| Engine | Godot | `gpu_children_smoke`, `gpu_birth_slots_smoke`, `gpu_pool_scope_smoke`, `gpu_live_instances_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaGpuPoolVerification.Run`, `LiberaFx.Unity.Editor.LiberaGpuEndOfGameVerification.Run`, `LiberaFx.Unity.Editor.LiberaGpuStagesVerification.Run` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `birth_slots` | the same test | the same test | the same test | [Tests/Engines/birth_slots.py](../../Tests/Engines/birth_slots.py) |
+| `live_instances` | `gpu_live_instances_smoke` | no such feature: only Godot draws GPU instances by a count that LIBERA FX makes (gpu-live-instances) | `Libera.Runtime.GpuOnlyInstances` | by hand: what each engine allocates and frees |
+| `gpu_pools` (smoke) | `gpu_children_smoke`, `gpu_pool_scope_smoke` | `LiberaGpuPoolVerification.Run` | `Libera.Runtime.GpuChildren.Batched`, `Libera.Runtime.GpuPoolScope.Equal`, `Libera.Runtime.GpuPoolScope.HoldEmptyPool` | by hand: what each engine allocates and frees |
+| `gpu_stages` | no such feature: Godot does not share stages between the GPU systems of a camera | `LiberaGpuStagesVerification.Run` | `Libera.Runtime.GpuStages.Scene`, `Libera.Runtime.GpuStages.Slot` | by hand: what each engine allocates and frees |
+
+Also asks: `leftovers`
 
 #### GPU Emitter Delta Matrix (`gpu-emitter-delta`)
 
@@ -1131,9 +1219,11 @@ GPU particle compiler (LiberaFx.Converter.Gpu), GPU editor workspace, program de
 | --- | --- | --- |
 | Logic | .NET | `--emitter-delta` (smoke) |
 | Native | ctest | `liberafx_gpu_contract_parity_tests` (smoke) |
-| Engine | Unreal | `Libera.EngineTests` (smoke) |
-| Engine | Godot | `engine_tests` (smoke) |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaEngineTests.Run` (smoke) |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `emitter_delta` | the same test | the same test | the same test | [Tests/Engines/emitter_delta.py](../../Tests/Engines/emitter_delta.py) |
+| `owner_jump` | the same test | the same test | the same test | [Tests/Engines/owner_jump.py](../../Tests/Engines/owner_jump.py) |
 
 #### Particle Goal (`particle-goal`)
 
@@ -1148,9 +1238,10 @@ Goal-seeking particle behaviour (arrive at targets) for CPU and GPU particles.
 | --- | --- | --- |
 | Logic | .NET | `--particle-goal` (smoke), `--moving-home` (smoke), `--cpu-particles` |
 | Native | ctest | `liberafx_particle_goal_tests` (smoke) |
-| Engine | Unreal | `Libera.EngineTests` (smoke) |
-| Engine | Godot | `engine_tests` (smoke) |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaEngineTests.Run` (smoke) |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `moving_home` | the same test | the same test | the same test | [Tests/Engines/moving_home.py](../../Tests/Engines/moving_home.py) |
 
 #### Spawn timing (start step) (`spawn-timing`)
 
@@ -1164,9 +1255,10 @@ Play runs Core's start step: the t = 0 burst is born at Play on CPU and GPU in e
 | --- | --- | --- |
 | Logic | .NET | `--spawn-timing` (smoke) |
 | Native | ctest | `liberafx_spawn_timing_tests` (smoke) |
-| Engine | Unreal | `Libera.EngineTests` (smoke) |
-| Engine | Godot | `engine_tests` (smoke) |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaEngineTests.Run` (smoke) |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `spawn_timing` | the same test | the same test | the same test | [Tests/Engines/spawn_timing.py](../../Tests/Engines/spawn_timing.py) |
 
 #### Particles that stay until the effect ends (`particle-stay`)
 
@@ -1179,9 +1271,11 @@ Play runs Core's start step: the t = 0 burst is born at Play on CPU and GPU in e
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--particle-stay` (smoke) |
-| Engine | Unreal | `Libera.EngineTests` (smoke) |
-| Engine | Godot | `engine_tests` (smoke) |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaEngineTests.Run` (smoke) |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `particle_stay` | the same test | the same test | the same test | [Tests/Engines/particle_stay.py](../../Tests/Engines/particle_stay.py) |
+| `life_steps` | the same test | the same test | the same test | [Tests/Engines/life_steps.py](../../Tests/Engines/life_steps.py) |
 
 #### Births along the way of a moving emitter (`spread-births`)
 
@@ -1195,9 +1289,10 @@ Play runs Core's start step: the t = 0 burst is born at Play on CPU and GPU in e
 | --- | --- | --- |
 | Logic | .NET | `--spread-births` (smoke) |
 | Native | ctest | `liberafx_spread_births_tests` (smoke) |
-| Engine | Unreal | `Libera.EngineTests` (smoke) |
-| Engine | Godot | `engine_tests` (smoke) |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaEngineTests.Run` (smoke) |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `spread_births` | the same test | the same test | the same test | [Tests/Engines/spread_births.py](../../Tests/Engines/spread_births.py) |
 
 #### Fixed step in the engines (GPU per step) (`fixed-step-engines`)
 
@@ -1205,15 +1300,19 @@ Play runs Core's start step: the t = 0 burst is born at Play on CPU and GPU in e
 
 - Depends on: `spawn-timing`, `lifecycle-signals`
 - Used by: `game-api`, `spread-births`
-- Files: `Core/Source/Host/LbSpawnableHostFixedStep.cpp`, `Converter/Cpu/OwnerDrawRows.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaOwnerFrameTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealSpawnableHostFixedStep.cpp`, `Core/Source/Particles/LbCpuParticleRenderBlend.cpp`, `Core/Source/Particles/LbCpuParticleSprites.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Particles/LbUnrealCpuParticleRenderBlend.cpp`, `Core/Shared/Shaders/GpuParticleBlend/**`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuParticleBlend.usf`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuParticleBlend.cpp`, `Plugins/Godot/src/Gpu/Shaders/LiberaGpuParticleBlend.*`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuBlend.*`, `Plugins/Unity/Runtime/Resources/LiberaGpuParticleBlend.compute`, `Plugins/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Blend.cs`, `Tests/FixedStepFixtures.cs`, `Tests/FixedStepRibbonFixtures.cs`, `Core/tests/Host/FixedStepTests.cpp`, `Core/tests/cmake/fixed-step-engines.cmake`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderFixedStep.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaFixedStepTests.cpp`, `Plugins/Godot/Tests/fixed_step_smoke.gd`, `Plugins/Unity/Runtime/Components/LiberaFxEffect.FixedStep.cs`, `Plugins/Unity/Editor/Tests/Host/LiberaFixedStepVerification.cs`
+- Files: `Core/Source/Host/LbSpawnableHostFixedStep.cpp`, `Converter/Cpu/OwnerDrawRows.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaOwnerFrameTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealSpawnableHostFixedStep.cpp`, `Core/Source/Particles/LbCpuParticleRenderBlend.cpp`, `Core/Source/Particles/LbCpuParticleSprites.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Particles/LbUnrealCpuParticleRenderBlend.cpp`, `Core/Shared/Shaders/GpuParticleBlend/**`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuParticleBlend.usf`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuParticleBlend.cpp`, `Plugins/Godot/src/Gpu/Shaders/LiberaGpuParticleBlend.*`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuBlend.*`, `Plugins/Unity/Runtime/Resources/LiberaGpuParticleBlend.compute`, `Plugins/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Blend.cs`, `Tests/FixedStepFixtures.cs`, `Tests/FixedStepRibbonFixtures.cs`, `Core/tests/Host/FixedStepTests.cpp`, `Core/tests/cmake/fixed-step-engines.cmake`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderFixedStep.cpp`, `Plugins/Unity/Runtime/Components/LiberaFxEffect.FixedStep.cs`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--fixed-step`, `--fixed-step-gpu` (smoke), `--signal-timeline` |
 | Native | ctest | `liberafx_fixed_step_tests` (smoke) |
-| Engine | Unreal | `Libera.Runtime.FixedStep` (smoke), `Libera.EngineTests`, `Libera.Runtime.OwnerFrames` |
-| Engine | Godot | `fixed_step_smoke` (smoke), `engine_tests` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaFixedStepVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaEngineTests.Run` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `fixed_step` (smoke) | the same test | the same test | the same test | [Tests/Engines/fixed_step.py](../../Tests/Engines/fixed_step.py) |
+| `fixed_step_ribbon` | the same test | the same test | the same test | [Tests/Engines/fixed_step_ribbon.py](../../Tests/Engines/fixed_step_ribbon.py) |
+| `owner_follow` | the same test | the same test | the same test | [Tests/Engines/owner_follow.py](../../Tests/Engines/owner_follow.py) |
+| `owner_frames` | **not asked yet**: how many frames an effect lies behind an owner that the engine moves | **not asked yet**: how many frames an effect lies behind an owner that the engine moves | `Libera.Runtime.OwnerFrames` | by hand: runs in the engine's own threads and frame |
 
 #### Point Set Ribbons (`point-set-ribbons`)
 
@@ -1227,9 +1326,8 @@ Sort Points (order and strips of a Point Set), the Point Order topology rule wit
 | --- | --- | --- |
 | Logic | .NET | `--point-set-sort` (smoke) |
 | Native | ctest | `liberafx_point_set_sort_tests` (smoke) |
-| Engine | Unreal | `Libera.EngineTests` |
-| Engine | Godot | `engine_tests` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaEngineTests.Run` |
+
+Also asks: `topology_ribbon`
 
 #### Morph Colours (`morph-colors`)
 
@@ -1243,9 +1341,10 @@ Texture colour at a point's UV as a Point Attribute (Point Texture: procedural a
 | --- | --- | --- |
 | Logic | .NET | `--morph-color` (smoke) |
 | Native | ctest | `liberafx_morph_color_tests` (smoke) |
-| Engine | Unreal | `Libera.EngineTests` |
-| Engine | Godot | `engine_tests` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaEngineTests.Run` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `point_set_texture` | the same test | the same test | the same test | [Tests/Engines/point_set_texture.py](../../Tests/Engines/point_set_texture.py) |
 
 #### Particle Constraints (`constraints`)
 
@@ -1261,9 +1360,10 @@ The Constraint domain: position correction along topology links for particles (r
 | UI | .NET | `--gpu-constraints` |
 | Logic | .NET | `--constraints` (smoke), `--constrain-points`, `--shared-chains`, `--cpu-particles` |
 | Native | ctest | `liberafx_constraint_tests` (smoke), `liberafx_constraint_parity_tests` (smoke), `liberafx_constrained_points_tests` (smoke) |
-| Engine | Unreal | `Libera.EngineTests` (smoke) |
-| Engine | Godot | `engine_tests` (smoke) |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaEngineTests.Run` (smoke) |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `gpu_constraints` | the same test | the same test | the same test | [Tests/Engines/gpu_constraints.py](../../Tests/Engines/gpu_constraints.py) |
 
 #### Scalability and Quality (`scalability`)
 
@@ -1271,7 +1371,7 @@ Quality tiers, quality branches and authored scalability applied by the compiler
 
 - Depends on: `runtime-host`, `cpu-particles`, `gpu-particles`
 - Used by: `effect-budget`, `fluid-grid-pool`, `instance-matrix`
-- Files: `Core/tests/cmake/scalability.cmake`, `Converter/Gpu/GpuScalabilityLowering.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Transport/LiberaQualityContext.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Transport/LiberaQualityContext.h`, `Plugins/Unity/Runtime/Interop/LiberaFxHostQuality.cs`, `Tests/ScalabilityTests.cs`, `Tests/AuthoredQualityTests.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaAuthoredQualityTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaQualityContextTests.cpp`, `Plugins/Unity/Editor/Tests/Host/LiberaFxAuthoredRuntimeVerification.cs`, `Editor/Assets/Nodes/QualityBranch.json`, `Editor/Assets/Nodes/QualityTier.json`, `Editor/Assets/Nodes/Scalability.json`, `Editor/Models/Graph/QualityLevels.cs`, `Editor/Models/Graph/DrawLevels.cs`, `Editor/Models/Graph/DrawLevelsTree.cs`, `Converter/Cpu/DrawLevelsLowering.cs`, `Tests/QualityLodTests.cs`, `Tests/QualityLodTests.Rows.cs`, `Tests/QualityLodTests.Screen.cs`, `Tests/QualityLodTests.Stop.cs`, `Tests/QualityLodTests.FeatureLevels.cs`, `Converter/Cpu/ProceduralLevels.cs`, `Editor/Models/Graph/FeatureLevelUse.cs`, `Editor/Models/Graph/FluidUse.cs`, `Editor/Services/Preview/EditorNativeHostSession.Quality.cs`, `Core/Source/Host/LbSpawnableHostQualityStops.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealSpawnableHostQualityStops.cpp`, `Core/include/liberafx/engine/Renderer/LbDrawLevels.h`, `Core/Source/Renderer/LbDrawLevels.cpp`, `Core/tests/Renderer/DrawLevelsTests.cpp`, `Core/include/liberafx/engine/Renderer/LbLodViews.h`, `Core/Source/Renderer/LbLodViews.cpp`, `Core/Source/Interop/LbInteropLodViews.cpp`, `Core/tests/Renderer/LodViewsTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/LbUnrealLodViews.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/LbUnrealDrawLevels.cpp`, `Plugins/Godot/src/Host/LiberaFxGodotQuality.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/LiberaQualityLibrary.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/LiberaQualityLibrary.h`, `Tests/DrawOrderTests.QualityLod.cs`, `Tests/DrawOrderTests.FeatureLevels.cs`, `Tests/DrawOrderTests.LevelsOff.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaLodViews.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaLodViewTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaFeatureLevelTests.cpp`, `Plugins/Unity/Runtime/Renderer/LiberaFxLodViews.cs`, `Plugins/Unity/Runtime/Renderer/LiberaFxLodLevels.cs`, `Plugins/Unity/Editor/Tests/Renderer/LiberaLodViewVerification.cs`, `Plugins/Godot/src/Renderer/LiberaFxGodotLodViews.*`, `Plugins/Godot/src/Renderer/LiberaFxGodotViewports.*`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuViews.cpp`, `Plugins/Godot/src/Renderer/LiberaFxGodotLodFadeMaterial.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaMaterialLodFade.*`, `Plugins/Unity/Runtime/Renderer/LiberaFxLodFade.cs`, `Plugins/Unity/Runtime/LiberaParams/LodFade.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Public/LiberaParams/LodFade.ush`, `Plugins/Godot/shaders/params/lodfade.gdshaderinc`, `Plugins/Unity/Runtime/Renderer/LiberaFxCpuParticleRenderInstance.Views.cs`, `Plugins/Unity/Runtime/Renderer/Ribbon/LiberaFxRibbon.Views.cs`, `Plugins/Godot/src/Renderer/Ribbon/LiberaFxGodotRibbonViews.cpp`, `Tests/DrawOrderTests.QualityLodRibbon.cs`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuTopologyViews.cpp`, `Plugins/Unity/Runtime/Gpu/LiberaGpuTopology.Views.cs`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuDecals.cpp`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuVisibility.cpp`, `Plugins/Godot/Tests/lod_view_smoke.gd`, `Editor/Models/Graph/DrawLevelsEdits.cs`, `Editor/Services/Mcp/QualityLodMcpTools.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.QualityLod.cs`, `Editor/Views/Graph/QualityLodView.cs`, `Editor/Views/Graph/QualityLodInspector.cs`, `Editor/Assets/Translations/QualityLod.*.json`, `Editor/Views/Windows/SettingsWindow.QualityLevels.cs`, `Tests/DrawOrderTests.QualityLodViews.cs`, `Plugins/Godot/Tests/lod_renderers_smoke.gd`, `Plugins/Godot/Tests/quality_branch_smoke.gd`
+- Files: `Core/tests/cmake/scalability.cmake`, `Converter/Gpu/GpuScalabilityLowering.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Transport/LiberaQualityContext.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Transport/LiberaQualityContext.h`, `Plugins/Unity/Runtime/Interop/LiberaFxHostQuality.cs`, `Tests/ScalabilityTests.cs`, `Tests/AuthoredQualityTests.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaQualityContextTests.cpp`, `Plugins/Unity/Editor/Tests/Host/LiberaFxAuthoredRuntimeVerification.cs`, `Editor/Assets/Nodes/QualityBranch.json`, `Editor/Assets/Nodes/QualityTier.json`, `Editor/Assets/Nodes/Scalability.json`, `Editor/Models/Graph/QualityLevels.cs`, `Editor/Models/Graph/DrawLevels.cs`, `Editor/Models/Graph/DrawLevelsTree.cs`, `Converter/Cpu/DrawLevelsLowering.cs`, `Tests/QualityLodTests.cs`, `Tests/QualityLodTests.Rows.cs`, `Tests/QualityLodTests.Screen.cs`, `Tests/QualityLodTests.Stop.cs`, `Tests/QualityLodTests.FeatureLevels.cs`, `Converter/Cpu/ProceduralLevels.cs`, `Editor/Models/Graph/FeatureLevelUse.cs`, `Editor/Models/Graph/FluidUse.cs`, `Editor/Services/Preview/EditorNativeHostSession.Quality.cs`, `Core/Source/Host/LbSpawnableHostQualityStops.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealSpawnableHostQualityStops.cpp`, `Core/include/liberafx/engine/Renderer/LbDrawLevels.h`, `Core/Source/Renderer/LbDrawLevels.cpp`, `Core/tests/Renderer/DrawLevelsTests.cpp`, `Core/include/liberafx/engine/Renderer/LbLodViews.h`, `Core/Source/Renderer/LbLodViews.cpp`, `Core/Source/Interop/LbInteropLodViews.cpp`, `Core/tests/Renderer/LodViewsTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/LbUnrealLodViews.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/LbUnrealDrawLevels.cpp`, `Plugins/Godot/src/Host/LiberaFxGodotQuality.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/LiberaQualityLibrary.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/LiberaQualityLibrary.h`, `Tests/DrawOrderTests.QualityLod.cs`, `Tests/DrawOrderTests.FeatureLevels.cs`, `Tests/DrawOrderTests.LevelsOff.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaLodViews.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaLodViewTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaFeatureLevelTests.cpp`, `Plugins/Unity/Runtime/Renderer/LiberaFxLodViews.cs`, `Plugins/Unity/Runtime/Renderer/LiberaFxLodLevels.cs`, `Plugins/Unity/Editor/Tests/Renderer/LiberaLodViewVerification.cs`, `Plugins/Godot/src/Renderer/LiberaFxGodotLodViews.*`, `Plugins/Godot/src/Renderer/LiberaFxGodotViewports.*`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuViews.cpp`, `Plugins/Godot/src/Renderer/LiberaFxGodotLodFadeMaterial.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaMaterialLodFade.*`, `Plugins/Unity/Runtime/Renderer/LiberaFxLodFade.cs`, `Plugins/Unity/Runtime/LiberaParams/LodFade.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Public/LiberaParams/LodFade.ush`, `Plugins/Godot/shaders/params/lodfade.gdshaderinc`, `Plugins/Unity/Runtime/Renderer/LiberaFxCpuParticleRenderInstance.Views.cs`, `Plugins/Unity/Runtime/Renderer/Ribbon/LiberaFxRibbon.Views.cs`, `Plugins/Godot/src/Renderer/Ribbon/LiberaFxGodotRibbonViews.cpp`, `Tests/DrawOrderTests.QualityLodRibbon.cs`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuTopologyViews.cpp`, `Plugins/Unity/Runtime/Gpu/LiberaGpuTopology.Views.cs`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuDecals.cpp`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuVisibility.cpp`, `Plugins/Godot/Tests/lod_view_smoke.gd`, `Editor/Models/Graph/DrawLevelsEdits.cs`, `Editor/Services/Mcp/QualityLodMcpTools.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.QualityLod.cs`, `Editor/Views/Graph/QualityLodView.cs`, `Editor/Views/Graph/QualityLodInspector.cs`, `Editor/Assets/Translations/QualityLod.*.json`, `Editor/Views/Windows/SettingsWindow.QualityLevels.cs`, `Tests/DrawOrderTests.QualityLodViews.cs`
 - Translations: `QualityLod.*`, `Scalability.*`
 
 | Layer | Kind | Tests |
@@ -1279,9 +1379,14 @@ Quality tiers, quality branches and authored scalability applied by the compiler
 | UI | .NET | `--quality-lod` |
 | Logic | .NET | `--scalability` (smoke), `--authored-quality`, `--project-settings`, `--quality-stop`, `--draw-order`, `--preview-protocol` |
 | Native | ctest | `liberafx_draw_levels_tests`, `liberafx_lod_views_tests`, `liberafx_draw_description_tests`, `liberafx_host_signal_context_tests`, `liberafx_draw_visibility_tests`, `liberafx_draw_batches_tests` |
-| Engine | Unreal | `Libera.Runtime.Quality.AuthoredComponent`, `Libera.Runtime.Quality.GameThreadSnapshot` (smoke), `Libera.Runtime.LodViews`, `Libera.Runtime.LodFadeMaterial` |
-| Engine | Godot | `package_preview_smoke`, `lod_view_smoke`, `lod_renderers_smoke`, `quality_branch_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxAuthoredRuntimeVerification.RunBatch` (smoke), `LiberaFx.Unity.Editor.LiberaLodViewVerification.Run` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `quality_branch` | the same test | the same test | the same test | [Tests/Engines/quality_branch.py](../../Tests/Engines/quality_branch.py) |
+| `lod_views` | the same test | the same test | the same test | [Tests/Engines/lod_views.py](../../Tests/Engines/lod_views.py) |
+| `lod_saves_work` | `lod_view_smoke` | `LiberaLodViewVerification.Run` | `Libera.Runtime.LodViews`, `Libera.Runtime.LodFadeMaterial` | by hand: it counts the work and reads the buffers of each engine; the picture is the same |
+
+Also asks: `preview_copies`, `authored_phases` (smoke), `frame_snapshots` (smoke)
 
 #### Instance Matrix (per-instance anchor) (`instance-matrix`)
 
@@ -1289,15 +1394,18 @@ Quality tiers, quality branches and authored scalability applied by the compiler
 
 - Depends on: `runtime-host`, `scalability`
 - Used by: nothing
-- Files: `Editor/Models/Graph/InstanceMatrixLowering.cs`, `Editor/Assets/Nodes/InstanceMatrix.json`, `Editor/Assets/Nodes/SpawnableGroup.json`, `Converter/Cpu/SpawnableGroupPackage.cs`, `Converter/Cpu/SpawnableGroupPackageBinary.cs`, `Core/Source/Host/LbSpawnableHostInputs.cpp`, `Core/Source/Interop/LbInteropCoordinates.cpp`, `Tests/InstanceMatrixTests*.cs`, `Editor/Services/Samples/SampleOwnerWiring.cs`, `Tests/DrawOrderTests.InstanceMatrix.cs`, `Plugins/Godot/src/Renderer/LiberaFxGodotCoordinates.h`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuDrawOrder.cpp`, `Plugins/Godot/Tests/instance_lod_smoke.gd`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaDrawPlacement.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderStateImpl.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaInstanceMatrixTests.cpp`, `Plugins/Unity/Runtime/Interop/LiberaFxNativeInstanceMatrix.cs`, `Plugins/Unity/Editor/Tests/Host/LiberaInstanceMatrixVerification.cs`, `docs/design/instance-matrix.md`, `docs/design/spawn-output-matrix.md`, `Editor/Assets/Nodes/SpawnOutputMatrix.json`
+- Files: `Editor/Models/Graph/InstanceMatrixLowering.cs`, `Editor/Assets/Nodes/InstanceMatrix.json`, `Editor/Assets/Nodes/SpawnableGroup.json`, `Converter/Cpu/SpawnableGroupPackage.cs`, `Converter/Cpu/SpawnableGroupPackageBinary.cs`, `Core/Source/Host/LbSpawnableHostInputs.cpp`, `Core/Source/Interop/LbInteropCoordinates.cpp`, `Tests/InstanceMatrixTests*.cs`, `Editor/Services/Samples/SampleOwnerWiring.cs`, `Tests/DrawOrderTests.InstanceMatrix.cs`, `Plugins/Godot/src/Renderer/LiberaFxGodotCoordinates.h`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuDrawOrder.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaDrawPlacement.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderStateImpl.h`, `Plugins/Unity/Runtime/Interop/LiberaFxNativeInstanceMatrix.cs`, `docs/design/instance-matrix.md`, `docs/design/spawn-output-matrix.md`, `Editor/Assets/Nodes/SpawnOutputMatrix.json`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | UI | .NET | `--instance-matrix-ui` |
 | Logic | .NET | `--instance-matrix` (smoke), `--draw-order`, `--sample-spawn-sources`, `--particle-samples`, `--fireworks-lifecycle` |
-| Engine | Unreal | `Libera.Runtime.InstanceMatrix`, `Libera.Runtime.LodViews` |
-| Engine | Godot | `instance_lod_smoke`, `lod_view_smoke`, `engine_tests` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaInstanceMatrixVerification.Run`, `LiberaFx.Unity.Editor.LiberaLodViewVerification.Run` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `instance_matrix` | the same test | the same test | the same test | [Tests/Engines/instance_matrix.py](../../Tests/Engines/instance_matrix.py) |
+
+Also asks: `lod_views`, `scope_draws`
 
 #### Budget and significance (`effect-budget`)
 
@@ -1312,9 +1420,10 @@ Quality tiers, quality branches and authored scalability applied by the compiler
 | UI | .NET | `--quality-lod` |
 | Logic | .NET | `--budget` (smoke), `--project-settings`, `--statistics` |
 | Native | ctest | `liberafx_runtime_profile_tests`, `liberafx_effect_world_fixture_tests` |
-| Engine | Unreal | `Libera.Runtime.Budget` (smoke) |
-| Engine | Godot | `budget_smoke` (smoke) |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaBudgetVerification.Run` (smoke) |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `budget` (smoke) | `budget_smoke` | `LiberaBudgetVerification.Run` | `Libera.Runtime.Budget` | by hand: it uses the calls that a game makes, in the language of each engine |
 
 #### Game tags (`game-tags`)
 
@@ -1329,9 +1438,10 @@ Quality tiers, quality branches and authored scalability applied by the compiler
 | --- | --- | --- |
 | Logic | .NET | `--game-tags` (smoke) |
 | Native | ctest | `liberafx_game_tag_tests`, `liberafx_interop_game_tag_tests` |
-| Engine | Unreal | `Libera.Runtime.GameTags`, `Libera.Runtime.GamePause` |
-| Engine | Godot | `game_tags_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaGameTagVerification.Run` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `game_tags` | `game_tags_smoke` | `LiberaGameTagVerification.Run` | `Libera.Runtime.GameTags`, `Libera.Runtime.GamePause` | by hand: calls and scripts of each engine's own language |
 
 #### Indirect GPU spawn (`gpu-event-spawn`)
 
@@ -1345,9 +1455,10 @@ Quality tiers, quality branches and authored scalability applied by the compiler
 | --- | --- | --- |
 | Logic | .NET | `--gpu-event-spawn` (smoke) |
 | Native | ctest | `liberafx_gpu_event_spawn_tests` (smoke) |
-| Engine | Unreal | `Libera.EngineTests` |
-| Engine | Godot | `engine_tests` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaEngineTests.Run` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `event_births` | the same test | the same test | the same test | [Tests/Engines/event_births.py](../../Tests/Engines/event_births.py) |
 
 #### Collision without a Field (`collide-shapes`)
 
@@ -1374,9 +1485,10 @@ The standard modules (#170) as Graph Groups in the kernels of GPU particles, wit
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--gpu-modules` |
-| Engine | Unreal | `Libera.EngineTests` |
-| Engine | Godot | `engine_tests` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaEngineTests.Run` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `gpu_modules` | the same test | the same test | the same test | [Tests/Engines/gpu_modules.py](../../Tests/Engines/gpu_modules.py) |
 
 ### Fields and fluids
 
@@ -1386,15 +1498,20 @@ World-wide Field: category nodes and tags merge every Libera source across actor
 
 - Depends on: `runtime-host`, `vfx-program`, `shader-sdk`
 - Used by: `bake`, `cpu-particles`, `dependency-graph`, `fluid-2d`, `fluid-3d`, `fluid-field`, `gpu-field-readback`, `gpu-particles`, `large-worlds`, `live-preview`, `local-field`, `local-field-kinds`, `particle-field`, `past-assets`, `samples`, `scene-depth`, `shared-point-sets`
-- Files: `Core/tests/cmake/world-field.cmake`, `Converter/Cpu/WorldFieldTable*.cs`, `Editor/Services/Gpu/GpuWorldFieldBinding.cs`, `Converter/Gpu/GpuWorldFields.cs`, `Converter/Gpu/Fields/**`, `Editor/Services/Samples/ParticleSamples.GpuRibbonDust.Kernels.cs`, `Editor/Services/Samples/ParticleSamples.GpuRibbonDust.cs`, `Editor/Assets/Samples/GpuRibbonDust.lfxproj`, `Editor/Services/Samples/ParticleSamples.GpuRibbonSleeve.cs`, `Editor/Assets/Samples/GpuRibbonSleeve.lfxproj`, `Editor/Services/Samples/ParticleSamples.Fields.cs`, `Editor/Services/Samples/ParticleSamples.FieldKinds.cs`, `Editor/Services/Samples/ParticleSamples.Explosion.cs`, `Editor/Services/Samples/ParticleSamples.FieldSmokeSwirl.cs`, `Editor/Services/Samples/ParticleSamples.ActorField.cs`, `Core/Source/Fields/LbWorldField.cpp`, `Core/Source/Fields/LbWorldField.h`, `Core/Source/Fields/LbTagList.h`, `Core/Source/Fields/LbWorldFieldInternal.h`, `Core/Source/Fields/LbWorldFieldKinds.*`, `Core/Source/Fields/LbWorldFieldLinger.cpp`, `Editor/Models/Graph/FieldLingerHints.cs`, `Core/Source/Fields/LbWorldFieldSimulation.cpp`, `Core/Source/Fields/LbWorldFieldPoints.cpp`, `Core/Source/Fields/LbWorldFieldExternal.cpp`, `Core/Source/Fields/LbWorldFieldSdf.*`, `Core/Source/Fields/LbField.cpp`, `Core/Source/Fields/LbFieldNoise.h`, `Core/Source/Math/LbDoublePair.h`, `Core/include/liberafx/engine/Fields/LbField.h`, `Core/include/liberafx/engine/Fields/LbWorldFieldPack.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Fields/LbUnrealWorldField.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Fields/LbUnrealWorldFieldKinds.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Fields/LbUnrealWorldFieldLinger.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Fields/LbUnrealWorldFieldSimulation.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Fields/LbUnrealWorldFieldPoints.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Fields/LbUnrealWorldFieldExternal.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Fields/LbUnrealWorldFieldSdf.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Fields/LbUnrealField.cpp`, `Core/Shared/Shaders/WorldField/**`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaWorldField.ush`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaFieldComponents.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Components/LiberaFieldComponents.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Components/LiberaSharedNameList.h`, `Plugins/Godot/src/Fields/LiberaFxGodotFieldNodes.cpp`, `Plugins/Unity/Runtime/Fields/LiberaFxFieldSource.cs`, `Plugins/Unity/Runtime/Fields/LiberaFxFieldReceiver.cs`, `Plugins/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Fields.cs`, `Tests/WorldFieldTests*.cs`, `Tests/FieldInterfaceTests.cs`, `Tests/RouteFixtures.cs`, `Tests/RibbonFieldTests.cs`, `Core/tests/Fields/FieldTests.cpp`, `Core/tests/Fields/WorldFieldMemoryTests.cpp`, `Core/tests/Fields/WorldFieldReuseTests.cpp`, `Core/include/liberafx/engine/Host/LbKeptLists.h`, `Core/tests/Fields/WorldFieldWriteTests.cpp`, `Core/tests/Fields/WorldFieldKindsTests.cpp`, `Core/tests/Fields/WorldFieldGridTests.cpp`, `Core/tests/Fields/WorldFieldSdfTests.cpp`, `Core/tests/Fields/WorldFieldDrawMatrixTests.cpp`, `Core/tests/Vm/NodeBodyBitsTests.cpp`, `Core/tests/Fields/WorldFieldReference.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaFieldTethersTests.cpp`, `Plugins/Godot/Tests/line_velocity_smoke.gd`, `Plugins/Unity/Editor/Tests/Host/LiberaFxScopedForceVerification.cs`, `Editor/Assets/Nodes/CpuParticleWorld*.json`, `Editor/Assets/Nodes/FieldLayer.json`, `Editor/Assets/Nodes/WorldFieldCollectExternal.json`, `Editor/Assets/Enums/WorldFieldExternalPush.json`, `Editor/Assets/Samples/FieldActorSwarm.lfxproj`, `docs/design/actor-field.md`, `Editor/Assets/Nodes/WorldFieldCollectFields.json`, `Editor/Assets/Nodes/WorldFieldCollectParticles.json`, `Editor/Assets/Nodes/WorldFieldComposite.json`, `Editor/Assets/Nodes/WorldFieldCarry.json`, `Editor/Assets/Enums/WorldFieldCompositeBy.json`, `Editor/Assets/Nodes/WorldFieldDerived.json`, `Editor/Assets/Nodes/WorldFieldLineVelocity.json`, `docs/design/line-velocity-field.md`, `Core/Source/Topology/LbLineVelocity.*`, `Core/tests/Fields/LineVelocityTests.cpp`, `Core/tests/Fields/LineVelocityCostTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Topology/LbUnrealLineVelocity.cpp`, `Editor/Assets/Nodes/WorldFieldProcedural.json`, `Editor/Assets/Nodes/WorldFieldPublishAttractor.json`, `Editor/Assets/Nodes/WorldFieldSdf.json`, `Editor/Assets/Nodes/WorldFieldSdfShape.json`, `Editor/Assets/Nodes/WorldFieldSimulation.json`
+- Files: `Core/tests/cmake/world-field.cmake`, `Converter/Cpu/WorldFieldTable*.cs`, `Editor/Services/Gpu/GpuWorldFieldBinding.cs`, `Converter/Gpu/GpuWorldFields.cs`, `Converter/Gpu/Fields/**`, `Editor/Services/Samples/ParticleSamples.GpuRibbonDust.Kernels.cs`, `Editor/Services/Samples/ParticleSamples.GpuRibbonDust.cs`, `Editor/Assets/Samples/GpuRibbonDust.lfxproj`, `Editor/Services/Samples/ParticleSamples.GpuRibbonSleeve.cs`, `Editor/Assets/Samples/GpuRibbonSleeve.lfxproj`, `Editor/Services/Samples/ParticleSamples.Fields.cs`, `Editor/Services/Samples/ParticleSamples.FieldKinds.cs`, `Editor/Services/Samples/ParticleSamples.Explosion.cs`, `Editor/Services/Samples/ParticleSamples.FieldSmokeSwirl.cs`, `Editor/Services/Samples/ParticleSamples.ActorField.cs`, `Core/Source/Fields/LbWorldField.cpp`, `Core/Source/Fields/LbWorldField.h`, `Core/Source/Fields/LbTagList.h`, `Core/Source/Fields/LbWorldFieldInternal.h`, `Core/Source/Fields/LbWorldFieldKinds.*`, `Core/Source/Fields/LbWorldFieldLinger.cpp`, `Editor/Models/Graph/FieldLingerHints.cs`, `Core/Source/Fields/LbWorldFieldSimulation.cpp`, `Core/Source/Fields/LbWorldFieldPoints.cpp`, `Core/Source/Fields/LbWorldFieldExternal.cpp`, `Core/Source/Fields/LbWorldFieldSdf.*`, `Core/Source/Fields/LbField.cpp`, `Core/Source/Fields/LbFieldNoise.h`, `Core/Source/Math/LbDoublePair.h`, `Core/include/liberafx/engine/Fields/LbField.h`, `Core/include/liberafx/engine/Fields/LbWorldFieldPack.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Fields/LbUnrealWorldField.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Fields/LbUnrealWorldFieldKinds.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Fields/LbUnrealWorldFieldLinger.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Fields/LbUnrealWorldFieldSimulation.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Fields/LbUnrealWorldFieldPoints.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Fields/LbUnrealWorldFieldExternal.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Fields/LbUnrealWorldFieldSdf.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Fields/LbUnrealField.cpp`, `Core/Shared/Shaders/WorldField/**`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaWorldField.ush`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaFieldComponents.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Components/LiberaFieldComponents.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Components/LiberaSharedNameList.h`, `Plugins/Godot/src/Fields/LiberaFxGodotFieldNodes.cpp`, `Plugins/Unity/Runtime/Fields/LiberaFxFieldSource.cs`, `Plugins/Unity/Runtime/Fields/LiberaFxFieldReceiver.cs`, `Plugins/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Fields.cs`, `Tests/WorldFieldTests*.cs`, `Tests/FieldInterfaceTests.cs`, `Tests/RouteFixtures.cs`, `Tests/RibbonFieldTests.cs`, `Core/tests/Fields/FieldTests.cpp`, `Core/tests/Fields/WorldFieldMemoryTests.cpp`, `Core/tests/Fields/WorldFieldReuseTests.cpp`, `Core/include/liberafx/engine/Host/LbKeptLists.h`, `Core/tests/Fields/WorldFieldWriteTests.cpp`, `Core/tests/Fields/WorldFieldKindsTests.cpp`, `Core/tests/Fields/WorldFieldGridTests.cpp`, `Core/tests/Fields/WorldFieldSdfTests.cpp`, `Core/tests/Fields/WorldFieldDrawMatrixTests.cpp`, `Core/tests/Vm/NodeBodyBitsTests.cpp`, `Core/tests/Fields/WorldFieldReference.h`, `Plugins/Unity/Editor/Tests/Host/LiberaFxScopedForceVerification.cs`, `Editor/Assets/Nodes/CpuParticleWorld*.json`, `Editor/Assets/Nodes/FieldLayer.json`, `Editor/Assets/Nodes/WorldFieldCollectExternal.json`, `Editor/Assets/Enums/WorldFieldExternalPush.json`, `Editor/Assets/Samples/FieldActorSwarm.lfxproj`, `docs/design/actor-field.md`, `Editor/Assets/Nodes/WorldFieldCollectFields.json`, `Editor/Assets/Nodes/WorldFieldCollectParticles.json`, `Editor/Assets/Nodes/WorldFieldComposite.json`, `Editor/Assets/Nodes/WorldFieldCarry.json`, `Editor/Assets/Enums/WorldFieldCompositeBy.json`, `Editor/Assets/Nodes/WorldFieldDerived.json`, `Editor/Assets/Nodes/WorldFieldLineVelocity.json`, `docs/design/line-velocity-field.md`, `Core/Source/Topology/LbLineVelocity.*`, `Core/tests/Fields/LineVelocityTests.cpp`, `Core/tests/Fields/LineVelocityCostTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Topology/LbUnrealLineVelocity.cpp`, `Editor/Assets/Nodes/WorldFieldProcedural.json`, `Editor/Assets/Nodes/WorldFieldPublishAttractor.json`, `Editor/Assets/Nodes/WorldFieldSdf.json`, `Editor/Assets/Nodes/WorldFieldSdfShape.json`, `Editor/Assets/Nodes/WorldFieldSimulation.json`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--world-fields` (smoke) |
 | Native | ctest | `liberafx_field_tests` (smoke), `liberafx_world_field_memory_tests`, `liberafx_world_field_write_tests`, `liberafx_world_field_kinds_tests` (smoke), `liberafx_world_field_grid_tests`, `liberafx_world_field_sdf_tests`, `liberafx_world_field_draw_matrix_tests`, `liberafx_node_body_bits_tests`, `liberafx_line_velocity_tests`, `liberafx_line_velocity_cost_tests`, `liberafx_world_field_reuse_tests` |
-| Engine | Unreal | `Libera.EngineTests` (smoke), `Libera.Runtime.FieldTethers` |
-| Engine | Godot | `engine_tests` (smoke), `line_velocity_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaEngineTests.Run` (smoke), `LiberaFx.Unity.Editor.LiberaFxScopedForceVerification.RunBatch` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `world_field` | the same test | the same test | the same test | [Tests/Engines/world_field.py](../../Tests/Engines/world_field.py) |
+| `engine_fields` | the same test | the same test | the same test | [Tests/Engines/engine_fields.py](../../Tests/Engines/engine_fields.py) |
+| `line_velocity` | the same test | the same test | the same test | [Tests/Engines/line_velocity.py](../../Tests/Engines/line_velocity.py) |
+| `scoped_force` | **not asked yet**: a force inside a group | `LiberaFxScopedForceVerification.RunBatch`, `LiberaFxAuthoredRuntimeVerification.RunBatch` | **not asked yet**: a force inside a group | by hand: it uses the calls that a game makes, in the language of each engine |
+| `field_tethers` | the same test | the same test | the same test | [Tests/Engines/field_tethers.py](../../Tests/Engines/field_tethers.py) |
 
 #### GPU Field Readback (`gpu-field-readback`)
 
@@ -1404,11 +1521,9 @@ Reduces GPU-simulated field data and reads it back to the CPU world field (W6-3)
 - Used by: `particle-field`
 - Files: `Editor/Services/Gpu/GpuFieldReadback.cs`, `Editor/Services/Preview/EditorNativeHostSession.FieldSources.cs`, `Tests/WorldFieldTests.EffectNodeGpu.cs`, `Core/Shared/Shaders/GpuFieldReduce/**`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuFieldReadback.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuFieldReduce.usf`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuFieldReadback.*`, `Plugins/Godot/src/Gpu/Shaders/LiberaGpuFieldReduce.*`, `Plugins/Unity/Runtime/Gpu/LiberaGpuFieldReadback.cs`, `Plugins/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.FieldReadback.cs`, `Plugins/Unity/Runtime/Resources/LiberaGpuFieldReduce.compute`
 
-| Layer | Kind | Tests |
-| --- | --- | --- |
-| Engine | Unreal | `Libera.EngineTests` (smoke) |
-| Engine | Godot | `engine_tests` (smoke) |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaEngineTests.Run` (smoke) |
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `gpu_field_readback` | the same test | the same test | the same test | [Tests/Engines/gpu_field_readback.py](../../Tests/Engines/gpu_field_readback.py) |
 
 #### Local Field and Flow Maps (`local-field`)
 
@@ -1422,9 +1537,8 @@ Per-instance Local Field scopes, fluids and Flow Map Fields stored in each scope
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | UI | .NET | `--local-field` (smoke) |
-| Engine | Unreal | `Libera.EngineTests` |
-| Engine | Godot | `engine_tests` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaEngineTests.Run` |
+
+Also asks: `world_field`
 
 #### Local Topology and the root cards (`local-topology`)
 
@@ -1464,9 +1578,10 @@ Fields made from one CPU or GPU particle system (density, velocity, custom attri
 | --- | --- | --- |
 | Logic | .NET | `--local-field-kinds` (smoke), `--world-fields`, `--past-assets` |
 | Native | ctest | `liberafx_world_field_gather_tests` (smoke) |
-| Engine | Unreal | `Libera.EngineTests` |
-| Engine | Godot | `engine_tests` (smoke) |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaEngineTests.Run` (smoke) |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `particle_field` | the same test | the same test | the same test | [Tests/Engines/particle_field.py](../../Tests/Engines/particle_field.py) |
 
 #### Fluid 2D (`fluid-2d`)
 
@@ -1474,7 +1589,7 @@ Fields made from one CPU or GPU particle system (density, velocity, custom attri
 
 - Depends on: `gpu-particles`, `shader-sdk`, `world-field`
 - Used by: `fluid-field`, `fluid-grid-pool`
-- Files: `Core/tests/cmake/fluid-2d.cmake`, `Core/Source/Interop/LbInteropFluid.cpp`, `Core/Source/Interop/LbInteropFluidSettings.h`, `Core/include/liberafx/Fields.h`, `Core/tests/Interop/InteropFluidTests.cpp`, `Plugins/Unity/Editor/Tests/Fields/LiberaFluidTestManifest.cs`, `Converter/Gpu/Fluid2D/**`, `Core/Shared/Shaders/Fluid2D/**`, `Core/Shared/Shaders/Fluid2DShading/**`, `Core/Shared/Shaders/Fluid2DSurface/**`, `Core/include/liberafx/engine/Fields/LbFluid2D.h`, `Editor/Views/Gpu/GpuWorkspaceView.Fluid2D.cs`, `Editor/Views/Gpu/GpuWorkspaceView.FluidFlow.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaFluidOutputTexture.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Fluid2D/**`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaFluid2D*`, `Plugins/Godot/src/Fields/LiberaFluid2D*`, `Plugins/Godot/src/Fields/LiberaFxGodotFluid2D*`, `Core/Source/Gpu/LbGpuPayloadFluid.cpp`, `Plugins/Unity/Runtime/Fields/LiberaFluid2D*`, `Plugins/Unity/Runtime/Interop/LiberaFxNativeFluid.cs`, `Plugins/Unity/Runtime/Resources/LiberaFluid2D*`, `Tests/Fluid2DAuthoringTests.cs`, `Tests/Fluid2DPlaceFixtures.cs`, `Converter/Cpu/FluidPicture.cs`, `Tests/FluidMaterialTests.cs`, `Tests/FluidMaterialFixtures.cs`, `Tests/FluidInspectorRoutingTests.cs`, `Tests/ResourcePlanAuthoringTests.cs`, `Core/tests/Gpu/Fluid2DContractTests.cpp`, `Core/Source/Gpu/LbGpuWorkFluid2D.cpp`, `Core/include/liberafx/engine/Gpu/LbGpuWorkFluids.h`, `Core/tests/Gpu/GpuWorkFluid2DTests.cpp`, `Core/tests/Gpu/Fluid2DWaterTests.cpp`, `Core/Source/Gpu/Fluid2DReference.cmake`, `Core/Source/Gpu/LbFluid2DReference.h`, `Core/Source/Gpu/LbKernelDispatch.h`, `Tests/Fixtures/Fluid/**`, `docs/design/fluid-water.md`, `Editor/Services/Samples/ParticleSamples.RockingWater.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSpawnableFluidPlaceTests.cpp`, `Plugins/Godot/Tests/fluid_2d_*.gd`, `Plugins/Unity/Editor/Tests/Fields/LiberaFluid2D*.cs`, `Editor/Assets/Nodes/Fluid2D.json`
+- Files: `Core/tests/cmake/fluid-2d.cmake`, `Core/Source/Interop/LbInteropFluid.cpp`, `Core/Source/Interop/LbInteropFluidSettings.h`, `Core/include/liberafx/Fields.h`, `Core/tests/Interop/InteropFluidTests.cpp`, `Converter/Gpu/Fluid2D/**`, `Core/Shared/Shaders/Fluid2D/**`, `Core/Shared/Shaders/Fluid2DShading/**`, `Core/Shared/Shaders/Fluid2DSurface/**`, `Core/include/liberafx/engine/Fields/LbFluid2D.h`, `Editor/Views/Gpu/GpuWorkspaceView.Fluid2D.cs`, `Editor/Views/Gpu/GpuWorkspaceView.FluidFlow.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaFluidOutputTexture.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Fluid2D/**`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaFluid2D*`, `Plugins/Godot/src/Fields/LiberaFluid2D*`, `Plugins/Godot/src/Fields/LiberaFxGodotFluid2D*`, `Core/Source/Gpu/LbGpuPayloadFluid.cpp`, `Plugins/Unity/Runtime/Fields/LiberaFluid2D*`, `Plugins/Unity/Runtime/Interop/LiberaFxNativeFluid.cs`, `Plugins/Unity/Runtime/Resources/LiberaFluid2D*`, `Tests/Fluid2DAuthoringTests.cs`, `Tests/Fluid2DPlaceFixtures.cs`, `Converter/Cpu/FluidPicture.cs`, `Tests/FluidMaterialTests.cs`, `Tests/FluidMaterialFixtures.cs`, `Tests/FluidInspectorRoutingTests.cs`, `Tests/ResourcePlanAuthoringTests.cs`, `Core/tests/Gpu/Fluid2DContractTests.cpp`, `Core/Source/Gpu/LbGpuWorkFluid2D.cpp`, `Core/include/liberafx/engine/Gpu/LbGpuWorkFluids.h`, `Core/tests/Gpu/GpuWorkFluid2DTests.cpp`, `Core/tests/Gpu/Fluid2DWaterTests.cpp`, `Core/Source/Gpu/Fluid2DReference.cmake`, `Core/Source/Gpu/LbFluid2DReference.h`, `Core/Source/Gpu/LbKernelDispatch.h`, `Tests/Fixtures/Fluid/**`, `docs/design/fluid-water.md`, `Editor/Services/Samples/ParticleSamples.RockingWater.cs`, `Plugins/Godot/Tests/fluid_2d_*.gd`, `Plugins/Unity/Editor/Tests/Fields/LiberaFluid2D*.cs`, `Editor/Assets/Nodes/Fluid2D.json`
 - Translations: `Fluid.*`
 
 | Layer | Kind | Tests |
@@ -1482,9 +1597,16 @@ Fields made from one CPU or GPU particle system (density, velocity, custom attri
 | UI | .NET | `--fluid-2d` (smoke) |
 | Logic | .NET | `--fluid-material` |
 | Native | ctest | `liberafx_fluid2d_contract_tests` (smoke), `liberafx_fluid2d_water_tests`, `liberafx_gpu_work_fluid2d_tests`, `liberafx_fluid2d_contract_fixture_tests` |
-| Engine | Unreal | `Libera.GPU.Fluid2D.ExecutionAndPlaneFramebuffer` (smoke), `Libera.GPU.Fluid2D.ModelsAndSceneFramebuffer`, `Libera.GPU.Fluid2D.VorticityConfinement`, `Libera.Runtime.SceneColour`, `Libera.Runtime.Spawnable.Fluid2DCompilerFixtures`, `Libera.Runtime.Spawnable.Fluid2DPlace`, `Libera.EngineTests` |
-| Engine | Godot | `fluid_2d_camera_smoke`, `fluid_2d_draw_consumers_smoke`, `fluid_2d_field_consumers_smoke`, `fluid_2d_generated_smoke`, `fluid_2d_gpu_smoke` (smoke), `fluid_2d_matrix_production_smoke`, `fluid_2d_models_smoke`, `fluid_2d_place_material_smoke`, `fluid_2d_place_samples_smoke`, `fluid_2d_place_smoke`, `fluid_2d_vorticity_smoke`, `engine_tests` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaFluid2DVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaFluid2DVerification.RunPackage`, `LiberaFx.Unity.Editor.LiberaFluid2DVerification.RunCompiledScopes`, `LiberaFx.Unity.Editor.LiberaFluid2DVerification.RunNestedPackage`, `LiberaFx.Unity.Editor.LiberaFluid2DVerification.RunOrientation`, `LiberaFx.Unity.Editor.LiberaFluid2DAllVerification.Run`, `LiberaFx.Unity.Editor.LiberaFluid2DDrawConsumersVerification.Run`, `LiberaFx.Unity.Editor.LiberaFluid2DFieldConsumersVerification.Run`, `LiberaFx.Unity.Editor.LiberaFluid2DGeneratedVerification.Run`, `LiberaFx.Unity.Editor.LiberaFluid2DModelsVerification.Run`, `LiberaFx.Unity.Editor.LiberaFluid2DModelsVerification.RunUrp`, `LiberaFx.Unity.Editor.LiberaFluid2DPlaceVerification.Run`, `LiberaFx.Unity.Editor.LiberaFluid2DVorticityVerification.Run`, `LiberaFx.Unity.Editor.LiberaEngineTests.Run` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `water_amount` | the same test | the same test | the same test | [Tests/Engines/water_amount.py](../../Tests/Engines/water_amount.py) |
+| `flow_map` | the same test | the same test | the same test | [Tests/Engines/flow_map.py](../../Tests/Engines/flow_map.py) |
+| `off_and_on` | the same test | the same test | the same test | [Tests/Engines/off_and_on.py](../../Tests/Engines/off_and_on.py) |
+| `fluid_2d_drawn` (smoke) | the same test | the same test | the same test | [Tests/Engines/fluid_2d_drawn.py](../../Tests/Engines/fluid_2d_drawn.py) |
+| `fluid_2d_consumers` | `fluid_2d_draw_consumers_smoke` | `LiberaFluid2DDrawConsumersVerification.Run`, `LiberaFluidDecalVerification.Run` | **not asked yet**: a material of the project that shows a fluid | by hand: models, metaballs and decals with a material of the project that shows the fluid |
+| `fluid_2d_place` | the same test | the same test | the same test | [Tests/Engines/fluid_2d_place.py](../../Tests/Engines/fluid_2d_place.py) |
+| `scene_colour` | **not asked yet**: fluids and ribbons with another exposure and with fog | **not asked yet**: fluids and ribbons with another exposure and with fog | `Libera.Runtime.SceneColour` | by hand: runs in the engine's own threads and frame |
 
 #### Fluid 3D (`fluid-3d`)
 
@@ -1492,7 +1614,7 @@ Fields made from one CPU or GPU particle system (density, velocity, custom attri
 
 - Depends on: `gpu-particles`, `shader-sdk`, `world-field`
 - Used by: `fluid-field`, `fluid-grid-pool`, `fluid-pictures`, `fluid-spray`
-- Files: `Core/tests/cmake/fluid-3d.cmake`, `Core/Source/Interop/LbInteropFluid.cpp`, `Core/Source/Interop/LbInteropFluidSettings.h`, `Core/include/liberafx/Fields.h`, `Core/tests/Interop/InteropFluidTests.cpp`, `Plugins/Unity/Editor/Tests/Fields/LiberaFluidTestManifest.cs`, `Converter/Gpu/Fluid3D/**`, `Core/Shared/Shaders/Fluid3D/**`, `Core/Shared/Shaders/Fluid3DExtent/**`, `Core/Shared/Shaders/WaterFade/**`, `Plugins/*/**/*WaterExtent.*`, `Plugins/*/**/*WaterFade.*`, `Plugins/Unity/Runtime/Universal/LiberaFxFluidDepthPass.cs`, `Core/Shared/Shaders/Fluid3DLight/**`, `Core/Shared/Shaders/Fluid3DVolume/**`, `Core/Shared/Shaders/Fluid3DVolumeLit/**`, `Core/Shared/Shaders/Fluid3DVolumeTexture/**`, `Core/include/liberafx/engine/Fields/LbFluid3D.h`, `Core/include/liberafx/engine/Fields/LbFluid3DDraw.h`, `Core/include/liberafx/engine/Fields/LbFluid3DLight.h`, `Core/Source/Gpu/Fluid3DReference.cmake`, `Core/Source/Gpu/LbFluid3DReference.h`, `Core/Source/Gpu/LbKernelDispatch.h`, `docs/design/fluid-water.md`, `Editor/Services/Samples/ParticleSamples.LitFluid.cs`, `Tests/LitFluidFixtures.cs`, `Editor/Views/Gpu/GpuWorkspaceView.Fluid3D.cs`, `Editor/Views/Gpu/GpuWorkspaceView.Fluid3DLight.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuFluid3D.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuSceneColour.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSceneColourTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaFluid3D*`, `Plugins/Godot/src/Fields/LiberaFluid3D*`, `Plugins/Godot/src/Fields/LiberaFxGodotSceneLight.*`, `Plugins/Godot/src/Fields/LiberaFxGodotFluid3D*`, `Core/Source/Gpu/LbGpuPayloadFluid.cpp`, `Plugins/Unity/Runtime/Fields/LiberaFluid3D*`, `Plugins/Unity/Runtime/Fields/LiberaSceneLight.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSceneLight.*`, `Plugins/Unity/Runtime/Interop/LiberaFxNativeFluid.cs`, `Plugins/Unity/Runtime/Resources/LiberaFluid3D*`, `Plugins/Unity/Runtime/Renderer/LiberaFxRenderScope.Fluid3D.cs`, `Tests/Fluid3DTests.cs`, `Core/tests/Gpu/Fluid3DContractTests.cpp`, `Core/Source/Gpu/LbGpuWorkFluids.cpp`, `Core/include/liberafx/engine/Gpu/LbGpuWorkFluids.h`, `Core/tests/Gpu/GpuWorkFluidTests.cpp`, `Core/tests/Gpu/Fluid3DLight*`, `Core/tests/Gpu/Fluid3DWaterTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSpawnableFluid3DTests.cpp`, `Plugins/Godot/Tests/fluid_3d_camera_smoke.gd`, `Plugins/Godot/Tests/fluid_3d_light_smoke.gd`, `Plugins/Godot/Tests/fluid_3d_samples_smoke.gd`, `Plugins/Godot/Tests/fluid_3d_world_field_smoke.gd`, `Tests/WorldFieldTests.LargeFrame.cs`, `Plugins/Unity/Editor/Tests/Fields/LiberaFluid3DVerification.cs`, `Editor/Assets/Nodes/Fluid3D.json`
+- Files: `Core/tests/cmake/fluid-3d.cmake`, `Core/Source/Interop/LbInteropFluid.cpp`, `Core/Source/Interop/LbInteropFluidSettings.h`, `Core/include/liberafx/Fields.h`, `Core/tests/Interop/InteropFluidTests.cpp`, `Converter/Gpu/Fluid3D/**`, `Core/Shared/Shaders/Fluid3D/**`, `Core/Shared/Shaders/Fluid3DExtent/**`, `Core/Shared/Shaders/WaterFade/**`, `Plugins/*/**/*WaterExtent.*`, `Plugins/*/**/*WaterFade.*`, `Plugins/Unity/Runtime/Universal/LiberaFxFluidDepthPass.cs`, `Core/Shared/Shaders/Fluid3DLight/**`, `Core/Shared/Shaders/Fluid3DVolume/**`, `Core/Shared/Shaders/Fluid3DVolumeLit/**`, `Core/Shared/Shaders/Fluid3DVolumeTexture/**`, `Core/include/liberafx/engine/Fields/LbFluid3D.h`, `Core/include/liberafx/engine/Fields/LbFluid3DDraw.h`, `Core/include/liberafx/engine/Fields/LbFluid3DLight.h`, `Core/Source/Gpu/Fluid3DReference.cmake`, `Core/Source/Gpu/LbFluid3DReference.h`, `Core/Source/Gpu/LbKernelDispatch.h`, `docs/design/fluid-water.md`, `Editor/Services/Samples/ParticleSamples.LitFluid.cs`, `Tests/LitFluidFixtures.cs`, `Editor/Views/Gpu/GpuWorkspaceView.Fluid3D.cs`, `Editor/Views/Gpu/GpuWorkspaceView.Fluid3DLight.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuFluid3D.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuSceneColour.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSceneColourTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaFluid3D*`, `Plugins/Godot/src/Fields/LiberaFluid3D*`, `Plugins/Godot/src/Fields/LiberaFxGodotSceneLight.*`, `Plugins/Godot/src/Fields/LiberaFxGodotFluid3D*`, `Core/Source/Gpu/LbGpuPayloadFluid.cpp`, `Plugins/Unity/Runtime/Fields/LiberaFluid3D*`, `Plugins/Unity/Runtime/Fields/LiberaSceneLight.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSceneLight.*`, `Plugins/Unity/Runtime/Interop/LiberaFxNativeFluid.cs`, `Plugins/Unity/Runtime/Resources/LiberaFluid3D*`, `Plugins/Unity/Runtime/Renderer/LiberaFxRenderScope.Fluid3D.cs`, `Tests/Fluid3DTests.cs`, `Core/tests/Gpu/Fluid3DContractTests.cpp`, `Core/Source/Gpu/LbGpuWorkFluids.cpp`, `Core/include/liberafx/engine/Gpu/LbGpuWorkFluids.h`, `Core/tests/Gpu/GpuWorkFluidTests.cpp`, `Core/tests/Gpu/Fluid3DLight*`, `Core/tests/Gpu/Fluid3DWaterTests.cpp`, `Tests/WorldFieldTests.LargeFrame.cs`, `Editor/Assets/Nodes/Fluid3D.json`
 - Translations: `Fluid3D.*`
 
 | Layer | Kind | Tests |
@@ -1500,9 +1622,16 @@ Fields made from one CPU or GPU particle system (density, velocity, custom attri
 | UI | .NET | `--fluid-3d` (smoke) |
 | Logic | .NET | `--world-fields` |
 | Native | ctest | `liberafx_fluid3d_contract_tests` (smoke), `liberafx_fluid3d_events_tests`, `liberafx_fluid3d_light_tests`, `liberafx_fluid3d_water_tests`, `liberafx_gpu_work_fluid_tests`, `liberafx_fluid3d_contract_fixture_tests` |
-| Engine | Unreal | `Libera.Runtime.SceneColour`, `Libera.Runtime.Spawnable.Fluid2DPlace`, `Libera.Runtime.Spawnable.Fluid3DSamples` (smoke), `Libera.EngineTests`, `Libera.Runtime.Spawnable.Fluid3DLargeWorldField`, `Libera.Runtime.VisualDecalSoft` |
-| Engine | Godot | `fluid_3d_camera_smoke`, `fluid_3d_light_smoke`, `fluid_3d_place_lit_smoke`, `fluid_3d_samples_smoke` (smoke), `fluid_3d_world_field_smoke`, `engine_tests`, `visual_decal_soft_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaFluid2DPlaceVerification.Run`, `LiberaFx.Unity.Editor.LiberaFluid3DVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaEngineTests.Run`, `LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.Run`, `LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.RunBuiltin` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `fluid_3d_drawn` (smoke) | the same test | the same test | the same test | [Tests/Engines/fluid_3d_drawn.py](../../Tests/Engines/fluid_3d_drawn.py) |
+| `fluid_cameras` | the same test | the same test | the same test | [Tests/Engines/fluid_cameras.py](../../Tests/Engines/fluid_cameras.py) |
+| `fluid_3d_light` | the same test | the same test | the same test | [Tests/Engines/fluid_3d_light.py](../../Tests/Engines/fluid_3d_light.py) |
+| `soft_sprites` | the same test | the same test | the same test | [Tests/Engines/soft_sprites.py](../../Tests/Engines/soft_sprites.py) |
+| `bright_color` | the same test | the same test | the same test | [Tests/Engines/bright_color.py](../../Tests/Engines/bright_color.py) |
+
+Also asks: `fluid_2d_place`, `scene_colour`, `water_amount`, `off_and_on`, `fluid_field`
 
 #### Written pictures (`fluid-pictures`)
 
@@ -1516,8 +1645,11 @@ Writes a fluid (drawn alone by the connected engine, #400) or a Procedural Textu
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--fluid-pictures` (smoke), `--picture-sequence`, `--write-pictures`, `--written-picture-sprite` |
-| Engine | Godot | `fluid_pictures_smoke` (smoke), `written_picture_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaWrittenPictureVerification.Run` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `written_picture` | `written_picture_smoke` | `LiberaWrittenPictureVerification.Run` | **not asked yet**: an import binds a texture whose path has a space and Japanese letters | by hand: each engine's own importer and assets |
+| `fluid_pictures` (smoke) | `fluid_pictures_smoke` | no such feature: preview pictures are made in Godot only | no such feature: preview pictures are made in Godot only | by hand: each engine's own editor window |
 
 #### Spray of water (`fluid-spray`)
 
@@ -1531,9 +1663,10 @@ Event Points from the surface of a Fluid 3D's water: GPU particles start where i
 | --- | --- | --- |
 | UI | .NET | `--fluid-spray` (smoke) |
 | Native | ctest | `liberafx_fluid3d_events_tests` (smoke) |
-| Engine | Unreal | `Libera.EngineTests` (smoke) |
-| Engine | Godot | `engine_tests` (smoke) |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaEngineTests.Run` (smoke) |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `fluid_spray` | the same test | the same test | the same test | [Tests/Engines/fluid_spray.py](../../Tests/Engines/fluid_spray.py) |
 
 #### Fluid grid pool and prewarm (`fluid-grid-pool`)
 
@@ -1546,9 +1679,10 @@ Size-keyed pool of Fluid 2D / 3D grid sets: package prewarm, reuse on play, idle
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Native | ctest | `liberafx_fluid_grid_pool_tests` (smoke) |
-| Engine | Unreal | `Libera.Runtime.Spawnable.FluidPoolPrewarm` (smoke) |
-| Engine | Godot | `fluid_pool_smoke` (smoke) |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaFluidPoolVerification.Run` (smoke) |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `fluid_pool` (smoke) | `fluid_pool_smoke` | `LiberaFluidPoolVerification.Run` | `Libera.Runtime.Spawnable.FluidPoolPrewarm` | by hand: what each engine allocates and frees |
 
 #### Fluid Field (`fluid-field`)
 
@@ -1561,9 +1695,12 @@ Publishes 2D/3D fluid velocity into the world field so particles and other effec
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Native | ctest | `liberafx_world_field_fluids_tests` (smoke) |
-| Engine | Unreal | `Libera.EngineTests` (smoke) |
-| Engine | Godot | `engine_tests` (smoke) |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaEngineTests.Run` (smoke) |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `fluid_field` | the same test | the same test | the same test | [Tests/Engines/fluid_field.py](../../Tests/Engines/fluid_field.py) |
+| `fluid_wind` | the same test | the same test | the same test | [Tests/Engines/fluid_wind.py](../../Tests/Engines/fluid_wind.py) |
+| `gpu_fluid` | the same test | the same test | the same test | [Tests/Engines/gpu_fluid.py](../../Tests/Engines/gpu_fluid.py) |
 
 #### Scene Depth Collision (`scene-depth`)
 
@@ -1577,9 +1714,12 @@ Captures engine scene depth into a field and collides GPU particles against it (
 | --- | --- | --- |
 | Logic | .NET | `--scene-depth` (smoke), `--collide-shapes` |
 | Native | ctest | `liberafx_scene_depth_collide_tests` |
-| Engine | Unreal | `Libera.EngineTests` (smoke), `Libera.Runtime.CpuSceneDepth` |
-| Engine | Godot | `engine_tests`, `scene_depth_smoke` (smoke), `cpu_scene_depth_smoke`, `cpu_scene_depth_capture_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaEngineTests.Run` (smoke), `LiberaFx.Unity.Editor.LiberaSceneDepthVerification.RunCapture`, `LiberaFx.Unity.Editor.LiberaSceneDepthVerification.RunUrp`, `LiberaFx.Unity.Editor.LiberaCpuSceneDepthVerification.Run`, `LiberaFx.Unity.Editor.LiberaCpuSceneDepthVerification.RunCapture` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `scene_depth` | the same test | the same test | the same test | [Tests/Engines/scene_depth.py](../../Tests/Engines/scene_depth.py) |
+| `scene_depth_of_camera` (smoke) | `scene_depth_smoke` | `LiberaSceneDepthVerification.RunCapture`, `LiberaSceneDepthVerification.RunUrp` | **not asked yet**: the depth that the engine's own frame gives | by hand: reads the engine's own frame: its cameras, its post process, its depth |
+| `scene_depth_cpu` | `cpu_scene_depth_smoke`, `cpu_scene_depth_capture_smoke` | `LiberaCpuSceneDepthVerification.Run`, `LiberaCpuSceneDepthVerification.RunCapture` | `Libera.Runtime.CpuSceneDepth` | by hand: reads the engine's own frame: its cameras, its post process, its depth |
 
 #### Bake (`bake`)
 
@@ -1607,9 +1747,8 @@ Bakes fields, flow maps, SDFs and point sets to files the runtime loads instead 
 | --- | --- | --- |
 | UI | .NET | `--text-points` |
 | Logic | .NET | `--particle-samples`, `--emit-shapes` |
-| Engine | Unreal | `Libera.EngineTests` |
-| Engine | Godot | `engine_tests` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaEngineTests.Run` |
+
+Also asks: `point_set_texture`
 
 #### Shared Point Sets (`shared-point-sets`)
 
@@ -1623,9 +1762,12 @@ Bakes fields, flow maps, SDFs and point sets to files the runtime loads instead 
 | --- | --- | --- |
 | Logic | .NET | `--particle-samples`, `--dependency-graph`, `--project-settings`, `--shared-names-ui`, `--settings-fonts`, `--shared-chandelier` |
 | Native | ctest | `liberafx_shared_point_sets_tests` (smoke), `liberafx_interop_shared_point_sets_tests` |
-| Engine | Unreal | `Libera.Runtime.SharedChandelier` |
-| Engine | Godot | `shared_chandelier_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaSharedChandelierVerification.Run` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `shared_chandelier` | the same test | the same test | the same test | [Tests/Engines/shared_chandelier.py](../../Tests/Engines/shared_chandelier.py) |
+| `shared_chains` | the same test | the same test | the same test | [Tests/Engines/shared_chains.py](../../Tests/Engines/shared_chains.py) |
+| `shared_chandelier_errors` | `shared_chandelier_smoke` | `LiberaSharedChandelierVerification.Run` | `Libera.Runtime.SharedChandelier` | by hand: calls and scripts of each engine's own language |
 
 #### Point Sets in the Effect Graph (`host-point-sets`)
 
@@ -1639,9 +1781,11 @@ Point Set Sample, Read, Read Attribute, Info and Sample Curve in the Effect Grap
 | --- | --- | --- |
 | Logic | .NET | `--host-point-sets` (smoke) |
 | Native | ctest | `liberafx_builtin_math_tests` |
-| Engine | Unreal | `Libera.EngineTests` |
-| Engine | Godot | `engine_tests` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaEngineTests.Run` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `shared_directions` | the same test | the same test | the same test | [Tests/Engines/shared_directions.py](../../Tests/Engines/shared_directions.py) |
+| `engine_mesh` | the same test | the same test | the same test | [Tests/Engines/engine_mesh.py](../../Tests/Engines/engine_mesh.py) |
 
 #### Surface Edges (`surface-edges`)
 
@@ -1655,9 +1799,8 @@ The topology rule that joins points along the edges of a Point Set's surface (Su
 | --- | --- | --- |
 | Logic | .NET | `--surface-edges` (smoke) |
 | Native | ctest | `liberafx_surface_edges_tests` (smoke) |
-| Engine | Unreal | `Libera.EngineTests` |
-| Engine | Godot | `engine_tests` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaEngineTests.Run` |
+
+Also asks: `topology_ribbon`
 
 #### Point Sets and Attributes (`point-sets`)
 
@@ -1673,9 +1816,14 @@ Point Sets from meshes, skeletal meshes, particles and procedural shapes, point 
 | UI | .NET | `--point-set-viewer`, `--shape-cards`, `--emit-shapes` |
 | Logic | .NET | `--curve-uniform-hints`, `--point-set-gpu` (smoke), `--point-files`, `--gltf-file`, `--damaged-model-files`, `--point-set-morph`, `--gpu-point-set-sources` |
 | Native | ctest | `liberafx_point_set_tests` (smoke), `liberafx_point_set_basis_tests`, `liberafx_gpu_point_set_tests`, `liberafx_point_set_reuse_tests`, `liberafx_spare_point_sets_tests` |
-| Engine | Unreal | `Libera.Runtime.PointSetGpu` (smoke), `Libera.EngineTests`, `Libera.Runtime.PointSetSkeletalMesh`, `Libera.Editor.EngineMeshPreview` |
-| Engine | Godot | `point_set_gpu_smoke` (smoke), `engine_tests`, `point_set_skeletal_mesh_smoke`, `engine_mesh_preview_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaPointSetGpuVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaEngineTests.Run`, `LiberaFx.Unity.Editor.LiberaPointSetSkeletalMeshVerification.Run`, `LiberaFx.Unity.Editor.LiberaEngineMeshPreviewVerification.Run` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `point_sets` | the same test | the same test | the same test | [Tests/Engines/point_sets.py](../../Tests/Engines/point_sets.py) |
+| `gpu_point_set_source` | the same test | the same test | the same test | [Tests/Engines/gpu_point_set_source.py](../../Tests/Engines/gpu_point_set_source.py) |
+| `engine_mesh_preview` | `engine_mesh_preview_smoke` | `LiberaEngineMeshPreviewVerification.Run` | `EngineMeshPreview` | by hand: it is the preview in the editor of each engine |
+| `point_set_assets` (smoke) | `point_set_gpu_smoke` | `LiberaPointSetGpuVerification.Run` | `Libera.Runtime.PointSetGpu` | by hand: each engine's own importer and assets |
+| `skeletal_mesh_points` | `point_set_skeletal_mesh_smoke` | `LiberaPointSetSkeletalMeshVerification.Run` | `Libera.Runtime.PointSetSkeletalMesh` | by hand: each engine's own animation and skeleton |
 
 #### Engine content (`engine-content`)
 
@@ -1683,14 +1831,18 @@ Point Sets from meshes, skeletal meshes, particles and procedural shapes, point 
 
 - Depends on: `point-sets`, `splines-curves`, `matrix-transforms`
 - Used by: nothing
-- Files: `Tests/WorldFieldTests.Attach.cs`, `Tests/PointSetCompilationTests.EngineFollow.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaEngineContentTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaBlueprintAssetTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaEffectSocketAttachTests.cpp`, `Plugins/Unity/Editor/Tests/Package/LiberaEngineContentVerification.cs`, `Plugins/Godot/Tests/engine_content_attach_smoke.gd`, `Plugins/Godot/Tests/engine_content_spline_follow_smoke.gd`
+- Files: `Tests/WorldFieldTests.Attach.cs`, `Tests/PointSetCompilationTests.EngineFollow.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaEngineContentTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaBlueprintAssetTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaEffectSocketAttachTests.cpp`, `Plugins/Unity/Editor/Tests/Package/LiberaEngineContentVerification.cs`, `Plugins/Godot/Tests/engine_content_attach_smoke.gd`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--engine-content` (smoke) |
-| Engine | Unreal | `Libera.Runtime.EngineContent.SocketAttach` (smoke), `Libera.Runtime.EngineContent.SocketAttachDirect`, `Libera.Runtime.EngineContent.SplineFollow`, `Libera.Runtime.EngineContent.BlueprintCalls`, `Libera.Runtime.EngineContent.BlueprintAsset` |
-| Engine | Godot | `engine_content_attach_smoke` (smoke), `engine_content_spline_follow_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaEngineContentAttachVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaEngineContentSplineFollowVerification.Run` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `bone_attach` (smoke) | `engine_content_attach_smoke` | `LiberaEngineContentAttachVerification.Run` | `Libera.Runtime.EngineContent.SocketAttach`, `Libera.Runtime.EngineContent.SocketAttachDirect` | by hand: each engine's own animation and skeleton |
+| `spline_follow` | the same test | the same test | the same test | [Tests/Engines/spline_follow.py](../../Tests/Engines/spline_follow.py) |
+
+Also asks: `script_api`
 
 #### Event Points (`event-points`)
 
@@ -1704,9 +1856,11 @@ One-frame event points (#152): CPU particle deaths and Emit Event as a Point Set
 | --- | --- | --- |
 | Logic | .NET | `--event-points` (smoke), `--gpu-point-set-sources` |
 | Native | ctest | `liberafx_gpu_point_set_tests`, `liberafx_point_set_reuse_tests` |
-| Engine | Unreal | `Libera.EngineTests` |
-| Engine | Godot | `engine_tests` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaEngineTests.Run` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `event_points` | the same test | the same test | the same test | [Tests/Engines/event_points.py](../../Tests/Engines/event_points.py) |
+| `collide_splash` | the same test | the same test | the same test | [Tests/Engines/collide_splash.py](../../Tests/Engines/collide_splash.py) |
 
 #### Bones and Sockets as Points (`bone-points`)
 
@@ -1719,9 +1873,10 @@ One-frame event points (#152): CPU particle deaths and Emit Event as a Point Set
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Native | ctest | `liberafx_bone_points_tests` (smoke), `liberafx_bone_slot_fixture_tests` |
-| Engine | Unreal | `Libera.Runtime.BoneSlot` (smoke), `Libera.Runtime.BoneSlotFrames` |
-| Engine | Godot | `bone_slot_smoke` (smoke) |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaBoneSlotVerification.Run` (smoke) |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `bone_slot` (smoke) | `bone_slot_smoke` | `LiberaBoneSlotVerification.Run` | `Libera.Runtime.BoneSlot`, `Libera.Runtime.BoneSlotFrames` | by hand: each engine's own animation and skeleton |
 
 #### Splines and Curves (`splines-curves`)
 
@@ -1734,9 +1889,10 @@ Bezier/Catmull-Rom spline Point Sets (engine and procedural splines) with fixed-
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Native | ctest | `liberafx_point_set_curve_tests` (smoke) |
-| Engine | Unreal | `Libera.EngineTests` (smoke) |
-| Engine | Godot | `engine_tests` (smoke) |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaEngineTests.Run` (smoke) |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `point_set_engine_spline` | the same test | the same test | the same test | [Tests/Engines/point_set_engine_spline.py](../../Tests/Engines/point_set_engine_spline.py) |
 
 #### Topology (`topology`)
 
@@ -1750,9 +1906,15 @@ Topology graphs over points (chain, radial, spatial, shortest path, propagation,
 | --- | --- | --- |
 | Logic | .NET | `--topology` (smoke), `--custom-topology` |
 | Native | ctest | `liberafx_topology_tests` (smoke), `liberafx_topology_paths_tests`, `liberafx_topology_sequential_tests` |
-| Engine | Unreal | `Libera.EngineTests` (smoke), `Libera.Runtime.FieldTethers`, `Libera.Editor.GpuRibbonMaterial` |
-| Engine | Godot | `engine_tests` (smoke), `gpu_ribbon_material_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaEngineTests.Run` (smoke), `LiberaFx.Unity.Editor.LiberaGpuRibbonMaterialVerification.Run`, `LiberaFx.Unity.Editor.LiberaGpuRibbonMaterialVerification.RunUrp` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `gpu_topology` | the same test | the same test | the same test | [Tests/Engines/gpu_topology.py](../../Tests/Engines/gpu_topology.py) |
+| `topology_ribbon` | the same test | the same test | the same test | [Tests/Engines/topology_ribbon.py](../../Tests/Engines/topology_ribbon.py) |
+| `ribbon_material` | the same test | the same test | the same test | [Tests/Engines/ribbon_material.py](../../Tests/Engines/ribbon_material.py) |
+| `ribbon_with_own_material` | `gpu_ribbon_material_smoke` | `LiberaGpuRibbonMaterialVerification.Run`, `LiberaGpuRibbonMaterialVerification.RunUrp` | `GpuRibbonMaterial` | by hand: the material of the project is written in the language of each engine |
+
+Also asks: `field_tethers`
 
 #### Topology Backend (`topology-backend`)
 
@@ -1765,9 +1927,10 @@ Runtime choice (Parent / ComputeOnly) of where CPU particle topologies are built
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Native | ctest | `liberafx_topology_compute_parity_tests` (smoke), `liberafx_interop_topology_backend_tests` (smoke) |
-| Engine | Unreal | `Libera.EngineTests` (smoke) |
-| Engine | Godot | `engine_tests` (smoke) |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaEngineTests.Run` (smoke) |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `topology_compute` | the same test | the same test | the same test | [Tests/Engines/topology_compute.py](../../Tests/Engines/topology_compute.py) |
 
 ### Rendering
 
@@ -1784,9 +1947,11 @@ Mandatory Render Graph between simulation and renderers: contract, compilation, 
 | --- | --- | --- |
 | Logic | .NET | `--render-graph` (smoke), `--editor-checks` |
 | Native | ctest | `liberafx_render_graph_tests` (smoke), `liberafx_render_queue_tests` |
-| Engine | Unreal | `Libera.Runtime.Rendering.NativePrimitiveContracts` (smoke), `Libera.Runtime.Rendering.OpaqueBatchCompatibility`, `Libera.Runtime.Rendering.RealRhiAcceptance`, `Libera.Render.CompilingMaterial`, `Libera.Render.CompilingMaterialTold`, `Libera.Render.MaterialsOnDemand`, `Libera.Render.PostProcessReady`, `Libera.Runtime.Spawnable.GeneratedDrawFramebuffer` |
-| Engine | Godot | `real_graphics_render_smoke` (smoke) |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunInstancingParity`, `LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunOrdering`, `LiberaFx.Unity.Editor.LiberaFxSpawnableRenderVerification.Run` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `instanced_draws` (smoke) | `real_graphics_render_smoke` | `LiberaFxRenderSubmissionVerification.Run`, `LiberaFxRenderSubmissionVerification.RunInstancingParity`, `LiberaFxRenderSubmissionVerification.RunOrdering`, `LiberaFxSpawnableRenderVerification.Run` | `Libera.Runtime.Rendering.NativePrimitiveContracts`, `Libera.Runtime.Rendering.RealRhiAcceptance`, `Libera.Runtime.Spawnable.GeneratedDrawFramebuffer`, `Libera.Runtime.Rendering.OpaqueBatchCompatibility` | by hand: shaders and draws that each plugin writes for its engine |
+| `compiling_materials` | no such feature: Unreal compiles materials while it draws | no such feature: Unreal compiles materials while it draws | `Libera.Render.CompilingMaterial`, `Libera.Render.CompilingMaterialTold`, `Libera.Render.MaterialsOnDemand`, `Libera.Render.PostProcessReady`, `PreviewMaterialReady` | by hand: runs in the engine's own threads and frame |
 
 #### Particle Materials (`particle-material`)
 
@@ -1794,15 +1959,16 @@ Material bindings, per-particle material parameters and Render Graph colour pass
 
 - Depends on: `render-graph`, `engine-resources`
 - Used by: `model-renderers`, `sprite-material`
-- Files: `Plugins/Unity/Editor/Tests/Renderer/LiberaParticleMaterialVerification.cs.meta`, `Plugins/Unity/Runtime/Resources/LiberaParticleCustom.hlsl.meta`, `Plugins/Unity/Runtime/Resources/LiberaPixelProgram.hlsl.meta`, `Editor/Models/Graph/ParticleMaterialBindings.cs`, `Editor/Models/Graph/GpuRibbonValues.cs`, `Editor/Models/Graph/ParticleMaterialWriteSchema.cs`, `Converter/Cpu/ParticleMaterialCompilation.cs`, `Converter/Cpu/ParticleMaterialRenderCompilation.cs`, `Editor/Services/Assets/ParticleMaterialBindingAuthoring.cs`, `Core/Source/Particles/LbInteropCpuParticles.cpp`, `Core/include/liberafx/engine/Procedural/LbParticleMaterial.h`, `Editor/Views/Graph/ParticleMaterialBindingsView.cs`, `Tests/MaterialAuthoringTests.cs`, `Tests/AssetAuthoringTests.cs`, `Tests/ParticleMaterialTests.cs`, `Tests/ParticleMaterialBindingTests.cs`, `Tests/CopiedMaterialTests.cs`, `Converter/Cpu/PackageReferences.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaParticleMaterialRhiTests.cpp`, `Plugins/Godot/Tests/particle_material_smoke.gd`, `Plugins/Godot/Tests/material_smoke.gd`, `Plugins/Unity/Editor/Tests/Renderer/LiberaParticleMaterialVerification.cs`, `Editor/Assets/Nodes/CpuParticleSetMaterial*.json`, `Editor/Assets/Nodes/CpuParticleInputMaterial.json`, `Editor/Assets/Nodes/EngineMaterial.json`
+- Files: `Plugins/Unity/Runtime/Resources/LiberaParticleCustom.hlsl.meta`, `Plugins/Unity/Runtime/Resources/LiberaPixelProgram.hlsl.meta`, `Editor/Models/Graph/ParticleMaterialBindings.cs`, `Editor/Models/Graph/GpuRibbonValues.cs`, `Editor/Models/Graph/ParticleMaterialWriteSchema.cs`, `Converter/Cpu/ParticleMaterialCompilation.cs`, `Converter/Cpu/ParticleMaterialRenderCompilation.cs`, `Editor/Services/Assets/ParticleMaterialBindingAuthoring.cs`, `Core/Source/Particles/LbInteropCpuParticles.cpp`, `Core/include/liberafx/engine/Procedural/LbParticleMaterial.h`, `Editor/Views/Graph/ParticleMaterialBindingsView.cs`, `Tests/MaterialAuthoringTests.cs`, `Tests/AssetAuthoringTests.cs`, `Tests/ParticleMaterialTests.cs`, `Tests/ParticleMaterialBindingTests.cs`, `Tests/CopiedMaterialTests.cs`, `Converter/Cpu/PackageReferences.cs`, `Plugins/Godot/Tests/material_smoke.gd`, `Editor/Assets/Nodes/CpuParticleSetMaterial*.json`, `Editor/Assets/Nodes/CpuParticleInputMaterial.json`, `Editor/Assets/Nodes/EngineMaterial.json`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | UI | .NET | `--material-authoring` (smoke) |
 | Logic | .NET | `--copied-material`, `--cpu-particles`, `--editor-checks` |
-| Engine | Unreal | `Libera.Runtime.ParticleMaterial.RealRhi` (smoke) |
-| Engine | Godot | `particle_material_smoke`, `material_smoke` (smoke) |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaParticleMaterialVerification.Run` (smoke) |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `particle_material` (smoke) | the same test | the same test | the same test | [Tests/Engines/particle_material.py](../../Tests/Engines/particle_material.py) |
 
 #### Vertex Animation (`vertex-animation`)
 
@@ -1817,9 +1983,10 @@ Models that move from a texture: the baked file, the texture in an engine's axes
 | --- | --- | --- |
 | Logic | .NET | `--vertex-animation`, `--vertex-animation-card`, `--finished-textures`, `--damaged-model-files`, `--shader-sdk` |
 | Native | ctest | `liberafx_vertex_animation_tests` (smoke), `liberafx_vertex_animation_shader_current` |
-| Engine | Unreal | `Libera.EngineTests` |
-| Engine | Godot | `engine_tests` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaEngineTests.Run` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `vertex_animation` | the same test | the same test | the same test | [Tests/Engines/vertex_animation.py](../../Tests/Engines/vertex_animation.py) |
 
 #### Sprites, Flipbooks and Sprite Material (`sprite-material`)
 
@@ -1827,7 +1994,7 @@ CPU/GPU sprite renderers, sprite editor/composition, atlas and flipbook (cur/nex
 
 - Depends on: `render-graph`, `particle-material`, `cpu-particles`, `gpu-particles`
 - Used by: `direct-draw`, `shared-libraries`
-- Files: `Core/include/liberafx/renderer/Sprite.h`, `Core/tests/cmake/sprite-material.cmake`, `Plugins/Unreal/LiberaRuntimeForUnreal/Content/Materials/M_LiberaSprite_*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Content/Materials/MF_Libera*`, `Core/Source/Interop/LbInteropParticleSprite.cpp`, `Core/Source/Interop/LbInteropCpuSpriteGpu.cpp`, `Plugins/Unity/Runtime/Interop/LiberaFxNativeParticleSprite.cs`, `Editor/Services/Sprite/**`, `Core/Source/Renderer/Sprite/LbParticleSprite.cpp`, `Core/Source/Interop/LbInteropSprite.cpp`, `Core/include/liberafx/engine/Renderer/LbParticleSprite.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/Sprite/LbUnrealParticleSprite.cpp`, `Core/Shared/Shaders/ParticleSprite/**`, `Core/Shared/Shaders/SpriteMaterial/**`, `Core/Shared/Shaders/GpuSpriteInstances/**`, `Editor/Views/Sprite/**`, `Editor/ViewModels/Panels/Sprite*.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Procedural/LiberaSpriteMaterials.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderCpuSprites.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderDrawBatch.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSharedMaterials.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaOwnMaterials.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSharedMaterialTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaCpuSpriteInstances.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaCpuSpriteGpuParityTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaCpuSpriteBatches.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaCpuSpriteBatchTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaDrawBatchPixelTests.cpp`, `docs/design/draw-batching.md`, `Core/include/liberafx/engine/Renderer/LbDrawBatches.h`, `Core/include/liberafx/renderer/DrawBatches.h`, `Core/Source/Renderer/LbDrawBatches.cpp`, `Core/Source/Interop/LbInteropDrawBatches.cpp`, `Core/tests/Renderer/DrawBatchesTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/LbUnrealDrawBatches.cpp`, `docs/design/shared-materials.md`, `docs/design/ribbon-materials.md`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaParticleSprite.ush`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaSpriteMaterial.ush`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuSpriteInstances.usf`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Assets/LiberaCpuSpriteAlphaCandidate.*`, `Plugins/Godot/src/Renderer/Sprite/LiberaFxGodotSprites.*`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuSprites.cpp`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuCpuSprites*`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuBatchUploads.h`, `Plugins/Godot/src/Renderer/Sprite/LiberaFxGodotCpuSpritesGpu.cpp`, `Plugins/Godot/src/Renderer/Sprite/LiberaFxGodotCpuSpriteBatches.*`, `Plugins/Godot/Tests/draw_batching_smoke.gd`, `Plugins/Godot/Tests/draw_batching_timing_smoke.gd`, `Plugins/Unity/Runtime/Renderer/Sprite/LiberaFxCpuSpriteBatches.cs`, `Plugins/Unity/Runtime/Interop/LiberaFxNativeDrawBatches.cs`, `Plugins/Unity/Editor/Tests/Renderer/LiberaDrawBatchingVerification.cs`, `Plugins/Unity/Runtime/Host/LiberaFxSharedSimulation.cs`, `Plugins/Godot/src/Player/LiberaFxGodot.cpp`, `Tests/EngineComparisonFixtures.cs`, `Plugins/Godot/Tests/cpu_sprite_gpu_parity_smoke.gd`, `Plugins/Unity/Editor/Tests/Renderer/Sprite/LiberaCpuSpriteGpuParityVerification.cs`, `Plugins/Unity/Runtime/Renderer/Sprite/LiberaFxCpuSpriteGpu.cs`, `Core/Shared/Shaders/GpuInstanceReach/**`, `Plugins/Unity/Runtime/Resources/LiberaGpuInstanceReach.compute`, `Plugins/Godot/src/Gpu/Shaders/LiberaGpuInstanceReach.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuInstanceReach.usf`, `Plugins/Unity/Editor/Tests/Renderer/LiberaSplitScreenVerification.cs`, `Plugins/Unity/Runtime/Renderer/LiberaFxCpuParticleRenderInstance.Gpu.cs`, `Plugins/Unity/Runtime/Interop/LiberaFxNativeCpuSpriteGpu.cs`, `Plugins/Godot/src/Gpu/Shaders/LiberaSpriteMaterial.*`, `Plugins/Godot/src/Gpu/Shaders/LiberaGpuSpriteInstances.*`, `Plugins/Godot/shaders/**`, `Plugins/Unity/Runtime/LiberaParticleSprite.hlsl`, `Plugins/Unity/Runtime/LiberaSprite.hlsl`, `Plugins/Unity/Runtime/LiberaSpriteMaterial.hlsl`, `Plugins/Unity/Runtime/Renderer/Sprite/LiberaFxSpriteMaterial.cs`, `Plugins/Unity/Runtime/Renderer/Sprite/LiberaFxParticleSpriteAnimation.cs`, `Plugins/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Sprite.cs`, `Plugins/Unity/Runtime/Resources/LiberaSprite*`, `Plugins/Unity/Runtime/Resources/LiberaGpuSpriteInstances.compute`, `Tests/ParticleSpriteAnimationTests.cs`, `Tests/SpriteCompositionTests.cs`, `Tests/SpriteEditorTests.cs`, `Core/tests/Renderer/Sprite/ParticleSpriteTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/Tests/LiberaGpuParticleSpriteTests.inl`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaParticleSpriteTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaCpuSpriteAlphaCandidateTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaLitSpriteTests.cpp`, `Plugins/Godot/Tests/sprite_smoke.gd`, `Plugins/Godot/Tests/sprite_flipbook_material_smoke.gd`, `Plugins/Godot/Tests/lit_sprite_smoke.gd`, `Plugins/Unity/Editor/Tests/Renderer/Sprite/LiberaLitSpriteVerification.cs`, `Plugins/Unity/Editor/Tests/Renderer/Sprite/LiberaFxParticleSpriteCameraVerification.cs`, `Editor/Assets/Nodes/CpuParticleSpriteDraw.json`, `Editor/Assets/Nodes/GpuParticleSpriteRenderer.json`
+- Files: `Core/include/liberafx/renderer/Sprite.h`, `Core/tests/cmake/sprite-material.cmake`, `Plugins/Unreal/LiberaRuntimeForUnreal/Content/Materials/M_LiberaSprite_*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Content/Materials/MF_Libera*`, `Core/Source/Interop/LbInteropParticleSprite.cpp`, `Core/Source/Interop/LbInteropCpuSpriteGpu.cpp`, `Plugins/Unity/Runtime/Interop/LiberaFxNativeParticleSprite.cs`, `Editor/Services/Sprite/**`, `Core/Source/Renderer/Sprite/LbParticleSprite.cpp`, `Core/Source/Interop/LbInteropSprite.cpp`, `Core/include/liberafx/engine/Renderer/LbParticleSprite.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/Sprite/LbUnrealParticleSprite.cpp`, `Core/Shared/Shaders/ParticleSprite/**`, `Core/Shared/Shaders/SpriteMaterial/**`, `Core/Shared/Shaders/GpuSpriteInstances/**`, `Editor/Views/Sprite/**`, `Editor/ViewModels/Panels/Sprite*.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Procedural/LiberaSpriteMaterials.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderCpuSprites.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderDrawBatch.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSharedMaterials.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaOwnMaterials.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSharedMaterialTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaCpuSpriteInstances.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaCpuSpriteGpuParityTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaCpuSpriteBatches.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaCpuSpriteBatchTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaDrawBatchPixelTests.cpp`, `docs/design/draw-batching.md`, `Core/include/liberafx/engine/Renderer/LbDrawBatches.h`, `Core/include/liberafx/renderer/DrawBatches.h`, `Core/Source/Renderer/LbDrawBatches.cpp`, `Core/Source/Interop/LbInteropDrawBatches.cpp`, `Core/tests/Renderer/DrawBatchesTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/LbUnrealDrawBatches.cpp`, `docs/design/shared-materials.md`, `docs/design/ribbon-materials.md`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaParticleSprite.ush`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaSpriteMaterial.ush`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuSpriteInstances.usf`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Assets/LiberaCpuSpriteAlphaCandidate.*`, `Plugins/Godot/src/Renderer/Sprite/LiberaFxGodotSprites.*`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuSprites.cpp`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuCpuSprites*`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuBatchUploads.h`, `Plugins/Godot/src/Renderer/Sprite/LiberaFxGodotCpuSpritesGpu.cpp`, `Plugins/Godot/src/Renderer/Sprite/LiberaFxGodotCpuSpriteBatches.*`, `Plugins/Godot/Tests/draw_batching_smoke.gd`, `Plugins/Godot/Tests/draw_batching_timing_smoke.gd`, `Plugins/Unity/Runtime/Renderer/Sprite/LiberaFxCpuSpriteBatches.cs`, `Plugins/Unity/Runtime/Interop/LiberaFxNativeDrawBatches.cs`, `Plugins/Unity/Editor/Tests/Renderer/LiberaDrawBatchingVerification.cs`, `Plugins/Unity/Runtime/Host/LiberaFxSharedSimulation.cs`, `Plugins/Godot/src/Player/LiberaFxGodot.cpp`, `Tests/EngineComparisonFixtures.cs`, `Plugins/Godot/Tests/cpu_sprite_gpu_parity_smoke.gd`, `Plugins/Unity/Editor/Tests/Renderer/Sprite/LiberaCpuSpriteGpuParityVerification.cs`, `Plugins/Unity/Runtime/Renderer/Sprite/LiberaFxCpuSpriteGpu.cs`, `Core/Shared/Shaders/GpuInstanceReach/**`, `Plugins/Unity/Runtime/Resources/LiberaGpuInstanceReach.compute`, `Plugins/Godot/src/Gpu/Shaders/LiberaGpuInstanceReach.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuInstanceReach.usf`, `Plugins/Unity/Editor/Tests/Renderer/LiberaSplitScreenVerification.cs`, `Plugins/Unity/Runtime/Renderer/LiberaFxCpuParticleRenderInstance.Gpu.cs`, `Plugins/Unity/Runtime/Interop/LiberaFxNativeCpuSpriteGpu.cs`, `Plugins/Godot/src/Gpu/Shaders/LiberaSpriteMaterial.*`, `Plugins/Godot/src/Gpu/Shaders/LiberaGpuSpriteInstances.*`, `Plugins/Godot/shaders/**`, `Plugins/Unity/Runtime/LiberaParticleSprite.hlsl`, `Plugins/Unity/Runtime/LiberaSprite.hlsl`, `Plugins/Unity/Runtime/LiberaSpriteMaterial.hlsl`, `Plugins/Unity/Runtime/Renderer/Sprite/LiberaFxSpriteMaterial.cs`, `Plugins/Unity/Runtime/Renderer/Sprite/LiberaFxParticleSpriteAnimation.cs`, `Plugins/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Sprite.cs`, `Plugins/Unity/Runtime/Resources/LiberaSprite*`, `Plugins/Unity/Runtime/Resources/LiberaGpuSpriteInstances.compute`, `Tests/ParticleSpriteAnimationTests.cs`, `Tests/SpriteCompositionTests.cs`, `Tests/SpriteEditorTests.cs`, `Core/tests/Renderer/Sprite/ParticleSpriteTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaCpuSpriteAlphaCandidateTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaLitSpriteTests.cpp`, `Plugins/Godot/Tests/lit_sprite_smoke.gd`, `Plugins/Unity/Editor/Tests/Renderer/Sprite/LiberaLitSpriteVerification.cs`, `Editor/Assets/Nodes/CpuParticleSpriteDraw.json`, `Editor/Assets/Nodes/GpuParticleSpriteRenderer.json`
 - Translations: `Sprite.*`
 
 | Layer | Kind | Tests |
@@ -1835,9 +2002,18 @@ CPU/GPU sprite renderers, sprite editor/composition, atlas and flipbook (cur/nex
 | UI | .NET | `--sprite-editor` |
 | Logic | .NET | `--particle-sprite` (smoke), `--sprite-composition` |
 | Native | ctest | `liberafx_particle_sprite_tests` (smoke), `liberafx_draw_batches_tests` |
-| Engine | Unreal | `Libera.GPU.Render.ParticleSpriteAnimation`, `Libera.Render.LitSprites`, `Libera.Runtime.ParticleSpriteAnimation` (smoke), `Libera.Runtime.Scene.SpriteAtlasSampling`, `Libera.Runtime.Rendering.CpuSpriteNativePrimitive`, `Libera.Runtime.Private.CpuSpriteAlphaCandidate`, `Libera.GPU.CpuSprites.Parity`, `Libera.Runtime.DrawBatching`, `Libera.Runtime.KeptRenderData`, `Libera.Runtime.EngineContent.SocketAttach`, `Libera.Runtime.VisibilitySkip`, `Libera.Runtime.VisibilityLateRender` |
-| Engine | Godot | `sprite_smoke` (smoke), `sprite_flipbook_material_smoke`, `lit_sprite_smoke`, `cpu_sprite_gpu_parity_smoke`, `draw_batching_smoke`, `engine_content_attach_smoke`, `bounds_smoke`, `visibility_skip_smoke`, `second_view_smoke` |
-| Engine | Unity | `LiberaFxParticleSpriteCameraVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaLitSpriteVerification.Run`, `LiberaFx.Unity.Editor.LiberaCpuSpriteGpuParityVerification.Run`, `LiberaFx.Unity.Editor.LiberaDrawBatchingVerification.Run`, `LiberaFx.Unity.Editor.LiberaSplitScreenVerification.Run`, `LiberaFx.Unity.Editor.LiberaEngineContentAttachVerification.Run`, `LiberaFx.Unity.Editor.LiberaVisibilitySkipVerification.Run`, `LiberaFx.Unity.Editor.LiberaEngineTests.Run`, `LiberaFx.Unity.Editor.LiberaUnitsVerification.Run` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `bounds` | the same test | the same test | the same test | [Tests/Engines/bounds.py](../../Tests/Engines/bounds.py) |
+| `visibility_skip` | `visibility_skip_smoke`, `second_view_smoke` | `LiberaVisibilitySkipVerification.Run` | `Libera.Runtime.VisibilitySkip`, `Libera.Runtime.VisibilityLateRender` | by hand: it counts the work and reads the buffers of each engine; the picture is the same |
+| `cpu_sprites_on_gpu` | `cpu_sprite_gpu_parity_smoke` | `LiberaCpuSpriteGpuParityVerification.Run` | `Libera.GPU.CpuSprites.Parity`, `Libera.GPU.CpuSprites.Batch`, `Libera.Runtime.Private.CpuSpriteAlphaCandidate` | by hand: it counts the work and reads the buffers of each engine; the picture is the same |
+| `draw_batching` | `draw_batching_smoke` | `LiberaDrawBatchingVerification.Run` | `Libera.Runtime.DrawBatching` | by hand: shaders and draws that each plugin writes for its engine |
+| `split_screen` | **not asked yet**: the work for two cameras beside one | `LiberaSplitScreenVerification.Run` | **not asked yet**: the work for two cameras beside one | by hand: it counts the work and reads the buffers of each engine; the picture is the same |
+| `lit_sprites` | `lit_sprite_smoke` | `LiberaLitSpriteVerification.Run` | `Libera.Render.LitSprites` | by hand: the materials of the project are written in the language of each engine |
+| `sprite_sheets` (smoke) | the same test | the same test | the same test | [Tests/Engines/sprite_sheets.py](../../Tests/Engines/sprite_sheets.py) |
+
+Also asks: `bone_attach`, `units`, `cpu_render_submission`, `frame_snapshots`, `many_renderers`
 
 #### Shared Libraries (Sprite Animation, Point Set) (`shared-libraries`)
 
@@ -1852,9 +2028,15 @@ CPU/GPU sprite renderers, sprite editor/composition, atlas and flipbook (cur/nex
 | UI | .NET | `--sprite-editor` |
 | Logic | .NET | `--shared-libraries` (smoke), `--particle-sprite`, `--dependency-graph`, `--point-set-gpu` |
 | Native | ctest | `liberafx_package_library_tests` (smoke) |
-| Engine | Unreal | `Libera.Runtime.ParticleSpriteAnimation` (smoke), `Libera.GPU.Render.ParticleSpriteAnimation`, `Libera.Runtime.PointSetGpu`, `Libera.Runtime.LibraryBundle`, `Libera.Runtime.LibraryMove`, `Libera.Runtime.LibraryPendingStop`, `Libera.Runtime.LibraryScale` |
-| Engine | Godot | `sprite_smoke` (smoke), `point_set_gpu_smoke`, `import_record_smoke`, `library_bundle_smoke`, `library_bundle_move_smoke`, `record_repair_smoke` |
-| Engine | Unity | `LiberaFxParticleSpriteCameraVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaPointSetGpuVerification.Run`, `LiberaFx.Unity.Editor.LiberaLibraryBundleVerification.Run`, `LiberaFx.Unity.Editor.LiberaLibraryBundleVerification.RunScale` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `library_bundle` | `library_bundle_smoke` | `LiberaLibraryBundleVerification.Run` | `Libera.Runtime.LibraryBundle`, `Libera.Runtime.LibraryPendingStop` | by hand: each engine's own importer and assets |
+| `library_moves` | `library_bundle_move_smoke` | **not asked yet**: an import again after the library moved | `Libera.Runtime.LibraryMove` | by hand: each engine's own importer and assets |
+| `library_scale` | **not asked yet**: an import beside a thousand libraries | `LiberaLibraryBundleVerification.RunScale` | `Libera.Runtime.LibraryScale` | by hand: each engine's own importer and assets |
+| `import_record` | `import_record_smoke`, `record_repair_smoke` | no such feature: Godot's record of an import | no such feature: Godot's record of an import | by hand: each engine's own importer and assets |
+
+Also asks: `sprite_sheets` (smoke), `point_set_assets`
 
 #### Model Renderers (`model-renderers`)
 
@@ -1862,14 +2044,20 @@ CPU particle model draw and the GPU mesh renderer: per-instance custom data, mat
 
 - Depends on: `render-graph`, `cpu-particles`, `particle-material`, `gpu-particles`
 - Used by: `direct-draw`, `vertex-animation`
-- Files: `Converter/Cpu/ParticleModelPayload.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderCpuModels.cpp`, `Plugins/Unity/Runtime/Renderer/Model/LiberaFxCpuModelRenderer.cs`, `Tests/ModelDrawTests.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaModelDrawTests.cpp`, `Plugins/Godot/Tests/model_draw_smoke.gd`, `Plugins/Unity/Editor/Tests/Renderer/Model/LiberaFxModelDrawVerification.cs`, `Core/Shared/Shaders/GpuModelInstances/**`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuModelRenderer.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuCpuSprites.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuCpuSpriteBounds.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuAsyncReadback.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/Tests/LiberaGpuAsyncReadbackTests.cpp`, `Tools/Stress-UnrealReadbacks.py`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Gpu/LiberaGpuCpuSprites.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuModel*`, `Plugins/Godot/src/Gpu/Shaders/LiberaGpuModelInstances.*`, `Plugins/Unity/Runtime/LiberaGpuModel.hlsl`, `Plugins/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Model.cs`, `Plugins/Unity/Runtime/Resources/LiberaGpuModelInstances.compute`, `Tests/GpuModelRendererTests.cs`, `Tests/DrivenModelMaterialTests.cs`, `Plugins/Godot/Tests/driven_model_material_smoke.gd`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGpuModelTests.cpp`, `Plugins/Godot/Tests/shared_material_smoke.gd`, `Plugins/Unity/Editor/Tests/Renderer/Model/LiberaGpuModelVerification.cs`, `Plugins/Unity/Runtime/Resources/LiberaProceduralGpuModel.shader`, `Plugins/Godot/Tests/gpu_procedural_model_smoke.gd`, `Editor/Models/Graph/RendererInputs.cs`, `Editor/Assets/Nodes/CpuParticleInputModel.json`, `Editor/Assets/Nodes/CpuParticleModelDraw.json`, `Editor/Assets/Nodes/GpuParticleModelRenderer.json`, `Plugins/Unity/Runtime/Renderer/Model/LiberaFxCpuModelRenderer.Gpu.cs`, `Plugins/Unity/Runtime/Renderer/Model/LiberaFxCpuModelExpansion.cs`, `Plugins/Unity/Runtime/Resources/LiberaCpuModelExpand.compute`, `Plugins/Unity/Editor/Tests/Renderer/Model/LiberaCpuModelGpuVerification.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaInstancedUsage.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderCpuModelsGpu.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderDrawBatch.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaCpuSpriteBatches.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaModelBatchPixelTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaCpuModelRouteTests.cpp`
+- Files: `Converter/Cpu/ParticleModelPayload.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderCpuModels.cpp`, `Plugins/Unity/Runtime/Renderer/Model/LiberaFxCpuModelRenderer.cs`, `Tests/ModelDrawTests.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaModelDrawTests.cpp`, `Plugins/Unity/Editor/Tests/Renderer/Model/LiberaFxModelDrawVerification.cs`, `Core/Shared/Shaders/GpuModelInstances/**`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuModelRenderer.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuCpuSprites.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuCpuSpriteBounds.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuAsyncReadback.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/Tests/LiberaGpuAsyncReadbackTests.cpp`, `Tools/Stress-UnrealReadbacks.py`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Gpu/LiberaGpuCpuSprites.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuModel*`, `Plugins/Godot/src/Gpu/Shaders/LiberaGpuModelInstances.*`, `Plugins/Unity/Runtime/LiberaGpuModel.hlsl`, `Plugins/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Model.cs`, `Plugins/Unity/Runtime/Resources/LiberaGpuModelInstances.compute`, `Tests/GpuModelRendererTests.cs`, `Tests/DrivenModelMaterialTests.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGpuModelTests.cpp`, `Plugins/Godot/Tests/shared_material_smoke.gd`, `Plugins/Unity/Runtime/Resources/LiberaProceduralGpuModel.shader`, `Editor/Models/Graph/RendererInputs.cs`, `Editor/Assets/Nodes/CpuParticleInputModel.json`, `Editor/Assets/Nodes/CpuParticleModelDraw.json`, `Editor/Assets/Nodes/GpuParticleModelRenderer.json`, `Plugins/Unity/Runtime/Renderer/Model/LiberaFxCpuModelRenderer.Gpu.cs`, `Plugins/Unity/Runtime/Renderer/Model/LiberaFxCpuModelExpansion.cs`, `Plugins/Unity/Runtime/Resources/LiberaCpuModelExpand.compute`, `Plugins/Unity/Editor/Tests/Renderer/Model/LiberaCpuModelGpuVerification.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaInstancedUsage.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderCpuModelsGpu.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderDrawBatch.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaCpuSpriteBatches.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaModelBatchPixelTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaCpuModelRouteTests.cpp`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--model-draw`, `--model-material-animation`, `--gpu-model` (smoke), `--driven-model-material` |
-| Engine | Unreal | `Libera.Editor.ModelDraw.CubePackage` (smoke), `Libera.Editor.ModelDraw.SavedScenePlay`, `Libera.Editor.ModelDraw.CpuModelRoutes`, `Libera.Runtime.ModelBatching`, `Libera.EngineTests` (smoke), `Libera.Editor.GpuModelDrivenMaterial` (smoke), `Libera.Editor.GpuProceduralModel`, `Libera.GPU.AsyncReadback.QueuedCopy`, `Libera.GPU.AsyncReadback.SpriteBoundsSlots`, `Libera.GPU.AsyncReadback.InstanceReach` |
-| Engine | Godot | `model_draw_smoke` (smoke), `engine_tests` (smoke), `driven_model_material_smoke` (smoke), `gpu_procedural_model_smoke`, `shared_material_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxModelDrawVerification.RunBatch` (smoke), `LiberaFx.Unity.Editor.LiberaCpuModelGpuVerification.Run`, `LiberaFx.Unity.Editor.LiberaFxModelDrawVerification.RunMaterialAnimationBatch`, `LiberaFx.Unity.Editor.LiberaFxModelDrawVerification.VerifySavedScene`, `LiberaFx.Unity.Editor.LiberaFxModelDrawVerification.VerifySavedMaterialAnimation`, `LiberaFx.Unity.Editor.LiberaEngineTests.Run` (smoke), `LiberaFx.Unity.Editor.LiberaGpuModelVerification.RunDrivenMaterial` (smoke), `LiberaFx.Unity.Editor.LiberaGpuModelVerification.RunProceduralModel`, `LiberaFx.Unity.Editor.LiberaGpuModelVerification.RunProceduralModelDirect3D12` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `gpu_model` | the same test | the same test | the same test | [Tests/Engines/gpu_model.py](../../Tests/Engines/gpu_model.py) |
+| `shared_materials` | `shared_material_smoke` | **not asked yet**: as many copies of a material as templates | `Libera.Render.SharedMaterials` | by hand: what each engine allocates and frees |
+| `models_drawn` (smoke) | the same test | the same test | the same test | [Tests/Engines/models_drawn.py](../../Tests/Engines/models_drawn.py) |
+| `saved_scene` | **not asked yet**: an effect in a scene that was saved and loaded again | `LiberaFxModelDrawVerification.RunBatch`, `LiberaFxModelDrawVerification.VerifySavedScene` | `ModelDraw.SavedScenePlay` | by hand: every engine saves and loads its scenes in its own way |
+| `cpu_models_on_gpu` | **not asked yet**: CPU models through the GPU against the CPU way | `LiberaCpuModelGpuVerification.Run` | `ModelDraw.CpuModelRoutes`, `Libera.Runtime.ModelBatching` | by hand: it counts the work and reads the buffers of each engine; the picture is the same |
+| `readback_order` | no such feature: Unreal's readback object | no such feature: Unreal's readback object | `Libera.GPU.AsyncReadback.QueuedCopy`, `Libera.GPU.AsyncReadback.SpriteBoundsSlots`, `Libera.GPU.AsyncReadback.InstanceReach` | by hand: what each engine allocates and frees |
 
 #### Ribbon Renderer (`ribbon`)
 
@@ -1877,16 +2065,21 @@ CPU / GPU / Direct Ribbon Renderer cards drawing point lists, histories and topo
 
 - Depends on: `render-graph`, `cpu-particles`, `topology`
 - Used by: `direct-draw`, `samples`, `topology-backend`, `visual-checks`
-- Files: `Core/include/liberafx/renderer/Ribbon.h`, `Core/tests/cmake/ribbon.cmake`, `Core/Source/Renderer/Ribbon/LbRibbonTrail.h`, `Core/Source/Renderer/LbDrawDescriptionRibbon.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/LbUnrealDrawDescriptionRibbon.cpp`, `docs/design/ribbon-profile.md`, `Editor/Models/Graph/CpuRibbonWidthProfile.cs`, `Editor/Models/Graph/RibbonRendererSchema.cs`, `Tests/RibbonTestGraphs.cs`, `Editor/Assets/Nodes/CpuParticleRibbonRenderer.json`, `Editor/Assets/Nodes/GpuParticleRibbonRenderer.json`, `Converter/Cpu/RibbonRendererCompiler.cs`, `Core/Source/Renderer/Ribbon/LbRibbonDraw.cpp`, `Core/Source/Renderer/Ribbon/LbRibbonInterpolate.*`, `Core/Source/Renderer/Ribbon/LbRibbonProfile.cpp`, `Core/Source/Renderer/Ribbon/LbRibbonTopology.cpp`, `Core/Source/Renderer/Ribbon/LbRibbonFrame.h`, `Core/Source/Renderer/Ribbon/LbRibbonCountsInternal.h`, `Core/include/liberafx/engine/Renderer/LbRibbonProfile.h`, `Core/include/liberafx/engine/Renderer/LbRibbonUv.h`, `Core/include/liberafx/engine/Topology/LbTopologyRibbon.h`, `Core/include/liberafx/engine/Renderer/LbRibbonAdapter.h`, `Core/include/liberafx/engine/Renderer/LbRibbonAdapterDefinition.h`, `Core/include/liberafx/engine/Renderer/LbRibbonPointGroups.h`, `Core/include/liberafx/engine/Renderer/LbRibbonStrip.h`, `Core/include/liberafx/engine/Renderer/LbRibbonHostUpdate.h`, `Core/include/liberafx/engine/Renderer/LbRibbonParticleValues.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/Ribbon/LbUnrealRibbonDraw.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/Ribbon/LbUnrealRibbonProfile.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/Ribbon/LbUnrealRibbonTopology.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/Ribbon/LbUnrealRibbonInterpolate.cpp`, `Core/Shared/Shaders/GpuTopologyDraw/**`, `Core/Shared/Shaders/GpuTopologyRender/**`, `Core/Shared/Shaders/GpuShared/RibbonStripLength.lsl`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuTopologyDraw.usf`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuTopologyRender.usf`, `Plugins/Godot/src/Gpu/Shaders/LiberaGpuTopologyRender.*`, `Plugins/Unity/Runtime/Resources/LiberaGpuTopologyRender.compute`, `Plugins/Godot/src/Gpu/Shaders/LiberaGpuTopologyDraw.*`, `Plugins/Unity/Runtime/Resources/LiberaGpuTopologyDraw.shader`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaRibbonRenderer.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaRibbonMaterial.ush`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuRibbonValues.usf`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaMaterialValues.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Content/Materials/M_LiberaRibbon*`, `Plugins/Godot/src/Renderer/Ribbon/LiberaFxGodotRibbon.*`, `Plugins/Godot/src/Renderer/Ribbon/LiberaFxGodotRibbonMaterial.*`, `Plugins/Unity/Runtime/Renderer/Ribbon/LiberaFxRibbonValues.cs`, `Plugins/Unity/Runtime/Resources/LiberaRibbonValues.hlsl`, `Plugins/Unity/Runtime/Resources/LiberaDrawParticle.hlsl`, `Plugins/Unity/Runtime/Resources/LiberaEngineMesh.hlsl`, `Core/Shared/Shaders/GpuShared/RibbonMaterialValues.lsl`, `Core/Shared/Shaders/GpuShared/RibbonParticleRows.lsl`, `Core/Shared/Shaders/GpuShared/RibbonPointValues.lsl`, `Core/Shared/Shaders/GpuShared/LinkRandom.lsl`, `Plugins/Unity/Runtime/Renderer/Ribbon/LiberaFxRibbon.cs`, `Plugins/Unity/Runtime/Renderer/Ribbon/LiberaFxRibbon.Views.cs`, `Plugins/Godot/src/Renderer/Ribbon/LiberaFxGodotRibbonViews.cpp`, `Tests/RibbonRendererCompilerTests.cs`, `Core/tests/Renderer/Ribbon/RibbonDrawTests.cpp`, `Core/tests/Renderer/Ribbon/RibbonLoopTests.cpp`, `Core/tests/Renderer/Ribbon/RibbonInterpolateTests.cpp`, `Core/tests/Renderer/Ribbon/RibbonDegenerateTests.cpp`, `Core/tests/Renderer/Ribbon/RibbonBendTests.cpp`, `Core/tests/Renderer/Ribbon/RibbonStripLengthTests.cpp`, `Core/tests/Renderer/Ribbon/RibbonInterpolateGpuTests.cpp`, `Core/tests/Renderer/Ribbon/GpuInterpolateKernels.h`, `docs/design/ribbon-loop.md`, `Core/tests/Renderer/Ribbon/RibbonProfileTests.cpp`, `Core/tests/Renderer/Ribbon/RibbonTopologyTests.cpp`, `Core/tests/Renderer/Ribbon/RibbonAdapterTests.cpp`, `Core/tests/Renderer/Ribbon/RibbonStripTests.cpp`, `Core/tests/Renderer/Ribbon/RibbonCustomTests.cpp`, `Tests/RenderBlockFixtures.cs`, `Core/tests/Renderer/Ribbon/RibbonTopologyDrawMatrixTests.cpp`, `Plugins/Godot/Tests/ribbon_growth_smoke.gd`, `Plugins/Godot/Tests/ribbon_render_submission_smoke.gd`, `Editor/Assets/Nodes/Ribbon*.json`
+- Files: `Core/include/liberafx/renderer/Ribbon.h`, `Core/tests/cmake/ribbon.cmake`, `Core/Source/Renderer/Ribbon/LbRibbonTrail.h`, `Core/Source/Renderer/LbDrawDescriptionRibbon.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/LbUnrealDrawDescriptionRibbon.cpp`, `docs/design/ribbon-profile.md`, `Editor/Models/Graph/CpuRibbonWidthProfile.cs`, `Editor/Models/Graph/RibbonRendererSchema.cs`, `Tests/RibbonTestGraphs.cs`, `Editor/Assets/Nodes/CpuParticleRibbonRenderer.json`, `Editor/Assets/Nodes/GpuParticleRibbonRenderer.json`, `Converter/Cpu/RibbonRendererCompiler.cs`, `Core/Source/Renderer/Ribbon/LbRibbonDraw.cpp`, `Core/Source/Renderer/Ribbon/LbRibbonInterpolate.*`, `Core/Source/Renderer/Ribbon/LbRibbonProfile.cpp`, `Core/Source/Renderer/Ribbon/LbRibbonTopology.cpp`, `Core/Source/Renderer/Ribbon/LbRibbonFrame.h`, `Core/Source/Renderer/Ribbon/LbRibbonCountsInternal.h`, `Core/include/liberafx/engine/Renderer/LbRibbonProfile.h`, `Core/include/liberafx/engine/Renderer/LbRibbonUv.h`, `Core/include/liberafx/engine/Topology/LbTopologyRibbon.h`, `Core/include/liberafx/engine/Renderer/LbRibbonAdapter.h`, `Core/include/liberafx/engine/Renderer/LbRibbonAdapterDefinition.h`, `Core/include/liberafx/engine/Renderer/LbRibbonPointGroups.h`, `Core/include/liberafx/engine/Renderer/LbRibbonStrip.h`, `Core/include/liberafx/engine/Renderer/LbRibbonHostUpdate.h`, `Core/include/liberafx/engine/Renderer/LbRibbonParticleValues.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/Ribbon/LbUnrealRibbonDraw.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/Ribbon/LbUnrealRibbonProfile.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/Ribbon/LbUnrealRibbonTopology.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/Ribbon/LbUnrealRibbonInterpolate.cpp`, `Core/Shared/Shaders/GpuTopologyDraw/**`, `Core/Shared/Shaders/GpuTopologyRender/**`, `Core/Shared/Shaders/GpuShared/RibbonStripLength.lsl`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuTopologyDraw.usf`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuTopologyRender.usf`, `Plugins/Godot/src/Gpu/Shaders/LiberaGpuTopologyRender.*`, `Plugins/Unity/Runtime/Resources/LiberaGpuTopologyRender.compute`, `Plugins/Godot/src/Gpu/Shaders/LiberaGpuTopologyDraw.*`, `Plugins/Unity/Runtime/Resources/LiberaGpuTopologyDraw.shader`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaRibbonRenderer.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaRibbonMaterial.ush`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuRibbonValues.usf`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaMaterialValues.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Content/Materials/M_LiberaRibbon*`, `Plugins/Godot/src/Renderer/Ribbon/LiberaFxGodotRibbon.*`, `Plugins/Godot/src/Renderer/Ribbon/LiberaFxGodotRibbonMaterial.*`, `Plugins/Unity/Runtime/Renderer/Ribbon/LiberaFxRibbonValues.cs`, `Plugins/Unity/Runtime/Resources/LiberaRibbonValues.hlsl`, `Plugins/Unity/Runtime/Resources/LiberaDrawParticle.hlsl`, `Plugins/Unity/Runtime/Resources/LiberaEngineMesh.hlsl`, `Core/Shared/Shaders/GpuShared/RibbonMaterialValues.lsl`, `Core/Shared/Shaders/GpuShared/RibbonParticleRows.lsl`, `Core/Shared/Shaders/GpuShared/RibbonPointValues.lsl`, `Core/Shared/Shaders/GpuShared/LinkRandom.lsl`, `Plugins/Unity/Runtime/Renderer/Ribbon/LiberaFxRibbon.cs`, `Plugins/Unity/Runtime/Renderer/Ribbon/LiberaFxRibbon.Views.cs`, `Plugins/Godot/src/Renderer/Ribbon/LiberaFxGodotRibbonViews.cpp`, `Tests/RibbonRendererCompilerTests.cs`, `Core/tests/Renderer/Ribbon/RibbonDrawTests.cpp`, `Core/tests/Renderer/Ribbon/RibbonLoopTests.cpp`, `Core/tests/Renderer/Ribbon/RibbonInterpolateTests.cpp`, `Core/tests/Renderer/Ribbon/RibbonDegenerateTests.cpp`, `Core/tests/Renderer/Ribbon/RibbonBendTests.cpp`, `Core/tests/Renderer/Ribbon/RibbonStripLengthTests.cpp`, `Core/tests/Renderer/Ribbon/RibbonInterpolateGpuTests.cpp`, `Core/tests/Renderer/Ribbon/GpuInterpolateKernels.h`, `docs/design/ribbon-loop.md`, `Core/tests/Renderer/Ribbon/RibbonProfileTests.cpp`, `Core/tests/Renderer/Ribbon/RibbonTopologyTests.cpp`, `Core/tests/Renderer/Ribbon/RibbonAdapterTests.cpp`, `Core/tests/Renderer/Ribbon/RibbonStripTests.cpp`, `Core/tests/Renderer/Ribbon/RibbonCustomTests.cpp`, `Tests/RenderBlockFixtures.cs`, `Core/tests/Renderer/Ribbon/RibbonTopologyDrawMatrixTests.cpp`, `Editor/Assets/Nodes/Ribbon*.json`
 - Translations: `Ribbon.*`, `SharedRibbon.*`, `SpawnableRibbon.*`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--ribbon` (smoke), `--cpu-particles` |
 | Native | ctest | `liberafx_ribbon_tests` (smoke), `liberafx_ribbon_loop_tests`, `liberafx_ribbon_interpolate_tests`, `liberafx_ribbon_profile_tests`, `liberafx_ribbon_topology_tests`, `liberafx_ribbon_adapter_tests`, `liberafx_ribbon_strip_tests`, `liberafx_ribbon_custom_tests`, `liberafx_ribbon_topology_draw_matrix_tests`, `liberafx_ribbon_degenerate_tests`, `liberafx_ribbon_bend_tests`, `liberafx_ribbon_strip_length_tests`, `liberafx_ribbon_interpolate_gpu_tests` |
-| Engine | Unreal | `Libera.EngineTests` (smoke), `Libera.Runtime.VisualDecalSoft` |
-| Engine | Godot | `engine_tests` (smoke), `ribbon_growth_smoke`, `ribbon_render_submission_smoke`, `visual_decal_soft_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaEngineTests.Run` (smoke), `LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunRibbon`, `LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunRibbonPackage`, `LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.Run`, `LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.RunBuiltin` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `ribbon_width` | the same test | the same test | the same test | [Tests/Engines/ribbon_width.py](../../Tests/Engines/ribbon_width.py) |
+| `ribbon_growth` | the same test | the same test | the same test | [Tests/Engines/ribbon_growth.py](../../Tests/Engines/ribbon_growth.py) |
+| `ribbon_drawn` | the same test | the same test | the same test | [Tests/Engines/ribbon_drawn.py](../../Tests/Engines/ribbon_drawn.py) |
+
+Also asks: `soft_sprites`
 
 #### Direct Draw (`direct-draw`)
 
@@ -1894,15 +2087,17 @@ Direct Draw node: sprite, model and ribbon cards drawn straight from the Render 
 
 - Depends on: `render-graph`, `sprite-material`, `model-renderers`, `ribbon`
 - Used by: `point-set-ribbons`, `reference-effects`, `render-targets`
-- Files: `Editor/Models/Graph/DirectDrawSchema.cs`, `Editor/Services/Samples/DirectDrawAuthoring.cs`, `Tests/DirectDrawShrinkTests.cs`, `Tests/DirectDrawTests.cs`, `Tests/DirectDrawLifecycleTests.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaDirectModelTests.cpp`, `Plugins/Godot/Tests/direct_*.gd`, `Plugins/Unity/Editor/Tests/Renderer/Model/LiberaDirectModelVerification.cs`, `Plugins/Unity/Editor/Tests/Renderer/Ribbon/LiberaDirectRibbonVerification.cs`, `Editor/Assets/Nodes/DirectDraw.json`
+- Files: `Editor/Models/Graph/DirectDrawSchema.cs`, `Editor/Services/Samples/DirectDrawAuthoring.cs`, `Tests/DirectDrawShrinkTests.cs`, `Tests/DirectDrawTests.cs`, `Tests/DirectDrawLifecycleTests.cs`, `Plugins/Godot/Tests/direct_*.gd`, `Editor/Assets/Nodes/DirectDraw.json`
 - Translations: `DirectDraw.*`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--direct-draw` (smoke) |
-| Engine | Unreal | `Libera.Editor.DirectDraw.Model` (smoke), `Libera.Editor.DirectDraw.Ribbon` |
-| Engine | Godot | `direct_draw_smoke` (smoke), `direct_model_smoke`, `direct_model_mirror_smoke`, `direct_ribbon_smoke`, `direct_shrink_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaDirectModelVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaDirectRibbonVerification.Run` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `direct_draw` (smoke) | the same test | the same test | the same test | [Tests/Engines/direct_draw.py](../../Tests/Engines/direct_draw.py) |
+| `mirrored_model` | the same test | the same test | the same test | [Tests/Engines/mirrored_model.py](../../Tests/Engines/mirrored_model.py) |
 
 #### Metaball Renderer (`metaball`)
 
@@ -1910,15 +2105,17 @@ Metaball surface meshing of particles on CPU (native mesher) and GPU (compute ma
 
 - Depends on: `render-graph`, `cpu-particles`, `gpu-particles`
 - Used by: `render-targets`, `samples`
-- Files: `Core/tests/cmake/metaball.cmake`, `Core/Source/Renderer/Metaball/LbMetaballMesher.cpp`, `Core/Source/Math/LbFloat4.h`, `Core/Source/Interop/LbInteropMetaball.cpp`, `Core/include/liberafx/engine/Renderer/LbMetaballMemory.h`, `Core/include/liberafx/engine/Renderer/LbMetaballMesher.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/Metaball/LbUnrealMetaballMesher.cpp`, `Core/Shared/Shaders/GpuMetaball/**`, `Editor/Services/Samples/ParticleSamples.Metaball.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuMetaballRenderer.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Render/LiberaGpuMetaballSurface.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuMetaball*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderCpuMetaballs.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaCpuMetaballSurface.*`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuMetaball.*`, `Plugins/Godot/src/Gpu/Shaders/LiberaGpuMetaball.*`, `Plugins/Godot/src/Renderer/Metaball/LiberaFxGodotCpuMetaball.cpp`, `Plugins/Godot/src/Renderer/Metaball/LiberaFxGodotMetaballShaders.*`, `Plugins/Unity/Runtime/Gpu/LiberaGpuMetaballSurface.cs`, `Plugins/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Metaball.cs`, `Plugins/Unity/Runtime/Renderer/Metaball/LiberaFxCpuMetaballRenderer.cs`, `Plugins/Unity/Runtime/Renderer/Metaball/LiberaFxMetaballMaterial.cs`, `Plugins/Unity/Runtime/Resources/LiberaGpuMetaball*.compute`, `Plugins/Unity/Runtime/Resources/LiberaMetaball.shader`, `Tests/MetaballRendererTests.cs`, `Core/tests/Renderer/Metaball/MetaballMesherTests.cpp`, `Core/tests/Renderer/Metaball/MetaballSurfaceTests.cpp`, `Core/tests/Renderer/Metaball/MetaballInteropTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaMetaballTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaMetaballRhiTests.cpp`, `Plugins/Godot/Tests/metaball_smoke.gd`, `Plugins/Unity/Editor/Tests/Renderer/Metaball/LiberaMetaballVerification.cs`, `Editor/Assets/Nodes/CpuParticleMetaballRenderer.json`, `Editor/Assets/Nodes/GpuParticleMetaballRenderer.json`
+- Files: `Core/tests/cmake/metaball.cmake`, `Core/Source/Renderer/Metaball/LbMetaballMesher.cpp`, `Core/Source/Math/LbFloat4.h`, `Core/Source/Interop/LbInteropMetaball.cpp`, `Core/include/liberafx/engine/Renderer/LbMetaballMemory.h`, `Core/include/liberafx/engine/Renderer/LbMetaballMesher.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/Metaball/LbUnrealMetaballMesher.cpp`, `Core/Shared/Shaders/GpuMetaball/**`, `Editor/Services/Samples/ParticleSamples.Metaball.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuMetaballRenderer.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Render/LiberaGpuMetaballSurface.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuMetaball*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderCpuMetaballs.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaCpuMetaballSurface.*`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuMetaball.*`, `Plugins/Godot/src/Gpu/Shaders/LiberaGpuMetaball.*`, `Plugins/Godot/src/Renderer/Metaball/LiberaFxGodotCpuMetaball.cpp`, `Plugins/Godot/src/Renderer/Metaball/LiberaFxGodotMetaballShaders.*`, `Plugins/Unity/Runtime/Gpu/LiberaGpuMetaballSurface.cs`, `Plugins/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Metaball.cs`, `Plugins/Unity/Runtime/Renderer/Metaball/LiberaFxCpuMetaballRenderer.cs`, `Plugins/Unity/Runtime/Renderer/Metaball/LiberaFxMetaballMaterial.cs`, `Plugins/Unity/Runtime/Resources/LiberaGpuMetaball*.compute`, `Plugins/Unity/Runtime/Resources/LiberaMetaball.shader`, `Tests/MetaballRendererTests.cs`, `Core/tests/Renderer/Metaball/MetaballMesherTests.cpp`, `Core/tests/Renderer/Metaball/MetaballSurfaceTests.cpp`, `Core/tests/Renderer/Metaball/MetaballInteropTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaMetaballTests.cpp`, `Plugins/Godot/Tests/metaball_smoke.gd`, `Plugins/Unity/Editor/Tests/Renderer/Metaball/LiberaMetaballVerification.cs`, `Editor/Assets/Nodes/CpuParticleMetaballRenderer.json`, `Editor/Assets/Nodes/GpuParticleMetaballRenderer.json`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--metaball` (smoke) |
 | Native | ctest | `liberafx_metaball_mesher_tests` (smoke), `liberafx_metaball_surface_tests`, `liberafx_metaball_interop_tests` |
-| Engine | Unreal | `Libera.Runtime.Spawnable.MetaballFixtures` (smoke), `Libera.Runtime.Spawnable.MetaballRealRhi` |
-| Engine | Godot | `metaball_smoke` (smoke) |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaMetaballVerification.Run` (smoke) |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `metaball` (smoke) | the same test | the same test | the same test | [Tests/Engines/metaball.py](../../Tests/Engines/metaball.py) |
+| `metaball_saves_work` | `metaball_smoke` | `LiberaMetaballVerification.Run` | `Libera.Runtime.Spawnable.MetaballFixtures` | by hand: counts how often each plugin builds and sends its own mesh, and reads its own buffers: no picture shows it |
 
 #### Visual Checks (decal, soft particles, HDR ribbons) (`visual-checks`)
 
@@ -1926,13 +2123,9 @@ Metaball surface meshing of particles on CPU (native mesher) and GPU (compute ma
 
 - Depends on: `decal`, `cpu-particles`, `ribbon`
 - Used by: nothing
-- Files: `Editor/Services/Samples/ParticleSamples.VisualChecks.cs`, `Editor/Services/Samples/ParticleSamples.SortVisualCheck.cs`, `Tests/VisualCheckFixtures.cs`, `docs/design/visual-checks.md`, `Plugins/Godot/Tests/visual_decal_soft_smoke.gd`, `Plugins/Unity/Editor/Tests/Renderer/Decal/LiberaVisualDecalSoftVerification.cs`, `Plugins/Unity/Editor/Tests/LiberaVisualScene.cs`, `Plugins/Unity/Runtime/Renderer/LiberaFxSoftParticles.cs`, `Plugins/Unity/Runtime/Universal/LiberaFxCameraDepth.cs`, `Plugins/Unity/Runtime/Renderer/Decal/LiberaFxDecalProjectors.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaVisualDecalSoftTests.cpp`
+- Files: `Editor/Services/Samples/ParticleSamples.VisualChecks.cs`, `Editor/Services/Samples/ParticleSamples.SortVisualCheck.cs`, `Tests/VisualCheckFixtures.cs`, `docs/design/visual-checks.md`, `Plugins/Unity/Editor/Tests/LiberaVisualScene.cs`, `Plugins/Unity/Runtime/Renderer/LiberaFxSoftParticles.cs`, `Plugins/Unity/Runtime/Universal/LiberaFxCameraDepth.cs`, `Plugins/Unity/Runtime/Renderer/Decal/LiberaFxDecalProjectors.cs`
 
-| Layer | Kind | Tests |
-| --- | --- | --- |
-| Engine | Unreal | `Libera.Runtime.VisualDecalSoft` |
-| Engine | Godot | `visual_decal_soft_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.Run`, `LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.RunBuiltin` |
+Also asks: `soft_sprites`
 
 #### Project renderers (`project-renderers`)
 
@@ -1947,9 +2140,10 @@ Metaball surface meshing of particles on CPU (native mesher) and GPU (compute ma
 | --- | --- | --- |
 | Logic | .NET | `--project-renderers` (smoke) |
 | Native | ctest | `liberafx_renderer_frame_tests` (smoke), `liberafx_interop_renderers_tests` |
-| Engine | Unreal | `Libera.Runtime.ProjectRendererMissing` |
-| Engine | Godot | `project_renderer_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaProjectRendererVerification.Run` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `project_renderer` | `project_renderer_smoke` | `LiberaProjectRendererVerification.Run` | `Libera.Runtime.ProjectRendererMissing` | by hand: shaders and draws that each plugin writes for its engine |
 
 #### Several renderers in one system (`many-renderers`)
 
@@ -1963,9 +2157,10 @@ Metaball surface meshing of particles on CPU (native mesher) and GPU (compute ma
 | --- | --- | --- |
 | Logic | .NET | `--many-renderers` (smoke) |
 | Native | ctest | `liberafx_many_renderers_tests` |
-| Engine | Unreal | `Libera.EngineTests` |
-| Engine | Godot | `engine_tests` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaEngineTests.Run` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `many_renderers` | the same test | the same test | the same test | [Tests/Engines/many_renderers.py](../../Tests/Engines/many_renderers.py) |
 
 #### Light Renderer (`lights`)
 
@@ -1979,9 +2174,12 @@ Metaball surface meshing of particles on CPU (native mesher) and GPU (compute ma
 | --- | --- | --- |
 | Logic | .NET | `--light-renderer` (smoke) |
 | Native | ctest | `liberafx_lights_tests` (smoke), `liberafx_interop_lights_tests`, `liberafx_fake_light_tests`, `liberafx_draw_description_tests`, `liberafx_interop_draw_description_tests` |
-| Engine | Unreal | `Libera.Runtime.FakeLights` |
-| Engine | Godot | `lights_smoke`, `fake_lights_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaFakeLightsVerification.RunBuiltin`, `LiberaFx.Unity.Editor.LiberaFakeLightsVerification.RunUrp` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `lights` | the same test | the same test | the same test | [Tests/Engines/lights.py](../../Tests/Engines/lights.py) |
+| `fake_lights` | the same test | the same test | the same test | [Tests/Engines/fake_lights.py](../../Tests/Engines/fake_lights.py) |
+| `fake_lights_settings` | `fake_lights_smoke` | `LiberaFakeLightsVerification.RunBuiltin`, `LiberaFakeLightsVerification.RunUrp` | `Libera.Runtime.FakeLights` | by hand: MSAA, the size of the sum, the camera in a light, and which passes run, are settings and code of each engine |
 
 #### Decal Renderer (`decal`)
 
@@ -1989,15 +2187,19 @@ CPU / Direct / GPU Decal Renderer (#171, #175): a box per particle projected by 
 
 - Depends on: `render-graph`, `cpu-particles`, `gpu-particles`
 - Used by: `visual-checks`
-- Files: `Core/tests/cmake/decal.cmake`, `Core/include/liberafx/engine/Renderer/LbDecalBox.h`, `Core/include/liberafx/renderer/Decal.h`, `Core/Source/Interop/LbInteropDecal.cpp`, `Core/tests/Interop/InteropDecalTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Content/Materials/M_LiberaDecal*`, `Editor/Assets/Nodes/CpuParticleDecalRenderer.json`, `Editor/Assets/Nodes/GpuParticleDecalRenderer.json`, `Editor/Assets/Samples/GpuDecalLights.lfxproj`, `Editor/Services/Samples/ParticleSamples.GpuDecal.cs`, `Plugins/Unity/Runtime/Renderer/Decal/LiberaFxDecalProjectors.cs`, `Plugins/Unity/Runtime/Renderer/Decal/LiberaFxDecalColors.cs`, `Plugins/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Decal.cs`, `Plugins/Unity/Editor/Tests/Renderer/Decal/LiberaFluidDecalVerification.cs`, `Plugins/Unity/Editor/Tests/Renderer/Decal/LiberaDecalPictureVerification.cs`, `Plugins/Unity/Editor/Tests/Renderer/Decal/LiberaDecalOffVerification.cs`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuDecals.h`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuDecals.cpp`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuRows.*`, `Plugins/Godot/Tests/decal_box_smoke.gd`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuDecalRows.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaDecalPictureTests.cpp`, `Editor/Models/Graph/DecalRenderer.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaDecalPool.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderCpuDecals.cpp`, `Plugins/Godot/src/Renderer/Decal/LiberaFxGodotCpuDecals.cpp`, `Plugins/Godot/src/Renderer/Decal/LiberaFxGodotDecalBox.*`, `Plugins/Unity/Runtime/Renderer/Decal/LiberaFxCpuDecalRenderer.cs`, `Tests/DecalFixtures.cs`, `Tests/GpuDecalRowFixture.cs`, `Tests/DecalRendererTests.cs`
+- Files: `Core/tests/cmake/decal.cmake`, `Core/include/liberafx/engine/Renderer/LbDecalBox.h`, `Core/include/liberafx/renderer/Decal.h`, `Core/Source/Interop/LbInteropDecal.cpp`, `Core/tests/Interop/InteropDecalTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Content/Materials/M_LiberaDecal*`, `Editor/Assets/Nodes/CpuParticleDecalRenderer.json`, `Editor/Assets/Nodes/GpuParticleDecalRenderer.json`, `Editor/Assets/Samples/GpuDecalLights.lfxproj`, `Editor/Services/Samples/ParticleSamples.GpuDecal.cs`, `Plugins/Unity/Runtime/Renderer/Decal/LiberaFxDecalProjectors.cs`, `Plugins/Unity/Runtime/Renderer/Decal/LiberaFxDecalColors.cs`, `Plugins/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Decal.cs`, `Plugins/Unity/Editor/Tests/Renderer/Decal/LiberaFluidDecalVerification.cs`, `Plugins/Unity/Editor/Tests/Renderer/Decal/LiberaDecalPictureVerification.cs`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuDecals.h`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuDecals.cpp`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuRows.*`, `Plugins/Godot/Tests/decal_box_smoke.gd`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuDecalRows.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaDecalPictureTests.cpp`, `Editor/Models/Graph/DecalRenderer.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaDecalPool.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderCpuDecals.cpp`, `Plugins/Godot/src/Renderer/Decal/LiberaFxGodotCpuDecals.cpp`, `Plugins/Godot/src/Renderer/Decal/LiberaFxGodotDecalBox.*`, `Plugins/Unity/Runtime/Renderer/Decal/LiberaFxCpuDecalRenderer.cs`, `Tests/DecalFixtures.cs`, `Tests/GpuDecalRowFixture.cs`, `Tests/DecalRendererTests.cs`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--decal-renderer` (smoke) |
 | Native | ctest | `liberafx_draw_description_tests` (smoke), `liberafx_interop_draw_description_tests`, `liberafx_interop_decal_tests` |
-| Engine | Unreal | `Libera.EngineTests`, `Libera.Runtime.DecalPicture` |
-| Engine | Godot | `engine_tests`, `decal_box_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaDecalOffVerification.Run`, `LiberaFx.Unity.Editor.LiberaDecalPictureVerification.Run`, `LiberaFx.Unity.Editor.LiberaFluidDecalVerification.Run`, `LiberaFx.Unity.Editor.LiberaEngineTests.Run` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `gpu_decals` | the same test | the same test | the same test | [Tests/Engines/gpu_decals.py](../../Tests/Engines/gpu_decals.py) |
+| `decal_picture` | `decal_box_smoke` | `LiberaDecalPictureVerification.Run` | `Libera.Runtime.DecalPicture` | by hand: the materials of the project are written in the language of each engine |
+| `decal_off` | the same test | the same test | the same test | [Tests/Engines/decal_off.py](../../Tests/Engines/decal_off.py) |
+| `decal_box` | the same test | the same test | the same test | [Tests/Engines/decal_box.py](../../Tests/Engines/decal_box.py) |
 
 #### Geometry Plan (`geometry-plan`)
 
@@ -2018,7 +2220,7 @@ Procedural models, textures and materials: graph lowering, native pixel/model ev
 
 - Depends on: `geometry-plan`, `runtime-host`, `shader-sdk`, `engine-resources`
 - Used by: `breath-lightning-samples`, `flame-samples`, `import-assets`, `morph-colors`, `point-sets`, `render-targets`, `vertex-animation`
-- Files: `Core/include/liberafx/renderer/Procedural.h`, `Core/tests/cmake/procedural-resources.cmake`, `Core/Shared/Shaders/Exposure/**`, `Plugins/Unity/Runtime/LiberaParams/Exposure.*`, `Plugins/Unity/Runtime/Universal/LiberaFxExposurePass.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Public/LiberaParams/Exposure.ush`, `Plugins/Unreal/LiberaRuntimeForUnreal/Content/Materials/MF_LiberaExposure.uasset`, `Plugins/Godot/shaders/params/exposure.gdshaderinc`, `Plugins/Godot/Tests/exposure_smoke.gd`, `Plugins/Godot/shaders/libera_color.gdshaderinc`, `Plugins/Godot/Tests/light_color_smoke.gd`, `Tests/MaterialParameterFixtures.Light.cs`, `Tests/DrawOrderTests.Exposure.cs`, `Plugins/Unity/Editor/Tests/Renderer/LiberaExposureVerification.cs`, `Plugins/Unity/Editor/Tests/Renderer/LiberaFxExposureVerification.shader`, `Plugins/Unity/Runtime/Renderer/LiberaFxSoftParticles.cs`, `Plugins/Unity/Runtime/Universal/LiberaFxCameraDepth.cs`, `Plugins/Unity/Runtime/Resources/LiberaSceneView.hlsl`, `Plugins/Unreal/LiberaRuntimeForUnreal/Content/Materials/M_Procedural_*`, `Plugins/Unity/Editor/Tests/Procedural/LiberaProceduralVerification.cs.meta`, `Editor/Models/Graph/ProceduralResourceSchema.cs`, `Converter/Cpu/ProceduralDefinitionWriter.cs`, `Converter/Cpu/ProceduralLowering.cs`, `Converter/Cpu/ProceduralPixelCompilation.cs`, `Converter/Cpu/ProceduralProgramBindings.cs`, `Editor/Services/Procedural/**`, `Editor/Services/Samples/ProceduralSamples.cs`, `Editor/Services/Samples/ParticleSamples.Petals.cs`, `Editor/Services/Samples/ParticleSamples.Tornado.cs`, `Editor/Services/Samples/ParticleSamples.Slash.cs`, `Editor/Services/Samples/ParticleSamples.Shockwave.cs`, `Editor/Services/Samples/ParticleSamples.EnergyBall.cs`, `Editor/Assets/Samples/ProceduralEnergyBall.lfxproj`, `Tests/EnergyBallTests.cs`, `Editor/Services/Samples/ParticleSamples.OneShot.cs`, `Editor/Services/Samples/ParticleSamples.Fluids2D.cs`, `Editor/Services/Samples/ParticleSamples.Vine.cs`, `Editor/Services/Samples/ParticleSamples.DomeBurst.cs`, `Editor/Services/Samples/ParticleSamples.SplineBeam.cs`, `Tests/ProceduralModelPlayback.cs`, `Tests/SplineBeamFixture.cs`, `Editor/Assets/Samples/DirectPetals.lfxproj`, `Editor/Assets/Samples/DirectTornado.lfxproj`, `Editor/Assets/Samples/DirectVine.lfxproj`, `Editor/Assets/Samples/DirectDomeBurst.lfxproj`, `Editor/Assets/Samples/CpuSplineBeam.lfxproj`, `Core/Source/Gpu/LbGpuWorkProcedural.cpp`, `Core/Source/Procedural/LbProceduralPixel.cpp`, `Core/Source/Procedural/ProceduralModel.cmake`, `Core/Source/Procedural/ProceduralModelBaseTopology.cpp`, `Core/Source/Procedural/ProceduralModelEvaluation.cpp`, `Core/Source/Procedural/ProceduralModelEvenSphere.cpp`, `Core/Source/Procedural/ProceduralModelInternal.h`, `Core/Source/Procedural/ProceduralModelKernels.h`, `Core/Source/Procedural/ProceduralModelShapes.cpp`, `Core/Source/Procedural/ProceduralModelTopology.cpp`, `Core/Source/Procedural/ProceduralModelValidation.cpp`, `Core/include/liberafx/engine/Procedural/LbProceduralAdapter.h`, `Core/include/liberafx/engine/Procedural/LbProceduralCache.h`, `Core/include/liberafx/engine/Procedural/LbModelBuffers.h`, `Core/include/liberafx/engine/Procedural/LbPixelProgram.h`, `Core/tests/Procedural/PixelProgramPacketFixture.h`, `Core/tests/Procedural/PixelProgramPacketTests.cpp`, `Core/Source/Procedural/LbProceduralNoise.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Procedural/LbUnrealProcedural*.cpp`, `Core/Source/Renderer/LbDrawDescriptionProcedural.cpp`, `Core/Source/Interop/LbInteropMaterialParameters.h`, `Core/Source/Renderer/LbMaterialParameters.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/LbUnrealDrawDescriptionProcedural.cpp`, `Core/Shared/Shaders/Counts.generated.json`, `Core/Shared/Shaders/Procedural/**`, `Editor/Views/Controls/EffectOrbit.cs`, `Editor/Views/Procedural/**`, `Editor/ViewModels/Procedural/**`, `Tests/PictureNodeControlTests.cs`, `Tests/PictureNodeTests.cs`, `Tests/PictureTextureTests.cs`, `Tests/NormalSlotTests.cs`, `Tests/NoiseCardTests.cs`, `Tests/NoiseDocumentationCapture.cs`, `docs/site/noises.md`, `docs/site/ja/noises.md`, `docs/site/images/editor/noise-*`, `docs/site/images/word-rim.png`, `docs/site/images/editor/draw-lines-*`, `Tests/TileCardTests.cs`, `Tests/TileCellFixture.cs`, `Tests/PictureMathsTests.cs`, `Tests/DistanceToLinesTests*.cs`, `Tests/LineDistanceFixture.cs`, `Tests/FresnelFixture.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.Procedural.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Procedural/LiberaProcedural*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaProceduralMeshTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaProceduralGpu.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Procedural/**`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaProcedural.usf`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaPixelMaterial.ush`, `Plugins/Godot/src/Procedural/**`, `Plugins/Godot/src/Renderer/LiberaFxGodotSurface.h`, `Plugins/Unity/Runtime/Procedural/**`, `Plugins/Unity/Runtime/Resources/LiberaProcedural*`, `Plugins/Unity/Runtime/Resources/LiberaPixelProgram.hlsl`, `Plugins/Unity/Runtime/Resources/LiberaSurface.hlsl`, `Plugins/Unity/Runtime/Resources/LiberaModelParticle.hlsl`, `Tests/ModelInPlanTests.cs`, `Tests/ProceduralResourceTests.cs`, `Tests/ProceduralTexturePreviewTests.cs`, `Tests/ProceduralProgramBytesTests.cs`, `Tests/PixelProgramCompilerTests.cs`, `Tests/PixelProgramOptimiserTests.cs`, `Converter/Cpu/PixelProgram*.cs`, `Converter/Cpu/PixelIr*.cs`, `Converter/Cpu/PictureLine*.cs`, `Converter/Cpu/PictureCurveLines.cs`, `Tests/ProceduralGraphTests.cs`, `Editor/Models/Graph/CardGraph.cs`, `Editor/Models/Graph/PictureTexture.cs`, `Editor/Models/Graph/NormalSlot.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.CardGraphs.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.PictureProblems.cs`, `Editor/Models/Graph/SingleValueRule.cs`, `Editor/Services/Settings/NodePictureSettingsService.cs`, `Editor/Views/Graph/GraphNodeView.Picture.cs`, `Tests/SingleValuePictureTests.cs`, `Editor/Views/Graph/CardGraphPictures.cs`, `Editor/Views/Graph/ResultPicture.cs`, `Editor/Views/Graph/ReferencePictures.cs`, `Editor/Views/Graph/CardReferencePictures.cs`, `Editor/Views/Graph/ReferencePictureView.axaml*`, `Editor/ViewModels/Graph/CardReference.cs`, `Editor/ViewModels/Graph/*.References.cs`, `Editor/Views/Gpu/GpuWorkspaceView.Pictures.cs`, `Editor/Views/Graph/PointPicture.cs`, `Editor/Services/CardPictures/**`, `Tests/ReferencePictureTests*.cs`, `Editor/Models/Graph/ColorKeysParameter.cs`, `Editor/Models/Graph/LineStripsParameter.cs`, `Editor/ViewModels/Graph/NodeParameterEditorViewModel.Picture.cs`, `Editor/Models/Graph/ProceduralPixelGraph.cs`, `Editor/Models/Graph/ImageNodeCatalog.cs`, `Editor/Models/Graph/NoiseCard.cs`, `Editor/Models/Graph/PictureCards.cs`, `Editor/Assets/Enums/TileRows.json`, `Editor/Models/Graph/NoisePresets.cs`, `Editor/Models/Graph/BlueNoise.cs`, `Editor/Assets/Textures/BlueNoise.pgm`, `Editor/Assets/Enums/NoiseDistance.json`, `Tools/Write-BlueNoise.py`, `Tests/Fixtures/Procedural/GeometryPlans.json`, `Tests/Fixtures/Procedural/PixelPrograms.json`, `Core/tests/Procedural/ProceduralResourceTests.cpp`, `Core/tests/Procedural/PixelNoiseTests.cpp`, `Core/tests/Procedural/PixelTileTests.cpp`, `Core/tests/Procedural/PixelProgramBuilder.h`, `Core/tests/Procedural/PixelProgramOperationTests.cpp`, `Core/Source/Procedural/LbPixelInterpreter.cpp`, `Core/Source/Procedural/LbPixelInterpreter.h`, `Core/Source/Procedural/LbPixelShader.generated.inl`, `Core/Source/Procedural/LbPixelShaderForm.inl`, `Core/Source/Procedural/PixelShaderCpp.cmake`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaNativeRenderRhiTests.cpp`, `Plugins/Godot/Tests/procedural_resources_smoke.gd`, `Plugins/Unity/Editor/Tests/Procedural/LiberaProceduralVerification.cs`, `Plugins/Unity/Editor/Tests/Procedural/LiberaProceduralPixelCost.cs`, `Plugins/Unity/Editor/Tests/Procedural/LiberaPixelForms*`, `Editor/Assets/Nodes/Procedural*.json`, `Editor/Assets/Nodes/Image*.json`
+- Files: `Core/include/liberafx/renderer/Procedural.h`, `Core/tests/cmake/procedural-resources.cmake`, `Core/Shared/Shaders/Exposure/**`, `Plugins/Unity/Runtime/LiberaParams/Exposure.*`, `Plugins/Unity/Runtime/Universal/LiberaFxExposurePass.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Public/LiberaParams/Exposure.ush`, `Plugins/Unreal/LiberaRuntimeForUnreal/Content/Materials/MF_LiberaExposure.uasset`, `Plugins/Godot/shaders/params/exposure.gdshaderinc`, `Plugins/Godot/Tests/exposure_smoke.gd`, `Plugins/Godot/shaders/libera_color.gdshaderinc`, `Plugins/Godot/Tests/light_color_smoke.gd`, `Tests/MaterialParameterFixtures.Light.cs`, `Tests/DrawOrderTests.Exposure.cs`, `Plugins/Unity/Editor/Tests/Renderer/LiberaExposureVerification.cs`, `Plugins/Unity/Editor/Tests/Renderer/LiberaFxExposureVerification.shader`, `Plugins/Unity/Runtime/Renderer/LiberaFxSoftParticles.cs`, `Plugins/Unity/Runtime/Universal/LiberaFxCameraDepth.cs`, `Plugins/Unity/Runtime/Resources/LiberaSceneView.hlsl`, `Plugins/Unreal/LiberaRuntimeForUnreal/Content/Materials/M_Procedural_*`, `Editor/Models/Graph/ProceduralResourceSchema.cs`, `Converter/Cpu/ProceduralDefinitionWriter.cs`, `Converter/Cpu/ProceduralLowering.cs`, `Converter/Cpu/ProceduralPixelCompilation.cs`, `Converter/Cpu/ProceduralProgramBindings.cs`, `Editor/Services/Procedural/**`, `Editor/Services/Samples/ProceduralSamples.cs`, `Editor/Services/Samples/ParticleSamples.Petals.cs`, `Editor/Services/Samples/ParticleSamples.Tornado.cs`, `Editor/Services/Samples/ParticleSamples.Slash.cs`, `Editor/Services/Samples/ParticleSamples.Shockwave.cs`, `Editor/Services/Samples/ParticleSamples.EnergyBall.cs`, `Editor/Assets/Samples/ProceduralEnergyBall.lfxproj`, `Tests/EnergyBallTests.cs`, `Editor/Services/Samples/ParticleSamples.OneShot.cs`, `Editor/Services/Samples/ParticleSamples.Fluids2D.cs`, `Editor/Services/Samples/ParticleSamples.Vine.cs`, `Editor/Services/Samples/ParticleSamples.DomeBurst.cs`, `Editor/Services/Samples/ParticleSamples.SplineBeam.cs`, `Tests/ProceduralModelPlayback.cs`, `Tests/SplineBeamFixture.cs`, `Editor/Assets/Samples/DirectPetals.lfxproj`, `Editor/Assets/Samples/DirectTornado.lfxproj`, `Editor/Assets/Samples/DirectVine.lfxproj`, `Editor/Assets/Samples/DirectDomeBurst.lfxproj`, `Editor/Assets/Samples/CpuSplineBeam.lfxproj`, `Core/Source/Gpu/LbGpuWorkProcedural.cpp`, `Core/Source/Procedural/LbProceduralPixel.cpp`, `Core/Source/Procedural/ProceduralModel.cmake`, `Core/Source/Procedural/ProceduralModelBaseTopology.cpp`, `Core/Source/Procedural/ProceduralModelEvaluation.cpp`, `Core/Source/Procedural/ProceduralModelEvenSphere.cpp`, `Core/Source/Procedural/ProceduralModelInternal.h`, `Core/Source/Procedural/ProceduralModelKernels.h`, `Core/Source/Procedural/ProceduralModelShapes.cpp`, `Core/Source/Procedural/ProceduralModelTopology.cpp`, `Core/Source/Procedural/ProceduralModelValidation.cpp`, `Core/include/liberafx/engine/Procedural/LbProceduralAdapter.h`, `Core/include/liberafx/engine/Procedural/LbProceduralCache.h`, `Core/include/liberafx/engine/Procedural/LbModelBuffers.h`, `Core/include/liberafx/engine/Procedural/LbPixelProgram.h`, `Core/tests/Procedural/PixelProgramPacketFixture.h`, `Core/tests/Procedural/PixelProgramPacketTests.cpp`, `Core/Source/Procedural/LbProceduralNoise.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Procedural/LbUnrealProcedural*.cpp`, `Core/Source/Renderer/LbDrawDescriptionProcedural.cpp`, `Core/Source/Interop/LbInteropMaterialParameters.h`, `Core/Source/Renderer/LbMaterialParameters.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/LbUnrealDrawDescriptionProcedural.cpp`, `Core/Shared/Shaders/Counts.generated.json`, `Core/Shared/Shaders/Procedural/**`, `Editor/Views/Controls/EffectOrbit.cs`, `Editor/Views/Procedural/**`, `Editor/ViewModels/Procedural/**`, `Tests/PictureNodeControlTests.cs`, `Tests/PictureNodeTests.cs`, `Tests/PictureTextureTests.cs`, `Tests/NormalSlotTests.cs`, `Tests/NoiseCardTests.cs`, `Tests/NoiseDocumentationCapture.cs`, `docs/site/noises.md`, `docs/site/ja/noises.md`, `docs/site/images/editor/noise-*`, `docs/site/images/word-rim.png`, `docs/site/images/editor/draw-lines-*`, `Tests/TileCardTests.cs`, `Tests/TileCellFixture.cs`, `Tests/PictureMathsTests.cs`, `Tests/DistanceToLinesTests*.cs`, `Tests/LineDistanceFixture.cs`, `Tests/FresnelFixture.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.Procedural.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Procedural/LiberaProcedural*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaProceduralMeshTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaProceduralGpu.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Procedural/**`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaProcedural.usf`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaPixelMaterial.ush`, `Plugins/Godot/src/Procedural/**`, `Plugins/Godot/src/Renderer/LiberaFxGodotSurface.h`, `Plugins/Unity/Runtime/Procedural/**`, `Plugins/Unity/Runtime/Resources/LiberaProcedural*`, `Plugins/Unity/Runtime/Resources/LiberaPixelProgram.hlsl`, `Plugins/Unity/Runtime/Resources/LiberaSurface.hlsl`, `Plugins/Unity/Runtime/Resources/LiberaModelParticle.hlsl`, `Tests/ModelInPlanTests.cs`, `Tests/ProceduralResourceTests.cs`, `Tests/ProceduralTexturePreviewTests.cs`, `Tests/ProceduralProgramBytesTests.cs`, `Tests/PixelProgramCompilerTests.cs`, `Tests/PixelProgramOptimiserTests.cs`, `Converter/Cpu/PixelProgram*.cs`, `Converter/Cpu/PixelIr*.cs`, `Converter/Cpu/PictureLine*.cs`, `Converter/Cpu/PictureCurveLines.cs`, `Tests/ProceduralGraphTests.cs`, `Editor/Models/Graph/CardGraph.cs`, `Editor/Models/Graph/PictureTexture.cs`, `Editor/Models/Graph/NormalSlot.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.CardGraphs.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.PictureProblems.cs`, `Editor/Models/Graph/SingleValueRule.cs`, `Editor/Services/Settings/NodePictureSettingsService.cs`, `Editor/Views/Graph/GraphNodeView.Picture.cs`, `Tests/SingleValuePictureTests.cs`, `Editor/Views/Graph/CardGraphPictures.cs`, `Editor/Views/Graph/ResultPicture.cs`, `Editor/Views/Graph/ReferencePictures.cs`, `Editor/Views/Graph/CardReferencePictures.cs`, `Editor/Views/Graph/ReferencePictureView.axaml*`, `Editor/ViewModels/Graph/CardReference.cs`, `Editor/ViewModels/Graph/*.References.cs`, `Editor/Views/Gpu/GpuWorkspaceView.Pictures.cs`, `Editor/Views/Graph/PointPicture.cs`, `Editor/Services/CardPictures/**`, `Tests/ReferencePictureTests*.cs`, `Editor/Models/Graph/ColorKeysParameter.cs`, `Editor/Models/Graph/LineStripsParameter.cs`, `Editor/ViewModels/Graph/NodeParameterEditorViewModel.Picture.cs`, `Editor/Models/Graph/ProceduralPixelGraph.cs`, `Editor/Models/Graph/ImageNodeCatalog.cs`, `Editor/Models/Graph/NoiseCard.cs`, `Editor/Models/Graph/PictureCards.cs`, `Editor/Assets/Enums/TileRows.json`, `Editor/Models/Graph/NoisePresets.cs`, `Editor/Models/Graph/BlueNoise.cs`, `Editor/Assets/Textures/BlueNoise.pgm`, `Editor/Assets/Enums/NoiseDistance.json`, `Tools/Write-BlueNoise.py`, `Tests/Fixtures/Procedural/GeometryPlans.json`, `Tests/Fixtures/Procedural/PixelPrograms.json`, `Core/tests/Procedural/ProceduralResourceTests.cpp`, `Core/tests/Procedural/PixelNoiseTests.cpp`, `Core/tests/Procedural/PixelTileTests.cpp`, `Core/tests/Procedural/PixelProgramBuilder.h`, `Core/tests/Procedural/PixelProgramOperationTests.cpp`, `Core/Source/Procedural/LbPixelInterpreter.cpp`, `Core/Source/Procedural/LbPixelInterpreter.h`, `Core/Source/Procedural/LbPixelShader.generated.inl`, `Core/Source/Procedural/LbPixelShaderForm.inl`, `Core/Source/Procedural/PixelShaderCpp.cmake`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaNativeRenderRhiTests.cpp`, `Plugins/Unity/Editor/Tests/Procedural/LiberaProceduralPixelCost.cs`, `Plugins/Unity/Editor/Tests/Procedural/LiberaPixelForms*`, `Editor/Assets/Nodes/Procedural*.json`, `Editor/Assets/Nodes/Image*.json`
 - Translations: `PictureNodes.*`, `Procedural.*`
 
 | Layer | Kind | Tests |
@@ -2026,9 +2228,16 @@ Procedural models, textures and materials: graph lowering, native pixel/model ev
 | UI | .NET | `--procedural-resources` (smoke), `--procedural-local-preview`, `--picture-node-controls`, `--picture-nodes` |
 | Logic | .NET | `--energy-ball`, `--reference-pictures`, `--noise-card`, `--tile-card`, `--distance-to-lines`, `--procedural-program-bytes`, `--pixel-programs`, `--ir-owners`, `--procedural-graphs` |
 | Native | ctest | `liberafx_procedural_tests` (smoke), `liberafx_pixel_noise_tests`, `liberafx_pixel_tile_tests`, `liberafx_pixel_program_packet_tests`, `liberafx_pixel_program_operation_tests`, `liberafx_pixel_shader_current`, `liberafx_draw_description_tests`, `liberafx_interop_adapters_tests` |
-| Engine | Unreal | `Libera.Runtime.Procedural.RealRhi` (smoke), `Libera.Runtime.ProceduralMeshMoves`, `Libera.Runtime.SceneColour` |
-| Engine | Godot | `procedural_resources_smoke` (smoke), `exposure_smoke`, `light_color_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaProceduralVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaProceduralVerification.RunUrp` (smoke), `LiberaFx.Unity.Editor.LiberaExposureVerification.Run` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `exposure` | `exposure_smoke` | `LiberaExposureVerification.Run` | **not asked yet**: a material with and without the exposure | by hand: reads the engine's own frame: its cameras, its post process, its depth |
+| `light_color` | the same test | the same test | the same test | [Tests/Engines/light_color.py](../../Tests/Engines/light_color.py) |
+| `procedural_resources` (smoke) | the same test | the same test | the same test | [Tests/Engines/procedural_resources.py](../../Tests/Engines/procedural_resources.py) |
+| `double_sided` | the same test | the same test | the same test | [Tests/Engines/double_sided.py](../../Tests/Engines/double_sided.py) |
+| `moving_model_buffers` | no such feature: Unreal keeps the buffers of a mesh | no such feature: Unreal keeps the buffers of a mesh | `Libera.Runtime.ProceduralMeshMoves` | by hand: what each engine allocates and frees |
+
+Also asks: `scene_colour`
 
 #### Post Process (`post-process`)
 
@@ -2043,9 +2252,13 @@ Procedural models, textures and materials: graph lowering, native pixel/model ev
 | --- | --- | --- |
 | Logic | .NET | `--post-process` (smoke) |
 | Native | ctest | `liberafx_post_process_tests` (smoke) |
-| Engine | Unreal | `Libera.Runtime.PostProcessController` (smoke), `Libera.Runtime.PostProcessRadialBlur`, `Libera.Render.PostProcessReady` |
-| Engine | Godot | `post_process_views_smoke`, `post_process_controller_smoke` (smoke) |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaPostProcessControllerVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaPostProcessControllerVerification.RunUrp` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `post_process_controller` (smoke) | `post_process_controller_smoke`, `post_process_views_smoke` | `LiberaPostProcessControllerVerification.Run`, `LiberaPostProcessControllerVerification.RunUrp` | `Libera.Runtime.PostProcessController` | by hand: reads the engine's own frame: its cameras, its post process, its depth |
+| `radial_blur` | **not asked yet**: the blur runs to its centre | **not asked yet**: the blur runs to its centre | `Libera.Runtime.PostProcessRadialBlur` | by hand: reads the engine's own frame: its cameras, its post process, its depth |
+
+Also asks: `compiling_materials`
 
 #### Material Parameters (`material-parameters`)
 
@@ -2060,9 +2273,15 @@ Procedural models, textures and materials: graph lowering, native pixel/model ev
 | --- | --- | --- |
 | Logic | .NET | `--material-parameters` (smoke), `--material-parameters-ui`, `--project-settings` |
 | Native | ctest | `liberafx_draw_description_tests`, `liberafx_material_parameter_constants_tests`, `liberafx_interop_draw_description_tests` |
-| Engine | Unreal | `Libera.Render.MaterialParameters`, `Libera.GPU.CpuSprites.Parity` |
-| Engine | Godot | `material_parameter_smoke` (smoke), `engine_model_smoke`, `vertex_texture_smoke`, `shared_material_smoke`, `test_pixels_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaMaterialParameterVerification.Run` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `material_parameters` (smoke) | `material_parameter_smoke` | `LiberaMaterialParameterVerification.Run` | `Libera.Render.MaterialParameters.Pixels`, `Libera.Render.MaterialParameters.Names`, `Libera.Render.MaterialParameters.DrawCalls`, `Libera.Render.MaterialParameters.InstanceOrigin`, `Libera.Render.MaterialParameters.WorldPorts`, `Libera.Render.MaterialParameters.Uv`, `Libera.Render.MaterialParameters.ParticleColor`, `Libera.Render.MaterialParameters.ParticleValues`, `Libera.Render.MaterialParameters.Ribbons`, `Libera.Render.MaterialParameters.Surfaces` | by hand: the materials of the project are written in the language of each engine |
+| `procedural_material` | the same test | the same test | the same test | [Tests/Engines/procedural_material.py](../../Tests/Engines/procedural_material.py) |
+| `material_on_model` | `engine_model_smoke` | `LiberaMaterialParameterVerification.Run` | `Libera.Render.MaterialParameters.EngineModels`, `Libera.Render.MaterialParameters.LiveShapes`, `Libera.Render.MaterialParameters.OneSidedModels`, `Libera.Render.MaterialParameters.ModelShapes` | by hand: the materials of the project are written in the language of each engine |
+| `vertex_texture` | `vertex_texture_smoke` | `LiberaMaterialParameterVerification.Run` | `Libera.Render.MaterialParameters.VertexTexture` | by hand: the materials of the project are written in the language of each engine |
+
+Also asks: `shared_materials`, `test_control`, `cpu_sprites_on_gpu`
 
 #### Render Targets (`render-targets`)
 
@@ -2077,9 +2296,10 @@ Project render target slots, Target cards above CPU / GPU / Direct Draw renderer
 | --- | --- | --- |
 | UI | .NET | `--render-targets` (smoke) |
 | Native | ctest | `liberafx_render_target_slot_tests` (smoke) |
-| Engine | Unreal | `Libera.Runtime.RenderTargets` (smoke) |
-| Engine | Godot | `render_target_smoke` (smoke) |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaRenderTargetVerification.Run` (smoke) |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `render_targets` (smoke) | `render_target_smoke` | `LiberaRenderTargetVerification.Run` | `Libera.Runtime.RenderTargets` | by hand: the materials of the project are written in the language of each engine |
 
 #### Draw Order (`draw-order`)
 
@@ -2093,9 +2313,11 @@ Renderer sortGroup / sortOrder parameters, scope Sort Groups (root SortGroups, a
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | UI | .NET | `--draw-order` (smoke) |
-| Engine | Unreal | `Libera.EngineTests` |
-| Engine | Godot | `engine_tests` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaEngineTests.Run` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `draw_order` | the same test | the same test | the same test | [Tests/Engines/draw_order.py](../../Tests/Engines/draw_order.py) |
+| `sprite_order` | the same test | the same test | the same test | [Tests/Engines/sprite_order.py](../../Tests/Engines/sprite_order.py) |
 
 #### Per-View Drawing (`render-views`)
 
@@ -2103,15 +2325,22 @@ Renderer sortGroup / sortOrder parameters, scope Sort Groups (root SortGroups, a
 
 - Depends on: `draw-order`
 - Used by: nothing
-- Files: `Core/tests/cmake/render-views.cmake`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/LbUnrealRenderViews.cpp`, `Core/Source/Interop/LbInteropRenderViews.cpp`, `Plugins/Godot/src/Renderer/LiberaFxGodotCameraProjection.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Render/LiberaCameraProjection.h`, `Core/include/liberafx/engine/Renderer/LbRenderViews.h`, `Core/Source/Renderer/LbRenderViews.cpp`, `Core/tests/Renderer/RenderViewsTests.cpp`, `Tests/DrawOrderTests.RenderView.cs`, `Plugins/Godot/src/Renderer/LiberaFxGodotRenderViews.*`, `Plugins/Godot/Tests/render_view_smoke.gd`, `Plugins/Godot/src/Player/LiberaFxGodotViewPlace*`, `docs/site/view-place.md`, `docs/site/ja/view-place.md`, `Plugins/Godot/doc_classes/LiberaFxViewPlace.xml`, `Plugins/Godot/Tests/view_place_smoke.gd`, `Converter/Cpu/ViewDependence.cs`, `Converter/Cpu/CpuParticleCompilation.ViewDependence.cs`, `Tests/DrawOrderTests.PerView.cs`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuViews.cpp`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuTopologyViews.cpp`, `Plugins/Godot/src/Renderer/Ribbon/LiberaFxGodotRibbonViews.cpp`, `Plugins/Unity/Runtime/Renderer/LiberaFxCpuParticleRenderInstance.Views.cs`, `Plugins/Unity/Runtime/Renderer/Ribbon/LiberaFxRibbon.Views.cs`, `Plugins/Unity/Runtime/Gpu/LiberaGpuTopology.Views.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaRibbonRenderer.*`, `Core/include/liberafx/engine/Renderer/LbRibbonAdapter.h`, `Plugins/Godot/Tests/per_view_smoke.gd`, `Plugins/Unity/Runtime/Renderer/LiberaFxLodViews.Cameras.cs`, `Plugins/Unity/Editor/Tests/Renderer/LiberaPerViewVerification.cs`, `Plugins/Unity/Editor/Tests/Renderer/LiberaDecalCameraVerification.cs`, `Plugins/Unity/Runtime/Renderer/LiberaFxRenderViews.cs`, `Plugins/Unity/Runtime/Interop/LiberaFxNativeRenderViews.cs`, `Plugins/Unity/Editor/Tests/Renderer/LiberaRenderViewVerification.cs`, `Plugins/Unity/Editor/Tests/Renderer/LiberaTextureCameraVerification.cs`, `Plugins/Unity/Editor/Tests/Renderer/LiberaEffectCameraVerification.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Render/LiberaRenderViewTokens.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaRenderViewTokens.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Components/LiberaRenderViewsComponent.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaRenderViewsComponent.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaRenderCamera.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaDrawViews.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaPerViewTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaPerViewBenchmark.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaRenderViewTests.cpp`
+- Files: `Core/tests/cmake/render-views.cmake`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/LbUnrealRenderViews.cpp`, `Core/Source/Interop/LbInteropRenderViews.cpp`, `Plugins/Godot/src/Renderer/LiberaFxGodotCameraProjection.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Render/LiberaCameraProjection.h`, `Core/include/liberafx/engine/Renderer/LbRenderViews.h`, `Core/Source/Renderer/LbRenderViews.cpp`, `Core/tests/Renderer/RenderViewsTests.cpp`, `Tests/DrawOrderTests.RenderView.cs`, `Plugins/Godot/src/Renderer/LiberaFxGodotRenderViews.*`, `Plugins/Godot/src/Player/LiberaFxGodotViewPlace*`, `docs/site/view-place.md`, `docs/site/ja/view-place.md`, `Plugins/Godot/doc_classes/LiberaFxViewPlace.xml`, `Plugins/Godot/Tests/view_place_smoke.gd`, `Converter/Cpu/ViewDependence.cs`, `Converter/Cpu/CpuParticleCompilation.ViewDependence.cs`, `Tests/DrawOrderTests.PerView.cs`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuViews.cpp`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuTopologyViews.cpp`, `Plugins/Godot/src/Renderer/Ribbon/LiberaFxGodotRibbonViews.cpp`, `Plugins/Unity/Runtime/Renderer/LiberaFxCpuParticleRenderInstance.Views.cs`, `Plugins/Unity/Runtime/Renderer/Ribbon/LiberaFxRibbon.Views.cs`, `Plugins/Unity/Runtime/Gpu/LiberaGpuTopology.Views.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaRibbonRenderer.*`, `Core/include/liberafx/engine/Renderer/LbRibbonAdapter.h`, `Plugins/Unity/Runtime/Renderer/LiberaFxLodViews.Cameras.cs`, `Plugins/Unity/Editor/Tests/Renderer/LiberaPerViewVerification.cs`, `Plugins/Unity/Editor/Tests/Renderer/LiberaDecalCameraVerification.cs`, `Plugins/Unity/Runtime/Renderer/LiberaFxRenderViews.cs`, `Plugins/Unity/Runtime/Interop/LiberaFxNativeRenderViews.cs`, `Plugins/Unity/Editor/Tests/Renderer/LiberaTextureCameraVerification.cs`, `Plugins/Unity/Editor/Tests/Renderer/LiberaEffectCameraVerification.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Render/LiberaRenderViewTokens.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaRenderViewTokens.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Components/LiberaRenderViewsComponent.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaRenderViewsComponent.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaRenderCamera.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaDrawViews.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaPerViewTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaPerViewBenchmark.cpp`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--draw-order`, `--particle-sort`, `--cpu-particles` |
 | Native | ctest | `liberafx_render_views_tests` (smoke), `liberafx_draw_description_tests` |
-| Engine | Unreal | `Libera.Runtime.RenderViews`, `Libera.Runtime.PerView` |
-| Engine | Godot | `render_view_smoke`, `view_place_smoke`, `per_view_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaRenderViewVerification.Run`, `LiberaFx.Unity.Editor.LiberaTextureCameraVerification.Run`, `LiberaFx.Unity.Editor.LiberaEffectCameraVerification.Run`, `LiberaFx.Unity.Editor.LiberaPerViewVerification.Run`, `LiberaFx.Unity.Editor.LiberaDecalCameraVerification.Run`, `LiberaFx.Unity.Editor.LiberaSplitScreenVerification.Run` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `render_views` | the same test | the same test | the same test | [Tests/Engines/render_views.py](../../Tests/Engines/render_views.py) |
+| `view_place` | `view_place_smoke` | no such feature: the View Place exists in Godot only | no such feature: the View Place exists in Godot only | by hand: reads the engine's own frame: its cameras, its post process, its depth |
+| `per_view` | the same test | the same test | the same test | [Tests/Engines/per_view.py](../../Tests/Engines/per_view.py) |
+| `per_view_saves_work` | **not asked yet**: one build for two cameras | `LiberaPerViewVerification.Run` | `Libera.Runtime.PerView` | by hand: counts how often a plugin reads the particles, its own materials and its warnings when two cameras draw: no picture shows it |
+| `which_camera` | **not asked yet**: which camera is asked when several draw | `LiberaDecalCameraVerification.Run`, `LiberaEffectCameraVerification.Run`, `LiberaTextureCameraVerification.Run` | **not asked yet**: which camera is asked when several draw | by hand: every engine has cameras of its own kind |
+
+Also asks: `split_screen`
 
 #### Visibility Skip (`visibility-skip`)
 
@@ -2125,9 +2354,8 @@ Renderer sortGroup / sortOrder parameters, scope Sort Groups (root SortGroups, a
 | --- | --- | --- |
 | Logic | .NET | `--visibility-skip` (smoke) |
 | Native | ctest | `liberafx_draw_visibility_tests` |
-| Engine | Unreal | `Libera.Runtime.VisibilitySkip`, `Libera.Runtime.VisibilityLateRender` |
-| Engine | Godot | `visibility_skip_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaVisibilitySkipVerification.Run` |
+
+Also asks: `visibility_skip`
 
 #### Boxes against views (`view-boxes`)
 
@@ -2147,15 +2375,18 @@ Per-renderer bounds (#133): boundsMode / boundsPadding / boundsCenter / boundsEx
 
 - Depends on: `render-targets`, `draw-order`
 - Used by: `camera-weather`, `past-assets`, `view-boxes`
-- Files: `Editor/Models/Graph/RendererBounds.cs`, `Editor/Models/Graph/RendererParameters.cs`, `Editor/Models/Graph/RendererBoxCheck.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.DrawnBoxes.cs`, `Editor/ViewModels/Panels/NodePropertiesPaneViewModel.Bounds.cs`, `Editor/Views/Gpu/RendererBoxNote.cs`, `Core/include/liberafx/engine/Renderer/LbDrawnBox.h`, `Core/Shared/Shaders/GpuDrawBox/**`, `Core/Shared/Shaders/GpuStripBox/**`, `Tests/BoundsTests.cs`, `Tests/RendererBoxTests.cs`, `Plugins/Godot/src/Renderer/LiberaFxGodotBounds.*`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuDrawBox.*`, `Plugins/Godot/Tests/bounds_smoke.gd`, `Plugins/Godot/Tests/draw_box_smoke.gd`, `Plugins/Unity/Runtime/Renderer/LiberaFxDrawOrder.cs`, `Plugins/Unity/Runtime/Gpu/LiberaGpuDrawBoxes.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Gpu/LiberaGpuDrawBoxes.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuDrawBox*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderDrawBoxes.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaLivePreview/Private/Tests/LiberaGpuDrawBoxTests.cpp`, `Plugins/Unity/Editor/Tests/Gpu/LiberaGpuDrawBoxVerification.cs`
+- Files: `Editor/Models/Graph/RendererBounds.cs`, `Editor/Models/Graph/RendererParameters.cs`, `Editor/Models/Graph/RendererBoxCheck.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.DrawnBoxes.cs`, `Editor/ViewModels/Panels/NodePropertiesPaneViewModel.Bounds.cs`, `Editor/Views/Gpu/RendererBoxNote.cs`, `Core/include/liberafx/engine/Renderer/LbDrawnBox.h`, `Core/Shared/Shaders/GpuDrawBox/**`, `Core/Shared/Shaders/GpuStripBox/**`, `Tests/BoundsTests.cs`, `Tests/RendererBoxTests.cs`, `Plugins/Godot/src/Renderer/LiberaFxGodotBounds.*`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuDrawBox.*`, `Plugins/Godot/Tests/draw_box_smoke.gd`, `Plugins/Unity/Runtime/Renderer/LiberaFxDrawOrder.cs`, `Plugins/Unity/Runtime/Gpu/LiberaGpuDrawBoxes.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Gpu/LiberaGpuDrawBoxes.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuDrawBox*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderDrawBoxes.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaLivePreview/Private/Tests/LiberaGpuDrawBoxTests.cpp`, `Plugins/Unity/Editor/Tests/Gpu/LiberaGpuDrawBoxVerification.cs`
 - Translations: `Bounds.*`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--bounds` (smoke) |
-| Engine | Unreal | `Libera.EngineTests`, `Libera.Runtime.GpuDrawBoxes` |
-| Engine | Godot | `bounds_smoke`, `draw_box_smoke` (smoke) |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaEngineTests.Run`, `LiberaFx.Unity.Editor.LiberaGpuDrawBoxVerification.Run` (smoke) |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `draw_box` (smoke) | `draw_box_smoke` | `LiberaGpuDrawBoxVerification.Run` | `Libera.Runtime.GpuDrawBoxes` | by hand: it counts the work and reads the buffers of each engine; the picture is the same |
+
+Also asks: `bounds`, `many_renderers`
 
 #### Sort particles (`particle-sort`)
 
@@ -2170,9 +2401,10 @@ Per-renderer bounds (#133): boundsMode / boundsPadding / boundsCenter / boundsEx
 | --- | --- | --- |
 | Logic | .NET | `--particle-sort` (smoke) |
 | Native | ctest | `liberafx_particle_sort_tests`, `liberafx_interop_draw_rules_tests` |
-| Engine | Unreal | `Libera.GPU.Compute.ParticleSort` (smoke) |
-| Engine | Godot | `gpu_particle_sort_smoke` (smoke) |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaGpuParticleSortVerification.Run` (smoke) |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `particle_sort` (smoke) | `gpu_particle_sort_smoke` | `LiberaGpuParticleSortVerification.Run` | `Libera.GPU.Compute.ParticleSort` | by hand: a kernel alone, without an effect |
 
 #### Camera Weather and Owner Discontinuity (`camera-weather`)
 
@@ -2186,9 +2418,8 @@ Per-renderer bounds (#133): boundsMode / boundsPadding / boundsCenter / boundsEx
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--camera-weather` (smoke), `--bounds`, `--particle-samples`, `--render-graph` |
-| Engine | Unreal | `Libera.EngineTests` |
-| Engine | Godot | `engine_tests` (smoke) |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaEngineTests.Run` (smoke) |
+
+Also asks: `reference_effects`
 
 ### Preview, live sessions and debugging
 
@@ -2206,9 +2437,16 @@ Editor-to-engine preview protocol, compiled package preview, viewer discovery, c
 | UI | .NET | `--runtime-integration` |
 | Logic | .NET | `--preview-pictures`, `--preview-protocol` (smoke), `--game-io`, `--compiled-preview-protocol`, `--editor-checks` |
 | Native | ctest | `liberafx_live_preview_tests` (smoke), `liberafx_live_package_tests`, `liberafx_preview_invitation_tests`, `liberafx_preview_trust_tests`, `liberafx_preview_discovery_tests`, `liberafx_preview_editor_name_tests`, `liberafx_preview_session_tests`, `liberafx_prepared_execution_tests`, `liberafx_prepared_execution_fixture_tests`, `liberafx_live_preview_fixture_tests` |
-| Engine | Unreal | `Libera.Editor.Preview.DeferredTabRestoration`, `Libera.Editor.Preview.EmptySceneAndDeferredConnection`, `Libera.Editor.Preview.MenuShowLifecycle`, `Libera.Editor.Preview.NativeCameraNavigation`, `Libera.Editor.Preview.ProfileRestart`, `Libera.Editor.PreviewMaterialReady`, `Libera.Runtime.EditorConnection.PreviewMotionInstances`, `Libera.Runtime.EditorConnection.PreviewMotionWorldFields`, `Libera.Runtime.EditorConnection.PreviewAfterFailure`, `Libera.Runtime.EditorConnection.PreviewWarmup`, `Libera.Runtime.EditorTransport.Validation` (smoke) |
-| Engine | Godot | `preview_pictures_smoke`, `package_preview_smoke` (smoke), `live_preview_trust_smoke`, `godot_wss_editor_send_smoke`, `godot_editor_preview` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxWssPreviewVerification.Run`, `LiberaFx.Unity.Editor.LiberaFxPreviewDiscoveryVerification.Run`, `LiberaFx.Unity.Editor.LiberaFxScenePreviewVerification.Run` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `preview_copies` (smoke) | `package_preview_smoke` | **not asked yet**: the preview's copies feel each other's Fields | `Libera.Runtime.EditorConnection.PreviewMotionInstances`, `Libera.Runtime.EditorConnection.PreviewMotionWorldFields` | by hand: a process of its own, or a debugger, a window or a game at the other end |
+| `preview_connection` (smoke) | `live_preview_trust_smoke`, `godot_wss_editor_send_smoke`, `godot_editor_preview` | `LiberaFxPreviewDiscoveryVerification.Run`, `LiberaFxWssPreviewVerification.Run`, `LiberaFxResourceIdentityVerification.RunMappedPackageWssBatch` | `Libera.Runtime.EditorTransport.Validation`, `Preview.EmptySceneAndDeferredConnection` | by hand: each engine's own editor window |
+| `preview_pictures` | `preview_pictures_smoke` | no such feature: preview pictures are made in Godot only | no such feature: preview pictures are made in Godot only | by hand: each engine's own editor window |
+| `preview_scene` | no such feature: the preview window of each engine | `LiberaFxScenePreviewVerification.Run` | `Preview.NativeCameraNavigation`, `Preview.DeferredTabRestoration`, `Preview.MenuShowLifecycle`, `Preview.MovesInBackground` | by hand: each engine's own editor window |
+| `preview_restarts` | **not asked yet**: the preview after a Warmup and after a failure | **not asked yet**: the preview after a Warmup and after a failure | `Libera.Runtime.EditorConnection.PreviewWarmup`, `Libera.Runtime.EditorConnection.PreviewAfterFailure`, `Preview.ProfileRestart` | by hand: a process of its own, or a debugger, a window or a game at the other end |
+
+Also asks: `compiling_materials`
 
 #### Failed node and sent Signals in the preview (`preview-report`)
 
@@ -2222,9 +2460,8 @@ A playing effect tells the editor which node gave an error, and how often each O
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--preview-report`, `--preview-report-views` |
-| Engine | Unreal | `Libera.Runtime.Spawnable.SignalValues` |
-| Engine | Godot | `signal_value_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunSignalValueEditorBatch` |
+
+Also asks: `signal_values`
 
 #### Signal Timeline and Playback (`signal-timeline`)
 
@@ -2232,15 +2469,17 @@ Timeline keys that send signals during preview playback, curve editor, playback 
 
 - Depends on: `lifecycle-signals`, `live-preview`
 - Used by: nothing
-- Files: `Editor/Models/Graph/SignalTimeline.cs`, `Editor/Models/Graph/FCurve.cs`, `Converter/Cpu/SignalTimelineLowering.cs`, `Editor/Services/Preview/EditorPlayback.cs`, `Editor/Services/Preview/EditorPlayback.Range.cs`, `Editor/Services/Preview/EffectLengthMeasurement.cs`, `Editor/Models/Graph/PreviewTimeRange.cs`, `Editor/ViewModels/Main/MainViewModel.PreviewRange.cs`, `Editor/Services/Mcp/PreviewRangeMcpTools.cs`, `Tests/PreviewRangeTests.cs`, `Editor/Models/Graph/PreviewMotion.cs`, `Editor/Models/Graph/PreviewMotionGraph.cs`, `Editor/Assets/Nodes/PreviewMotionLayer.json`, `Editor/Assets/Nodes/PreviewCopy.json`, `Converter/Cpu/PreviewMotionCompilation.cs`, `Editor/Services/Preview/PreviewMotionPlayer.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.PreviewMotion.cs`, `Tests/PreviewMotionGraphTests.cs`, `Editor/Services/Preview/EditorPlayback.Motion.cs`, `Editor/Services/Preview/PreviewMotionEvaluator.cs`, `Editor/ViewModels/Main/MainViewModel.PreviewMotion.cs`, `Editor/Services/Mcp/PreviewMotionMcpTools.cs`, `Tests/PreviewMotionTests.cs`, `Editor/Views/Timeline/**`, `Editor/ViewModels/Panels/TimelineViewModel.cs`, `Editor/ViewModels/Panels/CurveEditorViewModel.cs`, `Tests/SignalTimelineTests.cs`, `Tests/TimelineTests.cs`, `Tests/PlaybackLoopTests.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSignalTimelineTests.cpp`, `Plugins/Unity/Editor/Tests/Host/LiberaFxSignalTimelineVerification.cs`, `Editor/Assets/Nodes/FloatFCurve.json`
+- Files: `Editor/Models/Graph/SignalTimeline.cs`, `Editor/Models/Graph/FCurve.cs`, `Converter/Cpu/SignalTimelineLowering.cs`, `Editor/Services/Preview/EditorPlayback.cs`, `Editor/Services/Preview/EditorPlayback.Range.cs`, `Editor/Services/Preview/EffectLengthMeasurement.cs`, `Editor/Models/Graph/PreviewTimeRange.cs`, `Editor/ViewModels/Main/MainViewModel.PreviewRange.cs`, `Editor/Services/Mcp/PreviewRangeMcpTools.cs`, `Tests/PreviewRangeTests.cs`, `Editor/Models/Graph/PreviewMotion.cs`, `Editor/Models/Graph/PreviewMotionGraph.cs`, `Editor/Assets/Nodes/PreviewMotionLayer.json`, `Editor/Assets/Nodes/PreviewCopy.json`, `Converter/Cpu/PreviewMotionCompilation.cs`, `Editor/Services/Preview/PreviewMotionPlayer.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.PreviewMotion.cs`, `Tests/PreviewMotionGraphTests.cs`, `Editor/Services/Preview/EditorPlayback.Motion.cs`, `Editor/Services/Preview/PreviewMotionEvaluator.cs`, `Editor/ViewModels/Main/MainViewModel.PreviewMotion.cs`, `Editor/Services/Mcp/PreviewMotionMcpTools.cs`, `Tests/PreviewMotionTests.cs`, `Editor/Views/Timeline/**`, `Editor/ViewModels/Panels/TimelineViewModel.cs`, `Editor/ViewModels/Panels/CurveEditorViewModel.cs`, `Tests/SignalTimelineTests.cs`, `Tests/TimelineTests.cs`, `Tests/PlaybackLoopTests.cs`, `Editor/Assets/Nodes/FloatFCurve.json`
 - Translations: `Timeline.*`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | UI | .NET | `--signal-timeline` (smoke) |
 | Logic | .NET | `--preview-range`, `--preview-motion`, `--editor-checks` |
-| Engine | Unreal | `Libera.Runtime.Spawnable.SignalTimeline` (smoke) |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxSignalTimelineVerification.Run` (smoke) |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `signal_timeline` (smoke) | the same test | the same test | the same test | [Tests/Engines/signal_timeline.py](../../Tests/Engines/signal_timeline.py) |
 
 #### Preview Debug Draw (`debug-draw`)
 
@@ -2255,8 +2494,10 @@ Debug Model/Text nodes and the preview visibility filter drawn by each engine's 
 | --- | --- | --- |
 | Logic | .NET | `--preview-debug` (smoke), `--source-batch-contracts` |
 | Native | ctest | `liberafx_debug_draw_queue_tests` (smoke) |
-| Engine | Unreal | `Libera.Editor.DebugDraw.EngineAssetPreview`, `Libera.Editor.DebugDraw.LiveDisconnect`, `Libera.Editor.DebugDraw.WorldAndCleanup` (smoke) |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxDebugDrawVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunDebugDrawPayloadBatch` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `debug_draw` (smoke) | no such feature: Godot has no debug draw | `LiberaFxDebugDrawVerification.Run`, `LiberaFxSourceBatchAcceptanceVerification.RunDebugDrawPayloadBatch` | `DebugDraw.WorldAndCleanup`, `DebugDraw.LiveDisconnect`, `DebugDraw.EngineAssetPreview` | by hand: a process of its own, or a debugger, a window or a game at the other end |
 
 #### Execution Debugger (`execution-debugger`)
 
@@ -2270,9 +2511,10 @@ Breakpoints and step capture of package execution through a debug worker, shown 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Native | ctest | `liberafx_execution_debugger_tests` (smoke), `liberafx_execution_debugger_runtime_tests` |
-| Engine | Unreal | `Libera.Runtime.Debugger.PackageWorker` (smoke), `Libera.Runtime.Debugger.Resume` |
-| Engine | Godot | `package_debug_smoke` (smoke), `package_debug_scene_smoke`, `package_debug_gpu_scene_smoke`, `breakpoint_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxPackageDebuggerVerification.RunBatch` (smoke) |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `debugger` (smoke) | `breakpoint_smoke`, `package_debug_smoke`, `package_debug_scene_smoke`, `package_debug_gpu_scene_smoke` | `LiberaFxPackageDebuggerVerification.RunBatch` | `Libera.Runtime.Debugger.PackageWorker`, `Libera.Runtime.Debugger.Resume` | by hand: a process of its own, or a debugger, a window or a game at the other end |
 
 #### Live Game Sessions (`live-game`)
 
@@ -2288,9 +2530,11 @@ Attaches the editor to a running game: endpoint components, session spool and li
 | UI | .NET | `--live-game-editor-ui` (smoke) |
 | Logic | .NET | `--live-game-asset-override` (smoke), `--linked-standard-modules` |
 | Native | ctest | `liberafx_live_game_tests`, `liberafx_asset_override_tests` (smoke), `liberafx_interop_asset_override_tests`, `liberafx_minimal_adapter_AssetOverride`, `liberafx_minimal_adapter_usage`, `liberafx_minimal_adapter_CpuFountain`, `liberafx_minimal_adapter_CameraSnowFollow`, `liberafx_minimal_adapter_GameIo`, `liberafx_minimal_adapter_nested-cpu-retention`, `liberafx_minimal_adapter_GpuFluidVelocity`, `liberafx_minimal_adapter_Slash`, `liberafx_minimal_adapter_two_cameras` |
-| Engine | Unreal | `Libera.Runtime.LiveGame.ComponentSession` (smoke), `Libera.Runtime.LiveGame.AssetOverride` (smoke) |
-| Engine | Godot | `live_game_smoke`, `live_game_asset_override_smoke` (smoke) |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxLiveGameVerification.RunPlayModeBatch`, `LiberaFx.Unity.Editor.LiberaFxLiveGameVerification.RunBatch` (smoke), `LiberaFx.Unity.Editor.LiberaFxAssetOverrideVerification.RunPlayModeBatch`, `LiberaFx.Unity.Editor.LiberaFxAssetOverrideVerification.RunBatch` (smoke) |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `live_game` (smoke) | `live_game_smoke` | `LiberaFxLiveGameVerification.RunBatch`, `LiberaFxLiveGameVerification.RunPlayModeBatch` | `Libera.Runtime.LiveGame.ComponentSession` | by hand: a process of its own, or a debugger, a window or a game at the other end |
+| `live_game_assets` (smoke) | `live_game_asset_override_smoke` | `LiberaFxAssetOverrideVerification.RunBatch`, `LiberaFxAssetOverrideVerification.RunPlayModeBatch` | `Libera.Runtime.LiveGame.AssetOverride` | by hand: a process of its own, or a debugger, a window or a game at the other end |
 
 #### Runtime Profiling (`runtime-profiling`)
 
@@ -2304,7 +2548,8 @@ Per-effect runtime profile recording, the preview profiler window and engine-sid
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Native | ctest | `liberafx_runtime_profile_tests` (smoke), `liberafx_profile_recorder_tests` |
-| Engine | Unreal | `Libera.Runtime.Profiling.IndependentRecording` (smoke) |
+
+Also asks: `engine_tasks` (smoke)
 
 ### Assets, tooling and integrations
 
@@ -2316,11 +2561,7 @@ Per-effect runtime profile recording, the preview profiler window and engine-sid
 - Used by: nothing
 - Files: `Tests/Engines/**`, `Tools/Engine-Tests.py`, `Tools/Test-EngineTests.py`, `Tools/liberatools/engine_tests.py`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaEngineTests.cpp`, `Plugins/Godot/Tests/engine_tests.gd`, `Plugins/Unity/Editor/Tests/Host/LiberaEngineTests.cs`
 
-| Layer | Kind | Tests |
-| --- | --- | --- |
-| Engine | Unreal | `Libera.EngineTests` |
-| Engine | Godot | `engine_tests` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaEngineTests.Run` |
+Also asks: `reference_effects`
 
 #### Textures of an imported effect as assets (`import-assets`)
 
@@ -2333,9 +2574,11 @@ An .lfxp import makes the effect's textures as assets beside it: the table, reim
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--procedural-resources` |
-| Engine | Unreal | `Libera.Editor.Spawnable.TextureAssets` (smoke) |
-| Engine | Godot | `texture_assets_smoke` (smoke), `texture_cpu_picture_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxTextureAssetVerification.Run` (smoke) |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `texture_assets` (smoke) | `texture_assets_smoke` | `LiberaFxTextureAssetVerification.Run` | `Spawnable.TextureAssets`, `Libera.Runtime.Procedural.RealRhi` | by hand: each engine's own importer and assets |
+| `texture_on_cpu` | `texture_cpu_picture_smoke` | no such feature: Godot's Compatibility renderer imports textures on the CPU | no such feature: Godot's Compatibility renderer imports textures on the CPU | by hand: each engine's own importer and assets |
 
 #### Limits and Costs (`limits-and-costs`)
 
@@ -2349,7 +2592,8 @@ An .lfxp import makes the effect's textures as assets beside it: the table, reim
 | --- | --- | --- |
 | Logic | .NET | `--limits` (smoke), `--statistics`, `--instance-limits` |
 | Native | ctest | `liberafx_statistics_tests` (smoke), `liberafx_instance_limit_tests`, `liberafx_late_work_tests`, `liberafx_cpu_particle_tests`, `liberafx_cpu_particle_fixture_tests`, `liberafx_cpu_particle_material_fixture_tests`, `liberafx_cpu_particle_material_z_fixture_tests`, `liberafx_cpu_particle_material_high_fixture_tests`, `liberafx_cpu_particle_material_dynamic_fixture_tests` |
-| Engine | Godot | `visibility_skip_smoke` |
+
+Also asks: `visibility_skip`
 
 #### Third-party notices (licenses) (`third-party-notices`)
 
@@ -2389,9 +2633,13 @@ What each renderer of an engine can draw: the renderers in the engine definition
 | UI | .NET | `--target-renderers`, `--not-drawn`, `--quality-view` |
 | Logic | .NET | `--engine-renderers` (smoke), `--package-needs`, `--project-settings`, `--preview-protocol` |
 | Native | ctest | `liberafx_renderer_level_tests` |
-| Engine | Unreal | `Libera.Runtime.RendererInUse`, `Libera.Runtime.FluidOffAtLevel`, `Libera.Runtime.RendererChanges`, `Libera.Runtime.GpuPartBelowSm5`, `Libera.Editor.Spawnable.RendererCheck` |
-| Engine | Godot | `quality_branch_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxAuthoredRuntimeVerification.RunBatch`, `LiberaFx.Unity.Editor.LiberaRendererCheckVerification.Run` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `renderer_check` | `compatibility_smoke` | `LiberaRendererCheckVerification.Run` | `Spawnable.RendererCheck` | by hand: each engine's own importer and assets |
+| `renderer_changes` | no such feature: Unreal's editor changes the renderer of a world | no such feature: Unreal's editor changes the renderer of a world | `Libera.Runtime.RendererChanges`, `Libera.Runtime.RendererInUse` | by hand: runs in the engine's own threads and frame |
+
+Also asks: `quality_branch`, `authored_phases`, `compatibility`
 
 #### Engine Resources and Resource Identity (`engine-resources`)
 
@@ -2406,9 +2654,14 @@ Per-connected-engine assets (models, textures, materials), resource identity acr
 | --- | --- | --- |
 | UI | .NET | `--asset-references`, `--resource-workspace`, `--resource-lists` |
 | Logic | .NET | `--engine-resources` (smoke), `--resource-identity` (smoke), `--asset-render`, `--missing-assets` (smoke), `--asset-pick` |
-| Engine | Unreal | `Libera.Editor.Resources.Identity` (smoke), `Libera.Editor.Resources.SourceProjectPath`, `Libera.Editor.Spawnable.AssetFilters`, `Libera.Editor.Spawnable.ReimportFixture`, `Libera.Editor.Effect.ViewportAssetPlacement` |
-| Engine | Godot | `asset_pick_play_smoke`, `identity_protocol_smoke` |
-| Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxResourceIdentityVerification.RunBatch`, `LiberaFx.Unity.Editor.LiberaFxResourceIdentityVerification.RunMappedPackageWssBatch`, `LiberaFx.Unity.Editor.LiberaFxUnifiedImportVerification.RunBatch` (smoke) |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `asset_identity` (smoke) | `asset_pick_play_smoke`, `identity_protocol_smoke` | `LiberaFxResourceIdentityVerification.RunBatch` | `Resources.Identity`, `Resources.SourceProjectPath` | by hand: each engine's own importer and assets |
+| `import` (smoke) | **not asked yet**: a package imported again | `LiberaFxUnifiedImportVerification.RunBatch` | `Spawnable.ReimportFixture`, `Spawnable.AssetFilters` | by hand: each engine's own importer and assets |
+| `place_in_level` | no such feature: Unreal's asset is dragged into a level | no such feature: Unreal's asset is dragged into a level | `Effect.ViewportAssetPlacement` | by hand: each engine's own importer and assets |
+
+Also asks: `preview_connection`
 
 #### MCP Server and Operator Skill (`mcp`)
 
@@ -2732,3 +2985,7 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | unity | `LiberaFx.Unity.Editor.LiberaFakeLightsVerification.MeasureUrp` | manual measurement, under the measure lock |
 | unity | `LiberaFx.Unity.Editor.LiberaMaterialParameterTiming.Run` | manual measurement, under the measure lock |
 | unity | `LiberaFx.Unity.Editor.LiberaProceduralPixelCost.Run` | manual measurement, under the measure lock |
+| unreal | `Libera.Runtime.Benchmark.MaterialParameters` | manual measurement, under the measure lock |
+| unreal | `Libera.Runtime.Benchmark.PerView` | manual measurement, under the measure lock |
+| unreal | `Libera.Runtime.GpuChildren.Timings` | manual measurement, under the measure lock |
+| unreal | `Libera.Runtime.GpuPoolScope.Timings` | manual measurement, under the measure lock |

@@ -38,11 +38,19 @@ scene = Scene('spread-births/life-steps.lfxp', manual_root=True, cpu=('cpu',), g
 - A scene with a `View` is seen by a camera without perspective, in black, under a white sun that shines straight down. `picture` keeps
   what it shows, and `check` asks for the color at a place of the effect. Unity plays such scenes in the built-in pipeline and in URP, which is a column of its own.
   The window has a camera too, so every picture also asks what a second camera changes.
+- `View` says how the camera stands: `metres` (height of the view), `eye`, `at`, `up`; `fov` gives it perspective, `ground` a black floor, `white` a white
+  one, `sun` turns the light, `size` is the picture. `look` changes the view in the middle of a scene, `beside` is a second camera.
+- `Picture` answers in the coordinates of the effect: `at(place)` is the color there, `where` its pixel, `ray` the line of sight through a pixel, `bright`
+  the brightest color. Colors are as written in the picture (sRGB).
+- `spline` gives the owner a path, `signal_at` sends a Signal with a place, `turn_sun` turns the light, `fact` reads a number from a fixture's own file.
+- `Scene(only='unity')` is for a scene that makes sense in one engine only. Say why in the test.
 - `must(condition, text)` says what is wrong, with the numbers.
 - Godot's Compatibility renderer and Unreal's mobile one (`LIMITED`) have no GPU particles and no moving textures. They answer only the scenes
   that name them: `Scene(..., also=LIMITED)`. `record.gpu_parts` says whether the parts on the GPU must be there.
 - `record.engine` is `godot`, `unity` or `unreal`, for a value that an engine rounds in its own way. Say why where it is used.
-- `WITHOUT = {'godot.gl_compatibility': 'why'}` leaves out an engine or one renderer of it. The reason is shown in the table.
+- `WITHOUT = {'godot': 'why'}` says that an engine, or one renderer of it (`godot.gl_compatibility`), has no such feature. The question is
+  written for all engines all the same, and the engine plays it: its answer is `OK` as long as it is wrong. When it is right one day, the
+  run is red until the line is taken out. The test says so and never the engine, or a broken feature would excuse itself.
 
 ## Coordinates
 
@@ -52,8 +60,22 @@ with two renderers, but one read another particle or a value that is more than `
 
 ## The table
 
-One question is one row, one renderer of an engine is one column, and a cell is `PASS`, `FAIL` or `NONE` (not asked, with a reason). A
+One question is one row, one renderer of an engine is one column, and a cell is `PASS`, `FAIL`, `OK` (the engine has no such feature) or
+`NONE` (this renderer is not asked). A
 missing record is a `FAIL`: an engine that did not play a scene has not passed.
+
+## One feature, one question, one place
+
+A test that each engine has under its own name gets forgotten in one of them. So, as far as it can be, **one feature has one test, and it is
+written here, once**. A red one says what is wrong, where and with which number, so nothing has to be split to find the place.
+
+`Tools/test-features.json` has the list, in the feature graph: each feature has its `questions`. `{}` is a test of this folder. Any other
+names its tests for the three engines and says why it is not here: `byHand` with the reason, or `toShare` until somebody moves it. An
+engine without a test needs its reason too: `without` (it has no such feature) or `open` (nobody asks it yet).
+`Select-Tests.py --check` refuses an empty cell, a question by hand without a reason, an engine test in no question and a question in two features. It prints how many are left;
+[feature-graph.md](feature-graph.md) shows them feature by feature.
+
+A new feature adds its question here, for all engines, also for the ones that do not have it yet (`WITHOUT`).
 
 ## What stays by hand
 
@@ -62,20 +84,19 @@ a part of its own for each engine anyway.
 
 | What | Why |
 |---|---|
-| Editor windows, Inspector, import, library bundles, texture assets, live preview, debugger, profiler | they are the engine's own tools and files |
+| Editor windows, Inspector, import, packages that are refused or replaced, library bundles, texture assets, live preview, debugger, profiler | they are the engine's own tools and files |
 | Clips, Timeline, Sequencer, AnimationPlayer, `playback_frame` | the animation tools differ; what they play is one table for all three already (`playback_table`) |
-| The scripting API: handlers, coroutines, Globals, game tags, Blueprint, `instance_property` | the names, threads and errors of each language |
+| The scripting API: handlers, coroutines, Globals, game tags, Blueprint, initial values, `instance_io` | the names, threads and errors of each language |
 | Instance limit, Signal values, `budget`, thread provider, game without graphics | settings and messages of each engine |
-| Materials: Engine Material (on ribbons and GPU models too), material parameters, Lit Sprite, decals of the engine, Fake Light, light color, Procedural Material on a model | the material and lighting of each engine is what is asked about |
-| Culling, bounds, LOD, split screen, Render View, Per-View drawing, instanced and batched drawing | each engine has its own culling, viewports and draw calls |
-| Post Process, Scene Depth as a camera sees it, exposure, render targets | hooks into each engine's frame. What a given depth does is shared (`scene_depth`) |
-| Finish, Fixed step, Point Sets on the GPU, Units, Input Property values, a shared chandelier: what is left beside the shared question of the same name | the picture of CPU and GPU sprites that fade alike, the size that is drawn, the mix of drawn particles between two steps, an asset that is not loaded yet or is swapped, values in the Inspector and in a saved scene, and the messages when something is missing |
-| Skeletal meshes, bones as slots, splines followed by an owner | the skeleton and scene tree of each engine |
+| Materials of the project: Engine Material, material parameters, Lit Sprite, decals, render targets, a fluid in a material | the material language of each engine is what is asked about |
+| Scene Depth and Post Process as a camera sees them, exposure | hooks into each engine's frame. What a given depth does is shared (`scene_depth`) |
+| "Saves work": culling, LOD, Per-View, metaballs, batched and instanced draws, CPU sprites and models on the GPU | no picture shows it: the tests count what each plugin builds and sends |
+| Skeletal meshes, bones as slots | the skeleton and scene tree of each engine |
 | Memory: pools, leftovers, shared programs, shader cache, end of the game | what each engine allocates and frees |
-| Fluid 2D and Fluid 3D drawn, vorticity, light | their simulation is one shader for all; the tests measure what each renderer makes of it |
 | GPU arithmetic (canonical results, noise, sort) | runs a kernel alone, without an effect |
-| Far origin | large worlds are built differently in each engine |
-| Samples as pictures (flames, shield, lightning, Line Velocity, water) | for a person to look at; Godot only |
+| Samples as pictures | for a person to look at; Godot only |
+
+The feature page has every one of them with its reason, and which engine nobody asks yet.
 
 ## When an old test may go
 

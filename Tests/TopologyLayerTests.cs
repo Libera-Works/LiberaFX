@@ -719,7 +719,7 @@ public static partial class TopologyLayerTests
         }
         // Each particle rule of its own system in one effect (the native test of the topology backends).
         File.WriteAllBytes(Path.Combine(directory, "rules.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(LiberaFx.Tests.RouteFixtures.TopologyRibbons())));
-        // W4 (Libera.Runtime.FieldTethers): the FieldTethers sample, and the same effect without its Ribbon renderer.
+        // W4 (Tests/Engines/field_tethers.py): the FieldTethers sample, and the same effect without its Ribbon renderer.
         var sample = LiberaFx.Services.Samples.ParticleSamples.Create("FieldTethers");
         var tethers = sample.Nodes.Single(RibbonDrawer);
         // The plain copy is drawn at its owner (far away in the test); the FieldTethers effect stays at the origin,

@@ -44,7 +44,7 @@ internal static class BurstSignalTests
     // ---- A burst while the time stands still (#574, docs/design/gpu-children.md §8.5) ----
     // A CPU and a GPU system with the same emission: PauseStart particles at time 0, and PauseBurst for each "Go" of the game. What is
     // triggered in a pause is born when time moves, all of it together. The engines play pause-burst.lfxp in their fixed step checks
-    // (Libera.Runtime.FixedStep, LiberaFixedStepVerification, fixed_step_smoke); here the CPU system plays, which is their reference.
+    // (Tests/Engines/fixed_step.py); here the CPU system plays, which is their reference.
     internal const int PauseStart = 2, PauseBurst = 3;
 
     internal static void WritePause(string directory)

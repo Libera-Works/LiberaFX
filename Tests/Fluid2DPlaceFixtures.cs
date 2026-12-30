@@ -14,9 +14,8 @@ namespace LiberaFx.Tests;
 
 /// <summary>
 /// place-*.lfxp and place.txt: where the plane of a Fluid 2D stands, and which way round. Water at rest under a Transform that
-/// moves, turns and scales it, so that every point of the plane is known to be water or not. The three engines play the same list
-/// and look at the same points: Unreal Libera.Runtime.Spawnable.Fluid2DPlace, Unity LiberaFluid2DPlaceVerification, Godot
-/// fluid_2d_place_smoke and the three smokes that extend it. Lines of place.txt, all in effect space (X right, Y up, Z forward, metres):
+/// moves, turns and scales it, so that every point of the plane is known to be water or not. Tests/Engines/fluid_2d_place.py plays the list in every engine
+/// and looks at the points. Lines of place.txt, all in effect space (X right, Y up, Z forward, metres):
 /// camera (eye, look, vertical field of view in degrees), orthographic (eye, look, height of the view in metres), play (file, frames of 1/60 s; the camera has nothing else to see),
 /// picture (its name), wet and dry (a point that shows water or the black background), moved (a point, then three others: the
 /// picture has changed since the one before it, and nearest to the first), brighter (a point whose red and green light, linear, is

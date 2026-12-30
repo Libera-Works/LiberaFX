@@ -12,6 +12,8 @@ import json
 import sys
 from pathlib import Path
 
+from liberatools.questions import ENGINE_KINDS, question_count, with_questions
+
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "Tools" / "test-features.json"
 PAGE = ROOT / "docs" / "design" / "feature-graph.md"
@@ -89,6 +91,25 @@ def node(identifier):
     return identifier.replace("-", "_")
 
 
+def questions_table(feature):
+    """What the engines are asked about the feature: one row for each question."""
+    rows = []
+    for name, question in feature.get("questions", {}).items():
+        smoke = " (smoke)" if name in feature.get("smokeQuestions", []) else ""
+        if not question:
+            rows.append(f"| `{name}`{smoke} | the same test | the same test | the same test | [Tests/Engines/{name}.py](../../Tests/Engines/{name}.py) |")
+            continue
+        cells = [", ".join(f"`{test.split('.Editor.')[-1]}`" for test in question.get(kind, []))
+                 or (f"no such feature: {why}" if (why := question.get("without", {}).get(kind)) else f"**not asked yet**: {question['open'][kind]}")
+                 for kind in ENGINE_KINDS]
+        why = f"by hand: {question['byHand']}" if "byHand" in question else "**still to be shared**"
+        rows.append(f"| `{name}`{smoke} | {' | '.join(cells)} | {why} |")
+    lines = ["", "| Asked in the engines | Godot | Unity | Unreal | Written |", "| --- | --- | --- | --- | --- |", *rows] if rows else []
+    if others := feature.get("alsoAsks"):
+        lines += ["", "Also asks: " + ", ".join(f"`{name}`" + (" (smoke)" if name in feature.get("smokeQuestions", []) else "") for name in others)]
+    return lines
+
+
 def render(data):
     features = data["features"]
     groups = data.get("groups", [])
@@ -121,6 +142,9 @@ def render(data):
         "",
         "To add a feature, add it to `Tools/test-features.json` with its files, dependencies and tests, then",
         "run `python Tools/Write-FeatureGraph.py`.",
+        "",
+        "What the engines are asked is a table in each feature: a question is written once and every engine plays it, or it says why not",
+        "([engine-tests.md](engine-tests.md)). " + question_count(data),
         "",
         "```mermaid",
         "flowchart LR",
@@ -159,7 +183,7 @@ def render(data):
             if translated:
                 lines.append("- Translations: " + ", ".join(f"`{prefix}.*`" for prefix in translated))
             rows = []
-            for layer, kind, title in [("UI", "dotnet", ".NET"), ("Logic", "dotnet", ".NET"), ("Native", "ctest", "ctest"), ("Engine", "unreal", "Unreal"), ("Engine", "godot", "Godot"), ("Engine", "unity", "Unity")]:
+            for layer, kind, title in [("UI", "dotnet", ".NET"), ("Logic", "dotnet", ".NET"), ("Native", "ctest", "ctest")]:
                 names = tests.get(kind, [])
                 if layer == "UI":
                     names = [name for name in names if name in ui]
@@ -168,11 +192,12 @@ def render(data):
                 if names:
                     shown = [f"`{name}`" + (" (smoke)" if name in smoke.get(kind, []) else "") for name in names]
                     rows.append(f"| {layer} | {title} | {', '.join(shown)} |")
+            asked = questions_table(feature)
             if rows:
                 lines += ["", "| Layer | Kind | Tests |", "| --- | --- | --- |"] + rows
-            else:
+            elif not asked:
                 lines += ["- Tests: none yet"]
-            lines.append("")
+            lines += [*asked, ""]
     views = data.get("views", [])
     styles = data.get("sharedStyles", {})
     lines += ["## Views and shared styles", "",
@@ -204,7 +229,7 @@ def render(data):
 
 def main():
     data = json.loads(DATA.read_text(encoding="utf-8"))
-    errors = problems(data)
+    errors = problems(with_questions(json.loads(DATA.read_text(encoding="utf-8"))))
     for error in errors:
         print("test-features.json: " + error, file=sys.stderr)
     page = render(data)

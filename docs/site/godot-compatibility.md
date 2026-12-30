@@ -14,6 +14,7 @@ effect cannot run there.
 | Procedural Models and Procedural Materials | Play |
 | Procedural Texture that a file shows (made by the import, or your own replacement) | Plays |
 | Procedural Texture without a file | **The effect does not start** |
+| Sprites and models whose Render Graph reads the camera, or that sort by View Depth or Distance | Play, but follow one camera: a second camera that draws at the same time (split screen) sees them as the first one does. Ribbons and metaballs follow each camera |
 | GPU particles | Left out; the other parts play |
 | Fluid 2D and Fluid 3D, and what shows their texture | Left out; the other parts play |
 | Post process (flash, vignette, colours, blur) and distortion | Left out, without a warning; the other parts play |

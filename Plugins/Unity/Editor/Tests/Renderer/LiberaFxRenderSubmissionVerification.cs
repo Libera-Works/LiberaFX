@@ -265,119 +265,6 @@ namespace LiberaFx.Unity.Editor
             }
         }
 
-        public static void RunRibbon()
-        {
-            GameObject owner = null;
-            GameObject cameraObject = null;
-            Material material = null;
-            RenderTexture target = null;
-            Texture2D readback = null;
-            LiberaFxRibbonRenderer renderer = null;
-            NativeSpawnableHost host = null;
-            try
-            {
-                var fixture = Environment.GetEnvironmentVariable("LIBERAFX_UNITY_GAMEIO_FIXTURE");
-                if (string.IsNullOrEmpty(fixture) || !System.IO.File.Exists(fixture))
-                {
-                    throw new InvalidOperationException(
-                        "Set LIBERAFX_UNITY_GAMEIO_FIXTURE to an isolated compiler-produced LFXP package.");
-                }
-                var shader = Shader.Find("Hidden/LiberaFx/Verification/VertexColor");
-                if (!shader || !shader.isSupported)
-                {
-                    throw new InvalidOperationException("The verification vertex-color shader is unavailable.");
-                }
-                material = new Material(shader);
-                owner = new GameObject("LIBERA FX object-free Ribbon verification");
-                cameraObject = new GameObject("LIBERA FX Ribbon verification camera");
-                var camera = cameraObject.AddComponent<Camera>();
-                camera.transform.position = new Vector3(0, 0, -5);
-                camera.orthographic = true;
-                camera.orthographicSize = 1;
-                camera.nearClipPlane = 0.1f;
-                camera.farClipPlane = 20;
-                camera.clearFlags = CameraClearFlags.SolidColor;
-                camera.backgroundColor = Color.black;
-                camera.cullingMask = 1;
-                target = new RenderTexture(64, 64, 16, RenderTextureFormat.ARGB32);
-                target.Create();
-                camera.targetTexture = target;
-
-                var nodeId = Guid.NewGuid().ToString("D");
-                // A list ribbon in a render configuration (Tests/RenderBlockFixtures.cs): Core describes it and its adapter builds the strip.
-                var render = System.IO.File.ReadAllBytes(Environment.GetEnvironmentVariable("LIBERAFX_UNITY_RIBBON_RENDER"));
-                var node = new LiberaFxRenderNodePayload
-                {
-                    nodeId = nodeId,
-                    kind = "ribbon",
-                    assetPath = "/verification/vertex-color",
-                    ribbon = new LiberaFxRibbonDescription { facing = 0, scope = NativeRenderDescription.Describe(render, true), draw = 0 },
-                    inputs = new[]
-                    {
-                        Input("position0", new[] { -0.7, 0.0, 0.0 }),
-                        Input("position1", new[] { 0.7, 0.0, 0.0 }),
-                        Input("width", new[] { 1.0 }),
-                        Input("tint", new[] { 1.0, 1.0, 1.0, 1.0 })
-                    }
-                };
-                var prepared = LiberaFxPreparedRibbon.Prepare(node, Texture2D.whiteTexture, material, "_MainTex");
-                var statistics = new LiberaFxRenderStatisticsCounter();
-                renderer = new LiberaFxRibbonRenderer(owner.transform, prepared, statistics);
-                host = new NativeSpawnableHost(System.IO.File.ReadAllBytes(fixture));
-                renderer.Update(host, true, null, 0, 0.5);
-                Require(statistics.value.activeSubmissions == 1 &&
-                    statistics.value.geometryUploads == 1 &&
-                    statistics.value.uploadedVertices == 4,
-                    "Ribbon did not generate and upload one reusable four-vertex ribbon.");
-                camera.Render();
-                Require(statistics.value.drawCalls == 1,
-                    "Ribbon did not submit one camera draw.");
-                Require(owner.GetComponent<MeshRenderer>() == null &&
-                    owner.GetComponent<MeshFilter>() == null,
-                    "Ribbon created a renderer GameObject.");
-                readback = new Texture2D(64, 64, TextureFormat.RGBA32, false);
-                RenderTexture.active = target;
-                readback.ReadPixels(new Rect(0, 0, 64, 64), 0, 0);
-                readback.Apply();
-                LiberaTestCapture.Save(readback, "readback");
-                var center = readback.GetPixel(32, 32);
-                Require(center.r > 0.8f && center.g < 0.2f,
-                    "The parent-transformed Ribbon did not render its vertex color.");
-                renderer.Dispose();
-                renderer = null;
-                Require(statistics.value.activeSubmissions == 0,
-                    "Ribbon disposal left a direct submission registered.");
-                Debug.Log("PASS: native Ribbon geometry, parent transform, vertex-color pixels, and object-free cleanup.");
-            }
-            finally
-            {
-                renderer?.Dispose();
-                host?.Dispose();
-                RenderTexture.active = null;
-                if (readback)
-                {
-                    UnityEngine.Object.DestroyImmediate(readback);
-                }
-                if (target)
-                {
-                    target.Release();
-                    UnityEngine.Object.DestroyImmediate(target);
-                }
-                if (cameraObject)
-                {
-                    UnityEngine.Object.DestroyImmediate(cameraObject);
-                }
-                if (owner)
-                {
-                    UnityEngine.Object.DestroyImmediate(owner);
-                }
-                if (material)
-                {
-                    UnityEngine.Object.DestroyImmediate(material);
-                }
-            }
-        }
-
         public static void RunOrdering()
         {
             var cameraObject = new GameObject("Direct ordering verification camera");
@@ -474,25 +361,21 @@ namespace LiberaFx.Unity.Editor
             }
         }
 
-        public static void RunCpuPackage() => RunPublicGeometry(false);
-        public static void RunRibbonPackage() => RunPublicGeometry(true);
-
-        private static void RunPublicGeometry(bool ribbon)
+        public static void RunCpuPackage()
         {
-            var path = Environment.GetEnvironmentVariable(ribbon
-                ? "LIBERAFX_UNITY_RIBBON_FIXTURE" : "LIBERAFX_UNITY_CPU_FIXTURE");
+            var path = Environment.GetEnvironmentVariable("LIBERAFX_UNITY_CPU_FIXTURE");
             var bytes = System.IO.File.ReadAllBytes(path);
             var owner = new GameObject("Public geometry package verification");
             owner.SetActive(false);
             owner.layer = 31;
             // The owner's transform does not move the effect (an unconnected Draw Matrix is identity), so the
             // camera looks at the geometry where it is drawn in world space.
-            owner.transform.position = new Vector3(ribbon ? -1 : -0.5f, 0, 0);
+            owner.transform.position = new Vector3(-0.5f, 0, 0);
             var cameraObject = new GameObject("Public geometry verification camera");
             var camera = cameraObject.AddComponent<Camera>();
             camera.enabled = false;
             camera.cullingMask = 1 << 31;
-            camera.transform.position = new Vector3(ribbon ? 1 : 0.5f, 0, -5);
+            camera.transform.position = new Vector3(0.5f, 0, -5);
             camera.orthographic = true;
             camera.orthographicSize = 1;
             camera.clearFlags = CameraClearFlags.SolidColor;
@@ -507,28 +390,6 @@ namespace LiberaFx.Unity.Editor
             var player = owner.AddComponent<LiberaFxEffect>();
             try
             {
-                if (ribbon)
-                {
-                    var serialized = new SerializedObject(bindings);
-                    var assets = serialized.FindProperty("renderAssets");
-                    assets.arraySize = 2;
-                    var ribbonAsset = assets.GetArrayElementAtIndex(0);
-                    ribbonAsset.FindPropertyRelative("assetIdentity").stringValue = "/Game/FX/T_Ribbon";
-                    ribbonAsset.FindPropertyRelative("texture").objectReferenceValue = Texture2D.whiteTexture;
-                    var materials = ribbonAsset.FindPropertyRelative("defaultMaterials");
-                    materials.arraySize = 1;
-                    materials.GetArrayElementAtIndex(0).objectReferenceValue = material;
-                    // The fixture's child template keeps the base package's Direct Draw cube; every template is
-                    // preflighted at Play, so its model needs a binding too (it is never spawned here).
-                    var cube = assets.GetArrayElementAtIndex(1);
-                    cube.FindPropertyRelative("assetIdentity").stringValue = "/Engine/BasicShapes/Cube.Cube";
-                    cube.FindPropertyRelative("texture").objectReferenceValue = null;
-                    cube.FindPropertyRelative("mesh").objectReferenceValue = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
-                    var cubeMaterials = cube.FindPropertyRelative("defaultMaterials");
-                    cubeMaterials.arraySize = 1;
-                    cubeMaterials.GetArrayElementAtIndex(0).objectReferenceValue = material;
-                    serialized.ApplyModifiedPropertiesWithoutUndo();
-                }
                 asset.SetPackageBytes(bytes);
                 Require(player.ConfigureForSession(asset, bindings, true) == NativeResult.Ok,
                     "Could not configure the package.");
@@ -536,30 +397,27 @@ namespace LiberaFx.Unity.Editor
                 Require(player.Play() == NativeResult.Ok, "Package startup failed: " + player.LastError);
                 Require(player.AdvancePreview(0.05) == NativeResult.Ok, "Package advance failed: " + player.LastError);
                 var statistics = player.RenderStatistics;
-                // A ribbon uploads its strip; CPU sprites draw the built-in unit quad by procedural instancing
+                // CPU sprites draw the built-in unit quad by procedural instancing
                 // (sprite-materials.md), so they upload no geometry.
                 // The scope's container object (lifetime, layer, visibility) is allowed; renderer components are not.
-                Require(statistics.activeSubmissions == 1 && (!ribbon || statistics.geometryUploads > 0) &&
+                Require(statistics.activeSubmissions == 1 &&
                     owner.GetComponentsInChildren<MeshRenderer>(true).Length == 0 &&
                     owner.GetComponentsInChildren<MeshFilter>(true).Length == 0,
-                    "Expected one submission without renderer components" + (ribbon ? " and uploaded ribbon geometry" : "") +
+                    "Expected one submission without renderer components" +
                     ": submissions=" + statistics.activeSubmissions + ", uploads=" + statistics.geometryUploads + ".");
-                if (!ribbon)
+                Require(player.GetRootPayload(SpawnableTemplatePayloadKind.RenderConfiguration, out var payload) == NativeResult.Ok,
+                    "Could not read the CPU fixture's root configuration.");
+                byte[] id;
+                using (var description = NativeRenderDescription.Describe(payload, false))
+                    id = description.Draw(0).SystemNodeIdBytes();
+                Require(player.InspectCpuParticleCount(id, out var count) == NativeResult.Ok && count == 3,
+                    "Expected three actual native snapshots: " + count + ".");
+                for (var index = 0u; index < count; index++)
                 {
-                    Require(player.GetRootPayload(SpawnableTemplatePayloadKind.RenderConfiguration, out var payload) == NativeResult.Ok,
-                        "Could not read the CPU fixture's root configuration.");
-                    byte[] id;
-                    using (var description = NativeRenderDescription.Describe(payload, false))
-                        id = description.Draw(0).SystemNodeIdBytes();
-                    Require(player.InspectCpuParticleCount(id, out var count) == NativeResult.Ok && count == 3,
-                        "Expected three actual native snapshots: " + count + ".");
-                    for (var index = 0u; index < count; index++)
-                    {
-                        Require(player.InspectCpuParticle(id, index, out var particle) == NativeResult.Ok &&
-                            Math.Abs(particle.PositionX - 0.5) < 0.001 && particle.ColorA > 0.99 &&
-                            particle.SizeX > 0 && particle.SizeY > 0,
-                            "Expected all three native particles to advance with the authored velocity, size and alpha.");
-                    }
+                    Require(player.InspectCpuParticle(id, index, out var particle) == NativeResult.Ok &&
+                        Math.Abs(particle.PositionX - 0.5) < 0.001 && particle.ColorA > 0.99 &&
+                        particle.SizeX > 0 && particle.SizeY > 0,
+                        "Expected all three native particles to advance with the authored velocity, size and alpha.");
                 }
                 camera.Render();
                 RenderTexture.active = target;
@@ -568,7 +426,7 @@ namespace LiberaFx.Unity.Editor
                 LiberaTestCapture.Save(pixels, "pixels");
                 var center = pixels.GetPixel(32, 32);
                 Require(center.r > 0.15f && center.g > 0.15f &&
-                    (ribbon ? center.b < 0.1f : center.b > 0.15f),
+                    center.b > 0.15f,
                     "Unexpected public geometry package center pixel " + center);
                 var artifact = Environment.GetEnvironmentVariable("LIBERAFX_UNITY_GEOMETRY_PNG");
                 if (!string.IsNullOrEmpty(artifact))
@@ -577,7 +435,7 @@ namespace LiberaFx.Unity.Editor
                 }
                 Require(player.Stop() == NativeResult.Ok && player.RenderStatistics.activeSubmissions == 0,
                     "Stop retained a package submission.");
-                Debug.Log($"PASS: public {(ribbon ? "Ribbon" : "CPU particle")} package, pixel {center}, " +
+                Debug.Log($"PASS: public CPU particle package, pixel {center}, " +
                     $"uploads {statistics.geometryUploads}, vertices {statistics.uploadedVertices}.");
             }
             finally

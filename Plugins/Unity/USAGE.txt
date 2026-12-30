@@ -109,22 +109,7 @@ Unity's built-in Cube mesh and maps the material's Color input to _Color.
 The Unreal verification binds the same sample lookup key independently.
 There is no automatic cross-project asset-identity inference in this demo.
 
-For independent material selection and a graph-authored white/blue animation,
-generate another isolated fixture using --model-material-animation instead of
---model-draw. ModelDraw first selects the mesh, then assigns a standalone
-material descriptor to slot 0, generating its Color input pin. Time, Cos and
-LerpVector4 drive white at 0 seconds, blue at 2, and white again at 4.
-Run LiberaFx.Unity.Editor.LiberaFxModelDrawVerification.RunMaterialAnimationBatch
-with the same guarded environment variables pointing to this fixture. It checks
-material values and actual camera pixels at 0/1/2/4 seconds without replacing
-the renderer, and saves Assets\LiberaFxMaterialSample\MaterialPulse.unity.
-VerifySavedMaterialAnimation independently reloads that scene and its embedded
-package/bindings. The sample material key is explicitly mapped to a Unity
-Material; its Unreal-shaped text does not imply Unity asset discovery.
-Unlike the older Cube fixture, this graph references the actual Unreal engine
-Cube path, /Engine/BasicShapes/Cube.Cube, so it can also be transferred directly
-to the Unreal preview window in that project. Unity explicitly binds this key
-to its own built-in mesh; no Unreal-to-Unity lookup inference is performed.
+Tests/Engines/models_drawn.py plays this effect in every engine, and one whose material goes from white to blue.
 
 Unity installation (package minimum Unity 6000.0; release targets Unity 6.3 LTS and Unity 7.0)
 ----------------------------------------------------------------------------
@@ -273,8 +258,8 @@ Render views (#128): a scope draws only into cameras that draw its
 renderView. A Camera without a LiberaFxRenderViews component draws Game only;
 with one it draws exactly its Views. SetCameraView also tags its
 camera. A scope in another view evaluates its CPU renderers, ribbons and
-Camera bounds for that view's camera. Verification:
-LiberaFx.Unity.Editor.LiberaRenderViewVerification.Run. Unsupported render
+Camera bounds for that view's camera. Test:
+Tests/Engines/render_views.py in the repository. Unsupported render
 features, material associations or missing shader properties are rejected,
 not ignored.
 
@@ -473,8 +458,8 @@ dynamic instance owns its particle storage and direct batch. Life Time stops
 emission, then waits for particles and descendants before removing rendering.
 The native plugin must additionally export the scoped_cpu_particle_count and
 scoped_cpu_particle_at functions under the libera_spawnable_host_ prefix. Rebuild the plugin; the older released bridge
-does not support format 5. LiberaFxHierarchyVerification.Run exercises a
-compiler-produced nested fixture, retained pixels, subtree force and restart.
+does not support format 5. Tests/Engines/nested_scopes.py plays a
+nested effect in every engine: its particles outlive their groups, end the effect, and it plays again.
 
 Ribbon uses the same direct camera submission route. Its native
 geometry generator must be exported by the installed `liberafx_native` plugin;

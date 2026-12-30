@@ -125,5 +125,4 @@ The C# twin (`LiberaFx.Converter.Gpu.GpuParticleBucketSort`) computes the same o
 - [x] Unreal, Godot, Unity CPU method + GPU dispatch + fixture cases `viewDepthCells`, `distanceBuckets` (engine runs:
   see the #226 report)
 - [x] Visual check per method in the engines: the sort row of the visual-check fixture (visual-checks.md, Particle sort
-  methods): Unreal `Libera.Runtime.VisualDecalSoft`, Godot `visual_decal_soft_smoke`, Unity
-  `LiberaVisualDecalSoftVerification`
+  methods): `Tests/Engines/sprite_order.py`, one test for every engine

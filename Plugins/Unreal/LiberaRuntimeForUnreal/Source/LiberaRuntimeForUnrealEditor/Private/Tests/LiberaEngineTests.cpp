@@ -1,13 +1,16 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
+#include "Components/LightComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/SplineComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Dom/JsonObject.h"
+#include "Engine/DirectionalLight.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshSocket.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/Actor.h"
 #include "LiberaFinishTestListener.h"
 #include "Gpu/LiberaGpuEffectAsset.h"
@@ -17,11 +20,14 @@
 #include "LiberaSpawnableComponent.h"
 #include "Components/LiberaFieldComponents.h"
 #include "Components/LiberaPointSourceComponent.h"
+#include "Components/LiberaRenderViewsComponent.h"
 #include "LiberaQualityLibrary.h"
 #include "LiberaScopeTestScene.h"
 #include "LiberaTestFrame.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestWorld.h"
+#include "Materials/Material.h"
+#include "Materials/MaterialExpressionVectorParameter.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/Base64.h"
 #include "Misc/CommandLine.h"
@@ -126,7 +132,7 @@ struct FPlayer
     TMap<FString, USceneComponent *> sources;
     TMap<FString, TPair<ULiberaFieldReceiverComponent *, const TArray<TSharedPtr<FJsonValue>> *>> receivers;
     TMap<int32, UCameraComponent *> cameras;
-    LiberaScopeTest::FScopeView studio; // for pictures
+    LiberaScopeTest::FScopeView studio, beside; // for pictures
     FTransform eye;
     bool seen = false;
     TSharedRef<FJsonObject> reads = MakeShared<FJsonObject>(), frames = MakeShared<FJsonObject>(), answers = MakeShared<FJsonObject>();
@@ -158,6 +164,7 @@ struct FPlayer
             for (const auto &texture : textures) texture->Rename(nullptr, GetTransientPackage(), REN_DontCreateRedirectors | REN_NonTransactional); // the next scene may miss it
         };
         OpenStudio(*scene.GetObjectField(TEXT("view")));
+        if (const auto &second = *scene.GetObjectField(TEXT("beside")); second.GetNumberField(TEXT("metres")) > 0) OpenCamera(beside, second);
         for (const auto &value : scene.GetArrayField(TEXT("effects")))
             if (const auto wrong = Begin(*value->AsObject()); !wrong.IsEmpty()) return wrong;
         for (const auto &value : scene.GetArrayField(TEXT("steps")))
@@ -183,6 +190,12 @@ struct FPlayer
                     Advance(seconds);
                     for (auto &item : effects)
                         if (item.wanted.GetBoolField(TEXT("depth")) && !item.sees) item.sees = GiveDepth(*item.actor);
+                    if (beside.View && step.GetBoolField(TEXT("rendered")))
+                    {
+                        world->SendAllEndOfFrameUpdates();
+                        studio.View->CaptureScene();
+                        beside.View->CaptureScene();
+                    }
                     if (step.GetBoolField(TEXT("rendered"))) LiberaTestFrame::EndAndWaitForGpu();
                     for (const auto &item : effects)
                         if (!item.component->LastError.IsEmpty() && item.Playing() && answers->Values.Num() == 0) return TEXT("Advance: ") + item.component->LastError;
@@ -260,8 +273,19 @@ struct FPlayer
             }
             else if (what == TEXT("picture"))
             {
-                if (!TakePicture(step.GetStringField(TEXT("name")))) return TEXT("no picture");
+                if (!TakePicture(studio, step.GetStringField(TEXT("name"))) || (beside.View && !TakePicture(beside, step.GetStringField(TEXT("name")) + TEXT(" beside"))))
+                    return TEXT("no picture");
             }
+            else if (what == TEXT("look"))
+            {
+                const auto &view = *step.GetObjectField(TEXT("view"));
+                const auto second = step.GetBoolField(TEXT("on"));
+                Aim(second ? beside : studio, view);
+                if (!second)
+                    for (const auto &item : cameras) item.Value->SetWorldLocationAndRotation(eye.GetLocation(), eye.GetRotation());
+            }
+            else if (what == TEXT("spline")) LaySpline(*one.actor, step.GetArrayField(TEXT("knots")), step.GetBoolField(TEXT("on")));
+            else if (what == TEXT("sun")) TurnSun(Direction(step.GetArrayField(TEXT("position"))));
             else if (what == TEXT("camera"))
                 for (auto index = 0; index < effects.Num(); ++index) effects[index].component->EffectCameraOverride = step.GetBoolField(TEXT("on")) ? cameras[index] : nullptr;
             else if (what == TEXT("finish")) result = effect->Finish(step.GetNumberField(TEXT("seconds")));
@@ -288,6 +312,7 @@ struct FPlayer
                         result = effect->SetInstanceProperty(living[0].Value, Group(*group->AsObject()), id, step.GetStringField(TEXT("name")), Numbers(step));
                     }
             }
+            else if (what == TEXT("signalAt")) result = effect->SendSignalLocation(step.GetStringField(TEXT("name")), Position(step, TEXT("position")));
             else if (what == TEXT("signal")) result = Numbers(step).IsEmpty() ? effect->SendSignal(step.GetStringField(TEXT("name"))) : effect->SendSignalValues(step.GetStringField(TEXT("name")), Numbers(step));
             else if (what == TEXT("untilFinished"))
             {
@@ -348,49 +373,76 @@ struct FPlayer
         return actor;
     }
 
-    // 2 x 2 texels, the first row on top. An identity that is a path is found like an asset of the project, another one is bound.
-    void AddTexture(ULiberaEffectComponent &effect, const FString &identity, const TArray<TSharedPtr<FJsonValue>> &numbers)
+    // The first row is on top. An identity that is a path is found like an asset of the project, another one is bound.
+    void AddTexture(ULiberaEffectComponent &effect, const FString &identity, int32 width, const TArray<TSharedPtr<FJsonValue>> &numbers)
     {
         FString package, name;
-        if (identity.StartsWith(TEXT("/Engine/")) || (identity.Split(TEXT("."), &package, &name) && FindObject<UTexture2D>(nullptr, *identity))) return;
-        FLinearColor texels[4];
-        for (auto index = 0; index < 4; ++index)
+        if (identity.StartsWith(TEXT("/Engine/"))) return;
+        if (!identity.Split(TEXT("."), &package, &name) && identity.StartsWith(TEXT("/Game/")))
+        {
+            package = identity;
+            name = FPaths::GetBaseFilename(identity);
+        }
+        if (!package.IsEmpty() && FindObject<UTexture2D>(nullptr, *(package + TEXT(".") + name))) return;
+        TArray<FLinearColor> texels;
+        texels.SetNum(numbers.Num() / 4);
+        const auto height = texels.Num() / width;
+        for (auto index = 0; index < texels.Num(); ++index)
             texels[index] = FLinearColor(numbers[index * 4]->AsNumber(), numbers[index * 4 + 1]->AsNumber(), numbers[index * 4 + 2]->AsNumber(), numbers[index * 4 + 3]->AsNumber());
         UTexture2D *texture;
         if (package.IsEmpty())
         {
             texture = NewObject<UTexture2D>(GetTransientPackage(), NAME_None, RF_Transient);
-            texture->Source.Init(2, 2, 1, 1, TSF_RGBA32F, reinterpret_cast<const uint8 *>(texels));
+            texture->Source.Init(width, height, 1, 1, TSF_RGBA32F, reinterpret_cast<const uint8 *>(texels.GetData()));
             texture->SRGB = false;
             effect.AssetBindings.Add({identity, texture});
         }
         else
         {
-            texture = UTexture2D::CreateTransient(2, 2, PF_A32B32G32R32F);
+            texture = UTexture2D::CreateTransient(width, height, PF_A32B32G32R32F);
             texture->Rename(*name, CreatePackage(*package), REN_DontCreateRedirectors | REN_NonTransactional);
             auto &mip = texture->GetPlatformData()->Mips[0];
-            FMemory::Memcpy(mip.BulkData.Lock(LOCK_READ_WRITE), texels, sizeof(texels));
+            FMemory::Memcpy(mip.BulkData.Lock(LOCK_READ_WRITE), texels.GetData(), texels.NumBytes());
             mip.BulkData.Unlock();
             texture->UpdateResource();
         }
         textures.Emplace(texture);
     }
 
-    static void AddSpline(AActor &actor, const TArray<TSharedPtr<FJsonValue>> &points)
+    static UMaterial *Colored(UObject &owner)
     {
-        auto *spline = NewObject<USplineComponent>(&actor);
-        spline->SetupAttachment(actor.GetRootComponent());
-        spline->RegisterComponent();
+        auto *material = NewObject<UMaterial>(&owner, NAME_None, RF_Transient);
+        material->SetShadingModel(MSM_Unlit);
+        auto *color = NewObject<UMaterialExpressionVectorParameter>(material);
+        color->ParameterName = TEXT("Color");
+        color->DefaultValue = FLinearColor::White;
+        material->GetExpressionCollection().AddExpression(color);
+        material->GetEditorOnlyData()->EmissiveColor.Connect(0, color);
+        material->PostEditChange();
+        material->CheckMaterialUsage(MATUSAGE_InstancedStaticMeshes);
+        return material;
+    }
+
+    // The spline of this owner, which gets one if it has none.
+    static void LaySpline(AActor &actor, const TArray<TSharedPtr<FJsonValue>> &points, bool closed)
+    {
+        auto *spline = actor.FindComponentByClass<USplineComponent>();
+        if (!spline)
+        {
+            spline = NewObject<USplineComponent>(&actor);
+            spline->SetupAttachment(actor.GetRootComponent());
+            spline->RegisterComponent();
+            actor.AddInstanceComponent(spline);
+        }
         spline->ClearSplinePoints(false);
         for (const auto &point : points) spline->AddSplinePoint(Position(*point->AsObject(), TEXT("point")), ESplineCoordinateSpace::Local, false);
-        spline->SetClosedLoop(true, false);
+        spline->SetClosedLoop(closed, false);
         for (auto index = 0; index < points.Num(); ++index)
         {
-            const auto tangent = Position(*points[index]->AsObject(), TEXT("handle")) * 3; // Hermite, not Bezier
-            spline->SetTangentsAtSplinePoint(index, tangent, tangent, ESplineCoordinateSpace::Local, false);
+            const auto &knot = *points[index]->AsObject(); // Hermite, not Bezier
+            spline->SetTangentsAtSplinePoint(index, Position(knot, TEXT("before")) * -3, Position(knot, TEXT("after")) * 3, ESplineCoordinateSpace::Local, false);
         }
         spline->UpdateSpline();
-        actor.AddInstanceComponent(spline);
     }
 
     void Publish(const FJsonObject &step)
@@ -442,12 +494,18 @@ struct FPlayer
 
     void Advance(float seconds)
     {
+        ++GFrameCounter; // a test is one frame of the engine, and what is looked up once a frame would stay as it is
         for (const auto &source : sources) source.Value->TickComponent(seconds, LEVELTICK_All, &source.Value->PrimaryComponentTick);
         for (const auto &item : effects) item.component->TickComponent(seconds, LEVELTICK_All, &item.component->PrimaryComponentTick);
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, seconds);
         if (!seen) return;
         LiberaTestFrame::End();
         LiberaScopeTest::WaitForShaders();
+    }
+
+    void TurnSun(const FVector &along)
+    {
+        for (TActorIterator<ADirectionalLight> sun(world); sun; ++sun) sun->SetActorRotation(along.Rotation());
     }
 
     // An empty black world with a sun straight above, and the camera of the pictures.
@@ -457,22 +515,52 @@ struct FPlayer
         seen = metres > 0;
         if (!seen) return;
         GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
-        const auto from = Position(view, TEXT("eye")), at = Position(view, TEXT("at"));
-        eye = FTransform(FRotationMatrix::MakeFromXZ(at - from, Direction(view.GetArrayField(TEXT("up")))).ToQuat(), from);
-        studio.Pixels = view.GetIntegerField(TEXT("size"));
-        studio.Open(*world, from, eye.Rotator());
-        studio.View->ProjectionType = ECameraProjectionMode::Orthographic;
-        studio.View->OrthoWidth = metres * 100;
-        LiberaTestCapture::UngradedColours(*studio.View);
-        if (view.GetBoolField(TEXT("ground")))
-            LiberaScopeTest::FScopeView::Ground(*world, LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane")), FVector::ZeroVector, 100);
+        studio.Sun(*world);
+        OpenCamera(studio, view);
+        const auto& shine = view.GetArrayField(TEXT("sun"));
+        if (shine.IsEmpty())
+            for (TActorIterator<ADirectionalLight> sun(world); sun; ++sun) sun->GetLightComponent()->SetVisibility(false);
+        else TurnSun(Direction(shine));
+        if (view.GetBoolField(TEXT("ground")) || view.GetBoolField(TEXT("white")))
+            LiberaScopeTest::FScopeView::Ground(*world, LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane")), FVector::ZeroVector, 100, view.GetBoolField(TEXT("white")));
     }
 
-    bool TakePicture(const FString &name)
+    void OpenCamera(LiberaScopeTest::FScopeView &camera, const FJsonObject &view)
+    {
+        camera.Pixels = view.GetIntegerField(TEXT("size"));
+        camera.OpenView(*world, FVector::ZeroVector, FRotator::ZeroRotator);
+        camera.View->bAlwaysPersistRenderingState = true; // one view, as those of a game, not a new one for each picture
+        camera.View->ProjectionType = ECameraProjectionMode::Orthographic;
+        LiberaTestCapture::UngradedColours(*camera.View);
+        camera.View->ShowFlags.SetVignette(false); // it darkens the edges of the picture
+        if (const auto shows = view.GetStringField(TEXT("shows")); !shows.IsEmpty())
+        {
+            auto *views = NewObject<ULiberaRenderViewsComponent>(camera.View->GetOwner());
+            views->Views.Add(FName(shows));
+            views->RegisterComponent();
+        }
+        Aim(camera, view);
+    }
+
+    // The first camera is also the one that the effects know.
+    void Aim(LiberaScopeTest::FScopeView &camera, const FJsonObject &view)
+    {
+        const auto from = Position(view, TEXT("eye")), at = Position(view, TEXT("at"));
+        const auto place = FTransform(FRotationMatrix::MakeFromXZ(at - from, Direction(view.GetArrayField(TEXT("up")))).ToQuat(), from);
+        camera.Eye = from;
+        camera.View->GetOwner()->SetActorLocationAndRotation(from, place.GetRotation());
+        camera.View->OrthoWidth = view.GetNumberField(TEXT("metres")) * 100;
+        const auto fov = view.GetNumberField(TEXT("fov"));
+        camera.View->ProjectionType = fov > 0 ? ECameraProjectionMode::Perspective : ECameraProjectionMode::Orthographic;
+        if (fov > 0) camera.View->FOVAngle = fov;
+        if (&camera == &studio) eye = place;
+    }
+
+    bool TakePicture(LiberaScopeTest::FScopeView &camera, const FString &name)
     {
         TArray<FFloat16Color> pixels;
         LiberaTestFrame::End();
-        if (!studio.Take(*world, *(FPaths::GetCleanFilename(file) + TEXT(".") + name), pixels)) return false;
+        if (!camera.Take(*world, *(FPaths::GetCleanFilename(file) + TEXT(".") + name), pixels)) return false;
         TArray<uint8> texels;
         texels.Reserve(pixels.Num() * 3);
         for (const auto &pixel : pixels)
@@ -532,8 +620,15 @@ struct FPlayer
             effect->OnSignal.AddDynamic(listener, &ULiberaFinishTestListener::Hear);
         }
         for (const auto &texture : wanted.GetArrayField(TEXT("textures")))
-            AddTexture(*effect, texture->AsObject()->GetStringField(TEXT("identity")), texture->AsObject()->GetArrayField(TEXT("texels")));
-        if (const auto &spline = wanted.GetArrayField(TEXT("spline")); !spline.IsEmpty()) AddSpline(*actor, spline);
+            AddTexture(*effect, texture->AsObject()->GetStringField(TEXT("identity")), texture->AsObject()->GetIntegerField(TEXT("width")), texture->AsObject()->GetArrayField(TEXT("texels")));
+        for (const auto &mesh : wanted.GetArrayField(TEXT("meshes")))
+        {
+            const auto identity = mesh->AsObject()->GetStringField(TEXT("identity")), shape = mesh->AsObject()->GetStringField(TEXT("shape"));
+            const auto path = shape == TEXT("plane") ? TEXT("/Engine/BasicShapes/Plane.Plane") : shape == TEXT("cone") ? TEXT("/Engine/BasicShapes/Cone.Cone") : TEXT("/Engine/BasicShapes/Cube.Cube");
+            if (identity != path) effect->AssetBindings.Add({identity, LoadObject<UStaticMesh>(nullptr, path)});
+        }
+        for (const auto &identity : wanted.GetArrayField(TEXT("colored"))) effect->AssetBindings.Add({identity->AsString(), Colored(*effect)});
+        if (const auto &spline = wanted.GetArrayField(TEXT("spline")); !spline.IsEmpty()) LaySpline(*actor, spline, true);
         effects.Add({wanted, actor, effect, transform});
         actor->AddInstanceComponent(effect);
         effect->RegisterComponent();
@@ -901,6 +996,7 @@ bool FLiberaEngineTests::RunTest(const FString &)
     for (const auto &value : list->GetArrayField(TEXT("scenes")))
     {
         const auto &scene = *value->AsObject();
+        if (FString only; scene.TryGetStringField(TEXT("only"), only) && !only.IsEmpty() && only != TEXT("unreal")) continue;
         auto record = MakeShared<FJsonObject>();
         const auto file = FPaths::Combine(output, TEXT("unreal.") + renderer, scene.GetStringField(TEXT("name")));
         LiberaEngineTests::FPlayer player{fixtures, scene, *record, file};

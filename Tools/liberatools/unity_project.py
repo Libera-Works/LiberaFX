@@ -155,8 +155,8 @@ def _remove_stale(source: Path, target: Path) -> int:
 def _add_packages(project: Path) -> None:
     """Packages the verifications need beyond a new project's defaults. Engine Spline Point Sets (#105) compile only with
     com.unity.splines (LIBERA_UNITY_SPLINES); without it Tests/Engines/point_set_engine_spline.py fails. 2.9.2 ships with the
-    Unity 6.3 and 7.0 editors, so it resolves offline. The decal and soft-particle visual check
-    (LiberaVisualDecalSoftVerification, #175) builds a URP asset with a Decal feature (LiberaVisualScene.CreateUrp) and needs
+    Unity 6.3 and 7.0 editors, so it resolves offline. The shared engine tests
+    (LiberaEngineTests) build a URP asset with a Decal feature (LiberaVisualScene.CreateUrp) and needs
     com.unity.render-pipelines.universal; installing it does not switch the project to URP. Its version is the one built into
     the project's editor (6.3: 17.3.0, 7.0: 17.7.0), read from the Hub install, so it resolves offline. The Timeline track
     (#370, LiberaClipVerification) needs com.unity.timeline, in the version the editor brings along. An entry the project

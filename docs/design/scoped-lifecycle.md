@@ -150,12 +150,11 @@ interface tests also create Force Effect over authenticated local MCP and check
 Undo/Redo without starting runtime instances.
 
 Actual engine acceptance:
-  Unity LiberaFxAuthoredRuntimeVerification.RunBatch, with
+  Tests/Engines/models_drawn.py plays PhasePresetRender.lfxp in every engine and looks at its pictures.
+  Unity LiberaFxAuthoredRuntimeVerification.RunBatch checks Force with
   LIBERAFX_VERIFICATION_PROJECT, LIBERAFX_LIFECYCLE_FIXTURE_DIR and
   LIBERAFX_QUALITY_FIXTURE_DIR pointing to isolated verification data.
-  Unreal Libera.Runtime.Lifecycle.AuthoredPhaseRender, with
-  -LiberaLifecycleFixture=<same compiler-produced lifecycle fixture directory>.
-These exercise the same PhasePresetRender.lfxp through real engine components:
+The effect shows:
 Start red, Loop green, End blue, position changes, one retained instance and no
 implicit lifetime after End. Unity checks camera pixels. Unreal checks the real
 mesh, dynamic material and transforms, then explicit ForceEffect cleanup. Its

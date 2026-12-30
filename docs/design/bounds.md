@@ -19,7 +19,7 @@ box; both grown by the padding along the instance axes. CPU sprites, models and 
 mirrored batches too), CPU metaballs and ribbons (mesh custom AABB; `RibbonRenderer::bounds()` keeps the measured box)
 and GPU sprite / model / metaball renderers and GPU topology draws (MultiMesh custom AABB, set in
 `placeSortedDraws`; culling is no longer ignored once the package box replaces `gpuDrawBounds`). Render stats list
-`draw_bounds`; `bounds_smoke` checks Fixed boxes (CPU, Direct, GPU) and Auto padding.
+`draw_bounds`; `Tests/Engines/bounds.py` checks, in every engine, Fixed boxes (CPU, Direct, GPU) and Auto padding.
 
 Unity (2026-12-11, `Render/LiberaFxDrawOrder.cs`): Auto grows the measured box by the padding, Fixed maps the box
 with the owner's transform over the coordinate basis; sorted draws get the box around the anchor of §3.

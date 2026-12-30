@@ -258,7 +258,7 @@ all three engines. The CPU mesher stays only for no-compute platforms.
 - Live-input tracking.
 - The compile error for CPU draws with no GPU form. It narrows to no-compute platforms once stages 2–4 land.
 - The Godot / Unity per-camera copies. They are the per-view buffers of this design.
-- `per_view_smoke` / `LiberaPerViewVerification`. They are the acceptance tests.
+- `Tests/Engines/per_view.py`. It is the acceptance test.
 
 **Stages:**
 1. **CPU sprites.** Already on the GPU chain everywhere (#151). Make it the only path where compute exists. Delete the
@@ -301,7 +301,7 @@ all three engines. The CPU mesher stays only for no-compute platforms.
      the mirrored instance shows until the first read-back says none, and at once when the placement itself mirrors.
      A Procedural Model stays on the CPU path (the kernel does not take its pivot). Statistics: `cpu_model_gpu_draws`.
      Verified by `cpu_sprite_gpu_parity_smoke` (Direct Draw model, `_test_cpu_model_parity`) and
-     `direct_model_mirror_smoke` (both sides, Draw Matrix and Render Graph mirroring).
+     `Tests/Engines/mirrored_model.py` (both sides, Draw Matrix and Render Graph mirroring).
    - **Custom data on the expansion route (user decision, 2026-12-18).** The CPU model's four custom values (its
      Render Graph colour) go, as they are, into the last free UV channel; never into the vertex colour, which often
      carries packed 8-bit data a multiply would destroy. The material reads that channel itself.

@@ -13,6 +13,7 @@ from collections.abc import Iterable, Iterator
 from pathlib import Path
 
 from .. import paths
+from ..questions import with_questions
 from . import git, store, tests
 from .store import CannotRun, Ci
 
@@ -110,7 +111,7 @@ def _read(ci: Ci, path: Path, names: list[str]) -> _Step | None:
 
 # --- What the difference touches -----------------------------------------------------------------------------------------------
 def _feature_tests(text: str) -> set[str]:
-    return {f'{kind}:{name}' for feature in json.loads(text)['features'] for kind, names in feature.get('tests', {}).items() for name in names}
+    return {f'{kind}:{name}' for feature in with_questions(json.loads(text))['features'] for kind, names in feature.get('tests', {}).items() for name in names}
 
 
 def _touched(ci: Ci, before: str, after: str) -> list[str] | None:

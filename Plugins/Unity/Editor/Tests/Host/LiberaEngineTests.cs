@@ -27,16 +27,16 @@ namespace LiberaFx.Unity.Editor
     public static class LiberaEngineTests
     {
         [Serializable] class Scenes { public Scene[] scenes; }
-        [Serializable] class Scene { public string name, wrong; public View view; public string[] shared; public Effect[] effects; public Step[] steps; }
-        [Serializable] class View { public float metres; public float[] eye, at, up; public bool ground; public int size; }
-        [Serializable] class Effect { public string effect, interpolate, compute; public bool manualRoot, plays, fluids, depth; public string[] published, topologies; public Picture[] textures; public Shape[] meshes; public Knot[] spline; public Group[] instances; public float[] position, about, scale; public float turn; public string[] values; public ParticleSystem[] cpu, gpu, nodes; }
-        [Serializable] class Picture { public string identity, rows; public float[] texels; }
+        [Serializable] class Scene { public string name, wrong, only; public View view, beside; public string[] shared; public Effect[] effects; public Step[] steps; }
+        [Serializable] class View { public float metres, fov; public float[] eye, at, up; public bool ground, white; public int size; public float[] sun; public string shows; }
+        [Serializable] class Effect { public string effect, interpolate, compute; public bool manualRoot, plays, fluids, depth; public string[] published, topologies, colored; public Picture[] textures; public Shape[] meshes; public Knot[] spline; public Group[] instances; public float[] position, about, scale; public float turn; public string[] values; public ParticleSystem[] cpu, gpu, nodes; }
+        [Serializable] class Picture { public string identity, rows; public int width; public float[] texels; }
         [Serializable] class Shape { public string identity, shape; }
-        [Serializable] class Knot { public float[] point, handle; }
+        [Serializable] class Knot { public float[] point, before, after; }
         [Serializable] class Group { public string role, node; public string[] values; }
         [Serializable] class ParticleSystem { public string role, node; public int capacity; }
         [Serializable] class Step { public string what, name; public int frames, of, tier; public bool onlyIds, on, rendered; public float seconds, turn; public float[] move, about; public double[] numbers;
-            public int kind; public float[] position; public Place[] ends; public float[] scale; public string source, shared, how, answer, role; public int index; public string[] tags; public float radius, strength; public float[] channels; public Numbers[] points; public Attribute[] attributes; }
+            public int kind; public float[] position; public View view; public Place[] ends; public float[] scale; public string source, shared, how, answer, role; public int index; public string[] tags; public float radius, strength; public float[] channels; public Numbers[] points; public Attribute[] attributes; public Knot[] knots; }
         [Serializable] class Place { public float[] position, about; public float turn; }
         [Serializable] class Numbers { public float[] numbers; }
         [Serializable] class Attribute { public string name; public Numbers[] rows; }
@@ -45,7 +45,7 @@ namespace LiberaFx.Unity.Editor
         static readonly List<LiberaFxEffect> effects = new List<LiberaFxEffect>();
         static readonly Dictionary<string, GameObject> others = new Dictionary<string, GameObject>(); // Point Sources and new parents
         static readonly Dictionary<string, (LiberaFxFieldReceiver receiver, Numbers[] asks)> receivers = new Dictionary<string, (LiberaFxFieldReceiver, Numbers[])>();
-        static Camera camera;
+        static Camera camera, beside;
         static IEnumerator script;
         static int lastFrame;
         static string output;
@@ -92,7 +92,7 @@ namespace LiberaFx.Unity.Editor
         {
             var folder = Environment.GetEnvironmentVariable("LIBERAFX_ENGINE_TESTS_OUTPUT");
             var before = GraphicsSettings.defaultRenderPipeline;
-            var scenes = JsonUtility.FromJson<Scenes>(File.ReadAllText(Path.Combine(folder, "scenes.json"))).scenes;
+            var scenes = JsonUtility.FromJson<Scenes>(File.ReadAllText(Path.Combine(folder, "scenes.json"))).scenes.Where(scene => string.IsNullOrEmpty(scene.only) || scene.only == "unity").ToArray();
             // Those that are seen in pictures play in both pipelines.
             foreach (var (scene, urp) in scenes.Select(scene => (scene, false)).Concat(scenes.Where(scene => scene.view.metres > 0).Select(scene => (scene, true))))
             {
@@ -100,6 +100,11 @@ namespace LiberaFx.Unity.Editor
                 output = Path.Combine(folder, urp ? "unity.urp" : "unity.builtin");
                 Directory.CreateDirectory(output);
                 var things = seen ? Studio(scene.view, urp) : null;
+                if (scene.beside.metres > 0)
+                {
+                    beside = new GameObject("Engine tests camera beside").AddComponent<Camera>();
+                    Aim(beside, scene.beside);
+                }
                 if (seen) yield return null; // the pipeline is there in the next frame
                 reads = new StringBuilder();
                 counts = new StringBuilder();
@@ -118,6 +123,8 @@ namespace LiberaFx.Unity.Editor
                 if (wrong == "" && LiberaGpuWork.LateLoads != late) wrong = "These shaders loaded in a step, not when the effect was made:" + LiberaGpuWork.LateLoads.Substring(late.Length);
                 foreach (var effect in effects) UnityEngine.Object.Destroy(effect.gameObject);
                 effects.Clear();
+                if (beside) UnityEngine.Object.Destroy(beside.gameObject);
+                beside = null;
                 foreach (var other in others.Values) UnityEngine.Object.Destroy(other);
                 others.Clear();
                 receivers.Clear();
@@ -150,19 +157,31 @@ namespace LiberaFx.Unity.Editor
             LiberaVisualScene.UsePipeline(pipeline);
             LiberaVisualScene.GroundAndSun();
             var things = new[] { GameObject.Find("Plane"), GameObject.Find("Sun") };
-            things[0].SetActive(view.ground);
-            camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = Color.black;
-            camera.aspect = 1;
-            camera.orthographic = true;
-            camera.orthographicSize = view.metres / 2;
-            camera.transform.SetPositionAndRotation(Vector(view.eye), Quaternion.LookRotation(Vector(view.at) - Vector(view.eye), Vector(view.up)));
+            things[0].SetActive(view.ground || view.white);
+            if (view.white) things[0].GetComponent<MeshRenderer>().sharedMaterial.SetColor(urp ? "_BaseColor" : "_Color", Color.white);
+            things[1].SetActive(view.sun.Length > 0);
+            if (view.sun.Length > 0) things[1].transform.rotation = Quaternion.LookRotation(Vector(view.sun), Mathf.Abs(view.sun[1]) < 0.9f ? Vector3.up : Vector3.forward);
+            Aim(camera, view);
             return things;
         }
 
-        static void TakePicture(int size, string name)
+        static void Aim(Camera eye, View view)
         {
-            var image = LiberaVisualScene.Capture(camera, size, size, name);
+            eye.clearFlags = CameraClearFlags.SolidColor;
+            eye.backgroundColor = Color.black;
+            eye.aspect = 1;
+            eye.orthographic = view.fov <= 0;
+            var away = Vector3.Distance(Vector(view.eye), Vector(view.at));
+            (eye.nearClipPlane, eye.farClipPlane) = view.fov > 0 ? (Mathf.Max(.05f, away - 4 * view.metres), away + Mathf.Max(1000, 4 * view.metres)) : (.3f, 1000);
+            if (view.fov > 0) eye.fieldOfView = view.fov;
+            eye.orthographicSize = view.metres / 2;
+            eye.transform.SetPositionAndRotation(Vector(view.eye), Quaternion.LookRotation(Vector(view.at) - Vector(view.eye), Vector(view.up)));
+            if (!string.IsNullOrEmpty(view.shows) && !eye.GetComponent<LiberaFxRenderViews>()) eye.gameObject.AddComponent<LiberaFxRenderViews>().Views = new[] { view.shows };
+        }
+
+        static void TakePicture(Camera eye, int size, string name)
+        {
+            var image = LiberaVisualScene.Capture(eye, size, size, name);
             var rows = image.GetPixels32();   // from the bottom to the top
             var texels = new byte[size * size * 3];
             for (var y = 0; y < size; ++y)
@@ -189,6 +208,7 @@ namespace LiberaFx.Unity.Editor
             var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
             const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Instance;
             typeof(LiberaFxUnityBindingAsset).GetField("renderAssets", hidden).SetValue(bindings, wanted.textures.Select(Texture).Concat(wanted.meshes.Select(Bound)).ToArray());
+            typeof(LiberaFxUnityBindingAsset).GetField("materials", hidden).SetValue(bindings, wanted.colored.Select(Colored).ToArray());
             typeof(LiberaFxUnityBindingAsset).GetField("gpuPrograms", hidden).SetValue(bindings,
                 wanted.gpu.Where(system => system.node != "")
                     .Select(system => new LiberaFxUnityGpuProgramBinding { nodeId = system.node, spawnRate = 0, sizeScale = 1 }).ToArray());
@@ -196,7 +216,7 @@ namespace LiberaFx.Unity.Editor
             owner.transform.SetPositionAndRotation(Vector(wanted.position), Turned(wanted.turn, wanted.about));
             owner.transform.localScale = Vector(wanted.scale);
             owner.SetActive(false);
-            if (wanted.spline.Length > 0) AddSpline(owner, wanted.spline);
+            if (wanted.spline.Length > 0) LaySpline(owner, wanted.spline, true);
             var effect = owner.AddComponent<LiberaFxEffect>();
             effects.Add(effect);
             Require(effect, effect.ConfigureForSession(asset, bindings), "Configure");
@@ -221,8 +241,28 @@ namespace LiberaFx.Unity.Editor
         static LiberaFxUnityRenderAssetBinding Bound(Shape wanted) => new LiberaFxUnityRenderAssetBinding
         {
             assetIdentity = wanted.identity, defaultMaterials = new[] { new Material(Shader.Find("Libera/GPU Model Unlit")) },
-            mesh = wanted.shape == "cube" ? UnityEngine.Object.Instantiate(Resources.GetBuiltinResource<Mesh>("Cube.fbx")) : Cone(),
+            mesh = wanted.shape == "cube" ? UnityEngine.Object.Instantiate(Resources.GetBuiltinResource<Mesh>("Cube.fbx")) : wanted.shape == "plane" ? Plane() : Cone(),
         };
+
+        // The model is white without a light, as its default material here.
+        static LiberaFxUnityMaterialBinding Colored(string identity) => new LiberaFxUnityMaterialBinding
+        {
+            assetIdentity = identity, material = new Material(Shader.Find("Libera/GPU Model Unlit")), tintPropertyName = "_Color",
+            parameterMappings = new[] { new LiberaFxUnityMaterialPropertyBinding { authoredName = "Color", unityPropertyName = "_Color" } }
+        };
+
+        // 1 m of the ground, seen from above.
+        static Mesh Plane()
+        {
+            var mesh = new Mesh
+            {
+                name = "LiberaPlane", vertices = new[] { new Vector3(-.5f, 0, -.5f), new Vector3(-.5f, 0, .5f), new Vector3(.5f, 0, .5f), new Vector3(.5f, 0, -.5f) },
+                uv = new[] { Vector2.zero, Vector2.up, Vector2.one, Vector2.right }, triangles = new[] { 0, 1, 2, 0, 2, 3 }
+            };
+            mesh.RecalculateNormals();
+            mesh.RecalculateTangents();
+            return mesh;
+        }
 
         // A 1 m cone standing on Unity's Y: apex (0, 0.5, 0), base ring of radius 0.5 at y = -0.5.
         static Mesh Cone()
@@ -273,20 +313,21 @@ namespace LiberaFx.Unity.Editor
         // Rows of a Unity texture go from the bottom to the top.
         static LiberaFxUnityRenderAssetBinding Texture(Picture picture)
         {
-            var texture = new Texture2D(2, 2, TextureFormat.RGBAFloat, false, true);
-            var texels = Enumerable.Range(0, 4).Select(index => new Color(picture.texels[index * 4], picture.texels[index * 4 + 1], picture.texels[index * 4 + 2], picture.texels[index * 4 + 3])).ToArray();
-            texture.SetPixels(picture.rows == "v0" ? texels : new[] { texels[2], texels[3], texels[0], texels[1] });
+            var texture = new Texture2D(picture.width, picture.texels.Length / 4 / picture.width, TextureFormat.RGBAFloat, false, true);
+            var texels = Enumerable.Range(0, picture.texels.Length / 4).Select(index => new Color(picture.texels[index * 4], picture.texels[index * 4 + 1], picture.texels[index * 4 + 2], picture.texels[index * 4 + 3])).ToArray();
+            texture.SetPixels(picture.rows == "v0" ? texels : Enumerable.Range(0, texture.height).Reverse().SelectMany(row => texels.Skip(row * picture.width).Take(picture.width)).ToArray());
             texture.Apply(false);
             return new LiberaFxUnityRenderAssetBinding { assetIdentity = picture.identity, texture = texture, defaultMaterials = new[] { new Material(Shader.Find("Hidden/LiberaFx/Verification/VertexColor")) } };
         }
 
-        static void AddSpline(GameObject owner, Knot[] knots)
+        /// <summary>The spline of this owner, which gets one if it has none.</summary>
+        static void LaySpline(GameObject owner, Knot[] knots, bool closed)
         {
 #if LIBERA_UNITY_SPLINES
-            var spline = owner.AddComponent<SplineContainer>().Spline;
+            var spline = (owner.TryGetComponent(out SplineContainer there) ? there : owner.AddComponent<SplineContainer>()).Spline;
             spline.Clear();
-            foreach (var knot in knots) spline.Add(new BezierKnot(Vector(knot.point), -Vector(knot.handle), Vector(knot.handle), quaternion.identity), TangentMode.Broken);
-            spline.Closed = true;
+            foreach (var knot in knots) spline.Add(new BezierKnot(Vector(knot.point), Vector(knot.before), Vector(knot.after), quaternion.identity), TangentMode.Broken);
+            spline.Closed = closed;
 #else
             throw new InvalidOperationException("Install com.unity.splines (2.0 or later) in the verification project.");
 #endif
@@ -319,6 +360,9 @@ namespace LiberaFx.Unity.Editor
                             Time.timeScale = step.seconds == 0 ? 0 : 1;
                             if (step.seconds != 0) Time.captureDeltaTime = step.seconds;
                             yield return null;
+                            if (step.rendered && beside)
+                                foreach (var eye in new[] { camera, beside })
+                                    UnityEngine.Object.DestroyImmediate(LiberaVisualScene.Capture(eye, 64, 64, "engine-tests-frame"));
                             if (step.rendered) AsyncGPUReadback.WaitAllRequests(); // an empty frame takes a millisecond, and what comes back many of them
                             played += step.seconds;
                             if (Math.Abs(Time.deltaTime - step.seconds) > 1e-5)
@@ -378,7 +422,13 @@ namespace LiberaFx.Unity.Editor
                         receivers[step.source] = (receiver, step.points);
                         break;
                     case "water": KeepWater(effect, scene.name + "." + step.name); break;
-                    case "picture": TakePicture(scene.view.size, scene.name + "." + step.name); break;
+                    case "sun": GameObject.Find("Sun").transform.rotation = Quaternion.LookRotation(Vector(step.position)); break;
+                    case "picture":
+                        TakePicture(camera, scene.view.size, scene.name + "." + step.name);
+                        if (beside) TakePicture(beside, scene.beside.size, scene.name + "." + step.name + " beside");
+                        break;
+                    case "look": Aim(step.on ? beside : camera, step.view); break;
+                    case "spline": LaySpline(effect.gameObject, step.knots, step.on); break;
                     case "camera": camera.enabled = step.on; break;
                     case "finish": Require(effect, effect.Finish(step.seconds), "Finish"); break;
                     case "stop": Require(effect, effect.Stop(), "Stop"); break;
@@ -407,9 +457,11 @@ namespace LiberaFx.Unity.Editor
                         var (id, generation) = step.index >= 0 ? living[step.index] : (living.Max(item => item.id) + 100, living[0].generation);
                         result = effect.SetInstanceProperty(generation, group, id, step.name, step.numbers);
                         break;
+                    case "signalAt": result = effect.SendSignal(step.name, Vector(step.position)); break;
                     case "signal": result = step.numbers.Length > 0 ? effect.SendSignal(step.name, step.numbers) : effect.SendSignal(step.name); break;
                     case "untilFinished":
                         var frames = 0;
+                        (Time.timeScale, Time.captureDeltaTime) = (1, 1f / 60); // a step may have stopped the time
                         for (; effect.State != LiberaFxEffectState.Finished && frames < step.frames; ++frames) yield return null;
                         counts.Append(counts.Length > 0 ? "," : "").Append($"{Quoted(step.name)}:{frames}");
                         break;

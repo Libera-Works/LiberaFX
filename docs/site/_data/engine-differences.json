@@ -4,7 +4,7 @@
     {
       "en": "Metaball Renderer built-in surface: lighting and shadows",
       "ja": "Metaball Renderer の組み込みの面：ライティングと影",
-      "Unreal": {"is": "limited", "check": "unreal:Libera.Runtime.Spawnable.MetaballRealRhi"},
+      "Unreal": {"is": "limited", "check": "shared:metaball"},
       "Unity": {"is": "limited", "check": "unity:LiberaFx.Unity.Editor.LiberaMetaballVerification.Run"},
       "Godot": {"is": "yes", "check": "godot:metaball_smoke"}
     },
@@ -39,16 +39,16 @@
     {
       "en": "[Render views](render-graph.md#render-view): each scope draws only into the cameras that draw its view",
       "ja": "[描画ビュー](render-graph.md#render-view)：各スコープは、そのビューを描くカメラにだけ描かれる",
-      "Unreal": {"is": "limited", "check": "unreal:Libera.Runtime.RenderViews"},
-      "Unity": {"is": "limited", "check": "unity:LiberaFx.Unity.Editor.LiberaRenderViewVerification.Run"},
-      "Godot": {"is": "limited", "check": "godot:render_view_smoke"}
+      "Unreal": {"is": "limited", "check": "unreal:Libera.EngineTests"},
+      "Unity": {"is": "limited", "check": "unity:LiberaFx.Unity.Editor.LiberaEngineTests.Run"},
+      "Godot": {"is": "limited", "check": "godot:engine_tests"}
     },
     {
       "en": "[Large worlds](large-worlds.md): drawing far from the world origin, camera-relative in double",
       "ja": "[広いワールド](large-worlds.md)：ワールド原点から遠い場所での、倍精度・カメラ相対の描画",
-      "Unreal": {"is": "yes", "check": "unreal:Libera.Runtime.LargeWorld.FarOriginPlacement"},
+      "Unreal": {"is": "yes", "check": "shared:far_origin"},
       "Unity": {"is": "limited", "check": "unity:LiberaFx.Unity.Editor.LiberaFxLargeWorldVerification.Run"},
-      "Godot": {"is": "limited", "check": "godot:far_origin_smoke"}
+      "Godot": {"is": "limited", "check": "shared:far_origin"}
     },
     {
       "en": "[Preview pictures](mcp-guide.md) for an AI assistant (`libera_preview_pictures`)",

@@ -14,8 +14,7 @@ namespace LiberaFx.Tests;
 // steps, so step 31 is the first and step 34 the second of a frame: an engine that took the frame's inputs once (at
 // its first or last step) would move one of the bursts. Engines dispatch the GPU once per step with that step's
 // inputs (SpawnableHost::fixedStepValue), so the GPU particles are bit-identical at 30, 60 and 144 fps.
-// Engine checks (Unreal Libera.Runtime.FixedStep, Unity LiberaFixedStepVerification, Godot fixed_step_smoke) play the
-// fixture at each frame rate for Seconds and compare the CPU and GPU particles across frame rates.
+// Tests/Engines/fixed_step.py plays the fixture at each frame rate for Seconds and compares the CPU and GPU particles across frame rates.
 // --fixed-step-fixtures DIR writes pause-burst.lfxp (BurstSignalTests), fixed-step.lfxp, free-step.lfxp (the same effect without a fixed step) and fixed-step.txt ("<role> <node id>" for cpu and gpu, and
 // "counter": the GPU's emission total that liberafx_fixed_step_tests reads per step).
 internal static class FixedStepFixtures

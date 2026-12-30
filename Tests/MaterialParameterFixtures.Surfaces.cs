@@ -23,9 +23,11 @@ namespace LiberaFx.Tests;
 //   surface-{few}-underadd.lfxp         Additive, blue 0.5 at opacity -0.5: blue 0.25 is taken away
 //   surface-{few}-bright.lfxp           Alpha with green 1.6 at opacity 0.5
 //   surface-{plain}-plain.lfxp          no material; the Render Graph's Color is green 0.5 with alpha 1.5, or -0.5 (-plainunder)
+//   surface-{plain}-plainbright.lfxp    the same with the Color (4, 2, 1) and alpha 0.1, #223: light above 1 is not cut
 //   surface-direct-sprite-plainadd.lfxp the built-in sprite material that adds, with alpha 0.5, or 1.5 (-plainaddover)
 //   surface-{cpu,gpu}-metaball-tint.lfxp the Alpha material is green 1, the Render Graph's Color green 0.5 with alpha 0.5: as -alpha
 //   surface-{cpu,gpu}-metaball-tintover.lfxp   #567: green 0.25 times a Color of 2 with alpha 1.5: as -over; -tintunder: alpha -0.5, as -under
+//   sides-{renderer}-{one,two}.lfxp    -alpha with Double sided off and on: a closed shape is one layer or two
 // The particles rise apart from each other and every shape is convex: no pixel is covered twice, except by the back of a
 // model with a two-sided material. The Procedural Materials of models and metaballs are single-sided for that.
 internal static partial class MaterialParameterFixtures
@@ -38,6 +40,7 @@ internal static partial class MaterialParameterFixtures
     {
         // #511: a CPU ribbon with the Engine Material, to see that the picture lies on a GPU ribbon the same way.
         File.WriteAllBytes(Path.Combine(directory, "surface-cpu-ribbon.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(Surface("cpu-ribbon", ""))));
+        WriteSides(directory);
         foreach (var renderer in new[] { "direct-sprite", "direct-ribbon" })
             foreach (var (name, alpha) in new[] { ("plain", 1.5), ("plainunder", -0.5) })
                 File.WriteAllBytes(Path.Combine(directory, $"surface-{renderer}-{name}.lfxp"),
@@ -46,6 +49,9 @@ internal static partial class MaterialParameterFixtures
             File.WriteAllBytes(Path.Combine(directory, $"surface-direct-sprite-{name}.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
                 Colored(Surface("direct-sprite", ""), [0, 0.5f, 0], Node("EngineMaterial", Parameter("materialSchema", "string",
                     RenderNodeSchema.EncodeMaterials([new EngineMaterial(0, SpriteMaterial.DefaultAdditive, "", [])]))), alpha))));
+        foreach (var renderer in new[] { "direct-sprite", "direct-ribbon" })
+            File.WriteAllBytes(Path.Combine(directory, $"surface-{renderer}-plainbright.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
+                Colored(Surface(renderer, ""), [4, 2, 1], material: null, 0.1))));
         foreach (var renderer in new[] { "cpu-metaball", "gpu-metaball" })
             foreach (var (name, shown, tint, alpha) in new[] { ("tint", 1f, 0.5f, 0.5), ("tintover", 0.25f, 2f, 1.5), ("tintunder", 0.25f, 2f, -0.5) })
             {
@@ -65,9 +71,17 @@ internal static partial class MaterialParameterFixtures
             }
     }
 
+    private static void WriteSides(string directory)
+    {
+        foreach (var renderer in Surfaces)
+            foreach (var two in new[] { false, true })
+                File.WriteAllBytes(Path.Combine(directory, $"sides-{renderer}-{(two ? "two" : "one")}.lfxp"),
+                    SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(Surface(renderer, "alpha", doubleSided: two))));
+    }
+
     /// <summary>One effect whose card has an Engine Material, or with a blend a Procedural Material that blends so.</summary>
     /// <param name="light">What the Procedural Material shows, with its opacity; null: green 0.5 at opacity 0.5.</param>
-    internal static GraphSnapshot Surface(string renderer, string blend, float[]? light = null)
+    internal static GraphSnapshot Surface(string renderer, string blend, float[]? light = null, bool? doubleSided = null)
     {
         var model = renderer.EndsWith("model", StringComparison.Ordinal);
         var metaball = renderer.EndsWith("metaball", StringComparison.Ordinal);
@@ -82,7 +96,7 @@ internal static partial class MaterialParameterFixtures
                 _ => new[] { 0, 0.5f, 0, 0.5f }
             }).CopyTo(color.Values, 0);
             var named = blend switch { "over" or "under" or "bright" => "alpha", "overadd" or "underadd" => "additive", _ => blend };
-            var recipe = new ProceduralRecipe { Operations = [color], OutputRegister = 1, Blend = named, DoubleSided = !model && !metaball };
+            var recipe = new ProceduralRecipe { Operations = [color], OutputRegister = 1, Blend = named, DoubleSided = doubleSided ?? (!model && !metaball) };
             if (blend == "cut")
             {
                 color.Values[3] = 1;

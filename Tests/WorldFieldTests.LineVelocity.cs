@@ -47,7 +47,7 @@ internal static partial class WorldFieldTests
         foreach (var rate in new[] { 24, 144 }) Near(Read(graph with { FixedStepRate = 60 }, rate), [2, 4, 1], $"With a fixed step at {rate} frames a second");
         Near(Read(graph, 60, teleport: true), [2, 4, 1], "A jump of the effect");
 
-        // The numbers that the Godot picture of the GPU dust is compared with (line_velocity_smoke.gd).
+        // The numbers that the GPU dust of every engine is compared with (Tests/Engines/line_velocity.py).
         var (slow, fast) = LineCarryOnCpu();
         Require(Math.Abs(slow - 1.69) < .03 && Math.Abs(fast - 2.89) < .03, $"The slow line carries its dust 1.69 m, the fast one 2.89 m: {slow}, {fast}.");
 
@@ -112,7 +112,7 @@ internal static partial class WorldFieldTests
         return Staying(Reader("Leaf", fields, "Speed", ("force", "x"), ("force", "y"), ("influence", null), ("count", null)));
     }
 
-    // The Godot picture (line_velocity_smoke): two heads pass two heaps of still GPU dust at 3 and 6 m/s, 1.2 and 2.4 m up. The
+    // What every engine plays (Tests/Engines/line_velocity.py): two heads pass two heaps of still GPU dust at 3 and 6 m/s, 1.2 and 2.4 m up. The
     // dust reads Carry, so the heap of the fast line ends further away.
     internal static GraphSnapshot LineCarry()
     {

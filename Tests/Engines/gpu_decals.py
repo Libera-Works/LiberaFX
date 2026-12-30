@@ -10,10 +10,16 @@ done = 0
 for second in SECONDS:
     decals.step(60 * (second - done), rendered=True).picture(str(second))
     done = second
-SCENES = {'decals': decals}
+away = Scene('point-set/gpu-decal.lfxp', manual_root=True, position=(1, 0, 2), view=View(10, ground=True)).step(60, rendered=True).picture('1')
+SCENES = {'decals': decals, 'owner elsewhere': away}
 
 
 def check(records: dict[str, Record]) -> None:
+    away, home = (record.pictures['1'] for record in (records['owner elsewhere'], records['decals']))
+    pixels = [[(x, y) for y in range(p.size) for x in range(p.size) if max(p.pixel(x, y)) > .1] for p in (home, away)]
+    must(all(pixels), 'the decals of an owner that stands elsewhere are drawn')
+    left, bottom = ([pick(pixel[axis] for pixel in lit) * home.view.metres / home.size for lit in pixels] for axis, pick in ((0, min), (1, max)))
+    must(abs(left[1] - left[0] - 1) < .05 and abs(bottom[0] - bottom[1] - 2) < .05, f'an owner at (1, 0, 2) has its decals {left[1] - left[0]:.2f} m to the right and {bottom[0] - bottom[1]:.2f} m farther')
     middles = []
     for second in SECONDS:
         picture = records['decals'].pictures[str(second)]

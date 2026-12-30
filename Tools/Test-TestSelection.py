@@ -37,6 +37,7 @@ from pathlib import Path
 from unittest import mock
 
 from liberatools import files, paths, program_switches, suite_run, test_names, test_selection
+from liberatools import questions as questions_of_graph
 from liberatools.test_selection import FeatureGraph, ImpactMap, Request, Selection, is_cmake_name
 
 TOOLS = paths.REPOSITORY / 'Tools'
@@ -436,6 +437,34 @@ def names_of_gone_tests() -> None:
         check(not passed and any('do not exist' in line and f'{kind} {name}' in line for line in lines), f'--check does not refuse {name}: {lines}')
 
 
+def questions() -> None:
+    """--check refuses a question to the engines with an empty cell, without a reason to be written by hand, or in two features, and
+    an engine test in no question (#602): that is how a test was forgotten in one engine."""
+    shared = {'told'}
+    def wrong(question: dict, name: str = 'q', **more) -> list[str]:
+        return questions_of_graph.wrong_questions({'features': [{'id': 'a', 'questions': {'told': {}, name: question}, **more}]}, shared)
+    full = {'godot': ['q_smoke'], 'unity': ['Q.Run'], 'unreal': ['Libera.Q'], 'byHand': 'its own editor'}
+    check(not wrong(full), f'--check refuses a complete question: {wrong(full)}')
+    hole = {key: value for key, value in full.items() if key != 'unity'}
+    check(not wrong({**hole, 'without': {'unity': 'no decals'}}) and not wrong({**hole, 'open': {'unity': 'not yet'}}), '--check refuses a written reason.')
+    for what, question in {'an empty cell': hole, 'an empty reason': {**hole, 'without': {'unity': ' '}}, 'a test and a reason': {**full, 'open': {'unity': 'x'}},
+                           'no reason to be by hand': {key: value for key, value in full.items() if key != 'byHand'},
+                           'an unknown word': {**full, 'uniti': []}, 'a shared test that is not there': {}}.items():
+        check(len(wrong(question)) == 1, f'--check does not refuse {what}: {wrong(question)}')
+    check(len(wrong(full, 'told')) == 1, '--check lets a question have a shared test and tests by hand.')
+    check(len(wrong(full, alsoAsks=['gone'])) == 1 and len(wrong(full, smokeQuestions=['gone'])) == 1, '--check lets a feature name a question that is not there.')
+    check(len(wrong(full, tests={'godot': ['q_smoke']})) == 1, '--check lets a feature list the tests of an engine beside its questions.')
+    twice = [{'id': name, 'questions': {'told': {}}} for name in 'ab']
+    check(len(questions_of_graph.wrong_questions({'features': twice}, shared)) == 1, '--check lets two features have one question.')
+    check(len(questions_of_graph.wrong_questions({'features': []}, shared)) == 1, '--check does not miss a shared test in no feature.')
+    changed = copy.copy(graph)
+    lonely = next(name for name in graph.tests('finish', 'unreal') if name != questions_of_graph.SHARED_PLAYERS['unreal'])
+    changed.features = {name: {**feature, 'tests': {**feature['tests'], 'unreal': [test for test in graph.tests(name, 'unreal') if test != lonely]}}
+                        for name, feature in graph.features.items()}
+    check(any(lonely in line and 'in no feature' in line for line in test_selection.check_ownership(paths.REPOSITORY, changed)[1]),
+          f'--check does not miss {lonely} in no question.')
+
+
 def system_scripts() -> None:
     """#315: --check refuses a tracked script for one system, wherever it is."""
     real = test_selection.git_paths
@@ -603,6 +632,7 @@ def main() -> int:
     generated_shaders()
     narrowed_files()
     names_of_gone_tests()
+    questions()
     system_scripts()
     smoke_packages()
     with tempfile.TemporaryDirectory(prefix='liberafx-selection-') as scratch:

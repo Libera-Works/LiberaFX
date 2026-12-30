@@ -56,29 +56,10 @@ runs the fixture parity check with AddressSanitizer. The MCP authoring transitio
 test sets Sprite parameters through the HTTP tools, compiles metadata 4 and undoes
 the change.
 
-For a dedicated Unity project with the matching runtime, editor scripts and
-native plugin installed, set `LIBERA_PARTICLE_SPRITE_FIXTURES` to the fixture
-directory above and `LIBERA_PARTICLE_SPRITE_VERIFICATION_DIR` to a separate absolute
-output directory. Launch Unity with `-batchmode -force-d3d11` and
-`-executeMethod LiberaFxParticleSpriteCameraVerification.Run` (without `-quit` or
-`-nographics`). Unity 7 alpha also needs `-enable-builtin-rp-fallback`. Set
-`LIBERA_PARTICLE_SPRITE_PIPELINE=builtin` for Built-In; leave it unset for the
-isolated SRP. The check exits after five cases: CPU/GPU sequence and composition,
-plus an ordinary billboard with authored animation disabled. It tests actual
-camera pixels, the rectangle and the order of a composition's parts at two times, layer exclusion, retained zero-delta output without extra compute,
-Stop clear and replay. It does not inject GPU draws from the test pipeline.
+Every engine plays the four CPU and GPU packages in `Tests/Engines/sprite_sheets.py`: at two times each cell's colour fills the
+rectangle of its part (place, size, turn).
 
-Unreal automation accepts the same fixture directory with
-`-LiberaParticleSpriteFixtures=<directory>`:
-
-- `Libera.Runtime.ParticleSpriteAnimation`: the four CPU and GPU packages drawn through
-  the component. At two fixed times each atlas cell's colour fills its part's rectangle
-  (place, size, turn), and a composition's front part lies over its back part; then Stop
-  and replay.
-- `Libera.GPU.Render.ParticleSpriteAnimation`: actual billboard raster pass with
-  imported renderer data, red/blue frame selection, transformed gold composition
-  part, and a clear framebuffer when all parts are hidden.
-- `Libera.GPU.Render.BillboardFramebuffer`: existing ordinary billboard regression.
+- `Tests/Engines/billboards.py`: ordinary billboards, one test for every engine.
 
 ## Local observations, 2026-11-22
 

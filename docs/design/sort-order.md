@@ -90,7 +90,8 @@ Findings that change the plan:
   `SortingGroup` also works but applies only to Renderer components, not to Libera's `Graphics.*` instanced draws.
 - **All three engines: the engine bounds become a box around the anchor** (Unreal, Unity) or keep the true box
   (Godot). Culling stays correct but is looser when particles drift far from the owner. #133 sizes these boxes.
-- **Precision:** the key is a 32-bit float (Unreal in cm, Godot in m); ε = 1 mm holds to roughly 8–10 km.
+- **Precision:** the key is a 32-bit float (Unreal in cm, Godot in m); ε = 1 mm holds to roughly 8–10 km. Unity's shift is part of a
+  position, so there ε grows with the distance from the world's origin (two to four steps of a float; #602).
 
 - Opaque draws ignore order.
 - Render Texture slots: Libera's own pass (#112 R2) draws in the Draw Stack order exactly; groups of several effects in

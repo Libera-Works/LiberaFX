@@ -9,13 +9,14 @@ import dataclasses
 import importlib.util
 import json
 import math
+import os
 import re
 import struct
 import traceback
 import uuid
 from pathlib import Path
 
-VERSION = 7
+VERSION = 12
 
 
 class Wrong(Exception):
@@ -28,8 +29,8 @@ def must(condition: bool, text: str) -> None:
 
 
 # --- What is played ------------------------------------------------------------------------------------------------------
-def cell(file: str, row: int, column: int) -> str:
-    """The node id in this word of a text file of the fixtures, for one that has no line '<role> <node id>'."""
+def cell(file: str, row: int | str, column: int = 0) -> str:
+    """The node id in this word of a text file of the fixtures, for one that has no line '<role> <node id>', or under this name of a .json file."""
     return f'{file}|{row}|{column}'
 
 
@@ -40,7 +41,8 @@ class Effect:
                  nodes: dict[str, str] | None = None, turn: float = 0, about: tuple = (0, 1, 0), scale: tuple = (1, 1, 1),
                  plays: bool = True, published: tuple = (), instances: dict[str, tuple[str, tuple]] | None = None,
                  textures: dict[str, tuple] | None = None, rows: str = 'top', spline: tuple = (), fluids: bool = False, topologies: tuple = (),
-                 meshes: dict[str, str] | None = None, depth: bool = False, compute: bool | None = None):
+                 meshes: dict[str, str] | None = None, depth: bool = False, compute: bool | None = None,
+                 colored: tuple = ()):
         """effect: below the fixtures, with a .txt of '<role> <node id>' lines beside it (names of the systems; not needed for GPU systems
         alone). cpu: the roles of the CPU systems that are read, or role -> cell(). gpu: role -> capacity of the GPU systems that are read;
         with 0, or one that several have, they are taken in the order of the engine. manual_root: the root does not end by itself. names:
@@ -48,11 +50,12 @@ class Effect:
         values: the Properties whose numbers every read has. nodes: name -> cell() of nodes of the root whose value every read has. turn,
         about, scale: how the owner stands at first. plays: False: Scene.play starts it. published: the roles of the GPU systems whose published
         points every read has. instances: role -> (a file with the 16 bytes of a Spawnable Group, the Properties that every read has of its instances).
-        textures: identity in the effect -> four colours (r, g, b, a) of a picture of 2 x 2 texels, the first row on top, or with rows='v0'
+        textures: identity in the effect -> four colours (r, g, b, a) of a picture of 2 x 2 texels, or (texels in a row, all colours); the first row on top, or with rows='v0'
         where V is 0 in the engine (docs/site/engine-differences.md, Point Texture). spline: the points of a
-        closed Bezier curve of the engine on the owner, each (point, the handle that leaves it); the other handle points the other way. fluids:
-        every read has the fluids that Fields read, and what else of the graphics card comes back to the CPU. meshes: identity in the effect -> 'cube' or
-        'cone', the shape of the engine, 1 m large, the cone with its tip up. depth: the Scene Depth shows the plane z = 0, seen from z = 5 against z. compute: whether the
+        closed Bezier curve of the engine on the owner, each (point, the handle that leaves it); the other handle points the other way (Scene.spline). fluids:
+        every read has the fluids that Fields read, and what else of the graphics card comes back to the CPU. meshes: identity in the effect -> 'cube',
+        'cone' or 'plane', the shape of the engine, 1 m large, the cone with its tip up, the plane seen only from above. colored: the identities of Engine
+        Materials that get one of the engine without light, which shows its parameter Color. depth: the Scene Depth shows the plane z = 0, seen from z = 5 against z. compute: whether the
         topologies of the CPU particles are made on the graphics card, else as the engine has it. topologies: the roles of the GPU systems whose joined lines, and whose
         particles as they are drawn, every read has."""
         self.effect, self.manual_root, self.position, self.gpu = effect, manual_root, list(position), gpu or {}
@@ -62,6 +65,7 @@ class Effect:
         self.turn, self.about, self.scale = turn, list(about), list(scale)
         self.plays, self.published, self.instances = plays, list(published), instances or {}
         self.textures, self.rows, self.spline, self.fluids, self.topologies = textures or {}, rows, spline, fluids, list(topologies)
+        self.colored = list(colored)
         self.meshes, self.depth, self.compute = meshes or {}, depth, '' if compute is None else 'on' if compute else 'off'
 
     def as_json(self, fixtures: Path) -> dict:
@@ -73,10 +77,12 @@ class Effect:
             raise ValueError(f'no effect {fixtures / self.effect}')
         return {'effect': self.effect, 'manualRoot': self.manual_root, 'position': self.position, 'values': self.values,
                 'plays': self.plays, 'published': self.published, 'fluids': self.fluids, 'topologies': self.topologies,
-                'textures': [{'identity': identity, 'rows': self.rows, 'texels': [value for texel in texels for value in texel]} for identity, texels in self.textures.items()],
+                'textures': [{'identity': identity, 'rows': self.rows, 'width': width, 'texels': [value for texel in texels for value in texel]}
+                             for identity, (width, texels) in ((identity, given if len(given) == 2 else (2, given)) for identity, given in self.textures.items())],
                 'depth': self.depth, 'compute': self.compute,
+                'colored': self.colored,
                 'meshes': [{'identity': identity, 'shape': shape} for identity, shape in self.meshes.items()],
-                'spline': [{'point': list(point), 'handle': list(handle)} for point, handle in self.spline],
+                'spline': _knots(self.spline),
                 'instances': [{'role': role, 'node': str(uuid.UUID(bytes=(fixtures / file).read_bytes())), 'values': list(names)}
                               for role, (file, names) in self.instances.items()],
                 'turn': self.turn, 'about': self.about, 'scale': self.scale,
@@ -86,26 +92,40 @@ class Effect:
                 'gpu': [{'role': role, 'capacity': size, 'node': named.get(role, '')} for role, size in self.gpu.items()]}
 
 
+def _knots(spline: tuple) -> list[dict]:
+    """(place, handle) or (place, handle before it, handle after it), the handles from the place on."""
+    return [{'point': list(knot[0]), 'before': [-value for value in knot[1]] if len(knot) == 2 else list(knot[1]), 'after': list(knot[-1])} for knot in spline]
+
+
 def _names(file: Path) -> dict[str, str]:
     lines = [line.split() for line in file.read_text(encoding='utf-8').splitlines()] if file.is_file() else []
     return {('node' if len(words) == 1 else words[0]): words[-1] for words in lines if len(words) in (1, 2)}
 
 
 def _cell(fixtures: Path, place: str) -> str:
+    if '|' not in place:
+        return (fixtures / place).read_text(encoding='utf-8')
     file, row, column = place.split('|')
+    if file.endswith('.json'):
+        return json.loads((fixtures / file).read_text(encoding='utf-8'))[row]
     return (fixtures / file).read_text(encoding='utf-8').splitlines()[int(row)].split()[int(column)]
 
 
 @dataclasses.dataclass(frozen=True)
 class View:
-    """The camera of the pictures of a scene, without perspective: a square of so many metres around at, black where nothing is, under a white sun
-    that shines straight down. ground: a black floor at y = 0, which decals fall on."""
+    """The camera of the pictures of a scene: a square of so many metres around at, seen without perspective unless there is a fov, black where nothing is, under a white sun
+    that shines straight down, or along sun; (): there is none. ground: a black floor at y = 0, which decals fall on; white: a floor that light falls on, a
+    matte white that a light of 1 shows as white."""
     metres: float
     eye: tuple = (0, 10, 0)
     at: tuple = (0, 0, 0)
     up: tuple = (0, 0, 1)   # what is up in the picture
     ground: bool = False
     size: int = 320   # pixels
+    sun: tuple = (0, -1, 0)
+    white: bool = False
+    shows: str = ''   # the Render View that the camera is tagged with; '': Game
+    fov: float = 0   # degrees from the lowest to the highest pixel; 0: without perspective. What is more than 4 times metres in front of at may not be seen
 
     def as_json(self) -> dict:
         return {name: list(value) if isinstance(value, tuple) else value for name, value in dataclasses.asdict(self).items()}
@@ -116,15 +136,18 @@ LIMITED = ('godot.gl_compatibility', 'unreal.mobile')
 
 
 def asks(scene: 'Scene', column: str) -> bool:
-    return column not in LIMITED or column in scene.also
+    return scene.only in ('', column.split('.')[0]) and (column not in LIMITED or column in scene.also)
 
 
 class Scene:
     """One effect (the arguments are those of Effect), or several that share a world: Scene(Effect(..), Effect(..)). In a step, of says which
     of them is meant."""
-    def __init__(self, *effects, view: View | None = None, also: tuple = (), **arguments):
-        """view: for picture(). also: which of LIMITED must play it too."""
-        self.view, self.also = view, also
+    def __init__(self, *effects, view: View | None = None, beside: View | None = None, also: tuple = (), only: str = '', **arguments):
+        """view: for picture(). beside: a second camera that looks at the same world, as in a split screen; both draw each rendered step, and sun and
+        ground are those of view. also: which of LIMITED must play it too. only: the engine whose Feature Levels the effect has."""
+        self.view, self.beside, self.also, self.only = view, beside, also, only
+        if beside and not view:
+            raise ValueError('beside is the second camera, and there is no first one')
         if unknown := set(also) - set(LIMITED):
             raise ValueError(f'{unknown} is not in {LIMITED}')
         self.effects: list[Effect] = list(effects) if isinstance(effects[0], Effect) else [Effect(*effects, **arguments)]
@@ -142,7 +165,7 @@ class Scene:
         return self
 
     def fact(self, name: str, place: str) -> 'Scene':
-        """A word of the fixtures' text files that check needs (Record.facts[name]), such as what Core computed: place is a cell()."""
+        """A word of the fixtures' text files that check needs (Record.facts[name]), such as what Core computed: place is a cell(), or a file for all of it."""
         self.facts[name] = place
         return self
 
@@ -204,8 +227,20 @@ class Scene:
         return self._add('receiver', source=name, tags=list(tags), points=[{'numbers': list(point)} for point in asks])
 
     def picture(self, name: str) -> 'Scene':
-        """What the engine draws of this moment: Record.pictures[name]."""
+        """What the engine draws of this moment: Record.pictures[name], and Record.beside[name] of the second camera."""
         return self._add('picture', name=name)
+
+    def look(self, view: View, beside: bool = False) -> 'Scene':
+        """The camera, or the second one, looks from there from here on. Only eye, at, up and metres count."""
+        return self._add('look', view=view.as_json(), on=beside)
+
+    def spline(self, knots: tuple, closed: bool = True, of: int = 0) -> 'Scene':
+        """The spline of the engine on the owner gets these knots; if it has none yet, it gets one."""
+        return self._add('spline', knots=_knots(knots), on=closed, of=of)
+
+    def turn_sun(self, along: tuple) -> 'Scene':
+        """The sun of the view shines along this direction from here on."""
+        return self._add('sun', position=list(along))
 
     def water(self, name: str, kind: str) -> 'Scene':
         """The cells of the only fluid of this kind, 'Fluid 2D' or 'Fluid 3D': Record.water[name]."""
@@ -244,6 +279,10 @@ class Scene:
         """The game sends an Input Signal to the effect; numbers: its value."""
         return self._add('signal', name=name, numbers=list(numbers), of=of, answer=answer)
 
+    def signal_at(self, name: str, place: tuple, of: int = 0, answer: str = '') -> 'Scene':
+        """A Signal whose value is a place of the world, sent as a game does: with the vector of the engine, in its axes and units."""
+        return self._add('signalAt', name=name, position=list(place), of=of, answer=answer)
+
     def set(self, name: str, *numbers: float, of: int = 0, answer: str = '') -> 'Scene':
         """The game sets a Property."""
         return self._add('set', name=name, numbers=list(numbers), of=of, answer=answer)
@@ -273,7 +312,7 @@ class Scene:
 
     def as_json(self, name: str, fixtures: Path) -> dict:
         try:
-            return {'name': name, 'also': self.also, 'view': (self.view or View(0)).as_json(), 'shared': self.shared, 'effects': [effect.as_json(fixtures) for effect in self.effects], 'steps': self.steps,
+            return {'name': name, 'also': self.also, 'only': self.only, 'view': (self.view or View(0)).as_json(), 'beside': (self.beside or View(0)).as_json(), 'shared': self.shared, 'effects': [effect.as_json(fixtures) for effect in self.effects], 'steps': self.steps,
                     'facts': {fact: _cell(fixtures, place) for fact, place in self.facts.items()}}
         except (ValueError, OSError, IndexError) as error:
             return {'name': name, 'wrong': str(error), 'effects': [], 'steps': []}   # the record of this scene has it
@@ -455,6 +494,7 @@ class Picture:
         must(len(texels) == view.size * view.size * 3, f'a picture of {view.size} x {view.size} pixels has {len(texels)} bytes')
         self.view, self.texels, self.size = view, texels, view.size
         ahead = [a - b for a, b in zip(view.at, view.eye)]
+        self.ahead = _unit(ahead)
         self.right = _unit(_cross(view.up, ahead))
         self.up = _unit(_cross(ahead, self.right))
 
@@ -465,9 +505,18 @@ class Picture:
 
     def where(self, place: tuple) -> tuple[float, float]:
         """The pixels from the left and from the top of a place."""
-        off = [a - b for a, b in zip(place, self.view.at)]
-        scale = self.size / self.view.metres
+        off = [a - b for a, b in zip(place, self.view.eye if self.view.fov else self.view.at)]
+        scale = self.size / (2 * math.tan(math.radians(self.view.fov / 2)) * _dot(off, self.ahead) if self.view.fov else self.view.metres)
         return self.size / 2 + scale * _dot(off, self.right), self.size / 2 - scale * _dot(off, self.up)
+
+    def ray(self, x: float, y: float) -> tuple[list[float], list[float]]:
+        """Where the light of a pixel (its middle is .5) comes along: a place, and the way from the camera, 1 m long."""
+        side, height = x - self.size / 2, self.size / 2 - y
+        if not self.view.fov:
+            scale = self.view.metres / self.size
+            return [a + scale * (side * r + height * u) for a, r, u in zip(self.view.eye, self.right, self.up)], self.ahead
+        scale = 2 * math.tan(math.radians(self.view.fov / 2)) / self.size
+        return list(self.view.eye), _unit([a + scale * (side * r + height * u) for a, r, u in zip(self.ahead, self.right, self.up)])
 
     def at(self, place: tuple) -> tuple[float, float, float]:
         x, y = self.where(place)
@@ -508,8 +557,10 @@ def _unit(a) -> list[float]:
 class Record:
     def __init__(self, raw: dict, column: str = ''):
         self.engine = column.split('.')[0]   # godot, unity or unreal: only for when something reaches the CPU, which each decides itself
+        self.column = column   # with the renderer: only for a limit of that renderer that the docs name
         self.gpu_parts = column not in LIMITED
         self.pictures: dict[str, Picture] = {}
+        self.beside: dict[str, Picture] = {}   # of the second camera
         self.water: dict[str, Water] = {}
         self.told: list[str] = raw.get('told', [])   # the warnings of the plugin in the log of the engine
         self.error: str = raw.get('error', '')
@@ -552,8 +603,10 @@ class Test:
 
 
 def load(folder: Path) -> list[Test]:
-    found = []
-    for file in sorted(folder.glob('*.py')):
+    """All of them, or only those that LIBERAFX_ENGINE_TESTS names, with commas between them, while one is written."""
+    found, only = [], os.environ.get('LIBERAFX_ENGINE_TESTS', '')
+    names = only.split(',') if only else [file.stem for file in folder.glob('*.py')]
+    for file in sorted(folder / f'{name}.py' for name in names):
         spec = importlib.util.spec_from_file_location(f'engine_test_{file.stem}', file)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
@@ -607,10 +660,18 @@ def _elsewhere(test: Test, column: str) -> str:
 
 
 def judge(test: Test, column: str, folder: Path) -> tuple[str, str]:
-    """PASS, FAIL or NONE (not asked, with the reason), and what is wrong."""
-    engine = column.split('.')[0]
-    if why := test.without.get(column) or test.without.get(engine) or _elsewhere(test, column):
+    """PASS; FAIL and what is wrong; OK: the engine has no such feature, and why; NONE: this renderer is not asked, and why."""
+    if why := _elsewhere(test, column):
         return 'NONE', why
+    result, wrong = _answer(test, column, folder)
+    if why := test.without.get(column) or test.without.get(column.split('.')[0]):
+        # The test says that the feature is missing, never the engine: a broken feature would excuse itself.
+        return ('FAIL', f'the answer is right, but WITHOUT says "{why}": take that line out') if result == 'PASS' else ('OK', why)
+    return result, wrong
+
+
+def _answer(test: Test, column: str, folder: Path) -> tuple[str, str]:
+    """PASS or FAIL by the records of the engine, and what is wrong."""
     records = {}
     try:
         facts = {}
@@ -625,15 +686,22 @@ def judge(test: Test, column: str, folder: Path) -> tuple[str, str]:
             records[name] = Record(json.loads(file.read_text(encoding='utf-8')), folder.name)
             records[name].facts = facts.get(f'{test.name}.{name}', {})
             must(not records[name].error, f'scene {name}: {records[name].error}')
-            for step in test.scenes[name].steps:
+            views = {'': scene.view, ' beside': scene.beside}
+            for step in scene.steps:
+                if step['what'] == 'look':
+                    to = {key: tuple(value) if isinstance(value, list) else value for key, value in step['view'].items()}
+                    place = ' beside' if step['on'] else ''
+                    views[place] = dataclasses.replace(views[place], **{key: to[key] for key in ('metres', 'eye', 'at', 'up')})
                 if step['what'] == 'water':
                     file = folder / f"{test.name}.{name}.{step['name']}.water"
                     must(file.is_file(), f"scene {name}: the engine read no water '{step['name']}'")
                     records[name].water[step['name']] = Water(file.read_bytes())
                 if step['what'] == 'picture':
-                    file = folder / f"{test.name}.{name}.{step['name']}.rgb"
-                    must(file.is_file(), f"scene {name}: the engine took no picture '{step['name']}'")
-                    records[name].pictures[step['name']] = Picture(test.scenes[name].view, file.read_bytes())
+                    for (place, view), pictures in zip(views.items(), (records[name].pictures, records[name].beside)):
+                        if view:
+                            file = folder / f"{test.name}.{name}.{step['name']}{place}.rgb"
+                            must(file.is_file(), f"scene {name}: the engine took no picture '{step['name']}{place}'")
+                            pictures[step['name']] = Picture(view, file.read_bytes())
             for when, read in records[name].reads.items():
                 for state in read.effects:
                     must(not state.error or bool(records[name].answers), f'scene {name}, {when}: the plugin tells an error: {state.error}')

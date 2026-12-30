@@ -198,7 +198,7 @@ orthographic tiling, per-face cube), and two captures that write one target woul
 two captures at one place (split screen, a mirror or minimap at the camera) would both match the first tagged one, so
 an untagged capture would draw the tagged one's views. It only breaks ties between tagged captures that share a
 target, and picks the cube capture for the cube path that renders faces into a temporary target (when no capture in
-the world owns the family's target). `Libera.Runtime.RenderViews` places both captures at the same point on purpose.
+the world owns the family's target). `Tests/Engines/render_views.py` places both captures at the same point on purpose.
 
 Sort / draw order needs nothing per view: every engine sorts translucent draws per camera already (#130).
 
@@ -383,8 +383,8 @@ also serves CPU cards under a Render Texture slot. Scene Depth captures the same
   Only cameras that drew in the same, most recent frame count (Unreal: round of views). The render data per camera remembers
   a camera for longer, so a camera that takes over from another would give a wrong warning, and the only one of the run.
   Unity's decals note the cameras themselves: they are the pipeline's objects, without a LIBERA FX submission.
-- **Tests.** `per-view-decal.lfxp` and `per-view-gpu-decal.lfxp` in `Libera.Runtime.PerView`, `LiberaPerViewVerification`
-  and `per_view_smoke`; the warning and a switch of cameras in the first and the last, and in Unity in
+- **Tests.** `per-view-decal.lfxp` and `per-view-gpu-decal.lfxp` in `Libera.Runtime.PerView` and `LiberaPerViewVerification`,
+  what every camera sees in `Tests/Engines/per_view.py`; the warning and a switch of cameras in the first and the last, and in Unity in
   `LiberaDecalCameraVerification` (play mode: it needs real frames); `DecalRendererTests` for the compiler and the note.
 
 ### Status (2026-12-17)
@@ -404,7 +404,7 @@ also serves CPU cards under a Render Texture slot. Scene Depth captures the same
   evaluated and sorted with its camera's view rows and projection. One camera: no copy. Copies are culled by their
   box, never ignore-culling (which also skips the cameras' layer test). A camera past the reserved layers is logged
   once and counted (`get_statistics()["cameras_without_view_layer"]`, overlay, limit `godot-camera-view-layers`).
-  Test: `per_view_smoke` (two SubViewport cameras, zero pixels of the other camera's colour in every frame).
+  Test: `Tests/Engines/per_view.py` (two cameras, zero pixels of the other camera's colour).
 - **Unity.** CPU sprites on the GPU chain and GPU ribbons build one copy per camera group (`LiberaFxLodViews.CameraGroups`);
   submissions are filtered per camera. The sprite copies of one camera batch across effects (#307, draw-batching.md), and a
   card's copies draw the particles its first camera's build read, so a second camera reads nothing again (#303).

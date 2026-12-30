@@ -14,6 +14,7 @@ var sources := {}
 var receivers := {}   # name -> [node, places it is asked about]
 var camera: Camera3D
 var stage: Node   # what the scene plays in: the window, or a world of its own that is seen in pictures
+var beside: SubViewport   # what the second camera sees
 var folder: String
 var probe: Variant   # asks the world about shared names
 var heard: Array[String] = []
@@ -41,7 +42,7 @@ func run() -> void:
 	camera.position = Vector3(0, 0, 20)
 	camera.make_current()
 	for scene in scenes:
-		if RenderingServer.get_current_rendering_method() == "gl_compatibility" and not "godot.gl_compatibility" in scene["also"]:
+		if not scene.get("only", "") in ["", "godot"] or (RenderingServer.get_current_rendering_method() == "gl_compatibility" and not "godot.gl_compatibility" in scene["also"]):
 			continue
 		await process_frame   # a scene starts before the nodes of a frame are processed, also after one that ended with a picture
 		var record := {"error": "", "reads": {}, "frames": {}, "answers": {}}
@@ -54,6 +55,8 @@ func run() -> void:
 			players[0]._test_lose_fluid_readbacks(0)
 		for node in holders + sources.values() + receivers.values().map(func(item: Array) -> Node: return item[0]):
 			node.queue_free()
+		if beside:
+			beside.queue_free()
 		if stage != root:
 			stage.queue_free()
 		see(true)
@@ -79,8 +82,11 @@ func play(scene: Dictionary, fixtures: String, record: Dictionary) -> String:
 	stage = root
 	if scene.has("wrong"):
 		return scene["wrong"]
+	beside = null
 	if scene["view"]["metres"] > 0:
 		stage = studio(scene["view"])
+	if scene["beside"]["metres"] > 0:
+		beside = window(scene["beside"], stage.world_3d)
 	if not scene["shared"].is_empty():
 		probe = ClassDB.instantiate("LiberaPointSource")
 		sources[""] = probe
@@ -105,11 +111,19 @@ func play(scene: Dictionary, fixtures: String, record: Dictionary) -> String:
 		if effect["interpolate"] != "" and player.set_render_interpolation(effect["interpolate"] == "on") != 0:
 			return "Render Interpolation: " + player.get_gpu_error()
 		for texture in effect["textures"]:
-			var image := Image.create_empty(2, 2, false, Image.FORMAT_RGBAF)
 			var texels: Array = texture["texels"]
-			for index in 4:
-				image.set_pixel(index % 2, index / 2, Color(texels[index * 4], texels[index * 4 + 1], texels[index * 4 + 2], texels[index * 4 + 3]))
+			var width := int(texture["width"])
+			var image := Image.create_empty(width, texels.size() / 4 / width, false, Image.FORMAT_RGBAF)
+			for index in texels.size() / 4:
+				var texel := Color(texels[index * 4], texels[index * 4 + 1], texels[index * 4 + 2], texels[index * 4 + 3])
+				# Compatibility takes the numbers of every texture for sRGB, also of one with floats
+				image.set_pixel(index % width, index / width, texel.linear_to_srgb() if RenderingServer.get_current_rendering_method() == "gl_compatibility" else texel)
 			player.set_texture_binding(texture["identity"], ImageTexture.create_from_image(image))
+		if RenderingServer.get_rendering_device() == null:
+			# Compatibility shows a still Procedural Texture from the picture that an import makes (liberafx_texture_assets.gd)
+			for texture: Dictionary in ClassDB.class_call_static("LiberaTextureAssets", "constant_textures", bytes):
+				player.set_texture_binding("procedural:%s:%s" % [texture["node"], texture["content"]],
+					ImageTexture.create_from_image(ClassDB.class_call_static("LiberaTextureAssets", "bake", bytes, texture["node"])))
 		if effect["compute"]:
 			player.topology_backend = 1 if effect["compute"] == "on" else 0
 			player.skip_unseen_draws = false   # its ribbons are read, not looked at
@@ -120,19 +134,27 @@ func play(scene: Dictionary, fixtures: String, record: Dictionary) -> String:
 			if not player.call("_test_set_scene_depth", depth, 64, 64, PackedFloat64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 5]), 1.0, 1.0):
 				return "Give the depth"
 		for wanted in effect["meshes"]:
-			var shape: PrimitiveMesh = BoxMesh.new() if wanted["shape"] == "cube" else CylinderMesh.new()
+			var shape: PrimitiveMesh = {"cube": BoxMesh, "cone": CylinderMesh, "plane": PlaneMesh}[wanted["shape"]].new()
 			if shape is CylinderMesh:
 				shape.top_radius = 0.0
 				shape.height = 1.0
+			if shape is PlaneMesh:
+				shape.size = Vector2.ONE
+			var white := StandardMaterial3D.new()
+			white.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED   # a model that is flat has no normals for a light
+			shape.material = white
 			if player.set_mesh_binding(wanted["identity"], shape) != 0:
 				return "Bind the mesh " + wanted["identity"]
+		for identity in effect["colored"]:
+			var plain := ShaderMaterial.new()
+			plain.shader = Shader.new()
+			plain.shader.code = "shader_type spatial; render_mode unshaded; uniform vec4 Color = vec4(1.0);
+#include \"res://addons/liberafx/shaders/libera_color.gdshaderinc\"
+void fragment() { ALBEDO = LiberaOutput(Color.rgb); }"
+			if player.set_material_binding(identity, plain) != 0:
+				return "Bind the material " + identity
 		if effect["spline"]:
-			var path := Path3D.new()
-			path.curve = Curve3D.new()
-			for point in effect["spline"]:
-				path.curve.add_point(vector(point["point"]), -vector(point["handle"]), vector(point["handle"]))
-			path.curve.closed = true
-			holder.add_child(path)
+			lay_spline(holder, effect["spline"], true)
 		player.autoplay = false
 		var kept: String = effect["effect"] + str(bytes[28])   # effects of the same file share their asset, as in a game
 		if not packages.has(kept):
@@ -220,15 +242,23 @@ func play(scene: Dictionary, fixtures: String, record: Dictionary) -> String:
 				for frame in 2:
 					await process_frame
 				await RenderingServer.frame_post_draw
-				var image: Image = load("res://liberafx_test_capture.gd").save(stage.get_texture().get_image(), scene["name"] + "." + step["name"])
-				image.convert(Image.FORMAT_RGB8)
-				var texels := FileAccess.open(folder.path_join(scene["name"] + "." + step["name"] + ".rgb"), FileAccess.WRITE)
-				texels.store_buffer(image.get_data())
-				texels.close()
+				for seen in [stage, beside] if beside else [stage]:
+					var name: String = scene["name"] + "." + step["name"] + (" beside" if seen == beside else "")
+					var image: Image = load("res://liberafx_test_capture.gd").save(seen.get_texture().get_image(), name)
+					image.convert(Image.FORMAT_RGB8)
+					var texels := FileAccess.open(folder.path_join(name + ".rgb"), FileAccess.WRITE)
+					texels.store_buffer(image.get_data())
+					texels.close()
+			"look":
+				aim((beside if step["on"] else stage).get_camera_3d(), step["view"])
+			"spline":
+				lay_spline(player.get_parent(), step["knots"], step["on"])
 			"water":
 				var wrong := keep_water(player, step["kind"] == "Fluid 2D", folder.path_join(scene["name"] + "." + step["name"] + ".water"))
 				if wrong:
 					return wrong
+			"sun":
+				shine(stage.find_children("*", "DirectionalLight3D", true, false)[0], step["position"])
 			"camera":
 				see(step["on"])
 				await process_frame   # the views are looked up once a frame
@@ -267,6 +297,8 @@ func play(scene: Dictionary, fixtures: String, record: Dictionary) -> String:
 						var living := instances(player, group["node"])
 						result = player.set_instance_property(group["node"], living[step["index"]] if step["index"] >= 0 else living.max() + 100, step["name"],
 							PackedFloat64Array(step["numbers"]))
+			"signalAt":
+				result = player.send_signal(step["name"], vector(step["position"]))
 			"signal":
 				result = player.send_signal(step["name"], numbers(step)) if step["numbers"] else player.send_signal(step["name"])
 			"untilFinished":
@@ -416,20 +448,17 @@ func read(player: Variant, effect: Dictionary, only_ids: bool, found: Dictionary
 
 # An empty black world with a sun straight above, and the camera of the pictures.
 func studio(view: Dictionary) -> SubViewport:
-	var made := SubViewport.new()
-	made.size = Vector2i(view["size"], view["size"])
-	made.own_world_3d = true
-	made.world_3d = World3D.new()
-	made.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	root.add_child(made)
+	var made := window(view, World3D.new())
 	var light := DirectionalLight3D.new()
-	light.rotation_degrees = Vector3(-90, 0, 0)
 	made.add_child(light)
-	if view["ground"]:
+	light.visible = not view["sun"].is_empty()
+	if light.visible:
+		shine(light, view["sun"])
+	if view["ground"] or view["white"]:
 		var plane := PlaneMesh.new()
 		plane.size = Vector2(1, 30)
 		var black := StandardMaterial3D.new()
-		black.albedo_color = Color.BLACK
+		black.albedo_color = Color.WHITE if view["white"] else Color.BLACK
 		black.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 		black.metallic_specular = 0.0
 		plane.material = black
@@ -446,14 +475,59 @@ func studio(view: Dictionary) -> SubViewport:
 	plain.ambient_light_energy = 0.0
 	plain.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	plain.tonemap_mode = Environment.TONE_MAPPER_LINEAR
-	var eye := Camera3D.new()
-	eye.environment = plain
-	eye.projection = Camera3D.PROJECTION_ORTHOGONAL
-	eye.size = view["metres"]
-	made.add_child(eye)
-	eye.look_at_from_position(vector(view["eye"]), vector(view["at"]), vector(view["up"]))
-	eye.make_current()
+	made.world_3d.environment = plain
 	return made
+
+
+# A camera that looks at a world.
+func window(view: Dictionary, world: World3D) -> SubViewport:
+	var made := SubViewport.new()
+	made.size = Vector2i(view["size"], view["size"])
+	made.world_3d = world
+	made.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(made)
+	var eye := Camera3D.new()
+	eye.projection = Camera3D.PROJECTION_ORTHOGONAL
+	made.add_child(eye)
+	aim(eye, view)
+	eye.make_current()
+	if view["shows"]:
+		eye.cull_mask = 0
+		eye.add_to_group("libera_view_" + view["shows"])
+	return made
+
+
+func aim(eye: Camera3D, view: Dictionary) -> void:
+	eye.projection = Camera3D.PROJECTION_PERSPECTIVE if view["fov"] > 0 else Camera3D.PROJECTION_ORTHOGONAL
+	eye.near = 0.05
+	eye.far = 4000
+	if view["fov"] > 0:
+		var away := vector(view["eye"]).distance_to(vector(view["at"]))
+		eye.fov = view["fov"]
+		eye.near = maxf(0.05, away - 4 * view["metres"])
+		eye.far = away + maxf(4000, 4 * view["metres"])
+	eye.size = view["metres"]
+	eye.look_at_from_position(vector(view["eye"]), vector(view["at"]), vector(view["up"]))
+
+
+# The spline of this owner, which gets one if it has none.
+func lay_spline(holder: Node3D, knots: Array, closed: bool) -> void:
+	var there := holder.find_children("*", "Path3D", false, false)
+	var path: Path3D = there[0] if there else Path3D.new()
+	var curve: Curve3D = path.curve if there else Curve3D.new()
+	curve.clear_points()
+	for knot in knots:
+		curve.add_point(vector(knot["point"]), vector(knot["before"]), vector(knot["after"]))
+	curve.closed = closed
+	if not there:
+		path.curve = curve
+		holder.add_child(path)
+
+
+# The sun shines along this direction of the effect.
+func shine(light: DirectionalLight3D, along: Array) -> void:
+	var way := vector(along).normalized()
+	light.basis = Basis.looking_at(way, Vector3.UP if absf(way.y) < 0.9 else Vector3.BACK)
 
 
 # The cells of the only fluid of this kind: the part that is water, then the speed along x and y. 2D: the part is w of the dye; 3D: z of the

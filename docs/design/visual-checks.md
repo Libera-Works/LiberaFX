@@ -1,5 +1,9 @@
 # Visual checks: decals, soft particles and HDR ribbons (#175 box 7, #223)
 
+**Since #602 each of these questions is one shared test for every engine:** `Tests/Engines/decal_box.py` (decal), `soft_sprites.py` (soft and
+built-in sprites, water), `bright_color.py` (HDR colours), `sprite_order.py` (sort methods). The hand-written tests named below are gone; the numbers
+of 2026-12 stay as a record of how the rules were found.
+
 Fixture: `ParticleSamples.DecalSoftVisualCheck` (test-only, not a bundled sample), written by
 `--visual-check-fixtures DIR` (`visual-check.lfxp`). The fixture's own CPU sprites are checked alive in Core when it
 is written.
@@ -140,12 +144,11 @@ Later Unity additions:
 
 The particle data is checked equal across engines by the engine-parity suite, but the final picture (tonemapping,
 colour space, anti-aliasing, filtering, blending order) is each engine's own. After every full engine run
-(`Select-Tests --run --include-engines`), `Tools/Compare-EngineCaptures.py` compares the images the three engines drew of
-this fixture, pair by pair. It only reports; it never fails a run.
+(`Select-Tests --run --include-engines`), `Tools/Compare-EngineCaptures.py` compares images that hand-written tests of the three
+engines drew of one scene, pair by pair. The shared tests judge their own pictures, so only the scenes listed in
+`Tools/engine-capture-pairs.json` are left. It only reports; it never fails a run.
 
-- Images: the visual check saves each view under one name in every engine (`visual-top`, `visual-side`,
-  `visual-side-builtin`, `visual-ribbon-hdr`, `visual-sort`), all 1152 × 648 with the same cameras. The pairs are listed
-  in `Tools/engine-capture-pairs.json`; Godot is compared on Forward+.
+- Images: a test saves each view under one name in every engine. Godot is compared on Forward+.
 - Output, under `<work>/captures/diff/<comparison>/<image>/`: each engine's image and a difference image per pair
   (black where they agree, red to yellow to white where they differ, ×4). Numbers per pair: the share of pixels whose
   largest channel differs by more than 16/255, the mean difference and the largest one (0–255). The table is printed

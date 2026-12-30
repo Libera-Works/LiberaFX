@@ -61,15 +61,8 @@ GPU Fluid2D smoke/ink
   current Version=4 manifest; optional fluid content is determined by the
   presence and type of `fluidPrograms`, not a historical version branch.
 
-  Focused automation:
-    Libera.GPU.Fluid2D.ExecutionAndPlaneFramebuffer
-    Libera.Runtime.Spawnable.Fluid2DCompilerFixtures
-  The second test accepts compiler-produced .lfxp fixtures in
-  -LiberaFluidFixtures=<fixture directory> and exercises fluid-only, mixed,
-  SpawnableGroup child, odd-grid, draw-matrix and owner-matrix fixtures.
-  Use a fresh project/output/data-root and a real
-  SM5 graphics RHI; NullRHI is expected to fail these checks. Do not copy or
-  delete the user's plugin Binaries/Intermediate directories.
+  The shared engine tests check fluids (Libera.EngineTests, Tests/Engines/fluid_*.py
+  of the repository). They need a real SM5 graphics RHI.
 
 Billboards are instanced directly from the particle GPU buffer in a post-tonemap
 view extension. This initial pass is unlit and does not depth-test, sort
@@ -125,13 +118,8 @@ route Frame to this box only when their authored bounds/policy is known.
 Preview cache/reuse identity must include full rendererBindingsVersion and
 rendererBindings: changing alpha/additive/sizeScale must replace the snapshot.
 
-Focused new cases:
+Focused case:
   Libera.GPU.Assets.ExplicitBuiltinRendererBindings
-  Libera.GPU.Render.AuthoredDefaultEmitterBuiltinWhite
-The renderer case uses canonical exported CreateEmitter packets with unchanged
-Size0.1, actual runtime Spawn/Update/Pause/Resume, the production explicit
-builtin texture resolver, a 200cm perspective camera and framebuffer readback.
-It compares sizeScale100 vs1 and actual alpha vs additive framebuffer colors.
 Regenerate the canonical starter fixture with:
   dotnet run --project Converter\UnrealExport.Tests\LiberaGpu.UnrealExport.Tests.csproj
     -- --white-fixture <plugin>\Source\LiberaGpuRuntime\Private\Tests\Fixtures\white-emitter.lfxgpu
@@ -162,7 +150,6 @@ Local binding validation on 2026-11-15 (isolated source/project copies only):
 Tests requiring a real rendering RHI:
   Libera.GPU.Assets.TransactionalPacketValidation
   Libera.GPU.Compute.SpawnUpdateReadback
-  Libera.GPU.Render.BillboardFramebuffer
   Libera.GPU.Assets.NativePackageGameplayLifecycle
 For the last case, run in a NEW process with
   -LiberaGpuAsset=/Game/Folder/Effect.Effect

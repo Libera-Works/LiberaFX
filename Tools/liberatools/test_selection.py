@@ -11,6 +11,7 @@ from pathlib import Path
 
 from . import program_switches, test_names
 from .paths import REPOSITORY
+from .questions import SHARED_PLAYERS, question_count, with_questions, wrong_questions
 from .test_names import KIND_SUITES
 
 # #246: the suites of the other supported engine versions. Each follows its everyday suite (same reasons, same tests) and
@@ -92,7 +93,8 @@ class UiTests:
 
 class FeatureGraph:
     def __init__(self, path: Path):
-        self.data = json.loads(path.read_text(encoding='utf-8-sig'))
+        written = path.read_text(encoding='utf-8-sig')
+        self.written, self.data = json.loads(written), with_questions(json.loads(written))
         self.features = {feature['id']: feature for feature in self.data['features']}
         self.paths = {name: Globs(feature.get('paths')) for name, feature in self.features.items()}
         self.layers = {name: Globs(self.data['layers'].get(name)) for name in ('ui', 'editor', 'compiler', 'runtime')}
@@ -190,6 +192,8 @@ def check_ownership(repository: Path, graph: FeatureGraph) -> tuple[bool, list[s
     unreal = {name for path in tracked if re.search(r'^Plugins/Unreal/.*\.(cpp|inl|h)$', path) and (repository / path).is_file()
               for name in UNREAL_TEST.findall((repository / path).read_text(encoding='utf-8-sig', errors='replace'))}
     listed = {name for feature in graph.features for name in graph.tests(feature, 'unreal')}
+    excused = {entry['name'] for entry in graph.data['unassigned'] if entry['kind'] == 'unreal'}
+    unlisted += [f'unreal {test}' for test in sorted(unreal) if not any(test == name or test.startswith(name + '.') for name in listed | excused)]
     gone += [f'unreal {name}' for name in sorted(listed) if not any(test == name or test.startswith(name + '.') for test in unreal)]
     orphans = [path for path in tracked if graph.required.match(path) and not graph.everything.match(path) and not graph.shared_styles.match(path)
                and not any(globs.match(path) for globs, _ in graph.views) and not graph.owners(path)]
@@ -202,6 +206,10 @@ def check_ownership(repository: Path, graph: FeatureGraph) -> tuple[bool, list[s
     # All of it at once: the local CI compares the lists of two commits to find the request that brought a gap.
     if unlisted:
         lines.append(f'FAIL: {len(unlisted)} engine test(s) in no feature of Tools/test-features.json and not under unassigned: ' + ', '.join(unlisted))
+    lines.append(question_count(graph.written))
+    questions = wrong_questions(graph.written, {file.stem for file in (repository / 'Tests/Engines').glob('*.py')})
+    if questions:
+        lines += [f'FAIL: {len(questions)} question(s) of Tools/test-features.json to the engines are not complete:', *(f'  {line}' for line in questions)]
     if gone:
         lines.append(f'FAIL: {len(gone)} test(s) that Tools/test-features.json names do not exist: ' + ', '.join(gone))
     if orphans:
@@ -215,7 +223,7 @@ def check_ownership(repository: Path, graph: FeatureGraph) -> tuple[bool, list[s
     if scripts:
         lines += [f'FAIL: {len(scripts)} script(s) run on one system only (.agents/skills/liberafx-local-test-suites, "Scripts are Python"):',
                   *(f'  {path} {SYSTEM_SCRIPT_NOTE}' for path in scripts)]
-    if unlisted or gone or orphans or narrowed or scripts:
+    if unlisted or gone or questions or orphans or narrowed or scripts:
         return False, lines
     return True, [*lines, 'OK: every file in the required areas belongs to a feature, and every script is Python.']
 

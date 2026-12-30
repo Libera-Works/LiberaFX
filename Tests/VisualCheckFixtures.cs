@@ -8,7 +8,7 @@ using LiberaFx.Services.Samples;
 namespace LiberaFx.Tests;
 
 // #175 box 7 visual checks (docs/design/visual-checks.md): ParticleSamples.DecalSoftVisualCheck compiled for the engine
-// captures (Unreal Libera.Runtime.VisualDecalSoft, Godot visual_decal_soft_smoke, Unity LiberaVisualDecalSoftVerification).
+// captures (Tests/Engines/decal_box.py, soft_sprites.py and sprite_order.py).
 // --visual-check-fixtures DIR writes visual-check.lfxp and visual-check.txt ("turn <degrees>").
 internal static class VisualCheckFixtures
 {

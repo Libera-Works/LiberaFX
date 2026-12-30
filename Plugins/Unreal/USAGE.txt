@@ -105,8 +105,7 @@ GPU Fluid2D smoke/ink
   substep before divergence and pressure projection. It introduces no extra
   field allocation or CPU readback. Grid.w is the strength in the unchanged
   512-byte uniform block. Use matching updated plugin shaders.
-  Libera.GPU.Fluid2D.VorticityConfinement compares projected GPU velocities
-  against a disabled control and checks finite values and closed boundaries.
+  The shared engine test Tests/Engines/fluid_2d_drawn.py has a scene with it.
   Executable GPU payload manifests use the current Version=4 shape. The existing
   programs array remains the particle path; optional fluidPrograms carries
   {nodeId, settings, renderer} when fluid programs are present. Container
@@ -131,10 +130,8 @@ GPU Fluid2D smoke/ink
   counters. The profile key fluidMemoryMiB caps live + idle grids; a fluid that
   does not fit does not start (counted, warned once). Test:
   Libera.Runtime.Spawnable.FluidPoolPrewarm.
-  Focused automation is Libera.GPU.Fluid2D.ExecutionAndPlaneFramebuffer and
-  Libera.Runtime.Spawnable.Fluid2DCompilerFixtures. It requires a real SM5 GPU
-  and fails on NullRHI. See the GPU module USAGE for isolated fixture and build
-  commands. Liquid on this plane is the separate free-surface model.
+  The shared engine tests check it (Libera.EngineTests, Tests/Engines/fluid_2d_*.py
+  of the repository). They require a real SM5 GPU. Liquid on this plane is the separate free-surface model.
 
 GPU Fluid3D smoke/fire/water (docs/design/fluid-3d.md)
   Optional fluid3DPrograms carries {nodeId, settings, pushedBy?, stepOrder?,
@@ -148,14 +145,9 @@ GPU Fluid3D smoke/fire/water (docs/design/fluid-3d.md)
   data; a fieldSource runs Collect into the W6-3 readback ring. GPU particles
   read a Fluid3D by its name, from the World Field data like every other Field. Real SM5 GPU only. A root
   Fluid3D, like other root GPU systems, needs AutoDestroyWhenIdle off.
-  Automation: Libera.Runtime.Spawnable.Fluid3DSamples with
-    -LiberaFluid3DSamples=<dir of the Fluid3D*.lfxp samples>
-  (CommentImageSmokeTests --particle-sample-fixtures <dir>). It plays each
-  sample through the
-  public component and checks the Published buffer (rising smoke, heat,
-  water volume within 30% over 2 s), volume pixels in an offscreen target,
-  particles moving with the volume velocity, World Field points arriving by
-  readback and seekers steering to them, and Pause/Stop/restart.
+  Automation: the shared engine tests (Libera.EngineTests):
+  Tests/Engines/fluid_3d_drawn.py, fluid_3d_light.py, fluid_cameras.py and
+  fluid_field.py of the repository.
   Local UE 5.7 D3D12 (SM6) run on 2026-12-07: passed.
 
 Compiler verification
@@ -169,37 +161,16 @@ Graph-authored ModelDraw Cube verification
   Generate Cube.lfxproj and Cube.lfxp with the isolated --model-draw fixture
   selector described in the Unity USAGE.txt. The same compiler-produced package
   is consumed by both adapters; it is not the handcrafted native cube program.
-  Run Automation RunTests Libera.Editor.ModelDraw.CubePackage with
+  Tests/Engines/models_drawn.py plays it and its animated relative in every engine.
+  Run Automation RunTests Libera.Editor.ModelDraw.SavedScenePlay with
     -LiberaModelDrawFixture=C:\isolated\cube-fixture
-  using a rendering-capable Editor (not NullRHI). It checks the public
-  ULiberaEffectComponent, actual mesh/transform/material values and camera pixels,
-  and writes Cube.Unreal.png beside the fixture.
-  To also create a persistent demo in a dedicated project, explicitly pass
-    -LiberaModelDrawSaveDemo
     -LiberaModelDrawVerificationProject=C:\isolated\YourProject.uproject
-  This refuses existing sample assets/maps and writes
-  /Game/LiberaFxModelDrawSample/Cube. Open that map and press Play.
-  In a subsequent Editor process, run
-  Automation RunTests Libera.Editor.ModelDraw.SavedScenePlay with only the
-  verification-project argument to check map reload and automatic Play without
-  access to the original compiler fixture directory.
+  It saves /Game/LiberaTestSavedScene/Cube, loads the map from disk again and plays it.
   The map contains an Effect component with an embedded package, project-local
   bindings/material and PlayerStart; the engine's Cube asset is not modified.
   /Game/LiberaFxSamples/Cube.Cube is an explicit sample lookup alias bound to
   /Engine/BasicShapes/Cube.Cube here, not a confirmed portable asset identity.
-  Mesh size/world units remain engine-native (Unity Cube 1 unit, UE Cube 100 cm);
-  the two demonstration cameras are placed accordingly.
-
-  For independent material selection and white/blue animation, generate the
-  --model-material-animation fixture described in the Unity USAGE.txt.
-  Add -LiberaModelDrawMaterialAnimation to the CubePackage automation command
-  and point -LiberaModelDrawFixture to that new directory. Time/Cos/LerpVector4
-  drive the selected material's dynamic Color pin. The check verifies material
-  values and actual camera pixels at 0/1/2/4 seconds on the same mesh/MID.
-  With the guarded save arguments it creates /Game/LiberaFxMaterialSample/MaterialPulse.
-  Run SavedScenePlay in a fresh process with -LiberaModelDrawMaterialAnimation
-  and the verification-project argument to check embedded playback and color
-  against the running effect clock. The original Cube demo is preserved.
+  Mesh size/world units remain engine-native (Unity Cube 1 unit, UE Cube 100 cm).
 
 Engine version compatibility
   Keep one shared plugin source for UE 5.8 and 5.9. Use engine version
@@ -258,7 +229,7 @@ Package asset inspector
 
   Automation source: Libera.Editor.Resources.SourceProjectPath (no launch),
   Libera.Editor.Spawnable.ReimportFixture with -LiberaSpawnableFixture=<Cube.lfxp>,
-  and Libera.Editor.ModelDraw.CubePackage with the compiler fixture above.
+  and Libera.Editor.ModelDraw.SavedScenePlay with the compiler fixture above.
 
 Effect package playback
   `ULiberaEffectComponent` plays an assigned `ULiberaSpawnableAsset` package
@@ -313,7 +284,7 @@ Effect package playback
   that view's camera (SetCameraView, else a tagged camera or Scene
   Capture). VR: camera-facing GPU particles face the centre of the eyes;
   Libera.RenderViews.StereoFacing 1 faces each eye. LogLiberaRenderViews warns
-  about a view no camera draws. Test: Libera.Runtime.RenderViews. The native descriptor
+  about a view no camera draws. Test: Tests/Engines/render_views.py in the repository. The native descriptor
   implementation is verified against the public Scene APIs in UE 5.7.4;
   other engine versions still require their own build/automation validation.
   GetRenderObjectCount reports logical render objects. A Spawnable draws only

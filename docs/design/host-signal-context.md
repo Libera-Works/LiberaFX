@@ -74,9 +74,7 @@ Unsupported errors, two queued values (1 then 2), typed debugger captures and
 actual SpawnableHost package initialization. Unity
 LiberaFxAuthoredRuntimeVerification.RunBatch additionally exercises its actual
 quality provider and compiled package through the native plugin.
-Unreal Libera.Runtime.Quality.AuthoredComponent, supplied with
--LiberaQualityFixture=<the same compiler-produced directory>, exercises the
-public ULiberaSpawnableComponent, actual EffectsQuality selection and FIFO value 2.
+Tests/Engines/quality_branch.py asks for the selected branch in every engine.
 Libera.Runtime.Quality.GameThreadSnapshot covers the engine snapshot boundary.
 Raw C ABI evaluation and standalone Unreal evaluation also drain generated
 Signals before publishing values; repeated evaluation must not retain a pending

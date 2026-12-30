@@ -197,8 +197,8 @@ Built 2026-12-14.
 - **Tests.** `--fixed-step`: settings, package block, CpuFountain at 60 Hz bit-identical at 30/60/144 fps over 2 s
   (and different without the fixed step), a 1 s hitch runs 4 steps. `--fixed-step-gpu`: the recorded per-step
   emission counter of `--fixed-step-fixtures` (30/s plus bursts of 5 and 3 inside a 30 fps frame) is the exact
-  expected sequence at 30/60/144 fps. Engines (fixture `fixed-step`): Unreal `Libera.Runtime.FixedStep`, Godot
-  `fixed_step_smoke`, Unity `LiberaFixedStepVerification` play 1 s at 30/60/144 fps and require bit-identical CPU
+  expected sequence at 30/60/144 fps. Engines (fixture `fixed-step`): `Tests/Engines/fixed_step.py`
+  plays 1 s at 30/60/144 fps in every engine and requires bit-identical CPU
   particles and the whole GPU particle buffer. Native: `liberafx_spawnable_package_version_tests` covers the header
   flag. `liberafx_fixed_step_tests` checks the four C functions on the same fixture (step times n / 60, the
   recorded counter, refusals past the last step).

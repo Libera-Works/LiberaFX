@@ -390,8 +390,7 @@ around the wrong place, `engine_content_attach_smoke` and `Libera.Runtime.Engine
   half the largest drawn diagonal times the largest axis scale into the instance's space (`cpuSpriteGpuSizeReach`). A
   Direct Draw's size, also times the lengths of the Draw Matrix's axes, counts as the same source: that axis scale has the matrix. This
   also covers runs that render no frame (Unreal automation), where the GPU never draws the sprites. Otherwise the
-  scene-wide box is used until a download arrives. `Libera.Runtime.Units` checks its camera-sized sprites on the CPU
-  path for that reason (the parity test covers the GPU quads).
+  scene-wide box is used until a download arrives.
 - A Fixed box works as before; the Auto padding is added on top (bounds.md).
 
 #### Godot

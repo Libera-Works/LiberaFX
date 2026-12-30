@@ -37,7 +37,6 @@ namespace LiberaFx.Unity.Editor
             Run("scoped force", LiberaFxScopedForceVerification.RunBatch);
             Run("preview TextMesh", LiberaFxDebugDrawVerification.Run);
             Run("authored ModelDraw", LiberaFxModelDrawVerification.RunBatch);
-            Run("material animation", LiberaFxModelDrawVerification.RunMaterialAnimationBatch);
 
             var resultPath = Path.Combine(ProjectRoot, "source-batch-regression.txt");
             File.WriteAllLines(resultPath, results);

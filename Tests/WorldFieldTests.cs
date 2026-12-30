@@ -403,7 +403,7 @@ internal static partial class WorldFieldTests
             string.Join(' ', new[] { placedFluid.Nodes.Single(node => node.Name == "Crystal").Id, placedFluid.Nodes.Single(node => node.Name == "Outside").Id,
                 placedFluid.Nodes.Where(EffectNodeSchema.IsEffect).SelectMany(node => node.ChildGraph!.Nodes).Single(inner => inner.Kind.Value == "GpuParticle").Id }
                 .Select(id => id.ToString("D"))) + Environment.NewLine);
-        // #191 (Libera.Runtime.Spawnable.Fluid3DLargeWorldField, fluid_3d_world_field_smoke): a Fluid 3D pulled by a
+        // #191 (Tests/Engines/fluid_3d_drawn.py): a Fluid 3D pulled by a
         // World Field frame of over 4096 words.
         File.WriteAllBytes(Path.Combine(directory, "fluid-world-large.lfxp"),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(LargeFrameFluid()))));

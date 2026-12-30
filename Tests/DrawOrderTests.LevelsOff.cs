@@ -16,6 +16,8 @@ public static partial class DrawOrderTests
     /// <summary>
     /// decal-off-{cpu,gpu}-{1,3}.lfxp: one Direct Decal, or a row of GPU decals, alone in its effect; off on Low and at Feature
     /// Level 1. The number is the Feature Level of every renderer of Unity.
+    /// decal-off-{cpu,gpu}-low.lfxp: the same for every engine, off on Low only.
+    /// decal-off-{cpu,gpu}-never-{engine}.lfxp: Feature Level 1 in every renderer of that engine, where the decal is off on every tier.
     /// fluid-off-unreal-{2d,3d,texture,nested}.lfxp: everything that runs on the GPU is off at Feature Level 1, which every renderer of
     /// Unreal has. A Fluid 2D and a Fluid 3D beside three sprites that stay on; a Fluid 2D whose texture a ribbon shows that stays on; and
     /// fluids that a GPU particle of a group inside reads.
@@ -30,6 +32,10 @@ public static partial class DrawOrderTests
                 var row = DrawLevelsTree.Walk(DrawLevelsTree.Build(graph)).First().Row.Node.Id;
                 foreach (var level in new[] { 1, 3 })
                     Write($"decal-off-{name}-{level}.lfxp", "Unity", level, DrawLevelsEdits.SetTierOn(graph, row, 0, false), [row]);
+                File.WriteAllBytes(Path.Combine(directory, $"decal-off-{name}-low.lfxp"), SpawnableGroupPackageBinary.Serialize(
+                    SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(DrawLevelsEdits.SetTierOn(graph, row, 0, false)))));
+                foreach (var engine in new[] { "Godot", "Unity", "Unreal" }) // Tests/Engines/decal_off.py
+                    Write($"decal-off-{name}-never-{engine.ToLowerInvariant()}.lfxp", engine, 1, graph, [row]);
             }
             foreach (var (name, sample) in new[] { ("2d", "FluidFire"), ("3d", "Fluid3DFire") })
             {

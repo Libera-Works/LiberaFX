@@ -557,11 +557,10 @@ Godot Forward+, Godot Mobile and Unreal Deferred have a test for every feature.
 
 ### Godot and Unity: more renderers for tests that exist
 
-- **Godot:** `gl_compatibility` joins the list of `visual_decal_soft_smoke`, `procedural_resources_smoke` and `render_target_smoke` in
+- **Godot:** `gl_compatibility` joins the list of `render_target_smoke` in
   `smokes.json`. A smoke that checks what Compatibility does not draw expects the part to be left out and the rest to play; it does not skip.
-- **Unity:** `LiberaFluid2DModelsVerification`, `LiberaGpuRibbonMaterialVerification` and `LiberaProceduralVerification` get a `RunUrp`
-  as `LiberaPostProcessVerification` has one, on the URP asset of `LiberaVisualScene`. `LiberaVisualDecalSoftVerification` gets a run in the
-  Built-in pipeline for the soft sprites alone. There is no copy of a test: the scene and the numbers stay the same, only the pipeline differs.
+- **Unity:** `LiberaGpuRibbonMaterialVerification` gets a `RunUrp`
+  as `LiberaPostProcessVerification` has one, on the URP asset of `LiberaVisualScene`. The shared tests (`Tests/Engines`) run in both pipelines. There is no copy of a test: the scene and the numbers stay the same, only the pipeline differs.
 
 ### Unreal: the same project, another start
 

@@ -7,7 +7,8 @@
     "  ui     : only the UI tests that drive the changed view (no ctest, no engine tests, no downstream spread). Resolution order: sharedStyles, views[], translations[prefix] / views[] with a translation glob, then the owning feature's ui list.",
     "features[].paths: repo-relative globs (** spans folders, * stays inside one folder). A changed file selects every feature whose paths match it.",
     "features[].dependsOn: features this one builds on; an edge points to the dependency. When a feature changes in the full or editor layer, the smoke tests of every feature that (transitively) depends on it run.",
-    "TEST LAYERS: features[].tests lists every test per kind: dotnet = Tests/Program.cs switch; ctest = add_test NAME in Core/tests/cmake/<feature>.cmake (#238: one registration file per feature, so a new test selects only its feature; shared.cmake holds tests no feature lists yet and runs every ctest); unreal = automation test path; godot = Plugins/Godot/Tests/<name>.gd; unity = -executeMethod name. The layers are derived: ui = features[].ui (a subset of tests.dotnet that drives the feature's views), logic = the rest of tests.dotnet, native = ctest, engine = unreal + godot + unity.",
+    "TEST LAYERS: features[].tests lists every test per kind: dotnet = Tests/Program.cs switch; ctest = add_test NAME in Core/tests/cmake/<feature>.cmake (#238: one registration file per feature, so a new test selects only its feature; shared.cmake holds tests no feature lists yet and runs every ctest); the tests in the engines follow from the questions (below). The layers are derived: ui = features[].ui (a subset of tests.dotnet that drives the feature's views), logic = the rest of tests.dotnet, native = ctest, engine = unreal + godot + unity.",
+    "QUESTIONS (#602, docs/design/engine-tests.md): what the engines are asked about a feature. features[].questions: a name -> {} for a test that every engine plays (Tests/Engines/<name>.py), and that is how a question is written. One with tests by hand names them for godot, unity and unreal (an Unreal name may be the beginning of several), and says why it is not shared: byHand, or toShare while it still has to move. An engine without a test needs its reason: without (it has no such feature) or open (nobody asks it yet: a hole). A question belongs to one feature; the others that need it name it in alsoAsks. smokeQuestions: the ones that run when an upstream feature changes. tests and smoke of the engines follow from them.",
     "features[].smoke: small subset of tests (1-2 per kind) run when an upstream feature changes.",
     "views[]: per window / pane / view: paths (globs, may include translation files), tests (the .NET switches that drive it), driven (false when no test constructs the view: the listed tests are the closest ones and the view appears in the 'without a UI test' list), note.",
     "translations: Editor/Assets/Translations/<Prefix>.<lang>.json -> owning feature (uses that feature's ui tests; a feature without ui tests falls back to its dotnet smoke tests).",
@@ -382,8 +383,15 @@
       ],
       "dependsOn": [],
       "tests": {
-        "dotnet": ["--shader-sdk"],
-        "unreal": ["Libera.GPU.Compute.InterpreterShaderCompilation"]
+        "dotnet": ["--shader-sdk"]
+      },
+      "questions": {
+        "gpu_arithmetic": {
+          "godot": ["gpu_canonical"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaGpuMathNoiseVerification.Run"],
+          "unreal": ["Libera.GPU.Compute.InterpreterShaderCompilation", "Libera.GPU.Compute.ExtendedMathCanonicalReferences", "Libera.GPU.Compute.NoiseCanonicalReferencesAndCurlDivergence"],
+          "byHand": "a kernel alone, without an effect"
+        }
       },
       "smoke": {
         "dotnet": ["--shader-sdk"]
@@ -454,13 +462,13 @@
       "dependsOn": ["graph-model", "format-versions"],
       "tests": {
         "dotnet": ["--effect-binary", "--int32", "--custom-node-compilation", "--time-contract", "--editor-checks"],
-        "ctest": ["liberafx_runtime_tests", "liberafx_int32_tests", "liberafx_program_layout_validation_tests", "liberafx_program_inputs_tests", "liberafx_program_inputs_fixture_tests"],
-        "godot": ["smoke"]
+        "ctest": ["liberafx_runtime_tests", "liberafx_int32_tests", "liberafx_program_layout_validation_tests", "liberafx_program_inputs_tests", "liberafx_program_inputs_fixture_tests"]
       },
+      "alsoAsks": ["package_plays"],
+      "smokeQuestions": ["package_plays"],
       "smoke": {
         "dotnet": ["--effect-binary"],
-        "ctest": ["liberafx_runtime_tests", "liberafx_program_layout_validation_tests"],
-        "godot": ["smoke"]
+        "ctest": ["liberafx_runtime_tests", "liberafx_program_layout_validation_tests"]
       }
     },
     {
@@ -502,11 +510,23 @@
       ],
       "dependsOn": ["vfx-program", "spawnable-package"],
       "tests": {
-        "dotnet": ["--effect-binary", "--linked-standard-modules"],
-        "unreal": ["Libera.Runtime.ConvertedPackages"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaConvertedPackagesVerification.Run"],
-        "godot": ["smoke", "node_pack_sample_smoke"]
-      }
+        "dotnet": ["--effect-binary", "--linked-standard-modules"]
+      },
+      "questions": {
+        "converted_packages": {
+          "unity": ["LiberaFx.Unity.Editor.LiberaConvertedPackagesVerification.Run"],
+          "unreal": ["Libera.Runtime.ConvertedPackages"],
+          "byHand": "each engine's own importer and assets",
+          "open": {"godot": "nothing imports in Godot what `LiberaFxConverter batch` writes"}
+        },
+        "node_pack_sample": {
+          "godot": ["node_pack_sample_smoke"],
+          "byHand": "each engine's own importer and assets",
+          "open": {"unity": "the sample with nodes of its own is played in Godot only"},
+          "without": {"unreal": "Unreal has no project operators yet"}
+        }
+      },
+      "alsoAsks": ["package_plays"]
     },
     {
       "id": "builtin-nodes",
@@ -626,10 +646,9 @@
       "dependsOn": ["vfx-program"],
       "tests": {
         "dotnet": ["--quaternion-random", "--noise-nodes", "--math-precision", "--ease-speeds"],
-        "ctest": ["liberafx_builtin_math_tests", "liberafx_vector_math_tests", "liberafx_quaternion_random_tests", "liberafx_noise_node_tests"],
-        "unreal": ["Libera.GPU.Compute.ExtendedMathCanonicalReferences", "Libera.GPU.Compute.NoiseCanonicalReferencesAndCurlDivergence"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaGpuMathNoiseVerification.Run"]
+        "ctest": ["liberafx_builtin_math_tests", "liberafx_vector_math_tests", "liberafx_quaternion_random_tests", "liberafx_noise_node_tests"]
       },
+      "alsoAsks": ["gpu_arithmetic"],
       "smoke": {
         "dotnet": ["--quaternion-random"],
         "ctest": ["liberafx_builtin_math_tests"]
@@ -713,15 +732,20 @@
       ],
       "dependsOn": [],
       "tests": {
-        "ctest": ["liberafx_deterministic_math_tests", "liberafx_typed_math_tests", "liberafx_vm_operations_generated",
-          "liberafx_gpu_math_parity_tests", "liberafx_fast_math_current", "liberafx_random_current", "liberafx_curve_lut_tests", "liberafx_interop_math_tests",
-          "liberafx_gpu_reference_tests", "liberafx_vm_formulas_generated", "liberafx_formula_tests"],
-        "dotnet": ["--shader-sdk", "--curve-lut"],
-        "unreal": ["Libera.Runtime.MathDeterminism"]
+        "ctest": ["liberafx_deterministic_math_tests", "liberafx_typed_math_tests", "liberafx_vm_operations_generated", "liberafx_gpu_math_parity_tests", "liberafx_fast_math_current", "liberafx_random_current", "liberafx_curve_lut_tests", "liberafx_interop_math_tests", "liberafx_gpu_reference_tests", "liberafx_vm_formulas_generated", "liberafx_formula_tests"],
+        "dotnet": ["--shader-sdk", "--curve-lut"]
       },
+      "questions": {
+        "math_determinism": {
+          "godot": ["math_determinism_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaFxLargeWorldVerification.RunMathDeterminism"],
+          "unreal": ["Libera.Runtime.MathDeterminism"],
+          "byHand": "a kernel alone, without an effect"
+        }
+      },
+      "smokeQuestions": ["math_determinism"],
       "smoke": {
-        "ctest": ["liberafx_deterministic_math_tests", "liberafx_typed_math_tests"],
-        "unreal": ["Libera.Runtime.MathDeterminism"]
+        "ctest": ["liberafx_deterministic_math_tests", "liberafx_typed_math_tests"]
       }
     },
     {
@@ -744,20 +768,17 @@
         "Tests/SignalTimelineTests.cs",
         "Plugins/Unity/Runtime/Interop/LiberaFxNativeOrigin.cs",
         "Plugins/Unity/Editor/Tests/Host/LiberaFxLargeWorldVerification.cs",
-        "Plugins/Godot/Tests/far_origin_smoke.gd",
-        "Plugins/Godot/Tests/math_determinism_smoke.gd",
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaLargeWorldTests.cpp"
+        "Plugins/Godot/Tests/math_determinism_smoke.gd"
       ],
       "dependsOn": ["runtime-host", "game-io", "world-field"],
       "tests": {
         "dotnet": ["--game-io", "--world-fields", "--signal-timeline", "--editor-checks"],
-        "ctest": ["liberafx_large_world_tests"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFxLargeWorldVerification.Run", "LiberaFx.Unity.Editor.LiberaFxLargeWorldVerification.RunMathDeterminism",
-                  "LiberaFx.Unity.Editor.LiberaEngineTests.Run"],
-        "godot": ["far_origin_smoke", "math_determinism_smoke", "engine_tests"],
-        "unreal": ["Libera.Runtime.LargeWorld.FarOriginPlacement", "Libera.Runtime.LargeWorld.GpuFarOriginPlacement", "Libera.Runtime.MathDeterminism",
-                   "Libera.EngineTests"]
+        "ctest": ["liberafx_large_world_tests"]
       },
+      "questions": {
+        "far_origin": {}
+      },
+      "alsoAsks": ["math_determinism", "placed_pictures"],
       "smoke": {
         "ctest": ["liberafx_large_world_tests"]
       }
@@ -805,11 +826,8 @@
         "Tests/BillboardGroupTests.cs",
         "Core/tests/Host/CoordinateTimeTests.cpp",
         "Core/tests/Math/SolarSystemMatrixTests.cpp",
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaBillboardTests.cpp",
-        "Plugins/Unity/Editor/Tests/Renderer/Sprite/LiberaFxBillboardVerification.cs",
         "Tests/DecalFixtures.cs",
         "Tests/WorldFieldTests.Units.cs",
-        "Plugins/Godot/Tests/units_smoke.gd",
         "Plugins/Unity/Editor/Tests/Host/LiberaUnitsVerification.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaUnitsTests.cpp",
         "docs/design/units.md",
@@ -832,16 +850,22 @@
       "dependsOn": ["builtin-nodes", "runtime-host"],
       "tests": {
         "dotnet": ["--emitter-matrix-hints", "--matrix-nodes", "--transform-inputs", "--two-point-transform", "--host-read-outputs", "--solar-system", "--billboard-groups", "--engine-resources"],
-        "ctest": ["liberafx_coordinate_time_tests", "liberafx_units_basis_parity_tests", "liberafx_two_point_transform_tests", "liberafx_solar_system_tests", "liberafx_solar_system_spin_tests", "liberafx_matrix_rows_tests"],
-        "unreal": ["Libera.Runtime.Matrix.WorldBillboards", "Libera.Runtime.Units", "Libera.Runtime.DecalUnits"],
-        "godot": ["units_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFxBillboardVerification.Run", "LiberaFx.Unity.Editor.LiberaFxBillboardVerification.RunPoses", "LiberaFx.Unity.Editor.LiberaUnitsVerification.Run"]
+        "ctest": ["liberafx_coordinate_time_tests", "liberafx_units_basis_parity_tests", "liberafx_two_point_transform_tests", "liberafx_solar_system_tests", "liberafx_solar_system_spin_tests", "liberafx_matrix_rows_tests"]
       },
+      "questions": {
+        "units": {},
+        "units_of_the_world": {
+          "unity": ["LiberaFx.Unity.Editor.LiberaUnitsVerification.Run"],
+          "unreal": ["Libera.Runtime.DecalUnits"],
+          "byHand": "every engine has its own call for a place of the effect in its world; Unity can also count 100 units for a metre",
+          "open": {"godot": "a place of the effect in the world of the engine"}
+        },
+        "billboards": {}
+      },
+      "smokeQuestions": ["billboards"],
       "smoke": {
         "dotnet": ["--matrix-nodes"],
-        "ctest": ["liberafx_coordinate_time_tests"],
-        "unreal": ["Libera.Runtime.Matrix.WorldBillboards"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFxBillboardVerification.Run"]
+        "ctest": ["liberafx_coordinate_time_tests"]
       }
     },
     {
@@ -869,12 +893,17 @@
       "dependsOn": ["spawnable-package", "graph-groups"],
       "tests": {
         "dotnet": ["--effect-node", "--effect-node-plays", "--inner-on-destroy", "--inner-particle-signal", "--root-delay", "--wait-for-signal"],
-        "ctest": ["liberafx_scope_draws_tests", "liberafx_scope_life_tests"],
-        "unreal": ["Libera.EngineTests"],
-        "godot": ["engine_tests"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run"]
+        "ctest": ["liberafx_scope_draws_tests", "liberafx_scope_life_tests"]
       },
-      "smoke": { "dotnet": ["--effect-node"] }
+      "questions": {
+        "effect_nodes": {},
+        "scope_draws": {},
+        "placed_pictures": {},
+        "waiting_launchers": {}
+      },
+      "smoke": {
+        "dotnet": ["--effect-node"]
+      }
     },
     {
       "id": "dependency-graph",
@@ -900,7 +929,9 @@
         "dotnet": ["--dependency-graph"],
         "ctest": ["liberafx_package_dependency_tests"]
       },
-      "smoke": { "dotnet": ["--dependency-graph"] }
+      "smoke": {
+        "dotnet": ["--dependency-graph"]
+      }
     },
     {
       "id": "spawnable-package",
@@ -927,22 +958,20 @@
         "Tests/SpawnableAdapterFixtureTests.cs",
         "Core/tests/Package/SpawnablePackageTests.cpp",
         "Core/tests/Host/NestedSpawnableTests.cpp",
-        "Plugins/Unity/Editor/Tests/Host/LiberaFxHierarchyVerification.cs",
-        "Plugins/Godot/Tests/nested_cpu_render_smoke.gd",
         "Editor/Assets/Nodes/Spawn*.json",
         "Editor/Assets/Nodes/Sequence.json",
         "Editor/Assets/Nodes/Source.json"
       ],
       "dependsOn": ["vfx-program", "format-versions"],
       "tests": {
-        "dotnet": ["--spawnable-group", "--spawnable-hierarchy", "--spawnable-package-binary", "--sequence"],
-        "godot": ["nested_cpu_render_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFxHierarchyVerification.Run"]
+        "dotnet": ["--spawnable-group", "--spawnable-hierarchy", "--spawnable-package-binary", "--sequence"]
       },
+      "questions": {
+        "nested_scopes": {}
+      },
+      "smokeQuestions": ["nested_scopes"],
       "smoke": {
-        "dotnet": ["--spawnable-hierarchy"],
-        "godot": ["nested_cpu_render_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFxHierarchyVerification.Run"]
+        "dotnet": ["--spawnable-hierarchy"]
       }
     },
     {
@@ -1053,42 +1082,44 @@
       ],
       "dependsOn": ["spawnable-package", "vfx-program"],
       "tests": {
-        "ctest": [
-          "liberafx_public_entries_c",
-          "liberafx_public_entries_dll_c",
-          "liberafx_spawnable_host_pool_tests",
-          "liberafx_effect_plan_tests",
-          "liberafx_spawnable_host_pool_fixture_tests",
-          "liberafx_prepared_pool_memory_tests",
-          "liberafx_generator_pool_tests",
-          "liberafx_scoped_termination_tests",
-          "liberafx_interop_scoped_termination_tests",
-          "liberafx_interop_host_pool_tests",
-          "liberafx_interop_host_pool_fixture_tests",
-          "liberafx_spawnable_package_fixture_tests",
-          "liberafx_spawnable_host_fixture_tests",
-          "liberafx_nested_spawnable_fixture_tests",
-          "liberafx_interop_package_cpu_tests",
-          "liberafx_interop_package_debug_tests",
-          "liberafx_effect_world_tests",
-          "liberafx_effect_world_fixture_tests",
-          "liberafx_scoped_termination_fixture_tests",
-          "liberafx_steady_frames_fixture_tests"
-        ],
-        "unreal": [
-          "Libera.Runtime.Adapters.EngineTasks",
-          "Libera.Runtime.Adapters.RenderThreadSnapshot",
-          "Libera.Runtime.Spawnable.ComponentFixture",
-          "Libera.Runtime.SharedSimulation"
-        ],
-        "godot": ["package_smoke", "advance_failure_smoke", "world_swap_control_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFxSpawnablePlayModeVerification.Run"]
+        "ctest": ["liberafx_public_entries_c", "liberafx_public_entries_dll_c", "liberafx_spawnable_host_pool_tests", "liberafx_effect_plan_tests", "liberafx_spawnable_host_pool_fixture_tests", "liberafx_prepared_pool_memory_tests", "liberafx_generator_pool_tests", "liberafx_scoped_termination_tests", "liberafx_interop_scoped_termination_tests", "liberafx_interop_host_pool_tests", "liberafx_interop_host_pool_fixture_tests", "liberafx_spawnable_package_fixture_tests", "liberafx_spawnable_host_fixture_tests", "liberafx_nested_spawnable_fixture_tests", "liberafx_interop_package_cpu_tests", "liberafx_interop_package_debug_tests", "liberafx_effect_world_tests", "liberafx_effect_world_fixture_tests", "liberafx_scoped_termination_fixture_tests", "liberafx_steady_frames_fixture_tests"]
       },
+      "questions": {
+        "package_plays": {
+          "godot": ["smoke", "package_smoke", "material_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaFxSpawnablePlayModeVerification.Run", "LiberaFx.Unity.Editor.LiberaFxSpawnableGpuIntegrationVerification.Run", "LiberaFx.Unity.Editor.LiberaGpuPlayModeVerification.Run", "LiberaFx.Unity.Editor.LiberaGpuVerification.Run"],
+          "unreal": ["Libera.Runtime.Spawnable.ComponentFixture", "Libera.Runtime.Spawnable.GpuFixture", "Libera.Runtime.Spawnable.RootGpuFixture", "Libera.GPU.Compute.SpawnUpdateReadback"],
+          "byHand": "how an asset is imported, a package that is refused or replaced while it plays, and the bindings, scopes and buffers of the plugin; what is played is asked by every shared test"
+        },
+        "failed_advance": {
+          "godot": ["advance_failure_smoke"],
+          "byHand": "it makes one player fail inside the code of the plugin",
+          "open": {"unity": "one player whose advance fails, beside one that goes on", "unreal": "one player whose advance fails, beside one that goes on"}
+        },
+        "test_control": {
+          "godot": ["world_swap_control_smoke", "test_pixels_smoke"],
+          "byHand": "tests of the test tools",
+          "without": {"unity": "tests of the test tools", "unreal": "tests of the test tools"}
+        },
+        "engine_tasks": {
+          "unreal": ["Libera.Runtime.Adapters.EngineTasks", "Libera.Runtime.Profiling.IndependentRecording"],
+          "byHand": "runs in the engine's own threads and frame",
+          "without": {"godot": "Unreal task graph", "unity": "Unreal task graph"}
+        },
+        "frame_snapshots": {
+          "unreal": ["Libera.Runtime.Adapters.RenderThreadSnapshot", "Libera.Runtime.KeptRenderData", "Libera.Runtime.Quality.GameThreadSnapshot"],
+          "byHand": "runs in the engine's own threads and frame",
+          "without": {"godot": "Unreal render thread", "unity": "Unreal render thread"}
+        },
+        "shared_simulation": {
+          "unreal": ["Libera.Runtime.SharedSimulation"],
+          "byHand": "it counts the work and reads the buffers of each engine; the picture is the same",
+          "open": {"godot": "the shared pool against a host of its own", "unity": "the shared pool against a host of its own"}
+        }
+      },
+      "smokeQuestions": ["package_plays"],
       "smoke": {
-        "ctest": ["liberafx_spawnable_host_pool_tests", "liberafx_spawnable_host_pool_fixture_tests", "liberafx_interop_package_cpu_tests"],
-        "unreal": ["Libera.Runtime.Spawnable.ComponentFixture"],
-        "godot": ["package_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFxSpawnablePlayModeVerification.Run"]
+        "ctest": ["liberafx_spawnable_host_pool_tests", "liberafx_spawnable_host_pool_fixture_tests", "liberafx_interop_package_cpu_tests"]
       }
     },
     {
@@ -1170,26 +1201,15 @@
       "ui": ["--lifecycle-authoring-ui"],
       "tests": {
         "dotnet": ["--warmup", "--logical-signals", "--value-logic", "--select-node", "--branch", "--runtime-enum-branches", "--authored-lifecycle", "--lifecycle-authoring-ui", "--fireworks-lifecycle", "--fixed-step"],
-        "ctest": [
-          "liberafx_enum_branch_tests",
-          "liberafx_logical_node_tests",
-          "liberafx_logical_node_fixture_tests",
-          "liberafx_emission_context_fixture_tests",
-          "liberafx_host_signal_context_tests",
-          "liberafx_effect_lifecycle_tests",
-          "liberafx_effect_lifecycle_fixture_tests",
-          "liberafx_phase_primitives_tests",
-          "liberafx_lifetime_tests",
-          "liberafx_host_signal_context_fixture_tests"
-        ],
-        "unreal": ["Libera.Runtime.Lifecycle.AuthoredPhaseRender"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFxAuthoredRuntimeVerification.RunBatch"]
+        "ctest": ["liberafx_enum_branch_tests", "liberafx_logical_node_tests", "liberafx_logical_node_fixture_tests", "liberafx_emission_context_fixture_tests", "liberafx_host_signal_context_tests", "liberafx_effect_lifecycle_tests", "liberafx_effect_lifecycle_fixture_tests", "liberafx_phase_primitives_tests", "liberafx_lifetime_tests", "liberafx_host_signal_context_fixture_tests"]
       },
+      "questions": {
+        "authored_phases": {}
+      },
+      "smokeQuestions": ["authored_phases"],
       "smoke": {
         "dotnet": ["--logical-signals"],
-        "ctest": ["liberafx_effect_lifecycle_tests", "liberafx_effect_lifecycle_fixture_tests"],
-        "unreal": ["Libera.Runtime.Lifecycle.AuthoredPhaseRender"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFxAuthoredRuntimeVerification.RunBatch"]
+        "ctest": ["liberafx_effect_lifecycle_tests", "liberafx_effect_lifecycle_fixture_tests"]
       }
     },
     {
@@ -1258,22 +1278,49 @@
       "dependsOn": ["runtime-host"],
       "tests": {
         "dotnet": ["--initial-value", "--game-io", "--inner-game-io", "--inner-game-io-played", "--signal-positions", "--signal-properties", "--particle-signals", "--state-signals", "--source-batch-contracts", "--editor-checks"],
-        "ctest": ["liberafx_stage_tests", "liberafx_name_id_tests", "liberafx_shared_name_tests", "liberafx_instance_game_io_tests", "liberafx_inner_signal_tests", "liberafx_deliveries_tests", "liberafx_deliveries_fixture_tests", "liberafx_late_signal_tests", "liberafx_state_signal_tests", "liberafx_scene_binding_tests", "liberafx_global_game_io_tests", "liberafx_global_game_io_reentry_tests"],
-        "unreal": ["Libera.Runtime.Spawnable.GameIoRendering", "Libera.Runtime.Spawnable.InstanceGameIoFacade", "Libera.Runtime.Spawnable.SignalValues", "Libera.Runtime.Spawnable.InstanceLimit", "Libera.Runtime.Spawnable.FullEventQueue", "Libera.Runtime.Spawnable.SharedModelMemory", "Libera.Runtime.Spawnable.FluidMemory"],
-        "godot": ["instance_property_smoke", "signal_value_smoke", "instance_limit_smoke"],
-        "unity": [
-          "LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunInstanceGameIoPlayModeBatch",
-          "LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunSignalValueEditorBatch", "LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunInstanceLimitEditorBatch",
-          "LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunInstanceGameIoEditorBatch",
-          "LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunSynchronousRegressionBatch"
-        ]
+        "ctest": ["liberafx_stage_tests", "liberafx_name_id_tests", "liberafx_shared_name_tests", "liberafx_instance_game_io_tests", "liberafx_inner_signal_tests", "liberafx_deliveries_tests", "liberafx_deliveries_fixture_tests", "liberafx_late_signal_tests", "liberafx_state_signal_tests", "liberafx_scene_binding_tests", "liberafx_global_game_io_tests", "liberafx_global_game_io_reentry_tests"]
       },
+      "questions": {
+        "instance_values": {},
+        "instance_limit": {
+          "godot": ["instance_limit_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunInstanceLimitEditorBatch"],
+          "unreal": ["Libera.Runtime.Spawnable.InstanceLimit"],
+          "byHand": "it uses the calls that a game makes, in the language of each engine"
+        },
+        "signal_values": {
+          "godot": ["signal_value_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunSignalValueEditorBatch"],
+          "unreal": ["Libera.Runtime.Spawnable.SignalValues"],
+          "byHand": "it uses the calls that a game makes, in the language of each engine"
+        },
+        "instance_io": {
+          "godot": ["instance_property_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunInstanceGameIoEditorBatch", "LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunInstanceGameIoPlayModeBatch"],
+          "unreal": ["Libera.Runtime.Spawnable.InstanceGameIoFacade", "Libera.Runtime.Spawnable.GameIoRendering"],
+          "byHand": "it uses the calls that a game makes, in the language of each engine"
+        },
+        "batch_of_tests": {
+          "unity": ["LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunSynchronousRegressionBatch"],
+          "byHand": "runs other tests again in one editor",
+          "without": {"godot": "runs other tests again", "unreal": "runs other tests again"}
+        },
+        "full_event_queue": {
+          "unity": ["LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunSynchronousRegressionBatch"],
+          "unreal": ["Libera.Runtime.Spawnable.FullEventQueue"],
+          "byHand": "a game cannot fill it: the test takes a tiny queue and calls the host behind the plugin",
+          "without": {"godot": "the size of its queue cannot be set"}
+        },
+        "memory_of_an_effect": {
+          "unreal": ["Libera.Runtime.Spawnable.SharedModelMemory", "Libera.Runtime.Spawnable.FluidMemory"],
+          "byHand": "it counts the work and reads the buffers of each engine; the picture is the same",
+          "open": {"godot": "many shots with one model, and fluids counted by memory", "unity": "many shots with one model, and fluids counted by memory"}
+        }
+      },
+      "smokeQuestions": ["instance_io", "signal_values", "instance_limit", "full_event_queue", "memory_of_an_effect"],
       "smoke": {
         "dotnet": ["--game-io", "--inner-game-io"],
-        "ctest": ["liberafx_instance_game_io_tests"],
-        "unreal": ["Libera.Runtime.Spawnable.InstanceGameIoFacade", "Libera.Runtime.Spawnable.SignalValues", "Libera.Runtime.Spawnable.InstanceLimit", "Libera.Runtime.Spawnable.FullEventQueue", "Libera.Runtime.Spawnable.SharedModelMemory", "Libera.Runtime.Spawnable.FluidMemory"],
-        "godot": ["instance_property_smoke", "signal_value_smoke", "instance_limit_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunInstanceGameIoEditorBatch", "LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunSignalValueEditorBatch", "LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunInstanceLimitEditorBatch"]
+        "ctest": ["liberafx_instance_game_io_tests"]
       }
     },
     {
@@ -1409,20 +1456,26 @@
       "ui": ["--emission-ui", "--standard-modules-ui"],
       "tests": {
         "dotnet": ["--variables", "--particle-attributes", "--cpu-particles", "--emitter-input", "--emission-ui", "--emission-graphs", "--burst-signals", "--particle-dynamic-rate", "--standard-modules", "--standard-modules-ui", "--linked-standard-modules", "--procedural-program-bytes"],
-        "ctest": ["liberafx_cpu_particle_tests", "liberafx_cpu_particle_fixture_tests", "liberafx_cpu_particle_material_fixture_tests", "liberafx_cpu_particle_material_z_fixture_tests", "liberafx_cpu_particle_material_high_fixture_tests", "liberafx_cpu_particle_material_dynamic_fixture_tests", "liberafx_cpu_particle_batch_tests", "liberafx_cpu_particle_batch_logic_tests", "liberafx_cpu_particle_batch_event_tests", "liberafx_cpu_particle_batch_signal_tests", "liberafx_cpu_particle_batch_group_tests", "liberafx_cpu_particle_phase_tests", "liberafx_cpu_particle_stage_time_tests"],
-        "godot": ["cpu_render_submission_smoke", "sort_order_spike_smoke"],
-        "unity": [
-          "LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunCpuPackage",
-          "LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunCpuParticleLifecycle",
-          "LiberaFx.Unity.Editor.LiberaSortOrderVerification.RunSpike"
-        ],
-        "unreal": ["Libera.Runtime.SortOrderSpike"]
+        "ctest": ["liberafx_cpu_particle_tests", "liberafx_cpu_particle_fixture_tests", "liberafx_cpu_particle_material_fixture_tests", "liberafx_cpu_particle_material_z_fixture_tests", "liberafx_cpu_particle_material_high_fixture_tests", "liberafx_cpu_particle_material_dynamic_fixture_tests", "liberafx_cpu_particle_batch_tests", "liberafx_cpu_particle_batch_logic_tests", "liberafx_cpu_particle_batch_event_tests", "liberafx_cpu_particle_batch_signal_tests", "liberafx_cpu_particle_batch_group_tests", "liberafx_cpu_particle_phase_tests", "liberafx_cpu_particle_stage_time_tests"]
       },
+      "questions": {
+        "cpu_render_submission": {
+          "godot": ["cpu_render_submission_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunCpuPackage", "LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunCpuParticleLifecycle"],
+          "unreal": ["Libera.Runtime.Rendering.CpuSpriteNativePrimitive"],
+          "byHand": "it counts the work and reads the buffers of each engine; the picture is the same"
+        },
+        "engine_sorting": {
+          "godot": ["sort_order_spike_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaSortOrderVerification.RunSpike"],
+          "unreal": ["Libera.Runtime.SortOrderSpike"],
+          "byHand": "shaders and draws that each plugin writes for its engine"
+        }
+      },
+      "smokeQuestions": ["cpu_render_submission"],
       "smoke": {
         "dotnet": ["--cpu-particles"],
-        "ctest": ["liberafx_cpu_particle_tests", "liberafx_cpu_particle_fixture_tests", "liberafx_cpu_particle_material_fixture_tests", "liberafx_cpu_particle_material_z_fixture_tests", "liberafx_cpu_particle_material_high_fixture_tests", "liberafx_cpu_particle_material_dynamic_fixture_tests"],
-        "godot": ["cpu_render_submission_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunCpuPackage"]
+        "ctest": ["liberafx_cpu_particle_tests", "liberafx_cpu_particle_fixture_tests", "liberafx_cpu_particle_material_fixture_tests", "liberafx_cpu_particle_material_z_fixture_tests", "liberafx_cpu_particle_material_high_fixture_tests", "liberafx_cpu_particle_material_dynamic_fixture_tests"]
       }
     },
     {
@@ -1655,54 +1708,66 @@
       "ui": ["--gpu-editor"],
       "tests": {
         "dotnet": ["--gpu-editor", "--engine-parity", "--gpu-program-export", "--checked-in-gpu-programs", "--gpu-fast-math", "--ir-owners"],
-        "ctest": [
-          "liberafx_gpu_contract_parity_tests",
-          "liberafx_gpu_layout_generated",
-          "liberafx_gpu_payload_tests",
-          "liberafx_gpu_particle_record_tests",
-          "liberafx_gpu_named_attribute_tests",
-          "liberafx_package_block_tests",
-          "liberafx_package_blocks_generated",
-          "liberafx_pack_operator_node_tests",
-          "liberafx_gpu_payload_fixture_tests",
-          "liberafx_interop_gpu_payload_tests",
-          "liberafx_interop_gpu_payload_fixture_tests"
-        ],
-        "unreal": [
-          "Libera.GPU.Assets.ExplicitBuiltinRendererBindings",
-          "Libera.GPU.Assets.NativePackageGameplayLifecycle",
-          "Libera.GPU.Assets.SaveExplicitBuiltinPackage",
-          "Libera.GPU.Assets.TransactionalPacketValidation",
-          "Libera.GPU.Compute.SpawnUpdateReadback",
-          "Libera.GPU.Compute.SpawnIndexAcrossWrap",
-          "Libera.GPU.Compute.InterpreterShaderCompilation",
-          "Libera.GPU.Render.AuthoredDefaultEmitterBuiltinWhite",
-          "Libera.GPU.Render.BillboardFramebuffer",
-          "Libera.GPU.Scope.Lifetime",
-          "Libera.Runtime.Gpu.EffectScopedSystemKeys",
-          "Libera.Runtime.Gpu.MixedSceneBoundary",
-          "Libera.Runtime.Gpu.NonadvancingBoundary",
-          "Libera.Runtime.Gpu.ScopedHostRetirementPlan",
-          "Libera.Runtime.Spawnable.GpuFixture",
-          "Libera.Runtime.Spawnable.RootGpuFixture"
-        ],
-        "godot": ["gpu_canonical", "gpu_scope_smoke", "compatibility_smoke", "shader_cache_smoke", "gpu_start_programs_smoke", "compute_files_smoke", "shared_programs_smoke", "leftovers_smoke", "node_pack_sample_smoke", "pack_operator_node_smoke", "project_shader_smoke", "project_shader_export_smoke", "project_shader_game_smoke"],
-        "unity": [
-          "LiberaFx.Unity.Editor.LiberaGpuVerification.Run",
-          "LiberaFx.Unity.Editor.LiberaGpuPlayModeVerification.Run",
-          "LiberaFx.Unity.Editor.LiberaGpuScopedVerification.Run",
-          "LiberaFx.Unity.Editor.LiberaFxSpawnableGpuIntegrationVerification.Run",
-          "LiberaFx.Unity.Editor.LiberaGpuMathNoiseVerification.Run",
-          "LiberaFx.Unity.Editor.LiberaProjectShaderVerification.Run",
-          "LiberaFx.Unity.Editor.LiberaProjectShaderVerification.RunDirect3D12"
-        ]
+        "ctest": ["liberafx_gpu_contract_parity_tests", "liberafx_gpu_layout_generated", "liberafx_gpu_payload_tests", "liberafx_gpu_particle_record_tests", "liberafx_gpu_named_attribute_tests", "liberafx_package_block_tests", "liberafx_package_blocks_generated", "liberafx_pack_operator_node_tests", "liberafx_gpu_payload_fixture_tests", "liberafx_interop_gpu_payload_tests", "liberafx_interop_gpu_payload_fixture_tests"]
       },
+      "questions": {
+        "pack_operator": {
+          "godot": ["pack_operator_node_smoke"],
+          "byHand": "shaders and draws that each plugin writes for its engine",
+          "open": {"unity": "a pack's formula operator is compared in Godot only"},
+          "without": {"unreal": "Unreal has no project operators yet"}
+        },
+        "project_shader": {
+          "godot": ["project_shader_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaProjectShaderVerification.Run", "LiberaFx.Unity.Editor.LiberaProjectShaderVerification.RunDirect3D12"],
+          "byHand": "shaders and draws that each plugin writes for its engine",
+          "without": {"unreal": "Unreal has no project operators yet"}
+        },
+        "project_shader_in_game": {
+          "godot": ["project_shader_game_smoke", "project_shader_export_smoke"],
+          "byHand": "each engine's own importer and assets",
+          "open": {"unity": "nothing builds a Unity game with a project's shader function"},
+          "without": {"unreal": "Unreal has no project operators yet"}
+        },
+        "compatibility": {
+          "godot": ["compatibility_smoke"],
+          "unreal": ["Libera.Runtime.GpuPartBelowSm5", "Libera.Runtime.FluidOffAtLevel"],
+          "byHand": "a process of its own, or a debugger, a window or a game at the other end",
+          "open": {"unity": "a part that the renderer cannot play is left out"}
+        },
+        "shader_reuse": {
+          "godot": ["compute_files_smoke", "shared_programs_smoke", "gpu_start_programs_smoke", "shader_cache_smoke"],
+          "byHand": "what each engine allocates and frees",
+          "without": {"unity": "Godot compiles compute shaders itself", "unreal": "Godot compiles compute shaders itself"}
+        },
+        "leftovers": {
+          "godot": ["leftovers_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaGpuEndOfGameVerification.Run"],
+          "unreal": ["Libera.Runtime.GpuChildren.ReleaseOnStop", "Libera.Runtime.GpuPoolScope.ReleaseOnDestroy"],
+          "byHand": "what each engine allocates and frees"
+        },
+        "gpu_scopes": {
+          "godot": ["gpu_scope_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaGpuScopedVerification.Run"],
+          "unreal": ["Libera.GPU.Scope.Lifetime", "Libera.Runtime.Gpu.EffectScopedSystemKeys", "Libera.Runtime.Gpu.ScopedHostRetirementPlan"],
+          "byHand": "what each engine allocates and frees"
+        },
+        "gpu_asset": {
+          "unreal": ["Libera.GPU.Assets.TransactionalPacketValidation", "Libera.GPU.Assets.ExplicitBuiltinRendererBindings", "Libera.GPU.Assets.SaveExplicitBuiltinPackage", "Libera.GPU.Assets.NativePackageGameplayLifecycle", "Libera.GPU.Assets.LinksWithoutConstraints"],
+          "byHand": "each engine's own importer and assets",
+          "without": {"godot": "Unreal's asset of a GPU program", "unity": "Unreal's asset of a GPU program"}
+        },
+        "render_thread_boundary": {
+          "unreal": ["Libera.Runtime.Gpu.NonadvancingBoundary", "Libera.Runtime.Gpu.MixedSceneBoundary"],
+          "byHand": "runs in the engine's own threads and frame",
+          "without": {"godot": "Unreal render thread", "unity": "Unreal render thread"}
+        }
+      },
+      "alsoAsks": ["gpu_arithmetic", "node_pack_sample", "birth_slots"],
+      "smokeQuestions": ["gpu_arithmetic"],
       "smoke": {
         "dotnet": ["--gpu-editor"],
-        "ctest": ["liberafx_gpu_contract_parity_tests", "liberafx_gpu_payload_tests", "liberafx_package_block_tests"],
-        "unreal": ["Libera.GPU.Compute.SpawnUpdateReadback"],
-        "godot": ["gpu_canonical"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaGpuVerification.Run"]
+        "ctest": ["liberafx_gpu_contract_parity_tests", "liberafx_gpu_payload_tests", "liberafx_package_block_tests"]
       }
     },
     {
@@ -1758,7 +1823,6 @@
         "Core/Shared/Shaders/GpuLiveInstances/**",
         "Plugins/Godot/src/Gpu/Shaders/LiberaGpuLiveInstances.*",
         "Plugins/Godot/src/Gpu/LiberaFxGodotGpuLive.*",
-        "Plugins/Godot/Tests/gpu_birth_slots_smoke.gd",
         "Plugins/Godot/Tests/gpu_live_instances_smoke.gd",
         "Plugins/Godot/src/Gpu/LiberaFxGodotGpuPool.*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuPool.*",
@@ -1785,15 +1849,33 @@
       "dependsOn": ["gpu-particles", "emit-patterns"],
       "tests": {
         "dotnet": ["--statistics"],
-        "ctest": ["liberafx_interop_gpu_payload_tests", "liberafx_gpu_batch_tests", "liberafx_gpu_pool_tests", "liberafx_gpu_step_order_tests", "liberafx_gpu_spawn_clock_tests", "liberafx_gpu_work_tests", "liberafx_interop_gpu_work_tests"],
-        "unreal": ["Libera.Runtime.GpuChildren.Batched", "Libera.Runtime.GpuChildren.ReleaseOnStop", "Libera.GPU.Compute.SpawnIndexAcrossWrap",
-          "Libera.Runtime.GpuPoolScope.Equal", "Libera.Runtime.GpuPoolScope.ReleaseOnDestroy", "Libera.Runtime.GpuPoolScope.HoldEmptyPool", "Libera.Runtime.GpuOnlyInstances", "Libera.Runtime.GpuStages.Scene", "Libera.Runtime.GpuStages.Slot"],
-        "godot": ["gpu_children_smoke", "gpu_birth_slots_smoke", "gpu_pool_scope_smoke", "gpu_live_instances_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaGpuPoolVerification.Run", "LiberaFx.Unity.Editor.LiberaGpuEndOfGameVerification.Run", "LiberaFx.Unity.Editor.LiberaGpuStagesVerification.Run"]
+        "ctest": ["liberafx_interop_gpu_payload_tests", "liberafx_gpu_batch_tests", "liberafx_gpu_pool_tests", "liberafx_gpu_step_order_tests", "liberafx_gpu_spawn_clock_tests", "liberafx_gpu_work_tests", "liberafx_interop_gpu_work_tests"]
       },
+      "questions": {
+        "birth_slots": {},
+        "live_instances": {
+          "godot": ["gpu_live_instances_smoke"],
+          "unreal": ["Libera.Runtime.GpuOnlyInstances"],
+          "byHand": "what each engine allocates and frees",
+          "without": {"unity": "only Godot draws GPU instances by a count that LIBERA FX makes (gpu-live-instances)"}
+        },
+        "gpu_pools": {
+          "godot": ["gpu_children_smoke", "gpu_pool_scope_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaGpuPoolVerification.Run"],
+          "unreal": ["Libera.Runtime.GpuChildren.Batched", "Libera.Runtime.GpuPoolScope.Equal", "Libera.Runtime.GpuPoolScope.HoldEmptyPool"],
+          "byHand": "what each engine allocates and frees"
+        },
+        "gpu_stages": {
+          "unity": ["LiberaFx.Unity.Editor.LiberaGpuStagesVerification.Run"],
+          "unreal": ["Libera.Runtime.GpuStages.Scene", "Libera.Runtime.GpuStages.Slot"],
+          "byHand": "what each engine allocates and frees",
+          "without": {"godot": "Godot does not share stages between the GPU systems of a camera"}
+        }
+      },
+      "alsoAsks": ["leftovers"],
+      "smokeQuestions": ["gpu_pools"],
       "smoke": {
-        "dotnet": ["--statistics"],
-        "unreal": ["Libera.Runtime.GpuChildren.Batched", "Libera.Runtime.GpuPoolScope.Equal"]
+        "dotnet": ["--statistics"]
       }
     },
     {
@@ -1809,17 +1891,15 @@
       "dependsOn": ["gpu-particles", "cpu-particles"],
       "tests": {
         "dotnet": ["--emitter-delta"],
-        "ctest": ["liberafx_gpu_contract_parity_tests"],
-        "unreal": ["Libera.EngineTests"],
-        "godot": ["engine_tests"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run"]
+        "ctest": ["liberafx_gpu_contract_parity_tests"]
+      },
+      "questions": {
+        "emitter_delta": {},
+        "owner_jump": {}
       },
       "smoke": {
         "dotnet": ["--emitter-delta"],
-        "ctest": ["liberafx_gpu_contract_parity_tests"],
-        "unreal": ["Libera.EngineTests"],
-        "godot": ["engine_tests"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run"]
+        "ctest": ["liberafx_gpu_contract_parity_tests"]
       }
     },
     {
@@ -1845,17 +1925,14 @@
       "dependsOn": ["cpu-particles", "gpu-particles"],
       "tests": {
         "dotnet": ["--particle-goal", "--moving-home", "--cpu-particles"],
-        "ctest": ["liberafx_particle_goal_tests"],
-        "unreal": ["Libera.EngineTests"],
-        "godot": ["engine_tests"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run"]
+        "ctest": ["liberafx_particle_goal_tests"]
+      },
+      "questions": {
+        "moving_home": {}
       },
       "smoke": {
         "dotnet": ["--particle-goal", "--moving-home"],
-        "ctest": ["liberafx_particle_goal_tests"],
-        "unreal": ["Libera.EngineTests"],
-        "godot": ["engine_tests"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run"]
+        "ctest": ["liberafx_particle_goal_tests"]
       }
     },
     {
@@ -1873,17 +1950,14 @@
       "dependsOn": ["cpu-particles", "gpu-particles"],
       "tests": {
         "dotnet": ["--spawn-timing"],
-        "ctest": ["liberafx_spawn_timing_tests"],
-        "unreal": ["Libera.EngineTests"],
-        "godot": ["engine_tests"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run"]
+        "ctest": ["liberafx_spawn_timing_tests"]
+      },
+      "questions": {
+        "spawn_timing": {}
       },
       "smoke": {
         "dotnet": ["--spawn-timing"],
-        "ctest": ["liberafx_spawn_timing_tests"],
-        "unreal": ["Libera.EngineTests"],
-        "godot": ["engine_tests"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run"]
+        "ctest": ["liberafx_spawn_timing_tests"]
       }
     },
     {
@@ -1915,17 +1989,21 @@
       "dependsOn": ["lifecycle-signals", "runtime-host", "cpu-particles", "gpu-particles", "render-graph"],
       "tests": {
         "dotnet": ["--finish", "--lifecycle-authoring-ui"],
-        "ctest": ["liberafx_finish_tests", "liberafx_scope_record_tests", "liberafx_stop_tests"],
-        "unreal": ["Libera.Runtime.Finish"],
-        "godot": ["finish_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFinishVerification.Run"]
+        "ctest": ["liberafx_finish_tests", "liberafx_scope_record_tests", "liberafx_stop_tests"]
       },
+      "questions": {
+        "finish": {},
+        "finish_drawn": {
+          "godot": ["finish_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaFinishVerification.Run"],
+          "unreal": ["Libera.Runtime.Finish"],
+          "byHand": "calls and scripts of each engine's own language"
+        }
+      },
+      "smokeQuestions": ["finish_drawn"],
       "smoke": {
         "dotnet": ["--finish"],
-        "ctest": ["liberafx_finish_tests", "liberafx_scope_record_tests", "liberafx_stop_tests"],
-        "unreal": ["Libera.Runtime.Finish"],
-        "godot": ["finish_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFinishVerification.Run"]
+        "ctest": ["liberafx_finish_tests", "liberafx_scope_record_tests", "liberafx_stop_tests"]
       }
     },
     {
@@ -1968,15 +2046,35 @@
       ],
       "dependsOn": ["finish", "game-api"],
       "tests": {
-        "dotnet": ["--shipped-samples"],
-        "godot": ["clip_smoke", "animation_sample_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaClipVerification.Run", "LiberaFx.Unity.Editor.LiberaAnimationSampleVerification.Run"],
-        "unreal": ["Libera.Runtime.Clips", "Libera.Runtime.ClipCases", "Libera.Runtime.ClipFrame", "Libera.Runtime.ClipPlayInEditor", "Libera.Editor.ClipPreview", "Libera.Runtime.ClipSampleShipped", "Libera.Runtime.SequencerTrack"]
+        "dotnet": ["--shipped-samples"]
       },
+      "questions": {
+        "clips": {
+          "godot": ["clip_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaClipVerification.Run"],
+          "unreal": ["Libera.Runtime.Clips", "Libera.Runtime.SequencerTrack"],
+          "byHand": "each engine's own animation and skeleton"
+        },
+        "clip_sample": {
+          "godot": ["animation_sample_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaAnimationSampleVerification.Run"],
+          "unreal": ["Libera.Runtime.ClipSampleShipped"],
+          "byHand": "each engine's own animation and skeleton"
+        },
+        "clip_in_game": {
+          "unreal": ["Libera.Runtime.ClipFrame", "Libera.Runtime.ClipCases", "Libera.Runtime.ClipPlayInEditor"],
+          "byHand": "each engine's own animation and skeleton",
+          "open": {"godot": "blended states, a level that goes, a stop during a fade", "unity": "blended states, a scene that goes, a stop during a fade"}
+        },
+        "clip_preview": {
+          "unreal": ["Libera.Editor.ClipPreview"],
+          "byHand": "each engine's own editor window",
+          "open": {"godot": "the time of an animation moved by hand in the editor", "unity": "the time of a Timeline moved by hand in the editor"}
+        }
+      },
+      "smokeQuestions": ["clips"],
       "smoke": {
-        "godot": ["clip_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaClipVerification.Run"],
-        "unreal": ["Libera.Runtime.Clips"]
+
       }
     },
     {
@@ -2010,48 +2108,27 @@
         "cpu-particles"
       ],
       "tests": {
-        "dotnet": [
-          "--package-cost-weight"
-        ],
-        "ctest": [
-          "liberafx_thread_provider_tests",
-          "liberafx_thread_provider_fixture_tests",
-          "liberafx_no_core_threads",
-          "liberafx_effect_world_tests",
-          "liberafx_effect_world_fixture_tests",
-          "liberafx_interop_playback_tests"
-        ],
-        "unreal": [
-          "Libera.Runtime.ThreadProvider",
-          "Libera.Runtime.ThreadLanes",
-          "Libera.Runtime.EarlyAdvance",
-          "Libera.Runtime.QueueAfterRestart",
-          "Libera.Runtime.SharedSimulation",
-          "Libera.Runtime.BigEffect"
-        ],
-        "godot": [
-          "thread_provider_smoke"
-        ],
-        "unity": [
-          "LiberaFx.Unity.Editor.LiberaThreadProviderVerification.Run"
-        ]
+        "dotnet": ["--package-cost-weight"],
+        "ctest": ["liberafx_thread_provider_tests", "liberafx_thread_provider_fixture_tests", "liberafx_no_core_threads", "liberafx_effect_world_tests", "liberafx_effect_world_fixture_tests", "liberafx_interop_playback_tests"]
       },
+      "questions": {
+        "threads": {
+          "godot": ["thread_provider_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaThreadProviderVerification.Run"],
+          "unreal": ["Libera.Runtime.ThreadProvider", "Libera.Runtime.BigEffect"],
+          "byHand": "a process of its own, or a debugger, a window or a game at the other end"
+        },
+        "threads_during_ticks": {
+          "unreal": ["Libera.Runtime.EarlyAdvance", "Libera.Runtime.QueueAfterRestart", "Libera.Runtime.ThreadLanes"],
+          "byHand": "runs in the engine's own threads and frame",
+          "without": {"godot": "Unreal ticks actors beside the world", "unity": "Unreal ticks actors beside the world"}
+        }
+      },
+      "alsoAsks": ["shared_simulation"],
+      "smokeQuestions": ["threads"],
       "smoke": {
-        "dotnet": [
-          "--package-cost-weight"
-        ],
-        "ctest": [
-          "liberafx_thread_provider_tests"
-        ],
-        "unreal": [
-          "Libera.Runtime.ThreadProvider"
-        ],
-        "godot": [
-          "thread_provider_smoke"
-        ],
-        "unity": [
-          "LiberaFx.Unity.Editor.LiberaThreadProviderVerification.Run"
-        ]
+        "dotnet": ["--package-cost-weight"],
+        "ctest": ["liberafx_thread_provider_tests"]
       }
     },
     {
@@ -2077,34 +2154,15 @@
         "samples"
       ],
       "tests": {
-        "dotnet": [
-          "--particle-samples",
-          "--emit-patterns",
-          "--limits",
-          "--scalability"
-        ],
-        "ctest": [
-          "liberafx_emit_pattern_fixture_tests",
-          "liberafx_runtime_profile_tests"
-        ],
-        "godot": [
-          "engine_tests"
-        ],
-        "unity": [
-          "LiberaFx.Unity.Editor.LiberaEngineTests.Run"
-        ],
-        "unreal": [
-          "Libera.EngineTests"
-        ]
+        "dotnet": ["--particle-samples", "--emit-patterns", "--limits", "--scalability"],
+        "ctest": ["liberafx_emit_pattern_fixture_tests", "liberafx_runtime_profile_tests"]
+      },
+      "questions": {
+        "emit_from_shape": {}
       },
       "smoke": {
-        "dotnet": [
-          "--particle-samples",
-          "--emit-patterns"
-        ],
-        "ctest": [
-          "liberafx_runtime_profile_tests"
-        ]
+        "dotnet": ["--particle-samples", "--emit-patterns"],
+        "ctest": ["liberafx_runtime_profile_tests"]
       }
     },
     {
@@ -2131,16 +2189,10 @@
         "emit-patterns"
       ],
       "tests": {
-        "ctest": [
-          "liberafx_instance_group_fixture_tests",
-          "liberafx_emit_pattern_fixture_tests",
-          "liberafx_thread_provider_tests"
-        ]
+        "ctest": ["liberafx_instance_group_fixture_tests", "liberafx_emit_pattern_fixture_tests", "liberafx_thread_provider_tests"]
       },
       "smoke": {
-        "ctest": [
-          "liberafx_instance_group_fixture_tests"
-        ]
+        "ctest": ["liberafx_instance_group_fixture_tests"]
       }
     },
     {
@@ -2158,16 +2210,14 @@
       ],
       "dependsOn": ["finish"],
       "tests": {
-        "dotnet": ["--particle-stay"],
-        "unreal": ["Libera.EngineTests"],
-        "godot": ["engine_tests"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run"]
+        "dotnet": ["--particle-stay"]
+      },
+      "questions": {
+        "particle_stay": {},
+        "life_steps": {}
       },
       "smoke": {
-        "dotnet": ["--particle-stay"],
-        "unreal": ["Libera.EngineTests"],
-        "godot": ["engine_tests"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run"]
+        "dotnet": ["--particle-stay"]
       }
     },
     {
@@ -2183,10 +2233,9 @@
       ],
       "dependsOn": ["runtime-host", "finish", "gpu-event-spawn", "spawn-timing", "spread-births", "particle-stay", "gpu-emitter-delta", "particle-goal", "constraints", "gpu-particles"],
       "tests": {
-        "unreal": ["Libera.EngineTests"],
-        "godot": ["engine_tests"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run"]
-      }
+
+      },
+      "alsoAsks": ["reference_effects"]
     },
     {
       "id": "spread-births",
@@ -2210,17 +2259,14 @@
       "dependsOn": ["spawn-timing", "fixed-step-engines"],
       "tests": {
         "dotnet": ["--spread-births"],
-        "ctest": ["liberafx_spread_births_tests"],
-        "unreal": ["Libera.EngineTests"],
-        "godot": ["engine_tests"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run"]
+        "ctest": ["liberafx_spread_births_tests"]
+      },
+      "questions": {
+        "spread_births": {}
       },
       "smoke": {
         "dotnet": ["--spread-births"],
-        "ctest": ["liberafx_spread_births_tests"],
-        "unreal": ["Libera.EngineTests"],
-        "godot": ["engine_tests"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run"]
+        "ctest": ["liberafx_spread_births_tests"]
       }
     },
     {
@@ -2248,25 +2294,30 @@
         "Core/tests/Host/FixedStepTests.cpp",
         "Core/tests/cmake/fixed-step-engines.cmake",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderFixedStep.cpp",
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaFixedStepTests.cpp",
-        "Plugins/Godot/Tests/fixed_step_smoke.gd",
-        "Plugins/Unity/Runtime/Components/LiberaFxEffect.FixedStep.cs",
-        "Plugins/Unity/Editor/Tests/Host/LiberaFixedStepVerification.cs"
+        "Plugins/Unity/Runtime/Components/LiberaFxEffect.FixedStep.cs"
       ],
       "dependsOn": ["spawn-timing", "lifecycle-signals"],
       "tests": {
         "dotnet": ["--fixed-step", "--fixed-step-gpu", "--signal-timeline"],
-        "ctest": ["liberafx_fixed_step_tests"],
-        "unreal": ["Libera.Runtime.FixedStep", "Libera.EngineTests", "Libera.Runtime.OwnerFrames"],
-        "godot": ["fixed_step_smoke", "engine_tests"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFixedStepVerification.Run", "LiberaFx.Unity.Editor.LiberaEngineTests.Run"]
+        "ctest": ["liberafx_fixed_step_tests"]
       },
+      "questions": {
+        "fixed_step": {},
+        "fixed_step_ribbon": {},
+        "owner_follow": {},
+        "owner_frames": {
+          "unreal": ["Libera.Runtime.OwnerFrames"],
+          "byHand": "runs in the engine's own threads and frame",
+          "open": {
+            "godot": "how many frames an effect lies behind an owner that the engine moves",
+            "unity": "how many frames an effect lies behind an owner that the engine moves"
+          }
+        }
+      },
+      "smokeQuestions": ["fixed_step"],
       "smoke": {
         "dotnet": ["--fixed-step-gpu"],
-        "ctest": ["liberafx_fixed_step_tests"],
-        "unreal": ["Libera.Runtime.FixedStep"],
-        "godot": ["fixed_step_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFixedStepVerification.Run"]
+        "ctest": ["liberafx_fixed_step_tests"]
       }
     },
     {
@@ -2294,11 +2345,9 @@
       "dependsOn": ["point-sets"],
       "ui": ["--text-points"],
       "tests": {
-        "dotnet": ["--text-points", "--particle-samples", "--emit-shapes"],
-        "unreal": ["Libera.EngineTests"],
-        "godot": ["engine_tests"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run"]
-      }
+        "dotnet": ["--text-points", "--particle-samples", "--emit-shapes"]
+      },
+      "alsoAsks": ["point_set_texture"]
     },
     {
       "id": "shared-point-sets",
@@ -2350,26 +2399,21 @@
         "world-field"
       ],
       "tests": {
-        "dotnet": [
-          "--particle-samples",
-          "--dependency-graph",
-          "--project-settings",
-          "--shared-names-ui",
-          "--settings-fonts",
-          "--shared-chandelier"
-        ],
-        "ctest": [
-          "liberafx_shared_point_sets_tests",
-          "liberafx_interop_shared_point_sets_tests"
-        ],
-        "unreal": ["Libera.Runtime.SharedChandelier"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaSharedChandelierVerification.Run"],
-        "godot": ["shared_chandelier_smoke"]
+        "dotnet": ["--particle-samples", "--dependency-graph", "--project-settings", "--shared-names-ui", "--settings-fonts", "--shared-chandelier"],
+        "ctest": ["liberafx_shared_point_sets_tests", "liberafx_interop_shared_point_sets_tests"]
+      },
+      "questions": {
+        "shared_chandelier": {},
+        "shared_chains": {},
+        "shared_chandelier_errors": {
+          "godot": ["shared_chandelier_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaSharedChandelierVerification.Run"],
+          "unreal": ["Libera.Runtime.SharedChandelier"],
+          "byHand": "calls and scripts of each engine's own language"
+        }
       },
       "smoke": {
-        "ctest": [
-          "liberafx_shared_point_sets_tests"
-        ]
+        "ctest": ["liberafx_shared_point_sets_tests"]
       }
     },
     {
@@ -2393,11 +2437,9 @@
       "dependsOn": ["point-sets", "direct-draw", "topology"],
       "tests": {
         "dotnet": ["--point-set-sort"],
-        "ctest": ["liberafx_point_set_sort_tests"],
-        "unreal": ["Libera.EngineTests"],
-        "godot": ["engine_tests"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run"]
+        "ctest": ["liberafx_point_set_sort_tests"]
       },
+      "alsoAsks": ["topology_ribbon"],
       "smoke": {
         "dotnet": ["--point-set-sort"],
         "ctest": ["liberafx_point_set_sort_tests"]
@@ -2418,10 +2460,11 @@
       "dependsOn": ["runtime-host", "point-sets", "spawnable-package"],
       "tests": {
         "dotnet": ["--host-point-sets"],
-        "ctest": ["liberafx_builtin_math_tests"],
-        "unreal": ["Libera.EngineTests"],
-        "godot": ["engine_tests"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run"]
+        "ctest": ["liberafx_builtin_math_tests"]
+      },
+      "questions": {
+        "shared_directions": {},
+        "engine_mesh": {}
       },
       "smoke": {
         "dotnet": ["--host-point-sets"]
@@ -2447,11 +2490,9 @@
       "dependsOn": ["topology", "point-sets"],
       "tests": {
         "dotnet": ["--surface-edges"],
-        "ctest": ["liberafx_surface_edges_tests"],
-        "unreal": ["Libera.EngineTests"],
-        "godot": ["engine_tests"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run"]
+        "ctest": ["liberafx_surface_edges_tests"]
       },
+      "alsoAsks": ["topology_ribbon"],
       "smoke": {
         "dotnet": ["--surface-edges"],
         "ctest": ["liberafx_surface_edges_tests"]
@@ -2477,10 +2518,10 @@
       "dependsOn": ["particle-goal", "point-sets", "procedural-resources"],
       "tests": {
         "dotnet": ["--morph-color"],
-        "ctest": ["liberafx_morph_color_tests"],
-        "unreal": ["Libera.EngineTests"],
-        "godot": ["engine_tests"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run"]
+        "ctest": ["liberafx_morph_color_tests"]
+      },
+      "questions": {
+        "point_set_texture": {}
       },
       "smoke": {
         "dotnet": ["--morph-color"],
@@ -2546,17 +2587,14 @@
       "ui": ["--gpu-constraints"],
       "tests": {
         "dotnet": ["--constraints", "--constrain-points", "--shared-chains", "--gpu-constraints", "--cpu-particles"],
-        "ctest": ["liberafx_constraint_tests", "liberafx_constraint_parity_tests", "liberafx_constrained_points_tests"],
-        "unreal": ["Libera.EngineTests"],
-        "godot": ["engine_tests"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run"]
+        "ctest": ["liberafx_constraint_tests", "liberafx_constraint_parity_tests", "liberafx_constrained_points_tests"]
+      },
+      "questions": {
+        "gpu_constraints": {}
       },
       "smoke": {
         "dotnet": ["--constraints"],
-        "ctest": ["liberafx_constraint_tests", "liberafx_constraint_parity_tests", "liberafx_constrained_points_tests"],
-        "unreal": ["Libera.EngineTests"],
-        "godot": ["engine_tests"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run"]
+        "ctest": ["liberafx_constraint_tests", "liberafx_constraint_parity_tests", "liberafx_constrained_points_tests"]
       }
     },
     {
@@ -2572,7 +2610,6 @@
         "Plugins/Unity/Runtime/Interop/LiberaFxHostQuality.cs",
         "Tests/ScalabilityTests.cs",
         "Tests/AuthoredQualityTests.cs",
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaAuthoredQualityTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaQualityContextTests.cpp",
         "Plugins/Unity/Editor/Tests/Host/LiberaFxAuthoredRuntimeVerification.cs",
         "Editor/Assets/Nodes/QualityBranch.json",
@@ -2639,23 +2676,28 @@
         "Editor/Views/Graph/QualityLodInspector.cs",
         "Editor/Assets/Translations/QualityLod.*.json",
         "Editor/Views/Windows/SettingsWindow.QualityLevels.cs",
-        "Tests/DrawOrderTests.QualityLodViews.cs",
-        "Plugins/Godot/Tests/lod_renderers_smoke.gd",
-        "Plugins/Godot/Tests/quality_branch_smoke.gd"
+        "Tests/DrawOrderTests.QualityLodViews.cs"
       ],
       "dependsOn": ["runtime-host", "cpu-particles", "gpu-particles"],
       "ui": ["--quality-lod"],
       "tests": {
         "dotnet": ["--scalability", "--authored-quality", "--project-settings", "--quality-lod", "--quality-stop", "--draw-order", "--preview-protocol"],
-        "ctest": ["liberafx_draw_levels_tests", "liberafx_lod_views_tests", "liberafx_draw_description_tests", "liberafx_host_signal_context_tests", "liberafx_draw_visibility_tests", "liberafx_draw_batches_tests"],
-        "godot": ["package_preview_smoke", "lod_view_smoke", "lod_renderers_smoke", "quality_branch_smoke"],
-        "unreal": ["Libera.Runtime.Quality.AuthoredComponent", "Libera.Runtime.Quality.GameThreadSnapshot", "Libera.Runtime.LodViews", "Libera.Runtime.LodFadeMaterial"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFxAuthoredRuntimeVerification.RunBatch", "LiberaFx.Unity.Editor.LiberaLodViewVerification.Run"]
+        "ctest": ["liberafx_draw_levels_tests", "liberafx_lod_views_tests", "liberafx_draw_description_tests", "liberafx_host_signal_context_tests", "liberafx_draw_visibility_tests", "liberafx_draw_batches_tests"]
       },
+      "questions": {
+        "quality_branch": {},
+        "lod_views": {},
+        "lod_saves_work": {
+          "godot": ["lod_view_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaLodViewVerification.Run"],
+          "unreal": ["Libera.Runtime.LodViews", "Libera.Runtime.LodFadeMaterial"],
+          "byHand": "it counts the work and reads the buffers of each engine; the picture is the same"
+        }
+      },
+      "alsoAsks": ["preview_copies", "authored_phases", "frame_snapshots"],
+      "smokeQuestions": ["authored_phases", "frame_snapshots"],
       "smoke": {
-        "dotnet": ["--scalability"],
-        "unreal": ["Libera.Runtime.Quality.GameThreadSnapshot"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFxAuthoredRuntimeVerification.RunBatch"]
+        "dotnet": ["--scalability"]
       }
     },
     {
@@ -2676,12 +2718,9 @@
         "Tests/DrawOrderTests.InstanceMatrix.cs",
         "Plugins/Godot/src/Renderer/LiberaFxGodotCoordinates.h",
         "Plugins/Godot/src/Gpu/LiberaFxGodotGpuDrawOrder.cpp",
-        "Plugins/Godot/Tests/instance_lod_smoke.gd",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaDrawPlacement.*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderStateImpl.h",
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaInstanceMatrixTests.cpp",
         "Plugins/Unity/Runtime/Interop/LiberaFxNativeInstanceMatrix.cs",
-        "Plugins/Unity/Editor/Tests/Host/LiberaInstanceMatrixVerification.cs",
         "docs/design/instance-matrix.md",
         "docs/design/spawn-output-matrix.md",
         "Editor/Assets/Nodes/SpawnOutputMatrix.json"
@@ -2689,11 +2728,12 @@
       "dependsOn": ["runtime-host", "scalability"],
       "ui": ["--instance-matrix-ui"],
       "tests": {
-        "dotnet": ["--instance-matrix", "--instance-matrix-ui", "--draw-order", "--sample-spawn-sources", "--particle-samples", "--fireworks-lifecycle"],
-        "godot": ["instance_lod_smoke", "lod_view_smoke", "engine_tests"],
-        "unreal": ["Libera.Runtime.InstanceMatrix", "Libera.Runtime.LodViews"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaInstanceMatrixVerification.Run", "LiberaFx.Unity.Editor.LiberaLodViewVerification.Run"]
+        "dotnet": ["--instance-matrix", "--instance-matrix-ui", "--draw-order", "--sample-spawn-sources", "--particle-samples", "--fireworks-lifecycle"]
       },
+      "questions": {
+        "instance_matrix": {}
+      },
+      "alsoAsks": ["lod_views", "scope_draws"],
       "smoke": {
         "dotnet": ["--instance-matrix"]
       }
@@ -2728,39 +2768,20 @@
       ],
       "ui": ["--quality-lod"],
       "tests": {
-        "dotnet": [
-          "--budget",
-          "--quality-lod",
-          "--project-settings",
-          "--statistics"
-        ],
-        "ctest": [
-          "liberafx_runtime_profile_tests",
-          "liberafx_effect_world_fixture_tests"
-        ],
-        "unity": [
-          "LiberaFx.Unity.Editor.LiberaBudgetVerification.Run"
-        ],
-        "unreal": [
-          "Libera.Runtime.Budget"
-        ],
-        "godot": [
-          "budget_smoke"
-        ]
+        "dotnet": ["--budget", "--quality-lod", "--project-settings", "--statistics"],
+        "ctest": ["liberafx_runtime_profile_tests", "liberafx_effect_world_fixture_tests"]
       },
+      "questions": {
+        "budget": {
+          "godot": ["budget_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaBudgetVerification.Run"],
+          "unreal": ["Libera.Runtime.Budget"],
+          "byHand": "it uses the calls that a game makes, in the language of each engine"
+        }
+      },
+      "smokeQuestions": ["budget"],
       "smoke": {
-        "dotnet": [
-          "--budget"
-        ],
-        "unity": [
-          "LiberaFx.Unity.Editor.LiberaBudgetVerification.Run"
-        ],
-        "unreal": [
-          "Libera.Runtime.Budget"
-        ],
-        "godot": [
-          "budget_smoke"
-        ]
+        "dotnet": ["--budget"]
       }
     },
     {
@@ -2845,16 +2866,60 @@
       "dependsOn": ["runtime-host", "game-io", "fixed-step-engines"],
       "tests": {
         "dotnet": ["--playback-table"],
-        "ctest": ["liberafx_interop_game_api_tests", "liberafx_stage_tests", "liberafx_playback_adapter_GameIo", "liberafx_playback_adapter_nested-cpu-retention"],
-        "unreal": ["Libera.Runtime.GameApi", "Libera.Runtime.InitialValues", "Libera.Runtime.FinishedEvent", "Libera.Runtime.PlaybackTable", "Libera.Runtime.PlaybackFrame", "Libera.Runtime.GameValues"],
-        "godot": ["game_api_smoke", "initial_values_smoke", "node_script_smoke", "finished_event_smoke", "playback_table_smoke", "playback_frame_smoke", "game_values_smoke", "game_api_handlers_smoke", "reparent_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaGameApiVerification.Run", "LiberaFx.Unity.Editor.LiberaPlaybackTableVerification.Run", "LiberaFx.Unity.Editor.LiberaPlaybackFrameVerification.Run"]
+        "ctest": ["liberafx_interop_game_api_tests", "liberafx_stage_tests", "liberafx_playback_adapter_GameIo", "liberafx_playback_adapter_nested-cpu-retention"]
       },
+      "questions": {
+        "game_values": {},
+        "reparent": {
+          "godot": ["reparent_smoke"],
+          "byHand": "calls and scripts of each engine's own language",
+          "without": {"unity": "a node of Godot changes its parent", "unreal": "a node of Godot changes its parent"}
+        },
+        "script_api": {
+          "godot": ["game_api_smoke", "game_api_handlers_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaGameApiVerification.Run"],
+          "unreal": ["Libera.Runtime.GameApi", "Libera.Runtime.EngineContent.BlueprintCalls", "Libera.Runtime.EngineContent.BlueprintAsset"],
+          "byHand": "calls and scripts of each engine's own language"
+        },
+        "initial_values_saved": {
+          "godot": ["initial_values_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaGameApiVerification.Run"],
+          "unreal": ["Libera.Runtime.InitialValues"],
+          "byHand": "calls and scripts of each engine's own language"
+        },
+        "game_values_types": {
+          "godot": ["game_values_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaGameApiVerification.Run"],
+          "unreal": ["Libera.Runtime.GameValues"],
+          "byHand": "calls and scripts of each engine's own language"
+        },
+        "node_script": {
+          "godot": ["node_script_smoke"],
+          "byHand": "calls and scripts of each engine's own language",
+          "without": {"unity": "a script on a Godot node", "unreal": "a script on a Godot node"}
+        },
+        "finished_event": {
+          "godot": ["finished_event_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaGameApiVerification.Run"],
+          "unreal": ["Libera.Runtime.FinishedEvent"],
+          "byHand": "calls and scripts of each engine's own language"
+        },
+        "playback_table": {
+          "godot": ["playback_table_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaPlaybackTableVerification.Run"],
+          "unreal": ["Libera.Runtime.PlaybackTable"],
+          "byHand": "it uses the calls that a game makes, in the language of each engine"
+        },
+        "playback_frame": {
+          "godot": ["playback_frame_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaPlaybackFrameVerification.Run"],
+          "unreal": ["Libera.Runtime.PlaybackFrame"],
+          "byHand": "runs in the engine's own threads and frame"
+        }
+      },
+      "smokeQuestions": ["script_api"],
       "smoke": {
-        "ctest": ["liberafx_interop_game_api_tests"],
-        "unreal": ["Libera.Runtime.GameApi"],
-        "godot": ["game_api_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaGameApiVerification.Run"]
+        "ctest": ["liberafx_interop_game_api_tests"]
       }
     },
     {
@@ -2876,15 +2941,19 @@
       ],
       "dependsOn": ["game-api"],
       "tests": {
-        "ctest": ["liberafx_interop_game_api_tests"],
-        "unreal": ["Libera.Runtime.NoGraphics"],
-        "godot": ["no_graphics_smoke", "no_graphics_drawn_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaNoGraphicsVerification.Run", "LiberaFx.Unity.Editor.LiberaNoGraphicsVerification.RunDrawn"]
+        "ctest": ["liberafx_interop_game_api_tests"]
       },
+      "questions": {
+        "no_graphics": {
+          "godot": ["no_graphics_smoke", "no_graphics_drawn_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaNoGraphicsVerification.Run", "LiberaFx.Unity.Editor.LiberaNoGraphicsVerification.RunDrawn"],
+          "unreal": ["Libera.Runtime.NoGraphics"],
+          "byHand": "a process of its own, or a debugger, a window or a game at the other end"
+        }
+      },
+      "smokeQuestions": ["no_graphics"],
       "smoke": {
-        "unreal": ["Libera.Runtime.NoGraphics"],
-        "godot": ["no_graphics_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaNoGraphicsVerification.Run"]
+
       }
     },
     {
@@ -2901,12 +2970,19 @@
       ],
       "dependsOn": ["game-api"],
       "tests": {
-        "unreal": ["Libera.Runtime.GameApi"],
-        "godot": ["game_api_signals_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaGameApiVerification.Run"]
+
       },
+      "questions": {
+        "signals_in_order": {
+          "godot": ["game_api_signals_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaGameApiVerification.Run"],
+          "unreal": ["Libera.Runtime.GameApi"],
+          "byHand": "calls and scripts of each engine's own language"
+        }
+      },
+      "smokeQuestions": ["signals_in_order"],
       "smoke": {
-        "godot": ["game_api_signals_smoke"]
+
       }
     },
     {
@@ -2940,10 +3016,15 @@
       "dependsOn": ["runtime-host"],
       "tests": {
         "dotnet": ["--game-tags"],
-        "ctest": ["liberafx_game_tag_tests", "liberafx_interop_game_tag_tests"],
-        "godot": ["game_tags_smoke"],
-        "unreal": ["Libera.Runtime.GameTags", "Libera.Runtime.GamePause"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaGameTagVerification.Run"]
+        "ctest": ["liberafx_game_tag_tests", "liberafx_interop_game_tag_tests"]
+      },
+      "questions": {
+        "game_tags": {
+          "godot": ["game_tags_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaGameTagVerification.Run"],
+          "unreal": ["Libera.Runtime.GameTags", "Libera.Runtime.GamePause"],
+          "byHand": "calls and scripts of each engine's own language"
+        }
       },
       "smoke": {
         "dotnet": ["--game-tags"]
@@ -3018,8 +3099,6 @@
         "Core/tests/Fields/WorldFieldDrawMatrixTests.cpp",
         "Core/tests/Vm/NodeBodyBitsTests.cpp",
         "Core/tests/Fields/WorldFieldReference.h",
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaFieldTethersTests.cpp",
-        "Plugins/Godot/Tests/line_velocity_smoke.gd",
         "Plugins/Unity/Editor/Tests/Host/LiberaFxScopedForceVerification.cs",
         "Editor/Assets/Nodes/CpuParticleWorld*.json",
         "Editor/Assets/Nodes/FieldLayer.json",
@@ -3046,32 +3125,22 @@
       "dependsOn": ["runtime-host", "vfx-program", "shader-sdk"],
       "tests": {
         "dotnet": ["--world-fields"],
-        "ctest": [
-          "liberafx_field_tests",
-          "liberafx_world_field_memory_tests",
-          "liberafx_world_field_write_tests",
-          "liberafx_world_field_kinds_tests",
-          "liberafx_world_field_grid_tests",
-          "liberafx_world_field_sdf_tests",
-          "liberafx_world_field_draw_matrix_tests",
-          "liberafx_node_body_bits_tests",
-          "liberafx_line_velocity_tests",
-          "liberafx_line_velocity_cost_tests",
-          "liberafx_world_field_reuse_tests"
-        ],
-        "unreal": ["Libera.EngineTests", "Libera.Runtime.FieldTethers"],
-        "godot": ["engine_tests", "line_velocity_smoke"],
-        "unity": [
-          "LiberaFx.Unity.Editor.LiberaEngineTests.Run",
-          "LiberaFx.Unity.Editor.LiberaFxScopedForceVerification.RunBatch"
-        ]
+        "ctest": ["liberafx_field_tests", "liberafx_world_field_memory_tests", "liberafx_world_field_write_tests", "liberafx_world_field_kinds_tests", "liberafx_world_field_grid_tests", "liberafx_world_field_sdf_tests", "liberafx_world_field_draw_matrix_tests", "liberafx_node_body_bits_tests", "liberafx_line_velocity_tests", "liberafx_line_velocity_cost_tests", "liberafx_world_field_reuse_tests"]
+      },
+      "questions": {
+        "world_field": {},
+        "engine_fields": {},
+        "line_velocity": {},
+        "scoped_force": {
+          "unity": ["LiberaFx.Unity.Editor.LiberaFxScopedForceVerification.RunBatch", "LiberaFx.Unity.Editor.LiberaFxAuthoredRuntimeVerification.RunBatch"],
+          "byHand": "it uses the calls that a game makes, in the language of each engine",
+          "open": {"godot": "a force inside a group", "unreal": "a force inside a group"}
+        },
+        "field_tethers": {}
       },
       "smoke": {
         "dotnet": ["--world-fields"],
-        "ctest": ["liberafx_field_tests", "liberafx_world_field_kinds_tests"],
-        "unreal": ["Libera.EngineTests"],
-        "godot": ["engine_tests"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run"]
+        "ctest": ["liberafx_field_tests", "liberafx_world_field_kinds_tests"]
       }
     },
     {
@@ -3094,14 +3163,13 @@
       ],
       "dependsOn": ["world-field", "gpu-particles"],
       "tests": {
-        "unreal": ["Libera.EngineTests"],
-        "godot": ["engine_tests"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run"]
+
+      },
+      "questions": {
+        "gpu_field_readback": {}
       },
       "smoke": {
-        "unreal": ["Libera.EngineTests"],
-        "godot": ["engine_tests"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run"]
+
       }
     },
     {
@@ -3125,11 +3193,9 @@
       "dependsOn": ["world-field", "gpu-particles"],
       "ui": ["--local-field"],
       "tests": {
-        "dotnet": ["--local-field"],
-        "unreal": ["Libera.EngineTests"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run"],
-        "godot": ["engine_tests"]
+        "dotnet": ["--local-field"]
       },
+      "alsoAsks": ["world_field"],
       "smoke": {
         "dotnet": ["--local-field"]
       }
@@ -3220,16 +3286,14 @@
       "dependsOn": ["local-field-kinds", "world-field", "gpu-field-readback"],
       "tests": {
         "dotnet": ["--local-field-kinds", "--world-fields", "--past-assets"],
-        "ctest": ["liberafx_world_field_gather_tests"],
-        "unreal": ["Libera.EngineTests"],
-        "godot": ["engine_tests"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run"]
+        "ctest": ["liberafx_world_field_gather_tests"]
+      },
+      "questions": {
+        "particle_field": {}
       },
       "smoke": {
         "dotnet": ["--local-field-kinds"],
-        "ctest": ["liberafx_world_field_gather_tests"],
-        "godot": ["engine_tests"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run"]
+        "ctest": ["liberafx_world_field_gather_tests"]
       }
     },
     {
@@ -3243,7 +3307,6 @@
         "Core/Source/Interop/LbInteropFluidSettings.h",
         "Core/include/liberafx/Fields.h",
         "Core/tests/Interop/InteropFluidTests.cpp",
-        "Plugins/Unity/Editor/Tests/Fields/LiberaFluidTestManifest.cs",
         "Converter/Gpu/Fluid2D/**",
         "Core/Shared/Shaders/Fluid2D/**",
         "Core/Shared/Shaders/Fluid2DShading/**",
@@ -3277,7 +3340,6 @@
         "Tests/Fixtures/Fluid/**",
         "docs/design/fluid-water.md",
         "Editor/Services/Samples/ParticleSamples.RockingWater.cs",
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSpawnableFluidPlaceTests.cpp",
         "Plugins/Godot/Tests/fluid_2d_*.gd",
         "Plugins/Unity/Editor/Tests/Fields/LiberaFluid2D*.cs",
         "Editor/Assets/Nodes/Fluid2D.json"
@@ -3286,52 +3348,30 @@
       "ui": ["--fluid-2d"],
       "tests": {
         "dotnet": ["--fluid-2d", "--fluid-material"],
-        "ctest": ["liberafx_fluid2d_contract_tests", "liberafx_fluid2d_water_tests", "liberafx_gpu_work_fluid2d_tests", "liberafx_fluid2d_contract_fixture_tests"],
-        "unreal": [
-          "Libera.GPU.Fluid2D.ExecutionAndPlaneFramebuffer",
-          "Libera.GPU.Fluid2D.ModelsAndSceneFramebuffer",
-          "Libera.GPU.Fluid2D.VorticityConfinement",
-          "Libera.Runtime.SceneColour",
-          "Libera.Runtime.Spawnable.Fluid2DCompilerFixtures",
-          "Libera.Runtime.Spawnable.Fluid2DPlace",
-          "Libera.EngineTests"
-        ],
-        "godot": [
-          "fluid_2d_camera_smoke",
-          "fluid_2d_draw_consumers_smoke",
-          "fluid_2d_field_consumers_smoke",
-          "fluid_2d_generated_smoke",
-          "fluid_2d_gpu_smoke",
-          "fluid_2d_matrix_production_smoke",
-          "fluid_2d_models_smoke",
-          "fluid_2d_place_material_smoke",
-          "fluid_2d_place_samples_smoke",
-          "fluid_2d_place_smoke",
-          "fluid_2d_vorticity_smoke",
-          "engine_tests"
-        ],
-        "unity": [
-          "LiberaFx.Unity.Editor.LiberaFluid2DVerification.Run",
-          "LiberaFx.Unity.Editor.LiberaFluid2DVerification.RunPackage",
-          "LiberaFx.Unity.Editor.LiberaFluid2DVerification.RunCompiledScopes",
-          "LiberaFx.Unity.Editor.LiberaFluid2DVerification.RunNestedPackage",
-          "LiberaFx.Unity.Editor.LiberaFluid2DVerification.RunOrientation",
-          "LiberaFx.Unity.Editor.LiberaFluid2DAllVerification.Run",
-          "LiberaFx.Unity.Editor.LiberaFluid2DDrawConsumersVerification.Run",
-          "LiberaFx.Unity.Editor.LiberaFluid2DFieldConsumersVerification.Run",
-          "LiberaFx.Unity.Editor.LiberaFluid2DGeneratedVerification.Run",
-          "LiberaFx.Unity.Editor.LiberaFluid2DModelsVerification.Run", "LiberaFx.Unity.Editor.LiberaFluid2DModelsVerification.RunUrp",
-          "LiberaFx.Unity.Editor.LiberaFluid2DPlaceVerification.Run",
-          "LiberaFx.Unity.Editor.LiberaFluid2DVorticityVerification.Run",
-          "LiberaFx.Unity.Editor.LiberaEngineTests.Run"
-        ]
+        "ctest": ["liberafx_fluid2d_contract_tests", "liberafx_fluid2d_water_tests", "liberafx_gpu_work_fluid2d_tests", "liberafx_fluid2d_contract_fixture_tests"]
       },
+      "questions": {
+        "water_amount": {},
+        "flow_map": {},
+        "off_and_on": {},
+        "fluid_2d_drawn": {},
+        "fluid_2d_consumers": {
+          "godot": ["fluid_2d_draw_consumers_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaFluid2DDrawConsumersVerification.Run", "LiberaFx.Unity.Editor.LiberaFluidDecalVerification.Run"],
+          "byHand": "models, metaballs and decals with a material of the project that shows the fluid",
+          "open": {"unreal": "a material of the project that shows a fluid"}
+        },
+        "fluid_2d_place": {},
+        "scene_colour": {
+          "unreal": ["Libera.Runtime.SceneColour"],
+          "byHand": "runs in the engine's own threads and frame",
+          "open": {"godot": "fluids and ribbons with another exposure and with fog", "unity": "fluids and ribbons with another exposure and with fog"}
+        }
+      },
+      "smokeQuestions": ["fluid_2d_drawn"],
       "smoke": {
         "dotnet": ["--fluid-2d"],
-        "ctest": ["liberafx_fluid2d_contract_tests"],
-        "unreal": ["Libera.GPU.Fluid2D.ExecutionAndPlaneFramebuffer"],
-        "godot": ["fluid_2d_gpu_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFluid2DVerification.Run"]
+        "ctest": ["liberafx_fluid2d_contract_tests"]
       }
     },
     {
@@ -3345,7 +3385,6 @@
         "Core/Source/Interop/LbInteropFluidSettings.h",
         "Core/include/liberafx/Fields.h",
         "Core/tests/Interop/InteropFluidTests.cpp",
-        "Plugins/Unity/Editor/Tests/Fields/LiberaFluidTestManifest.cs",
         "Converter/Gpu/Fluid3D/**",
         "Core/Shared/Shaders/Fluid3D/**",
         "Core/Shared/Shaders/Fluid3DExtent/**",
@@ -3386,30 +3425,27 @@
         "Core/tests/Gpu/GpuWorkFluidTests.cpp",
         "Core/tests/Gpu/Fluid3DLight*",
         "Core/tests/Gpu/Fluid3DWaterTests.cpp",
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSpawnableFluid3DTests.cpp",
-        "Plugins/Godot/Tests/fluid_3d_camera_smoke.gd",
-        "Plugins/Godot/Tests/fluid_3d_light_smoke.gd",
-        "Plugins/Godot/Tests/fluid_3d_samples_smoke.gd",
-        "Plugins/Godot/Tests/fluid_3d_world_field_smoke.gd",
         "Tests/WorldFieldTests.LargeFrame.cs",
-        "Plugins/Unity/Editor/Tests/Fields/LiberaFluid3DVerification.cs",
         "Editor/Assets/Nodes/Fluid3D.json"
       ],
       "dependsOn": ["gpu-particles", "shader-sdk", "world-field"],
       "ui": ["--fluid-3d"],
       "tests": {
         "dotnet": ["--fluid-3d", "--world-fields"],
-        "ctest": ["liberafx_fluid3d_contract_tests", "liberafx_fluid3d_events_tests", "liberafx_fluid3d_light_tests", "liberafx_fluid3d_water_tests", "liberafx_gpu_work_fluid_tests", "liberafx_fluid3d_contract_fixture_tests"],
-        "unreal": ["Libera.Runtime.SceneColour", "Libera.Runtime.Spawnable.Fluid2DPlace", "Libera.Runtime.Spawnable.Fluid3DSamples", "Libera.EngineTests", "Libera.Runtime.Spawnable.Fluid3DLargeWorldField", "Libera.Runtime.VisualDecalSoft"],
-        "godot": ["fluid_3d_camera_smoke", "fluid_3d_light_smoke", "fluid_3d_place_lit_smoke", "fluid_3d_samples_smoke", "fluid_3d_world_field_smoke", "engine_tests", "visual_decal_soft_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFluid2DPlaceVerification.Run", "LiberaFx.Unity.Editor.LiberaFluid3DVerification.Run", "LiberaFx.Unity.Editor.LiberaEngineTests.Run", "LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.Run", "LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.RunBuiltin"]
+        "ctest": ["liberafx_fluid3d_contract_tests", "liberafx_fluid3d_events_tests", "liberafx_fluid3d_light_tests", "liberafx_fluid3d_water_tests", "liberafx_gpu_work_fluid_tests", "liberafx_fluid3d_contract_fixture_tests"]
       },
+      "questions": {
+        "fluid_3d_drawn": {},
+        "fluid_cameras": {},
+        "fluid_3d_light": {},
+        "soft_sprites": {},
+        "bright_color": {}
+      },
+      "alsoAsks": ["fluid_2d_place", "scene_colour", "water_amount", "off_and_on", "fluid_field"],
+      "smokeQuestions": ["fluid_3d_drawn"],
       "smoke": {
         "dotnet": ["--fluid-3d"],
-        "ctest": ["liberafx_fluid3d_contract_tests"],
-        "unreal": ["Libera.Runtime.Spawnable.Fluid3DSamples"],
-        "godot": ["fluid_3d_samples_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFluid3DVerification.Run"]
+        "ctest": ["liberafx_fluid3d_contract_tests"]
       }
     },
     {
@@ -3439,13 +3475,24 @@
       ],
       "dependsOn": ["fluid-3d", "live-preview"],
       "tests": {
-        "dotnet": ["--fluid-pictures", "--picture-sequence", "--write-pictures", "--written-picture-sprite"],
-        "godot": ["fluid_pictures_smoke", "written_picture_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaWrittenPictureVerification.Run"]
+        "dotnet": ["--fluid-pictures", "--picture-sequence", "--write-pictures", "--written-picture-sprite"]
       },
+      "questions": {
+        "written_picture": {
+          "godot": ["written_picture_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaWrittenPictureVerification.Run"],
+          "byHand": "each engine's own importer and assets",
+          "open": {"unreal": "an import binds a texture whose path has a space and Japanese letters"}
+        },
+        "fluid_pictures": {
+          "godot": ["fluid_pictures_smoke"],
+          "byHand": "each engine's own editor window",
+          "without": {"unity": "preview pictures are made in Godot only", "unreal": "preview pictures are made in Godot only"}
+        }
+      },
+      "smokeQuestions": ["fluid_pictures"],
       "smoke": {
-        "dotnet": ["--fluid-pictures"],
-        "godot": ["fluid_pictures_smoke"]
+        "dotnet": ["--fluid-pictures"]
       }
     },
     {
@@ -3477,17 +3524,14 @@
       "ui": ["--fluid-spray"],
       "tests": {
         "dotnet": ["--fluid-spray"],
-        "ctest": ["liberafx_fluid3d_events_tests"],
-        "unreal": ["Libera.EngineTests"],
-        "godot": ["engine_tests"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run"]
+        "ctest": ["liberafx_fluid3d_events_tests"]
+      },
+      "questions": {
+        "fluid_spray": {}
       },
       "smoke": {
         "dotnet": ["--fluid-spray"],
-        "ctest": ["liberafx_fluid3d_events_tests"],
-        "unreal": ["Libera.EngineTests"],
-        "godot": ["engine_tests"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run"]
+        "ctest": ["liberafx_fluid3d_events_tests"]
       }
     },
     {
@@ -3515,16 +3559,19 @@
       ],
       "dependsOn": ["fluid-2d", "fluid-3d", "scalability"],
       "tests": {
-        "ctest": ["liberafx_fluid_grid_pool_tests"],
-        "unreal": ["Libera.Runtime.Spawnable.FluidPoolPrewarm"],
-        "godot": ["fluid_pool_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFluidPoolVerification.Run"]
+        "ctest": ["liberafx_fluid_grid_pool_tests"]
       },
+      "questions": {
+        "fluid_pool": {
+          "godot": ["fluid_pool_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaFluidPoolVerification.Run"],
+          "unreal": ["Libera.Runtime.Spawnable.FluidPoolPrewarm"],
+          "byHand": "what each engine allocates and frees"
+        }
+      },
+      "smokeQuestions": ["fluid_pool"],
       "smoke": {
-        "ctest": ["liberafx_fluid_grid_pool_tests"],
-        "unreal": ["Libera.Runtime.Spawnable.FluidPoolPrewarm"],
-        "godot": ["fluid_pool_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFluidPoolVerification.Run"]
+        "ctest": ["liberafx_fluid_grid_pool_tests"]
       }
     },
     {
@@ -3557,16 +3604,15 @@
       ],
       "dependsOn": ["world-field", "fluid-2d", "fluid-3d"],
       "tests": {
-        "ctest": ["liberafx_world_field_fluids_tests"],
-        "unreal": ["Libera.EngineTests"],
-        "godot": ["engine_tests"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run"]
+        "ctest": ["liberafx_world_field_fluids_tests"]
+      },
+      "questions": {
+        "fluid_field": {},
+        "fluid_wind": {},
+        "gpu_fluid": {}
       },
       "smoke": {
-        "ctest": ["liberafx_world_field_fluids_tests"],
-        "unreal": ["Libera.EngineTests"],
-        "godot": ["engine_tests"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run"]
+        "ctest": ["liberafx_world_field_fluids_tests"]
       }
     },
     {
@@ -3606,19 +3652,26 @@
       "dependsOn": ["world-field", "gpu-particles", "shader-sdk", "collide-shapes"],
       "tests": {
         "dotnet": ["--scene-depth", "--collide-shapes"],
-        "ctest": ["liberafx_scene_depth_collide_tests"],
-        "unreal": ["Libera.EngineTests", "Libera.Runtime.CpuSceneDepth"],
-        "godot": ["engine_tests", "scene_depth_smoke", "cpu_scene_depth_smoke", "cpu_scene_depth_capture_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run",
-          "LiberaFx.Unity.Editor.LiberaSceneDepthVerification.RunCapture",
-          "LiberaFx.Unity.Editor.LiberaSceneDepthVerification.RunUrp", "LiberaFx.Unity.Editor.LiberaCpuSceneDepthVerification.Run",
-          "LiberaFx.Unity.Editor.LiberaCpuSceneDepthVerification.RunCapture"]
+        "ctest": ["liberafx_scene_depth_collide_tests"]
       },
+      "questions": {
+        "scene_depth": {},
+        "scene_depth_of_camera": {
+          "godot": ["scene_depth_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaSceneDepthVerification.RunCapture", "LiberaFx.Unity.Editor.LiberaSceneDepthVerification.RunUrp"],
+          "byHand": "reads the engine's own frame: its cameras, its post process, its depth",
+          "open": {"unreal": "the depth that the engine's own frame gives"}
+        },
+        "scene_depth_cpu": {
+          "godot": ["cpu_scene_depth_smoke", "cpu_scene_depth_capture_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaCpuSceneDepthVerification.Run", "LiberaFx.Unity.Editor.LiberaCpuSceneDepthVerification.RunCapture"],
+          "unreal": ["Libera.Runtime.CpuSceneDepth"],
+          "byHand": "reads the engine's own frame: its cameras, its post process, its depth"
+        }
+      },
+      "smokeQuestions": ["scene_depth_of_camera"],
       "smoke": {
-        "dotnet": ["--scene-depth"],
-        "unreal": ["Libera.EngineTests"],
-        "godot": ["scene_depth_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run"]
+        "dotnet": ["--scene-depth"]
       }
     },
     {
@@ -3794,22 +3847,34 @@
       "ui": ["--point-set-viewer", "--shape-cards", "--emit-shapes"],
       "tests": {
         "dotnet": ["--curve-uniform-hints", "--point-set-gpu", "--point-set-viewer", "--shape-cards", "--emit-shapes", "--point-files", "--gltf-file", "--damaged-model-files", "--point-set-morph", "--gpu-point-set-sources"],
-        "ctest": ["liberafx_point_set_tests", "liberafx_point_set_basis_tests", "liberafx_gpu_point_set_tests", "liberafx_point_set_reuse_tests", "liberafx_spare_point_sets_tests"],
-        "unreal": ["Libera.Runtime.PointSetGpu", "Libera.EngineTests", "Libera.Runtime.PointSetSkeletalMesh", "Libera.Editor.EngineMeshPreview"],
-        "godot": ["point_set_gpu_smoke", "engine_tests", "point_set_skeletal_mesh_smoke", "engine_mesh_preview_smoke"],
-        "unity": [
-          "LiberaFx.Unity.Editor.LiberaPointSetGpuVerification.Run",
-          "LiberaFx.Unity.Editor.LiberaEngineTests.Run",
-          "LiberaFx.Unity.Editor.LiberaPointSetSkeletalMeshVerification.Run",
-          "LiberaFx.Unity.Editor.LiberaEngineMeshPreviewVerification.Run"
-        ]
+        "ctest": ["liberafx_point_set_tests", "liberafx_point_set_basis_tests", "liberafx_gpu_point_set_tests", "liberafx_point_set_reuse_tests", "liberafx_spare_point_sets_tests"]
       },
+      "questions": {
+        "point_sets": {},
+        "gpu_point_set_source": {},
+        "engine_mesh_preview": {
+          "godot": ["engine_mesh_preview_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaEngineMeshPreviewVerification.Run"],
+          "unreal": ["Libera.Editor.EngineMeshPreview"],
+          "byHand": "it is the preview in the editor of each engine"
+        },
+        "point_set_assets": {
+          "godot": ["point_set_gpu_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaPointSetGpuVerification.Run"],
+          "unreal": ["Libera.Runtime.PointSetGpu"],
+          "byHand": "each engine's own importer and assets"
+        },
+        "skeletal_mesh_points": {
+          "godot": ["point_set_skeletal_mesh_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaPointSetSkeletalMeshVerification.Run"],
+          "unreal": ["Libera.Runtime.PointSetSkeletalMesh"],
+          "byHand": "each engine's own animation and skeleton"
+        }
+      },
+      "smokeQuestions": ["point_set_assets"],
       "smoke": {
         "dotnet": ["--point-set-gpu"],
-        "ctest": ["liberafx_point_set_tests"],
-        "unreal": ["Libera.Runtime.PointSetGpu"],
-        "godot": ["point_set_gpu_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaPointSetGpuVerification.Run"]
+        "ctest": ["liberafx_point_set_tests"]
       }
     },
     {
@@ -3824,8 +3889,7 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaBlueprintAssetTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaEffectSocketAttachTests.cpp",
         "Plugins/Unity/Editor/Tests/Package/LiberaEngineContentVerification.cs",
-        "Plugins/Godot/Tests/engine_content_attach_smoke.gd",
-        "Plugins/Godot/Tests/engine_content_spline_follow_smoke.gd"
+        "Plugins/Godot/Tests/engine_content_attach_smoke.gd"
       ],
       "dependsOn": [
         "point-sets",
@@ -3833,38 +3897,21 @@
         "matrix-transforms"
       ],
       "tests": {
-        "dotnet": [
-          "--engine-content"
-        ],
-        "unreal": [
-          "Libera.Runtime.EngineContent.SocketAttach",
-          "Libera.Runtime.EngineContent.SocketAttachDirect",
-          "Libera.Runtime.EngineContent.SplineFollow",
-          "Libera.Runtime.EngineContent.BlueprintCalls",
-          "Libera.Runtime.EngineContent.BlueprintAsset"
-        ],
-        "godot": [
-          "engine_content_attach_smoke",
-          "engine_content_spline_follow_smoke"
-        ],
-        "unity": [
-          "LiberaFx.Unity.Editor.LiberaEngineContentAttachVerification.Run",
-          "LiberaFx.Unity.Editor.LiberaEngineContentSplineFollowVerification.Run"
-        ]
+        "dotnet": ["--engine-content"]
       },
+      "questions": {
+        "bone_attach": {
+          "godot": ["engine_content_attach_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaEngineContentAttachVerification.Run"],
+          "unreal": ["Libera.Runtime.EngineContent.SocketAttach", "Libera.Runtime.EngineContent.SocketAttachDirect"],
+          "byHand": "each engine's own animation and skeleton"
+        },
+        "spline_follow": {}
+      },
+      "alsoAsks": ["script_api"],
+      "smokeQuestions": ["bone_attach"],
       "smoke": {
-        "dotnet": [
-          "--engine-content"
-        ],
-        "unreal": [
-          "Libera.Runtime.EngineContent.SocketAttach"
-        ],
-        "godot": [
-          "engine_content_attach_smoke"
-        ],
-        "unity": [
-          "LiberaFx.Unity.Editor.LiberaEngineContentAttachVerification.Run"
-        ]
+        "dotnet": ["--engine-content"]
       }
     },
     {
@@ -3893,19 +3940,15 @@
         "cpu-particles"
       ],
       "tests": {
-        "dotnet": [
-          "--event-points",
-          "--gpu-point-set-sources"
-        ],
-        "ctest": ["liberafx_gpu_point_set_tests", "liberafx_point_set_reuse_tests"],
-        "unreal": ["Libera.EngineTests"],
-        "godot": ["engine_tests"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run"]
+        "dotnet": ["--event-points", "--gpu-point-set-sources"],
+        "ctest": ["liberafx_gpu_point_set_tests", "liberafx_point_set_reuse_tests"]
+      },
+      "questions": {
+        "event_points": {},
+        "collide_splash": {}
       },
       "smoke": {
-        "dotnet": [
-          "--event-points"
-        ]
+        "dotnet": ["--event-points"]
       }
     },
     {
@@ -3934,10 +3977,10 @@
       ],
       "tests": {
         "dotnet": ["--gpu-event-spawn"],
-        "ctest": ["liberafx_gpu_event_spawn_tests"],
-        "unreal": ["Libera.EngineTests"],
-        "godot": ["engine_tests"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run"]
+        "ctest": ["liberafx_gpu_event_spawn_tests"]
+      },
+      "questions": {
+        "event_births": {}
       },
       "smoke": {
         "dotnet": ["--gpu-event-spawn"],
@@ -3977,17 +4020,11 @@
         "event-points"
       ],
       "tests": {
-        "dotnet": [
-          "--collide-shapes"
-        ],
-        "ctest": [
-          "liberafx_collide_node_tests"
-        ]
+        "dotnet": ["--collide-shapes"],
+        "ctest": ["liberafx_collide_node_tests"]
       },
       "smoke": {
-        "dotnet": [
-          "--collide-shapes"
-        ]
+        "dotnet": ["--collide-shapes"]
       }
     },
     {
@@ -4014,16 +4051,19 @@
       ],
       "dependsOn": ["point-sets"],
       "tests": {
-        "ctest": ["liberafx_bone_points_tests", "liberafx_bone_slot_fixture_tests"],
-        "unreal": ["Libera.Runtime.BoneSlot", "Libera.Runtime.BoneSlotFrames"],
-        "godot": ["bone_slot_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaBoneSlotVerification.Run"]
+        "ctest": ["liberafx_bone_points_tests", "liberafx_bone_slot_fixture_tests"]
       },
+      "questions": {
+        "bone_slot": {
+          "godot": ["bone_slot_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaBoneSlotVerification.Run"],
+          "unreal": ["Libera.Runtime.BoneSlot", "Libera.Runtime.BoneSlotFrames"],
+          "byHand": "each engine's own animation and skeleton"
+        }
+      },
+      "smokeQuestions": ["bone_slot"],
       "smoke": {
-        "ctest": ["liberafx_bone_points_tests"],
-        "unreal": ["Libera.Runtime.BoneSlot"],
-        "godot": ["bone_slot_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaBoneSlotVerification.Run"]
+        "ctest": ["liberafx_bone_points_tests"]
       }
     },
     {
@@ -4056,16 +4096,13 @@
       ],
       "dependsOn": ["point-sets"],
       "tests": {
-        "ctest": ["liberafx_point_set_curve_tests"],
-        "unreal": ["Libera.EngineTests"],
-        "godot": ["engine_tests"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run"]
+        "ctest": ["liberafx_point_set_curve_tests"]
+      },
+      "questions": {
+        "point_set_engine_spline": {}
       },
       "smoke": {
-        "ctest": ["liberafx_point_set_curve_tests"],
-        "unreal": ["Libera.EngineTests"],
-        "godot": ["engine_tests"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run"]
+        "ctest": ["liberafx_point_set_curve_tests"]
       }
     },
     {
@@ -4144,18 +4181,23 @@
       "dependsOn": ["runtime-host", "cpu-particles", "gpu-particles", "point-sets"],
       "tests": {
         "dotnet": ["--topology", "--custom-topology"],
-        "ctest": ["liberafx_topology_tests", "liberafx_topology_paths_tests", "liberafx_topology_sequential_tests"],
-        "unreal": ["Libera.EngineTests", "Libera.Runtime.FieldTethers", "Libera.Editor.GpuRibbonMaterial"],
-        "godot": ["engine_tests", "gpu_ribbon_material_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run",
-          "LiberaFx.Unity.Editor.LiberaGpuRibbonMaterialVerification.Run", "LiberaFx.Unity.Editor.LiberaGpuRibbonMaterialVerification.RunUrp"]
+        "ctest": ["liberafx_topology_tests", "liberafx_topology_paths_tests", "liberafx_topology_sequential_tests"]
       },
+      "questions": {
+        "gpu_topology": {},
+        "topology_ribbon": {},
+        "ribbon_material": {},
+        "ribbon_with_own_material": {
+          "godot": ["gpu_ribbon_material_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaGpuRibbonMaterialVerification.Run", "LiberaFx.Unity.Editor.LiberaGpuRibbonMaterialVerification.RunUrp"],
+          "unreal": ["Libera.Editor.GpuRibbonMaterial"],
+          "byHand": "the material of the project is written in the language of each engine"
+        }
+      },
+      "alsoAsks": ["field_tethers"],
       "smoke": {
         "dotnet": ["--topology"],
-        "ctest": ["liberafx_topology_tests"],
-        "unreal": ["Libera.EngineTests"],
-        "godot": ["engine_tests"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run"]
+        "ctest": ["liberafx_topology_tests"]
       }
     },
     {
@@ -4252,31 +4294,25 @@
       "dependsOn": ["runtime-host", "vfx-program"],
       "tests": {
         "dotnet": ["--render-graph", "--editor-checks"],
-        "ctest": ["liberafx_render_graph_tests", "liberafx_render_queue_tests"],
-        "unreal": [
-          "Libera.Runtime.Rendering.NativePrimitiveContracts",
-          "Libera.Runtime.Rendering.OpaqueBatchCompatibility",
-          "Libera.Runtime.Rendering.RealRhiAcceptance",
-          "Libera.Render.CompilingMaterial",
-          "Libera.Render.CompilingMaterialTold",
-          "Libera.Render.MaterialsOnDemand",
-          "Libera.Render.PostProcessReady",
-          "Libera.Runtime.Spawnable.GeneratedDrawFramebuffer"
-        ],
-        "godot": ["real_graphics_render_smoke"],
-        "unity": [
-          "LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.Run",
-          "LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunInstancingParity",
-          "LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunOrdering",
-          "LiberaFx.Unity.Editor.LiberaFxSpawnableRenderVerification.Run"
-        ]
+        "ctest": ["liberafx_render_graph_tests", "liberafx_render_queue_tests"]
       },
+      "questions": {
+        "instanced_draws": {
+          "godot": ["real_graphics_render_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.Run", "LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunInstancingParity", "LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunOrdering", "LiberaFx.Unity.Editor.LiberaFxSpawnableRenderVerification.Run"],
+          "unreal": ["Libera.Runtime.Rendering.NativePrimitiveContracts", "Libera.Runtime.Rendering.RealRhiAcceptance", "Libera.Runtime.Spawnable.GeneratedDrawFramebuffer", "Libera.Runtime.Rendering.OpaqueBatchCompatibility"],
+          "byHand": "shaders and draws that each plugin writes for its engine"
+        },
+        "compiling_materials": {
+          "unreal": ["Libera.Render.CompilingMaterial", "Libera.Render.CompilingMaterialTold", "Libera.Render.MaterialsOnDemand", "Libera.Render.PostProcessReady", "Libera.Editor.PreviewMaterialReady"],
+          "byHand": "runs in the engine's own threads and frame",
+          "without": {"godot": "Unreal compiles materials while it draws", "unity": "Unreal compiles materials while it draws"}
+        }
+      },
+      "smokeQuestions": ["instanced_draws"],
       "smoke": {
         "dotnet": ["--render-graph"],
-        "ctest": ["liberafx_render_graph_tests"],
-        "unreal": ["Libera.Runtime.Rendering.NativePrimitiveContracts"],
-        "godot": ["real_graphics_render_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.Run"]
+        "ctest": ["liberafx_render_graph_tests"]
       }
     },
     {
@@ -4285,7 +4321,6 @@
       "group": "render",
       "summary": "Material bindings, per-particle material parameters and Render Graph colour passed as per-instance custom data.",
       "paths": [
-        "Plugins/Unity/Editor/Tests/Renderer/LiberaParticleMaterialVerification.cs.meta",
         "Plugins/Unity/Runtime/Resources/LiberaParticleCustom.hlsl.meta",
         "Plugins/Unity/Runtime/Resources/LiberaPixelProgram.hlsl.meta",
         "Editor/Models/Graph/ParticleMaterialBindings.cs",
@@ -4303,10 +4338,7 @@
         "Tests/ParticleMaterialBindingTests.cs",
         "Tests/CopiedMaterialTests.cs",
         "Converter/Cpu/PackageReferences.cs",
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaParticleMaterialRhiTests.cpp",
-        "Plugins/Godot/Tests/particle_material_smoke.gd",
         "Plugins/Godot/Tests/material_smoke.gd",
-        "Plugins/Unity/Editor/Tests/Renderer/LiberaParticleMaterialVerification.cs",
         "Editor/Assets/Nodes/CpuParticleSetMaterial*.json",
         "Editor/Assets/Nodes/CpuParticleInputMaterial.json",
         "Editor/Assets/Nodes/EngineMaterial.json"
@@ -4314,16 +4346,14 @@
       "dependsOn": ["render-graph", "engine-resources"],
       "ui": ["--material-authoring"],
       "tests": {
-        "dotnet": ["--material-authoring", "--copied-material", "--cpu-particles", "--editor-checks"],
-        "unreal": ["Libera.Runtime.ParticleMaterial.RealRhi"],
-        "godot": ["particle_material_smoke", "material_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaParticleMaterialVerification.Run"]
+        "dotnet": ["--material-authoring", "--copied-material", "--cpu-particles", "--editor-checks"]
       },
+      "questions": {
+        "particle_material": {}
+      },
+      "smokeQuestions": ["particle_material"],
       "smoke": {
-        "dotnet": ["--material-authoring"],
-        "unreal": ["Libera.Runtime.ParticleMaterial.RealRhi"],
-        "godot": ["material_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaParticleMaterialVerification.Run"]
+        "dotnet": ["--material-authoring"]
       }
     },
     {
@@ -4385,27 +4415,14 @@
         "procedural-resources"
       ],
       "tests": {
-        "ctest": [
-          "liberafx_vertex_animation_tests",
-          "liberafx_vertex_animation_shader_current"
-        ],
-        "dotnet": [
-          "--vertex-animation",
-          "--vertex-animation-card",
-          "--finished-textures",
-          "--damaged-model-files",
-          "--shader-sdk"
-        ],
-        "godot": [
-          "engine_tests"
-        ],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run"],
-        "unreal": ["Libera.EngineTests"]
+        "ctest": ["liberafx_vertex_animation_tests", "liberafx_vertex_animation_shader_current"],
+        "dotnet": ["--vertex-animation", "--vertex-animation-card", "--finished-textures", "--damaged-model-files", "--shader-sdk"]
+      },
+      "questions": {
+        "vertex_animation": {}
       },
       "smoke": {
-        "ctest": [
-          "liberafx_vertex_animation_tests"
-        ]
+        "ctest": ["liberafx_vertex_animation_tests"]
       }
     },
     {
@@ -4494,15 +4511,10 @@
         "Tests/SpriteCompositionTests.cs",
         "Tests/SpriteEditorTests.cs",
         "Core/tests/Renderer/Sprite/ParticleSpriteTests.cpp",
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/Tests/LiberaGpuParticleSpriteTests.inl",
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaParticleSpriteTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaCpuSpriteAlphaCandidateTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaLitSpriteTests.cpp",
-        "Plugins/Godot/Tests/sprite_smoke.gd",
-        "Plugins/Godot/Tests/sprite_flipbook_material_smoke.gd",
         "Plugins/Godot/Tests/lit_sprite_smoke.gd",
         "Plugins/Unity/Editor/Tests/Renderer/Sprite/LiberaLitSpriteVerification.cs",
-        "Plugins/Unity/Editor/Tests/Renderer/Sprite/LiberaFxParticleSpriteCameraVerification.cs",
         "Editor/Assets/Nodes/CpuParticleSpriteDraw.json",
         "Editor/Assets/Nodes/GpuParticleSpriteRenderer.json"
       ],
@@ -4510,27 +4522,46 @@
       "ui": ["--sprite-editor"],
       "tests": {
         "dotnet": ["--particle-sprite", "--sprite-composition", "--sprite-editor"],
-        "ctest": ["liberafx_particle_sprite_tests", "liberafx_draw_batches_tests"],
-        "unreal": [
-          "Libera.GPU.Render.ParticleSpriteAnimation",
-          "Libera.Render.LitSprites",
-          "Libera.Runtime.ParticleSpriteAnimation",
-          "Libera.Runtime.Scene.SpriteAtlasSampling",
-          "Libera.Runtime.Rendering.CpuSpriteNativePrimitive",
-          "Libera.Runtime.Private.CpuSpriteAlphaCandidate",
-          "Libera.GPU.CpuSprites.Parity", "Libera.Runtime.DrawBatching", "Libera.Runtime.KeptRenderData",
-          "Libera.Runtime.EngineContent.SocketAttach",
-          "Libera.Runtime.VisibilitySkip", "Libera.Runtime.VisibilityLateRender"
-        ],
-        "godot": ["sprite_smoke", "sprite_flipbook_material_smoke", "lit_sprite_smoke", "cpu_sprite_gpu_parity_smoke", "draw_batching_smoke", "engine_content_attach_smoke", "bounds_smoke", "visibility_skip_smoke", "second_view_smoke"],
-        "unity": ["LiberaFxParticleSpriteCameraVerification.Run", "LiberaFx.Unity.Editor.LiberaLitSpriteVerification.Run", "LiberaFx.Unity.Editor.LiberaCpuSpriteGpuParityVerification.Run", "LiberaFx.Unity.Editor.LiberaDrawBatchingVerification.Run", "LiberaFx.Unity.Editor.LiberaSplitScreenVerification.Run", "LiberaFx.Unity.Editor.LiberaEngineContentAttachVerification.Run", "LiberaFx.Unity.Editor.LiberaVisibilitySkipVerification.Run", "LiberaFx.Unity.Editor.LiberaEngineTests.Run", "LiberaFx.Unity.Editor.LiberaUnitsVerification.Run"]
+        "ctest": ["liberafx_particle_sprite_tests", "liberafx_draw_batches_tests"]
       },
+      "questions": {
+        "bounds": {},
+        "visibility_skip": {
+          "godot": ["visibility_skip_smoke", "second_view_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaVisibilitySkipVerification.Run"],
+          "unreal": ["Libera.Runtime.VisibilitySkip", "Libera.Runtime.VisibilityLateRender"],
+          "byHand": "it counts the work and reads the buffers of each engine; the picture is the same"
+        },
+        "cpu_sprites_on_gpu": {
+          "godot": ["cpu_sprite_gpu_parity_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaCpuSpriteGpuParityVerification.Run"],
+          "unreal": ["Libera.GPU.CpuSprites.Parity", "Libera.GPU.CpuSprites.Batch", "Libera.Runtime.Private.CpuSpriteAlphaCandidate"],
+          "byHand": "it counts the work and reads the buffers of each engine; the picture is the same"
+        },
+        "draw_batching": {
+          "godot": ["draw_batching_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaDrawBatchingVerification.Run"],
+          "unreal": ["Libera.Runtime.DrawBatching"],
+          "byHand": "shaders and draws that each plugin writes for its engine"
+        },
+        "split_screen": {
+          "unity": ["LiberaFx.Unity.Editor.LiberaSplitScreenVerification.Run"],
+          "byHand": "it counts the work and reads the buffers of each engine; the picture is the same",
+          "open": {"godot": "the work for two cameras beside one", "unreal": "the work for two cameras beside one"}
+        },
+        "lit_sprites": {
+          "godot": ["lit_sprite_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaLitSpriteVerification.Run"],
+          "unreal": ["Libera.Render.LitSprites"],
+          "byHand": "the materials of the project are written in the language of each engine"
+        },
+        "sprite_sheets": {}
+      },
+      "alsoAsks": ["bone_attach", "units", "cpu_render_submission", "frame_snapshots", "many_renderers"],
+      "smokeQuestions": ["sprite_sheets"],
       "smoke": {
         "dotnet": ["--particle-sprite"],
-        "ctest": ["liberafx_particle_sprite_tests"],
-        "unreal": ["Libera.Runtime.ParticleSpriteAnimation"],
-        "godot": ["sprite_smoke"],
-        "unity": ["LiberaFxParticleSpriteCameraVerification.Run"]
+        "ctest": ["liberafx_particle_sprite_tests"]
       }
     },
     {
@@ -4586,17 +4617,38 @@
       "ui": ["--sprite-editor"],
       "tests": {
         "dotnet": ["--shared-libraries", "--particle-sprite", "--dependency-graph", "--sprite-editor", "--point-set-gpu"],
-        "ctest": ["liberafx_package_library_tests"],
-        "unreal": ["Libera.Runtime.ParticleSpriteAnimation", "Libera.GPU.Render.ParticleSpriteAnimation", "Libera.Runtime.PointSetGpu", "Libera.Runtime.LibraryBundle", "Libera.Runtime.LibraryMove", "Libera.Runtime.LibraryPendingStop", "Libera.Runtime.LibraryScale"],
-        "godot": ["sprite_smoke", "point_set_gpu_smoke", "import_record_smoke", "library_bundle_smoke", "library_bundle_move_smoke", "record_repair_smoke"],
-        "unity": ["LiberaFxParticleSpriteCameraVerification.Run", "LiberaFx.Unity.Editor.LiberaPointSetGpuVerification.Run", "LiberaFx.Unity.Editor.LiberaLibraryBundleVerification.Run", "LiberaFx.Unity.Editor.LiberaLibraryBundleVerification.RunScale"]
+        "ctest": ["liberafx_package_library_tests"]
       },
+      "questions": {
+        "library_bundle": {
+          "godot": ["library_bundle_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaLibraryBundleVerification.Run"],
+          "unreal": ["Libera.Runtime.LibraryBundle", "Libera.Runtime.LibraryPendingStop"],
+          "byHand": "each engine's own importer and assets"
+        },
+        "library_moves": {
+          "godot": ["library_bundle_move_smoke"],
+          "unreal": ["Libera.Runtime.LibraryMove"],
+          "byHand": "each engine's own importer and assets",
+          "open": {"unity": "an import again after the library moved"}
+        },
+        "library_scale": {
+          "unity": ["LiberaFx.Unity.Editor.LiberaLibraryBundleVerification.RunScale"],
+          "unreal": ["Libera.Runtime.LibraryScale"],
+          "byHand": "each engine's own importer and assets",
+          "open": {"godot": "an import beside a thousand libraries"}
+        },
+        "import_record": {
+          "godot": ["import_record_smoke", "record_repair_smoke"],
+          "byHand": "each engine's own importer and assets",
+          "without": {"unity": "Godot's record of an import", "unreal": "Godot's record of an import"}
+        }
+      },
+      "alsoAsks": ["sprite_sheets", "point_set_assets"],
+      "smokeQuestions": ["sprite_sheets"],
       "smoke": {
         "dotnet": ["--shared-libraries"],
-        "ctest": ["liberafx_package_library_tests"],
-        "unreal": ["Libera.Runtime.ParticleSpriteAnimation"],
-        "godot": ["sprite_smoke"],
-        "unity": ["LiberaFxParticleSpriteCameraVerification.Run"]
+        "ctest": ["liberafx_package_library_tests"]
       }
     },
     {
@@ -4610,7 +4662,6 @@
         "Plugins/Unity/Runtime/Renderer/Model/LiberaFxCpuModelRenderer.cs",
         "Tests/ModelDrawTests.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaModelDrawTests.cpp",
-        "Plugins/Godot/Tests/model_draw_smoke.gd",
         "Plugins/Unity/Editor/Tests/Renderer/Model/LiberaFxModelDrawVerification.cs",
         "Core/Shared/Shaders/GpuModelInstances/**",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuModelRenderer.cpp",
@@ -4627,12 +4678,9 @@
         "Plugins/Unity/Runtime/Resources/LiberaGpuModelInstances.compute",
         "Tests/GpuModelRendererTests.cs",
         "Tests/DrivenModelMaterialTests.cs",
-        "Plugins/Godot/Tests/driven_model_material_smoke.gd",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGpuModelTests.cpp",
         "Plugins/Godot/Tests/shared_material_smoke.gd",
-        "Plugins/Unity/Editor/Tests/Renderer/Model/LiberaGpuModelVerification.cs",
         "Plugins/Unity/Runtime/Resources/LiberaProceduralGpuModel.shader",
-        "Plugins/Godot/Tests/gpu_procedural_model_smoke.gd",
         "Editor/Models/Graph/RendererInputs.cs",
         "Editor/Assets/Nodes/CpuParticleInputModel.json",
         "Editor/Assets/Nodes/CpuParticleModelDraw.json",
@@ -4650,29 +4698,38 @@
       ],
       "dependsOn": ["render-graph", "cpu-particles", "particle-material", "gpu-particles"],
       "tests": {
-        "dotnet": ["--model-draw", "--model-material-animation", "--gpu-model", "--driven-model-material"],
-        "unreal": ["Libera.Editor.ModelDraw.CubePackage", "Libera.Editor.ModelDraw.SavedScenePlay", "Libera.Editor.ModelDraw.CpuModelRoutes", "Libera.Runtime.ModelBatching", "Libera.EngineTests", "Libera.Editor.GpuModelDrivenMaterial",
-          "Libera.Editor.GpuProceduralModel", "Libera.GPU.AsyncReadback.QueuedCopy", "Libera.GPU.AsyncReadback.SpriteBoundsSlots",
-          "Libera.GPU.AsyncReadback.InstanceReach"],
-        "godot": ["model_draw_smoke", "engine_tests", "driven_model_material_smoke", "gpu_procedural_model_smoke", "shared_material_smoke"],
-        "unity": [
-          "LiberaFx.Unity.Editor.LiberaFxModelDrawVerification.RunBatch",
-          "LiberaFx.Unity.Editor.LiberaCpuModelGpuVerification.Run",
-          "LiberaFx.Unity.Editor.LiberaFxModelDrawVerification.RunMaterialAnimationBatch",
-          "LiberaFx.Unity.Editor.LiberaFxModelDrawVerification.VerifySavedScene",
-          "LiberaFx.Unity.Editor.LiberaFxModelDrawVerification.VerifySavedMaterialAnimation",
-          "LiberaFx.Unity.Editor.LiberaEngineTests.Run",
-          "LiberaFx.Unity.Editor.LiberaGpuModelVerification.RunDrivenMaterial",
-          "LiberaFx.Unity.Editor.LiberaGpuModelVerification.RunProceduralModel",
-          "LiberaFx.Unity.Editor.LiberaGpuModelVerification.RunProceduralModelDirect3D12"
-        ]
+        "dotnet": ["--model-draw", "--model-material-animation", "--gpu-model", "--driven-model-material"]
       },
+      "questions": {
+        "gpu_model": {},
+        "shared_materials": {
+          "godot": ["shared_material_smoke"],
+          "unreal": ["Libera.Render.SharedMaterials"],
+          "byHand": "what each engine allocates and frees",
+          "open": {"unity": "as many copies of a material as templates"}
+        },
+        "models_drawn": {},
+        "saved_scene": {
+          "unity": ["LiberaFx.Unity.Editor.LiberaFxModelDrawVerification.RunBatch", "LiberaFx.Unity.Editor.LiberaFxModelDrawVerification.VerifySavedScene"],
+          "unreal": ["Libera.Editor.ModelDraw.SavedScenePlay"],
+          "byHand": "every engine saves and loads its scenes in its own way",
+          "open": {"godot": "an effect in a scene that was saved and loaded again"}
+        },
+        "cpu_models_on_gpu": {
+          "unity": ["LiberaFx.Unity.Editor.LiberaCpuModelGpuVerification.Run"],
+          "unreal": ["Libera.Editor.ModelDraw.CpuModelRoutes", "Libera.Runtime.ModelBatching"],
+          "byHand": "it counts the work and reads the buffers of each engine; the picture is the same",
+          "open": {"godot": "CPU models through the GPU against the CPU way"}
+        },
+        "readback_order": {
+          "unreal": ["Libera.GPU.AsyncReadback.QueuedCopy", "Libera.GPU.AsyncReadback.SpriteBoundsSlots", "Libera.GPU.AsyncReadback.InstanceReach"],
+          "byHand": "what each engine allocates and frees",
+          "without": {"godot": "Unreal's readback object", "unity": "Unreal's readback object"}
+        }
+      },
+      "smokeQuestions": ["models_drawn"],
       "smoke": {
-        "dotnet": ["--gpu-model"],
-        "unreal": ["Libera.Editor.ModelDraw.CubePackage", "Libera.EngineTests", "Libera.Editor.GpuModelDrivenMaterial"],
-        "godot": ["model_draw_smoke", "engine_tests", "driven_model_material_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFxModelDrawVerification.RunBatch", "LiberaFx.Unity.Editor.LiberaEngineTests.Run",
-          "LiberaFx.Unity.Editor.LiberaGpuModelVerification.RunDrivenMaterial"]
+        "dotnet": ["--gpu-model"]
       }
     },
     {
@@ -4755,43 +4812,22 @@
         "Core/tests/Renderer/Ribbon/RibbonCustomTests.cpp",
         "Tests/RenderBlockFixtures.cs",
         "Core/tests/Renderer/Ribbon/RibbonTopologyDrawMatrixTests.cpp",
-        "Plugins/Godot/Tests/ribbon_growth_smoke.gd",
-        "Plugins/Godot/Tests/ribbon_render_submission_smoke.gd",
         "Editor/Assets/Nodes/Ribbon*.json"
       ],
       "dependsOn": ["render-graph", "cpu-particles", "topology"],
       "tests": {
         "dotnet": ["--ribbon", "--cpu-particles"],
-        "ctest": [
-          "liberafx_ribbon_tests",
-          "liberafx_ribbon_loop_tests",
-          "liberafx_ribbon_interpolate_tests",
-          "liberafx_ribbon_profile_tests",
-          "liberafx_ribbon_topology_tests",
-          "liberafx_ribbon_adapter_tests",
-          "liberafx_ribbon_strip_tests",
-          "liberafx_ribbon_custom_tests",
-          "liberafx_ribbon_topology_draw_matrix_tests",
-          "liberafx_ribbon_degenerate_tests",
-          "liberafx_ribbon_bend_tests",
-          "liberafx_ribbon_strip_length_tests",
-          "liberafx_ribbon_interpolate_gpu_tests"
-        ],
-        "unreal": ["Libera.EngineTests", "Libera.Runtime.VisualDecalSoft"],
-        "godot": ["engine_tests", "ribbon_growth_smoke", "ribbon_render_submission_smoke", "visual_decal_soft_smoke"],
-        "unity": [
-          "LiberaFx.Unity.Editor.LiberaEngineTests.Run",
-          "LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunRibbon",
-          "LiberaFx.Unity.Editor.LiberaFxRenderSubmissionVerification.RunRibbonPackage",
-          "LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.Run", "LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.RunBuiltin"
-        ]
+        "ctest": ["liberafx_ribbon_tests", "liberafx_ribbon_loop_tests", "liberafx_ribbon_interpolate_tests", "liberafx_ribbon_profile_tests", "liberafx_ribbon_topology_tests", "liberafx_ribbon_adapter_tests", "liberafx_ribbon_strip_tests", "liberafx_ribbon_custom_tests", "liberafx_ribbon_topology_draw_matrix_tests", "liberafx_ribbon_degenerate_tests", "liberafx_ribbon_bend_tests", "liberafx_ribbon_strip_length_tests", "liberafx_ribbon_interpolate_gpu_tests"]
       },
+      "questions": {
+        "ribbon_width": {},
+        "ribbon_growth": {},
+        "ribbon_drawn": {}
+      },
+      "alsoAsks": ["soft_sprites"],
       "smoke": {
         "dotnet": ["--ribbon"],
-        "ctest": ["liberafx_ribbon_tests"],
-        "unreal": ["Libera.EngineTests"],
-        "godot": ["engine_tests"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run"]
+        "ctest": ["liberafx_ribbon_tests"]
       }
     },
     {
@@ -4820,16 +4856,13 @@
       ],
       "dependsOn": ["topology", "ribbon"],
       "tests": {
-        "ctest": ["liberafx_topology_compute_parity_tests", "liberafx_interop_topology_backend_tests"],
-        "unreal": ["Libera.EngineTests"],
-        "godot": ["engine_tests"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run"]
+        "ctest": ["liberafx_topology_compute_parity_tests", "liberafx_interop_topology_backend_tests"]
+      },
+      "questions": {
+        "topology_compute": {}
       },
       "smoke": {
-        "ctest": ["liberafx_topology_compute_parity_tests", "liberafx_interop_topology_backend_tests"],
-        "unreal": ["Libera.EngineTests"],
-        "godot": ["engine_tests"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run"]
+        "ctest": ["liberafx_topology_compute_parity_tests", "liberafx_interop_topology_backend_tests"]
       }
     },
     {
@@ -4843,24 +4876,20 @@
         "Tests/DirectDrawShrinkTests.cs",
         "Tests/DirectDrawTests.cs",
         "Tests/DirectDrawLifecycleTests.cs",
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaDirectModelTests.cpp",
         "Plugins/Godot/Tests/direct_*.gd",
-        "Plugins/Unity/Editor/Tests/Renderer/Model/LiberaDirectModelVerification.cs",
-        "Plugins/Unity/Editor/Tests/Renderer/Ribbon/LiberaDirectRibbonVerification.cs",
         "Editor/Assets/Nodes/DirectDraw.json"
       ],
       "dependsOn": ["render-graph", "sprite-material", "model-renderers", "ribbon"],
       "tests": {
-        "dotnet": ["--direct-draw"],
-        "unreal": ["Libera.Editor.DirectDraw.Model", "Libera.Editor.DirectDraw.Ribbon"],
-        "godot": ["direct_draw_smoke", "direct_model_smoke", "direct_model_mirror_smoke", "direct_ribbon_smoke", "direct_shrink_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaDirectModelVerification.Run", "LiberaFx.Unity.Editor.LiberaDirectRibbonVerification.Run"]
+        "dotnet": ["--direct-draw"]
       },
+      "questions": {
+        "direct_draw": {},
+        "mirrored_model": {}
+      },
+      "smokeQuestions": ["direct_draw"],
       "smoke": {
-        "dotnet": ["--direct-draw"],
-        "unreal": ["Libera.Editor.DirectDraw.Model"],
-        "godot": ["direct_draw_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaDirectModelVerification.Run"]
+        "dotnet": ["--direct-draw"]
       }
     },
     {
@@ -4898,7 +4927,6 @@
         "Core/tests/Renderer/Metaball/MetaballSurfaceTests.cpp",
         "Core/tests/Renderer/Metaball/MetaballInteropTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaMetaballTests.cpp",
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaMetaballRhiTests.cpp",
         "Plugins/Godot/Tests/metaball_smoke.gd",
         "Plugins/Unity/Editor/Tests/Renderer/Metaball/LiberaMetaballVerification.cs",
         "Editor/Assets/Nodes/CpuParticleMetaballRenderer.json",
@@ -4907,17 +4935,21 @@
       "dependsOn": ["render-graph", "cpu-particles", "gpu-particles"],
       "tests": {
         "dotnet": ["--metaball"],
-        "ctest": ["liberafx_metaball_mesher_tests", "liberafx_metaball_surface_tests", "liberafx_metaball_interop_tests"],
-        "unreal": ["Libera.Runtime.Spawnable.MetaballFixtures", "Libera.Runtime.Spawnable.MetaballRealRhi"],
-        "godot": ["metaball_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaMetaballVerification.Run"]
+        "ctest": ["liberafx_metaball_mesher_tests", "liberafx_metaball_surface_tests", "liberafx_metaball_interop_tests"]
       },
+      "questions": {
+        "metaball": {},
+        "metaball_saves_work": {
+          "godot": ["metaball_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaMetaballVerification.Run"],
+          "unreal": ["Libera.Runtime.Spawnable.MetaballFixtures"],
+          "byHand": "counts how often each plugin builds and sends its own mesh, and reads its own buffers: no picture shows it"
+        }
+      },
+      "smokeQuestions": ["metaball"],
       "smoke": {
         "dotnet": ["--metaball"],
-        "ctest": ["liberafx_metaball_mesher_tests"],
-        "unreal": ["Libera.Runtime.Spawnable.MetaballFixtures"],
-        "godot": ["metaball_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaMetaballVerification.Run"]
+        "ctest": ["liberafx_metaball_mesher_tests"]
       }
     },
     {
@@ -4930,19 +4962,15 @@
         "Editor/Services/Samples/ParticleSamples.SortVisualCheck.cs",
         "Tests/VisualCheckFixtures.cs",
         "docs/design/visual-checks.md",
-        "Plugins/Godot/Tests/visual_decal_soft_smoke.gd",
-        "Plugins/Unity/Editor/Tests/Renderer/Decal/LiberaVisualDecalSoftVerification.cs",
         "Plugins/Unity/Editor/Tests/LiberaVisualScene.cs",
         "Plugins/Unity/Runtime/Renderer/LiberaFxSoftParticles.cs", "Plugins/Unity/Runtime/Universal/LiberaFxCameraDepth.cs",
-        "Plugins/Unity/Runtime/Renderer/Decal/LiberaFxDecalProjectors.cs",
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaVisualDecalSoftTests.cpp"
+        "Plugins/Unity/Runtime/Renderer/Decal/LiberaFxDecalProjectors.cs"
       ],
       "dependsOn": ["decal", "cpu-particles", "ribbon"],
       "tests": {
-        "unreal": ["Libera.Runtime.VisualDecalSoft"],
-        "godot": ["visual_decal_soft_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.Run", "LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.RunBuiltin"]
-      }
+
+      },
+      "alsoAsks": ["soft_sprites"]
     },
     {
       "id": "gpu-standard-modules",
@@ -4961,10 +4989,10 @@
       ],
       "dependsOn": ["cpu-particles", "gpu-particles"],
       "tests": {
-        "dotnet": ["--gpu-modules"],
-        "unreal": ["Libera.EngineTests"],
-        "godot": ["engine_tests"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run"]
+        "dotnet": ["--gpu-modules"]
+      },
+      "questions": {
+        "gpu_modules": {}
       }
     },
     {
@@ -4989,12 +5017,20 @@
       "dependsOn": ["spawnable-package", "limits-and-costs"],
       "tests": {
         "dotnet": ["--project-renderers"],
-        "ctest": ["liberafx_renderer_frame_tests", "liberafx_interop_renderers_tests"],
-        "unreal": ["Libera.Runtime.ProjectRendererMissing"],
-        "godot": ["project_renderer_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaProjectRendererVerification.Run"]
+        "ctest": ["liberafx_renderer_frame_tests", "liberafx_interop_renderers_tests"]
       },
-      "smoke": { "dotnet": ["--project-renderers"], "ctest": ["liberafx_renderer_frame_tests"] }
+      "questions": {
+        "project_renderer": {
+          "godot": ["project_renderer_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaProjectRendererVerification.Run"],
+          "unreal": ["Libera.Runtime.ProjectRendererMissing"],
+          "byHand": "shaders and draws that each plugin writes for its engine"
+        }
+      },
+      "smoke": {
+        "dotnet": ["--project-renderers"],
+        "ctest": ["liberafx_renderer_frame_tests"]
+      }
     },
     {
       "id": "many-renderers",
@@ -5008,12 +5044,14 @@
       "dependsOn": ["render-graph", "cpu-particles", "effect-node"],
       "tests": {
         "dotnet": ["--many-renderers"],
-        "ctest": ["liberafx_many_renderers_tests"],
-        "unreal": ["Libera.EngineTests"],
-        "godot": ["engine_tests"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run"]
+        "ctest": ["liberafx_many_renderers_tests"]
       },
-      "smoke": { "dotnet": ["--many-renderers"] }
+      "questions": {
+        "many_renderers": {}
+      },
+      "smoke": {
+        "dotnet": ["--many-renderers"]
+      }
     },
     {
       "id": "lights",
@@ -5055,10 +5093,17 @@
       "dependsOn": ["render-graph", "cpu-particles", "gpu-particles", "project-renderers"],
       "tests": {
         "dotnet": ["--light-renderer"],
-        "ctest": ["liberafx_lights_tests", "liberafx_interop_lights_tests", "liberafx_fake_light_tests", "liberafx_draw_description_tests", "liberafx_interop_draw_description_tests"],
-        "unreal": ["Libera.Runtime.FakeLights"],
-        "godot": ["lights_smoke", "fake_lights_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFakeLightsVerification.RunBuiltin", "LiberaFx.Unity.Editor.LiberaFakeLightsVerification.RunUrp"]
+        "ctest": ["liberafx_lights_tests", "liberafx_interop_lights_tests", "liberafx_fake_light_tests", "liberafx_draw_description_tests", "liberafx_interop_draw_description_tests"]
+      },
+      "questions": {
+        "lights": {},
+        "fake_lights": {},
+        "fake_lights_settings": {
+          "godot": ["fake_lights_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaFakeLightsVerification.RunBuiltin", "LiberaFx.Unity.Editor.LiberaFakeLightsVerification.RunUrp"],
+          "unreal": ["Libera.Runtime.FakeLights"],
+          "byHand": "MSAA, the size of the sum, the camera in a light, and which passes run, are settings and code of each engine"
+        }
       },
       "smoke": {
         "dotnet": ["--light-renderer"],
@@ -5083,7 +5128,6 @@
         "Plugins/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Decal.cs",
         "Plugins/Unity/Editor/Tests/Renderer/Decal/LiberaFluidDecalVerification.cs",
         "Plugins/Unity/Editor/Tests/Renderer/Decal/LiberaDecalPictureVerification.cs",
-        "Plugins/Unity/Editor/Tests/Renderer/Decal/LiberaDecalOffVerification.cs",
         "Plugins/Godot/src/Gpu/LiberaFxGodotGpuDecals.h",
         "Plugins/Godot/src/Gpu/LiberaFxGodotGpuDecals.cpp",
         "Plugins/Godot/src/Gpu/LiberaFxGodotGpuRows.*",
@@ -5103,10 +5147,18 @@
       "dependsOn": ["render-graph", "cpu-particles", "gpu-particles"],
       "tests": {
         "dotnet": ["--decal-renderer"],
-        "ctest": ["liberafx_draw_description_tests", "liberafx_interop_draw_description_tests", "liberafx_interop_decal_tests"],
-        "unreal": ["Libera.EngineTests", "Libera.Runtime.DecalPicture"],
-        "godot": ["engine_tests", "decal_box_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaDecalOffVerification.Run", "LiberaFx.Unity.Editor.LiberaDecalPictureVerification.Run", "LiberaFx.Unity.Editor.LiberaFluidDecalVerification.Run", "LiberaFx.Unity.Editor.LiberaEngineTests.Run"]
+        "ctest": ["liberafx_draw_description_tests", "liberafx_interop_draw_description_tests", "liberafx_interop_decal_tests"]
+      },
+      "questions": {
+        "gpu_decals": {},
+        "decal_picture": {
+          "godot": ["decal_box_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaDecalPictureVerification.Run"],
+          "unreal": ["Libera.Runtime.DecalPicture"],
+          "byHand": "the materials of the project are written in the language of each engine"
+        },
+        "decal_off": {},
+        "decal_box": {}
       },
       "smoke": {
         "dotnet": ["--decal-renderer"],
@@ -5166,7 +5218,6 @@
         "Plugins/Godot/shaders/libera_color.gdshaderinc", "Plugins/Godot/Tests/light_color_smoke.gd", "Tests/MaterialParameterFixtures.Light.cs", "Tests/DrawOrderTests.Exposure.cs",
         "Plugins/Unity/Editor/Tests/Renderer/LiberaExposureVerification.cs", "Plugins/Unity/Editor/Tests/Renderer/LiberaFxExposureVerification.shader",
         "Plugins/Unity/Runtime/Renderer/LiberaFxSoftParticles.cs", "Plugins/Unity/Runtime/Universal/LiberaFxCameraDepth.cs", "Plugins/Unity/Runtime/Resources/LiberaSceneView.hlsl", "Plugins/Unreal/LiberaRuntimeForUnreal/Content/Materials/M_Procedural_*",
-        "Plugins/Unity/Editor/Tests/Procedural/LiberaProceduralVerification.cs.meta",
         "Editor/Models/Graph/ProceduralResourceSchema.cs",
         "Converter/Cpu/ProceduralDefinitionWriter.cs",
         "Converter/Cpu/ProceduralLowering.cs",
@@ -5250,8 +5301,6 @@
         "Core/tests/Procedural/PixelProgramBuilder.h", "Core/tests/Procedural/PixelProgramOperationTests.cpp",
         "Core/Source/Procedural/LbPixelInterpreter.cpp", "Core/Source/Procedural/LbPixelInterpreter.h", "Core/Source/Procedural/LbPixelShader.generated.inl", "Core/Source/Procedural/LbPixelShaderForm.inl", "Core/Source/Procedural/PixelShaderCpp.cmake",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaNativeRenderRhiTests.cpp",
-        "Plugins/Godot/Tests/procedural_resources_smoke.gd",
-        "Plugins/Unity/Editor/Tests/Procedural/LiberaProceduralVerification.cs",
         "Plugins/Unity/Editor/Tests/Procedural/LiberaProceduralPixelCost.cs",
         "Plugins/Unity/Editor/Tests/Procedural/LiberaPixelForms*",
         "Editor/Assets/Nodes/Procedural*.json",
@@ -5261,17 +5310,29 @@
       "ui": ["--procedural-local-preview", "--procedural-resources", "--picture-node-controls", "--picture-nodes"],
       "tests": {
         "dotnet": ["--procedural-resources", "--energy-ball", "--procedural-local-preview", "--picture-node-controls", "--picture-nodes", "--reference-pictures", "--noise-card", "--tile-card", "--distance-to-lines", "--procedural-program-bytes", "--pixel-programs", "--ir-owners", "--procedural-graphs"],
-        "ctest": ["liberafx_procedural_tests", "liberafx_pixel_noise_tests", "liberafx_pixel_tile_tests", "liberafx_pixel_program_packet_tests", "liberafx_pixel_program_operation_tests", "liberafx_pixel_shader_current", "liberafx_draw_description_tests", "liberafx_interop_adapters_tests"],
-        "unreal": ["Libera.Runtime.Procedural.RealRhi", "Libera.Runtime.ProceduralMeshMoves", "Libera.Runtime.SceneColour"],
-        "godot": ["procedural_resources_smoke", "exposure_smoke", "light_color_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaProceduralVerification.Run", "LiberaFx.Unity.Editor.LiberaProceduralVerification.RunUrp", "LiberaFx.Unity.Editor.LiberaExposureVerification.Run"]
+        "ctest": ["liberafx_procedural_tests", "liberafx_pixel_noise_tests", "liberafx_pixel_tile_tests", "liberafx_pixel_program_packet_tests", "liberafx_pixel_program_operation_tests", "liberafx_pixel_shader_current", "liberafx_draw_description_tests", "liberafx_interop_adapters_tests"]
       },
+      "questions": {
+        "exposure": {
+          "godot": ["exposure_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaExposureVerification.Run"],
+          "byHand": "reads the engine's own frame: its cameras, its post process, its depth",
+          "open": {"unreal": "a material with and without the exposure"}
+        },
+        "light_color": {},
+        "procedural_resources": {},
+        "double_sided": {},
+        "moving_model_buffers": {
+          "unreal": ["Libera.Runtime.ProceduralMeshMoves"],
+          "byHand": "what each engine allocates and frees",
+          "without": {"godot": "Unreal keeps the buffers of a mesh", "unity": "Unreal keeps the buffers of a mesh"}
+        }
+      },
+      "alsoAsks": ["scene_colour"],
+      "smokeQuestions": ["procedural_resources"],
       "smoke": {
         "dotnet": ["--procedural-resources"],
-        "ctest": ["liberafx_procedural_tests"],
-        "unreal": ["Libera.Runtime.Procedural.RealRhi"],
-        "godot": ["procedural_resources_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaProceduralVerification.Run", "LiberaFx.Unity.Editor.LiberaProceduralVerification.RunUrp"]
+        "ctest": ["liberafx_procedural_tests"]
       }
     },
     {
@@ -5295,15 +5356,27 @@
       ],
       "dependsOn": ["procedural-resources", "engine-resources", "spawnable-package"],
       "tests": {
-        "dotnet": ["--procedural-resources"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFxTextureAssetVerification.Run"],
-        "unreal": ["Libera.Editor.Spawnable.TextureAssets"],
-        "godot": ["texture_assets_smoke", "texture_cpu_picture_smoke"]
+        "dotnet": ["--procedural-resources"]
       },
+      "questions": {
+        "texture_assets": {
+          "godot": ["texture_assets_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaFxTextureAssetVerification.Run"],
+          "unreal": ["Libera.Editor.Spawnable.TextureAssets", "Libera.Runtime.Procedural.RealRhi"],
+          "byHand": "each engine's own importer and assets"
+        },
+        "texture_on_cpu": {
+          "godot": ["texture_cpu_picture_smoke"],
+          "byHand": "each engine's own importer and assets",
+          "without": {
+            "unity": "Godot's Compatibility renderer imports textures on the CPU",
+            "unreal": "Godot's Compatibility renderer imports textures on the CPU"
+          }
+        }
+      },
+      "smokeQuestions": ["texture_assets"],
       "smoke": {
-        "unity": ["LiberaFx.Unity.Editor.LiberaFxTextureAssetVerification.Run"],
-        "unreal": ["Libera.Editor.Spawnable.TextureAssets"],
-        "godot": ["texture_assets_smoke"]
+
       }
     },
     {
@@ -5357,17 +5430,26 @@
       "dependsOn": ["runtime-host", "render-graph", "shader-sdk"],
       "tests": {
         "dotnet": ["--post-process"],
-        "ctest": ["liberafx_post_process_tests"],
-        "unreal": ["Libera.Runtime.PostProcessController", "Libera.Runtime.PostProcessRadialBlur", "Libera.Render.PostProcessReady"],
-        "godot": ["post_process_views_smoke", "post_process_controller_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaPostProcessControllerVerification.Run", "LiberaFx.Unity.Editor.LiberaPostProcessControllerVerification.RunUrp"]
+        "ctest": ["liberafx_post_process_tests"]
       },
+      "questions": {
+        "post_process_controller": {
+          "godot": ["post_process_controller_smoke", "post_process_views_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaPostProcessControllerVerification.Run", "LiberaFx.Unity.Editor.LiberaPostProcessControllerVerification.RunUrp"],
+          "unreal": ["Libera.Runtime.PostProcessController"],
+          "byHand": "reads the engine's own frame: its cameras, its post process, its depth"
+        },
+        "radial_blur": {
+          "unreal": ["Libera.Runtime.PostProcessRadialBlur"],
+          "byHand": "reads the engine's own frame: its cameras, its post process, its depth",
+          "open": {"godot": "the blur runs to its centre", "unity": "the blur runs to its centre"}
+        }
+      },
+      "alsoAsks": ["compiling_materials"],
+      "smokeQuestions": ["post_process_controller"],
       "smoke": {
         "dotnet": ["--post-process"],
-        "ctest": ["liberafx_post_process_tests"],
-        "unreal": ["Libera.Runtime.PostProcessController"],
-        "godot": ["post_process_controller_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaPostProcessControllerVerification.Run"]
+        "ctest": ["liberafx_post_process_tests"]
       }
     },
     {
@@ -5431,17 +5513,26 @@
       "dependsOn": ["game-io", "project-settings"],
       "tests": {
         "dotnet": ["--global-game-io", "--global-game-io-ui", "--material-parameters", "--project-settings"],
-        "ctest": ["liberafx_global_game_io_tests"],
-        "unreal": ["Libera.Runtime.Globals", "Libera.Runtime.GlobalPicker"],
-        "godot": ["globals_smoke", "globals_picker_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaGlobalsVerification.Run", "LiberaFx.Unity.Editor.LiberaGlobalPickerVerification.Run"]
+        "ctest": ["liberafx_global_game_io_tests"]
       },
+      "questions": {
+        "globals_picker": {
+          "godot": ["globals_picker_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaGlobalPickerVerification.Run"],
+          "unreal": ["Libera.Runtime.GlobalPicker"],
+          "byHand": "each engine's own editor window"
+        },
+        "globals": {
+          "godot": ["globals_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaGlobalsVerification.Run"],
+          "unreal": ["Libera.Runtime.Globals"],
+          "byHand": "calls and scripts of each engine's own language"
+        }
+      },
+      "smokeQuestions": ["globals"],
       "smoke": {
         "dotnet": ["--global-game-io"],
-        "ctest": ["liberafx_global_game_io_tests"],
-        "unreal": ["Libera.Runtime.Globals"],
-        "godot": ["globals_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaGlobalsVerification.Run"]
+        "ctest": ["liberafx_global_game_io_tests"]
       }
     },
     {
@@ -5507,14 +5598,33 @@
       "dependsOn": ["render-graph", "project-settings"],
       "tests": {
         "dotnet": ["--material-parameters", "--material-parameters-ui", "--project-settings"],
-        "ctest": ["liberafx_draw_description_tests", "liberafx_material_parameter_constants_tests", "liberafx_interop_draw_description_tests"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaMaterialParameterVerification.Run"],
-        "godot": ["material_parameter_smoke", "engine_model_smoke", "vertex_texture_smoke", "shared_material_smoke", "test_pixels_smoke"],
-        "unreal": ["Libera.Render.MaterialParameters", "Libera.GPU.CpuSprites.Parity"]
+        "ctest": ["liberafx_draw_description_tests", "liberafx_material_parameter_constants_tests", "liberafx_interop_draw_description_tests"]
       },
+      "questions": {
+        "material_parameters": {
+          "godot": ["material_parameter_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaMaterialParameterVerification.Run"],
+          "unreal": ["Libera.Render.MaterialParameters.Pixels", "Libera.Render.MaterialParameters.Names", "Libera.Render.MaterialParameters.DrawCalls", "Libera.Render.MaterialParameters.InstanceOrigin", "Libera.Render.MaterialParameters.WorldPorts", "Libera.Render.MaterialParameters.Uv", "Libera.Render.MaterialParameters.ParticleColor", "Libera.Render.MaterialParameters.ParticleValues", "Libera.Render.MaterialParameters.Ribbons", "Libera.Render.MaterialParameters.Surfaces"],
+          "byHand": "the materials of the project are written in the language of each engine"
+        },
+        "procedural_material": {},
+        "material_on_model": {
+          "godot": ["engine_model_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaMaterialParameterVerification.Run"],
+          "unreal": ["Libera.Render.MaterialParameters.EngineModels", "Libera.Render.MaterialParameters.LiveShapes", "Libera.Render.MaterialParameters.OneSidedModels", "Libera.Render.MaterialParameters.ModelShapes"],
+          "byHand": "the materials of the project are written in the language of each engine"
+        },
+        "vertex_texture": {
+          "godot": ["vertex_texture_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaMaterialParameterVerification.Run"],
+          "unreal": ["Libera.Render.MaterialParameters.VertexTexture"],
+          "byHand": "the materials of the project are written in the language of each engine"
+        }
+      },
+      "alsoAsks": ["shared_materials", "test_control", "cpu_sprites_on_gpu"],
+      "smokeQuestions": ["material_parameters"],
       "smoke": {
-        "dotnet": ["--material-parameters"],
-        "godot": ["material_parameter_smoke"]
+        "dotnet": ["--material-parameters"]
       }
     },
     {
@@ -5611,17 +5721,20 @@
       "ui": ["--render-targets"],
       "tests": {
         "dotnet": ["--render-targets"],
-        "ctest": ["liberafx_render_target_slot_tests"],
-        "unreal": ["Libera.Runtime.RenderTargets"],
-        "godot": ["render_target_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaRenderTargetVerification.Run"]
+        "ctest": ["liberafx_render_target_slot_tests"]
       },
+      "questions": {
+        "render_targets": {
+          "godot": ["render_target_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaRenderTargetVerification.Run"],
+          "unreal": ["Libera.Runtime.RenderTargets"],
+          "byHand": "the materials of the project are written in the language of each engine"
+        }
+      },
+      "smokeQuestions": ["render_targets"],
       "smoke": {
         "dotnet": ["--render-targets"],
-        "ctest": ["liberafx_render_target_slot_tests"],
-        "unreal": ["Libera.Runtime.RenderTargets"],
-        "godot": ["render_target_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaRenderTargetVerification.Run"]
+        "ctest": ["liberafx_render_target_slot_tests"]
       }
     },
     {
@@ -5651,10 +5764,11 @@
       "dependsOn": ["render-targets"],
       "ui": ["--draw-order"],
       "tests": {
-        "dotnet": ["--draw-order"],
-        "godot": ["engine_tests"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run"],
-        "unreal": ["Libera.EngineTests"]
+        "dotnet": ["--draw-order"]
+      },
+      "questions": {
+        "draw_order": {},
+        "sprite_order": {}
       },
       "smoke": {
         "dotnet": ["--draw-order"]
@@ -5676,7 +5790,6 @@
         "Core/tests/Renderer/RenderViewsTests.cpp",
         "Tests/DrawOrderTests.RenderView.cs",
         "Plugins/Godot/src/Renderer/LiberaFxGodotRenderViews.*",
-        "Plugins/Godot/Tests/render_view_smoke.gd",
         "Plugins/Godot/src/Player/LiberaFxGodotViewPlace*",
         "docs/site/view-place.md",
         "docs/site/ja/view-place.md",
@@ -5693,13 +5806,11 @@
         "Plugins/Unity/Runtime/Gpu/LiberaGpuTopology.Views.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaRibbonRenderer.*",
         "Core/include/liberafx/engine/Renderer/LbRibbonAdapter.h",
-        "Plugins/Godot/Tests/per_view_smoke.gd",
         "Plugins/Unity/Runtime/Renderer/LiberaFxLodViews.Cameras.cs",
         "Plugins/Unity/Editor/Tests/Renderer/LiberaPerViewVerification.cs",
         "Plugins/Unity/Editor/Tests/Renderer/LiberaDecalCameraVerification.cs",
         "Plugins/Unity/Runtime/Renderer/LiberaFxRenderViews.cs",
         "Plugins/Unity/Runtime/Interop/LiberaFxNativeRenderViews.cs",
-        "Plugins/Unity/Editor/Tests/Renderer/LiberaRenderViewVerification.cs",
         "Plugins/Unity/Editor/Tests/Renderer/LiberaTextureCameraVerification.cs",
         "Plugins/Unity/Editor/Tests/Renderer/LiberaEffectCameraVerification.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Render/LiberaRenderViewTokens.h",
@@ -5709,17 +5820,35 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaRenderCamera.*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaDrawViews.*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaPerViewTests.cpp",
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaPerViewBenchmark.cpp",
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaRenderViewTests.cpp"
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaPerViewBenchmark.cpp"
       ],
       "dependsOn": ["draw-order"],
       "tests": {
         "ctest": ["liberafx_render_views_tests", "liberafx_draw_description_tests"],
-        "dotnet": ["--draw-order", "--particle-sort", "--cpu-particles"],
-        "godot": ["render_view_smoke", "view_place_smoke", "per_view_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaRenderViewVerification.Run", "LiberaFx.Unity.Editor.LiberaTextureCameraVerification.Run", "LiberaFx.Unity.Editor.LiberaEffectCameraVerification.Run", "LiberaFx.Unity.Editor.LiberaPerViewVerification.Run", "LiberaFx.Unity.Editor.LiberaDecalCameraVerification.Run", "LiberaFx.Unity.Editor.LiberaSplitScreenVerification.Run"],
-        "unreal": ["Libera.Runtime.RenderViews", "Libera.Runtime.PerView"]
+        "dotnet": ["--draw-order", "--particle-sort", "--cpu-particles"]
       },
+      "questions": {
+        "render_views": {},
+        "view_place": {
+          "godot": ["view_place_smoke"],
+          "byHand": "reads the engine's own frame: its cameras, its post process, its depth",
+          "without": {"unity": "the View Place exists in Godot only", "unreal": "the View Place exists in Godot only"}
+        },
+        "per_view": {},
+        "per_view_saves_work": {
+          "unity": ["LiberaFx.Unity.Editor.LiberaPerViewVerification.Run"],
+          "unreal": ["Libera.Runtime.PerView"],
+          "byHand": "counts how often a plugin reads the particles, its own materials and its warnings when two cameras draw: no picture shows it",
+          "without": {},
+          "open": {"godot": "one build for two cameras"}
+        },
+        "which_camera": {
+          "unity": ["LiberaFx.Unity.Editor.LiberaDecalCameraVerification.Run", "LiberaFx.Unity.Editor.LiberaEffectCameraVerification.Run", "LiberaFx.Unity.Editor.LiberaTextureCameraVerification.Run"],
+          "byHand": "every engine has cameras of its own kind",
+          "open": {"godot": "which camera is asked when several draw", "unreal": "which camera is asked when several draw"}
+        }
+      },
+      "alsoAsks": ["split_screen"],
       "smoke": {
         "ctest": ["liberafx_render_views_tests"]
       }
@@ -5801,26 +5930,12 @@
         "draw-order"
       ],
       "tests": {
-        "dotnet": [
-          "--visibility-skip"
-        ],
-        "ctest": [
-          "liberafx_draw_visibility_tests"
-        ],
-        "godot": [
-          "visibility_skip_smoke"
-        ],
-        "unity": [
-          "LiberaFx.Unity.Editor.LiberaVisibilitySkipVerification.Run"
-        ],
-        "unreal": [
-          "Libera.Runtime.VisibilitySkip", "Libera.Runtime.VisibilityLateRender"
-        ]
+        "dotnet": ["--visibility-skip"],
+        "ctest": ["liberafx_draw_visibility_tests"]
       },
+      "alsoAsks": ["visibility_skip"],
       "smoke": {
-        "dotnet": [
-          "--visibility-skip"
-        ]
+        "dotnet": ["--visibility-skip"]
       }
     },
     {
@@ -5862,7 +5977,6 @@
         "Tests/RendererBoxTests.cs",
         "Plugins/Godot/src/Renderer/LiberaFxGodotBounds.*",
         "Plugins/Godot/src/Gpu/LiberaFxGodotGpuDrawBox.*",
-        "Plugins/Godot/Tests/bounds_smoke.gd",
         "Plugins/Godot/Tests/draw_box_smoke.gd",
         "Plugins/Unity/Runtime/Renderer/LiberaFxDrawOrder.cs",
         "Plugins/Unity/Runtime/Gpu/LiberaGpuDrawBoxes.cs",
@@ -5874,15 +5988,20 @@
       ],
       "dependsOn": ["render-targets", "draw-order"],
       "tests": {
-        "dotnet": ["--bounds"],
-        "godot": ["bounds_smoke", "draw_box_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run", "LiberaFx.Unity.Editor.LiberaGpuDrawBoxVerification.Run"],
-        "unreal": ["Libera.EngineTests", "Libera.Runtime.GpuDrawBoxes"]
+        "dotnet": ["--bounds"]
       },
+      "questions": {
+        "draw_box": {
+          "godot": ["draw_box_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaGpuDrawBoxVerification.Run"],
+          "unreal": ["Libera.Runtime.GpuDrawBoxes"],
+          "byHand": "it counts the work and reads the buffers of each engine; the picture is the same"
+        }
+      },
+      "alsoAsks": ["bounds", "many_renderers"],
+      "smokeQuestions": ["draw_box"],
       "smoke": {
-        "dotnet": ["--bounds"],
-        "godot": ["draw_box_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaGpuDrawBoxVerification.Run"]
+        "dotnet": ["--bounds"]
       }
     },
     {
@@ -5918,16 +6037,19 @@
       "dependsOn": ["render-graph", "cpu-particles", "gpu-particles", "draw-order", "shader-sdk"],
       "tests": {
         "dotnet": ["--particle-sort"],
-        "ctest": ["liberafx_particle_sort_tests", "liberafx_interop_draw_rules_tests"],
-        "unreal": ["Libera.GPU.Compute.ParticleSort"],
-        "godot": ["gpu_particle_sort_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaGpuParticleSortVerification.Run"]
+        "ctest": ["liberafx_particle_sort_tests", "liberafx_interop_draw_rules_tests"]
       },
+      "questions": {
+        "particle_sort": {
+          "godot": ["gpu_particle_sort_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaGpuParticleSortVerification.Run"],
+          "unreal": ["Libera.GPU.Compute.ParticleSort"],
+          "byHand": "a kernel alone, without an effect"
+        }
+      },
+      "smokeQuestions": ["particle_sort"],
       "smoke": {
-        "dotnet": ["--particle-sort"],
-        "unreal": ["Libera.GPU.Compute.ParticleSort"],
-        "godot": ["gpu_particle_sort_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaGpuParticleSortVerification.Run"]
+        "dotnet": ["--particle-sort"]
       }
     },
     {
@@ -5954,15 +6076,11 @@
       ],
       "dependsOn": ["render-graph", "game-io", "bounds", "cpu-particles", "gpu-particles", "matrix-transforms"],
       "tests": {
-        "dotnet": ["--camera-weather", "--bounds", "--particle-samples", "--render-graph"],
-        "unreal": ["Libera.EngineTests"],
-        "godot": ["engine_tests"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run"]
+        "dotnet": ["--camera-weather", "--bounds", "--particle-samples", "--render-graph"]
       },
+      "alsoAsks": ["reference_effects"],
       "smoke": {
-        "dotnet": ["--camera-weather"],
-        "godot": ["engine_tests"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run"]
+        "dotnet": ["--camera-weather"]
       }
     },
     {
@@ -6064,28 +6182,43 @@
       "ui": ["--runtime-integration"],
       "tests": {
         "dotnet": ["--preview-pictures", "--preview-protocol", "--game-io", "--compiled-preview-protocol", "--runtime-integration", "--editor-checks"],
-        "ctest": ["liberafx_live_preview_tests", "liberafx_live_package_tests", "liberafx_preview_invitation_tests", "liberafx_preview_trust_tests", "liberafx_preview_discovery_tests", "liberafx_preview_editor_name_tests", "liberafx_preview_session_tests", "liberafx_prepared_execution_tests", "liberafx_prepared_execution_fixture_tests", "liberafx_live_preview_fixture_tests"],
-        "unreal": [
-          "Libera.Editor.Preview.DeferredTabRestoration",
-          "Libera.Editor.Preview.EmptySceneAndDeferredConnection",
-          "Libera.Editor.Preview.MenuShowLifecycle",
-          "Libera.Editor.Preview.NativeCameraNavigation",
-          "Libera.Editor.Preview.ProfileRestart",
-          "Libera.Editor.PreviewMaterialReady",
-          "Libera.Runtime.EditorConnection.PreviewMotionInstances",
-          "Libera.Runtime.EditorConnection.PreviewMotionWorldFields",
-          "Libera.Runtime.EditorConnection.PreviewAfterFailure",
-          "Libera.Runtime.EditorConnection.PreviewWarmup",
-          "Libera.Runtime.EditorTransport.Validation"
-        ],
-        "godot": ["preview_pictures_smoke", "package_preview_smoke", "live_preview_trust_smoke", "godot_wss_editor_send_smoke", "godot_editor_preview"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFxWssPreviewVerification.Run", "LiberaFx.Unity.Editor.LiberaFxPreviewDiscoveryVerification.Run", "LiberaFx.Unity.Editor.LiberaFxScenePreviewVerification.Run"]
+        "ctest": ["liberafx_live_preview_tests", "liberafx_live_package_tests", "liberafx_preview_invitation_tests", "liberafx_preview_trust_tests", "liberafx_preview_discovery_tests", "liberafx_preview_editor_name_tests", "liberafx_preview_session_tests", "liberafx_prepared_execution_tests", "liberafx_prepared_execution_fixture_tests", "liberafx_live_preview_fixture_tests"]
       },
+      "questions": {
+        "preview_copies": {
+          "godot": ["package_preview_smoke"],
+          "unreal": ["Libera.Runtime.EditorConnection.PreviewMotionInstances", "Libera.Runtime.EditorConnection.PreviewMotionWorldFields"],
+          "byHand": "a process of its own, or a debugger, a window or a game at the other end",
+          "open": {"unity": "the preview's copies feel each other's Fields"}
+        },
+        "preview_connection": {
+          "godot": ["live_preview_trust_smoke", "godot_wss_editor_send_smoke", "godot_editor_preview"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaFxPreviewDiscoveryVerification.Run", "LiberaFx.Unity.Editor.LiberaFxWssPreviewVerification.Run", "LiberaFx.Unity.Editor.LiberaFxResourceIdentityVerification.RunMappedPackageWssBatch"],
+          "unreal": ["Libera.Runtime.EditorTransport.Validation", "Libera.Editor.Preview.EmptySceneAndDeferredConnection"],
+          "byHand": "each engine's own editor window"
+        },
+        "preview_pictures": {
+          "godot": ["preview_pictures_smoke"],
+          "byHand": "each engine's own editor window",
+          "without": {"unity": "preview pictures are made in Godot only", "unreal": "preview pictures are made in Godot only"}
+        },
+        "preview_scene": {
+          "unity": ["LiberaFx.Unity.Editor.LiberaFxScenePreviewVerification.Run"],
+          "unreal": ["Libera.Editor.Preview.NativeCameraNavigation", "Libera.Editor.Preview.DeferredTabRestoration", "Libera.Editor.Preview.MenuShowLifecycle", "Libera.Editor.Preview.MovesInBackground"],
+          "byHand": "each engine's own editor window",
+          "without": {"godot": "the preview window of each engine"}
+        },
+        "preview_restarts": {
+          "unreal": ["Libera.Runtime.EditorConnection.PreviewWarmup", "Libera.Runtime.EditorConnection.PreviewAfterFailure", "Libera.Editor.Preview.ProfileRestart"],
+          "byHand": "a process of its own, or a debugger, a window or a game at the other end",
+          "open": {"godot": "the preview after a Warmup and after a failure", "unity": "the preview after a Warmup and after a failure"}
+        }
+      },
+      "alsoAsks": ["compiling_materials"],
+      "smokeQuestions": ["preview_copies", "preview_connection"],
       "smoke": {
         "dotnet": ["--preview-protocol"],
-        "ctest": ["liberafx_live_preview_tests"],
-        "unreal": ["Libera.Runtime.EditorTransport.Validation"],
-        "godot": ["package_preview_smoke"]
+        "ctest": ["liberafx_live_preview_tests"]
       }
     },
     {
@@ -6111,20 +6244,9 @@
         "live-preview"
       ],
       "tests": {
-        "dotnet": [
-          "--preview-report",
-          "--preview-report-views"
-        ],
-        "unreal": [
-          "Libera.Runtime.Spawnable.SignalValues"
-        ],
-        "godot": [
-          "signal_value_smoke"
-        ],
-        "unity": [
-          "LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunSignalValueEditorBatch"
-        ]
-      }
+        "dotnet": ["--preview-report", "--preview-report-views"]
+      },
+      "alsoAsks": ["signal_values"]
     },
     {
       "id": "signal-timeline",
@@ -6161,21 +6283,19 @@
         "Tests/SignalTimelineTests.cs",
         "Tests/TimelineTests.cs",
         "Tests/PlaybackLoopTests.cs",
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSignalTimelineTests.cpp",
-        "Plugins/Unity/Editor/Tests/Host/LiberaFxSignalTimelineVerification.cs",
         "Editor/Assets/Nodes/FloatFCurve.json"
       ],
       "dependsOn": ["lifecycle-signals", "live-preview"],
       "ui": ["--signal-timeline"],
       "tests": {
-        "dotnet": ["--signal-timeline", "--preview-range", "--preview-motion", "--editor-checks"],
-        "unreal": ["Libera.Runtime.Spawnable.SignalTimeline"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFxSignalTimelineVerification.Run"]
+        "dotnet": ["--signal-timeline", "--preview-range", "--preview-motion", "--editor-checks"]
       },
+      "questions": {
+        "signal_timeline": {}
+      },
+      "smokeQuestions": ["signal_timeline"],
       "smoke": {
-        "dotnet": ["--signal-timeline"],
-        "unreal": ["Libera.Runtime.Spawnable.SignalTimeline"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFxSignalTimelineVerification.Run"]
+        "dotnet": ["--signal-timeline"]
       }
     },
     {
@@ -6205,18 +6325,20 @@
       "dependsOn": ["runtime-host", "live-preview"],
       "tests": {
         "dotnet": ["--preview-debug", "--source-batch-contracts"],
-        "ctest": ["liberafx_debug_draw_queue_tests"],
-        "unreal": ["Libera.Editor.DebugDraw.EngineAssetPreview", "Libera.Editor.DebugDraw.LiveDisconnect", "Libera.Editor.DebugDraw.WorldAndCleanup"],
-        "unity": [
-          "LiberaFx.Unity.Editor.LiberaFxDebugDrawVerification.Run",
-          "LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunDebugDrawPayloadBatch"
-        ]
+        "ctest": ["liberafx_debug_draw_queue_tests"]
       },
+      "questions": {
+        "debug_draw": {
+          "unity": ["LiberaFx.Unity.Editor.LiberaFxDebugDrawVerification.Run", "LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunDebugDrawPayloadBatch"],
+          "unreal": ["Libera.Editor.DebugDraw.WorldAndCleanup", "Libera.Editor.DebugDraw.LiveDisconnect", "Libera.Editor.DebugDraw.EngineAssetPreview"],
+          "byHand": "a process of its own, or a debugger, a window or a game at the other end",
+          "without": {"godot": "Godot has no debug draw"}
+        }
+      },
+      "smokeQuestions": ["debug_draw"],
       "smoke": {
         "dotnet": ["--preview-debug"],
-        "ctest": ["liberafx_debug_draw_queue_tests"],
-        "unreal": ["Libera.Editor.DebugDraw.WorldAndCleanup"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFxDebugDrawVerification.Run"]
+        "ctest": ["liberafx_debug_draw_queue_tests"]
       }
     },
     {
@@ -6257,16 +6379,19 @@
       ],
       "dependsOn": ["runtime-host", "live-preview"],
       "tests": {
-        "ctest": ["liberafx_execution_debugger_tests", "liberafx_execution_debugger_runtime_tests"],
-        "unreal": ["Libera.Runtime.Debugger.PackageWorker", "Libera.Runtime.Debugger.Resume"],
-        "godot": ["package_debug_smoke", "package_debug_scene_smoke", "package_debug_gpu_scene_smoke", "breakpoint_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFxPackageDebuggerVerification.RunBatch"]
+        "ctest": ["liberafx_execution_debugger_tests", "liberafx_execution_debugger_runtime_tests"]
       },
+      "questions": {
+        "debugger": {
+          "godot": ["breakpoint_smoke", "package_debug_smoke", "package_debug_scene_smoke", "package_debug_gpu_scene_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaFxPackageDebuggerVerification.RunBatch"],
+          "unreal": ["Libera.Runtime.Debugger.PackageWorker", "Libera.Runtime.Debugger.Resume"],
+          "byHand": "a process of its own, or a debugger, a window or a game at the other end"
+        }
+      },
+      "smokeQuestions": ["debugger"],
       "smoke": {
-        "ctest": ["liberafx_execution_debugger_tests"],
-        "unreal": ["Libera.Runtime.Debugger.PackageWorker"],
-        "godot": ["package_debug_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFxPackageDebuggerVerification.RunBatch"]
+        "ctest": ["liberafx_execution_debugger_tests"]
       }
     },
     {
@@ -6320,17 +6445,26 @@
       "ui": ["--live-game-editor-ui"],
       "tests": {
         "dotnet": ["--live-game-asset-override", "--live-game-editor-ui", "--linked-standard-modules"],
-        "ctest": ["liberafx_live_game_tests", "liberafx_asset_override_tests", "liberafx_interop_asset_override_tests", "liberafx_minimal_adapter_AssetOverride", "liberafx_minimal_adapter_usage", "liberafx_minimal_adapter_CpuFountain", "liberafx_minimal_adapter_CameraSnowFollow", "liberafx_minimal_adapter_GameIo", "liberafx_minimal_adapter_nested-cpu-retention", "liberafx_minimal_adapter_GpuFluidVelocity", "liberafx_minimal_adapter_Slash", "liberafx_minimal_adapter_two_cameras"],
-        "unreal": ["Libera.Runtime.LiveGame.ComponentSession", "Libera.Runtime.LiveGame.AssetOverride"],
-        "godot": ["live_game_smoke", "live_game_asset_override_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFxLiveGameVerification.RunPlayModeBatch", "LiberaFx.Unity.Editor.LiberaFxLiveGameVerification.RunBatch", "LiberaFx.Unity.Editor.LiberaFxAssetOverrideVerification.RunPlayModeBatch", "LiberaFx.Unity.Editor.LiberaFxAssetOverrideVerification.RunBatch"]
+        "ctest": ["liberafx_live_game_tests", "liberafx_asset_override_tests", "liberafx_interop_asset_override_tests", "liberafx_minimal_adapter_AssetOverride", "liberafx_minimal_adapter_usage", "liberafx_minimal_adapter_CpuFountain", "liberafx_minimal_adapter_CameraSnowFollow", "liberafx_minimal_adapter_GameIo", "liberafx_minimal_adapter_nested-cpu-retention", "liberafx_minimal_adapter_GpuFluidVelocity", "liberafx_minimal_adapter_Slash", "liberafx_minimal_adapter_two_cameras"]
       },
+      "questions": {
+        "live_game": {
+          "godot": ["live_game_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaFxLiveGameVerification.RunBatch", "LiberaFx.Unity.Editor.LiberaFxLiveGameVerification.RunPlayModeBatch"],
+          "unreal": ["Libera.Runtime.LiveGame.ComponentSession"],
+          "byHand": "a process of its own, or a debugger, a window or a game at the other end"
+        },
+        "live_game_assets": {
+          "godot": ["live_game_asset_override_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaFxAssetOverrideVerification.RunBatch", "LiberaFx.Unity.Editor.LiberaFxAssetOverrideVerification.RunPlayModeBatch"],
+          "unreal": ["Libera.Runtime.LiveGame.AssetOverride"],
+          "byHand": "a process of its own, or a debugger, a window or a game at the other end"
+        }
+      },
+      "smokeQuestions": ["live_game_assets", "live_game"],
       "smoke": {
         "dotnet": ["--live-game-asset-override", "--live-game-editor-ui"],
-        "ctest": ["liberafx_asset_override_tests"],
-        "unreal": ["Libera.Runtime.LiveGame.ComponentSession", "Libera.Runtime.LiveGame.AssetOverride"],
-        "godot": ["live_game_asset_override_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFxLiveGameVerification.RunBatch", "LiberaFx.Unity.Editor.LiberaFxAssetOverrideVerification.RunBatch"]
+        "ctest": ["liberafx_asset_override_tests"]
       }
     },
     {
@@ -6360,12 +6494,12 @@
       ],
       "dependsOn": ["runtime-host"],
       "tests": {
-        "ctest": ["liberafx_runtime_profile_tests", "liberafx_profile_recorder_tests"],
-        "unreal": ["Libera.Runtime.Profiling.IndependentRecording"]
+        "ctest": ["liberafx_runtime_profile_tests", "liberafx_profile_recorder_tests"]
       },
+      "alsoAsks": ["engine_tasks"],
+      "smokeQuestions": ["engine_tasks"],
       "smoke": {
-        "ctest": ["liberafx_runtime_profile_tests"],
-        "unreal": ["Libera.Runtime.Profiling.IndependentRecording"]
+        "ctest": ["liberafx_runtime_profile_tests"]
       }
     },
     {
@@ -6416,9 +6550,9 @@
       "dependsOn": ["runtime-host", "cpu-particles", "visibility-skip"],
       "tests": {
         "dotnet": ["--limits", "--statistics", "--instance-limits"],
-        "ctest": ["liberafx_statistics_tests", "liberafx_instance_limit_tests", "liberafx_late_work_tests", "liberafx_cpu_particle_tests", "liberafx_cpu_particle_fixture_tests", "liberafx_cpu_particle_material_fixture_tests", "liberafx_cpu_particle_material_z_fixture_tests", "liberafx_cpu_particle_material_high_fixture_tests", "liberafx_cpu_particle_material_dynamic_fixture_tests"],
-        "godot": ["visibility_skip_smoke"]
+        "ctest": ["liberafx_statistics_tests", "liberafx_instance_limit_tests", "liberafx_late_work_tests", "liberafx_cpu_particle_tests", "liberafx_cpu_particle_fixture_tests", "liberafx_cpu_particle_material_fixture_tests", "liberafx_cpu_particle_material_z_fixture_tests", "liberafx_cpu_particle_material_high_fixture_tests", "liberafx_cpu_particle_material_dynamic_fixture_tests"]
       },
+      "alsoAsks": ["visibility_skip"],
       "smoke": {
         "dotnet": ["--limits"],
         "ctest": ["liberafx_statistics_tests"]
@@ -6787,16 +6921,23 @@
         "Editor/Assets/Samples/HitMark*.lfxproj",
         "Editor/Services/Samples/ParticleSamples.HitShield.cs",
         "Editor/Assets/Samples/HitShield.lfxproj",
-        "Plugins/Godot/Tests/hit_marks_smoke.gd",
-        "Plugins/Godot/Tests/hit_shield_smoke.gd"
+        "Plugins/Godot/Tests/hit_marks_smoke.gd"
       ],
       "dependsOn": ["cpu-particles", "live-preview"],
       "tests": {
-        "dotnet": ["--particle-samples"],
-        "godot": ["hit_marks_smoke", "hit_shield_smoke"]
+        "dotnet": ["--particle-samples"]
       },
+      "questions": {
+        "hit_shield": {},
+        "sample_pictures": {
+          "godot": ["hit_marks_smoke", "breath_lightning_smoke", "flame_samples_smoke"],
+          "byHand": "pictures for a person to look at",
+          "without": {"unity": "pictures of samples, in one engine for a person", "unreal": "pictures of samples, in one engine for a person"}
+        }
+      },
+      "smokeQuestions": ["sample_pictures", "hit_shield"],
       "smoke": {
-        "godot": ["hit_marks_smoke", "hit_shield_smoke"]
+
       }
     },
     {
@@ -6821,12 +6962,12 @@
       ],
       "dependsOn": ["flame-samples", "procedural-resources", "cpu-particles", "live-preview"],
       "tests": {
-        "dotnet": ["--breath-lightning-samples", "--particle-samples"],
-        "godot": ["breath_lightning_smoke"]
+        "dotnet": ["--breath-lightning-samples", "--particle-samples"]
       },
+      "alsoAsks": ["sample_pictures"],
+      "smokeQuestions": ["sample_pictures"],
       "smoke": {
-        "dotnet": ["--breath-lightning-samples"],
-        "godot": ["breath_lightning_smoke"]
+        "dotnet": ["--breath-lightning-samples"]
       }
     },
     {
@@ -6859,12 +7000,12 @@
       ],
       "dependsOn": ["procedural-resources", "cpu-particles", "live-preview"],
       "tests": {
-        "dotnet": ["--flame-samples", "--small-flames", "--particle-samples"],
-        "godot": ["flame_samples_smoke"]
+        "dotnet": ["--flame-samples", "--small-flames", "--particle-samples"]
       },
+      "alsoAsks": ["sample_pictures"],
+      "smokeQuestions": ["sample_pictures"],
       "smoke": {
-        "dotnet": ["--flame-samples", "--small-flames"],
-        "godot": ["flame_samples_smoke"]
+        "dotnet": ["--flame-samples", "--small-flames"]
       }
     },
     {
@@ -6879,16 +7020,13 @@
       ],
       "dependsOn": ["samples", "cpu-particles", "direct-draw"],
       "tests": {
-        "dotnet": ["--particle-samples"],
-        "unreal": ["Libera.EngineTests"],
-        "godot": ["engine_tests"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run"]
+        "dotnet": ["--particle-samples"]
+      },
+      "questions": {
+        "reference_effects": {}
       },
       "smoke": {
-        "dotnet": ["--particle-samples"],
-        "unreal": ["Libera.EngineTests"],
-        "godot": ["engine_tests"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaEngineTests.Run"]
+        "dotnet": ["--particle-samples"]
       }
     },
     {
@@ -6997,11 +7135,22 @@
       "ui": ["--target-renderers", "--not-drawn", "--quality-view"],
       "tests": {
         "dotnet": ["--engine-renderers", "--package-needs", "--target-renderers", "--not-drawn", "--quality-view", "--project-settings", "--preview-protocol"],
-        "ctest": ["liberafx_renderer_level_tests"],
-        "godot": ["quality_branch_smoke"],
-        "unreal": ["Libera.Runtime.RendererInUse", "Libera.Runtime.FluidOffAtLevel", "Libera.Runtime.RendererChanges", "Libera.Runtime.GpuPartBelowSm5", "Libera.Editor.Spawnable.RendererCheck"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFxAuthoredRuntimeVerification.RunBatch", "LiberaFx.Unity.Editor.LiberaRendererCheckVerification.Run"]
+        "ctest": ["liberafx_renderer_level_tests"]
       },
+      "questions": {
+        "renderer_check": {
+          "godot": ["compatibility_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaRendererCheckVerification.Run"],
+          "unreal": ["Libera.Editor.Spawnable.RendererCheck"],
+          "byHand": "each engine's own importer and assets"
+        },
+        "renderer_changes": {
+          "unreal": ["Libera.Runtime.RendererChanges", "Libera.Runtime.RendererInUse"],
+          "byHand": "runs in the engine's own threads and frame",
+          "without": {"godot": "Unreal's editor changes the renderer of a world", "unity": "Unreal's editor changes the renderer of a world"}
+        }
+      },
+      "alsoAsks": ["quality_branch", "authored_phases", "compatibility"],
       "smoke": {
         "dotnet": ["--engine-renderers"]
       }
@@ -7077,25 +7226,31 @@
       "dependsOn": ["graph-model", "spawnable-package"],
       "ui": ["--resource-workspace", "--resource-lists", "--asset-references"],
       "tests": {
-        "dotnet": ["--engine-resources", "--resource-identity", "--asset-references", "--resource-workspace", "--resource-lists", "--asset-render", "--missing-assets", "--asset-pick"],
-        "godot": ["asset_pick_play_smoke", "identity_protocol_smoke"],
-        "unreal": [
-          "Libera.Editor.Resources.Identity",
-          "Libera.Editor.Resources.SourceProjectPath",
-          "Libera.Editor.Spawnable.AssetFilters",
-          "Libera.Editor.Spawnable.ReimportFixture",
-          "Libera.Editor.Effect.ViewportAssetPlacement"
-        ],
-        "unity": [
-          "LiberaFx.Unity.Editor.LiberaFxResourceIdentityVerification.RunBatch",
-          "LiberaFx.Unity.Editor.LiberaFxResourceIdentityVerification.RunMappedPackageWssBatch",
-          "LiberaFx.Unity.Editor.LiberaFxUnifiedImportVerification.RunBatch"
-        ]
+        "dotnet": ["--engine-resources", "--resource-identity", "--asset-references", "--resource-workspace", "--resource-lists", "--asset-render", "--missing-assets", "--asset-pick"]
       },
+      "questions": {
+        "asset_identity": {
+          "godot": ["asset_pick_play_smoke", "identity_protocol_smoke"],
+          "unity": ["LiberaFx.Unity.Editor.LiberaFxResourceIdentityVerification.RunBatch"],
+          "unreal": ["Libera.Editor.Resources.Identity", "Libera.Editor.Resources.SourceProjectPath"],
+          "byHand": "each engine's own importer and assets"
+        },
+        "import": {
+          "unity": ["LiberaFx.Unity.Editor.LiberaFxUnifiedImportVerification.RunBatch"],
+          "unreal": ["Libera.Editor.Spawnable.ReimportFixture", "Libera.Editor.Spawnable.AssetFilters"],
+          "byHand": "each engine's own importer and assets",
+          "open": {"godot": "a package imported again"}
+        },
+        "place_in_level": {
+          "unreal": ["Libera.Editor.Effect.ViewportAssetPlacement"],
+          "byHand": "each engine's own importer and assets",
+          "without": {"godot": "Unreal's asset is dragged into a level", "unity": "Unreal's asset is dragged into a level"}
+        }
+      },
+      "alsoAsks": ["preview_connection"],
+      "smokeQuestions": ["import", "asset_identity"],
       "smoke": {
-        "dotnet": ["--engine-resources", "--resource-identity", "--missing-assets"],
-        "unreal": ["Libera.Editor.Resources.Identity"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFxUnifiedImportVerification.RunBatch"]
+        "dotnet": ["--engine-resources", "--resource-identity", "--missing-assets"]
       }
     },
     {
@@ -7262,15 +7417,7 @@
       ],
       "dependsOn": ["graph-editor", "editor-shell"],
       "tests": {
-        "dotnet": [
-          "--cpu-particle-documentation",
-          "--editor-documentation",
-          "--fluid-2d-documentation",
-          "--gpu-documentation",
-          "--point-set-documentation",
-          "--ribbon-documentation",
-          "--source-batch-contracts"
-        ]
+        "dotnet": ["--cpu-particle-documentation", "--editor-documentation", "--fluid-2d-documentation", "--gpu-documentation", "--point-set-documentation", "--ribbon-documentation", "--source-batch-contracts"]
       },
       "smoke": {
         "dotnet": ["--editor-documentation"]
@@ -7354,6 +7501,10 @@
     {"kind": "godot", "name": "material_parameter_timing_smoke", "reason": "manual measurement, under the measure lock"},
     {"kind": "unity", "name": "LiberaFx.Unity.Editor.LiberaFakeLightsVerification.MeasureUrp", "reason": "manual measurement, under the measure lock"},
     {"kind": "unity", "name": "LiberaFx.Unity.Editor.LiberaMaterialParameterTiming.Run", "reason": "manual measurement, under the measure lock"},
-    {"kind": "unity", "name": "LiberaFx.Unity.Editor.LiberaProceduralPixelCost.Run", "reason": "manual measurement, under the measure lock"}
+    {"kind": "unity", "name": "LiberaFx.Unity.Editor.LiberaProceduralPixelCost.Run", "reason": "manual measurement, under the measure lock"},
+    {"kind": "unreal", "name": "Libera.Runtime.Benchmark.MaterialParameters", "reason": "manual measurement, under the measure lock"},
+    {"kind": "unreal", "name": "Libera.Runtime.Benchmark.PerView", "reason": "manual measurement, under the measure lock"},
+    {"kind": "unreal", "name": "Libera.Runtime.GpuChildren.Timings", "reason": "manual measurement, under the measure lock"},
+    {"kind": "unreal", "name": "Libera.Runtime.GpuPoolScope.Timings", "reason": "manual measurement, under the measure lock"}
   ]
 }

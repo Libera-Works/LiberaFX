@@ -10,22 +10,12 @@ namespace LiberaFx.Unity.Editor
 {
     public static class LiberaFxModelDrawVerification
     {
-        public static void RunBatch() => Run(false);
-        public static void RunMaterialAnimationBatch() => Run(true);
-
-        private static void Run(bool materialAnimation)
+        public static void RunBatch()
         {
             RequireIsolatedProject();
             var directory = Environment.GetEnvironmentVariable("LIBERAFX_MODEL_DRAW_FIXTURE_DIR");
-            // A run of both batches in one Editor names the material fixture's own directory.
-            var materialDirectory = Environment.GetEnvironmentVariable("LIBERAFX_MATERIAL_DRAW_FIXTURE_DIR");
-            if (materialAnimation && !string.IsNullOrEmpty(materialDirectory))
-            {
-                directory = materialDirectory;
-            }
             Require(Path.IsPathRooted(directory ?? ""), "Supply the absolute compiler-produced model fixture directory.");
-            var folder = materialAnimation ? "Assets/LiberaFxMaterialSample" : "Assets/LiberaFxModelDrawSample";
-            var name = materialAnimation ? "MaterialPulse" : "Cube";
+            const string folder = "Assets/LiberaFxModelDrawSample", name = "Cube";
             Require(!AssetDatabase.IsValidFolder(folder), "Refusing to overwrite an existing ModelDraw sample.");
             var bytes = File.ReadAllBytes(Path.Combine(directory, name + ".lfxp"));
             Require(bytes.Length <= 1024 * 1024, "Unexpected model fixture size.");
@@ -33,29 +23,26 @@ namespace LiberaFx.Unity.Editor
             Require(shader, "The built-in Unlit/Color shader is unavailable.");
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var material = new Material(shader);
-            var modelDefault = materialAnimation ? new Material(shader) { color = Color.red } : material;
             var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
             var package = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             var primitive = GameObject.CreatePrimitive(PrimitiveType.Cube);
             primitive.SetActive(false);
             Object.DestroyImmediate(primitive.GetComponent<Collider>());
-            primitive.GetComponent<MeshRenderer>().sharedMaterial = modelDefault;
+            primitive.GetComponent<MeshRenderer>().sharedMaterial = material;
             var mesh = primitive.GetComponent<MeshFilter>().sharedMesh;
             var serialized = new SerializedObject(bindings);
             var assets = serialized.FindProperty("renderAssets");
             assets.arraySize = 1;
             var model = assets.GetArrayElementAtIndex(0);
-            model.FindPropertyRelative("assetIdentity").stringValue = materialAnimation
-                ? "/Engine/BasicShapes/Cube.Cube" : "/Game/LiberaFxSamples/Cube.Cube";
+            model.FindPropertyRelative("assetIdentity").stringValue = "/Game/LiberaFxSamples/Cube.Cube";
             model.FindPropertyRelative("mesh").objectReferenceValue = mesh;
             var defaults = model.FindPropertyRelative("defaultMaterials");
             defaults.arraySize = 1;
-            defaults.GetArrayElementAtIndex(0).objectReferenceValue = modelDefault;
+            defaults.GetArrayElementAtIndex(0).objectReferenceValue = material;
             var materials = serialized.FindProperty("materials");
             materials.arraySize = 1;
             var binding = materials.GetArrayElementAtIndex(0);
-            binding.FindPropertyRelative("assetIdentity").stringValue = materialAnimation
-                ? "/Game/LiberaFxMaterialSample/PulseMaterial.PulseMaterial" : "builtin:unlit-color";
+            binding.FindPropertyRelative("assetIdentity").stringValue = "builtin:unlit-color";
             binding.FindPropertyRelative("material").objectReferenceValue = material;
             binding.FindPropertyRelative("tintPropertyName").stringValue = "_Color";
             var mappings = binding.FindPropertyRelative("parameterMappings");
@@ -102,31 +89,15 @@ namespace LiberaFx.Unity.Editor
             try
             {
                 camera.targetTexture = target;
-                void Capture(int time)
-                {
-                    camera.Render();
-                    RenderTexture.active = target;
-                    pixels.ReadPixels(new Rect(0, 0, 256, 256), 0, 0);
-                    pixels.Apply();
-                    LiberaTestCapture.Save(pixels, "pixels");
-                    var center = pixels.GetPixel(128, 128);
-                    Require(center.b > 0.5f && (materialAnimation
-                        ? time == 2 ? center.r < 0.08f && center.g < 0.08f
-                            : time == 1 ? center.r > 0.25f && center.r < center.b * 0.95f
-                            : center.r > 0.6f && center.g > 0.6f
-                        : center.g > center.r * 1.2f && center.b > center.r * 1.3f),
-                        "The camera did not render the graph-authored color at " + time + ": " + center);
-                    File.WriteAllBytes(Path.Combine(directory, name + ".Unity" +
-                        (materialAnimation ? "." + time : "") + ".png"), pixels.EncodeToPNG());
-                }
-                if (materialAnimation)
-                {
-                    SampleAnimation(component, draw, Capture);
-                }
-                else
-                {
-                    Capture(0);
-                }
+                camera.Render();
+                RenderTexture.active = target;
+                pixels.ReadPixels(new Rect(0, 0, 256, 256), 0, 0);
+                pixels.Apply();
+                LiberaTestCapture.Save(pixels, "pixels");
+                var center = pixels.GetPixel(128, 128);
+                Require(center.b > 0.5f && center.g > center.r * 1.2f && center.b > center.r * 1.3f,
+                    "The camera did not render the graph-authored color: " + center);
+                File.WriteAllBytes(Path.Combine(directory, name + ".Unity.png"), pixels.EncodeToPNG());
             }
             finally
             {
@@ -138,9 +109,8 @@ namespace LiberaFx.Unity.Editor
             }
             Require(component.RenderStatistics.activeSubmissions == 0 && !component.InspectDrawNodes().Any(),
                 "Stopping the effect retained its model renderer.");
-            AssetDatabase.CreateFolder("Assets", materialAnimation ? "LiberaFxMaterialSample" : "LiberaFxModelDrawSample");
+            AssetDatabase.CreateFolder("Assets", "LiberaFxModelDrawSample");
             AssetDatabase.CreateAsset(material, folder + "/" + name + "Material.mat");
-            if (materialAnimation) AssetDatabase.CreateAsset(modelDefault, folder + "/ModelDefault.mat");
             AssetDatabase.CreateAsset(bindings, folder + "/" + name + "Bindings.asset");
             AssetDatabase.CreateAsset(package, folder + "/" + name + "Package.asset");
             primitive.SetActive(true);
@@ -148,18 +118,14 @@ namespace LiberaFx.Unity.Editor
             Object.DestroyImmediate(primitive);
             AssetDatabase.SaveAssets();
             Require(EditorSceneManager.SaveScene(scene, folder + "/" + name + ".unity"), "Could not save the demo scene.");
-            VerifySavedScene(materialAnimation);
+            VerifySavedScene();
             Debug.Log("LIBERA FX authored ModelDraw rendered; open " + folder + "/" + name + ".unity and press Play.");
         }
 
-        public static void VerifySavedScene() => VerifySavedScene(false);
-        public static void VerifySavedMaterialAnimation() => VerifySavedScene(true);
-
-        private static void VerifySavedScene(bool materialAnimation)
+        public static void VerifySavedScene()
         {
             RequireIsolatedProject();
-            var scene = EditorSceneManager.OpenScene(materialAnimation
-                ? "Assets/LiberaFxMaterialSample/MaterialPulse.unity" : "Assets/LiberaFxModelDrawSample/Cube.unity");
+            var scene = EditorSceneManager.OpenScene("Assets/LiberaFxModelDrawSample/Cube.unity");
             LiberaFxEffect component = null;
             foreach (var root in scene.GetRootGameObjects())
             {
@@ -174,42 +140,14 @@ namespace LiberaFx.Unity.Editor
                 Require(component.Play() == NativeResult.Ok, "The saved package/bindings cannot play: " + component.LastError);
                 var draw = component.InspectDrawNodes().Single();
                 Require(draw.Submissions.Single().enabled, "The saved scene did not recreate its model draw.");
-                if (materialAnimation)
-                {
-                    SampleAnimation(component, draw);
-                }
-                else
-                {
-                    var color = draw.Submissions.Single().properties.GetColor("_Color");
-                    Require(Mathf.Abs(color.r - 0.15f) < 0.001f && Mathf.Abs(color.g - 0.65f) < 0.001f &&
-                        Mathf.Abs(color.b - 1) < 0.001f, "The saved bindings lost the authored Color mapping.");
-                }
+                var color = draw.Submissions.Single().properties.GetColor("_Color");
+                Require(Mathf.Abs(color.r - 0.15f) < 0.001f && Mathf.Abs(color.g - 0.65f) < 0.001f &&
+                    Mathf.Abs(color.b - 1) < 0.001f, "The saved bindings lost the authored Color mapping.");
             }
             finally { component.Stop(); }
             Selection.activeGameObject = component.gameObject;
             SceneView.lastActiveSceneView?.LookAt(Vector3.zero, Quaternion.Euler(25, -35, 0), 4);
             Debug.Log("LIBERA FX saved ModelDraw scene reload verified.");
-        }
-
-        private static void SampleAnimation(LiberaFxEffect component, ILiberaFxDrawInspection draw,
-            Action<int> capture = null)
-        {
-            // #135: without a capture nothing renders between the samples, so the card would count as unseen and keep
-            // its time-0 material values; the reloaded scene reads them with the skip off.
-            component.SkipUnseenDraws = capture != null;
-            foreach (var time in new[] { 0, 1, 2, 4 })
-            {
-                LiberaEffectFrames.To(component, time);
-                Require(string.IsNullOrEmpty(component.LastError) && Math.Abs(component.EffectTime - time) < 1e-8 &&
-                    component.InspectDrawNodes().SingleOrDefault() == draw && draw.Submissions.Single().enabled,
-                    "Forward animation must retain its model renderer: " + component.LastError);
-                var actual = draw.Submissions.Single().properties.GetColor("_Color");
-                var expected = (float)(0.5 + 0.5 * Math.Cos(Math.PI / 2 * time));
-                Require(Mathf.Abs(actual.r - expected) < 0.001f && Mathf.Abs(actual.g - expected) < 0.001f &&
-                    Mathf.Abs(actual.b - 1) < 0.001f && Mathf.Abs(actual.a - 1) < 0.001f,
-                    "Compiled graph did not drive the material at " + time + ": " + actual);
-                capture?.Invoke(time);
-            }
         }
 
         private static void RequireIsolatedProject()

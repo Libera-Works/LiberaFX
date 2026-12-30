@@ -118,12 +118,10 @@ size = Draw scale only, GPU ribbon width × units, padding and sort offset × un
   Probe particles 1 and 2 m from an owner with scale 2 that moves +x at 1 m/s, reading a 1 m box Field (Distance,
   Nearest, Inside, Force), drawn as sprites sized `Size × camera distance × 0.05`. The writer plays it under the Unity
   and Unreal bases and requires equal readings; units.txt holds them.
-  * Godot `units_smoke` (forward_plus): readings, draw box centre (x = 6 m), spacing and sprite size. The size check
-    fails on the pre-#162 Godot CPU particles (half size: distance measured in the owner's scaled space).
+  * `Tests/Engines/units.py` plays it in every engine: readings, places and heights of the sprites.
   * Unity `LiberaUnitsVerification`: readings and each uploaded sprite's centre (5 and 7 m) and height, at 1 and 100
     units per metre.
-  * Unreal `Libera.Runtime.Units` (`-LiberaUnitsFixtures`): readings, CPU sprite primitive box (cm → m).
-  * Unreal `Libera.Runtime.DecalUnits` (not `Units.Decal`: Unreal would then treat `Libera.Runtime.Units` as a group and skip it): units-decal.lfxp (Reference Magic Circle) — the engine decal's half size is
+  * Unreal `Libera.Runtime.DecalUnits`: units-decal.lfxp (Reference Magic Circle) — the engine decal's half size is
     the Render Graph size in metres × 50 cm (`decal x y z` in units.txt); then `ConvertEffectToWorld` /
     `EffectLocationToWorld` for a position, vector and transform.
 * Core `spatialGameIo` also checks `effectToWorld` (O added to positions and transforms only).

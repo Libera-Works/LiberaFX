@@ -118,11 +118,11 @@ inline void WaitForShaders()
 }
 
 // The receiver ground of Libera.Runtime.VisualDecalSoft: black, rough, no specular. It shows nothing itself.
-inline UMaterial* MakeGround()
+inline UMaterial* MakeGround(bool white = false)
 {
     auto* material = NewObject<UMaterial>(GetTransientPackage(), NAME_None, RF_Transient);
     auto* black = NewObject<UMaterialExpressionConstant3Vector>(material);
-    black->Constant = FLinearColor(0, 0, 0);
+    black->Constant = white ? FLinearColor::White : FLinearColor::Black;
     auto* rough = NewObject<UMaterialExpressionConstant>(material);
     rough->R = 1;
     auto* specular = NewObject<UMaterialExpressionConstant>(material);
@@ -162,12 +162,21 @@ struct FScopeView
 
     void Open(UWorld& world, const FVector& eye, const FRotator& rotation)
     {
-        Eye = eye;
+        Sun(world);
+        OpenView(world, eye, rotation);
+    }
+
+    static void Sun(UWorld& world)
+    {
         auto* sun = world.SpawnActor<ADirectionalLight>(FVector::ZeroVector, FRotator(-90, 0, 0));
         sun->GetLightComponent()->SetMobility(EComponentMobility::Movable);
         sun->GetLightComponent()->SetIntensity(UE_PI);
         sun->GetLightComponent()->SetCastShadows(false);
+    }
 
+    void OpenView(UWorld& world, const FVector& eye, const FRotator& rotation)
+    {
+        Eye = eye;
         auto* capture = world.SpawnActor<ASceneCapture2D>();
         capture->SetActorLocationAndRotation(eye, rotation);
         View = capture->GetCaptureComponent2D();
@@ -207,13 +216,13 @@ struct FScopeView
         Ground(*scene.World, plane, scene.World3(0, 0, 0), unitsPerMetre);
     }
 
-    static void Ground(UWorld& world, UStaticMesh* plane, const FVector& at, double unitsPerMetre)
+    static void Ground(UWorld& world, UStaticMesh* plane, const FVector& at, double unitsPerMetre, bool white = false)
     {
         auto* ground = world.SpawnActor<AStaticMeshActor>(at, FRotator::ZeroRotator);
         ground->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
         ground->GetStaticMeshComponent()->SetStaticMesh(plane);
         ground->SetActorScale3D(FVector(30 * unitsPerMetre / 100));
-        ground->GetStaticMeshComponent()->SetMaterial(0, MakeGround());
+        ground->GetStaticMeshComponent()->SetMaterial(0, MakeGround(white));
     }
 
     // The picture, twice: the first capture after a shader finished compiling may still use the fallback.

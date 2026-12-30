@@ -122,7 +122,7 @@ support.
 
 On Windows, Unreal 5.7 passed the `Libera.GPU.Compute` suite on both D3D11
 and D3D12/SM6, including spawn/update, and canonical math and noise
-readback. `Libera.GPU.Render.BillboardFramebuffer` also passed on both RHIs.
+readback. The check of a billboard (now the shared `Tests/Engines/billboards.py`) also passed on both RHIs.
 D3D12 diagnostic readback submits the RHI work before polling for completion;
 production dispatch does not wait on these diagnostic fences.
 

@@ -9,7 +9,7 @@ namespace LiberaFx.Tests;
 // A Direct Draw whose Draw Matrix becomes singular (scale 0: a thing that shrinks away; one axis 0: a flattened one)
 // goes on playing. Graph(): one Direct Draw per renderer and matrix; each scale falls from 1 to 0 in the first second
 // and stays there; two sprites that grow with Time show that a Render Graph's time runs (#368). Here: the host and the Render Graphs of every renderer in Core. The engines play the same effect
-// (direct-shrink.lfxp): Godot direct_shrink_smoke, Unreal and Unity beside their Direct Draw model checks.
+// (direct-shrink.lfxp): Tests/Engines/direct_draw.py.
 internal static class DirectDrawShrinkTests
 {
     private static readonly string[] Renderers =

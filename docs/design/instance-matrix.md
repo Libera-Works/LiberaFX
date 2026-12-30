@@ -63,8 +63,7 @@ build skips, sort and bounds follow it.
   unconnected one answers identity.
 - Engines: `instance-lod.lfxp` (DrawOrderTests.InstanceMatrix.cs): the owner stands far away; "Here" (pin
   unconnected) and "There" (pin = effect (3, 0, 30)) draw only nearer than 20 m. A camera 5 m from the origin sees Here
-  and not There; one 5 m from There sees There. Godot `instance_lod_smoke`, Unreal `Libera.Runtime.InstanceMatrix`
-  (also: one proxy's bounds centred at each anchor, none at the owner), Unity `LiberaInstanceMatrixVerification`.
+  and not There; one 5 m from There sees There. Every engine: `Tests/Engines/instance_matrix.py`.
 
 ## Samples
 

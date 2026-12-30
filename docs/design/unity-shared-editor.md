@@ -60,9 +60,9 @@ mistaken for a failure that comes and goes.
 
 ## Covered by groups
 
-`LiberaFluid2DAllVerification.Run` runs seven other entries one after another in one editor. A group does the same in a changing order. So its entry names the
-seven in `"coveredByGroups"`, and it is left out while groups are on and all seven run. The full run before `main` has `LIBERAFX_UNITY_GROUPS=off`: there it runs,
-in its fixed order. It also runs when it is asked for by name without all seven.
+An entry can run several other entries one after another in one editor. A group does the same in a changing order. So such an entry names them
+in `"coveredByGroups"`, and it is left out while groups are on and all of them run. The full run before `main` has `LIBERAFX_UNITY_GROUPS=off`: there it
+runs, in its fixed order. It also runs when it is asked for by name without all of them. No entry does so since #602: the fluids that did are shared tests.
 
 ## Each one alone
 

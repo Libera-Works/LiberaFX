@@ -149,7 +149,7 @@ class Pages:
 
 
 GENERATED = (
-    Pages(('docs/design/feature-graph.md',), 'Tools/Write-FeatureGraph.py', ('Tools/test-features.json', 'Editor/Assets/Translations')),
+    Pages(('docs/design/feature-graph.md',), 'Tools/Write-FeatureGraph.py', ('Tools/test-features.json', 'Tools/liberatools/questions.py', 'Editor/Assets/Translations')),
     Pages(('docs/site/node-reference.md', 'docs/site/ja/node-reference.md'), 'Tools/Generate-NodeReference.py',
           ('Tools/Write-NodeAvailability.py', 'Editor/Assets/Nodes', 'Editor/Assets/Enums', 'Editor/Assets/Modules/manifest.json',
            'Editor/Assets/Translations'), ('docs/site',)),

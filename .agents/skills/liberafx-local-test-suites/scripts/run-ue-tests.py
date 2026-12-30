@@ -57,8 +57,6 @@ FIXTURES = {
     'LiberaSignalValueFixture': 'gameio/SignalValueGameIo.lfxp',
     'LiberaRootGameIoFixture': 'gameio/RootGameIo.lfxp',
     'LiberaGpuParticleSortFixture': 'gpu-particle-sort.json',
-    'LiberaGpuProceduralModelFixture': 'gpu-procedural-model.lfxp',
-    'LiberaDrivenModelMaterialFixture': 'driven-gpu-model.lfxp',
     'LiberaDirectModelFixture': 'direct-model.lfxp',
     'LiberaDirectRibbonFixture': 'direct-ribbon.lfxp',
     'LiberaCpuSpriteParityPackage': 'comparison/engine-fountain-sim-1k.lfxp',
@@ -108,8 +106,7 @@ RENDERERS = {
 GAME = ['-game', '-featureleveles31']
 RENDERER_IN_USE = 'Libera.Runtime.RendererInUse'
 # #543: what draws GPU particles with shaders of the plugin, and the questions that every engine answers.
-SM5_TESTS = ['Libera.EngineTests', 'Libera.Runtime.ParticleMaterial.RealRhi', 'Libera.Runtime.Procedural.RealRhi', 'Libera.Editor.GpuProceduralModel',
-             'Libera.Editor.GpuRibbonMaterial']
+SM5_TESTS = ['Libera.EngineTests', 'Libera.Editor.GpuRibbonMaterial']
 # Where tests write, in the work folder.
 OUTPUTS = {
     'LiberaEngineTestsOutput': 'engine-tests',

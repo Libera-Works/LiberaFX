@@ -1106,8 +1106,8 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
     for a still and a moving owner, the Emitter Matrix fountain, an Engine Mesh Point Set and an explicit origin,
     World Position round trip); `--world-fields` (exchange a million units away equals the exchange at zero);
     `--signal-timeline` (a Delay started a day in fires on its frame); world-anchored (an Owner-Matrix effect with an
-    unconnected Emitter and Draw Matrix reads exactly `T(-O)`, `O + (-O) = 0`); UE `Libera.Runtime.LargeWorld.FarOriginPlacement`;
-    Godot `far_origin_smoke`, `math_determinism_smoke`; Unity `LiberaFxLargeWorldVerification.Run` / `RunMathDeterminism`.
+    unconnected Emitter and Draw Matrix reads exactly `T(-O)`, `O + (-O) = 0`); every engine:
+    `Tests/Engines/far_origin.py`; Godot `math_determinism_smoke`; Unity `LiberaFxLargeWorldVerification.RunMathDeterminism`.
   - Engine clocks: engines sum float frame deltas, so a host time lands off the tick grid. "Earlier" is judged in ticks
     (a summed time just below the stored grid time with a zero delta is accepted), and per-frame deltas, as
     differences of tick-grid times, may be a tick above the authored step: fluid substep counts ignore a relative
