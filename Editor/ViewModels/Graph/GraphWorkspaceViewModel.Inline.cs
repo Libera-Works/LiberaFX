@@ -90,9 +90,18 @@ public sealed partial class GraphWorkspaceViewModel
         }
     }
 
+    internal void ReportHiddenGraphRemoved(string names)
+    {
+        SetConnectionStatus("Messages.HiddenGraphRemoved", names);
+        if (!ReferenceEquals(_document, this))
+        {
+            _document.SetConnectionStatus("Messages.HiddenGraphRemoved", names);
+        }
+    }
+
     // Every existing editing command goes through this gate, including MCP/non-UI commands.
     // History captures the full document only after the edited level has been merged.
-    private void ExecuteEdit(IUndoableCommand command, bool containingInstanceValue = false,
+    internal void ExecuteEdit(IUndoableCommand command, bool containingInstanceValue = false,
         ResourceIdentityDocument? updatedResourceIdentities = null)
     {
         Dispatcher.UIThread.VerifyAccess();
@@ -129,7 +138,10 @@ public sealed partial class GraphWorkspaceViewModel
             }
             catch
             {
-                _document.RestoreState(before);
+                if (command is not ReplaceGraphSnapshotCommand || !ReferenceEquals(_document._rootSnapshot, before))
+                {
+                    _document.RestoreState(before);
+                }
                 throw;
             }
         }));

@@ -69,6 +69,7 @@
   "Messages.BoundaryType.NotHere": "{0} cannot have this type in {1}.",
   "Messages.BoundaryType.History": "Change the type of {0} to {1}",
   "Messages.OuterWiresRemoved": "Outside this graph a wire was removed too, because its pin is gone: {0}. Undo brings it back.",
+  "Messages.HiddenGraphRemoved": "The edit was refused because {0} would be lost.",
   "Messages.MaterialTextureUnwired": "{0} samples texture {1}, but nothing is wired to its pin Texture {1}. Wire a Procedural Texture to it, or remove the Texture Sample inside.",
   "Messages.PendingConnectionDeleted": "The pending connection was cancelled because its node was deleted.",
   "Messages.UnknownEnumValue": "Unknown ({0})",

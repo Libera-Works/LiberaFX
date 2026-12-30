@@ -4,12 +4,16 @@ using Avalonia.Controls;
 using Avalonia.VisualTree;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Assets;
+using LiberaFx.Services.Project;
+using LiberaFx.Services.Settings;
+using LiberaFx.Services.Sprite;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Main;
 using LiberaFx.Views.Graph;
 
-/// <summary>#603: no canvas shows a scope's Field, Topology and Attribute graphs or a particle's Connect cards. An edit of the canvas
-/// keeps them, and one that somebody took away stays away.</summary>
+/// <summary>#603/#604: no canvas shows a scope's Field, Topology and Attribute graphs or a particle's Connect cards. An edit of the canvas
+/// keeps them, a faulty edit that would lose one while its owner stays is refused, and meant removals still work.</summary>
 internal static class HiddenGraphTests
 {
     public static void Run()
@@ -18,7 +22,10 @@ internal static class HiddenGraphTests
         BakesKeepThem();
         WhatIsRemovedStaysRemoved();
         DragIntoAGroup();
-        Console.WriteLine("Hidden graphs: kept by edits, bakes and a drag, and gone when they are removed.");
+        FaultyEditIsRefused();
+        MeantRemovalsWork();
+        UndoAndRedoAreNotChecked();
+        Console.WriteLine("Hidden graphs: kept by edits, bakes and a drag, refused when lost on fault, and gone when meant.");
     }
 
     private static readonly GraphLayer[] Layers = [GraphLayer.Field, GraphLayer.Topology, GraphLayer.Attribute];
@@ -203,6 +210,276 @@ internal static class HiddenGraphTests
             window.Close();
             main.DisposeStorageFiles();
         }
+    }
+
+    private static GraphSnapshot RemoveNodeById(GraphSnapshot snapshot, Guid id) => snapshot with
+    {
+        Nodes = snapshot.Nodes
+            .Where(node => node.Id != id)
+            .Select(node => node.ChildGraph is { } child ? node with { ChildGraph = RemoveNodeById(child, id) } : node)
+            .ToArray(),
+        Connections = snapshot.Connections
+            .Where(edge => edge.SourceNodeId != id && edge.TargetNodeId != id)
+            .ToArray()
+    };
+
+    private static void FaultyEditIsRefused()
+    {
+        var localization = LocalizationService.Shared;
+        var originalLanguage = localization.SelectedLanguage;
+        try
+        {
+            foreach (var (languageId, expectedText) in new[] { ("en", "would be lost"), ("ja", "が失われるため") })
+            {
+                localization.SelectedLanguage = localization.Languages.Single(item => item.Id == languageId);
+                var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+                var particleId = Fill(graph);
+                Require(graph.UsePreviewMotionGraph(), "Motion graph is created.");
+                var spawnableId = graph.CreateNode(GraphNodeKind.SpawnableGroup).Id;
+                Require(graph.EnterLocalFieldGraph([spawnableId]), "Spawnable Local Field opens.");
+                Require(graph.EnterLocalTopologyGraph([spawnableId]), "Spawnable Local Topology opens.");
+                graph.EnterLayer(GraphLayer.Effect);
+
+                var floatNode = graph.CreateNode(GraphNodeKind.Float);
+                var addNode = graph.CreateNode(GraphNodeKind.Add);
+                Require(graph.TryConnectNodes(floatNode, addNode, out _), "Nodes connect.");
+                var wire = graph.Connections.Single(edge => edge.Source == floatNode && edge.Target == addNode);
+                graph.SetSelection([floatNode], [wire]);
+
+                var before = graph.CreateSnapshot();
+                var spawnable = before.Nodes.Single(node => node.Id == spawnableId);
+                var particle = graph.ParticleAt([], particleId)!;
+                var connectStage = ParticleConnect.Stage(particle)!;
+                var topoCard = ParticleConnect.Topologies(particle).Single();
+                var constraintCard = ParticleConnect.Constraints(particle).Single();
+                var motionLabel = localization.Get("Layers.PreviewMotion");
+
+                var targets = new (Guid Id, string ExpectedName)[]
+                {
+                    (GraphLayers.Find(before, GraphLayer.Field)!.Id, "World Field"),
+                    (GraphLayers.Find(before, GraphLayer.Topology)!.Id, "World Topology"),
+                    (GraphLayers.Find(before, GraphLayer.Attribute)!.Id, "Attribute Graph"),
+                    (GraphLayers.LocalField(before)!.Id, "Local Field"),
+                    (GraphLayers.LocalTopology(before)!.Id, "Local Topology"),
+                    (PreviewMotionGraph.Find(before)!.Id, motionLabel),
+                    (GraphLayers.LocalField(spawnable.ChildGraph!)!.Id, "Local Field"),
+                    (GraphLayers.LocalTopology(spawnable.ChildGraph!)!.Id, "Local Topology"),
+                    (connectStage.Id, "Connect"),
+                    (topoCard.Id, "Topology Graph"),
+                    (constraintCard.Id, "Constraint")
+                };
+
+                var historyBeforeId = graph.History.CurrentNodeId;
+                var historyCount = graph.History.GetItems().Count;
+                var canUndo = graph.History.CanUndo;
+                var canRedo = graph.History.CanRedo;
+                var nodeCount = graph.Nodes.Count;
+                var wireCount = graph.Connections.Count;
+
+                foreach (var (id, expectedName) in targets)
+                {
+                    var faulty = RemoveNodeById(before, id);
+                    InvalidOperationException? thrown = null;
+                    try
+                    {
+                        graph.ExecuteEdit(new ReplaceGraphSnapshotCommand(graph, before, faulty, "Faulty edit"));
+                    }
+                    catch (InvalidOperationException ex)
+                    {
+                        thrown = ex;
+                    }
+                    Require(thrown is not null, $"Removing {expectedName} ({languageId}) should be refused.");
+                    Require(thrown!.Message.Contains(expectedName, StringComparison.Ordinal) &&
+                        thrown.Message.Contains(expectedText, StringComparison.Ordinal),
+                        $"Unexpected message ({languageId}) for {expectedName}: {thrown.Message}");
+                    Require(graph.ConnectionStatus == thrown.Message,
+                        $"Status bar should show refused message ({languageId}): '{graph.ConnectionStatus}' vs '{thrown.Message}'");
+                    Require(GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()),
+                        $"Document changed after refused removal of {expectedName}.");
+                    Require(graph.Nodes.Count == nodeCount && graph.Connections.Count == wireCount,
+                        "Visible graph items changed after refusal.");
+                    Require(graph.SelectedNodes.Select(node => node.Id).SequenceEqual([floatNode.Id]) &&
+                        graph.SelectedConnections.SequenceEqual([wire]),
+                        $"Selection changed after refused removal of {expectedName}.");
+                    Require(graph.History.CurrentNodeId == historyBeforeId &&
+                        graph.History.GetItems().Count == historyCount &&
+                        graph.History.CanUndo == canUndo &&
+                        graph.History.CanRedo == canRedo,
+                        $"History changed after refused removal of {expectedName}.");
+                }
+
+                // Direct History.Execute also refuses without mutating document or adding history.
+                InvalidOperationException? directThrown = null;
+                var faultyRoot = RemoveNodeById(before, GraphLayers.Find(before, GraphLayer.Field)!.Id);
+                try { graph.History.Execute(new ReplaceGraphSnapshotCommand(graph, before, faultyRoot, "Direct faulty")); }
+                catch (InvalidOperationException ex) { directThrown = ex; }
+                Require(directThrown is not null && graph.History.CurrentNodeId == historyBeforeId &&
+                    GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()),
+                    "Direct ReplaceGraphSnapshotCommand execution also refuses without mutating history.");
+
+                // Deleting the owner along with its hidden containers succeeds.
+                var dropParticle = RemoveNodeById(before, particleId);
+                graph.ExecuteEdit(new ReplaceGraphSnapshotCommand(graph, before, dropParticle, "Delete particle owner"));
+                Require(graph.History.Undo(), "Valid owner deletion can be undone.");
+                var dropSpawnable = RemoveNodeById(before, spawnableId);
+                graph.ExecuteEdit(new ReplaceGraphSnapshotCommand(graph, before, dropSpawnable, "Delete spawnable owner"));
+            }
+        }
+        finally
+        {
+            localization.SelectedLanguage = originalLanguage;
+        }
+    }
+
+    private static void MeantRemovalsWork()
+    {
+        var folder = Path.Combine(AppDataDirectory.Root, "hidden-meant-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(folder);
+        try
+        {
+            // 1. RemoveConnectCard: partial card removal, then last card removal (also drops ParticleConnectLayer).
+            var connectGraph = new GraphWorkspaceViewModel(new UndoRedoManager());
+            var particleId = Fill(connectGraph);
+            var topoId = ParticleConnect.Topologies(connectGraph.ParticleAt([], particleId)!).Single().Id;
+            var constraintId = ParticleConnect.Constraints(connectGraph.ParticleAt([], particleId)!).Single().Id;
+            connectGraph.RemoveConnectCard([], particleId, constraintId);
+            Require(ParticleConnect.Cards(connectGraph.ParticleAt([], particleId)!).Count == 1, "Constraint card removed.");
+            connectGraph.RemoveConnectCard([], particleId, topoId);
+            var afterConnectRemoved = connectGraph.ParticleAt([], particleId)!;
+            Require(ParticleConnect.Stage(afterConnectRemoved) is null && ParticleConnect.Cards(afterConnectRemoved).Count == 0,
+                "Removing last Connect card removes ParticleConnectLayer while particle remains.");
+
+            // 2. MakeEffectUnique: extracts shape cards from Effect node's AttributeLayer and removes that AttributeLayer.
+            var shapeChild = new GraphWorkspaceViewModel(new UndoRedoManager());
+            shapeChild.EnterLayer(GraphLayer.Attribute);
+            var shapeBefore = shapeChild.CreateSnapshot();
+            var orb = ShapeCards.Create("Sphere", "Orb");
+            var shapeAttr = GraphLayers.Find(shapeBefore, GraphLayer.Attribute)!;
+            var shapeDoc = shapeBefore with
+            {
+                Nodes = shapeBefore.Nodes.Select(node => node.Id == shapeAttr.Id
+                    ? node with { ChildGraph = node.ChildGraph! with { Nodes = [orb] } }
+                    : node).ToArray()
+            };
+            shapeChild.RestoreSnapshotForCommand(shapeDoc);
+            var shapePath = Path.Combine(folder, "shape-effect.lfxproj");
+            using (var stream = File.Create(shapePath))
+                new ProjectFileService().SaveAsync(stream, shapeChild).GetAwaiter().GetResult();
+
+            var hostUnique = new GraphWorkspaceViewModel(new UndoRedoManager());
+            Fill(hostUnique);
+            var effectNode = hostUnique.AddEffectNode(shapePath, 100, 100);
+            Require(GraphLayers.Find(effectNode.ChildGraph!, GraphLayer.Attribute) is not null,
+                "Expanded Effect node carries its AttributeLayer.");
+            hostUnique.MakeEffectUnique(effectNode.Id);
+            var uniqueNode = hostUnique.GetNode(effectNode.Id);
+            Require(!uniqueNode.IsEffectNode &&
+                GraphLayers.Find(uniqueNode.ChildGraph!, GraphLayer.Attribute) is null &&
+                GraphLayers.Find(hostUnique.CreateSnapshot(), GraphLayer.Attribute)!.ChildGraph!.Nodes.Any(node => ShapeCards.Name(node) == "Orb"),
+                "MakeEffectUnique moves shapes and removes Effect node AttributeLayer on purpose.");
+
+            // 3. RefreshEffectNodes: child effect file removes a hidden container or goes missing (stripped to interface).
+            var childFx = new GraphWorkspaceViewModel(new UndoRedoManager());
+            childFx.EnterLocalFieldGraph([]);
+            childFx.EnterLayer(GraphLayer.Effect);
+            var childParticleId = childFx.CreateNode(new GraphNodeKind("CpuParticle")).Id;
+            var childTopoId = childFx.AddConnectCard([], childParticleId, GraphLayers.ParticleTopologyKind);
+            var childFxPath = Path.Combine(folder, "connect-child.lfxproj");
+            using (var stream = File.Create(childFxPath))
+                new ProjectFileService().SaveAsync(stream, childFx).GetAwaiter().GetResult();
+
+            var hostRefresh = new GraphWorkspaceViewModel(new UndoRedoManager());
+            Fill(hostRefresh);
+            var placedEffect = hostRefresh.AddEffectNode(childFxPath, 100, 100);
+            childFx.RemoveConnectCard([], childParticleId, childTopoId);
+            using (var stream = File.Create(childFxPath))
+                new ProjectFileService().SaveAsync(stream, childFx).GetAwaiter().GetResult();
+            hostRefresh.RefreshEffectNodes();
+            var refreshed = hostRefresh.CreateSnapshot();
+            Require(GraphLayers.Find(refreshed, GraphLayer.Field) is not null &&
+                refreshed.Nodes.Single(node => node.Id == placedEffect.Id).ChildGraph!.Nodes.All(node => node.Kind != GraphLayers.ParticleConnectKind),
+                "RefreshEffectNodes allows hidden container removal inside refreshed Effect nodes.");
+
+            File.Delete(childFxPath);
+            hostRefresh.RefreshEffectNodes();
+            var missingRefreshed = hostRefresh.CreateSnapshot();
+            Require(GraphLayers.Find(missingRefreshed, GraphLayer.Field) is not null &&
+                EffectNodeSchema.Read(missingRefreshed.Nodes.Single(node => node.Id == placedEffect.Id))?.IsExpanded == false,
+                "RefreshEffectNodes allows stripping Effect node hidden containers when file is missing.");
+
+            // 4. CommitGroupUpdates: updated linked group clones nodes (new GUIDs for hidden containers inside it).
+            var profilesPath = Path.Combine(folder, "profiles.json");
+            var libraryDir = Path.Combine(folder, "groups");
+            var profiles = new TeamProfilesService(profilesPath);
+            Require(profiles.Save(null, "Team Hidden", libraryDir), profiles.Status);
+            var groupSource = new GraphWorkspaceViewModel(new UndoRedoManager());
+            var groupParticle = groupSource.CreateNode(new GraphNodeKind("CpuParticle")).Id;
+            groupSource.AddConnectCard([], groupParticle, GraphLayers.ParticleTopologyKind);
+            var library = new GroupAssetLibrary(libraryDir);
+            var rev1 = library.Create("Particle Group", groupSource.CreateSnapshot());
+
+            using var catalog = new GroupAssetCatalog(profiles);
+            var hostGroup = new GraphWorkspaceViewModel(new UndoRedoManager(), catalog);
+            Fill(hostGroup);
+            var placedGroup = hostGroup.CreateGroupAssetNode(rev1.Id, 40, 40);
+            groupSource.CreateNode(GraphNodeKind.Float);
+            var rev2 = library.Save(rev1.Id, rev1.Revision, rev1.Name, groupSource.CreateSnapshot());
+            catalog.Refresh();
+            var candidates = hostGroup.FindGroupUpdates();
+            Require(candidates.Count == 1 && !candidates[0].HasLocalChanges && rev2.Revision == 2,
+                "Group update candidate ready.");
+            Require(hostGroup.ApplyGroupUpdates(candidates) == 1 &&
+                hostGroup.GetNode(placedGroup.Id).GroupAsset?.Revision == 2 &&
+                GraphLayers.Find(hostGroup.CreateSnapshot(), GraphLayer.Field) is not null,
+                "CommitGroupUpdates replaces cloned group hidden containers with new ids while keeping document layers.");
+
+            // 5. Converted ExecuteEdit callers work normally.
+            hostGroup.AddSortGroup(null);
+            Require(hostGroup.SetTargetEngine("Unreal", false), "SetTargetEngine executes via ExecuteEdit.");
+            var spriteParticleId = hostGroup.CreateNode(new GraphNodeKind("CpuParticle")).Id;
+            Require(hostGroup.EnterGraph(hostGroup.GetNode(spriteParticleId)), "Sprite particle opens.");
+            var spriteDraw = hostGroup.Nodes.First(node => node.BaseDefinition.Kind.Value == "CpuParticleSpriteDraw");
+            hostGroup.SetParameter(spriteDraw, "spriteData", JsonSerializer.SerializeToElement(SharedLibraryTests.Sequence(2, 12)));
+            hostGroup.EnterLayer(GraphLayer.Effect);
+            var spriteStore = SpriteAnimationLibrary.Store(libraryDir);
+            var spriteAsset = ParticleSpriteAuthoring.SaveAsLibrary(hostGroup, hostGroup.GetNode(spriteParticleId), spriteStore, "Spark");
+            ParticleSpriteAuthoring.MakeLocal(hostGroup, hostGroup.GetNode(spriteParticleId));
+            ParticleSpriteAuthoring.UseLibrary(hostGroup, hostGroup.GetNode(spriteParticleId), spriteAsset);
+            ParticleSpriteAuthoring.RefreshCopies(hostGroup, id => spriteStore.Load(id));
+        }
+        finally
+        {
+            if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    private static void UndoAndRedoAreNotChecked()
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        Require(graph.EnterLocalTopologyGraph([]), "Local Topology opens.");
+        var snapshotWithLocal = graph.CreateSnapshot();
+        var localId = GraphLayers.LocalTopology(snapshotWithLocal)!.Id;
+        Require(graph.History.Undo(), "Undo removes newly added Local Topology while root still exists.");
+        Require(GraphLayers.LocalTopology(graph.CreateSnapshot()) is null, "Local Topology is removed by Undo.");
+        Require(graph.History.Redo(), "Redo brings Local Topology back.");
+        Require(GraphLayers.LocalTopology(graph.CreateSnapshot())?.Id == localId, "Local Topology is restored by Redo.");
+
+        var particleId = graph.CreateNode(new GraphNodeKind("CpuParticle")).Id;
+        var topoId = graph.AddConnectCard([], particleId, GraphLayers.ParticleTopologyKind);
+        graph.RemoveConnectCard([], particleId, topoId);
+        Require(graph.History.Undo() && ParticleConnect.Cards(graph.ParticleAt([], particleId)!).Count == 1,
+            "Undo restores removed Connect card.");
+        Require(graph.History.Redo() && ParticleConnect.Cards(graph.ParticleAt([], particleId)!).Count == 0,
+            "Redo removes Connect card again without failure.");
+
+        // Direct ReplaceGraphSnapshotCommand: first execution validates; Undo and Redo are not checked.
+        var cmd = new ReplaceGraphSnapshotCommand(graph, snapshotWithLocal, snapshotWithLocal, "Same");
+        cmd.Execute();
+        var withoutLocal = RemoveNodeById(snapshotWithLocal, localId);
+        var addCmd = new ReplaceGraphSnapshotCommand(graph, withoutLocal, snapshotWithLocal, "Add local");
+        addCmd.Execute();
+        addCmd.Undo();
+        addCmd.Execute();
     }
 
     private static void Require(bool condition, string message)

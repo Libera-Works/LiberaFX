@@ -364,9 +364,47 @@ public sealed partial class GraphWorkspaceViewModel
             throw new InvalidOperationException("The graph changed; check for updates again.");
         }
 
-        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, prepared.Before, prepared.After));
+        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, prepared.Before, prepared.After,
+            allowRemovingHidden: UpdatedGroupHiddenIds(prepared.Before, prepared.After)));
         SetConnectionStatus("Messages.LinkedGroupsUpdated", prepared.Count);
         return prepared.Count;
+    }
+
+    private static HashSet<Guid>? UpdatedGroupHiddenIds(GraphSnapshot before, GraphSnapshot after)
+    {
+        var afterAssets = new Dictionary<Guid, GroupAssetReference?>();
+        void CollectAfter(GraphSnapshot graph)
+        {
+            foreach (var node in graph.Nodes)
+            {
+                if (node.GroupAsset is not null) afterAssets[node.Id] = node.GroupAsset;
+                if (node.ChildGraph is { } child) CollectAfter(child);
+            }
+        }
+        CollectAfter(after);
+
+        HashSet<Guid>? ids = null;
+        void CollectHidden(GraphSnapshot graph)
+        {
+            foreach (var node in graph.Nodes)
+            {
+                if (GraphLayers.IsHidden(node.Kind)) (ids ??= []).Add(node.Id);
+                if (node.ChildGraph is { } child) CollectHidden(child);
+            }
+        }
+        void VisitBefore(GraphSnapshot graph)
+        {
+            foreach (var node in graph.Nodes)
+            {
+                if (node.ChildGraph is not { } child) continue;
+                if (node.GroupAsset is { } reference && afterAssets.TryGetValue(node.Id, out var updated) && updated != reference)
+                    CollectHidden(child);
+                else
+                    VisitBefore(child);
+            }
+        }
+        VisitBefore(before);
+        return ids;
     }
 
     public int ApplyGroupUpdates(IReadOnlyList<GroupUpdateCandidate> candidates)

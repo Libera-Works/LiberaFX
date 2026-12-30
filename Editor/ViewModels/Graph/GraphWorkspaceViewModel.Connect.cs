@@ -46,7 +46,15 @@ public sealed partial class GraphWorkspaceViewModel
         EditConnect(parentPath, particleId, "Move in Connect", particle => ParticleConnect.Move(particle, card, index));
 
     public void RemoveConnectCard(IReadOnlyList<Guid> parentPath, Guid particleId, Guid card) =>
-        EditConnect(parentPath, particleId, "Remove from Connect", particle => ParticleConnect.Remove(particle, card));
+        EditConnect(parentPath, particleId, "Remove from Connect", particle => ParticleConnect.Remove(particle, card),
+            particle =>
+            {
+                var cards = ParticleConnect.Cards(particle);
+                if (cards.All(item => item.Id != card)) return null;
+                var allowed = new HashSet<Guid> { card };
+                if (cards.Count == 1 && ParticleConnect.Stage(particle) is { } stage) allowed.Add(stage.Id);
+                return allowed;
+            });
 
     /// <summary>The way out of a Constraint card's problem, where there is one: a Topology above it, or its Topology moved up.</summary>
     public void RepairConstraint(IReadOnlyList<Guid> parentPath, Guid particleId, Guid card) =>
@@ -58,16 +66,18 @@ public sealed partial class GraphWorkspaceViewModel
                 _ => particle
             });
 
-    private void EditConnect(IReadOnlyList<Guid> parentPath, Guid particleId, string label, Func<GraphNodeSnapshot, GraphNodeSnapshot> edit)
+    private void EditConnect(IReadOnlyList<Guid> parentPath, Guid particleId, string label, Func<GraphNodeSnapshot, GraphNodeSnapshot> edit,
+        Func<GraphNodeSnapshot, IReadOnlySet<Guid>?>? allowRemovingHidden = null)
     {
-        if (!ReferenceEquals(_document, this)) { _document.EditConnect(parentPath, particleId, label, edit); return; }
+        if (!ReferenceEquals(_document, this)) { _document.EditConnect(parentPath, particleId, label, edit, allowRemovingHidden); return; }
         if (IsReadOnly) throw new InvalidOperationException("This document cannot be edited now.");
         var before = CreateSnapshot();
         var particle = GraphAt(before, parentPath)?.Nodes.FirstOrDefault(node => node.Id == particleId)
             ?? throw new ArgumentException("The particle is not in that graph.", nameof(particleId));
+        var allowed = allowRemovingHidden?.Invoke(particle);
         var after = edit(particle);
         if (!ReferenceEquals(after, particle))
-            ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, MapNode(before, particleId, _ => after), $"{particle.Name}: {label}"));
+            ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, MapNode(before, particleId, _ => after), $"{particle.Name}: {label}", allowed));
     }
 
     /// <summary>Opens the graph of one card.</summary>

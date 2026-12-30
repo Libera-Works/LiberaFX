@@ -90,7 +90,8 @@ public sealed partial class GraphWorkspaceViewModel
         if (GraphSnapshot.ContentEquals(EffectNodeAssets.StripCopies(before), EffectNodeAssets.StripCopies(after)))
             RestoreSnapshotForCommand(after);
         else
-            ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, "Update Effect nodes"));
+            ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, "Update Effect nodes",
+                EffectHiddenIds(before)));
         if (count > 0) SetConnectionStatus("Effect.Updated", count);
         return count;
     }
@@ -151,7 +152,8 @@ public sealed partial class GraphWorkspaceViewModel
                 ? throw new InvalidOperationException(LocalizationService.Shared.Get("Effect.MakeUniqueMissing", node.Name))
                 : WithShapesOf(document, node.ChildGraph!, out var content) is not { } whole
                     ? throw new InvalidOperationException(LocalizationService.Shared.Get("Effect.MakeUniqueGraphs", node.Name)) // #377: a group has none of its own
-                    : (EffectNodeSchema.WithLink(node, null) with { ChildGraph = content }, whole), "Make Effect node unique");
+                    : (EffectNodeSchema.WithLink(node, null) with { ChildGraph = content }, whole), "Make Effect node unique",
+            node => node.ChildGraph is { } child && GraphLayers.Find(child, GraphLayer.Attribute) is { } layer ? new HashSet<Guid> { layer.Id } : null);
 
     /// <summary>Opens the Effect node's file in its own tab.</summary>
     public bool OpenEffectFile(GraphNodeViewModel node)
@@ -168,15 +170,34 @@ public sealed partial class GraphWorkspaceViewModel
         return true;
     }
 
-    private void RewriteNode(Guid nodeId, Func<GraphSnapshot, GraphNodeSnapshot, (GraphNodeSnapshot Node, GraphSnapshot Document)> rewrite, string description)
+    private void RewriteNode(Guid nodeId, Func<GraphSnapshot, GraphNodeSnapshot, (GraphNodeSnapshot Node, GraphSnapshot Document)> rewrite,
+        string description, Func<GraphNodeSnapshot, IReadOnlySet<Guid>?>? allowRemovingHidden = null)
     {
         Avalonia.Threading.Dispatcher.UIThread.VerifyAccess();
         var before = CreateSnapshot();
         static GraphNodeSnapshot? Find(GraphSnapshot graph, Guid id) => graph.Nodes.FirstOrDefault(node => node.Id == id) ??
             graph.Nodes.Where(node => node.ChildGraph is not null && !EffectNodeSchema.IsEffect(node)).Select(node => Find(node.ChildGraph!, id)).FirstOrDefault(node => node is not null);
-        var (written, document) = rewrite(before, Find(before, nodeId) ?? throw new InvalidOperationException(LocalizationService.Shared.Get("Effect.NotEffect")));
+        var original = Find(before, nodeId) ?? throw new InvalidOperationException(LocalizationService.Shared.Get("Effect.NotEffect"));
+        var allowed = allowRemovingHidden?.Invoke(original);
+        var (written, document) = rewrite(before, original);
         var after = MapNode(document, nodeId, _ => written);
-        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, description));
+        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, description, allowed));
+    }
+
+    private static HashSet<Guid>? EffectHiddenIds(GraphSnapshot snapshot)
+    {
+        HashSet<Guid>? ids = null;
+        void Visit(GraphSnapshot graph, bool inEffect)
+        {
+            foreach (var node in graph.Nodes)
+            {
+                var inside = inEffect || EffectNodeSchema.IsEffect(node);
+                if (inEffect && GraphLayers.IsHidden(node.Kind)) (ids ??= []).Add(node.Id);
+                if (node.ChildGraph is { } child) Visit(child, inside);
+            }
+        }
+        Visit(snapshot, false);
+        return ids;
     }
 
     private static int CountChanged(GraphSnapshot before, GraphSnapshot after)
