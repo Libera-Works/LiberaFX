@@ -45,7 +45,7 @@ internal static partial class Program
             var p = LiberaFx.Converter.Gpu.GpuSamples.CreateMathProbe();
             Check(LiberaFx.Converter.Gpu.GpuCompiler.Validate(p).Count == 0, "Math fixture validates");
             var c = LiberaFx.Converter.Gpu.GpuCompiler.Compile(p);
-            Check(c.Kernels.Count == 18 + 2 + 7 + 5 + 23, "All common math extension operations, Sin, Cos, the seven Fast ops, the five Decompose Transform outputs and the edges of 23 shared formulas");
+            Check(c.Kernels.Count == 18 + 2 + 7 + 5 + 27, "All common math extension operations, Sin, Cos, the seven Fast ops, the five Decompose Transform outputs and the edges of 27 shared formulas");
             // #395: one instruction where the author places Mad; Mul and Add stay the two that they are.
             var words = (string formula) => LiberaFx.Converter.Gpu.GpuCompiler.Compile(p with { Kernels = [LiberaFx.Converter.Gpu.GpuDsl.Compile(
                 $"@Color = {formula}; @Age = 0; @Lifetime = 100;", "abs", LiberaFx.Converter.Gpu.KernelStage.Update)] }).RegisterKernels[0].Instructions
