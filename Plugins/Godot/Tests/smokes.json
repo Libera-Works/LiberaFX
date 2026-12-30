@@ -7,6 +7,7 @@
     "Placeholders: {fixtures}, {artifacts} (an existing per-entry output folder), {repo}, {project}, {godot} (the Godot executable), {dll} (the staged GDExtension).",
     "d3d12: renderers the smoke also runs with on Direct3D 12 (--rendering-driver d3d12, the default of new Windows projects since Godot 4.6; every other run uses the test project's driver, Vulkan). SKIP {gpu:d3d12} where Godot cannot use it.",
     "projectRenderers: renderers of projects that the smoke makes and starts by itself, beside renderers. A cell of the renderer table (Editor/Assets/Engines/godot.json) names a smoke that runs with its renderer.",
+    "engineErrors: errors that Godot's own code reports while the smoke passes, each with a part of its text and the reason. Any other one fails the smoke (#616).",
     "manual: a measurement; -Smokes all leaves it out, run it by name under the measure lock (liberafx-local-test-suites skill, Manual timings). Tools/test-features.json lists it under unassigned.",
     "driver: the smoke is started by the editor test binary (CommentImageSmokeTests.exe <driver...>), which plays the editor's side and launches Godot itself; renderers, window and args do not apply."
   ],
@@ -373,6 +374,9 @@
       "timeoutSeconds": 180
     },
     "live_preview_trust_smoke": {
+      "engineErrors": [
+        {"text": "TLS handshake error", "reason": "The smoke connects to a server whose certificate it must refuse."}
+      ],
       "files": [],
       "repoFiles": [],
       "renderers": [
@@ -806,6 +810,11 @@
       "testHooks": true
     },
     "shader_cache_smoke": {
+      "engineErrors": [
+        {"text": "not enough room in the RESOURCES descriptor heap", "reason": "#617: about 1,000 effects at once use up the heap of Direct3D 12."},
+        {"text": "Condition \"!driver_uniform_set\" is true", "reason": "#617, what follows from it."},
+        {"text": "Parameter \"us\" is null", "reason": "#617, what follows from it."}
+      ],
       "$comment": "#268: the Godot SPIR-V cache: a second player of a package compiles no compute shader and draws the same picture; 1000 ElementHits players compile only what the first did (test hook _test_shader_cache).",
       "files": [
         {
@@ -1052,6 +1061,9 @@
       "testHooks": false
     },
     "game_api_handlers_smoke": {
+      "engineErrors": [
+        {"text": "was freed or unreferenced while a signal is being emitted from it", "reason": "The smoke frees the effect inside its own signal on purpose."}
+      ],
       "$comment": "#290 handlers of the game API: free, restart and force in a handler, Signals of time 0 come with the first advance, calls from another thread are Busy.",
       "files": [
         {
@@ -1294,6 +1306,9 @@
       "testHooks": false
     },
     "finished_event_smoke": {
+      "engineErrors": [
+        {"text": "was freed or unreferenced while a signal is being emitted from it", "reason": "The smoke frees the effect inside its own signal on purpose."}
+      ],
       "$comment": "#290 finished, failed and when_finished: once for each play, at the end of the frame; a handler frees the node.",
       "files": [
         {
@@ -1503,6 +1518,9 @@
       "testHooks": true
     },
     "playback_frame_smoke": {
+      "engineErrors": [
+        {"text": "Lambda capture at index", "reason": "A handler of the smoke still names a node that the smoke has freed."}
+      ],
       "$comment": "#574 a handler's changes are in the picture of its frame; a handler ends the shared world, and steps an effect by hand.",
       "files": [
         {
@@ -2133,6 +2151,9 @@
       "$comment": "#146/#185 quality and LOD on ribbons, decals and slot layers: top-down views from 5 m and 30 m show the near-only decal and ribbon ring only from 5 m (the marker in both); near-only Direct ribbon, Direct model and GPU model under the Distortion slot draw into it with the camera 5 m away and not 40 m away (Forward+, Mobile: decals and slots need a RenderingDevice)."
     },
     "second_view_smoke": {
+      "engineErrors": [
+        {"text": "Parameter \"scenario\" is null.", "reason": "Godot itself, when a viewport gets another World3D and the old one is gone: world_swap_control_smoke shows it without the extension."}
+      ],
       "$comment": "#386: a draw is built while any viewport that draws its world sees it; viewports that do not update, are hidden or show another world do not count.",
       "files": [
         {
@@ -5243,6 +5264,9 @@
       "timeoutSeconds": 180
     },
     "fluid_pictures_smoke": {
+      "engineErrors": [
+        {"text": "Condition \"err != 1\" is true", "reason": "The smoke sends a picture whose packed bytes are broken."}
+      ],
       "files": [
         {
           "from": "samples/Fluid3DSmoke.lfxp",
@@ -6335,6 +6359,9 @@
       "testHooks": true
     },
     "world_swap_control_smoke": {
+      "engineErrors": [
+        {"text": "Parameter \"scenario\" is null.", "reason": "Godot itself, when a viewport gets another World3D and the old one is gone. This smoke shows it without the extension."}
+      ],
       "extension": false,
       "files": [],
       "repoFiles": [],
@@ -6428,6 +6455,11 @@
       "$comment": "#144 cross-platform determinism: Core's math and VM operation bits in the GDExtension build match the golden values (LiberaFxEffect.math_determinism_check)."
     },
     "import_record_smoke": {
+      "engineErrors": [
+        {"text": "Parse Error: Expected '['", "reason": "The smoke imports beside a broken .tres file."},
+        {"text": "Failed loading resource: res://import_record_", "reason": "The same broken file."},
+        {"text": "Error loading resource: 'res://import_record_", "reason": "The same broken file."}
+      ],
       "files": [],
       "repoFiles": [
         {
@@ -6563,6 +6595,11 @@
       "$comment": "#381 the record of an import cannot be read: real editors ask once, make it again without a second library or texture, change nothing when two files hold the same library or the user says later, and ask nothing without a window."
     },
     "library_bundle_smoke": {
+      "engineErrors": [
+        {"text": "Parse Error: Expected '['", "reason": "The smoke imports beside a broken .tres file."},
+        {"text": "Failed loading resource: res://effects/fire.lfxbundle.assets.tres", "reason": "The same broken file."},
+        {"text": "Error loading resource: 'res://effects/fire.lfxbundle.assets.tres'", "reason": "The same broken file."}
+      ],
       "files": [
         {
           "from": "point-set/gpu-point-set-library-soft.lfxbundle",

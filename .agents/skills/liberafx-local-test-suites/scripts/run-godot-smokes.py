@@ -67,6 +67,21 @@ def first_errors(errors: Path) -> list[str]:
     return [line for line in test_skips.read_log(errors) if re.match(r'(SCRIPT |USER )?ERROR: ', line)][:8]
 
 
+def engine_errors(errors: Path, expected: list[dict]) -> list[str]:
+    """Errors that Godot's own code reports (#616), each once, without those smokes.json names for the smoke. push_error, which
+    our scripts, the extension and the checks use, comes from variant_utility.cpp and is left to the smoke."""
+    found: dict[str, None] = {}
+    head = ''
+    for line in test_skips.read_log(errors):
+        if re.match(r'(SCRIPT |USER )?ERROR: |(USER )?WARNING: ', line):
+            head = line if line.startswith('ERROR: ') else ''
+        elif head and (place := re.match(r'\s+at: .*\(([\w./\\]+\.(?:cpp|h|mm|inc)):\d+\)', line)):
+            if not place[1].endswith('variant_utility.cpp') and not any(entry['text'] in head for entry in expected):
+                found[f'{head} ({place[1]})'] = None
+            head = ''
+    return list(found)
+
+
 class Watch:
     """Says when a smoke that has failed already need not go on. The result is FAIL either way, so only the time limit is saved."""
 
@@ -208,6 +223,9 @@ class Runner:
             result.result, result.detail = 'FAIL', f'exit 0, but a script error ended some of its checks; {log}.err'
         elif said_fail(log, Path(f'{log}.err')):   # a check failed, and the smoke forgot to end with another code
             result.result, result.detail = 'FAIL', f'exit 0, but it printed FAIL; {log}'
+        elif reported := engine_errors(Path(f'{log}.err'), entry.get('engineErrors', [])):
+            result.result = 'FAIL'
+            result.detail = (f"exit 0, but Godot reported {len(reported)} error(s) that smokes.json does not expect: {' / '.join(reported[:3])}; {log}.err")
         if result.result == 'FAIL':
             result.detail += child_crash(log)
         test_captures.complete_capture(folder, result.result == 'FAIL')

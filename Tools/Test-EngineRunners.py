@@ -145,7 +145,7 @@ GODOT_SMOKES = {
     'good': {'window': True, 'renderers': ['mobile', 'forward_plus'], 'd3d12': ['forward_plus'],
              'files': [{'from': 'a.lfxp', 'to': 'in/a.lfxp'}, {'from': 'set', 'to': '.', 'directory': True}],
              'env': {'LIBERAFX_X': '{fixtures}|{artifacts}'}, 'args': ['{project}']},
-    'bad': {}, 'crash': {'realTime': True}, 'skipped': {}, 'wrong': {}, 'slow': {'timeoutSeconds': 1},
+    'bad': {'engineErrors': [{'text': 'Parameter "x"', 'reason': 'on purpose'}]}, 'crash': {'realTime': True}, 'skipped': {}, 'wrong': {}, 'slow': {'timeoutSeconds': 1},
     'lost': {'window': True, 'd3d12': ['mobile']}, 'missing': {'files': [{'from': 'none.lfxp', 'to': 'x'}]},
     'plain': {'extension': False, 'timed': True, 'timings': True}, 'editor': {'driver': ['--drive', '{godot}']}, 'manual': {'manual': True}}
 
@@ -191,6 +191,20 @@ def godot_script_error(root: Path, arguments: list) -> None:
     expect('Godot, script error', results(root / 'out', 'Smoke'), {'good mobile': ('FAIL', '^(script error|exit 0, but a script error)')})
 
 
+def godot_engine_error(root: Path, arguments: list) -> None:
+    """#616: an error of Godot's own code is no pass, unless smokes.json names it for the smoke; push_error is the smoke's own matter."""
+    own = 'ERROR: Parameter "x" is null.\n   at: draw (servers/rendering/a.cpp:530)\n'
+    bench = Bench(root / 'bench', 'run-godot-smokes', [
+        {'when': 'good.gd', 'err': own * 3}, {'when': 'bad.gd', 'err': own},
+        {'when': 'plain.gd', 'err': 'ERROR: told\n   at: push_error (core/variant/variant_utility.cpp:1024)\nWARNING: old\n   at: b (scene/b.cpp:1)\n'},
+        {'when': 'skipped.gd', 'err': own + 'ERROR: Condition "y"\n   at: C::~D (drivers/vulkan/c.cpp:7)\n'}, {'when': '.'}])
+    code, _ = bench.run(*arguments, '--output', root / 'out', '--smokes', 'good,bad,plain,skipped', '--renderers', 'mobile')
+    check(code == 1, 'Godot: a smoke with an error of the engine is no pass')
+    expect('Godot, engine error', results(root / 'out', 'Smoke'), {
+        'good mobile': ('FAIL', r'^exit 0, but Godot reported 1 error\(s\) .*a\.cpp'), 'bad mobile': ('PASS', '^$'), 'plain mobile': ('PASS', '^$'),
+        'skipped mobile': ('FAIL', r'reported 2 error\(s\) .*c\.cpp')})
+
+
 def godot(root: Path) -> None:
     repo, output, fixtures = godot_repository(root), root / 'out', root / 'fixtures'
     extension = 'liberafx_godot.dll' if processes.WINDOWS else 'libliberafx_godot.dylib' if processes.MAC else 'libliberafx_godot.so'
@@ -224,6 +238,7 @@ def godot(root: Path) -> None:
     check(all(seconds < 30 for seconds in ended.values()), f'Godot: a script error and the time limit end the process: {ended}')
     godot_silence(root / 'silence', arguments)
     godot_script_error(root / 'script-error', arguments)
+    godot_engine_error(root / 'engine-error', arguments)
     check('     the reason' in text and re.search(r'Godot smokes: 5 passed, 7 failed, 1 skipped', text) is not None,
           f'Godot: the output shows the end of a failed log and the counts: {text[-300:]}')
     good = bench.call('--rendering-method forward_plus --fixed-fps 60 --script res://good.gd')
