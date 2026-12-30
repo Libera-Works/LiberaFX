@@ -1688,7 +1688,7 @@ MUTATIONS = [
     ('kept', "found += git.new_tests(ci, before, after)", "pass", new_tests_run, 'a test that is new counts as passed'),
     ('kept', "head = git.rewritten(ci, after, git.line(ci, 'rev-parse', f'{after}^{{tree}}'), before)", "head = after", a_chain_of_repairs, 'what only the older candidate has is overlooked'),
     ('tests', "store.write_json(step / 'results.json', {**progress.results(commit), 'untrusted': untrusted})", "pass", a_stopped_run, 'a stopped run leaves nothing'),
-    ('runner', "'waiting', 'the runner stopped in the middle; tested again from the start'", "'green'", half_done_run_starts_again, 'a half-done run counts as passed'),
+    ('runner', "'waiting', why)", "'green', why)", half_done_run_starts_again, 'a half-done run counts as passed'),
     ('runner', "self.removed, self.earlier = True, notes\n                active", "self.removed = True\n                active", intermittent_beside_a_bad_one, 'an intermittent failure is forgotten'),
     ('runner', "held.enter_context(store.open_alone(ci.root / 'runner.lock'))", "pass", collecting_and_try_runs, 'two runners work at once'),
     ('runner', "tests.stop_program(child['pid'])", "pass", crash_in_the_middle, 'the old test process goes on'),
