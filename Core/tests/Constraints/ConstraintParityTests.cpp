@@ -56,6 +56,7 @@ struct float3 {
 inline float3 operator+(float3 a, float3 b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
 inline float3 operator-(float3 a, float3 b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
 inline float3 operator*(float3 a, float s) { return {a.x * s, a.y * s, a.z * s}; }
+inline float3 operator*(float s, float3 a) { return {s * a.x, s * a.y, s * a.z}; }
 inline float3 operator/(float3 a, float s) { return {a.x / s, a.y / s, a.z / s}; }
 inline float3& operator+=(float3& a, float3 b) { return a = a + b; }
 inline float3& operator-=(float3& a, float3 b) { return a = a - b; }
@@ -80,8 +81,11 @@ inline uint max(uint a, uint b) { return a > b ? a : b; }
 inline uint min(uint a, uint b) { return a < b ? a : b; }
 inline float max(float a, float b) { return a > b ? a : b; }
 inline float min(float a, float b) { return a < b ? a : b; }
+inline float3 max(float3 a, float3 b) { return {max(a.x, b.x), max(a.y, b.y), max(a.z, b.z)}; }
+inline float3 min(float3 a, float3 b) { return {min(a.x, b.x), min(a.y, b.y), min(a.z, b.z)}; }
 inline float clamp(float v, float low, float high) { return min(max(v, low), high); }
 inline float abs(float v) { return std::fabs(v); }
+inline float3 abs(float3 v) { return {std::fabs(v.x), std::fabs(v.y), std::fabs(v.z)}; }
 inline float dot(float3 a, float3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 inline float saturate(float v) { return v < 0 ? 0.0f : (v > 1 ? 1.0f : v); }
 inline float asfloat(uint v) { float f; std::memcpy(&f, &v, sizeof f); return f; }
@@ -120,6 +124,7 @@ inline uint liberaAtomicAdd(uint& word, uint value) { const auto old = word; wor
 constexpr uint kNamedRows = 10;
 #define LIBERA_LOAD_ROW(resource, index, row) (g->Named[(index) * kNamedRows + (row)])
 #define LIBERA_STORE_ROW(resource, index, row, value) (g->Named[(index) * kNamedRows + (row)] = (value))
+#include "../../Shared/Shaders/GpuShared/ConstraintFormulas.generated.lsl"
 #include "../../Shared/Shaders/GpuConstraint/GpuConstraint.lsl"
 #undef LIBERA_LOAD_ROW
 #undef LIBERA_STORE_ROW
@@ -696,10 +701,123 @@ void collideShapes()
         std::printf("constraint shape parity, %s: max position error %.3g m\n", item.name, largest);
     }
 }
+// Compares the shared formulas of Core/Shared/Vm/ConstraintFormulas.lsl in double and in float over edge cases,
+// and verifies that the C++ float instantiation matches the generated .lsl text bit for bit.
+void sharedFormulaEdgeCases()
+{
+    namespace cf = liberafx::constraint_formula;
+    using D3 = liberafx::gpu_reference::Float3<double>;
+    using D4 = liberafx::gpu_reference::Float4<double>;
+    using F3 = liberafx::gpu_reference::Float3<float>;
+    using F4 = liberafx::gpu_reference::Float4<float>;
+    // Tolerance in metres: float has 24-bit mantissa (~1.19e-7 relative). Over coordinates and sizes around 1 m,
+    // cancellation in (x - start), (len - rest) and normal division differs from double by at most a few ULPs (< 1e-6 m).
+    // 1e-5 m (0.01 mm) is 10x tighter than the 0.1 mm contact skin and 200x tighter than the solver parity bound.
+    constexpr double kToleranceMetres = 1e-5;
+    auto sameBits = [](const auto& a, const auto& b) {
+        static_assert(sizeof(a) == sizeof(b));
+        return std::memcmp(&a, &b, sizeof(a)) == 0;
+    };
+    auto toF3 = [](const D3& v) { return F3{static_cast<float>(v.x), static_cast<float>(v.y), static_cast<float>(v.z)}; };
+    auto toF4 = [](const D4& v) { return F4{static_cast<float>(v.x), static_cast<float>(v.y), static_cast<float>(v.z), static_cast<float>(v.w)}; };
+    auto toLsl3 = [](const F3& v) { return lfx_lsl::float3{v.x, v.y, v.z}; };
+    auto toLsl4 = [](const F4& v) { return lfx_lsl::float4{v.x, v.y, v.z, v.w}; };
+    auto near3 = [&](const D3& a, const F3& b, const char* what) {
+        const double da[3] = {a.x, a.y, a.z}, db[3] = {b.x, b.y, b.z};
+        check(distance(da, db) < kToleranceMetres, what, -1, 0);
+    };
+
+    // Zero length and near-zero vectors in Direction.
+    for (const D3& v : {D3{0, 0, 0}, D3{1e-7, -2e-7, 1e-7}, D3{0, 2, 0}, D3{0.6, 0.8, 0.0}}) {
+        const auto dRes = cf::LiberaConstraintDirection<double>(v);
+        const auto fRes = cf::LiberaConstraintDirection<float>(toF3(v));
+        const auto gRes = lfx_lsl::LiberaConstraintDirection(toLsl3(toF3(v)));
+        check(sameBits(fRes, gRes), "Direction float differs from .lsl", -1, 0);
+        near3(dRes, fRes, "Direction double/float edge mismatch");
+    }
+
+    // Contact: zero-length sphere center, zero-normal plane, inside and outside a box near an edge.
+    struct ContactCase {
+        std::uint32_t kind;
+        bool inside;
+        D3 pos, center, size;
+    };
+    const ContactCase contacts[] = {
+        {0u, false, {1.0, -0.2, 3.0}, {1.0, 0.0, 3.0}, {0.0, 0.0, 0.0}},
+        {0u, false, {0.5, 0.25, -0.5}, {0.0, -0.3, 0.0}, {0.6, 0.8, 0.0}},
+        {1u, false, {2.0, 3.0, 4.0}, {2.0, 3.0, 4.0}, {0.5, 0.0, 0.0}},
+        {1u, true, {2.0, 3.0, 4.0}, {2.0, 3.0, 4.0}, {0.5, 0.0, 0.0}},
+        {1u, false, {0.31, -0.15, 0.02}, {0.31, -0.35, 0.02}, {0.25, 0.0, 0.0}},
+        {2u, true, {0.499, 0.498, 0.1}, {0.0, 0.0, 0.0}, {0.5, 0.5, 0.5}},
+        {2u, true, {-0.498, -0.499, 0.1}, {0.0, 0.0, 0.0}, {0.5, 0.5, 0.5}},
+        {2u, false, {0.499, 0.498, 0.1}, {0.0, 0.0, 0.0}, {0.5, 0.5, 0.5}},
+        {2u, false, {0.502, 0.503, 0.1}, {0.0, 0.0, 0.0}, {0.5, 0.5, 0.5}},
+    };
+    for (const auto& c : contacts) {
+        const auto dRes = cf::LiberaConstraintContact<double>(c.kind, c.inside, c.pos, c.center, c.size);
+        const auto fRes = cf::LiberaConstraintContact<float>(c.kind, c.inside, toF3(c.pos), toF3(c.center), toF3(c.size));
+        const auto gRes = lfx_lsl::LiberaConstraintContact(c.kind, c.inside, toLsl3(toF3(c.pos)), toLsl3(toF3(c.center)), toLsl3(toF3(c.size)));
+        check(sameBits(fRes, gRes), "Contact float differs from .lsl", -1, c.kind);
+        near3({dRes.x, dRes.y, dRes.z}, {fRes.x, fRes.y, fRes.z}, "Contact normal double/float mismatch");
+        check(std::abs(dRes.w - fRes.w) < kToleranceMetres, "Contact distance double/float mismatch", -1, c.kind);
+
+        for (const double radius : {0.0, 0.05}) {
+            const auto dPush = cf::LiberaConstraintPushOut<double>(c.pos, dRes, radius);
+            const auto fPush = cf::LiberaConstraintPushOut<float>(toF3(c.pos), fRes, static_cast<float>(radius));
+            const auto gPush = lfx_lsl::LiberaConstraintPushOut(toLsl3(toF3(c.pos)), toLsl4(fRes), static_cast<float>(radius));
+            check(sameBits(fPush, gPush), "PushOut float differs from .lsl", -1, c.kind);
+            near3(dPush, fPush, "PushOut double/float mismatch");
+        }
+    }
+
+    // Friction: zero friction, partial friction, full friction, moving and still surfaces.
+    for (const double share : {0.0, 0.5, 1.0}) {
+        for (const D3& carried : {D3{0.0, 0.0, 0.0}, D3{0.05, 0.0, -0.02}}) {
+            const D3 start{0.0, 0.0, 0.0}, x{0.3, 0.05, -0.2}, normal{0.6, 0.8, 0.0};
+            const auto dRes = cf::LiberaConstraintFriction<double>(start, x, carried, normal, share);
+            const auto fRes = cf::LiberaConstraintFriction<float>(toF3(start), toF3(x), toF3(carried), toF3(normal), static_cast<float>(share));
+            const auto gRes = lfx_lsl::LiberaConstraintFriction(toLsl3(toF3(start)), toLsl3(toF3(x)), toLsl3(toF3(carried)), toLsl3(toF3(normal)),
+                static_cast<float>(share));
+            check(sameBits(fRes, gRes), "Friction float differs from .lsl", -1, 0);
+            near3(dRes, fRes, "Friction double/float mismatch");
+            if (share == 0.0) {
+                check(sameBits(dRes, x), "Zero friction moved double particle", -1, 0);
+                check(sameBits(fRes, toF3(x)), "Zero friction moved float particle", -1, 0);
+            }
+        }
+    }
+
+    // Link step: zero length, pinned both ends, pinned i, zero compliance, large compliance.
+    struct LinkCase {
+        D3 d;
+        double len, rest, wi, wj, alpha, relaxation, multiplier;
+    };
+    const LinkCase links[] = {
+        {{0.0, 0.0, 0.0}, 0.0, 0.5, 1.0, 1.0, 0.0, 1.5, 0.0},
+        {{0.6, 0.8, 0.0}, 1.0, 0.5, 0.0, 0.0, 0.0, 1.5, 0.0},
+        {{0.6, 0.8, 0.0}, 1.0, 0.5, 0.0, 1.0, 0.0, 1.5, 0.0},
+        {{0.6, 0.8, 0.0}, 1.0, 0.5, 1.0, 0.5, 0.0, 1.5, 0.0},
+        {{0.6, 0.8, 0.0}, 1.0, 0.5, 1.0, 0.5, 1.0e6, 1.5, -0.1},
+        {{0.3, -0.4, 0.5}, std::sqrt(0.5), 0.7, 1.0, 1.0, 1.0e6, 0.75, 0.05},
+    };
+    for (const auto& l : links) {
+        const auto dRes = cf::LiberaConstraintLinkStep<double>(l.d, l.len, l.rest, l.wi, l.wj, l.alpha, l.relaxation, l.multiplier);
+        const auto fRes = cf::LiberaConstraintLinkStep<float>(toF3(l.d), static_cast<float>(l.len), static_cast<float>(l.rest),
+            static_cast<float>(l.wi), static_cast<float>(l.wj), static_cast<float>(l.alpha), static_cast<float>(l.relaxation),
+            static_cast<float>(l.multiplier));
+        const auto gRes = lfx_lsl::LiberaConstraintLinkStep(toLsl3(toF3(l.d)), static_cast<float>(l.len), static_cast<float>(l.rest),
+            static_cast<float>(l.wi), static_cast<float>(l.wj), static_cast<float>(l.alpha), static_cast<float>(l.relaxation),
+            static_cast<float>(l.multiplier));
+        check(sameBits(fRes, gRes), "LinkStep float differs from .lsl", -1, 0);
+        near3({dRes.x, dRes.y, dRes.z}, {fRes.x, fRes.y, fRes.z}, "LinkStep correction double/float mismatch");
+        check(std::abs(dRes.w - fRes.w) < kToleranceMetres, "LinkStep multiplier double/float mismatch", -1, 0);
+    }
+}
 }
 
 int main()
 {
+    sharedFormulaEdgeCases();
     restScales();
     laterPair();
     twoConstraints();

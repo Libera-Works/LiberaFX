@@ -157,7 +157,7 @@ allowed inputs and the tolerance. `Tools/Write-VmFormulas.py` writes `LbVmFormul
 | CPU only | ATan, ATan2, NormalizeRad, NormalizeDeg | in the same file, `gpu: none` |
 | Random | the mixer, the random word, the seeds of instances and particles | one source: `Random.lsl`, which `RandomCpp.cmake` writes as C++ (`LbRandom.generated.h`); same bits |
 | Table operations | Add, Subtract, Multiply, Divide | one source; the CPU's two loops, the GPU VM and the pixel program call it. The GPU keeps its own rules around it (`rule: own`): a sum that is too large stays infinite, and Divide finds a quotient that is a whole number |
-| Constraints | contacts, friction, the step of a link | open, after the extension below |
+| Constraints | contacts, friction, the step of a link | one source (`ConstraintFormulas.lsl`), templates on the CPU (`double`) |
 
 What the second group added to a description: `packet: x, size = 1.0` (the CPU's Floor has a step, the GPU's has not), `shared` (Lerp has one factor for all
 lanes), `error` (which error the CPU gives) and `terms` (a sum of two large numbers can be small, and a card that fuses a multiplication with an addition rounds once less; so
@@ -211,32 +211,17 @@ Round costs 44 ns instead of 39.
 
 ### Formulas outside the VM (#174: more kinds of constraints)
 
-Read from the source, not tried. **The same generator can carry them, after an extension.** These exist twice today, in `LbCpuParticleConstraints.cpp` with
-`LbCollideNodes.h`, and in `GpuConstraint.lsl`: the contact with a plane, sphere and box, the push out of a shape, the friction, and the step of a distance link
-with compliance and multiplier.
+**Built (step 1, 2026-12-31):** `Tools/Write-VmFormulas.py` now parses a second kind of entry — plain functions without a node, GPU instruction or error rule, taking `float`, `float3`, `float4`, `bool` or `uint` and returning `float`, `float3` or `float4`. `Core/Shared/Vm/ConstraintFormulas.lsl` holds the shared formulas for the contact with plane, sphere and box, pushing out of a shape, friction, and the XPBD distance link step with compliance and multiplier. The generator writes `Core/Source/Constraints/LbConstraintFormulas.generated.h` (C++ templates over `Real` using templated `Float2`/`Float3`/`Float4` in `Core/Source/Gpu/LbLslCpp.h`, so Core keeps running in `double`) and `Core/Shared/Shaders/GpuShared/ConstraintFormulas.generated.lsl` (imported by `GpuConstraint.shader.json`), leaving the VM's generated files unchanged. Both `LbCpuParticleConstraints.cpp` (with `LbCollideNodes.h` and `LbConstraintShapes.h`) and `GpuConstraint.lsl` call the generated functions, and their old bodies are gone. Where the link step's multiplications differed (`(wi * delta) * d / len` on CPU vs `d * (wi * dlambda / len)` on GPU) and where `collideContact` clamped box half-sizes (`max(size, 0)`), the CPU's form became the shared one so Core keeps its bits. `Tools/Test-VmFormulas.py` covers the new entry kind and its errors, and `Core/tests/Constraints/ConstraintParityTests.cpp` compares the shared formulas in `double` and `float` over edge cases within `1e-5` m.
 
-| What the definition file needs | How much |
-| --- | --- |
-| A second kind of entry, a plain function: no node, no GPU instruction, no error rule | small, in the generator |
-| Parameters of the types `float3`, `float4`, `bool` and `uint`; a result of several numbers as a `float4` | small, in the generator |
-| CPU code in double from the same text: the generated C++ is a template over the number type, and a literal takes that type | small in the generator; and the vector types of `LbLslCpp.h` as templates, about 100 lines, once |
-| Branches | nothing: a function body is copied as it is |
-| Its own recorded reference: the CPU in double against the GPU in float | a tolerance in metres, not in float steps |
-
-About 200 lines of tool and types once, then about 70 lines of formulas in place of about 130 in the two files. A new constraint then needs its formula once. What stays separate:
+What stays separate:
 
 - the loops over links and shapes, the gathering of links, the buffers, the multipliers' storage, and breaking a link;
 - the CPU's shortcut `farFrom`, which only saves time;
 - the Collide nodes on the GPU: `GpuCollideLowering.cs` builds the contact from graph nodes, a third copy that this does not remove.
 
-The two sides agree already in the rules (a direction not longer than 1e-6 is "up", the skin of 0.1 mm, the order of the faces of a box), and Core's
-`collideContact` is already a template over the number type. They differ in the order of the multiplications in the link's step; one of the two has to be chosen.
-**What the next operations cost, by the trial.** The generator (about 150 lines), the C++ template (110) and the reference test (290) are written and serve every further
-operation of single numbers. Such an operation then costs its formula with its description (3 to 10 lines), a new record, and the old bodies go.
+**Open (steps 2 and 3):**
 
-For the constraints, in this order:
-
-1. The extension above, about 200 lines, with today's link and contacts moved to it. No new behaviour; its proof is the constraint tests and a record of its own.
+1. The generator and the formulas of today: built, see above.
 2. **Tether** (a greatest distance only) is the link's step with two more rules: it does nothing while the length is at most the rest length, and its sum of
    multipliers never pushes. A few lines, once. What costs more is not a formula: a third kind of link where the GPU's link word has one bit for "bend" today, the
    setting on the node, the package, the help in two languages, a sample, and the tests in three engines.

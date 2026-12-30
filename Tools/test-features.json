@@ -2535,6 +2535,9 @@
       "summary": "The Constraint domain: position correction along topology links for particles (ropes, cloth) and Point Sets (Constrain Points), on CPU and GPU.",
       "paths": [
         "Core/tests/cmake/constraints.cmake",
+        "Core/Shared/Vm/ConstraintFormulas.lsl",
+        "Core/Source/Constraints/LbConstraintFormulas.generated.h",
+        "Core/Shared/Shaders/GpuShared/ConstraintFormulas.generated.lsl",
         "Converter/Cpu/CpuParticleCompilation.Constraints.cs",
         "Converter/Cpu/ConstraintMatrixLowering.cs",
         "Core/Source/Constraints/LbConstraintShapes.h",

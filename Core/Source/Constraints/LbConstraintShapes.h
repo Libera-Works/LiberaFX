@@ -136,11 +136,12 @@ inline void pushOut(const PosedShape* shapes, std::size_t count, double radius, 
     for (auto index = std::size_t{}; index < count; ++index)
     {
         auto contact = collide_node_detail::CollideContact<double>{};
-        if (!meet(shapes[index], radius, true, x, contact) || !(contact.distance < radius)) continue;
-        const auto push = radius - contact.distance;
-        x[0] += contact.normal.x * push;
-        x[1] += contact.normal.y * push;
-        x[2] += contact.normal.z * push;
+        if (!meet(shapes[index], radius, true, x, contact)) continue;
+        const auto pushed = constraint_formula::LiberaConstraintPushOut<double>(
+            {x[0], x[1], x[2]}, {contact.normal.x, contact.normal.y, contact.normal.z, contact.distance}, radius);
+        x[0] = pushed.x;
+        x[1] = pushed.y;
+        x[2] = pushed.z;
     }
 }
 
@@ -160,10 +161,11 @@ inline void rub(const PosedShape* shapes, std::size_t count, double radius, doub
     }
     if (!under) return;
     const auto own = carried(*under, {start[0], start[1], start[2]});
-    const double slide[3] = {x[0] - start[0] - own.x, x[1] - start[1] - own.y, x[2] - start[2] - own.z};
-    const double n[3] = {normal.x, normal.y, normal.z};
-    const auto part = slide[0] * n[0] + slide[1] * n[1] + slide[2] * n[2];
-    for (auto axis = 0u; axis < 3; ++axis) x[axis] -= (slide[axis] - n[axis] * part) * share;
+    const auto rubbed = constraint_formula::LiberaConstraintFriction<double>(
+        {start[0], start[1], start[2]}, {x[0], x[1], x[2]}, {own.x, own.y, own.z}, {normal.x, normal.y, normal.z}, share);
+    x[0] = rubbed.x;
+    x[1] = rubbed.y;
+    x[2] = rubbed.z;
     pushOut(shapes, count, radius, x);
 }
 }

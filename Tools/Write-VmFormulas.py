@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Write the CPU's and the GPU's form of the VM operations from their one source, Core/Shared/Vm/Formulas.lsl (#395):
 Core/Source/Vm/LbVmFormulas.generated.h, Core/Shared/Shaders/GpuShared/VmFormulas.generated.lsl and, for the nodes that the
-converter makes of several GPU instructions, Converter/Gpu/VmFormulas.generated.cs.
+converter makes of several GPU instructions, Converter/Gpu/VmFormulas.generated.cs. Also writes the constraint solver's
+shared formulas from Core/Shared/Vm/ConstraintFormulas.lsl to Core/Source/Constraints/LbConstraintFormulas.generated.h
+and Core/Shared/Shaders/GpuShared/ConstraintFormulas.generated.lsl.
 
-The source says how an operation is described. Run this after editing it; --check writes nothing and fails when a
-generated file is old (ctest liberafx_vm_formulas_generated and the tool tests run it).
+The source says how an operation is described. Run this after editing either file; --check writes nothing and fails
+when a generated file is old (ctest liberafx_vm_formulas_generated and the tool tests run it).
 """
 import ast
 import json
@@ -17,16 +19,24 @@ SOURCE = ROOT / "Core" / "Shared" / "Vm" / "Formulas.lsl"
 CPU_TARGET = ROOT / "Core" / "Source" / "Vm" / "LbVmFormulas.generated.h"
 GPU_TARGET = ROOT / "Core" / "Shared" / "Shaders" / "GpuShared" / "VmFormulas.generated.lsl"
 GRAPH_TARGET = ROOT / "Converter" / "Gpu" / "VmFormulas.generated.cs"
+CONSTRAINT_SOURCE = ROOT / "Core" / "Shared" / "Vm" / "ConstraintFormulas.lsl"
+CONSTRAINT_CPU_TARGET = ROOT / "Core" / "Source" / "Constraints" / "LbConstraintFormulas.generated.h"
+CONSTRAINT_GPU_TARGET = ROOT / "Core" / "Shared" / "Shaders" / "GpuShared" / "ConstraintFormulas.generated.lsl"
 OPERATIONS = ROOT / "Editor" / "Assets" / "Vm" / "Operations.json"
 NOTE = "// Generated from Core/Shared/Vm/Formulas.lsl by Tools/Write-VmFormulas.py. DO NOT EDIT."
+CONSTRAINT_NOTE = "// Generated from Core/Shared/Vm/ConstraintFormulas.lsl by Tools/Write-VmFormulas.py. DO NOT EDIT."
 MAX_INPUTS = 5
 ERRORS = ("InvalidArgument", "DivideByZero", "NonFinite")
 
 OPERATION = re.compile(r"^// operation (\w+): (?:(no node|table operation)|nodes? (\d+(?:, \d+)*))$")
 FIELD = re.compile(r"^// (gpu|rule|packet|shared|precision|allowed|error|result|terms|tolerance): (.+)$")
 FUNCTION = re.compile(r"^(float[34]?) LiberaFormula(\w+)\(([^)]*)\)")
+PLAIN_FUNCTION = re.compile(r"^(\w+) (\w+)\(([^)]*)\)")
 LANES = {"float": 1, "float3": 3, "float4": 4}
-FLOAT = re.compile(r"(?<![\w.])(\d+\.\d+(?:e[-+]?\d+)?)(?![\w.])")
+PLAIN_TYPES = {"float": "Real", "float3": "const Float3<Real>&", "float4": "const Float4<Real>&", "bool": "bool", "uint": "uint"}
+PLAIN_RESULTS = {"float": "Real", "float3": "Float3<Real>", "float4": "Float4<Real>"}
+FLOAT = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?e[-+]?\d+|\d+\.\d+)(?![\w.])")
+SWIZZLE = re.compile(r"\.([xyzw][xyzw]+)(?![A-Za-z0-9_(])")
 # The functions of LiberaMath.lsl and of the shader language in the converter's formula language (GpuDsl.cs); {0} is the input.
 GRAPH_SIGNS = {ast.Add: "Add", ast.Sub: "Sub", ast.Mult: "Mul", ast.Div: "Div"}
 GRAPH_FUNCTIONS = {"floor": "Floor", "ceil": "Ceil", "sin": "Sin", "cos": "Cos", "pow": "Pow", "log": "Log", "select": "Select",
@@ -316,13 +326,116 @@ def targets(operations: list[dict]) -> tuple:
     return (CPU_TARGET, render_cpu(operations)), (GPU_TARGET, render_gpu(operations)), (GRAPH_TARGET, render_graph(operations))
 
 
+def parse_functions(text: str) -> list[dict]:
+    """Plain functions without node, instruction or error rule (ConstraintFormulas.lsl)."""
+    lines = text.splitlines()
+    functions, index = [], 0
+    while index < len(lines):
+        line = lines[index]
+        if OPERATION.match(line):
+            raise Problem(f"line {index + 1}: plain functions have no `// operation` description")
+        if match := PLAIN_FUNCTION.match(line):
+            rest = line[match.end():].strip()
+            if rest and not rest.startswith("{"):
+                raise Problem(f"line {index + 1}: only functions may stand here: {line.strip()}")
+            result, name, raw_params = match[1], match[2], match[3]
+            if result not in PLAIN_RESULTS:
+                raise Problem(f"{name}: result {result!r} is not float, float3 or float4")
+            if not raw_params.strip():
+                raise Problem(f"{name}: expected at least one parameter")
+            parameters, seen = [], set()
+            for parameter in raw_params.split(","):
+                kind, _, parameter_name = parameter.strip().partition(" ")
+                if kind not in PLAIN_TYPES or not parameter_name.isidentifier():
+                    raise Problem(f"{name}: parameter {parameter.strip()!r} is not float, float3, float4, bool or uint NAME")
+                if parameter_name in seen:
+                    raise Problem(f"{name}: duplicate parameter {parameter_name}")
+                seen.add(parameter_name)
+                parameters.append((kind, parameter_name))
+            body = [line]
+            while body[-1] != "}" and not (len(body) == 1 and line.endswith("}")):
+                index += 1
+                if index == len(lines):
+                    raise Problem(f"{name}: the function has no end (a line with only a closing brace)")
+                body.append(lines[index])
+            functions.append({"name": name, "result": result, "parameters": parameters, "body": body})
+        elif line.strip() and not line.startswith("//"):
+            raise Problem(f"line {index + 1}: only functions may stand here: {line.strip()}")
+        index += 1
+    names = [function["name"] for function in functions]
+    if len(set(names)) != len(names):
+        raise Problem("two functions have the same name")
+    return functions
+
+
+def template_cpp(line: str) -> str:
+    code, sep, comment = line.partition("//")
+    code = SWIZZLE.sub(r".\1()", code)
+    code = FLOAT.sub(r"Real(\1)", code)
+    code = re.sub(r"\bfloat3\b", "Float3<Real>", code)
+    code = re.sub(r"\bfloat4\b", "Float4<Real>", code)
+    code = re.sub(r"\bfloat\b", "Real", code)
+    return code + sep + comment
+
+
+def render_constraint_cpu(functions: list[dict]) -> str:
+    lines = [CONSTRAINT_NOTE, "#pragma once", "",
+             '#include "../Math/LbFloatPolicy.h"', '#include "../Gpu/LbLslCpp.h"', "",
+             "#include <cmath>", "#include <cstdint>", "",
+             "namespace liberafx::constraint_formula", "{",
+             "using gpu_reference::abs;", "using gpu_reference::ceil;", "using gpu_reference::clamp;",
+             "using gpu_reference::cross;", "using gpu_reference::dot;", "using gpu_reference::Float2;",
+             "using gpu_reference::Float3;", "using gpu_reference::Float4;", "using gpu_reference::floor;",
+             "using gpu_reference::fmod;", "using gpu_reference::isfinite;", "using gpu_reference::length;",
+             "using gpu_reference::lerp;", "using gpu_reference::max;", "using gpu_reference::min;",
+             "using gpu_reference::normalize;", "using gpu_reference::round;", "using gpu_reference::rsqrt;",
+             "using gpu_reference::saturate;", "using gpu_reference::sqrt;", "using gpu_reference::trunc;",
+             "using gpu_reference::uint;", "",
+             "inline double abs(double v) noexcept { return std::fabs(v); }",
+             "inline double floor(double v) noexcept { return std::floor(v); }",
+             "inline double ceil(double v) noexcept { return std::ceil(v); }",
+             "inline double trunc(double v) noexcept { return std::trunc(v); }",
+             "inline double sqrt(double v) noexcept { return std::sqrt(v); }",
+             "inline double rsqrt(double v) noexcept { return 1.0 / std::sqrt(v); }",
+             "inline double fmod(double a, double b) noexcept { return std::fmod(a, b); }",
+             "inline double min(double a, double b) noexcept { return a < b ? a : b; }",
+             "inline double max(double a, double b) noexcept { return a > b ? a : b; }",
+             "inline double clamp(double v, double lo, double hi) noexcept { return min(max(v, lo), hi); }",
+             "inline double round(double v) noexcept { return std::nearbyint(v); }",
+             "inline double lerp(double a, double b, double t) noexcept { return a + (b - a) * t; }",
+             "inline bool isfinite(double v) noexcept { return std::isfinite(v); }",
+             "inline double saturate(double v) noexcept { return clamp(v, 0.0, 1.0); }"]
+    for function in functions:
+        params = ", ".join(f"{PLAIN_TYPES[kind]} {name}" for kind, name in function["parameters"])
+        header = f"template <typename Real> inline {PLAIN_RESULTS[function['result']]} {function['name']}({params}) noexcept"
+        body = function["body"]
+        if len(body) == 1:
+            _, _, rest = body[0].partition(")")
+            lines += ["", header + template_cpp(rest)]
+        else:
+            lines += ["", header, *(template_cpp(line) for line in body[1:])]
+    return "\n".join(lines + ["} // namespace liberafx::constraint_formula", ""])
+
+
+def render_constraint_gpu(functions: list[dict]) -> str:
+    lines = [CONSTRAINT_NOTE, "// Portable Libera shader source: see docs/design/shader-sdk.md."]
+    for function in functions:
+        lines += ["", *function["body"]]
+    return "\n".join(lines + [""])
+
+
+def constraint_targets(functions: list[dict]) -> tuple:
+    return (CONSTRAINT_CPU_TARGET, render_constraint_cpu(functions)), (CONSTRAINT_GPU_TARGET, render_constraint_gpu(functions))
+
+
 def gpu_numbers() -> dict[str, int]:
     return {entry["id"]: entry["op"] for entry in json.loads(OPERATIONS.read_text(encoding="utf-8"))["gpuInstructions"]["opcodes"]}
 
 
 def reads() -> list[str]:
     """What --check reads, as globs of Tools/test-impact.json: the suite generated-code runs for a change to any of it."""
-    return ["Tools/Write-VmFormulas.py", *(path.relative_to(ROOT).as_posix() for path in (SOURCE, OPERATIONS, CPU_TARGET, GPU_TARGET, GRAPH_TARGET))]
+    return ["Tools/Write-VmFormulas.py", *(path.relative_to(ROOT).as_posix() for path in (
+        SOURCE, OPERATIONS, CPU_TARGET, GPU_TARGET, GRAPH_TARGET, CONSTRAINT_SOURCE, CONSTRAINT_CPU_TARGET, CONSTRAINT_GPU_TARGET))]
 
 
 def main() -> int:
@@ -331,8 +444,13 @@ def main() -> int:
     except Problem as problem:
         print(f"{SOURCE}: {problem}", file=sys.stderr)
         return 1
+    try:
+        functions = parse_functions(CONSTRAINT_SOURCE.read_text(encoding="utf-8"))
+    except Problem as problem:
+        print(f"{CONSTRAINT_SOURCE}: {problem}", file=sys.stderr)
+        return 1
     old = False
-    for target, content in targets(operations):
+    for target, content in (*targets(operations), *constraint_targets(functions)):
         if "--check" not in sys.argv:
             target.write_text(content, encoding="utf-8", newline="\n")
         elif not target.exists() or target.read_text(encoding="utf-8") != content:

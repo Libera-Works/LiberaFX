@@ -240,6 +240,75 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 }
 #endif
 
+#ifndef LIBERA_IMPORT_CONSTRAINTFORMULAS_GENERATED
+#define LIBERA_IMPORT_CONSTRAINTFORMULAS_GENERATED
+// Generated from Core/Shared/Vm/ConstraintFormulas.lsl by Tools/Write-VmFormulas.py. DO NOT EDIT.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+vec3 LiberaConstraintDirection(vec3 a)
+{
+    float size = length(a);
+    return size > 9.999999974752427e-7 ? a * (1.0 / (size > 9.999999974752427e-7 ? size : 9.999999974752427e-7)) : vec3(0.0, 1.0, 0.0);
+}
+
+vec4 LiberaConstraintContact(uint kind, bool inside, vec3 position, vec3 center, vec3 size)
+{
+    vec3 local = position - center;
+    if (kind == 0u)
+    {
+        vec3 up = LiberaConstraintDirection(size);
+        return vec4(up, dot(local, up));
+    }
+    if (kind == 1u)
+    {
+        vec3 away = LiberaConstraintDirection(local);
+        float reach = length(local);
+        return inside ? vec4(away * -1.0, size.x - reach) : vec4(away, reach - size.x);
+    }
+    vec3 h = max(size, vec3(0.0, 0.0, 0.0));
+    float ax = h.x - abs(local.x);
+    float ay = h.y - abs(local.y);
+    float az = h.z - abs(local.z);
+    float least = min(ax, min(ay, az));
+    vec3 face = vec3(0.0, 0.0, local.z < 0.0 ? -1.0 : 1.0);
+    if (!(least < ax)) face = vec3(local.x < 0.0 ? -1.0 : 1.0, 0.0, 0.0);
+    else if (!(least < ay)) face = vec3(0.0, local.y < 0.0 ? -1.0 : 1.0, 0.0);
+    if (inside) return vec4(face * -1.0, least);
+    vec3 clamped = max(min(local, h), h * -1.0);
+    vec3 outside = local - clamped;
+    float gap = length(outside);
+    bool isOutside = gap > 9.999999974752427e-7;
+    return isOutside ? vec4(outside * (1.0 / (isOutside ? gap : 9.999999974752427e-7)), gap) : vec4(face, -least);
+}
+
+vec3 LiberaConstraintPushOut(vec3 x, vec4 contact, float radius)
+{
+    if (contact.w < radius)
+    {
+        float push = radius - contact.w;
+        return x + contact.xyz * push;
+    }
+    return x;
+}
+
+vec3 LiberaConstraintFriction(vec3 start, vec3 x, vec3 carried, vec3 normal, float share)
+{
+    vec3 slide = x - start - carried;
+    float part = dot(slide, normal);
+    return x - (slide - normal * part) * share;
+}
+
+vec4 LiberaConstraintLinkStep(vec3 d, float len, float rest, float wi, float wj, float alpha, float relaxation, float multiplier)
+{
+    if (!(len > 0.0)) return vec4(0.0, 0.0, 0.0, 0.0);
+    float denominator = wi + wj + alpha;
+    if (!(denominator > 0.0)) return vec4(0.0, 0.0, 0.0, 0.0);
+    float delta = relaxation * (-(len - rest) - alpha * multiplier) / denominator;
+    if (!isfinite(delta)) return vec4(0.0, 0.0, 0.0, 0.0);
+    return vec4((wi * delta) * d / len, delta);
+}
+#endif
+
 
 bool LiberaConstraintFinite(vec3 v)
 {
@@ -346,57 +415,23 @@ void LiberaConstraintAppend(uint slot, uint entry)
     if (index < 8u) _Links[row + 1u + index]=entry;
 }
 
-// The unit direction of a, or straight up when a is (nearly) zero.
-vec3 LiberaConstraintDirection(vec3 a)
-{
-    float size = length(a);
-    return size > 1e-6 ? a * (1.0 / size) : vec3(0.0, 1.0, 0.0);
-}
-
 // Where a point meets Constraint Shape `shape`: xyz the normal away from the solid side, w the distance from the surface
-// along it. The steps of the Collide nodes (Core collideContact, GpuCollideLowering.cs). While Solve runs, TopologyPoints
-// holds two vectors a shape: center xyz with the kind in w (0 Plane, 1 Sphere, 2 Box; + 4 inside), then the size xyz.
-vec4 LiberaConstraintContact(uint shape, vec3 position)
+// along it. While Solve runs, TopologyPoints holds two vectors a shape: center xyz with the kind in w (0 Plane, 1 Sphere,
+// 2 Box; + 4 inside), then the size xyz.
+vec4 LiberaConstraintShapeContact(uint shape, vec3 position)
 {
     vec4 first = _TopologyPoints[shape * 2u];
     vec3 size = _TopologyPoints[shape * 2u + 1u].xyz;
     uint kind = uint(first.w);
-    bool inside = (kind & 4u) != 0u;
-    kind = kind & 3u;
-    vec3 local = position - first.xyz;
-    if (kind == 0u)
-    {
-        vec3 up = LiberaConstraintDirection(size);
-        return vec4(up, dot(local, up));
-    }
-    if (kind == 1u)
-    {
-        vec3 away = LiberaConstraintDirection(local);
-        float reach = length(local);
-        return inside ? vec4(away * -1.0, size.x - reach) : vec4(away, reach - size.x);
-    }
-    // The nearest face: x before y before z where they are as near.
-    vec3 room = vec3(size.x - abs(local.x), size.y - abs(local.y), size.z - abs(local.z));
-    float least = min(room.x, min(room.y, room.z));
-    vec3 face = vec3(0.0, 0.0, local.z < 0.0 ? -1.0 : 1.0);
-    if (!(least < room.x)) face = vec3(local.x < 0.0 ? -1.0 : 1.0, 0.0, 0.0);
-    else if (!(least < room.y)) face = vec3(0.0, local.y < 0.0 ? -1.0 : 1.0, 0.0);
-    if (inside) return vec4(face * -1.0, least);
-    vec3 outside = vec3(local.x - max(min(local.x, size.x), -size.x), local.y - max(min(local.y, size.y), -size.y),
-        local.z - max(min(local.z, size.z), -size.z));
-    float gap = length(outside);
-    return gap > 1e-6 ? vec4(outside * (1.0 / gap), gap) : vec4(face, -least);
+    return LiberaConstraintContact(kind & 3u, (kind & 4u) != 0u, position, first.xyz, size);
 }
 
 // x pushed out of every shape, in their order (the last one wins where two disagree).
-vec3 LiberaConstraintPushOut(vec3 x)
+vec3 LiberaConstraintPushOutShapes(vec3 x)
 {
     float radius = pc.CollideRadius;
     for (uint shape = 0u; shape < pc.ShapeCount; ++shape)
-    {
-        vec4 contact = LiberaConstraintContact(shape, x);
-        if (contact.w < radius) x += contact.xyz * (radius - contact.w);
-    }
+        x = LiberaConstraintPushOut(x, LiberaConstraintShapeContact(shape, x), radius);
     return x;
 }
 
@@ -408,7 +443,7 @@ vec3 LiberaConstraintRub(vec3 start, vec3 x)
     vec3 normal = vec3(0.0, 1.0, 0.0);
     for (uint shape = 0u; shape < pc.ShapeCount; ++shape)
     {
-        vec4 contact = LiberaConstraintContact(shape, x);
+        vec4 contact = LiberaConstraintShapeContact(shape, x);
         if (contact.w < pc.CollideRadius + 1e-4)
         {
             touching = true;
@@ -416,8 +451,8 @@ vec3 LiberaConstraintRub(vec3 start, vec3 x)
         }
     }
     if (!touching) return x;
-    vec3 moved = x - start;
-    return LiberaConstraintPushOut(x - (moved - normal * dot(moved, normal)) * pc.CollideFriction);
+    return LiberaConstraintPushOutShapes(
+        LiberaConstraintFriction(start, x, vec3(0.0, 0.0, 0.0), normal, pc.CollideFriction));
 }
 
 // Broken links as Event Points: the end with the lower spawn id (slot i) writes the link it just broke to slot j into its
@@ -455,7 +490,8 @@ void BeginMain(uvec3 id)
     uint capacity = pc.Capacity;
     uint i = id.x;
     if (i >= capacity) return;
-    LiberaParticle p = LiberaLoad__Particles(i);
+)LFX"
+R"LFX(    LiberaParticle p = LiberaLoad__Particles(i);
     if (!LiberaParticleGetAlive(p)) return;
     if (LiberaConstraintWord(i, pc.IdOffset) == 0u)
     {
@@ -473,8 +509,7 @@ void BeginMain(uvec3 id)
 // ends), d = x_i - x_j, C = |d| - r and alpha~ = compliance / h^2 updates its multiplier and moves i:
 //   dlambda = omega * (-C - alpha~ * lambda) / (w_i + w_j + alpha~),  lambda += dlambda,  dx_i = w_i * dlambda * d / |d|.
 // Both ends see the same positions, weights and lambda, so each keeps its own copy of the link's lambda.
-)LFX"
-R"LFX(// omega = Relaxation / (the most live links a particle of the system has) keeps the Jacobi sum from overshooting; it
+// omega = Relaxation / (the most live links a particle of the system has) keeps the Jacobi sum from overshooting; it
 // changes only how fast an iteration converges, not the solution (C + alpha~ * lambda = 0). Multipliers restart at
 // each substep. Positions update only in the other half (order-independent).
 // Link slots, as on CPU (LbCpuParticleConstraints.cpp): a slot whose partner no longer holds its slot is skipped (Link
@@ -550,15 +585,10 @@ void SolveMain(uvec3 id)
                 LiberaConstraintRecordBreak(i, j, boundId, partner + 1u, xi, d, len, scaled);
             continue;
         }
-        if (!(len > 0.0)) continue;
         float alpha = ((word >> 31) != 0u ? pc.BendCompliance : pc.Compliance) * inverseH2;
-        float denominator = wi + LiberaConstraintInvMass(j) + alpha;
-        if (!(denominator > 0.0)) continue;
-        float lambda = multipliers[link];
-        float dlambda = omega * (-(len - scaled) - alpha * lambda) / denominator;
-        if (!isfinite(dlambda)) continue;
-        multipliers[link] = lambda + dlambda;
-        sum += d * (wi * dlambda / len);
+        vec4 linkStep = LiberaConstraintLinkStep(d, len, scaled, wi, LiberaConstraintInvMass(j), alpha, omega, multipliers[link]);
+        multipliers[link] += linkStep.w;
+        sum += linkStep.xyz;
     }
     _Positions[LiberaConstraintRow(2u, i)]=vec4(multipliers[0], multipliers[1], multipliers[2], multipliers[3]);
     _Positions[LiberaConstraintRow(3u, i)]=vec4(multipliers[4], multipliers[5], multipliers[6], multipliers[7]);
@@ -575,7 +605,7 @@ void SolveMain(uvec3 id)
         // The shapes hold the particle inside the pass (pins never move).
         if (pc.ShapeCount != 0u)
         {
-            result = LiberaConstraintPushOut(result);
+            result = LiberaConstraintPushOutShapes(result);
             if (lastIteration && pc.CollideFriction > 0.0) result = LiberaConstraintRub(startRow.xyz, result);
             if (!LiberaConstraintFinite(result)) result = xi;
         }
@@ -685,7 +715,8 @@ void GatherMain(uvec3 id)
 // it no longer gives is forgotten unless broken; a broken link stays while both ends live; a link whose partner is
 // gone is dropped. A pair given as Stretch and Bend is Stretch. At most 8 links, the lowest partner spawn ids first,
 // stored in partner order. A link of a particle born in this step (from id + 1 = FirstNew on) rests at the distance of the birth
-// places, before the particle moves. Sets bit (live links) of Links[0] for the relaxation.
+)LFX"
+R"LFX(// places, before the particle moves. Sets bit (live links) of Links[0] for the relaxation.
 void LinkMain(uvec3 id)
 {
     uint capacity = pc.Capacity;
@@ -709,8 +740,7 @@ void LinkMain(uvec3 id)
         uint partner = LiberaConstraintWord(slot, pc.IdOffset);
         if (partner == 0u) continue;
         fresh[freshCount] = partner;
-)LFX"
-R"LFX(        freshBend[freshCount] = entry >> 31;
+        freshBend[freshCount] = entry >> 31;
         freshCount += 1u;
     }
     uint oldWord[8];
@@ -1012,6 +1042,75 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 }
 #endif
 
+#ifndef LIBERA_IMPORT_CONSTRAINTFORMULAS_GENERATED
+#define LIBERA_IMPORT_CONSTRAINTFORMULAS_GENERATED
+// Generated from Core/Shared/Vm/ConstraintFormulas.lsl by Tools/Write-VmFormulas.py. DO NOT EDIT.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+vec3 LiberaConstraintDirection(vec3 a)
+{
+    float size = length(a);
+    return size > 9.999999974752427e-7 ? a * (1.0 / (size > 9.999999974752427e-7 ? size : 9.999999974752427e-7)) : vec3(0.0, 1.0, 0.0);
+}
+
+vec4 LiberaConstraintContact(uint kind, bool inside, vec3 position, vec3 center, vec3 size)
+{
+    vec3 local = position - center;
+    if (kind == 0u)
+    {
+        vec3 up = LiberaConstraintDirection(size);
+        return vec4(up, dot(local, up));
+    }
+    if (kind == 1u)
+    {
+        vec3 away = LiberaConstraintDirection(local);
+        float reach = length(local);
+        return inside ? vec4(away * -1.0, size.x - reach) : vec4(away, reach - size.x);
+    }
+    vec3 h = max(size, vec3(0.0, 0.0, 0.0));
+    float ax = h.x - abs(local.x);
+    float ay = h.y - abs(local.y);
+    float az = h.z - abs(local.z);
+    float least = min(ax, min(ay, az));
+    vec3 face = vec3(0.0, 0.0, local.z < 0.0 ? -1.0 : 1.0);
+    if (!(least < ax)) face = vec3(local.x < 0.0 ? -1.0 : 1.0, 0.0, 0.0);
+    else if (!(least < ay)) face = vec3(0.0, local.y < 0.0 ? -1.0 : 1.0, 0.0);
+    if (inside) return vec4(face * -1.0, least);
+    vec3 clamped = max(min(local, h), h * -1.0);
+    vec3 outside = local - clamped;
+    float gap = length(outside);
+    bool isOutside = gap > 9.999999974752427e-7;
+    return isOutside ? vec4(outside * (1.0 / (isOutside ? gap : 9.999999974752427e-7)), gap) : vec4(face, -least);
+}
+
+vec3 LiberaConstraintPushOut(vec3 x, vec4 contact, float radius)
+{
+    if (contact.w < radius)
+    {
+        float push = radius - contact.w;
+        return x + contact.xyz * push;
+    }
+    return x;
+}
+
+vec3 LiberaConstraintFriction(vec3 start, vec3 x, vec3 carried, vec3 normal, float share)
+{
+    vec3 slide = x - start - carried;
+    float part = dot(slide, normal);
+    return x - (slide - normal * part) * share;
+}
+
+vec4 LiberaConstraintLinkStep(vec3 d, float len, float rest, float wi, float wj, float alpha, float relaxation, float multiplier)
+{
+    if (!(len > 0.0)) return vec4(0.0, 0.0, 0.0, 0.0);
+    float denominator = wi + wj + alpha;
+    if (!(denominator > 0.0)) return vec4(0.0, 0.0, 0.0, 0.0);
+    float delta = relaxation * (-(len - rest) - alpha * multiplier) / denominator;
+    if (!isfinite(delta)) return vec4(0.0, 0.0, 0.0, 0.0);
+    return vec4((wi * delta) * d / len, delta);
+}
+#endif
+
 
 bool LiberaConstraintFinite(vec3 v)
 {
@@ -1118,57 +1217,23 @@ void LiberaConstraintAppend(uint slot, uint entry)
     if (index < 8u) _Links[row + 1u + index]=entry;
 }
 
-// The unit direction of a, or straight up when a is (nearly) zero.
-vec3 LiberaConstraintDirection(vec3 a)
-{
-    float size = length(a);
-    return size > 1e-6 ? a * (1.0 / size) : vec3(0.0, 1.0, 0.0);
-}
-
 // Where a point meets Constraint Shape `shape`: xyz the normal away from the solid side, w the distance from the surface
-// along it. The steps of the Collide nodes (Core collideContact, GpuCollideLowering.cs). While Solve runs, TopologyPoints
-// holds two vectors a shape: center xyz with the kind in w (0 Plane, 1 Sphere, 2 Box; + 4 inside), then the size xyz.
-vec4 LiberaConstraintContact(uint shape, vec3 position)
+// along it. While Solve runs, TopologyPoints holds two vectors a shape: center xyz with the kind in w (0 Plane, 1 Sphere,
+// 2 Box; + 4 inside), then the size xyz.
+vec4 LiberaConstraintShapeContact(uint shape, vec3 position)
 {
     vec4 first = _TopologyPoints[shape * 2u];
     vec3 size = _TopologyPoints[shape * 2u + 1u].xyz;
     uint kind = uint(first.w);
-    bool inside = (kind & 4u) != 0u;
-    kind = kind & 3u;
-    vec3 local = position - first.xyz;
-    if (kind == 0u)
-    {
-        vec3 up = LiberaConstraintDirection(size);
-        return vec4(up, dot(local, up));
-    }
-    if (kind == 1u)
-    {
-        vec3 away = LiberaConstraintDirection(local);
-        float reach = length(local);
-        return inside ? vec4(away * -1.0, size.x - reach) : vec4(away, reach - size.x);
-    }
-    // The nearest face: x before y before z where they are as near.
-    vec3 room = vec3(size.x - abs(local.x), size.y - abs(local.y), size.z - abs(local.z));
-    float least = min(room.x, min(room.y, room.z));
-    vec3 face = vec3(0.0, 0.0, local.z < 0.0 ? -1.0 : 1.0);
-    if (!(least < room.x)) face = vec3(local.x < 0.0 ? -1.0 : 1.0, 0.0, 0.0);
-    else if (!(least < room.y)) face = vec3(0.0, local.y < 0.0 ? -1.0 : 1.0, 0.0);
-    if (inside) return vec4(face * -1.0, least);
-    vec3 outside = vec3(local.x - max(min(local.x, size.x), -size.x), local.y - max(min(local.y, size.y), -size.y),
-        local.z - max(min(local.z, size.z), -size.z));
-    float gap = length(outside);
-    return gap > 1e-6 ? vec4(outside * (1.0 / gap), gap) : vec4(face, -least);
+    return LiberaConstraintContact(kind & 3u, (kind & 4u) != 0u, position, first.xyz, size);
 }
 
 // x pushed out of every shape, in their order (the last one wins where two disagree).
-vec3 LiberaConstraintPushOut(vec3 x)
+vec3 LiberaConstraintPushOutShapes(vec3 x)
 {
     float radius = pc.CollideRadius;
     for (uint shape = 0u; shape < pc.ShapeCount; ++shape)
-    {
-        vec4 contact = LiberaConstraintContact(shape, x);
-        if (contact.w < radius) x += contact.xyz * (radius - contact.w);
-    }
+        x = LiberaConstraintPushOut(x, LiberaConstraintShapeContact(shape, x), radius);
     return x;
 }
 
@@ -1180,7 +1245,7 @@ vec3 LiberaConstraintRub(vec3 start, vec3 x)
     vec3 normal = vec3(0.0, 1.0, 0.0);
     for (uint shape = 0u; shape < pc.ShapeCount; ++shape)
     {
-        vec4 contact = LiberaConstraintContact(shape, x);
+        vec4 contact = LiberaConstraintShapeContact(shape, x);
         if (contact.w < pc.CollideRadius + 1e-4)
         {
             touching = true;
@@ -1188,8 +1253,8 @@ vec3 LiberaConstraintRub(vec3 start, vec3 x)
         }
     }
     if (!touching) return x;
-    vec3 moved = x - start;
-    return LiberaConstraintPushOut(x - (moved - normal * dot(moved, normal)) * pc.CollideFriction);
+    return LiberaConstraintPushOutShapes(
+        LiberaConstraintFriction(start, x, vec3(0.0, 0.0, 0.0), normal, pc.CollideFriction));
 }
 
 // Broken links as Event Points: the end with the lower spawn id (slot i) writes the link it just broke to slot j into its
@@ -1227,7 +1292,8 @@ void BeginMain(uvec3 id)
     uint capacity = pc.Capacity;
     uint i = id.x;
     if (i >= capacity) return;
-    LiberaParticle p = LiberaLoad__Particles(i);
+)LFX"
+R"LFX(    LiberaParticle p = LiberaLoad__Particles(i);
     if (!LiberaParticleGetAlive(p)) return;
     if (LiberaConstraintWord(i, pc.IdOffset) == 0u)
     {
@@ -1245,8 +1311,7 @@ void BeginMain(uvec3 id)
 // ends), d = x_i - x_j, C = |d| - r and alpha~ = compliance / h^2 updates its multiplier and moves i:
 //   dlambda = omega * (-C - alpha~ * lambda) / (w_i + w_j + alpha~),  lambda += dlambda,  dx_i = w_i * dlambda * d / |d|.
 // Both ends see the same positions, weights and lambda, so each keeps its own copy of the link's lambda.
-)LFX"
-R"LFX(// omega = Relaxation / (the most live links a particle of the system has) keeps the Jacobi sum from overshooting; it
+// omega = Relaxation / (the most live links a particle of the system has) keeps the Jacobi sum from overshooting; it
 // changes only how fast an iteration converges, not the solution (C + alpha~ * lambda = 0). Multipliers restart at
 // each substep. Positions update only in the other half (order-independent).
 // Link slots, as on CPU (LbCpuParticleConstraints.cpp): a slot whose partner no longer holds its slot is skipped (Link
@@ -1322,15 +1387,10 @@ void SolveMain(uvec3 id)
                 LiberaConstraintRecordBreak(i, j, boundId, partner + 1u, xi, d, len, scaled);
             continue;
         }
-        if (!(len > 0.0)) continue;
         float alpha = ((word >> 31) != 0u ? pc.BendCompliance : pc.Compliance) * inverseH2;
-        float denominator = wi + LiberaConstraintInvMass(j) + alpha;
-        if (!(denominator > 0.0)) continue;
-        float lambda = multipliers[link];
-        float dlambda = omega * (-(len - scaled) - alpha * lambda) / denominator;
-        if (!isfinite(dlambda)) continue;
-        multipliers[link] = lambda + dlambda;
-        sum += d * (wi * dlambda / len);
+        vec4 linkStep = LiberaConstraintLinkStep(d, len, scaled, wi, LiberaConstraintInvMass(j), alpha, omega, multipliers[link]);
+        multipliers[link] += linkStep.w;
+        sum += linkStep.xyz;
     }
     _Positions[LiberaConstraintRow(2u, i)]=vec4(multipliers[0], multipliers[1], multipliers[2], multipliers[3]);
     _Positions[LiberaConstraintRow(3u, i)]=vec4(multipliers[4], multipliers[5], multipliers[6], multipliers[7]);
@@ -1347,7 +1407,7 @@ void SolveMain(uvec3 id)
         // The shapes hold the particle inside the pass (pins never move).
         if (pc.ShapeCount != 0u)
         {
-            result = LiberaConstraintPushOut(result);
+            result = LiberaConstraintPushOutShapes(result);
             if (lastIteration && pc.CollideFriction > 0.0) result = LiberaConstraintRub(startRow.xyz, result);
             if (!LiberaConstraintFinite(result)) result = xi;
         }
@@ -1457,7 +1517,8 @@ void GatherMain(uvec3 id)
 // it no longer gives is forgotten unless broken; a broken link stays while both ends live; a link whose partner is
 // gone is dropped. A pair given as Stretch and Bend is Stretch. At most 8 links, the lowest partner spawn ids first,
 // stored in partner order. A link of a particle born in this step (from id + 1 = FirstNew on) rests at the distance of the birth
-// places, before the particle moves. Sets bit (live links) of Links[0] for the relaxation.
+)LFX"
+R"LFX(// places, before the particle moves. Sets bit (live links) of Links[0] for the relaxation.
 void LinkMain(uvec3 id)
 {
     uint capacity = pc.Capacity;
@@ -1481,8 +1542,7 @@ void LinkMain(uvec3 id)
         uint partner = LiberaConstraintWord(slot, pc.IdOffset);
         if (partner == 0u) continue;
         fresh[freshCount] = partner;
-)LFX"
-R"LFX(        freshBend[freshCount] = entry >> 31;
+        freshBend[freshCount] = entry >> 31;
         freshCount += 1u;
     }
     uint oldWord[8];
@@ -1784,6 +1844,75 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 }
 #endif
 
+#ifndef LIBERA_IMPORT_CONSTRAINTFORMULAS_GENERATED
+#define LIBERA_IMPORT_CONSTRAINTFORMULAS_GENERATED
+// Generated from Core/Shared/Vm/ConstraintFormulas.lsl by Tools/Write-VmFormulas.py. DO NOT EDIT.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+vec3 LiberaConstraintDirection(vec3 a)
+{
+    float size = length(a);
+    return size > 9.999999974752427e-7 ? a * (1.0 / (size > 9.999999974752427e-7 ? size : 9.999999974752427e-7)) : vec3(0.0, 1.0, 0.0);
+}
+
+vec4 LiberaConstraintContact(uint kind, bool inside, vec3 position, vec3 center, vec3 size)
+{
+    vec3 local = position - center;
+    if (kind == 0u)
+    {
+        vec3 up = LiberaConstraintDirection(size);
+        return vec4(up, dot(local, up));
+    }
+    if (kind == 1u)
+    {
+        vec3 away = LiberaConstraintDirection(local);
+        float reach = length(local);
+        return inside ? vec4(away * -1.0, size.x - reach) : vec4(away, reach - size.x);
+    }
+    vec3 h = max(size, vec3(0.0, 0.0, 0.0));
+    float ax = h.x - abs(local.x);
+    float ay = h.y - abs(local.y);
+    float az = h.z - abs(local.z);
+    float least = min(ax, min(ay, az));
+    vec3 face = vec3(0.0, 0.0, local.z < 0.0 ? -1.0 : 1.0);
+    if (!(least < ax)) face = vec3(local.x < 0.0 ? -1.0 : 1.0, 0.0, 0.0);
+    else if (!(least < ay)) face = vec3(0.0, local.y < 0.0 ? -1.0 : 1.0, 0.0);
+    if (inside) return vec4(face * -1.0, least);
+    vec3 clamped = max(min(local, h), h * -1.0);
+    vec3 outside = local - clamped;
+    float gap = length(outside);
+    bool isOutside = gap > 9.999999974752427e-7;
+    return isOutside ? vec4(outside * (1.0 / (isOutside ? gap : 9.999999974752427e-7)), gap) : vec4(face, -least);
+}
+
+vec3 LiberaConstraintPushOut(vec3 x, vec4 contact, float radius)
+{
+    if (contact.w < radius)
+    {
+        float push = radius - contact.w;
+        return x + contact.xyz * push;
+    }
+    return x;
+}
+
+vec3 LiberaConstraintFriction(vec3 start, vec3 x, vec3 carried, vec3 normal, float share)
+{
+    vec3 slide = x - start - carried;
+    float part = dot(slide, normal);
+    return x - (slide - normal * part) * share;
+}
+
+vec4 LiberaConstraintLinkStep(vec3 d, float len, float rest, float wi, float wj, float alpha, float relaxation, float multiplier)
+{
+    if (!(len > 0.0)) return vec4(0.0, 0.0, 0.0, 0.0);
+    float denominator = wi + wj + alpha;
+    if (!(denominator > 0.0)) return vec4(0.0, 0.0, 0.0, 0.0);
+    float delta = relaxation * (-(len - rest) - alpha * multiplier) / denominator;
+    if (!isfinite(delta)) return vec4(0.0, 0.0, 0.0, 0.0);
+    return vec4((wi * delta) * d / len, delta);
+}
+#endif
+
 
 bool LiberaConstraintFinite(vec3 v)
 {
@@ -1890,57 +2019,23 @@ void LiberaConstraintAppend(uint slot, uint entry)
     if (index < 8u) _Links[row + 1u + index]=entry;
 }
 
-// The unit direction of a, or straight up when a is (nearly) zero.
-vec3 LiberaConstraintDirection(vec3 a)
-{
-    float size = length(a);
-    return size > 1e-6 ? a * (1.0 / size) : vec3(0.0, 1.0, 0.0);
-}
-
 // Where a point meets Constraint Shape `shape`: xyz the normal away from the solid side, w the distance from the surface
-// along it. The steps of the Collide nodes (Core collideContact, GpuCollideLowering.cs). While Solve runs, TopologyPoints
-// holds two vectors a shape: center xyz with the kind in w (0 Plane, 1 Sphere, 2 Box; + 4 inside), then the size xyz.
-vec4 LiberaConstraintContact(uint shape, vec3 position)
+// along it. While Solve runs, TopologyPoints holds two vectors a shape: center xyz with the kind in w (0 Plane, 1 Sphere,
+// 2 Box; + 4 inside), then the size xyz.
+vec4 LiberaConstraintShapeContact(uint shape, vec3 position)
 {
     vec4 first = _TopologyPoints[shape * 2u];
     vec3 size = _TopologyPoints[shape * 2u + 1u].xyz;
     uint kind = uint(first.w);
-    bool inside = (kind & 4u) != 0u;
-    kind = kind & 3u;
-    vec3 local = position - first.xyz;
-    if (kind == 0u)
-    {
-        vec3 up = LiberaConstraintDirection(size);
-        return vec4(up, dot(local, up));
-    }
-    if (kind == 1u)
-    {
-        vec3 away = LiberaConstraintDirection(local);
-        float reach = length(local);
-        return inside ? vec4(away * -1.0, size.x - reach) : vec4(away, reach - size.x);
-    }
-    // The nearest face: x before y before z where they are as near.
-    vec3 room = vec3(size.x - abs(local.x), size.y - abs(local.y), size.z - abs(local.z));
-    float least = min(room.x, min(room.y, room.z));
-    vec3 face = vec3(0.0, 0.0, local.z < 0.0 ? -1.0 : 1.0);
-    if (!(least < room.x)) face = vec3(local.x < 0.0 ? -1.0 : 1.0, 0.0, 0.0);
-    else if (!(least < room.y)) face = vec3(0.0, local.y < 0.0 ? -1.0 : 1.0, 0.0);
-    if (inside) return vec4(face * -1.0, least);
-    vec3 outside = vec3(local.x - max(min(local.x, size.x), -size.x), local.y - max(min(local.y, size.y), -size.y),
-        local.z - max(min(local.z, size.z), -size.z));
-    float gap = length(outside);
-    return gap > 1e-6 ? vec4(outside * (1.0 / gap), gap) : vec4(face, -least);
+    return LiberaConstraintContact(kind & 3u, (kind & 4u) != 0u, position, first.xyz, size);
 }
 
 // x pushed out of every shape, in their order (the last one wins where two disagree).
-vec3 LiberaConstraintPushOut(vec3 x)
+vec3 LiberaConstraintPushOutShapes(vec3 x)
 {
     float radius = pc.CollideRadius;
     for (uint shape = 0u; shape < pc.ShapeCount; ++shape)
-    {
-        vec4 contact = LiberaConstraintContact(shape, x);
-        if (contact.w < radius) x += contact.xyz * (radius - contact.w);
-    }
+        x = LiberaConstraintPushOut(x, LiberaConstraintShapeContact(shape, x), radius);
     return x;
 }
 
@@ -1952,7 +2047,7 @@ vec3 LiberaConstraintRub(vec3 start, vec3 x)
     vec3 normal = vec3(0.0, 1.0, 0.0);
     for (uint shape = 0u; shape < pc.ShapeCount; ++shape)
     {
-        vec4 contact = LiberaConstraintContact(shape, x);
+        vec4 contact = LiberaConstraintShapeContact(shape, x);
         if (contact.w < pc.CollideRadius + 1e-4)
         {
             touching = true;
@@ -1960,8 +2055,8 @@ vec3 LiberaConstraintRub(vec3 start, vec3 x)
         }
     }
     if (!touching) return x;
-    vec3 moved = x - start;
-    return LiberaConstraintPushOut(x - (moved - normal * dot(moved, normal)) * pc.CollideFriction);
+    return LiberaConstraintPushOutShapes(
+        LiberaConstraintFriction(start, x, vec3(0.0, 0.0, 0.0), normal, pc.CollideFriction));
 }
 
 // Broken links as Event Points: the end with the lower spawn id (slot i) writes the link it just broke to slot j into its
@@ -1999,7 +2094,8 @@ void BeginMain(uvec3 id)
     uint capacity = pc.Capacity;
     uint i = id.x;
     if (i >= capacity) return;
-    LiberaParticle p = LiberaLoad__Particles(i);
+)LFX"
+R"LFX(    LiberaParticle p = LiberaLoad__Particles(i);
     if (!LiberaParticleGetAlive(p)) return;
     if (LiberaConstraintWord(i, pc.IdOffset) == 0u)
     {
@@ -2017,8 +2113,7 @@ void BeginMain(uvec3 id)
 // ends), d = x_i - x_j, C = |d| - r and alpha~ = compliance / h^2 updates its multiplier and moves i:
 //   dlambda = omega * (-C - alpha~ * lambda) / (w_i + w_j + alpha~),  lambda += dlambda,  dx_i = w_i * dlambda * d / |d|.
 // Both ends see the same positions, weights and lambda, so each keeps its own copy of the link's lambda.
-)LFX"
-R"LFX(// omega = Relaxation / (the most live links a particle of the system has) keeps the Jacobi sum from overshooting; it
+// omega = Relaxation / (the most live links a particle of the system has) keeps the Jacobi sum from overshooting; it
 // changes only how fast an iteration converges, not the solution (C + alpha~ * lambda = 0). Multipliers restart at
 // each substep. Positions update only in the other half (order-independent).
 // Link slots, as on CPU (LbCpuParticleConstraints.cpp): a slot whose partner no longer holds its slot is skipped (Link
@@ -2094,15 +2189,10 @@ void SolveMain(uvec3 id)
                 LiberaConstraintRecordBreak(i, j, boundId, partner + 1u, xi, d, len, scaled);
             continue;
         }
-        if (!(len > 0.0)) continue;
         float alpha = ((word >> 31) != 0u ? pc.BendCompliance : pc.Compliance) * inverseH2;
-        float denominator = wi + LiberaConstraintInvMass(j) + alpha;
-        if (!(denominator > 0.0)) continue;
-        float lambda = multipliers[link];
-        float dlambda = omega * (-(len - scaled) - alpha * lambda) / denominator;
-        if (!isfinite(dlambda)) continue;
-        multipliers[link] = lambda + dlambda;
-        sum += d * (wi * dlambda / len);
+        vec4 linkStep = LiberaConstraintLinkStep(d, len, scaled, wi, LiberaConstraintInvMass(j), alpha, omega, multipliers[link]);
+        multipliers[link] += linkStep.w;
+        sum += linkStep.xyz;
     }
     _Positions[LiberaConstraintRow(2u, i)]=vec4(multipliers[0], multipliers[1], multipliers[2], multipliers[3]);
     _Positions[LiberaConstraintRow(3u, i)]=vec4(multipliers[4], multipliers[5], multipliers[6], multipliers[7]);
@@ -2119,7 +2209,7 @@ void SolveMain(uvec3 id)
         // The shapes hold the particle inside the pass (pins never move).
         if (pc.ShapeCount != 0u)
         {
-            result = LiberaConstraintPushOut(result);
+            result = LiberaConstraintPushOutShapes(result);
             if (lastIteration && pc.CollideFriction > 0.0) result = LiberaConstraintRub(startRow.xyz, result);
             if (!LiberaConstraintFinite(result)) result = xi;
         }
@@ -2229,7 +2319,8 @@ void GatherMain(uvec3 id)
 // it no longer gives is forgotten unless broken; a broken link stays while both ends live; a link whose partner is
 // gone is dropped. A pair given as Stretch and Bend is Stretch. At most 8 links, the lowest partner spawn ids first,
 // stored in partner order. A link of a particle born in this step (from id + 1 = FirstNew on) rests at the distance of the birth
-// places, before the particle moves. Sets bit (live links) of Links[0] for the relaxation.
+)LFX"
+R"LFX(// places, before the particle moves. Sets bit (live links) of Links[0] for the relaxation.
 void LinkMain(uvec3 id)
 {
     uint capacity = pc.Capacity;
@@ -2253,8 +2344,7 @@ void LinkMain(uvec3 id)
         uint partner = LiberaConstraintWord(slot, pc.IdOffset);
         if (partner == 0u) continue;
         fresh[freshCount] = partner;
-)LFX"
-R"LFX(        freshBend[freshCount] = entry >> 31;
+        freshBend[freshCount] = entry >> 31;
         freshCount += 1u;
     }
     uint oldWord[8];
@@ -2556,6 +2646,75 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 }
 #endif
 
+#ifndef LIBERA_IMPORT_CONSTRAINTFORMULAS_GENERATED
+#define LIBERA_IMPORT_CONSTRAINTFORMULAS_GENERATED
+// Generated from Core/Shared/Vm/ConstraintFormulas.lsl by Tools/Write-VmFormulas.py. DO NOT EDIT.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+vec3 LiberaConstraintDirection(vec3 a)
+{
+    float size = length(a);
+    return size > 9.999999974752427e-7 ? a * (1.0 / (size > 9.999999974752427e-7 ? size : 9.999999974752427e-7)) : vec3(0.0, 1.0, 0.0);
+}
+
+vec4 LiberaConstraintContact(uint kind, bool inside, vec3 position, vec3 center, vec3 size)
+{
+    vec3 local = position - center;
+    if (kind == 0u)
+    {
+        vec3 up = LiberaConstraintDirection(size);
+        return vec4(up, dot(local, up));
+    }
+    if (kind == 1u)
+    {
+        vec3 away = LiberaConstraintDirection(local);
+        float reach = length(local);
+        return inside ? vec4(away * -1.0, size.x - reach) : vec4(away, reach - size.x);
+    }
+    vec3 h = max(size, vec3(0.0, 0.0, 0.0));
+    float ax = h.x - abs(local.x);
+    float ay = h.y - abs(local.y);
+    float az = h.z - abs(local.z);
+    float least = min(ax, min(ay, az));
+    vec3 face = vec3(0.0, 0.0, local.z < 0.0 ? -1.0 : 1.0);
+    if (!(least < ax)) face = vec3(local.x < 0.0 ? -1.0 : 1.0, 0.0, 0.0);
+    else if (!(least < ay)) face = vec3(0.0, local.y < 0.0 ? -1.0 : 1.0, 0.0);
+    if (inside) return vec4(face * -1.0, least);
+    vec3 clamped = max(min(local, h), h * -1.0);
+    vec3 outside = local - clamped;
+    float gap = length(outside);
+    bool isOutside = gap > 9.999999974752427e-7;
+    return isOutside ? vec4(outside * (1.0 / (isOutside ? gap : 9.999999974752427e-7)), gap) : vec4(face, -least);
+}
+
+vec3 LiberaConstraintPushOut(vec3 x, vec4 contact, float radius)
+{
+    if (contact.w < radius)
+    {
+        float push = radius - contact.w;
+        return x + contact.xyz * push;
+    }
+    return x;
+}
+
+vec3 LiberaConstraintFriction(vec3 start, vec3 x, vec3 carried, vec3 normal, float share)
+{
+    vec3 slide = x - start - carried;
+    float part = dot(slide, normal);
+    return x - (slide - normal * part) * share;
+}
+
+vec4 LiberaConstraintLinkStep(vec3 d, float len, float rest, float wi, float wj, float alpha, float relaxation, float multiplier)
+{
+    if (!(len > 0.0)) return vec4(0.0, 0.0, 0.0, 0.0);
+    float denominator = wi + wj + alpha;
+    if (!(denominator > 0.0)) return vec4(0.0, 0.0, 0.0, 0.0);
+    float delta = relaxation * (-(len - rest) - alpha * multiplier) / denominator;
+    if (!isfinite(delta)) return vec4(0.0, 0.0, 0.0, 0.0);
+    return vec4((wi * delta) * d / len, delta);
+}
+#endif
+
 
 bool LiberaConstraintFinite(vec3 v)
 {
@@ -2662,57 +2821,23 @@ void LiberaConstraintAppend(uint slot, uint entry)
     if (index < 8u) _Links[row + 1u + index]=entry;
 }
 
-// The unit direction of a, or straight up when a is (nearly) zero.
-vec3 LiberaConstraintDirection(vec3 a)
-{
-    float size = length(a);
-    return size > 1e-6 ? a * (1.0 / size) : vec3(0.0, 1.0, 0.0);
-}
-
 // Where a point meets Constraint Shape `shape`: xyz the normal away from the solid side, w the distance from the surface
-// along it. The steps of the Collide nodes (Core collideContact, GpuCollideLowering.cs). While Solve runs, TopologyPoints
-// holds two vectors a shape: center xyz with the kind in w (0 Plane, 1 Sphere, 2 Box; + 4 inside), then the size xyz.
-vec4 LiberaConstraintContact(uint shape, vec3 position)
+// along it. While Solve runs, TopologyPoints holds two vectors a shape: center xyz with the kind in w (0 Plane, 1 Sphere,
+// 2 Box; + 4 inside), then the size xyz.
+vec4 LiberaConstraintShapeContact(uint shape, vec3 position)
 {
     vec4 first = _TopologyPoints[shape * 2u];
     vec3 size = _TopologyPoints[shape * 2u + 1u].xyz;
     uint kind = uint(first.w);
-    bool inside = (kind & 4u) != 0u;
-    kind = kind & 3u;
-    vec3 local = position - first.xyz;
-    if (kind == 0u)
-    {
-        vec3 up = LiberaConstraintDirection(size);
-        return vec4(up, dot(local, up));
-    }
-    if (kind == 1u)
-    {
-        vec3 away = LiberaConstraintDirection(local);
-        float reach = length(local);
-        return inside ? vec4(away * -1.0, size.x - reach) : vec4(away, reach - size.x);
-    }
-    // The nearest face: x before y before z where they are as near.
-    vec3 room = vec3(size.x - abs(local.x), size.y - abs(local.y), size.z - abs(local.z));
-    float least = min(room.x, min(room.y, room.z));
-    vec3 face = vec3(0.0, 0.0, local.z < 0.0 ? -1.0 : 1.0);
-    if (!(least < room.x)) face = vec3(local.x < 0.0 ? -1.0 : 1.0, 0.0, 0.0);
-    else if (!(least < room.y)) face = vec3(0.0, local.y < 0.0 ? -1.0 : 1.0, 0.0);
-    if (inside) return vec4(face * -1.0, least);
-    vec3 outside = vec3(local.x - max(min(local.x, size.x), -size.x), local.y - max(min(local.y, size.y), -size.y),
-        local.z - max(min(local.z, size.z), -size.z));
-    float gap = length(outside);
-    return gap > 1e-6 ? vec4(outside * (1.0 / gap), gap) : vec4(face, -least);
+    return LiberaConstraintContact(kind & 3u, (kind & 4u) != 0u, position, first.xyz, size);
 }
 
 // x pushed out of every shape, in their order (the last one wins where two disagree).
-vec3 LiberaConstraintPushOut(vec3 x)
+vec3 LiberaConstraintPushOutShapes(vec3 x)
 {
     float radius = pc.CollideRadius;
     for (uint shape = 0u; shape < pc.ShapeCount; ++shape)
-    {
-        vec4 contact = LiberaConstraintContact(shape, x);
-        if (contact.w < radius) x += contact.xyz * (radius - contact.w);
-    }
+        x = LiberaConstraintPushOut(x, LiberaConstraintShapeContact(shape, x), radius);
     return x;
 }
 
@@ -2724,7 +2849,7 @@ vec3 LiberaConstraintRub(vec3 start, vec3 x)
     vec3 normal = vec3(0.0, 1.0, 0.0);
     for (uint shape = 0u; shape < pc.ShapeCount; ++shape)
     {
-        vec4 contact = LiberaConstraintContact(shape, x);
+        vec4 contact = LiberaConstraintShapeContact(shape, x);
         if (contact.w < pc.CollideRadius + 1e-4)
         {
             touching = true;
@@ -2732,8 +2857,8 @@ vec3 LiberaConstraintRub(vec3 start, vec3 x)
         }
     }
     if (!touching) return x;
-    vec3 moved = x - start;
-    return LiberaConstraintPushOut(x - (moved - normal * dot(moved, normal)) * pc.CollideFriction);
+    return LiberaConstraintPushOutShapes(
+        LiberaConstraintFriction(start, x, vec3(0.0, 0.0, 0.0), normal, pc.CollideFriction));
 }
 
 // Broken links as Event Points: the end with the lower spawn id (slot i) writes the link it just broke to slot j into its
@@ -2771,7 +2896,8 @@ void BeginMain(uvec3 id)
     uint capacity = pc.Capacity;
     uint i = id.x;
     if (i >= capacity) return;
-    LiberaParticle p = LiberaLoad__Particles(i);
+)LFX"
+R"LFX(    LiberaParticle p = LiberaLoad__Particles(i);
     if (!LiberaParticleGetAlive(p)) return;
     if (LiberaConstraintWord(i, pc.IdOffset) == 0u)
     {
@@ -2789,8 +2915,7 @@ void BeginMain(uvec3 id)
 // ends), d = x_i - x_j, C = |d| - r and alpha~ = compliance / h^2 updates its multiplier and moves i:
 //   dlambda = omega * (-C - alpha~ * lambda) / (w_i + w_j + alpha~),  lambda += dlambda,  dx_i = w_i * dlambda * d / |d|.
 // Both ends see the same positions, weights and lambda, so each keeps its own copy of the link's lambda.
-)LFX"
-R"LFX(// omega = Relaxation / (the most live links a particle of the system has) keeps the Jacobi sum from overshooting; it
+// omega = Relaxation / (the most live links a particle of the system has) keeps the Jacobi sum from overshooting; it
 // changes only how fast an iteration converges, not the solution (C + alpha~ * lambda = 0). Multipliers restart at
 // each substep. Positions update only in the other half (order-independent).
 // Link slots, as on CPU (LbCpuParticleConstraints.cpp): a slot whose partner no longer holds its slot is skipped (Link
@@ -2866,15 +2991,10 @@ void SolveMain(uvec3 id)
                 LiberaConstraintRecordBreak(i, j, boundId, partner + 1u, xi, d, len, scaled);
             continue;
         }
-        if (!(len > 0.0)) continue;
         float alpha = ((word >> 31) != 0u ? pc.BendCompliance : pc.Compliance) * inverseH2;
-        float denominator = wi + LiberaConstraintInvMass(j) + alpha;
-        if (!(denominator > 0.0)) continue;
-        float lambda = multipliers[link];
-        float dlambda = omega * (-(len - scaled) - alpha * lambda) / denominator;
-        if (!isfinite(dlambda)) continue;
-        multipliers[link] = lambda + dlambda;
-        sum += d * (wi * dlambda / len);
+        vec4 linkStep = LiberaConstraintLinkStep(d, len, scaled, wi, LiberaConstraintInvMass(j), alpha, omega, multipliers[link]);
+        multipliers[link] += linkStep.w;
+        sum += linkStep.xyz;
     }
     _Positions[LiberaConstraintRow(2u, i)]=vec4(multipliers[0], multipliers[1], multipliers[2], multipliers[3]);
     _Positions[LiberaConstraintRow(3u, i)]=vec4(multipliers[4], multipliers[5], multipliers[6], multipliers[7]);
@@ -2891,7 +3011,7 @@ void SolveMain(uvec3 id)
         // The shapes hold the particle inside the pass (pins never move).
         if (pc.ShapeCount != 0u)
         {
-            result = LiberaConstraintPushOut(result);
+            result = LiberaConstraintPushOutShapes(result);
             if (lastIteration && pc.CollideFriction > 0.0) result = LiberaConstraintRub(startRow.xyz, result);
             if (!LiberaConstraintFinite(result)) result = xi;
         }
@@ -3001,7 +3121,8 @@ void GatherMain(uvec3 id)
 // it no longer gives is forgotten unless broken; a broken link stays while both ends live; a link whose partner is
 // gone is dropped. A pair given as Stretch and Bend is Stretch. At most 8 links, the lowest partner spawn ids first,
 // stored in partner order. A link of a particle born in this step (from id + 1 = FirstNew on) rests at the distance of the birth
-// places, before the particle moves. Sets bit (live links) of Links[0] for the relaxation.
+)LFX"
+R"LFX(// places, before the particle moves. Sets bit (live links) of Links[0] for the relaxation.
 void LinkMain(uvec3 id)
 {
     uint capacity = pc.Capacity;
@@ -3025,8 +3146,7 @@ void LinkMain(uvec3 id)
         uint partner = LiberaConstraintWord(slot, pc.IdOffset);
         if (partner == 0u) continue;
         fresh[freshCount] = partner;
-)LFX"
-R"LFX(        freshBend[freshCount] = entry >> 31;
+        freshBend[freshCount] = entry >> 31;
         freshCount += 1u;
     }
     uint oldWord[8];
@@ -3328,6 +3448,75 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 }
 #endif
 
+#ifndef LIBERA_IMPORT_CONSTRAINTFORMULAS_GENERATED
+#define LIBERA_IMPORT_CONSTRAINTFORMULAS_GENERATED
+// Generated from Core/Shared/Vm/ConstraintFormulas.lsl by Tools/Write-VmFormulas.py. DO NOT EDIT.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+vec3 LiberaConstraintDirection(vec3 a)
+{
+    float size = length(a);
+    return size > 9.999999974752427e-7 ? a * (1.0 / (size > 9.999999974752427e-7 ? size : 9.999999974752427e-7)) : vec3(0.0, 1.0, 0.0);
+}
+
+vec4 LiberaConstraintContact(uint kind, bool inside, vec3 position, vec3 center, vec3 size)
+{
+    vec3 local = position - center;
+    if (kind == 0u)
+    {
+        vec3 up = LiberaConstraintDirection(size);
+        return vec4(up, dot(local, up));
+    }
+    if (kind == 1u)
+    {
+        vec3 away = LiberaConstraintDirection(local);
+        float reach = length(local);
+        return inside ? vec4(away * -1.0, size.x - reach) : vec4(away, reach - size.x);
+    }
+    vec3 h = max(size, vec3(0.0, 0.0, 0.0));
+    float ax = h.x - abs(local.x);
+    float ay = h.y - abs(local.y);
+    float az = h.z - abs(local.z);
+    float least = min(ax, min(ay, az));
+    vec3 face = vec3(0.0, 0.0, local.z < 0.0 ? -1.0 : 1.0);
+    if (!(least < ax)) face = vec3(local.x < 0.0 ? -1.0 : 1.0, 0.0, 0.0);
+    else if (!(least < ay)) face = vec3(0.0, local.y < 0.0 ? -1.0 : 1.0, 0.0);
+    if (inside) return vec4(face * -1.0, least);
+    vec3 clamped = max(min(local, h), h * -1.0);
+    vec3 outside = local - clamped;
+    float gap = length(outside);
+    bool isOutside = gap > 9.999999974752427e-7;
+    return isOutside ? vec4(outside * (1.0 / (isOutside ? gap : 9.999999974752427e-7)), gap) : vec4(face, -least);
+}
+
+vec3 LiberaConstraintPushOut(vec3 x, vec4 contact, float radius)
+{
+    if (contact.w < radius)
+    {
+        float push = radius - contact.w;
+        return x + contact.xyz * push;
+    }
+    return x;
+}
+
+vec3 LiberaConstraintFriction(vec3 start, vec3 x, vec3 carried, vec3 normal, float share)
+{
+    vec3 slide = x - start - carried;
+    float part = dot(slide, normal);
+    return x - (slide - normal * part) * share;
+}
+
+vec4 LiberaConstraintLinkStep(vec3 d, float len, float rest, float wi, float wj, float alpha, float relaxation, float multiplier)
+{
+    if (!(len > 0.0)) return vec4(0.0, 0.0, 0.0, 0.0);
+    float denominator = wi + wj + alpha;
+    if (!(denominator > 0.0)) return vec4(0.0, 0.0, 0.0, 0.0);
+    float delta = relaxation * (-(len - rest) - alpha * multiplier) / denominator;
+    if (!isfinite(delta)) return vec4(0.0, 0.0, 0.0, 0.0);
+    return vec4((wi * delta) * d / len, delta);
+}
+#endif
+
 
 bool LiberaConstraintFinite(vec3 v)
 {
@@ -3434,57 +3623,23 @@ void LiberaConstraintAppend(uint slot, uint entry)
     if (index < 8u) _Links[row + 1u + index]=entry;
 }
 
-// The unit direction of a, or straight up when a is (nearly) zero.
-vec3 LiberaConstraintDirection(vec3 a)
-{
-    float size = length(a);
-    return size > 1e-6 ? a * (1.0 / size) : vec3(0.0, 1.0, 0.0);
-}
-
 // Where a point meets Constraint Shape `shape`: xyz the normal away from the solid side, w the distance from the surface
-// along it. The steps of the Collide nodes (Core collideContact, GpuCollideLowering.cs). While Solve runs, TopologyPoints
-// holds two vectors a shape: center xyz with the kind in w (0 Plane, 1 Sphere, 2 Box; + 4 inside), then the size xyz.
-vec4 LiberaConstraintContact(uint shape, vec3 position)
+// along it. While Solve runs, TopologyPoints holds two vectors a shape: center xyz with the kind in w (0 Plane, 1 Sphere,
+// 2 Box; + 4 inside), then the size xyz.
+vec4 LiberaConstraintShapeContact(uint shape, vec3 position)
 {
     vec4 first = _TopologyPoints[shape * 2u];
     vec3 size = _TopologyPoints[shape * 2u + 1u].xyz;
     uint kind = uint(first.w);
-    bool inside = (kind & 4u) != 0u;
-    kind = kind & 3u;
-    vec3 local = position - first.xyz;
-    if (kind == 0u)
-    {
-        vec3 up = LiberaConstraintDirection(size);
-        return vec4(up, dot(local, up));
-    }
-    if (kind == 1u)
-    {
-        vec3 away = LiberaConstraintDirection(local);
-        float reach = length(local);
-        return inside ? vec4(away * -1.0, size.x - reach) : vec4(away, reach - size.x);
-    }
-    // The nearest face: x before y before z where they are as near.
-    vec3 room = vec3(size.x - abs(local.x), size.y - abs(local.y), size.z - abs(local.z));
-    float least = min(room.x, min(room.y, room.z));
-    vec3 face = vec3(0.0, 0.0, local.z < 0.0 ? -1.0 : 1.0);
-    if (!(least < room.x)) face = vec3(local.x < 0.0 ? -1.0 : 1.0, 0.0, 0.0);
-    else if (!(least < room.y)) face = vec3(0.0, local.y < 0.0 ? -1.0 : 1.0, 0.0);
-    if (inside) return vec4(face * -1.0, least);
-    vec3 outside = vec3(local.x - max(min(local.x, size.x), -size.x), local.y - max(min(local.y, size.y), -size.y),
-        local.z - max(min(local.z, size.z), -size.z));
-    float gap = length(outside);
-    return gap > 1e-6 ? vec4(outside * (1.0 / gap), gap) : vec4(face, -least);
+    return LiberaConstraintContact(kind & 3u, (kind & 4u) != 0u, position, first.xyz, size);
 }
 
 // x pushed out of every shape, in their order (the last one wins where two disagree).
-vec3 LiberaConstraintPushOut(vec3 x)
+vec3 LiberaConstraintPushOutShapes(vec3 x)
 {
     float radius = pc.CollideRadius;
     for (uint shape = 0u; shape < pc.ShapeCount; ++shape)
-    {
-        vec4 contact = LiberaConstraintContact(shape, x);
-        if (contact.w < radius) x += contact.xyz * (radius - contact.w);
-    }
+        x = LiberaConstraintPushOut(x, LiberaConstraintShapeContact(shape, x), radius);
     return x;
 }
 
@@ -3496,7 +3651,7 @@ vec3 LiberaConstraintRub(vec3 start, vec3 x)
     vec3 normal = vec3(0.0, 1.0, 0.0);
     for (uint shape = 0u; shape < pc.ShapeCount; ++shape)
     {
-        vec4 contact = LiberaConstraintContact(shape, x);
+        vec4 contact = LiberaConstraintShapeContact(shape, x);
         if (contact.w < pc.CollideRadius + 1e-4)
         {
             touching = true;
@@ -3504,8 +3659,8 @@ vec3 LiberaConstraintRub(vec3 start, vec3 x)
         }
     }
     if (!touching) return x;
-    vec3 moved = x - start;
-    return LiberaConstraintPushOut(x - (moved - normal * dot(moved, normal)) * pc.CollideFriction);
+    return LiberaConstraintPushOutShapes(
+        LiberaConstraintFriction(start, x, vec3(0.0, 0.0, 0.0), normal, pc.CollideFriction));
 }
 
 // Broken links as Event Points: the end with the lower spawn id (slot i) writes the link it just broke to slot j into its
@@ -3543,7 +3698,8 @@ void BeginMain(uvec3 id)
     uint capacity = pc.Capacity;
     uint i = id.x;
     if (i >= capacity) return;
-    LiberaParticle p = LiberaLoad__Particles(i);
+)LFX"
+R"LFX(    LiberaParticle p = LiberaLoad__Particles(i);
     if (!LiberaParticleGetAlive(p)) return;
     if (LiberaConstraintWord(i, pc.IdOffset) == 0u)
     {
@@ -3561,8 +3717,7 @@ void BeginMain(uvec3 id)
 // ends), d = x_i - x_j, C = |d| - r and alpha~ = compliance / h^2 updates its multiplier and moves i:
 //   dlambda = omega * (-C - alpha~ * lambda) / (w_i + w_j + alpha~),  lambda += dlambda,  dx_i = w_i * dlambda * d / |d|.
 // Both ends see the same positions, weights and lambda, so each keeps its own copy of the link's lambda.
-)LFX"
-R"LFX(// omega = Relaxation / (the most live links a particle of the system has) keeps the Jacobi sum from overshooting; it
+// omega = Relaxation / (the most live links a particle of the system has) keeps the Jacobi sum from overshooting; it
 // changes only how fast an iteration converges, not the solution (C + alpha~ * lambda = 0). Multipliers restart at
 // each substep. Positions update only in the other half (order-independent).
 // Link slots, as on CPU (LbCpuParticleConstraints.cpp): a slot whose partner no longer holds its slot is skipped (Link
@@ -3638,15 +3793,10 @@ void SolveMain(uvec3 id)
                 LiberaConstraintRecordBreak(i, j, boundId, partner + 1u, xi, d, len, scaled);
             continue;
         }
-        if (!(len > 0.0)) continue;
         float alpha = ((word >> 31) != 0u ? pc.BendCompliance : pc.Compliance) * inverseH2;
-        float denominator = wi + LiberaConstraintInvMass(j) + alpha;
-        if (!(denominator > 0.0)) continue;
-        float lambda = multipliers[link];
-        float dlambda = omega * (-(len - scaled) - alpha * lambda) / denominator;
-        if (!isfinite(dlambda)) continue;
-        multipliers[link] = lambda + dlambda;
-        sum += d * (wi * dlambda / len);
+        vec4 linkStep = LiberaConstraintLinkStep(d, len, scaled, wi, LiberaConstraintInvMass(j), alpha, omega, multipliers[link]);
+        multipliers[link] += linkStep.w;
+        sum += linkStep.xyz;
     }
     _Positions[LiberaConstraintRow(2u, i)]=vec4(multipliers[0], multipliers[1], multipliers[2], multipliers[3]);
     _Positions[LiberaConstraintRow(3u, i)]=vec4(multipliers[4], multipliers[5], multipliers[6], multipliers[7]);
@@ -3663,7 +3813,7 @@ void SolveMain(uvec3 id)
         // The shapes hold the particle inside the pass (pins never move).
         if (pc.ShapeCount != 0u)
         {
-            result = LiberaConstraintPushOut(result);
+            result = LiberaConstraintPushOutShapes(result);
             if (lastIteration && pc.CollideFriction > 0.0) result = LiberaConstraintRub(startRow.xyz, result);
             if (!LiberaConstraintFinite(result)) result = xi;
         }
@@ -3773,7 +3923,8 @@ void GatherMain(uvec3 id)
 // it no longer gives is forgotten unless broken; a broken link stays while both ends live; a link whose partner is
 // gone is dropped. A pair given as Stretch and Bend is Stretch. At most 8 links, the lowest partner spawn ids first,
 // stored in partner order. A link of a particle born in this step (from id + 1 = FirstNew on) rests at the distance of the birth
-// places, before the particle moves. Sets bit (live links) of Links[0] for the relaxation.
+)LFX"
+R"LFX(// places, before the particle moves. Sets bit (live links) of Links[0] for the relaxation.
 void LinkMain(uvec3 id)
 {
     uint capacity = pc.Capacity;
@@ -3797,8 +3948,7 @@ void LinkMain(uvec3 id)
         uint partner = LiberaConstraintWord(slot, pc.IdOffset);
         if (partner == 0u) continue;
         fresh[freshCount] = partner;
-)LFX"
-R"LFX(        freshBend[freshCount] = entry >> 31;
+        freshBend[freshCount] = entry >> 31;
         freshCount += 1u;
     }
     uint oldWord[8];
@@ -4100,6 +4250,75 @@ void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
 }
 #endif
 
+#ifndef LIBERA_IMPORT_CONSTRAINTFORMULAS_GENERATED
+#define LIBERA_IMPORT_CONSTRAINTFORMULAS_GENERATED
+// Generated from Core/Shared/Vm/ConstraintFormulas.lsl by Tools/Write-VmFormulas.py. DO NOT EDIT.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+vec3 LiberaConstraintDirection(vec3 a)
+{
+    float size = length(a);
+    return size > 9.999999974752427e-7 ? a * (1.0 / (size > 9.999999974752427e-7 ? size : 9.999999974752427e-7)) : vec3(0.0, 1.0, 0.0);
+}
+
+vec4 LiberaConstraintContact(uint kind, bool inside, vec3 position, vec3 center, vec3 size)
+{
+    vec3 local = position - center;
+    if (kind == 0u)
+    {
+        vec3 up = LiberaConstraintDirection(size);
+        return vec4(up, dot(local, up));
+    }
+    if (kind == 1u)
+    {
+        vec3 away = LiberaConstraintDirection(local);
+        float reach = length(local);
+        return inside ? vec4(away * -1.0, size.x - reach) : vec4(away, reach - size.x);
+    }
+    vec3 h = max(size, vec3(0.0, 0.0, 0.0));
+    float ax = h.x - abs(local.x);
+    float ay = h.y - abs(local.y);
+    float az = h.z - abs(local.z);
+    float least = min(ax, min(ay, az));
+    vec3 face = vec3(0.0, 0.0, local.z < 0.0 ? -1.0 : 1.0);
+    if (!(least < ax)) face = vec3(local.x < 0.0 ? -1.0 : 1.0, 0.0, 0.0);
+    else if (!(least < ay)) face = vec3(0.0, local.y < 0.0 ? -1.0 : 1.0, 0.0);
+    if (inside) return vec4(face * -1.0, least);
+    vec3 clamped = max(min(local, h), h * -1.0);
+    vec3 outside = local - clamped;
+    float gap = length(outside);
+    bool isOutside = gap > 9.999999974752427e-7;
+    return isOutside ? vec4(outside * (1.0 / (isOutside ? gap : 9.999999974752427e-7)), gap) : vec4(face, -least);
+}
+
+vec3 LiberaConstraintPushOut(vec3 x, vec4 contact, float radius)
+{
+    if (contact.w < radius)
+    {
+        float push = radius - contact.w;
+        return x + contact.xyz * push;
+    }
+    return x;
+}
+
+vec3 LiberaConstraintFriction(vec3 start, vec3 x, vec3 carried, vec3 normal, float share)
+{
+    vec3 slide = x - start - carried;
+    float part = dot(slide, normal);
+    return x - (slide - normal * part) * share;
+}
+
+vec4 LiberaConstraintLinkStep(vec3 d, float len, float rest, float wi, float wj, float alpha, float relaxation, float multiplier)
+{
+    if (!(len > 0.0)) return vec4(0.0, 0.0, 0.0, 0.0);
+    float denominator = wi + wj + alpha;
+    if (!(denominator > 0.0)) return vec4(0.0, 0.0, 0.0, 0.0);
+    float delta = relaxation * (-(len - rest) - alpha * multiplier) / denominator;
+    if (!isfinite(delta)) return vec4(0.0, 0.0, 0.0, 0.0);
+    return vec4((wi * delta) * d / len, delta);
+}
+#endif
+
 
 bool LiberaConstraintFinite(vec3 v)
 {
@@ -4206,57 +4425,23 @@ void LiberaConstraintAppend(uint slot, uint entry)
     if (index < 8u) _Links[row + 1u + index]=entry;
 }
 
-// The unit direction of a, or straight up when a is (nearly) zero.
-vec3 LiberaConstraintDirection(vec3 a)
-{
-    float size = length(a);
-    return size > 1e-6 ? a * (1.0 / size) : vec3(0.0, 1.0, 0.0);
-}
-
 // Where a point meets Constraint Shape `shape`: xyz the normal away from the solid side, w the distance from the surface
-// along it. The steps of the Collide nodes (Core collideContact, GpuCollideLowering.cs). While Solve runs, TopologyPoints
-// holds two vectors a shape: center xyz with the kind in w (0 Plane, 1 Sphere, 2 Box; + 4 inside), then the size xyz.
-vec4 LiberaConstraintContact(uint shape, vec3 position)
+// along it. While Solve runs, TopologyPoints holds two vectors a shape: center xyz with the kind in w (0 Plane, 1 Sphere,
+// 2 Box; + 4 inside), then the size xyz.
+vec4 LiberaConstraintShapeContact(uint shape, vec3 position)
 {
     vec4 first = _TopologyPoints[shape * 2u];
     vec3 size = _TopologyPoints[shape * 2u + 1u].xyz;
     uint kind = uint(first.w);
-    bool inside = (kind & 4u) != 0u;
-    kind = kind & 3u;
-    vec3 local = position - first.xyz;
-    if (kind == 0u)
-    {
-        vec3 up = LiberaConstraintDirection(size);
-        return vec4(up, dot(local, up));
-    }
-    if (kind == 1u)
-    {
-        vec3 away = LiberaConstraintDirection(local);
-        float reach = length(local);
-        return inside ? vec4(away * -1.0, size.x - reach) : vec4(away, reach - size.x);
-    }
-    // The nearest face: x before y before z where they are as near.
-    vec3 room = vec3(size.x - abs(local.x), size.y - abs(local.y), size.z - abs(local.z));
-    float least = min(room.x, min(room.y, room.z));
-    vec3 face = vec3(0.0, 0.0, local.z < 0.0 ? -1.0 : 1.0);
-    if (!(least < room.x)) face = vec3(local.x < 0.0 ? -1.0 : 1.0, 0.0, 0.0);
-    else if (!(least < room.y)) face = vec3(0.0, local.y < 0.0 ? -1.0 : 1.0, 0.0);
-    if (inside) return vec4(face * -1.0, least);
-    vec3 outside = vec3(local.x - max(min(local.x, size.x), -size.x), local.y - max(min(local.y, size.y), -size.y),
-        local.z - max(min(local.z, size.z), -size.z));
-    float gap = length(outside);
-    return gap > 1e-6 ? vec4(outside * (1.0 / gap), gap) : vec4(face, -least);
+    return LiberaConstraintContact(kind & 3u, (kind & 4u) != 0u, position, first.xyz, size);
 }
 
 // x pushed out of every shape, in their order (the last one wins where two disagree).
-vec3 LiberaConstraintPushOut(vec3 x)
+vec3 LiberaConstraintPushOutShapes(vec3 x)
 {
     float radius = pc.CollideRadius;
     for (uint shape = 0u; shape < pc.ShapeCount; ++shape)
-    {
-        vec4 contact = LiberaConstraintContact(shape, x);
-        if (contact.w < radius) x += contact.xyz * (radius - contact.w);
-    }
+        x = LiberaConstraintPushOut(x, LiberaConstraintShapeContact(shape, x), radius);
     return x;
 }
 
@@ -4268,7 +4453,7 @@ vec3 LiberaConstraintRub(vec3 start, vec3 x)
     vec3 normal = vec3(0.0, 1.0, 0.0);
     for (uint shape = 0u; shape < pc.ShapeCount; ++shape)
     {
-        vec4 contact = LiberaConstraintContact(shape, x);
+        vec4 contact = LiberaConstraintShapeContact(shape, x);
         if (contact.w < pc.CollideRadius + 1e-4)
         {
             touching = true;
@@ -4276,8 +4461,8 @@ vec3 LiberaConstraintRub(vec3 start, vec3 x)
         }
     }
     if (!touching) return x;
-    vec3 moved = x - start;
-    return LiberaConstraintPushOut(x - (moved - normal * dot(moved, normal)) * pc.CollideFriction);
+    return LiberaConstraintPushOutShapes(
+        LiberaConstraintFriction(start, x, vec3(0.0, 0.0, 0.0), normal, pc.CollideFriction));
 }
 
 // Broken links as Event Points: the end with the lower spawn id (slot i) writes the link it just broke to slot j into its
@@ -4315,7 +4500,8 @@ void BeginMain(uvec3 id)
     uint capacity = pc.Capacity;
     uint i = id.x;
     if (i >= capacity) return;
-    LiberaParticle p = LiberaLoad__Particles(i);
+)LFX"
+R"LFX(    LiberaParticle p = LiberaLoad__Particles(i);
     if (!LiberaParticleGetAlive(p)) return;
     if (LiberaConstraintWord(i, pc.IdOffset) == 0u)
     {
@@ -4333,8 +4519,7 @@ void BeginMain(uvec3 id)
 // ends), d = x_i - x_j, C = |d| - r and alpha~ = compliance / h^2 updates its multiplier and moves i:
 //   dlambda = omega * (-C - alpha~ * lambda) / (w_i + w_j + alpha~),  lambda += dlambda,  dx_i = w_i * dlambda * d / |d|.
 // Both ends see the same positions, weights and lambda, so each keeps its own copy of the link's lambda.
-)LFX"
-R"LFX(// omega = Relaxation / (the most live links a particle of the system has) keeps the Jacobi sum from overshooting; it
+// omega = Relaxation / (the most live links a particle of the system has) keeps the Jacobi sum from overshooting; it
 // changes only how fast an iteration converges, not the solution (C + alpha~ * lambda = 0). Multipliers restart at
 // each substep. Positions update only in the other half (order-independent).
 // Link slots, as on CPU (LbCpuParticleConstraints.cpp): a slot whose partner no longer holds its slot is skipped (Link
@@ -4410,15 +4595,10 @@ void SolveMain(uvec3 id)
                 LiberaConstraintRecordBreak(i, j, boundId, partner + 1u, xi, d, len, scaled);
             continue;
         }
-        if (!(len > 0.0)) continue;
         float alpha = ((word >> 31) != 0u ? pc.BendCompliance : pc.Compliance) * inverseH2;
-        float denominator = wi + LiberaConstraintInvMass(j) + alpha;
-        if (!(denominator > 0.0)) continue;
-        float lambda = multipliers[link];
-        float dlambda = omega * (-(len - scaled) - alpha * lambda) / denominator;
-        if (!isfinite(dlambda)) continue;
-        multipliers[link] = lambda + dlambda;
-        sum += d * (wi * dlambda / len);
+        vec4 linkStep = LiberaConstraintLinkStep(d, len, scaled, wi, LiberaConstraintInvMass(j), alpha, omega, multipliers[link]);
+        multipliers[link] += linkStep.w;
+        sum += linkStep.xyz;
     }
     _Positions[LiberaConstraintRow(2u, i)]=vec4(multipliers[0], multipliers[1], multipliers[2], multipliers[3]);
     _Positions[LiberaConstraintRow(3u, i)]=vec4(multipliers[4], multipliers[5], multipliers[6], multipliers[7]);
@@ -4435,7 +4615,7 @@ void SolveMain(uvec3 id)
         // The shapes hold the particle inside the pass (pins never move).
         if (pc.ShapeCount != 0u)
         {
-            result = LiberaConstraintPushOut(result);
+            result = LiberaConstraintPushOutShapes(result);
             if (lastIteration && pc.CollideFriction > 0.0) result = LiberaConstraintRub(startRow.xyz, result);
             if (!LiberaConstraintFinite(result)) result = xi;
         }
@@ -4545,7 +4725,8 @@ void GatherMain(uvec3 id)
 // it no longer gives is forgotten unless broken; a broken link stays while both ends live; a link whose partner is
 // gone is dropped. A pair given as Stretch and Bend is Stretch. At most 8 links, the lowest partner spawn ids first,
 // stored in partner order. A link of a particle born in this step (from id + 1 = FirstNew on) rests at the distance of the birth
-// places, before the particle moves. Sets bit (live links) of Links[0] for the relaxation.
+)LFX"
+R"LFX(// places, before the particle moves. Sets bit (live links) of Links[0] for the relaxation.
 void LinkMain(uvec3 id)
 {
     uint capacity = pc.Capacity;
@@ -4569,8 +4750,7 @@ void LinkMain(uvec3 id)
         uint partner = LiberaConstraintWord(slot, pc.IdOffset);
         if (partner == 0u) continue;
         fresh[freshCount] = partner;
-)LFX"
-R"LFX(        freshBend[freshCount] = entry >> 31;
+        freshBend[freshCount] = entry >> 31;
         freshCount += 1u;
     }
     uint oldWord[8];

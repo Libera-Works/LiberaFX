@@ -358,6 +358,14 @@ bool LiberaFinite(float x) { return (asuint(x) & 0x7f800000u) != 0x7f800000u; }
 bool LiberaFinite(float3 v) { return LiberaFinite(v.x) && LiberaFinite(v.y) && LiberaFinite(v.z); }
 bool LiberaFinite(float4 v) { return LiberaFinite(v.x) && LiberaFinite(v.y) && LiberaFinite(v.z) && LiberaFinite(v.w); }
 
+float LiberaFormulaAdd(float x, float y) { return x + y; }
+
+float LiberaFormulaSub(float x, float y) { return x - y; }
+
+float LiberaFormulaMul(float x, float y) { return x * y; }
+
+float LiberaFormulaDiv(float x, float y) { return x / y; }
+
 float LiberaFormulaAbs(float x) { return abs(x); }
 float LiberaGpuAbs(float x)
 {
@@ -1413,7 +1421,7 @@ float PixelScalar(uint op, float a, float b, float c)
         a = max(a, 0.000001f);
         op = 26u;
     }
-    if (op == 6u) return b == 0.0f ? 0.0f : a / b;
+    if (op == 6u) return b == 0.0f ? 0.0f : LiberaFormulaDiv(a, b);
     if (op == 7u) return LiberaFormulaSin(a);
     if (op == 8u) return LiberaFormulaCos(a);
     if (op == 22u) return LiberaFormulaRound(a);

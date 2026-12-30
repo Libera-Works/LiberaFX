@@ -27,7 +27,7 @@
   "version": 4,
   "prefix": "LiberaGpuConstraint",
   "source": "GpuConstraint.lsl",
-  "imports": [ "../GpuShared/GpuLayout.generated.lsl" ],
+  "imports": [ "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/ConstraintFormulas.generated.lsl" ],
   "resources": [
     // The GpuParticle buffer (rows of 16 bytes, by ParticleLayout). Only Finish writes the fixed rows.
     { "name": "Particles", "kind": "rwBuffer", "type": "LiberaParticle", "rows": true, "layout": "ParticleLayout" },

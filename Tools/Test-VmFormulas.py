@@ -128,9 +128,54 @@ class Formulas(unittest.TestCase):
         self.refuse(STEP.rstrip("}\n"), "Step: the function has no end")
         self.refuse("float other;\n", "only described functions")
 
+    def refuse_plain(self, text, part):
+        with self.assertRaisesRegex(tool.Problem, part):
+            tool.parse_functions(text)
+
+    def test_plain_functions(self):
+        sample = (
+            "// Contact helper.\n"
+            "float4 LiberaConstraintSample(uint kind, bool inside, float3 p, float4 box, float scale)\n"
+            "{\n"
+            "    // keep 1.0 float in comment\n"
+            "    float limit = 1.0e-6;\n"
+            "    float3 d = p - box.xyz;\n"
+            "    return inside ? float4(d * scale, limit) : float4(d, 0.0);\n"
+            "}\n"
+            "float LiberaConstraintOne(float x) { return x * 0.5; }\n"
+        )
+        functions = tool.parse_functions(sample)
+        cpu = tool.render_constraint_cpu(functions)
+        gpu = tool.render_constraint_gpu(functions)
+        self.assertIn(
+            "template <typename Real> inline Float4<Real> LiberaConstraintSample("
+            "uint kind, bool inside, const Float3<Real>& p, const Float4<Real>& box, Real scale) noexcept",
+            cpu,
+        )
+        self.assertIn("// keep 1.0 float in comment", cpu)
+        self.assertIn("Real limit = Real(1.0e-6);", cpu)
+        self.assertIn("inline double abs(double v) noexcept { return std::fabs(v); }", cpu)
+        self.assertIn("Float3<Real> d = p - box.xyz();", cpu)
+        self.assertIn("return inside ? Float4<Real>(d * scale, limit) : Float4<Real>(d, Real(0.0));", cpu)
+        self.assertIn("template <typename Real> inline Real LiberaConstraintOne(Real x) noexcept { return x * Real(0.5); }", cpu)
+        self.assertNotIn("LiberaGpu", gpu)
+        self.assertIn("float4 LiberaConstraintSample(uint kind, bool inside, float3 p, float4 box, float scale)", gpu)
+        self.assertIn("float limit = 1.0e-6;", gpu)
+
+        self.refuse_plain("bool LiberaConstraintFlag(float x) { return x > 0.0; }\n", "result 'bool' is not float, float3 or float4")
+        self.refuse_plain("float LiberaConstraintEmpty() { return 0.0; }\n", "expected at least one parameter")
+        self.refuse_plain("float LiberaConstraintBadParam(float2 x) { return x.x; }\n", "parameter 'float2 x' is not")
+        self.refuse_plain("float LiberaConstraintInout(inout float x) { return x; }\n", "parameter 'inout float x' is not")
+        self.refuse_plain("float LiberaConstraintDupParam(float x, float x) { return x; }\n", "duplicate parameter x")
+        self.refuse_plain("float LiberaConstraintOne(float x) { return x; }\nfloat LiberaConstraintOne(float x) { return x; }\n", "same name")
+        self.refuse_plain("float LiberaConstraintOpen(float x)\n{\n    return x;\n", "has no end")
+        self.refuse_plain("float stray = 1.0;\n", "only functions may stand here")
+        self.refuse_plain("// operation Half: node 1\nfloat LiberaConstraintOne(float x) { return x; }\n", "no `// operation` description")
+
     def test_the_checked_in_files_are_current(self):
         operations = tool.parse(tool.SOURCE.read_text(encoding="utf-8"), tool.gpu_numbers())
-        for target, content in tool.targets(operations):
+        functions = tool.parse_functions(tool.CONSTRAINT_SOURCE.read_text(encoding="utf-8"))
+        for target, content in (*tool.targets(operations), *tool.constraint_targets(functions)):
             self.assertEqual(target.read_text(encoding="utf-8"), content, f"{target.name} is old: run python Tools/Write-VmFormulas.py")
 
 

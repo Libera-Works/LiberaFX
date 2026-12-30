@@ -5,6 +5,7 @@
 // point computes its own correction from the previous iteration's positions, so the result does not depend on the
 // order of the points. ConstraintSolver runs the Constraints of a CPU particle system (positions written back).
 #include "../Particles/LbCpuParticlesInternal.h"
+#include "LbConstraintFormulas.generated.h"
 #include "LbConstraintShapes.h"
 #include "../Renderer/Ribbon/LbRibbonTopologyInternal.h"
 #include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
@@ -290,17 +291,16 @@ void ConstraintCore::step(double dt) noexcept
                         if (recordBreaks) recordBreak(item, rest);
                         continue;
                     }
-                    if (!(length > 0)) continue;
                     // XPBD: dlambda = (-C - alpha~ lambda) / (w_i + w_j + alpha~), dx_i = w_i dlambda grad C_i. Both
                     // ends compute the same dlambda, so each keeps its own copy of the link's lambda.
                     const auto alpha = item.bend ? bendAlpha : stretchAlpha;
-                    const auto denominator = wi + weight[j] + alpha;
-                    if (!(denominator > 0)) continue;
                     auto& multiplier = lambda[entry];
-                    const auto delta = relaxation * (-(length - rest) - alpha * multiplier) / denominator;
-                    if (!std::isfinite(delta)) continue;
-                    multiplier += delta;
-                    for (auto axis = 0u; axis < 3; ++axis) sum[axis] += wi * delta * d[axis] / length;
+                    const auto linkStep = constraint_formula::LiberaConstraintLinkStep<double>(
+                        {d[0], d[1], d[2]}, length, rest, wi, weight[j], alpha, relaxation, multiplier);
+                    multiplier += linkStep.w;
+                    sum[0] += linkStep.x;
+                    sum[1] += linkStep.y;
+                    sum[2] += linkStep.z;
                 }
                 auto finite = true;
                 double next[3];
