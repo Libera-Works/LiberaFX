@@ -23,18 +23,6 @@
       "draws": true,
       "timeoutSeconds": 600
     },
-    "LiberaFx.Unity.Editor.LiberaVertexAnimationVerification.Run": {
-      "pipelines": ["builtin", "urp"],
-      "group": true,
-      "env": {
-        "LIBERAFX_VERTEX_ANIMATION_FIXTURE": "{fixtures}/vertex-animation.lfxp",
-        "LIBERAFX_VERTEX_ANIMATION_GPU_FIXTURE": "{fixtures}/vertex-animation-gpu.lfxp",
-        "LIBERAFX_VERTEX_ANIMATION_FILES": "{repo}/Tests/Fixtures/VertexAnimation"
-      },
-      "draws": true,
-      "timeoutSeconds": 600,
-      "$comment": "#351: the compute step moves a model as Core's pose has it; four boxes play the same second in four ways, in the built-in pipeline and URP when installed (LIBERAFX_VERTEX_ANIMATION_REQUIRE_URP=1 makes a missing URP fail)."
-    },
     "LiberaFx.Unity.Editor.LiberaDirectRibbonVerification.Run": {
       "group": true,
       "env": {
@@ -42,17 +30,6 @@
       },
       "draws": true,
       "timeoutSeconds": 600
-    },
-    "LiberaFx.Unity.Editor.LiberaDrawOrderVerification.Run": {
-      "pipelines": ["builtin", "urp"],
-      "group": true,
-      "env": {
-        "LIBERAFX_DRAW_ORDER_FIXTURES": "{fixtures}/draw-order",
-        "LIBERAFX_DRAW_ORDER_ARTIFACTS": "{artifacts}"
-      },
-      "draws": true,
-      "timeoutSeconds": 900,
-      "$comment": "Draw order (#130) and bounds (#133): bounds parsing and arithmetic, then the draw-order fixtures in the built-in pipeline and URP when installed (LIBERAFX_DRAW_ORDER_REQUIRE_URP=1 makes a missing URP fail)."
     },
     "LiberaFx.Unity.Editor.LiberaCpuSpriteGpuParityVerification.Run": {
       "timed": true,
@@ -181,27 +158,6 @@
       "timeoutSeconds": 600,
       "$comment": "#391: what a quality level does not have for an effect (Depth Texture, the Decal and Post Process features, URP) is said after an import and for a build: made levels, then saved URP assets as the project's levels."
     },
-    "LiberaFx.Unity.Editor.LiberaEffectNodeVerification.Run": {
-      "group": true,
-      "loop": true,
-      "env": {
-        "LIBERAFX_EFFECT_NODE_FIXTURES": "{fixtures}/effect-node",
-        "LIBERAFX_EFFECT_NODE_OUTPUT": "{artifacts}"
-      },
-      "draws": true,
-      "timeoutSeconds": 600,
-      "$comment": "#180 Effect node: two Effect nodes sharing one template body spawn, draw on their own sides and end by themselves (Stop notices, root finished)."
-    },
-    "LiberaFx.Unity.Editor.LiberaPlacedPicturesVerification.Run": {
-      "group": true,
-      "loop": true,
-      "env": {
-        "LIBERAFX_EFFECT_NODE_FIXTURES": "{fixtures}/effect-node"
-      },
-      "draws": true,
-      "timeoutSeconds": 900,
-      "$comment": "#377: effects with Point Sets, topologies and constraints look the same in a placed Effect node as with their owner there. #408: a half transparent GPU ribbon 1000 m from the origin looks like a near one, without dots."
-    },
     "LiberaFx.Unity.Editor.LiberaConvertedPackagesVerification.Run": {
       "group": true,
       "loop": true,
@@ -211,24 +167,6 @@
       "draws": true,
       "timeoutSeconds": 600,
       "$comment": "#74: packages of the command line converter (GPU particles, a Fluid 2D, GPU with CPU particles) are imported, seen, gone after Stop and seen again, without a binding asset (#509); then the file is replaced under the same component, and an outdated binding asset does no harm."
-    },
-    "LiberaFx.Unity.Editor.LiberaManyRenderersVerification.Run": {
-      "pipelines": ["urp"],
-      "env": {
-        "LIBERAFX_EFFECT_NODE_FIXTURES": "{fixtures}/effect-node"
-      },
-      "draws": true,
-      "timeoutSeconds": 900,
-      "$comment": "#420: two sprites, and a sprite and a model, in one CPU Particle: every renderer draws in its own colour and size; Stop leaves nothing. Needs URP."
-    },
-    "LiberaFx.Unity.Editor.LiberaScopeDrawsVerification.Run": {
-      "pipelines": ["urp"],
-      "env": {
-        "LIBERAFX_EFFECT_NODE_FIXTURES": "{fixtures}/effect-node"
-      },
-      "draws": true,
-      "timeoutSeconds": 900,
-      "$comment": "#369: every CPU and GPU renderer inside a Spawnable Group and an Effect node, two instances at once, seen from above; Stop leaves nothing and a second play looks the same. Needs URP."
     },
     "LiberaFx.Unity.Editor.LiberaVisibilitySkipVerification.Run": {
       "group": true,
@@ -255,34 +193,6 @@
       "timeoutSeconds": 600,
       "$comment": "Asset-only check; no fixtures."
     },
-    "LiberaFx.Unity.Editor.LiberaGpuModulesVerification.Run": {
-      "group": true,
-      "loop": true,
-      "env": {
-        "LIBERAFX_UNITY_GPU_MODULES_FIXTURES": "{fixtures}/gpu-modules"
-      },
-      "draws": true,
-      "timeoutSeconds": 600
-    },
-    "LiberaFx.Unity.Editor.LiberaGpuEmitterDeltaVerification.Run": {
-      "group": true,
-      "loop": true,
-      "env": {
-        "LIBERAFX_UNITY_EMITTER_DELTA_FIXTURES": "{fixtures}/emitter-delta"
-      },
-      "draws": true,
-      "timeoutSeconds": 600
-    },
-    "LiberaFx.Unity.Editor.LiberaGpuOwnerJumpVerification.Run": {
-      "group": true,
-      "loop": true,
-      "env": {
-        "LIBERAFX_UNITY_EMITTER_DELTA_FIXTURES": "{fixtures}/emitter-delta"
-      },
-      "draws": true,
-      "timeoutSeconds": 600,
-      "$comment": "#404: Owner Discontinuity in a GPU particle, same expectations as Godot's gpu_owner_jump_smoke."
-    },
     "LiberaFx.Unity.Editor.LiberaEngineContentAttachVerification.Run": {
       "group": true,
       "loop": true,
@@ -303,15 +213,6 @@
       "timeoutSeconds": 900,
       "$comment": "#164: particles ride a Spline Container (Engine Spline slot Rail) with Follow Curve. Needs com.unity.splines."
     },
-    "LiberaFx.Unity.Editor.LiberaReferenceEffectsVerification.Run": {
-      "group": true,
-      "loop": true,
-      "env": {
-        "LIBERAFX_UNITY_REFERENCE_FIXTURES": "{fixtures}/samples"
-      },
-      "draws": true,
-      "timeoutSeconds": 600
-    },
     "LiberaFx.Unity.Editor.LiberaThreadProviderVerification.Run": {
       "timed": true,
       "env": {
@@ -325,14 +226,6 @@
       "loop": true,
       "env": {
         "LIBERAFX_UNITY_SHARED_CHANDELIER_FIXTURES": "{fixtures}/shared-chandelier"
-      },
-      "timeoutSeconds": 600
-    },
-    "LiberaFx.Unity.Editor.LiberaSharedChainsVerification.Run": {
-      "group": true,
-      "loop": true,
-      "env": {
-        "LIBERAFX_UNITY_SHARED_CHAINS_FIXTURES": "{fixtures}/shared-chains"
       },
       "timeoutSeconds": 600
     },
@@ -420,23 +313,6 @@
       "draws": true,
       "timeoutSeconds": 600
     },
-    "LiberaFx.Unity.Editor.LiberaSpawnTimingVerification.Run": {
-      "timed": true,
-      "env": {
-        "LIBERAFX_UNITY_SPAWN_TIMING_FIXTURES": "{fixtures}/spawn-timing"
-      },
-      "draws": true,
-      "timeoutSeconds": 600
-    },
-    "LiberaFx.Unity.Editor.LiberaFixedStepRibbonVerification.Run": {
-      "group": true,
-      "env": {
-        "LIBERAFX_UNITY_FIXED_STEP_FIXTURES": "{fixtures}/fixed-step"
-      },
-      "draws": true,
-      "timeoutSeconds": 600,
-      "$comment": "#277: GPU ribbons of a fixed-step effect are drawn between its last two steps; simulation and published ribbon stay the same."
-    },
     "LiberaFx.Unity.Editor.LiberaFixedStepVerification.Run": {
       "group": true,
       "env": {
@@ -464,17 +340,8 @@
       "timeoutSeconds": 1800,
       "$comment": "#327: the same on Direct3D 12, where the project's particle shader is compiled with DXC, in seconds. The shipped shader it is compared with is compiled with FXC, and so is the file of an older export, which takes minutes once."
     },
-    "LiberaFx.Unity.Editor.LiberaParticleStayVerification.Run": {
-      "group": true,
-      "loop": true,
-      "env": {
-        "LIBERAFX_UNITY_PARTICLE_STAY_FIXTURES": "{fixtures}/particle-stay"
-      },
-      "draws": true,
-      "timeoutSeconds": 600,
-      "$comment": "#465: particles that stay until the effect ends, on the CPU and the GPU, beside others that disappear."
-    },
     "LiberaFx.Unity.Editor.LiberaEngineTests.Run": {
+      "pipelines": ["builtin", "urp"],
       "sharedTests": true,
       "group": true,
       "loop": true,
@@ -485,41 +352,6 @@
       "draws": true,
       "timeoutSeconds": 600,
       "$comment": "#602: plays the scenes of Tests/Engines (docs/design/engine-tests.md); Tools/Engine-Tests.py judges the records."
-    },
-    "LiberaFx.Unity.Editor.LiberaSpreadBirthsVerification.Run": {
-      "group": true,
-      "loop": true,
-      "env": {
-        "LIBERAFX_UNITY_SPREAD_BIRTHS_FIXTURES": "{fixtures}/spread-births"
-      },
-      "draws": true,
-      "timeoutSeconds": 600,
-      "$comment": "#437: the births of a frame are spread along the way of the owner, and the GPU has each where the CPU has it."
-    },
-    "LiberaFx.Unity.Editor.LiberaOwnerFollowVerification.Run": {
-      "group": true,
-      "env": {
-        "LIBERAFX_UNITY_FIXED_STEP_FIXTURES": "{fixtures}/fixed-step"
-      },
-      "draws": true,
-      "timeoutSeconds": 600,
-      "$comment": "#283: owner-attached Draw Matrices are drawn at the owner's present pose between fixed steps (render interpolation on); the simulation is unchanged."
-    },
-    "LiberaFx.Unity.Editor.LiberaMovingHomeVerification.Run": {
-      "group": true,
-      "loop": true,
-      "env": {
-        "LIBERAFX_UNITY_MOVING_HOME_FIXTURES": "{fixtures}/moving-home"
-      },
-      "draws": true,
-      "timeoutSeconds": 600
-    },
-    "LiberaFx.Unity.Editor.LiberaEmitIdleVerification.Run": {
-      "timed": true,
-      "env": {
-        "LIBERAFX_UNITY_EMIT_FIXTURES": "{fixtures}/batch"
-      },
-      "timeoutSeconds": 600
     },
     "LiberaFx.Unity.Editor.LiberaBudgetVerification.Run": {
       "group": true,
@@ -538,15 +370,6 @@
       },
       "draws": true,
       "timeoutSeconds": 600
-    },
-    "LiberaFx.Unity.Editor.LiberaFieldGlueVerification.Run": {
-      "group": true,
-      "loop": true,
-      "env": {
-        "LIBERAFX_UNITY_WORLD_FIELD_FIXTURES": "{fixtures}/wf"
-      },
-      "draws": true,
-      "timeoutSeconds": 900
     },
     "LiberaFx.Unity.Editor.LiberaFluid2DAllVerification.Run": {
       "coveredByGroups": [
@@ -698,42 +521,6 @@
       "draws": true,
       "timeoutSeconds": 900
     },
-    "LiberaFx.Unity.Editor.LiberaFluidFieldVerification.Run": {
-      "group": true,
-      "loop": true,
-      "env": {
-        "LIBERAFX_UNITY_WORLD_FIELD_FIXTURES": "{fixtures}/wf"
-      },
-      "draws": true,
-      "timeoutSeconds": 900
-    },
-    "LiberaFx.Unity.Editor.LiberaFluidOffAndOnVerification.Run": {
-      "group": true,
-      "env": {
-        "LIBERAFX_UNITY_WORLD_FIELD_FIXTURES": "{fixtures}/wf"
-      },
-      "draws": true,
-      "timeoutSeconds": 600,
-      "$comment": "#549: a fluid that is off for one step and on again gives CPU Fields nothing that was still on its way."
-    },
-    "LiberaFx.Unity.Editor.LiberaGpuFluidVerification.Run": {
-      "group": true,
-      "loop": true,
-      "env": {
-        "LIBERAFX_UNITY_WORLD_FIELD_FIXTURES": "{fixtures}/wf"
-      },
-      "draws": true,
-      "timeoutSeconds": 900
-    },
-    "LiberaFx.Unity.Editor.LiberaFlowMapVerification.Run": {
-      "group": true,
-      "loop": true,
-      "env": {
-        "LIBERAFX_UNITY_WORLD_FIELD_FIXTURES": "{fixtures}/wf"
-      },
-      "draws": true,
-      "timeoutSeconds": 900
-    },
     "LiberaFx.Unity.Editor.LiberaFluidPoolVerification.Run": {
       "group": true,
       "loop": true,
@@ -743,34 +530,6 @@
       },
       "draws": true,
       "timeoutSeconds": 1200
-    },
-    "LiberaFx.Unity.Editor.LiberaFluidSprayVerification.Run": {
-      "group": true,
-      "loop": true,
-      "env": {
-        "LIBERAFX_UNITY_POINT_SET_FIXTURES": "{fixtures}/point-set"
-      },
-      "draws": true,
-      "timeoutSeconds": 900,
-      "$comment": "#399: still water throws nothing; where a jet hits the pool the water throws points, two GPU drops each, none twice."
-    },
-    "LiberaFx.Unity.Editor.LiberaFluidWaterAmountVerification.Run": {
-      "group": true,
-      "loop": true,
-      "env": {
-        "LIBERAFX_UNITY_FLUID_SAMPLES": "{fixtures}/samples"
-      },
-      "draws": true,
-      "timeoutSeconds": 900
-    },
-    "LiberaFx.Unity.Editor.LiberaFluidWindVerification.Run": {
-      "group": true,
-      "loop": true,
-      "env": {
-        "LIBERAFX_UNITY_FLUID_SAMPLES": "{fixtures}/samples"
-      },
-      "draws": true,
-      "timeoutSeconds": 900
     },
     "LiberaFx.Unity.Editor.LiberaFxAuthoredRuntimeVerification.RunBatch": {
       "group": true,
@@ -1156,34 +915,6 @@
       "timeoutSeconds": 600,
       "quit": true
     },
-    "LiberaFx.Unity.Editor.LiberaGpuConstraintVerification.Run": {
-      "group": true,
-      "loop": true,
-      "env": {
-        "LIBERAFX_UNITY_GPU_CONSTRAINT_FIXTURES": "{fixtures}/gpu-constraint"
-      },
-      "draws": true,
-      "timeoutSeconds": 900
-    },
-    "LiberaFx.Unity.Editor.LiberaGpuFieldReadbackVerification.Run": {
-      "group": true,
-      "loop": true,
-      "env": {
-        "LIBERAFX_UNITY_WORLD_FIELD_FIXTURES": "{fixtures}/wf"
-      },
-      "draws": true,
-      "timeoutSeconds": 900
-    },
-    "LiberaFx.Unity.Editor.LiberaParticleFieldVerification.Run": {
-      "group": true,
-      "loop": true,
-      "env": {
-        "LIBERAFX_UNITY_WORLD_FIELD_FIXTURES": "{fixtures}/wf"
-      },
-      "draws": true,
-      "timeoutSeconds": 900,
-      "$comment": "#404: a Particle Field gathered from GPU particles has the values of the one Core gathers from the same CPU particles."
-    },
     "LiberaFx.Unity.Editor.LiberaGpuMathNoiseVerification.Run": {
       "group": true,
       "env": {
@@ -1209,15 +940,6 @@
       "draws": true,
       "timeoutSeconds": 600,
       "quit": true
-    },
-    "LiberaFx.Unity.Editor.LiberaGpuModelVerification.Run": {
-      "group": true,
-      "loop": true,
-      "env": {
-        "LIBERAFX_GPU_MODEL_FIXTURE": "{fixtures}/gpu-model.lfxp"
-      },
-      "draws": true,
-      "timeoutSeconds": 900
     },
     "LiberaFx.Unity.Editor.LiberaGpuModelVerification.RunProceduralModel": {
       "group": true,
@@ -1294,23 +1016,6 @@
         }
       ]
     },
-    "LiberaFx.Unity.Editor.LiberaGpuCollideSplashVerification.Run": {
-      "group": true,
-      "loop": true,
-      "env": {
-        "LIBERAFX_UNITY_POINT_SET_FIXTURES": "{fixtures}/point-set"
-      },
-      "draws": true,
-      "timeoutSeconds": 900
-    },
-    "LiberaFx.Unity.Editor.LiberaGpuDecalVerification.Run": {
-      "pipelines": ["urp"],
-      "env": {
-        "LIBERAFX_UNITY_POINT_SET_FIXTURES": "{fixtures}/point-set"
-      },
-      "draws": true,
-      "timeoutSeconds": 900
-    },
     "LiberaFx.Unity.Editor.LiberaProjectRendererVerification.Run": {
       "group": true,
       "env": {
@@ -1364,34 +1069,6 @@
       "timeoutSeconds": 900,
       "$comment": "#391: the soft sprites alone, in the built-in pipeline."
     },
-    "LiberaFx.Unity.Editor.LiberaGpuEventPointsVerification.Run": {
-      "group": true,
-      "loop": true,
-      "env": {
-        "LIBERAFX_UNITY_POINT_SET_FIXTURES": "{fixtures}/point-set"
-      },
-      "draws": true,
-      "timeoutSeconds": 900
-    },
-    "LiberaFx.Unity.Editor.LiberaGpuEventSpawnVerification.Run": {
-      "group": true,
-      "loop": true,
-      "env": {
-        "LIBERAFX_UNITY_POINT_SET_FIXTURES": "{fixtures}/point-set"
-      },
-      "draws": true,
-      "timeoutSeconds": 900,
-      "$comment": "#212: GPU rockets die, 24 sparks per death spawn on the GPU; SpawnState and the sparks match the CPU event spawn."
-    },
-    "LiberaFx.Unity.Editor.LiberaGpuPointSetSourceVerification.Run": {
-      "group": true,
-      "loop": true,
-      "env": {
-        "LIBERAFX_UNITY_POINT_SET_FIXTURES": "{fixtures}/point-set"
-      },
-      "draws": true,
-      "timeoutSeconds": 900
-    },
     "LiberaFx.Unity.Editor.LiberaGpuScopedVerification.Run": {
       "group": true,
       "env": {
@@ -1406,15 +1083,6 @@
           "to": "Assets/LiberaFXGPUValidation/Fixtures/Emitter.lfxgpu"
         }
       ]
-    },
-    "LiberaFx.Unity.Editor.LiberaGpuTopologyVerification.Run": {
-      "group": true,
-      "loop": true,
-      "env": {
-        "LIBERAFX_UNITY_TOPOLOGY_FIXTURES": "{fixtures}/topo"
-      },
-      "draws": true,
-      "timeoutSeconds": 900
     },
     "LiberaFx.Unity.Editor.LiberaGpuRibbonMaterialVerification.Run": {
       "group": true,
@@ -1471,24 +1139,6 @@
       "draws": true,
       "timeoutSeconds": 600
     },
-    "LiberaFx.Unity.Editor.LiberaPointSetEngineMeshVerification.Run": {
-      "group": true,
-      "loop": true,
-      "env": {
-        "LIBERAFX_UNITY_POINT_SET_FIXTURES": "{fixtures}/point-set"
-      },
-      "draws": true,
-      "timeoutSeconds": 900
-    },
-    "LiberaFx.Unity.Editor.LiberaPointSetTextureVerification.Run": {
-      "group": true,
-      "loop": true,
-      "env": {
-        "LIBERAFX_UNITY_MORPH_COLOR_FIXTURES": "{fixtures}/morph"
-      },
-      "draws": true,
-      "timeoutSeconds": 900
-    },
     "LiberaFx.Unity.Editor.LiberaFxLargeWorldVerification.Run": {
       "group": true,
       "env": {
@@ -1503,25 +1153,7 @@
       "timeoutSeconds": 300,
       "$comment": "#144: libera_math_determinism_check against the golden bits. Writes math-determinism-verification.txt."
     },
-    "LiberaFx.Unity.Editor.LiberaPointSetEngineSplineVerification.Run": {
-      "group": true,
-      "loop": true,
-      "env": {
-        "LIBERAFX_UNITY_POINT_SET_FIXTURES": "{fixtures}/point-set"
-      },
-      "draws": true,
-      "timeoutSeconds": 900
-    },
     "LiberaFx.Unity.Editor.LiberaBoneSlotVerification.Run": {
-      "group": true,
-      "loop": true,
-      "env": {
-        "LIBERAFX_UNITY_POINT_SET_FIXTURES": "{fixtures}/point-set"
-      },
-      "draws": true,
-      "timeoutSeconds": 900
-    },
-    "LiberaFx.Unity.Editor.LiberaEmitFromShapeVerification.Run": {
       "group": true,
       "loop": true,
       "env": {
@@ -1667,25 +1299,6 @@
       "timeoutSeconds": 600,
       "forceD3d11": true
     },
-    "LiberaFx.Unity.Editor.LiberaSceneDepthVerification.Run": {
-      "group": true,
-      "loop": true,
-      "env": {
-        "LIBERAFX_UNITY_SCENE_DEPTH_FIXTURES": "{fixtures}/sd"
-      },
-      "draws": true,
-      "timeoutSeconds": 900
-    },
-    "LiberaFx.Unity.Editor.LiberaSceneDepthVerification.RunLongSteps": {
-      "group": true,
-      "loop": true,
-      "env": {
-        "LIBERAFX_UNITY_SCENE_DEPTH_FIXTURES": "{fixtures}/sd"
-      },
-      "draws": true,
-      "timeoutSeconds": 900,
-      "$comment": "#496: steps of 150 ms."
-    },
     "LiberaFx.Unity.Editor.LiberaSceneDepthVerification.RunCapture": {
       "group": true,
       "loop": true,
@@ -1694,7 +1307,7 @@
       },
       "draws": true,
       "timeoutSeconds": 900,
-      "$comment": "The same with the depth of the main camera: a floor and a step in one quarter of the picture (#433)."
+      "$comment": "The depth of the main camera: a floor and a step in one quarter of the picture (#433)."
     },
     "LiberaFx.Unity.Editor.LiberaSceneDepthVerification.RunUrp": {
       "pipelines": ["urp"],
@@ -1724,33 +1337,6 @@
       "draws": true,
       "timeoutSeconds": 900,
       "$comment": "#175 the same with the main camera's depth read back (small CPU copy)."
-    },
-    "LiberaFx.Unity.Editor.LiberaTopologyComputeVerification.Run": {
-      "group": true,
-      "loop": true,
-      "env": {
-        "LIBERAFX_UNITY_TOPOLOGY_FIXTURES": "{fixtures}/topo"
-      },
-      "draws": true,
-      "timeoutSeconds": 900
-    },
-    "LiberaFx.Unity.Editor.LiberaTopologyRibbonVerification.Run": {
-      "group": true,
-      "loop": true,
-      "env": {
-        "LIBERAFX_UNITY_TOPOLOGY_FIXTURES": "{fixtures}/topo"
-      },
-      "draws": true,
-      "timeoutSeconds": 900
-    },
-    "LiberaFx.Unity.Editor.LiberaWorldFieldVerification.Run": {
-      "group": true,
-      "loop": true,
-      "env": {
-        "LIBERAFX_UNITY_WORLD_FIELD_FIXTURES": "{fixtures}/wf"
-      },
-      "draws": true,
-      "timeoutSeconds": 900
     },
     "LiberaFx.Unity.Editor.LiberaSortOrderVerification.RunSpike": {
       "pipelines": ["builtin", "urp"],

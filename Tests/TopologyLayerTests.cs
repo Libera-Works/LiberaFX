@@ -653,7 +653,7 @@ public static partial class TopologyLayerTests
         Require(graph.CreateSnapshot().Nodes.Count == 0, "Undo walks back to an empty document.");
     }
 
-    /// <summary>Unreal fixtures (Libera.Runtime.TopologyRibbon / FieldTethers / GpuTopology).</summary>
+    /// <summary>Unreal fixtures (Tests/Engines/topology_ribbon.py / FieldTethers / GpuTopology).</summary>
     public static void WriteFixtures(string directory)
     {
         if (!Path.IsPathFullyQualified(directory) || Directory.Exists(directory))
@@ -672,7 +672,7 @@ public static partial class TopologyLayerTests
                      ("sequential", Particles(Node(TopologyLayer.SequentialKind))),
                      ("merged", Merged(1000, 1e6, out _)), ("chain-placed", PlacedTopology(Particles(chain))) })
             File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(graph))));
-        // W6-2 (Libera.Runtime.GpuTopology): GPU curl particles with a Trail, a Chain and a Radial built on the GPU.
+        // W6-2 (Tests/Engines/gpu_topology.py): GPU curl particles with a Trail, a Chain and a Radial built on the GPU.
         var radial = Node(TopologyLayer.RadialKind);
         // T2: the restored rules on the GPU (radius 1000 links every close particle; the Filter cuts long chain links).
         foreach (var (name, graph) in new[] { ("gpu-trail", GpuParticles(trail)), ("gpu-chain", GpuParticles(chain)), ("gpu-radial", GpuParticles(radial)),

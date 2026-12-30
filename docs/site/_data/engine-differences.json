@@ -18,9 +18,9 @@
     {
       "en": "[GPU particle Constraints](gpu-particles.md#gpu-constraints)",
       "ja": "[GPU パーティクルの Constraint](gpu-particles.md#gpu-constraints)",
-      "Unreal": {"is": "yes", "check": "unreal:Libera.Runtime.GpuConstraints"},
-      "Unity": {"is": "limited", "check": "unity:LiberaFx.Unity.Editor.LiberaGpuConstraintVerification.Run"},
-      "Godot": {"is": "limited", "check": "godot:gpu_constraint_smoke"}
+      "Unreal": {"is": "yes", "check": "shared:gpu_constraints"},
+      "Unity": {"is": "limited", "check": "shared:gpu_constraints"},
+      "Godot": {"is": "limited", "check": "shared:gpu_constraints"}
     },
     {
       "en": "[A node with a shader function](node-packs.md#own-shader-nodes) of the project",

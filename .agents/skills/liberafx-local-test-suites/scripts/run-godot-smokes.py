@@ -164,7 +164,7 @@ class Runner:
             self.results.append(Result(name, 'FAIL', detail=f"fixture missing: {', '.join(missing)}", variant='-'))
             return
         if entry.get('sharedTests'):
-            engine_tests.prepare(self.repo, engine_run.new_folder(artifacts))
+            engine_tests.prepare(self.repo, engine_run.new_folder(artifacts), self.options.fixtures)
         values = {'{fixtures}': self.options.fixtures, '{artifacts}': artifacts, '{repo}': self.repo, '{project}': root,
                   '{godot}': self.options.godot_exe, '{dll}': self.project / 'bin' / EXTENSION}
 

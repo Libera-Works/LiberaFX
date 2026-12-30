@@ -127,7 +127,7 @@ Implementation (#130, decided 2026-12-10):
   it, GPU sprite / model / metaball / topology nodes sit at the anchor and their writers get effectToHost relative to it
   (`Gpu/LiberaFxGodotGpuDrawOrder.cpp`); a non-zero Global Order sets render_priority on own materials and copies of
   shared ones. The anchor of every scope, Spawnable instances included, is the effect owner (the nearest Node3D above
-  the player): instances have no position of their own in the runtime yet. Test: `draw_order_smoke` (fixtures
+  the player): instances have no position of their own in the runtime yet. Test: `Tests/Engines/draw_order.py` (fixtures
   `--draw-order-fixtures`), Forward+, Mobile and Compatibility.
 - Unity (2026-12-11): `Render/LiberaFxDrawOrder.cs` reads `group` / `order` / `sortGroups` and `bounds` (absent = 0 /
   engine bounds). `LiberaFxRenderSubmission` (CPU sprite / model / metaball, Direct Draw, Ribbon) and the GPU runtime
@@ -135,7 +135,7 @@ Implementation (#130, decided 2026-12-10):
   owner's position shifted order × 1 mm toward each camera, per camera, grown to contain the true box; a non-zero
   Global Order draws with a material copy at render queue 3000 + Global Order. Draws with package bounds use
   `Graphics.RenderMesh` in the built-in pipeline too (`Graphics.DrawMesh` takes no bounds). The anchor of every scope
-  is the effect owner, as in Godot. Test: `LiberaDrawOrderVerification.Run` (fixtures `--draw-order-fixtures`), built-in
+  is the effect owner, as in Godot. Test: `Tests/Engines/draw_order.py` (fixtures `--draw-order-fixtures`), built-in
   and URP.
 - Unreal (2026-12-11): `Render/LiberaDrawPlacement.{h,cpp}` reads `group` / `order` / `sortGroups` and `bounds`
   (absent `order` = unsorted, absent bounds = the measured box as before); every native primitive (CPU sprite /
@@ -143,7 +143,7 @@ Implementation (#130, decided 2026-12-10):
   `TranslucencySortPriority` = Global Order and `TranslucencySortDistanceOffset` = −order × 0.1 cm at proxy
   creation, and its scene bounds are the smallest box centred on the anchor (the effect's owner: the attached Libera Effect or the actor's root component (#209), for
   Spawnable instances too) that holds its true box (#133). GPU Ribbon Renderers (topology) draw in a pass after
-  translucency and are not ordered. Test: `Libera.Runtime.DrawOrder` (`-LiberaDrawOrderFixtures`).
+  translucency and are not ordered. Test: `Tests/Engines/draw_order.py` (`-LiberaDrawOrderFixtures`).
 
 ## 4. Culling stays in the engine; Libera skips work for unseen draws (after RC)
 

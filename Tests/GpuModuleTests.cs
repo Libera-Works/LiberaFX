@@ -12,7 +12,7 @@ namespace LiberaFx.Tests;
 
 // #175 box 5, #360 standard modules in GPU kernels (docs/design/gpu-standard-modules.md): each module gives the CPU's values in a
 // kernel (StandardModuleKernelTests); the GpuStandardModules sample (the same stack on a CPU and a GPU row) compiles and its CPU row
-// runs. The engine checks (Unreal Libera.Runtime.GpuModules, Godot gpu_modules_smoke, Unity LiberaGpuModulesVerification) compare the
+// runs. The engine checks (Tests/Engines/gpu_modules.py) compare the
 // two rows particle by particle.
 // Their effect also has a variable (#359) in each of the three graphs, read before and after its Set.
 // --gpu-modules-fixtures DIR writes gpu-modules.lfxp and gpu-modules.txt ("cpu <system id>", "gpu <node id>", "effect <system id>").

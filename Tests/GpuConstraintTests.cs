@@ -178,8 +178,7 @@ public static class GpuConstraintTests
     /// the pushed end breaks free in step 3), <c>-ball</c> (a rope over a Sphere shape), <c>-two</c> (the same rope with a second Topology
     /// and Constraint, whose floor holds its end) and <c>-rules</c> (a rope with 4 substeps and a lone
     /// particle without links whose Update velocity the solver must not touch), each
-    /// with <c>.node.txt</c> (the GPU Particle node id). Libera.Runtime.GpuConstraints (UE),
-    /// gpu_constraint_smoke.gd (Godot) and LiberaGpuConstraintVerification (Unity) step them at 1/60 s and read back.
+    /// with <c>.node.txt</c> (the GPU Particle node id). Tests/Engines/gpu_constraints.py step them at 1/60 s and read back.
     /// </summary>
     public static void WriteFixtures(string directory)
     {

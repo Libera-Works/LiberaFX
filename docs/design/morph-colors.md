@@ -120,8 +120,7 @@ sends it (engine resources stay in the engine).
   equals `sampleTexture`, the GPU block carries the colours the CPU reads, trailing bytes refused) and the
   procedural ring rule.
 - Engines: the fixture `point-set-texture.lfxp` (an Engine Texture rule; the engine sends a 2 x 2 test texture) and
-  the logo fixtures, in Unreal (`Libera.Runtime.PointSetTexture`), Godot (`point_set_texture_smoke.gd`, both
-  renderers) and Unity (`LiberaPointSetTextureVerification`).
+  the logo fixtures, in every engine (`Tests/Engines/point_set_texture.py`).
 
 ## 6. Progress
 

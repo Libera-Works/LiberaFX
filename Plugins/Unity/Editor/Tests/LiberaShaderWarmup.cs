@@ -29,7 +29,7 @@ namespace LiberaFx.Unity.Editor
     /// to a URP asset, and the first switch in a project creates the URP global settings and runs the Material Upgrader,
     /// which re-imports about 70 assets. On Unity 7.0 that re-import during Play mode drops the bindings of the package's
     /// cloned compute shaders, so the GPU simulation stopped in the first URP check of a new project
-    /// (LiberaGpuDecalVerification: the decal row never moved). Done here, it is over before any verification runs.
+    /// (Tests/Engines/gpu_decals.py: the decal row never moved). Done here, it is over before any verification runs.
     /// </summary>
     public static class LiberaShaderWarmup
     {

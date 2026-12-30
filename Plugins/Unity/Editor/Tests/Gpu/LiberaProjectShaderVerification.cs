@@ -240,7 +240,7 @@ namespace LiberaFx.Unity.Editor
             try
             {
                 var bytes = File.ReadAllBytes(Path.Combine(directory, file));
-                bytes[28] = 0; // root GPU particles need a manually ended root, as in LiberaSpawnTimingVerification
+                bytes[28] = 0; // root GPU particles need a manually ended root, as in Tests/Engines/spawn_timing.py
                 // The binding that an import writes for the effect's GPU particle. Its id is new in each fixture, which has it in a file.
                 var particle = File.ReadAllText(Path.Combine(directory, Path.ChangeExtension(file, ".node.txt"))).Trim();
                 typeof(LiberaFxUnityBindingAsset).GetField("gpuPrograms", BindingFlags.NonPublic | BindingFlags.Instance)

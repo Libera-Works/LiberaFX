@@ -5,7 +5,8 @@ extends "res://fluid_2d_gpu_smoke.gd"
 # (a fixed 4096-word buffer) and the smoke rose straight up; now the buffer starts at the first frame's size
 # and grows. Same frames as Unreal's
 # Libera.Runtime.Spawnable.Fluid3DLargeWorldField (one start frame, then 66 of 1/30 s), whose totals are below.
-# Stage fluid-world-large.lfxp (CommentImageSmokeTests --world-field-fixtures <dir>) next to this script.
+# Stage fluid-world-large.lfxp (CommentImageSmokeTests --world-field-fixtures <dir>) and FluidWind.lfxp
+# (--particle-sample-fixtures <dir>) next to this script.
 
 # Unreal 5.9 D3D12 after 2.2 s: total density, density-weighted velocity x and density-weighted cell x.
 const UNREAL := {"density": 80.908, "drift": 34.7802, "centre": 20.9307}
@@ -61,6 +62,19 @@ func run() -> void:
 	if not check(absf(drift - UNREAL.drift) <= 0.05 * maxf(absf(UNREAL.drift), 1e-3), "Drift %.4f matches Unreal %.4f" % [drift, UNREAL.drift]):
 		return
 	if not check(absf(centre - UNREAL.centre) <= 0.05, "Centre x %.4f matches Unreal %.4f" % [centre, UNREAL.centre]):
+		return
+	player.stop()
+	# A Fluid 2D has the same buffer (it used to be a fixed 4 MiB).
+	if not check(player._play_package(FileAccess.get_file_as_bytes("res://FluidWind.lfxp")) == 0, "FluidWind loads: " + player.get_gpu_error()):
+		return
+	for frame in range(5):
+		if not check(player._advance(1.0 / 60.0) == 0, "FluidWind advances: " + player.get_gpu_error()):
+			return
+		await process_frame
+	fields = player._test_read_fluid_fields()
+	words = int(fields.get("world_field_words", -1))
+	capacity = int(fields.get("world_field_capacity", -1))
+	if not check(words > 0 and capacity == words, "A Fluid 2D's World Field buffer is the frame's size (%d words for %d)" % [capacity, words]):
 		return
 	player.stop()
 	print("PASS Fluid 3D World Field frame over 4096 words (Godot)")

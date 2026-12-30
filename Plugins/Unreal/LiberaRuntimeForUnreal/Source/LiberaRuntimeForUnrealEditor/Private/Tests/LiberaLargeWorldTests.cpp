@@ -198,7 +198,7 @@ bool FLiberaGpuFarOriginPlacementTest::RunTest(const FString& parameters)
     if (!TestTrue(TEXT("gpu-decal.lfxp loads"),
             FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, TEXT("gpu-decal.lfxp")))))
         return false;
-    bytes[28] = 0;  // Root GPU particles need a manually ended root, as in Libera.Runtime.GpuDecal.
+    bytes[28] = 0;  // Root GPU particles need a manually ended root, as in Tests/Engines/gpu_decals.py.
 
     // Decal positions relative to the actor after 120 frames, sorted along the row.
     const auto play = [&](const FVector& location, TArray<FVector>& offsets) -> bool

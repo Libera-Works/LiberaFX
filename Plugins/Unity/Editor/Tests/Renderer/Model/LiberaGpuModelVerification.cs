@@ -7,30 +7,23 @@ using UnityEngine;
 namespace LiberaFx.Unity.Editor
 {
     /// <summary>
-    /// GPU Model Renderer in Unity: the program's Render Graph runs on the GPU and the shader SDK's
-    /// gpu-model-instances kernel writes each particle slot as an instance (three affine rows and the
-    /// colour); the model is drawn by procedural instancing with its own material (Libera/GPU Model
-    /// Unlit), with no readback in playback. The test reads the instances back and checks: live
-    /// particles have the default Render Graph's identity basis, finite positions near the emitter and
-    /// a visible colour; dead slots are zero; and a camera render shows the cubes. Same contract as
-    /// Unreal's Libera.Editor.GpuModel and Godot's gpu_model_smoke.gd.
-    /// Fixture: dotnet run --project Tests -- --gpu-model-fixture PATH; set LIBERAFX_GPU_MODEL_FIXTURE=PATH.
-    /// Run LiberaFx.Unity.Editor.LiberaGpuModelVerification.Run in a dedicated project (no -quit); it exits the Editor.
+    /// GPU Model Renderer in Unity, what the shared test Tests/Engines/gpu_model.py does not ask.
+    /// RunProceduralModel (#181): a Procedural Model on the Model pin (no mesh binding): the scope's mesh is drawn by the
+    /// Libera/Procedural GPU Model shader. The test reads the instances back (live particles have the default Render Graph's identity
+    /// basis, finite positions near the emitter and a visible colour; dead slots are zero), and a camera render shows them.
+    /// Fixture: dotnet run --project Tests -- --gpu-procedural-model-fixture PATH; set LIBERAFX_GPU_PROCEDURAL_MODEL_FIXTURE=PATH.
+    /// RunProceduralModelDirect3D12: the same on Direct3D 12, which skips a draw with a buffer that nobody bound.
     /// RunDrivenMaterial (#122): the GPU model's Material pin (Engine Material builtin:unlit-color) has its Color
     /// driven by the graph, (frac(Time), 0.25, 0.5, 1). It reads the slot's property block at two effect times and
     /// checks the value follows the graph every frame. Fixture: --driven-model-material-fixture PATH; set
     /// LIBERAFX_DRIVEN_GPU_MODEL_FIXTURE=PATH.
-    /// RunProceduralModel (#181): the same checks with a Procedural Model on the Model pin (no mesh binding): the scope's
-    /// mesh is drawn by the Libera/Procedural GPU Model shader. Fixture: --gpu-procedural-model-fixture PATH; set
-    /// LIBERAFX_GPU_PROCEDURAL_MODEL_FIXTURE=PATH. RunProceduralModelDirect3D12: the same on
-    /// Direct3D 12, which skips a draw with a buffer that nobody bound.
+    /// Run them in a dedicated project (no -quit); they exit the Editor.
     /// </summary>
     [InitializeOnLoad]
     public static class LiberaGpuModelVerification
     {
         const string Key = "LiberaGpuModelVerification.Active";
         const string DrivenKey = "LiberaGpuModelVerification.Driven";
-        const string ProceduralKey = "LiberaGpuModelVerification.Procedural";
         static LiberaFxEffect effect;
         static Camera camera;
         static int startFrame;
@@ -38,20 +31,17 @@ namespace LiberaFx.Unity.Editor
 
         static LiberaGpuModelVerification() => EditorApplication.playModeStateChanged += Changed;
 
-        public static void Run() => Start(false);
-
         public static void RunDrivenMaterial() => Start(true);
 
-        public static void RunProceduralModel() => Start(false, true);
+        public static void RunProceduralModel() => Start(false);
 
-        public static void RunProceduralModelDirect3D12() => Start(false, true);
+        public static void RunProceduralModelDirect3D12() => Start(false);
 
-        static void Start(bool driven, bool procedural = false)
+        static void Start(bool driven)
         {
             File.WriteAllText(ResultPath, "STARTED\n");
             SessionState.SetBool(Key, true);
             SessionState.SetBool(DrivenKey, driven);
-            SessionState.SetBool(ProceduralKey, procedural);
             EditorSettings.enterPlayModeOptionsEnabled = false;
             EditorApplication.delayCall += () => EditorApplication.isPlaying = true;
         }
@@ -66,8 +56,7 @@ namespace LiberaFx.Unity.Editor
             }
             try
             {
-                var procedural = SessionState.GetBool(ProceduralKey, false);
-                var variable = procedural ? "LIBERAFX_GPU_PROCEDURAL_MODEL_FIXTURE" : "LIBERAFX_GPU_MODEL_FIXTURE";
+                const string variable = "LIBERAFX_GPU_PROCEDURAL_MODEL_FIXTURE";
                 var path = Environment.GetEnvironmentVariable(variable);
                 Require(Path.IsPathRooted(path ?? "") && File.Exists(path), "Set " + variable + ".");
                 camera = new GameObject("GPU model camera").AddComponent<Camera>();
@@ -75,22 +64,12 @@ namespace LiberaFx.Unity.Editor
                 camera.clearFlags = CameraClearFlags.SolidColor;
                 camera.backgroundColor = Color.black;
                 camera.tag = "MainCamera";
-                var shader = Shader.Find("Libera/GPU Model Unlit");
-                Require(shader != null && shader.isSupported, "The Libera/GPU Model Unlit shader is unavailable.");
-                var material = new Material(shader); // Instancing off: the runtime enables it on a copy.
-                var primitive = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                var mesh = primitive.GetComponent<MeshFilter>().sharedMesh;
-                UnityEngine.Object.Destroy(primitive);
                 var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
-                // A model program needs no material binding and binds no texture.
                 // The fixture's GPU Particle id is fresh per compile: read it from the package manifest.
                 var programs = LiberaTestGpuPrograms.NodeIds(File.ReadAllBytes(path));
                 Require(programs.Count != 0, "The GPU model fixture has no GPU program.");
                 Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = programs[0], spawnRate = 100, sizeScale = 1 } });
                 // A Procedural Model needs no binding: its mesh comes from the effect's scope.
-                if (!procedural)
-                    Set(bindings, "renderAssets", new[] { new LiberaFxUnityRenderAssetBinding { assetIdentity = "/Engine/BasicShapes/Cube.Cube",
-                        mesh = mesh, defaultMaterials = new[] { material } } });
                 var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                 asset.SetPackageBytes(File.ReadAllBytes(path));
                 var owner = new GameObject("GPU model");

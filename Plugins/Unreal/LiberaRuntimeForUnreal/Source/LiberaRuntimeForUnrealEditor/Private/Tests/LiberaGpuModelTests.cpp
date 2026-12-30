@@ -27,12 +27,9 @@
 #include "TextureResource.h"
 #include "UObject/Package.h"
 
-// GPU Model Renderer: engine Cubes at the live GPU particles, written into the GPU Scene by a compute
-// pass (no readback) and drawn by engine instancing. A scene capture of the base colour must show them,
-// and nothing before the effect plays. Fixture: CommentImageSmokeTests --gpu-model-fixture PATH.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGpuModelTest, "Libera.Editor.GpuModel",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-// #181: the same with a Procedural Model on the Model pin (its default box, white): the scope's model is built into a
+// What the shared test Tests/Engines/gpu_model.py does not ask of the GPU Model Renderer.
+// #181: a Procedural Model on the Model pin (its default box, white) at the live GPU particles, written into the GPU Scene by a
+// compute pass (no readback) and drawn by engine instancing; a scene capture must show them, and nothing before play. The scope's model is built into a
 // static mesh and instanced; the translucent procedural master shows in the final colour.
 // Fixture: CommentImageSmokeTests --gpu-procedural-model-fixture PATH.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGpuProceduralModelTest, "Libera.Editor.GpuProceduralModel",
@@ -172,11 +169,6 @@ bool RunGpuModelCapture(FAutomationTestBase& test, const FGpuCaptureCase& use)
     component->Stop();
     return true;
 }
-}
-
-bool FLiberaGpuModelTest::RunTest(const FString& parameters)
-{
-    return RunGpuModelCapture(*this, {TEXT("LiberaGpuModelFixture=")});
 }
 
 bool FLiberaGpuProceduralModelTest::RunTest(const FString& parameters)

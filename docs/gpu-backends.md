@@ -19,16 +19,16 @@ Scene Depth, long after they had them). Three things keep this true:
 - The engines' shader files are generated from the one source, and their check fails when one is out of date.
 - Core refuses a package with an instruction that the engine does not have, and names the node pack.
 
-An operation counts as working in an engine only when a test in that engine plays it. For those that need something from the
+An operation counts as working in an engine only when a test in that engine plays it (a file of `Tests/Engines` is played by all three). For those that need something from the
 engine:
 
 | Operations | Unreal | Unity | Godot |
 |---|---|---|---|
 | `WorldField` of a fluid or a Flow Map | `Libera.Runtime.GpuFluid` | `LiberaGpuFluidVerification` | `gpu_fluid_smoke` |
-| `WorldField` | `Libera.Runtime.WorldField` | `LiberaWorldFieldVerification` | `world_field_smoke` |
-| `SceneDepth`, `SceneCollide` | `Libera.Runtime.SceneDepth` | `LiberaSceneDepthVerification` | `scene_depth_smoke` |
+| `WorldField` | `Tests/Engines/world_field.py` | the same | the same |
+| `SceneDepth`, `SceneCollide` | `Tests/Engines/scene_depth.py` | the same, and `LiberaSceneDepthVerification` | the same, and `scene_depth_smoke` |
 | `PointSetSample`, `PointSetRead`, `PointSetCount` | `Libera.Runtime.PointSetGpu` | `LiberaPointSetGpuVerification` | `point_set_gpu_smoke` |
-| `EmitEvent` | `Libera.Runtime.GpuEventPoints` | `LiberaGpuEventPointsVerification` | `gpu_event_points_smoke` |
+| `EmitEvent` | `Tests/Engines/event_points.py` | the same | the same |
 
 What a **renderer** of an engine cannot draw (Godot Compatibility has no GPU particles at all) is in the engine definitions,
 `Editor/Assets/Engines/<engine>.json` ([target renderers](design/target-renderers.md)); `gpu_describe` of the MCP server

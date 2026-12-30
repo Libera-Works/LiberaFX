@@ -331,7 +331,7 @@ internal static partial class WorldFieldTests
     }
 
     // Add Node ▸ Field ▸ ◇ name lists exactly the Fields of the document's Field Graph.
-    // Unreal acceptance (Libera.Runtime.WorldField): the Crystal and Aura
+    // Unreal acceptance (Tests/Engines/world_field.py): the Crystal and Aura
     // packages plus their CPU system ids, one "name lfxp-file system-guid" per line.
     public static void WriteFixtures(string directory)
     {
@@ -358,7 +358,7 @@ internal static partial class WorldFieldTests
             File.WriteAllBytes(Path.Combine(directory, velocity ? "line-velocity.lfxp" : "line-derived.lfxp"),
                 SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(LineReader(velocity))));
         File.WriteAllBytes(Path.Combine(directory, "line-carry.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(LineCarry())));
-        // W6-3 (Libera.Runtime.GpuFieldReadback): a plain Crystal and a GPU-only effect tagged Ki.Spark whose
+        // W6-3 (Tests/Engines/gpu_field_readback.py): a plain Crystal and a GPU-only effect tagged Ki.Spark whose
         // particles stay at its origin; the Crystal collects them through GPU readback.
         var crystal = OwnerPlaced(Staying(Crystal()));
         File.WriteAllBytes(Path.Combine(directory, "crystal-plain.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(crystal))));
@@ -374,7 +374,7 @@ internal static partial class WorldFieldTests
         File.WriteAllText(Path.Combine(directory, "gpu-field-placed.txt"), $"placed gpu-field-placed.lfxp {placedGpu.Nodes.Single(node => node.Name == "Crystal").Id:D} " +
             string.Join(' ', PlacedGpuSystems(placedGpu).Select(id => id.ToString("D"))) + Environment.NewLine);
         WriteGatherFixture(directory);
-        // Field glue (Libera.Runtime.FieldGlue): a Gust that always blows +y with physics, and a Pebble
+        // Field glue (Tests/Engines/engine_fields.py): a Gust that always blows +y with physics, and a Pebble
         // reading the shapes tagged Libera.Hand that a Libera Field Source registers.
         // #100: the Pebble also carries the Spinner (Push Around) and a GPU particle reading the same Field (field-actor.txt).
         var pebble = OwnerPlaced(SpinnerWithGpu());
@@ -387,7 +387,7 @@ internal static partial class WorldFieldTests
         File.WriteAllLines(Path.Combine(directory, "field-actor.txt"),
             [$"spinner {pebble.Nodes.Single(node => node.Name == "Spinner").Id:D}",
              $"gpu {pebble.Nodes.Single(node => node.Kind.Value == "GpuParticle").Id:D}"]);
-        // Fluid Field (Libera.Runtime.FluidField): a Fluid 2D tagged Libera.Ink and a Fluid 3D tagged Libera.Smoke,
+        // Fluid Field (Tests/Engines/fluid_field.py): a Fluid 2D tagged Libera.Ink and a Fluid 3D tagged Libera.Smoke,
         // both read by this effect's Flow (Collect Libera Fluids); each fluid's grid must come back from the GPU.
         var fluids = FluidFieldFixture();
         File.WriteAllBytes(Path.Combine(directory, "fluid-fields.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(fluids))));

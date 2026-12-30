@@ -5,39 +5,62 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Rendering;
+#if LIBERA_UNITY_SPLINES
+using Unity.Mathematics;
+using UnityEngine.Splines;
+#endif
 
 namespace LiberaFx.Unity.Editor
 {
     /// <summary>
     /// #602 plays the scenes of the tests that are written once for every engine (docs/design/engine-tests.md) and writes down what
     /// it read. It judges nothing: Tools/Engine-Tests.py does. LIBERAFX_ENGINE_TESTS_OUTPUT has scenes.json from the
-    /// runner and gets unity.builtin/&lt;scene&gt;.json; the effects are below LIBERAFX_ENGINE_TESTS_FIXTURES.
+    /// runner and gets unity.builtin/&lt;scene&gt;.json, and unity.urp/ for a scene that is seen in pictures; the effects are below LIBERAFX_ENGINE_TESTS_FIXTURES.
     /// In Play mode, one frame for each step. Run LiberaFx.Unity.Editor.LiberaEngineTests.Run (no -quit); it exits the Editor.
     /// </summary>
     [InitializeOnLoad]
     public static class LiberaEngineTests
     {
         [Serializable] class Scenes { public Scene[] scenes; }
-        [Serializable] class Scene { public string name, effect, names; public bool manualRoot; public float[] position; public string[] cpu; public GpuSystem[] gpu; public Step[] steps; }
-        [Serializable] class GpuSystem { public string role; public int capacity; }
-        [Serializable] class Step { public string what, name; public int frames; public bool onlyIds; public float seconds; public float[] move, about; public float turn; }
+        [Serializable] class Scene { public string name, wrong; public View view; public string[] shared; public Effect[] effects; public Step[] steps; }
+        [Serializable] class View { public float metres; public float[] eye, at, up; public bool ground; public int size; }
+        [Serializable] class Effect { public string effect, interpolate, compute; public bool manualRoot, plays, fluids, depth; public string[] published, topologies; public Picture[] textures; public Shape[] meshes; public Knot[] spline; public Group[] instances; public float[] position, about, scale; public float turn; public string[] values; public ParticleSystem[] cpu, gpu, nodes; }
+        [Serializable] class Picture { public string identity, rows; public float[] texels; }
+        [Serializable] class Shape { public string identity, shape; }
+        [Serializable] class Knot { public float[] point, handle; }
+        [Serializable] class Group { public string role, node; public string[] values; }
+        [Serializable] class ParticleSystem { public string role, node; public int capacity; }
+        [Serializable] class Step { public string what, name; public int frames, of, tier; public bool onlyIds, on, rendered; public float seconds, turn; public float[] move, about; public double[] numbers;
+            public int kind; public float[] position; public Place[] ends; public float[] scale; public string source, shared, how, answer, role; public int index; public string[] tags; public float radius, strength; public float[] channels; public Numbers[] points; public Attribute[] attributes; }
+        [Serializable] class Place { public float[] position, about; public float turn; }
+        [Serializable] class Numbers { public float[] numbers; }
+        [Serializable] class Attribute { public string name; public Numbers[] rows; }
 
         const string Key = "LiberaEngineTests.Active";
-        static LiberaFxEffect effect;
-        static Dictionary<string, string> ids;
+        static readonly List<LiberaFxEffect> effects = new List<LiberaFxEffect>();
+        static readonly Dictionary<string, GameObject> others = new Dictionary<string, GameObject>(); // Point Sources and new parents
+        static readonly Dictionary<string, (LiberaFxFieldReceiver receiver, Numbers[] asks)> receivers = new Dictionary<string, (LiberaFxFieldReceiver, Numbers[])>();
+        static Camera camera;
         static IEnumerator script;
         static int lastFrame;
-        static StringBuilder reads, counts;
-        static readonly List<string> heard = new List<string>();
+        static string output;
+        static StringBuilder reads, counts, answers;
+        static readonly List<string> heard = new List<string>(), signals = new List<string>();
+        static readonly Dictionary<string, LiberaFxEffectAsset> packages = new Dictionary<string, LiberaFxEffectAsset>();
+        static readonly List<string> told = new List<string>();
+        static void Hear(string text, string stack, LogType type) { if (type == LogType.Warning && text.Contains("LIBERA FX")) lock (told) told.Add(text); }
         static string Fixtures => Environment.GetEnvironmentVariable("LIBERAFX_ENGINE_TESTS_FIXTURES");
 
         static LiberaEngineTests() => EditorApplication.playModeStateChanged += Changed;
 
         public static void Run()
         {
+            if (LiberaVisualScene.CreateUrp(out var note) == null) Debug.LogWarning("No pictures: " + note);
             SessionState.SetBool(Key, true);
             EditorSettings.enterPlayModeOptionsEnabled = false;
             EditorApplication.delayCall += () => EditorApplication.isPlaying = true;
@@ -46,8 +69,8 @@ namespace LiberaFx.Unity.Editor
         static void Changed(PlayModeStateChange state)
         {
             if (!SessionState.GetBool(Key, false) || state != PlayModeStateChange.EnteredPlayMode) return;
-            Time.captureFramerate = 60;
-            var camera = new GameObject("Engine tests camera").AddComponent<Camera>();
+            Time.captureDeltaTime = 1f / 60;
+            camera = new GameObject("Engine tests camera").AddComponent<Camera>();
             camera.transform.position = new Vector3(0, 0, -20);
             camera.tag = "MainCamera";
             script = All();
@@ -67,13 +90,24 @@ namespace LiberaFx.Unity.Editor
 
         static IEnumerator All()
         {
-            var output = Path.Combine(Environment.GetEnvironmentVariable("LIBERAFX_ENGINE_TESTS_OUTPUT"), "unity.builtin");
-            Directory.CreateDirectory(output);
-            foreach (var scene in JsonUtility.FromJson<Scenes>(File.ReadAllText(Path.Combine(output, "../scenes.json"))).scenes)
+            var folder = Environment.GetEnvironmentVariable("LIBERAFX_ENGINE_TESTS_OUTPUT");
+            var before = GraphicsSettings.defaultRenderPipeline;
+            var scenes = JsonUtility.FromJson<Scenes>(File.ReadAllText(Path.Combine(folder, "scenes.json"))).scenes;
+            // Those that are seen in pictures play in both pipelines.
+            foreach (var (scene, urp) in scenes.Select(scene => (scene, false)).Concat(scenes.Where(scene => scene.view.metres > 0).Select(scene => (scene, true))))
             {
+                var seen = scene.view.metres > 0;
+                output = Path.Combine(folder, urp ? "unity.urp" : "unity.builtin");
+                Directory.CreateDirectory(output);
+                var things = seen ? Studio(scene.view, urp) : null;
+                if (seen) yield return null; // the pipeline is there in the next frame
                 reads = new StringBuilder();
                 counts = new StringBuilder();
+                answers = new StringBuilder();
+                lock (told) told.Clear();
+                Application.logMessageReceivedThreaded += Hear;
                 var wrong = "";
+                var late = LiberaGpuWork.LateLoads;
                 var play = Play(scene);
                 while (true)
                 {
@@ -81,39 +115,196 @@ namespace LiberaFx.Unity.Editor
                     catch (Exception error) { wrong = error.Message; break; }
                     yield return null;
                 }
-                if (effect) UnityEngine.Object.Destroy(effect.gameObject);
-                effect = null;
+                if (wrong == "" && LiberaGpuWork.LateLoads != late) wrong = "These shaders loaded in a step, not when the effect was made:" + LiberaGpuWork.LateLoads.Substring(late.Length);
+                foreach (var effect in effects) UnityEngine.Object.Destroy(effect.gameObject);
+                effects.Clear();
+                foreach (var other in others.Values) UnityEngine.Object.Destroy(other);
+                others.Clear();
+                receivers.Clear();
+                packages.Clear();
+                if (scene.effects.Any(effect => effect.depth)) LiberaFxSceneDepth.Release();
+                Application.logMessageReceivedThreaded -= Hear;
+                if (seen)
+                {
+                    foreach (var thing in things) UnityEngine.Object.Destroy(thing);
+                    LiberaVisualScene.UsePipeline(before);
+                    camera.orthographic = false;
+                    camera.transform.SetPositionAndRotation(new Vector3(0, 0, -20), Quaternion.identity);
+                }
+                camera.enabled = true;
+                Time.timeScale = 1;
+                Time.captureDeltaTime = 1f / 60;
+                LiberaFxQuality.Tier = -1;
+                LiberaFluidFieldReadback.LoseNext = 0;
                 File.WriteAllText(Path.Combine(output, scene.name + ".json"),
-                    $"{{\"error\":{Quoted(wrong)},\"reads\":{{{reads}}},\"frames\":{{{counts}}}}}");
+                    $"{{\"error\":{Quoted(wrong)},\"reads\":{{{reads}}},\"frames\":{{{counts}}},\"answers\":{{{answers}}},\"told\":[{string.Join(",", told.Select(Quoted))}]}}");
                 yield return null;
             }
         }
 
+        // An empty black world with a sun straight above, and the camera of the pictures.
+        static GameObject[] Studio(View view, bool urp)
+        {
+            var pipeline = urp ? LiberaVisualScene.SavedUrp() : null;
+            if (urp && pipeline == null) throw new InvalidOperationException("The pictures need the Universal Render Pipeline.");
+            LiberaVisualScene.UsePipeline(pipeline);
+            LiberaVisualScene.GroundAndSun();
+            var things = new[] { GameObject.Find("Plane"), GameObject.Find("Sun") };
+            things[0].SetActive(view.ground);
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = Color.black;
+            camera.aspect = 1;
+            camera.orthographic = true;
+            camera.orthographicSize = view.metres / 2;
+            camera.transform.SetPositionAndRotation(Vector(view.eye), Quaternion.LookRotation(Vector(view.at) - Vector(view.eye), Vector(view.up)));
+            return things;
+        }
+
+        static void TakePicture(int size, string name)
+        {
+            var image = LiberaVisualScene.Capture(camera, size, size, name);
+            var rows = image.GetPixels32();   // from the bottom to the top
+            var texels = new byte[size * size * 3];
+            for (var y = 0; y < size; ++y)
+                for (var x = 0; x < size; ++x)
+                {
+                    var from = rows[(size - 1 - y) * size + x];
+                    var to = (y * size + x) * 3;
+                    (texels[to], texels[to + 1], texels[to + 2]) = (from.r, from.g, from.b);
+                }
+            UnityEngine.Object.DestroyImmediate(image);
+            File.WriteAllBytes(Path.Combine(output, name + ".rgb"), texels);
+        }
+
+        static LiberaFxEffect Begin(Effect wanted, bool seen)
+        {
+            var bytes = File.ReadAllBytes(Path.Combine(Fixtures, wanted.effect));
+            if (wanted.manualRoot) bytes[28] = 0;
+            // Effects of the same file share their asset, as in a game.
+            if (!packages.TryGetValue(wanted.effect + bytes[28], out var asset))
+            {
+                asset = packages[wanted.effect + bytes[28]] = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
+                asset.SetPackageBytes(bytes);
+            }
+            var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
+            const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Instance;
+            typeof(LiberaFxUnityBindingAsset).GetField("renderAssets", hidden).SetValue(bindings, wanted.textures.Select(Texture).Concat(wanted.meshes.Select(Bound)).ToArray());
+            typeof(LiberaFxUnityBindingAsset).GetField("gpuPrograms", hidden).SetValue(bindings,
+                wanted.gpu.Where(system => system.node != "")
+                    .Select(system => new LiberaFxUnityGpuProgramBinding { nodeId = system.node, spawnRate = 0, sizeScale = 1 }).ToArray());
+            var owner = new GameObject(wanted.effect);
+            owner.transform.SetPositionAndRotation(Vector(wanted.position), Turned(wanted.turn, wanted.about));
+            owner.transform.localScale = Vector(wanted.scale);
+            owner.SetActive(false);
+            if (wanted.spline.Length > 0) AddSpline(owner, wanted.spline);
+            var effect = owner.AddComponent<LiberaFxEffect>();
+            effects.Add(effect);
+            Require(effect, effect.ConfigureForSession(asset, bindings), "Configure");
+            if (seen || wanted.compute != "") effect.SkipUnseenDraws = false; // looked at, or its ribbons are read
+            if (wanted.compute != "") effect.TopologyBackend = wanted.compute == "on" ? LiberaFxTopologyBackendChoice.ComputeOnly : LiberaFxTopologyBackendChoice.Parent;
+            if (wanted.depth) // x and y as they are, z = 5 - z
+                LiberaFxSceneDepth.SetForTest(Enumerable.Repeat(5f, 64 * 64).ToArray(), 64, 64,
+                    new Matrix4x4(new Vector4(1, 0, 0, 0), new Vector4(0, 1, 0, 0), new Vector4(0, 0, -1, 0), new Vector4(0, 0, 5, 1)), 1, 1);
+            if (wanted.interpolate != "") effect.RenderInterpolation = wanted.interpolate == "on";
+            if (effects.Count == 1)
+                effect.SignalReceived += item =>
+                {
+                    if (item.InstanceId != 0) return;
+                    heard.Add(item.Name);
+                    signals.Add("[" + string.Join(",", new[] { Quoted(item.Name) }.Concat(item.Values.Take(item.Width).Select(Number))) + "]");
+                };
+            owner.SetActive(true);
+            if (wanted.plays) Require(effect, effect.Play(), "Play");
+            return effect;
+        }
+
+        static LiberaFxUnityRenderAssetBinding Bound(Shape wanted) => new LiberaFxUnityRenderAssetBinding
+        {
+            assetIdentity = wanted.identity, defaultMaterials = new[] { new Material(Shader.Find("Libera/GPU Model Unlit")) },
+            mesh = wanted.shape == "cube" ? UnityEngine.Object.Instantiate(Resources.GetBuiltinResource<Mesh>("Cube.fbx")) : Cone(),
+        };
+
+        // A 1 m cone standing on Unity's Y: apex (0, 0.5, 0), base ring of radius 0.5 at y = -0.5.
+        static Mesh Cone()
+        {
+            const int sides = 16;
+            var vertices = Enumerable.Range(0, sides).Select(index => index * Mathf.PI * 2 / sides)
+                .Select(angle => new Vector3(Mathf.Cos(angle) * .5f, -.5f, Mathf.Sin(angle) * .5f)).Append(new Vector3(0, .5f, 0)).Append(new Vector3(0, -.5f, 0)).ToArray();
+            var triangles = Enumerable.Range(0, sides).SelectMany(index => new[] { index, sides, (index + 1) % sides, index, (index + 1) % sides, sides + 1 }).ToArray();
+            var mesh = new Mesh { name = "LiberaTipCone", vertices = vertices, triangles = triangles };
+            mesh.RecalculateNormals();
+            mesh.RecalculateTangents();
+            return mesh;
+        }
+
+        // The cells of the only fluid: the part that is water, then the speed along x and y. 2D: the part is w of the dye; 3D: z of the
+        // second half of the published numbers.
+        static void KeepWater(LiberaFxEffect effect, string name)
+        {
+            var flat = effect.RootFluidsForDiagnostics.Count > 0;
+            Vector4[] motion, state;
+            int width, height, depth = 1;
+            if (flat)
+            {
+                var fluid = effect.RootFluidsForDiagnostics.Single();
+                fluid.GetGridSize(out width, out height);
+                (motion, state) = (new Vector4[width * height], new Vector4[width * height]);
+                fluid.FieldForDiagnostics(0).GetData(motion);
+                fluid.FieldForDiagnostics(2).GetData(state);
+            }
+            else
+            {
+                var volume = effect.RootVolumesForDiagnostics.Single();
+                (width, height, depth) = ((int)volume.Settings.width, (int)volume.Settings.height, (int)volume.Settings.depth);
+                motion = state = new Vector4[width * height * depth * 2];
+                volume.Published.GetData(motion);
+            }
+            using var file = new BinaryWriter(File.Create(Path.Combine(output, name + ".water")));
+            foreach (var size in new[] { width, height, depth }) file.Write(size);
+            var cells = width * height * depth;
+            for (var cell = 0; cell < cells; ++cell)
+            {
+                file.Write(flat ? state[cell].w : state[cells + cell].z);
+                file.Write(motion[cell].x);
+                file.Write(motion[cell].y);
+            }
+        }
+
+        // Rows of a Unity texture go from the bottom to the top.
+        static LiberaFxUnityRenderAssetBinding Texture(Picture picture)
+        {
+            var texture = new Texture2D(2, 2, TextureFormat.RGBAFloat, false, true);
+            var texels = Enumerable.Range(0, 4).Select(index => new Color(picture.texels[index * 4], picture.texels[index * 4 + 1], picture.texels[index * 4 + 2], picture.texels[index * 4 + 3])).ToArray();
+            texture.SetPixels(picture.rows == "v0" ? texels : new[] { texels[2], texels[3], texels[0], texels[1] });
+            texture.Apply(false);
+            return new LiberaFxUnityRenderAssetBinding { assetIdentity = picture.identity, texture = texture, defaultMaterials = new[] { new Material(Shader.Find("Hidden/LiberaFx/Verification/VertexColor")) } };
+        }
+
+        static void AddSpline(GameObject owner, Knot[] knots)
+        {
+#if LIBERA_UNITY_SPLINES
+            var spline = owner.AddComponent<SplineContainer>().Spline;
+            spline.Clear();
+            foreach (var knot in knots) spline.Add(new BezierKnot(Vector(knot.point), -Vector(knot.handle), Vector(knot.handle), quaternion.identity), TangentMode.Broken);
+            spline.Closed = true;
+#else
+            throw new InvalidOperationException("Install com.unity.splines (2.0 or later) in the verification project.");
+#endif
+        }
+
         static IEnumerator Play(Scene scene)
         {
-            var names = Path.Combine(Fixtures, scene.names);
-            if (!File.Exists(names) && scene.cpu.Length > 0) throw new FileNotFoundException("no names", names);
-            ids = (File.Exists(names) ? File.ReadAllLines(names) : Array.Empty<string>()).Select(line => line.Trim().Split(' ')).Where(words => words.Length == 2 || words[0] != "")
-                .ToDictionary(words => words.Length == 1 ? "node" : words[0], words => words[^1]);
-            var bytes = File.ReadAllBytes(Path.Combine(Fixtures, scene.effect));
-            if (scene.manualRoot) bytes[28] = 0;
-            var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
-            asset.SetPackageBytes(bytes);
-            var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
-            typeof(LiberaFxUnityBindingAsset).GetField("gpuPrograms", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(bindings,
-                scene.gpu.Where(system => ids.ContainsKey(system.role))
-                    .Select(system => new LiberaFxUnityGpuProgramBinding { nodeId = ids[system.role], spawnRate = 0, sizeScale = 1 }).ToArray());
-            var owner = new GameObject(scene.name);
-            owner.transform.position = Vector(scene.position);
-            owner.SetActive(false);
-            effect = owner.AddComponent<LiberaFxEffect>();
-            Require(effect.ConfigureForSession(asset, bindings), "Configure");
+            if (!string.IsNullOrEmpty(scene.wrong)) throw new InvalidOperationException(scene.wrong);
             heard.Clear();
-            effect.SignalReceived += item => { if (item.InstanceId == 0) heard.Add(item.Name); };
-            owner.SetActive(true);
-            Require(effect.Play(), "Play");
-            var steps = 0;
+            signals.Clear();
+            foreach (var wanted in scene.effects) Begin(wanted, scene.view.metres > 0);
+            var first = effects[0];
+            var played = 0.0;   // by the first effect, as long as nobody pauses it or starts it anew
+            var warmed = 0.0;
             foreach (var step in scene.steps)
+            {
+                var effect = effects[step.of];
+                var result = NativeResult.Ok;
                 switch (step.what)
                 {
                     case "step":
@@ -121,18 +312,102 @@ namespace LiberaFx.Unity.Editor
                         {
                             if (step.move != null && step.move.Length == 3)
                             {
-                                owner.transform.position += owner.transform.rotation * Vector(step.move);
-                                owner.transform.rotation *= Quaternion.AngleAxis(step.turn, Vector(step.about).normalized);
+                                var owner = effect.transform;
+                                owner.position += owner.rotation * Vector(step.move);
+                                owner.rotation *= Turned(step.turn, step.about);
                             }
+                            Time.timeScale = step.seconds == 0 ? 0 : 1;
+                            if (step.seconds != 0) Time.captureDeltaTime = step.seconds;
                             yield return null;
-                            ++steps;
-                            if (effect.IsPlaying && Math.Abs(effect.EffectTime * 60 - steps) > .01)
-                                throw new InvalidOperationException($"{steps} frames are {effect.EffectTime} s of the effect. {effect.LastError}");
+                            if (step.rendered) AsyncGPUReadback.WaitAllRequests(); // an empty frame takes a millisecond, and what comes back many of them
+                            played += step.seconds;
+                            if (Math.Abs(Time.deltaTime - step.seconds) > 1e-5)
+                                throw new InvalidOperationException($"The frame is {Time.deltaTime} s, not {step.seconds} s");
+                            if (played == step.seconds && first.EffectTime - played > .1) warmed = first.EffectTime - played;   // a Warmup, in the first frame
+                            var behind = played + warmed - first.EffectTime;   // an effect with a fixed step waits for the next one
+                            if (first.IsPlaying && (behind < -2e-4 || behind > 1.0 / 30))
+                                throw new InvalidOperationException($"The frames are {played} s, the effect has played {first.EffectTime} s. {first.LastError}");
                         }
                         break;
-                    case "finish": Require(effect.Finish(step.seconds), "Finish"); break;
-                    case "stop": Require(effect.Stop(), "Stop"); break;
-                    case "signal": Require(effect.SendSignal(step.name), "Signal " + step.name); break;
+                    case "place":
+                        effect.transform.SetPositionAndRotation(Vector(step.position), Turned(step.turn, step.about));
+                        if (step.scale.Length > 0) effect.transform.localScale = Vector(step.scale);
+                        break;
+                    case "reportJump": effect.ReportOwnerJump(step.kind); break;
+                    case "reportDiscontinuity":
+                        var ends = step.ends.Select(end => Matrix4x4.TRS(Vector(end.position), Turned(end.turn, end.about), Vector3.one)).ToArray();
+                        effect.ReportOwnerDiscontinuity(ends[0], ends[1], step.kind);
+                        break;
+                    case "newParent":
+                        var parent = others["parent " + others.Count] = new GameObject("New parent");
+                        parent.transform.SetPositionAndRotation(Vector(step.position), Turned(step.turn, step.about));
+                        effect.transform.SetParent(parent.transform, false);
+                        effect.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+                        break;
+                    case "publish": Publish(step); break;
+                    case "moveSource": others[step.source].transform.position = Vector(step.position); break;
+                    case "removeSource":
+                        UnityEngine.Object.Destroy(others[step.source]);
+                        others.Remove(step.source);
+                        break;
+                    case "fieldSource":
+                        var field = (others[step.source] = new GameObject(step.source)).AddComponent<LiberaFxFieldSource>();
+                        field.transform.position = Vector(step.position);
+                        field.tags.AddRange(step.tags);
+                        field.radius = step.radius;
+                        field.strength = step.strength;
+                        field.channels = new Vector4(step.channels[0], step.channels[1], step.channels[2], step.channels[3]);
+                        break;
+                    case "changeField":
+                        var changed = others[step.source].GetComponent<LiberaFxFieldSource>();
+                        changed.enabled = step.on;
+                        changed.ignoredEffects.Clear();
+                        if (step.index >= 0) changed.ignoredEffects.Add(effects[step.index]);
+                        changed.bones.Clear();
+                        if (step.kind == 1)
+                        {
+                            var bone = others[step.source + " bone"] = new GameObject("Palm");
+                            bone.transform.position = Vector(step.position);
+                            changed.bones.Add(bone.transform);
+                        }
+                        else if (step.kind == 2) changed.bones.Add(null);
+                        break;
+                    case "receiver":
+                        var receiver = (others[step.source] = new GameObject(step.source)).AddComponent<LiberaFxFieldReceiver>();
+                        receiver.tags.AddRange(step.tags);
+                        receivers[step.source] = (receiver, step.points);
+                        break;
+                    case "water": KeepWater(effect, scene.name + "." + step.name); break;
+                    case "picture": TakePicture(scene.view.size, scene.name + "." + step.name); break;
+                    case "camera": camera.enabled = step.on; break;
+                    case "finish": Require(effect, effect.Finish(step.seconds), "Finish"); break;
+                    case "stop": Require(effect, effect.Stop(), "Stop"); break;
+                    case "restart":
+                        Require(effect, effect.Restart(), "Restart");
+                        if (effect == first) played = 0;
+                        break;
+                    case "pause":
+                        Require(effect, step.on ? effect.Pause() : effect.Resume(), "Pause");
+                        if (effect == first) played = double.NaN;
+                        break;
+                    case "interpolate": effect.RenderInterpolation = step.on; break;
+                    case "tier": LiberaFxQuality.Tier = step.tier; break;
+                    case "lose": LiberaFluidFieldReadback.LoseNext = step.frames; break;
+                    case "play":
+                        result = effect.Play();
+                        if (effect == first) played = 0;
+                        break;
+                    case "set": result = effect.SetProperty(step.name, step.numbers); break;
+                    case "clear": result = step.name == "" ? effect.ClearProperties() : effect.ClearProperty(step.name); break;
+                    case "setInitial": result = effect.SetInitialProperty(step.name, step.numbers); break;
+                    case "clearInitial": result = effect.ClearInitialProperty(step.name); break;
+                    case "setInstance":
+                        var group = Container(scene.effects[0].instances.First(item => item.role == step.role));
+                        var living = Instances(effect, group);
+                        var (id, generation) = step.index >= 0 ? living[step.index] : (living.Max(item => item.id) + 100, living[0].generation);
+                        result = effect.SetInstanceProperty(generation, group, id, step.name, step.numbers);
+                        break;
+                    case "signal": result = step.numbers.Length > 0 ? effect.SendSignal(step.name, step.numbers) : effect.SendSignal(step.name); break;
                     case "untilFinished":
                         var frames = 0;
                         for (; effect.State != LiberaFxEffectState.Finished && frames < step.frames; ++frames) yield return null;
@@ -141,29 +416,85 @@ namespace LiberaFx.Unity.Editor
                     case "read": Read(scene, step); break;
                     default: throw new InvalidOperationException("This player does not know the step " + step.what);
                 }
+                if (string.IsNullOrEmpty(step.answer)) Require(effect, result, step.what + " " + step.name);
+                else answers.Append(answers.Length > 0 ? "," : "").Append($"{Quoted(step.answer)}:{(int)result}");
+            }
         }
 
         static void Read(Scene scene, Step step)
         {
-            var alive = effect.IsPlaying;
+            var states = new List<string>();
             var systems = new List<string>();
             var births = new List<string>();
-            foreach (var role in scene.cpu)
+            var gpuSystems = new List<string>();
+            var published = new List<string>();
+            var instances = new List<string>();
+            var topologies = new List<string>();
+            var blended = new List<string>();
+            for (var index = 0; index < effects.Count; ++index) Read(effects[index], scene.effects[index], step.onlyIds, states, systems, births, gpuSystems, published, instances, topologies, blended);
+            var felt = receivers.Select(item => Quoted(item.Key) + ":[" + string.Join(",", item.Value.asks.Select(ask =>
             {
-                if (!alive) { systems.Add(Quoted(role) + ":[]"); continue; }
-                var node = new NativeSignal(ids[role]).Id;
-                Require(effect.InspectCpuParticleCount(node, out var count), "Count the CPU particles");
+                var sample = item.Value.receiver.QueryAt(Vector(ask.numbers));
+                return Row(sample.count, sample.influence, sample.force.x, sample.force.y, sample.force.z);
+            })) + "]");
+            reads.Append(reads.Length > 0 ? "," : "")
+                .Append($"{Quoted(step.name)}:{{\"effects\":[{string.Join(",", states)}],\"heard\":[{string.Join(",", heard.Select(Quoted))}],\"signals\":[{string.Join(",", signals)}],\"published\":{{{string.Join(",", published)}}},\"instances\":{{{string.Join(",", instances)}}},\"births\":{{{string.Join(",", births)}}},\"topologies\":{{{string.Join(",", topologies)}}},\"blended\":{{{string.Join(",", blended)}}},\"felt\":{{{string.Join(",", felt)}}},\"pushes\":{LiberaFxSharedSimulation.LastPhysicsEventCount},\"shared\":{{{string.Join(",", scene.shared.Select(name => Quoted(name) + ":" + Stats(name)))}}},\"dangling\":[{string.Join(",", LiberaFxPointSource.GetUnpublishedSharedPointNames().Select(Quoted))}],\"cpu\":{{{string.Join(",", systems)}}},\"gpu\":{{{string.Join(",", gpuSystems)}}}}}");
+        }
+
+        // How often particles and cells came back for World Fields and Particle Fields, and the seconds that each fluid has simulated.
+        static string Received(LiberaFxEffect effect, bool asked)
+        {
+            var particles = asked ? effect.GetComponentsInChildren<LiberaGpuParticleRuntime>(true) : Array.Empty<LiberaGpuParticleRuntime>();
+            var flat = asked ? effect.RootFluidsForDiagnostics.Concat(effect.GroupFluidsForDiagnostics()).ToArray() : null;
+            var volumes = asked ? effect.RootVolumesForDiagnostics.Concat(effect.GroupVolumesForDiagnostics()).ToArray() : null;
+            var points = !asked ? Array.Empty<int>() : volumes.Where(volume => volume.FieldReadback != null).Select(volume => volume.FieldReadback.Deliveries)
+                .Concat(particles.Where(gpu => gpu.IsFieldSource).Select(gpu => gpu.FieldPointDeliveries)).ToArray();
+            var gathers = particles.Where(gpu => gpu.ParticleFieldCount != 0).Select(gpu => gpu.ParticleFieldGather(0).Deliveries);
+            var simulated = asked ? flat.Select(fluid => (double)fluid.SimulationTime).Concat(volumes.Select(volume => (double)volume.SimulationTime)) : Array.Empty<double>();
+            return $"\"points\":[{string.Join(",", points)}],\"gathers\":[{string.Join(",", gathers)}],\"simulated\":[{string.Join(",", simulated.Select(Number))}],";
+        }
+
+        // The vertices of the ribbons that a topology joins, and where it was made.
+        static string Joined(LiberaFxEffect effect, bool asked)
+        {
+            var vertices = new List<float>();
+            var status = asked ? effect.TopologyRibbons(vertices) : default;
+            return $"\"ribbons\":{Quoted(Convert.ToBase64String(MemoryMarshal.AsBytes(vertices.ToArray().AsSpan()).ToArray()))},\"joined\":[{status.computeUpdates},{status.cpuUpdates}],";
+        }
+
+        static void Read(LiberaFxEffect effect, Effect wanted, bool onlyIds, List<string> states, List<string> systems, List<string> births, List<string> gpuSystems,
+            List<string> published, List<string> instances, List<string> topologies, List<string> blended)
+        {
+            var alive = effect.IsPlaying;
+            var values = wanted.values.Select(name => Quoted(name) + ":" + (effect.TryGetProperty(name, out double[] numbers) ? Row(numbers) : "[]"));
+            var nodes = wanted.nodes.Select(item =>
+            {
+                Require(effect, effect.ReadRootValue(item.node, out var value), "Read the node " + item.role);
+                return Quoted(item.role) + ":" + Row(value.X, value.Y, value.Z, value.W);
+            }).ToArray();
+            var fields = !wanted.fluids || !alive ? Array.Empty<string>() : effect.RootFluidsForDiagnostics.Concat(effect.GroupFluidsForDiagnostics()).Select(item => ("Fluid 2D", item.FluidField))
+                .Concat(effect.RootVolumesForDiagnostics.Concat(effect.GroupVolumesForDiagnostics()).Select(item => ("Fluid 3D", item.FluidField))).Where(item => item.FluidField != null)
+                .Select(item => $"{{\"kind\":{Quoted(item.Item1)},\"grids\":{item.FluidField.GridsMade},\"deliveries\":{item.FluidField.Deliveries},\"speed\":{Number(item.FluidField.LastMaxSpeed)},\"texture\":0}}").ToArray();
+            states.Add($"{{\"particles\":{effect.Statistics?.CpuParticles ?? 0},\"unborn\":{effect.Statistics?.Counters.Single(counter => counter.Id == "gpuEventSpawns").Value ?? 0},\"drawn\":{effect.RenderStatistics.uploadedVertices - HiddenRibbons(effect)},\"fluids\":[{string.Join(",", fields)}],{Received(effect, wanted.fluids && alive)}{Joined(effect, wanted.compute != "" && alive)}\"playing\":{(alive ? "true" : "false")},\"error\":{Quoted(effect.LastError ?? "")},\"time\":{Number(effect.EffectTime)},\"blend\":{Number(effect.RenderBlend)},\"together\":{effect.LastSimulationBatchSize},\"values\":{{{string.Join(",", values)}}},\"nodes\":{{{string.Join(",", nodes)}}}}}");
+            foreach (var group in wanted.instances)
+                instances.Add(Quoted(group.role) + ":[" + string.Join(",", Instances(effect, Container(group)).Select(item => "{" + string.Join(",", group.values.Select(name =>
+                    Quoted(name) + ":" + (effect.GetInstanceProperty(item.generation, Container(group), item.id, name, out double[] numbers) == NativeResult.Ok ? Row(numbers) : "[]"))) + "}")) + "]");
+            if (!alive) published.AddRange(wanted.published.Select(role => Quoted(role) + ":[]"));
+            foreach (var system in wanted.cpu)
+            {
+                if (!alive) { systems.Add(Quoted(system.role) + ":[]"); continue; }
+                var node = new NativeSignal(system.node).Id;
+                Require(effect, effect.InspectCpuParticleCount(node, out var count), "Count the CPU particles");
                 var rows = new List<string>();
                 for (var index = 0u; index < count; ++index)
                 {
-                    Require(effect.InspectCpuParticle(node, index, out var cpu), "Read a CPU particle");
-                    rows.Add(step.onlyIds ? Row(cpu.id) : Row(cpu.id, cpu.PositionX, cpu.PositionY, cpu.PositionZ, cpu.ColorR, cpu.ColorG, cpu.ColorB, cpu.ColorA, cpu.SizeX, cpu.SizeY));
+                    Require(effect, effect.InspectCpuParticle(node, index, out var cpu), "Read a CPU particle");
+                    rows.Add(onlyIds ? Row(cpu.id) : Row(cpu.id, cpu.PositionX, cpu.PositionY, cpu.PositionZ, cpu.ColorR, cpu.ColorG, cpu.ColorB, cpu.ColorA, cpu.SizeX, cpu.SizeY));
                 }
-                systems.Add($"{Quoted(role)}:[{string.Join(",", rows)}]");
+                systems.Add($"{Quoted(system.role)}:[{string.Join(",", rows)}]");
             }
-            var gpuSystems = new List<string>();
             var left = effect.GetComponentsInChildren<LiberaGpuParticleRuntime>().ToList();
-            foreach (var system in scene.gpu)
+            foreach (var system in wanted.gpu)
             {
                 if (!alive) { gpuSystems.Add(Quoted(system.role) + ":[]"); continue; }
                 var gpu = left.FirstOrDefault(item => system.capacity == 0 || item.Capacity == system.capacity);
@@ -181,21 +512,126 @@ namespace LiberaFx.Unity.Editor
                 {
                     if (!particles[slot].Alive) continue;
                     var (p, c, s, v) = (particles[slot].Position, particles[slot].Color, particles[slot].Size, particles[slot].Velocity);
-                    rows.Add(step.onlyIds ? Row(slot + 1) : Row(slot + 1, p.x, p.y, p.z, c.x, c.y, c.z, c.w, s.x, s.y, v.x, v.y, v.z));
+                    rows.Add(onlyIds ? Row(slot + 1) : Row(slot + 1, p.x, p.y, p.z, c.x, c.y, c.z, c.w, s.x, s.y, v.x, v.y, v.z));
                 }
                 gpuSystems.Add($"{Quoted(system.role)}:[{string.Join(",", rows)}]");
+                if (wanted.topologies.Contains(system.role))
+                {
+                    topologies.Add(Quoted(system.role) + ":[" + string.Join(",", Enumerable.Range(0, gpu.TopologyCount).Select(index =>
+                    {
+                        if (!gpu.ReadTopologyForTest(index, 256, out var counters, out var points)) throw new InvalidOperationException("Read the joined line of " + system.role);
+                        var numbers = "[" + string.Join(",", counters.Take(6)) + "]";
+                        return $"{{\"counters\":{numbers},\"drawn\":{numbers},\"points\":{Quoted(Convert.ToBase64String(MemoryMarshal.AsBytes(points.AsSpan()).ToArray()))}}}";
+                    })) + "]");
+                    if (gpu.ReadRenderBlendForTest(out _, out var words))
+                        blended.Add(Quoted(system.role) + ":[" + string.Join(",", MemoryMarshal.Cast<float, LiberaGpuParticle>(words).ToArray().Where(particle => particle.Alive)
+                            .Select(particle => Row(particle.Position.x, particle.Position.y, particle.Position.z))) + "]");
+                }
+                if (wanted.published.Contains(system.role))
+                    published.Add(Quoted(system.role) + ":[" + string.Join(",", Enumerable.Range(0, gpu.PointSetPublishCount).Select(index => Published(gpu, gpu.PointSetPublish(index)))) + "]");
             }
-            reads.Append(reads.Length > 0 ? "," : "")
-                .Append($"{Quoted(step.name)}:{{\"playing\":{(alive ? "true" : "false")},\"heard\":[{string.Join(",", heard.Select(Quoted))}],\"births\":{{{string.Join(",", births)}}},\"cpu\":{{{string.Join(",", systems)}}},\"gpu\":{{{string.Join(",", gpuSystems)}}}}}");
         }
 
-        static string Row(params double[] values) => "[" + string.Join(",", values.Select(value => value.ToString("R", CultureInfo.InvariantCulture))) + "]";
+        // What the system has published, and what Core makes of the same particles.
+        static string Published(LiberaGpuParticleRuntime gpu, LiberaGpuPointSetPublish publish)
+        {
+            var region = new uint[publish.Payload.regionWords];
+            uint[] reference;
+            var made = NativeResult.Ok;
+            if (publish.Payload.IsTopology)
+            {
+                gpu.SnapshotPointSets(); // the region and the buffers it is made from, read at the same moment
+                if (!gpu.Topology((int)publish.Payload.topology).ReadBuffersForTest(out var points, out var segments, out var counters)) throw new InvalidOperationException("No joined line was built");
+                var slots = (int)publish.Payload.slots;
+                made = NativeInstance.ReferencePointSetTopology(points.Take(slots * 12).ToArray(), counters[0], segments.Take(slots).ToArray(), Math.Min(counters[1], (uint)slots),
+                    publish.Payload.points, publish.Payload.primitives, out reference);
+            }
+            else
+            {
+                var particles = new LiberaGpuParticle[gpu.Capacity * publish.Payload.Copies];
+                if (publish.Payload.EventKinds != 0) gpu.SnapshotEventsForTest(publish, particles);
+                else
+                {
+                    gpu.SnapshotPointSets();
+                    gpu.ReadbackForDiagnostics(particles);
+                }
+                made = NativeInstance.ReferencePointSetParticles(particles, publish.Payload.points, out reference, publish.Payload.events);
+            }
+            publish.Region.GetData(region);
+            if (made != NativeResult.Ok) throw new InvalidOperationException("Core makes no points of these particles");
+            var words = region[0] == 0 && reference[0] == 0 && region.Length == reference.Length ? 8 : int.MaxValue;
+            return $"{{\"events\":{publish.Payload.events},\"joined\":{(publish.Payload.IsTopology ? "true" : "false")},\"primitives\":{publish.Payload.primitives},\"points\":{publish.Payload.points},\"queued\":{publish.ReadbackRequests},\"handedOver\":{publish.HandOffs},\"region\":{Bytes(region, words)},\"reference\":{Bytes(reference, words)}}}";
+        }
+
+        static string Bytes(uint[] words, int most)
+        {
+            var bytes = new byte[Math.Min(words.Length, most) * 4];
+            Buffer.BlockCopy(words, 0, bytes, 0, bytes.Length);
+            return Quoted(Convert.ToBase64String(bytes));
+        }
+
+        // The 16 bytes of the id as they stand in the package.
+        static byte[] Container(Group group) => Enumerable.Range(0, 16).Select(index => Convert.ToByte(group.node.Replace("-", "").Substring(index * 2, 2), 16)).ToArray();
+
+        static List<(ulong id, ulong generation)> Instances(LiberaFxEffect effect, byte[] container)
+        {
+            var found = new List<(ulong, ulong)>();
+            for (var id = 1UL; id < 65; ++id)
+                if (effect.GetInstanceTarget(container, id, out var generation) == NativeResult.Ok && generation != 0) found.Add((id, generation));
+            return found;
+        }
+
+        static string Stats(string name)
+        {
+            LiberaFxPointSource.GetSharedPointStats(name, out var stats);
+            return Row(stats.publishers, stats.points, stats.readers);
+        }
+
+        static void Publish(Step step)
+        {
+            var owner = others[step.source] = new GameObject(step.source);
+            owner.transform.position = Vector(step.position);
+            var source = owner.AddComponent<LiberaFxPointSource>();
+            source.sharedName = step.shared;
+            var points = step.points.Select(point => Vector(point.numbers)).ToList();
+            if (step.how == "world") source.SetWorldPoints(points);
+            else if (step.how == "local") source.localPoints = points.Select(point => point - owner.transform.position).ToList();
+            else
+            {
+                source.includeChildren = true;
+                foreach (var point in points)
+                {
+                    var child = new GameObject("point").transform;
+                    child.SetParent(owner.transform, false);
+                    child.position = point;
+                }
+            }
+            foreach (var attribute in step.attributes)
+                source.SetPointAttribute(attribute.name, attribute.rows.Select(row =>
+                {
+                    var n = row.numbers;
+                    if (attribute.name != "Rotation") return new Vector4(n[0], n.Length > 1 ? n[1] : 0, n.Length > 2 ? n[2] : 0, 0);
+                    var turn = Turned(n[0], new[] { n[1], n[2], n[3] });
+                    return new Vector4(turn.x, turn.y, turn.z, turn.w);
+                }));
+        }
+
+        static Quaternion Turned(float degrees, float[] about) => Quaternion.AngleAxis(degrees, Vector(about).normalized);
+
+        static string Number(double value) => value.ToString("R", CultureInfo.InvariantCulture);
+
+        static string Row(params double[] values) => "[" + string.Join(",", values.Select(Number)) + "]";
+
+        // The mesh of a CPU ribbon that is off keeps its last strip, and the statistics count it.
+        static long HiddenRibbons(LiberaFxEffect effect) =>
+            effect.InspectDrawVisibility().Any(entry => entry.kind == "cpuRibbon" && entry.state == LiberaFxDrawVisibility.State.Off)
+                ? Resources.FindObjectsOfTypeAll<Mesh>().Where(mesh => mesh.name == "Ribbon").Sum(mesh => (long)mesh.vertexCount) : 0;
 
         static string Quoted(string text) => "\"" + text.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", "").Replace("\n", "\\n") + "\"";
 
         static Vector3 Vector(float[] numbers) => new Vector3(numbers[0], numbers[1], numbers[2]);
 
-        static void Require(NativeResult result, string what)
+        static void Require(LiberaFxEffect effect, NativeResult result, string what)
         {
             if (result != NativeResult.Ok) throw new InvalidOperationException($"{what}: {result}. {effect.LastError}");
         }

@@ -108,8 +108,7 @@ shader takes part by adding
   #include "LiberaGpuModel.hlsl"   (after UnityCG.cginc or URP Core.hlsl)
 and LiberaGpuModelCustomData() is the particle's Render Graph color. Libera/GPU
 Model Unlit is a ready-made example. Instancing is enabled on a copy of a
-material that has it off. Test: LiberaGpuModelVerification.Run
-(LIBERAFX_GPU_MODEL_FIXTURE from the Tests --gpu-model-fixture command).
+material that has it off. Test: Tests/Engines/gpu_model.py.
 
 Metaball Renderer (CPU kind "metaball", GPU renderer builtin:metaball): the
 particles fuse into one Marching Cubes surface, drawn as an ordinary triangle
@@ -152,7 +151,7 @@ constrained positions. The solver state lives in hidden custom attributes; the
 runtime adds one 2 x capacity float4 scratch buffer and keeps the absolute
 spawn count (reset with the simulation). Invalid constraint metadata is
 rejected at configuration. Recorded (selected) GPU frames do not run the solver
-yet and refuse constraint programs. Test: LiberaGpuConstraintVerification.Run
+yet and refuse constraint programs. Test: Tests/Engines/gpu_constraints.py
 (LIBERAFX_UNITY_GPU_CONSTRAINT_FIXTURES from the CommentImageSmokeTests
 --gpu-constraint-fixtures command; rope, cloth and break, read back after
 fixed 1/60 s steps; writes gpu-constraint-verification.txt beside Assets).

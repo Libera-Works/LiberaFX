@@ -186,9 +186,9 @@ turned the binormal (normal × tangent × tangent.w) round; the tangent sign now
 Tests: Core `liberafx_point_set_basis_tests` (a 2 m tree, normals, tangents, binormal, morphs, pose, height weight,
 a centred pivot and an Engine Spline's frame under all three bases); editor `--point-set-viewer`
 (`EngineMeshPreviews` vs Core); engines — `engine-mesh-tip.lfxp` (`Tests/PointSetEngineMeshTip.cs`): 256 CPU
-particles picked from mesh points at effect height ≥ 0.45 m, at rest. Unreal `Libera.Runtime.PointSetEngineMesh`
-uses the real `/Engine/BasicShapes/Cone` (Z up, cm: 852 vertices, top 50 cm), Godot `point_set_engine_mesh_smoke`
-a CylinderMesh cone, Unity `LiberaPointSetEngineMeshVerification` a built cone; every particle sits on the tip at
+particles picked from mesh points at effect height ≥ 0.45 m, at rest (`Tests/Engines/engine_mesh.py`).
+Unreal uses the real `/Engine/BasicShapes/Cone` (Z up, cm: 852 vertices, top 50 cm), Godot
+a CylinderMesh cone, Unity a built cone; every particle sits on the tip at
 effect (0, 0.5, 0).
 
 ## Left

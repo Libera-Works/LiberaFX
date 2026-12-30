@@ -46,5 +46,5 @@ On the CPU Particle and the GPU Particle, in the Inspector:
   count GPU particles. The effect waits for the whole longest life, also when only the rest of it is left to play, as for
   every GPU particle. For an Effect node its GPU lifetime says so: not known, but known after Finish (`endScopeIfDone`).
 
-Tests: `--particle-stay`, `particle_stay_smoke`, `Libera.Runtime.ParticleStay`, `LiberaParticleStayVerification`: systems that stay
+Tests: `--particle-stay`, `Tests/Engines/particle_stay.py`: systems that stay
 (at 0.6 and at 1) and one that does not in one effect, each on the CPU and on the GPU.

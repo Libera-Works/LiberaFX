@@ -440,7 +440,7 @@ executable without --headless, in Forward+ or Mobile:
 
 Expect "PASS: Godot child ownership, replay, dispatch, draw Matrix and retirement".
 This checks dispatch, Draw Matrix placement, billboard framebuffer pixels
-and scope cleanup. flow_map_smoke.gd checks the Flow Maps.
+and scope cleanup. Tests/Engines/flow_map.py checks the Flow Maps.
 
 For Fluid2D, place `fluid-only.lfxp`, `mixed.lfxp`, `nested.lfxp`,
 `odd-grid.lfxp`, `draw-matrix.lfxp` and `owner-matrix.lfxp` beside
@@ -721,21 +721,8 @@ drawn under the coordinate basis once) and the GPU surface (non-zero clamped
 vertex count equal to the published count, finite outward triangles), and the
 GPU surface under an Engine Material with and without the metaball include.
 
-GPU constraint solver smoke (#108 stage 1, needs LIBERAFX_GODOT_TEST_HOOKS and
-a Vulkan device): write the fixtures with
-`dotnet run --project Tests -- --gpu-constraint-fixtures <new dir>`, copy
-`gpu-constraint-rope.lfxp`, `gpu-constraint-cloth.lfxp`,
-`gpu-constraint-break.lfxp`, `gpu-constraint-rules.lfxp`,
-`gpu-constraint-ball.lfxp`, `gpu-constraint-two.lfxp` and
-`Tests\gpu_constraint_smoke.gd` to the scratch project, and run:
-
-  --path C:\LiberaBuild\Smoke --rendering-method forward_plus --rendering-driver vulkan --script res://gpu_constraint_smoke.gd --quit-after 600
-
-It steps each fixture manually at 1/60 s and reads the particles back: rope
-(120 steps: pins at (0,0,s*0.5), free ends below y -0.3, links within 8% of
-0.1, strands apart), cloth (120 steps: top row pinned, links within 12%) and
-break (10 steps: pins put, pushed particles at x = 1.0), the numbers of
-Unreal's Libera.Runtime.GpuConstraints. A package with `metadata.constraints`
+GPU constraint solver (#108): Tests/Engines/gpu_constraints.py asks all three engines
+(docs/design/engine-tests.md). A package with `metadata.constraints`
 records Begin and the links of the first Constraint before the Update
 interpreter pass and each Constraint (Solve x passes + Finish) after it, a further
 one behind its own links (src/Gpu/LiberaFxGodotGpuConstraints.cpp); the verification copies

@@ -1,18 +1,23 @@
 extends SceneTree
 
 const GpuParticles := preload("res://gpu_particles.generated.gd")
+const PackageScript := preload("res://liberafx_package.gd")
 
 # #602 plays the scenes of the tests that are written once for every engine (docs/design/engine-tests.md) and writes down what it
 # read. It judges nothing: Tools/Engine-Tests.py does. Arguments: <fixtures> <output>; the runner writes
 # the scenes into <output>/scenes.json, the records go to <output>/godot.<renderer>/<scene>.json. Needs LIBERAFX_GODOT_TEST_HOOKS.
-# 1/60 as a float, which is what the other engines give. Core counts it as one tick more than the double (#623), so something that is
-# over exactly at the end of a step would otherwise be over one step apart.
-const STEP := 0.01666666753590107
 
-var player: Variant
-var holder: Node3D
-var ids := {}
+var players: Array = []
+var holders: Array[Node3D] = []
+var places: Array[Transform3D] = []
+var sources := {}
+var receivers := {}   # name -> [node, places it is asked about]
+var camera: Camera3D
+var stage: Node   # what the scene plays in: the window, or a world of its own that is seen in pictures
+var folder: String
+var probe: Variant   # asks the world about shared names
 var heard: Array[String] = []
+var signals: Array = []
 
 
 func _initialize() -> void:
@@ -29,17 +34,30 @@ func run() -> void:
 	var fixtures := arguments[0]
 	var output := arguments[1].path_join("godot." + RenderingServer.get_current_rendering_method())
 	DirAccess.make_dir_recursive_absolute(output)
+	folder = output
 	var scenes: Array = JSON.parse_string(FileAccess.get_file_as_string(arguments[1].path_join("scenes.json")))["scenes"]
-	var camera := Camera3D.new()
+	camera = Camera3D.new()
 	root.add_child(camera)
 	camera.position = Vector3(0, 0, 20)
 	camera.make_current()
 	for scene in scenes:
-		var record := {"error": "", "reads": {}, "frames": {}}
+		if RenderingServer.get_current_rendering_method() == "gl_compatibility" and not "godot.gl_compatibility" in scene["also"]:
+			continue
+		await process_frame   # a scene starts before the nodes of a frame are processed, also after one that ended with a picture
+		var record := {"error": "", "reads": {}, "frames": {}, "answers": {}}
+		var warnings := Warnings.new()
+		OS.add_logger(warnings)
 		record["error"] = await play(scene, fixtures, record)
-		if holder:
-			holder.queue_free()
-			holder = null
+		OS.remove_logger(warnings)
+		record["told"] = warnings.told
+		if players:
+			players[0]._test_lose_fluid_readbacks(0)
+		for node in holders + sources.values() + receivers.values().map(func(item: Array) -> Node: return item[0]):
+			node.queue_free()
+		if stage != root:
+			stage.queue_free()
+		see(true)
+		ClassDB.class_call_static("LiberaFxQuality", "set_tier", -1)
 		var file := FileAccess.open(output.path_join(scene["name"] + ".json"), FileAccess.WRITE)
 		file.store_string(JSON.stringify(record, "", true, true))
 		file.close()
@@ -49,84 +67,301 @@ func run() -> void:
 
 # What went wrong, or nothing.
 func play(scene: Dictionary, fixtures: String, record: Dictionary) -> String:
-	ids.clear()
+	players = []
+	holders = []
+	places = []
+	sources = {}
+	receivers = {}
+	probe = null
 	heard = []
-	var names := fixtures.path_join(scene["names"])
-	if FileAccess.file_exists(names) == false and not scene["cpu"].is_empty():
-		return "no names " + names
-	for line in (FileAccess.get_file_as_string(names) if FileAccess.file_exists(names) else "").split("\n"):
-		var words := line.strip_edges().split(" ", false)
-		if words.size() == 2:
-			ids[words[0]] = words[1]
-		elif words.size() == 1:
-			ids["node"] = words[0]
-	var bytes := FileAccess.get_file_as_bytes(fixtures.path_join(scene["effect"]))
-	if bytes.is_empty():
-		return "no effect " + scene["effect"]
-	if scene["manualRoot"]:
-		bytes[28] = 0
-	holder = Node3D.new()
-	var at := Transform3D(Basis(), vector(scene["position"]))
-	holder.transform = at
-	root.add_child(holder)
-	player = ClassDB.instantiate("LiberaFxEffect")
-	holder.add_child(player)
-	player.signal_received.connect(func(event: RefCounted) -> void:
-		if event.instance_id == "0":
-			heard.append(event.name))
-	if player._play_package(bytes) != 0:
-		return "Play: " + player.get_gpu_error()
-	player.set_process_internal(false)
+	signals = []
+	var packages := {}
+	stage = root
+	if scene.has("wrong"):
+		return scene["wrong"]
+	if scene["view"]["metres"] > 0:
+		stage = studio(scene["view"])
+	if not scene["shared"].is_empty():
+		probe = ClassDB.instantiate("LiberaPointSource")
+		sources[""] = probe
+		stage.add_child(probe)
+	for effect in scene["effects"]:
+		var bytes := FileAccess.get_file_as_bytes(fixtures.path_join(effect["effect"]))
+		if effect["manualRoot"]:
+			bytes[28] = 0
+		var holder := Node3D.new()
+		holders.append(holder)
+		places.append(placed(effect) * Transform3D(Basis.from_scale(Vector3(effect["scale"][0], effect["scale"][1], effect["scale"][2])), Vector3()))
+		holder.transform = places[-1]
+		stage.add_child(holder)
+		var player: Variant = ClassDB.instantiate("LiberaFxEffect")
+		holder.add_child(player)
+		if players.is_empty():
+			player.signal_received.connect(func(event: RefCounted) -> void:
+				if event.instance_id == "0":
+					heard.append(event.name)
+					signals.append([event.name] + Array(event.values)))
+		players.append(player)
+		if effect["interpolate"] != "" and player.set_render_interpolation(effect["interpolate"] == "on") != 0:
+			return "Render Interpolation: " + player.get_gpu_error()
+		for texture in effect["textures"]:
+			var image := Image.create_empty(2, 2, false, Image.FORMAT_RGBAF)
+			var texels: Array = texture["texels"]
+			for index in 4:
+				image.set_pixel(index % 2, index / 2, Color(texels[index * 4], texels[index * 4 + 1], texels[index * 4 + 2], texels[index * 4 + 3]))
+			player.set_texture_binding(texture["identity"], ImageTexture.create_from_image(image))
+		if effect["compute"]:
+			player.topology_backend = 1 if effect["compute"] == "on" else 0
+			player.skip_unseen_draws = false   # its ribbons are read, not looked at
+		if effect["depth"]:   # before Play, whose first step reads it already
+			var depth := PackedFloat32Array()
+			depth.resize(64 * 64)
+			depth.fill(5.0)
+			if not player.call("_test_set_scene_depth", depth, 64, 64, PackedFloat64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 5]), 1.0, 1.0):
+				return "Give the depth"
+		for wanted in effect["meshes"]:
+			var shape: PrimitiveMesh = BoxMesh.new() if wanted["shape"] == "cube" else CylinderMesh.new()
+			if shape is CylinderMesh:
+				shape.top_radius = 0.0
+				shape.height = 1.0
+			if player.set_mesh_binding(wanted["identity"], shape) != 0:
+				return "Bind the mesh " + wanted["identity"]
+		if effect["spline"]:
+			var path := Path3D.new()
+			path.curve = Curve3D.new()
+			for point in effect["spline"]:
+				path.curve.add_point(vector(point["point"]), -vector(point["handle"]), vector(point["handle"]))
+			path.curve.closed = true
+			holder.add_child(path)
+		player.autoplay = false
+		var kept: String = effect["effect"] + str(bytes[28])   # effects of the same file share their asset, as in a game
+		if not packages.has(kept):
+			packages[kept] = PackageScript.new()
+			packages[kept].package_bytes = bytes
+		player.package = packages[kept]
+		if effect["plays"] and player.play() != 0:
+			return "Play: " + player.get_gpu_error()
+		player.set_process_internal(false)
 	for step in scene["steps"]:
+		var player: Variant = players[int(step.get("of", 0))]
+		var result := 0
 		match step["what"]:
 			"step":
-				var moves: bool = step.has("move")
 				for frame in int(step["frames"]):
-					if moves:
-						at = at * Transform3D(Basis(vector(step["about"]).normalized(), -deg_to_rad(step["turn"])), vector(step["move"]))
-						holder.transform = at
-					if player._advance(STEP) != 0 and player.is_playing():
+					if step.has("move"):
+						var of := int(step["of"])
+						places[of] = places[of] * Transform3D(turned(step["turn"], step["about"]), vector(step["move"]))
+						holders[of].transform = places[of]
+					if advance(step["seconds"]) != 0 and player.is_playing():
 						return "Advance: " + player.get_gpu_error()
+					if step["rendered"]:
+						await process_frame
+			"place":
+				var of := int(step["of"])
+				var size: Vector3 = vector(step["scale"]) if step["scale"] else places[of].basis.get_scale()
+				places[of] = placed(step) * Transform3D(Basis.from_scale(size.abs()), Vector3())
+				holders[of].transform = places[of]
+			"reportJump":
+				player.report_owner_jump(int(step["kind"]))
+			"reportDiscontinuity":
+				player.report_owner_discontinuity(placed(step["ends"][0]), placed(step["ends"][1]), int(step["kind"]))
+			"newParent":
+				var other := Node3D.new()
+				other.transform = placed(step)
+				stage.add_child(other)
+				holders.append(other)
+				player.reparent(other, false)
+			"publish":
+				publish(step)
+				await process_frame   # it publishes in the frames of the engine
+			"moveSource":
+				sources[step["source"]].position = vector(step["position"])
+				if sources[step["source"]].is_class("LiberaFieldSource"):
+					await process_frame
+			"removeSource":
+				var field: bool = sources[step["source"]].is_class("LiberaFieldSource")
+				sources[step["source"]].queue_free()
+				sources.erase(step["source"])
+				if field:
+					await process_frame
+			"fieldSource":
+				var field: Node3D = ClassDB.instantiate("LiberaFieldSource")
+				sources[step["source"]] = field
+				field.tags = PackedStringArray(step["tags"])
+				field.radius = step["radius"]
+				field.strength = step["strength"]
+				var c: Array = step["channels"]
+				field.channels = Vector4(c[0], c[1], c[2], c[3])
+				field.position = vector(step["position"])
+				stage.add_child(field)
+				await process_frame   # effects see it in the frames of the engine
+			"changeField":
+				var field: Node3D = sources[step["source"]]
+				field.enabled = step["on"]
+				var ignored: Array[NodePath] = []
+				if step["index"] >= 0:
+					ignored.append(field.get_path_to(players[step["index"]]))
+				field.ignored_effects = ignored
+				if step["kind"] == 1:
+					var skeleton := Skeleton3D.new()
+					stage.add_child(skeleton)
+					holders.append(skeleton)
+					skeleton.add_bone("Palm")
+					skeleton.set_bone_pose_position(0, vector(step["position"]))
+					field.skeleton = field.get_path_to(skeleton)
+				field.bones = PackedStringArray([[], ["Palm"], ["NoSuchBone"]][int(step["kind"])])
+				await process_frame
+			"receiver":
+				var receiver: Node3D = ClassDB.instantiate("LiberaFieldReceiver")
+				receiver.tags = PackedStringArray(step["tags"])
+				stage.add_child(receiver)
+				receivers[step["source"]] = [receiver, step["points"].map(func(point: Dictionary) -> Vector3: return vector(point["numbers"]))]
+			"picture":
+				for frame in 2:
+					await process_frame
+				await RenderingServer.frame_post_draw
+				var image: Image = load("res://liberafx_test_capture.gd").save(stage.get_texture().get_image(), scene["name"] + "." + step["name"])
+				image.convert(Image.FORMAT_RGB8)
+				var texels := FileAccess.open(folder.path_join(scene["name"] + "." + step["name"] + ".rgb"), FileAccess.WRITE)
+				texels.store_buffer(image.get_data())
+				texels.close()
+			"water":
+				var wrong := keep_water(player, step["kind"] == "Fluid 2D", folder.path_join(scene["name"] + "." + step["name"] + ".water"))
+				if wrong:
+					return wrong
+			"camera":
+				see(step["on"])
+				await process_frame   # the views are looked up once a frame
 			"finish":
 				if player.finish(step["seconds"]) != 0:
 					return "Finish: " + player.get_gpu_error()
 			"stop":
 				player.stop()
+			"restart":
+				if player.restart() != 0:
+					return "Restart: " + player.get_gpu_error()
+				player.set_process_internal(false)
+			"pause":
+				player.set_paused(step["on"])
+			"interpolate":
+				if player.set_render_interpolation(step["on"]) != 0:
+					return "Render Interpolation: " + player.get_gpu_error()
+			"tier":
+				ClassDB.class_call_static("LiberaFxQuality", "set_tier", int(step["tier"]))
+			"lose":
+				player._test_lose_fluid_readbacks(int(step["frames"]))
+			"play":
+				result = player.play()
+				player.set_process_internal(false)
+			"set":
+				result = player.set_property(step["name"], numbers(step))
+			"clear":
+				result = player.clear_property(step["name"]) if step["name"] else player.clear_properties()
+			"setInitial":
+				result = player.set_initial_property(step["name"], numbers(step))
+			"clearInitial":
+				result = player.clear_initial_property(step["name"])
+			"setInstance":
+				for group in scene["effects"][0]["instances"]:
+					if group["role"] == step["role"]:
+						var living := instances(player, group["node"])
+						result = player.set_instance_property(group["node"], living[step["index"]] if step["index"] >= 0 else living.max() + 100, step["name"],
+							PackedFloat64Array(step["numbers"]))
 			"signal":
-				if player.send_signal(step["name"]) != 0:
-					return "Signal %s: %s" % [step["name"], player.get_gpu_error()]
+				result = player.send_signal(step["name"], numbers(step)) if step["numbers"] else player.send_signal(step["name"])
 			"untilFinished":
 				var frames := 0
 				while player.is_playing() and frames < int(step["frames"]):
-					player._advance(STEP)
+					advance(1.0 / 60)
 					frames += 1
 				record["frames"][step["name"]] = frames
 			"read":
-				var found := {"playing": player.is_playing(), "heard": heard.duplicate(), "births": {}, "cpu": {}, "gpu": {}}
-				var wrong := read(scene, step["onlyIds"], found)
-				if wrong:
-					return wrong
+				var found := {"effects": [], "heard": heard.duplicate(), "signals": signals.duplicate(), "published": {}, "instances": {}, "births": {}, "topologies": {}, "blended": {}, "felt": {}, "pushes": 0, "cpu": {}, "gpu": {}, "shared": {},
+					"dangling": Array(probe.get_unpublished_shared_point_names()) if probe else []}
+				for name in receivers:
+					var receiver: Node3D = receivers[name][0]
+					found["pushes"] = receiver.get_last_physics_event_count()
+					found["felt"][name] = receivers[name][1].map(func(at: Vector3) -> Array:
+						var sample: Dictionary = receiver.query_at(at)
+						var force: Vector3 = sample["force"]
+						return [sample["count"], sample["influence"], force.x, force.y, -force.z])
+				for name in scene["shared"]:
+					var stats: Dictionary = probe.get_shared_point_stats(name)
+					found["shared"][name] = [int(stats.get("publishers", 0)), int(stats.get("points", 0)), int(stats.get("readers", 0))]
+				for index in players.size():
+					var wrong := read(players[index], scene["effects"][index], step["onlyIds"], found)
+					if wrong:
+						return wrong
 				record["reads"][step["name"]] = found
 			_:
 				return "This player does not know the step " + step["what"]
+		if step.get("answer", ""):
+			record["answers"][step["answer"]] = result
+		elif result != 0:
+			return "%s %s: %s" % [step["what"], step.get("name", ""), player.get_gpu_error()]
 	return ""
 
 
-func read(scene: Dictionary, only_ids: bool, found: Dictionary) -> String:
+# All effects go on together. The seconds as a float, which is what the other engines give: Core counts 1/60 as one tick more than
+# the double (#623), so something that is over exactly at the end of a step would otherwise be over one step apart.
+func advance(seconds: float) -> int:
+	seconds = PackedFloat32Array([seconds])[0]
+	var playing := players.filter(func(player: Variant) -> bool: return player.is_playing())
+	if playing.size() < 2:
+		return playing[0]._advance(seconds) if playing else 0
+	return playing[0]._advance_together(playing.slice(1), seconds)
+
+
+func read(player: Variant, effect: Dictionary, only_ids: bool, found: Dictionary) -> String:
+	var values := {}
+	for name in effect["values"]:
+		var value: Variant = player.get_property(name)
+		values[name] = [] if value == null else Array(value) if value is PackedFloat64Array else [float(value)]
+	var nodes := {}
+	for wanted in effect["nodes"]:
+		nodes[wanted["role"]] = Array(player._read_value(wanted["node"]))
+	var stats: Dictionary = player.get_render_stats()
+	var fluids := []
+	var points := []
+	var gathers := []
+	var simulated := []
+	var topology: Dictionary = player.get_topology_ribbons() if effect["compute"] and player.is_playing() else {}
+	if effect["fluids"] and player.is_playing():
+		for field in player._test_fluid_fields():
+			if field.has("grids"):
+				fluids.append({"kind": field["kind"], "grids": int(field["grids"]), "deliveries": field["deliveries"], "speed": field["max_speed"], "texture": field.get("map", 0)})
+		for field in player._test_fluid_fields() + player._test_particle_fields():
+			if field.has("points"):
+				points.append(int(field["points"]))
+		for field in player._test_particle_fields():
+			if field.has("grids"):
+				gathers.append(int(field["grids"]))
+		simulated = player._test_fluid_times()
+	found["effects"].append({"drawn": int(stats.get("ribbon_vertices", 0)), "fluids": fluids, "points": points, "gathers": gathers, "simulated": simulated, "ribbons": Marshalls.raw_to_base64(topology["vertices"].to_byte_array()) if topology.get("vertices") else "",
+		"joined": [int(topology.get("compute_updates", 0)), int(topology.get("cpu_updates", 0))], "particles": int(player.get_statistics().get("cpu_particles", 0)), "unborn": int(player.get_statistics().get("counters", {}).get("gpuEventSpawns", {}).get("value", 0)), "playing": player.is_playing(), "error": player.get_gpu_error(), "time": player.get_effect_time(), "blend": player.get_render_blend(),
+		"together": int(stats.get("simulation_shared_frame_effects", 0)), "values": values, "nodes": nodes})
+	for group in effect["instances"]:
+		found["instances"][group["role"]] = instances(player, group["node"]).map(func(id: int) -> Dictionary:
+			var row := {}
+			for name in group["values"]:
+				row[name] = Array(player.get_instance_property(group["node"], id, name))
+			return row)
 	if not player.is_playing():
-		for role in scene["cpu"]:
-			found["cpu"][role] = []
-		for wanted in scene["gpu"]:
+		for role in effect["published"]:
+			found["published"][role] = []
+		for wanted in effect["cpu"]:
+			found["cpu"][wanted["role"]] = []
+		for wanted in effect["gpu"]:
 			found["gpu"][wanted["role"]] = []
 		return ""
-	for role in scene["cpu"]:
-		var cpu: PackedFloat64Array = player.call("_test_read_cpu_particles", ids[role])
+	for wanted in effect["cpu"]:
+		var cpu: PackedFloat64Array = player.call("_test_read_cpu_particles", wanted["node"])
 		var rows := []
 		for index in cpu.size() / 10:
 			rows.append([cpu[index * 10]] if only_ids else Array(cpu.slice(index * 10, index * 10 + 10)))
-		found["cpu"][role] = rows
+		found["cpu"][wanted["role"]] = rows
 	var taken := {}
-	for wanted in scene["gpu"]:
+	for wanted in effect["gpu"]:
 		for emitter in 16:   # also the systems that nobody asked for
 			var gpu: Dictionary = player.call("_test_read_gpu_particles", emitter)
 			if gpu.get("result", -1) != 0:
@@ -148,10 +383,170 @@ func read(scene: Dictionary, only_ids: bool, found: Dictionary) -> String:
 				var v := GpuParticles.velocity(state, slot)
 				rows.append([slot + 1] if only_ids else [slot + 1, p.x, p.y, p.z, c.x, c.y, c.z, c.w, s.x, s.y, v.x, v.y, v.z])
 			found["gpu"][wanted["role"]] = rows
+			if wanted["role"] in effect["topologies"]:
+				var lines := []
+				while lines.is_empty() or lines.size() < lines[0]["topologies"]:
+					var line: Dictionary = player.call("_test_read_gpu_topology", emitter, lines.size())
+					if line.get("result", -1) != 0:
+						return "Read the joined line: " + str(line.get("error", ""))
+					lines.append({"topologies": line["topologies"], "counters": Array(line["counters"]).slice(0, 6), "drawn": Array(line["published"]).slice(0, 6),
+						"points": Marshalls.raw_to_base64((line["points"] as PackedFloat32Array).slice(0, 256 * 12).to_byte_array())})
+				found["topologies"][wanted["role"]] = lines
+				var drawn: PackedByteArray = gpu.get("drawn", PackedByteArray())
+				if drawn:
+					found["blended"][wanted["role"]] = range(GpuParticles.count(drawn)).filter(func(slot: int) -> bool: return GpuParticles.alive(drawn, slot)).map(
+						func(slot: int) -> Array: return Array([GpuParticles.position(drawn, slot)]).map(func(p: Vector3) -> Array: return [p.x, p.y, p.z])[0])
+			if wanted["role"] in effect["published"]:
+				var sets: Dictionary = player.call("_test_read_gpu_point_sets", emitter)
+				if sets.get("result", -1) != 0:
+					return "Read the published points: " + str(sets.get("error", ""))
+				found["published"][wanted["role"]] = sets["publishes"].map(func(item: Dictionary) -> Dictionary:
+					var region: PackedByteArray = item["region"]
+					var reference: PackedByteArray = item["reference"]
+					if region.decode_u32(0) == 0 and reference.decode_u32(0) == 0 and region.size() == reference.size():
+						region = region.slice(0, 32)
+						reference = reference.slice(0, 32)
+					return {"events": item["events"], "joined": item["topology"] >= 0, "primitives": item["primitives"], "points": item["points"], "queued": item.get("queued", 0), "handedOver": item["handed_over"],
+						"region": Marshalls.raw_to_base64(region), "reference": Marshalls.raw_to_base64(reference)})
 			break
 		if not found["gpu"].has(wanted["role"]):
 			return "no GPU system of %d particles" % wanted["capacity"]
 	return ""
+
+
+# An empty black world with a sun straight above, and the camera of the pictures.
+func studio(view: Dictionary) -> SubViewport:
+	var made := SubViewport.new()
+	made.size = Vector2i(view["size"], view["size"])
+	made.own_world_3d = true
+	made.world_3d = World3D.new()
+	made.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(made)
+	var light := DirectionalLight3D.new()
+	light.rotation_degrees = Vector3(-90, 0, 0)
+	made.add_child(light)
+	if view["ground"]:
+		var plane := PlaneMesh.new()
+		plane.size = Vector2(1, 30)
+		var black := StandardMaterial3D.new()
+		black.albedo_color = Color.BLACK
+		black.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+		black.metallic_specular = 0.0
+		plane.material = black
+		for strip in range(-15, 15):   # the mobile renderer draws up to 8 decals on one mesh
+			var ground := MeshInstance3D.new()
+			ground.mesh = plane
+			ground.position.x = strip + 0.5
+			made.add_child(ground)
+	var plain := Environment.new()
+	plain.background_mode = Environment.BG_COLOR
+	plain.background_color = Color.BLACK
+	plain.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	plain.ambient_light_color = Color.BLACK
+	plain.ambient_light_energy = 0.0
+	plain.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	plain.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	var eye := Camera3D.new()
+	eye.environment = plain
+	eye.projection = Camera3D.PROJECTION_ORTHOGONAL
+	eye.size = view["metres"]
+	made.add_child(eye)
+	eye.look_at_from_position(vector(view["eye"]), vector(view["at"]), vector(view["up"]))
+	eye.make_current()
+	return made
+
+
+# The cells of the only fluid of this kind: the part that is water, then the speed along x and y. 2D: the part is w of the dye; 3D: z of the
+# second half of the published numbers.
+func keep_water(player: Variant, flat: bool, path: String) -> String:
+	var fields: Dictionary = player._test_read_fluid_fields() if flat else player._test_read_fluid_3d()
+	if int(fields.get("result", -1)) != 0:
+		return "Read the water: " + str(fields.get("error", ""))
+	var cells := int(fields["width"]) * int(fields["height"]) * (1 if flat else int(fields["depth"]))
+	var parts: PackedFloat32Array = fields["dye"] if flat else fields["published"]
+	var motion: PackedFloat32Array = fields["velocity"] if flat else fields["published"]
+	var start := 3 if flat else cells * 4 + 2
+	var words := PackedFloat32Array()
+	for index in cells:
+		words.append_array([parts[start + index * 4], motion[index * 4], motion[index * 4 + 1]])
+	var kept := FileAccess.open(path, FileAccess.WRITE)
+	kept.store_buffer(PackedInt32Array([fields["width"], fields["height"], 1 if flat else fields["depth"]]).to_byte_array())
+	kept.store_buffer(words.to_byte_array())
+	kept.close()
+	return ""
+
+
+# What the plugin warns of, while a scene plays.
+class Warnings extends Logger:
+	var told := []
+	var lock := Mutex.new()
+
+	func _log_error(_function: String, _file: String, _line: int, code: String, rationale: String, _editor_notify: bool, _error_type: int,
+			_script_backtraces: Array[ScriptBacktrace]) -> void:
+		var text := rationale if rationale else code
+		if not text.contains("LIBERA FX"):
+			return
+		lock.lock()
+		told.append(text)
+		lock.unlock()
+
+
+func see(on: bool) -> void:
+	if on and not camera.is_inside_tree():
+		root.add_child(camera)
+		camera.make_current()
+	elif not on and camera.is_inside_tree():
+		root.remove_child(camera)
+
+
+func numbers(step: Dictionary) -> Variant:
+	return step["numbers"][0] if step["numbers"].size() == 1 else PackedFloat64Array(step["numbers"])
+
+
+func instances(player: Variant, group: String) -> Array:
+	return range(1, 65).filter(func(id: int) -> bool: return player.get_instance_target(group, id) != 0)
+
+
+func publish(step: Dictionary) -> void:
+	var source: Variant = ClassDB.instantiate("LiberaPointSource")
+	sources[step["source"]] = source
+	source.shared_name = step["shared"]
+	source.position = vector(step["position"])
+	root.add_child(source)
+	var points := PackedVector3Array()
+	for point in step["points"]:
+		points.append(vector(point["numbers"]))
+	if step["how"] == "world":
+		source.set_world_points(points)
+	elif step["how"] == "local":
+		var local := PackedVector3Array()
+		for point in points:
+			local.append(point - source.position)
+		source.local_points = local
+	else:
+		source.include_children = true
+		for point in points:
+			var child := Node3D.new()
+			source.add_child(child)
+			child.global_position = point
+	for attribute in step["attributes"]:
+		var values := []
+		for row in attribute["rows"]:
+			var n: Array = row["numbers"]
+			match attribute["name"]:
+				"Velocity", "Normal": values.append(vector(n))
+				"Rotation": values.append(turned(n[0], [n[1], n[2], n[3]]).get_rotation_quaternion())
+				"Radius": values.append(n[0])
+				_: values.append(Vector4(n[0], 0, 0, 0))
+		source.set_point_attribute(attribute["name"], values)
+
+
+func turned(degrees: float, about: Array) -> Basis:
+	return Basis(vector(about).normalized(), -deg_to_rad(degrees))
+
+
+func placed(at: Dictionary) -> Transform3D:
+	return Transform3D(turned(at["turn"], at["about"]), vector(at["position"]))
 
 
 # From the axes of the effect: Godot's Z points the other way, and so a turn goes the other way too.

@@ -8,7 +8,7 @@ namespace LiberaFx.Tests;
 
 // #404: a GPU and a CPU system with the same three particles, a Particle Field of each, and CPU systems that read both at the
 // same places. The engine gathers the GPU's particles in a compute pass and reads the grid back; Core gathers the CPU's, so an
-// engine test only compares the readers in pairs (Godot particle_field_smoke, Unity LiberaParticleFieldVerification).
+// engine test only compares the readers in pairs (Tests/Engines/particle_field.py).
 internal static partial class WorldFieldTests
 {
     // Reader of the GPU's field, reader of the CPU's field that must say the same.

@@ -215,7 +215,7 @@ bool FLiberaEngineContentSplineFollowTest::RunTest(const FString&)
     auto* root = NewObject<USceneComponent>(actor);
     actor->SetRootComponent(root);
     root->RegisterComponent();
-    // A closed circle, radius in cm: Hermite tangents 3 x the Bezier handle (0.5523 r), as Libera.Runtime.PointSetEngineSpline.
+    // A closed circle, radius in cm: Hermite tangents 3 x the Bezier handle (0.5523 r), as Tests/Engines/point_set_engine_spline.py.
     auto* spline = NewObject<USplineComponent>(actor);
     spline->SetupAttachment(root);
     spline->RegisterComponent();

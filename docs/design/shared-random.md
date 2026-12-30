@@ -125,5 +125,5 @@ promised" for whole results (float precision), but the random draws themselves a
   values, the same Node Seed repeats, and the values are the shared rule's (the GPU `random()` value).
 - Unity `LiberaGpuScopedVerification`: two scopes with other instance seeds differ, a third with the first's seed
   matches it, and the GPU particle Seeds equal the CPU rule's `particleSeed(instanceSystemSeed(1, seed), 1)`.
-- Engines (`Libera.Runtime.GpuModules`, `gpu_modules_smoke`, `LiberaGpuModulesVerification`): `GpuStandardModules`
+- Engines (`Tests/Engines/gpu_modules.py`): `GpuStandardModules`
   with random Life, size and rotation; every GPU particle matches a CPU particle within the module tolerances.

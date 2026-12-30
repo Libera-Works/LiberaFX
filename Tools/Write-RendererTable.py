@@ -58,7 +58,8 @@ def table(language, engines, features, texts):
 def engine_tests():
     """The names of the engine tests that exist, as a check writes them."""
     unreal = '\n'.join(path.read_text(encoding='utf-8-sig') for path in (ROOT / 'Plugins/Unreal').rglob('*Tests.cpp'))
-    return ({'godot:' + name for name in load(ROOT / 'Plugins/Godot/Tests/smokes.json')['smokes']}
+    return ({'shared:' + path.stem for path in (ROOT / 'Tests/Engines').glob('*.py')}   # played by all three (docs/design/engine-tests.md)
+            | {'godot:' + name for name in load(ROOT / 'Plugins/Godot/Tests/smokes.json')['smokes']}
             | {'unity:' + name for name in load(ROOT / 'Plugins/Unity/Editor/Tests/verifications.json')['verifications']}
             | {'unreal:' + name for name in re.findall(r'"(Libera\.[\w.]+)"', unreal)})
 
@@ -75,7 +76,7 @@ def problems(rows, engines, tests):
             elif support['is'] == 'unknown':
                 if len(support) > 1:
                     found.append(f'{where}: unknown has no check and no from')
-            elif support.get('from') != 'code' and not check.startswith(engine.lower() + ':'):
+            elif support.get('from') != 'code' and not check.startswith((engine.lower() + ':', 'shared:')):
                 found.append(f'{where}: name the test of {engine} that shows it (check), or say "from": "code"')
             elif check and check not in tests:
                 found.append(f'{where}: there is no test {check}')

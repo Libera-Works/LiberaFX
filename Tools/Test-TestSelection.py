@@ -426,6 +426,16 @@ def narrowed_files() -> None:
     check(f'  {shared}: bake gives a reason, but does not take it out' in lines('Core/none.h', narrows={shared: 'old'}), '--check keeps an old reason.')
 
 
+def names_of_gone_tests() -> None:
+    """--check refuses a feature that names a test which no engine has: it looked like a test that runs (#602)."""
+    for kind, name in (('godot', 'gone_smoke'), ('unity', 'LiberaFx.Unity.Editor.LiberaGoneVerification.Run'), ('unreal', 'Libera.Runtime.Gone')):
+        changed = copy.copy(graph)
+        bake = graph.features['bake']
+        changed.features = {**graph.features, 'bake': {**bake, 'tests': {**bake['tests'], kind: [*bake['tests'].get(kind, []), name]}}}
+        passed, lines = test_selection.check_ownership(paths.REPOSITORY, changed)
+        check(not passed and any('do not exist' in line and f'{kind} {name}' in line for line in lines), f'--check does not refuse {name}: {lines}')
+
+
 def system_scripts() -> None:
     """#315: --check refuses a tracked script for one system, wherever it is."""
     real = test_selection.git_paths
@@ -592,6 +602,7 @@ def main() -> int:
     every_generator()
     generated_shaders()
     narrowed_files()
+    names_of_gone_tests()
     system_scripts()
     smoke_packages()
     with tempfile.TemporaryDirectory(prefix='liberafx-selection-') as scratch:

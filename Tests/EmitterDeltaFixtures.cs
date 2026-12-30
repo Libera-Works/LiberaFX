@@ -9,10 +9,8 @@ namespace LiberaFx.Tests;
 // #182 Emitter Delta Matrix on the GPU: one effect whose Owner Matrix is the Emitter Matrix (and Draw Matrix) of a CPU
 // particle system and of a GPU Particle. Each step the CPU system writes Decompose(Delta Matrix) into its particle
 // (Position, Color = Rotation (Quaternion)) and the GPU Particle does the same from emitterDeltaMatrix (Velocity =
-// emitterDeltaPosition). The engine checks (Unreal Libera.Runtime.GpuEmitterDelta, Unity LiberaGpuEmitterDeltaVerification,
-// Godot gpu_emitter_delta_smoke) move and turn the owner every step and compare the GPU particle with the CPU one.
-// #404: owner-jump.lfxp has one GPU Particle that keeps what its Owner Discontinuity inputs say (Godot gpu_owner_jump_smoke,
-// Unity LiberaGpuOwnerJumpVerification).
+// emitterDeltaPosition). The engine checks (Tests/Engines/emitter_delta.py) move and turn the owner every step and compare the GPU particle with the CPU one.
+// #404: owner-jump.lfxp has one GPU Particle that keeps what its Owner Discontinuity inputs say (Tests/Engines/owner_jump.py).
 // --emitter-delta-fixtures DIR writes emitter-delta.lfxp and emitter-delta.txt ("cpu <system id>", "gpu <node id>"), and
 // owner-jump.lfxp and owner-jump.txt ("gpu <node id>").
 internal static class EmitterDeltaFixtures

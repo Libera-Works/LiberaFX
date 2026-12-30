@@ -12,7 +12,7 @@ namespace LiberaFx.Tests;
 //   part   stays, the Age stops at 0.6 of the Lifetime;   full  stays, at 1;   short  disappears.
 // Each is there as a CPU and as a GPU system; the GPU ones differ in their capacity (8, 16, 32). Finish waits for the longest
 // life that a GPU particle can have, 0.45 s here: without the min, that of the last slot.
-// Engine checks: Unreal Libera.Runtime.ParticleStay, Unity LiberaParticleStayVerification, Godot particle_stay_smoke.
+// Engine checks: Tests/Engines/particle_stay.py.
 // --particle-stay-fixtures DIR writes particle-stay.lfxp and particle-stay.txt ("<role> <node id>").
 internal static class ParticleStayFixtures
 {

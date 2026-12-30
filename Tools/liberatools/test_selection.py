@@ -20,6 +20,7 @@ REQUIRED_BY = 'required by'
 # #315: the main logic of every script is Python, for all systems.
 SYSTEM_SCRIPT = re.compile(r'\.(ps1|psm1|psd1|sh|bash|zsh|bat|cmd|vbs)', re.IGNORECASE)
 SYSTEM_SCRIPT_NOTE = '(a script for one system; write it in Python)'
+UNREAL_TEST = re.compile(r'IMPLEMENT_\w*TEST\w*\s*\([^"]*"([\w.]+)"')
 TRANSLATION = re.compile(r'Editor/Assets/Translations/([A-Za-z0-9]+)\.[A-Za-z-]+\.json')
 
 
@@ -174,16 +175,22 @@ def check_ownership(repository: Path, graph: FeatureGraph) -> tuple[bool, list[s
     """--check: every engine test and every file of the required areas belongs to a feature, and every script is Python. Returns
     the lines to print."""
     # An engine test in no feature never runs and nobody notices (#305): a feature lists it, or "unassigned" says why not.
-    unlisted = []
+    # The other way round, a name whose test is gone looks like a test that runs (#602).
+    unlisted, gone = [], []
     for kind, file, key in (('godot', 'Plugins/Godot/Tests/smokes.json', 'smokes'),
                             ('unity', 'Plugins/Unity/Editor/Tests/verifications.json', 'verifications')):
         listed = {name for feature in graph.features for name in graph.tests(feature, kind)}
         listed |= {entry['name'] for entry in graph.data['unassigned'] if entry['kind'] == kind}
         entries = json.loads((repository / file).read_text(encoding='utf-8-sig'))[key]
         unlisted += [f'{kind} {name}' for name in entries if name not in listed]
+        gone += [f'{kind} {name}' for name in sorted(listed) if name not in entries]
     tracked = git_paths(repository, 'ls-files')
     if not tracked:
         return False, [f'FAIL: git lists no files in {repository}']
+    unreal = {name for path in tracked if re.search(r'^Plugins/Unreal/.*\.(cpp|inl|h)$', path) and (repository / path).is_file()
+              for name in UNREAL_TEST.findall((repository / path).read_text(encoding='utf-8-sig', errors='replace'))}
+    listed = {name for feature in graph.features for name in graph.tests(feature, 'unreal')}
+    gone += [f'unreal {name}' for name in sorted(listed) if not any(test == name or test.startswith(name + '.') for test in unreal)]
     orphans = [path for path in tracked if graph.required.match(path) and not graph.everything.match(path) and not graph.shared_styles.match(path)
                and not any(globs.match(path) for globs, _ in graph.views) and not graph.owners(path)]
     views = [path for path in tracked if re.search(r'^Editor/Views/.*\.(cs|axaml)$', path)]
@@ -195,6 +202,8 @@ def check_ownership(repository: Path, graph: FeatureGraph) -> tuple[bool, list[s
     # All of it at once: the local CI compares the lists of two commits to find the request that brought a gap.
     if unlisted:
         lines.append(f'FAIL: {len(unlisted)} engine test(s) in no feature of Tools/test-features.json and not under unassigned: ' + ', '.join(unlisted))
+    if gone:
+        lines.append(f'FAIL: {len(gone)} test(s) that Tools/test-features.json names do not exist: ' + ', '.join(gone))
     if orphans:
         lines += [f'FAIL: {len(orphans)} file(s) belong to no feature in Tools/test-features.json; add them to a feature '
                        '(or a translation prefix):', *(f'  {path}' for path in orphans)]
@@ -206,7 +215,7 @@ def check_ownership(repository: Path, graph: FeatureGraph) -> tuple[bool, list[s
     if scripts:
         lines += [f'FAIL: {len(scripts)} script(s) run on one system only (.agents/skills/liberafx-local-test-suites, "Scripts are Python"):',
                   *(f'  {path} {SYSTEM_SCRIPT_NOTE}' for path in scripts)]
-    if unlisted or orphans or narrowed or scripts:
+    if unlisted or gone or orphans or narrowed or scripts:
         return False, lines
     return True, [*lines, 'OK: every file in the required areas belongs to a feature, and every script is Python.']
 

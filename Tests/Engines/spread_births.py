@@ -8,13 +8,11 @@ NEAR = 1e-4
 
 
 def fly(effect: str) -> Scene:
-    return Scene(f'spread-births/{effect}.lfxp', manual_root=True, position=(1, 2, 3), cpu=('cpu',), gpu={'gpu': 0}) \
+    return Scene(f'spread-births/{effect}.lfxp', manual_root=True, position=(1, 2, 3), cpu=('cpu',), gpu={'gpu': 0}, names='spread-births/spread-births.txt') \
         .step(12, move=(.5, 0, 0), turn=20).read('end')
 
 
 SCENES = {'on': fly('spread-births'), 'off': fly('spread-births-off')}
-for scene in SCENES.values():
-    scene.names = 'spread-births/spread-births.txt'
 
 
 def check(records: dict[str, Record]) -> None:

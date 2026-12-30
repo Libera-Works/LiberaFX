@@ -15,7 +15,7 @@ namespace LiberaFx.Tests;
 // has the delta since its own birth. The alpha has the Particle ID n as floor(n / 3) + 100 n (#562): the same number on both sides,
 // and a quotient that is a whole number stays one on the graphics card.
 //   follow  CPU, moves with the Delta Matrix alone: every particle stays at the owner's point.
-// Engine checks: Unreal Libera.Runtime.SpreadBirths, Unity LiberaSpreadBirthsVerification, Godot spread_births_smoke.
+// Engine checks: Tests/Engines/spread_births.py.
 // Native: liberafx_spread_births_tests.
 // --spread-births-fixtures DIR writes spread-births.lfxp, spread-births-fixed.lfxp (the same with a 60 Hz fixed step),
 // spread-births-off.lfxp (the same with the switch off in every system, #502) and spread-births.txt ("<role> <node id>"),

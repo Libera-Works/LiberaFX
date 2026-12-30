@@ -109,7 +109,7 @@ Built 2026-12-14.
     #283: `liberafx_fixed_step_tests` plays `owner-follow.lfxp` (30 Hz, owner moving 20 m/s and turning 90 deg/s at
     144 fps): the attached rows equal the present owner x offset every frame (exactly C x the last step's rows), a
     static owner gets no correction, and the particles are the same with it on or off; the engine checks
-    (`Libera.Runtime.OwnerFollow`, `owner_follow_smoke`, `LiberaOwnerFollowVerification`) read the rows the renderers
+    (`Tests/Engines/owner_follow.py`) read the rows the renderers
     read while moving the engine's owner object.
 - **GPU ribbons between two steps (#277, 2026-12-23).** The strips join what they joined in the last step; their points show
   the drawn particles. One Build kernel does it, with one more input:
@@ -172,8 +172,7 @@ Built 2026-12-14.
   - *Tests.* `fixed-step-ribbon.lfxp` (60 Hz; a particle is born in the last step) draws a Chain, a Trail, a Shortest Path and
     a Custom Topology of GPU particles and publishes the Chain, which a second GPU system reads every step. At 144 fps with
     interpolation on, every point is a drawn particle and the strips have as many points and segments as with it off; both
-    systems' particles and the published ribbon are the same bit for bit (`fixed_step_ribbon_smoke`,
-    `LiberaFixedStepRibbonVerification`, `Libera.Runtime.FixedStepRibbon`).
+    systems' particles and the published ribbon are the same bit for bit (`Tests/Engines/fixed_step_ribbon.py`).
 - **Events, Signals, spawns.** They happen inside steps, at step times, exactly as in a step-per-frame effect with
   that delta. Signals sent by the engine between steps are handled at the next step (as between frames today).
 - **Parent / child.** The root's setting covers the whole host (root, Spawnable Groups, nested instances). A child
@@ -232,7 +231,7 @@ spawn place in the Play frame and frame N shows N engine deltas of motion.
   included, so it needs no deferral.
 - **Tests.** `liberafx_spawn_timing_tests` (CPU reference: 8 particles at x = 0 after the start step and after a
   second zero-delta advance, x = n/60 after n frames), `--spawn-timing` (.NET fixture), and in the engines
-  Unreal `Libera.Runtime.SpawnTiming`, Unity `LiberaSpawnTimingVerification`, Godot `spawn_timing_smoke`: CPU and
+  `Tests/Engines/spawn_timing.py`: CPU and
   GPU counts and positions right after Play and after each of the first three 1/60 s frames.
 
 ## Warm-up (#419)

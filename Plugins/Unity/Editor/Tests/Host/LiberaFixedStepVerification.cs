@@ -50,7 +50,7 @@ namespace LiberaFx.Unity.Editor
             var ids = File.ReadAllLines(Path.Combine(directory, "fixed-step.txt"))
                 .Select(line => line.Trim().Split(' ')).Where(parts => parts.Length == 2).ToDictionary(parts => parts[0], parts => parts[1]);
             var bytes = File.ReadAllBytes(Path.Combine(directory, "fixed-step.lfxp"));
-            bytes[28] = 0; // Root GPU particles need a manually ended root, as in LiberaSpawnTimingVerification.
+            bytes[28] = 0; // Root GPU particles need a manually ended root, as in Tests/Engines/spawn_timing.py.
             var report = CheckPause(directory);
             var reference = Play(bytes, ids, 60, false);
             Require(Math.Abs(reference.Time - 1) < 1e-9, $"60 fps: effect time {reference.Time} is 1 s.");

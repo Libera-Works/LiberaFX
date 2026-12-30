@@ -9,8 +9,7 @@ namespace LiberaFx.Tests;
 // #224 Spawn timing (docs/design/time-determinism.md, "Start step"): Play runs Core's start step, a zero-delta advance
 // at effect time 0. The t = 0 burst is born there, on CPU and GPU alike, and no time passes; each engine frame after
 // that advances by its delta. One effect holds a CPU and a GPU system with the same burst of Count particles at Spawn,
-// moving at Speed along +X with no other force. Engine checks (Unreal Libera.Runtime.SpawnTiming, Unity
-// LiberaSpawnTimingVerification, Godot spawn_timing_smoke) read both systems right after Play and after each of the
+// moving at Speed along +X with no other force. Engine checks (Tests/Engines/spawn_timing.py) read both systems right after Play and after each of the
 // first Frames frames of 1/60 s: both hold Count particles from Play on, at x = Spawn.x + Speed × frame / 60.
 // --spawn-timing-fixtures DIR writes spawn-timing.lfxp and spawn-timing.txt ("<role> <node id>" for cpu and gpu).
 // Native: liberafx_spawn_timing_tests reads the same package and checks the CPU reference.

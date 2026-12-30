@@ -14,7 +14,7 @@ internal static partial class EmitShapeTests
     /// (a Point Set) and from its inside (the formula, and, for a sphere with a twist, the Point Set with weights by volume); on the points of a text (#116); and on the three points of a file (#115, Godot only). emit-shape-*.lfxp: CPU
     /// particles, their system (each effect has its own) in emit-shape-*.node.txt;
     /// gpu-emit-shape-*.lfxp: 64 GPU particles of a Spawn step with that shape, 256 on the text (the first 64 do not reach the end of the word). Unity binds their node
-    /// by the id in gpu-emit-shape-*.node.txt. Read by emit_from_shape_smoke.gd, Unreal's Libera.Runtime.EmitFromShape and Unity's LiberaEmitFromShapeVerification.
+    /// by the id in gpu-emit-shape-*.node.txt. Read by Tests/Engines/emit_from_shape.py.
     /// </summary>
     public static void WriteFixtures(string directory)
     {

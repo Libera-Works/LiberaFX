@@ -86,7 +86,7 @@ namespace LiberaFx.Unity.Editor
             catch (Exception error) { Finish(error); }
         }
 
-        // URP runs in Edit Mode after the built-in pass, synchronously like LiberaDrawOrderVerification
+        // URP runs in Edit Mode after the built-in pass, synchronously
         // (LIBERAFX_RENDER_TARGET_URP_ONLY=1 skips the built-in pass).
         static void RunUrp()
         {
@@ -338,7 +338,7 @@ namespace LiberaFx.Unity.Editor
         }
 
         // One camera render into the 256 x 256 target (rows bottom first), kept as a PNG with LIBERAFX_RENDER_TARGET_ARTIFACTS.
-        // URP renders through a standard render request (as LiberaDrawOrderVerification): Camera.Render with a playing
+        // URP renders through a standard render request: Camera.Render with a playing
         // effect stalled the batch editor.
         static Color32[] Render(string name)
         {

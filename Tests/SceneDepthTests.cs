@@ -140,7 +140,7 @@ internal static class SceneDepthTests
         Require(Near(Evaluate(0, -5), [1, .05, 0]) && Near(Evaluate(1, -5), [1.8, 1.5, 0]) && Near(Evaluate(2, -5), [1]), "SDF Collide brings back a particle deep in the ground.");
     }
 
-    // Unreal acceptance (Libera.Runtime.SceneDepth): sixteen GPU particles fall from z = 2 onto the
+    // Tests/Engines/scene_depth.py: sixteen GPU particles fall from z = 2 onto the
     // depth of a plane at z = 0 that the test injects.
     public static void WriteFixtures(string directory)
     {

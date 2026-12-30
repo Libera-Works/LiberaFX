@@ -1,16 +1,29 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
 #include "Components/SceneComponent.h"
+#include "Components/SplineComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Dom/JsonObject.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshSocket.h"
+#include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "LiberaFinishTestListener.h"
+#include "Gpu/LiberaGpuEffectAsset.h"
 #include "LiberaGpuEffectRuntime.h"
 #include "LiberaSpawnableAsset.h"
+#include "Components/LiberaEffectComponent.h"
 #include "LiberaSpawnableComponent.h"
+#include "Components/LiberaFieldComponents.h"
+#include "Components/LiberaPointSourceComponent.h"
+#include "LiberaQualityLibrary.h"
+#include "LiberaScopeTestScene.h"
+#include "LiberaTestFrame.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestWorld.h"
 #include "Misc/AutomationTest.h"
+#include "Misc/Base64.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
@@ -19,8 +32,12 @@
 #include "RHIGlobals.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
+#include "TextureResource.h"
+#include "UObject/Package.h"
+#include "UObject/StrongObjectPtr.h"
 #include "UObject/UObjectHash.h"
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
+#include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
 
 // #602 plays the scenes of the tests that are written once for every engine (docs/design/engine-tests.md) and writes down what it
 // read. It judges nothing: Tools/Engine-Tests.py does. -LiberaEngineTestsOutput= has scenes.json from the runner and gets
@@ -30,12 +47,23 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaEngineTests, "Libera.EngineTests",
 
 namespace LiberaEngineTests
 {
-constexpr auto kLbStep = 1.0f / 60;
-
-FVector Vector(const FJsonObject &from, const TCHAR *name)
+// From the axes of the effect (x right, y up, z forward) to Unreal's. The effects play with the axes and the unit that a user has.
+FVector Direction(const TArray<TSharedPtr<FJsonValue>> &numbers, int32 first = 0)
 {
-    const auto &numbers = from.GetArrayField(name);
-    return FVector(numbers[0]->AsNumber(), numbers[1]->AsNumber(), numbers[2]->AsNumber());
+    return FVector(numbers[first + 2]->AsNumber(), numbers[first]->AsNumber(), numbers[first + 1]->AsNumber());
+}
+
+// Metres to centimetres.
+FVector Position(const FJsonObject &from, const TCHAR *name) { return Direction(from.GetArrayField(name)) * 100; }
+
+FQuat Turn(double degrees, const TArray<TSharedPtr<FJsonValue>> &about, int32 first = 0)
+{
+    return FQuat(Direction(about, first).GetSafeNormal(), FMath::DegreesToRadians(degrees));
+}
+
+FTransform Place(const FJsonObject &at)
+{
+    return FTransform(Turn(at.GetNumberField(TEXT("turn")), at.GetArrayField(TEXT("about"))), Position(at, TEXT("position")));
 }
 
 TSharedPtr<FJsonValue> Row(std::initializer_list<double> values, bool onlyIds)
@@ -49,40 +77,68 @@ TSharedPtr<FJsonValue> Row(std::initializer_list<double> values, bool onlyIds)
     return MakeShared<FJsonValueArray>(row);
 }
 
+// What the plugin warns of, while a scene plays.
+struct FWarnings : FOutputDevice
+{
+    FCriticalSection lock;
+    TArray<TSharedPtr<FJsonValue>> told;
+    FWarnings() { GLog->AddOutputDevice(this); }
+    ~FWarnings() override { GLog->RemoveOutputDevice(this); }
+    bool CanBeUsedOnMultipleThreads() const override { return true; }
+    void Serialize(const TCHAR *text, ELogVerbosity::Type verbosity, const FName &category) override
+    {
+        if (verbosity != ELogVerbosity::Warning || !(category.ToString().Contains(TEXT("Libera")) || FCString::Strstr(text, TEXT("LIBERA FX")))) return;
+        FScopeLock scope(&lock);
+        told.Add(MakeShared<FJsonValueString>(text));
+    }
+};
+
 // One scene in a world of its own.
 struct FPlayer
 {
     const FString &fixtures;
     const FJsonObject &scene;
     FJsonObject &record;
-    TMap<FString, FGuid> ids;
-    AActor *actor = nullptr;
-    ULiberaSpawnableComponent *effect = nullptr;
+    FString file; // of the record, without .json
+    struct FEffect
+    {
+        const FJsonObject &wanted;
+        AActor *actor;
+        ULiberaEffectComponent *component;
+        FTransform transform;
+        bool sees = false; // the depth that the scene asks for
+        // What the component of the user plays with; it has the values that only tests read.
+        ULiberaSpawnableComponent *Inner() const
+        {
+            TArray<UObject *> objects;
+            GetObjectsWithOuter(actor, objects, EGetObjectsFlags::None);
+            for (auto *object : objects)
+                if (auto *found = Cast<ULiberaSpawnableComponent>(object)) return found;
+            return nullptr;
+        }
+        bool Playing() const { return component->GetState() == ELiberaEffectState::Playing || component->GetState() == ELiberaEffectState::Ending; }
+    };
+    TArray<FEffect> effects;
+    TArray<TStrongObjectPtr<UTexture2D>> textures;
+    TMap<FString, TStrongObjectPtr<ULiberaSpawnableAsset>> packages;
+    UWorld *world = nullptr;
     ULiberaFinishTestListener *listener = nullptr;
-    TSharedRef<FJsonObject> reads = MakeShared<FJsonObject>(), frames = MakeShared<FJsonObject>();
+    TMap<FString, USceneComponent *> sources;
+    TMap<FString, TPair<ULiberaFieldReceiverComponent *, const TArray<TSharedPtr<FJsonValue>> *>> receivers;
+    TMap<int32, UCameraComponent *> cameras;
+    LiberaScopeTest::FScopeView studio; // for pictures
+    FTransform eye;
+    bool seen = false;
+    TSharedRef<FJsonObject> reads = MakeShared<FJsonObject>(), frames = MakeShared<FJsonObject>(), answers = MakeShared<FJsonObject>();
+    TArray<TSharedPtr<FJsonValue>> signals;
 
     // What went wrong, or nothing.
     FString Play()
     {
         record.SetObjectField(TEXT("reads"), reads);
         record.SetObjectField(TEXT("frames"), frames);
-        TArray<FString> lines;
-        TArray<uint8> bytes;
-        const auto names = FPaths::Combine(fixtures, scene.GetStringField(TEXT("names")));
-        if ((FPaths::FileExists(names) || !scene.GetArrayField(TEXT("cpu")).IsEmpty()) && !FFileHelper::LoadFileToStringArray(lines, *names))
-            return TEXT("no names ") + names;
-        if (!FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(fixtures, scene.GetStringField(TEXT("effect")))))
-            return TEXT("no effect ") + scene.GetStringField(TEXT("effect"));
-        for (const auto &line : lines)
-        {
-            FString role, text;
-            FGuid id;
-            if (!line.TrimStartAndEnd().Split(TEXT(" "), &role, &text)) role = TEXT("node"), text = line.TrimStartAndEnd();
-            if (FGuid::Parse(text, id)) ids.Add(role, id);
-        }
-        if (scene.GetBoolField(TEXT("manualRoot"))) bytes[28] = 0;
-        auto *package = NewObject<ULiberaSpawnableAsset>();
-        if (package->SetPackageBytes(bytes) != ELiberaRuntimeResult::Ok) return TEXT("the package is not accepted");
+        record.SetObjectField(TEXT("answers"), answers);
+        if (scene.HasField(TEXT("wrong"))) return scene.GetStringField(TEXT("wrong"));
         auto init = UWorld::InitializationValues()
                         .AllowAudioPlayback(false)
                         .CreatePhysicsScene(false)
@@ -90,103 +146,621 @@ struct FPlayer
                         .CreateNavigation(false)
                         .CreateAISystem(false)
                         .ShouldSimulatePhysics(false);
-        auto *world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
+        world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
         if (!world) return TEXT("no world");
+        const auto tier = ULiberaQualityLibrary::GetLiberaQualityTier();
         ON_SCOPE_EXIT
         {
+            ULiberaQualityLibrary::SetLiberaQualityTier(tier);
+            ULiberaGpuEffectRuntime::LoseFluidReadbacksForTest(0);
             LiberaTestWorld::Destroy(world);
+            if (seen) GEngine->DestroyWorldContext(world);
+            for (const auto &texture : textures) texture->Rename(nullptr, GetTransientPackage(), REN_DontCreateRedirectors | REN_NonTransactional); // the next scene may miss it
         };
-        actor = world->SpawnActor<AActor>();
-        auto *root = NewObject<USceneComponent>(actor);
-        actor->SetRootComponent(root);
-        root->RegisterComponent();
-        auto transform = FTransform(FRotator::ZeroRotator, Vector(scene, TEXT("position")));
-        actor->SetActorTransform(transform);
-        effect = NewObject<ULiberaSpawnableComponent>(actor);
-        effect->bAutoPlay = false;
-        effect->Package = package;
-        // The axes and the unit of the effect, so the numbers of a test need no conversion.
-        effect->EffectAxes = FIntVector(1, 2, 3);
-        effect->HostUnitsPerMetre = 1;
-        auto *camera = NewObject<UCameraComponent>(actor);
-        camera->RegisterComponent();
-        effect->EffectCameraOverride = camera;
-        listener = NewObject<ULiberaFinishTestListener>(actor);
-        effect->OnSignal.AddDynamic(listener, &ULiberaFinishTestListener::Hear);
-        actor->AddInstanceComponent(effect);
-        effect->RegisterComponent();
-        if (effect->Prewarm() != ELiberaRuntimeResult::Ok || effect->Play() != ELiberaRuntimeResult::Ok) return TEXT("Play: ") + effect->LastError;
-        const auto advance = [&] {
-            effect->TickComponent(kLbStep, LEVELTICK_All, &effect->PrimaryComponentTick);
-            FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, kLbStep);
-            return effect->LastResult == ELiberaRuntimeResult::Ok || !Playing();
-        };
+        OpenStudio(*scene.GetObjectField(TEXT("view")));
+        for (const auto &value : scene.GetArrayField(TEXT("effects")))
+            if (const auto wrong = Begin(*value->AsObject()); !wrong.IsEmpty()) return wrong;
         for (const auto &value : scene.GetArrayField(TEXT("steps")))
         {
             const auto &step = *value->AsObject();
             const auto what = step.GetStringField(TEXT("what"));
+            auto of = 0;
+            step.TryGetNumberField(TEXT("of"), of);
+            auto &one = effects[of];
+            auto *effect = one.component;
+            auto result = ELiberaRuntimeResult::Ok;
             if (what == TEXT("step"))
             {
-                const auto moves = step.HasField(TEXT("move"));
+                const auto seconds = static_cast<float>(step.GetNumberField(TEXT("seconds")));
                 for (auto frame = step.GetIntegerField(TEXT("frames")); frame > 0; --frame)
                 {
-                    if (moves)
+                    if (step.HasField(TEXT("move")))
                     {
-                        const auto turn = FQuat(Vector(step, TEXT("about")).GetSafeNormal(), FMath::DegreesToRadians(step.GetNumberField(TEXT("turn"))));
-                        transform = FTransform(turn, Vector(step, TEXT("move"))) * transform;
-                        actor->SetActorTransform(transform);
+                        const auto turn = Turn(step.GetNumberField(TEXT("turn")), step.GetArrayField(TEXT("about")));
+                        one.transform = FTransform(turn, Position(step, TEXT("move"))) * one.transform;
+                        one.actor->SetActorTransform(one.transform);
                     }
-                    if (!advance()) return TEXT("Advance: ") + effect->LastError;
+                    Advance(seconds);
+                    for (auto &item : effects)
+                        if (item.wanted.GetBoolField(TEXT("depth")) && !item.sees) item.sees = GiveDepth(*item.actor);
+                    if (step.GetBoolField(TEXT("rendered"))) LiberaTestFrame::EndAndWaitForGpu();
+                    for (const auto &item : effects)
+                        if (!item.component->LastError.IsEmpty() && item.Playing() && answers->Values.Num() == 0) return TEXT("Advance: ") + item.component->LastError;
                 }
             }
-            else if (what == TEXT("finish"))
+            else if (what == TEXT("place"))
             {
-                if (effect->Finish(step.GetNumberField(TEXT("seconds"))) != ELiberaRuntimeResult::Ok) return TEXT("Finish: ") + effect->LastError;
+                const auto &wanted = step.GetArrayField(TEXT("scale"));
+                const auto scale = wanted.IsEmpty() ? one.transform.GetScale3D() : Direction(wanted);
+                one.transform = Place(step);
+                one.transform.SetScale3D(scale);
+                one.actor->SetActorTransform(one.transform);
             }
+            else if (what == TEXT("reportJump")) effect->ReportOwnerJump(step.GetIntegerField(TEXT("kind")));
+            else if (what == TEXT("reportDiscontinuity"))
+            {
+                const auto &ends = step.GetArrayField(TEXT("ends"));
+                effect->ReportOwnerDiscontinuity(Place(*ends[0]->AsObject()), Place(*ends[1]->AsObject()), step.GetIntegerField(TEXT("kind")));
+            }
+            else if (what == TEXT("newParent"))
+            {
+                auto *other = NewActor(Place(step));
+                one.actor->AttachToActor(other, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+            }
+            else if (what == TEXT("publish")) Publish(step);
+            else if (what == TEXT("moveSource")) sources[step.GetStringField(TEXT("source"))]->GetOwner()->SetActorLocation(Position(step, TEXT("position")));
+            else if (what == TEXT("removeSource")) sources.FindAndRemoveChecked(step.GetStringField(TEXT("source")))->GetOwner()->Destroy();
+            else if (what == TEXT("fieldSource"))
+            {
+                auto *owner = NewActor(FTransform(Position(step, TEXT("position"))));
+                auto *field = NewObject<ULiberaFieldSourceComponent>(owner);
+                for (const auto &tag : step.GetArrayField(TEXT("tags"))) field->Tags.Add(tag->AsString());
+                field->Radius = step.GetNumberField(TEXT("radius")) * 100;
+                field->Strength = step.GetNumberField(TEXT("strength"));
+                const auto &channels = step.GetArrayField(TEXT("channels"));
+                field->Channels = FVector4(channels[0]->AsNumber(), channels[1]->AsNumber(), channels[2]->AsNumber(), channels[3]->AsNumber());
+                field->SetupAttachment(owner->GetRootComponent());
+                field->RegisterComponent();
+                sources.Add(step.GetStringField(TEXT("source")), field);
+            }
+            else if (what == TEXT("changeField"))
+            {
+                auto *field = CastChecked<ULiberaFieldSourceComponent>(sources[step.GetStringField(TEXT("source"))]);
+                field->bEnabled = step.GetBoolField(TEXT("on"));
+                field->IgnoredEffects.Reset();
+                if (const auto index = step.GetIntegerField(TEXT("index")); index >= 0) field->IgnoredEffects.Add(effects[index].Inner());
+                const auto kind = step.GetIntegerField(TEXT("kind"));
+                if (kind == 1)   // a socket of the mesh that it stands on
+                {
+                    auto *owner = field->GetOwner();
+                    auto *mesh = NewObject<UStaticMesh>(GetTransientPackage(), NAME_None, RF_Transient);
+                    auto *palm = NewObject<UStaticMeshSocket>(mesh);
+                    palm->SocketName = TEXT("Palm");
+                    palm->RelativeLocation = Position(step, TEXT("position")) - owner->GetActorLocation();
+                    mesh->AddSocket(palm);
+                    auto *body = NewObject<UStaticMeshComponent>(owner);
+                    body->SetStaticMesh(mesh);
+                    body->SetupAttachment(owner->GetRootComponent());
+                    body->RegisterComponent();
+                    field->AttachToComponent(body, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+                }
+                field->Bones.Reset();
+                if (kind != 0) field->Bones.Add(kind == 1 ? TEXT("Palm") : TEXT("NoSuchBone"));
+            }
+            else if (what == TEXT("receiver"))
+            {
+                auto *receiver = NewObject<ULiberaFieldReceiverComponent>(NewActor(FTransform::Identity));
+                for (const auto &tag : step.GetArrayField(TEXT("tags"))) receiver->Tags.Add(tag->AsString());
+                receiver->RegisterComponent();
+                receivers.Add(step.GetStringField(TEXT("source")), {receiver, &step.GetArrayField(TEXT("points"))});
+            }
+            else if (what == TEXT("water"))
+            {
+                if (const auto wrong = KeepWater(*one.actor, step.GetStringField(TEXT("kind")) == TEXT("Fluid 2D"), file + TEXT(".") + step.GetStringField(TEXT("name")) + TEXT(".water")); !wrong.IsEmpty()) return wrong;
+            }
+            else if (what == TEXT("picture"))
+            {
+                if (!TakePicture(step.GetStringField(TEXT("name")))) return TEXT("no picture");
+            }
+            else if (what == TEXT("camera"))
+                for (auto index = 0; index < effects.Num(); ++index) effects[index].component->EffectCameraOverride = step.GetBoolField(TEXT("on")) ? cameras[index] : nullptr;
+            else if (what == TEXT("finish")) result = effect->Finish(step.GetNumberField(TEXT("seconds")));
             else if (what == TEXT("stop")) effect->Stop();
-            else if (what == TEXT("signal"))
+            else if (what == TEXT("restart")) result = effect->Restart();
+            else if (what == TEXT("pause")) result = effect->SetPaused(step.GetBoolField(TEXT("on")));
+            else if (what == TEXT("interpolate")) result = effect->SetRenderInterpolation(step.GetBoolField(TEXT("on")));
+            else if (what == TEXT("tier")) ULiberaQualityLibrary::SetLiberaQualityTier(step.GetIntegerField(TEXT("tier")));
+            else if (what == TEXT("lose")) ULiberaGpuEffectRuntime::LoseFluidReadbacksForTest(step.GetIntegerField(TEXT("frames")));
+            else if (what == TEXT("play")) result = effect->Play();
+            else if (what == TEXT("set")) result = effect->SetPropertyValues(step.GetStringField(TEXT("name")), Numbers(step));
+            else if (what == TEXT("clear")) result = step.GetStringField(TEXT("name")).IsEmpty() ? effect->ClearProperties() : effect->ClearProperty(step.GetStringField(TEXT("name")));
+            else if (what == TEXT("setInitial")) result = effect->SetInitialPropertyValues(step.GetStringField(TEXT("name")), Numbers(step));
+            else if (what == TEXT("clearInitial")) result = effect->ClearInitialProperty(step.GetStringField(TEXT("name")));
+            else if (what == TEXT("setInstance"))
             {
-                if (effect->SendSignal(step.GetStringField(TEXT("name"))) != ELiberaRuntimeResult::Ok) return TEXT("Signal: ") + effect->LastError;
+                for (const auto &group : one.wanted.GetArrayField(TEXT("instances")))
+                    if (group->AsObject()->GetStringField(TEXT("role")) == step.GetStringField(TEXT("role")))
+                    {
+                        const auto living = Instances(*effect, *group->AsObject());
+                        const auto index = step.GetIntegerField(TEXT("index"));
+                        if (living.IsEmpty() || index >= living.Num()) return TEXT("no such instance");
+                        const auto id = index >= 0 ? living[index].Key : living.Last().Key + 100;
+                        result = effect->SetInstanceProperty(living[0].Value, Group(*group->AsObject()), id, step.GetStringField(TEXT("name")), Numbers(step));
+                    }
             }
+            else if (what == TEXT("signal")) result = Numbers(step).IsEmpty() ? effect->SendSignal(step.GetStringField(TEXT("name"))) : effect->SendSignalValues(step.GetStringField(TEXT("name")), Numbers(step));
             else if (what == TEXT("untilFinished"))
             {
                 auto count = 0;
-                for (const auto most = step.GetIntegerField(TEXT("frames")); effect->GetState() != ELiberaEffectState::Finished && count < most; ++count) advance();
+                for (const auto most = step.GetIntegerField(TEXT("frames")); effect->GetState() != ELiberaEffectState::Finished && count < most; ++count) Advance(1.0f / 60);
                 frames->SetNumberField(step.GetStringField(TEXT("name")), count);
             }
             else if (what == TEXT("read"))
             {
-                if (const auto wrong = Read(step.GetStringField(TEXT("name")), step.GetBoolField(TEXT("onlyIds"))); !wrong.IsEmpty()) return wrong;
+                if (const auto wrong = ReadAll(step.GetStringField(TEXT("name")), step.GetBoolField(TEXT("onlyIds"))); !wrong.IsEmpty()) return wrong;
             }
             else return TEXT("This player does not know the step ") + what;
+            FString answer;
+            step.TryGetStringField(TEXT("answer"), answer);
+            if (!answer.IsEmpty()) answers->SetNumberField(answer, static_cast<int32>(result));
+            else if (result != ELiberaRuntimeResult::Ok) return what + TEXT(": ") + effect->LastError;
         }
         return {};
     }
 
-    bool Playing() const { return effect->GetState() == ELiberaEffectState::Playing || effect->GetState() == ELiberaEffectState::Ending; }
-
-    FString Read(const FString &name, bool onlyIds)
+    static TArray<double> Numbers(const FJsonObject &step)
     {
-        const auto playing = Playing();
-        TArray<TSharedPtr<FJsonValue>> heard;
+        TArray<double> numbers;
+        for (const auto &number : step.GetArrayField(TEXT("numbers"))) numbers.Add(number->AsNumber());
+        return numbers;
+    }
+
+    static FGuid Group(const FJsonObject &group)
+    {
+        FGuid id;
+        FGuid::Parse(group.GetStringField(TEXT("node")), id);
+        return id;
+    }
+
+    // The living instances of a Spawnable Group: id and generation.
+    static TArray<TPair<int64, int64>> Instances(ULiberaEffectComponent &effect, const FJsonObject &group)
+    {
+        TArray<TPair<int64, int64>> found;
+        for (int64 id = 1; id < 65; ++id)
+            if (int64 generation = 0; effect.GetInstanceTarget(Group(group), id, generation) == ELiberaRuntimeResult::Ok) found.Emplace(id, generation);
+        return found;
+    }
+
+    static TArray<TSharedPtr<FJsonValue>> Json(const TArray<double> &numbers)
+    {
+        TArray<TSharedPtr<FJsonValue>> row;
+        for (const auto number : numbers) row.Add(MakeShared<FJsonValueNumber>(number));
+        return row;
+    }
+
+    AActor *NewActor(const FTransform &at)
+    {
+        auto *actor = world->SpawnActor<AActor>();
+        auto *root = NewObject<USceneComponent>(actor);
+        actor->SetRootComponent(root);
+        root->RegisterComponent();
+        actor->SetActorTransform(at);
+        return actor;
+    }
+
+    // 2 x 2 texels, the first row on top. An identity that is a path is found like an asset of the project, another one is bound.
+    void AddTexture(ULiberaEffectComponent &effect, const FString &identity, const TArray<TSharedPtr<FJsonValue>> &numbers)
+    {
+        FString package, name;
+        if (identity.StartsWith(TEXT("/Engine/")) || (identity.Split(TEXT("."), &package, &name) && FindObject<UTexture2D>(nullptr, *identity))) return;
+        FLinearColor texels[4];
+        for (auto index = 0; index < 4; ++index)
+            texels[index] = FLinearColor(numbers[index * 4]->AsNumber(), numbers[index * 4 + 1]->AsNumber(), numbers[index * 4 + 2]->AsNumber(), numbers[index * 4 + 3]->AsNumber());
+        UTexture2D *texture;
+        if (package.IsEmpty())
+        {
+            texture = NewObject<UTexture2D>(GetTransientPackage(), NAME_None, RF_Transient);
+            texture->Source.Init(2, 2, 1, 1, TSF_RGBA32F, reinterpret_cast<const uint8 *>(texels));
+            texture->SRGB = false;
+            effect.AssetBindings.Add({identity, texture});
+        }
+        else
+        {
+            texture = UTexture2D::CreateTransient(2, 2, PF_A32B32G32R32F);
+            texture->Rename(*name, CreatePackage(*package), REN_DontCreateRedirectors | REN_NonTransactional);
+            auto &mip = texture->GetPlatformData()->Mips[0];
+            FMemory::Memcpy(mip.BulkData.Lock(LOCK_READ_WRITE), texels, sizeof(texels));
+            mip.BulkData.Unlock();
+            texture->UpdateResource();
+        }
+        textures.Emplace(texture);
+    }
+
+    static void AddSpline(AActor &actor, const TArray<TSharedPtr<FJsonValue>> &points)
+    {
+        auto *spline = NewObject<USplineComponent>(&actor);
+        spline->SetupAttachment(actor.GetRootComponent());
+        spline->RegisterComponent();
+        spline->ClearSplinePoints(false);
+        for (const auto &point : points) spline->AddSplinePoint(Position(*point->AsObject(), TEXT("point")), ESplineCoordinateSpace::Local, false);
+        spline->SetClosedLoop(true, false);
+        for (auto index = 0; index < points.Num(); ++index)
+        {
+            const auto tangent = Position(*points[index]->AsObject(), TEXT("handle")) * 3; // Hermite, not Bezier
+            spline->SetTangentsAtSplinePoint(index, tangent, tangent, ESplineCoordinateSpace::Local, false);
+        }
+        spline->UpdateSpline();
+        actor.AddInstanceComponent(spline);
+    }
+
+    void Publish(const FJsonObject &step)
+    {
+        const auto place = Position(step, TEXT("position"));
+        auto *owner = NewActor(FTransform(place));
+        auto *source = NewObject<ULiberaPointSourceComponent>(owner);
+        source->SharedName = step.GetStringField(TEXT("shared"));
+        source->SetupAttachment(owner->GetRootComponent());
+        owner->AddInstanceComponent(source);
+        source->RegisterComponent();
+        sources.Add(step.GetStringField(TEXT("source")), source);
+        TArray<FVector> points;
+        for (const auto &point : step.GetArrayField(TEXT("points"))) points.Add(Position(*point->AsObject(), TEXT("numbers")));
+        const auto how = step.GetStringField(TEXT("how"));
+        if (how == TEXT("world")) source->SetWorldPoints(points);
+        else if (how == TEXT("local"))
+            for (const auto &point : points) source->LocalPoints.Add(point - place);
+        else
+        {
+            source->bIncludeChildComponents = true;
+            for (const auto &point : points)
+            {
+                auto *child = NewObject<USceneComponent>(owner);
+                child->SetupAttachment(source);
+                child->RegisterComponent();
+                child->SetWorldLocation(point);
+            }
+        }
+        for (const auto &value : step.GetArrayField(TEXT("attributes")))
+        {
+            const auto name = value->AsObject()->GetStringField(TEXT("name"));
+            TArray<FVector4> rows;
+            for (const auto &row : value->AsObject()->GetArrayField(TEXT("rows")))
+            {
+                const auto &n = row->AsObject()->GetArrayField(TEXT("numbers"));
+                if (name == TEXT("Velocity")) rows.Add(FVector4(Direction(n) * 100, 0));
+                else if (name == TEXT("Normal")) rows.Add(FVector4(Direction(n), 0));
+                else if (name == TEXT("Rotation"))
+                {
+                    const auto turn = Turn(n[0]->AsNumber(), n, 1);
+                    rows.Add(FVector4(turn.X, turn.Y, turn.Z, turn.W));
+                }
+                else rows.Add(FVector4(n[0]->AsNumber() * (name == TEXT("Radius") ? 100 : 1), 0, 0, 0));
+            }
+            source->SetPointAttribute(name, rows);
+        }
+    }
+
+    void Advance(float seconds)
+    {
+        for (const auto &source : sources) source.Value->TickComponent(seconds, LEVELTICK_All, &source.Value->PrimaryComponentTick);
+        for (const auto &item : effects) item.component->TickComponent(seconds, LEVELTICK_All, &item.component->PrimaryComponentTick);
+        FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, seconds);
+        if (!seen) return;
+        LiberaTestFrame::End();
+        LiberaScopeTest::WaitForShaders();
+    }
+
+    // An empty black world with a sun straight above, and the camera of the pictures.
+    void OpenStudio(const FJsonObject &view)
+    {
+        const auto metres = view.GetNumberField(TEXT("metres"));
+        seen = metres > 0;
+        if (!seen) return;
+        GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
+        const auto from = Position(view, TEXT("eye")), at = Position(view, TEXT("at"));
+        eye = FTransform(FRotationMatrix::MakeFromXZ(at - from, Direction(view.GetArrayField(TEXT("up")))).ToQuat(), from);
+        studio.Pixels = view.GetIntegerField(TEXT("size"));
+        studio.Open(*world, from, eye.Rotator());
+        studio.View->ProjectionType = ECameraProjectionMode::Orthographic;
+        studio.View->OrthoWidth = metres * 100;
+        LiberaTestCapture::UngradedColours(*studio.View);
+        if (view.GetBoolField(TEXT("ground")))
+            LiberaScopeTest::FScopeView::Ground(*world, LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane")), FVector::ZeroVector, 100);
+    }
+
+    bool TakePicture(const FString &name)
+    {
+        TArray<FFloat16Color> pixels;
+        LiberaTestFrame::End();
+        if (!studio.Take(*world, *(FPaths::GetCleanFilename(file) + TEXT(".") + name), pixels)) return false;
+        TArray<uint8> texels;
+        texels.Reserve(pixels.Num() * 3);
+        for (const auto &pixel : pixels)
+        {
+            const auto color = FLinearColor(pixel).ToFColor(true);
+            texels.Append({color.R, color.G, color.B});
+        }
+        return FFileHelper::SaveArrayToFile(texels, *(file + TEXT(".") + name + TEXT(".rgb")));
+    }
+
+    FString Begin(const FJsonObject &wanted)
+    {
+        TArray<uint8> bytes;
+        if (!FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(fixtures, wanted.GetStringField(TEXT("effect")))))
+            return TEXT("no effect ") + wanted.GetStringField(TEXT("effect"));
+        if (wanted.GetBoolField(TEXT("manualRoot"))) bytes[28] = 0;
+        // Effects of the same file share their asset, as in a game.
+        auto &kept = packages.FindOrAdd(wanted.GetStringField(TEXT("effect")) + (bytes[28] ? TEXT("") : TEXT(" manual")));
+        if (!kept.IsValid())
+        {
+            kept.Reset(NewObject<ULiberaSpawnableAsset>());
+            if (kept->SetPackageBytes(bytes) != ELiberaRuntimeResult::Ok) return TEXT("the package is not accepted");
+        }
+        auto *package = kept.Get();
+        auto transform = Place(wanted);
+        transform.SetScale3D(Direction(wanted.GetArrayField(TEXT("scale"))));
+        auto *actor = NewActor(transform);
+        auto *effect = NewObject<ULiberaEffectComponent>(actor);
+        effect->bAutoPlay = false;
+        effect->Package = package;
+        if (const auto compute = wanted.GetStringField(TEXT("compute")); !compute.IsEmpty())
+        {
+            effect->TopologyBackend = compute == TEXT("on") ? ELiberaTopologyBackendChoice::ComputeOnly : ELiberaTopologyBackendChoice::Parent;
+            effect->bSkipUnseenDraws = false; // its ribbons are read
+        }
+        auto *camera = NewObject<UCameraComponent>(actor);
+        if (seen)
+        {
+            camera->SetUsingAbsoluteLocation(true);
+            camera->SetUsingAbsoluteRotation(true);
+            effect->bSkipUnseenDraws = false;
+        }
+        camera->RegisterComponent();
+        if (seen) camera->SetWorldLocationAndRotation(eye.GetLocation(), eye.GetRotation());
+        effect->EffectCameraOverride = camera;
+        cameras.Add(effects.Num(), camera);
+        if (effects.IsEmpty())
+        {
+            listener = NewObject<ULiberaFinishTestListener>(actor);
+            listener->OnAnySignal = [this](const FLiberaGameIoEvent &event)
+            {
+                if (event.InstanceId != 0) return;
+                auto row = Json(event.Values);
+                row.Insert(MakeShared<FJsonValueString>(event.Name), 0);
+                signals.Add(MakeShared<FJsonValueArray>(row));
+            };
+            effect->OnSignal.AddDynamic(listener, &ULiberaFinishTestListener::Hear);
+        }
+        for (const auto &texture : wanted.GetArrayField(TEXT("textures")))
+            AddTexture(*effect, texture->AsObject()->GetStringField(TEXT("identity")), texture->AsObject()->GetArrayField(TEXT("texels")));
+        if (const auto &spline = wanted.GetArrayField(TEXT("spline")); !spline.IsEmpty()) AddSpline(*actor, spline);
+        effects.Add({wanted, actor, effect, transform});
+        actor->AddInstanceComponent(effect);
+        effect->RegisterComponent();
+        const auto plays = wanted.GetBoolField(TEXT("plays")); // else the step that starts it says what is wrong
+        if (effect->Prewarm() != ELiberaRuntimeResult::Ok && plays) return TEXT("Prewarm: ") + effect->LastError;
+        if (plays && effect->Play() != ELiberaRuntimeResult::Ok) return TEXT("Play: ") + effect->LastError;
+        const auto interpolate = wanted.GetStringField(TEXT("interpolate"));
+        if (!interpolate.IsEmpty() && effect->SetRenderInterpolation(interpolate == TEXT("on")) != ELiberaRuntimeResult::Ok) return TEXT("Render Interpolation: ") + effect->LastError;
+        return {};
+    }
+
+    FString ReadAll(const FString &name, bool onlyIds)
+    {
+        TArray<TSharedPtr<FJsonValue>> heard, states;
         for (const auto &signal : listener->Heard) heard.Add(MakeShared<FJsonValueString>(signal));
         auto found = MakeShared<FJsonObject>(), cpu = MakeShared<FJsonObject>(), gpu = MakeShared<FJsonObject>(), births = MakeShared<FJsonObject>();
-        found->SetBoolField(TEXT("playing"), playing);
         found->SetArrayField(TEXT("heard"), heard);
         found->SetObjectField(TEXT("births"), births);
+        auto published = MakeShared<FJsonObject>(), instances = MakeShared<FJsonObject>(), topologies = MakeShared<FJsonObject>();
+        found->SetObjectField(TEXT("topologies"), topologies);
+        auto blended = MakeShared<FJsonObject>(), felt = MakeShared<FJsonObject>();
+        found->SetObjectField(TEXT("blended"), blended);
+        found->SetObjectField(TEXT("felt"), felt);
+        for (const auto &[receiver, asks] : receivers)
+        {
+            TArray<TSharedPtr<FJsonValue>> rows;
+            for (const auto &ask : *asks.Value)
+            {
+                const auto sample = asks.Key->QueryAt(Position(*ask->AsObject(), TEXT("numbers")));
+                rows.Add(Row({static_cast<double>(sample.Count), sample.Influence, sample.Force.Y / 100, sample.Force.Z / 100, sample.Force.X / 100}, false)); // cm/s2
+            }
+            felt->SetArrayField(receiver, rows);
+        }
+        TArray<FVector4> pushedAt, pushedTo;
+        found->SetNumberField(TEXT("pushes"), ULiberaFieldReceiverComponent::ReadPhysicsEventsForTest(world, pushedAt, pushedTo));
+        found->SetArrayField(TEXT("signals"), signals);
+        found->SetObjectField(TEXT("published"), published);
+        found->SetObjectField(TEXT("instances"), instances);
         found->SetObjectField(TEXT("cpu"), cpu);
         found->SetObjectField(TEXT("gpu"), gpu);
         reads->SetObjectField(name, found);
-        for (const auto &role : scene.GetArrayField(TEXT("cpu")))
+        auto shared = MakeShared<FJsonObject>();
+        TArray<TSharedPtr<FJsonValue>> dangling;
+        for (const auto &value : scene.GetArrayField(TEXT("shared")))
         {
-            uint32 count = 0;
-            if (!playing)
+            FLiberaSharedPointStats stats;
+            ULiberaPointSourceComponent::GetSharedPointStats(world, value->AsString(), stats);
+            shared->SetArrayField(value->AsString(), {MakeShared<FJsonValueNumber>(stats.Publishers), MakeShared<FJsonValueNumber>(stats.Points), MakeShared<FJsonValueNumber>(stats.Readers)});
+        }
+        for (const auto &unknown : ULiberaPointSourceComponent::GetUnpublishedSharedPointNames(world)) dangling.Add(MakeShared<FJsonValueString>(unknown));
+        found->SetObjectField(TEXT("shared"), shared);
+        found->SetArrayField(TEXT("dangling"), dangling);
+        for (const auto &item : effects)
+        {
+            const auto *inner = item.Inner();
+            auto state = MakeShared<FJsonObject>(), values = MakeShared<FJsonObject>(), nodes = MakeShared<FJsonObject>();
+            for (const auto &value : item.wanted.GetArrayField(TEXT("nodes")))
             {
-                cpu->SetArrayField(role->AsString(), {});
+                FGuid node;
+                FVector4 row;
+                auto width = 0;
+                const auto role = value->AsObject()->GetStringField(TEXT("role"));
+                FGuid::Parse(value->AsObject()->GetStringField(TEXT("node")), node);
+                if (item.component->ReadRootValue(node, row, width) != ELiberaRuntimeResult::Ok) return TEXT("Read the node ") + role;
+                nodes->SetArrayField(role, {MakeShared<FJsonValueNumber>(row.X), MakeShared<FJsonValueNumber>(row.Y), MakeShared<FJsonValueNumber>(row.Z), MakeShared<FJsonValueNumber>(row.W)});
+            }
+            for (const auto &value : item.wanted.GetArrayField(TEXT("values")))
+            {
+                TArray<double> numbers;
+                if (item.component->GetPropertyValues(value->AsString(), numbers) != ELiberaRuntimeResult::Ok) numbers.Reset();
+                values->SetArrayField(value->AsString(), Json(numbers));
+            }
+            for (const auto &value : item.wanted.GetArrayField(TEXT("instances")))
+            {
+                const auto &group = *value->AsObject();
+                TArray<TSharedPtr<FJsonValue>> living;
+                for (const auto &[id, generation] : Instances(*item.component, group))
+                {
+                    auto row = MakeShared<FJsonObject>();
+                    for (const auto &property : group.GetArrayField(TEXT("values")))
+                    {
+                        TArray<double> numbers;
+                        if (item.component->GetInstanceProperty(generation, Group(group), id, property->AsString(), numbers) != ELiberaRuntimeResult::Ok) numbers.Reset();
+                        row->SetArrayField(property->AsString(), Json(numbers));
+                    }
+                    living.Add(MakeShared<FJsonValueObject>(row));
+                }
+                instances->SetArrayField(group.GetStringField(TEXT("role")), living);
+            }
+            int32 logical, primitives, opaque, batches, live, capacity;
+            uint64 submitted = 0;
+            item.component->GetNativeRenderSubmissionStats(logical, primitives, opaque, batches, live, capacity, submitted);
+            FLiberaEffectStatistics statistics;
+            item.component->GetStatistics(statistics);
+            const auto *counter = statistics.Counters.FindByPredicate([](const auto &one) { return one.Id == TEXT("gpuEventSpawns"); });
+            state->SetNumberField(TEXT("particles"), static_cast<double>(statistics.CpuParticles));
+            state->SetNumberField(TEXT("unborn"), counter ? static_cast<double>(counter->Value) : -1);
+            state->SetNumberField(TEXT("drawn"), static_cast<double>(submitted));
+            state->SetArrayField(TEXT("fluids"), item.Playing() && item.wanted.GetBoolField(TEXT("fluids")) ? Fluids(*item.actor) : TArray<TSharedPtr<FJsonValue>>{});
+            Received(*item.actor, item.Playing() && item.wanted.GetBoolField(TEXT("fluids")), *state);
+            TArray<float> vertices;
+            int64 computed = 0, onCpu = 0;
+            int32 fallback = 0;
+            if (inner && item.Playing() && !item.wanted.GetStringField(TEXT("compute")).IsEmpty()) inner->GetTopologyRibbons(vertices, computed, onCpu, fallback);
+            state->SetStringField(TEXT("ribbons"), FBase64::Encode(reinterpret_cast<const uint8 *>(vertices.GetData()), vertices.Num() * sizeof(float)));
+            state->SetArrayField(TEXT("joined"), {MakeShared<FJsonValueNumber>(static_cast<double>(computed)), MakeShared<FJsonValueNumber>(static_cast<double>(onCpu))});
+            state->SetBoolField(TEXT("playing"), item.Playing());
+            state->SetStringField(TEXT("error"), item.component->LastError);
+            state->SetNumberField(TEXT("time"), inner ? inner->TimeSeconds : 0);
+            const auto blend = inner ? inner->ReadRenderBlend() : -1; // below 0: nothing is blended
+            state->SetNumberField(TEXT("blend"), blend < 0 ? 1 : blend);
+            state->SetNumberField(TEXT("together"), inner ? inner->LastSimulationBatchSize : 0);
+            state->SetObjectField(TEXT("values"), values);
+            state->SetObjectField(TEXT("nodes"), nodes);
+            states.Add(MakeShared<FJsonValueObject>(state));
+            if (const auto wrong = Read(item, onlyIds, *cpu, *gpu, *births, *published, *topologies, *blended); !wrong.IsEmpty()) return wrong;
+        }
+        found->SetArrayField(TEXT("effects"), states);
+        return {};
+    }
+
+    static TArray<TSharedPtr<FJsonValue>> Fluids(const AActor &actor)
+    {
+        TArray<TSharedPtr<FJsonValue>> found;
+        TArray<UObject *> objects;
+        GetObjectsWithOuter(&actor, objects, EGetObjectsFlags::None);
+        for (auto *object : objects)
+        {
+            auto *runtime = Cast<ULiberaGpuEffectRuntime>(object);
+            if (!runtime || !runtime->HasRuntimeState() || !runtime->GetFluidField()) continue;
+            uint32 readers = 0;
+            auto grids = 0, pending = 0;
+            runtime->ReadFluidFieldStateForTest(readers, grids, pending);
+            auto fluid = MakeShared<FJsonObject>();
+            fluid->SetStringField(TEXT("kind"), runtime->IsFluid3D() ? TEXT("Fluid 3D") : TEXT("Fluid 2D"));
+            fluid->SetNumberField(TEXT("grids"), grids);
+            fluid->SetNumberField(TEXT("deliveries"), runtime->GetFluidFieldDeliveries());
+            fluid->SetNumberField(TEXT("speed"), runtime->GetLastFluidFieldSpeed());
+            fluid->SetNumberField(TEXT("texture"), 0);
+            found.Add(MakeShared<FJsonValueObject>(fluid));
+        }
+        return found;
+    }
+
+    // The cells of the only fluid of this kind: the part that is water, then the speed along x and y. 2D: the part is W of the dye; 3D: Z of
+    // the second half of the published numbers.
+    static FString KeepWater(AActor &actor, bool flat, const FString &path)
+    {
+        TArray<UObject *> objects;
+        GetObjectsWithOuter(&actor, objects, EGetObjectsFlags::None);
+        for (auto *object : objects)
+        {
+            auto *runtime = Cast<ULiberaGpuEffectRuntime>(object);
+            if (!runtime || !runtime->HasRuntimeState() || !(flat ? runtime->IsFluid2D() : runtime->IsFluid3D())) continue;
+            TArray<FVector4f> motion, dye;
+            FIntPoint plane;
+            FIntVector grid;
+            FString report;
+            if (!(flat ? runtime->ReadFluid2DForTest(motion, dye, plane, report) : runtime->ReadFluid3DForTest(motion, grid, report))) return TEXT("Read the water: ") + report;
+            if (flat) grid = FIntVector(plane.X, plane.Y, 1);
+            TArray<uint8> bytes(reinterpret_cast<const uint8 *>(&grid), sizeof(int32) * 3);
+            const auto cells = grid.X * grid.Y * grid.Z;
+            for (auto cell = 0; cell < cells; ++cell)
+            {
+                const float row[]{flat ? dye[cell].W : motion[cells + cell].Z, motion[cell].X, motion[cell].Y};
+                bytes.Append(reinterpret_cast<const uint8 *>(row), sizeof(row));
+            }
+            return FFileHelper::SaveArrayToFile(bytes, *path) ? FString() : TEXT("Write ") + path;
+        }
+        return TEXT("no such fluid");
+    }
+
+    // The plane z = 0 of the effect seen from z = 5 against z, in centimetres: view x = Y, y = Z, z = 500 - X; a view of 90 degrees.
+    static bool GiveDepth(AActor &actor)
+    {
+        constexpr auto size = 64;
+        TArray<float> depth;
+        depth.Init(500, size * size);
+        const FMatrix worldToView(FPlane(0, 1, 0, 0), FPlane(0, 0, 1, 0), FPlane(-1, 0, 0, 500), FPlane(0, 0, 0, 1));
+        TArray<UObject *> objects;
+        GetObjectsWithOuter(&actor, objects, EGetObjectsFlags::None);
+        for (auto *object : objects)
+            if (auto *runtime = Cast<ULiberaGpuEffectRuntime>(object); runtime && runtime->HasRuntimeState())
+                return runtime->SetSceneDepthForTest(depth, size, size, worldToView, 1, 1);
+        return false;
+    }
+
+    // How often particles and cells came back for World Fields and Particle Fields, and the seconds that each fluid has simulated.
+    static void Received(AActor &actor, bool asked, FJsonObject &state)
+    {
+        TArray<TSharedPtr<FJsonValue>> points, gathers, simulated;
+        TArray<UObject *> objects;
+        if (asked) GetObjectsWithOuter(&actor, objects, EGetObjectsFlags::None);
+        for (auto *object : objects)
+        {
+            auto *runtime = Cast<ULiberaGpuEffectRuntime>(object);
+            if (!runtime || !runtime->HasRuntimeState()) continue;
+            if (runtime->GetFieldSource()) points.Add(MakeShared<FJsonValueNumber>(runtime->GetFieldPointDeliveries()));
+            if (runtime->GetParticleFieldCount() > 0) gathers.Add(MakeShared<FJsonValueNumber>(runtime->GetParticleFieldDeliveries()));
+            if (const auto seconds = runtime->ReadFluidTimeForTest(); seconds >= 0) simulated.Add(MakeShared<FJsonValueNumber>(seconds));
+        }
+        state.SetArrayField(TEXT("points"), points);
+        state.SetArrayField(TEXT("gathers"), gathers);
+        state.SetArrayField(TEXT("simulated"), simulated);
+    }
+
+    static bool Asks(const FJsonObject &wanted, const TCHAR *what, const FString &role)
+    {
+        return wanted.GetArrayField(what).ContainsByPredicate([&](const TSharedPtr<FJsonValue> &value) { return value->AsString() == role; });
+    }
+
+    static FString Read(const FEffect &item, bool onlyIds, FJsonObject &cpu, FJsonObject &gpu, FJsonObject &births, FJsonObject &published, FJsonObject &topologies, FJsonObject &blended)
+    {
+        const auto playing = item.Playing();
+        const auto *effect = item.Inner();
+        for (const auto &value : item.wanted.GetArrayField(TEXT("cpu")))
+        {
+            const auto role = value->AsObject()->GetStringField(TEXT("role"));
+            uint32 count = 0;
+            if (!playing || !effect)
+            {
+                cpu.SetArrayField(role, {});
                 continue;
             }
-            const auto system = ids.FindRef(role->AsString());
-            if (effect->ReadCpuParticleCount(system, count) != ELiberaRuntimeResult::Ok) return TEXT("Count the CPU particles of ") + role->AsString();
+            FGuid system;
+            FGuid::Parse(value->AsObject()->GetStringField(TEXT("node")), system);
+            if (effect->ReadCpuParticleCount(system, count) != ELiberaRuntimeResult::Ok) return TEXT("Count the CPU particles of ") + role;
             TArray<TSharedPtr<FJsonValue>> rows;
             for (uint32 index = 0; index < count; ++index)
             {
@@ -195,19 +769,25 @@ struct FPlayer
                 if (effect->ReadCpuParticleAt(system, index, id, x, y, z, r, g, b, a, sx, sy) != ELiberaRuntimeResult::Ok) return TEXT("Read a CPU particle");
                 rows.Add(Row({static_cast<double>(id), x, y, z, r, g, b, a, sx, sy}, onlyIds));
             }
-            cpu->SetArrayField(role->AsString(), rows);
+            cpu.SetArrayField(role, rows);
+        }
+        TSet<FString> publishing;
+        for (const auto &role : item.wanted.GetArrayField(TEXT("published")))
+        {
+            publishing.Add(role->AsString());
+            published.SetArrayField(role->AsString(), {});
         }
         TArray<UObject *> objects;
-        GetObjectsWithOuter(actor, objects, EGetObjectsFlags::None);
+        GetObjectsWithOuter(item.actor, objects, EGetObjectsFlags::None);
         TSet<UObject *> taken;
-        for (const auto &value : scene.GetArrayField(TEXT("gpu")))
+        for (const auto &value : item.wanted.GetArrayField(TEXT("gpu")))
         {
             const auto &wanted = *value->AsObject();
             const auto capacity = wanted.GetIntegerField(TEXT("capacity"));
             const auto role = wanted.GetStringField(TEXT("role"));
             if (!playing)
             {
-                gpu->SetArrayField(role, {});
+                gpu.SetArrayField(role, {});
                 continue;
             }
             for (auto *object : objects)
@@ -216,23 +796,87 @@ struct FPlayer
                 if (!runtime || !runtime->HasRuntimeState() || taken.Contains(object)) continue;
                 TArray<uint8> state;
                 FString report;
-                if (!runtime->ReadParticlesForTest(1024, state, report)) return TEXT("GPU readback: ") + report;
+                if (!runtime->ReadParticlesForTest(8192, state, report)) continue; // a fluid
                 const auto size = state.Num() / static_cast<int32>(liberafx::gpu::kLbGpuFullParticleBytes);
                 if (capacity != 0 && capacity != size) continue;
                 taken.Add(object);
                 if (TArray<uint32> words; runtime->ReadSpawnStateForTest(words, report))
-                    births->SetArrayField(role, {MakeShared<FJsonValueNumber>(words[3]), MakeShared<FJsonValueNumber>(words[8]), MakeShared<FJsonValueNumber>(words[5])});
+                    births.SetArrayField(role, {MakeShared<FJsonValueNumber>(words[3]), MakeShared<FJsonValueNumber>(words[8]), MakeShared<FJsonValueNumber>(words[5])});
                 TArray<TSharedPtr<FJsonValue>> rows;
                 for (auto slot = 0; slot < size; ++slot)
                     if (const auto particle = liberafx::gpu::readGpuParticle(state.GetData(), slot); particle.alive)
                         rows.Add(Row({slot + 1.0, particle.position[0], particle.position[1], particle.position[2], particle.color[0], particle.color[1],
                                       particle.color[2], particle.color[3], particle.size[0], particle.size[1], particle.velocity[0],
                                       particle.velocity[1], particle.velocity[2]}, onlyIds));
-                gpu->SetArrayField(role, rows);
+                gpu.SetArrayField(role, rows);
+                if (Asks(item.wanted, TEXT("topologies"), role))
+                {
+                    TArray<TSharedPtr<FJsonValue>> lines;
+                    for (auto topology = 0; topology < runtime->GetTopologyCount(); ++topology)
+                    {
+                        TArray<uint32> counters;
+                        TArray<FVector4f> points;
+                        if (!runtime->ReadTopologyForTest(topology, 256, counters, points, report)) return TEXT("Read the joined line: ") + report;
+                        TArray<TSharedPtr<FJsonValue>> numbers;
+                        for (auto index = 0; index < 6; ++index) numbers.Add(MakeShared<FJsonValueNumber>(counters[index]));
+                        auto line = MakeShared<FJsonObject>();
+                        line->SetArrayField(TEXT("counters"), numbers);
+                        line->SetArrayField(TEXT("drawn"), numbers);
+                        line->SetStringField(TEXT("points"), FBase64::Encode(reinterpret_cast<const uint8 *>(points.GetData()), points.Num() * sizeof(FVector4f)));
+                        lines.Add(MakeShared<FJsonValueObject>(line));
+                    }
+                    topologies.SetArrayField(role, lines);
+                    TArray<uint8> previous, drawn;
+                    auto between = false;
+                    if (effect && effect->ReadRenderBlend() >= 0 && runtime->ReadRenderBlendForTest(size, previous, drawn, between, report))
+                    {
+                        TArray<TSharedPtr<FJsonValue>> places;
+                        for (auto slot = 0; slot < size; ++slot)
+                            if (const auto particle = liberafx::gpu::readGpuParticle(drawn.GetData(), slot); particle.alive)
+                                places.Add(Row({particle.position[0], particle.position[1], particle.position[2]}, false));
+                        blended.SetArrayField(role, places);
+                    }
+                }
+                if (publishing.Contains(role))
+                {
+                    TArray<TSharedPtr<FJsonValue>> items;
+                    for (auto index = 0; index < runtime->GetPointSetPublishCount(); ++index)
+                        if (const auto wrong = Published(*runtime, index, items); !wrong.IsEmpty()) return TEXT("Read the published points: ") + wrong;
+                    published.SetArrayField(role, items);
+                }
                 break;
             }
-            if (!gpu->HasField(role)) return FString::Printf(TEXT("no GPU system of %d particles"), capacity);
+            if (!gpu.HasField(role)) return FString::Printf(TEXT("no GPU system of %d particles"), capacity);
         }
+        return {};
+    }
+
+    // What the system has published, and what Core makes of the same particles.
+    static FString Published(ULiberaGpuEffectRuntime &runtime, int32 index, TArray<TSharedPtr<FJsonValue>> &items)
+    {
+        const auto &from = *runtime.GetPointSetPublish(index);
+        TArray<uint32> region, segments, counters;
+        TArray<uint8> particles;
+        TArray<FVector4f> points;
+        FString report;
+        if (!runtime.ReadPointSetPublishForTest(index, region, particles, points, segments, counters, report)) return report;
+        std::vector<std::uint32_t> reference;
+        if (from.Topology < 0) liberafx::gpu_point_set::publishParticles(particles.GetData(), from.Slots, from.Points, reference, from.Events);
+        else
+            liberafx::gpu_point_set::publishTopology(reinterpret_cast<const liberafx::gpu_point_set::TopologyPoint *>(points.GetData()), counters[0], segments.GetData(), counters[1],
+                                                     from.Slots, from.Points, from.Primitives, reference);
+        const auto same = region.Num() == static_cast<int32>(reference.size());
+        const auto words = same && region[0] == 0 && reference[0] == 0 ? 8 : region.Num();
+        auto item = MakeShared<FJsonObject>();
+        item->SetNumberField(TEXT("events"), from.Events);
+        item->SetBoolField(TEXT("joined"), from.Topology >= 0);
+        item->SetNumberField(TEXT("primitives"), from.Primitives);
+        item->SetNumberField(TEXT("points"), from.Points);
+        item->SetNumberField(TEXT("queued"), runtime.GetPointSetReadbacksQueued(index));
+        item->SetNumberField(TEXT("handedOver"), runtime.GetPointSetHandOffs(index));
+        item->SetStringField(TEXT("region"), FBase64::Encode(reinterpret_cast<const uint8 *>(region.GetData()), words * 4));
+        item->SetStringField(TEXT("reference"), FBase64::Encode(reinterpret_cast<const uint8 *>(reference.data()), (same ? words : static_cast<int32>(reference.size())) * 4));
+        items.Add(MakeShared<FJsonValueObject>(item));
         return {};
     }
 };
@@ -258,12 +902,17 @@ bool FLiberaEngineTests::RunTest(const FString &)
     {
         const auto &scene = *value->AsObject();
         auto record = MakeShared<FJsonObject>();
-        LiberaEngineTests::FPlayer player{fixtures, scene, *record};
-        record->SetStringField(TEXT("error"), player.Play());
+        const auto file = FPaths::Combine(output, TEXT("unreal.") + renderer, scene.GetStringField(TEXT("name")));
+        LiberaEngineTests::FPlayer player{fixtures, scene, *record, file};
+        {
+            LiberaEngineTests::FWarnings warnings;
+            record->SetStringField(TEXT("error"), player.Play());
+            GLog->Flush();
+            record->SetArrayField(TEXT("told"), warnings.told);
+        }
         FString written;
         FJsonSerializer::Serialize(record, TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&written));
-        const auto file = FPaths::Combine(output, TEXT("unreal.") + renderer, scene.GetStringField(TEXT("name")) + TEXT(".json"));
-        TestTrue(TEXT("Write ") + file, FFileHelper::SaveStringToFile(written, *file, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM));
+        TestTrue(TEXT("Write ") + file, FFileHelper::SaveStringToFile(written, *(file + TEXT(".json")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM));
     }
     return true;
 }

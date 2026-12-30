@@ -119,7 +119,7 @@ Unity findings (two product bugs, both fixed):
 - **Soft particles never faded under URP.** `LiberaFxSoftParticles` decided "depth ready" from
   `Shader.GetGlobalTexture("_CameraDepthTexture")` at `beginCameraRendering`, before the render graph publishes it.
   It now reads the camera's Depth Texture setting (camera override, else the URP asset's).
-- `LiberaGpuDecalVerification` now also looks at pixels. Using the same saved URP, it views the 16 decals top-down;
+- `Tests/Engines/gpu_decals.py` now also looks at pixels. Using the same saved URP, it views the 16 decals top-down;
   they make one strip, 99 144 px, 0.0°, elongation 8.5, as expected for 8.5 × 1 m.
 
 Unreal check (`Libera.Runtime.VisualDecalSoft`, `-LiberaVisualCheckFixtures`, PNGs with `-LiberaVisualCheckOutput`):

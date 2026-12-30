@@ -56,17 +56,13 @@ FIXTURES = {
     'LiberaInstanceLimitFixture': 'gameio/InstanceLimit.lfxp',
     'LiberaSignalValueFixture': 'gameio/SignalValueGameIo.lfxp',
     'LiberaRootGameIoFixture': 'gameio/RootGameIo.lfxp',
-    'LiberaGpuModelFixture': 'gpu-model.lfxp',
     'LiberaGpuParticleSortFixture': 'gpu-particle-sort.json',
     'LiberaGpuProceduralModelFixture': 'gpu-procedural-model.lfxp',
     'LiberaDrivenModelMaterialFixture': 'driven-gpu-model.lfxp',
     'LiberaDirectModelFixture': 'direct-model.lfxp',
     'LiberaDirectRibbonFixture': 'direct-ribbon.lfxp',
-    'LiberaVertexAnimationFixture': 'vertex-animation.lfxp',
-    'LiberaVertexAnimationGpuFixture': 'vertex-animation-gpu.lfxp',
     'LiberaCpuSpriteParityPackage': 'comparison/engine-fountain-sim-1k.lfxp',
     'LiberaMetaballFixtures': 'metaball',
-    'LiberaGpuConstraintFixtures': 'gpu-constraint',
     'LiberaFluidFixtures': 'f2d',
     'LiberaFluidSamples': 'samples',
     'LiberaThreadFixture': 'batch',
@@ -78,22 +74,14 @@ FIXTURES = {
     'LiberaBoundsFixtures': 'bounds',
     'LiberaEffectNodeFixtures': 'effect-node',
     'LiberaConvertedFixtures': 'converted',
-    'LiberaEmitterDeltaFixtures': 'emitter-delta',
-    'LiberaGpuModulesFixtures': 'gpu-modules',
-    'LiberaMovingHomeFixtures': 'moving-home',
-    'LiberaSpawnTimingFixtures': 'spawn-timing',
     'LiberaFinishFixtures': 'finish',
     'LiberaFixedStepFixtures': 'fixed-step',
-    'LiberaSpreadBirthsFixtures': 'spread-births',
-    'LiberaParticleStayFixtures': 'particle-stay',
     'LiberaSharedChandelierFixtures': 'shared-chandelier',
-    'LiberaSharedChainsFixtures': 'shared-chains',
     'LiberaEngineContentFixtures': 'engine-content',
     'LiberaReferenceFixtures': 'samples',
     'LiberaSceneDepthFixtures': 'sd',
     'LiberaTopologyFixtures': 'topo',
     'LiberaPointSetFixtures': 'point-set',
-    'LiberaMorphColorFixtures': 'morph',
     'LiberaMaterialParameterFixtures': 'material-parameters',
     'LiberaVisualCheckFixtures': 'visual-check',
     # #280: tests that skipped (and so never ran) because no run passed their fixture.
@@ -108,7 +96,6 @@ FIXTURES = {
 }
 # Files of the repository.
 REPOSITORY = {
-    'LiberaVertexAnimationFiles': Path(__file__).resolve().parents[4] / 'Tests/Fixtures/VertexAnimation',
 }
 # What --timings runs without a --filter.
 TIMING_TESTS = 'Libera.Runtime.GpuPoolScope.Timings+Libera.Runtime.GpuChildren.Timings+Libera.Runtime.Benchmark.PerView+Libera.Runtime.Benchmark.MaterialParameters'
@@ -121,8 +108,8 @@ RENDERERS = {
 GAME = ['-game', '-featureleveles31']
 RENDERER_IN_USE = 'Libera.Runtime.RendererInUse'
 # #543: what draws GPU particles with shaders of the plugin, and the questions that every engine answers.
-SM5_TESTS = ['Libera.EngineTests', 'Libera.Runtime.ParticleMaterial.RealRhi', 'Libera.Runtime.Procedural.RealRhi', 'Libera.Editor.GpuModel',
-             'Libera.Editor.GpuProceduralModel', 'Libera.Editor.GpuRibbonMaterial', 'Libera.Runtime.TopologyRibbon', 'Libera.Runtime.GpuFluid']
+SM5_TESTS = ['Libera.EngineTests', 'Libera.Runtime.ParticleMaterial.RealRhi', 'Libera.Runtime.Procedural.RealRhi', 'Libera.Editor.GpuProceduralModel',
+             'Libera.Editor.GpuRibbonMaterial']
 # Where tests write, in the work folder.
 OUTPUTS = {
     'LiberaEngineTestsOutput': 'engine-tests',
@@ -271,7 +258,7 @@ def once_more_after_a_stop(options: argparse.Namespace, editors: Callable[[], li
 def run_all(options: argparse.Namespace) -> int:
     for place in OUTPUTS.values():
         (options.output / place).mkdir(parents=True, exist_ok=True)
-    engine_tests.prepare(REPOSITORY_ROOT, options.output / OUTPUTS['LiberaEngineTestsOutput'])
+    engine_tests.prepare(REPOSITORY_ROOT, options.output / OUTPUTS['LiberaEngineTestsOutput'], options.fixtures)
     first, = once_more_after_a_stop(options, lambda: [run_editor(options, options.filter, options.log or options.output / 'ue.log', [])])
     runs = [first, *once_more_after_a_stop(options, lambda: two_step_runs(options, first)),
             *once_more_after_a_stop(options, lambda: no_graphics_run(options, first))]

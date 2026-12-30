@@ -82,7 +82,7 @@ namespace LiberaFx.Unity.Editor
             if (featureType == null) { note = "LiberaFx.Unity.Universal is not compiled"; return null; }
             var create = assetType.GetMethod("Create", BindingFlags.Public | BindingFlags.Static, null, new[] { dataBase }, null);
             if (create == null) { note = "UniversalRenderPipelineAsset.Create(ScriptableRendererData) not found"; return null; }
-            // The default renderer (as LiberaDrawOrderVerification), then the feature added to it.
+            // The default renderer, then the feature added to it.
             var asset = (RenderPipelineAsset)create.Invoke(null, new object[] { null });
             var list = assetType.GetField("m_RendererDataList", BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(asset) as Array;
             var data = list != null && list.Length > 0 ? list.GetValue(0) as ScriptableObject : null;

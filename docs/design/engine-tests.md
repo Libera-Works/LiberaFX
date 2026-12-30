@@ -1,6 +1,6 @@
 # One test for every engine
 
-Issue #602. Status: in use; the old tests move over one after the other.
+Issue #602. Status: in use. The old tests moved on 2026-12-30; what is still written by hand has its reason [below](#what-stays-by-hand).
 
 The same question used to be written three times: in C++ for Unreal, in C# for Unity and in GDScript for Godot. The three drifted apart
 (a check that one engine has and another does not), and nobody could see what an engine was never asked. Now a test is written once.
@@ -24,11 +24,24 @@ A Python file whose first line of text is the question. `SCENES` names what is p
 scene = Scene('spread-births/life-steps.lfxp', manual_root=True, cpu=('cpu',), gpu={'gpu': 0})
 ```
 
-- A scene is an effect of the fixtures, the systems that are read (by the role names of the text file beside the effect), and steps:
-  `step` (frames of 1/60 s, with the owner moving and turning), `read`, `signal` (the game sends one), `finish`, `stop`, `until_finished`.
-- A read has the living particles of each system, whether the effect still plays, the Signals that the game has heard so far (`heard`), and
-  what a GPU system that is born from events has counted itself (`births`).
+- A scene is one or more effects of the fixtures (`Effect`: its place, the systems that are read, the textures and meshes that it is given)
+  and steps. The words, each with its explanation, are the methods of `Scene` in `Tools/liberatools/engine_tests.py`:
+  - time: `step` (frames of 1/60 s, with the owner moving and turning), `pause`, `restart`, `play`, `stop`, `finish`, `until_finished`;
+  - the owner: `place`, `new_parent`, `report_jump`, `report_discontinuity`;
+  - the game: `signal`, `set`, `clear`, `set_initial`, `clear_initial`, `set_instance`, `tier`;
+  - the world: `publish` (points under a shared name), `move_source`, `remove_source`, `field_source`, `change_field`, `receiver`, `camera`;
+  - what is written down: `read`, `picture`, `water`; `lose` drops read-backs of the GPU on their way.
+- A read has the living particles of each system, what a GPU system that is born from events has counted itself (`births`), the Signals that
+  the game has heard (`heard`), the values of the effect, its statistics, its fluids, and whether it still plays. `told` has what the
+  plugin wrote into the log.
+- `step(rendered=True)` gives the engine a frame of its own after each step. What comes back from the GPU, and pictures, need it.
+- A scene with a `View` is seen by a camera without perspective, in black, under a white sun that shines straight down. `picture` keeps
+  what it shows, and `check` asks for the color at a place of the effect. Unity plays such scenes in the built-in pipeline and in URP, which is a column of its own.
+  The window has a camera too, so every picture also asks what a second camera changes.
 - `must(condition, text)` says what is wrong, with the numbers.
+- Godot's Compatibility renderer and Unreal's mobile one (`LIMITED`) have no GPU particles and no moving textures. They answer only the scenes
+  that name them: `Scene(..., also=LIMITED)`. `record.gpu_parts` says whether the parts on the GPU must be there.
+- `record.engine` is `godot`, `unity` or `unreal`, for a value that an engine rounds in its own way. Say why where it is used.
 - `WITHOUT = {'godot.gl_compatibility': 'why'}` leaves out an engine or one renderer of it. The reason is shown in the table.
 
 ## Coordinates
@@ -44,7 +57,25 @@ missing record is a `FAIL`: an engine that did not play a scene has not passed.
 
 ## What stays by hand
 
-What only one engine has: its editor's windows, its assets, its animation tools. Such a test stays in the language of the engine.
+A test stays in the language of its engine when the thing it asks about is written in that engine only, so that a shared question would need
+a part of its own for each engine anyway.
+
+| What | Why |
+|---|---|
+| Editor windows, Inspector, import, library bundles, texture assets, live preview, debugger, profiler | they are the engine's own tools and files |
+| Clips, Timeline, Sequencer, AnimationPlayer, `playback_frame` | the animation tools differ; what they play is one table for all three already (`playback_table`) |
+| The scripting API: handlers, coroutines, Globals, game tags, Blueprint, `instance_property` | the names, threads and errors of each language |
+| Instance limit, Signal values, `budget`, thread provider, game without graphics | settings and messages of each engine |
+| Materials: Engine Material (on ribbons and GPU models too), material parameters, Lit Sprite, decals of the engine, Fake Light, light color, Procedural Material on a model | the material and lighting of each engine is what is asked about |
+| Culling, bounds, LOD, split screen, Render View, Per-View drawing, instanced and batched drawing | each engine has its own culling, viewports and draw calls |
+| Post Process, Scene Depth as a camera sees it, exposure, render targets | hooks into each engine's frame. What a given depth does is shared (`scene_depth`) |
+| Finish, Fixed step, Point Sets on the GPU, Units, Input Property values, a shared chandelier: what is left beside the shared question of the same name | the picture of CPU and GPU sprites that fade alike, the size that is drawn, the mix of drawn particles between two steps, an asset that is not loaded yet or is swapped, values in the Inspector and in a saved scene, and the messages when something is missing |
+| Skeletal meshes, bones as slots, splines followed by an owner | the skeleton and scene tree of each engine |
+| Memory: pools, leftovers, shared programs, shader cache, end of the game | what each engine allocates and frees |
+| Fluid 2D and Fluid 3D drawn, vorticity, light | their simulation is one shader for all; the tests measure what each renderer makes of it |
+| GPU arithmetic (canonical results, noise, sort) | runs a kernel alone, without an effect |
+| Far origin | large worlds are built differently in each engine |
+| Samples as pictures (flames, shield, lightning, Line Velocity, water) | for a person to look at; Godot only |
 
 ## When an old test may go
 
@@ -65,3 +96,19 @@ Eight faults, each in the three engines: seven in the particle program of the GP
 | Time Since Finish is one second too large | red | red | red | red in all three |
 | each event gives one birth too few | red | red | red | red in all three |
 | events give births also after Finish | red | red | red | red in all three |
+
+### The move (2026-12-30)
+
+About fifty more faults, in ten rounds, each built into the three engines. Every shared question was red in each engine at least once, and
+the old tests went only after that. Some old tests had not noticed the fault that the shared question saw:
+
+| Fault | Old test that stayed green |
+|---|---|
+| an effect's origin is one percent off | Unreal, placed pictures |
+| the warm-up is twice as long | Godot, Effect nodes |
+| the size of a GPU model is wrong | Unreal, GPU model |
+
+The shared pictures also found two mistakes of the plugins that no old test had asked about:
+
+- **Unreal:** a Flow Map of a texture that was made in the same frame never started.
+- **Godot:** with two cameras, sprites that face the camera lost their place in the Draw Stack.

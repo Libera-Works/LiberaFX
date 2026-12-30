@@ -604,7 +604,7 @@ reader. The manual says so in one line. World and Local Topology and Topology Po
   `ConstrainedPoints` keeps positions, velocities and links by key and moves its state when the effect's origin
   moves, so the chains stay in the world. The Field is table suffix 3 (suffix 1, then the Field's row and strength);
   without one the bytes are unchanged. Sample `DirectSharedChains`; tests `liberafx_constrained_points_tests`,
-  `--shared-chains`, and in the engines `Libera.Runtime.SharedChains`, `LiberaSharedChainsVerification` and `shared_chains_smoke` (three lamps, one moves, one goes).
+  `--shared-chains`, and in the engines `Tests/Engines/shared_chains.py` (three lamps, one moves, one goes).
 - 2026-12-20: the particle's Constraint graph (§12). Tests `--constraints`, `--node-availability`.
 - 2026-12-20: Broken links on the GPU (§11.1). Solve writes a link it breaks, once, from the end with the lower spawn id,
   into the system's Events buffer, which then holds ten copies a particle: the two of the particle events, then eight links.
@@ -665,5 +665,4 @@ draw geometry (Points, Segments), driven from the ribbon draw in each engine.
    topology that no draw builds needs the topology built anyway (the constraint is a reader).
 5. **Tests.** The C# twin (`Converter/Gpu.Tests` ConstraintTests) reads links instead of the pattern; the
    GpuConstraintSamples rope/cloth use a Chain / Custom GPU topology; `--gpu-constraints`; engine tests
-   `Libera.Runtime.GpuConstraints`, `gpu_constraint_smoke`, `LiberaGpuConstraintVerification` (Unity batch:
-   `Time.captureFramerate = 60`); CPU/GPU parity within float precision on the rope.
+   `Tests/Engines/gpu_constraints.py`; CPU/GPU parity within float precision on the rope.

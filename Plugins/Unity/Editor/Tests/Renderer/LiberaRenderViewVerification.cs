@@ -68,7 +68,7 @@ namespace LiberaFx.Unity.Editor
             var minimapCopy = Play("Minimap copy", minimap);
             Check(gameCopy.RootRenderView == "Game" && minimapCopy.RootRenderView == "Minimap",
                 "The root scopes read their Render View: " + gameCopy.RootRenderView + ", " + minimapCopy.RootRenderView);
-            // Look from the Near side as LiberaDrawOrderVerification does, then advance once more for the new view.
+            // Look from the Near side as Tests/Engines/draw_order.py does, then advance once more for the new view.
             var axis = NearToFar(gameCopy);
             var target = axis * 1.5f;
             foreach (var camera in new[] { main, tagged })

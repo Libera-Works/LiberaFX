@@ -17,10 +17,13 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('what', choices=['scenes', 'check'])
     parser.add_argument('path', type=Path)
+    parser.add_argument('--fixtures', type=Path, help='needed for scenes')
     options = parser.parse_args()
     tests = engine_tests.load(TESTS)
     if options.what == 'scenes':
-        engine_tests.write_scenes(tests, options.path)
+        if not options.fixtures:
+            parser.error('scenes needs --fixtures')
+        engine_tests.write_scenes(tests, options.path, options.fixtures)
         return 0
     columns = sorted(folder.name for folder in options.path.iterdir() if folder.is_dir())
     if not columns:

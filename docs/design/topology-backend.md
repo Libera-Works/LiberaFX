@@ -154,8 +154,7 @@ The adapter keeps the last reason and counts updates per backend (`libera_ribbon
   (Parent, ComputeOnly with the emulated kernels, ComputeOnly without an executor) draw the same geometry for 120
   frames; the statuses and an invalid backend value are checked.
 - Engines run the same comparison on a real GPU: a CPU particle topology fixture drawn with Parent and with
-  ComputeOnly must give the same strips (Unreal `Libera.Runtime.TopologyCompute`, Godot `topology_compute_smoke.gd`,
-  Unity `LiberaTopologyComputeVerification.Run`).
+  ComputeOnly must give the same strips (`Tests/Engines/topology_compute.py`).
 
 ## Progress
 

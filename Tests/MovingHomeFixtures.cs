@@ -12,8 +12,7 @@ namespace LiberaFx.Tests;
 // the pushed copies get a sideways push between ages 0.5 and 1 s. Same start, same noise, same steps: after the push
 // ends, each pushed particle converges to its calm twin, and the calm one has drifted far from its birth place.
 // --moving-home-fixtures DIR writes moving-home.lfxp and moving-home.txt ("<role> <node id>" for cpu-calm, cpu-pushed,
-// gpu-calm, gpu-pushed); engine checks: Unreal Libera.Runtime.MovingHome, Unity LiberaMovingHomeVerification,
-// Godot moving_home_smoke. Native: liberafx_particle_goal_tests reads goal-moving-home-calm / -pushed (CPU only).
+// gpu-calm, gpu-pushed); engine checks: Tests/Engines/moving_home.py. Native: liberafx_particle_goal_tests reads goal-moving-home-calm / -pushed (CPU only).
 internal static class MovingHomeFixtures
 {
     internal const double Strength = 0.6;       // curl speed, m/s per unit of noise

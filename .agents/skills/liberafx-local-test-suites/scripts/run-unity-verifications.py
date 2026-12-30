@@ -239,7 +239,7 @@ class Runner:
             return Result(method, 'SKIP', detail=entry['skip'], condition='manifest')
         artifacts = engine_run.new_folder(self.artifacts / short)   # some entries refuse folders a previous run left
         if entry.get('sharedTests'):
-            engine_tests.prepare(self.repo, artifacts)
+            engine_tests.prepare(self.repo, artifacts, self.options.fixtures)
         first = entry.get('after')
         if first and not any(result.test == first and result.result == 'PASS' for result in self.results):
             return Result(method, 'FAIL', detail=f'needs {first} to pass first')

@@ -6,8 +6,7 @@ using LiberaFx.Services.Samples;
 
 namespace LiberaFx.Tests;
 
-// #193 The shared chain in the engines (Unreal Libera.Runtime.SharedChains, Unity LiberaSharedChainsVerification, Godot
-// shared_chains_smoke): the DirectSharedChains sample with a particle system that shows where its constrained points are.
+// #193 The shared chain in the engines (Tests/Engines/shared_chains.py): the DirectSharedChains sample with a particle system that shows where its constrained points are.
 // --shared-chains-fixtures DIR writes shared-chains.lfxp and shared-chains.txt: every lamp's hook in Libera metres (Y up);
 // a lamp publishes `points` points from its hook along +X, `spacing` apart, InvMass 0 at the hook and 1 at the others.
 // The engines expect every chain to hang from its hook, to follow the hook of the lamp that moves and to leave with the

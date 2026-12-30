@@ -25,7 +25,7 @@
 // #394: how many frames an effect lies behind its owner, in real frames of a game world: the engine orders the ticks, not the
 // test. The owner is moved in every tick group, by physics, by an animated bone or with its parent. Every case has the number
 // of frames that is allowed; less is fine, more is a fault.
-// Libera.Runtime.OwnerFollow has the poses between fixed steps, with ticks given by hand.
+// Tests/Engines/owner_follow.py has the poses between fixed steps, with ticks given by hand.
 // Fixture: Places.lfxp (its Output Property "owner" is the Owner Matrix that the effect got), beside RootGameIo.lfxp.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaOwnerFrameTest, "Libera.Runtime.OwnerFrames",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

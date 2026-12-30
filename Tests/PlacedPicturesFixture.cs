@@ -10,7 +10,7 @@ namespace LiberaFx.Tests;
 
 /// <summary>
 /// placed-pictures.txt and its packages (--effect-node-fixtures): pairs of plays that must give the same picture. Unreal's
-/// Libera.Runtime.PlacedPictures, Unity's LiberaPlacedPicturesVerification and Godot's placed_pictures_smoke draw them.
+/// Tests/Engines/placed_pictures.py draws them.
 ///   #377 a bundled effect with Point Sets, topologies or constraints: alone, its owner at <see cref="Place"/>, and in an Effect
 ///        node whose Matrix is that place, the owner at the origin. EffectNodePlayTests compares the CPU particles of such plays.
 ///   #408 the half transparent trail of one GPU particle, near the origin and 1000 m away on X and Z: far-ribbon placed there by

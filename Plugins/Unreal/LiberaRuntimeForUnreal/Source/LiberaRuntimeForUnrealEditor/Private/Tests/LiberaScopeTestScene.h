@@ -143,6 +143,7 @@ struct FScopeView
     USceneCaptureComponent2D* View = nullptr;
     UTextureRenderTarget2D* Target = nullptr;
     FVector Eye = FVector::ZeroVector;
+    int32 Pixels = Size; // a side
 
     // The camera of the scene's effect at `eye`, which has to be known before the effect registers, a sun straight above and
     // the picture of that camera: a perspective, over black.
@@ -156,17 +157,23 @@ struct FScopeView
         camera->SetWorldLocationAndRotation(eye, rotation);
         scene.Effect->EffectCameraOverride = camera;
         scene.Register();
-        auto* sun = scene.World->SpawnActor<ADirectionalLight>(FVector::ZeroVector, FRotator(-90, 0, 0));
+        Open(*scene.World, eye, rotation);
+    }
+
+    void Open(UWorld& world, const FVector& eye, const FRotator& rotation)
+    {
+        Eye = eye;
+        auto* sun = world.SpawnActor<ADirectionalLight>(FVector::ZeroVector, FRotator(-90, 0, 0));
         sun->GetLightComponent()->SetMobility(EComponentMobility::Movable);
         sun->GetLightComponent()->SetIntensity(UE_PI);
         sun->GetLightComponent()->SetCastShadows(false);
 
-        auto* capture = scene.World->SpawnActor<ASceneCapture2D>();
+        auto* capture = world.SpawnActor<ASceneCapture2D>();
         capture->SetActorLocationAndRotation(eye, rotation);
         View = capture->GetCaptureComponent2D();
         Target = NewObject<UTextureRenderTarget2D>(capture);
         Target->ClearColor = FLinearColor::Black;
-        Target->InitCustomFormat(Size, Size, PF_FloatRGBA, true);
+        Target->InitCustomFormat(Pixels, Pixels, PF_FloatRGBA, true);
         Target->UpdateResourceImmediate();
         View->TextureTarget = Target;
         View->bCaptureEveryFrame = false;
@@ -197,7 +204,12 @@ struct FScopeView
         Open(scene, eye, (scene.World3(0, 0, 0) - eye).Rotation());
         View->ProjectionType = ECameraProjectionMode::Orthographic;
         View->OrthoWidth = metres * unitsPerMetre;
-        auto* ground = scene.World->SpawnActor<AStaticMeshActor>(scene.World3(0, 0, 0), FRotator::ZeroRotator);
+        Ground(*scene.World, plane, scene.World3(0, 0, 0), unitsPerMetre);
+    }
+
+    static void Ground(UWorld& world, UStaticMesh* plane, const FVector& at, double unitsPerMetre)
+    {
+        auto* ground = world.SpawnActor<AStaticMeshActor>(at, FRotator::ZeroRotator);
         ground->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
         ground->GetStaticMeshComponent()->SetStaticMesh(plane);
         ground->SetActorScale3D(FVector(30 * unitsPerMetre / 100));
@@ -207,17 +219,21 @@ struct FScopeView
     // The picture, twice: the first capture after a shader finished compiling may still use the fallback.
     bool Take(FScopeScene& scene, const TCHAR* label, TArray<FFloat16Color>& pixels)
     {
+        return scene.Test.TestTrue(TEXT("Read the picture"), Take(*scene.World, label, pixels));
+    }
+
+    bool Take(UWorld& world, const TCHAR* label, TArray<FFloat16Color>& pixels)
+    {
         for (auto pass = 0; pass < 2; ++pass)
         {
-            scene.World->SendAllEndOfFrameUpdates();
+            world.SendAllEndOfFrameUpdates();
             FlushRenderingCommands();
             View->CaptureScene();
             FlushRenderingCommands();
             WaitForShaders();
         }
-        if (!scene.Test.TestTrue(TEXT("Read the picture"), Target->GameThread_GetRenderTargetResource()->ReadFloat16Pixels(pixels) &&
-                pixels.Num() == Size * Size)) return false;
-        LiberaTestCapture::Save(label, Size, pixels);
+        if (!Target->GameThread_GetRenderTargetResource()->ReadFloat16Pixels(pixels) || pixels.Num() != Pixels * Pixels) return false;
+        LiberaTestCapture::Save(label, Pixels, pixels);
         return true;
     }
 

@@ -26,6 +26,4 @@ Until #360 a kernel could not have a group, so a second library held each module
 - Engines (`--gpu-modules-fixtures`): the sample, with Sphere, Box and Torus Location added at Spawn and a Wave on the size (`GpuModulesForEngines`), runs one stack of modules on a CPU row and a GPU row, 2 m apart in Z: Initialize Particle (random Life 2–3 s, Size
   Random 0.3, rotation ±45°), Point Attraction Force, Limit Velocity, the position step, Velocity over Life, Color over Life (fades), Size over Life and Rotation
   over Life. After 60 frames each GPU particle, moved back by the row offset, matches the nearest CPU particle. Tolerances: 2e-3 m, 2e-3 color, 1e-3 size.
-  - Unreal `Libera.Runtime.GpuModules`
-  - Godot `gpu_modules_smoke` (mobile, forward_plus)
-  - Unity `LiberaGpuModulesVerification`
+  - `Tests/Engines/gpu_modules.py`, one question for all three engines

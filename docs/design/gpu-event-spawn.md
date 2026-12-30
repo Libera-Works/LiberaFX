@@ -64,7 +64,7 @@ with `SpawnCount = c` (the host's count; `| 0x80000000` on the first step after 
 ## 6. Status
 
 Implemented in all three engines (#212). Checks: native `liberafx_gpu_event_spawn_tests`, .NET `--gpu-event-spawn`,
-Unreal `Libera.Runtime.GpuEventSpawn`, Unity `LiberaGpuEventSpawnVerification`, Godot `gpu_event_spawn_smoke`. Each
+`Tests/Engines/event_births.py`. Each
 engine reads SpawnState and the sparks after 90 frames at 60 fps: 8 events taken, 192 births, none dropped, 192 sparks
 in 8 groups of 24, group i at rocket i's death (0.5 i − 1.75, 2 (0.3 + 0.05 i), 0), as the CPU event spawn gives.
 The helper functions are named `LiberaGpuRange*` (not `LiberaGpuSpawn*`), because the Unreal backend already names

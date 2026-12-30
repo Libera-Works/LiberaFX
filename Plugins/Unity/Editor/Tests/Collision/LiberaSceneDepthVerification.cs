@@ -9,13 +9,12 @@ using UnityEngine.Rendering;
 namespace LiberaFx.Unity.Editor
 {
     /// <summary>
-    /// Scene Depth (world-layers.md W7c) in Unity, same expectations as Unreal's Libera.Runtime.SceneDepth:
-    /// sixteen GPU particles fall from z = 2 along effect -z (the Unity basis keeps effect axes = Unity axes)
-    /// and Collide with the depth of the plane z = 0 seen from z = 5, injected through LiberaFxSceneDepth.SetForTest.
+    /// Scene Depth (world-layers.md W7c) in Unity: the depth that LiberaFxSceneDepth captures by itself from the effects' camera, in the
+    /// built-in pipeline (RunCapture) and URP (RunUrp). Particles that meet a depth given by the test are Tests/Engines/scene_depth.py.
     /// Fixtures: CommentImageSmokeTests --scene-depth-fixtures DIR; set LIBERAFX_UNITY_SCENE_DEPTH_FIXTURES=DIR.
-    /// RunCapture (built-in pipeline) and RunUrp take the depth from the effects' camera instead, which LiberaFxSceneDepth
-    /// captures by itself: a floor at z = 0 seen from z = 5, with a step .5 m high in one quarter of the picture. One effect
-    /// falls onto the step and one onto the floor in the opposite quarter, so a picture read upside down or mirrored fails.
+    /// The camera sees a floor at z = 0 from z = 5, with a step .5 m high in one quarter of the picture. Of two effects with sixteen
+    /// falling GPU particles each, one falls onto the step and one onto the floor in the opposite quarter, so a picture read upside
+    /// down or mirrored fails.
     /// Then the picture is looked up at both places for each rendering path and target, and the capture ends with its readers.
     /// Run them in a dedicated project (no -quit); they exit the Editor.
     /// </summary>
@@ -31,23 +30,18 @@ namespace LiberaFx.Unity.Editor
         static float startTime;
         static int startFrame;
         static string passed;
-        static bool capture, longSteps, chosen;
+        static bool chosen;
         static Camera first, shown;
         static int change;
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "scene-depth-verification.txt");
 
         static LiberaSceneDepthVerification() => EditorApplication.playModeStateChanged += Changed;
 
-        public static void Run() => Start("");
-
         /// <summary>The depth of the main camera, in the built-in pipeline.</summary>
         public static void RunCapture() => Start("built-in");
 
         /// <summary>The depth of the main camera, in URP with its Depth Texture on.</summary>
         public static void RunUrp() => Start("URP");
-
-        /// <summary>#496: gpu-scene-depth-long.lfxp in steps of 150 ms. One moves about 1 m, far more than Thickness, when it meets the ground.</summary>
-        public static void RunLongSteps() => Start("long");
 
         static void Start(string pipeline)
         {
@@ -73,31 +67,25 @@ namespace LiberaFx.Unity.Editor
                 var directory = Environment.GetEnvironmentVariable("LIBERAFX_UNITY_SCENE_DEPTH_FIXTURES");
                 Require(!string.IsNullOrEmpty(directory) && Directory.Exists(directory), "Set LIBERAFX_UNITY_SCENE_DEPTH_FIXTURES.");
                 var pipeline = SessionState.GetString(ModeKey, "");
-                longSteps = pipeline == "long";
-                capture = pipeline.Length > 0 && !longSteps;
-                Time.captureDeltaTime = longSteps ? .15f : 1f / 60;
-                var bytes = File.ReadAllBytes(Path.Combine(directory, longSteps ? "gpu-scene-depth-long.lfxp" : capture ? "gpu-scene-depth-placed.lfxp" : "gpu-scene-depth.lfxp"));
+                Time.captureDeltaTime = 1f / 60;
+                var bytes = File.ReadAllBytes(Path.Combine(directory, "gpu-scene-depth-placed.lfxp"));
                 bytes[28] = 0; // Root GPU particles need a manually ended root, as on Unreal.
-                var node = File.ReadAllText(Path.Combine(directory, longSteps ? "gpu-scene-depth-long.node.txt" : "gpu-scene-depth.node.txt")).Trim();
+                var node = File.ReadAllText(Path.Combine(directory, "gpu-scene-depth.node.txt")).Trim();
                 previousPipeline = GraphicsSettings.defaultRenderPipeline;
                 if (pipeline == "URP") LiberaVisualScene.UsePipeline(LiberaVisualScene.SavedUrp());
-                Require(!capture || (GraphicsSettings.currentRenderPipeline != null) == (pipeline == "URP"), "The pipeline in use is " + pipeline + ".");
+                Require((GraphicsSettings.currentRenderPipeline != null) == (pipeline == "URP"), "The pipeline in use is " + pipeline + ".");
                 var camera = new GameObject("Scene Depth camera").AddComponent<Camera>();
-                camera.transform.position = new Vector3(0, 1, -10);
                 camera.tag = "MainCamera";
-                if (capture)
-                {
-                    camera.transform.SetPositionAndRotation(new Vector3(0, 0, 5), Quaternion.Euler(0, 180, 0)); // looks toward -z
-                    Box(new Vector3(0, 0, -0.005f), new Vector3(40, 40, 0.01f));
-                    Box(new Vector3(5, 5, Step / 2), new Vector3(10, 10, Step));
-                }
+                camera.transform.SetPositionAndRotation(new Vector3(0, 0, 5), Quaternion.Euler(0, 180, 0)); // looks toward -z
+                Box(new Vector3(0, 0, -0.005f), new Vector3(40, 40, 0.01f));
+                Box(new Vector3(5, 5, Step / 2), new Vector3(10, 10, Step));
                 var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
                 var field = typeof(LiberaFxUnityBindingAsset).GetField("gpuPrograms", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
                 field.SetValue(bindings, new[] { new LiberaFxUnityGpuProgramBinding { nodeId = node, spawnRate = 1, sizeScale = 1 } });
                 var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                 asset.SetPackageBytes(bytes);
                 effects.Clear();
-                foreach (var (place, ground) in capture ? new[] { (new Vector3(1, 1, 0), Step), (new Vector3(-1, -1, 0), 0f) } : new[] { (Vector3.zero, 0f) })
+                foreach (var (place, ground) in new[] { (new Vector3(1, 1, 0), Step), (new Vector3(-1, -1, 0), 0f) })
                 {
                     var owner = new GameObject("Falling");
                     owner.transform.position = place;
@@ -108,10 +96,6 @@ namespace LiberaFx.Unity.Editor
                     owner.SetActive(true);
                     Require(effect.Play() == NativeResult.Ok, "Play: " + effect.LastError);
                 }
-                // The plane z = 0 from (0, 0, 5) looking toward -z: view x = x, y = y, z = 5 - z; 90 degree view (as on Unreal).
-                const int size = 64;
-                var worldToView = new Matrix4x4(new Vector4(1, 0, 0, 0), new Vector4(0, 1, 0, 0), new Vector4(0, 0, -1, 0), new Vector4(0, 0, 5, 1));
-                if (!capture) LiberaFxSceneDepth.SetForTest(Enumerable.Repeat(5f, size * size).ToArray(), size, size, worldToView, 1, 1);
                 startTime = Time.time;
                 EditorApplication.update += Check;
             }
@@ -130,30 +114,24 @@ namespace LiberaFx.Unity.Editor
         static void Check()
         {
             // Batchmode does not render cameras on its own.
-            if (capture && Camera.main) Camera.main.Render();
+            if (Camera.main) Camera.main.Render();
             if (Time.time < startTime + 1.5f) return;
             EditorApplication.update -= Check;
             try
             {
-                var report = capture ? "depth: " + LiberaFxSceneDepth.Describe() + "\n" : "";
-                foreach (var (effect, ground) in effects) report += longSteps ? LongSteps(effect) : Fallen(effect, ground, report);
-                if (capture)
-                {
-                    report += GraphicsSettings.currentRenderPipeline == null ? BuiltInWays() : UrpWays();
-                    passed = report;
-                    first = Camera.main;
-                    first.enabled = false;
-                    var second = new GameObject("Second camera").AddComponent<Camera>();
-                    second.transform.SetPositionAndRotation(first.transform.position, first.transform.rotation);
-                    second.tag = "MainCamera";
-                    shown = second;
-                    change = 0;
-                    startFrame = Time.frameCount;
-                    EditorApplication.update += CheckChange;
-                    return;
-                }
-                File.WriteAllText(ResultPath, report + "PASS: Unity Scene Depth collision matches Unreal" + "\n");
-                Finish(null);
+                var report = "depth: " + LiberaFxSceneDepth.Describe() + "\n";
+                foreach (var (effect, ground) in effects) report += Fallen(effect, ground, report);
+                report += GraphicsSettings.currentRenderPipeline == null ? BuiltInWays() : UrpWays();
+                passed = report;
+                first = Camera.main;
+                first.enabled = false;
+                var second = new GameObject("Second camera").AddComponent<Camera>();
+                second.transform.SetPositionAndRotation(first.transform.position, first.transform.rotation);
+                second.tag = "MainCamera";
+                shown = second;
+                change = 0;
+                startFrame = Time.frameCount;
+                EditorApplication.update += CheckChange;
             }
             catch (Exception error) { Finish(error); }
         }
@@ -294,20 +272,6 @@ namespace LiberaFx.Unity.Editor
             var particles = new LiberaGpuParticle[gpu[0].Capacity];
             gpu[0].ReadbackForDiagnostics(particles);
             return particles.Where(p => p.Alive).ToArray();
-        }
-
-        // Kind (x) 0 falls onto the ground z = 0, 1 comes from behind it towards the camera, 2 flies away behind it (LongSpawn in
-        // Tests/SceneDepthTests.cs). Color.y = the hits so far.
-        static string LongSteps(LiberaFxEffect effect)
-        {
-            var alive = Alive(effect);
-            var kinds = Enumerable.Range(0, 3).Select(kind => alive.Where(p => Mathf.RoundToInt(p.Position.x) == kind).ToArray()).ToArray();
-            var report = string.Join(", ", alive.Select(p => $"({p.Position.x:F0}: z {p.Position.z:F4}, hits {p.Color.y})")) + "\n";
-            Require(alive.Length == 16 && kinds.All(kind => kind.Length > 0), "Every particle is alive, and there are three kinds: " + report);
-            Require(kinds[0].All(p => p.Position.z > 0 && p.Position.z < 2.4f && p.Color.y > 0), "No particle fell through the ground: " + report);
-            Require(kinds[1].Concat(kinds[2]).All(p => p.Color.y == 0), "A particle behind the ground is not caught: " + report);
-            Require(kinds[1].All(p => p.Position.z > 0) && Mathf.Abs(kinds[1][0].Position.z + 2 * kinds[2][0].Position.z + 2.7f) < 1e-3f, "The particles behind the ground fly on: " + report);
-            return report;
         }
 
         // What the effect's particles did, or an error when they did not fall onto the ground.

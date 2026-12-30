@@ -2,6 +2,7 @@ extends SceneTree
 
 # #326, a trial (docs/design/shared-contracts.md 8.7): an operator that is a shader function of the project runs in Godot.
 # - Without the project's interpreter a package with the operator is refused and names the node pack.
+# - A package that was exported with another table of the built-in instructions is refused and names their pack.
 # - With it the function gives the values of the built-in Smoothstep, which computes the same curve, and an effect without the
 #   operator gives the same particles on the larger interpreter as on the shipped one, bit for bit.
 # - A later version of the pack (8.8): with another function the package plays with the new values, one log line and the statistics say
@@ -11,6 +12,7 @@ extends SceneTree
 # Requires LIBERAFX_GODOT_TEST_HOOKS and a RenderingDevice.
 
 const GpuParticles := preload("res://gpu_particles.generated.gd")
+const Blocks := preload("res://package_blocks.generated.gd")
 const SETTING := "libera_fx/shaders/project_interpreter"
 const STEP := 1.0 / 60.0
 
@@ -47,11 +49,13 @@ func check(condition: bool, message: String) -> bool:
 	return condition
 
 
-func start(file: String) -> Variant:
+func start(file: String, table := "") -> Variant:
 	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	root.add_child(player)
 	var bytes := FileAccess.get_file_as_bytes("res://" + file)
 	bytes[28] = 0 # a root with GPU particles only is ended by hand, as in the other package smokes
+	if table != "" and not check(Blocks.rename(bytes, Blocks.LFGE, "GpuOperatorPack", "table", table) > 0, file + " names its table of instructions"):
+		return player
 	player.set_meta("result", player._play_package(bytes))
 	player.set_process_internal(false) # playing turns it on: the steps are made by hand
 	return player
@@ -75,8 +79,8 @@ func particles(file: String) -> PackedByteArray:
 	return state.to_byte_array()
 
 
-func refused(file: String, parts: Array) -> bool:
-	var player: Variant = start(file)
+func refused(file: String, parts: Array, table := "") -> bool:
+	var player: Variant = start(file, table)
 	var told: String = player.get_gpu_error()
 	if not check(player.get_meta("result") != 0, file + " must be refused"):
 		return false
@@ -127,6 +131,8 @@ func run() -> void:
 		if not check(GDExtensionManager.load_extension(EXTENSION) == GDExtensionManager.LOAD_STATUS_OK, "Extension library loaded"):
 			return
 	if not refused("project-own.lfxp", ["'studio.nodes.fx' 1.0.0 is not in this game's shaders", "LiberaFxConverter shaders --project"]):
+		return
+	if not refused("project-plain.lfxp", ["'libera.nodes.gpu' does not match this engine's shaders"], "00000000"):
 		return
 	var shipped: PackedByteArray = await particles("project-plain.lfxp")
 
