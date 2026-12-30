@@ -19,18 +19,6 @@ public static class LiberaFxParticleSpriteCameraVerification
     static string Report => Path.Combine(Output, "camera-verification.txt");
 
     const string Identity = "/Game/LiberaTests/ParticleSpriteAtlas.ParticleSpriteAtlas";
-    [Serializable]
-    class Manifest
-    {
-        public Program[] programs;
-    }
-
-    [Serializable]
-    class Program
-    {
-        public string nodeId;
-    }
-
     static readonly string[] Names =
     {
         "cpu-sequence",
@@ -137,9 +125,9 @@ public static class LiberaFxParticleSpriteCameraVerification
         Set(bindings, "renderAssets", new[] { new LiberaFxUnityRenderAssetBinding { assetIdentity = Identity, texture = atlas } });
         if (name.StartsWith("gpu"))
         {
-            var p = JsonUtility.FromJson<Manifest>(File.ReadAllText(Root + name + ".json")).programs[0];
+            var particle = LiberaFx.Unity.Editor.LiberaTestGpuPrograms.NodeIds(File.ReadAllBytes(Root + name + ".lfxp"))[0];
             // The atlas reaches the sprite through its material (the Engine Material on builtin:default-sprite-alpha).
-            Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = p.nodeId, spawnRate = 1, sizeScale = name == "gpu-disabled" ? 2 : 1 } });
+            Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = particle, spawnRate = 1, sizeScale = name == "gpu-disabled" ? 2 : 1 } });
         }
 
         var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
