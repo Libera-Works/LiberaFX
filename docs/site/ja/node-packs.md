@@ -179,7 +179,7 @@ LiberaFxConverter batch effects out --nodes nodes --project project.lfxsettings 
 1. パックのファイルで、`"graph"` の代わりに `"lsl": "StudioWobble"` と書きます。`typePolicy` は `FloatUnary` か `FloatBroadcast`、入力は `Float` を 1〜4 個です。
 2. パックの `shaders` フォルダーの `.lsl` ファイルに関数を書きます：`float StudioWobble(float time, float speed) { ... }`。名前は、プロジェクトの owner から始めます（`studio` なら `Studio`）。関数は数値を受け取って数値を返すだけで、パーティクルやテクスチャは読めません。
 3. プロジェクトのシェーダーを書き出します：`LiberaFxConverter shaders --project project.lfxsettings --nodes <フォルダー> --engine godot --outdir <Godot プロジェクトの中のフォルダー>`。Unity では `--engine unity --outdir <フォルダー>` とし、Unity プロジェクトの `Assets` の下の、`Resources` という名前のフォルダーを指定します。
-4. Godot では、プロジェクト設定 `libera_fx/shaders/project_interpreter` に、できた `libera-interpreter.json` を指定します。Unity は、できた 3 つのファイルを名前で見つけます：`LiberaProjectGpuParticle.compute`、`LiberaProjectGpuParticleD3D12.compute`（同じシェーダーの Direct3D 12 用）、`LiberaProjectInterpreter.json`。3 つとも残してください。書き出したゲームには、必要なものだけが入ります。
+4. Godot では、プロジェクト設定 `libera_fx/shaders/project_interpreter` に、できた `libera-interpreter.lfxshaders` を指定します。Unity は、できた 3 つのファイルを名前で見つけます：`LiberaProjectGpuParticle.compute`、`LiberaProjectGpuParticleD3D12.compute`（同じシェーダーの Direct3D 12 用）、`LiberaProjectShaders.bytes`。3 つとも残してください。書き出したゲームには、必要なものだけが入ります。
 
 **Unity で、関数を変えたあとのコンパイルにかかる時間**は、プロジェクトのグラフィックス API で変わります。待つのは、変えたあと最初に GPU のエフェクトを再生するときです。手元の PC では次のとおりです。
 

@@ -204,7 +204,7 @@ if ($LASTEXITCODE -ne 0) {
 入力 `WindDirection` からは `SetWindDirection`、Signal の `Lightning` からは `SendLightning` ができます。GDScript の関数は `set_wind_direction` と `send_lightning` です。出力は `Outputs` の下に入ります。
 GDScript の ID は `ID_` で始まります。名前を変えると古い名前はなくなるので、まだ使っている C++ と C# のコードはコンパイルできません。
 
-呼び出し方と、エンジンごとの一覧の置き場所は[ゲームでグローバルを使う](game-io.md#globals-in-the-game)にあります。
+呼び出し方と、エンジンごとの一覧の置き場所は[ゲームでグローバルを使う](game-io.md#globals-in-the-game)にあります。独自エンジンでは、`LiberaFxConverter globals-list --project <ファイル> --output <ファイル> [--verify]` が、ゲームの読むバイナリーの一覧を書き出します。
 
 終了コードは、**0＝書き出した、または最新だった、1＝`--verify` で古いファイルが見つかった、または処理に失敗した、2＝オプションの誤り**です。
 手で書いた項目などに `id` がないと失敗します。エディターで一覧を一度保存すると `id` が付きます。最新のファイルは書き直しません。

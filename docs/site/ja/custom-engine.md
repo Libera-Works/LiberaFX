@@ -322,7 +322,7 @@ C ABI では `libera_spawnable_host_create(bytes, size, maxActivePerTemplate, me
 ```c
 LiberaGlobalIoHandle globals;
 libera_global_io_create(&globals);
-libera_global_io_load_list(globals, settingsJson, settingsByteCount); /* project.lfxsettings。名前と初期値に使う */
+libera_global_io_load_list(globals, list, listByteCount, message, sizeof message); /* 名前と初期値。LiberaFxConverter globals-list で作る */
 libera_effect_world_set_global_io(world, globals);                    /* 1 つのストアを複数のワールドで使える */
 ```
 

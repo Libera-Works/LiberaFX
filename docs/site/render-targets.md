@@ -205,7 +205,7 @@ your texture each frame, `UnregisterRenderTarget(slot)` stops drawing it,
 **Libera Render Targets** has two settings:
 
 - **Project Asset:** your project's slots, when they differ from the
-  defaults. Import the editor's `project.lfxsettings` into the Content Browser
+  defaults, and its [globals](game-io.md#globals-in-the-game). Import the editor's `project.lfxsettings` into the Content Browser
   and choose the asset here. Reimport it after a change. The plugin adds it to
   a packaged game and loads it when the game starts; the game reads no JSON.
 - **Auto Create Default Slots** (on by default): each world binds every slot

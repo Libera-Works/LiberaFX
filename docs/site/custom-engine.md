@@ -322,7 +322,7 @@ Game code inspects ports, sets properties, fires Signals and controls stepping t
 ```c
 LiberaGlobalIoHandle globals;
 libera_global_io_create(&globals);
-libera_global_io_load_list(globals, settingsJson, settingsByteCount); /* project.lfxsettings, for names and initial values */
+libera_global_io_load_list(globals, list, listByteCount, message, sizeof message); /* names and initial values: LiberaFxConverter globals-list */
 libera_effect_world_set_global_io(world, globals);                    /* one store may serve several worlds */
 ```
 

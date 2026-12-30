@@ -226,7 +226,7 @@ An input `WindDirection` gives `SetWindDirection`, a signal `Lightning` gives
 `set_wind_direction` and `send_lightning`, and the ids start with `ID_`. After a rename the old name is gone, so C++ and C# code that still uses
 it does not compile.
 
-[Use globals in the game](game-io.md#globals-in-the-game) shows the calls and where each engine finds the list.
+[Use globals in the game](game-io.md#globals-in-the-game) shows the calls and where each engine finds the list. For an engine of your own, `LiberaFxConverter globals-list --project <file> --output <file> [--verify]` writes that list as the binary form that a game reads.
 
 Exit codes are **0** when the file was written or is up to date, **1** when
 `--verify` finds an old file or the command fails, and **2** for wrong options.

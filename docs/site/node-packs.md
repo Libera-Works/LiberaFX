@@ -179,7 +179,7 @@ When a formula is not enough, a node can call a function that you write in shade
 1. In the pack's file, write `"lsl": "StudioWobble"` instead of `"graph"`. `typePolicy` is `FloatUnary` or `FloatBroadcast`, with 1 to 4 `Float` inputs.
 2. Put the function into a `.lsl` file in the pack's `shaders` folder: `float StudioWobble(float time, float speed) { ... }`. Its name starts with the project's owner name (`studio` gives `Studio`). It gets numbers and gives a number; it cannot read particles or textures.
 3. Write the shaders of the project: `LiberaFxConverter shaders --project project.lfxsettings --nodes <folder> --engine godot --outdir <folder in the Godot project>`, or `--engine unity --outdir <folder>`, where the folder is named `Resources` and is under the Unity project's `Assets`.
-4. Godot: set the project setting `libera_fx/shaders/project_interpreter` to the `libera-interpreter.json` it wrote. Unity finds its three files by name: `LiberaProjectGpuParticle.compute`, `LiberaProjectGpuParticleD3D12.compute` (the same shader for Direct3D 12) and `LiberaProjectInterpreter.json`. Keep all three. An exported game gets what it needs of them.
+4. Godot: set the project setting `libera_fx/shaders/project_interpreter` to the `libera-interpreter.lfxshaders` it wrote. Unity finds its three files by name: `LiberaProjectGpuParticle.compute`, `LiberaProjectGpuParticleD3D12.compute` (the same shader for Direct3D 12) and `LiberaProjectShaders.bytes`. Keep all three. An exported game gets what it needs of them.
 
 **How long Unity compiles this shader** when a function changed depends on the project's graphics API. The wait comes when the first GPU effect plays after the change. On our computer:
 

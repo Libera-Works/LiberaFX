@@ -402,9 +402,12 @@ Add the generated file to the game's code, and tell the plugin where the list is
 
 | Engine | The list `project.lfxsettings` |
 | --- | --- |
-| Unreal | **Project Settings ▸ Plugins ▸ Libera Global Game I/O ▸ List File**. For a packaged game, keep the file in a folder below *Content* that is in **Additional Non-Asset Directories to Package**. |
+| Unreal | Import it into the Content Browser and choose the asset in **Project Settings ▸ Plugins ▸ Libera Render Targets ▸ Project Asset**. Reimport it after a change. The plugin adds it to a packaged game. |
 | Unity | Put it into a folder named *Resources*, with its name unchanged. |
-| Godot | **Project Settings ▸ Libera Fx ▸ Runtime ▸ Project Settings File**. The export takes the file along while the LIBERA FX plugin is enabled. |
+| Godot | **Project Settings ▸ Libera Fx ▸ Runtime ▸ Project Settings File**. The export adds what the game needs of it while the LIBERA FX plugin is enabled. |
+| Your own engine | `LiberaFxConverter globals-list --project project.lfxsettings --output globals.bytes`, and `libera_global_io_load_list` in the game. |
+
+The game reads no JSON: the import or the export turns the file into a small binary list and names an entry that is wrong. To give the game another list, pass what `LiberaFxGlobalList.Convert` (Unity editor), `LiberaFxGlobals.convert_list` (Godot) or the command above made to `SetList` or `set_list`.
 
 Without the list each effect brings its own globals with it: a global has a value and can be set once an effect that uses it has started.
 

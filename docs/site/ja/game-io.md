@@ -392,9 +392,12 @@ GPU のプログラムも、CPU と同じく前のステップからの Emitter 
 
 | エンジン | 一覧 `project.lfxsettings` の置き場所 |
 | --- | --- |
-| Unreal | **Project Settings ▸ Plugins ▸ Libera Global Game I/O ▸ List File** で指定します。パッケージしたゲームで使うには、*Content* の下で、**Additional Non-Asset Directories to Package** に入っているフォルダーに置きます。 |
+| Unreal | コンテンツブラウザーにインポートし、できたアセットを **Project Settings ▸ Plugins ▸ Libera Render Targets ▸ Project Asset** で選びます。変更したら再インポートします。パッケージしたゲームには、プラグインが入れます。 |
 | Unity | *Resources* という名前のフォルダーに、ファイル名を変えずに置きます。 |
-| Godot | **Project Settings ▸ Libera Fx ▸ Runtime ▸ Project Settings File** で指定します。LIBERA FX プラグインが有効なら、書き出しにも含まれます。 |
+| Godot | **Project Settings ▸ Libera Fx ▸ Runtime ▸ Project Settings File** で指定します。LIBERA FX プラグインが有効なら、ゲームに必要な分が書き出しに入ります。 |
+| 独自エンジン | `LiberaFxConverter globals-list --project project.lfxsettings --output globals.bytes` で作り、ゲームでは `libera_global_io_load_list` に渡します。 |
+
+ゲームは JSON を読みません。インポートや書き出しのときに小さなバイナリーの一覧に変え、間違った項目があればそこで名前を知らせます。別の一覧をゲームに渡すときは、`LiberaFxGlobalList.Convert`（Unity のエディター側）、`LiberaFxGlobals.convert_list`（Godot）、または上のコマンドで作ったものを `SetList`／`set_list` に渡します。
 
 一覧がなくても、エフェクトが自分のグローバルを持ってきます。その場合、グローバルの値を読んだり決めたりできるのは、それを使うエフェクトが一度始まってからです。
 
