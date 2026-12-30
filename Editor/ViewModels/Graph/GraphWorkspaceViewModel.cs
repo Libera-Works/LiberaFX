@@ -618,7 +618,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
             RefreshInlineReadOnlyState();
             FollowCardDisplay();
             QueuePictureProblems();
-            if (_drawnBoxes.Count > 0) RefreshTypeDiagnostics(); // the box may be edited in a graph below this one
+            if (_drawnBoxes.Count > 0 || TextCapacityNeedsRefresh()) RefreshTypeDiagnostics(); // the box or Text may be edited in another graph
         };
         }
 
@@ -773,6 +773,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         foreach (var (nodeId, system) in EmitterMatrixHints.Of(snapshot, _document.CreateSnapshot))
             if (byId.TryGetValue(nodeId, out var target)) problems.Add(new GraphProblemViewModel(target, LocalizationService.Shared.Get(EmitterMatrixHints.TextKey, system.Name)));
         problems.AddRange(CurveUniformProblems(snapshot, byId));
+        problems.AddRange(TextCapacityProblems(snapshot, byId));
         // #455: a fluid that names a Field it cannot see in Pushed by (a compile error too).
         foreach (var (nodeId, fluid, field) in UnknownFluidPushes(snapshot))
             if (byId.TryGetValue(nodeId, out var target)) problems.Add(new GraphProblemViewModel(target, LocalizationService.Shared.Get("Fluid.PushedBy.Unknown", fluid, field)));

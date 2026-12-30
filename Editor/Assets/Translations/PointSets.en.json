@@ -149,6 +149,7 @@
   "PointSet.Domain.Curve": "Curve (at u)",
   "PointSet.Domain.Sweep": "Curve sweep (over time)",
   "PointSet.UniformWithRate": "{0}: \"Curve uniform (for bursts)\" spreads the particles that are born in one step, but the Emission of {1} has a rate. Only a few are born in each step, so they always come from the same few places of the curve. For a rate choose \"Surface (by area)\", which takes any place on the curve, or \"Curve sweep (over time)\", which follows the curve.",
+  "PointSet.TextCapacity": "{0}: Text Point Set '{1}' has {2} points, which is more than this system's Capacity ({3}). Particles past the limit are not spawned, so part of the text is missing. Raise Capacity to at least {2}, or raise Spacing on the Text card.",
   "PointSet.Domain.Uniform": "Curve uniform (for bursts)",
   "PointSet.Duration": "Sweep seconds",
   "PointSet.Attribute.Binormal": "Binormal",

@@ -25,9 +25,13 @@ public sealed class TextPointSource : IBakedPointSource
         [new("Letter", 1), new("Line", 1), new("LetterPlace", 2), new("LetterCenter", 3), new("Outline", 1), new("Along", 1)];
 
     // A compile runs after every edit of the effect; the text is mostly the same.
-    private const int Kept = 8;
+    private const int Kept = 8, KeptCounts = 256;
     private static readonly Lock Gate = new();
     private static readonly Dictionary<string, byte[]> Made = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, int?> PointCounts = new(StringComparer.Ordinal);
+    private static int _bakedBuilds;
+
+    internal static int BakedBuilds => Volatile.Read(ref _bakedBuilds);
 
     public string Kind => TextKind;
 
@@ -96,9 +100,43 @@ public sealed class TextPointSource : IBakedPointSource
 
     private static string Say(double value) => value.ToString("0.#####", CultureInfo.InvariantCulture);
 
+    /// <summary>Cached number of points a Text card makes, or null when the points cannot be known (curves, empty, invalid or too many).</summary>
+    public static int? PointCount(GraphNodeSnapshot node)
+    {
+        if (!IsText(node) || IsCurves(node)) return null;
+        var key = ParametersKey(node);
+        lock (Gate)
+        {
+            if (PointCounts.TryGetValue(key, out var known)) return known;
+            if (Made.TryGetValue(key, out var cached))
+            {
+                var counted = CountOf(cached);
+                CacheCount(key, counted);
+                return counted;
+            }
+        }
+        int? count;
+        try { count = CountOf(Bytes(node, node.Name)); }
+        catch (InvalidDataException) { count = null; }
+        lock (Gate) CacheCount(key, count);
+        return count;
+    }
+
+    private static string ParametersKey(GraphNodeSnapshot node) =>
+        Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(
+            (node.Parameters ?? []).Where(p => p.Id != "$pointSetLibrary").OrderBy(p => p.Id, StringComparer.Ordinal).ToArray())));
+
+    private static int CountOf(byte[] bytes) => BakeFile.Read(bytes).Values.Length / BakeFile.PointChannels;
+
+    private static void CacheCount(string key, int? count)
+    {
+        if (PointCounts.Count >= KeptCounts) PointCounts.Clear();
+        PointCounts[key] = count;
+    }
+
     private static byte[] Bytes(GraphNodeSnapshot node, string set)
     {
-        var key = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(node.Parameters)));
+        var key = ParametersKey(node);
         lock (Gate)
             if (Made.TryGetValue(key, out var known)) return known;
         var bytes = Make(node, set);
@@ -138,6 +176,7 @@ public sealed class TextPointSource : IBakedPointSource
 
     private static byte[] Make(GraphNodeSnapshot node, string set)
     {
+        Interlocked.Increment(ref _bakedBuilds);
         var settings = Read(node, set);
         var spacing = Number(node, "spacing", 0.00001, 1000, set, "Spacing");
         var (outline, fill) = Choice(node, "points") switch
