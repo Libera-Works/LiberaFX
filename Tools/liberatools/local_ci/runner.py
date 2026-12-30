@@ -94,6 +94,7 @@ def _land_run(ci: Ci, requests: list[dict]) -> None:
     branch = requests[0]['branch']
     folder = _new_run(ci)
     active = [request for request in requests if request['branch'] == branch]
+    _back_to_the_queue(ci, 'testing', why='its run ended without a word about it; tested again from the start')   # #585
     for request in active:
         store.set_state(ci, request['id'], 'testing', run=folder.name)
     ci.log(f"Run {folder.name}: requests {', '.join(request['id'] for request in active)} for {branch}")
@@ -107,7 +108,8 @@ def _failed(ci: Ci, what: str, names: list[str], error: Exception, run: str) -> 
     """A run that could not decide: its requests wait again when it goes away by itself, else somebody has to look."""
     later = isinstance(error, CannotRun) and error.later
     ci.log(f"{what}: {'back to waiting' if later else 'held'} - {error}" + ('' if isinstance(error, CannotRun) else f'\n{traceback.format_exc()}'))
-    for name in names:
+    taken_in = [request['id'] for request in ci.requests('testing') if request['run'] == run]   # repairs that came later (#585)
+    for name in dict.fromkeys([*names, *taken_in]):
         if ci.request(name)['state'] in ('testing', 'running'):
             store.set_state(ci, name, 'waiting' if later else 'held', f'{error} (run {run})', run)
 
@@ -280,6 +282,15 @@ def _measure(ci: Ci, request: dict, folder: RunFolder) -> None:
 
 
 # --- The loop --------------------------------------------------------------------------------------------------------------
+def _back_to_the_queue(ci: Ci, *states: str, why: str) -> None:
+    """Requests in these states that no run works on wait again. A written candidate has its own way to go on."""
+    tested = {entry['id'] for candidate in git.green_candidates(ci) for entry in store.listed(candidate['requests'])}
+    for request in ci.requests(*states):
+        if request['id'] not in tested:
+            ci.log(f"Request {request['id']} was in a run that did not end; it starts again")
+            store.set_state(ci, request['id'], 'waiting', why)
+
+
 def _restore(ci: Ci) -> None:
     """What an earlier runner left half done goes back to the queue. Only a written candidate file counts as tested."""
     child = (store.read_json(ci.root / 'runner.json') or {}).get('child')
@@ -288,13 +299,8 @@ def _restore(ci: Ci) -> None:
         tests.stop_program(child['pid'])
     for folder in (ci.root / 'requests').glob('new-*'):
         build.remove_folder(ci, folder)
-    green = git.green_candidates(ci)
-    tested = {entry['id'] for candidate in green for entry in store.listed(candidate['requests'])}
-    for request in ci.requests('testing', 'running'):
-        if request['id'] not in tested:
-            ci.log(f"Request {request['id']} was in a run that did not end; it starts again")
-            store.set_state(ci, request['id'], 'waiting', 'the runner stopped in the middle; tested again from the start')
-    for candidate in green:
+    _back_to_the_queue(ci, 'testing', 'running', why='the runner stopped in the middle; tested again from the start')
+    for candidate in git.green_candidates(ci):
         if any(ci.request(entry['id'])['state'] == 'testing' for entry in store.listed(candidate['requests'])):
             landing.publish(ci, candidate)
 

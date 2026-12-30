@@ -447,6 +447,35 @@ def a_repair_during_the_run(world: World) -> None:
     check(f'godot:b by request {c}' in (world.root / f'requests/{a}/result.txt').read_text(encoding='utf-8'), 'and the text')
 
 
+def a_repair_in_a_run_that_stops(world: World) -> None:
+    """#585: a run that ends without a verdict gives back every request it holds, also a repair that it took in later."""
+    world.config(collectMinutes=60)   # what goes back stays in the queue until 'now'
+    world.change('one', {'features/b.txt': 'BROKEN GATE\n'})
+    a, runner = world.submit('one'), world.start_runner()
+    world.good('now')
+    wait_until(lambda: world.calls(), 'the candidate is tested')
+    world.change('two', {'features/b.txt': 'fine again\n', 'features/c.txt': 'MEMORY\n'}, 'one')
+    b = repairs(world, 'two', 'godot:b')
+    go(world, 1)
+    wait_until(lambda: 'out of memory' in world.detail(a), 'the candidate with the repair is stopped for memory')
+    wait_until(lambda: world.state(b) != 'testing', 'the repair does not stay behind')
+    check(world.state(a) == world.state(b) == 'waiting' and 'out of memory' in world.detail(b), f'both wait: {world.state(a)}, {world.state(b)}, {world.detail(b)}')
+    # One that was left behind all the same is found by the next run of the same runner.
+    for name in (b, a):   # b stands on a
+        world.good('cancel', '--id', name)
+    world.change('three', {'features/d.txt': BETTER})
+    c = world.submit('three')
+    world.write(world.root, {f'requests/{c}/state.json': '{ "state": "testing", "detail": "", "run": "20200101-000000", "updated": "" }'})
+    world.change('four', {'features/a.txt': BETTER})
+    d = world.submit('four')
+    world.good('now')
+    wait_until(lambda: world.state(d) == 'green', 'the next run ends')
+    world.good('now')
+    wait_until(lambda: world.state(c) == 'green', 'the lost request is tested after it')
+    world.stop_runner(runner)
+    check(f'Request {c} was in a run that did not end' in world.told(), 'the log says it')
+
+
 def a_repair_during_the_search(world: World) -> None:
     # It comes while the search is on: the step that runs is the last one. What the search had found is kept.
     world.config(collectMinutes=0)
@@ -1586,7 +1615,7 @@ def the_scripts_change(world: World) -> None:
 
 SCENARIOS = {function.__name__.replace('_', ' '): function for function in (
     conflict_at_submit, a_merge_commit_at_submit, conflict_of_stacked_work, green_lands_after_review, change_that_needs_no_test, one_of_three_is_bad, equally_likely_requests_are_halved, rejected_during_the_search, two_rejected_and_a_restart, a_failure_shows_while_the_run_goes_on, a_file_in_no_feature, a_gap_at_submit, the_real_check_apart, called_from_another_checkout, the_check_breaks,
-    a_gap_that_shows_late, retest_affected_only, a_repair_after_a_stop, a_repair_during_the_run, a_repair_during_the_search, a_repair_that_is_none, a_repair_of_one_of_two, a_suite_beside_a_single_test, a_held_run, the_same_requests_again, a_chain_of_repairs, a_stopped_run, nothing_is_kept_in_doubt, another_batch_head, new_tests_run, names_of_new_tests, two_bad_ones_two_suites, clash_and_new_test, older_failure, broken_before_every_test,
+    a_gap_that_shows_late, retest_affected_only, a_repair_after_a_stop, a_repair_during_the_run, a_repair_in_a_run_that_stops, a_repair_during_the_search, a_repair_that_is_none, a_repair_of_one_of_two, a_suite_beside_a_single_test, a_held_run, the_same_requests_again, a_chain_of_repairs, a_stopped_run, nothing_is_kept_in_doubt, another_batch_head, new_tests_run, names_of_new_tests, two_bad_ones_two_suites, clash_and_new_test, older_failure, broken_before_every_test,
     a_fixture_step_that_fails_once,
     an_engine_suite_without_tests, pre_release_suites_are_refused, logs_of_the_compile_suites, a_skip_fails_alone_too, unreal_run_to_its_end, intermittent_failure, intermittent_beside_a_bad_one, crash_in_the_middle, half_done_run_starts_again,
     batch_moved_meanwhile, taken_back_after_green, handed_in_again_after_green, stacked_work, collecting_and_try_runs, a_try_on_the_batch, no_runner_held_timing, withdrawn_while_it_waits_for_a_lock, a_timing_waits_for_landings,
@@ -1596,6 +1625,8 @@ SCENARIOS = {function.__name__.replace('_', ' '): function for function in (
 
 # file, text, what it becomes, the scenario that must notice, what is broken
 MUTATIONS = [
+    ('runner', "[*names, *taken_in]", "names", a_repair_in_a_run_that_stops, 'a repair stays behind when its run stops'),
+    ('runner', "    _back_to_the_queue(ci, 'testing', why='its run", "    str('its run", a_repair_in_a_run_that_stops, 'a lost request is never found'),
     ('runner', "    ci.patient = True\n", "", a_busy_queue, 'the runner gives up on a busy queue'),
     ('tests', "engine_lock.compiles_first(), ", "", its_compiles_come_first, 'the compiles of the CI wait behind those of agents'),
     ('tests', "'MSBUILDDISABLENODEREUSE': '1', ", "", build_nodes_of_its_own, 'the CI shares build nodes'),
