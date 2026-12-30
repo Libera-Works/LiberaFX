@@ -1204,6 +1204,7 @@ internal static class Program
         }
         if (args is ["--effect-language"])
         {
+            EffectExpressionTests.Run();
             EffectLanguageTests.Run();
             return;
         }

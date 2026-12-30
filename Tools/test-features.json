@@ -479,6 +479,7 @@
       "paths": [
         "Converter/Compiler/Language/**",
         "Tests/EffectLanguageTests.cs",
+        "Tests/EffectExpressionTests.cs",
         "Tests/ProjectTextTests.cs",
         "Tests/SaveBesideWindowTests.cs",
         "Editor/Services/Project/ProjectFileService.cs",
