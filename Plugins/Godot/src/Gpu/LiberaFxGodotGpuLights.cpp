@@ -40,23 +40,23 @@ auto recordGpuLights(RenderingDevice& device, Emitter& emitter) -> bool
 
 namespace {
 
-// Effect world to the GPU root's world: the coordinate basis, then the instance origin (#144 stage 5).
-auto rowsToWorld(const Emitter& emitter, const Node3D& root) -> Transform3D
+// Effect world to Godot's world: the coordinate basis, then the instance origin (#144 stage 5). The owner's transform is in the rows already.
+auto rowsToWorld(const Emitter& emitter) -> Transform3D
 {
     const auto& e = emitter.effectToHost;
-    return root.get_global_transform() * Transform3D(Basis(Vector3(e[0], e[4], e[8]), Vector3(e[1], e[5], e[9]), Vector3(e[2], e[6], e[10])),
+    return Transform3D(Basis(Vector3(e[0], e[4], e[8]), Vector3(e[1], e[5], e[9]), Vector3(e[2], e[6], e[10])),
         Vector3(static_cast<real_t>(e[3] + emitter.originHost[0]), static_cast<real_t>(e[7] + emitter.originHost[1]),
             static_cast<real_t>(e[11] + emitter.originHost[2])));
 }
 
-auto readRows(const Emitter& emitter, const Node3D& root, const std::vector<float>& values) -> draw::LightRows
+auto readRows(const Emitter& emitter, const std::vector<float>& values) -> draw::LightRows
 {
     auto rows = draw::LightRows{};
     rows.values = values.data();
     rows.stride = emitter.renderStride;
     rows.count = values.size() / rows.stride;
     for (auto slot = std::size_t{}; slot < rows.slots.size(); ++slot) rows.slots[slot] = emitter.modelSlots[slot];
-    const auto toWorld = rowsToWorld(emitter, root);
+    const auto toWorld = rowsToWorld(emitter);
     for (auto row = 0; row < 3; ++row)
     {
         for (auto column = 0; column < 3; ++column) rows.toWorld[static_cast<std::size_t>(row * 4 + column)] = toWorld.basis.rows[row][column];
@@ -82,7 +82,7 @@ auto placeGpuLights(Emitter& emitter, Node3D& root, bool visible) -> Result
     auto rows = draw::LightRows{};
     if (takeRows(state, state.taken, &input.ticket) && emitter.renderStride != 0 && root.is_inside_tree())
     {
-        rows = readRows(emitter, root, state.taken);
+        rows = readRows(emitter, state.taken);
         input.rows = &rows;
     }
     if (const auto result = state.card->update(input); result != Result::Ok) return result;
@@ -101,7 +101,7 @@ auto placeGpuLights(Emitter& emitter, Node3D& root, bool visible) -> Result
             shown.capacity = static_cast<std::uint32_t>(emitter.capacity);
             shown.stride = emitter.renderStride;
             for (auto slot = std::size_t{}; slot < shown.slots.size(); ++slot) shown.slots[slot] = emitter.modelSlots[slot];
-            shown.toWorld = rowsToWorld(emitter, root);
+            shown.toWorld = rowsToWorld(emitter);
             fake_lights::show(*state.fake, root, state.key, emitter.sort.viewLayer, shown, state.box, input.unitsPerMetre);
         }
         else fake_lights::hide(*state.fake);

@@ -53,16 +53,15 @@ void placeRows(Emitter& emitter, Node3D& root, GpuDecalState& state)
     if (!takeRows(state, rows)) return;
     const auto stride = static_cast<std::size_t>(emitter.renderStride);
     const auto& slots = emitter.modelSlots; // position, xAxis, yAxis, zAxis, size, color (the model renderer's order)
-    // Effect world to the GPU root's space: the coordinate basis, then the instance origin (#144 stage 5).
+    // Effect world to Godot's world: the coordinate basis, then the instance origin (#144 stage 5). The owner's transform is in the rows already.
     const auto& e = emitter.effectToHost;
-    const auto toHost = Transform3D(Basis(Vector3(e[0], e[4], e[8]), Vector3(e[1], e[5], e[9]), Vector3(e[2], e[6], e[10])),
+    const auto toWorld = Transform3D(Basis(Vector3(e[0], e[4], e[8]), Vector3(e[1], e[5], e[9]), Vector3(e[2], e[6], e[10])),
         Vector3(static_cast<real_t>(e[3] + emitter.originHost[0]), static_cast<real_t>(e[7] + emitter.originHost[1]),
             static_cast<real_t>(e[11] + emitter.originHost[2])));
     auto* server = RenderingServer::get_singleton();
     if (!server) return;
     const auto world = root.get_world_3d();
     const auto scenario = world.is_valid() ? world->get_scenario() : RID{};
-    const auto rootTransform = root.get_global_transform();
     auto shown = std::uint32_t{};
     for (auto row = std::size_t{}; stride > 0 && row + stride <= rows.size(); row += stride)
     {
@@ -85,7 +84,7 @@ void placeRows(Emitter& emitter, Node3D& root, GpuDecalState& state)
             state.placed.emplace_back();
             state.sizes.emplace_back();
         }
-        const auto placed = rootTransform * (toHost * decal_box::transformOf(box));
+        const auto placed = toWorld * decal_box::transformOf(box);
         decal_box::setColor(*server, state.decals[shown], decal_box::colorOf(box), state.tint);
         server->instance_set_scenario(state.instances[shown], scenario);
         decal_box::place(*server, state.decals[shown], state.instances[shown], state.sizes[shown], placed);
