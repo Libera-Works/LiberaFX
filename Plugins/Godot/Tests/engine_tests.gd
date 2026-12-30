@@ -334,10 +334,8 @@ void fragment() { ALBEDO = LiberaOutput(Color.rgb); }"
 	return ""
 
 
-# All effects go on together. The seconds as a float, which is what the other engines give: Core counts 1/60 as one tick more than
-# the double (#623), so something that is over exactly at the end of a step would otherwise be over one step apart.
+# All effects go on together.
 func advance(seconds: float) -> int:
-	seconds = PackedFloat32Array([seconds])[0]
 	var playing := players.filter(func(player: Variant) -> bool: return player.is_playing())
 	if playing.size() < 2:
 		return playing[0]._advance(seconds) if playing else 0

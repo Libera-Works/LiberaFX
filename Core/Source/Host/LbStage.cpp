@@ -60,6 +60,7 @@ auto Stage::add(EffectWorld& world, Player& player, const StageAdd& add) noexcep
         if (const auto result = host->setTimeScale(add.timeScale); result != Result::Ok) return player.fail(result, nullptr);
     try { stage.added.push_back({&player, &world, add}); }
     catch (...) { return Result::InsufficientWork; }
+    stage.added.back().values.delta = stage.frameLength(add.delta);
     player.added_ = true;
     return Result::Ok;
 }
@@ -130,7 +131,7 @@ auto Stage::beginFrame(EffectWorld& world, double worldDelta, StageItem*& items,
     count = 0;
     if (!stage.takesCalls()) return Result::Busy;
     if (!std::isfinite(worldDelta) || worldDelta < 0) return Result::InvalidArgument;
-    if (const auto result = stage.begin(world, worldDelta); result != Result::Ok) return result;
+    if (const auto result = stage.begin(world, stage.frameLength(worldDelta)); result != Result::Ok) return result;
     try { stage.items.reserve(stage.added.size()); }
     catch (...) { return Result::InsufficientWork; }
     auto left = std::size_t{};
@@ -146,7 +147,7 @@ auto Stage::beginFrame(EffectWorld& world, double worldDelta, StageItem*& items,
         if (!player->host() || player->held_ || (player->paused_ && !player->over())) continue; // the game has stopped it since
         const auto holds = player->paused_ || added.values.flags == kLbFrameHold; // paused and over: only its end is told
         const auto delta = holds ? 0 : added.values.delta;
-        stage.items.push_back({player, player->user_, player->host(), player->elapsed_ + delta, delta, Result::NotReady, player->play_,
+        stage.items.push_back({player, player->user_, player->host(), ticks::add(player->elapsed_, delta), delta, Result::NotReady, player->play_,
                                holds ? kLbFrameHold : added.values.flags, added.values.scene});
     }
     stage.added.resize(left);
@@ -172,6 +173,7 @@ auto Stage::beginStep(EffectWorld& world, Player* const* players, std::size_t pl
         if (!players[i]->host()) return Result::NotReady;
         if (players[i]->held_ || !players[i]->host()->supportsSharedExecution()) return Result::Busy;
     }
+    delta = stage.frameLength(delta);
     // Drawing can call the game too (a node or component that is made): a step now would take the items away from the engine.
     if (stage.open && stage.drawing) return Result::Busy;
     // Inside a handler the frame that is told goes on.
@@ -191,7 +193,7 @@ auto Stage::beginStep(EffectWorld& world, Player* const* players, std::size_t pl
         for (auto i = std::size_t{}; i < playerCount; ++i)
         {
             auto& player = *players[i];
-            stage.items.push_back({&player, player.user_, player.host(), player.elapsed_ + (flags == kLbFrameHold ? 0 : delta),
+            stage.items.push_back({&player, player.user_, player.host(), ticks::add(player.elapsed_, flags == kLbFrameHold ? 0 : delta),
                                    flags == kLbFrameHold ? 0 : delta, Result::NotReady, player.play_, flags, 0});
         }
     }
