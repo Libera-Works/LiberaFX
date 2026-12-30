@@ -7,6 +7,13 @@
 #include <cmath>
 #include <cstdint>
 
+// Always inlined: as calls, the vectors go through memory and a contact takes up to twice as long.
+#if defined(_MSC_VER)
+#define LIBERAFX_CONSTRAINT_INLINE __forceinline
+#else
+#define LIBERAFX_CONSTRAINT_INLINE inline __attribute__((always_inline))
+#endif
+
 namespace liberafx::constraint_formula
 {
 using gpu_reference::abs;
@@ -47,13 +54,13 @@ inline double lerp(double a, double b, double t) noexcept { return a + (b - a) *
 inline bool isfinite(double v) noexcept { return std::isfinite(v); }
 inline double saturate(double v) noexcept { return clamp(v, 0.0, 1.0); }
 
-template <typename Real> inline Float3<Real> LiberaConstraintDirection(const Float3<Real>& a) noexcept
+template <typename Real> LIBERAFX_CONSTRAINT_INLINE Float3<Real> LiberaConstraintDirection(const Float3<Real>& a) noexcept
 {
     Real size = length(a);
     return size > Real(9.999999974752427e-7) ? a * (Real(1.0) / (size > Real(9.999999974752427e-7) ? size : Real(9.999999974752427e-7))) : Float3<Real>(Real(0.0), Real(1.0), Real(0.0));
 }
 
-template <typename Real> inline Float4<Real> LiberaConstraintContact(uint kind, bool inside, const Float3<Real>& position, const Float3<Real>& center, const Float3<Real>& size) noexcept
+template <typename Real> LIBERAFX_CONSTRAINT_INLINE Float4<Real> LiberaConstraintContact(uint kind, bool inside, const Float3<Real>& position, const Float3<Real>& center, const Float3<Real>& size) noexcept
 {
     Float3<Real> local = position - center;
     if (kind == 0u)
@@ -83,7 +90,7 @@ template <typename Real> inline Float4<Real> LiberaConstraintContact(uint kind, 
     return isOutside ? Float4<Real>(outside * (Real(1.0) / (isOutside ? gap : Real(9.999999974752427e-7))), gap) : Float4<Real>(face, -least);
 }
 
-template <typename Real> inline Float3<Real> LiberaConstraintPushOut(const Float3<Real>& x, const Float4<Real>& contact, Real radius) noexcept
+template <typename Real> LIBERAFX_CONSTRAINT_INLINE Float3<Real> LiberaConstraintPushOut(const Float3<Real>& x, const Float4<Real>& contact, Real radius) noexcept
 {
     if (contact.w < radius)
     {
@@ -93,14 +100,14 @@ template <typename Real> inline Float3<Real> LiberaConstraintPushOut(const Float
     return x;
 }
 
-template <typename Real> inline Float3<Real> LiberaConstraintFriction(const Float3<Real>& start, const Float3<Real>& x, const Float3<Real>& carried, const Float3<Real>& normal, Real share) noexcept
+template <typename Real> LIBERAFX_CONSTRAINT_INLINE Float3<Real> LiberaConstraintFriction(const Float3<Real>& start, const Float3<Real>& x, const Float3<Real>& carried, const Float3<Real>& normal, Real share) noexcept
 {
     Float3<Real> slide = x - start - carried;
     Real part = dot(slide, normal);
     return x - (slide - normal * part) * share;
 }
 
-template <typename Real> inline Float4<Real> LiberaConstraintLinkStep(const Float3<Real>& d, Real len, Real rest, Real wi, Real wj, Real alpha, Real relaxation, Real multiplier) noexcept
+template <typename Real> LIBERAFX_CONSTRAINT_INLINE Float4<Real> LiberaConstraintLinkStep(const Float3<Real>& d, Real len, Real rest, Real wi, Real wj, Real alpha, Real relaxation, Real multiplier) noexcept
 {
     if (!(len > Real(0.0))) return Float4<Real>(Real(0.0), Real(0.0), Real(0.0), Real(0.0));
     Real denominator = wi + wj + alpha;
@@ -110,3 +117,5 @@ template <typename Real> inline Float4<Real> LiberaConstraintLinkStep(const Floa
     return Float4<Real>((wi * delta) * d / len, delta);
 }
 } // namespace liberafx::constraint_formula
+
+#undef LIBERAFX_CONSTRAINT_INLINE

@@ -382,6 +382,9 @@ def render_constraint_cpu(functions: list[dict]) -> str:
     lines = [CONSTRAINT_NOTE, "#pragma once", "",
              '#include "../Math/LbFloatPolicy.h"', '#include "../Gpu/LbLslCpp.h"', "",
              "#include <cmath>", "#include <cstdint>", "",
+             "// Always inlined: as calls, the vectors go through memory and a contact takes up to twice as long.",
+             "#if defined(_MSC_VER)", "#define LIBERAFX_CONSTRAINT_INLINE __forceinline", "#else",
+             "#define LIBERAFX_CONSTRAINT_INLINE inline __attribute__((always_inline))", "#endif", "",
              "namespace liberafx::constraint_formula", "{",
              "using gpu_reference::abs;", "using gpu_reference::ceil;", "using gpu_reference::clamp;",
              "using gpu_reference::cross;", "using gpu_reference::dot;", "using gpu_reference::Float2;",
@@ -407,14 +410,14 @@ def render_constraint_cpu(functions: list[dict]) -> str:
              "inline double saturate(double v) noexcept { return clamp(v, 0.0, 1.0); }"]
     for function in functions:
         params = ", ".join(f"{PLAIN_TYPES[kind]} {name}" for kind, name in function["parameters"])
-        header = f"template <typename Real> inline {PLAIN_RESULTS[function['result']]} {function['name']}({params}) noexcept"
+        header = f"template <typename Real> LIBERAFX_CONSTRAINT_INLINE {PLAIN_RESULTS[function['result']]} {function['name']}({params}) noexcept"
         body = function["body"]
         if len(body) == 1:
             _, _, rest = body[0].partition(")")
             lines += ["", header + template_cpp(rest)]
         else:
             lines += ["", header, *(template_cpp(line) for line in body[1:])]
-    return "\n".join(lines + ["} // namespace liberafx::constraint_formula", ""])
+    return "\n".join(lines + ["} // namespace liberafx::constraint_formula", "", "#undef LIBERAFX_CONSTRAINT_INLINE", ""])
 
 
 def render_constraint_gpu(functions: list[dict]) -> str:
