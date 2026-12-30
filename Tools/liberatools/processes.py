@@ -171,6 +171,30 @@ def stop_tree(root: int, keep: tuple[str, ...] = ()) -> None:
         stop(pid, since)
 
 
+def stop_left_over(root: int, seconds: float) -> list[str]:
+    """What a process that ended (the caller still holds its Popen) left running under it gets so many seconds to end by itself, as a
+    crash reporter does, and is then stopped. Programs that others use too (is_shared) go on. Returns the names of the stopped.
+    Windows only: elsewhere a child of a process that ended belongs to nobody, and is not found."""
+    if not WINDOWS:
+        return []
+    deadline, found = time.monotonic() + seconds, {}
+    while True:
+        # Kept from look to look: when one in the middle ends, those under it can no longer be found from the root.
+        for top in [root, *found]:
+            for pid, since in _family(top, ()).items():
+                if pid != root and since and pid not in found and not is_shared(pid, _windows_list().get(pid, (0, ''))[1]):
+                    found[pid] = since
+        found = {pid: since for pid, since in found.items() if start_time(pid) == since}
+        if not found or time.monotonic() >= deadline:
+            break
+        time.sleep(0.25)
+    listed = _windows_list()
+    names = [f"{listed.get(pid, (0, '?'))[1]} ({pid})" for pid in found]
+    for pid, since in reversed(found.items()):
+        stop(pid, since)
+    return names
+
+
 @contextlib.contextmanager
 def children_end_with_me() -> Iterator[None]:
     """Inside, whatever ends this process also ends everything it started: an engine lock is free as soon as its holder is gone, and a

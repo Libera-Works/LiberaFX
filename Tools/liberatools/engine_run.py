@@ -95,7 +95,7 @@ def test_binary(folder: Path, repo: Path, build_log: Path | None = None) -> Path
     """The editor test program in folder, built there when it is missing."""
     program = folder / processes.program_name('CommentImageSmokeTests')
     if not program.is_file():
-        command = ['dotnet', 'build', str(repo / 'Tests/CommentImageSmokeTests.csproj'), '-c', 'Release', '-o', str(folder)]
+        command = ['dotnet', 'build', str(repo / 'Tests/CommentImageSmokeTests.csproj'), '-c', 'Release', '-nodeReuse:false', '-o', str(folder)]
         if build_log:
             with open(build_log, 'wb') as log:
                 code = subprocess.run(command, stdout=log, stderr=subprocess.STDOUT).returncode
@@ -112,6 +112,9 @@ def start(command: list[str], **options) -> subprocess.Popen:
     return subprocess.Popen(command, stdin=subprocess.DEVNULL, **options)
 
 
+LEFT_OVER_SECONDS = 15.0   # for what still runs when its engine has ended: a crash reporter writes its report
+
+
 def signed(code: int) -> int:
     """Windows exit codes as they are usually written: a crash is -1073741819, not 3221225477."""
     return code - (1 << 32) if code >= 1 << 31 else code
@@ -122,7 +125,11 @@ def wait(process: subprocess.Popen, seconds: float, watch: Callable[[], str] | N
     reason it returns. at_timeout is asked before the processes are stopped and may name a better reason than 'timeout'."""
     deadline = time.monotonic() + seconds if seconds > 0 else float('inf')
     try:
-        return _wait(process, deadline, watch, at_timeout)
+        ended = _wait(process, deadline, watch, at_timeout)
+        # A test that fails or crashes by itself does not end what it had started.
+        if left := processes.stop_left_over(process.pid, LEFT_OVER_SECONDS):
+            print(f"LEFT OVER, stopped: {', '.join(left)}", flush=True)
+        return ended
     except BaseException:   # Ctrl+C, or asked to end: it must not go on without the lock
         processes.stop_tree(process.pid)
         raise

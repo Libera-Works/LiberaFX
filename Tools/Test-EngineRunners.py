@@ -710,10 +710,29 @@ def waits_for_memory(root: Path) -> None:
         check(source.count(f"memory_watch.wait_for_memory('{engine}'") == 1, f'Memory: {script} looks before it starts {engine}')
 
 
+def left_over(folder: Path) -> None:
+    """A test that ends by itself, with a failure or a crash, leaves nothing running that it had started."""
+    if not processes.WINDOWS:
+        return
+    sleeper = ("import os,subprocess,sys,time;g=subprocess.Popen([sys.executable,'-c','import time;time.sleep(60)']);"
+               "open(sys.argv[1]+'.part','w').write(f'{os.getpid()} {g.pid}');os.rename(sys.argv[1]+'.part',sys.argv[1]);time.sleep(60)")
+    program = ("import os,subprocess,sys,time\nsubprocess.Popen([sys.executable,'-c',sys.argv[1],sys.argv[2]])\n"
+               "while not os.path.exists(sys.argv[2]): time.sleep(.05)\nos.abort() if sys.argv[3]=='crash' else sys.exit(int(sys.argv[3]))")
+    for how in ('1', 'crash', '0'):
+        ids, said = folder / f'ids-{how}', io.StringIO()
+        with mock.patch.object(engine_run, 'LEFT_OVER_SECONDS', 0.5), contextlib.redirect_stdout(said):
+            process = real_start([sys.executable, '-c', program, sleeper, str(ids), how], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            ended = engine_run.wait(process, 60)
+        pids = [int(word) for word in ids.read_text().split()]
+        check(not ended.why and (ended.code == 0) == (how == '0'), f'Left over: the end itself is not changed: {how}, {ended}')
+        check(all([processes.wait_gone(pid, 5) for pid in pids]), f'Left over: what a test had started ends with it ({how}): {pids}')
+        check('LEFT OVER, stopped' in said.getvalue(), f'Left over: the log names it ({how}): {said.getvalue()}')
+
+
 def main() -> int:
     root = Path(tempfile.mkdtemp(prefix='liberafx-runners-', dir=paths.scratch_root()))
     try:
-        for case in (memory_numbers, waits_for_memory, godot, unity, unity_shards, unity_staging, unreal, unreal_staging, dotnet, fixture_writers, fixture_second_attempt, gpu_canonical):
+        for case in (memory_numbers, waits_for_memory, left_over, godot, unity, unity_shards, unity_staging, unreal, unreal_staging, dotnet, fixture_writers, fixture_second_attempt, gpu_canonical):
             (root / case.__name__).mkdir()
             case(root / case.__name__)
     finally:
