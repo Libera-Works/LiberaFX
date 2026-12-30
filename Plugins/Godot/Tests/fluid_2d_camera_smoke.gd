@@ -28,8 +28,7 @@ func run() -> void:
 	for frame in range(60):
 		if not check(player._advance(1.0 / 60.0) == 0, "The water advances: " + player.get_gpu_error()):
 			return
-		if frame % 5 == 4: # not all steps in one frame: see fluid_2d_place_smoke.gd
-			await process_frame
+		await process_frame # a frame for each step: see fluid_2d_place_smoke.gd
 	var direction := Vector3(0.3, -0.3, -0.9).normalized()
 	look(direction, SIDE * 1000.0, false)
 	var wanted: Image = await shot("water-perspective-far")

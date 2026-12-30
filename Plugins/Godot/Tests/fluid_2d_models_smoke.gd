@@ -22,6 +22,7 @@ func run() -> void:
 		for frame in range(120):
 			if not check(player._advance(1.0 / 60.0) == 0, mode + " advances: " + player.get_gpu_error()):
 				return
+			await process_frame # a frame for each step: see fluid_2d_place_smoke.gd
 		var fields: Dictionary = player._test_read_fluid_fields()
 		if not finite_fields(fields, mode):
 			return
@@ -82,6 +83,7 @@ func verify_reaction(player: Variant) -> bool:
 	for frame in range(60):
 		if not check(player._advance(1.0 / 60.0) == 0, "Reaction warms"):
 			return false
+		await process_frame # a frame for each step: see fluid_2d_place_smoke.gd
 	if not check(player._test_disable_fluid_source_and_zero_forces() == 0, "Reaction source switches off"):
 		return false
 	var before: Dictionary = player._test_read_fluid_fields()

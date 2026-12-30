@@ -3,8 +3,8 @@ extends SceneTree
 # Where the plane of a Fluid 2D stands and which way round, by the list place.txt (Tests/Fluid2DPlaceFixtures.cs says what its
 # lines mean). Unreal and Unity check the same list. Here it comes in four parts, each a smoke of its own (smokes.json says which
 # part is its place.txt): fluid_2d_place_material_smoke, fluid_2d_place_samples_smoke and fluid_3d_place_lit_smoke extend this one.
-# A frame is drawn every few steps, as in a game: all steps of a sample in one frame are one long piece of work for the GPU.
-const STEPS_PER_FRAME := 5
+# A frame is drawn for each step, as in a game: all steps of a sample in one frame are one long piece of work for the GPU, and
+# Windows resets a graphics card that does not answer for two seconds.
 const SIZE := 256
 var failures := 0
 
@@ -76,16 +76,15 @@ func run() -> void:
 					if player._advance(1.0 / 60.0) != 0:
 						fail("%s does not advance: %s" % [words[1], player.get_gpu_error()])
 						break
-					if frame % STEPS_PER_FRAME == STEPS_PER_FRAME - 1:
-						await process_frame
-						slowest = maxi(slowest, Time.get_ticks_msec() - last)
-						last = Time.get_ticks_msec()
+					await process_frame
+					slowest = maxi(slowest, Time.get_ticks_msec() - last)
+					last = Time.get_ticks_msec()
 				for frame in 3:
 					await process_frame
 				await RenderingServer.frame_post_draw
 				before = picture
 				picture = viewport.get_texture().get_image()
-				print("  %d ms, slowest %d steps %d ms, video memory %d MB" % [Time.get_ticks_msec() - began, STEPS_PER_FRAME, slowest,
+				print("  %d ms, slowest step %d ms, video memory %d MB" % [Time.get_ticks_msec() - began, slowest,
 					RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576])
 			"tier":
 				ClassDB.class_call_static("LiberaFxQuality", "set_tier", int(words[1]))
@@ -94,6 +93,7 @@ func run() -> void:
 						if player._advance(1.0 / 60.0) != 0:
 							fail("%s: %s" % [line, player.get_gpu_error()])
 							break
+						await process_frame
 					for frame in 3:
 						await process_frame
 					await RenderingServer.frame_post_draw

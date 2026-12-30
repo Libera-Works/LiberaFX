@@ -37,6 +37,7 @@ func run() -> void:
 		for frame in range(30):
 			if not check(first._advance(1.0 / 60.0) == 0, mode + " advances"):
 				return
+			await process_frame # a frame for each step: see fluid_2d_place_smoke.gd
 		var rendered: Dictionary = await capture(viewport, true)
 		if not check(rendered.colored > 10 and rendered.translucent > 0, mode + " ordinary draw samples generated color: " + str(rendered)):
 			return
@@ -51,6 +52,7 @@ func run() -> void:
 		for frame in range(30):
 			if not check(second._advance(1.0 / 60.0) == 0, "Independent scope survives other producer retirement"):
 				return
+			await process_frame # a frame for each step: see fluid_2d_place_smoke.gd
 		var replay: Dictionary = await capture(viewport, true)
 		if not check(replay.colored == rendered.colored, "Independent ordinary draw replays the same GPU state"):
 			return
@@ -85,6 +87,7 @@ func decal_without_fluid(viewport: SubViewport, player: Variant) -> bool:
 	for frame in range(30):
 		if not check(player._advance(1.0 / 60.0) == 0, "The decal's effect advances"):
 			return false
+		await process_frame # a frame for each step: see fluid_2d_place_smoke.gd
 	var rendered: Dictionary = await capture(viewport, true)
 	save_capture(viewport, "fluid-generated-material-decal.png")
 	if not check(before.colored == 0 and rendered.colored > 1000, "The decal draws with its material's own texture: " + str(rendered)):

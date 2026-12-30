@@ -17,6 +17,7 @@ func run() -> void:
 	for step in range(30):
 		if not check(player._advance(1.0 / 60.0) == 0, "Generated resource frame advances: " + player.get_gpu_error()):
 			return
+		await process_frame # a frame for each step: see fluid_2d_place_smoke.gd
 	var generated: Dictionary = await capture(viewport, true)
 	# The program declares the generated DyeOutput slot (bound, as in Unreal); the sprite itself draws its
 	# material (sprite-materials.md: textures reach sprites through materials only), so count every color.
@@ -36,6 +37,7 @@ func run() -> void:
 	for step in range(30):
 		if not check(peer._advance(1.0 / 60.0) == 0, "Sibling consumer survives producer retirement"):
 			return
+		await process_frame # a frame for each step: see fluid_2d_place_smoke.gd
 	var surviving: Dictionary = await capture(viewport, true)
 	if not check(surviving.colored == generated.colored, "Independent scope has the same deterministic output"):
 		return
@@ -53,6 +55,7 @@ func run() -> void:
 	for step in range(30):
 		if not check(player._advance(1.0 / 60.0) == 0, "Control advances"):
 			return
+		await process_frame # a frame for each step: see fluid_2d_place_smoke.gd
 	# The fixture plane is 100 m (sizeScale 100): frame it 100x wider so it lands where a 1 m plane would.
 	(viewport.get_child(0) as Camera3D).size = 400.0
 	var control: Dictionary = await capture(viewport)

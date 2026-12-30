@@ -28,6 +28,7 @@ func run() -> void:
 	for step in range(30):
 		if not check(baseline._advance(1.0 / 60.0) == 0 and confined._advance(1.0 / 60.0) == 0, "Both fields advance"):
 			return
+		await process_frame # a frame for each step: see fluid_2d_place_smoke.gd
 	await RenderingServer.frame_post_draw
 	var original: Dictionary = baseline._test_read_fluid_fields()
 	var actual: Dictionary = confined._test_read_fluid_fields()

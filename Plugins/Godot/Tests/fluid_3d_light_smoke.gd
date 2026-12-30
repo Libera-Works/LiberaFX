@@ -60,8 +60,8 @@ func start(sample: String, frames: int, lit: bool = true) -> bool:
 	if not check(player._play_package(bytes) == 0, sample + " loads: " + player.get_gpu_error()):
 		return false
 	player.set_process_internal(false)
-	for step in range(0, frames, 5): # not all steps in one frame: see fluid_2d_place_smoke.gd
-		if not advance(mini(5, frames - step)):
+	for step in frames: # a frame for each step: see fluid_2d_place_smoke.gd
+		if not advance(1):
 			return false
 		await process_frame
 	return true
@@ -179,7 +179,9 @@ func pictures() -> void:
 		look(0.0)
 		await start(sample, 1)
 		for step in 30:
-			advance(4)
+			for part in 4:
+				advance(1)
+				await process_frame
 			await shot("%s-moves-%02d" % [sample, step])
 		await start(sample, 50 if sample == "Fluid3DThickSmoke" else 30)
 		for step in 30:

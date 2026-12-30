@@ -191,6 +191,7 @@ func run() -> void:
 		if not check(player._advance(0.1) == 0,
 				"Positive logical-Y smoke advances: " + player.get_gpu_error()):
 			return
+		await process_frame # a frame for each step: see fluid_2d_place_smoke.gd
 	var rising: Dictionary = await capture(viewport)
 	print("Rising plume Vulkan pixels: ", rising.colored,
 			" centroid-y: ", rising.centroid_y)

@@ -20,6 +20,7 @@ func run() -> void:
 		for frame in range(120):
 			if not check(player._advance(1.0 / 60.0) == 0, mode + " field consumer advances: " + player.get_gpu_error()):
 				return
+			await process_frame # a frame for each step: see fluid_2d_place_smoke.gd
 		var fields: Dictionary = player._test_read_fluid_fields()
 		var particles: Dictionary = player._test_read_gpu_particles(0)
 		if not check(fields.get("result", -1) == 0 and particles.get("result", -1) == 0, "Test-only field and particle readbacks succeed"):
@@ -56,6 +57,7 @@ func run() -> void:
 	for frame in range(30):
 		if not check(player._advance(1.0 / 60.0) == 0, "Nested Local Field advances: " + player.get_gpu_error()):
 			return
+		await process_frame # a frame for each step: see fluid_2d_place_smoke.gd
 	var nested: Dictionary = player._test_read_gpu_particles(0)
 	if not check(nested.get("result", -1) == 0, "B's GPU particle runs with both ancestor fields: " + str(nested.get("result", -1))):
 		return

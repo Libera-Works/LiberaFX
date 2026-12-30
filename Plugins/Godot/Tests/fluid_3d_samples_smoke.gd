@@ -74,9 +74,7 @@ func run() -> void:
 			if not check(player._advance(1.0 / 30.0) == 0, sample + " advances: " + player.get_gpu_error()):
 				return
 			# Rendered frames deliver the asynchronous Collect downloads (World Field points arrive a few frames late).
-			# The others get one every few steps, so that the GPU never has all steps as one piece of work (fluid_2d_place_smoke.gd).
-			if sample == "Fluid3DWorldField" or frame % 5 == 4:
-				await process_frame
+			await process_frame # a frame for each step: see fluid_2d_place_smoke.gd
 		var fields: Dictionary = player._test_read_fluid_3d()
 		if not check(int(fields.get("result", -1)) == 0, sample + " Published readback: " + str(fields.get("error", ""))):
 			return
