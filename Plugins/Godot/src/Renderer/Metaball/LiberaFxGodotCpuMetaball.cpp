@@ -176,6 +176,7 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
         draw_order::applyInstance(renderable.instance.get(), draw.sort, host.coordinateBasis().unitsPerMetre,
             &surfacePlacement.instance.origin,
             lod_views::tierOf(quality.availability == HostQualityAvailability::Known, static_cast<int>(quality.tier)));
+    else draw_order::applyStackPlace(renderable.instance.get(), draw.sort, host.coordinateBasis().unitsPerMetre);
     renderable.drawWorld = surfaceTransform;
     renderable.hasDrawWorld = !draw.drawRows.empty();
     renderable.placed = surfacePlacement.instance;

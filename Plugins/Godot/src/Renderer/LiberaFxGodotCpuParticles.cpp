@@ -408,6 +408,7 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
             &placement.instance.origin,
             lod_views::tierOf(quality.availability == HostQualityAvailability::Known, static_cast<int>(quality.tier)));
     }
+    else draw_order::applyStackPlace(renderable.instance.get(), draw.sort, host.coordinateBasis().unitsPerMetre);
     if (renderable.mirrorInstance.isValid())
         godot::RenderingServer::get_singleton()->instance_set_transform(renderable.mirrorInstance.get(), instanceTransform * kMirror);
     renderable.drawWorld = drawTransform;

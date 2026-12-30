@@ -122,12 +122,18 @@ static auto layerMaskOf(const Key& key, std::uint64_t instanceKey, double unitsP
         key.viewLayer);
 }
 
+void applyStackPlace(const godot::RID& instance, const Key& key, double unitsPerMetre)
+{
+    if (auto* server = godot::RenderingServer::get_singleton(); server && instance.is_valid())
+        server->instance_set_pivot_data(instance, stackOffset(key.order, unitsPerMetre), false);
+}
+
 auto applyInstance(const godot::RID& instance, const Key& key, double unitsPerMetre, const godot::Vector3* anchor, int tier,
     std::uint64_t lodKey) -> std::uint32_t
 {
     auto* server = godot::RenderingServer::get_singleton();
     if (!server || !instance.is_valid()) return kLbUnmanagedMask;
-    server->instance_set_pivot_data(instance, stackOffset(key.order, unitsPerMetre), false);
+    applyStackPlace(instance, key, unitsPerMetre);
     const auto limited = managesMask(key, anchor);
     const auto mask = layerMaskOf(key, lodKey != 0 ? lodKey : static_cast<std::uint64_t>(instance.get_id()), unitsPerMetre,
         anchor, tier);

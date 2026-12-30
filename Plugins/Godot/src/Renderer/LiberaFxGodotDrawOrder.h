@@ -95,6 +95,8 @@ auto placeRelative(const godot::Transform3D& relative, const godot::Vector3& anc
 // lodKey: the draw the LOD state belongs to (0 = the instance itself; #249 a decal set shares its draw's).
 // Returns the LOD layer mask it set, or kLbUnmanagedMask when the draw's mask is not LOD's (#254: 0 = no camera draws it).
 inline constexpr std::uint32_t kLbUnmanagedMask = ~0u;
+// Only the place in the Draw Stack: for the copy of a draw that one camera sees, whose layer mask names that camera.
+void applyStackPlace(const godot::RID& instance, const Key& key, double unitsPerMetre);
 auto applyInstance(const godot::RID& instance, const Key& key, double unitsPerMetre, const godot::Vector3* anchor = nullptr,
     int tier = -1, std::uint64_t lodKey = 0) -> std::uint32_t;
 void applyNode(godot::GeometryInstance3D& node, const Key& key, double unitsPerMetre, const godot::Vector3* anchor = nullptr,
