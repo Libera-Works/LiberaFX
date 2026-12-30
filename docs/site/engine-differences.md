@@ -89,7 +89,7 @@ handled, so it is not grey for that renderer either.
 | [CPU metaballs](render-graph.md) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | [GPU particles](gpu-particles.md) | ✓ | ✓ | ✗ (1) | ✓ | ✓ | ✓ | ✓ | ✗ |
 | [Engine Material on a GPU metaball or GPU ribbon](engine-integration.md#engine-materials) | ✓ | ✓ | ✗\* (1) | ✓ | ✓ | △ (2) | △ (2) | ✗\* |
-| [Fluids](fluid.md) | △ (3) | △ (3) | ✗ (1) | ✓ | ✓ | ✓ | ✓ | ✗ |
+| [Fluids](fluid.md) | △ (3) | △ (3) | ✗\* (1) | ✓ | ✓ | ✓ | ✓ | ✗ |
 | [Procedural Texture that stays the same](procedural-resources.md) | ✓ | ✓ | ✓ (4) | ✓ | ✓ | ✓ | ✓ | ✓ (4) |
 | [Procedural Texture that moves](procedural-resources.md) | ✓ | ✓ | ✗ (5) | ✓ | ✓ | ✓ | ✓ | ✗ (5) |
 | [Procedural Material](procedural-resources.md) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |

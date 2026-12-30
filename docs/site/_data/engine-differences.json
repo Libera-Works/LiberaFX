@@ -47,7 +47,7 @@
       "en": "[Large worlds](large-worlds.md): drawing far from the world origin, camera-relative in double",
       "ja": "[広いワールド](large-worlds.md)：ワールド原点から遠い場所での、倍精度・カメラ相対の描画",
       "Unreal": {"is": "yes", "check": "shared:far_origin"},
-      "Unity": {"is": "limited", "check": "unity:LiberaFx.Unity.Editor.LiberaFxLargeWorldVerification.Run"},
+      "Unity": {"is": "limited", "check": "shared:far_origin"},
       "Godot": {"is": "limited", "check": "shared:far_origin"}
     },
     {
