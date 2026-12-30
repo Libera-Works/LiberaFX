@@ -167,6 +167,17 @@ internal static class EarlierForm
         ["CpuParticleRibbonRenderer"] = ["assetPath"]
     };
 
+    /// <summary>What a card of these nodes was called when nobody had named it. One number is a Scalar now (#395); a card that keeps the old word would count as named by its author. Inputs and outputs keep theirs: games and other cards know them by it.</summary>
+    private static readonly Dictionary<string, string[]> FormerNames = new(StringComparer.Ordinal)
+    {
+        ["BoolToFloat"] = ["Bool to Float"], ["Int32ToFloat"] = ["Int32 to Float"], ["FloatToInt32"] = ["Float to Int32 (Truncate)", "Float to Int32 (Truncate toward zero)"],
+        ["FloatFCurve"] = ["Float F-Curve"], ["RandomFloat"] = ["Random Float"], ["RandomInt"] = ["Random Integer (Float)"]
+    };
+
+    private static GraphNodeSnapshot Named(GraphNodeSnapshot node) =>
+        (FormerNames.TryGetValue(node.Kind.Value, out var former) ? former.Contains(node.Name) : node.Name.StartsWith("Enum Select (Float", StringComparison.Ordinal) && node.Kind.Value.StartsWith("EnumSelectFloat", StringComparison.Ordinal)) &&
+        GraphNodeDefinition.Find(node.Kind) is { } definition ? node with { Name = definition.Name } : node;
+
     private static GraphSnapshot Clean(GraphSnapshot graph, out IReadOnlyList<ConversionNote> notes)
     {
         var said = new List<ConversionNote> { new(ConversionNoteKind.Changed, Step, Guid.Empty, "", "The graphs are saved as text from now on.") };
@@ -174,6 +185,7 @@ internal static class EarlierForm
         {
             Nodes = level.Nodes.Select(node =>
             {
+                node = Named(node);
                 var name = path.Length == 0 ? node.Name : path + " / " + node.Name;
                 if (Gone.TryGetValue(node.Kind.Value, out var names) && node.Parameters?.Where(item => names.Contains(item.Id)).ToArray() is { Length: > 0 } old)
                 {

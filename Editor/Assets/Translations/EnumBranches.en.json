@@ -4,7 +4,7 @@
   "EnumBranches.ValueParameter": "Value",
   "EnumBranches.GroupInput": "Group Input (Enum)",
   "EnumBranches.GroupOutput": "Group Output (Enum)",
-  "EnumBranches.SelectFloat": "Enum Select (Float)",
+  "EnumBranches.SelectFloat": "Enum Select (Scalar)",
   "EnumBranches.SelectFloatX2": "Enum Select (Vector 2)",
   "EnumBranches.SelectFloatX3": "Enum Select (Vector 3)",
   "EnumBranches.SelectFloatX4": "Enum Select (Vector 4)",

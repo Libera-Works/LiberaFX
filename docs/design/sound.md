@@ -58,7 +58,7 @@ simulation step later. [code]
 *A particle's Signal carries the Output Property values of the particle that sent it.*
 
 - No new node, pin or package field. The author connects the particle stage's Output Vector 3 to the Position pin of
-  Output Signal, and its Output Float to Value, as they would today.
+  Output Signal, and its Output Scalar to Value, as they would today.
 - Before the graph handles a particle's Signal, the pins of the CPU Particle are set to that particle's values, and what
   depends on them is computed again. A game's Signal with a value already works this way. After the last Signal the pins
   hold the value of the highest ID again, so graphs that only read the pins do not change.

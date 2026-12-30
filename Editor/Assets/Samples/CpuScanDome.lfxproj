@@ -4,7 +4,7 @@
   "graphs": {
     "main": {
       "code": [
-        "seconds = inputProperty(name: 'Seconds', valueType: .Float, initialValue: 7)",
+        "seconds = inputProperty(name: 'Seconds', valueType: .Scalar, initialValue: 7)",
         "stayUntilFinished = inputProperty(name: 'Stay Until Finished', valueType: .Bool)",
         "withoutThe2SecondsOfItsEnd = seconds + -2",
         "secondsOverTheTime = time - withoutThe2SecondsOfItsEnd",

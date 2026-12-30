@@ -15,7 +15,7 @@
   "Variable.Port.Condition": "Condition",
   "Variable.Port.EveryStep": "Condition (none: every step)",
   "Variable.Port.Set": "Set",
-  "Variable.Type.Float": "Float",
+  "Variable.Type.Float": "Scalar",
   "Variable.Type.Vector2": "Vector 2",
   "Variable.Type.Vector3": "Vector 3",
   "Variable.Type.Vector4": "Vector 4",

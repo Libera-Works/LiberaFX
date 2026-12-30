@@ -328,7 +328,7 @@ per-particle Call into gathering its inputs from the columns, the node body, and
   Read Custom (0x19, about 46,000 particles a frame across the samples) has a body of about 3 cycles.
 - **Bodies, net cycles per particle:** World Field (Vector3) by the Field's shape: ribbon about 2,970
   (`FieldWebLines`), procedural noise about 1,710 (`FieldNoiseSphere`), SDF about 1,010 (`FieldSdfCrawl`), attractors
-  and particles 90–290 (`FieldVortexPuff`, `FieldParticleVortex`, `FieldExplosion`); World Field (Float) on points up
+  and particles 90–290 (`FieldVortexPuff`, `FieldParticleVortex`, `FieldExplosion`); World Field (Scalar) on points up
   to about 1,700 (`FieldTethers`); Curl Noise 840–1,130 (`CpuDriftHome`, `ReferenceFire/Aura/Smoke`); Point Set Read
   about 110, Point Set Sample about 75. World Field is 94–99 % of the value time of `FieldWebLines`,
   `FieldNoiseSphere`, `FieldSdfCrawl` and `FieldParticleVortex`.
@@ -471,7 +471,7 @@ values (both points below), unset also the removal of unread ones.
   so every read in one evaluation sees the same particle.
 - Pass 2: a table operation equal to an earlier one (sources seen through aliases, constants by value) becomes an
   alias; an unread table operation that only moves words (Move, Broadcast, Extend / Truncate, Mask, matrix rows and
-  axes, Int32 to Float) gives up its instruction. An unread operation that may stop evaluation with an error stays
+  axes, Int32 to Scalar) gives up its instruction. An unread operation that may stop evaluation with an error stays
   (user decision, 2026-12-18): errors stay where they were.
 
 Counts (`--vm-ir-report`; 94 samples, 232 distribution stage programs):

@@ -15,7 +15,7 @@ A Bool is a value that stays, like a number; a Signal is an event of one update.
 
 - An input without a wire does not count, so a pin added with "+" and not wired yet changes nothing. And with no wire at
   all is True, Or and Xor are False. Not without a wire is True.
-- Inputs are Bool only. A number is made a Bool by Compare; a Bool is made a number by Bool to Float.
+- Inputs are Bool only. A number is made a Bool by Compare; a Bool is made a number by Bool to Scalar.
 - Usable in Effect Graphs, Spawnable Groups, CPU particle stages, GPU kernels, and the CPU and GPU Render Graphs.
 
 ## One card on CPU and GPU
@@ -32,7 +32,7 @@ There is no new VM operation, GPU instruction, shader or package field.
 
 - **CPU, and both Render Graphs**: `Converter/Cpu/ValueLogicLowering.cs`, called first in `GraphPolymorphism.LowerWithOutputs`.
   A Bool is the number 0 or 1 at run time, so And = Min, Or = Max, Not = 1 − a, Xor = |a − b|: one node per input after the
-  first. A Bool to Float before each input and the internal node `LogicRuntimeBool` after the last keep the lowered graph
+  first. A Bool to Scalar before each input and the internal node `LogicRuntimeBool` after the last keep the lowered graph
   well typed (it is checked again); both only pass the number on. `LogicRuntimeBool` keeps the authored node's id.
 - **GPU kernels**: `Converter/Gpu/GpuLogicLowering.cs`, a late lowering handler. Their Bools are a type of their own, which Min
   and Max do not take, so the nodes become Selects: And = select(a, b, false), Or = select(a, true, b),

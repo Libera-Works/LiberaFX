@@ -49,7 +49,7 @@
       "editor": {
         "kind": "choices",
         "choices": [
-          { "value": "Float", "name": "Float", "displayNameKey": "Variable.Type.Float" },
+          { "value": "Float", "name": "Scalar", "displayNameKey": "Variable.Type.Float" },
           { "value": "FloatX2", "name": "Vector2", "displayNameKey": "Variable.Type.Vector2" },
           { "value": "FloatX3", "name": "Vector3", "displayNameKey": "Variable.Type.Vector3" },
           { "value": "FloatX4", "name": "Vector4", "displayNameKey": "Variable.Type.Vector4" }

@@ -629,7 +629,7 @@ public sealed partial class LiberaFxMcpTools
         });
 
     [McpServerTool(Name = "libera_graph_expose_curves", Destructive = false, OpenWorld = false)]
-    [Description("Expose one to four Float F-Curves in component order on the containing group. The active graph must be inside an editable group.")]
+    [Description("Expose one to four Scalar F-Curves in component order on the containing group. The active graph must be inside an editable group.")]
     public static async Task<string> ExposeCurves(ActiveGraphProvider activeGraph,
         [Description("One to four FloatFCurve GUIDs in X/Y/Z/W order.")] string[] nodeIds) =>
         await ChatMcpExecution.InvokeAsync(() =>

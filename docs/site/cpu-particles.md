@@ -214,7 +214,7 @@ If the model changes over time, Read Point Attributes returns the current shape 
 
 ## Send values in and out
 
-Inside Spawn or Update, add named **Particle Input** and **Particle Output** nodes. Each becomes a pin on the CPU Particle node. The first wire gives it a [type](groups.md#input-type), or you choose it: Float, Bool, Vector 3, Vector 4 or Signal.
+Inside Spawn or Update, add named **Particle Input** and **Particle Output** nodes. Each becomes a pin on the CPU Particle node. The first wire gives it a [type](groups.md#input-type), or you choose it: Scalar, Bool, Vector 3, Vector 4 or Signal.
 
 * An input in **Spawn** is read when each particle is born. An input in **Update** is read on every step.
 * **Particle Input Signal** belongs in Update. Each Signal from the parent graph reaches every particle on the next step.
@@ -282,7 +282,7 @@ With **Radius from Size** on, Collide Plane, Sphere, Box and Scene Depth take th
 <a id="custom-attributes"></a>
 ## Give particles values of your own
 
-Select the CPU Particle, or a Particle Stage Input or Output in one of its stages, and press **+ Add Custom Attribute** in the Inspector. Each attribute has a name and a type: Float, Vector 2, 3 or 4, Color or Bool. Every particle keeps its own value.
+Select the CPU Particle, or a Particle Stage Input or Output in one of its stages, and press **+ Add Custom Attribute** in the Inspector. Each attribute has a name and a type: Scalar, Vector 2, 3 or 4, Color or Bool. Every particle keeps its own value.
 
 * **Write** it with its pin on **Particle Stage Output** (in every step), or with **Set Particle Custom Attribute** when a Signal comes.
 * **Read** it from its pin on **Particle Stage Input** or **Read Particle By ID**, or with **Particle Custom Attribute**.

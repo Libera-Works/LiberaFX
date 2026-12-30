@@ -217,7 +217,7 @@ CPU パーティクルは **Procedural Model** の表面から出せます。エ
 
 ## 値を出し入れする
 
-生成・更新ステージの中に、名前を付けた **パーティクル入力**（Particle Input）と **パーティクル出力**（Particle Output）を置くと、CPU Particle ノードのピンになります。[型](groups.md#input-type)は最初につないだ線で決まります。自分で選ぶこともできます（Float・Bool・Vector 3・Vector 4・Signal）。
+生成・更新ステージの中に、名前を付けた **パーティクル入力**（Particle Input）と **パーティクル出力**（Particle Output）を置くと、CPU Particle ノードのピンになります。[型](groups.md#input-type)は最初につないだ線で決まります。自分で選ぶこともできます（Scalar・Bool・Vector 3・Vector 4・Signal）。
 
 * **生成** の入力は各パーティクルが生まれたときに、**更新** の入力は毎ステップ読まれます。
 * **パーティクル Signal 入力**（Particle Input Signal）は更新ステージに置きます。親グラフからの Signal は、次のステップですべてのパーティクルに届きます。
@@ -285,7 +285,7 @@ Update に **平面に衝突**、**球に衝突**、**箱に衝突** を置く�
 <a id="custom-attributes"></a>
 ## パーティクルに自分で決めた値を持たせる
 
-CPU Particle、またはそのステージの中の Particle Stage Input / Output を選び、Inspector の **＋ カスタム属性を追加** を押します。属性には名前と型（Float、Vector 2〜4、Color、Bool）があり、パーティクルごとに値を持ちます。
+CPU Particle、またはそのステージの中の Particle Stage Input / Output を選び、Inspector の **＋ カスタム属性を追加** を押します。属性には名前と型（Scalar、Vector 2〜4、Color、Bool）があり、パーティクルごとに値を持ちます。
 
 * **書く**：**パーティクルステージ出力** の、その属性のピンにつなぎます（毎ステップ書きます）。Signal が来たときだけ書くには **パーティクルカスタム属性を設定** を使います。
 * **読む**：**パーティクルステージ入力**（Particle Stage Input）や **ID 指定でパーティクルを読み取る** のピンか、**パーティクルカスタム属性** で読みます。

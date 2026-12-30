@@ -311,7 +311,7 @@ title: 標準ノード図鑑
   - 入力値の更新 `bindingMode` (`SpawnInputMode`): 生成時に固定 (0) — 選択肢: 生成時に固定 / 随時更新
 
 <span id="node-spawninputfloat"></span>
-##### スポーン入力（Float）
+##### スポーン入力（Scalar）
 
 `SpawnInputFloat` — この Spawnable Group に入力ピンを追加します。「生成時に固定」は初期値を保持し、「随時更新」は OnStart と毎回の更新前に親の値を読み取ります。Life Time は生成時の一度だけ確定します。
 
@@ -404,7 +404,7 @@ title: 標準ノード図鑑
   - Value `value` (`color`): `[1, 1, 1, 1]`
 
 <span id="node-spawnoutputfloat"></span>
-##### Group 出力 (Float)
+##### Group 出力 (Scalar)
 
 `SpawnOutputFloat` — Spawnable テンプレートの境界に値の出力を作ります。
 
@@ -708,7 +708,7 @@ title: 標準ノード図鑑
 - **出力:** Previous `value`: `Float`, Current snapshot `current`: `Float`, Has previous `hasPrevious`: `Bool`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
 - **設定と既定値:**
-  - Value type `valueType` (`PreviousValueType`): Float (0) — 選択肢: Float / Vector2 / Vector3 / Vector4 / Matrix
+  - Value type `valueType` (`PreviousValueType`): Scalar (0) — 選択肢: Scalar / Vector2 / Vector3 / Vector4 / Matrix
 
 
 <span id="category-values"></span>
@@ -822,7 +822,7 @@ title: 標準ノード図鑑
   - B `b` (`float`): `0.0`
 
 <span id="node-booltofloat"></span>
-##### 真偽値からFloat
+##### 真偽値からスカラー
 
 `BoolToFloat` — false を 0、true を 1 に変換し、数値入力へ渡します。
 
@@ -1270,7 +1270,7 @@ title: 標準ノード図鑑
 #### 整数と型変換
 
 <span id="node-floattoint32"></span>
-##### Float→Int32（ゼロ方向に切り捨て）
+##### スカラー→Int32（ゼロ方向に切り捨て）
 
 `FloatToInt32` — 浮動小数点数を符号付き 32 ビット整数に明示変換します。
 
@@ -1327,7 +1327,7 @@ title: 標準ノード図鑑
   - B `b` (`int`): `0`
 
 <span id="node-int32tofloat"></span>
-##### Int32→Float
+##### Int32→スカラー
 
 `Int32ToFloat` — 符号付き 32 ビット整数を浮動小数点数に明示変換します。
 
@@ -2297,9 +2297,9 @@ title: 標準ノード図鑑
 ### 乱数 {#family-group-random}
 
 <span id="node-randomfloat"></span>
-#### 浮動小数点乱数
+#### スカラー乱数
 
-`RandomFloat` — シードとサンプル番号から状態を持たず最小値～最大値を生成します。逆順は交換します。識別子は Float ピン上の整数 0..4294967295 です。 つながっていないとき、CPU のステージと Render Graph ではシードにパーティクルのものを使い、0 のサンプル番号はノードの ID から決まる番号になるため、パーティクルごと・ノードごとに違う値になります。 ノードシード（0..65535）は、このノード専用の乱数列を選びます。ノードシードを変えると同じシードから別の値になり、同じノードシードなら同じ値になります。パーティクルやインスタンスのシードには引き続き従います。GPU では random(seed, sample, nodeSeed * 65536u) が同じ値になります。
+`RandomFloat` — シードとサンプル番号から状態を持たず最小値～最大値を生成します。逆順は交換します。識別子は Scalar ピン上の整数 0..4294967295 です。 つながっていないとき、CPU のステージと Render Graph ではシードにパーティクルのものを使い、0 のサンプル番号はノードの ID から決まる番号になるため、パーティクルごと・ノードごとに違う値になります。 ノードシード（0..65535）は、このノード専用の乱数列を選びます。ノードシードを変えると同じシードから別の値になり、同じノードシードなら同じ値になります。パーティクルやインスタンスのシードには引き続き従います。GPU では random(seed, sample, nodeSeed * 65536u) が同じ値になります。
 
 - **入力:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Min `min`: `Float`, Max `max`: `Float`, Node Seed (0..65535) `nodeSeed`: `Float`
 - **出力:** Value `value`: `Float`
@@ -2314,7 +2314,7 @@ title: 標準ノード図鑑
 <span id="node-randominsphere"></span>
 #### 単位球内の乱数
 
-`RandomInSphere` — 半径に立方根を用い、体積を考慮して単位球内の点を生成します。シードと番号は符号なし32ビット整数値の Float です。 つながっていないとき、CPU のステージと Render Graph ではシードにパーティクルのものを使い、0 のサンプル番号はノードの ID から決まる番号になるため、パーティクルごと・ノードごとに違う値になります。 ノードシード（0..65535）は、このノード専用の乱数列を選びます。ノードシードを変えると同じシードから別の値になり、同じノードシードなら同じ値になります。パーティクルやインスタンスのシードには引き続き従います。GPU では random(seed, sample, nodeSeed * 65536u) が同じ値になります。
+`RandomInSphere` — 半径に立方根を用い、体積を考慮して単位球内の点を生成します。シードと番号は符号なし32ビット整数値の Scalar です。 つながっていないとき、CPU のステージと Render Graph ではシードにパーティクルのものを使い、0 のサンプル番号はノードの ID から決まる番号になるため、パーティクルごと・ノードごとに違う値になります。 ノードシード（0..65535）は、このノード専用の乱数列を選びます。ノードシードを変えると同じシードから別の値になり、同じノードシードなら同じ値になります。パーティクルやインスタンスのシードには引き続き従います。GPU では random(seed, sample, nodeSeed * 65536u) が同じ値になります。
 
 - **入力:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Node Seed (0..65535) `nodeSeed`: `Float`
 - **出力:** Point `value`: `FloatX3`
@@ -2325,12 +2325,12 @@ title: 標準ノード図鑑
   - ノードシード（整数 0..65535） `nodeSeed` (`float`): `0`
 
 <span id="node-randomint"></span>
-#### 整数乱数（Float）
+#### 整数乱数（Scalar）
 
-`RandomInt` — 両端を含む最小値～最大値の整数を Float で返します。逆順は交換。端点は符号付き32ビット整数。棄却法で剰余写像の偏りを除きます。Int32 へは明示変換してください。 つながっていないとき、CPU のステージと Render Graph ではシードにパーティクルのものを使い、0 のサンプル番号はノードの ID から決まる番号になるため、パーティクルごと・ノードごとに違う値になります。 ノードシード（0..65535）は、このノード専用の乱数列を選びます。ノードシードを変えると同じシードから別の値になり、同じノードシードなら同じ値になります。パーティクルやインスタンスのシードには引き続き従います。GPU では random(seed, sample, nodeSeed * 65536u) が同じ値になります。
+`RandomInt` — 両端を含む最小値～最大値の整数を Scalar で返します。逆順は交換。端点は符号付き32ビット整数。棄却法で剰余写像の偏りを除きます。Int32 へは明示変換してください。 つながっていないとき、CPU のステージと Render Graph ではシードにパーティクルのものを使い、0 のサンプル番号はノードの ID から決まる番号になるため、パーティクルごと・ノードごとに違う値になります。 ノードシード（0..65535）は、このノード専用の乱数列を選びます。ノードシードを変えると同じシードから別の値になり、同じノードシードなら同じ値になります。パーティクルやインスタンスのシードには引き続き従います。GPU では random(seed, sample, nodeSeed * 65536u) が同じ値になります。
 
 - **入力:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Min (inclusive integer) `min`: `Float`, Max (inclusive integer) `max`: `Float`, Node Seed (0..65535) `nodeSeed`: `Float`
-- **出力:** Integer (Float) `value`: `Float`
+- **出力:** Integer (Scalar) `value`: `Float`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
   - シード（整数 0..4294967295） `seed` (`float`): `0`
@@ -2342,7 +2342,7 @@ title: 標準ノード図鑑
 <span id="node-randomunitsphere"></span>
 #### 単位球面上の乱数
 
-`RandomUnitSphere` — Zと方位角の等面積標本化で単位球面上の方向を生成します。シードと番号は符号なし32ビット整数値の Float です。 つながっていないとき、CPU のステージと Render Graph ではシードにパーティクルのものを使い、0 のサンプル番号はノードの ID から決まる番号になるため、パーティクルごと・ノードごとに違う値になります。 ノードシード（0..65535）は、このノード専用の乱数列を選びます。ノードシードを変えると同じシードから別の値になり、同じノードシードなら同じ値になります。パーティクルやインスタンスのシードには引き続き従います。GPU では random(seed, sample, nodeSeed * 65536u) が同じ値になります。
+`RandomUnitSphere` — Zと方位角の等面積標本化で単位球面上の方向を生成します。シードと番号は符号なし32ビット整数値の Scalar です。 つながっていないとき、CPU のステージと Render Graph ではシードにパーティクルのものを使い、0 のサンプル番号はノードの ID から決まる番号になるため、パーティクルごと・ノードごとに違う値になります。 ノードシード（0..65535）は、このノード専用の乱数列を選びます。ノードシードを変えると同じシードから別の値になり、同じノードシードなら同じ値になります。パーティクルやインスタンスのシードには引き続き従います。GPU では random(seed, sample, nodeSeed * 65536u) が同じ値になります。
 
 - **入力:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Node Seed (0..65535) `nodeSeed`: `Float`
 - **出力:** Unit Direction `value`: `FloatX3`
@@ -2355,7 +2355,7 @@ title: 標準ノード図鑑
 <span id="node-randomvector3"></span>
 #### 3D ベクトル乱数
 
-`RandomVector3` — XYZごとに異なるストリームで直方体内の値を生成します。逆順の端点は成分ごとに交換。シードと番号は符号なし32ビット整数値の Float です。 つながっていないとき、CPU のステージと Render Graph ではシードにパーティクルのものを使い、0 のサンプル番号はノードの ID から決まる番号になるため、パーティクルごと・ノードごとに違う値になります。 ノードシード（0..65535）は、このノード専用の乱数列を選びます。ノードシードを変えると同じシードから別の値になり、同じノードシードなら同じ値になります。パーティクルやインスタンスのシードには引き続き従います。GPU では random(seed, sample, nodeSeed * 65536u) が同じ値になります。
+`RandomVector3` — XYZごとに異なるストリームで直方体内の値を生成します。逆順の端点は成分ごとに交換。シードと番号は符号なし32ビット整数値の Scalar です。 つながっていないとき、CPU のステージと Render Graph ではシードにパーティクルのものを使い、0 のサンプル番号はノードの ID から決まる番号になるため、パーティクルごと・ノードごとに違う値になります。 ノードシード（0..65535）は、このノード専用の乱数列を選びます。ノードシードを変えると同じシードから別の値になり、同じノードシードなら同じ値になります。パーティクルやインスタンスのシードには引き続き従います。GPU では random(seed, sample, nodeSeed * 65536u) が同じ値になります。
 
 - **入力:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Min XYZ `min`: `FloatX3`, Max XYZ `max`: `FloatX3`, Node Seed (0..65535) `nodeSeed`: `Float`
 - **出力:** Vector `value`: `FloatX3`
@@ -2433,7 +2433,7 @@ title: 標準ノード図鑑
   - Default `value` (`color`): `[0, 0, 0, 1]`
 
 <span id="node-groupinputfloat"></span>
-#### Group 入力 (Float)
+#### Group 入力 (Scalar)
 
 `GroupInputFloat` — 所属する Groupの境界に値の入力を作ります。
 
@@ -2528,7 +2528,7 @@ title: 標準ノード図鑑
   - Default `value` (`color`): `[0, 0, 0, 1]`
 
 <span id="node-groupoutputfloat"></span>
-#### Group 出力 (Float)
+#### Group 出力 (Scalar)
 
 `GroupOutputFloat` — 所属する Groupの境界に値の出力を作ります。
 
@@ -2613,7 +2613,7 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - スコープ `scope` (`string`): `"Effect"`
   - 名前 `name` (`string`): `""`
-  - 種類 `valueType` (`PropertyValueType`): Float (0) — 選択肢: Float / Vector2 / Vector3 / Vector4 / Color / Matrix / 真偽値 / ワールド位置
+  - 種類 `valueType` (`PropertyValueType`): Scalar (0) — 選択肢: Scalar / Vector2 / Vector3 / Vector4 / Color / Matrix / 真偽値 / ワールド位置
   - 初期値 `initialValue` (`float`): `0`
 
 <span id="node-inputsignal"></span>
@@ -2627,7 +2627,7 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - スコープ `scope` (`string`): `"Effect"`
   - 名前 `name` (`string`): `""`
-  - 値の型 `valueType` (`SignalValueType`): なし (0) — 選択肢: なし / Float / Vector2 / Vector3 / Vector4 / Color / Matrix / ワールド位置
+  - 値の型 `valueType` (`SignalValueType`): なし (0) — 選択肢: なし / Scalar / Vector2 / Vector3 / Vector4 / Color / Matrix / ワールド位置
   - プレビューの値 `previewValue` (`vector4`): `[0, 0, 0, 0]`
 
 <span id="node-outputproperty"></span>
@@ -2640,7 +2640,7 @@ title: 標準ノード図鑑
 - **使える場所:** Effect Graph、Spawnable Group
 - **設定と既定値:**
   - 名前 `name` (`string`): `""`
-  - 種類 `valueType` (`PropertyValueType`): Float (0) — 選択肢: Float / Vector2 / Vector3 / Vector4 / Color / Matrix / 真偽値 / ワールド位置
+  - 種類 `valueType` (`PropertyValueType`): Scalar (0) — 選択肢: Scalar / Vector2 / Vector3 / Vector4 / Color / Matrix / 真偽値 / ワールド位置
 
 <span id="node-outputsignal"></span>
 #### 出力 Signal
@@ -2653,7 +2653,7 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - スコープ `scope` (`string`): `"Effect"`
   - 名前 `name` (`string`): `""`
-  - 値の型 `valueType` (`SignalValueType`): なし (0) — 選択肢: なし / Float / Vector2 / Vector3 / Vector4 / Color / Matrix / ワールド位置
+  - 値の型 `valueType` (`SignalValueType`): なし (0) — 選択肢: なし / Scalar / Vector2 / Vector3 / Vector4 / Color / Matrix / ワールド位置
 
 <span id="node-ownerdiscontinuity"></span>
 #### 持ち主の不連続
@@ -2676,7 +2676,7 @@ title: 標準ノード図鑑
 - **使える場所:** Spawnable Group
 - **設定と既定値:**
   - 名前 `name` (`string`): `""`
-  - 種類 `valueType` (`PropertyValueType`): Float (0) — 選択肢: Float / Vector2 / Vector3 / Vector4 / Color / Matrix / 真偽値 / ワールド位置
+  - 種類 `valueType` (`PropertyValueType`): Scalar (0) — 選択肢: Scalar / Vector2 / Vector3 / Vector4 / Color / Matrix / 真偽値 / ワールド位置
   - 初期値 `initialValue` (`float`): `0`
 
 <span id="node-instanceinputsignal"></span>
@@ -2689,7 +2689,7 @@ title: 標準ノード図鑑
 - **使える場所:** Spawnable Group
 - **設定と既定値:**
   - 名前 `name` (`string`): `""`
-  - 値の型 `valueType` (`SignalValueType`): なし (0) — 選択肢: なし / Float / Vector2 / Vector3 / Vector4 / Color / Matrix / ワールド位置
+  - 値の型 `valueType` (`SignalValueType`): なし (0) — 選択肢: なし / Scalar / Vector2 / Vector3 / Vector4 / Color / Matrix / ワールド位置
   - プレビューの値 `previewValue` (`vector4`): `[0, 0, 0, 0]`
 
 <span id="node-instanceoutputproperty"></span>
@@ -2702,7 +2702,7 @@ title: 標準ノード図鑑
 - **使える場所:** Spawnable Group
 - **設定と既定値:**
   - 名前 `name` (`string`): `""`
-  - 種類 `valueType` (`PropertyValueType`): Float (0) — 選択肢: Float / Vector2 / Vector3 / Vector4 / Color / Matrix / 真偽値 / ワールド位置
+  - 種類 `valueType` (`PropertyValueType`): Scalar (0) — 選択肢: Scalar / Vector2 / Vector3 / Vector4 / Color / Matrix / 真偽値 / ワールド位置
 
 <span id="node-instanceoutputsignal"></span>
 #### インスタンス出力Signal
@@ -2714,7 +2714,7 @@ title: 標準ノード図鑑
 - **使える場所:** Spawnable Group
 - **設定と既定値:**
   - 名前 `name` (`string`): `""`
-  - 値の型 `valueType` (`SignalValueType`): なし (0) — 選択肢: なし / Float / Vector2 / Vector3 / Vector4 / Color / Matrix / ワールド位置
+  - 値の型 `valueType` (`SignalValueType`): なし (0) — 選択肢: なし / Scalar / Vector2 / Vector3 / Vector4 / Color / Matrix / ワールド位置
 
 ### ホストから受け取る変換 {#family-11}
 
@@ -3281,7 +3281,7 @@ title: 標準ノード図鑑
   - Default `value` (`bool`): `false`
 
 <span id="node-cpuparticleinputfloat"></span>
-#### パーティクル Float 入力
+#### パーティクル Scalar 入力
 
 `CpuParticleInputFloat` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力 Signal は次のステップで CPU パーティクルの外側のグラフに届き、送ったパーティクル自身の出力 Property の値が付きます。Input Signal は Update に置き、多くのパーティクルが外側の 1 つの Property に書く場合は、一番新しいパーティクルの値が残ります。
 
@@ -3398,7 +3398,7 @@ title: 標準ノード図鑑
   - Default `value` (`bool`): `false`
 
 <span id="node-cpuparticleoutputfloat"></span>
-#### パーティクル Float 出力
+#### パーティクル Scalar 出力
 
 `CpuParticleOutputFloat` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力 Signal は次のステップで CPU パーティクルの外側のグラフに届き、送ったパーティクル自身の出力 Property の値が付きます。Input Signal は Update に置き、多くのパーティクルが外側の 1 つの Property に書く場合は、一番新しいパーティクルの値が残ります。
 
@@ -6253,7 +6253,7 @@ title: 標準ノード図鑑
 
 純粋な更新ステップ: positionNext = positionPrevious + velocity * deltaTime。パーティクル状態の受け渡しと保持は呼び出し側の責任です。
 
-- **入力:** 前回位置（Vector3）、速度（Vector3）、delta time（Float、秒）。
+- **入力:** 前回位置（Vector3）、速度（Vector3）、delta time（Scalar、秒）。
 - **出力:** 次の位置（Vector3）。
 - **フェーズ:** 更新ステップ（呼び出し側が実行）
 - **単位:** 位置単位は呼び出し側定義。速度は位置単位/秒、delta time は秒です。
@@ -6265,7 +6265,7 @@ title: 標準ノード図鑑
 
 純粋な更新ステップ: velocityNext = velocityPrevious + acceleration * deltaTime。パーティクル状態の受け渡しと保持は呼び出し側の責任です。
 
-- **入力:** 前回速度（Vector3）、加速度（Vector3）、delta time（Float、秒）。
+- **入力:** 前回速度（Vector3）、加速度（Vector3）、delta time（Scalar、秒）。
 - **出力:** 次の速度（Vector3）。
 - **フェーズ:** 更新ステップ（呼び出し側が実行）
 - **単位:** 速度は位置単位/秒、加速度は位置単位/秒²、delta time は秒です。
@@ -6277,7 +6277,7 @@ title: 標準ノード図鑑
 
 指定された方向を正規化して速さを乗算します。暗黙の乱数方向や生成状態は追加しません。
 
-- **入力:** 方向（Vector3）と速さ（Float）。
+- **入力:** 方向（Vector3）と速さ（Scalar）。
 - **出力:** 速度（Vector3）。
 - **フェーズ:** 初期化／呼び出し側が選ぶフェーズ
 - **単位:** 方向は無次元。速さと出力速度は呼び出し側定義の位置単位/秒です。
@@ -6290,7 +6290,7 @@ title: 標準ノード図鑑
 ランタイムのエフェクト時間で評価するスカラー F カーブです。キー時刻は秒であり、正規化パーティクル年齢ではありません。
 
 - **入力:** グラフ入力なし。ランタイムのエフェクト時間で公開 F カーブを評価します。
-- **出力:** カーブ値（Float）。
+- **出力:** カーブ値（Scalar）。
 - **フェーズ:** エフェクト時間による評価
 - **単位:** F カーブのキー時刻とランタイムのエフェクト時間は秒です。出力単位は呼び出し側定義です。
 - **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
@@ -6346,7 +6346,7 @@ title: 標準ノード図鑑
 ワールド座標の向きを作ります。ターゲットには任意のワールド座標、または Current Camera を Matrix Axes で分解した Translation を接続します。軸固定ではワールド上方向を維持します。
 
 - **入力:** Position、Target、World Up、Local Forward、Local Up、Scale、Pivot、Tolerance。Target は明示入力です（カメラ向きにはカメラ位置を入力）。エンジンの暗黙カメラ参照はありません。
-- **出力:** World Matrix（Matrix）と Valid（有効な向きなら Float の 1、退化時は 0。無効行列はゼロ）。
+- **出力:** World Matrix（Matrix）と Valid（有効な向きなら Scalar の 1、退化時は 0。無効行列はゼロ）。
 - **フェーズ:** 呼び出し側が実行する向き／描画変換準備
 - **単位:** Position と Target は呼び出し側のワールド座標単位、Pivot はメッシュローカル単位です。World Up とローカル軸は無次元方向、Scale は無次元です。Tolerance は退化判定のしきい値です。World Matrix はメッシュローカル座標をワールドへ変換します。
 - **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
@@ -6374,10 +6374,10 @@ Procedural Texture ノードで作成したシンプルな放射スフィアグ�
 
 ### 年齢の正規化
 
-パーティクルの Age を Life で割り、0〜1 にクランプします。Float F-Curve の Time ピンに繋いで寿命カーブを制御できます。
+パーティクルの Age を Life で割り、0〜1 にクランプします。「Fカーブ（スカラー）」の Time ピンに繋いで寿命カーブを制御できます。
 
-- **入力:** Age (Float) と Life (Float)
-- **出力:** Normalized Age (0〜1 の Float)
+- **入力:** Age (Scalar) と Life (Scalar)
+- **出力:** Normalized Age (0〜1 の Scalar)
 - **フェーズ:** 更新ステップ（呼び出し側が実行）
 - **単位:** 無次元 [0, 1]
 - **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
@@ -6387,7 +6387,7 @@ Procedural Texture ノードで作成したシンプルな放射スフィアグ�
 
 速度に線形減衰（Velocity × max(0, 1 - Drag × Delta)）を適用し、パーティクルを自然に減速・停止させます。
 
-- **入力:** Velocity (Vector3), Drag (Float), Delta (Float)
+- **入力:** Velocity (Vector3), Drag (Scalar), Delta (Scalar)
 - **出力:** 次の速度（Vector3）。
 - **フェーズ:** 更新ステップ（呼び出し側が実行）
 - **単位:** 速度は位置単位/秒、加速度は位置単位/秒²、delta time は秒です。
@@ -6398,7 +6398,7 @@ Procedural Texture ノードで作成したシンプルな放射スフィアグ�
 
 速度に重力加速度を加算します（Velocity + Gravity × Delta）。
 
-- **入力:** Velocity (Vector3), Gravity (Vector3), Delta (Float)
+- **入力:** Velocity (Vector3), Gravity (Vector3), Delta (Scalar)
 - **出力:** 次の速度（Vector3）。
 - **フェーズ:** 更新ステップ（呼び出し側が実行）
 - **単位:** 速度は位置単位/秒、加速度は位置単位/秒²、delta time は秒です。
@@ -6431,7 +6431,7 @@ Center と Axis まわりの接線方向へ回転力を加えます。
 
 Center から Position への外向きベクトルを正規化して Speed を掛けます（Normalize(Position - Center) × Speed）。
 
-- **入力:** Position (Vector3), Center (Vector3), Speed (Float)
+- **入力:** Position (Vector3), Center (Vector3), Speed (Scalar)
 - **出力:** 速度（Vector3）。
 - **フェーズ:** 初期化／呼び出し側が選ぶフェーズ
 - **単位:** 方向は無次元。速さと出力速度は呼び出し側定義の位置単位/秒です。
@@ -6442,7 +6442,7 @@ Center から Position への外向きベクトルを正規化して Speed を�
 
 Emitter Input を使ってローカルの初期位置・初速度をワールド空間へ変換します（Apply Scale 0..1 でスケール影響を調整可能）。
 
-- **入力:** Local Position (Vector3), Local Velocity (Vector3), Apply Scale (Float 0..1)
+- **入力:** Local Position (Vector3), Local Velocity (Vector3), Apply Scale (Scalar 0..1)
 - **出力:** Position (Vector3), Velocity (Vector3)
 - **フェーズ:** 初期化／呼び出し側が選ぶフェーズ
 - **単位:** 方向は無次元。速さと出力速度は呼び出し側定義の位置単位/秒です。
@@ -6453,7 +6453,7 @@ Emitter Input を使ってローカルの初期位置・初速度をワールド
 
 Emitter 入力の差分行列を使ってワールド空間のパーティクルを Emitter の動きへ追従させます（Follow Weight 0..1）。
 
-- **入力:** Position (Vector3), Follow Weight (Float 0..1)
+- **入力:** Position (Vector3), Follow Weight (Scalar 0..1)
 - **出力:** 次の位置（Vector3）。
 - **フェーズ:** 更新ステップ（呼び出し側が実行）
 - **単位:** 位置単位は呼び出し側定義。速度は位置単位/秒、delta time は秒です。
@@ -6464,7 +6464,7 @@ Emitter 入力の差分行列を使ってワールド空間のパーティクル
 
 ローカル空間の球ボリューム／殻の位置（Inner Radius Ratio 0..1）と法線を生成します。
 
-- **入力:** Radius (Float), Inner Radius Ratio (Float 0..1)
+- **入力:** Radius (Scalar), Inner Radius Ratio (Scalar 0..1)
 - **出力:** Position (Vector3), Normal (Vector3)
 - **フェーズ:** 初期化／呼び出し側が選ぶフェーズ
 - **単位:** 位置や半径・サイズは呼び出し側定義の位置単位、Normal・Direction は無次元の単位ベクトルです。
@@ -6486,7 +6486,7 @@ Emitter 入力の差分行列を使ってワールド空間のパーティクル
 
 ローカル空間のドーナツ（トーラス）内部／殻の位置と外向き法線を生成します。
 
-- **入力:** Major Radius (Float), Minor Radius (Float), Inner Ratio (Float 0..1)
+- **入力:** Major Radius (Scalar), Minor Radius (Scalar), Inner Ratio (Scalar 0..1)
 - **出力:** Position (Vector3), Normal (Vector3)
 - **フェーズ:** 初期化／呼び出し側が選ぶフェーズ
 - **単位:** 位置や半径・サイズは呼び出し側定義の位置単位、Normal・Direction は無次元の単位ベクトルです。
@@ -6497,7 +6497,7 @@ Emitter 入力の差分行列を使ってワールド空間のパーティクル
 
 ローカル空間のコーン内部／殻の位置と外向き方向を生成します。
 
-- **入力:** Angle deg (Float), Length (Float), Inner Ratio (Float 0..1)
+- **入力:** Angle deg (Scalar), Length (Scalar), Inner Ratio (Scalar 0..1)
 - **出力:** Position (Vector3), Direction (Vector3)
 - **フェーズ:** 初期化／呼び出し側が選ぶフェーズ
 - **単位:** 位置や半径・サイズは呼び出し側定義の位置単位、Normal・Direction は無次元の単位ベクトルです。
@@ -6508,7 +6508,7 @@ Emitter 入力の差分行列を使ってワールド空間のパーティクル
 
 メッシュ表面位置を法線方向に Thickness Min〜Max の範囲でオフセットし、厚みを持たせます。
 
-- **入力:** Surface Position (Vector3), Surface Normal (Vector3), Thickness Min (Float), Thickness Max (Float)
+- **入力:** Surface Position (Vector3), Surface Normal (Vector3), Thickness Min (Scalar), Thickness Max (Scalar)
 - **出力:** 位置（Vector3）。
 - **フェーズ:** 初期化／呼び出し側が選ぶフェーズ
 - **単位:** 位置や半径・サイズは呼び出し側定義の位置単位、Normal・Direction は無次元の単位ベクトルです。
@@ -6688,7 +6688,7 @@ Color の RGB はそのまま、アルファを Opacity × フェード × Alpha
 Emission のモジュールです。エミッターが 1 m 動くごとに Per Metre 個のパーティクルを出します（Emitter Context から測ります）。1 秒あたり最大 Max Rate 個です。Emitted Total を Spawn requests に足します（たとえば Emitter Rate の隣の Add で）。
 
 - **入力:** Per Metre（個/m）、Max Rate（個/秒）。
-- **出力:** Emitted Total（Float、Emitter Rate と同じ）。
+- **出力:** Emitted Total（Scalar、Emitter Rate と同じ）。
 - **フェーズ:** Emission グラフ
 - **単位:** 距離は m、レートは 1 秒あたり。
 - **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。

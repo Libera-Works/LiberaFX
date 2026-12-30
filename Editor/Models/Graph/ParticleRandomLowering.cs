@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace LiberaFx.Models.Graph;
 
 /// <summary>
-/// #172: Random nodes that need no wiring. Before compiling, a Random node (Random Float, Random Integer, Random
+/// #172: Random nodes that need no wiring. Before compiling, a Random node (Random Scalar, Random Integer, Random
 /// Vector3, Random Unit Sphere, Random In Sphere) whose <b>Seed</b> pin is not connected is completed:
 /// <list type="bullet">
 /// <item>In a CPU Particle's Spawn or Update stage its Seed becomes the particle's Seed (Particle Stage Input → Seed),

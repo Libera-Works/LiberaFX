@@ -20,12 +20,12 @@ title: グラフ制作ガイド
 
 ## 値と Signal を接続する {#connect-values-and-signals}
 
-**Parameter** ピンは Float、Vector3、Color、Matrix などの型付きデータを渡します。
+**Parameter** ピンは Scalar、Vector3、Color、Matrix などの型付きデータを渡します。
 **Signal** ピンは数値ではなく実行イベントを渡します。型の合うピンを接続し、
 型が違っても、変換の方法が一つなら、つないだときに変換ノードが自動で入ります
-（Float から Vector3、Vector4 から Color、Int32 から Float など）。これらの変換ノードは、
+（Scalar から Vector3、Vector4 から Color、Int32 から Scalar など）。これらの変換ノードは、
 ノード一覧とノード検索には出ません。自分で置くときは、ワイヤーを空いている場所で離し、
-候補から選びます。Vector3 から Float のように方法がいくつもあるときは、
+候補から選びます。Vector3 から Scalar のように方法がいくつもあるときは、
 **Break Vector3** などのノードを選びます。Signal を分岐したい
 ときは **シーケンス**（Sequence）を挟み、一つの出力ピンにつき一つの送り先を接続します。
 Signal の入力は独立した複数の到着を受け取れます。

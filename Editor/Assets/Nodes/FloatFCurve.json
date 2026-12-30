@@ -4,7 +4,7 @@
   "namespace": "LiberaFx",
   "kind": "FloatFCurve",
   "call": "curve",
-  "name": "Float F-Curve",
+  "name": "Scalar F-Curve",
   "displayNameKey": "Editor.Node.FloatFCurve",
   "descriptionKey": "Editor.NodeHelp.FloatFCurve",
   "groupNameKey": "Editor.NodeGroup.Curves",

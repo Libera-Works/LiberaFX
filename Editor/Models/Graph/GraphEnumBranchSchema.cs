@@ -145,7 +145,7 @@ public static class GraphEnumBranchSchema
                     "FloatX4" => "vector4", _ => "color"
                 };
                 var fallback = DefaultValue(outputType);
-                var selector = Definition(kind, enumeration.TypeId, $"Enum Select ({outputType})",
+                var selector = Definition(kind, enumeration.TypeId, $"Enum Select ({GraphNodeDefinition.DisplayPortType(outputType)})",
                     outputType, "Enum", [new NodeParameterDefinition("fallback", "Fallback", fallbackType, fallback)
                         { DisplayNameKey = "EnumBranches.Fallback" }], ports,
                     $"EnumBranches.Select{outputType}") with { Places = NodePlaces.DefaultAndGpu, Call = Call("EnumSelect" + GraphNodeDefinition.DisplayPortType(outputType)) };

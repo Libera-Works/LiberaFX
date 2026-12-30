@@ -20,7 +20,7 @@ Its named outputs are independent:
   every update for which the condition is true.
 
 For example, connect `Time` to `A`, set `B` to a threshold, and wire `Event` to
-an event-driven branch while wiring `Condition` through `Bool to Float` to a
+an event-driven branch while wiring `Condition` through `Bool to Scalar` to a
 numeric effect parameter.
 
 ## Signal AND and Signal OR

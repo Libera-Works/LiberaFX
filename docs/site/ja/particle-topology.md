@@ -142,7 +142,7 @@ ComputeOnly でも、GPU では同じ線にならない場合は CPU で作り�
 
 | Input Property | はたらき |
 | --- | --- |
-| **Seconds**（Float） | エフェクト全体の時間です。暗くなって終わるまでの 2 秒も含みます。Initial value は 7 です。 |
+| **Seconds**（Scalar） | エフェクト全体の時間です。暗くなって終わるまでの 2 秒も含みます。Initial value は 7 です。 |
 | **Stay Until Finished**（Bool） | ずっと揺れ続けます。オフに戻すか **Finish** を呼ぶと、2 秒で暗くなって終わります。**Stop** はその場ですぐに消します。 |
 
 ## 古い下書き

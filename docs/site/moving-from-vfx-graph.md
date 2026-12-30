@@ -56,7 +56,7 @@ Three habits change when you come to LIBERA FX:
 | Periodic Burst | ↔ Different way | **Burst** fed by a repeating Signal (Timeline keys, **Delay**); no cycle count or probability setting on the Burst itself. |
 | Spawn over distance | ✓ Same idea | **Spawn per Unit Distance** standard module in the Emission graph; add its Emitted Total into Spawn requests. |
 | Set Position (AABox, Sphere, Circle, Cone, Torus) | ✓ Same idea | **Emit from Shape** (New: Sphere, Box or Circle) and the **Sphere / Box / Torus / Cone Location** standard modules in Spawn. |
-| Set Position (Line, Sequential) | ↔ Different way | **Linear interpolation** between two points by **Random Float** or Particle ID. |
+| Set Position (Line, Sequential) | ↔ Different way | **Linear interpolation** between two points by **Random Scalar** or Particle ID. |
 | Set Position (Mesh, Skinned Mesh), Point Cache | ✓ Same idea | [Point Sets](point-sets.md): **Point Set Sample** on a Procedural Model, Engine Mesh or Skeletal Mesh (bone groups, sections, weights). |
 | Set Position (Depth) | ✗ Missing | Not in the Effect Graph alone; a Scene Depth Field gives positions on what the camera sees (see Beyond). |
 | Set Lifetime / Size / Color Random | ✓ Same idea | **Initialize Particle** standard module in Spawn: random Life, Size (± Size Random), Color, random Rotation and Inverse Mass in one node. See [Standard modules](cpu-particles.md#standard-modules). |

@@ -628,7 +628,7 @@ public static partial class CpuParticleModuleLibrary
             _exposed.Add(new GroupExposedItem(item, name, "", "Settings", _exposed.Count, "parameter", [new GroupExposedTarget(node, "value")]));
         }
 
-        // A Float F-Curve exposed on the module as a curve parameter (#170): editable on the group instance.
+        // A Scalar F-Curve exposed on the module as a curve parameter (#170): editable on the group instance.
         public Guid ExposedCurve(Guid itemId, string name, string description, params (double Time, double Value)[] keys)
         {
             var id = Node("FloatFCurve", name);

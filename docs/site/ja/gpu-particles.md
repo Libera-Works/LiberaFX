@@ -303,7 +303,7 @@ Graph Group を置いたカーネルのテキストには、実行されるノ�
 
 ### 乱数 {#random}
 
-GPU と CPU のパーティクルは、同じ乱数を引きます。パーティクルの **Seed** は、システムの **Seed** と、パーティクルが生まれた順番から作られます。たとえば Seed 1 の GPU Particle の 5 番目のパーティクルは、Seed 1 の CPU Particle の 5 番目と同じ Seed を持ちます。`random(@Seed, n)` は、同じ Seed で **Sample Index** が n の CPU の **浮動小数点乱数**（Random Float）ノードと同じ値になります。エフェクトを CPU から GPU に移しても、乱数による見た目は変わりません。
+GPU と CPU のパーティクルは、同じ乱数を引きます。パーティクルの **Seed** は、システムの **Seed** と、パーティクルが生まれた順番から作られます。たとえば Seed 1 の GPU Particle の 5 番目のパーティクルは、Seed 1 の CPU Particle の 5 番目と同じ Seed を持ちます。`random(@Seed, n)` は、同じ Seed で **Sample Index** が n の CPU の **スカラー乱数**（Random Scalar）ノードと同じ値になります。エフェクトを CPU から GPU に移しても、乱数による見た目は変わりません。
 
 * システムの Seed は、MCP の編集 `seed` で決めます（0〜16777215、既定は 1。CPU Particle と同じ）。
 * エフェクトのインスタンスは、それぞれ自分の **インスタンスシード** をシステムの Seed に混ぜます。CPU でも GPU でも同じで（Effect Graph と Emission の Random ノードの Seed にも混ぜます）、インスタンスごとに見た目がばらつきます。インスタンスシードが同じなら結果も同じで、CPU と GPU のパーティクルは同じ乱数を引きます。再生のインスタンスシードは、エフェクトの **シードを使う** か、置いたエフェクトの **Override Seed** で決まります。その再生から生成されるものは、そこから作ったシードを持ちます（[同じ見た目をくり返す、毎回変える](time-and-determinism.md#seeds)）。

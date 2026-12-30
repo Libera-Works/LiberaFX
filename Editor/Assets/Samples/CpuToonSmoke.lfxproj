@@ -11,7 +11,7 @@
     "main": {
       "code": [
         "drawingsASecond = 12",
-        "burning = inputProperty(name: 'Burning', valueType: .Float, initialValue: 0.7)",
+        "burning = inputProperty(name: 'Burning', valueType: .Scalar, initialValue: 0.7)",
         "turnedAnotherWayAtEveryPlay = randomScalar(sampleIndex: 1, min: 0, max: 6.2832)",
         "`Ball of fire` = model()",
         "Lump = model()",

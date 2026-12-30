@@ -34,8 +34,8 @@ Add **Scalability** (group Logic) where a number may drop on weaker hardware: a 
 
 The Spawn and Update graphs of a [GPU Particle](gpu-particles.md) have the same two tools:
 
-- **Scalability** (in the GPU node palette) has no inputs. Set the five values in the Inspector; the output is a Float that follows the tier live, like the CPU node. In text it is `scalability(0.25, 0.5, 1, 1, 1)` (Low, Medium, High, Ultra, Cinematic).
-- **Read Uniform → Quality Tier** (`qualityTier` in text) gives the tier as a Float: 0 Low … 4 Cinematic.
+- **Scalability** (in the GPU node palette) has no inputs. Set the five values in the Inspector; the output is a Scalar that follows the tier live, like the CPU node. In text it is `scalability(0.25, 0.5, 1, 1, 1)` (Low, Medium, High, Ultra, Cinematic).
+- **Read Uniform → Quality Tier** (`qualityTier` in text) gives the tier as a Scalar: 0 Low … 4 Cinematic.
 - Before the game provides a tier, **High** is used, as on the CPU.
 - The capacity stays the authored maximum. Use Scalability on what a step does (for example a size, a lifetime or a noise detail), not on the capacity.
 

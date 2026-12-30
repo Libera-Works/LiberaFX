@@ -76,7 +76,7 @@ internal static class ValueLogicTests
         var not = workspace.CreateNode(Kind("Not"));
         var toFloat = workspace.CreateNode(Kind("BoolToFloat"));
         Require(workspace.TryConnectNodes(compare, and, out _, "in0", "condition") && workspace.TryConnectNodes(and, not, out _, "in0", "value") &&
-            workspace.TryConnectNodes(not, toFloat, out _, "a", "value"), "Compare, And, Not and Bool to Float connect.");
+            workspace.TryConnectNodes(not, toFloat, out _, "a", "value"), "Compare, And, Not and Bool to Scalar connect.");
         Require(!workspace.TryConnectNodes(number, and, out _, "in1"), "A number is not a Bool: And refuses it.");
         Require(!workspace.TryConnectNodes(compare, and, out _, "in1", "event"), "A Signal is not a Bool: And refuses it.");
         for (var count = 3; count <= 16; count++) and.AddDynamicInputCommand.Execute(null);
@@ -208,7 +208,7 @@ internal static class ValueLogicTests
         try
         {
             VfxProgram.Compile(new([compare, add], [new(compare.Id, add.Id, "a", "condition")]));
-            throw new InvalidOperationException("Compare's Condition is a Bool: a number input takes it only through Bool to Float.");
+            throw new InvalidOperationException("Compare's Condition is a Bool: a number input takes it only through Bool to Scalar.");
         }
         catch (InvalidDataException) { }
     }

@@ -41,7 +41,7 @@ about +X/+Y. Positive Euler Yaw uses the same sign about +Z.
 | Node | Inputs and defaults | Output / behavior |
 |---|---|---|
 | Quaternion Identity | None | `(0,0,0,1)` |
-| Quaternion Compose XYZW | X/Y/Z = 0, W = 1; four Float inputs | Raw XYZW, no normalization |
+| Quaternion Compose XYZW | X/Y/Z = 0, W = 1; four Scalar inputs | Raw XYZW, no normalization |
 | Quaternion Normalize | Quaternion = identity | Unit XYZW; scaled normalization also handles very large/small finite inputs |
 | Quaternion Conjugate | Quaternion = identity | `(-X,-Y,-Z,W)`; no normalization |
 | Quaternion Inverse | Quaternion = identity | `conjugate(q)/dot(q,q)`; supports non-unit quaternions |
@@ -78,9 +78,9 @@ overflow; normalize beforehand when the values represent rotations.
 ![Quaternion rotation/SLERP and seeded deterministic Random Unit Sphere vs In Sphere](images/diagrams/quaternion-random-visual.png)
 
 Every Random node exposes **Seed** and **Sample Index**, both defaulting to 0.
-They accept **whole numbers (`0` to `4294967295`) on Float pins**. Fractional, negative or out-of-range
+They accept **whole numbers (`0` to `4294967295`) on Scalar pins**. Fractional, negative or out-of-range
 identifiers report an error rather than truncating or wrapping.
-Use **Int32 to Float** explicitly when starting with an Int32 value.
+Use **Int32 to Scalar** explicitly when starting with an Int32 value.
 
 <a id="unconnected-seed"></a>
 **Left unconnected**, the two pins fill themselves in, so a Random node works without wiring:
@@ -97,13 +97,13 @@ GPU particles work the same way: their shapes and Render Particle **Seed** come 
 
 | Node | Other inputs/defaults | Output |
 |---|---|---|
-| Random Float | Min = 0, Max = 1 | Float range sample |
-| Random Integer (Float) | Min = 0, Max = 10 | Integer-valued Float; **both bounds inclusive**; 32-bit integer endpoints only |
+| Random Scalar | Min = 0, Max = 1 | Scalar range sample |
+| Random Integer (Scalar) | Min = 0, Max = 10 | Integer-valued Scalar; **both bounds inclusive**; 32-bit integer endpoints only |
 | Random Vector3 | Min XYZ = `(0,0,0)`, Max XYZ = `(1,1,1)` | Box sample; three distinct component streams |
 | Random Unit Sphere | None | Unit direction; equal-area Z/azimuth construction |
 | Random In Sphere | None | Unit-ball position; cube-root radius for volume-weighted sampling |
 
-Reversed bounds are swapped (per component for Vector3), and equal bounds give that value. Random Integer accepts only whole-number bounds; convert its output with **Float to Int32 (Truncate toward zero)** when an Int32 pin needs it. Random values are for visual effects, not security.
+Reversed bounds are swapped (per component for Vector3), and equal bounds give that value. Random Integer accepts only whole-number bounds; convert its output with **Scalar to Int32 (Truncate toward zero)** when an Int32 pin needs it. Random values are for visual effects, not security.
 
 ### Reproducibility and limits
 

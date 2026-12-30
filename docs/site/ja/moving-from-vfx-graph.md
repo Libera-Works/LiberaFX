@@ -56,7 +56,7 @@ LIBERA FX に来ると、3 つの習慣が変わります。
 | Periodic Burst | ↔ 別のやり方 | 繰り返す Signal（タイムラインのキー、**遅延**）を **Burst** に入れる。Burst 自体に回数・確率の設定はない。 |
 | Spawn over distance | ✓ あり | Emission グラフの **距離で発生**（Spawn per Unit Distance）標準モジュール。Emitted Total を Spawn requests に足す。 |
 | Set Position (AABox, Sphere, Circle, Cone, Torus) | ✓ あり | Spawn の **形状から放出**（新規: 球・箱・円）と、標準モジュール **Sphere / Box / Torus / Cone Location**。 |
-| Set Position (Line, Sequential) | ↔ 別のやり方 | 2 点の間を **浮動小数点乱数** か Particle ID で **線形補間**。 |
+| Set Position (Line, Sequential) | ↔ 別のやり方 | 2 点の間を **スカラー乱数** か Particle ID で **線形補間**。 |
 | Set Position (Mesh, Skinned Mesh), Point Cache | ✓ あり | [Point Set](point-sets.md)：Procedural Model・Engine Mesh・Skeletal Mesh の上で **Point Set Sample**（ボーンのグループ・セクション・重み）。 |
 | Set Position (Depth) | ✗ なし | Effect Graph だけではできない。Scene Depth の Field でカメラに映る面の位置が取れる（「その先」参照）。 |
 | Set Lifetime / Size / Color Random | ✓ あり | Spawn の **パーティクルの初期化**（Initialize Particle）標準モジュール：Life の乱数、Size（± Size Random）、Color、Rotation の乱数、Inverse Mass を 1 つのノードで。[標準モジュール](cpu-particles.md#standard-modules) を参照。 |

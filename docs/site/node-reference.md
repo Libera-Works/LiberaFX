@@ -311,7 +311,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
   - Binding mode `bindingMode` (`SpawnInputMode`): Capture at spawn (0) — Options: Capture at spawn / Live
 
 <span id="node-spawninputfloat"></span>
-##### Spawn Input (Float)
+##### Spawn Input (Scalar)
 
 `SpawnInputFloat` — Adds an input pin to this Spawnable. Capture at spawn freezes its initial value; Live reads the parent's value before each update and OnStart. Life Time is still captured only once.
 
@@ -404,7 +404,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
   - Value `value` (`color`): `[1, 1, 1, 1]`
 
 <span id="node-spawnoutputfloat"></span>
-##### Group Output (Float)
+##### Group Output (Scalar)
 
 `SpawnOutputFloat` — Define a value output at the boundary of the Spawnable template.
 
@@ -708,7 +708,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 - **Outputs:** Previous `value`: `Float`, Current snapshot `current`: `Float`, Has previous `hasPrevious`: `Bool`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
 - **Settings and defaults:**
-  - Value type `valueType` (`PreviousValueType`): Float (0) — Options: Float / Vector2 / Vector3 / Vector4 / Matrix
+  - Value type `valueType` (`PreviousValueType`): Scalar (0) — Options: Scalar / Vector2 / Vector3 / Vector4 / Matrix
 
 
 <span id="category-values"></span>
@@ -822,7 +822,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
   - B `b` (`float`): `0.0`
 
 <span id="node-booltofloat"></span>
-##### Bool to Float
+##### Bool to Scalar
 
 `BoolToFloat` — Convert false to 0 and true to 1 for numeric inputs.
 
@@ -1270,7 +1270,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 #### Integers and conversions
 
 <span id="node-floattoint32"></span>
-##### Float to Int32 (Truncate toward zero)
+##### Scalar to Int32 (Truncate toward zero)
 
 `FloatToInt32` — Explicitly convert a floating-point value to a signed 32-bit integer.
 
@@ -1327,7 +1327,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
   - B `b` (`int`): `0`
 
 <span id="node-int32tofloat"></span>
-##### Int32 to Float
+##### Int32 to Scalar
 
 `Int32ToFloat` — Explicitly convert a signed 32-bit integer to a floating-point value.
 
@@ -2297,9 +2297,9 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 ### Random {#family-group-random}
 
 <span id="node-randomfloat"></span>
-#### Random Float
+#### Random Scalar
 
-`RandomFloat` — Stateless Seed/SampleIndex sampling between Min and Max; reversed bounds swap. Both identifiers must be integers 0..4294967295, carried on Float pins. Unconnected, Seed is the particle's in a CPU stage or Render Graph, and a Sample Index of 0 is a number from the node's id, so each particle and each node gets its own value. Node Seed (0..65535) picks this node's own sequence: another Node Seed draws other values from the same Seed, and the same Node Seed repeats; it still follows the particle's and the instance's seed. On the GPU, the same draw is random(seed, sample, nodeSeed * 65536u).
+`RandomFloat` — Stateless Seed/SampleIndex sampling between Min and Max; reversed bounds swap. Both identifiers must be integers 0..4294967295, carried on Scalar pins. Unconnected, Seed is the particle's in a CPU stage or Render Graph, and a Sample Index of 0 is a number from the node's id, so each particle and each node gets its own value. Node Seed (0..65535) picks this node's own sequence: another Node Seed draws other values from the same Seed, and the same Node Seed repeats; it still follows the particle's and the instance's seed. On the GPU, the same draw is random(seed, sample, nodeSeed * 65536u).
 
 - **Inputs:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Min `min`: `Float`, Max `max`: `Float`, Node Seed (0..65535) `nodeSeed`: `Float`
 - **Outputs:** Value `value`: `Float`
@@ -2325,12 +2325,12 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
   - Node Seed (integer 0..65535) `nodeSeed` (`float`): `0`
 
 <span id="node-randomint"></span>
-#### Random Integer (Float)
+#### Random Integer (Scalar)
 
-`RandomInt` — Integer-valued Float in inclusive Min..Max; reversed bounds swap. Bounds must be signed 32-bit integers. Rejection removes modulo mapping bias. Use Float To Int32 explicitly. Unconnected, Seed is the particle's in a CPU stage or Render Graph, and a Sample Index of 0 is a number from the node's id, so each particle and each node gets its own value. Node Seed (0..65535) picks this node's own sequence: another Node Seed draws other values from the same Seed, and the same Node Seed repeats; it still follows the particle's and the instance's seed. On the GPU, the same draw is random(seed, sample, nodeSeed * 65536u).
+`RandomInt` — Integer-valued Scalar in inclusive Min..Max; reversed bounds swap. Bounds must be signed 32-bit integers. Rejection removes modulo mapping bias. Use Scalar To Int32 explicitly. Unconnected, Seed is the particle's in a CPU stage or Render Graph, and a Sample Index of 0 is a number from the node's id, so each particle and each node gets its own value. Node Seed (0..65535) picks this node's own sequence: another Node Seed draws other values from the same Seed, and the same Node Seed repeats; it still follows the particle's and the instance's seed. On the GPU, the same draw is random(seed, sample, nodeSeed * 65536u).
 
 - **Inputs:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Min (inclusive integer) `min`: `Float`, Max (inclusive integer) `max`: `Float`, Node Seed (0..65535) `nodeSeed`: `Float`
-- **Outputs:** Integer (Float) `value`: `Float`
+- **Outputs:** Integer (Scalar) `value`: `Float`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - Seed (integer 0..4294967295) `seed` (`float`): `0`
@@ -2370,7 +2370,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 ### Curve nodes {#family-0}
 
 <span id="node-floatfcurve"></span>
-#### Float F-Curve
+#### Scalar F-Curve
 
 `FloatFCurve` — Gives the value of an F-Curve at the time wired into Time. Without a wire it follows the node Time: seconds since the effect or Spawnable instance started. For a curve over a particle's life, wire Particle Age (seconds) or the normalized age (0 to 1) into Time.
 
@@ -2433,7 +2433,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
   - Default `value` (`color`): `[0, 0, 0, 1]`
 
 <span id="node-groupinputfloat"></span>
-#### Group Input (Float)
+#### Group Input (Scalar)
 
 `GroupInputFloat` — Define a value input at the boundary of the containing Group.
 
@@ -2528,7 +2528,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
   - Default `value` (`color`): `[0, 0, 0, 1]`
 
 <span id="node-groupoutputfloat"></span>
-#### Group Output (Float)
+#### Group Output (Scalar)
 
 `GroupOutputFloat` — Define a value output at the boundary of the containing Group.
 
@@ -2613,7 +2613,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Scope `scope` (`string`): `"Effect"`
   - Name `name` (`string`): `""`
-  - Type `valueType` (`PropertyValueType`): Float (0) — Options: Float / Vector2 / Vector3 / Vector4 / Color / Matrix / Bool / World Position
+  - Type `valueType` (`PropertyValueType`): Scalar (0) — Options: Scalar / Vector2 / Vector3 / Vector4 / Color / Matrix / Bool / World Position
   - Initial value `initialValue` (`float`): `0`
 
 <span id="node-inputsignal"></span>
@@ -2627,7 +2627,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Scope `scope` (`string`): `"Effect"`
   - Name `name` (`string`): `""`
-  - Value Type `valueType` (`SignalValueType`): None (0) — Options: None / Float / Vector2 / Vector3 / Vector4 / Color / Matrix / World Position
+  - Value Type `valueType` (`SignalValueType`): None (0) — Options: None / Scalar / Vector2 / Vector3 / Vector4 / Color / Matrix / World Position
   - Preview Value `previewValue` (`vector4`): `[0, 0, 0, 0]`
 
 <span id="node-outputproperty"></span>
@@ -2640,7 +2640,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 - **Usable in:** Effect Graph, Spawnable Group
 - **Settings and defaults:**
   - Name `name` (`string`): `""`
-  - Type `valueType` (`PropertyValueType`): Float (0) — Options: Float / Vector2 / Vector3 / Vector4 / Color / Matrix / Bool / World Position
+  - Type `valueType` (`PropertyValueType`): Scalar (0) — Options: Scalar / Vector2 / Vector3 / Vector4 / Color / Matrix / Bool / World Position
 
 <span id="node-outputsignal"></span>
 #### Output Signal
@@ -2653,7 +2653,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Scope `scope` (`string`): `"Effect"`
   - Name `name` (`string`): `""`
-  - Value Type `valueType` (`SignalValueType`): None (0) — Options: None / Float / Vector2 / Vector3 / Vector4 / Color / Matrix / World Position
+  - Value Type `valueType` (`SignalValueType`): None (0) — Options: None / Scalar / Vector2 / Vector3 / Vector4 / Color / Matrix / World Position
 
 <span id="node-ownerdiscontinuity"></span>
 #### Owner Discontinuity
@@ -2676,7 +2676,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 - **Usable in:** Spawnable Group
 - **Settings and defaults:**
   - Name `name` (`string`): `""`
-  - Type `valueType` (`PropertyValueType`): Float (0) — Options: Float / Vector2 / Vector3 / Vector4 / Color / Matrix / Bool / World Position
+  - Type `valueType` (`PropertyValueType`): Scalar (0) — Options: Scalar / Vector2 / Vector3 / Vector4 / Color / Matrix / Bool / World Position
   - Initial value `initialValue` (`float`): `0`
 
 <span id="node-instanceinputsignal"></span>
@@ -2689,7 +2689,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 - **Usable in:** Spawnable Group
 - **Settings and defaults:**
   - Name `name` (`string`): `""`
-  - Value Type `valueType` (`SignalValueType`): None (0) — Options: None / Float / Vector2 / Vector3 / Vector4 / Color / Matrix / World Position
+  - Value Type `valueType` (`SignalValueType`): None (0) — Options: None / Scalar / Vector2 / Vector3 / Vector4 / Color / Matrix / World Position
   - Preview Value `previewValue` (`vector4`): `[0, 0, 0, 0]`
 
 <span id="node-instanceoutputproperty"></span>
@@ -2702,7 +2702,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 - **Usable in:** Spawnable Group
 - **Settings and defaults:**
   - Name `name` (`string`): `""`
-  - Type `valueType` (`PropertyValueType`): Float (0) — Options: Float / Vector2 / Vector3 / Vector4 / Color / Matrix / Bool / World Position
+  - Type `valueType` (`PropertyValueType`): Scalar (0) — Options: Scalar / Vector2 / Vector3 / Vector4 / Color / Matrix / Bool / World Position
 
 <span id="node-instanceoutputsignal"></span>
 #### Instance Output Signal
@@ -2714,7 +2714,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 - **Usable in:** Spawnable Group
 - **Settings and defaults:**
   - Name `name` (`string`): `""`
-  - Value Type `valueType` (`SignalValueType`): None (0) — Options: None / Float / Vector2 / Vector3 / Vector4 / Color / Matrix / World Position
+  - Value Type `valueType` (`SignalValueType`): None (0) — Options: None / Scalar / Vector2 / Vector3 / Vector4 / Color / Matrix / World Position
 
 ### Host transforms {#family-11}
 
@@ -3281,7 +3281,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
   - Default `value` (`bool`): `false`
 
 <span id="node-cpuparticleinputfloat"></span>
-#### Particle Input Float
+#### Particle Input Scalar
 
 `CpuParticleInputFloat` — Adds a named ordinary CPU Property or Signal boundary to the container. Inputs are sampled consistently per step; each output Signal reaches the graph around the CPU Particle in the next step, with the output Properties of its own particle. Input Signal belongs in Update; when many particles write one outer Property, the newest particle's value is kept.
 
@@ -3398,7 +3398,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
   - Default `value` (`bool`): `false`
 
 <span id="node-cpuparticleoutputfloat"></span>
-#### Particle Output Float
+#### Particle Output Scalar
 
 `CpuParticleOutputFloat` — Adds a named ordinary CPU Property or Signal boundary to the container. Inputs are sampled consistently per step; each output Signal reaches the graph around the CPU Particle in the next step, with the output Properties of its own particle. Input Signal belongs in Update; when many particles write one outer Property, the newest particle's value is kept.
 
@@ -6253,7 +6253,7 @@ One instance, three lazy phases. Start completes by time; Loop completes by coun
 
 Pure update-step kernel: positionNext = positionPrevious + velocity * deltaTime. The caller must pass and retain particle state.
 
-- **Inputs:** Previous Position (Vector3), Velocity (Vector3), Delta Time (Float seconds).
+- **Inputs:** Previous Position (Vector3), Velocity (Vector3), Delta Time (Scalar seconds).
 - **Outputs:** Next Position (Vector3).
 - **Phase:** Update step (caller invoked)
 - **Units:** Position units are caller-defined; velocity is position-units/second; delta time is seconds.
@@ -6265,7 +6265,7 @@ Pure update-step kernel: positionNext = positionPrevious + velocity * deltaTime.
 
 Pure update-step kernel: velocityNext = velocityPrevious + acceleration * deltaTime. The caller must pass and retain particle state.
 
-- **Inputs:** Previous Velocity (Vector3), Acceleration (Vector3), Delta Time (Float seconds).
+- **Inputs:** Previous Velocity (Vector3), Acceleration (Vector3), Delta Time (Scalar seconds).
 - **Outputs:** Next Velocity (Vector3).
 - **Phase:** Update step (caller invoked)
 - **Units:** Velocity is position-units/second; acceleration is position-units/second²; delta time is seconds.
@@ -6277,7 +6277,7 @@ Pure update-step kernel: velocityNext = velocityPrevious + acceleration * deltaT
 
 Normalizes a caller-supplied direction and scales it by speed. No random direction or hidden spawn state is introduced.
 
-- **Inputs:** Direction (Vector3) and Speed (Float).
+- **Inputs:** Direction (Vector3) and Speed (Scalar).
 - **Outputs:** Velocity (Vector3).
 - **Phase:** Initialization / caller-selected phase
 - **Units:** Direction is dimensionless; speed and output velocity use caller-defined position-units/second.
@@ -6290,7 +6290,7 @@ Normalizes a caller-supplied direction and scales it by speed. No random directi
 Exposes a scalar F-Curve sampled by the runtime's effect-time clock. Curve key times are seconds; they are not normalized particle age.
 
 - **Inputs:** No graph input. Samples the public F-Curve using runtime effect time.
-- **Outputs:** Curve Value (Float).
+- **Outputs:** Curve Value (Scalar).
 - **Phase:** Effect-time evaluation
 - **Units:** F-Curve key time and runtime effect time are seconds; output units are caller-defined.
 - **State:** Stateless. No hidden particle state, scheduler, or random seed.
@@ -6346,7 +6346,7 @@ Animate red, green, blue and alpha independently over effect time.
 Builds a world-facing transform. Connect an explicit world point, or the Translation of Current Camera via Matrix Axes, to Target. Axis Locked preserves World Up.
 
 - **Inputs:** Position, Target, World Up, Local Forward, Local Up, Scale, Pivot, and Tolerance. Target is explicit (use camera position for a camera-facing effect); no engine camera singleton is read.
-- **Outputs:** World Matrix (Matrix) and Valid (Float: 1 for a valid orientation, 0 for a degenerate frame; invalid matrix is zero).
+- **Outputs:** World Matrix (Matrix) and Valid (Scalar: 1 for a valid orientation, 0 for a degenerate frame; invalid matrix is zero).
 - **Phase:** Caller-invoked orientation / render-transform preparation
 - **Units:** Position and Target are world positions in the caller's coordinate units; Pivot is mesh-local. World Up and local axes are dimensionless directions; Scale is dimensionless. Tolerance is the caller-selected degeneracy threshold. World Matrix maps mesh-local coordinates into world space.
 - **State:** Stateless. No hidden particle state, scheduler, or random seed.
@@ -6374,10 +6374,10 @@ A simple radial sphere glow built with a Procedural Texture node.
 
 ### Normalize Age
 
-Divides particle Age by Life and clamps to [0, 1]. Connect to a Float F-Curve Time pin for lifetime animation.
+Divides particle Age by Life and clamps to [0, 1]. Connect to a Scalar F-Curve Time pin for lifetime animation.
 
-- **Inputs:** Age (Float) and Life (Float).
-- **Outputs:** Normalized Age (Float in [0, 1]).
+- **Inputs:** Age (Scalar) and Life (Scalar).
+- **Outputs:** Normalized Age (Scalar in [0, 1]).
 - **Phase:** Update step (caller invoked)
 - **Units:** Dimensionless [0, 1].
 - **State:** Stateless. No hidden particle state, scheduler, or random seed.
@@ -6387,7 +6387,7 @@ Divides particle Age by Life and clamps to [0, 1]. Connect to a Float F-Curve Ti
 
 Applies linear velocity damping: Velocity * max(0, 1 - Drag * Delta). Useful for slowing or stopping particles naturally.
 
-- **Inputs:** Velocity (Vector3), Drag (Float), Delta (Float).
+- **Inputs:** Velocity (Vector3), Drag (Scalar), Delta (Scalar).
 - **Outputs:** Next Velocity (Vector3).
 - **Phase:** Update step (caller invoked)
 - **Units:** Velocity is position-units/second; acceleration is position-units/second²; delta time is seconds.
@@ -6398,7 +6398,7 @@ Applies linear velocity damping: Velocity * max(0, 1 - Drag * Delta). Useful for
 
 Adds gravitational acceleration to Velocity: Velocity + Gravity * Delta.
 
-- **Inputs:** Velocity (Vector3), Gravity (Vector3), Delta (Float).
+- **Inputs:** Velocity (Vector3), Gravity (Vector3), Delta (Scalar).
 - **Outputs:** Next Velocity (Vector3).
 - **Phase:** Update step (caller invoked)
 - **Units:** Velocity is position-units/second; acceleration is position-units/second²; delta time is seconds.
@@ -6431,7 +6431,7 @@ Applies a tangential swirl force around Center and Axis to Velocity.
 
 Computes outward velocity from Center to Position scaled by Speed: Normalize(Position - Center) * Speed.
 
-- **Inputs:** Position (Vector3), Center (Vector3), Speed (Float).
+- **Inputs:** Position (Vector3), Center (Vector3), Speed (Scalar).
 - **Outputs:** Velocity (Vector3).
 - **Phase:** Initialization / caller-selected phase
 - **Units:** Direction is dimensionless; speed and output velocity use caller-defined position-units/second.
@@ -6442,7 +6442,7 @@ Computes outward velocity from Center to Position scaled by Speed: Normalize(Pos
 
 Transforms local spawn Position and Velocity into world space using Emitter Input (with Apply Scale 0..1).
 
-- **Inputs:** Local Position (Vector3), Local Velocity (Vector3), Apply Scale (Float 0..1).
+- **Inputs:** Local Position (Vector3), Local Velocity (Vector3), Apply Scale (Scalar 0..1).
 - **Outputs:** Position (Vector3), Velocity (Vector3).
 - **Phase:** Initialization / caller-selected phase
 - **Units:** Direction is dimensionless; speed and output velocity use caller-defined position-units/second.
@@ -6453,7 +6453,7 @@ Transforms local spawn Position and Velocity into world space using Emitter Inpu
 
 Moves world-space particles along with the emitter's per-frame Delta Matrix (Follow Weight 0..1).
 
-- **Inputs:** Position (Vector3), Follow Weight (Float 0..1).
+- **Inputs:** Position (Vector3), Follow Weight (Scalar 0..1).
 - **Outputs:** Next Position (Vector3).
 - **Phase:** Update step (caller invoked)
 - **Units:** Position units are caller-defined; velocity is position-units/second; delta time is seconds.
@@ -6464,7 +6464,7 @@ Moves world-space particles along with the emitter's per-frame Delta Matrix (Fol
 
 Generates a local-space sphere volume or shell position (Inner Radius Ratio 0..1) and outward Normal.
 
-- **Inputs:** Radius (Float), Inner Radius Ratio (Float 0..1).
+- **Inputs:** Radius (Scalar), Inner Radius Ratio (Scalar 0..1).
 - **Outputs:** Position (Vector3), Normal (Vector3).
 - **Phase:** Initialization / caller-selected phase
 - **Units:** Position and radius/size parameters use caller-defined position units; Normal and Direction are dimensionless unit vectors.
@@ -6486,7 +6486,7 @@ Generates a local-space box volume position and outward Normal.
 
 Generates a local-space torus (donut) volume or shell position and outward Normal.
 
-- **Inputs:** Major Radius (Float), Minor Radius (Float), Inner Ratio (Float 0..1).
+- **Inputs:** Major Radius (Scalar), Minor Radius (Scalar), Inner Ratio (Scalar 0..1).
 - **Outputs:** Position (Vector3), Normal (Vector3).
 - **Phase:** Initialization / caller-selected phase
 - **Units:** Position and radius/size parameters use caller-defined position units; Normal and Direction are dimensionless unit vectors.
@@ -6497,7 +6497,7 @@ Generates a local-space torus (donut) volume or shell position and outward Norma
 
 Generates a local-space cone volume or shell position and outward Direction.
 
-- **Inputs:** Angle deg (Float), Length (Float), Inner Ratio (Float 0..1).
+- **Inputs:** Angle deg (Scalar), Length (Scalar), Inner Ratio (Scalar 0..1).
 - **Outputs:** Position (Vector3), Direction (Vector3).
 - **Phase:** Initialization / caller-selected phase
 - **Units:** Position and radius/size parameters use caller-defined position units; Normal and Direction are dimensionless unit vectors.
@@ -6508,7 +6508,7 @@ Generates a local-space cone volume or shell position and outward Direction.
 
 Offsets a mesh surface position along its normal between Thickness Min and Thickness Max.
 
-- **Inputs:** Surface Position (Vector3), Surface Normal (Vector3), Thickness Min (Float), Thickness Max (Float).
+- **Inputs:** Surface Position (Vector3), Surface Normal (Vector3), Thickness Min (Scalar), Thickness Max (Scalar).
 - **Outputs:** Position (Vector3).
 - **Phase:** Initialization / caller-selected phase
 - **Units:** Position and radius/size parameters use caller-defined position units; Normal and Direction are dimensionless unit vectors.
@@ -6688,7 +6688,7 @@ Adds the emitter's velocity times Amount, measured from the Emitter Input's Delt
 An Emission module: emits Per Metre particles for each metre the emitter moves (from Emitter Context), at most Max Rate per second. Add its Emitted Total into the Spawn requests (for example with Add next to the Emitter Rate).
 
 - **Inputs:** Per Metre (particles/m), Max Rate (particles/s).
-- **Outputs:** Emitted Total (Float, like Emitter Rate).
+- **Outputs:** Emitted Total (Scalar, like Emitter Rate).
 - **Phase:** Emission graph
 - **Units:** Distances in metres; rates per second.
 - **State:** Stateless. No hidden particle state, scheduler, or random seed.

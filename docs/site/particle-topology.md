@@ -149,7 +149,7 @@ Open `CpuScanDome.lfxproj`: about 800 points on a ball, joined by thin lines, op
 
 | Input Property | What it does |
 | --- | --- |
-| **Seconds** (Float) | The time of the whole effect, with the 2 seconds in which it goes dark. Its Initial value is 7. |
+| **Seconds** (Scalar) | The time of the whole effect, with the 2 seconds in which it goes dark. Its Initial value is 7. |
 | **Stay Until Finished** (Bool) | The dome sways without end. Turn it off or call **Finish**, and it goes dark in 2 seconds. **Stop** takes it away at once. |
 
 ## Older drafts

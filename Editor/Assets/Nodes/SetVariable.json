@@ -80,7 +80,7 @@
         "choices": [
           {
             "value": "Float",
-            "name": "Float",
+            "name": "Scalar",
             "displayNameKey": "Variable.Type.Float"
           },
           {

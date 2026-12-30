@@ -44,14 +44,14 @@ Change what goes into **Number**. For *N* copies:
 | From the first to the last | the number |
 | From the last to the first | *N* − 1 − the number |
 | From the middle to both ends | **Abs** (the number − (*N* − 1) ÷ 2) |
-| At random | a **Random Float** from 0 to *N* − 1 |
+| At random | a **Random Scalar** from 0 to *N* − 1 |
 
 ## Backwards, stop, jump: one number from the game
 
 A game often wants to turn round half way, wait, or begin with everything in place. Give the effect a number instead of the time:
 
-1. Put an [Input Property](game-io.md) in the Effect Graph, a Float with the name `Progress`.
-2. In Update, put a **Particle Input Float** in the place of **Time**. It becomes a pin on the CPU Particle node; wire the property to it.
+1. Put an [Input Property](game-io.md) in the Effect Graph, a Scalar with the name `Progress`.
+2. In Update, put a **Particle Input Scalar** in the place of **Time**. It becomes a pin on the CPU Particle node; wire the property to it.
 3. Pull the property's **Initial value** in the Inspector, and the copies come and go.
 
 | The game wants | The game does |

@@ -1270,7 +1270,7 @@ internal static class FireworksLifecycleTests
                 Near(session.Read(group.Id, instance.Instance, inputs[index].Id).Lanes, [10d + index],
                     $"Extended captured input {index}");
             Near(session.Read(group.Id, instance.Instance, outputFloat.Id).Lanes, [10],
-                "Spawn Output Float");
+                "Spawn Output Scalar");
             Near(session.Read(group.Id, instance.Instance, outputVector2.Id).Lanes, [2, 3],
                 "Spawn Output Vector2");
             Near(session.Read(group.Id, instance.Instance, outputVector3.Id).Lanes, [1, 2, 3],

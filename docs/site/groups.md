@@ -52,7 +52,7 @@ Double-click a group to open it and use the breadcrumbs to go back, or expand it
 Inside the group, add **Group Input** and **Group Output** nodes. Each one becomes a pin on the group node. They must sit directly inside the Graph Group (particle stages use them too).
 
 <a id="input-type"></a>
-Each is one node for every type: Float, Int, Bool, Vector 2, Vector 3, Vector 4, Color, Matrix, Signal, or an enumeration such as a list of choices.
+Each is one node for every type: Scalar, Int, Bool, Vector 2, Vector 3, Vector 4, Color, Matrix, Signal, or an enumeration such as a list of choices.
 
 * **The first wire gives the type.** A node without a wire, inside and on the group's pin, takes the type of the first one you connect. After that, a wire of another type gets a conversion, as on every node.
 * **You can choose it:** select the node and set **Type** in the Inspector. The name, the pin and every wire that fits stay. A wire that does not fit is removed, and the status line names it. The default value is converted: a number fills every component of a vector, and a vector keeps its first ones. One undo step brings everything back.
@@ -115,7 +115,7 @@ Inside an instance, **Time** and **Instance Age** start at 0, randomness gets th
 
 ### Send values in: Spawn Input
 
-Add a **Spawn Input** node inside the group. The group gets a pin of its [type](#input-type), which can be a Bool, Color, Float, Matrix, Signal or vector. Set its **Binding mode**:
+Add a **Spawn Input** node inside the group. The group gets a pin of its [type](#input-type), which can be a Bool, Color, Scalar, Matrix, Signal or vector. Set its **Binding mode**:
 
 * **Capture at spawn**: the value is read once, when the instance is created, and stays fixed. Use it for "where this burst was fired" or "how charged the shot was".
 * **Live**: the value is read again from the parent before every update, so the instance follows changes.
@@ -138,7 +138,7 @@ The effect's root always measures from the effect's owner. An **Effect node** us
 ### Send events and values out
 
 * **Group Output (Signal)** inside the group adds a Signal output to the group. It fires in the parent once for each instance that reaches it. Use it to tell the parent (or, through an Output Signal, the game) that something happened in an instance.
-* **Group Output** value nodes (Bool, Color, Float, Vector2, Vector3, Vector4, Matrix) can be wired to an **Output Property** or an **Output Signal**'s Value in the parent ([Game I/O](game-io.md#inside-a-spawnable-group)). Any other node in the parent cannot read them, except a sibling Spawnable Group that is started by this group's **Destroy (natural)**, through a **Capture at spawn** input. The value is the one the ending instance had. A **Group Output (Matrix)** can also feed that sibling's **Instance Matrix** pin, so the next instance is anchored where this one ended.
+* **Group Output** value nodes (Bool, Color, Scalar, Vector2, Vector3, Vector4, Matrix) can be wired to an **Output Property** or an **Output Signal**'s Value in the parent ([Game I/O](game-io.md#inside-a-spawnable-group)). Any other node in the parent cannot read them, except a sibling Spawnable Group that is started by this group's **Destroy (natural)**, through a **Capture at spawn** input. The value is the one the ending instance had. A **Group Output (Matrix)** can also feed that sibling's **Instance Matrix** pin, so the next instance is anchored where this one ended.
 
 `Fireworks.lfxproj` shows the second case. **Launch** rises for 1.2 seconds and has a **Group Output (Matrix)** named *Burst centre*: a Transform 9.5 m above the Owner Matrix, where the shell ends. Its **Destroy (natural)** spawns **Burst**, and *Burst centre* feeds Burst's **Instance Matrix** pin. Inside Burst, an **Instance Matrix** node goes to the **Emitter Matrix** of the flash and the stars, so the explosion starts where the shell ended and its level of detail, draw order and bounds are measured there too.
 

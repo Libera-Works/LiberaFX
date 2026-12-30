@@ -8,13 +8,13 @@
     "main": {
       "code": [
         "add = 0.8 + 0",
-        "outputProperty(value: add, name: 'PostProcess.RadialBlur.Strength', valueType: .Float)",
+        "outputProperty(value: add, name: 'PostProcess.RadialBlur.Strength', valueType: .Scalar)",
         "add2 = 0.03 + 0",
-        "outputProperty2 = outputProperty(value: add2, name: 'PostProcess.ChromaticAberration.Strength', valueType: .Float)",
+        "outputProperty2 = outputProperty(value: add2, name: 'PostProcess.ChromaticAberration.Strength', valueType: .Scalar)",
         "add3 = 0.4 + 0",
-        "outputProperty3 = outputProperty(value: add3, name: 'PostProcess.Negative.Strength', valueType: .Float)",
+        "outputProperty3 = outputProperty(value: add3, name: 'PostProcess.Negative.Strength', valueType: .Scalar)",
         "add4 = 0.7 + 0",
-        "outputProperty4 = outputProperty(value: add4, name: 'PostProcess.Vignette.Strength', valueType: .Float)",
+        "outputProperty4 = outputProperty(value: add4, name: 'PostProcess.Vignette.Strength', valueType: .Scalar)",
         "composeVector4 = vector4(0.5, 0.2, 0.1, 1)",
         "vector4ToColor = vector4ToColor(composeVector4)",
         "outputProperty5 = outputProperty(value: vector4ToColor, name: 'PostProcess.Flash.Color', valueType: .Color)"

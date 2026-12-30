@@ -39,8 +39,8 @@ The Render Graph ([Light contract](render-graph.md#light-contract)) gives each p
 | --- | --- | --- | --- |
 | Position | Position | the particle's position | Where the light is. |
 | Color | Color | the particle's color | The color of the light. Its alpha multiplies the strength. Colors above 1 are stronger. |
-| Brightness | Float | 1 | Strength. Twice the distance gets a quarter of the light. |
-| Radius | Float | 3 | Metres. The light falls smoothly to nothing here. |
+| Brightness | Scalar | 1 | Strength. Twice the distance gets a quarter of the light. |
+| Radius | Scalar | 3 | Metres. The light falls smoothly to nothing here. |
 
 A light takes no material and has no picture of its own: use a sprite for what the eye sees of the spark.
 

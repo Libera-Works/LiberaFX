@@ -105,7 +105,7 @@ internal static class AnythingSearchTests
                             throw new InvalidOperationException("Node list and quick search must find English and localized categories in every language.");
                         }
                     }
-                    foreach (var term in new[] { "Float F-Curve", "Fカーブ（スカラー）" })
+                    foreach (var term in new[] { "Scalar F-Curve", "Fカーブ（スカラー）" })
                     {
                         catalog.SearchText = term;
                         quickQuery.Text = term;
@@ -119,9 +119,17 @@ internal static class AnythingSearchTests
                             throw new InvalidOperationException("All node searches must find English and localized type names, including renamed instances.");
                         }
                     }
+                    // One number was called Float once: the old word finds the nodes too.
+                    catalog.SearchText = quickQuery.Text = "Float F-Curve";
+                    Dispatcher.UIThread.RunJobs();
+                    if (!catalog.Groups.SelectMany(group => group.Nodes).Any(entry => entry.KindName == GraphNodeKind.FloatFCurve.Value) ||
+                        !quickResults.ItemsSource!.Cast<NodeCatalogEntryViewModel>().Any(entry => entry.KindName == GraphNodeKind.FloatFCurve.Value))
+                    {
+                        throw new InvalidOperationException("The node searches must find a Scalar node by the word Float.");
+                    }
                     var create = anythingResults.ItemsSource!.Cast<AnythingSearchItem>()
                         .Single(item => item.Id == "create/" + GraphNodeKind.FloatFCurve.Value);
-                    if (create.Name != text.GetNodeLabel("Editor.Node.FloatFCurve", "Float F-Curve") ||
+                    if (create.Name != text.GetNodeLabel("Editor.Node.FloatFCurve", "Scalar F-Curve") ||
                         palette.Title != text.Get("Search.Title"))
                     {
                         throw new InvalidOperationException("Open search results must refresh their displayed language.");

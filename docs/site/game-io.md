@@ -26,7 +26,7 @@ The nodes are in the **Game I/O** group of the Node List. Each one has a **Name*
 
 | Node | Direction | Use it for |
 | --- | --- | --- |
-| **Input Property** | game → effect | A value the game sets. **Type** is Float, Vector2, Vector3, Vector4, Color, Matrix, Bool or World Position. Its **Value** pin feeds the graph. |
+| **Input Property** | game → effect | A value the game sets. **Type** is Scalar, Vector2, Vector3, Vector4, Color, Matrix, Bool or World Position. Its **Value** pin feeds the graph. |
 | **Input Signal** | game → effect | An event the game fires. Its **Then** pin starts graph work, for example a Spawnable Group's **Spawn**. With a **Value Type** it also has a **Value** pin: the value the game sent with that firing ([Signals with a value](#signal-values)). |
 | **Output Property** | effect → game | A value the game receives. The game is told when it changes. |
 | **Output Signal** | effect → game | An event the game receives each time a Signal reaches the node. With a **Value Type** the event also carries the value of its **Value** pin. |
@@ -38,7 +38,7 @@ The nodes are in the **Game I/O** group of the Node List. Each one has a **Name*
 * Put Game I/O nodes in the root Effect Graph, in a **Graph Group** or in a **Spawnable Group**, not in a particle, a renderer or one of their stages. Wherever it sits, the node is an entry of the effect: the game uses the same name and the same calls. [Inside a Spawnable Group](#inside-a-spawnable-group) says what that means for several instances. To talk to **one** instance use [Instance Game I/O](#talk-to-one-spawned-instance).
 * Every Game I/O node needs a name: 1–128 bytes of UTF-8, no control characters, no leading or trailing space. A name stands for one kind and one Value Type, inputs and outputs together. In the root, each node needs a name of its own; nodes in groups may [share a name](#inside-a-spawnable-group). `OwnerMatrix` is reserved when the effect uses Owner Matrix.
 * An effect has at most 256 Game I/O ports.
-* An Input Property starts with its **Initial value**, in the preview and in the game, and keeps the last value the game set. Nodes that share a name need the same Initial value. A Matrix starts as the identity. The game must send exactly the number of values the type has: 1 for Float and Bool, 2, 3 or 4 for the vectors, 4 for Color, 16 for Matrix and 3 for World Position. Values must be finite numbers.
+* An Input Property starts with its **Initial value**, in the preview and in the game, and keeps the last value the game set. Nodes that share a name need the same Initial value. A Matrix starts as the identity. The game must send exactly the number of values the type has: 1 for Scalar and Bool, 2, 3 or 4 for the vectors, 4 for Color, 16 for Matrix and 3 for World Position. Values must be finite numbers.
 * **World Position** is a point in world coordinates. The game sends and receives absolute positions; inside the effect the value is relative to the effect's origin, so it stays precise far from the world origin. See [Large worlds and long play](large-worlds.md#world-position-properties).
 * Game I/O is part of the compiled `.lfxp` package (**File → Export VFX...** or the converter). Export again after renaming a port; the engine only knows the names that were exported.
 
@@ -49,7 +49,7 @@ This example fires a burst when the game says "Impact" and reports back when it 
 1. In the **Effect Graph**, add an **Input Signal** and set **Name** to `Impact`.
 2. Connect its **Then** to the **Spawn** of a Spawnable Group that makes the burst. (Any Spawnable sample works; [Fireworks](fireworks.md) has two.)
 3. Add an **Output Signal** named `ImpactStarted` and connect the Spawnable Group's **Then (immediate)** to it. It fires once for every Spawn.
-4. Add an **Input Property** named `Charge`, **Type** Float. Wire its **Value** wherever the game should steer the effect, for example into a **Spawn Input (Float)** pin of the Spawnable Group to give each burst the charge it was fired with.
+4. Add an **Input Property** named `Charge`, **Type** Scalar. Wire its **Value** wherever the game should steer the effect, for example into a **Spawn Input (Scalar)** pin of the Spawnable Group to give each burst the charge it was fired with.
 5. If the game needs a value back, add an **Output Property**, choose its **Type** and connect the value to its **Value** pin.
 
 A Spawnable Group's **Destroy (natural)** can only start a sibling Spawnable Group. To tell the game that a spawned instance finished something, put a **Group Output (Signal)** inside the group and connect the new pin on the group to an Output Signal.
@@ -59,7 +59,7 @@ A Spawnable Group's **Destroy (natural)** can only start a sibling Spawnable Gro
 
 An Input Property keeps the latest state; an Input Signal says that something happened. When a value belongs to the happening — where the bullet hit, how hard — send it with the signal. Two hits in one frame then each keep their own position; with a separate property both would read the second one.
 
-* Set the signal's **Value Type**: None (the default, no value), Float, Vector2, Vector3, Vector4, Color, Matrix or World Position. The node gets a **Value** pin of that type.
+* Set the signal's **Value Type**: None (the default, no value), Scalar, Vector2, Vector3, Vector4, Color, Matrix or World Position. The node gets a **Value** pin of that type.
 * **Input Signal**: every firing writes its value first, then runs **Then**. Whatever that firing starts reads its own value: wire **Value** into a **Spawn Input** of the Spawnable Group that **Then** spawns, and each spawned instance keeps the value it was spawned with. Math between them (Value × 2) sees the same value.
 * **Output Signal**: each event carries the value its **Value** pin has at that moment, in the event's `Values`.
 * Firings run in the order the game calls them, the same on every machine.
@@ -71,7 +71,7 @@ An Input Property keeps the latest state; an Input Signal says that something ha
 // Unity: two impacts in one frame, each with its own world position (converted to metres, Y up)
 fx.SendSignal("Impact", hitA.point);
 fx.SendSignal("Impact", hitB.point);
-fx.SendSignal("Charge", 0.8f);                           // a Float signal, as it is
+fx.SendSignal("Charge", 0.8f);                           // a Scalar signal, as it is
 ```
 
 ```gdscript
@@ -84,10 +84,10 @@ In Unreal, use **Send Signal Location** (cm, converted once), **Send Signal Floa
 
 ## 2. Try it in the editor
 
-* **Signal with a value.** A valued Input Signal has a **Preview Value** (up to four numbers; the first ones are used for Float, Vector2 and Vector3). Preview Signal keys and the ▶ button fire it with that value. It is not exported; the game always sends its own. A Matrix signal previews with the identity.
+* **Signal with a value.** A valued Input Signal has a **Preview Value** (up to four numbers; the first ones are used for Scalar, Vector2 and Vector3). Preview Signal keys and the ▶ button fire it with that value. It is not exported; the game always sends its own. A Matrix signal previews with the identity.
 * **Input Signal with timeline keys.** Select the Input Signal, then in the **Timeline** use **+ Preview Signal key**. The preview fires the signal at that time, as if the game had sent it. Preview keys are not exported. (**+ Runtime Signal key** is different: it is exported and fires on its own every time the effect plays; see [Signals and lifecycle](signals-and-lifecycle.md).)
 * **Send button.** With an engine viewer connected through the engine connection, the ▶ button on an Input Signal (or Signal) node sends it once at the current playhead, also while paused. It does not change the project. Without a connected viewer the Signal is not sent. It is not available inside a Spawnable Group.
-* **Input Property.** Change its **Initial value** in the Inspector: a slider for a Float, a tick for a Bool, a colour for a Color. The preview follows without starting over; a card inside a group starts it again. The game starts with the same value, so what you see is what the game shows until it sets one. A **World Position** is counted from the place of the effect. A Matrix and a global property have no Initial value. On an **Effect node** the pin of the property starts with it too; it counts when nothing is wired.
+* **Input Property.** Change its **Initial value** in the Inspector: a slider for a Scalar, a tick for a Bool, a colour for a Color. The preview follows without starting over; a card inside a group starts it again. The game starts with the same value, so what you see is what the game shows until it sets one. A **World Position** is counted from the place of the effect. A Matrix and a global property have no Initial value. On an **Effect node** the pin of the property starts with it too; it counts when nothing is wired.
 
 <a id="call-from-the-engine"></a>
 ## 3. Call it from the engine
@@ -224,7 +224,7 @@ Every event of an **Output Signal** has a position, so one Signal is enough to p
 <a id="particle-signals"></a>
 ## Signals from particles
 
-A CPU particle can send a Signal to the game, for example where a spark hits the ground. In the particle's stage, place a **Particle Output Signal**, a **Particle Output Vector3** for the place and a **Particle Output Float** for the strength. Outside the CPU Particle, wire these pins to the **Signal**, **Position** and **Value** of an Output Signal.
+A CPU particle can send a Signal to the game, for example where a spark hits the ground. In the particle's stage, place a **Particle Output Signal**, a **Particle Output Vector3** for the place and a **Particle Output Scalar** for the strength. Outside the CPU Particle, wire these pins to the **Signal**, **Position** and **Value** of an Output Signal.
 
 * Each event has the values of the particle that sent it. 200 sparks in one step are 200 events, each with its own place and strength.
 * Nodes between the pins and the Output Signal, such as a Multiply, work with those values too. A node that remembers something (Compare, Previous Value) keeps the value of the step.
@@ -318,7 +318,7 @@ What to do is ordinary graph work, no hidden policy:
 
 - **Keep**: do nothing.
 - **Prefill**: wire Then into the Emission's external **Burst** pin.
-- **Kill**: wire Happened into a particle Float input; in Update, lerp Life
+- **Kill**: wire Happened into a particle Scalar input; in Update, lerp Life
   to 0 by it × (Step Delta > 0), so particles born this step survive.
 - **Relocate**: in Update, Transform Point the position by the Emitter Delta
   Matrix (or add Offset) the same way.

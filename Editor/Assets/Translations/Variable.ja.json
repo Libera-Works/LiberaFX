@@ -15,7 +15,7 @@
   "Variable.Port.Condition": "条件",
   "Variable.Port.EveryStep": "条件（なし：毎ステップ）",
   "Variable.Port.Set": "書く",
-  "Variable.Type.Float": "Float",
+  "Variable.Type.Float": "Scalar",
   "Variable.Type.Vector2": "Vector 2",
   "Variable.Type.Vector3": "Vector 3",
   "Variable.Type.Vector4": "Vector 4",

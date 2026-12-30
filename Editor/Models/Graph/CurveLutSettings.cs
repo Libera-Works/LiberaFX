@@ -4,7 +4,7 @@ namespace LiberaFx.Models.Graph;
 
 /// <summary>
 /// #270: whether F-Curves become tables (<see cref="FCurveLut"/>) and at what resolution and precision. The effect
-/// sets the defaults (root Advanced settings); a Float F-Curve node may override each one in its own Advanced
+/// sets the defaults (root Advanced settings); a Scalar F-Curve node may override each one in its own Advanced
 /// parameters (<see cref="ModeParameterId"/>, <see cref="SamplesParameterId"/>, <see cref="BitsParameterId"/>).
 /// </summary>
 public sealed record CurveLutSettings(bool Enabled = true, int Samples = FCurveLut.DefaultSamples, int Bits = FCurveLut.DefaultBits)

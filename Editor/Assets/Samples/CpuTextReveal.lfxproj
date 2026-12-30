@@ -35,8 +35,8 @@
           "values": {
             "text": [
               "CpuTextReveal · a word that comes letter by letter, and turns to dust",
-              "Update reads one number, Progress, and works out every place from it. From 0 to 1 the letters stand up; from 1 to 2 they drift away, the last letter first. When Progress falls, everything goes back the way it came, the dust too; when it stops, it stops. The flow of the dust does not change with time, so Spawn works out the way of each point once, and Update only moves the point along it: that is much cheaper than asking the noise in every frame. In a game, put a Particle Input Float in place of the block Progress, wire an Input Property to it, and let the game move it.",
-              "Update は 1 つの数 Progress だけを読み、そこから場所を計算します。0〜1 で文字が立ち上がり、1〜2 で最後の文字から順に粒になって流れます。Progress が下がると、流れた粒も文字も来た道を戻り、止まると止まります。粒が乗る流れは時間で変わらないので、道は生まれたときに Spawn で一度だけ計算し、Update はその道の上を動かすだけです。毎フレームノイズを読むより、ずっと軽くなります。ゲームでは、ブロック Progress のかわりに Particle Input Float を置き、Input Property をつないで、ゲームから動かします。"
+              "Update reads one number, Progress, and works out every place from it. From 0 to 1 the letters stand up; from 1 to 2 they drift away, the last letter first. When Progress falls, everything goes back the way it came, the dust too; when it stops, it stops. The flow of the dust does not change with time, so Spawn works out the way of each point once, and Update only moves the point along it: that is much cheaper than asking the noise in every frame. In a game, put a Particle Input Scalar in place of the block Progress, wire an Input Property to it, and let the game move it.",
+              "Update は 1 つの数 Progress だけを読み、そこから場所を計算します。0〜1 で文字が立ち上がり、1〜2 で最後の文字から順に粒になって流れます。Progress が下がると、流れた粒も文字も来た道を戻り、止まると止まります。粒が乗る流れは時間で変わらないので、道は生まれたときに Spawn で一度だけ計算し、Update はその道の上を動かすだけです。毎フレームノイズを読むより、ずっと軽くなります。ゲームでは、ブロック Progress のかわりに Particle Input Scalar を置き、Input Property をつないで、ゲームから動かします。"
             ],
             "width": 680,
             "height": 220
@@ -488,10 +488,10 @@
           "values": {
             "text": [
               "0: no letter is there. 1: the whole word stands. 2: every letter has drifted away. The curve moves it up, waits, and moves it down.",
-              "In a game, put a Particle Input Float here in place of Time, Time in this turn and Progress.",
+              "In a game, put a Particle Input Scalar here in place of Time, Time in this turn and Progress.",
               "From left to right: Progress, the turn of the letter, Stands up, Drifts away, Light and size. Select a card to change its numbers in the Inspector.",
               "0 は文字がまだない状態、1 は全部そろった状態、2 は全部の文字が流れて消えた状態です。カーブが上げて、待って、下げます。",
-              "ゲームでは、Time、Time in this turn、Progress の 3 枚のかわりに Particle Input Float を置きます。",
+              "ゲームでは、Time、Time in this turn、Progress の 3 枚のかわりに Particle Input Scalar を置きます。",
               "左から右へ、Progress、文字の順番、立ち上がる、流れる、光と大きさ、と読みます。カードを選ぶと、インスペクターでその数を変えられます。"
             ],
             "width": 3934,

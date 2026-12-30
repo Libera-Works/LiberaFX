@@ -103,6 +103,12 @@ internal static class ProjectTextTests
         foreach (var name in names) workspace.RenameNode(workspace.CreateNode(GraphNodeKind.GraphGroup), name);
         var saved = SavedGraph.Bytes(workspace.CreateSnapshot());
         Require(SavedGraph.Same(workspace.CreateSnapshot(), Load(saved).Graph) && Encoding.UTF8.GetString(saved).Contains("火花の速さ", StringComparison.Ordinal), "a name in another writing does not come back, or is not readable.");
+
+        // #395: a card nobody named takes today's name of its node; one with a name of its own and an input keep theirs.
+        static string Old(string kind, string name) => $"{{\"Id\":\"{Guid.NewGuid():D}\",\"Kind\":\"{kind}\",\"Name\":\"{name}\",\"X\":0,\"Y\":0}}";
+        var former = Load(Encoding.UTF8.GetBytes("{\"FormatVersion\": 1, \"Nodes\": [" + string.Join(',', Old("RandomFloat", "Random Float"), Old("RandomFloat", "My speed"),
+            Old("BoolToFloat", "Bool to Float"), Old("SpawnInputFloat", "Spawn Input (Float)")) + "], \"Connections\": []}")).Graph.Nodes.Select(node => node.Name).Order(StringComparer.Ordinal);
+        Require(former.SequenceEqual(["Bool to Scalar", "My speed", "Random Scalar", "Spawn Input (Float)"]), "names of an older file: " + string.Join(", ", former));
     }
 
     private static void Refused()

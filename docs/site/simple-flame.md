@@ -47,7 +47,7 @@ Open `SimpleFlame.lfxproj` and double-click *Flame material*. Its steps stand in
 
 ## No two are alike {#own-noise}
 
-In **Spawn**, a **Random Float** gives each sprite a number, and **Set Material Param** hands it to the material as *Own place*. The material adds it to the place where it reads its noises. So ten candles on a table lean at ten different times. The two sprites of *SimpleFlame* differ in the same way, and stand a few centimetres apart: the fire has some depth when you walk around it.
+In **Spawn**, a **Random Scalar** gives each sprite a number, and **Set Material Param** hands it to the material as *Own place*. The material adds it to the place where it reads its noises. So ten candles on a table lean at ten different times. The two sprites of *SimpleFlame* differ in the same way, and stand a few centimetres apart: the fire has some depth when you walk around it.
 
 A noise that rises comes back after some time. The sprite therefore shows only a small part of it (*Sway, a part*), and the two noises need different times. Nobody sees a repeat.
 

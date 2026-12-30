@@ -60,7 +60,7 @@ title: Unity の Particle System（Shuriken）から移る
 | Rate over Distance | ✓ あり | Emission グラフの **距離で発生**（Spawn per Unit Distance）標準モジュール。Emitted Total を Spawn requests に足す。 |
 | Bursts (cycles, interval, probability) | ↔ 別のやり方 | 繰り返す Signal（タイムラインのキー、**遅延**）を **Burst** に入れる。Burst 自体に回数・確率の設定はない。 |
 | Shape: Sphere, Cone, Donut, Box, Circle | ✓ あり | Spawn の **形状から放出**（新規: 球・箱・円）と、標準モジュール **Sphere / Box / Torus / Cone Location**。 |
-| Shape: Edge, Rectangle | ↔ 別のやり方 | 2 点の間を **浮動小数点乱数** か Particle ID で **線形補間**。 |
+| Shape: Edge, Rectangle | ↔ 別のやり方 | 2 点の間を **スカラー乱数** か Particle ID で **線形補間**。 |
 | Shape: Mesh, Skinned Mesh Renderer | ✓ あり | [Point Set](point-sets.md)：Procedural Model・Engine Mesh・Skeletal Mesh の上で **Point Set Sample**（ボーンのグループ・セクション・重み）。 |
 
 ### 寿命の間の変化

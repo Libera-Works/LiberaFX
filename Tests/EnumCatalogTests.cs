@@ -55,7 +55,7 @@ internal static class EnumCatalogTests
                 Require(curve.DisplayName == "My curve" && workspace.History.Undo(),
                     "Node language changes must preserve edited names and stay out of undo history.");
                 var restored = workspace.GetNode(curve.Id);
-                Require(restored.Name == savedName && restored.DisplayName == "Float F-Curve",
+                Require(restored.Name == savedName && restored.DisplayName == "Scalar F-Curve",
                     "Node language changes must preserve edited names and stay out of undo history.");
             }
         }

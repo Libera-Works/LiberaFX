@@ -39,14 +39,14 @@ Update が読むのは `Progress` という数値 1 つで、カーブが作り�
 | 最初から最後へ | 番号 |
 | 最後から最初へ | *N* − 1 − 番号 |
 | 真ん中から両端へ | **絶対値**（Abs）で、番号 −（*N* − 1）÷ 2 |
-| ばらばらに | 0〜*N* − 1 の **浮動小数点乱数**（Random Float） |
+| ばらばらに | 0〜*N* − 1 の **スカラー乱数**（Random Scalar） |
 
 ## 逆再生、停止、ジャンプ：ゲームからの数値 1 つ
 
 ゲームでは、途中で引き返す、待つ、最初から全部そろった状態にする、ということがよくあります。時間のかわりに数値を渡します。
 
-1. Effect Graph に [入力プロパティ](game-io.md)（Input Property） を置きます。型は Float、名前は `Progress` です。
-2. Update で、**Time** のかわりに **パーティクル Float 入力**（Particle Input Float）を置きます。CPU Particle ノードのピンになるので、プロパティをつなぎます。
+1. Effect Graph に [入力プロパティ](game-io.md)（Input Property） を置きます。型は Scalar、名前は `Progress` です。
+2. Update で、**Time** のかわりに **パーティクル Scalar 入力**（Particle Input Scalar）を置きます。CPU Particle ノードのピンになるので、プロパティをつなぎます。
 3. インスペクターでプロパティの **初期値** を動かすと、コピーが現れたり戻ったりします。
 
 | ゲームがしたいこと | ゲームがすること |

@@ -327,7 +327,7 @@ A project can add nodes of its own to the kernels, as a formula, as C# code or a
 
 ### Random numbers {#random}
 
-GPU and CPU particles draw the same random numbers. A particle's **Seed** comes from the system's **Seed** and the order the particle was born in, so the fifth particle of a GPU Particle with Seed 1 has the same Seed as the fifth particle of a CPU Particle with Seed 1. `random(@Seed, n)` then gives the value a CPU **Random Float** node with that Seed and **Sample Index** n gives. Moving an effect from CPU to GPU keeps its random look.
+GPU and CPU particles draw the same random numbers. A particle's **Seed** comes from the system's **Seed** and the order the particle was born in, so the fifth particle of a GPU Particle with Seed 1 has the same Seed as the fifth particle of a CPU Particle with Seed 1. `random(@Seed, n)` then gives the value a CPU **Random Scalar** node with that Seed and **Sample Index** n gives. Moving an effect from CPU to GPU keeps its random look.
 
 * Set the system Seed with the MCP edit `seed` (0 to 16777215, default 1, as a CPU Particle).
 * Each instance of the effect mixes its own **instance seed** into the system Seed, on the CPU and the GPU alike (and into the Seed of Random nodes in its Effect Graph and Emission), so instances vary. The same instance seed gives the same result, and CPU and GPU particles draw the same numbers for it. **Use Seed** in the effect or **Override Seed** on the placed effect decides the instance seed of a play, and what the play spawns gets seeds made from it: see [looks that repeat, looks that vary](time-and-determinism.md#seeds).

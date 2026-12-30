@@ -20,7 +20,7 @@ Start from a sample: `HitMarkBasic`, `HitMarkFire` or `HitMarkCritical`. Change 
 | 0.13-0.20 | The body is over. It gets thin and torn. It does not fade as a whole. |
 | 0.2-0.6 | One afterglow only: sparks, or black smoke, or a small ring and cross. |
 
-Growth is over after 0.05 s; after that a layer grows by a tenth or two. Put the size in a Float F-Curve over
+Growth is over after 0.05 s; after that a layer grows by a tenth or two. Put the size in a Scalar F-Curve over
 **Age** (seconds), not over Normalized Age, so that all layers keep one clock.
 
 ## Layers, from back to front

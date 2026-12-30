@@ -5,7 +5,7 @@
   "name": "SignalValueType",
   "values": [
     { "value": 0, "name": "None", "displayNameKey": "Editor.Option.SignalValueNone" },
-    { "value": 1, "name": "Float", "displayNameKey": "Editor.Option.PropertyFloat" },
+    { "value": 1, "name": "Scalar", "displayNameKey": "Editor.Option.PropertyFloat" },
     { "value": 2, "name": "Vector2", "displayNameKey": "Editor.Option.PropertyVector2" },
     { "value": 3, "name": "Vector3", "displayNameKey": "Editor.Option.PropertyVector3" },
     { "value": 4, "name": "Vector4", "displayNameKey": "Editor.Option.PropertyVector4" },

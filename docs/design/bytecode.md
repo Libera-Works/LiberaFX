@@ -123,7 +123,7 @@ instructions follow the table:
 | `PhaseTime` | dst | Float: time since the current phase began |
 | `CurrentPhase` | dst | Int32: the current phase index |
 | `BranchTime` | dst, guard | Float: the local clock of an enum branch guard |
-| `Curve` | dst, time, node, first key, key count, table | Float F-Curve sample; time is a source or `0xffffffff` for the evaluation time; node indexes curve overrides; table is a `CLUT` table (then key count is 0) or `0xffffffff` to evaluate the keys (#270) |
+| `Curve` | dst, time, node, first key, key count, table | Scalar F-Curve sample; time is a source or `0xffffffff` for the evaluation time; node indexes curve overrides; table is a `CLUT` table (then key count is 0) or `0xffffffff` to evaluate the keys (#270) |
 | `EnumSelect` | dst, node | Copies the selected case (record in `LFEB`; case sources are nodes, read at their first value) |
 | `CallParameter` | node, type, dst, input sources... | A custom parameter node; `dst` receives its packed outputs |
 | `CallSignal` | node, type, input sources... | A custom Signal node; its inputs are read when the Signal is dispatched |

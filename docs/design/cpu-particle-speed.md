@@ -23,9 +23,9 @@ on 2026-12-20. Every stage reports against the baseline below.
   | Template module | Value | LIBERA FX graph |
   | --- | --- | --- |
   | Spawn Rate | 10000/s (comparison) | container rate 10000, capacity 20000 |
-  | Initialize Particle: Lifetime | random 1.4–1.75 s | Random Float → Life |
-  | Initialize Particle: Uniform Sprite Size | random 6–12 cm | Random Float → Size (square) |
-  | Initialize Particle: Sprite Rotation | random 0–360° | Random Float 0–2π → Rotation |
+  | Initialize Particle: Lifetime | random 1.4–1.75 s | Random Scalar → Life |
+  | Initialize Particle: Uniform Sprite Size | random 6–12 cm | Random Scalar → Size (square) |
+  | Initialize Particle: Sprite Rotation | random 0–360° | Random Scalar 0–2π → Rotation |
   | Initialize Particle: Mass | random 0.75–1.25 | none (LIBERA FX mass is for the Constraint Solver only) |
   | Shape Location: Sphere | radius 8 cm, volume | Emitter Sphere 0.08 m added to the emitter position |
   | Add Velocity: In Cone | 32°, speed random 500–850 cm/s, speed falloff 0.5 | cos θ uniform in the cone, φ uniform; speed random 5–8.5 m/s, × (1 − 0.5 · edge fraction) |

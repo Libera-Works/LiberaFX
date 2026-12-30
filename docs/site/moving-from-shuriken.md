@@ -60,7 +60,7 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 | Rate over Distance | ✓ Same idea | **Spawn per Unit Distance** standard module in the Emission graph; add its Emitted Total into Spawn requests. |
 | Bursts (cycles, interval, probability) | ↔ Different way | **Burst** fed by a repeating Signal (Timeline keys, **Delay**); no cycle count or probability setting on the Burst itself. |
 | Shape: Sphere, Cone, Donut, Box, Circle | ✓ Same idea | **Emit from Shape** (New: Sphere, Box or Circle) and the **Sphere / Box / Torus / Cone Location** standard modules in Spawn. |
-| Shape: Edge, Rectangle | ↔ Different way | **Linear interpolation** between two points by **Random Float** or Particle ID. |
+| Shape: Edge, Rectangle | ↔ Different way | **Linear interpolation** between two points by **Random Scalar** or Particle ID. |
 | Shape: Mesh, Skinned Mesh Renderer | ✓ Same idea | [Point Sets](point-sets.md): **Point Set Sample** on a Procedural Model, Engine Mesh or Skeletal Mesh (bone groups, sections, weights). |
 
 ### Over lifetime

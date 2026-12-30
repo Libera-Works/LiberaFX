@@ -18,7 +18,7 @@ Values say *what* an effect looks like; **Signals** say *when* something happens
 
 ## Values and Signals
 
-**Parameter** pins carry numbers (Float, Vector, Color, Matrix) and are evaluated every update. **Signal** pins carry events: nothing happens on a Signal wire until an event arrives, and then each node it reaches runs once for that event. One Signal output can only go to one destination; use **Sequence** to fan out. A Signal input can receive any number of wires. See [Connect values and signals](authoring.md#connect-values-and-signals).
+**Parameter** pins carry numbers (Scalar, Vector, Color, Matrix) and are evaluated every update. **Signal** pins carry events: nothing happens on a Signal wire until an event arrives, and then each node it reaches runs once for that event. One Signal output can only go to one destination; use **Sequence** to fan out. A Signal input can receive any number of wires. See [Connect values and signals](authoring.md#connect-values-and-signals).
 
 ## Start something
 
@@ -82,7 +82,7 @@ The same four nodes are in the kernels of a GPU Particle.
 
 - Wire a number to **Choose** to pick by the number on the pin: 0 is the first input, and 1.9 still picks input 1. Wire a **Bool**, such as Compare's **Condition**, and the first two inputs are named **False** and **True**.
 - **+** adds inputs, up to 16. An input without a wire is the number typed on its pin.
-- The first wire decides the type: Float, Vector, Color, Bool or Matrix. Remove the last wire and it can take another type. (GPU Particle kernels have no Matrix.)
+- The first wire decides the type: Scalar, Vector, Color, Bool or Matrix. Remove the last wire and it can take another type. (GPU Particle kernels have no Matrix.)
 - **Out of range** says what a number below 0 or past the last input picks: stop at the end, or wrap around.
 - An input that is not chosen cannot stop the effect, for example with a division by zero. The CPU still spends the time to compute it.
 
@@ -98,7 +98,7 @@ The same four nodes are in the kernels of a GPU Particle.
 | **Delta Time** | The length of the current update. |
 | **Phase Time** | Seconds since the current phase was entered (below). |
 
-"Scaled" time follows the effect's play rate (the editor's **Speed ×**, the engine component's play rate); "real" time does not. To shape a value over time, feed a time into a **Float F-Curve** and edit its keys in the [F-Curve pane](editor-reference.md#f-curve). An F-Curve without a wire follows **Time**, wherever it stands. For a curve over a particle's life, wire **Particle Age** (keys in seconds) or the normalized age (keys from 0 to 1; the module **Normalize Age**) into it.
+"Scaled" time follows the effect's play rate (the editor's **Speed ×**, the engine component's play rate); "real" time does not. To shape a value over time, feed a time into a **Scalar F-Curve** and edit its keys in the [F-Curve pane](editor-reference.md#f-curve). An F-Curve without a wire follows **Time**, wherever it stands. For a curve over a particle's life, wire **Particle Age** (keys in seconds) or the normalized age (keys from 0 to 1; the module **Normalize Age**) into it.
 
 In a step, all particles read the same **Time**, also those that are born in it. While an effect warms up, the time runs along.
 

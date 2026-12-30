@@ -4,7 +4,7 @@ title: Scalar math nodes
 
 # Scalar math nodes
 
-Use these Float nodes to turn time, distance or another value into an effect parameter. For a repeating 0–1 phase, connect time to **Fraction**. To map a range into a blend amount, use **Inverse Lerp → Saturate → Lerp**.
+Use these Scalar nodes to turn time, distance or another value into an effect parameter. For a repeating 0–1 phase, connect time to **Fraction**. To map a range into a blend amount, use **Inverse Lerp → Saturate → Lerp**.
 
 All of the nodes below work in CPU graphs, CPU [Render Graphs](render-graph.md), and GPU [Render Graphs](render-graph.md). When you edit a GPU particle kernel directly, add the GPU kernel operations (`mod`, `frac`, `ceil`, `exp`, `smoothstep`, `remap`, `saturate`, `ease`) from the kernel's node search.
 
@@ -74,7 +74,7 @@ Only the chosen shape is in the finished effect, so the others cost nothing. To 
 
 **When the frequency changes while the effect plays, the wave jumps**, because the new frequency counts for the whole time so far. For a smooth change, add up *frequency × delta time* yourself, wire that to **Time** and leave **Frequency** at 1.
 
-After a long time, a Float holds the time less exactly: in steps of about 1/4,000 second after one hour and 1/128 second after a day. A wave of a few turns per second still looks smooth after an hour. For an effect that plays for days, use the particle's age.
+After a long time, a Scalar holds the time less exactly: in steps of about 1/4,000 second after one hour and 1/128 second after a day. A wave of a few turns per second still looks smooth after an hour. For an effect that plays for days, use the particle's age.
 
 ## Precision of Sin, Cos, Tan, ATan2, Pow, Exponential and Log {#precision}
 

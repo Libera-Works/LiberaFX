@@ -279,6 +279,8 @@ public sealed class NodeCatalogEntryViewModel : ObservableObject
         SearchTerms = $"{text.GetNodeSearchTerms(labelKey, boundary?.Name ?? definition.Name)} " + (boundary is null ? "" : TypeSearchTerms(boundary)) +
                       $"{text.GetNodeSearchTerms(definition.GroupNameKey, definition.Group)} " +
                       (isCore ? text.GetEnglishOrDefault("Editor.CoreNodes", "Core") : projectName ?? definition.Namespace) +
+                      // One number was called Float once, and other tools call it so.
+                      (definition.Name.Contains("Scalar", StringComparison.Ordinal) ? " " + definition.Name.Replace("Scalar", "Float", StringComparison.Ordinal) : "") +
                       (definition.Keywords.Count > 0 ? " " + string.Join(" ", definition.Keywords) : "");
         OriginalName = definition.Name;
         KindName = definition.Kind.ToString();

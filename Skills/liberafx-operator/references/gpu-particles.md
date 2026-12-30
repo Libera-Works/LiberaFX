@@ -15,7 +15,7 @@ Spawn/Update graphs.
   kernel's text is read-only while it has a group.
 - Random modules give the values they give in a CPU particle: both share one random rule and the particle Seed (system
   Seed + birth order; GPU system Seed via the `seed` edit of `gpu_apply_plan`, default 1). GPU `random(seed,
-  sampleIndex, stream)` equals a CPU Random Float with that Seed and Sample Index (and Node Seed = stream / 65536).
+  sampleIndex, stream)` equals a CPU Random Scalar with that Seed and Sample Index (and Node Seed = stream / 65536).
   Every instance mixes its instance seed into the system Seed on CPU and GPU (instances vary; same seed = same result;
   Effect Graph and Emission Random nodes mix it too). Spawn per Unit Distance and Camera Offset: use the CPU modules
   in Emission and in the Render Graph (sample GpuStandardModules).

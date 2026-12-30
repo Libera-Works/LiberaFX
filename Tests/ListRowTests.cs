@@ -101,7 +101,7 @@ internal static class ListRowTests
             Heights("Node search", TopLevel.GetTopLevel(list)!, list);
             Key(query, Avalonia.Input.Key.Down);
             Require(list.SelectedIndex == 1, "The keys do not select.");
-            query.Text = "Float F-Curve";
+            query.Text = "Scalar F-Curve";
             Pump(window);
             var count = graph.Nodes.Count;
             list.RaiseEvent(new TappedEventArgs(InputElement.DoubleTappedEvent, Pointer(list)));

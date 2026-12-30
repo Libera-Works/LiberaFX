@@ -34,7 +34,7 @@ No Integrate Motion, no Spring, no Previous Value. Such an effect shows the same
 | Letters that come one after the other | Text → Point Set; Emission: Point Set Count → Initial Burst; Update: Particle ID → Point Set Sample (Vertex) → Read Point Attribute `Letter` → × delay → Time − that → Smoothstep → Lerp | `CpuTextBurst` (#116) |
 | Turn or throw a letter as a whole | Read Point Attribute `LetterCenter`; turn (Position − LetterCenter), then add it again | `CpuTextBurst` throws |
 | Line by line, or across the word | `Line`, or UV0.x, in the place of `Letter` | – |
-| A random order | Random Float with `Letter` wired into Seed, as the delay | – |
+| A random order | Random Scalar with `Letter` wired into Seed, as the delay | – |
 | Only a part of the letters | Step or Smoothstep on the number, or Select | – |
 | Stronger near a moving place | World Field or Local Field → Influence → Lerp | `FieldActorSwarm` |
 | From one shape to the next, with a delay for each | one Point Set for each shape, a Lerp for each step | `CpuDroneShowBreak`, `CpuLogoMorph` |

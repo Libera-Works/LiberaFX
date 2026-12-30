@@ -41,7 +41,7 @@ vector3→vector4 変換で回転を作らないでください。
 | ノード | 入力と既定値 | 出力・意味 |
 |---|---|---|
 | クォータニオン単位回転（Quaternion Identity） | なし | 単位回転 `(0,0,0,1)` |
-| クォータニオン XYZW 合成（Quaternion Compose XYZW） | X/Y/Z = 0、W = 1（4つの Float） | XYZW の構築。自動正規化なし |
+| クォータニオン XYZW 合成（Quaternion Compose XYZW） | X/Y/Z = 0、W = 1（4つの Scalar） | XYZW の構築。自動正規化なし |
 | クォータニオン正規化（Quaternion Normalize） | Quaternion = 単位回転 | 正規化。非常に大きい／小さい有限値にもスケーリングで対応 |
 | 共役クォータニオン（Quaternion Conjugate） | Quaternion = 単位回転 | `(-X,-Y,-Z,W)`。自動正規化なし |
 | 逆クォータニオン（Quaternion Inverse） | Quaternion = 単位回転 | `conjugate(q)/dot(q,q)`。非単位長にも対応 |
@@ -77,9 +77,9 @@ Decompose Transform には **Rotation（Quaternion XYZW）** 出力もあり、R
 ![クォータニオン回転・SLERP とシード付き乱数（球面上 / 球内部）のイメージ](../images/diagrams/quaternion-random-visual.png)
 
 すべての Random ノードに **Seed（シード）**と**Sample Index（サンプル番号）**があり、
-既定値はいずれも0です。いずれも **Float ピンで `0`〜`4294967295` の整数値**を受け取ります。
+既定値はいずれも0です。いずれも **Scalar ピンで `0`〜`4294967295` の整数値**を受け取ります。
 小数・負数・範囲外は丸めたり循環させずエラーになります。
-Int32 からは明示的に **Int32→Float** を通してください。
+Int32 からは明示的に **Int32→Scalar** を通してください。
 
 <a id="unconnected-seed"></a>
 **つながないとき**は 2 つのピンが自動で決まるので、Random ノードは置くだけで使えます。
@@ -96,13 +96,13 @@ GPU パーティクルも同じ考え方です。形状や Render Particle の *
 
 | ノード | その他の入力・既定値 | 出力 |
 |---|---|---|
-| 浮動小数点乱数（Random Float） | 最小 = 0、最大 = 1 | 範囲内の Float |
-| 整数乱数（Float）（Random Integer (Float)） | 最小 = 0、最大 = 10 | **両端を含む**整数値の Float（32ビット整数範囲の端点） |
+| スカラー乱数（Random Scalar） | 最小 = 0、最大 = 1 | 範囲内の Scalar |
+| 整数乱数（Scalar）（Random Integer (Scalar)） | 最小 = 0、最大 = 10 | **両端を含む**整数値の Scalar（32ビット整数範囲の端点） |
 | 3D ベクトル乱数（Random Vector3） | 最小 XYZ = `(0,0,0)`、最大 XYZ = `(1,1,1)` | 成分別ストリームによる直方体内の値 |
 | 単位球面上の乱数（Random Unit Sphere） | なし | Z・方位角の等面積標本化による単位方向 |
 | 単位球内の乱数（Random In Sphere） | なし | 立方根の半径による体積を考慮した単位球内の位置 |
 
-最小・最大が逆なら入れ替え（Vector3 は成分ごと）、同じ値ならその値になります。Random Integer の範囲は整数だけです。Int32 のピンにつなぐときは **Float→Int32（ゼロ方向に切り捨て）** で変換してください。乱数は見た目のためのもので、セキュリティ用途には使えません。
+最小・最大が逆なら入れ替え（Vector3 は成分ごと）、同じ値ならその値になります。Random Integer の範囲は整数だけです。Int32 のピンにつなぐときは **Scalar→Int32（ゼロ方向に切り捨て）** で変換してください。乱数は見た目のためのもので、セキュリティ用途には使えません。
 
 ### 再現性と限界
 

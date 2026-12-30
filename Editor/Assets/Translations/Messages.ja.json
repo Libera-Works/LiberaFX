@@ -74,7 +74,7 @@
   "Messages.UnknownEnumValue": "不明（{0}）",
   "Messages.EnterValidNumber": "有効な数値を入力してください。",
   "Messages.EnterValidJson": "有効な JSON を入力してください。",
-  "Messages.SelectCurveNode": "グラフ内の Float F-Curve ノードを選んでください。",
+  "Messages.SelectCurveNode": "グラフ内の「Fカーブ（スカラー）」ノードを選んでください。",
   "Messages.CurveKeyAdded": "キーを追加しました。",
   "Messages.EnterFiniteNumber": "有限の数値を入力してください。",
   "Messages.CurveKeyUpdated": "キーを更新しました。",

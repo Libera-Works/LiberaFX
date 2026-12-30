@@ -72,7 +72,7 @@ vary, two instances with the same instance seed are identical, and CPU = GPU for
 
 ## Node Seed
 
-Each Random node (Random Float, Int, Vector3, Unit Sphere, In Sphere) has a **Node Seed** (0..65535, default 0, also an
+Each Random node (Random Scalar, Int, Vector3, Unit Sphere, In Sphere) has a **Node Seed** (0..65535, default 0, also an
 input pin). It picks the node's own sequence by offsetting the streams of its draws: `stream = nodeSeed × 65536 + lane`
 (lane: component 0–2, the sphere draws 0–2, rejected integer draws counting up). Node Seed 0 is the plain rule, so
 graphs saved before it draw what they drew. It does not replace the Seed, so the particle's and instance's seeds still
@@ -83,7 +83,7 @@ per-node "ignore the instance seed" yet (`docs/design/game-seed.md`, request 2b)
 
 | Draw | Seed | Sample Index | Stream |
 | --- | --- | --- | --- |
-| Random Float / Vector3 / Int / Unit Sphere / In Sphere (CPU nodes) | the node's Seed (unconnected in a particle stage: the particle's Seed) | the node's | Node Seed × 65536 + (0, lane, rejection count, 0–2) |
+| Random Scalar / Vector3 / Int / Unit Sphere / In Sphere (CPU nodes) | the node's Seed (unconnected in a particle stage: the particle's Seed) | the node's | Node Seed × 65536 + (0, lane, rejection count, 0–2) |
 | GPU `random(seed, sample, stream)` | operand | operand (0 if left out) | operand (0 if left out) |
 | Standard modules in kernels | particle | the CPU module's (1000 up) | 0 |
 | Emitter shapes (the formulas of Emit from Shape: Box, Sphere, Circle) | particle | `0xffffff01` | Box: axis; Sphere: 0 z, 1 angle, 2 radius; Circle: 0 angle |

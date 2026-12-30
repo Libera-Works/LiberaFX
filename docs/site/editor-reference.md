@@ -439,7 +439,7 @@ inputs cannot be replayed on arbitrary backward seeks.
 
 ![F-Curve pane with key controls and the prompt to select a curve node](images/editor/f-curve-en.png)
 
-Select a **Float F-Curve** node to show its curve. Add or select a key, then edit
+Select a **Scalar F-Curve** node to show its curve. Add or select a key, then edit
 its time, value, and interpolation in **Selected key**. Slope fields apply where
 the interpolation supports tangents. Use **Frame all** if the keys are outside
 the visible range. This pane shares the preview playhead with the Timeline, but
@@ -459,7 +459,7 @@ differently from what this pane drew.
 The settings are under the effect's **F-Curve tables** card (Advanced, with
 nothing selected on the root graph): **Bake F-Curves into tables** (on by
 default), **Samples per curve** (512) and **Precision** (8, 16 or 24 bit;
-16 by default). A Float F-Curve node can override each one in its own Advanced
+16 by default). A Scalar F-Curve node can override each one in its own Advanced
 parameters (**Table**, **Table samples**, **Table precision**). More samples
 and bits only use more memory: 512 samples at 16 bits are 1 KB per curve. With
 **Table** set to **Off (exact keys)** the curve evaluates its keys exactly

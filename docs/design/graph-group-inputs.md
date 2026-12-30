@@ -73,7 +73,7 @@ one definition (`GpuKernelGroups`, `GpuRenderGraph.Kernels.cs`).
   inner groups and defaults (C), then only the nodes that a used output needs. Ids come from the card and are the same every time.
   A package never has the two operators; one that is left is an error.
 - `gpuSpawn` and `gpuUpdate` offer the nodes of the GPU Render Graph, without those that read what is drawn, and Particle Age, Particle Stage
-  Input, Random Float / Vector3 / Unit Sphere / In Sphere, F-Curve and the Enum nodes. Random draws the CPU's numbers.
+  Input, Random Scalar / Vector3 / Unit Sphere / In Sphere, F-Curve and the Enum nodes. Random draws the CPU's numbers.
   Particle Stage Input gives what a GPU particle has too; another pin is an error that says to wire the attribute in from outside.
 - A pin that the group no longer has stays on the card while a wire uses it, and is an error there.
 - The text of a kernel with a group shows the nodes that run, and cannot be edited at first (**recommendation, not confirmed**).

@@ -14,7 +14,7 @@
         "`Spark material` = material(resolution: 256, blend: 'additive', emission: 1, doubleSided: true)",
         "Sparks = particles(emitterMatrix: ownerMatrix, Material: `Spark material`, capacity: 256)",
         "on Sparks {",
-        "  outputSignal2 = outputSignal(value: Sparks.update.outputScalar, position: Sparks, name: 'Hit', valueType: .Float)",
+        "  outputSignal2 = outputSignal(value: Sparks.update.outputScalar, position: Sparks, name: 'Hit', valueType: .Scalar)",
         "}",
         "`Ground model` = model()",
         "ground = directDraw(drawMatrix: groundPlacement, `Particle Input Model`: `Ground model`, `Particle Input Material`: `Ground material`)",
