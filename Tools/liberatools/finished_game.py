@@ -69,9 +69,11 @@ def install_plugin(engine: str, options, target: Path) -> None:
         files.copy_tree(artifact / packaging.COPY_READY[engine].folder, target)
 
 
-def shots() -> list[dict]:
-    """The shots, with the place of the camera in effect space."""
+def shots(alone: bool = False) -> list[dict]:
+    """The shots, with the place of the camera in effect space. alone: those of a game that uses effects and nothing else of ours."""
     listed = json.loads((FOLDER / 'shots.json').read_text('utf-8'))['shots']
+    if alone:
+        listed = [shot for shot in listed if shot.get('alone')]
     if ONLY:
         listed = [shot for shot in listed if shot['name'] in ONLY]
     for shot in listed:

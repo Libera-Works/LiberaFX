@@ -38,7 +38,7 @@ public sealed class FinishedGame : MonoBehaviour
 
     public Shot[] shots;
     public Camera view;
-    public LiberaFxPostProcessController controller;
+    public LiberaFxPostProcessController controller; // none in the game that uses effects alone (#606)
 
     readonly Results results = new Results();
     string folder, played;
@@ -142,6 +142,7 @@ public sealed class FinishedGame : MonoBehaviour
     // Every module of the post process, or one alone.
     void Only(string module)
     {
+        if (!controller) return;
         foreach (LiberaFxPostProcessModule each in Enum.GetValues(typeof(LiberaFxPostProcessModule)))
             if (each != LiberaFxPostProcessModule.None) controller.SetModuleWeight(each, module == "" || module == each.ToString() ? 1 : 0);
     }

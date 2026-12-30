@@ -1,7 +1,7 @@
 """Builds a small Unity game as one ships it, starts it, and checks that every effect in it is seen.
 
   python Tools/Test-UnityFinishedGame.py --unity-exe <Unity.exe> --converter <LiberaFxConverter.exe> --output G:/ug
-      (--plugin <works.libera.liberafx of a release> | --library <liberafx_native.dll>) [--games builtin-mono,builtin-il2cpp,urp-il2cpp]
+      (--plugin <works.libera.liberafx of a release> | --library <liberafx_native.dll>) [--games builtin-mono,builtin-il2cpp,urp-il2cpp,urpalone-il2cpp]
 
 A new project gets the plugin as a user installs it, a scene with one effect for each kind of renderer (Tools/FinishedGame/shots.json)
 and a player without Development Build: Mono, or IL2CPP with Managed Stripping Level High. Each game runs with every graphics API that
@@ -19,7 +19,9 @@ from liberatools import crash_dialogs, engine_run, files, finished_game, process
 from liberatools.engine_run import RunError
 from liberatools.packaging import PackagingFailed
 
-GAMES = ('builtin-mono', 'builtin-il2cpp', 'urp-mono', 'urp-il2cpp')
+# urpalone (#606): the game uses effects and nothing else of ours, no Renderer Feature and no Controller. Nothing in it names our URP assembly,
+# so what registers itself there is in the game only when the linker is told to keep it.
+GAMES = ('builtin-mono', 'builtin-il2cpp', 'urp-mono', 'urp-il2cpp', 'urpalone-mono', 'urpalone-il2cpp')
 MISSING = re.compile(r'.*(DllNotFound|EntryPointNotFound|MissingMethod|TypeLoadException|not supported on this GPU|Shader .*(not found|missing)|script.*is missing).*', re.IGNORECASE)
 
 SHADERS = '^Warning: Shader warning in'   # the editor says these when it compiles a shader
@@ -29,7 +31,7 @@ BUILTIN = 'Decal Renderers need the Universal Render Pipeline'
 
 class Project:
     def __init__(self, options, pipeline: str):
-        self.options, self.pipeline = options, pipeline
+        self.options, self.pipeline, self.alone = options, pipeline, pipeline == 'urpalone'
         self.folder, self.logs = options.output / pipeline, options.output / 'logs'
         self.pictures = options.output / 'pictures'
 
@@ -38,7 +40,7 @@ class Project:
         editor = unity_project.editor_version(self.options.unity_exe)
         there = unity_project.editor_data(editor) / 'Resources/PackageManager/BuiltInPackages'
         packages = {folder.name: '1.0.0' for folder in there.glob('com.unity.modules.*') if folder.is_dir() and folder.name not in ('com.unity.modules.nvidia', 'com.unity.modules.amd')}
-        if self.pipeline == 'urp':
+        if self.pipeline != 'builtin':
             packages[unity_project.URP] = unity_project.read_json(there / unity_project.URP / 'package.json')['version']
         for name in ('Assets/Effects', 'Assets/Editor', 'Packages', 'ProjectSettings'):
             (self.folder / name).mkdir(parents=True)
@@ -54,9 +56,9 @@ class Project:
         for source, target in ((own / 'Unity/FinishedGame.cs', 'FinishedGame.cs'), (own / 'Unity/Editor/FinishedGameBuild.cs', 'Editor/FinishedGameBuild.cs'),
                                (own / finished_game.PROFILE, finished_game.PROFILE)):
             (assets / target).write_bytes(source.read_bytes())
-        if self.pipeline == 'urp':
+        if self.pipeline != 'builtin':
             (assets / 'csc.rsp').write_text('-define:LIBERA_GAME_URP\n', encoding='utf-8')
-        unity_project.write_json(assets / 'Shots.json', {'shots': finished_game.shots()})
+        unity_project.write_json(assets / 'Shots.json', {'shots': finished_game.shots(self.alone)})
 
     def editor(self, method: str, log: str, minutes: float, more: tuple = (), **settings: str) -> None:
         file = self.logs / f'{log}.log'
@@ -80,7 +82,7 @@ class Project:
         return finished_game.report(folder.name, *self.look(folder))
 
     def look(self, folder: Path, reference: Path | None = None) -> tuple[list[str], list[str]]:
-        if self.pipeline == 'urp':
+        if self.pipeline != 'builtin':
             return finished_game.look(folder, reference, known=KNOWN)
         return finished_game.look(folder, reference, unseen=tuple(shot['name'] for shot in finished_game.shots() if shot.get('urp')), known=f'{KNOWN}|{BUILTIN}')
 
@@ -115,7 +117,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--unity-exe', type=files.full_path, required=True)
     finished_game.arguments(parser, 'Unity', processes.library_name('liberafx_native'))
-    parser.add_argument('--games', default='builtin-mono,builtin-il2cpp,urp-il2cpp', help=f"of {', '.join(GAMES)}")
+    parser.add_argument('--games', default='builtin-mono,builtin-il2cpp,urp-il2cpp,urpalone-il2cpp', help=f"of {', '.join(GAMES)}")
     parser.add_argument('--keep-project', action='store_true', help='go on with the project of an earlier run (the plugin in it stays as it is)')
     options = parser.parse_args()
     games = engine_run.split_names(options.games)
@@ -132,7 +134,7 @@ def main() -> int:
                 project.sources() if options.keep_project and project.folder.is_dir() else project.make()
                 good &= project.reference()
                 for name in games:
-                    if name.startswith(pipeline):
+                    if name.split('-')[0] == pipeline:
                         good &= project.game(name.split('-')[1])
             except (RunError, PackagingFailed) as error:
                 print(f'FAIL: {pipeline}: {error}')

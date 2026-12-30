@@ -11,7 +11,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 
 /// <summary>
-/// Makes the scene of FinishedGame and builds it (Tools/Test-UnityFinishedGame.py). LIBERAFX_GAME_PIPELINE is builtin or urp,
+/// Makes the scene of FinishedGame and builds it (Tools/Test-UnityFinishedGame.py). LIBERAFX_GAME_PIPELINE is builtin, urp or urpalone,
 /// LIBERAFX_GAME_BACKEND is mono or il2cpp, LIBERAFX_GAME_OUTPUT is the program to write.
 /// </summary>
 public static class FinishedGameBuild
@@ -35,9 +35,11 @@ public static class FinishedGameBuild
 
     public static void MakeScene()
     {
-        var urp = Setting("PIPELINE") == "urp";
+        var urp = Setting("PIPELINE") != "builtin";
+        // #606: a URP game that uses effects and nothing else of ours. What URP draws for them must come into the game by itself.
+        var alone = Setting("PIPELINE") == "urpalone";
         PlayerSettings.colorSpace = ColorSpace.Linear;
-        var pipeline = urp ? UniversalPipeline() : null;
+        var pipeline = urp ? UniversalPipeline(alone) : null;
         GraphicsSettings.defaultRenderPipeline = pipeline;
         QualitySettings.renderPipeline = pipeline;
 
@@ -59,7 +61,7 @@ public static class FinishedGameBuild
 
         var game = new GameObject("Game").AddComponent<FinishedGame>();
         game.view = camera;
-        game.controller = new GameObject("Post Process").AddComponent<LiberaFxPostProcessController>();
+        if (!alone) game.controller = new GameObject("Post Process").AddComponent<LiberaFxPostProcessController>();
         var profile = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/LiberaFx.lfxprofile");
         if (!profile)
         {
@@ -69,7 +71,10 @@ public static class FinishedGameBuild
         }
         game.shots = JsonUtility.FromJson<List>(File.ReadAllText("Assets/Shots.json")).shots.Select(entry => Make(entry, profile)).ToArray();
         // The button of the Controller's inspector.
-        foreach (var item in LiberaFxPostProcessSetup.Incomplete()) LiberaFxPostProcessSetup.Add(item);
+        if (!alone) foreach (var item in LiberaFxPostProcessSetup.Incomplete()) LiberaFxPostProcessSetup.Add(item);
+#if LIBERA_GAME_URP
+        if (alone) Expose(camera);
+#endif
         EditorSceneManager.SaveScene(scene, ScenePath);
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
         AssetDatabase.SaveAssets();
@@ -122,13 +127,30 @@ public static class FinishedGameBuild
         return material;
     }
 
-    static RenderPipelineAsset UniversalPipeline()
+#if LIBERA_GAME_URP
+    // The camera makes its picture darker; a fluid takes that out of its own light again.
+    static void Expose(Camera camera)
+    {
+        var values = ScriptableObject.CreateInstance<VolumeProfile>();
+        AssetDatabase.CreateAsset(values, "Assets/Exposure.asset");
+        var adjustments = values.Add<UnityEngine.Rendering.Universal.ColorAdjustments>();
+        adjustments.postExposure.Override(-2);
+        AssetDatabase.AddObjectToAsset(adjustments, values);
+        var volume = new GameObject("Exposure").AddComponent<Volume>();
+        volume.isGlobal = true;
+        volume.sharedProfile = values;
+        camera.gameObject.AddComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>().renderPostProcessing = true;
+    }
+#endif
+
+    static RenderPipelineAsset UniversalPipeline(bool alone)
     {
 #if LIBERA_GAME_URP
         var renderer = ScriptableObject.CreateInstance<UnityEngine.Rendering.Universal.UniversalRendererData>();
         AssetDatabase.CreateAsset(renderer, "Assets/Renderer.asset");
         renderer.postProcessData = AssetDatabase.LoadAssetAtPath<UnityEngine.Rendering.Universal.PostProcessData>(
             "Packages/com.unity.render-pipelines.universal/Runtime/Data/PostProcessData.asset");
+        if (alone) return Pipeline(renderer, false); // without a depth texture: an effect asks the camera for it
         var decals = ScriptableObject.CreateInstance<UnityEngine.Rendering.Universal.DecalRendererFeature>();
         decals.name = "Decals";
         AssetDatabase.AddObjectToAsset(decals, renderer);
@@ -136,9 +158,7 @@ public static class FinishedGameBuild
         renderer.SetDirty();
         EditorUtility.SetDirty(renderer);
         AssetDatabase.SaveAssets();
-        var pipeline = UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset.Create(renderer);
-        pipeline.supportsCameraDepthTexture = true;
-        AssetDatabase.CreateAsset(pipeline, "Assets/Pipeline.asset");
+        var pipeline = Pipeline(renderer, true);
         // Decals without a material need this shader in the game (docs/site/decal-renderer.md).
         if (!AssetDatabase.IsValidFolder("Assets/Resources")) AssetDatabase.CreateFolder("Assets", "Resources");
         AssetDatabase.CreateAsset(new Material(Shader.Find("Shader Graphs/Decal")), "Assets/Resources/Decal.mat");
@@ -147,6 +167,16 @@ public static class FinishedGameBuild
         throw new InvalidOperationException("The project has no URP.");
 #endif
     }
+
+#if LIBERA_GAME_URP
+    static RenderPipelineAsset Pipeline(UnityEngine.Rendering.Universal.UniversalRendererData renderer, bool depth)
+    {
+        var pipeline = UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset.Create(renderer);
+        pipeline.supportsCameraDepthTexture = depth;
+        AssetDatabase.CreateAsset(pipeline, "Assets/Pipeline.asset");
+        return pipeline;
+    }
+#endif
 
     /// <summary>The scene in the editor's Play mode, to compare the finished game with.</summary>
     public static void PlayInEditor()
