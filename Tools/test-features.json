@@ -5291,6 +5291,7 @@
         "Editor/Assets/Samples/DirectVine.lfxproj",
         "Editor/Assets/Samples/DirectDomeBurst.lfxproj",
         "Editor/Assets/Samples/CpuSplineBeam.lfxproj",
+        "Core/Source/Gpu/LbGpuWorkProcedural.cpp",
         "Core/Source/Procedural/LbProceduralPixel.cpp", "Core/Source/Procedural/ProceduralModel.cmake", "Core/Source/Procedural/ProceduralModelBaseTopology.cpp", "Core/Source/Procedural/ProceduralModelEvaluation.cpp", "Core/Source/Procedural/ProceduralModelEvenSphere.cpp", "Core/Source/Procedural/ProceduralModelInternal.h", "Core/Source/Procedural/ProceduralModelKernels.h", "Core/Source/Procedural/ProceduralModelShapes.cpp", "Core/Source/Procedural/ProceduralModelTopology.cpp", "Core/Source/Procedural/ProceduralModelValidation.cpp",
         "Core/include/liberafx/engine/Procedural/LbProceduralAdapter.h",
         "Core/include/liberafx/engine/Procedural/LbProceduralCache.h",
