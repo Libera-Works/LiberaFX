@@ -52,6 +52,7 @@ internal static class FormulaReferenceCases
             // The converter's instructions give 0 for a difference that is too large for a float, and a card may divide by multiplying.
             if (formulas.Contains(group.Key) || group.Key == "Remap")
                 values = [.. values.Where(value => value.Inputs.All(input => MathF.Abs(input) <= LargestDivisor / 2))];
+            if (group.Key == "Div") values = [.. values.Where(value => MathF.Abs(value.Inputs[1]) <= LargestDivisor)];
             // A float step is at most 2^-23 of the number.
             var relative = tolerances[group.Key] * MathF.Pow(2, -23);
             // So near to the largest float the card's own result may be infinite, and then it gives 0.
