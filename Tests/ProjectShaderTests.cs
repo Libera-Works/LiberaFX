@@ -268,11 +268,18 @@ internal static class ProjectShaderTests
             File.WriteAllText(Path.Combine(folder, "project.lfxsettings"), """{ "version": 1, "owner": "studio" }""");
             if (name == "changed") continue;
             ProjectNodePacks.Use([folder], "studio");
-            File.WriteAllBytes(Path.Combine(directory, name == "good" ? "own.lfxp" : "broken.lfxp"), SpawnableGroupPackageBinary.Serialize(Compile(project: true)));
+            Write(name == "good" ? "own" : "broken", project: true);
         }
         ProjectNodePacks.Use([], null);
-        File.WriteAllBytes(Path.Combine(directory, "plain.lfxp"), SpawnableGroupPackageBinary.Serialize(Compile(project: false)));
+        Write("plain", project: false);
         NodePackCpuTests.WriteFixtures(directory);
+
+        // Beside each package the id of its GPU particle: without the pack in the game's shaders Core does not read the package's programs.
+        void Write(string name, bool project)
+        {
+            File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(Compile(project, out var particle)));
+            File.WriteAllText(Path.Combine(directory, name + ".node.txt"), particle.ToString("D"));
+        }
     }
 
     /// <summary>
@@ -345,10 +352,13 @@ internal static class ProjectShaderTests
         File.WriteAllText(Path.Combine(shaders, "step.lsl"), shader);
     }
 
-    private static SpawnableGroupPackage Compile(bool project)
+    private static SpawnableGroupPackage Compile(bool project) => Compile(project, out _);
+
+    private static SpawnableGroupPackage Compile(bool project, out Guid particle)
     {
         var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
         var gpu = GpuParticleEditorService.Create(workspace);
+        particle = gpu.Id;
         GpuNode Node(string id, GpuOp op, GpuType type, params string[] inputs) => new() { Id = id, Op = op, Type = type, Inputs = [.. inputs] };
         GpuNode Number(string id, double value) => Node(id, GpuOp.Constant, GpuType.Float) with { Value = [value] };
         GpuEdit Add(GpuNode node) => new() { Action = "add", KernelId = "update", Node = node };

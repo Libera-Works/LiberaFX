@@ -229,7 +229,7 @@ namespace LiberaFx.Unity.Editor
                             component.GetTemplateId(0, out var templateId) == NativeResult.Ok &&
                             component.GetTemplatePayload(templateId, SpawnableTemplatePayloadKind.RenderConfiguration,
                                 out var render) == NativeResult.Ok && render.Length > 0 &&
-                            System.Text.Encoding.UTF8.GetString(render).Contains("\"name\":\"Color\"", StringComparison.Ordinal) &&
+                            System.Text.Encoding.UTF8.GetString(render).Contains("\0Color\0", StringComparison.Ordinal) &&
                             component.GetTemplatePayload(events[0].ContainerId, SpawnableTemplatePayloadKind.Gpu,
                                 out var gpu) == NativeResult.Ok && gpu.Length == 0,
                             "The running component did not preserve the authored material parameter name or expose payloads.");
