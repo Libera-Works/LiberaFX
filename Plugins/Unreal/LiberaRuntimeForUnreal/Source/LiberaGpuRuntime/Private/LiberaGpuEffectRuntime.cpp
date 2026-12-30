@@ -372,16 +372,23 @@ bool ULiberaGpuEffectRuntime::SetFluidPresentation(const FMatrix44f& localToWorl
     if (effectToHost) FluidConfiguration->EffectToHost = *effectToHost;
     if (State)
     {
-        if (auto* texture = FluidConfiguration->Texture.Get()) State->bFluidTextureWhole.store(FlowMapIsWhole(*texture));
+        auto map = FTextureReferenceRHIRef{};
+        if (auto* texture = FluidConfiguration->Texture.Get())
+        {
+            State->bFluidTextureWhole.store(FlowMapIsWhole(*texture));
+            map = texture->TextureReference.TextureReferenceRHI;
+        }
         auto state = State;
         auto nextTransform = localToWorld;
         ENQUEUE_RENDER_COMMAND(LiberaGpuFluidPresentation)(
-            [state, nextTransform, effect = FluidConfiguration->EffectToHost,
+            [state, nextTransform, map, effect = FluidConfiguration->EffectToHost,
                 visible = visible && FluidConfiguration->bAutomaticPlane](FRHICommandListImmediate&)
             {
                 state->FluidLocalToWorld = nextTransform;
                 state->FluidEffectToHost = effect;
                 state->bFluidVisible = visible;
+                // A texture made in the same frame as the effect has no reference before the render thread has come to it.
+                if (!state->FluidTexture) state->FluidTexture = map;
             });
     }
     LastError.Reset();
