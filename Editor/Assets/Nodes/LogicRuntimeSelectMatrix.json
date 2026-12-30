@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "typeId": "e9778c40-209b-4ce8-918d-35c00000010b",
   "namespace": "LiberaFx",
-  "kind": "LogicRuntimeSelectMatrix",
+  "kind": "LogicRuntimeSelectMatrix", "call": "selectMatrix",
   "name": "Internal Select of two (Matrix)",
   "group": "Logic Runtime",
   "portType": "Matrix",

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "typeId": "89e9b18d-9ea2-48c0-bb26-a89100000029",
   "namespace": "LiberaFx",
-  "kind": "ImageComposeVector3",
+  "kind": "ImageComposeVector3", "call": "image.vector3",
   "name": "Image Compose Vector3",
   "displayNameKey": "Procedural.Pixel.ComposeVector3",
   "descriptionKey": "Procedural.PixelDesc.ComposeVector3",

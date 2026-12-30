@@ -103,7 +103,10 @@ internal sealed partial class NodePins
     /// <summary>The input that starts the node when it stands in an <c>on</c>; null when it has none.</summary>
     public string? MainSignal => Definition is null ? "signal" : Definition.InputPorts?.FirstOrDefault(port => port.Category == GraphPortCategory.Signal)?.Id;
     /// <summary>The input of a value without a name: a, b, c … of a calculation, whatever the order in the definition is, or the only one, which has no id (null).</summary>
-    public string? Positional(int index) => Definition?.InputPorts is null ? null : ((char)('a' + index)).ToString();
+    public string? Positional(int index) => Definition?.InputPorts is not { } ports ? null : Lanes(ports) is { } lanes ? index < lanes.Length ? lanes[index].ToString() : "" : ((char)('a' + index)).ToString();
+    /// <summary>A vector is made of its lanes in their order: <c>vector3(x, y, z)</c>.</summary>
+    private static string? Lanes(IReadOnlyList<GraphInputPortDefinition> ports) => ports.Count is < 2 or > 4 ? null
+        : new[] { "xyzw", "rgba" }.FirstOrDefault(lanes => ports.Select((port, index) => port.Id == lanes[index].ToString()).All(own => own));
 
     /// <summary>The output that the name of the line alone means. False when there is none of this category.</summary>
     public bool First(bool signal, out string? port)

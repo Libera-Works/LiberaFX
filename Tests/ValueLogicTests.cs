@@ -263,5 +263,5 @@ internal static class ValueLogicTests
 
     // The names that differed before #359, and ATan2, whose one formula on the GPU is the fast one (#361). (Greater Than and Less Than of a kernel are the CPU node Compare; no Render Graph has Compare.)
     private static readonly string[] KnownDifferences =
-        ["ATan2 = FAtan2", "Divide = Div", "Fraction = Frac", "Modulo = Mod", "Multiply = Mul", "Subtract = Sub"];
+        ["ATan2 = FAtan2", "Divide = Div", "Fraction = Frac", "Mad = Multiply, then Add", "Modulo = Mod", "Multiply = Mul", "Subtract = Sub"];
 }

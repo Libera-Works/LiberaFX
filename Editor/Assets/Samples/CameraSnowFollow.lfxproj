@@ -97,7 +97,7 @@
         "add = emitterRate + initialBurst",
         "output `Spawn requests` = add2",
         "Burst : input Signal",
-        "`Burst count` : input Float = 1200",
+        "`Burst count` : input Scalar = 1200",
         "on Burst {",
         "  burst = burst(value: `Burst count`)",
         "}",
@@ -135,7 +135,7 @@
         "anywhereInTheBox = emitFromShape(pointSet: 'Snow box', pick: 'inside', offset: (0, 0, 0), followEmitter: true)",
         "fallVelocity = (0.2, -0.8, 0)",
         "particleSeed = particle.read()",
-        "randomLife = randomFloat(seed: particleSeed.seed, sampleIndex: 7, min: 6, max: 12)",
+        "randomLife = randomScalar(seed: particleSeed.seed, sampleIndex: 7, min: 6, max: 12)",
         "size = (0.06, 0.06)",
         "colour = color(value: (1, 1, 1, 0.9))"
       ],
@@ -168,7 +168,7 @@
         "on update {",
         "  particle.write(position: constantVelocity, velocity: constantVelocity.velocity, life: life0OnAJump)",
         "}",
-        "Jump : input Float",
+        "Jump : input Scalar",
         "bornBeforeThisStep = step(particleAttributes.stepDelta, 1E-09)",
         "jumpGate = Jump * bornBeforeThisStep",
         "life0OnAJump = lerp(particleAttributes.life, 0, jumpGate)"
@@ -207,7 +207,7 @@
         "particleColour = colorToVector4(renderParticle.color)",
         "colourLanes = breakVector4(particleColour)",
         "alphaFade = colourLanes.w * ageFade",
-        "fadedColour = composeVector4(r: colourLanes, g: colourLanes.y, b: colourLanes.z, a: alphaFade)",
+        "fadedColour = vector4(colourLanes, colourLanes.y, colourLanes.z, alphaFade)",
         "colour = vector4ToColor(fadedColour)"
       ],
       "layout": {

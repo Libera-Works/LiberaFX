@@ -139,7 +139,7 @@
         "velocityGravity = particle.integrateMotion(position: particleAttributes, velocity: particleAttributes.velocity, acceleration: (0, -1.5, 0), delta: particleAttributes.stepDelta)",
         "normalizeAge = group(Age: particleAttributes.age, Life: particleAttributes.life)",
         "fadeOutCurve = curve(time: normalizeAge)",
-        "tintAndOpacity = composeVector4(r: 1, g: 0.7, b: 0.3, a: fadeOutCurve)",
+        "tintAndOpacity = vector4(1, 0.7, 0.3, fadeOutCurve)",
         "particleColor = vector4ToColor(tintAndOpacity)",
         "on update {",
         "  particle.write(position: velocityGravity, velocity: velocityGravity.velocity, color: particleColor)",
@@ -176,8 +176,8 @@
     },
     "Sweep sparks/update/normalizeAge": {
       "code": [
-        "Age : input Float = 0",
-        "Life : input Float = 1",
+        "Age : input Scalar = 0",
+        "Life : input Scalar = 1",
         "safeLife = max(Life, 1E-06)",
         "ageLife = Age / safeLife",
         "clamp01 = clamp(ageLife)",

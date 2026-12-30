@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "typeId": "2c5e5bb8-117b-4a01-9a01-00000000002b",
   "namespace": "LiberaFx",
-  "kind": "ComposeVector3",
+  "kind": "ComposeVector3", "call": "vector3",
   "name": "Compose Vector3",
   "displayNameKey": "Vectors.Node.ComposeVector3",
   "descriptionKey": "Vectors.Help.ComposeVector3",

@@ -167,7 +167,7 @@
         "backOnTheGlass = normalizeVector3(move)",
         "glassRadius = multiplyVector3(backOnTheGlass, (0.94, 0.94, 0.94))",
         "glowNearTheHand = mad(hand, 0.15, 1)",
-        "tint = composeVector4(r: 0.75, g: 0.45, b: 1, a: glowNearTheHand)",
+        "tint = vector4(0.75, 0.45, 1, glowNearTheHand)",
         "particleColor = vector4ToColor(tint)"
       ],
       "layout": {

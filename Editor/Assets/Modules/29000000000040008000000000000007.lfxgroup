@@ -31,7 +31,7 @@
         "y = curve()",
         "z = curve()",
         "w = curve()",
-        "compose = composeVector4(r: x, g: y, b: z, a: w)",
+        "compose = vector4(x, y, z, w)",
         "output Value = compose"
       ],
       "data": {

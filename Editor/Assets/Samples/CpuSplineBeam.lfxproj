@@ -124,7 +124,7 @@
       "code": [
         "update = particle.stageEvent()",
         "on update {",
-        "  particle.write(position: namedRerouteUsage, color: asAColor)",
+        "  particle.write(position: `Place at the emitter`, color: asAColor)",
         "}",
         "numberFrom0 = particleID - 1",
         "particleID = particle.id()",
@@ -132,25 +132,21 @@
         "onTheSpline = pointSet.curveSample(u: placeAlongTheSpline, pointSet: 'Path')",
         "placeAtTheEmitter = transformPoint(matrix: emitterInput, point: onTheSpline)",
         "emitterInput = particle.emitterInput()",
-        "wavesOnTheBeam = namedRerouteUsage2 * 26",
+        "wavesOnTheBeam = `Place along the spline` * 26",
         "theirSpeed = particleAttributes.age * 9",
         "theyRunToTheEnd = wavesOnTheBeam - theirSpeed",
         "wave = sin(theyRunToTheEnd)",
         "strength = mad(wave, 0.13, 0.87)",
-        "wayToTheEnd = 1 - namedRerouteUsage3",
-        "_0AtBothEnds = namedRerouteUsage3 * wayToTheEnd",
+        "wayToTheEnd = 1 - `Place along the spline`",
+        "_0AtBothEnds = `Place along the spline` * wayToTheEnd",
         "softEnds = smoothstep(_0AtBothEnds, 0, 0.1)",
-        "strengthWithSoftEnds = namedRerouteUsage4 * softEnds",
-        "whiteWithThisAlpha = composeVector4(r: 1, g: 1, b: 1, a: strengthWithSoftEnds)",
+        "strengthWithSoftEnds = Strength * softEnds",
+        "whiteWithThisAlpha = vector4(1, 1, 1, strengthWithSoftEnds)",
         "asAColor = vector4ToColor(whiteWithThisAlpha)",
-        "namedRerouteDeclaration(in: placeAtTheEmitter, name: 'Place at the emitter')",
-        "namedRerouteUsage = namedRerouteUsage(name: 'Place at the emitter')",
-        "namedRerouteDeclaration2 = namedRerouteDeclaration(in: placeAlongTheSpline, name: 'Place along the spline')",
-        "namedRerouteUsage2 = namedRerouteUsage(name: 'Place along the spline')",
+        "`Place at the emitter` = placeAtTheEmitter",
+        "`Place along the spline` = placeAlongTheSpline",
         "particleAttributes = particle.read()",
-        "namedRerouteUsage3 = namedRerouteUsage(name: 'Place along the spline')",
-        "namedRerouteDeclaration3 = namedRerouteDeclaration(in: strength, name: 'Strength')",
-        "namedRerouteUsage4 = namedRerouteUsage(name: 'Strength')"
+        "Strength = strength"
       ],
       "layout": {
         "update": {"x":6752,"y":120,"title":"Update"},
@@ -172,14 +168,15 @@
         "strengthWithSoftEnds": {"x":6012,"y":540,"title":"Strength with soft ends"},
         "whiteWithThisAlpha": {"x":6382,"y":396,"title":"White with this alpha"},
         "asAColor": {"x":6752,"y":396,"title":"As a color"},
-        "namedRerouteDeclaration": {"x":1910,"y":246,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage": {"x":6752,"y":258,"title":"Named Reroute Usage"},
-        "namedRerouteDeclaration2": {"x":1100,"y":726,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage2": {"x":2330,"y":120,"title":"Named Reroute Usage"},
+        "Place at the emitter": {"x":1910,"y":246,"title":"Named Reroute Declaration","uses":[{"x":6752,"y":258,"to":["write.position"]}]},
+        "Place along the spline": {
+          "x": 1100,
+          "y": 726,
+          "title": "Named Reroute Declaration",
+          "uses": [{"x":2330,"y":120,"to":["wavesOnTheBeam.a"]},{"x":4572,"y":657,"to":["wayToTheEnd.b","_0AtBothEnds.a"]}]
+        },
         "particleAttributes": {"x":2330,"y":258,"title":"Particle attributes"},
-        "namedRerouteUsage3": {"x":4572,"y":657,"title":"Named Reroute Usage"},
-        "namedRerouteDeclaration3": {"x":4152,"y":246,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage4": {"x":5642,"y":483,"title":"Named Reroute Usage"}
+        "Strength": {"x":4152,"y":246,"title":"Named Reroute Declaration","uses":[{"x":5642,"y":483,"to":["strengthWithSoftEnds.a"]}]}
       },
       "comments": [
         {
@@ -223,14 +220,10 @@
         "strengthWithSoftEnds": "cf3f62d6-2122-4542-a9e1-7ca60a546273",
         "whiteWithThisAlpha": "6bf1cec7-d49f-4042-8424-a71e67e7162a",
         "asAColor": "6614e13a-1118-422c-bd97-e91a71b6b695",
-        "namedRerouteDeclaration": "1e5df169-4d23-4169-b8e9-abaffc172fe5",
-        "namedRerouteUsage": "04f1b4fe-24c6-4705-b39d-71936caf4c57",
-        "namedRerouteDeclaration2": "626f07e2-134d-4d88-ae37-db89561491e6",
-        "namedRerouteUsage2": "6efba0f9-c489-4aae-ad49-4256f4fde4b6",
+        "Place at the emitter": "1e5df169-4d23-4169-b8e9-abaffc172fe5",
+        "Place along the spline": "626f07e2-134d-4d88-ae37-db89561491e6",
         "particleAttributes": "4d15f1b5-24ad-4dd6-b44f-5b01f9bef60b",
-        "namedRerouteUsage3": "1f31e0a7-2980-47c6-9362-8c677a3fdc19",
-        "namedRerouteDeclaration3": "bc799e5d-b681-4162-9e83-f751fbf1fe89",
-        "namedRerouteUsage4": "27e52894-77c2-4734-964c-c740538f1d93"
+        "Strength": "bc799e5d-b681-4162-9e83-f751fbf1fe89"
       }
     },
     "Beam/connect": {

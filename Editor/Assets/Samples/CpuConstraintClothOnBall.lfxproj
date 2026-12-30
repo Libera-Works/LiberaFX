@@ -119,7 +119,7 @@
         "row = indexColumn / 28",
         "across = mad(column, 0.0625, -0.84375)",
         "along = mad(row, 0.0625, -0.84375)",
-        "place = composeVector3(x: across, y: 1.125, z: along)",
+        "place = vector3(across, 1.125, along)",
         "emitterInput = particle.emitterInput()",
         "moveWithTheEmitter = transformPoint(matrix: emitterInput, point: place)",
         "particleLifetime = 600",

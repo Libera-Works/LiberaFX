@@ -17,7 +17,7 @@
         "trailQuad = directDraw(drawMatrix: quadPlace, `Particle Input Material`: `Distortion Ring (built-in)`)",
         "angle2RadiansASecond = ageSeconds * 2",
         "ageSeconds = instanceAge()",
-        "onACircleInFrontOfTheOwner = composeVector3(x: xMetres, y: yMetres)",
+        "onACircleInFrontOfTheOwner = vector3(xMetres, yMetres)",
         "cos = cos(angle2RadiansASecond)",
         "xMetres = mad(cos, 1.8, 0)",
         "sin = sin(angle2RadiansASecond)",

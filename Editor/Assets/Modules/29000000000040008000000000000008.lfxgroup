@@ -31,7 +31,7 @@
         "g = curve()",
         "b = curve()",
         "a = curve()",
-        "compose = composeVector4(r: r, g: g, b: b, a: a)",
+        "compose = vector4(r, g, b, a)",
         "toColor = vector4ToColor(compose)",
         "output Color = toColor"
       ],

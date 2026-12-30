@@ -108,6 +108,10 @@ public static class EffectPrinter
         private readonly string? _renderer;
         private readonly List<Card> _cards = [];
         private readonly Dictionary<Guid, Card> _byId = [];
+        /// <summary>The cards that are no lines (<see cref="NamedValues"/>), and the wires between the lines.</summary>
+        private readonly List<GraphNodeSnapshot> _uses = [];
+        private readonly Dictionary<Guid, NamedValues.Card> _declared;
+        private readonly IReadOnlyList<GraphConnectionSnapshot> _wires;
         private bool _renamed;
 
         public bool HasClosed => _cards.Any(card => card.Closed || card.Child?.HasClosed == true);
@@ -119,14 +123,21 @@ public static class EffectPrinter
             if (depth > EffectReader.MaximumDepth) throw new InvalidDataException($"Graphs stand at most {EffectReader.MaximumDepth} deep in each other.");
             (_graph, _owner) = (graph, owner);
             _renderer = owner is { } inside ? EffectForm.RendererOf(GraphNodeDefinition.Find(inside)) : null;
+            _declared = NamedValues.Of(graph);
+            _wires = NamedValues.Wires(graph, _declared);
             foreach (var (node, index) in graph.Nodes.Select((node, index) => (node, index)))
             {
                 if (node.Kind == GraphNodeKind.Comment) continue;
+                if (_declared.ContainsKey(node.Id))
+                {
+                    _uses.Add(node);
+                    continue;
+                }
                 var card = new Card(node, index) { Child = node.ChildGraph is { } child ? new(child, EffectReader.IsClosed(node.Kind) ? Was(node) : node.Kind, names, depth + 1) : null };
                 if (!_byId.TryAdd(node.Id, card)) throw new InvalidDataException($"The id of '{node.Name}' belongs to two nodes.");
                 _cards.Add(card);
             }
-            var lines = LineNames.Of(_cards.Select(card => (card.Node, card.Closed)).ToArray(), graph.Connections, names, depth == 0);
+            var lines = LineNames.Of(_cards.Select(card => (card.Node, card.Closed)).ToArray(), _wires, names, depth == 0);
             for (var index = 0; index < _cards.Count; index++) _cards[index].Name = lines[index];
         }
 
@@ -160,7 +171,7 @@ public static class EffectPrinter
                 card.Trigger = null;
                 card.Wires.Clear();
             }
-            foreach (var wire in _graph.Connections)
+            foreach (var wire in _wires)
             {
                 if (!_byId.TryGetValue(wire.TargetNodeId, out var target) || !_byId.ContainsKey(wire.SourceNodeId))
                     throw new InvalidDataException("A wire ends at a node that is not in its graph.");
@@ -210,10 +221,34 @@ public static class EffectPrinter
             {
                 var place = new JsonObject { ["x"] = card.Node.X, ["y"] = card.Node.Y };
                 if (card.Node.Name != card.Name) place["title"] = card.Node.Name;
+                if (IsNamed(card) && Parameter(card, NamedValues.Name) is var given && given != card.Name) place[NamedValues.Name] = given;
                 text.Layout[card.Name] = place;
                 var key = EffectFile.Path(path, card.Name);
                 if (card.Node.Id != EffectReader.DerivedId(file.AssetId, key)) text.Ids[card.Name] = card.Node.Id;
                 if (EffectForm.LinkOf(card.Node) is { } link) text.Links[card.Name] = Guid.Parse(link);
+            }
+            var leads = _graph.Connections.ToLookup(wire => wire.SourceNodeId);
+            foreach (var use in _uses)
+            {
+                var (line, port, owner) = _declared[use.Id];
+                var card = _byId[line];
+                var place = (JsonObject)text.Layout[card.Name]!;
+                var own = new JsonObject { ["x"] = use.X, ["y"] = use.Y };
+                if (use.Name != GraphNodeDefinition.Find(use.Kind)!.Name) own["title"] = use.Name;
+                var to = leads[use.Id].Select(wire => (JsonNode?)NamedValues.Pin(_byId[wire.TargetNodeId].Name, _byId[wire.TargetNodeId].Pins, wire.TargetPortId)).ToArray();
+                if (use.Kind == NamedValues.Declaration)
+                {
+                    // It stands before the cards that read it.
+                    if (LineNames.Parameter(use, NamedValues.Name) is var name && name != card.Name) own[NamedValues.Name] = name;
+                    if (!card.Pins.First(false, out var first) || first != port) own[NamedValues.From] = port is null ? "``" : card.Pins.OutputText(port);
+                    if (to.Length > 0) own[NamedValues.To] = new JsonArray(to);
+                    place[NamedValues.Hidden] = own;
+                    continue;
+                }
+                own[NamedValues.To] = new JsonArray(to);
+                if (owner != line) place = (JsonObject)place[NamedValues.Hidden]!;
+                if (place[NamedValues.Uses] is not JsonArray all) place[NamedValues.Uses] = all = [];
+                all.Add(own);
             }
             // An exposed value names the line that has it. The id of a node that is gone stays.
             foreach (var target in EffectReader.Targets(text.Settings))
@@ -288,17 +323,22 @@ public static class EffectPrinter
             var call = LineNames.Call(card.Node.Kind);
             var positional = 0;
             if (card.Definition?.InputPorts is not null)
-                while (positional < arguments.Count && arguments[positional].Port == ((char)('a' + positional)).ToString()) positional++;
+                while (positional < arguments.Count && arguments[positional].Port == card.Pins.Positional(positional)) positional++;
             var words = arguments.Select((item, index) => item.Name is null || index < positional ? item.Text : $"{item.Name}: {item.Text}");
             if (call == EffectCalls.Unknown) words = words.Prepend(Words.Text(card.Node.Kind.Value));
             var whole = $"{call}({string.Join(", ", words)})";
             return ($"{name} = {whole}", card.Name == EffectCalls.Implied(call) && card.Child is null ? whole : null);
         }
 
+        /// <summary>The line only gives a value its name.</summary>
+        private static bool IsNamed(Card card) => !card.Full && card.Node.Kind == NamedValues.Declaration && card.Trigger is null && card.Wires is [{ TargetPortId: NamedValues.In }] &&
+            card.Node.Parameters is [{ Id: NamedValues.Name, Type: "string", Value.ValueKind: JsonValueKind.String } name] && Constant(name.Value) is not null && !string.IsNullOrWhiteSpace(name.Value.GetString());
+
         /// <summary>The forms that are shorter than a call; null when the node has more to say.</summary>
         private string? Short(Card card, string name, List<Argument> arguments)
         {
             var (node, kind) = (card.Node, card.Node.Kind);
+            if (IsNamed(card)) return $"{name} = {arguments.Single(item => item.IsWire).Text}";
             var only = arguments.Count == 0 ? "" : " = " + arguments[0].Text;
             var isFirst = arguments.Count == 0 || arguments.Count == 1 && !arguments[0].IsWire && arguments[0].Port == card.Definition?.Parameters.FirstOrDefault()?.Id;
             if (kind == GraphNodeKind.InputSignal)
@@ -482,6 +522,16 @@ public static class EffectPrinter
             InvalidDataException Lost(GraphNodeSnapshot node, string what) => new($"'{node.Name}' ({node.Kind.Value}) in the graph '{path}' cannot be written in the effect language: {what}.");
             var changed = false;
             if (read.Nodes.Count != _graph.Nodes.Count) throw new InvalidDataException($"The graph '{path}' cannot be written in the effect language: it has {_graph.Nodes.Count} nodes and gives {read.Nodes.Count}.");
+            if (_uses.Count > 0)
+            {
+                // The ids of cards that are no lines are not saved: they follow from their places.
+                var ids = _uses.Select((use, index) => (Read: read.Nodes[_cards.Count + index].Id, use.Id)).ToDictionary(item => item.Read, item => item.Id);
+                read = read with
+                {
+                    Nodes = [.. read.Nodes.Select(node => ids.TryGetValue(node.Id, out var own) ? node with { Id = own } : node)],
+                    Connections = [.. read.Connections.Select(wire => wire with { SourceNodeId = ids.GetValueOrDefault(wire.SourceNodeId, wire.SourceNodeId), TargetNodeId = ids.GetValueOrDefault(wire.TargetNodeId, wire.TargetNodeId) })]
+                };
+            }
             var made = read.Nodes.Where(node => node.Kind != GraphNodeKind.Comment).ToArray();
             for (var index = 0; index < _cards.Count; index++)
             {
@@ -502,7 +552,7 @@ public static class EffectPrinter
                 var all = read.Connections.ToHashSet();
                 throw new InvalidDataException($"A wire in the graph '{path}' cannot be written in the effect language: " +
                     (_graph.Connections.FirstOrDefault(wire => !all.Contains(wire)) is { } missing
-                        ? $"from '{_byId[missing.SourceNodeId].Node.Name}' ({missing.SourcePortId}) to '{_byId[missing.TargetNodeId].Node.Name}' ({missing.TargetPortId})." : "their order."));
+                        ? $"from '{_graph.Nodes.First(node => node.Id == missing.SourceNodeId).Name}' ({missing.SourcePortId}) to '{_byId[missing.TargetNodeId].Node.Name}' ({missing.TargetPortId})." : "their order."));
             }
             var again = false;
             for (var index = 0; index < _cards.Count; index++)

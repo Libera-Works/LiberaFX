@@ -60,12 +60,15 @@ Once you know how values, names and pins are written, you can read any node line
 
 - **Numbers** are written directly, such as `1.6`.
 - **Vectors** stand in round brackets, such as `(0, 7.4, 0)`.
+- **Vectors made of other values** are `vector2(x, y)`, `vector3(x, y, z)` and `vector4(x, y, z, w)`, such as `vector3(sideways, 0, forward)`.
+- **One number** is a `Scalar` where a type or a call names it, such as `input Scalar` or `randomScalar(...)`.
 - **Booleans** are `true` and `false`.
 - **Text** stands in single quotes, such as `'additive'`.
-- **Choices** start with a dot, such as `.Float`.
+- **Choices** start with a dot, such as `.Loop`.
 - **Arguments** are given either by place or by pin name, such as `rate: 160`.
 - **Multiple outputs** are read with a dot, such as `particleAttributes.velocity`. Without a dot, the name reads the node's first output.
 - **Names with spaces** stand in backticks, such as `` `Glow material` ``.
+- **A named reroute** is only a name: `` `Wind speed` = speed `` gives the value a second name, and other lines read `` `Wind speed` ``. The cards that you place to read it stand in `"layout"`, not in the code.
 - **Arithmetic operators** `+`, `-`, `*` and `/` are one node each. Every other node is called by its name; you can see a node's call name in the saved project file.
 - **Nodes without a readable value** need no name and no `=`. When a graph has several of the same kind, they have names all the same, such as `outputProperty2 = outputProperty(...)`.
 
@@ -95,8 +98,8 @@ A group appears as a single call in the graph that uses it, while its own graph 
 Here is the group `normalizeAge` from the same `CpuFountain` sample:
 
 ```text
-Age : input Float = 0
-Life : input Float = 1
+Age : input Scalar = 0
+Life : input Scalar = 1
 safeLife = max(Life, 1E-06)
 ageLife = Age / safeLife
 clamp01 = clamp(ageLife)
@@ -109,7 +112,7 @@ And here is the line in the outer graph that uses it:
 normalizeAge = group(Age: particleAttributes.age, Life: particleAttributes.life)
 ```
 
-- `Age : input Float = 0` and `Life : input Float = 1` declare the group's inputs, with their types and default values.
+- `Age : input Scalar = 0` and `Life : input Scalar = 1` declare the group's inputs, with their types and default values.
 - **Types are written only at inputs and at Signals that come from the game.** The types of all other lines follow from the nodes and wires.
 - ``output `Normalized Age` = clamp01`` exposes the result to the outer graph.
 - In the outer graph, `group(...)` calls the group and wires values into its inputs by name.
@@ -135,8 +138,8 @@ Here is a small example of one graph entry in a `.lfxproj` file:
 ```json
 "Fountain/update/normalizeAge": {
   "code": [
-    "Age : input Float = 0",
-    "Life : input Float = 1",
+    "Age : input Scalar = 0",
+    "Life : input Scalar = 1",
     "safeLife = max(Life, 1E-06)"
   ],
   "layout": { "safeLife": { "x": 330, "y": 0, "title": "Safe life" } }
@@ -177,9 +180,11 @@ Carina stays a direct text form of the node graph and nothing more.
 | --- | --- |
 | `name = call(argument, pin: value)` | A node named `name`, with an argument by place and an argument by pin name. |
 | `name = a * b` | One arithmetic node (`+`, `-`, `*`, `/`). |
+| `name = other` | A named reroute: a value with a name of its own. |
+| `name = vector3(x, y, z)` | A vector made of three values (also `vector2`, `vector4`). |
 | `call(...)` | A node without a readable value; it needs no name. |
 | `name.output` | One named output of a node with several outputs (without a dot, the first output). |
-| `name : input Float = 0` | A group input with its type and default value. |
+| `name : input Scalar = 0` | A group input with its type and default value. |
 | `output name = value` | A group output exposing a value. |
 | `on name { ... }` | Actions that run from top to bottom when the event `name` happens. |
 | `` `a name with spaces` `` | A name that contains spaces. |

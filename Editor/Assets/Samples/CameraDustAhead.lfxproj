@@ -107,7 +107,7 @@
         "anywhereInTheBox = emitFromShape(pointSet: 'Dust box', pick: 'inside', offset: (0, 0, 0), followEmitter: true)",
         "fallVelocity = (1.5, 0.15, 0)",
         "particleSeed = particle.read()",
-        "randomLife = randomFloat(seed: particleSeed.seed, sampleIndex: 7, min: 3, max: 5)",
+        "randomLife = randomScalar(seed: particleSeed.seed, sampleIndex: 7, min: 3, max: 5)",
         "size = (0.04, 0.04)",
         "colour = color(value: (0.9, 0.8, 0.6, 0.7))"
       ],
@@ -140,7 +140,7 @@
         "on update {",
         "  particle.write(position: relocateOnAJump, velocity: constantVelocity.velocity)",
         "}",
-        "Jump : input Float",
+        "Jump : input Scalar",
         "bornBeforeThisStep = step(particleAttributes.stepDelta, 1E-09)",
         "jumpGate = Jump * bornBeforeThisStep",
         "emitterInput = particle.emitterInput()",
@@ -185,7 +185,7 @@
         "particleColour = colorToVector4(renderParticle.color)",
         "colourLanes = breakVector4(particleColour)",
         "alphaFade = colourLanes.w * ageFade",
-        "fadedColour = composeVector4(r: colourLanes, g: colourLanes.y, b: colourLanes.z, a: alphaFade)",
+        "fadedColour = vector4(colourLanes, colourLanes.y, colourLanes.z, alphaFade)",
         "colour = vector4ToColor(fadedColour)"
       ],
       "layout": {

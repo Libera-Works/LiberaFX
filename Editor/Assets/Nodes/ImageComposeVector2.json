@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "typeId": "89e9b18d-9ea2-48c0-bb26-a89100000028",
   "namespace": "LiberaFx",
-  "kind": "ImageComposeVector2",
+  "kind": "ImageComposeVector2", "call": "image.vector2",
   "name": "Image Compose Vector2",
   "displayNameKey": "Procedural.Pixel.ComposeVector2",
   "descriptionKey": "Procedural.PixelDesc.ComposeVector2",

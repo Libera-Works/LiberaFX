@@ -12,7 +12,7 @@
         "timeSinceTheHit01 = fraction(oneHitEveryTwoSeconds)",
         "fadeSpeed = timeSinceTheHit01 * -12",
         "hitPulse10 = exp(fadeSpeed)",
-        "flashRGBLinear = composeVector4(r: flashRed, g: flashGreen, b: flashBlue, a: 1)",
+        "flashRGBLinear = vector4(flashRed, flashGreen, flashBlue, 1)",
         "flashRed = hitPulse10 * 3",
         "flashGreen = hitPulse10 * 2",
         "flashBlue = hitPulse10 * 1",
@@ -198,7 +198,7 @@
         "velocityGravity = particle.integrateMotion(position: particleAttributes, velocity: particleAttributes.velocity, acceleration: (0, -1.5, 0), delta: particleAttributes.stepDelta)",
         "normalizeAge = group(Age: particleAttributes.age, Life: particleAttributes.life)",
         "fadeOutCurve = curve(time: normalizeAge)",
-        "tintAndOpacity = composeVector4(r: 1, g: 0.6, b: 0.2, a: fadeOutCurve)",
+        "tintAndOpacity = vector4(1, 0.6, 0.2, fadeOutCurve)",
         "particleColor = vector4ToColor(tintAndOpacity)",
         "on update {",
         "  particle.write(position: velocityGravity, velocity: velocityGravity.velocity, color: particleColor)",
@@ -235,8 +235,8 @@
     },
     "Impact sparks/update/normalizeAge": {
       "code": [
-        "Age : input Float = 0",
-        "Life : input Float = 1",
+        "Age : input Scalar = 0",
+        "Life : input Scalar = 1",
         "safeLife = max(Life, 1E-06)",
         "ageLife = Age / safeLife",
         "clamp01 = clamp(ageLife)",

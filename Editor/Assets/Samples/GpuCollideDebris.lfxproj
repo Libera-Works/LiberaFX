@@ -1305,7 +1305,7 @@
         "integrateMotion = particle.integrateMotion(position: particleAttributes, velocity: particleAttributes.velocity, acceleration: (0, 0, 0), delta: particleAttributes.stepDelta)",
         "ageLife = particleAttributes.age / particleAttributes.life",
         "heat = 1 - ageLife",
-        "whiteHeatInTheAlpha = composeVector4(r: 1, g: 1, b: 1, a: heat)",
+        "whiteHeatInTheAlpha = vector4(1, 1, 1, heat)",
         "color_ = vector4ToColor(whiteHeatInTheAlpha)"
       ],
       "layout": {

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "typeId": "7ef61949-53c4-41fb-aabd-840b0a4680f7",
   "namespace": "LiberaFx",
-  "kind": "FloatX3", "call": "vector3",
+  "kind": "FloatX3", "call": "constantVector3",
   "name": "Vector3",
   "displayNameKey": "Editor.Node.Vector3",
   "groupNameKey": "Editor.NodeGroup.Parameters",

@@ -148,7 +148,7 @@ public static class GraphEnumBranchSchema
                 var selector = Definition(kind, enumeration.TypeId, $"Enum Select ({outputType})",
                     outputType, "Enum", [new NodeParameterDefinition("fallback", "Fallback", fallbackType, fallback)
                         { DisplayNameKey = "EnumBranches.Fallback" }], ports,
-                    $"EnumBranches.Select{outputType}") with { Places = NodePlaces.DefaultAndGpu, Call = Call("EnumSelect" + outputType) };
+                    $"EnumBranches.Select{outputType}") with { Places = NodePlaces.DefaultAndGpu, Call = Call("EnumSelect" + GraphNodeDefinition.DisplayPortType(outputType)) };
                 selectors.Add(outputType, selector);
             }
             result.Add(enumeration.TypeId, new(enumeration, value, groupInput, groupOutput, selectors));

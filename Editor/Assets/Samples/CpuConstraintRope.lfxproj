@@ -103,7 +103,7 @@
         "  particle.write(position: moveWithTheEmitter, color: colour, size: widthAndHeight, life: particleLifetime, invMass: pinTheFirstInvMass)",
         "}",
         "spawnIndexID1 = particleID.id - 1",
-        "place = composeVector4(r: alongTheRope, g: 0, b: 0)",
+        "place = vector4(alongTheRope, 0, 0)",
         "alongTheRope = spawnIndexID1 * 0.12",
         "pinTheFirstInvMass = min(spawnIndexID1, 1)",
         "placeXYZ = vector4ToVector3(place)",
@@ -113,7 +113,7 @@
         "_1ForTheLastParticle = smoothstep(spawnIndexID1, 22.2, 22.8)",
         "widthOfTheRopeSizeOfTheBall = lerp(0.085, 0.3, _1ForTheLastParticle)",
         "widthAndHeight = scalarToVector2(widthOfTheRopeSizeOfTheBall)",
-        "whiteAlpha1ForTheBall = composeVector4(r: 1, g: 1, b: 1, a: _1ForTheLastParticle)",
+        "whiteAlpha1ForTheBall = vector4(1, 1, 1, _1ForTheLastParticle)",
         "colour = vector4ToColor(whiteAlpha1ForTheBall)"
       ],
       "data": {
@@ -160,7 +160,7 @@
       "code": [
         "update = particle.stageEvent()",
         "particleAttributes = particle.read()",
-        "gravity = composeVector4(r: 0, g: -9.81, b: 0)",
+        "gravity = vector4(0, -9.81, 0)",
         "forceXYZ = vector4ToVector3(gravity)",
         "invMass = scalarToVector3(particleAttributes.invMass)",
         "pinnedParticlesFeelNoForce = forceXYZ * invMass",

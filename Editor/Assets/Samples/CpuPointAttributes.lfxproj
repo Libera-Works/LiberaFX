@@ -136,7 +136,7 @@
         "velocityGravity = particle.integrateMotion(position: particleAttributes, velocity: particleAttributes.velocity, acceleration: (0, 0, 0), delta: particleAttributes.stepDelta)",
         "normalizeAge = group(Age: particleAttributes.age, Life: particleAttributes.life)",
         "fadeOutCurve = curve(time: normalizeAge)",
-        "tintAndOpacity = composeVector4(r: ownColourLanes, g: ownColourLanes.y, b: ownColourLanes.z, a: fadeOutCurve)",
+        "tintAndOpacity = vector4(ownColourLanes, ownColourLanes.y, ownColourLanes.z, fadeOutCurve)",
         "ownColour = colorToVector4(particleAttributes.color)",
         "ownColourLanes = breakVector4(ownColour)",
         "particleColor = vector4ToColor(tintAndOpacity)",
@@ -180,8 +180,8 @@
     },
     "Patch sparks/update/normalizeAge": {
       "code": [
-        "Age : input Float = 0",
-        "Life : input Float = 1",
+        "Age : input Scalar = 0",
+        "Life : input Scalar = 1",
         "safeLife = max(Life, 1E-06)",
         "ageLife = Age / safeLife",
         "clamp01 = clamp(ageLife)",
@@ -299,7 +299,7 @@
         "oneOrTheOther = smoothstep(hue, 0.47, 0.53)",
         "orangeOrBlue = lerpVector3((1, 0.3, 0.03), (0.05, 0.4, 1), oneOrTheOther)",
         "redGreenBlue = breakVector3(orangeOrBlue)",
-        "colourAndPatches = composeVector4(r: redGreenBlue, g: redGreenBlue.y, b: redGreenBlue.z, a: patches)",
+        "colourAndPatches = vector4(redGreenBlue, redGreenBlue.y, redGreenBlue.z, patches)",
         "toColour = vector4ToColor(colourAndPatches)",
         "render.output(color: toColour)"
       ],

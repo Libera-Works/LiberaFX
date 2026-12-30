@@ -151,7 +151,7 @@
         "xYZ = breakVector3(hitOnTheShield)",
         "angleAround = atan2(xYZ.z, xYZ)",
         "hitU = mad(angleAround, 0.159155, -0.085)",
-        "xZ = composeVector2(x: xYZ, y: xYZ.z)",
+        "xZ = vector2(xYZ, xYZ.z)",
         "awayFromTheAxis = lengthVector2(xZ)",
         "angleAboveTheGround = atan2(xYZ.y, awayFromTheAxis)",
         "hitV = mad(angleAboveTheGround, 0.31831, 0.5)",

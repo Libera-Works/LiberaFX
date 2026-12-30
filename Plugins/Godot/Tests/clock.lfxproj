@@ -7,15 +7,15 @@
     "main": {
       "code": [
         "time()",
-        "floatX3 = (1, 2, 3)"
+        "constantVector3 = (1, 2, 3)"
       ],
       "layout": {
         "time": {"x":0,"y":0,"title":"Elapsed time"},
-        "floatX3": {"x":100,"y":0,"title":"Fixed position"}
+        "constantVector3": {"x":100,"y":0,"title":"Fixed position"}
       },
       "ids": {
         "time": "416910d7-f3d0-4d52-a4d3-359e12c23b41",
-        "floatX3": "d316826d-e06c-454d-a652-b3a36f0188a6"
+        "constantVector3": "d316826d-e06c-454d-a652-b3a36f0188a6"
       }
     }
   },

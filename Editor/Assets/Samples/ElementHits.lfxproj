@@ -206,22 +206,22 @@
     },
     "Fire hit/Glow ball/spawn/initializeParticle": {
       "code": [
-        "`Life Min` : input Float = 1",
-        "`Life Max` : input Float = 2",
+        "`Life Min` : input Scalar = 1",
+        "`Life Max` : input Scalar = 2",
         "Size : input Vector2 = (0.2, 0.2)",
-        "`Size Random` : input Float = 0",
+        "`Size Random` : input Scalar = 0",
         "Color : input Color = (1, 1, 1, 1)",
-        "`Rotation Min (deg)` : input Float = 0",
-        "`Rotation Max (deg)` : input Float = 0",
-        "Mass : input Float = 1",
+        "`Rotation Min (deg)` : input Scalar = 0",
+        "`Rotation Max (deg)` : input Scalar = 0",
+        "Mass : input Scalar = 1",
         "particleSeed = particle.read()",
-        "randomLife = randomFloat(seed: particleSeed.seed, sampleIndex: 1000, min: `Life Min`, max: `Life Max`)",
+        "randomLife = randomScalar(seed: particleSeed.seed, sampleIndex: 1000, min: `Life Min`, max: `Life Max`)",
         "sizeVariationLow = 1 - `Size Random`",
         "sizeVariationHigh = 1 + `Size Random`",
-        "randomSizeScale = randomFloat(seed: particleSeed.seed, sampleIndex: 1001, min: sizeVariationLow, max: sizeVariationHigh)",
+        "randomSizeScale = randomScalar(seed: particleSeed.seed, sampleIndex: 1001, min: sizeVariationLow, max: sizeVariationHigh)",
         "startSize2 = scalarToVector2(randomSizeScale)",
         "startSize = Size * startSize2",
-        "randomRotation = randomFloat(seed: particleSeed.seed, sampleIndex: 1002, min: `Rotation Min (deg)`, max: `Rotation Max (deg)`)",
+        "randomRotation = randomScalar(seed: particleSeed.seed, sampleIndex: 1002, min: `Rotation Min (deg)`, max: `Rotation Max (deg)`)",
         "rotationRad = randomRotation * 0.017453292519943295",
         "safeMass = max(Mass, 1E-06)",
         "_1Mass = 1 / safeMass",
@@ -364,14 +364,13 @@
       "code": [
         "update = particle.stageEvent()",
         "on update {",
-        "  particle.write(color: colorOverLife, size: namedRerouteUsage)",
+        "  particle.write(color: colorOverLife, size: `Width and height`)",
         "}",
         "sizeAtThisSecond = curve(time: particleAttributes.age)",
         "widthAndHeight = scalarToVector2(sizeAtThisSecond)",
         "colorOverLife = group(`Start Color`: (1.2, 0.12, 0.03, 1), `End Color`: (1.2, 0.12, 0.03, 1), `Alpha Curve`: @)",
         "particleAttributes = particle.read()",
-        "namedRerouteDeclaration(in: widthAndHeight, name: 'Width and height')",
-        "namedRerouteUsage = namedRerouteUsage(name: 'Width and height')"
+        "`Width and height` = widthAndHeight"
       ],
       "data": {
         "sizeAtThisSecond": {
@@ -410,8 +409,7 @@
         "widthAndHeight": {"x":744,"y":240,"title":"Width and height"},
         "colorOverLife": {"x":1494,"y":258,"title":"Color over Life"},
         "particleAttributes": {"x":30,"y":120,"title":"Particle attributes"},
-        "namedRerouteDeclaration": {"x":1074,"y":240,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage": {"x":1494,"y":498,"title":"Named Reroute Usage"}
+        "Width and height": {"x":1074,"y":240,"title":"Named Reroute Declaration","uses":[{"x":1494,"y":498,"to":["write.size"]}]}
       },
       "comments": [
         {
@@ -438,30 +436,29 @@
         "widthAndHeight": "d85d48b4-e2c2-4ecc-ab17-ba746b17b402",
         "colorOverLife": "2138cd4d-34e7-4fc2-ae8c-52e240293b25",
         "particleAttributes": "4ae10c65-8e1c-4120-a317-1c9414cc5e04",
-        "namedRerouteDeclaration": "4c3e09bd-a375-46b7-98b3-47e99697ac08",
-        "namedRerouteUsage": "29ca7058-bd8d-497c-b34f-4a9587cfafff"
+        "Width and height": "4c3e09bd-a375-46b7-98b3-47e99697ac08"
       }
     },
     "Fire hit/Glow ball/update/colorOverLife": {
       "code": [
         "`Start Color` : input Color = (1, 1, 1, 1)",
         "`End Color` : input Color = (1, 1, 1, 1)",
-        "`Fade In` : input Float = 0",
-        "`Fade Out` : input Float = 0",
+        "`Fade In` : input Scalar = 0",
+        "`Fade Out` : input Scalar = 0",
         "particleAttributes = particle.read()",
         "safeLife = max(particleAttributes.life, 1E-06)",
         "ageLife = particleAttributes.age / safeLife",
         "normalizedAge = saturate(ageLife)",
-        "startEnd = lerpVector4(startRGBA, endRGBA, namedRerouteUsage)",
+        "startEnd = lerpVector4(startRGBA, endRGBA, `Normalized Age`)",
         "startRGBA = colorToVector4(`Start Color`)",
         "endRGBA = colorToVector4(`End Color`)",
-        "alphaCurve = curve(time: namedRerouteUsage2)",
+        "alphaCurve = curve(time: `Normalized Age`)",
         "safeFadeIn = max(`Fade In`, 1E-06)",
-        "ageFadeIn = namedRerouteUsage2 / safeFadeIn",
+        "ageFadeIn = `Normalized Age` / safeFadeIn",
         "fadeInRamp = saturate(ageFadeIn)",
         "fadeInFactor = lerp(1, fadeInRamp, fadeInOn)",
         "fadeInOn = step(`Fade In`, 1E-06)",
-        "_1NormalizedAge = 1 - namedRerouteUsage2",
+        "_1NormalizedAge = 1 - `Normalized Age`",
         "safeFadeOut = max(`Fade Out`, 1E-06)",
         "remainingFadeOut = _1NormalizedAge / safeFadeOut",
         "fadeOutRamp = saturate(remainingFadeOut)",
@@ -469,18 +466,14 @@
         "fadeOutOn = step(`Fade Out`, 1E-06)",
         "fadeEnvelope = fadeInFactor * fadeOutFactor",
         "alphaFactor = fadeEnvelope * alphaCurve",
-        "lanes = breakVector4(namedRerouteUsage3)",
-        "withAlpha = composeVector4(r: lanes, g: lanes.y, b: lanes.z, a: aFactor)",
-        "aFactor = lanes.w * namedRerouteUsage4",
+        "lanes = breakVector4(`Start → End`)",
+        "withAlpha = vector4(lanes, lanes.y, lanes.z, aFactor)",
+        "aFactor = lanes.w * `Alpha Factor`",
         "particleColor = vector4ToColor(withAlpha)",
         "output Color = particleColor",
-        "namedRerouteDeclaration(in: normalizedAge, name: 'Normalized Age')",
-        "namedRerouteUsage = namedRerouteUsage(name: 'Normalized Age')",
-        "namedRerouteUsage2 = namedRerouteUsage(name: 'Normalized Age')",
-        "namedRerouteDeclaration2 = namedRerouteDeclaration(in: startEnd, name: 'Start → End')",
-        "namedRerouteUsage3 = namedRerouteUsage(name: 'Start → End')",
-        "namedRerouteDeclaration3 = namedRerouteDeclaration(in: alphaFactor, name: 'Alpha Factor')",
-        "namedRerouteUsage4 = namedRerouteUsage(name: 'Alpha Factor')"
+        "`Normalized Age` = normalizedAge",
+        "`Start → End` = startEnd",
+        "`Alpha Factor` = alphaFactor"
       ],
       "settings": {
         "ExposedItems": [
@@ -569,13 +562,14 @@
         "aFactor": {"x":5532,"y":249,"title":"A × Factor"},
         "particleColor": {"x":6272,"y":177,"title":"Particle Color"},
         "Color": {"x":6602,"y":177},
-        "namedRerouteDeclaration": {"x":1482,"y":234,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage": {"x":2232,"y":396,"title":"Named Reroute Usage"},
-        "namedRerouteUsage2": {"x":1902,"y":1005,"title":"Named Reroute Usage"},
-        "namedRerouteDeclaration2": {"x":3082,"y":234,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage3": {"x":4872,"y":120,"title":"Named Reroute Usage"},
-        "namedRerouteDeclaration3": {"x":4452,"y":942,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage4": {"x":5202,"y":330,"title":"Named Reroute Usage"}
+        "Normalized Age": {
+          "x": 1482,
+          "y": 234,
+          "title": "Named Reroute Declaration",
+          "uses": [{"x":2232,"y":396,"to":["startEnd.c"]},{"x":1902,"y":1005,"to":["alphaCurve.time","ageFadeIn.a","_1NormalizedAge.b"]}]
+        },
+        "Start → End": {"x":3082,"y":234,"title":"Named Reroute Declaration","uses":[{"x":4872,"y":120,"to":["lanes.a"]}]},
+        "Alpha Factor": {"x":4452,"y":942,"title":"Named Reroute Declaration","uses":[{"x":5202,"y":330,"to":["aFactor.b"]}]}
       },
       "comments": [
         {
@@ -638,13 +632,9 @@
         "aFactor": "8b732692-7559-efc8-2919-59f1e481c211",
         "particleColor": "9cfbd30d-c6c8-b237-be0d-b4cbc898649f",
         "Color": "044554d5-4588-92f0-fa9f-f31ce15268fe",
-        "namedRerouteDeclaration": "1d79c158-974f-eaba-dd05-b325d79f7b27",
-        "namedRerouteUsage": "cc843c52-6f7b-568e-eec0-2cf011113c69",
-        "namedRerouteUsage2": "faffb086-a39b-df6e-d675-464bb3a884c2",
-        "namedRerouteDeclaration2": "cf93cfd4-28c2-d27b-5e58-929cdd114b59",
-        "namedRerouteUsage3": "8f13959f-7fed-1a52-2b62-ca0f7969fe9f",
-        "namedRerouteDeclaration3": "b557b978-1ea3-6507-55f0-e79e52825f7c",
-        "namedRerouteUsage4": "8538a56c-fcf8-aa18-af10-95f770574fe7"
+        "Normalized Age": "1d79c158-974f-eaba-dd05-b325d79f7b27",
+        "Start → End": "cf93cfd4-28c2-d27b-5e58-929cdd114b59",
+        "Alpha Factor": "b557b978-1ea3-6507-55f0-e79e52825f7c"
       }
     },
     "Fire hit/Glow ball/cpuSpriteRenderer": {
@@ -775,21 +765,21 @@
         "_1Height = 1 - height2",
         "radiusAtThatHeight = sqrt(_1Height)",
         "goldenAngle = spawnIndex * 2.399963",
-        "evenDirection = composeVector3(x: cosRadius, y: height, z: sinRadius)",
+        "evenDirection = vector3(cosRadius, height, sinRadius)",
         "cos = cos(goldenAngle)",
         "cosRadius = cos * radiusAtThatHeight",
         "sin = sin(goldenAngle)",
         "sinRadius = sin * radiusAtThatHeight",
         "aLittleLoose = randomVector3(sampleIndex: 9, min: (-0.09, -0.09, -0.09), max: (0.09, 0.09, 0.09))",
         "sum = evenDirection + aLittleLoose",
-        "speed = randomFloat(sampleIndex: 4, min: 18, max: 26)",
+        "speed = randomScalar(sampleIndex: 4, min: 18, max: 26)",
         "thrownOut3 = scalarToVector3(speed)",
         "thrownOut = sum * thrownOut3",
         "emitterInput = particle.emitterInput()",
         "placeAtTheEmitter = transformPoint(matrix: emitterInput, point: (0, 0, 0))",
         "turnWithTheEmitter = transformDirection(matrix: emitterInput, direction: thrownOut)",
         "initializeParticle = group(`Life Min`: 0.2, `Life Max`: 0.32, Size: (1, 1), `Size Random`: 0, Color: (1, 1, 1, 1))",
-        "anyAngle = randomFloat(sampleIndex: 8, min: 0, max: 6.28)"
+        "anyAngle = randomScalar(sampleIndex: 8, min: 0, max: 6.28)"
       ],
       "data": {
         "initializeParticle": {"GroupAsset":{"Id":"29000000-0000-4000-8000-000000000018","Revision":1,"Locked":true}}
@@ -849,22 +839,22 @@
     },
     "Fire hit/Flames/spawn/initializeParticle": {
       "code": [
-        "`Life Min` : input Float = 1",
-        "`Life Max` : input Float = 2",
+        "`Life Min` : input Scalar = 1",
+        "`Life Max` : input Scalar = 2",
         "Size : input Vector2 = (0.2, 0.2)",
-        "`Size Random` : input Float = 0",
+        "`Size Random` : input Scalar = 0",
         "Color : input Color = (1, 1, 1, 1)",
-        "`Rotation Min (deg)` : input Float = 0",
-        "`Rotation Max (deg)` : input Float = 0",
-        "Mass : input Float = 1",
+        "`Rotation Min (deg)` : input Scalar = 0",
+        "`Rotation Max (deg)` : input Scalar = 0",
+        "Mass : input Scalar = 1",
         "particleSeed = particle.read()",
-        "randomLife = randomFloat(seed: particleSeed.seed, sampleIndex: 1000, min: `Life Min`, max: `Life Max`)",
+        "randomLife = randomScalar(seed: particleSeed.seed, sampleIndex: 1000, min: `Life Min`, max: `Life Max`)",
         "sizeVariationLow = 1 - `Size Random`",
         "sizeVariationHigh = 1 + `Size Random`",
-        "randomSizeScale = randomFloat(seed: particleSeed.seed, sampleIndex: 1001, min: sizeVariationLow, max: sizeVariationHigh)",
+        "randomSizeScale = randomScalar(seed: particleSeed.seed, sampleIndex: 1001, min: sizeVariationLow, max: sizeVariationHigh)",
         "startSize2 = scalarToVector2(randomSizeScale)",
         "startSize = Size * startSize2",
-        "randomRotation = randomFloat(seed: particleSeed.seed, sampleIndex: 1002, min: `Rotation Min (deg)`, max: `Rotation Max (deg)`)",
+        "randomRotation = randomScalar(seed: particleSeed.seed, sampleIndex: 1002, min: `Rotation Min (deg)`, max: `Rotation Max (deg)`)",
         "rotationRad = randomRotation * 0.017453292519943295",
         "safeMass = max(Mass, 1E-06)",
         "_1Mass = 1 / safeMass",
@@ -1007,23 +997,20 @@
       "code": [
         "update = particle.stageEvent()",
         "on update {",
-        "  particle.write(position: namedRerouteUsage, velocity: namedRerouteUsage2, color: colorOverLife, size: namedRerouteUsage3)",
+        "  particle.write(position: Move, velocity: `Move (velocity)`, color: colorOverLife, size: `Width and height`)",
         "}",
         "drag = group(Velocity: particleAttributes.velocity, Delta: particleAttributes.stepDelta, Drag: 9)",
         "move = particle.integrateMotion(position: particleAttributes, velocity: drag, acceleration: (0, 0, 0), delta: particleAttributes.stepDelta)",
         "sizeAtThisSecond = curve(time: particleAttributes2.age)",
         "ownSize = sizeAtThisSecond * largerOrSmaller",
-        "largerOrSmaller = randomFloat(sampleIndex: 5, min: 0.75, max: 1.2)",
+        "largerOrSmaller = randomScalar(sampleIndex: 5, min: 0.75, max: 1.2)",
         "widthAndHeight = scalarToVector2(ownSize)",
         "colorOverLife = group(`Start Color`: (1, 1, 1, 1), `End Color`: (1, 1, 1, 1), `Alpha Curve`: @)",
         "particleAttributes = particle.read()",
-        "namedRerouteDeclaration(in: move, name: 'Move')",
-        "namedRerouteUsage = namedRerouteUsage(name: 'Move')",
-        "namedRerouteDeclaration2 = namedRerouteDeclaration(in: move.velocity, name: 'Move (velocity)')",
-        "namedRerouteUsage2 = namedRerouteUsage(name: 'Move (velocity)')",
+        "Move = move",
+        "`Move (velocity)` = move.velocity",
         "particleAttributes2 = particle.read()",
-        "namedRerouteDeclaration3 = namedRerouteDeclaration(in: widthAndHeight, name: 'Width and height')",
-        "namedRerouteUsage3 = namedRerouteUsage(name: 'Width and height')"
+        "`Width and height` = widthAndHeight"
       ],
       "data": {
         "drag": {"GroupAsset":{"Id":"29000000-0000-4000-8000-00000000000a","Revision":1,"Locked":true}},
@@ -1066,13 +1053,10 @@
         "widthAndHeight": {"x":1114,"y":849,"title":"Width and height"},
         "colorOverLife": {"x":1864,"y":534,"title":"Color over Life"},
         "particleAttributes": {"x":30,"y":135,"title":"Particle attributes"},
-        "namedRerouteDeclaration": {"x":1184,"y":120,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage": {"x":1864,"y":258,"title":"Named Reroute Usage"},
-        "namedRerouteDeclaration2": {"x":1184,"y":258,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage2": {"x":1864,"y":396,"title":"Named Reroute Usage"},
+        "Move": {"x":1184,"y":120,"title":"Named Reroute Declaration","uses":[{"x":1864,"y":258,"to":["write.position"]}]},
+        "Move (velocity)": {"x":1184,"y":258,"title":"Named Reroute Declaration","uses":[{"x":1864,"y":396,"to":["write.velocity"]}]},
         "particleAttributes2": {"x":30,"y":663,"title":"Particle attributes"},
-        "namedRerouteDeclaration3": {"x":1444,"y":849,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage3": {"x":1864,"y":774,"title":"Named Reroute Usage"}
+        "Width and height": {"x":1444,"y":849,"title":"Named Reroute Declaration","uses":[{"x":1864,"y":774,"to":["write.size"]}]}
       },
       "comments": [
         {"title":"Motion","x":0,"y":0,"values":{"text":["Thrown out fast, then braked hard.","速く飛び出し、急に止まります。"],"width":1454,"height":483}},
@@ -1104,20 +1088,17 @@
         "widthAndHeight": "dfba36fb-9656-4c62-889b-7e556462dc18",
         "colorOverLife": "c7aa8835-8673-4e1e-ad5e-9c5d3a5ef55a",
         "particleAttributes": "325b6d1b-acd6-4efb-a277-c977573b2ea9",
-        "namedRerouteDeclaration": "6805c3b8-0a6b-4087-a524-cdd2b28e8a3d",
-        "namedRerouteUsage": "cc0604e3-d6c0-4ffd-a4d1-b1fb493a1c40",
-        "namedRerouteDeclaration2": "33fef3bd-e879-4245-94ba-ce6d8417113f",
-        "namedRerouteUsage2": "5ddab530-da41-4e79-b89b-83a1467fc788",
+        "Move": "6805c3b8-0a6b-4087-a524-cdd2b28e8a3d",
+        "Move (velocity)": "33fef3bd-e879-4245-94ba-ce6d8417113f",
         "particleAttributes2": "00950af1-ebc6-42e0-abf7-0c4bfdb1deba",
-        "namedRerouteDeclaration3": "49fa68cc-2e9b-4a1e-a519-2e0a82c58654",
-        "namedRerouteUsage3": "f7fe1555-2f2d-47af-930a-48fb9f161b4b"
+        "Width and height": "49fa68cc-2e9b-4a1e-a519-2e0a82c58654"
       }
     },
     "Fire hit/Flames/update/drag": {
       "code": [
         "Velocity : input Vector3 = (0, 0, 0)",
-        "Drag : input Float = 2",
-        "Delta : input Float = 0",
+        "Drag : input Scalar = 2",
+        "Delta : input Scalar = 0",
         "dragDelta = Drag * Delta",
         "_1DragDelta = 1 - dragDelta",
         "clamp0 = max(_1DragDelta, 0)",
@@ -1165,22 +1146,22 @@
       "code": [
         "`Start Color` : input Color = (1, 1, 1, 1)",
         "`End Color` : input Color = (1, 1, 1, 1)",
-        "`Fade In` : input Float = 0",
-        "`Fade Out` : input Float = 0",
+        "`Fade In` : input Scalar = 0",
+        "`Fade Out` : input Scalar = 0",
         "particleAttributes = particle.read()",
         "safeLife = max(particleAttributes.life, 1E-06)",
         "ageLife = particleAttributes.age / safeLife",
         "normalizedAge = saturate(ageLife)",
-        "startEnd = lerpVector4(startRGBA, endRGBA, namedRerouteUsage)",
+        "startEnd = lerpVector4(startRGBA, endRGBA, `Normalized Age`)",
         "startRGBA = colorToVector4(`Start Color`)",
         "endRGBA = colorToVector4(`End Color`)",
-        "alphaCurve = curve(time: namedRerouteUsage2)",
+        "alphaCurve = curve(time: `Normalized Age`)",
         "safeFadeIn = max(`Fade In`, 1E-06)",
-        "ageFadeIn = namedRerouteUsage2 / safeFadeIn",
+        "ageFadeIn = `Normalized Age` / safeFadeIn",
         "fadeInRamp = saturate(ageFadeIn)",
         "fadeInFactor = lerp(1, fadeInRamp, fadeInOn)",
         "fadeInOn = step(`Fade In`, 1E-06)",
-        "_1NormalizedAge = 1 - namedRerouteUsage2",
+        "_1NormalizedAge = 1 - `Normalized Age`",
         "safeFadeOut = max(`Fade Out`, 1E-06)",
         "remainingFadeOut = _1NormalizedAge / safeFadeOut",
         "fadeOutRamp = saturate(remainingFadeOut)",
@@ -1188,18 +1169,14 @@
         "fadeOutOn = step(`Fade Out`, 1E-06)",
         "fadeEnvelope = fadeInFactor * fadeOutFactor",
         "alphaFactor = fadeEnvelope * alphaCurve",
-        "lanes = breakVector4(namedRerouteUsage3)",
-        "withAlpha = composeVector4(r: lanes, g: lanes.y, b: lanes.z, a: aFactor)",
-        "aFactor = lanes.w * namedRerouteUsage4",
+        "lanes = breakVector4(`Start → End`)",
+        "withAlpha = vector4(lanes, lanes.y, lanes.z, aFactor)",
+        "aFactor = lanes.w * `Alpha Factor`",
         "particleColor = vector4ToColor(withAlpha)",
         "output Color = particleColor",
-        "namedRerouteDeclaration(in: normalizedAge, name: 'Normalized Age')",
-        "namedRerouteUsage = namedRerouteUsage(name: 'Normalized Age')",
-        "namedRerouteUsage2 = namedRerouteUsage(name: 'Normalized Age')",
-        "namedRerouteDeclaration2 = namedRerouteDeclaration(in: startEnd, name: 'Start → End')",
-        "namedRerouteUsage3 = namedRerouteUsage(name: 'Start → End')",
-        "namedRerouteDeclaration3 = namedRerouteDeclaration(in: alphaFactor, name: 'Alpha Factor')",
-        "namedRerouteUsage4 = namedRerouteUsage(name: 'Alpha Factor')"
+        "`Normalized Age` = normalizedAge",
+        "`Start → End` = startEnd",
+        "`Alpha Factor` = alphaFactor"
       ],
       "settings": {
         "ExposedItems": [
@@ -1288,13 +1265,14 @@
         "aFactor": {"x":5532,"y":249,"title":"A × Factor"},
         "particleColor": {"x":6272,"y":177,"title":"Particle Color"},
         "Color": {"x":6602,"y":177},
-        "namedRerouteDeclaration": {"x":1482,"y":234,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage": {"x":2232,"y":396,"title":"Named Reroute Usage"},
-        "namedRerouteUsage2": {"x":1902,"y":1005,"title":"Named Reroute Usage"},
-        "namedRerouteDeclaration2": {"x":3082,"y":234,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage3": {"x":4872,"y":120,"title":"Named Reroute Usage"},
-        "namedRerouteDeclaration3": {"x":4452,"y":942,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage4": {"x":5202,"y":330,"title":"Named Reroute Usage"}
+        "Normalized Age": {
+          "x": 1482,
+          "y": 234,
+          "title": "Named Reroute Declaration",
+          "uses": [{"x":2232,"y":396,"to":["startEnd.c"]},{"x":1902,"y":1005,"to":["alphaCurve.time","ageFadeIn.a","_1NormalizedAge.b"]}]
+        },
+        "Start → End": {"x":3082,"y":234,"title":"Named Reroute Declaration","uses":[{"x":4872,"y":120,"to":["lanes.a"]}]},
+        "Alpha Factor": {"x":4452,"y":942,"title":"Named Reroute Declaration","uses":[{"x":5202,"y":330,"to":["aFactor.b"]}]}
       },
       "comments": [
         {
@@ -1357,13 +1335,9 @@
         "aFactor": "498adc04-eb29-e0c3-a155-fe6437eeedcc",
         "particleColor": "8a74c268-1cec-a7f8-cbc5-0bba6df1831b",
         "Color": "3fa738de-63a5-2858-53e4-d1b64cb8e07b",
-        "namedRerouteDeclaration": "6f23a5c4-571c-d32a-6d25-08f798834a18",
-        "namedRerouteUsage": "e53efab0-e5bc-2fdb-342b-7e5db9217dfb",
-        "namedRerouteUsage2": "1a401829-dd1a-71d2-01cf-3ac4573c83d8",
-        "namedRerouteDeclaration2": "f3182b9a-bfa0-4c48-4249-4cce9d3e6eb2",
-        "namedRerouteUsage3": "430ac5d0-9f0b-3712-c568-febf475818a6",
-        "namedRerouteDeclaration3": "e60ef1c3-bcf0-5c1b-1bac-ccc6589db2e7",
-        "namedRerouteUsage4": "dbc4f05f-b210-8ccd-1c2d-38a936abfc81"
+        "Normalized Age": "6f23a5c4-571c-d32a-6d25-08f798834a18",
+        "Start → End": "f3182b9a-bfa0-4c48-4249-4cce9d3e6eb2",
+        "Alpha Factor": "e60ef1c3-bcf0-5c1b-1bac-ccc6589db2e7"
       }
     },
     "Fire hit/Flames/cpuSpriteRenderer": {
@@ -1526,22 +1500,22 @@
     },
     "Fire hit/Core/spawn/initializeParticle": {
       "code": [
-        "`Life Min` : input Float = 1",
-        "`Life Max` : input Float = 2",
+        "`Life Min` : input Scalar = 1",
+        "`Life Max` : input Scalar = 2",
         "Size : input Vector2 = (0.2, 0.2)",
-        "`Size Random` : input Float = 0",
+        "`Size Random` : input Scalar = 0",
         "Color : input Color = (1, 1, 1, 1)",
-        "`Rotation Min (deg)` : input Float = 0",
-        "`Rotation Max (deg)` : input Float = 0",
-        "Mass : input Float = 1",
+        "`Rotation Min (deg)` : input Scalar = 0",
+        "`Rotation Max (deg)` : input Scalar = 0",
+        "Mass : input Scalar = 1",
         "particleSeed = particle.read()",
-        "randomLife = randomFloat(seed: particleSeed.seed, sampleIndex: 1000, min: `Life Min`, max: `Life Max`)",
+        "randomLife = randomScalar(seed: particleSeed.seed, sampleIndex: 1000, min: `Life Min`, max: `Life Max`)",
         "sizeVariationLow = 1 - `Size Random`",
         "sizeVariationHigh = 1 + `Size Random`",
-        "randomSizeScale = randomFloat(seed: particleSeed.seed, sampleIndex: 1001, min: sizeVariationLow, max: sizeVariationHigh)",
+        "randomSizeScale = randomScalar(seed: particleSeed.seed, sampleIndex: 1001, min: sizeVariationLow, max: sizeVariationHigh)",
         "startSize2 = scalarToVector2(randomSizeScale)",
         "startSize = Size * startSize2",
-        "randomRotation = randomFloat(seed: particleSeed.seed, sampleIndex: 1002, min: `Rotation Min (deg)`, max: `Rotation Max (deg)`)",
+        "randomRotation = randomScalar(seed: particleSeed.seed, sampleIndex: 1002, min: `Rotation Min (deg)`, max: `Rotation Max (deg)`)",
         "rotationRad = randomRotation * 0.017453292519943295",
         "safeMass = max(Mass, 1E-06)",
         "_1Mass = 1 / safeMass",
@@ -1684,14 +1658,13 @@
       "code": [
         "update = particle.stageEvent()",
         "on update {",
-        "  particle.write(color: colorOverLife, size: namedRerouteUsage)",
+        "  particle.write(color: colorOverLife, size: `Width and height`)",
         "}",
         "sizeAtThisSecond = curve(time: particleAttributes.age)",
         "widthAndHeight = scalarToVector2(sizeAtThisSecond)",
         "colorOverLife = group(`Start Color`: (6, 5, 3.4, 1), `End Color`: (6, 2.6, 0.5, 1), `Alpha Curve`: @)",
         "particleAttributes = particle.read()",
-        "namedRerouteDeclaration(in: widthAndHeight, name: 'Width and height')",
-        "namedRerouteUsage = namedRerouteUsage(name: 'Width and height')"
+        "`Width and height` = widthAndHeight"
       ],
       "data": {
         "sizeAtThisSecond": {
@@ -1726,8 +1699,7 @@
         "widthAndHeight": {"x":744,"y":240,"title":"Width and height"},
         "colorOverLife": {"x":1494,"y":258,"title":"Color over Life"},
         "particleAttributes": {"x":30,"y":120,"title":"Particle attributes"},
-        "namedRerouteDeclaration": {"x":1074,"y":240,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage": {"x":1494,"y":498,"title":"Named Reroute Usage"}
+        "Width and height": {"x":1074,"y":240,"title":"Named Reroute Declaration","uses":[{"x":1494,"y":498,"to":["write.size"]}]}
       },
       "comments": [
         {
@@ -1754,30 +1726,29 @@
         "widthAndHeight": "07b313d8-4273-4e61-b885-3eb7e0662811",
         "colorOverLife": "ea00cd88-dee3-4386-999d-349e4df180a3",
         "particleAttributes": "0dfae473-0ba1-48ff-b692-4e7fd56a8f52",
-        "namedRerouteDeclaration": "96cd834f-a59c-4c96-85ad-4380d7fd8a4c",
-        "namedRerouteUsage": "402e3bff-20c2-4a8f-8a2b-cc82ad8745f8"
+        "Width and height": "96cd834f-a59c-4c96-85ad-4380d7fd8a4c"
       }
     },
     "Fire hit/Core/update/colorOverLife": {
       "code": [
         "`Start Color` : input Color = (1, 1, 1, 1)",
         "`End Color` : input Color = (1, 1, 1, 1)",
-        "`Fade In` : input Float = 0",
-        "`Fade Out` : input Float = 0",
+        "`Fade In` : input Scalar = 0",
+        "`Fade Out` : input Scalar = 0",
         "particleAttributes = particle.read()",
         "safeLife = max(particleAttributes.life, 1E-06)",
         "ageLife = particleAttributes.age / safeLife",
         "normalizedAge = saturate(ageLife)",
-        "startEnd = lerpVector4(startRGBA, endRGBA, namedRerouteUsage)",
+        "startEnd = lerpVector4(startRGBA, endRGBA, `Normalized Age`)",
         "startRGBA = colorToVector4(`Start Color`)",
         "endRGBA = colorToVector4(`End Color`)",
-        "alphaCurve = curve(time: namedRerouteUsage2)",
+        "alphaCurve = curve(time: `Normalized Age`)",
         "safeFadeIn = max(`Fade In`, 1E-06)",
-        "ageFadeIn = namedRerouteUsage2 / safeFadeIn",
+        "ageFadeIn = `Normalized Age` / safeFadeIn",
         "fadeInRamp = saturate(ageFadeIn)",
         "fadeInFactor = lerp(1, fadeInRamp, fadeInOn)",
         "fadeInOn = step(`Fade In`, 1E-06)",
-        "_1NormalizedAge = 1 - namedRerouteUsage2",
+        "_1NormalizedAge = 1 - `Normalized Age`",
         "safeFadeOut = max(`Fade Out`, 1E-06)",
         "remainingFadeOut = _1NormalizedAge / safeFadeOut",
         "fadeOutRamp = saturate(remainingFadeOut)",
@@ -1785,18 +1756,14 @@
         "fadeOutOn = step(`Fade Out`, 1E-06)",
         "fadeEnvelope = fadeInFactor * fadeOutFactor",
         "alphaFactor = fadeEnvelope * alphaCurve",
-        "lanes = breakVector4(namedRerouteUsage3)",
-        "withAlpha = composeVector4(r: lanes, g: lanes.y, b: lanes.z, a: aFactor)",
-        "aFactor = lanes.w * namedRerouteUsage4",
+        "lanes = breakVector4(`Start → End`)",
+        "withAlpha = vector4(lanes, lanes.y, lanes.z, aFactor)",
+        "aFactor = lanes.w * `Alpha Factor`",
         "particleColor = vector4ToColor(withAlpha)",
         "output Color = particleColor",
-        "namedRerouteDeclaration(in: normalizedAge, name: 'Normalized Age')",
-        "namedRerouteUsage = namedRerouteUsage(name: 'Normalized Age')",
-        "namedRerouteUsage2 = namedRerouteUsage(name: 'Normalized Age')",
-        "namedRerouteDeclaration2 = namedRerouteDeclaration(in: startEnd, name: 'Start → End')",
-        "namedRerouteUsage3 = namedRerouteUsage(name: 'Start → End')",
-        "namedRerouteDeclaration3 = namedRerouteDeclaration(in: alphaFactor, name: 'Alpha Factor')",
-        "namedRerouteUsage4 = namedRerouteUsage(name: 'Alpha Factor')"
+        "`Normalized Age` = normalizedAge",
+        "`Start → End` = startEnd",
+        "`Alpha Factor` = alphaFactor"
       ],
       "settings": {
         "ExposedItems": [
@@ -1885,13 +1852,14 @@
         "aFactor": {"x":5532,"y":249,"title":"A × Factor"},
         "particleColor": {"x":6272,"y":177,"title":"Particle Color"},
         "Color": {"x":6602,"y":177},
-        "namedRerouteDeclaration": {"x":1482,"y":234,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage": {"x":2232,"y":396,"title":"Named Reroute Usage"},
-        "namedRerouteUsage2": {"x":1902,"y":1005,"title":"Named Reroute Usage"},
-        "namedRerouteDeclaration2": {"x":3082,"y":234,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage3": {"x":4872,"y":120,"title":"Named Reroute Usage"},
-        "namedRerouteDeclaration3": {"x":4452,"y":942,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage4": {"x":5202,"y":330,"title":"Named Reroute Usage"}
+        "Normalized Age": {
+          "x": 1482,
+          "y": 234,
+          "title": "Named Reroute Declaration",
+          "uses": [{"x":2232,"y":396,"to":["startEnd.c"]},{"x":1902,"y":1005,"to":["alphaCurve.time","ageFadeIn.a","_1NormalizedAge.b"]}]
+        },
+        "Start → End": {"x":3082,"y":234,"title":"Named Reroute Declaration","uses":[{"x":4872,"y":120,"to":["lanes.a"]}]},
+        "Alpha Factor": {"x":4452,"y":942,"title":"Named Reroute Declaration","uses":[{"x":5202,"y":330,"to":["aFactor.b"]}]}
       },
       "comments": [
         {
@@ -1954,13 +1922,9 @@
         "aFactor": "e60fe407-5e4e-9dbb-2df6-4f83bbc1fb60",
         "particleColor": "59d61d93-073c-5fca-c362-c10ba1e5b5f9",
         "Color": "06f2b9ad-646e-8b57-1924-41b4d7e626d4",
-        "namedRerouteDeclaration": "9fbae66f-0b91-4b5d-e13d-05022226cfd9",
-        "namedRerouteUsage": "84889c28-3a65-d952-1f7c-c0033cd4bc36",
-        "namedRerouteUsage2": "5c31af75-c3ee-60c5-beba-7af7e0971f7d",
-        "namedRerouteDeclaration2": "21b64ce8-fc0f-be47-870e-447635b5b7bb",
-        "namedRerouteUsage3": "360fe983-c77d-bb54-83d6-4ef26c53ee8d",
-        "namedRerouteDeclaration3": "3e07ccba-2795-d581-e1b3-83c506f5b70e",
-        "namedRerouteUsage4": "9aadf043-7d3b-1b9d-7be7-cfb363878bb2"
+        "Normalized Age": "9fbae66f-0b91-4b5d-e13d-05022226cfd9",
+        "Start → End": "21b64ce8-fc0f-be47-870e-447635b5b7bb",
+        "Alpha Factor": "3e07ccba-2795-d581-e1b3-83c506f5b70e"
       }
     },
     "Fire hit/Core/cpuSpriteRenderer": {
@@ -2121,14 +2085,14 @@
         "_1Height = 1 - height2",
         "radiusAtThatHeight = sqrt(_1Height)",
         "goldenAngle = spawnIndex * 2.399963",
-        "evenDirection = composeVector3(x: cosRadius, y: height, z: sinRadius)",
+        "evenDirection = vector3(cosRadius, height, sinRadius)",
         "cos = cos(goldenAngle)",
         "cosRadius = cos * radiusAtThatHeight",
         "sin = sin(goldenAngle)",
         "sinRadius = sin * radiusAtThatHeight",
         "aLittleLoose = randomVector3(sampleIndex: 9, min: (-0.09, -0.09, -0.09), max: (0.09, 0.09, 0.09))",
         "sum = evenDirection + aLittleLoose",
-        "speed = randomFloat(sampleIndex: 4, min: 6, max: 20)",
+        "speed = randomScalar(sampleIndex: 4, min: 6, max: 20)",
         "thrownOut3 = scalarToVector3(speed)",
         "thrownOut = sum * thrownOut3",
         "emitterInput = particle.emitterInput()",
@@ -2192,22 +2156,22 @@
     },
     "Fire hit/Embers/spawn/initializeParticle": {
       "code": [
-        "`Life Min` : input Float = 1",
-        "`Life Max` : input Float = 2",
+        "`Life Min` : input Scalar = 1",
+        "`Life Max` : input Scalar = 2",
         "Size : input Vector2 = (0.2, 0.2)",
-        "`Size Random` : input Float = 0",
+        "`Size Random` : input Scalar = 0",
         "Color : input Color = (1, 1, 1, 1)",
-        "`Rotation Min (deg)` : input Float = 0",
-        "`Rotation Max (deg)` : input Float = 0",
-        "Mass : input Float = 1",
+        "`Rotation Min (deg)` : input Scalar = 0",
+        "`Rotation Max (deg)` : input Scalar = 0",
+        "Mass : input Scalar = 1",
         "particleSeed = particle.read()",
-        "randomLife = randomFloat(seed: particleSeed.seed, sampleIndex: 1000, min: `Life Min`, max: `Life Max`)",
+        "randomLife = randomScalar(seed: particleSeed.seed, sampleIndex: 1000, min: `Life Min`, max: `Life Max`)",
         "sizeVariationLow = 1 - `Size Random`",
         "sizeVariationHigh = 1 + `Size Random`",
-        "randomSizeScale = randomFloat(seed: particleSeed.seed, sampleIndex: 1001, min: sizeVariationLow, max: sizeVariationHigh)",
+        "randomSizeScale = randomScalar(seed: particleSeed.seed, sampleIndex: 1001, min: sizeVariationLow, max: sizeVariationHigh)",
         "startSize2 = scalarToVector2(randomSizeScale)",
         "startSize = Size * startSize2",
-        "randomRotation = randomFloat(seed: particleSeed.seed, sampleIndex: 1002, min: `Rotation Min (deg)`, max: `Rotation Max (deg)`)",
+        "randomRotation = randomScalar(seed: particleSeed.seed, sampleIndex: 1002, min: `Rotation Min (deg)`, max: `Rotation Max (deg)`)",
         "rotationRad = randomRotation * 0.017453292519943295",
         "safeMass = max(Mass, 1E-06)",
         "_1Mass = 1 / safeMass",
@@ -2350,7 +2314,7 @@
       "code": [
         "update = particle.stageEvent()",
         "on update {",
-        "  particle.write(position: namedRerouteUsage, velocity: namedRerouteUsage2, color: colorOverLife, size: namedRerouteUsage3)",
+        "  particle.write(position: Move, velocity: `Move (velocity)`, color: colorOverLife, size: `Size over Life`)",
         "}",
         "noiseForce = group(Position: particleAttributes, Velocity: particleAttributes.velocity, Delta: particleAttributes.stepDelta, Strength: 14, Frequency: 0.8)",
         "drag = group(Velocity: noiseForce, Delta: particleAttributes.stepDelta, Drag: 8)",
@@ -2358,12 +2322,9 @@
         "sizeOverLife = group(Size: (0.35, 0.5), `Size Random`: 0.5, `Start Scale`: 1, `End Scale`: 0.15)",
         "colorOverLife = group(`Start Color`: (6, 2.6, 0.5, 1), `End Color`: (1.6, 0.1, 0.02, 1), `Alpha Curve`: @)",
         "particleAttributes = particle.read()",
-        "namedRerouteDeclaration(in: move, name: 'Move')",
-        "namedRerouteUsage = namedRerouteUsage(name: 'Move')",
-        "namedRerouteDeclaration2 = namedRerouteDeclaration(in: move.velocity, name: 'Move (velocity)')",
-        "namedRerouteUsage2 = namedRerouteUsage(name: 'Move (velocity)')",
-        "namedRerouteDeclaration3 = namedRerouteDeclaration(in: sizeOverLife, name: 'Size over Life')",
-        "namedRerouteUsage3 = namedRerouteUsage(name: 'Size over Life')"
+        "Move = move",
+        "`Move (velocity)` = move.velocity",
+        "`Size over Life` = sizeOverLife"
       ],
       "data": {
         "noiseForce": {"GroupAsset":{"Id":"29000000-0000-4000-8000-000000000017","Revision":2,"Locked":true}},
@@ -2397,12 +2358,9 @@
         "sizeOverLife": {"x":30,"y":717,"title":"Size over Life"},
         "colorOverLife": {"x":1936,"y":534,"title":"Color over Life"},
         "particleAttributes": {"x":30,"y":171,"title":"Particle attributes"},
-        "namedRerouteDeclaration": {"x":1516,"y":120,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage": {"x":1936,"y":258,"title":"Named Reroute Usage"},
-        "namedRerouteDeclaration2": {"x":1516,"y":258,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage2": {"x":1936,"y":396,"title":"Named Reroute Usage"},
-        "namedRerouteDeclaration3": {"x":377,"y":717,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage3": {"x":1936,"y":774,"title":"Named Reroute Usage"}
+        "Move": {"x":1516,"y":120,"title":"Named Reroute Declaration","uses":[{"x":1936,"y":258,"to":["write.position"]}]},
+        "Move (velocity)": {"x":1516,"y":258,"title":"Named Reroute Declaration","uses":[{"x":1936,"y":396,"to":["write.velocity"]}]},
+        "Size over Life": {"x":377,"y":717,"title":"Named Reroute Declaration","uses":[{"x":1936,"y":774,"to":["write.size"]}]}
       },
       "comments": [
         {"title":"Motion","x":0,"y":0,"values":{"text":["Thrown out fast, then braked hard.","速く飛び出し、急に止まります。"],"width":1786,"height":537}},
@@ -2427,24 +2385,21 @@
         "sizeOverLife": "1208070c-7ab1-4fc1-bf27-e3422d434669",
         "colorOverLife": "b42a1e2d-1094-4c42-ac87-8fbeb86ad0e0",
         "particleAttributes": "05655159-df19-4a7d-b56f-9509bc2fbe69",
-        "namedRerouteDeclaration": "c0422d78-37ae-4f60-bf1c-01a9e4019c59",
-        "namedRerouteUsage": "5ac0a11c-bab7-4361-be11-7a90f84b41b3",
-        "namedRerouteDeclaration2": "8f842bdd-c399-4f07-89ed-812c024a2057",
-        "namedRerouteUsage2": "b619297a-41d6-4f50-9543-11a04f1ba357",
-        "namedRerouteDeclaration3": "7edcdb80-023f-4085-ad8b-7d45f22d9653",
-        "namedRerouteUsage3": "53c34ccf-71be-4170-afc9-ba068ec586b5"
+        "Move": "c0422d78-37ae-4f60-bf1c-01a9e4019c59",
+        "Move (velocity)": "8f842bdd-c399-4f07-89ed-812c024a2057",
+        "Size over Life": "7edcdb80-023f-4085-ad8b-7d45f22d9653"
       }
     },
     "Fire hit/Embers/update/noiseForce": {
       "code": [
         "Position : input Vector3 = (0, 0, 0)",
         "Velocity : input Vector3 = (0, 0, 0)",
-        "Strength : input Float = 2",
-        "Frequency : input Float = 0.5",
-        "`Flow Speed` : input Float = 0.3",
-        "Octaves : input Float = 3",
-        "Seed : input Float = 0",
-        "Delta : input Float = 0",
+        "Strength : input Scalar = 2",
+        "Frequency : input Scalar = 0.5",
+        "`Flow Speed` : input Scalar = 0.3",
+        "Octaves : input Scalar = 3",
+        "Seed : input Scalar = 0",
+        "Delta : input Scalar = 0",
         "frequencyVector = scalarToVector3(Frequency)",
         "positionFrequency = Position * frequencyVector",
         "particleAge = particle.age()",
@@ -2555,8 +2510,8 @@
     "Fire hit/Embers/update/drag": {
       "code": [
         "Velocity : input Vector3 = (0, 0, 0)",
-        "Drag : input Float = 2",
-        "Delta : input Float = 0",
+        "Drag : input Scalar = 2",
+        "Delta : input Scalar = 0",
         "dragDelta = Drag * Delta",
         "_1DragDelta = 1 - dragDelta",
         "clamp0 = max(_1DragDelta, 0)",
@@ -2603,16 +2558,16 @@
     "Fire hit/Embers/update/sizeOverLife": {
       "code": [
         "Size : input Vector2 = (0.2, 0.2)",
-        "`Size Random` : input Float = 0",
-        "`Start Scale` : input Float = 1",
-        "`End Scale` : input Float = 1",
+        "`Size Random` : input Scalar = 0",
+        "`Start Scale` : input Scalar = 1",
+        "`End Scale` : input Scalar = 1",
         "particleAttributes = particle.read()",
         "safeLife = max(particleAttributes.life, 1E-06)",
         "ageLife = particleAttributes.age / safeLife",
         "normalizedAge = saturate(ageLife)",
         "sizeVariationLow = 1 - `Size Random`",
         "sizeVariationHigh = 1 + `Size Random`",
-        "randomSizeScale = randomFloat(seed: particleAttributes.seed, sampleIndex: 1001, min: sizeVariationLow, max: sizeVariationHigh)",
+        "randomSizeScale = randomScalar(seed: particleAttributes.seed, sampleIndex: 1001, min: sizeVariationLow, max: sizeVariationHigh)",
         "startEnd = lerp(`Start Scale`, `End Scale`, normalizedAge)",
         "scaleCurve = curve(time: normalizedAge)",
         "lerpCurve = startEnd * scaleCurve",
@@ -2722,22 +2677,22 @@
       "code": [
         "`Start Color` : input Color = (1, 1, 1, 1)",
         "`End Color` : input Color = (1, 1, 1, 1)",
-        "`Fade In` : input Float = 0",
-        "`Fade Out` : input Float = 0",
+        "`Fade In` : input Scalar = 0",
+        "`Fade Out` : input Scalar = 0",
         "particleAttributes = particle.read()",
         "safeLife = max(particleAttributes.life, 1E-06)",
         "ageLife = particleAttributes.age / safeLife",
         "normalizedAge = saturate(ageLife)",
-        "startEnd = lerpVector4(startRGBA, endRGBA, namedRerouteUsage)",
+        "startEnd = lerpVector4(startRGBA, endRGBA, `Normalized Age`)",
         "startRGBA = colorToVector4(`Start Color`)",
         "endRGBA = colorToVector4(`End Color`)",
-        "alphaCurve = curve(time: namedRerouteUsage2)",
+        "alphaCurve = curve(time: `Normalized Age`)",
         "safeFadeIn = max(`Fade In`, 1E-06)",
-        "ageFadeIn = namedRerouteUsage2 / safeFadeIn",
+        "ageFadeIn = `Normalized Age` / safeFadeIn",
         "fadeInRamp = saturate(ageFadeIn)",
         "fadeInFactor = lerp(1, fadeInRamp, fadeInOn)",
         "fadeInOn = step(`Fade In`, 1E-06)",
-        "_1NormalizedAge = 1 - namedRerouteUsage2",
+        "_1NormalizedAge = 1 - `Normalized Age`",
         "safeFadeOut = max(`Fade Out`, 1E-06)",
         "remainingFadeOut = _1NormalizedAge / safeFadeOut",
         "fadeOutRamp = saturate(remainingFadeOut)",
@@ -2745,18 +2700,14 @@
         "fadeOutOn = step(`Fade Out`, 1E-06)",
         "fadeEnvelope = fadeInFactor * fadeOutFactor",
         "alphaFactor = fadeEnvelope * alphaCurve",
-        "lanes = breakVector4(namedRerouteUsage3)",
-        "withAlpha = composeVector4(r: lanes, g: lanes.y, b: lanes.z, a: aFactor)",
-        "aFactor = lanes.w * namedRerouteUsage4",
+        "lanes = breakVector4(`Start → End`)",
+        "withAlpha = vector4(lanes, lanes.y, lanes.z, aFactor)",
+        "aFactor = lanes.w * `Alpha Factor`",
         "particleColor = vector4ToColor(withAlpha)",
         "output Color = particleColor",
-        "namedRerouteDeclaration(in: normalizedAge, name: 'Normalized Age')",
-        "namedRerouteUsage = namedRerouteUsage(name: 'Normalized Age')",
-        "namedRerouteUsage2 = namedRerouteUsage(name: 'Normalized Age')",
-        "namedRerouteDeclaration2 = namedRerouteDeclaration(in: startEnd, name: 'Start → End')",
-        "namedRerouteUsage3 = namedRerouteUsage(name: 'Start → End')",
-        "namedRerouteDeclaration3 = namedRerouteDeclaration(in: alphaFactor, name: 'Alpha Factor')",
-        "namedRerouteUsage4 = namedRerouteUsage(name: 'Alpha Factor')"
+        "`Normalized Age` = normalizedAge",
+        "`Start → End` = startEnd",
+        "`Alpha Factor` = alphaFactor"
       ],
       "settings": {
         "ExposedItems": [
@@ -2845,13 +2796,14 @@
         "aFactor": {"x":5532,"y":249,"title":"A × Factor"},
         "particleColor": {"x":6272,"y":177,"title":"Particle Color"},
         "Color": {"x":6602,"y":177},
-        "namedRerouteDeclaration": {"x":1482,"y":234,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage": {"x":2232,"y":396,"title":"Named Reroute Usage"},
-        "namedRerouteUsage2": {"x":1902,"y":1005,"title":"Named Reroute Usage"},
-        "namedRerouteDeclaration2": {"x":3082,"y":234,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage3": {"x":4872,"y":120,"title":"Named Reroute Usage"},
-        "namedRerouteDeclaration3": {"x":4452,"y":942,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage4": {"x":5202,"y":330,"title":"Named Reroute Usage"}
+        "Normalized Age": {
+          "x": 1482,
+          "y": 234,
+          "title": "Named Reroute Declaration",
+          "uses": [{"x":2232,"y":396,"to":["startEnd.c"]},{"x":1902,"y":1005,"to":["alphaCurve.time","ageFadeIn.a","_1NormalizedAge.b"]}]
+        },
+        "Start → End": {"x":3082,"y":234,"title":"Named Reroute Declaration","uses":[{"x":4872,"y":120,"to":["lanes.a"]}]},
+        "Alpha Factor": {"x":4452,"y":942,"title":"Named Reroute Declaration","uses":[{"x":5202,"y":330,"to":["aFactor.b"]}]}
       },
       "comments": [
         {
@@ -2914,13 +2866,9 @@
         "aFactor": "d7a38181-260a-941b-0e15-bef740d8be2a",
         "particleColor": "ced6a0df-43bf-46a5-8cac-0f981e23d4aa",
         "Color": "14c3cfc7-4e8a-1070-cda2-33af8484ea78",
-        "namedRerouteDeclaration": "681ae360-38fc-541d-6f98-fb6c729fb4da",
-        "namedRerouteUsage": "82b607e9-5b68-fc17-1224-5a10ff579647",
-        "namedRerouteUsage2": "7bf7926c-397e-2312-2cc3-03db96081305",
-        "namedRerouteDeclaration2": "1d94d72c-d662-b844-3d4f-591477ac5365",
-        "namedRerouteUsage3": "b7eaadc5-088a-11fc-6d4a-bbae908cbf2b",
-        "namedRerouteDeclaration3": "2c30ab21-f51e-c7ab-932e-3e8d3097ffaf",
-        "namedRerouteUsage4": "762c4941-c6aa-f2bb-07c8-188f543472be"
+        "Normalized Age": "681ae360-38fc-541d-6f98-fb6c729fb4da",
+        "Start → End": "1d94d72c-d662-b844-3d4f-591477ac5365",
+        "Alpha Factor": "2c30ab21-f51e-c7ab-932e-3e8d3097ffaf"
       }
     },
     "Fire hit/Embers/cpuSpriteRenderer": {
@@ -2932,7 +2880,7 @@
         "lengthVector3 = lengthVector3(renderParticle.velocity)",
         "multiply = lengthVector3 * 0.03",
         "add = multiply + 1",
-        "composeVector4 = composeVector4(r: 1, g: add, b: 1, a: 1)",
+        "composeVector4 = vector4(1, add, 1, 1)",
         "vector4ToVector2 = vector4ToVector2(composeVector4)",
         "multiplyVector2 = renderParticle.size * vector4ToVector2"
       ],
@@ -3103,22 +3051,22 @@
     },
     "Ice hit/Glow ball/spawn/initializeParticle": {
       "code": [
-        "`Life Min` : input Float = 1",
-        "`Life Max` : input Float = 2",
+        "`Life Min` : input Scalar = 1",
+        "`Life Max` : input Scalar = 2",
         "Size : input Vector2 = (0.2, 0.2)",
-        "`Size Random` : input Float = 0",
+        "`Size Random` : input Scalar = 0",
         "Color : input Color = (1, 1, 1, 1)",
-        "`Rotation Min (deg)` : input Float = 0",
-        "`Rotation Max (deg)` : input Float = 0",
-        "Mass : input Float = 1",
+        "`Rotation Min (deg)` : input Scalar = 0",
+        "`Rotation Max (deg)` : input Scalar = 0",
+        "Mass : input Scalar = 1",
         "particleSeed = particle.read()",
-        "randomLife = randomFloat(seed: particleSeed.seed, sampleIndex: 1000, min: `Life Min`, max: `Life Max`)",
+        "randomLife = randomScalar(seed: particleSeed.seed, sampleIndex: 1000, min: `Life Min`, max: `Life Max`)",
         "sizeVariationLow = 1 - `Size Random`",
         "sizeVariationHigh = 1 + `Size Random`",
-        "randomSizeScale = randomFloat(seed: particleSeed.seed, sampleIndex: 1001, min: sizeVariationLow, max: sizeVariationHigh)",
+        "randomSizeScale = randomScalar(seed: particleSeed.seed, sampleIndex: 1001, min: sizeVariationLow, max: sizeVariationHigh)",
         "startSize2 = scalarToVector2(randomSizeScale)",
         "startSize = Size * startSize2",
-        "randomRotation = randomFloat(seed: particleSeed.seed, sampleIndex: 1002, min: `Rotation Min (deg)`, max: `Rotation Max (deg)`)",
+        "randomRotation = randomScalar(seed: particleSeed.seed, sampleIndex: 1002, min: `Rotation Min (deg)`, max: `Rotation Max (deg)`)",
         "rotationRad = randomRotation * 0.017453292519943295",
         "safeMass = max(Mass, 1E-06)",
         "_1Mass = 1 / safeMass",
@@ -3261,14 +3209,13 @@
       "code": [
         "update = particle.stageEvent()",
         "on update {",
-        "  particle.write(color: colorOverLife, size: namedRerouteUsage)",
+        "  particle.write(color: colorOverLife, size: `Width and height`)",
         "}",
         "sizeAtThisSecond = curve(time: particleAttributes.age)",
         "widthAndHeight = scalarToVector2(sizeAtThisSecond)",
         "colorOverLife = group(`Start Color`: (0.03, 0.2, 0.7, 1), `End Color`: (0.03, 0.2, 0.7, 1), `Alpha Curve`: @)",
         "particleAttributes = particle.read()",
-        "namedRerouteDeclaration(in: widthAndHeight, name: 'Width and height')",
-        "namedRerouteUsage = namedRerouteUsage(name: 'Width and height')"
+        "`Width and height` = widthAndHeight"
       ],
       "data": {
         "sizeAtThisSecond": {
@@ -3307,8 +3254,7 @@
         "widthAndHeight": {"x":744,"y":240,"title":"Width and height"},
         "colorOverLife": {"x":1494,"y":258,"title":"Color over Life"},
         "particleAttributes": {"x":30,"y":120,"title":"Particle attributes"},
-        "namedRerouteDeclaration": {"x":1074,"y":240,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage": {"x":1494,"y":498,"title":"Named Reroute Usage"}
+        "Width and height": {"x":1074,"y":240,"title":"Named Reroute Declaration","uses":[{"x":1494,"y":498,"to":["write.size"]}]}
       },
       "comments": [
         {
@@ -3335,30 +3281,29 @@
         "widthAndHeight": "9f9cc317-cb96-4d24-9ca4-5fb5ac805f22",
         "colorOverLife": "6531800d-62a8-4922-af19-860046b184de",
         "particleAttributes": "1caebf1c-c103-4391-9e21-d3d908002db8",
-        "namedRerouteDeclaration": "10f836a9-6d2b-477f-b7e1-90fc5f923fc0",
-        "namedRerouteUsage": "ab2eb0a2-8c40-42f4-a06f-34f9ff680eef"
+        "Width and height": "10f836a9-6d2b-477f-b7e1-90fc5f923fc0"
       }
     },
     "Ice hit/Glow ball/update/colorOverLife": {
       "code": [
         "`Start Color` : input Color = (1, 1, 1, 1)",
         "`End Color` : input Color = (1, 1, 1, 1)",
-        "`Fade In` : input Float = 0",
-        "`Fade Out` : input Float = 0",
+        "`Fade In` : input Scalar = 0",
+        "`Fade Out` : input Scalar = 0",
         "particleAttributes = particle.read()",
         "safeLife = max(particleAttributes.life, 1E-06)",
         "ageLife = particleAttributes.age / safeLife",
         "normalizedAge = saturate(ageLife)",
-        "startEnd = lerpVector4(startRGBA, endRGBA, namedRerouteUsage)",
+        "startEnd = lerpVector4(startRGBA, endRGBA, `Normalized Age`)",
         "startRGBA = colorToVector4(`Start Color`)",
         "endRGBA = colorToVector4(`End Color`)",
-        "alphaCurve = curve(time: namedRerouteUsage2)",
+        "alphaCurve = curve(time: `Normalized Age`)",
         "safeFadeIn = max(`Fade In`, 1E-06)",
-        "ageFadeIn = namedRerouteUsage2 / safeFadeIn",
+        "ageFadeIn = `Normalized Age` / safeFadeIn",
         "fadeInRamp = saturate(ageFadeIn)",
         "fadeInFactor = lerp(1, fadeInRamp, fadeInOn)",
         "fadeInOn = step(`Fade In`, 1E-06)",
-        "_1NormalizedAge = 1 - namedRerouteUsage2",
+        "_1NormalizedAge = 1 - `Normalized Age`",
         "safeFadeOut = max(`Fade Out`, 1E-06)",
         "remainingFadeOut = _1NormalizedAge / safeFadeOut",
         "fadeOutRamp = saturate(remainingFadeOut)",
@@ -3366,18 +3311,14 @@
         "fadeOutOn = step(`Fade Out`, 1E-06)",
         "fadeEnvelope = fadeInFactor * fadeOutFactor",
         "alphaFactor = fadeEnvelope * alphaCurve",
-        "lanes = breakVector4(namedRerouteUsage3)",
-        "withAlpha = composeVector4(r: lanes, g: lanes.y, b: lanes.z, a: aFactor)",
-        "aFactor = lanes.w * namedRerouteUsage4",
+        "lanes = breakVector4(`Start → End`)",
+        "withAlpha = vector4(lanes, lanes.y, lanes.z, aFactor)",
+        "aFactor = lanes.w * `Alpha Factor`",
         "particleColor = vector4ToColor(withAlpha)",
         "output Color = particleColor",
-        "namedRerouteDeclaration(in: normalizedAge, name: 'Normalized Age')",
-        "namedRerouteUsage = namedRerouteUsage(name: 'Normalized Age')",
-        "namedRerouteUsage2 = namedRerouteUsage(name: 'Normalized Age')",
-        "namedRerouteDeclaration2 = namedRerouteDeclaration(in: startEnd, name: 'Start → End')",
-        "namedRerouteUsage3 = namedRerouteUsage(name: 'Start → End')",
-        "namedRerouteDeclaration3 = namedRerouteDeclaration(in: alphaFactor, name: 'Alpha Factor')",
-        "namedRerouteUsage4 = namedRerouteUsage(name: 'Alpha Factor')"
+        "`Normalized Age` = normalizedAge",
+        "`Start → End` = startEnd",
+        "`Alpha Factor` = alphaFactor"
       ],
       "settings": {
         "ExposedItems": [
@@ -3466,13 +3407,14 @@
         "aFactor": {"x":5532,"y":249,"title":"A × Factor"},
         "particleColor": {"x":6272,"y":177,"title":"Particle Color"},
         "Color": {"x":6602,"y":177},
-        "namedRerouteDeclaration": {"x":1482,"y":234,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage": {"x":2232,"y":396,"title":"Named Reroute Usage"},
-        "namedRerouteUsage2": {"x":1902,"y":1005,"title":"Named Reroute Usage"},
-        "namedRerouteDeclaration2": {"x":3082,"y":234,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage3": {"x":4872,"y":120,"title":"Named Reroute Usage"},
-        "namedRerouteDeclaration3": {"x":4452,"y":942,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage4": {"x":5202,"y":330,"title":"Named Reroute Usage"}
+        "Normalized Age": {
+          "x": 1482,
+          "y": 234,
+          "title": "Named Reroute Declaration",
+          "uses": [{"x":2232,"y":396,"to":["startEnd.c"]},{"x":1902,"y":1005,"to":["alphaCurve.time","ageFadeIn.a","_1NormalizedAge.b"]}]
+        },
+        "Start → End": {"x":3082,"y":234,"title":"Named Reroute Declaration","uses":[{"x":4872,"y":120,"to":["lanes.a"]}]},
+        "Alpha Factor": {"x":4452,"y":942,"title":"Named Reroute Declaration","uses":[{"x":5202,"y":330,"to":["aFactor.b"]}]}
       },
       "comments": [
         {
@@ -3535,13 +3477,9 @@
         "aFactor": "3d898edd-8377-0977-5826-68b960af69fc",
         "particleColor": "72efb4a4-7144-aab0-7495-2e6196960640",
         "Color": "8d9fb6f1-fdb8-9dda-62ea-9344816b1f15",
-        "namedRerouteDeclaration": "3386d5ea-f250-22d5-d65a-d567ab4aa3f4",
-        "namedRerouteUsage": "48283a4a-efa9-2422-c674-ce4c553d58fb",
-        "namedRerouteUsage2": "ce16d308-0fa9-b40d-4b0c-b132cda16f83",
-        "namedRerouteDeclaration2": "9813fbba-ad51-e06c-bb29-e4588f585221",
-        "namedRerouteUsage3": "600e5d0c-1713-451e-b6c2-e0f2821c3f8f",
-        "namedRerouteDeclaration3": "f13801de-139c-5cad-a44f-dacff4309104",
-        "namedRerouteUsage4": "8d3bea35-9990-23da-846a-52d91bcbd599"
+        "Normalized Age": "3386d5ea-f250-22d5-d65a-d567ab4aa3f4",
+        "Start → End": "9813fbba-ad51-e06c-bb29-e4588f585221",
+        "Alpha Factor": "f13801de-139c-5cad-a44f-dacff4309104"
       }
     },
     "Ice hit/Glow ball/cpuSpriteRenderer": {
@@ -3689,7 +3627,7 @@
         "emitterInput = particle.emitterInput()",
         "placeAtTheEmitter = transformPoint(matrix: emitterInput, point: (0, 0, 0))",
         "initializeParticle = group(`Life Min`: 0.32, `Life Max`: 0.32, Size: (1, 1), `Size Random`: 0, Color: (1, 1, 1, 1))",
-        "anyAngle = randomFloat(sampleIndex: 8, min: 0, max: 6.28)"
+        "anyAngle = randomScalar(sampleIndex: 8, min: 0, max: 6.28)"
       ],
       "data": {
         "initializeParticle": {"GroupAsset":{"Id":"29000000-0000-4000-8000-000000000018","Revision":1,"Locked":true}}
@@ -3713,22 +3651,22 @@
     },
     "Ice hit/Spikes/spawn/initializeParticle": {
       "code": [
-        "`Life Min` : input Float = 1",
-        "`Life Max` : input Float = 2",
+        "`Life Min` : input Scalar = 1",
+        "`Life Max` : input Scalar = 2",
         "Size : input Vector2 = (0.2, 0.2)",
-        "`Size Random` : input Float = 0",
+        "`Size Random` : input Scalar = 0",
         "Color : input Color = (1, 1, 1, 1)",
-        "`Rotation Min (deg)` : input Float = 0",
-        "`Rotation Max (deg)` : input Float = 0",
-        "Mass : input Float = 1",
+        "`Rotation Min (deg)` : input Scalar = 0",
+        "`Rotation Max (deg)` : input Scalar = 0",
+        "Mass : input Scalar = 1",
         "particleSeed = particle.read()",
-        "randomLife = randomFloat(seed: particleSeed.seed, sampleIndex: 1000, min: `Life Min`, max: `Life Max`)",
+        "randomLife = randomScalar(seed: particleSeed.seed, sampleIndex: 1000, min: `Life Min`, max: `Life Max`)",
         "sizeVariationLow = 1 - `Size Random`",
         "sizeVariationHigh = 1 + `Size Random`",
-        "randomSizeScale = randomFloat(seed: particleSeed.seed, sampleIndex: 1001, min: sizeVariationLow, max: sizeVariationHigh)",
+        "randomSizeScale = randomScalar(seed: particleSeed.seed, sampleIndex: 1001, min: sizeVariationLow, max: sizeVariationHigh)",
         "startSize2 = scalarToVector2(randomSizeScale)",
         "startSize = Size * startSize2",
-        "randomRotation = randomFloat(seed: particleSeed.seed, sampleIndex: 1002, min: `Rotation Min (deg)`, max: `Rotation Max (deg)`)",
+        "randomRotation = randomScalar(seed: particleSeed.seed, sampleIndex: 1002, min: `Rotation Min (deg)`, max: `Rotation Max (deg)`)",
         "rotationRad = randomRotation * 0.017453292519943295",
         "safeMass = max(Mass, 1E-06)",
         "_1Mass = 1 / safeMass",
@@ -3871,16 +3809,15 @@
       "code": [
         "update = particle.stageEvent()",
         "on update {",
-        "  particle.write(color: colorOverLife, size: namedRerouteUsage)",
+        "  particle.write(color: colorOverLife, size: `Width and height`)",
         "}",
         "sizeAtThisSecond = curve(time: particleAttributes.age)",
-        "widthAndHeight = composeVector2(x: sizeAtThisSecond, y: lessHighThanLong)",
+        "widthAndHeight = vector2(sizeAtThisSecond, lessHighThanLong)",
         "lessHighThanLong = sizeAtThisSecond * howHigh",
-        "howHigh = randomFloat(sampleIndex: 9, min: 0.45, max: 0.7)",
+        "howHigh = randomScalar(sampleIndex: 9, min: 0.45, max: 0.7)",
         "colorOverLife = group(`Start Color`: (0.55, 2.4, 4.2, 1), `End Color`: (0.05, 0.3, 1.3, 1), `Alpha Curve`: @)",
         "particleAttributes = particle.read()",
-        "namedRerouteDeclaration(in: widthAndHeight, name: 'Width and height')",
-        "namedRerouteUsage = namedRerouteUsage(name: 'Width and height')"
+        "`Width and height` = widthAndHeight"
       ],
       "data": {
         "sizeAtThisSecond": {
@@ -3920,8 +3857,7 @@
         "howHigh": {"x":372,"y":396,"title":"How high"},
         "colorOverLife": {"x":1904,"y":258,"title":"Color over Life"},
         "particleAttributes": {"x":30,"y":120,"title":"Particle attributes"},
-        "namedRerouteDeclaration": {"x":1484,"y":288,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage": {"x":1904,"y":498,"title":"Named Reroute Usage"}
+        "Width and height": {"x":1484,"y":288,"title":"Named Reroute Declaration","uses":[{"x":1904,"y":498,"to":["write.size"]}]}
       },
       "comments": [
         {
@@ -3950,30 +3886,29 @@
         "howHigh": "c3edc98b-f521-44ba-bccd-d455facb00ab",
         "colorOverLife": "ca21b67d-cb4f-4258-841f-a4670c47a33b",
         "particleAttributes": "297a35b6-b3ae-4319-9de0-d56b14fa3d92",
-        "namedRerouteDeclaration": "d76a5d44-d3fb-4643-b1a8-ba6c7d5b1695",
-        "namedRerouteUsage": "05215434-e496-4086-95ab-10b178514ab6"
+        "Width and height": "d76a5d44-d3fb-4643-b1a8-ba6c7d5b1695"
       }
     },
     "Ice hit/Spikes/update/colorOverLife": {
       "code": [
         "`Start Color` : input Color = (1, 1, 1, 1)",
         "`End Color` : input Color = (1, 1, 1, 1)",
-        "`Fade In` : input Float = 0",
-        "`Fade Out` : input Float = 0",
+        "`Fade In` : input Scalar = 0",
+        "`Fade Out` : input Scalar = 0",
         "particleAttributes = particle.read()",
         "safeLife = max(particleAttributes.life, 1E-06)",
         "ageLife = particleAttributes.age / safeLife",
         "normalizedAge = saturate(ageLife)",
-        "startEnd = lerpVector4(startRGBA, endRGBA, namedRerouteUsage)",
+        "startEnd = lerpVector4(startRGBA, endRGBA, `Normalized Age`)",
         "startRGBA = colorToVector4(`Start Color`)",
         "endRGBA = colorToVector4(`End Color`)",
-        "alphaCurve = curve(time: namedRerouteUsage2)",
+        "alphaCurve = curve(time: `Normalized Age`)",
         "safeFadeIn = max(`Fade In`, 1E-06)",
-        "ageFadeIn = namedRerouteUsage2 / safeFadeIn",
+        "ageFadeIn = `Normalized Age` / safeFadeIn",
         "fadeInRamp = saturate(ageFadeIn)",
         "fadeInFactor = lerp(1, fadeInRamp, fadeInOn)",
         "fadeInOn = step(`Fade In`, 1E-06)",
-        "_1NormalizedAge = 1 - namedRerouteUsage2",
+        "_1NormalizedAge = 1 - `Normalized Age`",
         "safeFadeOut = max(`Fade Out`, 1E-06)",
         "remainingFadeOut = _1NormalizedAge / safeFadeOut",
         "fadeOutRamp = saturate(remainingFadeOut)",
@@ -3981,18 +3916,14 @@
         "fadeOutOn = step(`Fade Out`, 1E-06)",
         "fadeEnvelope = fadeInFactor * fadeOutFactor",
         "alphaFactor = fadeEnvelope * alphaCurve",
-        "lanes = breakVector4(namedRerouteUsage3)",
-        "withAlpha = composeVector4(r: lanes, g: lanes.y, b: lanes.z, a: aFactor)",
-        "aFactor = lanes.w * namedRerouteUsage4",
+        "lanes = breakVector4(`Start → End`)",
+        "withAlpha = vector4(lanes, lanes.y, lanes.z, aFactor)",
+        "aFactor = lanes.w * `Alpha Factor`",
         "particleColor = vector4ToColor(withAlpha)",
         "output Color = particleColor",
-        "namedRerouteDeclaration(in: normalizedAge, name: 'Normalized Age')",
-        "namedRerouteUsage = namedRerouteUsage(name: 'Normalized Age')",
-        "namedRerouteUsage2 = namedRerouteUsage(name: 'Normalized Age')",
-        "namedRerouteDeclaration2 = namedRerouteDeclaration(in: startEnd, name: 'Start → End')",
-        "namedRerouteUsage3 = namedRerouteUsage(name: 'Start → End')",
-        "namedRerouteDeclaration3 = namedRerouteDeclaration(in: alphaFactor, name: 'Alpha Factor')",
-        "namedRerouteUsage4 = namedRerouteUsage(name: 'Alpha Factor')"
+        "`Normalized Age` = normalizedAge",
+        "`Start → End` = startEnd",
+        "`Alpha Factor` = alphaFactor"
       ],
       "settings": {
         "ExposedItems": [
@@ -4081,13 +4012,14 @@
         "aFactor": {"x":5532,"y":249,"title":"A × Factor"},
         "particleColor": {"x":6272,"y":177,"title":"Particle Color"},
         "Color": {"x":6602,"y":177},
-        "namedRerouteDeclaration": {"x":1482,"y":234,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage": {"x":2232,"y":396,"title":"Named Reroute Usage"},
-        "namedRerouteUsage2": {"x":1902,"y":1005,"title":"Named Reroute Usage"},
-        "namedRerouteDeclaration2": {"x":3082,"y":234,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage3": {"x":4872,"y":120,"title":"Named Reroute Usage"},
-        "namedRerouteDeclaration3": {"x":4452,"y":942,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage4": {"x":5202,"y":330,"title":"Named Reroute Usage"}
+        "Normalized Age": {
+          "x": 1482,
+          "y": 234,
+          "title": "Named Reroute Declaration",
+          "uses": [{"x":2232,"y":396,"to":["startEnd.c"]},{"x":1902,"y":1005,"to":["alphaCurve.time","ageFadeIn.a","_1NormalizedAge.b"]}]
+        },
+        "Start → End": {"x":3082,"y":234,"title":"Named Reroute Declaration","uses":[{"x":4872,"y":120,"to":["lanes.a"]}]},
+        "Alpha Factor": {"x":4452,"y":942,"title":"Named Reroute Declaration","uses":[{"x":5202,"y":330,"to":["aFactor.b"]}]}
       },
       "comments": [
         {
@@ -4150,13 +4082,9 @@
         "aFactor": "545c80ba-5b82-6146-25d5-4845427f478c",
         "particleColor": "ff96b65d-d4b9-98db-4e92-508b8daece89",
         "Color": "93a8b6f1-150c-b32f-162f-3f996341b82d",
-        "namedRerouteDeclaration": "a127aa2a-f405-7837-89b7-907fdb5e0135",
-        "namedRerouteUsage": "d15a05eb-c103-9f73-1bfd-a985a4191ae0",
-        "namedRerouteUsage2": "389d1fa6-ee53-6d12-98af-1a8ae01fdc54",
-        "namedRerouteDeclaration2": "fe100047-848b-9328-3f1e-a686f26737c8",
-        "namedRerouteUsage3": "10cfeb93-a891-d387-a435-a3975965f3f8",
-        "namedRerouteDeclaration3": "b8dee73b-f919-03cb-23d6-16fde1114724",
-        "namedRerouteUsage4": "5bad4211-43d2-635f-2830-01ebc223203e"
+        "Normalized Age": "a127aa2a-f405-7837-89b7-907fdb5e0135",
+        "Start → End": "fe100047-848b-9328-3f1e-a686f26737c8",
+        "Alpha Factor": "b8dee73b-f919-03cb-23d6-16fde1114724"
       }
     },
     "Ice hit/Spikes/cpuSpriteRenderer": {
@@ -4283,7 +4211,7 @@
         "emitterInput = particle.emitterInput()",
         "placeAtTheEmitter = transformPoint(matrix: emitterInput, point: (0, 0, 0))",
         "initializeParticle = group(`Life Min`: 0.42, `Life Max`: 0.42, Size: (1, 1), `Size Random`: 0, Color: (1, 1, 1, 1))",
-        "anotherAngleEachTime = randomFloat(sampleIndex: 8, min: -0.6, max: 0.6)"
+        "anotherAngleEachTime = randomScalar(sampleIndex: 8, min: -0.6, max: 0.6)"
       ],
       "data": {
         "initializeParticle": {"GroupAsset":{"Id":"29000000-0000-4000-8000-000000000018","Revision":1,"Locked":true}}
@@ -4307,22 +4235,22 @@
     },
     "Ice hit/Frost ring/spawn/initializeParticle": {
       "code": [
-        "`Life Min` : input Float = 1",
-        "`Life Max` : input Float = 2",
+        "`Life Min` : input Scalar = 1",
+        "`Life Max` : input Scalar = 2",
         "Size : input Vector2 = (0.2, 0.2)",
-        "`Size Random` : input Float = 0",
+        "`Size Random` : input Scalar = 0",
         "Color : input Color = (1, 1, 1, 1)",
-        "`Rotation Min (deg)` : input Float = 0",
-        "`Rotation Max (deg)` : input Float = 0",
-        "Mass : input Float = 1",
+        "`Rotation Min (deg)` : input Scalar = 0",
+        "`Rotation Max (deg)` : input Scalar = 0",
+        "Mass : input Scalar = 1",
         "particleSeed = particle.read()",
-        "randomLife = randomFloat(seed: particleSeed.seed, sampleIndex: 1000, min: `Life Min`, max: `Life Max`)",
+        "randomLife = randomScalar(seed: particleSeed.seed, sampleIndex: 1000, min: `Life Min`, max: `Life Max`)",
         "sizeVariationLow = 1 - `Size Random`",
         "sizeVariationHigh = 1 + `Size Random`",
-        "randomSizeScale = randomFloat(seed: particleSeed.seed, sampleIndex: 1001, min: sizeVariationLow, max: sizeVariationHigh)",
+        "randomSizeScale = randomScalar(seed: particleSeed.seed, sampleIndex: 1001, min: sizeVariationLow, max: sizeVariationHigh)",
         "startSize2 = scalarToVector2(randomSizeScale)",
         "startSize = Size * startSize2",
-        "randomRotation = randomFloat(seed: particleSeed.seed, sampleIndex: 1002, min: `Rotation Min (deg)`, max: `Rotation Max (deg)`)",
+        "randomRotation = randomScalar(seed: particleSeed.seed, sampleIndex: 1002, min: `Rotation Min (deg)`, max: `Rotation Max (deg)`)",
         "rotationRad = randomRotation * 0.017453292519943295",
         "safeMass = max(Mass, 1E-06)",
         "_1Mass = 1 / safeMass",
@@ -4465,7 +4393,7 @@
       "code": [
         "update = particle.stageEvent()",
         "on update {",
-        "  particle.write(color: namedRerouteUsage2, size: namedRerouteUsage, rotation: angleNow)",
+        "  particle.write(color: `Color over Life`, size: `Width and height`, rotation: angleNow)",
         "}",
         "particleAttributes = particle.read()",
         "sizeAtThisSecond = curve(time: particleAttributes2.age)",
@@ -4474,10 +4402,8 @@
         "radiansInThisStep = particleAttributes.stepDelta * 0.3",
         "angleNow = particleAttributes.rotation + radiansInThisStep",
         "particleAttributes2 = particle.read()",
-        "namedRerouteDeclaration(in: widthAndHeight, name: 'Width and height')",
-        "namedRerouteUsage = namedRerouteUsage(name: 'Width and height')",
-        "namedRerouteDeclaration2 = namedRerouteDeclaration(in: colorOverLife, name: 'Color over Life')",
-        "namedRerouteUsage2 = namedRerouteUsage(name: 'Color over Life')"
+        "`Width and height` = widthAndHeight",
+        "`Color over Life` = colorOverLife"
       ],
       "data": {
         "sizeAtThisSecond": {
@@ -4518,10 +4444,8 @@
         "radiansInThisStep": {"x":1836,"y":558,"title":"Radians in this step"},
         "angleNow": {"x":2206,"y":534,"title":"Angle now"},
         "particleAttributes2": {"x":30,"y":120,"title":"Particle attributes"},
-        "namedRerouteDeclaration": {"x":1074,"y":240,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage": {"x":2206,"y":396,"title":"Named Reroute Usage"},
-        "namedRerouteDeclaration2": {"x":379,"y":648,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage2": {"x":2206,"y":258,"title":"Named Reroute Usage"}
+        "Width and height": {"x":1074,"y":240,"title":"Named Reroute Declaration","uses":[{"x":2206,"y":396,"to":["write.size"]}]},
+        "Color over Life": {"x":379,"y":648,"title":"Named Reroute Declaration","uses":[{"x":2206,"y":258,"to":["write.color"]}]}
       },
       "comments": [
         {
@@ -4552,32 +4476,30 @@
         "radiansInThisStep": "efa292e0-4f25-451a-9efd-a6edb0be3681",
         "angleNow": "ad4a3885-8b33-4541-86ce-ce0f2d8a22c6",
         "particleAttributes2": "17d308f9-f354-4131-a3c8-86ce4d5e004e",
-        "namedRerouteDeclaration": "9c407e4f-1fbc-47eb-99f4-4e3f1c5952c9",
-        "namedRerouteUsage": "8e2811ca-e426-4a56-8b9d-7c7db9fadf24",
-        "namedRerouteDeclaration2": "2be8b727-fe21-4cdf-929a-b645a871bee4",
-        "namedRerouteUsage2": "176bd8fc-4d67-415b-9117-9d4d156e51de"
+        "Width and height": "9c407e4f-1fbc-47eb-99f4-4e3f1c5952c9",
+        "Color over Life": "2be8b727-fe21-4cdf-929a-b645a871bee4"
       }
     },
     "Ice hit/Frost ring/update/colorOverLife": {
       "code": [
         "`Start Color` : input Color = (1, 1, 1, 1)",
         "`End Color` : input Color = (1, 1, 1, 1)",
-        "`Fade In` : input Float = 0",
-        "`Fade Out` : input Float = 0",
+        "`Fade In` : input Scalar = 0",
+        "`Fade Out` : input Scalar = 0",
         "particleAttributes = particle.read()",
         "safeLife = max(particleAttributes.life, 1E-06)",
         "ageLife = particleAttributes.age / safeLife",
         "normalizedAge = saturate(ageLife)",
-        "startEnd = lerpVector4(startRGBA, endRGBA, namedRerouteUsage)",
+        "startEnd = lerpVector4(startRGBA, endRGBA, `Normalized Age`)",
         "startRGBA = colorToVector4(`Start Color`)",
         "endRGBA = colorToVector4(`End Color`)",
-        "alphaCurve = curve(time: namedRerouteUsage2)",
+        "alphaCurve = curve(time: `Normalized Age`)",
         "safeFadeIn = max(`Fade In`, 1E-06)",
-        "ageFadeIn = namedRerouteUsage2 / safeFadeIn",
+        "ageFadeIn = `Normalized Age` / safeFadeIn",
         "fadeInRamp = saturate(ageFadeIn)",
         "fadeInFactor = lerp(1, fadeInRamp, fadeInOn)",
         "fadeInOn = step(`Fade In`, 1E-06)",
-        "_1NormalizedAge = 1 - namedRerouteUsage2",
+        "_1NormalizedAge = 1 - `Normalized Age`",
         "safeFadeOut = max(`Fade Out`, 1E-06)",
         "remainingFadeOut = _1NormalizedAge / safeFadeOut",
         "fadeOutRamp = saturate(remainingFadeOut)",
@@ -4585,18 +4507,14 @@
         "fadeOutOn = step(`Fade Out`, 1E-06)",
         "fadeEnvelope = fadeInFactor * fadeOutFactor",
         "alphaFactor = fadeEnvelope * alphaCurve",
-        "lanes = breakVector4(namedRerouteUsage3)",
-        "withAlpha = composeVector4(r: lanes, g: lanes.y, b: lanes.z, a: aFactor)",
-        "aFactor = lanes.w * namedRerouteUsage4",
+        "lanes = breakVector4(`Start → End`)",
+        "withAlpha = vector4(lanes, lanes.y, lanes.z, aFactor)",
+        "aFactor = lanes.w * `Alpha Factor`",
         "particleColor = vector4ToColor(withAlpha)",
         "output Color = particleColor",
-        "namedRerouteDeclaration(in: normalizedAge, name: 'Normalized Age')",
-        "namedRerouteUsage = namedRerouteUsage(name: 'Normalized Age')",
-        "namedRerouteUsage2 = namedRerouteUsage(name: 'Normalized Age')",
-        "namedRerouteDeclaration2 = namedRerouteDeclaration(in: startEnd, name: 'Start → End')",
-        "namedRerouteUsage3 = namedRerouteUsage(name: 'Start → End')",
-        "namedRerouteDeclaration3 = namedRerouteDeclaration(in: alphaFactor, name: 'Alpha Factor')",
-        "namedRerouteUsage4 = namedRerouteUsage(name: 'Alpha Factor')"
+        "`Normalized Age` = normalizedAge",
+        "`Start → End` = startEnd",
+        "`Alpha Factor` = alphaFactor"
       ],
       "settings": {
         "ExposedItems": [
@@ -4685,13 +4603,14 @@
         "aFactor": {"x":5532,"y":249,"title":"A × Factor"},
         "particleColor": {"x":6272,"y":177,"title":"Particle Color"},
         "Color": {"x":6602,"y":177},
-        "namedRerouteDeclaration": {"x":1482,"y":234,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage": {"x":2232,"y":396,"title":"Named Reroute Usage"},
-        "namedRerouteUsage2": {"x":1902,"y":1005,"title":"Named Reroute Usage"},
-        "namedRerouteDeclaration2": {"x":3082,"y":234,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage3": {"x":4872,"y":120,"title":"Named Reroute Usage"},
-        "namedRerouteDeclaration3": {"x":4452,"y":942,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage4": {"x":5202,"y":330,"title":"Named Reroute Usage"}
+        "Normalized Age": {
+          "x": 1482,
+          "y": 234,
+          "title": "Named Reroute Declaration",
+          "uses": [{"x":2232,"y":396,"to":["startEnd.c"]},{"x":1902,"y":1005,"to":["alphaCurve.time","ageFadeIn.a","_1NormalizedAge.b"]}]
+        },
+        "Start → End": {"x":3082,"y":234,"title":"Named Reroute Declaration","uses":[{"x":4872,"y":120,"to":["lanes.a"]}]},
+        "Alpha Factor": {"x":4452,"y":942,"title":"Named Reroute Declaration","uses":[{"x":5202,"y":330,"to":["aFactor.b"]}]}
       },
       "comments": [
         {
@@ -4754,13 +4673,9 @@
         "aFactor": "4b614cad-2848-f717-d598-f6b4a9726d3e",
         "particleColor": "c3e162d1-c9df-3292-4310-be9081f764f4",
         "Color": "f5b539fe-5e35-eb2b-7a83-8fd3716d1ea8",
-        "namedRerouteDeclaration": "ad5e64a6-76d8-d864-26ae-f35bb45fec6d",
-        "namedRerouteUsage": "26ae502d-5e40-62e9-d357-11d4cbe49462",
-        "namedRerouteUsage2": "21c82eed-e3ed-88a8-d3de-188af09e52a9",
-        "namedRerouteDeclaration2": "28cbc37e-26e8-d72a-eb73-4f8bc9bf8efa",
-        "namedRerouteUsage3": "a288b2a3-e773-0c3d-2d59-49b0dca5b18e",
-        "namedRerouteDeclaration3": "a4d28db9-7ddc-86f7-ca5e-0b1d3afffd71",
-        "namedRerouteUsage4": "c2ea7d3e-991d-cbe4-101a-d26e64d0e488"
+        "Normalized Age": "ad5e64a6-76d8-d864-26ae-f35bb45fec6d",
+        "Start → End": "28cbc37e-26e8-d72a-eb73-4f8bc9bf8efa",
+        "Alpha Factor": "a4d28db9-7ddc-86f7-ca5e-0b1d3afffd71"
       }
     },
     "Ice hit/Frost ring/cpuSpriteRenderer": {
@@ -4921,14 +4836,14 @@
         "_1Height = 1 - height2",
         "radiusAtThatHeight = sqrt(_1Height)",
         "goldenAngle = spawnIndex * 2.399963",
-        "evenDirection = composeVector3(x: cosRadius, y: height, z: sinRadius)",
+        "evenDirection = vector3(cosRadius, height, sinRadius)",
         "cos = cos(goldenAngle)",
         "cosRadius = cos * radiusAtThatHeight",
         "sin = sin(goldenAngle)",
         "sinRadius = sin * radiusAtThatHeight",
         "aLittleLoose = randomVector3(sampleIndex: 9, min: (-0.09, -0.09, -0.09), max: (0.09, 0.09, 0.09))",
         "sum = evenDirection + aLittleLoose",
-        "speed = randomFloat(sampleIndex: 4, min: 7, max: 18)",
+        "speed = randomScalar(sampleIndex: 4, min: 7, max: 18)",
         "thrownOut3 = scalarToVector3(speed)",
         "thrownOut = sum * thrownOut3",
         "emitterInput = particle.emitterInput()",
@@ -4992,22 +4907,22 @@
     },
     "Ice hit/Shards/spawn/initializeParticle": {
       "code": [
-        "`Life Min` : input Float = 1",
-        "`Life Max` : input Float = 2",
+        "`Life Min` : input Scalar = 1",
+        "`Life Max` : input Scalar = 2",
         "Size : input Vector2 = (0.2, 0.2)",
-        "`Size Random` : input Float = 0",
+        "`Size Random` : input Scalar = 0",
         "Color : input Color = (1, 1, 1, 1)",
-        "`Rotation Min (deg)` : input Float = 0",
-        "`Rotation Max (deg)` : input Float = 0",
-        "Mass : input Float = 1",
+        "`Rotation Min (deg)` : input Scalar = 0",
+        "`Rotation Max (deg)` : input Scalar = 0",
+        "Mass : input Scalar = 1",
         "particleSeed = particle.read()",
-        "randomLife = randomFloat(seed: particleSeed.seed, sampleIndex: 1000, min: `Life Min`, max: `Life Max`)",
+        "randomLife = randomScalar(seed: particleSeed.seed, sampleIndex: 1000, min: `Life Min`, max: `Life Max`)",
         "sizeVariationLow = 1 - `Size Random`",
         "sizeVariationHigh = 1 + `Size Random`",
-        "randomSizeScale = randomFloat(seed: particleSeed.seed, sampleIndex: 1001, min: sizeVariationLow, max: sizeVariationHigh)",
+        "randomSizeScale = randomScalar(seed: particleSeed.seed, sampleIndex: 1001, min: sizeVariationLow, max: sizeVariationHigh)",
         "startSize2 = scalarToVector2(randomSizeScale)",
         "startSize = Size * startSize2",
-        "randomRotation = randomFloat(seed: particleSeed.seed, sampleIndex: 1002, min: `Rotation Min (deg)`, max: `Rotation Max (deg)`)",
+        "randomRotation = randomScalar(seed: particleSeed.seed, sampleIndex: 1002, min: `Rotation Min (deg)`, max: `Rotation Max (deg)`)",
         "rotationRad = randomRotation * 0.017453292519943295",
         "safeMass = max(Mass, 1E-06)",
         "_1Mass = 1 / safeMass",
@@ -5150,19 +5065,16 @@
       "code": [
         "update = particle.stageEvent()",
         "on update {",
-        "  particle.write(position: namedRerouteUsage, velocity: namedRerouteUsage2, color: colorOverLife, size: namedRerouteUsage3)",
+        "  particle.write(position: Move, velocity: `Move (velocity)`, color: colorOverLife, size: `Size over Life`)",
         "}",
         "drag = group(Velocity: particleAttributes.velocity, Delta: particleAttributes.stepDelta, Drag: 8)",
         "move = particle.integrateMotion(position: particleAttributes, velocity: drag, acceleration: (0, -14, 0), delta: particleAttributes.stepDelta)",
         "sizeOverLife = group(Size: (0.48999999999999994, 0.7), `Size Random`: 0.5, `Start Scale`: 1, `End Scale`: 0.15)",
         "colorOverLife = group(`Start Color`: (4, 5.4, 6, 1), `End Color`: (0.05, 0.3, 1.3, 1), `Alpha Curve`: @)",
         "particleAttributes = particle.read()",
-        "namedRerouteDeclaration(in: move, name: 'Move')",
-        "namedRerouteUsage = namedRerouteUsage(name: 'Move')",
-        "namedRerouteDeclaration2 = namedRerouteDeclaration(in: move.velocity, name: 'Move (velocity)')",
-        "namedRerouteUsage2 = namedRerouteUsage(name: 'Move (velocity)')",
-        "namedRerouteDeclaration3 = namedRerouteDeclaration(in: sizeOverLife, name: 'Size over Life')",
-        "namedRerouteUsage3 = namedRerouteUsage(name: 'Size over Life')"
+        "Move = move",
+        "`Move (velocity)` = move.velocity",
+        "`Size over Life` = sizeOverLife"
       ],
       "data": {
         "drag": {"GroupAsset":{"Id":"29000000-0000-4000-8000-00000000000a","Revision":1,"Locked":true}},
@@ -5194,12 +5106,9 @@
         "sizeOverLife": {"x":30,"y":663,"title":"Size over Life"},
         "colorOverLife": {"x":1604,"y":534,"title":"Color over Life"},
         "particleAttributes": {"x":30,"y":135,"title":"Particle attributes"},
-        "namedRerouteDeclaration": {"x":1184,"y":120,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage": {"x":1604,"y":258,"title":"Named Reroute Usage"},
-        "namedRerouteDeclaration2": {"x":1184,"y":258,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage2": {"x":1604,"y":396,"title":"Named Reroute Usage"},
-        "namedRerouteDeclaration3": {"x":377,"y":663,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage3": {"x":1604,"y":774,"title":"Named Reroute Usage"}
+        "Move": {"x":1184,"y":120,"title":"Named Reroute Declaration","uses":[{"x":1604,"y":258,"to":["write.position"]}]},
+        "Move (velocity)": {"x":1184,"y":258,"title":"Named Reroute Declaration","uses":[{"x":1604,"y":396,"to":["write.velocity"]}]},
+        "Size over Life": {"x":377,"y":663,"title":"Named Reroute Declaration","uses":[{"x":1604,"y":774,"to":["write.size"]}]}
       },
       "comments": [
         {"title":"Motion","x":0,"y":0,"values":{"text":["Thrown out fast, then braked hard.","速く飛び出し、急に止まります。"],"width":1454,"height":483}},
@@ -5223,19 +5132,16 @@
         "sizeOverLife": "1e3caad6-ae37-438b-ac21-8ea466708911",
         "colorOverLife": "bd119a49-f2c6-44a8-9045-c51a5830a632",
         "particleAttributes": "8d3a4b14-2a92-4909-ae56-f0322d75c7bc",
-        "namedRerouteDeclaration": "43594813-0101-4d36-be6d-1d74c8216b8b",
-        "namedRerouteUsage": "d02d2d57-766d-4d7d-ac55-03551541e114",
-        "namedRerouteDeclaration2": "86fe45ac-746c-44bd-9bc3-f7f3163e484f",
-        "namedRerouteUsage2": "52c03c03-e463-4885-877a-3abd45d0d6ec",
-        "namedRerouteDeclaration3": "9f4d15c2-6925-40b2-99ba-d84f79d377e1",
-        "namedRerouteUsage3": "269a3b9c-ef34-46b6-957a-aa8817ad7a80"
+        "Move": "43594813-0101-4d36-be6d-1d74c8216b8b",
+        "Move (velocity)": "86fe45ac-746c-44bd-9bc3-f7f3163e484f",
+        "Size over Life": "9f4d15c2-6925-40b2-99ba-d84f79d377e1"
       }
     },
     "Ice hit/Shards/update/drag": {
       "code": [
         "Velocity : input Vector3 = (0, 0, 0)",
-        "Drag : input Float = 2",
-        "Delta : input Float = 0",
+        "Drag : input Scalar = 2",
+        "Delta : input Scalar = 0",
         "dragDelta = Drag * Delta",
         "_1DragDelta = 1 - dragDelta",
         "clamp0 = max(_1DragDelta, 0)",
@@ -5282,16 +5188,16 @@
     "Ice hit/Shards/update/sizeOverLife": {
       "code": [
         "Size : input Vector2 = (0.2, 0.2)",
-        "`Size Random` : input Float = 0",
-        "`Start Scale` : input Float = 1",
-        "`End Scale` : input Float = 1",
+        "`Size Random` : input Scalar = 0",
+        "`Start Scale` : input Scalar = 1",
+        "`End Scale` : input Scalar = 1",
         "particleAttributes = particle.read()",
         "safeLife = max(particleAttributes.life, 1E-06)",
         "ageLife = particleAttributes.age / safeLife",
         "normalizedAge = saturate(ageLife)",
         "sizeVariationLow = 1 - `Size Random`",
         "sizeVariationHigh = 1 + `Size Random`",
-        "randomSizeScale = randomFloat(seed: particleAttributes.seed, sampleIndex: 1001, min: sizeVariationLow, max: sizeVariationHigh)",
+        "randomSizeScale = randomScalar(seed: particleAttributes.seed, sampleIndex: 1001, min: sizeVariationLow, max: sizeVariationHigh)",
         "startEnd = lerp(`Start Scale`, `End Scale`, normalizedAge)",
         "scaleCurve = curve(time: normalizedAge)",
         "lerpCurve = startEnd * scaleCurve",
@@ -5401,22 +5307,22 @@
       "code": [
         "`Start Color` : input Color = (1, 1, 1, 1)",
         "`End Color` : input Color = (1, 1, 1, 1)",
-        "`Fade In` : input Float = 0",
-        "`Fade Out` : input Float = 0",
+        "`Fade In` : input Scalar = 0",
+        "`Fade Out` : input Scalar = 0",
         "particleAttributes = particle.read()",
         "safeLife = max(particleAttributes.life, 1E-06)",
         "ageLife = particleAttributes.age / safeLife",
         "normalizedAge = saturate(ageLife)",
-        "startEnd = lerpVector4(startRGBA, endRGBA, namedRerouteUsage)",
+        "startEnd = lerpVector4(startRGBA, endRGBA, `Normalized Age`)",
         "startRGBA = colorToVector4(`Start Color`)",
         "endRGBA = colorToVector4(`End Color`)",
-        "alphaCurve = curve(time: namedRerouteUsage2)",
+        "alphaCurve = curve(time: `Normalized Age`)",
         "safeFadeIn = max(`Fade In`, 1E-06)",
-        "ageFadeIn = namedRerouteUsage2 / safeFadeIn",
+        "ageFadeIn = `Normalized Age` / safeFadeIn",
         "fadeInRamp = saturate(ageFadeIn)",
         "fadeInFactor = lerp(1, fadeInRamp, fadeInOn)",
         "fadeInOn = step(`Fade In`, 1E-06)",
-        "_1NormalizedAge = 1 - namedRerouteUsage2",
+        "_1NormalizedAge = 1 - `Normalized Age`",
         "safeFadeOut = max(`Fade Out`, 1E-06)",
         "remainingFadeOut = _1NormalizedAge / safeFadeOut",
         "fadeOutRamp = saturate(remainingFadeOut)",
@@ -5424,18 +5330,14 @@
         "fadeOutOn = step(`Fade Out`, 1E-06)",
         "fadeEnvelope = fadeInFactor * fadeOutFactor",
         "alphaFactor = fadeEnvelope * alphaCurve",
-        "lanes = breakVector4(namedRerouteUsage3)",
-        "withAlpha = composeVector4(r: lanes, g: lanes.y, b: lanes.z, a: aFactor)",
-        "aFactor = lanes.w * namedRerouteUsage4",
+        "lanes = breakVector4(`Start → End`)",
+        "withAlpha = vector4(lanes, lanes.y, lanes.z, aFactor)",
+        "aFactor = lanes.w * `Alpha Factor`",
         "particleColor = vector4ToColor(withAlpha)",
         "output Color = particleColor",
-        "namedRerouteDeclaration(in: normalizedAge, name: 'Normalized Age')",
-        "namedRerouteUsage = namedRerouteUsage(name: 'Normalized Age')",
-        "namedRerouteUsage2 = namedRerouteUsage(name: 'Normalized Age')",
-        "namedRerouteDeclaration2 = namedRerouteDeclaration(in: startEnd, name: 'Start → End')",
-        "namedRerouteUsage3 = namedRerouteUsage(name: 'Start → End')",
-        "namedRerouteDeclaration3 = namedRerouteDeclaration(in: alphaFactor, name: 'Alpha Factor')",
-        "namedRerouteUsage4 = namedRerouteUsage(name: 'Alpha Factor')"
+        "`Normalized Age` = normalizedAge",
+        "`Start → End` = startEnd",
+        "`Alpha Factor` = alphaFactor"
       ],
       "settings": {
         "ExposedItems": [
@@ -5524,13 +5426,14 @@
         "aFactor": {"x":5532,"y":249,"title":"A × Factor"},
         "particleColor": {"x":6272,"y":177,"title":"Particle Color"},
         "Color": {"x":6602,"y":177},
-        "namedRerouteDeclaration": {"x":1482,"y":234,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage": {"x":2232,"y":396,"title":"Named Reroute Usage"},
-        "namedRerouteUsage2": {"x":1902,"y":1005,"title":"Named Reroute Usage"},
-        "namedRerouteDeclaration2": {"x":3082,"y":234,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage3": {"x":4872,"y":120,"title":"Named Reroute Usage"},
-        "namedRerouteDeclaration3": {"x":4452,"y":942,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage4": {"x":5202,"y":330,"title":"Named Reroute Usage"}
+        "Normalized Age": {
+          "x": 1482,
+          "y": 234,
+          "title": "Named Reroute Declaration",
+          "uses": [{"x":2232,"y":396,"to":["startEnd.c"]},{"x":1902,"y":1005,"to":["alphaCurve.time","ageFadeIn.a","_1NormalizedAge.b"]}]
+        },
+        "Start → End": {"x":3082,"y":234,"title":"Named Reroute Declaration","uses":[{"x":4872,"y":120,"to":["lanes.a"]}]},
+        "Alpha Factor": {"x":4452,"y":942,"title":"Named Reroute Declaration","uses":[{"x":5202,"y":330,"to":["aFactor.b"]}]}
       },
       "comments": [
         {
@@ -5593,13 +5496,9 @@
         "aFactor": "7fee787b-dfe4-fb84-52b5-c1c23f45eb88",
         "particleColor": "e00ed0dd-4ff4-cb8e-85d6-ab4a36b319e4",
         "Color": "706f5732-e667-6c26-2671-fa2a92c12e96",
-        "namedRerouteDeclaration": "f36609e4-6103-690b-d2da-dbb276663233",
-        "namedRerouteUsage": "30dedfd4-2f04-3187-30da-681cd999e860",
-        "namedRerouteUsage2": "8e4948fe-cb7d-06f5-224b-ba686c3181e0",
-        "namedRerouteDeclaration2": "7fac943a-1067-bff3-7825-b0352ab1efe8",
-        "namedRerouteUsage3": "339e2574-114f-3a32-087b-54967b64df0d",
-        "namedRerouteDeclaration3": "bd82589e-d366-77d1-0e85-94f01f61eea6",
-        "namedRerouteUsage4": "d619d214-2f26-6f16-31e3-09cd1e685c6e"
+        "Normalized Age": "f36609e4-6103-690b-d2da-dbb276663233",
+        "Start → End": "7fac943a-1067-bff3-7825-b0352ab1efe8",
+        "Alpha Factor": "bd82589e-d366-77d1-0e85-94f01f61eea6"
       }
     },
     "Ice hit/Shards/cpuSpriteRenderer": {
@@ -5611,7 +5510,7 @@
         "lengthVector3 = lengthVector3(renderParticle.velocity)",
         "multiply = lengthVector3 * 0.05",
         "add = multiply + 1",
-        "composeVector4 = composeVector4(r: 1, g: add, b: 1, a: 1)",
+        "composeVector4 = vector4(1, add, 1, 1)",
         "vector4ToVector2 = vector4ToVector2(composeVector4)",
         "multiplyVector2 = renderParticle.size * vector4ToVector2"
       ],
@@ -5782,22 +5681,22 @@
     },
     "Thunder hit/Glow ball/spawn/initializeParticle": {
       "code": [
-        "`Life Min` : input Float = 1",
-        "`Life Max` : input Float = 2",
+        "`Life Min` : input Scalar = 1",
+        "`Life Max` : input Scalar = 2",
         "Size : input Vector2 = (0.2, 0.2)",
-        "`Size Random` : input Float = 0",
+        "`Size Random` : input Scalar = 0",
         "Color : input Color = (1, 1, 1, 1)",
-        "`Rotation Min (deg)` : input Float = 0",
-        "`Rotation Max (deg)` : input Float = 0",
-        "Mass : input Float = 1",
+        "`Rotation Min (deg)` : input Scalar = 0",
+        "`Rotation Max (deg)` : input Scalar = 0",
+        "Mass : input Scalar = 1",
         "particleSeed = particle.read()",
-        "randomLife = randomFloat(seed: particleSeed.seed, sampleIndex: 1000, min: `Life Min`, max: `Life Max`)",
+        "randomLife = randomScalar(seed: particleSeed.seed, sampleIndex: 1000, min: `Life Min`, max: `Life Max`)",
         "sizeVariationLow = 1 - `Size Random`",
         "sizeVariationHigh = 1 + `Size Random`",
-        "randomSizeScale = randomFloat(seed: particleSeed.seed, sampleIndex: 1001, min: sizeVariationLow, max: sizeVariationHigh)",
+        "randomSizeScale = randomScalar(seed: particleSeed.seed, sampleIndex: 1001, min: sizeVariationLow, max: sizeVariationHigh)",
         "startSize2 = scalarToVector2(randomSizeScale)",
         "startSize = Size * startSize2",
-        "randomRotation = randomFloat(seed: particleSeed.seed, sampleIndex: 1002, min: `Rotation Min (deg)`, max: `Rotation Max (deg)`)",
+        "randomRotation = randomScalar(seed: particleSeed.seed, sampleIndex: 1002, min: `Rotation Min (deg)`, max: `Rotation Max (deg)`)",
         "rotationRad = randomRotation * 0.017453292519943295",
         "safeMass = max(Mass, 1E-06)",
         "_1Mass = 1 / safeMass",
@@ -5940,14 +5839,13 @@
       "code": [
         "update = particle.stageEvent()",
         "on update {",
-        "  particle.write(color: colorOverLife, size: namedRerouteUsage)",
+        "  particle.write(color: colorOverLife, size: `Width and height`)",
         "}",
         "sizeAtThisSecond = curve(time: particleAttributes.age)",
         "widthAndHeight = scalarToVector2(sizeAtThisSecond)",
         "colorOverLife = group(`Start Color`: (0.35, 0.12, 0.9, 1), `End Color`: (0.35, 0.12, 0.9, 1), `Alpha Curve`: @)",
         "particleAttributes = particle.read()",
-        "namedRerouteDeclaration(in: widthAndHeight, name: 'Width and height')",
-        "namedRerouteUsage = namedRerouteUsage(name: 'Width and height')"
+        "`Width and height` = widthAndHeight"
       ],
       "data": {
         "sizeAtThisSecond": {
@@ -5986,8 +5884,7 @@
         "widthAndHeight": {"x":744,"y":240,"title":"Width and height"},
         "colorOverLife": {"x":1494,"y":258,"title":"Color over Life"},
         "particleAttributes": {"x":30,"y":120,"title":"Particle attributes"},
-        "namedRerouteDeclaration": {"x":1074,"y":240,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage": {"x":1494,"y":498,"title":"Named Reroute Usage"}
+        "Width and height": {"x":1074,"y":240,"title":"Named Reroute Declaration","uses":[{"x":1494,"y":498,"to":["write.size"]}]}
       },
       "comments": [
         {
@@ -6014,30 +5911,29 @@
         "widthAndHeight": "22255229-e330-4fde-aab2-0ca1fe1b3f39",
         "colorOverLife": "a44d8f28-7dff-4c1e-a80a-9f143cf3b392",
         "particleAttributes": "8f364af1-5ee3-493f-9ce7-f2f923a5f72b",
-        "namedRerouteDeclaration": "2a826ffb-6450-460b-9797-c6e29f65f68d",
-        "namedRerouteUsage": "77e8974e-a07e-4719-95aa-7417f1c270ad"
+        "Width and height": "2a826ffb-6450-460b-9797-c6e29f65f68d"
       }
     },
     "Thunder hit/Glow ball/update/colorOverLife": {
       "code": [
         "`Start Color` : input Color = (1, 1, 1, 1)",
         "`End Color` : input Color = (1, 1, 1, 1)",
-        "`Fade In` : input Float = 0",
-        "`Fade Out` : input Float = 0",
+        "`Fade In` : input Scalar = 0",
+        "`Fade Out` : input Scalar = 0",
         "particleAttributes = particle.read()",
         "safeLife = max(particleAttributes.life, 1E-06)",
         "ageLife = particleAttributes.age / safeLife",
         "normalizedAge = saturate(ageLife)",
-        "startEnd = lerpVector4(startRGBA, endRGBA, namedRerouteUsage)",
+        "startEnd = lerpVector4(startRGBA, endRGBA, `Normalized Age`)",
         "startRGBA = colorToVector4(`Start Color`)",
         "endRGBA = colorToVector4(`End Color`)",
-        "alphaCurve = curve(time: namedRerouteUsage2)",
+        "alphaCurve = curve(time: `Normalized Age`)",
         "safeFadeIn = max(`Fade In`, 1E-06)",
-        "ageFadeIn = namedRerouteUsage2 / safeFadeIn",
+        "ageFadeIn = `Normalized Age` / safeFadeIn",
         "fadeInRamp = saturate(ageFadeIn)",
         "fadeInFactor = lerp(1, fadeInRamp, fadeInOn)",
         "fadeInOn = step(`Fade In`, 1E-06)",
-        "_1NormalizedAge = 1 - namedRerouteUsage2",
+        "_1NormalizedAge = 1 - `Normalized Age`",
         "safeFadeOut = max(`Fade Out`, 1E-06)",
         "remainingFadeOut = _1NormalizedAge / safeFadeOut",
         "fadeOutRamp = saturate(remainingFadeOut)",
@@ -6045,18 +5941,14 @@
         "fadeOutOn = step(`Fade Out`, 1E-06)",
         "fadeEnvelope = fadeInFactor * fadeOutFactor",
         "alphaFactor = fadeEnvelope * alphaCurve",
-        "lanes = breakVector4(namedRerouteUsage3)",
-        "withAlpha = composeVector4(r: lanes, g: lanes.y, b: lanes.z, a: aFactor)",
-        "aFactor = lanes.w * namedRerouteUsage4",
+        "lanes = breakVector4(`Start → End`)",
+        "withAlpha = vector4(lanes, lanes.y, lanes.z, aFactor)",
+        "aFactor = lanes.w * `Alpha Factor`",
         "particleColor = vector4ToColor(withAlpha)",
         "output Color = particleColor",
-        "namedRerouteDeclaration(in: normalizedAge, name: 'Normalized Age')",
-        "namedRerouteUsage = namedRerouteUsage(name: 'Normalized Age')",
-        "namedRerouteUsage2 = namedRerouteUsage(name: 'Normalized Age')",
-        "namedRerouteDeclaration2 = namedRerouteDeclaration(in: startEnd, name: 'Start → End')",
-        "namedRerouteUsage3 = namedRerouteUsage(name: 'Start → End')",
-        "namedRerouteDeclaration3 = namedRerouteDeclaration(in: alphaFactor, name: 'Alpha Factor')",
-        "namedRerouteUsage4 = namedRerouteUsage(name: 'Alpha Factor')"
+        "`Normalized Age` = normalizedAge",
+        "`Start → End` = startEnd",
+        "`Alpha Factor` = alphaFactor"
       ],
       "settings": {
         "ExposedItems": [
@@ -6145,13 +6037,14 @@
         "aFactor": {"x":5532,"y":249,"title":"A × Factor"},
         "particleColor": {"x":6272,"y":177,"title":"Particle Color"},
         "Color": {"x":6602,"y":177},
-        "namedRerouteDeclaration": {"x":1482,"y":234,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage": {"x":2232,"y":396,"title":"Named Reroute Usage"},
-        "namedRerouteUsage2": {"x":1902,"y":1005,"title":"Named Reroute Usage"},
-        "namedRerouteDeclaration2": {"x":3082,"y":234,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage3": {"x":4872,"y":120,"title":"Named Reroute Usage"},
-        "namedRerouteDeclaration3": {"x":4452,"y":942,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage4": {"x":5202,"y":330,"title":"Named Reroute Usage"}
+        "Normalized Age": {
+          "x": 1482,
+          "y": 234,
+          "title": "Named Reroute Declaration",
+          "uses": [{"x":2232,"y":396,"to":["startEnd.c"]},{"x":1902,"y":1005,"to":["alphaCurve.time","ageFadeIn.a","_1NormalizedAge.b"]}]
+        },
+        "Start → End": {"x":3082,"y":234,"title":"Named Reroute Declaration","uses":[{"x":4872,"y":120,"to":["lanes.a"]}]},
+        "Alpha Factor": {"x":4452,"y":942,"title":"Named Reroute Declaration","uses":[{"x":5202,"y":330,"to":["aFactor.b"]}]}
       },
       "comments": [
         {
@@ -6214,13 +6107,9 @@
         "aFactor": "19cd6963-e81c-8b7c-198a-03353b31e3e8",
         "particleColor": "e65689d0-8a1e-d0f5-036d-109d7df7966c",
         "Color": "6d00e55c-de14-9610-d746-6ddedc0e99cd",
-        "namedRerouteDeclaration": "419a937d-fe08-0396-4e11-3eb894a74fdd",
-        "namedRerouteUsage": "ec719aab-5c8f-d555-0abd-3e86fdc29bd1",
-        "namedRerouteUsage2": "36b71673-779d-401b-7733-22122288b2e4",
-        "namedRerouteDeclaration2": "82e9f9da-bd97-2ce6-9c0d-bf1cb4b879ad",
-        "namedRerouteUsage3": "63b0528d-d7ed-5b9e-fa8e-6084ad13acdd",
-        "namedRerouteDeclaration3": "add58a66-e745-0dcc-6b31-b686779aab1c",
-        "namedRerouteUsage4": "6ec9b29d-c26d-6797-8a67-7ca9434279ba"
+        "Normalized Age": "419a937d-fe08-0396-4e11-3eb894a74fdd",
+        "Start → End": "82e9f9da-bd97-2ce6-9c0d-bf1cb4b879ad",
+        "Alpha Factor": "add58a66-e745-0dcc-6b31-b686779aab1c"
       }
     },
     "Thunder hit/Glow ball/cpuSpriteRenderer": {
@@ -6368,7 +6257,7 @@
         "emitterInput = particle.emitterInput()",
         "placeAtTheEmitter = transformPoint(matrix: emitterInput, point: (0, 0, 0))",
         "initializeParticle = group(`Life Min`: 0.13, `Life Max`: 0.13, Size: (1, 1), `Size Random`: 0, Color: (1, 1, 1, 1))",
-        "anyAngle = randomFloat(sampleIndex: 8, min: 0, max: 6.28)"
+        "anyAngle = randomScalar(sampleIndex: 8, min: 0, max: 6.28)"
       ],
       "data": {
         "initializeParticle": {"GroupAsset":{"Id":"29000000-0000-4000-8000-000000000018","Revision":1,"Locked":true}}
@@ -6392,22 +6281,22 @@
     },
     "Thunder hit/Spikes/spawn/initializeParticle": {
       "code": [
-        "`Life Min` : input Float = 1",
-        "`Life Max` : input Float = 2",
+        "`Life Min` : input Scalar = 1",
+        "`Life Max` : input Scalar = 2",
         "Size : input Vector2 = (0.2, 0.2)",
-        "`Size Random` : input Float = 0",
+        "`Size Random` : input Scalar = 0",
         "Color : input Color = (1, 1, 1, 1)",
-        "`Rotation Min (deg)` : input Float = 0",
-        "`Rotation Max (deg)` : input Float = 0",
-        "Mass : input Float = 1",
+        "`Rotation Min (deg)` : input Scalar = 0",
+        "`Rotation Max (deg)` : input Scalar = 0",
+        "Mass : input Scalar = 1",
         "particleSeed = particle.read()",
-        "randomLife = randomFloat(seed: particleSeed.seed, sampleIndex: 1000, min: `Life Min`, max: `Life Max`)",
+        "randomLife = randomScalar(seed: particleSeed.seed, sampleIndex: 1000, min: `Life Min`, max: `Life Max`)",
         "sizeVariationLow = 1 - `Size Random`",
         "sizeVariationHigh = 1 + `Size Random`",
-        "randomSizeScale = randomFloat(seed: particleSeed.seed, sampleIndex: 1001, min: sizeVariationLow, max: sizeVariationHigh)",
+        "randomSizeScale = randomScalar(seed: particleSeed.seed, sampleIndex: 1001, min: sizeVariationLow, max: sizeVariationHigh)",
         "startSize2 = scalarToVector2(randomSizeScale)",
         "startSize = Size * startSize2",
-        "randomRotation = randomFloat(seed: particleSeed.seed, sampleIndex: 1002, min: `Rotation Min (deg)`, max: `Rotation Max (deg)`)",
+        "randomRotation = randomScalar(seed: particleSeed.seed, sampleIndex: 1002, min: `Rotation Min (deg)`, max: `Rotation Max (deg)`)",
         "rotationRad = randomRotation * 0.017453292519943295",
         "safeMass = max(Mass, 1E-06)",
         "_1Mass = 1 / safeMass",
@@ -6550,16 +6439,15 @@
       "code": [
         "update = particle.stageEvent()",
         "on update {",
-        "  particle.write(color: colorOverLife, size: namedRerouteUsage)",
+        "  particle.write(color: colorOverLife, size: `Width and height`)",
         "}",
         "sizeAtThisSecond = curve(time: particleAttributes.age)",
-        "widthAndHeight = composeVector2(x: sizeAtThisSecond, y: lessHighThanLong)",
+        "widthAndHeight = vector2(sizeAtThisSecond, lessHighThanLong)",
         "lessHighThanLong = sizeAtThisSecond * howHigh",
-        "howHigh = randomFloat(sampleIndex: 9, min: 0.45, max: 0.7)",
+        "howHigh = randomScalar(sampleIndex: 9, min: 0.45, max: 0.7)",
         "colorOverLife = group(`Start Color`: (6, 5.6, 4, 1), `End Color`: (4, 3.2, 0.5, 1), `Alpha Curve`: @)",
         "particleAttributes = particle.read()",
-        "namedRerouteDeclaration(in: widthAndHeight, name: 'Width and height')",
-        "namedRerouteUsage = namedRerouteUsage(name: 'Width and height')"
+        "`Width and height` = widthAndHeight"
       ],
       "data": {
         "sizeAtThisSecond": {
@@ -6599,8 +6487,7 @@
         "howHigh": {"x":372,"y":396,"title":"How high"},
         "colorOverLife": {"x":1904,"y":258,"title":"Color over Life"},
         "particleAttributes": {"x":30,"y":120,"title":"Particle attributes"},
-        "namedRerouteDeclaration": {"x":1484,"y":288,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage": {"x":1904,"y":498,"title":"Named Reroute Usage"}
+        "Width and height": {"x":1484,"y":288,"title":"Named Reroute Declaration","uses":[{"x":1904,"y":498,"to":["write.size"]}]}
       },
       "comments": [
         {
@@ -6629,30 +6516,29 @@
         "howHigh": "5ea3bddf-0218-4265-a71f-e16888465246",
         "colorOverLife": "0862eddf-1ebc-4c60-8488-451697da76d3",
         "particleAttributes": "3839ba67-f84e-4a45-b32b-5a4a926a6968",
-        "namedRerouteDeclaration": "e86326e9-f173-4fcc-be78-8892681355a9",
-        "namedRerouteUsage": "8359af3f-9915-407f-a744-a74677e7f6bc"
+        "Width and height": "e86326e9-f173-4fcc-be78-8892681355a9"
       }
     },
     "Thunder hit/Spikes/update/colorOverLife": {
       "code": [
         "`Start Color` : input Color = (1, 1, 1, 1)",
         "`End Color` : input Color = (1, 1, 1, 1)",
-        "`Fade In` : input Float = 0",
-        "`Fade Out` : input Float = 0",
+        "`Fade In` : input Scalar = 0",
+        "`Fade Out` : input Scalar = 0",
         "particleAttributes = particle.read()",
         "safeLife = max(particleAttributes.life, 1E-06)",
         "ageLife = particleAttributes.age / safeLife",
         "normalizedAge = saturate(ageLife)",
-        "startEnd = lerpVector4(startRGBA, endRGBA, namedRerouteUsage)",
+        "startEnd = lerpVector4(startRGBA, endRGBA, `Normalized Age`)",
         "startRGBA = colorToVector4(`Start Color`)",
         "endRGBA = colorToVector4(`End Color`)",
-        "alphaCurve = curve(time: namedRerouteUsage2)",
+        "alphaCurve = curve(time: `Normalized Age`)",
         "safeFadeIn = max(`Fade In`, 1E-06)",
-        "ageFadeIn = namedRerouteUsage2 / safeFadeIn",
+        "ageFadeIn = `Normalized Age` / safeFadeIn",
         "fadeInRamp = saturate(ageFadeIn)",
         "fadeInFactor = lerp(1, fadeInRamp, fadeInOn)",
         "fadeInOn = step(`Fade In`, 1E-06)",
-        "_1NormalizedAge = 1 - namedRerouteUsage2",
+        "_1NormalizedAge = 1 - `Normalized Age`",
         "safeFadeOut = max(`Fade Out`, 1E-06)",
         "remainingFadeOut = _1NormalizedAge / safeFadeOut",
         "fadeOutRamp = saturate(remainingFadeOut)",
@@ -6660,18 +6546,14 @@
         "fadeOutOn = step(`Fade Out`, 1E-06)",
         "fadeEnvelope = fadeInFactor * fadeOutFactor",
         "alphaFactor = fadeEnvelope * alphaCurve",
-        "lanes = breakVector4(namedRerouteUsage3)",
-        "withAlpha = composeVector4(r: lanes, g: lanes.y, b: lanes.z, a: aFactor)",
-        "aFactor = lanes.w * namedRerouteUsage4",
+        "lanes = breakVector4(`Start → End`)",
+        "withAlpha = vector4(lanes, lanes.y, lanes.z, aFactor)",
+        "aFactor = lanes.w * `Alpha Factor`",
         "particleColor = vector4ToColor(withAlpha)",
         "output Color = particleColor",
-        "namedRerouteDeclaration(in: normalizedAge, name: 'Normalized Age')",
-        "namedRerouteUsage = namedRerouteUsage(name: 'Normalized Age')",
-        "namedRerouteUsage2 = namedRerouteUsage(name: 'Normalized Age')",
-        "namedRerouteDeclaration2 = namedRerouteDeclaration(in: startEnd, name: 'Start → End')",
-        "namedRerouteUsage3 = namedRerouteUsage(name: 'Start → End')",
-        "namedRerouteDeclaration3 = namedRerouteDeclaration(in: alphaFactor, name: 'Alpha Factor')",
-        "namedRerouteUsage4 = namedRerouteUsage(name: 'Alpha Factor')"
+        "`Normalized Age` = normalizedAge",
+        "`Start → End` = startEnd",
+        "`Alpha Factor` = alphaFactor"
       ],
       "settings": {
         "ExposedItems": [
@@ -6760,13 +6642,14 @@
         "aFactor": {"x":5532,"y":249,"title":"A × Factor"},
         "particleColor": {"x":6272,"y":177,"title":"Particle Color"},
         "Color": {"x":6602,"y":177},
-        "namedRerouteDeclaration": {"x":1482,"y":234,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage": {"x":2232,"y":396,"title":"Named Reroute Usage"},
-        "namedRerouteUsage2": {"x":1902,"y":1005,"title":"Named Reroute Usage"},
-        "namedRerouteDeclaration2": {"x":3082,"y":234,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage3": {"x":4872,"y":120,"title":"Named Reroute Usage"},
-        "namedRerouteDeclaration3": {"x":4452,"y":942,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage4": {"x":5202,"y":330,"title":"Named Reroute Usage"}
+        "Normalized Age": {
+          "x": 1482,
+          "y": 234,
+          "title": "Named Reroute Declaration",
+          "uses": [{"x":2232,"y":396,"to":["startEnd.c"]},{"x":1902,"y":1005,"to":["alphaCurve.time","ageFadeIn.a","_1NormalizedAge.b"]}]
+        },
+        "Start → End": {"x":3082,"y":234,"title":"Named Reroute Declaration","uses":[{"x":4872,"y":120,"to":["lanes.a"]}]},
+        "Alpha Factor": {"x":4452,"y":942,"title":"Named Reroute Declaration","uses":[{"x":5202,"y":330,"to":["aFactor.b"]}]}
       },
       "comments": [
         {
@@ -6829,13 +6712,9 @@
         "aFactor": "9bcffa70-a66c-1061-aa4f-d02160df230c",
         "particleColor": "792f7f82-bc25-0da0-630f-d2a88e75722c",
         "Color": "34788145-7eb2-a2fa-87c8-d968a202c036",
-        "namedRerouteDeclaration": "410c3121-ca9e-5583-0983-86477783ac42",
-        "namedRerouteUsage": "d530f713-6f6a-3831-f86d-1f2c6cb8a054",
-        "namedRerouteUsage2": "e71c9fd2-f498-de53-04f1-52a4872ec047",
-        "namedRerouteDeclaration2": "461b76f8-7061-d71d-9cb0-27c3fa65853a",
-        "namedRerouteUsage3": "0994f679-ebb3-38bd-5762-0611468b7104",
-        "namedRerouteDeclaration3": "74f4e00d-1dcd-e641-5480-aa15059210c1",
-        "namedRerouteUsage4": "2db426ec-dbfc-c15a-6543-d49b0a14fc77"
+        "Normalized Age": "410c3121-ca9e-5583-0983-86477783ac42",
+        "Start → End": "461b76f8-7061-d71d-9cb0-27c3fa65853a",
+        "Alpha Factor": "74f4e00d-1dcd-e641-5480-aa15059210c1"
       }
     },
     "Thunder hit/Spikes/cpuSpriteRenderer": {
@@ -6971,22 +6850,22 @@
     },
     "Thunder hit/Cross/spawn/initializeParticle": {
       "code": [
-        "`Life Min` : input Float = 1",
-        "`Life Max` : input Float = 2",
+        "`Life Min` : input Scalar = 1",
+        "`Life Max` : input Scalar = 2",
         "Size : input Vector2 = (0.2, 0.2)",
-        "`Size Random` : input Float = 0",
+        "`Size Random` : input Scalar = 0",
         "Color : input Color = (1, 1, 1, 1)",
-        "`Rotation Min (deg)` : input Float = 0",
-        "`Rotation Max (deg)` : input Float = 0",
-        "Mass : input Float = 1",
+        "`Rotation Min (deg)` : input Scalar = 0",
+        "`Rotation Max (deg)` : input Scalar = 0",
+        "Mass : input Scalar = 1",
         "particleSeed = particle.read()",
-        "randomLife = randomFloat(seed: particleSeed.seed, sampleIndex: 1000, min: `Life Min`, max: `Life Max`)",
+        "randomLife = randomScalar(seed: particleSeed.seed, sampleIndex: 1000, min: `Life Min`, max: `Life Max`)",
         "sizeVariationLow = 1 - `Size Random`",
         "sizeVariationHigh = 1 + `Size Random`",
-        "randomSizeScale = randomFloat(seed: particleSeed.seed, sampleIndex: 1001, min: sizeVariationLow, max: sizeVariationHigh)",
+        "randomSizeScale = randomScalar(seed: particleSeed.seed, sampleIndex: 1001, min: sizeVariationLow, max: sizeVariationHigh)",
         "startSize2 = scalarToVector2(randomSizeScale)",
         "startSize = Size * startSize2",
-        "randomRotation = randomFloat(seed: particleSeed.seed, sampleIndex: 1002, min: `Rotation Min (deg)`, max: `Rotation Max (deg)`)",
+        "randomRotation = randomScalar(seed: particleSeed.seed, sampleIndex: 1002, min: `Rotation Min (deg)`, max: `Rotation Max (deg)`)",
         "rotationRad = randomRotation * 0.017453292519943295",
         "safeMass = max(Mass, 1E-06)",
         "_1Mass = 1 / safeMass",
@@ -7129,14 +7008,13 @@
       "code": [
         "update = particle.stageEvent()",
         "on update {",
-        "  particle.write(color: colorOverLife, size: namedRerouteUsage)",
+        "  particle.write(color: colorOverLife, size: `Width and height`)",
         "}",
         "sizeAtThisSecond = curve(time: particleAttributes.age)",
         "widthAndHeight = scalarToVector2(sizeAtThisSecond)",
         "colorOverLife = group(`Start Color`: (6, 5.6, 4, 1), `End Color`: (1.1, 0.3, 2.4, 1), `Alpha Curve`: @)",
         "particleAttributes = particle.read()",
-        "namedRerouteDeclaration(in: widthAndHeight, name: 'Width and height')",
-        "namedRerouteUsage = namedRerouteUsage(name: 'Width and height')"
+        "`Width and height` = widthAndHeight"
       ],
       "data": {
         "sizeAtThisSecond": {
@@ -7175,8 +7053,7 @@
         "widthAndHeight": {"x":744,"y":240,"title":"Width and height"},
         "colorOverLife": {"x":1494,"y":258,"title":"Color over Life"},
         "particleAttributes": {"x":30,"y":120,"title":"Particle attributes"},
-        "namedRerouteDeclaration": {"x":1074,"y":240,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage": {"x":1494,"y":498,"title":"Named Reroute Usage"}
+        "Width and height": {"x":1074,"y":240,"title":"Named Reroute Declaration","uses":[{"x":1494,"y":498,"to":["write.size"]}]}
       },
       "comments": [
         {
@@ -7203,30 +7080,29 @@
         "widthAndHeight": "b19406e1-62bc-4edd-8cba-c489669f538a",
         "colorOverLife": "d4b5f4c7-79d3-430f-a1e2-6efa92adc55c",
         "particleAttributes": "e465be14-2e2f-461b-af8d-37d683b36396",
-        "namedRerouteDeclaration": "afafd190-fff5-4e8f-a119-d24bb28ad70a",
-        "namedRerouteUsage": "fb2b0f88-c303-4154-8b14-43050946b41b"
+        "Width and height": "afafd190-fff5-4e8f-a119-d24bb28ad70a"
       }
     },
     "Thunder hit/Cross/update/colorOverLife": {
       "code": [
         "`Start Color` : input Color = (1, 1, 1, 1)",
         "`End Color` : input Color = (1, 1, 1, 1)",
-        "`Fade In` : input Float = 0",
-        "`Fade Out` : input Float = 0",
+        "`Fade In` : input Scalar = 0",
+        "`Fade Out` : input Scalar = 0",
         "particleAttributes = particle.read()",
         "safeLife = max(particleAttributes.life, 1E-06)",
         "ageLife = particleAttributes.age / safeLife",
         "normalizedAge = saturate(ageLife)",
-        "startEnd = lerpVector4(startRGBA, endRGBA, namedRerouteUsage)",
+        "startEnd = lerpVector4(startRGBA, endRGBA, `Normalized Age`)",
         "startRGBA = colorToVector4(`Start Color`)",
         "endRGBA = colorToVector4(`End Color`)",
-        "alphaCurve = curve(time: namedRerouteUsage2)",
+        "alphaCurve = curve(time: `Normalized Age`)",
         "safeFadeIn = max(`Fade In`, 1E-06)",
-        "ageFadeIn = namedRerouteUsage2 / safeFadeIn",
+        "ageFadeIn = `Normalized Age` / safeFadeIn",
         "fadeInRamp = saturate(ageFadeIn)",
         "fadeInFactor = lerp(1, fadeInRamp, fadeInOn)",
         "fadeInOn = step(`Fade In`, 1E-06)",
-        "_1NormalizedAge = 1 - namedRerouteUsage2",
+        "_1NormalizedAge = 1 - `Normalized Age`",
         "safeFadeOut = max(`Fade Out`, 1E-06)",
         "remainingFadeOut = _1NormalizedAge / safeFadeOut",
         "fadeOutRamp = saturate(remainingFadeOut)",
@@ -7234,18 +7110,14 @@
         "fadeOutOn = step(`Fade Out`, 1E-06)",
         "fadeEnvelope = fadeInFactor * fadeOutFactor",
         "alphaFactor = fadeEnvelope * alphaCurve",
-        "lanes = breakVector4(namedRerouteUsage3)",
-        "withAlpha = composeVector4(r: lanes, g: lanes.y, b: lanes.z, a: aFactor)",
-        "aFactor = lanes.w * namedRerouteUsage4",
+        "lanes = breakVector4(`Start → End`)",
+        "withAlpha = vector4(lanes, lanes.y, lanes.z, aFactor)",
+        "aFactor = lanes.w * `Alpha Factor`",
         "particleColor = vector4ToColor(withAlpha)",
         "output Color = particleColor",
-        "namedRerouteDeclaration(in: normalizedAge, name: 'Normalized Age')",
-        "namedRerouteUsage = namedRerouteUsage(name: 'Normalized Age')",
-        "namedRerouteUsage2 = namedRerouteUsage(name: 'Normalized Age')",
-        "namedRerouteDeclaration2 = namedRerouteDeclaration(in: startEnd, name: 'Start → End')",
-        "namedRerouteUsage3 = namedRerouteUsage(name: 'Start → End')",
-        "namedRerouteDeclaration3 = namedRerouteDeclaration(in: alphaFactor, name: 'Alpha Factor')",
-        "namedRerouteUsage4 = namedRerouteUsage(name: 'Alpha Factor')"
+        "`Normalized Age` = normalizedAge",
+        "`Start → End` = startEnd",
+        "`Alpha Factor` = alphaFactor"
       ],
       "settings": {
         "ExposedItems": [
@@ -7334,13 +7206,14 @@
         "aFactor": {"x":5532,"y":249,"title":"A × Factor"},
         "particleColor": {"x":6272,"y":177,"title":"Particle Color"},
         "Color": {"x":6602,"y":177},
-        "namedRerouteDeclaration": {"x":1482,"y":234,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage": {"x":2232,"y":396,"title":"Named Reroute Usage"},
-        "namedRerouteUsage2": {"x":1902,"y":1005,"title":"Named Reroute Usage"},
-        "namedRerouteDeclaration2": {"x":3082,"y":234,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage3": {"x":4872,"y":120,"title":"Named Reroute Usage"},
-        "namedRerouteDeclaration3": {"x":4452,"y":942,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage4": {"x":5202,"y":330,"title":"Named Reroute Usage"}
+        "Normalized Age": {
+          "x": 1482,
+          "y": 234,
+          "title": "Named Reroute Declaration",
+          "uses": [{"x":2232,"y":396,"to":["startEnd.c"]},{"x":1902,"y":1005,"to":["alphaCurve.time","ageFadeIn.a","_1NormalizedAge.b"]}]
+        },
+        "Start → End": {"x":3082,"y":234,"title":"Named Reroute Declaration","uses":[{"x":4872,"y":120,"to":["lanes.a"]}]},
+        "Alpha Factor": {"x":4452,"y":942,"title":"Named Reroute Declaration","uses":[{"x":5202,"y":330,"to":["aFactor.b"]}]}
       },
       "comments": [
         {
@@ -7403,13 +7276,9 @@
         "aFactor": "f4cfb385-4d15-4224-92b7-7be745842cef",
         "particleColor": "09cf59cc-c1cb-90ba-8d8a-7c5fda825caf",
         "Color": "de6316af-8311-f2de-63e9-2102ea2b9fd4",
-        "namedRerouteDeclaration": "8e2586ff-d427-51c4-ea84-f1df29749dc5",
-        "namedRerouteUsage": "00f30f85-ba5c-1503-2eda-7aa81f014244",
-        "namedRerouteUsage2": "4e705ccd-89aa-99ab-ebba-38434e76f422",
-        "namedRerouteDeclaration2": "b5c02f65-8f92-b327-051f-dc89578b5105",
-        "namedRerouteUsage3": "38c52839-60ee-5b57-65cf-b681c4994351",
-        "namedRerouteDeclaration3": "335c1aa7-df1c-d4f4-caff-7c1ec69c4cdf",
-        "namedRerouteUsage4": "0429f223-a590-d3c1-46c1-0b14188db17d"
+        "Normalized Age": "8e2586ff-d427-51c4-ea84-f1df29749dc5",
+        "Start → End": "b5c02f65-8f92-b327-051f-dc89578b5105",
+        "Alpha Factor": "335c1aa7-df1c-d4f4-caff-7c1ec69c4cdf"
       }
     },
     "Thunder hit/Cross/cpuSpriteRenderer": {
@@ -7570,14 +7439,14 @@
         "_1Height = 1 - height2",
         "radiusAtThatHeight = sqrt(_1Height)",
         "goldenAngle = spawnIndex * 2.399963",
-        "evenDirection = composeVector3(x: cosRadius, y: height, z: sinRadius)",
+        "evenDirection = vector3(cosRadius, height, sinRadius)",
         "cos = cos(goldenAngle)",
         "cosRadius = cos * radiusAtThatHeight",
         "sin = sin(goldenAngle)",
         "sinRadius = sin * radiusAtThatHeight",
         "aLittleLoose = randomVector3(sampleIndex: 9, min: (-0.09, -0.09, -0.09), max: (0.09, 0.09, 0.09))",
         "sum = evenDirection + aLittleLoose",
-        "speed = randomFloat(sampleIndex: 4, min: 22, max: 42)",
+        "speed = randomScalar(sampleIndex: 4, min: 22, max: 42)",
         "thrownOut3 = scalarToVector3(speed)",
         "thrownOut = sum * thrownOut3",
         "emitterInput = particle.emitterInput()",
@@ -7641,22 +7510,22 @@
     },
     "Thunder hit/Fast streaks/spawn/initializeParticle": {
       "code": [
-        "`Life Min` : input Float = 1",
-        "`Life Max` : input Float = 2",
+        "`Life Min` : input Scalar = 1",
+        "`Life Max` : input Scalar = 2",
         "Size : input Vector2 = (0.2, 0.2)",
-        "`Size Random` : input Float = 0",
+        "`Size Random` : input Scalar = 0",
         "Color : input Color = (1, 1, 1, 1)",
-        "`Rotation Min (deg)` : input Float = 0",
-        "`Rotation Max (deg)` : input Float = 0",
-        "Mass : input Float = 1",
+        "`Rotation Min (deg)` : input Scalar = 0",
+        "`Rotation Max (deg)` : input Scalar = 0",
+        "Mass : input Scalar = 1",
         "particleSeed = particle.read()",
-        "randomLife = randomFloat(seed: particleSeed.seed, sampleIndex: 1000, min: `Life Min`, max: `Life Max`)",
+        "randomLife = randomScalar(seed: particleSeed.seed, sampleIndex: 1000, min: `Life Min`, max: `Life Max`)",
         "sizeVariationLow = 1 - `Size Random`",
         "sizeVariationHigh = 1 + `Size Random`",
-        "randomSizeScale = randomFloat(seed: particleSeed.seed, sampleIndex: 1001, min: sizeVariationLow, max: sizeVariationHigh)",
+        "randomSizeScale = randomScalar(seed: particleSeed.seed, sampleIndex: 1001, min: sizeVariationLow, max: sizeVariationHigh)",
         "startSize2 = scalarToVector2(randomSizeScale)",
         "startSize = Size * startSize2",
-        "randomRotation = randomFloat(seed: particleSeed.seed, sampleIndex: 1002, min: `Rotation Min (deg)`, max: `Rotation Max (deg)`)",
+        "randomRotation = randomScalar(seed: particleSeed.seed, sampleIndex: 1002, min: `Rotation Min (deg)`, max: `Rotation Max (deg)`)",
         "rotationRad = randomRotation * 0.017453292519943295",
         "safeMass = max(Mass, 1E-06)",
         "_1Mass = 1 / safeMass",
@@ -7799,7 +7668,7 @@
       "code": [
         "update = particle.stageEvent()",
         "on update {",
-        "  particle.write(position: namedRerouteUsage, velocity: namedRerouteUsage2, color: colorOverLife, size: namedRerouteUsage3)",
+        "  particle.write(position: Move, velocity: `Move (velocity)`, color: colorOverLife, size: `Size over Life`)",
         "}",
         "noiseForce = group(Position: particleAttributes, Velocity: particleAttributes.velocity, Delta: particleAttributes.stepDelta, Strength: 14, Frequency: 0.8)",
         "drag = group(Velocity: noiseForce, Delta: particleAttributes.stepDelta, Drag: 8)",
@@ -7807,12 +7676,9 @@
         "sizeOverLife = group(Size: (0.42, 0.6), `Size Random`: 0.5, `Start Scale`: 1, `End Scale`: 0.15)",
         "colorOverLife = group(`Start Color`: (4, 3.2, 0.5, 1), `End Color`: (1.1, 0.3, 2.4, 1), `Alpha Curve`: @)",
         "particleAttributes = particle.read()",
-        "namedRerouteDeclaration(in: move, name: 'Move')",
-        "namedRerouteUsage = namedRerouteUsage(name: 'Move')",
-        "namedRerouteDeclaration2 = namedRerouteDeclaration(in: move.velocity, name: 'Move (velocity)')",
-        "namedRerouteUsage2 = namedRerouteUsage(name: 'Move (velocity)')",
-        "namedRerouteDeclaration3 = namedRerouteDeclaration(in: sizeOverLife, name: 'Size over Life')",
-        "namedRerouteUsage3 = namedRerouteUsage(name: 'Size over Life')"
+        "Move = move",
+        "`Move (velocity)` = move.velocity",
+        "`Size over Life` = sizeOverLife"
       ],
       "data": {
         "noiseForce": {"GroupAsset":{"Id":"29000000-0000-4000-8000-000000000017","Revision":2,"Locked":true}},
@@ -7846,12 +7712,9 @@
         "sizeOverLife": {"x":30,"y":717,"title":"Size over Life"},
         "colorOverLife": {"x":1936,"y":534,"title":"Color over Life"},
         "particleAttributes": {"x":30,"y":171,"title":"Particle attributes"},
-        "namedRerouteDeclaration": {"x":1516,"y":120,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage": {"x":1936,"y":258,"title":"Named Reroute Usage"},
-        "namedRerouteDeclaration2": {"x":1516,"y":258,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage2": {"x":1936,"y":396,"title":"Named Reroute Usage"},
-        "namedRerouteDeclaration3": {"x":377,"y":717,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage3": {"x":1936,"y":774,"title":"Named Reroute Usage"}
+        "Move": {"x":1516,"y":120,"title":"Named Reroute Declaration","uses":[{"x":1936,"y":258,"to":["write.position"]}]},
+        "Move (velocity)": {"x":1516,"y":258,"title":"Named Reroute Declaration","uses":[{"x":1936,"y":396,"to":["write.velocity"]}]},
+        "Size over Life": {"x":377,"y":717,"title":"Named Reroute Declaration","uses":[{"x":1936,"y":774,"to":["write.size"]}]}
       },
       "comments": [
         {"title":"Motion","x":0,"y":0,"values":{"text":["Thrown out fast, then braked hard.","速く飛び出し、急に止まります。"],"width":1786,"height":537}},
@@ -7876,24 +7739,21 @@
         "sizeOverLife": "a643bbb5-8a9b-435f-914c-08b654235e86",
         "colorOverLife": "12bb2091-8d5a-470e-9191-287e212ae110",
         "particleAttributes": "05de41f0-7e03-4131-b298-e73f0cd51d12",
-        "namedRerouteDeclaration": "0beed218-6dbc-48f9-ba27-948a95ae4647",
-        "namedRerouteUsage": "f44369bb-3fe7-4bf3-8ac3-bba74644981f",
-        "namedRerouteDeclaration2": "c1e455df-a098-48ac-88b8-0f1ee9c1f1ab",
-        "namedRerouteUsage2": "0a78f2df-c365-4b94-91d6-28c90ad334cf",
-        "namedRerouteDeclaration3": "07460a13-49b5-417b-a86a-864ee760426e",
-        "namedRerouteUsage3": "d5ac87c7-3eea-4f77-8c60-3aca9ed930d3"
+        "Move": "0beed218-6dbc-48f9-ba27-948a95ae4647",
+        "Move (velocity)": "c1e455df-a098-48ac-88b8-0f1ee9c1f1ab",
+        "Size over Life": "07460a13-49b5-417b-a86a-864ee760426e"
       }
     },
     "Thunder hit/Fast streaks/update/noiseForce": {
       "code": [
         "Position : input Vector3 = (0, 0, 0)",
         "Velocity : input Vector3 = (0, 0, 0)",
-        "Strength : input Float = 2",
-        "Frequency : input Float = 0.5",
-        "`Flow Speed` : input Float = 0.3",
-        "Octaves : input Float = 3",
-        "Seed : input Float = 0",
-        "Delta : input Float = 0",
+        "Strength : input Scalar = 2",
+        "Frequency : input Scalar = 0.5",
+        "`Flow Speed` : input Scalar = 0.3",
+        "Octaves : input Scalar = 3",
+        "Seed : input Scalar = 0",
+        "Delta : input Scalar = 0",
         "frequencyVector = scalarToVector3(Frequency)",
         "positionFrequency = Position * frequencyVector",
         "particleAge = particle.age()",
@@ -8004,8 +7864,8 @@
     "Thunder hit/Fast streaks/update/drag": {
       "code": [
         "Velocity : input Vector3 = (0, 0, 0)",
-        "Drag : input Float = 2",
-        "Delta : input Float = 0",
+        "Drag : input Scalar = 2",
+        "Delta : input Scalar = 0",
         "dragDelta = Drag * Delta",
         "_1DragDelta = 1 - dragDelta",
         "clamp0 = max(_1DragDelta, 0)",
@@ -8052,16 +7912,16 @@
     "Thunder hit/Fast streaks/update/sizeOverLife": {
       "code": [
         "Size : input Vector2 = (0.2, 0.2)",
-        "`Size Random` : input Float = 0",
-        "`Start Scale` : input Float = 1",
-        "`End Scale` : input Float = 1",
+        "`Size Random` : input Scalar = 0",
+        "`Start Scale` : input Scalar = 1",
+        "`End Scale` : input Scalar = 1",
         "particleAttributes = particle.read()",
         "safeLife = max(particleAttributes.life, 1E-06)",
         "ageLife = particleAttributes.age / safeLife",
         "normalizedAge = saturate(ageLife)",
         "sizeVariationLow = 1 - `Size Random`",
         "sizeVariationHigh = 1 + `Size Random`",
-        "randomSizeScale = randomFloat(seed: particleAttributes.seed, sampleIndex: 1001, min: sizeVariationLow, max: sizeVariationHigh)",
+        "randomSizeScale = randomScalar(seed: particleAttributes.seed, sampleIndex: 1001, min: sizeVariationLow, max: sizeVariationHigh)",
         "startEnd = lerp(`Start Scale`, `End Scale`, normalizedAge)",
         "scaleCurve = curve(time: normalizedAge)",
         "lerpCurve = startEnd * scaleCurve",
@@ -8171,22 +8031,22 @@
       "code": [
         "`Start Color` : input Color = (1, 1, 1, 1)",
         "`End Color` : input Color = (1, 1, 1, 1)",
-        "`Fade In` : input Float = 0",
-        "`Fade Out` : input Float = 0",
+        "`Fade In` : input Scalar = 0",
+        "`Fade Out` : input Scalar = 0",
         "particleAttributes = particle.read()",
         "safeLife = max(particleAttributes.life, 1E-06)",
         "ageLife = particleAttributes.age / safeLife",
         "normalizedAge = saturate(ageLife)",
-        "startEnd = lerpVector4(startRGBA, endRGBA, namedRerouteUsage)",
+        "startEnd = lerpVector4(startRGBA, endRGBA, `Normalized Age`)",
         "startRGBA = colorToVector4(`Start Color`)",
         "endRGBA = colorToVector4(`End Color`)",
-        "alphaCurve = curve(time: namedRerouteUsage2)",
+        "alphaCurve = curve(time: `Normalized Age`)",
         "safeFadeIn = max(`Fade In`, 1E-06)",
-        "ageFadeIn = namedRerouteUsage2 / safeFadeIn",
+        "ageFadeIn = `Normalized Age` / safeFadeIn",
         "fadeInRamp = saturate(ageFadeIn)",
         "fadeInFactor = lerp(1, fadeInRamp, fadeInOn)",
         "fadeInOn = step(`Fade In`, 1E-06)",
-        "_1NormalizedAge = 1 - namedRerouteUsage2",
+        "_1NormalizedAge = 1 - `Normalized Age`",
         "safeFadeOut = max(`Fade Out`, 1E-06)",
         "remainingFadeOut = _1NormalizedAge / safeFadeOut",
         "fadeOutRamp = saturate(remainingFadeOut)",
@@ -8194,18 +8054,14 @@
         "fadeOutOn = step(`Fade Out`, 1E-06)",
         "fadeEnvelope = fadeInFactor * fadeOutFactor",
         "alphaFactor = fadeEnvelope * alphaCurve",
-        "lanes = breakVector4(namedRerouteUsage3)",
-        "withAlpha = composeVector4(r: lanes, g: lanes.y, b: lanes.z, a: aFactor)",
-        "aFactor = lanes.w * namedRerouteUsage4",
+        "lanes = breakVector4(`Start → End`)",
+        "withAlpha = vector4(lanes, lanes.y, lanes.z, aFactor)",
+        "aFactor = lanes.w * `Alpha Factor`",
         "particleColor = vector4ToColor(withAlpha)",
         "output Color = particleColor",
-        "namedRerouteDeclaration(in: normalizedAge, name: 'Normalized Age')",
-        "namedRerouteUsage = namedRerouteUsage(name: 'Normalized Age')",
-        "namedRerouteUsage2 = namedRerouteUsage(name: 'Normalized Age')",
-        "namedRerouteDeclaration2 = namedRerouteDeclaration(in: startEnd, name: 'Start → End')",
-        "namedRerouteUsage3 = namedRerouteUsage(name: 'Start → End')",
-        "namedRerouteDeclaration3 = namedRerouteDeclaration(in: alphaFactor, name: 'Alpha Factor')",
-        "namedRerouteUsage4 = namedRerouteUsage(name: 'Alpha Factor')"
+        "`Normalized Age` = normalizedAge",
+        "`Start → End` = startEnd",
+        "`Alpha Factor` = alphaFactor"
       ],
       "settings": {
         "ExposedItems": [
@@ -8294,13 +8150,14 @@
         "aFactor": {"x":5532,"y":249,"title":"A × Factor"},
         "particleColor": {"x":6272,"y":177,"title":"Particle Color"},
         "Color": {"x":6602,"y":177},
-        "namedRerouteDeclaration": {"x":1482,"y":234,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage": {"x":2232,"y":396,"title":"Named Reroute Usage"},
-        "namedRerouteUsage2": {"x":1902,"y":1005,"title":"Named Reroute Usage"},
-        "namedRerouteDeclaration2": {"x":3082,"y":234,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage3": {"x":4872,"y":120,"title":"Named Reroute Usage"},
-        "namedRerouteDeclaration3": {"x":4452,"y":942,"title":"Named Reroute Declaration"},
-        "namedRerouteUsage4": {"x":5202,"y":330,"title":"Named Reroute Usage"}
+        "Normalized Age": {
+          "x": 1482,
+          "y": 234,
+          "title": "Named Reroute Declaration",
+          "uses": [{"x":2232,"y":396,"to":["startEnd.c"]},{"x":1902,"y":1005,"to":["alphaCurve.time","ageFadeIn.a","_1NormalizedAge.b"]}]
+        },
+        "Start → End": {"x":3082,"y":234,"title":"Named Reroute Declaration","uses":[{"x":4872,"y":120,"to":["lanes.a"]}]},
+        "Alpha Factor": {"x":4452,"y":942,"title":"Named Reroute Declaration","uses":[{"x":5202,"y":330,"to":["aFactor.b"]}]}
       },
       "comments": [
         {
@@ -8363,13 +8220,9 @@
         "aFactor": "2ccd7350-5cbc-d819-3a32-ad8c34a9c054",
         "particleColor": "2f387e2e-9457-28a8-900b-c88a9cc2a184",
         "Color": "45fa8257-2c04-d6c0-6ea0-9abb2f7c6175",
-        "namedRerouteDeclaration": "966fa2b4-c0c5-73eb-81b0-a86930e55abc",
-        "namedRerouteUsage": "f3747161-d71b-4d1d-1ec4-c8bed1d3d29f",
-        "namedRerouteUsage2": "f6d8ba6d-2c84-4204-aa82-f99d1fdced30",
-        "namedRerouteDeclaration2": "d216ea28-63a0-0ead-8419-fd9377ef3f6a",
-        "namedRerouteUsage3": "d841564f-7007-7d58-00d6-18df59c904e4",
-        "namedRerouteDeclaration3": "e7d3a379-3905-60ed-8ad7-b9aa486ed05c",
-        "namedRerouteUsage4": "1d4d66bd-46c7-b621-461f-62909bcb5afd"
+        "Normalized Age": "966fa2b4-c0c5-73eb-81b0-a86930e55abc",
+        "Start → End": "d216ea28-63a0-0ead-8419-fd9377ef3f6a",
+        "Alpha Factor": "e7d3a379-3905-60ed-8ad7-b9aa486ed05c"
       }
     },
     "Thunder hit/Fast streaks/cpuSpriteRenderer": {
@@ -8381,7 +8234,7 @@
         "lengthVector3 = lengthVector3(renderParticle.velocity)",
         "multiply = lengthVector3 * 0.22",
         "add = multiply + 1",
-        "composeVector4 = composeVector4(r: 1, g: add, b: 1, a: 1)",
+        "composeVector4 = vector4(1, add, 1, 1)",
         "vector4ToVector2 = vector4ToVector2(composeVector4)",
         "multiplyVector2 = renderParticle.size * vector4ToVector2"
       ],

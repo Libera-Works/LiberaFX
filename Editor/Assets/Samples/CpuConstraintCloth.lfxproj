@@ -103,7 +103,7 @@
         "  particle.write(position: moveWithTheEmitter, color: tint, size: glowDiameter, life: particleLifetime, invMass: pinTheTopRowInvMass)",
         "}",
         "spawnIndexID1 = particleID.id - 1",
-        "place = composeVector4(r: centred, g: down, b: 0)",
+        "place = vector4(centred, down, 0)",
         "column = modulo(spawnIndexID1, 14)",
         "indexColumn = spawnIndexID1 - column",
         "row = indexColumn / 14",
@@ -166,7 +166,7 @@
       "code": [
         "update = particle.stageEvent()",
         "particleAttributes = particle.read()",
-        "gravityWind = composeVector4(r: 0, g: -9.81, b: wind)",
+        "gravityWind = vector4(0, -9.81, wind)",
         "positionLanes = breakVector3(particleAttributes)",
         "phaseAcross = positionLanes * 1.5",
         "phaseInTime = particleAttributes.age * 2",

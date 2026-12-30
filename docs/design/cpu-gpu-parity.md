@@ -264,7 +264,7 @@ worth having, and the project format would have to change after the RC. So d sho
 | What | Same | Another name | Gap | Signals | Other reason |
 | --- | --- | --- | --- | --- | --- |
 | Nodes in Spawn and Update | 152 | 10 | 16 | 11 | 12 |
-| Operators of a kernel | 55 | 25 | 1 | 0 | 0 |
+| Operators of a kernel | 56 | 25 | 1 | 0 | 0 |
 | Nodes in a Render Graph | 135 | 0 | 13 | 0 | 4 |
 | Render Particle of a sprite | 11 | 0 | 1 | 0 | 0 |
 | Attributes of a particle | 8 | 11 | 1 | 0 | 0 |
@@ -274,7 +274,7 @@ worth having, and the project format would have to change after the RC. So d sho
 | Settings, pins and Render Outputs of the cards that both have | 137 | 5 | 1 | 0 | 6 |
 | Settings and pins of the particle card | 11 | 10 | 0 | 1 | 4 |
 | Standard modules | 70 | 0 | 0 | 0 | 1 |
-| **Together** | 595 | 75 | 37 | 12 | 29 |
+| **Together** | 596 | 75 | 37 | 12 | 29 |
 
 ### Item 3: Inputs from the Effect Graph, ages and phase (#561)
 

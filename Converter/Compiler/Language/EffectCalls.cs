@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
 using LiberaFx.Models.Graph;
 
 namespace LiberaFx.Converter.Language;
@@ -7,7 +8,7 @@ namespace LiberaFx.Converter.Language;
 /// #395: the calls of the effect language. They come from the node definitions: the name of a call is the "call" of the definition, or made
 /// from its kind, and its pins are the ports and parameters. So a new node is in the language as soon as its definition is there.
 /// </summary>
-public static class EffectCalls
+public static partial class EffectCalls
 {
     /// <summary>The call of a node whose definition is missing and whose kind is no word: <c>unknown('kind', …)</c>.</summary>
     public const string Unknown = "unknown";
@@ -31,7 +32,7 @@ public static class EffectCalls
 
     /// <summary>What <c>input</c> or <c>capture</c> calls the type of an input of the graph: the end of its kind, or of its call where that is an enum. Null for another node.</summary>
     internal static string? TypeWord(GraphNodeDefinition definition, string prefix) => !definition.TypeName.StartsWith(prefix, StringComparison.Ordinal) ? null
-        : definition.Call is { } call && call.StartsWith(Lower(prefix) + ".", StringComparison.Ordinal) ? call[(prefix.Length + 1)..] : definition.TypeName[prefix.Length..];
+        : definition.Call is { } call && call.StartsWith(Lower(prefix) + ".", StringComparison.Ordinal) ? call[(prefix.Length + 1)..] : Scalar(definition.TypeName[prefix.Length..]);
 
     // ---- Renderers
 
@@ -63,12 +64,17 @@ public static class EffectCalls
     private static string Made(GraphNodeDefinition definition)
     {
         if (definition.Namespace != "LiberaFx") return definition.QualifiedName;
-        var name = definition.TypeName;
+        var name = Scalar(definition.TypeName);
         foreach (var (prefix, area) in Areas)
             if (name.Length > prefix.Length && name.StartsWith(prefix, StringComparison.Ordinal) && !char.IsLower(name[prefix.Length]))
                 return area + "." + Lower(name[prefix.Length..]);
         return Lower(name);
     }
+
+    /// <summary>One number is a Scalar in the text, as on the pins (<see cref="GraphNodeDefinition.DisplayPortType"/>): RandomFloat is randomScalar.</summary>
+    private static string Scalar(string name) => ScalarWord().Replace(name, "Scalar");
+    [GeneratedRegex("Float(?![a-z0-9]|X[0-9])")]
+    private static partial Regex ScalarWord();
 
     /// <summary>GPUNoise is gpuNoise, CurlNoise is curlNoise.</summary>
     internal static string Lower(string name)

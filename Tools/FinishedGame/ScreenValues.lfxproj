@@ -15,7 +15,7 @@
         "outputProperty3 = outputProperty(value: add3, name: 'PostProcess.Negative.Strength', valueType: .Float)",
         "add4 = 0.7 + 0",
         "outputProperty4 = outputProperty(value: add4, name: 'PostProcess.Vignette.Strength', valueType: .Float)",
-        "composeVector4 = composeVector4(r: 0.5, g: 0.2, b: 0.1, a: 1)",
+        "composeVector4 = vector4(0.5, 0.2, 0.1, 1)",
         "vector4ToColor = vector4ToColor(composeVector4)",
         "outputProperty5 = outputProperty(value: vector4ToColor, name: 'PostProcess.Flash.Color', valueType: .Color)"
       ],

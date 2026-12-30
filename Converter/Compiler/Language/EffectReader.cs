@@ -304,10 +304,13 @@ public static class EffectReader
 
         internal Guid KeyId(string path, string line, int index) => DerivedId(file.AssetId, $"{EffectFile.Path(path, line)}#key{index}");
 
-        internal Guid CommentId(string path, int index)
+        internal Guid CommentId(string path, int index) => FreeId($"{path}#comment{index}");
+        internal Guid PartId(string path, string line, string part) => FreeId($"{EffectFile.Path(path, line)}#{part}");
+
+        private Guid FreeId(string key)
         {
-            var id = DerivedId(file.AssetId, $"{path}#comment{index}");
-            for (var next = 2; !_ids.Add(id); next++) id = DerivedId(file.AssetId, $"{path}#comment{index}#{next}");
+            var id = DerivedId(file.AssetId, key);
+            for (var next = 2; !_ids.Add(id); next++) id = DerivedId(file.AssetId, $"{key}#{next}");
             return id;
         }
 
@@ -486,6 +489,7 @@ public static class EffectReader
                 LineForm.Infix => InfixDefinition(line.Word, owner),
                 LineForm.Input or LineForm.Capture => Typed(InputPrefix(line.Form, owner)),
                 LineForm.Signal => GraphNodeDefinition.Find(GraphNodeKind.InputSignal),
+                LineForm.Named => GraphNodeDefinition.Find(NamedValues.Declaration),
                 LineForm.Output => OutputDefinition("Float"), // the type follows from the value
                 LineForm.Value => GraphNodeDefinition.Find(line.Arguments[0].Value is LiteralOperand value ? value.Kind switch
                 {
@@ -620,11 +624,13 @@ public static class EffectReader
                 Add(new("name", "string", JsonSerializer.SerializeToElement(line.Name)), 1);
                 if (line.Word.Length > 0) Add(Choice(definition!.Parameters.First(item => item.Id == "valueType"), line.Word, line.WordColumn), line.WordColumn);
             }
+            if (line.Form == LineForm.Named)
+                Add(new(NamedValues.Name, "string", JsonSerializer.SerializeToElement(Text((text.Layout[row.Name] as JsonObject)?[NamedValues.Name]) is { } other && !string.IsNullOrWhiteSpace(other) ? other : line.Name)), 1);
             var index = -1;
             foreach (var argument in Arguments(row))
             {
                 index++;
-                var name = argument.Pin ?? (line.Form == LineForm.Infix ? index == 0 ? "a" : "b"
+                var name = argument.Pin ?? (line.Form == LineForm.Named ? NamedValues.In : line.Form == LineForm.Infix ? index == 0 ? "a" : "b"
                     : definition?.InputPorts is null || line.Form is not LineForm.Call ? definition?.Parameters.FirstOrDefault()?.Id is { } only && index == 0 ? Words.Pin(only) : null
                     : Pins().Positional(index));
                 if (argument.Value is WireOperand)
@@ -846,6 +852,7 @@ public static class EffectReader
             if (argument.Pin is not { } name)
             {
                 if (row.Line!.Form == LineForm.Output) return null;
+                if (row.Line.Form == LineForm.Named) return NamedValues.In;
                 if (row.Pins.Definition?.InputPorts is null)
                     return index == 0 ? null : throw LineParser.Error(argument.Column, "This node has one pin without a name.");
                 name = row.Pins.Positional(index)!;
@@ -910,9 +917,62 @@ public static class EffectReader
                 nodes.Add(node);
             }
             if (missing.Count > 0) Arrange(nodes, missing);
+            Uses(rows, nodes);
             Comments(nodes);
             var byId = rows.ToDictionary(row => row.Id, row => row.Pins.Definition);
             return new(nodes, EffectForm.Wires(nodes, _wires, node => byId.GetValueOrDefault(node.Id)));
+        }
+
+        /// <summary>
+        /// The cards that are no lines (<see cref="NamedValues"/>). Each takes over the wires to the pins that it leads to. One that leads to no pin of today is gone: whoever
+        /// reads the name now is wired to its line.
+        /// </summary>
+        private void Uses(Row[] rows, List<GraphNodeSnapshot> nodes)
+        {
+            var byId = rows.ToDictionary(row => row.Id);
+            foreach (var row in rows.Where(row => row.Closed is null))
+            {
+                if (text.Layout[row.Name] is not JsonObject place) continue;
+                var hidden = row.Kind == NamedValues.Declaration ? null : place[NamedValues.Hidden] as JsonObject;
+                if ((hidden ?? (row.Kind == NamedValues.Declaration ? place : null))?[NamedValues.Uses] is var listed && hidden is null && listed is null) continue;
+                var name = hidden is null ? LineNames.Parameter(row.Node, NamedValues.Name) : Text(hidden[NamedValues.Name]) is { } given && !string.IsNullOrWhiteSpace(given) ? given : row.Name;
+                string? port = NamedValues.Out;
+                if (hidden is not null)
+                    if (Text(hidden[NamedValues.From]) is { } from) port = from == "``" ? null : row.Pins.Output(from) ?? Words.Raw(from);
+                    else if (!row.Pins.First(false, out port)) continue;
+                if (name is null) continue;
+                var ends = new Dictionary<string, int>(StringComparer.Ordinal);
+                for (var index = 0; index < _wires.Count; index++)
+                    if (_wires[index] is var wire && wire.SourceNodeId == row.Id && wire.SourcePortId == port && byId.TryGetValue(wire.TargetNodeId, out var target) && target.Closed is null)
+                        ends.TryAdd(NamedValues.Pin(target.Name, target.Pins, wire.TargetPortId), index);
+                bool Take(JsonObject card, Guid id)
+                {
+                    var pins = (card[NamedValues.To] as JsonArray ?? []).Select(Text).OfType<string>().ToArray();
+                    var found = 0;
+                    foreach (var pin in pins)
+                        if (ends.Remove(pin, out var at))
+                        {
+                            _wires[at] = _wires[at] with { SourceNodeId = id, SourcePortId = NamedValues.Out };
+                            found++;
+                        }
+                    return found > 0 || pins.Length == 0;
+                }
+                GraphNodeSnapshot Card(GraphNodeKind kind, JsonObject card, Guid id) => NamedValues.Make(kind, id, name, Text(card["title"]), Number(card["x"]) ?? 0, Number(card["y"]) ?? 0);
+                var own = hidden is null ? row.Id : all.PartId(path, row.Name, NamedValues.Hidden);
+                var leads = hidden is not null && Take(hidden, own) && hidden[NamedValues.To] is JsonArray { Count: > 0 };
+                var uses = new List<GraphNodeSnapshot>();
+                var cards = listed as JsonArray ?? [];
+                for (var index = 0; index < cards.Count; index++)
+                    if (cards[index] is JsonObject use && all.PartId(path, row.Name, $"use{index}") is var id && Take(use, id)) uses.Add(Card(NamedValues.Usage, use, id));
+                // Nobody reads the name any more, and somebody did.
+                if (hidden is not null && !leads && uses.Count == 0 && (cards.Count > 0 || hidden[NamedValues.To] is JsonArray { Count: > 0 })) continue;
+                if (hidden is not null)
+                {
+                    nodes.Add(Card(NamedValues.Declaration, hidden, own));
+                    _wires.Add(new(row.Id, own, NamedValues.In, port));
+                }
+                nodes.AddRange(uses);
+            }
         }
 
         private static double? Number(JsonNode? node) => node is JsonValue value && value.GetValueKind() == JsonValueKind.Number && value.TryGetValue(out double number) && double.IsFinite(number) ? number : null;

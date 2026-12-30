@@ -30,6 +30,7 @@ public static class EffectForm
             nodes.Add(node.ChildGraph is { } child ? made with { ChildGraph = Of(child, known) } : made);
         }
         Follow(nodes, graph.Connections);
+        NamedValues.Order(nodes, NamedValues.Of(graph with { Nodes = nodes }));
         var wires = Wires(nodes, graph.Connections, node => Effective(node));
         nodes.AddRange(graph.Nodes.Where(node => node.Kind == GraphNodeKind.Comment).Select(node => node.Parameters is null ? node with { Parameters = [] } : node));
         return graph with { Nodes = nodes, Connections = wires };

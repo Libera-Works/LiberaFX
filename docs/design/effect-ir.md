@@ -61,8 +61,9 @@ A project stays one JSON file. Each graph has its text and its look:
 | --- | --- |
 | `name = call(argument, pin: value)` | one node; the name is its name in the file |
 | `name = a * b` | one node for each of `+ - * /`. Everything else is called by name |
+| `name = other` | a named reroute: a value with a name (`NamedValues.cs`) |
 | `call(…)` | a node whose value nobody can read (a renderer, Life Time) |
-| `name : input Float = 0` | an input of the graph, also a value that goes into a material |
+| `name : input Scalar = 0` | an input of the graph, also a value that goes into a material |
 | `name : capture Vector3` | an input that is fixed at the spawn |
 | `signal Name : WorldPosition` | a Signal from the game |
 | `output name = value` | an output of the graph |
@@ -124,9 +125,14 @@ samples give the same package bytes. A second print is the same text. Damaged te
 - **A name that is no plain word has backticks**, `` `Hit position (captured)` ``. Pins of a group have the name of their line in the graph inside, never an id.
 - **Names stand in place of ids** (a preparation for stage 5; the saved project and its packages keep their keys). They come from the definitions: a pin of a node inside is
   `gone.directionU`, the word of that node, or the `Call` of a port, such as the case `End:` of an enum; a renderer is its call, `rendererType: 'particle.spriteRenderer'`; a node of an enum is
-  `enumSelectFloat.LifecyclePhase`, its input `Phase : input LifecyclePhase`; an exposed value in `settings` names its `Line`. A name that could mean two things is not used, and that pin
+  `enumSelectScalar.LifecyclePhase`, its input `Phase : input LifecyclePhase`; an exposed value in `settings` names its `Line`. A name that could mean two things is not used, and that pin
   shows its id. A renderer or a pin that nobody knows keeps its id and its wires, and the reader says so.
-  Still shown (counted in the 105 samples): `link` of a particle parameter (14), `shared` of a point set of another file (2), and 8 names of reroutes that have an id in them (Candle Flame, Simple Flame).
+  Still shown (counted in the 105 samples): `link` of a particle parameter (14) and `shared` of a point set of another file (2).
+- **A named reroute is a name and no call** (user, 2026-12-30): `` `Flake noise` = noise.value ``, and the lines that read it say `` `Flake noise` ``. The cards that read it are no
+  lines; they stand in `layout` under the reroute (`uses`: place, title, and the pins `to` which each leads). A reroute that has the name of the very line it reads is no line either
+  (`reroute` in the layout of that line). Ids of these cards are not saved, as with comments. A card that no reroute belongs to, or that leads to a pin twice, stays a line, so nothing is lost.
+- **A vector of values is `vector3(x, y, z)`**, and `(1, 2, 3)` is the constant one, which has the call `constantVector3` where a line needs one. One number is a **Scalar** in every word of the
+  text, as on the pins of the cards: `input Scalar`, `randomScalar`, `selectScalar`.
 - **The order of wires, polymorphic types and missing lists of parameters** were kept in a block `today` until stage 5. Now `EffectForm.Of` gives a graph its one form (section 1.5).
 - **The state of a GPU particle is one value in `data`** until its kernels are nodes (#562).
 - A closed line gives its text back unchanged. Its place in an `on` is kept, and it is read again as soon as its neighbours let it.

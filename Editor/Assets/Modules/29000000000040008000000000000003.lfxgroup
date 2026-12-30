@@ -27,7 +27,7 @@
     "main": {
       "code": [
         "Direction : input Vector3",
-        "Speed : input Float",
+        "Speed : input Scalar",
         "speedScale = 1.0",
         "scaleSpeed = Speed * speedScale",
         "speedVector = scalarToVector3(scaleSpeed)",

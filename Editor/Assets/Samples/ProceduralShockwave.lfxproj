@@ -11,7 +11,7 @@
         "`Shock wave material` = material(texture0: Streaks, gone.red: howMuchIsGone, strength.red: strength, resolution: 256, blend: 'additive', emission: 1, doubleSided: true)",
         "howMuchIsGone = curve(time: ageSeconds)",
         "strength = curve(time: ageSeconds)",
-        "widthMetres = composeVector3(x: growth, y: 1, z: growth)",
+        "widthMetres = vector3(growth, 1, growth)",
         "growth = curve(time: ageSeconds)",
         "justAboveTheGround = transform(parent: ownerMatrix, position: (0, 0.05, 0), scale: widthMetres)",
         "ownerMatrix = ownerMatrix()",

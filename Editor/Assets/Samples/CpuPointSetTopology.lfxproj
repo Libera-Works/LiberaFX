@@ -315,7 +315,7 @@
         "integrateMotion = particle.integrateMotion(position: particleAttributes, velocity: drag, acceleration: (0, 0, 0), delta: particleAttributes.stepDelta)",
         "ageLife = particleAttributes.age / particleAttributes.life",
         "heat = 1 - ageLife",
-        "whiteHeatInTheAlpha = composeVector4(r: 1, g: 1, b: 1, a: heat)",
+        "whiteHeatInTheAlpha = vector4(1, 1, 1, heat)",
         "color_ = vector4ToColor(whiteHeatInTheAlpha)"
       ],
       "layout": {
@@ -467,7 +467,7 @@
         "velocityGravity = particle.integrateMotion(position: particleAttributes, velocity: particleAttributes.velocity, acceleration: (0, -1.5, 0), delta: particleAttributes.stepDelta)",
         "normalizeAge = group(Age: particleAttributes.age, Life: particleAttributes.life)",
         "fadeOutCurve = curve(time: normalizeAge)",
-        "tintAndOpacity = composeVector4(r: 1, g: 0.6, b: 0.2, a: fadeOutCurve)",
+        "tintAndOpacity = vector4(1, 0.6, 0.2, fadeOutCurve)",
         "particleColor = vector4ToColor(tintAndOpacity)",
         "on update {",
         "  particle.write(position: velocityGravity, velocity: velocityGravity.velocity, color: particleColor)",
@@ -504,8 +504,8 @@
     },
     "Sparks/update/normalizeAge": {
       "code": [
-        "Age : input Float = 0",
-        "Life : input Float = 1",
+        "Age : input Scalar = 0",
+        "Life : input Scalar = 1",
         "safeLife = max(Life, 1E-06)",
         "ageLife = Age / safeLife",
         "clamp01 = clamp(ageLife)",

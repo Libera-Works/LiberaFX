@@ -28,7 +28,7 @@
       "code": [
         "`Previous Velocity` : input Vector3",
         "Acceleration : input Vector3",
-        "`Delta Time (seconds)` : input Float",
+        "`Delta Time (seconds)` : input Scalar",
         "timeScale = 1.0",
         "scaleDeltaTime = `Delta Time (seconds)` * timeScale",
         "timeVector = scalarToVector3(scaleDeltaTime)",

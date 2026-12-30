@@ -24,7 +24,7 @@
       "code": [
         "x = curve()",
         "y = curve()",
-        "compose = composeVector4(r: x, g: y)",
+        "compose = vector4(x, y)",
         "toVec2 = vector4ToVector2(compose)",
         "output Value = toVec2"
       ],

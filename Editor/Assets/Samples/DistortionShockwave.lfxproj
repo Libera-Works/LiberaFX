@@ -147,7 +147,7 @@
         "startAt05M = grow6MOverTheLife + 0.5",
         "quadSize = scalarToVector2(startAt05M)",
         "fade10 = 1 - renderParticle.normalizedAge",
-        "whiteFadingAlpha = composeVector4(r: 1, g: 1, b: 1, a: fade10)",
+        "whiteFadingAlpha = vector4(1, 1, 1, fade10)",
         "ringColour = vector4ToColor(whiteFadingAlpha)"
       ],
       "layout": {

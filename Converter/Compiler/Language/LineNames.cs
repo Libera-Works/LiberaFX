@@ -19,7 +19,8 @@ internal static class LineNames
         var names = new string?[nodes.Count];
         var taken = new HashSet<string>(StringComparer.Ordinal);
         if (root) taken.Add(EffectFile.Main);
-        for (var index = 0; index < nodes.Count; index++)
+        // The name of a value that has nothing else is what everybody writes, so it goes before a name that a line only happens to have.
+        foreach (var index in Enumerable.Range(0, nodes.Count).OrderBy(index => nodes[index].Node.Kind != NamedValues.Declaration))
         {
             var (node, closed) = nodes[index];
             if ((known.GetValueOrDefault(node.Id) ?? (closed ? node.Name : null)) is { } name && !string.IsNullOrWhiteSpace(name) &&
@@ -49,10 +50,11 @@ internal static class LineNames
         int.TryParse(line.AsSpan(name.Length + (char.IsAsciiDigit(name[^1]) && line[name.Length] == '_' ? 1 : 0)), System.Globalization.NumberStyles.None, null, out var number) && line == Numbered(name, number);
 
     /// <summary>The name that a node has for others; null when its title is only for the reader.</summary>
-    private static string? Own(GraphNodeSnapshot node)
+    internal static string? Own(GraphNodeSnapshot node)
     {
         var kind = node.Kind;
         var name = kind == GraphNodeKind.InputSignal ? Parameter(node, "name") ?? node.Name
+            : kind == NamedValues.Declaration ? Parameter(node, NamedValues.Name)
             : GroupBoundarySchema.IsInput(kind) || GroupBoundarySchema.IsOutput(kind) || SpawnableGroupSchema.IsInput(kind) || SpawnableGroupSchema.IsOutput(kind) ||
               SpawnableGroupSchema.IsSignalInput(kind) || SpawnableGroupSchema.IsSignalOutput(kind) || kind.Value.StartsWith("CpuParticleInput", StringComparison.Ordinal) ||
               kind.Value.StartsWith("SpawnInput", StringComparison.Ordinal) || IsFoundByName(kind) ? node.Name : null;

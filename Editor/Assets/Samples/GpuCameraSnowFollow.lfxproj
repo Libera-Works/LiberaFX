@@ -689,7 +689,7 @@
         "add = emitterRate + initialBurst",
         "output `Spawn requests` = add2",
         "Burst : input Signal",
-        "`Burst count` : input Float = 1200",
+        "`Burst count` : input Scalar = 1200",
         "on Burst {",
         "  burst = burst(value: `Burst count`)",
         "}",

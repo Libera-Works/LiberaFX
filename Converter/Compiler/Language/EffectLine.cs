@@ -13,6 +13,8 @@ internal enum LineForm
     Infix,
     /// <summary><c>name = 1.6</c></summary>
     Value,
+    /// <summary><c>name = line.pin</c>: a value gets a name (<see cref="NamedValues"/>).</summary>
+    Named,
     /// <summary><c>name : input Float = 0</c></summary>
     Input,
     /// <summary><c>name : capture Vector3</c></summary>
@@ -216,8 +218,7 @@ internal sealed class LineParser
         var left = Operand();
         var sign = Now;
         if (sign.Kind == Kind.End)
-            return left is LiteralOperand ? new(LineForm.Value, name, "", start, [new(null, left, start)])
-                : throw Error(start, "The line only gives a value another name. Use the first name where the value is needed.");
+            return new(left is LiteralOperand ? LineForm.Value : LineForm.Named, name, "", start, [new(null, left, start)]);
         if (!IsOperator(sign)) throw Wrong($"+, -, * or / is expected; here is {sign}.");
         _at++;
         var at = Now.Column;

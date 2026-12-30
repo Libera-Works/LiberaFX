@@ -60,12 +60,15 @@ flashRed = hitPulse10 * 3
 
 - **数値**はそのまま書きます（例：`1.6`）。
 - **ベクトル**は丸括弧で囲みます（例：`(0, 7.4, 0)`）。
+- **ほかの値から作るベクトル**は `vector2(x, y)`、`vector3(x, y, z)`、`vector4(x, y, z, w)` です（例：`vector3(sideways, 0, forward)`）。
+- **1 つの数値**は、型や呼び出し名では `Scalar` と書きます（例：`input Scalar`、`randomScalar(...)`）。
 - **真偽値**は `true` と `false` です。
 - **文字列**はシングルクォートで囲みます（例：`'additive'`）。
-- **選択肢**は先頭にドットを付けます（例：`.Float`）。
+- **選択肢**は先頭にドットを付けます（例：`.Loop`）。
 - **引数**は順番で渡すことも、ピン名を付けて渡すこともできます（例：`rate: 160`）。
 - **複数の出力があるノード**は、ドットで出力を指定します（例：`particleAttributes.velocity`）。ドットを省くと、最初の出力を読みます。
 - **スペースを含む名前**はバッククォートで囲みます（例：`` `Glow material` ``）。
+- **名前付きリルート**は名前だけです。`` `Wind speed` = speed `` で値に別の名前が付き、ほかの行から `` `Wind speed` `` で読めます。読む側に置いたカードはコードには出ず、`"layout"` に入ります。
 - **四則演算**の `+`・`-`・`*`・`/` は、それぞれ 1 つのノードです。それ以外のノードは名前で呼び出します。各ノードの呼び出し名は、保存したプロジェクトファイルで確認できます。
 - **読み取れる値を持たないノード**には、先頭の名前も `=` も要りません。同じ種類がいくつもあるときは、`outputProperty2 = outputProperty(...)` のように名前が付きます。
 
@@ -95,8 +98,8 @@ particleLifetime = 1.6
 同じ `CpuFountain` サンプルにあるグループ `normalizeAge` の中身です。
 
 ```text
-Age : input Float = 0
-Life : input Float = 1
+Age : input Scalar = 0
+Life : input Scalar = 1
 safeLife = max(Life, 1E-06)
 ageLife = Age / safeLife
 clamp01 = clamp(ageLife)
@@ -109,7 +112,7 @@ output `Normalized Age` = clamp01
 normalizeAge = group(Age: particleAttributes.age, Life: particleAttributes.life)
 ```
 
-- `Age : input Float = 0` と `Life : input Float = 1` は、グループの入力ピンと型、既定値を表します。
+- `Age : input Scalar = 0` と `Life : input Scalar = 1` は、グループの入力ピンと型、既定値を表します。
 - **型を書くのは、入力と、ゲームから来る Signal だけです。** それ以外の行の型は、ノードとワイヤーから自動的に決まります。
 - ``output `Normalized Age` = clamp01`` は、グループの計算結果を外部へ出力します。
 - 外側のグラフでは `group(...)` でグループを呼び出し、入力ピンに名前で値をつなぎます。
@@ -135,8 +138,8 @@ normalizeAge = group(Age: particleAttributes.age, Life: particleAttributes.life)
 ```json
 "Fountain/update/normalizeAge": {
   "code": [
-    "Age : input Float = 0",
-    "Life : input Float = 1",
+    "Age : input Scalar = 0",
+    "Life : input Scalar = 1",
     "safeLife = max(Life, 1E-06)"
   ],
   "layout": { "safeLife": { "x": 330, "y": 0, "title": "Safe life" } }
@@ -177,9 +180,11 @@ Carina はノードグラフのテキスト表現そのものであり、それ�
 | --- | --- |
 | `name = call(argument, pin: value)` | `name` というノード。位置指定の引数とピン名指定の引数を持つ呼び出し。 |
 | `name = a * b` | 四則演算ノード 1 つ（`+`・`-`・`*`・`/`）。 |
+| `name = other` | 名前付きリルート。値に別の名前を付けます。 |
+| `name = vector3(x, y, z)` | 3 つの値から作るベクトル（`vector2`・`vector4` も同じ）。 |
 | `call(...)` | 読み取れる値を持たないノード。名前は要りません。 |
 | `name.output` | 複数出力を持つノードの特定の出力（ドットを省くと最初の出力）。 |
-| `name : input Float = 0` | 型と既定値を持つグループの入力。 |
+| `name : input Scalar = 0` | 型と既定値を持つグループの入力。 |
 | `output name = value` | 値を外へ出すグループの出力。 |
 | `on name { ... }` | イベント `name` が起きたときに上から順に実行する処理。 |
 | `` `a name with spaces` `` | スペースを含む名前。 |

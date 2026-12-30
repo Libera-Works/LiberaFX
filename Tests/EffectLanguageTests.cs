@@ -19,6 +19,9 @@ internal static class EffectLanguageTests
         EveryNode();
         WrittenByHand();
         Errors();
+        NamedValue();
+        NameOfItsOwnLine();
+        Vectors();
         UnknownNode();
         PinsOfNodesInside();
         PinsThatCouldMeanTwoThings();
@@ -148,7 +151,7 @@ internal static class EffectLanguageTests
         {
             ("wind = nothing(1)", 8, "value needs the name"), ("wind = clamp(speeed)", 14, "'speeed'"), ("wind = clamp(speed", 19, "missing"),
             ("wind = clamp(speed) * 2", 21, "too much"), ("wind = speed * 2 * 3", 18, "line of its own"), ("wind = clamp(speed, max(speed, 1))", 21, "line of its own"),
-            ("wind = speed", 8, "another name"), ("wind = clamp(speed, q: 1)", 21, "no q"), ("wind = clamp(speed, q: speed)", 21, "no pin q"), ("wind = clamp(a: 'text')", 17, "a number"),
+            ("wind = speed", 0, ""), ("wind = clamp(speed, q: 1)", 21, "no q"), ("wind = clamp(speed, q: speed)", 21, "no pin q"), ("wind = clamp(a: 'text')", 17, "a number"),
             ("wind = clamp(a: 1, a: 2)", 23, "two values"), ("wind = clamp(a: speed, a: speed)", 27, "a wire already"), ("wind = 1.6.2", 8, "no number"), ("wind = 01", 8, "no number"),
             ("wind = 1e999", 8, "too large"), ("wind = 'text", 8, "closing"), ("wind = \"text\"", 8, "single quotes"), ("wind = (1, 2, 3, 4, 5)", 8, "not 5"), ("wind = (1, speed)", 12, "Only numbers"),
             ("wind", 1, "no line"), ("= 5", 1, "no line"), ("speed = 5", 1, "taken by line 1"), ("wind : input Nothing", 14, "'Nothing'"), ("wind : output Float", 8, "'input' or 'capture'"),
@@ -191,6 +194,82 @@ internal static class EffectLanguageTests
         Require(wrong.Problems.Any(item => item.Line == 2), "A wrong type is not said.");
         var open = EffectReader.Read(File("signal Hit", "on Hit {", "  outputSignal(name: 'Echo')"));
         Require(open.Problems.Any(item => item.Line == 2 && item.Message.Contains('}')) && open.Graph.Connections.Count == 1, "A missing } is not said.");
+    }
+
+    /// <summary>A named reroute is a name in the text, and its cards stand in the layout (NamedValues).</summary>
+    private static void NamedValue()
+    {
+        var read = EffectReader.Read(File("speed = 1.6", "`Wind speed` = speed", "a1 = max(`Wind speed`, 1)", "a2 = max(a: `Wind speed`, b: `Wind speed`)"));
+        Require(read.Problems.Count == 0 && read.Graph.Nodes.Count == 4 && read.Graph.Connections.Count == 4, $"A name for a value is not read: {read.Problems.FirstOrDefault()}");
+        var named = read.Graph.Nodes.Single(node => node.Kind.Value == "NamedRerouteDeclaration");
+        Require(named.Parameters is [{ Id: "name" } name] && name.Value.GetString() == "Wind speed", "The reroute has not the name of its line.");
+        RoundTrip(read.Graph, "A name for a value");
+
+        // One card for a1, one for both pins of a2, one that nobody reads and one that no declaration belongs to.
+        GraphNodeSnapshot Use(int number, string of) => new(new($"39500000-0000-4000-8000-0000000000a{number}"), new("NamedRerouteUsage"), "Named Reroute Usage", number * 10, 5, named.PortType, named.PortCategory,
+            Parameters: [new("name", "string", JsonSerializer.SerializeToElement(of))]) { IsPolymorphic = named.IsPolymorphic };
+        var uses = new[] { Use(1, "Wind speed"), Use(2, "Wind speed"), Use(3, "Wind speed"), Use(4, "Nobody") };
+        Guid Id(string line) => read.Graph.Nodes.Single(node => node.Name == line).Id;
+        var graph = read.Graph with
+        {
+            Nodes = [uses[1], .. read.Graph.Nodes, uses[0], uses[2], uses[3]],
+            Connections = [.. read.Graph.Connections.Select(wire => wire.SourceNodeId != named.Id ? wire : wire with { SourceNodeId = wire.TargetNodeId == Id("a1") ? uses[0].Id : uses[1].Id })]
+        };
+        RoundTrip(graph, "Cards that read a name");
+        var text = EffectPrinter.Print(graph).Graphs[EffectFile.Main];
+        Require(text.Code.Contains("`Wind speed` = speed") && text.Code.Contains("a1 = max(`Wind speed`, 1)") && text.Code.Contains("a2 = max(`Wind speed`, `Wind speed`)"), $"The cards stand in the code:\n{string.Join('\n', text.Code)}");
+        Require(text.Code.Count(line => line.Contains("namedReroute", StringComparison.Ordinal)) == 1 && ((JsonArray)text.Layout["Wind speed"]!["uses"]!).Count == 3, "A card is lost, or one that belongs to nobody is no line.");
+
+        // Somebody writes the text: a pin that reads something else leaves its card, and a card without pins goes.
+        var file = EffectPrinter.Print(graph);
+        var code = file.Graphs[EffectFile.Main].Code;
+        code[code.IndexOf("a1 = max(`Wind speed`, 1)")] = "a1 = max(speed, 1)";
+        var changed = EffectReader.Read(EffectFile.Read(file.Write()));
+        Require(!changed.HasClosedLines && changed.Graph.Nodes.Count == graph.Nodes.Count - 1 && changed.Graph.Connections.Count == graph.Connections.Count, $"A changed line does not leave its card: {changed.Graph.Nodes.Count} of {graph.Nodes.Count} cards, {changed.Graph.Connections.Count} of {graph.Connections.Count} wires. {changed.Problems.FirstOrDefault()}");
+        RoundTrip(changed.Graph, "A changed line");
+
+        // Two declarations of one name: the first one has it, and both keep it.
+        var second = named with { Id = new("39500000-0000-4000-8000-0000000000b1") };
+        var twice = graph with { Nodes = [.. graph.Nodes, second], Connections = [.. graph.Connections, read.Graph.Connections.First(wire => wire.TargetNodeId == named.Id) with { TargetNodeId = second.Id }] };
+        var again = RoundTrip(twice, "Two reroutes of one name");
+        Require(again.Graph.Nodes.Count(node => node.Kind == named.Kind && node.Parameters![0].Value.GetString() == "Wind speed") == 2, "One of two reroutes has another name.");
+    }
+
+    /// <summary>A reroute with the name of the line that it reads is no line of its own.</summary>
+    private static void NameOfItsOwnLine()
+    {
+        var read = EffectReader.Read(File("place : input Vector3 = (0, 0, 0)", "other = max(place, 1)", "third = max(place, 2)", "fourth = max(place, 3)"));
+        var place = read.Graph.Nodes.Single(node => node.Name == "place");
+        var named = NamedValues.Make(NamedValues.Declaration, new("39500000-0000-4000-8000-0000000000c1"), "place", null, 10, 20);
+        var use = NamedValues.Make(NamedValues.Usage, new("39500000-0000-4000-8000-0000000000c2"), "place", "From far away", 30, 40);
+        Guid Id(string line) => read.Graph.Nodes.Single(node => node.Name == line).Id;
+        var port = read.Graph.Connections[0].SourcePortId;
+        var graph = read.Graph with
+        {
+            Nodes = [named, use, .. read.Graph.Nodes],
+            Connections = [new(place.Id, named.Id, "in", port), .. read.Graph.Connections.Select(wire => wire.TargetNodeId == Id("other") ? wire with { SourceNodeId = named.Id, SourcePortId = "out" }
+                : wire.TargetNodeId == Id("third") ? wire with { SourceNodeId = use.Id, SourcePortId = "out" } : wire)]
+        };
+        RoundTrip(graph, "A reroute with the name of its line");
+        var file = EffectPrinter.Print(graph);
+        var code = file.Graphs[EffectFile.Main].Code;
+        Require(code.Count == 4 && code.Contains("other = max(place, 1)") && code.Contains("third = max(place, 2)"), $"The reroute is a line of its own:\n{string.Join('\n', code)}");
+        for (var index = 0; index < code.Count; index++) code[index] = code[index].Replace("max(place, 1)", "max(1, 1)").Replace("max(place, 2)", "max(2, 2)");
+        var alone = EffectReader.Read(EffectFile.Read(file.Write()));
+        Require(!alone.HasClosedLines && alone.Graph.Nodes.Count == 4 && alone.Graph.Connections.Count == 1, "A name that nobody reads keeps its cards.");
+        // Another first reroute has the name, so this one is a line, and both stay.
+        RoundTrip(graph with { Nodes = [named with { Id = new("39500000-0000-4000-8000-0000000000c3") }, .. graph.Nodes] }, "A name that another reroute has");
+    }
+
+    private static void Vectors()
+    {
+        var read = EffectReader.Read(File("speed = 1.6", "place = vector3(speed, 0, speed)", "tint = vector4(1, speed, 0, 1)", "flat = vector2(x: speed, y: 2)", "still = (1, 2, 3)"));
+        Require(read.Problems.Count == 0 && read.Graph.Connections.Count == 4, $"A vector is not made of its lanes: {read.Problems.FirstOrDefault()}");
+        Require(read.Graph.Nodes.Select(node => node.Kind.Value).SequenceEqual(["Float", "ComposeVector3", "ComposeVector4", "ComposeVector2", "FloatX3"]), "A vector is another node.");
+        var code = EffectPrinter.Print(RoundTrip(read.Graph, "Vectors").Graph).Graphs[EffectFile.Main].Code;
+        Require(code.Contains("place = vector3(speed, 0, speed)") && code.Contains("tint = vector4(1, speed, 0, 1)") && code.Contains("flat = vector2(speed, 2)"), $"A vector is not written with its lanes in order:\n{string.Join('\n', code)}");
+        var wrong = EffectReader.Read(File("speed = 1.6", "place = vector2(speed, 0, speed)"));
+        Require(wrong.HasClosedLines, "A lane too many is taken.");
     }
 
     private static void UnknownNode()
@@ -317,7 +396,7 @@ internal static class EffectLanguageTests
         foreach (var (path, graph) in file.Graphs)
         {
             foreach (var line in graph.Code.Where(line => NodePins.IsId(line) || System.Text.RegularExpressions.Regex.IsMatch(line, @"\.p[0-9]+: |\bcase_m?[0-9]+: ")))
-                Require(line.Contains("image.particleParam(", StringComparison.Ordinal) || line.Contains("pointSet.externalPoints(", StringComparison.Ordinal) || line.Contains("namedReroute", StringComparison.Ordinal),
+                Require(line.Contains("image.particleParam(", StringComparison.Ordinal) || line.Contains("pointSet.externalPoints(", StringComparison.Ordinal),
                     $"{sample}, {path}: a line shows an id: {line}");
             Require(EffectReader.Targets(graph.Settings).All(target => !target.ContainsKey("NodeId")), $"{sample}, {path}: an exposed value shows the id of its node.");
         }
@@ -383,7 +462,7 @@ internal static class EffectLanguageTests
         // Each enum has its own words, and a call or an input of the graph gives the same node again.
         foreach (var kind in GraphEnumDefinition.All.Keys.SelectMany(id => new[] { GraphEnumBranchSchema.ValueKind(id), GraphEnumBranchSchema.GroupInputKind(id), GraphEnumBranchSchema.GroupOutputKind(id) }))
             Require(EffectCalls.Name(new(kind)) is { } call && call.Contains('.') && EffectCalls.Find(call)?.Kind.Value == kind, $"{kind} has no call that leads back to it.");
-        var file = File("choice = group(Phase: phase)", "phase = enumValue.LifecyclePhase(value: .Loop)", "speed = enumSelectFloat.LifecyclePhase(selector: phase, Start: number, End: number)", "number = 2");
+        var file = File("choice = group(Phase: phase)", "phase = enumValue.LifecyclePhase(value: .Loop)", "speed = enumSelectScalar.LifecyclePhase(selector: phase, Start: number, End: number)", "number = 2");
         file.Graphs["choice"] = new() { Code = ["Phase : input LifecyclePhase = .End"] };
         var read = Unchanged(file, "Enums");
         Require(read.Problems.Count == 0 && read.Graph.Connections.Count == 4, $"Enums: {read.Problems.FirstOrDefault()}");
@@ -488,14 +567,20 @@ internal static class EffectLanguageTests
     private static string Cut(string text) => text.Length <= 400 ? text : text[..400] + "…";
     private static bool Same(GraphSnapshot left, GraphSnapshot right) => JsonSerializer.Serialize(Bare(left), Json) == JsonSerializer.Serialize(Bare(right), Json);
 
-    /// <summary>Without the ids that are not saved, those of comments and of the keys of curves.</summary>
-    internal static GraphSnapshot Bare(GraphSnapshot graph) => graph with
+    /// <summary>Without the ids that are not saved, those of comments, of the keys of curves and of the cards that are no lines.</summary>
+    internal static GraphSnapshot Bare(GraphSnapshot graph)
     {
-        Nodes = graph.Nodes.Select(node => EffectForm.WithKeys(node, _ => Guid.Empty) with
+        var uses = NamedValues.Of(graph).Keys.ToHashSet();
+        var ids = graph.Nodes.Where(node => uses.Contains(node.Id)).Select((node, index) => (node.Id, index)).ToDictionary(item => item.Id, item => new Guid(item.index + 1, 0, 0, new byte[8]));
+        return graph with
         {
-            Id = node.Kind == GraphNodeKind.Comment ? Guid.Empty : node.Id, ChildGraph = node.ChildGraph is { } child ? Bare(child) : null
-        }).ToArray()
-    };
+            Nodes = graph.Nodes.Select(node => EffectForm.WithKeys(node, _ => Guid.Empty) with
+            {
+                Id = node.Kind == GraphNodeKind.Comment ? Guid.Empty : ids.GetValueOrDefault(node.Id, node.Id), ChildGraph = node.ChildGraph is { } child ? Bare(child) : null
+            }).ToArray(),
+            Connections = graph.Connections.Select(wire => wire with { SourceNodeId = ids.GetValueOrDefault(wire.SourceNodeId, wire.SourceNodeId), TargetNodeId = ids.GetValueOrDefault(wire.TargetNodeId, wire.TargetNodeId) }).ToArray()
+        };
+    }
 
     private static void Refused(Action action, string message)
     {

@@ -25,7 +25,7 @@
         "x = curve()",
         "y = curve()",
         "z = curve()",
-        "compose = composeVector4(r: x, g: y, b: z)",
+        "compose = vector4(x, y, z)",
         "toVec3 = vector4ToVector3(compose)",
         "output Value = toVec3"
       ],
