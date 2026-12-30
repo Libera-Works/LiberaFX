@@ -155,3 +155,10 @@
 - `Tools/Measure-GraphOpening.py` compares builds; let them take turns. What measures must not walk through the controls of all cards after each step: that was part of an apparent loss of 1.3 to 1.4 times.
 - Making cards beforehand in idle time gained nothing in a release build.
 - Open: the longest pause of a first visit is about 0.1 s, and about half of it is the garbage collector. Only fewer controls in a card make that smaller; another size of its first generation did not in a short trial.
+
+## Formula in a number field (#621, after the release)
+
+- **A number field takes numbers only until its row is switched to a formula (user, 2026-12-30).** One `fx` button for each row, never one for each of X, Y, Z and W. *Why:* numbers and text always mixed confuse, and four buttons in a row are a nuisance.
+- **No curve inside the field (user, 2026-12-30, from a mock-up).** *Why:* it is in the way of the text. A small curve stands below, beside the value now, only while the row is hovered or edited.
+- **Values are shown by the digits that count, at any size (user, 2026-12-30):** 5273, 5.88, 0.00038, never 0.00 for a small one. Each axis has a scale of its own with its range as numbers, and a colour may go above 1.
+- Proposed with it, not decided: `=` typed in one component makes a formula of that one alone; while a formula is wrong, the last good one plays on.
