@@ -118,10 +118,8 @@ namespace LiberaFx.Unity
         {
             if (hooked) return;
             hooked = true;
-            Application.quitting += Trim;
-#if UNITY_EDITOR
-            UnityEditor.AssemblyReloadEvents.beforeAssemblyReload += Trim;
-#endif
+            Application.quitting += Trim; // in the editor: Play ends
+            LiberaGpuRetirement.Ending += Trim; // the last fluids of a game come back after that
         }
 
         private static LiberaFluidGrid Allocate(LiberaFluidGridKey key)
