@@ -60,6 +60,16 @@ namespace LiberaFx.Unity
         static Shader shader;
         static double resolution;
 
+        static LiberaFxFakeLights() => LiberaGpuRetirement.Ending += () =>
+        {
+            foreach (var view in views.Values)
+            {
+                view.buffer?.Release();
+                view.counts?.Release();
+            }
+            views.Clear();
+        };
+
         // Verification: how many passes were recorded since the start.
         internal static int RecordedPasses { get; private set; }
 

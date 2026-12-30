@@ -24,6 +24,9 @@ namespace LiberaFx.Unity
         /// could wait, so what is held goes now, and what retires from here on goes at once. Effects may still be alive.</summary>
         internal static bool Ended { get; private set; }
 
+        /// <summary>What a static class keeps on the GPU goes here: nobody else releases it before the scripts are gone.</summary>
+        internal static event Action Ending;
+
 #if !UNITY_EDITOR
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void EndWithThePlayer() => Application.quitting += End;
@@ -34,6 +37,7 @@ namespace LiberaFx.Unity
             Ended = true;
             foreach (var item in new List<Held>(held)) Finish(item);
             LiberaGpuPool.Trim(true);
+            Ending?.Invoke();
         }
 
         static void Finish(Held item)

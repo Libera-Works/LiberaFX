@@ -27,6 +27,7 @@ namespace LiberaFx.Unity.Editor
         const string RootName = "LIBERA FX preview";
         const string ScenePath = "Assets/LiberaFxScenePreviewCheck.unity";
         static readonly List<string> failures = new List<string>();
+        static int others; // effects that play since before, from another verification in the same editor
 
         public static void Run()
         {
@@ -75,10 +76,10 @@ namespace LiberaFx.Unity.Editor
             effect.EffectCameraOverride = camera;
             owner.SetActive(true);
             Require(effect.Play() == NativeResult.Ok, label + ": " + effect.LastError);
-            Check(LiberaFxEditModeEffects.Count == 1, label + ": an effect that plays in edit mode is known.");
+            Check(LiberaFxEditModeEffects.Count == others + 1, label + ": an effect that plays in edit mode is known.");
             Object.DestroyImmediate(owner);
             LiberaFxEditModeEffects.ReleaseDestroyed(); // the editor does it in its next update
-            Check(LiberaFxEditModeEffects.Count == 0 && effect.PlayingHost == null, label + ": a deleted effect was not released.");
+            Check(LiberaFxEditModeEffects.Count == others && effect.PlayingHost == null, label + ": a deleted effect was not released.");
             Object.DestroyImmediate(asset);
             Object.DestroyImmediate(bindings);
         }
@@ -87,6 +88,8 @@ namespace LiberaFx.Unity.Editor
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             LiberaFxLodViews.Reset();
+            LiberaFxEditModeEffects.ReleaseDestroyed();
+            others = LiberaFxEditModeEffects.Count;
             var camera = MakeSceneViewCamera();
             var link = new LiberaFxTestPreviewLink();
             var preview = link.Preview;
@@ -148,7 +151,7 @@ namespace LiberaFx.Unity.Editor
                 if (gameObject.name.StartsWith("LIBERA FX", StringComparison.Ordinal)) left++;
             Check(left == 0, label + ": Dispose left " + left + " preview GameObjects.");
             // In edit mode Unity calls no OnDestroy, so the buffers of an effect stay unless somebody releases them.
-            Check(LiberaFxEditModeEffects.Count == 0, label + ": " + LiberaFxEditModeEffects.Count + " effects of the preview were not released.");
+            Check(LiberaFxEditModeEffects.Count == others, label + ": " + (LiberaFxEditModeEffects.Count - others) + " effects of the preview were not released.");
             PlayAndDelete(package, camera, label);
             Object.DestroyImmediate(camera.gameObject);
         }

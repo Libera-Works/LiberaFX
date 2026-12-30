@@ -29,6 +29,7 @@ namespace LiberaFx.Unity.Editor
             GameObject secondObject = null;
             GameObject thirdObject = null;
             Material material = null;
+            var code = 1;
             try
             {
                 Require(SystemInfo.graphicsDeviceType == GraphicsDeviceType.Direct3D11,
@@ -113,21 +114,21 @@ namespace LiberaFx.Unity.Editor
                     "\nDevice: " + SystemInfo.graphicsDeviceName +
                     "\nAPI: " + SystemInfo.graphicsDeviceType +
                     "\nFractional spawn cursor, independent buffers, local GPU age and per-scope seed (same seed repeats, CPU rule): passed\n");
-                LiberaVerification.End(0);
+                code = 0;
             }
             catch (Exception error)
             {
                 File.WriteAllText(OutputPath(), "FAIL\n" + error);
                 Debug.LogException(error);
-                LiberaVerification.End(1);
             }
             finally
             {
-                if (firstObject != null) UnityEngine.Object.DestroyImmediate(firstObject);
-                if (secondObject != null) UnityEngine.Object.DestroyImmediate(secondObject);
-                if (thirdObject != null) UnityEngine.Object.DestroyImmediate(thirdObject);
+                if (firstObject != null) LiberaFxEditModeEffects.Destroy(firstObject); // edit mode calls no OnDestroy
+                if (secondObject != null) LiberaFxEditModeEffects.Destroy(secondObject);
+                if (thirdObject != null) LiberaFxEditModeEffects.Destroy(thirdObject);
                 if (material != null) UnityEngine.Object.DestroyImmediate(material);
             }
+            LiberaVerification.End(code);
         }
 
         // The CPU's rule (Core/Source/Math/LbRandomMath.h), written out so the GPU is checked against it.

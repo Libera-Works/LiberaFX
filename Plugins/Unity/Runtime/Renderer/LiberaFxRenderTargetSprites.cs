@@ -55,7 +55,11 @@ namespace LiberaFx.Unity
             if (gpu) material.EnableKeyword("LIBERA_GPU_SPRITE");
             if (procedural == null)
             {
-                rowsStandIn ??= new ComputeBuffer(1, 16);
+                if (rowsStandIn == null)
+                {
+                    rowsStandIn = new ComputeBuffer(1, 16);
+                    LiberaGpuRetirement.Ending += rowsStandIn.Release;
+                }
                 properties.SetBuffer(RowsId, rowsStandIn);
             }
         }
