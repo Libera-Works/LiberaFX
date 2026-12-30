@@ -1,4 +1,4 @@
-extends "res://fluid_2d_gpu_smoke.gd"
+extends "res://fluid_smoke.gd"
 
 # Fluid grid pool (#123, docs/design/fluid-prealloc.md): LiberaFxFluidPool.prewarm allocates a package's
 # grid sets before play; playing it then reuses them (no new allocation), stopping returns them, trim frees

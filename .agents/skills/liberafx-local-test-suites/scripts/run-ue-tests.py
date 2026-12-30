@@ -131,7 +131,9 @@ def renderer_tests(renderer: str) -> list[str]:
     """The tests that the definition of Unreal names for what it says about this renderer."""
     definition = json.loads((Path(__file__).resolve().parents[4] / 'Editor/Assets/Engines/unreal.json').read_text(encoding='utf-8'))
     features = next(entry for entry in definition['renderers'] if entry['id'] == renderer).get('features', {})
-    return sorted({cell['check'].partition(':')[2] for cell in features.values() if cell.get('from') == 'run'})
+    checks = [cell['check'].partition(':') for cell in features.values() if cell.get('from') == 'run']
+    # #602: the shared tests are played by one test of Unreal, and wrong_answers judges each of them.
+    return sorted({'Libera.EngineTests' if kind == 'shared' else name for kind, _, name in checks})
 
 
 def editor_arguments(options: argparse.Namespace) -> list[str]:

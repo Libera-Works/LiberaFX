@@ -1,4 +1,4 @@
-extends "res://fluid_2d_gpu_smoke.gd"
+extends "res://fluid_smoke.gd"
 
 
 func run() -> void:

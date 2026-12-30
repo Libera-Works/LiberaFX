@@ -760,10 +760,26 @@ def left_over(folder: Path) -> None:
         check('LEFT OVER, stopped' in said.getvalue(), f'Left over: the log names it ({how}): {said.getvalue()}')
 
 
+def scripts_of_smokes(_: Path) -> None:
+    """A smoke that is taken out must not take a file with it that another smoke still extends, loads or copies (#602)."""
+    there = {file.name for file in [*GODOT_TESTS.rglob('*.gd'), *GODOT_TESTS.parent.glob('*.gd')]}
+    missing = [f'{file.name} names {name}' for file in GODOT_TESTS.glob('*.gd')
+               for name in re.findall(r'(?:^extends |\b(?:pre)?load\()"res://(\w+\.gd)"', file.read_text(encoding='utf-8-sig'), re.MULTILINE) if name not in there | {'node.gd'}]   # globals_picker_editor.gd writes that one itself
+    smokes = json.loads((GODOT_TESTS / 'smokes.json').read_text(encoding='utf-8-sig'))['smokes']
+    missing += [f"{name} copies {file['from']}" for name, entry in smokes.items() for file in entry.get('repoFiles', []) if not (paths.REPOSITORY / file['from']).exists()]
+    check(bool(there) and not missing, f'Godot: files that smokes need are not there: {missing}')
+
+
+def renderers_of_unreal(_: Path) -> None:
+    """The definition names the shared tests by their own names; Unreal plays them all in one test."""
+    names = load(SCRIPTS / 'run-ue-tests.py').renderer_tests('forward')
+    check('Libera.EngineTests' in names and all(name.startswith('Libera.') for name in names), f'Unreal: the tests of a renderer are {names}')
+
+
 def main() -> int:
     root = Path(tempfile.mkdtemp(prefix='liberafx-runners-', dir=paths.scratch_root()))
     try:
-        for case in (memory_numbers, waits_for_memory, left_over, godot, unity, unity_lost_memory, unity_shards, unity_staging, unreal, unreal_staging, dotnet, fixture_writers, fixture_second_attempt, gpu_canonical):
+        for case in (memory_numbers, waits_for_memory, left_over, godot, unity, unity_lost_memory, unity_shards, unity_staging, unreal, unreal_staging, dotnet, fixture_writers, fixture_second_attempt, gpu_canonical, scripts_of_smokes, renderers_of_unreal):
             (root / case.__name__).mkdir()
             case(root / case.__name__)
     finally:
