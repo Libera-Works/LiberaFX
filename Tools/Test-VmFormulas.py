@@ -148,7 +148,7 @@ class Formulas(unittest.TestCase):
         cpu = tool.render_constraint_cpu(functions)
         gpu = tool.render_constraint_gpu(functions)
         self.assertIn(
-            "template <typename Real> inline Float4<Real> LiberaConstraintSample("
+            "template <typename Real> LIBERAFX_CONSTRAINT_INLINE Float4<Real> LiberaConstraintSample("
             "uint kind, bool inside, const Float3<Real>& p, const Float4<Real>& box, Real scale) noexcept",
             cpu,
         )
@@ -157,7 +157,7 @@ class Formulas(unittest.TestCase):
         self.assertIn("inline double abs(double v) noexcept { return std::fabs(v); }", cpu)
         self.assertIn("Float3<Real> d = p - box.xyz();", cpu)
         self.assertIn("return inside ? Float4<Real>(d * scale, limit) : Float4<Real>(d, Real(0.0));", cpu)
-        self.assertIn("template <typename Real> inline Real LiberaConstraintOne(Real x) noexcept { return x * Real(0.5); }", cpu)
+        self.assertIn("template <typename Real> LIBERAFX_CONSTRAINT_INLINE Real LiberaConstraintOne(Real x) noexcept { return x * Real(0.5); }", cpu)
         self.assertNotIn("LiberaGpu", gpu)
         self.assertIn("float4 LiberaConstraintSample(uint kind, bool inside, float3 p, float4 box, float scale)", gpu)
         self.assertIn("float limit = 1.0e-6;", gpu)
