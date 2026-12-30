@@ -93,7 +93,7 @@ public sealed partial class GraphWorkspaceViewModel
             return false;
         }
         if (ReferenceEquals(after, before) || GraphSnapshot.ContentEquals(before, after)) return false;
-        root._history.Execute(new ReplaceGraphSnapshotCommand(root, before, after, LocalizationService.Shared.Get(descriptionKey)));
+        root.ExecuteEdit(new ReplaceGraphSnapshotCommand(root, before, after, LocalizationService.Shared.Get(descriptionKey)));
         return true;
     }
 

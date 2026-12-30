@@ -81,7 +81,7 @@ public static partial class ParticleSpriteAuthoring
             return asset;
         });
         if (!ReferenceEquals(after, before) && !GraphSnapshot.ContentEquals(before, after))
-            graph.History.Execute(new ReplaceGraphSnapshotCommand(graph, before, after, "Update library sprite animations"));
+            graph.ExecuteEdit(new ReplaceGraphSnapshotCommand(graph, before, after, "Update library sprite animations"));
         return missing.Distinct().ToArray();
     }
 
@@ -114,6 +114,6 @@ public static partial class ParticleSpriteAuthoring
         else if (IsSpriteDraw(node.Kind))
             nodes[index] = SpriteAnimationLibrary.WithLink(node, link, animation, composition);
         else throw new InvalidOperationException("Select a Sprite renderer.");
-        graph.History.Execute(new ReplaceGraphSnapshotCommand(graph, before, before with { Nodes = nodes }, label));
+        graph.ExecuteEdit(new ReplaceGraphSnapshotCommand(graph, before, before with { Nodes = nodes }, label));
     }
 }

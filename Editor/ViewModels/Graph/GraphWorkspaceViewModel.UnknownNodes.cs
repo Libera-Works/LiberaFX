@@ -25,7 +25,24 @@ public sealed partial class GraphWorkspaceViewModel
         var after = ReplaceGraph(before, _graphPath, 0, updated);
         ValidateSnapshot(after);
         ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after,
-            LocalizationService.Shared.Get("Editor.UnknownNode.ReplaceHistory")));
+            LocalizationService.Shared.Get("Editor.UnknownNode.ReplaceHistory"),
+            allowRemovingHidden: HiddenIds(node.ChildGraph))); // the graphs of the unknown node go with it
         return dropped;
+    }
+
+    private static HashSet<Guid>? HiddenIds(GraphSnapshot? graph)
+    {
+        if (graph is null) return null;
+        HashSet<Guid> ids = [];
+        void Collect(GraphSnapshot inside)
+        {
+            foreach (var item in inside.Nodes)
+            {
+                if (GraphLayers.IsHidden(item.Kind)) ids.Add(item.Id);
+                if (item.ChildGraph is { } child) Collect(child);
+            }
+        }
+        Collect(graph);
+        return ids;
     }
 }

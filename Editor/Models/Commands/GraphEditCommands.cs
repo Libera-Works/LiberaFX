@@ -1,5 +1,6 @@
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Settings;
 
 namespace LiberaFx.Models.Commands;
 
@@ -49,11 +50,104 @@ public sealed class ReplaceGraphSnapshotCommand(
     GraphWorkspaceViewModel graph,
     GraphSnapshot before,
     GraphSnapshot after,
-    string? description = null) : IUndoableCommand
+    string? description = null,
+    IReadOnlySet<Guid>? allowRemovingHidden = null) : IUndoableCommand
 {
+    private bool _executed;
+
     public string Description => description ?? "Update linked groups";
-    public void Execute() => graph.RestoreSnapshotForCommand(after);
+
+    public void Execute()
+    {
+        if (!_executed)
+        {
+            if (FindLostHiddenContainers(before, after, allowRemovingHidden) is { Count: > 0 } lost)
+            {
+                var names = string.Join(", ", lost.Distinct(StringComparer.Ordinal));
+                graph.ReportHiddenGraphRemoved(names);
+                throw new InvalidOperationException(
+                    LocalizationService.Shared?.Get("Messages.HiddenGraphRemoved", names)
+                    ?? $"The edit was refused because {names} would be lost.");
+            }
+            _executed = true;
+        }
+        graph.RestoreSnapshotForCommand(after);
+    }
+
     public void Undo() => graph.RestoreSnapshotForCommand(before);
+
+    private static List<string> FindLostHiddenContainers(
+        GraphSnapshot before,
+        GraphSnapshot after,
+        IReadOnlySet<Guid>? allowRemovingHidden)
+    {
+        var afterAllIds = new HashSet<Guid>();
+        var afterHiddenIds = new HashSet<Guid>();
+        CollectAfter(after, afterAllIds, afterHiddenIds);
+
+        var lost = new List<string>();
+        CheckBefore(before, ownerId: null, ownerName: null, afterAllIds, afterHiddenIds, allowRemovingHidden, lost);
+        return lost;
+    }
+
+    private static void CollectAfter(GraphSnapshot snapshot, HashSet<Guid> allIds, HashSet<Guid> hiddenIds)
+    {
+        foreach (var node in snapshot.Nodes)
+        {
+            allIds.Add(node.Id);
+            if (GraphLayers.IsHidden(node.Kind)) hiddenIds.Add(node.Id);
+            if (node.ChildGraph is { } child) CollectAfter(child, allIds, hiddenIds);
+        }
+    }
+
+    private static void CheckBefore(
+        GraphSnapshot snapshot,
+        Guid? ownerId,
+        string? ownerName,
+        HashSet<Guid> afterAllIds,
+        HashSet<Guid> afterHiddenIds,
+        IReadOnlySet<Guid>? allowRemovingHidden,
+        List<string> lost)
+    {
+        foreach (var node in snapshot.Nodes)
+        {
+            var hidden = GraphLayers.IsHidden(node.Kind);
+            if (hidden &&
+                !afterHiddenIds.Contains(node.Id) &&
+                allowRemovingHidden?.Contains(node.Id) != true &&
+                (ownerId is null || afterAllIds.Contains(ownerId.Value)))
+            {
+                lost.Add(DescribeHiddenContainer(node, ownerName));
+            }
+            if (node.ChildGraph is { } child)
+            {
+                CheckBefore(child, node.Id, hidden ? ownerName : node.Name, afterAllIds, afterHiddenIds, allowRemovingHidden, lost);
+            }
+        }
+    }
+
+    private static string DescribeHiddenContainer(GraphNodeSnapshot node, string? ownerName)
+    {
+        var label = LocalizationService.Shared is { } localization
+            ? HiddenContainerLabel(localization, node.Kind)
+            : node.Name;
+        return string.IsNullOrWhiteSpace(ownerName) ? label : $"{ownerName}: {label}";
+    }
+
+    private static string HiddenContainerLabel(LocalizationService localization, GraphNodeKind kind)
+    {
+        var key = kind == GraphLayers.FieldKind ? "Layers.Field"
+            : kind == GraphLayers.TopologyKind ? "Layers.Topology"
+            : kind == GraphLayers.AttributeKind ? "Layers.Attribute"
+            : kind == GraphLayers.LocalFieldKind ? "Layers.LocalField"
+            : kind == GraphLayers.LocalTopologyKind ? "Layers.LocalTopology"
+            : kind == GraphLayers.ParticleConnectKind ? "Layers.ParticleConnect"
+            : kind == GraphLayers.ParticleTopologyKind ? "Layers.ParticleTopology"
+            : kind == GraphLayers.ParticleConstraintKind ? "Layers.ParticleConstraint"
+            : PreviewMotionGraph.Is(kind) ? "Layers.PreviewMotion"
+            : null;
+        return key is not null ? localization.Get(key) : kind.Value;
+    }
 }
 
 public sealed class AddGraphNodeCommand : IUndoableCommand
