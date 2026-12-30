@@ -9,6 +9,7 @@ using LiberaFx.Services.Crash;
 using LiberaFx.Services.Mcp;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Project;
+using LiberaFx.Services.Recovery;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Main;
@@ -52,10 +53,13 @@ public partial class App : Application
             _previewHost = new PreviewHost(DebugPort("LIBERAFX_PREVIEW_DEBUG_PORT", _serverSettings.StartupPreviewPort),
                 _serverSettings.AllowPreviewFromOtherComputers);
             _debugSessionPipe = new DebugSessionPipe(_mcpHost, _previewHost);
+            RecoveryCopies? recovery = null;
             desktop.Exit += (_, _) =>
             {
                 _previewDiscovery?.Dispose();
                 _debugSessionPipe?.Dispose();
+                if (_crashReports?.IsFatal != true) recovery?.CompleteCleanExit();
+                recovery?.Dispose();
                 _crashReports?.CompleteCleanExit();
                 _crashReports?.Dispose();
             };
@@ -64,6 +68,8 @@ public partial class App : Application
             {
                 PreviewPublicCertificatePem = _previewHost.PublicCertificatePem
             };
+            viewModel.StartRecovery(new RecoveryStore(RecoveryStore.DefaultRoot));
+            recovery = viewModel.Recovery;
             var window = new MainWindow
             {
                 DataContext = viewModel,
@@ -93,6 +99,9 @@ public partial class App : Application
                             if (splash.IsVisible) splash.Close();
                         }, TimeSpan.FromMilliseconds(500));
                     }
+                    // #575: before anything else opens, which could be the same project.
+                    if (await viewModel.FindRecoveredWorkAsync() is { Count: > 0 } work)
+                        await new RecoveryWindow(viewModel, work).ShowDialog(window);
                     window.ShowRecoveredCrashReports();
                     windowOpened = true;
                     if (startupProject is not null)

@@ -70,16 +70,44 @@ public sealed class GraphDocumentViewModel : Document, IDisposable
         GraphSnapshot savedSnapshot,
         UndoRedoHistorySnapshot? savedHistory)
     {
+        _isRestored = false;
+        RestoredFrom = null;
+        _converted = null;
+        _savedSnapshot = savedSnapshot;
+        _savedHistoryRevisionId = savedHistory?.TimelineRevisionId;
+        _savedHistoryNodeId = savedHistory?.CurrentNodeId;
+        SetFile(fileName, fileKey);
+    }
+
+    /// <summary>#575: this is work of an editor that ended without saving it. It counts as changed until it is saved, whatever is undone.</summary>
+    /// <param name="fileKey">The file it belongs to; null: its first save asks for a name.</param>
+    /// <param name="original">The file it came from, also when it does not belong to it any more.</param>
+    internal void MarkRestored(string fileName, string? fileKey, string? original)
+    {
+        _isRestored = true;
+        RestoredFrom = original;
+        SetFile(fileName, fileKey);
+    }
+
+    private bool _isRestored;
+
+    internal string? RestoredFrom { get; private set; }
+
+    /// <summary>#141, #575: restored work that is saved beside the file it came from is another effect for the games.</summary>
+    internal void RenewAssetIdBeside(string? target)
+    {
+        if (FileKey is null && RestoredFrom is { } original && File.Exists(original) &&
+            !string.Equals(original, target, StringComparison.OrdinalIgnoreCase)) RenewAssetId();
+    }
+
+    private void SetFile(string fileName, string? fileKey)
+    {
         var oldName = _fileName;
         var oldKey = FileKey;
         _fileName = string.IsNullOrWhiteSpace(fileName) ? LocalizationService.Shared.Get("Messages.Untitled") : fileName;
         FileKey = fileKey;
         Workspace.ProjectFileKey = fileKey;
         Workspace.SetDocumentName(_fileName);
-        _converted = null;
-        _savedSnapshot = savedSnapshot;
-        _savedHistoryRevisionId = savedHistory?.TimelineRevisionId;
-        _savedHistoryNodeId = savedHistory?.CurrentNodeId;
         if (oldName != _fileName) OnPropertyChanged(nameof(FileName));
         if (oldKey != FileKey) OnPropertyChanged(nameof(FileKey));
         UpdateDirtyState();
@@ -99,7 +127,7 @@ public sealed class GraphDocumentViewModel : Document, IDisposable
 
     private void RefreshLocalizedTitle()
     {
-        if (FileKey is not null)
+        if (FileKey is not null || _isRestored)
         {
             return;
         }
@@ -135,7 +163,7 @@ public sealed class GraphDocumentViewModel : Document, IDisposable
     private void UpdateDirtyState()
     {
         var current = Workspace.CreateSnapshot();
-        IsDirty = _converted is not null ||
+        IsDirty = _isRestored || _converted is not null ||
             !GraphSnapshotsEqual(_savedSnapshot, current) ||
             _savedSnapshot.AssetId != current.AssetId ||
             _savedHistoryRevisionId != Workspace.History.TimelineRevisionId ||
@@ -146,8 +174,6 @@ public sealed class GraphDocumentViewModel : Document, IDisposable
     private static bool GraphSnapshotsEqual(GraphSnapshot left, GraphSnapshot right) =>
         GraphSnapshot.ContentEquals(Services.Assets.EffectNodeAssets.StripCopies(left),
             Services.Assets.EffectNodeAssets.StripCopies(right));
-
-
 
     private void UpdateTitle()
     {

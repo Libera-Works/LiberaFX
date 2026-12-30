@@ -5,6 +5,7 @@ using LiberaFx.Services.Gpu;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Project;
+using LiberaFx.Services.Recovery;
 using LiberaFx.Services.Settings;
 
 namespace LiberaFx.ViewModels.Main;
@@ -88,6 +89,7 @@ public partial class MainViewModel
                     throw new IOException("The destination already exists. Set overwrite=true to replace it.");
             }
             CheckTarget();
+            document.RenewAssetIdBeside(path);
             using var buffer = new MemoryStream();
             var previousPath = document.Workspace.ProjectFilePath;
             var saved = await _projectFiles.SaveAsync(buffer, document.Workspace, path);
@@ -124,9 +126,11 @@ public partial class MainViewModel
         Documents.FirstOrDefault(document => string.Equals(document.FileKey, key,
             OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal));
 
-    private GraphDocumentViewModel AddLoadedProject(LoadedLiberaFxProject project, string name, string key)
+    /// <param name="key">The file it is saved to; null only for restored work that has none.</param>
+    /// <param name="restored">#575: the copy it was read from.</param>
+    private GraphDocumentViewModel AddLoadedProject(LoadedLiberaFxProject project, string name, string? key, RecoveryCopy? restored = null)
     {
-        if (FindProjectDocument(key) is { } existing)
+        if (key is not null && FindProjectDocument(key) is { } existing)
         {
             ActivateDocument(existing);
             return existing;
@@ -165,12 +169,13 @@ public partial class MainViewModel
             Id = Guid.NewGuid().ToString("N"),
             CanClose = false
         };
-        document.MarkSaved(name, key, graph, project.History ?? workspace.History.CreateSnapshot()); // what the list changed is no edit of this effect
+        if (restored is not null) document.MarkRestored(name, key, restored.Original);
+        else document.MarkSaved(name, key!, graph, project.History ?? workspace.History.CreateSnapshot()); // what the list changed is no edit of this effect
         Documents.Add(document);
         _dockFactory.DocumentsDock.AddDocument(document);
         ActivateDocument(document);
         ClosePlaceholder();
-        SetFileStatus("Messages.ProjectOpened", name);
+        SetFileStatus(restored is null ? "Messages.ProjectOpened" : "Messages.ProjectRestored", name);
         if (project.LostHistoryEntries > 0)
         {
             var message = project.HistoryInOldForm ? "Messages.ProjectHistoryOldForm"

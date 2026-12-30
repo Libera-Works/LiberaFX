@@ -474,7 +474,7 @@ public sealed partial class UndoRedoManager
         return result;
     }
 
-    private static UndoRedoHistorySnapshot LimitSavedHistory(UndoRedoHistorySnapshot snapshot, int maximum)
+    internal static UndoRedoHistorySnapshot LimitSavedHistory(UndoRedoHistorySnapshot snapshot, int maximum)
     {
         if (maximum <= 0 || snapshot.Entries.Count <= maximum) return snapshot;
         var keep = new HashSet<Guid> { snapshot.CurrentNodeId };

@@ -1,0 +1,50 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:viewsControls="using:LiberaFx.Views.Controls"
+        xmlns:windows="using:LiberaFx.Views.Windows"
+        x:Class="LiberaFx.Views.Windows.RecoveryWindow"
+        Title="{DynamicResource Text.Recovery.Title}"
+        Width="560" MinWidth="460" MaxHeight="640"
+        SizeToContent="Height"
+        CanMinimize="False" CanMaximize="False" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource EffectWindowBackgroundBrush}">
+    <Grid RowDefinitions="Auto,*,Auto,Auto" RowSpacing="14" Margin="20,18,20,16">
+        <TextBlock Text="{DynamicResource Text.Recovery.Prompt}" TextWrapping="Wrap" LineHeight="20" />
+        <ScrollViewer Grid.Row="1" MaxHeight="380">
+            <ItemsControl x:Name="Copies">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="windows:RecoveryRow">
+                        <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" Margin="0,0,0,8" VerticalContentAlignment="Top"
+                                  AutomationProperties.Name="{Binding Name}">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding Place}" Foreground="{DynamicResource EffectMutedForegroundBrush}" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding Time}" Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+                                <TextBlock Text="{Binding Note}" TextWrapping="Wrap"
+                                           IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            </StackPanel>
+                        </CheckBox>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+        <TextBlock x:Name="DeleteQuestion" Grid.Row="2" TextWrapping="Wrap" FontWeight="SemiBold" IsVisible="False" />
+        <Panel Grid.Row="3">
+            <StackPanel x:Name="Choices" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                <Button x:Name="RestoreButton" Classes="editor-action transport-primary" MinWidth="92" IsDefault="True" Click="OnRestoreClick"
+                        Content="{DynamicResource Text.Recovery.Restore}" />
+                <Button x:Name="DeleteButton" Classes="editor-action" MinWidth="84" Click="OnDeleteClick"
+                        Content="{DynamicResource Text.Recovery.Delete}" />
+                <Button x:Name="LaterButton" Classes="editor-action" MinWidth="80" IsCancel="True" Click="OnLaterClick"
+                        Content="{DynamicResource Text.Recovery.Later}" ToolTip.Tip="{DynamicResource Text.Recovery.LaterTip}" />
+            </StackPanel>
+            <StackPanel x:Name="DeleteChoices" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" IsVisible="False">
+                <Button x:Name="ConfirmDeleteButton" Classes="editor-action" MinWidth="92" Click="OnConfirmDeleteClick"
+                        Content="{DynamicResource Text.Recovery.DeleteForGood}" />
+                <Button x:Name="KeepButton" Classes="editor-action" MinWidth="80" Click="OnKeepClick"
+                        Content="{DynamicResource Text.Panels.Cancel}" />
+            </StackPanel>
+        </Panel>
+    </Grid>
+</Window>

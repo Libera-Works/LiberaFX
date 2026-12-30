@@ -9,6 +9,24 @@ using LiberaFx.ViewModels.Graph;
 
 namespace LiberaFx.Services.Project;
 
+/// <summary>What a project file is written from, as it was at one moment.</summary>
+/// <param name="File">The project's file; its Effect node paths are relative to that folder. Null: they are absolute.</param>
+/// <param name="SavedEntries">The undo steps that the settings keep.</param>
+internal sealed record ProjectContent(GraphSnapshot Graph, UndoRedoHistorySnapshot History, string? File, ProjectDependencies? Dependencies, int SavedEntries)
+{
+    public static ProjectContent Of(GraphWorkspaceViewModel workspace) => new(workspace.CreateSnapshot() with { Lines = workspace.Lines }, workspace.History.CreateSnapshot(),
+        workspace.ProjectFilePath, workspace.SavedDependencies, UndoHistoryPreferences.EffectiveMaximumSavedEntries);
+
+    /// <summary>With the paths of its Effect nodes for a file at <paramref name="target"/>; null makes them absolute.</summary>
+    public ProjectContent InFolderOf(string? target) => EffectNodeAssets.SameFolder(File, target) ? this : this with
+    {
+        Graph = EffectNodeAssets.RebaseLinks(Graph, File, target),
+        // The history too (#353): a project whose graph is not its history's current state is refused when it opens.
+        History = History.Rewrite(state => EffectNodeAssets.RebaseLinks(state, File, target), EffectNodeSchema.ParameterId),
+        File = target
+    };
+}
+
 public sealed class ProjectFileService
 {
     public const string FileExtension = ".lfxproj";
@@ -25,35 +43,26 @@ public sealed class ProjectFileService
 
         // #141: a saved asset always has an identity; the packages exported from it carry the same one.
         workspace.AssetId ??= Guid.NewGuid();
-        var graph = workspace.CreateSnapshot();
-        var history = workspace.History.CreateSnapshot(forSaving: true);
-        var written = withHistory && UndoHistoryPreferences.EffectiveMaximumSavedEntries != UndoHistoryPreferences.SaveNone;
-        graph = graph with { Lines = workspace.Lines };
-        var (from, needed) = (workspace.ProjectFilePath, workspace.SavedDependencies);
-        var (bytes, saved, names) = await Task.Run(() => Write(graph, history, written, from, targetPath, needed)).ConfigureAwait(false);
+        var content = ProjectContent.Of(workspace);
+        var (bytes, saved, names) = await Task.Run(() => Write(targetPath is null ? content : content.InFolderOf(targetPath), withHistory)).ConfigureAwait(false);
         await stream.WriteAsync(bytes).ConfigureAwait(false);
         workspace.Lines = names;
         return saved;
     }
 
-    private static (byte[] Bytes, SavedLiberaFxProject Saved, EffectLines Lines) Write(GraphSnapshot graph, UndoRedoHistorySnapshot history, bool written, string? from, string? targetPath,
-        ProjectDependencies? needed)
+    /// <summary>The bytes of the project file. For any thread: the content was taken on the UI thread and does not change any more.</summary>
+    internal static (byte[] Bytes, SavedLiberaFxProject Project, EffectLines Lines) Write(ProjectContent content, bool withHistory = true)
     {
         // #184: an Effect node saves only its reference and its interface; its content stays in its own file.
-        var snapshot = EffectNodeAssets.StripCopies(graph);
-        if (targetPath is not null)
-        {
-            // The history too (#353): a project whose graph is not its history's current state is refused when it opens.
-            snapshot = EffectNodeAssets.RebaseLinks(snapshot, from, targetPath);
-            if (!EffectNodeAssets.SameFolder(from, targetPath))
-                history = history.Rewrite(state => EffectNodeAssets.RebaseLinks(state, from, targetPath), EffectNodeSchema.ParameterId);
-        }
+        var snapshot = EffectNodeAssets.StripCopies(content.Graph);
+        var history = UndoRedoManager.LimitSavedHistory(content.History, content.SavedEntries);
         GraphValidator.ValidateDocument(snapshot);
         if (snapshot.ResourceIdentities is { } resourceIdentities)
             ResourceIdentityStore.Validate(resourceIdentities);
+        var written = withHistory && content.SavedEntries != UndoHistoryPreferences.SaveNone;
         // Refused before anything is written: what the text cannot say stays in the last good file.
         var bytes = ProjectDocumentWriter.Project(snapshot, written ? history.Pack() : null,
-            ProjectDependencyCollector.Collect(snapshot, needed), out var lines);
+            ProjectDependencyCollector.Collect(snapshot, content.Dependencies), out var lines);
         return (bytes, new(snapshot, history) { HistoryWritten = written }, lines);
     }
 

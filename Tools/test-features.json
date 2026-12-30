@@ -186,6 +186,7 @@
     "Profiler": "runtime-profiling",
     "QuaternionRandom": "builtin-nodes",
     "References": "engine-resources",
+    "Recovery": "recovery",
     "RenderGraph": "render-graph",
     "RenderNodes": "render-graph",
     "RenderTarget": "render-targets",
@@ -258,6 +259,7 @@
     {"paths": ["Editor/Views/Windows/ChatWindow*"], "tests": ["--chat-adapters"]},
     {"paths": ["Editor/Views/Windows/GraphFileComparisonWindow.cs"], "tests": ["--graph-file-comparison"]},
     {"paths": ["Editor/Views/Windows/GroupExposedEditorWindow*", "Editor/Views/Windows/GroupUpdatesWindow*"], "tests": ["--group-exposed-schema", "--inline-groups-ui"]},
+    {"paths": ["Editor/Views/Windows/RecoveryWindow*", "Editor/Assets/Translations/Recovery.*.json"], "tests": ["--recovery"]},
     {"paths": ["Editor/Views/Windows/WritePicturesWindow.cs", "Editor/Assets/Translations/WritePictures.*.json"], "tests": ["--write-pictures"]},
     {"paths": ["Editor/Views/Windows/LogWindow*", "Editor/Assets/Translations/Logs.*.json"], "tests": ["--runtime-integration"]},
     {"paths": ["Editor/Views/Windows/LicensesWindow*"], "tests": ["--third-party-notices"]},
@@ -7393,6 +7395,28 @@
       },
       "smoke": {
         "dotnet": ["--crash-reports"]
+      }
+    },
+    {
+      "id": "recovery",
+      "title": "Recovery of Unsaved Work",
+      "group": "tooling",
+      "summary": "Copies of unsaved projects in the app data folder, and the window that offers them after an editor that ended unexpectedly.",
+      "paths": [
+        "Editor/Services/Recovery/**",
+        "Editor/Services/Settings/RecoverySettingsService.cs",
+        "Editor/ViewModels/Main/MainViewModel.Recovery.cs",
+        "Editor/ViewModels/Main/RecoveryCopies.cs",
+        "Editor/Views/Windows/RecoveryWindow*",
+        "Tests/RecoveryTests.cs"
+      ],
+      "dependsOn": ["project-files"],
+      "ui": ["--recovery"],
+      "tests": {
+        "dotnet": ["--recovery"]
+      },
+      "smoke": {
+        "dotnet": ["--recovery"]
       }
     },
     {
