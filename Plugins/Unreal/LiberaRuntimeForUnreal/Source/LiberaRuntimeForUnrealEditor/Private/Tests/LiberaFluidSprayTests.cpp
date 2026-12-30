@@ -103,7 +103,7 @@ bool FLiberaFluidSprayTest::RunTest(const FString&)
             effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
             effect->UpdateOwnerPresentation();
             FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
-            LiberaTestFrame::End();
+            LiberaTestFrame::EndAndWaitForGpu();
         };
         for (auto frame = 0; frame < (thrown ? 0 : frames); ++frame) step();
         if (!TestTrue(FString::Printf(TEXT("No error (%s)"), *effect->LastError), effect->LastError.IsEmpty())) return false;

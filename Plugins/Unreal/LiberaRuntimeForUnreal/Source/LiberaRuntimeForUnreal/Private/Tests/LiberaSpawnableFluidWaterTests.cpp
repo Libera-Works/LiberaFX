@@ -71,7 +71,7 @@ bool FLiberaSpawnableFluidWaterAmountTest::RunTest(const FString&)
         {
             component->TickComponent(delta, LEVELTICK_All, nullptr);
             FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, delta);
-            LiberaTestFrame::End();
+            LiberaTestFrame::EndAndWaitForGpu();
         };
         const auto findFluid = [actor, flat]() -> ULiberaGpuEffectRuntime*
         {

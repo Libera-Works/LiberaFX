@@ -80,6 +80,15 @@ namespace LiberaFx.Unity.Editor
                     RenderTexture.active = null;
                     (before, pixels) = (pixels, image.GetPixels());
                 }
+                // As in a game, a frame for each step: all steps of a sample in one frame are one long piece of work for the GPU, and
+                // Windows resets a graphics card that does not answer for two seconds. Reading a pixel waits for the GPU.
+                void Frame()
+                {
+                    Draw(camera, target);
+                    RenderTexture.active = target;
+                    image.ReadPixels(new Rect(0, 0, 1, 1), 0, 0);
+                    RenderTexture.active = null;
+                }
                 foreach (var line in File.ReadAllLines(Path.Combine(directory, "place.txt")))
                 {
                     var words = line.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
@@ -105,14 +114,17 @@ namespace LiberaFx.Unity.Editor
                             break;
                         case "play":
                             if (effect) { effect.Stop(); Object.DestroyImmediate(effect.gameObject); }
-                            effect = Play(Path.Combine(directory, words[1]), played = (int)Number(2));
+                            effect = Play(Path.Combine(directory, words[1]), played = (int)Number(2), Frame);
                             Shoot();
                             break;
                         case "tier":
                             LiberaFxQuality.Tier = (int)Number(1);
                             if (Number(2) == 0) break;
                             for (var end = played + (int)Number(2); played < end;)
+                            {
                                 Require(effect.AdvancePreview(++played / 60d) == NativeResult.Ok, line + ": " + effect.LastError);
+                                Frame();
+                            }
                             Shoot();
                             break;
                         case "ambient":
@@ -205,7 +217,7 @@ namespace LiberaFx.Unity.Editor
             RenderPipeline.SubmitRenderRequest(camera, request);
         }
 
-        static LiberaFxEffect Play(string path, int frames)
+        static LiberaFxEffect Play(string path, int frames, Action drawFrame)
         {
             var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(File.ReadAllBytes(path));
@@ -216,7 +228,10 @@ namespace LiberaFx.Unity.Editor
             owner.SetActive(true);
             Require(effect.Play() == NativeResult.Ok, path + ": " + effect.LastError);
             for (var frame = 1; frame <= frames; frame++)
+            {
                 Require(effect.AdvancePreview(frame / 60d) == NativeResult.Ok, path + ": " + effect.LastError);
+                drawFrame();
+            }
             return effect;
         }
 
