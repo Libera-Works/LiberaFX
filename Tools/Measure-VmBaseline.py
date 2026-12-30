@@ -50,7 +50,7 @@ def measure_hosts(program: Path, fixtures: Path, options: argparse.Namespace) ->
 def measure_template(program: Path, package: Path, options: argparse.Namespace) -> None:
     table = benchmarks.Table('fixture', 'live_particles', 'mode', 'lanes', 'repeat', 'advance_ms_per_frame', 'allocations_per_frame')
     for lanes in [*options.lanes, None]:
-        mode, words = ('interpreter', ['--interpreter']) if lanes is None else ('lanes', ['--lanes', lanes])
+        mode, words = ('interpreter', ['--interpreter']) if lanes is None else ('lanes', ['--lanes', lanes] if lanes else []) # without the option the program takes its own number
         for repeat in range(1, options.repeats + 1):
             text = benchmarks.run(f'{PHASE} {mode}', [program, package, 600, options.template_frames, *words])
             name = mode if lanes is None else f'lanes-{lanes}'
