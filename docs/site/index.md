@@ -419,10 +419,10 @@ For engine programmers: put Core into an in-house engine — build, frame loop, 
 </div>
 <div class="doc-card" markdown="1">
 
-[Libera Shader Language (.lsl)](shader-language.md)
+[LIBERA FX Vela (.lsl)](shader-language.md)
 {: .doc-card-title}
 
-Portable .lsl intermediate shader syntax, .shader.json schema, LIBERA_* macros, validation rules, and backends.
+The language of the runtime shaders: syntax of .lsl files, .shader.json schema, LIBERA_* macros, validation rules, and backends.
 {: .doc-card-desc}
 
 </div>

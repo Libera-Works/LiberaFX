@@ -169,7 +169,7 @@ Carina stays a direct text form of the node graph and nothing more.
 
 - **No hidden code:** Carina holds the nodes that you place and nothing else. There is nothing in the text that the graph does not show.
 - **No merged instructions:** several nodes are never joined into one instruction (see [How an effect runs](how-effects-run.md)).
-- **Not a shader language:** Carina is the program, and the VMs run it. The converter is the compiler: it turns the Carina text into instructions in the `.lfxp` package, and the VMs on the CPU and the GPU read those. The `.lsl` language is on the other side: engine programmers write the GPU VM and the other runtime shaders in it. An effect needs no `.lsl`, and changing an effect compiles no shader. See [Libera Shader Language (.lsl)](shader-language.md).
+- **Not a shader language:** Carina is the program, and the VMs run it. The converter is the compiler: it turns the Carina text into instructions in the `.lfxp` package, and the VMs on the CPU and the GPU read those. The shader language is **Vela**, the sails to this keel: engine programmers write the GPU VM and the other runtime shaders in it (`.lsl` files). An effect needs no Vela, and changing an effect compiles no shader. See [LIBERA FX Vela](shader-language.md).
 
 ## Quick reference {#reference}
 

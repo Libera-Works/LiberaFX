@@ -1,14 +1,16 @@
 ---
-title: Libera Shader Language (.lsl)
+title: LIBERA FX Vela (.lsl)
 ---
 
 [Documentation home](index.md) · [Integrate into your own engine](custom-engine.md) · [SDK and runtime reference](engine-integration.md)
 
-# Libera Shader Language (`.lsl`)
+# LIBERA FX Vela (`.lsl`)
 
 > **Audience:** shader and engine programmers adding or modifying LIBERA FX runtime shaders, or writing a custom `IShaderBackend`.
 
-**Libera Shader Language (`.lsl`)** is the portable intermediate shader format used by the **Libera Shader SDK**. Instead of maintaining separate hand-written HLSL, Compute, GLSL, and `.gdshader` files for Unreal Engine, Unity, and Godot, each runtime shader is authored once as a `.shader.json` declaration and a `.lsl` source file under `Core/Shared/Shaders/`, and the converter generates each engine's shader files and binding manifest.
+Vela means the sails of a ship. [Carina](carina.md), the keel, is the language of effects; Vela is the language of the shaders that draw them. If you only make effects, you do not need this page.
+
+**LIBERA FX Vela** is the portable shader language of the **Libera Shader SDK**. Its files end in `.lsl` (Libera Shader Language, its name before). Instead of maintaining separate hand-written HLSL, Compute, GLSL, and `.gdshader` files for Unreal Engine, Unity, and Godot, each runtime shader is authored once as a `.shader.json` declaration and a `.lsl` source file under `Core/Shared/Shaders/`, and the converter generates each engine's shader files and binding manifest.
 
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>

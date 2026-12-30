@@ -46,7 +46,7 @@ LIBERA FX は、どのエンジンにも属さない、単体で動くオーサ�
 | CPU Particle、Field、Topology、Point Set、Render Graph の評価 | Core から見えないエンジンデータの受け渡し（持ち主の行列、カメラ、シーン深度、メッシュ、スキン、スプライン） |
 | バイナリの描画記述、描画順キー、ビューごとの規則、見えない描画の省略（`Renderer.h`、`LbRenderViews.h`、`LbDrawVisibility.h`） | 結果を頂点・インスタンスバッファやテクスチャへ写し、エンジンのマテリアルで描画を発行し、ソーターとカラーに渡す |
 | 1 フレームの GPU の仕事を 1 本の `LiberaGpuWorkList` にまとめる（`GpuWork.h`） | バッファを作り、リソースをバインドし、RHI にディスパッチを記録する GPU 実行部分 1 つ |
-| 移植可能なシェーダーモジュール（`.lsl`、Shader SDK） | 既存の HLSL / GLSL 出力の流用、またはエンジン向けシェーダーバックエンドの作成 |
+| 移植可能なシェーダーモジュール（Vela、`.lsl`、Shader SDK） | 既存の HLSL / GLSL 出力の流用、またはエンジン向けシェーダーバックエンドの作成 |
 | ライブプレビュー、Live Game、アセット上書きのプロトコル（`Live.h`、`LivePreview.h`） | TLS WebSocket のコールバックと開発ビルド用のフック（任意） |
 
 目安として、アダプターに *ロジック*（計算式、どの粒を描くかの規則、評価やディスパッチの順番）を書きそうになったら、まず Core を探してください。エンジン側に残る仕事は[アダプターに残る部分](#known-gaps)にまとめています。
@@ -467,7 +467,7 @@ Effect World は小さいエフェクトを 1 つずつタスクにして重い�
 ランタイムのシェーダーはすべて移植可能なモジュール（`Core/Shared/Shaders/<Module>/<Module>.shader.json` と `.lsl`）です。コンバーターの `shaders` コマンドが **バックエンド**（`LiberaFx.Shaders.Backends`：Unreal USF、Unity HLSL/compute、Godot GLSL）を通して変換します。次のどちらかを選んでください。
 
 - **既存の出力を流用する**：HLSL・GLSL 出力はバインディングマニフェスト `LiberaShaders.manifest.json` 付きの通常のシェーダーコードです（Godot の GLSL はカーネルごとの定数を宣言する C++ ヘッダーと本文を持つ `.cpp` の組で、`.cpp` がマニフェストの `sources` に載ります）。
-- **シェーダーバックエンドを書く**：`IShaderBackend`（`LiberaFx.Shaders.Abstractions`）を実装し、`mycompany.myengine` のような ID を付けて `LiberaFxConverter shaders --plugins <dir>` で読み込みます（[Libera 中間シェーダー言語 (.lsl)](shader-language.md) と `docs/design/shader-sdk.md`）。
+- **シェーダーバックエンドを書く**：`IShaderBackend`（`LiberaFx.Shaders.Abstractions`）を実装し、`mycompany.myengine` のような ID を付けて `LiberaFxConverter shaders --plugins <dir>` で読み込みます（[LIBERA FX Vela](shader-language.md) と `docs/design/shader-sdk.md`）。
 
 描画用マテリアルは生成されたヘルパーをインクルードします（[エンジンのマテリアル](engine-integration.md#engine-materials)）。
 

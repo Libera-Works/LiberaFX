@@ -46,7 +46,7 @@ Core owns every engine-neutral rule and calculation. Your adapter connects Core 
 | CPU Particles, Fields, Topology, Point Sets, Render Graph evaluation | Supplying engine data Core cannot see: owner matrix, cameras, scene depth, meshes, skins, splines |
 | Binary render descriptions, draw order keys, per-view rules, unseen-draw skipping (`Renderer.h`, `LbRenderViews.h`, `LbDrawVisibility.h`) | Copying results into vertex/instance buffers and textures, submitting draws with your materials, and feeding your sorter and culler |
 | Planning all GPU work of a frame as one `LiberaGpuWorkList` (`GpuWork.h`) | One GPU executor that creates buffers, binds resources and records dispatches on your RHI |
-| Portable shader modules (`.lsl`, Shader SDK) | Reusing an HLSL/GLSL output or writing a shader backend for your language |
+| Portable shader modules (Vela, `.lsl`; Shader SDK) | Reusing an HLSL/GLSL output or writing a shader backend for your language |
 | Live preview, Live Game and asset override protocols (`Live.h`, `LivePreview.h`) | TLS WebSocket callbacks and development-build hooks (optional) |
 
 Rule of thumb: when you are about to write *logic* in your adapter (a formula, a rule about which particle is drawn, an evaluation or dispatch order), look for it in Core first. [What stays in the adapter](#known-gaps) lists the engine work left to you.
@@ -467,7 +467,7 @@ Stage 2 adds shaders and **one executor** for `LiberaGpuWorkList`. Once the exec
 Every runtime shader is a portable module (`Core/Shared/Shaders/<Module>/<Module>.shader.json` + `.lsl`). The converter's `shaders` command compiles them through **backends** (`LiberaFx.Shaders.Backends`: Unreal USF, Unity HLSL/compute, Godot GLSL). Either:
 
 - **Reuse an existing output**: the HLSL and GLSL outputs are plain shader code with a binding manifest (`LiberaShaders.manifest.json`; the Godot GLSL output is a C++ header declaring one constant per kernel plus a `.cpp` holding the source text, listed under `sources` in the manifest), or
-- **Write a shader backend**: implement `IShaderBackend` (`LiberaFx.Shaders.Abstractions`), give it an ID such as `mycompany.myengine`, and load it with `LiberaFxConverter shaders --plugins <dir>` ([Libera Shader Language (.lsl)](shader-language.md) and `docs/design/shader-sdk.md`).
+- **Write a shader backend**: implement `IShaderBackend` (`LiberaFx.Shaders.Abstractions`), give it an ID such as `mycompany.myengine`, and load it with `LiberaFxConverter shaders --plugins <dir>` ([LIBERA FX Vela](shader-language.md) and `docs/design/shader-sdk.md`).
 
 Your materials then include the generated helpers ([Engine materials](engine-integration.md#engine-materials)).
 

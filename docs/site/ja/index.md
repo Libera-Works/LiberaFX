@@ -419,10 +419,10 @@ SDK 導入・Live Preview 接続・パッケージ書き出しまでの全体フ
 </div>
 <div class="doc-card" markdown="1">
 
-[Libera 中間シェーダー言語 (.lsl)](shader-language.md)
+[LIBERA FX Vela (.lsl)](shader-language.md)
 {: .doc-card-title}
 
-ポータブルな .lsl 中間シェーダーの仕様、.shader.json スキーマ、LIBERA_* マクロ、検証規則、バックエンド。
+ランタイムのシェーダーを書く言語。.lsl の書き方、.shader.json スキーマ、LIBERA_* マクロ、検証規則、バックエンド。
 {: .doc-card-desc}
 
 </div>

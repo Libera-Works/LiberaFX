@@ -367,8 +367,8 @@
         },
         {
           "path": "shader-language.html",
-          "en": "Libera Shader Language (.lsl)",
-          "ja": "Libera 中間シェーダー言語 (.lsl)"
+          "en": "LIBERA FX Vela (.lsl)",
+          "ja": "LIBERA FX Vela (.lsl)"
         },
         {
           "path": "scalability.html",
