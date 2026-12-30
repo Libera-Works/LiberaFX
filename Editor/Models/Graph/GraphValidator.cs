@@ -203,6 +203,15 @@ public static class GraphValidator
                 throw new InvalidDataException("A Signal output can have only one destination. Use a Sequence node to branch.");
         }
 
+        foreach (var node in snapshot.Nodes)
+        {
+            if (node.ExpressionOwner is not { } exprOwner) continue;
+            if (exprOwner.NodeId == Guid.Empty || exprOwner.NodeId == node.Id ||
+                !nodes.TryGetValue(exprOwner.NodeId, out _) ||
+                !HasExpressionInput(effectiveDefinitions[exprOwner.NodeId], exprOwner.PortId))
+                throw new InvalidDataException($"The project contains an invalid expression owner on '{node.Name}'.");
+        }
+
         static string GetRerouteName(GraphNodeSnapshot node) =>
             node.Parameters?.FirstOrDefault(parameter => parameter.Id == "name")?.Value is
                 { ValueKind: System.Text.Json.JsonValueKind.String } value
@@ -241,6 +250,11 @@ public static class GraphValidator
             }
         }
     }
+
+    internal static bool HasExpressionInput(GraphNodeDefinition definition, string? portId) =>
+        definition.InputPorts is null
+            ? portId is null && definition.GetInputPortType(null) is not null
+            : portId is not null && definition.InputPorts.Any(port => port.Id == portId);
 
     // #445: which parameter the node's saved list has wrong, and its value; null when none is.
     private static string? ParameterProblem(GraphNodeDefinition definition, IReadOnlyList<NodeParameterSnapshot> parameters)

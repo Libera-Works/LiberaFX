@@ -75,7 +75,7 @@ public sealed partial class GraphWorkspaceViewModel
         node.Parameters,
         node.GroupAsset,
         node.IsPolymorphic,
-        node.GroupOverrides) { SignalKeys = node.SignalKeys };
+        node.GroupOverrides) { SignalKeys = node.SignalKeys, ExpressionOwner = node.ExpressionOwner };
 
     public GraphSnapshot CreateCurrentSnapshot()
     {
@@ -177,11 +177,17 @@ public sealed partial class GraphWorkspaceViewModel
         Collect(source);
         GraphSnapshot Clone(GraphSnapshot graph)
         {
+            var clonedChildren = graph.Nodes.ToDictionary(node => node.Id, node => node.ChildGraph is null ? null : Clone(node.ChildGraph));
             var nodes = graph.Nodes.Select(node => node with
             {
                 Id = ids[node.Id], Parameters = ParticleTopology.CloneIdentity(CpuSpriteTopology.RemapReferences(
                     GpuParticleEditorService.RemapReferences(node, ids, cloneRendererIdentity: true), ids)),
-                ChildGraph = node.ChildGraph is null ? null : Clone(node.ChildGraph)
+                ChildGraph = clonedChildren[node.Id],
+                ExpressionOwner = node.ExpressionOwner is { } eo && ids.TryGetValue(eo.NodeId, out var newOwnerId)
+                    ? new ExpressionOwner(newOwnerId, graph.Nodes.FirstOrDefault(item => item.Id == eo.NodeId) is { } ownerSpec
+                        ? SpawnableGroupSchema.RemapPort(ownerSpec, clonedChildren[ownerSpec.Id], eo.PortId)
+                        : eo.PortId)
+                    : node.ExpressionOwner
             }).ToArray();
             return graph with
             {
@@ -560,7 +566,7 @@ public sealed partial class GraphWorkspaceViewModel
                 specification.Parameters,
                 specification.GroupAsset,
                 specification.IsPolymorphic,
-                specification.GroupOverrides, specification.SignalKeys)
+                specification.GroupOverrides, specification.SignalKeys, specification.ExpressionOwner)
             {
                 IsDetailsExpanded = expandedNodes.Contains(specification.Id)
             };

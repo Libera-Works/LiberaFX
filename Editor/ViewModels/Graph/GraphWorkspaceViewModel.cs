@@ -863,7 +863,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         if (e.Action is NotifyCollectionChangedAction.Reset or NotifyCollectionChangedAction.Move)
         {
             var comments = Nodes.Where(node => node.IsComment).ToArray();
-            var others = Nodes.Where(node => !node.IsComment).ToArray();
+            var others = Nodes.Where(node => !node.IsComment && !node.IsExpressionNode).ToArray();
             if (_hierarchyCache.TryGetValue(CurrentHierarchyKey, out var kept) && kept.Comments.SequenceEqual(comments) && kept.Others.SequenceEqual(others))
                 (CommentNodes, ForegroundNodes) = (kept.Comments, kept.Others);
             else
@@ -879,7 +879,8 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         {
             foreach (GraphNodeViewModel node in e.OldItems)
             {
-                (node.IsComment ? CommentNodes : ForegroundNodes).Remove(node);
+                if (node.IsComment) CommentNodes.Remove(node);
+                else if (!node.IsExpressionNode) ForegroundNodes.Remove(node);
             }
         }
 
@@ -887,8 +888,10 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         {
             foreach (GraphNodeViewModel node in e.NewItems)
             {
+                if (!node.IsComment && node.IsExpressionNode) continue;
                 var target = node.IsComment ? CommentNodes : ForegroundNodes;
-                var index = Nodes.TakeWhile(item => item != node).Count(item => item.IsComment == node.IsComment);
+                var index = Nodes.TakeWhile(item => item != node).Count(item =>
+                    node.IsComment ? item.IsComment : !item.IsComment && !item.IsExpressionNode);
                 target.Insert(index, node);
             }
         }

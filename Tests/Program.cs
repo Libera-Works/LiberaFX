@@ -1206,6 +1206,13 @@ internal static class Program
         {
             EffectExpressionTests.Run();
             EffectLanguageTests.Run();
+            LiberaFx.Tests.ExpressionNodesTests.RunLanguage();
+            return;
+        }
+        if (args is ["--expression-nodes"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.ExpressionNodesTests.Run();
             return;
         }
         if (args is ["--project-text"])

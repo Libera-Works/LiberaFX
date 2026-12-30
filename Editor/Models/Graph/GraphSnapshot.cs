@@ -140,8 +140,8 @@ public sealed record GraphSnapshot(
             var b = right.Nodes[index];
             if (ignorePlaces) b = b with { X = a.X, Y = a.Y };
             if (!ids.TryAdd(a.Id, b.Id) ||
-                a with { Id = Guid.Empty, Curve = null, ChildGraph = null, Parameters = null, GroupOverrides = null, SignalKeys = null } !=
-                b with { Id = Guid.Empty, Curve = null, ChildGraph = null, Parameters = null, GroupOverrides = null, SignalKeys = null } ||
+                a with { Id = Guid.Empty, Curve = null, ChildGraph = null, Parameters = null, GroupOverrides = null, SignalKeys = null, ExpressionOwner = null } !=
+                b with { Id = Guid.Empty, Curve = null, ChildGraph = null, Parameters = null, GroupOverrides = null, SignalKeys = null, ExpressionOwner = null } ||
                 !SignalTimeline.Equal(a.SignalKeys, b.SignalKeys) ||
                 !ParametersEqual(a.Parameters, b.Parameters) ||
                 !GroupExposedItems.OverridesEqual(a.GroupOverrides, b.GroupOverrides, ignoreKeyIds: true) ||
@@ -152,6 +152,13 @@ public sealed record GraphSnapshot(
                 return false;
         }
         if (!GroupExposedItems.Equal(left.ExposedItems, right.ExposedItems, ids) || !Graph.GroupPlaces.Equal(left, right)) return false;
+        for (var index = 0; index < left.Nodes.Count; index++)
+        {
+            var (ao, bo) = (left.Nodes[index].ExpressionOwner, right.Nodes[index].ExpressionOwner);
+            if ((ao is null) != (bo is null)) return false;
+            if (ao is not null && (!ids.TryGetValue(ao.NodeId, out var ownerTarget) || ownerTarget != bo!.NodeId || ao.PortId != bo.PortId))
+                return false;
+        }
         var leftNodes = left.Nodes.ToDictionary(node => node.Id);
         var rightNodes = new Dictionary<Guid, GraphNodeSnapshot>();
         foreach (var node in right.Nodes)
@@ -172,6 +179,8 @@ public sealed record GraphSnapshot(
                                      NodeParameter.ValuesEqual(pair.First.Value, pair.Second.Value));
 }
 
+public sealed record ExpressionOwner(Guid NodeId, string? PortId);
+
 public sealed record GraphNodeSnapshot(
     Guid Id,
     GraphNodeKind Kind,
@@ -188,6 +197,7 @@ public sealed record GraphNodeSnapshot(
     IReadOnlyList<GroupInstanceValue>? GroupOverrides = null)
 {
     public IReadOnlyList<SignalTimelineKey>? SignalKeys { get; init; }
+    public ExpressionOwner? ExpressionOwner { get; init; }
     public string KindDomain => Services.Gpu.GpuParticleEditorService.IsGpu(Kind) ? "GpuParticle" : "Cpu";
 }
 

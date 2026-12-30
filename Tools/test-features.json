@@ -478,8 +478,10 @@
       "summary": "#395: a graph as text and back (docs/design/effect-ir.md): every node and every bundled sample gives the same graph and the same package bytes, and damaged text is an error with its place.",
       "paths": [
         "Converter/Compiler/Language/**",
+        "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Expressions.cs",
         "Tests/EffectLanguageTests.cs",
         "Tests/EffectExpressionTests.cs",
+        "Tests/ExpressionNodesTests.cs",
         "Tests/ProjectTextTests.cs",
         "Tests/SaveBesideWindowTests.cs",
         "Editor/Services/Project/ProjectFileService.cs",
@@ -492,10 +494,10 @@
       ],
       "dependsOn": ["graph-model", "vfx-program"],
       "tests": {
-        "dotnet": ["--effect-language", "--project-text", "--project-save"]
+        "dotnet": ["--effect-language", "--expression-nodes", "--project-text", "--project-save"]
       },
       "smoke": {
-        "dotnet": ["--effect-language"]
+        "dotnet": ["--effect-language", "--expression-nodes"]
       }
     },
     {
