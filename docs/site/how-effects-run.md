@@ -72,6 +72,8 @@ Outside `on`, line order has no meaning: those lines define values. Inside `on`,
 
 If LIBERA FX cannot read a line, it leaves the text intact and shows that line as a closed card. The rest of the graph opens normally; only export is stopped until the line is fixed.
 
+To learn to read it line by line, see [LIBERA FX Carina](carina.md).
+
 ## Converting nodes to instructions {#converter}
 
 Wire the graph the way that is easiest to read. There are no secret fast combinations of nodes to know.

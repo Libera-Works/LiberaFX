@@ -356,6 +356,11 @@
           "ja": "エフェクトが動くしくみ"
         },
         {
+          "path": "carina.html",
+          "en": "LIBERA FX Carina",
+          "ja": "LIBERA FX Carina"
+        },
+        {
           "path": "custom-engine.html",
           "en": "Integrate into your own engine",
           "ja": "独自エンジンへの組み込み"
